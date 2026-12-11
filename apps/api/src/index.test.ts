@@ -25,3 +25,10 @@ it("keeps Monarch off unless MONARCH_ENABLED is true", () => {
   expect(names({ MONARCH_ENABLED: "true" })).toEqual(["plaid", "monarch", "snaptrade"]);
   expect(mounted({ MONARCH_ENABLED: "true" })).toBe(true);
 });
+
+it("sends security headers on API responses", async () => {
+  const res = await app.request("/health", {}, env);
+  expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+  expect(res.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+  expect(res.headers.get("strict-transport-security")).toContain("max-age");
+});

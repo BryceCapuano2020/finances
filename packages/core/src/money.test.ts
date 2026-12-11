@@ -33,3 +33,14 @@ describe("formatPercent", () => {
     expect(formatPercent(-0.012, 2)).toBe("-1.20%");
   });
 });
+
+describe("edge cases", () => {
+  it("never prints negative zero", () => {
+    expect(formatCents(-0)).toBe("$0.00");
+    expect(formatDollars(-0)).toBe("$0");
+  });
+
+  it("rejects values that are not finite", () => {
+    expect(() => formatDollars(Number.NaN)).toThrow(RangeError);
+  });
+});

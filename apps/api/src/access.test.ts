@@ -71,6 +71,18 @@ describe("accessGuard", () => {
     expect(res.status).toBe(401);
   });
 
+  it("rejects a token signed with another algorithm", async () => {
+    const { privateKey } = await generateKeyPair("PS256");
+    const token = await new SignJWT({})
+      .setProtectedHeader({ alg: "PS256", kid: "k1" })
+      .setAudience(AUD)
+      .setIssuer(TEAM)
+      .setExpirationTime("1h")
+      .sign(privateKey);
+    const res = await get(() => config, "/api/accounts", { "cf-access-jwt-assertion": token });
+    expect(res.status).toBe(401);
+  });
+
   it("rejects an expired token", async () => {
     const res = await get(() => config, "/api/accounts", {
       "cf-access-jwt-assertion": await sign({ exp: Math.floor(Date.now() / 1000) - 60 }),
