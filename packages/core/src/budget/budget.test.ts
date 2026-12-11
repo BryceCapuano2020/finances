@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { category, emptySnapshot, line, tx, withSnapshot } from "../insights/testkit.ts";
-import { budgetFor } from "./index.ts";
+import { budgetFor } from "./for-month.ts";
 
 const dining = category({ id: "dining", rollover: true });
 const rent = category({ id: "rent", rollover: false });

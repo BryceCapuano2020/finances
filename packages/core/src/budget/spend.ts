@@ -1,0 +1,39 @@
+import { addMonths, monthOf } from "../dates.ts";
+import type { IsoMonth, Snapshot, Transaction } from "../domain.ts";
+import { netTransactions } from "../flows/net.ts";
+
+const settled = (snapshot: Snapshot): Transaction[] =>
+  netTransactions(snapshot).filter((t) => !t.pending);
+
+const idsOfKind = (snapshot: Snapshot, kind: "income" | "expense"): Set<string> =>
+  new Set(snapshot.categories.filter((c) => c.kind === kind).map((c) => c.id));
+
+export const expenseTransactions = (snapshot: Snapshot): Transaction[] => {
+  const ids = idsOfKind(snapshot, "expense");
+  return settled(snapshot).filter((t) => t.categoryId !== null && ids.has(t.categoryId));
+};
+
+export const incomeTransactions = (snapshot: Snapshot): Transaction[] => {
+  const ids = idsOfKind(snapshot, "income");
+  return settled(snapshot).filter((t) => t.categoryId !== null && ids.has(t.categoryId));
+};
+
+export const spentCents = (transactions: Transaction[]): number =>
+  -transactions.reduce((total, t) => total + t.amountCents, 0);
+
+export const inMonth = (transactions: Transaction[], month: IsoMonth): Transaction[] =>
+  transactions.filter((t) => monthOf(t.date) === month);
+
+export const firstMonth = (snapshot: Snapshot): IsoMonth | null =>
+  snapshot.transactions.map((t) => monthOf(t.date)).sort()[0] ?? null;
+
+export const completeMonthsBefore = (
+  snapshot: Snapshot,
+  month: IsoMonth,
+  count: number,
+): IsoMonth[] => {
+  const start = firstMonth(snapshot);
+  const months: IsoMonth[] = [];
+  for (let i = count; i >= 1; i -= 1) months.push(addMonths(month, -i));
+  return months.filter((m) => start !== null && m >= start);
+};
