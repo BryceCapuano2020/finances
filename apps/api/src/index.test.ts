@@ -7,7 +7,7 @@ it("reports health", async () => {
   expect(await res.json()).toEqual({ ok: true });
 });
 
-it("returns 404 for unknown routes", async () => {
-  const res = await app.request("/nope");
-  expect(res.status).toBe(404);
+it("refuses everything else until Access is configured", async () => {
+  const res = await app.request("/api/accounts", {}, { BASELINE_TOKEN: "t" });
+  expect(res.status).toBe(503);
 });

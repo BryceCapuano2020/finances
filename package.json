@@ -15,8 +15,9 @@
     "format": "biome check --write .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "build": "npm run build --workspaces --if-present",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+    "build": "npm run build -w @finances/web && npm run build -w @finances/api",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "deploy": "npm run build -w @finances/web && npm run deploy -w @finances/api"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { accessConfig, accessGuard } from "./access.ts";
 import { d1Baseline } from "./db/baseline.ts";
 import { d1Ledger } from "./db/ledger.ts";
 import { d1Spend } from "./db/spend.ts";
@@ -18,6 +19,8 @@ app.use(async (c, next) => {
   env = c.env;
   await next();
 });
+
+app.use(accessGuard(() => accessConfig(env)));
 
 app.get("/health", (c) => c.json({ ok: true }));
 app.route(

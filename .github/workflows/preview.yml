@@ -37,6 +37,4 @@ jobs:
         run: npm ci --no-audit --no-fund && npm run build --workspace @finances/web
       - name: Upload preview versions
         if: steps.creds.outputs.ready == 'true'
-        run: |
-          npx wrangler versions upload --cwd apps/api --preview-alias "$ALIAS"
-          npx wrangler versions upload --cwd apps/web --preview-alias "$ALIAS"
+        run: npx wrangler versions upload --cwd apps/api --preview-alias "$ALIAS"
