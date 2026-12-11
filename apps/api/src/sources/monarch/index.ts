@@ -21,25 +21,32 @@ export const monarchSource = (env: Env, deps: MonarchDeps = {}): Source => ({
   },
 });
 
-const page = (message: string, status: 200 | 400 = 200) =>
-  new Response(`<!doctype html><title>Monarch</title><p>${message}</p>`, {
+const escapeHtml = (text: string) =>
+  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+
+const page = (message: string, status: 200 | 400 | 502 = 200) =>
+  new Response(`<!doctype html><title>Monarch</title><p>${escapeHtml(message)}</p>`, {
     status,
     headers: { "content-type": "text/html; charset=utf-8" },
   });
 
 export const monarchAuthRoutes = (deps: MonarchDeps = {}) => {
   const app = new Hono<{ Bindings: Env }>();
-  app.get("/start", async (c) =>
-    c.redirect(await startAuth(c.env, c.env.DB, deps.fetch ?? fetch, deps.now)),
-  );
+  app.get("/start", async (c) => {
+    try {
+      return c.redirect(await startAuth(c.env, c.env.DB, deps.fetch ?? fetch, deps.now));
+    } catch (e) {
+      return page(e instanceof Error ? e.message : String(e), 502);
+    }
+  });
   app.get("/callback", async (c) => {
     const code = c.req.query("code");
     const state = c.req.query("state");
     if (!code || !state) return page("Monarch did not return a code.", 400);
     try {
       await finishAuth(c.env.DB, deps.fetch ?? fetch, code, state, deps.now);
-    } catch {
-      return page("Monarch connection failed. Start again.", 400);
+    } catch (e) {
+      return page(e instanceof Error ? e.message : String(e), 502);
     }
     return page("Monarch connected. You can close this tab.");
   });

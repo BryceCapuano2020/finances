@@ -52,7 +52,7 @@ it("runs the full connect flow through the routes", async () => {
 it("rejects a bad callback", async () => {
   const { env, routes } = await setup();
   await routes.request("/start", {}, env);
-  expect((await routes.request("/callback?code=abc&state=bad", {}, env)).status).toBe(400);
+  expect((await routes.request("/callback?code=abc&state=bad", {}, env)).status).toBe(502);
   expect((await routes.request("/callback", {}, env)).status).toBe(400);
 });
 
@@ -159,4 +159,20 @@ it("computes the budget window", () => {
     start: "2029-12-01",
     end: "2030-02-28",
   });
+});
+
+it("shows registration failures as a 502 page with the message", async () => {
+  const { env, routes } = await setup({ registerStatus: 400 });
+  const res = await routes.request("/start", {}, env);
+  expect(res.status).toBe(502);
+  expect(await res.text()).toContain("invalid_client_metadata");
+});
+
+it("escapes error text", async () => {
+  const { env, routes } = await setup();
+  const res = await monarchAuthRoutes({
+    fetch: async () => new Response("<script>", { status: 500 }),
+  }).request("/start", {}, env);
+  expect(res.status).toBe(502);
+  expect(await res.text()).not.toContain("<script>");
 });

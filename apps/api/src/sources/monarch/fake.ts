@@ -25,6 +25,9 @@ export interface FakeOptions {
   pages?: unknown[];
   toolResults?: Record<string, unknown>;
   tokenResponse?: Record<string, unknown>;
+  tokenStatus?: number;
+  metadata?: Record<string, unknown>;
+  registerStatus?: number;
 }
 
 const json = (body: unknown, init: ResponseInit = {}) =>
@@ -69,8 +72,12 @@ export const fakeMonarch = (options: FakeOptions = {}) => {
         authorization_endpoint: `${AUTH_ORIGIN}/authorize`,
         token_endpoint: `${AUTH_ORIGIN}/token`,
         registration_endpoint: `${AUTH_ORIGIN}/register`,
+        ...options.metadata,
       });
-    if (url === `${AUTH_ORIGIN}/register`) return json({ client_id: "client-1" }, { status: 201 });
+    if (url === `${AUTH_ORIGIN}/register`)
+      return options.registerStatus
+        ? json({ error: "invalid_client_metadata" }, { status: options.registerStatus })
+        : json({ client_id: "client-1" }, { status: 201 });
     if (url === `${AUTH_ORIGIN}/token`)
       return json(
         options.tokenResponse ?? {
@@ -78,6 +85,7 @@ export const fakeMonarch = (options: FakeOptions = {}) => {
           refresh_token: "refresh-2",
           expires_in: 3600,
         },
+        { status: options.tokenStatus ?? 200 },
       );
     if (url !== MCP_URL) return new Response("not found", { status: 404 });
     const token = new Headers(init?.headers).get("authorization")?.replace("Bearer ", "") ?? "";
