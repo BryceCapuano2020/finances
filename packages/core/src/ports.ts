@@ -2,11 +2,13 @@ import type {
   Account,
   BudgetLine,
   Category,
+  Cents,
   Goal,
   Holding,
   Insight,
   IsoDate,
   IsoMonth,
+  IsoTimestamp,
   PaperRun,
   RecurringStream,
   Rule,
@@ -52,4 +54,16 @@ export interface Source {
 export interface BaselineStore {
   saveRun(run: PaperRun): Promise<void>;
   runs(limit: number): Promise<PaperRun[]>;
+}
+
+export interface SpendEntry {
+  at: IsoTimestamp;
+  feature: string;
+  model: string;
+  costCents: Cents;
+}
+
+export interface SpendLedger {
+  record(entry: SpendEntry): Promise<void>;
+  monthTotal(month: IsoMonth): Promise<Cents>;
 }

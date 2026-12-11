@@ -1,9 +1,11 @@
 import { Hono } from "hono";
 import { d1Baseline } from "./db/baseline.ts";
 import { d1Ledger } from "./db/ledger.ts";
+import { d1Spend } from "./db/spend.ts";
 import type { Env } from "./env.ts";
 import { baselineRoutes } from "./routes/baseline.ts";
 import { ledgerRoutes } from "./routes/ledger.ts";
+import { llmRoutes } from "./routes/llm.ts";
 import { monarchAuthRoutes, monarchSource } from "./sources/monarch/index.ts";
 import { snaptradeAuthRoutes, snaptradeSource } from "./sources/snaptrade/index.ts";
 import { runSync } from "./sync.ts";
@@ -27,7 +29,12 @@ app.route(
   baselineRoutes(
     () => d1Baseline(env.DB),
     () => env.BASELINE_TOKEN,
+    () => d1Spend(env.DB),
   ),
+);
+app.route(
+  "/api/llm",
+  llmRoutes(() => d1Spend(env.DB)),
 );
 app.route("/auth/monarch", monarchAuthRoutes());
 app.route("/auth/snaptrade", snaptradeAuthRoutes());

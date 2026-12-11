@@ -16,7 +16,7 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 | 2026-12-11 | Data | Keep our own copy in D1, synced from Monarch on a schedule |
 | 2026-12-11 | Edits | Edits stay in our app. Nothing writes back to Monarch. |
 | 2026-12-11 | LLM budget | $25/month hard cap. LLM jobs stop when it's reached. |
-| 2026-12-11 | Delivery | An in-app feed, plus push notifications for time-sensitive items |
+| 2026-12-11 | Delivery | An in-app feed, plus push notifications for time-sensitive items (now APNs, see Push) |
 | 2026-12-11 | Sleeve start | Run virattt/ai-hedge-fund on Alpaca paper for 6 months as the baseline, with a weekly rebalance scored against SPY |
 | 2026-12-11 | Baseline runtime | A weekly GitHub Actions cron runs the Python project and pushes results to the API Worker |
 | 2026-12-11 | Repo | Private repo `finances`, a TypeScript monorepo. CI with preview deploys, conventional commits and Release Please. No branch protection on the Free plan, so merges go through a script that checks status first. |
@@ -24,6 +24,13 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 | 2026-12-11 | Monarch sync | The official MCP server over OAuth, with the Worker as the MCP client |
 | 2026-12-11 | Hidden accounts | SnapTrade Personal for brokerage accounts the connector hides |
 | 2026-12-11 | v1 done | A daily driver: checked every day instead of Monarch |
+| 2026-12-11 | Phone | A native SwiftUI iOS app, started after web v1 lands |
+| 2026-12-11 | Web role | Desktop-first. Phone width only needs to stay usable. |
+| 2026-12-11 | iOS auth | A Cloudflare Access service token in the iOS Keychain |
+| 2026-12-11 | Push | APNs on iOS only. No web push. |
+| 2026-12-11 | Baseline data | Only the tickers financialdatasets.ai serves free. No paid data plan. |
+| 2026-12-11 | LLM use | The paper trader is the only Claude caller in v1 |
+| 2026-12-11 | LLM cap | One shared spend ledger in D1. Every Claude call records its cost and checks the month's $25 total first. |
 
 ## Effects on the research recommendations
 
