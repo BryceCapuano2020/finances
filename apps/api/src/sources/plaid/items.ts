@@ -57,6 +57,26 @@ export const plaidItems = (db: D1Database, vault: TokenVault) => ({
       .first<Row>();
     return row ? vault.open(row.access_token_enc) : null;
   },
+  async linkAccounts(itemId: string, accountIds: string[]) {
+    if (accountIds.length === 0) return;
+    await db.batch(
+      accountIds.map((id) =>
+        db
+          .prepare(
+            `INSERT INTO plaid_item_accounts (account_id, item_id) VALUES (?, ?)
+             ON CONFLICT(account_id) DO UPDATE SET item_id = excluded.item_id`,
+          )
+          .bind(id, itemId),
+      ),
+    );
+  },
+  async accountIds(itemId: string): Promise<string[]> {
+    const { results } = await db
+      .prepare("SELECT account_id FROM plaid_item_accounts WHERE item_id = ?")
+      .bind(itemId)
+      .all<{ account_id: string }>();
+    return results.map((r) => r.account_id);
+  },
   async add(itemId: string, institutionName: string, accessToken: string, now: string) {
     await db
       .prepare(
@@ -81,7 +101,10 @@ export const plaidItems = (db: D1Database, vault: TokenVault) => ({
       .run();
   },
   async remove(itemId: string) {
-    await db.prepare("DELETE FROM plaid_items WHERE item_id = ?").bind(itemId).run();
+    await db.batch([
+      db.prepare("DELETE FROM plaid_item_accounts WHERE item_id = ?").bind(itemId),
+      db.prepare("DELETE FROM plaid_items WHERE item_id = ?").bind(itemId),
+    ]);
   },
 });
 

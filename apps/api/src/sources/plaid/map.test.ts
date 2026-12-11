@@ -5,7 +5,14 @@ import {
   recurringResponse,
   transactionPages,
 } from "../../../test/plaid/fixtures.ts";
-import { mapAccounts, mapHoldings, mapRecurring, mapTransaction, netWorthPoint } from "./map.ts";
+import {
+  mapAccounts,
+  mapHoldings,
+  mapRecurring,
+  mapTransaction,
+  type PlaidTransaction,
+  pendingMoves,
+} from "./map.ts";
 
 const accounts = mapAccounts(accountsResponse.accounts, "Test Bank", "2030-11-10T00:00:00Z");
 
@@ -55,6 +62,13 @@ it("flips the sign of transactions so expenses are negative", () => {
   expect(card?.amountCents).toBe(-10);
 });
 
+it("exposes the pending transaction a posted one replaces", () => {
+  expect(pendingMoves([{ ...(transactionPages[1]?.modified[0] as PlaidTransaction) }])).toEqual([
+    { from: "plaid:tx_pending", to: "plaid:tx3" },
+  ]);
+  expect(pendingMoves(transactionPages[0]?.added ?? [])).toEqual([]);
+});
+
 it("maps recurring streams, skipping unknown cadences and inactive streams", () => {
   expect(
     mapRecurring([...recurringResponse.inflow_streams, ...recurringResponse.outflow_streams]),
@@ -101,12 +115,4 @@ it("groups holdings per account and merges duplicate symbols", () => {
       costBasisCents: 2550,
     },
   ]);
-});
-
-it("sums assets and liabilities into one net worth point", () => {
-  expect(netWorthPoint(accounts, "2030-11-10")).toEqual({
-    date: "2030-11-10",
-    assetsCents: 123456 + 50000 + 200025,
-    liabilitiesCents: -32110 - 500000,
-  });
 });

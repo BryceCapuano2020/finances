@@ -3,8 +3,6 @@ import type {
   AccountType,
   Cadence,
   Holding,
-  IsoDate,
-  NetWorthPoint,
   RecurringStream,
   Transaction,
 } from "@finances/core";
@@ -26,6 +24,7 @@ export interface PlaidTransaction {
   name: string;
   merchant_name?: string | null;
   pending: boolean;
+  pending_transaction_id?: string | null;
   personal_finance_category?: { primary: string; detailed: string } | null;
 }
 
@@ -168,8 +167,9 @@ export const mapHoldings = (
   return new Map([...byAccount].map(([id, symbols]) => [id, [...symbols.values()]]));
 };
 
-export const netWorthPoint = (accounts: Account[], date: IsoDate): NetWorthPoint => ({
-  date,
-  assetsCents: accounts.reduce((sum, a) => sum + Math.max(a.balanceCents, 0), 0),
-  liabilitiesCents: accounts.reduce((sum, a) => sum + Math.min(a.balanceCents, 0), 0),
-});
+export const pendingMoves = (rows: PlaidTransaction[]) =>
+  rows.flatMap((t) =>
+    t.pending_transaction_id
+      ? [{ from: prefixed(t.pending_transaction_id), to: prefixed(t.transaction_id) }]
+      : [],
+  );

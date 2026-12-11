@@ -1,3 +1,4 @@
+import { d1Ledger, type OverridableLedger } from "../../src/db/ledger.ts";
 import type { Env } from "../../src/env.ts";
 import {
   accountsResponse,
@@ -72,4 +73,24 @@ export const executionCtx = () => {
     } as unknown as ExecutionContext,
     done: async () => void (await Promise.all(pending)),
   };
+};
+
+export const plaidLedger = (db: D1Database) => {
+  const log: string[] = [];
+  const base = d1Ledger(db);
+  const ledger: OverridableLedger = {
+    ...base,
+    upsertTransactions: async (rows) => {
+      log.push(`upsert ${rows.map((r) => r.id).join(",")}`);
+      await base.upsertTransactions(rows);
+    },
+    carryOverrides: async (moves) =>
+      void log.push(`carry ${moves.map((m) => `${m.from}>${m.to}`).join(",")}`),
+    removeTransactions: async (ids) => {
+      log.push(`remove ${ids.join(",")}`);
+      await base.removeTransactions(ids);
+    },
+    removeAccounts: async (ids) => void log.push(`removeAccounts ${ids.join(",")}`),
+  };
+  return { ledger, log };
 };

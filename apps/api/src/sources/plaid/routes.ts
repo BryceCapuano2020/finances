@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
 import type { Env } from "../../env.ts";
-import { type PlaidConfig, type PlaidDeps, PlaidError, plaidConfig } from "./client.ts";
+import { ledgerFor, type PlaidConfig, type PlaidDeps, PlaidError, plaidConfig } from "./client.ts";
 import { plaidItems } from "./items.ts";
 import { runPlaidSync } from "./source.ts";
 
@@ -102,7 +102,10 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
         const itemId = c.req.param("id") ?? "";
         const accessToken = await items.accessToken(itemId);
         if (!accessToken) return c.json({ error: "Unknown item" }, 404);
-        await api("/item/remove", { access_token: accessToken });
+        await api("/item/remove", { access_token: accessToken }).catch((e: unknown) => {
+          if (!(e instanceof PlaidError && e.code === "ITEM_NOT_FOUND")) throw e;
+        });
+        await ledgerFor(deps, c.env.DB).removeAccounts(await items.accountIds(itemId));
         await items.remove(itemId);
         return c.json({ ok: true });
       }),

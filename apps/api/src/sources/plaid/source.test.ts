@@ -1,8 +1,15 @@
 import { expect, it } from "vitest";
 import { testD1 } from "../../../test/d1.ts";
-import { fakePlaid, plaidEnv, plaidError, TOKEN_KEY } from "../../../test/plaid/fake.ts";
+import {
+  fakePlaid,
+  plaidEnv,
+  plaidError,
+  plaidLedger,
+  TOKEN_KEY,
+} from "../../../test/plaid/fake.ts";
 import { d1Ledger } from "../../db/ledger.ts";
 import { plaidItems } from "./items.ts";
+import { tryLock } from "./locks.ts";
 import { plaidSource } from "./source.ts";
 import { tokenVault } from "./vault.ts";
 
@@ -14,9 +21,9 @@ const setup = async (overrides = {}) => {
   const vault = await tokenVault(TOKEN_KEY);
   const items = plaidItems(db, vault);
   await items.add("item-1", "Test Bank", "access-secret-1", "2030-11-01T00:00:00Z");
-  const ledger = d1Ledger(db);
+  const { ledger, log } = plaidLedger(db);
   const source = plaidSource(plaidEnv(db), { fetch: fake.fetchFn, now: () => NOW });
-  return { db, fake, items, ledger, source };
+  return { db, fake, items, ledger, log, source };
 };
 
 it("reports missing configuration", async () => {
@@ -34,10 +41,9 @@ it("syncs accounts, pages transactions, removes and saves the cursor", async () 
     counts: {
       accounts: 6,
       transactions: 3,
-      removed: 1,
+      removed: 2,
       recurring: 2,
       holdings: 2,
-      netWorth: 1,
       recurringSkipped: 0,
       holdingsSkipped: 0,
     },
@@ -51,9 +57,7 @@ it("syncs accounts, pages transactions, removes and saves the cursor", async () 
   expect(syncCalls.map((s) => s.body.cursor)).toEqual([undefined, "cursor-1"]);
   expect(syncCalls[0]?.body.access_token).toBe("access-secret-1");
   expect(syncCalls[0]?.headers.get("plaid-secret")).toBe("secret");
-  expect(await ledger.netWorth("2030-11-01", "2030-11-30")).toEqual([
-    { date: "2030-11-10", assetsCents: 373481, liabilitiesCents: -532110 },
-  ]);
+  expect(await ledger.netWorth("2030-01-01", "2030-12-31")).toEqual([]);
 });
 
 it("removes transactions Plaid reports as removed", async () => {
@@ -115,4 +119,61 @@ it("records an item error and leaves recurring and net worth alone", async () =>
   });
   expect((await items.list())[0]?.error).toBe("ITEM_LOGIN_REQUIRED");
   expect(await ledger.netWorth("2030-01-01", "2030-12-31")).toEqual([]);
+});
+
+it("carries overrides from the pending row to the posted row before removing it", async () => {
+  const { ledger, log, source } = await setup();
+  await source.sync(ledger, "2030-10-01");
+  const carry = log.findIndex((l) => l === "carry plaid:tx_pending>plaid:tx3");
+  expect(carry).toBeGreaterThan(
+    log.findIndex((l) => l.startsWith("upsert") && l.includes("plaid:tx3")),
+  );
+  expect(carry).toBeLessThan(
+    log.findIndex((l) => l.startsWith("remove") && l.includes("plaid:tx_pending")),
+  );
+});
+
+it("keeps an existing category when Plaid modifies a transaction", async () => {
+  const { db, ledger, source } = await setup();
+  await source.sync(ledger, "2030-10-01");
+  await ledger.upsertCategories([
+    {
+      id: "c1",
+      name: "Cafe",
+      group: "Food",
+      kind: "expense",
+      variability: null,
+      rollover: false,
+      emoji: "",
+      disabled: false,
+    },
+  ]);
+  await db.prepare("UPDATE transactions SET category_id = 'c1' WHERE id = 'plaid:tx3'").run();
+  await source.sync(ledger, "2030-10-01");
+  const row = await db
+    .prepare("SELECT category_id FROM transactions WHERE id = 'plaid:tx3'")
+    .first<{ category_id: string | null }>();
+  expect(row?.category_id).toBe("c1");
+});
+
+it("remembers which accounts belong to an item", async () => {
+  const { items, ledger, source } = await setup();
+  await source.sync(ledger, "2030-10-01");
+  expect((await items.accountIds("item-1")).sort()).toHaveLength(6);
+});
+
+it("skips when another sync holds the lock, and releases it afterwards", async () => {
+  const { db, fake, ledger, source } = await setup();
+  expect(await tryLock(db, NOW)).toBe(true);
+  const skipped = await source.sync(ledger, "2030-10-01");
+  expect(skipped).toMatchObject({
+    ok: true,
+    counts: {},
+    error: expect.stringContaining("already running"),
+  });
+  expect(fake.seen).toEqual([]);
+  const later = new Date(NOW.getTime() + 11 * 60_000);
+  const lateSource = plaidSource(plaidEnv(db), { fetch: fake.fetchFn, now: () => later });
+  expect((await lateSource.sync(ledger, "2030-10-01")).ok).toBe(true);
+  expect(await tryLock(db, later)).toBe(true);
 });
