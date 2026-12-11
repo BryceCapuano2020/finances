@@ -1,0 +1,111 @@
+name: Baseline
+
+on:
+  pull_request:
+    paths:
+      - baseline/**
+      - .github/workflows/baseline.yml
+  schedule:
+    - cron: "30 14 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: baseline
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --frozen
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run pytest
+
+  weekly:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    concurrency:
+      group: baseline-weekly
+      cancel-in-progress: false
+    env:
+      REPO_URL: https://github.com/${{ github.repository }}.git
+    steps:
+      - name: Check secrets
+        id: gate
+        env:
+          ALPACA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY_ID }}
+          ALPACA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FINANCIAL_DATASETS_API_KEY: ${{ secrets.FINANCIAL_DATASETS_API_KEY }}
+          BASELINE_TOKEN: ${{ secrets.BASELINE_TOKEN }}
+          API_URL: ${{ secrets.API_URL }}
+        run: |
+          missing=""
+          for name in ALPACA_API_KEY_ID ALPACA_API_SECRET_KEY ANTHROPIC_API_KEY FINANCIAL_DATASETS_API_KEY BASELINE_TOKEN API_URL; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice::Baseline skipped, missing secrets:$missing"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: steps.gate.outputs.ready == 'true'
+      - name: Load state
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          STATE_DIR="$RUNNER_TEMP/state"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          if git -c "http.extraheader=AUTHORIZATION: basic $auth" ls-remote --exit-code --heads "$REPO_URL" baseline-state > /dev/null; then
+            git -c "http.extraheader=AUTHORIZATION: basic $auth" clone --quiet --depth 1 --branch baseline-state "$REPO_URL" "$STATE_DIR"
+          else
+            git init --quiet -b baseline-state "$STATE_DIR"
+          fi
+      - name: Run weekly baseline
+        if: steps.gate.outputs.ready == 'true'
+        working-directory: baseline
+        env:
+          ALPACA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY_ID }}
+          ALPACA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FINANCIAL_DATASETS_API_KEY: ${{ secrets.FINANCIAL_DATASETS_API_KEY }}
+          BASELINE_TOKEN: ${{ secrets.BASELINE_TOKEN }}
+          API_URL: ${{ secrets.API_URL }}
+          STATE_PATH: ${{ runner.temp }}/state/state.json
+        run: |
+          uv sync --frozen --no-dev
+          uv run --frozen --no-dev python -m baseline
+      - name: Save state
+        if: always() && steps.gate.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/state"
+          [ -f state.json ] || exit 0
+          git add state.json
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit --quiet -m "chore(baseline): record the starting benchmark"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" push "$REPO_URL" HEAD:baseline-state
