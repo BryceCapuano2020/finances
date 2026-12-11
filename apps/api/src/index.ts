@@ -29,6 +29,7 @@ app.route(
   baselineRoutes(
     () => d1Baseline(env.DB),
     () => env.BASELINE_TOKEN,
+    () => d1Spend(env.DB),
   ),
 );
 app.route(
