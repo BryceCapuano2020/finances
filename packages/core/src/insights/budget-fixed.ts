@@ -1,5 +1,6 @@
 import { addMonths, monthOf } from "../dates.ts";
-import type { Detector, Insight, Snapshot } from "../domain.ts";
+import type { Detector, Insight, Transaction } from "../domain.ts";
+import { netTransactions } from "../flows/net.ts";
 import { formatDollars } from "../money.ts";
 import { median, sum } from "./format.ts";
 
@@ -9,28 +10,31 @@ const MIN_GAP_PERCENT = 15;
 const MIN_GAP_CENTS = 2500;
 const ACT_GAP_CENTS = 10000;
 
-const monthSpend = (snapshot: Snapshot, categoryId: string, month: string): number | null => {
-  const matches = snapshot.transactions.filter(
-    (t) => t.categoryId === categoryId && monthOf(t.date) === month,
-  );
+const monthSpend = (spending: Transaction[], categoryId: string, month: string): number | null => {
+  const matches = spending.filter((t) => t.categoryId === categoryId && monthOf(t.date) === month);
   return matches.length === 0 ? null : -sum(matches.map((t) => t.amountCents));
 };
 
-const recentSpend = (snapshot: Snapshot, categoryId: string): number[] | null => {
-  const current = monthOf(snapshot.asOf);
+const recentSpend = (
+  spending: Transaction[],
+  asOf: string,
+  categoryId: string,
+): number[] | null => {
+  const current = monthOf(asOf);
   const months = Array.from({ length: HISTORY_MONTHS }, (_, i) => addMonths(current, -(i + 1)));
-  const spends = months.map((month) => monthSpend(snapshot, categoryId, month));
+  const spends = months.map((month) => monthSpend(spending, categoryId, month));
   const active = spends.filter((s) => s !== null).length;
   return active < MIN_ACTIVE_MONTHS ? null : spends.map((s) => s ?? 0);
 };
 
 export const fixedLineDrift: Detector = (snapshot) => {
   const current = monthOf(snapshot.asOf);
+  const spending = netTransactions(snapshot);
   const insights: Insight[] = [];
   for (const line of snapshot.budget) {
     const category = snapshot.categories.find((c) => c.id === line.categoryId);
     if (line.month !== current || category?.variability !== "fixed") continue;
-    const spends = recentSpend(snapshot, line.categoryId);
+    const spends = recentSpend(spending, snapshot.asOf, line.categoryId);
     if (!spends) continue;
     const actual = median(spends);
     const gap = Math.abs(line.plannedCents - actual);

@@ -1,6 +1,7 @@
 import { isExpense } from "../categorize/category-kind.ts";
 import { addMonths, monthOf } from "../dates.ts";
 import type { BudgetLine, IsoMonth, Snapshot } from "../domain.ts";
+import { netTransactions } from "../flows/net.ts";
 
 const key = (categoryId: string, month: IsoMonth): string => `${categoryId}:${month}`;
 
@@ -24,7 +25,7 @@ export const budgetFor = (snapshot: Snapshot, month: IsoMonth): BudgetLine[] => 
   const first = earliestLines(snapshot.budget);
   const planned = sumBy(snapshot.budget.map((l) => [key(l.categoryId, l.month), l.plannedCents]));
   const expenseIds = new Set(snapshot.categories.filter(isExpense).map((c) => c.id));
-  const counted = snapshot.transactions.filter(
+  const counted = netTransactions(snapshot).filter(
     (t) => !t.pending && t.categoryId !== null && expenseIds.has(t.categoryId),
   );
   const actual = sumBy(

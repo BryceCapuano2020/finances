@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { account, category, emptySnapshot, tx, withSnapshot } from "../insights/testkit.ts";
+import { cashFlow } from "./cash-flow.ts";
+
+const categories = [
+  category({ id: "pay", name: "Pay", group: "Income", kind: "income" }),
+  category({ id: "food", name: "Food", group: "Living" }),
+  category({ id: "xfer", kind: "transfer" }),
+];
+
+const snap = (transactions: ReturnType<typeof tx>[], extra = {}) =>
+  withSnapshot({ categories, transactions, ...extra });
+
+describe("cashFlow", () => {
+  it("is empty for an empty snapshot", () => {
+    const flow = cashFlow(emptySnapshot(), "2026-12-01", "2026-12-31");
+    expect(flow).toMatchObject({ incomeCents: 0, expenseCents: 0, netCents: 0, savingsRate: 0 });
+    expect(flow.nodes).toEqual([]);
+  });
+
+  it("sums income and spending in the range, netting refunds", () => {
+    const flow = cashFlow(
+      snap([
+        tx({ id: "a", categoryId: "pay", amountCents: 100000 }),
+        tx({ id: "b", categoryId: "food", amountCents: -20000 }),
+        tx({ id: "c", categoryId: "food", amountCents: 5000 }),
+        tx({ id: "d", categoryId: "food", amountCents: -999, date: "2026-11-30" }),
+      ]),
+      "2026-12-01",
+      "2026-12-31",
+    );
+    expect(flow).toMatchObject({ incomeCents: 100000, expenseCents: 15000, netCents: 85000 });
+    expect(flow.links.every((l) => l.valueCents > 0)).toBe(true);
+  });
+
+  it("leaves out transfer pairs and folds confirmed paybacks", () => {
+    const accounts = [
+      account({ id: "chk" }),
+      account({ id: "card", type: "credit" }),
+      account({ id: "v", institution: "Venmo" }),
+    ];
+    const flow = cashFlow(
+      snap(
+        [
+          tx({ id: "c", accountId: "chk", categoryId: "food", amountCents: -10000 }),
+          tx({ id: "p", accountId: "v", categoryId: "pay", amountCents: 4000 }),
+          tx({ id: "o", accountId: "chk", amountCents: -50000 }),
+          tx({ id: "i", accountId: "card", amountCents: 50000 }),
+        ],
+        { accounts, paybackLinks: [{ id: "l", chargeId: "c", paybackId: "p", confirmed: true }] },
+      ),
+      "2026-12-01",
+      "2026-12-31",
+    );
+    expect(flow).toMatchObject({ incomeCents: 0, expenseCents: 6000 });
+  });
+});
