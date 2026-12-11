@@ -29,3 +29,40 @@ test("on a phone the nav is one row", async ({ page }) => {
   );
   expect(new Set(tops).size).toBe(1);
 });
+
+test.describe("planned amount editing", () => {
+  test.beforeEach(async ({ page }) => openDemo(page, "/budget"));
+
+  test("click then type replaces the value", async ({ page }) => {
+    const input = page.locator(".cell-input").first();
+    await input.click();
+    await page.keyboard.type("555");
+    await page.keyboard.press("Enter");
+    await expect(input).toHaveValue("$555");
+  });
+
+  test("tabbing in then typing replaces the value", async ({ page }) => {
+    const input = page.locator(".cell-input").first();
+    await page.getByRole("link", { name: "Connections" }).focus();
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press("Tab");
+      if (await input.evaluate((el) => el === document.activeElement)) break;
+    }
+    await page.keyboard.type("321");
+    await page.keyboard.press("Enter");
+    await expect(input).toHaveValue("$321");
+  });
+
+  test("blur commits and Escape reverts", async ({ page }) => {
+    const input = page.locator(".cell-input").first();
+    const original = await input.inputValue();
+    await input.click();
+    await page.keyboard.type("999");
+    await page.keyboard.press("Escape");
+    await expect(input).toHaveValue(original);
+    await input.click();
+    await page.keyboard.type("1,500");
+    await page.getByRole("heading", { name: /Budget/ }).click();
+    await expect(input).toHaveValue("$1,500");
+  });
+});

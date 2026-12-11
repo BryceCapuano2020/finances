@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { centsToInput, dollarsToCents, plannedLabel } from "../../lib/moneyInput.ts";
 
 export const PlannedCell = ({
@@ -11,22 +11,40 @@ export const PlannedCell = ({
   onSave: (cents: number) => void;
 }) => {
   const [text, setText] = useState<string | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const justOpened = useRef(false);
+  const cancelled = useRef(false);
+
+  useLayoutEffect(() => {
+    if (text !== null && justOpened.current) {
+      justOpened.current = false;
+      input.current?.select();
+    }
+  }, [text]);
+
   return (
     <input
+      ref={input}
       className="cell-input num r"
       inputMode="decimal"
       aria-label={`Budget for ${name}`}
       value={text ?? plannedLabel(cents)}
-      onFocus={(e) => {
+      onFocus={() => {
+        cancelled.current = false;
+        justOpened.current = true;
         setText(centsToInput(cents));
-        const input = e.target;
-        setTimeout(() => input.select(), 0);
       }}
       onChange={(e) => setText(e.target.value)}
-      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") {
+          cancelled.current = true;
+          e.currentTarget.blur();
+        }
+      }}
       onBlur={() => {
         const next = dollarsToCents(text ?? "");
-        if (next !== null && next !== cents) onSave(next);
+        if (!cancelled.current && next !== null && next !== cents) onSave(next);
         setText(null);
       }}
     />
