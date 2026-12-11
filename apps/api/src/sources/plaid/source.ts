@@ -25,14 +25,6 @@ import {
 
 const PAGE_SIZE = 500;
 const MUTATION_RETRIES = 3;
-const OPTIONAL_PRODUCT_ERRORS = new Set([
-  "PRODUCT_NOT_READY",
-  "PRODUCTS_NOT_SUPPORTED",
-  "PRODUCT_NOT_ENABLED",
-  "INVALID_PRODUCT",
-  "ADDITIONAL_CONSENT_REQUIRED",
-]);
-
 interface SyncPage {
   added: PlaidTransaction[];
   modified: PlaidTransaction[];
@@ -41,10 +33,10 @@ interface SyncPage {
   has_more: boolean;
 }
 
-const optional = async <T>(request: Promise<T>): Promise<T | null> =>
+const optional = async <T>(request: Promise<T>, skipped: string[]): Promise<T | null> =>
   request.catch((e: unknown) => {
-    if (e instanceof PlaidError && OPTIONAL_PRODUCT_ERRORS.has(e.code)) return null;
-    throw e;
+    skipped.push(e instanceof PlaidError ? e.code : e instanceof Error ? e.message : String(e));
+    return null;
   });
 
 const syncTransactions = async (api: PlaidApi, writer: LedgerWriter, item: PlaidItem) => {
@@ -90,6 +82,8 @@ export const syncPlaid = async (
   const accounts: Account[] = [];
   const streams: RecurringStream[] = [];
   const failures: string[] = [];
+  const recurringSkipped: string[] = [];
+  const holdingsSkipped: string[] = [];
   const stamp = now.toISOString();
 
   for (const item of await items.withTokens()) {
@@ -110,6 +104,7 @@ export const syncPlaid = async (
           "/transactions/recurring/get",
           body,
         ),
+        recurringSkipped,
       );
       if (recurring)
         streams.push(...mapRecurring([...recurring.inflow_streams, ...recurring.outflow_streams]));
@@ -122,6 +117,7 @@ export const syncPlaid = async (
                 "/investments/holdings/get",
                 body,
               ),
+              holdingsSkipped,
             )
           : null;
       if (held) {
@@ -140,16 +136,27 @@ export const syncPlaid = async (
     }
   }
 
-  if (failures.length === 0) {
+  const complete = failures.length === 0;
+  if (complete) await writer.replaceNetWorth("plaid", [netWorthPoint(accounts, todayIso(now))]);
+  if (complete && recurringSkipped.length === 0) {
     await writer.replaceRecurring("plaid", streams);
-    await writer.replaceNetWorth("plaid", [netWorthPoint(accounts, todayIso(now))]);
     counts.recurring = streams.length;
   }
+  const notes = [
+    ...failures,
+    ...recurringSkipped.map((code) => `recurring skipped: ${code}`),
+    ...holdingsSkipped.map((code) => `holdings skipped: ${code}`),
+  ];
   return {
     source: "plaid" as const,
-    ok: failures.length === 0,
-    counts: { ...counts, netWorth: failures.length === 0 ? 1 : 0 },
-    ...(failures.length > 0 && { error: failures.join("; ") }),
+    ok: complete,
+    counts: {
+      ...counts,
+      netWorth: complete ? 1 : 0,
+      recurringSkipped: recurringSkipped.length,
+      holdingsSkipped: holdingsSkipped.length,
+    },
+    ...(notes.length > 0 && { error: notes.join("; ") }),
   };
 };
 

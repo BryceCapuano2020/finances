@@ -31,7 +31,16 @@ it("syncs accounts, pages transactions, removes and saves the cursor", async () 
   expect(result).toEqual({
     source: "plaid",
     ok: true,
-    counts: { accounts: 6, transactions: 3, removed: 1, recurring: 2, holdings: 2, netWorth: 1 },
+    counts: {
+      accounts: 6,
+      transactions: 3,
+      removed: 1,
+      recurring: 2,
+      holdings: 2,
+      netWorth: 1,
+      recurringSkipped: 0,
+      holdingsSkipped: 0,
+    },
   });
   expect((await ledger.accounts()).map((a) => a.id)).toHaveLength(6);
   const txs = await ledger.transactions({ from: "2030-11-01", to: "2030-11-30", limit: 10 });
@@ -64,13 +73,22 @@ it("removes transactions Plaid reports as removed", async () => {
   expect(seen).toEqual([["plaid:tx1"]]);
 });
 
-it("skips holdings quietly when the product is not enabled", async () => {
+it("treats any holdings or recurring error as non-fatal and reports the code", async () => {
   const { items, ledger, source } = await setup({
-    "/investments/holdings/get": plaidError("PRODUCTS_NOT_SUPPORTED"),
+    "/investments/holdings/get": plaidError("SOME_NEW_CODE"),
+    "/transactions/recurring/get": plaidError("PRODUCT_NOT_READY"),
   });
   const result = await source.sync(ledger, "2030-10-01");
   expect(result.ok).toBe(true);
-  expect(result.counts.holdings).toBe(0);
+  expect(result.counts).toMatchObject({
+    transactions: 3,
+    holdings: 0,
+    recurring: 0,
+    holdingsSkipped: 1,
+    recurringSkipped: 1,
+  });
+  expect(result.error).toContain("holdings skipped: SOME_NEW_CODE");
+  expect(result.error).toContain("recurring skipped: PRODUCT_NOT_READY");
   expect((await items.list())[0]?.error).toBeNull();
 });
 
