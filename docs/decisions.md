@@ -17,7 +17,9 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 | 2026-12-11 | Edits | Edits stay in our app. Nothing writes back to Monarch. |
 | 2026-12-11 | LLM budget | $25/month hard cap. LLM jobs stop when it's reached. |
 | 2026-12-11 | Delivery | An in-app feed, plus push notifications for time-sensitive items |
-| 2026-12-11 | Sleeve start | Run the best public open-source LLM trading project on Alpaca paper for 6 months as a baseline. Which project is pending research. |
+| 2026-12-11 | Sleeve start | Run virattt/ai-hedge-fund on Alpaca paper for 6 months as the baseline, with a weekly rebalance scored against SPY |
+| 2026-12-11 | Baseline runtime | A weekly GitHub Actions cron runs the Python project and pushes results to the API Worker |
+| 2026-12-11 | Repo | Private repo `finances`, a TypeScript monorepo. CI with preview deploys, conventional commits and Release Please. No branch protection on the Free plan, so merges go through a script that checks status first. |
 | 2026-12-11 | Insights v1 | Budget drift, cash and savings, data hygiene. Recurring and subscription insights are not in v1. |
 | 2026-12-11 | Monarch sync | The official MCP server over OAuth, with the Worker as the MCP client |
 | 2026-12-11 | Hidden accounts | SnapTrade Personal for brokerage accounts the connector hides |
@@ -33,6 +35,5 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens
 - SnapTrade setup for the accounts Finicity hides
-- The base trading project, from docs/research/trading-agents.md
 - The live sleeve size and guardrail numbers, decided after the paper period
 - The accent color and the dark palette, to be shown as a preview before any UI work
