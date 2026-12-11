@@ -11,8 +11,9 @@ export const netWorthSeries = (rows: BalanceRow[], from: IsoDate, to: IsoDate): 
   const closedOn = new Map<string, IsoDate>();
   for (const row of rows) if (row.closed_on) closedOn.set(row.account_id, row.closed_on);
 
+  if (!rows.length) return [];
   const dates = [...new Set([from, to, ...rows.map((r) => r.date), ...closedOn.values()])]
-    .filter((date) => date >= from && date <= to)
+    .filter((date) => date >= from && date <= to && date >= (rows[0]?.date ?? from))
     .sort();
 
   const latest = new Map<string, number>();
