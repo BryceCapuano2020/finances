@@ -1,7 +1,7 @@
 import type { Env } from "../../env.ts";
 import { sign } from "./sign.ts";
 
-export const SNAPTRADE_BASE = "https://api.snaptrade.com";
+const SNAPTRADE_BASE = "https://api.snaptrade.com";
 
 export interface SnapTradeUser {
   userId: string;
