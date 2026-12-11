@@ -9,24 +9,18 @@ const sumBy = (entries: Array<[string, number]>): Map<string, number> => {
   return totals;
 };
 
-const rolloverInto = (
-  categoryId: string,
-  month: IsoMonth,
-  firstMonth: IsoMonth,
-  planned: Map<string, number>,
-  actual: Map<string, number>,
-): number => {
-  let carried = 0;
-  for (let m = firstMonth; m < month; m = addMonths(m, 1)) {
-    carried += (planned.get(key(categoryId, m)) ?? 0) + (actual.get(key(categoryId, m)) ?? 0);
+const earliestLines = (lines: BudgetLine[]): Map<string, BudgetLine> => {
+  const earliest = new Map<string, BudgetLine>();
+  for (const l of lines) {
+    const current = earliest.get(l.categoryId);
+    if (!current || l.month < current.month) earliest.set(l.categoryId, l);
   }
-  return carried;
+  return earliest;
 };
 
 export const budgetFor = (snapshot: Snapshot, month: IsoMonth): BudgetLine[] => {
-  const firstMonth = snapshot.budget.map((l) => l.month).sort()[0];
-  if (!firstMonth) return [];
   const rolling = new Set(snapshot.categories.filter((c) => c.rollover).map((c) => c.id));
+  const first = earliestLines(snapshot.budget);
   const planned = sumBy(snapshot.budget.map((l) => [key(l.categoryId, l.month), l.plannedCents]));
   const actual = sumBy(
     snapshot.transactions.flatMap(
@@ -34,12 +28,21 @@ export const budgetFor = (snapshot: Snapshot, month: IsoMonth): BudgetLine[] => 
         t.categoryId ? [[key(t.categoryId, monthOf(t.date)), t.amountCents]] : [],
     ),
   );
+
+  const rolloverInto = (categoryId: string): number => {
+    const opening = first.get(categoryId);
+    if (!opening || month < opening.month) return 0;
+    let carried = opening.rolloverCents;
+    for (let m = opening.month; m < month; m = addMonths(m, 1)) {
+      carried += (planned.get(key(categoryId, m)) ?? 0) + (actual.get(key(categoryId, m)) ?? 0);
+    }
+    return carried;
+  };
+
   return snapshot.budget
     .filter((l) => l.month === month)
     .map((l) => ({
       ...l,
-      rolloverCents: rolling.has(l.categoryId)
-        ? rolloverInto(l.categoryId, month, firstMonth, planned, actual)
-        : 0,
+      rolloverCents: rolling.has(l.categoryId) ? rolloverInto(l.categoryId) : 0,
     }));
 };

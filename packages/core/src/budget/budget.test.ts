@@ -89,4 +89,38 @@ describe("budgetFor", () => {
     });
     expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(1500);
   });
+
+  it("treats the stored rollover on the earliest line as the opening balance", () => {
+    const snapshot = withSnapshot({
+      categories: [dining],
+      budget: [
+        line({ month: "2026-10", categoryId: "dining", plannedCents: 10000, rolloverCents: 2500 }),
+        line({ month: "2026-11", categoryId: "dining", plannedCents: 10000 }),
+        line({ month: "2026-12", categoryId: "dining", plannedCents: 10000 }),
+      ],
+      transactions: [spend("a", "2026-10-05", 4000), spend("b", "2026-11-05", 12000)],
+    });
+    expect(budgetFor(snapshot, "2026-10")[0]?.rolloverCents).toBe(2500);
+    expect(budgetFor(snapshot, "2026-11")[0]?.rolloverCents).toBe(8500);
+    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(6500);
+  });
+
+  it("ignores stored rollover on later lines", () => {
+    const snapshot = withSnapshot({
+      categories: [dining],
+      budget: [
+        line({ month: "2026-11", categoryId: "dining", plannedCents: 1000 }),
+        line({ month: "2026-12", categoryId: "dining", plannedCents: 1000, rolloverCents: 99999 }),
+      ],
+    });
+    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(1000);
+  });
+
+  it("keeps zero for categories without rollover even with an opening balance", () => {
+    const snapshot = withSnapshot({
+      categories: [rent],
+      budget: [line({ month: "2026-12", categoryId: "rent", rolloverCents: 5000 })],
+    });
+    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(0);
+  });
 });
