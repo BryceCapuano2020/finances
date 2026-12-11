@@ -29,3 +29,23 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Skip until the web app has an e2e script
+        id: has
+        run: echo "e2e=$(node -p "Boolean(require('./apps/web/package.json').scripts.e2e)")" >> "$GITHUB_OUTPUT"
+      - if: steps.has.outputs.e2e == 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.has.outputs.e2e == 'true'
+        run: npm run e2e -w @finances/web
