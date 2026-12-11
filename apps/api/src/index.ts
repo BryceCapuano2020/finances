@@ -13,8 +13,16 @@ import { plaidRoutes, plaidSource, plaidWebhook } from "./sources/plaid/index.ts
 import { snaptradeAuthRoutes, snaptradeSource } from "./sources/snaptrade/index.ts";
 import { runSync } from "./sync.ts";
 
-export const buildApp = (env: Env) =>
-  new Hono<{ Bindings: Env; Variables: AccessVariables }>()
+const monarchOn = (env: Env) => env.MONARCH_ENABLED === "true";
+
+export const sourcesFor = (env: Env) => [
+  plaidSource(env),
+  ...(monarchOn(env) ? [monarchSource(env)] : []),
+  snaptradeSource(env),
+];
+
+export const buildApp = (env: Env) => {
+  const app = new Hono<{ Bindings: Env; Variables: AccessVariables }>()
     .use(accessGuard(accessConfig))
     .get("/health", (c) => c.json({ ok: true }))
     .route(
@@ -34,18 +42,13 @@ export const buildApp = (env: Env) =>
     )
     .route("/api/plaid", plaidRoutes())
     .route("/webhooks/plaid", plaidWebhook())
-    .route("/auth/monarch", monarchAuthRoutes())
     .route("/auth/snaptrade", snaptradeAuthRoutes());
+  return monarchOn(env) ? app.route("/auth/monarch", monarchAuthRoutes()) : app;
+};
 
 export default {
   fetch: (request, env, ctx) => buildApp(env).fetch(request, env, ctx),
   scheduled: async (_event, env, ctx) => {
-    ctx.waitUntil(
-      runSync(
-        d1Ledger(env.DB),
-        [plaidSource(env), monarchSource(env), snaptradeSource(env)],
-        todayIso(),
-      ),
-    );
+    ctx.waitUntil(runSync(d1Ledger(env.DB), sourcesFor(env), todayIso()));
   },
 } satisfies ExportedHandler<Env>;

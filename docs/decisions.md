@@ -31,6 +31,7 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 | 2026-12-11 | Baseline data | No paid data plan. financialdatasets.ai has no free tier, so swap ai-hedge-fund's data layer for free sources: SEC EDGAR, plus Alpaca prices and news. |
 | 2026-12-11 | LLM use | The paper trader is the only Claude caller in v1 |
 | 2026-12-11 | Aggregator (revised) | Replace Monarch with Plaid as the only source. Monarch's categories, rules, budget and goals get imported once, then budgets, goals and categorization live in our app. Monarch code is removed once Plaid sync is live. |
+| 2026-12-11 | Monarch off | Keep the Monarch code but switch it off with `MONARCH_ENABLED` (default off). Data comes from a one-time Monarch snapshot until Plaid production is live. |
 | 2026-12-11 | LLM cap | One shared spend ledger in D1. Every Claude call records its cost and checks the month's $25 total first. |
 
 ## Effects on the research recommendations

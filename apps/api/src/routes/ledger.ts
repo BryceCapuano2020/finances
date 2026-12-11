@@ -24,7 +24,7 @@ const parseOverride = (body: unknown): TransactionOverride | null => {
   return valid && present ? (body as TransactionOverride) : null;
 };
 
-const syncSources: SourceName[] = ["plaid", "monarch", "snaptrade"];
+const syncSources: SourceName[] = ["plaid", "snaptrade"];
 
 export const ledgerRoutes = (store: () => OverridableLedger) => {
   const app = new Hono();
