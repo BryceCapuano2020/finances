@@ -1,0 +1,9 @@
+private/
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+.env*
+*.db
+coverage/
+.DS_Store
