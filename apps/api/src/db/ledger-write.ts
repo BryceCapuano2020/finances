@@ -1,0 +1,291 @@
+import type { LedgerStore, LedgerWriter } from "@finances/core";
+import { flag } from "./ledger-rows.ts";
+
+export interface TransactionOverride {
+  categoryId?: string;
+  notes?: string;
+  reviewed?: boolean;
+}
+
+export type LedgerWrites = LedgerWriter &
+  Pick<LedgerStore, "recordSync" | "saveInsights"> & {
+    setOverride(transactionId: string, override: TransactionOverride): Promise<boolean>;
+    dismissInsight(key: string): Promise<boolean>;
+  };
+
+export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites => {
+  const replace = (
+    table: string,
+    scope: string,
+    scopeValue: string,
+    inserts: D1PreparedStatement[],
+  ) =>
+    db.batch([db.prepare(`DELETE FROM ${table} WHERE ${scope} = ?`).bind(scopeValue), ...inserts]);
+
+  return {
+    async upsertAccounts(accounts) {
+      if (!accounts.length) return;
+      await db.batch(
+        accounts.map((a) =>
+          db
+            .prepare(
+              `INSERT INTO accounts (id, source, external_id, name, institution, type, subtype, balance_cents, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET source = excluded.source, external_id = excluded.external_id,
+                 name = excluded.name, institution = excluded.institution, type = excluded.type,
+                 subtype = excluded.subtype, balance_cents = excluded.balance_cents, updated_at = excluded.updated_at`,
+            )
+            .bind(
+              a.id,
+              a.source,
+              a.externalId,
+              a.name,
+              a.institution,
+              a.type,
+              a.subtype,
+              a.balanceCents,
+              a.updatedAt,
+            ),
+        ),
+      );
+    },
+
+    async upsertCategories(categories) {
+      if (!categories.length) return;
+      await db.batch(
+        categories.map((c) =>
+          db
+            .prepare(
+              `INSERT INTO categories (id, name, grp, kind, variability, rollover, emoji, disabled)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET name = excluded.name, grp = excluded.grp, kind = excluded.kind,
+                 variability = excluded.variability, rollover = excluded.rollover, emoji = excluded.emoji,
+                 disabled = excluded.disabled`,
+            )
+            .bind(
+              c.id,
+              c.name,
+              c.group,
+              c.kind,
+              c.variability,
+              flag(c.rollover),
+              c.emoji,
+              flag(c.disabled),
+            ),
+        ),
+      );
+    },
+
+    async upsertTransactions(rows) {
+      if (!rows.length) return;
+      await db.batch(
+        rows.map((t) =>
+          db
+            .prepare(
+              `INSERT INTO transactions (id, account_id, date, amount_cents, merchant, raw_description, category_id, notes, pending, reviewed)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET account_id = excluded.account_id, date = excluded.date,
+                 amount_cents = excluded.amount_cents, merchant = excluded.merchant,
+                 raw_description = excluded.raw_description, category_id = excluded.category_id,
+                 notes = excluded.notes, pending = excluded.pending, reviewed = excluded.reviewed`,
+            )
+            .bind(
+              t.id,
+              t.accountId,
+              t.date,
+              t.amountCents,
+              t.merchant,
+              t.rawDescription,
+              t.categoryId,
+              t.notes,
+              flag(t.pending),
+              flag(t.reviewed),
+            ),
+        ),
+      );
+    },
+
+    async replaceBudget(month, lines) {
+      await replace(
+        "budget_lines",
+        "month",
+        month,
+        lines.map((l) =>
+          db
+            .prepare(
+              "INSERT INTO budget_lines (month, category_id, planned_cents, rollover_cents) VALUES (?, ?, ?, ?)",
+            )
+            .bind(l.month, l.categoryId, l.plannedCents, l.rolloverCents),
+        ),
+      );
+    },
+
+    async replaceRecurring(source, streams) {
+      await replace(
+        "recurring_streams",
+        "source",
+        source,
+        streams.map((s) =>
+          db
+            .prepare(
+              `INSERT INTO recurring_streams (id, source, merchant, cadence, amount_cents, account_id, category_id, last_date, next_date)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            )
+            .bind(
+              s.id,
+              source,
+              s.merchant,
+              s.cadence,
+              s.amountCents,
+              s.accountId,
+              s.categoryId,
+              s.lastDate,
+              s.nextDate,
+            ),
+        ),
+      );
+    },
+
+    async replaceGoals(source, goals) {
+      await replace(
+        "goals",
+        "source",
+        source,
+        goals.map((g) =>
+          db
+            .prepare(
+              `INSERT INTO goals (id, source, name, target_cents, current_cents, monthly_planned_cents)
+               VALUES (?, ?, ?, ?, ?, ?)`,
+            )
+            .bind(g.id, source, g.name, g.targetCents, g.currentCents, g.monthlyPlannedCents),
+        ),
+      );
+    },
+
+    async replaceRules(source, rules) {
+      await replace(
+        "rules",
+        "source",
+        source,
+        rules.map((r) =>
+          db
+            .prepare(
+              "INSERT INTO rules (id, source, criteria_json, actions_json) VALUES (?, ?, ?, ?)",
+            )
+            .bind(r.id, source, JSON.stringify(r.criteria), JSON.stringify(r.actions)),
+        ),
+      );
+    },
+
+    async replaceHoldings(accountId, holdings) {
+      await replace(
+        "holdings",
+        "account_id",
+        accountId,
+        holdings.map((h) =>
+          db
+            .prepare(
+              `INSERT INTO holdings (account_id, symbol, quantity, value_cents, cost_basis_cents)
+               VALUES (?, ?, ?, ?, ?)`,
+            )
+            .bind(accountId, h.symbol, h.quantity, h.valueCents, h.costBasisCents),
+        ),
+      );
+    },
+
+    async replaceNetWorth(source, points) {
+      if (!points.length) return;
+      const dates = points.map((p) => p.date).sort();
+      await db.batch([
+        db
+          .prepare("DELETE FROM net_worth_history WHERE source = ? AND date >= ? AND date <= ?")
+          .bind(source, dates[0], dates[dates.length - 1]),
+        ...points.map((p) =>
+          db
+            .prepare(
+              `INSERT INTO net_worth_history (source, date, assets_cents, liabilities_cents)
+               VALUES (?, ?, ?, ?)`,
+            )
+            .bind(source, p.date, p.assetsCents, p.liabilitiesCents),
+        ),
+      ]);
+    },
+
+    async recordSync(r) {
+      await db
+        .prepare(
+          `INSERT INTO sync_runs (source, started_at, finished_at, ok, counts_json, error)
+           VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          r.source,
+          r.startedAt,
+          r.finishedAt,
+          flag(r.ok),
+          JSON.stringify(r.counts),
+          r.error ?? null,
+        )
+        .run();
+    },
+
+    async saveInsights(insights) {
+      await db.batch([
+        ...insights.map((i) =>
+          db
+            .prepare(
+              `INSERT INTO insights (key, kind, severity, title, detail, figures_json, subject_ids_json, first_seen_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(key) DO UPDATE SET kind = excluded.kind, severity = excluded.severity,
+                 title = excluded.title, detail = excluded.detail, figures_json = excluded.figures_json,
+                 subject_ids_json = excluded.subject_ids_json`,
+            )
+            .bind(
+              i.key,
+              i.kind,
+              i.severity,
+              i.title,
+              i.detail,
+              JSON.stringify(i.figures),
+              JSON.stringify(i.subjectIds),
+              now(),
+            ),
+        ),
+        db
+          .prepare(
+            "DELETE FROM insights WHERE dismissed_at IS NULL AND key NOT IN (SELECT value FROM json_each(?))",
+          )
+          .bind(JSON.stringify(insights.map((i) => i.key))),
+      ]);
+    },
+
+    async dismissInsight(key) {
+      const r = await db
+        .prepare("UPDATE insights SET dismissed_at = ? WHERE key = ? AND dismissed_at IS NULL")
+        .bind(now(), key)
+        .run();
+      return r.meta.changes > 0;
+    },
+
+    async setOverride(transactionId, o) {
+      const r = await db
+        .prepare(
+          `INSERT INTO transaction_overrides (transaction_id, category_id, notes, reviewed, updated_at)
+           SELECT id, ?, ?, ?, ? FROM transactions WHERE id = ?
+           ON CONFLICT(transaction_id) DO UPDATE SET
+             category_id = COALESCE(excluded.category_id, category_id),
+             notes = COALESCE(excluded.notes, notes),
+             reviewed = COALESCE(excluded.reviewed, reviewed),
+             updated_at = excluded.updated_at`,
+        )
+        .bind(
+          o.categoryId ?? null,
+          o.notes ?? null,
+          o.reviewed === undefined ? null : flag(o.reviewed),
+          now(),
+          transactionId,
+        )
+        .run();
+      return r.meta.changes > 0;
+    },
+  };
+};
