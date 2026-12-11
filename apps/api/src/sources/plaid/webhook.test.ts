@@ -60,27 +60,27 @@ const event = (extra: Record<string, unknown>) =>
   });
 
 it("runs a sync for a verified SYNC_UPDATES_AVAILABLE", async () => {
-  const { fake, send } = await setup("kid-ok");
+  const { fake, send } = await setup("kid-ok-0001");
   const body = event({});
-  const res = await send(body, await signed(body, "kid-ok"));
+  const res = await send(body, await signed(body, "kid-ok-0001"));
   expect(res.status).toBe(200);
   expect(fake.seen.some((s) => s.path === "/accounts/get")).toBe(true);
 });
 
 it("rejects a missing header, a tampered body and a stale token", async () => {
-  const { fake, send } = await setup("kid-bad");
+  const { fake, send } = await setup("kid-bad-0001");
   const body = event({});
   expect((await send(body)).status).toBe(401);
-  expect((await send(`${body} `, await signed(body, "kid-bad"))).status).toBe(401);
-  expect((await send(body, await signed(body, "kid-bad", NOW.getTime() / 1000 - 600))).status).toBe(
-    401,
-  );
+  expect((await send(`${body} `, await signed(body, "kid-bad-0001"))).status).toBe(401);
+  expect(
+    (await send(body, await signed(body, "kid-bad-0001", NOW.getTime() / 1000 - 600))).status,
+  ).toBe(401);
   expect((await send(body, "not-a-jwt")).status).toBe(401);
   expect(fake.seen.some((s) => s.path === "/accounts/get")).toBe(false);
 });
 
 it("records item errors and syncs", async () => {
-  const { db, send } = await setup("kid-err", {
+  const { db, send } = await setup("kid-err-0001", {
     "/accounts/get": plaidError("ITEM_LOGIN_REQUIRED"),
   });
   const body = event({
@@ -88,14 +88,42 @@ it("records item errors and syncs", async () => {
     webhook_code: "ERROR",
     error: { error_code: "ITEM_LOGIN_REQUIRED" },
   });
-  expect((await send(body, await signed(body, "kid-err"))).status).toBe(200);
+  expect((await send(body, await signed(body, "kid-err-0001"))).status).toBe(200);
   const row = await db.prepare("SELECT error FROM plaid_items").first<{ error: string | null }>();
   expect(row?.error).toBe("ITEM_LOGIN_REQUIRED");
 });
 
 it("ignores events it does not act on", async () => {
-  const { fake, send } = await setup("kid-ignore");
+  const { fake, send } = await setup("kid-ignore-0001");
   const body = event({ webhook_type: "TRANSACTIONS", webhook_code: "INITIAL_UPDATE" });
-  expect((await send(body, await signed(body, "kid-ignore"))).status).toBe(200);
+  expect((await send(body, await signed(body, "kid-ignore-0001"))).status).toBe(200);
   expect(fake.seen.some((s) => s.path === "/accounts/get")).toBe(false);
+});
+
+it("ignores a replay of the same body inside five minutes", async () => {
+  const { fake, send } = await setup("kid-replay-0001");
+  const body = event({});
+  const token = await signed(body, "kid-replay-0001");
+  await send(body, token);
+  const first = fake.seen.filter((s) => s.path === "/accounts/get").length;
+  expect((await send(body, token)).status).toBe(200);
+  expect(fake.seen.filter((s) => s.path === "/accounts/get").length).toBe(first);
+});
+
+it("rejects malformed key ids without calling Plaid", async () => {
+  const { fake, send } = await setup("x");
+  const body = event({});
+  expect((await send(body, await signed(body, "../../etc"))).status).toBe(401);
+  expect(fake.seen.some((s) => s.path === "/webhook_verification_key/get")).toBe(false);
+});
+
+it("negative-caches unknown key ids", async () => {
+  const { fake, send } = await setup("kid-other-0001", {
+    "/webhook_verification_key/get": plaidError("INVALID_WEBHOOK_VERIFICATION_KEY_ID"),
+  });
+  const body = event({});
+  const token = await signed(body, "kid-unknown-0001");
+  expect((await send(body, token)).status).toBe(401);
+  expect((await send(body, token)).status).toBe(401);
+  expect(fake.seen.filter((s) => s.path === "/webhook_verification_key/get")).toHaveLength(1);
 });

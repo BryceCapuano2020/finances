@@ -1,0 +1,33 @@
+const LOCK_MINUTES = 10;
+const REPLAY_MINUTES = 5;
+
+const minutesFrom = (now: Date, minutes: number) =>
+  new Date(now.getTime() + minutes * 60_000).toISOString();
+
+export const tryLock = async (db: D1Database, now: Date): Promise<boolean> => {
+  const result = await db
+    .prepare(
+      `INSERT INTO plaid_locks (name, expires_at) VALUES ('sync', ?)
+       ON CONFLICT(name) DO UPDATE SET expires_at = excluded.expires_at
+       WHERE plaid_locks.expires_at <= ?`,
+    )
+    .bind(minutesFrom(now, LOCK_MINUTES), now.toISOString())
+    .run();
+  return result.meta.changes === 1;
+};
+
+export const unlock = async (db: D1Database) => {
+  await db.prepare("DELETE FROM plaid_locks WHERE name = 'sync'").run();
+};
+
+export const firstSeen = async (db: D1Database, bodyHash: string, now: Date): Promise<boolean> => {
+  await db
+    .prepare("DELETE FROM plaid_webhook_seen WHERE seen_at < ?")
+    .bind(minutesFrom(now, -REPLAY_MINUTES))
+    .run();
+  const result = await db
+    .prepare("INSERT OR IGNORE INTO plaid_webhook_seen (body_hash, seen_at) VALUES (?, ?)")
+    .bind(bodyHash, now.toISOString())
+    .run();
+  return result.meta.changes === 1;
+};

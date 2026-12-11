@@ -1,13 +1,24 @@
 import { expect, it } from "vitest";
 import { testD1 } from "../../../test/d1.ts";
-import { executionCtx, fakePlaid, plaidEnv, plaidError } from "../../../test/plaid/fake.ts";
+import {
+  executionCtx,
+  fakePlaid,
+  plaidEnv,
+  plaidError,
+  plaidLedger,
+} from "../../../test/plaid/fake.ts";
 import { plaidRoutes } from "./routes.ts";
 
 const setup = (overrides = {}) => {
   const db = testD1();
   const fake = fakePlaid(overrides);
-  const routes = plaidRoutes({ fetch: fake.fetchFn, now: () => new Date("2030-11-10T12:00:00Z") });
-  return { db, fake, routes, env: plaidEnv(db), exec: executionCtx() };
+  const { ledger, log } = plaidLedger(db);
+  const routes = plaidRoutes({
+    fetch: fake.fetchFn,
+    now: () => new Date("2030-11-10T12:00:00Z"),
+    ledger: () => ledger,
+  });
+  return { db, fake, log, routes, env: plaidEnv(db), exec: executionCtx() };
 };
 
 const post = (path: string, body: unknown) => ({
@@ -163,4 +174,50 @@ it("hides the sandbox route outside sandbox", async () => {
   );
   expect(res.status).toBe(404);
   expect(fake.seen).toEqual([]);
+});
+
+it("removes the item's accounts when it is removed", async () => {
+  const { fake, log, routes, env, exec } = setup();
+  const { path, init } = post("/exchange", { public_token: "p", institution_name: "Test Bank" });
+  await routes.request(path, init, env, exec.ctx);
+  await exec.done();
+  expect((await routes.request("/items/item-1", { method: "DELETE" }, env)).status).toBe(200);
+  const removed = log.find((l) => l.startsWith("removeAccounts"));
+  expect(removed?.split(" ")[1]?.split(",").sort()).toEqual([
+    "plaid:acc_brk",
+    "plaid:acc_card",
+    "plaid:acc_chk",
+    "plaid:acc_loan",
+    "plaid:acc_misc",
+    "plaid:acc_sav",
+  ]);
+  expect(fake.seen.some((s) => s.path === "/item/remove")).toBe(true);
+});
+
+it("treats ITEM_NOT_FOUND on removal as already removed", async () => {
+  const { db, log, routes, env, exec } = setup({ "/item/remove": plaidError("ITEM_NOT_FOUND") });
+  const { path, init } = post("/exchange", { public_token: "p", institution_name: "Test Bank" });
+  await routes.request(path, init, env, exec.ctx);
+  await exec.done();
+  expect((await routes.request("/items/item-1", { method: "DELETE" }, env)).status).toBe(200);
+  expect(log.some((l) => l.startsWith("removeAccounts"))).toBe(true);
+  expect(await db.prepare("SELECT 1 FROM plaid_items").first()).toBeNull();
+  expect(await db.prepare("SELECT 1 FROM plaid_item_accounts").first()).toBeNull();
+});
+
+it("syncs with the configured time zone", async () => {
+  const { db, env, exec } = setup();
+  const zoned = { ...env, APP_TIME_ZONE: "America/New_York" };
+  const late = plaidRoutes({
+    fetch: fakePlaid().fetchFn,
+    now: () => new Date("2030-12-01T03:00:00Z"),
+    ledger: () => plaidLedger(db).ledger,
+  });
+  const { path, init } = post("/exchange", { public_token: "p", institution_name: "Test Bank" });
+  await late.request(path, init, zoned, exec.ctx);
+  await exec.done();
+  const row = await db
+    .prepare("SELECT MAX(date) AS d FROM account_balances")
+    .first<{ d: string }>();
+  expect(row?.d).toBe("2030-11-30");
 });
