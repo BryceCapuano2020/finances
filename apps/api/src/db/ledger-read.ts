@@ -1,4 +1,4 @@
-import type { Account, LedgerReader, LedgerStore } from "@finances/core";
+import type { Account, LedgerReader, LedgerStore, Rule } from "@finances/core";
 import {
   type AccountRow,
   type BudgetLineRow,
@@ -35,7 +35,10 @@ const transactionSelect = `
   LEFT JOIN transaction_overrides o ON o.transaction_id = t.id`;
 
 export type LedgerReads = LedgerReader &
-  Pick<LedgerStore, "lastSync" | "insights"> & { accounts(): Promise<Account[]> };
+  Pick<LedgerStore, "lastSync" | "insights"> & {
+    accounts(): Promise<Account[]>;
+    rules(): Promise<Rule[]>;
+  };
 
 export const ledgerReads = (db: D1Database): LedgerReads => {
   const all = async <Row, T>(map: (row: Row) => T, sql: string, ...params: unknown[]) =>
@@ -46,10 +49,13 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         .all<Row>()
     ).results.map(map);
 
+  const allRules = () => all(toRule, "SELECT * FROM rules ORDER BY position, id");
+
   const accounts = () => all(toAccount, "SELECT * FROM accounts ORDER BY id");
 
   return {
     accounts,
+    rules: allRules,
 
     transactions: ({ from, to, accountId, limit }) =>
       all(
@@ -87,7 +93,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
           all(toBudgetLine, "SELECT * FROM budget_lines ORDER BY month, category_id"),
           all(toStream, "SELECT * FROM recurring_streams ORDER BY id"),
           all(toGoal, "SELECT * FROM goals ORDER BY id"),
-          all(toRule, "SELECT * FROM rules ORDER BY id"),
+          allRules(),
           all(toHolding, "SELECT * FROM holdings ORDER BY account_id, symbol"),
         ]);
       return {

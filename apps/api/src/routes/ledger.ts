@@ -2,6 +2,7 @@ import type { SourceName } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger, TransactionOverride } from "../db/ledger.ts";
 import { boundedInt, isoDate } from "../parse.ts";
+import { ledgerEditRoutes } from "./ledger-edit.ts";
 
 const parseLimit = boundedInt({ min: 1, max: 500, fallback: 100 });
 
@@ -29,6 +30,8 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
   const app = new Hono();
   const bad = (message: string) => Response.json({ error: message }, { status: 400 });
   const missing = (message: string) => Response.json({ error: message }, { status: 404 });
+
+  app.route("/", ledgerEditRoutes(store));
 
   app.get("/accounts", async (c) => c.json(await store().accounts()));
 
