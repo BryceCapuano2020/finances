@@ -7,6 +7,7 @@ import {
   plaidLedger,
   TOKEN_KEY,
 } from "../../../test/plaid/fake.ts";
+import { transactionPages } from "../../../test/plaid/fixtures.ts";
 import { d1Ledger } from "../../db/ledger.ts";
 import { plaidItems } from "./items.ts";
 import { tryLock } from "./locks.ts";
@@ -174,4 +175,37 @@ it("skips when another sync holds the lock, and releases it afterwards", async (
   const lateSource = plaidSource(plaidEnv(db), { fetch: fake.fetchFn, now: () => later });
   expect((await lateSource.sync(ledger, "2030-10-01")).ok).toBe(true);
   expect(await tryLock(db, later)).toBe(true);
+});
+
+it("keeps user review on a confident modification but not on low confidence", async () => {
+  const confident = { ...transactionPages[0]?.added[0] };
+  const unsure = {
+    ...transactionPages[1]?.modified[0],
+    personal_finance_category: { primary: "X", detailed: "X_Y", confidence_level: "LOW" },
+  };
+  const { db, ledger, source } = await setup();
+  await source.sync(ledger, "2030-10-01");
+  await db.prepare("UPDATE transactions SET reviewed = 1").run();
+  const again = plaidSource(plaidEnv(db), {
+    fetch: fakePlaid({
+      "/transactions/sync": {
+        added: [],
+        modified: [confident, unsure],
+        removed: [],
+        next_cursor: "c3",
+        has_more: false,
+      },
+    }).fetchFn,
+    now: () => NOW,
+  });
+  await again.sync(ledger, "2030-10-01");
+  const rows = await db
+    .prepare(
+      "SELECT id, reviewed FROM transactions WHERE id IN ('plaid:tx1', 'plaid:tx3') ORDER BY id",
+    )
+    .all<{ id: string; reviewed: number }>();
+  expect(rows.results).toEqual([
+    { id: "plaid:tx1", reviewed: 1 },
+    { id: "plaid:tx3", reviewed: 0 },
+  ]);
 });

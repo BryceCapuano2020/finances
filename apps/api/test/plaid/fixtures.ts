@@ -68,7 +68,22 @@ export const transactionPages = [
         name: "TEST CAFE 123",
         merchant_name: "Test Cafe",
         pending: false,
-        personal_finance_category: { primary: "FOOD_AND_DRINK", detailed: "FOOD_AND_DRINK_COFFEE" },
+        logo_url: "https://logos.example.test/cafe.png",
+        counterparties: [
+          {
+            name: "Test Cafe Co",
+            type: "merchant",
+            entity_id: "ent_1",
+            logo_url: "https://logos.example.test/cafe.png",
+            website: null,
+            confidence_level: "VERY_HIGH",
+          },
+        ],
+        personal_finance_category: {
+          primary: "FOOD_AND_DRINK",
+          detailed: "FOOD_AND_DRINK_COFFEE",
+          confidence_level: "VERY_HIGH",
+        },
       },
       {
         transaction_id: "tx2",

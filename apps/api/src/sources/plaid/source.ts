@@ -42,20 +42,29 @@ const optional = async <T>(request: Promise<T>, skipped: string[]): Promise<T | 
 
 const CHUNK = 90;
 
-const keepCategories = async (db: D1Database, rows: Transaction[]): Promise<Transaction[]> => {
-  const known = new Map<string, string>();
+const CONFIDENT = new Set(["very_high", "high", "medium"]);
+
+const keepUserState = async (db: D1Database, rows: Transaction[]): Promise<Transaction[]> => {
+  const known = new Map<string, { category_id: string | null; reviewed: number }>();
   for (let i = 0; i < rows.length; i += CHUNK) {
     const ids = rows.slice(i, i + CHUNK).map((t) => t.id);
     const { results } = await db
       .prepare(
-        `SELECT id, category_id FROM transactions
-         WHERE category_id IS NOT NULL AND id IN (${ids.map(() => "?").join(",")})`,
+        `SELECT id, category_id, reviewed FROM transactions
+         WHERE id IN (${ids.map(() => "?").join(",")})`,
       )
       .bind(...ids)
-      .all<{ id: string; category_id: string }>();
-    for (const r of results) known.set(r.id, r.category_id);
+      .all<{ id: string; category_id: string | null; reviewed: number }>();
+    for (const r of results) known.set(r.id, r);
   }
-  return rows.map((t) => ({ ...t, categoryId: known.get(t.id) ?? t.categoryId }));
+  return rows.map((t) => {
+    const before = known.get(t.id);
+    return {
+      ...t,
+      categoryId: before?.category_id ?? t.categoryId,
+      reviewed: before?.reviewed === 1 && CONFIDENT.has(t.categoryConfidence ?? ""),
+    };
+  });
 };
 
 const syncTransactions = async (
@@ -73,7 +82,7 @@ const syncTransactions = async (
       count: PAGE_SIZE,
     });
     const incoming = [...page.added, ...page.modified];
-    const changed = await keepCategories(db, incoming.map(mapTransaction));
+    const changed = await keepUserState(db, incoming.map(mapTransaction));
     if (changed.length > 0) await writer.upsertTransactions(changed);
     const moves = pendingMoves(incoming);
     if (moves.length > 0) await writer.carryOverrides(moves);

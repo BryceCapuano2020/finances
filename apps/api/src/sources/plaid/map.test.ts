@@ -49,6 +49,9 @@ it("flips the sign of transactions so expenses are negative", () => {
     rawDescription: "TEST CAFE 123",
     categoryId: null,
     providerCategory: "FOOD_AND_DRINK_COFFEE",
+    categoryConfidence: "very_high",
+    logoUrl: "https://logos.example.test/cafe.png",
+    counterparty: "Test Cafe Co",
     notes: "",
     pending: false,
     reviewed: false,
@@ -115,4 +118,25 @@ it("groups holdings per account and merges duplicate symbols", () => {
       costBasisCents: 2550,
     },
   ]);
+});
+
+it("maps every confidence level and omits missing merchant fields", () => {
+  const base = transactionPages[0]?.added[0] as PlaidTransaction;
+  const levels = ["VERY_HIGH", "HIGH", "MEDIUM", "LOW", "UNKNOWN"].map(
+    (level) =>
+      mapTransaction({
+        ...base,
+        personal_finance_category: { primary: "X", detailed: "X_Y", confidence_level: level },
+      }).categoryConfidence,
+  );
+  expect(levels).toEqual(["very_high", "high", "medium", "low", "unknown"]);
+  const bare = mapTransaction({
+    ...base,
+    logo_url: null,
+    counterparties: [],
+    personal_finance_category: { primary: "X", detailed: "X_Y" },
+  });
+  expect(bare).not.toHaveProperty("logoUrl");
+  expect(bare).not.toHaveProperty("counterparty");
+  expect(bare).not.toHaveProperty("categoryConfidence");
 });
