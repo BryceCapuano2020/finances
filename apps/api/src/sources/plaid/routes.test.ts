@@ -134,3 +134,33 @@ it("clears the item error and syncs when repaired", async () => {
     (await routes.request("/items/nope/repaired", { method: "POST" }, env, again.ctx)).status,
   ).toBe(404);
 });
+
+it("creates a sandbox item through the same path as exchange", async () => {
+  const { db, fake, routes, env, exec } = setup();
+  const res = await routes.request("/sandbox-item", { method: "POST" }, env, exec.ctx);
+  expect(await res.json()).toEqual({ itemId: "item-1" });
+  await exec.done();
+  expect(fake.seen.find((s) => s.path === "/sandbox/public_token/create")?.body).toEqual({
+    institution_id: "ins_109508",
+    initial_products: ["transactions"],
+  });
+  expect(fake.seen.find((s) => s.path === "/item/public_token/exchange")?.body).toEqual({
+    public_token: "public-sandbox-1",
+  });
+  const row = await db
+    .prepare("SELECT institution_name FROM plaid_items")
+    .first<{ institution_name: string }>();
+  expect(row?.institution_name).toBe("Sandbox");
+  expect(fake.seen.some((s) => s.path === "/accounts/get")).toBe(true);
+});
+
+it("hides the sandbox route outside sandbox", async () => {
+  const { fake, routes, env } = setup();
+  const res = await routes.request(
+    "/sandbox-item",
+    { method: "POST" },
+    { ...env, PLAID_ENV: "production" },
+  );
+  expect(res.status).toBe(404);
+  expect(fake.seen).toEqual([]);
+});
