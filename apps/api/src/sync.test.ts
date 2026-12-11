@@ -21,6 +21,7 @@ const fakeStore = () => {
     recordSync: async (r: SyncResult) => void recorded.push(r),
     snapshot: async () => emptySnapshot,
     saveInsights: async (i: Insight[]) => void saved.push(i),
+    recordBalances: async () => {},
   } as unknown as LedgerStore;
   return { store, recorded, saved };
 };
@@ -89,4 +90,31 @@ it("skips the write when nothing changed", async () => {
     () => [],
   );
   expect(upserted).toEqual([]);
+});
+
+it("records today's balance for every open account after syncing", async () => {
+  const { store } = fakeStore();
+  const recorded: unknown[] = [];
+  const accounts = [
+    { id: "a1", balanceCents: 1000 },
+    { id: "a2", balanceCents: -500 },
+    { id: "a3", balanceCents: 9, closedOn: "2030-01-01" },
+  ];
+  Object.assign(store, {
+    snapshot: async () => ({ ...emptySnapshot, accounts }),
+    recordBalances: async (b: unknown[]) => void recorded.push(b),
+  });
+  await runSync(
+    store,
+    [],
+    "2030-01-31",
+    () => "t",
+    () => [],
+  );
+  expect(recorded).toEqual([
+    [
+      { accountId: "a1", date: "2030-01-31", balanceCents: 1000 },
+      { accountId: "a2", date: "2030-01-31", balanceCents: -500 },
+    ],
+  ]);
 });

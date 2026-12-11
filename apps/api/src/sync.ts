@@ -37,6 +37,11 @@ export const runSync = async (
     await store.recordSync({ ...result, startedAt, finishedAt: now() });
   }
   const snapshot = await store.snapshot(addDays(today, -INSIGHT_WINDOW_DAYS), today);
+  await store.recordBalances(
+    snapshot.accounts
+      .filter((a) => !a.closedOn)
+      .map((a) => ({ accountId: a.id, date: today, balanceCents: a.balanceCents })),
+  );
   const changed = recategorize(snapshot);
   if (changed.length > 0) await store.upsertTransactions(changed);
   await store.saveInsights(runDetectors(withTransactions(snapshot, changed)));

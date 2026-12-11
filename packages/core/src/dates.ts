@@ -5,7 +5,13 @@ const DAY_MS = 86_400_000;
 const toMs = (date: IsoDate): number => Date.parse(`${date.slice(0, 10)}T00:00:00Z`);
 const fromMs = (ms: number): IsoDate => new Date(ms).toISOString().slice(0, 10);
 
-export const todayIso = (now: Date = new Date()): IsoDate => now.toISOString().slice(0, 10);
+export const todayIso = (now: Date = new Date(), timeZone = "UTC"): IsoDate =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
 
 export const monthOf = (date: IsoDate): IsoMonth => date.slice(0, 7);
 

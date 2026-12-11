@@ -300,3 +300,22 @@ describe("net worth", () => {
     expect(await ledger.netWorth("2026-01-01", "2026-12-31")).toEqual([]);
   });
 });
+
+describe("balances", () => {
+  it("records one balance per account per day, last write wins", async () => {
+    const db = testD1();
+    const ledger = d1Ledger(db);
+    await ledger.recordBalances([
+      { accountId: "a1", date: "2030-01-01", balanceCents: 100 },
+      { accountId: "a1", date: "2030-01-01", balanceCents: 150 },
+      { accountId: "a2", date: "2030-01-01", balanceCents: -50 },
+    ]);
+    const rows = await db
+      .prepare("SELECT account_id, balance_cents FROM account_balances ORDER BY account_id")
+      .all();
+    expect(rows.results).toEqual([
+      { account_id: "a1", balance_cents: 150 },
+      { account_id: "a2", balance_cents: -50 },
+    ]);
+  });
+});
