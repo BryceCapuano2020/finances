@@ -8,7 +8,9 @@ Each workstream owns only its paths. Shared files belong to the lead, so a chang
 | Ledger | `apps/api/src/db/ledger*.ts`, `apps/api/src/routes/ledger*.ts`, `apps/api/migrations/01xx_*` | `d1Ledger`, the read API for the web app |
 | Monarch | `apps/api/src/sources/monarch/**`, `apps/api/migrations/02xx_*` | MCP OAuth, `monarchSource`, `monarchAuthRoutes` |
 | SnapTrade | `apps/api/src/sources/snaptrade/**`, `apps/api/migrations/03xx_*` | `snaptradeSource`, `snaptradeAuthRoutes` |
-| Insights | `packages/core/src/insights/**`, `packages/core/src/categorize/**`, `packages/core/src/budget/**` | `runDetectors`, the detectors, and `categorize` |
+| Insights | `packages/core/src/insights/**`, `packages/core/src/categorize/**`, `packages/core/src/networth/**` | `runDetectors`, the detectors, and `categorize` |
+| Flows | `packages/core/src/flows/**` | `netTransactions`, transfer pairing, payback suggestions, cash flow totals |
+| Budget | `packages/core/src/budget/**`, `packages/core/src/autobudget/**` | Normals, drift, pace, savings target, sinking funds, auto-budget |
 | Plaid | `apps/api/src/sources/plaid/**`, `apps/api/migrations/05xx_*`, `apps/api/test/plaid/**` | Link, token storage, `plaidSource`, the webhook |
 | Web | `apps/web/**` | UI, after the design preview is approved |
 

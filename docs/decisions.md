@@ -34,6 +34,17 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 | 2026-12-11 | Monarch off | Keep the Monarch code but switch it off with `MONARCH_ENABLED` (default off). Data comes from a one-time Monarch snapshot until Plaid production is live. |
 | 2026-12-11 | Robo investing | Removed completely. The work is saved locally on the `archive/robo-investing` branch and in `~/PersonalProjects/Finances-archive/`. |
 | 2026-12-11 | Net worth backfill | Backfill accounts from before they connected so the chart is smooth: cash and card balances are rebuilt backward from transactions, and investments, loans and anything older than the first transaction carry the first known balance flat. Backfill never reaches before the Monarch-to-Plaid switch, since Monarch's history already covers every account. A chart toggle, "Include accounts before they connected", defaults to on. Off shows the raw history. |
+| 2026-12-11 | Transfer pairing | Card payments and moves between the owner's accounts are linked as pairs and kept out of spending, cash flow and the savings rate. |
+| 2026-12-11 | Review inbox | Unreviewed rows look distinct. Desktop keyboard triage: j and k move, c picks a category, r marks a row reviewed. |
+| 2026-12-11 | Merchant cleanup | Store Plaid's merchant name, logo, counterparties, and category with its confidence. Show logos. Low-confidence categories land in review. |
+| 2026-12-11 | Tags | Tags on transactions, usable in rules and filters. |
+| 2026-12-11 | Search | Search and saved filters on Transactions. |
+| 2026-12-11 | Payback linking | Money in from a person within about 14 days of a larger charge is suggested as a payback in review, and confirmed with one key. Linked charges show their net cost, paybacks leave income, and budgets and cash flow count net. Separate from splits. |
+| 2026-12-11 | Dashboard v2 | One column, no cards. The headline is spending pace against an average month, then a "Needs you" section that hides when empty, then budget, recent activity, and net worth with investments at the bottom. |
+| 2026-12-11 | Budget v2 | A savings-target headline with the savings rate. Each category is compared to its 6-month median, with drift shown. Hard caps only on the 2 or 3 chosen categories. Non-monthly costs are sinking funds with a due date and an automatic set-aside. A third paycheck goes to savings. |
+| 2026-12-11 | Auto-budget | Planned amounts are suggested in pure core, with no LLM. Flex is the median of 6 complete months, rounded. Fixed is the latest recurring amount. Non-monthly is the 12-month total divided by 12. Transfers, card payments and linked paybacks are excluded. Each month then copies the previous one. |
+| 2026-12-11 | Investment performance | Contributions from /investments/transactions, with a time-weighted return against SPY. The price source is the owner's choice, to be asked. |
+| 2026-12-11 | Out of scope | Splits, iOS, and any Claude call in the app. The MCP server is deferred. Cash runway, liabilities view, price alerts and Plaid portfolio work are not planned. |
 | 2026-12-11 | LLM cap | One shared spend ledger in D1. Every Claude call records its cost and checks the month's $25 total first. |
 
 ## Effects on the research recommendations

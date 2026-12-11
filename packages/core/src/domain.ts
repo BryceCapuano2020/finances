@@ -44,9 +44,64 @@ export interface Transaction {
   categoryId: string | null;
   categoryFromUser?: boolean;
   providerCategory?: string;
+  categoryConfidence?: CategoryConfidence;
+  logoUrl?: string;
+  counterparty?: string;
+  tagIds?: string[];
   notes: string;
   pending: boolean;
   reviewed: boolean;
+}
+
+export type CategoryConfidence = "very_high" | "high" | "medium" | "low" | "unknown";
+
+export interface TransferPair {
+  id: string;
+  outId: string;
+  inId: string;
+  confirmed: boolean;
+}
+
+export interface PaybackLink {
+  id: string;
+  chargeId: string;
+  paybackId: string;
+  confirmed: boolean;
+}
+
+export interface Tag {
+  id: string;
+  name: string;
+}
+
+export interface TransactionQuery {
+  text?: string;
+  accountIds?: string[];
+  categoryIds?: string[];
+  tagIds?: string[];
+  minCents?: Cents;
+  maxCents?: Cents;
+  from?: IsoDate;
+  to?: IsoDate;
+  reviewed?: boolean;
+}
+
+export interface SavedFilter {
+  id: string;
+  name: string;
+  query: TransactionQuery;
+}
+
+export interface SinkingFund {
+  categoryId: string;
+  targetCents: Cents;
+  dueDate: IsoDate;
+}
+
+export interface BudgetSettings {
+  savingsTargetCents: Cents;
+  cappedCategoryIds: string[];
+  sinkingFunds: SinkingFund[];
 }
 
 export interface BudgetLine {
@@ -130,6 +185,10 @@ export interface Snapshot {
   goals: Goal[];
   rules: Rule[];
   holdings: Holding[];
+  transferPairs?: TransferPair[];
+  paybackLinks?: PaybackLink[];
+  tags?: Tag[];
+  budgetSettings?: BudgetSettings;
 }
 
 export type InsightKind = "budget_drift" | "cash_savings" | "data_hygiene";
