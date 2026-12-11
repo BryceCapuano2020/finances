@@ -272,13 +272,13 @@ export const demoNetWorth = (): NetWorthPoint[] => {
   const liabilities = accounts
     .filter((a) => a.balanceCents < 0)
     .reduce((s, a) => s + a.balanceCents, 0);
-  return Array.from({ length: HISTORY_DAYS + 1 }, (_, i) => {
-    const back = HISTORY_DAYS - i;
+  return Array.from({ length: HISTORY_DAYS * 3 + 1 }, (_, i) => {
+    const back = HISTORY_DAYS * 3 - i;
     const wiggle = Math.round(Math.sin(i / 9) * 150_000);
     return {
       date: addDays(DEMO_TODAY, -back),
-      assetsCents: assets - back * 18_000 + (back === 0 ? 0 : wiggle),
-      liabilitiesCents: liabilities - back * 2_000,
+      assetsCents: assets - back * 9_000 + (back === 0 ? 0 : wiggle),
+      liabilitiesCents: liabilities - back * 1_000,
     };
   });
 };

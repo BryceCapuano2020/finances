@@ -47,7 +47,7 @@ export const RecentTransactions = () => {
                     {!t.reviewed ? <span className="new">NEW</span> : null}
                   </th>
                   <td className={c ? "" : "caution"}>{c?.name ?? "Uncategorized"}</td>
-                  <td className="muted">{accountName.get(t.accountId)}</td>
+                  <td className="label">{accountName.get(t.accountId)}</td>
                   <td className={`num r ${rowTone(c)}`}>{formatCents(t.amountCents)}</td>
                 </tr>
               );

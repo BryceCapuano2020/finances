@@ -28,10 +28,7 @@ export const Nav = ({ route }: { route: string }) => {
   };
   return (
     <nav className="nav" aria-label="Main">
-      <div className="brand">
-        <span className="logo" />
-        <span>Finances</span>
-      </div>
+      <div className="brand">Finances</div>
       {ROUTES.map((r) => {
         const b = badge(r.path);
         return (

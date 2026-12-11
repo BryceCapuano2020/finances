@@ -19,8 +19,8 @@ export const Sankey = ({ flow }: { flow: CashFlow }) => {
       : id === "deficit"
         ? "var(--neg)"
         : id.startsWith("inc:") || id === "hub"
-          ? "var(--accent)"
-          : "var(--muted-strong)";
+          ? "var(--chart)"
+          : "var(--muted)";
   if (nodes.length === 0) return <p className="muted pad">No cash flow in this range.</p>;
   return (
     <svg
@@ -36,7 +36,7 @@ export const Sankey = ({ flow }: { flow: CashFlow }) => {
             d={l.path}
             fill="none"
             stroke={color(l.target === "savings" ? "savings" : l.source)}
-            strokeOpacity="0.28"
+            strokeOpacity="0.2"
             strokeWidth={Math.max(1, l.width)}
           />
         ))}

@@ -35,10 +35,10 @@ type State =
   | { status: "error"; message: string }
   | { status: "ready"; data: Loaded };
 
-const Context = createContext<Data | null>(null);
+export const DataContext = createContext<Data | null>(null);
 
 export const useData = (): Data => {
-  const value = useContext(Context);
+  const value = useContext(DataContext);
   if (!value) throw new Error("Missing DataProvider");
   return value;
 };
@@ -188,7 +188,7 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
     );
   }
   return (
-    <Context.Provider
+    <DataContext.Provider
       value={{
         ...state.data,
         refreshing,
@@ -200,6 +200,6 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
       }}
     >
       {children}
-    </Context.Provider>
+    </DataContext.Provider>
   );
 };

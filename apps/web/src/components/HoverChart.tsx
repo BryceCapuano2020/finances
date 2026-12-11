@@ -1,89 +1,107 @@
 import { formatDollars } from "@finances/core";
 import { useState } from "react";
-import { dateTicks, nearestIndex, paddedExtent } from "../lib/chartMath.ts";
+import {
+  areaPath,
+  gridlines,
+  linePath,
+  makeScale,
+  nearestByTime,
+  timeTicks,
+} from "../lib/chartScale.ts";
 import { monthLabel, shortDate } from "../lib/dates.ts";
 import type { SeriesPoint } from "../lib/networth.ts";
 
-const W = 600;
-const H = 200;
-const LONG_SPAN_DAYS = 300;
+const W = 900;
+const H = 260;
+const MARGIN = { left: 72, right: 8, top: 8, bottom: 28 };
+const PLOT = { width: W - MARGIN.left - MARGIN.right, height: H - MARGIN.top - MARGIN.bottom };
 const X_TICKS = 5;
-
-const longRange = (series: SeriesPoint[]): boolean => {
-  const first = series[0]?.date;
-  const last = series.at(-1)?.date;
-  return Boolean(
-    first && last && Date.parse(last) - Date.parse(first) > LONG_SPAN_DAYS * 86_400_000,
-  );
-};
+const Y_TICKS = 3;
+const LONG_SPAN_DAYS = 300;
 
 export const HoverChart = ({ series, label }: { series: SeriesPoint[]; label: string }) => {
   const [hover, setHover] = useState<number | null>(null);
   if (series.length === 0) return <p className="muted pad">No data yet.</p>;
-  const [lo, hi] = paddedExtent(series.map((p) => p.cents));
-  const x = (i: number) => (series.length > 1 ? (i / (series.length - 1)) * W : W / 2);
-  const y = (cents: number) => H - ((cents - lo) / (hi - lo)) * H;
-  const line = series
-    .map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p.cents).toFixed(1)}`)
-    .join(" ");
+  const scale = makeScale(series, PLOT);
   const dateText = (date: string) =>
-    longRange(series) ? monthLabel(date.slice(0, 7)) : shortDate(date);
+    scale.span > LONG_SPAN_DAYS ? monthLabel(date.slice(0, 7)) : shortDate(date);
   const point = hover === null ? null : series[hover];
-  const pct = (i: number) => (series.length > 1 ? (i / (series.length - 1)) * 100 : 50);
+  const px = point ? scale.x(point.date) : 0;
+  const py = point ? scale.y(point.cents) : 0;
 
   return (
     <div className="hchart">
-      <div className="hchart-y num" aria-hidden="true">
-        <span>{formatDollars(hi)}</span>
-        <span>{formatDollars((hi + lo) / 2)}</span>
-        <span>{formatDollars(lo)}</span>
-      </div>
-      <div
-        className="hchart-plot"
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        aria-label={label}
+        data-from={scale.first}
+        data-to={series.at(-1)?.date}
         onPointerMove={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
-          setHover(nearestIndex((e.clientX - box.left) / box.width, series.length));
+          const x = ((e.clientX - box.left) / box.width) * W - MARGIN.left;
+          setHover(nearestByTime(series, scale, x));
         }}
         onPointerLeave={() => setHover(null)}
       >
-        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={label}>
-          <path d={`${line} L${W} ${H} L0 ${H} Z`} fill="var(--accent)" fillOpacity="0.1" />
+        <g transform={`translate(${MARGIN.left} ${MARGIN.top})`}>
+          {gridlines(scale, Y_TICKS).map((g) => (
+            <g key={g.y}>
+              <line x1="0" x2={PLOT.width} y1={g.y} y2={g.y} className="hchart-grid" />
+              <text
+                x="-12"
+                y={g.y}
+                className="hchart-text"
+                textAnchor="end"
+                dominantBaseline="middle"
+              >
+                {formatDollars(g.cents)}
+              </text>
+            </g>
+          ))}
+          <path d={areaPath(series, scale)} fill="var(--chart)" fillOpacity="0.06" />
           <path
-            d={line}
+            className="hchart-line"
+            d={linePath(series, scale)}
             fill="none"
-            stroke="var(--accent)"
-            strokeWidth="2"
-            vectorEffect="non-scaling-stroke"
+            stroke="var(--chart)"
+            strokeWidth="1.5"
           />
-        </svg>
-        {point && hover !== null ? (
-          <>
-            <div className="hchart-cross" style={{ left: `${pct(hover)}%` }} />
-            <div
-              className="hchart-dot"
-              style={{
-                left: `${pct(hover)}%`,
-                top: `${((H - y(point.cents)) / H) * 100}%`,
-                bottom: "auto",
-              }}
-            />
-            <div
-              className="hchart-tip num"
-              style={{ left: `${Math.min(88, Math.max(12, pct(hover)))}%` }}
+          {timeTicks(series, scale, X_TICKS).map((t) => (
+            <text
+              key={t.date}
+              data-date={t.date}
+              x={t.x}
+              y={PLOT.height + 20}
+              className="hchart-text"
+              textAnchor={t.x < 20 ? "start" : t.x > PLOT.width - 20 ? "end" : "middle"}
             >
-              <span className="muted">
-                {shortDate(point.date)} {point.date.slice(0, 4)}
-              </span>
-              <strong>{formatDollars(point.cents)}</strong>
-            </div>
-          </>
-        ) : null}
-      </div>
-      <div className="hchart-x num" aria-hidden="true">
-        {dateTicks(series.length, X_TICKS).map((i) => (
-          <span key={i}>{dateText(series[i]?.date ?? "")}</span>
-        ))}
-      </div>
+              {dateText(t.date)}
+            </text>
+          ))}
+          {point ? (
+            <>
+              <line x1={px} x2={px} y1="0" y2={PLOT.height} className="hchart-cross" />
+              <circle className="hchart-dot" cx={px} cy={py} r="4" fill="var(--chart)" />
+            </>
+          ) : null}
+        </g>
+      </svg>
+      {point ? (
+        <div
+          className="hchart-tip num"
+          data-date={point.date}
+          style={{
+            left: `${((MARGIN.left + px) / W) * 100}%`,
+            top: `${((MARGIN.top + py) / H) * 100}%`,
+          }}
+        >
+          <span className="muted">
+            {shortDate(point.date)} {point.date.slice(0, 4)}
+          </span>
+          <strong>{formatDollars(point.cents)}</strong>
+        </div>
+      ) : null}
     </div>
   );
 };
