@@ -1,15 +1,9 @@
 export interface PlaidItem {
-  id: string;
+  itemId: string;
   institutionName: string;
-  status: "ok" | "login_required" | "error";
-  error?: string;
+  error: string | null;
+  createdAt: string;
 }
 
-export const itemState = (
-  item: PlaidItem,
-): { label: string; tone: "pos" | "neg"; reconnect: boolean } => {
-  if (item.status === "ok") return { label: "Healthy", tone: "pos", reconnect: false };
-  if (item.status === "login_required")
-    return { label: "Login required", tone: "neg", reconnect: true };
-  return { label: item.error ?? "Sync failed", tone: "neg", reconnect: false };
-};
+export const itemState = (item: PlaidItem): { label: string; tone: "pos" | "neg" } =>
+  item.error ? { label: item.error, tone: "neg" } : { label: "Healthy", tone: "pos" };

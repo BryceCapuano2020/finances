@@ -74,7 +74,7 @@ const loadLive = async (): Promise<Loaded> => {
     getJson<SyncStatus>("/api/sync-status"),
     getJson<LlmBudget>("/api/llm/budget"),
     getJson<NetWorthPoint[]>(`/api/net-worth?${range}`),
-    getJson<PlaidItem[]>("/api/plaid/items"),
+    getJson<{ items: PlaidItem[] }>("/api/plaid/items").then((r) => r.items),
   ]);
   return {
     snapshot,

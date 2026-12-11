@@ -1,6 +1,8 @@
 import type { SourceName, SyncResult } from "@finances/core";
 
-export type SyncStatus = Record<Extract<SourceName, "monarch" | "snaptrade">, SyncResult | null>;
+export type SyncStatus = Partial<
+  Record<Extract<SourceName, "plaid" | "monarch" | "snaptrade">, SyncResult | null>
+>;
 
 export const latestSyncAt = (status: SyncStatus): string | null =>
   Object.values(status)

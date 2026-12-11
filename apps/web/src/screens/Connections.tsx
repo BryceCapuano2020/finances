@@ -4,6 +4,7 @@ import { agoLabel } from "../lib/dates.ts";
 import { PlaidItems } from "./connections/PlaidItems.tsx";
 
 const SOURCES = [
+  { name: "plaid", label: "Plaid" },
   { name: "monarch", label: "Monarch" },
   { name: "snaptrade", label: "SnapTrade", href: "/auth/snaptrade/start" },
 ] as const;
@@ -16,6 +17,7 @@ export const Connections = () => {
       <PlaidItems />
       {SOURCES.map((s) => {
         const sync = syncs[s.name];
+        if (sync === undefined) return null;
         return (
           <Card
             key={s.name}

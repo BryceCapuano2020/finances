@@ -267,8 +267,8 @@ const runs: PaperRun[] = [0, 1, 2, 3, 4, 5].map((week) => ({
 }));
 
 const syncs: SyncStatus = {
-  monarch: {
-    source: "monarch",
+  plaid: {
+    source: "plaid",
     startedAt: `${DEMO_TODAY}T07:46:00Z`,
     finishedAt: `${DEMO_TODAY}T07:46:20Z`,
     ok: true,
@@ -327,7 +327,17 @@ export const demoInsights = (): Insight[] => insights;
 export const demoRuns = (): PaperRun[] => runs;
 export const demoSyncs = (): SyncStatus => syncs;
 export const demoPlaidItems = (): PlaidItem[] => [
-  { id: "item1", institutionName: "Example Bank", status: "ok" },
-  { id: "item2", institutionName: "Example Card Co", status: "login_required" },
+  {
+    itemId: "item1",
+    institutionName: "Example Bank",
+    error: null,
+    createdAt: "2030-06-01T00:00:00Z",
+  },
+  {
+    itemId: "item2",
+    institutionName: "Example Card Co",
+    error: "ITEM_LOGIN_REQUIRED",
+    createdAt: "2030-07-01T00:00:00Z",
+  },
 ];
 export const demoLlm = (): LlmBudget => llm;
