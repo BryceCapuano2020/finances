@@ -14,7 +14,7 @@ const isEmpty = (body: unknown) =>
   body === null ||
   (typeof body === "object" && !Array.isArray(body) && Object.keys(body).length === 0);
 
-export const canonicalPayload = (path: string, query: string, body: unknown) =>
+const canonicalPayload = (path: string, query: string, body: unknown) =>
   JSON.stringify(sortKeys({ content: isEmpty(body) ? null : body, path, query }));
 
 export const sign = async (consumerKey: string, path: string, query: string, body: unknown) => {
