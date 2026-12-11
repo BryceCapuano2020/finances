@@ -67,6 +67,15 @@ it("records the run's LLM cost in the spend ledger", async () => {
   ]);
 });
 
+it("records spend once when the same run is posted again", async () => {
+  const { app, store, entries } = setup();
+  await post(app, body(), `Bearer ${TOKEN}`);
+  const again = await post(app, body({ equityCents: 9_900_000 }), `Bearer ${TOKEN}`);
+  expect(again.status).toBe(201);
+  expect(entries).toHaveLength(1);
+  expect((await store.runs(5))[0]?.equityCents).toBe(9_900_000);
+});
+
 it("records no spend for a rejected run", async () => {
   const { app, entries } = setup();
   await post(app, body(), "Bearer nope");

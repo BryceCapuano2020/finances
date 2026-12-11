@@ -40,20 +40,28 @@ def build_run(
     }
 
 
-def post_run(api_url: str, token: str, run: dict, session) -> None:
+def api_headers(env) -> dict:
+    return {
+        "Authorization": f"Bearer {env['BASELINE_TOKEN']}",
+        "CF-Access-Client-Id": env["CF_ACCESS_CLIENT_ID"],
+        "CF-Access-Client-Secret": env["CF_ACCESS_CLIENT_SECRET"],
+    }
+
+
+def post_run(api_url: str, headers: dict, run: dict, session) -> None:
     response = session.post(
         f"{api_url.rstrip('/')}/api/baseline/runs",
         json=run,
-        headers={"Authorization": f"Bearer {token}"},
+        headers=headers,
         timeout=30,
     )
     response.raise_for_status()
 
 
-def remaining_cents(api_url: str, token: str, session) -> int:
+def remaining_cents(api_url: str, headers: dict, session) -> int:
     response = session.get(
         f"{api_url.rstrip('/')}/api/llm/budget",
-        headers={"Authorization": f"Bearer {token}"},
+        headers=headers,
         timeout=30,
     )
     response.raise_for_status()
