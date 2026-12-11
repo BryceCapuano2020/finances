@@ -28,7 +28,7 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 | 2026-12-11 | Web role | Desktop-first. Phone width only needs to stay usable. |
 | 2026-12-11 | iOS auth | A Cloudflare Access service token in the iOS Keychain |
 | 2026-12-11 | Push | APNs on iOS only. No web push. |
-| 2026-12-11 | Baseline data | Only the tickers financialdatasets.ai serves free. No paid data plan. |
+| 2026-12-11 | Baseline data | No paid data plan. financialdatasets.ai has no free tier, so swap ai-hedge-fund's data layer for free sources: SEC EDGAR, plus Alpaca prices and news. |
 | 2026-12-11 | LLM use | The paper trader is the only Claude caller in v1 |
 | 2026-12-11 | LLM cap | One shared spend ledger in D1. Every Claude call records its cost and checks the month's $25 total first. |
 
