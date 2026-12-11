@@ -1,18 +1,9 @@
 import type { AccountType } from "@finances/core";
 import { formatCents, formatDollars } from "@finances/core";
-import { useState } from "react";
-import { LineChart } from "../components/LineChart.tsx";
-import { Card, PageHead, Scroll, Segmented } from "../components/ui.tsx";
+import { NetWorthChart } from "../components/NetWorthChart.tsx";
+import { Card, PageHead, Scroll } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
-import {
-  currentNetWorth,
-  lastDays,
-  netWorth,
-  netWorthSeries,
-  RANGES,
-  type Range,
-  rangeDays,
-} from "../lib/networth.ts";
+import { currentNetWorth, netWorth } from "../lib/networth.ts";
 
 const TYPES: { type: AccountType; label: string }[] = [
   { type: "cash", label: "Cash" },
@@ -24,32 +15,14 @@ const TYPES: { type: AccountType; label: string }[] = [
 
 export const Accounts = () => {
   const { snapshot, today, netWorth: points } = useData();
-  const [range, setRange] = useState<Range>("1Y");
-  const series = lastDays(
-    netWorthSeries(points, snapshot.accounts, today),
-    today,
-    rangeDays(range),
-  );
   return (
     <>
       <PageHead title="Accounts">
         <span className="num value-lg">
-          {formatDollars(currentNetWorth(points, snapshot.accounts))}
+          {formatDollars(currentNetWorth(points, snapshot.accounts, today))}
         </span>
       </PageHead>
-      <Card
-        title="Net worth"
-        aside={<Segmented label="Range" options={RANGES} value={range} onChange={setRange} />}
-      >
-        <LineChart
-          lines={[
-            { name: "Net worth", values: series.map((p) => p.cents), color: "var(--accent)" },
-          ]}
-          label={`Net worth over ${range}`}
-          fill
-          format={formatDollars}
-        />
-      </Card>
+      <NetWorthChart />
       {TYPES.map(({ type, label }) => {
         const list = snapshot.accounts.filter((a) => a.type === type);
         if (list.length === 0) return null;

@@ -111,19 +111,18 @@ describe("transfers and refunds", () => {
     expect(r.incomeCents).toBe(100000);
     expect(r.expenseCents).toBe(20000);
   });
-  it("skips uncategorized rows that look like transfers", () => {
+  it("uses category kind only for transfers, never the merchant", () => {
     const r = cashFlow(
       cats,
       [
         tx("pay", 100000),
         withMerchant("Online Transfer to Savings", -30000),
-        withMerchant("Credit Card Payment", -45000),
         withMerchant("Corner Market", -5000),
       ],
       "2030-12-01",
       "2030-12-31",
     );
-    expect(r.expenseCents).toBe(5000);
+    expect(r.expenseCents).toBe(35000);
   });
   it("treats refunds in expense categories as less spending, never income", () => {
     const r = cashFlow(
@@ -135,14 +134,15 @@ describe("transfers and refunds", () => {
     expect(r.incomeCents).toBe(100000);
     expect(r.expenseCents).toBe(15000);
   });
-  it("does not count positive uncategorized rows as income", () => {
+  it("counts uncategorized deposits as income", () => {
     const r = cashFlow(
       cats,
       [withMerchant("Friend repays dinner", 4000), tx("pay", 100000)],
       "2030-12-01",
       "2030-12-31",
     );
-    expect(r.incomeCents).toBe(100000);
+    expect(r.incomeCents).toBe(104000);
+    expect(r.nodes.some((n) => n.col === 0 && n.label === "Uncategorized")).toBe(true);
   });
 });
 

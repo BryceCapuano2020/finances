@@ -1,4 +1,4 @@
-import type { RecurringStream } from "@finances/core";
+import type { Category, RecurringStream } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { dueTotal, monthGrid, occurrences, upcoming } from "./recurring.ts";
 
@@ -40,6 +40,58 @@ describe("occurrences", () => {
   });
 });
 
+describe("semimonthly", () => {
+  it("lands on two fixed days a month without drifting", () => {
+    expect(occurrences(s("p", "semimonthly", "2030-12-01"), "2030-12-01", "2031-02-20")).toEqual([
+      "2030-12-01",
+      "2030-12-16",
+      "2031-01-01",
+      "2031-01-16",
+      "2031-02-01",
+      "2031-02-16",
+    ]);
+  });
+  it("pairs a late anchor with the day 15 earlier", () => {
+    expect(occurrences(s("p", "semimonthly", "2030-12-30"), "2030-12-01", "2031-02-28")).toEqual([
+      "2030-12-30",
+      "2031-01-15",
+      "2031-01-30",
+      "2031-02-15",
+      "2031-02-28",
+    ]);
+  });
+});
+
+describe("upcoming in a window", () => {
+  const income: Category = {
+    id: "pay",
+    name: "Paychecks",
+    group: "Income",
+    kind: "income",
+    variability: null,
+    rollover: false,
+    emoji: "",
+    disabled: false,
+  };
+  it("lists every occurrence of a weekly stream", () => {
+    const list = upcoming([s("w", "weekly", "2030-12-11")], "2030-12-10", 22, []);
+    expect(list.map((u) => u.date)).toEqual([
+      "2030-12-11",
+      "2030-12-18",
+      "2030-12-25",
+      "2031-01-01",
+    ]);
+  });
+  it("does not count income streams as bills due", () => {
+    const pay = { ...s("pay", "biweekly", "2030-12-12", 320000), categoryId: "pay" };
+    const list = upcoming([pay, s("rent", "monthly", "2030-12-13", 200000)], "2030-12-10", 14, [
+      income,
+    ]);
+    expect(list.find((u) => u.stream.id === "pay")?.income).toBe(true);
+    expect(dueTotal(list)).toBe(200000);
+  });
+});
+
 describe("upcoming", () => {
   it("sorts and limits to a window", () => {
     const list = upcoming(
@@ -50,6 +102,7 @@ describe("upcoming", () => {
       ],
       "2030-12-10",
       30,
+      [],
     );
     expect(list.map((u) => u.stream.id)).toEqual(["a", "b"]);
     expect(list[0]?.days).toBe(2);

@@ -3,6 +3,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useS
 import { ApiError, getJson, patchJson, postJson } from "./api.ts";
 import { HISTORY_DAYS } from "./lib/constants.ts";
 import type { PlaidItem } from "./lib/plaid.ts";
+import { shouldReloadPage } from "./lib/reload.ts";
 import type { SyncStatus } from "./lib/syncStatus.ts";
 import type { TxPatch } from "./lib/transactionPatch.ts";
 
@@ -17,7 +18,11 @@ export interface Loaded {
   nowMs: number;
 }
 
-export interface Data extends Loaded {
+interface Loading {
+  refreshing: boolean;
+}
+
+export interface Data extends Loaded, Loading {
   patchTransaction(id: string, patch: TxPatch): Promise<void>;
   dismissInsight(key: string): Promise<void>;
   edit(change: (d: Loaded) => Loaded, send: () => Promise<unknown>): Promise<void>;
@@ -52,14 +57,24 @@ const loadDemo = async (): Promise<Loaded> => {
   };
 };
 
+const ALL_HISTORY_FROM = "2000-01-01";
+const RELOAD_KEY = "finances-reloaded";
+
+const recover = (error: unknown): boolean => {
+  if (!shouldReloadPage(error, sessionStorage.getItem(RELOAD_KEY) === "1")) return false;
+  sessionStorage.setItem(RELOAD_KEY, "1");
+  window.location.reload();
+  return true;
+};
+
 const loadLive = async (): Promise<Loaded> => {
-  const today = todayIso();
+  const today = todayIso(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
   const range = `from=${addDays(today, -HISTORY_DAYS)}&to=${today}`;
   const [snapshot, insights, syncs, netWorth, plaidItems] = await Promise.all([
     getJson<Snapshot>(`/api/snapshot?${range}`),
     getJson<Insight[]>("/api/insights"),
     getJson<SyncStatus>("/api/sync-status"),
-    getJson<NetWorthPoint[]>(`/api/net-worth?${range}`),
+    getJson<NetWorthPoint[]>(`/api/net-worth?from=${ALL_HISTORY_FROM}&to=${today}`),
     getJson<{ items: PlaidItem[] }>("/api/plaid/items").then((r) => r.items),
   ]);
   return {
@@ -79,13 +94,20 @@ const load = (): Promise<Loaded> =>
 
 export const DataProvider = ({ children }: { children: ReactNode }) => {
   const [state, setState] = useState<State>({ status: "loading" });
+  const [refreshing, setRefreshing] = useState(false);
 
   const reload = useCallback(() => {
     setState({ status: "loading" });
     load().then(
-      (data) => setState({ status: "ready", data }),
-      (e: unknown) =>
-        setState({ status: "error", message: e instanceof Error ? e.message : "Request failed" }),
+      (data) => {
+        sessionStorage.removeItem(RELOAD_KEY);
+        setState({ status: "ready", data });
+      },
+      (e: unknown) => {
+        if (!recover(e)) {
+          setState({ status: "error", message: e instanceof Error ? e.message : "Request failed" });
+        }
+      },
     );
   }, []);
 
@@ -98,9 +120,15 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
   const demo = state.status === "ready" && state.data.demo;
 
   const refresh = useCallback(async () => {
-    if (!demo) {
+    if (demo) return;
+    setRefreshing(true);
+    try {
       const fresh = await loadLive();
       update(() => fresh);
+    } catch (e) {
+      if (!recover(e)) throw e;
+    } finally {
+      setRefreshing(false);
     }
   }, [demo, update]);
 
@@ -161,7 +189,15 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
   }
   return (
     <Context.Provider
-      value={{ ...state.data, patchTransaction, dismissInsight, edit, editSnapshot, refresh }}
+      value={{
+        ...state.data,
+        refreshing,
+        patchTransaction,
+        dismissInsight,
+        edit,
+        editSnapshot,
+        refresh,
+      }}
     >
       {children}
     </Context.Provider>

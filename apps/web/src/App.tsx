@@ -29,12 +29,12 @@ const SCREENS: Record<string, () => React.JSX.Element> = {
 
 const Shell = () => {
   const route = useRoute();
-  const { demo } = useData();
+  const { demo, refreshing } = useData();
   const Screen = SCREENS[route] ?? Dashboard;
   return (
     <div className="shell">
       <Nav route={route} />
-      <main>
+      <main className={refreshing ? "refreshing" : ""}>
         {demo ? <p className="demo-banner">Demo data.</p> : null}
         <Screen />
       </main>

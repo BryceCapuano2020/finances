@@ -23,7 +23,7 @@ export const Tiles = () => {
     <section className="tiles" aria-label="Key figures">
       <Tile
         label="Net worth"
-        value={formatDollars(currentNetWorth(points, accounts))}
+        value={formatDollars(currentNetWorth(points, accounts, today))}
         sub={`${signed(delta)} ${TREND_DAYS}d`}
         tone={delta >= 0 ? "pos" : "neg"}
       />

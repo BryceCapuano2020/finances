@@ -34,7 +34,8 @@ export const Goals = () => {
     if (ok) setEditing(null);
   };
 
-  const remove = (id: string) =>
+  const remove = (id: string, name: string) =>
+    window.confirm(`Delete the goal ${name}?`) &&
     run(() =>
       editSnapshot(
         (s) => deleteGoal(s, id),
@@ -76,7 +77,7 @@ export const Goals = () => {
                 <button type="button" className="btn ghost" onClick={() => setEditing(g)}>
                   Edit
                 </button>
-                <button type="button" className="btn ghost" onClick={() => remove(g.id)}>
+                <button type="button" className="btn ghost" onClick={() => remove(g.id, g.name)}>
                   Delete
                 </button>
               </div>
