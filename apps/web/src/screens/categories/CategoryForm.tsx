@@ -21,6 +21,7 @@ export const CategoryForm = ({
   onCancel: () => void;
 }) => {
   const [draft, setDraft] = useState(initial);
+  const valid = draft.name.trim() !== "" && draft.group.trim() !== "";
   const set = <K extends keyof Category>(key: K, value: Category[K]) =>
     setDraft({ ...draft, [key]: value });
   return (
@@ -29,7 +30,7 @@ export const CategoryForm = ({
         className="form-grid"
         onSubmit={(e) => {
           e.preventDefault();
-          if (draft.name.trim()) onSave({ ...draft, name: draft.name.trim() });
+          if (valid) onSave({ ...draft, name: draft.name.trim(), group: draft.group.trim() });
         }}
       >
         <label className="field">
@@ -91,7 +92,7 @@ export const CategoryForm = ({
           Disabled
         </label>
         <div className="actions">
-          <button type="submit" className="btn primary">
+          <button type="submit" className="btn primary" disabled={!valid}>
             Save
           </button>
           <button type="button" className="btn ghost" onClick={onCancel}>
