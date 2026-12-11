@@ -8,7 +8,7 @@
   "assets": {
     "directory": "../web/dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/auth/*", "/health"]
+    "run_worker_first": ["/api/*", "/auth/*", "/webhooks/*", "/health"]
   },
   "vars": {
     "MONARCH_MCP_URL": "https://api.monarch.com/mcp",
