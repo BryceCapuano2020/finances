@@ -1,3 +1,4 @@
+import { isExpense } from "../categorize/category-kind.ts";
 import { addMonths, monthOf } from "../dates.ts";
 import type { BudgetLine, IsoMonth, Snapshot } from "../domain.ts";
 
@@ -22,18 +23,21 @@ export const budgetFor = (snapshot: Snapshot, month: IsoMonth): BudgetLine[] => 
   const rolling = new Set(snapshot.categories.filter((c) => c.rollover).map((c) => c.id));
   const first = earliestLines(snapshot.budget);
   const planned = sumBy(snapshot.budget.map((l) => [key(l.categoryId, l.month), l.plannedCents]));
-  const actual = sumBy(
-    snapshot.transactions.flatMap(
-      (t): Array<[string, number]> =>
-        t.categoryId ? [[key(t.categoryId, monthOf(t.date)), t.amountCents]] : [],
-    ),
+  const expenseIds = new Set(snapshot.categories.filter(isExpense).map((c) => c.id));
+  const counted = snapshot.transactions.filter(
+    (t) => !t.pending && t.categoryId !== null && expenseIds.has(t.categoryId),
   );
+  const actual = sumBy(
+    counted.map((t): [string, number] => [key(t.categoryId ?? "", monthOf(t.date)), t.amountCents]),
+  );
+  const firstCoveredMonth = snapshot.transactions.map((t) => monthOf(t.date)).sort()[0] ?? "";
 
   const rolloverInto = (categoryId: string): number => {
     const opening = first.get(categoryId);
     if (!opening || month < opening.month) return 0;
     let carried = opening.rolloverCents;
-    for (let m = opening.month; m < month; m = addMonths(m, 1)) {
+    const start = opening.month > firstCoveredMonth ? opening.month : firstCoveredMonth;
+    for (let m = start; m < month; m = addMonths(m, 1)) {
       carried += (planned.get(key(categoryId, m)) ?? 0) + (actual.get(key(categoryId, m)) ?? 0);
     }
     return carried;

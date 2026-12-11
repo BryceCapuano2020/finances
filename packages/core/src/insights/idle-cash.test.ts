@@ -3,14 +3,15 @@ import { idleCash } from "./idle-cash.ts";
 import { account, category, emptySnapshot, tx, withSnapshot } from "./testkit.ts";
 
 const spending = (cents: number) => [
-  tx({ id: "s1", date: "2026-10-15", amountCents: -cents }),
-  tx({ id: "s2", date: "2026-11-20", amountCents: -cents }),
-  tx({ id: "s3", date: "2026-12-10", amountCents: -cents }),
+  tx({ id: "s1", date: "2026-10-15", amountCents: -cents, categoryId: "food" }),
+  tx({ id: "s2", date: "2026-11-20", amountCents: -cents, categoryId: "food" }),
+  tx({ id: "s3", date: "2026-12-10", amountCents: -cents, categoryId: "food" }),
 ];
 
 const snapshotWith = (balance: number, outflow: number) =>
   withSnapshot({
     accounts: [account({ id: "chk", balanceCents: balance })],
+    categories: [category({ id: "food" })],
     transactions: spending(outflow),
   });
 
@@ -55,7 +56,7 @@ describe("idleCash", () => {
 
   it("ignores transfers and inflows when measuring outflow", () => {
     const snapshot = snapshotWith(700000, 300000);
-    snapshot.categories = [category({ id: "xfer", kind: "transfer" })];
+    snapshot.categories.push(category({ id: "xfer", kind: "transfer" }));
     snapshot.transactions.push(
       tx({ id: "t1", date: "2026-12-01", amountCents: -9000000, categoryId: "xfer" }),
       tx({ id: "t2", date: "2026-12-02", amountCents: 9000000 }),
@@ -101,6 +102,29 @@ describe("idleCash", () => {
     const snapshot = snapshotWith(3000000, 0);
     snapshot.accounts.push(account({ id: "card", type: "credit", balanceCents: -100000 }));
     snapshot.transactions = spending(300000).map((t) => ({ ...t, accountId: "card" }));
+    expect(idleCash(snapshot)[0]?.figures[1]).toEqual({ label: "Buffer", cents: 600000 });
+  });
+
+  it("nets refunds in expense categories against spending", () => {
+    const snapshot = snapshotWith(3000000, 300000);
+    snapshot.transactions.push(
+      tx({ id: "ref", date: "2026-12-01", amountCents: 150000, categoryId: "food" }),
+    );
+    expect(idleCash(snapshot)[0]?.figures[1]).toEqual({ label: "Buffer", cents: 500000 });
+  });
+
+  it("does not count uncategorized outflows as spending", () => {
+    const snapshot = snapshotWith(3000000, 300000);
+    snapshot.transactions.push(tx({ id: "u", date: "2026-12-01", amountCents: -9000000 }));
+    expect(idleCash(snapshot)[0]?.figures[1]).toEqual({ label: "Buffer", cents: 600000 });
+  });
+
+  it("does not count income or transfer categories as spending", () => {
+    const snapshot = snapshotWith(3000000, 300000);
+    snapshot.categories.push(category({ id: "pay", kind: "income" }));
+    snapshot.transactions.push(
+      tx({ id: "p", date: "2026-12-01", amountCents: -9000000, categoryId: "pay" }),
+    );
     expect(idleCash(snapshot)[0]?.figures[1]).toEqual({ label: "Buffer", cents: 600000 });
   });
 });

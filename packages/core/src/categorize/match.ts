@@ -12,7 +12,8 @@ const matchesMerchant = (criteria: Rule["criteria"], t: Transaction): boolean =>
 const matchesAmount = (criteria: Rule["criteria"], t: Transaction): boolean => {
   const amount = criteria.amount;
   if (!amount) return true;
-  const cents = Math.abs(t.amountCents);
+  if (t.amountCents >= 0) return false;
+  const cents = -t.amountCents;
   if (amount.op === "eq") return cents === amount.cents;
   if (amount.op === "gt") return cents > amount.cents;
   if (amount.op === "lt") return cents < amount.cents;

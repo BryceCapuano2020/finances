@@ -1,6 +1,7 @@
 import type { Account, Detector, Insight, Snapshot } from "../domain.ts";
 import { formatDollars } from "../money.ts";
 
+const FEE_WORD = /\bfees?\b/i;
 const MIN_CENTS = 50000;
 const MIN_INSTITUTION_LENGTH = 3;
 
@@ -32,7 +33,7 @@ export const misfiledPayments: Detector = (snapshot) => {
   const insights: Insight[] = [];
   for (const item of candidates(snapshot)) {
     const category = snapshot.categories.find((c) => c.id === item.categoryId);
-    if (!category?.name.toLowerCase().includes("fee")) continue;
+    if (!category || !FEE_WORD.test(category.name)) continue;
     if (Math.abs(item.amountCents) <= MIN_CENTS) continue;
     const issuer = issuerFor(creditAccounts, item.merchant);
     if (!issuer) continue;

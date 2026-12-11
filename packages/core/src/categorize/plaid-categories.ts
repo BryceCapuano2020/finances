@@ -21,6 +21,7 @@ export const DEFAULT_CATEGORY_NAMES = [
   "Travel & Vacation",
   "Personal",
   "Pets",
+  "Child Care",
   "Charity",
   "Gifts",
   "Financial Fees",
@@ -39,11 +40,14 @@ export const DEFAULT_CATEGORY_NAMES = [
 const DETAILED: Record<string, string> = {
   FOOD_AND_DRINK_GROCERIES: "Groceries",
   FOOD_AND_DRINK_COFFEE: "Coffee Shops",
+  FOOD_AND_DRINK_RESTAURANT: "Restaurants",
+  FOOD_AND_DRINK_FAST_FOOD: "Restaurants",
   TRANSPORTATION_GAS: "Gas",
   TRANSPORTATION_PUBLIC_TRANSIT: "Public Transit",
   TRANSPORTATION_TAXIS_AND_RIDE_SHARES: "Taxi & Ride Shares",
   TRANSPORTATION_PARKING: "Parking & Tolls",
   TRANSPORTATION_TOLLS: "Parking & Tolls",
+  TRAVEL_RENTAL_CARS: "Taxi & Ride Shares",
   RENT_AND_UTILITIES_RENT: "Rent",
   RENT_AND_UTILITIES_GAS_AND_ELECTRICITY: "Gas & Electric",
   RENT_AND_UTILITIES_WATER: "Water",
@@ -54,6 +58,8 @@ const DETAILED: Record<string, string> = {
   GENERAL_MERCHANDISE_ELECTRONICS: "Electronics",
   GENERAL_MERCHANDISE_PET_SUPPLIES: "Pets",
   GENERAL_MERCHANDISE_GIFTS_AND_NOVELTIES: "Gifts",
+  MEDICAL_VETERINARY_SERVICES: "Pets",
+  GENERAL_SERVICES_CHILDCARE: "Child Care",
   GENERAL_SERVICES_INSURANCE: "Insurance",
   GOVERNMENT_AND_NON_PROFIT_DONATIONS: "Charity",
   GOVERNMENT_AND_NON_PROFIT_TAX_PAYMENT: "Taxes",
@@ -76,11 +82,7 @@ const PRIMARY: Record<string, string> = {
   HOME_IMPROVEMENT: "Shopping",
   MEDICAL: "Medical",
   PERSONAL_CARE: "Personal",
-  GENERAL_SERVICES: "Personal",
-  GOVERNMENT_AND_NON_PROFIT: "Taxes",
-  TRANSPORTATION: "Gas",
   TRAVEL: "Travel & Vacation",
-  RENT_AND_UTILITIES: "Gas & Electric",
 };
 
 const primaryOf = (code: string): string | undefined =>

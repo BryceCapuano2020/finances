@@ -1,3 +1,4 @@
+import { isExpense } from "../categorize/category-kind.ts";
 import { daysBetween, monthOf } from "../dates.ts";
 import type { Detector, Snapshot } from "../domain.ts";
 import { formatDollars } from "../money.ts";
@@ -13,15 +14,12 @@ const WARN_MISSED_CENTS = 1000;
 const MIN_HISTORY_DAYS = 60;
 
 const monthlyOutflow = (snapshot: Snapshot): number => {
-  const transferIds = new Set(
-    snapshot.categories.filter((c) => c.kind === "transfer").map((c) => c.id),
-  );
-  const outflows = snapshot.transactions.filter((t) => {
+  const expenseIds = new Set(snapshot.categories.filter(isExpense).map((c) => c.id));
+  const spending = snapshot.transactions.filter((t) => {
     const age = daysBetween(t.date, snapshot.asOf);
-    const isTransfer = t.categoryId !== null && transferIds.has(t.categoryId);
-    return t.amountCents < 0 && age >= 0 && age < WINDOW_DAYS && !isTransfer;
+    return t.categoryId !== null && expenseIds.has(t.categoryId) && age >= 0 && age < WINDOW_DAYS;
   });
-  return Math.round(-sum(outflows.map((t) => t.amountCents)) / WINDOW_MONTHS);
+  return Math.round(-sum(spending.map((t) => t.amountCents)) / WINDOW_MONTHS);
 };
 
 const historyDays = (snapshot: Snapshot): number => {
