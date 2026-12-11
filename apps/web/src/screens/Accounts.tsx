@@ -4,7 +4,14 @@ import { LineChart } from "../components/LineChart.tsx";
 import { Card, PageHead, Scroll, Segmented } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { usd, usd0 } from "../lib/format.ts";
-import { netWorth, netWorthSeries, RANGES, type Range, rangeDays } from "../lib/networth.ts";
+import {
+  lastDays,
+  netWorth,
+  netWorthSeries,
+  RANGES,
+  type Range,
+  rangeDays,
+} from "../lib/networth.ts";
 
 const TYPES: { type: AccountType; label: string }[] = [
   { type: "cash", label: "Cash" },
@@ -15,9 +22,13 @@ const TYPES: { type: AccountType; label: string }[] = [
 ];
 
 export const Accounts = () => {
-  const { snapshot, today } = useData();
+  const { snapshot, today, netWorth: points } = useData();
   const [range, setRange] = useState<Range>("1Y");
-  const series = netWorthSeries(snapshot.accounts, snapshot.transactions, today, rangeDays(range));
+  const series = lastDays(
+    netWorthSeries(points, snapshot.accounts, today),
+    today,
+    rangeDays(range),
+  );
   return (
     <>
       <PageHead title="Accounts">

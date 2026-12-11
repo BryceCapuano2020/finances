@@ -4,6 +4,7 @@ import type {
   Category,
   Goal,
   Insight,
+  NetWorthPoint,
   PaperRun,
   RecurringStream,
   Snapshot,
@@ -294,6 +295,21 @@ export const demoSnapshot = (): Snapshot => ({
   holdings: [],
 });
 
+export const demoNetWorth = (): NetWorthPoint[] => {
+  const assets = accounts.filter((a) => a.balanceCents > 0).reduce((s, a) => s + a.balanceCents, 0);
+  const liabilities = -accounts
+    .filter((a) => a.balanceCents < 0)
+    .reduce((s, a) => s + a.balanceCents, 0);
+  return Array.from({ length: 366 }, (_, i) => {
+    const back = 365 - i;
+    const wiggle = Math.round(Math.sin(i / 9) * 150_000);
+    return {
+      date: addDays(DEMO_TODAY, -back),
+      assetsCents: assets - back * 18_000 + (back === 0 ? 0 : wiggle),
+      liabilitiesCents: liabilities + back * 2_000,
+    };
+  });
+};
 export const demoInsights = (): Insight[] => insights;
 export const demoRuns = (): PaperRun[] => runs;
 export const demoSyncs = (): SyncStatus => syncs;
