@@ -17,22 +17,24 @@ export const FlexCard = () => {
       }
     >
       <div className="mini-budget">
-        {flex.rows.map((r) => (
-          <div key={r.category.id}>
-            <div className="row-between">
-              <span>{r.category.name}</span>
-              <span className={`num ${r.tone === "bad" ? "neg" : "muted"}`}>
-                {formatDollars(r.spentCents)} / {formatDollars(r.plannedCents + r.rolloverCents)}
-              </span>
+        {flex.rows
+          .filter((r) => r.plannedCents + r.rolloverCents + r.spentCents > 0)
+          .map((r) => (
+            <div key={r.category.id}>
+              <div className="row-between">
+                <span>{r.category.name}</span>
+                <span className={`num ${r.tone === "bad" ? "neg" : "muted"}`}>
+                  {formatDollars(r.spentCents)} / {formatDollars(r.plannedCents + r.rolloverCents)}
+                </span>
+              </div>
+              <div className="bar">
+                <div
+                  className={`fill ${r.tone}`}
+                  style={{ width: `${Math.min(100, r.pct * 100)}%` }}
+                />
+              </div>
             </div>
-            <div className="bar">
-              <div
-                className={`fill ${r.tone}`}
-                style={{ width: `${Math.min(100, r.pct * 100)}%` }}
-              />
-            </div>
-          </div>
-        ))}
+          ))}
       </div>
     </Card>
   );

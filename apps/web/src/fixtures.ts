@@ -13,6 +13,7 @@ import type {
 import { addDays, daysBetween } from "@finances/core";
 import { HISTORY_DAYS } from "./lib/constants.ts";
 import type { LlmBudget } from "./lib/llm.ts";
+import type { PlaidItem } from "./lib/plaid.ts";
 import type { SyncStatus } from "./lib/syncStatus.ts";
 
 export const DEMO_TODAY = "2030-12-10";
@@ -292,7 +293,18 @@ export const demoSnapshot = (): Snapshot => ({
   budget,
   recurring,
   goals,
-  rules: [],
+  rules: [
+    {
+      id: "rule1",
+      criteria: { merchant: { op: "eq", value: "Corner Market" } },
+      actions: { setCategoryId: "groceries" },
+    },
+    {
+      id: "rule2",
+      criteria: { merchant: { op: "contains", value: "Coffee" } },
+      actions: { setCategoryId: "coffee" },
+    },
+  ],
   holdings: [],
 });
 
@@ -314,4 +326,8 @@ export const demoNetWorth = (): NetWorthPoint[] => {
 export const demoInsights = (): Insight[] => insights;
 export const demoRuns = (): PaperRun[] => runs;
 export const demoSyncs = (): SyncStatus => syncs;
+export const demoPlaidItems = (): PlaidItem[] => [
+  { id: "item1", institutionName: "Example Bank", status: "ok" },
+  { id: "item2", institutionName: "Example Card Co", status: "login_required" },
+];
 export const demoLlm = (): LlmBudget => llm;

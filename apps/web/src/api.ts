@@ -30,4 +30,11 @@ const request = async <T>(method: string, path: string, body?: unknown): Promise
 export const getJson = <T>(path: string): Promise<T> => request<T>("GET", path);
 export const patchJson = <T>(path: string, body: unknown): Promise<T> =>
   request<T>("PATCH", path, body);
-export const postJson = <T>(path: string): Promise<T> => request<T>("POST", path, {});
+export const postJson = <T>(path: string, body: unknown = {}): Promise<T> =>
+  request<T>("POST", path, body);
+export const putJson = <T>(path: string, body: unknown): Promise<T> =>
+  request<T>("PUT", path, body);
+export const deleteJson = <T>(path: string): Promise<T> => request<T>("DELETE", path);
+
+export const errorMessage = (e: unknown): string =>
+  e instanceof Error ? e.message : "Request failed";

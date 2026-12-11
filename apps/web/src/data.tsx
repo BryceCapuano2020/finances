@@ -10,15 +10,17 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useS
 import { ApiError, getJson, patchJson, postJson } from "./api.ts";
 import { HISTORY_DAYS } from "./lib/constants.ts";
 import type { LlmBudget } from "./lib/llm.ts";
+import type { PlaidItem } from "./lib/plaid.ts";
 import type { SyncStatus } from "./lib/syncStatus.ts";
 import type { TxPatch } from "./lib/transactionPatch.ts";
 
-interface Loaded {
+export interface Loaded {
   snapshot: Snapshot;
   insights: Insight[];
   runs: PaperRun[];
   syncs: SyncStatus;
   llm: LlmBudget;
+  plaidItems: PlaidItem[];
   netWorth: NetWorthPoint[];
   demo: boolean;
   today: string;
@@ -28,6 +30,9 @@ interface Loaded {
 export interface Data extends Loaded {
   patchTransaction(id: string, patch: TxPatch): Promise<void>;
   dismissInsight(key: string): Promise<void>;
+  edit(change: (d: Loaded) => Loaded, send: () => Promise<unknown>): Promise<void>;
+  editSnapshot(change: (s: Snapshot) => Snapshot, send: () => Promise<unknown>): Promise<void>;
+  refresh(): Promise<void>;
 }
 
 type State =
@@ -51,6 +56,7 @@ const loadDemo = async (): Promise<Loaded> => {
     runs: f.demoRuns(),
     syncs: f.demoSyncs(),
     llm: f.demoLlm(),
+    plaidItems: f.demoPlaidItems(),
     netWorth: f.demoNetWorth(),
     demo: true,
     today: f.DEMO_TODAY,
@@ -61,15 +67,27 @@ const loadDemo = async (): Promise<Loaded> => {
 const loadLive = async (): Promise<Loaded> => {
   const today = todayIso();
   const range = `from=${addDays(today, -HISTORY_DAYS)}&to=${today}`;
-  const [snapshot, insights, runs, syncs, llm, netWorth] = await Promise.all([
+  const [snapshot, insights, runs, syncs, llm, netWorth, plaidItems] = await Promise.all([
     getJson<Snapshot>(`/api/snapshot?${range}`),
     getJson<Insight[]>("/api/insights"),
     getJson<PaperRun[]>("/api/baseline/runs?limit=60"),
     getJson<SyncStatus>("/api/sync-status"),
     getJson<LlmBudget>("/api/llm/budget"),
     getJson<NetWorthPoint[]>(`/api/net-worth?${range}`),
+    getJson<PlaidItem[]>("/api/plaid/items"),
   ]);
-  return { snapshot, insights, runs, syncs, llm, netWorth, demo: false, today, nowMs: Date.now() };
+  return {
+    snapshot,
+    insights,
+    runs,
+    syncs,
+    llm,
+    netWorth,
+    plaidItems,
+    demo: false,
+    today,
+    nowMs: Date.now(),
+  };
 };
 
 const load = (): Promise<Loaded> =>
@@ -94,6 +112,31 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const demo = state.status === "ready" && state.data.demo;
+
+  const refresh = useCallback(async () => {
+    if (!demo) {
+      const fresh = await loadLive();
+      update(() => fresh);
+    }
+  }, [demo, update]);
+
+  const edit = useCallback(
+    async (change: (d: Loaded) => Loaded, send: () => Promise<unknown>) => {
+      update(change);
+      if (demo) return;
+      await send().catch(async (e: unknown) => {
+        await refresh();
+        throw e;
+      });
+    },
+    [demo, update, refresh],
+  );
+
+  const editSnapshot = useCallback(
+    (change: (s: Snapshot) => Snapshot, send: () => Promise<unknown>) =>
+      edit((d) => ({ ...d, snapshot: change(d.snapshot) }), send),
+    [edit],
+  );
 
   const patchTransaction = useCallback(
     async (id: string, patch: TxPatch) => {
@@ -133,7 +176,9 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
     );
   }
   return (
-    <Context.Provider value={{ ...state.data, patchTransaction, dismissInsight }}>
+    <Context.Provider
+      value={{ ...state.data, patchTransaction, dismissInsight, edit, editSnapshot, refresh }}
+    >
       {children}
     </Context.Provider>
   );

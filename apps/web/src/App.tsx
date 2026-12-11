@@ -4,11 +4,13 @@ import { useRoute } from "./router.ts";
 import { Accounts } from "./screens/Accounts.tsx";
 import { Budget } from "./screens/Budget.tsx";
 import { CashFlowScreen } from "./screens/CashFlowScreen.tsx";
+import { Categories } from "./screens/Categories.tsx";
 import { Connections } from "./screens/Connections.tsx";
 import { Dashboard } from "./screens/Dashboard.tsx";
 import { Goals } from "./screens/Goals.tsx";
 import { Insights } from "./screens/Insights.tsx";
 import { Recurring } from "./screens/Recurring.tsx";
+import { Rules } from "./screens/Rules.tsx";
 import { Sleeve } from "./screens/Sleeve.tsx";
 import { Transactions } from "./screens/Transactions.tsx";
 
@@ -19,6 +21,8 @@ const SCREENS: Record<string, () => React.JSX.Element> = {
   "/cash-flow": CashFlowScreen,
   "/budget": Budget,
   "/recurring": Recurring,
+  "/categories": Categories,
+  "/rules": Rules,
   "/goals": Goals,
   "/insights": Insights,
   "/sleeve": Sleeve,

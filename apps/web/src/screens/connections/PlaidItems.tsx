@@ -1,0 +1,71 @@
+import { deleteJson, postJson } from "../../api.ts";
+import { ErrorText } from "../../components/ErrorText.tsx";
+import { Card } from "../../components/ui.tsx";
+import { useData } from "../../data.tsx";
+import { useAction } from "../../hooks/useAction.ts";
+import { itemState } from "../../lib/plaid.ts";
+import { openPlaidLink } from "../../lib/plaidLink.ts";
+
+export const PlaidItems = () => {
+  const { plaidItems, demo, edit, refresh } = useData();
+  const [error, run] = useAction();
+
+  const connect = (itemId?: string) =>
+    run(async () => {
+      const { link_token } = await postJson<{ link_token: string }>(
+        "/api/plaid/link-token",
+        itemId ? { item_id: itemId } : {},
+      );
+      await openPlaidLink(link_token, (publicToken, institutionName) =>
+        run(async () => {
+          if (!itemId) {
+            await postJson("/api/plaid/exchange", {
+              public_token: publicToken,
+              institution_name: institutionName,
+            });
+          }
+          await refresh();
+        }),
+      );
+    });
+
+  const remove = (id: string) =>
+    run(() =>
+      edit(
+        (d) => ({ ...d, plaidItems: d.plaidItems.filter((i) => i.id !== id) }),
+        () => deleteJson(`/api/plaid/items/${id}`),
+      ),
+    );
+
+  return (
+    <Card
+      title="Bank accounts"
+      aside={
+        <button type="button" className="btn primary" disabled={demo} onClick={() => connect()}>
+          Connect account
+        </button>
+      }
+      flush
+    >
+      <ErrorText message={error} />
+      {plaidItems.length === 0 ? <p className="muted pad">No accounts connected.</p> : null}
+      {plaidItems.map((item) => {
+        const state = itemState(item);
+        return (
+          <div className="row-between line pad" key={item.id}>
+            <span>{item.institutionName}</span>
+            <span className={`${state.tone} grow-left`}>{state.label}</span>
+            {state.reconnect ? (
+              <button type="button" className="btn ghost" onClick={() => connect(item.id)}>
+                Reconnect
+              </button>
+            ) : null}
+            <button type="button" className="btn ghost" onClick={() => remove(item.id)}>
+              Remove
+            </button>
+          </div>
+        );
+      })}
+    </Card>
+  );
+};

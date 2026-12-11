@@ -48,7 +48,7 @@ export const budgetSections = (
   const lines = new Map(budget.filter((l) => l.month === month).map((l) => [l.categoryId, l]));
   return SECTIONS.map(({ key, label }) => {
     const rows = categories
-      .filter((c) => c.variability === key && !c.disabled && lines.has(c.id))
+      .filter((c) => c.variability === key && !c.disabled && c.kind === "expense")
       .map((category): BudgetRow => {
         const line = lines.get(category.id);
         const plannedCents = line?.plannedCents ?? 0;
