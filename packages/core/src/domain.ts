@@ -153,6 +153,7 @@ export interface PaperRun {
   equityCents: Cents;
   benchmarkSymbol: string;
   benchmarkEquityCents: Cents;
+  llmCostCents: Cents;
   proposals: Proposal[];
 }
 
