@@ -1,0 +1,56 @@
+import { expect, test } from "@playwright/test";
+import { openDemo, reviewCount } from "./helpers.ts";
+
+test.describe("transactions", () => {
+  test.beforeEach(async ({ page }) => openDemo(page, "/transactions"));
+
+  test("one-click review marks the row and lowers the count", async ({ page }) => {
+    const before = await reviewCount(page);
+    const button = page.locator(".check-btn:not(.on)").first();
+    await button.click();
+    expect(await reviewCount(page)).toBe(before - 1);
+    await expect(page.locator(".check-btn[aria-pressed='false']")).toHaveCount(before - 1);
+  });
+
+  test("j, k, r and Escape work", async ({ page }) => {
+    const before = await reviewCount(page);
+    await page.keyboard.press("j");
+    const first = await page.locator(".tx-row.sel").getAttribute("data-tx-id");
+    await page.keyboard.press("j");
+    const second = await page.locator(".tx-row.sel").getAttribute("data-tx-id");
+    expect(second).not.toBe(first);
+    await page.keyboard.press("k");
+    expect(await page.locator(".tx-row.sel").getAttribute("data-tx-id")).toBe(first);
+    await page.keyboard.press("r");
+    expect(await reviewCount(page)).toBeLessThanOrEqual(before);
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".panel")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".panel")).toHaveCount(0);
+  });
+
+  test("changing and clearing a category persists", async ({ page }) => {
+    const row = page.locator(".tx-row").first();
+    const id = (await row.getAttribute("data-tx-id"))!;
+    const target = page.locator(`[data-tx-id="${id}"]`);
+    await target.locator(".tx-main").click();
+    await page.locator(".panel").getByLabel("Category").selectOption({ label: "Restaurants" });
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(target).toContainText("Restaurants");
+    await target.locator(".tx-main").click();
+    await page.locator(".panel").getByLabel("Category").selectOption("");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(target).toContainText("Uncategorized");
+  });
+});
+
+test("the editor stays inside a 390px viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openDemo(page, "/transactions");
+  await page.locator(".tx-main").first().click();
+  const box = (await page.locator(".panel").boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(800);
+});

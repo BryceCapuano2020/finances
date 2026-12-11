@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { agoLabel, inDaysLabel, longDay, monthLabel, shortDate, weekday } from "./dates.ts";
+import {
+  agoLabel,
+  fullDate,
+  inDaysLabel,
+  longDay,
+  monthLabel,
+  shortDate,
+  weekday,
+} from "./dates.ts";
 
 describe("labels", () => {
   it("labels days until", () => {
@@ -13,6 +21,7 @@ describe("labels", () => {
     expect(monthLabel("2030-12")).toBe("Dec 2030");
     expect(longDay("2030-12-09")).toBe("Mon, Dec 9");
     expect(weekday("2030-12-01")).toBe(0);
+    expect(fullDate("2030-12-08")).toBe("Sun, Dec 8, 2030");
   });
   it("labels how long ago", () => {
     const now = Date.parse("2030-12-10T08:00:00Z");

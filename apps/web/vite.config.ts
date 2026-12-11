@@ -9,5 +9,5 @@ export default defineConfig({
       "/auth": "http://localhost:8787",
     },
   },
-  test: { environment: "node" },
+  test: { environment: "node", include: ["src/**/*.test.{ts,tsx}"] },
 });
