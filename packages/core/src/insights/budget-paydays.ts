@@ -1,6 +1,7 @@
+import { addDays, addMonths, daysBetween, monthOf } from "../dates.ts";
 import type { Detector, Insight, IsoDate, Snapshot, Transaction } from "../domain.ts";
-import { addDays, addMonths, daysBetween, monthLabel, monthOf } from "./dates.ts";
-import { dollars } from "./format.ts";
+import { formatDollars } from "../money.ts";
+import { monthLabel } from "./dates.ts";
 
 const SERIES_LENGTH = 6;
 const MIN_PAYCHECKS = 4;
@@ -56,7 +57,7 @@ export const paydayMonths: Detector = (snapshot) => {
         kind: "budget_drift",
         severity: "info",
         title: `${EXTRA_PAYCHECK_MONTH} paydays in ${monthLabel(month)}`,
-        detail: `The income budget reads over plan because of the calendar. Treat the third paycheck of ${dollars(paycheck)} as extra.`,
+        detail: `The income budget reads over plan because of the calendar. Treat the third paycheck of ${formatDollars(paycheck)} as extra.`,
         figures: [
           { label: "Paydays", value: String(EXTRA_PAYCHECK_MONTH) },
           { label: "Paycheck", cents: paycheck },

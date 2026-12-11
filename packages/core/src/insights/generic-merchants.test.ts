@@ -1,16 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { GENERIC_MERCHANT_NAMES, genericMerchants } from "./generic-merchants.ts";
+import { genericMerchants } from "./generic-merchants.ts";
 import { emptySnapshot, tx, withSnapshot } from "./testkit.ts";
 
 describe("genericMerchants", () => {
   it("returns nothing for an empty snapshot", () => {
     expect(genericMerchants(emptySnapshot())).toEqual([]);
-  });
-
-  it("exports the generic names", () => {
-    expect(GENERIC_MERCHANT_NAMES).toEqual(
-      expect.arrayContaining(["subscription", "payment", "purchase", "pos"]),
-    );
   });
 
   it("flags a generic name used twice", () => {

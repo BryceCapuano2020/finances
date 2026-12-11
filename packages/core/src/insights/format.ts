@@ -1,8 +1,3 @@
-import type { Cents } from "../domain.ts";
-
-export const dollars = (cents: Cents): string =>
-  `$${Math.round(Math.abs(cents) / 100).toLocaleString("en-US")}`;
-
 export const median = (values: number[]): number => {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);

@@ -1,6 +1,6 @@
 import type { Detector } from "../domain.ts";
 
-export const GENERIC_MERCHANT_NAMES = ["subscription", "payment", "purchase", "pos", "transaction"];
+const GENERIC_MERCHANT_NAMES = ["subscription", "payment", "purchase", "pos", "transaction"];
 
 const MIN_USES = 2;
 

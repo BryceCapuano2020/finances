@@ -9,9 +9,6 @@ import { idleCash } from "./idle-cash.ts";
 import { misfiledPayments } from "./misfiled-payments.ts";
 import { staleStreams } from "./stale-streams.ts";
 
-export { GENERIC_MERCHANT_NAMES } from "./generic-merchants.ts";
-export { REFERENCE_APY } from "./idle-cash.ts";
-
 const DETECTORS: Detector[] = [
   fixedLineDrift,
   compoundingRollover,

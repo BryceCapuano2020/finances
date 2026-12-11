@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { idleCash, REFERENCE_APY } from "./idle-cash.ts";
+import { idleCash } from "./idle-cash.ts";
 import { account, category, emptySnapshot, tx, withSnapshot } from "./testkit.ts";
 
 const spending = (cents: number) => [
@@ -17,10 +17,6 @@ const snapshotWith = (balance: number, outflow: number) =>
 describe("idleCash", () => {
   it("returns nothing for an empty snapshot", () => {
     expect(idleCash(emptySnapshot())).toEqual([]);
-  });
-
-  it("exports the reference yield", () => {
-    expect(REFERENCE_APY).toBe(0.04);
   });
 
   it("flags cash above twice the average monthly outflow", () => {

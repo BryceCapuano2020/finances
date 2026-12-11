@@ -1,5 +1,5 @@
 import type { Account, Detector, Insight, Snapshot } from "../domain.ts";
-import { dollars } from "./format.ts";
+import { formatDollars } from "../money.ts";
 
 const MIN_CENTS = 50000;
 const MIN_INSTITUTION_LENGTH = 3;
@@ -41,7 +41,7 @@ export const misfiledPayments: Detector = (snapshot) => {
       key: `data_hygiene:misfiled_payment:${item.keyPart}`,
       kind: "data_hygiene",
       severity: "act",
-      title: `${dollars(amount)} payment to ${issuer.institution} filed as ${category.name}`,
+      title: `${formatDollars(amount)} payment to ${issuer.institution} filed as ${category.name}`,
       detail: `The merchant matches your ${issuer.institution} card. A card payment belongs under transfers.`,
       figures: [
         { label: "Amount", cents: amount },

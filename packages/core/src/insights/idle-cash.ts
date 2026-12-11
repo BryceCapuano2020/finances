@@ -1,8 +1,9 @@
+import { daysBetween, monthOf } from "../dates.ts";
 import type { Detector, Snapshot } from "../domain.ts";
-import { daysBetween, monthOf } from "./dates.ts";
-import { dollars, sum } from "./format.ts";
+import { formatDollars } from "../money.ts";
+import { sum } from "./format.ts";
 
-export const REFERENCE_APY = 0.04;
+const REFERENCE_APY = 0.04;
 
 const WINDOW_DAYS = 90;
 const WINDOW_MONTHS = 3;
@@ -36,8 +37,8 @@ export const idleCash: Detector = (snapshot) => {
       key: `cash_savings:idle_cash:${monthOf(snapshot.asOf)}`,
       kind: "cash_savings",
       severity,
-      title: `${dollars(idle)} idle cash could earn ${dollars(missed)} a month`,
-      detail: `Cash above two months of spending is not working for you. At ${REFERENCE_APY * 100}% APY it would earn about ${dollars(missed)} a month.`,
+      title: `${formatDollars(idle)} idle cash could earn ${formatDollars(missed)} a month`,
+      detail: `Cash above two months of spending is not working for you. At ${REFERENCE_APY * 100}% APY it would earn about ${formatDollars(missed)} a month.`,
       figures: [
         { label: "Cash", cents: total },
         { label: "Buffer", cents: buffer },

@@ -1,6 +1,6 @@
+import { addMonths, monthOf } from "../dates.ts";
 import type { BudgetLine, Detector, Insight } from "../domain.ts";
-import { addMonths, monthOf } from "./dates.ts";
-import { dollars } from "./format.ts";
+import { formatDollars } from "../money.ts";
 
 const MIN_GROWING_MONTHS = 2;
 const ACT_STEP_CENTS = 10000;
@@ -41,7 +41,7 @@ export const compoundingRollover: Detector = (snapshot) => {
       key: `budget_drift:rollover:${categoryId}:${current}`,
       kind: "budget_drift",
       severity: -change > ACT_STEP_CENTS ? "act" : "warn",
-      title: `${name} rollover fell for ${steps} months to -${dollars(latest.rolloverCents)}`,
+      title: `${name} rollover fell for ${steps} months to ${formatDollars(latest.rolloverCents)}`,
       detail:
         "The shortfall carries forward and grows each month. Adjust the plan or the spending.",
       figures: [
