@@ -60,9 +60,8 @@ const totals = (
     entry.cents += isIncome ? t.amountCents : -t.amountCents;
     map.set(id, entry);
   }
-  const positive = (m: Map<string, Entry>) =>
-    [...m.values()].filter((e) => e.cents > 0).sort((a, b) => b.cents - a.cents);
-  return { income: positive(income), expense: positive(expense) };
+  const sorted = (m: Map<string, Entry>) => [...m.values()].sort((a, b) => b.cents - a.cents);
+  return { income: sorted(income), expense: sorted(expense) };
 };
 
 const sum = (entries: { cents: number }[]): number => entries.reduce((s, e) => s + e.cents, 0);
@@ -73,11 +72,17 @@ export const cashFlow = (
   from: IsoDate,
   to: IsoDate,
 ): CashFlow => {
-  const { income, expense } = totals(categories, transactions, from, to);
-  const incomeCents = sum(income);
-  const expenseCents = sum(expense);
+  const all = totals(categories, transactions, from, to);
+  const incomeCents = sum(all.income);
+  const expenseCents = sum(all.expense);
   const netCents = incomeCents - expenseCents;
   const savingsRate = incomeCents > 0 ? clampRate(netCents / incomeCents) : 0;
+
+  const income = all.income.filter((e) => e.cents > 0);
+  const expense = all.expense.filter((e) => e.cents > 0);
+  const flowIncome = sum(income);
+  const flowExpense = sum(expense);
+  const flowNet = flowIncome - flowExpense;
 
   const groups = new Map<string, Entry[]>();
   for (const e of expense) groups.set(e.group, [...(groups.get(e.group) ?? []), e]);
@@ -87,24 +92,24 @@ export const cashFlow = (
 
   const nodes: FlowNode[] = [];
   const links: FlowLink[] = [];
-  const hubCents = Math.max(incomeCents, expenseCents);
+  const hubCents = Math.max(flowIncome, flowExpense);
 
   for (const e of income) {
     nodes.push({ id: `inc:${e.id}`, label: e.label, col: 0, valueCents: e.cents });
     links.push({ source: `inc:${e.id}`, target: "hub", valueCents: e.cents });
   }
-  if (netCents < 0) {
-    nodes.push({ id: "deficit", label: "Deficit", col: 0, valueCents: -netCents });
-    links.push({ source: "deficit", target: "hub", valueCents: -netCents });
+  if (flowNet < 0) {
+    nodes.push({ id: "deficit", label: "Deficit", col: 0, valueCents: -flowNet });
+    links.push({ source: "deficit", target: "hub", valueCents: -flowNet });
   }
   if (hubCents > 0) nodes.push({ id: "hub", label: "Income", col: 1, valueCents: hubCents });
   for (const g of groupList) {
     nodes.push({ id: `group:${g.name}`, label: g.name, col: 2, valueCents: g.cents });
     links.push({ source: "hub", target: `group:${g.name}`, valueCents: g.cents });
   }
-  if (netCents > 0) {
-    nodes.push({ id: "savings", label: "Savings", col: 2, valueCents: netCents });
-    links.push({ source: "hub", target: "savings", valueCents: netCents });
+  if (flowNet > 0) {
+    nodes.push({ id: "savings", label: "Savings", col: 2, valueCents: flowNet });
+    links.push({ source: "hub", target: "savings", valueCents: flowNet });
   }
   for (const g of groupList) {
     for (const e of g.entries) {
