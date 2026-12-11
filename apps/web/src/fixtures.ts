@@ -267,7 +267,10 @@ export const demoSnapshot = (): Snapshot => ({
   holdings: [],
 });
 
-export const demoNetWorth = (): NetWorthPoint[] => {
+const LATE_ACCOUNT_CENTS = 4_000_000;
+const CONNECTED_DAYS_AGO = 200;
+
+export const demoNetWorth = (backfill = true): NetWorthPoint[] => {
   const assets = accounts.filter((a) => a.balanceCents > 0).reduce((s, a) => s + a.balanceCents, 0);
   const liabilities = accounts
     .filter((a) => a.balanceCents < 0)
@@ -277,7 +280,11 @@ export const demoNetWorth = (): NetWorthPoint[] => {
     const wiggle = Math.round(Math.sin(i / 9) * 150_000);
     return {
       date: addDays(DEMO_TODAY, -back),
-      assetsCents: assets - back * 9_000 + (back === 0 ? 0 : wiggle),
+      assetsCents:
+        assets -
+        back * 9_000 +
+        (back === 0 ? 0 : wiggle) -
+        (!backfill && back > CONNECTED_DAYS_AGO ? LATE_ACCOUNT_CENTS : 0),
       liabilitiesCents: liabilities - back * 1_000,
     };
   });

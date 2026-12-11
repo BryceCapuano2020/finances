@@ -2,6 +2,7 @@ import { addDays, type Insight, type NetWorthPoint, type Snapshot, todayIso } fr
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { ApiError, getJson, patchJson, postJson } from "./api.ts";
 import { HISTORY_DAYS } from "./lib/constants.ts";
+import { netWorthPath, readBackfill, writeBackfill } from "./lib/netWorthQuery.ts";
 import type { PlaidItem } from "./lib/plaid.ts";
 import { shouldReloadPage } from "./lib/reload.ts";
 import type { SyncStatus } from "./lib/syncStatus.ts";
@@ -13,6 +14,7 @@ export interface Loaded {
   syncs: SyncStatus;
   plaidItems: PlaidItem[];
   netWorth: NetWorthPoint[];
+  backfill: boolean;
   demo: boolean;
   today: string;
   nowMs: number;
@@ -28,6 +30,7 @@ export interface Data extends Loaded, Loading {
   edit(change: (d: Loaded) => Loaded, send: () => Promise<unknown>): Promise<void>;
   editSnapshot(change: (s: Snapshot) => Snapshot, send: () => Promise<unknown>): Promise<void>;
   refresh(): Promise<void>;
+  setBackfill(on: boolean): Promise<void>;
 }
 
 type State =
@@ -43,14 +46,15 @@ export const useData = (): Data => {
   return value;
 };
 
-const loadDemo = async (): Promise<Loaded> => {
+const loadDemo = async (backfill: boolean): Promise<Loaded> => {
   const f = await import("./fixtures.ts");
   return {
     snapshot: f.demoSnapshot(),
     insights: f.demoInsights(),
     syncs: f.demoSyncs(),
     plaidItems: f.demoPlaidItems(),
-    netWorth: f.demoNetWorth(),
+    netWorth: f.demoNetWorth(backfill),
+    backfill,
     demo: true,
     today: f.DEMO_TODAY,
     nowMs: Date.parse(`${f.DEMO_TODAY}T08:00:00Z`),
@@ -58,6 +62,7 @@ const loadDemo = async (): Promise<Loaded> => {
 };
 
 const ALL_HISTORY_FROM = "2000-01-01";
+const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const RELOAD_KEY = "finances-reloaded";
 
 const recover = (error: unknown): boolean => {
@@ -67,14 +72,14 @@ const recover = (error: unknown): boolean => {
   return true;
 };
 
-const loadLive = async (): Promise<Loaded> => {
-  const today = todayIso(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+const loadLive = async (backfill: boolean): Promise<Loaded> => {
+  const today = todayIso(new Date(), TIME_ZONE);
   const range = `from=${addDays(today, -HISTORY_DAYS)}&to=${today}`;
   const [snapshot, insights, syncs, netWorth, plaidItems] = await Promise.all([
     getJson<Snapshot>(`/api/snapshot?${range}`),
     getJson<Insight[]>("/api/insights"),
     getJson<SyncStatus>("/api/sync-status"),
-    getJson<NetWorthPoint[]>(`/api/net-worth?from=${ALL_HISTORY_FROM}&to=${today}`),
+    getJson<NetWorthPoint[]>(netWorthPath(ALL_HISTORY_FROM, today, backfill)),
     getJson<{ items: PlaidItem[] }>("/api/plaid/items").then((r) => r.items),
   ]);
   return {
@@ -82,6 +87,7 @@ const loadLive = async (): Promise<Loaded> => {
     insights,
     syncs,
     netWorth,
+    backfill,
     plaidItems,
     demo: false,
     today,
@@ -89,8 +95,12 @@ const loadLive = async (): Promise<Loaded> => {
   };
 };
 
-const load = (): Promise<Loaded> =>
-  new URLSearchParams(window.location.search).has("demo") ? loadDemo() : loadLive();
+const load = (): Promise<Loaded> => {
+  const backfill = readBackfill(localStorage);
+  return new URLSearchParams(window.location.search).has("demo")
+    ? loadDemo(backfill)
+    : loadLive(backfill);
+};
 
 export const DataProvider = ({ children }: { children: ReactNode }) => {
   const [state, setState] = useState<State>({ status: "loading" });
@@ -123,7 +133,7 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
     if (demo) return;
     setRefreshing(true);
     try {
-      const fresh = await loadLive();
+      const fresh = await loadLive(readBackfill(localStorage));
       update(() => fresh);
     } catch (e) {
       if (!recover(e)) throw e;
@@ -164,6 +174,20 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
     [demo, update],
   );
 
+  const setBackfill = useCallback(
+    async (on: boolean) => {
+      writeBackfill(localStorage, on);
+      update((d) => ({ ...d, backfill: on }));
+      const netWorth = demo
+        ? (await import("./fixtures.ts")).demoNetWorth(on)
+        : await getJson<NetWorthPoint[]>(
+            netWorthPath(ALL_HISTORY_FROM, todayIso(new Date(), TIME_ZONE), on),
+          );
+      update((d) => ({ ...d, netWorth }));
+    },
+    [demo, update],
+  );
+
   const dismissInsight = useCallback(
     async (key: string) => {
       if (!demo) {
@@ -197,6 +221,7 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
         edit,
         editSnapshot,
         refresh,
+        setBackfill,
       }}
     >
       {children}

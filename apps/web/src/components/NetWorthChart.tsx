@@ -36,7 +36,7 @@ const StaleMarker = () => {
 };
 
 export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
-  const { snapshot, netWorth: points, today } = useData();
+  const { snapshot, netWorth: points, today, backfill, setBackfill } = useData();
   const [range, setRange] = useState<Range>("1Y");
   const shown = rangeSeries(netWorthSeries(points, snapshot.accounts, today), range, today);
   const change = periodChange(shown);
@@ -52,6 +52,17 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
         </>
       }
     >
+      <label className="switch">
+        <input
+          type="checkbox"
+          role="switch"
+          aria-checked={backfill}
+          checked={backfill}
+          onChange={(e) => setBackfill(e.target.checked)}
+        />
+        <span className="switch-track" aria-hidden="true" />
+        Include accounts before they connected
+      </label>
       <HoverChart series={shown} label={`${title} over ${range}`} />
       <StaleMarker />
     </Card>
