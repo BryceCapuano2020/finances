@@ -15,6 +15,11 @@ export const rangeDays = (range: Range): number =>
 export const netWorth = (accounts: Account[]): number =>
   accounts.reduce((sum, a) => sum + a.balanceCents, 0);
 
+export const currentNetWorth = (points: NetWorthPoint[], accounts: Account[]): number => {
+  const last = points.at(-1);
+  return last ? last.assetsCents + last.liabilitiesCents : netWorth(accounts);
+};
+
 export const netWorthSeries = (
   points: NetWorthPoint[],
   accounts: Account[],
