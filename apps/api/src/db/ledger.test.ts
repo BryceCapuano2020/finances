@@ -1,57 +1,17 @@
-import type { Account, BudgetLine, Category, Holding, Insight, Transaction } from "@finances/core";
+import type { BudgetLine, Holding } from "@finances/core";
 import { describe, expect, it } from "vitest";
+import {
+  makeAccount as account,
+  makeCategory as category,
+  makeInsight as insight,
+  makeGoal,
+  makeRule,
+  makeStream,
+  makeNetWorthPoint as point,
+  makeTransaction as txn,
+} from "../../test/builders.ts";
 import { testD1 } from "../../test/d1.ts";
 import { d1Ledger } from "./ledger.ts";
-
-const account = (over: Partial<Account> = {}): Account => ({
-  id: "a1",
-  source: "monarch",
-  externalId: "ext-a1",
-  name: "Everyday Checking",
-  institution: "Sample Bank",
-  type: "cash",
-  subtype: "checking",
-  balanceCents: 100_000,
-  updatedAt: "2026-01-01T00:00:00Z",
-  ...over,
-});
-
-const category = (over: Partial<Category> = {}): Category => ({
-  id: "c1",
-  name: "Groceries",
-  group: "Food",
-  kind: "expense",
-  variability: "flexible",
-  rollover: true,
-  emoji: "x",
-  disabled: false,
-  ...over,
-});
-
-const txn = (over: Partial<Transaction> = {}): Transaction => ({
-  id: "t1",
-  accountId: "a1",
-  date: "2026-01-10",
-  amountCents: -5_000,
-  merchant: "Corner Market",
-  rawDescription: "CORNER MARKET 01",
-  categoryId: "c1",
-  notes: "",
-  pending: false,
-  reviewed: false,
-  ...over,
-});
-
-const insight = (over: Partial<Insight> = {}): Insight => ({
-  key: "k1",
-  kind: "budget_drift",
-  severity: "warn",
-  title: "Title",
-  detail: "Detail",
-  figures: [{ label: "Over", cents: 1_000 }],
-  subjectIds: ["c1"],
-  ...over,
-});
 
 const setup = async () => {
   const ledger = d1Ledger(testD1());
@@ -200,28 +160,9 @@ describe("replace operations", () => {
 
   it("replaceRecurring, replaceGoals and replaceRules replace by source", async () => {
     const ledger = await setup();
-    const stream = (id: string) => ({
-      id,
-      merchant: "Gym",
-      cadence: "monthly" as const,
-      amountCents: -3_000,
-      accountId: "a1",
-      categoryId: null,
-      lastDate: "2026-01-01",
-      nextDate: null,
-    });
-    const goal = (id: string) => ({
-      id,
-      name: "Trip",
-      targetCents: 100_000,
-      currentCents: 10_000,
-      monthlyPlannedCents: 5_000,
-    });
-    const rule = (id: string) => ({
-      id,
-      criteria: { merchant: { op: "contains" as const, value: "Market" } },
-      actions: { setCategoryId: "c1", addTags: ["x"] },
-    });
+    const stream = (id: string) => makeStream({ id });
+    const goal = (id: string) => makeGoal({ id });
+    const rule = (id: string) => makeRule({ id });
     await ledger.replaceRecurring("monarch", [stream("r1"), stream("r2")]);
     await ledger.replaceRecurring("snaptrade", [stream("r3")]);
     await ledger.replaceRecurring("monarch", [stream("r4")]);
@@ -307,12 +248,6 @@ describe("insights", () => {
 });
 
 describe("net worth", () => {
-  const point = (date: string, assetsCents: number, liabilitiesCents = 0) => ({
-    date,
-    assetsCents,
-    liabilitiesCents,
-  });
-
   it("sums sources per date, sorted ascending, within the range", async () => {
     const ledger = await setup();
     await ledger.replaceNetWorth("monarch", [

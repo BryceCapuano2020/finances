@@ -1,70 +1,26 @@
-import type { Insight, Transaction } from "@finances/core";
+import type { Transaction } from "@finances/core";
 import { describe, expect, it } from "vitest";
+import {
+  makeAccount,
+  makeCategory,
+  makeInsight,
+  makeTransaction as txn,
+} from "../../test/builders.ts";
 import { testD1 } from "../../test/d1.ts";
 import { d1Ledger } from "../db/ledger.ts";
 import { ledgerRoutes } from "./ledger.ts";
 
-const txn = (over: Partial<Transaction> = {}): Transaction => ({
-  id: "t1",
-  accountId: "a1",
-  date: "2026-01-10",
-  amountCents: -5_000,
-  merchant: "Corner Market",
-  rawDescription: "CORNER MARKET 01",
-  categoryId: "c1",
-  notes: "",
-  pending: false,
-  reviewed: false,
-  ...over,
-});
-
-const insight: Insight = {
-  key: "k1",
+const insight = makeInsight({
   kind: "data_hygiene",
   severity: "info",
-  title: "Title",
-  detail: "Detail",
   figures: [],
   subjectIds: [],
-};
+});
 
 const setup = async () => {
   const store = d1Ledger(testD1());
-  await store.upsertAccounts([
-    {
-      id: "a1",
-      source: "monarch",
-      externalId: "e1",
-      name: "Checking",
-      institution: "Sample Bank",
-      type: "cash",
-      subtype: "checking",
-      balanceCents: 100_000,
-      updatedAt: "2026-01-01T00:00:00Z",
-    },
-  ]);
-  await store.upsertCategories([
-    {
-      id: "c1",
-      name: "Groceries",
-      group: "Food",
-      kind: "expense",
-      variability: null,
-      rollover: false,
-      emoji: "x",
-      disabled: false,
-    },
-    {
-      id: "c2",
-      name: "Rent",
-      group: "Home",
-      kind: "expense",
-      variability: null,
-      rollover: false,
-      emoji: "y",
-      disabled: false,
-    },
-  ]);
+  await store.upsertAccounts([makeAccount()]);
+  await store.upsertCategories([makeCategory(), makeCategory({ id: "c2", name: "Rent" })]);
   await store.upsertTransactions([
     txn(),
     txn({ id: "t2", date: "2026-01-20" }),
@@ -86,7 +42,7 @@ describe("GET /accounts", () => {
     const { get } = await setup();
     const res = await get("/accounts");
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject([{ id: "a1", name: "Checking" }]);
+    expect(await res.json()).toMatchObject([{ id: "a1", name: "Everyday Checking" }]);
   });
 });
 

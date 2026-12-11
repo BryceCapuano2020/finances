@@ -1,22 +1,14 @@
-import type { IsoDate, SourceName } from "@finances/core";
+import type { SourceName } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger, TransactionOverride } from "../db/ledger.ts";
+import { boundedInt, isoDate } from "../parse.ts";
 
-const DEFAULT_LIMIT = 100;
-const MAX_LIMIT = 500;
+const parseLimit = boundedInt({ min: 1, max: 500, fallback: 100 });
 
-const isDate = (value: string | undefined): value is IsoDate =>
-  value !== undefined &&
-  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-  new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
-
-const parseRange = (from: string | undefined, to: string | undefined) =>
-  isDate(from) && isDate(to) && from <= to ? { from, to } : null;
-
-const parseLimit = (raw: string | undefined) => {
-  if (raw === undefined) return DEFAULT_LIMIT;
-  const n = Number(raw);
-  return Number.isInteger(n) && n >= 1 && n <= MAX_LIMIT ? n : null;
+const parseRange = (from: string | undefined, to: string | undefined) => {
+  const start = isoDate(from);
+  const end = isoDate(to);
+  return start && end && start <= end ? { from: start, to: end } : null;
 };
 
 const parseOverride = (body: unknown): TransactionOverride | null => {
@@ -44,7 +36,7 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
     const range = parseRange(c.req.query("from"), c.req.query("to"));
     if (!range) return bad("from and to must be YYYY-MM-DD with from <= to");
     const limit = parseLimit(c.req.query("limit"));
-    if (limit === null) return bad(`limit must be an integer from 1 to ${MAX_LIMIT}`);
+    if (limit === null) return bad("limit must be an integer from 1 to 500");
     const accountId = c.req.query("accountId");
     return c.json(await store().transactions({ ...range, limit, ...(accountId && { accountId }) }));
   });
