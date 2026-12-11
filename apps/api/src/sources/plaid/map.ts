@@ -39,6 +39,7 @@ export interface PlaidStream {
   last_date?: string | null;
   predicted_next_date?: string | null;
   is_active?: boolean;
+  status?: string;
 }
 
 export interface PlaidHolding {
@@ -101,7 +102,7 @@ export const mapTransaction = (t: PlaidTransaction): Transaction => ({
   }),
   notes: "",
   pending: t.pending,
-  reviewed: true,
+  reviewed: false,
 });
 
 const cadences: Record<string, Cadence> = {
@@ -115,7 +116,7 @@ const cadences: Record<string, Cadence> = {
 export const mapRecurring = (streams: PlaidStream[]): RecurringStream[] =>
   streams.flatMap((s) => {
     const cadence = cadences[s.frequency];
-    if (!cadence || s.is_active === false) return [];
+    if (!cadence || s.is_active === false || s.status === "TOMBSTONED") return [];
     return [
       {
         id: prefixed(s.stream_id),

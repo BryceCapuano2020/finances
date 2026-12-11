@@ -44,7 +44,7 @@ it("flips the sign of transactions so expenses are negative", () => {
     providerCategory: "FOOD_AND_DRINK_COFFEE",
     notes: "",
     pending: false,
-    reviewed: true,
+    reviewed: false,
   });
   expect(income).toMatchObject({
     amountCents: 200000,

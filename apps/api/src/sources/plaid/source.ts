@@ -53,7 +53,7 @@ const syncTransactions = async (api: PlaidApi, writer: LedgerWriter, item: Plaid
   for (let hasMore = true; hasMore; ) {
     const page = await api<SyncPage>("/transactions/sync", {
       access_token: item.accessToken,
-      cursor,
+      ...(cursor && { cursor }),
       count: PAGE_SIZE,
     });
     const changed = [...page.added, ...page.modified].map(mapTransaction);

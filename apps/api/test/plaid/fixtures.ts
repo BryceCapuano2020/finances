@@ -1,11 +1,24 @@
 export const accountsResponse = {
+  item: {
+    item_id: "item-1",
+    institution_id: "ins_test",
+    institution_name: "Test Bank",
+    error: null,
+  },
+  request_id: "req-1",
   accounts: [
     {
       account_id: "acc_chk",
       name: "Everyday",
       type: "depository",
       subtype: "checking",
-      balances: { current: 1234.56, available: 1200 },
+      balances: {
+        available: 1200,
+        current: 1234.56,
+        limit: null,
+        iso_currency_code: "USD",
+        unofficial_currency_code: null,
+      },
     },
     {
       account_id: "acc_sav",
@@ -85,13 +98,15 @@ export const transactionPages = [
         pending: false,
       },
     ],
-    removed: [{ transaction_id: "tx_gone" }],
+    removed: [{ transaction_id: "tx_gone", account_id: "acc_chk" }],
     next_cursor: "cursor-2",
     has_more: false,
   },
 ];
 
 export const recurringResponse = {
+  updated_datetime: "2030-11-10T00:00:00Z",
+  request_id: "req-2",
   inflow_streams: [
     {
       stream_id: "s_in",

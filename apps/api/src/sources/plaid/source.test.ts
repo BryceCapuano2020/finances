@@ -36,9 +36,10 @@ it("syncs accounts, pages transactions, removes and saves the cursor", async () 
   expect((await ledger.accounts()).map((a) => a.id)).toHaveLength(6);
   const txs = await ledger.transactions({ from: "2030-11-01", to: "2030-11-30", limit: 10 });
   expect(txs.map((t) => t.id).sort()).toEqual(["plaid:tx1", "plaid:tx2", "plaid:tx3"]);
+  expect(txs.every((t) => !t.reviewed)).toBe(true);
   expect((await items.withTokens())[0]?.cursor).toBe("cursor-2");
   const syncCalls = fake.seen.filter((s) => s.path === "/transactions/sync");
-  expect(syncCalls.map((s) => s.body.cursor)).toEqual(["", "cursor-1"]);
+  expect(syncCalls.map((s) => s.body.cursor)).toEqual([undefined, "cursor-1"]);
   expect(syncCalls[0]?.body.access_token).toBe("access-secret-1");
   expect(syncCalls[0]?.headers.get("plaid-secret")).toBe("secret");
   expect(await ledger.netWorth("2030-11-01", "2030-11-30")).toEqual([
