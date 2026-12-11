@@ -28,6 +28,7 @@ export const fakePlaid = (overrides: Record<string, Handler> = {}) => {
     "/link/token/create": { link_token: "link-sandbox-1" },
     "/item/public_token/exchange": { access_token: "access-secret-1", item_id: "item-1" },
     "/item/remove": {},
+    "/sandbox/public_token/create": { public_token: "public-sandbox-1" },
     "/accounts/get": accountsResponse,
     "/transactions/sync": (body: Record<string, unknown>) =>
       body.cursor === "cursor-1" ? transactionPages[1] : transactionPages[0],

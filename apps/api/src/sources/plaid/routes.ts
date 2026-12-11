@@ -19,6 +19,27 @@ const handle =
     }
   };
 
+const linkItem = async (
+  c: Ctx,
+  { api, vault }: PlaidConfig,
+  deps: PlaidDeps,
+  publicToken: string,
+  institutionName?: string,
+) => {
+  const res = await api<{ access_token: string; item_id: string }>("/item/public_token/exchange", {
+    public_token: publicToken,
+  });
+  const now = (deps.now ?? (() => new Date()))().toISOString();
+  await plaidItems(c.env.DB, vault).add(
+    res.item_id,
+    institutionName || "Unknown institution",
+    res.access_token,
+    now,
+  );
+  c.executionCtx.waitUntil(runPlaidSync(c.env, deps));
+  return res.item_id;
+};
+
 export const plaidRoutes = (deps: PlaidDeps = {}) =>
   new Hono<{ Bindings: Env }>()
     .post(
@@ -48,23 +69,25 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
     )
     .post(
       "/exchange",
-      handle(deps, async (c, { api, vault }) => {
+      handle(deps, async (c, config) => {
         const body = await c.req.json<{ public_token?: string; institution_name?: string }>();
         if (!body.public_token) return c.json({ error: "public_token is required" }, 400);
-        const res = await api<{ access_token: string; item_id: string }>(
-          "/item/public_token/exchange",
-          { public_token: body.public_token },
-        );
-        const now = (deps.now ?? (() => new Date()))().toISOString();
-        await plaidItems(c.env.DB, vault).add(
-          res.item_id,
-          body.institution_name || "Unknown institution",
-          res.access_token,
-          now,
-        );
-        c.executionCtx.waitUntil(runPlaidSync(c.env, deps));
-        return c.json({ itemId: res.item_id });
+        const itemId = await linkItem(c, config, deps, body.public_token, body.institution_name);
+        return c.json({ itemId });
       }),
+    )
+    .post("/sandbox-item", async (c) =>
+      c.env.PLAID_ENV !== "sandbox"
+        ? c.json({ error: "Not found" }, 404)
+        : handle(deps, async (c, config) => {
+            const created = await config.api<{ public_token: string }>(
+              "/sandbox/public_token/create",
+              { institution_id: "ins_109508", initial_products: ["transactions"] },
+            );
+            return c.json({
+              itemId: await linkItem(c, config, deps, created.public_token, "Sandbox"),
+            });
+          })(c),
     )
     .get(
       "/items",
