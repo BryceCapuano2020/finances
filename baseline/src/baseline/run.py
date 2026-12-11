@@ -1,3 +1,4 @@
+import math
 import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -9,13 +10,14 @@ import yaml
 
 from baseline.alpaca import PAPER_URL, AlpacaPaper
 from baseline.benchmark import benchmark_equity_cents, ensure_state
-from baseline.cost import ensure_within, estimate_usd
+from baseline.cost import BudgetExceeded, ensure_within, estimate_usd
 from baseline.guardrails import plan_orders, target_cents
-from baseline.payload import BENCHMARK, build_run, post_run
+from baseline.payload import BENCHMARK, build_run, post_run, remaining_cents
 
 ROOT = Path(__file__).resolve().parents[2]
 MANDATE = ROOT / "mandate.yaml"
-DEFAULT_UNIVERSE = "AAPL,MSFT,NVDA,GOOGL,AMZN,META,JPM,XOM"
+FREE_TICKERS = frozenset({"AAPL", "GOOGL", "MSFT", "NVDA", "TSLA"})
+DEFAULT_UNIVERSE = ",".join(sorted(FREE_TICKERS))
 DEFAULT_MODEL = "claude-sonnet-5-5"
 
 
@@ -39,8 +41,12 @@ class Settings:
 def load_settings(env: Mapping[str, str]) -> Settings:
     strategies = yaml.safe_load(MANDATE.read_text())["strategies"]
     tickers = env.get("BASELINE_UNIVERSE", DEFAULT_UNIVERSE).replace(" ", "").upper()
+    universe = [t for t in tickers.split(",") if t]
+    unsupported = sorted(set(universe) - FREE_TICKERS)
+    if unsupported:
+        raise ValueError(f"not in the free data list: {', '.join(unsupported)}")
     return Settings(
-        universe=[t for t in tickers.split(",") if t],
+        universe=universe,
         analysts=sum(len(s["models"]) for s in strategies),
         model=env.get("BASELINE_MODEL", DEFAULT_MODEL),
         max_run_usd=float(env.get("MAX_RUN_USD", "2.00")),
@@ -64,11 +70,18 @@ def execute(
     decide: Callable[[list[str]], Decision],
     post: Callable[[dict], None],
     now: str,
+    remaining: Callable[[], int],
 ) -> dict:
     estimate = estimate_usd(
         len(settings.universe), settings.analysts, settings.price_in, settings.price_out
     )
     ensure_within(estimate, settings.max_run_usd)
+    cost_cents = math.ceil(estimate * 100)
+    left = remaining()
+    if cost_cents > left:
+        raise BudgetExceeded(
+            f"estimated {cost_cents} cents exceeds the monthly budget left, {left}"
+        )
     equity = broker.equity_cents()
     held = broker.positions()
     state = ensure_state(settings.state_path, equity, broker.last_price(BENCHMARK), now[:10])
@@ -77,7 +90,7 @@ def execute(
     for order in orders:
         broker.submit(order)
     benchmark = benchmark_equity_cents(state, broker.last_price(BENCHMARK))
-    run = build_run(now, settings.model, estimate, equity, benchmark, orders, decision.theses)
+    run = build_run(now, settings.model, cost_cents, equity, benchmark, orders, decision.theses)
     post(run)
     return run
 
@@ -96,5 +109,8 @@ def main() -> None:
         make_decider(MANDATE),
         lambda r: post_run(api_url, token, r, session),
         datetime.now(UTC).isoformat(timespec="seconds"),
+        lambda: remaining_cents(api_url, token, session),
     )
-    print(f"{run['id']}: {len(run['proposals'])} orders, {run['model']}")
+    print(
+        f"{run['id']}: {len(run['proposals'])} orders, {run['model']} {run['llmCostCents']} cents"
+    )

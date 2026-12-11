@@ -27,7 +27,9 @@ const toRun = (r: Row): PaperRun => ({
 export const d1Baseline = (db: D1Database): BaselineStore => ({
   async saveRun(run) {
     await db
-      .prepare("INSERT OR REPLACE INTO paper_runs (id, run_at, strategy, model, equity_cents, benchmark_symbol, benchmark_equity_cents, llm_cost_cents, proposals_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .prepare(
+        "INSERT OR REPLACE INTO paper_runs (id, run_at, strategy, model, equity_cents, benchmark_symbol, benchmark_equity_cents, llm_cost_cents, proposals_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      )
       .bind(
         run.id,
         run.runAt,

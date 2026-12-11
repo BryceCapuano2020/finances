@@ -12,7 +12,7 @@ FALLBACK = {
 def build_run(
     now: str,
     model: str,
-    estimated_usd: float,
+    llm_cost_cents: int,
     equity_cents: int,
     benchmark_cents: int,
     orders: list[Order],
@@ -22,10 +22,11 @@ def build_run(
         "id": f"baseline-{now[:10]}",
         "runAt": now,
         "strategy": STRATEGY,
-        "model": f"{model} est ${estimated_usd:.2f}",
+        "model": model,
         "equityCents": equity_cents,
         "benchmarkSymbol": BENCHMARK,
         "benchmarkEquityCents": benchmark_cents,
+        "llmCostCents": llm_cost_cents,
         "proposals": [
             {
                 "symbol": o.symbol,
@@ -47,3 +48,13 @@ def post_run(api_url: str, token: str, run: dict, session) -> None:
         timeout=30,
     )
     response.raise_for_status()
+
+
+def remaining_cents(api_url: str, token: str, session) -> int:
+    response = session.get(
+        f"{api_url.rstrip('/')}/api/llm/budget",
+        headers={"Authorization": f"Bearer {token}"},
+        timeout=30,
+    )
+    response.raise_for_status()
+    return int(response.json()["remainingCents"])
