@@ -3,7 +3,7 @@ import { idleCash } from "./idle-cash.ts";
 import { account, category, emptySnapshot, tx, withSnapshot } from "./testkit.ts";
 
 const spending = (cents: number) => [
-  tx({ id: "s1", date: "2026-10-20", amountCents: -cents }),
+  tx({ id: "s1", date: "2026-10-15", amountCents: -cents }),
   tx({ id: "s2", date: "2026-11-20", amountCents: -cents }),
   tx({ id: "s3", date: "2026-12-10", amountCents: -cents }),
 ];
@@ -67,5 +67,40 @@ describe("idleCash", () => {
     const snapshot = snapshotWith(3000000, 300000);
     snapshot.accounts = [account({ id: "inv", type: "investment", balanceCents: 3000000 })];
     expect(idleCash(snapshot)).toEqual([]);
+  });
+
+  it("emits nothing when there are no transactions", () => {
+    const snapshot = withSnapshot({ accounts: [account({ id: "chk", balanceCents: 9000000 })] });
+    expect(idleCash(snapshot)).toEqual([]);
+  });
+
+  it("emits nothing with fewer than 60 days of history", () => {
+    const snapshot = snapshotWith(3000000, 300000);
+    snapshot.transactions = snapshot.transactions.map((t) => ({ ...t, date: "2026-10-17" }));
+    expect(idleCash(snapshot)).toEqual([]);
+  });
+
+  it("emits with exactly 60 days of history", () => {
+    const snapshot = snapshotWith(3000000, 300000);
+    snapshot.transactions[0] = { ...tx({ id: "s1", amountCents: -300000 }), date: "2026-10-16" };
+    expect(idleCash(snapshot)).toHaveLength(1);
+  });
+
+  it("emits nothing when the window has no expense outflow", () => {
+    const snapshot = withSnapshot({
+      accounts: [account({ id: "chk", balanceCents: 9000000 })],
+      transactions: [
+        tx({ id: "old", date: "2026-06-01", amountCents: -1000 }),
+        tx({ id: "in", date: "2026-12-01", amountCents: 500000 }),
+      ],
+    });
+    expect(idleCash(snapshot)).toEqual([]);
+  });
+
+  it("counts card spending toward the buffer", () => {
+    const snapshot = snapshotWith(3000000, 0);
+    snapshot.accounts.push(account({ id: "card", type: "credit", balanceCents: -100000 }));
+    snapshot.transactions = spending(300000).map((t) => ({ ...t, accountId: "card" }));
+    expect(idleCash(snapshot)[0]?.figures[1]).toEqual({ label: "Buffer", cents: 600000 });
   });
 });
