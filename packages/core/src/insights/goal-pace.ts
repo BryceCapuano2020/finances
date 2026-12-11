@@ -1,6 +1,7 @@
+import { daysBetween, monthOf } from "../dates.ts";
 import type { Detector, Goal, Insight, Snapshot } from "../domain.ts";
-import { daysBetween, monthOf } from "./dates.ts";
-import { dollars, sum } from "./format.ts";
+import { formatDollars } from "../money.ts";
+import { sum } from "./format.ts";
 import { matchesRule } from "./rule-match.ts";
 
 const WINDOW_DAYS = 90;
@@ -33,7 +34,7 @@ const insightFor = (snapshot: Snapshot, goal: Goal, pace: number): Insight => {
     key: `cash_savings:goal_pace:${goal.id}:${monthOf(snapshot.asOf)}`,
     kind: "cash_savings",
     severity: gap > ACT_GAP_CENTS ? "act" : "warn",
-    title: `${goal.name} is ${dollars(gap)} a month behind plan`,
+    title: `${goal.name} is ${formatDollars(gap)} a month behind plan`,
     detail: `${paceSentence} The plan reaches it in ${atPlan} months.`,
     figures: [
       { label: "Planned per month", cents: goal.monthlyPlannedCents },

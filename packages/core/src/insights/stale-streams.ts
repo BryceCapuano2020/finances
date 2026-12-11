@@ -1,5 +1,5 @@
+import { daysBetween } from "../dates.ts";
 import type { Cadence, Detector } from "../domain.ts";
-import { daysBetween } from "./dates.ts";
 
 const PERIOD_DAYS: Record<Cadence, number> = {
   weekly: 7,

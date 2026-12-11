@@ -1,6 +1,7 @@
+import { addMonths, monthOf } from "../dates.ts";
 import type { Detector, Insight, Snapshot } from "../domain.ts";
-import { addMonths, monthOf } from "./dates.ts";
-import { dollars, median, sum } from "./format.ts";
+import { formatDollars } from "../money.ts";
+import { median, sum } from "./format.ts";
 
 const HISTORY_MONTHS = 3;
 const MIN_ACTIVE_MONTHS = 2;
@@ -39,8 +40,8 @@ export const fixedLineDrift: Detector = (snapshot) => {
       key: `budget_drift:fixed:${line.categoryId}:${current}`,
       kind: "budget_drift",
       severity: gap > ACT_GAP_CENTS ? "act" : "warn",
-      title: `${category.name} budget is ${dollars(gap)} ${side} real spend`,
-      detail: `The plan says ${dollars(line.plannedCents)} a month. The median of the last three months is ${dollars(actual)}.`,
+      title: `${category.name} budget is ${formatDollars(gap)} ${side} real spend`,
+      detail: `The plan says ${formatDollars(Math.abs(line.plannedCents))} a month. The median of the last three months is ${formatDollars(Math.abs(actual))}.`,
       figures: [
         { label: "Budget", cents: line.plannedCents },
         { label: "Median actual", cents: actual },
