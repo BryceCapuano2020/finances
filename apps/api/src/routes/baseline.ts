@@ -72,13 +72,15 @@ export const baselineRoutes = (
     if (!authorized) return c.json({ error: "unauthorized" }, 401);
     const run = parseRun(await c.req.json().catch(() => null));
     if (!run) return c.json({ error: "invalid run" }, 400);
+    const seen = (await store().runs(MAX_LIMIT)).some((r) => r.id === run.id);
     await store().saveRun(run);
-    await spend().record({
-      at: run.runAt,
-      feature: "baseline",
-      model: run.model,
-      costCents: run.llmCostCents,
-    });
+    if (!seen)
+      await spend().record({
+        at: run.runAt,
+        feature: "baseline",
+        model: run.model,
+        costCents: run.llmCostCents,
+      });
     return c.json({ id: run.id }, 201);
   });
 

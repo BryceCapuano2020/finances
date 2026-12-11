@@ -16,8 +16,7 @@ from baseline.payload import BENCHMARK, build_run, post_run, remaining_cents
 
 ROOT = Path(__file__).resolve().parents[2]
 MANDATE = ROOT / "mandate.yaml"
-FREE_TICKERS = frozenset({"AAPL", "GOOGL", "MSFT", "NVDA", "TSLA"})
-DEFAULT_UNIVERSE = ",".join(sorted(FREE_TICKERS))
+DEFAULT_UNIVERSE = "AAPL,MSFT,NVDA,GOOGL,AMZN,META,JPM,XOM"
 DEFAULT_MODEL = "claude-sonnet-5-5"
 
 
@@ -42,9 +41,6 @@ def load_settings(env: Mapping[str, str]) -> Settings:
     strategies = yaml.safe_load(MANDATE.read_text())["strategies"]
     tickers = env.get("BASELINE_UNIVERSE", DEFAULT_UNIVERSE).replace(" ", "").upper()
     universe = [t for t in tickers.split(",") if t]
-    unsupported = sorted(set(universe) - FREE_TICKERS)
-    if unsupported:
-        raise ValueError(f"not in the free data list: {', '.join(unsupported)}")
     return Settings(
         universe=universe,
         analysts=sum(len(s["models"]) for s in strategies),
@@ -96,6 +92,7 @@ def execute(
 
 
 def main() -> None:
+    from baseline.data import build_data
     from baseline.hedge import make_decider
 
     env = os.environ
@@ -106,7 +103,7 @@ def main() -> None:
     run = execute(
         settings,
         build_broker(env),
-        make_decider(MANDATE),
+        make_decider(MANDATE, build_data(env)),
         lambda r: post_run(api_url, token, r, session),
         datetime.now(UTC).isoformat(timespec="seconds"),
         lambda: remaining_cents(api_url, token, session),

@@ -49,12 +49,12 @@ jobs:
           ALPACA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY_ID }}
           ALPACA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          FINANCIAL_DATASETS_API_KEY: ${{ secrets.FINANCIAL_DATASETS_API_KEY }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
           BASELINE_TOKEN: ${{ secrets.BASELINE_TOKEN }}
           API_URL: ${{ secrets.API_URL }}
         run: |
           missing=""
-          for name in ALPACA_API_KEY_ID ALPACA_API_SECRET_KEY ANTHROPIC_API_KEY FINANCIAL_DATASETS_API_KEY BASELINE_TOKEN API_URL; do
+          for name in ALPACA_API_KEY_ID ALPACA_API_SECRET_KEY ANTHROPIC_API_KEY SEC_USER_AGENT BASELINE_TOKEN API_URL; do
             [ -n "${!name}" ] || missing="$missing $name"
           done
           if [ -n "$missing" ]; then
@@ -89,7 +89,7 @@ jobs:
           ALPACA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY_ID }}
           ALPACA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          FINANCIAL_DATASETS_API_KEY: ${{ secrets.FINANCIAL_DATASETS_API_KEY }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
           BASELINE_TOKEN: ${{ secrets.BASELINE_TOKEN }}
           API_URL: ${{ secrets.API_URL }}
           STATE_PATH: ${{ runner.temp }}/state/state.json
