@@ -4,6 +4,7 @@ import {
   budgetResult,
   categoriesResult,
   goalsResult,
+  netWorthResult,
   recurringResult,
   rulesResult,
   transactionsResult,
@@ -18,6 +19,7 @@ import {
   mapBudget,
   mapCategories,
   mapGoals,
+  mapNetWorth,
   mapRecurring,
   mapRules,
   mapTransactions,
@@ -244,5 +246,15 @@ describe("goals and rules", () => {
       },
       { id: "monarch:r2", criteria: { amount: { op: "gt", cents: 500 } }, actions: {} },
     ]);
+  });
+});
+
+describe("net worth", () => {
+  it("maps snapshots to cents and skips undated ones", () => {
+    expect(mapNetWorth(netWorthResult)).toEqual([
+      { date: "2030-12-02", assetsCents: 100025, liabilitiesCents: -19975 },
+      { date: "2030-12-09", assetsCents: 120025, liabilitiesCents: -19975 },
+    ]);
+    expect(mapNetWorth(null)).toEqual([]);
   });
 });

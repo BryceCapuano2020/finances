@@ -6,6 +6,7 @@ import {
   mapBudget,
   mapCategories,
   mapGoals,
+  mapNetWorth,
   mapRecurring,
   mapRules,
   mapTransactions,
@@ -13,6 +14,7 @@ import {
 } from "./map.ts";
 import type { ToolCaller } from "./mcp.ts";
 
+const NET_WORTH_DAYS = 400;
 const PAGE_SIZE = 100;
 const MAX_PAGES = 200;
 
@@ -42,6 +44,18 @@ export const syncMonarch = async (
 
   const accounts = mapAccounts(await call("GetAccounts", { intent: "organizing_finances" }), now);
   await writer.upsertAccounts(accounts);
+
+  const netWorth = mapNetWorth(
+    await call("GetNetWorthHistory", {
+      intent: "net_worth_tracking",
+      start_date: new Date(Date.parse(`${today}T00:00:00Z`) - NET_WORTH_DAYS * 86_400_000)
+        .toISOString()
+        .slice(0, 10),
+      end_date: today,
+      interval: "week",
+    }),
+  );
+  await writer.replaceNetWorth("monarch", netWorth);
 
   const accountIds = new Set(accounts.map((a) => a.id));
   const categoryIds = new Set(categories.map((c) => c.id));
@@ -103,6 +117,7 @@ export const syncMonarch = async (
     counts: {
       categories: categories.length,
       accounts: accounts.length,
+      netWorth: netWorth.length,
       transactions: transactionCount,
       budget: budgetCount,
       recurring: recurring.length,

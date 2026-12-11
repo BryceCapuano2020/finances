@@ -142,3 +142,17 @@ export const rulesResult = {
 };
 
 export const wrapResult = (value: unknown) => ({ result: JSON.stringify(value) });
+
+export const netWorthResult = {
+  snapshots: [
+    { date: "2030-12-02", net_worth: 800.5, assets_balance: 1000.25, liabilities_balance: -199.75 },
+    {
+      date: "2030-12-09",
+      net_worth: 1000.5,
+      assets_balance: 1200.25,
+      liabilities_balance: -199.75,
+    },
+    { net_worth: 1 },
+  ],
+  total_snapshots: 2,
+};

@@ -3,6 +3,7 @@ import {
   budgetResult,
   categoriesResult,
   goalsResult,
+  netWorthResult,
   recurringResult,
   rulesResult,
   transactionsResult,
@@ -43,6 +44,7 @@ export const fakeMonarch = (options: FakeOptions = {}) => {
     GetBudget: budgetResult,
     GetRecurring: recurringResult,
     GetGoals: goalsResult,
+    GetNetWorthHistory: netWorthResult,
     ListRules: rulesResult,
     ...options.toolResults,
   };
