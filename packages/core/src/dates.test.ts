@@ -1,0 +1,28 @@
+import { expect, it } from "vitest";
+import { addDays, addMonths, daysBetween, monthEnd, monthOf, todayIso } from "./dates.ts";
+
+it("adds days across month and year edges", () => {
+  expect(addDays("2030-12-31", 1)).toBe("2031-01-01");
+  expect(addDays("2030-03-01", -1)).toBe("2030-02-28");
+});
+
+it("counts days between dates", () => {
+  expect(daysBetween("2030-01-01", "2030-02-01")).toBe(31);
+  expect(daysBetween("2030-02-01", "2030-01-01")).toBe(-31);
+});
+
+it("shifts months across years", () => {
+  expect(addMonths("2030-11", 3)).toBe("2031-02");
+  expect(addMonths("2030-01", -1)).toBe("2029-12");
+});
+
+it("knows the real last day of a month", () => {
+  expect(monthEnd("2030-02")).toBe("2030-02-28");
+  expect(monthEnd("2032-02")).toBe("2032-02-29");
+  expect(monthEnd("2030-04")).toBe("2030-04-30");
+});
+
+it("takes the month and today in UTC", () => {
+  expect(monthOf("2030-07-15")).toBe("2030-07");
+  expect(todayIso(new Date("2030-07-15T23:59:00Z"))).toBe("2030-07-15");
+});

@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { beforeAll, describe, expect, it } from "vitest";
-import { type AccessConfig, accessGuard, jwtVerifier } from "./access.ts";
+import { type AccessConfig, type AccessVariables, accessGuard, jwtVerifier } from "./access.ts";
 
 const TEAM = "https://team.example.cloudflareaccess.com";
 const AUD = "aud-123";
@@ -24,9 +24,9 @@ beforeAll(async () => {
 });
 
 const app = (cfg: () => AccessConfig | null) => {
-  const a = new Hono();
+  const a = new Hono<{ Variables: AccessVariables }>();
   a.use(accessGuard(cfg));
-  a.all("*", (c) => c.text("ok"));
+  a.all("*", (c) => c.text(c.get("machine") ? "ok machine" : "ok"));
   return a;
 };
 
@@ -67,11 +67,17 @@ describe("accessGuard", () => {
     expect(res.status).toBe(401);
   });
 
-  it("lets the machine token reach baseline and budget routes only", async () => {
-    const bearer = { authorization: "Bearer machine-secret" };
-    expect((await get(() => config, "/api/baseline/runs", bearer)).status).toBe(200);
-    expect((await get(() => config, "/api/llm/budget", bearer)).status).toBe(200);
-    expect((await get(() => config, "/api/accounts", bearer)).status).toBe(401);
+  it("lets the machine token post runs and read the budget, nothing else", async () => {
+    const authorization = "Bearer machine-secret";
+    const post = await app(() => config).request("/api/baseline/runs", {
+      method: "POST",
+      headers: { authorization },
+    });
+    expect(post.status).toBe(200);
+    expect(await post.text()).toBe("ok machine");
+    expect((await get(() => config, "/api/llm/budget", { authorization })).status).toBe(200);
+    expect((await get(() => config, "/api/baseline/runs", { authorization })).status).toBe(401);
+    expect((await get(() => config, "/api/accounts", { authorization })).status).toBe(401);
   });
 
   it("rejects a wrong machine token", async () => {

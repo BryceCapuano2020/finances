@@ -1,7 +1,4 @@
-import { type IsoDate, type LedgerStore, runDetectors, type Source } from "@finances/core";
-
-const daysBefore = (date: IsoDate, days: number): IsoDate =>
-  new Date(Date.parse(`${date}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+import { addDays, type IsoDate, type LedgerStore, runDetectors, type Source } from "@finances/core";
 
 export const SYNC_LOOKBACK_DAYS = 45;
 export const INSIGHT_WINDOW_DAYS = 400;
@@ -15,7 +12,7 @@ export const runSync = async (
   for (const source of sources) {
     const startedAt = now();
     const result = await source
-      .sync(store, daysBefore(today, SYNC_LOOKBACK_DAYS))
+      .sync(store, addDays(today, -SYNC_LOOKBACK_DAYS))
       .catch((e: unknown) => ({
         source: source.name,
         ok: false,
@@ -24,6 +21,6 @@ export const runSync = async (
       }));
     await store.recordSync({ ...result, startedAt, finishedAt: now() });
   }
-  const snapshot = await store.snapshot(daysBefore(today, INSIGHT_WINDOW_DAYS), today);
+  const snapshot = await store.snapshot(addDays(today, -INSIGHT_WINDOW_DAYS), today);
   await store.saveInsights(runDetectors(snapshot));
 };

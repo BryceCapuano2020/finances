@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCents } from "./money.ts";
+import { formatCents, formatDollars, formatPercent } from "./money.ts";
 
 describe("formatCents", () => {
   it("formats positive amounts with grouping", () => {
@@ -16,5 +16,20 @@ describe("formatCents", () => {
 
   it("rejects fractional cents", () => {
     expect(() => formatCents(1.5)).toThrow(RangeError);
+  });
+});
+
+describe("formatDollars", () => {
+  it("rounds to whole dollars and keeps the sign", () => {
+    expect(formatDollars(123456)).toBe("$1,235");
+    expect(formatDollars(-150000)).toBe("-$1,500");
+    expect(formatDollars(-40)).toBe("$0");
+  });
+});
+
+describe("formatPercent", () => {
+  it("formats a ratio", () => {
+    expect(formatPercent(0.341)).toBe("34.1%");
+    expect(formatPercent(-0.012, 2)).toBe("-1.20%");
   });
 });

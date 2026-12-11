@@ -6,8 +6,12 @@ export interface AccessConfig {
   machineToken: string;
 }
 
+export interface AccessVariables {
+  machine: boolean;
+}
+
 const PUBLIC_PATHS = new Set(["/health"]);
-const MACHINE_PREFIXES = ["/api/baseline/", "/api/llm/budget"];
+const MACHINE_ROUTES = new Set(["POST /api/baseline/runs", "GET /api/llm/budget"]);
 
 export const jwtVerifier =
   (keys: JWTVerifyGetKey, expected: { audience: string; issuer: string }) => (token: string) =>
@@ -46,14 +50,22 @@ const sameSecret = async (a: string, b: string) => {
 };
 
 export const accessGuard =
-  (config: () => AccessConfig | null): MiddlewareHandler =>
+  <E extends object>(
+    config: (env: E) => AccessConfig | null,
+  ): MiddlewareHandler<{
+    Bindings: E;
+    Variables: AccessVariables;
+  }> =>
   async (c, next) => {
     if (PUBLIC_PATHS.has(c.req.path)) return next();
-    const cfg = config();
+    const cfg = config(c.env);
     if (!cfg) return c.json({ error: "access not configured" }, 503);
     const bearer = c.req.header("authorization")?.replace(/^Bearer /, "");
-    const machinePath = MACHINE_PREFIXES.some((p) => c.req.path.startsWith(p));
-    if (machinePath && bearer && (await sameSecret(bearer, cfg.machineToken))) return next();
+    const machineRoute = MACHINE_ROUTES.has(`${c.req.method} ${c.req.path}`);
+    if (machineRoute && bearer && (await sameSecret(bearer, cfg.machineToken))) {
+      c.set("machine", true);
+      return next();
+    }
     const jwt = c.req.header("cf-access-jwt-assertion");
     if (jwt && (await cfg.verify(jwt))) return next();
     return c.json({ error: "unauthorized" }, 401);
