@@ -66,6 +66,14 @@ describe("budgetSections", () => {
   });
 });
 
+describe("rows without a budget line", () => {
+  it("still list enabled expense categories at zero", () => {
+    const rows = budgetSections("2030-12", categories, [], []).flatMap((s) => s.rows);
+    expect(rows.map((r) => r.category.id)).toEqual(["rent", "food", "car"]);
+    expect(rows.every((r) => r.plannedCents === 0)).toBe(true);
+  });
+});
+
 describe("flexLeft", () => {
   it("is the flexible remainder with its ratio and rows", () => {
     const flex = flexLeft("2030-12", categories, lines, txs);
@@ -79,6 +87,6 @@ describe("flexLeft", () => {
     expect(flex.rows.map((r) => r.category.id)).toEqual(["food"]);
   });
   it("is zero without a flex budget", () => {
-    expect(flexLeft("2030-12", categories, [], txs).pct).toBe(0);
+    expect(flexLeft("2030-12", categories, [], []).pct).toBe(0);
   });
 });

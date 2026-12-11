@@ -1,21 +1,28 @@
-import { formatDollars, monthOf } from "@finances/core";
+import { budgetFor, formatDollars, monthOf } from "@finances/core";
+import { putJson } from "../api.ts";
+import { ErrorText } from "../components/ErrorText.tsx";
 import { Bar, Card, PageHead, Scroll } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
+import { useAction } from "../hooks/useAction.ts";
 import { budgetSections } from "../lib/budget.ts";
 import { monthLabel } from "../lib/dates.ts";
+import { setPlanned } from "../lib/edits.ts";
+import { PlannedCell } from "./budget/PlannedCell.tsx";
 
 export const Budget = () => {
-  const { snapshot, today } = useData();
+  const { snapshot, today, editSnapshot } = useData();
+  const [error, run] = useAction();
   const month = monthOf(today);
   const sections = budgetSections(
     month,
     snapshot.categories,
-    snapshot.budget,
+    budgetFor(snapshot, month),
     snapshot.transactions,
   );
   return (
     <>
       <PageHead title={`Budget ${monthLabel(month)}`} />
+      <ErrorText message={error} />
       {sections.length === 0 ? <p className="muted">No budget for this month.</p> : null}
       {sections.map((s) => (
         <Card
@@ -57,7 +64,23 @@ export const Budget = () => {
                     <td>
                       <Bar pct={r.pct} tone={r.tone} />
                     </td>
-                    <td className="num r">{formatDollars(r.plannedCents)}</td>
+                    <td className="num r">
+                      <PlannedCell
+                        name={r.category.name}
+                        cents={r.plannedCents}
+                        onSave={(cents) =>
+                          run(() =>
+                            editSnapshot(
+                              (s) => setPlanned(s, month, r.category.id, cents),
+                              () =>
+                                putJson(`/api/budget/${month}/${r.category.id}`, {
+                                  plannedCents: cents,
+                                }),
+                            ),
+                          )
+                        }
+                      />
+                    </td>
                     <td className="num r muted">
                       {r.rolloverCents ? formatDollars(r.rolloverCents) : "-"}
                     </td>

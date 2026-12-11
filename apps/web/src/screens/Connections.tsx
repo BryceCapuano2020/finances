@@ -1,9 +1,11 @@
 import { Card, PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { agoLabel } from "../lib/dates.ts";
+import { PlaidItems } from "./connections/PlaidItems.tsx";
 
 const SOURCES = [
-  { name: "monarch", label: "Monarch", href: "/auth/monarch/start" },
+  { name: "plaid", label: "Plaid" },
+  { name: "monarch", label: "Monarch" },
   { name: "snaptrade", label: "SnapTrade", href: "/auth/snaptrade/start" },
 ] as const;
 
@@ -12,16 +14,20 @@ export const Connections = () => {
   return (
     <>
       <PageHead title="Connections" />
+      <PlaidItems />
       {SOURCES.map((s) => {
         const sync = syncs[s.name];
+        if (sync === undefined) return null;
         return (
           <Card
             key={s.name}
             title={s.label}
             aside={
-              <a className="btn ghost" href={s.href}>
-                {sync ? "Reconnect" : "Connect"}
-              </a>
+              "href" in s ? (
+                <a className="btn ghost" href={s.href}>
+                  {sync ? "Reconnect" : "Connect"}
+                </a>
+              ) : null
             }
           >
             {sync ? (

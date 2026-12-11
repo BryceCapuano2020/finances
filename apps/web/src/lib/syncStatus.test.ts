@@ -28,3 +28,11 @@ describe("latestSyncAt", () => {
     expect(latestSyncAt({ monarch: null, snaptrade: null })).toBeNull();
   });
 });
+
+describe("latestSyncAt with a plaid key", () => {
+  it("ignores sources the API does not list", () => {
+    expect(latestSyncAt({ plaid: r("plaid", "2030-12-10T09:00:00Z") })).toBe(
+      "2030-12-10T09:00:00Z",
+    );
+  });
+});

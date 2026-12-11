@@ -1,0 +1,61 @@
+import { deleteJson, postJson } from "../../api.ts";
+import { ErrorText } from "../../components/ErrorText.tsx";
+import { Card } from "../../components/ui.tsx";
+import { useData } from "../../data.tsx";
+import { useAction } from "../../hooks/useAction.ts";
+import { itemState } from "../../lib/plaid.ts";
+import { openPlaidLink } from "../../lib/plaidLink.ts";
+
+export const PlaidItems = () => {
+  const { plaidItems, demo, edit, refresh } = useData();
+  const [error, run] = useAction();
+
+  const connect = () =>
+    run(async () => {
+      const { linkToken } = await postJson<{ linkToken: string }>("/api/plaid/link-token");
+      await openPlaidLink(linkToken, (publicToken, institutionName) =>
+        run(async () => {
+          await postJson("/api/plaid/exchange", {
+            public_token: publicToken,
+            institution_name: institutionName,
+          });
+          await refresh();
+        }),
+      );
+    });
+
+  const remove = (itemId: string) =>
+    run(() =>
+      edit(
+        (d) => ({ ...d, plaidItems: d.plaidItems.filter((i) => i.itemId !== itemId) }),
+        () => deleteJson(`/api/plaid/items/${itemId}`),
+      ),
+    );
+
+  return (
+    <Card
+      title="Bank accounts"
+      aside={
+        <button type="button" className="btn primary" disabled={demo} onClick={connect}>
+          Connect account
+        </button>
+      }
+      flush
+    >
+      <ErrorText message={error} />
+      {plaidItems.length === 0 ? <p className="muted pad">No accounts connected.</p> : null}
+      {plaidItems.map((item) => {
+        const state = itemState(item);
+        return (
+          <div className="row-between line pad" key={item.itemId}>
+            <span>{item.institutionName}</span>
+            <span className={`${state.tone} grow-left`}>{state.label}</span>
+            <button type="button" className="btn ghost" onClick={() => remove(item.itemId)}>
+              Remove
+            </button>
+          </div>
+        );
+      })}
+    </Card>
+  );
+};

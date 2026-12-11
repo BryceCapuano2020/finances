@@ -13,6 +13,7 @@ import type {
 import { addDays, daysBetween } from "@finances/core";
 import { HISTORY_DAYS } from "./lib/constants.ts";
 import type { LlmBudget } from "./lib/llm.ts";
+import type { PlaidItem } from "./lib/plaid.ts";
 import type { SyncStatus } from "./lib/syncStatus.ts";
 
 export const DEMO_TODAY = "2030-12-10";
@@ -266,8 +267,8 @@ const runs: PaperRun[] = [0, 1, 2, 3, 4, 5].map((week) => ({
 }));
 
 const syncs: SyncStatus = {
-  monarch: {
-    source: "monarch",
+  plaid: {
+    source: "plaid",
     startedAt: `${DEMO_TODAY}T07:46:00Z`,
     finishedAt: `${DEMO_TODAY}T07:46:20Z`,
     ok: true,
@@ -292,7 +293,18 @@ export const demoSnapshot = (): Snapshot => ({
   budget,
   recurring,
   goals,
-  rules: [],
+  rules: [
+    {
+      id: "rule1",
+      criteria: { merchant: { op: "eq", value: "Corner Market" } },
+      actions: { setCategoryId: "groceries" },
+    },
+    {
+      id: "rule2",
+      criteria: { merchant: { op: "contains", value: "Coffee" } },
+      actions: { setCategoryId: "coffee" },
+    },
+  ],
   holdings: [],
 });
 
@@ -314,4 +326,18 @@ export const demoNetWorth = (): NetWorthPoint[] => {
 export const demoInsights = (): Insight[] => insights;
 export const demoRuns = (): PaperRun[] => runs;
 export const demoSyncs = (): SyncStatus => syncs;
+export const demoPlaidItems = (): PlaidItem[] => [
+  {
+    itemId: "item1",
+    institutionName: "Example Bank",
+    error: null,
+    createdAt: "2030-06-01T00:00:00Z",
+  },
+  {
+    itemId: "item2",
+    institutionName: "Example Card Co",
+    error: "ITEM_LOGIN_REQUIRED",
+    createdAt: "2030-07-01T00:00:00Z",
+  },
+];
 export const demoLlm = (): LlmBudget => llm;

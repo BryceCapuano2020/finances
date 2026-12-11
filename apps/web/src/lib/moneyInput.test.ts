@@ -1,0 +1,20 @@
+import { describe, expect, it } from "vitest";
+import { centsToInput, dollarsToCents } from "./moneyInput.ts";
+
+describe("moneyInput", () => {
+  it("parses dollars to whole cents", () => {
+    expect(dollarsToCents("12.34")).toBe(1234);
+    expect(dollarsToCents(" 1,200 ")).toBe(120000);
+    expect(dollarsToCents("$5")).toBe(500);
+    expect(dollarsToCents("0.1")).toBe(10);
+  });
+  it("rejects junk and negatives", () => {
+    expect(dollarsToCents("")).toBeNull();
+    expect(dollarsToCents("abc")).toBeNull();
+    expect(dollarsToCents("-3")).toBeNull();
+  });
+  it("renders cents for an input", () => {
+    expect(centsToInput(120000)).toBe("1200");
+    expect(centsToInput(1234)).toBe("12.34");
+  });
+});

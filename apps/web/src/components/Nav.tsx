@@ -8,6 +8,8 @@ export const ROUTES = [
   { path: "/cash-flow", label: "Cash flow" },
   { path: "/budget", label: "Budget" },
   { path: "/recurring", label: "Recurring" },
+  { path: "/categories", label: "Categories" },
+  { path: "/rules", label: "Rules" },
   { path: "/goals", label: "Goals" },
   { path: "/insights", label: "Insights" },
   { path: "/sleeve", label: "Sleeve" },

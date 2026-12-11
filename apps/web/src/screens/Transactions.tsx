@@ -8,6 +8,7 @@ import { longDay } from "../lib/dates.ts";
 import { groupByDay, reviewCount } from "../lib/groupByDay.ts";
 import { rowTone } from "../lib/tone.ts";
 import { buildPatch } from "../lib/transactionPatch.ts";
+import { RuleOffer } from "./transactions/RuleOffer.tsx";
 
 const Check = ({ on }: { on: boolean }) => (
   <svg
@@ -86,6 +87,13 @@ const Panel = ({
           ))}
         </select>
       </label>
+      {categoryId ? (
+        <RuleOffer
+          tx={tx}
+          categoryId={categoryId}
+          categoryName={categories.find((c) => c.id === categoryId)?.name ?? ""}
+        />
+      ) : null}
       <label className="field">
         Notes
         <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
