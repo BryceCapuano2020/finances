@@ -35,7 +35,6 @@ describe("netWorth from balances", () => {
       balance("a1", "2026-03-01", 9_999),
     ]);
     expect(await ledger.netWorth("2026-01-01", "2026-02-01")).toEqual([
-      point("2026-01-01", 0),
       point("2026-01-05", 1_000),
       point("2026-01-10", 1_000, -300),
       point("2026-01-20", 1_500, -300),
@@ -86,9 +85,17 @@ describe("netWorth from balances", () => {
   it("ignores net_worth_history", async () => {
     const { ledger } = await setup();
     await ledger.replaceNetWorth("monarch", [point("2026-01-05", 9_999)]);
-    expect(await ledger.netWorth("2026-01-01", "2026-01-31")).toEqual([
-      point("2026-01-01", 0),
-      point("2026-01-31", 0),
+    expect(await ledger.netWorth("2026-01-01", "2026-01-31")).toEqual([]);
+  });
+});
+
+describe("netWorth before history starts", () => {
+  it("keeps the carried from point once from is inside the history", async () => {
+    const { ledger } = await setup();
+    await ledger.recordBalances([balance("a1", "2026-01-05", 1_000)]);
+    expect(await ledger.netWorth("2026-01-07", "2026-01-09")).toEqual([
+      point("2026-01-07", 1_000),
+      point("2026-01-09", 1_000),
     ]);
   });
 });
