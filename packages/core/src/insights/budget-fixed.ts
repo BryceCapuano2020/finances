@@ -1,0 +1,53 @@
+import type { Detector, Insight, Snapshot } from "../domain.ts";
+import { addMonths, monthOf } from "./dates.ts";
+import { dollars, median, sum } from "./format.ts";
+
+const HISTORY_MONTHS = 3;
+const MIN_ACTIVE_MONTHS = 2;
+const MIN_GAP_PERCENT = 15;
+const MIN_GAP_CENTS = 2500;
+const ACT_GAP_CENTS = 10000;
+
+const monthSpend = (snapshot: Snapshot, categoryId: string, month: string): number | null => {
+  const matches = snapshot.transactions.filter(
+    (t) => t.categoryId === categoryId && monthOf(t.date) === month,
+  );
+  return matches.length === 0 ? null : -sum(matches.map((t) => t.amountCents));
+};
+
+const recentSpend = (snapshot: Snapshot, categoryId: string): number[] | null => {
+  const current = monthOf(snapshot.asOf);
+  const months = Array.from({ length: HISTORY_MONTHS }, (_, i) => addMonths(current, -(i + 1)));
+  const spends = months.map((month) => monthSpend(snapshot, categoryId, month));
+  const active = spends.filter((s) => s !== null).length;
+  return active < MIN_ACTIVE_MONTHS ? null : spends.map((s) => s ?? 0);
+};
+
+export const fixedLineDrift: Detector = (snapshot) => {
+  const current = monthOf(snapshot.asOf);
+  const insights: Insight[] = [];
+  for (const line of snapshot.budget) {
+    const category = snapshot.categories.find((c) => c.id === line.categoryId);
+    if (line.month !== current || category?.variability !== "fixed") continue;
+    const spends = recentSpend(snapshot, line.categoryId);
+    if (!spends) continue;
+    const actual = median(spends);
+    const gap = Math.abs(line.plannedCents - actual);
+    if (gap * 100 <= line.plannedCents * MIN_GAP_PERCENT || gap <= MIN_GAP_CENTS) continue;
+    const side = line.plannedCents > actual ? "above" : "below";
+    insights.push({
+      key: `budget_drift:fixed:${line.categoryId}:${current}`,
+      kind: "budget_drift",
+      severity: gap > ACT_GAP_CENTS ? "act" : "warn",
+      title: `${category.name} budget is ${dollars(gap)} ${side} real spend`,
+      detail: `The plan says ${dollars(line.plannedCents)} a month. The median of the last three months is ${dollars(actual)}.`,
+      figures: [
+        { label: "Budget", cents: line.plannedCents },
+        { label: "Median actual", cents: actual },
+        { label: "Gap", cents: gap },
+      ],
+      subjectIds: [line.categoryId],
+    });
+  }
+  return insights;
+};
