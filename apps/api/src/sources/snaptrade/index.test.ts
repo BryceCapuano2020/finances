@@ -8,7 +8,6 @@ import { sign } from "./sign.ts";
 const makeEnv = (): Env => ({
   DB: testD1(),
   APP_ORIGIN: "https://app.test",
-  BASELINE_TOKEN: "t",
   MONARCH_MCP_URL: "https://m.test",
   SNAPTRADE_CLIENT_ID: "CID",
   SNAPTRADE_CONSUMER_KEY: "KEY",

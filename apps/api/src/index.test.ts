@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import type { Env } from "./env.ts";
 import { buildApp, sourcesFor } from "./index.ts";
 
-const env = { BASELINE_TOKEN: "t" } as Env;
+const env = {} as Env;
 const app = buildApp(env);
 
 it("reports health", async () => {

@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
 import { beforeAll, describe, expect, it } from "vitest";
-import { type AccessConfig, type AccessVariables, accessGuard, jwtVerifier } from "./access.ts";
+import { type AccessConfig, accessGuard, jwtVerifier } from "./access.ts";
 
 const TEAM = "https://team.example.cloudflareaccess.com";
 const AUD = "aud-123";
@@ -12,7 +12,7 @@ beforeAll(async () => {
   const { privateKey, publicKey } = await generateKeyPair("RS256");
   const jwk = { ...(await exportJWK(publicKey)), kid: "k1", alg: "RS256" };
   const verify = jwtVerifier(createLocalJWKSet({ keys: [jwk] }), { audience: AUD, issuer: TEAM });
-  config = { verify, machineToken: "machine-secret" };
+  config = { verify };
   sign = ({ aud = AUD, iss = TEAM, exp }) =>
     new SignJWT({ email: "owner@example.com" })
       .setProtectedHeader({ alg: "RS256", kid: "k1" })
@@ -24,9 +24,9 @@ beforeAll(async () => {
 });
 
 const app = (cfg: () => AccessConfig | null) => {
-  const a = new Hono<{ Variables: AccessVariables }>();
+  const a = new Hono();
   a.use(accessGuard(cfg));
-  a.all("*", (c) => c.text(c.get("machine") ? "ok machine" : "ok"));
+  a.all("*", (c) => c.text("ok"));
   return a;
 };
 
@@ -46,6 +46,11 @@ describe("accessGuard", () => {
 
   it("fails closed when Access is not configured", async () => {
     expect((await get(() => null, "/api/accounts")).status).toBe(503);
+  });
+
+  it("ignores bearer tokens", async () => {
+    const res = await get(() => config, "/api/accounts", { authorization: "Bearer anything" });
+    expect(res.status).toBe(401);
   });
 
   it("rejects requests without an Access token", async () => {
@@ -70,24 +75,6 @@ describe("accessGuard", () => {
     const res = await get(() => config, "/api/accounts", {
       "cf-access-jwt-assertion": await sign({ exp: Math.floor(Date.now() / 1000) - 60 }),
     });
-    expect(res.status).toBe(401);
-  });
-
-  it("lets the machine token post runs and read the budget, nothing else", async () => {
-    const authorization = "Bearer machine-secret";
-    const post = await app(() => config).request("/api/baseline/runs", {
-      method: "POST",
-      headers: { authorization },
-    });
-    expect(post.status).toBe(200);
-    expect(await post.text()).toBe("ok machine");
-    expect((await get(() => config, "/api/llm/budget", { authorization })).status).toBe(200);
-    expect((await get(() => config, "/api/baseline/runs", { authorization })).status).toBe(401);
-    expect((await get(() => config, "/api/accounts", { authorization })).status).toBe(401);
-  });
-
-  it("rejects a wrong machine token", async () => {
-    const res = await get(() => config, "/api/baseline/runs", { authorization: "Bearer nope" });
     expect(res.status).toBe(401);
   });
 });

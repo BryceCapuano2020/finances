@@ -12,16 +12,14 @@ This builds the web app, applies D1 migrations remotely, then deploys the Worker
 
 ## Access
 
-Every route except `/health` and the static app requires a Cloudflare Access JWT. Until `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are set, the API answers 503. `/api/baseline/*` and `/api/llm/budget` also accept `Authorization: Bearer $BASELINE_TOKEN` for the weekly runner.
+Every route except `/health` and the static app requires a Cloudflare Access JWT. Until `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are set, the API answers 503.
 
 ## Secrets
 
 | Name | Where | Purpose |
 |---|---|---|
-| `BASELINE_TOKEN` | Worker and GitHub | Machine auth for the paper runner |
-| `API_URL` | GitHub | The runner's API base |
+| `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV`, `PLAID_TOKEN_KEY` | Worker | Plaid keys and the token encryption key |
 | `SNAPTRADE_CLIENT_ID`, `SNAPTRADE_CONSUMER_KEY` | Worker | SnapTrade Personal keys |
-| `ALPACA_API_KEY_ID`, `ALPACA_API_SECRET_KEY`, `ANTHROPIC_API_KEY`, `SEC_USER_AGENT` | GitHub | Paper runner |
 
 ## Local
 

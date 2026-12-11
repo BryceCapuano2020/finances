@@ -1,6 +1,6 @@
 # Finances
 
-A personal finance platform for one user. It syncs from Monarch, adds specific LLM suggestions, and runs a small LLM-managed stock sleeve on a weekly cadence with human approval.
+A personal finance platform for one user. It syncs bank data through Plaid, categorizes it with your rules, and flags budget drift, idle cash and data cleanup.
 
 ## Layout
 

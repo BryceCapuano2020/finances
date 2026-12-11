@@ -7,7 +7,6 @@ import { latestSyncAt } from "../lib/syncStatus.ts";
 import { FlexCard } from "./dashboard/FlexCard.tsx";
 import { InsightsCard } from "./dashboard/InsightsCard.tsx";
 import { NetWorthCard } from "./dashboard/NetWorthCard.tsx";
-import { ProposalsCard } from "./dashboard/ProposalsCard.tsx";
 import { RecentTransactions } from "./dashboard/RecentTransactions.tsx";
 import { Tiles } from "./dashboard/Tiles.tsx";
 import { UpcomingCard } from "./dashboard/UpcomingCard.tsx";
@@ -32,7 +31,6 @@ export const Dashboard = () => {
         </div>
         <div className="col">
           <InsightsCard />
-          <ProposalsCard />
           <UpcomingCard />
         </div>
       </div>

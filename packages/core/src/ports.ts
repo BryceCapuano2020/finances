@@ -10,7 +10,6 @@ import type {
   IsoMonth,
   IsoTimestamp,
   NetWorthPoint,
-  PaperRun,
   RecurringStream,
   Rule,
   Snapshot,
@@ -53,21 +52,4 @@ export interface LedgerStore extends LedgerWriter, LedgerReader {
 export interface Source {
   name: SourceName;
   sync(writer: LedgerWriter, since: IsoDate): Promise<Omit<SyncResult, "startedAt" | "finishedAt">>;
-}
-
-export interface BaselineStore {
-  saveRun(run: PaperRun): Promise<void>;
-  runs(limit: number): Promise<PaperRun[]>;
-}
-
-export interface SpendEntry {
-  at: IsoTimestamp;
-  feature: string;
-  model: string;
-  costCents: Cents;
-}
-
-export interface SpendLedger {
-  record(entry: SpendEntry): Promise<void>;
-  monthTotal(month: IsoMonth): Promise<Cents>;
 }

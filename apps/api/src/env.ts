@@ -3,7 +3,6 @@ export interface Env {
   APP_ORIGIN: string;
   ACCESS_TEAM_DOMAIN?: string;
   ACCESS_AUD?: string;
-  BASELINE_TOKEN: string;
   MONARCH_ENABLED?: string;
   MONARCH_MCP_URL: string;
   PLAID_CLIENT_ID?: string;
