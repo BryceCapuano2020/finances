@@ -10,15 +10,22 @@ export const PlaidItems = () => {
   const { plaidItems, demo, edit, refresh } = useData();
   const [error, run] = useAction();
 
-  const connect = () =>
+  const connect = (itemId?: string) =>
     run(async () => {
-      const { linkToken } = await postJson<{ linkToken: string }>("/api/plaid/link-token");
+      const { linkToken } = await postJson<{ linkToken: string }>(
+        "/api/plaid/link-token",
+        itemId ? { itemId } : {},
+      );
       await openPlaidLink(linkToken, (publicToken, institutionName) =>
         run(async () => {
-          await postJson("/api/plaid/exchange", {
-            public_token: publicToken,
-            institution_name: institutionName,
-          });
+          if (itemId) {
+            await postJson(`/api/plaid/items/${itemId}/repaired`);
+          } else {
+            await postJson("/api/plaid/exchange", {
+              public_token: publicToken,
+              institution_name: institutionName,
+            });
+          }
           await refresh();
         }),
       );
@@ -36,7 +43,7 @@ export const PlaidItems = () => {
     <Card
       title="Bank accounts"
       aside={
-        <button type="button" className="btn primary" disabled={demo} onClick={connect}>
+        <button type="button" className="btn primary" disabled={demo} onClick={() => connect()}>
           Connect account
         </button>
       }
@@ -50,6 +57,11 @@ export const PlaidItems = () => {
           <div className="row-between line pad" key={item.itemId}>
             <span>{item.institutionName}</span>
             <span className={`${state.tone} grow-left`}>{state.label}</span>
+            {item.error ? (
+              <button type="button" className="btn ghost" onClick={() => connect(item.itemId)}>
+                Reconnect
+              </button>
+            ) : null}
             <button type="button" className="btn ghost" onClick={() => remove(item.itemId)}>
               Remove
             </button>
