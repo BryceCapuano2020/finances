@@ -52,6 +52,7 @@ export interface TransactionRow {
   merchant: string;
   raw_description: string;
   category_id: string | null;
+  provider_category: string | null;
   notes: string;
   pending: number;
   reviewed: number;
@@ -153,6 +154,7 @@ export const toTransaction = (r: TransactionRow): Transaction => ({
   merchant: r.merchant,
   rawDescription: r.raw_description,
   categoryId: r.category_id,
+  ...(r.provider_category ? { providerCategory: r.provider_category } : {}),
   notes: r.notes,
   pending: r.pending === 1,
   reviewed: r.reviewed === 1,

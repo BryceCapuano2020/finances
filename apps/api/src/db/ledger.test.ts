@@ -50,6 +50,22 @@ describe("accounts()", () => {
 });
 
 describe("transactions", () => {
+  it("removes transactions and their overrides by id", async () => {
+    const ledger = await setup();
+    await ledger.upsertTransactions([txn(), txn({ id: "t2" })]);
+    await ledger.setOverride("t1", { notes: "gone soon" });
+    await ledger.removeTransactions(["t1"]);
+    const left = await ledger.transactions({ from: "2026-01-01", to: "2026-12-31", limit: 100 });
+    expect(left.map((t) => t.id)).toEqual(["t2"]);
+  });
+
+  it("keeps the provider category", async () => {
+    const ledger = await setup();
+    await ledger.upsertTransactions([txn({ providerCategory: "FOOD_AND_DRINK_GROCERIES" })]);
+    const [t] = await ledger.transactions({ from: "2026-01-01", to: "2026-12-31", limit: 100 });
+    expect(t?.providerCategory).toBe("FOOD_AND_DRINK_GROCERIES");
+  });
+
   it("upserts, filters by date range, account and limit", async () => {
     const ledger = await setup();
     await ledger.upsertTransactions([

@@ -82,11 +82,12 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
         rows.map((t) =>
           db
             .prepare(
-              `INSERT INTO transactions (id, account_id, date, amount_cents, merchant, raw_description, category_id, notes, pending, reviewed)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              `INSERT INTO transactions (id, account_id, date, amount_cents, merchant, raw_description, category_id, provider_category, notes, pending, reviewed)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(id) DO UPDATE SET account_id = excluded.account_id, date = excluded.date,
                  amount_cents = excluded.amount_cents, merchant = excluded.merchant,
                  raw_description = excluded.raw_description, category_id = excluded.category_id,
+                 provider_category = excluded.provider_category,
                  notes = excluded.notes, pending = excluded.pending, reviewed = excluded.reviewed`,
             )
             .bind(
@@ -97,11 +98,22 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
               t.merchant,
               t.rawDescription,
               t.categoryId,
+              t.providerCategory ?? null,
               t.notes,
               flag(t.pending),
               flag(t.reviewed),
             ),
         ),
+      );
+    },
+
+    async removeTransactions(ids) {
+      if (!ids.length) return;
+      await db.batch(
+        ids.flatMap((id) => [
+          db.prepare("DELETE FROM transaction_overrides WHERE transaction_id = ?").bind(id),
+          db.prepare("DELETE FROM transactions WHERE id = ?").bind(id),
+        ]),
       );
     },
 

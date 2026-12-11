@@ -9,6 +9,7 @@ import { baselineRoutes } from "./routes/baseline.ts";
 import { ledgerRoutes } from "./routes/ledger.ts";
 import { llmRoutes } from "./routes/llm.ts";
 import { monarchAuthRoutes, monarchSource } from "./sources/monarch/index.ts";
+import { plaidRoutes, plaidSource, plaidWebhook } from "./sources/plaid/index.ts";
 import { snaptradeAuthRoutes, snaptradeSource } from "./sources/snaptrade/index.ts";
 import { runSync } from "./sync.ts";
 
@@ -31,6 +32,8 @@ export const buildApp = (env: Env) =>
       "/api/llm",
       llmRoutes(() => d1Spend(env.DB)),
     )
+    .route("/api/plaid", plaidRoutes())
+    .route("/webhooks/plaid", plaidWebhook())
     .route("/auth/monarch", monarchAuthRoutes())
     .route("/auth/snaptrade", snaptradeAuthRoutes());
 
@@ -38,7 +41,11 @@ export default {
   fetch: (request, env, ctx) => buildApp(env).fetch(request, env, ctx),
   scheduled: async (_event, env, ctx) => {
     ctx.waitUntil(
-      runSync(d1Ledger(env.DB), [monarchSource(env), snaptradeSource(env)], todayIso()),
+      runSync(
+        d1Ledger(env.DB),
+        [plaidSource(env), monarchSource(env), snaptradeSource(env)],
+        todayIso(),
+      ),
     );
   },
 } satisfies ExportedHandler<Env>;

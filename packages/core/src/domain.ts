@@ -3,7 +3,7 @@ export type IsoDate = string;
 export type IsoMonth = string;
 export type IsoTimestamp = string;
 
-export type SourceName = "monarch" | "snaptrade" | "manual";
+export type SourceName = "plaid" | "monarch" | "snaptrade" | "manual";
 
 export type AccountType = "cash" | "credit" | "investment" | "loan" | "other";
 
@@ -41,6 +41,7 @@ export interface Transaction {
   merchant: string;
   rawDescription: string;
   categoryId: string | null;
+  providerCategory?: string;
   notes: string;
   pending: boolean;
   reviewed: boolean;
