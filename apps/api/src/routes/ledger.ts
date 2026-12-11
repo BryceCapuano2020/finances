@@ -63,6 +63,12 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
     return c.json(await store().snapshot(range.from, range.to));
   });
 
+  app.get("/net-worth", async (c) => {
+    const range = parseRange(c.req.query("from"), c.req.query("to"));
+    if (!range) return bad("from and to must be YYYY-MM-DD with from <= to");
+    return c.json(await store().netWorth(range.from, range.to));
+  });
+
   app.get("/insights", async (c) => c.json(await store().insights()));
 
   app.post("/insights/:key/dismiss", async (c) =>

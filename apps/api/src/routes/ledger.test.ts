@@ -211,3 +211,22 @@ describe("GET /sync-status", () => {
     expect(await (await get("/sync-status")).json()).toEqual({ monarch: run, snaptrade: null });
   });
 });
+
+describe("GET /net-worth", () => {
+  it("returns points in range", async () => {
+    const { store, get } = await setup();
+    await store.replaceNetWorth("monarch", [
+      { date: "2026-01-01", assetsCents: 100, liabilitiesCents: -10 },
+      { date: "2026-05-01", assetsCents: 200, liabilitiesCents: -10 },
+    ]);
+    const res = await get("/net-worth?from=2026-01-01&to=2026-02-01");
+    expect(await res.json()).toEqual([
+      { date: "2026-01-01", assetsCents: 100, liabilitiesCents: -10 },
+    ]);
+  });
+
+  it("rejects bad dates", async () => {
+    const { get } = await setup();
+    expect((await get("/net-worth?from=x&to=2026-01-31")).status).toBe(400);
+  });
+});

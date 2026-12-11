@@ -102,6 +102,12 @@ export interface Holding {
   costBasisCents: Cents | null;
 }
 
+export interface NetWorthPoint {
+  date: IsoDate;
+  assetsCents: Cents;
+  liabilitiesCents: Cents;
+}
+
 export interface Snapshot {
   asOf: IsoDate;
   accounts: Account[];

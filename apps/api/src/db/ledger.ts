@@ -6,6 +6,7 @@ import type {
   Holding,
   Insight,
   LedgerStore,
+  NetWorthPoint,
   RecurringStream,
   Rule,
   SourceName,
@@ -112,6 +113,12 @@ const toHolding = (r: Row): Holding => ({
   quantity: r.quantity as number,
   valueCents: r.value_cents as number,
   costBasisCents: r.cost_basis_cents as number | null,
+});
+
+const toNetWorthPoint = (r: Row): NetWorthPoint => ({
+  date: r.date as string,
+  assetsCents: r.assets_cents as number,
+  liabilitiesCents: r.liabilities_cents as number,
 });
 
 const toInsight = (r: Row): Insight => ({
@@ -333,6 +340,33 @@ export const d1Ledger = (db: D1Database): OverridableLedger => {
         ),
       );
     },
+
+    async replaceNetWorth(source, points) {
+      if (!points.length) return;
+      const dates = points.map((p) => p.date).sort();
+      await db.batch([
+        db
+          .prepare("DELETE FROM net_worth_history WHERE source = ? AND date >= ? AND date <= ?")
+          .bind(source, dates[0], dates[dates.length - 1]),
+        ...points.map((p) =>
+          db
+            .prepare(
+              `INSERT INTO net_worth_history (source, date, assets_cents, liabilities_cents)
+               VALUES (?, ?, ?, ?)`,
+            )
+            .bind(source, p.date, p.assetsCents, p.liabilitiesCents),
+        ),
+      ]);
+    },
+
+    netWorth: (from, to) =>
+      all(
+        `SELECT date, SUM(assets_cents) AS assets_cents, SUM(liabilities_cents) AS liabilities_cents
+         FROM net_worth_history WHERE date >= ? AND date <= ? GROUP BY date ORDER BY date`,
+        toNetWorthPoint,
+        from,
+        to,
+      ),
 
     transactions,
 
