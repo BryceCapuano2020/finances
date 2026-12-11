@@ -163,3 +163,56 @@ describe("displayedSavingsRate", () => {
     expect(displayedSavingsRate(flow(0, 0), flow(0, 0), 90)).toBe(0);
   });
 });
+
+describe("totals net refunds against spending", () => {
+  it("counts a category that nets negative", () => {
+    const r = cashFlow(
+      categories,
+      [tx("pay", 100000), tx("food", -10000), tx("fun", -3000), tx("fun", 5000)],
+      "2030-12-01",
+      "2030-12-31",
+    );
+    expect(r.expenseCents).toBe(8000);
+    expect(r.netCents).toBe(92000);
+  });
+
+  it("keeps the Sankey in balance when a category nets negative", () => {
+    const r = cashFlow(
+      categories,
+      [tx("pay", 100000), tx("food", -10000), tx("fun", -3000), tx("fun", 5000)],
+      "2030-12-01",
+      "2030-12-31",
+    );
+    const out = (id: string) =>
+      r.links.filter((l) => l.source === id).reduce((s, l) => s + l.valueCents, 0);
+    const into = (id: string) =>
+      r.links.filter((l) => l.target === id).reduce((s, l) => s + l.valueCents, 0);
+    expect(into("hub")).toBe(out("hub"));
+  });
+
+  it("equals the plain sum of expense and income amounts for any month", () => {
+    let seed = 11;
+    const rand = (n: number) => {
+      seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+      return seed % n;
+    };
+    const ids = ["pay", "rent", "food", "fun", "xfer", null];
+    for (let run = 0; run < 50; run++) {
+      const txs = Array.from({ length: 30 }, () =>
+        tx(ids[rand(ids.length)] ?? null, (rand(2) ? 1 : -1) * (rand(90000) + 100)),
+      ).map((t, i) => ({ ...t, id: `r${run}-${i}` }));
+      const kind = (t: Transaction) => categories.find((c) => c.id === t.categoryId)?.kind;
+      const expected = {
+        income: txs
+          .filter((t) => kind(t) === "income" || (!t.categoryId && t.amountCents > 0))
+          .reduce((s, t) => s + t.amountCents, 0),
+        expense: -txs
+          .filter((t) => kind(t) === "expense" || (!t.categoryId && t.amountCents < 0))
+          .reduce((s, t) => s + t.amountCents, 0),
+      };
+      const r = cashFlow(categories, txs, "2030-12-01", "2030-12-31");
+      expect(r.incomeCents).toBe(expected.income);
+      expect(r.expenseCents).toBe(expected.expense);
+    }
+  });
+});
