@@ -26,3 +26,9 @@ it("takes the month and today in UTC", () => {
   expect(monthOf("2030-07-15")).toBe("2030-07");
   expect(todayIso(new Date("2030-07-15T23:59:00Z"))).toBe("2030-07-15");
 });
+
+it("takes today in a given time zone", () => {
+  const evening = new Date("2030-07-01T03:30:00Z");
+  expect(todayIso(evening, "America/Los_Angeles")).toBe("2030-06-30");
+  expect(todayIso(evening, "UTC")).toBe("2030-07-01");
+});

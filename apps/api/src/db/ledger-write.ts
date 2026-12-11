@@ -107,6 +107,23 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
       );
     },
 
+    async recordBalances(balances) {
+      if (!balances.length) return;
+      await db.batch(
+        balances.map((b) =>
+          db
+            .prepare(
+              `INSERT INTO account_balances (account_id, date, balance_cents) VALUES (?, ?, ?)
+               ON CONFLICT(account_id, date) DO UPDATE SET balance_cents = excluded.balance_cents`,
+            )
+            .bind(b.accountId, b.date, b.balanceCents),
+        ),
+      );
+    },
+    closeAccounts: () => Promise.reject(new Error("closeAccounts not implemented")),
+    removeAccounts: () => Promise.reject(new Error("removeAccounts not implemented")),
+    carryOverrides: () => Promise.reject(new Error("carryOverrides not implemented")),
+
     async removeTransactions(ids) {
       if (!ids.length) return;
       await db.batch(

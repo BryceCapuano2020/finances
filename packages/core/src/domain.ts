@@ -17,6 +17,7 @@ export interface Account {
   subtype: string;
   balanceCents: Cents;
   updatedAt: IsoTimestamp;
+  closedOn?: IsoDate;
 }
 
 export type CategoryKind = "income" | "expense" | "transfer";
@@ -41,6 +42,7 @@ export interface Transaction {
   merchant: string;
   rawDescription: string;
   categoryId: string | null;
+  categoryFromUser?: boolean;
   providerCategory?: string;
   notes: string;
   pending: boolean;
@@ -101,6 +103,15 @@ export interface Holding {
   quantity: number;
   valueCents: Cents;
   costBasisCents: Cents | null;
+}
+
+export interface AccountBalance {
+  accountId: string;
+  balanceCents: Cents;
+}
+
+export interface DatedBalance extends AccountBalance {
+  date: IsoDate;
 }
 
 export interface NetWorthPoint {

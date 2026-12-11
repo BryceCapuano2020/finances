@@ -3,6 +3,7 @@ import type {
   BudgetLine,
   Category,
   Cents,
+  DatedBalance,
   Goal,
   Holding,
   Insight,
@@ -29,6 +30,10 @@ export interface LedgerWriter {
   replaceRules(source: SourceName, rules: Rule[]): Promise<void>;
   replaceHoldings(accountId: string, holdings: Holding[]): Promise<void>;
   replaceNetWorth(source: SourceName, points: NetWorthPoint[]): Promise<void>;
+  recordBalances(balances: DatedBalance[]): Promise<void>;
+  closeAccounts(ids: string[], on: IsoDate): Promise<void>;
+  removeAccounts(ids: string[]): Promise<void>;
+  carryOverrides(moves: { from: string; to: string }[]): Promise<void>;
 }
 
 export interface LedgerReader {

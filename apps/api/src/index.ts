@@ -34,6 +34,8 @@ export const buildApp = (env: Env) => {
 export default {
   fetch: (request, env, ctx) => buildApp(env).fetch(request, env, ctx),
   scheduled: async (_event, env, ctx) => {
-    ctx.waitUntil(runSync(d1Ledger(env.DB), sourcesFor(env), todayIso()));
+    ctx.waitUntil(
+      runSync(d1Ledger(env.DB), sourcesFor(env), todayIso(new Date(), env.APP_TIME_ZONE)),
+    );
   },
 } satisfies ExportedHandler<Env>;
