@@ -1,11 +1,13 @@
+import { formatCents, formatDollars, formatPercent } from "@finances/core";
 import { LineChart } from "../components/LineChart.tsx";
 import { Card, PageHead, Scroll, Tile } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
-import { usd, usd0 } from "../lib/format.ts";
+import { SLEEVE_WEEKS } from "../lib/constants.ts";
+import { signed } from "../lib/format.ts";
 import { llmUsage } from "../lib/llm.ts";
 import { latestRun, sleeveSeries } from "../lib/sleeve.ts";
 
-const pct = (v: number): string => `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1)}%`;
+const percentChange = (v: number): string => signed(v, formatPercent);
 
 export const Sleeve = () => {
   const { runs, llm } = useData();
@@ -17,22 +19,20 @@ export const Sleeve = () => {
         <span className="tag">PAPER</span>
       </PageHead>
       <section className="tiles" aria-label="Sleeve figures">
-        <Tile label="Sleeve" value={pct(s.sleeve.at(-1) ?? 0)} />
-        <Tile label="SPY" value={pct(s.benchmark.at(-1) ?? 0)} />
+        <Tile label="Sleeve" value={percentChange(s.sleeve.at(-1) ?? 0)} />
+        <Tile label="SPY" value={percentChange(s.benchmark.at(-1) ?? 0)} />
         <Tile
           label="Gap"
-          value={pct(s.gap)}
+          value={percentChange(s.gap)}
           tone={s.gap >= 0 ? "pos" : "neg"}
-          sub={`Week ${s.weeks} of 26`}
+          sub={`Week ${s.weeks} of ${SLEEVE_WEEKS}`}
         />
-        {llm ? (
-          <Tile
-            label="LLM budget"
-            value={usd(llm.remainingCents)}
-            sub={`${usd(llm.spentCents)} of ${usd(llm.capCents)} spent`}
-            bar={llmUsage(llm)}
-          />
-        ) : null}
+        <Tile
+          label="LLM budget"
+          value={formatCents(llm.remainingCents)}
+          sub={`${formatCents(llm.spentCents)} of ${formatCents(llm.capCents)} spent`}
+          bar={llmUsage(llm)}
+        />
       </section>
       <Card title="Paper runs against SPY">
         <LineChart
@@ -41,7 +41,7 @@ export const Sleeve = () => {
             { name: "SPY", values: s.benchmark, color: "var(--muted-strong)" },
           ]}
           label="Sleeve return against SPY return"
-          format={pct}
+          format={percentChange}
         />
       </Card>
       <Card title="Runs" flush>
@@ -67,9 +67,9 @@ export const Sleeve = () => {
                 .map((r) => (
                   <tr key={r.id}>
                     <td className="num muted">{r.runAt.slice(0, 10)}</td>
-                    <td className="num r">{usd0(r.equityCents)}</td>
-                    <td className="num r">{usd0(r.benchmarkEquityCents)}</td>
-                    <td className="num r">{usd(r.llmCostCents)}</td>
+                    <td className="num r">{formatDollars(r.equityCents)}</td>
+                    <td className="num r">{formatDollars(r.benchmarkEquityCents)}</td>
+                    <td className="num r">{formatCents(r.llmCostCents)}</td>
                   </tr>
                 ))}
             </tbody>
@@ -103,7 +103,7 @@ export const Sleeve = () => {
                   <th scope="row" className="num">
                     {p.symbol}
                   </th>
-                  <td className="num r">{usd0(p.notionalCents)}</td>
+                  <td className="num r">{formatDollars(p.notionalCents)}</td>
                   <td>{p.thesis}</td>
                   <td className="muted">{p.exitCondition}</td>
                 </tr>

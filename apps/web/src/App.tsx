@@ -33,7 +33,7 @@ const Shell = () => {
     <div className="shell">
       <Nav route={route} />
       <main>
-        {demo ? <p className="demo-banner">Demo data. The API is not connected.</p> : null}
+        {demo ? <p className="demo-banner">Demo data.</p> : null}
         <Screen />
       </main>
     </div>

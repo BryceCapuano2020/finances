@@ -1,9 +1,9 @@
 import type { AccountType } from "@finances/core";
+import { formatCents, formatDollars } from "@finances/core";
 import { useState } from "react";
 import { LineChart } from "../components/LineChart.tsx";
 import { Card, PageHead, Scroll, Segmented } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
-import { usd, usd0 } from "../lib/format.ts";
 import {
   lastDays,
   netWorth,
@@ -32,7 +32,7 @@ export const Accounts = () => {
   return (
     <>
       <PageHead title="Accounts">
-        <span className="num value-lg">{usd0(netWorth(snapshot.accounts))}</span>
+        <span className="num value-lg">{formatDollars(netWorth(snapshot.accounts))}</span>
       </PageHead>
       <Card
         title="Net worth"
@@ -44,7 +44,7 @@ export const Accounts = () => {
           ]}
           label={`Net worth over ${range}`}
           fill
-          format={usd0}
+          format={formatDollars}
         />
       </Card>
       {TYPES.map(({ type, label }) => {
@@ -54,7 +54,7 @@ export const Accounts = () => {
           <Card
             key={type}
             title={label}
-            aside={<span className="num muted small">{usd0(netWorth(list))}</span>}
+            aside={<span className="num muted small">{formatDollars(netWorth(list))}</span>}
             flush
           >
             <Scroll>
@@ -76,7 +76,7 @@ export const Accounts = () => {
                       <td className="muted">{a.institution}</td>
                       <td className="muted">{a.source}</td>
                       <td className={`num r ${a.balanceCents < 0 ? "neg" : ""}`}>
-                        {usd(a.balanceCents)}
+                        {formatCents(a.balanceCents)}
                       </td>
                     </tr>
                   ))}

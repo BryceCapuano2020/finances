@@ -1,5 +1,14 @@
-import type { IsoDate, IsoMonth, RecurringStream } from "@finances/core";
-import { addDays, addMonths, daysBetween, daysInMonth, weekday } from "./dates.ts";
+import {
+  addDays,
+  addMonths,
+  daysBetween,
+  type IsoDate,
+  type IsoMonth,
+  monthEnd,
+  monthOf,
+  type RecurringStream,
+} from "@finances/core";
+import { weekday } from "./dates.ts";
 
 export interface Upcoming {
   stream: RecurringStream;
@@ -13,6 +22,12 @@ export interface CalendarCell {
   items: RecurringStream[];
 }
 
+const addMonthsOn = (date: IsoDate, count: number): IsoDate => {
+  const month = addMonths(monthOf(date), count);
+  const day = Math.min(Number(date.slice(8)), Number(monthEnd(month).slice(8)));
+  return `${month}-${String(day).padStart(2, "0")}`;
+};
+
 const step = (stream: RecurringStream, anchor: IsoDate, k: number): IsoDate => {
   switch (stream.cadence) {
     case "weekly":
@@ -22,11 +37,11 @@ const step = (stream: RecurringStream, anchor: IsoDate, k: number): IsoDate => {
     case "semimonthly":
       return addDays(anchor, 15 * k);
     case "monthly":
-      return addMonths(anchor, k);
+      return addMonthsOn(anchor, k);
     case "quarterly":
-      return addMonths(anchor, 3 * k);
+      return addMonthsOn(anchor, 3 * k);
     case "annual":
-      return addMonths(anchor, 12 * k);
+      return addMonthsOn(anchor, 12 * k);
   }
 };
 
@@ -58,7 +73,7 @@ export const dueTotal = (items: Upcoming[]): number =>
 
 export const monthGrid = (month: IsoMonth, streams: RecurringStream[]): CalendarCell[][] => {
   const first = `${month}-01`;
-  const last = `${month}-${String(daysInMonth(month)).padStart(2, "0")}`;
+  const last = monthEnd(month);
   const start = addDays(first, -weekday(first));
   const end = addDays(last, 6 - weekday(last));
   const byDate = new Map<IsoDate, RecurringStream[]>();

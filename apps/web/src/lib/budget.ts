@@ -87,5 +87,13 @@ export const flexLeft = (
   );
   const plannedCents = flex?.plannedCents ?? 0;
   const spentCents = flex?.spentCents ?? 0;
-  return { leftCents: plannedCents - spentCents, plannedCents, spentCents };
+  const pct = plannedCents > 0 ? spentCents / plannedCents : 0;
+  return {
+    leftCents: plannedCents - spentCents,
+    plannedCents,
+    spentCents,
+    pct,
+    tone: toneFor(pct),
+    rows: flex?.rows ?? [],
+  };
 };

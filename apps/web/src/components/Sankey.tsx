@@ -1,5 +1,5 @@
+import { formatDollars } from "@finances/core";
 import type { CashFlow } from "../lib/cashflow.ts";
-import { usd0 } from "../lib/format.ts";
 import { layoutSankey } from "../lib/sankeyLayout.ts";
 
 const W = 900;
@@ -58,7 +58,7 @@ export const Sankey = ({ flow }: { flow: CashFlow }) => {
                 dominantBaseline="middle"
                 className="sankey-label"
               >
-                {n.label} <tspan className="sankey-value">{usd0(n.valueCents)}</tspan>
+                {n.label} <tspan className="sankey-value">{formatDollars(n.valueCents)}</tspan>
               </text>
             </g>
           );

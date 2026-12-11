@@ -1,5 +1,5 @@
-import type { Account, IsoDate, NetWorthPoint } from "@finances/core";
-import { addDays } from "./dates.ts";
+import { type Account, addDays, type IsoDate, type NetWorthPoint } from "@finances/core";
+import { HISTORY_DAYS } from "./constants.ts";
 
 export type Range = "1M" | "3M" | "1Y" | "ALL";
 export const RANGES: Range[] = ["1M", "3M", "1Y", "ALL"];
@@ -10,7 +10,7 @@ export interface SeriesPoint {
 }
 
 export const rangeDays = (range: Range): number =>
-  ({ "1M": 30, "3M": 90, "1Y": 365, ALL: 365 })[range];
+  ({ "1M": 30, "3M": 90, "1Y": 365, ALL: HISTORY_DAYS })[range];
 
 export const netWorth = (accounts: Account[]): number =>
   accounts.reduce((sum, a) => sum + a.balanceCents, 0);

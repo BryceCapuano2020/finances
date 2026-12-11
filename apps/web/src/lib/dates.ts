@@ -1,44 +1,29 @@
-const DAY = 86_400_000;
+import { daysBetween } from "@finances/core";
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-const toMs = (iso: string): number => {
-  const [y = 0, m = 1, d = 1] = iso.slice(0, 10).split("-").map(Number);
-  return Date.UTC(y, m - 1, d);
-};
-const fromMs = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
-
-export const addDays = (iso: string, n: number): string => fromMs(toMs(iso) + n * DAY);
-export const daysBetween = (from: string, to: string): number =>
-  Math.round((toMs(to) - toMs(from)) / DAY);
-export const monthOf = (iso: string): string => iso.slice(0, 7);
-export const weekday = (iso: string): number => new Date(toMs(iso)).getUTCDay();
-export const daysInMonth = (month: string): number => {
-  const [y = 0, m = 1] = month.split("-").map(Number);
-  return new Date(Date.UTC(y, m, 0)).getUTCDate();
-};
-export const addMonths = (iso: string, n: number): string => {
+const parts = (iso: string): [number, number, number] => {
   const [y = 0, m = 1, d = 1] = iso.split("-").map(Number);
-  const index = y * 12 + (m - 1) + n;
-  const month = `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
-  return `${month}-${String(Math.min(d, daysInMonth(month))).padStart(2, "0")}`;
+  return [y, m, d];
 };
-export const shiftMonth = (month: string, n: number): string =>
-  monthOf(addMonths(`${month}-01`, n));
+
+export const weekday = (iso: string): number => new Date(`${iso}T00:00:00Z`).getUTCDay();
 
 export const shortDate = (iso: string): string => {
-  const [, m = 1, d = 1] = iso.split("-").map(Number);
+  const [, m, d] = parts(iso);
   return `${MONTHS[m - 1]} ${d}`;
 };
+
 export const monthLabel = (month: string): string => {
-  const [y = 0, m = 1] = month.split("-").map(Number);
+  const [y, m] = parts(month);
   return `${MONTHS[m - 1]} ${y}`;
 };
-export const longDay = (iso: string): string => {
-  const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  return `${names[weekday(iso)]}, ${shortDate(iso)}`;
-};
+
+export const longDay = (iso: string): string => `${WEEKDAYS[weekday(iso)]}, ${shortDate(iso)}`;
 
 const plural = (n: number): string => `${n} ${n === 1 ? "day" : "days"}`;
+
 export const inDaysLabel = (date: string, today: string): string => {
   const n = daysBetween(today, date);
   if (n === 0) return "today";

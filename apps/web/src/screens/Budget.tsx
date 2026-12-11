@@ -1,8 +1,8 @@
+import { formatDollars, monthOf } from "@finances/core";
 import { Bar, Card, PageHead, Scroll } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { budgetSections } from "../lib/budget.ts";
-import { monthLabel, monthOf } from "../lib/dates.ts";
-import { usd0 } from "../lib/format.ts";
+import { monthLabel } from "../lib/dates.ts";
 
 export const Budget = () => {
   const { snapshot, today } = useData();
@@ -23,7 +23,7 @@ export const Budget = () => {
           title={s.label}
           aside={
             <span className="num muted small">
-              {usd0(s.spentCents)} of {usd0(s.plannedCents)}
+              {formatDollars(s.spentCents)} of {formatDollars(s.plannedCents)}
             </span>
           }
           flush
@@ -57,11 +57,13 @@ export const Budget = () => {
                     <td>
                       <Bar pct={r.pct} tone={r.tone} />
                     </td>
-                    <td className="num r">{usd0(r.plannedCents)}</td>
-                    <td className="num r muted">{r.rolloverCents ? usd0(r.rolloverCents) : "-"}</td>
-                    <td className="num r">{usd0(r.spentCents)}</td>
+                    <td className="num r">{formatDollars(r.plannedCents)}</td>
+                    <td className="num r muted">
+                      {r.rolloverCents ? formatDollars(r.rolloverCents) : "-"}
+                    </td>
+                    <td className="num r">{formatDollars(r.spentCents)}</td>
                     <td className={`num r ${r.availableCents < 0 ? "neg" : "pos"}`}>
-                      {usd0(r.availableCents)}
+                      {formatDollars(r.availableCents)}
                     </td>
                   </tr>
                 ))}

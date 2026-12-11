@@ -1,8 +1,8 @@
+import { addMonths, formatCents, formatDollars, monthOf } from "@finances/core";
 import { useState } from "react";
 import { Card, PageHead, Scroll, Segmented } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
-import { inDaysLabel, monthLabel, monthOf, shiftMonth, shortDate } from "../lib/dates.ts";
-import { usd, usd0 } from "../lib/format.ts";
+import { inDaysLabel, monthLabel, shortDate } from "../lib/dates.ts";
 import { dueTotal, monthGrid, upcoming } from "../lib/recurring.ts";
 
 const VIEWS = ["List", "Calendar"] as const;
@@ -21,7 +21,7 @@ export const Recurring = () => {
       {view === "List" ? (
         <Card
           title="Upcoming"
-          aside={<span className="num muted small">{usd0(dueTotal(due))} due</span>}
+          aside={<span className="num muted small">{formatDollars(dueTotal(due))} due</span>}
           flush
         >
           <Scroll>
@@ -44,7 +44,7 @@ export const Recurring = () => {
                     <td className="num muted">{shortDate(u.date)}</td>
                     <td>{inDaysLabel(u.date, today)}</td>
                     <td className="muted">{u.stream.cadence}</td>
-                    <td className="num r">{usd(Math.abs(u.stream.amountCents))}</td>
+                    <td className="num r">{formatCents(Math.abs(u.stream.amountCents))}</td>
                   </tr>
                 ))}
               </tbody>
@@ -60,7 +60,7 @@ export const Recurring = () => {
                 type="button"
                 className="btn ghost"
                 aria-label="Previous month"
-                onClick={() => setMonth(shiftMonth(month, -1))}
+                onClick={() => setMonth(addMonths(month, -1))}
               >
                 Prev
               </button>
@@ -68,7 +68,7 @@ export const Recurring = () => {
                 type="button"
                 className="btn ghost"
                 aria-label="Next month"
-                onClick={() => setMonth(shiftMonth(month, 1))}
+                onClick={() => setMonth(addMonths(month, 1))}
               >
                 Next
               </button>
@@ -99,7 +99,7 @@ export const Recurring = () => {
                         {c.items.map((s) => (
                           <div key={s.id} className="cal-item">
                             {s.merchant}{" "}
-                            <span className="num">{usd0(Math.abs(s.amountCents))}</span>
+                            <span className="num">{formatDollars(Math.abs(s.amountCents))}</span>
                           </div>
                         ))}
                       </td>
