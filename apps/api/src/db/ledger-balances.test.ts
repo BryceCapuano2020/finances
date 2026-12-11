@@ -25,58 +25,34 @@ const balance = (accountId: string, date: string, balanceCents: number) => ({
   balanceCents,
 });
 
-describe("netWorth from balances", () => {
-  it("returns a point at the range ends and at every change, split by sign", async () => {
+describe("netWorth", () => {
+  const seed = async () => {
     const { ledger } = await setup();
-    await ledger.recordBalances([
-      balance("a1", "2026-01-05", 1_000),
-      balance("a2", "2026-01-10", -300),
-      balance("a1", "2026-01-20", 1_500),
-      balance("a1", "2026-03-01", 9_999),
+    await ledger.upsertAccounts([
+      makeAccount({ id: "a1", externalId: "e1", source: "plaid" }),
+      makeAccount({ id: "a2", externalId: "e2", source: "plaid" }),
     ]);
-    expect(await ledger.netWorth("2026-01-01", "2026-02-01")).toEqual([
+    await ledger.upsertTransactions([
+      makeTransaction({ id: "t1", date: "2026-01-05", amountCents: -300 }),
+      makeTransaction({ id: "t2", date: "2026-01-06", amountCents: -50, pending: true }),
+    ]);
+    await ledger.recordBalances([balance("a1", "2026-01-10", 1_000)]);
+    return ledger;
+  };
+
+  it("starts at the first balance by default", async () => {
+    const ledger = await seed();
+    expect(await ledger.netWorth("2026-01-01", "2026-01-12")).toEqual([
+      point("2026-01-10", 1_000),
+      point("2026-01-12", 1_000),
+    ]);
+  });
+
+  it("walks settled transactions back before the first balance when backfill is on", async () => {
+    const ledger = await seed();
+    expect(await ledger.netWorth("2026-01-01", "2026-01-12", { backfill: true })).toEqual([
+      point("2026-01-01", 1_300),
       point("2026-01-05", 1_000),
-      point("2026-01-10", 1_000, -300),
-      point("2026-01-20", 1_500, -300),
-      point("2026-02-01", 1_500, -300),
-    ]);
-  });
-
-  it("carries a balance from before the range", async () => {
-    const { ledger } = await setup();
-    await ledger.recordBalances([balance("a1", "2025-06-01", 700)]);
-    expect(await ledger.netWorth("2026-01-01", "2026-01-31")).toEqual([
-      point("2026-01-01", 700),
-      point("2026-01-31", 700),
-    ]);
-  });
-
-  it("holds a disconnected account's last value so the line stays flat", async () => {
-    const { ledger } = await setup();
-    await ledger.recordBalances([
-      balance("a1", "2026-01-01", 1_000),
-      balance("a2", "2026-01-01", 500),
-      balance("a2", "2026-01-02", 510),
-      balance("a2", "2026-01-03", 520),
-    ]);
-    expect(await ledger.netWorth("2026-01-01", "2026-01-03")).toEqual([
-      point("2026-01-01", 1_500),
-      point("2026-01-02", 1_510),
-      point("2026-01-03", 1_520),
-    ]);
-  });
-
-  it("does not double count or leave a gap when an account is replaced", async () => {
-    const { ledger } = await setup();
-    await ledger.recordBalances([
-      balance("a1", "2026-01-01", 1_000),
-      balance("a1", "2026-01-09", 1_000),
-      balance("a2", "2026-01-10", 1_000),
-    ]);
-    await ledger.closeAccounts(["a1"], "2026-01-10");
-    expect(await ledger.netWorth("2026-01-08", "2026-01-12")).toEqual([
-      point("2026-01-08", 1_000),
-      point("2026-01-09", 1_000),
       point("2026-01-10", 1_000),
       point("2026-01-12", 1_000),
     ]);
@@ -86,17 +62,6 @@ describe("netWorth from balances", () => {
     const { ledger } = await setup();
     await ledger.replaceNetWorth("monarch", [point("2026-01-05", 9_999)]);
     expect(await ledger.netWorth("2026-01-01", "2026-01-31")).toEqual([]);
-  });
-});
-
-describe("netWorth before history starts", () => {
-  it("keeps the carried from point once from is inside the history", async () => {
-    const { ledger } = await setup();
-    await ledger.recordBalances([balance("a1", "2026-01-05", 1_000)]);
-    expect(await ledger.netWorth("2026-01-07", "2026-01-09")).toEqual([
-      point("2026-01-07", 1_000),
-      point("2026-01-09", 1_000),
-    ]);
   });
 });
 

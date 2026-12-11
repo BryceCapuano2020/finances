@@ -1,5 +1,14 @@
-import type { Account, LedgerReader, LedgerStore, Rule, Transaction } from "@finances/core";
-import { type BalanceRow, netWorthSeries } from "./ledger-networth.ts";
+import {
+  type Account,
+  type IsoDate,
+  type LedgerReader,
+  type LedgerStore,
+  type NetWorthPoint,
+  netWorthSeries,
+  type Rule,
+  type Transaction,
+} from "@finances/core";
+import { backfillTransactionsSql, balancesSql, toDatedBalance } from "./ledger-networth.ts";
 import {
   type AccountRow,
   type BudgetLineRow,
@@ -36,11 +45,12 @@ const transactionSelect = `
 
 export type TransactionQuery = Parameters<LedgerReader["transactions"]>[0] & { offset?: number };
 
-export type LedgerReads = Omit<LedgerReader, "transactions"> &
+export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
   Pick<LedgerStore, "lastSync" | "insights"> & {
     accounts(): Promise<Account[]>;
     rules(): Promise<Rule[]>;
     transactions(query: TransactionQuery): Promise<Transaction[]>;
+    netWorth(from: IsoDate, to: IsoDate, opts?: { backfill?: boolean }): Promise<NetWorthPoint[]>;
     transactionById(id: string): Promise<Transaction | null>;
     categoryExists(id: string): Promise<boolean>;
   };
@@ -84,15 +94,15 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
       return (await db.prepare("SELECT 1 FROM categories WHERE id = ?").bind(id).first()) !== null;
     },
 
-    async netWorth(from, to) {
-      const rows = await all<BalanceRow, BalanceRow>(
-        (row) => row,
-        `SELECT b.account_id, b.date, b.balance_cents, a.closed_on
-         FROM account_balances b LEFT JOIN accounts a ON a.id = b.account_id
-         WHERE b.date <= ? ORDER BY b.date, b.account_id`,
-        to,
-      );
-      return netWorthSeries(rows, from, to);
+    async netWorth(from, to, { backfill = false } = {}) {
+      const [accountRows, balances, transactions] = await Promise.all([
+        accounts(),
+        all(toDatedBalance, balancesSql, to),
+        all(toTransaction, backfillTransactionsSql(transactionSelect), from),
+      ]);
+      return netWorthSeries({ accounts: accountRows, balances, transactions }, from, to, {
+        backfill,
+      });
     },
 
     async snapshot(from, to) {
