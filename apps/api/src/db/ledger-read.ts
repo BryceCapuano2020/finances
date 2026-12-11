@@ -1,4 +1,5 @@
-import type { Account, LedgerReader, LedgerStore, Rule } from "@finances/core";
+import type { Account, LedgerReader, LedgerStore, Rule, Transaction } from "@finances/core";
+import { type BalanceRow, netWorthSeries } from "./ledger-networth.ts";
 import {
   type AccountRow,
   type BudgetLineRow,
@@ -6,7 +7,6 @@ import {
   type GoalRow,
   type HoldingRow,
   type InsightRow,
-  type NetWorthRow,
   type RecurringRow,
   type RuleRow,
   type SyncRunRow,
@@ -17,7 +17,6 @@ import {
   toGoal,
   toHolding,
   toInsight,
-  toNetWorthPoint,
   toRule,
   toStream,
   toSyncResult,
@@ -26,7 +25,8 @@ import {
 
 const transactionSelect = `
   SELECT t.id, t.account_id, t.date, t.amount_cents, t.merchant, t.raw_description,
-    COALESCE(o.category_id, t.category_id) AS category_id,
+    CASE WHEN o.category_override = 1 THEN o.category_id ELSE t.category_id END AS category_id,
+    COALESCE(o.category_override, 0) AS category_from_user,
     t.provider_category,
     COALESCE(o.notes, t.notes) AS notes,
     t.pending,
@@ -34,10 +34,15 @@ const transactionSelect = `
   FROM transactions t
   LEFT JOIN transaction_overrides o ON o.transaction_id = t.id`;
 
-export type LedgerReads = LedgerReader &
+export type TransactionQuery = Parameters<LedgerReader["transactions"]>[0] & { offset?: number };
+
+export type LedgerReads = Omit<LedgerReader, "transactions"> &
   Pick<LedgerStore, "lastSync" | "insights"> & {
     accounts(): Promise<Account[]>;
     rules(): Promise<Rule[]>;
+    transactions(query: TransactionQuery): Promise<Transaction[]>;
+    transactionById(id: string): Promise<Transaction | null>;
+    categoryExists(id: string): Promise<boolean>;
   };
 
 export const ledgerReads = (db: D1Database): LedgerReads => {
@@ -57,27 +62,38 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
     accounts,
     rules: allRules,
 
-    transactions: ({ from, to, accountId, limit }) =>
+    transactions: ({ from, to, accountId, limit, offset = 0 }) =>
       all(
         toTransaction,
         `${transactionSelect}
-         WHERE t.date >= ? AND t.date <= ? AND (? IS NULL OR t.account_id = ?)
-         ORDER BY t.date DESC, t.id DESC LIMIT ?`,
+         WHERE t.date >= ? AND t.date <= ?${accountId === undefined ? "" : " AND t.account_id = ?"}
+         ORDER BY t.date DESC, t.id DESC LIMIT ? OFFSET ?`,
         from,
         to,
-        accountId ?? null,
-        accountId ?? null,
+        ...(accountId === undefined ? [] : [accountId]),
         limit,
+        offset,
       ),
 
-    netWorth: (from, to) =>
-      all(
-        toNetWorthPoint,
-        `SELECT date, SUM(assets_cents) AS assets_cents, SUM(liabilities_cents) AS liabilities_cents
-         FROM net_worth_history WHERE date >= ? AND date <= ? GROUP BY date ORDER BY date`,
-        from,
+    async transactionById(id) {
+      const [row] = await all(toTransaction, `${transactionSelect} WHERE t.id = ?`, id);
+      return row ?? null;
+    },
+
+    async categoryExists(id) {
+      return (await db.prepare("SELECT 1 FROM categories WHERE id = ?").bind(id).first()) !== null;
+    },
+
+    async netWorth(from, to) {
+      const rows = await all<BalanceRow, BalanceRow>(
+        (row) => row,
+        `SELECT b.account_id, b.date, b.balance_cents, a.closed_on
+         FROM account_balances b LEFT JOIN accounts a ON a.id = b.account_id
+         WHERE b.date <= ? ORDER BY b.date, b.account_id`,
         to,
-      ),
+      );
+      return netWorthSeries(rows, from, to);
+    },
 
     async snapshot(from, to) {
       const [accountRows, categories, transactions, budget, recurring, goals, rules, holdings] =

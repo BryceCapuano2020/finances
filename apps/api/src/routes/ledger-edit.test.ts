@@ -149,7 +149,9 @@ describe("rules", () => {
     expect(patched.body).toEqual({ ...rule, id: "manual:id1", actions: { setMerchant: "X" } });
     expect((await send("DELETE", "/rules/manual:id1")).status).toBe(200);
     expect((await send("DELETE", "/rules/manual:id1")).status).toBe(404);
-    expect((await send("PATCH", "/rules/nope", { criteria: {} })).status).toBe(404);
+    expect(
+      (await send("PATCH", "/rules/nope", { criteria: { statementContains: "x" } })).status,
+    ).toBe(404);
   });
 
   it("reorders", async () => {
@@ -161,6 +163,35 @@ describe("rules", () => {
     expect((res.body as { id: string }[]).map((r) => r.id)).toEqual(["manual:id2", "manual:id1"]);
     expect((await send("PUT", "/rules/order", { ids: ["manual:id1"] })).status).toBe(400);
     expect((await send("PUT", "/rules/order", { ids: "x" })).status).toBe(400);
+  });
+
+  it("rejects an unknown category, empty criteria and oversized fields", async () => {
+    const { send } = await setup();
+    const unknown = { ...rule, actions: { setCategoryId: "nope" } };
+    expect((await send("POST", "/rules", unknown)).status).toBe(400);
+    expect((await send("POST", "/rules", { ...rule, criteria: {} })).status).toBe(400);
+    await send("POST", "/rules", rule);
+    expect((await send("PATCH", "/rules/manual:id1", { criteria: {} })).status).toBe(400);
+    expect(
+      (await send("PATCH", "/rules/manual:id1", { actions: { setCategoryId: "nope" } })).status,
+    ).toBe(400);
+    const tags = { actions: { addTags: Array.from({ length: 51 }, () => "t") } };
+    expect((await send("PATCH", "/rules/manual:id1", tags)).status).toBe(400);
+    const longName = { name: "x".repeat(201), group: "g", kind: "expense" };
+    expect((await send("POST", "/categories", longName)).status).toBe(400);
+  });
+
+  it.each(["__proto__", "constructor"])("rejects a %s key", async (key) => {
+    const { send } = await setup();
+    const body = `{"name":"x","group":"g","kind":"expense","${key}":{}}`;
+    const res = await ledgerRoutes(() => d1Ledger(testD1())).request("/categories", {
+      method: "POST",
+      body,
+    });
+    expect(res.status).toBe(400);
+    expect(
+      (await send("POST", "/categories", { name: "x", group: "g", kind: "expense" })).status,
+    ).toBe(201);
   });
 
   it.each([

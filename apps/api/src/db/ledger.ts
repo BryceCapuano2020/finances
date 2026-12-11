@@ -1,11 +1,11 @@
-import type { Account, LedgerStore } from "@finances/core";
+import type { Account } from "@finances/core";
 import { type LedgerEdits, ledgerEdits } from "./ledger-edit.ts";
 import { type LedgerReads, ledgerReads } from "./ledger-read.ts";
 import { type LedgerWrites, ledgerWrites, type TransactionOverride } from "./ledger-write.ts";
 
 export type { TransactionOverride };
 
-export interface OverridableLedger extends LedgerStore, LedgerReads, LedgerWrites, LedgerEdits {
+export interface OverridableLedger extends LedgerReads, LedgerWrites, LedgerEdits {
   accounts(): Promise<Account[]>;
 }
 

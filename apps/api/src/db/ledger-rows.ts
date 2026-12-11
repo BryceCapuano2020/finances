@@ -9,7 +9,6 @@ import type {
   Holding,
   Insight,
   InsightKind,
-  NetWorthPoint,
   RecurringStream,
   Rule,
   Severity,
@@ -31,6 +30,7 @@ export interface AccountRow {
   subtype: string;
   balance_cents: number;
   updated_at: string;
+  closed_on: string | null;
 }
 
 export interface CategoryRow {
@@ -53,6 +53,7 @@ export interface TransactionRow {
   raw_description: string;
   category_id: string | null;
   provider_category: string | null;
+  category_from_user: number;
   notes: string;
   pending: number;
   reviewed: number;
@@ -98,12 +99,6 @@ export interface HoldingRow {
   cost_basis_cents: number | null;
 }
 
-export interface NetWorthRow {
-  date: string;
-  assets_cents: number;
-  liabilities_cents: number;
-}
-
 export interface InsightRow {
   key: string;
   kind: InsightKind;
@@ -133,6 +128,7 @@ export const toAccount = (r: AccountRow): Account => ({
   subtype: r.subtype,
   balanceCents: r.balance_cents,
   updatedAt: r.updated_at,
+  ...(r.closed_on ? { closedOn: r.closed_on } : {}),
 });
 
 export const toCategory = (r: CategoryRow): Category => ({
@@ -154,6 +150,7 @@ export const toTransaction = (r: TransactionRow): Transaction => ({
   merchant: r.merchant,
   rawDescription: r.raw_description,
   categoryId: r.category_id,
+  ...(r.category_from_user === 1 ? { categoryFromUser: true } : {}),
   ...(r.provider_category ? { providerCategory: r.provider_category } : {}),
   notes: r.notes,
   pending: r.pending === 1,
@@ -198,12 +195,6 @@ export const toHolding = (r: HoldingRow): Holding => ({
   quantity: r.quantity,
   valueCents: r.value_cents,
   costBasisCents: r.cost_basis_cents,
-});
-
-export const toNetWorthPoint = (r: NetWorthRow): NetWorthPoint => ({
-  date: r.date,
-  assetsCents: r.assets_cents,
-  liabilitiesCents: r.liabilities_cents,
 });
 
 export const toInsight = (r: InsightRow): Insight => ({
