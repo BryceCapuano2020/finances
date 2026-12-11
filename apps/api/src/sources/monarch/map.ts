@@ -6,6 +6,7 @@ import type {
   Category,
   CategoryKind,
   Goal,
+  NetWorthPoint,
   RecurringStream,
   Rule,
   RuleCriteria,
@@ -249,3 +250,13 @@ export const mapRules = (raw: unknown): Rule[] =>
         },
       };
     });
+
+export const mapNetWorth = (raw: unknown): NetWorthPoint[] =>
+  findArray(raw, "snapshots")
+    .map(rec)
+    .filter((p) => str(p.date) !== "")
+    .map((p) => ({
+      date: str(p.date).slice(0, 10),
+      assetsCents: cents(p.assets_balance),
+      liabilitiesCents: cents(p.liabilities_balance),
+    }));

@@ -23,6 +23,7 @@ const recorder = () => {
     replaceGoals: record("goals"),
     replaceRules: record("rules"),
     replaceHoldings: record("holdings"),
+    replaceNetWorth: record("netWorth"),
   } as LedgerWriter;
   return { writer, calls };
 };
@@ -86,6 +87,7 @@ it("syncs every entity in FK order and reports counts", async () => {
     counts: {
       categories: 3,
       accounts: 7,
+      netWorth: 2,
       transactions: 3,
       budget: 2,
       recurring: 1,
@@ -96,6 +98,7 @@ it("syncs every entity in FK order and reports counts", async () => {
   expect(calls.map(([n]) => n)).toEqual([
     "categories",
     "accounts",
+    "netWorth",
     "transactions",
     "budget",
     "budget",
@@ -117,6 +120,13 @@ it("syncs every entity in FK order and reports counts", async () => {
     include_details: false,
     intent: "organizing_finances",
   });
+  expect(fake.toolCalls.find((c) => c.name === "GetNetWorthHistory")?.args).toEqual({
+    intent: "net_worth_tracking",
+    start_date: "2029-10-06",
+    end_date: "2030-11-10",
+    interval: "week",
+  });
+  expect(calls.find(([n]) => n === "netWorth")?.[1][0]).toBe("monarch");
   expect(fake.toolCalls.every((c) => typeof c.args.intent === "string")).toBe(true);
   expect(fake.toolCalls.find((c) => c.name === "GetBudget")?.args).toMatchObject({
     start_date: "2030-10-01",
