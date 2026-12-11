@@ -1,5 +1,53 @@
-import type { BaselineStore } from "@finances/core";
+import type { BaselineStore, PaperRun } from "@finances/core";
 
-export const d1Baseline = (_db: D1Database): BaselineStore => {
-  throw new Error("d1Baseline not implemented");
-};
+interface Row {
+  id: string;
+  run_at: string;
+  strategy: string;
+  model: string;
+  equity_cents: number;
+  benchmark_symbol: string;
+  benchmark_equity_cents: number;
+  llm_cost_cents: number;
+  proposals_json: string;
+}
+
+const toRun = (r: Row): PaperRun => ({
+  id: r.id,
+  runAt: r.run_at,
+  strategy: r.strategy,
+  model: r.model,
+  equityCents: r.equity_cents,
+  benchmarkSymbol: r.benchmark_symbol,
+  benchmarkEquityCents: r.benchmark_equity_cents,
+  llmCostCents: r.llm_cost_cents,
+  proposals: JSON.parse(r.proposals_json),
+});
+
+export const d1Baseline = (db: D1Database): BaselineStore => ({
+  async saveRun(run) {
+    await db
+      .prepare(
+        "INSERT OR REPLACE INTO paper_runs (id, run_at, strategy, model, equity_cents, benchmark_symbol, benchmark_equity_cents, llm_cost_cents, proposals_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      )
+      .bind(
+        run.id,
+        run.runAt,
+        run.strategy,
+        run.model,
+        run.equityCents,
+        run.benchmarkSymbol,
+        run.benchmarkEquityCents,
+        run.llmCostCents,
+        JSON.stringify(run.proposals),
+      )
+      .run();
+  },
+  async runs(limit) {
+    const { results } = await db
+      .prepare("SELECT * FROM paper_runs ORDER BY run_at DESC LIMIT ?")
+      .bind(limit)
+      .all<Row>();
+    return results.map(toRun);
+  },
+});
