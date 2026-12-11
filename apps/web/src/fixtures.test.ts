@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEMO_TODAY, demoSnapshot } from "./fixtures.ts";
+import { DEMO_TODAY, demoNetWorth, demoSnapshot } from "./fixtures.ts";
 import { budgetSections } from "./lib/budget.ts";
 import { cashFlow } from "./lib/cashflow.ts";
 import { netWorth, netWorthSeries } from "./lib/networth.ts";
@@ -18,7 +18,8 @@ describe("demo fixtures", () => {
     expect(budgetSections("2030-12", s.categories, s.budget, s.transactions).length).toBe(3);
     const flow = cashFlow(s.categories, s.transactions, "2030-12-01", "2030-12-31");
     expect(flow.incomeCents).toBeGreaterThan(0);
-    const series = netWorthSeries(s.accounts, s.transactions, DEMO_TODAY, 365);
+    const series = netWorthSeries(demoNetWorth(), s.accounts, DEMO_TODAY);
+    expect(series.length).toBe(366);
     expect(series.at(-1)?.cents).toBe(netWorth(s.accounts));
   });
 });

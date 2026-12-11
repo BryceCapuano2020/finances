@@ -14,7 +14,7 @@ import { latestRun, sleeveSeries } from "../lib/sleeve.ts";
 import { latestSyncAt } from "../lib/syncStatus.ts";
 
 export const Dashboard = () => {
-  const { snapshot, insights, runs, syncs, today, nowMs } = useData();
+  const { snapshot, insights, runs, syncs, netWorth: points, today, nowMs } = useData();
   const { accounts, categories, transactions, budget, recurring } = snapshot;
   const month = monthOf(today);
   const monthFlow = cashFlow(categories, transactions, `${month}-01`, `${month}-31`);
@@ -23,7 +23,7 @@ export const Dashboard = () => {
   const flexRows =
     budgetSections(month, categories, budget, transactions).find((s) => s.key === "flexible")
       ?.rows ?? [];
-  const series = netWorthSeries(accounts, transactions, today, 365);
+  const series = netWorthSeries(points, accounts, today);
   const sleeve = sleeveSeries(runs);
   const proposals = latestRun(runs)?.proposals ?? [];
   const due = upcoming(recurring, today, 30);
@@ -31,7 +31,7 @@ export const Dashboard = () => {
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
   const synced = latestSyncAt(syncs);
   const review = reviewCount(transactions);
-  const delta = changeOver(series, 30);
+  const delta = changeOver(series, today, 30);
 
   return (
     <>

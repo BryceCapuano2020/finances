@@ -1,4 +1,4 @@
-import type { Account, IsoDate, Transaction } from "@finances/core";
+import type { Account, IsoDate, NetWorthPoint } from "@finances/core";
 import { addDays } from "./dates.ts";
 
 export type Range = "1M" | "3M" | "1Y" | "ALL";
@@ -16,29 +16,20 @@ export const netWorth = (accounts: Account[]): number =>
   accounts.reduce((sum, a) => sum + a.balanceCents, 0);
 
 export const netWorthSeries = (
+  points: NetWorthPoint[],
   accounts: Account[],
-  transactions: Transaction[],
   today: IsoDate,
-  days: number,
-): SeriesPoint[] => {
-  const ids = new Set(accounts.map((a) => a.id));
-  const deltaByDate = new Map<IsoDate, number>();
-  for (const t of transactions) {
-    if (ids.has(t.accountId))
-      deltaByDate.set(t.date, (deltaByDate.get(t.date) ?? 0) + t.amountCents);
-  }
-  const points: SeriesPoint[] = [];
-  let cents = netWorth(accounts);
-  for (let i = 0; i <= days; i++) {
-    const date = addDays(today, -i);
-    points.push({ date, cents });
-    cents -= deltaByDate.get(date) ?? 0;
-  }
-  return points.reverse();
-};
+): SeriesPoint[] =>
+  points.length > 0
+    ? points.map((p) => ({ date: p.date, cents: p.assetsCents + p.liabilitiesCents }))
+    : [{ date: today, cents: netWorth(accounts) }];
 
-export const changeOver = (series: SeriesPoint[], days: number): number => {
-  const last = series.at(-1);
-  const first = series[Math.max(0, series.length - 1 - days)];
-  return last && first ? last.cents - first.cents : 0;
+export const lastDays = (series: SeriesPoint[], today: IsoDate, days: number): SeriesPoint[] =>
+  series.filter((p) => p.date >= addDays(today, -days));
+
+export const changeOver = (series: SeriesPoint[], today: IsoDate, days: number): number => {
+  const window = lastDays(series, today, days);
+  const first = window[0];
+  const last = window.at(-1);
+  return first && last ? last.cents - first.cents : 0;
 };

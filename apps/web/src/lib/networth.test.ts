@@ -1,6 +1,6 @@
-import type { Account, Transaction } from "@finances/core";
+import type { Account, NetWorthPoint } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { netWorth, netWorthSeries, rangeDays } from "./networth.ts";
+import { changeOver, lastDays, netWorth, netWorthSeries, rangeDays } from "./networth.ts";
 
 const acct = (id: string, balanceCents: number): Account => ({
   id,
@@ -13,17 +13,10 @@ const acct = (id: string, balanceCents: number): Account => ({
   balanceCents,
   updatedAt: "2030-12-10T00:00:00Z",
 });
-const tx = (date: string, amountCents: number, accountId = "a"): Transaction => ({
-  id: `${date}${amountCents}`,
-  accountId,
+const pt = (date: string, assetsCents: number, liabilitiesCents: number): NetWorthPoint => ({
   date,
-  amountCents,
-  merchant: "m",
-  rawDescription: "m",
-  categoryId: null,
-  notes: "",
-  pending: false,
-  reviewed: true,
+  assetsCents,
+  liabilitiesCents,
 });
 
 describe("netWorth", () => {
@@ -33,19 +26,41 @@ describe("netWorth", () => {
 });
 
 describe("netWorthSeries", () => {
-  const accounts = [acct("a", 10000)];
-  const txs = [tx("2030-12-10", -500), tx("2030-12-08", 2000), tx("2030-12-08", -100, "zzz")];
-  const series = netWorthSeries(accounts, txs, "2030-12-10", 3);
-  it("walks balances back through transactions", () => {
-    expect(series.map((p) => p.cents)).toEqual([8500, 10500, 10500, 10000]);
+  it("is assets minus liabilities per point", () => {
+    expect(
+      netWorthSeries(
+        [pt("2030-12-09", 1000, -300), pt("2030-12-10", 1200, -300)],
+        [],
+        "2030-12-10",
+      ),
+    ).toEqual([
+      { date: "2030-12-09", cents: 700 },
+      { date: "2030-12-10", cents: 900 },
+    ]);
   });
-  it("returns one point per day ending today", () => {
-    expect(series.map((p) => p.date)).toEqual([
-      "2030-12-07",
-      "2030-12-08",
-      "2030-12-09",
+  it("falls back to current balances as one point", () => {
+    expect(netWorthSeries([], [acct("a", 1000), acct("b", -400)], "2030-12-10")).toEqual([
+      { date: "2030-12-10", cents: 600 },
+    ]);
+  });
+});
+
+describe("lastDays and changeOver", () => {
+  const series = [
+    { date: "2030-11-01", cents: 100 },
+    { date: "2030-11-10", cents: 200 },
+    { date: "2030-12-10", cents: 500 },
+  ];
+  it("keeps points inside the window", () => {
+    expect(lastDays(series, "2030-12-10", 30).map((p) => p.date)).toEqual([
+      "2030-11-10",
       "2030-12-10",
     ]);
+  });
+  it("measures change across the window", () => {
+    expect(changeOver(series, "2030-12-10", 30)).toBe(300);
+    expect(changeOver([{ date: "2030-12-10", cents: 5 }], "2030-12-10", 30)).toBe(0);
+    expect(changeOver([], "2030-12-10", 30)).toBe(0);
   });
 });
 

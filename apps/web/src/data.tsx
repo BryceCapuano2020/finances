@@ -1,10 +1,11 @@
-import type { Insight, PaperRun, Snapshot } from "@finances/core";
+import type { Insight, NetWorthPoint, PaperRun, Snapshot } from "@finances/core";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { ApiError, getJson, patchJson, postJson } from "./api.ts";
 import {
   DEMO_TODAY,
   demoInsights,
   demoLlm,
+  demoNetWorth,
   demoRuns,
   demoSnapshot,
   demoSyncs,
@@ -20,6 +21,7 @@ export interface Data {
   runs: PaperRun[];
   syncs: SyncStatus;
   llm: LlmBudget | null;
+  netWorth: NetWorthPoint[];
   demo: boolean;
   today: string;
   nowMs: number;
@@ -29,7 +31,7 @@ export interface Data {
 
 type Loaded = Pick<
   Data,
-  "snapshot" | "insights" | "runs" | "syncs" | "llm" | "demo" | "today" | "nowMs"
+  "snapshot" | "insights" | "runs" | "syncs" | "llm" | "netWorth" | "demo" | "today" | "nowMs"
 >;
 
 const Context = createContext<Data | null>(null);
@@ -50,6 +52,7 @@ const demoLoaded = (): Loaded => ({
   runs: demoRuns(),
   syncs: demoSyncs(),
   llm: demoLlm(),
+  netWorth: demoNetWorth(),
   demo: true,
   today: DEMO_TODAY,
   nowMs: Date.parse(`${DEMO_TODAY}T08:00:00Z`),
@@ -62,13 +65,24 @@ const load = async (): Promise<Loaded> => {
     const snapshot = await getJson<Snapshot>(
       `/api/snapshot?from=${addDays(today, -365)}&to=${today}`,
     );
-    const [insights, runs, syncs, llm] = await Promise.all([
+    const [insights, runs, syncs, llm, netWorth] = await Promise.all([
       orEmpty(getJson<Insight[]>("/api/insights")),
       orEmpty(getJson<PaperRun[]>("/api/baseline/runs?limit=60")),
       getJson<SyncStatus>("/api/sync-status").catch(() => noSyncs),
       getJson<LlmBudget>("/api/llm/budget").catch(() => null),
+      orEmpty(getJson<NetWorthPoint[]>(`/api/net-worth?from=${addDays(today, -365)}&to=${today}`)),
     ]);
-    return { snapshot, insights, runs, syncs, llm, demo: false, today, nowMs: Date.now() };
+    return {
+      snapshot,
+      insights,
+      runs,
+      syncs,
+      llm,
+      netWorth,
+      demo: false,
+      today,
+      nowMs: Date.now(),
+    };
   } catch {
     return demoLoaded();
   }
