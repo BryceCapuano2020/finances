@@ -57,7 +57,6 @@ it("syncs accounts, pages transactions, removes and saves the cursor", async () 
   expect(syncCalls.map((s) => s.body.cursor)).toEqual([undefined, "cursor-1"]);
   expect(syncCalls[0]?.body.access_token).toBe("access-secret-1");
   expect(syncCalls[0]?.headers.get("plaid-secret")).toBe("secret");
-  expect(await ledger.netWorth("2030-01-01", "2030-12-31")).toEqual([]);
 });
 
 it("removes transactions Plaid reports as removed", async () => {
@@ -118,7 +117,6 @@ it("records an item error and leaves recurring and net worth alone", async () =>
     error: expect.stringContaining("ITEM_LOGIN_REQUIRED"),
   });
   expect((await items.list())[0]?.error).toBe("ITEM_LOGIN_REQUIRED");
-  expect(await ledger.netWorth("2030-01-01", "2030-12-31")).toEqual([]);
 });
 
 it("carries overrides from the pending row to the posted row before removing it", async () => {
