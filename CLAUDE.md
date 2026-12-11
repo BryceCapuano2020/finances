@@ -6,3 +6,4 @@
 - Money is integer cents.
 - Production deploys need the owner's yes each time. Preview uploads on pull requests are fine.
 - Branch protection is unavailable on this plan. Merge only through `scripts/merge-pr.sh`.
+- Workstreams own disjoint paths. See `docs/ownership.md`.
