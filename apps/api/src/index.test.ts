@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Env } from "./env.ts";
-import { buildApp } from "./index.ts";
+import { buildApp, sourcesFor } from "./index.ts";
 
 const env = { BASELINE_TOKEN: "t" } as Env;
 const app = buildApp(env);
@@ -14,4 +14,14 @@ it("reports health", async () => {
 it("refuses everything else until Access is configured", async () => {
   const res = await app.request("/api/accounts", {}, env);
   expect(res.status).toBe(503);
+});
+
+it("keeps Monarch off unless MONARCH_ENABLED is true", () => {
+  const names = (e: Partial<Env>) => sourcesFor({ ...env, ...e } as Env).map((s) => s.name);
+  const mounted = (e: Partial<Env>) =>
+    buildApp({ ...env, ...e } as Env).routes.some((r) => r.path.startsWith("/auth/monarch"));
+  expect(names({})).toEqual(["plaid", "snaptrade"]);
+  expect(mounted({})).toBe(false);
+  expect(names({ MONARCH_ENABLED: "true" })).toEqual(["plaid", "monarch", "snaptrade"]);
+  expect(mounted({ MONARCH_ENABLED: "true" })).toBe(true);
 });

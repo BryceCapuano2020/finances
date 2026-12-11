@@ -157,7 +157,7 @@ describe("GET /sync-status", () => {
   it("returns last sync per source", async () => {
     const { store, get } = await setup();
     const run = {
-      source: "monarch" as const,
+      source: "plaid" as const,
       startedAt: "s",
       finishedAt: "f",
       ok: true,
@@ -165,8 +165,8 @@ describe("GET /sync-status", () => {
     };
     await store.recordSync(run);
     const body = await (await get("/sync-status")).json();
-    expect(body).toEqual({ plaid: null, monarch: run, snaptrade: null });
-    expect(Object.keys(body as object)).toEqual(["plaid", "monarch", "snaptrade"]);
+    expect(body).toEqual({ plaid: run, snaptrade: null });
+    expect(Object.keys(body as object)).toEqual(["plaid", "snaptrade"]);
   });
 });
 
