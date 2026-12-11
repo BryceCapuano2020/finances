@@ -1,0 +1,77 @@
+import type { Context } from "hono";
+import { Hono } from "hono";
+import type { Env } from "../../env.ts";
+import { type PlaidConfig, type PlaidDeps, PlaidError, plaidConfig } from "./client.ts";
+import { plaidItems } from "./items.ts";
+import { runPlaidSync } from "./source.ts";
+
+type Ctx = Context<{ Bindings: Env }>;
+
+const handle =
+  (deps: PlaidDeps, run: (c: Ctx, config: PlaidConfig) => Promise<Response>) => async (c: Ctx) => {
+    const config = await plaidConfig(c.env, deps);
+    if (!config) return c.json({ error: "Plaid not configured" }, 503);
+    try {
+      return await run(c, config);
+    } catch (e) {
+      if (e instanceof PlaidError) return c.json({ error: e.code, message: e.message }, 502);
+      throw e;
+    }
+  };
+
+export const plaidRoutes = (deps: PlaidDeps = {}) =>
+  new Hono<{ Bindings: Env }>()
+    .post(
+      "/link-token",
+      handle(deps, async (c, { api }) => {
+        const res = await api<{ link_token: string }>("/link/token/create", {
+          client_name: "Finances",
+          language: "en",
+          country_codes: ["US"],
+          user: { client_user_id: "owner" },
+          products: ["transactions"],
+          optional_products: ["investments", "liabilities"],
+          transactions: { days_requested: 730 },
+          webhook: `${c.env.APP_ORIGIN}/webhooks/plaid`,
+        });
+        return c.json({ linkToken: res.link_token });
+      }),
+    )
+    .post(
+      "/exchange",
+      handle(deps, async (c, { api, vault }) => {
+        const body = await c.req.json<{ public_token?: string; institution_name?: string }>();
+        if (!body.public_token) return c.json({ error: "public_token is required" }, 400);
+        const res = await api<{ access_token: string; item_id: string }>(
+          "/item/public_token/exchange",
+          { public_token: body.public_token },
+        );
+        const now = (deps.now ?? (() => new Date()))().toISOString();
+        await plaidItems(c.env.DB, vault).add(
+          res.item_id,
+          body.institution_name || "Unknown institution",
+          res.access_token,
+          now,
+        );
+        c.executionCtx.waitUntil(runPlaidSync(c.env, deps));
+        return c.json({ itemId: res.item_id });
+      }),
+    )
+    .get(
+      "/items",
+      handle(deps, async (c, { vault }) =>
+        c.json({ items: await plaidItems(c.env.DB, vault).list() }),
+      ),
+    )
+    .delete(
+      "/items/:id",
+      handle(deps, async (c, { api, vault }) => {
+        const items = plaidItems(c.env.DB, vault);
+        const itemId = c.req.param("id") ?? "";
+        const accessToken = await items.accessToken(itemId);
+        if (!accessToken) return c.json({ error: "Unknown item" }, 404);
+        await api("/item/remove", { access_token: accessToken });
+        await items.remove(itemId);
+        return c.json({ ok: true });
+      }),
+    );
