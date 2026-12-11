@@ -91,3 +91,46 @@ it("answers 503 when unconfigured and 502 with the Plaid code on failure", async
   const bare = await routes.request("/link-token", { method: "POST" }, { DB: env.DB } as never);
   expect(bare.status).toBe(503);
 });
+
+it("creates an update mode link token for an existing item", async () => {
+  const { fake, routes, env, exec } = setup();
+  const { path, init } = post("/exchange", { public_token: "p", institution_name: "Test Bank" });
+  await routes.request(path, init, env, exec.ctx);
+  await exec.done();
+  const req = post("/link-token", { itemId: "item-1" });
+  const res = await routes.request(req.path, req.init, env);
+  expect(await res.json()).toEqual({ linkToken: "link-sandbox-1" });
+  const body = fake.seen.filter((s) => s.path === "/link/token/create").at(-1)?.body;
+  expect(body).toMatchObject({
+    access_token: "access-secret-1",
+    user: { client_user_id: "owner" },
+    webhook: "https://api.example.test/webhooks/plaid",
+  });
+  expect(body).not.toHaveProperty("products");
+  expect(body).not.toHaveProperty("optional_products");
+});
+
+it("404s update mode for an unknown item", async () => {
+  const { routes, env } = setup();
+  const req = post("/link-token", { itemId: "nope" });
+  expect((await routes.request(req.path, req.init, env)).status).toBe(404);
+});
+
+it("clears the item error and syncs when repaired", async () => {
+  const { db, fake, routes, env, exec } = setup();
+  const first = post("/exchange", { public_token: "p", institution_name: "Test Bank" });
+  await routes.request(first.path, first.init, env, exec.ctx);
+  await exec.done();
+  await db.prepare("UPDATE plaid_items SET error = 'ITEM_LOGIN_REQUIRED'").run();
+  fake.seen.length = 0;
+  const again = executionCtx();
+  const res = await routes.request("/items/item-1/repaired", { method: "POST" }, env, again.ctx);
+  expect(await res.json()).toEqual({ ok: true });
+  await again.done();
+  expect(fake.seen.some((s) => s.path === "/accounts/get")).toBe(true);
+  const row = await db.prepare("SELECT error FROM plaid_items").first<{ error: string | null }>();
+  expect(row?.error).toBeNull();
+  expect(
+    (await routes.request("/items/nope/repaired", { method: "POST" }, env, again.ctx)).status,
+  ).toBe(404);
+});

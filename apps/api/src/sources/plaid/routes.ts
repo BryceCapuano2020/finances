@@ -23,16 +23,25 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
   new Hono<{ Bindings: Env }>()
     .post(
       "/link-token",
-      handle(deps, async (c, { api }) => {
+      handle(deps, async (c, { api, vault }) => {
+        const { itemId } = await c.req
+          .json<{ itemId?: string }>()
+          .catch((): { itemId?: string } => ({}));
+        const accessToken = itemId ? await plaidItems(c.env.DB, vault).accessToken(itemId) : null;
+        if (itemId && !accessToken) return c.json({ error: "Unknown item" }, 404);
         const res = await api<{ link_token: string }>("/link/token/create", {
           client_name: "Finances",
           language: "en",
           country_codes: ["US"],
           user: { client_user_id: "owner" },
-          products: ["transactions"],
-          optional_products: ["investments", "liabilities"],
-          transactions: { days_requested: 730 },
           webhook: `${c.env.APP_ORIGIN}/webhooks/plaid`,
+          ...(accessToken
+            ? { access_token: accessToken }
+            : {
+                products: ["transactions"],
+                optional_products: ["investments", "liabilities"],
+                transactions: { days_requested: 730 },
+              }),
         });
         return c.json({ linkToken: res.link_token });
       }),
@@ -72,6 +81,18 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
         if (!accessToken) return c.json({ error: "Unknown item" }, 404);
         await api("/item/remove", { access_token: accessToken });
         await items.remove(itemId);
+        return c.json({ ok: true });
+      }),
+    )
+    .post(
+      "/items/:id/repaired",
+      handle(deps, async (c, { vault }) => {
+        const items = plaidItems(c.env.DB, vault);
+        const itemId = c.req.param("id") ?? "";
+        if (!(await items.accessToken(itemId))) return c.json({ error: "Unknown item" }, 404);
+        const now = (deps.now ?? (() => new Date()))().toISOString();
+        await items.setError(itemId, null, now);
+        c.executionCtx.waitUntil(runPlaidSync(c.env, deps));
         return c.json({ ok: true });
       }),
     );
