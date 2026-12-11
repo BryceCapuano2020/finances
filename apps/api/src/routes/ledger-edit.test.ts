@@ -1,0 +1,177 @@
+import { describe, expect, it } from "vitest";
+import { makeCategory, makeGoal, makeRule } from "../../test/builders.ts";
+import { testD1 } from "../../test/d1.ts";
+import { d1Ledger } from "../db/ledger.ts";
+import { ledgerRoutes } from "./ledger.ts";
+
+const setup = async () => {
+  let n = 0;
+  const store = d1Ledger(testD1(), undefined, () => `id${++n}`);
+  await store.upsertCategories([makeCategory()]);
+  const app = ledgerRoutes(() => store);
+  const send = async (method: string, path: string, body?: unknown) => {
+    const res = await app.request(path, {
+      method,
+      headers: { "content-type": "application/json" },
+      body: body === undefined ? null : JSON.stringify(body),
+    });
+    return { status: res.status, body: await res.json().catch(() => null) };
+  };
+  return { store, send };
+};
+
+describe("budget", () => {
+  it("puts and deletes a line", async () => {
+    const { send } = await setup();
+    const put = await send("PUT", "/budget/2026-01/c1", { plannedCents: 40_000 });
+    expect(put).toEqual({
+      status: 200,
+      body: { month: "2026-01", categoryId: "c1", plannedCents: 40_000, rolloverCents: 0 },
+    });
+    expect((await send("DELETE", "/budget/2026-01/c1")).status).toBe(200);
+    expect((await send("DELETE", "/budget/2026-01/c1")).status).toBe(404);
+  });
+
+  it("returns 404 for an unknown category", async () => {
+    const { send } = await setup();
+    expect((await send("PUT", "/budget/2026-01/nope", { plannedCents: 1 })).status).toBe(404);
+  });
+
+  it.each([
+    ["/budget/2026-13/c1", { plannedCents: 1 }],
+    ["/budget/2026-1/c1", { plannedCents: 1 }],
+    ["/budget/2026-01/c1", { plannedCents: 1.5 }],
+    ["/budget/2026-01/c1", { plannedCents: -1 }],
+    ["/budget/2026-01/c1", { plannedCents: "5" }],
+    ["/budget/2026-01/c1", {}],
+  ])("rejects %s %j with 400", async (path, body) => {
+    const { send } = await setup();
+    expect((await send("PUT", path, body)).status).toBe(400);
+  });
+});
+
+describe("categories", () => {
+  it("creates with defaults and patches", async () => {
+    const { send } = await setup();
+    const created = await send("POST", "/categories", {
+      name: "Pets",
+      group: "Home",
+      kind: "expense",
+    });
+    expect(created).toEqual({
+      status: 201,
+      body: {
+        id: "manual:id1",
+        name: "Pets",
+        group: "Home",
+        kind: "expense",
+        variability: null,
+        rollover: false,
+        emoji: "",
+        disabled: false,
+      },
+    });
+    const patched = await send("PATCH", "/categories/manual:id1", {
+      disabled: true,
+      variability: "fixed",
+    });
+    expect(patched.body).toMatchObject({ id: "manual:id1", disabled: true, variability: "fixed" });
+  });
+
+  it("returns 404 for an unknown id", async () => {
+    const { send } = await setup();
+    expect((await send("PATCH", "/categories/nope", { name: "x" })).status).toBe(404);
+  });
+
+  it.each([
+    ["POST", "/categories", { name: "x" }],
+    ["POST", "/categories", { name: "x", group: "g", kind: "bogus" }],
+    ["POST", "/categories", { name: "x", group: "g", kind: "income", extra: 1 }],
+    ["PATCH", "/categories/c1", {}],
+    ["PATCH", "/categories/c1", { rollover: "yes" }],
+    ["PATCH", "/categories/c1", { variability: "sometimes" }],
+    ["PATCH", "/categories/c1", { id: "other" }],
+  ])("rejects %s %s %j with 400", async (method, path, body) => {
+    const { send } = await setup();
+    expect((await send(method, path, body)).status).toBe(400);
+  });
+});
+
+describe("goals", () => {
+  it("creates, patches and deletes", async () => {
+    const { send } = await setup();
+    const { id: _id, ...goal } = makeGoal();
+    const created = await send("POST", "/goals", {
+      name: goal.name,
+      targetCents: goal.targetCents,
+    });
+    expect(created).toEqual({
+      status: 201,
+      body: {
+        id: "manual:id1",
+        name: "Trip",
+        targetCents: 100_000,
+        currentCents: 0,
+        monthlyPlannedCents: 0,
+      },
+    });
+    expect((await send("PATCH", "/goals/manual:id1", { currentCents: 500 })).body).toMatchObject({
+      currentCents: 500,
+    });
+    expect((await send("DELETE", "/goals/manual:id1")).status).toBe(200);
+    expect((await send("DELETE", "/goals/manual:id1")).status).toBe(404);
+    expect((await send("PATCH", "/goals/nope", { name: "x" })).status).toBe(404);
+  });
+
+  it.each([
+    ["POST", "/goals", { name: "x" }],
+    ["POST", "/goals", { name: "x", targetCents: 1.5 }],
+    ["POST", "/goals", { name: "", targetCents: 1 }],
+    ["PATCH", "/goals/g1", {}],
+    ["PATCH", "/goals/g1", { targetCents: -1 }],
+  ])("rejects %s %s %j with 400", async (method, path, body) => {
+    const { send } = await setup();
+    expect((await send(method, path, body)).status).toBe(400);
+  });
+});
+
+describe("rules", () => {
+  const { id: _id, ...rule } = makeRule();
+
+  it("creates, lists, patches and deletes", async () => {
+    const { send } = await setup();
+    expect(await send("POST", "/rules", rule)).toEqual({
+      status: 201,
+      body: { ...rule, id: "manual:id1" },
+    });
+    expect((await send("GET", "/rules")).body).toEqual([{ ...rule, id: "manual:id1" }]);
+    const patched = await send("PATCH", "/rules/manual:id1", { actions: { setMerchant: "X" } });
+    expect(patched.body).toEqual({ ...rule, id: "manual:id1", actions: { setMerchant: "X" } });
+    expect((await send("DELETE", "/rules/manual:id1")).status).toBe(200);
+    expect((await send("DELETE", "/rules/manual:id1")).status).toBe(404);
+    expect((await send("PATCH", "/rules/nope", { criteria: {} })).status).toBe(404);
+  });
+
+  it("reorders", async () => {
+    const { send } = await setup();
+    await send("POST", "/rules", rule);
+    await send("POST", "/rules", rule);
+    const res = await send("PUT", "/rules/order", { ids: ["manual:id2", "manual:id1"] });
+    expect(res.status).toBe(200);
+    expect((res.body as { id: string }[]).map((r) => r.id)).toEqual(["manual:id2", "manual:id1"]);
+    expect((await send("PUT", "/rules/order", { ids: ["manual:id1"] })).status).toBe(400);
+    expect((await send("PUT", "/rules/order", { ids: "x" })).status).toBe(400);
+  });
+
+  it.each([
+    ["POST", "/rules", { actions: {} }],
+    ["POST", "/rules", { criteria: {}, actions: { addTags: [1] } }],
+    ["POST", "/rules", { criteria: { merchant: { op: "like", value: "x" } }, actions: {} }],
+    ["POST", "/rules", { criteria: { unknown: 1 }, actions: {} }],
+    ["POST", "/rules", { criteria: { amount: { op: "gt" } }, actions: {} }],
+    ["PATCH", "/rules/x", {}],
+  ])("rejects %s %s %j with 400", async (method, path, body) => {
+    const { send } = await setup();
+    expect((await send(method, path, body)).status).toBe(400);
+  });
+});

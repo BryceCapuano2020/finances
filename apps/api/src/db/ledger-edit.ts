@@ -1,0 +1,199 @@
+import type { BudgetLine, Category, Goal, IsoMonth, Rule } from "@finances/core";
+import {
+  type BudgetLineRow,
+  type CategoryRow,
+  flag,
+  type GoalRow,
+  type RuleRow,
+  toBudgetLine,
+  toCategory,
+  toGoal,
+  toRule,
+} from "./ledger-rows.ts";
+
+export interface LedgerEdits {
+  setBudgetLine(
+    month: IsoMonth,
+    categoryId: string,
+    plannedCents: number,
+  ): Promise<BudgetLine | null>;
+  deleteBudgetLine(month: IsoMonth, categoryId: string): Promise<boolean>;
+  createCategory(input: Omit<Category, "id">): Promise<Category>;
+  updateCategory(id: string, patch: Partial<Omit<Category, "id">>): Promise<Category | null>;
+  createGoal(input: Omit<Goal, "id">): Promise<Goal>;
+  updateGoal(id: string, patch: Partial<Omit<Goal, "id">>): Promise<Goal | null>;
+  deleteGoal(id: string): Promise<boolean>;
+  createRule(input: Omit<Rule, "id">): Promise<Rule>;
+  updateRule(id: string, patch: Partial<Omit<Rule, "id">>): Promise<Rule | null>;
+  deleteRule(id: string): Promise<boolean>;
+  reorderRules(ids: string[]): Promise<boolean>;
+}
+
+export const ledgerEdits = (db: D1Database, newId: () => string): LedgerEdits => {
+  const run = (sql: string, ...params: unknown[]) =>
+    db
+      .prepare(sql)
+      .bind(...params)
+      .run();
+  const first = <Row>(sql: string, ...params: unknown[]) =>
+    db
+      .prepare(sql)
+      .bind(...params)
+      .first<Row>();
+  const removed = async (sql: string, id: string) => (await run(sql, id)).meta.changes > 0;
+  const manualId = () => `manual:${newId()}`;
+
+  const categoryById = async (id: string) => {
+    const row = await first<CategoryRow>("SELECT * FROM categories WHERE id = ?", id);
+    return row && toCategory(row);
+  };
+  const goalById = async (id: string) => {
+    const row = await first<GoalRow>("SELECT * FROM goals WHERE id = ?", id);
+    return row && toGoal(row);
+  };
+  const ruleById = async (id: string) => {
+    const row = await first<RuleRow>("SELECT * FROM rules WHERE id = ?", id);
+    return row && toRule(row);
+  };
+
+  const insertRule = (id: string, rule: Omit<Rule, "id">) =>
+    run(
+      `INSERT INTO rules (id, source, criteria_json, actions_json, position)
+       VALUES (?, 'manual', ?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM rules))`,
+      id,
+      JSON.stringify(rule.criteria),
+      JSON.stringify(rule.actions),
+    );
+
+  return {
+    async setBudgetLine(month, categoryId, plannedCents) {
+      const r = await run(
+        `INSERT INTO budget_lines (month, category_id, planned_cents, rollover_cents)
+         SELECT ?, id, ?, 0 FROM categories WHERE id = ?
+         ON CONFLICT(month, category_id) DO UPDATE SET planned_cents = excluded.planned_cents`,
+        month,
+        plannedCents,
+        categoryId,
+      );
+      if (r.meta.changes === 0) return null;
+      const row = await first<BudgetLineRow>(
+        "SELECT * FROM budget_lines WHERE month = ? AND category_id = ?",
+        month,
+        categoryId,
+      );
+      return row && toBudgetLine(row);
+    },
+
+    async deleteBudgetLine(month, categoryId) {
+      const r = await run(
+        "DELETE FROM budget_lines WHERE month = ? AND category_id = ?",
+        month,
+        categoryId,
+      );
+      return r.meta.changes > 0;
+    },
+
+    async createCategory(input) {
+      const category = { ...input, id: manualId() };
+      await run(
+        `INSERT INTO categories (id, name, grp, kind, variability, rollover, emoji, disabled)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        category.id,
+        category.name,
+        category.group,
+        category.kind,
+        category.variability,
+        flag(category.rollover),
+        category.emoji,
+        flag(category.disabled),
+      );
+      return category;
+    },
+
+    async updateCategory(id, patch) {
+      const current = await categoryById(id);
+      if (!current) return null;
+      const next = { ...current, ...patch };
+      await run(
+        `UPDATE categories SET name = ?, grp = ?, kind = ?, variability = ?, rollover = ?, emoji = ?, disabled = ?
+         WHERE id = ?`,
+        next.name,
+        next.group,
+        next.kind,
+        next.variability,
+        flag(next.rollover),
+        next.emoji,
+        flag(next.disabled),
+        id,
+      );
+      return next;
+    },
+
+    async createGoal(input) {
+      const goal = { ...input, id: manualId() };
+      await run(
+        `INSERT INTO goals (id, source, name, target_cents, current_cents, monthly_planned_cents)
+         VALUES (?, 'manual', ?, ?, ?, ?)`,
+        goal.id,
+        goal.name,
+        goal.targetCents,
+        goal.currentCents,
+        goal.monthlyPlannedCents,
+      );
+      return goal;
+    },
+
+    async updateGoal(id, patch) {
+      const current = await goalById(id);
+      if (!current) return null;
+      const next = { ...current, ...patch };
+      await run(
+        "UPDATE goals SET name = ?, target_cents = ?, current_cents = ?, monthly_planned_cents = ? WHERE id = ?",
+        next.name,
+        next.targetCents,
+        next.currentCents,
+        next.monthlyPlannedCents,
+        id,
+      );
+      return next;
+    },
+
+    deleteGoal: (id) => removed("DELETE FROM goals WHERE id = ?", id),
+
+    async createRule(input) {
+      const rule = { ...input, id: manualId() };
+      await insertRule(rule.id, input);
+      return rule;
+    },
+
+    async updateRule(id, patch) {
+      const current = await ruleById(id);
+      if (!current) return null;
+      const next = { ...current, ...patch };
+      await run(
+        "UPDATE rules SET criteria_json = ?, actions_json = ? WHERE id = ?",
+        JSON.stringify(next.criteria),
+        JSON.stringify(next.actions),
+        id,
+      );
+      return next;
+    },
+
+    deleteRule: (id) => removed("DELETE FROM rules WHERE id = ?", id),
+
+    async reorderRules(ids) {
+      const existing = (await db.prepare("SELECT id FROM rules").all<{ id: string }>()).results;
+      const sameSet =
+        new Set(ids).size === ids.length &&
+        ids.length === existing.length &&
+        existing.every((r) => ids.includes(r.id));
+      if (!sameSet) return false;
+      await db.batch(
+        ids.map((id, position) =>
+          db.prepare("UPDATE rules SET position = ? WHERE id = ?").bind(position, id),
+        ),
+      );
+      return true;
+    },
+  };
+};

@@ -179,12 +179,12 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
         "rules",
         "source",
         source,
-        rules.map((r) =>
+        rules.map((r, position) =>
           db
             .prepare(
-              "INSERT INTO rules (id, source, criteria_json, actions_json) VALUES (?, ?, ?, ?)",
+              "INSERT INTO rules (id, source, criteria_json, actions_json, position) VALUES (?, ?, ?, ?, ?)",
             )
-            .bind(r.id, source, JSON.stringify(r.criteria), JSON.stringify(r.actions)),
+            .bind(r.id, source, JSON.stringify(r.criteria), JSON.stringify(r.actions), position),
         ),
       );
     },
