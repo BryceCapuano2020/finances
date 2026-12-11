@@ -27,6 +27,7 @@ import {
 const transactionSelect = `
   SELECT t.id, t.account_id, t.date, t.amount_cents, t.merchant, t.raw_description,
     COALESCE(o.category_id, t.category_id) AS category_id,
+    t.provider_category,
     COALESCE(o.notes, t.notes) AS notes,
     t.pending,
     COALESCE(o.reviewed, t.reviewed) AS reviewed

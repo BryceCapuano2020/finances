@@ -1,3 +1,4 @@
+export * from "./budget/index.ts";
 export * from "./categorize/index.ts";
 export * from "./dates.ts";
 export * from "./domain.ts";

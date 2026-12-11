@@ -23,6 +23,7 @@ export interface LedgerWriter {
   upsertAccounts(accounts: Account[]): Promise<void>;
   upsertCategories(categories: Category[]): Promise<void>;
   upsertTransactions(transactions: Transaction[]): Promise<void>;
+  removeTransactions(ids: string[]): Promise<void>;
   replaceBudget(month: IsoMonth, lines: BudgetLine[]): Promise<void>;
   replaceRecurring(source: SourceName, streams: RecurringStream[]): Promise<void>;
   replaceGoals(source: SourceName, goals: Goal[]): Promise<void>;
