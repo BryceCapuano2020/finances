@@ -1,0 +1,93 @@
+import { expect, it } from "vitest";
+import { testD1 } from "../../../test/d1.ts";
+import { executionCtx, fakePlaid, plaidEnv, plaidError } from "../../../test/plaid/fake.ts";
+import { plaidRoutes } from "./routes.ts";
+
+const setup = (overrides = {}) => {
+  const db = testD1();
+  const fake = fakePlaid(overrides);
+  const routes = plaidRoutes({ fetch: fake.fetchFn, now: () => new Date("2030-11-10T12:00:00Z") });
+  return { db, fake, routes, env: plaidEnv(db), exec: executionCtx() };
+};
+
+const post = (path: string, body: unknown) => ({
+  path,
+  init: {
+    method: "POST",
+    body: JSON.stringify(body),
+    headers: { "content-type": "application/json" },
+  },
+});
+
+it("creates a link token with the products and webhook", async () => {
+  const { fake, routes, env } = setup();
+  const res = await routes.request("/link-token", { method: "POST" }, env);
+  expect(await res.json()).toEqual({ linkToken: "link-sandbox-1" });
+  expect(fake.seen[0]?.body).toMatchObject({
+    products: ["transactions"],
+    optional_products: ["investments", "liabilities"],
+    webhook: "https://api.example.test/webhooks/plaid",
+    user: { client_user_id: "owner" },
+  });
+});
+
+it("exchanges a public token, encrypts the token and starts a sync", async () => {
+  const { db, fake, routes, env, exec } = setup();
+  const { path, init } = post("/exchange", {
+    public_token: "public-1",
+    institution_name: "Test Bank",
+  });
+  const res = await routes.request(path, init, env, exec.ctx);
+  expect(await res.json()).toEqual({ itemId: "item-1" });
+  await exec.done();
+  const row = await db.prepare("SELECT * FROM plaid_items").first<Record<string, string>>();
+  expect(row?.access_token_enc).toBeTruthy();
+  expect(JSON.stringify(row)).not.toContain("access-secret-1");
+  expect(fake.seen.some((s) => s.path === "/transactions/sync")).toBe(true);
+});
+
+it("rejects an exchange without a public token", async () => {
+  const { routes, env, exec } = setup();
+  const { path, init } = post("/exchange", {});
+  expect((await routes.request(path, init, env, exec.ctx)).status).toBe(400);
+});
+
+it("lists items without tokens and shows errors", async () => {
+  const { db, routes, env, exec } = setup();
+  const { path, init } = post("/exchange", { public_token: "p", institution_name: "Test Bank" });
+  await routes.request(path, init, env, exec.ctx);
+  await exec.done();
+  await db.prepare("UPDATE plaid_items SET error = 'ITEM_LOGIN_REQUIRED'").run();
+  const text = await (await routes.request("/items", {}, env)).text();
+  expect(JSON.parse(text).items).toEqual([
+    {
+      itemId: "item-1",
+      institutionName: "Test Bank",
+      error: "ITEM_LOGIN_REQUIRED",
+      createdAt: expect.any(String),
+    },
+  ]);
+  expect(text).not.toContain("access");
+});
+
+it("removes an item at Plaid and deletes the row", async () => {
+  const { db, fake, routes, env, exec } = setup();
+  const { path, init } = post("/exchange", { public_token: "p", institution_name: "Test Bank" });
+  await routes.request(path, init, env, exec.ctx);
+  await exec.done();
+  expect((await routes.request("/items/item-1", { method: "DELETE" }, env)).status).toBe(200);
+  expect(fake.seen.find((s) => s.path === "/item/remove")?.body.access_token).toBe(
+    "access-secret-1",
+  );
+  expect(await db.prepare("SELECT 1 FROM plaid_items").first()).toBeNull();
+  expect((await routes.request("/items/nope", { method: "DELETE" }, env)).status).toBe(404);
+});
+
+it("answers 503 when unconfigured and 502 with the Plaid code on failure", async () => {
+  const { routes, env } = setup({ "/link/token/create": plaidError("INVALID_API_KEYS", 401) });
+  const res = await routes.request("/link-token", { method: "POST" }, env);
+  expect(res.status).toBe(502);
+  expect(await res.json()).toMatchObject({ error: "INVALID_API_KEYS" });
+  const bare = await routes.request("/link-token", { method: "POST" }, { DB: env.DB } as never);
+  expect(bare.status).toBe(503);
+});
