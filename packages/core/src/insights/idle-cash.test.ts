@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import { idleCash, REFERENCE_APY } from "./idle-cash.ts";
+import { account, category, emptySnapshot, tx, withSnapshot } from "./testkit.ts";
+
+const spending = (cents: number) => [
+  tx({ id: "s1", date: "2026-10-20", amountCents: -cents }),
+  tx({ id: "s2", date: "2026-11-20", amountCents: -cents }),
+  tx({ id: "s3", date: "2026-12-10", amountCents: -cents }),
+];
+
+const snapshotWith = (balance: number, outflow: number) =>
+  withSnapshot({
+    accounts: [account({ id: "chk", balanceCents: balance })],
+    transactions: spending(outflow),
+  });
+
+describe("idleCash", () => {
+  it("returns nothing for an empty snapshot", () => {
+    expect(idleCash(emptySnapshot())).toEqual([]);
+  });
+
+  it("exports the reference yield", () => {
+    expect(REFERENCE_APY).toBe(0.04);
+  });
+
+  it("flags cash above twice the average monthly outflow", () => {
+    const [insight] = idleCash(snapshotWith(3000000, 300000));
+    expect(insight?.key).toBe("cash_savings:idle_cash:2026-12");
+    expect(insight?.kind).toBe("cash_savings");
+    expect(insight?.title).toContain("$24,000");
+    expect(insight?.subjectIds).toEqual(["chk"]);
+    expect(insight?.figures).toEqual([
+      { label: "Cash", cents: 3000000 },
+      { label: "Buffer", cents: 600000 },
+      { label: "Idle", cents: 2400000 },
+      { label: "Missed per month", cents: 8000 },
+    ]);
+  });
+
+  it("does not flag cash exactly at the buffer", () => {
+    expect(idleCash(snapshotWith(600000, 300000))).toEqual([]);
+  });
+
+  it("flags cash one cent above the buffer", () => {
+    expect(idleCash(snapshotWith(600001, 300000))).toHaveLength(1);
+  });
+
+  it("ranks by missed yield", () => {
+    expect(idleCash(snapshotWith(5000000, 300000))[0]?.severity).toBe("act");
+    expect(idleCash(snapshotWith(900000, 300000))[0]?.severity).toBe("warn");
+    expect(idleCash(snapshotWith(700000, 300000))[0]?.severity).toBe("info");
+  });
+
+  it("ignores transactions older than 90 days", () => {
+    const snapshot = snapshotWith(700000, 300000);
+    snapshot.transactions.push(tx({ id: "old", date: "2026-09-15", amountCents: -9000000 }));
+    expect(idleCash(snapshot)).toHaveLength(1);
+  });
+
+  it("ignores transfers and inflows when measuring outflow", () => {
+    const snapshot = snapshotWith(700000, 300000);
+    snapshot.categories = [category({ id: "xfer", kind: "transfer" })];
+    snapshot.transactions.push(
+      tx({ id: "t1", date: "2026-12-01", amountCents: -9000000, categoryId: "xfer" }),
+      tx({ id: "t2", date: "2026-12-02", amountCents: 9000000 }),
+    );
+    expect(idleCash(snapshot)).toHaveLength(1);
+  });
+
+  it("only counts cash accounts", () => {
+    const snapshot = snapshotWith(3000000, 300000);
+    snapshot.accounts = [account({ id: "inv", type: "investment", balanceCents: 3000000 })];
+    expect(idleCash(snapshot)).toEqual([]);
+  });
+});
