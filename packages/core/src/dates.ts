@@ -1,0 +1,22 @@
+import type { IsoDate, IsoMonth } from "./domain.ts";
+
+const DAY_MS = 86_400_000;
+
+const toMs = (date: IsoDate): number => Date.parse(`${date.slice(0, 10)}T00:00:00Z`);
+const fromMs = (ms: number): IsoDate => new Date(ms).toISOString().slice(0, 10);
+
+export const todayIso = (now: Date = new Date()): IsoDate => now.toISOString().slice(0, 10);
+
+export const monthOf = (date: IsoDate): IsoMonth => date.slice(0, 7);
+
+export const addDays = (date: IsoDate, days: number): IsoDate => fromMs(toMs(date) + days * DAY_MS);
+
+export const daysBetween = (from: IsoDate, to: IsoDate): number =>
+  Math.round((toMs(to) - toMs(from)) / DAY_MS);
+
+export const addMonths = (month: IsoMonth, count: number): IsoMonth => {
+  const index = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1 + count;
+  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
+};
+
+export const monthEnd = (month: IsoMonth): IsoDate => addDays(`${addMonths(month, 1)}-01`, -1);

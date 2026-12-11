@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.19"
+    "node": ">=24"
   },
   "workspaces": [
     "packages/*",
@@ -17,7 +17,8 @@
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build -w @finances/web && npm run build -w @finances/api",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
-    "deploy": "npm run build -w @finances/web && npm run deploy -w @finances/api"
+    "deploy": "npm run build -w @finances/web && npm run deploy -w @finances/api",
+    "check:baseline": "cd baseline && uv run ruff check && uv run pytest -q"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

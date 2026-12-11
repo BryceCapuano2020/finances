@@ -1,0 +1,15 @@
+import type { IsoDate } from "@finances/core";
+
+export const isoDate = (value: string | undefined): IsoDate | null => {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value) ? value : null;
+};
+
+export const boundedInt =
+  ({ min, max, fallback }: { min: number; max: number; fallback: number }) =>
+  (value: string | undefined): number | null => {
+    if (value === undefined) return fallback;
+    const n = Number(value);
+    return Number.isInteger(n) && n >= min && n <= max ? n : null;
+  };
