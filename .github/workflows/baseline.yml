@@ -52,9 +52,11 @@ jobs:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
           BASELINE_TOKEN: ${{ secrets.BASELINE_TOKEN }}
           API_URL: ${{ secrets.API_URL }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
           missing=""
-          for name in ALPACA_API_KEY_ID ALPACA_API_SECRET_KEY ANTHROPIC_API_KEY SEC_USER_AGENT BASELINE_TOKEN API_URL; do
+          for name in ALPACA_API_KEY_ID ALPACA_API_SECRET_KEY ANTHROPIC_API_KEY SEC_USER_AGENT BASELINE_TOKEN API_URL CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET; do
             [ -n "${!name}" ] || missing="$missing $name"
           done
           if [ -n "$missing" ]; then
@@ -92,6 +94,8 @@ jobs:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
           BASELINE_TOKEN: ${{ secrets.BASELINE_TOKEN }}
           API_URL: ${{ secrets.API_URL }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
           STATE_PATH: ${{ runner.temp }}/state/state.json
         run: |
           uv sync --frozen --no-dev

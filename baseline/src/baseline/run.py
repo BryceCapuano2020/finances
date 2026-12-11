@@ -12,7 +12,7 @@ from baseline.alpaca import PAPER_URL, AlpacaPaper
 from baseline.benchmark import benchmark_equity_cents, ensure_state
 from baseline.cost import BudgetExceeded, ensure_within, estimate_usd
 from baseline.guardrails import plan_orders, target_cents
-from baseline.payload import BENCHMARK, build_run, post_run, remaining_cents
+from baseline.payload import BENCHMARK, api_headers, build_run, post_run, remaining_cents
 
 ROOT = Path(__file__).resolve().parents[2]
 MANDATE = ROOT / "mandate.yaml"
@@ -98,15 +98,15 @@ def main() -> None:
     env = os.environ
     settings = load_settings(env)
     os.environ["HEDGE_FUND_LLM_MODEL"] = settings.model
-    api_url, token = env["API_URL"], env["BASELINE_TOKEN"]
+    api_url, headers = env["API_URL"], api_headers(env)
     session = requests.Session()
     run = execute(
         settings,
         build_broker(env),
         make_decider(MANDATE, build_data(env)),
-        lambda r: post_run(api_url, token, r, session),
+        lambda r: post_run(api_url, headers, r, session),
         datetime.now(UTC).isoformat(timespec="seconds"),
-        lambda: remaining_cents(api_url, token, session),
+        lambda: remaining_cents(api_url, headers, session),
     )
     print(
         f"{run['id']}: {len(run['proposals'])} orders, {run['model']} {run['llmCostCents']} cents"

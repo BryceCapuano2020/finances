@@ -1,6 +1,23 @@
 from baseline.guardrails import Order
 from baseline.payload import build_run
 
+ENV = {
+    "BASELINE_TOKEN": "tok",
+    "CF_ACCESS_CLIENT_ID": "id.access",
+    "CF_ACCESS_CLIENT_SECRET": "shh",
+}
+HEADERS = {
+    "Authorization": "Bearer tok",
+    "CF-Access-Client-Id": "id.access",
+    "CF-Access-Client-Secret": "shh",
+}
+
+
+def test_api_headers_carry_the_bearer_token_and_cloudflare_access():
+    from baseline.payload import api_headers
+
+    assert api_headers(ENV) == HEADERS
+
 
 def run(**over):
     args = dict(
@@ -69,14 +86,14 @@ class FakeSession:
 
 
 def test_posts_the_run_with_a_bearer_token():
-    from baseline.payload import post_run
+    from baseline.payload import api_headers, post_run
 
     session = FakeSession()
-    post_run("https://api.example.test", "tok", {"id": "x"}, session)
+    post_run("https://api.example.test", api_headers(ENV), {"id": "x"}, session)
     url, kwargs = session.calls[0]
     assert url == "https://api.example.test/api/baseline/runs"
     assert kwargs["json"] == {"id": "x"}
-    assert kwargs["headers"] == {"Authorization": "Bearer tok"}
+    assert kwargs["headers"] == HEADERS
 
 
 class FakeGet:
@@ -96,12 +113,12 @@ class FakeGet:
 
 
 def test_reads_the_remaining_llm_budget_with_the_token():
-    from baseline.payload import remaining_cents
+    from baseline.payload import api_headers, remaining_cents
 
     session = FakeGet(
         {"month": "2026-01", "capCents": 2500, "spentCents": 700, "remainingCents": 1800}
     )
-    assert remaining_cents("https://api.example.test/", "tok", session) == 1800
+    assert remaining_cents("https://api.example.test/", api_headers(ENV), session) == 1800
     url, kwargs = session.calls[0]
     assert url == "https://api.example.test/api/llm/budget"
-    assert kwargs["headers"] == {"Authorization": "Bearer tok"}
+    assert kwargs["headers"] == HEADERS
