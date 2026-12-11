@@ -1,8 +1,8 @@
+import { matchesRule } from "../categorize/match.ts";
 import { daysBetween, monthOf } from "../dates.ts";
 import type { Detector, Goal, Insight, Snapshot } from "../domain.ts";
 import { formatDollars } from "../money.ts";
 import { sum } from "./format.ts";
-import { matchesRule } from "./rule-match.ts";
 
 const WINDOW_DAYS = 90;
 const WINDOW_MONTHS = 3;

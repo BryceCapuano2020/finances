@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+import { category, emptySnapshot, line, tx, withSnapshot } from "../insights/testkit.ts";
+import { budgetFor } from "./index.ts";
+
+const dining = category({ id: "dining", rollover: true });
+const rent = category({ id: "rent", rollover: false });
+
+const spend = (id: string, date: string, cents: number, categoryId = "dining") =>
+  tx({ id, date, amountCents: -cents, categoryId });
+
+describe("budgetFor", () => {
+  it("returns nothing for an empty snapshot", () => {
+    expect(budgetFor(emptySnapshot(), "2026-12")).toEqual([]);
+  });
+
+  it("carries planned minus actual forward", () => {
+    const snapshot = withSnapshot({
+      categories: [dining],
+      budget: [
+        line({ month: "2026-10", categoryId: "dining", plannedCents: 10000 }),
+        line({ month: "2026-11", categoryId: "dining", plannedCents: 10000 }),
+        line({ month: "2026-12", categoryId: "dining", plannedCents: 10000 }),
+      ],
+      transactions: [spend("a", "2026-10-05", 14000), spend("b", "2026-11-05", 7000)],
+    });
+    expect(budgetFor(snapshot, "2026-10")[0]?.rolloverCents).toBe(0);
+    expect(budgetFor(snapshot, "2026-11")[0]?.rolloverCents).toBe(-4000);
+    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(-1000);
+  });
+
+  it("returns only the requested month and keeps the planned amount", () => {
+    const snapshot = withSnapshot({
+      categories: [dining],
+      budget: [
+        line({ month: "2026-11", categoryId: "dining", plannedCents: 5000 }),
+        line({ month: "2026-12", categoryId: "dining", plannedCents: 6000 }),
+      ],
+    });
+    const lines = budgetFor(snapshot, "2026-12");
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.plannedCents).toBe(6000);
+  });
+
+  it("gives zero to categories without rollover", () => {
+    const snapshot = withSnapshot({
+      categories: [rent],
+      budget: [
+        line({ month: "2026-11", categoryId: "rent", plannedCents: 100000 }),
+        line({ month: "2026-12", categoryId: "rent", plannedCents: 100000 }),
+      ],
+      transactions: [spend("a", "2026-11-01", 10, "rent")],
+    });
+    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(0);
+  });
+
+  it("starts at the earliest budget month in the snapshot", () => {
+    const snapshot = withSnapshot({
+      categories: [dining],
+      budget: [
+        line({ month: "2026-11", categoryId: "dining", plannedCents: 5000 }),
+        line({ month: "2026-12", categoryId: "dining", plannedCents: 5000 }),
+      ],
+      transactions: [spend("old", "2026-06-01", 99999)],
+    });
+    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(5000);
+  });
+
+  it("counts a month without a line as zero planned", () => {
+    const snapshot = withSnapshot({
+      categories: [dining],
+      budget: [
+        line({ month: "2026-10", categoryId: "dining", plannedCents: 5000 }),
+        line({ month: "2026-12", categoryId: "dining", plannedCents: 5000 }),
+        line({ month: "2026-11", categoryId: "rent", plannedCents: 1 }),
+      ],
+      transactions: [spend("a", "2026-11-03", 2000)],
+    });
+    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(3000);
+  });
+
+  it("counts refunds as money back", () => {
+    const snapshot = withSnapshot({
+      categories: [dining],
+      budget: [
+        line({ month: "2026-11", categoryId: "dining", plannedCents: 1000 }),
+        line({ month: "2026-12", categoryId: "dining", plannedCents: 1000 }),
+      ],
+      transactions: [tx({ id: "r", date: "2026-11-02", amountCents: 500, categoryId: "dining" })],
+    });
+    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(1500);
+  });
+});
