@@ -24,7 +24,6 @@ export const buildApp = (env: Env) =>
       "/api/baseline",
       baselineRoutes(
         () => d1Baseline(env.DB),
-        () => env.BASELINE_TOKEN,
         () => d1Spend(env.DB),
       ),
     )

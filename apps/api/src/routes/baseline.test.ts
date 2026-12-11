@@ -1,10 +1,13 @@
+import { readFileSync } from "node:fs";
 import type { BaselineStore, PaperRun, SpendEntry, SpendLedger } from "@finances/core";
+import { Hono } from "hono";
 import { expect, it } from "vitest";
 import { testD1 } from "../../test/d1.ts";
+import type { AccessVariables } from "../access.ts";
 import { d1Baseline } from "../db/baseline.ts";
-import { baselineRoutes } from "./baseline.ts";
+import { baselineRoutes, parseRun } from "./baseline.ts";
 
-const TOKEN = "test-token";
+const CONTRACT = new URL("../../../../baseline/contract/paper_run.json", import.meta.url);
 
 const body = (over: Record<string, unknown> = {}): PaperRun =>
   ({
@@ -28,6 +31,22 @@ const body = (over: Record<string, unknown> = {}): PaperRun =>
     ...over,
   }) as PaperRun;
 
+const noSpend: SpendLedger = { record: async () => {}, monthTotal: async () => 0 };
+
+const mount = (store: BaselineStore, spend: SpendLedger) =>
+  new Hono<{ Variables: AccessVariables }>()
+    .use(async (c, next) => {
+      c.set("machine", c.req.header("x-machine") === "1");
+      await next();
+    })
+    .route(
+      "/",
+      baselineRoutes(
+        () => store,
+        () => spend,
+      ),
+    );
+
 const setup = () => {
   const store = d1Baseline(testD1());
   const entries: SpendEntry[] = [];
@@ -37,69 +56,35 @@ const setup = () => {
     },
     monthTotal: async () => 0,
   };
-  const app = baselineRoutes(
-    () => store,
-    () => TOKEN,
-    () => spend,
-  );
-  return { store, app, entries };
+  return { store, app: mount(store, spend), entries };
 };
 
-const post = (app: ReturnType<typeof setup>["app"], payload: unknown, auth?: string) =>
+const post = (app: ReturnType<typeof setup>["app"], payload: unknown, machine = true) =>
   app.request("/runs", {
     method: "POST",
-    headers: { "content-type": "application/json", ...(auth ? { authorization: auth } : {}) },
-    body: JSON.stringify(payload),
+    headers: { "content-type": "application/json", ...(machine ? { "x-machine": "1" } : {}) },
+    body: typeof payload === "string" ? payload : JSON.stringify(payload),
   });
 
-it("stores a valid run for the right token", async () => {
-  const { app, store } = setup();
-  const res = await post(app, body(), `Bearer ${TOKEN}`);
+it("stores a valid run for the machine token", async () => {
+  const { app, store, entries } = setup();
+  const res = await post(app, body());
   expect(res.status).toBe(201);
   expect((await store.runs(5)).map((r) => r.id)).toEqual(["baseline-2026-01-05"]);
-});
-
-it("records the run's LLM cost in the spend ledger", async () => {
-  const { app, entries } = setup();
-  await post(app, body(), `Bearer ${TOKEN}`);
-  expect(entries).toEqual([
-    { at: "2026-01-05T14:30:00.000Z", feature: "baseline", model: "test-model", costCents: 40 },
-  ]);
-});
-
-it("records spend once when the same run is posted again", async () => {
-  const { app, store, entries } = setup();
-  await post(app, body(), `Bearer ${TOKEN}`);
-  const again = await post(app, body({ equityCents: 9_900_000 }), `Bearer ${TOKEN}`);
-  expect(again.status).toBe(201);
   expect(entries).toHaveLength(1);
-  expect((await store.runs(5))[0]?.equityCents).toBe(9_900_000);
+});
+
+it("refuses a caller that is not the machine, and stores nothing", async () => {
+  const { app, store, entries } = setup();
+  expect((await post(app, body(), false)).status).toBe(403);
+  expect(await store.runs(5)).toEqual([]);
+  expect(entries).toEqual([]);
 });
 
 it("records no spend for a rejected run", async () => {
   const { app, entries } = setup();
-  await post(app, body(), "Bearer nope");
-  await post(app, body({ llmCostCents: -1 }), `Bearer ${TOKEN}`);
+  await post(app, body({ llmCostCents: -1 }));
   expect(entries).toEqual([]);
-});
-
-it("rejects a missing, wrong or malformed token", async () => {
-  const { app, store } = setup();
-  expect((await post(app, body())).status).toBe(401);
-  expect((await post(app, body(), "Bearer nope")).status).toBe(401);
-  expect((await post(app, body(), TOKEN)).status).toBe(401);
-  expect((await post(app, body(), `Bearer ${TOKEN}x`)).status).toBe(401);
-  expect(await store.runs(5)).toEqual([]);
-});
-
-it("rejects every token when none is configured", async () => {
-  const store = d1Baseline(testD1());
-  const app = baselineRoutes(
-    () => store,
-    () => "",
-    () => ({ record: async () => {}, monthTotal: async () => 0 }),
-  );
-  expect((await post(app, body(), "Bearer ")).status).toBe(401);
 });
 
 it.each([
@@ -127,14 +112,7 @@ it.each([
   ["a bad timestamp", body({ runAt: "yesterday" })],
 ])("rejects %s with 400", async (_name, payload) => {
   const { app, store } = setup();
-  const res =
-    typeof payload === "string"
-      ? await app.request("/runs", {
-          method: "POST",
-          headers: { authorization: `Bearer ${TOKEN}` },
-          body: payload,
-        })
-      : await post(app, payload, `Bearer ${TOKEN}`);
+  const res = await post(app, payload);
   expect(res.status).toBe(400);
   expect(await store.runs(5)).toEqual([]);
 });
@@ -152,18 +130,22 @@ it("lists runs newest first, 26 by default", async () => {
   expect(some.map((r) => r.id)).toEqual(["r30", "r29", "r28"]);
 });
 
-it("falls back to the default for a bad limit", async () => {
+it("rejects a bad limit", async () => {
   const { app } = setup();
-  expect((await app.request("/runs?limit=abc")).status).toBe(200);
-  expect((await app.request("/runs?limit=-4")).status).toBe(200);
+  expect((await app.request("/runs?limit=abc")).status).toBe(400);
+  expect((await app.request("/runs?limit=0")).status).toBe(400);
+  expect((await app.request("/runs?limit=261")).status).toBe(400);
 });
 
-it("does not need the token to read", async () => {
-  const stub: BaselineStore = { saveRun: async () => {}, runs: async () => [] };
-  const app = baselineRoutes(
-    () => stub,
-    () => TOKEN,
-    () => ({ record: async () => {}, monthTotal: async () => 0 }),
-  );
+it("lets anyone past the guard read", async () => {
+  const app = mount({ saveRun: async () => {}, runs: async () => [] }, noSpend);
   expect((await app.request("/runs")).status).toBe(200);
+});
+
+it("accepts the run the Python runner produces", async () => {
+  const fixture = JSON.parse(readFileSync(CONTRACT, "utf8"));
+  expect(parseRun(fixture)).toEqual(fixture);
+  const { app, store } = setup();
+  expect((await post(app, fixture)).status).toBe(201);
+  expect(await store.runs(1)).toEqual([fixture]);
 });

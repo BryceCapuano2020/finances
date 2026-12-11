@@ -1,5 +1,8 @@
 import type { BaselineStore, PaperRun, Proposal, SpendLedger } from "@finances/core";
 import { Hono } from "hono";
+import type { AccessVariables } from "../access.ts";
+import { recordRun } from "../db/baseline.ts";
+import { boundedInt } from "../parse.ts";
 
 const DEFAULT_LIMIT = 26;
 const MAX_LIMIT = 260;
@@ -22,7 +25,7 @@ const isProposal = (v: unknown): v is Proposal => {
   );
 };
 
-const parseRun = (v: unknown): PaperRun | null => {
+export const parseRun = (v: unknown): PaperRun | null => {
   const r = v as Record<string, unknown> | null;
   if (typeof r !== "object" || r === null || Array.isArray(r)) return null;
   const ok =
@@ -42,49 +45,19 @@ const parseRun = (v: unknown): PaperRun | null => {
   return ok ? (r as unknown as PaperRun) : null;
 };
 
-const digest = async (s: string) =>
-  new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+const limit = boundedInt({ min: 1, max: MAX_LIMIT, fallback: DEFAULT_LIMIT });
 
-const safeEqual = async (a: string, b: string) => {
-  const [x, y] = await Promise.all([digest(a), digest(b)]);
-  let diff = 0;
-  for (let i = 0; i < x.length; i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
-  return diff === 0;
-};
-
-const parseLimit = (raw: string | undefined) => {
-  const n = Number(raw);
-  return Number.isInteger(n) && n >= 1 ? Math.min(n, MAX_LIMIT) : DEFAULT_LIMIT;
-};
-
-export const baselineRoutes = (
-  store: () => BaselineStore,
-  token: () => string,
-  spend: () => SpendLedger,
-) => {
-  const app = new Hono();
-
-  app.post("/runs", async (c) => {
-    const expected = token();
-    const header = c.req.header("authorization") ?? "";
-    const given = header.startsWith("Bearer ") ? header.slice(7) : "";
-    const authorized = (await safeEqual(given, expected)) && expected !== "";
-    if (!authorized) return c.json({ error: "unauthorized" }, 401);
-    const run = parseRun(await c.req.json().catch(() => null));
-    if (!run) return c.json({ error: "invalid run" }, 400);
-    const seen = (await store().runs(MAX_LIMIT)).some((r) => r.id === run.id);
-    await store().saveRun(run);
-    if (!seen)
-      await spend().record({
-        at: run.runAt,
-        feature: "baseline",
-        model: run.model,
-        costCents: run.llmCostCents,
-      });
-    return c.json({ id: run.id }, 201);
-  });
-
-  app.get("/runs", async (c) => c.json(await store().runs(parseLimit(c.req.query("limit")))));
-
-  return app;
-};
+export const baselineRoutes = (store: () => BaselineStore, spend: () => SpendLedger) =>
+  new Hono<{ Variables: AccessVariables }>()
+    .post("/runs", async (c) => {
+      if (!c.get("machine")) return c.json({ error: "forbidden" }, 403);
+      const run = parseRun(await c.req.json().catch(() => null));
+      if (!run) return c.json({ error: "invalid run" }, 400);
+      await recordRun(store(), spend(), run);
+      return c.json({ id: run.id }, 201);
+    })
+    .get("/runs", async (c) => {
+      const n = limit(c.req.query("limit"));
+      if (n === null) return c.json({ error: "invalid limit" }, 400);
+      return c.json(await store().runs(n));
+    });

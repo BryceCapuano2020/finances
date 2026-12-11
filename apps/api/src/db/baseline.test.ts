@@ -1,7 +1,7 @@
-import type { PaperRun } from "@finances/core";
+import type { PaperRun, SpendEntry } from "@finances/core";
 import { expect, it } from "vitest";
 import { testD1 } from "../../test/d1.ts";
-import { d1Baseline } from "./baseline.ts";
+import { d1Baseline, recordRun } from "./baseline.ts";
 
 const run = (id: string, runAt: string): PaperRun => ({
   id,
@@ -44,4 +44,36 @@ it("replaces a run saved twice under the same id", async () => {
   const runs = await store.runs(10);
   expect(runs).toHaveLength(1);
   expect(runs[0]?.equityCents).toBe(9_900_000);
+});
+
+const ledger = () => {
+  const entries: SpendEntry[] = [];
+  return {
+    entries,
+    spend: {
+      record: async (e: SpendEntry) => {
+        entries.push(e);
+      },
+      monthTotal: async () => 0,
+    },
+  };
+};
+
+it("recordRun saves the run and records its spend", async () => {
+  const store = d1Baseline(testD1());
+  const { entries, spend } = ledger();
+  await recordRun(store, spend, run("r1", "2026-01-05T14:30:00.000Z"));
+  expect(await store.runs(5)).toHaveLength(1);
+  expect(entries).toEqual([
+    { at: "2026-01-05T14:30:00.000Z", feature: "baseline", model: "test-model", costCents: 42 },
+  ]);
+});
+
+it("recordRun records spend once when a run id is posted again", async () => {
+  const store = d1Baseline(testD1());
+  const { entries, spend } = ledger();
+  await recordRun(store, spend, run("r1", "2026-01-05T14:30:00.000Z"));
+  await recordRun(store, spend, { ...run("r1", "2026-01-05T14:30:00.000Z"), equityCents: 1 });
+  expect(entries).toHaveLength(1);
+  expect((await store.runs(5))[0]?.equityCents).toBe(1);
 });

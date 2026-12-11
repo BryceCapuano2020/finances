@@ -1,4 +1,6 @@
-import type { BaselineStore, PaperRun } from "@finances/core";
+import type { BaselineStore, PaperRun, SpendLedger } from "@finances/core";
+
+const DEDUPE_WINDOW = 260;
 
 interface Row {
   id: string;
@@ -51,3 +53,15 @@ export const d1Baseline = (db: D1Database): BaselineStore => ({
     return results.map(toRun);
   },
 });
+
+export const recordRun = async (store: BaselineStore, spend: SpendLedger, run: PaperRun) => {
+  const seen = (await store.runs(DEDUPE_WINDOW)).some((r) => r.id === run.id);
+  await store.saveRun(run);
+  if (!seen)
+    await spend.record({
+      at: run.runAt,
+      feature: "baseline",
+      model: run.model,
+      costCents: run.llmCostCents,
+    });
+};
