@@ -12,7 +12,9 @@
   },
   "vars": {
     "MONARCH_MCP_URL": "https://api.monarch.com/mcp",
-    "APP_ORIGIN": "https://finances.nutritioncoachapp.workers.dev"
+    "APP_ORIGIN": "https://finances.nutritioncoachapp.workers.dev",
+    "ACCESS_TEAM_DOMAIN": "spring-darkness-3ce9.cloudflareaccess.com",
+    "ACCESS_AUD": "164d7820dee5d1a5117cb0eb0bd2b51fe0d2e496e7c25eadf28f718811e402e4"
   },
   "d1_databases": [
     {
