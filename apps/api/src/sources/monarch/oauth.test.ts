@@ -129,4 +129,47 @@ describe("oauth", () => {
       "not connected",
     );
   });
+
+  it("sends only what the server metadata supports", async () => {
+    const db = testD1();
+    const fake = fakeMonarch({
+      metadata: {
+        scopes_supported: ["read", "write"],
+        token_endpoint_auth_methods_supported: ["client_secret_post"],
+        grant_types_supported: ["authorization_code"],
+      },
+    });
+    const url = new URL(await startAuth(envFor(db), db, fake.fetchFn, clock(0)));
+    const body = JSON.parse(fake.seen.find((s) => s.url.endsWith("/register"))?.body ?? "{}");
+    expect(body).toMatchObject({
+      scope: "read write",
+      token_endpoint_auth_method: "client_secret_post",
+      grant_types: ["authorization_code"],
+    });
+    expect(url.searchParams.get("scope")).toBe("read write");
+  });
+
+  it("refuses a server without S256", async () => {
+    const db = testD1();
+    const fake = fakeMonarch({ metadata: { code_challenge_methods_supported: ["plain"] } });
+    await expect(startAuth(envFor(db), db, fake.fetchFn, clock(0))).rejects.toThrow("S256");
+  });
+
+  it("includes the response body in registration errors", async () => {
+    const db = testD1();
+    const fake = fakeMonarch({ registerStatus: 400 });
+    await expect(startAuth(envFor(db), db, fake.fetchFn, clock(0))).rejects.toThrow(
+      'registration failed with 400: {"error":"invalid_client_metadata"}',
+    );
+  });
+
+  it("includes the response body in token errors", async () => {
+    const db = testD1();
+    const fake = fakeMonarch({ tokenStatus: 400, tokenResponse: { error: "invalid_grant" } });
+    await startAuth(envFor(db), db, fake.fetchFn, clock(0));
+    const state = (await tokenStore(db).row())?.state ?? "";
+    await expect(finishAuth(db, fake.fetchFn, "c", state, clock(0))).rejects.toThrow(
+      "invalid_grant",
+    );
+  });
 });

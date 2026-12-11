@@ -12,6 +12,7 @@ export interface OAuthClient {
   authorizationEndpoint: string;
   tokenEndpoint: string;
   resource: string;
+  scope?: string | undefined;
 }
 
 export interface Tokens {
@@ -83,6 +84,11 @@ export const tokenStore = (db: D1Database) => ({
   },
 });
 
+const failure = async (label: string, res: Response) =>
+  new Error(
+    `${label} failed with ${res.status}: ${(await res.text().catch(() => "")).slice(0, 500)}`,
+  );
+
 const getJson = async (fetchFn: FetchFn, url: string): Promise<Record<string, unknown> | null> => {
   const res = await fetchFn(url, { headers: { accept: "application/json" } }).catch(() => null);
   return res?.ok ? rec(await res.json().catch(() => null)) : null;
@@ -116,7 +122,14 @@ export const discover = async (fetchFn: FetchFn, mcpUrl: string) => {
     (await getJson(fetchFn, `${origin}/.well-known/openid-configuration${path}`));
   if (!meta?.authorization_endpoint || !meta.token_endpoint)
     throw new Error("Monarch authorization server metadata is incomplete");
+  const strings = (v: unknown) => (Array.isArray(v) ? v.map(str).filter(Boolean) : []);
+  const pkce = strings(meta.code_challenge_methods_supported);
+  if (pkce.length > 0 && !pkce.includes("S256"))
+    throw new Error("Monarch authorization server does not support PKCE S256");
   return {
+    scopes: strings(meta.scopes_supported),
+    authMethods: strings(meta.token_endpoint_auth_methods_supported),
+    grantTypes: strings(meta.grant_types_supported),
     authorizationEndpoint: str(meta.authorization_endpoint),
     tokenEndpoint: str(meta.token_endpoint),
     registrationEndpoint: str(meta.registration_endpoint),
@@ -124,21 +137,35 @@ export const discover = async (fetchFn: FetchFn, mcpUrl: string) => {
   };
 };
 
-const register = async (fetchFn: FetchFn, endpoint: string, redirect: string) => {
-  if (!endpoint) throw new Error("Monarch does not offer dynamic client registration");
-  const res = await fetchFn(endpoint, {
+type Discovered = Awaited<ReturnType<typeof discover>>;
+
+const authMethod = (methods: string[]) =>
+  methods.length === 0 || methods.includes("none")
+    ? "none"
+    : methods.includes("client_secret_post")
+      ? "client_secret_post"
+      : (methods[0] ?? "none");
+
+const register = async (fetchFn: FetchFn, found: Discovered, redirect: string) => {
+  if (!found.registrationEndpoint)
+    throw new Error("Monarch does not offer dynamic client registration");
+  const wanted = ["authorization_code", "refresh_token"];
+  const grants =
+    found.grantTypes.length === 0 ? wanted : wanted.filter((g) => found.grantTypes.includes(g));
+  const res = await fetchFn(found.registrationEndpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       client_name: "Finances",
       redirect_uris: [redirect],
-      grant_types: ["authorization_code", "refresh_token"],
+      grant_types: grants,
       response_types: ["code"],
-      token_endpoint_auth_method: "none",
+      token_endpoint_auth_method: authMethod(found.authMethods),
+      ...(found.scopes.length > 0 && { scope: found.scopes.join(" ") }),
     }),
   });
-  if (!res.ok) throw new Error(`Monarch client registration failed with ${res.status}`);
-  const body = rec(await res.json());
+  if (!res.ok) throw await failure("Monarch client registration", res);
+  const body = rec(await res.json().catch(() => null));
   if (!body.client_id) throw new Error("Monarch client registration returned no client_id");
   return { clientId: str(body.client_id), clientSecret: str(body.client_secret) || undefined };
 };
@@ -156,13 +183,14 @@ export const startAuth = async (
   const registered =
     existing && existing.redirectUri === redirect
       ? { clientId: existing.clientId, clientSecret: existing.clientSecret }
-      : await register(fetchFn, found.registrationEndpoint, redirect);
+      : await register(fetchFn, found, redirect);
   const client: OAuthClient = {
     ...registered,
     redirectUri: redirect,
     authorizationEndpoint: found.authorizationEndpoint,
     tokenEndpoint: found.tokenEndpoint,
     resource: found.resource,
+    scope: found.scopes.length > 0 ? found.scopes.join(" ") : undefined,
   };
   const verifier = randomToken(48);
   const state = randomToken(16);
@@ -176,6 +204,7 @@ export const startAuth = async (
     code_challenge_method: "S256",
     state,
     resource: client.resource,
+    ...(client.scope && { scope: client.scope }),
   }).toString();
   return url.toString();
 };
@@ -194,10 +223,11 @@ const tokenRequest = async (
     headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
     body,
   });
-  const json = rec(await res.json().catch(() => null));
+  const text = await res.text().catch(() => "");
+  const json = rec(tryParse(text));
   if (!res.ok || !json.access_token)
     throw new Error(
-      `Monarch token request failed with ${res.status}; reconnect at /auth/monarch/start`,
+      `Monarch token request failed with ${res.status}: ${text.slice(0, 500)}; reconnect at /auth/monarch/start`,
     );
   const expiresIn = typeof json.expires_in === "number" ? json.expires_in : null;
   return {
