@@ -202,6 +202,17 @@ describe("GET /net-worth", () => {
     ]);
   });
 
+  it("turns backfill on with backfill=1", async () => {
+    const { store, get } = await setup();
+    await store.upsertAccounts([makeAccount({ source: "plaid" })]);
+    await store.recordBalances([{ accountId: "a1", date: "2026-01-20", balanceCents: 100 }]);
+    const query = "/net-worth?from=2026-01-01&to=2026-01-31";
+    expect(((await (await get(query)).json()) as unknown[]).length).toBe(2);
+    expect(((await (await get(`${query}&backfill=1`)).json()) as unknown[]).length).toBeGreaterThan(
+      2,
+    );
+  });
+
   it("rejects bad dates", async () => {
     const { get } = await setup();
     expect((await get("/net-worth?from=x&to=2026-01-31")).status).toBe(400);

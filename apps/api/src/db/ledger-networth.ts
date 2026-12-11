@@ -1,36 +1,24 @@
-import type { IsoDate, NetWorthPoint } from "@finances/core";
+import type { DatedBalance, IsoDate } from "@finances/core";
 
-export interface BalanceRow {
+interface BalanceRow {
   account_id: string;
   date: IsoDate;
   balance_cents: number;
-  closed_on: IsoDate | null;
 }
 
-export const netWorthSeries = (rows: BalanceRow[], from: IsoDate, to: IsoDate): NetWorthPoint[] => {
-  const closedOn = new Map<string, IsoDate>();
-  for (const row of rows) if (row.closed_on) closedOn.set(row.account_id, row.closed_on);
+export const toDatedBalance = (r: BalanceRow): DatedBalance => ({
+  accountId: r.account_id,
+  date: r.date,
+  balanceCents: r.balance_cents,
+});
 
-  if (!rows.length) return [];
-  const dates = [...new Set([from, to, ...rows.map((r) => r.date), ...closedOn.values()])]
-    .filter((date) => date >= from && date <= to && date >= (rows[0]?.date ?? from))
-    .sort();
+export const balancesSql = `
+  SELECT account_id, date, balance_cents FROM account_balances
+  WHERE date <= ? ORDER BY date, account_id`;
 
-  const latest = new Map<string, number>();
-  let next = 0;
-  return dates.map((date) => {
-    for (; next < rows.length && (rows[next]?.date ?? "") <= date; next++) {
-      const row = rows[next];
-      if (row) latest.set(row.account_id, row.balance_cents);
-    }
-    let assetsCents = 0;
-    let liabilitiesCents = 0;
-    for (const [accountId, cents] of latest) {
-      const closed = closedOn.get(accountId);
-      if (closed && date >= closed) continue;
-      if (cents >= 0) assetsCents += cents;
-      else liabilitiesCents += cents;
-    }
-    return { date, assetsCents, liabilitiesCents };
-  });
-};
+export const backfillTransactionsSql = (transactionSelect: string) => `${transactionSelect}
+  JOIN accounts a ON a.id = t.account_id AND a.type IN ('cash', 'credit')
+  JOIN (SELECT account_id, MIN(date) AS first_date FROM account_balances GROUP BY account_id) f
+    ON f.account_id = t.account_id
+  WHERE t.pending = 0 AND t.date >= ? AND t.date <= f.first_date
+  ORDER BY t.date, t.id`;
