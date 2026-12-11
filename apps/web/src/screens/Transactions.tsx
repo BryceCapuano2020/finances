@@ -1,11 +1,12 @@
 import type { Category, Transaction } from "@finances/core";
+import { formatCents } from "@finances/core";
 import { useMemo, useState } from "react";
 import { ApiError } from "../api.ts";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { longDay } from "../lib/dates.ts";
-import { usd } from "../lib/format.ts";
 import { groupByDay, reviewCount } from "../lib/groupByDay.ts";
+import { rowTone } from "../lib/tone.ts";
 import { buildPatch } from "../lib/transactionPatch.ts";
 
 const Check = ({ on }: { on: boolean }) => (
@@ -63,7 +64,7 @@ const Panel = ({
           Close
         </button>
       </div>
-      <div className="num panel-amount">{usd(tx.amountCents)}</div>
+      <div className="num panel-amount">{formatCents(tx.amountCents)}</div>
       <div className="muted small">
         {tx.date} {tx.pending ? "Pending" : ""}
       </div>
@@ -156,7 +157,7 @@ export const Transactions = () => {
             <section key={g.date} aria-label={g.date}>
               <h3 className="day-head">
                 <span>{g.date === today ? "Today" : longDay(g.date)}</span>
-                <span className="num">{usd(g.totalCents)}</span>
+                <span className="num">{formatCents(g.totalCents)}</span>
               </h3>
               {g.items.map((t) => {
                 const c = t.categoryId ? names.get(t.categoryId) : undefined;
@@ -170,11 +171,7 @@ export const Transactions = () => {
                     <Check on={t.reviewed} />
                     <span className="merchant">{t.merchant}</span>
                     <span className={c ? "muted" : "caution"}>{c?.name ?? "Uncategorized"}</span>
-                    <span
-                      className={`num r ${c?.kind === "income" ? "pos" : c?.kind === "transfer" ? "muted" : ""}`}
-                    >
-                      {usd(t.amountCents)}
-                    </span>
+                    <span className={`num r ${rowTone(c)}`}>{formatCents(t.amountCents)}</span>
                   </button>
                 );
               })}

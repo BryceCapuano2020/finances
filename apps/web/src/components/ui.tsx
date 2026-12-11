@@ -1,7 +1,7 @@
 import type { Figure } from "@finances/core";
+import { formatDollars } from "@finances/core";
 import type { ReactNode } from "react";
 import type { Tone } from "../lib/budget.ts";
-import { usd0 } from "../lib/format.ts";
 
 export const Card = ({
   title,
@@ -58,7 +58,7 @@ export const Figures = ({ figures }: { figures: Figure[] }) => (
     {figures.map((f) => (
       <div key={f.label}>
         <div className="label small">{f.label}</div>
-        <div className="num fig">{f.cents !== undefined ? usd0(f.cents) : f.value}</div>
+        <div className="num fig">{f.cents !== undefined ? formatDollars(f.cents) : f.value}</div>
       </div>
     ))}
   </div>

@@ -1,38 +1,39 @@
-import type { Insight, NetWorthPoint, PaperRun, Snapshot } from "@finances/core";
+import {
+  addDays,
+  type Insight,
+  type NetWorthPoint,
+  type PaperRun,
+  type Snapshot,
+  todayIso,
+} from "@finances/core";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { ApiError, getJson, patchJson, postJson } from "./api.ts";
-import {
-  DEMO_TODAY,
-  demoInsights,
-  demoLlm,
-  demoNetWorth,
-  demoRuns,
-  demoSnapshot,
-  demoSyncs,
-} from "./fixtures.ts";
-import { addDays } from "./lib/dates.ts";
+import { HISTORY_DAYS } from "./lib/constants.ts";
 import type { LlmBudget } from "./lib/llm.ts";
 import type { SyncStatus } from "./lib/syncStatus.ts";
 import type { TxPatch } from "./lib/transactionPatch.ts";
 
-export interface Data {
+interface Loaded {
   snapshot: Snapshot;
   insights: Insight[];
   runs: PaperRun[];
   syncs: SyncStatus;
-  llm: LlmBudget | null;
+  llm: LlmBudget;
   netWorth: NetWorthPoint[];
   demo: boolean;
   today: string;
   nowMs: number;
+}
+
+export interface Data extends Loaded {
   patchTransaction(id: string, patch: TxPatch): Promise<void>;
   dismissInsight(key: string): Promise<void>;
 }
 
-type Loaded = Pick<
-  Data,
-  "snapshot" | "insights" | "runs" | "syncs" | "llm" | "netWorth" | "demo" | "today" | "nowMs"
->;
+type State =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ready"; data: Loaded };
 
 const Context = createContext<Data | null>(null);
 
@@ -42,94 +43,97 @@ export const useData = (): Data => {
   return value;
 };
 
-const noSyncs: SyncStatus = { monarch: null, snaptrade: null };
-
-const orEmpty = <T,>(promise: Promise<T[]>): Promise<T[]> => promise.catch(() => []);
-
-const demoLoaded = (): Loaded => ({
-  snapshot: demoSnapshot(),
-  insights: demoInsights(),
-  runs: demoRuns(),
-  syncs: demoSyncs(),
-  llm: demoLlm(),
-  netWorth: demoNetWorth(),
-  demo: true,
-  today: DEMO_TODAY,
-  nowMs: Date.parse(`${DEMO_TODAY}T08:00:00Z`),
-});
-
-const load = async (): Promise<Loaded> => {
-  if (new URLSearchParams(window.location.search).has("demo")) return demoLoaded();
-  const today = new Date().toISOString().slice(0, 10);
-  try {
-    const snapshot = await getJson<Snapshot>(
-      `/api/snapshot?from=${addDays(today, -365)}&to=${today}`,
-    );
-    const [insights, runs, syncs, llm, netWorth] = await Promise.all([
-      orEmpty(getJson<Insight[]>("/api/insights")),
-      orEmpty(getJson<PaperRun[]>("/api/baseline/runs?limit=60")),
-      getJson<SyncStatus>("/api/sync-status").catch(() => noSyncs),
-      getJson<LlmBudget>("/api/llm/budget").catch(() => null),
-      orEmpty(getJson<NetWorthPoint[]>(`/api/net-worth?from=${addDays(today, -365)}&to=${today}`)),
-    ]);
-    return {
-      snapshot,
-      insights,
-      runs,
-      syncs,
-      llm,
-      netWorth,
-      demo: false,
-      today,
-      nowMs: Date.now(),
-    };
-  } catch {
-    return demoLoaded();
-  }
+const loadDemo = async (): Promise<Loaded> => {
+  const f = await import("./fixtures.ts");
+  return {
+    snapshot: f.demoSnapshot(),
+    insights: f.demoInsights(),
+    runs: f.demoRuns(),
+    syncs: f.demoSyncs(),
+    llm: f.demoLlm(),
+    netWorth: f.demoNetWorth(),
+    demo: true,
+    today: f.DEMO_TODAY,
+    nowMs: Date.parse(`${f.DEMO_TODAY}T08:00:00Z`),
+  };
 };
 
-export const DataProvider = ({ children }: { children: ReactNode }) => {
-  const [state, setState] = useState<Loaded | null>(null);
+const loadLive = async (): Promise<Loaded> => {
+  const today = todayIso();
+  const range = `from=${addDays(today, -HISTORY_DAYS)}&to=${today}`;
+  const [snapshot, insights, runs, syncs, llm, netWorth] = await Promise.all([
+    getJson<Snapshot>(`/api/snapshot?${range}`),
+    getJson<Insight[]>("/api/insights"),
+    getJson<PaperRun[]>("/api/baseline/runs?limit=60"),
+    getJson<SyncStatus>("/api/sync-status"),
+    getJson<LlmBudget>("/api/llm/budget"),
+    getJson<NetWorthPoint[]>(`/api/net-worth?${range}`),
+  ]);
+  return { snapshot, insights, runs, syncs, llm, netWorth, demo: false, today, nowMs: Date.now() };
+};
 
-  useEffect(() => {
-    load().then(setState);
+const load = (): Promise<Loaded> =>
+  new URLSearchParams(window.location.search).has("demo") ? loadDemo() : loadLive();
+
+export const DataProvider = ({ children }: { children: ReactNode }) => {
+  const [state, setState] = useState<State>({ status: "loading" });
+
+  const reload = useCallback(() => {
+    setState({ status: "loading" });
+    load().then(
+      (data) => setState({ status: "ready", data }),
+      (e: unknown) =>
+        setState({ status: "error", message: e instanceof Error ? e.message : "Request failed" }),
+    );
   }, []);
+
+  useEffect(reload, [reload]);
+
+  const update = useCallback((change: (d: Loaded) => Loaded) => {
+    setState((s) => (s.status === "ready" ? { status: "ready", data: change(s.data) } : s));
+  }, []);
+
+  const demo = state.status === "ready" && state.data.demo;
 
   const patchTransaction = useCallback(
     async (id: string, patch: TxPatch) => {
-      if (state && !state.demo) await patchJson(`/api/transactions/${id}`, patch);
-      setState((s) =>
-        s
-          ? {
-              ...s,
-              snapshot: {
-                ...s.snapshot,
-                transactions: s.snapshot.transactions.map((t) =>
-                  t.id === id ? ({ ...t, ...patch } as typeof t) : t,
-                ),
-              },
-            }
-          : s,
-      );
+      if (!demo) await patchJson(`/api/transactions/${id}`, patch);
+      update((d) => ({
+        ...d,
+        snapshot: {
+          ...d.snapshot,
+          transactions: d.snapshot.transactions.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+        },
+      }));
     },
-    [state],
+    [demo, update],
   );
 
   const dismissInsight = useCallback(
     async (key: string) => {
-      if (state && !state.demo) {
+      if (!demo) {
         await postJson(`/api/insights/${encodeURIComponent(key)}/dismiss`).catch((e) => {
           if (!(e instanceof ApiError && e.status === 404)) throw e;
         });
       }
-      setState((s) => (s ? { ...s, insights: s.insights.filter((i) => i.key !== key) } : s));
+      update((d) => ({ ...d, insights: d.insights.filter((i) => i.key !== key) }));
     },
-    [state],
+    [demo, update],
   );
 
-  if (!state) return <p className="loading">Loading</p>;
+  if (state.status === "loading") return <p className="loading">Loading</p>;
+  if (state.status === "error") {
+    return (
+      <div className="loading" role="alert">
+        <p>Could not load your data. {state.message}</p>
+        <button type="button" className="btn primary" onClick={reload}>
+          Retry
+        </button>
+      </div>
+    );
+  }
   return (
-    <Context.Provider value={{ ...state, patchTransaction, dismissInsight }}>
+    <Context.Provider value={{ ...state.data, patchTransaction, dismissInsight }}>
       {children}
     </Context.Provider>
   );

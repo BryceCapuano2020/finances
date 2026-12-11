@@ -67,11 +67,18 @@ describe("budgetSections", () => {
 });
 
 describe("flexLeft", () => {
-  it("is the flexible remainder", () => {
-    expect(flexLeft("2030-12", categories, lines, txs)).toEqual({
+  it("is the flexible remainder with its ratio and rows", () => {
+    const flex = flexLeft("2030-12", categories, lines, txs);
+    expect(flex).toMatchObject({
       leftCents: 16000,
       plannedCents: 50000,
       spentCents: 34000,
+      tone: "good",
     });
+    expect(flex.pct).toBeCloseTo(0.68);
+    expect(flex.rows.map((r) => r.category.id)).toEqual(["food"]);
+  });
+  it("is zero without a flex budget", () => {
+    expect(flexLeft("2030-12", categories, [], txs).pct).toBe(0);
   });
 });

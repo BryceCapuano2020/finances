@@ -1,23 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { addDays, daysBetween, inDaysLabel, monthOf, shortDate } from "./dates.ts";
+import { agoLabel, inDaysLabel, longDay, monthLabel, shortDate, weekday } from "./dates.ts";
 
-describe("dates", () => {
-  it("adds days across month ends", () => {
-    expect(addDays("2030-12-30", 3)).toBe("2031-01-02");
-    expect(addDays("2030-03-01", -1)).toBe("2030-02-28");
-  });
-  it("counts days between", () => {
-    expect(daysBetween("2030-12-10", "2030-12-13")).toBe(3);
-    expect(daysBetween("2030-12-10", "2030-12-08")).toBe(-2);
-  });
+describe("labels", () => {
   it("labels days until", () => {
     expect(inDaysLabel("2030-12-10", "2030-12-10")).toBe("today");
     expect(inDaysLabel("2030-12-11", "2030-12-10")).toBe("in 1 day");
     expect(inDaysLabel("2030-12-13", "2030-12-10")).toBe("in 3 days");
     expect(inDaysLabel("2030-12-08", "2030-12-10")).toBe("2 days ago");
   });
-  it("formats", () => {
-    expect(monthOf("2030-12-10")).toBe("2030-12");
+  it("formats dates", () => {
     expect(shortDate("2030-12-09")).toBe("Dec 9");
+    expect(monthLabel("2030-12")).toBe("Dec 2030");
+    expect(longDay("2030-12-09")).toBe("Mon, Dec 9");
+    expect(weekday("2030-12-01")).toBe(0);
+  });
+  it("labels how long ago", () => {
+    const now = Date.parse("2030-12-10T08:00:00Z");
+    expect(agoLabel("2030-12-10T07:46:00Z", now)).toBe("14 min ago");
+    expect(agoLabel("2030-12-10T05:00:00Z", now)).toBe("3 h ago");
+    expect(agoLabel("2030-12-05T08:00:00Z", now)).toBe("5 days ago");
   });
 });

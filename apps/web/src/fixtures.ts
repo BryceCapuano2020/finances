@@ -10,7 +10,8 @@ import type {
   Snapshot,
   Transaction,
 } from "@finances/core";
-import { addDays, daysBetween } from "./lib/dates.ts";
+import { addDays, daysBetween } from "@finances/core";
+import { HISTORY_DAYS } from "./lib/constants.ts";
 import type { LlmBudget } from "./lib/llm.ts";
 import type { SyncStatus } from "./lib/syncStatus.ts";
 
@@ -114,7 +115,7 @@ const buildTransactions = (): Transaction[] => {
       reviewed: age > 6,
     });
   };
-  for (let i = 365; i >= 0; i--) {
+  for (let i = HISTORY_DAYS; i >= 0; i--) {
     const date = addDays(DEMO_TODAY, -i);
     const day = Number(date.slice(8));
     const month = date.slice(0, 7);
@@ -300,8 +301,8 @@ export const demoNetWorth = (): NetWorthPoint[] => {
   const liabilities = accounts
     .filter((a) => a.balanceCents < 0)
     .reduce((s, a) => s + a.balanceCents, 0);
-  return Array.from({ length: 366 }, (_, i) => {
-    const back = 365 - i;
+  return Array.from({ length: HISTORY_DAYS + 1 }, (_, i) => {
+    const back = HISTORY_DAYS - i;
     const wiggle = Math.round(Math.sin(i / 9) * 150_000);
     return {
       date: addDays(DEMO_TODAY, -back),
