@@ -1,13 +1,28 @@
-import { addDays, type IsoDate, type LedgerStore, runDetectors, type Source } from "@finances/core";
+import {
+  addDays,
+  categorize,
+  type IsoDate,
+  type LedgerStore,
+  runDetectors,
+  type Snapshot,
+  type Source,
+  type Transaction,
+} from "@finances/core";
 
 export const SYNC_LOOKBACK_DAYS = 45;
 export const INSIGHT_WINDOW_DAYS = 400;
+
+const withTransactions = (snapshot: Snapshot, changed: Transaction[]): Snapshot => {
+  const byId = new Map(changed.map((t) => [t.id, t]));
+  return { ...snapshot, transactions: snapshot.transactions.map((t) => byId.get(t.id) ?? t) };
+};
 
 export const runSync = async (
   store: LedgerStore,
   sources: Source[],
   today: IsoDate,
   now: () => string = () => new Date().toISOString(),
+  recategorize: (snapshot: Snapshot) => Transaction[] = categorize,
 ) => {
   for (const source of sources) {
     const startedAt = now();
@@ -22,5 +37,7 @@ export const runSync = async (
     await store.recordSync({ ...result, startedAt, finishedAt: now() });
   }
   const snapshot = await store.snapshot(addDays(today, -INSIGHT_WINDOW_DAYS), today);
-  await store.saveInsights(runDetectors(snapshot));
+  const changed = recategorize(snapshot);
+  if (changed.length > 0) await store.upsertTransactions(changed);
+  await store.saveInsights(runDetectors(withTransactions(snapshot, changed)));
 };

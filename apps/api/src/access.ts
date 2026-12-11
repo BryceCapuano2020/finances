@@ -10,7 +10,7 @@ export interface AccessVariables {
   machine: boolean;
 }
 
-const PUBLIC_PATHS = new Set(["/health"]);
+const PUBLIC_ROUTES = new Set(["GET /health", "POST /webhooks/plaid"]);
 const MACHINE_ROUTES = new Set(["POST /api/baseline/runs", "GET /api/llm/budget"]);
 
 export const jwtVerifier =
@@ -57,7 +57,7 @@ export const accessGuard =
     Variables: AccessVariables;
   }> =>
   async (c, next) => {
-    if (PUBLIC_PATHS.has(c.req.path)) return next();
+    if (PUBLIC_ROUTES.has(`${c.req.method} ${c.req.path}`)) return next();
     const cfg = config(c.env);
     if (!cfg) return c.json({ error: "access not configured" }, 503);
     const bearer = c.req.header("authorization")?.replace(/^Bearer /, "");

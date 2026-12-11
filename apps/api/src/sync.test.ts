@@ -61,3 +61,32 @@ it("records each source and keeps going after a failure", async () => {
   ]);
   expect(saved).toEqual([[]]);
 });
+
+it("saves recategorized transactions before running detectors", async () => {
+  const { store } = fakeStore();
+  const upserted: unknown[] = [];
+  Object.assign(store, { upsertTransactions: async (t: unknown[]) => void upserted.push(t) });
+  const changed = { id: "t1", categoryId: "c1" } as never;
+  await runSync(
+    store,
+    [],
+    "2030-01-31",
+    () => "2030-01-31T00:00:00Z",
+    () => [changed],
+  );
+  expect(upserted).toEqual([[changed]]);
+});
+
+it("skips the write when nothing changed", async () => {
+  const { store } = fakeStore();
+  const upserted: unknown[] = [];
+  Object.assign(store, { upsertTransactions: async (t: unknown[]) => void upserted.push(t) });
+  await runSync(
+    store,
+    [],
+    "2030-01-31",
+    () => "2030-01-31T00:00:00Z",
+    () => [],
+  );
+  expect(upserted).toEqual([]);
+});

@@ -38,6 +38,12 @@ describe("accessGuard", () => {
     expect((await get(() => null, "/health")).status).toBe(200);
   });
 
+  it("leaves the signed Plaid webhook to its own verification", async () => {
+    const res = await app(() => config).request("/webhooks/plaid", { method: "POST" });
+    expect(res.status).toBe(200);
+    expect((await get(() => config, "/webhooks/plaid")).status).toBe(401);
+  });
+
   it("fails closed when Access is not configured", async () => {
     expect((await get(() => null, "/api/accounts")).status).toBe(503);
   });
