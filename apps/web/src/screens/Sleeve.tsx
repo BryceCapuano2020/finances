@@ -1,13 +1,14 @@
 import { LineChart } from "../components/LineChart.tsx";
 import { Card, PageHead, Scroll, Tile } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
-import { usd0 } from "../lib/format.ts";
+import { usd, usd0 } from "../lib/format.ts";
+import { llmUsage } from "../lib/llm.ts";
 import { latestRun, sleeveSeries } from "../lib/sleeve.ts";
 
 const pct = (v: number): string => `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1)}%`;
 
 export const Sleeve = () => {
-  const { runs } = useData();
+  const { runs, llm } = useData();
   const s = sleeveSeries(runs);
   const run = latestRun(runs);
   return (
@@ -24,6 +25,14 @@ export const Sleeve = () => {
           tone={s.gap >= 0 ? "pos" : "neg"}
           sub={`Week ${s.weeks} of 26`}
         />
+        {llm ? (
+          <Tile
+            label="LLM budget"
+            value={usd(llm.remainingCents)}
+            sub={`${usd(llm.spentCents)} of ${usd(llm.capCents)} spent`}
+            bar={llmUsage(llm)}
+          />
+        ) : null}
       </section>
       <Card title="Paper runs against SPY">
         <LineChart
@@ -34,6 +43,38 @@ export const Sleeve = () => {
           label="Sleeve return against SPY return"
           format={pct}
         />
+      </Card>
+      <Card title="Runs" flush>
+        <Scroll>
+          <table className="t">
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col" className="r">
+                  Sleeve
+                </th>
+                <th scope="col" className="r">
+                  SPY
+                </th>
+                <th scope="col" className="r">
+                  LLM cost
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...runs]
+                .sort((a, b) => b.runAt.localeCompare(a.runAt))
+                .map((r) => (
+                  <tr key={r.id}>
+                    <td className="num muted">{r.runAt.slice(0, 10)}</td>
+                    <td className="num r">{usd0(r.equityCents)}</td>
+                    <td className="num r">{usd0(r.benchmarkEquityCents)}</td>
+                    <td className="num r">{usd(r.llmCostCents)}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </Scroll>
       </Card>
       <Card
         title="Latest proposals"

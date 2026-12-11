@@ -1,10 +1,12 @@
 import type { Category, Transaction } from "@finances/core";
 import { useMemo, useState } from "react";
+import { ApiError } from "../api.ts";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { longDay } from "../lib/dates.ts";
 import { usd } from "../lib/format.ts";
 import { groupByDay, reviewCount } from "../lib/groupByDay.ts";
+import { buildPatch } from "../lib/transactionPatch.ts";
 
 const Check = ({ on }: { on: boolean }) => (
   <svg
@@ -39,10 +41,18 @@ const Panel = ({
   const groups = [...new Set(categories.map((c) => c.group))];
   const save = async () => {
     try {
-      await patchTransaction(tx.id, { categoryId: categoryId || null, notes, reviewed });
+      const patch = buildPatch(
+        { categoryId: tx.categoryId, notes: tx.notes, reviewed: tx.reviewed },
+        { categoryId, notes, reviewed },
+      );
+      if (Object.keys(patch).length > 0) await patchTransaction(tx.id, patch);
       onClose();
-    } catch {
-      setError("Could not save. Try again.");
+    } catch (e) {
+      setError(
+        e instanceof ApiError && e.status === 404
+          ? "This transaction no longer exists."
+          : "Could not save. Try again.",
+      );
     }
   };
   return (

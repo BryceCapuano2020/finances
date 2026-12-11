@@ -1,11 +1,29 @@
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 const request = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
   const res = await fetch(path, {
     method,
     headers: body ? { "content-type": "application/json" } : {},
     body: body ? JSON.stringify(body) : null,
   });
-  if (!res.ok) throw new Error(`${method} ${path} ${res.status}`);
   const text = await res.text();
+  if (!res.ok) {
+    const message = (() => {
+      try {
+        return (JSON.parse(text) as { error?: string }).error;
+      } catch {
+        return undefined;
+      }
+    })();
+    throw new ApiError(res.status, message ?? `${method} ${path} ${res.status}`);
+  }
   return (text ? JSON.parse(text) : undefined) as T;
 };
 

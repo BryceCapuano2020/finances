@@ -7,10 +7,11 @@ import type {
   PaperRun,
   RecurringStream,
   Snapshot,
-  SyncResult,
   Transaction,
 } from "@finances/core";
 import { addDays, daysBetween } from "./lib/dates.ts";
+import type { LlmBudget } from "./lib/llm.ts";
+import type { SyncStatus } from "./lib/syncStatus.ts";
 
 export const DEMO_TODAY = "2030-12-10";
 
@@ -229,6 +230,7 @@ const runs: PaperRun[] = [0, 1, 2, 3, 4, 5].map((week) => ({
   id: `run${week}`,
   runAt: `${addDays("2030-11-03", week * 7)}T13:30:00Z`,
   strategy: "ai-hedge-fund",
+  llmCostCents: 85 + week * 7,
   model: "demo",
   equityCents: 1_000_000 + [0, 4_000, -2_500, 6_000, 3_000, 7_500][week]! * 10,
   benchmarkSymbol: "SPY",
@@ -261,22 +263,24 @@ const runs: PaperRun[] = [0, 1, 2, 3, 4, 5].map((week) => ({
       : [],
 }));
 
-const syncs: SyncResult[] = [
-  {
+const syncs: SyncStatus = {
+  monarch: {
     source: "monarch",
     startedAt: `${DEMO_TODAY}T07:46:00Z`,
     finishedAt: `${DEMO_TODAY}T07:46:20Z`,
     ok: true,
     counts: { accounts: 6, transactions: 412 },
   },
-  {
+  snaptrade: {
     source: "snaptrade",
     startedAt: `${DEMO_TODAY}T07:46:20Z`,
     finishedAt: `${DEMO_TODAY}T07:46:31Z`,
     ok: true,
     counts: { accounts: 1, holdings: 14 },
   },
-];
+};
+
+const llm: LlmBudget = { month: "2030-12", capCents: 2500, spentCents: 640, remainingCents: 1860 };
 
 export const demoSnapshot = (): Snapshot => ({
   asOf: DEMO_TODAY,
@@ -292,4 +296,5 @@ export const demoSnapshot = (): Snapshot => ({
 
 export const demoInsights = (): Insight[] => insights;
 export const demoRuns = (): PaperRun[] => runs;
-export const demoSyncs = (): SyncResult[] => syncs;
+export const demoSyncs = (): SyncStatus => syncs;
+export const demoLlm = (): LlmBudget => llm;

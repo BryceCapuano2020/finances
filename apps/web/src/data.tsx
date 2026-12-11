@@ -1,28 +1,36 @@
-import type { Insight, PaperRun, Snapshot, SyncResult } from "@finances/core";
+import type { Insight, PaperRun, Snapshot } from "@finances/core";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
-import { getJson, patchJson, postJson } from "./api.ts";
-import { DEMO_TODAY, demoInsights, demoRuns, demoSnapshot, demoSyncs } from "./fixtures.ts";
+import { ApiError, getJson, patchJson, postJson } from "./api.ts";
+import {
+  DEMO_TODAY,
+  demoInsights,
+  demoLlm,
+  demoRuns,
+  demoSnapshot,
+  demoSyncs,
+} from "./fixtures.ts";
 import { addDays } from "./lib/dates.ts";
-
-export interface TransactionPatch {
-  categoryId?: string | null;
-  notes?: string;
-  reviewed?: boolean;
-}
+import type { LlmBudget } from "./lib/llm.ts";
+import type { SyncStatus } from "./lib/syncStatus.ts";
+import type { TxPatch } from "./lib/transactionPatch.ts";
 
 export interface Data {
   snapshot: Snapshot;
   insights: Insight[];
   runs: PaperRun[];
-  syncs: SyncResult[];
+  syncs: SyncStatus;
+  llm: LlmBudget | null;
   demo: boolean;
   today: string;
   nowMs: number;
-  patchTransaction(id: string, patch: TransactionPatch): Promise<void>;
+  patchTransaction(id: string, patch: TxPatch): Promise<void>;
   dismissInsight(key: string): Promise<void>;
 }
 
-type Loaded = Pick<Data, "snapshot" | "insights" | "runs" | "syncs" | "demo" | "today" | "nowMs">;
+type Loaded = Pick<
+  Data,
+  "snapshot" | "insights" | "runs" | "syncs" | "llm" | "demo" | "today" | "nowMs"
+>;
 
 const Context = createContext<Data | null>(null);
 
@@ -32,6 +40,8 @@ export const useData = (): Data => {
   return value;
 };
 
+const noSyncs: SyncStatus = { monarch: null, snaptrade: null };
+
 const orEmpty = <T,>(promise: Promise<T[]>): Promise<T[]> => promise.catch(() => []);
 
 const demoLoaded = (): Loaded => ({
@@ -39,6 +49,7 @@ const demoLoaded = (): Loaded => ({
   insights: demoInsights(),
   runs: demoRuns(),
   syncs: demoSyncs(),
+  llm: demoLlm(),
   demo: true,
   today: DEMO_TODAY,
   nowMs: Date.parse(`${DEMO_TODAY}T08:00:00Z`),
@@ -51,12 +62,13 @@ const load = async (): Promise<Loaded> => {
     const snapshot = await getJson<Snapshot>(
       `/api/snapshot?from=${addDays(today, -365)}&to=${today}`,
     );
-    const [insights, runs, syncs] = await Promise.all([
+    const [insights, runs, syncs, llm] = await Promise.all([
       orEmpty(getJson<Insight[]>("/api/insights")),
       orEmpty(getJson<PaperRun[]>("/api/baseline/runs?limit=60")),
-      orEmpty(getJson<SyncResult[]>("/api/sync-status")),
+      getJson<SyncStatus>("/api/sync-status").catch(() => noSyncs),
+      getJson<LlmBudget>("/api/llm/budget").catch(() => null),
     ]);
-    return { snapshot, insights, runs, syncs, demo: false, today, nowMs: Date.now() };
+    return { snapshot, insights, runs, syncs, llm, demo: false, today, nowMs: Date.now() };
   } catch {
     return demoLoaded();
   }
@@ -70,7 +82,7 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const patchTransaction = useCallback(
-    async (id: string, patch: TransactionPatch) => {
+    async (id: string, patch: TxPatch) => {
       if (state && !state.demo) await patchJson(`/api/transactions/${id}`, patch);
       setState((s) =>
         s
@@ -91,7 +103,11 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
 
   const dismissInsight = useCallback(
     async (key: string) => {
-      if (state && !state.demo) await postJson(`/api/insights/${encodeURIComponent(key)}/dismiss`);
+      if (state && !state.demo) {
+        await postJson(`/api/insights/${encodeURIComponent(key)}/dismiss`).catch((e) => {
+          if (!(e instanceof ApiError && e.status === 404)) throw e;
+        });
+      }
       setState((s) => (s ? { ...s, insights: s.insights.filter((i) => i.key !== key) } : s));
     },
     [state],

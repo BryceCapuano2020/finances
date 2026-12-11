@@ -11,6 +11,7 @@ import { reviewCount } from "../lib/groupByDay.ts";
 import { changeOver, netWorth, netWorthSeries } from "../lib/networth.ts";
 import { dueTotal, upcoming } from "../lib/recurring.ts";
 import { latestRun, sleeveSeries } from "../lib/sleeve.ts";
+import { latestSyncAt } from "../lib/syncStatus.ts";
 
 export const Dashboard = () => {
   const { snapshot, insights, runs, syncs, today, nowMs } = useData();
@@ -28,10 +29,7 @@ export const Dashboard = () => {
   const due = upcoming(recurring, today, 30);
   const catName = new Map<string, Category>(categories.map((c) => [c.id, c]));
   const accountName = new Map(accounts.map((a) => [a.id, a.name]));
-  const synced = syncs
-    .map((s) => s.finishedAt)
-    .sort()
-    .at(-1);
+  const synced = latestSyncAt(syncs);
   const review = reviewCount(transactions);
   const delta = changeOver(series, 30);
 

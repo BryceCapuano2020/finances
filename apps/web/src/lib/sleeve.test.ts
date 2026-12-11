@@ -6,6 +6,7 @@ const run = (runAt: string, equityCents: number, benchmarkEquityCents: number): 
   id: runAt,
   runAt,
   strategy: "s",
+  llmCostCents: 100,
   model: "m",
   equityCents,
   benchmarkSymbol: "SPY",

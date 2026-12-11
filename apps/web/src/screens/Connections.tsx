@@ -13,7 +13,7 @@ export const Connections = () => {
     <>
       <PageHead title="Connections" />
       {SOURCES.map((s) => {
-        const sync = syncs.find((x) => x.source === s.name);
+        const sync = syncs[s.name];
         return (
           <Card
             key={s.name}
