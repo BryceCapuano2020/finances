@@ -22,6 +22,8 @@ export const monthLabel = (month: string): string => {
 
 export const longDay = (iso: string): string => `${WEEKDAYS[weekday(iso)]}, ${shortDate(iso)}`;
 
+export const fullDate = (iso: string): string => `${longDay(iso)}, ${iso.slice(0, 4)}`;
+
 const plural = (n: number): string => `${n} ${n === 1 ? "day" : "days"}`;
 
 export const inDaysLabel = (date: string, today: string): string => {

@@ -3,6 +3,7 @@ import { formatCents, formatDollars } from "@finances/core";
 import { NetWorthChart } from "../components/NetWorthChart.tsx";
 import { Card, PageHead, Scroll } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
+import { sourceLabel } from "../lib/labels.ts";
 import { currentNetWorth, netWorth } from "../lib/networth.ts";
 
 const TYPES: { type: AccountType; label: string }[] = [
@@ -50,7 +51,7 @@ export const Accounts = () => {
                     <tr key={a.id}>
                       <th scope="row">{a.name}</th>
                       <td className="muted">{a.institution}</td>
-                      <td className="muted">{a.source}</td>
+                      <td className="muted">{sourceLabel(a.source)}</td>
                       <td className={`num r ${a.balanceCents < 0 ? "neg" : ""}`}>
                         {formatCents(a.balanceCents)}
                       </td>

@@ -18,3 +18,12 @@ describe("moneyInput", () => {
     expect(centsToInput(1234)).toBe("12.34");
   });
 });
+
+describe("planned amount display", () => {
+  it("shows whole dollars with grouping and cents only when present", async () => {
+    const { plannedLabel } = await import("./moneyInput.ts");
+    expect(plannedLabel(200000)).toBe("$2,000");
+    expect(plannedLabel(123456)).toBe("$1,234.56");
+    expect(plannedLabel(0)).toBe("$0");
+  });
+});

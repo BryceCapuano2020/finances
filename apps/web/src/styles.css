@@ -775,13 +775,21 @@ main > * {
     position: static;
     height: auto;
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    align-items: center;
     border-right: 0;
     border-bottom: 1px solid var(--line);
     padding: var(--s3) var(--s4);
   }
   .brand {
     padding: var(--s2);
+    flex: none;
+  }
+  .nav a {
+    flex: none;
+    white-space: nowrap;
   }
   main {
     padding: var(--s4) var(--s4) var(--s6);

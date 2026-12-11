@@ -23,6 +23,7 @@ test.describe("transactions", () => {
     expect(await page.locator(".tx-row.sel").getAttribute("data-tx-id")).toBe(first);
     await page.keyboard.press("r");
     expect(await reviewCount(page)).toBeLessThanOrEqual(before);
+    await page.keyboard.press("Enter");
     await expect(page.locator(".panel")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator(".panel")).toHaveCount(0);

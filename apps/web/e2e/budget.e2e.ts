@@ -14,7 +14,7 @@ test("editing a planned amount updates the row and the totals", async ({ page })
   const input = row.locator(".cell-input");
   await input.fill("7777");
   await input.press("Enter");
-  await expect(input).toHaveValue("7777");
+  await expect(input).toHaveValue("$7,777");
   await expect(total).not.toHaveText(before);
   await expect(row.locator("td").last()).not.toHaveText(leftBefore);
 });

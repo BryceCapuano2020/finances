@@ -24,7 +24,8 @@ export const Transactions = () => {
     categoryId: "",
     onlyReview: false,
   });
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [cursorId, setCursorId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
   const names = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const filtered = useMemo(
@@ -32,7 +33,7 @@ export const Transactions = () => {
     [transactions, filters, categories],
   );
   const groups = useMemo(() => groupByDay(filtered), [filtered]);
-  const selected = transactions.find((t) => t.id === selectedId);
+  const opened = transactions.find((t) => t.id === openId);
 
   const toggleReviewed = (id: string, reviewed: boolean) =>
     patch(id, { reviewed }).then(
@@ -42,16 +43,22 @@ export const Transactions = () => {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (openId) setOpenId(null);
+        else setCursorId(null);
+        return;
+      }
       if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
-      const ids = filtered.map((t) => t.id);
+      const ids = groups.flatMap((g) => g.items.map((t) => t.id));
       if (e.key === "j" || e.key === "k") {
-        const next = neighborId(ids, selectedId, e.key === "j" ? 1 : -1);
-        setSelectedId(next);
+        const next = neighborId(ids, cursorId, e.key === "j" ? 1 : -1);
+        setCursorId(next);
         document.querySelector(`[data-tx-id="${next}"]`)?.scrollIntoView({ block: "nearest" });
-      } else if (e.key === "r" && selected) {
-        toggleReviewed(selected.id, true);
-      } else if (e.key === "Escape") {
-        setSelectedId(null);
+      } else if (e.key === "r") {
+        const id = openId ?? cursorId;
+        if (id) toggleReviewed(id, true);
+      } else if (e.key === "Enter" && cursorId && e.target === document.body) {
+        setOpenId(cursorId);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -62,7 +69,7 @@ export const Transactions = () => {
     <>
       <PageHead title="Transactions">
         <span className="muted small">{reviewCount(transactions)} need review</span>
-        <span className="muted small">j and k move, r reviews, Esc closes</span>
+        <span className="muted small">j and k move, r reviews, Enter opens, Esc closes</span>
       </PageHead>
       <Filters
         filters={filters}
@@ -71,7 +78,7 @@ export const Transactions = () => {
         onChange={setFilters}
       />
       <ErrorText message={error || actionError} />
-      <div className={selected ? "with-panel" : ""}>
+      <div className={opened ? "with-panel" : ""}>
         <div className="card">
           {groups.length === 0 && !loading ? (
             <p className="muted pad">No transactions match.</p>
@@ -87,8 +94,11 @@ export const Transactions = () => {
                   key={t.id}
                   tx={t}
                   category={t.categoryId ? names.get(t.categoryId) : undefined}
-                  selected={t.id === selectedId}
-                  onSelect={() => setSelectedId(t.id)}
+                  selected={t.id === cursorId}
+                  onSelect={() => {
+                    setCursorId(t.id);
+                    setOpenId(t.id);
+                  }}
                   onToggleReviewed={() => toggleReviewed(t.id, !t.reviewed)}
                 />
               ))}
@@ -102,13 +112,13 @@ export const Transactions = () => {
             </div>
           ) : null}
         </div>
-        {selected ? (
+        {opened ? (
           <Panel
-            key={selected.id}
-            tx={selected}
+            key={opened.id}
+            tx={opened}
             categories={categories}
-            onSave={(change) => patch(selected.id, change)}
-            onClose={() => setSelectedId(null)}
+            onSave={(change) => patch(opened.id, change)}
+            onClose={() => setOpenId(null)}
           />
         ) : null}
       </div>

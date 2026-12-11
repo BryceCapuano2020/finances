@@ -2,6 +2,7 @@ import { type Category, formatCents, type Transaction } from "@finances/core";
 import { useState } from "react";
 import { ApiError } from "../../api.ts";
 import { ErrorText } from "../../components/ErrorText.tsx";
+import { fullDate } from "../../lib/dates.ts";
 import { buildPatch, type TxPatch } from "../../lib/transactionPatch.ts";
 import { RuleOffer } from "./RuleOffer.tsx";
 
@@ -49,7 +50,7 @@ export const Panel = ({
       </div>
       <div className="num panel-amount">{formatCents(tx.amountCents)}</div>
       <div className="muted small">
-        {tx.date} {tx.pending ? "Pending" : ""}
+        {fullDate(tx.date)} {tx.pending ? "Pending" : ""}
       </div>
       <div className="muted small">{tx.rawDescription}</div>
       <label className="field">
