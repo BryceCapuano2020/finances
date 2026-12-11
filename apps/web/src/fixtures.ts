@@ -1,0 +1,295 @@
+import type {
+  Account,
+  BudgetLine,
+  Category,
+  Goal,
+  Insight,
+  PaperRun,
+  RecurringStream,
+  Snapshot,
+  SyncResult,
+  Transaction,
+} from "@finances/core";
+import { addDays, daysBetween } from "./lib/dates.ts";
+
+export const DEMO_TODAY = "2030-12-10";
+
+const account = (id: string, name: string, type: Account["type"], balance: number): Account => ({
+  id,
+  source: id === "brokerage" ? "snaptrade" : "monarch",
+  externalId: id,
+  name,
+  institution: type === "investment" ? "Example Brokerage" : "Example Bank",
+  type,
+  subtype: "",
+  balanceCents: balance * 100,
+  updatedAt: `${DEMO_TODAY}T08:00:00Z`,
+});
+
+const accounts: Account[] = [
+  account("checking", "Checking", "cash", 14_800),
+  account("savings", "Savings", "cash", 42_000),
+  account("card1", "Card 1", "credit", -1_840),
+  account("card2", "Card 2", "credit", -620),
+  account("brokerage", "Brokerage", "investment", 61_400),
+  account("ira", "Retirement", "investment", 58_200),
+  account("auto", "Auto loan", "loan", -6_200),
+];
+
+const category = (
+  id: string,
+  name: string,
+  group: string,
+  kind: Category["kind"],
+  variability: Category["variability"],
+  rollover = false,
+): Category => ({ id, name, group, kind, variability, rollover, emoji: "", disabled: false });
+
+const categories: Category[] = [
+  category("paycheck", "Paychecks", "Income", "income", null),
+  category("rent", "Rent", "Housing", "expense", "fixed"),
+  category("utilities", "Gas & electric", "Housing", "expense", "fixed"),
+  category("internet", "Internet", "Housing", "expense", "fixed"),
+  category("gym", "Gym", "Health", "expense", "fixed"),
+  category("streaming", "Streaming", "Entertainment", "expense", "fixed"),
+  category("groceries", "Groceries", "Food", "expense", "flexible", true),
+  category("restaurants", "Restaurants", "Food", "expense", "flexible"),
+  category("coffee", "Coffee shops", "Food", "expense", "flexible"),
+  category("shopping", "Shopping", "Lifestyle", "expense", "flexible"),
+  category("transit", "Public transit", "Transport", "expense", "flexible"),
+  category("insurance", "Insurance", "Transport", "expense", "non_monthly"),
+  category("travel", "Travel", "Lifestyle", "expense", "non_monthly"),
+  category("transfer", "Transfer", "Transfers", "transfer", null),
+];
+
+const planned: Record<string, number> = {
+  rent: 2000,
+  utilities: 100,
+  internet: 55,
+  gym: 130,
+  streaming: 16,
+  groceries: 450,
+  restaurants: 580,
+  coffee: 100,
+  shopping: 350,
+  transit: 100,
+  insurance: 150,
+  travel: 200,
+};
+
+const budget: BudgetLine[] = Object.entries(planned).map(([categoryId, dollars]) => ({
+  month: "2030-12",
+  categoryId,
+  plannedCents: dollars * 100,
+  rolloverCents: categoryId === "groceries" ? 4_000 : 0,
+}));
+
+const buildTransactions = (): Transaction[] => {
+  const list: Transaction[] = [];
+  let seed = 7;
+  const rand = (min: number, max: number) => {
+    seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+    return min + (seed % (max - min + 1));
+  };
+  const add = (
+    date: string,
+    accountId: string,
+    merchant: string,
+    categoryId: string | null,
+    cents: number,
+  ) => {
+    const age = daysBetween(date, DEMO_TODAY);
+    list.push({
+      id: `t${list.length}`,
+      accountId,
+      date,
+      amountCents: cents,
+      merchant,
+      rawDescription: merchant.toUpperCase(),
+      categoryId,
+      notes: "",
+      pending: age === 0,
+      reviewed: age > 6,
+    });
+  };
+  for (let i = 365; i >= 0; i--) {
+    const date = addDays(DEMO_TODAY, -i);
+    const day = Number(date.slice(8));
+    const month = date.slice(0, 7);
+    if (day === 1) add(date, "checking", "Maple Property Mgmt", "rent", -200_000);
+    if (day === 7) {
+      add(date, "checking", "Transfer to Savings", "transfer", -100_000);
+      add(date, "savings", "Transfer from Checking", "transfer", 100_000);
+    }
+    if (day === 9) add(date, "checking", "City Power & Gas", "utilities", -rand(7_000, 11_000));
+    if (day === 14) add(date, "checking", "Fastlane Internet", "internet", -5_500);
+    if (day === 15) add(date, "card1", "Ironworks Gym", "gym", -12_995);
+    if (day === 22) add(date, "card1", "StreamBox", "streaming", -1_599);
+    if (day === 20 && Number(month.slice(5)) % 3 === 0)
+      add(date, "checking", "Shield Insurance", "insurance", -45_000);
+    if (day === 12 && month.endsWith("-07")) add(date, "card2", "Skyway Air", "travel", -62_000);
+    if (i % 14 === 1) add(date, "checking", "Northwind Payroll", "paycheck", 320_000);
+    if (i % 4 === 0) add(date, "card1", "Corner Market", "groceries", -rand(3_500, 8_500));
+    if (i % 6 === 2) add(date, "card1", "Harbor Ramen", "restaurants", -rand(2_800, 7_500));
+    if (i % 3 === 1) add(date, "card1", "Bluebird Coffee", "coffee", -rand(450, 850));
+    if (i % 11 === 5) add(date, "card2", "Trailhead Outfitters", "shopping", -rand(3_000, 14_000));
+    if (i % 3 === 0) add(date, "card1", "Metro Transit", "transit", -250);
+  }
+  add("2030-12-08", "card2", "Pine Street Hardware", null, -14_800);
+  return list.reverse();
+};
+
+const recurring: RecurringStream[] = [
+  ["rent", "Maple Property Mgmt", "monthly", 200_000, "2030-12-13"],
+  ["gym", "Ironworks Gym", "monthly", 12_995, "2030-12-15"],
+  ["internet", "Fastlane Internet", "monthly", 5_500, "2030-12-19"],
+  ["streaming", "StreamBox", "monthly", 1_599, "2030-12-22"],
+  ["insurance", "Shield Insurance", "quarterly", 45_000, "2030-12-20"],
+].map(([categoryId, merchant, cadence, amountCents, nextDate]) => ({
+  id: `r-${categoryId}`,
+  merchant: String(merchant),
+  cadence: cadence as RecurringStream["cadence"],
+  amountCents: Number(amountCents),
+  accountId: null,
+  categoryId: String(categoryId),
+  lastDate: null,
+  nextDate: String(nextDate),
+}));
+
+const goals: Goal[] = [
+  {
+    id: "g1",
+    name: "Emergency fund",
+    targetCents: 2_400_000,
+    currentCents: 1_680_000,
+    monthlyPlannedCents: 100_000,
+  },
+  {
+    id: "g2",
+    name: "Trip fund",
+    targetCents: 400_000,
+    currentCents: 110_000,
+    monthlyPlannedCents: 30_000,
+  },
+  {
+    id: "g3",
+    name: "Down payment",
+    targetCents: 6_000_000,
+    currentCents: 1_950_000,
+    monthlyPlannedCents: 150_000,
+  },
+];
+
+const insights: Insight[] = [
+  {
+    key: "budget_drift:rent",
+    kind: "budget_drift",
+    severity: "act",
+    title: "Rent budget is $500 below what you pay",
+    detail: "The rent line has been $2,000 for three months. Raise the budget to match.",
+    figures: [
+      { label: "Budget", cents: 150_000 },
+      { label: "Actual", cents: 200_000 },
+    ],
+    subjectIds: ["rent"],
+  },
+  {
+    key: "cash_savings:idle",
+    kind: "cash_savings",
+    severity: "warn",
+    title: "Checking holds $9,800 above your buffer",
+    detail: "A one month buffer is $5,000. Move the rest to savings.",
+    figures: [
+      { label: "Idle", cents: 980_000 },
+      { label: "Missed yield", value: "$33/mo" },
+    ],
+    subjectIds: ["checking"],
+  },
+  {
+    key: "data_hygiene:rules",
+    kind: "data_hygiene",
+    severity: "info",
+    title: "3 rules do the same thing",
+    detail: "Three rules set Groceries for the same merchant. Keep one.",
+    figures: [{ label: "Rules", value: "3" }],
+    subjectIds: [],
+  },
+  {
+    key: "data_hygiene:uncategorized",
+    kind: "data_hygiene",
+    severity: "info",
+    title: "1 transaction has no category",
+    detail: "Pine Street Hardware on Dec 8 is uncategorized.",
+    figures: [{ label: "Amount", cents: 14_800 }],
+    subjectIds: [],
+  },
+];
+
+const runs: PaperRun[] = [0, 1, 2, 3, 4, 5].map((week) => ({
+  id: `run${week}`,
+  runAt: `${addDays("2030-11-03", week * 7)}T13:30:00Z`,
+  strategy: "ai-hedge-fund",
+  model: "demo",
+  equityCents: 1_000_000 + [0, 4_000, -2_500, 6_000, 3_000, 7_500][week]! * 10,
+  benchmarkSymbol: "SPY",
+  benchmarkEquityCents: 1_000_000 + [0, 5_000, 2_000, 9_500, 8_000, 10_500][week]! * 10,
+  proposals:
+    week === 5
+      ? [
+          {
+            symbol: "AAAA",
+            side: "buy",
+            notionalCents: 40_000,
+            thesis: "Demo thesis one.",
+            exitCondition: "Demo exit one.",
+          },
+          {
+            symbol: "BBBB",
+            side: "sell",
+            notionalCents: 25_000,
+            thesis: "Demo thesis two.",
+            exitCondition: "Demo exit two.",
+          },
+          {
+            symbol: "CCCC",
+            side: "buy",
+            notionalCents: 15_000,
+            thesis: "Demo thesis three.",
+            exitCondition: "Demo exit three.",
+          },
+        ]
+      : [],
+}));
+
+const syncs: SyncResult[] = [
+  {
+    source: "monarch",
+    startedAt: `${DEMO_TODAY}T07:46:00Z`,
+    finishedAt: `${DEMO_TODAY}T07:46:20Z`,
+    ok: true,
+    counts: { accounts: 6, transactions: 412 },
+  },
+  {
+    source: "snaptrade",
+    startedAt: `${DEMO_TODAY}T07:46:20Z`,
+    finishedAt: `${DEMO_TODAY}T07:46:31Z`,
+    ok: true,
+    counts: { accounts: 1, holdings: 14 },
+  },
+];
+
+export const demoSnapshot = (): Snapshot => ({
+  asOf: DEMO_TODAY,
+  accounts,
+  categories,
+  transactions: buildTransactions(),
+  budget,
+  recurring,
+  goals,
+  rules: [],
+  holdings: [],
+});
+
+export const demoInsights = (): Insight[] => insights;
+export const demoRuns = (): PaperRun[] => runs;
+export const demoSyncs = (): SyncResult[] => syncs;

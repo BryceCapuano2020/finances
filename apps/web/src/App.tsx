@@ -1,1 +1,47 @@
-export const App = () => <main>Finances</main>;
+import { Nav } from "./components/Nav.tsx";
+import { DataProvider, useData } from "./data.tsx";
+import { useRoute } from "./router.ts";
+import { Accounts } from "./screens/Accounts.tsx";
+import { Budget } from "./screens/Budget.tsx";
+import { CashFlowScreen } from "./screens/CashFlowScreen.tsx";
+import { Connections } from "./screens/Connections.tsx";
+import { Dashboard } from "./screens/Dashboard.tsx";
+import { Goals } from "./screens/Goals.tsx";
+import { Insights } from "./screens/Insights.tsx";
+import { Recurring } from "./screens/Recurring.tsx";
+import { Sleeve } from "./screens/Sleeve.tsx";
+import { Transactions } from "./screens/Transactions.tsx";
+
+const SCREENS: Record<string, () => React.JSX.Element> = {
+  "/": Dashboard,
+  "/accounts": Accounts,
+  "/transactions": Transactions,
+  "/cash-flow": CashFlowScreen,
+  "/budget": Budget,
+  "/recurring": Recurring,
+  "/goals": Goals,
+  "/insights": Insights,
+  "/sleeve": Sleeve,
+  "/connections": Connections,
+};
+
+const Shell = () => {
+  const route = useRoute();
+  const { demo } = useData();
+  const Screen = SCREENS[route] ?? Dashboard;
+  return (
+    <div className="shell">
+      <Nav route={route} />
+      <main>
+        {demo ? <p className="demo-banner">Demo data. The API is not connected.</p> : null}
+        <Screen />
+      </main>
+    </div>
+  );
+};
+
+export const App = () => (
+  <DataProvider>
+    <Shell />
+  </DataProvider>
+);
