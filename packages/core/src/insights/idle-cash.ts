@@ -10,6 +10,7 @@ const WINDOW_MONTHS = 3;
 const BUFFER_MONTHS = 2;
 const ACT_MISSED_CENTS = 10000;
 const WARN_MISSED_CENTS = 1000;
+const MIN_HISTORY_DAYS = 60;
 
 const monthlyOutflow = (snapshot: Snapshot): number => {
   const transferIds = new Set(
@@ -23,10 +24,17 @@ const monthlyOutflow = (snapshot: Snapshot): number => {
   return Math.round(-sum(outflows.map((t) => t.amountCents)) / WINDOW_MONTHS);
 };
 
+const historyDays = (snapshot: Snapshot): number => {
+  const dates = snapshot.transactions.map((t) => t.date).sort();
+  return dates[0] ? daysBetween(dates[0], snapshot.asOf) : 0;
+};
+
 export const idleCash: Detector = (snapshot) => {
   const cash = snapshot.accounts.filter((a) => a.type === "cash");
   const total = sum(cash.map((a) => a.balanceCents));
-  const buffer = BUFFER_MONTHS * monthlyOutflow(snapshot);
+  const outflow = monthlyOutflow(snapshot);
+  if (outflow <= 0 || historyDays(snapshot) < MIN_HISTORY_DAYS) return [];
+  const buffer = BUFFER_MONTHS * outflow;
   const idle = total - buffer;
   if (idle <= 0) return [];
   const missed = Math.round((idle * REFERENCE_APY) / 12);
