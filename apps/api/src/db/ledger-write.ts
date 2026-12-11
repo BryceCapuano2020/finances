@@ -2,7 +2,7 @@ import type { LedgerStore, LedgerWriter } from "@finances/core";
 import { flag } from "./ledger-rows.ts";
 
 export interface TransactionOverride {
-  categoryId?: string;
+  categoryId?: string | null;
   notes?: string;
   reviewed?: boolean;
 }
@@ -120,9 +120,45 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
         ),
       );
     },
-    closeAccounts: () => Promise.reject(new Error("closeAccounts not implemented")),
-    removeAccounts: () => Promise.reject(new Error("removeAccounts not implemented")),
-    carryOverrides: () => Promise.reject(new Error("carryOverrides not implemented")),
+    async closeAccounts(ids, on) {
+      if (!ids.length) return;
+      await db.batch(
+        ids.map((id) => db.prepare("UPDATE accounts SET closed_on = ? WHERE id = ?").bind(on, id)),
+      );
+    },
+
+    async removeAccounts(ids) {
+      if (!ids.length) return;
+      await db.batch(
+        ids.flatMap((id) => [
+          db
+            .prepare(
+              `DELETE FROM transaction_overrides
+               WHERE transaction_id IN (SELECT id FROM transactions WHERE account_id = ?)`,
+            )
+            .bind(id),
+          db.prepare("DELETE FROM transactions WHERE account_id = ?").bind(id),
+          db.prepare("DELETE FROM holdings WHERE account_id = ?").bind(id),
+          db.prepare("DELETE FROM account_balances WHERE account_id = ?").bind(id),
+          db.prepare("DELETE FROM accounts WHERE id = ?").bind(id),
+        ]),
+      );
+    },
+
+    async carryOverrides(moves) {
+      if (!moves.length) return;
+      await db.batch(
+        moves.map((m) =>
+          db
+            .prepare(
+              `UPDATE transaction_overrides SET transaction_id = ?
+               WHERE transaction_id = ?
+                 AND NOT EXISTS (SELECT 1 FROM transaction_overrides WHERE transaction_id = ?)`,
+            )
+            .bind(m.to, m.from, m.to),
+        ),
+      );
+    },
 
     async removeTransactions(ids) {
       if (!ids.length) return;
@@ -298,16 +334,18 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
     async setOverride(transactionId, o) {
       const r = await db
         .prepare(
-          `INSERT INTO transaction_overrides (transaction_id, category_id, notes, reviewed, updated_at)
-           SELECT id, ?, ?, ?, ? FROM transactions WHERE id = ?
+          `INSERT INTO transaction_overrides (transaction_id, category_id, category_override, notes, reviewed, updated_at)
+           SELECT id, ?, ?, ?, ?, ? FROM transactions WHERE id = ?
            ON CONFLICT(transaction_id) DO UPDATE SET
-             category_id = COALESCE(excluded.category_id, category_id),
+             category_id = CASE WHEN excluded.category_override = 1 THEN excluded.category_id ELSE category_id END,
+             category_override = MAX(category_override, excluded.category_override),
              notes = COALESCE(excluded.notes, notes),
              reviewed = COALESCE(excluded.reviewed, reviewed),
              updated_at = excluded.updated_at`,
         )
         .bind(
           o.categoryId ?? null,
+          flag(o.categoryId !== undefined),
           o.notes ?? null,
           o.reviewed === undefined ? null : flag(o.reviewed),
           now(),

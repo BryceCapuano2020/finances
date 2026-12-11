@@ -90,6 +90,13 @@ describe("PATCH /transactions/:id", () => {
       reviewed: true,
     });
     expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      id: "t1",
+      categoryId: "c2",
+      categoryFromUser: true,
+      notes: "mine",
+      reviewed: true,
+    });
     const list = (await (
       await get("/transactions?from=2026-01-01&to=2026-01-31")
     ).json()) as Transaction[];
@@ -105,13 +112,23 @@ describe("PATCH /transactions/:id", () => {
     expect((await send("PATCH", "/transactions/nope", { notes: "x" })).status).toBe(404);
   });
 
-  it.each([{ notes: 5 }, { reviewed: "yes" }, { categoryId: 3 }, {}, { other: 1 }])(
-    "rejects body %j with 400",
-    async (body) => {
-      const { send } = await setup();
-      expect((await send("PATCH", "/transactions/t1", body)).status).toBe(400);
-    },
-  );
+  it("clears the category with null", async () => {
+    const { send } = await setup();
+    const res = await send("PATCH", "/transactions/t1", { categoryId: null });
+    expect(await res.json()).toMatchObject({ categoryId: null, categoryFromUser: true });
+  });
+
+  it.each([
+    { notes: 5 },
+    { notes: "x".repeat(2_001) },
+    { reviewed: "yes" },
+    { categoryId: 3 },
+    {},
+    { other: 1 },
+  ])("rejects body #%# with 400", async (body) => {
+    const { send } = await setup();
+    expect((await send("PATCH", "/transactions/t1", body)).status).toBe(400);
+  });
 
   it("rejects invalid json with 400", async () => {
     const { store } = await setup();
@@ -173,18 +190,48 @@ describe("GET /sync-status", () => {
 describe("GET /net-worth", () => {
   it("returns points in range", async () => {
     const { store, get } = await setup();
-    await store.replaceNetWorth("monarch", [
-      { date: "2026-01-01", assetsCents: 100, liabilitiesCents: -10 },
-      { date: "2026-05-01", assetsCents: 200, liabilitiesCents: -10 },
+    await store.recordBalances([
+      { accountId: "a1", date: "2026-01-01", balanceCents: 100 },
+      { accountId: "a2", date: "2026-01-01", balanceCents: -10 },
+      { accountId: "a1", date: "2026-05-01", balanceCents: 200 },
     ]);
     const res = await get("/net-worth?from=2026-01-01&to=2026-02-01");
     expect(await res.json()).toEqual([
       { date: "2026-01-01", assetsCents: 100, liabilitiesCents: -10 },
+      { date: "2026-02-01", assetsCents: 100, liabilitiesCents: -10 },
     ]);
   });
 
   it("rejects bad dates", async () => {
     const { get } = await setup();
     expect((await get("/net-worth?from=x&to=2026-01-31")).status).toBe(400);
+  });
+});
+
+describe("paging, caps and errors", () => {
+  it("pages transactions with offset", async () => {
+    const { get } = await setup();
+    const res = await get("/transactions?from=2026-01-01&to=2026-12-31&limit=1&offset=1");
+    expect(((await res.json()) as Transaction[]).map((t) => t.id)).toEqual(["t2"]);
+    expect((await get("/transactions?from=2026-01-01&to=2026-12-31&offset=-1")).status).toBe(400);
+  });
+
+  it("caps snapshot ranges at 731 days", async () => {
+    const { get } = await setup();
+    expect((await get("/snapshot?from=2024-01-01&to=2025-12-31")).status).toBe(200);
+    const res = await get("/snapshot?from=2024-01-01&to=2026-01-02");
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: expect.any(String) });
+  });
+
+  it("answers store failures with a json error", async () => {
+    const { store } = await setup();
+    const broken = ledgerRoutes(() => ({
+      ...store,
+      accounts: () => Promise.reject(new Error("db down")),
+    }));
+    const res = await broken.request("/accounts");
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: "internal error" });
   });
 });

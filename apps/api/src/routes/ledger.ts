@@ -1,35 +1,36 @@
 import type { SourceName } from "@finances/core";
 import { Hono } from "hono";
-import type { OverridableLedger, TransactionOverride } from "../db/ledger.ts";
+import type { OverridableLedger } from "../db/ledger.ts";
 import { boundedInt, isoDate } from "../parse.ts";
 import { ledgerEditRoutes } from "./ledger-edit.ts";
+import { parseOverride } from "./ledger-input.ts";
+import { badRequest, found, notFound } from "./ledger-respond.ts";
 
 const parseLimit = boundedInt({ min: 1, max: 500, fallback: 100 });
 
-const parseRange = (from: string | undefined, to: string | undefined) => {
+const parseOffset = boundedInt({ min: 0, max: 1_000_000, fallback: 0 });
+
+const MAX_SNAPSHOT_DAYS = 731;
+const DAY_MS = 86_400_000;
+
+const parseRange = (from: string | undefined, to: string | undefined, maxDays?: number) => {
   const start = isoDate(from);
   const end = isoDate(to);
-  return start && end && start <= end ? { from: start, to: end } : null;
-};
-
-const parseOverride = (body: unknown): TransactionOverride | null => {
-  if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
-  const { categoryId, notes, reviewed, ...rest } = body as Record<string, unknown>;
-  const valid =
-    Object.keys(rest).length === 0 &&
-    (categoryId === undefined || typeof categoryId === "string") &&
-    (notes === undefined || typeof notes === "string") &&
-    (reviewed === undefined || typeof reviewed === "boolean");
-  const present = [categoryId, notes, reviewed].some((v) => v !== undefined);
-  return valid && present ? (body as TransactionOverride) : null;
+  if (!start || !end || start > end) return null;
+  const days = (Date.parse(end) - Date.parse(start)) / DAY_MS;
+  return maxDays !== undefined && days > maxDays ? null : { from: start, to: end };
 };
 
 const syncSources: SourceName[] = ["plaid", "snaptrade"];
 
 export const ledgerRoutes = (store: () => OverridableLedger) => {
   const app = new Hono();
-  const bad = (message: string) => Response.json({ error: message }, { status: 400 });
-  const missing = (message: string) => Response.json({ error: message }, { status: 404 });
+  const bad = badRequest;
+
+  app.onError((error) => {
+    console.error(error);
+    return Response.json({ error: "internal error" }, { status: 500 });
+  });
 
   app.route("/", ledgerEditRoutes(store));
 
@@ -40,21 +41,25 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
     if (!range) return bad("from and to must be YYYY-MM-DD with from <= to");
     const limit = parseLimit(c.req.query("limit"));
     if (limit === null) return bad("limit must be an integer from 1 to 500");
+    const offset = parseOffset(c.req.query("offset"));
+    if (offset === null) return bad("offset must be an integer from 0 to 1000000");
     const accountId = c.req.query("accountId");
-    return c.json(await store().transactions({ ...range, limit, ...(accountId && { accountId }) }));
+    return c.json(
+      await store().transactions({ ...range, limit, offset, ...(accountId && { accountId }) }),
+    );
   });
 
   app.patch("/transactions/:id", async (c) => {
     const override = parseOverride(await c.req.json().catch(() => null));
     if (!override) return bad("body must set categoryId, notes or reviewed");
-    return (await store().setOverride(c.req.param("id"), override))
-      ? c.json({ ok: true })
-      : missing("transaction not found");
+    const id = c.req.param("id");
+    const saved = await store().setOverride(id, override);
+    return found(saved ? await store().transactionById(id) : null, "transaction");
   });
 
   app.get("/snapshot", async (c) => {
-    const range = parseRange(c.req.query("from"), c.req.query("to"));
-    if (!range) return bad("from and to must be YYYY-MM-DD with from <= to");
+    const range = parseRange(c.req.query("from"), c.req.query("to"), MAX_SNAPSHOT_DAYS);
+    if (!range) return bad("from and to must be YYYY-MM-DD, at most 731 days apart");
     return c.json(await store().snapshot(range.from, range.to));
   });
 
@@ -67,9 +72,7 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
   app.get("/insights", async (c) => c.json(await store().insights()));
 
   app.post("/insights/:key/dismiss", async (c) =>
-    (await store().dismissInsight(c.req.param("key")))
-      ? c.json({ ok: true })
-      : missing("insight not found"),
+    (await store().dismissInsight(c.req.param("key"))) ? c.json({ ok: true }) : notFound("insight"),
   );
 
   app.get("/sync-status", async (c) => {
