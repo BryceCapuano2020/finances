@@ -7,22 +7,26 @@ export { matchesRule } from "./match.ts";
 const categoryIdByName = (categories: Category[], name: string): string | undefined =>
   categories.find((c) => !c.disabled && c.name.toLowerCase() === name.toLowerCase())?.id;
 
-const applyRule = (rule: Rule, t: Transaction): Transaction => ({
-  ...t,
-  categoryId: rule.actions.setCategoryId ?? t.categoryId,
-  merchant: rule.actions.setMerchant ?? t.merchant,
-});
-
-const mapProviderCategory = (categories: Category[], t: Transaction): Transaction => {
-  if (t.categoryId !== null || !t.providerCategory) return t;
+const mapProviderCategory = (categories: Category[], t: Transaction): string | null => {
+  if (t.categoryId !== null || !t.providerCategory) return t.categoryId;
   const name = defaultCategoryName(t.providerCategory);
-  const categoryId = name ? categoryIdByName(categories, name) : undefined;
-  return categoryId ? { ...t, categoryId } : t;
+  return (name && categoryIdByName(categories, name)) || null;
 };
 
+const firstAction = <K extends keyof Rule["actions"]>(
+  matched: Rule[],
+  action: K,
+): Rule["actions"][K] | undefined =>
+  matched.find((r) => r.actions[action] !== undefined)?.actions[action];
+
 const categorizeOne = (snapshot: Snapshot, t: Transaction): Transaction => {
-  const rule = snapshot.rules.find((r) => matchesRule(r, t));
-  return rule ? applyRule(rule, t) : mapProviderCategory(snapshot.categories, t);
+  const matched = snapshot.rules.filter((r) => matchesRule(r, t));
+  return {
+    ...t,
+    categoryId:
+      firstAction(matched, "setCategoryId") ?? mapProviderCategory(snapshot.categories, t),
+    merchant: firstAction(matched, "setMerchant") ?? t.merchant,
+  };
 };
 
 export const categorize = (snapshot: Snapshot): Transaction[] =>

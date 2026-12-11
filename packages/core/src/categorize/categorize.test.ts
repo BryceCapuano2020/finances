@@ -113,7 +113,7 @@ describe("categorize", () => {
     expect(categorize(snapshot)).toEqual([]);
   });
 
-  it("lets a matching rule block the provider mapping", () => {
+  it("lets a rule without a category fall through to the provider mapping", () => {
     const snapshot = withSnapshot({
       categories,
       transactions: [
@@ -121,6 +121,28 @@ describe("categorize", () => {
       ],
       rules: [rule({ id: "r1", criteria: {}, actions: { addTags: ["x"] } })],
     });
-    expect(categorize(snapshot)).toEqual([]);
+    expect(categorize(snapshot)[0]?.categoryId).toBe("groc");
+  });
+
+  it("applies a merchant-only rule and still lets a later rule set the category", () => {
+    const snapshot = withSnapshot({
+      categories,
+      transactions: [tx({ id: "t1", merchant: "mkt 12" })],
+      rules: [
+        rule({
+          id: "r1",
+          criteria: { merchant: { op: "contains", value: "mkt" } },
+          actions: { setMerchant: "Corner Market" },
+        }),
+        rule({
+          id: "r2",
+          criteria: { merchant: { op: "contains", value: "mkt" } },
+          actions: { setCategoryId: "groc" },
+        }),
+      ],
+    });
+    const [changed] = categorize(snapshot);
+    expect(changed?.merchant).toBe("Corner Market");
+    expect(changed?.categoryId).toBe("groc");
   });
 });
