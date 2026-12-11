@@ -11,3 +11,4 @@
 - Workstreams own disjoint paths. See `docs/ownership.md`.
 - Check everything with `npx -y -p node@24 -- npm run check`.
 - Shared helpers live in one place: dates and money formatting in `packages/core`, request parsing in `apps/api/src/parse.ts`, OAuth rows in `apps/api/src/db/oauth-store.ts`. Use them, don't copy them.
+- UI work is not done until you have used it in a browser (hover, click, type, resize) and the Playwright suite in `apps/web/e2e` covers the interaction. CI runs it on every PR.
