@@ -5,6 +5,7 @@ import { LineChart } from "../components/LineChart.tsx";
 import { Card, PageHead, Scroll, Segmented } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import {
+  currentNetWorth,
   lastDays,
   netWorth,
   netWorthSeries,
@@ -32,7 +33,9 @@ export const Accounts = () => {
   return (
     <>
       <PageHead title="Accounts">
-        <span className="num value-lg">{formatDollars(netWorth(snapshot.accounts))}</span>
+        <span className="num value-lg">
+          {formatDollars(currentNetWorth(points, snapshot.accounts))}
+        </span>
       </PageHead>
       <Card
         title="Net worth"

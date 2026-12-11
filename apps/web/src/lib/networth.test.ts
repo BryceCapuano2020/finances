@@ -1,6 +1,13 @@
 import type { Account, NetWorthPoint } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { changeOver, lastDays, netWorth, netWorthSeries, rangeDays } from "./networth.ts";
+import {
+  changeOver,
+  currentNetWorth,
+  lastDays,
+  netWorth,
+  netWorthSeries,
+  rangeDays,
+} from "./networth.ts";
 
 const acct = (id: string, balanceCents: number): Account => ({
   id,
@@ -70,5 +77,28 @@ describe("rangeDays", () => {
     expect(rangeDays("3M")).toBe(90);
     expect(rangeDays("1Y")).toBe(365);
     expect(rangeDays("ALL")).toBe(365);
+  });
+});
+
+describe("currentNetWorth", () => {
+  const accounts: Account[] = [
+    { ...acct("checking", 500000), type: "cash" },
+    { ...acct("brokerage", 3000000), type: "investment" },
+    { ...acct("card", -200000), type: "credit" },
+    { ...acct("loan", -800000), type: "loan" },
+  ];
+  it("sums every account type without negating liabilities again", () => {
+    expect(currentNetWorth([], accounts)).toBe(2500000);
+  });
+  it("is the latest point when the series has data", () => {
+    expect(
+      currentNetWorth(
+        [pt("2030-12-09", 3000000, -400000), pt("2030-12-10", 3500000, -1000000)],
+        accounts,
+      ),
+    ).toBe(2500000);
+  });
+  it("uses the last point even when balances differ", () => {
+    expect(currentNetWorth([pt("2030-12-10", 100, -40)], accounts)).toBe(60);
   });
 });

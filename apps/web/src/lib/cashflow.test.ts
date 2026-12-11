@@ -1,6 +1,6 @@
 import type { Category, Transaction } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { cashFlow } from "./cashflow.ts";
+import { cashFlow, displayedSavingsRate } from "./cashflow.ts";
 
 const cat = (id: string, group: string, kind: Category["kind"]): Category => ({
   id,
@@ -76,9 +76,90 @@ describe("cashFlow", () => {
     );
     expect(d.netCents).toBe(-2000);
     expect(d.nodes.some((n) => n.label === "Deficit" && n.col === 0)).toBe(true);
-    expect(d.savingsRate).toBe(-2);
+    expect(d.savingsRate).toBe(-1);
   });
   it("handles no income", () => {
     expect(cashFlow(categories, [], "2030-12-01", "2030-12-31").savingsRate).toBe(0);
+  });
+});
+
+describe("transfers and refunds", () => {
+  const withMerchant = (merchant: string, amountCents: number): Transaction => ({
+    ...tx(null, amountCents),
+    id: merchant,
+    merchant,
+    rawDescription: merchant.toUpperCase(),
+  });
+  const cats = [
+    ...categories,
+    cat("ccpay", "Transfers", "transfer"),
+    cat("adjust", "Transfers", "transfer"),
+  ];
+  it("keeps transfer kinds out of both in and out", () => {
+    const r = cashFlow(
+      cats,
+      [
+        tx("pay", 100000),
+        tx("food", -20000),
+        tx("ccpay", -50000),
+        tx("ccpay", 50000),
+        tx("adjust", -7000),
+      ],
+      "2030-12-01",
+      "2030-12-31",
+    );
+    expect(r.incomeCents).toBe(100000);
+    expect(r.expenseCents).toBe(20000);
+  });
+  it("skips uncategorized rows that look like transfers", () => {
+    const r = cashFlow(
+      cats,
+      [
+        tx("pay", 100000),
+        withMerchant("Online Transfer to Savings", -30000),
+        withMerchant("Credit Card Payment", -45000),
+        withMerchant("Corner Market", -5000),
+      ],
+      "2030-12-01",
+      "2030-12-31",
+    );
+    expect(r.expenseCents).toBe(5000);
+  });
+  it("treats refunds in expense categories as less spending, never income", () => {
+    const r = cashFlow(
+      cats,
+      [tx("food", -20000), tx("food", 5000), tx("pay", 100000)],
+      "2030-12-01",
+      "2030-12-31",
+    );
+    expect(r.incomeCents).toBe(100000);
+    expect(r.expenseCents).toBe(15000);
+  });
+  it("does not count positive uncategorized rows as income", () => {
+    const r = cashFlow(
+      cats,
+      [withMerchant("Friend repays dinner", 4000), tx("pay", 100000)],
+      "2030-12-01",
+      "2030-12-31",
+    );
+    expect(r.incomeCents).toBe(100000);
+  });
+});
+
+describe("displayedSavingsRate", () => {
+  const flow = (incomeCents: number, savingsRate: number) =>
+    ({ incomeCents, savingsRate }) as never;
+  it("is null when month income is under 10% of the trailing monthly average", () => {
+    expect(displayedSavingsRate(flow(10000, 0.5), flow(900000, 0.3), 90)).toBeNull();
+  });
+  it("shows the rate otherwise", () => {
+    expect(displayedSavingsRate(flow(100000, 0.4), flow(900000, 0.3), 90)).toBe(0.4);
+  });
+  it("is clamped to plus or minus 100%", () => {
+    expect(displayedSavingsRate(flow(100000, -3), flow(900000, 0.3), 90)).toBe(-1);
+    expect(displayedSavingsRate(flow(100000, 2), flow(900000, 0.3), 90)).toBe(1);
+  });
+  it("shows the rate when there is no trailing income to compare", () => {
+    expect(displayedSavingsRate(flow(0, 0), flow(0, 0), 90)).toBe(0);
   });
 });

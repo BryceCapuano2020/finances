@@ -30,6 +30,16 @@ interface Entry {
 }
 
 const UNCATEGORIZED = "Uncategorized";
+const TRANSFER_WORDS = /\b(transfer|credit card payment|autopay|balance adjustment)\b/i;
+const MIN_INCOME_SHARE = 0.1;
+const DAYS_PER_MONTH = 30;
+
+const clampRate = (rate: number): number => Math.max(-1, Math.min(1, rate));
+
+const isTransfer = (t: Transaction, category: Category | undefined): boolean =>
+  category
+    ? category.kind === "transfer"
+    : TRANSFER_WORDS.test(`${t.merchant} ${t.rawDescription}`);
 
 const totals = (
   categories: Category[],
@@ -43,7 +53,7 @@ const totals = (
   for (const t of transactions) {
     if (t.date < from || t.date > to) continue;
     const category = t.categoryId ? byId.get(t.categoryId) : undefined;
-    if (category?.kind === "transfer") continue;
+    if (isTransfer(t, category)) continue;
     const isIncome = category?.kind === "income";
     const map = isIncome ? income : expense;
     const id = category?.id ?? UNCATEGORIZED;
@@ -73,7 +83,7 @@ export const cashFlow = (
   const incomeCents = sum(income);
   const expenseCents = sum(expense);
   const netCents = incomeCents - expenseCents;
-  const savingsRate = incomeCents > 0 ? netCents / incomeCents : 0;
+  const savingsRate = incomeCents > 0 ? clampRate(netCents / incomeCents) : 0;
 
   const groups = new Map<string, Entry[]>();
   for (const e of expense) groups.set(e.group, [...(groups.get(e.group) ?? []), e]);
@@ -109,4 +119,15 @@ export const cashFlow = (
     }
   }
   return { incomeCents, expenseCents, netCents, savingsRate, nodes, links };
+};
+
+export const displayedSavingsRate = (
+  month: Pick<CashFlow, "incomeCents" | "savingsRate">,
+  trailing: Pick<CashFlow, "incomeCents">,
+  trailingDays: number,
+): number | null => {
+  const monthlyAverage = trailing.incomeCents / (trailingDays / DAYS_PER_MONTH);
+  return month.incomeCents < monthlyAverage * MIN_INCOME_SHARE
+    ? null
+    : clampRate(month.savingsRate);
 };
