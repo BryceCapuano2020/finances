@@ -4,4 +4,5 @@ export * from "./dates.ts";
 export * from "./domain.ts";
 export * from "./insights/index.ts";
 export * from "./money.ts";
+export * from "./networth/index.ts";
 export type * from "./ports.ts";
