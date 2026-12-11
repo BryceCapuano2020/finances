@@ -142,28 +142,6 @@ export interface Insight {
 
 export type Detector = (snapshot: Snapshot) => Insight[];
 
-export type Side = "buy" | "sell";
-
-export interface Proposal {
-  symbol: string;
-  side: Side;
-  notionalCents: Cents;
-  thesis: string;
-  exitCondition: string;
-}
-
-export interface PaperRun {
-  id: string;
-  runAt: IsoTimestamp;
-  strategy: string;
-  model: string;
-  equityCents: Cents;
-  benchmarkSymbol: string;
-  benchmarkEquityCents: Cents;
-  llmCostCents: Cents;
-  proposals: Proposal[];
-}
-
 export interface SyncResult {
   source: SourceName;
   startedAt: IsoTimestamp;

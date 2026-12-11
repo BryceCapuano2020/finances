@@ -1,15 +1,7 @@
-import {
-  addDays,
-  type Insight,
-  type NetWorthPoint,
-  type PaperRun,
-  type Snapshot,
-  todayIso,
-} from "@finances/core";
+import { addDays, type Insight, type NetWorthPoint, type Snapshot, todayIso } from "@finances/core";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { ApiError, getJson, patchJson, postJson } from "./api.ts";
 import { HISTORY_DAYS } from "./lib/constants.ts";
-import type { LlmBudget } from "./lib/llm.ts";
 import type { PlaidItem } from "./lib/plaid.ts";
 import type { SyncStatus } from "./lib/syncStatus.ts";
 import type { TxPatch } from "./lib/transactionPatch.ts";
@@ -17,9 +9,7 @@ import type { TxPatch } from "./lib/transactionPatch.ts";
 export interface Loaded {
   snapshot: Snapshot;
   insights: Insight[];
-  runs: PaperRun[];
   syncs: SyncStatus;
-  llm: LlmBudget;
   plaidItems: PlaidItem[];
   netWorth: NetWorthPoint[];
   demo: boolean;
@@ -53,9 +43,7 @@ const loadDemo = async (): Promise<Loaded> => {
   return {
     snapshot: f.demoSnapshot(),
     insights: f.demoInsights(),
-    runs: f.demoRuns(),
     syncs: f.demoSyncs(),
-    llm: f.demoLlm(),
     plaidItems: f.demoPlaidItems(),
     netWorth: f.demoNetWorth(),
     demo: true,
@@ -67,21 +55,17 @@ const loadDemo = async (): Promise<Loaded> => {
 const loadLive = async (): Promise<Loaded> => {
   const today = todayIso();
   const range = `from=${addDays(today, -HISTORY_DAYS)}&to=${today}`;
-  const [snapshot, insights, runs, syncs, llm, netWorth, plaidItems] = await Promise.all([
+  const [snapshot, insights, syncs, netWorth, plaidItems] = await Promise.all([
     getJson<Snapshot>(`/api/snapshot?${range}`),
     getJson<Insight[]>("/api/insights"),
-    getJson<PaperRun[]>("/api/baseline/runs?limit=60"),
     getJson<SyncStatus>("/api/sync-status"),
-    getJson<LlmBudget>("/api/llm/budget"),
     getJson<NetWorthPoint[]>(`/api/net-worth?${range}`),
     getJson<{ items: PlaidItem[] }>("/api/plaid/items").then((r) => r.items),
   ]);
   return {
     snapshot,
     insights,
-    runs,
     syncs,
-    llm,
     netWorth,
     plaidItems,
     demo: false,

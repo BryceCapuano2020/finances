@@ -3,16 +3,14 @@ import { Tile } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { flexLeft } from "../../lib/budget.ts";
 import { cashFlow, displayedSavingsRate } from "../../lib/cashflow.ts";
-import { SLEEVE_WEEKS } from "../../lib/constants.ts";
 import { signed } from "../../lib/format.ts";
 import { changeOver, currentNetWorth, netWorthSeries } from "../../lib/networth.ts";
-import { sleeveSeries } from "../../lib/sleeve.ts";
 
 const TREND_DAYS = 30;
 const SAVINGS_DAYS = 90;
 
 export const Tiles = () => {
-  const { snapshot, netWorth: points, runs, today } = useData();
+  const { snapshot, netWorth: points, today } = useData();
   const { accounts, categories, transactions, budget } = snapshot;
   const month = monthOf(today);
   const monthFlow = cashFlow(categories, transactions, `${month}-01`, monthEnd(month));
@@ -20,7 +18,6 @@ export const Tiles = () => {
   const savings = displayedSavingsRate(monthFlow, recent, SAVINGS_DAYS);
   const flex = flexLeft(month, categories, budget, transactions);
   const delta = changeOver(netWorthSeries(points, accounts, today), today, TREND_DAYS);
-  const sleeve = sleeveSeries(runs);
 
   return (
     <section className="tiles" aria-label="Key figures">
@@ -44,11 +41,6 @@ export const Tiles = () => {
         label="Savings rate"
         value={savings === null ? "-" : formatPercent(savings)}
         sub={`${SAVINGS_DAYS}d avg ${formatPercent(recent.savingsRate)}`}
-      />
-      <Tile
-        label="Sleeve vs SPY"
-        value={sleeve.weeks ? signed(sleeve.gap, formatPercent) : "None"}
-        sub={sleeve.weeks ? `Paper, week ${sleeve.weeks} of ${SLEEVE_WEEKS}` : "No runs yet"}
       />
     </section>
   );

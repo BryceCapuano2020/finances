@@ -9,5 +9,5 @@
 - Production deploys need the owner's yes each time. Preview uploads on pull requests are fine.
 - Branch protection is unavailable on this plan. Merge only through `scripts/merge-pr.sh`.
 - Workstreams own disjoint paths. See `docs/ownership.md`.
-- Check everything with `npx -y -p node@24 -- npm run check`, and the Python baseline with `npm run check:baseline`.
+- Check everything with `npx -y -p node@24 -- npm run check`.
 - Shared helpers live in one place: dates and money formatting in `packages/core`, request parsing in `apps/api/src/parse.ts`, OAuth rows in `apps/api/src/db/oauth-store.ts`. Use them, don't copy them.

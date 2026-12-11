@@ -11,7 +11,6 @@ import { Goals } from "./screens/Goals.tsx";
 import { Insights } from "./screens/Insights.tsx";
 import { Recurring } from "./screens/Recurring.tsx";
 import { Rules } from "./screens/Rules.tsx";
-import { Sleeve } from "./screens/Sleeve.tsx";
 import { Transactions } from "./screens/Transactions.tsx";
 
 const SCREENS: Record<string, () => React.JSX.Element> = {
@@ -25,7 +24,6 @@ const SCREENS: Record<string, () => React.JSX.Element> = {
   "/rules": Rules,
   "/goals": Goals,
   "/insights": Insights,
-  "/sleeve": Sleeve,
   "/connections": Connections,
 };
 

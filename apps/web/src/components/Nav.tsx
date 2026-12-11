@@ -12,7 +12,6 @@ export const ROUTES = [
   { path: "/rules", label: "Rules" },
   { path: "/goals", label: "Goals" },
   { path: "/insights", label: "Insights" },
-  { path: "/sleeve", label: "Sleeve" },
   { path: "/connections", label: "Connections" },
 ] as const;
 

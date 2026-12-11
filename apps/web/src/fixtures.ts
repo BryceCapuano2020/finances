@@ -5,14 +5,12 @@ import type {
   Goal,
   Insight,
   NetWorthPoint,
-  PaperRun,
   RecurringStream,
   Snapshot,
   Transaction,
 } from "@finances/core";
 import { addDays, daysBetween } from "@finances/core";
 import { HISTORY_DAYS } from "./lib/constants.ts";
-import type { LlmBudget } from "./lib/llm.ts";
 import type { PlaidItem } from "./lib/plaid.ts";
 import type { SyncStatus } from "./lib/syncStatus.ts";
 
@@ -229,43 +227,6 @@ const insights: Insight[] = [
   },
 ];
 
-const runs: PaperRun[] = [0, 1, 2, 3, 4, 5].map((week) => ({
-  id: `run${week}`,
-  runAt: `${addDays("2030-11-03", week * 7)}T13:30:00Z`,
-  strategy: "ai-hedge-fund",
-  llmCostCents: 85 + week * 7,
-  model: "demo",
-  equityCents: 1_000_000 + [0, 4_000, -2_500, 6_000, 3_000, 7_500][week]! * 10,
-  benchmarkSymbol: "SPY",
-  benchmarkEquityCents: 1_000_000 + [0, 5_000, 2_000, 9_500, 8_000, 10_500][week]! * 10,
-  proposals:
-    week === 5
-      ? [
-          {
-            symbol: "AAAA",
-            side: "buy",
-            notionalCents: 40_000,
-            thesis: "Demo thesis one.",
-            exitCondition: "Demo exit one.",
-          },
-          {
-            symbol: "BBBB",
-            side: "sell",
-            notionalCents: 25_000,
-            thesis: "Demo thesis two.",
-            exitCondition: "Demo exit two.",
-          },
-          {
-            symbol: "CCCC",
-            side: "buy",
-            notionalCents: 15_000,
-            thesis: "Demo thesis three.",
-            exitCondition: "Demo exit three.",
-          },
-        ]
-      : [],
-}));
-
 const syncs: SyncStatus = {
   plaid: {
     source: "plaid",
@@ -282,8 +243,6 @@ const syncs: SyncStatus = {
     counts: { accounts: 1, holdings: 14 },
   },
 };
-
-const llm: LlmBudget = { month: "2030-12", capCents: 2500, spentCents: 640, remainingCents: 1860 };
 
 export const demoSnapshot = (): Snapshot => ({
   asOf: DEMO_TODAY,
@@ -324,7 +283,6 @@ export const demoNetWorth = (): NetWorthPoint[] => {
   });
 };
 export const demoInsights = (): Insight[] => insights;
-export const demoRuns = (): PaperRun[] => runs;
 export const demoSyncs = (): SyncStatus => syncs;
 export const demoPlaidItems = (): PlaidItem[] => [
   {
@@ -340,4 +298,3 @@ export const demoPlaidItems = (): PlaidItem[] => [
     createdAt: "2030-07-01T00:00:00Z",
   },
 ];
-export const demoLlm = (): LlmBudget => llm;
