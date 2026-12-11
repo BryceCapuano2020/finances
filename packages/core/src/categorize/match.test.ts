@@ -29,11 +29,18 @@ describe("matchesRule", () => {
     expect(matches(criteria, { rawDescription: "ACH" })).toBe(false);
   });
 
-  it("compares amounts on absolute cents for expenses and income", () => {
+  it("compares expense amounts on absolute cents", () => {
     const eq: RuleCriteria = { amount: { op: "eq", cents: 500 } };
     expect(matches(eq, { amountCents: -500 })).toBe(true);
-    expect(matches(eq, { amountCents: 500 })).toBe(true);
     expect(matches(eq, { amountCents: -501 })).toBe(false);
+  });
+
+  it("never matches an amount rule against income", () => {
+    expect(matches({ amount: { op: "eq", cents: 500 } }, { amountCents: 500 })).toBe(false);
+    expect(matches({ amount: { op: "lt", cents: 10000 } }, { amountCents: 5000 })).toBe(false);
+    expect(
+      matches({ amount: { op: "between", cents: 100, toCents: 900 } }, { amountCents: 500 }),
+    ).toBe(false);
   });
 
   it("handles gt and lt as strict", () => {

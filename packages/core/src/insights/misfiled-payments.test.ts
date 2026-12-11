@@ -80,4 +80,17 @@ describe("misfiledPayments", () => {
     ];
     expect(misfiledPayments(snapshot)).toEqual([]);
   });
+
+  it("matches fee as a word only", () => {
+    const snapshot = base();
+    snapshot.categories.push(
+      category({ id: "coffee", name: "Coffee Shops" }),
+      category({ id: "fees2", name: "Late fee" }),
+    );
+    snapshot.transactions = [
+      tx({ id: "t1", merchant: "Chase", amountCents: -90000, categoryId: "coffee" }),
+      tx({ id: "t2", merchant: "Chase", amountCents: -90000, categoryId: "fees2" }),
+    ];
+    expect(misfiledPayments(snapshot).map((i) => i.subjectIds[0])).toEqual(["t2"]);
+  });
 });

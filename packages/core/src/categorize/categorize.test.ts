@@ -145,4 +145,49 @@ describe("categorize", () => {
     expect(changed?.merchant).toBe("Corner Market");
     expect(changed?.categoryId).toBe("groc");
   });
+
+  it("never touches a transaction the user categorized", () => {
+    const snapshot = withSnapshot({
+      categories,
+      transactions: [
+        tx({ id: "t1", merchant: "Market", categoryId: "misc", categoryFromUser: true }),
+        tx({
+          id: "t2",
+          merchant: "Other",
+          categoryFromUser: true,
+          providerCategory: "FOOD_AND_DRINK_GROCERIES",
+        }),
+      ],
+      rules: [
+        rule({
+          id: "r1",
+          criteria: {},
+          actions: { setCategoryId: "groc", setMerchant: "Renamed" },
+        }),
+      ],
+    });
+    expect(categorize(snapshot)).toEqual([]);
+  });
+
+  it("skips rules whose category does not exist", () => {
+    const snapshot = withSnapshot({
+      categories,
+      transactions: [tx({ id: "t1", merchant: "Market" })],
+      rules: [
+        rule({
+          id: "r1",
+          criteria: { merchant: { op: "eq", value: "market" } },
+          actions: { setCategoryId: "ghost", setMerchant: "Ghost" },
+        }),
+        rule({
+          id: "r2",
+          criteria: { merchant: { op: "eq", value: "market" } },
+          actions: { setCategoryId: "groc" },
+        }),
+      ],
+    });
+    const [changed] = categorize(snapshot);
+    expect(changed?.categoryId).toBe("groc");
+    expect(changed?.merchant).toBe("Market");
+  });
 });

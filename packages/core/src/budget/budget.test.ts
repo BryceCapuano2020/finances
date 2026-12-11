@@ -73,7 +73,7 @@ describe("budgetFor", () => {
         line({ month: "2026-12", categoryId: "dining", plannedCents: 5000 }),
         line({ month: "2026-11", categoryId: "rent", plannedCents: 1 }),
       ],
-      transactions: [spend("a", "2026-11-03", 2000)],
+      transactions: [spend("e", "2026-10-02", 0), spend("a", "2026-11-03", 2000)],
     });
     expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(3000);
   });
@@ -122,5 +122,52 @@ describe("budgetFor", () => {
       budget: [line({ month: "2026-12", categoryId: "rent", rolloverCents: 5000 })],
     });
     expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(0);
+  });
+
+  it("ignores pending transactions", () => {
+    const snapshot = withSnapshot({
+      categories: [dining],
+      budget: [
+        line({ month: "2026-11", categoryId: "dining", plannedCents: 5000 }),
+        line({ month: "2026-12", categoryId: "dining", plannedCents: 5000 }),
+      ],
+      transactions: [
+        tx({
+          id: "p",
+          date: "2026-11-02",
+          amountCents: -4000,
+          categoryId: "dining",
+          pending: true,
+        }),
+      ],
+    });
+    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(5000);
+  });
+
+  it("ignores categories that are not expenses", () => {
+    const snapshot = withSnapshot({
+      categories: [category({ id: "pay", kind: "income", rollover: true })],
+      budget: [
+        line({ month: "2026-11", categoryId: "pay", plannedCents: 5000 }),
+        line({ month: "2026-12", categoryId: "pay", plannedCents: 5000 }),
+      ],
+      transactions: [tx({ id: "i", date: "2026-11-02", amountCents: 900000, categoryId: "pay" })],
+    });
+    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(5000);
+  });
+
+  it("keeps the opening balance across months before the transactions begin", () => {
+    const snapshot = withSnapshot({
+      categories: [dining],
+      budget: [
+        line({ month: "2026-01", categoryId: "dining", plannedCents: 10000, rolloverCents: 2000 }),
+        ...["02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"].map((m) =>
+          line({ month: `2026-${m}`, categoryId: "dining", plannedCents: 10000 }),
+        ),
+      ],
+      transactions: [spend("a", "2026-11-05", 4000)],
+    });
+    expect(budgetFor(snapshot, "2026-11")[0]?.rolloverCents).toBe(2000);
+    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(8000);
   });
 });
