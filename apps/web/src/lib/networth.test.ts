@@ -28,7 +28,11 @@ describe("netWorth", () => {
 describe("netWorthSeries", () => {
   it("is assets minus liabilities per point", () => {
     expect(
-      netWorthSeries([pt("2030-12-09", 1000, 300), pt("2030-12-10", 1200, 300)], [], "2030-12-10"),
+      netWorthSeries(
+        [pt("2030-12-09", 1000, -300), pt("2030-12-10", 1200, -300)],
+        [],
+        "2030-12-10",
+      ),
     ).toEqual([
       { date: "2030-12-09", cents: 700 },
       { date: "2030-12-10", cents: 900 },

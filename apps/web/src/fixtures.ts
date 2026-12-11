@@ -297,7 +297,7 @@ export const demoSnapshot = (): Snapshot => ({
 
 export const demoNetWorth = (): NetWorthPoint[] => {
   const assets = accounts.filter((a) => a.balanceCents > 0).reduce((s, a) => s + a.balanceCents, 0);
-  const liabilities = -accounts
+  const liabilities = accounts
     .filter((a) => a.balanceCents < 0)
     .reduce((s, a) => s + a.balanceCents, 0);
   return Array.from({ length: 366 }, (_, i) => {
@@ -306,7 +306,7 @@ export const demoNetWorth = (): NetWorthPoint[] => {
     return {
       date: addDays(DEMO_TODAY, -back),
       assetsCents: assets - back * 18_000 + (back === 0 ? 0 : wiggle),
-      liabilitiesCents: liabilities + back * 2_000,
+      liabilitiesCents: liabilities - back * 2_000,
     };
   });
 };

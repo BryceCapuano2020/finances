@@ -21,7 +21,7 @@ export const netWorthSeries = (
   today: IsoDate,
 ): SeriesPoint[] =>
   points.length > 0
-    ? points.map((p) => ({ date: p.date, cents: p.assetsCents - p.liabilitiesCents }))
+    ? points.map((p) => ({ date: p.date, cents: p.assetsCents + p.liabilitiesCents }))
     : [{ date: today, cents: netWorth(accounts) }];
 
 export const lastDays = (series: SeriesPoint[], today: IsoDate, days: number): SeriesPoint[] =>
