@@ -2,6 +2,7 @@ import type {
   Account,
   AccountType,
   Cadence,
+  CategoryConfidence,
   Holding,
   RecurringStream,
   Transaction,
@@ -25,7 +26,13 @@ export interface PlaidTransaction {
   merchant_name?: string | null;
   pending: boolean;
   pending_transaction_id?: string | null;
-  personal_finance_category?: { primary: string; detailed: string } | null;
+  logo_url?: string | null;
+  counterparties?: { name: string; type: string }[] | null;
+  personal_finance_category?: {
+    primary: string;
+    detailed: string;
+    confidence_level?: string | null;
+  } | null;
 }
 
 export interface PlaidStream {
@@ -88,21 +95,31 @@ export const mapAccounts = (
     };
   });
 
-export const mapTransaction = (t: PlaidTransaction): Transaction => ({
-  id: prefixed(t.transaction_id),
-  accountId: prefixed(t.account_id),
-  date: t.date,
-  amountCents: negate(toCents(t.amount)),
-  merchant: t.merchant_name ?? t.name,
-  rawDescription: t.name,
-  categoryId: null,
-  ...(t.personal_finance_category && {
-    providerCategory: t.personal_finance_category.detailed,
-  }),
-  notes: "",
-  pending: t.pending,
-  reviewed: false,
-});
+const confidences: CategoryConfidence[] = ["very_high", "high", "medium", "low", "unknown"];
+
+const confidenceOf = (level?: string | null) => confidences.find((c) => c === level?.toLowerCase());
+
+export const mapTransaction = (t: PlaidTransaction): Transaction => {
+  const category = t.personal_finance_category;
+  const confidence = confidenceOf(category?.confidence_level);
+  const counterparty = t.counterparties?.[0]?.name;
+  return {
+    id: prefixed(t.transaction_id),
+    accountId: prefixed(t.account_id),
+    date: t.date,
+    amountCents: negate(toCents(t.amount)),
+    merchant: t.merchant_name ?? t.name,
+    rawDescription: t.name,
+    categoryId: null,
+    ...(category && { providerCategory: category.detailed }),
+    ...(confidence && { categoryConfidence: confidence }),
+    ...(t.logo_url && { logoUrl: t.logo_url }),
+    ...(counterparty && { counterparty }),
+    notes: "",
+    pending: t.pending,
+    reviewed: false,
+  };
+};
 
 const cadences: Record<string, Cadence> = {
   WEEKLY: "weekly",
