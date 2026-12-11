@@ -9,6 +9,7 @@ import type {
   IsoDate,
   IsoMonth,
   IsoTimestamp,
+  NetWorthPoint,
   PaperRun,
   RecurringStream,
   Rule,
@@ -27,10 +28,12 @@ export interface LedgerWriter {
   replaceGoals(source: SourceName, goals: Goal[]): Promise<void>;
   replaceRules(source: SourceName, rules: Rule[]): Promise<void>;
   replaceHoldings(accountId: string, holdings: Holding[]): Promise<void>;
+  replaceNetWorth(source: SourceName, points: NetWorthPoint[]): Promise<void>;
 }
 
 export interface LedgerReader {
   snapshot(from: IsoDate, to: IsoDate): Promise<Snapshot>;
+  netWorth(from: IsoDate, to: IsoDate): Promise<NetWorthPoint[]>;
   transactions(query: {
     from: IsoDate;
     to: IsoDate;

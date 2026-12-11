@@ -305,3 +305,47 @@ describe("insights", () => {
     expect(await ledger.insights()).toEqual([]);
   });
 });
+
+describe("net worth", () => {
+  const point = (date: string, assetsCents: number, liabilitiesCents = 0) => ({
+    date,
+    assetsCents,
+    liabilitiesCents,
+  });
+
+  it("sums sources per date, sorted ascending, within the range", async () => {
+    const ledger = await setup();
+    await ledger.replaceNetWorth("monarch", [
+      point("2026-02-01", 200, -50),
+      point("2026-01-01", 100, -20),
+      point("2026-03-01", 900),
+    ]);
+    await ledger.replaceNetWorth("snaptrade", [point("2026-01-01", 10)]);
+    expect(await ledger.netWorth("2026-01-01", "2026-02-28")).toEqual([
+      point("2026-01-01", 110, -20),
+      point("2026-02-01", 200, -50),
+    ]);
+  });
+
+  it("replaces only that source's rows inside the points' date range", async () => {
+    const ledger = await setup();
+    await ledger.replaceNetWorth("monarch", [
+      point("2026-01-01", 1),
+      point("2026-02-01", 2),
+      point("2026-03-01", 3),
+    ]);
+    await ledger.replaceNetWorth("snaptrade", [point("2026-02-01", 5)]);
+    await ledger.replaceNetWorth("monarch", [point("2026-02-01", 20), point("2026-03-01", 30)]);
+    expect(await ledger.netWorth("2026-01-01", "2026-12-31")).toEqual([
+      point("2026-01-01", 1),
+      point("2026-02-01", 25),
+      point("2026-03-01", 30),
+    ]);
+  });
+
+  it("does nothing for no points", async () => {
+    const ledger = await setup();
+    await ledger.replaceNetWorth("monarch", []);
+    expect(await ledger.netWorth("2026-01-01", "2026-12-31")).toEqual([]);
+  });
+});
