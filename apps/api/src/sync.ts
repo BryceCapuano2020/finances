@@ -10,7 +10,7 @@ import {
 } from "@finances/core";
 
 export const SYNC_LOOKBACK_DAYS = 45;
-export const INSIGHT_WINDOW_DAYS = 400;
+export const INSIGHT_WINDOW_DAYS = 730;
 
 const withTransactions = (snapshot: Snapshot, changed: Transaction[]): Snapshot => {
   const byId = new Map(changed.map((t) => [t.id, t]));

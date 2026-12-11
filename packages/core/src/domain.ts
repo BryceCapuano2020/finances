@@ -42,6 +42,7 @@ export interface Transaction {
   merchant: string;
   rawDescription: string;
   categoryId: string | null;
+  categoryFromUser?: boolean;
   providerCategory?: string;
   notes: string;
   pending: boolean;
