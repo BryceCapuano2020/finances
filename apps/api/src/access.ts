@@ -9,7 +9,7 @@ const PUBLIC_ROUTES = new Set(["GET /health", "POST /webhooks/plaid"]);
 
 export const jwtVerifier =
   (keys: JWTVerifyGetKey, expected: { audience: string; issuer: string }) => (token: string) =>
-    jwtVerify(token, keys, expected).then(
+    jwtVerify(token, keys, { ...expected, algorithms: ["RS256"] }).then(
       () => true,
       () => false,
     );

@@ -5,7 +5,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 concurrency:
   group: preview-${{ github.event.pull_request.number }}
@@ -16,14 +15,12 @@ jobs:
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      ALIAS: pr-${{ github.event.pull_request.number }}
     steps:
       - name: Skip without Cloudflare credentials
         id: creds
-        run: echo "ready=${{ env.CLOUDFLARE_API_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: echo "ready=${{ env.TOKEN != '' }}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.creds.outputs.ready == 'true'
         with:
@@ -35,6 +32,10 @@ jobs:
           cache: npm
       - if: steps.creds.outputs.ready == 'true'
         run: npm ci --no-audit --no-fund && npm run build --workspace @finances/web
-      - name: Upload preview versions
+      - name: Upload to the isolated preview Worker
         if: steps.creds.outputs.ready == 'true'
-        run: npx wrangler versions upload --cwd apps/api --preview-alias "$ALIAS"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ALIAS: pr-${{ github.event.pull_request.number }}
+        run: npx wrangler versions upload --cwd apps/api --env preview --preview-alias "$ALIAS"

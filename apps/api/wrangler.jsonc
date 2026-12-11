@@ -3,8 +3,12 @@
   "name": "finances",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
-  "observability": { "enabled": true },
-  "triggers": { "crons": ["0 */6 * * *"] },
+  "observability": {
+    "enabled": true
+  },
+  "triggers": {
+    "crons": ["0 */6 * * *"]
+  },
   "assets": {
     "directory": "../web/dist",
     "not_found_handling": "single-page-application",
@@ -24,5 +28,28 @@
       "database_id": "64cf0392-cb6d-40f3-b77a-c647772ba896",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  "preview_urls": false,
+  "env": {
+    "preview": {
+      "name": "finances-preview",
+      "preview_urls": true,
+      "triggers": {
+        "crons": []
+      },
+      "vars": {
+        "MONARCH_MCP_URL": "https://api.monarch.com/mcp",
+        "APP_ORIGIN": "https://finances-preview.nutritioncoachapp.workers.dev",
+        "APP_TIME_ZONE": "America/Los_Angeles"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "finances-preview",
+          "database_id": "ad308fd5-17ed-4a33-a983-cdb866cef689",
+          "migrations_dir": "migrations"
+        }
+      ]
+    }
+  }
 }
