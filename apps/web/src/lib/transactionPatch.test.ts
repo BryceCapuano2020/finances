@@ -13,8 +13,15 @@ describe("buildPatch", () => {
       reviewed: true,
     });
   });
-  it("never sends an empty category", () => {
-    expect(buildPatch(orig, { categoryId: "", notes: "a", reviewed: false })).toEqual({});
+  it("clears a category with null", () => {
+    expect(buildPatch(orig, { categoryId: "", notes: "a", reviewed: false })).toEqual({
+      categoryId: null,
+    });
+  });
+  it("does not clear what is already empty", () => {
+    expect(
+      buildPatch({ ...orig, categoryId: null }, { categoryId: "", notes: "a", reviewed: false }),
+    ).toEqual({});
   });
   it("is empty when nothing changed", () => {
     expect(buildPatch(orig, { categoryId: "food", notes: "a", reviewed: false })).toEqual({});

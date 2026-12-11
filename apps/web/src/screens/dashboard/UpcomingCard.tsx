@@ -8,7 +8,9 @@ const WINDOW_DAYS = 30;
 
 export const UpcomingCard = () => {
   const { snapshot, today } = useData();
-  const due = upcoming(snapshot.recurring, today, WINDOW_DAYS);
+  const due = upcoming(snapshot.recurring, today, WINDOW_DAYS, snapshot.categories).filter(
+    (u) => !u.income,
+  );
   return (
     <Card
       title="Upcoming"

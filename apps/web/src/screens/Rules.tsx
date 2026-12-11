@@ -23,7 +23,8 @@ export const Rules = () => {
       ),
     );
 
-  const remove = (id: string) =>
+  const remove = (id: string, label: string) =>
+    window.confirm(`Delete the rule "${label}"?`) &&
     run(() =>
       editSnapshot(
         (s) => deleteRule(s, id),
@@ -76,7 +77,11 @@ export const Rules = () => {
                 >
                   Down
                 </button>
-                <button type="button" className="btn ghost" onClick={() => remove(rule.id)}>
+                <button
+                  type="button"
+                  className="btn ghost"
+                  onClick={() => remove(rule.id, summarizeRule(rule))}
+                >
                   Delete
                 </button>
               </div>

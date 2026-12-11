@@ -12,7 +12,7 @@ export const Recurring = () => {
   const { snapshot, today } = useData();
   const [view, setView] = useState<(typeof VIEWS)[number]>("List");
   const [month, setMonth] = useState(monthOf(today));
-  const due = upcoming(snapshot.recurring, today, 60);
+  const due = upcoming(snapshot.recurring, today, 60, snapshot.categories);
   return (
     <>
       <PageHead title="Recurring">

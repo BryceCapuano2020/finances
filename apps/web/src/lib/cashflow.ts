@@ -30,16 +30,10 @@ interface Entry {
 }
 
 const UNCATEGORIZED = "Uncategorized";
-const TRANSFER_WORDS = /\b(transfer|credit card payment|autopay|balance adjustment)\b/i;
 const MIN_INCOME_SHARE = 0.1;
 const DAYS_PER_MONTH = 30;
 
 const clampRate = (rate: number): number => Math.max(-1, Math.min(1, rate));
-
-const isTransfer = (t: Transaction, category: Category | undefined): boolean =>
-  category
-    ? category.kind === "transfer"
-    : TRANSFER_WORDS.test(`${t.merchant} ${t.rawDescription}`);
 
 const totals = (
   categories: Category[],
@@ -53,8 +47,8 @@ const totals = (
   for (const t of transactions) {
     if (t.date < from || t.date > to) continue;
     const category = t.categoryId ? byId.get(t.categoryId) : undefined;
-    if (isTransfer(t, category)) continue;
-    const isIncome = category?.kind === "income";
+    if (category?.kind === "transfer") continue;
+    const isIncome = category ? category.kind === "income" : t.amountCents > 0;
     const map = isIncome ? income : expense;
     const id = category?.id ?? UNCATEGORIZED;
     const entry = map.get(id) ?? {

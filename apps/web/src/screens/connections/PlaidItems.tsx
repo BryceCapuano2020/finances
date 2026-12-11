@@ -31,7 +31,8 @@ export const PlaidItems = () => {
       );
     });
 
-  const remove = (itemId: string) =>
+  const remove = (itemId: string, name: string) =>
+    window.confirm(`Remove ${name}? Its sync stops.`) &&
     run(() =>
       edit(
         (d) => ({ ...d, plaidItems: d.plaidItems.filter((i) => i.itemId !== itemId) }),
@@ -62,7 +63,11 @@ export const PlaidItems = () => {
                 Reconnect
               </button>
             ) : null}
-            <button type="button" className="btn ghost" onClick={() => remove(item.itemId)}>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => remove(item.itemId, item.institutionName)}
+            >
               Remove
             </button>
           </div>

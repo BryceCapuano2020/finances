@@ -35,7 +35,7 @@ const accounts: Account[] = [
   account("card2", "Card 2", "credit", -620),
   account("brokerage", "Brokerage", "investment", 61_400),
   account("ira", "Retirement", "investment", 58_200),
-  account("auto", "Auto loan", "loan", -6_200),
+  { ...account("auto", "Auto loan", "loan", -6_200), updatedAt: "2030-12-02T08:00:00Z" },
 ];
 
 const category = (
