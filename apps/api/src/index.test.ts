@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import app from "./index.ts";
+import { app } from "./index.ts";
 
 it("reports health", async () => {
   const res = await app.request("/health");
