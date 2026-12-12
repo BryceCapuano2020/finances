@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { openDemo, pick, settledText } from "./helpers.ts";
+import { goTo, openDemo, pick, settledText } from "./helpers.ts";
 
 test("a rule made from a transaction shows matches and lands in Rules", async ({ page }) => {
-  await openDemo(page, "/transactions");
+  await openDemo(page, "/spending/transactions");
   await page.getByLabel("Search").fill("Metro Transit");
   await page.locator(".tx-main").first().click();
   await pick(page.locator(".drawer"), "Category", "Public transit");
@@ -11,12 +11,12 @@ test("a rule made from a transaction shows matches and lands in Rules", async ({
   expect(Number((await settledText(preview)).match(/\d+/)?.[0])).toBeGreaterThan(0);
   await page.getByRole("button", { name: /Always categorize Metro Transit/ }).click();
 
-  await page.getByRole("link", { name: "Rules" }).click();
+  await goTo(page, "/settings/rules");
   await expect(page.getByText("Merchant is Metro Transit")).toBeVisible();
 });
 
 test("deleting a rule asks first", async ({ page }) => {
-  await openDemo(page, "/rules");
+  await openDemo(page, "/settings/rules");
   const rows = page.locator(".card .line");
   const count = await rows.count();
   const messages: string[] = [];

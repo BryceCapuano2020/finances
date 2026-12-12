@@ -8,7 +8,7 @@ export const SyncPill = () => {
   return (
     <a
       className={`sync-pill ${stale ? "stale" : ""}`}
-      href="#/connections"
+      href="#/settings/connections"
       aria-label={`Last sync ${label}`}
     >
       <span className="sync-dot" aria-hidden="true" />

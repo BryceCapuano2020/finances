@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { openDemo, pick, reviewCount } from "./helpers.ts";
 
 test.describe("transactions", () => {
-  test.beforeEach(async ({ page }) => openDemo(page, "/transactions"));
+  test.beforeEach(async ({ page }) => openDemo(page, "/spending/transactions"));
 
   test("one-click review marks the row and lowers the count", async ({ page }) => {
     const before = await reviewCount(page);
@@ -46,7 +46,7 @@ test.describe("transactions", () => {
 
 test("the editor stays inside a 390px viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  await openDemo(page, "/transactions");
+  await openDemo(page, "/spending/transactions");
   await page.locator(".tx-main").first().click();
   const bottom = async () => {
     const box = (await page.locator(".drawer").boundingBox()) ?? { y: 0, height: 9999 };

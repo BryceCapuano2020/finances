@@ -31,7 +31,7 @@ describe("needsYou", () => {
     expect(items[1]?.dot).toBe(true);
     expect(items[3]?.label).toBe("2 bills due $2,055");
     expect(items[0]?.href).toBe("#/review");
-    expect(items[1]?.href).toBe("#/connections");
+    expect(items[1]?.href).toBe("#/settings/connections");
   });
   it("counts paybacks to link and insights, pointing at the review inbox", () => {
     const items = needsYou({

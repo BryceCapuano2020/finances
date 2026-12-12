@@ -20,7 +20,7 @@ for (const width of [1440, 375]) {
 
     for (const m of MODES) {
       test(`${m.value} switches the key, URL and line end`, async ({ page }) => {
-        await openDemo(page, "/");
+        await openDemo(page, "/spending");
         await choose(page, m.option);
         await expect(page).toHaveURL(new RegExp(`cmp=${m.value}`));
         await expect(hero(page).locator(".spend-key span").first()).toHaveText(m.key);
@@ -36,7 +36,7 @@ for (const width of [1440, 375]) {
     test("modes without a complete reference are disabled and fall back to usual", async ({
       page,
     }) => {
-      await page.goto("/?demo#/?cmp=year");
+      await page.goto("/?demo#/spending?cmp=year");
       await hero(page).locator(".hero-number").waitFor();
       await expect(hero(page).locator(".compare-chip")).not.toContainText("vs");
       await hero(page).locator(".compare .menu-trigger").click();
@@ -50,7 +50,7 @@ for (const width of [1440, 375]) {
     test("the hero figure stays modest and the usual chip shows only the change", async ({
       page,
     }) => {
-      await openDemo(page, "/");
+      await openDemo(page, "/spending");
       const size = await hero(page)
         .locator(".hero-number")
         .evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
@@ -59,12 +59,12 @@ for (const width of [1440, 375]) {
     });
 
     test("the choice survives a reload and the month stepper", async ({ page }) => {
-      await openDemo(page, "/");
+      await openDemo(page, "/spending");
       await choose(page, "Month vs last month");
       await page.reload();
       await hero(page).locator(".hero-number").waitFor();
       await expect(hero(page).locator(".compare-chip")).toContainText("vs Nov");
-      await page.goto("/?demo#/");
+      await page.goto("/?demo#/spending");
       await hero(page).locator(".hero-number").waitFor();
       await expect(hero(page).locator(".compare-chip")).toContainText("vs Nov");
       await page.getByRole("button", { name: "Previous month" }).click();
@@ -74,7 +74,7 @@ for (const width of [1440, 375]) {
 }
 
 test("week mode hides the month figures", async ({ page }) => {
-  await openDemo(page, "/");
+  await openDemo(page, "/spending");
   await choose(page, "Week vs last week");
   await expect(hero(page)).not.toContainText("Flex left");
   await expect(hero(page)).not.toContainText("Days left");

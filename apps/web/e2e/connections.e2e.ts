@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
 
 test("removing a bank asks first", async ({ page }) => {
-  await openDemo(page, "/connections");
+  await openDemo(page, "/settings/connections");
   const items = page.locator(".card .line");
   const count = await items.count();
   const messages: string[] = [];

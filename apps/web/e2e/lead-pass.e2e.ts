@@ -5,7 +5,7 @@ const vertices = (d: string): number[][] =>
   [...d.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
 
 test("fixed bills show no drift against a prorated usual", async ({ page }) => {
-  await openDemo(page, "/budget");
+  await openDemo(page, "/plan");
   for (const name of ["Rent", "Gas & electric", "Gym", "Internet", "Streaming"]) {
     const row = page.locator("tbody tr").filter({ hasText: name }).first();
     await expect(row.locator("td.drift")).toHaveText("");
@@ -13,7 +13,7 @@ test("fixed bills show no drift against a prorated usual", async ({ page }) => {
 });
 
 test("labels with hyphens are not set in tabular figures", async ({ page }) => {
-  await openDemo(page, "/budget");
+  await openDemo(page, "/plan");
   const features = await page
     .locator('section[aria-label="Non-monthly"] h2')
     .evaluate((el) => getComputedStyle(el).fontFeatureSettings);
@@ -22,7 +22,7 @@ test("labels with hyphens are not set in tabular figures", async ({ page }) => {
 });
 
 test("sinking funds show a readable due date aligned with the row", async ({ page }) => {
-  await openDemo(page, "/budget");
+  await openDemo(page, "/plan");
   const due = page.getByLabel("Due date for Insurance");
   await expect(due).toHaveValue(/^[A-Z][a-z]{2} \d{1,2}, \d{4}$/);
   const row = page.locator('section[aria-label="Sinking funds"] tbody tr').first();
@@ -43,7 +43,7 @@ test.describe("investments chart", () => {
   test("ends on the portfolio total without a spike and has room under the heading", async ({
     page,
   }) => {
-    await openDemo(page, "/accounts");
+    await openDemo(page, "/wealth");
     const s = page.locator('section[aria-label="Investment performance"]');
     await s.scrollIntoViewIfNeeded();
     const d = (await s.locator(".hchart-line").getAttribute("d")) ?? "";

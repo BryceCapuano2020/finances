@@ -172,13 +172,6 @@ textarea {
   height: 100vh;
   overflow-y: auto;
 }
-.brand {
-  font-size: 17px;
-  line-height: 24px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  padding: 0 var(--s3) var(--s5);
-}
 .nav a {
   display: flex;
   align-items: center;
@@ -581,7 +574,10 @@ button.chip[aria-pressed="true"] {
   padding: 0;
   min-width: 0;
 }
-.segmented button {
+.segmented :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
   background: none;
   border: 0;
   border-radius: var(--r-pill);
@@ -590,10 +586,11 @@ button.chip[aria-pressed="true"] {
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease);
 }
-.segmented button:hover {
+.segmented :is(button, a):hover {
+  text-decoration: none;
   background: var(--surface-2);
 }
-.segmented button.on {
+.segmented :is(button.on, a[aria-current="page"]) {
   background: var(--accent-soft);
   color: var(--accent-ink);
   font-weight: 600;
@@ -1495,16 +1492,11 @@ button.chip[aria-pressed="true"] {
 h1:focus {
   outline: 0;
 }
-.brand {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-}
 .nav-search {
   display: flex;
   align-items: center;
   gap: var(--s2);
-  margin: 0 var(--s1) var(--s4);
+  margin: 0 var(--s1) var(--s5);
   padding: 0 var(--s3);
   min-height: 36px;
   border: 0;
@@ -1519,32 +1511,8 @@ h1:focus {
   font-size: 11px;
   color: var(--text-3);
 }
-.nav-group {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-bottom: var(--s4);
-}
-.nav-heading {
-  padding: 0 var(--s3) var(--s1);
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-  color: var(--text-3);
-}
 .nav a {
   gap: var(--s3);
-}
-.nav-system {
-  margin-top: auto;
-}
-.nav-system a {
-  display: flex;
-}
-.topline {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: calc(var(--s5) * -1);
 }
 .sync-pill {
   display: inline-flex;
@@ -1604,26 +1572,6 @@ h1:focus {
 .tabbar a[aria-current="page"] {
   color: var(--accent-ink);
   font-weight: 600;
-}
-.sheet {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: calc(56px + env(safe-area-inset-bottom));
-  z-index: 19;
-  display: flex;
-  flex-direction: column;
-  padding: var(--s3) var(--s4) var(--s4);
-  background: var(--surface);
-  border-radius: var(--r-lg) var(--r-lg) 0 0;
-  box-shadow: var(--shadow-2);
-  animation: sheet-in 240ms var(--ease) both;
-}
-.sheet a {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  min-height: 44px;
 }
 .offline-strip {
   padding: var(--s1) var(--s4);
@@ -2212,5 +2160,81 @@ h1:focus {
 @media (max-width: 640px) {
   .hero-sync {
     display: none;
+  }
+}
+.nav .room-link {
+  gap: var(--s3);
+  min-height: 48px;
+  padding: 0 var(--s3);
+  border-radius: var(--r-md);
+  color: var(--text);
+  font-weight: 500;
+}
+.room-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.nav .room-link[aria-current="page"] .room-icon {
+  background: var(--surface);
+}
+.nav-foot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.nav-foot .chip {
+  align-self: flex-start;
+  margin-left: var(--s3);
+}
+.nav-settings {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.nav-settings .room-link {
+  flex: 1;
+  color: var(--text-2);
+}
+.nav-settings .room-icon {
+  background: none;
+  color: var(--text-2);
+}
+.nav .sync-pill {
+  background: none;
+  min-height: 24px;
+  padding: 0 var(--s3);
+}
+.roomhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin-bottom: calc(var(--s7) * -1 + var(--s4));
+}
+.roomhead:not(:has(.segmented)) {
+  display: none;
+}
+.gear {
+  display: none;
+  margin-left: auto;
+  color: var(--text-2);
+}
+.gear[aria-current="page"] {
+  color: var(--accent-ink);
+}
+@media (max-width: 900px) {
+  .roomhead,
+  .roomhead:not(:has(.segmented)) {
+    display: flex;
+    margin-bottom: calc(var(--s6) * -1 + var(--s3));
+  }
+  .gear {
+    display: inline-flex;
   }
 }

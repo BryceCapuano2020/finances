@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
 
 test("budget planned amounts show as money until focused", async ({ page }) => {
-  await openDemo(page, "/budget");
+  await openDemo(page, "/plan");
   const input = page.locator(".cell-input").first();
   await expect(input).toHaveValue(/^\$[\d,]+$/);
   await input.focus();
@@ -13,26 +13,24 @@ test("budget planned amounts show as money until focused", async ({ page }) => {
 });
 
 test("accounts shows no raw source ids", async ({ page }) => {
-  await openDemo(page, "/accounts");
+  await openDemo(page, "/wealth");
   await expect(page.locator("main")).toContainText("Imported");
   await expect(page.locator("main")).not.toContainText(/\bmonarch\b/i);
 });
 
 test("on a phone the sidebar becomes a 56px tab bar", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  await openDemo(page, "/");
+  await openDemo(page, "/spending");
   await expect(page.locator(".nav")).toBeHidden();
   const bar = page.getByRole("navigation", { name: "Tabs" });
   const box = (await bar.boundingBox()) ?? { height: 0, y: 0 };
   expect(Math.round(box.height)).toBeGreaterThanOrEqual(56);
   expect(box.y + box.height).toBeLessThanOrEqual(800);
   await expect(bar.getByRole("link")).toHaveCount(4);
-  await bar.getByRole("button", { name: "More" }).click();
-  await expect(page.getByRole("link", { name: "Connections" })).toBeVisible();
 });
 
 test.describe("planned amount editing", () => {
-  test.beforeEach(async ({ page }) => openDemo(page, "/budget"));
+  test.beforeEach(async ({ page }) => openDemo(page, "/plan"));
 
   test("click then type replaces the value", async ({ page }) => {
     const input = page.locator(".cell-input").first();
@@ -44,7 +42,7 @@ test.describe("planned amount editing", () => {
 
   test("tabbing in then typing replaces the value", async ({ page }) => {
     const input = page.locator(".cell-input").first();
-    await page.getByRole("link", { name: "Connections" }).focus();
+    await page.getByRole("link", { name: /^Settings/ }).focus();
     for (let i = 0; i < 40; i++) {
       await page.keyboard.press("Tab");
       if (await input.evaluate((el) => el === document.activeElement)) break;

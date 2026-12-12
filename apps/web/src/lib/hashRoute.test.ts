@@ -6,6 +6,7 @@ import {
   parseHash,
   queryToParams,
   redirectFor,
+  transactionHref,
 } from "./hashRoute.ts";
 
 describe("parseHash and buildHash", () => {
@@ -53,14 +54,22 @@ describe("transaction query in the hash", () => {
 });
 
 describe("redirects and titles", () => {
-  it("folds retired pages into their new home", () => {
-    expect(redirectFor("/insights")).toBe("/");
-    expect(redirectFor("/recurring")).toBe("/budget");
-    expect(redirectFor("/budget")).toBeNull();
+  it("folds old paths into their room", () => {
+    expect(redirectFor("/")).toBe("/spending");
+    expect(redirectFor("/insights")).toBe("/spending");
+    expect(redirectFor("/transactions")).toBe("/spending/transactions");
+    expect(redirectFor("/recurring")).toBe("/plan");
+    expect(redirectFor("/accounts")).toBe("/wealth");
+    expect(redirectFor("/rules")).toBe("/settings/rules");
+    expect(redirectFor("/plan")).toBeNull();
   });
-  it("titles each page", () => {
-    expect(pageTitle("/budget")).toBe("Budget | Finances");
-    expect(pageTitle("/")).toBe("Dashboard | Finances");
+  it("titles each page after its room", () => {
+    expect(pageTitle("/plan")).toBe("Plan | Finances");
+    expect(pageTitle("/plan/goals")).toBe("Goals | Plan | Finances");
+    expect(pageTitle("/settings/rules")).toBe("Rules | Settings | Finances");
     expect(pageTitle("/nope")).toBe("Finances");
+  });
+  it("links transactions into Spending", () => {
+    expect(transactionHref("a b")).toBe("#/spending/transactions?tx=a%20b");
   });
 });

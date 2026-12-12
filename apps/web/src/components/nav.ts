@@ -1,43 +1,18 @@
-import {
-  ArrowLeftRight,
-  Inbox,
-  Landmark,
-  LayoutDashboard,
-  type LucideIcon,
-  PiggyBank,
-  Plug,
-  Tags,
-  Target,
-  TrendingUp,
-  Workflow,
-} from "lucide-react";
+import { Inbox, Landmark, type LucideIcon, Settings, Target, Wallet } from "lucide-react";
+import { ROOMS, type Room, type RoomId } from "../lib/hashRoute.ts";
 
-export interface NavItem {
-  path: string;
-  label: string;
-  icon: LucideIcon;
-}
+const ICONS: Record<RoomId, LucideIcon> = {
+  spending: Wallet,
+  review: Inbox,
+  plan: Target,
+  wealth: Landmark,
+  settings: Settings,
+};
 
-export const NAV_GROUPS: { name: string; items: NavItem[] }[] = [
-  {
-    name: "Overview",
-    items: [
-      { path: "/", label: "Dashboard", icon: LayoutDashboard },
-      { path: "/accounts", label: "Accounts", icon: Landmark },
-      { path: "/transactions", label: "Transactions", icon: ArrowLeftRight },
-      { path: "/review", label: "Review", icon: Inbox },
-      { path: "/cash-flow", label: "Cash flow", icon: TrendingUp },
-      { path: "/budget", label: "Budget", icon: PiggyBank },
-      { path: "/goals", label: "Goals", icon: Target },
-    ],
-  },
-  {
-    name: "Setup",
-    items: [
-      { path: "/categories", label: "Categories", icon: Tags },
-      { path: "/rules", label: "Rules", icon: Workflow },
-    ],
-  },
-];
+const rooms = (ids: RoomId[]): Room[] => ids.map((id) => ROOMS[id]);
 
-export const SYSTEM_ITEM: NavItem = { path: "/connections", label: "Connections", icon: Plug };
+export const SIDEBAR_ROOMS = rooms(["spending", "review", "plan", "wealth"]);
+export const TAB_ROOMS = rooms(["spending", "plan", "wealth", "review"]);
+
+export const roomIcon = (room: Room): LucideIcon => ICONS[room.id];
+export const roomHref = (room: Room): string => `#${room.pages[0]?.path}`;

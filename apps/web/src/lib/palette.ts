@@ -1,5 +1,5 @@
 import type { Transaction } from "@finances/core";
-import { ROUTE_LABELS, transactionHref } from "./hashRoute.ts";
+import { ROOMS, transactionHref } from "./hashRoute.ts";
 
 export interface PaletteItem {
   kind: "page" | "action" | "merchant" | "transaction";
@@ -9,30 +9,39 @@ export interface PaletteItem {
 }
 
 const CHORDS: Record<string, string> = {
-  d: "#/",
-  a: "#/accounts",
-  t: "#/transactions",
-  c: "#/cash-flow",
-  b: "#/budget",
-  o: "#/goals",
-  r: "#/rules",
-  k: "#/categories",
-  n: "#/connections",
+  d: "#/spending",
+  a: "#/wealth",
+  t: "#/spending/transactions",
+  c: "#/plan/cash-flow",
+  b: "#/plan",
+  o: "#/plan/goals",
+  r: "#/settings/rules",
+  k: "#/settings/categories",
+  n: "#/settings/connections",
 };
 
 export const chordTarget = (key: string): string | null => CHORDS[key] ?? null;
 
-const PAGES: PaletteItem[] = Object.entries(ROUTE_LABELS).map(([path, label]) => ({
-  kind: "page",
-  label,
-  hint: "Page",
-  href: `#${path}`,
-}));
+const PAGES: PaletteItem[] = Object.values(ROOMS).flatMap((room) =>
+  room.pages.map(
+    (page): PaletteItem => ({
+      kind: "page",
+      label: room.pages.length === 1 ? room.label : `${room.label} ${page.label}`,
+      hint: "Page",
+      href: `#${page.path}`,
+    }),
+  ),
+);
 
 const ACTIONS: PaletteItem[] = [
-  { kind: "action", label: "Review transactions", hint: "Action", href: "#/transactions?review=1" },
-  { kind: "action", label: "Connect an account", hint: "Action", href: "#/connections" },
-  { kind: "action", label: "Suggest a budget", hint: "Action", href: "#/budget" },
+  {
+    kind: "action",
+    label: "Review transactions",
+    hint: "Action",
+    href: "#/spending/transactions?review=1",
+  },
+  { kind: "action", label: "Connect an account", hint: "Action", href: "#/settings/connections" },
+  { kind: "action", label: "Suggest a budget", hint: "Action", href: "#/plan" },
 ];
 
 const MAX_RESULTS = 12;
@@ -47,7 +56,7 @@ export const paletteResults = (query: string, transactions: Transaction[]): Pale
       kind: "merchant",
       label: m,
       hint: "Merchant",
-      href: `#/transactions?q=${encodeURIComponent(m)}`,
+      href: `#/spending/transactions?q=${encodeURIComponent(m)}`,
     }),
   );
   const found = transactions

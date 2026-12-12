@@ -4,7 +4,7 @@ import { openDemo, pick, settledText } from "./helpers.ts";
 const section = (page: Page, name: string) => page.locator(`[aria-label="${name}"]`);
 
 test.describe("budget v2", () => {
-  test.beforeEach(async ({ page }) => openDemo(page, "/budget"));
+  test.beforeEach(async ({ page }) => openDemo(page, "/plan"));
 
   test("shows savings against an editable target, the savings rate and the third paycheck", async ({
     page,

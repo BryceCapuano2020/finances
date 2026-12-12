@@ -232,7 +232,7 @@ const insights: Insight[] = [
     title: "Rent budget is $500 below what you pay",
     detail: "The rent line has been $2,000 for three months. Raise the budget to match.",
     label: "Rent",
-    link: "/budget",
+    link: "/plan",
     figures: [
       { label: "Budget", cents: 150_000 },
       { label: "Usual", cents: 200_000 },
@@ -246,7 +246,7 @@ const insights: Insight[] = [
     title: "Checking holds $9,800 above the buffer",
     detail: "A one month buffer is $5,000. Move the rest to savings.",
     label: "Idle cash",
-    link: "/accounts",
+    link: "/wealth",
     figures: [
       { label: "Idle", cents: 980_000 },
       { label: "Missed per month", cents: 3_300 },

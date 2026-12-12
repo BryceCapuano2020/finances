@@ -33,7 +33,7 @@ test.describe("review inbox keys", () => {
     await expect(count(page)).toHaveText(/1 of \d+/);
     await expect(page.locator(".rv-progress span").first()).toBeVisible();
     await expect(page.locator(".rv-next .rv-queue-row").first()).toBeVisible();
-    await expect(page.getByText("⌘K")).toBeVisible();
+    await expect(page.locator("main").getByText("⌘K")).toBeVisible();
   });
 
   test("e confirms and advances", async ({ page }) => {

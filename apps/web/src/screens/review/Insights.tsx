@@ -11,7 +11,7 @@ export const Insights = () => {
       <ul>
         {insights.map((i) => (
           <li key={i.key}>
-            <a className="rv-insight" href={i.link ? `#${i.link}` : "#/"}>
+            <a className="rv-insight" href={i.link ? `#${i.link}` : "#/spending"}>
               <span className="rv-insight-label">{i.label ?? i.title}</span>
               <span className="rv-insight-figs">
                 {i.figures.slice(0, 2).map((f) => (

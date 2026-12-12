@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { openDemo, settledText } from "./helpers.ts";
 
 test("editing a planned amount updates the row and the totals", async ({ page }) => {
-  await openDemo(page, "/budget");
+  await openDemo(page, "/plan");
   const card = page
     .locator("section.card")
     .filter({ has: page.locator(".cell-input") })

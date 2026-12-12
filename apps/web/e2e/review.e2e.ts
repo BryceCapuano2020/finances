@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { openDemo, reviewCount } from "./helpers.ts";
+import { goTo, openDemo, reviewCount } from "./helpers.ts";
 
 test.describe("review flow", () => {
-  test.beforeEach(async ({ page }) => openDemo(page, "/transactions"));
+  test.beforeEach(async ({ page }) => openDemo(page, "/spending/transactions"));
 
   test("the review circle reviews without opening the editor", async ({ page }) => {
     const before = await reviewCount(page);
@@ -51,8 +51,8 @@ test.describe("review flow", () => {
   test("the editor does not reopen after navigating away and back", async ({ page }) => {
     await page.locator(".tx-main").first().click();
     await expect(page.locator(".drawer")).toBeVisible();
-    await page.getByRole("link", { name: "Budget" }).click();
-    await page.getByRole("link", { name: /^Transactions/ }).click();
+    await goTo(page, "/plan");
+    await goTo(page, "/spending/transactions");
     await expect(page.locator(".drawer")).toHaveCount(0);
   });
 

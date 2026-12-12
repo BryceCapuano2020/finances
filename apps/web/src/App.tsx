@@ -6,6 +6,7 @@ import { ShortcutSheet } from "./components/ShortcutSheet.tsx";
 import { Shortcuts } from "./components/Shortcuts.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
 import { Skeleton } from "./components/Skeleton.tsx";
+import { RoomHeader } from "./components/SubNav.tsx";
 import { SyncPill } from "./components/SyncPill.tsx";
 import { TabBar } from "./components/TabBar.tsx";
 import { ToastProvider } from "./components/Toast.tsx";
@@ -26,16 +27,16 @@ import { Review } from "./screens/review/Review.tsx";
 import { Transactions } from "./screens/Transactions.tsx";
 
 const SCREENS: Record<string, () => React.JSX.Element> = {
-  "/": Dashboard,
-  "/accounts": Accounts,
-  "/transactions": Transactions,
+  "/spending": Dashboard,
+  "/spending/transactions": Transactions,
   "/review": Review,
-  "/cash-flow": CashFlowScreen,
-  "/budget": Budget,
-  "/categories": Categories,
-  "/rules": Rules,
-  "/goals": Goals,
-  "/connections": Connections,
+  "/plan": Budget,
+  "/plan/goals": Goals,
+  "/plan/cash-flow": CashFlowScreen,
+  "/wealth": Accounts,
+  "/settings/categories": Categories,
+  "/settings/rules": Rules,
+  "/settings/connections": Connections,
 };
 
 const Frame = ({
@@ -79,6 +80,7 @@ const Shell = () => {
   const openHelp = useCallback(() => setHelp((v) => !v), []);
   useRouteEffects(pageTitle(route));
   const Screen = SCREENS[route] ?? Dashboard;
+  const badges = navBadges(reviewCount(snapshot.transactions), chores(snapshot));
   return (
     <>
       <Frame
@@ -88,20 +90,15 @@ const Shell = () => {
           <>
             <Sidebar
               route={route}
-              badges={navBadges(reviewCount(snapshot.transactions), chores(snapshot))}
+              badges={badges}
               demo={demo}
+              sync={<SyncPill />}
               onSearch={openPalette}
             />
             <TabBar route={route} />
           </>
         }
-        top={
-          route === "/" ? null : (
-            <div className="topline">
-              <SyncPill />
-            </div>
-          )
-        }
+        top={<RoomHeader route={route} badges={badges} />}
       >
         <Screen />
       </Frame>

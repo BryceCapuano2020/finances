@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { navBadges } from "./navBadges.ts";
 
 describe("navBadges", () => {
-  it("shows review on Transactions and rule chores on Rules", () => {
+  it("shows review on Review and rule chores on Rules", () => {
     expect(navBadges(12, { genericMerchants: 4, duplicateRules: 2, uncategorized: 1 })).toEqual({
-      "/transactions": 12,
-      "/rules": 6,
+      "/review": 12,
+      "/settings/rules": 6,
     });
   });
   it("omits zero counts", () => {
