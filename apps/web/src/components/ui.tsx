@@ -83,8 +83,8 @@ export const Figures = ({ figures }: { figures: Figure[] }) => (
   </div>
 );
 
-export const Scroll = ({ children }: { children: ReactNode }) => (
-  <div className="scroll" data-scroll-x>
+export const Scroll = ({ children, wide = false }: { children: ReactNode; wide?: boolean }) => (
+  <div className="scroll" {...(wide && { "data-scroll-x": true })}>
     {children}
   </div>
 );
@@ -118,7 +118,7 @@ export const Segmented = <T extends string>({
 
 export const PageHead = ({ title, children }: { title: string; children?: ReactNode }) => (
   <header className="page-head">
-    <h1>{title}</h1>
+    <h1 tabIndex={-1}>{title}</h1>
     {children ? <div className="aside">{children}</div> : null}
   </header>
 );

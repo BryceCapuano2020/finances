@@ -49,6 +49,20 @@ for (const width of [1440, 390]) {
         expect(outside).toEqual([]);
       });
 
+      test(`${route} draws chart ticks at 11px`, async ({ page }) => {
+        await openDemo(page, route);
+        await page.waitForTimeout(200);
+        const off = await page.evaluate(() =>
+          [...document.querySelectorAll(".hchart-text")]
+            .filter((t) => {
+              const scale = (t as SVGGraphicsElement).getScreenCTM()?.a ?? 1;
+              return getComputedStyle(t).fontSize !== "11px" || Math.abs(scale - 1) > 0.02;
+            })
+            .map((t) => t.textContent),
+        );
+        expect(off).toEqual([]);
+      });
+
       test(`${route} draws every chart label inside its svg`, async ({ page }) => {
         await openDemo(page, route);
         await page.waitForTimeout(200);

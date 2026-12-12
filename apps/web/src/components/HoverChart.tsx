@@ -1,14 +1,29 @@
 import { formatAxis, formatDollars } from "@finances/core";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { gridlines, linePath, makeScale, nearestByTime, timeTicks } from "../lib/chartScale.ts";
 import { monthLabel, shortDate } from "../lib/dates.ts";
 import type { SeriesPoint } from "../lib/networth.ts";
 
-const W = 900;
-const H = 260;
-const MARGIN = { left: 72, right: 8, top: 8, bottom: 28 };
-const PLOT = { width: W - MARGIN.left - MARGIN.right, height: H - MARGIN.top - MARGIN.bottom };
-const X_TICKS = 5;
+const MARGIN = { left: 48, right: 8, top: 8, bottom: 28 };
+const DEFAULT_WIDTH = 640;
+const PHONE_WIDTH = 520;
+
+const useWidth = (): [React.RefObject<HTMLDivElement | null>, number] => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(DEFAULT_WIDTH);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setWidth(Math.round(el.getBoundingClientRect().width) || DEFAULT_WIDTH);
+    const observer = new ResizeObserver(([entry]) => {
+      const next = Math.round(entry?.contentRect.width ?? 0);
+      if (next > 0) setWidth(next);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width];
+};
 const LONG_SPAN_DAYS = 300;
 
 export const HoverChart = ({
@@ -27,6 +42,10 @@ export const HoverChart = ({
   zeroBased?: boolean;
 }) => {
   const [hover, setHover] = useState<number | null>(null);
+  const [wrap, W] = useWidth();
+  const H = W < PHONE_WIDTH ? 200 : 260;
+  const PLOT = { width: W - MARGIN.left - MARGIN.right, height: H - MARGIN.top - MARGIN.bottom };
+  const xTicks = W < PHONE_WIDTH ? 3 : 5;
   if (series.length === 0) return <p className="muted pad">No data yet.</p>;
   const scale = makeScale(
     [...series, ...reference].sort((a, b) => a.date.localeCompare(b.date)),
@@ -41,9 +60,12 @@ export const HoverChart = ({
   const py = point ? scale.y(point.cents) : 0;
 
   return (
-    <div className="hchart">
+    <div className="hchart" ref={wrap}>
       <svg
         viewBox={`0 0 ${W} ${H}`}
+        width={W}
+        height={H}
+        data-margin-left={MARGIN.left}
         role="img"
         aria-label={label}
         data-from={scale.first}
@@ -52,7 +74,7 @@ export const HoverChart = ({
         data-to={reference.length > 0 ? reference.at(-1)?.date : series.at(-1)?.date}
         onPointerMove={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
-          const x = ((e.clientX - box.left) / box.width) * W - MARGIN.left;
+          const x = e.clientX - box.left - MARGIN.left;
           setHover(nearestByTime(series, scale, x));
         }}
         onPointerLeave={() => setHover(null)}
@@ -90,7 +112,7 @@ export const HoverChart = ({
             strokeWidth="2"
             strokeLinejoin="round"
           />
-          {timeTicks([...series, ...reference], scale, X_TICKS).map((t) => (
+          {timeTicks([...series, ...reference], scale, xTicks).map((t) => (
             <text
               key={t.date}
               data-date={t.date}
@@ -123,8 +145,8 @@ export const HoverChart = ({
           className="hchart-tip num"
           data-date={point.date}
           style={{
-            left: `${((MARGIN.left + px) / W) * 100}%`,
-            top: `${((MARGIN.top + py) / H) * 100}%`,
+            left: MARGIN.left + px,
+            top: MARGIN.top + py,
           }}
         >
           <span className="muted">

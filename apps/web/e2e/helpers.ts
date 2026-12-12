@@ -6,17 +6,15 @@ export const ROUTES = [
   "/transactions",
   "/cash-flow",
   "/budget",
-  "/recurring",
   "/categories",
   "/rules",
   "/goals",
-  "/insights",
   "/connections",
 ];
 
 export const openDemo = async (page: Page, route: string) => {
   await page.goto(`/?demo#${route}`);
-  await page.locator("main").waitFor();
+  await page.locator("main h1").waitFor();
 };
 
 export const reviewCount = async (page: Page): Promise<number> => {

@@ -26,15 +26,16 @@ describe("needsYou", () => {
       "bank:Card Co",
       "bills",
     ]);
-    expect(items[0]?.label).toBe("1 transaction to review");
-    expect(items[1]?.label).toBe("Example Bank needs to reconnect");
-    expect(items[3]?.label).toBe("2 bills due in 7 days, $2,055");
+    expect(items[0]?.label).toBe("1 to review");
+    expect(items[1]?.label).toBe("Reconnect Example Bank");
+    expect(items[1]?.dot).toBe(true);
+    expect(items[3]?.label).toBe("2 bills due $2,055");
     expect(items[0]?.href).toBe("#/transactions");
     expect(items[1]?.href).toBe("#/connections");
   });
   it("pluralizes", () => {
     expect(
       needsYou({ unreviewed: 14, brokenBanks: [], dueSoon: [bill(100)] }).map((i) => i.label),
-    ).toEqual(["14 transactions to review", "1 bill due in 7 days, $1"]);
+    ).toEqual(["14 to review", "1 bill due $1"]);
   });
 });

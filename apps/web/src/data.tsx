@@ -113,7 +113,15 @@ const load = (): Promise<Loaded> => {
     : loadLive(backfill);
 };
 
-export const DataProvider = ({ children }: { children: ReactNode }) => {
+export const DataProvider = ({
+  children,
+  loading,
+  failed,
+}: {
+  children: ReactNode;
+  loading: ReactNode;
+  failed: (message: string, retry: () => void) => ReactNode;
+}) => {
   const [state, setState] = useState<State>({ status: "loading" });
   const [refreshing, setRefreshing] = useState(false);
 
@@ -211,17 +219,8 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
     [demo, update],
   );
 
-  if (state.status === "loading") return <p className="loading">Loading</p>;
-  if (state.status === "error") {
-    return (
-      <div className="loading" role="alert">
-        <p>Can't reach the server. {state.message}</p>
-        <button type="button" className="btn primary" onClick={reload}>
-          Retry
-        </button>
-      </div>
-    );
-  }
+  if (state.status === "loading") return <>{loading}</>;
+  if (state.status === "error") return <>{failed(state.message, reload)}</>;
   return (
     <DataContext.Provider
       value={{

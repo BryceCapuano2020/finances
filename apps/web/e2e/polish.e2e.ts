@@ -18,16 +18,17 @@ test("accounts shows no raw source ids", async ({ page }) => {
   await expect(page.locator("main")).not.toContainText(/\bmonarch\b/i);
 });
 
-test("on a phone the nav is one row", async ({ page }) => {
+test("on a phone the sidebar becomes a 56px tab bar", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await openDemo(page, "/");
-  const nav = (await page.locator(".nav").boundingBox())!;
-  expect(nav.height).toBeLessThan(80);
-  const links = page.locator(".nav a");
-  const tops = await links.evaluateAll((els) =>
-    els.map((e) => Math.round(e.getBoundingClientRect().top)),
-  );
-  expect(new Set(tops).size).toBe(1);
+  await expect(page.locator(".nav")).toBeHidden();
+  const bar = page.getByRole("navigation", { name: "Tabs" });
+  const box = (await bar.boundingBox()) ?? { height: 0, y: 0 };
+  expect(Math.round(box.height)).toBeGreaterThanOrEqual(56);
+  expect(box.y + box.height).toBeLessThanOrEqual(800);
+  await expect(bar.getByRole("link")).toHaveCount(4);
+  await bar.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("link", { name: "Connections" })).toBeVisible();
 });
 
 test.describe("planned amount editing", () => {

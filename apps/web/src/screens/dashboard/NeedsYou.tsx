@@ -21,7 +21,10 @@ export const NeedsYou = () => {
       <ul>
         {items.map((i) => (
           <li key={i.key}>
-            <a href={i.href}>{i.label}</a>
+            <a href={i.href}>
+              {i.dot ? <i className="dot act" aria-hidden="true" /> : null}
+              {i.label}
+            </a>
           </li>
         ))}
       </ul>

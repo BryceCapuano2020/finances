@@ -11,12 +11,14 @@ const geometry = (page: Page) =>
     const grid = svg.querySelector<SVGLineElement>(".hchart-grid");
     const rect = svg.getBoundingClientRect();
     const plotWidth = Number(grid?.getAttribute("x2"));
+    const marginLeft = Number(svg.getAttribute("data-margin-left"));
     return {
       from: svg.dataset.from ?? "",
       to: svg.dataset.to ?? "",
       left: rect.left,
       width: rect.width,
       plotWidth,
+      marginLeft,
     };
   });
 
@@ -37,7 +39,7 @@ for (const route of ["/", "/accounts"]) {
       await page.locator('[aria-label="Net worth"] .hchart svg').scrollIntoViewIfNeeded();
       const box = (await page.locator('[aria-label="Net worth"] .hchart svg').boundingBox())!;
       for (const f of [0.05, 0.25, 0.5, 0.75, 0.95]) {
-        const x = g.left + ((72 + f * g.plotWidth) / 900) * g.width;
+        const x = g.left + g.marginLeft + f * g.plotWidth;
         await page.mouse.move(x, box.y + 60);
         const tip = page.locator('[aria-label="Net worth"] .hchart-tip');
         await expect(tip).toBeVisible();
