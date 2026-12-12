@@ -1,6 +1,7 @@
 import { type Category, formatCents, type Transaction } from "@finances/core";
 import type { ReactNode } from "react";
 import { needsCheck } from "../../lib/merchant.ts";
+import { plannedLabel } from "../../lib/moneyInput.ts";
 import type { NetCost, Suggestion } from "../../lib/paybacks.ts";
 import { rowTone } from "../../lib/tone.ts";
 import { MerchantLogo } from "./MerchantLogo.tsx";
@@ -63,6 +64,7 @@ export const TxRow = ({
           <MerchantLogo name={tx.merchant} url={tx.logoUrl} />
           <span className="merchant-name">{tx.merchant}</span>
           {tx.pending ? <span className="tag">Pending</span> : null}
+          {net ? <span className="chip">Paid back {plannedLabel(net.paybackCents)}</span> : null}
           {isTransfer ? <span className="tag quiet">Transfer</span> : null}
           {tags.map((t) => (
             <span key={t} className="tag quiet">
@@ -74,9 +76,7 @@ export const TxRow = ({
           {category?.name ?? "Uncategorized"}
           {needsCheck(tx.categoryConfidence) ? <span className="tag check-mark">Check</span> : null}
         </span>
-        <span className={`num r ${rowTone(category)}`}>
-          {formatCents(net ? -net.netCents : tx.amountCents)}
-        </span>
+        <span className={`num r ${rowTone(category)}`}>{formatCents(tx.amountCents)}</span>
       </button>
     </div>
     {suggestion ? (

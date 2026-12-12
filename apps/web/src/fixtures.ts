@@ -39,6 +39,7 @@ const accounts: Account[] = [
   account("brokerage", "Brokerage", "investment", 61_400),
   account("ira", "Retirement", "investment", 58_200),
   { ...account("auto", "Auto loan", "loan", -6_200), updatedAt: "2030-12-02T08:00:00Z" },
+  account("monarch:history-1", "Monarch history", "cash", 5_000),
 ];
 
 const category = (
@@ -273,6 +274,13 @@ const syncs: SyncStatus = {
     finishedAt: `${DEMO_TODAY}T07:46:20Z`,
     ok: true,
     counts: { accounts: 6, transactions: 412 },
+  },
+  monarch: {
+    source: "monarch",
+    startedAt: `${DEMO_TODAY}T06:00:00Z`,
+    finishedAt: `${DEMO_TODAY}T06:00:10Z`,
+    ok: true,
+    counts: { accounts: 0 },
   },
   snaptrade: {
     source: "snaptrade",

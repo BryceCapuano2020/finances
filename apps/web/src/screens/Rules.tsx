@@ -5,6 +5,7 @@ import { Card, PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { deleteRule, moveRule } from "../lib/edits.ts";
+import { matchCountLabel } from "../lib/labels.ts";
 import { summarizeRule } from "../lib/rules.ts";
 
 export const Rules = () => {
@@ -57,7 +58,7 @@ export const Rules = () => {
                 {summarizeRule(rule)}
                 {target ? <span className="muted"> sets {target}</span> : null}
               </span>
-              <span className="num muted small">{matches} matches</span>
+              <span className="num muted small">{matchCountLabel(matches)}</span>
               <div className="icon-actions">
                 <button
                   type="button"

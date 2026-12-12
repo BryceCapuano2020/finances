@@ -1363,3 +1363,90 @@ main > * {
     margin-left: auto;
   }
 }
+
+.chip {
+  display: inline-block;
+  padding: 1px var(--s2);
+  border-radius: 999px;
+  background: var(--line);
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.cell-input.invalid {
+  outline: 2px solid var(--neg);
+  border-color: var(--neg);
+}
+
+.toast-region {
+  position: fixed;
+  left: 50%;
+  bottom: var(--s5);
+  transform: translateX(-50%);
+  z-index: 30;
+  pointer-events: none;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-md);
+  background: var(--text);
+  color: #fff;
+  font-size: 13px;
+  pointer-events: auto;
+}
+.toast-action {
+  background: none;
+  border: 0;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .t.accounts-grid {
+    display: block;
+    min-width: 0;
+  }
+  .accounts-grid thead {
+    display: none;
+  }
+  .accounts-grid tbody {
+    display: block;
+  }
+  .accounts-grid tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--s1) var(--s3);
+    padding: var(--s3) 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .accounts-grid th,
+  .accounts-grid td {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .accounts-grid th[scope="row"] {
+    order: 1;
+    flex: 1 1 auto;
+  }
+  .accounts-grid td.balance {
+    order: 2;
+  }
+  .accounts-grid td.source {
+    display: none;
+  }
+  .accounts-grid td.institution {
+    order: 3;
+    flex: 1 1 100%;
+    font-size: 12px;
+  }
+}

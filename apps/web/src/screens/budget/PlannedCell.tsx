@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { centsToInput, dollarsToCents, plannedLabel } from "../../lib/moneyInput.ts";
+import { centsToInput, parsePlanned, plannedLabel } from "../../lib/moneyInput.ts";
+
+const INVALID_MS = 1200;
 
 export const PlannedCell = ({
   name,
@@ -16,6 +18,8 @@ export const PlannedCell = ({
   const input = useRef<HTMLInputElement>(null);
   const justOpened = useRef(false);
   const cancelled = useRef(false);
+  const [invalid, setInvalid] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     if (focusOnMount) input.current?.focus();
@@ -31,7 +35,8 @@ export const PlannedCell = ({
   return (
     <input
       ref={input}
-      className="cell-input num r"
+      className={`cell-input num r ${invalid ? "invalid" : ""}`}
+      aria-invalid={invalid}
       inputMode="decimal"
       aria-label={`Budget for ${name}`}
       value={text ?? plannedLabel(cents)}
@@ -49,8 +54,13 @@ export const PlannedCell = ({
         }
       }}
       onBlur={() => {
-        const next = dollarsToCents(text ?? "");
-        if (!cancelled.current && next !== null && next !== cents) onSave(next);
+        const parsed = parsePlanned(text ?? "");
+        if (!cancelled.current && !parsed.ok) {
+          setInvalid(true);
+          clearTimeout(timer.current);
+          timer.current = setTimeout(() => setInvalid(false), INVALID_MS);
+        }
+        if (!cancelled.current && parsed.ok && parsed.cents !== cents) onSave(parsed.cents);
         setText(null);
       }}
     />
