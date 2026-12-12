@@ -57,6 +57,7 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 | 2026-12-12 | Investments | Headline is put in, worth now and gained, with return against SPY. Time-weighted return sits behind Details. No backtested returns. |
 | 2026-12-12 | Later | Saved reports, people, merchant aliases, category merge, allocation buckets and a simple forecast follow the pass above. Daily net worth re-pull waits for the owner's yes. |
 | 2026-12-12 | Net worth dips | A drop that recovers within 3 days is a disconnection. The chart connects that account's values across it. |
+| 2026-12-12 | Paybacks | The pace line ends at Spent. A payback moves to the day of the expense it repays, the latest one in its category within 30 days with room left. A credit with no match comes off its own day. Big refunds stay out of both. |
 
 ## Effects on the research recommendations
 

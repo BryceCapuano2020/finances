@@ -146,11 +146,11 @@ describe("shared rules", () => {
     }
   });
 
-  it("keeps daily curves flat when a refund lands", () => {
+  it("takes a payback off the day of the expense it repays", () => {
     const refunded = s([
       spend("a", "2026-12-07", 1000),
       { ...spend("r", "2026-12-08", 0), amountCents: 300 },
     ]);
-    expect(comparePace(refunded, "2026-12-09", "week").current).toEqual([0, 1000, 1000, 1000]);
+    expect(comparePace(refunded, "2026-12-09", "week").current).toEqual([0, 700, 700, 700]);
   });
 });

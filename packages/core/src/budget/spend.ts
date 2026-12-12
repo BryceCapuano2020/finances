@@ -2,6 +2,7 @@ import { addMonths, monthOf } from "../dates.ts";
 import type { IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { netTransactions } from "../flows/net.ts";
 import { bigRefunds } from "../flows/refunds.ts";
+import { linkPaybacks } from "./paybacks.ts";
 
 const settled = (snapshot: Snapshot): Transaction[] =>
   netTransactions(snapshot).filter((t) => !t.pending);
@@ -79,13 +80,21 @@ export const countedIn = (
   month: IsoMonth,
 ): Transaction[] => {
   const held = new Set(bigRefunds(snapshot, month));
-  const rows = inMonth(expenses, month).filter(
+  const rows = inMonth(linkPaybacks(expenses), month).filter(
     (t) => t.countAsSpending !== false && !isPersonTransfer(t),
   );
-  const floored = new Set(rows.filter((t) => held.has(t.id)).map((t) => t.categoryId));
-  const byCategory = [...floored].flatMap((id) =>
-    flooredByDay(rows.filter((t) => t.categoryId === id)),
-  );
+  const refundDay = new Map<string | null, string>();
+  for (const t of rows.filter((r) => held.has(r.id)).sort((a, b) => a.date.localeCompare(b.date)))
+    if (!refundDay.has(t.categoryId)) refundDay.set(t.categoryId, t.date);
+  const floored = new Set(refundDay.keys());
+  const byCategory = [...floored].flatMap((id) => {
+    const from = refundDay.get(id) ?? "";
+    const own = rows.filter((t) => t.categoryId === id);
+    return [
+      ...own.filter((t) => t.date < from),
+      ...flooredByDay(own.filter((t) => t.date >= from)),
+    ];
+  });
   return [...rows.filter((t) => !floored.has(t.categoryId)), ...byCategory];
 };
 

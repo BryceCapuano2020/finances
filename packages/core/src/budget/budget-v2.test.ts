@@ -183,7 +183,7 @@ describe("spendingPace", () => {
       0, 1000, 1000, 1000,
     ]);
     const counted = [spend("a", "2026-12-01", 1000), { ...deposit, countAsSpending: true }];
-    expect(spendingPace(ledger({ transactions: counted }), "2026-12-03").current[3]).toBe(1000);
+    expect(spendingPace(ledger({ transactions: counted }), "2026-12-03").current[3]).toBe(-499000);
     const past = [
       ...HALF_YEAR.map((m) => ({ ...deposit, id: `p-${m}`, date: `${m}-02` })),
       spend("a", "2026-12-01", 1000),
