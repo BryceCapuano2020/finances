@@ -41,3 +41,8 @@ export const formatSigned = (cents: number): string => {
   if (Math.round(Math.abs(cents) / 100) === 0) return text;
   return `${cents < 0 ? MINUS : "+"}${text}`;
 };
+
+export const searchAmountCents = (text: string): number | null => {
+  const clean = text.replace(/[$,\s]/g, "").replace(/^-/, "");
+  return /^\d+(\.\d{1,2})?$/.test(clean) ? Math.round(Number(clean) * 100) : null;
+};

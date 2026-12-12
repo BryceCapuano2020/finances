@@ -101,7 +101,7 @@ test.describe("sidebar at 1440px", () => {
       .getByRole("navigation", { name: "Main" })
       .getByRole("link", { name: /^Settings/ })
       .click();
-    await expect.poll(() => hash(page)).toBe("#/settings/categories");
+    await expect.poll(() => hash(page)).toBe("#/settings/rules");
     await walkSubPages(page, SETTINGS_PAGES);
   });
 

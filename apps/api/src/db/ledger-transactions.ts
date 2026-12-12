@@ -1,4 +1,4 @@
-import type { TransactionQuery } from "@finances/core";
+import { searchAmountCents, type TransactionQuery } from "@finances/core";
 
 export type ListQuery = TransactionQuery & { accountId?: string; limit: number; offset?: number };
 
@@ -49,12 +49,19 @@ export const transactionFilter = (q: Partial<ListQuery>) => {
   if (q.reviewed !== undefined) add(`${reviewedExpr} = ?`, q.reviewed ? 1 : 0);
   if (q.text) {
     const like = `%${escapeLike(q.text)}%`;
-    add(
-      `(t.merchant LIKE ? ESCAPE '\\' OR ${notesExpr} LIKE ? ESCAPE '\\' OR t.counterparty LIKE ? ESCAPE '\\')`,
-      like,
-      like,
-      like,
-    );
+    const cents = searchAmountCents(q.text);
+    const clauses = [
+      "t.merchant LIKE ? ESCAPE '\\'",
+      `${notesExpr} LIKE ? ESCAPE '\\'`,
+      "t.counterparty LIKE ? ESCAPE '\\'",
+      `EXISTS (SELECT 1 FROM categories c WHERE c.id = ${categoryExpr} AND c.name LIKE ? ESCAPE '\\')`,
+    ];
+    const values: unknown[] = [like, like, like, like];
+    if (cents !== null) {
+      clauses.push("ABS(t.amount_cents) = ?");
+      values.push(cents);
+    }
+    add(`(${clauses.join(" OR ")})`, ...values);
   }
   return { where: where.length ? `WHERE ${where.join(" AND ")}` : "", params };
 };

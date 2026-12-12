@@ -6,6 +6,7 @@ import {
   formatPercent,
   formatSigned,
   niceTicks,
+  searchAmountCents,
 } from "./money.ts";
 
 describe("formatCents", () => {
@@ -82,5 +83,18 @@ describe("formatSigned", () => {
     expect(formatSigned(45700)).toBe("+$457");
     expect(formatSigned(-45700)).toBe("−$457");
     expect(formatSigned(0)).toBe("$0");
+  });
+});
+
+describe("searchAmountCents", () => {
+  it("reads dollars with optional sign, symbol and commas", () => {
+    expect(searchAmountCents("12.50")).toBe(1250);
+    expect(searchAmountCents("$12.5")).toBe(1250);
+    expect(searchAmountCents("-$1,200")).toBe(120000);
+  });
+  it("rejects words and long fractions", () => {
+    expect(searchAmountCents("coffee")).toBeNull();
+    expect(searchAmountCents("12.505")).toBeNull();
+    expect(searchAmountCents("")).toBeNull();
   });
 });
