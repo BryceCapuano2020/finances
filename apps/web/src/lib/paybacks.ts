@@ -33,7 +33,7 @@ export const suggestions = (links: PaybackLink[], byId: Map<string, Transaction>
       {
         link,
         paybackId: link.paybackId,
-        label: `Looks like a payback for ${charge.merchant} on ${shortDate(charge.date)}`,
+        label: `Payback for ${charge.merchant} ${shortDate(charge.date)}`,
       },
     ];
   });

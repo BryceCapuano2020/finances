@@ -41,7 +41,7 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
       <div className="tiles">
         <Stat label="Portfolio value" value={value === undefined ? "-" : formatDollars(value)} />
         <Stat
-          label="Your return"
+          label="Return"
           value={returnLabel(data?.twr?.total, history)}
           sub={
             history && data?.twr?.annualized != null

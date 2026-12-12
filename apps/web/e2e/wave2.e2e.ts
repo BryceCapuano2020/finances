@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openDemo, pick } from "./helpers.ts";
+import { openDemo, pick, settledText } from "./helpers.ts";
 
 const section = (page: Page, name: string) => page.locator(`[aria-label="${name}"]`);
 
@@ -7,9 +7,7 @@ test.describe("dashboard v2", () => {
   test.beforeEach(async ({ page }) => openDemo(page, "/"));
 
   test("leads with spending pace and a chart with a usual line", async ({ page }) => {
-    await expect(section(page, "Spending pace").locator("h2")).toHaveText(
-      /(under|over) your usual pace|On your usual pace|Not enough history/,
-    );
+    await expect(section(page, "Spending pace").locator("h2")).toHaveText(/^\$[\d,]+$/);
     await expect(section(page, "Spending pace").locator(".hchart-reference")).toHaveCount(1);
     const svg = section(page, "Spending pace").locator("svg");
     const box = (await svg.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
@@ -26,7 +24,7 @@ test.describe("dashboard v2", () => {
       els.map((e) => e.textContent ?? ""),
     );
     const idx = (t: string) => order.findIndex((x) => x.includes(t));
-    expect(idx("usual")).toBeGreaterThanOrEqual(0);
+    expect(order[0]).toMatch(/^\$[\d,]+$/);
     expect(idx("Needs you")).toBeGreaterThan(idx("usual"));
     expect(idx("Budget")).toBeGreaterThan(idx("Needs you"));
     expect(idx("Transactions")).toBeGreaterThan(idx("Budget"));
@@ -99,7 +97,7 @@ test.describe("budget v2", () => {
     const funds = page.locator('section[aria-label="Sinking funds"]');
     const row = funds.locator("tbody tr").first();
     await expect(row).toContainText("Insurance");
-    const before = await row.locator("td").nth(3).innerText();
+    const before = await settledText(row.locator("td").nth(3));
     const target = row.locator(".cell-input").nth(1);
     await target.click();
     await page.keyboard.type("3000");

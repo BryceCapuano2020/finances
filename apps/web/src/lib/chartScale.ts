@@ -8,11 +8,26 @@ export interface Scale {
   first: string;
   span: number;
   domain: [number, number];
+  step: number;
   x: (date: string) => number;
   y: (cents: number) => number;
 }
 
 const ZERO_TICKS = 3;
+
+const stepFor = (span: number): number => niceTicks(span, ZERO_TICKS)[1] ?? span;
+
+const flowDomain = (values: number[]): [number, number, number] => {
+  const min = Math.min(0, ...values);
+  const max = Math.max(1, ...values);
+  const step = stepFor(max - min);
+  return [Math.floor(min / step) * step, Math.ceil(max / step) * step, step];
+};
+
+const padded = (values: number[]): [number, number, number] => {
+  const [lo, hi] = paddedExtent(values);
+  return [lo, hi, stepFor(hi - lo)];
+};
 
 export const makeScale = (
   series: SeriesPoint[],
@@ -23,14 +38,13 @@ export const makeScale = (
   const last = series.at(-1)?.date ?? first;
   const span = first ? daysBetween(first, last) : 0;
   const values = series.map((p) => p.cents);
-  const [lo, hi] = options.zero
-    ? [0, niceTicks(Math.max(...values, 1), ZERO_TICKS).at(-1) ?? 1]
-    : paddedExtent(values);
+  const [lo, hi, step] = options.zero ? flowDomain(values) : padded(values);
   return {
     ...size,
     first,
     span,
     domain: [lo, hi],
+    step,
     x: (date) => (span === 0 ? size.width / 2 : (daysBetween(first, date) / span) * size.width),
     y: (cents) => size.height - ((cents - lo) / (hi - lo)) * size.height,
   };
@@ -55,12 +69,11 @@ export const timeTicks = (
   });
 };
 
-export const gridlines = (s: Scale, count: number): { cents: number; y: number }[] => {
+export const gridlines = (s: Scale): { cents: number; y: number }[] => {
   const [lo, hi] = s.domain;
-  const step = niceTicks(hi - lo, count)[1] ?? hi - lo;
-  const first = Math.ceil(lo / step) * step;
+  const first = Math.ceil(lo / s.step) * s.step;
   const out: { cents: number; y: number }[] = [];
-  for (let cents = first; cents <= hi + 1e-9; cents += step) out.push({ cents, y: s.y(cents) });
+  for (let cents = first; cents <= hi + 1e-9; cents += s.step) out.push({ cents, y: s.y(cents) });
   return out.reverse();
 };
 

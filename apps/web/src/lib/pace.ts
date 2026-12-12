@@ -1,4 +1,4 @@
-import { formatDollars, type IsoMonth, type SpendingPace } from "@finances/core";
+import { formatSigned, type IsoMonth, type SpendingPace } from "@finances/core";
 import type { SeriesPoint } from "./networth.ts";
 
 const dated = (curve: number[], month: IsoMonth): SeriesPoint[] =>
@@ -12,13 +12,11 @@ export const paceSeries = (
   average: dated(pace.average, month),
 });
 
-export const paceHeadline = (
-  deltaCents: number | null,
-): { text: string; tone: "pos" | "neg" | "muted" } => {
-  if (deltaCents === null)
-    return { text: "Not enough history for a usual pace yet", tone: "muted" };
-  if (deltaCents === 0) return { text: "On your usual pace", tone: "muted" };
-  return deltaCents < 0
-    ? { text: `${formatDollars(-deltaCents)} under your usual pace`, tone: "pos" }
-    : { text: `${formatDollars(deltaCents)} over your usual pace`, tone: "neg" };
+export const paceFigures = (
+  pace: SpendingPace,
+): { spentCents: number; delta: { text: string; tone: "pos" | "caution" } | null } => {
+  const spentCents = pace.current.at(-1) ?? 0;
+  const gap = pace.deltaCents;
+  if (gap === null || gap === 0) return { spentCents, delta: null };
+  return { spentCents, delta: { text: formatSigned(gap), tone: gap < 0 ? "pos" : "caution" } };
 };

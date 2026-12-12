@@ -29,6 +29,26 @@ for (const width of [1440, 390]) {
         expect(bordered.length, bordered.join(", ")).toBeLessThanOrEqual(MAX_BORDERS);
       });
 
+      test(`${route} keeps every chart line inside its plot`, async ({ page }) => {
+        await openDemo(page, route);
+        await page.waitForTimeout(200);
+        const outside = await page.evaluate(() =>
+          [...document.querySelectorAll("svg[data-plot-w]")].flatMap((svg) => {
+            const w = Number(svg.getAttribute("data-plot-w"));
+            const h = Number(svg.getAttribute("data-plot-h"));
+            return [...svg.querySelectorAll("path.hchart-line, path.hchart-reference")]
+              .filter((p) => {
+                const b = (p as SVGGraphicsElement).getBBox();
+                return (
+                  b.x < -0.5 || b.y < -0.5 || b.x + b.width > w + 0.5 || b.y + b.height > h + 0.5
+                );
+              })
+              .map((p) => p.getAttribute("class"));
+          }),
+        );
+        expect(outside).toEqual([]);
+      });
+
       test(`${route} draws every chart label inside its svg`, async ({ page }) => {
         await openDemo(page, route);
         await page.waitForTimeout(200);

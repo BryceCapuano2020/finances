@@ -40,9 +40,10 @@ export const Rules = () => {
       <Card
         title="In order"
         aside={
-          <span className="muted small">
-            The first match wins. Create rules from a transaction.
-          </span>
+          <details>
+            <summary>Details</summary>
+            <p className="muted small">The first match wins. Create rules from a transaction.</p>
+          </details>
         }
         flush
       >

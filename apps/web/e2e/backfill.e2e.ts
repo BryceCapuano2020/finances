@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openDemo } from "./helpers.ts";
+import { openDemo, settledText } from "./helpers.ts";
 
 const toggle = (page: Page) =>
   page.getByRole("switch", { name: /Include accounts before they connected/ });
@@ -10,13 +10,13 @@ const chartEnd = async (page: Page): Promise<string> => {
   await page.locator('[aria-label="Net worth"] .hchart svg').scrollIntoViewIfNeeded();
   const box = (await page.locator('[aria-label="Net worth"] .hchart svg').boundingBox())!;
   await page.mouse.move(box.x + box.width * (892 / 900), box.y + 60);
-  const text = await page.locator('[aria-label="Net worth"] .hchart-tip strong').innerText();
+  const text = await settledText(page.locator('[aria-label="Net worth"] .hchart-tip strong'));
   await page.mouse.move(0, 0);
   return text;
 };
 
 const tileValue = (page: Page): Promise<string> =>
-  page.locator(".tile").filter({ hasText: "Net worth" }).locator(".value").innerText();
+  settledText(page.locator(".tile").filter({ hasText: "Net worth" }).locator(".value"));
 
 for (const route of ["/", "/accounts"]) {
   test.describe(`backfill toggle on ${route}`, () => {

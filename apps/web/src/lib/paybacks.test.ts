@@ -57,7 +57,7 @@ describe("suggestions", () => {
     expect(list.length).toBe(1);
     expect(list[0]?.link.id).toBe("l1");
     expect(list[0]?.paybackId).toBe("Sam");
-    expect(list[0]?.label).toBe("Looks like a payback for Dinner on Dec 9");
+    expect(list[0]?.label).toBe("Payback for Dinner Dec 9");
   });
   it("skips links whose rows are missing", () => {
     expect(suggestions([link("l1", "Gone", "Sam", false)], byId([sam]))).toEqual([]);

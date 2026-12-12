@@ -144,10 +144,10 @@ test.describe("search and saved filters", () => {
 test.describe("paybacks", () => {
   test("shows a suggestion, l confirms it and the charge shows its net cost", async ({ page }) => {
     const sam = row(page, "Sam Rivera");
-    await expect(sam).toContainText("Looks like a payback for Harbor Ramen Group on Dec 9");
+    await expect(sam).toContainText("Payback for Harbor Ramen Group Dec 9");
     await moveTo(page, "Sam Rivera");
     await page.keyboard.press("l");
-    await expect(sam).not.toContainText("Looks like a payback");
+    await expect(sam).not.toContainText("Payback for");
     const charge = row(page, "Harbor Ramen Group");
     await expect(charge.locator(".tx-main .num")).toHaveText("-$80.00");
     await expect(charge).toContainText("Paid back $30");
@@ -160,10 +160,10 @@ test.describe("paybacks", () => {
 
   test("x dismisses a suggestion and leaves the charge gross", async ({ page }) => {
     const jo = row(page, "Jo Alvarez");
-    await expect(jo).toContainText("Looks like a payback for Group Gift");
+    await expect(jo).toContainText("Payback for Group Gift");
     await moveTo(page, "Jo Alvarez");
     await page.keyboard.press("x");
-    await expect(jo).not.toContainText("Looks like a payback");
+    await expect(jo).not.toContainText("Payback for");
     await expect(row(page, "Group Gift").locator(".tx-main .num")).toHaveText("-$60.00");
   });
 

@@ -8,7 +8,7 @@ test.describe("investments", () => {
     await openDemo(page, "/");
     const s = section(page);
     await s.scrollIntoViewIfNeeded();
-    for (const label of ["Portfolio value", "Your return", "SPY return", "Net contributions"]) {
+    for (const label of ["Portfolio value", "Return", "SPY return", "Net contributions"]) {
       await expect(s).toContainText(label, { ignoreCase: true });
     }
     await expect(s.locator(".hchart-line")).toHaveCount(1);

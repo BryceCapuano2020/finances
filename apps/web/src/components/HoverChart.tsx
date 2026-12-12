@@ -9,7 +9,6 @@ const H = 260;
 const MARGIN = { left: 72, right: 8, top: 8, bottom: 28 };
 const PLOT = { width: W - MARGIN.left - MARGIN.right, height: H - MARGIN.top - MARGIN.bottom };
 const X_TICKS = 5;
-const Y_TICKS = 3;
 const LONG_SPAN_DAYS = 300;
 
 export const HoverChart = ({
@@ -48,6 +47,8 @@ export const HoverChart = ({
         role="img"
         aria-label={label}
         data-from={scale.first}
+        data-plot-w={PLOT.width}
+        data-plot-h={PLOT.height}
         data-to={reference.length > 0 ? reference.at(-1)?.date : series.at(-1)?.date}
         onPointerMove={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
@@ -57,7 +58,7 @@ export const HoverChart = ({
         onPointerLeave={() => setHover(null)}
       >
         <g transform={`translate(${MARGIN.left} ${MARGIN.top})`}>
-          {gridlines(scale, Y_TICKS).map((g) => (
+          {gridlines(scale).map((g) => (
             <g key={g.y}>
               <line x1="0" x2={PLOT.width} y1={g.y} y2={g.y} className="hchart-grid" />
               <text

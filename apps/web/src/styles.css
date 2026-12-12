@@ -1061,15 +1061,6 @@ button.chip[aria-pressed="true"] {
   letter-spacing: -0.03em;
   margin: var(--s2) 0 var(--s4);
 }
-.pace-headline.pos {
-  color: var(--pos);
-}
-.pace-headline.neg {
-  color: var(--caution);
-}
-.pace-headline.muted {
-  color: var(--text-2);
-}
 .needs h2,
 .investments h2 {
   font-size: 17px;
@@ -1589,4 +1580,28 @@ button.chip[aria-pressed="true"] {
 }
 .investments > .row-between {
   padding-bottom: var(--s4);
+}
+
+.pace-line {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin: var(--s2) 0 var(--s4);
+}
+.pace-line .pace-headline {
+  margin: 0;
+  color: var(--text);
+}
+
+.fund-grid td .cell-input {
+  display: block;
+}
+.fund-grid td.target .cell-input {
+  margin-left: auto;
+}
+
+.fund-grid td {
+  vertical-align: middle;
+  line-height: 20px;
+  height: 52px;
 }

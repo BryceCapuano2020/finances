@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export const ROUTES = [
   "/",
@@ -37,4 +37,9 @@ export const pick = async (scope: Page | Locator, label: string, option: string)
     .getByRole("button", { name: new RegExp(`^${option}`) })
     .first()
     .click();
+};
+
+export const settledText = async (locator: Locator): Promise<string> => {
+  await expect(locator).not.toHaveText(/^\s*[-\u2212]?\s*$/);
+  return locator.innerText();
 };
