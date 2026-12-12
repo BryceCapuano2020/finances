@@ -66,3 +66,6 @@ export const paramsToQuery = (p: URLSearchParams): TransactionQuery => {
   if (p.get("review") === "1") query.reviewed = false;
   return query;
 };
+
+export const transactionHref = (id: string): string =>
+  `#/transactions?tx=${encodeURIComponent(id)}`;

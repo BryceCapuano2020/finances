@@ -2229,11 +2229,14 @@ h1:focus {
 .breakdown .amount {
   text-align: right;
 }
-.day-list li {
+.day-list .tx-link:not(#hit) {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: var(--s4);
   min-height: 44px;
+  color: inherit;
+  text-decoration: none;
 }
 .calendar {
   display: flex;

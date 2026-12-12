@@ -9,6 +9,7 @@ import {
 } from "@finances/core";
 import { useEffect, useRef, useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
+import { TransactionLink } from "../../components/TransactionLink.tsx";
 import { useData } from "../../data.tsx";
 import { longDay } from "../../lib/dates.ts";
 import { rowTone } from "../../lib/tone.ts";
@@ -123,11 +124,15 @@ export const CalendarSection = ({ month }: { month: IsoMonth }) => {
             const c = t.categoryId ? categories.get(t.categoryId) : undefined;
             return (
               <li key={t.id}>
-                <span className="mix-icon">
-                  <CategoryIcon name={c?.name ?? t.merchant} group={c?.group ?? ""} />
-                </span>
-                <span className="grow">{t.merchant}</span>
-                <span className={`num ${rowTone(c)}`}>{formatCents(Math.abs(t.amountCents))}</span>
+                <TransactionLink id={t.id}>
+                  <span className="mix-icon">
+                    <CategoryIcon name={c?.name ?? t.merchant} group={c?.group ?? ""} />
+                  </span>
+                  <span className="grow">{t.merchant}</span>
+                  <span className={`num ${rowTone(c)}`}>
+                    {formatCents(Math.abs(t.amountCents))}
+                  </span>
+                </TransactionLink>
               </li>
             );
           })}
