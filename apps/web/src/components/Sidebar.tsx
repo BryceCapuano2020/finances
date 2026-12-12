@@ -19,12 +19,12 @@ const Link = ({
 
 export const Sidebar = ({
   route,
-  review,
+  badges,
   demo,
   onSearch,
 }: {
   route: string;
-  review?: number | undefined;
+  badges?: Record<string, number>;
   demo: boolean;
   onSearch: () => void;
 }) => (
@@ -42,12 +42,7 @@ export const Sidebar = ({
       <div className="nav-group" key={g.name}>
         <div className="nav-heading">{g.name}</div>
         {g.items.map((item) => (
-          <Link
-            key={item.path}
-            item={item}
-            route={route}
-            badge={item.path === "/transactions" ? review : undefined}
-          />
+          <Link key={item.path} item={item} route={route} badge={badges?.[item.path]} />
         ))}
       </div>
     ))}

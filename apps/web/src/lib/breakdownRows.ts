@@ -1,4 +1,4 @@
-import type { BudgetRow } from "./budget.ts";
+import type { BudgetRow, Category } from "@finances/core";
 
 export type BarTone = "plain" | "warn" | "bad";
 
@@ -14,24 +14,20 @@ export interface BreakdownRow {
 
 const NEAR = 0.8;
 
-const rank = (tone: BarTone): number => (tone === "bad" ? 0 : tone === "warn" ? 1 : 2);
-
-export const breakdownRows = (rows: BudgetRow[]): BreakdownRow[] =>
-  rows
-    .filter((r) => r.spentCents > 0 || r.plannedCents + r.rolloverCents > 0)
-    .map((r): BreakdownRow => {
-      const cap = r.plannedCents + r.rolloverCents;
-      const capCents = cap > 0 ? cap : null;
-      const ratio = capCents === null ? null : r.spentCents / capCents;
-      const tone: BarTone = ratio === null || ratio < NEAR ? "plain" : ratio > 1 ? "bad" : "warn";
-      return {
-        id: r.category.id,
-        name: r.category.name,
-        group: r.category.group,
-        spentCents: r.spentCents,
-        capCents,
-        fillPct: ratio === null ? null : Math.min(1, ratio),
-        tone,
-      };
-    })
-    .sort((a, b) => rank(a.tone) - rank(b.tone) || b.spentCents - a.spentCents);
+export const breakdownRows = (rows: BudgetRow[], categories: Category[]): BreakdownRow[] => {
+  const groups = new Map(categories.map((c) => [c.id, c.group]));
+  return rows.map((r): BreakdownRow => {
+    const cap = r.plannedCents === null || r.leftCents === null ? 0 : r.spentCents + r.leftCents;
+    const capCents = cap > 0 ? cap : null;
+    const ratio = capCents === null ? null : r.spentCents / capCents;
+    return {
+      id: r.categoryId,
+      name: r.name,
+      group: groups.get(r.categoryId) ?? "",
+      spentCents: r.spentCents,
+      capCents,
+      fillPct: ratio === null ? null : Math.min(1, ratio),
+      tone: ratio === null || ratio < NEAR ? "plain" : ratio > 1 ? "bad" : "warn",
+    };
+  });
+};

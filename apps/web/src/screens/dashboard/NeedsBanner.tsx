@@ -1,15 +1,15 @@
+import { formatDollars } from "@finances/core";
 import { Bell, ChevronDown, ChevronRight, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useData } from "../../data.tsx";
 import { reviewCount } from "../../lib/groupByDay.ts";
-import { insightRow } from "../../lib/insightRow.ts";
 import { bannerLabels, needsYou } from "../../lib/needsYou.ts";
 import { upcoming } from "../../lib/recurring.ts";
 
 const BILL_DAYS = 7;
 
 export const NeedsBanner = () => {
-  const { snapshot, plaidItems, today, insights, dismissInsight } = useData();
+  const { snapshot, plaidItems, today, insights, dismissInsight, syncs } = useData();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -38,7 +38,7 @@ export const NeedsBanner = () => {
     };
   }, [open]);
   if (items.length === 0 && insights.length === 0) return null;
-  const broken = items.some((i) => i.broken);
+  const broken = items.some((i) => i.broken) || Object.values(syncs).some((s) => s && !s.ok);
   const total = items.reduce((sum, i) => sum + i.count, 0) + insights.length;
   return (
     <div className={`banner ${broken ? "broken" : ""}`} ref={root}>
@@ -74,25 +74,29 @@ export const NeedsBanner = () => {
                 </a>
               </li>
             ))}
-            {insights.map((i) => {
-              const row = insightRow(i, snapshot.categories);
-              return (
-                <li key={i.key} className="insight-row">
-                  <div className="grow">
-                    <div className="label">{row.label}</div>
-                    <div className="num fig">{row.number}</div>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn ghost"
-                    aria-label={`Dismiss ${row.label}`}
-                    onClick={() => dismissInsight(i.key)}
-                  >
-                    <X size={16} strokeWidth={1.75} aria-hidden="true" />
-                  </button>
-                </li>
-              );
-            })}
+            {insights.map((i) => (
+              <li key={i.key} className="insight-row">
+                <a className="grow insight-link" href={i.link ? `#${i.link}` : "#/"}>
+                  <span className="insight-label">{i.label ?? i.title}</span>
+                  <span className="insight-figs">
+                    {i.figures.slice(0, 2).map((f) => (
+                      <span key={f.label} className="num">
+                        <span className="muted">{f.label}</span>{" "}
+                        {f.cents !== undefined ? formatDollars(f.cents) : f.value}
+                      </span>
+                    ))}
+                  </span>
+                </a>
+                <button
+                  type="button"
+                  className="btn ghost"
+                  aria-label={`Dismiss ${i.label ?? i.title}`}
+                  onClick={() => dismissInsight(i.key)}
+                >
+                  <X size={16} strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
           </ul>
         </section>
       ) : null}

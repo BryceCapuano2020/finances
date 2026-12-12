@@ -1,44 +1,48 @@
-import type { Category } from "@finances/core";
+import type { BudgetRow, Category } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { breakdownRows } from "./breakdownRows.ts";
-import type { BudgetRow } from "./budget.ts";
 
-const row = (id: string, planned: number, spent: number, rollover = 0): BudgetRow => ({
-  category: { id, name: id, group: "g" } as Category,
-  plannedCents: planned,
-  rolloverCents: rollover,
+const row = (
+  id: string,
+  planned: number | null,
+  spent: number,
+  left: number | null,
+): BudgetRow => ({
+  categoryId: id,
+  name: id,
   spentCents: spent,
-  availableCents: planned + rollover - spent,
-  pct: 0,
-  tone: "good",
+  plannedCents: planned,
+  leftCents: left,
+  driftCents: null,
 });
+const cats = [{ id: "a", group: "Food" }] as Category[];
 
 describe("breakdownRows", () => {
-  it("orders over, near the limit, then by spend", () => {
-    const rows = breakdownRows([
-      row("calm", 10000, 2000),
-      row("near", 10000, 9000),
-      row("over", 10000, 12000),
-      row("big", 0, 50000),
-    ]);
-    expect(rows.map((r) => r.id)).toEqual(["over", "near", "big", "calm"]);
-    expect(rows.map((r) => r.tone)).toEqual(["bad", "warn", "plain", "plain"]);
+  it("keeps the core order and sets the bar tone", () => {
+    const rows = breakdownRows(
+      [
+        row("over", 10000, 12000, -2000),
+        row("near", 10000, 9000, 1000),
+        row("calm", 10000, 2000, 8000),
+      ],
+      cats,
+    );
+    expect(rows.map((r) => r.id)).toEqual(["over", "near", "calm"]);
+    expect(rows.map((r) => r.tone)).toEqual(["bad", "warn", "plain"]);
+    expect(rows[0]?.fillPct).toBe(1);
   });
-  it("shows spent only when there is no plan and never a negative plan", () => {
-    const [unbudgeted, negative] = breakdownRows([row("u", 0, 4000), row("n", -500, 300)]);
-    expect(unbudgeted?.capCents).toBeNull();
-    expect(unbudgeted?.fillPct).toBeNull();
+  it("shows spent only without a plan or with a non-positive cap", () => {
+    const [none, negative] = breakdownRows(
+      [row("u", null, 4000, null), row("n", -500, 300, -800)],
+      cats,
+    );
+    expect(none?.capCents).toBeNull();
+    expect(none?.fillPct).toBeNull();
     expect(negative?.capCents).toBeNull();
   });
-  it("drops categories with no plan and no spend", () => {
-    expect(breakdownRows([row("none", 0, 0), row("some", 100, 0)]).map((r) => r.id)).toEqual([
-      "some",
-    ]);
-  });
-  it("adds rollover to the cap and caps the fill at the full bar", () => {
-    const [r] = breakdownRows([row("a", 10000, 15000, 5000)]);
+  it("adds rollover through left and looks up the group", () => {
+    const [r] = breakdownRows([row("a", 10000, 3000, 12000)], cats);
     expect(r?.capCents).toBe(15000);
-    expect(r?.fillPct).toBe(1);
-    expect(r?.tone).toBe("warn");
+    expect(r?.group).toBe("Food");
   });
 });

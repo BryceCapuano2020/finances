@@ -1,11 +1,4 @@
-import {
-  budgetFor,
-  countedSpending,
-  formatDollars,
-  heroFigures,
-  monthOf,
-  spendingPace,
-} from "@finances/core";
+import { budgetRows, formatDollars, heroFigures, monthOf, spendingPace } from "@finances/core";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { Chip } from "../../components/Chip.tsx";
 import { HoverChart } from "../../components/HoverChart.tsx";
@@ -13,7 +6,6 @@ import { MonthStepper } from "../../components/MonthStepper.tsx";
 import { SyncPill } from "../../components/SyncPill.tsx";
 import { useData } from "../../data.tsx";
 import { breakdownRows } from "../../lib/breakdownRows.ts";
-import { budgetSections } from "../../lib/budget.ts";
 import { monthName, shortDate } from "../../lib/dates.ts";
 import { heroChip, heroDay, projectedVisible, tintFor } from "../../lib/hero.ts";
 import { paceSeries } from "../../lib/pace.ts";
@@ -41,14 +33,10 @@ export const Hero = () => {
   const { current, average } = paceSeries(spendingPace(snapshot, day), month);
   const hasUsual = figures.usualTotalCents > 0;
   const chip = hasUsual ? heroChip(figures.deltaCents) : null;
-  const rows = breakdownRows(
-    budgetSections(
-      month,
-      snapshot.categories,
-      budgetFor(snapshot, month),
-      countedSpending(snapshot, month),
-    ).flatMap((section) => section.rows),
-  ).slice(0, ROWS);
+  const rows = breakdownRows(budgetRows(snapshot, month, today), snapshot.categories).slice(
+    0,
+    ROWS,
+  );
   return (
     <section className="hero" aria-label="Spending pace">
       <header className="page-head hero-head">

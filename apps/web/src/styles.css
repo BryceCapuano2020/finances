@@ -2172,3 +2172,19 @@ h1:focus {
   gap: var(--s7);
   min-width: 0;
 }
+
+.insight-link {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  min-height: 44px;
+}
+.insight-label {
+  font-weight: 500;
+  min-width: 120px;
+}
+.insight-figs {
+  display: flex;
+  gap: var(--s4);
+  font-size: 13px;
+}
