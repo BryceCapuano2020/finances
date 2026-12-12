@@ -577,6 +577,7 @@ button.chip[aria-pressed="true"] {
 .segmented :is(button, a) {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-start;
   gap: var(--s2);
   background: none;
   border: 0;
