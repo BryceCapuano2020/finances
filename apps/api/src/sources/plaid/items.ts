@@ -5,6 +5,7 @@ interface Row {
   institution_name: string;
   access_token_enc: string;
   cursor: string | null;
+  products: string | null;
   error: string | null;
   created_at: string;
 }
@@ -14,6 +15,7 @@ export interface PlaidItem {
   institutionName: string;
   accessToken: string;
   cursor: string | null;
+  products: string[] | null;
 }
 
 export interface PublicItem {
@@ -34,6 +36,7 @@ export const plaidItems = (db: D1Database, vault: TokenVault) => ({
         institutionName: r.institution_name,
         accessToken: await vault.open(r.access_token_enc),
         cursor: r.cursor,
+        products: r.products ? (JSON.parse(r.products) as string[]) : null,
       })),
     );
   },
@@ -83,9 +86,15 @@ export const plaidItems = (db: D1Database, vault: TokenVault) => ({
         `INSERT INTO plaid_items (item_id, institution_name, access_token_enc, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?)
          ON CONFLICT(item_id) DO UPDATE SET institution_name = excluded.institution_name,
-           access_token_enc = excluded.access_token_enc, error = NULL, updated_at = excluded.updated_at`,
+           access_token_enc = excluded.access_token_enc, products = NULL, error = NULL, updated_at = excluded.updated_at`,
       )
       .bind(itemId, institutionName, await vault.seal(accessToken), now, now)
+      .run();
+  },
+  async setProducts(itemId: string, products: string[]) {
+    await db
+      .prepare("UPDATE plaid_items SET products = ? WHERE item_id = ?")
+      .bind(JSON.stringify(products), itemId)
       .run();
   },
   async saveCursor(itemId: string, cursor: string, now: string) {

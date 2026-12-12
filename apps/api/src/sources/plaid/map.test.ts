@@ -2,13 +2,11 @@ import { expect, it } from "vitest";
 import {
   accountsResponse,
   holdingsResponse,
-  recurringResponse,
   transactionPages,
 } from "../../../test/plaid/fixtures.ts";
 import {
   mapAccounts,
   mapHoldings,
-  mapRecurring,
   mapTransaction,
   type PlaidTransaction,
   pendingMoves,
@@ -70,33 +68,6 @@ it("exposes the pending transaction a posted one replaces", () => {
     { from: "plaid:tx_pending", to: "plaid:tx3" },
   ]);
   expect(pendingMoves(transactionPages[0]?.added ?? [])).toEqual([]);
-});
-
-it("maps recurring streams, skipping unknown cadences and inactive streams", () => {
-  expect(
-    mapRecurring([...recurringResponse.inflow_streams, ...recurringResponse.outflow_streams]),
-  ).toEqual([
-    {
-      id: "plaid:s_in",
-      merchant: "Test Employer",
-      cadence: "biweekly",
-      amountCents: 200000,
-      accountId: "plaid:acc_chk",
-      categoryId: null,
-      lastDate: "2030-11-03",
-      nextDate: "2030-11-17",
-    },
-    {
-      id: "plaid:s_out",
-      merchant: "Test Stream",
-      cadence: "monthly",
-      amountCents: -999,
-      accountId: "plaid:acc_chk",
-      categoryId: null,
-      lastDate: "2030-11-01",
-      nextDate: "2030-12-01",
-    },
-  ]);
 });
 
 it("groups holdings per account and merges duplicate symbols", () => {

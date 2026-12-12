@@ -19,6 +19,11 @@ const handle =
     }
   };
 
+const PRODUCTS = {
+  banking: { products: ["transactions"], transactions: { days_requested: 730 } },
+  investments: { products: ["investments"] },
+};
+
 const linkItem = async (
   c: Ctx,
   { api, vault }: PlaidConfig,
@@ -40,14 +45,30 @@ const linkItem = async (
   return res.item_id;
 };
 
+const removeItem = (deps: PlaidDeps) =>
+  handle(deps, async (c, { api, vault }) => {
+    const items = plaidItems(c.env.DB, vault);
+    const itemId = c.req.param("id") ?? "";
+    const accessToken = await items.accessToken(itemId);
+    if (!accessToken) return c.json({ error: "Unknown item" }, 404);
+    await api("/item/remove", { access_token: accessToken }).catch((e: unknown) => {
+      if (!(e instanceof PlaidError && e.code === "ITEM_NOT_FOUND")) throw e;
+    });
+    await ledgerFor(deps, c.env.DB).removeAccounts(await items.accountIds(itemId));
+    await items.remove(itemId);
+    return c.json({ ok: true });
+  });
+
 export const plaidRoutes = (deps: PlaidDeps = {}) =>
   new Hono<{ Bindings: Env }>()
     .post(
       "/link-token",
       handle(deps, async (c, { api, vault }) => {
-        const { itemId } = await c.req
-          .json<{ itemId?: string }>()
-          .catch((): { itemId?: string } => ({}));
+        const { itemId, kind = "banking" } = await c.req
+          .json<{ itemId?: string; kind?: string }>()
+          .catch((): { itemId?: string; kind?: string } => ({}));
+        if (!itemId && !Object.hasOwn(PRODUCTS, kind))
+          return c.json({ error: "Unknown kind" }, 400);
         const accessToken = itemId ? await plaidItems(c.env.DB, vault).accessToken(itemId) : null;
         if (itemId && !accessToken) return c.json({ error: "Unknown item" }, 404);
         const res = await api<{ link_token: string }>("/link/token/create", {
@@ -59,9 +80,8 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
           ...(accessToken
             ? { access_token: accessToken }
             : {
-                products: ["transactions"],
-                optional_products: ["investments", "liabilities"],
-                transactions: { days_requested: 730 },
+                ...PRODUCTS[kind as keyof typeof PRODUCTS],
+                additional_consented_products: ["liabilities"],
               }),
         });
         return c.json({ linkToken: res.link_token });
@@ -95,21 +115,8 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
         c.json({ items: await plaidItems(c.env.DB, vault).list() }),
       ),
     )
-    .delete(
-      "/items/:id",
-      handle(deps, async (c, { api, vault }) => {
-        const items = plaidItems(c.env.DB, vault);
-        const itemId = c.req.param("id") ?? "";
-        const accessToken = await items.accessToken(itemId);
-        if (!accessToken) return c.json({ error: "Unknown item" }, 404);
-        await api("/item/remove", { access_token: accessToken }).catch((e: unknown) => {
-          if (!(e instanceof PlaidError && e.code === "ITEM_NOT_FOUND")) throw e;
-        });
-        await ledgerFor(deps, c.env.DB).removeAccounts(await items.accountIds(itemId));
-        await items.remove(itemId);
-        return c.json({ ok: true });
-      }),
-    )
+    .delete("/items/:id", removeItem(deps))
+    .post("/items/:id/remove", removeItem(deps))
     .post(
       "/items/:id/repaired",
       handle(deps, async (c, { vault }) => {

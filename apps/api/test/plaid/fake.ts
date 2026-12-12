@@ -4,7 +4,6 @@ import {
   accountsResponse,
   holdingsResponse,
   investmentTransactionsResponse,
-  recurringResponse,
   transactionPages,
 } from "./fixtures.ts";
 
@@ -34,7 +33,7 @@ export const fakePlaid = (overrides: Record<string, Handler> = {}) => {
     "/accounts/get": accountsResponse,
     "/transactions/sync": (body: Record<string, unknown>) =>
       body.cursor === "cursor-1" ? transactionPages[1] : transactionPages[0],
-    "/transactions/recurring/get": recurringResponse,
+    "/item/get": { item: { item_id: "item-1", products: ["transactions", "investments"] } },
     "/investments/holdings/get": holdingsResponse,
     "/investments/transactions/get": investmentTransactionsResponse,
     ...overrides,

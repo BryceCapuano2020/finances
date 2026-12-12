@@ -36,10 +36,44 @@ it("creates a link token with the products and webhook", async () => {
   expect(await res.json()).toEqual({ linkToken: "link-sandbox-1" });
   expect(fake.seen[0]?.body).toMatchObject({
     products: ["transactions"],
-    optional_products: ["investments", "liabilities"],
+    additional_consented_products: ["liabilities"],
     webhook: "https://api.example.test/webhooks/plaid",
     user: { client_user_id: "owner" },
   });
+  expect(fake.seen[0]?.body).not.toHaveProperty("optional_products");
+  expect(fake.seen[0]?.body).not.toHaveProperty("required_if_supported_products");
+});
+
+it("creates an investments-only link token for an investment institution", async () => {
+  const { fake, routes, env } = setup();
+  const req = post("/link-token", { kind: "investments" });
+  await routes.request(req.path, req.init, env);
+  expect(fake.seen[0]?.body).toMatchObject({
+    products: ["investments"],
+    additional_consented_products: ["liabilities"],
+  });
+  expect(fake.seen[0]?.body).not.toHaveProperty("transactions");
+  expect(fake.seen[0]?.body).not.toHaveProperty("optional_products");
+});
+
+it("rejects an unknown link kind", async () => {
+  const { routes, env } = setup();
+  const req = post("/link-token", { kind: "crypto" });
+  expect((await routes.request(req.path, req.init, env)).status).toBe(400);
+});
+
+it("removes a dead item through POST /items/:id/remove", async () => {
+  const { db, fake, log, routes, env, exec } = setup({
+    "/item/remove": plaidError("ITEM_NOT_FOUND"),
+  });
+  const first = post("/exchange", { public_token: "p", institution_name: "Test Bank" });
+  await routes.request(first.path, first.init, env, exec.ctx);
+  await exec.done();
+  expect((await routes.request("/items/item-1/remove", { method: "POST" }, env)).status).toBe(200);
+  expect(fake.seen.some((s) => s.path === "/item/remove")).toBe(true);
+  expect(log.some((l) => l.startsWith("removeAccounts"))).toBe(true);
+  expect(await db.prepare("SELECT 1 FROM plaid_items").first()).toBeNull();
+  expect((await routes.request("/items/nope/remove", { method: "POST" }, env)).status).toBe(404);
 });
 
 it("exchanges a public token, encrypts the token and starts a sync", async () => {

@@ -123,52 +123,6 @@ export const transactionPages = [
   },
 ];
 
-export const recurringResponse = {
-  updated_datetime: "2030-11-10T00:00:00Z",
-  request_id: "req-2",
-  inflow_streams: [
-    {
-      stream_id: "s_in",
-      account_id: "acc_chk",
-      description: "TEST EMPLOYER PAY",
-      merchant_name: "Test Employer",
-      frequency: "BIWEEKLY",
-      average_amount: { amount: -2000 },
-      last_date: "2030-11-03",
-      predicted_next_date: "2030-11-17",
-      is_active: true,
-    },
-  ],
-  outflow_streams: [
-    {
-      stream_id: "s_out",
-      account_id: "acc_chk",
-      description: "Test Stream",
-      frequency: "MONTHLY",
-      average_amount: { amount: 9.99 },
-      last_date: "2030-11-01",
-      predicted_next_date: "2030-12-01",
-      is_active: true,
-    },
-    {
-      stream_id: "s_unknown",
-      account_id: "acc_chk",
-      description: "Mystery",
-      frequency: "UNKNOWN",
-      average_amount: { amount: 1 },
-      is_active: true,
-    },
-    {
-      stream_id: "s_dead",
-      account_id: "acc_chk",
-      description: "Old",
-      frequency: "WEEKLY",
-      average_amount: { amount: 1 },
-      is_active: false,
-    },
-  ],
-};
-
 export const holdingsResponse = {
   holdings: [
     {

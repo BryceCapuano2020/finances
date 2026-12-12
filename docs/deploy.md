@@ -22,6 +22,18 @@ Pull requests upload to a separate Worker, `finances-preview`, with its own empt
 
 Cloudflare Access protects every path of the production Worker, limited to members of the Cloudflare account. A separate Access app bypasses exactly `/webhooks/plaid`, and the Worker verifies Plaid's signature there. Every route is listed in `run_worker_first` so the Worker, not the static assets, answers it (a test enforces this).
 
+## Plaid product plan
+
+Plaid bills a subscription for each product on each item, whether or not it is called. Every item gets only what it needs.
+
+| Item | Link products | Calls | Never |
+|---|---|---|---|
+| Bank or card | `transactions` | `/accounts/get`, `/transactions/sync` | holdings, investment transactions |
+| Investment institution | `investments` | `/accounts/get`, `/investments/holdings/get`, `/investments/transactions/get` | `/transactions/sync` |
+| Any item | `additional_consented_products: ["liabilities"]`, never called | | `optional_products`, `required_if_supported_products`, `/accounts/balance/get`, refresh endpoints, `/transactions/recurring/get` |
+
+The link-token route takes `kind` (`banking` or `investments`, default `banking`). The sync reads each item's products once from `/item/get` and stores them. A dead item is removed with `POST /api/plaid/items/:id/remove`, which also removes its accounts. Reconnecting uses Link update mode only.
+
 ## Secrets
 
 | Name | Where | Purpose |
