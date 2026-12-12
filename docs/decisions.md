@@ -81,6 +81,17 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 - Shades use fixed log bands, the same on every surface and in every month. 0 is no spend, 1 is under $25, 2 under $100, 3 under $400, 4 is $400 or more.
 - Bills keep their icon, and their dollars count in the cell.
 
+## Audit decisions (2026-12-12)
+
+- Pending charges count in Spent, the heatmaps and the chart, with a pending tag. A posted row replaces its pending row with no double count.
+- Today stays in the current period. The chart dot reads the date, then "partial".
+- A big credit held out of spending shows in Review only. No Details line and nothing extra on the hero.
+- One net flex left everywhere: flex planned plus rollover minus flex spent, across all flex categories. It can go negative. The sidebar bar uses the same numbers.
+- The period steps from the first month with data through next month. Next month is marked "Upcoming". A compare with no data shows "Not enough history".
+- A past month opens as a month overview with no day selected, until a day is picked. The design gets a preview first.
+- Paybacks prefer a charge in the same category and use another category only when none fits. Several paybacks can fill one charge up to its amount.
+- Auto-paired transfers and income rows skip the review queue. Rule-categorized rows still go to review.
+
 ## Open
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens
