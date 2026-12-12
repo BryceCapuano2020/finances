@@ -1,39 +1,27 @@
 import { monthOf } from "@finances/core";
-import { NetWorthChart } from "../components/NetWorthChart.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { agoLabel, monthLabel } from "../lib/dates.ts";
-import { reviewCount } from "../lib/groupByDay.ts";
 import { latestSyncAt } from "../lib/syncStatus.ts";
-import { FlexCard } from "./dashboard/FlexCard.tsx";
-import { InsightsCard } from "./dashboard/InsightsCard.tsx";
+import { BudgetSummary } from "./dashboard/BudgetSummary.tsx";
+import { NeedsYou } from "./dashboard/NeedsYou.tsx";
+import { NetWorthSection } from "./dashboard/NetWorthSection.tsx";
+import { PaceHeadline } from "./dashboard/PaceHeadline.tsx";
 import { RecentTransactions } from "./dashboard/RecentTransactions.tsx";
-import { Tiles } from "./dashboard/Tiles.tsx";
-import { UpcomingCard } from "./dashboard/UpcomingCard.tsx";
 
 export const Dashboard = () => {
-  const { snapshot, syncs, today, nowMs } = useData();
+  const { syncs, today, nowMs } = useData();
   const synced = latestSyncAt(syncs);
   return (
-    <>
+    <div className="one-col">
       <PageHead title={monthLabel(monthOf(today))}>
         {synced ? <span className="muted small">Synced {agoLabel(synced, nowMs)}</span> : null}
-        <a className="btn primary" href="#/transactions">
-          Review {reviewCount(snapshot.transactions)}
-        </a>
       </PageHead>
-      <Tiles />
-      <div className="split">
-        <div className="col">
-          <NetWorthChart />
-          <RecentTransactions />
-          <FlexCard />
-        </div>
-        <div className="col">
-          <InsightsCard />
-          <UpcomingCard />
-        </div>
-      </div>
-    </>
+      <PaceHeadline />
+      <NeedsYou />
+      <BudgetSummary />
+      <RecentTransactions />
+      <NetWorthSection />
+    </div>
   );
 };

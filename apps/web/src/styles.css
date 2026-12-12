@@ -1036,3 +1036,135 @@ main > * {
   color: var(--accent);
   font-size: 12px;
 }
+
+.fill.plain {
+  background: var(--text);
+}
+
+.one-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s6);
+  max-width: 880px;
+}
+.pace-headline {
+  font-size: 40px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin: var(--s2) 0 var(--s4);
+}
+.pace-headline.pos {
+  color: var(--pos);
+}
+.pace-headline.neg {
+  color: var(--neg);
+}
+.pace-headline.muted {
+  color: var(--muted);
+}
+.legend {
+  display: flex;
+  gap: var(--s4);
+  margin-top: var(--s2);
+}
+.legend-solid::before,
+.legend-dash::before {
+  content: "";
+  display: inline-block;
+  width: 18px;
+  margin-right: var(--s2);
+  vertical-align: middle;
+}
+.legend-solid::before {
+  border-top: 1.5px solid var(--chart);
+}
+.legend-dash::before {
+  border-top: 1.5px dashed var(--muted);
+}
+.hchart-reference {
+  pointer-events: none;
+}
+.needs {
+  border-top: 1px solid var(--line-strong);
+  padding-top: var(--s4);
+}
+.needs h2,
+.investments h2 {
+  font-size: 20px;
+}
+.needs ul {
+  list-style: none;
+  margin: var(--s3) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.investments {
+  border-top: 1px solid var(--line-strong);
+  padding-top: var(--s4);
+}
+.tiles.one {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.wide {
+  max-width: 1080px;
+}
+.savings {
+  border-top: 1px solid var(--line-strong);
+  padding-top: var(--s4);
+}
+.savings-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--s4);
+}
+.savings .cell-input {
+  width: 110px;
+}
+.callout {
+  margin: 0;
+  padding: var(--s3) 0 var(--s3) var(--s3);
+  border-left: 2px solid var(--accent);
+}
+.suggest-offer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s4);
+}
+.suggest-offer p {
+  margin: 0;
+}
+.btn.suggest {
+  margin-left: var(--s2);
+  padding: var(--s1) var(--s2);
+  font-size: 11px;
+}
+.cap-btn {
+  font-size: 11px;
+  color: var(--muted);
+}
+.cap-btn[aria-pressed="true"] {
+  color: var(--text);
+}
+.fund-add {
+  display: flex;
+  align-items: end;
+  gap: var(--s3);
+}
+
+.legend-grey::before {
+  content: "";
+  display: inline-block;
+  width: 18px;
+  margin-right: var(--s2);
+  vertical-align: middle;
+  border-top: 1.5px solid var(--muted);
+}
+
+.t .drift {
+  padding-left: var(--s5);
+}

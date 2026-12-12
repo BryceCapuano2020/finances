@@ -1,0 +1,51 @@
+import { addDays, formatPercent, type IsoDate } from "@finances/core";
+import { signed } from "./format.ts";
+import type { SeriesPoint } from "./networth.ts";
+
+export type InvestmentRange = "1Y" | "3Y" | "ALL";
+export const INVESTMENT_RANGES: InvestmentRange[] = ["1Y", "3Y", "ALL"];
+
+const RANGE_DAYS: Record<InvestmentRange, number> = { "1Y": 365, "3Y": 1095, ALL: 1825 };
+
+export interface ValuePoint {
+  date: IsoDate;
+  valueCents: number;
+}
+
+export interface Return {
+  total: number;
+  annualized: number | null;
+}
+
+export interface Availability {
+  balances: boolean;
+  flows: boolean;
+  prices: boolean;
+}
+
+export interface InvestmentPerformance {
+  from: IsoDate;
+  to: IsoDate;
+  series: ValuePoint[];
+  twr: Return | null;
+  benchmark: { symbol: string; series: ValuePoint[]; twr: Return } | null;
+  contributions: { inCents: number; outCents: number; netCents: number };
+  availability: Availability;
+}
+
+export const investmentFrom = (range: InvestmentRange, today: IsoDate): IsoDate =>
+  addDays(today, -RANGE_DAYS[range]);
+
+export const toSeries = (points: ValuePoint[] | undefined): SeriesPoint[] =>
+  (points ?? []).map((p) => ({ date: p.date, cents: p.valueCents }));
+
+export const percentLabel = (ratio: number | null | undefined): string =>
+  ratio === null || ratio === undefined ? "-" : signed(ratio, formatPercent);
+
+export const investmentNotes = (a: Availability): string[] => {
+  if (!a.balances) return ["Portfolio value appears after the first balance sync"];
+  const notes: string[] = [];
+  if (!a.prices) notes.push("Benchmark appears after the first price sync");
+  if (!a.flows) notes.push("Contributions appear after the first investment transaction sync");
+  return notes;
+};

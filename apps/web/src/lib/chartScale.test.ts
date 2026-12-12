@@ -59,6 +59,12 @@ describe("one coordinate system", () => {
   it("the area closes along the bottom edge", () => {
     expect(areaPath(series, scale)).toMatch(/L800 200 L0 200 Z$/);
   });
+  it("the area of a shorter series stops under its own last point", () => {
+    const wide = makeScale(series, size);
+    const partial = series.slice(0, 3);
+    const lastX = wide.x(partial[2]?.date ?? "");
+    expect(areaPath(partial, wide)).toMatch(new RegExp(`L${lastX.toFixed(2)} 200 L0 200 Z$`));
+  });
   it("a dot placed with the same scale equals the path vertex", () => {
     const v = vertices(linePath(series, scale));
     const dot = { x: scale.x("2030-12-10"), y: scale.y(1500) };

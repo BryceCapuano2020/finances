@@ -1,100 +1,107 @@
-import { budgetFor, formatDollars, monthOf, netTransactions } from "@finances/core";
-import { putJson } from "../api.ts";
+import {
+  addDays,
+  addMonths,
+  autoBudget,
+  budgetFor,
+  categoryNormals,
+  formatDollars,
+  monthOf,
+  netTransactions,
+  sinkingFunds,
+  thirdPaycheck,
+} from "@finances/core";
+import { useEffect, useRef, useState } from "react";
 import { ErrorText } from "../components/ErrorText.tsx";
-import { Bar, Card, PageHead, Scroll } from "../components/ui.tsx";
+import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
+import { useBudgetEditors } from "../hooks/useBudgetEditors.ts";
 import { budgetSections } from "../lib/budget.ts";
-import { monthLabel } from "../lib/dates.ts";
-import { setPlanned } from "../lib/edits.ts";
-import { PlannedCell } from "./budget/PlannedCell.tsx";
+import { EMPTY_SETTINGS, toggleCap, withTarget } from "../lib/budgetView.ts";
+import { monthLabel, shortDate } from "../lib/dates.ts";
+import { needsMonthCopy } from "../lib/edits.ts";
+import { BudgetTable } from "./budget/BudgetTable.tsx";
+import { SavingsHeadline } from "./budget/SavingsHeadline.tsx";
+import { SinkingFunds } from "./budget/SinkingFunds.tsx";
+import { SuggestBudget } from "./budget/SuggestBudget.tsx";
+
+const FUND_DEFAULT_DAYS = 180;
 
 export const Budget = () => {
-  const { snapshot, today, editSnapshot } = useData();
+  const { snapshot, today } = useData();
+  const editors = useBudgetEditors();
   const [error, run] = useAction();
-  const month = monthOf(today);
-  const sections = budgetSections(
-    month,
-    snapshot.categories,
-    budgetFor(snapshot, month),
-    netTransactions(snapshot),
-  );
+  const [month, setMonth] = useState(monthOf(today));
+  const tried = useRef(new Set<string>());
+  const settings = snapshot.budgetSettings ?? EMPTY_SETTINGS;
+  const lines = budgetFor(snapshot, month);
+  const empty = lines.length === 0;
+
+  useEffect(() => {
+    if (needsMonthCopy(snapshot, month) && !tried.current.has(month)) {
+      tried.current.add(month);
+      run(() => editors.copyPrevious(month));
+    }
+  }, [snapshot, month, editors, run]);
+
+  const sections = budgetSections(month, snapshot.categories, lines, netTransactions(snapshot));
+  const normals = new Map(categoryNormals(snapshot, month).map((n) => [n.categoryId, n]));
+  const suggested = autoBudget(snapshot, month);
+  const suggestions = new Map(suggested.map((l) => [l.categoryId, l.plannedCents]));
+  const third = thirdPaycheck(snapshot, month);
+
   return (
-    <>
-      <PageHead title={`Budget ${monthLabel(month)}`} />
+    <div className="one-col wide">
+      <PageHead title={`Budget ${monthLabel(month)}`}>
+        <button type="button" className="btn ghost" onClick={() => setMonth(addMonths(month, -1))}>
+          Previous month
+        </button>
+        <button type="button" className="btn ghost" onClick={() => setMonth(addMonths(month, 1))}>
+          Next month
+        </button>
+      </PageHead>
       <ErrorText message={error} />
-      {sections.length === 0 ? <p className="muted">No budget for this month.</p> : null}
-      {sections.map((s) => (
-        <Card
-          key={s.key}
-          title={s.label}
-          aside={
-            <span className="num muted small">
-              {formatDollars(s.spentCents)} of {formatDollars(s.plannedCents)}
-            </span>
-          }
-          flush
-        >
-          <Scroll>
-            <table className="t">
-              <thead>
-                <tr>
-                  <th scope="col">Category</th>
-                  <th scope="col" className="progress-col">
-                    Progress
-                  </th>
-                  <th scope="col" className="r">
-                    Budget
-                  </th>
-                  <th scope="col" className="r">
-                    Rollover
-                  </th>
-                  <th scope="col" className="r">
-                    Spent
-                  </th>
-                  <th scope="col" className="r">
-                    Left
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {s.rows.map((r) => (
-                  <tr key={r.category.id}>
-                    <th scope="row">{r.category.name}</th>
-                    <td>
-                      <Bar pct={r.pct} tone={r.tone} />
-                    </td>
-                    <td className="num r">
-                      <PlannedCell
-                        name={r.category.name}
-                        cents={r.plannedCents}
-                        onSave={(cents) =>
-                          run(() =>
-                            editSnapshot(
-                              (s) => setPlanned(s, month, r.category.id, cents),
-                              () =>
-                                putJson(`/api/budget/${month}/${r.category.id}`, {
-                                  plannedCents: cents,
-                                }),
-                            ),
-                          )
-                        }
-                      />
-                    </td>
-                    <td className="num r muted">
-                      {r.rolloverCents ? formatDollars(r.rolloverCents) : "-"}
-                    </td>
-                    <td className="num r">{formatDollars(r.spentCents)}</td>
-                    <td className={`num r ${r.availableCents < 0 ? "neg" : "pos"}`}>
-                      {formatDollars(r.availableCents)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Scroll>
-        </Card>
-      ))}
-    </>
+      <SavingsHeadline
+        snapshot={snapshot}
+        month={month}
+        settings={settings}
+        onTarget={(cents) => run(() => editors.saveSettings(withTarget(settings, cents)))}
+      />
+      {third ? (
+        <p className="callout">
+          Three paydays this month ({third.paydays.map(shortDate).join(", ")}). Send the third
+          paycheck, {formatDollars(third.routeToSavingsCents)}, to savings.
+        </p>
+      ) : null}
+      {empty ? (
+        <SuggestBudget
+          key={month}
+          month={month}
+          suggested={suggested}
+          categories={snapshot.categories}
+          onSave={(next) => run(() => editors.saveLines(month, next))}
+        />
+      ) : null}
+      {!empty
+        ? sections.map((s) => (
+            <BudgetTable
+              key={s.key}
+              section={s}
+              settings={settings}
+              normals={normals}
+              suggestions={suggestions}
+              onPlanned={(id, cents) => run(() => editors.savePlanned(month, id, cents))}
+              onToggleCap={(id) => run(() => editors.saveSettings(toggleCap(settings, id)))}
+            />
+          ))
+        : null}
+      <SinkingFunds
+        plans={sinkingFunds(snapshot, today, settings)}
+        settings={settings}
+        categories={snapshot.categories}
+        defaultDue={addDays(today, FUND_DEFAULT_DAYS)}
+        onChange={(next) => run(() => editors.saveSettings(next))}
+      />
+    </div>
   );
 };

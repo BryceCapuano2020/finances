@@ -19,10 +19,26 @@ const X_TICKS = 5;
 const Y_TICKS = 3;
 const LONG_SPAN_DAYS = 300;
 
-export const HoverChart = ({ series, label }: { series: SeriesPoint[]; label: string }) => {
+export const HoverChart = ({
+  series,
+  reference = [],
+  label,
+  referenceLabel = "Usual",
+  referenceDashed = true,
+}: {
+  series: SeriesPoint[];
+  reference?: SeriesPoint[];
+  label: string;
+  referenceLabel?: string;
+  referenceDashed?: boolean;
+}) => {
   const [hover, setHover] = useState<number | null>(null);
   if (series.length === 0) return <p className="muted pad">No data yet.</p>;
-  const scale = makeScale(series, PLOT);
+  const scale = makeScale(
+    [...series, ...reference].sort((a, b) => a.date.localeCompare(b.date)),
+    PLOT,
+  );
+  const referenceAt = (date: string) => reference.find((p) => p.date === date);
   const dateText = (date: string) =>
     scale.span > LONG_SPAN_DAYS ? monthLabel(date.slice(0, 7)) : shortDate(date);
   const point = hover === null ? null : series[hover];
@@ -36,7 +52,7 @@ export const HoverChart = ({ series, label }: { series: SeriesPoint[]; label: st
         role="img"
         aria-label={label}
         data-from={scale.first}
-        data-to={series.at(-1)?.date}
+        data-to={reference.length > 0 ? reference.at(-1)?.date : series.at(-1)?.date}
         onPointerMove={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
           const x = ((e.clientX - box.left) / box.width) * W - MARGIN.left;
@@ -59,6 +75,16 @@ export const HoverChart = ({ series, label }: { series: SeriesPoint[]; label: st
               </text>
             </g>
           ))}
+          {reference.length > 0 ? (
+            <path
+              className="hchart-reference"
+              d={linePath(reference, scale)}
+              fill="none"
+              stroke="var(--muted)"
+              strokeWidth="1.25"
+              strokeDasharray={referenceDashed ? "4 4" : undefined}
+            />
+          ) : null}
           <path d={areaPath(series, scale)} fill="var(--chart)" fillOpacity="0.06" />
           <path
             className="hchart-line"
@@ -67,7 +93,7 @@ export const HoverChart = ({ series, label }: { series: SeriesPoint[]; label: st
             stroke="var(--chart)"
             strokeWidth="1.5"
           />
-          {timeTicks(series, scale, X_TICKS).map((t) => (
+          {timeTicks([...series, ...reference], scale, X_TICKS).map((t) => (
             <text
               key={t.date}
               data-date={t.date}
@@ -100,6 +126,11 @@ export const HoverChart = ({ series, label }: { series: SeriesPoint[]; label: st
             {shortDate(point.date)} {point.date.slice(0, 4)}
           </span>
           <strong>{formatDollars(point.cents)}</strong>
+          {referenceAt(point.date) ? (
+            <span className="muted">
+              {referenceLabel} {formatDollars(referenceAt(point.date)?.cents ?? 0)}
+            </span>
+          ) : null}
         </div>
       ) : null}
     </div>

@@ -1,6 +1,12 @@
 import { type BudgetSettings, formatPercent, type SinkingFund } from "@finances/core";
 
 export const MAX_CAPS = 3;
+
+export const EMPTY_SETTINGS: BudgetSettings = {
+  savingsTargetCents: 0,
+  cappedCategoryIds: [],
+  sinkingFunds: [],
+};
 const USUAL_BAND = 0.01;
 
 export const driftLabel = (drift: number | null): string => {

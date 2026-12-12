@@ -13,6 +13,7 @@ import type {
 } from "@finances/core";
 import { addDays, daysBetween } from "@finances/core";
 import { HISTORY_DAYS } from "./lib/constants.ts";
+import type { InvestmentPerformance, ValuePoint } from "./lib/investments.ts";
 import type { PlaidItem } from "./lib/plaid.ts";
 import type { SyncStatus } from "./lib/syncStatus.ts";
 
@@ -132,7 +133,8 @@ const buildTransactions = (): Transaction[] => {
     if (day === 20 && Number(month.slice(5)) % 3 === 0)
       add(date, "checking", "Shield Insurance", "insurance", -45_000);
     if (day === 12 && month.endsWith("-07")) add(date, "card2", "Skyway Air", "travel", -62_000);
-    if (i % 14 === 1) add(date, "checking", "Northwind Payroll", "paycheck", 320_000);
+    if (i >= 8 && (i - 8) % 14 === 0)
+      add(date, "checking", "Northwind Payroll", "paycheck", 320_000);
     if (i % 4 === 0) add(date, "card1", "Corner Market", "groceries", -rand(3_500, 8_500));
     if (i % 6 === 2) add(date, "card1", "Harbor Ramen", "restaurants", -rand(2_800, 7_500));
     if (i % 3 === 1) add(date, "card1", "Bluebird Coffee", "coffee", -rand(450, 850));
@@ -289,6 +291,11 @@ export const demoSnapshot = (): Snapshot => {
     categories,
     transactions,
     transferPairs: dayTransfers(transactions),
+    budgetSettings: {
+      savingsTargetCents: 100_000,
+      cappedCategoryIds: ["restaurants"],
+      sinkingFunds: [{ categoryId: "insurance", targetCents: 90_000, dueDate: "2031-03-15" }],
+    },
     paybackLinks: [
       { id: "pl1", chargeId: "t-dinner", paybackId: "t-sam", confirmed: false },
       { id: "pl2", chargeId: "t-gear", paybackId: "t-lee", confirmed: true },
@@ -362,3 +369,42 @@ export const demoPlaidItems = (): PlaidItem[] => [
     createdAt: "2030-07-01T00:00:00Z",
   },
 ];
+
+const INVESTMENT_START_CENTS = 9_000_000;
+const MONTHLY_DEPOSIT_CENTS = 100_000;
+
+export const demoInvestments = (
+  from: string,
+  to: string,
+  scenario: string | null = null,
+): InvestmentPerformance => {
+  const days = daysBetween(from, to);
+  const dayPoint = (i: number, growth: number, bias: number): ValuePoint => {
+    const deposits = Math.floor(i / 30) * MONTHLY_DEPOSIT_CENTS;
+    const wiggle = Math.sin(i / 11 + bias) * 80_000;
+    return {
+      date: addDays(from, i),
+      valueCents: Math.round(
+        INVESTMENT_START_CENTS * (1 + growth * (i / Math.max(days, 1))) + deposits + wiggle,
+      ),
+    };
+  };
+  const indices = Array.from({ length: days + 1 }, (_, i) => i);
+  const deposited = Math.floor(days / 30) * MONTHLY_DEPOSIT_CENTS;
+  return {
+    from,
+    to,
+    series: indices.map((i) => dayPoint(i, 0.09, 0)),
+    twr: { total: 0.084, annualized: days > 365 ? 0.041 : null },
+    benchmark:
+      scenario === "no-prices"
+        ? null
+        : {
+            symbol: "SPY",
+            series: indices.map((i) => dayPoint(i, 0.11, 2)),
+            twr: { total: 0.101, annualized: days > 365 ? 0.049 : null },
+          },
+    contributions: { inCents: deposited, outCents: 0, netCents: deposited },
+    availability: { balances: true, flows: true, prices: scenario !== "no-prices" },
+  };
+};
