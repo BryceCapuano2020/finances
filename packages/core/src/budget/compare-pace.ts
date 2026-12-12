@@ -1,3 +1,4 @@
+import { monthOf } from "../dates.ts";
 import type { Cents, IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import { countedIn, expenseTransactions } from "./spend.ts";
 
@@ -46,8 +47,10 @@ export const spendLookup = (snapshot: Snapshot, months: IsoMonth[]): ((date: Iso
 };
 
 export const coversFrom = (snapshot: Snapshot, start: IsoDate, windowStart?: IsoDate): boolean => {
-  const from = windowStart ?? snapshot.transactions.map((t) => t.date).sort()[0];
-  return from !== undefined && start >= from;
+  const first = snapshot.transactions.map((t) => t.date).sort()[0];
+  if (first === undefined) return false;
+  const from = windowStart ? [windowStart, `${monthOf(first)}-01`].sort()[1] : first;
+  return start >= (from ?? first);
 };
 
 export const finish = (
