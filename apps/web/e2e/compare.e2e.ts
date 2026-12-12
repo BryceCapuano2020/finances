@@ -38,13 +38,24 @@ for (const width of [1440, 375]) {
     }) => {
       await page.goto("/?demo#/?cmp=year");
       await hero(page).locator(".hero-number").waitFor();
-      await expect(hero(page).locator(".compare-chip")).toContainText("vs usual");
+      await expect(hero(page).locator(".compare-chip")).not.toContainText("vs");
       await hero(page).locator(".compare .menu-trigger").click();
       await expect(page.getByRole("button", { name: "Year vs last year" })).toBeDisabled();
       await expect(
         page.getByRole("button", { name: "Month vs same month last year" }),
       ).toBeDisabled();
       await expect(page.getByRole("button", { name: "Month vs last month" })).toBeEnabled();
+    });
+
+    test("the hero figure stays modest and the usual chip shows only the change", async ({
+      page,
+    }) => {
+      await openDemo(page, "/");
+      const size = await hero(page)
+        .locator(".hero-number")
+        .evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
+      expect(size).toBe(width > 600 ? 56 : 44);
+      await expect(hero(page).locator(".compare-chip")).toHaveText(/^[↑↓]\s*\$[\d,]+$/);
     });
 
     test("the choice survives a reload and the month stepper", async ({ page }) => {

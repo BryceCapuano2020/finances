@@ -69,7 +69,7 @@ test.describe("dashboard order and switch", () => {
 });
 
 test.describe("hero", () => {
-  test("shows a 96px 800 weight figure and the chart has no axes", async ({ page }) => {
+  test("shows a 56px 800 weight figure and the chart has no axes", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openDemo(page, "/");
     const style = await hero(page)
@@ -78,7 +78,7 @@ test.describe("hero", () => {
         const cs = getComputedStyle(e);
         return { size: cs.fontSize, weight: cs.fontWeight };
       });
-    expect(style).toEqual({ size: "96px", weight: "800" });
+    expect(style).toEqual({ size: "56px", weight: "800" });
     await expect(hero(page).locator("svg text")).toHaveCount(0);
     await expect(hero(page).locator(".spend-key")).toContainText("Usual");
     await expect(hero(page).locator(".spend-key")).toContainText("Projected");

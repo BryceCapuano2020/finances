@@ -39,6 +39,11 @@ export const Hero = () => {
   const hasReference = cmp.referenceTotalCents > 0;
   const chip = hasReference ? heroChip(cmp.deltaCents) : null;
   const versus = /^(Usual|Last)/.test(name) ? name.toLowerCase() : name;
+  const chipText = !chip
+    ? `vs ${versus}`
+    : mode === "usual"
+      ? chip.amount
+      : `${chip.amount} vs ${versus}`;
   const monthly = mode !== "week" && mode !== "year";
   const projected =
     hasReference && monthly && projectedVisible(day) && figures.daysLeft > 0
@@ -70,7 +75,7 @@ export const Hero = () => {
         triggerContent={
           <span className={`chip compare-chip ${chip?.tone ?? ""}`}>
             {chip ? <span aria-hidden="true">{chip.arrow === "down" ? "↓" : "↑"}</span> : null}
-            {chip ? `${chip.amount} vs ${versus}` : `vs ${versus}`}
+            {chipText}
           </span>
         }
       />
