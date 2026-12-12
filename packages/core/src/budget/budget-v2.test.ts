@@ -176,6 +176,21 @@ describe("spendingPace", () => {
     expect(spendingPace(mixed, "2026-12-03").current).toEqual([0, 1000, 1000, 1000]);
   });
 
+  it("keeps an unanswered big refund out of the pace unless it is marked as spending", () => {
+    const deposit = { ...spend("d", "2026-12-02", 0), amountCents: 500000 };
+    const base = [spend("a", "2026-12-01", 1000), deposit];
+    expect(spendingPace(ledger({ transactions: base }), "2026-12-03").current).toEqual([
+      0, 1000, 1000, 1000,
+    ]);
+    const counted = [spend("a", "2026-12-01", 1000), { ...deposit, countAsSpending: true }];
+    expect(spendingPace(ledger({ transactions: counted }), "2026-12-03").current[3]).toBe(-499000);
+    const past = [
+      ...HALF_YEAR.map((m) => ({ ...deposit, id: `p-${m}`, date: `${m}-02` })),
+      spend("a", "2026-12-01", 1000),
+    ];
+    expect(spendingPace(ledger({ transactions: past }), "2026-12-03").average[3]).toBe(0);
+  });
+
   it("has no delta without history", () => {
     const fresh = ledger({ transactions: [spend("c", "2026-12-01", 100)] });
     expect(spendingPace(fresh, "2026-12-02").deltaCents).toBeNull();
