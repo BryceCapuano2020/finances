@@ -15,12 +15,12 @@ test.describe("transactions", () => {
   test("j, k, r and Escape work", async ({ page }) => {
     const before = await reviewCount(page);
     await page.keyboard.press("j");
-    const first = await page.locator(".tx-row.sel").getAttribute("data-tx-id");
+    const first = await page.locator(".tx-block.sel").getAttribute("data-tx-id");
     await page.keyboard.press("j");
-    const second = await page.locator(".tx-row.sel").getAttribute("data-tx-id");
+    const second = await page.locator(".tx-block.sel").getAttribute("data-tx-id");
     expect(second).not.toBe(first);
     await page.keyboard.press("k");
-    expect(await page.locator(".tx-row.sel").getAttribute("data-tx-id")).toBe(first);
+    expect(await page.locator(".tx-block.sel").getAttribute("data-tx-id")).toBe(first);
     await page.keyboard.press("r");
     expect(await reviewCount(page)).toBeLessThanOrEqual(before);
     await page.keyboard.press("Enter");
@@ -30,7 +30,7 @@ test.describe("transactions", () => {
   });
 
   test("changing and clearing a category persists", async ({ page }) => {
-    const row = page.locator(".tx-row").first();
+    const row = page.locator(".tx-block").first();
     const id = (await row.getAttribute("data-tx-id"))!;
     const target = page.locator(`[data-tx-id="${id}"]`);
     await target.locator(".tx-main").click();

@@ -1,25 +1,58 @@
-import type { Transaction } from "@finances/core";
+import type { Transaction, TransactionQuery } from "@finances/core";
 import { useCallback, useEffect, useState } from "react";
 import { getJson } from "../../api.ts";
 import { useData } from "../../data.tsx";
+import { useEditors } from "../../hooks/useEditors.ts";
+import { queryParams } from "../../lib/transactionFilters.ts";
 import type { TxPatch } from "../../lib/transactionPatch.ts";
 
 const PAGE_SIZE = 500;
 const FROM = "2000-01-01";
 
-export const useTransactions = () => {
+export const useTransactions = (query: TransactionQuery) => {
   const { snapshot, demo, today, patchTransaction } = useData();
+  const editors = useEditors();
   const [live, setLive] = useState<Transaction[]>([]);
   const [done, setDone] = useState(demo);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const key = queryParams(query).toString();
 
-  const loadMore = useCallback(async () => {
+  const fetchPage = useCallback(
+    (offset: number) => {
+      const p = new URLSearchParams(key);
+      if (!p.has("from")) p.set("from", FROM);
+      if (!p.has("to")) p.set("to", today);
+      p.set("limit", String(PAGE_SIZE));
+      p.set("offset", String(offset));
+      return getJson<Transaction[]>(`/api/transactions?${p}`);
+    },
+    [key, today],
+  );
+
+  useEffect(() => {
+    if (demo) return;
+    let cancelled = false;
+    setLoading(true);
+    setDone(false);
+    fetchPage(0)
+      .then((page) => {
+        if (cancelled) return;
+        setLive(page);
+        setDone(page.length < PAGE_SIZE);
+        setError("");
+      })
+      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : "Request failed"))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [demo, fetchPage]);
+
+  const loadMore = async () => {
     setLoading(true);
     try {
-      const page = await getJson<Transaction[]>(
-        `/api/transactions?from=${FROM}&to=${today}&limit=${PAGE_SIZE}&offset=${live.length}`,
-      );
+      const page = await fetchPage(live.length);
       const known = new Set(live.map((t) => t.id));
       const fresh = page.filter((t) => !known.has(t.id));
       setLive([...live, ...fresh]);
@@ -30,15 +63,16 @@ export const useTransactions = () => {
     } finally {
       setLoading(false);
     }
-  }, [live, today]);
-
-  useEffect(() => {
-    if (!demo && live.length === 0 && !done) loadMore();
-  }, [demo, live.length, done, loadMore]);
+  };
 
   const patch = async (id: string, change: TxPatch) => {
     await patchTransaction(id, change);
     setLive((list) => list.map((t) => (t.id === id ? ({ ...t, ...change } as Transaction) : t)));
+  };
+
+  const setTags = async (id: string, tagIds: string[]) => {
+    await editors.setTags(id, tagIds);
+    setLive((list) => list.map((t) => (t.id === id ? { ...t, tagIds } : t)));
   };
 
   return {
@@ -48,5 +82,6 @@ export const useTransactions = () => {
     error,
     loadMore,
     patch,
+    setTags,
   };
 };

@@ -1,19 +1,29 @@
-import { type Category, formatCents, type Transaction } from "@finances/core";
+import { type Category, formatCents, type Tag, type Transaction } from "@finances/core";
 import { useState } from "react";
 import { ApiError } from "../../api.ts";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { fullDate } from "../../lib/dates.ts";
+import type { NetCost } from "../../lib/paybacks.ts";
 import { buildPatch, type TxPatch } from "../../lib/transactionPatch.ts";
 import { RuleOffer } from "./RuleOffer.tsx";
+import { TagEditor } from "./TagEditor.tsx";
 
 export const Panel = ({
   tx,
   categories,
+  tags,
+  net,
+  onSetTags,
+  onCreateTag,
   onSave,
   onClose,
 }: {
   tx: Transaction;
   categories: Category[];
+  tags: Tag[];
+  net: NetCost | null;
+  onSetTags: (tagIds: string[]) => Promise<void>;
+  onCreateTag: (name: string) => Promise<Tag>;
   onSave: (patch: TxPatch) => Promise<void>;
   onClose: () => void;
 }) => {
@@ -76,6 +86,18 @@ export const Panel = ({
           categoryId={categoryId}
           categoryName={categories.find((c) => c.id === categoryId)?.name ?? ""}
         />
+      ) : null}
+      <TagEditor tx={tx} tags={tags} onSet={onSetTags} onCreate={onCreateTag} />
+      {net ? (
+        <details className="net-cost">
+          <summary>
+            Net cost <span className="num">{formatCents(net.netCents)}</span>
+            <span className="details-link">Details</span>
+          </summary>
+          <div className="muted small num">
+            Gross {formatCents(net.grossCents)}, paid back {formatCents(net.paybackCents)}
+          </div>
+        </details>
       ) : null}
       <label className="field">
         Notes

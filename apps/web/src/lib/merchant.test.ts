@@ -1,0 +1,48 @@
+import type { Category } from "@finances/core";
+import { describe, expect, it } from "vitest";
+import { filterCategories, initials, needsCheck } from "./merchant.ts";
+
+describe("initials", () => {
+  it("takes up to two capitals", () => {
+    expect(initials("Corner Market")).toBe("CM");
+    expect(initials("bluebird coffee shop")).toBe("BC");
+    expect(initials("Payroll")).toBe("P");
+    expect(initials("  ")).toBe("?");
+  });
+});
+
+describe("needsCheck", () => {
+  it("flags low and unknown confidence only", () => {
+    expect(needsCheck("low")).toBe(true);
+    expect(needsCheck("unknown")).toBe(true);
+    expect(needsCheck("medium")).toBe(false);
+    expect(needsCheck("very_high")).toBe(false);
+    expect(needsCheck(undefined)).toBe(false);
+  });
+});
+
+const c = (id: string, name: string, group: string, disabled = false): Category => ({
+  id,
+  name,
+  group,
+  kind: "expense",
+  variability: null,
+  rollover: false,
+  emoji: "",
+  disabled,
+});
+const all = [
+  c("a", "Groceries", "Food"),
+  c("b", "Restaurants", "Food"),
+  c("c", "Rent", "Housing"),
+  c("d", "Old", "Food", true),
+];
+
+describe("filterCategories", () => {
+  it("matches name or group, ignores disabled, keeps order", () => {
+    expect(filterCategories(all, "").map((x) => x.id)).toEqual(["a", "b", "c"]);
+    expect(filterCategories(all, "rest").map((x) => x.id)).toEqual(["b"]);
+    expect(filterCategories(all, "food").map((x) => x.id)).toEqual(["a", "b"]);
+    expect(filterCategories(all, "zzz")).toEqual([]);
+  });
+});

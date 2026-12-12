@@ -1,4 +1,11 @@
-import { addDays, formatDollars, formatPercent, monthEnd, monthOf } from "@finances/core";
+import {
+  addDays,
+  formatDollars,
+  formatPercent,
+  monthEnd,
+  monthOf,
+  netTransactions,
+} from "@finances/core";
 import { Tile } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { flexLeft } from "../../lib/budget.ts";
@@ -11,7 +18,8 @@ const SAVINGS_DAYS = 90;
 
 export const Tiles = () => {
   const { snapshot, netWorth: points, today } = useData();
-  const { accounts, categories, transactions, budget } = snapshot;
+  const { accounts, categories, budget } = snapshot;
+  const transactions = netTransactions(snapshot);
   const month = monthOf(today);
   const monthFlow = cashFlow(categories, transactions, `${month}-01`, monthEnd(month));
   const recent = cashFlow(categories, transactions, addDays(today, -SAVINGS_DAYS), today);

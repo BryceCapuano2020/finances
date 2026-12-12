@@ -1,4 +1,11 @@
-import { addDays, type Insight, type NetWorthPoint, type Snapshot, todayIso } from "@finances/core";
+import {
+  addDays,
+  type Insight,
+  type NetWorthPoint,
+  type SavedFilter,
+  type Snapshot,
+  todayIso,
+} from "@finances/core";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { ApiError, getJson, patchJson, postJson } from "./api.ts";
 import { HISTORY_DAYS } from "./lib/constants.ts";
@@ -13,6 +20,7 @@ export interface Loaded {
   insights: Insight[];
   syncs: SyncStatus;
   plaidItems: PlaidItem[];
+  savedFilters: SavedFilter[];
   netWorth: NetWorthPoint[];
   backfill: boolean;
   demo: boolean;
@@ -53,6 +61,7 @@ const loadDemo = async (backfill: boolean): Promise<Loaded> => {
     insights: f.demoInsights(),
     syncs: f.demoSyncs(),
     plaidItems: f.demoPlaidItems(),
+    savedFilters: f.demoSavedFilters(),
     netWorth: f.demoNetWorth(backfill),
     backfill,
     demo: true,
@@ -75,12 +84,13 @@ const recover = (error: unknown): boolean => {
 const loadLive = async (backfill: boolean): Promise<Loaded> => {
   const today = todayIso(new Date(), TIME_ZONE);
   const range = `from=${addDays(today, -HISTORY_DAYS)}&to=${today}`;
-  const [snapshot, insights, syncs, netWorth, plaidItems] = await Promise.all([
+  const [snapshot, insights, syncs, netWorth, plaidItems, savedFilters] = await Promise.all([
     getJson<Snapshot>(`/api/snapshot?${range}`),
     getJson<Insight[]>("/api/insights"),
     getJson<SyncStatus>("/api/sync-status"),
     getJson<NetWorthPoint[]>(netWorthPath(ALL_HISTORY_FROM, today, backfill)),
     getJson<{ items: PlaidItem[] }>("/api/plaid/items").then((r) => r.items),
+    getJson<SavedFilter[]>("/api/saved-filters"),
   ]);
   return {
     snapshot,
@@ -89,6 +99,7 @@ const loadLive = async (backfill: boolean): Promise<Loaded> => {
     netWorth,
     backfill,
     plaidItems,
+    savedFilters,
     demo: false,
     today,
     nowMs: Date.now(),

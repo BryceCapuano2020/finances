@@ -1,37 +1,61 @@
-import type { Category, Transaction } from "@finances/core";
+import type { Category, Transaction, TransactionQuery } from "@finances/core";
 import { dollarsToCents } from "./moneyInput.ts";
 
-export interface TransactionFilters {
-  query: string;
-  accountId: string;
-  categoryId: string;
-  onlyReview: boolean;
-}
+const has = (list: string[] | undefined, value: string): boolean =>
+  !list || list.length === 0 || list.includes(value);
 
-export const NO_CATEGORY = "none";
+export const isEmptyQuery = (q: TransactionQuery): boolean =>
+  !q.text?.trim() &&
+  !q.accountIds?.length &&
+  !q.categoryIds?.length &&
+  !q.tagIds?.length &&
+  q.minCents === undefined &&
+  q.maxCents === undefined &&
+  !q.from &&
+  !q.to &&
+  q.reviewed === undefined;
+
+export const queryParams = (q: TransactionQuery): URLSearchParams => {
+  const p = new URLSearchParams();
+  const text = q.text?.trim();
+  if (text) p.set("text", text);
+  for (const id of q.accountIds ?? []) p.append("accountId", id);
+  for (const id of q.categoryIds ?? []) p.append("categoryId", id);
+  for (const id of q.tagIds ?? []) p.append("tagId", id);
+  if (q.minCents !== undefined) p.set("minCents", String(q.minCents));
+  if (q.maxCents !== undefined) p.set("maxCents", String(q.maxCents));
+  if (q.from) p.set("from", q.from);
+  if (q.to) p.set("to", q.to);
+  if (q.reviewed !== undefined) p.set("reviewed", String(q.reviewed));
+  return p;
+};
 
 export const filterTransactions = (
   transactions: Transaction[],
-  filters: TransactionFilters,
+  q: TransactionQuery,
   categories: Category[],
 ): Transaction[] => {
   const names = new Map(categories.map((c) => [c.id, c.name]));
-  const q = filters.query.trim().toLowerCase();
-  const cents = dollarsToCents(q);
-  return transactions.filter(
-    (t) =>
-      (!filters.onlyReview || !t.reviewed) &&
-      (!filters.accountId || t.accountId === filters.accountId) &&
-      (!filters.categoryId ||
-        (filters.categoryId === NO_CATEGORY
-          ? t.categoryId === null
-          : t.categoryId === filters.categoryId)) &&
-      (!q ||
-        (cents !== null && Math.abs(t.amountCents) === cents) ||
+  const text = q.text?.trim().toLowerCase() ?? "";
+  const cents = dollarsToCents(text);
+  return transactions.filter((t) => {
+    const size = Math.abs(t.amountCents);
+    return (
+      (q.reviewed === undefined || t.reviewed === q.reviewed) &&
+      has(q.accountIds, t.accountId) &&
+      has(q.categoryIds, t.categoryId ?? "") &&
+      (!q.tagIds?.length || q.tagIds.some((id) => t.tagIds?.includes(id))) &&
+      (q.minCents === undefined || t.amountCents >= q.minCents) &&
+      (q.maxCents === undefined || t.amountCents <= q.maxCents) &&
+      (!q.from || t.date >= q.from) &&
+      (!q.to || t.date <= q.to) &&
+      (!text ||
+        (cents !== null && size === cents) ||
         `${t.merchant} ${t.notes} ${names.get(t.categoryId ?? "") ?? ""}`
           .toLowerCase()
-          .includes(q)),
-  );
+          .includes(text))
+    );
+  });
 };
 
 export const neighborId = (ids: string[], current: string | null, delta: 1 | -1): string | null => {
