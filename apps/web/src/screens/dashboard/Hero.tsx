@@ -24,13 +24,13 @@ const Figure = ({ label, value }: { label: string; value: string }) => (
 );
 
 export const Hero = () => {
-  const { snapshot, today } = useData();
+  const { snapshot, today, historyFrom } = useData();
   const [period] = usePeriod();
   const month = budgetMonth(period);
   const figures = heroFigures(snapshot, month, today);
-  const available = periodCompareAvailability(snapshot, period, today);
+  const available = periodCompareAvailability(snapshot, period, today, historyFrom);
   const [to, setTo] = useCompareTo(available);
-  const cmp = comparePeriod(snapshot, period, today, to);
+  const cmp = comparePeriod(snapshot, period, today, to, historyFrom);
   const name = referenceName(to, cmp.referenceLabel);
   const hasReference = cmp.referenceTotalCents > 0;
   const chip = hasReference ? heroChip(cmp.deltaCents) : null;

@@ -7,7 +7,7 @@ const r = (source: SyncResult["source"], finishedAt: string): SyncResult => ({
   startedAt: finishedAt,
   finishedAt,
   ok: true,
-  counts: {},
+  counts: { transactions: 1 },
 });
 
 describe("latestSyncAt", () => {
@@ -60,5 +60,26 @@ describe("latestSyncFailed", () => {
   });
   it("is false when nothing synced", () => {
     expect(latestSyncFailed({ monarch: null })).toBe(false);
+  });
+});
+
+describe("latestSyncAt ignores syncs that wrote nothing", () => {
+  const withCounts = (
+    source: SyncResult["source"],
+    finishedAt: string,
+    counts: Record<string, number>,
+  ): SyncResult => ({ ...r(source, finishedAt), counts });
+  it("uses the newest sync that wrote rows", () => {
+    expect(
+      latestSyncAt({
+        monarch: withCounts("monarch", "2030-12-10T07:00:00Z", { transactions: 3 }),
+        snaptrade: withCounts("snaptrade", "2030-12-10T08:00:00Z", { accounts: 0, holdings: 0 }),
+      }),
+    ).toBe("2030-12-10T07:00:00Z");
+  });
+  it("is null when every sync wrote nothing", () => {
+    expect(
+      latestSyncAt({ monarch: withCounts("monarch", "2030-12-10T07:00:00Z", { accounts: 0 }) }),
+    ).toBeNull();
   });
 });

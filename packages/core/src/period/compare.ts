@@ -52,15 +52,20 @@ interface References {
   complete: boolean;
 }
 
-const referencesFor = (snapshot: Snapshot, period: Period, to: CompareTo): References => {
+const referencesFor = (
+  snapshot: Snapshot,
+  period: Period,
+  to: CompareTo,
+  windowStart?: IsoDate,
+): References => {
   if (to === "usual") {
     const periods = Array.from({ length: USUAL_COUNT[period.kind] }, (_, i) =>
       earlier(period, i + 1),
-    ).filter((p) => coversFrom(snapshot, p.start));
+    ).filter((p) => coversFrom(snapshot, p.start, windowStart));
     return { periods, complete: periods.length > 0 };
   }
   const reference = to === "previous" ? shiftPeriod(period, -1) : lastYearOf(period);
-  return { periods: [reference], complete: coversFrom(snapshot, reference.start) };
+  return { periods: [reference], complete: coversFrom(snapshot, reference.start, windowStart) };
 };
 
 const fitTo = (curve: Cents[], length: number): Cents[] =>
@@ -78,8 +83,9 @@ export const comparePeriod = (
   period: Period,
   today: IsoDate,
   to: CompareTo,
+  windowStart?: IsoDate,
 ): PaceComparison => {
-  const { periods, complete } = referencesFor(snapshot, period, to);
+  const { periods, complete } = referencesFor(snapshot, period, to, windowStart);
   const spend = spendByDate(snapshot, [period, ...periods]);
   const current = curve(period, spend, today);
   const length = buckets(period).length + 1;
@@ -97,8 +103,9 @@ export const periodCompareAvailability = (
   snapshot: Snapshot,
   period: Period,
   _today: IsoDate,
+  windowStart?: IsoDate,
 ): Record<CompareTo, boolean> => ({
-  usual: referencesFor(snapshot, period, "usual").complete,
-  previous: referencesFor(snapshot, period, "previous").complete,
-  lastYear: referencesFor(snapshot, period, "lastYear").complete,
+  usual: referencesFor(snapshot, period, "usual", windowStart).complete,
+  previous: referencesFor(snapshot, period, "previous", windowStart).complete,
+  lastYear: referencesFor(snapshot, period, "lastYear", windowStart).complete,
 });
