@@ -92,9 +92,11 @@ const Shell = () => {
           </>
         }
         top={
-          <div className="topline">
-            <SyncPill />
-          </div>
+          route === "/" ? null : (
+            <div className="topline">
+              <SyncPill />
+            </div>
+          )
         }
       >
         <Screen />

@@ -33,8 +33,10 @@ test("sinking funds show a readable due date aligned with the row", async ({ pag
   const target = await center("td.target");
   const saved = await center("td.saved");
   const setAside = await center("td.setaside");
+  await expect
+    .poll(async () => Math.abs((await center("td.target")) - (await center("td.setaside"))))
+    .toBeLessThanOrEqual(2);
   expect(Math.abs(target - saved)).toBeLessThanOrEqual(4);
-  expect(Math.abs(target - setAside)).toBeLessThanOrEqual(2);
 });
 
 test.describe("investments chart", () => {

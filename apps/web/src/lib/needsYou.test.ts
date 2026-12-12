@@ -1,6 +1,6 @@
 import type { RecurringStream } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { needsYou } from "./needsYou.ts";
+import { bannerLabels, needsYou } from "./needsYou.ts";
 import type { Upcoming } from "./recurring.ts";
 
 const bill = (amountCents: number): Upcoming => ({
@@ -30,12 +30,30 @@ describe("needsYou", () => {
     expect(items[1]?.label).toBe("Reconnect Example Bank");
     expect(items[1]?.dot).toBe(true);
     expect(items[3]?.label).toBe("2 bills due $2,055");
-    expect(items[0]?.href).toBe("#/transactions");
+    expect(items[0]?.href).toBe("#/transactions?review=1");
     expect(items[1]?.href).toBe("#/connections");
   });
   it("pluralizes", () => {
     expect(
       needsYou({ unreviewed: 14, brokenBanks: [], dueSoon: [bill(100)] }).map((i) => i.label),
     ).toEqual(["14 to review", "1 bill due $1"]);
+  });
+  it("gives counts and short labels for the banner", () => {
+    const items = needsYou({
+      unreviewed: 93,
+      brokenBanks: ["Example Bank"],
+      dueSoon: [bill(200000), bill(-5500)],
+    });
+    expect(items.map((i) => i.count)).toEqual([93, 1, 2]);
+    expect(items.map((i) => i.short)).toEqual(["93 to review", "1 reconnect", "2 bills due"]);
+    expect(items.map((i) => i.broken ?? false)).toEqual([false, true, false]);
+  });
+  it("merges broken connections into one banner label", () => {
+    const items = needsYou({
+      unreviewed: 2,
+      brokenBanks: ["A", "B"],
+      dueSoon: [bill(100)],
+    });
+    expect(bannerLabels(items)).toEqual(["2 to review", "2 reconnect", "1 bill due"]);
   });
 });

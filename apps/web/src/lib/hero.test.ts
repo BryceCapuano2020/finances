@@ -35,3 +35,13 @@ describe("monthName", () => {
     expect(monthName("2031-01")).toBe("January");
   });
 });
+
+import { projectedVisible } from "./hero.ts";
+
+describe("projectedVisible", () => {
+  it("waits for seven days of data", () => {
+    expect(projectedVisible("2030-12-06")).toBe(false);
+    expect(projectedVisible("2030-12-07")).toBe(true);
+    expect(projectedVisible("2030-11-30")).toBe(true);
+  });
+});

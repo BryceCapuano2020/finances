@@ -16,6 +16,7 @@ import { CashFlowScreen } from "./screens/CashFlowScreen.tsx";
 import { Categories } from "./screens/Categories.tsx";
 import { Connections } from "./screens/Connections.tsx";
 import { Dashboard } from "./screens/Dashboard.tsx";
+import { NeedsBanner } from "./screens/dashboard/NeedsBanner.tsx";
 import { Goals } from "./screens/Goals.tsx";
 import { Rules } from "./screens/Rules.tsx";
 import { Transactions } from "./screens/Transactions.tsx";
@@ -63,4 +64,28 @@ describe("every screen renders with demo data", () => {
       expect(html).not.toMatch(/NaN|undefined|\$-|em dash/);
     });
   }
+});
+
+describe("needs banner", () => {
+  const render = (value: Data) =>
+    renderToString(
+      <DataContext.Provider value={value}>
+        <NeedsBanner />
+      </DataContext.Provider>,
+    );
+  it("shows counts and short labels", () => {
+    const html = render(data);
+    expect(html).toContain("to review");
+    expect(html).toContain("1 reconnect");
+    expect(html).toContain("banner broken");
+  });
+  it("is empty when there is nothing to act on", () => {
+    const quiet = {
+      ...data,
+      insights: [],
+      plaidItems: [],
+      snapshot: { ...data.snapshot, transactions: [], recurring: [] },
+    } as unknown as Data;
+    expect(render(quiet)).toBe("");
+  });
 });

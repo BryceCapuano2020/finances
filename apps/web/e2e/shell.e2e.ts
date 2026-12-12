@@ -148,13 +148,25 @@ test.describe("command palette and shortcuts", () => {
   });
 });
 
-test.describe("dashboard rail and budget fixed bills", () => {
-  test("insights live in the rail and can be dismissed", async ({ page }) => {
+test.describe("needs banner and budget fixed bills", () => {
+  test("one column at 1440 and a banner that opens, links and closes", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openDemo(page, "/");
-    const rail = page.getByRole("complementary", { name: "Right now" });
-    await expect(rail).toContainText("Needs you");
-    const insights = rail.locator('section[aria-label="Insights"] li');
+    const hero = page.locator('section[aria-label="Spending pace"]');
+    const heroBox = (await hero.boundingBox()) ?? { x: 0, width: 0 };
+    const recentBox = (await page.locator('section[aria-label="Transactions"]').boundingBox()) ?? {
+      x: 1,
+      width: 1,
+    };
+    expect(Math.abs(heroBox.x - recentBox.x)).toBeLessThan(2);
+    await expect(page.locator("aside")).toHaveCount(0);
+    const bar = page.getByRole("button", { name: /to review/ });
+    await expect(bar).toContainText("1 reconnect");
+    await expect(bar).toHaveAttribute("aria-expanded", "false");
+    await bar.click();
+    const panel = page.getByRole("region", { name: "Needs you" });
+    await expect(panel).toContainText("Reconnect Example Card Co");
+    const insights = panel.locator("li.insight-row");
     const count = await insights.count();
     expect(count).toBeGreaterThan(0);
     await insights
@@ -162,8 +174,27 @@ test.describe("dashboard rail and budget fixed bills", () => {
       .getByRole("button", { name: /^Dismiss/ })
       .click();
     await expect(insights).toHaveCount(count - 1);
-    const box = (await rail.boundingBox()) ?? { x: 0, width: 0 };
-    expect(box.x).toBeGreaterThan(900);
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(bar).toBeFocused();
+    await bar.click();
+    await page.locator("h1").click();
+    await expect(panel).toHaveCount(0);
+    await bar.click();
+    await panel.getByRole("link", { name: /to review/ }).click();
+    await expect(page).toHaveURL(/#\/transactions\?review=1/);
+  });
+
+  test("the banner is keyboard reachable", async ({ page }) => {
+    await openDemo(page, "/");
+    const bar = page.getByRole("button", { name: /to review/ });
+    await bar.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("region", { name: "Needs you" })).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(
+      page.getByRole("region", { name: "Needs you" }).getByRole("link").first(),
+    ).toBeFocused();
   });
 
   test("the Fixed section lists detected bills as paid or due", async ({ page }) => {
@@ -196,15 +227,15 @@ test("connections offers one action per product", async ({ page }) => {
 });
 
 test.describe("dashboard layout", () => {
-  test("the rail drops under Budget on a phone", async ({ page }) => {
+  test("the banner and hero come before the transactions on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await openDemo(page, "/");
     const top = async (sel: string) =>
       ((await page.locator(sel).first().boundingBox()) ?? { y: 0 }).y;
-    const budget = await top('section[aria-label="Budget"]');
-    const rail = await top(".dash-rail");
+    const budget = await top('section[aria-label="Spending pace"]');
+    const rail = await top(".banner");
     const recent = await top('section[aria-label="Transactions"]');
-    expect(rail).toBeGreaterThan(budget);
+    expect(rail).toBeGreaterThanOrEqual(budget);
     expect(rail).toBeLessThan(recent);
   });
 
@@ -246,7 +277,7 @@ test.describe("dashboard hero", () => {
     await expect(hero.locator(".hchart-end")).toHaveCount(1);
     await expect(hero.locator(".hchart-shade")).toHaveCount(1);
     expect(await hero.locator(".mix-seg").count()).toBeGreaterThan(1);
-    expect(await hero.locator(".mix-legend svg").count()).toBeGreaterThan(1);
+    expect(await hero.locator(".mix-rows svg").count()).toBeGreaterThan(1);
   });
 
   test("steps months with the chevrons", async ({ page }) => {
@@ -292,29 +323,33 @@ test.describe("dashboard hero", () => {
 });
 
 test.describe("dashboard hero numbers and space", () => {
-  test("every breakdown amount matches its Budget spent", async ({ page }) => {
+  test("every breakdown row matches its Budget spent and never shows a zero plan", async ({
+    page,
+  }) => {
     await openDemo(page, "/");
-    const legend = await page
-      .locator(".mix-legend li")
-      .evaluateAll((els) =>
-        els.map((e) => [...e.querySelectorAll("span")].map((s) => s.textContent ?? "").slice(-2)),
-      );
-    const budget = await page
-      .locator('section[aria-label="Budget"] .row-between')
-      .evaluateAll((els) =>
-        els.map((e) => [...e.querySelectorAll("span")].map((s) => s.textContent ?? "")),
-      );
-    const spentOf = new Map(
-      budget.map(([name, amounts]) => [name, (amounts ?? "").split(" / ")[0]]),
+    const rows = await page.locator(".mix-rows li").evaluateAll((els) =>
+      els.map((e) => ({
+        name: e.getAttribute("data-category") ?? "",
+        text: (e.querySelector(".num")?.textContent ?? "").replace(/\s+/g, " "),
+        bar: e.querySelectorAll(".bar").length,
+      })),
     );
-    let compared = 0;
-    for (const [name, amount] of legend) {
-      const spent = spentOf.get(name ?? "");
-      if (spent === undefined) continue;
-      expect(spent).toBe(amount);
-      compared += 1;
+    expect(rows.length).toBeGreaterThan(3);
+    for (const r of rows) {
+      expect(r.text).not.toContain("/ $0");
+      expect(r.text).not.toContain("-");
+      if (!r.text.includes("/")) expect(r.bar).toBe(0);
     }
-    expect(compared).toBeGreaterThan(2);
+    await page.goto("/?demo#/budget");
+    await page.locator("main h1").waitFor();
+    for (const r of rows) {
+      const spent = await page
+        .locator("tbody tr", { has: page.getByRole("rowheader", { name: r.name, exact: true }) })
+        .locator("td.spent")
+        .first()
+        .innerText();
+      expect(spent.replace(/\s+/g, "")).toBe(r.text.split("/")[0]?.replace(/\s+/g, ""));
+    }
   });
 
   test("the chart is at least 220px tall and about 60% of the hero", async ({ page }) => {
@@ -330,7 +365,7 @@ test.describe("dashboard hero numbers and space", () => {
     await page.waitForTimeout(300);
     const gap = await page.evaluate(() => {
       const main = document.querySelector("main")?.getBoundingClientRect();
-      const kids = [...document.querySelectorAll("main .dash-main > *, main .dash-rail")];
+      const kids = [...document.querySelectorAll("main .dash > *")];
       const bottom = Math.max(...kids.map((k) => k.getBoundingClientRect().bottom));
       return (main?.bottom ?? 0) - bottom;
     });

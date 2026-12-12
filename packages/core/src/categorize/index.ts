@@ -4,6 +4,7 @@ import { defaultCategoryName } from "./plaid-categories.ts";
 
 export { isExpense, isTransfer } from "./category-kind.ts";
 export { matchesRule } from "./match.ts";
+export { DEFAULT_CATEGORY_NAMES } from "./plaid-categories.ts";
 
 const categoryIdByName = (categories: Category[], name: string): string | undefined =>
   categories.find((c) => !c.disabled && c.name.toLowerCase() === name.toLowerCase())?.id;

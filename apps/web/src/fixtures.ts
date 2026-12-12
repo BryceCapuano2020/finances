@@ -150,6 +150,8 @@ const buildTransactions = (): Transaction[] => {
   list.at(-1)!.categoryConfidence = "low";
   add("2030-12-09", "card1", "Harbor Ramen Group", "restaurants", -8_000);
   last("t-dinner");
+  add("2030-11-12", "checking", "Maple Court Deposit Refund", "rent", 150_000);
+  last("t-deposit");
   add("2030-12-10", "checking", "Sam Rivera", null, 3_000);
   last("t-sam");
   add("2030-12-05", "card2", "Gear Depot", "shopping", -12_000);
