@@ -159,6 +159,15 @@ test.describe("paybacks", () => {
     await expect(panel).toContainText("Gross $80.00");
   });
 
+  test("the charge row shows the suggestion and confirms it", async ({ page }) => {
+    const charge = page.locator('[data-tx-id="t-dinner"]');
+    await expect(charge).toContainText("Payback from Sam Rivera");
+    await charge.getByRole("button", { name: "Confirm (l)" }).click();
+    await expect(charge).not.toContainText("Payback from");
+    await expect(charge).toContainText("Paid back $30");
+    await expect(row(page, "Sam Rivera")).not.toContainText("Payback for");
+  });
+
   test("x dismisses a suggestion and leaves the charge gross", async ({ page }) => {
     const jo = row(page, "Jo Alvarez");
     await expect(jo).toContainText("Payback for Group Gift");

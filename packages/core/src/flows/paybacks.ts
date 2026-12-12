@@ -3,6 +3,7 @@ import { daysBetween } from "../dates.ts";
 import type { PaybackLink, Snapshot, Transaction } from "../domain.ts";
 
 const MAX_DAYS = 14;
+const LEAD_DAYS = 5;
 const MIN_SHARES = 2;
 const MAX_SHARES = 8;
 const DAY_WEIGHT = 0.02;
@@ -45,14 +46,15 @@ export const suggestPaybacks = (snapshot: Snapshot): PaybackLink[] => {
       .map((charge) => ({ charge, days: daysBetween(charge.date, payback.date) }))
       .filter(
         ({ charge, days }) =>
-          days >= 0 &&
+          days >= -LEAD_DAYS &&
           days <= MAX_DAYS &&
           payback.amountCents < -charge.amountCents - returned(charge.id),
       )
       .map((option) => ({
         ...option,
         score:
-          fractionError(payback.amountCents, -option.charge.amountCents) + option.days * DAY_WEIGHT,
+          fractionError(payback.amountCents, -option.charge.amountCents) +
+          Math.abs(option.days) * DAY_WEIGHT,
       }))
       .sort((a, b) => a.score - b.score || compare(a.charge.id, b.charge.id));
     const top = options[0];

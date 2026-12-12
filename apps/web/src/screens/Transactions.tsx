@@ -53,7 +53,7 @@ export const Transactions = () => {
   const tagNames = useMemo(() => new Map(tags.map((t) => [t.id, t.name])), [tags]);
   const transfers = useMemo(() => transferIds(snapshot.transferPairs), [snapshot.transferPairs]);
   const suggested = useMemo(
-    () => new Map(suggestions(links, byId).map((s) => [s.paybackId, s])),
+    () => new Map(suggestions(links, byId).map((s) => [s.rowId, s])),
     [links, byId],
   );
   const filtered = useMemo(
