@@ -56,6 +56,7 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 | 2026-12-12 | Budget numbers | One core month summary feeds Budget and Cash flow. No rollover from an open month. No drift before day 8, then only past the larger of $25 and 15%, shown in dollars. |
 | 2026-12-12 | Investments | Headline is put in, worth now and gained, with return against SPY. Time-weighted return sits behind Details. No backtested returns. |
 | 2026-12-12 | Later | Saved reports, people, merchant aliases, category merge, allocation buckets and a simple forecast follow the pass above. Daily net worth re-pull waits for the owner's yes. |
+| 2026-12-12 | Net worth dips | A drop that recovers within 3 days is a disconnection. The chart connects that account's values across it. |
 
 ## Effects on the research recommendations
 
