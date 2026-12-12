@@ -95,35 +95,6 @@ describe("account lifecycle", () => {
     const { accounts } = await ledger.snapshot("2026-01-01", "2026-12-31");
     expect(accounts.map((a) => a.closedOn)).toEqual(["2026-02-01", undefined]);
   });
-
-  it("removeAccounts deletes the accounts and everything under them", async () => {
-    const { db, ledger } = await setup();
-    await ledger.upsertTransactions([
-      makeTransaction({ id: "t1", accountId: "a1" }),
-      makeTransaction({ id: "t2", accountId: "a2" }),
-    ]);
-    await ledger.setOverride("t1", { notes: "mine" });
-    await ledger.replaceHoldings("a1", [
-      { accountId: "a1", symbol: "ABC", quantity: 1, valueCents: 100, costBasisCents: null },
-    ]);
-    await ledger.recordBalances([balance("a1", "2026-01-01", 1), balance("a2", "2026-01-01", 2)]);
-    await ledger.removeAccounts(["a1"]);
-    const count = async (table: string) =>
-      (await db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>())?.n;
-    expect([
-      await count("accounts"),
-      await count("transactions"),
-      await count("transaction_overrides"),
-      await count("holdings"),
-      await count("account_balances"),
-    ]).toEqual([1, 1, 0, 0, 1]);
-  });
-
-  it("removeAccounts with no ids does nothing", async () => {
-    const { ledger } = await setup();
-    await ledger.removeAccounts([]);
-    expect((await ledger.accounts()).length).toBe(2);
-  });
 });
 
 describe("carryOverrides", () => {

@@ -32,7 +32,6 @@ export interface LedgerWriter {
   replaceNetWorth(source: SourceName, points: NetWorthPoint[]): Promise<void>;
   recordBalances(balances: DatedBalance[]): Promise<void>;
   closeAccounts(ids: string[], on: IsoDate): Promise<void>;
-  removeAccounts(ids: string[]): Promise<void>;
   carryOverrides(moves: { from: string; to: string }[]): Promise<void>;
   replaceAutoTransferPairs(pairs: TransferPair[]): Promise<void>;
   replacePaybackSuggestions(links: PaybackLink[]): Promise<void>;

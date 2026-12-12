@@ -156,24 +156,6 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
       );
     },
 
-    async removeAccounts(ids) {
-      if (!ids.length) return;
-      await db.batch(
-        ids.flatMap((id) => [
-          db
-            .prepare(
-              `DELETE FROM transaction_overrides
-               WHERE transaction_id IN (SELECT id FROM transactions WHERE account_id = ?)`,
-            )
-            .bind(id),
-          db.prepare("DELETE FROM transactions WHERE account_id = ?").bind(id),
-          db.prepare("DELETE FROM holdings WHERE account_id = ?").bind(id),
-          db.prepare("DELETE FROM account_balances WHERE account_id = ?").bind(id),
-          db.prepare("DELETE FROM accounts WHERE id = ?").bind(id),
-        ]),
-      );
-    },
-
     async carryOverrides(moves) {
       if (!moves.length) return;
       await db.batch(
