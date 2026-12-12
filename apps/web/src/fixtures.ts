@@ -224,19 +224,20 @@ const goals: Goal[] = [
 
 const insights: Insight[] = [
   {
-    key: "budget_drift:rent",
+    key: "budget_drift:fixed:rent:2030-12",
     kind: "budget_drift",
     severity: "act",
     title: "Rent budget is $500 below what you pay",
     detail: "The rent line has been $2,000 for three months. Raise the budget to match.",
     figures: [
       { label: "Budget", cents: 150_000 },
-      { label: "Actual", cents: 200_000 },
+      { label: "Median actual", cents: 200_000 },
+      { label: "Gap", cents: 50_000 },
     ],
     subjectIds: ["rent"],
   },
   {
-    key: "cash_savings:idle",
+    key: "cash_savings:idle_cash:2030-12",
     kind: "cash_savings",
     severity: "warn",
     title: "Checking holds $9,800 above the buffer",
@@ -248,12 +249,12 @@ const insights: Insight[] = [
     subjectIds: ["checking"],
   },
   {
-    key: "data_hygiene:rules",
+    key: "data_hygiene:duplicate_rules:rule1",
     kind: "data_hygiene",
     severity: "info",
     title: "3 rules do the same thing",
     detail: "Three rules set Groceries for the same merchant. Keep one.",
-    figures: [{ label: "Rules", value: "3" }],
+    figures: [{ label: "Copies", value: "3" }],
     subjectIds: [],
   },
   {

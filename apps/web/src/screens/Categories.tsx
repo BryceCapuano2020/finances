@@ -59,7 +59,7 @@ export const Categories = () => {
       ) : null}
       <Card title="All categories" flush>
         <Scroll>
-          <table className="t">
+          <table className="t categories-grid">
             <thead>
               <tr>
                 <th scope="col">Name</th>
@@ -76,11 +76,11 @@ export const Categories = () => {
               {snapshot.categories.map((c) => (
                 <tr key={c.id} className={c.disabled ? "muted" : ""}>
                   <th scope="row">{c.name}</th>
-                  <td>{c.group}</td>
-                  <td>{kindLabel(c.kind)}</td>
-                  <td>{variabilityLabel(c.variability)}</td>
-                  <td>{c.rollover ? "Yes" : "No"}</td>
-                  <td className="r">
+                  <td className="group">{c.group}</td>
+                  <td className="kind">{kindLabel(c.kind)}</td>
+                  <td className="var">{variabilityLabel(c.variability)}</td>
+                  <td className="roll">{c.rollover ? "Rollover" : ""}</td>
+                  <td className="r edit">
                     <button type="button" className="btn ghost" onClick={() => setEditing(c)}>
                       Edit
                     </button>

@@ -83,8 +83,8 @@ export const Figures = ({ figures }: { figures: Figure[] }) => (
   </div>
 );
 
-export const Scroll = ({ children }: { children: ReactNode }) => (
-  <div className="scroll" data-scroll-x>
+export const Scroll = ({ children, wide = false }: { children: ReactNode; wide?: boolean }) => (
+  <div className="scroll" {...(wide && { "data-scroll-x": true })}>
     {children}
   </div>
 );

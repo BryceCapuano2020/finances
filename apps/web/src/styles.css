@@ -1420,23 +1420,27 @@ button.chip[aria-pressed="true"] {
   }
   .t.budget-grid,
   .t.fund-grid,
-  .t.accounts-grid {
+  .t.accounts-grid,
+  .t.categories-grid {
     display: block;
     min-width: 0;
   }
   .budget-grid colgroup,
   .budget-grid thead,
   .fund-grid thead,
+  .categories-grid thead,
   .accounts-grid thead {
     display: none;
   }
   .budget-grid tbody,
   .fund-grid tbody,
+  .categories-grid tbody,
   .accounts-grid tbody {
     display: block;
   }
   .budget-grid tr,
   .fund-grid tr,
+  .categories-grid tr,
   .accounts-grid tr {
     display: flex;
     flex-wrap: wrap;
@@ -1448,6 +1452,8 @@ button.chip[aria-pressed="true"] {
   .budget-grid td,
   .fund-grid th,
   .fund-grid td,
+  .categories-grid th,
+  .categories-grid td,
   .accounts-grid th,
   .accounts-grid td {
     display: block;
@@ -1458,6 +1464,7 @@ button.chip[aria-pressed="true"] {
   }
   .budget-grid th[scope="row"],
   .fund-grid th[scope="row"],
+  .categories-grid th[scope="row"],
   .accounts-grid th[scope="row"] {
     order: 1;
     flex: 1 1 auto;
@@ -1900,5 +1907,86 @@ h1:focus {
 @media (max-width: 900px) {
   .tabbar {
     display: flex;
+  }
+}
+
+.recent {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+.recent li {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.recent .logo {
+  width: 36px;
+  height: 36px;
+  font-size: 13px;
+}
+.recent-merchant {
+  font-weight: 500;
+}
+.needs a {
+  gap: var(--s2);
+}
+.needs .dot {
+  margin-top: 0;
+  display: inline-block;
+}
+.investments .tiles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s4);
+}
+@media (max-width: 900px) {
+  .investments .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.dash-main {
+  display: contents;
+}
+.dash-main > * {
+  grid-column: 1;
+}
+.dash-rail {
+  grid-column: 1;
+}
+@media (max-width: 1279px) {
+  .dash-main > :nth-child(-n + 3) {
+    order: 1;
+  }
+  .dash-rail {
+    order: 2;
+  }
+  .dash-main > :nth-child(n + 4) {
+    order: 3;
+  }
+}
+@media (min-width: 1280px) {
+  .dash-rail {
+    grid-column: 2;
+    grid-row: 1 / span 12;
+  }
+}
+
+@media (max-width: 640px) {
+  .categories-grid td.edit {
+    order: 2;
+  }
+  .categories-grid td.group,
+  .categories-grid td.kind,
+  .categories-grid td.var,
+  .categories-grid td.roll {
+    order: 3;
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .categories-grid td.roll:empty {
+    display: none;
   }
 }

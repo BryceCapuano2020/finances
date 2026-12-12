@@ -1,27 +1,26 @@
-import { formatDollars } from "@finances/core";
 import { X } from "lucide-react";
 import { useData } from "../../data.tsx";
+import { insightRow } from "../../lib/insightRow.ts";
 
 export const InsightsRail = () => {
-  const { insights, dismissInsight } = useData();
+  const { insights, dismissInsight, snapshot } = useData();
   if (insights.length === 0) return null;
   return (
     <section className="rail-block" aria-label="Insights">
       <h2>Insights</h2>
       <ul>
         {insights.map((i) => {
-          const figure = i.figures[0];
-          const number = figure?.cents !== undefined ? formatDollars(figure.cents) : figure?.value;
+          const row = insightRow(i, snapshot.categories);
           return (
             <li key={i.key}>
               <div className="grow">
-                <div className="label">{i.title}</div>
-                {number ? <div className="num fig">{number}</div> : null}
+                <div className="label">{row.label}</div>
+                <div className="num fig">{row.number}</div>
               </div>
               <button
                 type="button"
                 className="btn ghost"
-                aria-label={`Dismiss ${i.title}`}
+                aria-label={`Dismiss ${row.label}`}
                 onClick={() => dismissInsight(i.key)}
               >
                 <X size={16} strokeWidth={1.75} aria-hidden="true" />

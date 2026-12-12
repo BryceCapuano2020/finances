@@ -18,8 +18,8 @@ test.describe("dashboard v2", () => {
   test("lists what needs you and keeps a single column in order", async ({ page }) => {
     const needs = section(page, "Needs you");
     await expect(needs).toContainText("to review");
-    await expect(needs).toContainText("Example Card Co needs to reconnect");
-    await expect(needs).toContainText("due in 7 days");
+    await expect(needs).toContainText("Reconnect Example Card Co");
+    await expect(needs).toContainText("due $");
     const order = await page.$$eval(".dash-main h2", (els) => els.map((e) => e.textContent ?? ""));
     const idx = (t: string) => order.findIndex((x) => x.includes(t));
     expect(order[0]).toMatch(/^\$[\d,]+$/);
@@ -44,9 +44,9 @@ test.describe("dashboard v2", () => {
     }
     await page.getByRole("link", { name: "Budget" }).click();
     await page.getByRole("link", { name: "Dashboard" }).click();
-    await expect(section(page, "Needs you")).toContainText("due in 7 days");
+    await expect(section(page, "Needs you")).toContainText("due $");
     await expect(section(page, "Needs you")).not.toContainText("to review");
-    await expect(section(page, "Needs you")).not.toContainText("reconnect");
+    await expect(section(page, "Needs you")).not.toContainText("Reconnect");
   });
 });
 

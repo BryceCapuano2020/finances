@@ -53,7 +53,7 @@ test.describe("investments chart", () => {
       s.locator(".tile").filter({ hasText: "Portfolio value" }).locator(".value"),
     );
     const box = (await s.locator("svg").boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
-    await page.mouse.move(box.x + box.width * (892 / 900), box.y + 80);
+    await page.mouse.move(box.x + box.width - 9, box.y + 80);
     await expect(s.locator(".hchart-tip strong")).toHaveText(tile);
     const heading = (await s.locator("h2").boundingBox()) ?? { y: 0, height: 0 };
     const firstTile = (await s.locator(".tile").first().boundingBox()) ?? { y: 0 };
