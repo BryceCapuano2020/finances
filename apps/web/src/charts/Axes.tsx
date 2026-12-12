@@ -56,3 +56,24 @@ export const DirectLabel = ({
     {children}
   </text>
 );
+
+export interface EndTag {
+  name: string;
+  value: string;
+  y: number;
+}
+
+export const EndTags = ({ tags, x }: { tags: EndTag[]; x: number }) => (
+  <>
+    {tags.map((t) => (
+      <g key={t.name} className="hchart-end">
+        <text x={x} y={t.y - 7} className="hchart-end-name" dominantBaseline="middle">
+          {t.name}
+        </text>
+        <text x={x} y={t.y + 8} className="hchart-end-value num" dominantBaseline="middle">
+          {t.value}
+        </text>
+      </g>
+    ))}
+  </>
+);

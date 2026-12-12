@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { pointsPath } from "../charts/path.ts";
-import { gridlines, makeScale, nearestByTime, project, timeTicks } from "./chartScale.ts";
+import {
+  axisTicks,
+  gridlines,
+  makeScale,
+  nearestByTime,
+  project,
+  timeTicks,
+} from "./chartScale.ts";
 
 const series = [
   { date: "2030-09-01", cents: 1000 },
@@ -131,5 +138,14 @@ describe("nearestByTime", () => {
     expect(nearestByTime(series, scale, scale.x("2030-12-10") + 7)).toBe(4);
     expect(nearestByTime(series, scale, -50)).toBe(0);
     expect(nearestByTime(series, scale, 9999)).toBe(4);
+  });
+});
+
+describe("axisTicks", () => {
+  it("starts at the zero baseline and stays under the top", () => {
+    expect(axisTicks(588_000)).toEqual([0, 200_000, 400_000]);
+  });
+  it("gives only the baseline for an empty chart", () => {
+    expect(axisTicks(0)).toEqual([0]);
   });
 });

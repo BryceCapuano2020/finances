@@ -384,6 +384,7 @@ export const demoPlaidItems = (): PlaidItem[] => [
 ];
 
 const INVESTMENT_START_CENTS = 9_000_000;
+const BENCHMARK_END_RATIO = 1.017;
 const MONTHLY_DEPOSIT_CENTS = 100_000;
 
 export const demoInvestments = (
@@ -419,9 +420,9 @@ export const demoInvestments = (
   const total = accounts
     .filter((a) => a.type === "investment")
     .reduce((sum, a) => sum + a.balanceCents, 0);
-  const endOn = (points: ValuePoint[]): ValuePoint[] => {
+  const endOn = (points: ValuePoint[], end = total): ValuePoint[] => {
     const last = points.at(-1)?.valueCents || 1;
-    return points.map((p) => ({ ...p, valueCents: Math.round((p.valueCents * total) / last) }));
+    return points.map((p) => ({ ...p, valueCents: Math.round((p.valueCents * end) / last) }));
   };
   const deposited = Math.floor(days / 30) * MONTHLY_DEPOSIT_CENTS;
   return {
@@ -435,7 +436,10 @@ export const demoInvestments = (
         ? null
         : {
             symbol: "SPY",
-            series: endOn(indices.map((i) => dayPoint(i, 0.11, 2))),
+            series: endOn(
+              indices.map((i) => dayPoint(i, 0.11, 2)),
+              Math.round(total * BENCHMARK_END_RATIO),
+            ),
             twr: { total: 0.101, annualized: days > 365 ? 0.049 : null },
           },
     contributions: { inCents: deposited, outCents: 0, netCents: deposited },

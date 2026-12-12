@@ -1898,6 +1898,7 @@ h1:focus {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
+  padding: 24px 92px 26px 44px;
 }
 .spend-plot {
   position: relative;
@@ -2013,38 +2014,97 @@ h1:focus {
 }
 .spend-partial {
   position: absolute;
-  transform: translate(-100%, -30px);
+  top: -20px;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.spend-spent {
+  position: absolute;
+  transform: translate(-100%, -28px);
   margin-left: 10px;
   font-size: 11px;
-  color: var(--text-2);
-  white-space: nowrap;
-}
-.spend-key {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: var(--s4);
-  font-size: 12px;
-  color: var(--text-2);
-}
-.spend-key span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.key-dash,
-.key-dot {
-  display: inline-block;
-  width: 14px;
-  height: 2px;
-  background: repeating-linear-gradient(90deg, var(--text-3) 0 4px, transparent 4px 7px);
-}
-.key-dot {
-  background: repeating-linear-gradient(90deg, var(--accent) 0 2px, transparent 2px 4px);
-}
-.spend-key b {
-  color: var(--text);
   font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.spend-spent.start {
+  transform: translate(0, -28px);
+  margin-left: -10px;
+}
+.spend-grid,
+.spend-base {
+  stroke: var(--chart-grid);
+  stroke-width: 1;
+}
+.spend-base {
+  stroke: var(--text-3);
+  stroke-opacity: 0.5;
+}
+.spend-ytick,
+.spend-xtick {
+  position: absolute;
+  font-size: 11px;
+  color: var(--text-3);
+  pointer-events: none;
+}
+.spend-ytick {
+  right: 100%;
+  margin-right: 8px;
+  transform: translateY(-50%);
+}
+.spend-xtick {
+  white-space: nowrap;
+  top: 100%;
+  margin-top: 6px;
+  transform: translateX(-50%);
+}
+.spend-xtick.start {
+  transform: none;
+}
+.spend-xtick.end {
+  transform: translateX(-100%);
+}
+.spend-end {
+  position: absolute;
+  left: 100%;
+  margin-left: 12px;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--text-2);
+  pointer-events: none;
+}
+.spend-end b {
+  font-size: 15px;
+  color: var(--text);
+}
+@media (max-width: 640px) {
+  .spend-chart {
+    padding: 24px 66px 26px 36px;
+  }
+  .spend-end b {
+    font-size: 13px;
+  }
+}
+.hchart-fill {
+  fill: var(--chart-line);
+  fill-opacity: 0.08;
+}
+.hchart-end-name {
+  fill: var(--text-2);
+  font-size: 11px;
+}
+.hchart-end-value {
+  fill: var(--text);
+  font-size: 14px;
+  font-weight: 700;
 }
 .hero-stats {
   display: grid;

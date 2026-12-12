@@ -41,4 +41,10 @@ describe("spendChart", () => {
     expect(empty.referenceLine).toEqual([]);
     expect(empty.shadeTone).toBeNull();
   });
+
+  it("reports the top of the axis in cents above the highest value", () => {
+    const high = spendChart({ current: [0, 500], reference: [0, 900], projection: null });
+    expect(high.top).toBeGreaterThan(900);
+    expect(high.referenceLine.at(-1)?.y).toBeCloseTo(1 - 900 / high.top);
+  });
 });

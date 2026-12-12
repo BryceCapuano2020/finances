@@ -86,3 +86,6 @@ export const nearestByTime = (series: SeriesPoint[], s: Scale, x: number): numbe
   });
   return best;
 };
+
+export const axisTicks = (top: number, count = ZERO_TICKS): number[] =>
+  niceTicks(top, count).filter((cents) => cents <= top);
