@@ -6,9 +6,9 @@ describe("yearStrip", () => {
   const snapshot = ledger({
     transactions: [
       spend("a", "2026-01-01", 100),
-      spend("b", "2026-01-02", 200, "rent"),
-      spend("c", "2026-01-03", 300),
-      spend("d", "2026-01-04", 400),
+      spend("b", "2026-01-02", 150000, "rent"),
+      spend("c", "2026-01-03", 3000),
+      spend("d", "2026-01-04", 12000),
     ],
   });
   const strip = yearStrip(snapshot, 2026, "2026-06-15");
@@ -20,13 +20,13 @@ describe("yearStrip", () => {
     expect(yearStrip(snapshot, 2028, "2026-06-15")).toHaveLength(366);
   });
 
-  it("counts all spending and shades by quartile", () => {
+  it("counts all spending and shades by fixed log bands", () => {
     const shades = strip.slice(0, 5).map((d) => [d.spentCents, d.shade]);
     expect(shades).toEqual([
       [100, 1],
-      [200, 2],
-      [300, 3],
-      [400, 4],
+      [150000, 4],
+      [3000, 2],
+      [12000, 3],
       [0, 0],
     ]);
   });

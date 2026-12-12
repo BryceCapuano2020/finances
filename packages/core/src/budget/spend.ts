@@ -41,15 +41,6 @@ export const completeMonthsBefore = (
   return months.filter((m) => start !== null && m >= start);
 };
 
-export const flexOnly = (snapshot: Snapshot, transactions: Transaction[]): Transaction[] => {
-  const fixed = new Set(
-    snapshot.categories
-      .filter((c) => c.variability === "fixed" || c.variability === "non_monthly")
-      .map((c) => c.id),
-  );
-  return transactions.filter((t) => !fixed.has(t.categoryId ?? ""));
-};
-
 export const countedIn = (
   snapshot: Snapshot,
   expenses: Transaction[],

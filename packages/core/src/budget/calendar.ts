@@ -1,7 +1,7 @@
 import { addDays, monthEnd, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { nextOccurrence } from "../recurring/cadence.ts";
-import { countedIn, countedSpending, expenseTransactions, flexOnly, spentCents } from "./spend.ts";
+import { countedIn, countedSpending, expenseTransactions, spentCents } from "./spend.ts";
 
 export interface CalendarBill {
   categoryId: string;
@@ -15,7 +15,7 @@ export interface CalendarDay {
   inMonth: boolean;
   isToday: boolean;
   isFuture: boolean;
-  flexCents: number;
+  spentCents: number;
   shade: 0 | 1 | 2 | 3 | 4;
   bills: CalendarBill[];
 }
@@ -40,14 +40,10 @@ const byDay = (rows: Transaction[]): Map<IsoDate, Transaction[]> => {
   return days;
 };
 
-export const shadeOf = (cents: number, sorted: number[]): Shade => {
-  if (cents <= 0 || sorted.length === 0) return 0;
-  const cut = (share: number): number => sorted[Math.ceil(sorted.length * share) - 1] ?? 0;
-  if (cents <= cut(0.25)) return 1;
-  if (cents <= cut(0.5)) return 2;
-  if (cents <= cut(0.75)) return 3;
-  return 4;
-};
+const SHADE_FLOORS = [1, 2500, 10000, 40000];
+
+export const shadeOf = (cents: number): Shade =>
+  SHADE_FLOORS.filter((floor) => cents >= floor).length as Shade;
 
 const fixedIds = (snapshot: Snapshot): Set<string> =>
   new Set(
@@ -110,21 +106,20 @@ export const calendarMonth = (
   month: IsoMonth,
   today: IsoDate,
 ): CalendarDay[] => {
-  const flex = byDay(countedIn(snapshot, flexOnly(snapshot, expenseTransactions(snapshot)), month));
+  const spent = byDay(countedSpending(snapshot, month));
   const paid = paidBills(snapshot, month);
   const upcoming = upcomingBills(snapshot, month, today);
-  const flexByDate = new Map([...flex].map(([date, rows]) => [date, spentCents(rows)]));
-  const sorted = [...flexByDate.values()].filter((cents) => cents > 0).sort((a, b) => a - b);
+  const spentByDate = new Map([...spent].map(([date, rows]) => [date, spentCents(rows)]));
   return gridDates(month).map((date) => {
     const inMonth = monthOf(date) === month;
-    const flexCents = inMonth ? (flexByDate.get(date) ?? 0) : 0;
+    const cents = inMonth ? (spentByDate.get(date) ?? 0) : 0;
     return {
       date,
       inMonth,
       isToday: date === today,
       isFuture: date > today,
-      flexCents,
-      shade: shadeOf(flexCents, sorted),
+      spentCents: cents,
+      shade: shadeOf(cents),
       bills: inMonth ? [...(paid.get(date) ?? []), ...(upcoming.get(date) ?? [])] : [],
     };
   });
