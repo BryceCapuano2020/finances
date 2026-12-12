@@ -45,9 +45,9 @@ export const spendLookup = (snapshot: Snapshot, months: IsoMonth[]): ((date: Iso
   return (date) => byDate.get(date) ?? 0;
 };
 
-export const coversFrom = (snapshot: Snapshot, start: IsoDate): boolean => {
-  const first = snapshot.transactions.map((t) => t.date).sort()[0];
-  return first !== undefined && start >= first;
+export const coversFrom = (snapshot: Snapshot, start: IsoDate, windowStart?: IsoDate): boolean => {
+  const from = windowStart ?? snapshot.transactions.map((t) => t.date).sort()[0];
+  return from !== undefined && start >= from;
 };
 
 export const finish = (

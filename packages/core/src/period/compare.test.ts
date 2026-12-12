@@ -225,3 +225,19 @@ describe("comparePeriod shared rules", () => {
     ]);
   });
 });
+
+describe("coverage from the loaded window start", () => {
+  const snapshot = s([spend("a", "2026-12-02", 100)]);
+
+  it("covers every period that starts on or after the window start", () => {
+    expect(
+      periodCompareAvailability(snapshot, periodOf("month", TODAY), TODAY, "2025-12-01"),
+    ).toEqual({ usual: true, previous: true, lastYear: true });
+  });
+
+  it("does not cover a period that starts before the window start", () => {
+    expect(
+      periodCompareAvailability(snapshot, periodOf("month", TODAY), TODAY, "2025-12-02").lastYear,
+    ).toBe(false);
+  });
+});

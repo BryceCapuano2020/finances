@@ -10,7 +10,10 @@ const latestSync = (status: SyncStatus): SyncResult | null =>
     .sort((a, b) => a.finishedAt.localeCompare(b.finishedAt))
     .at(-1) ?? null;
 
+const wroteRows = (s: SyncResult): boolean => Object.values(s.counts).some((n) => n > 0);
+
 export const latestSyncAt = (status: SyncStatus): string | null =>
-  latestSync(status)?.finishedAt ?? null;
+  latestSync(Object.fromEntries(Object.entries(status).filter(([, s]) => s && wroteRows(s))))
+    ?.finishedAt ?? null;
 
 export const latestSyncFailed = (status: SyncStatus): boolean => latestSync(status)?.ok === false;

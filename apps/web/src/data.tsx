@@ -9,6 +9,7 @@ import {
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { ApiError, getJson, patchJson, postJson } from "./api.ts";
 import { HISTORY_DAYS } from "./lib/constants.ts";
+import { historyStart } from "./lib/historyRange.ts";
 import { netWorthPath, readBackfill, writeBackfill } from "./lib/netWorthQuery.ts";
 import type { PlaidItem } from "./lib/plaid.ts";
 import { shouldReloadPage } from "./lib/reload.ts";
@@ -25,6 +26,7 @@ export interface Loaded {
   backfill: boolean;
   demo: boolean;
   today: string;
+  historyFrom: string;
   nowMs: number;
 }
 
@@ -66,12 +68,14 @@ const loadDemo = async (backfill: boolean): Promise<Loaded> => {
     backfill,
     demo: true,
     today: f.DEMO_TODAY,
+    historyFrom: addDays(f.DEMO_TODAY, -HISTORY_DAYS),
     nowMs: Date.parse(`${f.DEMO_TODAY}T08:00:00Z`),
   };
 };
 
 const ALL_HISTORY_FROM = "2000-01-01";
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const CLOCK_TICK_MS = 60_000;
 const RELOAD_KEY = "finances-reloaded";
 
 const recover = (error: unknown): boolean => {
@@ -89,7 +93,8 @@ const optional = <T,>(request: Promise<T>, fallback: T): Promise<T> =>
 
 const loadLive = async (backfill: boolean): Promise<Loaded> => {
   const today = todayIso(new Date(), TIME_ZONE);
-  const range = `from=${addDays(today, -HISTORY_DAYS)}&to=${today}`;
+  const historyFrom = historyStart(today);
+  const range = `from=${historyFrom}&to=${today}`;
   const [snapshot, insights, syncs, netWorth, plaidItems, savedFilters] = await Promise.all([
     getJson<Snapshot>(`/api/snapshot?${range}`),
     getJson<Insight[]>("/api/insights"),
@@ -111,6 +116,7 @@ const loadLive = async (backfill: boolean): Promise<Loaded> => {
     savedFilters,
     demo: false,
     today,
+    historyFrom,
     nowMs: Date.now(),
   };
 };
@@ -156,6 +162,13 @@ export const DataProvider = ({
   }, []);
 
   const demo = state.status === "ready" && state.data.demo;
+  const live = state.status === "ready" && !state.data.demo;
+
+  useEffect(() => {
+    if (!live) return;
+    const id = setInterval(() => update((d) => ({ ...d, nowMs: Date.now() })), CLOCK_TICK_MS);
+    return () => clearInterval(id);
+  }, [live, update]);
 
   const refresh = useCallback(async () => {
     if (demo) return;
