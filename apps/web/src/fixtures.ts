@@ -239,7 +239,7 @@ const insights: Insight[] = [
     key: "cash_savings:idle",
     kind: "cash_savings",
     severity: "warn",
-    title: "Checking holds $9,800 above your buffer",
+    title: "Checking holds $9,800 above the buffer",
     detail: "A one month buffer is $5,000. Move the rest to savings.",
     figures: [
       { label: "Idle", cents: 980_000 },

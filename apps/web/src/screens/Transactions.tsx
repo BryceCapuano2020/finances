@@ -93,9 +93,6 @@ export const Transactions = () => {
     <>
       <PageHead title="Transactions">
         <span className="muted small">{reviewCount(transactions)} need review</span>
-        <span className="muted small">
-          j and k move, r reviews, c picks a category, Enter opens, Esc closes
-        </span>
       </PageHead>
       <Filters
         query={query}

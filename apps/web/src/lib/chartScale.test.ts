@@ -36,13 +36,34 @@ describe("zero based scales for flow charts", () => {
     expect(flow.domain[0]).toBe(0);
     expect(flow.domain[1]).toBeGreaterThanOrEqual(1500);
     expect(flow.domain[1]).toBe(1500);
-    const ticks = gridlines(flow, 3).map((l) => l.cents);
+    const ticks = gridlines(flow).map((l) => l.cents);
     expect(ticks).toContain(0);
     expect(ticks).toContain(flow.domain[1]);
     expect(ticks.length).toBeGreaterThanOrEqual(3);
     expect(ticks.length).toBeLessThanOrEqual(5);
     expect(flow.y(0)).toBe(200);
     expect(flow.y(1500)).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("flow charts that dip below zero", () => {
+  const dipping = [
+    { date: "2030-12-01", cents: 0 },
+    { date: "2030-12-05", cents: -300 },
+    { date: "2030-12-10", cents: 1500 },
+  ];
+  const flow = makeScale(dipping, size, { zero: true });
+  it("extends the domain below zero on the same round step", () => {
+    expect(flow.domain[0]).toBe(-1000);
+    expect(flow.domain[1]).toBe(2000);
+    const ticks = gridlines(flow).map((l) => l.cents);
+    expect(ticks).toEqual([2000, 1000, 0, -1000]);
+  });
+  it("keeps every point inside the plot", () => {
+    for (const p of dipping) {
+      expect(flow.y(p.cents)).toBeGreaterThanOrEqual(0);
+      expect(flow.y(p.cents)).toBeLessThanOrEqual(200);
+    }
   });
 });
 
@@ -86,7 +107,7 @@ describe("axis ticks and gridlines", () => {
     expect(ticks.map((t) => t.date)).toEqual(["2030-09-01", "2030-10-22", "2030-12-11"]);
   });
   it("gridlines sit at the y of round values inside the domain", () => {
-    const lines = gridlines(scale, 3);
+    const lines = gridlines(scale);
     expect(lines.length).toBeGreaterThanOrEqual(2);
     expect(lines.length).toBeLessThanOrEqual(4);
     for (const l of lines) {

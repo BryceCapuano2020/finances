@@ -215,7 +215,7 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
   if (state.status === "error") {
     return (
       <div className="loading" role="alert">
-        <p>Could not load your data. {state.message}</p>
+        <p>Can't reach the server. {state.message}</p>
         <button type="button" className="btn primary" onClick={reload}>
           Retry
         </button>
