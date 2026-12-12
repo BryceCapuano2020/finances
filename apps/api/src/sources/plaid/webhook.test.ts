@@ -110,6 +110,16 @@ it("ignores a replay of the same body inside five minutes", async () => {
   expect(fake.seen.filter((s) => s.path === "/accounts/get").length).toBe(first);
 });
 
+it("runs again for the same body delivered later with a fresh signature", async () => {
+  const { fake, send } = await setup("kid-repeat-0001");
+  const body = event({});
+  const iat = NOW.getTime() / 1000;
+  await send(body, await signed(body, "kid-repeat-0001", iat - 5));
+  const first = fake.seen.filter((s) => s.path === "/accounts/get").length;
+  await send(body, await signed(body, "kid-repeat-0001", iat));
+  expect(fake.seen.filter((s) => s.path === "/accounts/get").length).toBeGreaterThan(first);
+});
+
 it("rejects malformed key ids without calling Plaid", async () => {
   const { fake, send } = await setup("x");
   const body = event({});

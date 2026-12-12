@@ -1,8 +1,9 @@
 import { type LedgerWriter, type Source, type Transaction, todayIso } from "@finances/core";
 import type { Env } from "../../env.ts";
-import { runSync } from "../../sync.ts";
+import { runSync, SKIPPED } from "../../sync.ts";
 import { ledgerFor, type PlaidApi, type PlaidDeps, PlaidError, plaidConfig } from "./client.ts";
 import { syncFlows } from "./flows.ts";
+import { itemErrorCode } from "./item-errors.ts";
 import { type PlaidItem, type PlaidItems, plaidItems } from "./items.ts";
 import { tryLock, unlock } from "./locks.ts";
 import {
@@ -67,6 +68,7 @@ const syncTransactions = async (
 ) => {
   let cursor = item.cursor ?? "";
   const counts = { transactions: 0, removed: 0 };
+  const removed: string[] = [];
   for (let hasMore = true; hasMore; ) {
     const page = await api<SyncPage>("/transactions/sync", {
       access_token: item.accessToken,
@@ -78,13 +80,13 @@ const syncTransactions = async (
     if (changed.length > 0) await writer.upsertTransactions(changed);
     const moves = pendingMoves(incoming);
     if (moves.length > 0) await writer.carryOverrides(moves);
-    const removed = page.removed.map((r) => `plaid:${r.transaction_id}`);
-    if (removed.length > 0) await writer.removeTransactions(removed);
+    removed.push(...page.removed.map((r) => `plaid:${r.transaction_id}`));
     counts.transactions += changed.length;
-    counts.removed += removed.length;
     cursor = page.next_cursor;
     hasMore = page.has_more;
   }
+  if (removed.length > 0) await writer.removeTransactions(removed);
+  counts.removed = removed.length;
   return { counts, cursor };
 };
 
@@ -183,7 +185,8 @@ const syncPlaid = async (
       await items.setError(item.itemId, null, stamp);
     } catch (e) {
       failures.push(`${item.institutionName}: ${e instanceof Error ? e.message : String(e)}`);
-      await items.setError(item.itemId, e instanceof PlaidError ? e.code : "SYNC_FAILED", stamp);
+      const code = itemErrorCode(e);
+      if (code) await items.setError(item.itemId, code, stamp);
     }
   }
 
@@ -213,7 +216,7 @@ export const plaidSource = (env: Env, deps: PlaidDeps = {}): Source => ({
     if (!config) return { source: "plaid", ok: false, counts: {}, error: "Plaid not configured" };
     const now = (deps.now ?? (() => new Date()))();
     if (!(await tryLock(env.DB, now)))
-      return { source: "plaid", ok: true, counts: {}, error: "skipped: sync already running" };
+      return { source: "plaid", ok: false, counts: {}, error: `${SKIPPED} sync already running` };
     try {
       return await syncPlaid(config.api, env.DB, plaidItems(env.DB, config.vault), writer, now);
     } finally {

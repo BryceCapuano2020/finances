@@ -1,5 +1,6 @@
 import type { LedgerStore, LedgerWriter, PaybackLink, TransferPair } from "@finances/core";
 import { flag } from "./ledger-rows.ts";
+import { type SyncStateWrites, syncStateWrites } from "./ledger-sync-state.ts";
 
 export interface TransactionOverride {
   categoryId?: string | null;
@@ -9,12 +10,20 @@ export interface TransactionOverride {
 }
 
 export type LedgerWrites = LedgerWriter &
+  SyncStateWrites &
   Pick<LedgerStore, "recordSync" | "saveInsights"> & {
     replaceAutoTransferPairs(pairs: TransferPair[]): Promise<void>;
     replacePaybackSuggestions(links: PaybackLink[]): Promise<void>;
     setOverride(transactionId: string, override: TransactionOverride): Promise<boolean>;
     dismissInsight(key: string): Promise<boolean>;
   };
+
+const LINK_COLUMNS = [
+  ["transfer_pairs", "out_id"],
+  ["transfer_pairs", "in_id"],
+  ["payback_links", "charge_id"],
+  ["payback_links", "payback_id"],
+] as const;
 
 export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites => {
   const replace = (
@@ -26,6 +35,8 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
     db.batch([db.prepare(`DELETE FROM ${table} WHERE ${scope} = ?`).bind(scopeValue), ...inserts]);
 
   return {
+    ...syncStateWrites(db),
+
     async upsertAccounts(accounts) {
       if (!accounts.length) return;
       await db.batch(
@@ -145,36 +156,33 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
       );
     },
 
-    async removeAccounts(ids) {
-      if (!ids.length) return;
-      await db.batch(
-        ids.flatMap((id) => [
-          db
-            .prepare(
-              `DELETE FROM transaction_overrides
-               WHERE transaction_id IN (SELECT id FROM transactions WHERE account_id = ?)`,
-            )
-            .bind(id),
-          db.prepare("DELETE FROM transactions WHERE account_id = ?").bind(id),
-          db.prepare("DELETE FROM holdings WHERE account_id = ?").bind(id),
-          db.prepare("DELETE FROM account_balances WHERE account_id = ?").bind(id),
-          db.prepare("DELETE FROM accounts WHERE id = ?").bind(id),
-        ]),
-      );
-    },
-
     async carryOverrides(moves) {
       if (!moves.length) return;
       await db.batch(
-        moves.map((m) =>
+        moves.flatMap(({ from, to }) => [
           db
             .prepare(
               `UPDATE transaction_overrides SET transaction_id = ?
                WHERE transaction_id = ?
                  AND NOT EXISTS (SELECT 1 FROM transaction_overrides WHERE transaction_id = ?)`,
             )
-            .bind(m.to, m.from, m.to),
-        ),
+            .bind(to, from, to),
+          db
+            .prepare(
+              `INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id)
+               SELECT ?, tag_id FROM transaction_tags
+               WHERE transaction_id = ? AND EXISTS (SELECT 1 FROM transactions WHERE id = ?)`,
+            )
+            .bind(to, from, to),
+          ...LINK_COLUMNS.map(([table, column]) =>
+            db
+              .prepare(
+                `UPDATE OR IGNORE ${table} SET ${column} = ?
+                 WHERE ${column} = ? AND EXISTS (SELECT 1 FROM transactions WHERE id = ?)`,
+              )
+              .bind(to, from, to),
+          ),
+        ]),
       );
     },
 
@@ -189,18 +197,17 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
     },
 
     async replaceBudget(month, lines) {
-      await replace(
-        "budget_lines",
-        "month",
-        month,
-        lines.map((l) =>
+      await db.batch([
+        db.prepare("DELETE FROM budget_lines WHERE month = ? AND source = 'monarch'").bind(month),
+        ...lines.map((l) =>
           db
             .prepare(
-              "INSERT INTO budget_lines (month, category_id, planned_cents, rollover_cents) VALUES (?, ?, ?, ?)",
+              `INSERT OR IGNORE INTO budget_lines (month, category_id, planned_cents, rollover_cents, source)
+               VALUES (?, ?, ?, ?, 'monarch')`,
             )
             .bind(l.month, l.categoryId, l.plannedCents, l.rolloverCents),
         ),
-      );
+      ]);
     },
 
     async replaceRecurring(source, streams) {
