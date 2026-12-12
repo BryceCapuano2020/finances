@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { tx } from "../insights/testkit.ts";
+import { stream, tx } from "../insights/testkit.ts";
 import { billsLeftCents, calendarMonth, dayTransactions } from "./calendar.ts";
 import { ledger, spend } from "./fixtures.ts";
 
-const rentSeries = ["2026-09-15", "2026-10-15", "2026-11-15"].map((d, i) =>
-  spend(`r${i}`, d, 150000, "rent"),
-);
+const rentStream = stream({
+  id: "s-rent",
+  merchant: "Landlord",
+  cadence: "monthly",
+  amountCents: -150000,
+  categoryId: "rent",
+  lastDate: "2026-11-15",
+  nextDate: "2026-12-15",
+});
+
+const withStreams = (...recurring: ReturnType<typeof stream>[]) =>
+  ledger({ transactions: [], recurring });
 
 const day = (days: ReturnType<typeof calendarMonth>, date: string) =>
   days.find((d) => d.date === date);
@@ -63,31 +72,55 @@ describe("calendarMonth", () => {
     });
   });
 
-  it("shows upcoming recurring streams on future days as unpaid", () => {
-    const days = calendarMonth(ledger({ transactions: rentSeries }), "2026-12", "2026-12-10");
+  it("shows stored recurring streams on future days as unpaid", () => {
+    const days = calendarMonth(withStreams(rentStream), "2026-12", "2026-12-10");
     expect(day(days, "2026-12-15")?.bills).toEqual([
-      { categoryId: "rent", name: "Shop", amountCents: 150000, paid: false },
+      { categoryId: "rent", name: "Landlord", amountCents: 150000, paid: false },
     ]);
     expect(day(days, "2026-12-14")?.bills).toEqual([]);
   });
 
+  it("repeats weekly streams through the month and skips past dates", () => {
+    const weekly = stream({
+      id: "w",
+      merchant: "Gym",
+      cadence: "weekly",
+      amountCents: -2000,
+      categoryId: "rent",
+      nextDate: "2026-12-03",
+    });
+    const days = calendarMonth(withStreams(weekly), "2026-12", "2026-12-10");
+    const due = days.filter((d) => d.bills.length > 0).map((d) => d.date);
+    expect(due).toEqual(["2026-12-17", "2026-12-24", "2026-12-31"]);
+  });
+
+  it("ignores inflow streams and streams without a next date", () => {
+    const paycheck = stream({ id: "p", amountCents: 250000, nextDate: "2026-12-20" });
+    const none = stream({ id: "n", amountCents: -500, nextDate: null });
+    const days = calendarMonth(withStreams(paycheck, none), "2026-12", "2026-12-10");
+    expect(days.flatMap((d) => d.bills)).toEqual([]);
+  });
+
   it("leaves days outside the month empty", () => {
-    const transactions = [spend("s", "2026-11-30", 5000), ...rentSeries];
-    const days = calendarMonth(ledger({ transactions }), "2026-12", "2026-12-10");
+    const days = calendarMonth(
+      ledger({ transactions: [spend("s", "2026-11-30", 5000)], recurring: [rentStream] }),
+      "2026-12",
+      "2026-12-10",
+    );
     expect(day(days, "2026-11-30")).toMatchObject({ flexCents: 0, shade: 0, bills: [] });
   });
 });
 
 describe("billsLeftCents", () => {
-  const snapshot = ledger({ transactions: rentSeries });
+  const snapshot = withStreams(rentStream);
 
   it("sums upcoming streams due after today in the month", () => {
     expect(billsLeftCents(snapshot, "2026-12", "2026-12-10")).toBe(150000);
   });
 
-  it("is zero once they are past or paid", () => {
+  it("is zero once they are past or absent", () => {
     expect(billsLeftCents(snapshot, "2026-12", "2026-12-15")).toBe(0);
-    expect(billsLeftCents(ledger({ transactions: [] }), "2026-12", "2026-12-10")).toBe(0);
+    expect(billsLeftCents(withStreams(), "2026-12", "2026-12-10")).toBe(0);
   });
 });
 

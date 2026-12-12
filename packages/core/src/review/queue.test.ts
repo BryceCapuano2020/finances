@@ -39,15 +39,29 @@ describe("reviewQueue", () => {
     ]);
   });
 
-  it("skips credits that auto-link or carry an explicit choice", () => {
+  it("skips credits that auto-link or already have a link", () => {
     const expense = tx({ id: "e", date: "2026-12-01", amountCents: -20000, categoryId: "dining" });
-    const credit = (id: string, over = {}) =>
-      tx({ id, date: "2026-12-03", amountCents: 1000, categoryId: "dining", ...over });
-    expect(ids(reviewQueue(snap([expense, credit("auto")])))).toEqual([]);
-    const lone = (over = {}) => snap([credit("c", over)]);
-    expect(ids(reviewQueue(lone({ paybackOf: null })))).toEqual([]);
-    expect(ids(reviewQueue(lone({ paybackOf: "e" })))).toEqual([]);
-    expect(ids(reviewQueue(lone()))).toEqual(["c"]);
+    const credit = tx({ id: "c", date: "2026-12-03", amountCents: 1000, categoryId: "dining" });
+    expect(ids(reviewQueue(snap([expense, credit])))).toEqual([]);
+    const lone = snap([credit]);
+    expect(ids(reviewQueue(lone))).toEqual(["c"]);
+    const confirmed = { id: "l", chargeId: "e", paybackId: "c", confirmed: true };
+    expect(ids(reviewQueue({ ...snap([expense, credit]), paybackLinks: [confirmed] }))).toEqual([]);
+    const folded = { ...lone, paybackLinks: [{ ...confirmed, chargeId: "gone" }] };
+    expect(ids(reviewQueue(folded))).toEqual([]);
+  });
+
+  it("lists unconfirmed links as payback items with the suggested link", () => {
+    const link = { id: "payback:e:c", chargeId: "e", paybackId: "c", confirmed: false };
+    const venmo = tx({ id: "c", date: "2026-12-03", amountCents: 2500, categoryId: null });
+    const expense = tx({ id: "e", date: "2026-12-01", amountCents: -20000, categoryId: "dining" });
+    const queue = reviewQueue({ ...snap([expense, venmo]), paybackLinks: [link] });
+    expect(queue.map((i) => [i.transaction.id, i.kind, i.link])).toEqual([["c", "payback", link]]);
+  });
+
+  it("ignores links whose payback row is missing", () => {
+    const link = { id: "l", chargeId: "e", paybackId: "ghost", confirmed: false };
+    expect(reviewQueue({ ...snap([]), paybackLinks: [link] })).toEqual([]);
   });
 
   it("only looks 60 days back and at expense categories", () => {
@@ -108,6 +122,18 @@ describe("paybackCandidates", () => {
       exp("pend", "2026-12-02", { pending: true }),
     ]);
     expect(paybackCandidates(list, credit).map((t) => t.id)).toEqual(["b", "a", "edge"]);
+  });
+
+  it("puts the suggested charge first", () => {
+    const list = snap([
+      credit,
+      exp("a", "2026-12-01"),
+      exp("b", "2026-12-08"),
+      exp("far", "2026-10-01"),
+    ]);
+    const link = { id: "l", chargeId: "far", paybackId: "c", confirmed: false };
+    const result = paybackCandidates({ ...list, paybackLinks: [link] }, credit);
+    expect(result.map((t) => t.id)).toEqual(["far", "b", "a"]);
   });
 
   it("is empty with nothing to repay", () => {

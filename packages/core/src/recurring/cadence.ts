@@ -1,5 +1,5 @@
 import { addDays, addMonths, daysBetween, monthEnd, monthOf } from "../dates.ts";
-import type { IsoDate } from "../domain.ts";
+import type { Cadence, IsoDate } from "../domain.ts";
 import { median } from "../insights/format.ts";
 
 export type DetectedCadence = "weekly" | "biweekly" | "monthly" | "annual";
@@ -31,10 +31,18 @@ const addCalendarMonths = (date: IsoDate, months: number): IsoDate => {
   return `${month}-${String(Math.min(Number(date.slice(8)), lastDay)).padStart(2, "0")}`;
 };
 
-export const nextOccurrence = (date: IsoDate, cadence: DetectedCadence): IsoDate => {
-  if (cadence === "weekly") return addDays(date, 7);
-  if (cadence === "biweekly") return addDays(date, 14);
-  return addCalendarMonths(date, cadence === "monthly" ? 1 : 12);
+const STEPS: Record<Cadence, { days?: number; months?: number }> = {
+  weekly: { days: 7 },
+  biweekly: { days: 14 },
+  semimonthly: { days: 15 },
+  monthly: { months: 1 },
+  quarterly: { months: 3 },
+  annual: { months: 12 },
+};
+
+export const nextOccurrence = (date: IsoDate, cadence: Cadence): IsoDate => {
+  const step = STEPS[cadence];
+  return step.days ? addDays(date, step.days) : addCalendarMonths(date, step.months ?? 1);
 };
 
 export const periodStart = (today: IsoDate, cadence: DetectedCadence): IsoDate => {
