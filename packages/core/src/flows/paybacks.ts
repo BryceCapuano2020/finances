@@ -44,7 +44,7 @@ export const suggestPaybacks = (snapshot: Snapshot): PaybackLink[] => {
   );
 
   const best = (payback: Transaction): PaybackLink | null => {
-    const options = charges
+    const fitting = charges
       .map((charge) => ({ charge, days: daysBetween(charge.date, payback.date) }))
       .filter(
         ({ charge, days }) =>
@@ -57,8 +57,11 @@ export const suggestPaybacks = (snapshot: Snapshot): PaybackLink[] => {
         score:
           fractionError(payback.amountCents, -option.charge.amountCents) +
           Math.abs(option.days) * DAY_WEIGHT,
-      }))
-      .sort((a, b) => a.score - b.score || compare(a.charge.id, b.charge.id));
+      }));
+    const sameCategory = fitting.filter(({ charge }) => charge.categoryId === payback.categoryId);
+    const options = (payback.categoryId && sameCategory.length ? sameCategory : fitting).sort(
+      (a, b) => a.score - b.score || compare(a.charge.id, b.charge.id),
+    );
     const top = options[0];
     if (top) returned.set(top.charge.id, (returned.get(top.charge.id) ?? 0) + payback.amountCents);
     return top

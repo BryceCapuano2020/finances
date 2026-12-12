@@ -1,11 +1,13 @@
 import { paybackTargets } from "../budget/paybacks.ts";
 import { expenseTransactions } from "../budget/spend.ts";
-import { addDays } from "../dates.ts";
+import { addDays, monthOf } from "../dates.ts";
 import type { PaybackLink, Snapshot, Transaction } from "../domain.ts";
+import { findTransferPairs } from "../flows/pairs.ts";
+import { bigRefunds } from "../flows/refunds.ts";
 
 export interface ReviewItem {
   transaction: Transaction;
-  kind: "review" | "payback";
+  kind: "review" | "payback" | "refund";
   link?: PaybackLink;
   suggestions: string[];
 }
@@ -69,16 +71,43 @@ const unlinkedCredits = (snapshot: Snapshot): Transaction[] => {
   );
 };
 
+const heldCredits = (snapshot: Snapshot): Transaction[] => {
+  const since = windowStart(snapshot);
+  const months = new Set(
+    snapshot.transactions.filter((t) => t.date >= since).map((t) => monthOf(t.date)),
+  );
+  const held = new Set([...months].flatMap((month) => bigRefunds(snapshot, month)));
+  const linked = new Set((snapshot.paybackLinks ?? []).map((l) => l.paybackId));
+  return snapshot.transactions.filter(
+    (t) => held.has(t.id) && t.date >= since && !linked.has(t.id),
+  );
+};
+
+const outOfScope = (snapshot: Snapshot): Set<string> => {
+  const incomeIds = new Set(
+    snapshot.categories.filter((c) => c.kind === "income").map((c) => c.id),
+  );
+  const skipped = new Set(findTransferPairs(snapshot).flatMap((p) => [p.outId, p.inId]));
+  for (const t of snapshot.transactions)
+    if (t.categoryId && incomeIds.has(t.categoryId)) skipped.add(t.id);
+  return skipped;
+};
+
 export const reviewQueue = (snapshot: Snapshot): ReviewItem[] => {
   const suggested = suggestedLinks(snapshot);
   const paybacks: Array<{ transaction: Transaction; link?: PaybackLink }> = [
     ...suggested,
     ...unlinkedCredits(snapshot).map((transaction) => ({ transaction })),
   ].sort((a, b) => newestFirst(a.transaction, b.transaction));
-  const taken = new Set(paybacks.map((p) => p.transaction.id));
+  const paid = new Set(paybacks.map((p) => p.transaction.id));
+  const refunds = heldCredits(snapshot)
+    .filter((t) => !paid.has(t.id) && t.countAsSpending === undefined)
+    .sort(newestFirst);
+  const taken = new Set([...paid, ...refunds.map((t) => t.id)]);
+  const skipped = outOfScope(snapshot);
   const popular = popularCategories(snapshot);
   const reviews = snapshot.transactions
-    .filter((t) => !t.reviewed && !t.pending && !taken.has(t.id))
+    .filter((t) => !t.reviewed && !t.pending && !taken.has(t.id) && !skipped.has(t.id))
     .sort(newestFirst);
   const item = (
     transaction: Transaction,
@@ -92,6 +121,7 @@ export const reviewQueue = (snapshot: Snapshot): ReviewItem[] => {
   });
   return [
     ...paybacks.map((p) => item(p.transaction, "payback", p.link)),
+    ...refunds.map((t) => item(t, "refund")),
     ...reviews.map((t) => item(t, "review")),
   ];
 };

@@ -169,4 +169,41 @@ describe("suggestPaybacks", () => {
     expect(two).toHaveLength(4);
     expect(two.filter((l) => l.chargeId === "c").length).toBeLessThanOrEqual(3);
   });
+  it("prefers a charge in the payback's category over a closer one in another", () => {
+    const categoriesWithFun = [...categories, category({ id: "fun" })];
+    const near = tx({
+      id: "near",
+      accountId: "chk",
+      date: "2026-12-05",
+      amountCents: -10000,
+      categoryId: "fun",
+    });
+    const result = suggestPaybacks(
+      snap(
+        [charge("same", "2026-12-01"), near, payback("p", "2026-12-06", { categoryId: "food" })],
+        {
+          categories: categoriesWithFun,
+        },
+      ),
+    );
+    expect(result.map((l) => l.chargeId)).toEqual(["same"]);
+  });
+
+  it("uses another category only when no charge in the payback's category fits", () => {
+    const categoriesWithFun = [...categories, category({ id: "fun" })];
+    const other = tx({
+      id: "other",
+      accountId: "chk",
+      date: "2026-12-05",
+      amountCents: -10000,
+      categoryId: "fun",
+    });
+    const tooSmall = charge("small", "2026-12-04", -2000);
+    const result = suggestPaybacks(
+      snap([tooSmall, other, payback("p", "2026-12-06", { categoryId: "food" })], {
+        categories: categoriesWithFun,
+      }),
+    );
+    expect(result.map((l) => l.chargeId)).toEqual(["other"]);
+  });
 });

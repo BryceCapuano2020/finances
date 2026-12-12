@@ -1,5 +1,5 @@
 import type { Category } from "@finances/core";
-import { Amount, Avatar, PaybackChip } from "./Card.tsx";
+import { Amount, Avatar, PaybackChip, RefundChip } from "./Card.tsx";
 import type { ReviewItem, ReviewTransaction } from "./contract.ts";
 
 const SHOWN = 4;
@@ -35,6 +35,8 @@ export const Next = ({
                 <span className="rv-name">{tx.merchant}</span>
                 {item.kind === "payback" ? (
                   <PaybackChip />
+                ) : item.kind === "refund" ? (
+                  <RefundChip />
                 ) : category ? (
                   <span className="muted small">{category.name}</span>
                 ) : null}
