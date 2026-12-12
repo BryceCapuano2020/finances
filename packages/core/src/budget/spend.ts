@@ -57,13 +57,31 @@ const flooredByDay = (rows: Transaction[]): Transaction[] => {
   return out;
 };
 
+const PERSON_TRANSFER = /^TRANSFER_(IN|OUT)_/;
+const ACCOUNT_TRANSFER = /_ACCOUNT_TRANSFER$/;
+
+const isPersonTransfer = (t: Transaction): boolean =>
+  PERSON_TRANSFER.test(t.providerCategory ?? "") &&
+  !ACCOUNT_TRANSFER.test(t.providerCategory ?? "");
+
+export const flexOnly = (snapshot: Snapshot, transactions: Transaction[]): Transaction[] => {
+  const fixed = new Set(
+    snapshot.categories
+      .filter((c) => c.variability === "fixed" || c.variability === "non_monthly")
+      .map((c) => c.id),
+  );
+  return transactions.filter((t) => !fixed.has(t.categoryId ?? ""));
+};
+
 export const countedIn = (
   snapshot: Snapshot,
   expenses: Transaction[],
   month: IsoMonth,
 ): Transaction[] => {
   const held = new Set(bigRefunds(snapshot, month));
-  const rows = inMonth(expenses, month).filter((t) => t.countAsSpending !== false);
+  const rows = inMonth(expenses, month).filter(
+    (t) => t.countAsSpending !== false && !isPersonTransfer(t),
+  );
   const floored = new Set(rows.filter((t) => held.has(t.id)).map((t) => t.categoryId));
   const byCategory = [...floored].flatMap((id) =>
     flooredByDay(rows.filter((t) => t.categoryId === id)),

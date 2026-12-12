@@ -33,7 +33,7 @@ describe("a big refund floors its category at zero", () => {
       row("refund", "2026-12-02", 500000),
       row("o2", "2026-12-03", -10000),
     ]);
-    expect(spendingPace(s, "2026-12-03").current).toEqual([0, 30000, 0, 0]);
+    expect(spendingPace(s, "2026-12-03").current).toEqual([0, 30000, 30000, 30000]);
   });
 
   it("uses a plain net when the refund is marked as spending", () => {
