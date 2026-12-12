@@ -112,3 +112,14 @@ export const parseDecision = (body: unknown) =>
     { decision: oneOf("confirmed", "rejected") },
     ["decision"],
   )?.decision ?? null;
+
+export const parsePaybackLink = (body: unknown) => {
+  const link = parseFields<{ chargeId: string; paybackId: string }>(
+    body,
+    { chargeId: isName, paybackId: isName },
+    ["chargeId", "paybackId"],
+  );
+  return link?.chargeId && link.paybackId && link.chargeId !== link.paybackId
+    ? { chargeId: link.chargeId, paybackId: link.paybackId }
+    : null;
+};

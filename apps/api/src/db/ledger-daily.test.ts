@@ -154,6 +154,51 @@ describe("dismissed suggestions", () => {
   });
 });
 
+describe("manual payback links", () => {
+  it("creates a confirmed link and replaces any link for that payback", async () => {
+    const ledger = await setup();
+    await ledger.replacePaybackSuggestions([
+      { id: "k1", chargeId: "t1", paybackId: "t3", confirmed: false },
+    ]);
+    const link = await ledger.createPaybackLink("t2", "t3");
+    expect(link).toEqual({ id: "manual:id1", chargeId: "t2", paybackId: "t3", confirmed: true });
+    expect((await snapshot(ledger)).paybackLinks).toEqual([link]);
+    expect(await ledger.createPaybackLink("t1", "t3")).toMatchObject({ chargeId: "t1" });
+    expect((await snapshot(ledger)).paybackLinks).toHaveLength(1);
+  });
+
+  it("brings a dismissed payback back when the user links it", async () => {
+    const ledger = await setup();
+    await ledger.replacePaybackSuggestions([
+      { id: "k1", chargeId: "t1", paybackId: "t3", confirmed: false },
+    ]);
+    await ledger.deletePaybackLink("k1");
+    await ledger.createPaybackLink("t2", "t3");
+    expect(ids((await snapshot(ledger)).paybackLinks ?? [])).toHaveLength(1);
+  });
+
+  it("looks up a category kind", async () => {
+    const ledger = await setup();
+    expect(await ledger.categoryKind("c1")).toBe("expense");
+    expect(await ledger.categoryKind("nope")).toBeNull();
+  });
+});
+
+describe("dismissed paybacks", () => {
+  it("does not suggest a dismissed payback again, even against another charge", async () => {
+    const ledger = await setup();
+    await ledger.replacePaybackSuggestions([
+      { id: "k1", chargeId: "t1", paybackId: "t3", confirmed: false },
+    ]);
+    await ledger.deletePaybackLink("k1");
+    await ledger.replacePaybackSuggestions([
+      { id: "k2", chargeId: "t2", paybackId: "t3", confirmed: false },
+      { id: "k3", chargeId: "t2", paybackId: "t1", confirmed: false },
+    ]);
+    expect(ids((await snapshot(ledger)).paybackLinks ?? [])).toEqual(["k3"]);
+  });
+});
+
 describe("payback links", () => {
   it("replaces only unconfirmed suggestions and confirms one", async () => {
     const ledger = await setup();

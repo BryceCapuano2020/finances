@@ -4,6 +4,7 @@ import { parseMonth } from "./ledger-input.ts";
 import {
   parseBudgetSettings,
   parseNewSavedFilter,
+  parsePaybackLink,
   parseSavedFilterPatch,
   parseTagIds,
   parseTagName,
@@ -26,6 +27,25 @@ export const ledgerDailyRoutes = (store: () => OverridableLedger) => {
   app.delete("/transfer-pairs/:id", async (c) =>
     removed(await store().deleteTransferPair(c.req.param("id")), "transfer pair"),
   );
+
+  app.post("/payback-links", async (c) => {
+    const ids = parsePaybackLink(await readBody(c));
+    if (!ids) return badRequest("body needs two different transaction ids, chargeId and paybackId");
+    const ledger = store();
+    const [charge, payback] = await Promise.all([
+      ledger.transactionById(ids.chargeId),
+      ledger.transactionById(ids.paybackId),
+    ]);
+    if (!charge || !payback) return notFound("transaction");
+    const kind = charge.categoryId ? await ledger.categoryKind(charge.categoryId) : null;
+    if (charge.amountCents >= 0 || kind !== "expense") {
+      return badRequest("chargeId must be an expense in an expense category");
+    }
+    if (payback.amountCents <= 0) return badRequest("paybackId must be a credit");
+    return Response.json(await ledger.createPaybackLink(ids.chargeId, ids.paybackId), {
+      status: 201,
+    });
+  });
 
   app.post("/payback-links/:id/confirm", async (c) =>
     found(await store().confirmPaybackLink(c.req.param("id")), "payback link"),

@@ -67,6 +67,48 @@ describe("payback links", () => {
   });
 });
 
+describe("POST /payback-links", () => {
+  const seed = async () => {
+    const ctx = await setup();
+    await ctx.store.upsertCategories([makeCategory({ id: "inc", name: "Pay", kind: "income" })]);
+    await ctx.store.upsertTransactions([
+      makeTransaction({ id: "credit", amountCents: 2_000, categoryId: null }),
+      makeTransaction({ id: "salary", amountCents: -100, categoryId: "inc" }),
+      makeTransaction({ id: "uncat", amountCents: -100, categoryId: null }),
+    ]);
+    return ctx;
+  };
+
+  it("creates a confirmed link and replaces the payback's earlier link", async () => {
+    const { store, send } = await seed();
+    await store.replacePaybackSuggestions([
+      { id: "k1", chargeId: "t2", paybackId: "credit", confirmed: false },
+    ]);
+    const res = await send("POST", "/payback-links", { chargeId: "t1", paybackId: "credit" });
+    expect(res).toEqual({
+      status: 201,
+      body: { id: "manual:id1", chargeId: "t1", paybackId: "credit", confirmed: true },
+    });
+    expect(((await store.snapshot("2026-01-01", "2026-12-31")).paybackLinks ?? []).length).toBe(1);
+  });
+
+  it.each([
+    [{ chargeId: "t1" }, 400],
+    [{ chargeId: "t1", paybackId: "t1" }, 400],
+    [{ chargeId: "t1", paybackId: 5 }, 400],
+    [{ chargeId: "credit", paybackId: "credit" }, 400],
+    [{ chargeId: "credit", paybackId: "t1" }, 400],
+    [{ chargeId: "t1", paybackId: "t2" }, 400],
+    [{ chargeId: "salary", paybackId: "credit" }, 400],
+    [{ chargeId: "uncat", paybackId: "credit" }, 400],
+    [{ chargeId: "ghost", paybackId: "credit" }, 404],
+    [{ chargeId: "t1", paybackId: "ghost" }, 404],
+  ])("answers %j with %i", async (body, status) => {
+    const { send } = await seed();
+    expect(await statusOf(send("POST", "/payback-links", body))).toBe(status);
+  });
+});
+
 describe("tags", () => {
   it("creates, lists, renames, deletes", async () => {
     const { send } = await setup();
