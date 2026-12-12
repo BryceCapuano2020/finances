@@ -1,5 +1,5 @@
 import type { Transaction } from "@finances/core";
-import { ROUTE_LABELS } from "./hashRoute.ts";
+import { ROUTE_LABELS, transactionHref } from "./hashRoute.ts";
 
 export interface PaletteItem {
   kind: "page" | "action" | "merchant" | "transaction";
@@ -58,7 +58,7 @@ export const paletteResults = (query: string, transactions: Transaction[]): Pale
         kind: "transaction",
         label: t.merchant,
         hint: t.date,
-        href: `#/transactions?tx=${encodeURIComponent(t.id)}`,
+        href: transactionHref(t.id),
       }),
     );
   return [

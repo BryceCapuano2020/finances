@@ -167,3 +167,16 @@ test("a failed logo falls back to initials or the category icon", async ({ page 
   await expect(row.locator("img.logo")).toHaveCount(0);
   await expect(row.locator(".logo-initials svg")).toHaveCount(1);
 });
+
+for (const width of [1440, 375]) {
+  test(`a day list row opens its transaction at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openDemo(page, "/");
+    await page.locator(".cal-day:has(.cal-amt:not(.muted))").first().click();
+    const row = page.locator('section[aria-label="Selected day"] li a').first();
+    const merchant = (await row.innerText()).split("\n")[0]?.trim() ?? "";
+    await row.click();
+    await expect(page).toHaveURL(/#\/transactions\?tx=/);
+    await expect(page.locator(".drawer h2")).toHaveText(merchant);
+  });
+}
