@@ -6,7 +6,7 @@ const days = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / DAY;
 
 const geometry = (page: Page) =>
   page.evaluate(() => {
-    const svg = document.querySelector<SVGSVGElement>(".hchart svg");
+    const svg = document.querySelector<SVGSVGElement>('[aria-label="Net worth"] .hchart svg');
     if (!svg) throw new Error("no chart");
     const grid = svg.querySelector<SVGLineElement>(".hchart-grid");
     const rect = svg.getBoundingClientRect();
@@ -22,7 +22,8 @@ const geometry = (page: Page) =>
 
 const verticesOf = (page: Page) =>
   page.evaluate(() => {
-    const d = document.querySelector(".hchart-line")?.getAttribute("d") ?? "";
+    const d =
+      document.querySelector('[aria-label="Net worth"] .hchart-line')?.getAttribute("d") ?? "";
     return [...d.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
   });
 
@@ -33,19 +34,24 @@ for (const route of ["/", "/accounts"]) {
     test("hover snaps to the nearest date and the dot sits on the line", async ({ page }) => {
       const g = await geometry(page);
       const span = days(g.from, g.to);
-      const box = (await page.locator(".hchart svg").boundingBox())!;
+      await page.locator('[aria-label="Net worth"] .hchart svg').scrollIntoViewIfNeeded();
+      const box = (await page.locator('[aria-label="Net worth"] .hchart svg').boundingBox())!;
       for (const f of [0.05, 0.25, 0.5, 0.75, 0.95]) {
         const x = g.left + ((72 + f * g.plotWidth) / 900) * g.width;
         await page.mouse.move(x, box.y + 60);
-        const tip = page.locator(".hchart-tip");
+        const tip = page.locator('[aria-label="Net worth"] .hchart-tip');
         await expect(tip).toBeVisible();
         const date = (await tip.getAttribute("data-date"))!;
         const expected = Math.round(f * span);
         expect(Math.abs(days(g.from, date) - expected)).toBeLessThanOrEqual(1);
 
         const gap = await page.evaluate(() => {
-          const dot = document.querySelector<SVGCircleElement>(".hchart-dot");
-          const line = document.querySelector<SVGPathElement>(".hchart-line");
+          const dot = document.querySelector<SVGCircleElement>(
+            '[aria-label="Net worth"] .hchart-dot',
+          );
+          const line = document.querySelector<SVGPathElement>(
+            '[aria-label="Net worth"] .hchart-line',
+          );
           if (!dot || !line) throw new Error("missing");
           const ctm = line.getScreenCTM();
           const c = dot.getBoundingClientRect();
@@ -68,7 +74,7 @@ for (const route of ["/", "/accounts"]) {
     test("axis ticks are in date order and sit at their dates", async ({ page }) => {
       const g = await geometry(page);
       const span = days(g.from, g.to);
-      const ticks = await page.$$eval(".hchart text[data-date]", (els) =>
+      const ticks = await page.$$eval('[aria-label="Net worth"] .hchart text[data-date]', (els) =>
         els.map((e) => ({
           date: e.getAttribute("data-date") ?? "",
           x: Number(e.getAttribute("x")),
@@ -84,7 +90,10 @@ for (const route of ["/", "/accounts"]) {
     test("every range changes the domain and ALL starts at the first point", async ({ page }) => {
       const froms: string[] = [];
       for (const name of ["1M", "3M", "6M", "YTD", "1Y", "ALL"]) {
-        await page.getByRole("button", { name, exact: true }).click();
+        await page
+          .locator('[aria-label="Net worth"]')
+          .getByRole("button", { name, exact: true })
+          .click();
         froms.push((await geometry(page)).from);
       }
       expect(new Set(froms).size).toBe(froms.length);

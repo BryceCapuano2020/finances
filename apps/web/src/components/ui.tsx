@@ -32,7 +32,7 @@ export const Tile = ({
 }: {
   label: string;
   value: string;
-  sub?: string;
+  sub?: string | undefined;
   tone?: "pos" | "neg" | "muted";
   bar?: { pct: number; tone: Tone };
 }) => (
@@ -44,7 +44,7 @@ export const Tile = ({
   </div>
 );
 
-export const Bar = ({ pct, tone }: { pct: number; tone: Tone }) => (
+export const Bar = ({ pct, tone }: { pct: number; tone: Tone | "plain" }) => (
   <div className="bar" role="presentation">
     <div
       className={`fill ${tone}`}
@@ -65,7 +65,9 @@ export const Figures = ({ figures }: { figures: Figure[] }) => (
 );
 
 export const Scroll = ({ children }: { children: ReactNode }) => (
-  <div className="scroll">{children}</div>
+  <div className="scroll" data-scroll-x>
+    {children}
+  </div>
 );
 
 export const Segmented = <T extends string>({

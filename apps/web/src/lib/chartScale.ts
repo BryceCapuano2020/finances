@@ -36,8 +36,15 @@ const vertex = (p: SeriesPoint, i: number, s: Scale): string =>
 export const linePath = (series: SeriesPoint[], s: Scale): string =>
   series.map((p, i) => vertex(p, i, s)).join(" ");
 
-export const areaPath = (series: SeriesPoint[], s: Scale): string =>
-  `${linePath(series, s)} L${s.width} ${s.height} L0 ${s.height} Z`;
+const edge = (x: number): string => (Number.isInteger(x) ? String(x) : x.toFixed(2));
+
+export const areaPath = (series: SeriesPoint[], s: Scale): string => {
+  const first = series[0];
+  const last = series.at(-1);
+  const right = last ? s.x(last.date) : s.width;
+  const left = first ? s.x(first.date) : 0;
+  return `${linePath(series, s)} L${edge(right)} ${s.height} L${edge(left)} ${s.height} Z`;
+};
 
 export const timeTicks = (
   series: SeriesPoint[],

@@ -5,6 +5,7 @@ import { Card, PageHead, Scroll } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { sourceLabel } from "../lib/labels.ts";
 import { currentNetWorth, netWorth } from "../lib/networth.ts";
+import { InvestmentSection } from "./investments/InvestmentSection.tsx";
 
 const TYPES: { type: AccountType; label: string }[] = [
   { type: "cash", label: "Cash" },
@@ -24,6 +25,7 @@ export const Accounts = () => {
         </span>
       </PageHead>
       <NetWorthChart />
+      <InvestmentSection full />
       {TYPES.map(({ type, label }) => {
         const list = snapshot.accounts.filter((a) => a.type === type);
         if (list.length === 0) return null;

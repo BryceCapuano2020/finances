@@ -1,4 +1,13 @@
-import type { Category, Goal, IsoMonth, Rule, Snapshot } from "@finances/core";
+import {
+  addMonths,
+  type BudgetLine,
+  type BudgetSettings,
+  type Category,
+  type Goal,
+  type IsoMonth,
+  type Rule,
+  type Snapshot,
+} from "@finances/core";
 
 const upsert = <T extends { id: string }>(list: T[], item: T): T[] =>
   list.some((x) => x.id === item.id)
@@ -53,3 +62,17 @@ export const moveRule = (s: Snapshot, id: string, direction: -1 | 1): Snapshot =
   if (moved) rules.splice(to, 0, moved);
   return { ...s, rules };
 };
+
+export const setMonthLines = (s: Snapshot, month: IsoMonth, lines: BudgetLine[]): Snapshot => ({
+  ...s,
+  budget: [...s.budget.filter((l) => l.month !== month), ...lines],
+});
+
+export const setBudgetSettings = (s: Snapshot, budgetSettings: BudgetSettings): Snapshot => ({
+  ...s,
+  budgetSettings,
+});
+
+export const needsMonthCopy = (s: Snapshot, month: IsoMonth): boolean =>
+  !s.budget.some((l) => l.month === month) &&
+  s.budget.some((l) => l.month === addMonths(month, -1));

@@ -3,12 +3,14 @@ import { openDemo } from "./helpers.ts";
 
 const toggle = (page: Page) =>
   page.getByRole("switch", { name: /Include accounts before they connected/ });
-const line = (page: Page) => page.locator(".hchart-line").getAttribute("d");
+const line = (page: Page) =>
+  page.locator('[aria-label="Net worth"] .hchart-line').getAttribute("d");
 
 const chartEnd = async (page: Page): Promise<string> => {
-  const box = (await page.locator(".hchart svg").boundingBox())!;
+  await page.locator('[aria-label="Net worth"] .hchart svg').scrollIntoViewIfNeeded();
+  const box = (await page.locator('[aria-label="Net worth"] .hchart svg').boundingBox())!;
   await page.mouse.move(box.x + box.width * (892 / 900), box.y + 60);
-  const text = await page.locator(".hchart-tip strong").innerText();
+  const text = await page.locator('[aria-label="Net worth"] .hchart-tip strong').innerText();
   await page.mouse.move(0, 0);
   return text;
 };
@@ -20,7 +22,10 @@ for (const route of ["/", "/accounts"]) {
   test.describe(`backfill toggle on ${route}`, () => {
     test("is on by default and changes the series", async ({ page }) => {
       await openDemo(page, route);
-      await page.getByRole("button", { name: "ALL", exact: true }).click();
+      await page
+        .locator('[aria-label="Net worth"]')
+        .getByRole("button", { name: "ALL", exact: true })
+        .click();
       await expect(toggle(page)).toBeChecked();
       const withBackfill = await line(page);
       await toggle(page).setChecked(false, { force: true });

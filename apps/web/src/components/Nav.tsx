@@ -27,7 +27,7 @@ export const Nav = ({ route }: { route: string }) => {
     return null;
   };
   return (
-    <nav className="nav" aria-label="Main">
+    <nav className="nav" aria-label="Main" data-scroll-x>
       <div className="brand">Finances</div>
       {ROUTES.map((r) => {
         const b = badge(r.path);
