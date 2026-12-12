@@ -4,7 +4,7 @@ export const heroChip = (
   deltaCents: number,
   usualCents?: number,
 ): { arrow: "down" | "up"; amount: string; tone: "pos" | "neg" | "neutral" } | null =>
-  deltaCents === 0
+  Math.round(Math.abs(deltaCents) / 100) === 0
     ? null
     : {
         arrow: deltaCents < 0 ? "down" : "up",

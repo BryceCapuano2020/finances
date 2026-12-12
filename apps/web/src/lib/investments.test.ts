@@ -1,17 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  type Availability,
   hasHistory,
   INVESTMENT_RANGES,
   investmentFrom,
-  investmentNotes,
   percentLabel,
   returnLabel,
   returnMeasurable,
   toSeries,
 } from "./investments.ts";
-
-const all: Availability = { balances: true, flows: true, prices: true };
 
 describe("investmentFrom", () => {
   it("steps back by range and caps ALL at the API limit", () => {
@@ -36,23 +32,6 @@ describe("percentLabel", () => {
     expect(percentLabel(0.0843)).toBe("+8.4%");
     expect(percentLabel(-0.021)).toBe("-2.1%");
     expect(percentLabel(null)).toBe("-");
-  });
-});
-
-describe("investmentNotes", () => {
-  it("is quiet when everything is available", () => {
-    expect(investmentNotes(all)).toEqual([]);
-  });
-  it("explains what is missing in plain words", () => {
-    expect(investmentNotes({ ...all, prices: false })).toEqual([
-      "Benchmark appears after the first price sync",
-    ]);
-    expect(investmentNotes({ ...all, flows: false })).toEqual([
-      "Contributions appear after the first investment transaction sync",
-    ]);
-    expect(investmentNotes({ balances: false, flows: false, prices: false })).toEqual([
-      "Portfolio value appears after the first balance sync",
-    ]);
   });
 });
 

@@ -81,24 +81,22 @@ test.describe("investments", () => {
     expect(new Set(froms).size).toBe(3);
   });
 
-  test("says quietly when the benchmark has no prices yet", async ({ page }) => {
+  test("drops the benchmark line when there are no prices yet", async ({ page }) => {
     await page.goto("/?demo&investments=no-prices#/wealth");
     const s = section(page);
-    await expect(s).toContainText("Benchmark appears after the first price sync");
     await expect(s.locator(".hchart-reference")).toHaveCount(0);
     await expect(s).toContainText("SPY return", { ignoreCase: true });
   });
 });
 
-test("a single balance date shows dashes and no chart", async ({ page }) => {
+test("a single balance date hides the chart and the return tiles", async ({ page }) => {
   await page.goto("/?demo&investments=single-point#/wealth");
   const s = page.locator('section[aria-label="Investment performance"]');
   await expect(s).toContainText("Portfolio value", { ignoreCase: true });
-  const returns = s
-    .locator(".tile")
-    .filter({ hasText: /return/i })
-    .locator(".value");
-  await expect(returns).toHaveText(["-", "-"]);
-  await expect(s.locator(".hchart-line")).toHaveCount(0);
-  await expect(s).toContainText("Contributions appear after the first investment transaction sync");
+  await expect(s).toContainText("Net contributions", { ignoreCase: true });
+  await expect(s).not.toContainText("Return", { ignoreCase: true });
+  await expect(s).not.toContainText("SPY", { ignoreCase: true });
+  await expect(s.locator("svg")).toHaveCount(0);
+  await expect(s.locator(".legend")).toHaveCount(0);
+  await expect(s.locator("p")).toHaveCount(0);
 });

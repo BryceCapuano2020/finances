@@ -8,7 +8,6 @@ import {
   hasHistory,
   INVESTMENT_RANGES,
   type InvestmentRange,
-  investmentNotes,
   percentLabel,
   returnLabel,
   returnMeasurable,
@@ -18,7 +17,6 @@ import {
 export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
   const [range, setRange] = useState<InvestmentRange>("1Y");
   const { data, error } = useInvestments(range);
-  const notes = data ? investmentNotes(data.availability) : [];
   const portfolio = toSeries(data?.series);
   const benchmark = toSeries(data?.benchmark?.series);
   const value = data?.portfolioValueCents;
@@ -42,24 +40,28 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
       {error ? <p className="neg small">{error}</p> : null}
       <div className="tiles">
         <Stat label="Portfolio value" value={value === undefined ? "-" : formatDollars(value)} />
-        <Stat
-          label="Return"
-          value={returnLabel(data?.twr?.total, measurable)}
-          sub={
-            measurable && data?.twr?.annualized != null
-              ? `${percentLabel(data.twr.annualized)} a year`
-              : undefined
-          }
-        />
-        <Stat
-          label="SPY return"
-          value={returnLabel(data?.benchmark?.twr.total, measurable)}
-          sub={
-            measurable && data?.benchmark?.twr.annualized != null
-              ? `${percentLabel(data.benchmark.twr.annualized)} a year`
-              : undefined
-          }
-        />
+        {history ? (
+          <>
+            <Stat
+              label="Return"
+              value={returnLabel(data?.twr?.total, measurable)}
+              sub={
+                measurable && data?.twr?.annualized != null
+                  ? `${percentLabel(data.twr.annualized)} a year`
+                  : undefined
+              }
+            />
+            <Stat
+              label="SPY return"
+              value={returnLabel(data?.benchmark?.twr.total, measurable)}
+              sub={
+                measurable && data?.benchmark?.twr.annualized != null
+                  ? `${percentLabel(data.benchmark.twr.annualized)} a year`
+                  : undefined
+              }
+            />
+          </>
+        ) : null}
         <Stat label="Net contributions" value={c ? signed(c.netCents) : "-"} />
       </div>
       {history ? (
@@ -79,11 +81,6 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
           </div>
         </>
       ) : null}
-      {notes.map((n) => (
-        <p key={n} className="muted small">
-          {n}
-        </p>
-      ))}
     </section>
   );
 };

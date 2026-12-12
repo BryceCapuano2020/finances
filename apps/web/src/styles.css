@@ -2090,6 +2090,9 @@ h1:focus {
   gap: var(--s4);
   min-height: 44px;
 }
+.breakdown a.name:not(#hit) {
+  justify-content: flex-start;
+}
 .breakdown .bar-track {
   display: block;
   height: 4px;
@@ -2310,10 +2313,8 @@ h1:focus {
     height: 44px;
   }
   .breakdown li {
-    grid-template-columns: 28px minmax(0, 1fr) auto;
-  }
-  .breakdown .bar-track {
-    display: none;
+    grid-template-columns: 28px minmax(72px, 120px) minmax(0, 1fr) auto;
+    gap: var(--s3);
   }
   .cal-day {
     min-height: 56px;
