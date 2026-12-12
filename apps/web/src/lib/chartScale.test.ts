@@ -35,8 +35,14 @@ describe("zero based scales for flow charts", () => {
     const flow = makeScale(series, size, { zero: true });
     expect(flow.domain[0]).toBe(0);
     expect(flow.domain[1]).toBeGreaterThanOrEqual(1500);
+    expect(flow.domain[1]).toBe(1500);
+    const ticks = gridlines(flow, 3).map((l) => l.cents);
+    expect(ticks).toContain(0);
+    expect(ticks).toContain(flow.domain[1]);
+    expect(ticks.length).toBeGreaterThanOrEqual(3);
+    expect(ticks.length).toBeLessThanOrEqual(5);
     expect(flow.y(0)).toBe(200);
-    expect(flow.y(1500)).toBeGreaterThan(0);
+    expect(flow.y(1500)).toBeGreaterThanOrEqual(0);
   });
 });
 

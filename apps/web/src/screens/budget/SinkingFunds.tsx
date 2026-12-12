@@ -80,7 +80,7 @@ export const SinkingFunds = ({
                   />
                 </td>
                 <td className="num r saved">{formatDollars(plan?.savedCents ?? 0)}</td>
-                <td className="num r aside">{formatDollars(plan?.monthlySetAsideCents ?? 0)}</td>
+                <td className="num r setaside">{formatDollars(plan?.monthlySetAsideCents ?? 0)}</td>
                 <td className="r remove">
                   <button
                     type="button"

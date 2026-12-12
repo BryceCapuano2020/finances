@@ -32,7 +32,9 @@ test("sinking funds show a readable due date aligned with the row", async ({ pag
   };
   const target = await center(".target .cell-input");
   const saved = await center("td.saved");
+  const setAside = await center("td.setaside");
   expect(Math.abs(target - saved)).toBeLessThanOrEqual(4);
+  expect(Math.abs(target - setAside)).toBeLessThanOrEqual(2);
 });
 
 test.describe("investments chart", () => {
@@ -70,4 +72,24 @@ test("both pace lines start at $0 on the baseline", async ({ page }) => {
   expect(line[0]?.[1]).toBe(bottom);
   expect(ref[0]?.[1]).toBe(bottom);
   await expect(s.locator("svg text").filter({ hasText: "$0" })).toHaveCount(1);
+});
+
+test("the pace chart axis runs from $0 to a round top that covers the usual line", async ({
+  page,
+}) => {
+  await openDemo(page, "/");
+  const s = page.locator('section[aria-label="Spending pace"]');
+  const labels = await s
+    .locator("svg text.hchart-text")
+    .evaluateAll((els) =>
+      els.filter((e) => !e.getAttribute("data-date")).map((e) => e.textContent ?? ""),
+    );
+  expect(labels.length).toBeGreaterThanOrEqual(3);
+  expect(labels.length).toBeLessThanOrEqual(5);
+  expect(labels).toContain("$0");
+  const top = (await s.locator(".hchart-reference").getAttribute("d")) ?? "";
+  const ys = [...top.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((m) => Number(m[2]));
+  expect(Math.min(...ys)).toBeGreaterThanOrEqual(0);
+  const firstGridY = Number(await s.locator(".hchart-grid").first().getAttribute("y1"));
+  expect(firstGridY).toBeLessThanOrEqual(Math.min(...ys) + 1);
 });

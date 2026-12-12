@@ -12,7 +12,7 @@ export interface Scale {
   y: (cents: number) => number;
 }
 
-const ZERO_HEADROOM = 1.05;
+const ZERO_TICKS = 3;
 
 export const makeScale = (
   series: SeriesPoint[],
@@ -24,7 +24,7 @@ export const makeScale = (
   const span = first ? daysBetween(first, last) : 0;
   const values = series.map((p) => p.cents);
   const [lo, hi] = options.zero
-    ? [0, Math.max(...values, 1) * ZERO_HEADROOM]
+    ? [0, niceTicks(Math.max(...values, 1), ZERO_TICKS).at(-1) ?? 1]
     : paddedExtent(values);
   return {
     ...size,
