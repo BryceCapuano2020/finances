@@ -1,16 +1,9 @@
 import type { PaybackLink, Transaction, TransferPair } from "@finances/core";
-import { shortDate } from "./dates.ts";
 
 export interface NetCost {
   grossCents: number;
   paybackCents: number;
   netCents: number;
-}
-
-export interface Suggestion {
-  link: PaybackLink;
-  rowId: string;
-  label: string;
 }
 
 export const paybackNet = (
@@ -24,25 +17,6 @@ export const paybackNet = (
   const grossCents = Math.abs(charge.amountCents);
   return { grossCents, paybackCents, netCents: grossCents - paybackCents };
 };
-
-export const suggestions = (links: PaybackLink[], byId: Map<string, Transaction>): Suggestion[] =>
-  links.flatMap((link) => {
-    const charge = byId.get(link.chargeId);
-    const payback = byId.get(link.paybackId);
-    if (link.confirmed || !charge || !payback) return [];
-    return [
-      {
-        link,
-        rowId: payback.id,
-        label: `Payback for ${charge.merchant} ${shortDate(charge.date)}`,
-      },
-      {
-        link,
-        rowId: charge.id,
-        label: `Payback from ${payback.merchant} ${shortDate(payback.date)}`,
-      },
-    ];
-  });
 
 export const transferIds = (pairs: TransferPair[] | undefined): Set<string> =>
   new Set((pairs ?? []).flatMap((p) => [p.outId, p.inId]));

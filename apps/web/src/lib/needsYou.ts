@@ -18,13 +18,11 @@ export const needsYou = ({
   unreviewed,
   brokenBanks,
   dueSoon,
-  paybacks = 0,
   insights = 0,
 }: {
   unreviewed: number;
   brokenBanks: string[];
   dueSoon: Upcoming[];
-  paybacks?: number;
   insights?: number;
 }): NeedItem[] => {
   const items: NeedItem[] = [];
@@ -35,17 +33,6 @@ export const needsYou = ({
       count: unreviewed,
       short: `${unreviewed} to review`,
       row: "To review",
-      href: "#/review",
-    });
-  }
-  if (paybacks > 0) {
-    const label = `${paybacks} ${plural(paybacks, "payback", "paybacks")} to link`;
-    items.push({
-      key: "paybacks",
-      label,
-      count: paybacks,
-      short: label,
-      row: "Paybacks to link",
       href: "#/review",
     });
   }

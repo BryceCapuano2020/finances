@@ -10,7 +10,6 @@ import {
   runDetectors,
   type Snapshot,
   type Source,
-  suggestPaybacks,
   type Transaction,
   toRecurringStream,
 } from "@finances/core";
@@ -79,6 +78,6 @@ export const runSync = async (
   );
   const transferPairs = findTransferPairs(current);
   await store.replaceAutoTransferPairs(transferPairs.filter((p) => !p.confirmed));
-  await store.replacePaybackSuggestions(suggestPaybacks({ ...current, transferPairs }));
+  await store.replacePaybackSuggestions([]);
   await store.saveInsights(runDetectors({ ...current, transferPairs }));
 };

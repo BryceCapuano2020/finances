@@ -86,44 +86,6 @@ describe("reviewQueue", () => {
     expect(ids(reviewQueue(folded))).toEqual([]);
   });
 
-  it("lists unconfirmed links as payback items with the suggested link", () => {
-    const link = { id: "payback:e:c", chargeId: "e", paybackId: "c", confirmed: false };
-    const venmo = tx({
-      id: "c",
-      date: "2026-12-03",
-      amountCents: 2500,
-      categoryId: null,
-      reviewed: false,
-    });
-    const expense = tx({ id: "e", date: "2026-12-01", amountCents: -20000, categoryId: "dining" });
-    const queue = reviewQueue({ ...snap([expense, venmo]), paybackLinks: [link] });
-    expect(queue.map((i) => [i.transaction.id, i.kind, i.link])).toEqual([["c", "payback", link]]);
-  });
-
-  it("leaves out suggested links for paybacks already reviewed", () => {
-    const link = { id: "l", chargeId: "e", paybackId: "c", confirmed: false };
-    const expense = tx({ id: "e", date: "2026-12-01", amountCents: -20000, categoryId: "dining" });
-    const venmo = tx({ id: "c", date: "2026-12-03", amountCents: 2500, reviewed: true });
-    expect(reviewQueue({ ...snap([expense, venmo]), paybackLinks: [link] })).toEqual([]);
-  });
-
-  it("leaves out suggested links for credits older than 60 days", () => {
-    const link = { id: "l", chargeId: "e", paybackId: "c", confirmed: false };
-    const expense = tx({ id: "e", date: "2026-10-01", amountCents: -20000, categoryId: "dining" });
-    const venmo = tx({
-      id: "c",
-      date: "2026-10-03",
-      amountCents: 2500,
-      categoryId: null,
-    });
-    expect(reviewQueue({ ...snap([expense, venmo]), paybackLinks: [link] })).toEqual([]);
-  });
-
-  it("ignores links whose payback row is missing", () => {
-    const link = { id: "l", chargeId: "e", paybackId: "ghost", confirmed: false };
-    expect(reviewQueue({ ...snap([]), paybackLinks: [link] })).toEqual([]);
-  });
-
   it("only looks 60 days back and at expense categories", () => {
     const old = tx({ id: "old", date: "2026-10-15", amountCents: 500, categoryId: "dining" });
     const edge = tx({ id: "edge", date: "2026-10-16", amountCents: 500, categoryId: "dining" });
@@ -216,18 +178,6 @@ describe("paybackCandidates", () => {
       exp("pend", "2026-12-02", { pending: true }),
     ]);
     expect(paybackCandidates(list, credit).map((t) => t.id)).toEqual(["b", "a", "edge"]);
-  });
-
-  it("puts the suggested charge first", () => {
-    const list = snap([
-      credit,
-      exp("a", "2026-12-01"),
-      exp("b", "2026-12-08"),
-      exp("far", "2026-10-01"),
-    ]);
-    const link = { id: "l", chargeId: "far", paybackId: "c", confirmed: false };
-    const result = paybackCandidates({ ...list, paybackLinks: [link] }, credit);
-    expect(result.map((t) => t.id)).toEqual(["far", "b", "a"]);
   });
 
   it("is empty with nothing to repay", () => {

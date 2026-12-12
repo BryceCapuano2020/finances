@@ -7,17 +7,6 @@ const localId = (prefix: string): string => `${prefix}-${Date.now()}`;
 export const useEditors = () => {
   const { demo, edit, editSnapshot, refresh } = useData();
 
-  const confirmPayback = (id: string) =>
-    editSnapshot(
-      (s) => ({
-        ...s,
-        paybackLinks: (s.paybackLinks ?? []).map((l) =>
-          l.id === id ? { ...l, confirmed: true } : l,
-        ),
-      }),
-      () => postJson(`/api/payback-links/${id}/confirm`),
-    );
-
   const dismissPayback = (id: string) =>
     editSnapshot(
       (s) => ({ ...s, paybackLinks: (s.paybackLinks ?? []).filter((l) => l.id !== id) }),
@@ -53,5 +42,5 @@ export const useEditors = () => {
     if (!demo) await refresh();
   };
 
-  return { confirmPayback, dismissPayback, setTags, createTag, saveFilter };
+  return { dismissPayback, setTags, createTag, saveFilter };
 };

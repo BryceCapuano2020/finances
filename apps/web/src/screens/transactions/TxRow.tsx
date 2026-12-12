@@ -2,7 +2,7 @@ import type { Category, Transaction } from "@finances/core";
 import type { ReactNode } from "react";
 import { needsCheck } from "../../lib/merchant.ts";
 import { plannedLabel } from "../../lib/moneyInput.ts";
-import type { NetCost, Suggestion } from "../../lib/paybacks.ts";
+import type { NetCost } from "../../lib/paybacks.ts";
 import { txAmount } from "../../lib/txAmount.ts";
 import { MerchantLogo } from "./MerchantLogo.tsx";
 
@@ -12,12 +12,9 @@ export const TxRow = ({
   tags,
   net,
   isTransfer,
-  suggestion,
   selected,
   onSelect,
   onToggleReviewed,
-  onConfirm,
-  onDismiss,
   children,
 }: {
   tx: Transaction;
@@ -25,12 +22,9 @@ export const TxRow = ({
   tags: string[];
   net: NetCost | null;
   isTransfer: boolean;
-  suggestion: Suggestion | undefined;
   selected: boolean;
   onSelect: () => void;
   onToggleReviewed: () => void;
-  onConfirm: () => void;
-  onDismiss: () => void;
   children?: ReactNode;
 }) => {
   const amount = txAmount(tx, category, isTransfer);
@@ -85,17 +79,6 @@ export const TxRow = ({
           <span className={`num r ${amount.tone}`}>{amount.text}</span>
         </button>
       </div>
-      {suggestion ? (
-        <div className="tx-suggest">
-          <span>{suggestion.label}</span>
-          <button type="button" className="btn ghost" onClick={onConfirm}>
-            Confirm (l)
-          </button>
-          <button type="button" className="btn ghost" onClick={onDismiss}>
-            Dismiss (x)
-          </button>
-        </div>
-      ) : null}
       {children}
     </div>
   );

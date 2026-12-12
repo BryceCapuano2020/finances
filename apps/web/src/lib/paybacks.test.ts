@@ -1,6 +1,6 @@
 import type { PaybackLink, Transaction, TransferPair } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { paybackNet, suggestions, transferIds } from "./paybacks.ts";
+import { paybackNet, transferIds } from "./paybacks.ts";
 
 const tx = (id: string, amountCents: number, over: Partial<Transaction> = {}): Transaction => ({
   id,
@@ -45,22 +45,6 @@ describe("paybackNet", () => {
       paybackCents: 4500,
       netCents: 3500,
     });
-  });
-});
-
-describe("suggestions", () => {
-  it("lists unconfirmed links with their rows and a plain label", () => {
-    const list = suggestions(
-      [link("l1", "Dinner", "Sam", false), link("l2", "Dinner", "Lee", true)],
-      byId([dinner, sam, lee]),
-    );
-    expect(list.map((s) => [s.link.id, s.rowId, s.label])).toEqual([
-      ["l1", "Sam", "Payback for Dinner Dec 9"],
-      ["l1", "Dinner", "Payback from Sam Dec 10"],
-    ]);
-  });
-  it("skips links whose rows are missing", () => {
-    expect(suggestions([link("l1", "Gone", "Sam", false)], byId([sam]))).toEqual([]);
   });
 });
 

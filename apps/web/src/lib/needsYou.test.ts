@@ -33,16 +33,15 @@ describe("needsYou", () => {
     expect(items[0]?.href).toBe("#/review");
     expect(items[1]?.href).toBe("#/settings/connections");
   });
-  it("counts paybacks to link and insights, pointing at the review inbox", () => {
+  it("counts insights, pointing at the review inbox", () => {
     const items = needsYou({
       unreviewed: 7,
       brokenBanks: [],
       dueSoon: [],
-      paybacks: 1,
       insights: 2,
     });
-    expect(bannerLabels(items)).toEqual(["7 to review", "1 payback to link", "2 insights"]);
-    expect(items.map((i) => i.href)).toEqual(["#/review", "#/review", "#/review"]);
+    expect(bannerLabels(items)).toEqual(["7 to review", "2 insights"]);
+    expect(items.map((i) => i.href)).toEqual(["#/review", "#/review"]);
   });
   it("pluralizes", () => {
     expect(

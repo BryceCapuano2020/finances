@@ -848,15 +848,6 @@ button.chip[aria-pressed="true"] {
   font-size: 9px;
   font-weight: 600;
 }
-.tx-suggest {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--s3);
-  padding: 0 var(--s3) var(--s3) 52px;
-  font-size: 12px;
-  color: var(--text-2);
-}
 .picker {
   margin: 0 var(--s3) var(--s3) 52px;
   background: var(--surface);

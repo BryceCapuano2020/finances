@@ -4,12 +4,10 @@ import { Key } from "./Card.tsx";
 
 export const Candidates = ({
   list,
-  suggestedId,
   onPick,
   onNone,
 }: {
   list: Transaction[];
-  suggestedId: string | undefined;
   onPick: (index: number) => void;
   onNone: () => void;
 }) => (
@@ -17,11 +15,7 @@ export const Candidates = ({
     <ul>
       {list.map((t, i) => (
         <li key={t.id}>
-          <button
-            type="button"
-            className={t.id === suggestedId ? "rv-queue-row on" : "rv-queue-row"}
-            onClick={() => onPick(i)}
-          >
+          <button type="button" className="rv-queue-row" onClick={() => onPick(i)}>
             <Key>{String(i + 1)}</Key>
             <span className="rv-name">{t.merchant}</span>
             <span className="muted small">{shortDate(t.date)}</span>
