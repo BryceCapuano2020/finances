@@ -372,9 +372,18 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
             .prepare(
               `INSERT OR IGNORE INTO payback_links (id, charge_id, payback_id, confirmed)
                SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM transactions WHERE id = ?)
-                 AND EXISTS (SELECT 1 FROM transactions WHERE id = ?)`,
+                 AND EXISTS (SELECT 1 FROM transactions WHERE id = ?)
+                 AND NOT EXISTS (SELECT 1 FROM payback_links WHERE payback_id = ? AND dismissed = 1)`,
             )
-            .bind(l.id, l.chargeId, l.paybackId, flag(l.confirmed), l.chargeId, l.paybackId),
+            .bind(
+              l.id,
+              l.chargeId,
+              l.paybackId,
+              flag(l.confirmed),
+              l.chargeId,
+              l.paybackId,
+              l.paybackId,
+            ),
         ),
       ]);
     },

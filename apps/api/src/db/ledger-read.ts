@@ -1,5 +1,6 @@
 import {
   type Account,
+  type CategoryKind,
   type DatedBalance,
   type InvestmentFlow,
   type IsoDate,
@@ -68,6 +69,7 @@ export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
     budgetSettings(): Promise<StoredBudgetSettings>;
     transactionById(id: string): Promise<Transaction | null>;
     categoryExists(id: string): Promise<boolean>;
+    categoryKind(id: string): Promise<CategoryKind | null>;
   };
 
 export const ledgerReads = (db: D1Database): LedgerReads => {
@@ -131,6 +133,14 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
     tags,
     savedFilters: () => all(toSavedFilter, "SELECT * FROM saved_filters ORDER BY name, id"),
     budgetSettings: readBudgetSettings,
+
+    async categoryKind(id) {
+      const row = await db
+        .prepare("SELECT kind FROM categories WHERE id = ?")
+        .bind(id)
+        .first<{ kind: CategoryKind }>();
+      return row?.kind ?? null;
+    },
 
     async categoryExists(id) {
       return (await db.prepare("SELECT 1 FROM categories WHERE id = ?").bind(id).first()) !== null;

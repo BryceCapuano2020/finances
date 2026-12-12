@@ -39,6 +39,7 @@ export interface LedgerDailyEdits {
   ): Promise<RecurringDecision>;
   confirmTransferPair(outId: string, inId: string): Promise<TransferPair | null>;
   deleteTransferPair(id: string): Promise<boolean>;
+  createPaybackLink(chargeId: string, paybackId: string): Promise<PaybackLink>;
   confirmPaybackLink(id: string): Promise<PaybackLink | null>;
   deletePaybackLink(id: string): Promise<boolean>;
   createTag(name: string): Promise<Tag>;
@@ -123,6 +124,19 @@ export const ledgerDailyEdits = (
         "UPDATE transfer_pairs SET dismissed = 1, confirmed = 0 WHERE id = ? AND dismissed = 0",
         id,
       ),
+
+    async createPaybackLink(chargeId, paybackId) {
+      const link = { id: manualId(), chargeId, paybackId, confirmed: true };
+      await db.batch([
+        db.prepare("DELETE FROM payback_links WHERE payback_id = ?").bind(paybackId),
+        db
+          .prepare(
+            "INSERT INTO payback_links (id, charge_id, payback_id, confirmed) VALUES (?, ?, ?, 1)",
+          )
+          .bind(link.id, chargeId, paybackId),
+      ]);
+      return link;
+    },
 
     async confirmPaybackLink(id) {
       await run("UPDATE payback_links SET confirmed = 1 WHERE id = ? AND dismissed = 0", id);
