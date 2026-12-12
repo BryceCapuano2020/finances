@@ -1,6 +1,6 @@
-import type { Category, Transaction } from "@finances/core";
+import type { Category, Transaction, TransactionQuery } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { filterTransactions, neighborId } from "./transactionFilters.ts";
+import { filterTransactions, isEmptyQuery, neighborId, queryParams } from "./transactionFilters.ts";
 
 const tx = (id: string, over: Partial<Transaction>): Transaction => ({
   id,
@@ -19,31 +19,70 @@ const food = { id: "food", name: "Groceries" } as Category;
 const list = [
   tx("Corner Market", { categoryId: "food", amountCents: -6418 }),
   tx("Bluebird Coffee", { accountId: "a2", amountCents: -625, reviewed: false }),
-  tx("Payroll", { amountCents: 320000, notes: "december" }),
+  tx("Payroll", { amountCents: 320000, notes: "december", tagIds: ["trip"], date: "2030-12-03" }),
 ];
-const none = { query: "", accountId: "", categoryId: "", onlyReview: false };
-const ids = (f: Partial<typeof none>) =>
-  filterTransactions(list, { ...none, ...f }, [food]).map((t) => t.id);
+const ids = (q: TransactionQuery) => filterTransactions(list, q, [food]).map((t) => t.id);
 
 describe("filterTransactions", () => {
-  it("passes everything with no filters", () => {
+  it("passes everything with an empty query", () => {
     expect(ids({}).length).toBe(3);
   });
   it("searches merchant, notes and category name", () => {
-    expect(ids({ query: "bluebird" })).toEqual(["Bluebird Coffee"]);
-    expect(ids({ query: "december" })).toEqual(["Payroll"]);
-    expect(ids({ query: "grocer" })).toEqual(["Corner Market"]);
+    expect(ids({ text: "bluebird" })).toEqual(["Bluebird Coffee"]);
+    expect(ids({ text: "december" })).toEqual(["Payroll"]);
+    expect(ids({ text: "grocer" })).toEqual(["Corner Market"]);
   });
   it("searches by amount, sign ignored", () => {
-    expect(ids({ query: "64.18" })).toEqual(["Corner Market"]);
-    expect(ids({ query: "$3,200" })).toEqual(["Payroll"]);
-    expect(ids({ query: "6.25" })).toEqual(["Bluebird Coffee"]);
+    expect(ids({ text: "64.18" })).toEqual(["Corner Market"]);
+    expect(ids({ text: "$3,200" })).toEqual(["Payroll"]);
+    expect(ids({ text: "6.25" })).toEqual(["Bluebird Coffee"]);
   });
-  it("filters by account, category and review", () => {
-    expect(ids({ accountId: "a2" })).toEqual(["Bluebird Coffee"]);
-    expect(ids({ categoryId: "food" })).toEqual(["Corner Market"]);
-    expect(ids({ categoryId: "none" })).toEqual(["Bluebird Coffee", "Payroll"]);
-    expect(ids({ onlyReview: true })).toEqual(["Bluebird Coffee"]);
+  it("filters by account, category, tag and review", () => {
+    expect(ids({ accountIds: ["a2"] })).toEqual(["Bluebird Coffee"]);
+    expect(ids({ categoryIds: ["food"] })).toEqual(["Corner Market"]);
+    expect(ids({ tagIds: ["trip"] })).toEqual(["Payroll"]);
+    expect(ids({ reviewed: false })).toEqual(["Bluebird Coffee"]);
+    expect(ids({ reviewed: true }).length).toBe(2);
+  });
+  it("filters by amount range on the absolute amount", () => {
+    expect(ids({ minCents: 5000 })).toEqual(["Corner Market", "Payroll"]);
+    expect(ids({ maxCents: 1000 })).toEqual(["Bluebird Coffee"]);
+    expect(ids({ minCents: 500, maxCents: 7000 })).toEqual(["Corner Market", "Bluebird Coffee"]);
+  });
+  it("filters by date range", () => {
+    expect(ids({ from: "2030-12-02" })).toEqual(["Payroll"]);
+    expect(ids({ to: "2030-12-01" })).toEqual(["Corner Market", "Bluebird Coffee"]);
+  });
+});
+
+describe("queryParams", () => {
+  it("maps the query to the API params and skips empty values", () => {
+    const p = queryParams({
+      text: "cafe",
+      accountIds: ["a", "b"],
+      categoryIds: [],
+      tagIds: ["t1"],
+      minCents: 100,
+      maxCents: 2000,
+      from: "2030-12-01",
+      to: "2030-12-31",
+      reviewed: false,
+    });
+    expect(p.get("text")).toBe("cafe");
+    expect(p.get("accountIds")).toBe("a,b");
+    expect(p.has("categoryIds")).toBe(false);
+    expect(p.get("tagIds")).toBe("t1");
+    expect(p.get("minCents")).toBe("100");
+    expect(p.get("maxCents")).toBe("2000");
+    expect(p.get("from")).toBe("2030-12-01");
+    expect(p.get("to")).toBe("2030-12-31");
+    expect(p.get("reviewed")).toBe("false");
+  });
+  it("is empty for an empty query", () => {
+    expect([...queryParams({}).keys()]).toEqual([]);
+    expect(isEmptyQuery({})).toBe(true);
+    expect(isEmptyQuery({ text: "  " })).toBe(true);
+    expect(isEmptyQuery({ text: "x" })).toBe(false);
   });
 });
 

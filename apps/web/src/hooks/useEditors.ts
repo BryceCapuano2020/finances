@@ -1,0 +1,57 @@
+import type { SavedFilter, Tag, TransactionQuery } from "@finances/core";
+import { deleteJson, postJson, putJson } from "../api.ts";
+import { useData } from "../data.tsx";
+
+const localId = (prefix: string): string => `${prefix}-${Date.now()}`;
+
+export const useEditors = () => {
+  const { demo, edit, editSnapshot, refresh } = useData();
+
+  const confirmPayback = (id: string) =>
+    editSnapshot(
+      (s) => ({
+        ...s,
+        paybackLinks: (s.paybackLinks ?? []).map((l) =>
+          l.id === id ? { ...l, confirmed: true } : l,
+        ),
+      }),
+      () => postJson(`/api/payback-links/${id}/confirm`),
+    );
+
+  const dismissPayback = (id: string) =>
+    editSnapshot(
+      (s) => ({ ...s, paybackLinks: (s.paybackLinks ?? []).filter((l) => l.id !== id) }),
+      () => deleteJson(`/api/payback-links/${id}`),
+    );
+
+  const setTags = (transactionId: string, tagIds: string[]) =>
+    editSnapshot(
+      (s) => ({
+        ...s,
+        transactions: s.transactions.map((t) => (t.id === transactionId ? { ...t, tagIds } : t)),
+      }),
+      () => putJson(`/api/transactions/${transactionId}/tags`, { tagIds }),
+    );
+
+  const createTag = async (name: string): Promise<Tag> => {
+    const tag = demo ? { id: localId("tag"), name } : await postJson<Tag>("/api/tags", { name });
+    await editSnapshot(
+      (s) => ({ ...s, tags: [...(s.tags ?? []), tag] }),
+      async () => {},
+    );
+    return tag;
+  };
+
+  const saveFilter = async (name: string, query: TransactionQuery): Promise<void> => {
+    const saved = demo
+      ? ({ id: localId("filter"), name, query } satisfies SavedFilter)
+      : await postJson<SavedFilter>("/api/saved-filters", { name, query });
+    await edit(
+      (d) => ({ ...d, savedFilters: [...d.savedFilters, saved] }),
+      async () => {},
+    );
+    if (!demo) await refresh();
+  };
+
+  return { confirmPayback, dismissPayback, setTags, createTag, saveFilter };
+};

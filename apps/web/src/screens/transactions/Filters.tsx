@@ -1,61 +1,195 @@
-import type { Account, Category } from "@finances/core";
-import { NO_CATEGORY, type TransactionFilters } from "../../lib/transactionFilters.ts";
+import type { Account, Category, SavedFilter, Tag, TransactionQuery } from "@finances/core";
+import { useState } from "react";
+import { centsToInput, dollarsToCents } from "../../lib/moneyInput.ts";
+import { isEmptyQuery } from "../../lib/transactionFilters.ts";
 
-export const Filters = ({
-  filters,
-  accounts,
-  categories,
+const withoutKey = (q: TransactionQuery, key: keyof TransactionQuery): TransactionQuery => {
+  const { [key]: _removed, ...rest } = q;
+  return rest;
+};
+
+const Select = ({
+  label,
+  value,
+  options,
   onChange,
 }: {
-  filters: TransactionFilters;
+  label: string;
+  value: string;
+  options: { id: string; name: string }[];
+  onChange: (id: string) => void;
+}) => (
+  <label className="field">
+    {label}
+    <select value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">All</option>
+      {options.map((o) => (
+        <option key={o.id} value={o.id}>
+          {o.name}
+        </option>
+      ))}
+    </select>
+  </label>
+);
+
+export const Filters = ({
+  query,
+  accounts,
+  categories,
+  tags,
+  savedFilters,
+  onChange,
+  onSave,
+}: {
+  query: TransactionQuery;
   accounts: Account[];
   categories: Category[];
-  onChange: (next: TransactionFilters) => void;
+  tags: Tag[];
+  savedFilters: SavedFilter[];
+  onChange: (next: TransactionQuery) => void;
+  onSave: (name: string) => void;
 }) => {
-  const set = <K extends keyof TransactionFilters>(key: K, value: TransactionFilters[K]) =>
-    onChange({ ...filters, [key]: value });
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState("");
+  const setList = (key: "accountIds" | "categoryIds" | "tagIds", id: string) =>
+    onChange(id ? { ...query, [key]: [id] } : withoutKey(query, key));
+  const setCents = (key: "minCents" | "maxCents", text: string) => {
+    const cents = dollarsToCents(text);
+    onChange(cents === null ? withoutKey(query, key) : { ...query, [key]: cents });
+  };
+  const setDate = (key: "from" | "to", value: string) =>
+    onChange(value ? { ...query, [key]: value } : withoutKey(query, key));
+
   return (
-    <div className="filters">
-      <label className="field search">
-        Search
-        <input
-          type="search"
-          value={filters.query}
-          placeholder="Merchant, note, category or amount"
-          onChange={(e) => set("query", e.target.value)}
+    <div className="filters-block">
+      <div className="filters">
+        <label className="field search">
+          Search
+          <input
+            type="search"
+            value={query.text ?? ""}
+            placeholder="Merchant, note, category or amount"
+            onChange={(e) =>
+              onChange(
+                e.target.value ? { ...query, text: e.target.value } : withoutKey(query, "text"),
+              )
+            }
+          />
+        </label>
+        <Select
+          label="Account"
+          value={query.accountIds?.[0] ?? ""}
+          options={accounts}
+          onChange={(id) => setList("accountIds", id)}
         />
-      </label>
-      <label className="field">
-        Account
-        <select value={filters.accountId} onChange={(e) => set("accountId", e.target.value)}>
-          <option value="">All accounts</option>
-          {accounts.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        Category
-        <select value={filters.categoryId} onChange={(e) => set("categoryId", e.target.value)}>
-          <option value="">All categories</option>
-          <option value={NO_CATEGORY}>Uncategorized</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <button
-        type="button"
-        className="btn ghost"
-        aria-pressed={filters.onlyReview}
-        onClick={() => set("onlyReview", !filters.onlyReview)}
-      >
-        Needs review
-      </button>
+        <Select
+          label="Category"
+          value={query.categoryIds?.[0] ?? ""}
+          options={categories}
+          onChange={(id) => setList("categoryIds", id)}
+        />
+        <Select
+          label="Tag"
+          value={query.tagIds?.[0] ?? ""}
+          options={tags}
+          onChange={(id) => setList("tagIds", id)}
+        />
+        <label className="field narrow">
+          Min
+          <input
+            inputMode="decimal"
+            value={query.minCents === undefined ? "" : centsToInput(query.minCents)}
+            onChange={(e) => setCents("minCents", e.target.value)}
+          />
+        </label>
+        <label className="field narrow">
+          Max
+          <input
+            inputMode="decimal"
+            value={query.maxCents === undefined ? "" : centsToInput(query.maxCents)}
+            onChange={(e) => setCents("maxCents", e.target.value)}
+          />
+        </label>
+        <label className="field">
+          From
+          <input
+            type="date"
+            value={query.from ?? ""}
+            onChange={(e) => setDate("from", e.target.value)}
+          />
+        </label>
+        <label className="field">
+          To
+          <input
+            type="date"
+            value={query.to ?? ""}
+            onChange={(e) => setDate("to", e.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          className="btn ghost"
+          aria-pressed={query.reviewed === false}
+          onClick={() =>
+            onChange(
+              query.reviewed === false
+                ? withoutKey(query, "reviewed")
+                : { ...query, reviewed: false },
+            )
+          }
+        >
+          Needs review
+        </button>
+      </div>
+      <div className="chips">
+        {savedFilters.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            className="chip"
+            aria-pressed={JSON.stringify(f.query) === JSON.stringify(query)}
+            onClick={() => onChange(f.query)}
+          >
+            {f.name}
+          </button>
+        ))}
+        {isEmptyQuery(query) ? null : (
+          <>
+            <button type="button" className="btn ghost" onClick={() => onChange({})}>
+              Clear
+            </button>
+            {naming ? (
+              <form
+                className="save-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (name.trim()) {
+                    onSave(name.trim());
+                    setName("");
+                    setNaming(false);
+                  }
+                }}
+              >
+                <input
+                  // biome-ignore lint/a11y/noAutofocus: the name field opens from a button press
+                  autoFocus
+                  aria-label="Filter name"
+                  placeholder="Name this filter"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+                <button type="submit" className="btn ghost">
+                  Save
+                </button>
+              </form>
+            ) : (
+              <button type="button" className="btn ghost" onClick={() => setNaming(true)}>
+                Save filter
+              </button>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import { formatDollars, formatPercent, monthEnd, monthOf } from "@finances/core";
+import { formatDollars, formatPercent, monthEnd, monthOf, netTransactions } from "@finances/core";
 import { Sankey } from "../components/Sankey.tsx";
 import { Card, PageHead, Tile } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
@@ -9,7 +9,12 @@ import { signed } from "../lib/format.ts";
 export const CashFlowScreen = () => {
   const { snapshot, today } = useData();
   const month = monthOf(today);
-  const flow = cashFlow(snapshot.categories, snapshot.transactions, `${month}-01`, monthEnd(month));
+  const flow = cashFlow(
+    snapshot.categories,
+    netTransactions(snapshot),
+    `${month}-01`,
+    monthEnd(month),
+  );
   return (
     <>
       <PageHead title={`Cash flow ${monthLabel(month)}`} />

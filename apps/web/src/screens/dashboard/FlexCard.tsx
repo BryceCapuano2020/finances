@@ -1,11 +1,12 @@
-import { formatDollars, monthOf } from "@finances/core";
+import { formatDollars, monthOf, netTransactions } from "@finances/core";
 import { Card } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { flexLeft } from "../../lib/budget.ts";
 
 export const FlexCard = () => {
   const { snapshot, today } = useData();
-  const { categories, budget, transactions } = snapshot;
+  const { categories, budget } = snapshot;
+  const transactions = netTransactions(snapshot);
   const flex = flexLeft(monthOf(today), categories, budget, transactions);
   return (
     <Card

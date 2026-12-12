@@ -1,4 +1,4 @@
-import { budgetFor, formatDollars, monthOf } from "@finances/core";
+import { budgetFor, formatDollars, monthOf, netTransactions } from "@finances/core";
 import { putJson } from "../api.ts";
 import { ErrorText } from "../components/ErrorText.tsx";
 import { Bar, Card, PageHead, Scroll } from "../components/ui.tsx";
@@ -17,7 +17,7 @@ export const Budget = () => {
     month,
     snapshot.categories,
     budgetFor(snapshot, month),
-    snapshot.transactions,
+    netTransactions(snapshot),
   );
   return (
     <>

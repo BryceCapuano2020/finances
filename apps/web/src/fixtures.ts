@@ -6,8 +6,10 @@ import type {
   Insight,
   NetWorthPoint,
   RecurringStream,
+  SavedFilter,
   Snapshot,
   Transaction,
+  TransferPair,
 } from "@finances/core";
 import { addDays, daysBetween } from "@finances/core";
 import { HISTORY_DAYS } from "./lib/constants.ts";
@@ -138,7 +140,42 @@ const buildTransactions = (): Transaction[] => {
     if (i % 3 === 0) add(date, "card1", "Metro Transit", "transit", -250);
   }
   add("2030-12-08", "card2", "Pine Street Hardware", null, -14_800);
+  const last = (id: string) => {
+    const t = list.at(-1);
+    if (t) t.id = id;
+  };
+  list.at(-1)!.categoryConfidence = "low";
+  add("2030-12-09", "card1", "Harbor Ramen Group", "restaurants", -8_000);
+  last("t-dinner");
+  add("2030-12-10", "checking", "Sam Rivera", null, 3_000);
+  last("t-sam");
+  add("2030-12-05", "card2", "Gear Depot", "shopping", -12_000);
+  last("t-gear");
+  add("2030-12-06", "checking", "Lee Park", null, 4_500);
+  last("t-lee");
+  add("2030-12-04", "card1", "Group Gift", "shopping", -6_000);
+  last("t-gift");
+  add("2030-12-05", "checking", "Jo Alvarez", null, 2_000);
+  last("t-jo");
+  for (const t of list) {
+    if (t.merchant === "Corner Market") t.logoUrl = LOGO;
+    if (t.merchant === "Skyway Air") t.tagIds = ["trip"];
+    if (t.merchant === "Ironworks Gym") t.tagIds = ["work"];
+  }
   return list.reverse();
+};
+
+const LOGO =
+  "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' fill='%230f766e'/%3E%3C/svg%3E";
+
+const dayTransfers = (list: Transaction[]): TransferPair[] => {
+  const out = list.find(
+    (t) => t.date === "2030-12-07" && t.categoryId === "transfer" && t.amountCents < 0,
+  );
+  const into = list.find(
+    (t) => t.date === "2030-12-07" && t.categoryId === "transfer" && t.amountCents > 0,
+  );
+  return out && into ? [{ id: "pair1", outId: out.id, inId: into.id, confirmed: true }] : [];
 };
 
 const recurring: RecurringStream[] = [
@@ -244,28 +281,41 @@ const syncs: SyncStatus = {
   },
 };
 
-export const demoSnapshot = (): Snapshot => ({
-  asOf: DEMO_TODAY,
-  accounts,
-  categories,
-  transactions: buildTransactions(),
-  budget,
-  recurring,
-  goals,
-  rules: [
-    {
-      id: "rule1",
-      criteria: { merchant: { op: "eq", value: "Corner Market" } },
-      actions: { setCategoryId: "groceries" },
-    },
-    {
-      id: "rule2",
-      criteria: { merchant: { op: "contains", value: "Coffee" } },
-      actions: { setCategoryId: "coffee" },
-    },
-  ],
-  holdings: [],
-});
+export const demoSnapshot = (): Snapshot => {
+  const transactions = buildTransactions();
+  return {
+    asOf: DEMO_TODAY,
+    accounts,
+    categories,
+    transactions,
+    transferPairs: dayTransfers(transactions),
+    paybackLinks: [
+      { id: "pl1", chargeId: "t-dinner", paybackId: "t-sam", confirmed: false },
+      { id: "pl2", chargeId: "t-gear", paybackId: "t-lee", confirmed: true },
+      { id: "pl3", chargeId: "t-gift", paybackId: "t-jo", confirmed: false },
+    ],
+    tags: [
+      { id: "trip", name: "trip" },
+      { id: "work", name: "work" },
+    ],
+    budget,
+    recurring,
+    goals,
+    rules: [
+      {
+        id: "rule1",
+        criteria: { merchant: { op: "eq", value: "Corner Market" } },
+        actions: { setCategoryId: "groceries" },
+      },
+      {
+        id: "rule2",
+        criteria: { merchant: { op: "contains", value: "Coffee" } },
+        actions: { setCategoryId: "coffee" },
+      },
+    ],
+    holdings: [],
+  };
+};
 
 const LATE_ACCOUNT_CENTS = 4_000_000;
 const CONNECTED_DAYS_AGO = 200;
@@ -289,6 +339,13 @@ export const demoNetWorth = (backfill = true): NetWorthPoint[] => {
     };
   });
 };
+export const demoSavedFilters = (): SavedFilter[] => [
+  {
+    id: "sf1",
+    name: "Big charges",
+    query: { minCents: 10_000, reviewed: false },
+  },
+];
 export const demoInsights = (): Insight[] => insights;
 export const demoSyncs = (): SyncStatus => syncs;
 export const demoPlaidItems = (): PlaidItem[] => [

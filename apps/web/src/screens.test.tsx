@@ -6,6 +6,7 @@ import {
   demoInsights,
   demoNetWorth,
   demoPlaidItems,
+  demoSavedFilters,
   demoSnapshot,
   demoSyncs,
 } from "./fixtures.ts";
@@ -28,6 +29,7 @@ const data: Data = {
   syncs: demoSyncs(),
   netWorth: demoNetWorth(),
   plaidItems: demoPlaidItems(),
+  savedFilters: demoSavedFilters(),
   demo: true,
   today: DEMO_TODAY,
   nowMs: Date.parse(`${DEMO_TODAY}T08:00:00Z`),
