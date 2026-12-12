@@ -16,21 +16,26 @@ test.describe("dashboard v2", () => {
   });
 
   test("lists what needs you and keeps a single column in order", async ({ page }) => {
+    const bar = page.getByRole("button", { name: /to review/ });
+    await expect(bar).toContainText("1 reconnect");
+    await expect(bar).toContainText("bill");
+    await bar.click();
     const needs = section(page, "Needs you");
-    await expect(needs).toContainText("to review");
+    await expect(needs.locator("a").first()).toHaveAttribute("href", "#/transactions?review=1");
     await expect(needs).toContainText("Reconnect Example Card Co");
     await expect(needs).toContainText("due $");
-    const order = await page.$$eval(".dash-main h2", (els) => els.map((e) => e.textContent ?? ""));
+    const order = await page.$$eval(".dash h2, .dash .networth .label", (els) =>
+      els.map((e) => e.textContent ?? ""),
+    );
     const idx = (t: string) => order.findIndex((x) => x.includes(t));
     expect(order[0]).toMatch(/^\$[\d,]+$/);
-    expect(idx("Budget")).toBeGreaterThan(0);
-    expect(idx("Transactions")).toBeGreaterThan(idx("Budget"));
+    expect(idx("Transactions")).toBeGreaterThan(0);
     expect(idx("Net worth")).toBeGreaterThan(idx("Transactions"));
     expect(idx("Investments")).toBeGreaterThan(idx("Net worth"));
     await expect(page.locator(".split")).toHaveCount(0);
   });
 
-  test("hides Needs you when nothing needs attention", async ({ page }) => {
+  test("drops resolved items from the banner", async ({ page }) => {
     await page.getByRole("link", { name: "Connections" }).click();
     page.once("dialog", (d) => d.accept());
     await page.getByRole("button", { name: "Remove" }).nth(1).click();
@@ -44,9 +49,10 @@ test.describe("dashboard v2", () => {
     }
     await page.getByRole("link", { name: "Budget" }).click();
     await page.getByRole("link", { name: "Dashboard" }).click();
-    await expect(section(page, "Needs you")).toContainText("due $");
-    await expect(section(page, "Needs you")).not.toContainText("to review");
-    await expect(section(page, "Needs you")).not.toContainText("Reconnect");
+    const bar = page.locator(".banner-bar");
+    await expect(bar).toContainText("bill");
+    await expect(bar).not.toContainText("to review");
+    await expect(bar).not.toContainText("reconnect");
   });
 });
 

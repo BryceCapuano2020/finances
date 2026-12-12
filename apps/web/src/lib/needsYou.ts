@@ -6,6 +6,10 @@ export interface NeedItem {
   label: string;
   href: string;
   dot?: boolean;
+  count: number;
+  short: string;
+  row: string;
+  broken?: boolean;
 }
 
 const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many);
@@ -24,13 +28,20 @@ export const needsYou = ({
     items.push({
       key: "review",
       label: `${unreviewed} to review`,
-      href: "#/transactions",
+      count: unreviewed,
+      short: `${unreviewed} to review`,
+      row: "To review",
+      href: "#/transactions?review=1",
     });
   }
   for (const name of brokenBanks) {
     items.push({
       key: `bank:${name}`,
       label: `Reconnect ${name}`,
+      count: 1,
+      short: "1 reconnect",
+      row: `Reconnect ${name}`,
+      broken: true,
       href: "#/connections",
       dot: true,
     });
@@ -40,8 +51,22 @@ export const needsYou = ({
     items.push({
       key: "bills",
       label: `${dueSoon.length} ${plural(dueSoon.length, "bill", "bills")} due ${formatDollars(total)}`,
-      href: "#/recurring",
+      count: dueSoon.length,
+      short: `${dueSoon.length} ${plural(dueSoon.length, "bill", "bills")} due`,
+      row: `${plural(dueSoon.length, "Bill", "Bills")} due ${formatDollars(total)}`,
+      href: "#/budget",
     });
   }
   return items;
+};
+
+export const bannerLabels = (items: NeedItem[]): string[] => {
+  const labels: string[] = [];
+  const broken = items.filter((i) => i.broken).length;
+  for (const i of items) {
+    if (i.broken) {
+      if (labels.every((l) => !l.endsWith("reconnect"))) labels.push(`${broken} reconnect`);
+    } else labels.push(i.short);
+  }
+  return labels;
 };

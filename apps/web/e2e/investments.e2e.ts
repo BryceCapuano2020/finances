@@ -15,7 +15,7 @@ test.describe("investments", () => {
     await expect(s.locator(".hchart-reference")).toHaveCount(1);
     await expect(s.locator(".legend")).toContainText("SPY with the same contributions");
     const last = await page
-      .locator(".dash-main > *")
+      .locator(".dash > *")
       .last()
       .evaluate((el) =>
         el.querySelector('section[aria-label="Investment performance"]')

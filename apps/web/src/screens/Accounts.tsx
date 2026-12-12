@@ -4,7 +4,7 @@ import { NetWorthChart } from "../components/NetWorthChart.tsx";
 import { Card, PageHead, Scroll } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { sourceLabel } from "../lib/labels.ts";
-import { currentNetWorth, netWorth } from "../lib/networth.ts";
+import { netWorth } from "../lib/networth.ts";
 import { InvestmentSection } from "./investments/InvestmentSection.tsx";
 
 const HISTORY_PREFIX = "monarch:history-";
@@ -18,14 +18,10 @@ const TYPES: { type: AccountType; label: string }[] = [
 ];
 
 export const Accounts = () => {
-  const { snapshot, today, netWorth: points } = useData();
+  const { snapshot } = useData();
   return (
     <>
-      <PageHead title="Accounts">
-        <span className="num value-lg">
-          {formatDollars(currentNetWorth(points, snapshot.accounts, today))}
-        </span>
-      </PageHead>
+      <PageHead title="Accounts" />
       <NetWorthChart />
       <InvestmentSection full />
       {TYPES.map(({ type, label }) => {

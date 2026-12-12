@@ -35,3 +35,26 @@ describe("monthName", () => {
     expect(monthName("2031-01")).toBe("January");
   });
 });
+
+import { projectedVisible } from "./hero.ts";
+
+describe("projectedVisible", () => {
+  it("waits for seven days of data", () => {
+    expect(projectedVisible("2030-12-06")).toBe(false);
+    expect(projectedVisible("2030-12-07")).toBe(true);
+    expect(projectedVisible("2030-11-30")).toBe(true);
+  });
+});
+
+import { spendingPace } from "@finances/core";
+import { demoSnapshot } from "../fixtures.ts";
+
+describe("demo deposit refund", () => {
+  it("never makes the November pace dip", () => {
+    const { current } = spendingPace(demoSnapshot(), "2030-11-30");
+    expect(current.length).toBeGreaterThan(20);
+    for (let i = 1; i < current.length; i += 1) {
+      expect(current[i] ?? 0).toBeGreaterThanOrEqual(current[i - 1] ?? 0);
+    }
+  });
+});

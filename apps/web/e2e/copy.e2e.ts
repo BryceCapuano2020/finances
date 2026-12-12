@@ -23,7 +23,7 @@ for (const route of ROUTES) {
           const style = getComputedStyle(el);
           if (style.display === "none" || style.visibility === "hidden") continue;
           if (allow.includes(text)) continue;
-          const title = el.closest(".rail-block .label, .needs a, .tile .label");
+          const title = el.closest(".banner-panel .label, .banner-bar, .tile .label");
           const sentence = title && /\b(is|holds|has|needs|are)\b/i.test(text);
           const banned = phrases.some((p) => text.toLowerCase().includes(p));
           if (/\byour\b/i.test(text) || text.length > max || sentence || banned) out.push(text);

@@ -1,39 +1,107 @@
 export type IconKey =
   | "home"
+  | "building"
   | "utensils"
   | "bag"
   | "cart"
   | "zap"
+  | "plug"
   | "car"
+  | "bus"
+  | "taxi"
+  | "fuel"
+  | "parking"
   | "coffee"
-  | "heart"
-  | "plane"
-  | "film"
+  | "droplet"
+  | "wifi"
+  | "phone"
   | "dumbbell"
-  | "briefcase"
+  | "heart"
+  | "shirt"
+  | "laptop"
+  | "ticket"
+  | "plane"
+  | "sparkles"
+  | "paw"
+  | "baby"
+  | "charity"
+  | "gift"
+  | "receipt"
+  | "cash"
+  | "tax"
+  | "shield"
+  | "wallet"
+  | "percent"
+  | "plus"
+  | "swap"
+  | "card"
+  | "bank"
+  | "tv"
+  | "school"
+  | "hammer"
+  | "shapes"
   | "other"
+  | "help"
   | "tag";
 
-const RULES: [IconKey, RegExp][] = [
-  ["cart", /grocer|supermarket/],
-  ["coffee", /coffee|cafe/],
-  ["utensils", /restaurant|dining|food|takeout|bar\b/],
-  ["bag", /shop|clothing|retail|store/],
-  ["zap", /electric|utilit|internet|phone|gas\b|water|power/],
-  ["home", /rent|mortgage|housing|home|insurance/],
-  ["car", /transit|transport|auto|car\b|fuel|parking|taxi|ride/],
-  ["heart", /health|medical|pharmacy|doctor/],
-  ["plane", /travel|flight|hotel|vacation/],
-  ["film", /entertain|streaming|movie|music|subscription/],
-  ["dumbbell", /gym|fitness|sport/],
-  ["briefcase", /income|pay|salary|work/],
-  ["other", /^other$/],
-];
-
-export const categoryIconKey = (name: string, group: string): IconKey => {
-  const byName = name.toLowerCase();
-  const byGroup = group.toLowerCase();
-  for (const [key, pattern] of RULES) if (pattern.test(byName)) return key;
-  for (const [key, pattern] of RULES) if (pattern.test(byGroup)) return key;
-  return "tag";
+const BY_NAME: Record<string, IconKey> = {
+  groceries: "cart",
+  restaurants: "utensils",
+  "coffee shops": "coffee",
+  gas: "fuel",
+  "public transit": "bus",
+  "taxi & ride shares": "taxi",
+  "parking & tolls": "parking",
+  rent: "home",
+  mortgage: "building",
+  "gas & electric": "zap",
+  utilities: "plug",
+  water: "droplet",
+  "internet & cable": "wifi",
+  internet: "wifi",
+  phone: "phone",
+  gym: "dumbbell",
+  medical: "heart",
+  shopping: "bag",
+  clothing: "shirt",
+  electronics: "laptop",
+  "entertainment & recreation": "ticket",
+  streaming: "tv",
+  "travel & vacation": "plane",
+  travel: "plane",
+  personal: "sparkles",
+  pets: "paw",
+  "child care": "baby",
+  charity: "charity",
+  gifts: "gift",
+  "financial fees": "receipt",
+  "cash & atm": "cash",
+  taxes: "tax",
+  insurance: "shield",
+  paychecks: "wallet",
+  interest: "percent",
+  "other income": "plus",
+  transfer: "swap",
+  "credit card payment": "card",
+  "loan repayment": "bank",
+  education: "school",
+  "home improvement": "hammer",
+  miscellaneous: "shapes",
+  other: "other",
+  uncategorized: "help",
 };
+
+const BY_GROUP: Record<string, IconKey> = {
+  housing: "home",
+  food: "utensils",
+  transport: "car",
+  health: "heart",
+  lifestyle: "bag",
+  entertainment: "ticket",
+  income: "wallet",
+  transfers: "swap",
+  other: "other",
+};
+
+export const categoryIconKey = (name: string, group: string): IconKey =>
+  BY_NAME[name.trim().toLowerCase()] ?? BY_GROUP[group.trim().toLowerCase()] ?? "tag";

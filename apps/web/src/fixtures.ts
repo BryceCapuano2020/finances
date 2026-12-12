@@ -150,6 +150,8 @@ const buildTransactions = (): Transaction[] => {
   list.at(-1)!.categoryConfidence = "low";
   add("2030-12-09", "card1", "Harbor Ramen Group", "restaurants", -8_000);
   last("t-dinner");
+  add("2030-11-12", "checking", "Maple Court Deposit Refund", "rent", 150_000);
+  last("t-deposit");
   add("2030-12-10", "checking", "Sam Rivera", null, 3_000);
   last("t-sam");
   add("2030-12-05", "card2", "Gear Depot", "shopping", -12_000);
@@ -169,7 +171,7 @@ const buildTransactions = (): Transaction[] => {
 };
 
 const LOGO =
-  "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' fill='%230f766e'/%3E%3C/svg%3E";
+  "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' fill='%230f766e'/%3E%3Ctext x='10' y='14.5' font-size='12' font-family='sans-serif' font-weight='700' text-anchor='middle' fill='white'%3EC%3C/text%3E%3C/svg%3E";
 
 const dayTransfers = (list: Transaction[]): TransferPair[] => {
   const out = list.find(
@@ -229,10 +231,11 @@ const insights: Insight[] = [
     severity: "act",
     title: "Rent budget is $500 below what you pay",
     detail: "The rent line has been $2,000 for three months. Raise the budget to match.",
+    label: "Rent",
+    link: "/budget",
     figures: [
       { label: "Budget", cents: 150_000 },
-      { label: "Median actual", cents: 200_000 },
-      { label: "Gap", cents: 50_000 },
+      { label: "Usual", cents: 200_000 },
     ],
     subjectIds: ["rent"],
   },
@@ -242,29 +245,13 @@ const insights: Insight[] = [
     severity: "warn",
     title: "Checking holds $9,800 above the buffer",
     detail: "A one month buffer is $5,000. Move the rest to savings.",
+    label: "Idle cash",
+    link: "/accounts",
     figures: [
       { label: "Idle", cents: 980_000 },
-      { label: "Missed yield", value: "$33/mo" },
+      { label: "Missed per month", cents: 3_300 },
     ],
     subjectIds: ["checking"],
-  },
-  {
-    key: "data_hygiene:duplicate_rules:rule1",
-    kind: "data_hygiene",
-    severity: "info",
-    title: "3 rules do the same thing",
-    detail: "Three rules set Groceries for the same merchant. Keep one.",
-    figures: [{ label: "Copies", value: "3" }],
-    subjectIds: [],
-  },
-  {
-    key: "data_hygiene:uncategorized",
-    kind: "data_hygiene",
-    severity: "info",
-    title: "1 transaction has no category",
-    detail: "Pine Street Hardware on Dec 8 is uncategorized.",
-    figures: [{ label: "Amount", cents: 14_800 }],
-    subjectIds: [],
   },
 ];
 
@@ -320,6 +307,11 @@ export const demoSnapshot = (): Snapshot => {
     rules: [
       {
         id: "rule1",
+        criteria: { merchant: { op: "eq", value: "Corner Market" } },
+        actions: { setCategoryId: "groceries" },
+      },
+      {
+        id: "rule1b",
         criteria: { merchant: { op: "eq", value: "Corner Market" } },
         actions: { setCategoryId: "groceries" },
       },

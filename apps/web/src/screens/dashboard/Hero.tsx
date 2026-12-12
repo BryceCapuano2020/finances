@@ -1,14 +1,18 @@
-import { formatDollars, heroFigures, monthOf, spendingPace } from "@finances/core";
+import { budgetRows, formatDollars, heroFigures, monthOf, spendingPace } from "@finances/core";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { Chip } from "../../components/Chip.tsx";
 import { HoverChart } from "../../components/HoverChart.tsx";
 import { MonthStepper } from "../../components/MonthStepper.tsx";
-import { PageHead } from "../../components/ui.tsx";
+import { SyncPill } from "../../components/SyncPill.tsx";
 import { useData } from "../../data.tsx";
+import { breakdownRows } from "../../lib/breakdownRows.ts";
 import { monthName, shortDate } from "../../lib/dates.ts";
-import { heroChip, heroDay, tintFor } from "../../lib/hero.ts";
+import { heroChip, heroDay, projectedVisible, tintFor } from "../../lib/hero.ts";
 import { paceSeries } from "../../lib/pace.ts";
 import { setParams, useLocation } from "../../router.ts";
+import { NeedsBanner } from "./NeedsBanner.tsx";
+
+const ROWS = 8;
 
 const Figure = ({ label, value, small }: { label: string; value: string; small?: string }) => (
   <div className="hero-fig">
@@ -29,16 +33,23 @@ export const Hero = () => {
   const { current, average } = paceSeries(spendingPace(snapshot, day), month);
   const hasUsual = figures.usualTotalCents > 0;
   const chip = hasUsual ? heroChip(figures.deltaCents) : null;
-  const byId = new Map(snapshot.categories.map((c) => [c.id, c]));
-  const total = figures.breakdown.reduce((sum, s) => sum + s.cents, 0);
+  const rows = breakdownRows(budgetRows(snapshot, month, today), snapshot.categories).slice(
+    0,
+    ROWS,
+  );
   return (
     <section className="hero" aria-label="Spending pace">
-      <PageHead title={monthName(month)}>
+      <header className="page-head hero-head">
+        <h1 tabIndex={-1}>{monthName(month)}</h1>
         <MonthStepper
           month={month}
           onChange={(m) => setParams(new URLSearchParams({ m }), "push")}
         />
-      </PageHead>
+        <span className="hero-sync">
+          <SyncPill />
+        </span>
+      </header>
+      <NeedsBanner />
       <div className="hero-grid">
         <div className="hero-figures">
           <div className="label">Spent</div>
@@ -58,7 +69,7 @@ export const Hero = () => {
             ) : null}
             <Figure label="Flex left" value={formatDollars(figures.flexLeftCents)} />
             <Figure label="Days left" value={String(figures.daysLeft)} />
-            {hasUsual ? (
+            {hasUsual && projectedVisible(day) ? (
               <Figure
                 label="Projected"
                 value={formatDollars(figures.projectedCents)}
@@ -82,7 +93,10 @@ export const Hero = () => {
       </div>
       {figures.breakdown.length > 0 ? (
         <div className="hero-mix">
-          <div className="label">Breakdown</div>
+          <div className="row-between">
+            <div className="label">Breakdown</div>
+            <a href="#/budget">All</a>
+          </div>
           <div className="mix-bar" role="img" aria-label="Spending by category">
             {figures.breakdown.map((s, i) => (
               <span
@@ -92,21 +106,31 @@ export const Hero = () => {
                   flexGrow: s.cents,
                   background: `color-mix(in srgb, var(--accent) ${tintFor(i, figures.breakdown.length)}%, var(--surface))`,
                 }}
-                data-share={Math.round((s.cents / (total || 1)) * 100)}
               />
             ))}
           </div>
-          <ul className="mix-legend">
-            {figures.breakdown.map((s) => (
-              <li key={s.categoryId ?? "other"}>
+          <ul className="mix-rows">
+            {rows.map((r) => (
+              <li key={r.id} data-category={r.name}>
                 <span className="mix-icon">
-                  <CategoryIcon
-                    name={s.name}
-                    group={byId.get(s.categoryId ?? "")?.group ?? s.group}
-                  />
+                  <CategoryIcon name={r.name} group={r.group} />
                 </span>
-                <span>{s.name}</span>
-                <span className="num muted">{formatDollars(s.cents)}</span>
+                <div className="grow">
+                  <div className="row-between">
+                    <span>{r.name}</span>
+                    <span className="num nowrap">
+                      {formatDollars(r.spentCents)}
+                      {r.capCents === null ? null : (
+                        <small className="muted"> / {formatDollars(r.capCents)}</small>
+                      )}
+                    </span>
+                  </div>
+                  {r.fillPct === null ? null : (
+                    <div className="bar" role="presentation">
+                      <div className={`fill ${r.tone}`} style={{ width: `${r.fillPct * 100}%` }} />
+                    </div>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

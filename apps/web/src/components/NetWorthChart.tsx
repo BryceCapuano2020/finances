@@ -1,7 +1,9 @@
+import { formatDollars } from "@finances/core";
 import { useState } from "react";
 import { useData } from "../data.tsx";
 import { signed } from "../lib/format.ts";
 import {
+  currentNetWorth,
   netWorthSeries,
   periodChange,
   RANGES,
@@ -9,8 +11,9 @@ import {
   rangeSeries,
   staleAccounts,
 } from "../lib/networth.ts";
+import { Chip } from "./Chip.tsx";
 import { HoverChart } from "./HoverChart.tsx";
-import { Card, Segmented } from "./ui.tsx";
+import { Segmented } from "./ui.tsx";
 
 const StaleMarker = () => {
   const { snapshot, today } = useData();
@@ -41,17 +44,21 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
   const shown = rangeSeries(netWorthSeries(points, snapshot.accounts, today), range, today);
   const change = periodChange(shown);
   return (
-    <Card
-      title={title}
-      aside={
-        <>
-          <span className={`num small ${change >= 0 ? "pos" : "neg"}`}>
-            {signed(change)} {range}
-          </span>
-          <Segmented label="Range" options={RANGES} value={range} onChange={setRange} />
-        </>
-      }
-    >
+    <section className="card networth" aria-label={title}>
+      <div className="networth-head">
+        <div className="tile">
+          <div className="label">{title}</div>
+          <div className="stat-line">
+            <div className="num value">
+              {formatDollars(currentNetWorth(points, snapshot.accounts, today))}
+            </div>
+            <Chip tone={change >= 0 ? "pos" : "neutral"}>
+              {signed(change)} {range}
+            </Chip>
+          </div>
+        </div>
+        <Segmented label="Range" options={RANGES} value={range} onChange={setRange} />
+      </div>
       <label className="switch">
         <input
           type="checkbox"
@@ -65,6 +72,6 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
       </label>
       <HoverChart series={shown} label={`${title} over ${range}`} />
       <StaleMarker />
-    </Card>
+    </section>
   );
 };

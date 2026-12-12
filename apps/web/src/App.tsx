@@ -1,3 +1,4 @@
+import { chores } from "@finances/core";
 import { type ReactNode, useCallback, useState } from "react";
 import { CommandPalette } from "./components/CommandPalette.tsx";
 import { OfflineStrip } from "./components/OfflineStrip.tsx";
@@ -11,6 +12,7 @@ import { ToastProvider } from "./components/Toast.tsx";
 import { DataProvider, useData } from "./data.tsx";
 import { reviewCount } from "./lib/groupByDay.ts";
 import { pageTitle } from "./lib/hashRoute.ts";
+import { navBadges } from "./lib/navBadges.ts";
 import { useRoute, useRouteEffects } from "./router.ts";
 import { Accounts } from "./screens/Accounts.tsx";
 import { Budget } from "./screens/Budget.tsx";
@@ -84,7 +86,7 @@ const Shell = () => {
           <>
             <Sidebar
               route={route}
-              review={reviewCount(snapshot.transactions)}
+              badges={navBadges(reviewCount(snapshot.transactions), chores(snapshot))}
               demo={demo}
               onSearch={openPalette}
             />
@@ -92,9 +94,11 @@ const Shell = () => {
           </>
         }
         top={
-          <div className="topline">
-            <SyncPill />
-          </div>
+          route === "/" ? null : (
+            <div className="topline">
+              <SyncPill />
+            </div>
+          )
         }
       >
         <Screen />
