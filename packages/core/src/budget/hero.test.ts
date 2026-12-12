@@ -51,17 +51,24 @@ describe("heroFigures", () => {
     expect(heroFigures(over, "2026-12", "2026-12-10").flexLeftCents).toBe(20000);
   });
 
-  it("projects spent plus the usual flex still to come plus fixed bills not yet posted", () => {
-    const hero = heroFigures(snapshot, "2026-12", "2026-12-10");
-    const flexRemaining = Math.round((31000 * 21) / 31);
-    expect(hero.projectedCents).toBe(20000 + flexRemaining + 100000);
-    const posted = ledger({
+  it("projects flex spent plus the usual flex curve still to come, not a straight line", () => {
+    const early = heroFigures(snapshot, "2026-12", "2026-12-08");
+    expect(early.usualToDateCents).toBe(0);
+    expect(early.projectedCents).toBe(20000 + 31000);
+    const late = heroFigures(snapshot, "2026-12", "2026-12-10");
+    expect(late.projectedCents).toBe(20000);
+  });
+
+  it("leaves fixed bills out of every pace figure", () => {
+    const withRent = ledger({
       ...snapshot,
       transactions: [...snapshot.transactions, spend("rent", "2026-12-01", 100000, "rent")],
     });
-    expect(heroFigures(posted, "2026-12", "2026-12-10").projectedCents).toBe(
-      120000 + flexRemaining,
-    );
+    const hero = heroFigures(withRent, "2026-12", "2026-12-08");
+    expect(hero.spentCents).toBe(20000);
+    expect(hero.usualTotalCents).toBe(31000);
+    expect(hero.projectedCents).toBe(51000);
+    expect(hero.breakdown.map((b) => b.categoryId)).toEqual(["dining"]);
   });
 
   it("uses the usual total and the real spend for a past month", () => {

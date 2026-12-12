@@ -1,6 +1,6 @@
 import { monthEnd, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
-import { completeMonthsBefore, countedIn, expenseTransactions } from "./spend.ts";
+import { completeMonthsBefore, countedIn, expenseTransactions, flexOnly } from "./spend.ts";
 import { median } from "./stats.ts";
 
 const PACE_MONTHS = 6;
@@ -20,7 +20,12 @@ const cumulative = (transactions: Transaction[], length: number): number[] => {
   for (const t of transactions)
     daily[dayIndex(t.date)] = (daily[dayIndex(t.date)] ?? 0) - t.amountCents;
   let running = 0;
-  return daily.map((cents) => (running += cents));
+  let peak = 0;
+  return daily.map((cents) => {
+    running += cents;
+    peak = Math.max(peak, running);
+    return peak;
+  });
 };
 
 const atDay = (curve: number[], index: number): number =>
@@ -28,7 +33,7 @@ const atDay = (curve: number[], index: number): number =>
 
 export const spendingPace = (snapshot: Snapshot, today: IsoDate): SpendingPace => {
   const month = monthOf(today);
-  const expenses = expenseTransactions(snapshot);
+  const expenses = flexOnly(snapshot, expenseTransactions(snapshot));
   const length = daysIn(month);
   const current = [
     0,

@@ -180,10 +180,10 @@ describe("spendingPace", () => {
     const deposit = { ...spend("d", "2026-12-02", 0), amountCents: 500000 };
     const base = [spend("a", "2026-12-01", 1000), deposit];
     expect(spendingPace(ledger({ transactions: base }), "2026-12-03").current).toEqual([
-      0, 1000, 0, 0,
+      0, 1000, 1000, 1000,
     ]);
     const counted = [spend("a", "2026-12-01", 1000), { ...deposit, countAsSpending: true }];
-    expect(spendingPace(ledger({ transactions: counted }), "2026-12-03").current[3]).toBe(-499000);
+    expect(spendingPace(ledger({ transactions: counted }), "2026-12-03").current[3]).toBe(1000);
     const past = [
       ...HALF_YEAR.map((m) => ({ ...deposit, id: `p-${m}`, date: `${m}-02` })),
       spend("a", "2026-12-01", 1000),

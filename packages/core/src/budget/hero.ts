@@ -1,9 +1,8 @@
 import { monthEnd, monthOf } from "../dates.ts";
 import type { Category, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { budgetFor } from "./for-month.ts";
-import { categoryNormals } from "./normals.ts";
 import { spendingPace } from "./pace.ts";
-import { countedIn, expenseTransactions, spentCents } from "./spend.ts";
+import { countedIn, expenseTransactions, flexOnly, spentCents } from "./spend.ts";
 
 const BREAKDOWN_SIZE = 5;
 
@@ -59,7 +58,7 @@ export const heroFigures = (snapshot: Snapshot, month: IsoMonth, today: IsoDate)
   const past = monthOf(today) > month;
   const day = clampToMonth(today, month);
   const pace = spendingPace(snapshot, day);
-  const counted = countedIn(snapshot, expenseTransactions(snapshot), month);
+  const counted = countedIn(snapshot, flexOnly(snapshot, expenseTransactions(snapshot)), month);
   const spent = spentCents(counted);
   const usualTotalCents = pace.average.at(-1) ?? 0;
   const usualToDate = past ? usualTotalCents : (pace.average[dayOf(day)] ?? 0);
@@ -73,12 +72,7 @@ export const heroFigures = (snapshot: Snapshot, month: IsoMonth, today: IsoDate)
         total + Math.max(0, l.plannedCents + l.rolloverCents - spentIn(counted, l.categoryId)),
       0,
     );
-  const ahead = categoryNormals(snapshot, month).reduce((total, n) => {
-    const kind = variability.get(n.categoryId);
-    if (kind === "flexible") return total + Math.round((n.normalCents * daysLeft) / length);
-    if (kind === "fixed" && spentIn(counted, n.categoryId) === 0) return total + n.normalCents;
-    return total;
-  }, 0);
+  const ahead = Math.max(0, usualTotalCents - usualToDate);
   return {
     spentCents: spent,
     usualToDateCents: usualToDate,
