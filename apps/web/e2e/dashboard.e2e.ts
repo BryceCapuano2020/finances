@@ -174,7 +174,7 @@ test("Settings shows the rule chore count", async ({ page }) => {
     /^\d+$/,
   );
   await openDemo(page, "/settings/rules");
-  await expect(page.locator(".segmented a", { hasText: "Rules" }).locator(".badge")).toHaveText(
+  await expect(page.locator(".nav-pages a", { hasText: "Rules" }).locator(".badge")).toHaveText(
     /^\d+$/,
   );
 });
@@ -185,7 +185,7 @@ test("the Settings badge opens the Rules page that holds the chores", async ({ p
   await expect(link.locator(".badge")).toHaveText("1");
   await link.click();
   await expect(page).toHaveURL(/#\/settings\/rules/);
-  await expect(page.locator(".segmented a", { hasText: "Rules" }).locator(".badge")).toHaveText(
+  await expect(page.locator(".nav-pages a", { hasText: "Rules" }).locator(".badge")).toHaveText(
     "1",
   );
 });

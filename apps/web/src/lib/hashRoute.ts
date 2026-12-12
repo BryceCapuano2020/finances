@@ -44,6 +44,8 @@ export const ROOMS: Record<RoomId, Room> = {
   },
 };
 
+export const hasPages = (room: Room): boolean => room.pages.length > 1;
+
 export const roomOf = (path: string): Room | undefined =>
   Object.values(ROOMS).find((room) => room.pages.some((page) => page.path === path));
 

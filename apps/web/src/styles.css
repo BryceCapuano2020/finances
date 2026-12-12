@@ -188,7 +188,7 @@ textarea {
   background: var(--surface-2);
   color: var(--text);
 }
-.nav a[aria-current="page"] {
+.nav a[aria-current] {
   background: var(--accent-soft);
   color: var(--accent-ink);
   font-weight: 600;
@@ -1431,9 +1431,13 @@ button.chip[aria-pressed="true"] {
   }
   .accounts-grid td.balance {
     order: 2;
+    margin-left: auto;
   }
   .accounts-grid td.source {
     display: none;
+  }
+  .accounts-grid td.account-actions {
+    order: 2;
   }
   .accounts-grid td.institution {
     order: 3;
@@ -2352,7 +2356,7 @@ h1:focus {
   background: var(--accent-soft);
   color: var(--accent-ink);
 }
-.nav .room-link[aria-current="page"] .room-icon {
+.nav .room-link[aria-current] .room-icon {
   background: var(--surface);
 }
 .nav .room-link:has(.room-body) {
@@ -2461,14 +2465,20 @@ h1:focus {
   padding: 0 var(--s3);
 }
 .roomhead {
-  display: flex;
+  display: none;
   align-items: center;
   justify-content: space-between;
   gap: var(--s3);
-  margin-bottom: calc(var(--s7) * -1 + var(--s4));
 }
-.roomhead:not(:has(.segmented)) {
-  display: none;
+.nav-pages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding: var(--s1) 0 var(--s2) calc(var(--s3) + 28px + var(--s3));
+}
+.nav .nav-pages a {
+  min-height: 32px;
+  font-size: 13px;
 }
 .gear {
   display: none;
@@ -2504,4 +2514,44 @@ h1:focus {
 .error-frame h2 {
   margin: 0;
   font-size: 15px;
+}
+
+.account-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.account-name .btn,
+.account-actions .btn.icon-only {
+  opacity: 0;
+}
+tr:hover .account-name .btn,
+tr:focus-within .account-name .btn,
+tr:hover .account-actions .btn.icon-only,
+tr:focus-within .account-actions .btn.icon-only,
+.account-hidden .account-actions .btn.icon-only {
+  opacity: 1;
+}
+.btn.icon-only {
+  padding: 0;
+  width: 28px;
+  min-height: 28px;
+  justify-content: center;
+}
+.account-name-input {
+  width: 220px;
+  text-align: left;
+  background: var(--surface-2);
+}
+.account-actions {
+  white-space: nowrap;
+}
+.account-hidden {
+  opacity: 0.55;
+}
+@media (max-width: 900px) {
+  .account-name .btn,
+  .account-actions .btn.icon-only {
+    opacity: 1;
+  }
 }

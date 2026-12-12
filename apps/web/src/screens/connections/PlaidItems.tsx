@@ -7,8 +7,8 @@ import { useAction } from "../../hooks/useAction.ts";
 import { itemState } from "../../lib/plaid.ts";
 import { openPlaidLink } from "../../lib/plaidLink.ts";
 
-export const PlaidItems = () => {
-  const { plaidItems, snapshot, demo, edit, refresh } = useData();
+export const usePlaidConnect = () => {
+  const { refresh } = useData();
   const [error, run] = useAction();
 
   const connect = (kind: "banking" | "investments", itemId?: string) =>
@@ -31,6 +31,13 @@ export const PlaidItems = () => {
         }),
       );
     });
+
+  return { error, run, connect };
+};
+
+export const PlaidItems = () => {
+  const { plaidItems, snapshot, demo, edit } = useData();
+  const { error, run, connect } = usePlaidConnect();
 
   const remove = (itemId: string, name: string) =>
     window.confirm(`Remove ${name}? Its sync stops.`) &&

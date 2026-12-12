@@ -1,0 +1,4 @@
+ALTER TABLE accounts ADD COLUMN mask TEXT;
+ALTER TABLE accounts ADD COLUMN official_name TEXT;
+ALTER TABLE accounts ADD COLUMN user_name TEXT;
+ALTER TABLE accounts ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;

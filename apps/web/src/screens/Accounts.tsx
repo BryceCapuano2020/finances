@@ -1,10 +1,18 @@
 import type { AccountType } from "@finances/core";
-import { formatCents, formatDollars, groupAccounts } from "@finances/core";
+import { formatDollars, groupAccounts } from "@finances/core";
+import { Eye, EyeOff } from "lucide-react";
+import { useState } from "react";
+import { patchJson } from "../api.ts";
+import { Button } from "../components/Button.tsx";
+import { ErrorText } from "../components/ErrorText.tsx";
 import { NetWorthChart } from "../components/NetWorthChart.tsx";
 import { Card, PageHead, Scroll } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
-import { sourceLabel } from "../lib/labels.ts";
+import { useAction } from "../hooks/useAction.ts";
+import { type AccountPatch, patchAccount } from "../lib/accountEdits.ts";
 import { netWorth } from "../lib/networth.ts";
+import { type AccountActions, AccountRow } from "./accounts/AccountRow.tsx";
+import { usePlaidConnect } from "./connections/PlaidItems.tsx";
 import { InvestmentSection } from "./investments/InvestmentSection.tsx";
 
 const HISTORY_PREFIX = "monarch:history-";
@@ -18,23 +26,64 @@ const TYPES: { type: AccountType; label: string }[] = [
 ];
 
 export const Accounts = () => {
-  const { snapshot } = useData();
+  const { snapshot, plaidItems, demo, editSnapshot } = useData();
+  const { connect } = usePlaidConnect();
+  const [error, run] = useAction();
+  const [showHidden, setShowHidden] = useState(false);
+  const real = snapshot.accounts.filter((a) => !a.id.startsWith(HISTORY_PREFIX));
+  const hiddenCount = real.filter((a) => a.hidden).length;
+
+  const save = (id: string, patch: AccountPatch) =>
+    run(() =>
+      editSnapshot(
+        (s) => ({ ...s, accounts: patchAccount(s.accounts, id, patch) }),
+        () => patchJson(`/api/accounts/${id}`, patch),
+      ),
+    );
+
+  const actions: AccountActions = {
+    rename: (id, userName) => save(id, { userName }),
+    setHidden: (id, hidden) => save(id, { hidden }),
+    live: !demo,
+    reconnect: (a) => {
+      const item = plaidItems.find((i) => i.error && i.institutionName === a.institution);
+      return item ? () => connect("banking", item.itemId) : null;
+    },
+  };
+
   return (
     <>
-      <PageHead title="Accounts" />
+      <PageHead title="Wealth">
+        {hiddenCount > 0 ? (
+          <Button
+            variant="ghost"
+            aria-pressed={showHidden}
+            onClick={() => setShowHidden((v) => !v)}
+          >
+            {showHidden ? (
+              <EyeOff size={14} strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <Eye size={14} strokeWidth={1.75} aria-hidden="true" />
+            )}
+            {showHidden ? "Hide hidden" : "Show hidden"}
+            <span className="num">{hiddenCount}</span>
+          </Button>
+        ) : null}
+      </PageHead>
+      <ErrorText message={error} />
       <NetWorthChart />
       <InvestmentSection full />
       {TYPES.map(({ type, label }) => {
-        const grouped = groupAccounts(
-          snapshot.accounts.filter((a) => a.type === type && !a.id.startsWith(HISTORY_PREFIX)),
-        );
-        const list = [...grouped.assets, ...grouped.debts];
+        const ofType = real.filter((a) => a.type === type);
+        const grouped = groupAccounts(ofType.filter((a) => !a.hidden));
+        const counted = [...grouped.assets, ...grouped.debts];
+        const list = showHidden ? [...counted, ...ofType.filter((a) => a.hidden)] : counted;
         if (list.length === 0) return null;
         return (
           <Card
             key={type}
             title={label}
-            aside={<span className="num muted small">{formatDollars(netWorth(list))}</span>}
+            aside={<span className="num muted small">{formatDollars(netWorth(counted))}</span>}
             flush
           >
             <Scroll>
@@ -47,18 +96,14 @@ export const Accounts = () => {
                     <th scope="col" className="r">
                       Balance
                     </th>
+                    <th scope="col" className="r">
+                      <span className="sr">Actions</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {list.map((a) => (
-                    <tr key={a.id}>
-                      <th scope="row">{a.name}</th>
-                      <td className="muted institution">{a.institution}</td>
-                      <td className="muted source">{sourceLabel(a.source)}</td>
-                      <td className={`num r balance ${a.balanceCents < 0 ? "neg" : ""}`}>
-                        {formatCents(a.balanceCents)}
-                      </td>
-                    </tr>
+                    <AccountRow key={a.id} account={a} actions={actions} />
                   ))}
                 </tbody>
               </table>

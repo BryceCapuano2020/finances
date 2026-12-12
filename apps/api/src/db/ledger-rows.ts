@@ -38,6 +38,10 @@ export interface AccountRow {
   balance_cents: number;
   updated_at: string;
   closed_on: string | null;
+  mask: string | null;
+  official_name: string | null;
+  user_name: string | null;
+  hidden: number;
 }
 
 export interface CategoryRow {
@@ -142,6 +146,10 @@ export const toAccount = (r: AccountRow): Account => ({
   balanceCents: r.balance_cents,
   updatedAt: r.updated_at,
   ...(r.closed_on ? { closedOn: r.closed_on } : {}),
+  ...(r.mask ? { mask: r.mask } : {}),
+  ...(r.official_name ? { officialName: r.official_name } : {}),
+  ...(r.user_name ? { userName: r.user_name } : {}),
+  ...(r.hidden ? { hidden: true } : {}),
 });
 
 export const toCategory = (r: CategoryRow): Category => ({

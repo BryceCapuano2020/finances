@@ -10,6 +10,7 @@ export interface PlaidAccount {
   account_id: string;
   name: string;
   official_name?: string | null;
+  mask?: string | null;
   type: string;
   subtype?: string | null;
   balances: { current: number | null; available?: number | null };
@@ -73,6 +74,8 @@ export const mapAccounts = (
       externalId: a.account_id,
       name: a.name,
       institution,
+      ...(a.mask && { mask: a.mask }),
+      ...(a.official_name && { officialName: a.official_name }),
       type,
       subtype: a.subtype ?? a.type,
       balanceCents: type === "credit" || type === "loan" ? negate(cents) : cents,

@@ -1,17 +1,25 @@
-import type { BudgetLine, Category, Goal, IsoMonth, Rule } from "@finances/core";
+import type { Account, BudgetLine, Category, Goal, IsoMonth, Rule } from "@finances/core";
 import {
+  type AccountRow,
   type BudgetLineRow,
   type CategoryRow,
   flag,
   type GoalRow,
   type RuleRow,
+  toAccount,
   toBudgetLine,
   toCategory,
   toGoal,
   toRule,
 } from "./ledger-rows.ts";
 
+export interface AccountPatch {
+  userName?: string | null;
+  hidden?: boolean;
+}
+
 export interface LedgerEdits {
+  updateAccount(id: string, patch: AccountPatch): Promise<Account | null>;
   setBudgetLine(
     month: IsoMonth,
     categoryId: string,
@@ -108,6 +116,23 @@ export const ledgerEdits = (db: D1Database, newId: () => string): LedgerEdits =>
         flag(category.disabled),
       );
       return category;
+    },
+
+    async updateAccount(id, patch) {
+      const row = await first<AccountRow>("SELECT * FROM accounts WHERE id = ?", id);
+      if (!row) return null;
+      const next = {
+        ...row,
+        user_name: patch.userName === undefined ? row.user_name : patch.userName?.trim() || null,
+        hidden: patch.hidden === undefined ? row.hidden : flag(patch.hidden),
+      };
+      await run(
+        "UPDATE accounts SET user_name = ?, hidden = ? WHERE id = ?",
+        next.user_name,
+        next.hidden,
+        id,
+      );
+      return toAccount(next);
     },
 
     async updateCategory(id, patch) {

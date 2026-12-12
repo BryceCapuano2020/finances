@@ -1,6 +1,6 @@
 import { Search } from "lucide-react";
 import type { ReactNode } from "react";
-import { ROOMS, type Room, roomOf } from "../lib/hashRoute.ts";
+import { hasPages, ROOMS, type Room, roomOf } from "../lib/hashRoute.ts";
 import { roomIcon, SIDEBAR_ROOMS, useRoomHref } from "./nav.ts";
 import { FigureVisual, figureText, type LiveFigures } from "./RoomFigure.tsx";
 
@@ -24,7 +24,7 @@ const RoomLink = ({
     <a
       href={badge && badgePath ? `#${badgePath}` : roomHref(room)}
       className="room-link"
-      aria-current={active ? "page" : undefined}
+      aria-current={active ? (hasPages(room) ? "true" : "page") : undefined}
     >
       <span className="room-icon">
         <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -42,6 +42,30 @@ const RoomLink = ({
     </a>
   );
 };
+
+const RoomPages = ({
+  room,
+  route,
+  badges,
+}: {
+  room: Room;
+  route: string;
+  badges?: Record<string, number> | undefined;
+}) =>
+  hasPages(room) ? (
+    <div className="nav-pages">
+      {room.pages.map((page) => (
+        <a
+          key={page.path}
+          href={`#${page.path}`}
+          aria-current={route === page.path ? "page" : undefined}
+        >
+          {page.label}
+          {badges?.[page.path] ? <span className="badge">{badges[page.path]}</span> : null}
+        </a>
+      ))}
+    </div>
+  ) : null;
 
 export const Sidebar = ({
   route,
@@ -67,7 +91,10 @@ export const Sidebar = ({
         <kbd>⌘K</kbd>
       </button>
       {SIDEBAR_ROOMS.map((room) => (
-        <RoomLink key={room.id} room={room} active={current === room.id} figures={figures} />
+        <div key={room.id} className="nav-room">
+          <RoomLink room={room} active={current === room.id} figures={figures} />
+          {current === room.id ? <RoomPages room={room} route={route} badges={badges} /> : null}
+        </div>
       ))}
       <div className="nav-foot">
         {demo ? <span className="chip accent">Demo</span> : null}
@@ -80,6 +107,9 @@ export const Sidebar = ({
           />
           {sync}
         </div>
+        {current === "settings" ? (
+          <RoomPages room={ROOMS.settings} route={route} badges={badges} />
+        ) : null}
       </div>
     </nav>
   );

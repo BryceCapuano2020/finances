@@ -1,5 +1,5 @@
 import { Settings } from "lucide-react";
-import { ROOMS, roomOf } from "../lib/hashRoute.ts";
+import { hasPages, ROOMS, roomOf } from "../lib/hashRoute.ts";
 
 export const RoomHeader = ({
   route,
@@ -9,7 +9,7 @@ export const RoomHeader = ({
   badges: Record<string, number>;
 }) => {
   const room = roomOf(route);
-  const pages = room && room.pages.length > 1 ? room.pages : [];
+  const pages = room && hasPages(room) ? room.pages : [];
   return (
     <header className="roomhead">
       {pages.length ? (
