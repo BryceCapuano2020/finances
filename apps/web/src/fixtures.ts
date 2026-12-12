@@ -392,6 +392,7 @@ export const demoInvestments = (
       from,
       to,
       series: [only],
+      portfolioValueCents: INVESTMENT_START_CENTS,
       twr: { total: 0, annualized: null },
       benchmark: { symbol: "SPY", series: [only], twr: { total: 0, annualized: null } },
       contributions: { inCents: 0, outCents: 0, netCents: 0 },
@@ -410,18 +411,26 @@ export const demoInvestments = (
     };
   };
   const indices = Array.from({ length: days + 1 }, (_, i) => i);
+  const total = accounts
+    .filter((a) => a.type === "investment")
+    .reduce((sum, a) => sum + a.balanceCents, 0);
+  const endOn = (points: ValuePoint[]): ValuePoint[] => {
+    const last = points.at(-1)?.valueCents || 1;
+    return points.map((p) => ({ ...p, valueCents: Math.round((p.valueCents * total) / last) }));
+  };
   const deposited = Math.floor(days / 30) * MONTHLY_DEPOSIT_CENTS;
   return {
     from,
     to,
-    series: indices.map((i) => dayPoint(i, 0.09, 0)),
+    series: endOn(indices.map((i) => dayPoint(i, 0.09, 0))),
+    portfolioValueCents: total,
     twr: { total: 0.084, annualized: days > 365 ? 0.041 : null },
     benchmark:
       scenario === "no-prices"
         ? null
         : {
             symbol: "SPY",
-            series: indices.map((i) => dayPoint(i, 0.11, 2)),
+            series: endOn(indices.map((i) => dayPoint(i, 0.11, 2))),
             twr: { total: 0.101, annualized: days > 365 ? 0.049 : null },
           },
     contributions: { inCents: deposited, outCents: 0, netCents: deposited },

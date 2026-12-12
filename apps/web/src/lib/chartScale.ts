@@ -12,14 +12,20 @@ export interface Scale {
   y: (cents: number) => number;
 }
 
+const ZERO_HEADROOM = 1.05;
+
 export const makeScale = (
   series: SeriesPoint[],
   size: { width: number; height: number },
+  options: { zero?: boolean } = {},
 ): Scale => {
   const first = series[0]?.date ?? "";
   const last = series.at(-1)?.date ?? first;
   const span = first ? daysBetween(first, last) : 0;
-  const [lo, hi] = paddedExtent(series.map((p) => p.cents));
+  const values = series.map((p) => p.cents);
+  const [lo, hi] = options.zero
+    ? [0, Math.max(...values, 1) * ZERO_HEADROOM]
+    : paddedExtent(values);
   return {
     ...size,
     first,

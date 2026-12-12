@@ -18,18 +18,21 @@ export const HoverChart = ({
   label,
   referenceLabel = "Usual",
   referenceDashed = true,
+  zeroBased = false,
 }: {
   series: SeriesPoint[];
   reference?: SeriesPoint[];
   label: string;
   referenceLabel?: string;
   referenceDashed?: boolean;
+  zeroBased?: boolean;
 }) => {
   const [hover, setHover] = useState<number | null>(null);
   if (series.length === 0) return <p className="muted pad">No data yet.</p>;
   const scale = makeScale(
     [...series, ...reference].sort((a, b) => a.date.localeCompare(b.date)),
     PLOT,
+    { zero: zeroBased },
   );
   const referenceAt = (date: string) => reference.findLast((p) => p.date === date);
   const dateText = (date: string) =>

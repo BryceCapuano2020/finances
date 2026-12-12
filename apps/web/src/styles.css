@@ -1579,3 +1579,14 @@ button.chip[aria-pressed="true"] {
   width: 128px;
   text-align: left;
 }
+
+.t td,
+.t th {
+  vertical-align: middle;
+}
+.cell-input {
+  vertical-align: middle;
+}
+.investments > .row-between {
+  padding-bottom: var(--s4);
+}

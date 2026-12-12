@@ -27,6 +27,7 @@ export interface InvestmentPerformance {
   from: IsoDate;
   to: IsoDate;
   series: ValuePoint[];
+  portfolioValueCents: number;
   twr: Return | null;
   benchmark: { symbol: string; series: ValuePoint[]; twr: Return } | null;
   contributions: { inCents: number; outCents: number; netCents: number };

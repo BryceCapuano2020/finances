@@ -17,6 +17,7 @@ export const PaceHeadline = () => {
         reference={average}
         label="Spending this month against your usual pace"
         referenceLabel="Usual"
+        zeroBased
       />
       <div className="legend small muted">
         <span className="legend-solid">This month</span>

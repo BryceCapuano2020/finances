@@ -1,8 +1,7 @@
-import { formatDollars, portfolioValue, withPortfolioValue } from "@finances/core";
+import { formatDollars } from "@finances/core";
 import { useState } from "react";
 import { HoverChart } from "../../components/HoverChart.tsx";
 import { Segmented, Stat } from "../../components/ui.tsx";
-import { useData } from "../../data.tsx";
 import { useInvestments } from "../../hooks/useInvestments.ts";
 import { signed } from "../../lib/format.ts";
 import {
@@ -18,15 +17,10 @@ import {
 export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
   const [range, setRange] = useState<InvestmentRange>("1Y");
   const { data, error } = useInvestments(range);
-  const { snapshot, today } = useData();
-  const hasAccounts = snapshot.accounts.some((a) => a.type === "investment");
-  const total = portfolioValue(snapshot.accounts);
   const notes = data ? investmentNotes(data.availability) : [];
-  const portfolio = toSeries(
-    data && data.series.length > 0 ? withPortfolioValue(data.series, today, total) : data?.series,
-  );
+  const portfolio = toSeries(data?.series);
   const benchmark = toSeries(data?.benchmark?.series);
-  const value = hasAccounts ? total : undefined;
+  const value = data?.portfolioValueCents;
   const history = hasHistory(data?.series);
   const c = data?.contributions;
 
