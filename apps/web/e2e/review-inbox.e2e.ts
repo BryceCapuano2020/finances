@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openDemo } from "./helpers.ts";
+import { goTo, openDemo } from "./helpers.ts";
 
 const count = (page: Page) => page.locator(".rv-count");
 const card = (page: Page) => page.locator(".rv-card").first();
@@ -101,6 +101,14 @@ test.describe("review inbox keys", () => {
     await page.keyboard.press("1");
     await expect(list).toHaveCount(0);
     await expect(done(page)).toHaveCount(1);
+  });
+
+  test("e on a payback card links the suggested charge", async ({ page }) => {
+    while ((await merchant(page).innerText()) !== "Sam Rivera") await page.keyboard.press("j");
+    await page.keyboard.press("e");
+    await expect(done(page)).toHaveCount(1);
+    await goTo(page, "/spending/transactions");
+    await expect(page.locator('[data-tx-id="t-dinner"]')).toContainText("Paid back $30");
   });
 
   test("p then n keeps the payback unlinked", async ({ page }) => {

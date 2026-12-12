@@ -48,7 +48,7 @@ const suggestedLinks = (
   const since = windowStart(snapshot);
   return (snapshot.paybackLinks ?? []).flatMap((link) => {
     const transaction = byId.get(link.paybackId);
-    return !link.confirmed && transaction && transaction.date >= since
+    return !link.confirmed && transaction && !transaction.reviewed && transaction.date >= since
       ? [{ transaction, link }]
       : [];
   });
