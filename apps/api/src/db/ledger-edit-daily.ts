@@ -71,7 +71,7 @@ export const ledgerDailyEdits = (db: D1Database, newId: () => string): LedgerDai
         `INSERT INTO transfer_pairs (id, out_id, in_id, confirmed)
          SELECT ?, ?, ?, 1 WHERE EXISTS (SELECT 1 FROM transactions WHERE id = ?)
            AND EXISTS (SELECT 1 FROM transactions WHERE id = ?)
-         ON CONFLICT(out_id, in_id) DO UPDATE SET confirmed = 1`,
+         ON CONFLICT(out_id, in_id) DO UPDATE SET confirmed = 1, dismissed = 0`,
         manualId(),
         outId,
         inId,
@@ -87,15 +87,26 @@ export const ledgerDailyEdits = (db: D1Database, newId: () => string): LedgerDai
       return row && toTransferPair(row);
     },
 
-    deleteTransferPair: (id) => removed("DELETE FROM transfer_pairs WHERE id = ?", id),
+    deleteTransferPair: (id) =>
+      removed(
+        "UPDATE transfer_pairs SET dismissed = 1, confirmed = 0 WHERE id = ? AND dismissed = 0",
+        id,
+      ),
 
     async confirmPaybackLink(id) {
-      await run("UPDATE payback_links SET confirmed = 1 WHERE id = ?", id);
-      const row = await first<PaybackLinkRow>("SELECT * FROM payback_links WHERE id = ?", id);
+      await run("UPDATE payback_links SET confirmed = 1 WHERE id = ? AND dismissed = 0", id);
+      const row = await first<PaybackLinkRow>(
+        "SELECT * FROM payback_links WHERE id = ? AND dismissed = 0",
+        id,
+      );
       return row && toPaybackLink(row);
     },
 
-    deletePaybackLink: (id) => removed("DELETE FROM payback_links WHERE id = ?", id),
+    deletePaybackLink: (id) =>
+      removed(
+        "UPDATE payback_links SET dismissed = 1, confirmed = 0 WHERE id = ? AND dismissed = 0",
+        id,
+      ),
 
     async createTag(name) {
       const tag = { id: manualId(), name };

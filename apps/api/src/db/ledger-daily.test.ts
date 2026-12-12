@@ -122,6 +122,38 @@ describe("transfer pairs", () => {
   });
 });
 
+describe("dismissed suggestions", () => {
+  it("keeps a deleted transfer pair gone when the same suggestion comes back", async () => {
+    const ledger = await setup();
+    const pair = { id: "p1", outId: "t1", inId: "t2", confirmed: false };
+    await ledger.replaceAutoTransferPairs([pair]);
+    expect(await ledger.deleteTransferPair("p1")).toBe(true);
+    expect(await ledger.deleteTransferPair("p1")).toBe(false);
+    await ledger.replaceAutoTransferPairs([pair, { ...pair, id: "p2", outId: "t1", inId: "t3" }]);
+    expect(ids((await snapshot(ledger)).transferPairs ?? [])).toEqual(["p2"]);
+  });
+
+  it("lets a manual confirmation bring a dismissed pair back", async () => {
+    const ledger = await setup();
+    await ledger.replaceAutoTransferPairs([
+      { id: "p1", outId: "t1", inId: "t2", confirmed: false },
+    ]);
+    await ledger.deleteTransferPair("p1");
+    expect(await ledger.confirmTransferPair("t1", "t2")).toMatchObject({ confirmed: true });
+    expect(ids((await snapshot(ledger)).transferPairs ?? [])).toHaveLength(1);
+  });
+
+  it("keeps a deleted payback link gone when the same suggestion comes back", async () => {
+    const ledger = await setup();
+    const link = { id: "k1", chargeId: "t1", paybackId: "t2", confirmed: false };
+    await ledger.replacePaybackSuggestions([link]);
+    expect(await ledger.deletePaybackLink("k1")).toBe(true);
+    await ledger.replacePaybackSuggestions([link]);
+    expect((await snapshot(ledger)).paybackLinks).toEqual([]);
+    expect(await ledger.confirmPaybackLink("k1")).toBeNull();
+  });
+});
+
 describe("payback links", () => {
   it("replaces only unconfirmed suggestions and confirms one", async () => {
     const ledger = await setup();

@@ -350,7 +350,7 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
 
     async replaceAutoTransferPairs(pairs) {
       await db.batch([
-        db.prepare("DELETE FROM transfer_pairs WHERE confirmed = 0"),
+        db.prepare("DELETE FROM transfer_pairs WHERE confirmed = 0 AND dismissed = 0"),
         ...pairs.map((p) =>
           db
             .prepare(
@@ -365,7 +365,7 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
 
     async replacePaybackSuggestions(links) {
       await db.batch([
-        db.prepare("DELETE FROM payback_links WHERE confirmed = 0"),
+        db.prepare("DELETE FROM payback_links WHERE confirmed = 0 AND dismissed = 0"),
         ...links.map((l) =>
           db
             .prepare(
