@@ -9,7 +9,7 @@ export interface NetCost {
 
 export interface Suggestion {
   link: PaybackLink;
-  paybackId: string;
+  rowId: string;
   label: string;
 }
 
@@ -28,12 +28,18 @@ export const paybackNet = (
 export const suggestions = (links: PaybackLink[], byId: Map<string, Transaction>): Suggestion[] =>
   links.flatMap((link) => {
     const charge = byId.get(link.chargeId);
-    if (link.confirmed || !charge || !byId.has(link.paybackId)) return [];
+    const payback = byId.get(link.paybackId);
+    if (link.confirmed || !charge || !payback) return [];
     return [
       {
         link,
-        paybackId: link.paybackId,
+        rowId: payback.id,
         label: `Payback for ${charge.merchant} ${shortDate(charge.date)}`,
+      },
+      {
+        link,
+        rowId: charge.id,
+        label: `Payback from ${payback.merchant} ${shortDate(payback.date)}`,
       },
     ];
   });

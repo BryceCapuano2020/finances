@@ -50,16 +50,45 @@ describe("suggestPaybacks", () => {
     expect(suggestPaybacks(snap([charge("c", "2026-12-01"), plain]))).toEqual([]);
   });
 
-  it("allows 14 days after and not 15, and nothing before the charge", () => {
+  it("allows 14 days after and not 15", () => {
     expect(
       suggestPaybacks(snap([charge("c", "2026-12-01"), payback("p", "2026-12-15")])),
     ).toHaveLength(1);
     expect(suggestPaybacks(snap([charge("c", "2026-12-01"), payback("p", "2026-12-16")]))).toEqual(
       [],
     );
-    expect(suggestPaybacks(snap([charge("c", "2026-12-05"), payback("p", "2026-12-04")]))).toEqual(
+  });
+
+  it("allows a payback 5 days before the posted charge and not 6", () => {
+    expect(
+      suggestPaybacks(snap([charge("c", "2026-12-08"), payback("p", "2026-12-05")])),
+    ).toHaveLength(1);
+    expect(
+      suggestPaybacks(snap([charge("c", "2026-12-08"), payback("p", "2026-12-03")])),
+    ).toHaveLength(1);
+    expect(suggestPaybacks(snap([charge("c", "2026-12-08"), payback("p", "2026-12-02")]))).toEqual(
       [],
     );
+  });
+
+  it("suggests once the charge posts in a later sync", () => {
+    const pending = charge("c-pending", "2026-12-05");
+    const early = payback("p", "2026-12-05");
+    expect(suggestPaybacks(snap([{ ...pending, pending: true }, early]))).toEqual([]);
+    expect(suggestPaybacks(snap([charge("c", "2026-12-08"), early]))).toEqual([
+      { id: "payback:c:p", chargeId: "c", paybackId: "p", confirmed: false },
+    ]);
+  });
+
+  it("prefers the nearer charge whichever side it falls on", () => {
+    const result = suggestPaybacks(
+      snap([
+        charge("before", "2026-12-01"),
+        charge("after", "2026-12-11"),
+        payback("p", "2026-12-10"),
+      ]),
+    );
+    expect(result[0]?.chargeId).toBe("after");
   });
 
   it("allows the same day", () => {
