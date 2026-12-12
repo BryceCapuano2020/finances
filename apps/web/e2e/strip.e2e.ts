@@ -20,6 +20,13 @@ for (const width of [1440, 375]) {
       }
     });
 
+    test("the month line sits above the strip", async ({ page }) => {
+      await openDemo(page, "/spending");
+      const line = await heading(page).boundingBox();
+      const top = await strip(page).boundingBox();
+      expect(line?.y ?? Infinity).toBeLessThan(top?.y ?? 0);
+    });
+
     test("outlines the month and rings today", async ({ page }) => {
       await openDemo(page, "/spending");
       await expect(strip(page).locator(".heat-outline")).toHaveCount(1);
@@ -98,6 +105,7 @@ test.describe("year strip on a phone", () => {
 
   test("shows the last four months and scrolls back", async ({ page }) => {
     await openDemo(page, "/spending");
+    await strip(page).scrollIntoViewIfNeeded();
     const box = await strip(page)
       .locator(".strip-scroll")
       .evaluate((el) => ({

@@ -16,8 +16,8 @@ export const Dashboard = () => {
       <ViewSwitch view={view} />
       {view === "spending" ? (
         <>
-          <YearStrip />
           <Hero />
+          <YearStrip />
         </>
       ) : null}
       {view === "networth" ? (
