@@ -50,6 +50,7 @@ export interface Transaction {
   tagIds?: string[];
   notes: string;
   pending: boolean;
+  countAsSpending?: boolean;
   reviewed: boolean;
   countAsSpending?: boolean;
 }

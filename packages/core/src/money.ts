@@ -14,3 +14,30 @@ export const formatDollars = (cents: number): string => {
 
 export const formatPercent = (ratio: number, digits = 1): string =>
   `${(ratio * 100).toFixed(digits)}%`;
+
+const MINUS = "\u2212";
+const STEPS = [1, 2, 2.5, 5, 10];
+
+export const niceTicks = (max: number, count: number): number[] => {
+  const raw = max / count;
+  if (!(raw > 0)) return [0, 1];
+  const magnitude = 10 ** Math.floor(Math.log10(raw));
+  const step = (STEPS.find((s) => s * magnitude >= raw) ?? 10) * magnitude;
+  return Array.from({ length: Math.ceil(max / step - 1e-9) + 1 }, (_, i) => i * step);
+};
+
+const compact = (value: number): string => `${Math.round(value * 10) / 10}`;
+
+export const formatAxis = (cents: number): string => {
+  const dollars = Math.abs(cents) / 100;
+  const sign = cents < 0 ? MINUS : "";
+  if (dollars >= 1_000_000) return `${sign}$${compact(dollars / 1_000_000)}M`;
+  if (dollars >= 1_000) return `${sign}$${compact(dollars / 1_000)}K`;
+  return `${sign}$${Math.round(dollars)}`;
+};
+
+export const formatSigned = (cents: number): string => {
+  const text = formatDollars(Math.abs(cents));
+  if (Math.round(Math.abs(cents) / 100) === 0) return text;
+  return `${cents < 0 ? MINUS : "+"}${text}`;
+};

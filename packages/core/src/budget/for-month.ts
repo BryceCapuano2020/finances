@@ -38,7 +38,8 @@ export const budgetFor = (snapshot: Snapshot, month: IsoMonth): BudgetLine[] => 
     if (!opening || month < opening.month) return 0;
     let carried = opening.rolloverCents;
     const start = opening.month > firstCoveredMonth ? opening.month : firstCoveredMonth;
-    for (let m = start; m < month; m = addMonths(m, 1)) {
+    const openMonth = monthOf(snapshot.asOf);
+    for (let m = start; m < month && m < openMonth; m = addMonths(m, 1)) {
       carried += (planned.get(key(categoryId, m)) ?? 0) + (actual.get(key(categoryId, m)) ?? 0);
     }
     return carried;

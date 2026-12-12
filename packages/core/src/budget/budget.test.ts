@@ -171,3 +171,19 @@ describe("budgetFor", () => {
     expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(8000);
   });
 });
+
+describe("budgetFor rollover and the open month", () => {
+  const snapshot = withSnapshot({
+    asOf: "2026-12-10",
+    categories: [dining],
+    budget: ["2026-10", "2026-11", "2026-12", "2027-01"].map((month) =>
+      line({ month, categoryId: "dining", plannedCents: 10000 }),
+    ),
+    transactions: [spend("a", "2026-11-05", 4000), spend("b", "2026-12-05", 9000)],
+  });
+
+  it("rolls only closed months into the open and later months", () => {
+    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(10000 - 4000);
+    expect(budgetFor(snapshot, "2027-01")[0]?.rolloverCents).toBe(10000 - 4000);
+  });
+});

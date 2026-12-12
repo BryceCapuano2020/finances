@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { formatCents, formatDollars, formatPercent } from "./money.ts";
+import {
+  formatAxis,
+  formatCents,
+  formatDollars,
+  formatPercent,
+  formatSigned,
+  niceTicks,
+} from "./money.ts";
 
 describe("formatCents", () => {
   it("formats positive amounts with grouping", () => {
@@ -42,5 +49,38 @@ describe("edge cases", () => {
 
   it("rejects values that are not finite", () => {
     expect(() => formatDollars(Number.NaN)).toThrow(RangeError);
+  });
+});
+
+describe("niceTicks", () => {
+  it("starts at 0 and uses round steps", () => {
+    expect(niceTicks(1000, 4)).toEqual([0, 250, 500, 750, 1000]);
+    expect(niceTicks(940, 4)).toEqual([0, 250, 500, 750, 1000]);
+    expect(niceTicks(87, 4)).toEqual([0, 25, 50, 75, 100]);
+    expect(niceTicks(1800, 4)).toEqual([0, 500, 1000, 1500, 2000]);
+    expect(niceTicks(7, 5)).toEqual([0, 2, 4, 6, 8]);
+  });
+
+  it("returns only zero and one step for an empty range", () => {
+    expect(niceTicks(0, 4)).toEqual([0, 1]);
+  });
+});
+
+describe("formatAxis", () => {
+  it("shortens thousands and millions", () => {
+    expect(formatAxis(0)).toBe("$0");
+    expect(formatAxis(50000)).toBe("$500");
+    expect(formatAxis(100000)).toBe("$1K");
+    expect(formatAxis(250000)).toBe("$2.5K");
+    expect(formatAxis(15000000)).toBe("$150K");
+    expect(formatAxis(120000000)).toBe("$1.2M");
+  });
+});
+
+describe("formatSigned", () => {
+  it("uses a plus and the true minus sign", () => {
+    expect(formatSigned(45700)).toBe("+$457");
+    expect(formatSigned(-45700)).toBe("−$457");
+    expect(formatSigned(0)).toBe("$0");
   });
 });
