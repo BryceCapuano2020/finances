@@ -44,8 +44,10 @@ export const transactionFilter = (q: Partial<ListQuery>) => {
       ...q.tagIds,
     );
   }
-  if (q.minCents !== undefined) add("t.amount_cents >= ?", q.minCents);
-  if (q.maxCents !== undefined) add("t.amount_cents <= ?", q.maxCents);
+  if (q.minCents !== undefined) add("ABS(t.amount_cents) >= ?", q.minCents);
+  if (q.maxCents !== undefined) add("ABS(t.amount_cents) <= ?", q.maxCents);
+  if (q.direction === "in") add("t.amount_cents > 0");
+  if (q.direction === "out") add("t.amount_cents < 0");
   if (q.reviewed !== undefined) add(`${reviewedExpr} = ?`, q.reviewed ? 1 : 0);
   if (q.text) {
     const like = `%${escapeLike(q.text)}%`;

@@ -1,15 +1,16 @@
-import type { Transaction, TransactionQuery } from "@finances/core";
-import { useCallback, useEffect, useState } from "react";
+import type { IsoMonth, Transaction, TransactionQuery } from "@finances/core";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { getJson } from "../../api.ts";
 import { useData } from "../../data.tsx";
 import { useEditors } from "../../hooks/useEditors.ts";
+import { countedRows } from "../../lib/countedList.ts";
 import { queryParams } from "../../lib/transactionFilters.ts";
 import type { TxPatch } from "../../lib/transactionPatch.ts";
 
 const PAGE_SIZE = 500;
 const FROM = "2000-01-01";
 
-export const useTransactions = (query: TransactionQuery) => {
+export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth | null) => {
   const { snapshot, demo, today, patchTransaction } = useData();
   const editors = useEditors();
   const [live, setLive] = useState<Transaction[]>([]);
@@ -17,6 +18,11 @@ export const useTransactions = (query: TransactionQuery) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const key = queryParams(query).toString();
+  const local = demo || countedMonth !== null;
+  const counted = useMemo(
+    () => (countedMonth ? countedRows(snapshot, countedMonth) : []),
+    [snapshot, countedMonth],
+  );
 
   const fetchPage = useCallback(
     (offset: number) => {
@@ -31,7 +37,7 @@ export const useTransactions = (query: TransactionQuery) => {
   );
 
   useEffect(() => {
-    if (demo) return;
+    if (local) return;
     let cancelled = false;
     setLoading(true);
     setDone(false);
@@ -47,7 +53,7 @@ export const useTransactions = (query: TransactionQuery) => {
     return () => {
       cancelled = true;
     };
-  }, [demo, fetchPage]);
+  }, [local, fetchPage]);
 
   const loadMore = async () => {
     setLoading(true);
@@ -76,8 +82,8 @@ export const useTransactions = (query: TransactionQuery) => {
   };
 
   return {
-    transactions: demo ? snapshot.transactions : live,
-    done,
+    transactions: countedMonth ? counted : demo ? snapshot.transactions : live,
+    done: local || done,
     loading,
     error,
     loadMore,

@@ -262,7 +262,9 @@ describe("search", () => {
     expect(await search({ accountId: "a2" })).toEqual(["t1"]);
     expect(await search({ categoryIds: ["c2"] })).toEqual(["t1"]);
     expect(await search({ tagIds: [tag.id] })).toEqual(["t3"]);
-    expect(await search({ minCents: -500, maxCents: -50 })).toEqual(["t1"]);
+    expect(await search({ minCents: 50, maxCents: 500 })).toEqual(["t1"]);
+    expect(await search({ minCents: 50, maxCents: 500, direction: "out" })).toEqual(["t1"]);
+    expect(await search({ minCents: 50, maxCents: 500, direction: "in" })).toEqual([]);
     expect(await search({ reviewed: true })).toEqual(["t2"]);
     expect(await search({ reviewed: false })).toEqual(["t1", "t3"]);
     expect(await search({ from: "2026-01-03", to: "2026-01-03" })).toEqual(["t3"]);

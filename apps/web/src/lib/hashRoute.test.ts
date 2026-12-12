@@ -36,13 +36,15 @@ describe("transaction query in the hash", () => {
       accountIds: ["a1"],
       categoryIds: ["c1", "c2"],
       tagIds: ["t1"],
-      minCents: -5000,
-      maxCents: -100,
+      minCents: 5000,
+      maxCents: 100,
       from: "2030-12-01",
       to: "2030-12-31",
       reviewed: false,
+      direction: "out" as const,
     };
     const params = queryToParams(query);
+    expect(params.get("dir")).toBe("out");
     expect(params.get("review")).toBe("1");
     expect(params.getAll("cat")).toEqual(["c1", "c2"]);
     expect(paramsToQuery(params)).toEqual(query);
@@ -50,6 +52,9 @@ describe("transaction query in the hash", () => {
   it("is empty for no filters", () => {
     expect([...queryToParams({}).keys()]).toEqual([]);
     expect(paramsToQuery(new URLSearchParams())).toEqual({});
+  });
+  it("ignores a junk direction", () => {
+    expect(paramsToQuery(new URLSearchParams("dir=sideways"))).toEqual({});
   });
   it("ignores junk numbers", () => {
     expect(paramsToQuery(new URLSearchParams("min=abc"))).toEqual({});

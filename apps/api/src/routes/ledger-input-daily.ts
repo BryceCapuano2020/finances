@@ -27,6 +27,7 @@ const queryFields: Fields<TransactionQuery> = {
   from: isDate,
   to: isDate,
   reviewed: isBoolean,
+  direction: oneOf("in", "out"),
 };
 
 const filterFields: Fields<Omit<SavedFilter, "id">> = {
@@ -92,6 +93,7 @@ export const parseSearchParams = (params: URLSearchParams): TransactionQuery | n
     from: params.get("from"),
     to: params.get("to"),
     reviewed: toBoolean(params.get("reviewed")),
+    direction: params.get("direction"),
   };
   const defined = Object.fromEntries(
     Object.entries(candidate).flatMap(([key, value]) => {

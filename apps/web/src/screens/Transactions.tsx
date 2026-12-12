@@ -1,10 +1,12 @@
-import { formatCents, type TransactionQuery } from "@finances/core";
+import { formatDollars, isIsoMonth, type TransactionQuery } from "@finances/core";
 import { useEffect, useMemo, useState } from "react";
 import { ErrorText } from "../components/ErrorText.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useEditors } from "../hooks/useEditors.ts";
-import { longDay } from "../lib/dates.ts";
+import { daySpent, spentOf } from "../lib/countedList.ts";
+import { longDay, monthLabel } from "../lib/dates.ts";
+import { signed } from "../lib/format.ts";
 import { groupByDay, reviewCount } from "../lib/groupByDay.ts";
 import { paramsToQuery, queryToParams } from "../lib/hashRoute.ts";
 import { paybackNet, suggestions, transferIds } from "../lib/paybacks.ts";
@@ -19,6 +21,13 @@ import { useTransactions } from "./transactions/useTransactions.ts";
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 
+const DaySpend = ({ cents }: { cents: number }) =>
+  cents === 0 ? null : (
+    <span className={`num ${cents < 0 ? "pos" : ""}`}>
+      {cents < 0 ? signed(-cents, formatDollars) : formatDollars(cents)}
+    </span>
+  );
+
 export const Transactions = () => {
   const { snapshot, savedFilters, today } = useData();
   const { categories, accounts } = snapshot;
@@ -30,6 +39,8 @@ export const Transactions = () => {
   // biome-ignore lint/correctness/useExhaustiveDependencies: the query follows the URL text
   const query = useMemo(() => paramsToQuery(params), [key]);
   const openId = params.get("tx");
+  const countedParam = params.get("counted");
+  const countedMonth = countedParam && isIsoMonth(countedParam) ? countedParam : null;
   const setQuery = (next: TransactionQuery) => {
     const sameButText =
       JSON.stringify({ ...next, text: undefined }) ===
@@ -44,7 +55,10 @@ export const Transactions = () => {
     else p.delete("tx");
     setParams(p, id ? "push" : "replace");
   };
-  const { transactions, done, loading, error, loadMore, patch, setTags } = useTransactions(query);
+  const { transactions, done, loading, error, loadMore, patch, setTags } = useTransactions(
+    query,
+    countedMonth,
+  );
   const [cursorId, setCursorId] = useState<string | null>(null);
   const [pickerId, setPickerId] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
@@ -61,6 +75,14 @@ export const Transactions = () => {
     [transactions, query, categories],
   );
   const groups = useMemo(() => groupByDay(filtered), [filtered]);
+  const daySpend = useMemo(
+    () =>
+      daySpent(
+        snapshot,
+        groups.map((g) => g.date),
+      ),
+    [snapshot, groups],
+  );
   const opened = transactions.find((t) => t.id === openId);
 
   const attempt = (work: Promise<unknown>) =>
@@ -117,6 +139,12 @@ export const Transactions = () => {
       <PageHead title="Transactions">
         <span className="muted small">{reviewCount(transactions)} need review</span>
       </PageHead>
+      {countedMonth ? (
+        <div className="hero-fig">
+          <div className="label">Spent in {monthLabel(countedMonth)}</div>
+          <div className="num value">{formatDollars(spentOf(filtered))}</div>
+        </div>
+      ) : null}
       <Filters
         query={query}
         accounts={accounts}
@@ -136,7 +164,7 @@ export const Transactions = () => {
             <section key={g.date} aria-label={g.date}>
               <h3 className="day-head">
                 <span>{g.date === today ? "Today" : longDay(g.date)}</span>
-                <span className="num">{formatCents(g.totalCents)}</span>
+                <DaySpend cents={daySpend.get(g.date) ?? 0} />
               </h3>
               {g.items.map((t) => {
                 const suggestion = suggested.get(t.id);

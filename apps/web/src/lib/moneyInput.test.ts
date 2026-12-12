@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { centsToInput, dollarsToCents, signedDollarsToCents } from "./moneyInput.ts";
+import { centsToInput, dollarsToCents } from "./moneyInput.ts";
 
 describe("moneyInput", () => {
   it("parses dollars to whole cents", () => {
@@ -25,15 +25,5 @@ describe("planned amount display", () => {
     expect(plannedLabel(200000)).toBe("$2,000");
     expect(plannedLabel(123456)).toBe("$1,234.56");
     expect(plannedLabel(0)).toBe("$0");
-  });
-});
-
-describe("signedDollarsToCents", () => {
-  it("accepts a leading minus", () => {
-    expect(signedDollarsToCents("-5.50")).toBe(-550);
-    expect(signedDollarsToCents("$-1,000")).toBe(-100000);
-    expect(signedDollarsToCents("12")).toBe(1200);
-    expect(signedDollarsToCents("-")).toBeNull();
-    expect(signedDollarsToCents("")).toBeNull();
   });
 });

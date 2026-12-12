@@ -4,7 +4,7 @@ import { DateField } from "../../components/DateField.tsx";
 import { Select } from "../../components/Select.tsx";
 import { useData } from "../../data.tsx";
 import { datePresets } from "../../lib/datePresets.ts";
-import { centsToInput, signedDollarsToCents } from "../../lib/moneyInput.ts";
+import { centsToInput, dollarsToCents } from "../../lib/moneyInput.ts";
 import { isEmptyQuery } from "../../lib/transactionFilters.ts";
 
 const withoutKey = (q: TransactionQuery, key: keyof TransactionQuery): TransactionQuery => {
@@ -24,7 +24,7 @@ const AmountInput = ({
   const [text, setText] = useState(cents === undefined ? "" : centsToInput(cents));
   useEffect(() => {
     setText((current) =>
-      signedDollarsToCents(current) === (cents ?? null)
+      dollarsToCents(current) === (cents ?? null)
         ? current
         : cents === undefined
           ? ""
@@ -40,7 +40,7 @@ const AmountInput = ({
         value={text}
         onChange={(e) => {
           setText(e.target.value);
-          onChange(signedDollarsToCents(e.target.value));
+          onChange(dollarsToCents(e.target.value));
         }}
       />
     </label>
@@ -131,6 +131,23 @@ export const Filters = ({
           value={query.tagIds?.[0] ?? ""}
           options={tags}
           onChange={(id) => setList("tagIds", id)}
+        />
+        <Select
+          label="Direction"
+          value={query.direction ?? ""}
+          placeholder="All"
+          options={[
+            { value: "", label: "All" },
+            { value: "in", label: "In" },
+            { value: "out", label: "Out" },
+          ]}
+          onChange={(v) =>
+            onChange(
+              v === "in" || v === "out"
+                ? { ...query, direction: v }
+                : withoutKey(query, "direction"),
+            )
+          }
         />
         <button
           type="button"
