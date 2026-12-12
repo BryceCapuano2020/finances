@@ -48,7 +48,6 @@ export interface Transaction {
   logoUrl?: string;
   counterparty?: string;
   tagIds?: string[];
-  countAsSpending?: boolean;
   notes: string;
   pending: boolean;
   countAsSpending?: boolean;

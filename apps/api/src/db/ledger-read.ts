@@ -58,7 +58,7 @@ export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
     rules(): Promise<Rule[]>;
     transactions(query: ListQuery): Promise<Transaction[]>;
     netWorth(from: IsoDate, to: IsoDate, opts?: { backfill?: boolean }): Promise<NetWorthPoint[]>;
-    accountBalances(to: IsoDate): Promise<DatedBalance[]>;
+    accountBalances(): Promise<DatedBalance[]>;
     investmentFlows(from: IsoDate, to: IsoDate): Promise<InvestmentFlow[]>;
     prices(symbol: string, from: IsoDate, to: IsoDate): Promise<PricePoint[]>;
     recurringDecisions(): Promise<RecurringDecision[]>;
@@ -107,7 +107,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
       return row ?? null;
     },
 
-    accountBalances: (to) => all(toDatedBalance, balancesSql, to),
+    accountBalances: () => all(toDatedBalance, balancesSql),
     investmentFlows: (from, to) => investmentFlows(db, from, to),
     prices: (symbol, from, to) => prices(db, symbol, from, to),
     recurringDecisions: () =>
@@ -134,7 +134,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
     async netWorth(from, to, { backfill = false } = {}) {
       const [accountRows, balances, transactions] = await Promise.all([
         accounts(),
-        all(toDatedBalance, balancesSql, to),
+        all(toDatedBalance, balancesSql),
         all(toTransaction, backfillTransactionsSql(transactionSelect), from),
       ]);
       return netWorthSeries({ accounts: accountRows, balances, transactions }, from, to, {

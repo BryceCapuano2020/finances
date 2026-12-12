@@ -15,7 +15,13 @@ const setup = async () => {
   const store = d1Ledger(db);
   await store.upsertAccounts([
     makeAccount({ id: "i1", externalId: "i1", type: "investment", source: "plaid" }),
-    makeAccount({ id: "i2", externalId: "i2", type: "investment", source: "plaid" }),
+    makeAccount({
+      id: "i2",
+      externalId: "i2",
+      type: "investment",
+      source: "plaid",
+      balanceCents: 0,
+    }),
     makeAccount({ id: "c1", externalId: "c1", type: "cash", source: "plaid" }),
   ]);
   const app = ledgerRoutes(() => store);
@@ -23,6 +29,16 @@ const setup = async () => {
     const res = await app.request(`/investments/performance?${query}`);
     return { status: res.status, body: (await res.json()) as Record<string, any> };
   };
+  const live = (cents: number) =>
+    store.upsertAccounts([
+      makeAccount({
+        id: "i1",
+        externalId: "i1",
+        type: "investment",
+        source: "plaid",
+        balanceCents: cents,
+      }),
+    ]);
   const addFlow = (accountId: string, date: string, amountCents: number) =>
     db
       .prepare(
@@ -35,7 +51,7 @@ const setup = async () => {
       .prepare("INSERT INTO prices (symbol, date, close_cents) VALUES ('SPY', ?, ?)")
       .bind(date, closeCents)
       .run();
-  return { store, get, addFlow, addPrice };
+  return { store, get, live, addFlow, addPrice };
 };
 
 const range = "from=2026-01-01&to=2026-02-01";
@@ -47,6 +63,7 @@ const seedGrowth = async (s: Awaited<ReturnType<typeof setup>>) => {
     balance("i1", "2026-02-01", 115_500),
     balance("c1", "2026-01-01", 9_999_999),
   ]);
+  await s.live(115_500);
   await s.addFlow("i1", "2026-01-15", 5_000);
   await s.addPrice("2026-01-01", 40_000);
   await s.addPrice("2026-02-01", 44_000);
@@ -79,6 +96,7 @@ describe("GET /investments/performance", () => {
       balance("i1", "2026-01-01", 100_000),
       balance("i2", "2026-01-01", 50_000),
     ]);
+    await s.live(100_000);
     await s.store.closeAccounts(["i2"], "2026-01-10");
     const { body } = await s.get(range);
     expect(body.series).toEqual([
@@ -94,12 +112,40 @@ describe("GET /investments/performance", () => {
     expect((await s.get(range)).body.contributions.inCents).toBe(5_000);
   });
 
+  it("ends the series on the live value of open investment accounts", async () => {
+    const s = await setup();
+    await seedGrowth(s);
+    await s.live(120_000);
+    await s.store.upsertAccounts([
+      makeAccount({
+        id: "i2",
+        externalId: "i2",
+        type: "investment",
+        source: "plaid",
+        balanceCents: 30_000,
+      }),
+    ]);
+    const { body } = await s.get(range);
+    expect(body.portfolioValueCents).toBe(150_000);
+    expect(body.series.at(-1)).toEqual({ date: "2026-02-01", valueCents: 150_000 });
+  });
+
+  it("keeps history when the range ends before the latest balance", async () => {
+    const s = await setup();
+    await seedGrowth(s);
+    await s.live(999_000);
+    const { body } = await s.get("from=2026-01-01&to=2026-01-20");
+    expect(body.series.at(-1)).toEqual({ date: "2026-01-20", valueCents: 105_000 });
+    expect(body.portfolioValueCents).toBe(999_000);
+  });
+
   it("reports no prices as a missing benchmark", async () => {
     const s = await setup();
     await s.store.recordBalances([
       balance("i1", "2026-01-01", 100_000),
       balance("i1", "2026-02-01", 110_000),
     ]);
+    await s.live(110_000);
     const { body } = await s.get(range);
     expect(body.benchmark).toBeNull();
     expect(body.twr.total).toBeCloseTo(0.1, 6);
@@ -113,6 +159,7 @@ describe("GET /investments/performance", () => {
     expect(status).toBe(200);
     expect(body).toMatchObject({
       series: [],
+      portfolioValueCents: 100_000,
       twr: null,
       benchmark: null,
       contributions: { inCents: 0, outCents: 0, netCents: 0 },
@@ -126,6 +173,7 @@ describe("GET /investments/performance", () => {
       balance("i1", "2025-01-01", 100_000),
       balance("i1", "2026-06-01", 121_000),
     ]);
+    await s.live(121_000);
     const { body } = await s.get("from=2025-01-01&to=2026-06-01");
     expect(body.twr.annualized).not.toBeNull();
   });

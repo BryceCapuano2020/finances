@@ -71,6 +71,16 @@ describe("netWorth", () => {
     expect(last).toEqual(point("2026-01-12", 1_250, -200));
   });
 
+  it("keeps recorded history when the range ends before the latest balance", async () => {
+    const ledger = await seed();
+    await ledger.upsertAccounts([
+      makeAccount({ id: "a1", externalId: "e1", source: "plaid", balanceCents: 9_999 }),
+    ]);
+    await ledger.recordBalances([balance("a1", "2026-01-20", 2_000)]);
+    const series = await ledger.netWorth("2026-01-01", "2026-01-12");
+    expect(series.at(-1)).toEqual(point("2026-01-12", 1_000));
+  });
+
   it("ignores net_worth_history", async () => {
     const { ledger } = await setup();
     await ledger.replaceNetWorth("monarch", [point("2026-01-05", 9_999)]);
