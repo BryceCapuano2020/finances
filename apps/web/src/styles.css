@@ -1648,6 +1648,7 @@ h1:focus {
   top: 20vh;
   left: 50%;
   transform: translateX(-50%);
+  z-index: 41;
   width: min(560px, calc(100vw - 24px));
   background: var(--surface);
   border-radius: var(--r-lg);

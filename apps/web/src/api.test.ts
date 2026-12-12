@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, postJson } from "./api.ts";
+import { ApiError, getJson, postJson, REQUEST_TIMEOUT_MS } from "./api.ts";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe("api errors", () => {
   it("carries the status", async () => {
@@ -13,5 +16,37 @@ describe("api errors", () => {
     expect(err).toBeInstanceOf(ApiError);
     expect(err.status).toBe(404);
     expect(err.message).toBe("insight not found");
+  });
+});
+
+describe("api expiry and timeout", () => {
+  it("treats 403 as expired access", async () => {
+    vi.stubGlobal("fetch", async () => new Response("forbidden", { status: 403 }));
+    const err = (await getJson("/api/x").catch((e) => e)) as ApiError;
+    expect(err.status).toBe(401);
+  });
+  it("treats a 200 HTML login page as expired access", async () => {
+    vi.stubGlobal(
+      "fetch",
+      async () =>
+        new Response("<html></html>", { status: 200, headers: { "content-type": "text/html" } }),
+    );
+    const err = (await getJson("/api/x").catch((e) => e)) as ApiError;
+    expect(err.status).toBe(401);
+  });
+  it("gives up on a hanging request", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      (_: string, init: RequestInit) =>
+        new Promise((_, reject) => {
+          init.signal?.addEventListener("abort", () => reject(new DOMException("a", "AbortError")));
+        }),
+    );
+    const pending = getJson("/api/x").catch((e) => e);
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+    const err = (await pending) as ApiError;
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.status).toBe(408);
   });
 });

@@ -18,7 +18,7 @@ export const RuleOffer = ({
 }) => {
   const { snapshot, demo, editSnapshot } = useData();
   const toast = useToast();
-  const [error, run] = useAction();
+  const [error, run] = useAction({ exclusive: true });
   const body = ruleFromTransaction(tx, categoryId);
   const preview = { id: "preview", ...body };
   const matches = snapshot.transactions.filter((t) => matchesRule(preview, t)).length;
