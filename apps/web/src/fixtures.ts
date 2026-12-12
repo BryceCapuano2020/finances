@@ -184,7 +184,7 @@ const dayTransfers = (list: Transaction[]): TransferPair[] => {
 };
 
 const recurring: RecurringStream[] = [
-  ["rent", "Maple Property Mgmt", "monthly", 200_000, "2030-12-13"],
+  ["rent", "Maple Property Mgmt", "monthly", 200_000, "2031-01-01"],
   ["gym", "Ironworks Gym", "monthly", 12_995, "2030-12-15"],
   ["internet", "Fastlane Internet", "monthly", 5_500, "2030-12-19"],
   ["streaming", "StreamBox", "monthly", 1_599, "2030-12-22"],
@@ -193,7 +193,7 @@ const recurring: RecurringStream[] = [
   id: `r-${categoryId}`,
   merchant: String(merchant),
   cadence: cadence as RecurringStream["cadence"],
-  amountCents: Number(amountCents),
+  amountCents: -Number(amountCents),
   accountId: null,
   categoryId: String(categoryId),
   lastDate: categoryId === "gym" ? "2030-12-03" : null,

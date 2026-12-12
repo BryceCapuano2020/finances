@@ -13,7 +13,7 @@ import { cashFlow } from "../lib/cashflow.ts";
 import { monthLabel } from "../lib/dates.ts";
 import { signed } from "../lib/format.ts";
 
-export const CashFlowScreen = () => {
+export const CashFlowSection = () => {
   const { snapshot, today } = useData();
   const month = monthOf(today);
   const flow = cashFlow(
@@ -25,7 +25,6 @@ export const CashFlowScreen = () => {
   const summary = monthSummary(snapshot, month);
   return (
     <>
-      <PageHead title={`Cash flow ${monthLabel(month)}`} />
       <section className="tiles" aria-label="Cash flow figures">
         <Stat label="Income" value={formatDollars(summary.incomeCents)} />
         <Stat label="Expenses" value={formatDollars(summary.expenseCents)} />
@@ -41,6 +40,16 @@ export const CashFlowScreen = () => {
           <Sankey flow={flow} />
         </div>
       </Card>
+    </>
+  );
+};
+
+export const CashFlowScreen = () => {
+  const { today } = useData();
+  return (
+    <>
+      <PageHead title={`Cash flow ${monthLabel(monthOf(today))}`} />
+      <CashFlowSection />
     </>
   );
 };

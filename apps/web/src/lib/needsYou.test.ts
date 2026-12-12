@@ -30,8 +30,19 @@ describe("needsYou", () => {
     expect(items[1]?.label).toBe("Reconnect Example Bank");
     expect(items[1]?.dot).toBe(true);
     expect(items[3]?.label).toBe("2 bills due $2,055");
-    expect(items[0]?.href).toBe("#/transactions?review=1");
+    expect(items[0]?.href).toBe("#/review");
     expect(items[1]?.href).toBe("#/connections");
+  });
+  it("counts paybacks to link and insights, pointing at the review inbox", () => {
+    const items = needsYou({
+      unreviewed: 7,
+      brokenBanks: [],
+      dueSoon: [],
+      paybacks: 1,
+      insights: 2,
+    });
+    expect(bannerLabels(items)).toEqual(["7 to review", "1 payback to link", "2 insights"]);
+    expect(items.map((i) => i.href)).toEqual(["#/review", "#/review", "#/review"]);
   });
   it("pluralizes", () => {
     expect(

@@ -4,8 +4,8 @@ import { openDemo } from "./helpers.ts";
 const section = (page: Page) => page.locator('section[aria-label="Investment performance"]');
 
 test.describe("investments", () => {
-  test("the dashboard ends with tiles, a two-line chart and a legend", async ({ page }) => {
-    await openDemo(page, "/");
+  test("the net worth view ends with tiles, a two-line chart and a legend", async ({ page }) => {
+    await openDemo(page, "/?view=networth");
     const s = section(page);
     await s.scrollIntoViewIfNeeded();
     for (const label of ["Portfolio value", "Return", "SPY return", "Net contributions"]) {

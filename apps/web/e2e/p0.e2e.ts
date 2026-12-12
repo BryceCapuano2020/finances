@@ -1,19 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openDemo, pick, settledText } from "./helpers.ts";
 
-const rowDates = async (page: Page) =>
-  page
-    .locator('section[aria-label="Transactions"] li[data-date]')
-    .evaluateAll((els) => els.map((e) => e.getAttribute("data-date") ?? ""));
-
-test("dashboard recent transactions are newest first and carry no NEW badge", async ({ page }) => {
-  await openDemo(page, "/");
-  const dates = (await rowDates(page)).map((d) => Date.parse(d));
-  expect(dates.length).toBeGreaterThan(3);
-  expect(dates).toEqual([...dates].sort((a, b) => b - a));
-  await expect(page.locator("main")).not.toContainText(/\bNEW\b/);
-});
-
 test("a payback keeps the gross row amount with a chip and the day total agrees", async ({
   page,
 }) => {
