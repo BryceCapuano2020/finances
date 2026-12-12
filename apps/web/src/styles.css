@@ -1599,3 +1599,9 @@ button.chip[aria-pressed="true"] {
 .fund-grid td.target .cell-input {
   margin-left: auto;
 }
+
+.fund-grid td {
+  vertical-align: middle;
+  line-height: 20px;
+  height: 52px;
+}

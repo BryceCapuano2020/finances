@@ -30,7 +30,7 @@ test("sinking funds show a readable due date aligned with the row", async ({ pag
     const box = (await row.locator(sel).first().boundingBox()) ?? { y: 0, height: 0 };
     return box.y + box.height / 2;
   };
-  const target = await center(".target .cell-input");
+  const target = await center("td.target");
   const saved = await center("td.saved");
   const setAside = await center("td.setaside");
   expect(Math.abs(target - saved)).toBeLessThanOrEqual(4);
