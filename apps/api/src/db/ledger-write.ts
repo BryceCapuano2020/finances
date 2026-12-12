@@ -18,6 +18,13 @@ export type LedgerWrites = LedgerWriter &
     dismissInsight(key: string): Promise<boolean>;
   };
 
+const LINK_COLUMNS = [
+  ["transfer_pairs", "out_id"],
+  ["transfer_pairs", "in_id"],
+  ["payback_links", "charge_id"],
+  ["payback_links", "payback_id"],
+] as const;
+
 export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites => {
   const replace = (
     table: string,
@@ -170,15 +177,30 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
     async carryOverrides(moves) {
       if (!moves.length) return;
       await db.batch(
-        moves.map((m) =>
+        moves.flatMap(({ from, to }) => [
           db
             .prepare(
               `UPDATE transaction_overrides SET transaction_id = ?
                WHERE transaction_id = ?
                  AND NOT EXISTS (SELECT 1 FROM transaction_overrides WHERE transaction_id = ?)`,
             )
-            .bind(m.to, m.from, m.to),
-        ),
+            .bind(to, from, to),
+          db
+            .prepare(
+              `INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id)
+               SELECT ?, tag_id FROM transaction_tags
+               WHERE transaction_id = ? AND EXISTS (SELECT 1 FROM transactions WHERE id = ?)`,
+            )
+            .bind(to, from, to),
+          ...LINK_COLUMNS.map(([table, column]) =>
+            db
+              .prepare(
+                `UPDATE OR IGNORE ${table} SET ${column} = ?
+                 WHERE ${column} = ? AND EXISTS (SELECT 1 FROM transactions WHERE id = ?)`,
+              )
+              .bind(to, from, to),
+          ),
+        ]),
       );
     },
 

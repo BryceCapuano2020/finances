@@ -67,6 +67,7 @@ const syncTransactions = async (
 ) => {
   let cursor = item.cursor ?? "";
   const counts = { transactions: 0, removed: 0 };
+  const removed: string[] = [];
   for (let hasMore = true; hasMore; ) {
     const page = await api<SyncPage>("/transactions/sync", {
       access_token: item.accessToken,
@@ -78,13 +79,13 @@ const syncTransactions = async (
     if (changed.length > 0) await writer.upsertTransactions(changed);
     const moves = pendingMoves(incoming);
     if (moves.length > 0) await writer.carryOverrides(moves);
-    const removed = page.removed.map((r) => `plaid:${r.transaction_id}`);
-    if (removed.length > 0) await writer.removeTransactions(removed);
+    removed.push(...page.removed.map((r) => `plaid:${r.transaction_id}`));
     counts.transactions += changed.length;
-    counts.removed += removed.length;
     cursor = page.next_cursor;
     hasMore = page.has_more;
   }
+  if (removed.length > 0) await writer.removeTransactions(removed);
+  counts.removed = removed.length;
   return { counts, cursor };
 };
 
