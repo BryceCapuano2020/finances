@@ -3,7 +3,12 @@ import type { IsoDate, IsoMonth } from "./domain.ts";
 const DAY_MS = 86_400_000;
 
 const toMs = (date: IsoDate): number => Date.parse(`${date.slice(0, 10)}T00:00:00Z`);
-const fromMs = (ms: number): IsoDate => new Date(ms).toISOString().slice(0, 10);
+const fromMs = (ms: number): IsoDate =>
+  Number.isNaN(ms) ? "" : new Date(ms).toISOString().slice(0, 10);
+
+const ISO_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+export const isIsoMonth = (value: string): value is IsoMonth => ISO_MONTH.test(value);
 
 export const todayIso = (now: Date = new Date(), timeZone = "UTC"): IsoDate =>
   new Intl.DateTimeFormat("en-CA", {

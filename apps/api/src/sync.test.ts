@@ -100,9 +100,9 @@ it("records today's balance for every open account after syncing", async () => {
   const { store } = fakeStore();
   const recorded: unknown[] = [];
   const accounts = [
-    { id: "a1", balanceCents: 1000 },
-    { id: "a2", balanceCents: -500 },
-    { id: "a3", balanceCents: 9, closedOn: "2030-01-01" },
+    { id: "a1", name: "One", balanceCents: 1000 },
+    { id: "a2", name: "Two", balanceCents: -500 },
+    { id: "a3", name: "Three", balanceCents: 9, closedOn: "2030-01-01" },
   ];
   Object.assign(store, {
     snapshot: async () => ({ ...emptySnapshot, accounts }),
@@ -135,6 +135,7 @@ it("saves auto transfer pairs and payback suggestions after categorizing", async
       amountCents,
       merchant: "Move",
       rawDescription: "",
+      providerCategory: "TRANSFER_OUT_ACCOUNT_TRANSFER",
       categoryId: null,
       notes: "",
       pending: false,
@@ -144,8 +145,8 @@ it("saves auto transfer pairs and payback suggestions after categorizing", async
     snapshot: async () => ({
       ...emptySnapshot,
       accounts: [
-        { id: "chk", type: "cash", balanceCents: 0 },
-        { id: "sav", type: "cash", balanceCents: 0 },
+        { id: "chk", name: "Checking", type: "cash", balanceCents: 0 },
+        { id: "sav", name: "Savings", type: "cash", balanceCents: 0 },
       ],
       transactions: [tx("out", "chk", -50_000), tx("in", "sav", 50_000)],
     }),

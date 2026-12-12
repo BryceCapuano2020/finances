@@ -36,7 +36,13 @@ describe("netTransactions", () => {
 
   it("drops auto pairs within 3 days and keeps those at 4 or 5", () => {
     const legs = (gap: number) => [
-      tx({ id: "o", accountId: "chk", amountCents: -9000, date: "2026-12-01" }),
+      tx({
+        id: "o",
+        accountId: "chk",
+        amountCents: -9000,
+        date: "2026-12-01",
+        providerCategory: "TRANSFER_OUT_ACCOUNT_TRANSFER",
+      }),
       tx({ id: "i", accountId: "card", amountCents: 9000, date: `2026-12-0${1 + gap}` }),
     ];
     expect(netTransactions(withSnapshot({ accounts, transactions: legs(3) }))).toEqual([]);

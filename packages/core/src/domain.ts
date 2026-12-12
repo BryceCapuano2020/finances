@@ -199,6 +199,7 @@ export interface Snapshot {
   rules: Rule[];
   holdings: Holding[];
   transferPairs?: TransferPair[];
+  rejectedPairIds?: string[];
   paybackLinks?: PaybackLink[];
   tags?: Tag[];
   budgetSettings?: BudgetSettings;

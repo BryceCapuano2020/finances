@@ -1,23 +1,24 @@
 import { addMonths, monthOf } from "../dates.ts";
 import type { IsoMonth, Snapshot, Transaction } from "../domain.ts";
-import { netTransactions } from "../flows/net.ts";
+import { countedTransactions } from "../flows/counted.ts";
 import { bigRefunds } from "../flows/refunds.ts";
 import { linkPaybacks } from "./paybacks.ts";
-
-const settled = (snapshot: Snapshot): Transaction[] =>
-  netTransactions(snapshot).filter((t) => !t.pending);
 
 const idsOfKind = (snapshot: Snapshot, kind: "income" | "expense"): Set<string> =>
   new Set(snapshot.categories.filter((c) => c.kind === kind).map((c) => c.id));
 
 export const expenseTransactions = (snapshot: Snapshot): Transaction[] => {
   const ids = idsOfKind(snapshot, "expense");
-  return settled(snapshot).filter((t) => t.categoryId !== null && ids.has(t.categoryId));
+  return countedTransactions(snapshot).filter(
+    (t) => t.categoryId !== null && ids.has(t.categoryId),
+  );
 };
 
 export const incomeTransactions = (snapshot: Snapshot): Transaction[] => {
   const ids = idsOfKind(snapshot, "income");
-  return settled(snapshot).filter((t) => t.categoryId !== null && ids.has(t.categoryId));
+  return countedTransactions(snapshot).filter(
+    (t) => t.categoryId !== null && ids.has(t.categoryId),
+  );
 };
 
 export const spentCents = (transactions: Transaction[]): number =>
@@ -58,13 +59,6 @@ const flooredByDay = (rows: Transaction[]): Transaction[] => {
   return out;
 };
 
-const PERSON_TRANSFER = /^TRANSFER_(IN|OUT)_/;
-const ACCOUNT_TRANSFER = /_ACCOUNT_TRANSFER$/;
-
-const isPersonTransfer = (t: Transaction): boolean =>
-  PERSON_TRANSFER.test(t.providerCategory ?? "") &&
-  !ACCOUNT_TRANSFER.test(t.providerCategory ?? "");
-
 export const flexOnly = (snapshot: Snapshot, transactions: Transaction[]): Transaction[] => {
   const fixed = new Set(
     snapshot.categories
@@ -80,9 +74,7 @@ export const countedIn = (
   month: IsoMonth,
 ): Transaction[] => {
   const held = new Set(bigRefunds(snapshot, month));
-  const rows = inMonth(linkPaybacks(expenses), month).filter(
-    (t) => t.countAsSpending !== false && !isPersonTransfer(t),
-  );
+  const rows = inMonth(linkPaybacks(expenses), month).filter((t) => t.countAsSpending !== false);
   const refundDay = new Map<string | null, string>();
   for (const t of rows.filter((r) => held.has(r.id)).sort((a, b) => a.date.localeCompare(b.date)))
     if (!refundDay.has(t.categoryId)) refundDay.set(t.categoryId, t.date);
