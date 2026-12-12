@@ -1,0 +1,131 @@
+import { formatCents, formatDollars, type IsoDate, type IsoMonth } from "@finances/core";
+import { useEffect, useRef, useState } from "react";
+import { CategoryIcon } from "../../components/CategoryIcon.tsx";
+import { useData } from "../../data.tsx";
+import { type CalendarDay, calendarMonth, dayTransactions } from "../../lib/calendarStub.ts";
+import { longDay } from "../../lib/dates.ts";
+import { rowTone } from "../../lib/tone.ts";
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WEEK = 7;
+
+const dayLabel = (d: CalendarDay): string => {
+  const spent = d.flexCents > 0 ? `, ${formatDollars(d.flexCents)} spent` : "";
+  const bills = d.bills.length > 0 ? `, ${d.bills.map((b) => b.name).join(", ")}` : "";
+  return `${longDay(d.date)}${spent}${bills}`;
+};
+
+export const CalendarSection = ({ month }: { month: IsoMonth }) => {
+  const { snapshot, today } = useData();
+  const days = calendarMonth(snapshot, month, today);
+  const initial: IsoDate = days.find((d) => d.isToday)?.date ?? `${month}-01`;
+  const [selected, setSelected] = useState<IsoDate>(initial);
+  const grid = useRef<HTMLDivElement>(null);
+  const pending = useRef<IsoDate | null>(null);
+  const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
+
+  useEffect(() => {
+    setSelected(initial);
+  }, [initial]);
+
+  useEffect(() => {
+    if (!pending.current) return;
+    grid.current?.querySelector<HTMLElement>(`[data-date="${pending.current}"]`)?.focus();
+    pending.current = null;
+  });
+
+  const move = (from: IsoDate, by: number) => {
+    const index = days.findIndex((d) => d.date === from);
+    const next = days[index + by];
+    if (!next?.inMonth) return;
+    pending.current = next.date;
+    setSelected(next.date);
+  };
+
+  const onKey = (e: React.KeyboardEvent, date: IsoDate) => {
+    const step: Record<string, number> = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      ArrowUp: -WEEK,
+      ArrowDown: WEEK,
+    };
+    const by = step[e.key];
+    if (by === undefined) return;
+    e.preventDefault();
+    move(date, by);
+  };
+
+  const rows = dayTransactions(snapshot, selected);
+  return (
+    <>
+      <section className="calendar" aria-label="Calendar">
+        <div className="cal-head" aria-hidden="true">
+          {WEEKDAYS.map((w) => (
+            <span key={w}>{w}</span>
+          ))}
+        </div>
+        <div className="cal-grid" ref={grid}>
+          {days.map((d) => {
+            const future = d.isFuture && d.bills.length > 0;
+            return (
+              <button
+                key={d.date}
+                type="button"
+                className={`cal-day shade-${d.shade} ${d.isToday ? "today" : ""} ${d.inMonth ? "" : "out"}`}
+                data-date={d.date}
+                aria-pressed={d.date === selected}
+                aria-label={dayLabel(d)}
+                tabIndex={d.date === selected ? 0 : -1}
+                disabled={!d.inMonth}
+                onClick={() => setSelected(d.date)}
+                onKeyDown={(e) => onKey(e, d.date)}
+              >
+                <span className="cal-top">
+                  <span className="cal-num">{Number(d.date.slice(8))}</span>
+                  {d.bills.map((b) => {
+                    const c = b.categoryId ? categories.get(b.categoryId) : undefined;
+                    return (
+                      <span key={`${b.name}-${b.amountCents}`} className="cal-bill">
+                        <CategoryIcon name={c?.name ?? b.name} group={c?.group ?? ""} size={14} />
+                      </span>
+                    );
+                  })}
+                </span>
+                {d.inMonth && d.flexCents > 0 ? (
+                  <span className="num cal-amt">{formatDollars(d.flexCents)}</span>
+                ) : null}
+                {future ? (
+                  <span className="num cal-amt muted">
+                    {formatDollars(d.bills.reduce((sum, b) => sum + b.amountCents, 0))}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+      <section className="day-list" aria-label="Selected day">
+        <div className="row-between">
+          <h2>{longDay(selected)}</h2>
+          <span className="num total">
+            {formatDollars(rows.reduce((sum, t) => sum - t.amountCents, 0))}
+          </span>
+        </div>
+        <ul>
+          {rows.map((t) => {
+            const c = t.categoryId ? categories.get(t.categoryId) : undefined;
+            return (
+              <li key={t.id}>
+                <span className="mix-icon">
+                  <CategoryIcon name={c?.name ?? t.merchant} group={c?.group ?? ""} />
+                </span>
+                <span className="grow">{t.merchant}</span>
+                <span className={`num ${rowTone(c)}`}>{formatCents(Math.abs(t.amountCents))}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </>
+  );
+};

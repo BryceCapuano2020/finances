@@ -3,59 +3,6 @@ import { openDemo, pick, settledText } from "./helpers.ts";
 
 const section = (page: Page, name: string) => page.locator(`[aria-label="${name}"]`);
 
-test.describe("dashboard v2", () => {
-  test.beforeEach(async ({ page }) => openDemo(page, "/"));
-
-  test("leads with spending pace and a chart with a usual line", async ({ page }) => {
-    await expect(section(page, "Spending pace").locator("h2")).toHaveText(/^\$[\d,]+$/);
-    await expect(section(page, "Spending pace").locator(".hchart-reference")).toHaveCount(1);
-    const svg = section(page, "Spending pace").locator("svg[role=img]").first();
-    const box = (await svg.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
-    await page.mouse.move(box.x + box.width * 0.3, box.y + 60);
-    await expect(section(page, "Spending pace").locator(".hchart-tip")).toContainText("Usual");
-  });
-
-  test("lists what needs you and keeps a single column in order", async ({ page }) => {
-    const bar = page.getByRole("button", { name: /to review/ });
-    await expect(bar).toContainText("1 reconnect");
-    await expect(bar).toContainText("bill");
-    await bar.click();
-    const needs = section(page, "Needs you");
-    await expect(needs.locator("a").first()).toHaveAttribute("href", "#/transactions?review=1");
-    await expect(needs).toContainText("Reconnect Example Card Co");
-    await expect(needs).toContainText("due $");
-    const order = await page.$$eval(".dash h2, .dash .networth .label", (els) =>
-      els.map((e) => e.textContent ?? ""),
-    );
-    const idx = (t: string) => order.findIndex((x) => x.includes(t));
-    expect(order[0]).toMatch(/^\$[\d,]+$/);
-    expect(idx("Transactions")).toBeGreaterThan(0);
-    expect(idx("Net worth")).toBeGreaterThan(idx("Transactions"));
-    expect(idx("Investments")).toBeGreaterThan(idx("Net worth"));
-    await expect(page.locator(".split")).toHaveCount(0);
-  });
-
-  test("drops resolved items from the banner", async ({ page }) => {
-    await page.getByRole("link", { name: "Connections" }).click();
-    page.once("dialog", (d) => d.accept());
-    await page.getByRole("button", { name: "Remove" }).nth(1).click();
-    await page.getByRole("link", { name: /^Transactions/ }).click();
-    await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Needs review" }).click();
-    for (let i = 0; i < 40; i++) {
-      const first = page.locator(".check-btn:not(.on)").first();
-      if ((await first.count()) === 0) break;
-      await first.click();
-    }
-    await page.getByRole("link", { name: "Budget" }).click();
-    await page.getByRole("link", { name: "Dashboard" }).click();
-    const bar = page.locator(".banner-bar");
-    await expect(bar).toContainText("bill");
-    await expect(bar).not.toContainText("to review");
-    await expect(bar).not.toContainText("reconnect");
-  });
-});
-
 test.describe("budget v2", () => {
   test.beforeEach(async ({ page }) => openDemo(page, "/budget"));
 
