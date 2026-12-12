@@ -4,7 +4,7 @@ import { demoSnapshot } from "../fixtures.ts";
 import { needsReviewCount } from "./reviewCount.ts";
 
 describe("needsReviewCount", () => {
-  it("skips pending rows and payback suggestions", () => {
+  it("counts the Review queue and skips pending rows", () => {
     const base = demoSnapshot();
     const template = base.transactions[0];
     if (!template) throw new Error("fixture has no transactions");
@@ -17,7 +17,7 @@ describe("needsReviewCount", () => {
     const snapshot = { ...base, transactions: [...base.transactions, ...pending] };
     const unreviewed = snapshot.transactions.filter((t) => !t.reviewed).length;
     const count = needsReviewCount(snapshot);
-    expect(count).toBe(reviewQueue(snapshot).filter((i) => i.kind !== "payback").length);
+    expect(count).toBe(reviewQueue(snapshot).length);
     expect(count).toBeLessThan(unreviewed);
   });
 });
