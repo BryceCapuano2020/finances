@@ -132,13 +132,14 @@ export const ledgerEdits = (db: D1Database, newId: () => string): LedgerEdits =>
     async createGoal(input) {
       const goal = { ...input, id: manualId() };
       await run(
-        `INSERT INTO goals (id, source, name, target_cents, current_cents, monthly_planned_cents)
-         VALUES (?, 'manual', ?, ?, ?, ?)`,
+        `INSERT INTO goals (id, source, name, target_cents, current_cents, monthly_planned_cents, account_ids_json)
+         VALUES (?, 'manual', ?, ?, ?, ?, ?)`,
         goal.id,
         goal.name,
         goal.targetCents,
         goal.currentCents,
         goal.monthlyPlannedCents,
+        JSON.stringify(goal.accountIds ?? []),
       );
       return goal;
     },
@@ -148,11 +149,12 @@ export const ledgerEdits = (db: D1Database, newId: () => string): LedgerEdits =>
       if (!current) return null;
       const next = { ...current, ...patch };
       await run(
-        "UPDATE goals SET name = ?, target_cents = ?, current_cents = ?, monthly_planned_cents = ? WHERE id = ?",
+        "UPDATE goals SET name = ?, target_cents = ?, current_cents = ?, monthly_planned_cents = ?, account_ids_json = ? WHERE id = ?",
         next.name,
         next.targetCents,
         next.currentCents,
         next.monthlyPlannedCents,
+        JSON.stringify(next.accountIds ?? []),
         id,
       );
       return next;

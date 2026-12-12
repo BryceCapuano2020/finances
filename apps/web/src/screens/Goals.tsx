@@ -1,10 +1,12 @@
-import { formatDollars, formatPercent, type Goal } from "@finances/core";
+import { formatDollars, formatPercent, type Goal, goalProgress } from "@finances/core";
 import { useState } from "react";
 import { deleteJson, patchJson, postJson } from "../api.ts";
+import { Chip } from "../components/Chip.tsx";
 import { ErrorText } from "../components/ErrorText.tsx";
 import { PageHead, ProgressBar } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
+import { monthLabel } from "../lib/dates.ts";
 import { deleteGoal, saveGoal } from "../lib/edits.ts";
 import { GoalForm } from "./goals/GoalForm.tsx";
 
@@ -55,6 +57,7 @@ export const Goals = () => {
         <GoalForm
           key={editing.id}
           initial={editing}
+          accounts={snapshot.accounts.filter((a) => !a.closedOn)}
           onSave={save}
           onCancel={() => setEditing(null)}
         />
@@ -62,17 +65,25 @@ export const Goals = () => {
       {snapshot.goals.length === 0 ? <p className="muted">No goals yet.</p> : null}
       <div className="cards">
         {snapshot.goals.map((g) => {
-          const pct = g.targetCents ? g.currentCents / g.targetCents : 0;
+          const p = goalProgress(g, snapshot.accounts, snapshot.asOf);
           return (
             <section className="card pad" key={g.id} aria-label={g.name}>
               <h2>{g.name}</h2>
-              <div className="num value">{formatDollars(g.currentCents)}</div>
+              <div className="num value">{formatDollars(p.savedCents)}</div>
               <div className="muted small num">of {formatDollars(g.targetCents)}</div>
-              <ProgressBar pct={pct} tone="good" />
+              <ProgressBar pct={p.ratio} tone="good" />
               <div className="row-between small">
-                <span className="num">{formatPercent(pct, 0)}</span>
+                <span className="num">{formatPercent(p.ratio, 0)}</span>
                 <span className="muted num">{formatDollars(g.monthlyPlannedCents)} a month</span>
               </div>
+              {p.done ? (
+                <Chip tone="pos">Done</Chip>
+              ) : p.projectedMonth ? (
+                <div className="row-between small">
+                  <span className="muted">Projected</span>
+                  <span className="num">{monthLabel(p.projectedMonth)}</span>
+                </div>
+              ) : null}
               <div className="actions">
                 <button type="button" className="btn ghost" onClick={() => setEditing(g)}>
                   Edit
