@@ -1233,7 +1233,7 @@ button.chip[aria-pressed="true"] {
     grid-template-columns: minmax(0, 1fr);
   }
   main {
-    margin-bottom: calc(56px + env(safe-area-inset-bottom) + var(--s4));
+    margin-bottom: calc(64px + env(safe-area-inset-bottom) + var(--s4));
   }
   .nav {
     display: none;
@@ -1549,7 +1549,7 @@ h1:focus {
   right: 0;
   bottom: 0;
   z-index: 20;
-  height: calc(56px + env(safe-area-inset-bottom));
+  height: calc(64px + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--surface);
   box-shadow: 0 -1px 0 var(--line);
@@ -2170,6 +2170,81 @@ h1:focus {
 }
 .nav .room-link[aria-current="page"] .room-icon {
   background: var(--surface);
+}
+.nav .room-link:has(.room-body) {
+  align-items: flex-start;
+  padding-top: var(--s3);
+  padding-bottom: var(--s3);
+}
+.room-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.room-label {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--text-2);
+}
+.room-figure {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.figure-visual {
+  display: block;
+  margin-top: var(--s1);
+}
+.figure-visual svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.figure-visual.line svg {
+  height: 24px;
+  overflow: visible;
+}
+.figure-visual.line path {
+  stroke: var(--pos);
+}
+.figure-visual.segments {
+  display: flex;
+  gap: 3px;
+}
+.figure-visual.segments i {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent-soft);
+}
+.figure-visual.segments i.on {
+  background: var(--accent);
+}
+.figure-visual.bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.figure-visual.bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.tabbar .tab-figure {
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.tabbar a[aria-current="page"] .tab-figure {
+  color: var(--accent-ink);
 }
 .nav-foot {
   margin-top: auto;
