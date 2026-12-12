@@ -1,37 +1,26 @@
-import { type BudgetSettings, formatDollars } from "@finances/core";
+import { formatDollars } from "@finances/core";
 import { Card, ProgressBar, Scroll } from "../../components/ui.tsx";
 import type { BudgetSection } from "../../lib/budget.ts";
-import { driftMarker, MAX_CAPS } from "../../lib/budgetView.ts";
 import { PlannedCell } from "./PlannedCell.tsx";
+import { Switch } from "./Switch.tsx";
 
 export const BudgetTable = ({
   section,
   unplanned,
-  flexLeftCents,
-  settings,
-  drifts,
   suggestions,
   onPlanned,
-  onToggleCap,
+  onTurnOff,
 }: {
   section: BudgetSection;
   unplanned: boolean;
-  flexLeftCents?: number | undefined;
-  settings: BudgetSettings;
-  drifts: Map<string, number | null>;
   suggestions: Map<string, number>;
   onPlanned: (categoryId: string, cents: number) => void;
-  onToggleCap: (categoryId: string) => void;
+  onTurnOff: (categoryId: string) => void;
 }) => (
   <Card
     title={section.label}
     aside={
       <span className="num muted small">
-        {flexLeftCents === undefined ? null : (
-          <span className={flexLeftCents < 0 ? "neg" : ""} data-testid="flex-left">
-            Flex left {formatDollars(flexLeftCents)}{" "}
-          </span>
-        )}
         {formatDollars(section.spentCents)}
         {unplanned ? "" : ` of ${formatDollars(section.plannedCents)}`}
       </span>
@@ -46,9 +35,8 @@ export const BudgetTable = ({
           <col className="c-money" />
           <col className="c-money" />
           <col className="c-money" />
-          <col className="c-drift" />
           <col className="c-money" />
-          <col className="c-cap" />
+          <col className="c-on" />
         </colgroup>
         <thead>
           <tr>
@@ -65,28 +53,24 @@ export const BudgetTable = ({
             <th scope="col" className="r">
               Spent
             </th>
-            <th scope="col" className="drift">
-              Versus usual
-            </th>
             <th scope="col" className="r">
               Left
             </th>
             <th scope="col">
-              <span className="sr">Cap</span>
+              <span className="sr">On</span>
             </th>
           </tr>
         </thead>
         <tbody>
           {section.rows.map((r) => {
             const id = r.category.id;
-            const capped = settings.cappedCategoryIds.includes(id);
-            const over = capped && r.availableCents < 0;
+            const over = r.availableCents < 0;
             const suggestion = suggestions.get(id);
             return (
-              <tr key={id} className={capped ? "capped" : ""}>
+              <tr key={id}>
                 <th scope="row">{r.category.name}</th>
                 <td className="bar-cell">
-                  <ProgressBar pct={r.pct} tone={capped ? r.tone : "plain"} />
+                  <ProgressBar pct={r.pct} tone={r.tone} />
                 </td>
                 <td className="num r planned">
                   <PlannedCell
@@ -109,21 +93,15 @@ export const BudgetTable = ({
                   {r.rolloverCents === 0 ? "" : formatDollars(r.rolloverCents)}
                 </td>
                 <td className="num r spent">{formatDollars(r.spentCents)}</td>
-                <td className="muted small drift">{driftMarker(drifts.get(id) ?? null)}</td>
                 <td className={`num r left ${over ? "neg" : ""}`}>
                   {unplanned ? "" : formatDollars(r.availableCents)}
                 </td>
-                <td className="r cap">
-                  <button
-                    type="button"
-                    className="btn ghost cap-btn"
-                    aria-pressed={capped}
-                    aria-label={`${capped ? "Remove cap on" : "Cap"} ${r.category.name}`}
-                    disabled={!capped && settings.cappedCategoryIds.length >= MAX_CAPS}
-                    onClick={() => onToggleCap(id)}
-                  >
-                    {capped ? "Capped" : "Cap"}
-                  </button>
+                <td className="r on">
+                  <Switch
+                    label={`Include ${r.category.name}`}
+                    checked
+                    onChange={() => onTurnOff(id)}
+                  />
                 </td>
               </tr>
             );

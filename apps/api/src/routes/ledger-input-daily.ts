@@ -37,7 +37,7 @@ const filterFields: Fields<Omit<SavedFilter, "id">> = {
 
 const settingsFields: Fields<BudgetSettingsInput> = {
   savingsTargetCents: isCents,
-  cappedCategoryIds: listOf(isString),
+  offCategoryIds: listOf(isString),
   bufferTargetCents: nullable(isCents),
   sinkingFunds: listOf(
     shaped<SinkingFund>({ categoryId: isString, targetCents: isCents, dueDate: isDate }),
@@ -69,7 +69,7 @@ export const parseSavedFilterPatch = (body: unknown) =>
 export const parseBudgetSettings = (body: unknown) =>
   parseFields(body, settingsFields, [
     "savingsTargetCents",
-    "cappedCategoryIds",
+    "offCategoryIds",
     "sinkingFunds",
   ]) as BudgetSettingsInput | null;
 

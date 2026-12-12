@@ -1,6 +1,8 @@
 import type { BudgetLine, Category, Transaction } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { budgetSections } from "./budget.ts";
+import { budgetSections, turnedOff } from "./budget.ts";
+
+const ALL = { off: [], showUnused: true };
 
 const cat = (id: string, variability: Category["variability"], rollover = false): Category => ({
   id,
@@ -43,7 +45,7 @@ const txs = [
 ];
 
 describe("budgetSections", () => {
-  const sections = budgetSections("2030-12", categories, lines, txs);
+  const sections = budgetSections("2030-12", categories, lines, txs, ALL);
   it("splits by variability in order", () => {
     expect(sections.map((s) => s.key)).toEqual(["fixed", "flexible", "non_monthly"]);
   });
@@ -54,6 +56,13 @@ describe("budgetSections", () => {
     expect(food?.rolloverCents).toBe(5000);
     expect(food?.pct).toBeCloseTo(34000 / 50000);
     expect(food?.tone).toBe("good");
+  });
+  it("keeps a fully paid fixed bill neutral and flags it only when over", () => {
+    const rent = sections[0]?.rows[0];
+    expect(rent?.pct).toBe(1);
+    expect(rent?.tone).toBe("accent");
+    const over = budgetSections("2030-12", categories, [line("rent", 100000)], txs, ALL);
+    expect(over[0]?.rows[0]?.tone).toBe("bad");
   });
   it("marks overspend", () => {
     const car = sections[2]?.rows[0];
@@ -68,7 +77,7 @@ describe("budgetSections", () => {
 
 describe("rows without a budget line", () => {
   it("still list enabled expense categories at zero", () => {
-    const rows = budgetSections("2030-12", categories, [], []).flatMap((s) => s.rows);
+    const rows = budgetSections("2030-12", categories, [], [], ALL).flatMap((s) => s.rows);
     expect(rows.map((r) => r.category.id)).toEqual(["rent", "food", "car"]);
     expect(rows.every((r) => r.plannedCents === 0)).toBe(true);
   });
@@ -79,6 +88,7 @@ describe("rows without a budget line", () => {
       categories,
       [],
       txs.filter((t) => t.date.startsWith("2030-12")),
+      ALL,
     );
     const rows = sections.flatMap((s) => s.rows);
     expect(rows.map((r) => [r.category.id, r.plannedCents, r.spentCents])).toEqual([
@@ -86,5 +96,38 @@ describe("rows without a budget line", () => {
       ["food", 0, 34000],
       ["car", 0, 12000],
     ]);
+  });
+});
+
+describe("turning categories off and hiding unused ones", () => {
+  const extra = [...categories, cat("gym", "fixed")];
+  const view = (opts: { off: string[]; showUnused: boolean }) =>
+    budgetSections("2030-12", extra, lines, txs, opts);
+  const ids = (opts: { off: string[]; showUnused: boolean }) =>
+    view(opts).flatMap((s) => s.rows.map((r) => r.category.id));
+
+  it("hides categories at $0 planned and $0 spent until asked", () => {
+    expect(ids({ off: [], showUnused: false })).toEqual(["rent", "food", "car"]);
+    expect(ids({ off: [], showUnused: true })).toEqual(["rent", "gym", "food", "car"]);
+  });
+
+  it("keeps a category with spend but no plan", () => {
+    const spendOnly = budgetSections("2030-12", extra, [], txs, { off: [], showUnused: false });
+    expect(spendOnly.flatMap((s) => s.rows.map((r) => r.category.id))).toEqual([
+      "rent",
+      "food",
+      "car",
+    ]);
+  });
+
+  it("drops an off category from the rows and the section totals", () => {
+    const sections = view({ off: ["food"], showUnused: true });
+    expect(sections.map((s) => s.key)).toEqual(["fixed", "non_monthly"]);
+    expect(sections.reduce((n, s) => n + s.plannedCents, 0)).toBe(210000);
+    expect(sections.reduce((n, s) => n + s.spentCents, 0)).toBe(212000);
+  });
+
+  it("lists the turned off categories", () => {
+    expect(turnedOff(extra, ["food", "gym"]).map((c) => c.id)).toEqual(["food", "gym"]);
   });
 });

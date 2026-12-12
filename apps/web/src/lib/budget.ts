@@ -1,6 +1,6 @@
 import type { BudgetLine, Category, IsoMonth, Transaction, Variability } from "@finances/core";
 
-export type Tone = "good" | "warn" | "bad";
+export type Tone = "good" | "warn" | "bad" | "accent";
 
 interface BudgetRow {
   category: Category;
@@ -26,7 +26,8 @@ const SECTIONS: { key: Variability; label: string }[] = [
   { key: "non_monthly", label: "Non-monthly" },
 ];
 
-const toneFor = (pct: number): Tone => (pct > 1 ? "bad" : pct >= 0.8 ? "warn" : "good");
+const toneFor = (pct: number, key: Variability): Tone =>
+  pct > 1 ? "bad" : key === "fixed" ? "accent" : pct >= 0.8 ? "warn" : "good";
 
 const spentByCategory = (month: IsoMonth, transactions: Transaction[]): Map<string, number> => {
   const spent = new Map<string, number>();
@@ -38,17 +39,23 @@ const spentByCategory = (month: IsoMonth, transactions: Transaction[]): Map<stri
   return spent;
 };
 
+const isBudgeted = (c: Category): boolean => !c.disabled && c.kind === "expense";
+
+export const turnedOff = (categories: Category[], off: string[]): Category[] =>
+  categories.filter((c) => isBudgeted(c) && off.includes(c.id));
+
 export const budgetSections = (
   month: IsoMonth,
   categories: Category[],
   budget: BudgetLine[],
   transactions: Transaction[],
+  { off, showUnused }: { off: string[]; showUnused: boolean },
 ): BudgetSection[] => {
   const spent = spentByCategory(month, transactions);
   const lines = new Map(budget.filter((l) => l.month === month).map((l) => [l.categoryId, l]));
   return SECTIONS.map(({ key, label }) => {
     const rows = categories
-      .filter((c) => c.variability === key && !c.disabled && c.kind === "expense")
+      .filter((c) => c.variability === key && isBudgeted(c) && !off.includes(c.id))
       .map((category): BudgetRow => {
         const line = lines.get(category.id);
         const plannedCents = line?.plannedCents ?? 0;
@@ -63,9 +70,10 @@ export const budgetSections = (
           spentCents,
           availableCents: cap - spentCents,
           pct,
-          tone: toneFor(pct),
+          tone: toneFor(pct, key),
         };
-      });
+      })
+      .filter((r) => showUnused || r.plannedCents + r.rolloverCents + r.spentCents !== 0);
     return {
       key,
       label,

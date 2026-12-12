@@ -1,44 +1,11 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { openDemo, pick, settledText } from "./helpers.ts";
-
-const section = (page: Page, name: string) => page.locator(`[aria-label="${name}"]`);
 
 test.describe("budget v2", () => {
   test.beforeEach(async ({ page }) => openDemo(page, "/plan"));
 
-  test("shows savings against an editable target, the savings rate and the third paycheck", async ({
-    page,
-  }) => {
-    const savings = section(page, "Savings");
-    await expect(savings).toContainText("Saved");
-    await expect(savings).toContainText("Savings rate");
-    const target = savings.locator(".cell-input");
-    await target.click();
-    await page.keyboard.type("2,500");
-    await page.keyboard.press("Enter");
-    await expect(target).toHaveValue("$2,500");
+  test("shows the third paycheck callout", async ({ page }) => {
     await expect(page.getByText(/Three paydays this month/)).toBeVisible();
-  });
-
-  test("rows show planned, spent and the drift against usual", async ({ page }) => {
-    await expect(page.locator("tbody tr").first()).toBeVisible();
-    await expect(page.getByRole("columnheader", { name: "Versus usual" }).first()).toBeVisible();
-  });
-
-  test("only capped categories turn red when over, and caps stop at three", async ({ page }) => {
-    const redRows = await page.$$eval("tbody tr", (rows) =>
-      rows.filter((r) => r.querySelector("td.neg")).map((r) => r.classList.contains("capped")),
-    );
-    expect(redRows.every(Boolean)).toBe(true);
-    await page.getByRole("button", { name: "Cap Groceries" }).click();
-    await page.getByRole("button", { name: "Cap Coffee shops" }).click();
-    await expect(page.getByRole("button", { name: "Remove cap on Groceries" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await expect(page.getByRole("button", { name: "Cap Shopping" })).toBeDisabled();
-    await page.getByRole("button", { name: "Remove cap on Groceries" }).click();
-    await expect(page.getByRole("button", { name: "Cap Shopping" })).toBeEnabled();
   });
 
   test("sinking funds show the monthly set-aside and update when the target changes", async ({

@@ -10,8 +10,11 @@ const heroLeft = async (page: Page): Promise<string> => {
 };
 
 const budgetLeft = async (page: Page): Promise<string> => {
-  const fig = page.getByTestId("flex-left");
-  await expect(fig).toContainText("Flex left");
+  const fig = page
+    .locator('section[aria-label="Budget pace"] .tile')
+    .filter({ hasText: "Flex left" })
+    .locator(".value");
+  await expect(fig).toHaveText(/\$/);
   return amount(await fig.innerText());
 };
 

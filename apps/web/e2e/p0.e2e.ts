@@ -89,9 +89,7 @@ test("rules say 1 match, not 1 matches", async ({ page }) => {
   await expect(page.locator("main")).toContainText(/\d+ match(es)?/);
 });
 
-test("the investments tile equals the account total and budget and cash flow agree", async ({
-  page,
-}) => {
+test("the investments tile equals the account total", async ({ page }) => {
   await openDemo(page, "/wealth");
   const tile = await settledText(
     page
@@ -106,15 +104,4 @@ test("the investments tile equals the account total and budget and cash flow agr
       .locator(".card-head .num"),
   );
   expect(tile).toBe(group);
-
-  await goTo(page, "/plan");
-  const saved = await settledText(
-    page.locator('section[aria-label="Savings"] .tile').first().locator(".value"),
-  );
-  await page.getByRole("link", { name: "Cash flow" }).click();
-  const net = await settledText(
-    page.locator(".tile").filter({ hasText: "Net" }).first().locator(".value"),
-  );
-  const digits = (t: string) => t.replace(/[^0-9]/g, "");
-  expect(digits(net)).toBe(digits(saved));
 });

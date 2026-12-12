@@ -4,6 +4,7 @@ import { category, line } from "../insights/testkit.ts";
 import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
 import { HALF_YEAR, ledger, spend } from "./fixtures.ts";
+import { budgetFor } from "./for-month.ts";
 import { flexBudget, heroFigures } from "./hero.ts";
 
 const usualPace = (snapshot: Parameters<typeof comparePeriod>[0], day: string) =>
@@ -185,6 +186,19 @@ describe("flexBudget", () => {
 
   it("nets an under category against an over one", () => {
     expect(flexBudget(base, "2026-12").leftCents).toBe(-5000);
+  });
+
+  it("leaves out categories turned off for the budget", () => {
+    const off = {
+      ...base,
+      budgetSettings: {
+        savingsTargetCents: 0,
+        offCategoryIds: ["fun"],
+        sinkingFunds: [],
+      },
+    };
+    expect(flexBudget(off, "2026-12").leftCents).toBe(10000);
+    expect(budgetFor(off, "2026-12").map((l) => l.categoryId)).toEqual(["dining"]);
   });
 
   it("adds rollover into what is left", () => {

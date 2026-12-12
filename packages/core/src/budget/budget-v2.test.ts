@@ -5,7 +5,6 @@ import { cashFlow } from "../flows/index.ts";
 import { line, stream } from "../insights/testkit.ts";
 import { HALF_YEAR, income, ledger, monthly, spend } from "./fixtures.ts";
 import {
-  capStatus,
   categoryNormals,
   copyForward,
   monthSummary,
@@ -14,7 +13,11 @@ import {
   thirdPaycheck,
 } from "./index.ts";
 
-const settings = { savingsTargetCents: 100_000, cappedCategoryIds: ["dining"], sinkingFunds: [] };
+const settings = {
+  savingsTargetCents: 100_000,
+  offCategoryIds: [],
+  sinkingFunds: [],
+};
 
 describe("categoryNormals", () => {
   const history = monthly("dining", HALF_YEAR, [10000, 20000, 30000, 40000, 50000, 60000]);
@@ -189,27 +192,6 @@ describe("monthSummary", () => {
     expect(saved.savedCents).toBe(flow.netCents);
     expect(summary.savedCents).toBe(flow.netCents);
     expect(saved.rate).toBeCloseTo(flow.savingsRate);
-  });
-});
-
-describe("capStatus", () => {
-  it("reports only capped categories", () => {
-    const snapshot = ledger({
-      budget: [
-        line({ categoryId: "dining", plannedCents: 20000 }),
-        line({ categoryId: "rent", plannedCents: 100000 }),
-      ],
-      transactions: [spend("a", "2026-12-03", 25000), spend("b", "2026-12-03", 100000, "rent")],
-    });
-    expect(capStatus(snapshot, "2026-12", settings)).toEqual([
-      {
-        categoryId: "dining",
-        plannedCents: 20000,
-        spentCents: 25000,
-        remainingCents: -5000,
-        over: true,
-      },
-    ]);
   });
 });
 

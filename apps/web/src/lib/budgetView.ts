@@ -1,29 +1,17 @@
-import { type BudgetSettings, formatSigned, type SinkingFund } from "@finances/core";
-
-export const MAX_CAPS = 3;
+import type { BudgetSettings, SinkingFund } from "@finances/core";
 
 export const EMPTY_SETTINGS: BudgetSettings = {
   savingsTargetCents: 0,
-  cappedCategoryIds: [],
+  offCategoryIds: [],
   sinkingFunds: [],
 };
 
-export const driftMarker = (driftCents: number | null): string =>
-  driftCents === null ? "" : formatSigned(driftCents);
-
-export const withTarget = (s: BudgetSettings, savingsTargetCents: number): BudgetSettings => ({
+export const toggleOff = (s: BudgetSettings, categoryId: string): BudgetSettings => ({
   ...s,
-  savingsTargetCents,
+  offCategoryIds: s.offCategoryIds.includes(categoryId)
+    ? s.offCategoryIds.filter((id) => id !== categoryId)
+    : [...s.offCategoryIds, categoryId],
 });
-
-export const toggleCap = (s: BudgetSettings, categoryId: string): BudgetSettings => {
-  if (s.cappedCategoryIds.includes(categoryId)) {
-    return { ...s, cappedCategoryIds: s.cappedCategoryIds.filter((id) => id !== categoryId) };
-  }
-  return s.cappedCategoryIds.length >= MAX_CAPS
-    ? s
-    : { ...s, cappedCategoryIds: [...s.cappedCategoryIds, categoryId] };
-};
 
 export const upsertFund = (s: BudgetSettings, fund: SinkingFund): BudgetSettings => ({
   ...s,
