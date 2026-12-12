@@ -75,6 +75,12 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 - Every chart comes from one shared module.
 - Review inbox moves with the arrow keys. J and K still work.
 
+## Heatmaps (2026-12-12)
+
+- Every heatmap counts all spending, bills included: the calendar, the year strip, the sidebar cells and the calendar day list. Cell, list and strip tie on every day.
+- Shades use fixed log bands, the same on every surface and in every month. 0 is no spend, 1 is under $25, 2 under $100, 3 under $400, 4 is $400 or more.
+- Bills keep their icon, and their dollars count in the cell.
+
 ## Open
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens

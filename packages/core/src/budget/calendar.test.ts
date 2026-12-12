@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { stream, tx } from "../insights/testkit.ts";
+import { yearStrip } from "../period/strip.ts";
 import { billsLeftCents, calendarMonth, dayTransactions } from "./calendar.ts";
 import { ledger, spend } from "./fixtures.ts";
 
@@ -44,12 +45,15 @@ describe("calendarMonth", () => {
     });
   });
 
-  it("sums flex spending per day and shades by quartile of nonzero days", () => {
-    const transactions = [1, 2, 3, 4].map((n) => spend(`s${n}`, `2026-12-0${n}`, n * 1000));
+  it("shades every day by fixed log bands", () => {
+    const amounts = [1000, 2500, 3000, 10000, 39999, 40000, 150000];
+    const transactions = amounts.map((cents, i) => spend(`s${i}`, `2026-12-0${i + 1}`, cents));
     const days = calendarMonth(ledger({ transactions }), "2026-12", "2026-12-10");
-    expect(day(days, "2026-12-02")?.flexCents).toBe(2000);
-    expect([1, 2, 3, 4].map((n) => day(days, `2026-12-0${n}`)?.shade)).toEqual([1, 2, 3, 4]);
-    expect(day(days, "2026-12-05")).toMatchObject({ flexCents: 0, shade: 0 });
+    expect(amounts.map((_, i) => day(days, `2026-12-0${i + 1}`)?.shade)).toEqual([
+      1, 2, 2, 3, 3, 4, 4,
+    ]);
+    expect(day(days, "2026-12-02")?.spentCents).toBe(2500);
+    expect(day(days, "2026-12-09")).toMatchObject({ spentCents: 0, shade: 0 });
   });
 
   it("matches counted spending, with a payback landing on the expense day", () => {
@@ -58,18 +62,37 @@ describe("calendarMonth", () => {
       tx({ id: "p", date: "2026-12-09", amountCents: 10000, categoryId: "dining" }),
     ];
     const days = calendarMonth(ledger({ transactions }), "2026-12", "2026-12-10");
-    expect(day(days, "2026-12-05")?.flexCents).toBe(20000);
-    expect(day(days, "2026-12-09")?.flexCents).toBe(0);
+    expect(day(days, "2026-12-05")?.spentCents).toBe(20000);
+    expect(day(days, "2026-12-09")?.spentCents).toBe(0);
   });
 
-  it("shows paid fixed bills without shading them", () => {
-    const transactions = [spend("i", "2026-12-03", 9000, "insurance")];
+  it("counts paid bills in the cell and keeps their icon", () => {
+    const transactions = [spend("rent", "2026-12-01", 150000, "rent")];
     const days = calendarMonth(ledger({ transactions }), "2026-12", "2026-12-10");
-    expect(day(days, "2026-12-03")).toMatchObject({
-      flexCents: 0,
-      shade: 0,
-      bills: [{ categoryId: "insurance", name: "insurance", amountCents: 9000, paid: true }],
+    expect(day(days, "2026-12-01")).toMatchObject({
+      spentCents: 150000,
+      shade: 4,
+      bills: [{ categoryId: "rent", amountCents: 150000, paid: true }],
     });
+  });
+
+  it("ties cell, day list and year strip on every day", () => {
+    const transactions = [
+      spend("rent", "2026-12-01", 150000, "rent"),
+      spend("cafe", "2026-12-01", 3000),
+      spend("ins", "2026-12-03", 9000, "insurance"),
+      spend("shop", "2026-12-04", 5000),
+      tx({ id: "back", date: "2026-12-04", amountCents: 1000, categoryId: "dining" }),
+    ];
+    const snapshot = ledger({ transactions });
+    const cells = calendarMonth(snapshot, "2026-12", "2026-12-10").filter((d) => d.inMonth);
+    const strip = new Map(yearStrip(snapshot, 2026, "2026-12-10").map((d) => [d.date, d]));
+    for (const cell of cells) {
+      const list = dayTransactions(snapshot, cell.date).reduce((sum, t) => sum - t.amountCents, 0);
+      expect([cell.spentCents, strip.get(cell.date)?.spentCents]).toEqual([list, list]);
+      expect(strip.get(cell.date)?.shade).toBe(cell.shade);
+    }
+    expect(cells[0]?.spentCents).toBe(153000);
   });
 
   it("shows stored recurring streams on future days as unpaid", () => {
@@ -107,7 +130,7 @@ describe("calendarMonth", () => {
       "2026-12",
       "2026-12-10",
     );
-    expect(day(days, "2026-11-30")).toMatchObject({ flexCents: 0, shade: 0, bills: [] });
+    expect(day(days, "2026-11-30")).toMatchObject({ spentCents: 0, shade: 0, bills: [] });
   });
 });
 

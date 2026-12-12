@@ -20,14 +20,10 @@ const shadedDays = (
   const range = { ...periodOf("day", start), end };
   const spend = spendByDate(snapshot, [range]);
   const days = daysOf(range);
-  const sorted = days
-    .map(spend)
-    .filter((cents) => cents > 0)
-    .sort((a, b) => a - b);
   return days.map((date) => ({
     date,
     spentCents: spend(date),
-    shade: shadeOf(spend(date), sorted),
+    shade: shadeOf(spend(date)),
     future: date > today,
   }));
 };

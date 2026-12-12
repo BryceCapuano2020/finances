@@ -23,10 +23,10 @@ const rowAmount = (cents: number): string =>
 
 const dayLabel = (d: CalendarDay): string => {
   const spent =
-    d.flexCents > 0
-      ? `, ${formatDollars(d.flexCents)} spent`
-      : d.flexCents < 0
-        ? `, ${formatDollars(-d.flexCents)} credited`
+    d.spentCents > 0
+      ? `, ${formatDollars(d.spentCents)} spent`
+      : d.spentCents < 0
+        ? `, ${formatDollars(-d.spentCents)} credited`
         : "";
   const bills = d.bills.length > 0 ? `, ${d.bills.map((b) => b.name).join(", ")}` : "";
   return `${longDay(d.date)}${spent}${bills}`;
@@ -109,11 +109,11 @@ export const CalendarSection = ({ month, day }: { month: IsoMonth; day?: IsoDate
                     );
                   })}
                 </span>
-                {d.inMonth && d.flexCents > 0 ? (
-                  <span className="num cal-amt">{formatDollars(d.flexCents)}</span>
+                {d.inMonth && d.spentCents > 0 ? (
+                  <span className="num cal-amt">{formatDollars(d.spentCents)}</span>
                 ) : null}
-                {d.inMonth && d.flexCents < 0 ? (
-                  <span className="num cal-amt pos">{signed(-d.flexCents, formatDollars)}</span>
+                {d.inMonth && d.spentCents < 0 ? (
+                  <span className="num cal-amt pos">{signed(-d.spentCents, formatDollars)}</span>
                 ) : null}
                 {future ? (
                   <span className="num cal-amt muted">

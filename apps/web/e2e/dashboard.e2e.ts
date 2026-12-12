@@ -124,6 +124,17 @@ test.describe("calendar", () => {
     await expect(future.last().locator(".cal-amt")).toContainText("$");
   });
 
+  test("a rent day shades darkest and its cell ties to the day list", async ({ page }) => {
+    await openDemo(page, "/spending");
+    const rentDay = page.locator('.cal-day[data-date="2030-12-01"]');
+    await expect(rentDay).toHaveClass(/shade-4/);
+    await expect(rentDay.locator(".cal-bill")).toHaveCount(1);
+    const cell = await rentDay.locator(".cal-amt").textContent();
+    await rentDay.click();
+    await expect(page.locator(".day-list .total")).toHaveText(cell ?? "missing");
+    await expect(page.locator(".day-list")).toContainText("Maple Property Mgmt");
+  });
+
   test("selects a day by mouse and shows its transactions", async ({ page }) => {
     await openDemo(page, "/spending");
     const day = page.locator('.cal-day[data-date="2030-12-05"]');
