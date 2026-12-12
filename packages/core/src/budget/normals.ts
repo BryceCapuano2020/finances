@@ -25,6 +25,19 @@ const usualToDate = (normalCents: number, month: IsoMonth, asOf: string): number
   return (normalCents * day) / Number(monthEnd(month).slice(8, 10));
 };
 
+const usualFixed = (
+  normalCents: number,
+  month: IsoMonth,
+  asOf: string,
+  postedCents: number,
+): number | null => {
+  const current = monthOf(asOf);
+  if (month > current) return null;
+  if (month < current) return normalCents;
+  const day = Number(asOf.slice(8, 10));
+  return day < FIRST_DRIFT_DAY || postedCents === 0 ? null : normalCents;
+};
+
 export const categoryNormals = (snapshot: Snapshot, month: IsoMonth): CategoryNormal[] => {
   const expenses = expenseTransactions(snapshot);
   const months = completeMonthsBefore(snapshot, month, NORMAL_MONTHS);
@@ -36,7 +49,11 @@ export const categoryNormals = (snapshot: Snapshot, month: IsoMonth): CategoryNo
       const monthToDateCents = spentCents(inMonth(own, month));
       const hasHistory = own.some((t) => months.includes(monthOf(t.date)));
       const usual =
-        hasHistory && normalCents > 0 ? usualToDate(normalCents, month, snapshot.asOf) : null;
+        hasHistory && normalCents > 0
+          ? c.variability === "fixed"
+            ? usualFixed(normalCents, month, snapshot.asOf, monthToDateCents)
+            : usualToDate(normalCents, month, snapshot.asOf)
+          : null;
       const gap = usual === null ? 0 : monthToDateCents - usual;
       const reported =
         usual !== null && Math.abs(gap) > Math.max(MIN_GAP_CENTS, MIN_GAP_RATIO * usual);

@@ -62,8 +62,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font: 400 14px / 20px var(--sans);
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum", "cv11";
+  font-feature-settings: "cv11";
   -webkit-font-smoothing: antialiased;
 }
 a {
@@ -100,7 +99,12 @@ textarea {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.num {
+.num,
+.value,
+.cell-input,
+.hchart-text,
+.badge,
+.day-head .num {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum", "cv11";
 }
