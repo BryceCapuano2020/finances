@@ -20,11 +20,9 @@ const cumulative = (transactions: Transaction[], length: number): number[] => {
   for (const t of transactions)
     daily[dayIndex(t.date)] = (daily[dayIndex(t.date)] ?? 0) - t.amountCents;
   let running = 0;
-  let peak = 0;
   return daily.map((cents) => {
     running += cents;
-    peak = Math.max(peak, running);
-    return peak;
+    return running;
   });
 };
 

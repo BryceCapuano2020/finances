@@ -43,13 +43,11 @@ const monthsOfYear = (year: number): IsoMonth[] =>
 
 const curveOf = (buckets: Cents[]): Cents[] => {
   let running = 0;
-  let peak = 0;
   return [
     0,
     ...buckets.map((cents) => {
       running += cents;
-      peak = Math.max(peak, running);
-      return peak;
+      return running;
     }),
   ];
 };

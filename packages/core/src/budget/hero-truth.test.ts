@@ -3,7 +3,7 @@ import { account, category, line, stream, tx } from "../insights/testkit.ts";
 import { budgetRows } from "./budget-rows.ts";
 import { HALF_YEAR, ledger, spend } from "./fixtures.ts";
 import { spendingPace } from "./pace.ts";
-import { countedSpending } from "./spend.ts";
+import { countedSpending, spentCents } from "./spend.ts";
 
 const withAccount = (over: object) => ({ accounts: [account({ id: "a1" })], ...over });
 
@@ -53,8 +53,8 @@ describe("never spending", () => {
   });
 });
 
-describe("the pace never falls", () => {
-  it("keeps the running maximum when a refund lands", () => {
+describe("paybacks", () => {
+  it("come off the day of the expense, so the line ends at spent", () => {
     const s = ledger(
       withAccount({
         transactions: [
@@ -64,10 +64,23 @@ describe("the pace never falls", () => {
         ],
       }),
     );
-    expect(spendingPace(s, "2026-12-03").current).toEqual([0, 10000, 10000, 10000]);
+    expect(spendingPace(s, "2026-12-03").current).toEqual([0, 7000, 7000, 8000]);
+    expect(spentCents(countedSpending(s, "2026-12"))).toBe(8000);
   });
 
-  it("keeps the usual curves non-decreasing", () => {
+  it("dip on the day they arrive when nothing to repay came before", () => {
+    const s = ledger(
+      withAccount({
+        transactions: [
+          { ...spend("r", "2026-12-01", 0), amountCents: 500 },
+          spend("a", "2026-12-02", 10000),
+        ],
+      }),
+    );
+    expect(spendingPace(s, "2026-12-02").current).toEqual([0, -500, 9500]);
+  });
+
+  it("keep the usual curves non-decreasing when they repay an expense", () => {
     const s = ledger(
       withAccount({
         transactions: HALF_YEAR.flatMap((m) => [
