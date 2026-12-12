@@ -8,4 +8,5 @@ export * from "./normals.ts";
 export * from "./pace.ts";
 export * from "./savings.ts";
 export * from "./sinking-funds.ts";
+export { countedSpending } from "./spend.ts";
 export * from "./third-paycheck.ts";

@@ -47,3 +47,6 @@ export const countedIn = (
   const held = new Set(bigRefunds(snapshot, month));
   return inMonth(expenses, month).filter((t) => t.countAsSpending !== false && !held.has(t.id));
 };
+
+export const countedSpending = (snapshot: Snapshot, month: IsoMonth): Transaction[] =>
+  countedIn(snapshot, expenseTransactions(snapshot), month);

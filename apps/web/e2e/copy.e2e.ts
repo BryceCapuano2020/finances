@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { COPY_ALLOWLIST } from "./copy-allowlist.ts";
+import { BANNED_PHRASES, COPY_ALLOWLIST } from "./copy-allowlist.ts";
 import { openDemo, ROUTES } from "./helpers.ts";
 
 const MAX_LENGTH = 40;
@@ -9,7 +9,7 @@ for (const route of ROUTES) {
     await openDemo(page, route);
     await page.waitForTimeout(200);
     const flagged = await page.evaluate(
-      ({ allow, max }) => {
+      ({ allow, max, phrases }) => {
         const skip = "details, .drawer, .empty, [role=dialog], script, style";
         const walker = document.createTreeWalker(
           document.querySelector("main") as Node,
@@ -25,11 +25,12 @@ for (const route of ROUTES) {
           if (allow.includes(text)) continue;
           const title = el.closest(".rail-block .label, .needs a, .tile .label");
           const sentence = title && /\b(is|holds|has|needs|are)\b/i.test(text);
-          if (/\byour\b/i.test(text) || text.length > max || sentence) out.push(text);
+          const banned = phrases.some((p) => text.toLowerCase().includes(p));
+          if (/\byour\b/i.test(text) || text.length > max || sentence || banned) out.push(text);
         }
         return out;
       },
-      { allow: COPY_ALLOWLIST, max: MAX_LENGTH },
+      { allow: COPY_ALLOWLIST, max: MAX_LENGTH, phrases: BANNED_PHRASES },
     );
     expect(flagged).toEqual([]);
   });

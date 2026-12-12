@@ -61,7 +61,7 @@ export const TxRow = ({
       </button>
       <button type="button" className="tx-main" onClick={onSelect}>
         <span className="merchant">
-          <MerchantLogo name={tx.merchant} url={tx.logoUrl} />
+          <MerchantLogo name={tx.merchant} url={tx.logoUrl} category={category} />
           <span className="merchant-name">{tx.merchant}</span>
           {tx.pending ? <span className="tag">Pending</span> : null}
           {net ? <span className="chip">Paid back {plannedLabel(net.paybackCents)}</span> : null}

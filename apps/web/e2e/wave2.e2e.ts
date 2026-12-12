@@ -9,7 +9,7 @@ test.describe("dashboard v2", () => {
   test("leads with spending pace and a chart with a usual line", async ({ page }) => {
     await expect(section(page, "Spending pace").locator("h2")).toHaveText(/^\$[\d,]+$/);
     await expect(section(page, "Spending pace").locator(".hchart-reference")).toHaveCount(1);
-    const svg = section(page, "Spending pace").locator("svg");
+    const svg = section(page, "Spending pace").locator("svg[role=img]").first();
     const box = (await svg.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
     await page.mouse.move(box.x + box.width * 0.3, box.y + 60);
     await expect(section(page, "Spending pace").locator(".hchart-tip")).toContainText("Usual");
