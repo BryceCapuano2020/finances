@@ -51,6 +51,16 @@ for (const width of [1440, 375]) {
       await expect(heading(page)).toHaveText("Dec 2 to Dec 8");
     });
 
+    test("the period follows you to another room", async ({ page }) => {
+      await openDemo(page, "/spending");
+      await strip(page).getByRole("button", { name: "Nov", exact: true }).click();
+      const nav = page.getByRole("navigation", { name: width > 640 ? "Main" : "Tabs" });
+      await nav.getByRole("link", { name: /^Plan/ }).click();
+      await expect(page).toHaveURL(/#\/plan\?p=month:2030-11-01/);
+      await nav.getByRole("link", { name: /^Spending/ }).click();
+      await expect(heading(page)).toHaveText("November");
+    });
+
     test("the control changes the kind and keeps today in view", async ({ page }) => {
       await openDemo(page, "/spending");
       await strip(page).getByRole("button", { name: "Day", exact: true }).click();

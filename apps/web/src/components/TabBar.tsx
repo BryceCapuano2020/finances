@@ -1,9 +1,10 @@
 import { roomOf } from "../lib/hashRoute.ts";
-import { roomHref, roomIcon, TAB_ROOMS } from "./nav.ts";
+import { roomIcon, TAB_ROOMS, useRoomHref } from "./nav.ts";
 import { figureText, type LiveFigures } from "./RoomFigure.tsx";
 
 export const TabBar = ({ route, figures }: { route: string; figures?: LiveFigures }) => {
   const current = roomOf(route)?.id;
+  const roomHref = useRoomHref();
   return (
     <nav className="tabbar" aria-label="Tabs">
       {TAB_ROOMS.map((room) => {

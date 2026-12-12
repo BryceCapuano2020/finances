@@ -1,7 +1,7 @@
 import { Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { ROOMS, type Room, roomOf } from "../lib/hashRoute.ts";
-import { roomHref, roomIcon, SIDEBAR_ROOMS } from "./nav.ts";
+import { roomIcon, SIDEBAR_ROOMS, useRoomHref } from "./nav.ts";
 import { FigureVisual, figureText, type LiveFigures } from "./RoomFigure.tsx";
 
 const RoomLink = ({
@@ -16,6 +16,7 @@ const RoomLink = ({
   figures?: LiveFigures | undefined;
 }) => {
   const Icon = roomIcon(room);
+  const roomHref = useRoomHref();
   const figure = figures ? figureText(room.id, figures) : null;
   return (
     <a href={roomHref(room)} className="room-link" aria-current={active ? "page" : undefined}>

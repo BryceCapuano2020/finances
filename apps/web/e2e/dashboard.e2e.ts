@@ -189,3 +189,13 @@ for (const width of [1440, 375]) {
     await expect(page.locator(".drawer h2")).toHaveText(merchant);
   });
 }
+
+test("the banner's review and payback counts add up to the Review room", async ({ page }) => {
+  await openDemo(page, "/spending");
+  const banner = page.locator(".banner-labels");
+  const count = async (pattern: RegExp) =>
+    Number((await banner.getByText(pattern).textContent())?.match(/\d+/)?.[0] ?? 0);
+  const total = (await count(/to review/)) + (await count(/payback/));
+  await openDemo(page, "/review");
+  await expect(page.getByText(new RegExp(`^1 of ${total}$`))).toBeVisible();
+});
