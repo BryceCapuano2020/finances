@@ -11,12 +11,14 @@ import type {
   IsoMonth,
   IsoTimestamp,
   NetWorthPoint,
+  PaybackLink,
   RecurringStream,
   Rule,
   Snapshot,
   SourceName,
   SyncResult,
   Transaction,
+  TransferPair,
 } from "./domain.ts";
 
 export interface LedgerWriter {
@@ -34,6 +36,8 @@ export interface LedgerWriter {
   closeAccounts(ids: string[], on: IsoDate): Promise<void>;
   removeAccounts(ids: string[]): Promise<void>;
   carryOverrides(moves: { from: string; to: string }[]): Promise<void>;
+  replaceAutoTransferPairs(pairs: TransferPair[]): Promise<void>;
+  replacePaybackSuggestions(links: PaybackLink[]): Promise<void>;
 }
 
 export interface LedgerReader {
