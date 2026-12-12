@@ -21,6 +21,7 @@ describe("compoundingRollover", () => {
     const [insight] = compoundingRollover(snapshot);
     expect(insight?.key).toBe("budget_drift:rollover:dining:2026-12");
     expect(insight?.severity).toBe("warn");
+    expect(insight?.label).toBe("dining");
     expect(insight?.title).toContain("$150");
     expect(insight?.figures).toEqual([
       { label: "Rollover", cents: -15000 },

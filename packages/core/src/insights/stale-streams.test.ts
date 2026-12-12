@@ -25,6 +25,7 @@ describe("staleStreams", () => {
     expect(insight?.key).toBe("data_hygiene:stale_stream:s1");
     expect(insight?.severity).toBe("warn");
     expect(insight?.title).toBe("Gym last paid 136 days ago");
+    expect(insight?.label).toBe("Gym");
     expect(insight?.subjectIds).toEqual(["s1"]);
     expect(insight?.figures).toEqual([
       { label: "Last paid", value: "2026-08-01" },

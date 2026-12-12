@@ -34,13 +34,12 @@ const insightFor = (snapshot: Snapshot, goal: Goal, pace: number): Insight => {
     key: `cash_savings:goal_pace:${goal.id}:${monthOf(snapshot.asOf)}`,
     kind: "cash_savings",
     severity: gap > ACT_GAP_CENTS ? "act" : "warn",
+    label: goal.name,
     title: `${goal.name} is ${formatDollars(gap)} a month behind plan`,
     detail: `${paceSentence} The plan reaches it in ${atPlan} months.`,
     figures: [
       { label: "Planned per month", cents: goal.monthlyPlannedCents },
       { label: "Recent per month", cents: pace },
-      { label: "Months at plan", value: String(atPlan) },
-      { label: "Months at pace", value: atPace === null ? "none" : String(atPace) },
     ],
     subjectIds: [goal.id],
   };

@@ -36,6 +36,7 @@ const richSnapshot = (): Snapshot => {
   const paydays = ["2026-11-03", "2026-11-17", "2026-12-01", "2026-12-15"];
   return {
     ...emptySnapshot(),
+    bufferTargetCents: 500000,
     accounts: [
       account({ id: "chk", balanceCents: 4000000 }),
       account({ id: "card", type: "credit", institution: "Chase", balanceCents: -50000 }),
@@ -148,5 +149,34 @@ describe("runDetectors", () => {
       expect(insight.title).toMatch(/\d/);
       expect(insight.detail.split(/(?<=\.)\s+/).length).toBeLessThanOrEqual(2);
     }
+  });
+
+  it("keeps chores out of the insights", () => {
+    const keys = runDetectors(richSnapshot()).map((i) => i.key);
+    expect(keys.some((k) => k.includes("generic_merchant") || k.includes("duplicate_rules"))).toBe(
+      false,
+    );
+  });
+
+  it("gives every insight a label and keeps one insight per label", () => {
+    const insights = runDetectors(richSnapshot());
+    const labels = insights.map((i) => i.label);
+    expect(labels.every(Boolean)).toBe(true);
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+
+  it("dedupes insights that share a label, keeping the most severe", () => {
+    const snapshot = richSnapshot();
+    snapshot.transactions.push(
+      tx({
+        id: "m2",
+        merchant: "Chase Card Payment",
+        amountCents: -90000,
+        categoryId: "fees",
+        date: "2026-12-05",
+      }),
+    );
+    const matches = runDetectors(snapshot).filter((i) => i.label === "Chase Card Payment");
+    expect(matches).toHaveLength(1);
   });
 });

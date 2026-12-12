@@ -44,12 +44,12 @@ export const fixedLineDrift: Detector = (snapshot) => {
       key: `budget_drift:fixed:${line.categoryId}:${current}`,
       kind: "budget_drift",
       severity: gap > ACT_GAP_CENTS ? "act" : "warn",
+      label: category.name,
       title: `${category.name} budget is ${formatDollars(gap)} ${side} real spend`,
       detail: `The plan says ${formatDollars(Math.abs(line.plannedCents))} a month. The median of the last three months is ${formatDollars(Math.abs(actual))}.`,
       figures: [
         { label: "Budget", cents: line.plannedCents },
-        { label: "Median actual", cents: actual },
-        { label: "Gap", cents: gap },
+        { label: "Usual", cents: actual },
       ],
       subjectIds: [line.categoryId],
     });

@@ -202,6 +202,7 @@ export interface Snapshot {
   paybackLinks?: PaybackLink[];
   tags?: Tag[];
   budgetSettings?: BudgetSettings;
+  bufferTargetCents?: Cents;
 }
 
 export type InsightKind = "budget_drift" | "cash_savings" | "data_hygiene";
@@ -221,6 +222,8 @@ export interface Insight {
   detail: string;
   figures: Figure[];
   subjectIds: string[];
+  label?: string;
+  link?: string;
 }
 
 export type Detector = (snapshot: Snapshot) => Insight[];
