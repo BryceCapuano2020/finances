@@ -139,7 +139,10 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         all(toDatedBalance, balancesSql),
         all(toTransaction, backfillTransactionsSql(transactionSelect), from),
       ]);
-      return netWorthSeries({ accounts: accountRows, balances, transactions }, from, to, {
+      const shown = accountRows.filter((a) => !a.hidden);
+      const ids = new Set(shown.map((a) => a.id));
+      const visible = balances.filter((b) => ids.has(b.accountId));
+      return netWorthSeries({ accounts: shown, balances: visible, transactions }, from, to, {
         backfill,
         liveEnd: true,
       });
