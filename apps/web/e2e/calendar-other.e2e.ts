@@ -47,6 +47,14 @@ test.describe("breakdown Other", () => {
     await other.click();
     await expect(other).toHaveAttribute("aria-expanded", "true");
     expect(await page.locator(".breakdown .inside li").count()).toBeGreaterThan(0);
+    await expect(page.locator(".breakdown .inside li .bar-fill").first()).toBeVisible();
+    const iconX = (sel: string) =>
+      page
+        .locator(sel)
+        .first()
+        .evaluate((el) => el.getBoundingClientRect().left);
+    const labelX = await other.evaluate((el) => el.getBoundingClientRect().left);
+    expect(Math.abs((await iconX(".breakdown .inside .mix-icon")) - labelX)).toBeLessThan(2);
     await other.click();
     await expect(page.locator(".breakdown .inside")).toHaveCount(0);
   });

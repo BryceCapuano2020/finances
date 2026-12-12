@@ -1,6 +1,6 @@
 import type { BreakdownSlice } from "@finances/core";
 import { formatDollars } from "@finances/core";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
@@ -44,7 +44,11 @@ export const Breakdown = ({ slices }: { slices: BreakdownSlice[] }) => {
                 onClick={() => setOpen(!open)}
               >
                 {s.name}
-                <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />
+                {open ? (
+                  <ChevronUp size={16} strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />
+                )}
               </button>
             )}
             <span className="bar-track" aria-hidden="true">
@@ -67,6 +71,15 @@ export const Breakdown = ({ slices }: { slices: BreakdownSlice[] }) => {
                     <a className="name" href={breakdownHref(month, c.categoryId ?? "")}>
                       {c.name}
                     </a>
+                    <span className="bar-track" aria-hidden="true">
+                      <span
+                        className="bar-fill"
+                        style={{
+                          width: `${(c.cents / peak) * 100}%`,
+                          background: "color-mix(in srgb, var(--accent) 30%, var(--surface))",
+                        }}
+                      />
+                    </span>
                     <span className="num amount">{formatDollars(c.cents)}</span>
                   </li>
                 ))}

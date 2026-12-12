@@ -2118,20 +2118,14 @@ h1:focus {
   cursor: pointer;
   text-align: left;
 }
-.breakdown .more svg,
-.day-list .more svg {
-  transition: transform 0.15s;
-}
-.breakdown .more[aria-expanded="true"] svg,
-.day-list .more[aria-expanded="true"] svg {
-  transform: rotate(180deg);
-}
 .breakdown .inside {
   grid-column: 1 / -1;
   gap: 0;
+  padding-left: calc(28px + var(--s4));
+  color: var(--text-2);
 }
 .breakdown .inside li {
-  grid-template-columns: 28px minmax(0, 1fr) auto;
+  grid-template-columns: 28px minmax(96px, 172px) minmax(0, 1fr) auto;
 }
 .day-list .tx-link:not(#hit) {
   display: flex;
@@ -2345,7 +2339,8 @@ h1:focus {
   .strip-months {
     height: 44px;
   }
-  .breakdown li {
+  .breakdown li,
+  .breakdown .inside li {
     grid-template-columns: 28px minmax(72px, 120px) minmax(0, 1fr) auto;
     gap: var(--s3);
   }

@@ -8,7 +8,7 @@ import {
   type IsoMonth,
   otherByDay,
 } from "@finances/core";
-import { ArrowLeftRight, ChevronDown } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, ChevronUp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { TransactionLink } from "../../components/TransactionLink.tsx";
@@ -173,7 +173,11 @@ export const CalendarSection = ({ month, day }: { month: IsoMonth; day?: IsoDate
                 >
                   Transfers
                   <span className="num">{moved.length}</span>
-                  <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />
+                  {groupOpen ? (
+                    <ChevronUp size={16} strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />
+                  )}
                 </button>
                 {groupOpen ? <ul>{moved.map(txRow)}</ul> : null}
               </li>
