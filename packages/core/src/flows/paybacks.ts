@@ -26,10 +26,12 @@ export const suggestPaybacks = (snapshot: Snapshot): PaybackLink[] => {
   const byId = new Map(snapshot.transactions.map((t) => [t.id, t]));
   const settled = snapshot.transactions.filter((t) => !t.pending);
 
-  const returned = (chargeId: string): number =>
-    confirmed
-      .filter((l) => l.chargeId === chargeId)
-      .reduce((sum, l) => sum + (byId.get(l.paybackId)?.amountCents ?? 0), 0);
+  const returned = new Map<string, number>();
+  for (const l of confirmed)
+    returned.set(
+      l.chargeId,
+      (returned.get(l.chargeId) ?? 0) + (byId.get(l.paybackId)?.amountCents ?? 0),
+    );
 
   const fromPerson = (t: Transaction): boolean => {
     const account = accounts.get(t.accountId);
@@ -48,7 +50,7 @@ export const suggestPaybacks = (snapshot: Snapshot): PaybackLink[] => {
         ({ charge, days }) =>
           days >= -LEAD_DAYS &&
           days <= MAX_DAYS &&
-          payback.amountCents < -charge.amountCents - returned(charge.id),
+          payback.amountCents < -charge.amountCents - (returned.get(charge.id) ?? 0),
       )
       .map((option) => ({
         ...option,
@@ -58,6 +60,7 @@ export const suggestPaybacks = (snapshot: Snapshot): PaybackLink[] => {
       }))
       .sort((a, b) => a.score - b.score || compare(a.charge.id, b.charge.id));
     const top = options[0];
+    if (top) returned.set(top.charge.id, (returned.get(top.charge.id) ?? 0) + payback.amountCents);
     return top
       ? {
           id: `payback:${top.charge.id}:${payback.id}`,
@@ -70,6 +73,7 @@ export const suggestPaybacks = (snapshot: Snapshot): PaybackLink[] => {
 
   return settled
     .filter((t) => fromPerson(t) && !linked.has(t.id))
+    .sort((a, b) => compare(a.date, b.date) || compare(a.id, b.id))
     .flatMap((payback) => best(payback) ?? [])
     .sort((a, b) => compare(a.id, b.id));
 };

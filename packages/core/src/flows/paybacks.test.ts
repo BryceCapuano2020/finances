@@ -156,4 +156,17 @@ describe("suggestPaybacks", () => {
     );
     expect(result).toEqual([]);
   });
+
+  it("never suggests more paybacks to one charge than its amount covers", () => {
+    const four = ["p1", "p2", "p3", "p4"].map((id) =>
+      payback(id, "2026-12-03", { amountCents: 3000 }),
+    );
+    const one = suggestPaybacks(snap([charge("c", "2026-12-01"), ...four]));
+    expect(one.filter((l) => l.chargeId === "c")).toHaveLength(3);
+    const two = suggestPaybacks(
+      snap([charge("c", "2026-12-01"), charge("d", "2026-12-02"), ...four]),
+    );
+    expect(two).toHaveLength(4);
+    expect(two.filter((l) => l.chargeId === "c").length).toBeLessThanOrEqual(3);
+  });
 });

@@ -157,7 +157,10 @@ export const useReview = () => {
     if (cursor === null || !item) return;
     if (command.type === "other") return setMode("picker");
     if (command.type === "payback") return item.kind === "payback" ? setMode("payback") : undefined;
-    if (command.type === "confirm") return apply(cursor, { reviewed: true });
+    if (command.type === "confirm")
+      return item.kind === "payback" && item.link
+        ? link(cursor, item, 0)
+        : apply(cursor, { reviewed: true });
     if (command.type === "exclude")
       return apply(cursor, { countAsSpending: false, reviewed: true });
     if (command.type === "rule") return rule();
