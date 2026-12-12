@@ -24,7 +24,7 @@ import {
   toTransferPair,
 } from "./ledger-rows.ts";
 
-export type RecurringDecisionValue = "confirmed" | "rejected";
+type RecurringDecisionValue = "confirmed" | "rejected";
 
 export interface RecurringDecision {
   streamKey: string;

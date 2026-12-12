@@ -44,7 +44,7 @@ const verificationKey = async (api: PlaidApi, keyId: string, now: Date) => {
   }
 };
 
-export const verifyWebhook = async (
+const verifyWebhook = async (
   api: PlaidApi,
   token: string,
   body: string,

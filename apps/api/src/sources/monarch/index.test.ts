@@ -179,7 +179,7 @@ it("shows registration failures as a 502 page with the message", async () => {
 });
 
 it("escapes error text", async () => {
-  const { env, routes } = await setup();
+  const { env } = await setup();
   const res = await monarchAuthRoutes({
     fetch: async () => new Response("<script>", { status: 500 }),
   }).request("/start", {}, env);

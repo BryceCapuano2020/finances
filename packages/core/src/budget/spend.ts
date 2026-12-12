@@ -26,7 +26,7 @@ export const spentCents = (transactions: Transaction[]): number =>
 export const inMonth = (transactions: Transaction[], month: IsoMonth): Transaction[] =>
   transactions.filter((t) => monthOf(t.date) === month);
 
-export const firstMonth = (snapshot: Snapshot): IsoMonth | null =>
+const firstMonth = (snapshot: Snapshot): IsoMonth | null =>
   snapshot.transactions.map((t) => monthOf(t.date)).sort()[0] ?? null;
 
 export const completeMonthsBefore = (

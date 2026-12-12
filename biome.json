@@ -5,5 +5,10 @@
     "includes": ["**", "!**/dist", "!**/.wrangler", "!**/*.md", "!.release-please-manifest.json"]
   },
   "formatter": { "indentStyle": "space", "lineWidth": 100 },
-  "linter": { "rules": { "preset": "recommended" } }
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "correctness": { "noUnusedImports": "error", "noUnusedVariables": "error" }
+    }
+  }
 }

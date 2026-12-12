@@ -12,7 +12,6 @@ import type { TransactionOverride } from "../db/ledger.ts";
 import { isoDate } from "../parse.ts";
 import {
   type Fields,
-  type Guard,
   isBoolean,
   isCents,
   isName,

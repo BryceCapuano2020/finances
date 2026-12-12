@@ -19,22 +19,9 @@ import { prices } from "../sources/tiingo/index.ts";
 import type { RecurringDecision } from "./ledger-edit-daily.ts";
 import { backfillTransactionsSql, balancesSql, toDatedBalance } from "./ledger-networth.ts";
 import {
-  type AccountRow,
-  type BudgetLineRow,
   type BudgetSettingsRow,
-  type CategoryRow,
-  type GoalRow,
-  type HoldingRow,
-  type InsightRow,
-  type PaybackLinkRow,
-  type RecurringRow,
-  type RuleRow,
-  type SavedFilterRow,
   type StoredBudgetSettings,
   type SyncRunRow,
-  type TagRow,
-  type TransactionRow,
-  type TransferPairRow,
   toAccount,
   toBudgetLine,
   toBudgetSettings,

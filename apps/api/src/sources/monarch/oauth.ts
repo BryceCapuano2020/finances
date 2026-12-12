@@ -28,7 +28,7 @@ interface Row {
   state: string | null;
 }
 
-export const redirectUri = (env: Env) => `${env.APP_ORIGIN}/auth/monarch/callback`;
+const redirectUri = (env: Env) => `${env.APP_ORIGIN}/auth/monarch/callback`;
 
 const base64Url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes))
@@ -36,7 +36,7 @@ const base64Url = (bytes: Uint8Array) =>
     .replaceAll("/", "_")
     .replaceAll("=", "");
 
-export const randomToken = (size = 32) => base64Url(crypto.getRandomValues(new Uint8Array(size)));
+const randomToken = (size = 32) => base64Url(crypto.getRandomValues(new Uint8Array(size)));
 
 export const challengeFor = async (verifier: string) =>
   base64Url(
@@ -109,7 +109,7 @@ const resourceMetadata = async (fetchFn: FetchFn, mcpUrl: string) => {
   return hinted;
 };
 
-export const discover = async (fetchFn: FetchFn, mcpUrl: string) => {
+const discover = async (fetchFn: FetchFn, mcpUrl: string) => {
   const resource = await resourceMetadata(fetchFn, mcpUrl);
   const issuer = str(
     Array.isArray(resource.authorization_servers) && resource.authorization_servers[0],

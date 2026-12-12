@@ -9,7 +9,7 @@ import {
 
 export const TOKEN_KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
 
-export interface Seen {
+interface Seen {
   path: string;
   headers: Headers;
   body: Record<string, unknown>;

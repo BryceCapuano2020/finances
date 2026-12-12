@@ -34,7 +34,7 @@ const BASE_URL = {
   production: "https://production.plaid.com",
 };
 
-export const plaidApi =
+const plaidApi =
   (clientId: string, secret: string, plaidEnv: "sandbox" | "production", fetchFn: typeof fetch) =>
   async <T>(path: string, body: Record<string, unknown>): Promise<T> => {
     const res = await fetchFn(`${BASE_URL[plaidEnv]}${path}`, {

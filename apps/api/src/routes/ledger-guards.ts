@@ -3,9 +3,9 @@ import { boundedInt, isoDate } from "../parse.ts";
 export type Guard<T> = (value: unknown) => value is T;
 export type Fields<T> = { [K in keyof T]-?: Guard<T[K]> };
 
-export const MAX_TEXT = 200;
+const MAX_TEXT = 200;
 export const MAX_NOTES = 2_000;
-export const MAX_ITEMS = 50;
+const MAX_ITEMS = 50;
 export const MAX_RULES = 500;
 
 export const text =
@@ -27,7 +27,7 @@ export const nullable =
   <T>(guard: Guard<T>): Guard<T | null> =>
   (v): v is T | null =>
     v === null || guard(v);
-export const isObject: Guard<Record<string, unknown>> = (v): v is Record<string, unknown> =>
+const isObject: Guard<Record<string, unknown>> = (v): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
 const centsRange = boundedInt({ min: 0, max: 1_000_000_000_000, fallback: 0 });
@@ -39,7 +39,7 @@ export const optional =
   (v): v is T | undefined =>
     v === undefined || guard(v);
 
-export const has = (object: object, key: string) => Object.hasOwn(object, key);
+const has = (object: object, key: string) => Object.hasOwn(object, key);
 
 export const shaped =
   <T extends object>(fields: Fields<T>): Guard<T> =>
