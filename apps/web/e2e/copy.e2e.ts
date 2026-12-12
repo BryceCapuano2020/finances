@@ -23,7 +23,9 @@ for (const route of ROUTES) {
           const style = getComputedStyle(el);
           if (style.display === "none" || style.visibility === "hidden") continue;
           if (allow.includes(text)) continue;
-          if (/\byour\b/i.test(text) || text.length > max) out.push(text);
+          const title = el.closest(".rail-block .label, .needs a, .tile .label");
+          const sentence = title && /\b(is|holds|has|needs|are)\b/i.test(text);
+          if (/\byour\b/i.test(text) || text.length > max || sentence) out.push(text);
         }
         return out;
       },

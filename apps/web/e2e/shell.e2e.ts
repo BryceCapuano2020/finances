@@ -194,3 +194,40 @@ test("connections offers one action per product", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Bank or card" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Investments" })).toBeVisible();
 });
+
+test.describe("dashboard layout", () => {
+  test("the rail drops under Budget on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await openDemo(page, "/");
+    const top = async (sel: string) =>
+      ((await page.locator(sel).first().boundingBox()) ?? { y: 0 }).y;
+    const budget = await top('section[aria-label="Budget"]');
+    const rail = await top(".dash-rail");
+    const recent = await top('section[aria-label="Transactions"]');
+    expect(rail).toBeGreaterThan(budget);
+    expect(rail).toBeLessThan(recent);
+  });
+
+  test("recent transactions are avatar rows with no header and at most 5", async ({ page }) => {
+    await openDemo(page, "/");
+    const rows = page.locator('section[aria-label="Transactions"] li');
+    expect(await rows.count()).toBeLessThanOrEqual(5);
+    await expect(page.locator('section[aria-label="Transactions"] thead')).toHaveCount(0);
+    await expect(rows.first()).toContainText(/, /);
+  });
+
+  test("the four investment tiles sit in one row on desktop and two by two on a phone", async ({
+    page,
+  }) => {
+    const tops = () =>
+      page
+        .locator('section[aria-label="Investment performance"] .tile')
+        .evaluateAll((els) =>
+          els.map((e) => Math.round(e.getBoundingClientRect().top + window.scrollY)),
+        );
+    await openDemo(page, "/");
+    expect(new Set(await tops()).size).toBe(1);
+    await page.setViewportSize({ width: 375, height: 800 });
+    expect(new Set(await tops()).size).toBe(2);
+  });
+});
