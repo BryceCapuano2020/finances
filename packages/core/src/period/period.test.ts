@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { parsePeriod, periodContains, periodOf, periodParam, shiftPeriod } from "./period.ts";
+import type { Snapshot } from "../domain.ts";
+import {
+  clampPeriod,
+  parsePeriod,
+  periodContains,
+  periodLimits,
+  periodOf,
+  periodParam,
+  shiftPeriod,
+  stepAllowed,
+} from "./period.ts";
 
 describe("periodOf", () => {
   it("covers one day", () => {
@@ -90,5 +100,43 @@ describe("periodContains", () => {
     expect(periodContains(week, "2026-12-13")).toBe(true);
     expect(periodContains(week, "2026-12-14")).toBe(false);
     expect(periodContains(week, "2026-12-06")).toBe(false);
+  });
+});
+
+describe("period limits", () => {
+  const snapshot = {
+    transactions: [{ date: "2030-03-17" }, { date: "2030-08-02" }],
+  } as unknown as Snapshot;
+  const limits = periodLimits(snapshot, "2030-12-10");
+
+  it("runs from the first data month through next month", () => {
+    expect(limits).toEqual({ first: "2030-03-01", last: "2031-01-31" });
+  });
+
+  it("clamps periods outside the range to the nearest allowed one", () => {
+    expect(clampPeriod(periodOf("month", "2029-06-15"), limits)).toEqual(
+      periodOf("month", "2030-03-01"),
+    );
+    expect(clampPeriod(periodOf("month", "2031-05-15"), limits)).toEqual(
+      periodOf("month", "2031-01-31"),
+    );
+    expect(clampPeriod(periodOf("day", "2031-05-15"), limits)).toEqual(
+      periodOf("day", "2031-01-31"),
+    );
+    expect(clampPeriod(periodOf("month", "2030-07-01"), limits)).toEqual(
+      periodOf("month", "2030-07-01"),
+    );
+  });
+
+  it("allows steps inside the range only", () => {
+    expect(stepAllowed(periodOf("month", "2030-03-20"), -1, limits)).toBe(false);
+    expect(stepAllowed(periodOf("month", "2030-04-20"), -1, limits)).toBe(true);
+    expect(stepAllowed(periodOf("month", "2030-12-10"), 1, limits)).toBe(true);
+    expect(stepAllowed(periodOf("month", "2031-01-10"), 1, limits)).toBe(false);
+    expect(stepAllowed(periodOf("day", "2030-03-01"), -1, limits)).toBe(false);
+    expect(stepAllowed(periodOf("week", "2030-03-04"), -1, limits)).toBe(true);
+    expect(stepAllowed(periodOf("week", "2030-02-25"), -1, limits)).toBe(false);
+    expect(stepAllowed(periodOf("year", "2030-06-01"), -1, limits)).toBe(false);
+    expect(stepAllowed(periodOf("year", "2030-06-01"), 1, limits)).toBe(true);
   });
 });

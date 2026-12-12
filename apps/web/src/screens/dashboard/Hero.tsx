@@ -35,11 +35,13 @@ export const Hero = () => {
   const hasReference = cmp.referenceTotalCents > 0;
   const chip = hasReference ? heroChip(cmp.deltaCents) : null;
   const versus = /^(Usual|Last|Yesterday)/.test(name) ? name.toLowerCase() : name;
-  const chipText = !chip
-    ? `vs ${versus}`
-    : to === "usual"
-      ? chip.amount
-      : `${chip.amount} vs ${versus}`;
+  const chipText = !hasReference
+    ? "Not enough history"
+    : !chip
+      ? `vs ${versus}`
+      : to === "usual"
+        ? chip.amount
+        : `${chip.amount} vs ${versus}`;
   const through = periodThrough(period, today);
   const monthly = period.kind === "month";
   const projected =
@@ -51,6 +53,7 @@ export const Hero = () => {
     <section className="hero" aria-label="Spending pace">
       <header className="hero-head">
         <h1 tabIndex={-1}>{periodLabel(period)}</h1>
+        {period.start > today ? <span className="tag quiet">Upcoming</span> : null}
       </header>
       <h2 className="hero-number num">{formatDollars(cmp.spentCents)}</h2>
       <Select
