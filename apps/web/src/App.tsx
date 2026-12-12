@@ -22,12 +22,14 @@ import { Connections } from "./screens/Connections.tsx";
 import { Dashboard } from "./screens/Dashboard.tsx";
 import { Goals } from "./screens/Goals.tsx";
 import { Rules } from "./screens/Rules.tsx";
+import { Review } from "./screens/review/Review.tsx";
 import { Transactions } from "./screens/Transactions.tsx";
 
 const SCREENS: Record<string, () => React.JSX.Element> = {
   "/": Dashboard,
   "/accounts": Accounts,
   "/transactions": Transactions,
+  "/review": Review,
   "/cash-flow": CashFlowScreen,
   "/budget": Budget,
   "/categories": Categories,
