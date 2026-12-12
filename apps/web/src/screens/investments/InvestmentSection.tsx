@@ -1,7 +1,7 @@
 import { formatDollars } from "@finances/core";
 import { useState } from "react";
 import { HoverChart } from "../../components/HoverChart.tsx";
-import { Segmented, Tile } from "../../components/ui.tsx";
+import { Segmented, Stat } from "../../components/ui.tsx";
 import { useInvestments } from "../../hooks/useInvestments.ts";
 import { signed } from "../../lib/format.ts";
 import {
@@ -39,8 +39,8 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
       </div>
       {error ? <p className="neg small">{error}</p> : null}
       <div className="tiles">
-        <Tile label="Portfolio value" value={value === undefined ? "-" : formatDollars(value)} />
-        <Tile
+        <Stat label="Portfolio value" value={value === undefined ? "-" : formatDollars(value)} />
+        <Stat
           label="Your return"
           value={returnLabel(data?.twr?.total, history)}
           sub={
@@ -49,7 +49,7 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
               : undefined
           }
         />
-        <Tile
+        <Stat
           label="SPY return"
           value={returnLabel(data?.benchmark?.twr.total, history)}
           sub={
@@ -58,7 +58,7 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
               : undefined
           }
         />
-        <Tile label="Net contributions" value={c ? signed(c.netCents) : "-"} />
+        <Stat label="Net contributions" value={c ? signed(c.netCents) : "-"} />
       </div>
       {history ? (
         <>

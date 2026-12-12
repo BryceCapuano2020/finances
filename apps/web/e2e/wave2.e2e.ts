@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openDemo } from "./helpers.ts";
+import { openDemo, pick } from "./helpers.ts";
 
 const section = (page: Page, name: string) => page.locator(`[aria-label="${name}"]`);
 
@@ -106,7 +106,7 @@ test.describe("budget v2", () => {
     await page.keyboard.type("3000");
     await page.keyboard.press("Enter");
     await expect(row.locator("td").nth(3)).not.toHaveText(before);
-    await funds.getByLabel("Add a fund").selectOption({ label: "Travel" });
+    await pick(funds, "Add a fund", "Travel");
     await funds.getByRole("button", { name: "Add fund" }).click();
     await expect(funds.locator("tbody tr")).toHaveCount(2);
   });

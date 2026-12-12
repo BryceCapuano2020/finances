@@ -1,0 +1,100 @@
+import { expect, test } from "@playwright/test";
+import { openDemo, ROUTES } from "./helpers.ts";
+
+const MAX_BORDERS = 3;
+const TARGET = 44;
+
+for (const width of [1440, 390]) {
+  test.describe(`foundation at ${width}px`, () => {
+    test.use({ viewport: { width, height: 900 } });
+
+    for (const route of ROUTES) {
+      test(`${route} stays within the line budget`, async ({ page }) => {
+        await openDemo(page, route);
+        await page.waitForTimeout(200);
+        const bordered = await page.evaluate(() =>
+          [...document.querySelectorAll("body *")]
+            .filter((e) => !e.closest("table"))
+            .filter((e) => {
+              const cs = getComputedStyle(e);
+              const line = (w: string, s: string, c: string) =>
+                Number.parseFloat(w) >= 1 && s !== "none" && c !== "rgba(0, 0, 0, 0)";
+              return (
+                line(cs.borderTopWidth, cs.borderTopStyle, cs.borderTopColor) ||
+                line(cs.borderBottomWidth, cs.borderBottomStyle, cs.borderBottomColor)
+              );
+            })
+            .map((e) => `${e.tagName}.${e.className}`),
+        );
+        expect(bordered.length, bordered.join(", ")).toBeLessThanOrEqual(MAX_BORDERS);
+      });
+
+      test(`${route} draws every chart label inside its svg`, async ({ page }) => {
+        await openDemo(page, route);
+        await page.waitForTimeout(200);
+        const outside = await page.evaluate(() =>
+          [...document.querySelectorAll("svg")].flatMap((svg) => {
+            const box = svg.getBoundingClientRect();
+            return [...svg.querySelectorAll("text")]
+              .filter((t) => {
+                const r = t.getBoundingClientRect();
+                return (
+                  r.left < box.left - 0.5 ||
+                  r.right > box.right + 0.5 ||
+                  r.top < box.top - 0.5 ||
+                  r.bottom > box.bottom + 0.5
+                );
+              })
+              .map((t) => t.textContent);
+          }),
+        );
+        expect(outside).toEqual([]);
+      });
+    }
+  });
+}
+
+test.describe("phone targets", () => {
+  test.use({ viewport: { width: 390, height: 900 } });
+  for (const route of ROUTES) {
+    test(`${route} has 44px interactive elements`, async ({ page }) => {
+      await openDemo(page, route);
+      await page.waitForTimeout(200);
+      const small = await page.evaluate((min) => {
+        const visible = (e: Element) => {
+          const r = e.getBoundingClientRect();
+          const cs = getComputedStyle(e);
+          return r.width > 2 && r.height > 2 && cs.visibility !== "hidden" && cs.opacity !== "0";
+        };
+        return [
+          ...document.querySelectorAll(
+            "a, button, select, textarea, summary, input:not([type=checkbox])",
+          ),
+        ]
+          .filter(visible)
+          .filter((e) => {
+            const r = e.getBoundingClientRect();
+            return r.height < min - 0.5 || r.width < min - 0.5;
+          })
+          .map(
+            (e) =>
+              `${e.tagName}.${e.className}:${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`,
+          );
+      }, TARGET);
+      expect(small).toEqual([]);
+    });
+  }
+});
+
+test("typography has no mono or uppercase text on screen", async ({ page }) => {
+  await openDemo(page, "/");
+  const bad = await page.evaluate(() =>
+    [...document.querySelectorAll("main *")]
+      .filter((e) => {
+        const cs = getComputedStyle(e);
+        return /mono/i.test(cs.fontFamily) || cs.textTransform === "uppercase";
+      })
+      .map((e) => `${e.tagName}.${e.className}`),
+  );
+  expect(bad).toEqual([]);
+});

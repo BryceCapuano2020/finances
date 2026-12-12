@@ -1,5 +1,5 @@
 import { budgetFor, formatDollars, monthOf, netTransactions } from "@finances/core";
-import { Bar, Card } from "../../components/ui.tsx";
+import { Card, ProgressBar } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { budgetSections } from "../../lib/budget.ts";
 
@@ -29,7 +29,7 @@ export const BudgetSummary = () => {
                 {formatDollars(r.spentCents)} / {formatDollars(r.plannedCents + r.rolloverCents)}
               </span>
             </div>
-            <Bar pct={r.pct} tone="plain" />
+            <ProgressBar pct={r.pct} tone="plain" />
           </div>
         ))}
         {rows.length === 0 ? <p className="muted">No budget yet.</p> : null}

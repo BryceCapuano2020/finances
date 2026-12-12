@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openDemo, reviewCount } from "./helpers.ts";
+import { openDemo, pick, reviewCount } from "./helpers.ts";
 
 test.describe("transactions", () => {
   test.beforeEach(async ({ page }) => openDemo(page, "/transactions"));
@@ -24,9 +24,9 @@ test.describe("transactions", () => {
     await page.keyboard.press("r");
     expect(await reviewCount(page)).toBeLessThanOrEqual(before);
     await page.keyboard.press("Enter");
-    await expect(page.locator(".panel")).toBeVisible();
+    await expect(page.locator(".drawer")).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.locator(".panel")).toHaveCount(0);
+    await expect(page.locator(".drawer")).toHaveCount(0);
   });
 
   test("changing and clearing a category persists", async ({ page }) => {
@@ -34,11 +34,11 @@ test.describe("transactions", () => {
     const id = (await row.getAttribute("data-tx-id"))!;
     const target = page.locator(`[data-tx-id="${id}"]`);
     await target.locator(".tx-main").click();
-    await page.locator(".panel").getByLabel("Category").selectOption({ label: "Restaurants" });
+    await pick(page.locator(".drawer"), "Category", "Restaurants");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(target).toContainText("Restaurants");
     await target.locator(".tx-main").click();
-    await page.locator(".panel").getByLabel("Category").selectOption("");
+    await pick(page.locator(".drawer"), "Category", "Uncategorized");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(target).toContainText("Uncategorized");
   });
@@ -48,9 +48,13 @@ test("the editor stays inside a 390px viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await openDemo(page, "/transactions");
   await page.locator(".tx-main").first().click();
-  const box = (await page.locator(".panel").boundingBox())!;
+  const bottom = async () => {
+    const box = (await page.locator(".drawer").boundingBox()) ?? { y: 0, height: 9999 };
+    return box.y + box.height;
+  };
+  await expect.poll(bottom).toBeLessThanOrEqual(800);
+  const box = (await page.locator(".drawer").boundingBox()) ?? { x: -1, y: -1, width: 9999 };
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(390);
   expect(box.y).toBeGreaterThanOrEqual(0);
-  expect(box.y + box.height).toBeLessThanOrEqual(800);
 });

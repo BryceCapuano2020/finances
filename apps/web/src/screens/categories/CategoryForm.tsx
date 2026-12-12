@@ -1,5 +1,6 @@
 import type { Category, Variability } from "@finances/core";
 import { useState } from "react";
+import { Select } from "../../components/Select.tsx";
 import { Card } from "../../components/ui.tsx";
 
 const VARIABILITY: { value: Variability | ""; label: string }[] = [
@@ -50,31 +51,23 @@ export const CategoryForm = ({
             ))}
           </datalist>
         </label>
-        <label className="field">
-          Type
-          <select
-            value={draft.kind}
-            disabled={Boolean(initial.name)}
-            onChange={(e) => set("kind", e.target.value as Category["kind"])}
-          >
-            <option value="expense">Expense</option>
-            <option value="income">Income</option>
-            <option value="transfer">Transfer</option>
-          </select>
-        </label>
-        <label className="field">
-          Budget type
-          <select
-            value={draft.variability ?? ""}
-            onChange={(e) => set("variability", (e.target.value || null) as Variability | null)}
-          >
-            {VARIABILITY.map((v) => (
-              <option key={v.value} value={v.value}>
-                {v.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          label="Type"
+          value={draft.kind}
+          disabled={Boolean(initial.name)}
+          options={[
+            { value: "expense", label: "Expense" },
+            { value: "income", label: "Income" },
+            { value: "transfer", label: "Transfer" },
+          ]}
+          onChange={(v) => set("kind", v as Category["kind"])}
+        />
+        <Select
+          label="Budget type"
+          value={draft.variability ?? ""}
+          options={VARIABILITY.map((v) => ({ value: v.value, label: v.label }))}
+          onChange={(v) => set("variability", (v || null) as Variability | null)}
+        />
         <label className="check-row">
           <input
             type="checkbox"

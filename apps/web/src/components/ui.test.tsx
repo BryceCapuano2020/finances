@@ -1,10 +1,10 @@
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Segmented, Tile } from "./ui.tsx";
+import { Segmented, Stat } from "./ui.tsx";
 
 describe("ui", () => {
   it("puts the label before the number", () => {
-    const html = renderToString(<Tile label="Net worth" value="$1" />);
+    const html = renderToString(<Stat label="Net worth" value="$1" />);
     expect(html.indexOf("Net worth")).toBeLessThan(html.indexOf("$1"));
   });
   it("marks the selected segment", () => {

@@ -1,5 +1,9 @@
 import type { Account, Category, SavedFilter, Tag, TransactionQuery } from "@finances/core";
 import { useEffect, useState } from "react";
+import { DateField } from "../../components/DateField.tsx";
+import { Select } from "../../components/Select.tsx";
+import { useData } from "../../data.tsx";
+import { datePresets } from "../../lib/datePresets.ts";
 import { centsToInput, signedDollarsToCents } from "../../lib/moneyInput.ts";
 import { isEmptyQuery } from "../../lib/transactionFilters.ts";
 
@@ -43,7 +47,7 @@ const AmountInput = ({
   );
 };
 
-const Select = ({
+const FilterSelect = ({
   label,
   value,
   options,
@@ -54,17 +58,13 @@ const Select = ({
   options: { id: string; name: string }[];
   onChange: (id: string) => void;
 }) => (
-  <label className="field">
-    {label}
-    <select value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">All</option>
-      {options.map((o) => (
-        <option key={o.id} value={o.id}>
-          {o.name}
-        </option>
-      ))}
-    </select>
-  </label>
+  <Select
+    label={label}
+    value={value}
+    placeholder="All"
+    options={[{ value: "", label: "All" }, ...options.map((o) => ({ value: o.id, label: o.name }))]}
+    onChange={onChange}
+  />
 );
 
 export const Filters = ({
@@ -84,6 +84,7 @@ export const Filters = ({
   onChange: (next: TransactionQuery) => void;
   onSave: (name: string) => void;
 }) => {
+  const { today } = useData();
   const [naming, setNaming] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const rangeActive =
@@ -113,19 +114,19 @@ export const Filters = ({
             }
           />
         </label>
-        <Select
+        <FilterSelect
           label="Account"
           value={query.accountIds?.[0] ?? ""}
           options={accounts}
           onChange={(id) => setList("accountIds", id)}
         />
-        <Select
+        <FilterSelect
           label="Category"
           value={query.categoryIds?.[0] ?? ""}
           options={categories}
           onChange={(id) => setList("categoryIds", id)}
         />
-        <Select
+        <FilterSelect
           label="Tag"
           value={query.tagIds?.[0] ?? ""}
           options={tags}
@@ -166,22 +167,21 @@ export const Filters = ({
             cents={query.maxCents}
             onChange={(c) => setCents("maxCents", c)}
           />
-          <label className="field">
-            From
-            <input
-              type="date"
-              value={query.from ?? ""}
-              onChange={(e) => setDate("from", e.target.value)}
-            />
-          </label>
-          <label className="field">
-            To
-            <input
-              type="date"
-              value={query.to ?? ""}
-              onChange={(e) => setDate("to", e.target.value)}
-            />
-          </label>
+          <div className="chips">
+            {datePresets(today).map((p) => (
+              <button
+                key={p.name}
+                type="button"
+                className="chip"
+                aria-pressed={query.from === p.from && query.to === p.to}
+                onClick={() => onChange({ ...query, from: p.from, to: p.to })}
+              >
+                {p.name}
+              </button>
+            ))}
+            <DateField label="From" value={query.from ?? ""} onChange={(v) => setDate("from", v)} />
+            <DateField label="To" value={query.to ?? ""} onChange={(v) => setDate("to", v)} />
+          </div>
         </div>
       ) : null}
       <div className="chips">

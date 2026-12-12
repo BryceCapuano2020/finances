@@ -1,5 +1,5 @@
 import { type BudgetSettings, formatDollars } from "@finances/core";
-import { Bar, Card, Scroll } from "../../components/ui.tsx";
+import { Card, ProgressBar, Scroll } from "../../components/ui.tsx";
 import type { BudgetSection } from "../../lib/budget.ts";
 import { driftLabel, MAX_CAPS } from "../../lib/budgetView.ts";
 import { PlannedCell } from "./PlannedCell.tsx";
@@ -76,7 +76,7 @@ export const BudgetTable = ({
               <tr key={id} className={capped ? "capped" : ""}>
                 <th scope="row">{r.category.name}</th>
                 <td className="bar-cell">
-                  <Bar pct={r.pct} tone={capped ? r.tone : "plain"} />
+                  <ProgressBar pct={r.pct} tone={capped ? r.tone : "plain"} />
                 </td>
                 <td className="num r planned">
                   <PlannedCell
