@@ -1,5 +1,5 @@
 import type { AccountType } from "@finances/core";
-import { formatCents, formatDollars } from "@finances/core";
+import { formatCents, formatDollars, groupAccounts } from "@finances/core";
 import { NetWorthChart } from "../components/NetWorthChart.tsx";
 import { Card, PageHead, Scroll } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
@@ -25,9 +25,10 @@ export const Accounts = () => {
       <NetWorthChart />
       <InvestmentSection full />
       {TYPES.map(({ type, label }) => {
-        const list = snapshot.accounts.filter(
-          (a) => a.type === type && !a.id.startsWith(HISTORY_PREFIX),
+        const grouped = groupAccounts(
+          snapshot.accounts.filter((a) => a.type === type && !a.id.startsWith(HISTORY_PREFIX)),
         );
+        const list = [...grouped.assets, ...grouped.debts];
         if (list.length === 0) return null;
         return (
           <Card
