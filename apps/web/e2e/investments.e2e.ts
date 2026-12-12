@@ -14,7 +14,14 @@ test.describe("investments", () => {
     await expect(s.locator(".hchart-line")).toHaveCount(1);
     await expect(s.locator(".hchart-reference")).toHaveCount(1);
     await expect(s.locator(".legend")).toContainText("SPY with the same contributions");
-    const last = await page.locator("main section, main .card").last().getAttribute("aria-label");
+    const last = await page
+      .locator(".dash-main > *")
+      .last()
+      .evaluate((el) =>
+        el.querySelector('section[aria-label="Investment performance"]')
+          ? "Investment performance"
+          : el.getAttribute("aria-label"),
+      );
     expect(last).toBe("Investment performance");
   });
 

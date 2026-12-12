@@ -194,8 +194,8 @@ const recurring: RecurringStream[] = [
   amountCents: Number(amountCents),
   accountId: null,
   categoryId: String(categoryId),
-  lastDate: null,
-  nextDate: String(nextDate),
+  lastDate: categoryId === "gym" ? "2030-12-03" : null,
+  nextDate: categoryId === "gym" ? "2031-01-03" : String(nextDate),
 }));
 
 const goals: Goal[] = [

@@ -6,8 +6,10 @@ import { useData } from "../data.tsx";
 import { useEditors } from "../hooks/useEditors.ts";
 import { longDay } from "../lib/dates.ts";
 import { groupByDay, reviewCount } from "../lib/groupByDay.ts";
+import { paramsToQuery, queryToParams } from "../lib/hashRoute.ts";
 import { paybackNet, suggestions, transferIds } from "../lib/paybacks.ts";
 import { filterTransactions, neighborId } from "../lib/transactionFilters.ts";
+import { setParams, useLocation } from "../router.ts";
 import { CategoryPicker } from "./transactions/CategoryPicker.tsx";
 import { Filters } from "./transactions/Filters.tsx";
 import { Panel } from "./transactions/Panel.tsx";
@@ -23,10 +25,27 @@ export const Transactions = () => {
   const tags = snapshot.tags ?? [];
   const links = snapshot.paybackLinks ?? [];
   const editors = useEditors();
-  const [query, setQuery] = useState<TransactionQuery>({});
+  const { params } = useLocation();
+  const key = params.toString();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the query follows the URL text
+  const query = useMemo(() => paramsToQuery(params), [key]);
+  const openId = params.get("tx");
+  const setQuery = (next: TransactionQuery) => {
+    const sameButText =
+      JSON.stringify({ ...next, text: undefined }) ===
+      JSON.stringify({ ...query, text: undefined });
+    const p = queryToParams(next);
+    if (openId) p.set("tx", openId);
+    setParams(p, sameButText ? "replace" : "push");
+  };
+  const setOpenId = (id: string | null) => {
+    const p = new URLSearchParams(params);
+    if (id) p.set("tx", id);
+    else p.delete("tx");
+    setParams(p, id ? "push" : "replace");
+  };
   const { transactions, done, loading, error, loadMore, patch, setTags } = useTransactions(query);
   const [cursorId, setCursorId] = useState<string | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
   const [pickerId, setPickerId] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
   const names = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
@@ -81,7 +100,11 @@ export const Transactions = () => {
         attempt(editors.confirmPayback(suggestion.link.id));
       } else if (e.key === "x" && suggestion) {
         attempt(editors.dismissPayback(suggestion.link.id));
-      } else if (e.key === "Enter" && cursorId && e.target === document.body) {
+      } else if (
+        e.key === "Enter" &&
+        cursorId &&
+        (e.target === document.body || e.target instanceof HTMLHeadingElement)
+      ) {
         setOpenId(cursorId);
       }
     };

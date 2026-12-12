@@ -118,7 +118,7 @@ export const Segmented = <T extends string>({
 
 export const PageHead = ({ title, children }: { title: string; children?: ReactNode }) => (
   <header className="page-head">
-    <h1>{title}</h1>
+    <h1 tabIndex={-1}>{title}</h1>
     {children ? <div className="aside">{children}</div> : null}
   </header>
 );

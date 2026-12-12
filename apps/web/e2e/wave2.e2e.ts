@@ -20,13 +20,10 @@ test.describe("dashboard v2", () => {
     await expect(needs).toContainText("to review");
     await expect(needs).toContainText("Example Card Co needs to reconnect");
     await expect(needs).toContainText("due in 7 days");
-    const order = await page.$$eval("main h2, main section[aria-label='Needs you'] h2", (els) =>
-      els.map((e) => e.textContent ?? ""),
-    );
+    const order = await page.$$eval(".dash-main h2", (els) => els.map((e) => e.textContent ?? ""));
     const idx = (t: string) => order.findIndex((x) => x.includes(t));
     expect(order[0]).toMatch(/^\$[\d,]+$/);
-    expect(idx("Needs you")).toBeGreaterThan(idx("usual"));
-    expect(idx("Budget")).toBeGreaterThan(idx("Needs you"));
+    expect(idx("Budget")).toBeGreaterThan(0);
     expect(idx("Transactions")).toBeGreaterThan(idx("Budget"));
     expect(idx("Net worth")).toBeGreaterThan(idx("Transactions"));
     expect(idx("Investments")).toBeGreaterThan(idx("Net worth"));
@@ -45,7 +42,7 @@ test.describe("dashboard v2", () => {
       if ((await first.count()) === 0) break;
       await first.click();
     }
-    await page.getByRole("link", { name: "Recurring" }).click();
+    await page.getByRole("link", { name: "Budget" }).click();
     await page.getByRole("link", { name: "Dashboard" }).click();
     await expect(section(page, "Needs you")).toContainText("due in 7 days");
     await expect(section(page, "Needs you")).not.toContainText("to review");

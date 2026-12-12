@@ -10,7 +10,8 @@ import {
   sinkingFunds,
   thirdPaycheck,
 } from "@finances/core";
-import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Fragment, useEffect, useRef } from "react";
 import { ErrorText } from "../components/ErrorText.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
@@ -20,7 +21,10 @@ import { budgetSections } from "../lib/budget.ts";
 import { EMPTY_SETTINGS, toggleCap, withTarget } from "../lib/budgetView.ts";
 import { monthLabel, shortDate } from "../lib/dates.ts";
 import { needsMonthCopy } from "../lib/edits.ts";
+import { fixedChecklist } from "../lib/fixedChecklist.ts";
+import { setParams, useLocation } from "../router.ts";
 import { BudgetTable } from "./budget/BudgetTable.tsx";
+import { FixedChecklist } from "./budget/FixedChecklist.tsx";
 import { SavingsHeadline } from "./budget/SavingsHeadline.tsx";
 import { SinkingFunds } from "./budget/SinkingFunds.tsx";
 import { SuggestBudget } from "./budget/SuggestBudget.tsx";
@@ -31,7 +35,9 @@ export const Budget = () => {
   const { snapshot, today } = useData();
   const editors = useBudgetEditors();
   const [error, run] = useAction();
-  const [month, setMonth] = useState(monthOf(today));
+  const { params } = useLocation();
+  const month = params.get("m") ?? monthOf(today);
+  const setMonth = (m: string) => setParams(new URLSearchParams({ m }), "push");
   const tried = useRef(new Set<string>());
   const settings = snapshot.budgetSettings ?? EMPTY_SETTINGS;
   const lines = budgetFor(snapshot, month);
@@ -53,11 +59,21 @@ export const Budget = () => {
   return (
     <div className="one-col wide">
       <PageHead title={`Budget ${monthLabel(month)}`}>
-        <button type="button" className="btn ghost" onClick={() => setMonth(addMonths(month, -1))}>
-          Previous month
+        <button
+          type="button"
+          className="btn ghost"
+          aria-label="Previous month"
+          onClick={() => setMonth(addMonths(month, -1))}
+        >
+          <ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />
         </button>
-        <button type="button" className="btn ghost" onClick={() => setMonth(addMonths(month, 1))}>
-          Next month
+        <button
+          type="button"
+          className="btn ghost"
+          aria-label="Next month"
+          onClick={() => setMonth(addMonths(month, 1))}
+        >
+          <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" />
         </button>
       </PageHead>
       <ErrorText message={error} />
@@ -84,15 +100,21 @@ export const Budget = () => {
       ) : null}
       {!empty
         ? sections.map((s) => (
-            <BudgetTable
-              key={s.key}
-              section={s}
-              settings={settings}
-              drifts={drifts}
-              suggestions={suggestions}
-              onPlanned={(id, cents) => run(() => editors.savePlanned(month, id, cents))}
-              onToggleCap={(id) => run(() => editors.saveSettings(toggleCap(settings, id)))}
-            />
+            <Fragment key={s.key}>
+              <BudgetTable
+                section={s}
+                settings={settings}
+                drifts={drifts}
+                suggestions={suggestions}
+                onPlanned={(id, cents) => run(() => editors.savePlanned(month, id, cents))}
+                onToggleCap={(id) => run(() => editors.saveSettings(toggleCap(settings, id)))}
+              />
+              {s.key === "fixed" ? (
+                <FixedChecklist
+                  rows={fixedChecklist(snapshot.recurring, snapshot.categories, month)}
+                />
+              ) : null}
+            </Fragment>
           ))
         : null}
       <SinkingFunds

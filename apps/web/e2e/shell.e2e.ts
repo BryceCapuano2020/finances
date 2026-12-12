@@ -1,0 +1,196 @@
+import { expect, type Page, test } from "@playwright/test";
+import { openDemo } from "./helpers.ts";
+
+const hash = (page: Page) => page.evaluate(() => window.location.hash);
+
+test.describe("sidebar and page head", () => {
+  test("groups the pages, shows icons and a single neutral badge", async ({ page }) => {
+    await openDemo(page, "/");
+    const nav = page.getByRole("navigation", { name: "Main" });
+    for (const group of ["Overview", "Setup"]) await expect(nav).toContainText(group);
+    for (const name of [
+      "Dashboard",
+      "Accounts",
+      "Transactions",
+      "Cash flow",
+      "Budget",
+      "Goals",
+      "Categories",
+      "Rules",
+      "Connections",
+    ]) {
+      await expect(nav.getByRole("link", { name: new RegExp(`^${name}`) })).toBeVisible();
+    }
+    await expect(nav.getByRole("link", { name: /Insights|Recurring/ })).toHaveCount(0);
+    expect(await nav.locator("svg").count()).toBeGreaterThanOrEqual(9);
+    await expect(nav.locator(".badge")).toHaveCount(1);
+    await expect(nav.getByText("Demo")).toBeVisible();
+  });
+
+  test("the sync pill links to Connections and the demo marker takes no room in the page", async ({
+    page,
+  }) => {
+    await openDemo(page, "/");
+    const pill = page.getByRole("link", { name: /Last sync/ });
+    await expect(pill).toHaveText(/\d+[mhd]|now/);
+    await pill.click();
+    expect(await hash(page)).toBe("#/connections");
+    await expect(page.locator(".demo-banner")).toHaveCount(0);
+  });
+
+  test("retired pages redirect", async ({ page }) => {
+    await page.goto("/?demo#/insights");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Dec 2030");
+    expect(await hash(page)).toBe("#/");
+    await page.goto("/?demo#/recurring");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Budget");
+    expect(await hash(page)).toBe("#/budget");
+  });
+});
+
+test.describe("navigation behavior", () => {
+  test("sets the title, moves focus to the heading and resets scroll", async ({ page }) => {
+    await openDemo(page, "/");
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await page.getByRole("link", { name: /^Budget/ }).click();
+    await expect(page).toHaveTitle("Budget | Finances");
+    await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe("H1");
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  test("restores scroll on Back", async ({ page }) => {
+    await openDemo(page, "/");
+    await page.evaluate(() => window.scrollTo(0, 500));
+    await page.getByRole("link", { name: /^Budget/ }).click();
+    await page.goBack();
+    await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBeGreaterThan(300);
+  });
+
+  test("has a skip link", async ({ page }) => {
+    await openDemo(page, "/");
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Skip to content" })).toBeFocused();
+  });
+});
+
+test.describe("url state", () => {
+  test("filters and the open transaction live in the hash", async ({ page }) => {
+    await openDemo(page, "/transactions");
+    await page.getByLabel("Search").fill("Metro");
+    await expect.poll(() => hash(page)).toContain("q=Metro");
+    await page.locator(".tx-main").first().click();
+    await expect.poll(() => hash(page)).toContain("tx=");
+    await page.reload();
+    await expect(page.getByLabel("Search")).toHaveValue("Metro");
+    await expect(page.locator(".drawer")).toBeVisible();
+    await page.goBack();
+    await expect(page.locator(".drawer")).toHaveCount(0);
+  });
+
+  test("the review filter is a link", async ({ page }) => {
+    await page.goto("/?demo#/transactions?review=1");
+    await expect(page.getByRole("button", { name: "Needs review" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(page.locator(".tx-block:not(.unreviewed)")).toHaveCount(0);
+  });
+
+  test("the budget month is in the hash and Back steps through months", async ({ page }) => {
+    await openDemo(page, "/budget");
+    await page.getByRole("button", { name: "Previous month" }).click();
+    expect(await hash(page)).toBe("#/budget?m=2030-11");
+    await page.getByRole("button", { name: "Previous month" }).click();
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: "Budget Nov 2030" })).toBeVisible();
+    await page.goto("/?demo#/budget?m=2030-10");
+    await expect(page.getByRole("heading", { name: "Budget Oct 2030" })).toBeVisible();
+  });
+});
+
+test.describe("command palette and shortcuts", () => {
+  test("Ctrl K searches pages, merchants and actions", async ({ page }) => {
+    await openDemo(page, "/");
+    const dialog = page.getByRole("dialog", { name: "Search" });
+    const input = page.getByLabel("Search pages, merchants and actions");
+    await page.keyboard.press("Control+k");
+    await expect(dialog).toBeVisible();
+    await input.fill("budg");
+    await input.press("Enter");
+    await expect.poll(() => hash(page)).toBe("#/budget");
+    await page.keyboard.press("Control+k");
+    await expect(dialog).toBeVisible();
+    await input.fill("corner");
+    await expect(dialog).toContainText("Merchant");
+    await input.press("ArrowDown");
+    await input.press("Enter");
+    await expect.poll(() => hash(page)).toContain("#/transactions");
+    await expect(page.locator(".drawer")).toBeVisible();
+    await page.keyboard.press("Control+k");
+    await expect(dialog).toBeVisible();
+    await input.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test("g chords, slash and question mark", async ({ page }) => {
+    await openDemo(page, "/");
+    await page.getByRole("heading", { level: 1 }).click();
+    await page.keyboard.press("g");
+    await page.keyboard.press("t");
+    expect(await hash(page)).toBe("#/transactions");
+    await page.getByRole("heading", { level: 1 }).click();
+    await page.keyboard.press("/");
+    await expect(page.getByLabel("Search")).toBeFocused();
+    await page.getByRole("heading", { level: 1 }).click();
+    await page.keyboard.press("?");
+    await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+  });
+});
+
+test.describe("dashboard rail and budget fixed bills", () => {
+  test("insights live in the rail and can be dismissed", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openDemo(page, "/");
+    const rail = page.getByRole("complementary", { name: "Right now" });
+    await expect(rail).toContainText("Needs you");
+    const insights = rail.locator('section[aria-label="Insights"] li');
+    const count = await insights.count();
+    expect(count).toBeGreaterThan(0);
+    await insights
+      .first()
+      .getByRole("button", { name: /^Dismiss/ })
+      .click();
+    await expect(insights).toHaveCount(count - 1);
+    const box = (await rail.boundingBox()) ?? { x: 0, width: 0 };
+    expect(box.x).toBeGreaterThan(900);
+  });
+
+  test("the Fixed section lists detected bills as paid or due", async ({ page }) => {
+    await openDemo(page, "/budget");
+    const bills = page.locator('section[aria-label="Fixed bills"]');
+    await expect(bills).toContainText("Ironworks Gym");
+    await expect(bills).toContainText("Paid");
+    await expect(bills).toContainText("Due");
+  });
+});
+
+test.describe("phone shell", () => {
+  test.use({ viewport: { width: 390, height: 800 } });
+  test("a tab bar replaces the sidebar and More opens the rest", async ({ page }) => {
+    await openDemo(page, "/");
+    await expect(page.locator(".nav")).toBeHidden();
+    const bar = page.getByRole("navigation", { name: "Tabs" });
+    await expect(bar.getByRole("link")).toHaveCount(4);
+    await bar.getByRole("button", { name: "More" }).click();
+    for (const name of ["Cash flow", "Goals", "Categories", "Rules", "Connections"]) {
+      await expect(page.getByRole("link", { name })).toBeVisible();
+    }
+  });
+});
+
+test("connections offers one action per product", async ({ page }) => {
+  await openDemo(page, "/connections");
+  await expect(page.getByRole("button", { name: "Bank or card" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Investments" })).toBeVisible();
+});

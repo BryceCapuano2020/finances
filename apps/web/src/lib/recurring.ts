@@ -9,19 +9,12 @@ import {
   monthOf,
   type RecurringStream,
 } from "@finances/core";
-import { weekday } from "./dates.ts";
 
 export interface Upcoming {
   stream: RecurringStream;
   date: IsoDate;
   days: number;
   income: boolean;
-}
-
-export interface CalendarCell {
-  date: IsoDate;
-  inMonth: boolean;
-  items: RecurringStream[];
 }
 
 const addMonthsOn = (date: IsoDate, count: number): IsoDate => {
@@ -96,24 +89,3 @@ export const upcoming = (
 
 export const dueTotal = (items: Upcoming[]): number =>
   items.filter((u) => !u.income).reduce((sum, u) => sum + Math.abs(u.stream.amountCents), 0);
-
-export const monthGrid = (month: IsoMonth, streams: RecurringStream[]): CalendarCell[][] => {
-  const first = `${month}-01`;
-  const last = monthEnd(month);
-  const start = addDays(first, -weekday(first));
-  const end = addDays(last, 6 - weekday(last));
-  const byDate = new Map<IsoDate, RecurringStream[]>();
-  for (const s of streams) {
-    for (const d of occurrences(s, start, end)) byDate.set(d, [...(byDate.get(d) ?? []), s]);
-  }
-  const weeks: CalendarCell[][] = [];
-  for (let date = start; date <= end; date = addDays(date, 7)) {
-    weeks.push(
-      Array.from({ length: 7 }, (_, i) => {
-        const d = addDays(date, i);
-        return { date: d, inMonth: d.startsWith(month), items: byDate.get(d) ?? [] };
-      }),
-    );
-  }
-  return weeks;
-};

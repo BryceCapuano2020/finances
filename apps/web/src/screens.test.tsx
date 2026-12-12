@@ -17,8 +17,6 @@ import { Categories } from "./screens/Categories.tsx";
 import { Connections } from "./screens/Connections.tsx";
 import { Dashboard } from "./screens/Dashboard.tsx";
 import { Goals } from "./screens/Goals.tsx";
-import { Insights } from "./screens/Insights.tsx";
-import { Recurring } from "./screens/Recurring.tsx";
 import { Rules } from "./screens/Rules.tsx";
 import { Transactions } from "./screens/Transactions.tsx";
 
@@ -47,9 +45,7 @@ const screens = {
   Transactions,
   CashFlowScreen,
   Budget,
-  Recurring,
   Goals,
-  Insights,
   Connections,
   Categories,
   Rules,

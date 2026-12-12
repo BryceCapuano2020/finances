@@ -1,6 +1,6 @@
 import type { Category, RecurringStream } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { dueTotal, monthGrid, occurrences, upcoming } from "./recurring.ts";
+import { dueTotal, occurrences, upcoming } from "./recurring.ts";
 
 const s = (
   id: string,
@@ -107,17 +107,5 @@ describe("upcoming", () => {
     expect(list.map((u) => u.stream.id)).toEqual(["a", "b"]);
     expect(list[0]?.days).toBe(2);
     expect(dueTotal(list)).toBe(2000);
-  });
-});
-
-describe("monthGrid", () => {
-  it("builds Sunday-first weeks with items", () => {
-    const grid = monthGrid("2030-12", [s("a", "monthly", "2030-12-12")]);
-    expect(grid.length).toBe(5);
-    expect(grid[0]?.length).toBe(7);
-    const cell = grid.flat().find((c) => c.date === "2030-12-12");
-    expect(cell?.items.length).toBe(1);
-    expect(cell?.inMonth).toBe(true);
-    expect(grid[0]?.[0]?.date).toBe("2030-12-01");
   });
 });
