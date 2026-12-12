@@ -174,7 +174,10 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         allRules(),
         all(toHolding, "SELECT * FROM holdings ORDER BY account_id, symbol"),
         all(toTransferPair, "SELECT * FROM transfer_pairs WHERE dismissed = 0 ORDER BY id"),
-        all(toPaybackLink, "SELECT * FROM payback_links WHERE dismissed = 0 ORDER BY id"),
+        all(
+          toPaybackLink,
+          "SELECT * FROM payback_links WHERE dismissed = 0 AND confirmed = 1 ORDER BY id",
+        ),
         tags(),
         readBudgetSettings(),
       ]);

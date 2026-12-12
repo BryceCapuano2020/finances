@@ -171,6 +171,20 @@ describe("manual payback links", () => {
 });
 
 describe("payback links", () => {
+  it("reads only confirmed links", async () => {
+    const d1 = testD1();
+    const ledger = d1Ledger(d1);
+    await ledger.upsertAccounts([makeAccount()]);
+    await ledger.upsertCategories([makeCategory()]);
+    await ledger.upsertTransactions(["t1", "t2"].map((id) => makeTransaction({ id })));
+    await d1
+      .prepare(
+        "INSERT INTO payback_links (id, charge_id, payback_id, confirmed) VALUES ('old', 't1', 't2', 0)",
+      )
+      .run();
+    expect((await snapshot(ledger)).paybackLinks).toEqual([]);
+  });
+
   it("deletes a link once", async () => {
     const ledger = await setup();
     const link = await ledger.createPaybackLink("t1", "t2");

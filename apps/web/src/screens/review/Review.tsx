@@ -105,13 +105,13 @@ export const Review = () => {
       <Next items={r.items} live={r.live} cursor={r.cursor} categories={names} onGo={r.go} />
       <Insights />
       <footer className="rv-foot">
-        <button type="button" className="rv-action" onClick={() => r.dispatch({ type: "next" })}>
-          <Key>→</Key>
-          Next
-        </button>
         <button type="button" className="rv-action" onClick={() => r.dispatch({ type: "prev" })}>
           <Key>←</Key>
           Previous
+        </button>
+        <button type="button" className="rv-action" onClick={() => r.dispatch({ type: "next" })}>
+          <Key>→</Key>
+          Next
         </button>
         <button type="button" className="rv-action" onClick={() => r.dispatch({ type: "undo" })}>
           <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />
