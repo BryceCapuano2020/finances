@@ -4,7 +4,7 @@ import { category, line } from "../insights/testkit.ts";
 import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
 import { HALF_YEAR, ledger, spend } from "./fixtures.ts";
-import { heroFigures } from "./hero.ts";
+import { flexBudget, heroFigures } from "./hero.ts";
 
 const usualPace = (snapshot: Parameters<typeof comparePeriod>[0], day: string) =>
   comparePeriod(snapshot, periodOf("month", day), day, "usual");
@@ -44,15 +44,15 @@ describe("heroFigures", () => {
     expect(heroFigures(snapshot, "2026-11", "2026-12-10").daysLeft).toBe(0);
   });
 
-  it("sums planned plus rollover minus spent for flex categories, floored at zero per category", () => {
+  it("sums planned plus rollover minus spent for flex categories and goes negative when over", () => {
     expect(heroFigures(snapshot, "2026-12", "2026-12-10").flexLeftCents).toBe(20000);
     const over = ledger({
       ...snapshot,
       categories: [...snapshot.categories, category({ id: "fun", variability: "flexible" })],
-      budget: [...snapshot.budget, line({ categoryId: "fun", plannedCents: 1000 })],
-      transactions: [...snapshot.transactions, spend("f", "2026-12-02", 9000, "fun")],
+      budget: [...snapshot.budget, line({ categoryId: "fun", plannedCents: 10000 })],
+      transactions: [...snapshot.transactions, spend("f", "2026-12-02", 35000, "fun")],
     });
-    expect(heroFigures(over, "2026-12", "2026-12-10").flexLeftCents).toBe(20000);
+    expect(heroFigures(over, "2026-12", "2026-12-10").flexLeftCents).toBe(-5000);
   });
 
   it("projects spent plus the usual curve still to come, not a straight line", () => {
@@ -133,5 +133,49 @@ describe("countedSpending", () => {
       ],
     });
     expect(countedSpending(snapshot, "2026-12").map((t) => t.id)).toEqual(["a"]);
+  });
+});
+
+describe("flexBudget", () => {
+  const base = ledger({
+    asOf: "2026-12-10",
+    categories: [
+      category({ id: "dining", variability: "flexible" }),
+      category({ id: "fun", variability: "flexible" }),
+    ],
+    budget: [
+      line({ categoryId: "dining", plannedCents: 30000 }),
+      line({ categoryId: "fun", plannedCents: 10000 }),
+    ],
+    transactions: [
+      spend("d", "2026-12-05", 20000, "dining"),
+      spend("f", "2026-12-06", 25000, "fun"),
+    ],
+  });
+
+  it("nets an under category against an over one", () => {
+    expect(flexBudget(base, "2026-12").leftCents).toBe(-5000);
+  });
+
+  it("adds rollover into what is left", () => {
+    const rolled = {
+      ...base,
+      categories: [
+        category({ id: "dining", variability: "flexible", rollover: true }),
+        category({ id: "fun", variability: "flexible" }),
+      ],
+      budget: [
+        line({ categoryId: "dining", plannedCents: 30000, rolloverCents: 7000 }),
+        line({ categoryId: "fun", plannedCents: 10000 }),
+      ],
+    };
+    expect(flexBudget(rolled, "2026-12").leftCents).toBe(2000);
+  });
+
+  it("uses the same numbers for the used fraction", () => {
+    expect(flexBudget(base, "2026-12").usedFraction).toBe(1);
+    const light = { ...base, transactions: [spend("d", "2026-12-05", 10000, "dining")] };
+    expect(flexBudget(light, "2026-12").usedFraction).toBeCloseTo(0.25);
+    expect(flexBudget(light, "2026-12").leftCents).toBe(30000);
   });
 });

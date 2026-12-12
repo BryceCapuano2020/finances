@@ -1,6 +1,6 @@
 import type { BudgetLine, Category, Transaction } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { budgetSections, flexLeft } from "./budget.ts";
+import { budgetSections } from "./budget.ts";
 
 const cat = (id: string, variability: Category["variability"], rollover = false): Category => ({
   id,
@@ -71,22 +71,5 @@ describe("rows without a budget line", () => {
     const rows = budgetSections("2030-12", categories, [], []).flatMap((s) => s.rows);
     expect(rows.map((r) => r.category.id)).toEqual(["rent", "food", "car"]);
     expect(rows.every((r) => r.plannedCents === 0)).toBe(true);
-  });
-});
-
-describe("flexLeft", () => {
-  it("is the flexible remainder with its ratio and rows", () => {
-    const flex = flexLeft("2030-12", categories, lines, txs);
-    expect(flex).toMatchObject({
-      leftCents: 16000,
-      plannedCents: 50000,
-      spentCents: 34000,
-      tone: "good",
-    });
-    expect(flex.pct).toBeCloseTo(0.68);
-    expect(flex.rows.map((r) => r.category.id)).toEqual(["food"]);
-  });
-  it("is zero without a flex budget", () => {
-    expect(flexLeft("2030-12", categories, [], []).pct).toBe(0);
   });
 });

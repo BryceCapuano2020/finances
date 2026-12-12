@@ -4,6 +4,7 @@ import {
   budgetFor,
   categoryNormals,
   countedSpending,
+  flexBudget,
   formatDollars,
   sinkingFunds,
   thirdPaycheck,
@@ -87,6 +88,9 @@ export const Budget = () => {
             <Fragment key={s.key}>
               <BudgetTable
                 section={s}
+                flexLeftCents={
+                  s.key === "flexible" ? flexBudget(snapshot, month).leftCents : undefined
+                }
                 settings={settings}
                 drifts={drifts}
                 suggestions={suggestions}
