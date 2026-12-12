@@ -162,7 +162,9 @@ describe("transaction search", () => {
     expect(await ids(send, "text=bottle")).toEqual(["t3", "t1"]);
     expect(await ids(send, "accountId=a2")).toEqual(["t2"]);
     expect(await ids(send, "tagId=manual:id1")).toEqual(["t2"]);
-    expect(await ids(send, "minCents=-1000&maxCents=-500")).toEqual(["t2"]);
+    expect(await ids(send, "minCents=500&maxCents=1000")).toEqual(["t2"]);
+    expect(await ids(send, "direction=out&minCents=500&maxCents=1000")).toEqual(["t2"]);
+    expect(await ids(send, "direction=in&minCents=500&maxCents=1000")).toEqual([]);
     expect(await ids(send, "categoryId=c1&reviewed=false&from=2026-01-02&to=2026-01-03")).toEqual([
       "t3",
       "t2",
@@ -172,6 +174,7 @@ describe("transaction search", () => {
   it.each([
     "minCents=abc",
     "maxCents=1.5",
+    "direction=sideways",
     "reviewed=maybe",
     "from=2026-01-01",
     "text=" + "x".repeat(201),

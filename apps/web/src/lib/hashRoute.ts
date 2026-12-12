@@ -99,6 +99,7 @@ export const queryToParams = (q: TransactionQuery): URLSearchParams => {
   if (q.from) p.set("from", q.from);
   if (q.to) p.set("to", q.to);
   if (q.reviewed === false) p.set("review", "1");
+  if (q.direction) p.set("dir", q.direction);
   return p;
 };
 
@@ -116,6 +117,8 @@ export const paramsToQuery = (p: URLSearchParams): TransactionQuery => {
   if (p.get("from")) query.from = p.get("from") ?? "";
   if (p.get("to")) query.to = p.get("to") ?? "";
   if (p.get("review") === "1") query.reviewed = false;
+  const dir = p.get("dir");
+  if (dir === "in" || dir === "out") query.direction = dir;
   return query;
 };
 

@@ -85,6 +85,7 @@ export interface TransactionQuery {
   from?: IsoDate;
   to?: IsoDate;
   reviewed?: boolean;
+  direction?: "in" | "out";
 }
 
 export interface SavedFilter {

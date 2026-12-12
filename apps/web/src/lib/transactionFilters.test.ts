@@ -45,10 +45,15 @@ describe("filterTransactions", () => {
     expect(ids({ reviewed: false })).toEqual(["Bluebird Coffee"]);
     expect(ids({ reviewed: true }).length).toBe(2);
   });
-  it("filters by signed amount range, like the API", () => {
-    expect(ids({ minCents: 5000 })).toEqual(["Payroll"]);
-    expect(ids({ maxCents: -5000 })).toEqual(["Corner Market"]);
-    expect(ids({ minCents: -7000, maxCents: -500 })).toEqual(["Corner Market", "Bluebird Coffee"]);
+  it("filters by amount size and ignores sign", () => {
+    expect(ids({ minCents: 100000 })).toEqual(["Payroll"]);
+    expect(ids({ minCents: 5000, maxCents: 7000 })).toEqual(["Corner Market"]);
+    expect(ids({ maxCents: 700 })).toEqual(["Bluebird Coffee"]);
+  });
+  it("filters by direction", () => {
+    expect(ids({ direction: "in" })).toEqual(["Payroll"]);
+    expect(ids({ direction: "out" })).toEqual(["Corner Market", "Bluebird Coffee"]);
+    expect(ids({ direction: "in", minCents: 400000 })).toEqual([]);
   });
   it("filters by date range", () => {
     expect(ids({ from: "2030-12-02" })).toEqual(["Payroll"]);
@@ -68,7 +73,9 @@ describe("queryParams", () => {
       from: "2030-12-01",
       to: "2030-12-31",
       reviewed: false,
+      direction: "in",
     });
+    expect(p.get("direction")).toBe("in");
     expect(p.get("text")).toBe("cafe");
     expect(p.getAll("accountId")).toEqual(["a", "b"]);
     expect(p.has("categoryId")).toBe(false);
@@ -84,6 +91,7 @@ describe("queryParams", () => {
     expect(isEmptyQuery({})).toBe(true);
     expect(isEmptyQuery({ text: "  " })).toBe(true);
     expect(isEmptyQuery({ text: "x" })).toBe(false);
+    expect(isEmptyQuery({ direction: "out" })).toBe(false);
   });
 });
 

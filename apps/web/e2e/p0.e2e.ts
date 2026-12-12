@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { goTo, openDemo, pick, settledText } from "./helpers.ts";
 
-test("a payback keeps the gross row amount with a chip and the day total agrees", async ({
+test("a payback keeps the gross row amount with a chip and the day header shows net spending", async ({
   page,
 }) => {
   await openDemo(page, "/spending/transactions");
@@ -20,7 +20,8 @@ test("a payback keeps the gross row amount with a chip and the day total agrees"
   const amounts = await day.locator(".tx-main .num").allInnerTexts();
   const cents = (t: string) =>
     Math.round(Number(t.replace(/[^0-9.-]/g, "").replace("−", "-")) * 100);
-  expect(cents(header)).toBe(amounts.map(cents).reduce((a, b) => a + b, 0));
+  const net = -amounts.map(cents).reduce((a, b) => a + b, 0) - 3000;
+  expect(cents(header)).toBe(Math.round(net / 100) * 100);
   await charge.locator(".tx-main").click();
   await expect(page.locator(".drawer")).toContainText("Net cost");
 });

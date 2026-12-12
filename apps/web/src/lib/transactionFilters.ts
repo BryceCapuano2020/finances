@@ -17,7 +17,8 @@ export const isEmptyQuery = (q: TransactionQuery): boolean =>
   q.maxCents === undefined &&
   !q.from &&
   !q.to &&
-  q.reviewed === undefined;
+  q.reviewed === undefined &&
+  q.direction === undefined;
 
 export const queryParams = (q: TransactionQuery): URLSearchParams => {
   const p = new URLSearchParams();
@@ -31,6 +32,7 @@ export const queryParams = (q: TransactionQuery): URLSearchParams => {
   if (q.from) p.set("from", q.from);
   if (q.to) p.set("to", q.to);
   if (q.reviewed !== undefined) p.set("reviewed", String(q.reviewed));
+  if (q.direction) p.set("direction", q.direction);
   return p;
 };
 
@@ -49,8 +51,10 @@ export const filterTransactions = (
       has(q.accountIds, t.accountId) &&
       has(q.categoryIds, t.categoryId ?? "") &&
       (!q.tagIds?.length || q.tagIds.some((id) => t.tagIds?.includes(id))) &&
-      (q.minCents === undefined || t.amountCents >= q.minCents) &&
-      (q.maxCents === undefined || t.amountCents <= q.maxCents) &&
+      (q.minCents === undefined || size >= q.minCents) &&
+      (q.maxCents === undefined || size <= q.maxCents) &&
+      (q.direction === undefined ||
+        (q.direction === "in" ? t.amountCents > 0 : t.amountCents < 0)) &&
       (!q.from || t.date >= q.from) &&
       (!q.to || t.date <= q.to) &&
       (!text ||

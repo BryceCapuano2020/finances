@@ -1,0 +1,33 @@
+import type { Category, Transaction } from "@finances/core";
+import { describe, expect, it } from "vitest";
+import { txAmount } from "./txAmount.ts";
+
+const tx = (amountCents: number): Transaction => ({
+  id: "t",
+  accountId: "a",
+  date: "2030-12-01",
+  amountCents,
+  merchant: "Corner Cafe",
+  rawDescription: "",
+  categoryId: null,
+  notes: "",
+  pending: false,
+  reviewed: true,
+});
+const kind = (k: Category["kind"]) => ({ kind: k }) as Category;
+
+describe("txAmount", () => {
+  it("signs money in with a plus and the positive tone", () => {
+    expect(txAmount(tx(12500), kind("income"), false)).toEqual({ text: "+$125.00", tone: "pos" });
+    expect(txAmount(tx(500), kind("expense"), false)).toEqual({ text: "+$5.00", tone: "pos" });
+    expect(txAmount(tx(500), undefined, false)).toEqual({ text: "+$5.00", tone: "pos" });
+  });
+  it("leaves charges neutral", () => {
+    expect(txAmount(tx(-1250), kind("expense"), false)).toEqual({ text: "-$12.50", tone: "" });
+  });
+  it("keeps transfers grey", () => {
+    expect(txAmount(tx(10000), kind("transfer"), false).tone).toBe("muted");
+    expect(txAmount(tx(10000), kind("expense"), true).tone).toBe("muted");
+    expect(txAmount(tx(-10000), kind("transfer"), false).tone).toBe("muted");
+  });
+});
