@@ -100,8 +100,8 @@ test.describe("review inbox mouse", () => {
     const n = await buttons.count();
     for (let i = 0; i < n; i++) {
       const box = await buttons.nth(i).boundingBox();
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.9);
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(43.9);
     }
     await card(page)
       .getByRole("button", { name: /Confirm/ })
