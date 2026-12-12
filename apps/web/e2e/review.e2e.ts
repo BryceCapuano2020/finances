@@ -8,7 +8,7 @@ test.describe("review flow", () => {
     const before = await reviewCount(page);
     await page.locator(".check-btn:not(.on)").first().click();
     expect(await reviewCount(page)).toBe(before - 1);
-    await expect(page.locator(".panel")).toHaveCount(0);
+    await expect(page.locator(".drawer")).toHaveCount(0);
   });
 
   test("j j r from a fresh load reviews the second row", async ({ page }) => {
@@ -18,7 +18,7 @@ test.describe("review flow", () => {
     await page.keyboard.press("j");
     await page.keyboard.press("r");
     expect(await reviewCount(page)).toBe(before - 1);
-    await expect(page.locator(".panel")).toHaveCount(0);
+    await expect(page.locator(".drawer")).toHaveCount(0);
   });
 
   test("keys keep working right after clicking a review circle", async ({ page }) => {
@@ -32,7 +32,7 @@ test.describe("review flow", () => {
 
   test("r reviews while the editor is open", async ({ page }) => {
     await page.locator(".tx-main").nth(3).click();
-    await expect(page.locator(".panel")).toBeVisible();
+    await expect(page.locator(".drawer")).toBeVisible();
     const before = await reviewCount(page);
     await page.keyboard.press("r");
     expect(await reviewCount(page)).toBe(before - 1);
@@ -41,24 +41,24 @@ test.describe("review flow", () => {
   test("Enter opens the editor and Escape closes it", async ({ page }) => {
     await page.getByRole("heading", { name: "Transactions" }).click();
     await page.keyboard.press("j");
-    await expect(page.locator(".panel")).toHaveCount(0);
+    await expect(page.locator(".drawer")).toHaveCount(0);
     await page.keyboard.press("Enter");
-    await expect(page.locator(".panel")).toBeVisible();
+    await expect(page.locator(".drawer")).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.locator(".panel")).toHaveCount(0);
+    await expect(page.locator(".drawer")).toHaveCount(0);
   });
 
   test("the editor does not reopen after navigating away and back", async ({ page }) => {
     await page.locator(".tx-main").first().click();
-    await expect(page.locator(".panel")).toBeVisible();
+    await expect(page.locator(".drawer")).toBeVisible();
     await page.getByRole("link", { name: "Budget" }).click();
     await page.getByRole("link", { name: /^Transactions/ }).click();
-    await expect(page.locator(".panel")).toHaveCount(0);
+    await expect(page.locator(".drawer")).toHaveCount(0);
   });
 
   test("the editor shows the date in the app format", async ({ page }) => {
     await page.locator(".tx-main").first().click();
-    await expect(page.locator(".panel")).toContainText(/\w{3}, \w{3} \d{1,2}, \d{4}/);
-    await expect(page.locator(".panel")).not.toContainText(/\d{4}-\d{2}-\d{2}/);
+    await expect(page.locator(".drawer")).toContainText(/\w{3}, \w{3} \d{1,2}, \d{4}/);
+    await expect(page.locator(".drawer")).not.toContainText(/\d{4}-\d{2}-\d{2}/);
   });
 });

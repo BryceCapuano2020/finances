@@ -1,7 +1,7 @@
 import { type BudgetSettings, formatDollars } from "@finances/core";
-import { Bar, Card, Scroll } from "../../components/ui.tsx";
+import { Card, ProgressBar, Scroll } from "../../components/ui.tsx";
 import type { BudgetSection } from "../../lib/budget.ts";
-import { driftLabel, MAX_CAPS } from "../../lib/budgetView.ts";
+import { driftMarker, MAX_CAPS } from "../../lib/budgetView.ts";
 import { PlannedCell } from "./PlannedCell.tsx";
 
 export const BudgetTable = ({
@@ -76,7 +76,7 @@ export const BudgetTable = ({
               <tr key={id} className={capped ? "capped" : ""}>
                 <th scope="row">{r.category.name}</th>
                 <td className="bar-cell">
-                  <Bar pct={r.pct} tone={capped ? r.tone : "plain"} />
+                  <ProgressBar pct={r.pct} tone={capped ? r.tone : "plain"} />
                 </td>
                 <td className="num r planned">
                   <PlannedCell
@@ -98,7 +98,7 @@ export const BudgetTable = ({
                   {r.rolloverCents === 0 ? "" : formatDollars(r.rolloverCents)}
                 </td>
                 <td className="num r spent">{formatDollars(r.spentCents)}</td>
-                <td className="muted small drift">{driftLabel(drifts.get(id) ?? null)}</td>
+                <td className="muted small drift">{driftMarker(drifts.get(id) ?? null)}</td>
                 <td className={`num r left ${over ? "neg" : ""}`}>
                   {formatDollars(r.availableCents)}
                 </td>

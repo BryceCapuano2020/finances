@@ -97,6 +97,30 @@ describe("categoryNormals", () => {
   });
 });
 
+describe("categoryNormals for fixed bills", () => {
+  const history = monthly("rent", HALF_YEAR, [200000, 200000, 200000, 200000, 200000, 200000]);
+  const normalOf = (snapshot: Snapshot) =>
+    categoryNormals(snapshot, "2026-12").find((n) => n.categoryId === "rent");
+
+  it("shows nothing until the bill posts", () => {
+    const unpaid = ledger({ asOf: "2026-12-10", transactions: history });
+    expect(normalOf(unpaid)?.driftCents).toBeNull();
+  });
+
+  it("compares a posted bill with the full month, not a prorated one", () => {
+    const paid = ledger({
+      asOf: "2026-12-10",
+      transactions: [...history, spend("now", "2026-12-01", 200000, "rent")],
+    });
+    expect(normalOf(paid)?.driftCents).toBeNull();
+    const higher = ledger({
+      asOf: "2026-12-10",
+      transactions: [...history, spend("now", "2026-12-01", 240000, "rent")],
+    });
+    expect(normalOf(higher)?.driftCents).toBe(40000);
+  });
+});
+
 describe("categoryNormals with paybacks", () => {
   const paybacks = HALF_YEAR.map((m) => ({
     ...income(`pb-${m}`, `${m}-12`, 6000),

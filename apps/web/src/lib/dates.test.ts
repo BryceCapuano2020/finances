@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   agoLabel,
+  dateInputLabel,
   fullDate,
   inDaysLabel,
   longDay,
@@ -22,6 +23,7 @@ describe("labels", () => {
     expect(longDay("2030-12-09")).toBe("Mon, Dec 9");
     expect(weekday("2030-12-01")).toBe(0);
     expect(fullDate("2030-12-08")).toBe("Sun, Dec 8, 2030");
+    expect(dateInputLabel("2031-03-15")).toBe("Mar 15, 2031");
   });
   it("labels how long ago", () => {
     const now = Date.parse("2030-12-10T08:00:00Z");

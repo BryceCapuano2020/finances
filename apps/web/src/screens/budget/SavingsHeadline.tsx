@@ -3,10 +3,10 @@ import {
   formatDollars,
   formatPercent,
   type IsoMonth,
+  monthSummary,
   type Snapshot,
-  savingsProgress,
 } from "@finances/core";
-import { Bar } from "../../components/ui.tsx";
+import { ProgressBar } from "../../components/ui.tsx";
 import { PlannedCell } from "./PlannedCell.tsx";
 
 export const SavingsHeadline = ({
@@ -20,8 +20,9 @@ export const SavingsHeadline = ({
   settings: BudgetSettings;
   onTarget: (cents: number) => void;
 }) => {
-  const p = savingsProgress(snapshot, month, settings);
-  const pct = p.targetCents > 0 ? p.savedCents / p.targetCents : 0;
+  const p = monthSummary(snapshot, month);
+  const target = settings.savingsTargetCents;
+  const pct = target > 0 ? p.savedCents / target : 0;
   return (
     <section className="savings" aria-label="Savings">
       <div className="tiles">
@@ -32,15 +33,15 @@ export const SavingsHeadline = ({
         <div className="tile">
           <div className="label">Target</div>
           <div className="num value">
-            <PlannedCell name="savings target" cents={p.targetCents} onSave={onTarget} />
+            <PlannedCell name="savings target" cents={target} onSave={onTarget} />
           </div>
         </div>
         <div className="tile">
           <div className="label">Savings rate</div>
-          <div className="num value">{p.rate === null ? "-" : formatPercent(p.rate)}</div>
+          <div className="num value">{formatPercent(p.savingsRate)}</div>
         </div>
       </div>
-      <Bar pct={pct} tone={pct >= 1 ? "good" : "plain"} />
+      <ProgressBar pct={pct} tone={pct >= 1 ? "good" : "plain"} />
     </section>
   );
 };

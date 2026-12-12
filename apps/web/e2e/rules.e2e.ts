@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { openDemo } from "./helpers.ts";
+import { openDemo, pick } from "./helpers.ts";
 
 test("a rule made from a transaction shows matches and lands in Rules", async ({ page }) => {
   await openDemo(page, "/transactions");
   await page.getByLabel("Search").fill("Metro Transit");
   await page.locator(".tx-main").first().click();
-  await page.locator(".panel").getByLabel("Category").selectOption({ label: "Public transit" });
+  await pick(page.locator(".drawer"), "Category", "Public transit");
   const preview = page.getByText(/Matches \d+ transactions/);
   await expect(preview).toBeVisible();
   expect(Number((await preview.innerText()).match(/\d+/)?.[0])).toBeGreaterThan(0);

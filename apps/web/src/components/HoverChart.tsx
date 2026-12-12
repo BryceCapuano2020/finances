@@ -1,13 +1,6 @@
-import { formatDollars } from "@finances/core";
+import { formatAxis, formatDollars } from "@finances/core";
 import { useState } from "react";
-import {
-  areaPath,
-  gridlines,
-  linePath,
-  makeScale,
-  nearestByTime,
-  timeTicks,
-} from "../lib/chartScale.ts";
+import { gridlines, linePath, makeScale, nearestByTime, timeTicks } from "../lib/chartScale.ts";
 import { monthLabel, shortDate } from "../lib/dates.ts";
 import type { SeriesPoint } from "../lib/networth.ts";
 
@@ -25,18 +18,21 @@ export const HoverChart = ({
   label,
   referenceLabel = "Usual",
   referenceDashed = true,
+  zeroBased = false,
 }: {
   series: SeriesPoint[];
   reference?: SeriesPoint[];
   label: string;
   referenceLabel?: string;
   referenceDashed?: boolean;
+  zeroBased?: boolean;
 }) => {
   const [hover, setHover] = useState<number | null>(null);
   if (series.length === 0) return <p className="muted pad">No data yet.</p>;
   const scale = makeScale(
     [...series, ...reference].sort((a, b) => a.date.localeCompare(b.date)),
     PLOT,
+    { zero: zeroBased },
   );
   const referenceAt = (date: string) => reference.findLast((p) => p.date === date);
   const dateText = (date: string) =>
@@ -71,7 +67,7 @@ export const HoverChart = ({
                 textAnchor="end"
                 dominantBaseline="middle"
               >
-                {formatDollars(g.cents)}
+                {formatAxis(g.cents)}
               </text>
             </g>
           ))}
@@ -80,18 +76,18 @@ export const HoverChart = ({
               className="hchart-reference"
               d={linePath(reference, scale)}
               fill="none"
-              stroke="var(--muted)"
-              strokeWidth="1.25"
+              stroke="var(--chart-ref)"
+              strokeWidth="1.5"
               strokeDasharray={referenceDashed ? "4 4" : undefined}
             />
           ) : null}
-          <path d={areaPath(series, scale)} fill="var(--chart)" fillOpacity="0.06" />
           <path
             className="hchart-line"
             d={linePath(series, scale)}
             fill="none"
-            stroke="var(--chart)"
-            strokeWidth="1.5"
+            stroke="var(--chart-line)"
+            strokeWidth="2"
+            strokeLinejoin="round"
           />
           {timeTicks([...series, ...reference], scale, X_TICKS).map((t) => (
             <text
@@ -108,7 +104,15 @@ export const HoverChart = ({
           {point ? (
             <>
               <line x1={px} x2={px} y1="0" y2={PLOT.height} className="hchart-cross" />
-              <circle className="hchart-dot" cx={px} cy={py} r="4" fill="var(--chart)" />
+              <circle
+                className="hchart-dot"
+                cx={px}
+                cy={py}
+                r="4"
+                fill="var(--chart-line)"
+                stroke="#fff"
+                strokeWidth="2"
+              />
             </>
           ) : null}
         </g>

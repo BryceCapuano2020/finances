@@ -1,4 +1,5 @@
 import { deleteJson, postJson } from "../../api.ts";
+import { Button } from "../../components/Button.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { Card } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
@@ -10,11 +11,11 @@ export const PlaidItems = () => {
   const { plaidItems, demo, edit, refresh } = useData();
   const [error, run] = useAction();
 
-  const connect = (itemId?: string) =>
+  const connect = (kind: "banking" | "investments", itemId?: string) =>
     run(async () => {
       const { linkToken } = await postJson<{ linkToken: string }>(
         "/api/plaid/link-token",
-        itemId ? { itemId } : {},
+        itemId ? { itemId } : { kind },
       );
       await openPlaidLink(linkToken, (publicToken, institutionName) =>
         run(async () => {
@@ -44,9 +45,14 @@ export const PlaidItems = () => {
     <Card
       title="Bank accounts"
       aside={
-        <button type="button" className="btn primary" disabled={demo} onClick={() => connect()}>
-          Connect account
-        </button>
+        <>
+          <Button variant="primary" disabled={demo} onClick={() => connect("banking")}>
+            Bank or card
+          </Button>
+          <Button disabled={demo} onClick={() => connect("investments")}>
+            Investments
+          </Button>
+        </>
       }
       flush
     >
@@ -59,7 +65,11 @@ export const PlaidItems = () => {
             <span>{item.institutionName}</span>
             <span className={`${state.tone} grow-left`}>{state.label}</span>
             {item.error ? (
-              <button type="button" className="btn ghost" onClick={() => connect(item.itemId)}>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => connect("banking", item.itemId)}
+              >
                 Reconnect
               </button>
             ) : null}

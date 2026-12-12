@@ -2,7 +2,7 @@ import { formatDollars, formatPercent, type Goal } from "@finances/core";
 import { useState } from "react";
 import { deleteJson, patchJson, postJson } from "../api.ts";
 import { ErrorText } from "../components/ErrorText.tsx";
-import { Bar, PageHead } from "../components/ui.tsx";
+import { PageHead, ProgressBar } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { deleteGoal, saveGoal } from "../lib/edits.ts";
@@ -68,7 +68,7 @@ export const Goals = () => {
               <h2>{g.name}</h2>
               <div className="num value">{formatDollars(g.currentCents)}</div>
               <div className="muted small num">of {formatDollars(g.targetCents)}</div>
-              <Bar pct={pct} tone="good" />
+              <ProgressBar pct={pct} tone="good" />
               <div className="row-between small">
                 <span className="num">{formatPercent(pct, 0)}</span>
                 <span className="muted num">{formatDollars(g.monthlyPlannedCents)} a month</span>

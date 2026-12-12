@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  areaPath,
-  gridlines,
-  linePath,
-  makeScale,
-  nearestByTime,
-  timeTicks,
-} from "./chartScale.ts";
+import { gridlines, linePath, makeScale, nearestByTime, timeTicks } from "./chartScale.ts";
 
 const series = [
   { date: "2030-09-01", cents: 1000 },
@@ -37,6 +30,22 @@ describe("x scale by time", () => {
   });
 });
 
+describe("zero based scales for flow charts", () => {
+  it("starts the domain at $0 and puts $0 on the bottom edge", () => {
+    const flow = makeScale(series, size, { zero: true });
+    expect(flow.domain[0]).toBe(0);
+    expect(flow.domain[1]).toBeGreaterThanOrEqual(1500);
+    expect(flow.domain[1]).toBe(1500);
+    const ticks = gridlines(flow, 3).map((l) => l.cents);
+    expect(ticks).toContain(0);
+    expect(ticks).toContain(flow.domain[1]);
+    expect(ticks.length).toBeGreaterThanOrEqual(3);
+    expect(ticks.length).toBeLessThanOrEqual(5);
+    expect(flow.y(0)).toBe(200);
+    expect(flow.y(1500)).toBeGreaterThanOrEqual(0);
+  });
+});
+
 describe("y scale from the padded domain", () => {
   it("maps higher values higher up and stays inside the plot", () => {
     for (const p of series) {
@@ -55,15 +64,6 @@ describe("one coordinate system", () => {
       expect(v[i]?.[0]).toBeCloseTo(scale.x(p.date), 1);
       expect(v[i]?.[1]).toBeCloseTo(scale.y(p.cents), 1);
     });
-  });
-  it("the area closes along the bottom edge", () => {
-    expect(areaPath(series, scale)).toMatch(/L800 200 L0 200 Z$/);
-  });
-  it("the area of a shorter series stops under its own last point", () => {
-    const wide = makeScale(series, size);
-    const partial = series.slice(0, 3);
-    const lastX = wide.x(partial[2]?.date ?? "");
-    expect(areaPath(partial, wide)).toMatch(new RegExp(`L${lastX.toFixed(2)} 200 L0 200 Z$`));
   });
   it("a dot placed with the same scale equals the path vertex", () => {
     const v = vertices(linePath(series, scale));
@@ -85,11 +85,18 @@ describe("axis ticks and gridlines", () => {
     const ticks = timeTicks(series, scale, 3);
     expect(ticks.map((t) => t.date)).toEqual(["2030-09-01", "2030-10-22", "2030-12-11"]);
   });
-  it("gridlines sit at the y of their values", () => {
+  it("gridlines sit at the y of round values inside the domain", () => {
     const lines = gridlines(scale, 3);
-    expect(lines.length).toBe(3);
-    for (const l of lines) expect(l.y).toBeCloseTo(scale.y(l.cents), 5);
-    expect(lines[0]?.cents).toBeGreaterThan(lines[2]?.cents ?? 0);
+    expect(lines.length).toBeGreaterThanOrEqual(2);
+    expect(lines.length).toBeLessThanOrEqual(4);
+    for (const l of lines) {
+      expect(l.y).toBeCloseTo(scale.y(l.cents), 5);
+      expect(l.cents).toBeGreaterThanOrEqual(scale.domain[0]);
+      expect(l.cents).toBeLessThanOrEqual(scale.domain[1]);
+    }
+    const step = (lines[0]?.cents ?? 0) - (lines[1]?.cents ?? 0);
+    expect(step).toBeGreaterThan(0);
+    for (const l of lines) expect(l.cents % step).toBe(0);
   });
 });
 

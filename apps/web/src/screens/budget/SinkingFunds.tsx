@@ -5,6 +5,8 @@ import {
   type SinkingFundPlan,
 } from "@finances/core";
 import { useState } from "react";
+import { DateField } from "../../components/DateField.tsx";
+import { Select } from "../../components/Select.tsx";
 import { Card } from "../../components/ui.tsx";
 import { removeFund, upsertFund } from "../../lib/budgetView.ts";
 import { PlannedCell } from "./PlannedCell.tsx";
@@ -61,15 +63,10 @@ export const SinkingFunds = ({
               <tr key={fund.categoryId}>
                 <th scope="row">{name}</th>
                 <td className="due">
-                  <input
-                    type="date"
-                    className="cell-input"
-                    aria-label={`Due date for ${name}`}
+                  <DateField
+                    label={`Due date for ${name}`}
                     value={fund.dueDate}
-                    onChange={(e) =>
-                      e.target.value &&
-                      onChange(upsertFund(settings, { ...fund, dueDate: e.target.value }))
-                    }
+                    onChange={(v) => onChange(upsertFund(settings, { ...fund, dueDate: v }))}
                   />
                 </td>
                 <td className="num r target">
@@ -83,7 +80,7 @@ export const SinkingFunds = ({
                   />
                 </td>
                 <td className="num r saved">{formatDollars(plan?.savedCents ?? 0)}</td>
-                <td className="num r aside">{formatDollars(plan?.monthlySetAsideCents ?? 0)}</td>
+                <td className="num r setaside">{formatDollars(plan?.monthlySetAsideCents ?? 0)}</td>
                 <td className="r remove">
                   <button
                     type="button"
@@ -101,17 +98,13 @@ export const SinkingFunds = ({
       </table>
       {candidates.length > 0 ? (
         <div className="fund-add pad">
-          <label className="field">
-            Add a fund
-            <select value={adding} onChange={(e) => setAdding(e.target.value)}>
-              <option value="">Choose a category</option>
-              {candidates.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            label="Add a fund"
+            value={adding}
+            placeholder="Choose a category"
+            options={candidates.map((c) => ({ value: c.id, label: c.name }))}
+            onChange={setAdding}
+          />
           <button
             type="button"
             className="btn ghost"

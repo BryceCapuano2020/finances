@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openDemo } from "./helpers.ts";
+import { openDemo, pick } from "./helpers.ts";
 
 const rowDates = async (page: Page) =>
   page.locator('section[aria-label="Transactions"] tbody tr td.num.muted').allInnerTexts();
@@ -32,7 +32,7 @@ test("a payback keeps the gross row amount with a chip and the day total agrees"
     Math.round(Number(t.replace(/[^0-9.-]/g, "").replace("−", "-")) * 100);
   expect(cents(header)).toBe(amounts.map(cents).reduce((a, b) => a + b, 0));
   await charge.locator(".tx-main").click();
-  await expect(page.locator(".panel")).toContainText("Net cost");
+  await expect(page.locator(".drawer")).toContainText("Net cost");
 });
 
 test("budget inline edit flags bad input and clamps large amounts", async ({ page }) => {
@@ -53,7 +53,7 @@ test("making a rule shows a toast with Undo", async ({ page }) => {
   await openDemo(page, "/transactions");
   await page.getByLabel("Search").fill("Metro");
   await page.locator(".tx-main").first().click();
-  await page.locator(".panel").getByLabel("Category").selectOption({ label: "Public transit" });
+  await pick(page.locator(".drawer"), "Category", "Public transit");
   await page.getByRole("button", { name: /Always categorize Metro Transit/ }).click();
   const toast = page.getByRole("status");
   await expect(toast).toContainText(/Rule saved\. \d+ updated\./);
@@ -97,4 +97,37 @@ test("rules say 1 match, not 1 matches", async ({ page }) => {
   await openDemo(page, "/rules");
   await expect(page.locator("main")).not.toContainText(/\b1 matches\b/);
   await expect(page.locator("main")).toContainText(/\d+ match(es)?/);
+});
+
+test("the investments tile equals the account total and budget and cash flow agree", async ({
+  page,
+}) => {
+  await openDemo(page, "/accounts");
+  const tile = await page
+    .locator('section[aria-label="Investment performance"] .tile')
+    .filter({ hasText: "Portfolio value" })
+    .locator(".value")
+    .innerText();
+  const group = await page
+    .locator("section.card", { has: page.getByRole("heading", { name: "Investments" }) })
+    .last()
+    .locator(".card-head .num")
+    .innerText();
+  expect(tile).toBe(group);
+
+  await page.getByRole("link", { name: "Budget" }).click();
+  const saved = await page
+    .locator('section[aria-label="Savings"] .tile')
+    .first()
+    .locator(".value")
+    .innerText();
+  await page.getByRole("link", { name: "Cash flow" }).click();
+  const net = await page
+    .locator(".tile")
+    .filter({ hasText: "Net" })
+    .first()
+    .locator(".value")
+    .innerText();
+  const digits = (t: string) => t.replace(/[^0-9]/g, "");
+  expect(digits(net)).toBe(digits(saved));
 });

@@ -1,7 +1,9 @@
 import { type Category, formatCents, type Tag, type Transaction } from "@finances/core";
 import { useState } from "react";
 import { ApiError } from "../../api.ts";
+import { Drawer } from "../../components/Drawer.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
+import { Select } from "../../components/Select.tsx";
 import { fullDate } from "../../lib/dates.ts";
 import type { NetCost } from "../../lib/paybacks.ts";
 import { buildPatch, type TxPatch } from "../../lib/transactionPatch.ts";
@@ -31,7 +33,6 @@ export const Panel = ({
   const [notes, setNotes] = useState(tx.notes);
   const [reviewed, setReviewed] = useState(tx.reviewed);
   const [error, setError] = useState("");
-  const groups = [...new Set(categories.map((c) => c.group))];
 
   const save = async () => {
     try {
@@ -51,7 +52,7 @@ export const Panel = ({
   };
 
   return (
-    <aside className="panel" aria-label="Transaction details">
+    <Drawer label="Transaction details" onClose={onClose}>
       <div className="row-between">
         <h2>{tx.merchant}</h2>
         <button type="button" className="btn ghost" aria-label="Close details" onClick={onClose}>
@@ -63,23 +64,18 @@ export const Panel = ({
         {fullDate(tx.date)} {tx.pending ? "Pending" : ""}
       </div>
       <div className="muted small">{tx.rawDescription}</div>
-      <label className="field">
-        Category
-        <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-          <option value="">Uncategorized</option>
-          {groups.map((g) => (
-            <optgroup key={g} label={g}>
-              {categories
-                .filter((c) => c.group === g && !c.disabled)
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-            </optgroup>
-          ))}
-        </select>
-      </label>
+      <Select
+        label="Category"
+        value={categoryId}
+        placeholder="Uncategorized"
+        options={[
+          { value: "", label: "Uncategorized" },
+          ...categories
+            .filter((c) => !c.disabled)
+            .map((c) => ({ value: c.id, label: c.name, hint: c.group })),
+        ]}
+        onChange={setCategoryId}
+      />
       {categoryId ? (
         <RuleOffer
           tx={tx}
@@ -111,6 +107,6 @@ export const Panel = ({
       <button type="button" className="btn primary" onClick={save}>
         Save
       </button>
-    </aside>
+    </Drawer>
   );
 };

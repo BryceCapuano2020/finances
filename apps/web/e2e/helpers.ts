@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 export const ROUTES = [
   "/",
@@ -25,4 +25,16 @@ export const reviewCount = async (page: Page): Promise<number> => {
     .first()
     .innerText();
   return Number(text.match(/\d+/)?.[0]);
+};
+
+export const pick = async (scope: Page | Locator, label: string, option: string) => {
+  await scope
+    .getByRole("button", { name: new RegExp(`^${label}`) })
+    .first()
+    .click();
+  await scope
+    .locator(".menu-popover")
+    .getByRole("button", { name: new RegExp(`^${option}`) })
+    .first()
+    .click();
 };

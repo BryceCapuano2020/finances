@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openDemo, reviewCount } from "./helpers.ts";
+import { openDemo, pick, reviewCount } from "./helpers.ts";
 
 const row = (page: Page, merchant: string) =>
   page.locator(".tx-block").filter({ hasText: merchant }).first();
@@ -36,13 +36,13 @@ for (const width of [1280, 1440]) {
 
 test.describe("review inbox", () => {
   test("unreviewed rows carry a tick and reviewed rows do not", async ({ page }) => {
-    const shadow = (sel: string) =>
+    const dot = (sel: string) =>
       page
         .locator(sel)
         .first()
-        .evaluate((el) => getComputedStyle(el).boxShadow);
-    expect(await shadow(".tx-block.unreviewed")).not.toBe("none");
-    expect(await shadow(".tx-block:not(.unreviewed)")).toBe("none");
+        .evaluate((el) => getComputedStyle(el, "::before").content);
+    expect(await dot(".tx-block.unreviewed")).not.toBe("none");
+    expect(await dot(".tx-block:not(.unreviewed)")).toBe("none");
   });
 
   test("c opens a filterable picker, Enter applies and reviews", async ({ page }) => {
@@ -86,15 +86,12 @@ test.describe("logos and confidence", () => {
 test.describe("tags", () => {
   test("adds and removes a tag in the editor and filters by it", async ({ page }) => {
     await row(page, "Metro Transit").locator(".tx-main").click();
-    const panel = page.locator(".panel");
+    const panel = page.locator(".drawer");
     await panel.getByLabel("Add tag").fill("trip");
     await panel.getByLabel("Add tag").press("Enter");
     await expect(panel).toContainText("#trip");
     await expect(row(page, "Metro Transit")).toContainText("#trip");
-    await page
-      .locator(".filters label.field", { hasText: /^Tag/ })
-      .locator("select")
-      .selectOption({ label: "trip" });
+    await pick(page.locator(".filters.primary"), "Tag", "trip");
     await expect(row(page, "Metro Transit")).toBeVisible();
     await expect(row(page, "Corner Market")).toHaveCount(0);
     await panel.getByRole("button", { name: "Remove tag trip" }).click();
@@ -103,14 +100,10 @@ test.describe("tags", () => {
 
   test("creates a new tag from the editor", async ({ page }) => {
     await row(page, "Corner Market").locator(".tx-main").click();
-    await page.locator(".panel").getByLabel("Add tag").fill("brandnew");
-    await page.locator(".panel").getByLabel("Add tag").press("Enter");
-    await expect(
-      page
-        .locator(".filters label.field", { hasText: /^Tag/ })
-        .locator("select")
-        .locator("option", { hasText: "brandnew" }),
-    ).toHaveCount(1);
+    await page.locator(".drawer").getByLabel("Add tag").fill("brandnew");
+    await page.locator(".drawer").getByLabel("Add tag").press("Enter");
+    await page.locator(".filters.primary").getByRole("button", { name: /^Tag/ }).click();
+    await expect(page.locator(".menu-popover")).toContainText("brandnew");
   });
 });
 
@@ -159,7 +152,7 @@ test.describe("paybacks", () => {
     await expect(charge.locator(".tx-main .num")).toHaveText("-$80.00");
     await expect(charge).toContainText("Paid back $30");
     await charge.locator(".tx-main").click();
-    const panel = page.locator(".panel");
+    const panel = page.locator(".drawer");
     await expect(panel).toContainText("Net cost");
     await panel.getByText("Details").click();
     await expect(panel).toContainText("Gross $80.00");
