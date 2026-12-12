@@ -55,7 +55,12 @@ const unlinkedCredits = (snapshot: Snapshot): Transaction[] => {
   const linked = new Set((snapshot.paybackLinks ?? []).map((l) => l.paybackId));
   const since = addDays(snapshot.asOf, -WINDOW_DAYS);
   return spending.filter(
-    (t) => t.amountCents > 0 && t.date >= since && !linked.has(t.id) && !placed.has(t.id),
+    (t) =>
+      t.amountCents > 0 &&
+      t.date >= since &&
+      !linked.has(t.id) &&
+      !placed.has(t.id) &&
+      paybackCandidates(snapshot, t).some((e) => -e.amountCents >= t.amountCents),
   );
 };
 
