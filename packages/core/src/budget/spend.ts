@@ -1,6 +1,7 @@
 import { addMonths, monthOf } from "../dates.ts";
 import type { IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { netTransactions } from "../flows/net.ts";
+import { bigRefunds } from "../flows/refunds.ts";
 
 const settled = (snapshot: Snapshot): Transaction[] =>
   netTransactions(snapshot).filter((t) => !t.pending);
@@ -19,7 +20,7 @@ export const incomeTransactions = (snapshot: Snapshot): Transaction[] => {
 };
 
 export const spentCents = (transactions: Transaction[]): number =>
-  -transactions.reduce((total, t) => total + t.amountCents, 0);
+  0 - transactions.reduce((total, t) => total + t.amountCents, 0);
 
 export const inMonth = (transactions: Transaction[], month: IsoMonth): Transaction[] =>
   transactions.filter((t) => monthOf(t.date) === month);
@@ -36,4 +37,13 @@ export const completeMonthsBefore = (
   const months: IsoMonth[] = [];
   for (let i = count; i >= 1; i -= 1) months.push(addMonths(month, -i));
   return months.filter((m) => start !== null && m >= start);
+};
+
+export const countedIn = (
+  snapshot: Snapshot,
+  expenses: Transaction[],
+  month: IsoMonth,
+): Transaction[] => {
+  const held = new Set(bigRefunds(snapshot, month));
+  return inMonth(expenses, month).filter((t) => t.countAsSpending !== false && !held.has(t.id));
 };

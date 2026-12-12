@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+
+import { category, line } from "../insights/testkit.ts";
+import { HALF_YEAR, ledger, spend } from "./fixtures.ts";
+import { heroFigures } from "./hero.ts";
+import { spendingPace } from "./pace.ts";
+
+const history = [
+  ...HALF_YEAR.map((m) => spend(`d-${m}`, `${m}-10`, 31000, "dining")),
+  ...HALF_YEAR.map((m) => spend(`r-${m}`, `${m}-01`, 100000, "rent")),
+];
+
+describe("heroFigures", () => {
+  const snapshot = ledger({
+    asOf: "2026-12-10",
+    budget: [
+      line({ categoryId: "dining", plannedCents: 40000 }),
+      line({ categoryId: "rent", plannedCents: 100000 }),
+    ],
+    transactions: [
+      ...history,
+      spend("d", "2026-12-05", 20000, "dining"),
+      spend("t", "2026-12-06", 70000, "moves"),
+    ],
+  });
+
+  it("spends only what the pace counts and measures against the usual curve", () => {
+    const hero = heroFigures(snapshot, "2026-12", "2026-12-10");
+    const pace = spendingPace(snapshot, "2026-12-10");
+    expect(hero.spentCents).toBe(20000);
+    expect(hero.spentCents).toBe(pace.current.at(-1));
+    expect(hero.usualToDateCents).toBe(pace.average[10]);
+    expect(hero.usualTotalCents).toBe(pace.average.at(-1));
+    expect(hero.deltaCents).toBe(hero.spentCents - hero.usualToDateCents);
+  });
+
+  it("counts days left with today as not left", () => {
+    expect(heroFigures(snapshot, "2026-12", "2026-12-10").daysLeft).toBe(21);
+    expect(heroFigures(snapshot, "2026-12", "2026-12-31").daysLeft).toBe(0);
+    expect(heroFigures(snapshot, "2026-11", "2026-12-10").daysLeft).toBe(0);
+  });
+
+  it("sums planned plus rollover minus spent for flex categories, floored at zero per category", () => {
+    expect(heroFigures(snapshot, "2026-12", "2026-12-10").flexLeftCents).toBe(20000);
+    const over = ledger({
+      ...snapshot,
+      categories: [...snapshot.categories, category({ id: "fun", variability: "flexible" })],
+      budget: [...snapshot.budget, line({ categoryId: "fun", plannedCents: 1000 })],
+      transactions: [...snapshot.transactions, spend("f", "2026-12-02", 9000, "fun")],
+    });
+    expect(heroFigures(over, "2026-12", "2026-12-10").flexLeftCents).toBe(20000);
+  });
+
+  it("projects spent plus the usual flex still to come plus fixed bills not yet posted", () => {
+    const hero = heroFigures(snapshot, "2026-12", "2026-12-10");
+    const flexRemaining = Math.round((31000 * 21) / 31);
+    expect(hero.projectedCents).toBe(20000 + flexRemaining + 100000);
+    const posted = ledger({
+      ...snapshot,
+      transactions: [...snapshot.transactions, spend("rent", "2026-12-01", 100000, "rent")],
+    });
+    expect(heroFigures(posted, "2026-12", "2026-12-10").projectedCents).toBe(
+      120000 + flexRemaining,
+    );
+  });
+
+  it("uses the usual total and the real spend for a past month", () => {
+    const hero = heroFigures(snapshot, "2026-11", "2026-12-10");
+    expect(hero.usualToDateCents).toBe(hero.usualTotalCents);
+    expect(hero.projectedCents).toBe(hero.spentCents);
+  });
+});
+
+describe("heroFigures breakdown", () => {
+  const ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
+  const categories = ids.map((id) => category({ id, group: `group-${id}` }));
+
+  it("shows the top 5 categories and groups the rest as Other", () => {
+    const transactions = ids.map((id, i) => spend(`t-${id}`, "2026-12-02", (i + 1) * 1000, id));
+    const snapshot = ledger({ asOf: "2026-12-10", categories, transactions });
+    const { breakdown, spentCents } = heroFigures(snapshot, "2026-12", "2026-12-10");
+    expect(breakdown.map((b) => b.categoryId)).toEqual(["h", "g", "f", "e", "d", null]);
+    expect(breakdown.at(-1)).toEqual({
+      categoryId: null,
+      name: "Other",
+      group: "Other",
+      cents: 6000,
+    });
+    expect(breakdown.reduce((t, b) => t + b.cents, 0)).toBe(spentCents);
+  });
+
+  it("always sums exactly to spent over random months", () => {
+    let seed = 7;
+    const next = (n: number): number => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed % n;
+    };
+    for (let run = 0; run < 50; run += 1) {
+      const transactions = Array.from({ length: next(30) }, (_, i) => {
+        const sign = next(5) === 0 ? -1 : 1;
+        return {
+          ...spend(`t${i}`, `2026-12-${String(1 + next(9)).padStart(2, "0")}`, 0, ids[next(8)]),
+          amountCents: -sign * (1 + next(50000)),
+        };
+      });
+      const snapshot = ledger({ asOf: "2026-12-10", categories, transactions });
+      const hero = heroFigures(snapshot, "2026-12", "2026-12-10");
+      expect(hero.breakdown.reduce((t, b) => t + b.cents, 0)).toBe(hero.spentCents);
+      expect(hero.breakdown.length).toBeLessThanOrEqual(6);
+    }
+  });
+});

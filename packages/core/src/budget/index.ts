@@ -2,6 +2,7 @@ export * from "../autobudget/index.ts";
 export * from "./caps.ts";
 export * from "./copy-forward.ts";
 export * from "./for-month.ts";
+export * from "./hero.ts";
 export * from "./month-summary.ts";
 export * from "./normals.ts";
 export * from "./pace.ts";
