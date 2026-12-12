@@ -271,6 +271,7 @@ export interface SavedFilterRow {
 export interface BudgetSettingsRow {
   savings_target_cents: number;
   capped_category_ids_json: string;
+  off_category_ids_json: string;
   sinking_funds_json: string;
   buffer_target_cents: number | null;
 }
@@ -303,6 +304,7 @@ export type BudgetSettingsInput = BudgetSettings & { bufferTargetCents?: Cents |
 const emptyBudgetSettings: StoredBudgetSettings = {
   savingsTargetCents: 0,
   cappedCategoryIds: [],
+  offCategoryIds: [],
   sinkingFunds: [],
 };
 
@@ -311,6 +313,7 @@ export const toBudgetSettings = (r: BudgetSettingsRow | null): StoredBudgetSetti
     ? {
         savingsTargetCents: r.savings_target_cents,
         cappedCategoryIds: JSON.parse(r.capped_category_ids_json),
+        offCategoryIds: JSON.parse(r.off_category_ids_json),
         sinkingFunds: JSON.parse(r.sinking_funds_json),
         ...(r.buffer_target_cents === null ? {} : { bufferTargetCents: r.buffer_target_cents }),
       }

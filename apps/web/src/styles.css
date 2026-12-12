@@ -530,14 +530,22 @@ button.chip[aria-pressed="true"] {
 .budget-grid .c-money {
   width: 11%;
 }
-.budget-grid .c-drift {
-  width: 16%;
+.budget-grid .c-on {
+  width: 7%;
 }
-.budget-grid .c-cap {
-  width: 9%;
+.budget-grid .switch {
+  margin: 0;
 }
-.t .drift {
-  padding-left: var(--s5);
+.off-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3) var(--s5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.off-list .switch {
+  margin: 0;
 }
 
 /* insights */
@@ -985,22 +993,10 @@ button.chip[aria-pressed="true"] {
   font-size: 11px;
   min-height: 24px;
 }
-.cap-btn {
-  font-size: 12px;
-}
 .fund-add {
   display: flex;
   align-items: end;
   gap: var(--s3);
-}
-.savings .tile .cell-input {
-  width: 100%;
-  font-size: 28px;
-  line-height: 32px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  text-align: left;
-  padding: 0;
 }
 .investments h2 {
   font-size: 17px;
@@ -1373,7 +1369,6 @@ button.chip[aria-pressed="true"] {
   }
   .budget-grid td.left,
   .budget-grid td.rollover,
-  .budget-grid td.drift,
   .fund-grid td.saved,
   .fund-grid td.setaside {
     font-size: 12px;
@@ -1394,15 +1389,10 @@ button.chip[aria-pressed="true"] {
   .budget-grid td.rollover::before {
     content: "Rollover ";
   }
-  .budget-grid td.drift {
-    order: 7;
-    padding-left: 0;
-  }
-  .budget-grid td.rollover:empty,
-  .budget-grid td.drift:empty {
+  .budget-grid td.rollover:empty {
     display: none;
   }
-  .budget-grid td.cap {
+  .budget-grid td.on {
     order: 8;
     margin-left: auto;
   }

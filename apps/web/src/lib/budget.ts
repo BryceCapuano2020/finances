@@ -38,17 +38,23 @@ const spentByCategory = (month: IsoMonth, transactions: Transaction[]): Map<stri
   return spent;
 };
 
+const isBudgeted = (c: Category): boolean => !c.disabled && c.kind === "expense";
+
+export const turnedOff = (categories: Category[], off: string[]): Category[] =>
+  categories.filter((c) => isBudgeted(c) && off.includes(c.id));
+
 export const budgetSections = (
   month: IsoMonth,
   categories: Category[],
   budget: BudgetLine[],
   transactions: Transaction[],
+  { off, showUnused }: { off: string[]; showUnused: boolean },
 ): BudgetSection[] => {
   const spent = spentByCategory(month, transactions);
   const lines = new Map(budget.filter((l) => l.month === month).map((l) => [l.categoryId, l]));
   return SECTIONS.map(({ key, label }) => {
     const rows = categories
-      .filter((c) => c.variability === key && !c.disabled && c.kind === "expense")
+      .filter((c) => c.variability === key && isBudgeted(c) && !off.includes(c.id))
       .map((category): BudgetRow => {
         const line = lines.get(category.id);
         const plannedCents = line?.plannedCents ?? 0;
@@ -65,7 +71,8 @@ export const budgetSections = (
           pct,
           tone: toneFor(pct),
         };
-      });
+      })
+      .filter((r) => showUnused || r.plannedCents + r.rolloverCents + r.spentCents !== 0);
     return {
       key,
       label,

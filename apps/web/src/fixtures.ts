@@ -64,6 +64,7 @@ const categories: Category[] = [
   category("coffee", "Coffee shops", "Food", "expense", "flexible"),
   category("shopping", "Shopping", "Lifestyle", "expense", "flexible"),
   category("transit", "Public transit", "Transport", "expense", "flexible"),
+  category("pets", "Pets", "Lifestyle", "expense", "flexible"),
   category("insurance", "Insurance", "Transport", "expense", "non_monthly"),
   category("travel", "Travel", "Lifestyle", "expense", "non_monthly"),
   category("transfer", "Transfer", "Transfers", "transfer", null),
@@ -78,7 +79,7 @@ const planned: Record<string, number> = {
   streaming: 16,
   groceries: 450,
   restaurants: 580,
-  coffee: 100,
+  coffee: 15,
   shopping: 350,
   transit: 100,
   insurance: 150,
@@ -302,6 +303,7 @@ export const demoSnapshot = (): Snapshot => {
     budgetSettings: {
       savingsTargetCents: 100_000,
       cappedCategoryIds: ["restaurants"],
+      offCategoryIds: [],
       sinkingFunds: [{ categoryId: "insurance", targetCents: 90_000, dueDate: "2031-03-15" }],
     },
     paybackLinks: [

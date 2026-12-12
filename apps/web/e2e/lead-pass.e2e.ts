@@ -4,14 +4,6 @@ import { openDemo, settledText } from "./helpers.ts";
 const vertices = (d: string): number[][] =>
   [...d.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
 
-test("fixed bills show no drift against a prorated usual", async ({ page }) => {
-  await openDemo(page, "/plan");
-  for (const name of ["Rent", "Gas & electric", "Gym", "Internet", "Streaming"]) {
-    const row = page.locator("tbody tr").filter({ hasText: name }).first();
-    await expect(row.locator("td.drift")).toHaveText("");
-  }
-});
-
 test("labels with hyphens are not set in tabular figures", async ({ page }) => {
   await openDemo(page, "/plan");
   const features = await page

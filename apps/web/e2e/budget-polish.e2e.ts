@@ -5,15 +5,6 @@ const dollars = (text: string): number => Number(text.replace(/[^0-9.-]/g, "") |
 
 test.beforeEach(async ({ page }) => openDemo(page, "/plan"));
 
-test("versus usual is honest mid-month and silent for future months", async ({ page }) => {
-  const internet = page.locator("tbody tr").filter({ hasText: "Internet" }).first();
-  await expect(internet).not.toContainText("100% below");
-  await expect(page.locator("tbody").first()).not.toContainText("100% below usual");
-  await page.getByRole("button", { name: "Next period" }).click();
-  await expect(page.getByRole("heading", { name: "Budget Jan 2031" })).toBeVisible();
-  await expect(page.locator("td.drift").filter({ hasText: /usual/ })).toHaveCount(0);
-});
-
 test("left reconciles with planned, rollover and spent in every row", async ({ page }) => {
   await page.getByRole("button", { name: "Next period" }).click();
   await expect(page.getByRole("heading", { name: "Budget Jan 2031" })).toBeVisible();
@@ -64,21 +55,6 @@ test("sinking funds have no caption, show the date once and focus the new target
   await expect(target).toHaveValue("$1,200");
 });
 
-test("the savings headline is label-over-number tiles with no sentence", async ({ page }) => {
-  const savings = page.locator('section[aria-label="Savings"]');
-  for (const label of ["Saved", "Target", "Savings rate"]) {
-    await expect(
-      savings.locator(".tile .label").filter({ hasText: new RegExp(`^${label}$`, "i") }),
-    ).toHaveCount(1);
-  }
-  await expect(savings).not.toContainText("of a");
-  const target = savings.getByLabel("Budget for savings target");
-  await target.click();
-  await page.keyboard.type("2,500");
-  await page.keyboard.press("Enter");
-  await expect(target).toHaveValue("$2,500");
-});
-
 test("investment tiles drop the in and out sub-line", async ({ page }: { page: Page }) => {
   await page.goto("/?demo#/wealth");
   const s = page.locator('section[aria-label="Investment performance"]');
@@ -93,7 +69,7 @@ test("on a phone budget rows are stacked cards with every figure visible", async
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   ).toBeLessThanOrEqual(0);
   const row = page.locator('section[aria-label="Flex"] tbody tr').first();
-  for (const sel of ["th", "td.planned .cell-input", "td.spent", "td.left", ".cap-btn"]) {
+  for (const sel of ["th", "td.planned .cell-input", "td.spent", "td.left", ".switch"]) {
     const box = (await row.locator(sel).first().boundingBox()) ?? { x: -1, width: 9999 };
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(375);

@@ -14,7 +14,12 @@ import {
   thirdPaycheck,
 } from "./index.ts";
 
-const settings = { savingsTargetCents: 100_000, cappedCategoryIds: ["dining"], sinkingFunds: [] };
+const settings = {
+  savingsTargetCents: 100_000,
+  cappedCategoryIds: ["dining"],
+  offCategoryIds: [],
+  sinkingFunds: [],
+};
 
 describe("categoryNormals", () => {
   const history = monthly("dining", HALF_YEAR, [10000, 20000, 30000, 40000, 50000, 60000]);

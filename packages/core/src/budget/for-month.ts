@@ -62,8 +62,9 @@ export const budgetFor = (snapshot: Snapshot, month: IsoMonth): BudgetLine[] => 
     return carried;
   };
 
+  const off = new Set(snapshot.budgetSettings?.offCategoryIds);
   return snapshot.budget
-    .filter((l) => l.month === month)
+    .filter((l) => l.month === month && !off.has(l.categoryId))
     .map((l) => ({
       ...l,
       rolloverCents: rolling.has(l.categoryId) ? rolloverInto(l.categoryId) : 0,

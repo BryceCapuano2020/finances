@@ -101,7 +101,12 @@ describe("budget editing helpers", () => {
   });
   it("stores settings on the snapshot", async () => {
     const { setBudgetSettings } = await import("./edits.ts");
-    const settings = { savingsTargetCents: 1, cappedCategoryIds: [], sinkingFunds: [] };
+    const settings = {
+      savingsTargetCents: 1,
+      cappedCategoryIds: [],
+      offCategoryIds: [],
+      sinkingFunds: [],
+    };
     expect(setBudgetSettings(base, settings).budgetSettings).toEqual(settings);
   });
   it("knows when a month needs a copy from the previous one", async () => {
