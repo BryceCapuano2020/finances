@@ -41,7 +41,10 @@ export const netTransactions = (snapshot: Snapshot): Transaction[] => {
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
   const paired = pairedIds(snapshot);
   const kept = snapshot.transactions.filter(
-    (t) => !paired.has(t.id) && !isTransfer(categories.get(t.categoryId ?? "")),
+    (t) =>
+      !paired.has(t.id) &&
+      t.countAsSpending !== false &&
+      !isTransfer(categories.get(t.categoryId ?? "")),
   );
   return foldPaybacks(snapshot, kept);
 };
