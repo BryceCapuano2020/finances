@@ -169,6 +169,18 @@ export interface DatedBalance extends AccountBalance {
   date: IsoDate;
 }
 
+export interface InvestmentFlow {
+  accountId: string;
+  date: IsoDate;
+  amountCents: Cents;
+}
+
+export interface PricePoint {
+  symbol: string;
+  date: IsoDate;
+  closeCents: Cents;
+}
+
 export interface NetWorthPoint {
   date: IsoDate;
   assetsCents: Cents;
