@@ -210,7 +210,7 @@ it("hides the sandbox route outside sandbox", async () => {
   expect(fake.seen).toEqual([]);
 });
 
-it("removes the item's accounts when it is removed", async () => {
+it("closes the item's accounts when it is removed", async () => {
   const { fake, log, routes, env, exec } = setup();
   const { path, init } = post("/exchange", { public_token: "p", institution_name: "Test Bank" });
   await routes.request(path, init, env, exec.ctx);
