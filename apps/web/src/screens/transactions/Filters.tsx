@@ -32,7 +32,7 @@ const AmountInput = ({
       {label}
       <input
         inputMode="decimal"
-        placeholder="-50"
+        placeholder="Any"
         value={text}
         onChange={(e) => {
           setText(e.target.value);
