@@ -13,6 +13,8 @@ import { ToastProvider } from "./components/Toast.tsx";
 import { DataProvider, useData } from "./data.tsx";
 import { pageTitle } from "./lib/hashRoute.ts";
 import { navBadges } from "./lib/navBadges.ts";
+import { netWorthSeries } from "./lib/networth.ts";
+import { monthEndLine } from "./lib/wealthLine.ts";
 import { useRoute, useRouteEffects } from "./router.ts";
 import { Accounts } from "./screens/Accounts.tsx";
 import { Budget } from "./screens/Budget.tsx";
@@ -72,14 +74,16 @@ const Frame = ({
 
 const Shell = () => {
   const route = useRoute();
-  const { snapshot, demo, refreshing, today } = useData();
+  const { snapshot, demo, refreshing, today, netWorth } = useData();
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
   const openPalette = useCallback(() => setPalette(true), []);
   const openHelp = useCallback(() => setHelp((v) => !v), []);
   useRouteEffects(pageTitle(route));
   const Screen = SCREENS[route] ?? Dashboard;
-  const figures = roomFigures(snapshot, today);
+  const core = roomFigures(snapshot, today);
+  const line = monthEndLine(netWorthSeries(netWorth, snapshot.accounts, today), today);
+  const figures = { ...core, wealth: { ...core.wealth, line } };
   const badges = navBadges(chores(snapshot));
   return (
     <>

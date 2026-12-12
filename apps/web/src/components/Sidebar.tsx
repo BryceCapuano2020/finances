@@ -1,9 +1,8 @@
-import type { RoomFigures } from "@finances/core";
 import { Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { ROOMS, type Room, roomOf } from "../lib/hashRoute.ts";
 import { roomHref, roomIcon, SIDEBAR_ROOMS } from "./nav.ts";
-import { FigureVisual, figureText } from "./RoomFigure.tsx";
+import { FigureVisual, figureText, type LiveFigures } from "./RoomFigure.tsx";
 
 const RoomLink = ({
   room,
@@ -14,7 +13,7 @@ const RoomLink = ({
   room: Room;
   active: boolean;
   badge?: number | undefined;
-  figures?: RoomFigures | undefined;
+  figures?: LiveFigures | undefined;
 }) => {
   const Icon = roomIcon(room);
   const figure = figures ? figureText(room.id, figures) : null;
@@ -47,7 +46,7 @@ export const Sidebar = ({
 }: {
   route: string;
   badges?: Record<string, number>;
-  figures?: RoomFigures;
+  figures?: LiveFigures;
   demo: boolean;
   sync?: ReactNode;
   onSearch: () => void;

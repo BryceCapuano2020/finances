@@ -2205,8 +2205,10 @@ h1:focus {
   width: 100%;
   height: auto;
 }
+.figure-visual.line {
+  margin-top: 0;
+}
 .figure-visual.line svg {
-  height: 24px;
   overflow: visible;
 }
 .figure-visual.line path {

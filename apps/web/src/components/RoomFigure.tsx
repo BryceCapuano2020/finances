@@ -3,9 +3,11 @@ import { HeatCells } from "../charts/HeatCells.tsx";
 import { Sparkline } from "../charts/Sparkline.tsx";
 import type { RoomId } from "../lib/hashRoute.ts";
 
+export type LiveFigures = RoomFigures & { wealth: { line: number[] } };
+
 const SEGMENTS = ["a", "b", "c", "d", "e", "f", "g"];
 
-export const figureText = (id: RoomId, figures: RoomFigures, compact = false): string | null => {
+export const figureText = (id: RoomId, figures: LiveFigures, compact = false): string | null => {
   if (id === "spending") return formatDollars(figures.spending.spentCents);
   if (id === "review") return String(figures.review.count);
   if (id === "plan") {
@@ -22,7 +24,7 @@ export const figureText = (id: RoomId, figures: RoomFigures, compact = false): s
 const percent = (fraction: number): string =>
   `${Math.round(Math.min(1, Math.max(0, fraction)) * 100)}%`;
 
-export const FigureVisual = ({ id, figures }: { id: RoomId; figures: RoomFigures }) => {
+export const FigureVisual = ({ id, figures }: { id: RoomId; figures: LiveFigures }) => {
   if (id === "spending") {
     const cells = figures.spending.heat.map((shade, col) => ({ col, row: 0, level: shade / 4 }));
     return (

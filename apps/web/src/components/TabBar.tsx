@@ -1,9 +1,8 @@
-import type { RoomFigures } from "@finances/core";
 import { roomOf } from "../lib/hashRoute.ts";
 import { roomHref, roomIcon, TAB_ROOMS } from "./nav.ts";
-import { figureText } from "./RoomFigure.tsx";
+import { figureText, type LiveFigures } from "./RoomFigure.tsx";
 
-export const TabBar = ({ route, figures }: { route: string; figures?: RoomFigures }) => {
+export const TabBar = ({ route, figures }: { route: string; figures?: LiveFigures }) => {
   const current = roomOf(route)?.id;
   return (
     <nav className="tabbar" aria-label="Tabs">
