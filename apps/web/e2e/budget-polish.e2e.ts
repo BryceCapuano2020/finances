@@ -114,3 +114,19 @@ test("the sinking fund due date is not clipped", async ({ page }) => {
     await date.evaluate((el) => (el as HTMLInputElement).scrollWidth <= el.clientWidth + 1),
   ).toBe(true);
 });
+
+for (const size of [
+  { width: 1440, height: 900 },
+  { width: 375, height: 812 },
+]) {
+  test(`an empty month lists spending with no plan at ${size.width}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.getByRole("button", { name: "Next period" }).click();
+    await expect(page.getByRole("heading", { name: "Budget Jan 2031" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Suggest a budget" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copy last month" })).toBeVisible();
+    const rows = page.locator('section[aria-label="Fixed"] tbody tr');
+    expect(await rows.count()).toBeGreaterThan(1);
+    await expect(rows.first().locator(".cell-input")).toHaveValue("");
+  });
+}

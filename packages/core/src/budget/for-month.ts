@@ -39,14 +39,25 @@ export const budgetFor = (snapshot: Snapshot, month: IsoMonth): BudgetLine[] => 
   };
   const firstCoveredMonth = snapshot.transactions.map((t) => monthOf(t.date)).sort()[0] ?? "";
 
+  const planAtOrBefore = (categoryId: string, m: IsoMonth): number => {
+    let latest: BudgetLine | undefined;
+    for (const l of snapshot.budget)
+      if (l.categoryId === categoryId && l.month <= m && (!latest || l.month > latest.month))
+        latest = l;
+    return latest?.plannedCents ?? 0;
+  };
+  const capDebt = (categoryId: string, m: IsoMonth, carried: number): number =>
+    Math.max(carried, -planAtOrBefore(categoryId, m));
+
   const rolloverInto = (categoryId: string): number => {
     const opening = first.get(categoryId);
     if (!opening || month < opening.month) return 0;
-    let carried = opening.rolloverCents;
+    let carried = capDebt(categoryId, opening.month, opening.rolloverCents);
     const start = opening.month > firstCoveredMonth ? opening.month : firstCoveredMonth;
     const openMonth = monthOf(snapshot.asOf);
     for (let m = start; m < month && m < openMonth; m = addMonths(m, 1)) {
       carried += (planned.get(key(categoryId, m)) ?? 0) - spentIn(categoryId, m);
+      carried = capDebt(categoryId, addMonths(m, 1), carried);
     }
     return carried;
   };

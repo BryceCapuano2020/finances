@@ -205,4 +205,39 @@ describe("budgetFor rollover and the open month", () => {
     expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(10000 - 4000);
     expect(budgetFor(snapshot, "2027-01")[0]?.rolloverCents).toBe(10000 - 4000);
   });
+
+  it("caps debt carried in at one month of the plan", () => {
+    const snapshot = withSnapshot({
+      categories: [dining],
+      budget: [
+        line({ month: "2026-11", categoryId: "dining", plannedCents: 10000 }),
+        line({ month: "2026-12", categoryId: "dining", plannedCents: 10000 }),
+      ],
+      transactions: [spend("a", "2026-11-05", 40000)],
+    });
+    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(-10000);
+  });
+
+  it("caps debt at the plan of the month carried into, or the most recent plan", () => {
+    const snapshot = withSnapshot({
+      categories: [dining],
+      budget: [
+        line({ month: "2026-10", categoryId: "dining", plannedCents: 10000 }),
+        line({ month: "2026-12", categoryId: "dining", plannedCents: 20000 }),
+      ],
+      transactions: [spend("a", "2026-10-05", 90000), spend("b", "2026-11-05", 90000)],
+    });
+    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(-20000);
+  });
+
+  it("leaves positive rollover uncapped", () => {
+    const snapshot = withSnapshot({
+      categories: [dining],
+      budget: [
+        line({ month: "2026-11", categoryId: "dining", plannedCents: 10000 }),
+        line({ month: "2026-12", categoryId: "dining", plannedCents: 10000 }),
+      ],
+    });
+    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(10000);
+  });
 });

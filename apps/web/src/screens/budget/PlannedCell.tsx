@@ -8,11 +8,13 @@ export const PlannedCell = ({
   cents,
   onSave,
   focusOnMount = false,
+  blank = false,
 }: {
   name: string;
   cents: number;
   onSave: (cents: number) => void;
   focusOnMount?: boolean;
+  blank?: boolean;
 }) => {
   const [text, setText] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -39,7 +41,7 @@ export const PlannedCell = ({
       aria-invalid={invalid}
       inputMode="decimal"
       aria-label={`Budget for ${name}`}
-      value={text ?? plannedLabel(cents)}
+      value={text ?? (blank ? "" : plannedLabel(cents))}
       onFocus={() => {
         cancelled.current = false;
         justOpened.current = true;
