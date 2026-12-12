@@ -191,4 +191,15 @@ describe("referenceComplete", () => {
       year: false,
     });
   });
+
+  it("treats a month that starts before the first transaction as incomplete", () => {
+    const partial = s([
+      spend("a", "2026-11-15", 1000),
+      spend("b", "2026-12-02", 1000),
+      spend("c", "2026-12-09", 1000),
+    ]);
+    expect(comparePace(partial, "2026-12-09", "month").referenceComplete).toBe(false);
+    const whole = s([spend("a", "2026-11-01", 1000), spend("c", "2026-12-09", 1000)]);
+    expect(comparePace(whole, "2026-12-09", "month").referenceComplete).toBe(true);
+  });
 });

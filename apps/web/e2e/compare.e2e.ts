@@ -10,12 +10,6 @@ const MODES = [
     axis: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/,
   },
   { value: "month", option: "Month vs last month", stat: /^Nov by Dec/, axis: /Dec \d+/ },
-  {
-    value: "monthLastYear",
-    option: "Month vs same month last year",
-    stat: /^Dec 2029 by Dec/,
-    axis: /Dec \d+/,
-  },
 ] as const;
 
 const hero = (page: Page) => page.locator('section[aria-label="Spending pace"]');
@@ -58,6 +52,9 @@ for (const width of [1440, 375]) {
       await expect(hero(page).locator(".compare-chip")).toContainText("vs usual");
       await hero(page).locator(".compare .menu-trigger").click();
       await expect(page.getByRole("button", { name: "Year vs last year" })).toBeDisabled();
+      await expect(
+        page.getByRole("button", { name: "Month vs same month last year" }),
+      ).toBeDisabled();
       await expect(page.getByRole("button", { name: "Month vs last month" })).toBeEnabled();
     });
 

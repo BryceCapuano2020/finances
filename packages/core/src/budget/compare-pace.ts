@@ -1,13 +1,7 @@
 import { addDays, addMonths, monthEnd, monthOf } from "../dates.ts";
 import type { Cents, IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import { spendingPace } from "./pace.ts";
-import {
-  completeMonthsBefore,
-  countedIn,
-  expenseTransactions,
-  firstMonth,
-  flexOnly,
-} from "./spend.ts";
+import { completeMonthsBefore, countedIn, expenseTransactions, flexOnly } from "./spend.ts";
 
 export type CompareMode = "week" | "month" | "monthLastYear" | "usual" | "year";
 
@@ -79,8 +73,8 @@ const spendLookupFor = (snapshot: Snapshot, dates: IsoDate[]) =>
   spendLookup(snapshot, dates.map(monthOf));
 
 const coversFrom = (snapshot: Snapshot, start: IsoDate): boolean => {
-  const first = firstMonth(snapshot);
-  return first !== null && start >= `${first}-01`;
+  const first = snapshot.transactions.map((t) => t.date).sort()[0];
+  return first !== undefined && start >= first;
 };
 
 const finish = (
