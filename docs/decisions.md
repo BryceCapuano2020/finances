@@ -47,6 +47,15 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 | 2026-12-11 | Price source | Tiingo free end-of-day prices for SPY. Holdings values come from Plaid. Investments Transactions adds about $1.40 a month for 4 investment items. |
 | 2026-12-11 | Out of scope | Splits, iOS, and any Claude call in the app. The MCP server is deferred. Cash runway, liabilities view, price alerts and Plaid portfolio work are not planned. |
 | 2026-12-11 | LLM cap | One shared spend ledger in D1. Every Claude call records its cost and checks the month's $25 total first. |
+| 2026-12-12 | Plaid cost plan | Banks and cards link with Transactions only, investment institutions with Investments only. Liabilities moves to additional consented products. No Plaid Recurring, Balance or Refresh calls. Dead items are removed. This merges before any production item is linked. |
+| 2026-12-12 | Minimal text | Every page shows label, number and marker. Explanations go behind one Details control. Empty states and the single error line may use a few words. |
+| 2026-12-12 | Visual foundation | Inter only, no mono or serif. Keep the purple accent. Red is for real overspend only. One line between sections at most. Foundation ships as a preview before merge. |
+| 2026-12-12 | Dashboard | Leads with spending pace. Needs you, investments, goals and insights sit in a right rail. Insights and Recurring stop being pages. |
+| 2026-12-12 | Recurring | Detected in core from transactions, shown as the Fixed section of Budget. New bills are confirmed once in review. |
+| 2026-12-12 | Deposits and big refunds | A Security deposit category of kind transfer stays out of spending. A refund larger than its category's month goes to review instead of bending charts. |
+| 2026-12-12 | Budget numbers | One core month summary feeds Budget and Cash flow. No rollover from an open month. No drift before day 8, then only past the larger of $25 and 15%, shown in dollars. |
+| 2026-12-12 | Investments | Headline is put in, worth now and gained, with return against SPY. Time-weighted return sits behind Details. No backtested returns. |
+| 2026-12-12 | Later | Saved reports, people, merchant aliases, category merge, allocation buckets and a simple forecast follow the pass above. Daily net worth re-pull waits for the owner's yes. |
 
 ## Effects on the research recommendations
 
@@ -59,4 +68,3 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens
 - SnapTrade setup for the accounts Finicity hides
 - The live sleeve size and guardrail numbers, decided after the paper period
-- The accent color and the dark palette, to be shown as a preview before any UI work
