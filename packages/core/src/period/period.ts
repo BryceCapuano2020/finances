@@ -1,0 +1,47 @@
+import { addDays, addMonths, monthEnd, monthOf } from "../dates.ts";
+import type { IsoDate } from "../domain.ts";
+
+export type PeriodKind = "day" | "week" | "month" | "year";
+export interface Period {
+  kind: PeriodKind;
+  start: IsoDate;
+  end: IsoDate;
+}
+
+const DAYS_IN_WEEK = 7;
+const PARAM = /^(day|week|month|year):(\d{4}-\d{2}-\d{2})$/;
+
+const sinceMonday = (date: IsoDate): number =>
+  (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % DAYS_IN_WEEK;
+
+export const periodOf = (kind: PeriodKind, date: IsoDate): Period => {
+  if (kind === "day") return { kind, start: date, end: date };
+  if (kind === "week") {
+    const start = addDays(date, -sinceMonday(date));
+    return { kind, start, end: addDays(start, DAYS_IN_WEEK - 1) };
+  }
+  if (kind === "month") {
+    const month = monthOf(date);
+    return { kind, start: `${month}-01`, end: monthEnd(month) };
+  }
+  const year = date.slice(0, 4);
+  return { kind, start: `${year}-01-01`, end: `${year}-12-31` };
+};
+
+export const shiftPeriod = (period: Period, steps: number): Period => {
+  const { kind, start } = period;
+  if (kind === "day") return periodOf(kind, addDays(start, steps));
+  if (kind === "week") return periodOf(kind, addDays(start, steps * DAYS_IN_WEEK));
+  if (kind === "month") return periodOf(kind, `${addMonths(monthOf(start), steps)}-01`);
+  return periodOf(kind, `${Number(start.slice(0, 4)) + steps}-01-01`);
+};
+
+export const periodParam = (period: Period): string => `${period.kind}:${period.start}`;
+
+export const parsePeriod = (param: string | null, today: IsoDate): Period => {
+  const match = PARAM.exec(param ?? "");
+  const date = match?.[2];
+  if (!match || !date || Number.isNaN(Date.parse(date)) || addDays(date, 0) !== date)
+    return periodOf("month", today);
+  return periodOf(match[1] as PeriodKind, date);
+};

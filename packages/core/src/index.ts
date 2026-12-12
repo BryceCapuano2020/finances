@@ -7,6 +7,7 @@ export * from "./insights/index.ts";
 export * from "./investments/index.ts";
 export * from "./money.ts";
 export * from "./networth/index.ts";
+export * from "./period/index.ts";
 export type * from "./ports.ts";
 export * from "./recurring/index.ts";
 export * from "./review/index.ts";

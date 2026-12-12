@@ -6,7 +6,7 @@ import { completeMonthsBefore, countedIn, expenseTransactions } from "./spend.ts
 export type CompareMode = "week" | "month" | "monthLastYear" | "usual" | "year";
 
 export interface ReferenceLabel {
-  kind: "week" | "month" | "usual" | "year";
+  kind: "day" | "week" | "month" | "usual" | "year";
   period: string | null;
 }
 
@@ -42,7 +42,7 @@ const monthDays = (month: IsoMonth): IsoDate[] => daysFrom(`${month}-01`, monthL
 const monthsOfYear = (year: number): IsoMonth[] =>
   Array.from({ length: MONTHS_IN_YEAR }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);
 
-const curveOf = (buckets: Cents[]): Cents[] => {
+export const curveOf = (buckets: Cents[]): Cents[] => {
   let running = 0;
   return [
     0,
@@ -53,12 +53,12 @@ const curveOf = (buckets: Cents[]): Cents[] => {
   ];
 };
 
-const padTo = (curve: Cents[], length: number): Cents[] => {
+export const padTo = (curve: Cents[], length: number): Cents[] => {
   const last = curve.at(-1) ?? 0;
   return curve.length >= length ? curve : [...curve, ...Array(length - curve.length).fill(last)];
 };
 
-const spendLookup = (snapshot: Snapshot, months: IsoMonth[]): ((date: IsoDate) => Cents) => {
+export const spendLookup = (snapshot: Snapshot, months: IsoMonth[]): ((date: IsoDate) => Cents) => {
   const expenses = expenseTransactions(snapshot);
   const byDate = new Map<IsoDate, Cents>();
   for (const month of new Set(months)) {
@@ -72,12 +72,12 @@ const spendLookup = (snapshot: Snapshot, months: IsoMonth[]): ((date: IsoDate) =
 const spendLookupFor = (snapshot: Snapshot, dates: IsoDate[]) =>
   spendLookup(snapshot, dates.map(monthOf));
 
-const coversFrom = (snapshot: Snapshot, start: IsoDate): boolean => {
+export const coversFrom = (snapshot: Snapshot, start: IsoDate): boolean => {
   const first = snapshot.transactions.map((t) => t.date).sort()[0];
   return first !== undefined && start >= first;
 };
 
-const finish = (
+export const finish = (
   current: Cents[],
   reference: Cents[],
   xLabels: PaceComparison["xLabels"],

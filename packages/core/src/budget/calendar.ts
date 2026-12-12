@@ -20,7 +20,7 @@ export interface CalendarDay {
   bills: CalendarBill[];
 }
 
-type Shade = CalendarDay["shade"];
+export type Shade = CalendarDay["shade"];
 
 const weekday = (date: IsoDate): number => new Date(`${date}T00:00:00Z`).getUTCDay();
 
@@ -40,7 +40,7 @@ const byDay = (rows: Transaction[]): Map<IsoDate, Transaction[]> => {
   return days;
 };
 
-const shadeOf = (cents: number, sorted: number[]): Shade => {
+export const shadeOf = (cents: number, sorted: number[]): Shade => {
   if (cents <= 0 || sorted.length === 0) return 0;
   const cut = (share: number): number => sorted[Math.ceil(sorted.length * share) - 1] ?? 0;
   if (cents <= cut(0.25)) return 1;
