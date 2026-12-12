@@ -13,12 +13,12 @@ const moveTo = async (page: Page, merchant: string) => {
   throw new Error(`never reached ${merchant}`);
 };
 
-test.beforeEach(async ({ page }) => openDemo(page, "/transactions"));
+test.beforeEach(async ({ page }) => openDemo(page, "/spending/transactions"));
 
 for (const width of [1280, 1440]) {
   test(`the primary filter row is one line at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await openDemo(page, "/transactions");
+    await openDemo(page, "/spending/transactions");
     const tops = await page
       .locator(".filters.primary > *")
       .evaluateAll((els) =>

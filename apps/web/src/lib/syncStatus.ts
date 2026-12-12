@@ -4,8 +4,13 @@ export type SyncStatus = Partial<
   Record<Extract<SourceName, "plaid" | "monarch" | "snaptrade">, SyncResult | null>
 >;
 
-export const latestSyncAt = (status: SyncStatus): string | null =>
+const latestSync = (status: SyncStatus): SyncResult | null =>
   Object.values(status)
-    .flatMap((s) => (s ? [s.finishedAt] : []))
-    .sort()
+    .flatMap((s) => (s ? [s] : []))
+    .sort((a, b) => a.finishedAt.localeCompare(b.finishedAt))
     .at(-1) ?? null;
+
+export const latestSyncAt = (status: SyncStatus): string | null =>
+  latestSync(status)?.finishedAt ?? null;
+
+export const latestSyncFailed = (status: SyncStatus): boolean => latestSync(status)?.ok === false;

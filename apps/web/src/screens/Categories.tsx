@@ -23,7 +23,7 @@ const blank = (): Category => ({
 export const Categories = () => {
   const { snapshot, editSnapshot, refresh } = useData();
   const [editing, setEditing] = useState<Category | null>(null);
-  const [error, run] = useAction();
+  const [error, run] = useAction({ exclusive: true });
   const creating = editing !== null && !snapshot.categories.some((c) => c.id === editing.id);
   const groups = [...new Set(snapshot.categories.map((c) => c.group))];
 

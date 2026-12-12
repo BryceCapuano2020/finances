@@ -2,9 +2,8 @@ import type { Shade } from "../budget/calendar.ts";
 import { budgetFor } from "../budget/for-month.ts";
 import { heroFigures } from "../budget/hero.ts";
 import { countedIn, expenseTransactions, spentCents } from "../budget/spend.ts";
-import { addMonths, monthEnd, monthOf } from "../dates.ts";
+import { monthOf } from "../dates.ts";
 import type { Cents, IsoDate, Snapshot } from "../domain.ts";
-import { netWorthSeries } from "../networth/index.ts";
 import { reviewQueue } from "../review/queue.ts";
 import { trailingDays } from "./strip.ts";
 
@@ -12,11 +11,10 @@ export interface RoomFigures {
   spending: { spentCents: Cents; heat: Shade[] };
   review: { count: number; doneFraction: number };
   plan: { flexLeftCents: Cents; usedFraction: number };
-  wealth: { netWorthCents: Cents; line: Cents[] };
+  wealth: { netWorthCents: Cents };
 }
 
 const HEAT_DAYS = 14;
-const LINE_MONTHS = 12;
 
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 
@@ -40,34 +38,6 @@ const usedFraction = (snapshot: Snapshot, today: IsoDate): number => {
   return budget <= 0 ? 0 : clamp01(spent / budget);
 };
 
-const wealth = (snapshot: Snapshot, today: IsoDate): RoomFigures["wealth"] => {
-  const month = monthOf(today);
-  const targets = Array.from({ length: LINE_MONTHS }, (_, i) => {
-    const m = addMonths(month, i - (LINE_MONTHS - 1));
-    return m === month ? today : monthEnd(m);
-  });
-  const balances = snapshot.accounts.map((a) => ({
-    accountId: a.id,
-    date: today,
-    balanceCents: a.balanceCents,
-  }));
-  const input = { accounts: snapshot.accounts, balances, transactions: snapshot.transactions };
-  const series = netWorthSeries(input, targets[0] ?? today, today, { backfill: true });
-  const line =
-    series.length === 0
-      ? []
-      : targets.map((date) => {
-          const point = series.findLast((p) => p.date <= date) ?? series[0];
-          return (point?.assetsCents ?? 0) + (point?.liabilitiesCents ?? 0);
-        });
-  return {
-    netWorthCents: snapshot.accounts
-      .filter((a) => !a.closedOn)
-      .reduce((sum, a) => sum + a.balanceCents, 0),
-    line,
-  };
-};
-
 export const roomFigures = (snapshot: Snapshot, today: IsoDate): RoomFigures => {
   const hero = heroFigures(snapshot, monthOf(today), today);
   return {
@@ -77,6 +47,10 @@ export const roomFigures = (snapshot: Snapshot, today: IsoDate): RoomFigures => 
     },
     review: { count: reviewQueue(snapshot).length, doneFraction: doneFraction(snapshot, today) },
     plan: { flexLeftCents: hero.flexLeftCents, usedFraction: usedFraction(snapshot, today) },
-    wealth: wealth(snapshot, today),
+    wealth: {
+      netWorthCents: snapshot.accounts
+        .filter((a) => !a.closedOn)
+        .reduce((sum, a) => sum + a.balanceCents, 0),
+    },
   };
 };

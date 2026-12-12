@@ -55,14 +55,8 @@ describe("roomFigures", () => {
     expect(roomFigures(ledger({}), TODAY).plan.usedFraction).toBe(0);
   });
 
-  it("walks net worth back through month ends", () => {
+  it("sums open account balances for net worth", () => {
     expect(figures.wealth.netWorthCents).toBe(50_000);
-    expect(figures.wealth.line).toHaveLength(12);
-    expect(figures.wealth.line.at(-1)).toBe(50_000);
-    expect(figures.wealth.line.at(-2)).toBe(54_500);
-  });
-
-  it("has an empty line without accounts", () => {
-    expect(roomFigures(ledger({}), TODAY).wealth).toEqual({ netWorthCents: 0, line: [] });
+    expect(roomFigures(ledger({}), TODAY).wealth).toEqual({ netWorthCents: 0 });
   });
 });

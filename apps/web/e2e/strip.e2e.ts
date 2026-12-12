@@ -1,0 +1,175 @@
+import { expect, type Page, test } from "@playwright/test";
+import { goTo, openDemo } from "./helpers.ts";
+
+const strip = (page: Page) => page.locator('section[aria-label="Year strip"]');
+const heading = (page: Page) => page.locator("main h1").first();
+const day = (page: Page, label: string) => strip(page).locator(`rect[aria-label^="${label},"]`);
+
+for (const width of [1440, 375]) {
+  test.describe(`year strip at ${width}px`, () => {
+    test.use({ viewport: { width, height: 900 } });
+
+    test("shows in Spending and Plan only", async ({ page }) => {
+      for (const route of ["/spending", "/plan"]) {
+        await openDemo(page, route);
+        await expect(strip(page)).toBeVisible();
+      }
+      for (const route of ["/spending/transactions", "/plan/goals", "/wealth", "/review"]) {
+        await openDemo(page, route);
+        await expect(strip(page)).toHaveCount(0);
+      }
+    });
+
+    test("the month line sits above the strip", async ({ page }) => {
+      await openDemo(page, "/spending");
+      const line = await heading(page).boundingBox();
+      const top = await strip(page).boundingBox();
+      expect(line?.y ?? Infinity).toBeLessThan(top?.y ?? 0);
+    });
+
+    test("outlines the month and rings today", async ({ page }) => {
+      await openDemo(page, "/spending");
+      await expect(strip(page).locator(".heat-outline")).toHaveCount(1);
+      await expect(strip(page).locator(".heat-today")).toHaveCount(1);
+      await expect(strip(page).getByRole("heading", { name: /^2030/ })).toBeVisible();
+      await expect(strip(page).getByRole("button", { name: "Month", exact: true })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await expect(heading(page)).toHaveText("December");
+    });
+
+    test("a day, a week column and a month label set the period", async ({ page }) => {
+      await openDemo(page, "/spending");
+      await day(page, "Tue, Dec 3").click();
+      await expect(page).toHaveURL(/p=day:2030-12-03/);
+      await expect(heading(page)).toHaveText("Tue, Dec 3");
+      await expect(strip(page).getByRole("button", { name: "Day", exact: true })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await strip(page).getByRole("button", { name: "Week of Mon, Dec 2", exact: true }).click();
+      await expect(page).toHaveURL(/p=week:2030-12-02/);
+      await expect(heading(page)).toHaveText("Dec 2 to Dec 8");
+      await strip(page).getByRole("button", { name: "Nov", exact: true }).click();
+      await expect(page).toHaveURL(/p=month:2030-11-01/);
+      await expect(heading(page)).toHaveText("November");
+      await page.goBack();
+      await expect(heading(page)).toHaveText("Dec 2 to Dec 8");
+    });
+
+    test("the period follows you to another room", async ({ page }) => {
+      await openDemo(page, "/spending");
+      await strip(page).getByRole("button", { name: "Nov", exact: true }).click();
+      const nav = page.getByRole("navigation", { name: width > 640 ? "Main" : "Tabs" });
+      await nav.getByRole("link", { name: /^Plan/ }).click();
+      await expect(page).toHaveURL(/#\/plan\?p=month:2030-11-01/);
+      await nav.getByRole("link", { name: /^Spending/ }).click();
+      await expect(heading(page)).toHaveText("November");
+    });
+
+    test("the control changes the kind and keeps today in view", async ({ page }) => {
+      await openDemo(page, "/spending");
+      await strip(page).getByRole("button", { name: "Day", exact: true }).click();
+      await expect(heading(page)).toHaveText("Tue, Dec 10");
+      await strip(page).getByRole("button", { name: "Week", exact: true }).click();
+      await expect(heading(page)).toHaveText("Dec 9 to Dec 15");
+      await strip(page).getByRole("button", { name: "Year", exact: true }).click();
+      await expect(page).toHaveURL(/p=year:2030-01-01/);
+      await expect(heading(page)).toHaveText("2030");
+      await strip(page).getByRole("button", { name: "Previous period" }).click();
+      await expect(heading(page)).toHaveText("2029");
+      await expect(strip(page).getByRole("heading", { name: /^2029/ })).toBeVisible();
+    });
+
+    test("the hero counts the selected period", async ({ page }) => {
+      await openDemo(page, "/spending");
+      const month = await page.locator(".hero-number").innerText();
+      await strip(page).getByRole("button", { name: "Year", exact: true }).click();
+      await expect(page.locator(".hero-number")).not.toHaveText(month);
+      await expect(page.locator(".hero-stats")).not.toContainText("Flex left");
+    });
+
+    test("the strip picks the budget month in Plan", async ({ page }) => {
+      await openDemo(page, "/plan");
+      await strip(page).getByRole("button", { name: "Nov", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Budget Nov 2030" })).toBeVisible();
+      await day(page, "Mon, Dec 2").click();
+      await expect(page.getByRole("heading", { name: "Budget Dec 2030" })).toBeVisible();
+    });
+  });
+}
+
+test.describe("year strip on a phone", () => {
+  test.use({ viewport: { width: 375, height: 800 } });
+
+  test("shows the last four months and scrolls back", async ({ page }) => {
+    await openDemo(page, "/spending");
+    await strip(page).scrollIntoViewIfNeeded();
+    const box = await strip(page)
+      .locator(".strip-scroll")
+      .evaluate((el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+        scrollLeft: el.scrollLeft,
+      }));
+    expect(box.scrollWidth).toBeGreaterThan(box.clientWidth * 2);
+    expect(box.scrollLeft).toBeGreaterThan(0);
+    const visible = await strip(page)
+      .locator(".strip-month")
+      .evaluateAll((els) => {
+        const frame = (els[0]?.closest(".strip-scroll") ?? document.body).getBoundingClientRect();
+        return els
+          .filter((el) => {
+            const r = el.getBoundingClientRect();
+            return r.left >= frame.left && r.right <= frame.right;
+          })
+          .map((el) => el.textContent);
+      });
+    expect(visible).toContain("Dec");
+    expect(visible).not.toContain("Jan");
+    expect(visible.length).toBeGreaterThanOrEqual(3);
+    expect(visible.length).toBeLessThanOrEqual(5);
+    await strip(page)
+      .locator(".strip-scroll")
+      .evaluate((el) => {
+        el.scrollLeft = 0;
+      });
+    await expect(strip(page).getByRole("button", { name: "Jan", exact: true })).toBeInViewport();
+  });
+});
+
+test.describe("bad params never blank the app", () => {
+  const BAD = ["m=2030-13", "p=month:2030-13-01", "p=garbage", "p=day:9999-99-99&cmp=zzz&view=zzz"];
+  for (const route of ["/spending", "/plan"]) {
+    for (const query of BAD) {
+      test(`${route}?${query}`, async ({ page }) => {
+        await page.goto(`/?demo#${route}?${query}`);
+        await expect(heading(page)).toBeVisible();
+        await expect(page.locator(".error-frame")).toHaveCount(0);
+        await expect(strip(page)).toBeVisible();
+      });
+    }
+  }
+});
+
+test.describe("error boundary", () => {
+  test("shows a small frame with a reload link and recovers when the hash changes", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const original = Date.prototype.toLocaleString;
+      Date.prototype.toLocaleString = function (...args) {
+        if (window.location.hash.includes("crash")) throw new Error("boom");
+        return original.apply(this, args);
+      };
+    });
+    await page.goto("/?demo#/spending?x=crash");
+    const frame = page.locator(".error-frame");
+    await expect(frame).toBeVisible();
+    await expect(frame.getByRole("link", { name: "Reload" })).toBeVisible();
+    await goTo(page, "/spending");
+    await expect(frame).toHaveCount(0);
+    await expect(heading(page)).toHaveText("December");
+  });
+});

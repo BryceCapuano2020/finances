@@ -45,3 +45,6 @@ export const parsePeriod = (param: string | null, today: IsoDate): Period => {
     return periodOf("month", today);
   return periodOf(match[1] as PeriodKind, date);
 };
+
+export const periodContains = (period: Period, date: IsoDate): boolean =>
+  date >= period.start && date <= period.end;

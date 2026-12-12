@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { gridlines, linePath, makeScale, nearestByTime, timeTicks } from "./chartScale.ts";
+import { pointsPath } from "../charts/path.ts";
+import { gridlines, makeScale, nearestByTime, project, timeTicks } from "./chartScale.ts";
 
 const series = [
   { date: "2030-09-01", cents: 1000 },
@@ -79,7 +80,7 @@ describe("y scale from the padded domain", () => {
 
 describe("one coordinate system", () => {
   it("the line path vertices are exactly the point positions", () => {
-    const v = vertices(linePath(series, scale));
+    const v = vertices(pointsPath(project(series, scale)));
     expect(v.length).toBe(series.length);
     series.forEach((p, i) => {
       expect(v[i]?.[0]).toBeCloseTo(scale.x(p.date), 1);
@@ -87,7 +88,7 @@ describe("one coordinate system", () => {
     });
   });
   it("a dot placed with the same scale equals the path vertex", () => {
-    const v = vertices(linePath(series, scale));
+    const v = vertices(pointsPath(project(series, scale)));
     const dot = { x: scale.x("2030-12-10"), y: scale.y(1500) };
     expect(v[3]?.[0]).toBeCloseTo(dot.x, 1);
     expect(v[3]?.[1]).toBeCloseTo(dot.y, 1);

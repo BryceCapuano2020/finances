@@ -68,7 +68,7 @@ export const needsYou = ({
       short: "1 reconnect",
       row: `Reconnect ${name}`,
       broken: true,
-      href: "#/connections",
+      href: "#/settings/connections",
       dot: true,
     });
   }
@@ -80,7 +80,7 @@ export const needsYou = ({
       count: dueSoon.length,
       short: `${dueSoon.length} ${plural(dueSoon.length, "bill", "bills")} due`,
       row: `${plural(dueSoon.length, "Bill", "Bills")} due ${formatDollars(total)}`,
-      href: "#/budget",
+      href: "#/plan",
     });
   }
   return items;

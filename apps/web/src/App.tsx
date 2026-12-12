@@ -1,19 +1,22 @@
-import { chores } from "@finances/core";
+import { chores, roomFigures } from "@finances/core";
 import { type ReactNode, useCallback, useState } from "react";
 import { CommandPalette } from "./components/CommandPalette.tsx";
+import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { OfflineStrip } from "./components/OfflineStrip.tsx";
 import { ShortcutSheet } from "./components/ShortcutSheet.tsx";
 import { Shortcuts } from "./components/Shortcuts.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
 import { Skeleton } from "./components/Skeleton.tsx";
+import { RoomHeader } from "./components/SubNav.tsx";
 import { SyncPill } from "./components/SyncPill.tsx";
 import { TabBar } from "./components/TabBar.tsx";
 import { ToastProvider } from "./components/Toast.tsx";
 import { DataProvider, useData } from "./data.tsx";
-import { reviewCount } from "./lib/groupByDay.ts";
 import { pageTitle } from "./lib/hashRoute.ts";
 import { navBadges } from "./lib/navBadges.ts";
-import { useRoute, useRouteEffects } from "./router.ts";
+import { netWorthSeries } from "./lib/networth.ts";
+import { monthEndLine } from "./lib/wealthLine.ts";
+import { useLocation, useRoute, useRouteEffects } from "./router.ts";
 import { Accounts } from "./screens/Accounts.tsx";
 import { Budget } from "./screens/Budget.tsx";
 import { CashFlowScreen } from "./screens/CashFlowScreen.tsx";
@@ -26,16 +29,16 @@ import { Review } from "./screens/review/Review.tsx";
 import { Transactions } from "./screens/Transactions.tsx";
 
 const SCREENS: Record<string, () => React.JSX.Element> = {
-  "/": Dashboard,
-  "/accounts": Accounts,
-  "/transactions": Transactions,
+  "/spending": Dashboard,
+  "/spending/transactions": Transactions,
   "/review": Review,
-  "/cash-flow": CashFlowScreen,
-  "/budget": Budget,
-  "/categories": Categories,
-  "/rules": Rules,
-  "/goals": Goals,
-  "/connections": Connections,
+  "/plan": Budget,
+  "/plan/goals": Goals,
+  "/plan/cash-flow": CashFlowScreen,
+  "/wealth": Accounts,
+  "/settings/categories": Categories,
+  "/settings/rules": Rules,
+  "/settings/connections": Connections,
 };
 
 const Frame = ({
@@ -72,13 +75,17 @@ const Frame = ({
 
 const Shell = () => {
   const route = useRoute();
-  const { snapshot, demo, refreshing } = useData();
+  const { snapshot, demo, refreshing, today, netWorth } = useData();
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
   const openPalette = useCallback(() => setPalette(true), []);
   const openHelp = useCallback(() => setHelp((v) => !v), []);
   useRouteEffects(pageTitle(route));
   const Screen = SCREENS[route] ?? Dashboard;
+  const core = roomFigures(snapshot, today);
+  const line = monthEndLine(netWorthSeries(netWorth, snapshot.accounts, today), today);
+  const figures = { ...core, wealth: { ...core.wealth, line } };
+  const badges = navBadges(chores(snapshot));
   return (
     <>
       <Frame
@@ -88,20 +95,16 @@ const Shell = () => {
           <>
             <Sidebar
               route={route}
-              badges={navBadges(reviewCount(snapshot.transactions), chores(snapshot))}
+              badges={badges}
+              figures={figures}
               demo={demo}
+              sync={<SyncPill />}
               onSearch={openPalette}
             />
-            <TabBar route={route} />
+            <TabBar route={route} figures={figures} />
           </>
         }
-        top={
-          route === "/" ? null : (
-            <div className="topline">
-              <SyncPill />
-            </div>
-          )
-        }
+        top={<RoomHeader route={route} badges={badges} />}
       >
         <Screen />
       </Frame>
@@ -139,13 +142,20 @@ const Failure = ({ message, retry }: { message: string; retry: () => void }) => 
   );
 };
 
+const RouteBoundary = ({ children }: { children: ReactNode }) => {
+  const { path, params } = useLocation();
+  return <ErrorBoundary resetKey={`${path}?${params}`}>{children}</ErrorBoundary>;
+};
+
 export const App = () => (
-  <DataProvider
-    loading={<Waiting />}
-    failed={(message, retry) => <Failure message={message} retry={retry} />}
-  >
-    <ToastProvider>
-      <Shell />
-    </ToastProvider>
-  </DataProvider>
+  <RouteBoundary>
+    <DataProvider
+      loading={<Waiting />}
+      failed={(message, retry) => <Failure message={message} retry={retry} />}
+    >
+      <ToastProvider>
+        <Shell />
+      </ToastProvider>
+    </DataProvider>
+  </RouteBoundary>
 );

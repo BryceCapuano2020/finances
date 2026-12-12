@@ -5,7 +5,7 @@ const section = (page: Page) => page.locator('section[aria-label="Investment per
 
 test.describe("investments", () => {
   test("the net worth view ends with tiles, a two-line chart and a legend", async ({ page }) => {
-    await openDemo(page, "/?view=networth");
+    await openDemo(page, "/spending?view=networth");
     const s = section(page);
     await s.scrollIntoViewIfNeeded();
     for (const label of ["Portfolio value", "Return", "SPY return", "Net contributions"]) {
@@ -28,7 +28,7 @@ test.describe("investments", () => {
   test("the two lines share one x scale and the hover dot sits on the portfolio line", async ({
     page,
   }) => {
-    await openDemo(page, "/accounts");
+    await openDemo(page, "/wealth");
     const s = section(page);
     await s.scrollIntoViewIfNeeded();
     const xs = await s.evaluate((el) => {
@@ -68,7 +68,7 @@ test.describe("investments", () => {
   });
 
   test("Accounts offers 1Y, 3Y and ALL and each changes the domain", async ({ page }) => {
-    await openDemo(page, "/accounts");
+    await openDemo(page, "/wealth");
     const s = section(page);
     const froms: string[] = [];
     for (const name of ["1Y", "3Y", "ALL"]) {
@@ -82,7 +82,7 @@ test.describe("investments", () => {
   });
 
   test("says quietly when the benchmark has no prices yet", async ({ page }) => {
-    await page.goto("/?demo&investments=no-prices#/accounts");
+    await page.goto("/?demo&investments=no-prices#/wealth");
     const s = section(page);
     await expect(s).toContainText("Benchmark appears after the first price sync");
     await expect(s.locator(".hchart-reference")).toHaveCount(0);
@@ -91,7 +91,7 @@ test.describe("investments", () => {
 });
 
 test("a single balance date shows dashes and no chart", async ({ page }) => {
-  await page.goto("/?demo&investments=single-point#/accounts");
+  await page.goto("/?demo&investments=single-point#/wealth");
   const s = page.locator('section[aria-label="Investment performance"]');
   await expect(s).toContainText("Portfolio value", { ignoreCase: true });
   const returns = s

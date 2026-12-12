@@ -6,7 +6,7 @@ import {
   monthSummary,
   netTransactions,
 } from "@finances/core";
-import { Sankey } from "../components/Sankey.tsx";
+import { FlowChart } from "../charts/FlowChart.tsx";
 import { Card, PageHead, Stat } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { cashFlow } from "../lib/cashflow.ts";
@@ -37,7 +37,7 @@ export const CashFlowSection = () => {
       </section>
       <Card title="Income to categories">
         <div className="scroll" data-scroll-x>
-          <Sankey flow={flow} />
+          <FlowChart flow={flow} />
         </div>
       </Card>
     </>

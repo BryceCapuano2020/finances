@@ -1,22 +1,27 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 export const ROUTES = [
-  "/",
-  "/accounts",
-  "/transactions",
+  "/spending",
+  "/spending/transactions",
   "/review",
-  "/cash-flow",
-  "/budget",
-  "/categories",
-  "/rules",
-  "/goals",
-  "/connections",
+  "/plan",
+  "/plan/goals",
+  "/plan/cash-flow",
+  "/wealth",
+  "/settings/categories",
+  "/settings/rules",
+  "/settings/connections",
 ];
 
 export const openDemo = async (page: Page, route: string) => {
   await page.goto(`/?demo#${route}`);
   await page.locator("main h1").waitFor();
 };
+
+export const goTo = (page: Page, route: string) =>
+  page.evaluate((hash) => {
+    window.location.hash = hash;
+  }, route);
 
 export const reviewCount = async (page: Page): Promise<number> => {
   const text = await page

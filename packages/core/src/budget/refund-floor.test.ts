@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { category, tx } from "../insights/testkit.ts";
+import { comparePeriod } from "../period/compare.ts";
+import { periodOf } from "../period/period.ts";
 import { ledger } from "./fixtures.ts";
 import { heroFigures } from "./hero.ts";
-import { spendingPace } from "./pace.ts";
 import { countedSpending } from "./spend.ts";
+
+const usualPace = (snapshot: Parameters<typeof comparePeriod>[0], day: string) =>
+  comparePeriod(snapshot, periodOf("month", day), day, "usual");
 
 const misc = category({ id: "misc" });
 const row = (id: string, date: string, amountCents: number, over = {}) =>
@@ -20,7 +24,7 @@ const snapshot = (transactions: ReturnType<typeof row>[]) =>
 describe("a big refund floors its category at zero", () => {
   it("counts nothing when the outflows are smaller than the refund", () => {
     const s = snapshot(deposit);
-    expect(spendingPace(s, "2026-12-10").current.every((c) => c === 0)).toBe(true);
+    expect(usualPace(s, "2026-12-10").current.every((c) => c === 0)).toBe(true);
     const hero = heroFigures(s, "2026-12", "2026-12-10");
     expect(hero.spentCents).toBe(0);
     expect(hero.breakdown).toEqual([]);
@@ -33,7 +37,7 @@ describe("a big refund floors its category at zero", () => {
       row("refund", "2026-12-02", 500000),
       row("o2", "2026-12-03", -10000),
     ]);
-    expect(spendingPace(s, "2026-12-03").current).toEqual([0, 30000, 30000, 30000]);
+    expect(usualPace(s, "2026-12-03").current).toEqual([0, 30000, 30000, 30000]);
   });
 
   it("uses a plain net when the refund is marked as spending", () => {

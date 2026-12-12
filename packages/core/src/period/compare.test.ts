@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ledger, spend } from "../budget/fixtures.ts";
+import { tx } from "../insights/testkit.ts";
 import { comparePeriod, periodCompareAvailability } from "./compare.ts";
 import { periodOf } from "./period.ts";
 
@@ -164,6 +165,44 @@ describe("periodCompareAvailability", () => {
       false,
       false,
       false,
+    ]);
+  });
+});
+
+describe("comparePeriod shared rules", () => {
+  const snapshot = s([
+    spend("food", "2026-12-07", 1000),
+    spend("rent", "2026-12-07", 90000, "rent"),
+    spend("move", "2026-12-07", 5000, "moves"),
+    tx({
+      id: "p",
+      date: "2026-12-08",
+      amountCents: -4000,
+      categoryId: "dining",
+      providerCategory: "TRANSFER_OUT_OTHER_TRANSFER_OUT",
+    }),
+  ]);
+
+  it("counts all spending, drops transfers and never falls", () => {
+    for (const to of ["usual", "previous", "lastYear"] as const) {
+      for (const kind of ["day", "week", "month", "year"] as const) {
+        const r = comparePeriod(snapshot, periodOf(kind, TODAY), TODAY, to);
+        expect(r.current.every((v, i) => i === 0 || v >= (r.current[i - 1] ?? 0))).toBe(true);
+        expect(r.current[0]).toBe(0);
+      }
+    }
+    expect(comparePeriod(snapshot, periodOf("month", TODAY), TODAY, "previous").spentCents).toBe(
+      91000,
+    );
+  });
+
+  it("takes a payback off the day of the expense it repays", () => {
+    const refunded = s([
+      spend("a", "2026-12-07", 1000),
+      { ...spend("r", "2026-12-08", 0), amountCents: 300 },
+    ]);
+    expect(comparePeriod(refunded, periodOf("week", TODAY), TODAY, "previous").current).toEqual([
+      0, 700, 700, 700,
     ]);
   });
 });

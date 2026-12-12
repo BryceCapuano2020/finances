@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { openDemo, pick, settledText } from "./helpers.ts";
+import { goTo, openDemo, pick, settledText } from "./helpers.ts";
 
 test("a payback keeps the gross row amount with a chip and the day total agrees", async ({
   page,
 }) => {
-  await openDemo(page, "/transactions");
+  await openDemo(page, "/spending/transactions");
   const charge = page.locator(".tx-block").filter({ hasText: "Harbor Ramen Group" }).first();
   await page
     .locator(".tx-block")
@@ -26,7 +26,7 @@ test("a payback keeps the gross row amount with a chip and the day total agrees"
 });
 
 test("budget inline edit flags bad input and clamps large amounts", async ({ page }) => {
-  await openDemo(page, "/budget");
+  await openDemo(page, "/plan");
   const input = page.getByLabel("Budget for Rent", { exact: true });
   await input.click();
   await page.keyboard.type("abc");
@@ -40,7 +40,7 @@ test("budget inline edit flags bad input and clamps large amounts", async ({ pag
 });
 
 test("making a rule shows a toast with Undo", async ({ page }) => {
-  await openDemo(page, "/transactions");
+  await openDemo(page, "/spending/transactions");
   await page.getByLabel("Search").fill("Metro");
   await page.locator(".tx-main").first().click();
   await pick(page.locator(".drawer"), "Category", "Public transit");
@@ -48,7 +48,7 @@ test("making a rule shows a toast with Undo", async ({ page }) => {
   const toast = page.getByRole("status");
   await expect(toast).toContainText(/Rule saved\. \d+ updated\./);
   await toast.getByRole("button", { name: "Undo" }).click();
-  await page.getByRole("link", { name: "Rules" }).click();
+  await goTo(page, "/settings/rules");
   await expect(page.getByText("Merchant is Metro Transit")).toHaveCount(0);
 });
 
@@ -56,7 +56,7 @@ test("accounts hides the Monarch history rows and keeps Balance visible on a pho
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 800 });
-  await openDemo(page, "/accounts");
+  await openDemo(page, "/wealth");
   await expect(page.locator("main")).not.toContainText("Monarch history");
   const balance = page.locator("td.balance").first();
   const box = (await balance.boundingBox()) ?? { x: -1, width: 9999 };
@@ -67,7 +67,7 @@ test("accounts hides the Monarch history rows and keeps Balance visible on a pho
 test("connections shows no counters, instructions or Healthy with zero accounts", async ({
   page,
 }) => {
-  await openDemo(page, "/connections");
+  await openDemo(page, "/settings/connections");
   await expect(page.locator(".figures")).toHaveCount(0);
   await expect(page.locator("main")).not.toContainText(/\/auth|\/api/);
   const monarch = page.locator("section", { has: page.getByRole("heading", { name: "Monarch" }) });
@@ -75,7 +75,7 @@ test("connections shows no counters, instructions or Healthy with zero accounts"
 });
 
 test("categories show readable type labels", async ({ page }) => {
-  await openDemo(page, "/categories");
+  await openDemo(page, "/settings/categories");
   await expect(page.locator("tbody td").first()).toBeVisible();
   const cells = await page.locator("tbody td").allInnerTexts();
   for (const raw of ["expense", "income", "transfer", "fixed", "flexible", "non_monthly"]) {
@@ -85,7 +85,7 @@ test("categories show readable type labels", async ({ page }) => {
 });
 
 test("rules say 1 match, not 1 matches", async ({ page }) => {
-  await openDemo(page, "/rules");
+  await openDemo(page, "/settings/rules");
   await expect(page.locator("main")).not.toContainText(/\b1 matches\b/);
   await expect(page.locator("main")).toContainText(/\d+ match(es)?/);
 });
@@ -93,7 +93,7 @@ test("rules say 1 match, not 1 matches", async ({ page }) => {
 test("the investments tile equals the account total and budget and cash flow agree", async ({
   page,
 }) => {
-  await openDemo(page, "/accounts");
+  await openDemo(page, "/wealth");
   const tile = await settledText(
     page
       .locator('section[aria-label="Investment performance"] .tile')
@@ -108,7 +108,7 @@ test("the investments tile equals the account total and budget and cash flow agr
   );
   expect(tile).toBe(group);
 
-  await page.getByRole("link", { name: "Budget" }).click();
+  await goTo(page, "/plan");
   const saved = await settledText(
     page.locator('section[aria-label="Savings"] .tile').first().locator(".value"),
   );

@@ -1,23 +1,20 @@
 import {
   billsLeftCents,
-  compareAvailability,
-  comparePace,
+  comparePeriod,
   formatDollars,
   heroFigures,
-  monthOf,
+  periodCompareAvailability,
 } from "@finances/core";
-import { MonthStepper } from "../../components/MonthStepper.tsx";
+import { PaceChart } from "../../charts/PaceChart.tsx";
 import { Select } from "../../components/Select.tsx";
-import { SyncPill } from "../../components/SyncPill.tsx";
 import { useData } from "../../data.tsx";
-import { useCompareMode } from "../../hooks/useCompareMode.ts";
-import { COMPARE_OPTIONS, referenceName, referencePoint } from "../../lib/compare.ts";
-import { monthName } from "../../lib/dates.ts";
-import { heroChip, heroDay, projectedVisible } from "../../lib/hero.ts";
-import { setParams, useLocation } from "../../router.ts";
+import { useCompareTo } from "../../hooks/useCompareTo.ts";
+import { usePeriod } from "../../hooks/usePeriod.ts";
+import { compareOptions, referenceName, referencePoint } from "../../lib/compare.ts";
+import { heroChip, projectedVisible } from "../../lib/hero.ts";
+import { budgetMonth, periodLabel, periodThrough } from "../../lib/periodView.ts";
 import { Breakdown } from "./Breakdown.tsx";
 import { CalendarSection } from "./CalendarSection.tsx";
-import { SpendChart } from "./SpendChart.tsx";
 
 const Figure = ({ label, value }: { label: string; value: string }) => (
   <div className="hero-fig">
@@ -28,49 +25,39 @@ const Figure = ({ label, value }: { label: string; value: string }) => (
 
 export const Hero = () => {
   const { snapshot, today } = useData();
-  const { params } = useLocation();
-  const month = params.get("m") ?? monthOf(today);
-  const day = heroDay(today, month);
+  const [period] = usePeriod();
+  const month = budgetMonth(period);
   const figures = heroFigures(snapshot, month, today);
-  const available = compareAvailability(snapshot, day);
-  const [mode, setMode] = useCompareMode(available);
-  const cmp = comparePace(snapshot, day, mode);
-  const name = referenceName(mode, cmp.referenceLabel);
+  const available = periodCompareAvailability(snapshot, period, today);
+  const [to, setTo] = useCompareTo(available);
+  const cmp = comparePeriod(snapshot, period, today, to);
+  const name = referenceName(to, cmp.referenceLabel);
   const hasReference = cmp.referenceTotalCents > 0;
   const chip = hasReference ? heroChip(cmp.deltaCents) : null;
-  const versus = /^(Usual|Last)/.test(name) ? name.toLowerCase() : name;
+  const versus = /^(Usual|Last|Yesterday)/.test(name) ? name.toLowerCase() : name;
   const chipText = !chip
     ? `vs ${versus}`
-    : mode === "usual"
+    : to === "usual"
       ? chip.amount
       : `${chip.amount} vs ${versus}`;
-  const monthly = mode !== "week" && mode !== "year";
+  const through = periodThrough(period, today);
+  const monthly = period.kind === "month";
   const projected =
-    hasReference && monthly && projectedVisible(day) && figures.daysLeft > 0
+    hasReference && monthly && projectedVisible(through) && figures.daysLeft > 0
       ? figures.projectedCents
       : null;
+  const pointKind = period.kind === "week" || period.kind === "year" ? period.kind : null;
   return (
     <section className="hero" aria-label="Spending pace">
       <header className="hero-head">
-        <MonthStepper
-          month={month}
-          onChange={(m) => {
-            const next = new URLSearchParams(params);
-            next.set("m", m);
-            setParams(next, "push");
-          }}
-          title={<h1 tabIndex={-1}>{monthName(month)}</h1>}
-        />
-        <span className="hero-sync">
-          <SyncPill />
-        </span>
+        <h1 tabIndex={-1}>{periodLabel(period)}</h1>
       </header>
       <h2 className="hero-number num">{formatDollars(cmp.spentCents)}</h2>
       <Select
         label="Compare"
-        value={mode}
-        options={COMPARE_OPTIONS.map((o) => ({ ...o, disabled: !available[o.value] }))}
-        onChange={(v) => setMode(v as typeof mode)}
+        value={to}
+        options={compareOptions(period.kind).map((o) => ({ ...o, disabled: !available[o.value] }))}
+        onChange={(v) => setTo(v as typeof to)}
         className="compare"
         triggerContent={
           <span className={`chip compare-chip ${chip?.tone ?? ""}`}>
@@ -79,7 +66,7 @@ export const Hero = () => {
           </span>
         }
       />
-      <SpendChart
+      <PaceChart
         current={cmp.current}
         reference={hasReference ? cmp.reference : []}
         projectedCents={projected}
@@ -87,9 +74,9 @@ export const Hero = () => {
         label={`Spent and ${name}`}
       />
       <div className="hero-stats">
-        {hasReference && !monthly ? (
+        {hasReference && pointKind ? (
           <Figure
-            label={`${name} by ${referencePoint(mode, day)}`}
+            label={`${name} by ${referencePoint(pointKind, through)}`}
             value={formatDollars(cmp.referenceToDateCents)}
           />
         ) : null}
@@ -105,7 +92,7 @@ export const Hero = () => {
         ) : null}
       </div>
       <Breakdown slices={figures.breakdown} />
-      <CalendarSection month={month} />
+      <CalendarSection month={month} day={period.kind === "day" ? period.start : undefined} />
     </section>
   );
 };

@@ -1,3 +1,4 @@
+import { YearStrip } from "../components/YearStrip.tsx";
 import { parseView } from "../lib/dashboardView.ts";
 import { useLocation } from "../router.ts";
 import { CashFlowSection } from "./CashFlowScreen.tsx";
@@ -13,7 +14,12 @@ export const Dashboard = () => {
     <div className="dash">
       <NeedsBanner />
       <ViewSwitch view={view} />
-      {view === "spending" ? <Hero /> : null}
+      {view === "spending" ? (
+        <>
+          <Hero />
+          <YearStrip />
+        </>
+      ) : null}
       {view === "networth" ? (
         <>
           <h1 className="sr">Net worth</h1>

@@ -3,20 +3,21 @@ import { openDemo, pick } from "./helpers.ts";
 
 const dollars = (text: string): number => Number(text.replace(/[^0-9.-]/g, "") || 0);
 
-test.beforeEach(async ({ page }) => openDemo(page, "/budget"));
+test.beforeEach(async ({ page }) => openDemo(page, "/plan"));
 
 test("versus usual is honest mid-month and silent for future months", async ({ page }) => {
   const internet = page.locator("tbody tr").filter({ hasText: "Internet" }).first();
   await expect(internet).not.toContainText("100% below");
   await expect(page.locator("tbody").first()).not.toContainText("100% below usual");
-  await page.getByRole("button", { name: "Next month" }).click();
+  await page.getByRole("button", { name: "Next period" }).click();
   await expect(page.getByRole("heading", { name: "Budget Jan 2031" })).toBeVisible();
   await expect(page.locator("td.drift").filter({ hasText: /usual/ })).toHaveCount(0);
 });
 
 test("left reconciles with planned, rollover and spent in every row", async ({ page }) => {
-  await page.getByRole("button", { name: "Next month" }).click();
+  await page.getByRole("button", { name: "Next period" }).click();
   await expect(page.getByRole("heading", { name: "Budget Jan 2031" })).toBeVisible();
+  await page.getByRole("button", { name: "Copy last month" }).click();
   const rows = page.locator(
     'section[aria-label="Fixed"] tbody tr, section[aria-label="Flex"] tbody tr, section[aria-label="Non-monthly"] tbody tr',
   );
@@ -79,7 +80,7 @@ test("the savings headline is label-over-number tiles with no sentence", async (
 });
 
 test("investment tiles drop the in and out sub-line", async ({ page }: { page: Page }) => {
-  await page.goto("/?demo#/accounts");
+  await page.goto("/?demo#/wealth");
   const s = page.locator('section[aria-label="Investment performance"]');
   await expect(s).toContainText("Net contributions", { ignoreCase: true });
   await expect(s).not.toContainText(/in, \$/);
@@ -87,7 +88,7 @@ test("investment tiles drop the in and out sub-line", async ({ page }: { page: P
 
 test("on a phone budget rows are stacked cards with every figure visible", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
-  await openDemo(page, "/budget");
+  await openDemo(page, "/plan");
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   ).toBeLessThanOrEqual(0);

@@ -121,7 +121,7 @@ test.describe("phone targets", () => {
 });
 
 test("typography has no mono or uppercase text on screen", async ({ page }) => {
-  await openDemo(page, "/");
+  await openDemo(page, "/spending");
   const bad = await page.evaluate(() =>
     [...document.querySelectorAll("main *")]
       .filter((e) => {

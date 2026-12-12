@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { account, category, line, tx } from "../insights/testkit.ts";
+import { comparePeriod } from "../period/compare.ts";
+import { periodOf } from "../period/period.ts";
 import { budgetRows } from "./budget-rows.ts";
 import { HALF_YEAR, ledger, spend } from "./fixtures.ts";
 import { heroFigures } from "./hero.ts";
-import { spendingPace } from "./pace.ts";
 import { countedSpending, spentCents } from "./spend.ts";
+
+const usualPace = (snapshot: Parameters<typeof comparePeriod>[0], day: string) =>
+  comparePeriod(snapshot, periodOf("month", day), day, "usual");
 
 const withAccount = (over: object) => ({ accounts: [account({ id: "a1" })], ...over });
 
@@ -65,7 +69,7 @@ describe("paybacks", () => {
         ],
       }),
     );
-    expect(spendingPace(s, "2026-12-03").current).toEqual([0, 7000, 7000, 8000]);
+    expect(usualPace(s, "2026-12-03").current).toEqual([0, 7000, 7000, 8000]);
     expect(spentCents(countedSpending(s, "2026-12"))).toBe(8000);
   });
 
@@ -78,7 +82,7 @@ describe("paybacks", () => {
         ],
       }),
     );
-    expect(spendingPace(s, "2026-12-02").current).toEqual([0, -500, 9500]);
+    expect(usualPace(s, "2026-12-02").current).toEqual([0, -500, 9500]);
   });
 
   it("keep the usual curves non-decreasing when they repay an expense", () => {
@@ -90,7 +94,7 @@ describe("paybacks", () => {
         ]),
       }),
     );
-    const { average } = spendingPace(s, "2026-12-03");
+    const { reference: average } = usualPace(s, "2026-12-03");
     expect(average.every((v, i) => i === 0 || v >= (average[i - 1] ?? 0))).toBe(true);
   });
 });
@@ -106,7 +110,7 @@ describe("pace tracks all spending", () => {
         ],
       }),
     );
-    expect(spendingPace(s, "2026-12-02").current).toEqual([0, 151000, 151000]);
+    expect(usualPace(s, "2026-12-02").current).toEqual([0, 151000, 151000]);
     expect(heroFigures(s, "2026-12", "2026-12-02").spentCents).toBe(151000);
   });
 });

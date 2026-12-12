@@ -4,7 +4,7 @@ import { openDemo, pick, settledText } from "./helpers.ts";
 const section = (page: Page, name: string) => page.locator(`[aria-label="${name}"]`);
 
 test.describe("budget v2", () => {
-  test.beforeEach(async ({ page }) => openDemo(page, "/budget"));
+  test.beforeEach(async ({ page }) => openDemo(page, "/plan"));
 
   test("shows savings against an editable target, the savings rate and the third paycheck", async ({
     page,
@@ -58,9 +58,12 @@ test.describe("budget v2", () => {
     await expect(funds.locator("tbody tr")).toHaveCount(2);
   });
 
-  test("a new month copies the previous one", async ({ page }) => {
-    await page.getByRole("button", { name: "Next month" }).click();
+  test("a new month copies the previous one only when asked", async ({ page }) => {
+    await page.getByRole("button", { name: "Next period" }).click();
     await expect(page.getByRole("heading", { name: "Budget Jan 2031" })).toBeVisible();
+    await expect(page.getByText("This month has no budget yet.")).toBeVisible();
+    await expect(page.locator("section[aria-label='Fixed'] .cell-input")).toHaveCount(0);
+    await page.getByRole("button", { name: "Copy last month" }).click();
     const input = page.locator("section[aria-label='Fixed'] .cell-input").first();
     await expect(input).toBeVisible();
     await expect(input).toHaveValue("$2,000");
@@ -69,7 +72,7 @@ test.describe("budget v2", () => {
   test("an empty month offers a suggested budget that can be edited and saved", async ({
     page,
   }) => {
-    await page.getByRole("button", { name: "Previous month" }).click();
+    await page.getByRole("button", { name: "Previous period" }).click();
     await expect(page.getByRole("heading", { name: "Budget Nov 2030" })).toBeVisible();
     await page.getByRole("button", { name: "Suggest a budget" }).click();
     const rent = page.getByLabel("Budget for Rent suggestion");

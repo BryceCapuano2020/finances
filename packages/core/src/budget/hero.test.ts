@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { category, line } from "../insights/testkit.ts";
+import { comparePeriod } from "../period/compare.ts";
+import { periodOf } from "../period/period.ts";
 import { HALF_YEAR, ledger, spend } from "./fixtures.ts";
 import { heroFigures } from "./hero.ts";
-import { spendingPace } from "./pace.ts";
+
+const usualPace = (snapshot: Parameters<typeof comparePeriod>[0], day: string) =>
+  comparePeriod(snapshot, periodOf("month", day), day, "usual");
 
 const history = [
   ...HALF_YEAR.map((m) => spend(`d-${m}`, `${m}-10`, 31000, "dining")),
@@ -26,11 +30,11 @@ describe("heroFigures", () => {
 
   it("spends only what the pace counts and measures against the usual curve", () => {
     const hero = heroFigures(snapshot, "2026-12", "2026-12-10");
-    const pace = spendingPace(snapshot, "2026-12-10");
+    const pace = usualPace(snapshot, "2026-12-10");
     expect(hero.spentCents).toBe(20000);
     expect(hero.spentCents).toBe(pace.current.at(-1));
-    expect(hero.usualToDateCents).toBe(pace.average[10]);
-    expect(hero.usualTotalCents).toBe(pace.average.at(-1));
+    expect(hero.usualToDateCents).toBe(pace.reference[10]);
+    expect(hero.usualTotalCents).toBe(pace.reference.at(-1));
     expect(hero.deltaCents).toBe(hero.spentCents - hero.usualToDateCents);
   });
 

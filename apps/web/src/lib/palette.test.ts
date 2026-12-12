@@ -13,11 +13,15 @@ const transactions = [
 describe("paletteResults", () => {
   it("lists pages for an empty query", () => {
     const out = paletteResults("", transactions);
-    expect(out.slice(0, 3).map((r) => r.label)).toEqual(["Dashboard", "Accounts", "Transactions"]);
+    expect(out.slice(0, 3).map((r) => r.label)).toEqual([
+      "Spending Overview",
+      "Spending Transactions",
+      "Review",
+    ]);
   });
   it("matches pages and actions by words", () => {
     const out = paletteResults("budg", transactions);
-    expect(out[0]).toMatchObject({ kind: "page", href: "#/budget" });
+    expect(out[0]).toMatchObject({ kind: "page", href: "#/plan" });
     expect(paletteResults("review", transactions)[0]).toMatchObject({
       kind: "page",
       href: "#/review",
@@ -27,7 +31,7 @@ describe("paletteResults", () => {
     const out = paletteResults("corner", transactions);
     const merchants = out.filter((r) => r.kind === "merchant");
     expect(merchants.length).toBe(1);
-    expect(merchants[0]?.href).toBe("#/transactions?q=Corner%20Market");
+    expect(merchants[0]?.href).toBe("#/spending/transactions?q=Corner%20Market");
     expect(out.filter((r) => r.kind === "transaction").length).toBe(2);
     expect(out.find((r) => r.kind === "transaction")?.href).toContain("tx=");
   });
@@ -38,9 +42,9 @@ describe("paletteResults", () => {
 
 describe("chordTarget", () => {
   it("maps go-to keys", () => {
-    expect(chordTarget("d")).toBe("#/");
-    expect(chordTarget("t")).toBe("#/transactions");
-    expect(chordTarget("b")).toBe("#/budget");
+    expect(chordTarget("d")).toBe("#/spending");
+    expect(chordTarget("t")).toBe("#/spending/transactions");
+    expect(chordTarget("b")).toBe("#/plan");
     expect(chordTarget("q")).toBeNull();
   });
 });

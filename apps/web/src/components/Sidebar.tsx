@@ -1,53 +1,79 @@
 import { Search } from "lucide-react";
-import { NAV_GROUPS, type NavItem, SYSTEM_ITEM } from "./nav.ts";
+import type { ReactNode } from "react";
+import { ROOMS, type Room, roomOf } from "../lib/hashRoute.ts";
+import { roomIcon, SIDEBAR_ROOMS, useRoomHref } from "./nav.ts";
+import { FigureVisual, figureText, type LiveFigures } from "./RoomFigure.tsx";
 
-const Link = ({
-  item,
-  route,
+const RoomLink = ({
+  room,
+  active,
   badge,
+  figures,
 }: {
-  item: NavItem;
-  route: string;
+  room: Room;
+  active: boolean;
   badge?: number | undefined;
-}) => (
-  <a href={`#${item.path}`} aria-current={route === item.path ? "page" : undefined}>
-    <item.icon size={18} strokeWidth={1.75} aria-hidden="true" />
-    <span>{item.label}</span>
-    {badge ? <span className="badge">{badge}</span> : null}
-  </a>
-);
+  figures?: LiveFigures | undefined;
+}) => {
+  const Icon = roomIcon(room);
+  const roomHref = useRoomHref();
+  const figure = figures ? figureText(room.id, figures) : null;
+  return (
+    <a href={roomHref(room)} className="room-link" aria-current={active ? "page" : undefined}>
+      <span className="room-icon">
+        <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+      </span>
+      {figures && figure ? (
+        <span className="room-body">
+          <span className="room-label">{room.label}</span>
+          <span className="room-figure">{figure}</span>
+          <FigureVisual id={room.id} figures={figures} />
+        </span>
+      ) : (
+        <span>{room.label}</span>
+      )}
+      {badge ? <span className="badge">{badge}</span> : null}
+    </a>
+  );
+};
 
 export const Sidebar = ({
   route,
   badges,
+  figures,
   demo,
+  sync,
   onSearch,
 }: {
   route: string;
   badges?: Record<string, number>;
+  figures?: LiveFigures;
   demo: boolean;
+  sync?: ReactNode;
   onSearch: () => void;
-}) => (
-  <nav className="nav" aria-label="Main">
-    <div className="brand">
-      <span>Finances</span>
-      {demo ? <span className="chip accent">Demo</span> : null}
-    </div>
-    <button type="button" className="nav-search" onClick={onSearch}>
-      <Search size={16} strokeWidth={1.75} aria-hidden="true" />
-      <span>Search</span>
-      <kbd>Ctrl K</kbd>
-    </button>
-    {NAV_GROUPS.map((g) => (
-      <div className="nav-group" key={g.name}>
-        <div className="nav-heading">{g.name}</div>
-        {g.items.map((item) => (
-          <Link key={item.path} item={item} route={route} badge={badges?.[item.path]} />
-        ))}
+}) => {
+  const current = roomOf(route)?.id;
+  return (
+    <nav className="nav" aria-label="Main">
+      <button type="button" className="nav-search" onClick={onSearch}>
+        <Search size={16} strokeWidth={1.75} aria-hidden="true" />
+        <span>Search</span>
+        <kbd>⌘K</kbd>
+      </button>
+      {SIDEBAR_ROOMS.map((room) => (
+        <RoomLink key={room.id} room={room} active={current === room.id} figures={figures} />
+      ))}
+      <div className="nav-foot">
+        {demo ? <span className="chip accent">Demo</span> : null}
+        <div className="nav-settings">
+          <RoomLink
+            room={ROOMS.settings}
+            active={current === "settings"}
+            badge={badges?.["/settings/rules"]}
+          />
+          {sync}
+        </div>
       </div>
-    ))}
-    <div className="nav-system">
-      <Link item={SYSTEM_ITEM} route={route} />
-    </div>
-  </nav>
-);
+    </nav>
+  );
+};

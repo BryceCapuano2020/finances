@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsePeriod, periodOf, periodParam, shiftPeriod } from "./period.ts";
+import { parsePeriod, periodContains, periodOf, periodParam, shiftPeriod } from "./period.ts";
 
 describe("periodOf", () => {
   it("covers one day", () => {
@@ -80,5 +80,15 @@ describe("periodParam and parsePeriod", () => {
       "month:x",
     ])
       expect(parsePeriod(bad, "2026-12-12")).toEqual(fallback);
+  });
+});
+
+describe("periodContains", () => {
+  it("includes both ends", () => {
+    const week = periodOf("week", "2026-12-12");
+    expect(periodContains(week, "2026-12-07")).toBe(true);
+    expect(periodContains(week, "2026-12-13")).toBe(true);
+    expect(periodContains(week, "2026-12-14")).toBe(false);
+    expect(periodContains(week, "2026-12-06")).toBe(false);
   });
 });

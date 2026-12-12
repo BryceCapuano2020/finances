@@ -1,24 +1,76 @@
 import type { TransactionQuery } from "@finances/core";
 
-export const ROUTE_LABELS: Record<string, string> = {
-  "/": "Dashboard",
-  "/accounts": "Accounts",
-  "/transactions": "Transactions",
-  "/review": "Review",
-  "/cash-flow": "Cash flow",
-  "/budget": "Budget",
-  "/goals": "Goals",
-  "/categories": "Categories",
-  "/rules": "Rules",
-  "/connections": "Connections",
+export type RoomId = "spending" | "review" | "plan" | "wealth" | "settings";
+
+interface RoutePage {
+  path: string;
+  label: string;
+}
+
+export interface Room {
+  id: RoomId;
+  label: string;
+  pages: RoutePage[];
+}
+
+export const ROOMS: Record<RoomId, Room> = {
+  spending: {
+    id: "spending",
+    label: "Spending",
+    pages: [
+      { path: "/spending", label: "Overview" },
+      { path: "/spending/transactions", label: "Transactions" },
+    ],
+  },
+  review: { id: "review", label: "Review", pages: [{ path: "/review", label: "Review" }] },
+  plan: {
+    id: "plan",
+    label: "Plan",
+    pages: [
+      { path: "/plan", label: "Budget" },
+      { path: "/plan/goals", label: "Goals" },
+      { path: "/plan/cash-flow", label: "Cash flow" },
+    ],
+  },
+  wealth: { id: "wealth", label: "Wealth", pages: [{ path: "/wealth", label: "Wealth" }] },
+  settings: {
+    id: "settings",
+    label: "Settings",
+    pages: [
+      { path: "/settings/categories", label: "Categories" },
+      { path: "/settings/rules", label: "Rules" },
+      { path: "/settings/connections", label: "Connections" },
+    ],
+  },
 };
 
-const REDIRECTS: Record<string, string> = { "/insights": "/", "/recurring": "/budget" };
+export const roomOf = (path: string): Room | undefined =>
+  Object.values(ROOMS).find((room) => room.pages.some((page) => page.path === path));
+
+const REDIRECTS: Record<string, string> = {
+  "/": "/spending",
+  "/insights": "/spending",
+  "/transactions": "/spending/transactions",
+  "/budget": "/plan",
+  "/recurring": "/plan",
+  "/goals": "/plan/goals",
+  "/cash-flow": "/plan/cash-flow",
+  "/accounts": "/wealth",
+  "/categories": "/settings/categories",
+  "/rules": "/settings/rules",
+  "/connections": "/settings/connections",
+};
 
 export const redirectFor = (path: string): string | null => REDIRECTS[path] ?? null;
 
-export const pageTitle = (path: string): string =>
-  ROUTE_LABELS[path] ? `${ROUTE_LABELS[path]} | Finances` : "Finances";
+export const pageTitle = (path: string): string => {
+  const room = roomOf(path);
+  const page = room?.pages.find((p) => p.path === path);
+  if (!room || !page) return "Finances";
+  return room.pages[0] === page
+    ? `${room.label} | Finances`
+    : `${page.label} | ${room.label} | Finances`;
+};
 
 export const parseHash = (hash: string): { path: string; params: URLSearchParams } => {
   const [path = "", query = ""] = hash.replace(/^#/, "").split("?");
@@ -26,7 +78,7 @@ export const parseHash = (hash: string): { path: string; params: URLSearchParams
 };
 
 export const buildHash = (path: string, params: URLSearchParams): string => {
-  const query = params.toString();
+  const query = params.toString().replaceAll("%3A", ":");
   return `#${path}${query ? `?${query}` : ""}`;
 };
 
@@ -68,4 +120,4 @@ export const paramsToQuery = (p: URLSearchParams): TransactionQuery => {
 };
 
 export const transactionHref = (id: string): string =>
-  `#/transactions?tx=${encodeURIComponent(id)}`;
+  `#/spending/transactions?tx=${encodeURIComponent(id)}`;

@@ -1,10 +1,4 @@
-import { formatDollars, type IsoDate, type IsoMonth, monthEnd, monthOf } from "@finances/core";
-
-export const heroDay = (today: IsoDate, month: IsoMonth): IsoDate => {
-  if (monthOf(today) > month) return monthEnd(month);
-  if (monthOf(today) < month) return `${month}-01`;
-  return today;
-};
+import { formatDollars, type IsoDate } from "@finances/core";
 
 export const heroChip = (
   deltaCents: number,

@@ -19,7 +19,7 @@ const blank = (): Goal => ({
 export const Goals = () => {
   const { snapshot, editSnapshot, refresh } = useData();
   const [editing, setEditing] = useState<Goal | null>(null);
-  const [error, run] = useAction();
+  const [error, run] = useAction({ exclusive: true });
   const creating = editing !== null && !snapshot.goals.some((g) => g.id === editing.id);
 
   const save = async (goal: Goal) => {

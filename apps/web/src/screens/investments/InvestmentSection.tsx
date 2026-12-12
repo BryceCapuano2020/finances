@@ -1,6 +1,6 @@
 import { formatDollars } from "@finances/core";
 import { useState } from "react";
-import { HoverChart } from "../../components/HoverChart.tsx";
+import { TimeSeriesChart } from "../../charts/TimeSeriesChart.tsx";
 import { Segmented, Stat } from "../../components/ui.tsx";
 import { useInvestments } from "../../hooks/useInvestments.ts";
 import { signed } from "../../lib/format.ts";
@@ -62,7 +62,7 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
       </div>
       {history ? (
         <>
-          <HoverChart
+          <TimeSeriesChart
             series={portfolio}
             reference={benchmark}
             referenceLabel="SPY"

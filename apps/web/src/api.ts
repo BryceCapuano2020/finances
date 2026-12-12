@@ -7,13 +7,34 @@ export class ApiError extends Error {
   }
 }
 
+export const REQUEST_TIMEOUT_MS = 20_000;
+
+const send = async (method: string, path: string, body?: unknown) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const res = await fetch(path, {
+      method,
+      headers: body ? { "content-type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : null,
+      signal: controller.signal,
+    });
+    return { res, text: await res.text() };
+  } catch (e) {
+    if (controller.signal.aborted) throw new ApiError(408, "The request timed out");
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+const expired = () => new ApiError(401, "Access expired");
+
 const request = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
-  const res = await fetch(path, {
-    method,
-    headers: body ? { "content-type": "application/json" } : {},
-    body: body ? JSON.stringify(body) : null,
-  });
-  const text = await res.text();
+  const { res, text } = await send(method, path, body);
+  if (res.status === 403 || res.headers.get("content-type")?.includes("text/html")) {
+    throw expired();
+  }
   if (!res.ok) {
     const message = (() => {
       try {
