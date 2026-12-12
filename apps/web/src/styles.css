@@ -2106,8 +2106,8 @@ h1:focus {
 .breakdown .amount {
   text-align: right;
 }
-.breakdown .more,
-.day-list .more {
+.breakdown .more:not(#hit),
+.day-list .more:not(#hit) {
   display: inline-flex;
   align-items: center;
   justify-content: flex-start;
