@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { tx } from "../insights/testkit.ts";
-import { comparePace } from "./compare-pace.ts";
+import { compareAvailability, comparePace } from "./compare-pace.ts";
 import { ledger, spend } from "./fixtures.ts";
 
 const s = (transactions: ReturnType<typeof spend>[]) => ledger({ transactions });
@@ -152,5 +152,43 @@ describe("shared rules", () => {
       { ...spend("r", "2026-12-08", 0), amountCents: 300 },
     ]);
     expect(comparePace(refunded, "2026-12-09", "week").current).toEqual([0, 700, 700, 700]);
+  });
+});
+
+describe("referenceComplete", () => {
+  const history = [
+    spend("a", "2026-01-15", 1000),
+    spend("b", "2026-10-20", 1000),
+    spend("c", "2026-11-05", 1000),
+    spend("d", "2026-12-08", 1000),
+  ];
+  const snapshot = s(history);
+
+  it("needs the whole reference period inside the data", () => {
+    expect(comparePace(snapshot, "2026-12-09", "week").referenceComplete).toBe(true);
+    expect(comparePace(snapshot, "2026-12-09", "month").referenceComplete).toBe(true);
+    expect(comparePace(snapshot, "2026-12-09", "monthLastYear").referenceComplete).toBe(false);
+    expect(comparePace(snapshot, "2026-12-09", "year").referenceComplete).toBe(false);
+  });
+
+  it("treats a week that starts before the first month as incomplete", () => {
+    const young = s([spend("p", "2026-12-01", 1000), spend("q", "2026-12-09", 700)]);
+    expect(comparePace(young, "2026-12-09", "week").referenceComplete).toBe(false);
+  });
+
+  it("needs one complete month for usual", () => {
+    const first = s([spend("p", "2026-12-01", 1000)]);
+    expect(comparePace(first, "2026-12-09", "usual").referenceComplete).toBe(false);
+    expect(comparePace(snapshot, "2026-12-09", "usual").referenceComplete).toBe(true);
+  });
+
+  it("reports every mode at once", () => {
+    expect(compareAvailability(snapshot, "2026-12-09")).toEqual({
+      usual: true,
+      week: true,
+      month: true,
+      monthLastYear: false,
+      year: false,
+    });
   });
 });

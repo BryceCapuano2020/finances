@@ -18,6 +18,7 @@ const comparison = (current: number[], reference: number[]): PaceComparison => (
   deltaCents: 0,
   xLabels: "dayOfMonth",
   referenceLabel: { kind: "usual", period: null },
+  referenceComplete: true,
 });
 
 describe("parseCompare", () => {
@@ -27,6 +28,12 @@ describe("parseCompare", () => {
     expect(parseCompare("nope", "monthLastYear")).toBe("monthLastYear");
     expect(parseCompare(null, null)).toBe("usual");
     expect(parseCompare("bad", "bad")).toBe("usual");
+  });
+  it("skips modes whose reference is incomplete", () => {
+    const available = { week: false, year: true };
+    expect(parseCompare("week", "year", available)).toBe("year");
+    expect(parseCompare("week", "week", available)).toBe("usual");
+    expect(parseCompare("month", null, available)).toBe("month");
   });
   it("lists the five modes with usual first", () => {
     expect(COMPARE_OPTIONS.map((o) => o.value)).toEqual([

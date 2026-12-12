@@ -10,9 +10,11 @@ const readStored = (): string | null => {
   }
 };
 
-export const useCompareMode = (): [CompareMode, (mode: CompareMode) => void] => {
+export const useCompareMode = (
+  available: Partial<Record<CompareMode, boolean>>,
+): [CompareMode, (mode: CompareMode) => void] => {
   const { params } = useLocation();
-  const mode = parseCompare(params.get("cmp"), readStored());
+  const mode = parseCompare(params.get("cmp"), readStored(), available);
   const choose = (next: CompareMode) => {
     try {
       window.localStorage.setItem(COMPARE_STORAGE_KEY, next);

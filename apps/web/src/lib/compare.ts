@@ -15,9 +15,19 @@ const MODES = new Set<string>(COMPARE_OPTIONS.map((o) => o.value));
 
 export const COMPARE_STORAGE_KEY = "finances:compare";
 
-export const parseCompare = (param: string | null, stored: string | null): CompareMode => {
-  if (param && MODES.has(param)) return param as CompareMode;
-  if (stored && MODES.has(stored)) return stored as CompareMode;
+const usable = (
+  value: string | null,
+  available: Partial<Record<CompareMode, boolean>>,
+): value is CompareMode =>
+  value !== null && MODES.has(value) && available[value as CompareMode] !== false;
+
+export const parseCompare = (
+  param: string | null,
+  stored: string | null,
+  available: Partial<Record<CompareMode, boolean>> = {},
+): CompareMode => {
+  if (usable(param, available)) return param;
+  if (usable(stored, available)) return stored;
   return "usual";
 };
 

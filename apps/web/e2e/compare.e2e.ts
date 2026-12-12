@@ -16,12 +16,6 @@ const MODES = [
     stat: /^Dec 2029 by Dec/,
     axis: /Dec \d+/,
   },
-  {
-    value: "year",
-    option: "Year vs last year",
-    stat: /^2029 by Dec$/,
-    axis: /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)$/,
-  },
 ] as const;
 
 const hero = (page: Page) => page.locator('section[aria-label="Spending pace"]');
@@ -56,6 +50,17 @@ for (const width of [1440, 375]) {
       });
     }
 
+    test("modes without a complete reference are disabled and fall back to usual", async ({
+      page,
+    }) => {
+      await page.goto("/?demo#/?cmp=year");
+      await hero(page).locator(".hero-number").waitFor();
+      await expect(hero(page).locator(".compare-chip")).toContainText("vs usual");
+      await hero(page).locator(".compare .menu-trigger").click();
+      await expect(page.getByRole("button", { name: "Year vs last year" })).toBeDisabled();
+      await expect(page.getByRole("button", { name: "Month vs last month" })).toBeEnabled();
+    });
+
     test("the choice survives a reload and the month stepper", async ({ page }) => {
       await openDemo(page, "/");
       await choose(page, "Month vs last month");
@@ -70,3 +75,12 @@ for (const width of [1440, 375]) {
     });
   });
 }
+
+test("week mode hides the month figures and keeps the reference stat", async ({ page }) => {
+  await openDemo(page, "/");
+  await choose(page, "Week vs last week");
+  await expect(hero(page)).not.toContainText("Flex left");
+  await expect(hero(page)).not.toContainText("Days left");
+  await expect(hero(page)).not.toContainText("Projected");
+  await expect(hero(page).locator(".hero-fig .label").first()).toHaveText(/^Last week by/);
+});

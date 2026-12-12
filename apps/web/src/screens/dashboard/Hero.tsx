@@ -1,4 +1,11 @@
-import { budgetRows, comparePace, formatDollars, heroFigures, monthOf } from "@finances/core";
+import {
+  budgetRows,
+  compareAvailability,
+  comparePace,
+  formatDollars,
+  heroFigures,
+  monthOf,
+} from "@finances/core";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { Chip } from "../../components/Chip.tsx";
 import { HoverChart } from "../../components/HoverChart.tsx";
@@ -38,7 +45,8 @@ export const Hero = () => {
   const month = params.get("m") ?? monthOf(today);
   const day = heroDay(today, month);
   const figures = heroFigures(snapshot, month, today);
-  const [mode, setMode] = useCompareMode();
+  const available = compareAvailability(snapshot, day);
+  const [mode, setMode] = useCompareMode(available);
   const cmp = comparePace(snapshot, day, mode);
   const { current, reference } = compareDates(mode, day, cmp);
   const name = referenceName(mode, cmp.referenceLabel);
@@ -74,7 +82,7 @@ export const Hero = () => {
           <Select
             label="Compare"
             value={mode}
-            options={COMPARE_OPTIONS}
+            options={COMPARE_OPTIONS.map((o) => ({ ...o, disabled: !available[o.value] }))}
             onChange={(v) => setMode(v as typeof mode)}
             className="compare"
             triggerContent={
@@ -93,8 +101,10 @@ export const Hero = () => {
                 value={formatDollars(cmp.referenceToDateCents)}
               />
             ) : null}
-            <Figure label="Flex left" value={formatDollars(figures.flexLeftCents)} />
-            <Figure label="Days left" value={String(figures.daysLeft)} />
+            {monthly ? (
+              <Figure label="Flex left" value={formatDollars(figures.flexLeftCents)} />
+            ) : null}
+            {monthly ? <Figure label="Days left" value={String(figures.daysLeft)} /> : null}
             {hasReference && monthly && projectedVisible(day) ? (
               <Figure
                 label="Projected"

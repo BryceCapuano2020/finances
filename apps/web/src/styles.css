@@ -2234,3 +2234,8 @@ h1:focus {
 .compare .menu-popover {
   min-width: 260px;
 }
+.menu-option:disabled {
+  color: var(--text-3);
+  cursor: default;
+  background: none;
+}

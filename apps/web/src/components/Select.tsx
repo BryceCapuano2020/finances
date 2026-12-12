@@ -4,6 +4,7 @@ export interface SelectOption {
   value: string;
   label: string;
   hint?: string;
+  disabled?: boolean;
 }
 
 export const Select = ({
@@ -56,7 +57,9 @@ export const Select = ({
       close(true);
       return;
     }
-    const buttons = [...(root.current?.querySelectorAll<HTMLElement>(".menu-option") ?? [])];
+    const buttons = [
+      ...(root.current?.querySelectorAll<HTMLElement>(".menu-option:not(:disabled)") ?? []),
+    ];
     const at = buttons.indexOf(document.activeElement as HTMLElement);
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -103,6 +106,7 @@ export const Select = ({
               type="button"
               className="menu-option"
               aria-pressed={o.value === value}
+              disabled={o.disabled ?? false}
               onClick={() => {
                 onChange(o.value);
                 close(true);

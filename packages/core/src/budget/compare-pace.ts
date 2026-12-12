@@ -1,7 +1,13 @@
 import { addDays, addMonths, monthEnd, monthOf } from "../dates.ts";
 import type { Cents, IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import { spendingPace } from "./pace.ts";
-import { countedIn, expenseTransactions, flexOnly } from "./spend.ts";
+import {
+  completeMonthsBefore,
+  countedIn,
+  expenseTransactions,
+  firstMonth,
+  flexOnly,
+} from "./spend.ts";
 
 export type CompareMode = "week" | "month" | "monthLastYear" | "usual" | "year";
 
@@ -19,6 +25,7 @@ export interface PaceComparison {
   deltaCents: Cents;
   xLabels: "weekday" | "dayOfMonth" | "month";
   referenceLabel: ReferenceLabel;
+  referenceComplete: boolean;
 }
 
 const WEEK_DAYS = 7;
@@ -71,11 +78,17 @@ const spendLookup = (snapshot: Snapshot, months: IsoMonth[]): ((date: IsoDate) =
 const spendLookupFor = (snapshot: Snapshot, dates: IsoDate[]) =>
   spendLookup(snapshot, dates.map(monthOf));
 
+const coversFrom = (snapshot: Snapshot, start: IsoDate): boolean => {
+  const first = firstMonth(snapshot);
+  return first !== null && start >= `${first}-01`;
+};
+
 const finish = (
   current: Cents[],
   reference: Cents[],
   xLabels: PaceComparison["xLabels"],
   referenceLabel: ReferenceLabel,
+  referenceComplete: boolean,
 ): PaceComparison => {
   const spentCents = current.at(-1) ?? 0;
   const referenceToDateCents = reference[current.length - 1] ?? 0;
@@ -88,6 +101,7 @@ const finish = (
     deltaCents: spentCents - referenceToDateCents,
     xLabels,
     referenceLabel,
+    referenceComplete,
   };
 };
 
@@ -102,6 +116,7 @@ const weekly = (snapshot: Snapshot, today: IsoDate): PaceComparison => {
     curveOf(daysFrom(previous, WEEK_DAYS).map(spend)),
     "weekday",
     { kind: "week", period: previous },
+    coversFrom(snapshot, previous),
   );
 };
 
@@ -114,12 +129,24 @@ const monthly = (snapshot: Snapshot, today: IsoDate, referenceMonth: IsoMonth): 
       .map(spend),
   );
   const reference = padTo(curveOf(monthDays(referenceMonth).map(spend)), monthLength(month) + 1);
-  return finish(current, reference, "dayOfMonth", { kind: "month", period: referenceMonth });
+  return finish(
+    current,
+    reference,
+    "dayOfMonth",
+    { kind: "month", period: referenceMonth },
+    coversFrom(snapshot, `${referenceMonth}-01`),
+  );
 };
 
 const usual = (snapshot: Snapshot, today: IsoDate): PaceComparison => {
   const pace = spendingPace(snapshot, today);
-  return finish(pace.current, pace.average, "dayOfMonth", { kind: "usual", period: null });
+  return finish(
+    pace.current,
+    pace.average,
+    "dayOfMonth",
+    { kind: "usual", period: null },
+    completeMonthsBefore(snapshot, monthOf(today), 1).length > 0,
+  );
 };
 
 const yearly = (snapshot: Snapshot, today: IsoDate): PaceComparison => {
@@ -127,10 +154,13 @@ const yearly = (snapshot: Snapshot, today: IsoDate): PaceComparison => {
   const spend = spendLookup(snapshot, [...monthsOfYear(year), ...monthsOfYear(year - 1)]);
   const total = (month: IsoMonth): Cents => monthDays(month).reduce((sum, d) => sum + spend(d), 0);
   const elapsed = monthsOfYear(year).filter((m) => m <= monthOf(today));
-  return finish(curveOf(elapsed.map(total)), curveOf(monthsOfYear(year - 1).map(total)), "month", {
-    kind: "year",
-    period: String(year - 1),
-  });
+  return finish(
+    curveOf(elapsed.map(total)),
+    curveOf(monthsOfYear(year - 1).map(total)),
+    "month",
+    { kind: "year", period: String(year - 1) },
+    coversFrom(snapshot, `${year - 1}-01-01`),
+  );
 };
 
 export const comparePace = (
@@ -144,3 +174,13 @@ export const comparePace = (
   if (mode === "usual") return usual(snapshot, today);
   return yearly(snapshot, today);
 };
+
+export const MODES: CompareMode[] = ["usual", "week", "month", "monthLastYear", "year"];
+
+export const compareAvailability = (
+  snapshot: Snapshot,
+  today: IsoDate,
+): Record<CompareMode, boolean> =>
+  Object.fromEntries(
+    MODES.map((mode) => [mode, comparePace(snapshot, today, mode).referenceComplete]),
+  ) as Record<CompareMode, boolean>;
