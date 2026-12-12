@@ -1,7 +1,6 @@
 import {
   type Account,
   type LedgerWriter,
-  type RecurringStream,
   type Source,
   type Transaction,
   todayIso,
@@ -15,12 +14,10 @@ import { tryLock, unlock } from "./locks.ts";
 import {
   mapAccounts,
   mapHoldings,
-  mapRecurring,
   mapTransaction,
   type PlaidAccount,
   type PlaidHolding,
   type PlaidSecurity,
-  type PlaidStream,
   type PlaidTransaction,
   pendingMoves,
 } from "./map.ts";
@@ -114,6 +111,14 @@ const syncTransactionsWithRetry = async (
   }
 };
 
+const loadProducts = async (api: PlaidApi, items: PlaidItems, item: PlaidItem) => {
+  const { item: info } = await api<{ item: { products: string[] } }>("/item/get", {
+    access_token: item.accessToken,
+  });
+  await items.setProducts(item.itemId, info.products);
+  return info.products;
+};
+
 export const syncPlaid = async (
   api: PlaidApi,
   db: D1Database,
@@ -121,10 +126,8 @@ export const syncPlaid = async (
   writer: LedgerWriter,
   now: Date,
 ) => {
-  const counts = { accounts: 0, transactions: 0, removed: 0, recurring: 0, holdings: 0, flows: 0 };
-  const streams: RecurringStream[] = [];
+  const counts = { accounts: 0, transactions: 0, removed: 0, holdings: 0, flows: 0 };
   const failures: string[] = [];
-  const recurringSkipped: string[] = [];
   const holdingsSkipped: string[] = [];
   const flowsSkipped: string[] = [];
   const stamp = now.toISOString();
@@ -140,22 +143,17 @@ export const syncPlaid = async (
         mapped.map((a) => a.id),
       );
 
-      const synced = await syncTransactionsWithRetry(api, db, writer, item);
-      await items.saveCursor(item.itemId, synced.cursor, stamp);
-      counts.transactions += synced.counts.transactions;
-      counts.removed += synced.counts.removed;
+      const products = item.products ?? (await loadProducts(api, items, item));
+      if (products.includes("transactions")) {
+        const synced = await syncTransactionsWithRetry(api, db, writer, item);
+        await items.saveCursor(item.itemId, synced.cursor, stamp);
+        counts.transactions += synced.counts.transactions;
+        counts.removed += synced.counts.removed;
+      }
 
-      const recurring = await optional(
-        api<{ inflow_streams: PlaidStream[]; outflow_streams: PlaidStream[] }>(
-          "/transactions/recurring/get",
-          body,
-        ),
-        recurringSkipped,
-      );
-      if (recurring)
-        streams.push(...mapRecurring([...recurring.inflow_streams, ...recurring.outflow_streams]));
-
-      const investments = mapped.filter((a) => a.type === "investment");
+      const investments = products.includes("investments")
+        ? mapped.filter((a) => a.type === "investment")
+        : [];
       const held =
         investments.length > 0
           ? await optional(
@@ -196,13 +194,9 @@ export const syncPlaid = async (
   }
 
   const complete = failures.length === 0;
-  if (complete && recurringSkipped.length === 0) {
-    await writer.replaceRecurring("plaid", streams);
-    counts.recurring = streams.length;
-  }
+  if (complete) await writer.replaceRecurring("plaid", []);
   const notes = [
     ...failures,
-    ...recurringSkipped.map((code) => `recurring skipped: ${code}`),
     ...holdingsSkipped.map((code) => `holdings skipped: ${code}`),
     ...flowsSkipped.map((code) => `flows skipped: ${code}`),
   ];
@@ -211,7 +205,6 @@ export const syncPlaid = async (
     ok: complete,
     counts: {
       ...counts,
-      recurringSkipped: recurringSkipped.length,
       holdingsSkipped: holdingsSkipped.length,
       flowsSkipped: flowsSkipped.length,
     },

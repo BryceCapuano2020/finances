@@ -44,9 +44,7 @@ it("syncs accounts, pages transactions, removes and saves the cursor", async () 
       accounts: 6,
       transactions: 3,
       removed: 2,
-      recurring: 2,
       holdings: 2,
-      recurringSkipped: 0,
       holdingsSkipped: 0,
       flows: 2,
       flowsSkipped: 0,
@@ -80,22 +78,18 @@ it("removes transactions Plaid reports as removed", async () => {
   expect(seen).toEqual([["plaid:tx1"]]);
 });
 
-it("treats any holdings or recurring error as non-fatal and reports the code", async () => {
+it("treats any holdings error as non-fatal and reports the code", async () => {
   const { items, ledger, source } = await setup({
     "/investments/holdings/get": plaidError("SOME_NEW_CODE"),
-    "/transactions/recurring/get": plaidError("PRODUCT_NOT_READY"),
   });
   const result = await source.sync(ledger, "2030-10-01");
   expect(result.ok).toBe(true);
   expect(result.counts).toMatchObject({
     transactions: 3,
     holdings: 0,
-    recurring: 0,
     holdingsSkipped: 1,
-    recurringSkipped: 1,
   });
   expect(result.error).toContain("holdings skipped: SOME_NEW_CODE");
-  expect(result.error).toContain("recurring skipped: PRODUCT_NOT_READY");
   expect((await items.list())[0]?.error).toBeNull();
 });
 
@@ -111,7 +105,7 @@ it("retries when transactions mutate during pagination", async () => {
   expect(calls).toBe(2);
 });
 
-it("records an item error and leaves recurring and net worth alone", async () => {
+it("records an item error", async () => {
   const { items, ledger, source } = await setup({
     "/accounts/get": plaidError("ITEM_LOGIN_REQUIRED"),
   });
@@ -230,4 +224,41 @@ it("stores investment cash flows and skips the product quietly when it fails", a
   const result = await failing.source.sync(failing.ledger, "2030-10-01");
   expect(result).toMatchObject({ ok: true, counts: { flows: 0, flowsSkipped: 1 } });
   expect(result.error).toContain("flows skipped: PRODUCT_NOT_READY");
+});
+
+const paths = (fake: { seen: { path: string }[] }) => fake.seen.map((s) => s.path);
+
+it("never calls recurring, balance or refresh endpoints", async () => {
+  const { fake, ledger, source } = await setup();
+  await source.sync(ledger, "2030-10-01");
+  expect(paths(fake).filter((p) => /recurring|balance|refresh/.test(p))).toEqual([]);
+});
+
+it("calls only transactions endpoints on a banking item", async () => {
+  const { fake, items, ledger, source } = await setup();
+  await items.setProducts("item-1", ["transactions"]);
+  await source.sync(ledger, "2030-10-01");
+  const called = new Set(paths(fake));
+  expect(called.has("/transactions/sync")).toBe(true);
+  expect(called.has("/item/get")).toBe(false);
+  expect(called.has("/investments/holdings/get")).toBe(false);
+  expect(called.has("/investments/transactions/get")).toBe(false);
+});
+
+it("calls only investment endpoints on an investment item", async () => {
+  const { fake, items, ledger, source } = await setup();
+  await items.setProducts("item-1", ["investments"]);
+  await source.sync(ledger, "2030-10-01");
+  const called = new Set(paths(fake));
+  expect(called.has("/transactions/sync")).toBe(false);
+  expect(called.has("/investments/holdings/get")).toBe(true);
+  expect(called.has("/investments/transactions/get")).toBe(true);
+});
+
+it("reads the products from /item/get once and stores them", async () => {
+  const { fake, items, ledger, source } = await setup();
+  await source.sync(ledger, "2030-10-01");
+  await source.sync(ledger, "2030-10-01");
+  expect(paths(fake).filter((p) => p === "/item/get")).toHaveLength(1);
+  expect((await items.withTokens())[0]?.products).toEqual(["transactions", "investments"]);
 });

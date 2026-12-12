@@ -1,10 +1,8 @@
 import type {
   Account,
   AccountType,
-  Cadence,
   CategoryConfidence,
   Holding,
-  RecurringStream,
   Transaction,
 } from "@finances/core";
 
@@ -33,19 +31,6 @@ export interface PlaidTransaction {
     detailed: string;
     confidence_level?: string | null;
   } | null;
-}
-
-export interface PlaidStream {
-  stream_id: string;
-  account_id: string;
-  description: string;
-  merchant_name?: string | null;
-  frequency: string;
-  average_amount: { amount: number };
-  last_date?: string | null;
-  predicted_next_date?: string | null;
-  is_active?: boolean;
-  status?: string;
 }
 
 export interface PlaidHolding {
@@ -120,32 +105,6 @@ export const mapTransaction = (t: PlaidTransaction): Transaction => {
     reviewed: false,
   };
 };
-
-const cadences: Record<string, Cadence> = {
-  WEEKLY: "weekly",
-  BIWEEKLY: "biweekly",
-  SEMI_MONTHLY: "semimonthly",
-  MONTHLY: "monthly",
-  ANNUALLY: "annual",
-};
-
-export const mapRecurring = (streams: PlaidStream[]): RecurringStream[] =>
-  streams.flatMap((s) => {
-    const cadence = cadences[s.frequency];
-    if (!cadence || s.is_active === false || s.status === "TOMBSTONED") return [];
-    return [
-      {
-        id: prefixed(s.stream_id),
-        merchant: s.merchant_name ?? s.description,
-        cadence,
-        amountCents: negate(toCents(s.average_amount.amount)),
-        accountId: prefixed(s.account_id),
-        categoryId: null,
-        lastDate: s.last_date ?? null,
-        nextDate: s.predicted_next_date ?? null,
-      },
-    ];
-  });
 
 const addCost = (a: number | null, b: number | null) => (a === null || b === null ? null : a + b);
 
