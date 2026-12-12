@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.2.0](https://github.com/BryceCapuano2020/finances/compare/finances-v0.1.0...finances-v0.2.0) (2026-12-12)
+
+
+### Features
+
+* **api:** carry-forward net worth and ledger fixes from review ([#46](https://github.com/BryceCapuano2020/finances/issues/46)) ([a3d4cb5](https://github.com/BryceCapuano2020/finances/commit/a3d4cb5410ee5d1df33184e1d366eb627cf39f8b))
+* **api:** compute transfer pairs and payback suggestions on every sync ([#62](https://github.com/BryceCapuano2020/finances/issues/62)) ([c632eb3](https://github.com/BryceCapuano2020/finances/commit/c632eb378bd9f7364b9d3b935a0d3ac7b11ac9df))
+* **api:** investment flows from Plaid and SPY prices from Tiingo ([#65](https://github.com/BryceCapuano2020/finances/issues/65)) ([1ffc4b2](https://github.com/BryceCapuano2020/finances/commit/1ffc4b26304773a2b6308ba66d4e578658beb665))
+* **api:** investment performance route ([#66](https://github.com/BryceCapuano2020/finances/issues/66)) ([b1851d1](https://github.com/BryceCapuano2020/finances/commit/b1851d11a4263e727a7e320a9a3289b950e0770b))
+* **api:** net worth from core with optional backfill ([#53](https://github.com/BryceCapuano2020/finances/issues/53)) ([629bafa](https://github.com/BryceCapuano2020/finances/commit/629bafad84e1e1751fc41c7b37b57a9131f181ae))
+* **api:** Plaid merchant logos, counterparties and category confidence ([#57](https://github.com/BryceCapuano2020/finances/issues/57)) ([02fe0fe](https://github.com/BryceCapuano2020/finances/commit/02fe0fe2b7b596e0218371e881f3bf83ff015f99))
+* **api:** run the price sync next to the bank sync, each isolated ([#67](https://github.com/BryceCapuano2020/finances/issues/67)) ([0f95455](https://github.com/BryceCapuano2020/finances/commit/0f95455e4ec46a6630eebfe854dd40107388564b))
+* **api:** storage and APIs for transfers, paybacks, tags, search and budget settings ([#60](https://github.com/BryceCapuano2020/finances/issues/60)) ([6c03bb0](https://github.com/BryceCapuano2020/finances/commit/6c03bb01c8c13f6571b3716a2a0fd5bead8d24aa))
+* **core:** budget normals, pace, savings target, sinking funds and auto-budget ([#59](https://github.com/BryceCapuano2020/finances/issues/59)) ([2df3773](https://github.com/BryceCapuano2020/finances/commit/2df3773e1aaf77e3a48edf1822a51dd5df3c314e))
+* **core:** daily-driver domain types and decisions ([#56](https://github.com/BryceCapuano2020/finances/issues/56)) ([4f5152f](https://github.com/BryceCapuano2020/finances/commit/4f5152f2809b59d3f087fb3f010ab5170f199b75))
+* **core:** investment flow and price types ([#63](https://github.com/BryceCapuano2020/finances/issues/63)) ([2bd2090](https://github.com/BryceCapuano2020/finances/commit/2bd2090decb2af2c881728f61dde5e02a8041253))
+* **core:** net worth series with optional backfill ([#52](https://github.com/BryceCapuano2020/finances/issues/52)) ([61e3919](https://github.com/BryceCapuano2020/finances/commit/61e39199359bdc7b8b86b388c4c73aa3c206967d))
+* **core:** time-weighted return and SPY benchmark ([#64](https://github.com/BryceCapuano2020/finances/issues/64)) ([7f0c7cb](https://github.com/BryceCapuano2020/finances/commit/7f0c7cbfc10e5b9ce3aac08e6f631e4f53b56afe))
+* **core:** transfer pairing, payback suggestions and net cash flow ([#58](https://github.com/BryceCapuano2020/finances/issues/58)) ([0b39d5f](https://github.com/BryceCapuano2020/finances/commit/0b39d5f0de37b50070d8d2540b41f3afb89b0f5c))
+* per-account balance history contract and time-zone aware today ([#41](https://github.com/BryceCapuano2020/finances/issues/41)) ([cdc5d8a](https://github.com/BryceCapuano2020/finances/commit/cdc5d8a0d5bd4ecb98a237ac11c3446b123c6ef2))
+* **web:** dashboard v2 and budget v2 ([#68](https://github.com/BryceCapuano2020/finances/issues/68)) ([95c6eab](https://github.com/BryceCapuano2020/finances/commit/95c6eab727d29c79df700bed9997fd48bbebc7a1))
+* **web:** include accounts before they connected toggle ([#55](https://github.com/BryceCapuano2020/finances/issues/55)) ([5f661fe](https://github.com/BryceCapuano2020/finances/commit/5f661fe403ecee22c16b3c356187698e432da0b5))
+* **web:** light editorial redesign ([#50](https://github.com/BryceCapuano2020/finances/issues/50)) ([1d1f2dd](https://github.com/BryceCapuano2020/finances/commit/1d1f2dd38a4f70181380032093807b5cc51f80cc))
+* **web:** net worth chart, transactions, review flow and fixes ([#47](https://github.com/BryceCapuano2020/finances/issues/47)) ([a67077e](https://github.com/BryceCapuano2020/finances/commit/a67077e6fba2a21d130caf0b780c7d2aed82a044))
+* **web:** review inbox, logos, tags, search and paybacks ([#61](https://github.com/BryceCapuano2020/finances/issues/61)) ([f570092](https://github.com/BryceCapuano2020/finances/commit/f570092277f31f64e2b3e027cb7f103adc6b426a))
+
+
+### Bug Fixes
+
+* **api:** no net worth points before history starts ([#48](https://github.com/BryceCapuano2020/finances/issues/48)) ([f32d1d9](https://github.com/BryceCapuano2020/finances/commit/f32d1d977207359fa29073fe1ac8415c102f28cf))
+* **api:** Plaid review fixes ([#45](https://github.com/BryceCapuano2020/finances/issues/45)) ([2fce0b3](https://github.com/BryceCapuano2020/finances/commit/2fce0b37addcde70f90c37c57fd38cc4af5da7da))
+* **core:** categorize and detector fixes from review ([#44](https://github.com/BryceCapuano2020/finances/issues/44)) ([545d21e](https://github.com/BryceCapuano2020/finances/commit/545d21eea18a664e708dc818b2cee0402d09d10b))
+* keep the release bot's manifest out of lint ([#70](https://github.com/BryceCapuano2020/finances/issues/70)) ([4f4fb24](https://github.com/BryceCapuano2020/finances/commit/4f4fb2440bc194cbb2ee22477f318dd68eb7090b))
+* security fixes from the review ([#42](https://github.com/BryceCapuano2020/finances/issues/42)) ([efaa4a5](https://github.com/BryceCapuano2020/finances/commit/efaa4a55114e79fafe5319fe18fbafe17719eb97))
+* **web:** cash flow totals net refunds ([#54](https://github.com/BryceCapuano2020/finances/issues/54)) ([36098a2](https://github.com/BryceCapuano2020/finances/commit/36098a233874b30805dcfc2c2adcf11a43d8720e))
+* **web:** no return or chart from a single investment balance ([#69](https://github.com/BryceCapuano2020/finances/issues/69)) ([8e1e19e](https://github.com/BryceCapuano2020/finances/commit/8e1e19e9c1a4090eebdffad143bdd2a92dddaaff))
+
 ## 0.1.0 (2026-12-11)
 
 
