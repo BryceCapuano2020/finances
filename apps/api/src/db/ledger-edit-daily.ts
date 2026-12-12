@@ -8,6 +8,8 @@ import type {
 } from "@finances/core";
 import {
   type BudgetLineRow,
+  type BudgetSettingsInput,
+  type BudgetSettingsRow,
   flag,
   type PaybackLinkRow,
   type SavedFilterRow,
@@ -15,6 +17,7 @@ import {
   type TagRow,
   type TransferPairRow,
   toBudgetLine,
+  toBudgetSettings,
   toPaybackLink,
   toSavedFilter,
   toTag,
@@ -48,7 +51,7 @@ export interface LedgerDailyEdits {
     patch: Partial<Omit<SavedFilter, "id">>,
   ): Promise<SavedFilter | null>;
   deleteSavedFilter(id: string): Promise<boolean>;
-  saveBudgetSettings(settings: StoredBudgetSettings): Promise<StoredBudgetSettings>;
+  saveBudgetSettings(settings: BudgetSettingsInput): Promise<StoredBudgetSettings>;
   copyPreviousBudget(month: IsoMonth): Promise<BudgetLine[]>;
 }
 
@@ -200,13 +203,14 @@ export const ledgerDailyEdits = (
          ON CONFLICT(id) DO UPDATE SET savings_target_cents = excluded.savings_target_cents,
            capped_category_ids_json = excluded.capped_category_ids_json,
            sinking_funds_json = excluded.sinking_funds_json,
-           buffer_target_cents = excluded.buffer_target_cents`,
+           buffer_target_cents = CASE WHEN ? THEN excluded.buffer_target_cents ELSE buffer_target_cents END`,
         settings.savingsTargetCents,
         JSON.stringify(settings.cappedCategoryIds),
         JSON.stringify(settings.sinkingFunds),
         settings.bufferTargetCents ?? null,
+        flag(settings.bufferTargetCents !== undefined),
       );
-      return settings;
+      return toBudgetSettings(await first<BudgetSettingsRow>("SELECT * FROM budget_settings"));
     },
 
     async copyPreviousBudget(month) {

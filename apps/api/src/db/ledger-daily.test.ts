@@ -244,15 +244,29 @@ describe("budget settings", () => {
 describe("buffer target", () => {
   const base = { savingsTargetCents: 0, cappedCategoryIds: [], sinkingFunds: [] };
 
-  it("is absent until set, loads into the snapshot and clears when omitted", async () => {
+  it("is absent until set and loads into the snapshot", async () => {
     const ledger = await setup();
     expect(await snapshot(ledger)).not.toHaveProperty("bufferTargetCents");
-    await ledger.saveBudgetSettings({ ...base, bufferTargetCents: 500_000 });
+    const saved = await ledger.saveBudgetSettings({ ...base, bufferTargetCents: 500_000 });
+    expect(saved).toEqual({ ...base, bufferTargetCents: 500_000 });
     const loaded = await snapshot(ledger);
     expect(loaded.bufferTargetCents).toBe(500_000);
     expect(loaded.budgetSettings).toEqual(base);
     expect(await ledger.budgetSettings()).toEqual({ ...base, bufferTargetCents: 500_000 });
-    await ledger.saveBudgetSettings(base);
+  });
+
+  it("keeps the buffer when a save omits it", async () => {
+    const ledger = await setup();
+    await ledger.saveBudgetSettings({ ...base, bufferTargetCents: 500_000 });
+    const saved = await ledger.saveBudgetSettings({ ...base, savingsTargetCents: 1_000 });
+    expect(saved).toEqual({ ...base, savingsTargetCents: 1_000, bufferTargetCents: 500_000 });
+    expect((await snapshot(ledger)).bufferTargetCents).toBe(500_000);
+  });
+
+  it("clears the buffer on an explicit null", async () => {
+    const ledger = await setup();
+    await ledger.saveBudgetSettings({ ...base, bufferTargetCents: 500_000 });
+    expect(await ledger.saveBudgetSettings({ ...base, bufferTargetCents: null })).toEqual(base);
     expect(await snapshot(ledger)).not.toHaveProperty("bufferTargetCents");
   });
 });
