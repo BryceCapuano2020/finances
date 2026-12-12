@@ -2105,6 +2105,34 @@ h1:focus {
 .breakdown .amount {
   text-align: right;
 }
+.breakdown .more,
+.day-list .more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.breakdown .more svg,
+.day-list .more svg {
+  transition: transform 0.15s;
+}
+.breakdown .more[aria-expanded="true"] svg,
+.day-list .more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.breakdown .inside {
+  grid-column: 1 / -1;
+  gap: 0;
+}
+.breakdown .inside li {
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+}
 .day-list .tx-link:not(#hit) {
   display: flex;
   align-items: center;
@@ -2290,11 +2318,16 @@ h1:focus {
   align-items: center;
   font-size: 12px;
 }
-.cal-bill {
+.cal-bill,
+.cal-other {
   display: inline-flex;
   color: var(--accent);
 }
-.cal-day.shade-4 .cal-bill {
+.cal-other {
+  opacity: 0.7;
+}
+.cal-day.shade-4 .cal-bill,
+.cal-day.shade-4 .cal-other {
   color: #fff;
 }
 .cal-amt {

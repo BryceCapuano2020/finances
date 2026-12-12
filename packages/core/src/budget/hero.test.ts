@@ -91,12 +91,17 @@ describe("heroFigures breakdown", () => {
     const snapshot = ledger({ asOf: "2026-12-10", categories, transactions });
     const { breakdown, spentCents } = heroFigures(snapshot, "2026-12", "2026-12-10");
     expect(breakdown.map((b) => b.categoryId)).toEqual(["h", "g", "f", "e", "d", null]);
-    expect(breakdown.at(-1)).toEqual({
+    expect(breakdown.at(-1)).toMatchObject({
       categoryId: null,
       name: "Other",
       group: "Other",
       cents: 6000,
     });
+    expect(breakdown.at(-1)?.inside?.map((b) => [b.categoryId, b.cents])).toEqual([
+      ["c", 3000],
+      ["b", 2000],
+      ["a", 1000],
+    ]);
     expect(breakdown.reduce((t, b) => t + b.cents, 0)).toBe(spentCents);
   });
 

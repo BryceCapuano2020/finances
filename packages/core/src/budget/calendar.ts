@@ -132,3 +132,12 @@ export const billsLeftCents = (snapshot: Snapshot, month: IsoMonth, today: IsoDa
   [...upcomingBills(snapshot, month, today).values()]
     .flat()
     .reduce((total, bill) => total + bill.amountCents, 0);
+
+export const otherByDay = (snapshot: Snapshot, month: IsoMonth): Map<IsoDate, Transaction[]> => {
+  const counted = new Set(countedSpending(snapshot, month, true).map((t) => t.id));
+  return byDay(
+    snapshot.transactions
+      .filter((t) => monthOf(t.date) === month && !counted.has(t.id))
+      .sort((a, b) => a.date.localeCompare(b.date)),
+  );
+};

@@ -12,6 +12,7 @@ export interface BreakdownSlice {
   name: string;
   group: string;
   cents: number;
+  inside?: BreakdownSlice[];
 }
 
 export interface HeroFigures {
@@ -44,14 +45,16 @@ const breakdownOf = (counted: Transaction[], categories: Category[]): BreakdownS
     totals.set(id, (totals.get(id) ?? 0) + -t.amountCents);
   }
   const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1]);
-  const top = ranked.slice(0, BREAKDOWN_SIZE).map(([id, cents]) => ({
+  const slice = ([id, cents]: [string, number]): BreakdownSlice => ({
     categoryId: id,
     name: byId.get(id)?.name ?? id,
     group: byId.get(id)?.group ?? "",
     cents,
-  }));
-  const rest = ranked.slice(BREAKDOWN_SIZE).reduce((total, [, cents]) => total + cents, 0);
-  const other = { categoryId: null, name: "Other", group: "Other", cents: rest };
+  });
+  const top = ranked.slice(0, BREAKDOWN_SIZE).map(slice);
+  const inside = ranked.slice(BREAKDOWN_SIZE).map(slice);
+  const rest = inside.reduce((total, s) => total + s.cents, 0);
+  const other = { categoryId: null, name: "Other", group: "Other", cents: rest, inside };
   return ranked.length > BREAKDOWN_SIZE ? [...top, other] : top;
 };
 
