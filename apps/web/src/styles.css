@@ -2110,6 +2110,7 @@ h1:focus {
 .day-list .more {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-start;
   gap: var(--s2);
   background: none;
   border: 0;
