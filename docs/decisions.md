@@ -92,6 +92,22 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 - Paybacks prefer a charge in the same category and use another category only when none fits. Several paybacks can fill one charge up to its amount.
 - Auto-paired transfers and income rows skip the review queue. Rule-categorized rows still go to review.
 
+## Audit decisions, part 2 (2026-12-12)
+
+- The usual chip stays neutral within the larger of $25 and 15% of usual, the same rule as Budget drift.
+- The projection follows the selected compare line and keeps its shape, so it steps on bill days.
+- The spending chart has a tooltip with the date, spent to date and the compare value. The hero figure follows the cursor. Arrow keys step through days.
+- Breakdown rows open Transactions filtered to that category and month, and the list totals the row. The top 5 and Other stay.
+- A budget month with no lines shows every category's actual spending, with Copy last month and Suggest.
+- Debt carried in by rollover is capped at one month's plan for that category. Only the debt is capped.
+- A goal links to one or more accounts, and saved follows their balances. Goals show a projected date from the monthly plan and a Done state at 100%.
+- Assets and debts are decided by account type, not balance sign. Accounts sort by balance within each group.
+- Money in gets a + sign and the green tone. Charges stay neutral and transfers stay grey.
+- Transactions day headers use the same rule as Overview and the heatmap.
+- Amount filters ignore sign. A separate In/Out filter sets direction.
+- A category's Type can change after creation. A Security deposit transfer category is seeded. No Budget type explainer.
+- Not built: naming the usual months, dropping outlier months, marking smoothed days, net-negative breakdown rows, showing all categories.
+
 ## Open
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens
