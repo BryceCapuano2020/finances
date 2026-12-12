@@ -1,5 +1,6 @@
 import type { LedgerStore, LedgerWriter, PaybackLink, TransferPair } from "@finances/core";
 import { flag } from "./ledger-rows.ts";
+import { type SyncStateWrites, syncStateWrites } from "./ledger-sync-state.ts";
 
 export interface TransactionOverride {
   categoryId?: string | null;
@@ -9,6 +10,7 @@ export interface TransactionOverride {
 }
 
 export type LedgerWrites = LedgerWriter &
+  SyncStateWrites &
   Pick<LedgerStore, "recordSync" | "saveInsights"> & {
     replaceAutoTransferPairs(pairs: TransferPair[]): Promise<void>;
     replacePaybackSuggestions(links: PaybackLink[]): Promise<void>;
@@ -26,6 +28,8 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
     db.batch([db.prepare(`DELETE FROM ${table} WHERE ${scope} = ?`).bind(scopeValue), ...inserts]);
 
   return {
+    ...syncStateWrites(db),
+
     async upsertAccounts(accounts) {
       if (!accounts.length) return;
       await db.batch(

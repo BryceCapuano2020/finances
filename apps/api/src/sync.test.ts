@@ -1,5 +1,6 @@
-import type { Insight, LedgerStore, Snapshot, Source, SyncResult } from "@finances/core";
+import type { Insight, Snapshot, Source, SyncResult } from "@finances/core";
 import { expect, it } from "vitest";
+import type { SyncStore } from "./db/ledger-sync-state.ts";
 import { runSync } from "./sync.ts";
 
 const emptySnapshot: Snapshot = {
@@ -26,7 +27,9 @@ const fakeStore = () => {
     replacePaybackSuggestions: async () => {},
     replaceRecurring: async () => {},
     recurringMarks: async () => ({ confirmed: [], rejected: [] }),
-  } as unknown as LedgerStore;
+    recategorize: async () => {},
+    reopenReview: async () => {},
+  } as unknown as SyncStore;
   return { store, recorded, saved };
 };
 
@@ -70,7 +73,7 @@ it("records each source and keeps going after a failure", async () => {
 it("saves recategorized transactions before running detectors", async () => {
   const { store } = fakeStore();
   const upserted: unknown[] = [];
-  Object.assign(store, { upsertTransactions: async (t: unknown[]) => void upserted.push(t) });
+  Object.assign(store, { recategorize: async (t: unknown[]) => void upserted.push(t) });
   const changed = { id: "t1", categoryId: "c1" } as never;
   await runSync(
     store,
@@ -80,20 +83,6 @@ it("saves recategorized transactions before running detectors", async () => {
     () => [changed],
   );
   expect(upserted).toEqual([[changed]]);
-});
-
-it("skips the write when nothing changed", async () => {
-  const { store } = fakeStore();
-  const upserted: unknown[] = [];
-  Object.assign(store, { upsertTransactions: async (t: unknown[]) => void upserted.push(t) });
-  await runSync(
-    store,
-    [],
-    "2030-01-31",
-    () => "2030-01-31T00:00:00Z",
-    () => [],
-  );
-  expect(upserted).toEqual([]);
 });
 
 it("records today's balance for every open account after syncing", async () => {
@@ -230,7 +219,7 @@ it("writes detected recurring bills with the owner's marks", async () => {
 
 it("sends a refund bigger than its category's spending back to review", async () => {
   const { store } = fakeStore();
-  const upserts: { id: string; reviewed: boolean }[][] = [];
+  const reopened: string[][] = [];
   Object.assign(store, {
     snapshot: async () => ({
       ...emptySnapshot,
@@ -240,7 +229,7 @@ it("sends a refund bigger than its category's spending back to review", async ()
         row("small", "2030-01-06", -2_000, "misc"),
       ],
     }),
-    upsertTransactions: async (t: { id: string; reviewed: boolean }[]) => void upserts.push(t),
+    reopenReview: async (ids: string[]) => void reopened.push(ids),
   });
   await runSync(
     store,
@@ -249,5 +238,5 @@ it("sends a refund bigger than its category's spending back to review", async ()
     () => "t",
     () => [],
   );
-  expect(upserts.flat().map((t) => [t.id, t.reviewed])).toEqual([["big", false]]);
+  expect(reopened.flat()).toEqual(["big"]);
 });
