@@ -1,5 +1,13 @@
 import { expect, it } from "vitest";
-import { addDays, addMonths, daysBetween, monthEnd, monthOf, todayIso } from "./dates.ts";
+import {
+  addDays,
+  addMonths,
+  daysBetween,
+  isIsoMonth,
+  monthEnd,
+  monthOf,
+  todayIso,
+} from "./dates.ts";
 
 it("adds days across month and year edges", () => {
   expect(addDays("2030-12-31", 1)).toBe("2031-01-01");
@@ -31,4 +39,16 @@ it("takes today in a given time zone", () => {
   const evening = new Date("2030-07-01T03:30:00Z");
   expect(todayIso(evening, "America/Los_Angeles")).toBe("2030-06-30");
   expect(todayIso(evening, "UTC")).toBe("2030-07-01");
+});
+
+it("accepts only real months", () => {
+  expect(isIsoMonth("2030-12")).toBe(true);
+  expect(isIsoMonth("2030-13")).toBe(false);
+  expect(isIsoMonth("2030-00")).toBe(false);
+  expect(isIsoMonth("")).toBe(false);
+  expect(isIsoMonth("2030-1")).toBe(false);
+});
+
+it("does not throw on an impossible date", () => {
+  expect(() => addDays("2030-13-01", 1)).not.toThrow();
 });

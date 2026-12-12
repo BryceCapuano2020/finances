@@ -14,6 +14,9 @@ interface Candidate {
   score: number;
 }
 
+const TRANSFER_PROVIDER =
+  /^TRANSFER_(IN|OUT)_ACCOUNT_TRANSFER$|^LOAN_PAYMENTS_CREDIT_CARD_PAYMENT$/;
+
 const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 export const pairGapDays = (out: Transaction, into: Transaction): number =>
@@ -36,9 +39,27 @@ const score = (
   );
 };
 
+const hasTransferSignal = (
+  out: Transaction,
+  into: Transaction,
+  categories: Map<string, Category>,
+  accounts: Map<string, Account>,
+): boolean => {
+  const ownNames = new Set([...accounts.values()].map((a) => a.name.toLowerCase()));
+  return [out, into].some(
+    (t) =>
+      isTransfer(categories.get(t.categoryId ?? "")) ||
+      TRANSFER_PROVIDER.test(t.providerCategory ?? "") ||
+      (t.counterparty !== undefined &&
+        ownNames.has(t.counterparty.toLowerCase()) &&
+        t.counterparty.toLowerCase() !== accounts.get(t.accountId)?.name.toLowerCase()),
+  );
+};
+
 const candidates = (snapshot: Snapshot, free: Transaction[]): Candidate[] => {
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
   const accounts = new Map(snapshot.accounts.map((a) => [a.id, a]));
+  const rejected = new Set(snapshot.rejectedPairIds ?? []);
   const outflows = free.filter((t) => t.amountCents < 0);
   const inflows = free.filter((t) => t.amountCents > 0);
   return outflows.flatMap((out) =>
@@ -47,11 +68,15 @@ const candidates = (snapshot: Snapshot, free: Transaction[]): Candidate[] => {
         (into) =>
           into.amountCents === -out.amountCents &&
           into.accountId !== out.accountId &&
-          pairGapDays(out, into) <= MAX_GAP_DAYS,
+          pairGapDays(out, into) <= MAX_GAP_DAYS &&
+          !rejected.has(pairId(out, into)) &&
+          hasTransferSignal(out, into, categories, accounts),
       )
       .map((into) => ({ out, into, score: score(out, into, categories, accounts) })),
   );
 };
+
+const pairId = (out: Transaction, into: Transaction): string => `pair:${out.id}:${into.id}`;
 
 const byScoreThenIds = (a: Candidate, b: Candidate): number =>
   a.score - b.score || compare(a.out.id, b.out.id) || compare(a.into.id, b.into.id);
@@ -65,7 +90,7 @@ export const findTransferPairs = (snapshot: Snapshot): TransferPair[] => {
     if (taken.has(out.id) || taken.has(into.id)) continue;
     taken.add(out.id);
     taken.add(into.id);
-    auto.push({ id: `pair:${out.id}:${into.id}`, outId: out.id, inId: into.id, confirmed: false });
+    auto.push({ id: pairId(out, into), outId: out.id, inId: into.id, confirmed: false });
   }
   return [...confirmed, ...auto];
 };

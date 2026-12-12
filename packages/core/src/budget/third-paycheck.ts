@@ -1,4 +1,4 @@
-import { addDays, daysBetween, monthEnd } from "../dates.ts";
+import { addDays, daysBetween, isIsoMonth, monthEnd } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { incomeTransactions } from "./spend.ts";
 
@@ -47,6 +47,7 @@ const paydaysIn = (anchor: IsoDate, month: IsoMonth): IsoDate[] => {
 };
 
 export const thirdPaycheck = (snapshot: Snapshot, month: IsoMonth): ThirdPaycheck | null => {
+  if (!isIsoMonth(month)) return null;
   for (const series of seriesByMerchant(snapshot).filter(isBiweekly)) {
     const latest = series[series.length - 1];
     if (!latest) continue;

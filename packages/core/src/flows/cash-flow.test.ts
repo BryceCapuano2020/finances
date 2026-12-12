@@ -44,7 +44,12 @@ describe("cashFlow", () => {
         [
           tx({ id: "c", accountId: "chk", categoryId: "food", amountCents: -10000 }),
           tx({ id: "p", accountId: "v", categoryId: "pay", amountCents: 4000 }),
-          tx({ id: "o", accountId: "chk", amountCents: -50000 }),
+          tx({
+            id: "o",
+            accountId: "chk",
+            amountCents: -50000,
+            providerCategory: "TRANSFER_OUT_ACCOUNT_TRANSFER",
+          }),
           tx({ id: "i", accountId: "card", amountCents: 50000 }),
         ],
         { accounts, paybackLinks: [{ id: "l", chargeId: "c", paybackId: "p", confirmed: true }] },
@@ -53,6 +58,43 @@ describe("cashFlow", () => {
       "2026-12-31",
     );
     expect(flow).toMatchObject({ incomeCents: 0, expenseCents: 6000 });
+  });
+
+  it("counts the same rows as the budget", () => {
+    const flow = cashFlow(
+      snap([
+        tx({ id: "a", categoryId: "food", amountCents: -3000 }),
+        tx({ id: "pending", categoryId: "food", amountCents: -7000, pending: true }),
+        tx({
+          id: "person",
+          categoryId: "food",
+          amountCents: -9000,
+          providerCategory: "TRANSFER_OUT_OTHER_TRANSFER_OUT",
+        }),
+        tx({
+          id: "atm",
+          categoryId: "food",
+          amountCents: -2000,
+          providerCategory: "TRANSFER_OUT_WITHDRAWAL",
+        }),
+      ]),
+      "2026-12-01",
+      "2026-12-31",
+    );
+    expect(flow.expenseCents).toBe(5000);
+  });
+
+  it("never lets a refund larger than spending make an expense negative", () => {
+    const flow = cashFlow(
+      snap([
+        tx({ id: "a", categoryId: "pay", amountCents: 100000 }),
+        tx({ id: "b", categoryId: "food", amountCents: -3000 }),
+        tx({ id: "r", categoryId: "food", amountCents: 20000 }),
+      ]),
+      "2026-12-01",
+      "2026-12-31",
+    );
+    expect(flow).toMatchObject({ incomeCents: 100000, expenseCents: 0, netCents: 100000 });
   });
 
   it("skips transactions marked not to count as spending", () => {

@@ -12,11 +12,55 @@ const snap = (transactions: ReturnType<typeof tx>[], extra = {}) =>
   withSnapshot({ accounts, transactions, ...extra });
 
 const out = (id: string, date: string, over = {}) =>
-  tx({ id, accountId: "chk", date, amountCents: -50000, ...over });
+  tx({
+    id,
+    accountId: "chk",
+    date,
+    amountCents: -50000,
+    providerCategory: "TRANSFER_OUT_ACCOUNT_TRANSFER",
+    ...over,
+  });
 const inn = (id: string, date: string, over = {}) =>
   tx({ id, accountId: "card", date, amountCents: 50000, ...over });
 
 describe("findTransferPairs", () => {
+  const plainOut = out("o", "2026-12-01", { providerCategory: undefined });
+
+  it("does not pair equal amounts that carry no transfer signal", () => {
+    expect(findTransferPairs(snap([plainOut, inn("i", "2026-12-02")]))).toEqual([]);
+  });
+
+  it("pairs on a transfer category", () => {
+    const categories = [category({ id: "x", kind: "transfer" })];
+    const marked = inn("i", "2026-12-02", { categoryId: "x" });
+    expect(findTransferPairs(snap([plainOut, marked], { categories }))).toHaveLength(1);
+  });
+
+  it("pairs on a card payment category from the provider", () => {
+    const payment = inn("i", "2026-12-02", {
+      providerCategory: "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT",
+    });
+    expect(findTransferPairs(snap([plainOut, payment]))).toHaveLength(1);
+  });
+
+  it("pairs when the counterparty is another own account", () => {
+    const named = out("o", "2026-12-01", { providerCategory: undefined, counterparty: "sav" });
+    expect(
+      findTransferPairs(snap([named, inn("i", "2026-12-02", { accountId: "sav" })])),
+    ).toHaveLength(1);
+  });
+
+  it("skips rejected pairs", () => {
+    const rows = [out("o", "2026-12-01"), inn("i", "2026-12-02")];
+    expect(findTransferPairs(snap(rows, { rejectedPairIds: ["pair:o:i"] }))).toEqual([]);
+  });
+
+  it("lets a rejected pair's rows pair with others", () => {
+    const rows = [out("o", "2026-12-01"), inn("i", "2026-12-02"), inn("j", "2026-12-03")];
+    const pairs = findTransferPairs(snap(rows, { rejectedPairIds: ["pair:o:i"] }));
+    expect(pairs.map((p) => p.id)).toEqual(["pair:o:j"]);
+  });
+
   it("returns nothing for an empty snapshot", () => {
     expect(findTransferPairs(emptySnapshot())).toEqual([]);
   });
