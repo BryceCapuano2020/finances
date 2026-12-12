@@ -13,10 +13,12 @@ for (const size of [
   { width: 1440, height: 900 },
   { width: 375, height: 812 },
 ]) {
-  test(`assets and debts group by type, sorted, at ${size.width}`, async ({ page }) => {
+  test(`accounts sort by balance within each type card, at ${size.width}`, async ({ page }) => {
     await page.setViewportSize(size);
     await openDemo(page, ROUTE);
-    expect(await names(page, "Assets")).toEqual(["Brokerage", "Retirement", "Savings", "Checking"]);
-    expect(await names(page, "Debts")).toEqual(["Auto loan", "Card 1", "Card 2", "Card 3"]);
+    expect(await names(page, "Cash")).toEqual(["Savings", "Checking"]);
+    expect(await names(page, "Investments")).toEqual(["Brokerage", "Retirement"]);
+    expect(await names(page, "Credit cards")).toEqual(["Card 1", "Card 2", "Card 3"]);
+    expect(await names(page, "Loans")).toEqual(["Auto loan"]);
   });
 }

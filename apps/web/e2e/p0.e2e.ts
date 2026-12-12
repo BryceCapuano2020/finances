@@ -100,18 +100,13 @@ test("the investments tile equals the account total and budget and cash flow agr
       .filter({ hasText: "Portfolio value" })
       .locator(".value"),
   );
-  const rowValue = async (name: string) =>
-    Number(
-      (
-        (await page
-          .locator("section.card tbody tr")
-          .filter({ has: page.getByRole("rowheader", { name, exact: true }) })
-          .locator("td.balance")
-          .textContent()) ?? ""
-      ).replace(/[^0-9]/g, ""),
-    );
-  const group = String((await rowValue("Brokerage")) + (await rowValue("Retirement")));
-  expect(tile.replace(/[^0-9]/g, "")).toBe(group.slice(0, -2));
+  const group = await settledText(
+    page
+      .locator("section.card", { has: page.getByRole("heading", { name: "Investments" }) })
+      .last()
+      .locator(".card-head .num"),
+  );
+  expect(tile).toBe(group);
 
   await goTo(page, "/plan");
   const saved = await settledText(
