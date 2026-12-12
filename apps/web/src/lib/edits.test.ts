@@ -81,3 +81,33 @@ describe("rules", () => {
     expect(ids(moveRule(snapshot, "r3", 1))).toEqual(["r1", "r2", "r3"]);
   });
 });
+
+describe("budget editing helpers", () => {
+  const base = {
+    budget: [
+      { month: "2030-11", categoryId: "a", plannedCents: 100, rolloverCents: 0 },
+      { month: "2030-12", categoryId: "a", plannedCents: 200, rolloverCents: 5 },
+    ],
+  } as unknown as Snapshot;
+  it("replaces one month's lines and leaves the others", async () => {
+    const { setMonthLines } = await import("./edits.ts");
+    const next = setMonthLines(base, "2030-12", [
+      { month: "2030-12", categoryId: "b", plannedCents: 50, rolloverCents: 0 },
+    ]);
+    expect(next.budget.map((l) => `${l.month}:${l.categoryId}`)).toEqual([
+      "2030-11:a",
+      "2030-12:b",
+    ]);
+  });
+  it("stores settings on the snapshot", async () => {
+    const { setBudgetSettings } = await import("./edits.ts");
+    const settings = { savingsTargetCents: 1, cappedCategoryIds: [], sinkingFunds: [] };
+    expect(setBudgetSettings(base, settings).budgetSettings).toEqual(settings);
+  });
+  it("knows when a month needs a copy from the previous one", async () => {
+    const { needsMonthCopy } = await import("./edits.ts");
+    expect(needsMonthCopy(base, "2030-12")).toBe(false);
+    expect(needsMonthCopy(base, "2031-01")).toBe(true);
+    expect(needsMonthCopy(base, "2030-10")).toBe(false);
+  });
+});
