@@ -276,7 +276,9 @@
   display: flex;
   flex: 1;
   flex-wrap: wrap;
+  justify-content: flex-start;
   align-items: baseline;
+  text-align: left;
   gap: 4px 16px;
   color: inherit;
   text-decoration: none;
@@ -289,7 +291,8 @@
 
 .rv-insight-figs {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 4px 16px;
 }
 
 .rv-dismiss {
