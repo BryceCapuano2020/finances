@@ -115,11 +115,11 @@ export const Review = () => {
       <Insights />
       <footer className="rv-foot">
         <button type="button" className="rv-action" onClick={() => r.dispatch({ type: "next" })}>
-          <Key>J</Key>
+          <Key>↓</Key>
           Next
         </button>
         <button type="button" className="rv-action" onClick={() => r.dispatch({ type: "prev" })}>
-          <Key>K</Key>
+          <Key>↑</Key>
           Previous
         </button>
         <button type="button" className="rv-action" onClick={() => r.dispatch({ type: "undo" })}>

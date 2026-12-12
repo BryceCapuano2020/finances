@@ -30,6 +30,8 @@ const CARD: Record<string, Command> = {
   x: { type: "exclude" },
   j: { type: "next" },
   k: { type: "prev" },
+  arrowdown: { type: "next" },
+  arrowup: { type: "prev" },
 };
 
 const digit = (key: string): number | null => (/^[1-9]$/.test(key) ? Number(key) - 1 : null);
