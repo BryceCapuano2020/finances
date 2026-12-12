@@ -51,6 +51,7 @@ export interface Transaction {
   notes: string;
   pending: boolean;
   countAsSpending?: boolean;
+  paybackOf?: string | null;
   reviewed: boolean;
 }
 

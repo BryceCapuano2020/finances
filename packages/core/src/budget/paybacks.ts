@@ -6,29 +6,45 @@ const LOOK_BACK_DAYS = 30;
 const byDate = (a: Transaction, b: Transaction): number =>
   a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
 
-export const linkPaybacks = (transactions: Transaction[]): Transaction[] => {
-  const room = new Map<string, number>();
-  const moved = new Map<string, Transaction>();
-  for (const t of [...transactions].sort(byDate)) {
-    if (t.amountCents < 0) {
-      room.set(t.id, -t.amountCents);
-      continue;
-    }
-    const earliest = addDays(t.date, -LOOK_BACK_DAYS);
-    const target = transactions
+export const paybackTargets = (transactions: Transaction[]): Map<string, string> => {
+  const expenses = new Map(transactions.filter((t) => t.amountCents < 0).map((t) => [t.id, t]));
+  const room = new Map([...expenses].map(([id, t]) => [id, -t.amountCents]));
+  const targets = new Map<string, string>();
+  const credits = transactions.filter((t) => t.amountCents > 0).sort(byDate);
+
+  const link = (credit: Transaction, expense: Transaction): void => {
+    room.set(expense.id, (room.get(expense.id) ?? 0) - credit.amountCents);
+    targets.set(credit.id, expense.id);
+  };
+
+  for (const credit of credits) {
+    const named = typeof credit.paybackOf === "string" ? expenses.get(credit.paybackOf) : undefined;
+    if (named) link(credit, named);
+  }
+  for (const credit of credits) {
+    if (credit.paybackOf === null || targets.has(credit.id)) continue;
+    const earliest = addDays(credit.date, -LOOK_BACK_DAYS);
+    const target = [...expenses.values()]
       .filter(
         (e) =>
-          e.amountCents < 0 &&
-          e.categoryId === t.categoryId &&
-          e.date <= t.date &&
+          e.categoryId === credit.categoryId &&
+          e.date <= credit.date &&
           e.date >= earliest &&
-          (room.get(e.id) ?? 0) >= t.amountCents,
+          (room.get(e.id) ?? 0) >= credit.amountCents,
       )
       .sort(byDate)
       .at(-1);
-    if (!target) continue;
-    room.set(target.id, (room.get(target.id) ?? 0) - t.amountCents);
-    moved.set(t.id, { ...t, date: target.date });
+    if (target) link(credit, target);
   }
-  return transactions.map((t) => moved.get(t.id) ?? t);
+  return targets;
+};
+
+export const linkPaybacks = (transactions: Transaction[]): Transaction[] => {
+  const targets = paybackTargets(transactions);
+  const dates = new Map(transactions.map((t) => [t.id, t.date]));
+  return transactions.map((t) => {
+    const target = targets.get(t.id);
+    const date = target ? dates.get(target) : undefined;
+    return date ? { ...t, date } : t;
+  });
 };
