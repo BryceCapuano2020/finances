@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { account, category, emptySnapshot, tx, withSnapshot } from "../insights/testkit.ts";
+import { cashFlow } from "./cash-flow.ts";
 import { netTransactions } from "./net.ts";
 
 const accounts = [
@@ -83,5 +84,29 @@ describe("netTransactions", () => {
     const paybackLinks = [{ id: "l", chargeId: "c", paybackId: "p", confirmed: true }];
     netTransactions(withSnapshot({ transactions, paybackLinks }));
     expect(transactions[0]?.amountCents).toBe(-10000);
+  });
+
+  it("drops transactions marked not to count as spending", () => {
+    const transactions = [
+      tx({ id: "no", countAsSpending: false }),
+      tx({ id: "yes", countAsSpending: true }),
+      tx({ id: "plain" }),
+    ];
+    expect(ids(netTransactions(withSnapshot({ transactions })))).toEqual(["yes", "plain"]);
+  });
+
+  it("leaves a transfer-kind Security deposit out of net cash flow", () => {
+    const snapshot = withSnapshot({
+      categories: [
+        category({ id: "deposit", name: "Security deposit", kind: "transfer" }),
+        category({ id: "food" }),
+      ],
+      transactions: [
+        tx({ id: "d", categoryId: "deposit", amountCents: -250000 }),
+        tx({ id: "f", categoryId: "food", amountCents: -4000 }),
+      ],
+    });
+    expect(ids(netTransactions(snapshot))).toEqual(["f"]);
+    expect(cashFlow(snapshot, "2026-12-01", "2026-12-31").expenseCents).toBe(4000);
   });
 });

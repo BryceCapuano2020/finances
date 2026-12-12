@@ -54,4 +54,16 @@ describe("cashFlow", () => {
     );
     expect(flow).toMatchObject({ incomeCents: 0, expenseCents: 6000 });
   });
+
+  it("skips transactions marked not to count as spending", () => {
+    const flow = cashFlow(
+      snap([
+        tx({ id: "a", categoryId: "food", amountCents: -3000 }),
+        tx({ id: "b", categoryId: "food", amountCents: 9000, countAsSpending: false }),
+      ]),
+      "2026-12-01",
+      "2026-12-31",
+    );
+    expect(flow.expenseCents).toBe(3000);
+  });
 });

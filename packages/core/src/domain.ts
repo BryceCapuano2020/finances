@@ -51,6 +51,7 @@ export interface Transaction {
   notes: string;
   pending: boolean;
   reviewed: boolean;
+  countAsSpending?: boolean;
 }
 
 export type CategoryConfidence = "very_high" | "high" | "medium" | "low" | "unknown";
