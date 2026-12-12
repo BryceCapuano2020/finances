@@ -39,13 +39,36 @@ export const completeMonthsBefore = (
   return months.filter((m) => start !== null && m >= start);
 };
 
+const flooredByDay = (rows: Transaction[]): Transaction[] => {
+  const days = [...new Set(rows.map((t) => t.date))].sort();
+  const out: Transaction[] = [];
+  let spent = 0;
+  let counted = 0;
+  for (const date of days) {
+    const today = rows.filter((t) => t.date === date);
+    spent += spentCents(today);
+    const next = Math.max(0, spent);
+    const first = today[0];
+    if (first && next !== counted) {
+      out.push({ ...first, id: `floor:${first.categoryId}:${date}`, amountCents: counted - next });
+    }
+    counted = next;
+  }
+  return out;
+};
+
 export const countedIn = (
   snapshot: Snapshot,
   expenses: Transaction[],
   month: IsoMonth,
 ): Transaction[] => {
   const held = new Set(bigRefunds(snapshot, month));
-  return inMonth(expenses, month).filter((t) => t.countAsSpending !== false && !held.has(t.id));
+  const rows = inMonth(expenses, month).filter((t) => t.countAsSpending !== false);
+  const floored = new Set(rows.filter((t) => held.has(t.id)).map((t) => t.categoryId));
+  const byCategory = [...floored].flatMap((id) =>
+    flooredByDay(rows.filter((t) => t.categoryId === id)),
+  );
+  return [...rows.filter((t) => !floored.has(t.categoryId)), ...byCategory];
 };
 
 export const countedSpending = (snapshot: Snapshot, month: IsoMonth): Transaction[] =>

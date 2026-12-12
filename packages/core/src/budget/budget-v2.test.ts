@@ -176,11 +176,11 @@ describe("spendingPace", () => {
     expect(spendingPace(mixed, "2026-12-03").current).toEqual([0, 1000, 1000, 1000]);
   });
 
-  it("keeps an unanswered big refund out of the pace unless it is marked as spending", () => {
+  it("floors a category with an unanswered big refund at zero unless it is marked as spending", () => {
     const deposit = { ...spend("d", "2026-12-02", 0), amountCents: 500000 };
     const base = [spend("a", "2026-12-01", 1000), deposit];
     expect(spendingPace(ledger({ transactions: base }), "2026-12-03").current).toEqual([
-      0, 1000, 1000, 1000,
+      0, 1000, 0, 0,
     ]);
     const counted = [spend("a", "2026-12-01", 1000), { ...deposit, countAsSpending: true }];
     expect(spendingPace(ledger({ transactions: counted }), "2026-12-03").current[3]).toBe(-499000);
