@@ -1592,3 +1592,10 @@ button.chip[aria-pressed="true"] {
   margin: 0;
   color: var(--text);
 }
+
+.fund-grid td .cell-input {
+  display: block;
+}
+.fund-grid td.target .cell-input {
+  margin-left: auto;
+}
