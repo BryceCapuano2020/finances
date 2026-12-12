@@ -7,9 +7,10 @@ import { useEditors } from "../hooks/useEditors.ts";
 import { daySpent, spentOf } from "../lib/countedList.ts";
 import { longDay, monthLabel } from "../lib/dates.ts";
 import { signed } from "../lib/format.ts";
-import { groupByDay, reviewCount } from "../lib/groupByDay.ts";
+import { groupByDay } from "../lib/groupByDay.ts";
 import { paramsToQuery, queryToParams } from "../lib/hashRoute.ts";
 import { paybackNet, suggestions, transferIds } from "../lib/paybacks.ts";
+import { needsReviewCount } from "../lib/reviewCount.ts";
 import { filterTransactions, neighborId } from "../lib/transactionFilters.ts";
 import { setParams, useLocation } from "../router.ts";
 import { CategoryPicker } from "./transactions/CategoryPicker.tsx";
@@ -137,7 +138,7 @@ export const Transactions = () => {
   return (
     <>
       <PageHead title="Transactions">
-        <span className="muted small">{reviewCount(transactions)} need review</span>
+        <span className="muted small">{needsReviewCount(snapshot)} need review</span>
       </PageHead>
       {countedMonth ? (
         <div className="hero-fig">

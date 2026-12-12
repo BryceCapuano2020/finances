@@ -10,14 +10,15 @@ const SOURCES = [
 ] as const;
 
 export const Connections = () => {
-  const { syncs, nowMs } = useData();
+  const { syncs, nowMs, snapshot } = useData();
   return (
     <>
       <PageHead title="Connections" />
       <PlaidItems />
       {SOURCES.map((s) => {
         const sync = syncs[s.name];
-        if (sync === undefined) return null;
+        const hasAccounts = snapshot.accounts.some((a) => a.source === s.name);
+        if (sync === undefined && !hasAccounts) return null;
         return (
           <Card
             key={s.name}
@@ -44,6 +45,8 @@ export const Connections = () => {
                 </div>
                 {sync.error ? <p className="neg small">{sync.error}</p> : null}
               </>
+            ) : hasAccounts ? (
+              <span className="muted small">Synced never</span>
             ) : (
               <p className="muted">Not connected.</p>
             )}

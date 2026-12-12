@@ -8,7 +8,7 @@ import { itemState } from "../../lib/plaid.ts";
 import { openPlaidLink } from "../../lib/plaidLink.ts";
 
 export const PlaidItems = () => {
-  const { plaidItems, demo, edit, refresh } = useData();
+  const { plaidItems, snapshot, demo, edit, refresh } = useData();
   const [error, run] = useAction();
 
   const connect = (kind: "banking" | "investments", itemId?: string) =>
@@ -57,7 +57,9 @@ export const PlaidItems = () => {
       flush
     >
       <ErrorText message={error} />
-      {plaidItems.length === 0 ? <p className="muted pad">No accounts connected.</p> : null}
+      {plaidItems.length === 0 && snapshot.accounts.length === 0 ? (
+        <p className="muted pad">No accounts connected.</p>
+      ) : null}
       {plaidItems.map((item) => {
         const state = itemState(item);
         return (
