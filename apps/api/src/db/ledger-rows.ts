@@ -2,19 +2,25 @@ import type {
   Account,
   AccountType,
   BudgetLine,
+  BudgetSettings,
   Cadence,
   Category,
+  CategoryConfidence,
   CategoryKind,
   Goal,
   Holding,
   Insight,
   InsightKind,
+  PaybackLink,
   RecurringStream,
   Rule,
+  SavedFilter,
   Severity,
   SourceName,
   SyncResult,
+  Tag,
   Transaction,
+  TransferPair,
   Variability,
 } from "@finances/core";
 
@@ -53,6 +59,10 @@ export interface TransactionRow {
   raw_description: string;
   category_id: string | null;
   provider_category: string | null;
+  category_confidence: CategoryConfidence | null;
+  logo_url: string | null;
+  counterparty: string | null;
+  tag_ids_json: string;
   category_from_user: number;
   notes: string;
   pending: number;
@@ -142,20 +152,27 @@ export const toCategory = (r: CategoryRow): Category => ({
   disabled: r.disabled === 1,
 });
 
-export const toTransaction = (r: TransactionRow): Transaction => ({
-  id: r.id,
-  accountId: r.account_id,
-  date: r.date,
-  amountCents: r.amount_cents,
-  merchant: r.merchant,
-  rawDescription: r.raw_description,
-  categoryId: r.category_id,
-  ...(r.category_from_user === 1 ? { categoryFromUser: true } : {}),
-  ...(r.provider_category ? { providerCategory: r.provider_category } : {}),
-  notes: r.notes,
-  pending: r.pending === 1,
-  reviewed: r.reviewed === 1,
-});
+export const toTransaction = (r: TransactionRow): Transaction => {
+  const tagIds: string[] = JSON.parse(r.tag_ids_json);
+  return {
+    id: r.id,
+    accountId: r.account_id,
+    date: r.date,
+    amountCents: r.amount_cents,
+    merchant: r.merchant,
+    rawDescription: r.raw_description,
+    categoryId: r.category_id,
+    ...(r.category_from_user === 1 ? { categoryFromUser: true } : {}),
+    ...(r.provider_category ? { providerCategory: r.provider_category } : {}),
+    ...(r.category_confidence ? { categoryConfidence: r.category_confidence } : {}),
+    ...(r.logo_url ? { logoUrl: r.logo_url } : {}),
+    ...(r.counterparty ? { counterparty: r.counterparty } : {}),
+    ...(tagIds.length ? { tagIds } : {}),
+    notes: r.notes,
+    pending: r.pending === 1,
+    reviewed: r.reviewed === 1,
+  };
+};
 
 export const toBudgetLine = (r: BudgetLineRow): BudgetLine => ({
   month: r.month,
@@ -215,3 +232,71 @@ export const toSyncResult = (r: SyncRunRow): SyncResult => ({
   counts: JSON.parse(r.counts_json),
   ...(r.error === null ? {} : { error: r.error }),
 });
+
+export interface TagRow {
+  id: string;
+  name: string;
+}
+
+export interface TransferPairRow {
+  id: string;
+  out_id: string;
+  in_id: string;
+  confirmed: number;
+}
+
+export interface PaybackLinkRow {
+  id: string;
+  charge_id: string;
+  payback_id: string;
+  confirmed: number;
+}
+
+export interface SavedFilterRow {
+  id: string;
+  name: string;
+  query_json: string;
+}
+
+export interface BudgetSettingsRow {
+  savings_target_cents: number;
+  capped_category_ids_json: string;
+  sinking_funds_json: string;
+}
+
+export const toTag = (r: TagRow): Tag => ({ id: r.id, name: r.name });
+
+export const toTransferPair = (r: TransferPairRow): TransferPair => ({
+  id: r.id,
+  outId: r.out_id,
+  inId: r.in_id,
+  confirmed: r.confirmed === 1,
+});
+
+export const toPaybackLink = (r: PaybackLinkRow): PaybackLink => ({
+  id: r.id,
+  chargeId: r.charge_id,
+  paybackId: r.payback_id,
+  confirmed: r.confirmed === 1,
+});
+
+export const toSavedFilter = (r: SavedFilterRow): SavedFilter => ({
+  id: r.id,
+  name: r.name,
+  query: JSON.parse(r.query_json),
+});
+
+export const emptyBudgetSettings: BudgetSettings = {
+  savingsTargetCents: 0,
+  cappedCategoryIds: [],
+  sinkingFunds: [],
+};
+
+export const toBudgetSettings = (r: BudgetSettingsRow | null): BudgetSettings =>
+  r
+    ? {
+        savingsTargetCents: r.savings_target_cents,
+        cappedCategoryIds: JSON.parse(r.capped_category_ids_json),
+        sinkingFunds: JSON.parse(r.sinking_funds_json),
+      }
+    : emptyBudgetSettings;

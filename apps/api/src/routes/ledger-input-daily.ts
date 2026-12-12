@@ -1,0 +1,101 @@
+import type { BudgetSettings, SavedFilter, SinkingFund, TransactionQuery } from "@finances/core";
+import {
+  type Fields,
+  isBoolean,
+  isCents,
+  isDate,
+  isName,
+  isSignedCents,
+  isString,
+  listOf,
+  nonEmpty,
+  parseFields,
+  partial,
+  shaped,
+} from "./ledger-guards.ts";
+
+const queryFields: Fields<TransactionQuery> = {
+  text: isString,
+  accountIds: listOf(isString),
+  categoryIds: listOf(isString),
+  tagIds: listOf(isString),
+  minCents: isSignedCents,
+  maxCents: isSignedCents,
+  from: isDate,
+  to: isDate,
+  reviewed: isBoolean,
+};
+
+const filterFields: Fields<Omit<SavedFilter, "id">> = {
+  name: isName,
+  query: partial(queryFields),
+};
+
+const settingsFields: Fields<BudgetSettings> = {
+  savingsTargetCents: isCents,
+  cappedCategoryIds: listOf(isString),
+  sinkingFunds: listOf(
+    shaped<SinkingFund>({ categoryId: isString, targetCents: isCents, dueDate: isDate }),
+  ),
+};
+
+export const parseTransferPair = (body: unknown) => {
+  const pair = parseFields<{ outId: string; inId: string }>(body, { outId: isName, inId: isName }, [
+    "outId",
+    "inId",
+  ]);
+  return pair?.outId && pair.inId && pair.outId !== pair.inId
+    ? { outId: pair.outId, inId: pair.inId }
+    : null;
+};
+
+export const parseTagName = (body: unknown) =>
+  parseFields<{ name: string }>(body, { name: isName }, ["name"])?.name ?? null;
+
+export const parseTagIds = (body: unknown) =>
+  parseFields<{ tagIds: string[] }>(body, { tagIds: listOf(isString) }, ["tagIds"])?.tagIds ?? null;
+
+export const parseNewSavedFilter = (body: unknown) =>
+  parseFields(body, filterFields, ["name", "query"]) as Omit<SavedFilter, "id"> | null;
+
+export const parseSavedFilterPatch = (body: unknown) =>
+  nonEmpty(parseFields(body, filterFields, []));
+
+export const parseBudgetSettings = (body: unknown) =>
+  parseFields(body, settingsFields, [
+    "savingsTargetCents",
+    "cappedCategoryIds",
+    "sinkingFunds",
+  ]) as BudgetSettings | null;
+
+const present = <T>(value: T | null | undefined | T[]) =>
+  Array.isArray(value) && value.length === 0 ? undefined : (value ?? undefined);
+
+const toNumber = (value: string | null) =>
+  value === null ? undefined : value.trim() === "" ? Number.NaN : Number(value);
+
+const toBoolean = (value: string | null) =>
+  value === null ? undefined : value === "true" ? true : value === "false" ? false : value;
+
+export const parseSearchParams = (params: URLSearchParams): TransactionQuery | null => {
+  const candidate = {
+    text: params.get("text"),
+    accountIds: params.getAll("accountId"),
+    categoryIds: params.getAll("categoryId"),
+    tagIds: params.getAll("tagId"),
+    minCents: toNumber(params.get("minCents")),
+    maxCents: toNumber(params.get("maxCents")),
+    from: params.get("from"),
+    to: params.get("to"),
+    reviewed: toBoolean(params.get("reviewed")),
+  };
+  const defined = Object.fromEntries(
+    Object.entries(candidate).flatMap(([key, value]) => {
+      const kept = present(value);
+      return kept === undefined ? [] : [[key, kept]];
+    }),
+  );
+  const query = parseFields(defined, queryFields, []);
+  if (!query || Boolean(query.from) !== Boolean(query.to)) return null;
+  return query.from && query.to && query.from > query.to ? null : query;
+};

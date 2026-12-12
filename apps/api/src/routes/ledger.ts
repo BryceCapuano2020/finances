@@ -2,8 +2,10 @@ import type { SourceName } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
 import { boundedInt, isoDate } from "../parse.ts";
+import { ledgerDailyRoutes } from "./ledger-daily.ts";
 import { ledgerEditRoutes } from "./ledger-edit.ts";
 import { parseOverride } from "./ledger-input.ts";
+import { parseSearchParams } from "./ledger-input-daily.ts";
 import { badRequest, found, notFound } from "./ledger-respond.ts";
 
 const parseLimit = boundedInt({ min: 1, max: 500, fallback: 100 });
@@ -33,20 +35,19 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
   });
 
   app.route("/", ledgerEditRoutes(store));
+  app.route("/", ledgerDailyRoutes(store));
 
   app.get("/accounts", async (c) => c.json(await store().accounts()));
 
   app.get("/transactions", async (c) => {
-    const range = parseRange(c.req.query("from"), c.req.query("to"));
-    if (!range) return bad("from and to must be YYYY-MM-DD with from <= to");
+    const query = parseSearchParams(new URL(c.req.url).searchParams);
+    if (!query)
+      return bad("invalid search filters: dates need both from and to, amounts are integers");
     const limit = parseLimit(c.req.query("limit"));
     if (limit === null) return bad("limit must be an integer from 1 to 500");
     const offset = parseOffset(c.req.query("offset"));
     if (offset === null) return bad("offset must be an integer from 0 to 1000000");
-    const accountId = c.req.query("accountId");
-    return c.json(
-      await store().transactions({ ...range, limit, offset, ...(accountId && { accountId }) }),
-    );
+    return c.json(await store().transactions({ ...query, limit, offset }));
   });
 
   app.patch("/transactions/:id", async (c) => {
