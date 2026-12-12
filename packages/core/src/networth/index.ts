@@ -7,6 +7,7 @@ import type {
   Transaction,
 } from "../domain.ts";
 import { type BackfillPlan, isBackfillBlocked, planBackfill, switchDate } from "./backfill.ts";
+import { smoothDips } from "./smooth.ts";
 
 export interface NetWorthInput {
   accounts: Account[];
@@ -26,7 +27,7 @@ const byDate = (a: DatedBalance, b: DatedBalance): number =>
 const groupByAccount = (balances: DatedBalance[]): Map<string, DatedBalance[]> => {
   const groups = new Map<string, DatedBalance[]>();
   for (const b of balances) groups.set(b.accountId, [...(groups.get(b.accountId) ?? []), b]);
-  for (const group of groups.values()) group.sort(byDate);
+  for (const [id, group] of groups) groups.set(id, smoothDips(group.sort(byDate)));
   return groups;
 };
 
