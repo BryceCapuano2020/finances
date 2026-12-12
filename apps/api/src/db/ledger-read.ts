@@ -1,16 +1,21 @@
 import {
   type Account,
   type BudgetSettings,
+  type DatedBalance,
+  type InvestmentFlow,
   type IsoDate,
   type LedgerReader,
   type LedgerStore,
   type NetWorthPoint,
   netWorthSeries,
+  type PricePoint,
   type Rule,
   type SavedFilter,
   type Tag,
   type Transaction,
 } from "@finances/core";
+import { investmentFlows } from "../sources/plaid/flows.ts";
+import { prices } from "../sources/tiingo/index.ts";
 import { backfillTransactionsSql, balancesSql, toDatedBalance } from "./ledger-networth.ts";
 import {
   type AccountRow,
@@ -52,6 +57,9 @@ export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
     rules(): Promise<Rule[]>;
     transactions(query: ListQuery): Promise<Transaction[]>;
     netWorth(from: IsoDate, to: IsoDate, opts?: { backfill?: boolean }): Promise<NetWorthPoint[]>;
+    accountBalances(to: IsoDate): Promise<DatedBalance[]>;
+    investmentFlows(from: IsoDate, to: IsoDate): Promise<InvestmentFlow[]>;
+    prices(symbol: string, from: IsoDate, to: IsoDate): Promise<PricePoint[]>;
     tags(): Promise<Tag[]>;
     savedFilters(): Promise<SavedFilter[]>;
     budgetSettings(): Promise<BudgetSettings>;
@@ -97,6 +105,9 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
       return row ?? null;
     },
 
+    accountBalances: (to) => all(toDatedBalance, balancesSql, to),
+    investmentFlows: (from, to) => investmentFlows(db, from, to),
+    prices: (symbol, from, to) => prices(db, symbol, from, to),
     tags,
     savedFilters: () => all(toSavedFilter, "SELECT * FROM saved_filters ORDER BY name, id"),
     budgetSettings: readBudgetSettings,
