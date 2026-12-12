@@ -112,7 +112,6 @@ describe("reviewQueue", () => {
       date: "2026-10-03",
       amountCents: 2500,
       categoryId: null,
-      reviewed: false,
     });
     expect(reviewQueue({ ...snap([expense, venmo]), paybackLinks: [link] })).toEqual([]);
   });
