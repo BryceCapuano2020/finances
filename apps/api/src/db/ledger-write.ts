@@ -215,18 +215,17 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
     },
 
     async replaceBudget(month, lines) {
-      await replace(
-        "budget_lines",
-        "month",
-        month,
-        lines.map((l) =>
+      await db.batch([
+        db.prepare("DELETE FROM budget_lines WHERE month = ? AND source = 'monarch'").bind(month),
+        ...lines.map((l) =>
           db
             .prepare(
-              "INSERT INTO budget_lines (month, category_id, planned_cents, rollover_cents) VALUES (?, ?, ?, ?)",
+              `INSERT OR IGNORE INTO budget_lines (month, category_id, planned_cents, rollover_cents, source)
+               VALUES (?, ?, ?, ?, 'monarch')`,
             )
             .bind(l.month, l.categoryId, l.plannedCents, l.rolloverCents),
         ),
-      );
+      ]);
     },
 
     async replaceRecurring(source, streams) {

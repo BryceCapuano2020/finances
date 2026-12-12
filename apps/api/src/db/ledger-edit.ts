@@ -70,7 +70,7 @@ export const ledgerEdits = (db: D1Database, newId: () => string): LedgerEdits =>
       const r = await run(
         `INSERT INTO budget_lines (month, category_id, planned_cents, rollover_cents)
          SELECT ?, id, ?, 0 FROM categories WHERE id = ?
-         ON CONFLICT(month, category_id) DO UPDATE SET planned_cents = excluded.planned_cents`,
+         ON CONFLICT(month, category_id) DO UPDATE SET planned_cents = excluded.planned_cents, source = NULL`,
         month,
         plannedCents,
         categoryId,
