@@ -72,4 +72,19 @@ describe("rows without a budget line", () => {
     expect(rows.map((r) => r.category.id)).toEqual(["rent", "food", "car"]);
     expect(rows.every((r) => r.plannedCents === 0)).toBe(true);
   });
+
+  it("lists every expense category with its spend when the month has no lines", () => {
+    const sections = budgetSections(
+      "2030-12",
+      categories,
+      [],
+      txs.filter((t) => t.date.startsWith("2030-12")),
+    );
+    const rows = sections.flatMap((s) => s.rows);
+    expect(rows.map((r) => [r.category.id, r.plannedCents, r.spentCents])).toEqual([
+      ["rent", 0, 200000],
+      ["food", 0, 34000],
+      ["car", 0, 12000],
+    ]);
+  });
 });

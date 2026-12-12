@@ -83,28 +83,23 @@ export const Budget = () => {
           }
         />
       ) : null}
-      {!empty
-        ? sections.map((s) => (
-            <Fragment key={s.key}>
-              <BudgetTable
-                section={s}
-                flexLeftCents={
-                  s.key === "flexible" ? flexBudget(snapshot, month).leftCents : undefined
-                }
-                settings={settings}
-                drifts={drifts}
-                suggestions={suggestions}
-                onPlanned={(id, cents) => run(() => editors.savePlanned(month, id, cents))}
-                onToggleCap={(id) => run(() => editors.saveSettings(toggleCap(settings, id)))}
-              />
-              {s.key === "fixed" ? (
-                <FixedChecklist
-                  rows={fixedChecklist(snapshot.recurring, snapshot.categories, month)}
-                />
-              ) : null}
-            </Fragment>
-          ))
-        : null}
+      {sections.map((s) => (
+        <Fragment key={s.key}>
+          <BudgetTable
+            section={s}
+            unplanned={empty}
+            flexLeftCents={s.key === "flexible" ? flexBudget(snapshot, month).leftCents : undefined}
+            settings={settings}
+            drifts={drifts}
+            suggestions={suggestions}
+            onPlanned={(id, cents) => run(() => editors.savePlanned(month, id, cents))}
+            onToggleCap={(id) => run(() => editors.saveSettings(toggleCap(settings, id)))}
+          />
+          {s.key === "fixed" ? (
+            <FixedChecklist rows={fixedChecklist(snapshot.recurring, snapshot.categories, month)} />
+          ) : null}
+        </Fragment>
+      ))}
       <SinkingFunds
         plans={sinkingFunds(snapshot, today, settings)}
         settings={settings}

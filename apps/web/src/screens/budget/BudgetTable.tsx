@@ -6,6 +6,7 @@ import { PlannedCell } from "./PlannedCell.tsx";
 
 export const BudgetTable = ({
   section,
+  unplanned,
   flexLeftCents,
   settings,
   drifts,
@@ -14,6 +15,7 @@ export const BudgetTable = ({
   onToggleCap,
 }: {
   section: BudgetSection;
+  unplanned: boolean;
   flexLeftCents?: number | undefined;
   settings: BudgetSettings;
   drifts: Map<string, number | null>;
@@ -30,7 +32,8 @@ export const BudgetTable = ({
             Flex left {formatDollars(flexLeftCents)}{" "}
           </span>
         )}
-        {formatDollars(section.spentCents)} of {formatDollars(section.plannedCents)}
+        {formatDollars(section.spentCents)}
+        {unplanned ? "" : ` of ${formatDollars(section.plannedCents)}`}
       </span>
     }
     flush
@@ -89,9 +92,10 @@ export const BudgetTable = ({
                   <PlannedCell
                     name={r.category.name}
                     cents={r.plannedCents}
+                    blank={unplanned}
                     onSave={(cents) => onPlanned(id, cents)}
                   />
-                  {r.plannedCents === 0 && suggestion ? (
+                  {!unplanned && r.plannedCents === 0 && suggestion ? (
                     <button
                       type="button"
                       className="btn ghost suggest"
@@ -107,7 +111,7 @@ export const BudgetTable = ({
                 <td className="num r spent">{formatDollars(r.spentCents)}</td>
                 <td className="muted small drift">{driftMarker(drifts.get(id) ?? null)}</td>
                 <td className={`num r left ${over ? "neg" : ""}`}>
-                  {formatDollars(r.availableCents)}
+                  {unplanned ? "" : formatDollars(r.availableCents)}
                 </td>
                 <td className="r cap">
                   <button

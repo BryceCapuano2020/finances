@@ -62,10 +62,9 @@ test.describe("budget v2", () => {
     await page.getByRole("button", { name: "Next period" }).click();
     await expect(page.getByRole("heading", { name: "Budget Jan 2031" })).toBeVisible();
     await expect(page.getByText("This month has no budget yet.")).toBeVisible();
-    await expect(page.locator("section[aria-label='Fixed'] .cell-input")).toHaveCount(0);
-    await page.getByRole("button", { name: "Copy last month" }).click();
     const input = page.locator("section[aria-label='Fixed'] .cell-input").first();
-    await expect(input).toBeVisible();
+    await expect(input).toHaveValue("");
+    await page.getByRole("button", { name: "Copy last month" }).click();
     await expect(input).toHaveValue("$2,000");
   });
 
