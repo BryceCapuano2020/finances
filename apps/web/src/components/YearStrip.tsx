@@ -5,13 +5,14 @@ import {
   periodOf,
   type Shade,
   shiftPeriod,
+  stepAllowed,
   yearStrip,
 } from "@finances/core";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { HeatCells } from "../charts/HeatCells.tsx";
 import { useData } from "../data.tsx";
-import { usePeriod } from "../hooks/usePeriod.ts";
+import { usePeriod, usePeriodLimits } from "../hooks/usePeriod.ts";
 import { longDay, monthName } from "../lib/dates.ts";
 import { PERIOD_KINDS, withKind } from "../lib/periodView.ts";
 import { stripLayout } from "../lib/stripLayout.ts";
@@ -22,6 +23,7 @@ const KIND_LABELS = { day: "Day", week: "Week", month: "Month", year: "Year" };
 export const YearStrip = () => {
   const { snapshot, today } = useData();
   const [period, setPeriod] = usePeriod();
+  const limits = usePeriodLimits();
   const year = Number(period.start.slice(0, 4));
   const days = useMemo(() => yearStrip(snapshot, year, today), [snapshot, year, today]);
   const layout = useMemo(() => stripLayout(days), [days]);
@@ -50,6 +52,7 @@ export const YearStrip = () => {
             type="button"
             className="btn ghost"
             aria-label="Previous period"
+            disabled={!stepAllowed(period, -1, limits)}
             onClick={() => setPeriod(shiftPeriod(period, -1))}
           >
             <ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />
@@ -72,6 +75,7 @@ export const YearStrip = () => {
             type="button"
             className="btn ghost"
             aria-label="Next period"
+            disabled={!stepAllowed(period, 1, limits)}
             onClick={() => setPeriod(shiftPeriod(period, 1))}
           >
             <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" />
@@ -86,6 +90,7 @@ export const YearStrip = () => {
                 key={month}
                 type="button"
                 className="strip-month"
+                disabled={`${month}-31` < limits.first || `${month}-01` > limits.last}
                 style={{ left: `${(col / layout.columns) * 100}%` }}
                 onClick={pick("month", `${month}-01`)}
               >
