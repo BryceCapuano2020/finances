@@ -184,3 +184,45 @@ test.describe("review inbox on a phone", () => {
     ).toBeLessThanOrEqual(0);
   });
 });
+
+const clipped = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll(".rv, .rv *")]
+      .filter((el) => getComputedStyle(el).textOverflow !== "ellipsis")
+      .filter((el) => {
+        const box = el.getBoundingClientRect();
+        const parent = el.parentElement?.getBoundingClientRect();
+        return (
+          box.width > 0 &&
+          parent !== undefined &&
+          (box.right > parent.right + 1 || el.scrollWidth > el.clientWidth + 1)
+        );
+      })
+      .map((el) => el.className || el.tagName),
+  );
+
+for (const width of [375, 1440]) {
+  test(`review inbox shows every amount and chip whole at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openDemo(page, "/review");
+    await expect(merchant(page)).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(0);
+    expect(await clipped(page)).toEqual([]);
+    await gotoPayback(page);
+    expect(await clipped(page)).toEqual([]);
+  });
+}
+
+test("arrow keys move through the inbox and the legend shows them", async ({ page }) => {
+  await openDemo(page, "/review");
+  const first = await merchant(page).innerText();
+  await page.keyboard.press("ArrowDown");
+  await expect(merchant(page)).not.toHaveText(first);
+  await page.keyboard.press("ArrowUp");
+  await expect(merchant(page)).toHaveText(first);
+  await expect(page.locator(".rv-foot")).toContainText("↓");
+  await expect(page.locator(".rv-foot")).toContainText("↑");
+  await expect(page.locator(".rv-foot")).not.toContainText("J");
+});

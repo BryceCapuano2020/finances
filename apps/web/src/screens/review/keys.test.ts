@@ -23,6 +23,8 @@ describe("commandFor in card mode", () => {
     ["x", { type: "exclude" }],
     ["j", { type: "next" }],
     ["k", { type: "prev" }],
+    ["ArrowDown", { type: "next" }],
+    ["ArrowUp", { type: "prev" }],
   ])("maps %s", (k, command) => {
     expect(commandFor(key(k), "card")).toEqual(command);
   });
