@@ -34,6 +34,8 @@ export const HoverChart = ({
   referenceDashed = true,
   zeroBased = false,
   hero,
+  xFormat,
+  ticks,
 }: {
   series: SeriesPoint[];
   reference?: SeriesPoint[];
@@ -42,12 +44,14 @@ export const HoverChart = ({
   referenceDashed?: boolean;
   zeroBased?: boolean;
   hero?: { tone: "pos" | "neg" | null; endLabel: string };
+  xFormat?: (date: string) => string;
+  ticks?: number | undefined;
 }) => {
   const [hover, setHover] = useState<number | null>(null);
   const [wrap, W] = useWidth();
   const H = W < PHONE_WIDTH ? 220 : 260;
   const PLOT = { width: W - MARGIN.left - MARGIN.right, height: H - MARGIN.top - MARGIN.bottom };
-  const xTicks = W < PHONE_WIDTH ? 3 : 5;
+  const xTicks = ticks ?? (W < PHONE_WIDTH ? 3 : 5);
   if (series.length === 0) return <p className="muted pad">No data yet.</p>;
   const scale = makeScale(
     [...series, ...reference].sort((a, b) => a.date.localeCompare(b.date)),
@@ -56,7 +60,8 @@ export const HoverChart = ({
   );
   const referenceAt = (date: string) => reference.findLast((p) => p.date === date);
   const dateText = (date: string) =>
-    scale.span > LONG_SPAN_DAYS ? monthLabel(date.slice(0, 7)) : shortDate(date);
+    xFormat?.(date) ??
+    (scale.span > LONG_SPAN_DAYS ? monthLabel(date.slice(0, 7)) : shortDate(date));
   const last = series.at(-1);
   const refEnd = reference.at(-1);
   const shade =
@@ -206,7 +211,7 @@ export const HoverChart = ({
           }}
         >
           <span className="muted">
-            {shortDate(point.date)} {point.date.slice(0, 4)}
+            {xFormat ? xFormat(point.date) : `${shortDate(point.date)} ${point.date.slice(0, 4)}`}
           </span>
           <strong>{formatDollars(point.cents)}</strong>
           {referenceAt(point.date) ? (

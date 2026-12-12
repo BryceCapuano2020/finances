@@ -2203,3 +2203,34 @@ h1:focus {
   font-weight: 600;
   letter-spacing: -0.03em;
 }
+
+.compare {
+  align-self: flex-start;
+}
+.compare .menu-trigger {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  gap: var(--s1);
+}
+.compare .menu-trigger svg {
+  color: var(--text-3);
+}
+.compare-chip {
+  height: 28px;
+  padding: 0 var(--s3);
+  font-size: 13px;
+  font-weight: 600;
+}
+.compare-chip.pos {
+  background: var(--pos-soft);
+  color: var(--pos);
+}
+.compare-chip.neg {
+  background: var(--neg-soft);
+  color: var(--neg);
+}
+.compare .menu-popover {
+  min-width: 260px;
+}
