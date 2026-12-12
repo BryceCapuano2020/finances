@@ -44,9 +44,9 @@ const hasTransferSignal = (
   into: Transaction,
   categories: Map<string, Category>,
   accounts: Map<string, Account>,
-): boolean => {
-  const ownNames = new Set([...accounts.values()].map((a) => a.name.toLowerCase()));
-  return [out, into].some(
+  ownNames: Set<string>,
+): boolean =>
+  [out, into].some(
     (t) =>
       isTransfer(categories.get(t.categoryId ?? "")) ||
       TRANSFER_PROVIDER.test(t.providerCategory ?? "") ||
@@ -54,11 +54,11 @@ const hasTransferSignal = (
         ownNames.has(t.counterparty.toLowerCase()) &&
         t.counterparty.toLowerCase() !== accounts.get(t.accountId)?.name.toLowerCase()),
   );
-};
 
 const candidates = (snapshot: Snapshot, free: Transaction[]): Candidate[] => {
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
   const accounts = new Map(snapshot.accounts.map((a) => [a.id, a]));
+  const ownNames = new Set(snapshot.accounts.map((a) => a.name.toLowerCase()));
   const rejected = new Set(snapshot.rejectedPairIds ?? []);
   const outflows = free.filter((t) => t.amountCents < 0);
   const inflows = free.filter((t) => t.amountCents > 0);
@@ -70,7 +70,7 @@ const candidates = (snapshot: Snapshot, free: Transaction[]): Candidate[] => {
           into.accountId !== out.accountId &&
           pairGapDays(out, into) <= MAX_GAP_DAYS &&
           !rejected.has(pairId(out, into)) &&
-          hasTransferSignal(out, into, categories, accounts),
+          hasTransferSignal(out, into, categories, accounts, ownNames),
       )
       .map((into) => ({ out, into, score: score(out, into, categories, accounts) })),
   );
