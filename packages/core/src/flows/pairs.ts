@@ -1,0 +1,71 @@
+import { isTransfer } from "../categorize/category-kind.ts";
+import { daysBetween } from "../dates.ts";
+import type { Account, Category, Snapshot, Transaction, TransferPair } from "../domain.ts";
+
+const MAX_GAP_DAYS = 5;
+const CLOSE_GAP_DAYS = 2;
+const FAR_GAP_PENALTY = 3;
+const NO_TRANSFER_KIND_PENALTY = 3;
+const NOT_CREDIT_PENALTY = 2;
+
+interface Candidate {
+  out: Transaction;
+  into: Transaction;
+  score: number;
+}
+
+const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+export const pairGapDays = (out: Transaction, into: Transaction): number =>
+  Math.abs(daysBetween(out.date, into.date));
+
+const score = (
+  out: Transaction,
+  into: Transaction,
+  categories: Map<string, Category>,
+  accounts: Map<string, Account>,
+): number => {
+  const gap = pairGapDays(out, into);
+  const marked = [out, into].some((t) => isTransfer(categories.get(t.categoryId ?? "")));
+  const credit = accounts.get(into.accountId)?.type === "credit";
+  return (
+    gap +
+    (gap > CLOSE_GAP_DAYS ? FAR_GAP_PENALTY : 0) +
+    (marked ? 0 : NO_TRANSFER_KIND_PENALTY) +
+    (credit ? 0 : NOT_CREDIT_PENALTY)
+  );
+};
+
+const candidates = (snapshot: Snapshot, free: Transaction[]): Candidate[] => {
+  const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
+  const accounts = new Map(snapshot.accounts.map((a) => [a.id, a]));
+  const outflows = free.filter((t) => t.amountCents < 0);
+  const inflows = free.filter((t) => t.amountCents > 0);
+  return outflows.flatMap((out) =>
+    inflows
+      .filter(
+        (into) =>
+          into.amountCents === -out.amountCents &&
+          into.accountId !== out.accountId &&
+          pairGapDays(out, into) <= MAX_GAP_DAYS,
+      )
+      .map((into) => ({ out, into, score: score(out, into, categories, accounts) })),
+  );
+};
+
+const byScoreThenIds = (a: Candidate, b: Candidate): number =>
+  a.score - b.score || compare(a.out.id, b.out.id) || compare(a.into.id, b.into.id);
+
+export const findTransferPairs = (snapshot: Snapshot): TransferPair[] => {
+  const confirmed = (snapshot.transferPairs ?? []).filter((p) => p.confirmed);
+  const taken = new Set(confirmed.flatMap((p) => [p.outId, p.inId]));
+  const free = snapshot.transactions.filter((t) => !t.pending && !taken.has(t.id));
+  const auto: TransferPair[] = [];
+  for (const { out, into } of candidates(snapshot, free).sort(byScoreThenIds)) {
+    if (taken.has(out.id) || taken.has(into.id)) continue;
+    taken.add(out.id);
+    taken.add(into.id);
+    auto.push({ id: `pair:${out.id}:${into.id}`, outId: out.id, inId: into.id, confirmed: false });
+  }
+  return [...confirmed, ...auto];
+};

@@ -1,6 +1,7 @@
 import { isExpense } from "../categorize/category-kind.ts";
 import { daysBetween, monthOf } from "../dates.ts";
 import type { Detector, Snapshot } from "../domain.ts";
+import { netTransactions } from "../flows/net.ts";
 import { formatDollars } from "../money.ts";
 import { sum } from "./format.ts";
 
@@ -15,7 +16,7 @@ const MIN_HISTORY_DAYS = 60;
 
 const monthlyOutflow = (snapshot: Snapshot): number => {
   const expenseIds = new Set(snapshot.categories.filter(isExpense).map((c) => c.id));
-  const spending = snapshot.transactions.filter((t) => {
+  const spending = netTransactions(snapshot).filter((t) => {
     const age = daysBetween(t.date, snapshot.asOf);
     return t.categoryId !== null && expenseIds.has(t.categoryId) && age >= 0 && age < WINDOW_DAYS;
   });

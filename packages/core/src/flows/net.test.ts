@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import { account, category, emptySnapshot, tx, withSnapshot } from "../insights/testkit.ts";
+import { netTransactions } from "./net.ts";
+
+const accounts = [
+  account({ id: "chk" }),
+  account({ id: "card", type: "credit" }),
+  account({ id: "venmo", institution: "Venmo" }),
+];
+const categories = [category({ id: "food" }), category({ id: "xfer", kind: "transfer" })];
+
+const ids = (list: ReturnType<typeof tx>[]) => list.map((t) => t.id);
+
+describe("netTransactions", () => {
+  it("returns nothing for an empty snapshot", () => {
+    expect(netTransactions(emptySnapshot())).toEqual([]);
+  });
+
+  it("drops transfer-kind categories", () => {
+    const transactions = [tx({ id: "a", categoryId: "xfer" }), tx({ id: "b", categoryId: "food" })];
+    expect(ids(netTransactions(withSnapshot({ categories, transactions })))).toEqual(["b"]);
+  });
+
+  it("drops both legs of a confirmed pair", () => {
+    const transactions = [
+      tx({ id: "o", accountId: "chk", amountCents: -9000, date: "2026-12-01" }),
+      tx({ id: "i", accountId: "card", amountCents: 9000, date: "2026-12-20" }),
+      tx({ id: "k", accountId: "chk", amountCents: -100 }),
+    ];
+    const transferPairs = [{ id: "p", outId: "o", inId: "i", confirmed: true }];
+    expect(ids(netTransactions(withSnapshot({ accounts, transactions, transferPairs })))).toEqual([
+      "k",
+    ]);
+  });
+
+  it("drops auto pairs within 3 days and keeps those at 4 or 5", () => {
+    const legs = (gap: number) => [
+      tx({ id: "o", accountId: "chk", amountCents: -9000, date: "2026-12-01" }),
+      tx({ id: "i", accountId: "card", amountCents: 9000, date: `2026-12-0${1 + gap}` }),
+    ];
+    expect(netTransactions(withSnapshot({ accounts, transactions: legs(3) }))).toEqual([]);
+    expect(ids(netTransactions(withSnapshot({ accounts, transactions: legs(4) })))).toEqual([
+      "o",
+      "i",
+    ]);
+  });
+
+  it("keeps pending rows", () => {
+    const transactions = [tx({ id: "p", pending: true, categoryId: "food" })];
+    expect(ids(netTransactions(withSnapshot({ categories, transactions })))).toEqual(["p"]);
+  });
+
+  it("folds confirmed paybacks into the charge", () => {
+    const transactions = [
+      tx({ id: "c", accountId: "chk", amountCents: -10000, categoryId: "food" }),
+      tx({ id: "p1", accountId: "venmo", amountCents: 2500 }),
+      tx({ id: "p2", accountId: "venmo", amountCents: 2500 }),
+    ];
+    const paybackLinks = [
+      { id: "l1", chargeId: "c", paybackId: "p1", confirmed: true },
+      { id: "l2", chargeId: "c", paybackId: "p2", confirmed: true },
+    ];
+    const result = netTransactions(
+      withSnapshot({ accounts, categories, transactions, paybackLinks }),
+    );
+    expect(result.map((t) => [t.id, t.amountCents])).toEqual([["c", -5000]]);
+  });
+
+  it("ignores unconfirmed paybacks", () => {
+    const transactions = [
+      tx({ id: "c", accountId: "chk", amountCents: -10000, categoryId: "food" }),
+      tx({ id: "p", accountId: "venmo", amountCents: 2500 }),
+    ];
+    const paybackLinks = [{ id: "l", chargeId: "c", paybackId: "p", confirmed: false }];
+    const result = netTransactions(
+      withSnapshot({ accounts, categories, transactions, paybackLinks }),
+    );
+    expect(result.map((t) => t.amountCents)).toEqual([-10000, 2500]);
+  });
+
+  it("does not change the input", () => {
+    const transactions = [tx({ id: "c", amountCents: -10000 }), tx({ id: "p", amountCents: 2500 })];
+    const paybackLinks = [{ id: "l", chargeId: "c", paybackId: "p", confirmed: true }];
+    netTransactions(withSnapshot({ transactions, paybackLinks }));
+    expect(transactions[0]?.amountCents).toBe(-10000);
+  });
+});
