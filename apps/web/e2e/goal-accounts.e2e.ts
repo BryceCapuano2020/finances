@@ -25,6 +25,10 @@ for (const size of [
       const card = page.getByRole("region", { name: "New laptop" });
       await expect(card.getByText("Done")).toBeVisible();
       await expect(card.getByText("Projected")).toHaveCount(0);
+      await expect(card).not.toContainText("%");
+      await expect(card).not.toContainText("a month");
+      const chip = await card.getByText("Done").boundingBox();
+      expect(chip?.width ?? 999).toBeLessThan(120);
     });
 
     test("a goal without accounts shows a projection", async ({ page }) => {
