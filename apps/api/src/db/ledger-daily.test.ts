@@ -241,6 +241,22 @@ describe("budget settings", () => {
   });
 });
 
+describe("buffer target", () => {
+  const base = { savingsTargetCents: 0, cappedCategoryIds: [], sinkingFunds: [] };
+
+  it("is absent until set, loads into the snapshot and clears when omitted", async () => {
+    const ledger = await setup();
+    expect(await snapshot(ledger)).not.toHaveProperty("bufferTargetCents");
+    await ledger.saveBudgetSettings({ ...base, bufferTargetCents: 500_000 });
+    const loaded = await snapshot(ledger);
+    expect(loaded.bufferTargetCents).toBe(500_000);
+    expect(loaded.budgetSettings).toEqual(base);
+    expect(await ledger.budgetSettings()).toEqual({ ...base, bufferTargetCents: 500_000 });
+    await ledger.saveBudgetSettings(base);
+    expect(await snapshot(ledger)).not.toHaveProperty("bufferTargetCents");
+  });
+});
+
 describe("copy previous budget", () => {
   it("copies planned amounts with rollover 0 only when the month is empty", async () => {
     const ledger = await setup();

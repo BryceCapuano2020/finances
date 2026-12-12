@@ -196,6 +196,22 @@ describe("budget settings", () => {
     expect((await send("GET", "/budget-settings")).body).toEqual(settings);
   });
 
+  it("accepts an optional buffer target", async () => {
+    const { send } = await setup();
+    const withBuffer = { ...settings, bufferTargetCents: 500_000 };
+    expect(await send("PUT", "/budget-settings", withBuffer)).toEqual({
+      status: 200,
+      body: withBuffer,
+    });
+    expect((await send("GET", "/budget-settings")).body).toEqual(withBuffer);
+    expect(
+      await statusOf(send("PUT", "/budget-settings", { ...settings, bufferTargetCents: -5 })),
+    ).toBe(400);
+    expect(
+      await statusOf(send("PUT", "/budget-settings", { ...settings, bufferTargetCents: "x" })),
+    ).toBe(400);
+  });
+
   it.each([
     { ...settings, savingsTargetCents: -1 },
     { ...settings, cappedCategoryIds: ["ghost"] },

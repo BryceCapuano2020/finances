@@ -1,4 +1,5 @@
-import type { BudgetSettings, SavedFilter, SinkingFund, TransactionQuery } from "@finances/core";
+import type { SavedFilter, SinkingFund, TransactionQuery } from "@finances/core";
+import type { StoredBudgetSettings } from "../db/ledger-rows.ts";
 import {
   type Fields,
   isBoolean,
@@ -32,9 +33,10 @@ const filterFields: Fields<Omit<SavedFilter, "id">> = {
   query: partial(queryFields),
 };
 
-const settingsFields: Fields<BudgetSettings> = {
+const settingsFields: Fields<StoredBudgetSettings> = {
   savingsTargetCents: isCents,
   cappedCategoryIds: listOf(isString),
+  bufferTargetCents: isCents,
   sinkingFunds: listOf(
     shaped<SinkingFund>({ categoryId: isString, targetCents: isCents, dueDate: isDate }),
   ),
@@ -67,7 +69,7 @@ export const parseBudgetSettings = (body: unknown) =>
     "savingsTargetCents",
     "cappedCategoryIds",
     "sinkingFunds",
-  ]) as BudgetSettings | null;
+  ]) as StoredBudgetSettings | null;
 
 const present = <T>(value: T | null | undefined | T[]) =>
   Array.isArray(value) && value.length === 0 ? undefined : (value ?? undefined);

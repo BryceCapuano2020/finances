@@ -7,6 +7,7 @@ import type {
   Category,
   CategoryConfidence,
   CategoryKind,
+  Cents,
   Goal,
   Holding,
   Insight,
@@ -264,6 +265,7 @@ export interface BudgetSettingsRow {
   savings_target_cents: number;
   capped_category_ids_json: string;
   sinking_funds_json: string;
+  buffer_target_cents: number | null;
 }
 
 export const toTag = (r: TagRow): Tag => ({ id: r.id, name: r.name });
@@ -288,17 +290,20 @@ export const toSavedFilter = (r: SavedFilterRow): SavedFilter => ({
   query: JSON.parse(r.query_json),
 });
 
-export const emptyBudgetSettings: BudgetSettings = {
+export type StoredBudgetSettings = BudgetSettings & { bufferTargetCents?: Cents };
+
+export const emptyBudgetSettings: StoredBudgetSettings = {
   savingsTargetCents: 0,
   cappedCategoryIds: [],
   sinkingFunds: [],
 };
 
-export const toBudgetSettings = (r: BudgetSettingsRow | null): BudgetSettings =>
+export const toBudgetSettings = (r: BudgetSettingsRow | null): StoredBudgetSettings =>
   r
     ? {
         savingsTargetCents: r.savings_target_cents,
         cappedCategoryIds: JSON.parse(r.capped_category_ids_json),
         sinkingFunds: JSON.parse(r.sinking_funds_json),
+        ...(r.buffer_target_cents === null ? {} : { bufferTargetCents: r.buffer_target_cents }),
       }
     : emptyBudgetSettings;

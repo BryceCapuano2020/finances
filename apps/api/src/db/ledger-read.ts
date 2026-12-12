@@ -1,6 +1,5 @@
 import {
   type Account,
-  type BudgetSettings,
   type DatedBalance,
   type InvestmentFlow,
   type IsoDate,
@@ -30,6 +29,7 @@ import {
   type RecurringRow,
   type RuleRow,
   type SavedFilterRow,
+  type StoredBudgetSettings,
   type SyncRunRow,
   type TagRow,
   type TransactionRow,
@@ -65,7 +65,7 @@ export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
     recurringMarks(): Promise<{ confirmed: string[]; rejected: string[] }>;
     tags(): Promise<Tag[]>;
     savedFilters(): Promise<SavedFilter[]>;
-    budgetSettings(): Promise<BudgetSettings>;
+    budgetSettings(): Promise<StoredBudgetSettings>;
     transactionById(id: string): Promise<Transaction | null>;
     categoryExists(id: string): Promise<boolean>;
   };
@@ -161,7 +161,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         transferPairs,
         paybackLinks,
         tagRows,
-        settings,
+        storedSettings,
       ] = await Promise.all([
         accounts(),
         all(toCategory, "SELECT * FROM categories ORDER BY id"),
@@ -181,6 +181,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         tags(),
         readBudgetSettings(),
       ]);
+      const { bufferTargetCents, ...stored } = storedSettings;
       return {
         asOf: to,
         accounts: accountRows,
@@ -194,7 +195,8 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         transferPairs,
         paybackLinks,
         tags: tagRows,
-        budgetSettings: settings,
+        budgetSettings: stored,
+        ...(bufferTargetCents === undefined ? {} : { bufferTargetCents }),
       };
     },
 
