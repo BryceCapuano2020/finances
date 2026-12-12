@@ -73,12 +73,18 @@ export const Goals = () => {
               <div className="muted small num">of {formatDollars(g.targetCents)}</div>
               <ProgressBar pct={p.ratio} tone="good" />
               <div className="row-between small">
-                <span className="num">{formatPercent(p.ratio, 0)}</span>
-                <span className="muted num">{formatDollars(g.monthlyPlannedCents)} a month</span>
+                {p.done ? (
+                  <span>
+                    <Chip tone="pos">Done</Chip>
+                  </span>
+                ) : (
+                  <span className="num">{formatPercent(p.ratio, 0)}</span>
+                )}
+                {g.monthlyPlannedCents > 0 ? (
+                  <span className="muted num">{formatDollars(g.monthlyPlannedCents)} a month</span>
+                ) : null}
               </div>
-              {p.done ? (
-                <Chip tone="pos">Done</Chip>
-              ) : p.projectedMonth ? (
+              {!p.done && p.projectedMonth ? (
                 <div className="row-between small">
                   <span className="muted">Projected</span>
                   <span className="num">{monthLabel(p.projectedMonth)}</span>
