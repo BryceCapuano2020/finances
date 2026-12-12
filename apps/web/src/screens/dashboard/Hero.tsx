@@ -8,7 +8,6 @@ import {
 } from "@finances/core";
 import { MonthStepper } from "../../components/MonthStepper.tsx";
 import { Select } from "../../components/Select.tsx";
-import { SyncPill } from "../../components/SyncPill.tsx";
 import { useData } from "../../data.tsx";
 import { useCompareMode } from "../../hooks/useCompareMode.ts";
 import { COMPARE_OPTIONS, referenceName, referencePoint } from "../../lib/compare.ts";
@@ -61,9 +60,6 @@ export const Hero = () => {
           }}
           title={<h1 tabIndex={-1}>{monthName(month)}</h1>}
         />
-        <span className="hero-sync">
-          <SyncPill />
-        </span>
       </header>
       <h2 className="hero-number num">{formatDollars(cmp.spentCents)}</h2>
       <Select

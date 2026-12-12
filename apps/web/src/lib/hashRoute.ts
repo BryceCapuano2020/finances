@@ -2,7 +2,7 @@ import type { TransactionQuery } from "@finances/core";
 
 export type RoomId = "spending" | "review" | "plan" | "wealth" | "settings";
 
-export interface RoutePage {
+interface RoutePage {
   path: string;
   label: string;
 }

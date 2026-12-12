@@ -2151,17 +2151,6 @@ h1:focus {
   }
 }
 
-.hero-sync {
-  position: absolute;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
-}
-@media (max-width: 640px) {
-  .hero-sync {
-    display: none;
-  }
-}
 .nav .room-link {
   gap: var(--s3);
   min-height: 48px;
