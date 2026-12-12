@@ -26,11 +26,11 @@ const TYPES: { type: AccountType; label: string }[] = [
 ];
 
 export const Accounts = () => {
-  const { snapshot, plaidItems, demo, editSnapshot } = useData();
+  const { allAccounts, plaidItems, demo, editSnapshot } = useData();
   const { connect } = usePlaidConnect();
   const [error, run] = useAction();
   const [showHidden, setShowHidden] = useState(false);
-  const real = snapshot.accounts.filter((a) => !a.id.startsWith(HISTORY_PREFIX));
+  const real = allAccounts.filter((a) => !a.id.startsWith(HISTORY_PREFIX));
   const hiddenCount = real.filter((a) => a.hidden).length;
 
   const save = (id: string, patch: AccountPatch) =>
