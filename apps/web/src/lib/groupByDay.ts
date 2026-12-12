@@ -12,6 +12,3 @@ export const groupByDay = (transactions: Transaction[]): DayGroup[] => {
     .sort(([a], [b]) => b.localeCompare(a))
     .map(([date, items]) => ({ date, items }));
 };
-
-export const reviewCount = (transactions: Transaction[]): number =>
-  transactions.filter((t) => !t.reviewed).length;

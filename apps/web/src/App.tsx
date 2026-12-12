@@ -15,6 +15,7 @@ import { DataProvider, useData } from "./data.tsx";
 import { pageTitle } from "./lib/hashRoute.ts";
 import { navBadges } from "./lib/navBadges.ts";
 import { netWorthSeries } from "./lib/networth.ts";
+import { needsReviewCount } from "./lib/reviewCount.ts";
 import { monthEndLine } from "./lib/wealthLine.ts";
 import { useLocation, useRoute, useRouteEffects } from "./router.ts";
 import { Accounts } from "./screens/Accounts.tsx";
@@ -84,7 +85,11 @@ const Shell = () => {
   const Screen = SCREENS[route] ?? Dashboard;
   const core = roomFigures(snapshot, today);
   const line = monthEndLine(netWorthSeries(netWorth, snapshot.accounts, today), today);
-  const figures = { ...core, wealth: { ...core.wealth, line } };
+  const figures = {
+    ...core,
+    review: { ...core.review, count: needsReviewCount(snapshot) },
+    wealth: { ...core.wealth, line },
+  };
   const badges = navBadges(chores(snapshot));
   return (
     <>

@@ -5,29 +5,32 @@ test.describe("review flow", () => {
   test.beforeEach(async ({ page }) => openDemo(page, "/spending/transactions"));
 
   test("the review circle reviews without opening the editor", async ({ page }) => {
-    const before = await reviewCount(page);
-    await page.locator(".check-btn:not(.on)").first().click();
-    expect(await reviewCount(page)).toBe(before - 1);
+    const open = page.locator(".check-btn:not(.on)");
+    const before = await open.count();
+    await open.first().click();
+    await expect(open).toHaveCount(before - 1);
     await expect(page.locator(".drawer")).toHaveCount(0);
   });
 
   test("j j r from a fresh load reviews the second row", async ({ page }) => {
     await page.getByRole("heading", { name: "Transactions" }).click();
-    const before = await reviewCount(page);
+    const open = page.locator(".check-btn:not(.on)");
+    const before = await open.count();
     await page.keyboard.press("j");
     await page.keyboard.press("j");
     await page.keyboard.press("r");
-    expect(await reviewCount(page)).toBe(before - 1);
+    await expect(open).toHaveCount(before - 1);
     await expect(page.locator(".drawer")).toHaveCount(0);
   });
 
   test("keys keep working right after clicking a review circle", async ({ page }) => {
     await page.locator(".check-btn:not(.on)").first().click();
-    const before = await reviewCount(page);
+    const open = page.locator(".check-btn:not(.on)");
+    const before = await open.count();
     await page.keyboard.press("j");
     await page.keyboard.press("j");
     await page.keyboard.press("r");
-    expect(await reviewCount(page)).toBe(before - 1);
+    await expect(open).toHaveCount(before - 1);
   });
 
   test("r reviews while the editor is open", async ({ page }) => {

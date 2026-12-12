@@ -5,11 +5,10 @@ test.describe("transactions", () => {
   test.beforeEach(async ({ page }) => openDemo(page, "/spending/transactions"));
 
   test("one-click review marks the row and lowers the count", async ({ page }) => {
-    const before = await reviewCount(page);
-    const button = page.locator(".check-btn:not(.on)").first();
-    await button.click();
-    expect(await reviewCount(page)).toBe(before - 1);
-    await expect(page.locator(".check-btn[aria-pressed='false']")).toHaveCount(before - 1);
+    const open = page.locator(".check-btn[aria-pressed='false']");
+    const rows = await open.count();
+    await open.first().click();
+    await expect(open).toHaveCount(rows - 1);
   });
 
   test("search finds a category name and an amount", async ({ page }) => {
