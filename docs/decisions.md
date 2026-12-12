@@ -44,6 +44,7 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 | 2026-12-11 | Budget v2 | A savings-target headline with the savings rate. Each category is compared to its 6-month median, with drift shown. Hard caps only on the 2 or 3 chosen categories. Non-monthly costs are sinking funds with a due date and an automatic set-aside. A third paycheck goes to savings. |
 | 2026-12-11 | Auto-budget | Planned amounts are suggested in pure core, with no LLM. Flex is the median of 6 complete months, rounded. Fixed is the latest recurring amount. Non-monthly is the 12-month total divided by 12. Transfers, card payments and linked paybacks are excluded. Each month then copies the previous one. |
 | 2026-12-11 | Investment performance | Contributions from /investments/transactions, with a time-weighted return against SPY. The price source is the owner's choice, to be asked. |
+| 2026-12-11 | Price source | Tiingo free end-of-day prices for SPY. Holdings values come from Plaid. Investments Transactions adds about $1.40 a month for 4 investment items. |
 | 2026-12-11 | Out of scope | Splits, iOS, and any Claude call in the app. The MCP server is deferred. Cash runway, liabilities view, price alerts and Plaid portfolio work are not planned. |
 | 2026-12-11 | LLM cap | One shared spend ledger in D1. Every Claude call records its cost and checks the month's $25 total first. |
 

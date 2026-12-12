@@ -10,6 +10,7 @@ export interface Env {
   PLAID_SECRET?: string;
   PLAID_ENV?: "sandbox" | "production";
   PLAID_TOKEN_KEY?: string;
+  TIINGO_API_KEY?: string;
   SNAPTRADE_CLIENT_ID: string;
   SNAPTRADE_CONSUMER_KEY: string;
 }

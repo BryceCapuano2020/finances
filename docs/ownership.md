@@ -11,6 +11,8 @@ Each workstream owns only its paths. Shared files belong to the lead, so a chang
 | Insights | `packages/core/src/insights/**`, `packages/core/src/categorize/**`, `packages/core/src/networth/**` | `runDetectors`, the detectors, and `categorize` |
 | Flows | `packages/core/src/flows/**` | `netTransactions`, transfer pairing, payback suggestions, cash flow totals |
 | Budget | `packages/core/src/budget/**`, `packages/core/src/autobudget/**` | Normals, drift, pace, savings target, sinking funds, auto-budget |
+| Prices | `apps/api/src/sources/tiingo/**`, `apps/api/migrations/06xx_*` | Daily SPY closes from Tiingo |
+| Investments | `packages/core/src/investments/**` | Time-weighted return and benchmark |
 | Plaid | `apps/api/src/sources/plaid/**`, `apps/api/migrations/05xx_*`, `apps/api/test/plaid/**` | Link, token storage, `plaidSource`, the webhook |
 | Web | `apps/web/**` | UI, after the design preview is approved |
 
