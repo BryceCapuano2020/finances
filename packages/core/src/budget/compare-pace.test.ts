@@ -136,10 +136,10 @@ describe("shared rules", () => {
     }),
   ]);
 
-  it("counts flex only, drops transfers and person transfers, and never falls in any mode", () => {
+  it("counts all spending, drops transfers and person transfers, and never falls in any mode", () => {
     for (const mode of ["week", "month", "monthLastYear", "usual", "year"] as const) {
       const r = comparePace(snapshot, "2026-12-09", mode);
-      expect(r.spentCents).toBe(1000);
+      expect(r.spentCents).toBe(91000);
       expect(nonDecreasing(r.current)).toBe(true);
       expect(nonDecreasing(r.reference)).toBe(true);
       expect(r.current[0]).toBe(0);

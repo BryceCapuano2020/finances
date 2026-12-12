@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { account, category, line, stream, tx } from "../insights/testkit.ts";
 import { budgetRows } from "./budget-rows.ts";
 import { HALF_YEAR, ledger, spend } from "./fixtures.ts";
+import { heroFigures } from "./hero.ts";
 import { spendingPace } from "./pace.ts";
 import { countedSpending, spentCents } from "./spend.ts";
 
@@ -94,8 +95,8 @@ describe("paybacks", () => {
   });
 });
 
-describe("pace tracks flex only", () => {
-  it("ignores fixed and non-monthly categories", () => {
+describe("pace tracks all spending", () => {
+  it("counts fixed and non-monthly categories, and the hero matches the line", () => {
     const s = ledger(
       withAccount({
         transactions: [
@@ -105,7 +106,8 @@ describe("pace tracks flex only", () => {
         ],
       }),
     );
-    expect(spendingPace(s, "2026-12-02").current).toEqual([0, 1000, 1000]);
+    expect(spendingPace(s, "2026-12-02").current).toEqual([0, 151000, 151000]);
+    expect(heroFigures(s, "2026-12", "2026-12-02").spentCents).toBe(151000);
   });
 });
 

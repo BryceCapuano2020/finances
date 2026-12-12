@@ -1,7 +1,7 @@
 import { addDays, addMonths, monthEnd, monthOf } from "../dates.ts";
 import type { Cents, IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import { spendingPace } from "./pace.ts";
-import { completeMonthsBefore, countedIn, expenseTransactions, flexOnly } from "./spend.ts";
+import { completeMonthsBefore, countedIn, expenseTransactions } from "./spend.ts";
 
 export type CompareMode = "week" | "month" | "monthLastYear" | "usual" | "year";
 
@@ -59,7 +59,7 @@ const padTo = (curve: Cents[], length: number): Cents[] => {
 };
 
 const spendLookup = (snapshot: Snapshot, months: IsoMonth[]): ((date: IsoDate) => Cents) => {
-  const expenses = flexOnly(snapshot, expenseTransactions(snapshot));
+  const expenses = expenseTransactions(snapshot);
   const byDate = new Map<IsoDate, Cents>();
   for (const month of new Set(months)) {
     for (const t of countedIn(snapshot, expenses, month)) {
