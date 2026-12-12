@@ -156,6 +156,17 @@ test.describe("review inbox mouse", () => {
   });
 });
 
+test.describe("review inbox insights", () => {
+  test("lists insights with figures and dismisses one", async ({ page }) => {
+    await openDemo(page, "/review");
+    const list = page.getByRole("region", { name: "Insights" });
+    await expect(list.getByText("Idle cash")).toBeVisible();
+    await expect(list.getByText("Idle")).toBeVisible();
+    await list.getByRole("button", { name: "Dismiss Idle cash" }).click();
+    await expect(list.getByText("Idle cash")).toHaveCount(0);
+  });
+});
+
 test.describe("review inbox on a phone", () => {
   test.use({ viewport: { width: 375, height: 800 } });
   test("has no horizontal overflow", async ({ page }) => {

@@ -6,6 +6,7 @@ import { useData } from "../../data.tsx";
 import { CategoryPicker } from "../transactions/CategoryPicker.tsx";
 import { Candidates } from "./Candidates.tsx";
 import { Card, Key } from "./Card.tsx";
+import { Insights } from "./Insights.tsx";
 import { commandFor } from "./keys.ts";
 import { Next } from "./Next.tsx";
 import { useReview } from "./useReview.ts";
@@ -111,6 +112,7 @@ export const Review = () => {
       )}
       <ErrorText message={r.error} />
       <Next items={r.items} live={r.live} cursor={r.cursor} categories={names} onGo={r.go} />
+      <Insights />
       <footer className="rv-foot">
         <button type="button" className="rv-action" onClick={() => r.dispatch({ type: "next" })}>
           <Key>J</Key>

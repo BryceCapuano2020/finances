@@ -252,3 +252,47 @@
     height: 48px;
   }
 }
+
+.rv-insights h2 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 24px 0 8px;
+}
+
+.rv-insights ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rv-insights li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.rv-insight {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.rv-insight-label {
+  min-width: 120px;
+  font-weight: 500;
+}
+
+.rv-insight-figs {
+  display: flex;
+  gap: 16px;
+}
+
+.rv-dismiss {
+  min-width: 44px;
+  min-height: 44px;
+}
