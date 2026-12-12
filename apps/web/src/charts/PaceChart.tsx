@@ -1,4 +1,7 @@
 import { formatDollars } from "@finances/core";
+import { useData } from "../data.tsx";
+import { usePeriod } from "../hooks/usePeriod.ts";
+import { shortDate } from "../lib/dates.ts";
 import { spendChart } from "../lib/spendChart.ts";
 import { EndDot } from "./EndDot.tsx";
 import { gapSegments } from "./gapSegments.ts";
@@ -24,6 +27,9 @@ export const PaceChart = ({
   referenceName: string;
   label: string;
 }) => {
+  const { today } = useData();
+  const [period] = usePeriod();
+  const partial = period.start <= today && today <= period.end;
   const chart = spendChart({ current, reference, projectedCents });
   const referenceTotal = reference.at(-1) ?? 0;
   const line = scaled(chart.line);
@@ -59,6 +65,14 @@ export const PaceChart = ({
           <Line points={line} className="spend-line" />
         </PlotFrame>
         <EndDot x={chart.end.x} y={chart.end.y} />
+        {partial ? (
+          <span
+            className="spend-partial"
+            style={{ left: `${chart.end.x * 100}%`, top: `${chart.end.y * 100}%` }}
+          >
+            {shortDate(today)}, partial
+          </span>
+        ) : null}
       </div>
       <div className="spend-key">
         {referenceTotal > 0 ? (

@@ -56,6 +56,13 @@ describe("calendarMonth", () => {
     expect(day(days, "2026-12-09")).toMatchObject({ spentCents: 0, shade: 0 });
   });
 
+  it("counts a pending charge in its calendar cell", () => {
+    const pending = { ...spend("p", "2026-12-03", 4000), pending: true };
+    const days = calendarMonth(ledger({ transactions: [pending] }), "2026-12", "2026-12-10");
+    expect(day(days, "2026-12-03")).toMatchObject({ spentCents: 4000, shade: 2 });
+    expect(dayTransactions(ledger({ transactions: [pending] }), "2026-12-03")).toHaveLength(1);
+  });
+
   it("matches counted spending, with a payback landing on the expense day", () => {
     const transactions = [
       spend("dinner", "2026-12-05", 30000),

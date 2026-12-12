@@ -123,7 +123,7 @@ describe("heroFigures breakdown", () => {
 });
 
 describe("countedSpending", () => {
-  it("matches what the hero counts per category", async () => {
+  it("counts a pending charge", async () => {
     const { countedSpending } = await import("./spend.ts");
     const snapshot = ledger({
       asOf: "2026-12-10",
@@ -132,7 +132,32 @@ describe("countedSpending", () => {
         { ...spend("p", "2026-12-06", 9000, "dining"), pending: true },
       ],
     });
+    expect(countedSpending(snapshot, "2026-12", true).map((t) => t.id)).toEqual(["a", "p"]);
     expect(countedSpending(snapshot, "2026-12").map((t) => t.id)).toEqual(["a"]);
+  });
+
+  it("counts a posted replacement once", async () => {
+    const { countedSpending, spentCents } = await import("./spend.ts");
+    const snapshot = ledger({
+      asOf: "2026-12-10",
+      transactions: [spend("posted", "2026-12-06", 9000, "dining")],
+    });
+    expect(spentCents(countedSpending(snapshot, "2026-12", true))).toBe(9000);
+  });
+});
+
+describe("pending in the hero", () => {
+  it("counts a pending charge in spent and in flex left", () => {
+    const snapshot = ledger({
+      asOf: "2026-12-10",
+      budget: [line({ categoryId: "dining", plannedCents: 40000 })],
+      transactions: [
+        spend("a", "2026-12-05", 10000, "dining"),
+        { ...spend("p", "2026-12-09", 5000, "dining"), pending: true },
+      ],
+    });
+    expect(heroFigures(snapshot, "2026-12", "2026-12-10").spentCents).toBe(15000);
+    expect(flexBudget(snapshot, "2026-12").leftCents).toBe(25000);
   });
 });
 

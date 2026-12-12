@@ -36,7 +36,7 @@ export const padTo = (curve: Cents[], length: number): Cents[] => {
 };
 
 export const spendLookup = (snapshot: Snapshot, months: IsoMonth[]): ((date: IsoDate) => Cents) => {
-  const expenses = expenseTransactions(snapshot);
+  const expenses = expenseTransactions(snapshot, true);
   const byDate = new Map<IsoDate, Cents>();
   for (const month of new Set(months)) {
     for (const t of countedIn(snapshot, expenses, month)) {

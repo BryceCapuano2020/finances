@@ -1959,6 +1959,14 @@ h1:focus {
   background: var(--accent);
   box-shadow: 0 0 0 2px var(--surface);
 }
+.spend-partial {
+  position: absolute;
+  transform: translate(-100%, -30px);
+  margin-left: 10px;
+  font-size: 11px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
 .spend-key {
   display: flex;
   justify-content: flex-end;

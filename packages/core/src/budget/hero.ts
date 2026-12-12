@@ -65,7 +65,7 @@ export const flexBudget = (snapshot: Snapshot, month: IsoMonth): FlexBudget => {
     snapshot.categories.filter((c) => c.variability === "flexible").map((c) => c.id),
   );
   const lines = budgetFor(snapshot, month).filter((l) => flexible.has(l.categoryId));
-  const counted = countedIn(snapshot, expenseTransactions(snapshot), month);
+  const counted = countedIn(snapshot, expenseTransactions(snapshot, true), month);
   const budget = lines.reduce((sum, l) => sum + l.plannedCents + l.rolloverCents, 0);
   const spent = lines.reduce((sum, l) => sum + spentIn(counted, l.categoryId), 0);
   return {
@@ -78,7 +78,7 @@ export const heroFigures = (snapshot: Snapshot, month: IsoMonth, today: IsoDate)
   const past = monthOf(today) > month;
   const day = clampToMonth(today, month);
   const usual = comparePeriod(snapshot, periodOf("month", day), day, "usual");
-  const counted = countedIn(snapshot, expenseTransactions(snapshot), month);
+  const counted = countedIn(snapshot, expenseTransactions(snapshot, true), month);
   const spent = spentCents(counted);
   const usualTotalCents = usual.referenceTotalCents;
   const usualToDate = past ? usualTotalCents : usual.referenceToDateCents;

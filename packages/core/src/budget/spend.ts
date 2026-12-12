@@ -7,9 +7,9 @@ import { linkPaybacks } from "./paybacks.ts";
 const idsOfKind = (snapshot: Snapshot, kind: "income" | "expense"): Set<string> =>
   new Set(snapshot.categories.filter((c) => c.kind === kind).map((c) => c.id));
 
-export const expenseTransactions = (snapshot: Snapshot): Transaction[] => {
+export const expenseTransactions = (snapshot: Snapshot, withPending = false): Transaction[] => {
   const ids = idsOfKind(snapshot, "expense");
-  return countedTransactions(snapshot).filter(
+  return countedTransactions(snapshot, withPending).filter(
     (t) => t.categoryId !== null && ids.has(t.categoryId),
   );
 };
@@ -52,5 +52,8 @@ export const countedIn = (
   );
 };
 
-export const countedSpending = (snapshot: Snapshot, month: IsoMonth): Transaction[] =>
-  countedIn(snapshot, expenseTransactions(snapshot), month);
+export const countedSpending = (
+  snapshot: Snapshot,
+  month: IsoMonth,
+  withPending = false,
+): Transaction[] => countedIn(snapshot, expenseTransactions(snapshot, withPending), month);
