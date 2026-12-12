@@ -1,7 +1,7 @@
 import { monthEnd, monthOf } from "../dates.ts";
 import type { Category, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
+import { comparePace } from "./compare-pace.ts";
 import { budgetFor } from "./for-month.ts";
-import { spendingPace } from "./pace.ts";
 import { countedIn, expenseTransactions, flexOnly, spentCents } from "./spend.ts";
 
 const BREAKDOWN_SIZE = 5;
@@ -57,11 +57,11 @@ const breakdownOf = (counted: Transaction[], categories: Category[]): BreakdownS
 export const heroFigures = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): HeroFigures => {
   const past = monthOf(today) > month;
   const day = clampToMonth(today, month);
-  const pace = spendingPace(snapshot, day);
+  const usual = comparePace(snapshot, day, "usual");
   const counted = countedIn(snapshot, flexOnly(snapshot, expenseTransactions(snapshot)), month);
   const spent = spentCents(counted);
-  const usualTotalCents = pace.average.at(-1) ?? 0;
-  const usualToDate = past ? usualTotalCents : (pace.average[dayOf(day)] ?? 0);
+  const usualTotalCents = usual.referenceTotalCents;
+  const usualToDate = past ? usualTotalCents : usual.referenceToDateCents;
   const length = dayOf(monthEnd(month));
   const daysLeft = past ? 0 : length - (monthOf(today) < month ? 0 : dayOf(today));
   const variability = new Map(snapshot.categories.map((c) => [c.id, c.variability]));
