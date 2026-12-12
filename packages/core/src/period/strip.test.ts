@@ -31,6 +31,12 @@ describe("yearStrip", () => {
     ]);
   });
 
+  it("counts a pending charge in its day", () => {
+    const pending = { ...spend("p", "2026-01-05", 3000), pending: true };
+    const days = yearStrip(ledger({ transactions: [pending] }), 2026, "2026-06-15");
+    expect(days[4]).toMatchObject({ spentCents: 3000, shade: 2 });
+  });
+
   it("marks days after today as future", () => {
     expect(strip.find((d) => d.date === "2026-06-15")?.future).toBe(false);
     expect(strip.find((d) => d.date === "2026-06-16")?.future).toBe(true);

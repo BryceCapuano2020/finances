@@ -26,9 +26,9 @@ describe("roomFigures", () => {
   const figures = roomFigures(snapshot, TODAY);
 
   it("sums month-to-date spending with a 14 day heat row", () => {
-    expect(figures.spending.spentCents).toBe(4500);
+    expect(figures.spending.spentCents).toBe(5000);
     expect(figures.spending.heat).toHaveLength(14);
-    expect(figures.spending.heat.at(-1)).toBe(0);
+    expect(figures.spending.heat.at(-1)).toBeGreaterThan(0);
     expect(figures.spending.heat.at(-2)).toBeGreaterThan(0);
   });
 
@@ -42,8 +42,8 @@ describe("roomFigures", () => {
   });
 
   it("shows flex left and how much of the flex budget is used", () => {
-    expect(figures.plan.flexLeftCents).toBe(5500);
-    expect(figures.plan.usedFraction).toBeCloseTo(0.45);
+    expect(figures.plan.flexLeftCents).toBe(5000);
+    expect(figures.plan.usedFraction).toBeCloseTo(0.5);
   });
 
   it("matches the hero flex left when a category is over", () => {

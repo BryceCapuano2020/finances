@@ -57,7 +57,7 @@ const paidBills = (snapshot: Snapshot, month: IsoMonth): Map<IsoDate, CalendarBi
   const names = new Map(snapshot.categories.map((c) => [c.id, c.name]));
   const rows = countedIn(
     snapshot,
-    expenseTransactions(snapshot).filter((t) => fixed.has(t.categoryId ?? "")),
+    expenseTransactions(snapshot, true).filter((t) => fixed.has(t.categoryId ?? "")),
     month,
   );
   const bills = new Map<IsoDate, CalendarBill[]>();
@@ -106,7 +106,7 @@ export const calendarMonth = (
   month: IsoMonth,
   today: IsoDate,
 ): CalendarDay[] => {
-  const spent = byDay(countedSpending(snapshot, month));
+  const spent = byDay(countedSpending(snapshot, month, true));
   const paid = paidBills(snapshot, month);
   const upcoming = upcomingBills(snapshot, month, today);
   const spentByDate = new Map([...spent].map(([date, rows]) => [date, spentCents(rows)]));
@@ -126,7 +126,7 @@ export const calendarMonth = (
 };
 
 export const dayTransactions = (snapshot: Snapshot, date: IsoDate): Transaction[] =>
-  countedSpending(snapshot, monthOf(date)).filter((t) => t.date === date);
+  countedSpending(snapshot, monthOf(date), true).filter((t) => t.date === date);
 
 export const billsLeftCents = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): number =>
   [...upcomingBills(snapshot, month, today).values()]

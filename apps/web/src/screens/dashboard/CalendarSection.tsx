@@ -142,6 +142,7 @@ export const CalendarSection = ({ month, day }: { month: IsoMonth; day?: IsoDate
                     <CategoryIcon name={c?.name ?? t.merchant} group={c?.group ?? ""} />
                   </span>
                   <span className="grow">{t.merchant}</span>
+                  {t.pending ? <span className="tag">Pending</span> : null}
                   <span className={`num ${t.amountCents > 0 ? "pos" : rowTone(c)}`}>
                     {rowAmount(t.amountCents)}
                   </span>
