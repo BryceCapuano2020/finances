@@ -1,5 +1,7 @@
-import type { IsoDate, Snapshot } from "../domain.ts";
-import { netTransactions } from "./net.ts";
+import { countedIn, expenseTransactions } from "../budget/spend.ts";
+import { addMonths, monthOf } from "../dates.ts";
+import type { IsoDate, Snapshot, Transaction } from "../domain.ts";
+import { countedTransactions } from "./counted.ts";
 
 export interface FlowNode {
   id: string;
@@ -34,12 +36,30 @@ const UNCATEGORIZED = "Uncategorized";
 
 const clampRate = (rate: number): number => Math.max(-1, Math.min(1, rate));
 
+const monthsIn = (from: IsoDate, to: IsoDate): string[] => {
+  const months: string[] = [];
+  for (let m = monthOf(from); m <= monthOf(to); m = addMonths(m, 1)) months.push(m);
+  return months;
+};
+
+const inRange = (t: Transaction, from: IsoDate, to: IsoDate): boolean =>
+  t.date >= from && t.date <= to;
+
+const rowsIn = (snapshot: Snapshot, from: IsoDate, to: IsoDate): Transaction[] => {
+  const kinds = new Map(snapshot.categories.map((c) => [c.id, c.kind]));
+  const expenses = expenseTransactions(snapshot);
+  const counted = monthsIn(from, to).flatMap((m) => countedIn(snapshot, expenses, m));
+  const others = countedTransactions(snapshot).filter(
+    (t) => kinds.get(t.categoryId ?? "") !== "expense",
+  );
+  return [...counted, ...others].filter((t) => inRange(t, from, to));
+};
+
 const totals = (snapshot: Snapshot, from: IsoDate, to: IsoDate) => {
   const byId = new Map(snapshot.categories.map((c) => [c.id, c]));
   const income = new Map<string, Entry>();
   const expense = new Map<string, Entry>();
-  for (const t of netTransactions(snapshot)) {
-    if (t.date < from || t.date > to) continue;
+  for (const t of rowsIn(snapshot, from, to)) {
     const category = t.categoryId ? byId.get(t.categoryId) : undefined;
     if (category?.kind === "transfer") continue;
     const isIncome = category ? category.kind === "income" : t.amountCents > 0;

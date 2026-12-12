@@ -8,6 +8,10 @@ export interface Return {
   annualized: number | null;
 }
 
+export type FlowSeen = (flow: InvestmentFlow, date: IsoDate) => boolean;
+
+const always: FlowSeen = (flow, date) => flow.date <= date;
+
 const boundaries = (flows: InvestmentFlow[], from: IsoDate, to: IsoDate): IsoDate[] => {
   const inside = flows.map((f) => f.date).filter((d) => d > from && d < to);
   return [...new Set([from, ...inside.sort(), to])];
@@ -18,6 +22,7 @@ export const chainReturn = (
   flows: InvestmentFlow[],
   from: IsoDate,
   to: IsoDate,
+  seen: FlowSeen = always,
 ): Return => {
   const points = boundaries(flows, from, to);
   let growth = 1;
@@ -27,7 +32,7 @@ export const chainReturn = (
     const startValue = valueOn(start);
     if (startValue <= 0) continue;
     const during = flows
-      .filter((f) => f.date > start && f.date <= end)
+      .filter((f) => seen(f, end) && !seen(f, start))
       .reduce((total, f) => total + f.amountCents, 0);
     growth *= (valueOn(end) - during) / startValue;
   }

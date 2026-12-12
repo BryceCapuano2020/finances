@@ -1,15 +1,15 @@
-import type { LedgerStore } from "@finances/core";
 import { d1Ledger } from "../../db/ledger.ts";
+import type { SyncStore } from "../../db/ledger-sync-state.ts";
 import type { Env } from "../../env.ts";
 import { type TokenVault, tokenVault } from "./vault.ts";
 
 export interface PlaidDeps {
   fetch?: typeof fetch;
   now?: () => Date;
-  ledger?: (db: D1Database) => LedgerStore;
+  ledger?: (db: D1Database) => SyncStore;
 }
 
-export const ledgerFor = (deps: PlaidDeps, db: D1Database): LedgerStore =>
+export const ledgerFor = (deps: PlaidDeps, db: D1Database): SyncStore =>
   (deps.ledger ?? d1Ledger)(db);
 
 export type PlaidApi = <T>(path: string, body: Record<string, unknown>) => Promise<T>;

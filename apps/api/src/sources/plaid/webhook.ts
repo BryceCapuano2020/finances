@@ -81,7 +81,7 @@ export const plaidWebhook = (deps: PlaidDeps = {}) =>
     if (!config || !token || !(await verifyWebhook(config.api, token, body, now)))
       return c.json({ error: "Unauthorized" }, 401);
 
-    if (!(await firstSeen(c.env.DB, await sha256Hex(body), now))) return c.json({ ok: true });
+    if (!(await firstSeen(c.env.DB, await sha256Hex(token), now))) return c.json({ ok: true });
 
     const event = JSON.parse(body) as WebhookEvent;
     if (!SYNC_EVENTS.has(`${event.webhook_type}:${event.webhook_code}`))

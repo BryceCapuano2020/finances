@@ -20,14 +20,18 @@ export const unlock = async (db: D1Database) => {
   await db.prepare("DELETE FROM plaid_locks WHERE name = 'sync'").run();
 };
 
-export const firstSeen = async (db: D1Database, bodyHash: string, now: Date): Promise<boolean> => {
+export const firstSeen = async (
+  db: D1Database,
+  deliveryKey: string,
+  now: Date,
+): Promise<boolean> => {
   await db
     .prepare("DELETE FROM plaid_webhook_seen WHERE seen_at < ?")
     .bind(minutesFrom(now, -REPLAY_MINUTES))
     .run();
   const result = await db
     .prepare("INSERT OR IGNORE INTO plaid_webhook_seen (body_hash, seen_at) VALUES (?, ?)")
-    .bind(bodyHash, now.toISOString())
+    .bind(deliveryKey, now.toISOString())
     .run();
   return result.meta.changes === 1;
 };

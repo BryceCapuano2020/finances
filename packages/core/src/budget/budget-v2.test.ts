@@ -258,6 +258,10 @@ describe("sinkingFunds", () => {
 });
 
 describe("thirdPaycheck", () => {
+  it("returns null for an invalid month", () => {
+    expect(thirdPaycheck(ledger({}), "2030-13")).toBeNull();
+  });
+
   const paydays = [
     "2026-09-04",
     "2026-09-18",

@@ -6,7 +6,6 @@ import {
   detectRecurring,
   findTransferPairs,
   type IsoDate,
-  type LedgerStore,
   monthOf,
   runDetectors,
   type Snapshot,
@@ -15,7 +14,9 @@ import {
   type Transaction,
   toRecurringStream,
 } from "@finances/core";
+import type { SyncStore } from "./db/ledger-sync-state.ts";
 
+export const SKIPPED = "skipped:";
 const SYNC_LOOKBACK_DAYS = 45;
 const INSIGHT_WINDOW_DAYS = 730;
 
@@ -24,19 +25,17 @@ const withTransactions = (snapshot: Snapshot, changed: Transaction[]): Snapshot 
   return { ...snapshot, transactions: snapshot.transactions.map((t) => byId.get(t.id) ?? t) };
 };
 
-const toReview = (snapshot: Snapshot, today: IsoDate): Transaction[] => {
+const toReview = (snapshot: Snapshot, today: IsoDate): string[] => {
   const month = monthOf(today);
   const ids = new Set([
     ...bigRefunds(snapshot, addMonths(month, -1)),
     ...bigRefunds(snapshot, month),
   ]);
-  return snapshot.transactions
-    .filter((t) => ids.has(t.id) && t.reviewed)
-    .map((t) => ({ ...t, reviewed: false }));
+  return snapshot.transactions.filter((t) => ids.has(t.id) && t.reviewed).map((t) => t.id);
 };
 
 export const runSync = async (
-  store: LedgerStore,
+  store: SyncStore,
   sources: Source[],
   today: IsoDate,
   now: () => string = () => new Date().toISOString(),
@@ -52,7 +51,8 @@ export const runSync = async (
         counts: {},
         error: e instanceof Error ? e.message : String(e),
       }));
-    await store.recordSync({ ...result, startedAt, finishedAt: now() });
+    if (!result.error?.startsWith(SKIPPED))
+      await store.recordSync({ ...result, startedAt, finishedAt: now() });
   }
   const snapshot = await store.snapshot(addDays(today, -INSIGHT_WINDOW_DAYS), today);
   await store.recordBalances(
@@ -61,10 +61,17 @@ export const runSync = async (
       .map((a) => ({ accountId: a.id, date: today, balanceCents: a.balanceCents })),
   );
   const recategorized = recategorize(snapshot);
-  const reviewBack = toReview(withTransactions(snapshot, recategorized), today);
-  const changed = [...new Map([...recategorized, ...reviewBack].map((t) => [t.id, t])).values()];
-  if (changed.length > 0) await store.upsertTransactions(changed);
-  const current = withTransactions(snapshot, changed);
+  const categorized = withTransactions(snapshot, recategorized);
+  const reviewBack = toReview(categorized, today);
+  await store.recategorize(recategorized);
+  await store.reopenReview(reviewBack);
+  const reopened = new Set(reviewBack);
+  const current = {
+    ...categorized,
+    transactions: categorized.transactions.map((t) =>
+      reopened.has(t.id) ? { ...t, reviewed: false } : t,
+    ),
+  };
   const marks = await store.recurringMarks();
   await store.replaceRecurring(
     "detected",

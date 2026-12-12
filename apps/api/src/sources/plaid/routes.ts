@@ -1,3 +1,4 @@
+import { todayIso } from "@finances/core";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import type { Env } from "../../env.ts";
@@ -54,7 +55,8 @@ const removeItem = (deps: PlaidDeps) =>
     await api("/item/remove", { access_token: accessToken }).catch((e: unknown) => {
       if (!(e instanceof PlaidError && e.code === "ITEM_NOT_FOUND")) throw e;
     });
-    await ledgerFor(deps, c.env.DB).removeAccounts(await items.accountIds(itemId));
+    const closedOn = todayIso((deps.now ?? (() => new Date()))(), c.env.APP_TIME_ZONE);
+    await ledgerFor(deps, c.env.DB).closeAccounts(await items.accountIds(itemId), closedOn);
     await items.remove(itemId);
     return c.json({ ok: true });
   });

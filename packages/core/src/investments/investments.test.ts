@@ -32,6 +32,12 @@ describe("timeWeightedReturn", () => {
     expect(r.total).toBeCloseTo((11000 / 10000) * (17600 / 16000) - 1);
   });
 
+  it("subtracts a deposit only in the segment whose end balance includes it", () => {
+    const balances = [bal("2026-01-01", 10000), bal("2026-01-10", 10500), bal("2026-01-31", 16800)];
+    const r = timeWeightedReturn(balances, [flow("2026-01-15", 5000)], "2026-01-01", "2026-01-31");
+    expect(r.total).toBeCloseTo((10500 / 10000) * (11800 / 10500) - 1);
+  });
+
   it("treats a day-one contribution as part of the start value", () => {
     const balances = [bal("2026-01-01", 10000), bal("2026-01-31", 10500)];
     const r = timeWeightedReturn(balances, [flow("2026-01-01", 10000)], "2026-01-01", "2026-01-31");

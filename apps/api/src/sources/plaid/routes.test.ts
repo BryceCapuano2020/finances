@@ -71,7 +71,7 @@ it("removes a dead item through POST /items/:id/remove", async () => {
   await exec.done();
   expect((await routes.request("/items/item-1/remove", { method: "POST" }, env)).status).toBe(200);
   expect(fake.seen.some((s) => s.path === "/item/remove")).toBe(true);
-  expect(log.some((l) => l.startsWith("removeAccounts"))).toBe(true);
+  expect(log.some((l) => l.startsWith("closeAccounts"))).toBe(true);
   expect(await db.prepare("SELECT 1 FROM plaid_items").first()).toBeNull();
   expect((await routes.request("/items/nope/remove", { method: "POST" }, env)).status).toBe(404);
 });
@@ -210,13 +210,13 @@ it("hides the sandbox route outside sandbox", async () => {
   expect(fake.seen).toEqual([]);
 });
 
-it("removes the item's accounts when it is removed", async () => {
+it("closes the item's accounts when it is removed", async () => {
   const { fake, log, routes, env, exec } = setup();
   const { path, init } = post("/exchange", { public_token: "p", institution_name: "Test Bank" });
   await routes.request(path, init, env, exec.ctx);
   await exec.done();
   expect((await routes.request("/items/item-1", { method: "DELETE" }, env)).status).toBe(200);
-  const removed = log.find((l) => l.startsWith("removeAccounts"));
+  const removed = log.find((l) => l.startsWith("closeAccounts"));
   expect(removed?.split(" ")[1]?.split(",").sort()).toEqual([
     "plaid:acc_brk",
     "plaid:acc_card",
@@ -234,7 +234,7 @@ it("treats ITEM_NOT_FOUND on removal as already removed", async () => {
   await routes.request(path, init, env, exec.ctx);
   await exec.done();
   expect((await routes.request("/items/item-1", { method: "DELETE" }, env)).status).toBe(200);
-  expect(log.some((l) => l.startsWith("removeAccounts"))).toBe(true);
+  expect(log.some((l) => l.startsWith("closeAccounts"))).toBe(true);
   expect(await db.prepare("SELECT 1 FROM plaid_items").first()).toBeNull();
   expect(await db.prepare("SELECT 1 FROM plaid_item_accounts").first()).toBeNull();
 });
@@ -254,4 +254,30 @@ it("syncs with the configured time zone", async () => {
     .prepare("SELECT MAX(date) AS d FROM account_balances")
     .first<{ d: string }>();
   expect(row?.d).toBe("2030-11-30");
+});
+
+it("keeps history and investment flows when an item is removed, and closes its accounts", async () => {
+  const { db, routes, env, exec } = setup();
+  const { path, init } = post("/exchange", { public_token: "p", institution_name: "Test Bank" });
+  await routes.request(path, init, env, exec.ctx);
+  await exec.done();
+  await db.prepare("INSERT INTO tags (id, name) VALUES ('tag1', 'Trip')").run();
+  await db
+    .prepare("INSERT INTO transaction_tags (transaction_id, tag_id) VALUES ('plaid:tx1', 'tag1')")
+    .run();
+  const count = async (table: string) =>
+    (await db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>())?.n;
+  const before = { tx: await count("transactions"), flows: await count("investment_flows") };
+  expect(before.tx).toBeGreaterThan(0);
+  expect(before.flows).toBeGreaterThan(0);
+  expect((await routes.request("/items/item-1", { method: "DELETE" }, env)).status).toBe(200);
+  expect(await count("transactions")).toBe(before.tx);
+  expect(await count("investment_flows")).toBe(before.flows);
+  expect(await count("transaction_tags")).toBe(1);
+  const open = await db
+    .prepare("SELECT COUNT(*) AS n FROM accounts WHERE closed_on IS NULL")
+    .first<{ n: number }>();
+  expect(open?.n).toBe(0);
+  const items = await (await routes.request("/items", {}, env)).json();
+  expect(items).toEqual({ items: [] });
 });

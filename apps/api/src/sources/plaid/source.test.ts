@@ -163,7 +163,7 @@ it("skips when another sync holds the lock, and releases it afterwards", async (
   expect(await tryLock(db, NOW)).toBe(true);
   const skipped = await source.sync(ledger, "2030-10-01");
   expect(skipped).toMatchObject({
-    ok: true,
+    ok: false,
     counts: {},
     error: expect.stringContaining("already running"),
   });
@@ -261,4 +261,119 @@ it("reads the products from /item/get once and stores them", async () => {
   await source.sync(ledger, "2030-10-01");
   expect(paths(fake).filter((p) => p === "/item/get")).toHaveLength(1);
   expect((await items.withTokens())[0]?.products).toEqual(["transactions", "investments"]);
+});
+
+const plaidTx = (id: string, over: Record<string, unknown> = {}) => ({
+  transaction_id: id,
+  account_id: "acc_chk",
+  amount: 10,
+  date: "2030-11-02",
+  name: id,
+  pending: false,
+  ...over,
+});
+
+const pagesByCursor = (pages: Record<string, unknown>) => (body: Record<string, unknown>) =>
+  pages[String(body.cursor ?? "")];
+
+it("carries tags, transfer pairs, payback links and overrides to the posted row, removal on an earlier page", async () => {
+  const { db, ledger, source } = await setup({
+    "/transactions/sync": pagesByCursor({
+      "": {
+        added: [
+          plaidTx("p1", { pending: true }),
+          plaidTx("other", { account_id: "acc_sav", amount: -10 }),
+        ],
+        modified: [],
+        removed: [],
+        next_cursor: "c1",
+        has_more: false,
+      },
+      c1: {
+        added: [],
+        modified: [],
+        removed: [{ transaction_id: "p1" }],
+        next_cursor: "c2",
+        has_more: true,
+      },
+      c2: {
+        added: [plaidTx("s1", { pending_transaction_id: "p1" })],
+        modified: [],
+        removed: [],
+        next_cursor: "c3",
+        has_more: false,
+      },
+    }),
+  });
+  await source.sync(ledger, "2030-10-01");
+  await db.prepare("INSERT INTO tags (id, name) VALUES ('tag1', 'Trip')").run();
+  await db
+    .prepare("INSERT INTO transaction_tags (transaction_id, tag_id) VALUES ('plaid:p1', 'tag1')")
+    .run();
+  await db
+    .prepare(
+      "INSERT INTO transfer_pairs (id, out_id, in_id, confirmed) VALUES ('pair1', 'plaid:p1', 'plaid:other', 1)",
+    )
+    .run();
+  await db
+    .prepare(
+      "INSERT INTO payback_links (id, charge_id, payback_id, confirmed) VALUES ('pb1', 'plaid:other', 'plaid:p1', 1)",
+    )
+    .run();
+  await ledger.setOverride("plaid:p1", { notes: "kept" });
+  await db.prepare("UPDATE plaid_items SET cursor = 'c1'").run();
+  await source.sync(ledger, "2030-10-01");
+  const ids = async (sql: string) =>
+    (await db.prepare(sql).all<Record<string, string>>()).results.map((r) => Object.values(r));
+  expect(await ids("SELECT transaction_id, tag_id FROM transaction_tags")).toEqual([
+    ["plaid:s1", "tag1"],
+  ]);
+  expect(await ids("SELECT out_id, in_id FROM transfer_pairs")).toEqual([
+    ["plaid:s1", "plaid:other"],
+  ]);
+  expect(await ids("SELECT charge_id, payback_id FROM payback_links")).toEqual([
+    ["plaid:other", "plaid:s1"],
+  ]);
+  expect(await ids("SELECT transaction_id, notes FROM transaction_overrides")).toEqual([
+    ["plaid:s1", "kept"],
+  ]);
+});
+
+it("does not record a skipped run in sync history", async () => {
+  const { db, fake } = await setup();
+  await tryLock(db, NOW);
+  const { runPlaidSync } = await import("./source.ts");
+  await runPlaidSync(plaidEnv(db), { fetch: fake.fetchFn, now: () => NOW });
+  expect(await db.prepare("SELECT 1 FROM sync_runs").first()).toBeNull();
+});
+
+it.each([
+  ["a server error", plaidError("INTERNAL_SERVER_ERROR", 500)],
+  ["a rate limit", plaidError("RATE_LIMIT_EXCEEDED", 429)],
+])("does not mark the bank as broken after %s", async (_name, failure) => {
+  const { items, ledger, source } = await setup({ "/accounts/get": failure });
+  const result = await source.sync(ledger, "2030-10-01");
+  expect(result.ok).toBe(false);
+  expect((await items.list())[0]?.error).toBeNull();
+});
+
+it("does not mark the bank as broken after a network failure", async () => {
+  const { db, items, ledger } = await setup();
+  const source = plaidSource(plaidEnv(db), {
+    fetch: async () => {
+      throw new Error("network down");
+    },
+    now: () => NOW,
+  });
+  expect((await source.sync(ledger, "2030-10-01")).ok).toBe(false);
+  expect((await items.list())[0]?.error).toBeNull();
+});
+
+it("keeps an earlier item error when a later failure is transient", async () => {
+  const { items, ledger, source } = await setup({
+    "/accounts/get": plaidError("INTERNAL_SERVER_ERROR", 500),
+  });
+  await items.setError("item-1", "ITEM_LOGIN_REQUIRED", NOW.toISOString());
+  await source.sync(ledger, "2030-10-01");
+  expect((await items.list())[0]?.error).toBe("ITEM_LOGIN_REQUIRED");
 });
