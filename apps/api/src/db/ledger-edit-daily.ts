@@ -21,7 +21,19 @@ import {
   toTransferPair,
 } from "./ledger-rows.ts";
 
+export type RecurringDecisionValue = "confirmed" | "rejected";
+
+export interface RecurringDecision {
+  streamKey: string;
+  decision: RecurringDecisionValue;
+  decidedAt: string;
+}
+
 export interface LedgerDailyEdits {
+  setRecurringDecision(
+    streamKey: string,
+    decision: RecurringDecisionValue,
+  ): Promise<RecurringDecision>;
   confirmTransferPair(outId: string, inId: string): Promise<TransferPair | null>;
   deleteTransferPair(id: string): Promise<boolean>;
   confirmPaybackLink(id: string): Promise<PaybackLink | null>;
@@ -46,7 +58,11 @@ const previousMonth = (month: IsoMonth): IsoMonth => {
   return date.toISOString().slice(0, 7);
 };
 
-export const ledgerDailyEdits = (db: D1Database, newId: () => string): LedgerDailyEdits => {
+export const ledgerDailyEdits = (
+  db: D1Database,
+  newId: () => string,
+  now: () => string,
+): LedgerDailyEdits => {
   const run = (sql: string, ...params: unknown[]) =>
     db
       .prepare(sql)
@@ -66,6 +82,18 @@ export const ledgerDailyEdits = (db: D1Database, newId: () => string): LedgerDai
   };
 
   return {
+    async setRecurringDecision(streamKey, decision) {
+      const decidedAt = now();
+      await run(
+        `INSERT INTO recurring_decisions (stream_key, decision, decided_at) VALUES (?, ?, ?)
+         ON CONFLICT(stream_key) DO UPDATE SET decision = excluded.decision, decided_at = excluded.decided_at`,
+        streamKey,
+        decision,
+        decidedAt,
+      );
+      return { streamKey, decision, decidedAt };
+    },
+
     async confirmTransferPair(outId, inId) {
       const r = await run(
         `INSERT INTO transfer_pairs (id, out_id, in_id, confirmed)

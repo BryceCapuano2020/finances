@@ -190,6 +190,10 @@ describe("GET /sync-status", () => {
 describe("GET /net-worth", () => {
   it("returns points in range", async () => {
     const { store, get } = await setup();
+    await store.upsertAccounts([
+      makeAccount({ balanceCents: 100 }),
+      makeAccount({ id: "a2", externalId: "e2", balanceCents: -10 }),
+    ]);
     await store.recordBalances([
       { accountId: "a1", date: "2026-01-01", balanceCents: 100 },
       { accountId: "a2", date: "2026-01-01", balanceCents: -10 },
@@ -245,4 +249,33 @@ describe("paging, caps and errors", () => {
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: "internal error" });
   });
+});
+
+describe("count as spending and recurring decisions", () => {
+  it("patches countAsSpending and returns the transaction", async () => {
+    const { send } = await setup();
+    const res = await send("PATCH", "/transactions/t1", { countAsSpending: false });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ id: "t1", countAsSpending: false });
+    expect((await send("PATCH", "/transactions/t1", { countAsSpending: "no" })).status).toBe(400);
+  });
+
+  it("lists and saves recurring decisions", async () => {
+    const { get, send } = await setup();
+    expect(await (await get("/recurring/decisions")).json()).toEqual([]);
+    const saved = await send("PUT", "/recurring/decisions/gym%7Cmonthly", { decision: "rejected" });
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({ streamKey: "gym|monthly", decision: "rejected" });
+    expect(await (await get("/recurring/decisions")).json()).toMatchObject([
+      { streamKey: "gym|monthly", decision: "rejected" },
+    ]);
+  });
+
+  it.each([{}, { decision: "maybe" }, { decision: "confirmed", extra: 1 }])(
+    "rejects decision body %j",
+    async (body) => {
+      const { send } = await setup();
+      expect((await send("PUT", "/recurring/decisions/k", body)).status).toBe(400);
+    },
+  );
 });

@@ -63,6 +63,7 @@ export interface TransactionRow {
   logo_url: string | null;
   counterparty: string | null;
   tag_ids_json: string;
+  count_as_spending: number | null;
   category_from_user: number;
   notes: string;
   pending: number;
@@ -168,6 +169,7 @@ export const toTransaction = (r: TransactionRow): Transaction => {
     ...(r.logo_url ? { logoUrl: r.logo_url } : {}),
     ...(r.counterparty ? { counterparty: r.counterparty } : {}),
     ...(tagIds.length ? { tagIds } : {}),
+    ...(r.count_as_spending === null ? {} : { countAsSpending: r.count_as_spending === 1 }),
     notes: r.notes,
     pending: r.pending === 1,
     reviewed: r.reviewed === 1,

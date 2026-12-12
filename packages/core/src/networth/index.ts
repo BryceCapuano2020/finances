@@ -67,11 +67,24 @@ const buildTimelines = (input: NetWorthInput, from: IsoDate, backfill: boolean):
   });
 };
 
+const liveTotals = (
+  accounts: Account[],
+): Pick<NetWorthPoint, "assetsCents" | "liabilitiesCents"> => {
+  const open = accounts.filter((a) => !a.closedOn).map((a) => a.balanceCents);
+  return {
+    assetsCents: open.filter((c) => c >= 0).reduce((sum, c) => sum + c, 0),
+    liabilitiesCents: open.filter((c) => c < 0).reduce((sum, c) => sum + c, 0),
+  };
+};
+
+const reachesLatestBalance = (balances: DatedBalance[], to: IsoDate): boolean =>
+  balances.every((b) => b.date <= to);
+
 export const netWorthSeries = (
   input: NetWorthInput,
   from: IsoDate,
   to: IsoDate,
-  opts: { backfill: boolean },
+  opts: { backfill: boolean; liveEnd?: boolean },
 ): NetWorthPoint[] => {
   const timelines = buildTimelines(input, from, opts.backfill);
   const earliest = timelines.map((t) => t.start).sort()[0];
@@ -79,7 +92,9 @@ export const netWorthSeries = (
   const dates = [...new Set([from, to, ...timelines.flatMap((t) => t.changeDates)])]
     .filter((d) => d >= from && d <= to && d >= earliest)
     .sort();
+  const live = opts.liveEnd && reachesLatestBalance(input.balances, to);
   return dates.map((date) => {
+    if (live && date === to) return { date, ...liveTotals(input.accounts) };
     let assetsCents = 0;
     let liabilitiesCents = 0;
     for (const timeline of timelines) {

@@ -5,6 +5,7 @@ export interface TransactionOverride {
   categoryId?: string | null;
   notes?: string;
   reviewed?: boolean;
+  countAsSpending?: boolean;
 }
 
 export type LedgerWrites = LedgerWriter &
@@ -381,13 +382,14 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
     async setOverride(transactionId, o) {
       const r = await db
         .prepare(
-          `INSERT INTO transaction_overrides (transaction_id, category_id, category_override, notes, reviewed, updated_at)
-           SELECT id, ?, ?, ?, ?, ? FROM transactions WHERE id = ?
+          `INSERT INTO transaction_overrides (transaction_id, category_id, category_override, notes, reviewed, count_as_spending, updated_at)
+           SELECT id, ?, ?, ?, ?, ?, ? FROM transactions WHERE id = ?
            ON CONFLICT(transaction_id) DO UPDATE SET
              category_id = CASE WHEN excluded.category_override = 1 THEN excluded.category_id ELSE category_id END,
              category_override = MAX(category_override, excluded.category_override),
              notes = COALESCE(excluded.notes, notes),
              reviewed = COALESCE(excluded.reviewed, reviewed),
+             count_as_spending = COALESCE(excluded.count_as_spending, count_as_spending),
              updated_at = excluded.updated_at`,
         )
         .bind(
@@ -395,6 +397,7 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
           flag(o.categoryId !== undefined),
           o.notes ?? null,
           o.reviewed === undefined ? null : flag(o.reviewed),
+          o.countAsSpending === undefined ? null : flag(o.countAsSpending),
           now(),
           transactionId,
         )

@@ -16,6 +16,7 @@ import {
 } from "@finances/core";
 import { investmentFlows } from "../sources/plaid/flows.ts";
 import { prices } from "../sources/tiingo/index.ts";
+import type { RecurringDecision } from "./ledger-edit-daily.ts";
 import { backfillTransactionsSql, balancesSql, toDatedBalance } from "./ledger-networth.ts";
 import {
   type AccountRow,
@@ -60,6 +61,7 @@ export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
     accountBalances(to: IsoDate): Promise<DatedBalance[]>;
     investmentFlows(from: IsoDate, to: IsoDate): Promise<InvestmentFlow[]>;
     prices(symbol: string, from: IsoDate, to: IsoDate): Promise<PricePoint[]>;
+    recurringDecisions(): Promise<RecurringDecision[]>;
     tags(): Promise<Tag[]>;
     savedFilters(): Promise<SavedFilter[]>;
     budgetSettings(): Promise<BudgetSettings>;
@@ -108,6 +110,19 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
     accountBalances: (to) => all(toDatedBalance, balancesSql, to),
     investmentFlows: (from, to) => investmentFlows(db, from, to),
     prices: (symbol, from, to) => prices(db, symbol, from, to),
+    recurringDecisions: () =>
+      all(
+        (r: {
+          stream_key: string;
+          decision: RecurringDecision["decision"];
+          decided_at: string;
+        }) => ({
+          streamKey: r.stream_key,
+          decision: r.decision,
+          decidedAt: r.decided_at,
+        }),
+        "SELECT * FROM recurring_decisions ORDER BY stream_key",
+      ),
     tags,
     savedFilters: () => all(toSavedFilter, "SELECT * FROM saved_filters ORDER BY name, id"),
     budgetSettings: readBudgetSettings,
@@ -124,6 +139,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
       ]);
       return netWorthSeries({ accounts: accountRows, balances, transactions }, from, to, {
         backfill,
+        liveEnd: true,
       });
     },
 
