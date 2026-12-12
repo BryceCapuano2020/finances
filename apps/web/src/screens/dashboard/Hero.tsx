@@ -1,14 +1,29 @@
-import { budgetRows, formatDollars, heroFigures, monthOf, spendingPace } from "@finances/core";
+import {
+  budgetRows,
+  compareAvailability,
+  comparePace,
+  formatDollars,
+  heroFigures,
+  monthOf,
+} from "@finances/core";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { Chip } from "../../components/Chip.tsx";
 import { HoverChart } from "../../components/HoverChart.tsx";
 import { MonthStepper } from "../../components/MonthStepper.tsx";
+import { Select } from "../../components/Select.tsx";
 import { SyncPill } from "../../components/SyncPill.tsx";
 import { useData } from "../../data.tsx";
+import { useCompareMode } from "../../hooks/useCompareMode.ts";
 import { breakdownRows } from "../../lib/breakdownRows.ts";
-import { monthName, shortDate } from "../../lib/dates.ts";
+import {
+  COMPARE_OPTIONS,
+  compareDates,
+  referenceName,
+  referencePoint,
+  xLabel,
+} from "../../lib/compare.ts";
+import { monthName } from "../../lib/dates.ts";
 import { heroChip, heroDay, projectedVisible, tintFor } from "../../lib/hero.ts";
-import { paceSeries } from "../../lib/pace.ts";
 import { setParams, useLocation } from "../../router.ts";
 import { NeedsBanner } from "./NeedsBanner.tsx";
 
@@ -30,9 +45,15 @@ export const Hero = () => {
   const month = params.get("m") ?? monthOf(today);
   const day = heroDay(today, month);
   const figures = heroFigures(snapshot, month, today);
-  const { current, average } = paceSeries(spendingPace(snapshot, day), month);
-  const hasUsual = figures.usualTotalCents > 0;
-  const chip = hasUsual ? heroChip(figures.deltaCents) : null;
+  const available = compareAvailability(snapshot, day);
+  const [mode, setMode] = useCompareMode(available);
+  const cmp = comparePace(snapshot, day, mode);
+  const { current, reference } = compareDates(mode, day, cmp);
+  const name = referenceName(mode, cmp.referenceLabel);
+  const hasReference = cmp.referenceTotalCents > 0;
+  const chip = hasReference ? heroChip(cmp.deltaCents) : null;
+  const versus = /^(Usual|Last)/.test(name) ? name.toLowerCase() : name;
+  const monthly = mode !== "week" && mode !== "year";
   const rows = breakdownRows(budgetRows(snapshot, month, today), snapshot.categories).slice(
     0,
     ROWS,
@@ -43,7 +64,11 @@ export const Hero = () => {
         <h1 tabIndex={-1}>{monthName(month)}</h1>
         <MonthStepper
           month={month}
-          onChange={(m) => setParams(new URLSearchParams({ m }), "push")}
+          onChange={(m) => {
+            const next = new URLSearchParams(params);
+            next.set("m", m);
+            setParams(next, "push");
+          }}
         />
         <span className="hero-sync">
           <SyncPill />
@@ -53,27 +78,38 @@ export const Hero = () => {
       <div className="hero-grid">
         <div className="hero-figures">
           <div className="label">Spent</div>
-          <h2 className="hero-number num">{formatDollars(figures.spentCents)}</h2>
-          {chip ? (
-            <Chip tone={chip.tone}>
-              <span aria-hidden="true">{chip.arrow === "down" ? "↓" : "↑"}</span>
-              {chip.amount} vs usual
-            </Chip>
-          ) : null}
+          <h2 className="hero-number num">{formatDollars(cmp.spentCents)}</h2>
+          <Select
+            label="Compare"
+            value={mode}
+            options={COMPARE_OPTIONS.map((o) => ({ ...o, disabled: !available[o.value] }))}
+            onChange={(v) => setMode(v as typeof mode)}
+            className="compare"
+            triggerContent={
+              <span className={`chip compare-chip ${chip?.tone ?? ""}`}>
+                {chip ? (
+                  <span aria-hidden="true">{chip.arrow === "down" ? "\u2193" : "\u2191"}</span>
+                ) : null}
+                {chip ? `${chip.amount} vs ${versus}` : `vs ${versus}`}
+              </span>
+            }
+          />
           <div className="hero-stats">
-            {hasUsual ? (
+            {hasReference ? (
               <Figure
-                label={`Usual by ${shortDate(day)}`}
-                value={formatDollars(figures.usualToDateCents)}
+                label={`${name} by ${referencePoint(mode, day)}`}
+                value={formatDollars(cmp.referenceToDateCents)}
               />
             ) : null}
-            <Figure label="Flex left" value={formatDollars(figures.flexLeftCents)} />
-            <Figure label="Days left" value={String(figures.daysLeft)} />
-            {hasUsual && projectedVisible(day) ? (
+            {monthly ? (
+              <Figure label="Flex left" value={formatDollars(figures.flexLeftCents)} />
+            ) : null}
+            {monthly ? <Figure label="Days left" value={String(figures.daysLeft)} /> : null}
+            {hasReference && monthly && projectedVisible(day) ? (
               <Figure
                 label="Projected"
                 value={formatDollars(figures.projectedCents)}
-                small={formatDollars(figures.usualTotalCents)}
+                small={formatDollars(cmp.referenceTotalCents)}
               />
             ) : null}
           </div>
@@ -81,12 +117,15 @@ export const Hero = () => {
         <div className="hero-chart">
           <HoverChart
             series={current}
-            reference={hasUsual ? average : []}
-            label="Spent this month and the usual"
+            reference={hasReference ? reference : []}
+            label={`Spent and ${name}`}
             zeroBased
+            referenceLabel={name}
+            xFormat={xLabel(cmp.xLabels)}
+            ticks={mode === "week" ? 7 : mode === "year" ? 6 : undefined}
             hero={{
               tone: chip?.tone ?? null,
-              endLabel: `Usual ${formatDollars(figures.usualTotalCents)}`,
+              endLabel: `${name} ${formatDollars(cmp.referenceTotalCents)}`,
             }}
           />
         </div>

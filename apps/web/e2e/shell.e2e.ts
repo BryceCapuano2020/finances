@@ -295,7 +295,7 @@ test.describe("dashboard hero", () => {
     const hero = page.locator('section[aria-label="Spending pace"]');
     await expect(hero.getByRole("heading", { level: 1 })).toHaveText("January");
     await expect(hero).not.toContainText("Projected");
-    await expect(hero).not.toContainText("vs usual");
+    await expect(hero).not.toContainText(/\$[\d,]+ vs usual/);
     await expect(hero).not.toContainText("Usual by");
     await expect(hero).toContainText("Flex left");
   });

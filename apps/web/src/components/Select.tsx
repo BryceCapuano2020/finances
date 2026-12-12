@@ -1,9 +1,10 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 export interface SelectOption {
   value: string;
   label: string;
   hint?: string;
+  disabled?: boolean;
 }
 
 export const Select = ({
@@ -13,6 +14,8 @@ export const Select = ({
   onChange,
   placeholder = "Choose",
   disabled = false,
+  triggerContent,
+  className = "",
 }: {
   label: string;
   value: string;
@@ -20,6 +23,8 @@ export const Select = ({
   onChange: (value: string) => void;
   placeholder?: string;
   disabled?: boolean;
+  triggerContent?: ReactNode;
+  className?: string;
 }) => {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -52,7 +57,9 @@ export const Select = ({
       close(true);
       return;
     }
-    const buttons = [...(root.current?.querySelectorAll<HTMLElement>(".menu-option") ?? [])];
+    const buttons = [
+      ...(root.current?.querySelectorAll<HTMLElement>(".menu-option:not(:disabled)") ?? []),
+    ];
     const at = buttons.indexOf(document.activeElement as HTMLElement);
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -71,8 +78,10 @@ export const Select = ({
   };
 
   return (
-    <div className="field menu" ref={root}>
-      <span id={`${id}-label`}>{label}</span>
+    <div className={`field menu ${className}`.trim()} ref={root}>
+      <span id={`${id}-label`} className={triggerContent ? "sr" : undefined}>
+        {label}
+      </span>
       <button
         ref={trigger}
         type="button"
@@ -83,7 +92,7 @@ export const Select = ({
         aria-labelledby={`${id}-label ${id}-value`}
         onClick={() => setOpen(!open)}
       >
-        <span id={`${id}-value`}>{selected?.label ?? placeholder}</span>
+        <span id={`${id}-value`}>{triggerContent ?? selected?.label ?? placeholder}</span>
         <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
           <path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.5" />
         </svg>
@@ -97,6 +106,7 @@ export const Select = ({
               type="button"
               className="menu-option"
               aria-pressed={o.value === value}
+              disabled={o.disabled ?? false}
               onClick={() => {
                 onChange(o.value);
                 close(true);
