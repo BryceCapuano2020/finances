@@ -378,6 +378,18 @@ export const demoInvestments = (
   to: string,
   scenario: string | null = null,
 ): InvestmentPerformance => {
+  if (scenario === "single-point") {
+    const only = { date: to, valueCents: INVESTMENT_START_CENTS };
+    return {
+      from,
+      to,
+      series: [only],
+      twr: { total: 0, annualized: null },
+      benchmark: { symbol: "SPY", series: [only], twr: { total: 0, annualized: null } },
+      contributions: { inCents: 0, outCents: 0, netCents: 0 },
+      availability: { balances: true, flows: false, prices: true },
+    };
+  }
   const days = daysBetween(from, to);
   const dayPoint = (i: number, growth: number, bias: number): ValuePoint => {
     const deposits = Math.floor(i / 30) * MONTHLY_DEPOSIT_CENTS;

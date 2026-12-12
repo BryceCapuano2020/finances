@@ -82,3 +82,16 @@ test.describe("investments", () => {
     await expect(s).toContainText("SPY return", { ignoreCase: true });
   });
 });
+
+test("a single balance date shows dashes and no chart", async ({ page }) => {
+  await page.goto("/?demo&investments=single-point#/accounts");
+  const s = page.locator('section[aria-label="Investment performance"]');
+  await expect(s).toContainText("Portfolio value", { ignoreCase: true });
+  const returns = s
+    .locator(".tile")
+    .filter({ hasText: /return/i })
+    .locator(".value");
+  await expect(returns).toHaveText(["-", "-"]);
+  await expect(s.locator(".hchart-line")).toHaveCount(0);
+  await expect(s).toContainText("Contributions appear after the first investment transaction sync");
+});

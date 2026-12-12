@@ -5,10 +5,12 @@ import { Segmented, Tile } from "../../components/ui.tsx";
 import { useInvestments } from "../../hooks/useInvestments.ts";
 import { signed } from "../../lib/format.ts";
 import {
+  hasHistory,
   INVESTMENT_RANGES,
   type InvestmentRange,
   investmentNotes,
   percentLabel,
+  returnLabel,
   toSeries,
 } from "../../lib/investments.ts";
 
@@ -19,6 +21,7 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
   const portfolio = toSeries(data?.series);
   const benchmark = toSeries(data?.benchmark?.series);
   const value = portfolio.at(-1)?.cents;
+  const history = hasHistory(data?.series);
   const c = data?.contributions;
 
   return (
@@ -39,25 +42,25 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
         <Tile label="Portfolio value" value={value === undefined ? "-" : formatDollars(value)} />
         <Tile
           label="Your return"
-          value={percentLabel(data?.twr?.total)}
+          value={returnLabel(data?.twr?.total, history)}
           sub={
-            data?.twr?.annualized != null
+            history && data?.twr?.annualized != null
               ? `${percentLabel(data.twr.annualized)} a year`
               : undefined
           }
         />
         <Tile
           label="SPY return"
-          value={percentLabel(data?.benchmark?.twr.total)}
+          value={returnLabel(data?.benchmark?.twr.total, history)}
           sub={
-            data?.benchmark?.twr.annualized != null
+            history && data?.benchmark?.twr.annualized != null
               ? `${percentLabel(data.benchmark.twr.annualized)} a year`
               : undefined
           }
         />
         <Tile label="Net contributions" value={c ? signed(c.netCents) : "-"} />
       </div>
-      {portfolio.length > 0 ? (
+      {history ? (
         <>
           <HoverChart
             series={portfolio}
