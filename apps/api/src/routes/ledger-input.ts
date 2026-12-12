@@ -126,3 +126,13 @@ export const parseOverride = (body: unknown) =>
   );
 
 export const hasCriteria = (criteria: RuleCriteria) => Object.keys(criteria).length > 0;
+
+const DAY_MS = 86_400_000;
+
+export const parseRange = (from: string | undefined, to: string | undefined, maxDays?: number) => {
+  const start = isoDate(from);
+  const end = isoDate(to);
+  if (!start || !end || start > end) return null;
+  const days = (Date.parse(end) - Date.parse(start)) / DAY_MS;
+  return maxDays !== undefined && days > maxDays ? null : { from: start, to: end };
+};

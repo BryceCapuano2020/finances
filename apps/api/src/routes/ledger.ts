@@ -4,8 +4,9 @@ import type { OverridableLedger } from "../db/ledger.ts";
 import { boundedInt, isoDate } from "../parse.ts";
 import { ledgerDailyRoutes } from "./ledger-daily.ts";
 import { ledgerEditRoutes } from "./ledger-edit.ts";
-import { parseOverride } from "./ledger-input.ts";
+import { parseOverride, parseRange } from "./ledger-input.ts";
 import { parseSearchParams } from "./ledger-input-daily.ts";
+import { ledgerInvestmentRoutes } from "./ledger-investments.ts";
 import { badRequest, found, notFound } from "./ledger-respond.ts";
 
 const parseLimit = boundedInt({ min: 1, max: 500, fallback: 100 });
@@ -13,15 +14,6 @@ const parseLimit = boundedInt({ min: 1, max: 500, fallback: 100 });
 const parseOffset = boundedInt({ min: 0, max: 1_000_000, fallback: 0 });
 
 const MAX_SNAPSHOT_DAYS = 731;
-const DAY_MS = 86_400_000;
-
-const parseRange = (from: string | undefined, to: string | undefined, maxDays?: number) => {
-  const start = isoDate(from);
-  const end = isoDate(to);
-  if (!start || !end || start > end) return null;
-  const days = (Date.parse(end) - Date.parse(start)) / DAY_MS;
-  return maxDays !== undefined && days > maxDays ? null : { from: start, to: end };
-};
 
 const syncSources: SourceName[] = ["plaid", "snaptrade"];
 
@@ -36,6 +28,7 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
 
   app.route("/", ledgerEditRoutes(store));
   app.route("/", ledgerDailyRoutes(store));
+  app.route("/", ledgerInvestmentRoutes(store));
 
   app.get("/accounts", async (c) => c.json(await store().accounts()));
 

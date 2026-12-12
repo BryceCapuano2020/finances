@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+import { makeAccount } from "../../test/builders.ts";
+import { testD1 } from "../../test/d1.ts";
+import { d1Ledger } from "../db/ledger.ts";
+import { ledgerRoutes } from "./ledger.ts";
+
+const balance = (accountId: string, date: string, balanceCents: number) => ({
+  accountId,
+  date,
+  balanceCents,
+});
+
+const setup = async () => {
+  const db = testD1();
+  const store = d1Ledger(db);
+  await store.upsertAccounts([
+    makeAccount({ id: "i1", externalId: "i1", type: "investment", source: "plaid" }),
+    makeAccount({ id: "i2", externalId: "i2", type: "investment", source: "plaid" }),
+    makeAccount({ id: "c1", externalId: "c1", type: "cash", source: "plaid" }),
+  ]);
+  const app = ledgerRoutes(() => store);
+  const get = async (query: string) => {
+    const res = await app.request(`/investments/performance?${query}`);
+    return { status: res.status, body: (await res.json()) as Record<string, any> };
+  };
+  const addFlow = (accountId: string, date: string, amountCents: number) =>
+    db
+      .prepare(
+        "INSERT INTO investment_flows (plaid_id, account_id, date, amount_cents) VALUES (?, ?, ?, ?)",
+      )
+      .bind(`${accountId}:${date}`, accountId, date, amountCents)
+      .run();
+  const addPrice = (date: string, closeCents: number) =>
+    db
+      .prepare("INSERT INTO prices (symbol, date, close_cents) VALUES ('SPY', ?, ?)")
+      .bind(date, closeCents)
+      .run();
+  return { store, get, addFlow, addPrice };
+};
+
+const range = "from=2026-01-01&to=2026-02-01";
+
+const seedGrowth = async (s: Awaited<ReturnType<typeof setup>>) => {
+  await s.store.recordBalances([
+    balance("i1", "2026-01-01", 100_000),
+    balance("i1", "2026-01-15", 105_000),
+    balance("i1", "2026-02-01", 115_500),
+    balance("c1", "2026-01-01", 9_999_999),
+  ]);
+  await s.addFlow("i1", "2026-01-15", 5_000);
+  await s.addPrice("2026-01-01", 40_000);
+  await s.addPrice("2026-02-01", 44_000);
+};
+
+describe("GET /investments/performance", () => {
+  it("returns twr, benchmark, contributions and the value series", async () => {
+    const s = await setup();
+    await seedGrowth(s);
+    const { status, body } = await s.get(range);
+    expect(status).toBe(200);
+    expect(body.twr.total).toBeCloseTo(0.1, 6);
+    expect(body.twr.annualized).toBeNull();
+    expect(body.contributions).toEqual({ inCents: 5_000, outCents: 0, netCents: 5_000 });
+    expect(body.series).toEqual([
+      { date: "2026-01-01", valueCents: 100_000 },
+      { date: "2026-01-15", valueCents: 105_000 },
+      { date: "2026-02-01", valueCents: 115_500 },
+    ]);
+    expect(body.benchmark.symbol).toBe("SPY");
+    expect(body.benchmark.twr.total).toBeCloseTo(0.1, 6);
+    expect(body.benchmark.series).toHaveLength(32);
+    expect(body.benchmark.series.at(-1)).toEqual({ date: "2026-02-01", valueCents: 115_500 });
+    expect(body.availability).toEqual({ balances: true, flows: true, prices: true });
+  });
+
+  it("holds a disconnected account flat and leaves out closed and non-investment accounts", async () => {
+    const s = await setup();
+    await s.store.recordBalances([
+      balance("i1", "2026-01-01", 100_000),
+      balance("i2", "2026-01-01", 50_000),
+    ]);
+    await s.store.closeAccounts(["i2"], "2026-01-10");
+    const { body } = await s.get(range);
+    expect(body.series).toEqual([
+      { date: "2026-01-01", valueCents: 100_000 },
+      { date: "2026-02-01", valueCents: 100_000 },
+    ]);
+  });
+
+  it("counts flows only for open investment accounts", async () => {
+    const s = await setup();
+    await seedGrowth(s);
+    await s.addFlow("c1", "2026-01-10", 700_000);
+    expect((await s.get(range)).body.contributions.inCents).toBe(5_000);
+  });
+
+  it("reports no prices as a missing benchmark", async () => {
+    const s = await setup();
+    await s.store.recordBalances([
+      balance("i1", "2026-01-01", 100_000),
+      balance("i1", "2026-02-01", 110_000),
+    ]);
+    const { body } = await s.get(range);
+    expect(body.benchmark).toBeNull();
+    expect(body.twr.total).toBeCloseTo(0.1, 6);
+    expect(body.contributions).toEqual({ inCents: 0, outCents: 0, netCents: 0 });
+    expect(body.availability).toEqual({ balances: true, flows: false, prices: false });
+  });
+
+  it("returns an empty state with no investment balances", async () => {
+    const s = await setup();
+    const { status, body } = await s.get(range);
+    expect(status).toBe(200);
+    expect(body).toMatchObject({
+      series: [],
+      twr: null,
+      benchmark: null,
+      contributions: { inCents: 0, outCents: 0, netCents: 0 },
+      availability: { balances: false, flows: false, prices: false },
+    });
+  });
+
+  it("annualizes ranges longer than a year", async () => {
+    const s = await setup();
+    await s.store.recordBalances([
+      balance("i1", "2025-01-01", 100_000),
+      balance("i1", "2026-06-01", 121_000),
+    ]);
+    const { body } = await s.get("from=2025-01-01&to=2026-06-01");
+    expect(body.twr.annualized).not.toBeNull();
+  });
+
+  it.each([
+    "from=2026-1-01&to=2026-02-01",
+    "from=2026-02-01&to=2026-01-01",
+    "from=2026-01-01",
+    "from=2020-01-01&to=2026-01-02",
+  ])("rejects %s with 400", async (query) => {
+    const s = await setup();
+    expect((await s.get(query)).status).toBe(400);
+  });
+
+  it("accepts a five year range", async () => {
+    const s = await setup();
+    expect((await s.get("from=2021-01-01&to=2026-01-01")).status).toBe(200);
+  });
+});
