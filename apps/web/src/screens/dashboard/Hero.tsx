@@ -1,4 +1,5 @@
 import {
+  billsLeftCents,
   compareAvailability,
   comparePace,
   formatDollars,
@@ -10,7 +11,6 @@ import { Select } from "../../components/Select.tsx";
 import { SyncPill } from "../../components/SyncPill.tsx";
 import { useData } from "../../data.tsx";
 import { useCompareMode } from "../../hooks/useCompareMode.ts";
-import { billsLeftCents } from "../../lib/calendarStub.ts";
 import { COMPARE_OPTIONS, referenceName, referencePoint } from "../../lib/compare.ts";
 import { monthName } from "../../lib/dates.ts";
 import { heroChip, heroDay, projectedVisible } from "../../lib/hero.ts";

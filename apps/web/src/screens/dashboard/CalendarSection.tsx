@@ -1,8 +1,15 @@
-import { formatCents, formatDollars, type IsoDate, type IsoMonth } from "@finances/core";
+import {
+  type CalendarDay,
+  calendarMonth,
+  dayTransactions,
+  formatCents,
+  formatDollars,
+  type IsoDate,
+  type IsoMonth,
+} from "@finances/core";
 import { useEffect, useRef, useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { useData } from "../../data.tsx";
-import { type CalendarDay, calendarMonth, dayTransactions } from "../../lib/calendarStub.ts";
 import { longDay } from "../../lib/dates.ts";
 import { rowTone } from "../../lib/tone.ts";
 
