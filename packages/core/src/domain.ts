@@ -3,7 +3,7 @@ export type IsoDate = string;
 export type IsoMonth = string;
 export type IsoTimestamp = string;
 
-export type SourceName = "plaid" | "monarch" | "snaptrade" | "manual";
+export type SourceName = "plaid" | "monarch" | "snaptrade" | "detected" | "manual";
 
 export type AccountType = "cash" | "credit" | "investment" | "loan" | "other";
 

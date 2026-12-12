@@ -62,6 +62,7 @@ export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
     investmentFlows(from: IsoDate, to: IsoDate): Promise<InvestmentFlow[]>;
     prices(symbol: string, from: IsoDate, to: IsoDate): Promise<PricePoint[]>;
     recurringDecisions(): Promise<RecurringDecision[]>;
+    recurringMarks(): Promise<{ confirmed: string[]; rejected: string[] }>;
     tags(): Promise<Tag[]>;
     savedFilters(): Promise<SavedFilter[]>;
     budgetSettings(): Promise<BudgetSettings>;
@@ -82,6 +83,16 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
 
   const readBudgetSettings = async () =>
     toBudgetSettings(await db.prepare("SELECT * FROM budget_settings").first<BudgetSettingsRow>());
+
+  const recurringDecisions = () =>
+    all(
+      (r: { stream_key: string; decision: RecurringDecision["decision"]; decided_at: string }) => ({
+        streamKey: r.stream_key,
+        decision: r.decision,
+        decidedAt: r.decided_at,
+      }),
+      "SELECT * FROM recurring_decisions ORDER BY stream_key",
+    );
 
   const tags = () => all(toTag, "SELECT * FROM tags ORDER BY name, id");
 
@@ -110,19 +121,13 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
     accountBalances: () => all(toDatedBalance, balancesSql),
     investmentFlows: (from, to) => investmentFlows(db, from, to),
     prices: (symbol, from, to) => prices(db, symbol, from, to),
-    recurringDecisions: () =>
-      all(
-        (r: {
-          stream_key: string;
-          decision: RecurringDecision["decision"];
-          decided_at: string;
-        }) => ({
-          streamKey: r.stream_key,
-          decision: r.decision,
-          decidedAt: r.decided_at,
-        }),
-        "SELECT * FROM recurring_decisions ORDER BY stream_key",
-      ),
+    recurringDecisions,
+    async recurringMarks() {
+      const decisions = await recurringDecisions();
+      const keys = (decision: RecurringDecision["decision"]) =>
+        decisions.filter((d) => d.decision === decision).map((d) => d.streamKey);
+      return { confirmed: keys("confirmed"), rejected: keys("rejected") };
+    },
     tags,
     savedFilters: () => all(toSavedFilter, "SELECT * FROM saved_filters ORDER BY name, id"),
     budgetSettings: readBudgetSettings,

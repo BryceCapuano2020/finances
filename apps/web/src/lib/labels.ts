@@ -4,6 +4,7 @@ const LABELS: Record<SourceName, string> = {
   monarch: "Imported",
   plaid: "Plaid",
   snaptrade: "SnapTrade",
+  detected: "Detected",
   manual: "Manual",
 };
 

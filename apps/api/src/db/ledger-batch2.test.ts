@@ -54,6 +54,36 @@ describe("recurring decisions", () => {
   });
 });
 
+describe("recurring marks and detected streams", () => {
+  it("splits decisions into confirmed and rejected key sets", async () => {
+    const ledger = await setup();
+    expect(await ledger.recurringMarks()).toEqual({ confirmed: [], rejected: [] });
+    await ledger.setRecurringDecision("b", "confirmed");
+    await ledger.setRecurringDecision("a", "confirmed");
+    await ledger.setRecurringDecision("c", "rejected");
+    expect(await ledger.recurringMarks()).toEqual({ confirmed: ["a", "b"], rejected: ["c"] });
+  });
+
+  it("stores detected streams and replaces them without touching other sources", async () => {
+    const ledger = await setup();
+    const stream = (id: string) => ({
+      id,
+      merchant: "Gym",
+      cadence: "monthly" as const,
+      amountCents: -3_000,
+      accountId: "a1",
+      categoryId: null,
+      lastDate: "2026-01-01",
+      nextDate: null,
+    });
+    await ledger.replaceRecurring("plaid", [stream("p1")]);
+    await ledger.replaceRecurring("detected", [stream("d1")]);
+    await ledger.replaceRecurring("detected", [stream("d2")]);
+    const { recurring } = await ledger.snapshot("2026-01-01", "2026-12-31");
+    expect(recurring.map((r) => r.id)).toEqual(["d2", "p1"]);
+  });
+});
+
 describe("snapshot without recurring streams", () => {
   it("returns an empty recurring list", async () => {
     const ledger = await setup();
