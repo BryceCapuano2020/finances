@@ -84,7 +84,7 @@ describe("cashFlow", () => {
     expect(flow.expenseCents).toBe(5000);
   });
 
-  it("never lets a refund larger than spending make an expense negative", () => {
+  it("keeps a refund larger than spending out and counts the outflows", () => {
     const flow = cashFlow(
       snap([
         tx({ id: "a", categoryId: "pay", amountCents: 100000 }),
@@ -94,7 +94,7 @@ describe("cashFlow", () => {
       "2026-12-01",
       "2026-12-31",
     );
-    expect(flow).toMatchObject({ incomeCents: 100000, expenseCents: 0, netCents: 100000 });
+    expect(flow).toMatchObject({ incomeCents: 100000, expenseCents: 3000, netCents: 97000 });
   });
 
   it("skips transactions marked not to count as spending", () => {

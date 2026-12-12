@@ -1,4 +1,4 @@
-import { coversFrom, curveOf, finish, type PaceComparison, padTo } from "../budget/compare-pace.ts";
+import { coversFrom, curveOf, finish, type PaceComparison } from "../budget/compare-pace.ts";
 import { median } from "../budget/stats.ts";
 import { monthEnd } from "../dates.ts";
 import type { Cents, IsoDate, Snapshot } from "../domain.ts";
@@ -63,12 +63,15 @@ const referencesFor = (snapshot: Snapshot, period: Period, to: CompareTo): Refer
   return { periods: [reference], complete: coversFrom(snapshot, reference.start) };
 };
 
+const fitTo = (curve: Cents[], length: number): Cents[] =>
+  Array.from({ length }, (_, i) =>
+    i === length - 1 ? (curve.at(-1) ?? 0) : (curve[Math.min(i, curve.length - 1)] ?? 0),
+  );
+
 const medianCurve = (curves: Cents[][], length: number): Cents[] =>
   curves.length === 0
     ? []
-    : Array.from({ length }, (_, i) =>
-        median(curves.map((c) => c[Math.min(i, c.length - 1)] ?? 0)),
-      );
+    : Array.from({ length }, (_, i) => median(curves.map((c) => fitTo(c, length)[i] ?? 0)));
 
 export const comparePeriod = (
   snapshot: Snapshot,
@@ -81,7 +84,7 @@ export const comparePeriod = (
   const current = curve(period, spend, today);
   const length = buckets(period).length + 1;
   const curves = periods.map((p) => curve(p, spend, p.end));
-  const reference = to === "usual" ? medianCurve(curves, length) : padTo(curves[0] ?? [], length);
+  const reference = to === "usual" ? medianCurve(curves, length) : fitTo(curves[0] ?? [], length);
   const first = periods[0];
   const label: PaceComparison["referenceLabel"] =
     to === "usual" || !first

@@ -100,6 +100,25 @@ describe("comparePeriod usual", () => {
     expect(r.referenceLabel).toEqual({ kind: "usual", period: null });
   });
 
+  it("counts day 31 of longer reference months in a shorter target", () => {
+    const day31 = ["2026-10-31", "2026-08-31", "2026-07-31", "2026-05-31"];
+    const snapshot = s([
+      spend("early", "2026-04-10", 1),
+      ...day31.map((d, i) => spend(`d${i}`, d, 100)),
+    ]);
+    const r = comparePeriod(snapshot, periodOf("month", "2026-11-15"), "2026-11-15", "usual");
+    expect(r.referenceTotalCents).toBe(100);
+  });
+
+  it("keeps the target length and ends on each reference's month-end", () => {
+    const snapshot = s([spend("early", "2026-04-10", 1), spend("d31", "2026-10-31", 100)]);
+    const r = comparePeriod(snapshot, periodOf("month", "2026-11-15"), "2026-11-15", "previous");
+    expect(r.reference).toHaveLength(31);
+    expect(r.referenceTotalCents).toBe(100);
+    const usual = comparePeriod(snapshot, periodOf("month", "2026-11-15"), "2026-11-15", "usual");
+    expect(usual.reference).toHaveLength(31);
+  });
+
   it("uses the same weekday over recent weeks for a day", () => {
     const snapshot = s([
       spend("w1", "2026-12-02", 100),

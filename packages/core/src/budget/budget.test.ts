@@ -28,6 +28,22 @@ describe("budgetFor", () => {
     expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(-1000);
   });
 
+  it("rolls over with the same spend the Spent column uses", () => {
+    const snapshot = withSnapshot({
+      categories: [dining],
+      budget: [
+        line({ month: "2026-11", categoryId: "dining", plannedCents: 100000 }),
+        line({ month: "2026-12", categoryId: "dining", plannedCents: 100000 }),
+      ],
+      transactions: [
+        tx({ id: "credit", date: "2026-11-02", amountCents: 500000, categoryId: "dining" }),
+        spend("a", "2026-11-05", 20000),
+        spend("b", "2026-11-06", 30000),
+      ],
+    });
+    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(50000);
+  });
+
   it("returns only the requested month and keeps the planned amount", () => {
     const snapshot = withSnapshot({
       categories: [dining],
@@ -85,9 +101,12 @@ describe("budgetFor", () => {
         line({ month: "2026-11", categoryId: "dining", plannedCents: 1000 }),
         line({ month: "2026-12", categoryId: "dining", plannedCents: 1000 }),
       ],
-      transactions: [tx({ id: "r", date: "2026-11-02", amountCents: 500, categoryId: "dining" })],
+      transactions: [
+        spend("a", "2026-11-01", 800),
+        tx({ id: "r", date: "2026-11-02", amountCents: 500, categoryId: "dining" }),
+      ],
     });
-    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(1500);
+    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(700);
   });
 
   it("treats the stored rollover on the earliest line as the opening balance", () => {
