@@ -7,7 +7,6 @@ import {
 import { useState } from "react";
 import { Card, Scroll } from "../../components/ui.tsx";
 import { removeFund, upsertFund } from "../../lib/budgetView.ts";
-import { fullDate } from "../../lib/dates.ts";
 import { PlannedCell } from "./PlannedCell.tsx";
 
 export const SinkingFunds = ({
@@ -24,6 +23,7 @@ export const SinkingFunds = ({
   onChange: (next: BudgetSettings) => void;
 }) => {
   const [adding, setAdding] = useState("");
+  const [focusId, setFocusId] = useState<string | null>(null);
   const names = new Map(categories.map((c) => [c.id, c.name]));
   const candidates = categories.filter(
     (c) =>
@@ -33,15 +33,7 @@ export const SinkingFunds = ({
       !settings.sinkingFunds.some((f) => f.categoryId === c.id),
   );
   return (
-    <Card
-      title="Sinking funds"
-      aside={
-        <span className="muted small">
-          Set aside a little each month for bills that come once a year
-        </span>
-      }
-      flush
-    >
+    <Card title="Sinking funds" flush>
       <Scroll>
         <table className="t">
           <thead>
@@ -80,12 +72,12 @@ export const SinkingFunds = ({
                         onChange(upsertFund(settings, { ...fund, dueDate: e.target.value }))
                       }
                     />
-                    <span className="muted small"> {plan ? fullDate(plan.nextDueDate) : ""}</span>
                   </td>
                   <td className="num r">
                     <PlannedCell
                       name={`${name} target`}
                       cents={fund.targetCents}
+                      focusOnMount={focusId === fund.categoryId}
                       onSave={(cents) =>
                         onChange(upsertFund(settings, { ...fund, targetCents: cents }))
                       }
@@ -130,6 +122,7 @@ export const SinkingFunds = ({
               onChange(
                 upsertFund(settings, { categoryId: adding, targetCents: 0, dueDate: defaultDue }),
               );
+              setFocusId(adding);
               setAdding("");
             }}
           >

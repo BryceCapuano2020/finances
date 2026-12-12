@@ -24,17 +24,21 @@ export const SavingsHeadline = ({
   const pct = p.targetCents > 0 ? p.savedCents / p.targetCents : 0;
   return (
     <section className="savings" aria-label="Savings">
-      <div className="label">Saved this month</div>
-      <div className="savings-line">
-        <span className="num value">{formatDollars(p.savedCents)}</span>
-        <span className="muted">
-          of a
-          <PlannedCell name="savings target" cents={p.targetCents} onSave={onTarget} />
-          target
-        </span>
-        <span className="num muted small">
-          Savings rate {p.rate === null ? "-" : formatPercent(p.rate)}
-        </span>
+      <div className="tiles">
+        <div className="tile">
+          <div className="label">Saved</div>
+          <div className="num value">{formatDollars(p.savedCents)}</div>
+        </div>
+        <div className="tile">
+          <div className="label">Target</div>
+          <div className="num value">
+            <PlannedCell name="savings target" cents={p.targetCents} onSave={onTarget} />
+          </div>
+        </div>
+        <div className="tile">
+          <div className="label">Savings rate</div>
+          <div className="num value">{p.rate === null ? "-" : formatPercent(p.rate)}</div>
+        </div>
       </div>
       <Bar pct={pct} tone={pct >= 1 ? "good" : "plain"} />
     </section>

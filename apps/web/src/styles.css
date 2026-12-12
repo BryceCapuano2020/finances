@@ -1168,3 +1168,42 @@ main > * {
 .t .drift {
   padding-left: var(--s5);
 }
+
+.t.budget-grid {
+  table-layout: fixed;
+  min-width: 760px;
+}
+.budget-grid .c-name {
+  width: 20%;
+}
+.budget-grid .c-progress {
+  width: 14%;
+}
+.budget-grid .c-money {
+  width: 11%;
+}
+.budget-grid .c-drift {
+  width: 16%;
+}
+.budget-grid .c-cap {
+  width: 9%;
+}
+.savings .tile .cell-input {
+  width: 100%;
+  font-family: var(--serif);
+  font-size: 34px;
+  letter-spacing: -0.02em;
+  text-align: left;
+  padding: 0;
+}
+
+@media (max-width: 600px) {
+  .tile + .tile {
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .pace-headline {
+    font-size: 32px;
+  }
+}

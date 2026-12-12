@@ -62,7 +62,7 @@ test.describe("budget v2", () => {
     page,
   }) => {
     const savings = section(page, "Savings");
-    await expect(savings).toContainText("Saved this month");
+    await expect(savings).toContainText("Saved");
     await expect(savings).toContainText("Savings rate");
     const target = savings.locator(".cell-input");
     await target.click();

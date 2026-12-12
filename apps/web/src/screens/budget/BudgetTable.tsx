@@ -1,4 +1,4 @@
-import { type BudgetSettings, type CategoryNormal, formatDollars } from "@finances/core";
+import { type BudgetSettings, formatDollars } from "@finances/core";
 import { Bar, Card, Scroll } from "../../components/ui.tsx";
 import type { BudgetSection } from "../../lib/budget.ts";
 import { driftLabel, MAX_CAPS } from "../../lib/budgetView.ts";
@@ -7,14 +7,14 @@ import { PlannedCell } from "./PlannedCell.tsx";
 export const BudgetTable = ({
   section,
   settings,
-  normals,
+  drifts,
   suggestions,
   onPlanned,
   onToggleCap,
 }: {
   section: BudgetSection;
   settings: BudgetSettings;
-  normals: Map<string, CategoryNormal>;
+  drifts: Map<string, number | null>;
   suggestions: Map<string, number>;
   onPlanned: (categoryId: string, cents: number) => void;
   onToggleCap: (categoryId: string) => void;
@@ -29,7 +29,17 @@ export const BudgetTable = ({
     flush
   >
     <Scroll>
-      <table className="t">
+      <table className="t budget-grid">
+        <colgroup>
+          <col className="c-name" />
+          <col className="c-progress" />
+          <col className="c-money" />
+          <col className="c-money" />
+          <col className="c-money" />
+          <col className="c-drift" />
+          <col className="c-money" />
+          <col className="c-cap" />
+        </colgroup>
         <thead>
           <tr>
             <th scope="col">Category</th>
@@ -38,6 +48,9 @@ export const BudgetTable = ({
             </th>
             <th scope="col" className="r">
               Planned
+            </th>
+            <th scope="col" className="r">
+              Rollover
             </th>
             <th scope="col" className="r">
               Spent
@@ -81,9 +94,14 @@ export const BudgetTable = ({
                     </button>
                   ) : null}
                 </td>
-                <td className="num r">{formatDollars(r.spentCents)}</td>
-                <td className="muted small drift">{driftLabel(normals.get(id)?.drift ?? null)}</td>
-                <td className={`num r ${over ? "neg" : ""}`}>{formatDollars(r.availableCents)}</td>
+                <td className="num r muted rollover">
+                  {r.rolloverCents === 0 ? "" : formatDollars(r.rolloverCents)}
+                </td>
+                <td className="num r spent">{formatDollars(r.spentCents)}</td>
+                <td className="muted small drift">{driftLabel(drifts.get(id) ?? null)}</td>
+                <td className={`num r left ${over ? "neg" : ""}`}>
+                  {formatDollars(r.availableCents)}
+                </td>
                 <td className="r">
                   <button
                     type="button"

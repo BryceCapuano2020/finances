@@ -55,11 +55,7 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
               : undefined
           }
         />
-        <Tile
-          label="Net contributions"
-          value={c ? signed(c.netCents) : "-"}
-          sub={c ? `${formatDollars(c.inCents)} in, ${formatDollars(c.outCents)} out` : undefined}
-        />
+        <Tile label="Net contributions" value={c ? signed(c.netCents) : "-"} />
       </div>
       {portfolio.length > 0 ? (
         <>
