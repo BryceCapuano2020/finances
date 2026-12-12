@@ -63,12 +63,14 @@ const referencesFor = (snapshot: Snapshot, period: Period, to: CompareTo): Refer
   return { periods: [reference], complete: coversFrom(snapshot, reference.start) };
 };
 
-const medianCurve = (curves: Cents[][], length: number): Cents[] =>
-  curves.length === 0
+const medianCurve = (curves: Cents[][], targetLength: number): Cents[] => {
+  const length = Math.max(targetLength, ...curves.map((c) => c.length));
+  return curves.length === 0
     ? []
     : Array.from({ length }, (_, i) =>
         median(curves.map((c) => c[Math.min(i, c.length - 1)] ?? 0)),
       );
+};
 
 export const comparePeriod = (
   snapshot: Snapshot,

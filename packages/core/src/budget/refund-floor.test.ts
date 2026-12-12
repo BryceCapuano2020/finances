@@ -21,23 +21,22 @@ const deposit = [
 const snapshot = (transactions: ReturnType<typeof row>[]) =>
   ledger({ asOf: "2026-12-10", categories: [misc], transactions });
 
-describe("a big refund floors its category at zero", () => {
-  it("counts nothing when the outflows are smaller than the refund", () => {
+describe("a big refund is held out of spending", () => {
+  it("keeps the held credit out and counts every outflow in full", () => {
     const s = snapshot(deposit);
-    expect(usualPace(s, "2026-12-10").current.every((c) => c === 0)).toBe(true);
     const hero = heroFigures(s, "2026-12", "2026-12-10");
-    expect(hero.spentCents).toBe(0);
-    expect(hero.breakdown).toEqual([]);
-    expect(countedSpending(s, "2026-12")).toEqual([]);
+    expect(hero.spentCents).toBe(434750);
+    expect(countedSpending(s, "2026-12").map((t) => t.id)).toEqual(["out1", "out2"]);
+    expect(usualPace(s, "2026-12-10").current.at(-1)).toBe(434750);
   });
 
-  it("keeps spending that happened before the refund, then never goes negative", () => {
+  it("counts outflows after the credit as well as before", () => {
     const s = snapshot([
       row("o", "2026-12-01", -30000),
       row("refund", "2026-12-02", 500000),
       row("o2", "2026-12-03", -10000),
     ]);
-    expect(usualPace(s, "2026-12-03").current).toEqual([0, 30000, 30000, 30000]);
+    expect(usualPace(s, "2026-12-03").current).toEqual([0, 30000, 30000, 40000]);
   });
 
   it("uses a plain net when the refund is marked as spending", () => {

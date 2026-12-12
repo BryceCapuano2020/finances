@@ -165,15 +165,15 @@ describe("displayedSavingsRate", () => {
 });
 
 describe("totals net refunds against spending", () => {
-  it("floors a category whose refunds exceed its spending at zero", () => {
+  it("holds out a refund that exceeds its category spending", () => {
     const r = cashFlow(
       categories,
       [tx("pay", 100000), tx("food", -10000), tx("fun", -3000), tx("fun", 5000)],
       "2030-12-01",
       "2030-12-31",
     );
-    expect(r.expenseCents).toBe(10000);
-    expect(r.netCents).toBe(90000);
+    expect(r.expenseCents).toBe(13000);
+    expect(r.netCents).toBe(87000);
   });
 
   it("keeps the Sankey in balance when a category nets negative", () => {
