@@ -98,12 +98,11 @@ const writer = () => {
 };
 
 describe("sync", () => {
-  it("fails clearly when no user is registered", async () => {
+  it("skips without failing when no user is registered", async () => {
     const { fn } = fakeFetch({});
     const { w } = writer();
     const r = await snaptradeSource(makeEnv(), fn).sync(w, "2026-01-01");
-    expect(r.ok).toBe(false);
-    expect(r.error).toContain("/auth/snaptrade/start");
+    expect(r).toEqual({ source: "snaptrade", ok: true, counts: {} });
   });
 
   it("upserts accounts and replaces holdings", async () => {
