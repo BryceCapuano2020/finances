@@ -1,6 +1,6 @@
 import { type BudgetLine, type Category, formatDollars, type IsoMonth } from "@finances/core";
 import { useState } from "react";
-import { Card, Scroll } from "../../components/ui.tsx";
+import { Card } from "../../components/ui.tsx";
 import { PlannedCell } from "./PlannedCell.tsx";
 
 export const SuggestBudget = ({
@@ -49,38 +49,36 @@ export const SuggestBudget = ({
       }
       flush
     >
-      <Scroll>
-        <table className="t">
-          <thead>
-            <tr>
-              <th scope="col">Category</th>
-              <th scope="col" className="r">
-                Planned
-              </th>
+      <table className="t">
+        <thead>
+          <tr>
+            <th scope="col">Category</th>
+            <th scope="col" className="r">
+              Planned
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {draft.map((l) => (
+            <tr key={l.categoryId}>
+              <th scope="row">{names.get(l.categoryId) ?? l.categoryId}</th>
+              <td className="num r">
+                <PlannedCell
+                  name={`${names.get(l.categoryId) ?? l.categoryId} suggestion`}
+                  cents={l.plannedCents}
+                  onSave={(cents) =>
+                    setDraft(
+                      draft.map((x) =>
+                        x.categoryId === l.categoryId ? { ...x, plannedCents: cents } : x,
+                      ),
+                    )
+                  }
+                />
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {draft.map((l) => (
-              <tr key={l.categoryId}>
-                <th scope="row">{names.get(l.categoryId) ?? l.categoryId}</th>
-                <td className="num r">
-                  <PlannedCell
-                    name={`${names.get(l.categoryId) ?? l.categoryId} suggestion`}
-                    cents={l.plannedCents}
-                    onSave={(cents) =>
-                      setDraft(
-                        draft.map((x) =>
-                          x.categoryId === l.categoryId ? { ...x, plannedCents: cents } : x,
-                        ),
-                      )
-                    }
-                  />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Scroll>
+          ))}
+        </tbody>
+      </table>
       <div className="actions pad">
         <button
           type="button"

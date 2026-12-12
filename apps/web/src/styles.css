@@ -1302,3 +1302,64 @@ main > * {
 .aside {
   flex-wrap: wrap;
 }
+
+@media (max-width: 640px) {
+  .t.fund-grid {
+    display: block;
+    min-width: 0;
+  }
+  .fund-grid thead {
+    display: none;
+  }
+  .fund-grid tbody {
+    display: block;
+  }
+  .fund-grid tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--s1) var(--s3);
+    padding: var(--s3) 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .fund-grid th,
+  .fund-grid td {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .fund-grid th[scope="row"] {
+    order: 1;
+    flex: 1 1 auto;
+  }
+  .fund-grid td.target {
+    order: 2;
+  }
+  .fund-grid td.due {
+    order: 3;
+    flex: 1 1 auto;
+  }
+  .fund-grid td.saved,
+  .fund-grid td.aside {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .fund-grid td.saved {
+    order: 4;
+  }
+  .fund-grid td.saved::before {
+    content: "Saved ";
+  }
+  .fund-grid td.aside {
+    order: 5;
+  }
+  .fund-grid td.aside::after {
+    content: " a month";
+  }
+  .fund-grid td.remove {
+    order: 6;
+    margin-left: auto;
+  }
+}

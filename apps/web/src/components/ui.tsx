@@ -65,7 +65,9 @@ export const Figures = ({ figures }: { figures: Figure[] }) => (
 );
 
 export const Scroll = ({ children }: { children: ReactNode }) => (
-  <div className="scroll">{children}</div>
+  <div className="scroll" data-scroll-x>
+    {children}
+  </div>
 );
 
 export const Segmented = <T extends string>({

@@ -30,7 +30,7 @@ export const CashFlowScreen = () => {
         <Tile label="Savings rate" value={formatPercent(flow.savingsRate)} />
       </section>
       <Card title="Income to categories">
-        <div className="scroll">
+        <div className="scroll" data-scroll-x>
           <Sankey flow={flow} />
         </div>
       </Card>
