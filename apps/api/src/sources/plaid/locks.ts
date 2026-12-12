@@ -20,7 +20,11 @@ export const unlock = async (db: D1Database) => {
   await db.prepare("DELETE FROM plaid_locks WHERE name = 'sync'").run();
 };
 
-export const firstSeen = async (db: D1Database, deliveryKey: string, now: Date): Promise<boolean> => {
+export const firstSeen = async (
+  db: D1Database,
+  deliveryKey: string,
+  now: Date,
+): Promise<boolean> => {
   await db
     .prepare("DELETE FROM plaid_webhook_seen WHERE seen_at < ?")
     .bind(minutesFrom(now, -REPLAY_MINUTES))

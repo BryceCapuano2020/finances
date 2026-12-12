@@ -93,7 +93,10 @@ export const plaidLedger = (db: D1Database) => {
       log.push(`remove ${ids.join(",")}`);
       await base.removeTransactions(ids);
     },
-    removeAccounts: async (ids) => void log.push(`removeAccounts ${ids.join(",")}`),
+    closeAccounts: async (ids, on) => {
+      log.push(`closeAccounts ${ids.join(",")}`);
+      await base.closeAccounts(ids, on);
+    },
   };
   return { ledger, log };
 };
