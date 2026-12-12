@@ -50,11 +50,8 @@ export const makeScale = (
   };
 };
 
-const vertex = (p: SeriesPoint, i: number, s: Scale): string =>
-  `${i ? "L" : "M"}${s.x(p.date).toFixed(2)} ${s.y(p.cents).toFixed(2)}`;
-
-export const linePath = (series: SeriesPoint[], s: Scale): string =>
-  series.map((p, i) => vertex(p, i, s)).join(" ");
+export const project = (series: SeriesPoint[], s: Scale): { x: number; y: number }[] =>
+  series.map((p) => ({ x: s.x(p.date), y: s.y(p.cents) }));
 
 export const timeTicks = (
   series: SeriesPoint[],

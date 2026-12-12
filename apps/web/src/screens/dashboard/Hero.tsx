@@ -6,6 +6,7 @@ import {
   heroFigures,
   monthOf,
 } from "@finances/core";
+import { PaceChart } from "../../charts/PaceChart.tsx";
 import { MonthStepper } from "../../components/MonthStepper.tsx";
 import { Select } from "../../components/Select.tsx";
 import { SyncPill } from "../../components/SyncPill.tsx";
@@ -17,7 +18,6 @@ import { heroChip, heroDay, projectedVisible } from "../../lib/hero.ts";
 import { setParams, useLocation } from "../../router.ts";
 import { Breakdown } from "./Breakdown.tsx";
 import { CalendarSection } from "./CalendarSection.tsx";
-import { SpendChart } from "./SpendChart.tsx";
 
 const Figure = ({ label, value }: { label: string; value: string }) => (
   <div className="hero-fig">
@@ -79,7 +79,7 @@ export const Hero = () => {
           </span>
         }
       />
-      <SpendChart
+      <PaceChart
         current={cmp.current}
         reference={hasReference ? cmp.reference : []}
         projectedCents={projected}
