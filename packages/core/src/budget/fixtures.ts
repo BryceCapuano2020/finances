@@ -2,10 +2,10 @@ import type { Snapshot, Transaction } from "../domain.ts";
 import { category, tx, withSnapshot } from "../insights/testkit.ts";
 
 export const dining = category({ id: "dining", variability: "flexible" });
-export const rent = category({ id: "rent", variability: "fixed" });
-export const insurance = category({ id: "insurance", variability: "non_monthly" });
-export const pay = category({ id: "pay", kind: "income" });
-export const moves = category({ id: "moves", kind: "transfer" });
+const rent = category({ id: "rent", variability: "fixed" });
+const insurance = category({ id: "insurance", variability: "non_monthly" });
+const pay = category({ id: "pay", kind: "income" });
+const moves = category({ id: "moves", kind: "transfer" });
 
 export const spend = (
   id: string,

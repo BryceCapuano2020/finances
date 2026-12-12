@@ -293,7 +293,7 @@ export const toSavedFilter = (r: SavedFilterRow): SavedFilter => ({
 export type StoredBudgetSettings = BudgetSettings & { bufferTargetCents?: Cents };
 export type BudgetSettingsInput = BudgetSettings & { bufferTargetCents?: Cents | null };
 
-export const emptyBudgetSettings: StoredBudgetSettings = {
+const emptyBudgetSettings: StoredBudgetSettings = {
   savingsTargetCents: 0,
   cappedCategoryIds: [],
   sinkingFunds: [],

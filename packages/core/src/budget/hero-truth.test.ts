@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { account, category, line, stream, tx } from "../insights/testkit.ts";
+import { account, category, line, tx } from "../insights/testkit.ts";
 import { budgetRows } from "./budget-rows.ts";
 import { HALF_YEAR, ledger, spend } from "./fixtures.ts";
 import { heroFigures } from "./hero.ts";

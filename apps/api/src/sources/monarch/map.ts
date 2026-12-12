@@ -15,8 +15,8 @@ import type {
 } from "@finances/core";
 import { cents, collectKey, findArray, list, num, rec, str } from "./json.ts";
 
-export const SOURCE_PREFIX = "monarch:";
-export const prefixed = (id: unknown) => `${SOURCE_PREFIX}${str(id)}`;
+const SOURCE_PREFIX = "monarch:";
+const prefixed = (id: unknown) => `${SOURCE_PREFIX}${str(id)}`;
 const prefixedOrNull = (id: unknown) => (str(id) === "" ? null : prefixed(id));
 
 export const accountType = (raw: string): AccountType => {

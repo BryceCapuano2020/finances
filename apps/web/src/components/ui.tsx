@@ -1,5 +1,3 @@
-import type { Figure } from "@finances/core";
-import { formatDollars } from "@finances/core";
 import type { ReactNode } from "react";
 import type { Tone } from "../lib/budget.ts";
 import { Chip, type ChipTone } from "./Chip.tsx";
@@ -69,17 +67,6 @@ export const ProgressBar = ({
     {tick === undefined ? null : (
       <div className="bar-tick" style={{ left: `${Math.min(100, Math.max(0, tick * 100))}%` }} />
     )}
-  </div>
-);
-
-export const Figures = ({ figures }: { figures: Figure[] }) => (
-  <div className="figures">
-    {figures.map((f) => (
-      <div key={f.label}>
-        <div className="label small">{f.label}</div>
-        <div className="num fig">{f.cents !== undefined ? formatDollars(f.cents) : f.value}</div>
-      </div>
-    ))}
   </div>
 );
 

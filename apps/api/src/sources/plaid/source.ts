@@ -1,10 +1,4 @@
-import {
-  type Account,
-  type LedgerWriter,
-  type Source,
-  type Transaction,
-  todayIso,
-} from "@finances/core";
+import { type LedgerWriter, type Source, type Transaction, todayIso } from "@finances/core";
 import type { Env } from "../../env.ts";
 import { runSync } from "../../sync.ts";
 import { ledgerFor, type PlaidApi, type PlaidDeps, PlaidError, plaidConfig } from "./client.ts";
@@ -119,7 +113,7 @@ const loadProducts = async (api: PlaidApi, items: PlaidItems, item: PlaidItem) =
   return info.products;
 };
 
-export const syncPlaid = async (
+const syncPlaid = async (
   api: PlaidApi,
   db: D1Database,
   items: PlaidItems,

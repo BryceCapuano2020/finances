@@ -1,7 +1,7 @@
 import type { SourceName } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
-import { boundedInt, isoDate } from "../parse.ts";
+import { boundedInt } from "../parse.ts";
 import { ledgerDailyRoutes } from "./ledger-daily.ts";
 import { ledgerEditRoutes } from "./ledger-edit.ts";
 import { parseOverride, parseRange } from "./ledger-input.ts";

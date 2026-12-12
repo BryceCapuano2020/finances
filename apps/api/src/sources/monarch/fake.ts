@@ -13,7 +13,7 @@ import {
 export const MCP_URL = "https://mcp.example.test/mcp";
 export const AUTH_ORIGIN = "https://auth.example.test";
 
-export interface Seen {
+interface Seen {
   url: string;
   method: string;
   headers: Headers;

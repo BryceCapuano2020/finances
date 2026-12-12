@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { openDemo, pick, settledText } from "./helpers.ts";
 
 test("a payback keeps the gross row amount with a chip and the day total agrees", async ({

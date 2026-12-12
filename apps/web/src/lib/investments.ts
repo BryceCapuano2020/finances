@@ -12,7 +12,7 @@ export interface ValuePoint {
   valueCents: number;
 }
 
-export interface Return {
+interface Return {
   total: number;
   annualized: number | null;
 }

@@ -206,9 +206,6 @@ textarea {
   line-height: 14px;
   color: var(--text-3);
 }
-.badge.hot {
-  color: var(--text-2);
-}
 main {
   margin: var(--s5) var(--gutter) var(--s7) 0;
   padding: var(--s6) var(--gutter) var(--s7);
@@ -225,12 +222,6 @@ main {
 }
 main > * {
   min-width: 0;
-}
-.demo-banner {
-  margin: 0;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--caution);
 }
 .one-col,
 .wide {
@@ -252,11 +243,6 @@ main > * {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s3);
-}
-.value-lg {
-  font-size: 28px;
-  line-height: 32px;
-  font-weight: 600;
 }
 
 /* button */
@@ -319,16 +305,6 @@ main > * {
 }
 .actions.pad {
   margin: 0;
-}
-.row-actions {
-  opacity: 0;
-  transition: opacity var(--dur-fast) var(--ease);
-}
-tr:hover .row-actions,
-.tx-block:hover .row-actions,
-.row-actions:focus-within,
-.row-actions:has(:focus-visible) {
-  opacity: 1;
 }
 
 /* chip */
@@ -516,9 +492,6 @@ button.chip[aria-pressed="true"] {
   font-size: 14px;
   min-width: 520px;
 }
-.t.compact {
-  min-width: 0;
-}
 .t th,
 .t td {
   border-bottom: 1px solid var(--line-faint);
@@ -550,14 +523,6 @@ button.chip[aria-pressed="true"] {
 }
 .t td .bar {
   margin: 0;
-}
-.mini-budget {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s4) var(--s6);
-}
-.mini-budget .bar {
-  margin-top: var(--s2);
 }
 .t.budget-grid {
   table-layout: fixed;
@@ -601,19 +566,6 @@ button.chip[aria-pressed="true"] {
 }
 .dot.warn {
   background: var(--caution);
-}
-.insight-title {
-  font-size: 14px;
-  font-weight: 600;
-}
-.figures {
-  display: flex;
-  gap: var(--s5);
-  margin-top: var(--s2);
-  flex-wrap: wrap;
-}
-.fig {
-  font-size: 14px;
 }
 .detail {
   margin: var(--s2) 0 0;
@@ -1053,14 +1005,6 @@ button.chip[aria-pressed="true"] {
   text-align: left;
   padding: 0;
 }
-
-/* dashboard */
-.pace-headline {
-  font-size: 44px;
-  line-height: 48px;
-  letter-spacing: -0.03em;
-  margin: var(--s2) 0 var(--s4);
-}
 .investments h2 {
   font-size: 17px;
 }
@@ -1070,7 +1014,6 @@ button.chip[aria-pressed="true"] {
   margin-top: var(--s2);
 }
 .legend-solid::before,
-.legend-dash::before,
 .legend-grey::before {
   content: "";
   display: inline-block;
@@ -1080,9 +1023,6 @@ button.chip[aria-pressed="true"] {
 }
 .legend-solid::before {
   border-top: 2px solid var(--chart-line);
-}
-.legend-dash::before {
-  border-top: 2px dashed var(--chart-ref);
 }
 .legend-grey::before {
   border-top: 2px solid var(--chart-ref);
@@ -1150,38 +1090,6 @@ button.chip[aria-pressed="true"] {
 }
 
 /* calendar */
-.cal {
-  width: 100%;
-  min-width: 770px;
-  border-collapse: collapse;
-  table-layout: fixed;
-}
-.cal th {
-  padding: var(--s2) var(--s3) var(--s2) 0;
-  font-size: 12px;
-  font-weight: 500;
-  text-align: left;
-  color: var(--text-2);
-}
-.cal-cell {
-  height: 88px;
-  padding: var(--s2) var(--s2) var(--s2) 0;
-  vertical-align: top;
-}
-.cal-cell.out {
-  opacity: 0.4;
-}
-.cal-cell.today .num {
-  color: var(--accent-ink);
-  font-weight: 600;
-}
-.cal-item {
-  font-size: 11px;
-  background: var(--surface-2);
-  border-radius: var(--r-sm);
-  padding: 2px var(--s2);
-  margin-top: var(--s1);
-}
 
 /* switch */
 .switch {
@@ -1273,9 +1181,6 @@ button.chip[aria-pressed="true"] {
   background: var(--accent);
   animation: pulse 1s ease-in-out infinite;
 }
-.fill-plain {
-  background: var(--text);
-}
 
 /* motion */
 @keyframes route-in {
@@ -1341,8 +1246,7 @@ button.chip[aria-pressed="true"] {
     padding: var(--s5) var(--gutter) var(--s6);
     gap: var(--s6);
   }
-  .split,
-  .mini-budget {
+  .split {
     grid-template-columns: minmax(0, 1fr);
   }
   .tx-main {
@@ -1376,10 +1280,6 @@ button.chip[aria-pressed="true"] {
   h1 {
     font-size: 24px;
     line-height: 30px;
-  }
-  .pace-headline {
-    font-size: 36px;
-    line-height: 40px;
   }
   .tile .value,
   .value {
@@ -1562,17 +1462,6 @@ button.chip[aria-pressed="true"] {
 }
 .investments > .row-between {
   padding-bottom: var(--s4);
-}
-
-.pace-line {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  margin: var(--s2) 0 var(--s4);
-}
-.pace-line .pace-headline {
-  margin: 0;
-  color: var(--text);
 }
 
 .fund-grid td .cell-input {
@@ -1863,27 +1752,6 @@ h1:focus {
   }
 }
 
-.recent {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s4);
-}
-.recent li {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-}
-.recent .logo {
-  width: 36px;
-  height: 36px;
-  font-size: 13px;
-}
-.recent-merchant {
-  font-weight: 500;
-}
 .investments .tiles {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--s4);
@@ -1922,10 +1790,6 @@ h1:focus {
 .logo-initials svg {
   width: 60%;
   height: 60%;
-}
-
-.nowrap {
-  white-space: nowrap;
 }
 
 .dash {
