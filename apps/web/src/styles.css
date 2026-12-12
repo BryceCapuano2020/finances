@@ -2163,10 +2163,11 @@ h1:focus {
 .key-dot {
   display: inline-block;
   width: 14px;
-  border-top: 2px dashed var(--text-3);
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--text-3) 0 4px, transparent 4px 7px);
 }
 .key-dot {
-  border-top: 2px dotted var(--accent);
+  background: repeating-linear-gradient(90deg, var(--accent) 0 2px, transparent 2px 4px);
 }
 .spend-key b {
   color: var(--text);
