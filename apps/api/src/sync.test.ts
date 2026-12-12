@@ -24,7 +24,6 @@ const fakeStore = () => {
     saveInsights: async (i: Insight[]) => void saved.push(i),
     recordBalances: async () => {},
     replaceAutoTransferPairs: async () => {},
-    replacePaybackSuggestions: async () => {},
     replaceRecurring: async () => {},
     recurringMarks: async () => ({ confirmed: [], rejected: [] }),
     recategorize: async () => {},
@@ -115,7 +114,6 @@ it("records today's balance for every open account after syncing", async () => {
 it("saves auto transfer pairs and payback suggestions after categorizing", async () => {
   const { store } = fakeStore();
   const pairs: unknown[] = [];
-  const paybacks: unknown[] = [];
   const tx = (id: string, accountId: string, amountCents: number) =>
     ({
       id,
@@ -140,7 +138,6 @@ it("saves auto transfer pairs and payback suggestions after categorizing", async
       transactions: [tx("out", "chk", -50_000), tx("in", "sav", 50_000)],
     }),
     replaceAutoTransferPairs: async (p: unknown[]) => void pairs.push(p),
-    replacePaybackSuggestions: async (p: unknown[]) => void paybacks.push(p),
   });
   await runSync(
     store,
@@ -154,7 +151,6 @@ it("saves auto transfer pairs and payback suggestions after categorizing", async
     outId: "out",
     inId: "in",
   });
-  expect(paybacks).toEqual([[]]);
 });
 
 const row = (

@@ -5,7 +5,7 @@ const ROWS: [string, string][] = [
   ["j and k", "Move through transactions"],
   ["r", "Mark reviewed"],
   ["c", "Pick a category"],
-  ["l and x", "Confirm or dismiss a payback"],
+  ["Left and right", "Previous or next in Review"],
   ["z", "Undo"],
   ["?", "This list"],
 ];

@@ -4,7 +4,8 @@ import { ApiError } from "../../api.ts";
 import { Drawer } from "../../components/Drawer.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { Select } from "../../components/Select.tsx";
-import { fullDate } from "../../lib/dates.ts";
+import { fullDate, shortDate } from "../../lib/dates.ts";
+import { rowTitle } from "../../lib/merchant.ts";
 import type { NetCost } from "../../lib/paybacks.ts";
 import { buildPatch, type TxPatch } from "../../lib/transactionPatch.ts";
 import { RuleOffer } from "./RuleOffer.tsx";
@@ -15,6 +16,9 @@ export const Panel = ({
   categories,
   tags,
   net,
+  charges,
+  paybackChargeId,
+  onSetPayback,
   onSetTags,
   onCreateTag,
   onSave,
@@ -24,6 +28,9 @@ export const Panel = ({
   categories: Category[];
   tags: Tag[];
   net: NetCost | null;
+  charges: Transaction[];
+  paybackChargeId: string;
+  onSetPayback: (chargeId: string | null) => Promise<void>;
   onSetTags: (tagIds: string[]) => Promise<void>;
   onCreateTag: (name: string) => Promise<Tag>;
   onSave: (patch: TxPatch) => Promise<void>;
@@ -54,7 +61,7 @@ export const Panel = ({
   return (
     <Drawer label="Transaction details" onClose={onClose}>
       <div className="row-between">
-        <h2>{tx.merchant}</h2>
+        <h2>{rowTitle(tx).title}</h2>
         <button type="button" className="btn ghost" aria-label="Close details" onClick={onClose}>
           Close
         </button>
@@ -81,6 +88,24 @@ export const Panel = ({
           tx={tx}
           categoryId={categoryId}
           categoryName={categories.find((c) => c.id === categoryId)?.name ?? ""}
+        />
+      ) : null}
+      {tx.amountCents > 0 ? (
+        <Select
+          label="Payback"
+          value={paybackChargeId}
+          placeholder="None"
+          options={[
+            { value: "", label: "None" },
+            ...charges.map((c) => ({
+              value: c.id,
+              label: c.merchant,
+              hint: `${shortDate(c.date)} ${formatCents(Math.abs(c.amountCents))}`,
+            })),
+          ]}
+          onChange={(id) =>
+            onSetPayback(id || null).catch(() => setError("Could not link. Try again."))
+          }
         />
       ) : null}
       <TagEditor tx={tx} tags={tags} onSet={onSetTags} onCreate={onCreateTag} />

@@ -53,21 +53,6 @@ describe("transfer pairs", () => {
 });
 
 describe("payback links", () => {
-  it("confirms and deletes", async () => {
-    const { store, send } = await setup();
-    await store.replacePaybackSuggestions([
-      { id: "k1", chargeId: "t1", paybackId: "t2", confirmed: false },
-    ]);
-    expect((await send("POST", "/payback-links/k1/confirm")).body).toMatchObject({
-      confirmed: true,
-    });
-    expect(await statusOf(send("POST", "/payback-links/nope/confirm"))).toBe(404);
-    expect(await statusOf(send("DELETE", "/payback-links/k1"))).toBe(200);
-    expect(await statusOf(send("DELETE", "/payback-links/k1"))).toBe(404);
-  });
-});
-
-describe("POST /payback-links", () => {
   const seed = async () => {
     const ctx = await setup();
     await ctx.store.upsertCategories([makeCategory({ id: "inc", name: "Pay", kind: "income" })]);
@@ -81,15 +66,21 @@ describe("POST /payback-links", () => {
 
   it("creates a confirmed link and replaces the payback's earlier link", async () => {
     const { store, send } = await seed();
-    await store.replacePaybackSuggestions([
-      { id: "k1", chargeId: "t2", paybackId: "credit", confirmed: false },
-    ]);
+    await send("POST", "/payback-links", { chargeId: "t2", paybackId: "credit" });
     const res = await send("POST", "/payback-links", { chargeId: "t1", paybackId: "credit" });
     expect(res).toEqual({
       status: 201,
-      body: { id: "manual:id1", chargeId: "t1", paybackId: "credit", confirmed: true },
+      body: { id: "manual:id2", chargeId: "t1", paybackId: "credit", confirmed: true },
     });
     expect(((await store.snapshot("2026-01-01", "2026-12-31")).paybackLinks ?? []).length).toBe(1);
+  });
+
+  it("deletes a link once and has no confirm route", async () => {
+    const { send } = await seed();
+    await send("POST", "/payback-links", { chargeId: "t1", paybackId: "credit" });
+    expect(await statusOf(send("POST", "/payback-links/manual:id1/confirm"))).toBe(404);
+    expect(await statusOf(send("DELETE", "/payback-links/manual:id1"))).toBe(200);
+    expect(await statusOf(send("DELETE", "/payback-links/manual:id1"))).toBe(404);
   });
 
   it.each([

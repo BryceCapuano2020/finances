@@ -47,10 +47,6 @@ export const ledgerDailyRoutes = (store: () => OverridableLedger) => {
     });
   });
 
-  app.post("/payback-links/:id/confirm", async (c) =>
-    found(await store().confirmPaybackLink(c.req.param("id")), "payback link"),
-  );
-
   app.delete("/payback-links/:id", async (c) =>
     removed(await store().deletePaybackLink(c.req.param("id")), "payback link"),
   );

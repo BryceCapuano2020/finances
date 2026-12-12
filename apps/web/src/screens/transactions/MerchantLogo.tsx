@@ -29,3 +29,13 @@ export const MerchantLogo = ({
     </span>
   );
 };
+
+export const VenmoVia = () => (
+  <span className="venmo-via">
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+      <rect width="16" height="16" rx="4" fill="#3d95ce" />
+      <path d="M4.2 4.4l1.1 7.2h2.3l2.5-5.2c.4-.9.5-1.6.5-2l-2.3-.3-.9 4.4-.6-4.1z" fill="#fff" />
+    </svg>
+    Venmo
+  </span>
+);

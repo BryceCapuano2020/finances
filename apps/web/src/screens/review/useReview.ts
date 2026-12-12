@@ -1,20 +1,13 @@
-import type { Category, Rule, Transaction } from "@finances/core";
+import type { Category, Rule } from "@finances/core";
 import { useMemo, useRef, useState } from "react";
 import { deleteJson, postJson } from "../../api.ts";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
 import { useAction } from "../../hooks/useAction.ts";
-import { useEditors } from "../../hooks/useEditors.ts";
 import { deleteRule, saveRule } from "../../lib/edits.ts";
 import { ruleFromTransaction } from "../../lib/rules.ts";
 import type { TxPatch } from "../../lib/transactionPatch.ts";
-import {
-  createPaybackLink,
-  paybackCandidates,
-  type ReviewItem,
-  type ReviewTransaction,
-  reviewQueue,
-} from "./contract.ts";
+import { type ReviewItem, type ReviewTransaction, reviewQueue } from "./contract.ts";
 import { nextCursor } from "./cursor.ts";
 import type { Command, Mode } from "./keys.ts";
 import { inverse, type ReviewPatch } from "./undo.ts";
@@ -27,7 +20,6 @@ interface Undo {
 export const useReview = () => {
   const { snapshot, demo, patchTransaction, editSnapshot } = useData();
   const toast = useToast();
-  const editors = useEditors();
   const [error, run] = useAction();
   const [items] = useState<ReviewItem[]>(() => reviewQueue(snapshot));
   const [cursor, setCursor] = useState<number | null>(items.length ? 0 : null);
@@ -43,10 +35,6 @@ export const useReview = () => {
   );
   const item = cursor === null ? null : (items[cursor] ?? null);
   const tx = cursor === null ? null : (live[cursor] ?? null);
-  const candidates: Transaction[] = useMemo(() => {
-    if (!tx || item?.kind !== "payback") return [];
-    return paybackCandidates(snapshot, tx);
-  }, [snapshot, tx, item]);
 
   const apply = (index: number, patch: ReviewPatch, extraUndo?: () => Promise<unknown>) =>
     run(async () => {
@@ -122,23 +110,6 @@ export const useReview = () => {
     });
   };
 
-  const link = (index: number, pick: number) => {
-    const charge = candidates[pick];
-    if (!charge || !tx) return;
-    return run(async () => {
-      const created = demo
-        ? { id: `local-${Date.now()}`, chargeId: charge.id, paybackId: tx.id, confirmed: true }
-        : await createPaybackLink(charge.id, tx.id);
-      await editSnapshot(
-        (s) => ({ ...s, paybackLinks: [...(s.paybackLinks ?? []), created] }),
-        async () => {},
-      );
-      await apply(index, { reviewed: true }, () => editors.dismissPayback(created.id));
-    });
-  };
-
-  const noMatch = (index: number) => apply(index, { reviewed: true });
-
   const dispatch = (command: Command) => {
     if (command.type === "undo") return undo();
     if (command.type === "close") return setMode("card");
@@ -146,7 +117,6 @@ export const useReview = () => {
     if (command.type === "prev") return move(-1);
     if (cursor === null || !item) return;
     if (command.type === "other") return setMode("picker");
-    if (command.type === "payback") return item.kind === "payback" ? setMode("payback") : undefined;
     if (command.type === "confirm") {
       if (item.kind === "refund") return apply(cursor, { countAsSpending: true, reviewed: true });
       return apply(cursor, { reviewed: true });
@@ -154,8 +124,6 @@ export const useReview = () => {
     if (command.type === "exclude")
       return apply(cursor, { countAsSpending: false, reviewed: true });
     if (command.type === "rule") return rule();
-    if (command.type === "noMatch") return noMatch(cursor);
-    if (command.type === "candidate") return link(cursor, command.index);
     const category = item.kind === "review" ? item.suggestions[command.index] : undefined;
     return category ? setCategory(category) : undefined;
   };
@@ -169,7 +137,6 @@ export const useReview = () => {
     item,
     tx,
     mode,
-    candidates,
     categories,
     error,
     dispatch,

@@ -1,4 +1,4 @@
-import type { Category, CategoryConfidence } from "@finances/core";
+import { type Category, type CategoryConfidence, venmoPerson } from "@finances/core";
 
 export const initials = (name: string): string => {
   const letters = name
@@ -18,4 +18,12 @@ export const filterCategories = (categories: Category[], text: string): Category
   return categories.filter(
     (c) => !c.disabled && (!q || `${c.name} ${c.group}`.toLowerCase().includes(q)),
   );
+};
+
+export const rowTitle = (tx: {
+  merchant: string;
+  rawDescription: string;
+}): { title: string; venmo: boolean } => {
+  const person = venmoPerson(tx.rawDescription);
+  return person ? { title: person, venmo: true } : { title: tx.merchant, venmo: false };
 };

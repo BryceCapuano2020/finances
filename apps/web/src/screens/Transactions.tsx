@@ -9,7 +9,7 @@ import { longDay, monthLabel } from "../lib/dates.ts";
 import { signed } from "../lib/format.ts";
 import { groupByDay } from "../lib/groupByDay.ts";
 import { paramsToQuery, queryToParams } from "../lib/hashRoute.ts";
-import { paybackNet, transferIds } from "../lib/paybacks.ts";
+import { chargesBefore, paybackFor, paybackNet, transferIds } from "../lib/paybacks.ts";
 import { needsReviewCount } from "../lib/reviewCount.ts";
 import { filterTransactions, neighborId } from "../lib/transactionFilters.ts";
 import { setParams, useLocation } from "../router.ts";
@@ -201,6 +201,15 @@ export const Transactions = () => {
             categories={categories}
             tags={tags}
             net={paybackNet(opened, links, byId)}
+            charges={
+              opened.amountCents > 0
+                ? chargesBefore(snapshot.transactions, opened).filter(
+                    (c) => names.get(c.categoryId ?? "")?.kind !== "income",
+                  )
+                : []
+            }
+            paybackChargeId={paybackFor(opened, links)?.chargeId ?? ""}
+            onSetPayback={(chargeId) => editors.setPayback(opened.id, chargeId)}
             onSetTags={(ids) => setTags(opened.id, ids)}
             onCreateTag={editors.createTag}
             onSave={(change) => patch(opened.id, change)}

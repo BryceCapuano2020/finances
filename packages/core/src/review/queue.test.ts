@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dining, ledger } from "../budget/fixtures.ts";
 import { category, tx, withSnapshot } from "../insights/testkit.ts";
-import { paybackCandidates, reviewQueue } from "./queue.ts";
+import { reviewQueue } from "./queue.ts";
 
 const snap = (transactions: ReturnType<typeof tx>[]) =>
   ledger({ categories: [dining, category({ id: "food" }), category({ id: "fun" })], transactions });
@@ -38,20 +38,6 @@ describe("reviewQueue", () => {
     );
     expect(ids(queue)).toEqual(["b", "a"]);
     expect(queue.every((i) => i.kind === "review")).toBe(true);
-  });
-
-  it("adds unlinked paybacks first", () => {
-    const queue = reviewQueue(
-      snap([
-        tx({ id: "r", date: "2026-12-09", reviewed: false }),
-        tx({ id: "old", date: "2026-10-20", amountCents: -20000, categoryId: "dining" }),
-        tx({ id: "credit", date: "2026-12-02", amountCents: 5000, categoryId: "dining" }),
-      ]),
-    );
-    expect(queue.map((i) => [i.transaction.id, i.kind])).toEqual([
-      ["credit", "payback"],
-      ["r", "review"],
-    ]);
   });
 
   it("lists a credit with no expense big enough to cover it as a held refund", () => {
@@ -158,29 +144,5 @@ describe("reviewQueue scope", () => {
       tx({ id: "ruled", amountCents: -1500, categoryId: "dining", reviewed: false }),
     ];
     expect(ids(reviewQueue(ledger({ transactions: rows })))).toEqual(["ruled"]);
-  });
-});
-
-describe("paybackCandidates", () => {
-  const credit = tx({ id: "c", date: "2026-12-10", amountCents: 5000, categoryId: "dining" });
-  const exp = (id: string, date: string, over = {}) =>
-    tx({ id, date, amountCents: -9000, categoryId: "dining", ...over });
-
-  it("returns same-category expenses from the 60 days before, latest first", () => {
-    const list = snap([
-      credit,
-      exp("a", "2026-12-01"),
-      exp("b", "2026-12-08"),
-      exp("far", "2026-10-10"),
-      exp("edge", "2026-10-11"),
-      exp("other", "2026-12-05", { categoryId: "food" }),
-      exp("later", "2026-12-11"),
-      exp("pend", "2026-12-02", { pending: true }),
-    ]);
-    expect(paybackCandidates(list, credit).map((t) => t.id)).toEqual(["b", "a", "edge"]);
-  });
-
-  it("is empty with nothing to repay", () => {
-    expect(paybackCandidates(snap([credit]), credit)).toEqual([]);
   });
 });

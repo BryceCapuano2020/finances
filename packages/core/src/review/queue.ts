@@ -1,4 +1,3 @@
-import { paybackTargets } from "../budget/paybacks.ts";
 import { expenseTransactions } from "../budget/spend.ts";
 import { addDays, monthOf } from "../dates.ts";
 import type { Snapshot, Transaction } from "../domain.ts";
@@ -7,7 +6,7 @@ import { bigRefunds } from "../flows/refunds.ts";
 
 export interface ReviewItem {
   transaction: Transaction;
-  kind: "review" | "payback" | "refund";
+  kind: "review" | "refund";
   suggestions: string[];
 }
 
@@ -42,21 +41,6 @@ const suggestionsFor = (snapshot: Snapshot, t: Transaction, popular: string[]): 
 
 const windowStart = (snapshot: Snapshot): string => addDays(snapshot.asOf, -WINDOW_DAYS);
 
-const unlinkedCredits = (snapshot: Snapshot): Transaction[] => {
-  const spending = expenseTransactions(snapshot);
-  const placed = paybackTargets(spending);
-  const linked = new Set((snapshot.paybackLinks ?? []).map((l) => l.paybackId));
-  const since = windowStart(snapshot);
-  return spending.filter(
-    (t) =>
-      t.amountCents > 0 &&
-      t.date >= since &&
-      !linked.has(t.id) &&
-      !placed.has(t.id) &&
-      paybackCandidates(snapshot, t).some((e) => -e.amountCents >= t.amountCents),
-  );
-};
-
 const heldCredits = (snapshot: Snapshot): Transaction[] => {
   const since = windowStart(snapshot);
   const months = new Set(
@@ -80,12 +64,10 @@ const outOfScope = (snapshot: Snapshot): Set<string> => {
 };
 
 export const reviewQueue = (snapshot: Snapshot): ReviewItem[] => {
-  const paybacks = unlinkedCredits(snapshot).sort(newestFirst);
-  const paid = new Set(paybacks.map((t) => t.id));
   const refunds = heldCredits(snapshot)
-    .filter((t) => !paid.has(t.id) && t.countAsSpending === undefined)
+    .filter((t) => t.countAsSpending === undefined)
     .sort(newestFirst);
-  const taken = new Set([...paid, ...refunds.map((t) => t.id)]);
+  const taken = new Set(refunds.map((t) => t.id));
   const skipped = outOfScope(snapshot);
   const popular = popularCategories(snapshot);
   const reviews = snapshot.transactions
@@ -96,23 +78,5 @@ export const reviewQueue = (snapshot: Snapshot): ReviewItem[] => {
     kind,
     suggestions: suggestionsFor(snapshot, transaction, popular),
   });
-  return [
-    ...paybacks.map((t) => item(t, "payback")),
-    ...refunds.map((t) => item(t, "refund")),
-    ...reviews.map((t) => item(t, "review")),
-  ];
-};
-
-export const paybackCandidates = (snapshot: Snapshot, credit: Transaction): Transaction[] => {
-  const since = addDays(credit.date, -WINDOW_DAYS);
-  return snapshot.transactions
-    .filter(
-      (t) =>
-        !t.pending &&
-        t.amountCents < 0 &&
-        t.categoryId === credit.categoryId &&
-        t.date <= credit.date &&
-        t.date >= since,
-    )
-    .sort(newestFirst);
+  return [...refunds.map((t) => item(t, "refund")), ...reviews.map((t) => item(t, "review"))];
 };

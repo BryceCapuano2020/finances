@@ -11,14 +11,12 @@ import {
   type BudgetSettingsInput,
   type BudgetSettingsRow,
   flag,
-  type PaybackLinkRow,
   type SavedFilterRow,
   type StoredBudgetSettings,
   type TagRow,
   type TransferPairRow,
   toBudgetLine,
   toBudgetSettings,
-  toPaybackLink,
   toSavedFilter,
   toTag,
   toTransferPair,
@@ -40,7 +38,6 @@ export interface LedgerDailyEdits {
   confirmTransferPair(outId: string, inId: string): Promise<TransferPair | null>;
   deleteTransferPair(id: string): Promise<boolean>;
   createPaybackLink(chargeId: string, paybackId: string): Promise<PaybackLink>;
-  confirmPaybackLink(id: string): Promise<PaybackLink | null>;
   deletePaybackLink(id: string): Promise<boolean>;
   createTag(name: string): Promise<Tag>;
   updateTag(id: string, name: string): Promise<Tag | null>;
@@ -136,15 +133,6 @@ export const ledgerDailyEdits = (
           .bind(link.id, chargeId, paybackId),
       ]);
       return link;
-    },
-
-    async confirmPaybackLink(id) {
-      await run("UPDATE payback_links SET confirmed = 1 WHERE id = ? AND dismissed = 0", id);
-      const row = await first<PaybackLinkRow>(
-        "SELECT * FROM payback_links WHERE id = ? AND dismissed = 0",
-        id,
-      );
-      return row && toPaybackLink(row);
     },
 
     deletePaybackLink: (id) =>

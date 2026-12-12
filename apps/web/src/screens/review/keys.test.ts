@@ -19,12 +19,13 @@ describe("commandFor in card mode", () => {
     ["e", { type: "confirm" }],
     ["E", { type: "confirm" }],
     ["r", { type: "rule" }],
-    ["p", { type: "payback" }],
     ["x", { type: "exclude" }],
     ["j", { type: "next" }],
     ["k", { type: "prev" }],
     ["ArrowDown", { type: "next" }],
     ["ArrowUp", { type: "prev" }],
+    ["ArrowRight", { type: "next" }],
+    ["ArrowLeft", { type: "prev" }],
   ])("maps %s", (k, command) => {
     expect(commandFor(key(k), "card")).toEqual(command);
   });
@@ -52,20 +53,9 @@ describe("commandFor in card mode", () => {
   });
 });
 
-describe("commandFor in payback mode", () => {
-  it("picks a candidate by number", () => {
-    expect(commandFor(key("1"), "payback")).toEqual({ type: "candidate", index: 0 });
-    expect(commandFor(key("4"), "payback")).toEqual({ type: "candidate", index: 3 });
-  });
-
-  it("maps n to no match and Escape to close", () => {
-    expect(commandFor(key("n"), "payback")).toEqual({ type: "noMatch" });
-    expect(commandFor(key("Escape"), "payback")).toEqual({ type: "close" });
-  });
-
-  it("does not run card keys", () => {
-    expect(commandFor(key("e"), "payback")).toBeNull();
-    expect(commandFor(key("j"), "payback")).toBeNull();
+describe("commandFor without a payback action", () => {
+  it("ignores p", () => {
+    expect(commandFor(key("p"), "card")).toBeNull();
   });
 });
 

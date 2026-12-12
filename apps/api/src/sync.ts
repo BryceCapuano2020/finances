@@ -78,6 +78,5 @@ export const runSync = async (
   );
   const transferPairs = findTransferPairs(current);
   await store.replaceAutoTransferPairs(transferPairs.filter((p) => !p.confirmed));
-  await store.replacePaybackSuggestions([]);
   await store.saveInsights(runDetectors({ ...current, transferPairs }));
 };

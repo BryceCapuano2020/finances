@@ -826,6 +826,18 @@ button.chip[aria-pressed="true"] {
   gap: var(--s2);
   align-items: center;
 }
+.merchant-stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.venmo-via {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--text-2);
+  font-size: 12px;
+}
 .tx-block.unreviewed .merchant-name {
   font-weight: 600;
 }
