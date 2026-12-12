@@ -192,7 +192,7 @@ describe("GET /net-worth", () => {
     const { store, get } = await setup();
     await store.upsertAccounts([
       makeAccount({ balanceCents: 100 }),
-      makeAccount({ id: "a2", externalId: "e2", balanceCents: -10 }),
+      makeAccount({ id: "a2", externalId: "e2", type: "credit", balanceCents: -10 }),
     ]);
     await store.recordBalances([
       { accountId: "a1", date: "2026-01-01", balanceCents: 100 },

@@ -1,5 +1,4 @@
-import type { AccountType } from "@finances/core";
-import { formatCents, formatDollars } from "@finances/core";
+import { formatCents, formatDollars, groupAccounts } from "@finances/core";
 import { NetWorthChart } from "../components/NetWorthChart.tsx";
 import { Card, PageHead, Scroll } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
@@ -9,29 +8,24 @@ import { InvestmentSection } from "./investments/InvestmentSection.tsx";
 
 const HISTORY_PREFIX = "monarch:history-";
 
-const TYPES: { type: AccountType; label: string }[] = [
-  { type: "cash", label: "Cash" },
-  { type: "investment", label: "Investments" },
-  { type: "credit", label: "Credit cards" },
-  { type: "loan", label: "Loans" },
-  { type: "other", label: "Other" },
-];
-
 export const Accounts = () => {
   const { snapshot } = useData();
+  const { assets, debts } = groupAccounts(
+    snapshot.accounts.filter((a) => !a.id.startsWith(HISTORY_PREFIX)),
+  );
   return (
     <>
       <PageHead title="Accounts" />
       <NetWorthChart />
       <InvestmentSection full />
-      {TYPES.map(({ type, label }) => {
-        const list = snapshot.accounts.filter(
-          (a) => a.type === type && !a.id.startsWith(HISTORY_PREFIX),
-        );
+      {[
+        { label: "Assets", list: assets },
+        { label: "Debts", list: debts },
+      ].map(({ label, list }) => {
         if (list.length === 0) return null;
         return (
           <Card
-            key={type}
+            key={label}
             title={label}
             aside={<span className="num muted small">{formatDollars(netWorth(list))}</span>}
             flush

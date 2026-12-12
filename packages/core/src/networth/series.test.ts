@@ -262,3 +262,30 @@ describe("netWorthSeries live end point", () => {
     );
   });
 });
+
+describe("netWorthSeries grouping by type", () => {
+  const input = {
+    accounts: [
+      account({ id: "a", balanceCents: -300 }),
+      account({ id: "c", type: "credit", balanceCents: 500 }),
+      account({ id: "b", type: "investment", balanceCents: 2000 }),
+    ],
+    balances: [
+      bal("a", "2026-01-05", -300),
+      bal("c", "2026-01-05", 500),
+      bal("b", "2026-01-05", 2000),
+    ],
+    transactions: [],
+  };
+
+  it("puts a credit-balance card in liabilities and an overdrawn checking in assets", () => {
+    expect(netWorthSeries(input, "2026-01-05", "2026-01-05", raw)).toEqual([
+      point("2026-01-05", 1700, 500),
+    ]);
+  });
+
+  it("groups the live end point by type and keeps the total", () => {
+    const series = netWorthSeries(input, "2026-01-01", "2026-01-05", { ...raw, liveEnd: true });
+    expect(series.at(-1)).toEqual(point("2026-01-05", 1700, 500));
+  });
+});

@@ -8,8 +8,10 @@ import type {
 } from "../domain.ts";
 
 export { isBackfillBlocked } from "./backfill.ts";
+export { groupAccounts, isDebt } from "./groups.ts";
 
 import { type BackfillPlan, isBackfillBlocked, planBackfill, switchDate } from "./backfill.ts";
+import { isDebt } from "./groups.ts";
 import { smoothDips } from "./smooth.ts";
 
 export interface NetWorthInput {
@@ -19,6 +21,7 @@ export interface NetWorthInput {
 }
 
 interface Timeline {
+  debt: (cents: Cents) => boolean;
   start: IsoDate;
   changeDates: IsoDate[];
   valueAt: (date: IsoDate) => Cents | null;
@@ -49,6 +52,7 @@ const buildTimeline = (
     return backfill && date >= backfill.start ? backfill.valueAt(date) : null;
   };
   return {
+    debt: (cents) => (account ? isDebt(account) : cents < 0),
     start: backfill?.start ?? first.date,
     changeDates: [
       ...known.map((b) => b.date),
@@ -74,10 +78,11 @@ const buildTimelines = (input: NetWorthInput, from: IsoDate, backfill: boolean):
 const liveTotals = (
   accounts: Account[],
 ): Pick<NetWorthPoint, "assetsCents" | "liabilitiesCents"> => {
-  const open = accounts.filter((a) => !a.closedOn).map((a) => a.balanceCents);
+  const open = accounts.filter((a) => !a.closedOn);
+  const total = (list: Account[]) => list.reduce((sum, a) => sum + a.balanceCents, 0);
   return {
-    assetsCents: open.filter((c) => c >= 0).reduce((sum, c) => sum + c, 0),
-    liabilitiesCents: open.filter((c) => c < 0).reduce((sum, c) => sum + c, 0),
+    assetsCents: total(open.filter((a) => !isDebt(a))),
+    liabilitiesCents: total(open.filter(isDebt)),
   };
 };
 
@@ -104,8 +109,8 @@ export const netWorthSeries = (
     for (const timeline of timelines) {
       const cents = timeline.valueAt(date);
       if (cents === null) continue;
-      if (cents >= 0) assetsCents += cents;
-      else liabilitiesCents += cents;
+      if (timeline.debt(cents)) liabilitiesCents += cents;
+      else assetsCents += cents;
     }
     return { date, assetsCents, liabilitiesCents };
   });

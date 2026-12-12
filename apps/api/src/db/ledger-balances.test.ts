@@ -62,7 +62,13 @@ describe("netWorth", () => {
     const ledger = await seed();
     await ledger.upsertAccounts([
       makeAccount({ id: "a1", externalId: "e1", source: "plaid", balanceCents: 1_250 }),
-      makeAccount({ id: "a2", externalId: "e2", source: "plaid", balanceCents: -200 }),
+      makeAccount({
+        id: "a2",
+        externalId: "e2",
+        source: "plaid",
+        type: "credit",
+        balanceCents: -200,
+      }),
     ]);
     const series = await ledger.netWorth("2026-01-01", "2026-01-12");
     const last = series.at(-1);
