@@ -225,6 +225,14 @@ const goals: Goal[] = [
     currentCents: 1_950_000,
     monthlyPlannedCents: 150_000,
   },
+  {
+    id: "g4",
+    name: "New laptop",
+    targetCents: 300_000,
+    currentCents: 0,
+    monthlyPlannedCents: 0,
+    accountIds: ["savings"],
+  },
 ];
 
 const insights: Insight[] = [

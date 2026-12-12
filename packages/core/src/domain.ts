@@ -131,6 +131,7 @@ export interface Goal {
   targetCents: Cents;
   currentCents: Cents;
   monthlyPlannedCents: Cents;
+  accountIds?: string[];
 }
 
 export interface RuleCriteria {

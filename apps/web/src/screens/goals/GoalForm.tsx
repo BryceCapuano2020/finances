@@ -1,4 +1,4 @@
-import type { Goal } from "@finances/core";
+import type { Account, Goal } from "@finances/core";
 import { useState } from "react";
 import { initialMoney, MoneyField } from "../../components/MoneyField.tsx";
 import { Card } from "../../components/ui.tsx";
@@ -6,10 +6,12 @@ import { dollarsToCents } from "../../lib/moneyInput.ts";
 
 export const GoalForm = ({
   initial,
+  accounts,
   onSave,
   onCancel,
 }: {
   initial: Goal;
+  accounts: Account[];
   onSave: (goal: Goal) => void;
   onCancel: () => void;
 }) => {
@@ -19,6 +21,9 @@ export const GoalForm = ({
   );
   const [current, setCurrent] = useState(initialMoney(initial.currentCents));
   const [monthly, setMonthly] = useState(initialMoney(initial.monthlyPlannedCents));
+  const [linked, setLinked] = useState(initial.accountIds ?? []);
+  const toggle = (id: string) =>
+    setLinked((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
   const targetCents = dollarsToCents(target);
   const currentCents = dollarsToCents(current);
   const monthlyCents = dollarsToCents(monthly);
@@ -37,6 +42,7 @@ export const GoalForm = ({
               targetCents,
               currentCents,
               monthlyPlannedCents: monthlyCents,
+              accountIds: linked,
             });
         }}
       >
@@ -45,8 +51,23 @@ export const GoalForm = ({
           <input value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <MoneyField label="Target" value={target} onChange={setTarget} />
-        <MoneyField label="Saved so far" value={current} onChange={setCurrent} />
+        {linked.length === 0 ? (
+          <MoneyField label="Saved so far" value={current} onChange={setCurrent} />
+        ) : null}
         <MoneyField label="Planned a month" value={monthly} onChange={setMonthly} />
+        <fieldset className="field">
+          <legend>Accounts</legend>
+          {accounts.map((a) => (
+            <label className="check-row" key={a.id}>
+              <input
+                type="checkbox"
+                checked={linked.includes(a.id)}
+                onChange={() => toggle(a.id)}
+              />
+              {a.name}
+            </label>
+          ))}
+        </fieldset>
         <div className="actions">
           <button type="submit" className="btn primary" disabled={!valid}>
             Save

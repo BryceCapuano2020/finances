@@ -95,6 +95,7 @@ export interface GoalRow {
   target_cents: number;
   current_cents: number;
   monthly_planned_cents: number;
+  account_ids_json: string;
 }
 
 export interface RuleRow {
@@ -195,12 +196,18 @@ export const toStream = (r: RecurringRow): RecurringStream => ({
   nextDate: r.next_date,
 });
 
+const linkedAccounts = (json: string): Pick<Goal, "accountIds"> => {
+  const accountIds: string[] = JSON.parse(json);
+  return accountIds.length ? { accountIds } : {};
+};
+
 export const toGoal = (r: GoalRow): Goal => ({
   id: r.id,
   name: r.name,
   targetCents: r.target_cents,
   currentCents: r.current_cents,
   monthlyPlannedCents: r.monthly_planned_cents,
+  ...linkedAccounts(r.account_ids_json),
 });
 
 export const toRule = (r: RuleRow): Rule => ({

@@ -68,6 +68,7 @@ const goalFields: Fields<Omit<Goal, "id">> = {
   targetCents: isCents,
   currentCents: isCents,
   monthlyPlannedCents: isCents,
+  accountIds: optional(listOf(isString)),
 };
 
 const ruleFields: Fields<Omit<Rule, "id">> = {

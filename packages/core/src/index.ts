@@ -3,6 +3,7 @@ export * from "./categorize/index.ts";
 export * from "./dates.ts";
 export * from "./domain.ts";
 export * from "./flows/index.ts";
+export * from "./goals/progress.ts";
 export * from "./insights/index.ts";
 export * from "./investments/index.ts";
 export * from "./money.ts";

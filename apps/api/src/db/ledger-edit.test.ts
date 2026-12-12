@@ -96,6 +96,17 @@ describe("goals", () => {
     expect(await ledger.updateGoal("nope", { name: "x" })).toBeNull();
   });
 
+  it("saves and reads linked accounts", async () => {
+    const ledger = await setup();
+    const created = await ledger.createGoal({ ...input, accountIds: ["a", "b"] });
+    expect((await snapshot(ledger)).goals).toEqual([created]);
+    expect(await ledger.updateGoal(created.id, { accountIds: ["b"] })).toMatchObject({
+      accountIds: ["b"],
+    });
+    await ledger.updateGoal(created.id, { accountIds: [] });
+    expect((await snapshot(ledger)).goals[0]?.accountIds).toBeUndefined();
+  });
+
   it("keeps imported goals", async () => {
     const ledger = await setup();
     await ledger.replaceGoals("monarch", [makeGoal()]);
