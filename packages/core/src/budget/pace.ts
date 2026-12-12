@@ -1,5 +1,6 @@
 import { monthEnd, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
+import { bigRefunds } from "../flows/refunds.ts";
 import { completeMonthsBefore, expenseTransactions, inMonth } from "./spend.ts";
 import { median } from "./stats.ts";
 
@@ -26,15 +27,22 @@ const cumulative = (transactions: Transaction[], length: number): number[] => {
 const atDay = (curve: number[], index: number): number =>
   curve[Math.min(index, curve.length - 1)] ?? 0;
 
+const countedIn = (snapshot: Snapshot, expenses: Transaction[], month: IsoMonth): Transaction[] => {
+  const held = new Set(bigRefunds(snapshot, month));
+  return inMonth(expenses, month).filter((t) => t.countAsSpending !== false && !held.has(t.id));
+};
+
 export const spendingPace = (snapshot: Snapshot, today: IsoDate): SpendingPace => {
   const month = monthOf(today);
   const expenses = expenseTransactions(snapshot);
   const length = daysIn(month);
-  const counted = expenses.filter((t) => t.countAsSpending !== false);
-  const current = [0, ...cumulative(inMonth(counted, month), length).slice(0, dayIndex(today) + 1)];
+  const current = [
+    0,
+    ...cumulative(countedIn(snapshot, expenses, month), length).slice(0, dayIndex(today) + 1),
+  ];
   const history = completeMonthsBefore(snapshot, month, PACE_MONTHS).map((m) => [
     0,
-    ...cumulative(inMonth(counted, m), daysIn(m)),
+    ...cumulative(countedIn(snapshot, expenses, m), daysIn(m)),
   ]);
   const average =
     history.length === 0
