@@ -2149,18 +2149,32 @@ h1:focus {
 .spend-key {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
   gap: var(--s4);
   font-size: 12px;
   color: var(--text-2);
+}
+.spend-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.key-dash,
+.key-dot {
+  display: inline-block;
+  width: 14px;
+  border-top: 2px dashed var(--text-3);
+}
+.key-dot {
+  border-top: 2px dotted var(--accent);
 }
 .spend-key b {
   color: var(--text);
   font-weight: 600;
 }
-.key-dash,
 .hero-stats {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--s4);
   margin-top: var(--s2);
 }

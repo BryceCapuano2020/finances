@@ -3,18 +3,13 @@ import { ChevronRight, Inbox } from "lucide-react";
 import { useData } from "../../data.tsx";
 import { reviewCount } from "../../lib/groupByDay.ts";
 import { bannerLabels, needsYou } from "../../lib/needsYou.ts";
-import { upcoming } from "../../lib/recurring.ts";
-
-const BILL_DAYS = 7;
 
 export const NeedsBanner = () => {
-  const { snapshot, plaidItems, today, insights } = useData();
+  const { snapshot, plaidItems, insights } = useData();
   const items = needsYou({
     unreviewed: reviewCount(snapshot.transactions),
     brokenBanks: plaidItems.filter((i) => i.error).map((i) => i.institutionName),
-    dueSoon: upcoming(snapshot.recurring, today, BILL_DAYS, snapshot.categories).filter(
-      (u) => !u.income,
-    ),
+    dueSoon: [],
     paybacks: reviewQueue(snapshot).filter((i) => i.kind === "payback").length,
     insights: insights.length,
   });

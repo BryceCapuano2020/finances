@@ -193,7 +193,7 @@ const recurring: RecurringStream[] = [
   id: `r-${categoryId}`,
   merchant: String(merchant),
   cadence: cadence as RecurringStream["cadence"],
-  amountCents: Number(amountCents),
+  amountCents: -Number(amountCents),
   accountId: null,
   categoryId: String(categoryId),
   lastDate: categoryId === "gym" ? "2030-12-03" : null,
