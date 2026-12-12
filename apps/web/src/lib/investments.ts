@@ -42,6 +42,12 @@ export const toSeries = (points: ValuePoint[] | undefined): SeriesPoint[] =>
 export const percentLabel = (ratio: number | null | undefined): string =>
   ratio === null || ratio === undefined ? "-" : signed(ratio, formatPercent);
 
+export const hasHistory = (points: ValuePoint[] | undefined): boolean =>
+  new Set((points ?? []).filter((p) => p.valueCents !== 0).map((p) => p.date)).size >= 2;
+
+export const returnLabel = (ratio: number | null | undefined, history: boolean): string =>
+  history ? percentLabel(ratio) : "-";
+
 export const investmentNotes = (a: Availability): string[] => {
   if (!a.balances) return ["Portfolio value appears after the first balance sync"];
   const notes: string[] = [];

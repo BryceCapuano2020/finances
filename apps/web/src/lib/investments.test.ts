@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   type Availability,
+  hasHistory,
   INVESTMENT_RANGES,
   investmentFrom,
   investmentNotes,
   percentLabel,
+  returnLabel,
   toSeries,
 } from "./investments.ts";
 
@@ -50,5 +52,24 @@ describe("investmentNotes", () => {
     expect(investmentNotes({ balances: false, flows: false, prices: false })).toEqual([
       "Portfolio value appears after the first balance sync",
     ]);
+  });
+});
+
+describe("hasHistory", () => {
+  const p = (date: string, valueCents: number) => ({ date, valueCents });
+  it("needs two distinct dates with a value", () => {
+    expect(hasHistory(undefined)).toBe(false);
+    expect(hasHistory([])).toBe(false);
+    expect(hasHistory([p("2030-12-11", 500)])).toBe(false);
+    expect(hasHistory([p("2030-12-10", 0), p("2030-12-11", 500)])).toBe(false);
+    expect(hasHistory([p("2030-12-10", 400), p("2030-12-11", 500)])).toBe(true);
+  });
+});
+
+describe("returnLabel", () => {
+  it("dashes the return when there is no history to measure", () => {
+    expect(returnLabel(0, false)).toBe("-");
+    expect(returnLabel(null, true)).toBe("-");
+    expect(returnLabel(0.084, true)).toBe("+8.4%");
   });
 });
