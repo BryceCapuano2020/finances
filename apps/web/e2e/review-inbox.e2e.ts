@@ -161,7 +161,7 @@ test.describe("review inbox insights", () => {
     await openDemo(page, "/review");
     const list = page.getByRole("region", { name: "Insights" });
     await expect(list.getByText("Idle cash")).toBeVisible();
-    await expect(list.getByText("Idle")).toBeVisible();
+    await expect(list.getByText("Idle", { exact: true })).toBeVisible();
     await list.getByRole("button", { name: "Dismiss Idle cash" }).click();
     await expect(list.getByText("Idle cash")).toHaveCount(0);
   });

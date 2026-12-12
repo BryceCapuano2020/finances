@@ -295,7 +295,9 @@
   gap: 4px 16px;
 }
 
-.rv-dismiss {
+.rv-insights .rv-dismiss {
+  width: 44px;
+  height: 44px;
   min-width: 44px;
   min-height: 44px;
 }

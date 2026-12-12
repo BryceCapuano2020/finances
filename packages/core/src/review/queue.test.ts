@@ -8,6 +8,20 @@ const snap = (transactions: ReturnType<typeof tx>[]) =>
 
 const ids = (items: ReturnType<typeof reviewQueue>) => items.map((i) => i.transaction.id);
 
+describe("reviewQueue suggestions", () => {
+  it("fills up to three picks with the most used categories when the merchant is new", () => {
+    const queue = reviewQueue(
+      snap([
+        tx({ id: "n", merchant: "New Shop", categoryId: "dining", reviewed: false }),
+        tx({ id: "f1", merchant: "Market", categoryId: "food", reviewed: true }),
+        tx({ id: "f2", merchant: "Market", categoryId: "food", reviewed: true }),
+        tx({ id: "u1", merchant: "Arcade", categoryId: "fun", reviewed: true }),
+      ]),
+    );
+    expect(queue[0]?.suggestions).toEqual(["dining", "food", "fun"]);
+  });
+});
+
 describe("reviewQueue", () => {
   it("is empty for an empty snapshot", () => {
     expect(reviewQueue(withSnapshot({}))).toEqual([]);
