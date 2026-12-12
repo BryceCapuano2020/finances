@@ -1,4 +1,5 @@
 import { Nav } from "./components/Nav.tsx";
+import { ToastProvider } from "./components/Toast.tsx";
 import { DataProvider, useData } from "./data.tsx";
 import { useRoute } from "./router.ts";
 import { Accounts } from "./screens/Accounts.tsx";
@@ -44,6 +45,8 @@ const Shell = () => {
 
 export const App = () => (
   <DataProvider>
-    <Shell />
+    <ToastProvider>
+      <Shell />
+    </ToastProvider>
   </DataProvider>
 );

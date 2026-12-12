@@ -15,3 +15,10 @@ export const signedDollarsToCents = (text: string): number | null => {
     ? ((c) => (c === null ? null : -c))(dollarsToCents(clean.slice(1)))
     : dollarsToCents(clean);
 };
+
+const MAX_PLANNED_CENTS = 10_000_000;
+
+export const parsePlanned = (text: string): { ok: true; cents: number } | { ok: false } => {
+  const cents = dollarsToCents(text);
+  return cents === null ? { ok: false } : { ok: true, cents: Math.min(cents, MAX_PLANNED_CENTS) };
+};

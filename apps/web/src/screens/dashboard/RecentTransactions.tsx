@@ -3,6 +3,7 @@ import { Card, Scroll } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { shortDate } from "../../lib/dates.ts";
 import { reviewCount } from "../../lib/groupByDay.ts";
+import { recentByDate } from "../../lib/recent.ts";
 import { rowTone } from "../../lib/tone.ts";
 
 const ROWS = 8;
@@ -37,15 +38,12 @@ export const RecentTransactions = () => {
             </tr>
           </thead>
           <tbody>
-            {transactions.slice(0, ROWS).map((t) => {
+            {recentByDate(transactions, ROWS).map((t) => {
               const c = t.categoryId ? categoryById.get(t.categoryId) : undefined;
               return (
                 <tr key={t.id}>
                   <td className="num muted">{shortDate(t.date)}</td>
-                  <th scope="row">
-                    {t.merchant}
-                    {!t.reviewed ? <span className="new">NEW</span> : null}
-                  </th>
+                  <th scope="row">{t.merchant}</th>
                   <td className={c ? "" : "caution"}>{c?.name ?? "Uncategorized"}</td>
                   <td className="label">{accountName.get(t.accountId)}</td>
                   <td className={`num r ${rowTone(c)}`}>{formatCents(t.amountCents)}</td>

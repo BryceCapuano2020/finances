@@ -156,7 +156,8 @@ test.describe("paybacks", () => {
     await page.keyboard.press("l");
     await expect(sam).not.toContainText("Looks like a payback");
     const charge = row(page, "Harbor Ramen Group");
-    await expect(charge.locator(".tx-main .num")).toHaveText("-$50.00");
+    await expect(charge.locator(".tx-main .num")).toHaveText("-$80.00");
+    await expect(charge).toContainText("Paid back $30");
     await charge.locator(".tx-main").click();
     const panel = page.locator(".panel");
     await expect(panel).toContainText("Net cost");
@@ -174,7 +175,8 @@ test.describe("paybacks", () => {
   });
 
   test("a confirmed charge shows net cost and transfers carry a marker", async ({ page }) => {
-    await expect(row(page, "Gear Depot").locator(".tx-main .num")).toHaveText("-$75.00");
+    await expect(row(page, "Gear Depot").locator(".tx-main .num")).toHaveText("-$120.00");
+    await expect(row(page, "Gear Depot")).toContainText("Paid back $45");
     await expect(row(page, "Transfer to Savings").first()).toContainText("Transfer");
   });
 });

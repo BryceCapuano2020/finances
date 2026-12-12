@@ -6,6 +6,7 @@ import { Card, PageHead, Scroll } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { saveCategory } from "../lib/edits.ts";
+import { kindLabel, variabilityLabel } from "../lib/labels.ts";
 import { CategoryForm } from "./categories/CategoryForm.tsx";
 
 const blank = (): Category => ({
@@ -76,8 +77,8 @@ export const Categories = () => {
                 <tr key={c.id} className={c.disabled ? "muted" : ""}>
                   <th scope="row">{c.name}</th>
                   <td>{c.group}</td>
-                  <td>{c.kind}</td>
-                  <td>{c.variability ?? "-"}</td>
+                  <td>{kindLabel(c.kind)}</td>
+                  <td>{variabilityLabel(c.variability)}</td>
                   <td>{c.rollover ? "Yes" : "No"}</td>
                   <td className="r">
                     <button type="button" className="btn ghost" onClick={() => setEditing(c)}>

@@ -7,6 +7,8 @@ import { sourceLabel } from "../lib/labels.ts";
 import { currentNetWorth, netWorth } from "../lib/networth.ts";
 import { InvestmentSection } from "./investments/InvestmentSection.tsx";
 
+const HISTORY_PREFIX = "monarch:history-";
+
 const TYPES: { type: AccountType; label: string }[] = [
   { type: "cash", label: "Cash" },
   { type: "investment", label: "Investments" },
@@ -27,7 +29,9 @@ export const Accounts = () => {
       <NetWorthChart />
       <InvestmentSection full />
       {TYPES.map(({ type, label }) => {
-        const list = snapshot.accounts.filter((a) => a.type === type);
+        const list = snapshot.accounts.filter(
+          (a) => a.type === type && !a.id.startsWith(HISTORY_PREFIX),
+        );
         if (list.length === 0) return null;
         return (
           <Card
@@ -37,7 +41,7 @@ export const Accounts = () => {
             flush
           >
             <Scroll>
-              <table className="t">
+              <table className="t accounts-grid">
                 <thead>
                   <tr>
                     <th scope="col">Account</th>
@@ -52,9 +56,9 @@ export const Accounts = () => {
                   {list.map((a) => (
                     <tr key={a.id}>
                       <th scope="row">{a.name}</th>
-                      <td className="muted">{a.institution}</td>
-                      <td className="muted">{sourceLabel(a.source)}</td>
-                      <td className={`num r ${a.balanceCents < 0 ? "neg" : ""}`}>
+                      <td className="muted institution">{a.institution}</td>
+                      <td className="muted source">{sourceLabel(a.source)}</td>
+                      <td className={`num r balance ${a.balanceCents < 0 ? "neg" : ""}`}>
                         {formatCents(a.balanceCents)}
                       </td>
                     </tr>
