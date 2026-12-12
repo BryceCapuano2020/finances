@@ -74,3 +74,11 @@ export const finish = (
     referenceComplete,
   };
 };
+
+export const projectedCurve = (current: Cents[], reference: Cents[]): Cents[] | null => {
+  const today = current.length - 1;
+  const base = reference[today];
+  if (base === undefined || reference.length <= current.length) return null;
+  const spent = current[today] ?? 0;
+  return reference.slice(today).map((cents) => spent + cents - base);
+};

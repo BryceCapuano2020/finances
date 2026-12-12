@@ -5,7 +5,7 @@ describe("spendChart", () => {
   const chart = spendChart({
     current: [0, 100, 200],
     reference: [0, 100, 200, 300, 400],
-    projectedCents: 350,
+    projection: [200, 250, 350],
   });
 
   it("spreads both curves across the full width", () => {
@@ -18,23 +18,25 @@ describe("spendChart", () => {
     const tops = [...chart.line, ...chart.referenceLine].map((p) => p.y);
     expect(Math.min(...tops)).toBeGreaterThan(0);
   });
-  it("draws the projection from today to the end", () => {
+  it("draws the projection from today to the end, step by step", () => {
+    expect(chart.projection).toHaveLength(3);
     expect(chart.projection?.[0]).toEqual(chart.line.at(-1));
-    expect(chart.projection?.[1]?.x).toBe(1);
+    expect(chart.projection?.[1]?.x).toBe(0.75);
+    expect(chart.projection?.at(-1)?.x).toBe(1);
   });
   it("has no projection without one", () => {
     expect(
-      spendChart({ current: [0, 1], reference: [0, 1, 2], projectedCents: null }).projection,
+      spendChart({ current: [0, 1], reference: [0, 1, 2], projection: null }).projection,
     ).toBeNull();
   });
   it("shades the gap in the tone of who leads", () => {
     expect(chart.shadeTone).toBe("pos");
     expect(
-      spendChart({ current: [0, 500], reference: [0, 100, 200], projectedCents: null }).shadeTone,
+      spendChart({ current: [0, 500], reference: [0, 100, 200], projection: null }).shadeTone,
     ).toBe("neg");
   });
   it("handles an empty reference", () => {
-    const empty = spendChart({ current: [0, 50], reference: [], projectedCents: null });
+    const empty = spendChart({ current: [0, 50], reference: [], projection: null });
     expect(empty.line).toHaveLength(2);
     expect(empty.referenceLine).toEqual([]);
     expect(empty.shadeTone).toBeNull();
