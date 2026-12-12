@@ -1930,6 +1930,58 @@ h1:focus {
   stroke-dasharray: 1 4;
   stroke-linecap: round;
 }
+.spend-plot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+.spend-plot {
+  touch-action: pan-y;
+}
+.spend-hover-rule {
+  stroke: var(--text);
+  stroke-opacity: 0.35;
+  stroke-width: 1;
+}
+.spend-hover-dot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
+  pointer-events: none;
+}
+.spend-tip {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  min-width: 120px;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
+  font-size: 12px;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+.spend-tip.start {
+  transform: translateX(-10%);
+}
+.spend-tip.end {
+  transform: translateX(-90%);
+}
+.spend-tip-date {
+  color: var(--text-2);
+  margin-bottom: 2px;
+}
+.spend-tip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+}
 .spend-today {
   stroke: var(--text);
   stroke-opacity: 0.18;

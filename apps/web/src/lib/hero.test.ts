@@ -6,6 +6,14 @@ describe("heroChip", () => {
     expect(heroChip(-67100)).toEqual({ arrow: "down", amount: "$671", tone: "pos" });
     expect(heroChip(16800)).toEqual({ arrow: "up", amount: "$168", tone: "neg" });
   });
+  it("stays neutral within the larger of $25 and 15% of usual", () => {
+    expect(heroChip(2000, 10000)?.tone).toBe("neutral");
+    expect(heroChip(-2000, 10000)?.tone).toBe("neutral");
+    expect(heroChip(3000, 10000)?.tone).toBe("neg");
+    expect(heroChip(-3000, 10000)?.tone).toBe("pos");
+    expect(heroChip(14000, 100000)?.tone).toBe("neutral");
+    expect(heroChip(16000, 100000)?.tone).toBe("neg");
+  });
   it("is hidden without a gap", () => {
     expect(heroChip(0)).toBeNull();
   });

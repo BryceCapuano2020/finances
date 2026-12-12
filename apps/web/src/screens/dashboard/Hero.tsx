@@ -4,7 +4,9 @@ import {
   formatDollars,
   heroFigures,
   periodCompareAvailability,
+  projectedCurve,
 } from "@finances/core";
+import { useState } from "react";
 import { PaceChart } from "../../charts/PaceChart.tsx";
 import { Select } from "../../components/Select.tsx";
 import { useData } from "../../data.tsx";
@@ -33,7 +35,9 @@ export const Hero = () => {
   const cmp = comparePeriod(snapshot, period, today, to, historyFrom);
   const name = referenceName(to, cmp.referenceLabel);
   const hasReference = cmp.referenceTotalCents > 0;
-  const chip = hasReference ? heroChip(cmp.deltaCents) : null;
+  const chip = hasReference
+    ? heroChip(cmp.deltaCents, to === "usual" ? cmp.referenceToDateCents : undefined)
+    : null;
   const versus = /^(Usual|Last|Yesterday)/.test(name) ? name.toLowerCase() : name;
   const chipText = !hasReference
     ? "Not enough history"
@@ -44,10 +48,13 @@ export const Hero = () => {
         : `${chip.amount} vs ${versus}`;
   const through = periodThrough(period, today);
   const monthly = period.kind === "month";
-  const projected =
+  const projection =
     hasReference && monthly && projectedVisible(through) && figures.daysLeft > 0
-      ? figures.projectedCents
+      ? projectedCurve(cmp.current, cmp.reference)
       : null;
+  const [hovered, setHovered] = useState<number | null>(null);
+  const hover = hovered !== null && hovered < cmp.current.length ? hovered : null;
+  const shown = hover === null ? cmp.spentCents : (cmp.current[hover] ?? cmp.spentCents);
   const pointKind = period.kind === "week" || period.kind === "year" ? period.kind : null;
   return (
     <section className="hero" aria-label="Spending pace">
@@ -55,7 +62,7 @@ export const Hero = () => {
         <h1 tabIndex={-1}>{periodLabel(period)}</h1>
         {period.start > today ? <span className="tag quiet">Upcoming</span> : null}
       </header>
-      <h2 className="hero-number num">{formatDollars(cmp.spentCents)}</h2>
+      <h2 className="hero-number num">{formatDollars(shown)}</h2>
       <Select
         label="Compare"
         value={to}
@@ -63,7 +70,7 @@ export const Hero = () => {
         onChange={(v) => setTo(v as typeof to)}
         className="compare"
         triggerContent={
-          <span className={`chip compare-chip ${chip?.tone ?? ""}`}>
+          <span className={`chip compare-chip ${chip && chip.tone !== "neutral" ? chip.tone : ""}`}>
             {chip ? <span aria-hidden="true">{chip.arrow === "down" ? "↓" : "↑"}</span> : null}
             {chipText}
           </span>
@@ -72,7 +79,10 @@ export const Hero = () => {
       <PaceChart
         current={cmp.current}
         reference={hasReference ? cmp.reference : []}
-        projectedCents={projected}
+        projection={projection}
+        period={period}
+        hover={hover}
+        onHover={setHovered}
         referenceName={name}
         label={`Spent and ${name}`}
       />

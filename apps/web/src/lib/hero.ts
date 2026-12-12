@@ -1,14 +1,20 @@
-import { formatDollars, type IsoDate } from "@finances/core";
+import { formatDollars, type IsoDate, isMeaningfulGap } from "@finances/core";
 
 export const heroChip = (
   deltaCents: number,
-): { arrow: "down" | "up"; amount: string; tone: "pos" | "neg" } | null =>
+  usualCents?: number,
+): { arrow: "down" | "up"; amount: string; tone: "pos" | "neg" | "neutral" } | null =>
   deltaCents === 0
     ? null
     : {
         arrow: deltaCents < 0 ? "down" : "up",
         amount: formatDollars(Math.abs(deltaCents)),
-        tone: deltaCents < 0 ? "pos" : "neg",
+        tone:
+          usualCents !== undefined && !isMeaningfulGap(deltaCents, usualCents)
+            ? "neutral"
+            : deltaCents < 0
+              ? "pos"
+              : "neg",
       };
 
 const MIN_TINT = 14;

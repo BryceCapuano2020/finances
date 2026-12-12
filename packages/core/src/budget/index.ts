@@ -5,6 +5,7 @@ export * from "./caps.ts";
 export * from "./compare-pace.ts";
 export * from "./copy-forward.ts";
 export * from "./for-month.ts";
+export * from "./gap-band.ts";
 export * from "./hero.ts";
 export * from "./month-summary.ts";
 export * from "./normals.ts";

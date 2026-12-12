@@ -1,12 +1,11 @@
 import { monthEnd, monthOf } from "../dates.ts";
 import type { IsoMonth, Snapshot } from "../domain.ts";
+import { isMeaningfulGap } from "./gap-band.ts";
 import { completeMonthsBefore, expenseTransactions, inMonth, spentCents } from "./spend.ts";
 import { median } from "./stats.ts";
 
 const NORMAL_MONTHS = 6;
 const FIRST_DRIFT_DAY = 8;
-const MIN_GAP_CENTS = 2500;
-const MIN_GAP_RATIO = 0.15;
 
 export interface CategoryNormal {
   categoryId: string;
@@ -55,8 +54,7 @@ export const categoryNormals = (snapshot: Snapshot, month: IsoMonth): CategoryNo
             : usualToDate(normalCents, month, snapshot.asOf)
           : null;
       const gap = usual === null ? 0 : monthToDateCents - usual;
-      const reported =
-        usual !== null && Math.abs(gap) > Math.max(MIN_GAP_CENTS, MIN_GAP_RATIO * usual);
+      const reported = usual !== null && isMeaningfulGap(gap, usual);
       return {
         categoryId: c.id,
         normalCents,
