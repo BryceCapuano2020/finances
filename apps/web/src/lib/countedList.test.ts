@@ -42,9 +42,9 @@ const list = [
 ];
 
 describe("daySpent", () => {
-  it("counts spending per day, without income, held or pending rows", () => {
+  it("counts spending per day with pending, without income or held rows", () => {
     const spent = daySpent(snapshot(list), ["2030-12-05", "2030-12-06"]);
-    expect(spent.get("2030-12-05")).toBe(2500);
+    expect(spent.get("2030-12-05")).toBe(2500 + 700);
     expect(spent.get("2030-12-06")).toBe(4000 - 500);
     expect(spent.get("2030-12-09")).toBeUndefined();
   });
@@ -63,12 +63,12 @@ describe("daySpent", () => {
 describe("countedRows", () => {
   it("keeps only rows that count in the month", () => {
     const ids = countedRows(snapshot(list), "2030-12").map((t) => t.id);
-    expect(ids.sort()).toEqual(["Cafe Refund", "Corner Cafe", "Corner Market"]);
+    expect(ids.sort()).toEqual(["Cafe Refund", "Corner Cafe", "Corner Market", "Pending Cafe"]);
   });
   it("sums to the category amount the breakdown shows", () => {
     const s = snapshot(list);
     const rows = filterTransactions(countedRows(s, "2030-12"), { categoryIds: ["food"] }, []);
-    expect(spentOf(rows)).toBe(2500 + 4000 - 500);
+    expect(spentOf(rows)).toBe(2500 + 4000 - 500 + 700);
   });
 });
 
