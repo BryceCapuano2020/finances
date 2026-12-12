@@ -17,7 +17,7 @@ import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { useBudgetEditors } from "../hooks/useBudgetEditors.ts";
 import { budgetSections } from "../lib/budget.ts";
-import { EMPTY_SETTINGS, toggleCap, usualDrift, withTarget } from "../lib/budgetView.ts";
+import { EMPTY_SETTINGS, toggleCap, withTarget } from "../lib/budgetView.ts";
 import { monthLabel, shortDate } from "../lib/dates.ts";
 import { needsMonthCopy } from "../lib/edits.ts";
 import { BudgetTable } from "./budget/BudgetTable.tsx";
@@ -45,19 +45,7 @@ export const Budget = () => {
   }, [snapshot, month, editors, run]);
 
   const sections = budgetSections(month, snapshot.categories, lines, netTransactions(snapshot));
-  const variability = new Map(snapshot.categories.map((c) => [c.id, c.variability]));
-  const drifts = new Map(
-    categoryNormals(snapshot, month).map((n) => [
-      n.categoryId,
-      usualDrift({
-        today,
-        month,
-        variability: variability.get(n.categoryId) ?? null,
-        normalCents: n.normalCents,
-        spentCents: n.monthToDateCents,
-      }),
-    ]),
-  );
+  const drifts = new Map(categoryNormals(snapshot, month).map((n) => [n.categoryId, n.driftCents]));
   const suggested = autoBudget(snapshot, month);
   const suggestions = new Map(suggested.map((l) => [l.categoryId, l.plannedCents]));
   const third = thirdPaycheck(snapshot, month);

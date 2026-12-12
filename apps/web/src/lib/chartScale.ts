@@ -1,4 +1,4 @@
-import { addDays, daysBetween } from "@finances/core";
+import { addDays, daysBetween, niceTicks } from "@finances/core";
 import { paddedExtent } from "./chartMath.ts";
 import type { SeriesPoint } from "./networth.ts";
 
@@ -36,16 +36,6 @@ const vertex = (p: SeriesPoint, i: number, s: Scale): string =>
 export const linePath = (series: SeriesPoint[], s: Scale): string =>
   series.map((p, i) => vertex(p, i, s)).join(" ");
 
-const edge = (x: number): string => (Number.isInteger(x) ? String(x) : x.toFixed(2));
-
-export const areaPath = (series: SeriesPoint[], s: Scale): string => {
-  const first = series[0];
-  const last = series.at(-1);
-  const right = last ? s.x(last.date) : s.width;
-  const left = first ? s.x(first.date) : 0;
-  return `${linePath(series, s)} L${edge(right)} ${s.height} L${edge(left)} ${s.height} Z`;
-};
-
 export const timeTicks = (
   series: SeriesPoint[],
   s: Scale,
@@ -59,11 +49,14 @@ export const timeTicks = (
   });
 };
 
-export const gridlines = (s: Scale, count: number): { cents: number; y: number }[] =>
-  Array.from({ length: count }, (_, i) => {
-    const cents = s.domain[1] - (i * (s.domain[1] - s.domain[0])) / (count - 1);
-    return { cents, y: s.y(cents) };
-  });
+export const gridlines = (s: Scale, count: number): { cents: number; y: number }[] => {
+  const [lo, hi] = s.domain;
+  const step = niceTicks(hi - lo, count)[1] ?? hi - lo;
+  const first = Math.ceil(lo / step) * step;
+  const out: { cents: number; y: number }[] = [];
+  for (let cents = first; cents <= hi + 1e-9; cents += step) out.push({ cents, y: s.y(cents) });
+  return out.reverse();
+};
 
 export const nearestByTime = (series: SeriesPoint[], s: Scale, x: number): number => {
   let best = 0;

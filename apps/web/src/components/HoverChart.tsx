@@ -1,4 +1,4 @@
-import { formatDollars } from "@finances/core";
+import { formatAxis, formatDollars } from "@finances/core";
 import { useState } from "react";
 import { gridlines, linePath, makeScale, nearestByTime, timeTicks } from "../lib/chartScale.ts";
 import { monthLabel, shortDate } from "../lib/dates.ts";
@@ -64,7 +64,7 @@ export const HoverChart = ({
                 textAnchor="end"
                 dominantBaseline="middle"
               >
-                {formatDollars(g.cents)}
+                {formatAxis(g.cents)}
               </text>
             </g>
           ))}

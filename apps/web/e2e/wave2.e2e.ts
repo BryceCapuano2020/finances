@@ -74,7 +74,6 @@ test.describe("budget v2", () => {
 
   test("rows show planned, spent and the drift against usual", async ({ page }) => {
     await expect(page.locator("tbody tr").first()).toBeVisible();
-    await expect(page.getByText(/(above|below) usual|Usual/).first()).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "Versus usual" }).first()).toBeVisible();
   });
 
