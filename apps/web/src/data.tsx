@@ -81,6 +81,12 @@ const recover = (error: unknown): boolean => {
   return true;
 };
 
+const optional = <T,>(request: Promise<T>, fallback: T): Promise<T> =>
+  request.catch((e: unknown) => {
+    if (shouldReloadPage(e, false)) throw e;
+    return fallback;
+  });
+
 const loadLive = async (backfill: boolean): Promise<Loaded> => {
   const today = todayIso(new Date(), TIME_ZONE);
   const range = `from=${addDays(today, -HISTORY_DAYS)}&to=${today}`;
@@ -89,8 +95,11 @@ const loadLive = async (backfill: boolean): Promise<Loaded> => {
     getJson<Insight[]>("/api/insights"),
     getJson<SyncStatus>("/api/sync-status"),
     getJson<NetWorthPoint[]>(netWorthPath(ALL_HISTORY_FROM, today, backfill)),
-    getJson<{ items: PlaidItem[] }>("/api/plaid/items").then((r) => r.items),
-    getJson<SavedFilter[]>("/api/saved-filters"),
+    optional(
+      getJson<{ items: PlaidItem[] }>("/api/plaid/items").then((r) => r.items),
+      [],
+    ),
+    optional(getJson<SavedFilter[]>("/api/saved-filters"), []),
   ]);
   return {
     snapshot,

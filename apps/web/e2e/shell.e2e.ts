@@ -156,3 +156,12 @@ test("connections offers one action per product", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Bank or card" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Investments" })).toBeVisible();
 });
+
+test("palette results are clickable above the scrim", async ({ page }) => {
+  await openDemo(page, "/spending");
+  await page.keyboard.press("Control+k");
+  await page.getByLabel("Search pages, merchants and actions").fill("budg");
+  await page.getByRole("dialog", { name: "Search" }).getByRole("button").first().click();
+  await expect.poll(() => hash(page)).toBe("#/plan");
+  await expect(page.getByRole("dialog", { name: "Search" })).toHaveCount(0);
+});
