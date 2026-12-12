@@ -70,7 +70,7 @@ export const nearestByTime = (series: SeriesPoint[], s: Scale, x: number): numbe
   let bestGap = Number.POSITIVE_INFINITY;
   series.forEach((p, i) => {
     const gap = Math.abs(s.x(p.date) - x);
-    if (gap < bestGap) {
+    if (gap <= bestGap) {
       best = i;
       bestGap = gap;
     }

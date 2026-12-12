@@ -38,7 +38,7 @@ export const HoverChart = ({
     [...series, ...reference].sort((a, b) => a.date.localeCompare(b.date)),
     PLOT,
   );
-  const referenceAt = (date: string) => reference.find((p) => p.date === date);
+  const referenceAt = (date: string) => reference.findLast((p) => p.date === date);
   const dateText = (date: string) =>
     scale.span > LONG_SPAN_DAYS ? monthLabel(date.slice(0, 7)) : shortDate(date);
   const point = hover === null ? null : series[hover];
