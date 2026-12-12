@@ -57,16 +57,12 @@ const flooredByDay = (rows: Transaction[]): Transaction[] => {
   return out;
 };
 
-const PERSON_APP = /venmo|zelle|cash ?app|paypal/i;
+const PERSON_TRANSFER = /^TRANSFER_(IN|OUT)_/;
+const ACCOUNT_TRANSFER = /_ACCOUNT_TRANSFER$/;
 
-const personSpending = (snapshot: Snapshot): ((t: Transaction) => boolean) => {
-  const apps = new Set(
-    snapshot.accounts
-      .filter((a) => PERSON_APP.test(`${a.institution} ${a.subtype}`))
-      .map((a) => a.id),
-  );
-  return (t) => apps.has(t.accountId) || (t.providerCategory?.startsWith("TRANSFER") ?? false);
-};
+const isPersonTransfer = (t: Transaction): boolean =>
+  PERSON_TRANSFER.test(t.providerCategory ?? "") &&
+  !ACCOUNT_TRANSFER.test(t.providerCategory ?? "");
 
 export const flexOnly = (snapshot: Snapshot, transactions: Transaction[]): Transaction[] => {
   const fixed = new Set(
@@ -83,8 +79,9 @@ export const countedIn = (
   month: IsoMonth,
 ): Transaction[] => {
   const held = new Set(bigRefunds(snapshot, month));
-  const person = personSpending(snapshot);
-  const rows = inMonth(expenses, month).filter((t) => t.countAsSpending !== false && !person(t));
+  const rows = inMonth(expenses, month).filter(
+    (t) => t.countAsSpending !== false && !isPersonTransfer(t),
+  );
   const floored = new Set(rows.filter((t) => held.has(t.id)).map((t) => t.categoryId));
   const byCategory = [...floored].flatMap((id) =>
     flooredByDay(rows.filter((t) => t.categoryId === id)),

@@ -18,7 +18,7 @@ describe("never spending", () => {
             date: "2026-12-03",
             amountCents: -9000,
             categoryId: "dining",
-            providerCategory: "TRANSFER_OUT_ACCOUNT_TRANSFER",
+            providerCategory: "TRANSFER_OUT_OTHER_TRANSFER_OUT",
           }),
           tx({ id: "dep", date: "2026-12-04", amountCents: -250000, categoryId: "moves" }),
         ],
@@ -27,7 +27,7 @@ describe("never spending", () => {
     expect(countedSpending(s, "2026-12").map((t) => t.id)).toEqual(["food"]);
   });
 
-  it("leaves out spending from a person to person app account", () => {
+  it("keeps merchant purchases made in a person to person app and account transfers", () => {
     const venmo = account({ id: "v", institution: "Venmo", subtype: "p2p" });
     const s = ledger({
       accounts: [venmo],
@@ -39,9 +39,17 @@ describe("never spending", () => {
           amountCents: -9000,
           categoryId: "dining",
         }),
+        tx({
+          id: "v2",
+          accountId: "v",
+          date: "2026-12-04",
+          amountCents: -500,
+          categoryId: "dining",
+          providerCategory: "TRANSFER_OUT_ACCOUNT_TRANSFER",
+        }),
       ],
     });
-    expect(countedSpending(s, "2026-12")).toEqual([]);
+    expect(countedSpending(s, "2026-12").map((t) => t.id)).toEqual(["v1", "v2"]);
   });
 });
 
