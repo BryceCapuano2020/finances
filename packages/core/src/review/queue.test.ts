@@ -44,6 +44,7 @@ describe("reviewQueue", () => {
     const queue = reviewQueue(
       snap([
         tx({ id: "r", date: "2026-12-09", reviewed: false }),
+        tx({ id: "old", date: "2026-10-20", amountCents: -20000, categoryId: "dining" }),
         tx({ id: "credit", date: "2026-12-02", amountCents: 5000, categoryId: "dining" }),
       ]),
     );
@@ -53,12 +54,29 @@ describe("reviewQueue", () => {
     ]);
   });
 
+  it("treats a credit with no expense big enough to cover it as a plain review row", () => {
+    const queue = reviewQueue(
+      snap([
+        tx({ id: "small", date: "2026-12-01", amountCents: -3000, categoryId: "dining" }),
+        tx({
+          id: "gift",
+          date: "2026-12-02",
+          amountCents: 11400,
+          categoryId: "dining",
+          reviewed: false,
+        }),
+        tx({ id: "other", date: "2026-12-03", amountCents: 5000, categoryId: "fun" }),
+      ]),
+    );
+    expect(queue.map((i) => [i.transaction.id, i.kind])).toEqual([["gift", "review"]]);
+  });
+
   it("skips credits that auto-link or already have a link", () => {
     const expense = tx({ id: "e", date: "2026-12-01", amountCents: -20000, categoryId: "dining" });
     const credit = tx({ id: "c", date: "2026-12-03", amountCents: 1000, categoryId: "dining" });
     expect(ids(reviewQueue(snap([expense, credit])))).toEqual([]);
     const lone = snap([credit]);
-    expect(ids(reviewQueue(lone))).toEqual(["c"]);
+    expect(ids(reviewQueue(lone))).toEqual([]);
     const confirmed = { id: "l", chargeId: "e", paybackId: "c", confirmed: true };
     expect(ids(reviewQueue({ ...snap([expense, credit]), paybackLinks: [confirmed] }))).toEqual([]);
     const folded = { ...lone, paybackLinks: [{ ...confirmed, chargeId: "gone" }] };
@@ -82,7 +100,8 @@ describe("reviewQueue", () => {
     const old = tx({ id: "old", date: "2026-10-15", amountCents: 500, categoryId: "dining" });
     const edge = tx({ id: "edge", date: "2026-10-16", amountCents: 500, categoryId: "dining" });
     const pay = tx({ id: "pay", date: "2026-12-01", amountCents: 500, categoryId: "pay" });
-    expect(ids(reviewQueue(snap([old, edge, pay])))).toEqual(["edge"]);
+    const meal = tx({ id: "meal", date: "2026-09-10", amountCents: -20000, categoryId: "dining" });
+    expect(ids(reviewQueue(snap([meal, old, edge, pay])))).toEqual(["edge"]);
   });
 
   it("does not list a row twice", () => {
