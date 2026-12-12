@@ -108,4 +108,41 @@ describe("cashFlow", () => {
     );
     expect(flow.expenseCents).toBe(3000);
   });
+
+  describe("net-negative categories", () => {
+    const credits = [
+      tx({ id: "o", categoryId: "food", amountCents: -10000, date: "2026-12-02" }),
+      tx({ id: "c1", categoryId: "food", amountCents: 6000, date: "2026-12-20" }),
+      tx({ id: "c2", categoryId: "food", amountCents: 6000, date: "2026-12-21" }),
+      tx({ id: "w", categoryId: "other", amountCents: -3000 }),
+    ];
+    const extra = { categories: [...categories, category({ id: "other", name: "Other" })] };
+    const out = (flow: ReturnType<typeof cashFlow>, id: string) =>
+      flow.links.filter((l) => l.source === id).reduce((s, l) => s + l.valueCents, 0);
+    const into = (flow: ReturnType<typeof cashFlow>, id: string) =>
+      flow.links.filter((l) => l.target === id).reduce((s, l) => s + l.valueCents, 0);
+
+    it("feeds the hub with the net credit so the deficit equals the net", () => {
+      const flow = cashFlow(snap(credits, extra), "2026-12-01", "2026-12-31");
+      const deficit = flow.nodes.find((n) => n.id === "deficit");
+      expect(flow.netCents).toBe(-1000);
+      expect(deficit?.valueCents).toBe(1000);
+      expect(into(flow, "hub")).toBe(out(flow, "hub"));
+      expect(flow.nodes.some((n) => n.col === 0 && n.label === "Food")).toBe(true);
+    });
+
+    it("labels the hub Spending when income is zero", () => {
+      const flow = cashFlow(snap(credits, extra), "2026-12-01", "2026-12-31");
+      expect(flow.nodes.find((n) => n.id === "hub")?.label).toBe("Spending");
+    });
+
+    it("keeps the hub label Income when there is income", () => {
+      const flow = cashFlow(
+        snap([...credits, tx({ id: "p", categoryId: "pay", amountCents: 50000 })], extra),
+        "2026-12-01",
+        "2026-12-31",
+      );
+      expect(flow.nodes.find((n) => n.id === "hub")?.label).toBe("Income");
+    });
+  });
 });

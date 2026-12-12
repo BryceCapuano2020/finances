@@ -21,7 +21,7 @@ export const DEMO_TODAY = "2030-12-10";
 
 const account = (id: string, name: string, type: Account["type"], balance: number): Account => ({
   id,
-  source: id === "brokerage" ? "snaptrade" : "monarch",
+  source: id === "brokerage" ? "snaptrade" : id.startsWith("monarch:") ? "monarch" : "plaid",
   externalId: id,
   name,
   institution: type === "investment" ? "Example Brokerage" : "Example Bank",
@@ -39,7 +39,7 @@ const accounts: Account[] = [
   account("brokerage", "Brokerage", "investment", 61_400),
   account("ira", "Retirement", "investment", 58_200),
   { ...account("auto", "Auto loan", "loan", -6_200), updatedAt: "2030-12-02T08:00:00Z" },
-  account("monarch:history-1", "Monarch history", "cash", 5_000),
+  { ...account("monarch:history-1", "Monarch history", "cash", 5_000), closedOn: "2030-01-01" },
 ];
 
 const category = (

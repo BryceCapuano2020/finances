@@ -6,6 +6,9 @@ import type {
   NetWorthPoint,
   Transaction,
 } from "../domain.ts";
+
+export { isBackfillBlocked } from "./backfill.ts";
+
 import { type BackfillPlan, isBackfillBlocked, planBackfill, switchDate } from "./backfill.ts";
 import { smoothDips } from "./smooth.ts";
 

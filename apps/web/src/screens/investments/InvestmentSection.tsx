@@ -11,6 +11,7 @@ import {
   investmentNotes,
   percentLabel,
   returnLabel,
+  returnMeasurable,
   toSeries,
 } from "../../lib/investments.ts";
 
@@ -22,6 +23,7 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
   const benchmark = toSeries(data?.benchmark?.series);
   const value = data?.portfolioValueCents;
   const history = hasHistory(data?.series);
+  const measurable = returnMeasurable(data?.series);
   const c = data?.contributions;
 
   return (
@@ -42,18 +44,18 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
         <Stat label="Portfolio value" value={value === undefined ? "-" : formatDollars(value)} />
         <Stat
           label="Return"
-          value={returnLabel(data?.twr?.total, history)}
+          value={returnLabel(data?.twr?.total, measurable)}
           sub={
-            history && data?.twr?.annualized != null
+            measurable && data?.twr?.annualized != null
               ? `${percentLabel(data.twr.annualized)} a year`
               : undefined
           }
         />
         <Stat
           label="SPY return"
-          value={returnLabel(data?.benchmark?.twr.total, history)}
+          value={returnLabel(data?.benchmark?.twr.total, measurable)}
           sub={
-            history && data?.benchmark?.twr.annualized != null
+            measurable && data?.benchmark?.twr.annualized != null
               ? `${percentLabel(data.benchmark.twr.annualized)} a year`
               : undefined
           }

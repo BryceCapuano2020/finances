@@ -7,6 +7,7 @@ import {
   investmentNotes,
   percentLabel,
   returnLabel,
+  returnMeasurable,
   toSeries,
 } from "./investments.ts";
 
@@ -71,5 +72,23 @@ describe("returnLabel", () => {
     expect(returnLabel(0, false)).toBe("-");
     expect(returnLabel(null, true)).toBe("-");
     expect(returnLabel(0.084, true)).toBe("+8.4%");
+  });
+});
+
+describe("returnMeasurable", () => {
+  const p = (date: string, valueCents: number) => ({ date, valueCents });
+  it("needs a positive start value and at least 30 days of span", () => {
+    expect(returnMeasurable(undefined)).toBe(false);
+    expect(returnMeasurable([p("2030-11-01", 0), p("2030-12-10", 0)])).toBe(false);
+    expect(returnMeasurable([p("2030-11-20", 400), p("2030-12-10", 500)])).toBe(false);
+    expect(returnMeasurable([p("2030-11-10", 400), p("2030-12-10", 500)])).toBe(true);
+  });
+  it("starts counting at the first positive value", () => {
+    expect(returnMeasurable([p("2030-10-01", 0), p("2030-12-05", 400), p("2030-12-10", 500)])).toBe(
+      false,
+    );
+    expect(returnMeasurable([p("2030-10-01", 0), p("2030-10-20", 400), p("2030-12-10", 500)])).toBe(
+      true,
+    );
   });
 });

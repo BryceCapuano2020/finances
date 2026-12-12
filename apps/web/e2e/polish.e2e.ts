@@ -14,7 +14,7 @@ test("budget planned amounts show as money until focused", async ({ page }) => {
 
 test("accounts shows no raw source ids", async ({ page }) => {
   await openDemo(page, "/wealth");
-  await expect(page.locator("main")).toContainText("Imported");
+  await expect(page.locator("main")).toContainText("Plaid");
   await expect(page.locator("main")).not.toContainText(/\bmonarch\b/i);
 });
 

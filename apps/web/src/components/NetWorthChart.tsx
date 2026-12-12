@@ -1,4 +1,4 @@
-import { formatDollars } from "@finances/core";
+import { formatDollars, isBackfillBlocked } from "@finances/core";
 import { useState } from "react";
 import { TimeSeriesChart } from "../charts/TimeSeriesChart.tsx";
 import { useData } from "../data.tsx";
@@ -59,17 +59,19 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
         </div>
         <Segmented label="Range" options={RANGES} value={range} onChange={setRange} />
       </div>
-      <label className="switch">
-        <input
-          type="checkbox"
-          role="switch"
-          aria-checked={backfill}
-          checked={backfill}
-          onChange={(e) => setBackfill(e.target.checked)}
-        />
-        <span className="switch-track" aria-hidden="true" />
-        Include accounts before they connected
-      </label>
+      {isBackfillBlocked(snapshot.accounts) ? null : (
+        <label className="switch">
+          <input
+            type="checkbox"
+            role="switch"
+            aria-checked={backfill}
+            checked={backfill}
+            onChange={(e) => setBackfill(e.target.checked)}
+          />
+          <span className="switch-track" aria-hidden="true" />
+          Include accounts before they connected
+        </label>
+      )}
       <TimeSeriesChart series={shown} label={`${title} over ${range}`} />
       <StaleMarker />
     </section>
