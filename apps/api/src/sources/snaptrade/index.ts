@@ -29,13 +29,7 @@ export const snaptradeSource = (env: Env, fetchFn: Fetch = fetch): Source => ({
   name: "snaptrade",
   sync: async (writer) => {
     const user = await loadUser(env.DB);
-    if (!user)
-      return {
-        source: "snaptrade",
-        ok: false,
-        counts: {},
-        error: "No SnapTrade user registered. Visit /auth/snaptrade/start first.",
-      };
+    if (!user) return { source: "snaptrade", ok: true, counts: {} };
     const client = snaptradeClient(env, fetchFn);
     try {
       const { results } = await client.call<{ results: RawAccount[] }>(

@@ -19,6 +19,27 @@ describe("categoryIconKey", () => {
     expect(categoryIconKey("Hardware", "Housing")).toBe("home");
     expect(categoryIconKey("Mystery", "Unknown")).toBe("tag");
   });
+  it("maps the common default category names", () => {
+    const names = [
+      "Auto Expenses",
+      "Auto Maintenance",
+      "Auto Payment",
+      "Business Income",
+      "Garbage",
+      "Fun Money",
+      "Furniture & Housewares",
+      "Child Activities",
+      "Student Loans",
+      "Dentist",
+      "Fitness",
+      "Financial & Legal Services",
+      "Car Insurance",
+      "Check",
+      "Balance Adjustments",
+      "Restaurants & Bars",
+    ];
+    for (const name of names) expect(categoryIconKey(name, "group"), name).not.toBe("tag");
+  });
   it("gives every known category its own icon except Other", () => {
     const names = [
       ...new Set([...DEFAULT_CATEGORY_NAMES, ...EXTRA].map((n) => n.toLowerCase())),

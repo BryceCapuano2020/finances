@@ -42,6 +42,17 @@ export type IconKey =
   | "shapes"
   | "other"
   | "help"
+  | "wrench"
+  | "briefcase"
+  | "trash"
+  | "party"
+  | "sofa"
+  | "puzzle"
+  | "smile"
+  | "activity"
+  | "scale"
+  | "wine"
+  | "coins"
   | "tag";
 
 const BY_NAME: Record<string, IconKey> = {
@@ -89,7 +100,32 @@ const BY_NAME: Record<string, IconKey> = {
   miscellaneous: "shapes",
   other: "other",
   uncategorized: "help",
+  "auto expenses": "wrench",
+  "auto maintenance": "wrench",
+  "auto payment": "car",
+  "business income": "briefcase",
+  garbage: "trash",
+  "fun money": "party",
+  "furniture & housewares": "sofa",
+  "child activities": "puzzle",
+  "student loans": "school",
+  dentist: "smile",
+  fitness: "activity",
+  "financial & legal services": "scale",
+  "car insurance": "shield",
+  check: "receipt",
+  "balance adjustments": "scale",
+  "restaurants & bars": "utensils",
 };
+
+const BY_WORD: [RegExp, IconKey][] = [
+  [/\bbars?\b/, "wine"],
+  [/\b(business|office|career)\b/, "briefcase"],
+  [/\btokens?\b/, "coins"],
+];
+
+const byWord = (name: string): IconKey | undefined =>
+  BY_WORD.find(([pattern]) => pattern.test(name))?.[1];
 
 const BY_GROUP: Record<string, IconKey> = {
   housing: "home",
@@ -103,5 +139,7 @@ const BY_GROUP: Record<string, IconKey> = {
   other: "other",
 };
 
-export const categoryIconKey = (name: string, group: string): IconKey =>
-  BY_NAME[name.trim().toLowerCase()] ?? BY_GROUP[group.trim().toLowerCase()] ?? "tag";
+export const categoryIconKey = (name: string, group: string): IconKey => {
+  const key = name.trim().toLowerCase();
+  return BY_NAME[key] ?? byWord(key) ?? BY_GROUP[group.trim().toLowerCase()] ?? "tag";
+};
