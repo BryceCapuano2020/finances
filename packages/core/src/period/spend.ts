@@ -1,4 +1,3 @@
-import { countedIn, expenseTransactions } from "../budget/spend.ts";
 import { addDays, addMonths, monthOf } from "../dates.ts";
 import type { Cents, IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import type { Period } from "./period.ts";
@@ -9,16 +8,8 @@ const monthsOf = (period: Period): IsoMonth[] => {
   return months;
 };
 
-export const spendByDate = (snapshot: Snapshot, periods: Period[]): ((date: IsoDate) => Cents) => {
-  const expenses = expenseTransactions(snapshot);
-  const byDate = new Map<IsoDate, Cents>();
-  for (const month of new Set(periods.flatMap(monthsOf))) {
-    for (const t of countedIn(snapshot, expenses, month)) {
-      byDate.set(t.date, (byDate.get(t.date) ?? 0) - t.amountCents);
-    }
-  }
-  return (date) => byDate.get(date) ?? 0;
-};
+export const spendByDate = (snapshot: Snapshot, periods: Period[]): ((date: IsoDate) => Cents) =>
+  spendLookup(snapshot, periods.flatMap(monthsOf));
 
 export const daysOf = (period: Period): IsoDate[] => {
   const days: IsoDate[] = [];

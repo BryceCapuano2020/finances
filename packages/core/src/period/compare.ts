@@ -1,6 +1,6 @@
 import type { PaceComparison } from "../budget/compare-pace.ts";
 import { median } from "../budget/stats.ts";
-import { addDays, monthEnd } from "../dates.ts";
+import { monthEnd } from "../dates.ts";
 import type { Cents, IsoDate, Snapshot } from "../domain.ts";
 import { type Period, type PeriodKind, shiftPeriod } from "./period.ts";
 import { daysOf, spendByDate } from "./spend.ts";
@@ -29,21 +29,14 @@ const buckets = (period: Period): Array<{ start: IsoDate; end: IsoDate }> => {
   });
 };
 
-const curve = (period: Period, spend: Spend, through: IsoDate): Cents[] => {
-  let running = 0;
-  const points = buckets(period)
-    .filter((b) => b.start <= through)
-    .map((b) => {
-      for (let d = b.start; d <= b.end; d = addDays(d, 1)) running += spend(d);
-      return running;
-    });
-  return [0, ...points];
-};
-
-const padTo = (values: Cents[], length: number): Cents[] =>
-  values.length >= length || values.length === 0
-    ? values
-    : [...values, ...Array<Cents>(length - values.length).fill(values.at(-1) ?? 0)];
+const curve = (period: Period, spend: Spend, through: IsoDate): Cents[] =>
+  curveOf(
+    buckets(period)
+      .filter((b) => b.start <= through)
+      .map((b) =>
+        daysOf({ ...period, start: b.start, end: b.end }).reduce((s, d) => s + spend(d), 0),
+      ),
+  );
 
 const lastYearOf = (period: Period): Period => {
   if (period.kind === "day") return shiftPeriod(period, -DAYS_IN_YEAR_OF_WEEKS);
@@ -54,11 +47,6 @@ const lastYearOf = (period: Period): Period => {
 const earlier = (period: Period, count: number): Period =>
   shiftPeriod(period, period.kind === "day" ? -count * DAYS_IN_WEEK : -count);
 
-const covered = (snapshot: Snapshot, period: Period): boolean => {
-  const first = snapshot.transactions.map((t) => t.date).sort()[0];
-  return first !== undefined && period.start >= first;
-};
-
 interface References {
   periods: Period[];
   complete: boolean;
@@ -68,11 +56,11 @@ const referencesFor = (snapshot: Snapshot, period: Period, to: CompareTo): Refer
   if (to === "usual") {
     const periods = Array.from({ length: USUAL_COUNT[period.kind] }, (_, i) =>
       earlier(period, i + 1),
-    ).filter((p) => covered(snapshot, p));
+    ).filter((p) => coversFrom(snapshot, p.start));
     return { periods, complete: periods.length > 0 };
   }
   const reference = to === "previous" ? shiftPeriod(period, -1) : lastYearOf(period);
-  return { periods: [reference], complete: covered(snapshot, reference) };
+  return { periods: [reference], complete: coversFrom(snapshot, reference.start) };
 };
 
 const medianCurve = (curves: Cents[][], length: number): Cents[] =>
@@ -94,23 +82,12 @@ export const comparePeriod = (
   const length = buckets(period).length + 1;
   const curves = periods.map((p) => curve(p, spend, p.end));
   const reference = to === "usual" ? medianCurve(curves, length) : padTo(curves[0] ?? [], length);
-  const reference0 = periods[0];
-  const spentCents = current.at(-1) ?? 0;
-  const referenceToDateCents = reference[current.length - 1] ?? 0;
-  return {
-    current,
-    reference,
-    spentCents,
-    referenceToDateCents,
-    referenceTotalCents: reference.at(-1) ?? 0,
-    deltaCents: spentCents - referenceToDateCents,
-    xLabels: X_LABELS[period.kind],
-    referenceLabel:
-      to === "usual" || !reference0
-        ? { kind: "usual", period: null }
-        : { kind: period.kind === "day" ? "week" : period.kind, period: reference0.start },
-    referenceComplete: complete,
-  };
+  const first = periods[0];
+  const label: PaceComparison["referenceLabel"] =
+    to === "usual" || !first
+      ? { kind: "usual", period: null }
+      : { kind: period.kind, period: first.start };
+  return finish(current, reference, X_LABELS[period.kind], label, complete);
 };
 
 export const periodCompareAvailability = (

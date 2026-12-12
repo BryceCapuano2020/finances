@@ -1,9 +1,9 @@
+import { type Shade, shadeOf } from "../budget/calendar.ts";
 import { addDays } from "../dates.ts";
 import type { Cents, IsoDate, Snapshot } from "../domain.ts";
 import { periodOf } from "./period.ts";
 import { daysOf, spendByDate } from "./spend.ts";
 
-export type Shade = 0 | 1 | 2 | 3 | 4;
 export interface StripDay {
   date: IsoDate;
   spentCents: Cents;
@@ -11,16 +11,7 @@ export interface StripDay {
   future: boolean;
 }
 
-const shadeOf = (cents: Cents, sorted: Cents[]): Shade => {
-  if (cents <= 0 || sorted.length === 0) return 0;
-  const cut = (share: number): Cents => sorted[Math.ceil(sorted.length * share) - 1] ?? 0;
-  if (cents <= cut(0.25)) return 1;
-  if (cents <= cut(0.5)) return 2;
-  if (cents <= cut(0.75)) return 3;
-  return 4;
-};
-
-export const shadedDays = (
+const shadedDays = (
   snapshot: Snapshot,
   start: IsoDate,
   end: IsoDate,
