@@ -30,15 +30,19 @@ export const spendingPace = (snapshot: Snapshot, today: IsoDate): SpendingPace =
   const month = monthOf(today);
   const expenses = expenseTransactions(snapshot);
   const length = daysIn(month);
-  const current = cumulative(inMonth(expenses, month), length).slice(0, dayIndex(today) + 1);
-  const history = completeMonthsBefore(snapshot, month, PACE_MONTHS).map((m) =>
-    cumulative(inMonth(expenses, m), daysIn(m)),
-  );
+  const counted = expenses.filter((t) => t.countAsSpending !== false);
+  const current = [0, ...cumulative(inMonth(counted, month), length).slice(0, dayIndex(today) + 1)];
+  const history = completeMonthsBefore(snapshot, month, PACE_MONTHS).map((m) => [
+    0,
+    ...cumulative(inMonth(counted, m), daysIn(m)),
+  ]);
   const average =
     history.length === 0
       ? []
-      : Array.from({ length }, (_, i) => median(history.map((curve) => atDay(curve, i))));
+      : Array.from({ length: length + 1 }, (_, i) =>
+          median(history.map((curve) => atDay(curve, i))),
+        );
   const now = current[current.length - 1] ?? 0;
-  const deltaCents = average.length === 0 ? null : now - (average[dayIndex(today)] ?? 0);
+  const deltaCents = average.length === 0 ? null : now - (average[dayIndex(today) + 1] ?? 0);
   return { current, average, deltaCents };
 };

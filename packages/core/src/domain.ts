@@ -50,8 +50,8 @@ export interface Transaction {
   tagIds?: string[];
   notes: string;
   pending: boolean;
-  reviewed: boolean;
   countAsSpending?: boolean;
+  reviewed: boolean;
 }
 
 export type CategoryConfidence = "very_high" | "high" | "medium" | "low" | "unknown";

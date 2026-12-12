@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { autoBudget } from "../autobudget/index.ts";
+import type { Snapshot } from "../domain.ts";
+import { cashFlow } from "../flows/index.ts";
 import { line, stream } from "../insights/testkit.ts";
 import { HALF_YEAR, income, ledger, monthly, spend } from "./fixtures.ts";
 import {
   capStatus,
   categoryNormals,
   copyForward,
+  monthSummary,
   savingsProgress,
   sinkingFunds,
   spendingPace,
@@ -15,25 +18,67 @@ import {
 const settings = { savingsTargetCents: 100_000, cappedCategoryIds: ["dining"], sinkingFunds: [] };
 
 describe("categoryNormals", () => {
+  const history = monthly("dining", HALF_YEAR, [10000, 20000, 30000, 40000, 50000, 60000]);
+  const normalOf = (snapshot: Snapshot, month: string) =>
+    categoryNormals(snapshot, month).find((n) => n.categoryId === "dining");
+
   it("compares month to date with the 6 month median", () => {
     const snapshot = ledger({
-      transactions: [
-        ...monthly("dining", HALF_YEAR, [10000, 20000, 30000, 40000, 50000, 60000]),
-        spend("now", "2026-12-05", 35000 + 10000),
-      ],
+      asOf: "2026-12-31",
+      transactions: [...history, spend("now", "2026-12-05", 45000)],
     });
-    const dining = categoryNormals(snapshot, "2026-12").find((n) => n.categoryId === "dining");
-    expect(dining).toEqual({
+    expect(normalOf(snapshot, "2026-12")).toEqual({
       categoryId: "dining",
       normalCents: 35000,
       monthToDateCents: 45000,
-      drift: 10000 / 35000,
+      driftCents: 10000,
+      driftPercent: 10000 / 35000,
     });
   });
 
-  it("has no drift without history", () => {
-    const snapshot = ledger({ transactions: [spend("now", "2026-12-05", 500)] });
-    expect(categoryNormals(snapshot, "2026-12")[0]?.drift).toBeNull();
+  it("reports no drift before day 8 of the current month", () => {
+    const snapshot = ledger({
+      asOf: "2026-12-07",
+      transactions: [...history, spend("now", "2026-12-05", 90000)],
+    });
+    expect(normalOf(snapshot, "2026-12")?.driftCents).toBeNull();
+    expect(normalOf({ ...snapshot, asOf: "2026-12-08" }, "2026-12")?.driftCents).not.toBeNull();
+  });
+
+  it("prorates usual spend to the day and ignores gaps under the threshold", () => {
+    const flat = monthly("dining", HALF_YEAR, [31000, 31000, 31000, 31000, 31000, 31000]);
+    const over = ledger({
+      asOf: "2026-12-10",
+      transactions: [...flat, spend("n", "2026-12-05", 20000)],
+    });
+    expect(normalOf(over, "2026-12")?.driftCents).toBe(20000 - 10000);
+    const near = ledger({
+      asOf: "2026-12-10",
+      transactions: [...flat, spend("n", "2026-12-05", 11500)],
+    });
+    expect(normalOf(near, "2026-12")?.driftCents).toBeNull();
+  });
+
+  it("applies the larger of 25 dollars and 15 percent", () => {
+    const big = monthly("dining", HALF_YEAR, [310000, 310000, 310000, 310000, 310000, 310000]);
+    const inside = ledger({
+      asOf: "2026-12-10",
+      transactions: [...big, spend("n", "2026-12-05", 110000)],
+    });
+    expect(normalOf(inside, "2026-12")?.driftCents).toBeNull();
+    const outside = ledger({
+      asOf: "2026-12-10",
+      transactions: [...big, spend("n", "2026-12-05", 120000)],
+    });
+    expect(normalOf(outside, "2026-12")?.driftCents).toBe(20000);
+  });
+
+  it("uses the full usual amount for a past month", () => {
+    const snapshot = ledger({
+      asOf: "2026-12-20",
+      transactions: [...history, spend("x", "2026-11-25", 100000)],
+    });
+    expect(normalOf(snapshot, "2026-11")?.driftCents).toBeGreaterThan(0);
   });
 
   it("nets refunds and ignores transfers", () => {
@@ -88,11 +133,23 @@ describe("spendingPace", () => {
 
   it("builds cumulative current and average curves", () => {
     const pace = spendingPace(snapshot, "2026-12-04");
-    expect(pace.current).toEqual([5000, 5000, 5000, 6000]);
-    expect(pace.average).toHaveLength(31);
-    expect(pace.average[3]).toBe(3000);
-    expect(pace.average[30]).toBe(6000);
+    expect(pace.current).toEqual([0, 5000, 5000, 5000, 6000]);
+    expect(pace.average).toHaveLength(32);
+    expect(pace.average[0]).toBe(0);
+    expect(pace.average[4]).toBe(3000);
+    expect(pace.average[31]).toBe(6000);
     expect(pace.deltaCents).toBe(3000);
+  });
+
+  it("leaves out transfers and transactions not counted as spending", () => {
+    const mixed = ledger({
+      transactions: [
+        spend("a", "2026-12-01", 1000),
+        spend("t", "2026-12-01", 9000, "moves"),
+        { ...spend("x", "2026-12-02", 7000), countAsSpending: false },
+      ],
+    });
+    expect(spendingPace(mixed, "2026-12-03").current).toEqual([0, 1000, 1000, 1000]);
   });
 
   it("has no delta without history", () => {
@@ -117,6 +174,35 @@ describe("savingsProgress", () => {
 
   it("has no rate without income", () => {
     expect(savingsProgress(ledger({}), "2026-12", settings).rate).toBeNull();
+  });
+});
+
+describe("monthSummary", () => {
+  const snapshot = ledger({
+    transactions: [
+      income("i", "2026-12-01", 500000),
+      spend("s", "2026-12-02", 300000),
+      spend("t", "2026-12-03", 80000, "moves"),
+      { ...spend("u", "2026-12-04", 20000), categoryId: null },
+    ],
+  });
+
+  it("drops transfers and counts uncategorized spending", () => {
+    expect(monthSummary(snapshot, "2026-12")).toEqual({
+      incomeCents: 500000,
+      expenseCents: 320000,
+      savedCents: 180000,
+      savingsRate: 0.36,
+    });
+  });
+
+  it("is the number behind both Budget saved and Cash flow net", () => {
+    const flow = cashFlow(snapshot, "2026-12-01", "2026-12-31");
+    const saved = savingsProgress(snapshot, "2026-12", settings);
+    const summary = monthSummary(snapshot, "2026-12");
+    expect(saved.savedCents).toBe(flow.netCents);
+    expect(summary.savedCents).toBe(flow.netCents);
+    expect(saved.rate).toBeCloseTo(flow.savingsRate);
   });
 });
 
