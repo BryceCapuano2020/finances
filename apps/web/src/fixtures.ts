@@ -66,6 +66,7 @@ const categories: Category[] = [
   category("insurance", "Insurance", "Transport", "expense", "non_monthly"),
   category("travel", "Travel", "Lifestyle", "expense", "non_monthly"),
   category("transfer", "Transfer", "Transfers", "transfer", null),
+  category("security-deposit", "Security deposit", "Transfers", "transfer", null),
 ];
 
 const planned: Record<string, number> = {
