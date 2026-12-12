@@ -299,3 +299,7 @@
   min-width: 44px;
   min-height: 44px;
 }
+
+.rv-insight:not(#hit) {
+  justify-content: flex-start;
+}
