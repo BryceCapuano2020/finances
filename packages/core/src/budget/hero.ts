@@ -55,6 +55,25 @@ const breakdownOf = (counted: Transaction[], categories: Category[]): BreakdownS
   return ranked.length > BREAKDOWN_SIZE ? [...top, other] : top;
 };
 
+export interface FlexBudget {
+  leftCents: number;
+  usedFraction: number;
+}
+
+export const flexBudget = (snapshot: Snapshot, month: IsoMonth): FlexBudget => {
+  const flexible = new Set(
+    snapshot.categories.filter((c) => c.variability === "flexible").map((c) => c.id),
+  );
+  const lines = budgetFor(snapshot, month).filter((l) => flexible.has(l.categoryId));
+  const counted = countedIn(snapshot, expenseTransactions(snapshot), month);
+  const budget = lines.reduce((sum, l) => sum + l.plannedCents + l.rolloverCents, 0);
+  const spent = lines.reduce((sum, l) => sum + spentIn(counted, l.categoryId), 0);
+  return {
+    leftCents: budget - spent,
+    usedFraction: budget <= 0 ? 0 : Math.min(1, Math.max(0, spent / budget)),
+  };
+};
+
 export const heroFigures = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): HeroFigures => {
   const past = monthOf(today) > month;
   const day = clampToMonth(today, month);
@@ -65,21 +84,13 @@ export const heroFigures = (snapshot: Snapshot, month: IsoMonth, today: IsoDate)
   const usualToDate = past ? usualTotalCents : usual.referenceToDateCents;
   const length = dayOf(monthEnd(month));
   const daysLeft = past ? 0 : length - (monthOf(today) < month ? 0 : dayOf(today));
-  const variability = new Map(snapshot.categories.map((c) => [c.id, c.variability]));
-  const flexLeftCents = budgetFor(snapshot, month)
-    .filter((l) => variability.get(l.categoryId) === "flexible")
-    .reduce(
-      (total, l) =>
-        total + Math.max(0, l.plannedCents + l.rolloverCents - spentIn(counted, l.categoryId)),
-      0,
-    );
   const ahead = Math.max(0, usualTotalCents - usualToDate);
   return {
     spentCents: spent,
     usualToDateCents: usualToDate,
     usualTotalCents,
     deltaCents: spent - usualToDate,
-    flexLeftCents,
+    flexLeftCents: flexBudget(snapshot, month).leftCents,
     daysLeft,
     projectedCents: past ? spent : spent + ahead,
     breakdown: breakdownOf(counted, snapshot.categories),

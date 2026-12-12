@@ -6,6 +6,7 @@ import { PlannedCell } from "./PlannedCell.tsx";
 
 export const BudgetTable = ({
   section,
+  flexLeftCents,
   settings,
   drifts,
   suggestions,
@@ -13,6 +14,7 @@ export const BudgetTable = ({
   onToggleCap,
 }: {
   section: BudgetSection;
+  flexLeftCents?: number | undefined;
   settings: BudgetSettings;
   drifts: Map<string, number | null>;
   suggestions: Map<string, number>;
@@ -23,6 +25,11 @@ export const BudgetTable = ({
     title={section.label}
     aside={
       <span className="num muted small">
+        {flexLeftCents === undefined ? null : (
+          <span className={flexLeftCents < 0 ? "neg" : ""} data-testid="flex-left">
+            Flex left {formatDollars(flexLeftCents)}{" "}
+          </span>
+        )}
         {formatDollars(section.spentCents)} of {formatDollars(section.plannedCents)}
       </span>
     }

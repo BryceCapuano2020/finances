@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ledger, spend } from "../budget/fixtures.ts";
-import { account, line, tx } from "../insights/testkit.ts";
+import { account, category, line, tx } from "../insights/testkit.ts";
 import { roomFigures } from "./rooms.ts";
 
 const TODAY = "2026-12-12";
@@ -44,6 +44,26 @@ describe("roomFigures", () => {
   it("shows flex left and how much of the flex budget is used", () => {
     expect(figures.plan.flexLeftCents).toBe(5500);
     expect(figures.plan.usedFraction).toBeCloseTo(0.45);
+  });
+
+  it("matches the hero flex left when a category is over", () => {
+    const over = ledger({
+      categories: [
+        category({ id: "dining", variability: "flexible" }),
+        category({ id: "fun", variability: "flexible" }),
+      ],
+      transactions: [
+        spend("a", "2026-12-02", 20_000, "dining"),
+        spend("b", "2026-12-03", 25_000, "fun"),
+      ],
+      budget: [
+        line({ categoryId: "dining", plannedCents: 30_000 }),
+        line({ categoryId: "fun", plannedCents: 10_000 }),
+      ],
+    });
+    const plan = roomFigures(over, TODAY).plan;
+    expect(plan.flexLeftCents).toBe(-5000);
+    expect(plan.usedFraction).toBe(1);
   });
 
   it("clamps used fraction and handles no budget", () => {
