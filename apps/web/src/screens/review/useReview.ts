@@ -38,7 +38,9 @@ export const useReview = () => {
     const byId = new Map(snapshot.transactions.map((t) => [t.id, t as ReviewTransaction]));
     return items.map((item) => byId.get(item.transaction.id) ?? item.transaction);
   }, [items, snapshot.transactions]);
-  const done = live.map((t) => t.reviewed);
+  const done = live.map((t, i) =>
+    items[i]?.kind === "refund" ? t.countAsSpending !== undefined : t.reviewed,
+  );
   const item = cursor === null ? null : (items[cursor] ?? null);
   const tx = cursor === null ? null : (live[cursor] ?? null);
   const candidates: Transaction[] = useMemo(() => {
@@ -157,10 +159,12 @@ export const useReview = () => {
     if (cursor === null || !item) return;
     if (command.type === "other") return setMode("picker");
     if (command.type === "payback") return item.kind === "payback" ? setMode("payback") : undefined;
-    if (command.type === "confirm")
+    if (command.type === "confirm") {
+      if (item.kind === "refund") return apply(cursor, { countAsSpending: true, reviewed: true });
       return item.kind === "payback" && item.link
         ? link(cursor, item, 0)
         : apply(cursor, { reviewed: true });
+    }
     if (command.type === "exclude")
       return apply(cursor, { countAsSpending: false, reviewed: true });
     if (command.type === "rule") return rule();

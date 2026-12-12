@@ -162,6 +162,8 @@ const buildTransactions = (): Transaction[] => {
   last("t-gift");
   add("2030-12-05", "checking", "Jo Alvarez", null, 2_000);
   last("t-jo");
+  add("2030-12-07", "card2", "Trailhead Outfitters Return", "shopping", 90_000);
+  last("t-return");
   for (const t of list) {
     if (t.merchant === "Corner Market") t.logoUrl = LOGO;
     if (t.merchant === "Skyway Air") t.tagIds = ["trip"];

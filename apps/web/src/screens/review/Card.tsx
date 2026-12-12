@@ -1,5 +1,5 @@
 import { type Category, formatCents } from "@finances/core";
-import { Users } from "lucide-react";
+import { Undo2, Users } from "lucide-react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { longDay } from "../../lib/dates.ts";
 import { initials } from "../../lib/merchant.ts";
@@ -13,7 +13,7 @@ export const Key = ({ children }: { children: string }) => (
 );
 
 export const Amount = ({ tx, kind }: { tx: ReviewTransaction; kind: ReviewItem["kind"] }) =>
-  kind === "payback" ? (
+  kind === "payback" || kind === "refund" ? (
     <span className="num rv-amount pos">+{formatCents(tx.amountCents)}</span>
   ) : (
     <span className="num rv-amount">{formatCents(Math.abs(tx.amountCents))}</span>
@@ -40,6 +40,13 @@ export const PaybackChip = () => (
   <span className="chip accent rv-chip">
     <Users size={12} strokeWidth={1.75} aria-hidden="true" />
     Payback
+  </span>
+);
+
+export const RefundChip = () => (
+  <span className="chip accent rv-chip">
+    <Undo2 size={12} strokeWidth={1.75} aria-hidden="true" />
+    Refund
   </span>
 );
 
