@@ -16,6 +16,7 @@ import {
 } from "@finances/core";
 import type { SyncStore } from "./db/ledger-sync-state.ts";
 
+export const SKIPPED = "skipped:";
 const SYNC_LOOKBACK_DAYS = 45;
 const INSIGHT_WINDOW_DAYS = 730;
 
@@ -50,7 +51,8 @@ export const runSync = async (
         counts: {},
         error: e instanceof Error ? e.message : String(e),
       }));
-    await store.recordSync({ ...result, startedAt, finishedAt: now() });
+    if (!result.error?.startsWith(SKIPPED))
+      await store.recordSync({ ...result, startedAt, finishedAt: now() });
   }
   const snapshot = await store.snapshot(addDays(today, -INSIGHT_WINDOW_DAYS), today);
   await store.recordBalances(

@@ -240,3 +240,15 @@ it("sends a refund bigger than its category's spending back to review", async ()
   );
   expect(reopened.flat()).toEqual(["big"]);
 });
+
+it("does not record a skipped run", async () => {
+  const { store, recorded } = fakeStore();
+  const skipped = source("plaid", async () => ({
+    source: "plaid",
+    ok: false,
+    counts: {},
+    error: "skipped: sync already running",
+  }));
+  await runSync(store, [skipped], "2030-01-31", () => "t");
+  expect(recorded).toEqual([]);
+});

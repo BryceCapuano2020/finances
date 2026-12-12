@@ -163,7 +163,7 @@ it("skips when another sync holds the lock, and releases it afterwards", async (
   expect(await tryLock(db, NOW)).toBe(true);
   const skipped = await source.sync(ledger, "2030-10-01");
   expect(skipped).toMatchObject({
-    ok: true,
+    ok: false,
     counts: {},
     error: expect.stringContaining("already running"),
   });
@@ -337,4 +337,43 @@ it("carries tags, transfer pairs, payback links and overrides to the posted row,
   expect(await ids("SELECT transaction_id, notes FROM transaction_overrides")).toEqual([
     ["plaid:s1", "kept"],
   ]);
+});
+
+it("does not record a skipped run in sync history", async () => {
+  const { db, fake } = await setup();
+  await tryLock(db, NOW);
+  const { runPlaidSync } = await import("./source.ts");
+  await runPlaidSync(plaidEnv(db), { fetch: fake.fetchFn, now: () => NOW });
+  expect(await db.prepare("SELECT 1 FROM sync_runs").first()).toBeNull();
+});
+
+it.each([
+  ["a server error", plaidError("INTERNAL_SERVER_ERROR", 500)],
+  ["a rate limit", plaidError("RATE_LIMIT_EXCEEDED", 429)],
+])("does not mark the bank as broken after %s", async (_name, failure) => {
+  const { items, ledger, source } = await setup({ "/accounts/get": failure });
+  const result = await source.sync(ledger, "2030-10-01");
+  expect(result.ok).toBe(false);
+  expect((await items.list())[0]?.error).toBeNull();
+});
+
+it("does not mark the bank as broken after a network failure", async () => {
+  const { db, items, ledger } = await setup();
+  const source = plaidSource(plaidEnv(db), {
+    fetch: async () => {
+      throw new Error("network down");
+    },
+    now: () => NOW,
+  });
+  expect((await source.sync(ledger, "2030-10-01")).ok).toBe(false);
+  expect((await items.list())[0]?.error).toBeNull();
+});
+
+it("keeps an earlier item error when a later failure is transient", async () => {
+  const { items, ledger, source } = await setup({
+    "/accounts/get": plaidError("INTERNAL_SERVER_ERROR", 500),
+  });
+  await items.setError("item-1", "ITEM_LOGIN_REQUIRED", NOW.toISOString());
+  await source.sync(ledger, "2030-10-01");
+  expect((await items.list())[0]?.error).toBe("ITEM_LOGIN_REQUIRED");
 });
