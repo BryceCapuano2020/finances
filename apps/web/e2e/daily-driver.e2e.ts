@@ -77,7 +77,8 @@ test.describe("logos and confidence", () => {
     expect(Math.round(box.width)).toBe(20);
     expect(Math.round(box.height)).toBe(20);
     expect(await img.evaluate((el) => getComputedStyle(el).borderRadius)).toBe("50%");
-    await expect(row(page, "Bluebird Coffee").locator(".logo-initials")).toHaveText("BC");
+    await expect(row(page, "Bluebird Coffee").locator(".logo-initials svg")).toHaveCount(1);
+    await expect(row(page, "Sam Rivera").locator(".logo-initials")).toHaveText("SR");
     await expect(row(page, "Pine Street Hardware")).toContainText("Check");
     await expect(row(page, "Corner Market")).not.toContainText("Check");
   });

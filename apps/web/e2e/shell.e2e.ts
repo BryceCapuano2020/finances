@@ -40,7 +40,7 @@ test.describe("sidebar and page head", () => {
 
   test("retired pages redirect", async ({ page }) => {
     await page.goto("/?demo#/insights");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Dec 2030");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("December");
     expect(await hash(page)).toBe("#/");
     await page.goto("/?demo#/recurring");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Budget");
@@ -229,5 +229,64 @@ test.describe("dashboard layout", () => {
     expect(new Set(await tops()).size).toBe(1);
     await page.setViewportSize({ width: 375, height: 800 });
     expect(new Set(await tops()).size).toBe(2);
+  });
+});
+
+test.describe("dashboard hero", () => {
+  test("shows the figures, the chart end label and the where it went bar", async ({ page }) => {
+    await openDemo(page, "/");
+    const hero = page.locator('section[aria-label="Spending pace"]');
+    await expect(hero.getByRole("heading", { level: 1 })).toHaveText("December");
+    for (const label of ["Spent", "Flex left", "Days left", "Projected", "Where it went"]) {
+      await expect(hero).toContainText(label);
+    }
+    await expect(hero).toContainText(/Usual by Dec \d+/);
+    await expect(hero.locator(".chip")).toContainText("vs usual");
+    await expect(hero.locator(".hchart-note").first()).toContainText("Usual $");
+    await expect(hero.locator(".hchart-end")).toHaveCount(1);
+    await expect(hero.locator(".hchart-shade")).toHaveCount(1);
+    expect(await hero.locator(".mix-seg").count()).toBeGreaterThan(1);
+    expect(await hero.locator(".mix-legend svg").count()).toBeGreaterThan(1);
+  });
+
+  test("steps months with the chevrons", async ({ page }) => {
+    await openDemo(page, "/");
+    const hero = page.locator('section[aria-label="Spending pace"]');
+    await page.getByRole("button", { name: "Previous month" }).click();
+    await expect(hero.getByRole("heading", { level: 1 })).toHaveText("November");
+    await expect(hero).toContainText("Days left");
+    await page.getByRole("button", { name: "Next month" }).click();
+    await expect(hero.getByRole("heading", { level: 1 })).toHaveText("December");
+  });
+
+  test("hides the usual figures when there is no history", async ({ page }) => {
+    await page.goto("/?demo#/?m=2020-01");
+    const hero = page.locator('section[aria-label="Spending pace"]');
+    await expect(hero.getByRole("heading", { level: 1 })).toHaveText("January");
+    await expect(hero).not.toContainText("Projected");
+    await expect(hero).not.toContainText("vs usual");
+    await expect(hero).not.toContainText("Usual by");
+    await expect(hero).toContainText("Flex left");
+  });
+
+  test("stacks figures, chart and bar on a phone without overflow", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await openDemo(page, "/");
+    const top = async (sel: string) =>
+      ((await page.locator(sel).first().boundingBox()) ?? { y: 0 }).y;
+    expect(await top(".hero-figures")).toBeLessThan(await top(".hero-chart"));
+    expect(await top(".hero-chart")).toBeLessThan(await top(".hero-mix"));
+    const over = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(over).toBe(false);
+  });
+
+  test("no rendered text contains an emoji", async ({ page }) => {
+    for (const route of ["/", "/transactions", "/budget", "/categories", "/goals"]) {
+      await openDemo(page, route);
+      const text = await page.locator("body").innerText();
+      expect(text.match(/\p{Extended_Pictographic}/u)).toBeNull();
+    }
   });
 });

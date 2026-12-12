@@ -1,6 +1,5 @@
 import {
   addDays,
-  addMonths,
   autoBudget,
   budgetFor,
   categoryNormals,
@@ -10,9 +9,9 @@ import {
   sinkingFunds,
   thirdPaycheck,
 } from "@finances/core";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Fragment, useEffect, useRef } from "react";
 import { ErrorText } from "../components/ErrorText.tsx";
+import { MonthStepper } from "../components/MonthStepper.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
@@ -59,22 +58,7 @@ export const Budget = () => {
   return (
     <div className="one-col wide">
       <PageHead title={`Budget ${monthLabel(month)}`}>
-        <button
-          type="button"
-          className="btn ghost"
-          aria-label="Previous month"
-          onClick={() => setMonth(addMonths(month, -1))}
-        >
-          <ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className="btn ghost"
-          aria-label="Next month"
-          onClick={() => setMonth(addMonths(month, 1))}
-        >
-          <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" />
-        </button>
+        <MonthStepper month={month} onChange={setMonth} />
       </PageHead>
       <ErrorText message={error} />
       <SavingsHeadline

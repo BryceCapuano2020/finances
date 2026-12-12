@@ -15,6 +15,9 @@ export const shortDate = (iso: string): string => {
   return `${MONTHS[m - 1]} ${d}`;
 };
 
+export const monthName = (month: string): string =>
+  new Date(`${month}-01T12:00:00Z`).toLocaleString("en-US", { month: "long", timeZone: "UTC" });
+
 export const monthLabel = (month: string): string => {
   const [y, m] = parts(month);
   return `${MONTHS[m - 1]} ${y}`;

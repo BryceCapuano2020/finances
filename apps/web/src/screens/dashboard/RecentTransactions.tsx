@@ -19,7 +19,7 @@ export const RecentTransactions = () => {
           const c = t.categoryId ? categoryById.get(t.categoryId) : undefined;
           return (
             <li key={t.id} data-date={t.date}>
-              <MerchantLogo name={t.merchant} url={t.logoUrl} />
+              <MerchantLogo name={t.merchant} url={t.logoUrl} category={c} />
               <div className="grow">
                 <div className="recent-merchant">{t.merchant}</div>
                 <div className="muted small">

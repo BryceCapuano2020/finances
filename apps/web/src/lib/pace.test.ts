@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { paceFigures, paceSeries } from "./pace.ts";
+import { paceSeries } from "./pace.ts";
 
 describe("paceSeries", () => {
   it("starts at $0 on day 1 and puts index i on day i", () => {
@@ -28,24 +28,5 @@ describe("paceSeries", () => {
     expect(paceSeries({ current: [], average: [], deltaCents: null }, "2030-12").average).toEqual(
       [],
     );
-  });
-});
-
-describe("paceFigures", () => {
-  const curve = (last: number) => [0, 100, last];
-  it("is the spend with a signed chip against usual", () => {
-    expect(paceFigures({ current: curve(257600), average: [], deltaCents: -67100 })).toEqual({
-      spentCents: 257600,
-      delta: { text: "\u2212$671", tone: "pos" },
-    });
-    expect(paceFigures({ current: curve(257600), average: [], deltaCents: 16800 })).toEqual({
-      spentCents: 257600,
-      delta: { text: "+$168", tone: "caution" },
-    });
-  });
-  it("shows the number alone with no history or no gap", () => {
-    expect(paceFigures({ current: curve(500), average: [], deltaCents: null }).delta).toBeNull();
-    expect(paceFigures({ current: curve(500), average: [], deltaCents: 0 }).delta).toBeNull();
-    expect(paceFigures({ current: [], average: [], deltaCents: null }).spentCents).toBe(0);
   });
 });
