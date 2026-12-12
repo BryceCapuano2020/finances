@@ -9,7 +9,7 @@ import { longDay, monthLabel } from "../lib/dates.ts";
 import { signed } from "../lib/format.ts";
 import { groupByDay } from "../lib/groupByDay.ts";
 import { paramsToQuery, queryToParams } from "../lib/hashRoute.ts";
-import { paybackNet, suggestions, transferIds } from "../lib/paybacks.ts";
+import { paybackNet, transferIds } from "../lib/paybacks.ts";
 import { needsReviewCount } from "../lib/reviewCount.ts";
 import { filterTransactions, neighborId } from "../lib/transactionFilters.ts";
 import { setParams, useLocation } from "../router.ts";
@@ -67,10 +67,6 @@ export const Transactions = () => {
   const byId = useMemo(() => new Map(transactions.map((t) => [t.id, t])), [transactions]);
   const tagNames = useMemo(() => new Map(tags.map((t) => [t.id, t.name])), [tags]);
   const transfers = useMemo(() => transferIds(snapshot.transferPairs), [snapshot.transferPairs]);
-  const suggested = useMemo(
-    () => new Map(suggestions(links, byId).map((s) => [s.rowId, s])),
-    [links, byId],
-  );
   const filtered = useMemo(
     () => filterTransactions(transactions, query, categories),
     [transactions, query, categories],
@@ -108,7 +104,6 @@ export const Transactions = () => {
       if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
       const ids = groups.flatMap((g) => g.items.map((t) => t.id));
       const id = openId ?? cursorId;
-      const suggestion = id ? suggested.get(id) : undefined;
       if (e.key === "j" || e.key === "k") {
         const next = neighborId(ids, cursorId, e.key === "j" ? 1 : -1);
         setCursorId(next);
@@ -119,10 +114,6 @@ export const Transactions = () => {
       } else if (e.key === "c" && cursorId) {
         e.preventDefault();
         setPickerId(cursorId);
-      } else if (e.key === "l" && suggestion) {
-        attempt(editors.confirmPayback(suggestion.link.id));
-      } else if (e.key === "x" && suggestion) {
-        attempt(editors.dismissPayback(suggestion.link.id));
       } else if (
         e.key === "Enter" &&
         cursorId &&
@@ -168,7 +159,6 @@ export const Transactions = () => {
                 <DaySpend cents={daySpend.get(g.date) ?? 0} />
               </h3>
               {g.items.map((t) => {
-                const suggestion = suggested.get(t.id);
                 return (
                   <TxRow
                     key={t.id}
@@ -177,19 +167,12 @@ export const Transactions = () => {
                     tags={(t.tagIds ?? []).map((id) => tagNames.get(id) ?? id)}
                     net={paybackNet(t, links, byId)}
                     isTransfer={transfers.has(t.id)}
-                    suggestion={suggestion}
                     selected={t.id === cursorId}
                     onSelect={() => {
                       setCursorId(t.id);
                       setOpenId(t.id);
                     }}
                     onToggleReviewed={() => toggleReviewed(t.id, !t.reviewed)}
-                    onConfirm={() =>
-                      suggestion && attempt(editors.confirmPayback(suggestion.link.id))
-                    }
-                    onDismiss={() =>
-                      suggestion && attempt(editors.dismissPayback(suggestion.link.id))
-                    }
                   >
                     {pickerId === t.id ? (
                       <CategoryPicker

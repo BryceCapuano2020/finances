@@ -1,4 +1,3 @@
-import { reviewQueue } from "@finances/core";
 import { ChevronRight, Inbox } from "lucide-react";
 import { useData } from "../../data.tsx";
 import { bannerLabels, needsYou } from "../../lib/needsYou.ts";
@@ -6,10 +5,8 @@ import { needsReviewCount } from "../../lib/reviewCount.ts";
 
 export const NeedsBanner = () => {
   const { snapshot, plaidItems, insights } = useData();
-  const paybacks = reviewQueue(snapshot).filter((i) => i.kind === "payback").length;
   const items = needsYou({
     unreviewed: needsReviewCount(snapshot),
-    paybacks,
     brokenBanks: plaidItems.filter((i) => i.error).map((i) => i.institutionName),
     dueSoon: [],
     insights: insights.length,

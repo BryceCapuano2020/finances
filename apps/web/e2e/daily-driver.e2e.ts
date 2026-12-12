@@ -143,40 +143,6 @@ test.describe("search and saved filters", () => {
 });
 
 test.describe("paybacks", () => {
-  test("shows a suggestion, l confirms it and the charge shows its net cost", async ({ page }) => {
-    const sam = row(page, "Sam Rivera");
-    await expect(sam).toContainText("Payback for Harbor Ramen Group Dec 9");
-    await moveTo(page, "Sam Rivera");
-    await page.keyboard.press("l");
-    await expect(sam).not.toContainText("Payback for");
-    const charge = row(page, "Harbor Ramen Group");
-    await expect(charge.locator(".tx-main .num")).toHaveText("-$80.00");
-    await expect(charge).toContainText("Paid back $30");
-    await charge.locator(".tx-main").click();
-    const panel = page.locator(".drawer");
-    await expect(panel).toContainText("Net cost");
-    await panel.getByText("Details").click();
-    await expect(panel).toContainText("Gross $80.00");
-  });
-
-  test("the charge row shows the suggestion and confirms it", async ({ page }) => {
-    const charge = page.locator('[data-tx-id="t-dinner"]');
-    await expect(charge).toContainText("Payback from Sam Rivera");
-    await charge.getByRole("button", { name: "Confirm (l)" }).click();
-    await expect(charge).not.toContainText("Payback from");
-    await expect(charge).toContainText("Paid back $30");
-    await expect(row(page, "Sam Rivera")).not.toContainText("Payback for");
-  });
-
-  test("x dismisses a suggestion and leaves the charge gross", async ({ page }) => {
-    const jo = row(page, "Jo Alvarez");
-    await expect(jo).toContainText("Payback for Group Gift");
-    await moveTo(page, "Jo Alvarez");
-    await page.keyboard.press("x");
-    await expect(jo).not.toContainText("Payback for");
-    await expect(row(page, "Group Gift").locator(".tx-main .num")).toHaveText("-$60.00");
-  });
-
   test("a confirmed charge shows net cost and transfers carry a marker", async ({ page }) => {
     await expect(row(page, "Gear Depot").locator(".tx-main .num")).toHaveText("-$120.00");
     await expect(row(page, "Gear Depot")).toContainText("Paid back $45");

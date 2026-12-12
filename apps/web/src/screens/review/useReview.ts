@@ -45,9 +45,7 @@ export const useReview = () => {
   const tx = cursor === null ? null : (live[cursor] ?? null);
   const candidates: Transaction[] = useMemo(() => {
     if (!tx || item?.kind !== "payback") return [];
-    const suggested = snapshot.transactions.find((t) => t.id === item.link?.chargeId);
-    const others = paybackCandidates(snapshot, tx).filter((t) => t.id !== suggested?.id);
-    return suggested ? [suggested, ...others] : others;
+    return paybackCandidates(snapshot, tx);
   }, [snapshot, tx, item]);
 
   const apply = (index: number, patch: ReviewPatch, extraUndo?: () => Promise<unknown>) =>
@@ -124,32 +122,22 @@ export const useReview = () => {
     });
   };
 
-  const link = (index: number, current: ReviewItem, pick: number) => {
+  const link = (index: number, pick: number) => {
     const charge = candidates[pick];
     if (!charge || !tx) return;
-    const suggested = current.link?.chargeId === charge.id ? current.link : undefined;
     return run(async () => {
-      let linkId = suggested?.id ?? "";
-      if (suggested) await editors.confirmPayback(suggested.id);
-      else {
-        const created = demo
-          ? { id: `local-${Date.now()}`, chargeId: charge.id, paybackId: tx.id, confirmed: true }
-          : await createPaybackLink(charge.id, tx.id);
-        linkId = created.id;
-        await editSnapshot(
-          (s) => ({ ...s, paybackLinks: [...(s.paybackLinks ?? []), created] }),
-          async () => {},
-        );
-      }
-      await apply(index, { reviewed: true }, () => editors.dismissPayback(linkId));
+      const created = demo
+        ? { id: `local-${Date.now()}`, chargeId: charge.id, paybackId: tx.id, confirmed: true }
+        : await createPaybackLink(charge.id, tx.id);
+      await editSnapshot(
+        (s) => ({ ...s, paybackLinks: [...(s.paybackLinks ?? []), created] }),
+        async () => {},
+      );
+      await apply(index, { reviewed: true }, () => editors.dismissPayback(created.id));
     });
   };
 
-  const noMatch = (index: number, current: ReviewItem) =>
-    run(async () => {
-      if (current.link) await editors.dismissPayback(current.link.id);
-      await apply(index, { reviewed: true });
-    });
+  const noMatch = (index: number) => apply(index, { reviewed: true });
 
   const dispatch = (command: Command) => {
     if (command.type === "undo") return undo();
@@ -161,15 +149,13 @@ export const useReview = () => {
     if (command.type === "payback") return item.kind === "payback" ? setMode("payback") : undefined;
     if (command.type === "confirm") {
       if (item.kind === "refund") return apply(cursor, { countAsSpending: true, reviewed: true });
-      return item.kind === "payback" && item.link
-        ? link(cursor, item, 0)
-        : apply(cursor, { reviewed: true });
+      return apply(cursor, { reviewed: true });
     }
     if (command.type === "exclude")
       return apply(cursor, { countAsSpending: false, reviewed: true });
     if (command.type === "rule") return rule();
-    if (command.type === "noMatch") return noMatch(cursor, item);
-    if (command.type === "candidate") return link(cursor, item, command.index);
+    if (command.type === "noMatch") return noMatch(cursor);
+    if (command.type === "candidate") return link(cursor, command.index);
     const category = item.kind === "review" ? item.suggestions[command.index] : undefined;
     return category ? setCategory(category) : undefined;
   };

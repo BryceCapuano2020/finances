@@ -98,7 +98,6 @@ export const Review = () => {
           {r.mode === "payback" ? (
             <Candidates
               list={r.candidates}
-              suggestedId={r.item.link?.chargeId}
               onPick={(index) => r.dispatch({ type: "candidate", index })}
               onNone={() => r.dispatch({ type: "noMatch" })}
             />

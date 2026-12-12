@@ -61,6 +61,7 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 | 2026-12-12 | Hero figure | Spent counts all spending, fixed bills included. The pace line, the usual line and every compare mode use the same total. Flex left stays a flex figure. |
 | 2026-12-12 | Breakdown heading | The heading stays "Breakdown" (or "Spending breakdown"), with the month total on the right. |
 | 2026-12-12 | Negative weeks | Spent can go below zero when unmatched paybacks outweigh spending. |
+| 2026-12-12 | Paybacks | Never suggested automatically. Marked by hand with P in Review or by a rule. |
 
 ## Effects on the research recommendations
 
@@ -89,7 +90,7 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 - One net flex left everywhere: flex planned plus rollover minus flex spent, across all flex categories. It can go negative. The sidebar bar uses the same numbers.
 - The period steps from the first month with data through next month. Next month is marked "Upcoming". A compare with no data shows "Not enough history".
 - A past month opens as a month overview with no day selected, until a day is picked. The design gets a preview first.
-- Paybacks prefer a charge in the same category and use another category only when none fits. Several paybacks can fill one charge up to its amount.
+- Several paybacks can fill one charge up to its amount.
 - Auto-paired transfers and income rows skip the review queue. Rule-categorized rows still go to review.
 
 ## Audit decisions, part 2 (2026-12-12)
