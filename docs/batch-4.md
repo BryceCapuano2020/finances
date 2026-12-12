@@ -22,6 +22,7 @@ export const periodOf: (kind: PeriodKind, date: IsoDate) => Period;
 export const shiftPeriod: (period: Period, steps: number) => Period;
 export const periodParam: (period: Period) => string;
 export const parsePeriod: (param: string | null, today: IsoDate) => Period;
+export const periodContains: (period: Period, date: IsoDate) => boolean;
 
 export type CompareTo = "usual" | "previous" | "lastYear";
 export const comparePeriod: (
@@ -48,7 +49,7 @@ export const roomFigures: (snapshot: Snapshot, today: IsoDate) => RoomFigures;
 - `comparePeriod` counts all spending in the period up to `today`, against the usual for that kind, the previous one, or the same one last year.
 - `yearStrip` returns every day of `year`, shaded with the month calendar's thresholds.
 - `roomFigures` uses the month of `today`. Heat is the last 14 days. The wealth line is month-end net worth for the last 12 months.
-- The old `CompareMode` API stays until the lead wires the strip. Then it is deleted.
+- The year strip sets the period. A day cell, a week bar or a month label picks that period, and the control picks the kind. The hero compares the period to usual, the previous one or the same one last year.
 
 ## Routes
 

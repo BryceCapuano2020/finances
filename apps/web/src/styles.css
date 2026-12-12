@@ -2085,18 +2085,133 @@ h1:focus {
   color: var(--text-3);
   cursor: default;
 }
-.cal-day.shade-1 {
-  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+.shade-1 {
+  --tint: 14%;
 }
-.cal-day.shade-2 {
-  background: color-mix(in srgb, var(--accent) 28%, var(--surface));
+.shade-2 {
+  --tint: 28%;
 }
-.cal-day.shade-3 {
-  background: color-mix(in srgb, var(--accent) 44%, var(--surface));
+.shade-3 {
+  --tint: 44%;
+}
+.shade-4 {
+  --tint: 62%;
+}
+:is(.shade-1, .shade-2, .shade-3, .shade-4) {
+  background: color-mix(in srgb, var(--accent) var(--tint), var(--surface));
+  fill: color-mix(in srgb, var(--accent) var(--tint), var(--surface));
 }
 .cal-day.shade-4 {
-  background: color-mix(in srgb, var(--accent) 62%, var(--surface));
   color: #fff;
+}
+.strip {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin-bottom: var(--s5);
+}
+.strip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+.strip-year {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s3);
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.strip-year .num {
+  font-size: 13px;
+  font-weight: 500;
+}
+.strip-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.strip-controls .segmented button.on {
+  background: var(--text);
+  color: var(--surface);
+}
+.strip-scroll {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.strip-inner {
+  position: relative;
+  min-width: 100%;
+}
+.strip-months {
+  position: relative;
+  height: 24px;
+}
+.strip-month {
+  position: absolute;
+  top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.strip-month:hover {
+  color: var(--accent-ink);
+}
+.strip-inner svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.heat-cell {
+  cursor: pointer;
+}
+.heat-cell:not(:is(.shade-1, .shade-2, .shade-3, .shade-4)) {
+  fill: var(--surface-2);
+}
+.heat-cell.muted {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+  cursor: default;
+}
+.heat-week {
+  fill: var(--surface-2);
+  cursor: pointer;
+}
+.heat-week:hover {
+  fill: var(--accent);
+}
+.heat-today {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+.heat-outline {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+.strip-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s1);
+  font-size: 12px;
+  color: var(--text-2);
+}
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
 }
 .cal-day.today {
   box-shadow: 0 0 0 2px var(--accent);
@@ -2126,6 +2241,13 @@ h1:focus {
   font-weight: 500;
 }
 @media (max-width: 640px) {
+  .strip-inner {
+    min-width: 0;
+    width: calc(100% * var(--cols) / 18);
+  }
+  .strip-months {
+    height: 44px;
+  }
   .breakdown li {
     grid-template-columns: 28px minmax(0, 1fr) auto;
   }
@@ -2226,4 +2348,21 @@ h1:focus {
   .gear {
     display: inline-flex;
   }
+}
+
+.error-frame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s3);
+  margin: var(--s7) auto;
+  padding: var(--s5);
+  max-width: 320px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.error-frame h2 {
+  margin: 0;
+  font-size: 15px;
 }

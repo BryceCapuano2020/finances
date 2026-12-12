@@ -1,6 +1,7 @@
 import { monthEnd, monthOf } from "../dates.ts";
 import type { Category, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
-import { comparePace } from "./compare-pace.ts";
+import { comparePeriod } from "../period/compare.ts";
+import { periodOf } from "../period/period.ts";
 import { budgetFor } from "./for-month.ts";
 import { countedIn, expenseTransactions, spentCents } from "./spend.ts";
 
@@ -57,7 +58,7 @@ const breakdownOf = (counted: Transaction[], categories: Category[]): BreakdownS
 export const heroFigures = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): HeroFigures => {
   const past = monthOf(today) > month;
   const day = clampToMonth(today, month);
-  const usual = comparePace(snapshot, day, "usual");
+  const usual = comparePeriod(snapshot, periodOf("month", day), day, "usual");
   const counted = countedIn(snapshot, expenseTransactions(snapshot), month);
   const spent = spentCents(counted);
   const usualTotalCents = usual.referenceTotalCents;

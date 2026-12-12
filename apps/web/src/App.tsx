@@ -1,6 +1,7 @@
 import { chores } from "@finances/core";
 import { type ReactNode, useCallback, useState } from "react";
 import { CommandPalette } from "./components/CommandPalette.tsx";
+import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { OfflineStrip } from "./components/OfflineStrip.tsx";
 import { ShortcutSheet } from "./components/ShortcutSheet.tsx";
 import { Shortcuts } from "./components/Shortcuts.tsx";
@@ -14,7 +15,7 @@ import { DataProvider, useData } from "./data.tsx";
 import { reviewCount } from "./lib/groupByDay.ts";
 import { pageTitle } from "./lib/hashRoute.ts";
 import { navBadges } from "./lib/navBadges.ts";
-import { useRoute, useRouteEffects } from "./router.ts";
+import { useLocation, useRoute, useRouteEffects } from "./router.ts";
 import { Accounts } from "./screens/Accounts.tsx";
 import { Budget } from "./screens/Budget.tsx";
 import { CashFlowScreen } from "./screens/CashFlowScreen.tsx";
@@ -136,13 +137,20 @@ const Failure = ({ message, retry }: { message: string; retry: () => void }) => 
   );
 };
 
+const RouteBoundary = ({ children }: { children: ReactNode }) => {
+  const { path, params } = useLocation();
+  return <ErrorBoundary resetKey={`${path}?${params}`}>{children}</ErrorBoundary>;
+};
+
 export const App = () => (
-  <DataProvider
-    loading={<Waiting />}
-    failed={(message, retry) => <Failure message={message} retry={retry} />}
-  >
-    <ToastProvider>
-      <Shell />
-    </ToastProvider>
-  </DataProvider>
+  <RouteBoundary>
+    <DataProvider
+      loading={<Waiting />}
+      failed={(message, retry) => <Failure message={message} retry={retry} />}
+    >
+      <ToastProvider>
+        <Shell />
+      </ToastProvider>
+    </DataProvider>
+  </RouteBoundary>
 );

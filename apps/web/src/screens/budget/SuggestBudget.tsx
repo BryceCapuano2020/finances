@@ -8,11 +8,13 @@ export const SuggestBudget = ({
   suggested,
   categories,
   onSave,
+  onCopy,
 }: {
   month: IsoMonth;
   suggested: BudgetLine[];
   categories: Category[];
   onSave: (lines: BudgetLine[]) => void;
+  onCopy?: (() => void) | undefined;
 }) => {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(suggested);
@@ -33,6 +35,11 @@ export const SuggestBudget = ({
         >
           Suggest a budget
         </button>
+        {onCopy ? (
+          <button type="button" className="btn" onClick={onCopy}>
+            Copy last month
+          </button>
+        ) : null}
         {suggested.length === 0 ? (
           <span className="muted small">Not enough history to suggest one.</span>
         ) : null}

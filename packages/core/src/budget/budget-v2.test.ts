@@ -11,7 +11,6 @@ import {
   monthSummary,
   savingsProgress,
   sinkingFunds,
-  spendingPace,
   thirdPaycheck,
 } from "./index.ts";
 
@@ -142,58 +141,6 @@ describe("categoryNormals with paybacks", () => {
   it("lowers the median when confirmed paybacks fold into charges", () => {
     expect(normalOf(ledger({ transactions }))).toBe(10000);
     expect(normalOf(ledger({ transactions, paybackLinks: links }))).toBe(4000);
-  });
-});
-
-describe("spendingPace", () => {
-  const snapshot = ledger({
-    transactions: [
-      ...HALF_YEAR.map((m) => spend(`h-${m}`, `${m}-02`, 3000)),
-      ...HALF_YEAR.map((m) => spend(`g-${m}`, `${m}-20`, 3000)),
-      spend("c1", "2026-12-01", 5000),
-      spend("c2", "2026-12-04", 1000),
-    ],
-  });
-
-  it("builds cumulative current and average curves", () => {
-    const pace = spendingPace(snapshot, "2026-12-04");
-    expect(pace.current).toEqual([0, 5000, 5000, 5000, 6000]);
-    expect(pace.average).toHaveLength(32);
-    expect(pace.average[0]).toBe(0);
-    expect(pace.average[4]).toBe(3000);
-    expect(pace.average[31]).toBe(6000);
-    expect(pace.deltaCents).toBe(3000);
-  });
-
-  it("leaves out transfers and transactions not counted as spending", () => {
-    const mixed = ledger({
-      transactions: [
-        spend("a", "2026-12-01", 1000),
-        spend("t", "2026-12-01", 9000, "moves"),
-        { ...spend("x", "2026-12-02", 7000), countAsSpending: false },
-      ],
-    });
-    expect(spendingPace(mixed, "2026-12-03").current).toEqual([0, 1000, 1000, 1000]);
-  });
-
-  it("floors a category with an unanswered big refund at zero unless it is marked as spending", () => {
-    const deposit = { ...spend("d", "2026-12-02", 0), amountCents: 500000 };
-    const base = [spend("a", "2026-12-01", 1000), deposit];
-    expect(spendingPace(ledger({ transactions: base }), "2026-12-03").current).toEqual([
-      0, 1000, 1000, 1000,
-    ]);
-    const counted = [spend("a", "2026-12-01", 1000), { ...deposit, countAsSpending: true }];
-    expect(spendingPace(ledger({ transactions: counted }), "2026-12-03").current[3]).toBe(-499000);
-    const past = [
-      ...HALF_YEAR.map((m) => ({ ...deposit, id: `p-${m}`, date: `${m}-02` })),
-      spend("a", "2026-12-01", 1000),
-    ];
-    expect(spendingPace(ledger({ transactions: past }), "2026-12-03").average[3]).toBe(0);
-  });
-
-  it("has no delta without history", () => {
-    const fresh = ledger({ transactions: [spend("c", "2026-12-01", 100)] });
-    expect(spendingPace(fresh, "2026-12-02").deltaCents).toBeNull();
   });
 });
 

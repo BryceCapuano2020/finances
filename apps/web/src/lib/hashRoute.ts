@@ -78,7 +78,7 @@ export const parseHash = (hash: string): { path: string; params: URLSearchParams
 };
 
 export const buildHash = (path: string, params: URLSearchParams): string => {
-  const query = params.toString();
+  const query = params.toString().replaceAll("%3A", ":");
   return `#${path}${query ? `?${query}` : ""}`;
 };
 

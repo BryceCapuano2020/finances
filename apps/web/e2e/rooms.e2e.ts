@@ -20,9 +20,9 @@ const REDIRECTS: [string, string][] = [
 test.describe("old paths redirect and keep their query", () => {
   for (const [old, target] of REDIRECTS) {
     test(`${old} goes to ${target}`, async ({ page }) => {
-      await page.goto(`/?demo#${old}?q=cafe&m=2030-10`);
+      await page.goto(`/?demo#${old}?q=cafe&p=month:2030-10-01`);
       await page.locator("main h1").first().waitFor();
-      expect(await hash(page)).toBe(`${target}?q=cafe&m=2030-10`);
+      expect(await hash(page)).toBe(`${target}?q=cafe&p=month:2030-10-01`);
     });
   }
   test("a bare old path redirects without a query", async ({ page }) => {

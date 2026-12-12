@@ -22,6 +22,9 @@ describe("parseHash and buildHash", () => {
   });
   it("round trips", () => {
     expect(buildHash("/budget", new URLSearchParams({ m: "2030-11" }))).toBe("#/budget?m=2030-11");
+    expect(buildHash("/plan", new URLSearchParams({ p: "month:2030-11-01" }))).toBe(
+      "#/plan?p=month:2030-11-01",
+    );
     expect(buildHash("/budget", new URLSearchParams())).toBe("#/budget");
   });
 });

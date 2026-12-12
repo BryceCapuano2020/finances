@@ -23,10 +23,11 @@ const dayLabel = (d: CalendarDay): string => {
   return `${longDay(d.date)}${spent}${bills}`;
 };
 
-export const CalendarSection = ({ month }: { month: IsoMonth }) => {
+export const CalendarSection = ({ month, day }: { month: IsoMonth; day?: IsoDate | undefined }) => {
   const { snapshot, today } = useData();
   const days = calendarMonth(snapshot, month, today);
-  const initial: IsoDate = days.find((d) => d.isToday)?.date ?? `${month}-01`;
+  const picked = days.find((d) => d.date === day && d.inMonth)?.date;
+  const initial: IsoDate = picked ?? days.find((d) => d.isToday)?.date ?? `${month}-01`;
   const [selected, setSelected] = useState<IsoDate>(initial);
   const grid = useRef<HTMLDivElement>(null);
   const pending = useRef<IsoDate | null>(null);

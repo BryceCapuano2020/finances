@@ -5,23 +5,23 @@ import {
   categoryNormals,
   countedSpending,
   formatDollars,
-  monthOf,
   sinkingFunds,
   thirdPaycheck,
 } from "@finances/core";
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment } from "react";
 import { ErrorText } from "../components/ErrorText.tsx";
-import { MonthStepper } from "../components/MonthStepper.tsx";
 import { PageHead } from "../components/ui.tsx";
+import { YearStrip } from "../components/YearStrip.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { useBudgetEditors } from "../hooks/useBudgetEditors.ts";
+import { usePeriod } from "../hooks/usePeriod.ts";
 import { budgetSections } from "../lib/budget.ts";
 import { EMPTY_SETTINGS, toggleCap, withTarget } from "../lib/budgetView.ts";
 import { monthLabel, shortDate } from "../lib/dates.ts";
 import { needsMonthCopy } from "../lib/edits.ts";
 import { fixedChecklist } from "../lib/fixedChecklist.ts";
-import { setParams, useLocation } from "../router.ts";
+import { budgetMonth } from "../lib/periodView.ts";
 import { BudgetTable } from "./budget/BudgetTable.tsx";
 import { FixedChecklist } from "./budget/FixedChecklist.tsx";
 import { SavingsHeadline } from "./budget/SavingsHeadline.tsx";
@@ -34,20 +34,11 @@ export const Budget = () => {
   const { snapshot, today } = useData();
   const editors = useBudgetEditors();
   const [error, run] = useAction();
-  const { params } = useLocation();
-  const month = params.get("m") ?? monthOf(today);
-  const setMonth = (m: string) => setParams(new URLSearchParams({ m }), "push");
-  const tried = useRef(new Set<string>());
+  const [period] = usePeriod();
+  const month = budgetMonth(period);
   const settings = snapshot.budgetSettings ?? EMPTY_SETTINGS;
   const lines = budgetFor(snapshot, month);
   const empty = lines.length === 0;
-
-  useEffect(() => {
-    if (needsMonthCopy(snapshot, month) && !tried.current.has(month)) {
-      tried.current.add(month);
-      run(() => editors.copyPrevious(month));
-    }
-  }, [snapshot, month, editors, run]);
 
   const sections = budgetSections(
     month,
@@ -62,9 +53,8 @@ export const Budget = () => {
 
   return (
     <div className="one-col wide">
-      <PageHead title={`Budget ${monthLabel(month)}`}>
-        <MonthStepper month={month} onChange={setMonth} />
-      </PageHead>
+      <YearStrip />
+      <PageHead title={`Budget ${monthLabel(month)}`} />
       <ErrorText message={error} />
       <SavingsHeadline
         snapshot={snapshot}
@@ -85,6 +75,11 @@ export const Budget = () => {
           suggested={suggested}
           categories={snapshot.categories}
           onSave={(next) => run(() => editors.saveLines(month, next))}
+          onCopy={
+            needsMonthCopy(snapshot, month)
+              ? () => run(() => editors.copyPrevious(month))
+              : undefined
+          }
         />
       ) : null}
       {!empty

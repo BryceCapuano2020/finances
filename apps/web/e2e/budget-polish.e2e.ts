@@ -9,14 +9,15 @@ test("versus usual is honest mid-month and silent for future months", async ({ p
   const internet = page.locator("tbody tr").filter({ hasText: "Internet" }).first();
   await expect(internet).not.toContainText("100% below");
   await expect(page.locator("tbody").first()).not.toContainText("100% below usual");
-  await page.getByRole("button", { name: "Next month" }).click();
+  await page.getByRole("button", { name: "Next period" }).click();
   await expect(page.getByRole("heading", { name: "Budget Jan 2031" })).toBeVisible();
   await expect(page.locator("td.drift").filter({ hasText: /usual/ })).toHaveCount(0);
 });
 
 test("left reconciles with planned, rollover and spent in every row", async ({ page }) => {
-  await page.getByRole("button", { name: "Next month" }).click();
+  await page.getByRole("button", { name: "Next period" }).click();
   await expect(page.getByRole("heading", { name: "Budget Jan 2031" })).toBeVisible();
+  await page.getByRole("button", { name: "Copy last month" }).click();
   const rows = page.locator(
     'section[aria-label="Fixed"] tbody tr, section[aria-label="Flex"] tbody tr, section[aria-label="Non-monthly"] tbody tr',
   );

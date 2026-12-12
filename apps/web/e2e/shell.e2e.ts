@@ -81,12 +81,12 @@ test.describe("url state", () => {
 
   test("the budget month is in the hash and Back steps through months", async ({ page }) => {
     await openDemo(page, "/plan");
-    await page.getByRole("button", { name: "Previous month" }).click();
-    expect(await hash(page)).toBe("#/plan?m=2030-11");
-    await page.getByRole("button", { name: "Previous month" }).click();
+    await page.getByRole("button", { name: "Previous period" }).click();
+    expect(await hash(page)).toBe("#/plan?p=month:2030-11-01");
+    await page.getByRole("button", { name: "Previous period" }).click();
     await page.goBack();
     await expect(page.getByRole("heading", { name: "Budget Nov 2030" })).toBeVisible();
-    await page.goto("/?demo#/plan?m=2030-10");
+    await page.goto("/?demo#/plan?p=month:2030-10-01");
     await expect(page.getByRole("heading", { name: "Budget Oct 2030" })).toBeVisible();
   });
 });

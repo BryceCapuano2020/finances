@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { heroChip, heroDay, tintFor } from "./hero.ts";
-
-describe("heroDay", () => {
-  it("is today for the current month, the month end for past ones and day 1 for future ones", () => {
-    expect(heroDay("2030-12-10", "2030-12")).toBe("2030-12-10");
-    expect(heroDay("2030-12-10", "2030-11")).toBe("2030-11-30");
-    expect(heroDay("2030-12-10", "2031-01")).toBe("2031-01-01");
-  });
-});
+import { heroChip, tintFor } from "./hero.ts";
 
 describe("heroChip", () => {
   it("points down in green when under usual and up in red when over", () => {
@@ -46,12 +38,17 @@ describe("projectedVisible", () => {
   });
 });
 
-import { spendingPace } from "@finances/core";
+import { comparePeriod, periodOf } from "@finances/core";
 import { demoSnapshot } from "../fixtures.ts";
 
 describe("demo deposit refund", () => {
   it("never makes the November pace dip", () => {
-    const { current } = spendingPace(demoSnapshot(), "2030-11-30");
+    const { current } = comparePeriod(
+      demoSnapshot(),
+      periodOf("month", "2030-11-30"),
+      "2030-11-30",
+      "usual",
+    );
     expect(current.length).toBeGreaterThan(20);
     for (let i = 1; i < current.length; i += 1) {
       expect(current[i] ?? 0).toBeGreaterThanOrEqual(current[i - 1] ?? 0);
