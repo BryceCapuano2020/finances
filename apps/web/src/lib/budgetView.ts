@@ -2,7 +2,6 @@ import type { BudgetSettings, SinkingFund } from "@finances/core";
 
 export const EMPTY_SETTINGS: BudgetSettings = {
   savingsTargetCents: 0,
-  cappedCategoryIds: [],
   offCategoryIds: [],
   sinkingFunds: [],
 };

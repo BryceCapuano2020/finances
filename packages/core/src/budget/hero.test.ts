@@ -188,7 +188,6 @@ describe("flexBudget", () => {
       ...base,
       budgetSettings: {
         savingsTargetCents: 0,
-        cappedCategoryIds: [],
         offCategoryIds: ["fun"],
         sinkingFunds: [],
       },

@@ -412,6 +412,9 @@ button.chip[aria-pressed="true"] {
 .fill.bad {
   background: var(--neg);
 }
+.fill.accent {
+  background: var(--accent);
+}
 .fill.plain {
   background: var(--text);
 }

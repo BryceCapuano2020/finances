@@ -108,11 +108,8 @@ export const ledgerDailyRoutes = (store: () => OverridableLedger) => {
   app.put("/budget-settings", async (c) => {
     const settings = parseBudgetSettings(await readBody(c));
     if (!settings)
-      return badRequest(
-        "body needs savingsTargetCents, cappedCategoryIds, offCategoryIds and sinkingFunds",
-      );
+      return badRequest("body needs savingsTargetCents, offCategoryIds and sinkingFunds");
     const categoryIds = [
-      ...settings.cappedCategoryIds,
       ...settings.offCategoryIds,
       ...settings.sinkingFunds.map((f) => f.categoryId),
     ];

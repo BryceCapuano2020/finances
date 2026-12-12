@@ -1,7 +1,6 @@
 export * from "../autobudget/index.ts";
 export * from "./budget-rows.ts";
 export * from "./calendar.ts";
-export * from "./caps.ts";
 export * from "./compare-pace.ts";
 export * from "./copy-forward.ts";
 export * from "./for-month.ts";

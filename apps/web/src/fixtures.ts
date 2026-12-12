@@ -302,7 +302,6 @@ export const demoSnapshot = (): Snapshot => {
     transferPairs: dayTransfers(transactions),
     budgetSettings: {
       savingsTargetCents: 100_000,
-      cappedCategoryIds: ["restaurants"],
       offCategoryIds: [],
       sinkingFunds: [{ categoryId: "insurance", targetCents: 90_000, dueDate: "2031-03-15" }],
     },

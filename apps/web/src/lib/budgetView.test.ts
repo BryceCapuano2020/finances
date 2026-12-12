@@ -4,7 +4,6 @@ import { removeFund, toggleOff, upsertFund } from "./budgetView.ts";
 
 const settings: BudgetSettings = {
   savingsTargetCents: 100000,
-  cappedCategoryIds: ["a"],
   offCategoryIds: [],
   sinkingFunds: [{ categoryId: "ins", targetCents: 90000, dueDate: "2031-03-15" }],
 };

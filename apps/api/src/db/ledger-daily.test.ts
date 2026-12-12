@@ -292,14 +292,12 @@ describe("budget settings", () => {
     const ledger = await setup();
     const empty = {
       savingsTargetCents: 0,
-      cappedCategoryIds: [],
       offCategoryIds: [],
       sinkingFunds: [],
     };
     expect((await snapshot(ledger)).budgetSettings).toEqual(empty);
     const saved = {
       savingsTargetCents: 50_000,
-      cappedCategoryIds: ["c1"],
       offCategoryIds: ["c2"],
       sinkingFunds: [{ categoryId: "c2", targetCents: 120_000, dueDate: "2026-12-01" }],
     };
@@ -312,7 +310,6 @@ describe("budget settings", () => {
 describe("buffer target", () => {
   const base = {
     savingsTargetCents: 0,
-    cappedCategoryIds: [],
     offCategoryIds: [],
     sinkingFunds: [],
   };

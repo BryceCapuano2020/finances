@@ -103,7 +103,6 @@ describe("budget editing helpers", () => {
     const { setBudgetSettings } = await import("./edits.ts");
     const settings = {
       savingsTargetCents: 1,
-      cappedCategoryIds: [],
       offCategoryIds: [],
       sinkingFunds: [],
     };

@@ -223,7 +223,6 @@ describe("saved filters", () => {
 describe("budget settings", () => {
   const settings = {
     savingsTargetCents: 50_000,
-    cappedCategoryIds: ["c1"],
     offCategoryIds: ["c2"],
     sinkingFunds: [{ categoryId: "c2", targetCents: 120_000, dueDate: "2026-12-01" }],
   };
@@ -232,7 +231,6 @@ describe("budget settings", () => {
     const { send } = await setup();
     expect((await send("GET", "/budget-settings")).body).toEqual({
       savingsTargetCents: 0,
-      cappedCategoryIds: [],
       offCategoryIds: [],
       sinkingFunds: [],
     });
@@ -261,7 +259,6 @@ describe("budget settings", () => {
 
   it.each([
     { ...settings, savingsTargetCents: -1 },
-    { ...settings, cappedCategoryIds: ["ghost"] },
     { ...settings, offCategoryIds: ["ghost"] },
     { ...settings, sinkingFunds: [{ categoryId: "ghost", targetCents: 1, dueDate: "2026-12-01" }] },
     { ...settings, sinkingFunds: [{ categoryId: "c2", targetCents: 1, dueDate: "2026-13-01" }] },

@@ -213,14 +213,12 @@ export const ledgerDailyEdits = (
     async saveBudgetSettings(settings) {
       await run(
         `INSERT INTO budget_settings (id, savings_target_cents, capped_category_ids_json, off_category_ids_json, sinking_funds_json, buffer_target_cents)
-         VALUES (1, ?, ?, ?, ?, ?)
+         VALUES (1, ?, '[]', ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET savings_target_cents = excluded.savings_target_cents,
-           capped_category_ids_json = excluded.capped_category_ids_json,
            off_category_ids_json = excluded.off_category_ids_json,
            sinking_funds_json = excluded.sinking_funds_json,
            buffer_target_cents = CASE WHEN ? THEN excluded.buffer_target_cents ELSE buffer_target_cents END`,
         settings.savingsTargetCents,
-        JSON.stringify(settings.cappedCategoryIds),
         JSON.stringify(settings.offCategoryIds),
         JSON.stringify(settings.sinkingFunds),
         settings.bufferTargetCents ?? null,

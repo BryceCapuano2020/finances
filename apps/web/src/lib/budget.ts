@@ -1,6 +1,6 @@
 import type { BudgetLine, Category, IsoMonth, Transaction, Variability } from "@finances/core";
 
-export type Tone = "good" | "warn" | "bad";
+export type Tone = "good" | "warn" | "bad" | "accent";
 
 interface BudgetRow {
   category: Category;
@@ -26,7 +26,8 @@ const SECTIONS: { key: Variability; label: string }[] = [
   { key: "non_monthly", label: "Non-monthly" },
 ];
 
-const toneFor = (pct: number): Tone => (pct > 1 ? "bad" : pct >= 0.8 ? "warn" : "good");
+const toneFor = (pct: number, key: Variability): Tone =>
+  pct > 1 ? "bad" : key === "fixed" ? "accent" : pct >= 0.8 ? "warn" : "good";
 
 const spentByCategory = (month: IsoMonth, transactions: Transaction[]): Map<string, number> => {
   const spent = new Map<string, number>();
@@ -69,7 +70,7 @@ export const budgetSections = (
           spentCents,
           availableCents: cap - spentCents,
           pct,
-          tone: toneFor(pct),
+          tone: toneFor(pct, key),
         };
       })
       .filter((r) => showUnused || r.plannedCents + r.rolloverCents + r.spentCents !== 0);

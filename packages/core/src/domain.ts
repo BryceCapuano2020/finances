@@ -102,7 +102,6 @@ export interface SinkingFund {
 
 export interface BudgetSettings {
   savingsTargetCents: Cents;
-  cappedCategoryIds: string[];
   offCategoryIds: string[];
   sinkingFunds: SinkingFund[];
 }

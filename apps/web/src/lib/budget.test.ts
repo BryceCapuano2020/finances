@@ -57,6 +57,13 @@ describe("budgetSections", () => {
     expect(food?.pct).toBeCloseTo(34000 / 50000);
     expect(food?.tone).toBe("good");
   });
+  it("keeps a fully paid fixed bill neutral and flags it only when over", () => {
+    const rent = sections[0]?.rows[0];
+    expect(rent?.pct).toBe(1);
+    expect(rent?.tone).toBe("accent");
+    const over = budgetSections("2030-12", categories, [line("rent", 100000)], txs, ALL);
+    expect(over[0]?.rows[0]?.tone).toBe("bad");
+  });
   it("marks overspend", () => {
     const car = sections[2]?.rows[0];
     expect(car?.tone).toBe("bad");

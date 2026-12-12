@@ -42,6 +42,19 @@ test("an over-budget bar is red and no bar is black", async ({ page }) => {
   for (const f of colors.fills) expect(f.color).not.toBe(colors.text);
 });
 
+test("a paid fixed bill is not amber", async ({ page }) => {
+  const rent = page.locator('section[aria-label="Fixed"] tbody tr').filter({ hasText: "Rent" });
+  const accent = await page.evaluate(() => {
+    const probe = document.createElement("i");
+    probe.style.color = "var(--accent)";
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  });
+  await expect(rent.locator(".fill")).toHaveCSS("background-color", accent);
+});
+
 test("turning a category off removes it, updates totals and can be undone", async ({ page }) => {
   const total = flex(page).locator(".card-head .aside");
   const before = await settledText(total);
