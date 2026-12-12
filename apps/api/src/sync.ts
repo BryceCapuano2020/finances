@@ -1,11 +1,13 @@
 import {
   addDays,
   categorize,
+  findTransferPairs,
   type IsoDate,
   type LedgerStore,
   runDetectors,
   type Snapshot,
   type Source,
+  suggestPaybacks,
   type Transaction,
 } from "@finances/core";
 
@@ -44,5 +46,9 @@ export const runSync = async (
   );
   const changed = recategorize(snapshot);
   if (changed.length > 0) await store.upsertTransactions(changed);
-  await store.saveInsights(runDetectors(withTransactions(snapshot, changed)));
+  const current = withTransactions(snapshot, changed);
+  const transferPairs = findTransferPairs(current);
+  await store.replaceAutoTransferPairs(transferPairs.filter((p) => !p.confirmed));
+  await store.replacePaybackSuggestions(suggestPaybacks({ ...current, transferPairs }));
+  await store.saveInsights(runDetectors({ ...current, transferPairs }));
 };

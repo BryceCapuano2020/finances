@@ -22,6 +22,8 @@ const fakeStore = () => {
     snapshot: async () => emptySnapshot,
     saveInsights: async (i: Insight[]) => void saved.push(i),
     recordBalances: async () => {},
+    replaceAutoTransferPairs: async () => {},
+    replacePaybackSuggestions: async () => {},
   } as unknown as LedgerStore;
   return { store, recorded, saved };
 };
@@ -117,4 +119,48 @@ it("records today's balance for every open account after syncing", async () => {
       { accountId: "a2", date: "2030-01-31", balanceCents: -500 },
     ],
   ]);
+});
+
+it("saves auto transfer pairs and payback suggestions after categorizing", async () => {
+  const { store } = fakeStore();
+  const pairs: unknown[] = [];
+  const paybacks: unknown[] = [];
+  const tx = (id: string, accountId: string, amountCents: number) =>
+    ({
+      id,
+      accountId,
+      date: "2030-01-20",
+      amountCents,
+      merchant: "Move",
+      rawDescription: "",
+      categoryId: null,
+      notes: "",
+      pending: false,
+      reviewed: true,
+    }) as never;
+  Object.assign(store, {
+    snapshot: async () => ({
+      ...emptySnapshot,
+      accounts: [
+        { id: "chk", type: "cash", balanceCents: 0 },
+        { id: "sav", type: "cash", balanceCents: 0 },
+      ],
+      transactions: [tx("out", "chk", -50_000), tx("in", "sav", 50_000)],
+    }),
+    replaceAutoTransferPairs: async (p: unknown[]) => void pairs.push(p),
+    replacePaybackSuggestions: async (p: unknown[]) => void paybacks.push(p),
+  });
+  await runSync(
+    store,
+    [],
+    "2030-01-31",
+    () => "t",
+    () => [],
+  );
+  expect(pairs).toHaveLength(1);
+  expect((pairs[0] as { outId: string; inId: string }[])[0]).toMatchObject({
+    outId: "out",
+    inId: "in",
+  });
+  expect(paybacks).toEqual([[]]);
 });
