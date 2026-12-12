@@ -23,6 +23,7 @@ describe("paydayMonths", () => {
     const [insight] = paydayMonths(snapshot);
     expect(insight?.key).toBe("budget_drift:paydays:2026-12");
     expect(insight?.severity).toBe("info");
+    expect(insight?.label).toBe("Paydays in December 2026");
     expect(insight?.title).toContain("3");
     expect(insight?.title).toContain("December 2026");
     expect(insight?.figures).toEqual([

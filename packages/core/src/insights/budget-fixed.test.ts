@@ -30,9 +30,9 @@ describe("fixedLineDrift", () => {
     expect(insight?.subjectIds).toEqual(["rent"]);
     expect(insight?.figures).toEqual([
       { label: "Budget", cents: 150000 },
-      { label: "Median actual", cents: 180000 },
-      { label: "Gap", cents: 30000 },
+      { label: "Usual", cents: 180000 },
     ]);
+    expect(insight?.label).toBe("Rent");
   });
 
   it("uses warn when the gap is $100 or less", () => {

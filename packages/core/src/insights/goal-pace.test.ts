@@ -42,9 +42,9 @@ describe("goalPace", () => {
     expect(insight?.figures).toEqual([
       { label: "Planned per month", cents: 10000 },
       { label: "Recent per month", cents: 6000 },
-      { label: "Months at plan", value: "6" },
-      { label: "Months at pace", value: "10" },
     ]);
+    expect(insight?.label).toBe("Trip");
+    expect(insight?.detail).toContain("10 months");
   });
 
   it("does not flag a pace exactly 25 percent behind", () => {
@@ -63,7 +63,7 @@ describe("goalPace", () => {
     const snapshot = snapshotWith(10000, 10000);
     snapshot.transactions = [];
     const [insight] = goalPace(snapshot);
-    expect(insight?.figures[3]).toEqual({ label: "Months at pace", value: "none" });
+    expect(insight?.detail).toContain("Nothing went in lately");
   });
 
   it("skips goals without a linking rule", () => {

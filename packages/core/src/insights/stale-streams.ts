@@ -23,6 +23,7 @@ export const staleStreams: Detector = (snapshot) =>
         key: `data_hygiene:stale_stream:${stream.id}`,
         kind: "data_hygiene",
         severity: "warn",
+        label: stream.merchant,
         title: `${stream.merchant} last paid ${days} days ago`,
         detail: `The stream still forecasts a charge on ${nextDate}. It may have stopped.`,
         figures: [

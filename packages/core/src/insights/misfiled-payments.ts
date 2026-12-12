@@ -42,6 +42,7 @@ export const misfiledPayments: Detector = (snapshot) => {
       key: `data_hygiene:misfiled_payment:${item.keyPart}`,
       kind: "data_hygiene",
       severity: "act",
+      label: item.merchant,
       title: `${formatDollars(amount)} payment to ${issuer.institution} filed as ${category.name}`,
       detail: `The merchant matches your ${issuer.institution} card. A card payment belongs under transfers.`,
       figures: [

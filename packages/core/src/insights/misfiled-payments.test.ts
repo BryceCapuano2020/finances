@@ -24,6 +24,7 @@ describe("misfiledPayments", () => {
     const [insight] = misfiledPayments(snapshot);
     expect(insight?.key).toBe("data_hygiene:misfiled_payment:tx:t1");
     expect(insight?.severity).toBe("act");
+    expect(insight?.label).toBe("Chase Card Payment");
     expect(insight?.title).toContain("$1,200");
     expect(insight?.subjectIds).toEqual(["t1", "fees", "card"]);
     expect(insight?.figures).toEqual([

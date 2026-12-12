@@ -41,6 +41,7 @@ export const compoundingRollover: Detector = (snapshot) => {
       key: `budget_drift:rollover:${categoryId}:${current}`,
       kind: "budget_drift",
       severity: -change > ACT_STEP_CENTS ? "act" : "warn",
+      label: name,
       title: `${name} rollover fell for ${steps} months to ${formatDollars(latest.rolloverCents)}`,
       detail:
         "The shortfall carries forward and grows each month. Adjust the plan or the spending.",

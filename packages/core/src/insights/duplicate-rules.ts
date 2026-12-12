@@ -1,4 +1,4 @@
-import type { Detector, Rule } from "../domain.ts";
+import type { Rule, Snapshot } from "../domain.ts";
 
 const normalize = (value: unknown): unknown => {
   if (typeof value === "string") return value.trim().replace(/\s+/g, " ").toLowerCase();
@@ -18,24 +18,11 @@ const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 const signature = (rule: Rule): string =>
   JSON.stringify(normalize({ criteria: rule.criteria, actions: rule.actions }));
 
-export const duplicateRules: Detector = (snapshot) => {
+export const duplicateRuleGroups = (snapshot: Snapshot): string[][] => {
   const groups = new Map<string, string[]>();
   for (const rule of snapshot.rules) {
     const key = signature(rule);
     groups.set(key, [...(groups.get(key) ?? []), rule.id]);
   }
-  return [...groups.values()]
-    .filter((ids) => ids.length >= 2)
-    .map((unsorted) => {
-      const ids = [...unsorted].sort(cmp);
-      return {
-        key: `data_hygiene:duplicate_rules:${ids[0]}`,
-        kind: "data_hygiene",
-        severity: "warn",
-        title: `${ids.length} rules do the same thing`,
-        detail: "These rules share the same criteria and actions. Keep one and delete the rest.",
-        figures: [{ label: "Copies", value: String(ids.length) }],
-        subjectIds: ids,
-      };
-    });
+  return [...groups.values()].filter((ids) => ids.length >= 2).map((ids) => [...ids].sort(cmp));
 };

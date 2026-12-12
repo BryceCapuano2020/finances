@@ -56,6 +56,7 @@ export const paydayMonths: Detector = (snapshot) => {
         key: `budget_drift:paydays:${month}`,
         kind: "budget_drift",
         severity: "info",
+        label: `Paydays in ${monthLabel(month)}`,
         title: `${EXTRA_PAYCHECK_MONTH} paydays in ${monthLabel(month)}`,
         detail: `The income budget reads over plan because of the calendar. Treat the third paycheck of ${formatDollars(paycheck)} as extra.`,
         figures: [
