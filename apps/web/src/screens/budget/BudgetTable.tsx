@@ -75,10 +75,10 @@ export const BudgetTable = ({
             return (
               <tr key={id} className={capped ? "capped" : ""}>
                 <th scope="row">{r.category.name}</th>
-                <td>
+                <td className="bar-cell">
                   <Bar pct={r.pct} tone={capped ? r.tone : "plain"} />
                 </td>
-                <td className="num r">
+                <td className="num r planned">
                   <PlannedCell
                     name={r.category.name}
                     cents={r.plannedCents}
@@ -102,7 +102,7 @@ export const BudgetTable = ({
                 <td className={`num r left ${over ? "neg" : ""}`}>
                   {formatDollars(r.availableCents)}
                 </td>
-                <td className="r">
+                <td className="r cap">
                   <button
                     type="button"
                     className="btn ghost cap-btn"

@@ -1207,3 +1207,98 @@ main > * {
     font-size: 32px;
   }
 }
+
+.cell-input[type="date"] {
+  width: 160px;
+}
+
+@media (max-width: 640px) {
+  .t.budget-grid {
+    display: block;
+    min-width: 0;
+  }
+  .budget-grid colgroup,
+  .budget-grid thead {
+    display: none;
+  }
+  .budget-grid tbody {
+    display: block;
+  }
+  .budget-grid tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--s1) var(--s2);
+    padding: var(--s3) 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .budget-grid th,
+  .budget-grid td {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .budget-grid th[scope="row"] {
+    order: 1;
+    flex: 1 1 auto;
+  }
+  .budget-grid td.spent {
+    order: 2;
+    font-family: var(--mono);
+  }
+  .budget-grid td.spent::after {
+    content: " /";
+  }
+  .budget-grid td.planned {
+    order: 3;
+  }
+  .budget-grid td.planned .cell-input {
+    width: 84px;
+    padding-left: 0;
+    text-align: left;
+  }
+  .budget-grid td.bar-cell {
+    order: 4;
+    flex: 1 1 100%;
+  }
+  .budget-grid td.left,
+  .budget-grid td.rollover,
+  .budget-grid td.drift {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .budget-grid td.left {
+    order: 5;
+  }
+  .budget-grid td.left::before {
+    content: "Left ";
+  }
+  .budget-grid td.left.neg {
+    color: var(--neg);
+  }
+  .budget-grid td.rollover {
+    order: 6;
+  }
+  .budget-grid td.rollover::before {
+    content: "Rollover ";
+  }
+  .budget-grid td.drift {
+    order: 7;
+    padding-left: 0;
+  }
+  .budget-grid td.rollover:empty,
+  .budget-grid td.drift:empty {
+    display: none;
+  }
+  .budget-grid td.cap {
+    order: 8;
+    margin-left: auto;
+  }
+}
+
+.card-head,
+.aside {
+  flex-wrap: wrap;
+}

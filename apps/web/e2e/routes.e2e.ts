@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { openDemo, ROUTES } from "./helpers.ts";
 
-for (const width of [1280, 390]) {
+for (const width of [1280, 390, 375]) {
   test.describe(`routes at ${width}px`, () => {
     test.use({ viewport: { width, height: 800 } });
     for (const route of ROUTES) {

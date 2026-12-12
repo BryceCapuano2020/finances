@@ -84,3 +84,32 @@ test("investment tiles drop the in and out sub-line", async ({ page }: { page: P
   await expect(s).toContainText("Net contributions", { ignoreCase: true });
   await expect(s).not.toContainText(/in, \$/);
 });
+
+test("on a phone budget rows are stacked cards with every figure visible", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await openDemo(page, "/budget");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+  ).toBeLessThanOrEqual(0);
+  const row = page.locator('section[aria-label="Flex"] tbody tr').first();
+  for (const sel of ["th", "td.planned .cell-input", "td.spent", "td.left", ".cap-btn"]) {
+    const box = (await row.locator(sel).first().boundingBox()) ?? { x: -1, width: 9999 };
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+  }
+  const tops = await row
+    .locator("th, td.spent, td.planned")
+    .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(8);
+  await expect(page.locator('section[aria-label="Flex"] thead')).toBeHidden();
+});
+
+test("the sinking fund due date is not clipped", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const date = page.getByLabel("Due date for Insurance");
+  const box = (await date.boundingBox()) ?? { width: 0 };
+  expect(box.width).toBeGreaterThanOrEqual(140);
+  expect(
+    await date.evaluate((el) => (el as HTMLInputElement).scrollWidth <= el.clientWidth + 1),
+  ).toBe(true);
+});
