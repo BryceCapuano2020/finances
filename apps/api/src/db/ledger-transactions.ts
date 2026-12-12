@@ -1,0 +1,59 @@
+import type { TransactionQuery } from "@finances/core";
+
+export type ListQuery = TransactionQuery & { accountId?: string; limit: number; offset?: number };
+
+const categoryExpr = "CASE WHEN o.category_override = 1 THEN o.category_id ELSE t.category_id END";
+const notesExpr = "COALESCE(o.notes, t.notes)";
+const reviewedExpr = "COALESCE(o.reviewed, t.reviewed)";
+
+export const transactionSelect = `
+  SELECT t.id, t.account_id, t.date, t.amount_cents, t.merchant, t.raw_description,
+    ${categoryExpr} AS category_id,
+    COALESCE(o.category_override, 0) AS category_from_user,
+    t.provider_category, t.category_confidence, t.logo_url, t.counterparty,
+    (SELECT json_group_array(tag_id) FROM
+      (SELECT tag_id FROM transaction_tags WHERE transaction_id = t.id ORDER BY tag_id)) AS tag_ids_json,
+    ${notesExpr} AS notes,
+    t.pending,
+    ${reviewedExpr} AS reviewed
+  FROM transactions t
+  LEFT JOIN transaction_overrides o ON o.transaction_id = t.id`;
+
+const placeholders = (values: unknown[]) => values.map(() => "?").join(", ");
+const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
+
+export const transactionFilter = (q: Partial<ListQuery>) => {
+  const where: string[] = [];
+  const params: unknown[] = [];
+  const add = (sql: string, ...values: unknown[]) => {
+    where.push(sql);
+    params.push(...values);
+  };
+  const accountIds = [...(q.accountIds ?? []), ...(q.accountId ? [q.accountId] : [])];
+
+  if (q.from) add("t.date >= ?", q.from);
+  if (q.to) add("t.date <= ?", q.to);
+  if (accountIds.length) add(`t.account_id IN (${placeholders(accountIds)})`, ...accountIds);
+  if (q.categoryIds?.length) {
+    add(`${categoryExpr} IN (${placeholders(q.categoryIds)})`, ...q.categoryIds);
+  }
+  if (q.tagIds?.length) {
+    add(
+      `EXISTS (SELECT 1 FROM transaction_tags x WHERE x.transaction_id = t.id AND x.tag_id IN (${placeholders(q.tagIds)}))`,
+      ...q.tagIds,
+    );
+  }
+  if (q.minCents !== undefined) add("t.amount_cents >= ?", q.minCents);
+  if (q.maxCents !== undefined) add("t.amount_cents <= ?", q.maxCents);
+  if (q.reviewed !== undefined) add(`${reviewedExpr} = ?`, q.reviewed ? 1 : 0);
+  if (q.text) {
+    const like = `%${escapeLike(q.text)}%`;
+    add(
+      `(t.merchant LIKE ? ESCAPE '\\' OR ${notesExpr} LIKE ? ESCAPE '\\' OR t.counterparty LIKE ? ESCAPE '\\')`,
+      like,
+      like,
+      like,
+    );
+  }
+  return { where: where.length ? `WHERE ${where.join(" AND ")}` : "", params };
+};

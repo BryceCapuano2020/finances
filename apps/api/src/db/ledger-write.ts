@@ -1,4 +1,4 @@
-import type { LedgerStore, LedgerWriter } from "@finances/core";
+import type { LedgerStore, LedgerWriter, PaybackLink, TransferPair } from "@finances/core";
 import { flag } from "./ledger-rows.ts";
 
 export interface TransactionOverride {
@@ -9,6 +9,8 @@ export interface TransactionOverride {
 
 export type LedgerWrites = LedgerWriter &
   Pick<LedgerStore, "recordSync" | "saveInsights"> & {
+    replaceAutoTransferPairs(pairs: TransferPair[]): Promise<void>;
+    replacePaybackSuggestions(links: PaybackLink[]): Promise<void>;
     setOverride(transactionId: string, override: TransactionOverride): Promise<boolean>;
     dismissInsight(key: string): Promise<boolean>;
   };
@@ -78,16 +80,18 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
 
     async upsertTransactions(rows) {
       if (!rows.length) return;
-      await db.batch(
-        rows.map((t) =>
+      await db.batch([
+        ...rows.map((t) =>
           db
             .prepare(
-              `INSERT INTO transactions (id, account_id, date, amount_cents, merchant, raw_description, category_id, provider_category, notes, pending, reviewed)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              `INSERT INTO transactions (id, account_id, date, amount_cents, merchant, raw_description, category_id, provider_category, category_confidence, logo_url, counterparty, notes, pending, reviewed)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(id) DO UPDATE SET account_id = excluded.account_id, date = excluded.date,
                  amount_cents = excluded.amount_cents, merchant = excluded.merchant,
                  raw_description = excluded.raw_description, category_id = excluded.category_id,
                  provider_category = excluded.provider_category,
+                 category_confidence = excluded.category_confidence, logo_url = excluded.logo_url,
+                 counterparty = excluded.counterparty,
                  notes = excluded.notes, pending = excluded.pending, reviewed = excluded.reviewed`,
             )
             .bind(
@@ -99,12 +103,25 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
               t.rawDescription,
               t.categoryId,
               t.providerCategory ?? null,
+              t.categoryConfidence ?? null,
+              t.logoUrl ?? null,
+              t.counterparty ?? null,
               t.notes,
               flag(t.pending),
               flag(t.reviewed),
             ),
         ),
-      );
+        ...rows.flatMap((t) =>
+          (t.tagIds ?? []).map((tagId) =>
+            db
+              .prepare(
+                `INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id)
+                 SELECT ?, id FROM tags WHERE id = ?`,
+              )
+              .bind(t.id, tagId),
+          ),
+        ),
+      ]);
     },
 
     async recordBalances(balances) {
@@ -329,6 +346,36 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
         .bind(now(), key)
         .run();
       return r.meta.changes > 0;
+    },
+
+    async replaceAutoTransferPairs(pairs) {
+      await db.batch([
+        db.prepare("DELETE FROM transfer_pairs WHERE confirmed = 0"),
+        ...pairs.map((p) =>
+          db
+            .prepare(
+              `INSERT OR IGNORE INTO transfer_pairs (id, out_id, in_id, confirmed)
+               SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM transactions WHERE id = ?)
+                 AND EXISTS (SELECT 1 FROM transactions WHERE id = ?)`,
+            )
+            .bind(p.id, p.outId, p.inId, flag(p.confirmed), p.outId, p.inId),
+        ),
+      ]);
+    },
+
+    async replacePaybackSuggestions(links) {
+      await db.batch([
+        db.prepare("DELETE FROM payback_links WHERE confirmed = 0"),
+        ...links.map((l) =>
+          db
+            .prepare(
+              `INSERT OR IGNORE INTO payback_links (id, charge_id, payback_id, confirmed)
+               SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM transactions WHERE id = ?)
+                 AND EXISTS (SELECT 1 FROM transactions WHERE id = ?)`,
+            )
+            .bind(l.id, l.chargeId, l.paybackId, flag(l.confirmed), l.chargeId, l.paybackId),
+        ),
+      ]);
     },
 
     async setOverride(transactionId, o) {

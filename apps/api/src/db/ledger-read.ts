@@ -1,56 +1,60 @@
 import {
   type Account,
+  type BudgetSettings,
   type IsoDate,
   type LedgerReader,
   type LedgerStore,
   type NetWorthPoint,
   netWorthSeries,
   type Rule,
+  type SavedFilter,
+  type Tag,
   type Transaction,
 } from "@finances/core";
 import { backfillTransactionsSql, balancesSql, toDatedBalance } from "./ledger-networth.ts";
 import {
   type AccountRow,
   type BudgetLineRow,
+  type BudgetSettingsRow,
   type CategoryRow,
   type GoalRow,
   type HoldingRow,
   type InsightRow,
+  type PaybackLinkRow,
   type RecurringRow,
   type RuleRow,
+  type SavedFilterRow,
   type SyncRunRow,
+  type TagRow,
   type TransactionRow,
+  type TransferPairRow,
   toAccount,
   toBudgetLine,
+  toBudgetSettings,
   toCategory,
   toGoal,
   toHolding,
   toInsight,
+  toPaybackLink,
   toRule,
+  toSavedFilter,
   toStream,
   toSyncResult,
+  toTag,
   toTransaction,
+  toTransferPair,
 } from "./ledger-rows.ts";
-
-const transactionSelect = `
-  SELECT t.id, t.account_id, t.date, t.amount_cents, t.merchant, t.raw_description,
-    CASE WHEN o.category_override = 1 THEN o.category_id ELSE t.category_id END AS category_id,
-    COALESCE(o.category_override, 0) AS category_from_user,
-    t.provider_category,
-    COALESCE(o.notes, t.notes) AS notes,
-    t.pending,
-    COALESCE(o.reviewed, t.reviewed) AS reviewed
-  FROM transactions t
-  LEFT JOIN transaction_overrides o ON o.transaction_id = t.id`;
-
-export type TransactionQuery = Parameters<LedgerReader["transactions"]>[0] & { offset?: number };
+import { type ListQuery, transactionFilter, transactionSelect } from "./ledger-transactions.ts";
 
 export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
   Pick<LedgerStore, "lastSync" | "insights"> & {
     accounts(): Promise<Account[]>;
     rules(): Promise<Rule[]>;
-    transactions(query: TransactionQuery): Promise<Transaction[]>;
+    transactions(query: ListQuery): Promise<Transaction[]>;
     netWorth(from: IsoDate, to: IsoDate, opts?: { backfill?: boolean }): Promise<NetWorthPoint[]>;
+    tags(): Promise<Tag[]>;
+    savedFilters(): Promise<SavedFilter[]>;
+    budgetSettings(): Promise<BudgetSettings>;
     transactionById(id: string): Promise<Transaction | null>;
     categoryExists(id: string): Promise<boolean>;
   };
@@ -66,29 +70,36 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
 
   const allRules = () => all(toRule, "SELECT * FROM rules ORDER BY position, id");
 
+  const readBudgetSettings = async () =>
+    toBudgetSettings(await db.prepare("SELECT * FROM budget_settings").first<BudgetSettingsRow>());
+
+  const tags = () => all(toTag, "SELECT * FROM tags ORDER BY name, id");
+
   const accounts = () => all(toAccount, "SELECT * FROM accounts ORDER BY id");
 
   return {
     accounts,
     rules: allRules,
 
-    transactions: ({ from, to, accountId, limit, offset = 0 }) =>
-      all(
+    transactions: ({ limit, offset = 0, ...query }) => {
+      const { where, params } = transactionFilter(query);
+      return all(
         toTransaction,
-        `${transactionSelect}
-         WHERE t.date >= ? AND t.date <= ?${accountId === undefined ? "" : " AND t.account_id = ?"}
-         ORDER BY t.date DESC, t.id DESC LIMIT ? OFFSET ?`,
-        from,
-        to,
-        ...(accountId === undefined ? [] : [accountId]),
+        `${transactionSelect} ${where} ORDER BY t.date DESC, t.id DESC LIMIT ? OFFSET ?`,
+        ...params,
         limit,
         offset,
-      ),
+      );
+    },
 
     async transactionById(id) {
       const [row] = await all(toTransaction, `${transactionSelect} WHERE t.id = ?`, id);
       return row ?? null;
     },
+
+    tags,
+    savedFilters: () => all(toSavedFilter, "SELECT * FROM saved_filters ORDER BY name, id"),
+    budgetSettings: readBudgetSettings,
 
     async categoryExists(id) {
       return (await db.prepare("SELECT 1 FROM categories WHERE id = ?").bind(id).first()) !== null;
@@ -106,22 +117,38 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
     },
 
     async snapshot(from, to) {
-      const [accountRows, categories, transactions, budget, recurring, goals, rules, holdings] =
-        await Promise.all([
-          accounts(),
-          all(toCategory, "SELECT * FROM categories ORDER BY id"),
-          all(
-            toTransaction,
-            `${transactionSelect} WHERE t.date >= ? AND t.date <= ? ORDER BY t.date DESC, t.id DESC`,
-            from,
-            to,
-          ),
-          all(toBudgetLine, "SELECT * FROM budget_lines ORDER BY month, category_id"),
-          all(toStream, "SELECT * FROM recurring_streams ORDER BY id"),
-          all(toGoal, "SELECT * FROM goals ORDER BY id"),
-          allRules(),
-          all(toHolding, "SELECT * FROM holdings ORDER BY account_id, symbol"),
-        ]);
+      const [
+        accountRows,
+        categories,
+        transactions,
+        budget,
+        recurring,
+        goals,
+        rules,
+        holdings,
+        transferPairs,
+        paybackLinks,
+        tagRows,
+        settings,
+      ] = await Promise.all([
+        accounts(),
+        all(toCategory, "SELECT * FROM categories ORDER BY id"),
+        all(
+          toTransaction,
+          `${transactionSelect} WHERE t.date >= ? AND t.date <= ? ORDER BY t.date DESC, t.id DESC`,
+          from,
+          to,
+        ),
+        all(toBudgetLine, "SELECT * FROM budget_lines ORDER BY month, category_id"),
+        all(toStream, "SELECT * FROM recurring_streams ORDER BY id"),
+        all(toGoal, "SELECT * FROM goals ORDER BY id"),
+        allRules(),
+        all(toHolding, "SELECT * FROM holdings ORDER BY account_id, symbol"),
+        all(toTransferPair, "SELECT * FROM transfer_pairs ORDER BY id"),
+        all(toPaybackLink, "SELECT * FROM payback_links ORDER BY id"),
+        tags(),
+        readBudgetSettings(),
+      ]);
       return {
         asOf: to,
         accounts: accountRows,
@@ -132,6 +159,10 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         goals,
         rules,
         holdings,
+        transferPairs,
+        paybackLinks,
+        tags: tagRows,
+        budgetSettings: settings,
       };
     },
 
