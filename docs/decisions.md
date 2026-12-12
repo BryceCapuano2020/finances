@@ -68,6 +68,13 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 - The research suggested running `claude -p` on the Max plan. That is replaced by API calls from Workers, with prompt caching and a monthly spend cap.
 - Alpaca serves as both the paper account and the live IRA. SnapTrade is still an option for reading holdings at other brokers.
 
+## Batch 4 (2026-12-12)
+
+- The year strip picks the period. The hero counts that period, and the compare chip picks only what to compare it with: usual, the previous period, or the same period last year.
+- The year strip shows in Spending and Plan. Wealth and Review ignore the period.
+- Every chart comes from one shared module.
+- Review inbox moves with the arrow keys. J and K still work.
+
 ## Open
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens
