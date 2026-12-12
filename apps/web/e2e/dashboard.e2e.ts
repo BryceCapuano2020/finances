@@ -101,7 +101,7 @@ test.describe("hero", () => {
     expect(await noOverflow(page)).toBe(true);
   });
 
-  test("the breakdown shows the month total and drops its bars on a phone", async ({ page }) => {
+  test("the breakdown shows the month total and keeps its bars on a phone", async ({ page }) => {
     await openDemo(page, "/spending");
     const breakdown = page.locator(".breakdown");
     await expect(breakdown.getByRole("heading", { name: "Breakdown" })).toBeVisible();
@@ -109,7 +109,7 @@ test.describe("hero", () => {
     expect(await breakdown.locator("li").count()).toBeGreaterThan(2);
     await expect(breakdown.locator(".bar-track").first()).toBeVisible();
     await page.setViewportSize({ width: 375, height: 800 });
-    await expect(breakdown.locator(".bar-track").first()).toBeHidden();
+    await expect(breakdown.locator(".bar-track").first()).toBeVisible();
   });
 });
 

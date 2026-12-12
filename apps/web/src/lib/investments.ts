@@ -17,7 +17,7 @@ interface Return {
   annualized: number | null;
 }
 
-export interface Availability {
+interface Availability {
   balances: boolean;
   flows: boolean;
   prices: boolean;
@@ -57,11 +57,3 @@ export const returnMeasurable = (points: ValuePoint[] | undefined): boolean => {
 
 export const returnLabel = (ratio: number | null | undefined, history: boolean): string =>
   history ? percentLabel(ratio) : "-";
-
-export const investmentNotes = (a: Availability): string[] => {
-  if (!a.balances) return ["Portfolio value appears after the first balance sync"];
-  const notes: string[] = [];
-  if (!a.prices) notes.push("Benchmark appears after the first price sync");
-  if (!a.flows) notes.push("Contributions appear after the first investment transaction sync");
-  return notes;
-};
