@@ -39,13 +39,18 @@ const suggestionsFor = (snapshot: Snapshot, t: Transaction, popular: string[]): 
   return [...new Set(picks)].slice(0, MAX_SUGGESTIONS);
 };
 
+const windowStart = (snapshot: Snapshot): string => addDays(snapshot.asOf, -WINDOW_DAYS);
+
 const suggestedLinks = (
   snapshot: Snapshot,
 ): Array<{ transaction: Transaction; link: PaybackLink }> => {
   const byId = new Map(snapshot.transactions.map((t) => [t.id, t]));
+  const since = windowStart(snapshot);
   return (snapshot.paybackLinks ?? []).flatMap((link) => {
     const transaction = byId.get(link.paybackId);
-    return !link.confirmed && transaction ? [{ transaction, link }] : [];
+    return !link.confirmed && transaction && transaction.date >= since
+      ? [{ transaction, link }]
+      : [];
   });
 };
 
@@ -53,7 +58,7 @@ const unlinkedCredits = (snapshot: Snapshot): Transaction[] => {
   const spending = expenseTransactions(snapshot);
   const placed = paybackTargets(spending);
   const linked = new Set((snapshot.paybackLinks ?? []).map((l) => l.paybackId));
-  const since = addDays(snapshot.asOf, -WINDOW_DAYS);
+  const since = windowStart(snapshot);
   return spending.filter(
     (t) =>
       t.amountCents > 0 &&

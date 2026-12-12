@@ -91,6 +91,13 @@ describe("reviewQueue", () => {
     expect(queue.map((i) => [i.transaction.id, i.kind, i.link])).toEqual([["c", "payback", link]]);
   });
 
+  it("leaves out suggested links for credits older than 60 days", () => {
+    const link = { id: "l", chargeId: "e", paybackId: "c", confirmed: false };
+    const expense = tx({ id: "e", date: "2026-10-01", amountCents: -20000, categoryId: "dining" });
+    const venmo = tx({ id: "c", date: "2026-10-03", amountCents: 2500, categoryId: null });
+    expect(reviewQueue({ ...snap([expense, venmo]), paybackLinks: [link] })).toEqual([]);
+  });
+
   it("ignores links whose payback row is missing", () => {
     const link = { id: "l", chargeId: "e", paybackId: "ghost", confirmed: false };
     expect(reviewQueue({ ...snap([]), paybackLinks: [link] })).toEqual([]);
