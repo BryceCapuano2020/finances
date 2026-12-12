@@ -72,7 +72,8 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
             .prepare(
               `INSERT INTO categories (id, name, grp, kind, variability, rollover, emoji, disabled)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-               ON CONFLICT(id) DO UPDATE SET name = excluded.name, grp = excluded.grp, kind = excluded.kind,
+               ON CONFLICT(id) DO UPDATE SET name = excluded.name, grp = excluded.grp,
+                 kind = CASE WHEN categories.kind_from_user = 1 THEN categories.kind ELSE excluded.kind END,
                  variability = excluded.variability, rollover = excluded.rollover, emoji = excluded.emoji,
                  disabled = excluded.disabled`,
             )

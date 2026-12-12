@@ -54,7 +54,6 @@ export const CategoryForm = ({
         <Select
           label="Type"
           value={draft.kind}
-          disabled={Boolean(initial.name)}
           options={[
             { value: "expense", label: "Expense" },
             { value: "income", label: "Income" },

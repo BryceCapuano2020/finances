@@ -57,6 +57,26 @@ describe("categories", () => {
     expect(updated).toEqual(makeCategory({ name: "Food", variability: null }));
     expect(await ledger.updateCategory("nope", { name: "x" })).toBeNull();
   });
+
+  it("changes the kind and reads it back", async () => {
+    const ledger = await setup();
+    await ledger.updateCategory("c1", { kind: "transfer" });
+    expect((await snapshot(ledger)).categories.find((c) => c.id === "c1")?.kind).toBe("transfer");
+  });
+
+  it("keeps a user-changed kind when a sync upserts the category again", async () => {
+    const ledger = await setup();
+    await ledger.updateCategory("c1", { kind: "transfer" });
+    await ledger.upsertCategories([makeCategory({ name: "Synced" })]);
+    const found = (await snapshot(ledger)).categories.find((c) => c.id === "c1");
+    expect(found).toMatchObject({ kind: "transfer", name: "Synced" });
+  });
+
+  it("still takes the synced kind when the user never changed it", async () => {
+    const ledger = await setup();
+    await ledger.upsertCategories([makeCategory({ kind: "income" })]);
+    expect((await snapshot(ledger)).categories.find((c) => c.id === "c1")?.kind).toBe("income");
+  });
 });
 
 describe("goals", () => {

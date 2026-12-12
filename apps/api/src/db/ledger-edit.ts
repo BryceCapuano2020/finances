@@ -115,11 +115,12 @@ export const ledgerEdits = (db: D1Database, newId: () => string): LedgerEdits =>
       if (!current) return null;
       const next = { ...current, ...patch };
       await run(
-        `UPDATE categories SET name = ?, grp = ?, kind = ?, variability = ?, rollover = ?, emoji = ?, disabled = ?
+        `UPDATE categories SET name = ?, grp = ?, kind = ?, kind_from_user = kind_from_user OR ?, variability = ?, rollover = ?, emoji = ?, disabled = ?
          WHERE id = ?`,
         next.name,
         next.group,
         next.kind,
+        flag(next.kind !== current.kind),
         next.variability,
         flag(next.rollover),
         next.emoji,
