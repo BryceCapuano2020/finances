@@ -110,3 +110,17 @@ describe("heroFigures breakdown", () => {
     }
   });
 });
+
+describe("countedSpending", () => {
+  it("matches what the hero counts per category", async () => {
+    const { countedSpending } = await import("./spend.ts");
+    const snapshot = ledger({
+      asOf: "2026-12-10",
+      transactions: [
+        spend("a", "2026-12-05", 20000, "dining"),
+        { ...spend("p", "2026-12-06", 9000, "dining"), pending: true },
+      ],
+    });
+    expect(countedSpending(snapshot, "2026-12").map((t) => t.id)).toEqual(["a"]);
+  });
+});

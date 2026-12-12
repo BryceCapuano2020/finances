@@ -3,9 +3,9 @@ import {
   autoBudget,
   budgetFor,
   categoryNormals,
+  countedSpending,
   formatDollars,
   monthOf,
-  netTransactions,
   sinkingFunds,
   thirdPaycheck,
 } from "@finances/core";
@@ -49,7 +49,12 @@ export const Budget = () => {
     }
   }, [snapshot, month, editors, run]);
 
-  const sections = budgetSections(month, snapshot.categories, lines, netTransactions(snapshot));
+  const sections = budgetSections(
+    month,
+    snapshot.categories,
+    lines,
+    countedSpending(snapshot, month),
+  );
   const drifts = new Map(categoryNormals(snapshot, month).map((n) => [n.categoryId, n.driftCents]));
   const suggested = autoBudget(snapshot, month);
   const suggestions = new Map(suggested.map((l) => [l.categoryId, l.plannedCents]));

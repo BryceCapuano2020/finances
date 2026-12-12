@@ -237,7 +237,7 @@ test.describe("dashboard hero", () => {
     await openDemo(page, "/");
     const hero = page.locator('section[aria-label="Spending pace"]');
     await expect(hero.getByRole("heading", { level: 1 })).toHaveText("December");
-    for (const label of ["Spent", "Flex left", "Days left", "Projected", "Where it went"]) {
+    for (const label of ["Spent", "Flex left", "Days left", "Projected", "Breakdown"]) {
       await expect(hero).toContainText(label);
     }
     await expect(hero).toContainText(/Usual by Dec \d+/);
@@ -288,5 +288,52 @@ test.describe("dashboard hero", () => {
       const text = await page.locator("body").innerText();
       expect(text.match(/\p{Extended_Pictographic}/u)).toBeNull();
     }
+  });
+});
+
+test.describe("dashboard hero numbers and space", () => {
+  test("every breakdown amount matches its Budget spent", async ({ page }) => {
+    await openDemo(page, "/");
+    const legend = await page
+      .locator(".mix-legend li")
+      .evaluateAll((els) =>
+        els.map((e) => [...e.querySelectorAll("span")].map((s) => s.textContent ?? "").slice(-2)),
+      );
+    const budget = await page
+      .locator('section[aria-label="Budget"] .row-between')
+      .evaluateAll((els) =>
+        els.map((e) => [...e.querySelectorAll("span")].map((s) => s.textContent ?? "")),
+      );
+    const spentOf = new Map(
+      budget.map(([name, amounts]) => [name, (amounts ?? "").split(" / ")[0]]),
+    );
+    let compared = 0;
+    for (const [name, amount] of legend) {
+      const spent = spentOf.get(name ?? "");
+      if (spent === undefined) continue;
+      expect(spent).toBe(amount);
+      compared += 1;
+    }
+    expect(compared).toBeGreaterThan(2);
+  });
+
+  test("the chart is at least 220px tall and about 60% of the hero", async ({ page }) => {
+    await openDemo(page, "/");
+    const chart = (await page.locator(".hero-chart svg").boundingBox()) ?? { width: 0, height: 0 };
+    const figures = (await page.locator(".hero-figures").boundingBox()) ?? { width: 0, height: 0 };
+    expect(chart.height).toBeGreaterThanOrEqual(220);
+    expect(chart.width).toBeGreaterThan(figures.width * 1.3);
+  });
+
+  test("nothing but the page margin sits below the last section", async ({ page }) => {
+    await openDemo(page, "/");
+    await page.waitForTimeout(300);
+    const gap = await page.evaluate(() => {
+      const main = document.querySelector("main")?.getBoundingClientRect();
+      const kids = [...document.querySelectorAll("main .dash-main > *, main .dash-rail")];
+      const bottom = Math.max(...kids.map((k) => k.getBoundingClientRect().bottom));
+      return (main?.bottom ?? 0) - bottom;
+    });
+    expect(gap).toBeLessThanOrEqual(80);
   });
 });

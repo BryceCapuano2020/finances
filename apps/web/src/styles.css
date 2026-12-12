@@ -1970,7 +1970,8 @@ h1:focus {
 @media (min-width: 1280px) {
   .dash-rail {
     grid-column: 2;
-    grid-row: 1 / span 12;
+    grid-row: 1 / span 4;
+    align-self: start;
   }
 }
 
@@ -2029,7 +2030,7 @@ h1:focus {
 }
 .hero-grid {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: var(--s6);
   align-items: stretch;
 }

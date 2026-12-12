@@ -45,7 +45,7 @@ export const HoverChart = ({
 }) => {
   const [hover, setHover] = useState<number | null>(null);
   const [wrap, W] = useWidth();
-  const H = W < PHONE_WIDTH ? 200 : 260;
+  const H = W < PHONE_WIDTH ? 220 : 260;
   const PLOT = { width: W - MARGIN.left - MARGIN.right, height: H - MARGIN.top - MARGIN.bottom };
   const xTicks = W < PHONE_WIDTH ? 3 : 5;
   if (series.length === 0) return <p className="muted pad">No data yet.</p>;

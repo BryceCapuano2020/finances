@@ -1,4 +1,4 @@
-import { budgetFor, formatDollars, monthOf, netTransactions } from "@finances/core";
+import { budgetFor, countedSpending, formatDollars, monthOf } from "@finances/core";
 import { Card, ProgressBar } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { budgetSections } from "../../lib/budget.ts";
@@ -12,7 +12,7 @@ export const BudgetSummary = () => {
     month,
     snapshot.categories,
     budgetFor(snapshot, month),
-    netTransactions(snapshot),
+    countedSpending(snapshot, month),
   )
     .flatMap((s) => s.rows)
     .filter((r) => r.plannedCents + r.rolloverCents + r.spentCents > 0)

@@ -82,7 +82,7 @@ export const Hero = () => {
       </div>
       {figures.breakdown.length > 0 ? (
         <div className="hero-mix">
-          <div className="label">Where it went</div>
+          <div className="label">Breakdown</div>
           <div className="mix-bar" role="img" aria-label="Spending by category">
             {figures.breakdown.map((s, i) => (
               <span
