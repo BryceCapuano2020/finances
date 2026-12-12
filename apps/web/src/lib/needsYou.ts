@@ -8,6 +8,7 @@ export interface NeedItem {
   dot?: boolean;
   count: number;
   short: string;
+  row: string;
   broken?: boolean;
 }
 
@@ -29,6 +30,7 @@ export const needsYou = ({
       label: `${unreviewed} to review`,
       count: unreviewed,
       short: `${unreviewed} to review`,
+      row: "To review",
       href: "#/transactions?review=1",
     });
   }
@@ -38,6 +40,7 @@ export const needsYou = ({
       label: `Reconnect ${name}`,
       count: 1,
       short: "1 reconnect",
+      row: `Reconnect ${name}`,
       broken: true,
       href: "#/connections",
       dot: true,
@@ -50,6 +53,7 @@ export const needsYou = ({
       label: `${dueSoon.length} ${plural(dueSoon.length, "bill", "bills")} due ${formatDollars(total)}`,
       count: dueSoon.length,
       short: `${dueSoon.length} ${plural(dueSoon.length, "bill", "bills")} due`,
+      row: `${plural(dueSoon.length, "Bill", "Bills")} due ${formatDollars(total)}`,
       href: "#/budget",
     });
   }

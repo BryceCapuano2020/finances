@@ -4,7 +4,7 @@ import { openDemo } from "./helpers.ts";
 const hash = (page: Page) => page.evaluate(() => window.location.hash);
 
 test.describe("sidebar and page head", () => {
-  test("groups the pages, shows icons and a single neutral badge", async ({ page }) => {
+  test("groups the pages, shows icons and neutral badges", async ({ page }) => {
     await openDemo(page, "/");
     const nav = page.getByRole("navigation", { name: "Main" });
     for (const group of ["Overview", "Setup"]) await expect(nav).toContainText(group);
@@ -23,7 +23,7 @@ test.describe("sidebar and page head", () => {
     }
     await expect(nav.getByRole("link", { name: /Insights|Recurring/ })).toHaveCount(0);
     expect(await nav.locator("svg").count()).toBeGreaterThanOrEqual(9);
-    await expect(nav.locator(".badge")).toHaveCount(1);
+    await expect(nav.locator(".badge")).toHaveCount(2);
     await expect(nav.getByText("Demo")).toBeVisible();
   });
 
@@ -181,7 +181,7 @@ test.describe("needs banner and budget fixed bills", () => {
     await page.locator("h1").click();
     await expect(panel).toHaveCount(0);
     await bar.click();
-    await panel.getByRole("link", { name: /to review/ }).click();
+    await panel.getByRole("link", { name: /To review/ }).click();
     await expect(page).toHaveURL(/#\/transactions\?review=1/);
   });
 
@@ -370,5 +370,61 @@ test.describe("dashboard hero numbers and space", () => {
       return (main?.bottom ?? 0) - bottom;
     });
     expect(gap).toBeLessThanOrEqual(80);
+  });
+});
+
+test.describe("dashboard polish", () => {
+  test("dropdown rows do not repeat their count", async ({ page }) => {
+    await openDemo(page, "/");
+    await page.getByRole("button", { name: /to review/ }).click();
+    const rows = page.getByRole("region", { name: "Needs you" }).locator("li > a");
+    expect(await rows.count()).toBeGreaterThan(1);
+    for (const text of await rows.allInnerTexts()) {
+      const [count, ...rest] = text.split(/\s+/);
+      expect(rest.join(" ").startsWith(`${count} `), text).toBe(false);
+    }
+    await expect(rows.first()).toContainText("To review");
+  });
+
+  for (const width of [1440, 375]) {
+    test(`net worth is one section at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openDemo(page, "/");
+      const section = page.locator('section[aria-label="Net worth"]');
+      await expect(section).toHaveCount(1);
+      await expect(section.locator(".label", { hasText: "Net worth" })).toHaveCount(1);
+      await expect(section.locator("h2")).toHaveCount(0);
+      await expect(section.locator(".chip")).toContainText("1Y");
+      await expect(page.locator("main")).not.toContainText(/Net worth[\s\S]*Net worth/);
+    });
+  }
+
+  test("a failed logo falls back to initials or the category icon", async ({ page }) => {
+    await openDemo(page, "/");
+    const row = page.locator('section[aria-label="Transactions"] li', { hasText: "Corner Market" });
+    await expect(row.locator("img.logo")).toHaveCount(1);
+    await row.locator("img.logo").dispatchEvent("error");
+    await expect(row.locator("img.logo")).toHaveCount(0);
+    await expect(row.locator(".logo-initials svg")).toHaveCount(1);
+  });
+
+  test("the Rules nav shows the chore count", async ({ page }) => {
+    await openDemo(page, "/");
+    await expect(page.locator(".nav a", { hasText: "Rules" }).locator(".badge")).toHaveText(
+      /^\d+$/,
+    );
+  });
+
+  test("the banner is amber for a reconnect and accent soft otherwise", async ({ page }) => {
+    await openDemo(page, "/");
+    const bar = page.locator(".banner-bar");
+    const color = () => bar.evaluate((e) => getComputedStyle(e).backgroundColor);
+    expect(await color()).toBe("rgb(251, 239, 217)");
+    await page.getByRole("link", { name: "Connections" }).click();
+    page.once("dialog", (d) => d.accept());
+    await page.getByRole("button", { name: "Remove" }).nth(1).click();
+    await page.getByRole("link", { name: "Dashboard" }).click();
+    await expect(page.locator(".banner-bar")).not.toContainText("reconnect");
+    expect(await color()).toBe("rgb(239, 234, 252)");
   });
 });

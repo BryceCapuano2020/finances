@@ -24,7 +24,9 @@ test.describe("dashboard v2", () => {
     await expect(needs.locator("a").first()).toHaveAttribute("href", "#/transactions?review=1");
     await expect(needs).toContainText("Reconnect Example Card Co");
     await expect(needs).toContainText("due $");
-    const order = await page.$$eval(".dash h2", (els) => els.map((e) => e.textContent ?? ""));
+    const order = await page.$$eval(".dash h2, .dash .networth .label", (els) =>
+      els.map((e) => e.textContent ?? ""),
+    );
     const idx = (t: string) => order.findIndex((x) => x.includes(t));
     expect(order[0]).toMatch(/^\$[\d,]+$/);
     expect(idx("Transactions")).toBeGreaterThan(0);

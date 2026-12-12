@@ -171,7 +171,7 @@ const buildTransactions = (): Transaction[] => {
 };
 
 const LOGO =
-  "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' fill='%230f766e'/%3E%3C/svg%3E";
+  "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' fill='%230f766e'/%3E%3Ctext x='10' y='14.5' font-size='12' font-family='sans-serif' font-weight='700' text-anchor='middle' fill='white'%3EC%3C/text%3E%3C/svg%3E";
 
 const dayTransfers = (list: Transaction[]): TransferPair[] => {
   const out = list.find(
@@ -307,6 +307,11 @@ export const demoSnapshot = (): Snapshot => {
     rules: [
       {
         id: "rule1",
+        criteria: { merchant: { op: "eq", value: "Corner Market" } },
+        actions: { setCategoryId: "groceries" },
+      },
+      {
+        id: "rule1b",
         criteria: { merchant: { op: "eq", value: "Corner Market" } },
         actions: { setCategoryId: "groceries" },
       },

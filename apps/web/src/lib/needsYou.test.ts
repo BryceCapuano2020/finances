@@ -56,4 +56,16 @@ describe("needsYou", () => {
     });
     expect(bannerLabels(items)).toEqual(["2 to review", "2 reconnect", "1 bill due"]);
   });
+  it("gives dropdown rows that do not repeat the count", () => {
+    const items = needsYou({
+      unreviewed: 19,
+      brokenBanks: ["Example Bank"],
+      dueSoon: [bill(200000)],
+    });
+    expect(items.map((i) => i.row)).toEqual([
+      "To review",
+      "Reconnect Example Bank",
+      "Bill due $2,000",
+    ]);
+  });
 });

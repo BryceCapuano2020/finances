@@ -2188,3 +2188,18 @@ h1:focus {
   gap: var(--s4);
   font-size: 13px;
 }
+
+.networth-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin-bottom: var(--s4);
+}
+.networth-head .value {
+  font-size: 32px;
+  line-height: 36px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}

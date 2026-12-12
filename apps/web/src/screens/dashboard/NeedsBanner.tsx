@@ -69,7 +69,7 @@ export const NeedsBanner = () => {
               <li key={i.key}>
                 <a href={i.href} onClick={() => setOpen(false)}>
                   <span className="num count">{i.count}</span>
-                  <span className="grow">{i.label}</span>
+                  <span className="grow">{i.row}</span>
                   <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
                 </a>
               </li>
