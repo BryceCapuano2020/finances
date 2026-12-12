@@ -22,7 +22,7 @@ for (const width of [1440, 375]) {
         await openDemo(page, "/spending");
         await choose(page, c.option);
         await expect(page).toHaveURL(new RegExp(`cmp=${c.value}`));
-        await expect(hero(page).locator(".spend-key span").first()).toHaveText(c.key);
+        await expect(hero(page).locator(".spend-end").first()).toHaveText(c.key);
         const number = (await hero(page).locator(".hero-number").innerText()).replace(
           /[^0-9]/g,
           "",

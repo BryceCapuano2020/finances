@@ -1,17 +1,21 @@
 import { formatDollars, type Period } from "@finances/core";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { useData } from "../data.tsx";
-import { shortDate } from "../lib/dates.ts";
-import { hoverIndex, hoverLabel, stepIndex } from "../lib/heroHover.ts";
+import { indexTicks, spreadLabels } from "../lib/chartMath.ts";
+import { axisTicks } from "../lib/chartScale.ts";
+import { hoverIndex, hoverLabel, stepIndex, tickLabel } from "../lib/heroHover.ts";
 import { spendChart } from "../lib/spendChart.ts";
 import { EndDot } from "./EndDot.tsx";
 import { gapSegments } from "./gapSegments.ts";
 import { Area, Band, Line, ReferenceLine, TodayRule } from "./Marks.tsx";
+import { type EndLabel, EndLabels, PLOT_HEIGHT, XTicks, YTicks } from "./PaceAxes.tsx";
 import { PlotFrame } from "./PlotFrame.tsx";
 import type { Pt } from "./path.ts";
 
 const W = 1000;
 const H = 100;
+const END_LABEL_GAP = 36;
+const X_TICKS = 5;
 
 const scaled = (points: Pt[]): Pt[] => points.map((p) => ({ x: p.x * W, y: p.y * H }));
 
@@ -43,6 +47,27 @@ export const PaceChart = ({
   const line = scaled(chart.line);
   const referenceLine = scaled(chart.referenceLine);
   const length = Math.max(reference.length, current.length, 2);
+  const yTicks = axisTicks(chart.top).map((cents) => ({ cents, y: 1 - cents / chart.top }));
+  const xTicks = indexTicks(length - 1, X_TICKS).map((i) => ({
+    x: i / (length - 1),
+    label: tickLabel(period, i),
+  }));
+  const ends: Omit<EndLabel, "y">[] = [];
+  const endYs: number[] = [];
+  const addEnd = (name: string, cents: number, y: number) => {
+    ends.push({ name, cents });
+    endYs.push(y * PLOT_HEIGHT);
+  };
+  if (referenceTotal > 0) addEnd(referenceName, referenceTotal, chart.referenceLine.at(-1)?.y ?? 1);
+  if (chart.projection && projectedCents !== null) {
+    addEnd("Projected", projectedCents, chart.projection.at(-1)?.y ?? 1);
+  }
+  if (!partial) addEnd("Spent", current.at(-1) ?? 0, chart.end.y);
+  const half = END_LABEL_GAP / 2;
+  const endLabels = spreadLabels(endYs, END_LABEL_GAP, half, PLOT_HEIGHT - half).map((y, i) => ({
+    ...(ends[i] as Omit<EndLabel, "y">),
+    y,
+  }));
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
     if (last >= 1 && box.width > 0) {
@@ -83,6 +108,16 @@ export const PaceChart = ({
               <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
             </linearGradient>
           </defs>
+          {yTicks.map((t) => (
+            <line
+              key={t.cents}
+              className={t.cents === 0 ? "spend-base" : "spend-grid"}
+              x1="0"
+              x2={W}
+              y1={t.y * H}
+              y2={t.y * H}
+            />
+          ))}
           <Area points={line} bottom={H} fill="url(#spend-fill)" />
           {chart.shadeTone === null
             ? null
@@ -104,6 +139,14 @@ export const PaceChart = ({
           {at ? <line className="spend-hover-rule" x1={at.x} x2={at.x} y1="0" y2={H} /> : null}
           <Line points={line} className="spend-line" />
         </PlotFrame>
+        <YTicks ticks={yTicks} />
+        <XTicks ticks={xTicks} />
+        {partial ? (
+          <span className="spend-partial" style={{ left: `${chart.end.x * 100}%` }}>
+            Today, partial
+          </span>
+        ) : null}
+        <EndLabels labels={endLabels} />
         <EndDot x={chart.end.x} y={chart.end.y} />
         {at && hover !== null ? (
           <>
@@ -132,26 +175,12 @@ export const PaceChart = ({
         ) : null}
         {partial && hover === null ? (
           <span
-            className="spend-partial"
+            className={`spend-spent ${chart.end.x < 0.2 ? "start" : ""}`}
             style={{ left: `${chart.end.x * 100}%`, top: `${chart.end.y * 100}%` }}
           >
-            {shortDate(today)}, partial
+            Spent {formatDollars(current.at(-1) ?? 0)}
           </span>
         ) : null}
-      </div>
-      <div className="spend-key">
-        {referenceTotal > 0 ? (
-          <span>
-            <i className="key-dash" aria-hidden="true" />
-            {referenceName} <b className="num">{formatDollars(referenceTotal)}</b>
-          </span>
-        ) : null}
-        {projectedCents === null ? null : (
-          <span>
-            <i className="key-dot" aria-hidden="true" />
-            Projected <b className="num">{formatDollars(projectedCents)}</b>
-          </span>
-        )}
       </div>
     </div>
   );

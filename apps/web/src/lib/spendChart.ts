@@ -9,6 +9,7 @@ export interface SpendChart {
   projection: Point[] | null;
   shadeTone: "pos" | "neg" | null;
   end: Point;
+  top: number;
 }
 
 const HEADROOM = 1.12;
@@ -33,5 +34,5 @@ export const spendChart = ({
   const last = current.length - 1;
   const gap = reference.length > last ? (current[last] ?? 0) - (reference[last] ?? 0) : null;
   const shadeTone = gap === null || reference.length === 0 ? null : gap > 0 ? "neg" : "pos";
-  return { line, referenceLine, projection, shadeTone, end };
+  return { line, referenceLine, projection, shadeTone, end, top };
 };

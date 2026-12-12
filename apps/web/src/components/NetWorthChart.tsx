@@ -72,7 +72,7 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
           Include accounts before they connected
         </label>
       )}
-      <TimeSeriesChart series={shown} label={`${title} over ${range}`} />
+      <TimeSeriesChart series={shown} name={title} label={`${title} over ${range}`} />
       <StaleMarker />
     </section>
   );
