@@ -18,18 +18,25 @@ const newestFirst = (a: Transaction, b: Transaction): number =>
 
 const normalize = (text: string): string => text.trim().replace(/\s+/g, " ").toLowerCase();
 
-const suggestionsFor = (snapshot: Snapshot, t: Transaction): string[] => {
+const ranked = (counts: Map<string, number>): string[] =>
+  [...counts].sort(([a, x], [b, y]) => y - x || a.localeCompare(b)).map(([id]) => id);
+
+const popularCategories = (snapshot: Snapshot): string[] => {
+  const counts = new Map<string, number>();
+  for (const t of expenseTransactions(snapshot))
+    if (t.categoryId) counts.set(t.categoryId, (counts.get(t.categoryId) ?? 0) + 1);
+  return ranked(counts);
+};
+
+const suggestionsFor = (snapshot: Snapshot, t: Transaction, popular: string[]): string[] => {
   const merchant = normalize(t.merchant);
   const counts = new Map<string, number>();
   for (const other of snapshot.transactions) {
     if (other.id === t.id || !other.categoryId || normalize(other.merchant) !== merchant) continue;
     counts.set(other.categoryId, (counts.get(other.categoryId) ?? 0) + 1);
   }
-  const common = [...counts]
-    .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
-    .map(([id]) => id)
-    .filter((id) => id !== t.categoryId);
-  return [...(t.categoryId ? [t.categoryId] : []), ...common].slice(0, MAX_SUGGESTIONS);
+  const picks = [...(t.categoryId ? [t.categoryId] : []), ...ranked(counts), ...popular];
+  return [...new Set(picks)].slice(0, MAX_SUGGESTIONS);
 };
 
 const suggestedLinks = (
@@ -59,6 +66,7 @@ export const reviewQueue = (snapshot: Snapshot): ReviewItem[] => {
     ...unlinkedCredits(snapshot).map((transaction) => ({ transaction })),
   ].sort((a, b) => newestFirst(a.transaction, b.transaction));
   const taken = new Set(paybacks.map((p) => p.transaction.id));
+  const popular = popularCategories(snapshot);
   const reviews = snapshot.transactions
     .filter((t) => !t.reviewed && !t.pending && !taken.has(t.id))
     .sort(newestFirst);
@@ -69,7 +77,7 @@ export const reviewQueue = (snapshot: Snapshot): ReviewItem[] => {
   ): ReviewItem => ({
     transaction,
     kind,
-    suggestions: suggestionsFor(snapshot, transaction),
+    suggestions: suggestionsFor(snapshot, transaction, popular),
     ...(link ? { link } : {}),
   });
   return [

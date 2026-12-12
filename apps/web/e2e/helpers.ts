@@ -4,6 +4,7 @@ export const ROUTES = [
   "/",
   "/accounts",
   "/transactions",
+  "/review",
   "/cash-flow",
   "/budget",
   "/categories",

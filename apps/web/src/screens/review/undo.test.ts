@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import type { ReviewTransaction } from "./contract.ts";
+import { inverse } from "./undo.ts";
+
+const tx: ReviewTransaction = {
+  id: "t1",
+  accountId: "a",
+  date: "2030-01-02",
+  amountCents: -1000,
+  merchant: "Example",
+  rawDescription: "EXAMPLE",
+  categoryId: "groceries",
+  notes: "",
+  pending: false,
+  reviewed: false,
+};
+
+describe("inverse", () => {
+  it("restores only the fields the patch changed", () => {
+    expect(inverse(tx, { categoryId: "coffee", reviewed: true })).toEqual({
+      categoryId: "groceries",
+      reviewed: false,
+    });
+  });
+
+  it("restores defaults for fields that were never set", () => {
+    expect(inverse(tx, { countAsSpending: false })).toEqual({ countAsSpending: true });
+  });
+});

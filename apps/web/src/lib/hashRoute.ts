@@ -4,6 +4,7 @@ export const ROUTE_LABELS: Record<string, string> = {
   "/": "Dashboard",
   "/accounts": "Accounts",
   "/transactions": "Transactions",
+  "/review": "Review",
   "/cash-flow": "Cash flow",
   "/budget": "Budget",
   "/goals": "Goals",

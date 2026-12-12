@@ -19,8 +19,8 @@ describe("paletteResults", () => {
     const out = paletteResults("budg", transactions);
     expect(out[0]).toMatchObject({ kind: "page", href: "#/budget" });
     expect(paletteResults("review", transactions)[0]).toMatchObject({
-      kind: "action",
-      href: "#/transactions?review=1",
+      kind: "page",
+      href: "#/review",
     });
   });
   it("finds merchants once and transactions under them", () => {
