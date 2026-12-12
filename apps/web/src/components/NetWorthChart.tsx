@@ -1,5 +1,6 @@
 import { formatDollars } from "@finances/core";
 import { useState } from "react";
+import { TimeSeriesChart } from "../charts/TimeSeriesChart.tsx";
 import { useData } from "../data.tsx";
 import { signed } from "../lib/format.ts";
 import {
@@ -12,7 +13,6 @@ import {
   staleAccounts,
 } from "../lib/networth.ts";
 import { Chip } from "./Chip.tsx";
-import { HoverChart } from "./HoverChart.tsx";
 import { Segmented } from "./ui.tsx";
 
 const StaleMarker = () => {
@@ -70,7 +70,7 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
         <span className="switch-track" aria-hidden="true" />
         Include accounts before they connected
       </label>
-      <HoverChart series={shown} label={`${title} over ${range}`} />
+      <TimeSeriesChart series={shown} label={`${title} over ${range}`} />
       <StaleMarker />
     </section>
   );
