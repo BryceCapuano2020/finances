@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openDemo, pick } from "./helpers.ts";
+import { openDemo, pick, settledText } from "./helpers.ts";
 
 const section = (page: Page, name: string) => page.locator(`[aria-label="${name}"]`);
 
@@ -97,7 +97,7 @@ test.describe("budget v2", () => {
     const funds = page.locator('section[aria-label="Sinking funds"]');
     const row = funds.locator("tbody tr").first();
     await expect(row).toContainText("Insurance");
-    const before = await row.locator("td").nth(3).innerText();
+    const before = await settledText(row.locator("td").nth(3));
     const target = row.locator(".cell-input").nth(1);
     await target.click();
     await page.keyboard.type("3000");

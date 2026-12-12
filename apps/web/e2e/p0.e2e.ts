@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openDemo, pick } from "./helpers.ts";
+import { openDemo, pick, settledText } from "./helpers.ts";
 
 const rowDates = async (page: Page) =>
   page.locator('section[aria-label="Transactions"] tbody tr td.num.muted').allInnerTexts();
@@ -26,7 +26,8 @@ test("a payback keeps the gross row amount with a chip and the day total agrees"
   await expect(charge.locator(".tx-main .num")).toHaveText("-$80.00");
   await expect(charge).toContainText("Paid back $30");
   const day = page.locator("section", { has: charge });
-  const header = await day.locator(".day-head .num").innerText();
+  const header = await settledText(day.locator(".day-head .num"));
+  await expect(day.locator(".tx-main .num").first()).toBeVisible();
   const amounts = await day.locator(".tx-main .num").allInnerTexts();
   const cents = (t: string) =>
     Math.round(Number(t.replace(/[^0-9.-]/g, "").replace("−", "-")) * 100);
@@ -86,6 +87,7 @@ test("connections shows no counters, instructions or Healthy with zero accounts"
 
 test("categories show readable type labels", async ({ page }) => {
   await openDemo(page, "/categories");
+  await expect(page.locator("tbody td").first()).toBeVisible();
   const cells = await page.locator("tbody td").allInnerTexts();
   for (const raw of ["expense", "income", "transfer", "fixed", "flexible", "non_monthly"]) {
     expect(cells).not.toContain(raw);
@@ -103,31 +105,28 @@ test("the investments tile equals the account total and budget and cash flow agr
   page,
 }) => {
   await openDemo(page, "/accounts");
-  const tile = await page
-    .locator('section[aria-label="Investment performance"] .tile')
-    .filter({ hasText: "Portfolio value" })
-    .locator(".value")
-    .innerText();
-  const group = await page
-    .locator("section.card", { has: page.getByRole("heading", { name: "Investments" }) })
-    .last()
-    .locator(".card-head .num")
-    .innerText();
+  const tile = await settledText(
+    page
+      .locator('section[aria-label="Investment performance"] .tile')
+      .filter({ hasText: "Portfolio value" })
+      .locator(".value"),
+  );
+  const group = await settledText(
+    page
+      .locator("section.card", { has: page.getByRole("heading", { name: "Investments" }) })
+      .last()
+      .locator(".card-head .num"),
+  );
   expect(tile).toBe(group);
 
   await page.getByRole("link", { name: "Budget" }).click();
-  const saved = await page
-    .locator('section[aria-label="Savings"] .tile')
-    .first()
-    .locator(".value")
-    .innerText();
+  const saved = await settledText(
+    page.locator('section[aria-label="Savings"] .tile').first().locator(".value"),
+  );
   await page.getByRole("link", { name: "Cash flow" }).click();
-  const net = await page
-    .locator(".tile")
-    .filter({ hasText: "Net" })
-    .first()
-    .locator(".value")
-    .innerText();
+  const net = await settledText(
+    page.locator(".tile").filter({ hasText: "Net" }).first().locator(".value"),
+  );
   const digits = (t: string) => t.replace(/[^0-9]/g, "");
   expect(digits(net)).toBe(digits(saved));
 });

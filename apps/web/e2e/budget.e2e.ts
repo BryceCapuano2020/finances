@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openDemo } from "./helpers.ts";
+import { openDemo, settledText } from "./helpers.ts";
 
 test("editing a planned amount updates the row and the totals", async ({ page }) => {
   await openDemo(page, "/budget");
@@ -8,9 +8,9 @@ test("editing a planned amount updates the row and the totals", async ({ page })
     .filter({ has: page.locator(".cell-input") })
     .first();
   const total = card.locator(".card-head .aside");
-  const before = await total.innerText();
+  const before = await settledText(total);
   const row = card.locator("tbody tr").first();
-  const leftBefore = await row.locator("td.left").innerText();
+  const leftBefore = await settledText(row.locator("td.left"));
   const input = row.locator(".cell-input");
   await input.fill("7777");
   await input.press("Enter");
