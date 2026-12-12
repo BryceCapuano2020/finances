@@ -85,6 +85,10 @@ export const Filters = ({
   onSave: (name: string) => void;
 }) => {
   const [naming, setNaming] = useState(false);
+  const [showMore, setShowMore] = useState(false);
+  const rangeActive =
+    query.minCents !== undefined || query.maxCents !== undefined || Boolean(query.from || query.to);
+  const open = showMore || rangeActive;
   const [name, setName] = useState("");
   const setList = (key: "accountIds" | "categoryIds" | "tagIds", id: string) =>
     onChange(id ? { ...query, [key]: [id] } : withoutKey(query, key));
@@ -95,7 +99,7 @@ export const Filters = ({
 
   return (
     <div className="filters-block">
-      <div className="filters">
+      <div className="filters primary">
         <label className="field search">
           Search
           <input
@@ -127,32 +131,6 @@ export const Filters = ({
           options={tags}
           onChange={(id) => setList("tagIds", id)}
         />
-        <AmountInput
-          label="Min amount"
-          cents={query.minCents}
-          onChange={(c) => setCents("minCents", c)}
-        />
-        <AmountInput
-          label="Max amount"
-          cents={query.maxCents}
-          onChange={(c) => setCents("maxCents", c)}
-        />
-        <label className="field">
-          From
-          <input
-            type="date"
-            value={query.from ?? ""}
-            onChange={(e) => setDate("from", e.target.value)}
-          />
-        </label>
-        <label className="field">
-          To
-          <input
-            type="date"
-            value={query.to ?? ""}
-            onChange={(e) => setDate("to", e.target.value)}
-          />
-        </label>
         <button
           type="button"
           className="btn ghost"
@@ -167,7 +145,45 @@ export const Filters = ({
         >
           Needs review
         </button>
+        <button
+          type="button"
+          className="btn ghost"
+          aria-expanded={open}
+          onClick={() => setShowMore(!showMore)}
+        >
+          More filters
+        </button>
       </div>
+      {open ? (
+        <div className="filters more">
+          <AmountInput
+            label="Min amount"
+            cents={query.minCents}
+            onChange={(c) => setCents("minCents", c)}
+          />
+          <AmountInput
+            label="Max amount"
+            cents={query.maxCents}
+            onChange={(c) => setCents("maxCents", c)}
+          />
+          <label className="field">
+            From
+            <input
+              type="date"
+              value={query.from ?? ""}
+              onChange={(e) => setDate("from", e.target.value)}
+            />
+          </label>
+          <label className="field">
+            To
+            <input
+              type="date"
+              value={query.to ?? ""}
+              onChange={(e) => setDate("to", e.target.value)}
+            />
+          </label>
+        </div>
+      ) : null}
       <div className="chips">
         {savedFilters.map((f) => (
           <button

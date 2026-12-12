@@ -569,9 +569,20 @@ main > * {
   gap: var(--s4);
   align-items: end;
 }
+.filters.primary {
+  flex-wrap: nowrap;
+}
 .filters .search {
   flex: 1 1 260px;
-  max-width: 420px;
+  min-width: 200px;
+}
+.filters.primary .field:not(.search) select {
+  width: 150px;
+}
+@media (max-width: 900px) {
+  .filters.primary {
+    flex-wrap: wrap;
+  }
 }
 
 .with-panel {

@@ -15,6 +15,25 @@ const moveTo = async (page: Page, merchant: string) => {
 
 test.beforeEach(async ({ page }) => openDemo(page, "/transactions"));
 
+for (const width of [1280, 1440]) {
+  test(`the primary filter row is one line at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openDemo(page, "/transactions");
+    const tops = await page
+      .locator(".filters.primary > *")
+      .evaluateAll((els) =>
+        els.map((e) =>
+          Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height),
+        ),
+      );
+    expect(new Set(tops).size).toBe(1);
+    await expect(page.getByLabel("Min amount")).toHaveCount(0);
+    await page.getByRole("button", { name: "More filters" }).click();
+    await expect(page.getByLabel("Min amount")).toBeVisible();
+    await expect(page.getByLabel("To", { exact: true })).toBeVisible();
+  });
+}
+
 test.describe("review inbox", () => {
   test("unreviewed rows carry a tick and reviewed rows do not", async ({ page }) => {
     const shadow = (sel: string) =>
@@ -113,6 +132,7 @@ test.describe("search and saved filters", () => {
   });
 
   test("a signed max amount keeps only large spending", async ({ page }) => {
+    await page.getByRole("button", { name: "More filters" }).click();
     await page.getByLabel("Max amount").fill("-100");
     await expect(row(page, "Pine Street Hardware")).toBeVisible();
     await expect(row(page, "Metro Transit")).toHaveCount(0);
