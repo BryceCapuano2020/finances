@@ -1,6 +1,6 @@
 import { monthEnd, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
-import { completeMonthsBefore, countedIn, expenseTransactions, flexOnly } from "./spend.ts";
+import { completeMonthsBefore, countedIn, expenseTransactions } from "./spend.ts";
 import { median } from "./stats.ts";
 
 const PACE_MONTHS = 6;
@@ -31,7 +31,7 @@ const atDay = (curve: number[], index: number): number =>
 
 export const spendingPace = (snapshot: Snapshot, today: IsoDate): SpendingPace => {
   const month = monthOf(today);
-  const expenses = flexOnly(snapshot, expenseTransactions(snapshot));
+  const expenses = expenseTransactions(snapshot);
   const length = daysIn(month);
   const current = [
     0,

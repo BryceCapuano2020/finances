@@ -58,6 +58,9 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 | 2026-12-12 | Later | Saved reports, people, merchant aliases, category merge, allocation buckets and a simple forecast follow the pass above. Daily net worth re-pull waits for the owner's yes. |
 | 2026-12-12 | Net worth dips | A drop that recovers within 3 days is a disconnection. The chart connects that account's values across it. |
 | 2026-12-12 | Paybacks | The pace line ends at Spent. A payback moves to the day of the expense it repays, the latest one in its category within 30 days with room left. A credit with no match comes off its own day. Big refunds stay out of both. |
+| 2026-12-12 | Hero figure | Spent counts all spending, fixed bills included. The pace line, the usual line and every compare mode use the same total. Flex left stays a flex figure. |
+| 2026-12-12 | Breakdown heading | The heading stays "Breakdown" (or "Spending breakdown"), with the month total on the right. |
+| 2026-12-12 | Negative weeks | Spent can go below zero when unmatched paybacks outweigh spending. |
 
 ## Effects on the research recommendations
 
