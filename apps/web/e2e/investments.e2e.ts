@@ -4,8 +4,8 @@ import { openDemo } from "./helpers.ts";
 const section = (page: Page) => page.locator('section[aria-label="Investment performance"]');
 
 test.describe("investments", () => {
-  test("the net worth view ends with tiles, a two-line chart and a legend", async ({ page }) => {
-    await openDemo(page, "/spending?view=networth");
+  test("Wealth shows tiles, a two-line chart and a legend", async ({ page }) => {
+    await openDemo(page, "/wealth");
     const s = section(page);
     await s.scrollIntoViewIfNeeded();
     for (const label of ["Portfolio value", "Return", "SPY return", "Net contributions"]) {
@@ -14,15 +14,6 @@ test.describe("investments", () => {
     await expect(s.locator(".hchart-line")).toHaveCount(1);
     await expect(s.locator(".hchart-reference")).toHaveCount(1);
     await expect(s.locator(".legend")).toContainText("SPY with the same contributions");
-    const last = await page
-      .locator(".dash > *")
-      .last()
-      .evaluate((el) =>
-        el.querySelector('section[aria-label="Investment performance"]')
-          ? "Investment performance"
-          : el.getAttribute("aria-label"),
-      );
-    expect(last).toBe("Investment performance");
   });
 
   test("the two lines share one x scale and the hover dot sits on the portfolio line", async ({

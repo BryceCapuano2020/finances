@@ -154,7 +154,7 @@ test.describe("calendar", () => {
 
   test("has no horizontal overflow at 375px in any view", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
-    for (const view of ["", "?view=networth", "?view=cashflow"]) {
+    for (const view of ["", "?view=cashflow"]) {
       await page.goto(`/?demo#/spending${view}`);
       await page.locator("main h1").first().waitFor();
       expect(await noOverflow(page), view).toBe(true);

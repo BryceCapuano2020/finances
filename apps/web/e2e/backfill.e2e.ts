@@ -18,7 +18,7 @@ const chartEnd = async (page: Page): Promise<string> => {
 const tileValue = (page: Page): Promise<string> =>
   settledText(page.locator(".tile").filter({ hasText: "Net worth" }).locator(".value"));
 
-for (const route of ["/spending?view=networth", "/wealth"]) {
+for (const route of ["/wealth"]) {
   test.describe(`backfill toggle on ${route}`, () => {
     test("is on by default and changes the series", async ({ page }) => {
       await openDemo(page, route);
@@ -44,7 +44,7 @@ for (const route of ["/spending?view=networth", "/wealth"]) {
 }
 
 test("the tile equals the chart end both ways", async ({ page }) => {
-  await openDemo(page, "/spending?view=networth");
+  await openDemo(page, "/wealth");
   for (const on of [true, false]) {
     await toggle(page).setChecked(on, { force: true });
     await expect(toggle(page)).toBeChecked({ checked: on });

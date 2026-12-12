@@ -29,7 +29,7 @@ const verticesOf = (page: Page) =>
     return [...d.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
   });
 
-for (const route of ["/spending?view=networth", "/wealth"]) {
+for (const route of ["/wealth"]) {
   test.describe(`net worth chart on ${route}`, () => {
     test.beforeEach(async ({ page }) => openDemo(page, route));
 

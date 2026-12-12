@@ -1,4 +1,4 @@
-export type DashboardView = "spending" | "networth" | "cashflow";
+export type DashboardView = "spending" | "cashflow";
 
 export const VIEWS: { value: DashboardView; label: string }[] = [
   { value: "spending", label: "Spending" },
@@ -6,4 +6,4 @@ export const VIEWS: { value: DashboardView; label: string }[] = [
 ];
 
 export const parseView = (param: string | null): DashboardView =>
-  param === "networth" ? "networth" : (VIEWS.find((v) => v.value === param)?.value ?? "spending");
+  VIEWS.find((v) => v.value === param)?.value ?? "spending";
