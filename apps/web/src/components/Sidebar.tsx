@@ -8,18 +8,24 @@ const RoomLink = ({
   room,
   active,
   badge,
+  badgePath,
   figures,
 }: {
   room: Room;
   active: boolean;
   badge?: number | undefined;
+  badgePath?: string | undefined;
   figures?: LiveFigures | undefined;
 }) => {
   const Icon = roomIcon(room);
   const roomHref = useRoomHref();
   const figure = figures ? figureText(room.id, figures) : null;
   return (
-    <a href={roomHref(room)} className="room-link" aria-current={active ? "page" : undefined}>
+    <a
+      href={badge && badgePath ? `#${badgePath}` : roomHref(room)}
+      className="room-link"
+      aria-current={active ? "page" : undefined}
+    >
       <span className="room-icon">
         <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
       </span>
@@ -70,6 +76,7 @@ export const Sidebar = ({
             room={ROOMS.settings}
             active={current === "settings"}
             badge={badges?.["/settings/rules"]}
+            badgePath="/settings/rules"
           />
           {sync}
         </div>

@@ -12,6 +12,16 @@ test.describe("transactions", () => {
     await expect(page.locator(".check-btn[aria-pressed='false']")).toHaveCount(before - 1);
   });
 
+  test("search finds a category name and an amount", async ({ page }) => {
+    const search = page.getByLabel("Search");
+    await search.fill("Groceries");
+    await expect(page.locator(".tx-block").first()).toBeVisible();
+    await expect(page.locator(".tx-block:not(:has-text('Corner Market'))")).toHaveCount(0);
+    const amount = (await page.locator(".tx-block .num.r").first().innerText()).replace("-", "");
+    await search.fill(`-${amount}`);
+    await expect(page.locator(".tx-block").first()).toContainText(amount);
+  });
+
   test("j, k, r and Escape work", async ({ page }) => {
     const before = await reviewCount(page);
     await page.keyboard.press("j");

@@ -234,6 +234,21 @@ describe("search", () => {
     expect(await ledger.transactions({ ...wide, text: "50%" })).toEqual([]);
   });
 
+  it("matches a category name and an amount of either sign", async () => {
+    const ledger = await setup();
+    await ledger.upsertCategories([makeCategory({ id: "cafes", name: "Coffee Shops" })]);
+    await ledger.upsertTransactions([
+      makeTransaction({ id: "t1", merchant: "A", amountCents: -1250, categoryId: "cafes" }),
+      makeTransaction({ id: "t2", merchant: "B", amountCents: 1250 }),
+      makeTransaction({ id: "t3", merchant: "C", amountCents: -1251 }),
+    ]);
+    const found = async (text: string) => ids(await ledger.transactions({ ...wide, text })).sort();
+    expect(await found("12.50")).toEqual(["t1", "t2"]);
+    expect(await found("$12.50")).toEqual(["t1", "t2"]);
+    expect(await found("-12.50")).toEqual(["t1", "t2"]);
+    expect(await found("coffee shops")).toEqual(["t1"]);
+  });
+
   it("filters by accounts, categories, tags, amounts, review state and dates", async () => {
     const ledger = await setup();
     const tag = await ledger.createTag("A");

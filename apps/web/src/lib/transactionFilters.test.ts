@@ -36,6 +36,7 @@ describe("filterTransactions", () => {
     expect(ids({ text: "64.18" })).toEqual(["Corner Market"]);
     expect(ids({ text: "$3,200" })).toEqual(["Payroll"]);
     expect(ids({ text: "6.25" })).toEqual(["Bluebird Coffee"]);
+    expect(ids({ text: "-6.25" })).toEqual(["Bluebird Coffee"]);
   });
   it("filters by account, category, tag and review", () => {
     expect(ids({ accountIds: ["a2"] })).toEqual(["Bluebird Coffee"]);

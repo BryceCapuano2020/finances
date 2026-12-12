@@ -1,5 +1,9 @@
-import type { Category, Transaction, TransactionQuery } from "@finances/core";
-import { dollarsToCents } from "./moneyInput.ts";
+import {
+  type Category,
+  searchAmountCents,
+  type Transaction,
+  type TransactionQuery,
+} from "@finances/core";
 
 const has = (list: string[] | undefined, value: string): boolean =>
   !list || list.length === 0 || list.includes(value);
@@ -37,7 +41,7 @@ export const filterTransactions = (
 ): Transaction[] => {
   const names = new Map(categories.map((c) => [c.id, c.name]));
   const text = q.text?.trim().toLowerCase() ?? "";
-  const cents = dollarsToCents(text);
+  const cents = searchAmountCents(text);
   return transactions.filter((t) => {
     const size = Math.abs(t.amountCents);
     return (
