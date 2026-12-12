@@ -1,4 +1,4 @@
-import { addDays, formatPercent, type IsoDate } from "@finances/core";
+import { addDays, daysBetween, formatPercent, type IsoDate } from "@finances/core";
 import { signed } from "./format.ts";
 import type { SeriesPoint } from "./networth.ts";
 
@@ -45,6 +45,15 @@ export const percentLabel = (ratio: number | null | undefined): string =>
 
 export const hasHistory = (points: ValuePoint[] | undefined): boolean =>
   new Set((points ?? []).filter((p) => p.valueCents !== 0).map((p) => p.date)).size >= 2;
+
+const MIN_RETURN_DAYS = 30;
+
+export const returnMeasurable = (points: ValuePoint[] | undefined): boolean => {
+  const valued = (points ?? []).filter((p) => p.valueCents > 0);
+  const first = valued[0];
+  const last = points?.[points.length - 1];
+  return !!first && !!last && daysBetween(first.date, last.date) >= MIN_RETURN_DAYS;
+};
 
 export const returnLabel = (ratio: number | null | undefined, history: boolean): string =>
   history ? percentLabel(ratio) : "-";

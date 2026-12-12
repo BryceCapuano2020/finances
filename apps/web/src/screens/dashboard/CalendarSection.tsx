@@ -12,13 +12,22 @@ import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { TransactionLink } from "../../components/TransactionLink.tsx";
 import { useData } from "../../data.tsx";
 import { longDay } from "../../lib/dates.ts";
+import { signed } from "../../lib/format.ts";
 import { rowTone } from "../../lib/tone.ts";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const WEEK = 7;
 
+const rowAmount = (cents: number): string =>
+  cents > 0 ? signed(cents, formatCents) : formatCents(-cents);
+
 const dayLabel = (d: CalendarDay): string => {
-  const spent = d.flexCents > 0 ? `, ${formatDollars(d.flexCents)} spent` : "";
+  const spent =
+    d.flexCents > 0
+      ? `, ${formatDollars(d.flexCents)} spent`
+      : d.flexCents < 0
+        ? `, ${formatDollars(-d.flexCents)} credited`
+        : "";
   const bills = d.bills.length > 0 ? `, ${d.bills.map((b) => b.name).join(", ")}` : "";
   return `${longDay(d.date)}${spent}${bills}`;
 };
@@ -103,6 +112,9 @@ export const CalendarSection = ({ month, day }: { month: IsoMonth; day?: IsoDate
                 {d.inMonth && d.flexCents > 0 ? (
                   <span className="num cal-amt">{formatDollars(d.flexCents)}</span>
                 ) : null}
+                {d.inMonth && d.flexCents < 0 ? (
+                  <span className="num cal-amt pos">{signed(-d.flexCents, formatDollars)}</span>
+                ) : null}
                 {future ? (
                   <span className="num cal-amt muted">
                     {formatDollars(d.bills.reduce((sum, b) => sum + b.amountCents, 0))}
@@ -130,8 +142,8 @@ export const CalendarSection = ({ month, day }: { month: IsoMonth; day?: IsoDate
                     <CategoryIcon name={c?.name ?? t.merchant} group={c?.group ?? ""} />
                   </span>
                   <span className="grow">{t.merchant}</span>
-                  <span className={`num ${rowTone(c)}`}>
-                    {formatCents(Math.abs(t.amountCents))}
+                  <span className={`num ${t.amountCents > 0 ? "pos" : rowTone(c)}`}>
+                    {rowAmount(t.amountCents)}
                   </span>
                 </TransactionLink>
               </li>

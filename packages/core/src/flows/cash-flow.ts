@@ -89,7 +89,8 @@ export const cashFlow = (snapshot: Snapshot, from: IsoDate, to: IsoDate): CashFl
 
   const income = all.income.filter((e) => e.cents > 0);
   const expense = all.expense.filter((e) => e.cents > 0);
-  const flowIncome = sum(income);
+  const credits = all.expense.filter((e) => e.cents < 0);
+  const flowIncome = sum(income) - sum(credits);
   const flowExpense = sum(expense);
   const flowNet = flowIncome - flowExpense;
 
@@ -107,11 +108,18 @@ export const cashFlow = (snapshot: Snapshot, from: IsoDate, to: IsoDate): CashFl
     nodes.push({ id: `inc:${e.id}`, label: e.label, col: 0, valueCents: e.cents });
     links.push({ source: `inc:${e.id}`, target: "hub", valueCents: e.cents });
   }
+  for (const e of credits) {
+    nodes.push({ id: `credit:${e.id}`, label: e.label, col: 0, valueCents: -e.cents });
+    links.push({ source: `credit:${e.id}`, target: "hub", valueCents: -e.cents });
+  }
   if (flowNet < 0) {
     nodes.push({ id: "deficit", label: "Deficit", col: 0, valueCents: -flowNet });
     links.push({ source: "deficit", target: "hub", valueCents: -flowNet });
   }
-  if (hubCents > 0) nodes.push({ id: "hub", label: "Income", col: 1, valueCents: hubCents });
+  if (hubCents > 0) {
+    const label = incomeCents > 0 ? "Income" : "Spending";
+    nodes.push({ id: "hub", label, col: 1, valueCents: hubCents });
+  }
   for (const g of groupList) {
     nodes.push({ id: `group:${g.name}`, label: g.name, col: 2, valueCents: g.cents });
     links.push({ source: "hub", target: `group:${g.name}`, valueCents: g.cents });
