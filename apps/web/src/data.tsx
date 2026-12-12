@@ -1,4 +1,5 @@
 import {
+  type Account,
   addDays,
   type Insight,
   type NetWorthPoint,
@@ -6,12 +7,21 @@ import {
   type Snapshot,
   todayIso,
 } from "@finances/core";
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { ApiError, getJson, patchJson, postJson } from "./api.ts";
 import { HISTORY_DAYS } from "./lib/constants.ts";
 import { historyStart } from "./lib/historyRange.ts";
 import { netWorthPath, readBackfill, writeBackfill } from "./lib/netWorthQuery.ts";
 import type { PlaidItem } from "./lib/plaid.ts";
+import { presentAccounts } from "./lib/presentAccounts.ts";
 import { shouldReloadPage } from "./lib/reload.ts";
 import type { SyncStatus } from "./lib/syncStatus.ts";
 import type { TxPatch } from "./lib/transactionPatch.ts";
@@ -35,6 +45,7 @@ interface Loading {
 }
 
 export interface Data extends Loaded, Loading {
+  allAccounts: Account[];
   patchTransaction(id: string, patch: TxPatch): Promise<void>;
   dismissInsight(key: string): Promise<void>;
   edit(change: (d: Loaded) => Loaded, send: () => Promise<unknown>): Promise<void>;
@@ -241,12 +252,19 @@ export const DataProvider = ({
     [demo, update],
   );
 
+  const rawSnapshot = state.status === "ready" ? state.data.snapshot : null;
+  const presented = useMemo(
+    () => (rawSnapshot ? presentAccounts(rawSnapshot) : null),
+    [rawSnapshot],
+  );
   if (state.status === "loading") return <>{loading}</>;
   if (state.status === "error") return <>{failed(state.message, reload)}</>;
   return (
     <DataContext.Provider
       value={{
         ...state.data,
+        snapshot: presented ?? state.data.snapshot,
+        allAccounts: state.data.snapshot.accounts,
         refreshing,
         patchTransaction,
         dismissInsight,

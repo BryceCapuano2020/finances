@@ -65,12 +65,12 @@ const noOverflow = async (page: Page) =>
 
 const subNav = (page: Page) => page.locator(".roomhead .segmented");
 
-const walkSubPages = async (page: Page, pages: [string, string][]) => {
+const desktopNav = (page: Page) => page.getByRole("navigation", { name: "Main" });
+
+const walkSubPages = async (page: Page, pages: [string, string][], from = subNav(page)) => {
   if (pages.length < 2) return;
   for (const [label, target] of pages) {
-    await subNav(page)
-      .getByRole("link", { name: new RegExp(`^${label}`) })
-      .click();
+    await from.getByRole("link", { name: new RegExp(`^${label}`) }).click();
     await expect.poll(() => hash(page)).toBe(target);
     await expect(page.locator("main h1").first()).toBeVisible();
     await noOverflow(page);
@@ -88,10 +88,10 @@ test.describe("sidebar at 1440px", () => {
       await expect.poll(() => hash(page)).toBe(pages[0]?.[1]);
       await expect(nav.getByRole("link", { name: new RegExp(`^${room}`) })).toHaveAttribute(
         "aria-current",
-        "page",
+        pages.length > 1 ? "true" : "page",
       );
-      await expect(subNav(page)).toHaveCount(pages.length > 1 ? 1 : 0);
-      await walkSubPages(page, pages);
+      await expect(subNav(page)).toBeHidden();
+      await walkSubPages(page, pages, nav.locator(".nav-pages"));
     });
   }
 
@@ -102,7 +102,7 @@ test.describe("sidebar at 1440px", () => {
       .getByRole("link", { name: /^Settings/ })
       .click();
     await expect.poll(() => hash(page)).toBe("#/settings/rules");
-    await walkSubPages(page, SETTINGS_PAGES);
+    await walkSubPages(page, SETTINGS_PAGES, desktopNav(page).locator(".nav-pages"));
   });
 
   test("the gear is hidden on desktop", async ({ page }) => {

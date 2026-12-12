@@ -18,6 +18,10 @@ export interface Account {
   balanceCents: Cents;
   updatedAt: IsoTimestamp;
   closedOn?: IsoDate;
+  mask?: string;
+  officialName?: string;
+  userName?: string;
+  hidden?: boolean;
 }
 
 export type CategoryKind = "income" | "expense" | "transfer";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeCategory, makeGoal, makeRule } from "../../test/builders.ts";
+import { makeAccount, makeCategory, makeGoal, makeRule } from "../../test/builders.ts";
 import { testD1 } from "../../test/d1.ts";
 import { d1Ledger } from "./ledger.ts";
 
@@ -155,5 +155,44 @@ describe("rules", () => {
     expect(await ledger.reorderRules(["manual:r1", "manual:r1"])).toBe(false);
     expect(await ledger.reorderRules(["manual:r1", "nope"])).toBe(false);
     expect(await ids(ledger)).toEqual(["manual:r1", "manual:r2"]);
+  });
+});
+
+describe("account display", () => {
+  const seed = async () => {
+    const ledger = await setup();
+    await ledger.upsertAccounts([makeAccount({ mask: "0000", officialName: "Premier" })]);
+    return ledger;
+  };
+  const account = async (ledger: Awaited<ReturnType<typeof setup>>) =>
+    (await snapshot(ledger)).accounts[0];
+
+  it("stores the owner's name and hidden flag", async () => {
+    const ledger = await seed();
+    expect(await ledger.updateAccount("a1", { userName: "Joint", hidden: true })).toMatchObject({
+      userName: "Joint",
+      hidden: true,
+    });
+    expect(await account(ledger)).toMatchObject({ userName: "Joint", hidden: true, mask: "0000" });
+    await ledger.updateAccount("a1", { userName: null, hidden: false });
+    const cleared = await account(ledger);
+    expect(cleared?.userName).toBeUndefined();
+    expect(cleared?.hidden).toBeUndefined();
+  });
+
+  it("keeps the owner's choices through a sync", async () => {
+    const ledger = await seed();
+    await ledger.updateAccount("a1", { userName: "Joint", hidden: true });
+    await ledger.upsertAccounts([makeAccount({ name: "Synced name", mask: "1111" })]);
+    expect(await account(ledger)).toMatchObject({
+      name: "Synced name",
+      mask: "1111",
+      userName: "Joint",
+      hidden: true,
+    });
+  });
+
+  it("returns null for an unknown account", async () => {
+    expect(await (await seed()).updateAccount("nope", { hidden: true })).toBeNull();
   });
 });

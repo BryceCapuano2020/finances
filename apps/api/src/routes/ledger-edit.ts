@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
 import {
   hasCriteria,
+  parseAccountPatch,
   parseCategoryPatch,
   parseGoalPatch,
   parseMonth,
@@ -37,6 +38,12 @@ export const ledgerEditRoutes = (store: () => OverridableLedger) => {
     const month = parseMonth(c.req.param("month"));
     if (!month) return badRequest("month must be YYYY-MM");
     return removed(await store().deleteBudgetLine(month, c.req.param("categoryId")), "budget line");
+  });
+
+  app.patch("/accounts/:id", async (c) => {
+    const patch = parseAccountPatch(await readBody(c));
+    if (!patch) return badRequest("body must set userName or hidden");
+    return found(await store().updateAccount(c.req.param("id"), patch), "account");
   });
 
   app.post("/categories", async (c) => {

@@ -9,6 +9,7 @@ import type {
   Variability,
 } from "@finances/core";
 import type { TransactionOverride } from "../db/ledger.ts";
+import type { AccountPatch } from "../db/ledger-edit.ts";
 import { isoDate } from "../parse.ts";
 import {
   type Fields,
@@ -63,6 +64,8 @@ const categoryFields: Fields<Omit<Category, "id">> = {
   disabled: isBoolean,
 };
 
+const MAX_ACCOUNT_NAME = 80;
+
 const goalFields: Fields<Omit<Goal, "id">> = {
   name: isName,
   targetCents: isCents,
@@ -103,6 +106,15 @@ export const parseNewGoal = (body: unknown) => {
   const fields = parseFields(body, goalFields, ["name", "targetCents"]);
   return fields && ({ currentCents: 0, monthlyPlannedCents: 0, ...fields } as Omit<Goal, "id">);
 };
+export const parseAccountPatch = (body: unknown) =>
+  nonEmpty(
+    parseFields<AccountPatch>(
+      body,
+      { userName: nullable(text(MAX_ACCOUNT_NAME)), hidden: isBoolean },
+      [],
+    ),
+  );
+
 export const parseGoalPatch = (body: unknown) => nonEmpty(parseFields(body, goalFields, []));
 
 export const parseNewRule = (body: unknown) =>

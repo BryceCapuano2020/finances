@@ -43,11 +43,12 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
         accounts.map((a) =>
           db
             .prepare(
-              `INSERT INTO accounts (id, source, external_id, name, institution, type, subtype, balance_cents, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+              `INSERT INTO accounts (id, source, external_id, name, institution, type, subtype, balance_cents, updated_at, mask, official_name)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(id) DO UPDATE SET source = excluded.source, external_id = excluded.external_id,
                  name = excluded.name, institution = excluded.institution, type = excluded.type,
-                 subtype = excluded.subtype, balance_cents = excluded.balance_cents, updated_at = excluded.updated_at`,
+                 subtype = excluded.subtype, balance_cents = excluded.balance_cents, updated_at = excluded.updated_at,
+                 mask = excluded.mask, official_name = excluded.official_name`,
             )
             .bind(
               a.id,
@@ -59,6 +60,8 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
               a.subtype,
               a.balanceCents,
               a.updatedAt,
+              a.mask ?? null,
+              a.officialName ?? null,
             ),
         ),
       );

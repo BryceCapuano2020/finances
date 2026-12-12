@@ -24,6 +24,7 @@ import { Transactions } from "./screens/Transactions.tsx";
 const noop = async () => {};
 const data: Data = {
   snapshot: demoSnapshot(),
+  allAccounts: demoSnapshot().accounts,
   insights: demoInsights(),
   syncs: demoSyncs(),
   netWorth: demoNetWorth(),

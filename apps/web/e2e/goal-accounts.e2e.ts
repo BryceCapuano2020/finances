@@ -13,7 +13,7 @@ for (const size of [
       const card = page.getByRole("region", { name: "Emergency fund" });
       await expect(card).toContainText("$16,800");
       await card.getByRole("button", { name: "Edit" }).click();
-      await page.getByRole("checkbox", { name: "Checking" }).check();
+      await page.getByRole("checkbox", { name: "Example Bank 1001" }).check();
       await expect(page.getByRole("checkbox", { name: "Monarch history" })).toHaveCount(0);
       await page.getByRole("button", { name: "Save" }).click();
       await expect(card).toContainText("$14,800");

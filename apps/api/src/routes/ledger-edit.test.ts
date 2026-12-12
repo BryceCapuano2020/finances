@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeCategory, makeGoal, makeRule } from "../../test/builders.ts";
+import { makeAccount, makeCategory, makeGoal, makeRule } from "../../test/builders.ts";
 import { testD1 } from "../../test/d1.ts";
 import { d1Ledger } from "../db/ledger.ts";
 import { ledgerRoutes } from "./ledger.ts";
@@ -210,5 +210,31 @@ describe("rules", () => {
   ])("rejects %s %s %j with 400", async (method, path, body) => {
     const { send } = await setup();
     expect((await send(method, path, body)).status).toBe(400);
+  });
+});
+
+describe("accounts", () => {
+  it("renames and hides an account", async () => {
+    const { store, send } = await setup();
+    await store.upsertAccounts([makeAccount()]);
+    const res = await send("PATCH", "/accounts/a1", { userName: "Joint", hidden: true });
+    expect(res).toMatchObject({ status: 200, body: { userName: "Joint", hidden: true } });
+  });
+
+  it.each([
+    [{}],
+    [{ hidden: "yes" }],
+    [{ userName: 5 }],
+    [{ userName: "x".repeat(200) }],
+    [{ balanceCents: 1 }],
+  ])("rejects %j with 400", async (body) => {
+    const { store, send } = await setup();
+    await store.upsertAccounts([makeAccount()]);
+    expect((await send("PATCH", "/accounts/a1", body)).status).toBe(400);
+  });
+
+  it("returns 404 for an unknown account", async () => {
+    const { send } = await setup();
+    expect((await send("PATCH", "/accounts/nope", { hidden: true })).status).toBe(404);
   });
 });

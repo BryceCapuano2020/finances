@@ -33,7 +33,7 @@ test.describe("live sidebar", () => {
       ).toBeVisible();
       await link.click();
       expect(await hash(page)).toBe(room.hash);
-      await expect(link).toHaveAttribute("aria-current", "page");
+      await expect(link).toHaveAttribute("aria-current", /^(page|true)$/);
     });
   }
 
