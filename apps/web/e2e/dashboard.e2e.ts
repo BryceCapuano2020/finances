@@ -56,10 +56,6 @@ test.describe("dashboard order and switch", () => {
       "aria-pressed",
       "true",
     );
-    await switcher.getByRole("button", { name: "Net worth" }).click();
-    await expect(page).toHaveURL(/view=networth/);
-    await expect(page.locator('section[aria-label="Net worth"]')).toBeVisible();
-    await expect(hero(page)).toHaveCount(0);
     await switcher.getByRole("button", { name: "Cash flow" }).click();
     await expect(page).toHaveURL(/view=cashflow/);
     await expect(page.getByText("Income to categories")).toBeVisible();

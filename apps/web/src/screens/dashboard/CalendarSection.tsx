@@ -6,7 +6,9 @@ import {
   formatDollars,
   type IsoDate,
   type IsoMonth,
+  otherByDay,
 } from "@finances/core";
+import { ArrowLeftRight, ChevronDown, ChevronUp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { TransactionLink } from "../../components/TransactionLink.tsx";
@@ -37,7 +39,10 @@ export const CalendarSection = ({ month, day }: { month: IsoMonth; day?: IsoDate
   const days = calendarMonth(snapshot, month, today);
   const picked = days.find((d) => d.date === day && d.inMonth)?.date;
   const initial: IsoDate = picked ?? days.find((d) => d.isToday)?.date ?? `${month}-01`;
+  const other = otherByDay(snapshot, month);
   const [selected, setSelected] = useState<IsoDate>(initial);
+  const [openDay, setOpenDay] = useState<IsoDate | null>(null);
+  const groupOpen = openDay === selected;
   const grid = useRef<HTMLDivElement>(null);
   const pending = useRef<IsoDate | null>(null);
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
@@ -74,6 +79,24 @@ export const CalendarSection = ({ month, day }: { month: IsoMonth; day?: IsoDate
   };
 
   const rows = dayTransactions(snapshot, selected);
+  const moved = other.get(selected) ?? [];
+  const txRow = (t: (typeof rows)[number]) => {
+    const c = t.categoryId ? categories.get(t.categoryId) : undefined;
+    return (
+      <li key={t.id}>
+        <TransactionLink id={t.id}>
+          <span className="mix-icon">
+            <CategoryIcon name={c?.name ?? t.merchant} group={c?.group ?? ""} />
+          </span>
+          <span className="grow">{t.merchant}</span>
+          {t.pending ? <span className="tag">Pending</span> : null}
+          <span className={`num ${t.amountCents > 0 ? "pos" : rowTone(c)}`}>
+            {rowAmount(t.amountCents)}
+          </span>
+        </TransactionLink>
+      </li>
+    );
+  };
   return (
     <>
       <section className="calendar" aria-label="Calendar">
@@ -108,6 +131,11 @@ export const CalendarSection = ({ month, day }: { month: IsoMonth; day?: IsoDate
                       </span>
                     );
                   })}
+                  {other.has(d.date) && d.inMonth ? (
+                    <span className="cal-other">
+                      <ArrowLeftRight size={14} strokeWidth={1.75} aria-hidden="true" />
+                    </span>
+                  ) : null}
                 </span>
                 {d.inMonth && d.spentCents > 0 ? (
                   <span className="num cal-amt">{formatDollars(d.spentCents)}</span>
@@ -125,33 +153,38 @@ export const CalendarSection = ({ month, day }: { month: IsoMonth; day?: IsoDate
           })}
         </div>
       </section>
-      <section className="day-list" aria-label="Selected day">
-        <div className="row-between">
-          <h2>{longDay(selected)}</h2>
-          <span className="num total">
-            {formatDollars(rows.reduce((sum, t) => sum - t.amountCents, 0))}
-          </span>
-        </div>
-        <ul>
-          {rows.map((t) => {
-            const c = t.categoryId ? categories.get(t.categoryId) : undefined;
-            return (
-              <li key={t.id}>
-                <TransactionLink id={t.id}>
-                  <span className="mix-icon">
-                    <CategoryIcon name={c?.name ?? t.merchant} group={c?.group ?? ""} />
-                  </span>
-                  <span className="grow">{t.merchant}</span>
-                  {t.pending ? <span className="tag">Pending</span> : null}
-                  <span className={`num ${t.amountCents > 0 ? "pos" : rowTone(c)}`}>
-                    {rowAmount(t.amountCents)}
-                  </span>
-                </TransactionLink>
+      {rows.length + moved.length > 0 ? (
+        <section className="day-list" aria-label="Selected day">
+          <div className="row-between">
+            <h2>{longDay(selected)}</h2>
+            <span className="num total">
+              {formatDollars(rows.reduce((sum, t) => sum - t.amountCents, 0))}
+            </span>
+          </div>
+          <ul>
+            {rows.map(txRow)}
+            {moved.length > 0 ? (
+              <li className="group">
+                <button
+                  type="button"
+                  className="more"
+                  aria-expanded={groupOpen}
+                  onClick={() => setOpenDay(groupOpen ? null : selected)}
+                >
+                  Transfers
+                  <span className="num">{moved.length}</span>
+                  {groupOpen ? (
+                    <ChevronUp size={16} strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                </button>
+                {groupOpen ? <ul>{moved.map(txRow)}</ul> : null}
               </li>
-            );
-          })}
-        </ul>
-      </section>
+            ) : null}
+          </ul>
+        </section>
+      ) : null}
     </>
   );
 };

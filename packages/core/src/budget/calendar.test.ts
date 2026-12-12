@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { stream, tx } from "../insights/testkit.ts";
 import { yearStrip } from "../period/strip.ts";
-import { billsLeftCents, calendarMonth, dayTransactions } from "./calendar.ts";
-import { ledger, spend } from "./fixtures.ts";
+import { billsLeftCents, calendarMonth, dayTransactions, otherByDay } from "./calendar.ts";
+import { income, ledger, spend } from "./fixtures.ts";
 
 const rentStream = stream({
   id: "s-rent",
@@ -172,5 +172,33 @@ describe("dayTransactions", () => {
 
   it("is empty for an empty snapshot", () => {
     expect(dayTransactions(ledger({}), "2026-12-05")).toEqual([]);
+  });
+});
+
+describe("otherByDay", () => {
+  const transfer = (id: string, date: string, cents: number, merchant: string) =>
+    tx({ id, date, amountCents: cents, categoryId: "moves", merchant });
+
+  it("groups transfers and deposits by day and leaves spending out", () => {
+    const transactions = [
+      spend("cafe", "2026-12-07", 3000),
+      transfer("out", "2026-12-07", -100000, "Transfer to Savings"),
+      transfer("in", "2026-12-07", 100000, "Transfer from Checking"),
+      income("pay", "2026-12-12", 250000),
+      transfer("old", "2026-11-30", -5000, "Transfer to Savings"),
+    ];
+    const other = otherByDay(ledger({ transactions }), "2026-12");
+    expect([...other.keys()]).toEqual(["2026-12-07", "2026-12-12"]);
+    expect(other.get("2026-12-07")?.map((t) => t.id)).toEqual(["out", "in"]);
+    expect(other.get("2026-12-12")?.map((t) => t.id)).toEqual(["pay"]);
+  });
+
+  it("keeps calendar spending totals unchanged", () => {
+    const transactions = [
+      spend("cafe", "2026-12-07", 3000),
+      transfer("out", "2026-12-07", -100000, "Transfer to Savings"),
+    ];
+    const days = calendarMonth(ledger({ transactions }), "2026-12", "2026-12-10");
+    expect(day(days, "2026-12-07")?.spentCents).toBe(3000);
   });
 });

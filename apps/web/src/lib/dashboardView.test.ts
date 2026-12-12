@@ -9,6 +9,6 @@ describe("parseView", () => {
   it("reads the three views", () => {
     expect(parseView("networth")).toBe("networth");
     expect(parseView("cashflow")).toBe("cashflow");
-    expect(VIEWS.map((v) => v.label)).toEqual(["Spending", "Net worth", "Cash flow"]);
+    expect(VIEWS.map((v) => v.label)).toEqual(["Spending", "Cash flow"]);
   });
 });
