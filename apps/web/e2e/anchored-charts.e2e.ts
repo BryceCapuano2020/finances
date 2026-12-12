@@ -46,5 +46,16 @@ for (const width of [1440, 375]) {
       await expect(tags.first()).toContainText("$");
       await expect(page.locator('[aria-label="Net worth"] .hchart-fill')).toHaveCount(1);
     });
+
+    test("charts start at $0 and each end tag shows its own series", async ({ page }) => {
+      await openDemo(page, "/wealth");
+      const nw = page.locator('[aria-label="Net worth"] .hchart');
+      await expect(nw.locator(".hchart-text").filter({ hasText: /^\$0$/ })).toHaveCount(1);
+      const inv = page.locator('[aria-label="Investment performance"] .hchart');
+      await expect(inv.locator(".hchart-text").filter({ hasText: /^\$0$/ })).toHaveCount(1);
+      const values = await inv.locator(".hchart-end-value").allTextContents();
+      expect(values).toHaveLength(2);
+      expect(new Set(values).size).toBe(2);
+    });
   });
 }

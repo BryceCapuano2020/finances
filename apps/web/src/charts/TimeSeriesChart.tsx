@@ -22,7 +22,6 @@ export const TimeSeriesChart = ({
   name = "Portfolio",
   referenceLabel = "Usual",
   referenceDashed = true,
-  zeroBased = false,
 }: {
   series: SeriesPoint[];
   reference?: SeriesPoint[];
@@ -30,7 +29,6 @@ export const TimeSeriesChart = ({
   name?: string;
   referenceLabel?: string;
   referenceDashed?: boolean;
-  zeroBased?: boolean;
 }) => {
   const [hover, setHover] = useState<number | null>(null);
   const [wrap, W] = useWidth();
@@ -42,7 +40,7 @@ export const TimeSeriesChart = ({
   const scale = makeScale(
     [...series, ...reference].sort((a, b) => a.date.localeCompare(b.date)),
     PLOT,
-    { zero: zeroBased },
+    { zero: true },
   );
   const referenceAt = (date: string) => reference.findLast((p) => p.date === date);
   const dateText = (date: string) =>
