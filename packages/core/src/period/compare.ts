@@ -1,4 +1,4 @@
-import type { PaceComparison } from "../budget/compare-pace.ts";
+import { coversFrom, curveOf, finish, type PaceComparison, padTo } from "../budget/compare-pace.ts";
 import { median } from "../budget/stats.ts";
 import { monthEnd } from "../dates.ts";
 import type { Cents, IsoDate, Snapshot } from "../domain.ts";

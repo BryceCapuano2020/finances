@@ -1,3 +1,4 @@
+import type { Shade } from "../budget/calendar.ts";
 import { budgetFor } from "../budget/for-month.ts";
 import { heroFigures } from "../budget/hero.ts";
 import { countedIn, expenseTransactions, spentCents } from "../budget/spend.ts";
@@ -5,7 +6,7 @@ import { addMonths, monthEnd, monthOf } from "../dates.ts";
 import type { Cents, IsoDate, Snapshot } from "../domain.ts";
 import { netWorthSeries } from "../networth/index.ts";
 import { reviewQueue } from "../review/queue.ts";
-import { type Shade, trailingDays } from "./strip.ts";
+import { trailingDays } from "./strip.ts";
 
 export interface RoomFigures {
   spending: { spentCents: Cents; heat: Shade[] };

@@ -1,3 +1,4 @@
+import { spendLookup } from "../budget/compare-pace.ts";
 import { addDays, addMonths, monthOf } from "../dates.ts";
 import type { Cents, IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import type { Period } from "./period.ts";
