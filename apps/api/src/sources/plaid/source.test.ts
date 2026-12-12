@@ -9,6 +9,7 @@ import {
 } from "../../../test/plaid/fake.ts";
 import { transactionPages } from "../../../test/plaid/fixtures.ts";
 import { d1Ledger } from "../../db/ledger.ts";
+import { investmentFlows } from "./flows.ts";
 import { plaidItems } from "./items.ts";
 import { tryLock } from "./locks.ts";
 import { plaidSource } from "./source.ts";
@@ -47,6 +48,8 @@ it("syncs accounts, pages transactions, removes and saves the cursor", async () 
       holdings: 2,
       recurringSkipped: 0,
       holdingsSkipped: 0,
+      flows: 2,
+      flowsSkipped: 0,
     },
   });
   expect((await ledger.accounts()).map((a) => a.id)).toHaveLength(6);
@@ -208,4 +211,23 @@ it("keeps user review on a confident modification but not on low confidence", as
     { id: "plaid:tx1", reviewed: 1 },
     { id: "plaid:tx3", reviewed: 0 },
   ]);
+});
+
+it("stores investment cash flows and skips the product quietly when it fails", async () => {
+  const { db, fake, ledger, source } = await setup();
+  await source.sync(ledger, "2030-10-01");
+  expect(await investmentFlows(db, "2030-10-01", "2030-11-30")).toEqual([
+    { accountId: "plaid:acc_brk", date: "2030-10-05", amountCents: 50000 },
+    { accountId: "plaid:acc_brk", date: "2030-11-01", amountCents: -12050 },
+  ]);
+  const request = fake.seen.find((s) => s.path === "/investments/transactions/get");
+  expect(request?.body).toMatchObject({
+    start_date: "2028-11-10",
+    end_date: "2030-11-10",
+    options: { account_ids: ["acc_brk"], count: 500, offset: 0 },
+  });
+  const failing = await setup({ "/investments/transactions/get": plaidError("PRODUCT_NOT_READY") });
+  const result = await failing.source.sync(failing.ledger, "2030-10-01");
+  expect(result).toMatchObject({ ok: true, counts: { flows: 0, flowsSkipped: 1 } });
+  expect(result.error).toContain("flows skipped: PRODUCT_NOT_READY");
 });

@@ -9,6 +9,7 @@ import {
 import type { Env } from "../../env.ts";
 import { runSync } from "../../sync.ts";
 import { ledgerFor, type PlaidApi, type PlaidDeps, PlaidError, plaidConfig } from "./client.ts";
+import { syncFlows } from "./flows.ts";
 import { type PlaidItem, type PlaidItems, plaidItems } from "./items.ts";
 import { tryLock, unlock } from "./locks.ts";
 import {
@@ -120,11 +121,12 @@ export const syncPlaid = async (
   writer: LedgerWriter,
   now: Date,
 ) => {
-  const counts = { accounts: 0, transactions: 0, removed: 0, recurring: 0, holdings: 0 };
+  const counts = { accounts: 0, transactions: 0, removed: 0, recurring: 0, holdings: 0, flows: 0 };
   const streams: RecurringStream[] = [];
   const failures: string[] = [];
   const recurringSkipped: string[] = [];
   const holdingsSkipped: string[] = [];
+  const flowsSkipped: string[] = [];
   const stamp = now.toISOString();
 
   for (const item of await items.withTokens()) {
@@ -172,6 +174,19 @@ export const syncPlaid = async (
           counts.holdings += holdings.length;
         }
       }
+      if (investments.length > 0) {
+        const flows = await optional(
+          syncFlows(
+            api,
+            db,
+            item.accessToken,
+            investments.map((a) => a.externalId),
+            todayIso(now),
+          ),
+          flowsSkipped,
+        );
+        counts.flows += flows ?? 0;
+      }
       counts.accounts += mapped.length;
       await items.setError(item.itemId, null, stamp);
     } catch (e) {
@@ -189,6 +204,7 @@ export const syncPlaid = async (
     ...failures,
     ...recurringSkipped.map((code) => `recurring skipped: ${code}`),
     ...holdingsSkipped.map((code) => `holdings skipped: ${code}`),
+    ...flowsSkipped.map((code) => `flows skipped: ${code}`),
   ];
   return {
     source: "plaid" as const,
@@ -197,6 +213,7 @@ export const syncPlaid = async (
       ...counts,
       recurringSkipped: recurringSkipped.length,
       holdingsSkipped: holdingsSkipped.length,
+      flowsSkipped: flowsSkipped.length,
     },
     ...(notes.length > 0 && { error: notes.join("; ") }),
   };

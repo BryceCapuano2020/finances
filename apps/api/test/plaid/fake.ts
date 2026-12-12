@@ -3,6 +3,7 @@ import type { Env } from "../../src/env.ts";
 import {
   accountsResponse,
   holdingsResponse,
+  investmentTransactionsResponse,
   recurringResponse,
   transactionPages,
 } from "./fixtures.ts";
@@ -35,6 +36,7 @@ export const fakePlaid = (overrides: Record<string, Handler> = {}) => {
       body.cursor === "cursor-1" ? transactionPages[1] : transactionPages[0],
     "/transactions/recurring/get": recurringResponse,
     "/investments/holdings/get": holdingsResponse,
+    "/investments/transactions/get": investmentTransactionsResponse,
     ...overrides,
   };
   const fetchFn: typeof fetch = async (input, init) => {
