@@ -14,7 +14,7 @@ export const toDatedBalance = (r: BalanceRow): DatedBalance => ({
 
 export const balancesSql = `
   SELECT account_id, date, balance_cents FROM account_balances
-  WHERE date <= ? ORDER BY date, account_id`;
+  ORDER BY date, account_id`;
 
 export const backfillTransactionsSql = (transactionSelect: string) => `${transactionSelect}
   JOIN accounts a ON a.id = t.account_id AND a.type IN ('cash', 'credit')

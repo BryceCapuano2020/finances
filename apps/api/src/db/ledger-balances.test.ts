@@ -29,8 +29,8 @@ describe("netWorth", () => {
   const seed = async () => {
     const { ledger } = await setup();
     await ledger.upsertAccounts([
-      makeAccount({ id: "a1", externalId: "e1", source: "plaid" }),
-      makeAccount({ id: "a2", externalId: "e2", source: "plaid" }),
+      makeAccount({ id: "a1", externalId: "e1", source: "plaid", balanceCents: 1_000 }),
+      makeAccount({ id: "a2", externalId: "e2", source: "plaid", balanceCents: 0 }),
     ]);
     await ledger.upsertTransactions([
       makeTransaction({ id: "t1", date: "2026-01-05", amountCents: -300 }),
@@ -56,6 +56,29 @@ describe("netWorth", () => {
       point("2026-01-10", 1_000),
       point("2026-01-12", 1_000),
     ]);
+  });
+
+  it("ends at the current net worth from live balances", async () => {
+    const ledger = await seed();
+    await ledger.upsertAccounts([
+      makeAccount({ id: "a1", externalId: "e1", source: "plaid", balanceCents: 1_250 }),
+      makeAccount({ id: "a2", externalId: "e2", source: "plaid", balanceCents: -200 }),
+    ]);
+    const series = await ledger.netWorth("2026-01-01", "2026-01-12");
+    const last = series.at(-1);
+    const current = (await ledger.accounts()).reduce((sum, a) => sum + a.balanceCents, 0);
+    expect((last?.assetsCents ?? 0) + (last?.liabilitiesCents ?? 0)).toBe(current);
+    expect(last).toEqual(point("2026-01-12", 1_250, -200));
+  });
+
+  it("keeps recorded history when the range ends before the latest balance", async () => {
+    const ledger = await seed();
+    await ledger.upsertAccounts([
+      makeAccount({ id: "a1", externalId: "e1", source: "plaid", balanceCents: 9_999 }),
+    ]);
+    await ledger.recordBalances([balance("a1", "2026-01-20", 2_000)]);
+    const series = await ledger.netWorth("2026-01-01", "2026-01-12");
+    expect(series.at(-1)).toEqual(point("2026-01-12", 1_000));
   });
 
   it("ignores net_worth_history", async () => {

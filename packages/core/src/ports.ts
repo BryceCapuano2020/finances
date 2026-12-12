@@ -43,6 +43,7 @@ export interface LedgerWriter {
 export interface LedgerReader {
   snapshot(from: IsoDate, to: IsoDate): Promise<Snapshot>;
   netWorth(from: IsoDate, to: IsoDate): Promise<NetWorthPoint[]>;
+  recurringMarks(): Promise<{ confirmed: string[]; rejected: string[] }>;
   transactions(query: {
     from: IsoDate;
     to: IsoDate;

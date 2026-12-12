@@ -224,3 +224,41 @@ describe("netWorthSeries backfill", () => {
     ]);
   });
 });
+
+describe("netWorthSeries live end point", () => {
+  const input = {
+    accounts: [
+      account({ id: "a", balanceCents: 2500 }),
+      account({ id: "c", type: "credit", balanceCents: -400 }),
+      account({ id: "old", balanceCents: 9999, closedOn: "2026-01-08" }),
+    ],
+    balances: [bal("a", "2026-01-05", 1000), bal("c", "2026-01-05", -300)],
+    transactions: [],
+  };
+
+  it("ends at the live balances of open accounts when the range reaches the latest balance", () => {
+    const series = netWorthSeries(input, "2026-01-01", "2026-01-15", { ...raw, liveEnd: true });
+    expect(series.at(-1)).toEqual(point("2026-01-15", 2500, -400));
+    const last = series.at(-1);
+    expect((last?.assetsCents ?? 0) + (last?.liabilitiesCents ?? 0)).toBe(2100);
+    expect(series.slice(0, -1)).toEqual([point("2026-01-05", 1000, -300)]);
+  });
+
+  it("leaves history alone when the range ends before the latest balance", () => {
+    const early = netWorthSeries(input, "2026-01-01", "2026-01-04", { ...raw, liveEnd: true });
+    expect(early).toEqual([]);
+    const mid = netWorthSeries(
+      { ...input, balances: [...input.balances, bal("a", "2026-01-12", 1200)] },
+      "2026-01-01",
+      "2026-01-10",
+      { ...raw, liveEnd: true },
+    );
+    expect(mid.at(-1)).toEqual(point("2026-01-10", 1000, -300));
+  });
+
+  it("keeps raw history when liveEnd is off", () => {
+    expect(netWorthSeries(input, "2026-01-01", "2026-01-15", raw).at(-1)).toEqual(
+      point("2026-01-15", 1000, -300),
+    );
+  });
+});

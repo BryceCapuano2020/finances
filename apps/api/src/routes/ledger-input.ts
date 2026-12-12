@@ -120,7 +120,12 @@ export const parseOverride = (body: unknown) =>
   nonEmpty(
     parseFields<TransactionOverride>(
       body,
-      { categoryId: nullable(isString), notes: text(MAX_NOTES), reviewed: isBoolean },
+      {
+        categoryId: nullable(isString),
+        notes: text(MAX_NOTES),
+        reviewed: isBoolean,
+        countAsSpending: isBoolean,
+      },
       [],
     ),
   );

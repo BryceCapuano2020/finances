@@ -13,6 +13,7 @@ export const transactionSelect = `
     t.provider_category, t.category_confidence, t.logo_url, t.counterparty,
     (SELECT json_group_array(tag_id) FROM
       (SELECT tag_id FROM transaction_tags WHERE transaction_id = t.id ORDER BY tag_id)) AS tag_ids_json,
+    o.count_as_spending AS count_as_spending,
     ${notesExpr} AS notes,
     t.pending,
     ${reviewedExpr} AS reviewed

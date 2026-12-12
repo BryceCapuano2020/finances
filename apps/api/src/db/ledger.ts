@@ -22,5 +22,5 @@ export const d1Ledger = (
   ...ledgerReads(db),
   ...ledgerWrites(db, now),
   ...ledgerEdits(db, newId),
-  ...ledgerDailyEdits(db, newId),
+  ...ledgerDailyEdits(db, newId, now),
 });

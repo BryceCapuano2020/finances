@@ -16,6 +16,7 @@ import {
 } from "@finances/core";
 import { investmentFlows } from "../sources/plaid/flows.ts";
 import { prices } from "../sources/tiingo/index.ts";
+import type { RecurringDecision } from "./ledger-edit-daily.ts";
 import { backfillTransactionsSql, balancesSql, toDatedBalance } from "./ledger-networth.ts";
 import {
   type AccountRow,
@@ -57,9 +58,11 @@ export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
     rules(): Promise<Rule[]>;
     transactions(query: ListQuery): Promise<Transaction[]>;
     netWorth(from: IsoDate, to: IsoDate, opts?: { backfill?: boolean }): Promise<NetWorthPoint[]>;
-    accountBalances(to: IsoDate): Promise<DatedBalance[]>;
+    accountBalances(): Promise<DatedBalance[]>;
     investmentFlows(from: IsoDate, to: IsoDate): Promise<InvestmentFlow[]>;
     prices(symbol: string, from: IsoDate, to: IsoDate): Promise<PricePoint[]>;
+    recurringDecisions(): Promise<RecurringDecision[]>;
+    recurringMarks(): Promise<{ confirmed: string[]; rejected: string[] }>;
     tags(): Promise<Tag[]>;
     savedFilters(): Promise<SavedFilter[]>;
     budgetSettings(): Promise<BudgetSettings>;
@@ -80,6 +83,16 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
 
   const readBudgetSettings = async () =>
     toBudgetSettings(await db.prepare("SELECT * FROM budget_settings").first<BudgetSettingsRow>());
+
+  const recurringDecisions = () =>
+    all(
+      (r: { stream_key: string; decision: RecurringDecision["decision"]; decided_at: string }) => ({
+        streamKey: r.stream_key,
+        decision: r.decision,
+        decidedAt: r.decided_at,
+      }),
+      "SELECT * FROM recurring_decisions ORDER BY stream_key",
+    );
 
   const tags = () => all(toTag, "SELECT * FROM tags ORDER BY name, id");
 
@@ -105,9 +118,16 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
       return row ?? null;
     },
 
-    accountBalances: (to) => all(toDatedBalance, balancesSql, to),
+    accountBalances: () => all(toDatedBalance, balancesSql),
     investmentFlows: (from, to) => investmentFlows(db, from, to),
     prices: (symbol, from, to) => prices(db, symbol, from, to),
+    recurringDecisions,
+    async recurringMarks() {
+      const decisions = await recurringDecisions();
+      const keys = (decision: RecurringDecision["decision"]) =>
+        decisions.filter((d) => d.decision === decision).map((d) => d.streamKey);
+      return { confirmed: keys("confirmed"), rejected: keys("rejected") };
+    },
     tags,
     savedFilters: () => all(toSavedFilter, "SELECT * FROM saved_filters ORDER BY name, id"),
     budgetSettings: readBudgetSettings,
@@ -119,11 +139,12 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
     async netWorth(from, to, { backfill = false } = {}) {
       const [accountRows, balances, transactions] = await Promise.all([
         accounts(),
-        all(toDatedBalance, balancesSql, to),
+        all(toDatedBalance, balancesSql),
         all(toTransaction, backfillTransactionsSql(transactionSelect), from),
       ]);
       return netWorthSeries({ accounts: accountRows, balances, transactions }, from, to, {
         backfill,
+        liveEnd: true,
       });
     },
 

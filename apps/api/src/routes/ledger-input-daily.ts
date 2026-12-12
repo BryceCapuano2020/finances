@@ -9,6 +9,7 @@ import {
   isString,
   listOf,
   nonEmpty,
+  oneOf,
   parseFields,
   partial,
   shaped,
@@ -99,3 +100,12 @@ export const parseSearchParams = (params: URLSearchParams): TransactionQuery | n
   if (!query || Boolean(query.from) !== Boolean(query.to)) return null;
   return query.from && query.to && query.from > query.to ? null : query;
 };
+
+export const parseStreamKey = (key: string) => (isName(key) ? key : null);
+
+export const parseDecision = (body: unknown) =>
+  parseFields<{ decision: "confirmed" | "rejected" }>(
+    body,
+    { decision: oneOf("confirmed", "rejected") },
+    ["decision"],
+  )?.decision ?? null;

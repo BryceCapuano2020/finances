@@ -3,7 +3,9 @@ import {
   benchmarkReturn,
   contributionsSummary,
   netWorthSeries,
+  portfolioValue,
   timeWeightedReturn,
+  withPortfolioValue,
 } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
@@ -27,16 +29,31 @@ export const ledgerInvestmentRoutes = (store: () => OverridableLedger) => {
       (a) => a.type === "investment" && !a.closedOn,
     );
     const open = new Set(accounts.map((a) => a.id));
-    const balances = (await ledger.accountBalances(to)).filter((b) => open.has(b.accountId));
+    const balances = (await ledger.accountBalances()).filter((b) => open.has(b.accountId));
     const flows = (await ledger.investmentFlows(from, to)).filter((f) => open.has(f.accountId));
     const contributions = contributionsSummary(flows, from, to);
-    const series = netWorthSeries({ accounts, balances, transactions: [] }, from, to, {
+    const portfolioValueCents = portfolioValue(accounts);
+    const history = netWorthSeries({ accounts, balances, transactions: [] }, from, to, {
       backfill: false,
     }).map((p) => ({ date: p.date, valueCents: p.assetsCents + p.liabilitiesCents }));
+    const reachesLatest = balances.every((b) => b.date <= to);
+    const series =
+      history.length > 0 && reachesLatest
+        ? withPortfolioValue(history, to, portfolioValueCents)
+        : history;
 
     if (balances.length === 0) {
       const availability = { balances: false, flows: flows.length > 0, prices: false };
-      return c.json({ from, to, series, twr: null, benchmark: null, contributions, availability });
+      return c.json({
+        from,
+        to,
+        series,
+        portfolioValueCents,
+        twr: null,
+        benchmark: null,
+        contributions,
+        availability,
+      });
     }
 
     const prices = await ledger.prices(BENCHMARK, addDays(from, -PRICE_LOOKBACK_DAYS), to);
@@ -49,6 +66,7 @@ export const ledgerInvestmentRoutes = (store: () => OverridableLedger) => {
       from,
       to,
       series,
+      portfolioValueCents,
       twr: timeWeightedReturn(balances, flows, from, to),
       benchmark,
       contributions,
