@@ -112,6 +112,13 @@ test.describe("search and saved filters", () => {
     await expect(row(page, "Corner Market")).toHaveCount(0);
   });
 
+  test("a signed max amount keeps only large spending", async ({ page }) => {
+    await page.getByLabel("Max amount").fill("-100");
+    await expect(row(page, "Pine Street Hardware")).toBeVisible();
+    await expect(row(page, "Metro Transit")).toHaveCount(0);
+    await expect(row(page, "Northwind Payroll")).toHaveCount(0);
+  });
+
   test("the seeded saved filter applies amount and review filters", async ({ page }) => {
     await page.getByRole("button", { name: "Big charges" }).click();
     const rows = page.locator(".tx-block");

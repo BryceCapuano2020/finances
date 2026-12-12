@@ -1,11 +1,46 @@
 import type { Account, Category, SavedFilter, Tag, TransactionQuery } from "@finances/core";
-import { useState } from "react";
-import { centsToInput, dollarsToCents } from "../../lib/moneyInput.ts";
+import { useEffect, useState } from "react";
+import { centsToInput, signedDollarsToCents } from "../../lib/moneyInput.ts";
 import { isEmptyQuery } from "../../lib/transactionFilters.ts";
 
 const withoutKey = (q: TransactionQuery, key: keyof TransactionQuery): TransactionQuery => {
   const { [key]: _removed, ...rest } = q;
   return rest;
+};
+
+const AmountInput = ({
+  label,
+  cents,
+  onChange,
+}: {
+  label: string;
+  cents: number | undefined;
+  onChange: (cents: number | null) => void;
+}) => {
+  const [text, setText] = useState(cents === undefined ? "" : centsToInput(cents));
+  useEffect(() => {
+    setText((current) =>
+      signedDollarsToCents(current) === (cents ?? null)
+        ? current
+        : cents === undefined
+          ? ""
+          : centsToInput(cents),
+    );
+  }, [cents]);
+  return (
+    <label className="field narrow">
+      {label}
+      <input
+        inputMode="decimal"
+        placeholder="-50"
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          onChange(signedDollarsToCents(e.target.value));
+        }}
+      />
+    </label>
+  );
 };
 
 const Select = ({
@@ -53,10 +88,8 @@ export const Filters = ({
   const [name, setName] = useState("");
   const setList = (key: "accountIds" | "categoryIds" | "tagIds", id: string) =>
     onChange(id ? { ...query, [key]: [id] } : withoutKey(query, key));
-  const setCents = (key: "minCents" | "maxCents", text: string) => {
-    const cents = dollarsToCents(text);
+  const setCents = (key: "minCents" | "maxCents", cents: number | null) =>
     onChange(cents === null ? withoutKey(query, key) : { ...query, [key]: cents });
-  };
   const setDate = (key: "from" | "to", value: string) =>
     onChange(value ? { ...query, [key]: value } : withoutKey(query, key));
 
@@ -94,22 +127,16 @@ export const Filters = ({
           options={tags}
           onChange={(id) => setList("tagIds", id)}
         />
-        <label className="field narrow">
-          Min
-          <input
-            inputMode="decimal"
-            value={query.minCents === undefined ? "" : centsToInput(query.minCents)}
-            onChange={(e) => setCents("minCents", e.target.value)}
-          />
-        </label>
-        <label className="field narrow">
-          Max
-          <input
-            inputMode="decimal"
-            value={query.maxCents === undefined ? "" : centsToInput(query.maxCents)}
-            onChange={(e) => setCents("maxCents", e.target.value)}
-          />
-        </label>
+        <AmountInput
+          label="Min amount"
+          cents={query.minCents}
+          onChange={(c) => setCents("minCents", c)}
+        />
+        <AmountInput
+          label="Max amount"
+          cents={query.maxCents}
+          onChange={(c) => setCents("maxCents", c)}
+        />
         <label className="field">
           From
           <input

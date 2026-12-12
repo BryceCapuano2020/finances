@@ -343,7 +343,7 @@ export const demoSavedFilters = (): SavedFilter[] => [
   {
     id: "sf1",
     name: "Big charges",
-    query: { minCents: 10_000, reviewed: false },
+    query: { maxCents: -10_000, reviewed: false },
   },
 ];
 export const demoInsights = (): Insight[] => insights;

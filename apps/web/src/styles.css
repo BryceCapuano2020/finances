@@ -956,7 +956,7 @@ main > * {
   gap: var(--s3);
 }
 .field.narrow {
-  width: 88px;
+  width: 112px;
 }
 .chips {
   display: flex;

@@ -19,9 +19,9 @@ export const queryParams = (q: TransactionQuery): URLSearchParams => {
   const p = new URLSearchParams();
   const text = q.text?.trim();
   if (text) p.set("text", text);
-  if (q.accountIds?.length) p.set("accountIds", q.accountIds.join(","));
-  if (q.categoryIds?.length) p.set("categoryIds", q.categoryIds.join(","));
-  if (q.tagIds?.length) p.set("tagIds", q.tagIds.join(","));
+  for (const id of q.accountIds ?? []) p.append("accountId", id);
+  for (const id of q.categoryIds ?? []) p.append("categoryId", id);
+  for (const id of q.tagIds ?? []) p.append("tagId", id);
   if (q.minCents !== undefined) p.set("minCents", String(q.minCents));
   if (q.maxCents !== undefined) p.set("maxCents", String(q.maxCents));
   if (q.from) p.set("from", q.from);
@@ -45,8 +45,8 @@ export const filterTransactions = (
       has(q.accountIds, t.accountId) &&
       has(q.categoryIds, t.categoryId ?? "") &&
       (!q.tagIds?.length || q.tagIds.some((id) => t.tagIds?.includes(id))) &&
-      (q.minCents === undefined || size >= q.minCents) &&
-      (q.maxCents === undefined || size <= q.maxCents) &&
+      (q.minCents === undefined || t.amountCents >= q.minCents) &&
+      (q.maxCents === undefined || t.amountCents <= q.maxCents) &&
       (!q.from || t.date >= q.from) &&
       (!q.to || t.date <= q.to) &&
       (!text ||
