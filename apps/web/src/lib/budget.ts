@@ -75,25 +75,3 @@ export const budgetSections = (
     };
   }).filter((s) => s.rows.length > 0);
 };
-
-export const flexLeft = (
-  month: IsoMonth,
-  categories: Category[],
-  budget: BudgetLine[],
-  transactions: Transaction[],
-) => {
-  const flex = budgetSections(month, categories, budget, transactions).find(
-    (s) => s.key === "flexible",
-  );
-  const plannedCents = flex?.plannedCents ?? 0;
-  const spentCents = flex?.spentCents ?? 0;
-  const pct = plannedCents > 0 ? spentCents / plannedCents : 0;
-  return {
-    leftCents: plannedCents - spentCents,
-    plannedCents,
-    spentCents,
-    pct,
-    tone: toneFor(pct),
-    rows: flex?.rows ?? [],
-  };
-};
