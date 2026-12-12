@@ -2,23 +2,35 @@ import { Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { ROOMS, type Room, roomOf } from "../lib/hashRoute.ts";
 import { roomHref, roomIcon, SIDEBAR_ROOMS } from "./nav.ts";
+import { FigureVisual, figureText, type LiveFigures } from "./RoomFigure.tsx";
 
 const RoomLink = ({
   room,
   active,
   badge,
+  figures,
 }: {
   room: Room;
   active: boolean;
   badge?: number | undefined;
+  figures?: LiveFigures | undefined;
 }) => {
   const Icon = roomIcon(room);
+  const figure = figures ? figureText(room.id, figures) : null;
   return (
     <a href={roomHref(room)} className="room-link" aria-current={active ? "page" : undefined}>
       <span className="room-icon">
         <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
       </span>
-      <span>{room.label}</span>
+      {figures && figure ? (
+        <span className="room-body">
+          <span className="room-label">{room.label}</span>
+          <span className="room-figure">{figure}</span>
+          <FigureVisual id={room.id} figures={figures} />
+        </span>
+      ) : (
+        <span>{room.label}</span>
+      )}
       {badge ? <span className="badge">{badge}</span> : null}
     </a>
   );
@@ -27,12 +39,14 @@ const RoomLink = ({
 export const Sidebar = ({
   route,
   badges,
+  figures,
   demo,
   sync,
   onSearch,
 }: {
   route: string;
   badges?: Record<string, number>;
+  figures?: LiveFigures;
   demo: boolean;
   sync?: ReactNode;
   onSearch: () => void;
@@ -46,12 +60,7 @@ export const Sidebar = ({
         <kbd>⌘K</kbd>
       </button>
       {SIDEBAR_ROOMS.map((room) => (
-        <RoomLink
-          key={room.id}
-          room={room}
-          active={current === room.id}
-          badge={badges?.[room.pages[0]?.path ?? ""]}
-        />
+        <RoomLink key={room.id} room={room} active={current === room.id} figures={figures} />
       ))}
       <div className="nav-foot">
         {demo ? <span className="chip accent">Demo</span> : null}

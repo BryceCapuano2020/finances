@@ -1,4 +1,4 @@
-import { chores } from "@finances/core";
+import { chores, roomFigures } from "@finances/core";
 import { type ReactNode, useCallback, useState } from "react";
 import { CommandPalette } from "./components/CommandPalette.tsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
@@ -12,9 +12,10 @@ import { SyncPill } from "./components/SyncPill.tsx";
 import { TabBar } from "./components/TabBar.tsx";
 import { ToastProvider } from "./components/Toast.tsx";
 import { DataProvider, useData } from "./data.tsx";
-import { reviewCount } from "./lib/groupByDay.ts";
 import { pageTitle } from "./lib/hashRoute.ts";
 import { navBadges } from "./lib/navBadges.ts";
+import { netWorthSeries } from "./lib/networth.ts";
+import { monthEndLine } from "./lib/wealthLine.ts";
 import { useLocation, useRoute, useRouteEffects } from "./router.ts";
 import { Accounts } from "./screens/Accounts.tsx";
 import { Budget } from "./screens/Budget.tsx";
@@ -74,14 +75,17 @@ const Frame = ({
 
 const Shell = () => {
   const route = useRoute();
-  const { snapshot, demo, refreshing } = useData();
+  const { snapshot, demo, refreshing, today, netWorth } = useData();
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
   const openPalette = useCallback(() => setPalette(true), []);
   const openHelp = useCallback(() => setHelp((v) => !v), []);
   useRouteEffects(pageTitle(route));
   const Screen = SCREENS[route] ?? Dashboard;
-  const badges = navBadges(reviewCount(snapshot.transactions), chores(snapshot));
+  const core = roomFigures(snapshot, today);
+  const line = monthEndLine(netWorthSeries(netWorth, snapshot.accounts, today), today);
+  const figures = { ...core, wealth: { ...core.wealth, line } };
+  const badges = navBadges(chores(snapshot));
   return (
     <>
       <Frame
@@ -92,11 +96,12 @@ const Shell = () => {
             <Sidebar
               route={route}
               badges={badges}
+              figures={figures}
               demo={demo}
               sync={<SyncPill />}
               onSearch={openPalette}
             />
-            <TabBar route={route} />
+            <TabBar route={route} figures={figures} />
           </>
         }
         top={<RoomHeader route={route} badges={badges} />}

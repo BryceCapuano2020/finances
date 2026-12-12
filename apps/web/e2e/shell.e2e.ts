@@ -4,7 +4,7 @@ import { openDemo } from "./helpers.ts";
 const hash = (page: Page) => page.evaluate(() => window.location.hash);
 
 test.describe("sidebar and page head", () => {
-  test("the sidebar lists four rooms with icons, a Review badge and Settings", async ({ page }) => {
+  test("the sidebar lists four rooms with icons and Settings", async ({ page }) => {
     await openDemo(page, "/spending");
     const nav = page.getByRole("navigation", { name: "Main" });
     for (const name of ["Spending", "Review", "Plan", "Wealth", "Settings"]) {
@@ -14,7 +14,6 @@ test.describe("sidebar and page head", () => {
       nav.getByRole("link", { name: /Dashboard|Accounts|Insights|Recurring/ }),
     ).toHaveCount(0);
     expect(await nav.locator("svg").count()).toBeGreaterThanOrEqual(6);
-    await expect(nav.getByRole("link", { name: /^Review/ }).locator(".badge")).toHaveText(/^\d+$/);
     await expect(nav.getByText("Demo")).toBeVisible();
   });
 
