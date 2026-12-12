@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import { ledger, spend } from "../budget/fixtures.ts";
+import { account, line, tx } from "../insights/testkit.ts";
+import { roomFigures } from "./rooms.ts";
+
+const TODAY = "2026-12-12";
+
+describe("roomFigures", () => {
+  const snapshot = ledger({
+    accounts: [account({ id: "a1", balanceCents: 50_000 })],
+    transactions: [
+      spend("s1", "2026-12-02", 3000),
+      spend("s2", "2026-12-10", 1000),
+      tx({
+        id: "r1",
+        date: "2026-12-11",
+        amountCents: -500,
+        categoryId: "dining",
+        reviewed: false,
+      }),
+      tx({ id: "p1", date: "2026-12-12", amountCents: -500, categoryId: "dining", pending: true }),
+      spend("old", "2026-11-20", 800),
+    ],
+    budget: [line({ categoryId: "dining", plannedCents: 10_000 })],
+  });
+  const figures = roomFigures(snapshot, TODAY);
+
+  it("sums month-to-date spending with a 14 day heat row", () => {
+    expect(figures.spending.spentCents).toBe(4500);
+    expect(figures.spending.heat).toHaveLength(14);
+    expect(figures.spending.heat.at(-1)).toBe(0);
+    expect(figures.spending.heat.at(-2)).toBeGreaterThan(0);
+  });
+
+  it("counts the review queue and the reviewed share of settled transactions", () => {
+    expect(figures.review.count).toBe(1);
+    expect(figures.review.doneFraction).toBeCloseTo(2 / 3);
+  });
+
+  it("is done when nothing settled this month", () => {
+    expect(roomFigures(ledger({}), TODAY).review.doneFraction).toBe(1);
+  });
+
+  it("shows flex left and how much of the flex budget is used", () => {
+    expect(figures.plan.flexLeftCents).toBe(5500);
+    expect(figures.plan.usedFraction).toBeCloseTo(0.45);
+  });
+
+  it("clamps used fraction and handles no budget", () => {
+    const over = ledger({
+      transactions: [spend("x", "2026-12-02", 20_000)],
+      budget: [line({ categoryId: "dining", plannedCents: 10_000 })],
+    });
+    expect(roomFigures(over, TODAY).plan.usedFraction).toBe(1);
+    expect(roomFigures(ledger({}), TODAY).plan.usedFraction).toBe(0);
+  });
+
+  it("walks net worth back through month ends", () => {
+    expect(figures.wealth.netWorthCents).toBe(50_000);
+    expect(figures.wealth.line).toHaveLength(12);
+    expect(figures.wealth.line.at(-1)).toBe(50_000);
+    expect(figures.wealth.line.at(-2)).toBe(54_500);
+  });
+
+  it("has an empty line without accounts", () => {
+    expect(roomFigures(ledger({}), TODAY).wealth).toEqual({ netWorthCents: 0, line: [] });
+  });
+});

@@ -1,0 +1,169 @@
+import { describe, expect, it } from "vitest";
+import { ledger, spend } from "../budget/fixtures.ts";
+import { comparePeriod, periodCompareAvailability } from "./compare.ts";
+import { periodOf } from "./period.ts";
+
+const s = (transactions: ReturnType<typeof spend>[]) => ledger({ transactions });
+const TODAY = "2026-12-09";
+
+describe("comparePeriod previous", () => {
+  const snapshot = s([
+    spend("o1", "2026-11-03", 1000),
+    spend("o2", "2026-11-20", 500, "rent"),
+    spend("n1", "2026-12-05", 700),
+    spend("future", "2026-12-20", 900),
+  ]);
+
+  it("counts all spending in the month so far against last month", () => {
+    const r = comparePeriod(snapshot, periodOf("month", TODAY), TODAY, "previous");
+    expect(r.current).toHaveLength(10);
+    expect(r.spentCents).toBe(700);
+    expect(r.reference[3]).toBe(1000);
+    expect(r.referenceToDateCents).toBe(1000);
+    expect(r.referenceTotalCents).toBe(1500);
+    expect(r.deltaCents).toBe(-300);
+    expect(r.xLabels).toBe("dayOfMonth");
+    expect(r.referenceLabel).toEqual({ kind: "month", period: "2026-11-01" });
+  });
+
+  it("runs a past period to its end", () => {
+    const r = comparePeriod(snapshot, periodOf("month", "2026-11-15"), TODAY, "previous");
+    expect(r.current).toHaveLength(31);
+    expect(r.spentCents).toBe(1500);
+  });
+
+  it("compares weeks Monday to today", () => {
+    const week = s([spend("a", "2026-11-30", 400), spend("b", "2026-12-08", 100)]);
+    const r = comparePeriod(week, periodOf("week", TODAY), TODAY, "previous");
+    expect(r.current).toEqual([0, 0, 100, 100]);
+    expect(r.reference).toEqual([0, 400, 400, 400, 400, 400, 400, 400]);
+    expect(r.xLabels).toBe("weekday");
+    expect(r.referenceLabel.kind).toBe("week");
+  });
+
+  it("compares days", () => {
+    const day = s([spend("a", "2026-12-08", 400), spend("b", "2026-12-09", 100)]);
+    const r = comparePeriod(day, periodOf("day", TODAY), TODAY, "previous");
+    expect(r.current).toEqual([0, 100]);
+    expect(r.reference).toEqual([0, 400]);
+    expect(r.deltaCents).toBe(-300);
+  });
+
+  it("compares a year by month with the previous year", () => {
+    const years = s([spend("a", "2025-02-10", 800), spend("b", "2026-01-10", 300)]);
+    const r = comparePeriod(years, periodOf("year", TODAY), TODAY, "previous");
+    expect(r.current).toHaveLength(13);
+    expect(r.current[12]).toBe(300);
+    expect(r.reference[2]).toBe(800);
+    expect(r.xLabels).toBe("month");
+    expect(r.referenceLabel).toEqual({ kind: "year", period: "2025-01-01" });
+  });
+});
+
+describe("comparePeriod lastYear", () => {
+  it("uses the same month a year earlier", () => {
+    const snapshot = s([spend("a", "2025-12-02", 600), spend("b", "2026-12-02", 100)]);
+    const r = comparePeriod(snapshot, periodOf("month", TODAY), TODAY, "lastYear");
+    expect(r.referenceToDateCents).toBe(600);
+    expect(r.referenceLabel).toEqual({ kind: "month", period: "2025-12-01" });
+  });
+
+  it("keeps the weekday for days and weeks", () => {
+    const snapshot = s([spend("a", "2025-12-10", 600)]);
+    const r = comparePeriod(snapshot, periodOf("day", TODAY), TODAY, "lastYear");
+    expect(r.reference).toEqual([0, 600]);
+    const w = comparePeriod(snapshot, periodOf("week", TODAY), TODAY, "lastYear");
+    expect(w.referenceTotalCents).toBe(600);
+  });
+
+  it("equals previous for a year", () => {
+    const snapshot = s([spend("a", "2025-05-02", 600), spend("b", "2026-05-02", 100)]);
+    const year = periodOf("year", TODAY);
+    expect(comparePeriod(snapshot, year, TODAY, "lastYear")).toEqual(
+      comparePeriod(snapshot, year, TODAY, "previous"),
+    );
+  });
+});
+
+describe("comparePeriod usual", () => {
+  it("takes the median day-by-day curve of recent months", () => {
+    const snapshot = s([
+      spend("a", "2026-09-01", 100),
+      spend("b", "2026-10-02", 300),
+      spend("c", "2026-11-02", 200),
+      spend("d", "2026-12-03", 50),
+    ]);
+    const r = comparePeriod(snapshot, periodOf("month", TODAY), TODAY, "usual");
+    expect(r.reference[2]).toBe(200);
+    expect(r.referenceTotalCents).toBe(200);
+    expect(r.referenceLabel).toEqual({ kind: "usual", period: null });
+  });
+
+  it("uses the same weekday over recent weeks for a day", () => {
+    const snapshot = s([
+      spend("w1", "2026-12-02", 100),
+      spend("w2", "2026-11-25", 300),
+      spend("w3", "2026-11-18", 200),
+      spend("other", "2026-12-05", 9999),
+    ]);
+    const r = comparePeriod(snapshot, periodOf("day", TODAY), TODAY, "usual");
+    expect(r.reference).toEqual([0, 200]);
+  });
+
+  it("uses recent weeks for a week", () => {
+    const snapshot = s([
+      spend("w1", "2026-12-01", 100),
+      spend("w2", "2026-11-24", 300),
+      spend("w3", "2026-11-16", 200),
+    ]);
+    const r = comparePeriod(snapshot, periodOf("week", TODAY), TODAY, "usual");
+    expect(r.referenceTotalCents).toBe(200);
+  });
+
+  it("uses previous years for a year", () => {
+    const snapshot = s([spend("a", "2024-01-01", 100), spend("b", "2025-03-01", 300)]);
+    const r = comparePeriod(snapshot, periodOf("year", TODAY), TODAY, "usual");
+    expect(r.referenceTotalCents).toBe(200);
+  });
+
+  it("is empty and incomplete without history", () => {
+    const r = comparePeriod(
+      s([spend("a", "2026-12-02", 100)]),
+      periodOf("month", TODAY),
+      TODAY,
+      "usual",
+    );
+    expect(r.referenceComplete).toBe(false);
+    expect(r.referenceTotalCents).toBe(0);
+  });
+});
+
+describe("periodCompareAvailability", () => {
+  const snapshot = s([spend("a", "2026-06-10", 100), spend("b", "2026-12-02", 100)]);
+
+  it("needs the reference periods covered by data", () => {
+    expect(periodCompareAvailability(snapshot, periodOf("month", TODAY), TODAY)).toEqual({
+      usual: true,
+      previous: true,
+      lastYear: false,
+    });
+    expect(periodCompareAvailability(snapshot, periodOf("month", "2026-06-15"), TODAY)).toEqual({
+      usual: false,
+      previous: false,
+      lastYear: false,
+    });
+    expect(periodCompareAvailability(snapshot, periodOf("year", TODAY), TODAY)).toEqual({
+      usual: false,
+      previous: false,
+      lastYear: false,
+    });
+  });
+
+  it("is all false without transactions", () => {
+    expect(Object.values(periodCompareAvailability(s([]), periodOf("day", TODAY), TODAY))).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  });
+});
