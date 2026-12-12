@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { tx } from "../insights/testkit.ts";
-import { linkPaybacks } from "./paybacks.ts";
+import { linkPaybacks, paybackTargets } from "./paybacks.ts";
 
 const spend = (id: string, date: string, cents: number, categoryId = "dining") =>
   tx({ id, date, amountCents: -cents, categoryId });
@@ -59,5 +59,16 @@ describe("linkPaybacks", () => {
   it("ignores expenses older than the look-back window", () => {
     const rows = linkPaybacks([spend("old", "2030-01-01", 5000), back("p", "2030-03-01", 1000)]);
     expect(dates(rows).p).toBe("2030-03-01");
+  });
+
+  describe("paybackTargets", () => {
+    it("maps each placed credit to its expense", () => {
+      const targets = paybackTargets([
+        spend("e", "2030-03-02", 10000),
+        back("auto", "2030-03-03", 2000),
+        back("orphan", "2030-04-30", 1000),
+      ]);
+      expect(Object.fromEntries(targets)).toEqual({ auto: "e" });
+    });
   });
 });
