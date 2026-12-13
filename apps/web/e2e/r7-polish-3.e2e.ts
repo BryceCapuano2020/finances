@@ -107,21 +107,23 @@ test.describe("benchmark starts at the portfolio", () => {
   test("SPY matches Portfolio at the start of every range and ends differently", async ({
     page,
   }) => {
-    const first: Record<string, string[]> = {};
-    for (const range of ["1Y", "3Y"]) {
-      await page.goto("/?demo#/wealth");
-      await page.locator("main h1").waitFor();
-      await page.getByRole("button", { name: range, exact: true }).first().click();
-      const values = await page.evaluate(async () => {
+    const starts = () =>
+      page.evaluate(() => {
         const section = document.querySelector('[aria-label="Investment performance"]');
         const paths = section?.querySelectorAll("path.hchart-reference, path.hchart-line");
         return [...(paths ?? [])].map((p) => (p.getAttribute("d") ?? "").split(/[ML]/)[1] ?? "");
       });
-      const [spy, portfolio] = values;
-      expect(spy).toBeTruthy();
-      expect(spy).toEqual(portfolio);
-      first[range] = await ends(page);
-    }
-    expect(first["1Y"]).not.toEqual(first["3Y"]);
+    const sameStart = async () => {
+      const [spy, portfolio] = await starts();
+      return Boolean(spy) && spy === portfolio;
+    };
+    await page.goto("/?demo#/wealth");
+    await page.locator("main h1").waitFor();
+    await page.getByRole("button", { name: "1Y", exact: true }).first().click();
+    await expect.poll(sameStart).toBe(true);
+    const oneYear = await ends(page);
+    await page.getByRole("button", { name: "3Y", exact: true }).first().click();
+    await expect.poll(() => ends(page)).not.toEqual(oneYear);
+    await expect.poll(sameStart).toBe(true);
   });
 });
