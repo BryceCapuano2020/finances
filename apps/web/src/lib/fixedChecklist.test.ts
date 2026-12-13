@@ -106,15 +106,15 @@ describe("billRows", () => {
     const rows = rowsOf(withPlan);
     const left = rows.reduce((n, r) => n + r.unpaidCents, 0);
     expect(left).toBe(billsLeftCents(withPlan, "2030-12", "2030-12-10"));
-    expect(left).toBe(17000);
+    expect(left).toBe(17500);
   });
 
-  it("lists every planned fixed category and gives each its plan minus spent", () => {
+  it("lists every planned fixed category with its plan, spent and the amount still due", () => {
     expect(
       rowsOf(withPlan).map((r) => [r.name, r.plannedCents, r.spentCents, r.unpaidCents]),
     ).toEqual([
       ["rent", 200000, 200000, 0],
-      ["gym", 18000, 13000, 5000],
+      ["gym", 18000, 13000, 5500],
       ["insurance", 57000, 45000, 12000],
     ]);
   });
@@ -128,7 +128,7 @@ describe("billRows", () => {
     const zero = { ...withPlan, budget: [planned("rent", 200000), planned("gym", 0)] };
     expect(rowsOf(zero).map((r) => [r.name, r.plannedCents, r.unpaidCents])).toEqual([
       ["rent", 200000, 0],
-      ["gym", 0, 0],
+      ["gym", 0, 5500],
       ["insurance", 57000, 12000],
     ]);
   });

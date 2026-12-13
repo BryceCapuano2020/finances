@@ -1,6 +1,5 @@
 import { addDays, monthEnd, monthOf } from "../dates.ts";
 import type {
-  BudgetLine,
   Category,
   IsoDate,
   IsoMonth,
@@ -139,13 +138,24 @@ export interface DueBill extends CalendarBill {
   date: IsoDate;
 }
 
+const PER_MONTH = new Set<RecurringStream["cadence"]>(["monthly", "quarterly", "annual"]);
+
+const paidAlready = (stream: RecurringStream, date: IsoDate, charged: Transaction[]): boolean =>
+  PER_MONTH.has(stream.cadence) &&
+  charged.some(
+    (t) =>
+      monthOf(t.date) === monthOf(date) &&
+      t.merchant.toLowerCase() === stream.merchant.toLowerCase(),
+  );
+
 export const dueBills = (snapshot: Snapshot, today: IsoDate, to: IsoDate): DueBill[] => {
   const ids = billIds(snapshot);
+  const charged = snapshot.transactions.filter((t) => t.amountCents < 0 && t.date <= today);
   const due: DueBill[] = [];
   for (const stream of billStreams(snapshot, today)) {
     if (!stream.nextDate || stream.amountCents >= 0 || !ids.has(stream.categoryId ?? "")) continue;
     for (let date = stream.nextDate; date <= to; date = nextOccurrence(date, stream.cadence)) {
-      if (date <= today) continue;
+      if (date <= today || paidAlready(stream, date, charged)) continue;
       due.push({
         date,
         categoryId: stream.categoryId ?? "",
@@ -234,24 +244,8 @@ export const extraBills = (
   return bills;
 };
 
-const sumOf = (bills: Map<string, ExtraBill>, pick: (b: ExtraBill) => number): number =>
-  [...bills.values()].reduce((total, b) => total + pick(b), 0);
-
-export const billsLeftCents = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): number => {
-  const fixed = fixedIds(snapshot);
-  const planned = budgetFor(snapshot, month).filter((l) => fixed.has(l.categoryId));
-  if (planned.length === 0 && month > today.slice(0, 7))
-    return upcomingCents(snapshot, month, today);
-  const spent = new Map<string, number>();
-  for (const t of countedSpending(snapshot, month, true))
-    spent.set(t.categoryId ?? "", (spent.get(t.categoryId ?? "") ?? 0) - t.amountCents);
-  return (
-    planned.reduce(
-      (total, l) => total + Math.max(0, l.plannedCents - (spent.get(l.categoryId) ?? 0)),
-      0,
-    ) + sumOf(extraBills(snapshot, month, today), (b) => b.dueCents)
-  );
-};
+export const billsLeftCents = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): number =>
+  upcomingCents(snapshot, month, today);
 
 export const upcomingBillCents = (
   snapshot: Snapshot,
@@ -273,17 +267,16 @@ export const billsPaid = (
   const fixed = fixedIds(snapshot);
   const plans = budgetFor(snapshot, month).filter((l) => fixed.has(l.categoryId));
   if (plans.length > 0) {
-    const extra = extraBills(snapshot, month, today);
     const spent = new Map<string, number>();
     for (const t of countedSpending(snapshot, month, true))
       spent.set(t.categoryId ?? "", (spent.get(t.categoryId ?? "") ?? 0) - t.amountCents);
-    const paid = (l: BudgetLine) => Math.max(0, spent.get(l.categoryId) ?? 0);
-    return {
-      paidCents: plans.reduce((total, l) => total + paid(l), 0) + sumOf(extra, (b) => b.paidCents),
-      totalCents:
-        plans.reduce((total, l) => total + Math.max(l.plannedCents, paid(l)), 0) +
-        sumOf(extra, (b) => b.paidCents + b.dueCents),
-    };
+    const extra = extraBills(snapshot, month, today);
+    const totalCents =
+      plans.reduce(
+        (total, l) => total + Math.max(l.plannedCents, spent.get(l.categoryId) ?? 0),
+        0,
+      ) + [...extra.values()].reduce((total, b) => total + b.paidCents + b.dueCents, 0);
+    return { paidCents: totalCents - upcomingCents(snapshot, month, today), totalCents };
   }
   const paidCents = [...paidBills(snapshot, month)]
     .filter(([date]) => date <= today)

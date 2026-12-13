@@ -14,6 +14,7 @@ import {
   type PlanComparison,
   type PlanRow,
   planTotals,
+  shownRows,
   vsAvgCents,
 } from "../../lib/planView.ts";
 import { PlanCell } from "./PlanCell.tsx";
@@ -40,18 +41,21 @@ const Figures = ({
   row,
   view,
   readOnly,
+  chipCents,
   onPlanned,
 }: {
   row: PlanRow;
+  chipCents: number;
   view: PlanComparison;
   readOnly: boolean;
   onPlanned: (cents: number) => void;
 }) => {
+  if (row.hidden && view === "plan") return <td className="r" colSpan={2} />;
   if (view === "avg") {
     return (
       <>
         <td className="num r muted">{formatDollars(row.avgMonthCents)}</td>
-        <td className="r">{row.avgToDateCents > 0 ? <AvgChip cents={vsAvgCents(row)} /> : null}</td>
+        <td className="r">{row.avgToDateCents > 0 ? <AvgChip cents={chipCents} /> : null}</td>
       </>
     );
   }
@@ -122,7 +126,7 @@ export const PlanGroup = ({
       ]}
       editing={editing}
     >
-      {rows.map((r) => {
+      {shownRows(rows, (r) => off.includes(r.id)).map((r) => {
         const planned = view === "plan" && r.capCents > 0;
         const avg = view === "avg";
         const top = Math.max(avg || !planned ? r.avgMonthCents : r.capCents, r.spentCents);
@@ -132,9 +136,13 @@ export const PlanGroup = ({
               <span className="plan-icon">
                 <CategoryIcon name={r.name} group={r.group} size={15} />
               </span>
-              <a className="plan-link" href={breakdownHref(month, r.id)}>
-                {r.name}
-              </a>
+              {r.hidden ? (
+                <span className="plan-link">{r.name}</span>
+              ) : (
+                <a className="plan-link" href={breakdownHref(month, r.id)}>
+                  {r.name}
+                </a>
+              )}
             </th>
             <td className={avg || planned ? "" : "plan-ghost"}>
               <ProgressBar
@@ -146,12 +154,13 @@ export const PlanGroup = ({
             <td className="num r">{formatNet(r.spentCents)}</td>
             <Figures
               row={r}
+              chipCents={vsAvgCents(rows.find((x) => x.id === r.id) ?? r)}
               view={view}
               readOnly={readOnly}
               onPlanned={(cents) => onPlanned(r.id, cents)}
             />
             <td className="r">
-              {editing ? (
+              {editing && !r.hidden ? (
                 <Switch
                   label={`Include ${r.name}`}
                   checked={!off.includes(r.id)}

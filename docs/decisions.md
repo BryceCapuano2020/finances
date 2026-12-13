@@ -168,6 +168,8 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 - Signing uses the owner's free Apple team for now. No TestFlight and no push yet.
 - iOS tests join `scripts/merge-pr.sh`, run when a pull request touches `apps/ios` or the shared packages.
 
+- Bills left is the bills still due and unpaid this month, from the recurring streams. A bill paid this month stays paid even if its charge moves to another category. This replaces the earlier rule of plan minus spent per fixed category.
+
 ## Open
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens

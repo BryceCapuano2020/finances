@@ -1,7 +1,16 @@
 import type { Category } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import type { BudgetSection } from "./budget.ts";
-import { daysLeft, leftCents, overLabel, planRows, planTotals, vsAvgCents } from "./planView.ts";
+import {
+  daysLeft,
+  hiddenRow,
+  leftCents,
+  overLabel,
+  planRows,
+  planTotals,
+  shownRows,
+  vsAvgCents,
+} from "./planView.ts";
 
 const category = (id: string): Category => ({
   id,
@@ -86,5 +95,62 @@ describe("overLabel", () => {
 
   it("shows cents when the overspend is under a dollar", () => {
     expect(overLabel(23)).toBe("$0.23 over");
+  });
+});
+
+const row = (id: string, spentCents: number, avgMonthCents: number, avgToDateCents: number) => ({
+  ...(rows[0] as (typeof rows)[number]),
+  id,
+  spentCents,
+  avgMonthCents,
+  avgToDateCents,
+});
+
+describe("shownRows", () => {
+  it("rounds the spent and average columns so each adds up to the rounded total and leaves by-today alone", () => {
+    const list = [
+      row("a", 11040, 43633, 10040),
+      row("b", 11040, 26888, 10040),
+      row("c", 11040, 6346, 10040),
+    ];
+    const shown = shownRows(list, () => false);
+    const sum = (pick: (r: (typeof list)[number]) => number) =>
+      shown.reduce((n, r) => n + pick(r), 0);
+    expect(sum((r) => r.avgMonthCents)).toBe(Math.round(76867 / 100) * 100);
+    expect(sum((r) => r.spentCents)).toBe(Math.round(33120 / 100) * 100);
+    expect(shown.map((r) => r.avgToDateCents)).toEqual([10040, 10040, 10040]);
+  });
+
+  it("leaves skipped rows out of the apportioning and unrounded", () => {
+    const list = [row("a", 1050, 1050, 1050), row("b", 1050, 1050, 1050)];
+    const shown = shownRows(list, (r) => r.id === "b");
+    expect(shown.map((r) => r.avgMonthCents)).toEqual([1100, 1050]);
+  });
+});
+
+describe("hiddenRow", () => {
+  const hidden = { ...category("tea"), disabled: true };
+  const spending = [
+    { categoryId: "tea", amountCents: -4000 },
+    { categoryId: "food", amountCents: -900 },
+  ];
+
+  it("adds up the hidden flexible categories into one row", () => {
+    const avgs = new Map([
+      ["tea", { categoryId: "tea", avgMonthCents: 9000, avgToDateCents: 3000 }],
+    ]);
+    const found = hiddenRow([category("food"), hidden], avgs, spending, []);
+    expect(found).toMatchObject({
+      id: "hidden",
+      name: "Hidden",
+      spentCents: 4000,
+      avgMonthCents: 9000,
+      avgToDateCents: 3000,
+    });
+  });
+
+  it("is null when nothing is hidden or turned off", () => {
+    expect(hiddenRow([category("food")], averages, spending, [])).toBeNull();
+    expect(hiddenRow([hidden], averages, spending, ["tea"])).toBeNull();
   });
 });

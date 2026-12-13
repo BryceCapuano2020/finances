@@ -119,6 +119,15 @@ describe("projected flexible", () => {
   });
 });
 
+describe("rangeAverages for a finished month", () => {
+  it("reads by-today as the whole average for every category", () => {
+    const averages = rangeAverages(snapshot, "2030-11-01", "2030-11-30", "2030-11-30");
+    const groceries = averages.get("groceries");
+    expect(groceries?.avgCents).toBeGreaterThan(0);
+    for (const a of averages.values()) expect(a.toDateCents).toBe(a.avgCents);
+  });
+});
+
 describe("bills due", () => {
   it("lists the insurance bill on the calendar, in bills left and in the projection", () => {
     const due = calendarMonth(snapshot, month, DEMO_TODAY).find((d) => d.date === "2030-12-20");
@@ -129,6 +138,27 @@ describe("bills due", () => {
       projected: true,
     });
     expect(flow.nodes.find((n) => n.categoryId === "insurance")?.valueCents).toBe(45000);
+  });
+
+  it("is the bills due and no more, so a paid bill adds nothing", () => {
+    const due = [...upcomingBillCents(snapshot, month, DEMO_TODAY).values()].reduce(
+      (a, b) => a + b,
+      0,
+    );
+    expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBe(due);
+    expect(due).toBe(52099);
+  });
+
+  it("does not go up when the paid rent moves to Shopping", () => {
+    const moved = {
+      ...snapshot,
+      transactions: snapshot.transactions.map((t) =>
+        t.categoryId === "rent" && t.date.startsWith(month) ? { ...t, categoryId: "shopping" } : t,
+      ),
+    };
+    expect(billsLeftCents(moved, month, DEMO_TODAY)).toBeLessThanOrEqual(
+      billsLeftCents(snapshot, month, DEMO_TODAY),
+    );
   });
 
   it("projects the gas and electric bill into January from its history", () => {

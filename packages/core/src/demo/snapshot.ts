@@ -19,7 +19,7 @@ export const demoSnapshot = (): Snapshot => {
     budgetSettings: {
       savingsTargetCents: 100_000,
       offCategoryIds: [],
-      sinkingFunds: [{ categoryId: "insurance", targetCents: 90_000, dueDate: "2031-03-15" }],
+      sinkingFunds: [{ categoryId: "travel", targetCents: 90_000, dueDate: "2031-07-12" }],
     },
     paybackLinks: [{ id: "pl2", chargeId: "t-gear", paybackId: "t-lee", confirmed: true }],
     tags: [

@@ -107,10 +107,10 @@ test("an amount over the limit is flagged and not saved", async ({ page }) => {
 
 test("removing a fund offers Undo and an empty card has no table", async ({ page }) => {
   await openDemo(page, "/plan");
-  await page.getByRole("button", { name: "Remove fund Insurance" }).click();
+  await page.getByRole("button", { name: "Remove fund Travel" }).click();
   await expect(group(page, "Sinking funds").locator("table")).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByRole("button", { name: "Remove fund Insurance" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove fund Travel" })).toBeVisible();
 });
 
 test("a category name opens its transactions for the month", async ({ page }) => {
@@ -144,7 +144,7 @@ test("at 1024 the page does not scroll sideways and the sinking fund lines up", 
   const gap = await page.evaluate(() => {
     const th = [...document.querySelectorAll("th")].find((t) => t.textContent === "Target");
     const input = document.querySelector<HTMLInputElement>(
-      'input[aria-label="Budget for Insurance target"]',
+      'input[aria-label="Budget for Travel target"]',
     );
     if (!th || !input) return 99;
     const text =

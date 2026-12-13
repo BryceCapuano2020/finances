@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { goTo, openDemo } from "./helpers.ts";
+import { goTo, openDemo, pick } from "./helpers.ts";
 
 const DEC = "month:2030-12-01";
 const NOV = "month:2030-11-01";
@@ -336,4 +336,106 @@ test("a bill with a steady rhythm projects into an upcoming month", async ({ pag
   await goTo(page, `/spending?p=${JAN}`);
   await expect(page.locator(".hero-stats")).toContainText(left.replace("Bills left", "").trim());
   await expect(page.locator('[data-date="2031-01-09"]')).toContainText("$");
+});
+
+const billsCard = (page: Page) => page.locator("section.card", { hasText: "Bills" }).first();
+test("Bills left counts only bills still due, and the projection counts the same ones", async ({
+  page,
+}) => {
+  await openDemo(page, `/spending?p=${DEC}`);
+  const overview = await page
+    .locator(".hero-fig", { hasText: "Bills left" })
+    .locator(".value")
+    .innerText();
+  expect(overview.trim()).toBe("$521");
+  await goTo(page, `/plan?p=${DEC}`);
+  await expect(page.locator('section[aria-label="Budget pace"]')).toContainText("$521");
+  const gas = billsCard(page).locator("tbody tr", { hasText: "Gas & electric" });
+  await expect(gas).not.toContainText("$13");
+  await openCashTable(page, DEC);
+  await page.getByRole("button", { name: "Projected", exact: true }).click();
+  expect((await cells(page, "Insurance"))[0]).toBe("$450");
+});
+
+test("moving the paid rent to Shopping leaves Bills left alone", async ({ page }) => {
+  await openDemo(page, "/spending/transactions");
+  await page
+    .locator("[data-tx-id]")
+    .filter({ hasText: "Maple Property" })
+    .first()
+    .locator(".tx-main")
+    .click();
+  await pick(page.locator(".drawer"), "Category", "Shopping");
+  await expect(page.getByText("Category saved")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await goTo(page, `/spending?p=${DEC}`);
+  await expect(page.locator(".hero-fig", { hasText: "Bills left" }).locator(".value")).toHaveText(
+    "$521",
+  );
+  await goTo(page, `/plan?p=${DEC}`);
+  await expect(page.locator('section[aria-label="Budget pace"]')).toContainText("$521");
+  await expect(billsCard(page).locator("tbody tr", { hasText: "Rent" })).not.toContainText("left");
+});
+
+test("Insurance has one schedule and one place on Plan", async ({ page }) => {
+  await openDemo(page, `/plan?p=${DEC}`);
+  await expect(billsCard(page).locator("tbody tr", { hasText: "Insurance" })).toContainText(
+    "Dec 20",
+  );
+  await expect(page.locator("main").getByText("Insurance", { exact: true })).toHaveCount(1);
+  await expect(page.locator('section.card[aria-label="Sinking funds"]')).not.toContainText(
+    "Insurance",
+  );
+  await expect(page.locator('section.card[aria-label="Non-monthly"]')).not.toContainText(
+    "Insurance",
+  );
+});
+
+test("a hidden category shows as one Hidden row so the Flexible rows add up", async ({ page }) => {
+  await openDemo(page, "/settings/categories");
+  await page.getByRole("button", { name: "Groceries", exact: true }).click();
+  await page.getByText("Hide", { exact: true }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator("tr", { hasText: "Groceries" })).toContainText("Hidden");
+  await goTo(page, `/plan?p=${DEC}`);
+  await expect(planRow(page, "Hidden")).toHaveCount(1);
+  await expect(planRow(page, "Groceries")).toHaveCount(0);
+  expect(await planAverage(page)).toBe("$1,053");
+  expect(await planRowAverages(page)).toBe(dollars(await planAverage(page)));
+  const chip = (await page.locator('section[aria-label="Budget pace"] .chip').textContent()) ?? "";
+  expect(await planRowChips(page)).toBe(signedDollars(chip));
+});
+
+test("a finished month reads the same Avg by today as Avg month", async ({ page }) => {
+  await openDemo(page, "/plan");
+  await openCashTable(page, NOV);
+  const groceries = await cells(page, "Groceries");
+  expect(groceries[2]).toBe(groceries[1]);
+  for (const name of ["Restaurants", "Coffee shops", "Shopping net in"])
+    expect((await cells(page, name))[2]).toBe((await cells(page, name))[1]);
+});
+
+const spentOf = (text: string): number => {
+  const n = Number(text.replace(/[^0-9]/g, ""));
+  return text.trim().startsWith("+") ? -n : n;
+};
+
+test("rows add to the shown total on Plan and Cash flow, to the dollar", async ({ page }) => {
+  await openDemo(page, `/plan?p=${DEC}`);
+  expect(await planRowAverages(page)).toBe(dollars(await planAverage(page)));
+  const rows = await page
+    .locator('section.card[aria-label="Flexible"] tbody tr td:nth-child(3)')
+    .allInnerTexts();
+  const head =
+    (await page.locator('section.card[aria-label="Flexible"] .card-head .aside').innerText()).split(
+      " of ",
+    )[0] ?? "";
+  expect(rows.reduce((total, t) => total + spentOf(t), 0)).toBe(spentOf(head));
+  await openCashTable(page, DEC);
+  const food = ["Groceries", "Restaurants", "Coffee shops"];
+  for (const col of [0, 1, 2]) {
+    let total = 0;
+    for (const n of food) total += dollars((await cells(page, n))[col]);
+    expect(Math.abs(total - dollars((await cells(page, "Food"))[col]))).toBe(0);
+  }
 });

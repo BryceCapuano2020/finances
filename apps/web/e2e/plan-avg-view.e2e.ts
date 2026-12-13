@@ -91,8 +91,8 @@ test("bills list the due date, amount and a Paid chip or days until due", async 
 });
 
 test("non-monthly categories have their own group", async ({ page }) => {
-  await expect(row(page, "Non-monthly", "Insurance")).toHaveCount(1);
-  await expect(row(page, "Flexible", "Insurance")).toHaveCount(0);
+  await expect(row(page, "Non-monthly", "Travel")).toHaveCount(1);
+  await expect(row(page, "Flexible", "Travel")).toHaveCount(0);
 });
 
 test("the avg figures do not change when the plan changes", async ({ page }) => {

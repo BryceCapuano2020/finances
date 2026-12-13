@@ -1,4 +1,4 @@
-import { formatCents, vsAverageCents } from "@finances/core";
+import { formatCents, roundedToDollars, vsAverageCents } from "@finances/core";
 import type { FlowLink, FlowNode } from "./cashflow.ts";
 
 export const visibleFlow = (
@@ -94,3 +94,36 @@ export const ellipsize = (text: string, maxChars: number): string =>
 
 export const signedCents = (cents: number): string =>
   cents > 0 ? `+${formatCents(cents)}` : cents < 0 ? `−${formatCents(-cents)}` : formatCents(0);
+
+export interface ShownFigures {
+  valueCents: number;
+  avgCents: number | null;
+  usualCents: number | null;
+}
+
+const wholeDollars = (cents: number): number => Math.round(cents / 100) * 100;
+
+export const shownFigures = (nodes: FlowNode[]): Map<string, ShownFigures> => {
+  const shown = new Map<string, ShownFigures>(
+    nodes.map((n) => [
+      n.id,
+      {
+        valueCents: wholeDollars(n.valueCents),
+        avgCents: n.avgCents === null ? null : wholeDollars(n.avgCents),
+        usualCents: n.usualCents === null ? null : wholeDollars(n.usualCents),
+      },
+    ]),
+  );
+  for (const parent of nodes.filter((n) => n.kind === "group")) {
+    const kids = nodes.filter((n) => n.parent === parent.id);
+    for (const field of ["valueCents", "avgCents", "usualCents"] as const) {
+      const have = kids.filter((k) => k[field] !== null);
+      const rounded = roundedToDollars(have.map((k) => k[field] ?? 0));
+      have.forEach((k, i) => {
+        const figures = shown.get(k.id);
+        if (figures) figures[field] = rounded[i] ?? 0;
+      });
+    }
+  }
+  return shown;
+};

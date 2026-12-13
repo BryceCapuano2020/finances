@@ -43,9 +43,11 @@ export const categoryAverages = (
     const toDate =
       day === null
         ? 0
-        : median(
-            months.map((m) => spentCents(inMonth(own, m).filter((t) => dayOf(t.date) <= day))),
-          );
+        : month < monthOf(today)
+          ? n.normalCents
+          : median(
+              months.map((m) => spentCents(inMonth(own, m).filter((t) => dayOf(t.date) <= day))),
+            );
     return { categoryId: n.categoryId, avgMonthCents: n.normalCents, avgToDateCents: toDate };
   });
 };

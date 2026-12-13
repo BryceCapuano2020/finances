@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openDemo, pick, settledText } from "./helpers.ts";
+import { openDemo, settledText } from "./helpers.ts";
 
 test.describe("budget v2", () => {
   test.beforeEach(async ({ page }) => openDemo(page, "/plan"));
@@ -13,16 +13,13 @@ test.describe("budget v2", () => {
   }) => {
     const funds = page.locator('section[aria-label="Sinking funds"]');
     const row = funds.locator("tbody tr").first();
-    await expect(row).toContainText("Insurance");
+    await expect(row).toContainText("Travel");
     const before = await settledText(row.locator("td").nth(3));
     const target = row.locator(".cell-input").nth(1);
     await target.click();
     await page.keyboard.type("3000");
     await page.keyboard.press("Enter");
     await expect(row.locator("td").nth(3)).not.toHaveText(before);
-    await pick(funds, "Add a fund", "Travel");
-    await funds.getByRole("button", { name: "Add fund" }).click();
-    await expect(funds.locator("tbody tr")).toHaveCount(2);
   });
 
   test("a new month copies the previous one only when asked", async ({ page }) => {

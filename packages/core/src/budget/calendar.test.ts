@@ -153,20 +153,39 @@ describe("calendarMonth", () => {
 });
 
 describe("billsLeftCents", () => {
-  const plan = (rentCents: number, spentCents: number) =>
+  const rented = (category: string) =>
     ledger({
-      transactions: spentCents ? [spend("r", "2026-12-01", spentCents, "rent")] : [],
+      transactions: [
+        tx({
+          id: "r",
+          date: "2026-12-01",
+          amountCents: -150000,
+          merchant: "Landlord",
+          categoryId: category,
+        }),
+      ],
       recurring: [rentStream],
-      budget: [{ month: "2026-12", categoryId: "rent", plannedCents: rentCents, rolloverCents: 0 }],
     });
 
-  it("sums plan minus spent over fixed categories", () => {
-    expect(billsLeftCents(plan(150000, 0), "2026-12", "2026-12-10")).toBe(150000);
-    expect(billsLeftCents(plan(150000, 100000), "2026-12", "2026-12-10")).toBe(50000);
+  it("sums the bills still due, the same figure the projection adds", () => {
+    const snapshot = withStreams(rentStream);
+    expect(billsLeftCents(snapshot, "2026-12", "2026-12-10")).toBe(150000);
+    expect(billsLeftCents(snapshot, "2026-12", "2026-12-16")).toBe(0);
   });
 
-  it("floors each category at zero", () => {
-    expect(billsLeftCents(plan(150000, 170000), "2026-12", "2026-12-10")).toBe(0);
+  it("does not count a bill that was paid and only recategorized", () => {
+    const before = billsLeftCents(rented("rent"), "2026-12", "2026-12-10");
+    const after = billsLeftCents(rented("dining"), "2026-12", "2026-12-10");
+    expect(before).toBe(0);
+    expect(after).toBeLessThanOrEqual(before);
+  });
+
+  it("does not count a paid planned bill as owed", () => {
+    const snapshot = ledger({
+      transactions: [spend("g", "2026-12-09", 8700, "rent")],
+      budget: [{ month: "2026-12", categoryId: "rent", plannedCents: 10000, rolloverCents: 0 }],
+    });
+    expect(billsLeftCents(snapshot, "2026-12", "2026-12-10")).toBe(0);
   });
 
   it("shows the bills due when the month has no plan yet", () => {
@@ -174,10 +193,9 @@ describe("billsLeftCents", () => {
     expect(billsLeftCents(snapshot, "2027-01", "2026-12-10")).toBe(150000);
   });
 
-  it("ignores flexible categories and unpaid recurring streams", () => {
+  it("ignores flexible categories", () => {
     const snapshot = ledger({
       transactions: [],
-      recurring: [rentStream],
       budget: [{ month: "2026-12", categoryId: "dining", plannedCents: 40000, rolloverCents: 0 }],
     });
     expect(billsLeftCents(snapshot, "2026-12", "2026-12-10")).toBe(0);
@@ -185,18 +203,45 @@ describe("billsLeftCents", () => {
 });
 
 describe("billsPaid with a plan", () => {
-  it("is paid out of the sum of fixed plans, whatever the streams say", () => {
+  it("counts a bill paid under its plan as fully paid and owing nothing", () => {
     const snapshot = ledger({
-      transactions: [spend("r", "2026-12-01", 150000, "rent")],
-      recurring: [rentStream],
-      budget: [
-        { month: "2026-12", categoryId: "rent", plannedCents: 150000, rolloverCents: 0 },
-        { month: "2026-12", categoryId: "insurance", plannedCents: 20000, rolloverCents: 0 },
+      transactions: [spend("g", "2026-12-09", 8700, "rent")],
+      budget: [{ month: "2026-12", categoryId: "rent", plannedCents: 10000, rolloverCents: 0 }],
+    });
+    expect(billsPaid(snapshot, "2026-12", "2026-12-10")).toEqual({
+      paidCents: 10000,
+      totalCents: 10000,
+    });
+  });
+
+  it("adds the bills due to the bills paid", () => {
+    const snapshot = ledger({
+      transactions: [
+        tx({
+          id: "r",
+          date: "2026-12-01",
+          amountCents: -150000,
+          merchant: "Landlord",
+          categoryId: "rent",
+        }),
       ],
+      recurring: [
+        stream({
+          id: "s-cover",
+          cadence: "quarterly",
+          amountCents: -45000,
+          categoryId: "insurance",
+          nextDate: "2026-12-20",
+        }),
+        rentStream,
+      ],
+      budget: [{ month: "2026-12", categoryId: "rent", plannedCents: 150000, rolloverCents: 0 }],
     });
     const paid = billsPaid(snapshot, "2026-12", "2026-12-10");
-    expect(paid.totalCents).toBe(150000);
-    expect(paid.paidCents).toBe(150000 - billsLeftCents(snapshot, "2026-12", "2026-12-10"));
+    expect(paid).toEqual({ paidCents: 150000, totalCents: 195000 });
+    expect(paid.totalCents - paid.paidCents).toBe(
+      billsLeftCents(snapshot, "2026-12", "2026-12-10"),
+    );
   });
 });
 
