@@ -73,21 +73,28 @@ export const Customize = ({
       setOpen(false);
       button.current?.focus();
     };
+    let pointer = false;
     const onKey = (e: KeyboardEvent) => {
+      pointer = false;
       if (e.key !== "Escape") return;
       e.stopPropagation();
       setOpen(false);
       button.current?.focus();
     };
-    const focusAway = (e: FocusEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    const down = () => {
+      pointer = true;
     };
+    const focusAway = (e: FocusEvent) => {
+      if (!pointer && !root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", down);
     document.addEventListener("click", away);
     document.addEventListener("focusin", focusAway);
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("click", away);
       document.removeEventListener("focusin", focusAway);
+      document.removeEventListener("pointerdown", down);
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);

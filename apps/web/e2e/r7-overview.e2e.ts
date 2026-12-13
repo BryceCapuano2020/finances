@@ -112,8 +112,11 @@ test.describe("chart keys", () => {
     await openDemo(page, "/spending");
     await page.getByRole("button", { name: "Customize" }).click();
     await expect(page.locator(".customize-popover")).toBeVisible();
-    await plot(page).focus();
+    await page.locator(".customize-option input").last().focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
     await expect(page.locator(".customize-popover")).toHaveCount(0);
+    await expect(plot(page)).toBeFocused();
   });
 });
 
