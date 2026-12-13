@@ -31,6 +31,7 @@ export const Accounts = () => {
   const [error, run] = useAction();
   const [showHidden, setShowHidden] = useState(false);
   const refocus = useRef<string | null>(null);
+  const restored = useRef<string | null>(null);
   const real = allAccounts.filter((a) => !a.id.startsWith(HISTORY_PREFIX));
   const hiddenCount = real.filter((a) => a.hidden).length;
 
@@ -40,6 +41,12 @@ export const Accounts = () => {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per accounts change to settle focus
   useEffect(() => {
+    const id = restored.current;
+    if (id !== null) {
+      restored.current = null;
+      document.querySelector<HTMLElement>(`a[data-account-id="${id}"]`)?.focus();
+      return;
+    }
     const label = refocus.current;
     if (label === null) return;
     refocus.current = null;
@@ -63,7 +70,13 @@ export const Accounts = () => {
       if (hidden) {
         refocus.current =
           TYPES.find((t) => t.type === real.find((a) => a.id === id)?.type)?.label ?? "";
-        toast.show(`${name} hidden`, { label: "Undo", run: () => save(id, { hidden: false }) });
+        toast.show(`${name} hidden`, {
+          label: "Undo",
+          run: () => {
+            restored.current = id;
+            save(id, { hidden: false });
+          },
+        });
       }
       save(id, { hidden });
     },

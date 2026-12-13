@@ -11,7 +11,7 @@ import type {
   Transaction,
   TransferPair,
 } from "@finances/core";
-import { addDays, daysBetween } from "@finances/core";
+import { addDays, daysBetween, timeWeightedReturn } from "@finances/core";
 import { HISTORY_DAYS } from "./lib/constants.ts";
 import type { InvestmentPerformance, ValuePoint } from "./lib/investments.ts";
 import type { PlaidItem } from "./lib/plaid.ts";
@@ -450,18 +450,33 @@ const INVESTMENT_START_CENTS = 9_000_000;
 const BENCHMARK_END_RATIO = 1.017;
 const MONTHLY_DEPOSIT_CENTS = 100_000;
 
+const seriesReturn = (points: ValuePoint[], from: string, to: string) => {
+  const balances = points.map((p) => ({
+    accountId: "demo",
+    date: p.date,
+    balanceCents: p.valueCents,
+  }));
+  const flows = points
+    .filter((_, i) => i > 0 && i % 30 === 0)
+    .map((p) => ({ accountId: "demo", date: p.date, amountCents: MONTHLY_DEPOSIT_CENTS }));
+  return timeWeightedReturn(balances, flows, from, to);
+};
+
 export const demoInvestments = (
   from: string,
   to: string,
   scenario: string | null = null,
 ): InvestmentPerformance => {
+  const total = accounts
+    .filter((a) => a.type === "investment")
+    .reduce((sum, a) => sum + a.balanceCents, 0);
   if (scenario === "single-point") {
-    const only = { date: to, valueCents: INVESTMENT_START_CENTS };
+    const only = { date: to, valueCents: total };
     return {
       from,
       to,
       series: [only],
-      portfolioValueCents: INVESTMENT_START_CENTS,
+      portfolioValueCents: total,
       twr: { total: 0, annualized: null },
       benchmark: { symbol: "SPY", series: [only], twr: { total: 0, annualized: null } },
       contributions: { inCents: 0, outCents: 0, netCents: 0 },
@@ -480,30 +495,29 @@ export const demoInvestments = (
     };
   };
   const indices = Array.from({ length: days + 1 }, (_, i) => i);
-  const total = accounts
-    .filter((a) => a.type === "investment")
-    .reduce((sum, a) => sum + a.balanceCents, 0);
   const endOn = (points: ValuePoint[], end = total): ValuePoint[] => {
     const last = points.at(-1)?.valueCents || 1;
     return points.map((p) => ({ ...p, valueCents: Math.round((p.valueCents * end) / last) }));
   };
   const deposited = Math.floor(days / 30) * MONTHLY_DEPOSIT_CENTS;
+  const series = endOn(indices.map((i) => dayPoint(i, 0.09, 0)));
+  const benchmarkSeries = endOn(
+    indices.map((i) => dayPoint(i, 0.11, 2)),
+    Math.round(total * BENCHMARK_END_RATIO),
+  );
   return {
     from,
     to,
-    series: endOn(indices.map((i) => dayPoint(i, 0.09, 0))),
+    series,
     portfolioValueCents: total,
-    twr: { total: 0.084, annualized: days > 365 ? 0.041 : null },
+    twr: seriesReturn(series, from, to),
     benchmark:
       scenario === "no-prices"
         ? null
         : {
             symbol: "SPY",
-            series: endOn(
-              indices.map((i) => dayPoint(i, 0.11, 2)),
-              Math.round(total * BENCHMARK_END_RATIO),
-            ),
-            twr: { total: 0.101, annualized: days > 365 ? 0.049 : null },
+            series: benchmarkSeries,
+            twr: seriesReturn(benchmarkSeries, from, to),
           },
     contributions: { inCents: deposited, outCents: 0, netCents: deposited },
     availability: { balances: true, flows: true, prices: scenario !== "no-prices" },

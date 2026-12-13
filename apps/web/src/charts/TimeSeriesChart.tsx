@@ -1,5 +1,5 @@
 import { formatAxis, formatDollars } from "@finances/core";
-import { useState } from "react";
+import { type KeyboardEvent, useState } from "react";
 import { spreadLabels } from "../lib/chartMath.ts";
 import { gridlines, makeScale, nearestByTime, project, timeTicks } from "../lib/chartScale.ts";
 import { monthLabel, shortDate } from "../lib/dates.ts";
@@ -40,12 +40,29 @@ export const TimeSeriesChart = ({
   const scale = makeScale(
     [...series, ...reference].sort((a, b) => a.date.localeCompare(b.date)),
     PLOT,
-    { zero: true },
   );
   const referenceAt = (date: string) => reference.findLast((p) => p.date === date);
   const dateText = (date: string) =>
     scale.span > LONG_SPAN_DAYS ? monthLabel(date.slice(0, 7)) : shortDate(date);
   const point = hover === null ? null : series[hover];
+  const textFor = (p: SeriesPoint) =>
+    `${name} ${shortDate(p.date)} ${p.date.slice(0, 4)} ${formatDollars(p.cents)}`;
+  const step = (by: number) =>
+    setHover((h) => Math.min(series.length - 1, Math.max(0, (h ?? series.length - 1) + by)));
+  const onKey = (e: KeyboardEvent<SVGSVGElement>) => {
+    const moves: Record<string, () => void> = {
+      ArrowLeft: () => step(-1),
+      ArrowRight: () => step(1),
+      Home: () => setHover(0),
+      End: () => setHover(series.length - 1),
+      Escape: () => setHover(null),
+    };
+    const move = moves[e.key];
+    if (!move) return;
+    e.preventDefault();
+    move();
+  };
+
   const endPoints = [
     ...(reference.length > 0 ? [{ name: referenceLabel, p: reference.at(-1) }] : []),
     { name, p: series.at(-1) },
@@ -65,6 +82,7 @@ export const TimeSeriesChart = ({
   const last = series.at(-1);
   const px = point ? scale.x(point.date) : 0;
   const py = point ? scale.y(point.cents) : 0;
+  const onRight = px > PLOT.width / 2;
 
   return (
     <div className="hchart" ref={wrap}>
@@ -83,6 +101,14 @@ export const TimeSeriesChart = ({
           setHover(nearestByTime(series, scale, e.clientX - box.left - MARGIN.left));
         }}
         onPointerLeave={() => setHover(null)}
+        role="slider"
+        tabIndex={0}
+        aria-valuemin={0}
+        aria-valuemax={series.length - 1}
+        aria-valuenow={hover ?? series.length - 1}
+        aria-valuetext={textFor(point ?? series[series.length - 1] ?? { date: "", cents: 0 })}
+        onKeyDown={onKey}
+        onBlur={() => setHover(null)}
       >
         <Gridlines
           width={PLOT.width}
@@ -123,12 +149,18 @@ export const TimeSeriesChart = ({
         <div
           className="hchart-tip num"
           data-date={point.date}
-          style={{ left: MARGIN.left + px, top: MARGIN.top + py }}
+          style={{
+            left: MARGIN.left + px,
+            top: MARGIN.top + py,
+            transform: `translate(${onRight ? "calc(-100% - 8px)" : "8px"}, calc(-100% - 12px))`,
+          }}
         >
           <span className="muted">
             {shortDate(point.date)} {point.date.slice(0, 4)}
           </span>
-          <strong>{formatDollars(point.cents)}</strong>
+          <span>
+            <span className="muted">{name}</span> <strong>{formatDollars(point.cents)}</strong>
+          </span>
           {referenceAt(point.date) ? (
             <span className="muted">
               {referenceLabel} {formatDollars(referenceAt(point.date)?.cents ?? 0)}
