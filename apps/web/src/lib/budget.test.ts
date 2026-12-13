@@ -1,6 +1,6 @@
 import type { BudgetLine, Category, Transaction } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { budgetSections, fillEmpty, turnedOff } from "./budget.ts";
+import { budgetSections, fillEmpty, plannedTotalCents, turnedOff } from "./budget.ts";
 
 const ALL = { off: [], showUnused: true };
 
@@ -186,5 +186,11 @@ describe("rows kept by history", () => {
 
   it("keeps a row that has history even when it is unplanned and unspent", () => {
     expect(ids(history)).toEqual(["car"]);
+  });
+});
+
+describe("plannedTotalCents", () => {
+  it("adds the typed plans to the draft", () => {
+    expect(plannedTotalCents([line("a", 30000)], [line("b", 12000), line("c", 500)])).toBe(42500);
   });
 });

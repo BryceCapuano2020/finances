@@ -1,5 +1,5 @@
 import { addDays, monthEnd, monthOf } from "../dates.ts";
-import type { Category, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
+import type { BudgetLine, Category, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { withoutPostedPending } from "../flows/pending.ts";
 import { nextOccurrence } from "../recurring/cadence.ts";
 import { liveStreams } from "../recurring/live.ts";
@@ -170,8 +170,14 @@ export const billsPaid = (
   const fixed = fixedIds(snapshot);
   const plans = budgetFor(snapshot, month).filter((l) => fixed.has(l.categoryId));
   if (plans.length > 0) {
-    const totalCents = plans.reduce((total, l) => total + l.plannedCents, 0);
-    return { paidCents: totalCents - billsLeftCents(snapshot, month, today), totalCents };
+    const spent = new Map<string, number>();
+    for (const t of countedSpending(snapshot, month, true))
+      spent.set(t.categoryId ?? "", (spent.get(t.categoryId ?? "") ?? 0) - t.amountCents);
+    const paid = (l: BudgetLine) => Math.max(0, spent.get(l.categoryId) ?? 0);
+    return {
+      paidCents: plans.reduce((total, l) => total + paid(l), 0),
+      totalCents: plans.reduce((total, l) => total + Math.max(l.plannedCents, paid(l)), 0),
+    };
   }
   const paidCents = [...paidBills(snapshot, month)]
     .filter(([date]) => date <= today)

@@ -13,6 +13,7 @@ export const FixedChecklist = ({
   month,
   readOnly,
   editing,
+  off,
   paidCents,
   totalCents,
   onPlanned,
@@ -22,6 +23,7 @@ export const FixedChecklist = ({
   month: IsoMonth;
   readOnly: boolean;
   editing: boolean;
+  off: string[];
   paidCents: number;
   totalCents: number;
   onPlanned: (categoryId: string, cents: number) => void;
@@ -40,7 +42,7 @@ export const FixedChecklist = ({
     >
       <PlanTable label="Bills" heads={["Name", "Due", "Plan", "Status"]} editing={editing}>
         {rows.map((r) => (
-          <tr key={r.id} className="plan-row plan-bill">
+          <tr key={r.id} className={`plan-row plan-bill ${off.includes(r.id) ? "off" : ""}`}>
             <th scope="row" className="plan-name">
               <span className="plan-icon">
                 <CategoryIcon name={r.name} group={r.group} size={15} />
@@ -68,7 +70,11 @@ export const FixedChecklist = ({
             </td>
             <td className="r">
               {editing ? (
-                <Switch label={`Include ${r.name}`} checked onChange={() => onTurnOff(r.id)} />
+                <Switch
+                  label={`Include ${r.name}`}
+                  checked={!off.includes(r.id)}
+                  onChange={() => onTurnOff(r.id)}
+                />
               ) : null}
             </td>
           </tr>

@@ -1,6 +1,7 @@
 import { type BudgetLine, type Category, formatDollars, type IsoMonth } from "@finances/core";
 import { useState } from "react";
 import { Card } from "../../components/ui.tsx";
+import { plannedTotalCents } from "../../lib/budget.ts";
 import { PlannedCell } from "./PlannedCell.tsx";
 
 const wholeDollars = (line: BudgetLine): BudgetLine => ({
@@ -11,6 +12,7 @@ const wholeDollars = (line: BudgetLine): BudgetLine => ({
 export const SuggestBudget = ({
   month,
   suggested,
+  typed,
   categories,
   onSave,
   onCopy,
@@ -18,6 +20,7 @@ export const SuggestBudget = ({
 }: {
   month: IsoMonth;
   suggested: BudgetLine[];
+  typed: BudgetLine[];
   categories: Category[];
   onSave: (lines: BudgetLine[]) => void;
   onCopy?: (() => void) | undefined;
@@ -58,7 +61,7 @@ export const SuggestBudget = ({
       title="Suggested budget"
       aside={
         <span className="num muted small">
-          {formatDollars(draft.reduce((s, l) => s + l.plannedCents, 0))} planned
+          {formatDollars(plannedTotalCents(typed, draft))} planned
         </span>
       }
       flush

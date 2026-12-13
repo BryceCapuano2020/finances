@@ -1,0 +1,151 @@
+import { expect, type Page, test } from "@playwright/test";
+import { goTo, openDemo } from "./helpers.ts";
+
+const JAN = "/plan?p=month:2031-01-01";
+const group = (page: Page, name: string) => page.locator(`section.card[aria-label="${name}"]`);
+const row = (page: Page, name: string, category: string) =>
+  group(page, name).locator("tbody tr").filter({ hasText: category });
+const view = (page: Page, name: "Against plan" | "Against avg month") =>
+  page.getByRole("button", { name, exact: true }).click();
+const flexibleTile = (page: Page) =>
+  page
+    .locator('section[aria-label="Budget pace"] .tile')
+    .filter({ has: page.locator(".label", { hasText: /^Flexible$/ }) });
+const money = (text: string) => text.replace(/[^0-9]/g, "");
+const rowSwitch = (page: Page, category: string) =>
+  page.getByRole("switch", { name: `Include ${category}` });
+const flip = (page: Page, category: string) =>
+  page
+    .locator("label.switch")
+    .filter({ has: rowSwitch(page, category) })
+    .click();
+
+test("Overview and Plan show the same average month and the same chip", async ({ page }) => {
+  await openDemo(page, "/spending");
+  const hero = page.locator('section[aria-label="Spending pace"]');
+  const overviewChip = money(await hero.locator(".compare-chip").innerText());
+  const overviewAverage = (await hero.innerText()).match(/Avg month\s*\$([\d,]+)/)?.[1] ?? "";
+  await goTo(page, "/plan");
+  await expect(flexibleTile(page).locator(".chip")).toBeVisible();
+  const planChip = money(await flexibleTile(page).locator(".chip").innerText());
+  const planAverage = (
+    await group(page, "Flexible").locator(".card-head .aside").innerText()
+  ).match(/of avg \$([\d,]+)/)?.[1];
+  expect(overviewAverage).not.toBe("");
+  expect(planAverage).toBe(overviewAverage);
+  expect(planChip).toBe(overviewChip);
+});
+
+test("the chip names the figure it compares against on both screens", async ({ page }) => {
+  await openDemo(page, "/spending");
+  await expect(page.locator(".compare-chip")).toContainText("vs avg month by today");
+  await goTo(page, "/plan");
+  await expect(flexibleTile(page)).toContainText("vs avg month by today");
+});
+
+test("a $0 Rent plan keeps the Rent payment in Bills paid", async ({ page }) => {
+  await openDemo(page, "/plan");
+  await view(page, "Against plan");
+  const aside = group(page, "Bills").locator(".card-head .aside");
+  const before = await aside.innerText();
+  await row(page, "Bills", "Rent")
+    .getByRole("button", { name: /plan for Rent/ })
+    .click();
+  await page.keyboard.type("0");
+  await page.keyboard.press("Enter");
+  await expect(
+    row(page, "Bills", "Rent").getByRole("button", { name: /plan for Rent/ }),
+  ).toHaveText("Set");
+  expect(await aside.innerText()).toBe(before);
+});
+
+test("Turn off keeps a row in place, shown off, until Done", async ({ page }) => {
+  await openDemo(page, "/plan");
+  await page.getByRole("button", { name: "Turn off", exact: true }).click();
+  const names = async () => group(page, "Flexible").locator("tbody tr th").allInnerTexts();
+  const before = await names();
+  await flip(page, "Groceries");
+  await expect(rowSwitch(page, "Groceries")).not.toBeChecked();
+  expect(await names()).toEqual(before);
+  await flip(page, "Groceries");
+  await expect(rowSwitch(page, "Groceries")).toBeChecked();
+  await flip(page, "Groceries");
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(row(page, "Flexible", "Groceries")).toHaveCount(0);
+  await expect(page.locator("section.card", { hasText: "Turned off" })).toContainText("Groceries");
+});
+
+test("Save budget returns focus to the first plan cell", async ({ page }) => {
+  await openDemo(page, JAN);
+  await view(page, "Against plan");
+  await page.getByRole("button", { name: "Suggest a budget" }).click();
+  await page.getByRole("button", { name: "Save budget" }).click();
+  await expect(page.getByText("Suggested budget")).toHaveCount(0);
+  await expect(
+    group(page, "Flexible")
+      .getByRole("button", { name: /plan for/ })
+      .first(),
+  ).toBeFocused();
+});
+
+test("Save budget returns focus to a plan cell in the average view too", async ({ page }) => {
+  await openDemo(page, JAN);
+  await page.getByRole("button", { name: "Suggest a budget" }).click();
+  await page.getByRole("button", { name: "Save budget" }).click();
+  await expect(page.getByText("Suggested budget")).toHaveCount(0);
+  await expect(page.locator(":focus")).toHaveAttribute("aria-label", /plan for/);
+});
+
+test("Suggest a budget hides once any plan exists", async ({ page }) => {
+  await openDemo(page, JAN);
+  await view(page, "Against plan");
+  await expect(page.getByRole("button", { name: "Suggest a budget" })).toBeVisible();
+  await row(page, "Flexible", "Restaurants")
+    .getByRole("button", { name: /plan for Restaurants/ })
+    .click();
+  await page.keyboard.type("300");
+  await page.keyboard.press("Enter");
+  await expect(
+    row(page, "Flexible", "Restaurants").getByRole("button", { name: /plan for Restaurants/ }),
+  ).toHaveText("$300");
+  await expect(page.getByRole("button", { name: "Suggest a budget" })).toHaveCount(0);
+});
+
+test("the Gym charge date matches its stream", async ({ page }) => {
+  await openDemo(page, "/plan");
+  await expect(row(page, "Bills", "Gym").locator("td").nth(1)).toHaveText("Dec 3");
+});
+
+for (const [width, height] of [
+  [1440, 900],
+  [1024, 768],
+  [375, 812],
+]) {
+  test(`Wealth chart labels stay inside the svg at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width: width ?? 1440, height: height ?? 900 });
+    await openDemo(page, "/wealth");
+    const svg = page.locator('[aria-label="Net worth"] .hchart svg').first();
+    await expect(svg.locator("text").first()).toBeVisible();
+    for (const range of ["1M", "3M", "6M", "YTD", "1Y", "ALL"]) {
+      await page
+        .locator('[aria-label="Net worth"]')
+        .getByRole("button", { name: range, exact: true })
+        .click();
+      const outside = await svg.evaluate((el) => {
+        const frame = el.getBoundingClientRect();
+        return [...el.querySelectorAll("text")]
+          .map((t) => ({ text: t.textContent, box: t.getBoundingClientRect() }))
+          .filter(
+            ({ box }) =>
+              box.width > 0 &&
+              (box.left < frame.left - 0.5 ||
+                box.right > frame.right + 0.5 ||
+                box.top < frame.top - 0.5 ||
+                box.bottom > frame.bottom + 0.5),
+          )
+          .map(({ text }) => text);
+      });
+      expect(outside, range).toEqual([]);
+    }
+  });
+}

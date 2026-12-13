@@ -36,7 +36,7 @@ export const PlanTiles = ({
               ? {
                   delta: formatSigned(drift),
                   deltaTone: driftTone(drift),
-                  sub: closed ? "vs avg month" : "vs avg by today",
+                  sub: closed ? "vs avg month" : "vs avg month by today",
                 }
               : {})}
           />

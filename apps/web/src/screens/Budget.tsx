@@ -6,6 +6,7 @@ import {
   budgetFor,
   categoryAverages,
   countedSpending,
+  flexibleAverage,
   formatDollars,
   type IsoMonth,
   monthOf,
@@ -13,7 +14,7 @@ import {
   sinkingFunds,
   thirdPaycheck,
 } from "@finances/core";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ErrorText } from "../components/ErrorText.tsx";
 import { PageHead, Segmented } from "../components/ui.tsx";
 import { YearStrip } from "../components/YearStrip.tsx";
@@ -56,11 +57,19 @@ export const Budget = () => {
   const [editing, setEditing] = useState(false);
   const [draftMonth, setDraftMonth] = useState<IsoMonth | null>(null);
   const [opened, setOpened] = useState<{ month: IsoMonth; copy: boolean } | null>(null);
+  const [refocus, setRefocus] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const [kept, setKept] = useState<string[]>([]);
   const [touched, setTouched] = useState<string[]>([]);
   const [viewLabel, setViewLabel] = useState("Against avg month");
   const view = VIEWS[viewLabel] ?? "avg";
   const month = budgetMonth(period);
   const settings = snapshot.budgetSettings ?? EMPTY_SETTINGS;
+  const shownOff = settings.offCategoryIds.filter((id) => !kept.includes(id));
+  const toggle = (id: string) => {
+    if (editing && !settings.offCategoryIds.includes(id)) setKept([...kept, id]);
+    return run(() => editors.saveSettings(toggleOff(settings, id)));
+  };
   const lines = budgetFor(snapshot, month);
   const empty = lines.length === 0;
   if (empty && opened?.month !== month)
@@ -82,7 +91,7 @@ export const Budget = () => {
     ...touched.filter((k) => k.startsWith(month)).map((k) => k.slice(month.length + 1)),
   ]);
   const sections = budgetSections(month, snapshot.categories, lines, spending, {
-    off: settings.offCategoryIds,
+    off: shownOff,
     showUnused: showUnused || fresh,
     keep,
   });
@@ -98,33 +107,37 @@ export const Budget = () => {
     .filter((s) => s.key !== "fixed")
     .map((s) => ({ section: s, rows: planRows(s, averages) }));
   const flexibleRows = groups.find((g) => g.section.key === "flexible")?.rows ?? [];
+  const flexAverage = flexibleAverage(snapshot, month, today, historyFrom);
   const group = (key: string) => {
     const found = groups.find((g) => g.section.key === key);
     return found && !drafting ? (
       <PlanGroup
         title={found.section.label}
         rows={found.rows}
+        off={settings.offCategoryIds}
+        {...(found.section.key === "flexible" ? { average: flexAverage } : {})}
         month={month}
         view={view}
         editing={editing}
         readOnly={closed}
         onPlanned={savePlanned}
-        onTurnOff={(id) => run(() => editors.saveSettings(toggleOff(settings, id)))}
+        onTurnOff={toggle}
       />
     ) : null;
   };
-  const bills = billRows(
-    snapshot,
-    month,
-    today,
-    settings.offCategoryIds,
-    spending,
-    showUnused || fresh,
-  );
+  const bills = billRows(snapshot, month, today, shownOff, spending, showUnused || fresh);
   const sums = billsPaid(snapshot, month, today);
+  useEffect(() => {
+    if (!refocus || drafting) return;
+    const cell = root.current?.querySelector<HTMLElement>(
+      'button[aria-label^="Edit plan for"], button[aria-label^="Set plan for"]',
+    );
+    (cell ?? root.current?.querySelector<HTMLElement>("h1"))?.focus();
+    setRefocus(false);
+  }, [refocus, drafting]);
 
   return (
-    <div className="one-col wide">
+    <div className="one-col wide" ref={root}>
       <YearStrip kinds={["month"]} />
       <PageHead title={periodLabel(period)}>
         <Segmented
@@ -137,7 +150,10 @@ export const Budget = () => {
       <ErrorText message={error} />
       <PlanTiles
         view={view}
-        totals={planTotals(flexibleRows)}
+        totals={planTotals(
+          flexibleRows.filter((r) => !settings.offCategoryIds.includes(r.id)),
+          flexAverage,
+        )}
         closed={closed}
         projectedCents={
           projectedVisible(today)
@@ -164,19 +180,26 @@ export const Budget = () => {
           type="button"
           className="btn ghost"
           aria-pressed={editing}
-          onClick={() => setEditing(!editing)}
+          onClick={() => {
+            setEditing(!editing);
+            setKept([]);
+          }}
         >
           {editing ? "Done" : "Turn off"}
         </button>
       </div>
-      {fresh ? (
+      {fresh && (typed.length === 0 || drafting) ? (
         <SuggestBudget
           key={month}
           month={month}
           suggested={suggested}
+          typed={typed}
           categories={snapshot.categories}
           onOpenChange={(open) => setDraftMonth(open ? month : null)}
-          onSave={(next) => run(() => editors.saveLines(month, [...typed, ...next]))}
+          onSave={(next) => {
+            setRefocus(true);
+            return run(() => editors.saveLines(month, [...typed, ...next]));
+          }}
           onCopy={opened?.copy ? () => run(() => editors.copyPrevious(month)) : undefined}
         />
       ) : null}
@@ -186,16 +209,14 @@ export const Budget = () => {
         month={month}
         readOnly={closed}
         editing={editing}
+        off={settings.offCategoryIds}
         paidCents={sums.paidCents}
         totalCents={sums.totalCents}
         onPlanned={savePlanned}
-        onTurnOff={(id) => run(() => editors.saveSettings(toggleOff(settings, id)))}
+        onTurnOff={toggle}
       />
       {group("non_monthly")}
-      <TurnedOff
-        categories={turnedOff(snapshot.categories, settings.offCategoryIds)}
-        onTurnOn={(id) => run(() => editors.saveSettings(toggleOff(settings, id)))}
-      />
+      <TurnedOff categories={turnedOff(snapshot.categories, shownOff)} onTurnOn={toggle} />
       <SinkingFunds
         plans={sinkingFunds(snapshot, today, settings)}
         settings={settings}

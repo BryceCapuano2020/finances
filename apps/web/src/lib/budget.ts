@@ -100,6 +100,9 @@ export const budgetSections = (
   }).filter((s) => s.rows.length > 0);
 };
 
+export const plannedTotalCents = (...lists: BudgetLine[][]): number =>
+  lists.flat().reduce((total, l) => total + l.plannedCents, 0);
+
 export const fillEmpty = (existing: BudgetLine[], suggested: BudgetLine[]): BudgetLine[] => {
   const typed = new Set(existing.map((l) => l.categoryId));
   return suggested.filter((l) => !typed.has(l.categoryId));

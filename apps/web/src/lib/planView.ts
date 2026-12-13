@@ -1,5 +1,6 @@
 import {
   type CategoryAverage,
+  type FlexibleAverage,
   formatCents,
   formatDollars,
   type IsoDate,
@@ -54,12 +55,12 @@ export const leftCents = (r: PlanRow): number => r.capCents - r.spentCents;
 const sum = (rows: PlanRow[], pick: (r: PlanRow) => number): number =>
   rows.reduce((total, r) => total + pick(r), 0);
 
-export const planTotals = (rows: PlanRow[]): PlanTotals => {
+export const planTotals = (rows: PlanRow[], average?: FlexibleAverage): PlanTotals => {
   const planned = rows.filter((r) => r.capCents > 0);
   return {
     spentCents: sum(rows, (r) => r.spentCents),
-    avgMonthCents: sum(rows, (r) => r.avgMonthCents),
-    avgToDateCents: sum(rows, (r) => r.avgToDateCents),
+    avgMonthCents: average?.monthCents ?? sum(rows, (r) => r.avgMonthCents),
+    avgToDateCents: average?.toDateCents ?? sum(rows, (r) => r.avgToDateCents),
     plannedCents: sum(planned, (r) => r.capCents),
     count: rows.length,
   };

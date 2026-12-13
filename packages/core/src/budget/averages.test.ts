@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { category, tx } from "../insights/testkit.ts";
 import { dining, HALF_YEAR, ledger, monthly, spend } from "./fixtures.ts";
-import { categoryAverages, flexibleSpentCents, projectedFlexibleCents } from "./index.ts";
+import {
+  categoryAverages,
+  flexibleAverage,
+  flexibleSpentCents,
+  projectedFlexibleCents,
+} from "./index.ts";
 
 const history = monthly("dining", HALF_YEAR, [10000, 20000, 30000, 40000, 50000, 60000]);
 const snapshot = ledger({ asOf: "2026-12-13", transactions: history });
@@ -121,5 +126,38 @@ describe("turned off categories", () => {
     });
     expect(included).toBe(projectedFlexibleCents(without, "2026-12", "2026-12-08"));
     expect(included).not.toBe(projectedFlexibleCents(build(), "2026-12", "2026-12-08"));
+  });
+});
+
+describe("flexibleAverage", () => {
+  const groceries = category({ id: "groceries", variability: "flexible" });
+  const skewed = ledger({
+    asOf: "2026-12-13",
+    categories: [dining, groceries],
+    transactions: [
+      spend("anchor", "2026-06-01", 1),
+      ...history,
+      ...monthly("groceries", HALF_YEAR, [100000, 1, 1, 1, 1, 1]),
+      spend("now", "2026-12-04", 5000),
+    ],
+  });
+
+  it("is the median of whole flexible months, not the sum of category medians", () => {
+    expect(flexibleAverage(skewed, "2026-12", "2026-12-13").monthCents).toBe(45001);
+  });
+
+  it("gives the median through today, and the whole average for a past month", () => {
+    expect(flexibleAverage(skewed, "2026-12", "2026-12-13").toDateCents).toBe(45001);
+    const past = flexibleAverage(skewed, "2026-11", "2026-12-13");
+    expect(past.toDateCents).toBe(past.monthCents);
+    expect(past.monthCents).toBeGreaterThan(0);
+  });
+
+  it("leaves out turned off categories", () => {
+    const off = ledger({
+      ...skewed,
+      budgetSettings: { savingsTargetCents: 0, offCategoryIds: ["groceries"], sinkingFunds: [] },
+    });
+    expect(flexibleAverage(off, "2026-12", "2026-12-13").monthCents).toBe(35000);
   });
 });

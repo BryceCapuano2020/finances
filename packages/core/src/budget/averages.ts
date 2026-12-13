@@ -72,3 +72,24 @@ export const projectedFlexibleCents = (
     ? (projectedCurve(cmp.current, cmp.reference)?.at(-1) ?? null)
     : null;
 };
+
+export interface FlexibleAverage {
+  monthCents: number;
+  toDateCents: number;
+}
+
+export const flexibleAverage = (
+  snapshot: Snapshot,
+  month: IsoMonth,
+  today: IsoDate,
+  historyFrom?: IsoDate,
+): FlexibleAverage => {
+  const cmp = comparePeriod(
+    includedFlexible(snapshot),
+    periodOf("month", `${month}-01`),
+    today,
+    "usual",
+    historyFrom,
+  );
+  return { monthCents: cmp.referenceTotalCents, toDateCents: cmp.referenceToDateCents };
+};

@@ -1,7 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { goTo, openDemo } from "./helpers.ts";
 
-const JAN = "/plan?p=month:2031-01-01";
 const NOV = "/plan?p=month:2030-11-01";
 const group = (page: Page, name: string) => page.locator(`section.card[aria-label="${name}"]`);
 const row = (page: Page, name: string, category: string) =>
@@ -95,25 +94,9 @@ test("a closed month shows its Bills card read only", async ({ page }) => {
   await expect(group(page, "Bills").getByRole("button", { name: /plan for/ })).toHaveCount(0);
 });
 
-test("Suggest keeps typed plans and fills only the empty rows", async ({ page }) => {
-  await openDemo(page, JAN);
-  await view(page, "Against plan");
-  await setPlan(page, "Flexible", "Restaurants", "300");
-  await page.getByRole("button", { name: "Suggest a budget" }).click();
-  await expect(page.getByLabel("Restaurants suggestion")).toHaveCount(0);
-  await expect(page.getByLabel("Groceries suggestion")).toHaveCount(1);
-  await page.getByRole("button", { name: "Save budget" }).click();
-  await expect(
-    row(page, "Flexible", "Restaurants").getByRole("button", { name: "Edit plan for Restaurants" }),
-  ).toHaveText("$300");
-  await expect(
-    row(page, "Flexible", "Groceries").getByRole("button", { name: "Edit plan for Groceries" }),
-  ).toBeVisible();
-});
-
-test("a bill with no stream or paid charge shows no due date", async ({ page }) => {
+test("a paid bill shows the date of its charge", async ({ page }) => {
   await openDemo(page, "/plan");
-  await expect(row(page, "Bills", "Gym").locator("td").nth(1)).toHaveText("");
+  await expect(row(page, "Bills", "Gym").locator("td").nth(1)).toHaveText("Dec 3");
 });
 
 test("Overview Bills paid total equals the Plan Bills card", async ({ page }) => {

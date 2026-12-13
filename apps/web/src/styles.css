@@ -734,6 +734,9 @@ button.chip[aria-pressed="true"] {
 .plan-row:not(.plan-head):hover {
   background: var(--surface-2);
 }
+.plan-row.off > :not(:last-child) {
+  opacity: 0.45;
+}
 .plan-table .r {
   text-align: right;
 }

@@ -66,12 +66,21 @@ export const Hero = () => {
   const chip = hasReference
     ? heroChip(gapAt, to === "usual" ? (cmp.reference[index] ?? 0) : undefined)
     : null;
+  const pointKind = period.kind === "week" || period.kind === "year" ? period.kind : null;
+  const referenceLabel =
+    !hasReference || upcoming || cmp.referenceToDateCents === cmp.referenceTotalCents
+      ? null
+      : pointKind
+        ? `${name} by ${referencePoint(pointKind, through)}`
+        : monthly
+          ? `${name} by today`
+          : null;
   const chipText = !hasReference
     ? "Not enough history"
     : difference
       ? `Spent ${formatDollars(cmp.current[index] ?? cmp.spentCents)}`
       : chip
-        ? `${chip.amount} vs ${versus}`
+        ? `${chip.amount} vs ${hover === null && referenceLabel ? versusName(referenceLabel) : versus}`
         : `vs ${versus}`;
   const showChip = !upcoming && (!hasReference || difference || chip !== null);
   const projection =
@@ -87,15 +96,6 @@ export const Hero = () => {
     : chart === "band"
       ? "Spent"
       : "Flexible spent";
-  const pointKind = period.kind === "week" || period.kind === "year" ? period.kind : null;
-  const referenceLabel =
-    !hasReference || upcoming || cmp.referenceToDateCents === cmp.referenceTotalCents
-      ? null
-      : pointKind
-        ? `${name} by ${referencePoint(pointKind, through)}`
-        : monthly
-          ? `${name} by today`
-          : null;
   return (
     <section className="hero" aria-label="Spending pace">
       <header className="hero-head">

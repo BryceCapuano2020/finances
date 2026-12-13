@@ -1,4 +1,4 @@
-import { formatDollars, formatSigned, type IsoMonth } from "@finances/core";
+import { type FlexibleAverage, formatDollars, formatSigned, type IsoMonth } from "@finances/core";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { Card, ProgressBar } from "../../components/ui.tsx";
 import { breakdownHref } from "../../lib/countedList.ts";
@@ -14,8 +14,8 @@ import { PlanCell } from "./PlanCell.tsx";
 import { PlanTable } from "./PlanTable.tsx";
 import { Switch } from "./Switch.tsx";
 
-const heading = (view: PlanComparison, rows: PlanRow[]): string => {
-  const t = planTotals(rows);
+const heading = (view: PlanComparison, rows: PlanRow[], average?: FlexibleAverage): string => {
+  const t = planTotals(rows, average);
   return view === "avg"
     ? `${formatDollars(t.spentCents)} of avg ${formatDollars(t.avgMonthCents)}`
     : `${formatDollars(t.spentCents)} of ${formatDollars(t.plannedCents)} planned`;
@@ -73,6 +73,8 @@ const Figures = ({
 export const PlanGroup = ({
   title,
   rows,
+  off,
+  average,
   month,
   view,
   editing,
@@ -82,6 +84,8 @@ export const PlanGroup = ({
 }: {
   title: string;
   rows: PlanRow[];
+  off: string[];
+  average?: FlexibleAverage;
   month: IsoMonth;
   view: PlanComparison;
   editing: boolean;
@@ -89,7 +93,19 @@ export const PlanGroup = ({
   onPlanned: (categoryId: string, cents: number) => void;
   onTurnOff: (categoryId: string) => void;
 }) => (
-  <Card title={title} aside={<span className="num muted small">{heading(view, rows)}</span>} flush>
+  <Card
+    title={title}
+    aside={
+      <span className="num muted small">
+        {heading(
+          view,
+          rows.filter((r) => !off.includes(r.id)),
+          average,
+        )}
+      </span>
+    }
+    flush
+  >
     <PlanTable
       label={title}
       heads={[
@@ -105,7 +121,7 @@ export const PlanGroup = ({
         const avg = view === "avg";
         const top = Math.max(avg || !planned ? r.avgMonthCents : r.capCents, r.spentCents);
         return (
-          <tr key={r.id} className="plan-row">
+          <tr key={r.id} className={`plan-row ${off.includes(r.id) ? "off" : ""}`}>
             <th scope="row" className="plan-name">
               <span className="plan-icon">
                 <CategoryIcon name={r.name} group={r.group} size={15} />
@@ -130,7 +146,11 @@ export const PlanGroup = ({
             />
             <td className="r">
               {editing ? (
-                <Switch label={`Include ${r.name}`} checked onChange={() => onTurnOff(r.id)} />
+                <Switch
+                  label={`Include ${r.name}`}
+                  checked={!off.includes(r.id)}
+                  onChange={() => onTurnOff(r.id)}
+                />
               ) : null}
             </td>
           </tr>

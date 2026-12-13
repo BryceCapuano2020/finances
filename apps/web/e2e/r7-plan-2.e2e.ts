@@ -43,7 +43,6 @@ test("typing one plan into an empty month hides nothing", async ({ page }) => {
   const names = ["Flexible", "Non-monthly", "Bills"];
   const before = await Promise.all(names.map((n) => group(page, n).locator("tbody tr").count()));
   await expect(page.getByRole("button", { name: "Suggest a budget" })).toBeVisible();
-  const copy = await page.getByRole("button", { name: "Copy last month" }).count();
   await row(page, "Flexible", "Restaurants")
     .getByRole("button", { name: "Set plan for Restaurants" })
     .click();
@@ -54,8 +53,8 @@ test("typing one plan into an empty month hides nothing", async ({ page }) => {
   ).toBeFocused();
   const after = await Promise.all(names.map((n) => group(page, n).locator("tbody tr").count()));
   expect(after).toEqual(before);
-  await expect(page.getByRole("button", { name: "Suggest a budget" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Copy last month" })).toHaveCount(copy);
+  await expect(page.getByRole("button", { name: "Suggest a budget" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Copy last month" })).toHaveCount(0);
 });
 
 test("the Flexible tile and card come from the same rows, also when turned off", async ({

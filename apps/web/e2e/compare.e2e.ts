@@ -50,7 +50,7 @@ for (const width of [1440, 375]) {
         .evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
       expect(size).toBe(width > 600 ? 56 : 44);
       await expect(hero(page).locator(".compare-chip")).toHaveText(
-        /^(Up|Down)\$[\d,]+ vs avg month$/,
+        /^(Up|Down)\$[\d,]+ vs avg month by today$/,
       );
     });
 
