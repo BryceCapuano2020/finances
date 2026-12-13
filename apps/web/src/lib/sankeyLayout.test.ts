@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FlowLink, FlowNode } from "./cashflow.ts";
-import { layoutSankey } from "./sankeyLayout.ts";
+import { layoutSankey, spreadLabels } from "./sankeyLayout.ts";
 
 const nodes: FlowNode[] = [
   { id: "a", label: "A", col: 0, valueCents: 100 },
@@ -29,5 +29,25 @@ describe("layoutSankey", () => {
     expect(out.links.length).toBe(2);
     expect(out.links[0]?.width).toBeCloseTo(out.nodes.find((n) => n.id === "b")?.h ?? 0);
     expect(out.links[0]?.path.startsWith("M")).toBe(true);
+  });
+});
+
+describe("spreadLabels", () => {
+  it("keeps every label a gap apart and inside the limit", () => {
+    const out = spreadLabels([10, 11, 12, 13, 395, 399], 14, 400);
+    const sorted = [...out].sort((a, b) => a - b);
+    for (let i = 1; i < sorted.length; i += 1) {
+      expect((sorted[i] ?? 0) - (sorted[i - 1] ?? 0)).toBeGreaterThanOrEqual(14);
+    }
+    expect(Math.max(...out)).toBeLessThanOrEqual(400);
+    expect(Math.min(...out)).toBeGreaterThanOrEqual(0);
+  });
+  it("leaves spaced labels where they are", () => {
+    expect(spreadLabels([20, 60, 100], 14, 400)).toEqual([20, 60, 100]);
+  });
+  it("returns labels in the original order", () => {
+    const out = spreadLabels([100, 10, 11], 14, 400);
+    expect(out[1]).toBeLessThan(out[2] ?? 0);
+    expect(out[0]).toBe(100);
   });
 });

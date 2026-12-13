@@ -112,7 +112,7 @@ describe("GET /investments/performance", () => {
     expect((await s.get(range)).body.contributions.inCents).toBe(5_000);
   });
 
-  it("ends the series on the live value of open investment accounts", async () => {
+  it("ends the series on the live value of accounts that have history, without a spike", async () => {
     const s = await setup();
     await seedGrowth(s);
     await s.live(120_000);
@@ -127,7 +127,7 @@ describe("GET /investments/performance", () => {
     ]);
     const { body } = await s.get(range);
     expect(body.portfolioValueCents).toBe(150_000);
-    expect(body.series.at(-1)).toEqual({ date: "2026-02-01", valueCents: 150_000 });
+    expect(body.series.at(-1)).toEqual({ date: "2026-02-01", valueCents: 120_000 });
   });
 
   it("keeps history when the range ends before the latest balance", async () => {

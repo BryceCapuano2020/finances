@@ -81,7 +81,7 @@ describe("cashFlow", () => {
       "2026-12-01",
       "2026-12-31",
     );
-    expect(flow.expenseCents).toBe(5000);
+    expect(flow.expenseCents).toBe(12000);
   });
 
   it("keeps a refund larger than spending out and counts the outflows", () => {
@@ -122,13 +122,13 @@ describe("cashFlow", () => {
     const into = (flow: ReturnType<typeof cashFlow>, id: string) =>
       flow.links.filter((l) => l.target === id).reduce((s, l) => s + l.valueCents, 0);
 
-    it("feeds the hub with the net credit so the deficit equals the net", () => {
+    it("nets the credit into other spending so the hub equals what was spent", () => {
       const flow = cashFlow(snap(credits, extra), "2026-12-01", "2026-12-31");
       const deficit = flow.nodes.find((n) => n.id === "deficit");
-      expect(flow.netCents).toBe(-1000);
+      expect(flow.expenseCents).toBe(1000);
       expect(deficit?.valueCents).toBe(1000);
       expect(into(flow, "hub")).toBe(out(flow, "hub"));
-      expect(flow.nodes.some((n) => n.col === 0 && n.label === "Food")).toBe(true);
+      expect(flow.nodes.some((n) => n.col === 0 && n.label === "Food")).toBe(false);
     });
 
     it("labels the hub Spending when income is zero", () => {

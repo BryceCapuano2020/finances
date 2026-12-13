@@ -1,5 +1,5 @@
 import { addMonths, monthOf } from "../dates.ts";
-import type { IsoMonth, Snapshot, Transaction } from "../domain.ts";
+import type { Cents, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { countedTransactions } from "../flows/counted.ts";
 import { bigRefunds } from "../flows/refunds.ts";
 import { linkPaybacks } from "./paybacks.ts";
@@ -57,3 +57,19 @@ export const countedSpending = (
   month: IsoMonth,
   withPending = false,
 ): Transaction[] => countedIn(snapshot, expenseTransactions(snapshot, withPending), month);
+
+const monthsIn = (from: IsoDate, to: IsoDate): IsoMonth[] => {
+  const months: IsoMonth[] = [];
+  for (let m = monthOf(from); m <= monthOf(to); m = addMonths(m, 1)) months.push(m);
+  return months;
+};
+
+export const spendingRowsIn = (snapshot: Snapshot, from: IsoDate, to: IsoDate): Transaction[] => {
+  const expenses = expenseTransactions(snapshot, true);
+  return monthsIn(from, to)
+    .flatMap((m) => countedIn(snapshot, expenses, m))
+    .filter((t) => t.date >= from && t.date <= to);
+};
+
+export const spentInRange = (snapshot: Snapshot, from: IsoDate, to: IsoDate): Cents =>
+  spentCents(spendingRowsIn(snapshot, from, to));
