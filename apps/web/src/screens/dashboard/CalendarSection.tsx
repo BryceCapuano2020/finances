@@ -7,8 +7,6 @@ import {
   formatCents,
   formatDollars,
   type IsoDate,
-  type IsoMonth,
-  monthEnd,
   monthOf,
   netCents,
   type Period,
@@ -69,12 +67,6 @@ const monthGrid = (days: CalendarDay[]): (CalendarDay | string)[] => {
   return cells;
 };
 
-const monthsOf = (period: Period): IsoMonth[] => {
-  const first = monthOf(period.start);
-  const last = monthOf(period.end);
-  return first === last ? [first] : [first, last];
-};
-
 const datesOf = (period: Period, local: IsoDate): IsoDate[] => {
   if (period.kind === "day") return [period.start];
   if (period.kind === "month") return [local];
@@ -92,8 +84,21 @@ const Calendar = ({ period }: { period: Period }) => {
   const [, setPeriod] = usePeriod();
   const core = coreSnapshot(snapshot);
   const month = budgetMonth(period);
-  const months = period.kind === "month" ? [month] : monthsOf(period);
-  const days = months.flatMap((m) => calendarMonth(core, m, today).filter((d) => d.inMonth));
+  const monthDays = calendarMonth(core, month, today).filter((d) => d.inMonth);
+  const spill = (dates: IsoDate[]) =>
+    dates
+      .filter((date) => periodContains(period, date))
+      .map((date) => calendarMonth(core, monthOf(date), today).find((d) => d.date === date))
+      .filter((d): d is CalendarDay => d !== undefined);
+  const firstDate = monthDays[0]?.date ?? `${month}-01`;
+  const lastDate = monthDays.at(-1)?.date ?? `${month}-01`;
+  const before = Array.from({ length: mondayRow(firstDate) }, (_, i) =>
+    addDays(firstDate, i - mondayRow(firstDate)),
+  );
+  const after = Array.from({ length: WEEK - 1 - mondayRow(lastDate) }, (_, i) =>
+    addDays(lastDate, i + 1),
+  );
+  const days = [...spill(before), ...monthDays, ...spill(after)];
   const initial: IsoDate = days.find((d) => d.isToday)?.date ?? `${month}-01`;
   const [local, setLocal] = useState<IsoDate>(initial);
   const [cursor, setCursor] = useState<IsoDate | null>(null);
@@ -137,7 +142,7 @@ const Calendar = ({ period }: { period: Period }) => {
     if (period.kind === "month") setLocal(next);
   };
 
-  const monthRows = otherInRange(core, `${months[0]}-01`, monthEnd(months.at(-1) ?? month));
+  const monthRows = otherInRange(core, days[0]?.date ?? firstDate, days.at(-1)?.date ?? lastDate);
   const hasTransfers = (date: IsoDate): boolean =>
     splitOther(monthRows.get(date) ?? [], kinds).transfers.length > 0;
 

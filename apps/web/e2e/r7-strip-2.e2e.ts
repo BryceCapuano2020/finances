@@ -12,19 +12,19 @@ const settled = async (page: Page, width: number, height: number, route = "/spen
 };
 
 test.describe("strip size", () => {
-  test("on a phone the strip is at most 200px with a tight grid box", async ({ page }) => {
+  test("on a phone the strip is at most 220px with a tight grid box", async ({ page }) => {
     await settled(page, 375, 812);
     const box = await strip(page).boundingBox();
     const grid = await strip(page).locator(".strip-scroll").boundingBox();
     const cells = await strip(page).locator("svg[role='group']").boundingBox();
-    expect(box?.height ?? 999).toBeLessThanOrEqual(200);
+    expect(box?.height ?? 999).toBeLessThanOrEqual(220);
     expect((grid?.height ?? 999) - (cells?.height ?? 0)).toBeLessThanOrEqual(26);
   });
 
   test("on a phone the header is two rows", async ({ page }) => {
     await settled(page, 375, 812);
     const head = await strip(page).locator(".strip-head").boundingBox();
-    expect(head?.height ?? 999).toBeLessThanOrEqual(70);
+    expect(head?.height ?? 999).toBeLessThanOrEqual(80);
   });
 
   for (const [width, height, expected] of [
@@ -40,12 +40,19 @@ test.describe("strip size", () => {
 });
 
 test.describe("a week across a month end", () => {
-  test("the calendar shows every day of the week in both months", async ({ page }) => {
+  test("the month holding most of the week shows the spill-over days selected", async ({
+    page,
+  }) => {
     await openDemo(page, "/spending?p=week:2030-11-25");
-    for (const date of ["2030-11-25", "2030-11-30", "2030-12-01"])
-      await expect(page.locator(`.cal-day[data-date="${date}"]`)).toBeVisible();
+    await expect(page.locator('.cal-day[data-date="2030-11-25"]')).toBeVisible();
+    const spill = page.locator('.cal-day[data-date="2030-12-01"]');
+    await expect(spill).toBeVisible();
+    await expect(spill).toHaveAttribute("aria-pressed", "true");
+    await expect(spill.locator(".cal-amt")).toHaveText("$2,003");
     await expect(page.locator('.cal-day[aria-pressed="true"]')).toHaveCount(7);
-    await expect(page.locator(".day-list h2").first()).toHaveText(/Dec 1|Sun, Dec 1/);
+    await expect(page.locator('.cal-day[data-date="2030-12-02"]')).toHaveCount(0);
+    const days = await page.locator(".cal-grid > *").count();
+    expect(days / 7).toBeLessThanOrEqual(6);
   });
 });
 

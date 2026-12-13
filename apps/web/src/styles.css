@@ -3608,21 +3608,18 @@ main:focus {
     flex: 1 0 100%;
     justify-content: space-between;
   }
-  .strip-controls :is(.btn, .segmented button):not(#hit) {
-    min-height: 32px;
-  }
-  .strip-controls .btn:not(#hit) {
-    min-width: 32px;
-    padding: 0;
+  .strip-controls .segmented button:not(#hit) {
+    padding: 0 var(--s2);
   }
   .strip-months {
     height: 14px;
   }
   .strip-months .strip-month:not(#hit) {
-    min-height: 0;
-    min-width: 0;
+    align-items: flex-start;
+    justify-content: flex-start;
   }
   .strip-inner svg {
+    position: relative;
     width: 100%;
   }
   .breakdown li,
