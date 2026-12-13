@@ -1,31 +1,35 @@
 import {
   formatDollars,
   type IsoDate,
-  periodContains,
+  type Period,
+  type PeriodKind,
   periodOf,
-  type Shade,
   shiftPeriod,
   stepAllowed,
   yearStrip,
 } from "@finances/core";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
-import { HeatCells } from "../charts/HeatCells.tsx";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useData } from "../data.tsx";
 import { usePeriod, usePeriodLimits } from "../hooks/usePeriod.ts";
 import { longDay, monthName } from "../lib/dates.ts";
 import { coreSnapshot } from "../lib/merchant.ts";
-import { PERIOD_KINDS, withKind } from "../lib/periodView.ts";
-import { stripLayout } from "../lib/stripLayout.ts";
+import { monthOnly, PERIOD_KINDS, withKind } from "../lib/periodView.ts";
+import { stripDisabled, stripLayout, stripYear } from "../lib/stripLayout.ts";
+import { StripGrid } from "./StripGrid.tsx";
 
-const LEGEND: Shade[] = [1, 2, 3, 4];
+const LEGEND = [0, 1, 2, 3, 4];
 const KIND_LABELS = { day: "Day", week: "Week", month: "Month", year: "Year" };
 
-export const YearStrip = () => {
+export const YearStrip = ({ kinds = PERIOD_KINDS }: { kinds?: readonly PeriodKind[] }) => {
   const { snapshot, today } = useData();
-  const [period, setPeriod] = usePeriod();
+  const [picked, setPeriod] = usePeriod();
   const limits = usePeriodLimits();
-  const year = Number(period.start.slice(0, 4));
+  const monthly = kinds.length === 1 && kinds[0] === "month";
+  const period = monthly ? monthOnly(picked, today) : picked;
+  const [shown, setShown] = useState(() => stripYear(period, Number(period.start.slice(0, 4))));
+  const year = stripYear(period, shown);
+  if (year !== shown) setShown(year);
   const days = useMemo(
     () => yearStrip(coreSnapshot(snapshot), year, today),
     [snapshot, year, today],
@@ -33,6 +37,7 @@ export const YearStrip = () => {
   const layout = useMemo(() => stripLayout(days), [days]);
   const scroller = useRef<HTMLDivElement>(null);
   const total = days.reduce((sum, d) => sum + d.spentCents, 0);
+  const spent = new Map(days.map((d) => [d.date, d.spentCents]));
 
   const anchorCol = layout.cells.find((c) => c.day.date === today)?.col ?? layout.columns - 1;
 
@@ -41,29 +46,34 @@ export const YearStrip = () => {
     if (box) box.scrollLeft = (anchorCol / layout.columns) * box.scrollWidth - box.clientWidth / 2;
   }, [anchorCol, layout.columns]);
 
-  const pick = (kind: "day" | "week" | "month", date: IsoDate) => () =>
-    setPeriod(periodOf(kind, date));
+  const step = (steps: number) => {
+    if (stepAllowed(period, steps, limits)) setPeriod(shiftPeriod(period, steps));
+  };
+  const periodAt = (date: IsoDate): Period => periodOf(monthly ? "month" : period.kind, date);
 
   return (
     <section className="strip" aria-label="Year strip">
       <header className="strip-head">
-        <h2 className="strip-year">
-          {year}
-          <span className="num muted">{formatDollars(total)}</span>
-        </h2>
+        <div className="strip-total">
+          <h2 className="strip-year">{year}</h2>
+          <div className="hero-fig">
+            <div className="label">Year total</div>
+            <div className="num value">{formatDollars(total)}</div>
+          </div>
+        </div>
         <div className="strip-controls">
           <button
             type="button"
             className="btn ghost"
             aria-label="Previous period"
-            disabled={!stepAllowed(period, -1, limits)}
-            onClick={() => setPeriod(shiftPeriod(period, -1))}
+            aria-disabled={!stepAllowed(period, -1, limits)}
+            onClick={() => step(-1)}
           >
             <ChevronLeft size={18} strokeWidth={1.75} aria-hidden="true" />
           </button>
           <fieldset className="segmented">
             <legend className="sr">Period</legend>
-            {PERIOD_KINDS.map((kind) => (
+            {kinds.map((kind) => (
               <button
                 key={kind}
                 type="button"
@@ -79,8 +89,8 @@ export const YearStrip = () => {
             type="button"
             className="btn ghost"
             aria-label="Next period"
-            disabled={!stepAllowed(period, 1, limits)}
-            onClick={() => setPeriod(shiftPeriod(period, 1))}
+            aria-disabled={!stepAllowed(period, 1, limits)}
+            onClick={() => step(1)}
           >
             <ChevronRight size={18} strokeWidth={1.75} aria-hidden="true" />
           </button>
@@ -96,29 +106,23 @@ export const YearStrip = () => {
                 className="strip-month"
                 disabled={`${month}-31` < limits.first || `${month}-01` > limits.last}
                 style={{ left: `${(col / layout.columns) * 100}%` }}
-                onClick={pick("month", `${month}-01`)}
+                onClick={() => setPeriod(periodOf("month", `${month}-01`))}
               >
                 {monthName(month).slice(0, 3)}
               </button>
             ))}
           </div>
-          <HeatCells
+          <StripGrid
+            layout={layout}
             label={`Spending by day in ${year}`}
-            cells={layout.cells.map(({ col, row, day }) => ({
-              col,
-              row,
-              shade: day.shade,
-              muted: day.future,
-              today: day.date === today,
-              selected: periodContains(period, day.date),
-              label: `${longDay(day.date)}, ${formatDollars(day.spentCents)}`,
-              onSelect: pick("day", day.date),
-            }))}
-            columns={layout.columnDates.map((date, col) => ({
-              col,
-              label: `Week of ${longDay(date)}`,
-              onSelect: pick("week", date),
-            }))}
+            info={{
+              disabled: (date) => stripDisabled(date, limits),
+              label: (date) => `${longDay(date)}, ${formatDollars(spent.get(date) ?? 0)}`,
+              periodAt,
+              select: (date) => setPeriod(periodAt(date)),
+              selected: period,
+              today,
+            }}
           />
         </div>
       </div>

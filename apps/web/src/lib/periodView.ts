@@ -1,19 +1,42 @@
-import { type IsoDate, type Period, periodContains, periodOf } from "@finances/core";
-import { longDay, monthName, shortDate } from "./dates.ts";
+import {
+  addDays,
+  type IsoDate,
+  monthOf,
+  type Period,
+  periodContains,
+  periodOf,
+} from "@finances/core";
+import { fullDate, monthName, shortDate } from "./dates.ts";
 
 export const PERIOD_KINDS = ["day", "week", "month", "year"] as const;
 
+const WEEK_MIDDLE = 3;
+
+const year = (iso: IsoDate): string => iso.slice(0, 4);
+
 export const periodLabel = (period: Period): string => {
-  if (period.kind === "day") return longDay(period.start);
-  if (period.kind === "week") return `${shortDate(period.start)} to ${shortDate(period.end)}`;
-  if (period.kind === "month") return monthName(period.start.slice(0, 7));
-  return period.start.slice(0, 4);
+  if (period.kind === "day") return fullDate(period.start);
+  if (period.kind === "week") {
+    const from = year(period.start) === year(period.end) ? "" : `, ${year(period.start)}`;
+    return `${shortDate(period.start)}${from} to ${shortDate(period.end)}, ${year(period.end)}`;
+  }
+  if (period.kind === "month")
+    return `${monthName(period.start.slice(0, 7))} ${year(period.start)}`;
+  return year(period.start);
 };
 
 export const withKind = (period: Period, kind: Period["kind"], today: IsoDate): Period =>
   periodOf(kind, periodContains(period, today) ? today : period.start);
 
-export const budgetMonth = (period: Period): string => period.start.slice(0, 7);
+export const budgetMonth = (period: Period): string =>
+  monthOf(period.kind === "week" ? addDays(period.start, WEEK_MIDDLE) : period.start);
+
+export const monthOnly = (period: Period, today: IsoDate): Period => {
+  if (period.kind === "month") return period;
+  if (period.kind !== "year") return periodOf("month", `${budgetMonth(period)}-01`);
+  if (periodContains(period, today)) return periodOf("month", today);
+  return periodOf("month", period.end < today ? period.end : period.start);
+};
 
 export const periodThrough = (period: Period, today: IsoDate): IsoDate => {
   if (today < period.start) return period.start;

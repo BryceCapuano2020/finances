@@ -182,10 +182,7 @@ export const Hero = () => {
         ) : null}
       </div>
       <Breakdown slices={periodBreakdown(snapshot, period.start, period.end)} />
-      <CalendarSection
-        month={calendarMonthOf(period, today)}
-        day={period.kind === "day" ? period.start : undefined}
-      />
+      <CalendarSection />
     </section>
   );
 };

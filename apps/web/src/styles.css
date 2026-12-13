@@ -3397,6 +3397,15 @@ main:focus {
 .breakdown .inside li {
   grid-template-columns: 28px minmax(96px, 172px) minmax(0, 1fr) auto;
 }
+.day-list .more:not(#hit) {
+  width: 100%;
+}
+.day-list .more .grow {
+  flex: 1;
+}
+.day-list .inside {
+  padding-left: var(--s6);
+}
 .day-list .tx-link:not(#hit) {
   display: flex;
   align-items: center;
@@ -3436,10 +3445,12 @@ main:focus {
   text-align: left;
   cursor: pointer;
 }
-.cal-day.out {
+.cal-blank {
+  min-height: 72px;
+}
+.cal-day.future {
   background: none;
-  color: var(--text-3);
-  cursor: default;
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .shade-1 {
   --tint: 14%;
@@ -3464,7 +3475,6 @@ main:focus {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
-  margin-bottom: var(--s5);
 }
 .strip-head {
   display: flex;
@@ -3473,17 +3483,22 @@ main:focus {
   gap: var(--s3);
   flex-wrap: wrap;
 }
-.strip-year {
+.strip-total {
   display: flex;
-  align-items: baseline;
-  gap: var(--s3);
+  align-items: center;
+  gap: var(--s4);
+}
+.strip-year {
   margin: 0;
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 600;
 }
-.strip-year .num {
-  font-size: 13px;
-  font-weight: 500;
+.strip-total .hero-fig .value {
+  font-size: 17px;
+}
+.strip-controls .btn[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
 }
 .strip-controls {
   display: flex;
@@ -3495,6 +3510,8 @@ main:focus {
   color: var(--surface);
 }
 .strip-scroll {
+  padding: 3px;
+  margin: -3px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -3517,8 +3534,12 @@ main:focus {
   color: var(--text-2);
   cursor: pointer;
 }
-.strip-month:hover {
+.strip-month:hover:not(:disabled) {
   color: var(--accent-ink);
+}
+.strip-month:disabled {
+  color: var(--text-3);
+  cursor: default;
 }
 .strip-inner svg {
   display: block;
@@ -3527,6 +3548,7 @@ main:focus {
 }
 .heat-cell {
   cursor: pointer;
+  pointer-events: all;
 }
 .heat-cell:not(:is(.shade-1, .shade-2, .shade-3, .shade-4)) {
   fill: var(--surface-2);
@@ -3544,13 +3566,42 @@ main:focus {
 .heat-week:hover {
   fill: var(--accent);
 }
-.heat-today {
+.heat-outline {
   fill: none;
-  stroke: var(--text);
+  stroke: var(--accent);
   stroke-width: 1.5;
   pointer-events: none;
 }
-.heat-outline {
+.heat-cell.future {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.heat-many .heat-cell:not(.selected),
+.heat-few .heat-cell:not(.selected) {
+  opacity: 0.5;
+}
+.heat-many .heat-cell.hover,
+.heat-few .heat-cell.hover {
+  opacity: 1;
+}
+.heat-many .heat-cell.off,
+.heat-few .heat-cell.off {
+  cursor: not-allowed;
+  opacity: 0.3;
+}
+.heat-few .heat-cell.selected {
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+.heat-cell.hover {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.heat-cell:focus {
+  outline: none;
+}
+.heat-today {
   fill: none;
   stroke: var(--accent);
   stroke-width: 1.5;
@@ -3563,6 +3614,9 @@ main:focus {
   gap: var(--s1);
   font-size: 12px;
   color: var(--text-2);
+}
+.swatch.shade-0 {
+  background: var(--surface-2);
 }
 .swatch {
   width: 12px;

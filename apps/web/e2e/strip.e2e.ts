@@ -20,42 +20,44 @@ for (const width of [1440, 375]) {
       }
     });
 
-    test("the month line sits above the strip", async ({ page }) => {
+    test("the strip sits above the period title", async ({ page }) => {
       await openDemo(page, "/spending");
       const line = await heading(page).boundingBox();
       const top = await strip(page).boundingBox();
-      expect(line?.y ?? Infinity).toBeLessThan(top?.y ?? 0);
+      expect(top?.y ?? Infinity).toBeLessThan(line?.y ?? 0);
     });
 
     test("outlines the month and rings today", async ({ page }) => {
       await openDemo(page, "/spending");
-      await expect(strip(page).locator(".heat-outline")).toHaveCount(1);
+      await expect(strip(page).locator(".heat-cell.selected")).toHaveCount(31);
       await expect(strip(page).locator(".heat-today")).toHaveCount(1);
       await expect(strip(page).getByRole("heading", { name: /^2030/ })).toBeVisible();
       await expect(strip(page).getByRole("button", { name: "Month", exact: true })).toHaveAttribute(
         "aria-pressed",
         "true",
       );
-      await expect(heading(page)).toHaveText("December");
+      await expect(heading(page)).toHaveText("December 2030");
     });
 
     test("a day, a week column and a month label set the period", async ({ page }) => {
       await openDemo(page, "/spending");
+      await strip(page).getByRole("button", { name: "Day", exact: true }).click();
       await day(page, "Tue, Dec 3").click();
       await expect(page).toHaveURL(/p=day:2030-12-03/);
-      await expect(heading(page)).toHaveText("Tue, Dec 3");
+      await expect(heading(page)).toHaveText("Tue, Dec 3, 2030");
       await expect(strip(page).getByRole("button", { name: "Day", exact: true })).toHaveAttribute(
         "aria-pressed",
         "true",
       );
-      await strip(page).getByRole("button", { name: "Week of Mon, Dec 2", exact: true }).click();
+      await strip(page).getByRole("button", { name: "Week", exact: true }).click();
+      await day(page, "Mon, Dec 2").click();
       await expect(page).toHaveURL(/p=week:2030-12-02/);
-      await expect(heading(page)).toHaveText("Dec 2 to Dec 8");
+      await expect(heading(page)).toHaveText("Dec 2 to Dec 8, 2030");
       await strip(page).getByRole("button", { name: "Nov", exact: true }).click();
       await expect(page).toHaveURL(/p=month:2030-11-01/);
-      await expect(heading(page)).toHaveText("November");
+      await expect(heading(page)).toHaveText("November 2030");
       await page.goBack();
-      await expect(heading(page)).toHaveText("Dec 2 to Dec 8");
+      await expect(heading(page)).toHaveText("Dec 2 to Dec 8, 2030");
     });
 
     test("the period follows you to another room", async ({ page }) => {
@@ -65,15 +67,15 @@ for (const width of [1440, 375]) {
       await nav.getByRole("link", { name: /^Plan/ }).click();
       await expect(page).toHaveURL(/#\/plan\?p=month:2030-11-01/);
       await nav.getByRole("link", { name: /^Spending/ }).click();
-      await expect(heading(page)).toHaveText("November");
+      await expect(heading(page)).toHaveText("November 2030");
     });
 
     test("the control changes the kind and keeps today in view", async ({ page }) => {
       await openDemo(page, "/spending");
       await strip(page).getByRole("button", { name: "Day", exact: true }).click();
-      await expect(heading(page)).toHaveText("Tue, Dec 10");
+      await expect(heading(page)).toHaveText("Tue, Dec 10, 2030");
       await strip(page).getByRole("button", { name: "Week", exact: true }).click();
-      await expect(heading(page)).toHaveText("Dec 9 to Dec 15");
+      await expect(heading(page)).toHaveText("Dec 9 to Dec 15, 2030");
       await strip(page).getByRole("button", { name: "Year", exact: true }).click();
       await expect(page).toHaveURL(/p=year:2030-01-01/);
       await expect(heading(page)).toHaveText("2030");
@@ -93,9 +95,9 @@ for (const width of [1440, 375]) {
     test("the strip picks the budget month in Plan", async ({ page }) => {
       await openDemo(page, "/plan");
       await strip(page).getByRole("button", { name: "Nov", exact: true }).click();
-      await expect(page.getByRole("heading", { name: "Budget Nov 2030" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "November 2030" })).toBeVisible();
       await day(page, "Mon, Dec 2").click();
-      await expect(page.getByRole("heading", { name: "Budget Dec 2030" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "December 2030" })).toBeVisible();
     });
   });
 }
@@ -171,6 +173,6 @@ test.describe("error boundary", () => {
     await expect(frame.getByRole("link", { name: "Reload" })).toHaveCount(0);
     await goTo(page, "/spending");
     await expect(frame).toHaveCount(0);
-    await expect(heading(page)).toHaveText("December");
+    await expect(heading(page)).toHaveText("December 2030");
   });
 });
