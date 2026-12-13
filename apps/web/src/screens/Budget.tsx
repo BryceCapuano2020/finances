@@ -30,7 +30,7 @@ import { billRows } from "../lib/fixedChecklist.ts";
 import { projectedVisible } from "../lib/hero.ts";
 import { coreSnapshot } from "../lib/merchant.ts";
 import { budgetMonth, monthOnly, periodLabel } from "../lib/periodView.ts";
-import { daysLeft, type PlanComparison, planRows, planTotals } from "../lib/planView.ts";
+import { daysLeft, hiddenRow, type PlanComparison, planRows, planTotals } from "../lib/planView.ts";
 import { FixedChecklist } from "./budget/FixedChecklist.tsx";
 import { PlanGroup } from "./budget/PlanGroup.tsx";
 import { PlanTiles } from "./budget/PlanTiles.tsx";
@@ -108,12 +108,26 @@ export const Budget = () => {
     .map((s) => ({ section: s, rows: planRows(s, averages) }));
   const flexibleRows = groups.find((g) => g.section.key === "flexible")?.rows ?? [];
   const flexAverage = flexibleAverage(snapshot, month, today, historyFrom);
+  const bills = billRows(snapshot, month, today, shownOff, spending, showUnused || fresh);
+  const billed = new Set(bills.map((b) => b.id));
+  const scheduled = new Set(snapshot.recurring.map((s) => s.categoryId ?? ""));
+  const hiddenFlexible = hiddenRow(
+    snapshot.categories,
+    averages,
+    spending,
+    settings.offCategoryIds,
+  );
+  const hiddenRows = hiddenFlexible ? [hiddenFlexible] : [];
   const group = (key: string) => {
     const found = groups.find((g) => g.section.key === key);
     return found && !drafting ? (
       <PlanGroup
         title={found.section.label}
-        rows={found.rows}
+        rows={
+          found.section.key === "flexible"
+            ? [...found.rows, ...hiddenRows]
+            : found.rows.filter((r) => !billed.has(r.id))
+        }
         off={settings.offCategoryIds}
         {...(found.section.key === "flexible" ? { average: flexAverage } : {})}
         month={month}
@@ -125,7 +139,6 @@ export const Budget = () => {
       />
     ) : null;
   };
-  const bills = billRows(snapshot, month, today, shownOff, spending, showUnused || fresh);
   const sums = billsPaid(snapshot, month, today);
   useEffect(() => {
     if (!refocus || drafting) return;
@@ -220,6 +233,7 @@ export const Budget = () => {
       <SinkingFunds
         plans={sinkingFunds(snapshot, today, settings)}
         settings={settings}
+        scheduled={scheduled}
         categories={snapshot.categories}
         defaultDue={addDays(today, FUND_DEFAULT_DAYS)}
         onChange={(next) => run(() => editors.saveSettings(next))}

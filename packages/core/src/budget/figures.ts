@@ -63,7 +63,9 @@ export const proratedAverages = (
         ? a.avgMonthCents
         : Math.round((a.avgMonthCents * days) / dayOf(last));
       entry.toDateCents += whole
-        ? a.avgToDateCents
+        ? today >= end
+          ? a.avgMonthCents
+          : a.avgToDateCents
         : Math.round((a.avgMonthCents * elapsed) / dayOf(last));
       totals.set(a.categoryId, entry);
     }

@@ -16,12 +16,14 @@ export const SinkingFunds = ({
   plans,
   settings,
   categories,
+  scheduled,
   defaultDue,
   onChange,
 }: {
   plans: SinkingFundPlan[];
   settings: BudgetSettings;
   categories: Category[];
+  scheduled: Set<string>;
   defaultDue: string;
   onChange: (next: BudgetSettings) => void;
 }) => {
@@ -36,11 +38,13 @@ export const SinkingFunds = ({
       c.kind === "expense" &&
       !c.disabled &&
       c.variability === "non_monthly" &&
+      !scheduled.has(c.id) &&
       !settings.sinkingFunds.some((f) => f.categoryId === c.id),
   );
+  const funds = settings.sinkingFunds.filter((f) => !scheduled.has(f.categoryId));
   return (
     <Card title="Sinking funds" flush>
-      {settings.sinkingFunds.length > 0 ? (
+      {funds.length > 0 ? (
         <table className="t fund-grid">
           <thead>
             <tr>
@@ -61,7 +65,7 @@ export const SinkingFunds = ({
             </tr>
           </thead>
           <tbody>
-            {settings.sinkingFunds.map((fund) => {
+            {funds.map((fund) => {
               const plan = plans.find((p) => p.categoryId === fund.categoryId);
               const name = names.get(fund.categoryId) ?? fund.categoryId;
               return (

@@ -119,6 +119,15 @@ describe("projected flexible", () => {
   });
 });
 
+describe("rangeAverages for a finished month", () => {
+  it("reads by-today as the whole average for every category", () => {
+    const averages = rangeAverages(snapshot, "2030-11-01", "2030-11-30", "2030-11-30");
+    const groceries = averages.get("groceries");
+    expect(groceries?.avgCents).toBeGreaterThan(0);
+    for (const a of averages.values()) expect(a.toDateCents).toBe(a.avgCents);
+  });
+});
+
 describe("bills due", () => {
   it("lists the insurance bill on the calendar, in bills left and in the projection", () => {
     const due = calendarMonth(snapshot, month, DEMO_TODAY).find((d) => d.date === "2030-12-20");

@@ -1,4 +1,5 @@
 import {
+  type Category,
   type CategoryAverage,
   type FlexibleAverage,
   formatCents,
@@ -7,6 +8,7 @@ import {
   type IsoMonth,
   monthEnd,
   monthOf,
+  roundedToDollars,
   vsAverageCents,
 } from "@finances/core";
 import type { BudgetSection } from "./budget.ts";
@@ -23,6 +25,7 @@ export interface PlanRow {
   plannedCents: number;
   rolloverCents: number;
   capCents: number;
+  hidden?: true;
 }
 
 export interface PlanTotals {
@@ -76,3 +79,50 @@ export const daysLeft = (month: IsoMonth, today: IsoDate): number => {
 
 export const overLabel = (overCents: number): string =>
   `${overCents < 100 ? formatCents(overCents) : formatDollars(overCents)} over`;
+
+export const shownRows = (rows: PlanRow[], skip: (row: PlanRow) => boolean): PlanRow[] => {
+  const counted = rows.filter((r) => !skip(r));
+  const rounded = (pick: (r: PlanRow) => number) =>
+    new Map(counted.map((r, i) => [r.id, roundedToDollars(counted.map(pick))[i] ?? 0]));
+  const spent = rounded((r) => r.spentCents);
+  const avg = rounded((r) => r.avgMonthCents);
+  return rows.map((r) => ({
+    ...r,
+    spentCents: spent.get(r.id) ?? r.spentCents,
+    avgMonthCents: avg.get(r.id) ?? r.avgMonthCents,
+  }));
+};
+
+export const hiddenRow = (
+  categories: Category[],
+  averages: Map<string, CategoryAverage>,
+  spending: Array<{ categoryId: string | null; amountCents: number }>,
+  off: string[],
+): PlanRow | null => {
+  const ids = new Set(
+    categories
+      .filter(
+        (c) =>
+          c.disabled && c.kind === "expense" && c.variability === "flexible" && !off.includes(c.id),
+      )
+      .map((c) => c.id),
+  );
+  if (ids.size === 0) return null;
+  const mine = [...ids].map((id) => averages.get(id));
+  const total = (pick: (a: CategoryAverage) => number) =>
+    mine.reduce((sum, a) => sum + (a ? pick(a) : 0), 0);
+  return {
+    id: "hidden",
+    name: "Hidden",
+    group: "",
+    spentCents: spending
+      .filter((t) => ids.has(t.categoryId ?? ""))
+      .reduce((sum, t) => sum - t.amountCents, 0),
+    avgMonthCents: total((a) => a.avgMonthCents),
+    avgToDateCents: total((a) => a.avgToDateCents),
+    plannedCents: 0,
+    rolloverCents: 0,
+    capCents: 0,
+    hidden: true,
+  };
+};

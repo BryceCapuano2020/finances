@@ -5,6 +5,7 @@ import {
   changeCents,
   changeTone,
   ellipsize,
+  shownFigures,
   signedCents,
   sliderMaxDollars,
   tableOrder,
@@ -144,5 +145,27 @@ describe("signedCents", () => {
   it("keeps cents and uses one minus glyph", () => {
     expect(signedCents(-6624)).toBe("\u2212$66.24");
     expect(signedCents(1500)).toBe("+$15.00");
+  });
+});
+
+describe("shownFigures", () => {
+  const rows = [
+    node("g", 2, 70000, { kind: "group", avgCents: 70000, usualCents: 50000 }),
+    node("a", 3, 20040, { parent: "g", avgCents: 20040, usualCents: 10040 }),
+    node("b", 3, 20040, { parent: "g", avgCents: 20040, usualCents: 20040 }),
+    node("c", 3, 29920, { parent: "g", avgCents: 29920, usualCents: 19920 }),
+  ];
+
+  it("rounds the rows of a group so they add up to the group total", () => {
+    const shown = shownFigures(rows);
+    const kids = ["a", "b", "c"].map((id) => shown.get(id));
+    expect(kids.reduce((n, f) => n + (f?.valueCents ?? 0), 0)).toBe(shown.get("g")?.valueCents);
+    expect(kids.reduce((n, f) => n + (f?.avgCents ?? 0), 0)).toBe(shown.get("g")?.avgCents);
+    expect(kids.reduce((n, f) => n + (f?.usualCents ?? 0), 0)).toBe(shown.get("g")?.usualCents);
+  });
+
+  it("keeps a lone figure as plain whole dollars and null as null", () => {
+    const shown = shownFigures([node("x", 0, 12350)]);
+    expect(shown.get("x")).toEqual({ valueCents: 12400, avgCents: null, usualCents: null });
   });
 });
