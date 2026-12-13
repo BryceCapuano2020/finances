@@ -155,7 +155,7 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 
 ## Refunds and the net rule (2026-12-13)
 
-- A big refund stays out of spending until it is reviewed. Confirm in Review nets it inside its category. Exclude keeps it out for good.
+- A refund or payback nets inside its category as soon as it appears. Nothing is held out. Review shows big credits for a look, and Exclude is the only way to keep one out of spending.
 - A manual edit always wins over a rule or the hold.
 - Moving a charge between categories never changes total spending.
 - A saved rule applies only to its own rows and never overrides a manual edit.
