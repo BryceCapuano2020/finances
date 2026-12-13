@@ -166,7 +166,7 @@ export const RuleEditor = ({
         </label>
       </div>
       <div className="field">
-        Tags
+        <span>Tags</span>
         <div className="rule-tags">
           {tags.map((t) => (
             <button
