@@ -21,6 +21,11 @@ describe("whenParts", () => {
     ).toBe("Merchant contains");
   });
 
+  it("shows the cleaned merchant name", () => {
+    const parts = whenParts(rule({ merchant: { op: "eq", value: "SQ *CORNER CAFE" } }), accounts);
+    expect(parts[0]?.value).toBe("Corner Cafe");
+  });
+
   it("reads amount, account and statement conditions", () => {
     const parts = whenParts(
       rule({

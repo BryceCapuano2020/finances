@@ -2,6 +2,7 @@ import {
   type Account,
   accountDisplayName,
   type Category,
+  cleanMerchant,
   formatSigned,
   matchesRule,
   type Rule,
@@ -15,6 +16,7 @@ import { Select } from "../../components/Select.tsx";
 import { TransactionLink } from "../../components/TransactionLink.tsx";
 import { useEditors } from "../../hooks/useEditors.ts";
 import { shortDate } from "../../lib/dates.ts";
+import { rowTitle } from "../../lib/merchant.ts";
 import {
   type AmountOp,
   criteriaFromDraft,
@@ -203,7 +205,7 @@ export const RuleEditor = ({
         {matched.slice(0, PREVIEW_LIMIT).map((t) => (
           <div className="rule-preview-row" key={t.id}>
             <TransactionLink id={t.id}>
-              {t.merchant}
+              {cleanMerchant(rowTitle(t).title)}
               <small className="muted">
                 {shortDate(t.date)}, {accountName(t.accountId)}
               </small>

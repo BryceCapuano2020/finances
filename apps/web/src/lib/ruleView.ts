@@ -2,6 +2,7 @@ import {
   type Account,
   accountDisplayName,
   type Category,
+  cleanMerchant,
   type Rule,
   type Tag,
 } from "@finances/core";
@@ -35,7 +36,7 @@ export const whenParts = ({ criteria }: Rule, accounts: Account[]): WhenPart[] =
       ? [
           {
             label: merchant.op === "eq" ? "Merchant is" : "Merchant contains",
-            value: merchant.value,
+            value: cleanMerchant(merchant.value),
           },
         ]
       : []),
