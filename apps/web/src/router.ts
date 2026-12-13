@@ -103,7 +103,7 @@ export const useRouteEffects = (title: string): void => {
 
   const first = useRef(true);
   useEffect(() => {
-    document.title = title;
+    if (!document.querySelector(".error-frame")) document.title = title;
     if (!first.current)
       document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true });
     first.current = false;

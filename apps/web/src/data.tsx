@@ -157,9 +157,9 @@ const loadLive = async (backfill: boolean): Promise<Loaded> => {
 
 const load = (): Promise<Loaded> => {
   const backfill = readBackfill(localStorage);
-  return new URLSearchParams(window.location.search).has("demo")
-    ? loadDemo(backfill)
-    : loadLive(backfill);
+  if (new URLSearchParams(window.location.search).has("demo")) return loadDemo(backfill);
+  sessionStorage.removeItem(DEMO_EDITS_KEY);
+  return loadLive(backfill);
 };
 
 export const DataProvider = ({

@@ -12,7 +12,7 @@ import {
 interface ToastAction {
   label: string;
   run: () => unknown;
-  focus?: string;
+  focus?: string | (() => string);
 }
 
 interface ToastState {
@@ -32,11 +32,15 @@ const Context = createContext<ToastApi>({ show: () => 0, dismiss: () => {} });
 
 export const useToast = (): ToastApi => useContext(Context);
 
-const focusTarget = (selector: string | undefined) => {
-  if (!selector) return;
+const focusTarget = (focus: ToastAction["focus"]) => {
+  if (!focus) return;
   requestAnimationFrame(() => {
-    const target = document.querySelector<HTMLElement>(selector);
-    (target ?? document.querySelector<HTMLElement>("main h1"))?.focus({ preventScroll: true });
+    const target = document.querySelector<HTMLElement>(
+      typeof focus === "function" ? focus() : focus,
+    );
+    target?.focus({ preventScroll: true });
+    if (target && document.activeElement === target) return;
+    document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true });
   });
 };
 
@@ -99,8 +103,9 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "z" && toast?.action && !isTyping(e.target) && !e.metaKey && !e.ctrlKey)
-        undo(toast);
+      if (e.key !== "z" || e.altKey || !toast?.action || isTyping(e.target)) return;
+      e.preventDefault();
+      undo(toast);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

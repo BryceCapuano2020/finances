@@ -114,7 +114,7 @@ const Shell = () => {
       }
       top={<RoomHeader route={route} badges={badges} />}
     >
-      <ErrorBoundary resetKey={`${location.path}?${location.params}`}>
+      <ErrorBoundary resetKey={`${location.path}?${location.params}`} title={pageTitle(route)}>
         <Screen />
       </ErrorBoundary>
     </Frame>
