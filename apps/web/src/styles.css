@@ -570,7 +570,7 @@ button.chip[aria-pressed="true"] {
 }
 .conn-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 10rem 3rem 11rem;
+  grid-template-columns: minmax(0, 1fr) 8rem 9rem 11rem;
   align-items: center;
   gap: var(--s3);
   padding: var(--s3);
@@ -590,9 +590,22 @@ button.chip[aria-pressed="true"] {
   justify-content: flex-end;
   gap: var(--s2);
 }
+.conn-age {
+  text-align: right;
+}
+.conn-detail {
+  grid-column: 1 / -1;
+}
 @media (max-width: 600px) {
   .conn-row {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) 7.5rem;
+  }
+  .conn-age {
+    grid-column: 1;
+    text-align: left;
+  }
+  .conn-actions {
+    grid-column: 2;
   }
 }
 

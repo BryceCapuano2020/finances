@@ -32,6 +32,6 @@ test("banner, sidebar and Transactions show the same review count", async ({ pag
 test("connections lists the Monarch source and the sync pill reads its time", async ({ page }) => {
   await openDemo(page, "/settings/connections");
   await expect(page.getByText("No accounts connected")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Monarch" })).toBeVisible();
+  await expect(page.getByText("Monarch", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /Last sync/ })).not.toHaveText("never");
 });

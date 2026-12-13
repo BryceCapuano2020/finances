@@ -70,7 +70,7 @@ test("connections shows no counters, instructions or Healthy with zero accounts"
   await openDemo(page, "/settings/connections");
   await expect(page.locator(".figures")).toHaveCount(0);
   await expect(page.locator("main")).not.toContainText(/\/auth|\/api/);
-  const monarch = page.locator("section", { has: page.getByRole("heading", { name: "Monarch" }) });
+  const monarch = page.locator(".conn-row", { has: page.getByText("Monarch", { exact: true }) });
   await expect(monarch).not.toContainText("Healthy");
 });
 
