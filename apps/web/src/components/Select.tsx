@@ -100,7 +100,7 @@ export const Select = ({
       </button>
       {open ? (
         // biome-ignore lint/a11y/noStaticElementInteractions: the popover routes keys to its option buttons
-        <div className="menu-popover" onKeyDown={onKeyDown}>
+        <div className="menu-popover" data-owns-keys onKeyDown={onKeyDown}>
           {options.map((o) => (
             <button
               key={o.value}

@@ -13,6 +13,9 @@ const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable);
 
+const ownsKeys = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement && target.closest("[data-owns-keys]") !== null;
+
 const swallow = (e: KeyboardEvent) => {
   e.preventDefault();
   e.stopImmediatePropagation();
@@ -44,7 +47,7 @@ const layerKey = (e: KeyboardEvent, layer: HTMLElement) => {
 };
 
 const chordKey = (e: KeyboardEvent) => {
-  if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (isTyping(e.target) || ownsKeys(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === "g") {
     chordAt = Date.now();
     return;
