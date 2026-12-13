@@ -1,73 +1,71 @@
 import {
+  budgetFor,
   calendarMonth,
   type IsoDate,
   type IsoMonth,
   type Snapshot,
-  unplannedFixedIds,
+  type Transaction,
 } from "@finances/core";
+import { movedToFlexible } from "./budget.ts";
 
 export interface ChecklistRow {
   id: string;
   name: string;
-  transactionId: string | null;
   group: string;
-  amountCents: number;
-  status: "paid" | "due";
-  date: IsoDate;
-  categoryId: string | null;
+  date: IsoDate | null;
+  plannedCents: number;
+  spentCents: number;
+  unpaidCents: number;
 }
+
+const dueDates = (snapshot: Snapshot, month: IsoMonth, today: IsoDate) => {
+  const due = new Map<string, IsoDate>();
+  const paid = new Map<string, IsoDate>();
+  for (const day of calendarMonth(snapshot, month, today))
+    for (const bill of day.bills) {
+      const dates = bill.paid ? paid : due;
+      if (!bill.paid && dates.has(bill.categoryId)) continue;
+      dates.set(bill.categoryId, day.date);
+    }
+  return (categoryId: string): IsoDate | null =>
+    due.get(categoryId) ?? paid.get(categoryId) ?? null;
+};
 
 export const billRows = (
   snapshot: Snapshot,
   month: IsoMonth,
   today: IsoDate,
   off: string[],
+  spending: Transaction[],
+  showAll: boolean,
 ): ChecklistRow[] => {
-  const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
-  const lastCharge = new Map<string, { id: string; date: IsoDate }>();
-  for (const t of snapshot.transactions) {
-    const key = t.merchant.trim().toLowerCase();
-    const seen = lastCharge.get(key);
-    if (t.amountCents < 0 && t.date <= today && (!seen || t.date >= seen.date))
-      lastCharge.set(key, { id: t.id, date: t.date });
+  const lines = budgetFor(snapshot, month);
+  const planned = new Map(lines.map((l) => [l.categoryId, l.plannedCents]));
+  const spent = new Map<string, number>();
+  for (const t of spending) {
+    const id = t.categoryId ?? "";
+    spent.set(id, (spent.get(id) ?? 0) - t.amountCents);
   }
-  const paid = new Map<string, ChecklistRow>();
-  const due: ChecklistRow[] = [];
-  const unplanned = unplannedFixedIds(snapshot, month);
-  for (const day of calendarMonth(snapshot, month, today)) {
-    for (const bill of day.bills) {
-      if (
-        off.includes(bill.categoryId) ||
-        unplanned.has(bill.categoryId) ||
-        (bill.paid && day.date > today)
-      )
-        continue;
-      const category = categories.get(bill.categoryId);
-      const base = {
-        name: bill.name,
-        group: category?.group ?? "",
-        categoryId: category?.variability === "fixed" ? category.id : null,
-        date: day.date,
-      };
-      if (!bill.paid) {
-        due.push({
-          ...base,
-          id: `due-${day.date}-${due.length}`,
-          amountCents: bill.amountCents,
-          status: "due",
-          transactionId: lastCharge.get(bill.name.trim().toLowerCase())?.id ?? null,
-        });
-        continue;
-      }
-      const before = paid.get(bill.categoryId);
-      paid.set(bill.categoryId, {
-        ...base,
-        id: `paid-${bill.categoryId}`,
-        status: "paid",
-        transactionId: null,
-        amountCents: (before?.amountCents ?? 0) + bill.amountCents,
-      });
-    }
-  }
-  return [...paid.values(), ...due].sort((a, b) => a.date.localeCompare(b.date));
+  const dateOf = dueDates(snapshot, month, today);
+  return snapshot.categories
+    .filter((c) => c.variability === "fixed" && c.kind === "expense" && !c.disabled)
+    .filter((c) => !off.includes(c.id))
+    .flatMap((c) => {
+      const plannedCents = planned.get(c.id) ?? 0;
+      const spentCents = spent.get(c.id) ?? 0;
+      if (plannedCents <= 0 && (!showAll || movedToFlexible(lines.length > 0, 0, spentCents)))
+        return [];
+      return [
+        {
+          id: c.id,
+          name: c.name,
+          group: c.group,
+          date: dateOf(c.id),
+          plannedCents,
+          spentCents,
+          unpaidCents: Math.max(0, plannedCents - spentCents),
+        },
+      ];
+    })
+    .sort((a, b) => (a.date ?? "9").localeCompare(b.date ?? "9") || a.name.localeCompare(b.name));
 };

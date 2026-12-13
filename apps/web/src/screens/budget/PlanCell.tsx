@@ -5,10 +5,12 @@ import { centsToInput, dollarsToCents, parsePlanned } from "../../lib/moneyInput
 export const PlanCell = ({
   name,
   cents,
+  readOnly = false,
   onSave,
 }: {
   name: string;
   cents: number;
+  readOnly?: boolean;
   onSave: (cents: number) => void;
 }) => {
   const [open, setOpen] = useState(false);
@@ -47,6 +49,8 @@ export const PlanCell = ({
     if (parsed.cents !== cents) onSave(parsed.cents);
     close(focusAfter);
   };
+
+  if (readOnly) return <span className="plan-static num">{formatDollars(cents)}</span>;
 
   if (open) {
     return (

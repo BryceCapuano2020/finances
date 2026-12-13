@@ -1,11 +1,9 @@
 import {
   addDays,
   autoBudget,
-  billsLeftCents,
   budgetFor,
   categoryAverages,
   countedSpending,
-  flexibleSpentCents,
   formatDollars,
   type IsoMonth,
   monthOf,
@@ -29,14 +27,7 @@ import { billRows } from "../lib/fixedChecklist.ts";
 import { projectedVisible } from "../lib/hero.ts";
 import { coreSnapshot } from "../lib/merchant.ts";
 import { budgetMonth } from "../lib/periodView.ts";
-import {
-  billSums,
-  daysLeft,
-  dueCount,
-  type PlanComparison,
-  planRows,
-  planTotals,
-} from "../lib/planView.ts";
+import { billSums, daysLeft, type PlanComparison, planRows, planTotals } from "../lib/planView.ts";
 import { FixedChecklist } from "./budget/FixedChecklist.tsx";
 import { PlanGroup } from "./budget/PlanGroup.tsx";
 import { PlanTiles } from "./budget/PlanTiles.tsx";
@@ -61,13 +52,18 @@ export const Budget = () => {
   const [showUnused, setShowUnused] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draftMonth, setDraftMonth] = useState<IsoMonth | null>(null);
+  const [opened, setOpened] = useState<{ month: IsoMonth; copy: boolean } | null>(null);
+  const [touched, setTouched] = useState<string[]>([]);
   const [viewLabel, setViewLabel] = useState("Against avg month");
   const view = VIEWS[viewLabel] ?? "avg";
   const month = budgetMonth(period);
   const settings = snapshot.budgetSettings ?? EMPTY_SETTINGS;
   const lines = budgetFor(snapshot, month);
   const empty = lines.length === 0;
-  const drafting = empty && draftMonth === month;
+  if (empty && opened?.month !== month)
+    setOpened({ month, copy: needsMonthCopy(webSnapshot, month) });
+  const fresh = (empty || opened?.month === month) && month >= monthOf(today);
+  const drafting = fresh && draftMonth === month;
 
   const averages = useMemo(
     () => new Map(categoryAverages(snapshot, month, today).map((a) => [a.categoryId, a])),
@@ -78,13 +74,21 @@ export const Budget = () => {
     () => new Set([...averages].filter(([, a]) => a.avgMonthCents > 0).map(([id]) => id)),
     [averages],
   );
+  const keep = new Set([
+    ...withHistory,
+    ...touched.filter((k) => k.startsWith(month)).map((k) => k.slice(month.length + 1)),
+  ]);
   const sections = budgetSections(month, snapshot.categories, lines, spending, {
     off: settings.offCategoryIds,
-    showUnused: showUnused || empty,
-    keep: withHistory,
+    showUnused: showUnused || fresh,
+    keep,
   });
   const suggested = autoBudget(snapshot, month);
   const closed = month < monthOf(today);
+  const savePlanned = (id: string, cents: number) => {
+    setTouched([...touched, `${month}/${id}`]);
+    return run(() => editors.savePlanned(month, id, cents));
+  };
   const third = closed ? null : thirdPaycheck(snapshot, month);
   const groups = sections
     .filter((s) => s.key !== "fixed")
@@ -99,12 +103,20 @@ export const Budget = () => {
         month={month}
         view={view}
         editing={editing}
-        onPlanned={(id, cents) => run(() => editors.savePlanned(month, id, cents))}
+        readOnly={closed}
+        onPlanned={savePlanned}
         onTurnOff={(id) => run(() => editors.saveSettings(toggleOff(settings, id)))}
       />
     ) : null;
   };
-  const bills = billRows(snapshot, month, today, settings.offCategoryIds);
+  const bills = billRows(
+    snapshot,
+    month,
+    today,
+    settings.offCategoryIds,
+    spending,
+    showUnused || fresh,
+  );
   const sums = billSums(bills);
 
   return (
@@ -123,14 +135,12 @@ export const Budget = () => {
         view={view}
         totals={planTotals(flexibleRows)}
         closed={closed}
-        flexSpentCents={flexibleSpentCents(snapshot, month)}
         projectedCents={
           projectedVisible(today)
             ? projectedFlexibleCents(snapshot, month, today, "usual", historyFrom)
             : null
         }
-        billsLeftCents={billsLeftCents(snapshot, month, today)}
-        billsDue={dueCount(bills)}
+        billsLeftCents={sums.leftCents}
         days={daysLeft(month, today)}
       />
       {third ? (
@@ -155,7 +165,7 @@ export const Budget = () => {
           {editing ? "Done" : "Turn off"}
         </button>
       </div>
-      {empty ? (
+      {fresh ? (
         <SuggestBudget
           key={month}
           month={month}
@@ -163,20 +173,18 @@ export const Budget = () => {
           categories={snapshot.categories}
           onOpenChange={(open) => setDraftMonth(open ? month : null)}
           onSave={(next) => run(() => editors.saveLines(month, next))}
-          onCopy={
-            needsMonthCopy(webSnapshot, month)
-              ? () => run(() => editors.copyPrevious(month))
-              : undefined
-          }
+          onCopy={opened?.copy ? () => run(() => editors.copyPrevious(month)) : undefined}
         />
       ) : null}
       {group("flexible")}
       <FixedChecklist
         rows={bills}
-        today={today}
+        month={month}
+        readOnly={closed}
         editing={editing}
         paidCents={sums.paidCents}
         totalCents={sums.totalCents}
+        onPlanned={savePlanned}
         onTurnOff={(id) => run(() => editors.saveSettings(toggleOff(settings, id)))}
       />
       {group("non_monthly")}

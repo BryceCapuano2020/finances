@@ -1,26 +1,30 @@
-import { formatDollars } from "@finances/core";
+import { formatDollars, type IsoMonth } from "@finances/core";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
-import { TransactionLink } from "../../components/TransactionLink.tsx";
 import { Card } from "../../components/ui.tsx";
+import { breakdownHref } from "../../lib/countedList.ts";
 import { shortDate } from "../../lib/dates.ts";
 import type { ChecklistRow } from "../../lib/fixedChecklist.ts";
-import { dueLabel } from "../../lib/planView.ts";
+import { PlanCell } from "./PlanCell.tsx";
 import { PlanTable } from "./PlanTable.tsx";
 import { Switch } from "./Switch.tsx";
 
 export const FixedChecklist = ({
   rows,
-  today,
+  month,
+  readOnly,
   editing,
   paidCents,
   totalCents,
+  onPlanned,
   onTurnOff,
 }: {
   rows: ChecklistRow[];
-  today: string;
+  month: IsoMonth;
+  readOnly: boolean;
   editing: boolean;
   paidCents: number;
   totalCents: number;
+  onPlanned: (categoryId: string, cents: number) => void;
   onTurnOff: (categoryId: string) => void;
 }) => {
   if (rows.length === 0) return null;
@@ -34,36 +38,37 @@ export const FixedChecklist = ({
       }
       flush
     >
-      <PlanTable label="Bills" heads={["Name", "Due", "Amount", "Status"]} editing={editing}>
+      <PlanTable label="Bills" heads={["Name", "Due", "Plan", "Status"]} editing={editing}>
         {rows.map((r) => (
           <tr key={r.id} className="plan-row plan-bill">
             <th scope="row" className="plan-name">
               <span className="plan-icon">
                 <CategoryIcon name={r.name} group={r.group} size={15} />
               </span>
-              {r.transactionId ? (
-                <TransactionLink id={r.transactionId}>{r.name}</TransactionLink>
-              ) : (
-                r.name
-              )}
+              <a className="plan-link" href={breakdownHref(month, r.id)}>
+                {r.name}
+              </a>
             </th>
             <td />
-            <td className="num r muted">{shortDate(r.date)}</td>
-            <td className="num r">{formatDollars(r.amountCents)}</td>
+            <td className="num r muted">{r.date ? shortDate(r.date) : null}</td>
+            <td className="num r">
+              <PlanCell
+                name={r.name}
+                cents={r.plannedCents}
+                readOnly={readOnly}
+                onSave={(cents) => onPlanned(r.id, cents)}
+              />
+            </td>
             <td className="r">
-              {r.status === "paid" ? (
+              {r.plannedCents === 0 ? null : r.unpaidCents === 0 ? (
                 <span className="chip pos">Paid</span>
               ) : (
-                <span className="muted small">{dueLabel(r.date, today)}</span>
+                <span className="num muted small">{formatDollars(r.unpaidCents)} left</span>
               )}
             </td>
             <td className="r">
-              {editing && r.categoryId ? (
-                <Switch
-                  label={`Include ${r.name}`}
-                  checked
-                  onChange={() => r.categoryId && onTurnOff(r.categoryId)}
-                />
+              {editing ? (
+                <Switch label={`Include ${r.name}`} checked onChange={() => onTurnOff(r.id)} />
               ) : null}
             </td>
           </tr>

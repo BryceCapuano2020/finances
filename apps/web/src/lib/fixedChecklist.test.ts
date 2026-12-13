@@ -1,7 +1,8 @@
 import {
   type Account,
-  billsPaid,
+  billsLeftCents,
   type Category,
+  countedSpending,
   type RecurringStream,
   type Snapshot,
   type Transaction,
@@ -88,35 +89,46 @@ const snapshot: Snapshot = {
 };
 
 describe("billRows", () => {
-  const rows = billRows(snapshot, "2030-12", "2030-12-10", []);
+  const planned = (categoryId: string, plannedCents: number) => ({
+    month: "2030-12",
+    categoryId,
+    plannedCents,
+    rolloverCents: 0,
+  });
+  const withPlan: Snapshot = {
+    ...snapshot,
+    budget: [planned("rent", 200000), planned("gym", 18000), planned("food", 40000)],
+  };
+  const spending = (s: Snapshot) => countedSpending(s, "2030-12", true);
+  const rowsOf = (s: Snapshot, off: string[] = [], showAll = false) =>
+    billRows(s, "2030-12", "2030-12-10", off, spending(s), showAll);
 
-  it("lists exactly what the spending screen counts as bills", () => {
-    const sums = billSums(rows);
-    const paid = billsPaid(snapshot, "2030-12", "2030-12-10");
-    expect(sums.paidCents).toBe(paid.paidCents);
-    expect(sums.totalCents).toBe(paid.totalCents);
+  it("equals Bills left in total, whatever the recurring streams say", () => {
+    const rows = rowsOf(withPlan);
+    expect(billSums(rows).leftCents).toBe(billsLeftCents(withPlan, "2030-12", "2030-12-10"));
+    expect(billSums(rows).leftCents).toBe(5000);
   });
 
-  it("links an upcoming bill to its last charge", () => {
-    expect(rows.map((r) => [r.name, r.transactionId])).toEqual([
-      ["rent", null],
-      ["gym", null],
-      ["Fiber", "f-nov"],
+  it("lists every planned fixed category and gives each its plan minus spent", () => {
+    expect(
+      rowsOf(withPlan).map((r) => [r.name, r.plannedCents, r.spentCents, r.unpaidCents]),
+    ).toEqual([
+      ["rent", 200000, 200000, 0],
+      ["gym", 18000, 13000, 5000],
     ]);
   });
 
-  it("merges a category's charges into one paid row dated by its last charge", () => {
-    expect(rows.filter((r) => r.status === "paid").map((r) => [r.name, r.amountCents])).toEqual([
-      ["rent", 200000],
-      ["gym", 13000],
-    ]);
+  it("lists a planned category that has no recurring stream", () => {
+    const noStream = { ...withPlan, recurring: [] };
+    expect(rowsOf(noStream).map((r) => r.name)).toContain("gym");
   });
 
-  it("lists fixed categories only, leaves out turned-off ones and gives each a switch", () => {
-    const off = billRows(snapshot, "2030-12", "2030-12-10", ["rent"]);
-    expect(off.some((r) => r.name === "rent")).toBe(false);
-    expect(rows.find((r) => r.name === "rent")?.categoryId).toBe("rent");
-    expect(rows.map((r) => r.name).sort()).toEqual(["Fiber", "gym", "rent"]);
-    expect(rows.every((r) => r.categoryId !== null)).toBe(true);
+  it("leaves out turned off categories and unplanned ones until asked", () => {
+    expect(rowsOf(withPlan, ["rent"]).map((r) => r.name)).toEqual(["gym"]);
+    expect(rowsOf({ ...withPlan, budget: [planned("rent", 200000)] }).map((r) => r.name)).toEqual([
+      "rent",
+    ]);
+    const empty = { ...snapshot, budget: [] };
+    expect(rowsOf(empty, [], true).map((r) => r.name)).toEqual(["rent", "gym"]);
   });
 });

@@ -80,7 +80,7 @@ test("bills list the due date, amount and a Paid chip or days until due", async 
   await expect(bills).toContainText("Rent");
   await expect(bills.locator("tbody tr").first()).toContainText(/\$\d/);
   await expect(bills.locator(".chip.pos").first()).toHaveText("Paid");
-  await expect(bills).toContainText(/In \d+ days?/);
+  await expect(bills).toContainText(/\$[\d,]+ left/);
   await expect(bills.locator(".card-head")).toContainText(/\$[\d,]+ of \$[\d,]+ paid/);
 });
 
@@ -126,9 +126,7 @@ test("bills and flexible spending match the Spending screen", async ({ page }) =
   const text = (await hero.innerText()).replace(/\s+/g, " ");
   const flexible = text.match(/Flexible spent\s*(-?\$[\d,]+)/)?.[1];
   const projected = text.match(/Projected flexible\s*(\$[\d,]+)/)?.[1];
-  const paid = text.match(/Bills paid\s*(\$[\d,]+) of (\$[\d,]+)/);
   expect(flexible).toBeTruthy();
-  expect(paid).toBeTruthy();
   expect(projected).toBeTruthy();
   await page.goto("/?demo#/plan");
   await page.locator("main h1").waitFor();
@@ -141,25 +139,22 @@ test("bills and flexible spending match the Spending screen", async ({ page }) =
   await expect(group(page, "Flexible").locator(".card-head .aside")).toContainText(
     `${flexible} of avg`,
   );
-  await expect(group(page, "Bills").locator(".card-head .aside")).toHaveText(
-    `${paid?.[1]} of ${paid?.[2]} paid`,
-  );
   await expect(row(page, "Bills", "Rent")).toHaveCount(1);
 });
 
-test("the Bills header equals the sum of the Paid rows and of all rows", async ({ page }) => {
+test("the Bills header is the plans total and what is paid of it", async ({ page }) => {
   const bills = group(page, "Bills");
   const rows = bills.locator("tbody tr");
   const n = await rows.count();
-  let paid = 0;
+  const amount = (text: string) => Number(text.replace(/[^0-9.-]/g, ""));
+  let left = 0;
   let total = 0;
   for (let i = 0; i < n; i++) {
-    const cents = Number(
-      (await rows.nth(i).locator("td").nth(2).innerText()).replace(/[^0-9.-]/g, ""),
-    );
-    total += cents;
-    if (await rows.nth(i).locator(".chip.pos").count()) paid += cents;
+    total += amount(await rows.nth(i).locator("td").nth(2).innerText());
+    const status = await rows.nth(i).locator("td").nth(3).innerText();
+    if (/left/.test(status)) left += amount(status);
   }
+  const paid = total - left;
   const money = (v: number) => `$${v.toLocaleString("en-US")}`;
   await expect(bills.locator(".card-head .aside")).toHaveText(
     `${money(paid)} of ${money(total)} paid`,

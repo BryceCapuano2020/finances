@@ -3,6 +3,11 @@ import { useState } from "react";
 import { Card } from "../../components/ui.tsx";
 import { PlannedCell } from "./PlannedCell.tsx";
 
+const wholeDollars = (line: BudgetLine): BudgetLine => ({
+  ...line,
+  plannedCents: Math.round(line.plannedCents / 100) * 100,
+});
+
 export const SuggestBudget = ({
   month,
   suggested,
@@ -34,7 +39,7 @@ export const SuggestBudget = ({
           className="btn primary"
           disabled={suggested.length === 0}
           onClick={() => {
-            setDraft(suggested);
+            setDraft(suggested.map(wholeDollars));
             setOpen(true);
           }}
         >
@@ -92,7 +97,10 @@ export const SuggestBudget = ({
         <button
           type="button"
           className="btn primary"
-          onClick={() => onSave(draft.map((l) => ({ ...l, month })))}
+          onClick={() => {
+            onSave(draft.map((l) => ({ ...l, month })));
+            setOpen(false);
+          }}
         >
           Save budget
         </button>

@@ -10,19 +10,15 @@ export const PlanTiles = ({
   view,
   totals,
   closed,
-  flexSpentCents,
   projectedCents,
   billsLeftCents,
-  billsDue,
   days,
 }: {
   view: PlanComparison;
   totals: PlanTotals;
   closed: boolean;
-  flexSpentCents: number;
   projectedCents: number | null;
   billsLeftCents: number;
-  billsDue: number;
   days: number;
 }) => {
   const drift = totals.spentCents - totals.avgToDateCents;
@@ -32,25 +28,21 @@ export const PlanTiles = ({
         {view === "avg" ? (
           <Stat
             label="Flexible"
-            value={formatDollars(flexSpentCents)}
-            delta={formatSigned(drift)}
-            deltaTone={driftTone(drift)}
-            sub="vs avg by today"
+            value={formatDollars(totals.spentCents)}
+            {...(totals.avgToDateCents > 0
+              ? { delta: formatSigned(drift), deltaTone: driftTone(drift), sub: "vs avg by today" }
+              : {})}
           />
         ) : (
           <Stat
             label="Flexible"
-            value={formatDollars(flexSpentCents)}
+            value={formatDollars(totals.spentCents)}
             sub={`of ${formatDollars(totals.plannedCents)} planned`}
           />
         )}
         {closed ? null : (
           <>
-            <Stat
-              label="Bills left"
-              value={formatDollars(billsLeftCents)}
-              sub={`${billsDue} due this month`}
-            />
+            <Stat label="Bills left" value={formatDollars(billsLeftCents)} />
             <Stat
               label="Days left"
               value={String(days)}

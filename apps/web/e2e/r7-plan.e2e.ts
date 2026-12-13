@@ -45,8 +45,8 @@ test("an empty month keeps its rows with history while one amount is typed", asy
   await expect(
     row(page, "Flexible", "Restaurants").getByRole("button", { name: "Edit plan for Restaurants" }),
   ).toBeFocused();
-  await expect(flexible.locator("tbody tr")).toHaveCount(before - 1);
-  await expect(row(page, "Flexible", "Pets")).toHaveCount(0);
+  await expect(flexible.locator("tbody tr")).toHaveCount(before);
+  await expect(row(page, "Flexible", "Pets")).toHaveCount(1);
   await expect(row(page, "Flexible", "Groceries")).toContainText("Avg");
   await expect(page.locator(".plan-row .fill.bad")).toHaveCount(0);
 });
