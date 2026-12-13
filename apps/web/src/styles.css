@@ -1497,6 +1497,11 @@ button.chip[aria-pressed="true"] {
   border-radius: var(--r-md);
   background: var(--accent-soft);
 }
+.callout.split {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+}
 .suggest-offer {
   display: flex;
   align-items: center;

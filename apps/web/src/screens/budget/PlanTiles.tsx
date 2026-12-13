@@ -60,7 +60,7 @@ export const PlanTiles = ({
                 : `Projected flexible ${formatDollars(projectedCents)}`
               : perDay === null
                 ? undefined
-                : `${formatDollars(perDay)} a day to stay on plan`
+                : `${formatDollars(perDay)} a day`
           }
         />
       </div>

@@ -5,7 +5,7 @@ test.describe("budget v2", () => {
   test.beforeEach(async ({ page }) => openDemo(page, "/plan"));
 
   test("shows the third paycheck callout", async ({ page }) => {
-    await expect(page.getByText(/Three paydays this month/)).toBeVisible();
+    await expect(page.getByText(/Third paycheck/)).toBeVisible();
   });
 
   test("sinking funds show the monthly set-aside and update when the target changes", async ({

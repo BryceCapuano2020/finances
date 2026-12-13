@@ -16,7 +16,7 @@ const heading = (view: PlanComparison, rows: PlanRow[]): string => {
   const t = planTotals(rows);
   return view === "avg"
     ? `${formatDollars(t.spentCents)} of avg ${formatDollars(t.avgMonthCents)}`
-    : `${formatDollars(t.plannedSpentCents)} of ${formatDollars(t.plannedCents)} planned, ${t.plannedCount} of ${t.count} categories`;
+    : `${formatDollars(t.plannedSpentCents)} of ${formatDollars(t.plannedCents)} planned`;
 };
 
 const AvgChip = ({ cents }: { cents: number }) => {

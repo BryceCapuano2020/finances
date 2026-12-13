@@ -121,9 +121,9 @@ export const Budget = () => {
         days={daysLeft(month, today)}
       />
       {third ? (
-        <p className="callout">
-          Three paydays this month ({third.paydays.map(shortDate).join(", ")}). Send the third
-          paycheck, {formatDollars(third.routeToSavingsCents)}, to savings.
+        <p className="callout split">
+          <span>Third paycheck {shortDate(third.paydays.at(-1) ?? month)}</span>
+          <strong className="num">{formatDollars(third.routeToSavingsCents)} to savings</strong>
         </p>
       ) : null}
       <div className="budget-tools">

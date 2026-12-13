@@ -8,9 +8,9 @@ for (const size of [
   test.describe(`pending and partial at ${size.width}`, () => {
     test.use({ viewport: size });
 
-    test("the current day dot says it is partial", async ({ page }) => {
+    test("the current day marker says Today", async ({ page }) => {
       await openDemo(page, "/spending");
-      await expect(page.locator(".spend-partial")).toHaveText("Today, partial");
+      await expect(page.locator(".spend-partial")).toHaveText("Today");
     });
 
     test("a past period has no partial label", async ({ page }) => {
