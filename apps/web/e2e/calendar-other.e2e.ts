@@ -25,11 +25,11 @@ test.describe("calendar shows every transaction", () => {
     await page.locator('.cal-day[data-date="2030-12-07"]').click();
     await page.getByRole("button", { name: /Transfers/ }).click();
     const out = page
-      .locator(".day-list li")
+      .locator(".day-list li a")
       .filter({ hasText: "Transfer to Savings" })
       .locator(".num");
     const inn = page
-      .locator(".day-list li")
+      .locator(".day-list li a")
       .filter({ hasText: "Transfer from Checking" })
       .locator(".num");
     await expect(out).toHaveText("-$1,000.00");
