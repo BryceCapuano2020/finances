@@ -1,9 +1,9 @@
-import { PageHead } from "../components/ui.tsx";
+import { Card, PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { dateInputLabel } from "../lib/dates.ts";
 import { lastImportDate } from "../lib/importDate.ts";
 import { PlaidItems } from "./connections/PlaidItems.tsx";
-import { SourceCard } from "./connections/SourceCard.tsx";
+import { SourceRow } from "./connections/SourceRow.tsx";
 
 const SOURCES = [
   { name: "monarch", label: "Monarch" },
@@ -16,24 +16,26 @@ export const Connections = () => {
     <>
       <PageHead title="Connections" />
       <PlaidItems />
-      {SOURCES.map((s) => {
-        const sync = syncs[s.name];
-        const accounts = snapshot.accounts.filter((a) => a.source === s.name).length;
-        if (!sync && accounts === 0 && !("connect" in s)) return null;
-        const date = lastImportDate(snapshot, s.name);
-        return (
-          <SourceCard
-            key={s.name}
-            label={s.label}
-            sync={sync}
-            accounts={accounts}
-            imported={date ? dateInputLabel(date) : null}
-            nowMs={nowMs}
-            demo={demo}
-            {...("connect" in s ? { connect: s.connect } : {})}
-          />
-        );
-      })}
+      <Card title="Sources" flush>
+        {SOURCES.map((s) => {
+          const sync = syncs[s.name];
+          const accounts = snapshot.accounts.filter((a) => a.source === s.name);
+          if (!sync && accounts.length === 0 && !("connect" in s)) return null;
+          const date = lastImportDate(snapshot, s.name);
+          return (
+            <SourceRow
+              key={s.name}
+              label={s.label}
+              sync={sync}
+              accounts={accounts}
+              imported={date ? dateInputLabel(date) : null}
+              nowMs={nowMs}
+              demo={demo}
+              {...("connect" in s ? { connect: s.connect } : {})}
+            />
+          );
+        })}
+      </Card>
     </>
   );
 };

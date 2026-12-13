@@ -7,9 +7,10 @@ import { Card } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { useAction } from "../../hooks/useAction.ts";
 import { staleAccounts } from "../../lib/networth.ts";
-import { itemState, type PlaidItem } from "../../lib/plaid.ts";
+import { fedLabel, itemState, type PlaidItem } from "../../lib/plaid.ts";
 import { openPlaidLink } from "../../lib/plaidLink.ts";
 import { syncAge } from "../../lib/syncPill.ts";
+import { ConnRow } from "./ConnRow.tsx";
 
 const UNDO_MS = 5200;
 const DEMO_HINT = "Not in demo";
@@ -135,9 +136,11 @@ export const PlaidItems = () => {
     >
       {plaidItems.length === 0 ? <p className="muted pad">No banks</p> : null}
       {plaidItems.map((item) => {
-        const fed = snapshot.accounts
-          .filter((a) => a.source === "plaid" && a.institution === item.institutionName)
-          .map((a) => a.name);
+        const fed = fedLabel(
+          snapshot.accounts.filter(
+            (a) => a.source === "plaid" && a.institution === item.institutionName,
+          ),
+        );
         const base = itemState(item);
         const state = item.error
           ? base
@@ -146,36 +149,32 @@ export const PlaidItems = () => {
             : stale.has(item.institutionName)
               ? { label: "Stale", tone: "caution" }
               : base;
+        const broken = item.error || (plaidSync && !plaidSync.ok);
         return (
-          <div className="conn-row" key={item.itemId}>
-            <div className="conn-name">
-              <span>{item.institutionName}</span>
-              {fed.length > 0 ? (
-                <span className="muted small conn-fed" title={fed.join(", ")}>
-                  {fed.length} {fed.length === 1 ? "account" : "accounts"}
-                </span>
-              ) : null}
-            </div>
-            <span className={state.tone}>{state.label}</span>
-            <span className="muted small">
-              {plaidSync ? syncAge(plaidSync.finishedAt, nowMs) : ""}
-            </span>
-            <div className="conn-actions">
-              {item.error ? (
-                <Button
-                  variant="ghost"
-                  aria-disabled={unavailable}
-                  title={demo ? DEMO_HINT : undefined}
-                  onClick={() => !unavailable && connect("banking", item.itemId)}
-                >
-                  Reconnect
+          <ConnRow
+            key={item.itemId}
+            name={item.institutionName}
+            fed={fed}
+            status={state}
+            age={plaidSync ? syncAge(plaidSync.finishedAt, nowMs) : ""}
+            actions={
+              <>
+                {broken ? (
+                  <Button
+                    variant="ghost"
+                    aria-disabled={unavailable}
+                    title={demo ? DEMO_HINT : undefined}
+                    onClick={() => !unavailable && connect("banking", item.itemId)}
+                  >
+                    Reconnect
+                  </Button>
+                ) : null}
+                <Button variant="ghost" onClick={() => remove(item)}>
+                  Remove
                 </Button>
-              ) : null}
-              <Button variant="ghost" onClick={() => remove(item)}>
-                Remove
-              </Button>
-            </div>
-          </div>
+              </>
+            }
+          />
         );
       })}
       <ErrorText message={error} />

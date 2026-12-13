@@ -438,6 +438,12 @@ export const demoPlaidItems = (): PlaidItem[] => [
     error: "ITEM_LOGIN_REQUIRED",
     createdAt: "2030-07-01T00:00:00Z",
   },
+  {
+    itemId: "item3",
+    institutionName: "Example Brokerage",
+    error: null,
+    createdAt: "2030-08-01T00:00:00Z",
+  },
 ];
 
 const INVESTMENT_START_CENTS = 9_000_000;

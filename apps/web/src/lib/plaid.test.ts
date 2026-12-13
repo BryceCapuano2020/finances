@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { itemState } from "./plaid.ts";
+import { fedLabel, itemState } from "./plaid.ts";
 
 const item = (error: string | null) => ({
   itemId: "1",
@@ -23,5 +23,22 @@ describe("itemState", () => {
   });
   it("never shows a raw code", () => {
     expect(itemState(item("SOME_NEW_CODE"))).toEqual({ label: "Error", tone: "neg" });
+  });
+});
+
+describe("fedLabel", () => {
+  it("counts open accounts", () => {
+    expect(fedLabel([{ name: "A" }, { name: "B" }])).toEqual({ text: "2 accounts", title: "A, B" });
+  });
+  it("counts closed accounts too", () => {
+    expect(fedLabel([{ name: "A" }, { name: "B", closedOn: "2030-01-01" }]).text).toBe(
+      "1 account, 1 closed",
+    );
+  });
+  it("shows only the closed count when none are open", () => {
+    expect(fedLabel([{ name: "B", closedOn: "2030-01-01" }]).text).toBe("1 closed");
+  });
+  it("is empty without accounts", () => {
+    expect(fedLabel([]).text).toBe("");
   });
 });
