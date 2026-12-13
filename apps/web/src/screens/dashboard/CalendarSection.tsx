@@ -2,6 +2,7 @@ import {
   addDays,
   type CalendarBill,
   type CalendarDay,
+  type Category,
   calendarMonth,
   formatCents,
   formatDollars,
@@ -27,6 +28,7 @@ import { groupByDay, otherInRange, splitOther } from "../../lib/groupByDay.ts";
 import { brandTransactions, coreSnapshot, type Transaction } from "../../lib/merchant.ts";
 import { budgetMonth, monthOnly } from "../../lib/periodView.ts";
 import { rowTone } from "../../lib/tone.ts";
+import { txAmount } from "../../lib/txAmount.ts";
 import { TxIcon, TxTitle } from "../transactions/TxTitle.tsx";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -38,8 +40,13 @@ const STEPS: Record<string, number> = {
   ArrowDown: WEEK,
 };
 
-const rowAmount = (cents: number): string =>
-  cents > 0 ? signed(cents, formatCents) : formatCents(-cents);
+const rowAmount = (t: Transaction, c: Category | undefined): { text: string; tone: string } =>
+  c?.kind === "transfer"
+    ? txAmount(t, c, true)
+    : {
+        text: t.amountCents > 0 ? signed(t.amountCents, formatCents) : formatCents(-t.amountCents),
+        tone: t.amountCents > 0 ? "pos" : rowTone(c),
+      };
 
 const dayLabel = (d: CalendarDay): string => {
   const spent =
@@ -142,6 +149,7 @@ const Calendar = ({ period }: { period: Period }) => {
 
   const txRow = (t: Transaction) => {
     const c = t.categoryId ? categories.get(t.categoryId) : undefined;
+    const amount = rowAmount(t, c);
     return (
       <li key={t.id}>
         <TransactionLink id={t.id}>
@@ -154,9 +162,7 @@ const Calendar = ({ period }: { period: Period }) => {
           </span>
           <TxTitle tx={t} className="grow" />
           {t.pending ? <span className="tag">Pending</span> : null}
-          <span className={`num ${t.amountCents > 0 ? "pos" : rowTone(c)}`}>
-            {rowAmount(t.amountCents)}
-          </span>
+          <span className={`num ${amount.tone}`}>{amount.text}</span>
         </TransactionLink>
       </li>
     );
