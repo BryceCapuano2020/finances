@@ -58,6 +58,13 @@ describe("mergeCategory", () => {
     expect(await ledger.mergeCategory("from", "from")).toBe("same");
   });
 
+  it("refuses to merge across types", async () => {
+    const { ledger } = await setup();
+    await ledger.upsertCategories([makeCategory({ id: "pay", name: "Paychecks", kind: "income" })]);
+    expect(await ledger.mergeCategory("from", "pay")).toBe("kind");
+    expect(await ledger.mergeCategory("pay", "into")).toBe("kind");
+  });
+
   it("keeps a merged category from coming back through sync", async () => {
     const { ledger } = await setup();
     await ledger.mergeCategory("from", "into");

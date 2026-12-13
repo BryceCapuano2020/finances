@@ -43,3 +43,6 @@ export const countTransactions = (
     if (t.categoryId) counts.set(t.categoryId, (counts.get(t.categoryId) ?? 0) + 1);
   return counts;
 };
+
+export const mergeTargets = (from: Category, categories: Category[]): Category[] =>
+  sortCategories(categories.filter((c) => c.id !== from.id && c.kind === from.kind));

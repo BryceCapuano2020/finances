@@ -285,4 +285,14 @@ describe("category merge route", () => {
     });
     expect((await send("POST", "/categories/c2/merge", { intoId: "c1" })).status).toBe(404);
   });
+
+  it("rejects a merge across category types", async () => {
+    const { store, send } = await setup();
+    await store.upsertCategories([
+      makeCategory({ id: "inc", name: "Paychecks", kind: "income" }),
+      makeCategory({ id: "exp", name: "Supermarket", kind: "expense" }),
+    ]);
+    expect((await send("POST", "/categories/exp/merge", { intoId: "inc" })).status).toBe(400);
+    expect((await send("POST", "/categories/inc/merge", { intoId: "exp" })).status).toBe(400);
+  });
 });

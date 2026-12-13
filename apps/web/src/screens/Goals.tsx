@@ -1,6 +1,7 @@
 import { type Goal, goalAccounts, goalProgress, takenAccounts } from "@finances/core";
 import { useRef, useState } from "react";
 import { deleteJson, patchJson, postJson } from "../api.ts";
+import { Drawer } from "../components/Drawer.tsx";
 import { ErrorText } from "../components/ErrorText.tsx";
 import { useToast } from "../components/Toast.tsx";
 import { PageHead } from "../components/ui.tsx";
@@ -73,18 +74,6 @@ export const Goals = () => {
     );
   };
 
-  const form = (goal: Goal) => (
-    <GoalForm
-      key={goal.id}
-      initial={goal}
-      accounts={goalAccounts(snapshot.accounts)}
-      today={snapshot.asOf}
-      taken={takenAccounts(snapshot.goals, goal.id)}
-      onSave={save}
-      onCancel={() => close(goal.id)}
-    />
-  );
-
   return (
     <>
       <PageHead title="Goals">
@@ -101,22 +90,33 @@ export const Goals = () => {
       <ErrorText message={error} />
       {snapshot.goals.length === 0 && !creating ? <p className="muted">No goals yet.</p> : null}
       <div className="cards">
-        {snapshot.goals.map((g) =>
-          editing?.id === g.id ? (
-            form(editing)
-          ) : (
-            <GoalCard
-              key={g.id}
-              goal={g}
-              progress={goalProgress(g, snapshot.accounts, snapshot.asOf)}
-              locked={editing !== null}
-              onEdit={() => setEditing(g)}
-              onDelete={() => remove(g)}
-            />
-          ),
-        )}
-        {creating && editing ? form(editing) : null}
+        {snapshot.goals.map((g) => (
+          <GoalCard
+            key={g.id}
+            goal={g}
+            progress={goalProgress(g, snapshot.accounts, snapshot.asOf)}
+            locked={editing !== null}
+            onEdit={() => setEditing(g)}
+            onDelete={() => remove(g)}
+          />
+        ))}
       </div>
+      {editing ? (
+        <Drawer
+          label={creating ? "New goal" : `Edit ${editing.name}`}
+          onClose={() => close(editing.id)}
+        >
+          <GoalForm
+            key={editing.id}
+            initial={editing}
+            accounts={goalAccounts(snapshot.accounts)}
+            today={snapshot.asOf}
+            taken={takenAccounts(snapshot.goals, editing.id)}
+            onSave={save}
+            onCancel={() => close(editing.id)}
+          />
+        </Drawer>
+      ) : null}
     </>
   );
 };

@@ -1,6 +1,6 @@
 import type { SinkingFund, TransactionQuery } from "@finances/core";
 
-type MergeOutcome = "merged" | "same" | "missing";
+type MergeOutcome = "merged" | "same" | "missing" | "kind";
 
 export interface LedgerCategoryMerge {
   mergeCategory(fromId: string, intoId: string): Promise<MergeOutcome>;
@@ -11,8 +11,13 @@ const swap = (ids: string[], from: string, into: string) => [
 ];
 
 export const ledgerCategoryMerge = (db: D1Database): LedgerCategoryMerge => {
-  const exists = async (id: string) =>
-    (await db.prepare("SELECT 1 FROM categories WHERE id = ?").bind(id).first()) !== null;
+  const kindOf = async (id: string) =>
+    (
+      await db
+        .prepare("SELECT kind FROM categories WHERE id = ?")
+        .bind(id)
+        .first<{ kind: string }>()
+    )?.kind;
   const rows = async <Row>(sql: string) => (await db.prepare(sql).all<Row>()).results;
   const update = (sql: string, ...params: unknown[]) => db.prepare(sql).bind(...params);
 
@@ -62,7 +67,9 @@ export const ledgerCategoryMerge = (db: D1Database): LedgerCategoryMerge => {
   return {
     async mergeCategory(fromId, intoId) {
       if (fromId === intoId) return "same";
-      if (!(await exists(fromId)) || !(await exists(intoId))) return "missing";
+      const [fromKind, intoKind] = await Promise.all([kindOf(fromId), kindOf(intoId)]);
+      if (fromKind === undefined || intoKind === undefined) return "missing";
+      if (fromKind !== intoKind) return "kind";
       await db.batch([
         update("UPDATE transactions SET category_id = ? WHERE category_id = ?", intoId, fromId),
         update(

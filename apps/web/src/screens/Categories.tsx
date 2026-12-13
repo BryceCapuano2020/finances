@@ -53,10 +53,18 @@ export const Categories = () => {
       if (opener.current?.isConnected) opener.current.focus();
     });
 
+  const focusRow = (id: string) =>
+    requestAnimationFrame(() =>
+      (
+        document.querySelector<HTMLElement>(`[data-category="${CSS.escape(id)}"]`) ??
+        document.querySelector<HTMLElement>("main .btn.primary")
+      )?.focus(),
+    );
+
   const abandon = () => {
     if (!draft || !isDirty(saved ?? { ...blank(), id: draft.id }, draft)) return;
     const kept = draft;
-    toast.show(`Discarded changes to ${kept.name || "new category"}`, {
+    toast.show(`Discarded changes to ${saved?.name ?? "new category"}`, {
       label: "Undo",
       run: () => setDraft(kept),
     });
@@ -99,6 +107,7 @@ export const Categories = () => {
     if (!into) return;
     const before = snapshot;
     setDraft(null);
+    focusRow(intoId);
     editSnapshot(
       (s) => mergeCategoryInto(s, from.id, intoId),
       () => Promise.resolve(),

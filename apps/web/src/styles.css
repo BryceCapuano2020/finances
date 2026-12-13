@@ -450,8 +450,10 @@ button.chip[aria-pressed="true"] {
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: var(--s6);
 }
-.cards:has(.goal-form) {
-  align-items: start;
+@media (min-width: 1100px) {
+  .shell:has(.goal-form):has(.drawer) main {
+    margin-right: var(--gutter);
+  }
 }
 .goal-card {
   min-width: 0;
@@ -491,7 +493,19 @@ button.chip[aria-pressed="true"] {
   gap: var(--s3);
 }
 .goal-form .actions {
-  margin-top: auto;
+  position: sticky;
+  bottom: 0;
+  margin: 0 calc(-1 * var(--s5));
+  padding: var(--s3) var(--s5);
+  background: var(--surface);
+}
+@media (max-width: 640px) {
+  .goal-form {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+  .goal-form .actions {
+    bottom: calc(64px + env(safe-area-inset-bottom));
+  }
 }
 .goal-accounts {
   display: flex;
@@ -2486,6 +2500,12 @@ h1:focus {
   gap: var(--s2);
   min-width: 0;
   color: var(--accent);
+}
+.cat-name svg {
+  flex: none;
+}
+.group-field {
+  position: relative;
 }
 .cat-open {
   border: 0;
