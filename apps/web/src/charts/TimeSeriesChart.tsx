@@ -14,6 +14,14 @@ const PHONE_RIGHT = 84;
 const END_TAG_HEIGHT = 34;
 const PHONE_WIDTH = 520;
 const LONG_SPAN_DAYS = 300;
+const AXIS_CHAR_PX = 7.2;
+const AXIS_PAD = 12;
+
+const axisMargin = (labels: string[]): number =>
+  Math.max(
+    BASE_MARGIN.left,
+    AXIS_PAD + Math.ceil(Math.max(0, ...labels.map((l) => l.length)) * AXIS_CHAR_PX),
+  );
 
 export const TimeSeriesChart = ({
   series,
@@ -36,9 +44,15 @@ export const TimeSeriesChart = ({
   const endLabels = [series.at(-1), reference.at(-1)].flatMap((p) =>
     p ? [formatDollars(p.cents)] : [],
   );
+  const right = endTagMargin(endLabels, W < PHONE_WIDTH ? PHONE_RIGHT : BASE_MARGIN.right);
+  const sizing = makeScale([...series, ...reference], {
+    width: W - BASE_MARGIN.left - right,
+    height: H - BASE_MARGIN.top - BASE_MARGIN.bottom,
+  });
   const MARGIN = {
     ...BASE_MARGIN,
-    right: endTagMargin(endLabels, W < PHONE_WIDTH ? PHONE_RIGHT : BASE_MARGIN.right),
+    left: axisMargin(series.length === 0 ? [] : gridlines(sizing).map((g) => formatAxis(g.cents))),
+    right,
   };
   const PLOT = { width: W - MARGIN.left - MARGIN.right, height: H - MARGIN.top - MARGIN.bottom };
   const xTicks = W < PHONE_WIDTH ? 3 : 5;

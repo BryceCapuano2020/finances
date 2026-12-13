@@ -199,6 +199,30 @@ describe("billsPaid with a plan", () => {
   });
 });
 
+describe("billsPaid with a zero plan", () => {
+  it("counts money paid as paid whatever the plan is", () => {
+    const snapshot = ledger({
+      transactions: [spend("r", "2026-12-01", 150000, "rent")],
+      budget: [{ month: "2026-12", categoryId: "rent", plannedCents: 0, rolloverCents: 0 }],
+    });
+    expect(billsPaid(snapshot, "2026-12", "2026-12-10")).toEqual({
+      paidCents: 150000,
+      totalCents: 150000,
+    });
+  });
+
+  it("counts paying past the plan as paid and as part of the total", () => {
+    const snapshot = ledger({
+      transactions: [spend("r", "2026-12-01", 150000, "rent")],
+      budget: [{ month: "2026-12", categoryId: "rent", plannedCents: 100000, rolloverCents: 0 }],
+    });
+    expect(billsPaid(snapshot, "2026-12", "2026-12-10")).toEqual({
+      paidCents: 150000,
+      totalCents: 150000,
+    });
+  });
+});
+
 describe("unplanned fixed spending", () => {
   it("is not a paid bill when the month has a plan and the category has none", () => {
     const snapshot = ledger({

@@ -57,6 +57,8 @@ test("turning a category off removes it, updates totals and can be undone", asyn
   await page
     .getByRole("switch", { name: "Include Restaurants" })
     .setChecked(false, { force: true });
+  await expect(flex(page).locator("tbody tr").filter({ hasText: "Restaurants" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(flex(page).locator("tbody tr").filter({ hasText: "Restaurants" })).toHaveCount(0);
   await expect(total).not.toHaveText(before);
   await expect(flexTile).not.toHaveText(tileBefore);
