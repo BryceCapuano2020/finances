@@ -113,7 +113,7 @@ test.describe("date fields", () => {
 
   test("Enter and Escape keep focus in the sinking fund date", async ({ page }) => {
     await openDemo(page, "/plan");
-    const date = page.getByLabel("Due date for Insurance");
+    const date = page.getByLabel("Due date for Travel");
     await date.fill("2031-03-04");
     await date.press("Enter");
     await expect(date).toBeFocused();
