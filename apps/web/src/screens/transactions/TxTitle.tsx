@@ -9,6 +9,11 @@ export const useRowTitle = (tx: Transaction): RowTitle => {
   return rowTitle(tx, allAccounts.find((a) => a.id === tx.accountId)?.institution);
 };
 
+export const useChargeTitle = (): ((tx: Transaction) => string) => {
+  const { allAccounts } = useData();
+  return (tx) => rowTitle(tx, allAccounts.find((a) => a.id === tx.accountId)?.institution).title;
+};
+
 export const TxTitle = ({
   tx,
   heading = false,
