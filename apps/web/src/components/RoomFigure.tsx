@@ -3,17 +3,13 @@ import { HeatCells } from "../charts/HeatCells.tsx";
 import { Sparkline } from "../charts/Sparkline.tsx";
 import type { RoomId } from "../lib/hashRoute.ts";
 
-export type LiveFigures = RoomFigures & { wealth: { line: number[] } };
+export type LiveFigures = RoomFigures & { wealth: { line: number[] }; month: string };
 
 const SEGMENTS = ["a", "b", "c", "d", "e", "f", "g"];
 
 export const figureText = (id: RoomId, figures: LiveFigures, compact = false): string | null => {
   if (id === "spending") return formatDollars(figures.spending.spentCents);
   if (id === "review") return String(figures.review.count);
-  if (id === "plan") {
-    const left = formatDollars(figures.plan.flexLeftCents);
-    return compact ? left : `${left} left`;
-  }
   if (id === "wealth") {
     const { netWorthCents } = figures.wealth;
     return compact ? formatAxis(netWorthCents).toLowerCase() : formatDollars(netWorthCents);
@@ -21,8 +17,11 @@ export const figureText = (id: RoomId, figures: LiveFigures, compact = false): s
   return null;
 };
 
-const percent = (fraction: number): string =>
-  `${Math.round(Math.min(1, Math.max(0, fraction)) * 100)}%`;
+export const shortMonth = (iso: string): string =>
+  new Date(`${iso}T12:00:00Z`).toLocaleString("en-US", { month: "short", timeZone: "UTC" });
+
+export const figureMonth = (id: RoomId, figures: LiveFigures): string | null =>
+  id === "spending" ? figures.month : null;
 
 export const FigureVisual = ({ id, figures }: { id: RoomId; figures: LiveFigures }) => {
   if (id === "spending") {
@@ -34,19 +33,16 @@ export const FigureVisual = ({ id, figures }: { id: RoomId; figures: LiveFigures
     );
   }
   if (id === "review") {
-    const filled = Math.round(figures.review.doneFraction * SEGMENTS.length);
+    const { count, doneFraction } = figures.review;
+    const filled =
+      count === 0
+        ? SEGMENTS.length
+        : Math.min(Math.round(doneFraction * SEGMENTS.length), SEGMENTS.length - 1);
     return (
       <span className="figure-visual segments" aria-hidden="true">
         {SEGMENTS.map((id, i) => (
           <i key={id} className={i < filled ? "on" : undefined} />
         ))}
-      </span>
-    );
-  }
-  if (id === "plan") {
-    return (
-      <span className="figure-visual bar" aria-hidden="true">
-        <i style={{ width: percent(figures.plan.usedFraction) }} />
       </span>
     );
   }

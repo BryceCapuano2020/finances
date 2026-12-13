@@ -9,7 +9,6 @@ const ROOMS: { label: string; hash: string; figure: RegExp; visual: string }[] =
     visual: ".figure-visual.heat svg",
   },
   { label: "Review", hash: "#/review", figure: /^\d+$/, visual: ".figure-visual.segments" },
-  { label: "Plan", hash: "#/plan", figure: /^-?\$[\d,]+ left$/, visual: ".figure-visual.bar" },
   { label: "Wealth", hash: "#/wealth", figure: /^-?\$[\d,]+$/, visual: ".figure-visual.line svg" },
 ];
 
@@ -24,7 +23,7 @@ test.describe("live sidebar", () => {
       const link = page.getByRole("navigation", { name: "Main" }).getByRole("link", {
         name: new RegExp(`^${room.label}`),
       });
-      await expect(link.locator(".room-label")).toHaveText(room.label);
+      await expect(link.locator(".room-label")).toHaveText(new RegExp(`^${room.label}`));
       await expect(link.locator(".room-figure")).toHaveText(room.figure);
       await expect(
         link
@@ -36,6 +35,15 @@ test.describe("live sidebar", () => {
       await expect(link).toHaveAttribute("aria-current", /^(page|true)$/);
     });
   }
+
+  test("Plan shows no money figure", async ({ page }) => {
+    await openDemo(page, "/spending");
+    const link = page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: /^Plan/ });
+    await expect(link).toHaveText("Plan");
+    await expect(link.locator(".room-figure")).toHaveCount(0);
+  });
 
   test("search stays on top and Settings with the sync dot at the bottom", async ({ page }) => {
     await openDemo(page, "/spending");

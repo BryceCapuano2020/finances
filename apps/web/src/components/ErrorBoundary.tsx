@@ -6,28 +6,35 @@ interface Props {
 }
 
 interface State {
-  failed: boolean;
+  error: Error | null;
   key: string;
 }
 
 export class ErrorBoundary extends Component<Props, State> {
-  state: State = { failed: false, key: this.props.resetKey };
+  state: State = { error: null, key: this.props.resetKey };
 
-  static getDerivedStateFromError(): Partial<State> {
-    return { failed: true };
+  static getDerivedStateFromError(error: Error): Partial<State> {
+    return { error };
   }
 
   static getDerivedStateFromProps(props: Props, state: State): State | null {
-    return props.resetKey === state.key ? null : { failed: false, key: props.resetKey };
+    return props.resetKey === state.key ? null : { error: null, key: props.resetKey };
   }
 
   render(): ReactNode {
-    if (!this.state.failed) return this.props.children;
+    const { error } = this.state;
+    if (!error) return this.props.children;
     return (
       <div className="error-frame" role="alert">
         <h2>Something broke</h2>
-        <a
+        <button
+          type="button"
           className="btn primary"
+          onClick={() => this.setState({ error: null })}
+        >
+          Retry
+        </button>
+        <a
           href={window.location.href}
           onClick={(e) => {
             e.preventDefault();
@@ -36,6 +43,10 @@ export class ErrorBoundary extends Component<Props, State> {
         >
           Reload
         </a>
+        <details>
+          <summary>Details</summary>
+          <p className="muted small">{error.message}</p>
+        </details>
       </div>
     );
   }

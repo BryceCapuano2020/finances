@@ -6,6 +6,7 @@ import {
   parseHash,
   queryToParams,
   redirectFor,
+  redirectHash,
   transactionHref,
 } from "./hashRoute.ts";
 
@@ -71,8 +72,23 @@ describe("redirects and titles", () => {
     expect(redirectFor("/rules")).toBe("/settings/rules");
     expect(redirectFor("/plan")).toBeNull();
   });
+  it("sends cash flow and settings to their new homes and unknown paths to Spending", () => {
+    expect(redirectFor("/plan/cash-flow")).toBe("/spending?view=cashflow");
+    expect(redirectFor("/cash-flow")).toBe("/spending?view=cashflow");
+    expect(redirectFor("/settings")).toBe("/settings/categories");
+    expect(redirectFor("/nope")).toBe("/spending");
+  });
+  it("keeps the period when redirecting with a view", () => {
+    expect(redirectHash("/spending?view=cashflow", new URLSearchParams("p=month:2030-10-01"))).toBe(
+      "#/spending?view=cashflow&p=month:2030-10-01",
+    );
+  });
   it("titles each page after its room", () => {
-    expect(pageTitle("/plan")).toBe("Plan | Finances");
+    expect(pageTitle("/plan")).toBe("Budget | Plan | Finances");
+    expect(pageTitle("/spending")).toBe("Overview | Spending | Finances");
+    expect(pageTitle("/settings/categories")).toBe("Categories | Settings | Finances");
+    expect(pageTitle("/review")).toBe("Review | Finances");
+    expect(pageTitle("/wealth")).toBe("Wealth | Finances");
     expect(pageTitle("/plan/goals")).toBe("Goals | Plan | Finances");
     expect(pageTitle("/settings/rules")).toBe("Rules | Settings | Finances");
     expect(pageTitle("/nope")).toBe("Finances");

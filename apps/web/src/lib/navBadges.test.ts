@@ -1,6 +1,6 @@
 import type { Rule, Snapshot, Transaction } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { navBadges } from "./navBadges.ts";
+import { badgeLabel, navBadges } from "./navBadges.ts";
 
 const tx = (id: string, merchant: string) =>
   ({
@@ -28,6 +28,12 @@ describe("navBadges", () => {
       rule("r4", "Shop", "c1"),
     ];
     expect(navBadges(snap(rules))).toEqual({ "/settings/rules": 2 });
+  });
+
+  it("counts connections that need a reconnect and labels each badge", () => {
+    expect(navBadges(snap([]), 1)).toEqual({ "/settings/connections": 1 });
+    expect(badgeLabel("/settings/rules", 2)).toBe("2 flagged");
+    expect(badgeLabel("/settings/connections", 1)).toBe("1 to reconnect");
   });
 
   it("does not count unused rules and shows nothing at zero", () => {

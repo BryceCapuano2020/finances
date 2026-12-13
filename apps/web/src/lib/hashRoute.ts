@@ -29,7 +29,6 @@ export const ROOMS: Record<RoomId, Room> = {
     pages: [
       { path: "/plan", label: "Budget" },
       { path: "/plan/goals", label: "Goals" },
-      { path: "/plan/cash-flow", label: "Cash flow" },
     ],
   },
   wealth: { id: "wealth", label: "Wealth", pages: [{ path: "/wealth", label: "Wealth" }] },
@@ -49,6 +48,8 @@ export const hasPages = (room: Room): boolean => room.pages.length > 1;
 export const roomOf = (path: string): Room | undefined =>
   Object.values(ROOMS).find((room) => room.pages.some((page) => page.path === path));
 
+const CASH_FLOW = "/spending?view=cashflow";
+
 const REDIRECTS: Record<string, string> = {
   "/": "/spending",
   "/insights": "/spending",
@@ -56,27 +57,37 @@ const REDIRECTS: Record<string, string> = {
   "/budget": "/plan",
   "/recurring": "/plan",
   "/goals": "/plan/goals",
-  "/cash-flow": "/plan/cash-flow",
+  "/cash-flow": CASH_FLOW,
+  "/plan/cash-flow": CASH_FLOW,
+  "/settings": "/settings/categories",
   "/accounts": "/wealth",
   "/categories": "/settings/categories",
   "/rules": "/settings/rules",
   "/connections": "/settings/connections",
 };
 
-export const redirectFor = (path: string): string | null => REDIRECTS[path] ?? null;
+const KNOWN = new Set(Object.values(ROOMS).flatMap((room) => room.pages.map((p) => p.path)));
+
+export const redirectFor = (path: string): string | null =>
+  REDIRECTS[path] ?? (KNOWN.has(path) ? null : "/spending");
 
 export const pageTitle = (path: string): string => {
   const room = roomOf(path);
   const page = room?.pages.find((p) => p.path === path);
   if (!room || !page) return "Finances";
-  return room.pages[0] === page
-    ? `${room.label} | Finances`
-    : `${page.label} | ${room.label} | Finances`;
+  return hasPages(room) ? `${page.label} | ${room.label} | Finances` : `${room.label} | Finances`;
 };
 
 export const parseHash = (hash: string): { path: string; params: URLSearchParams } => {
   const [path = "", query = ""] = hash.replace(/^#/, "").split("?");
   return { path: path || "/", params: new URLSearchParams(query) };
+};
+
+export const redirectHash = (target: string, params: URLSearchParams): string => {
+  const [path = "/", query = ""] = target.split("?");
+  const merged = new URLSearchParams(query);
+  for (const [key, value] of params) merged.set(key, value);
+  return buildHash(path, merged);
 };
 
 export const buildHash = (path: string, params: URLSearchParams): string => {

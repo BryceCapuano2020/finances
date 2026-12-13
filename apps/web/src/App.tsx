@@ -1,10 +1,9 @@
 import { roomFigures } from "@finances/core";
-import { type ReactNode, useCallback, useMemo, useState } from "react";
-import { CommandPalette } from "./components/CommandPalette.tsx";
+import { type ReactNode, useMemo } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
+import { LayerOverlays, LayersProvider } from "./components/Layers.tsx";
 import { OfflineStrip } from "./components/OfflineStrip.tsx";
-import { ShortcutSheet } from "./components/ShortcutSheet.tsx";
-import { Shortcuts } from "./components/Shortcuts.tsx";
+import { shortMonth } from "./components/RoomFigure.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
 import { Skeleton } from "./components/Skeleton.tsx";
 import { RoomHeader } from "./components/SubNav.tsx";
@@ -21,7 +20,6 @@ import { monthEndLine } from "./lib/wealthLine.ts";
 import { useLocation, useRoute, useRouteEffects } from "./router.ts";
 import { Accounts } from "./screens/Accounts.tsx";
 import { Budget } from "./screens/Budget.tsx";
-import { CashFlowScreen } from "./screens/CashFlowScreen.tsx";
 import { Categories } from "./screens/Categories.tsx";
 import { Connections } from "./screens/Connections.tsx";
 import { Dashboard } from "./screens/Dashboard.tsx";
@@ -36,7 +34,6 @@ const SCREENS: Record<string, () => React.JSX.Element> = {
   "/review": Review,
   "/plan": Budget,
   "/plan/goals": Goals,
-  "/plan/cash-flow": CashFlowScreen,
   "/wealth": Accounts,
   "/settings/categories": Categories,
   "/settings/rules": Rules,
@@ -60,28 +57,31 @@ const Frame = ({
     <button
       type="button"
       className="skip"
-      onClick={() => document.querySelector<HTMLElement>("main h1")?.focus()}
+      onClick={() => document.querySelector<HTMLElement>("main")?.focus()}
     >
       Skip to content
     </button>
     {sidebar}
     <div className="content">
       <OfflineStrip />
-      <main id="content" className={refreshing ? "refreshing" : ""} data-route={route}>
+      <main
+        id="content"
+        tabIndex={-1}
+        className={refreshing ? "refreshing" : ""}
+        data-route={route}
+      >
         {top}
         {children}
       </main>
     </div>
+    <LayerOverlays />
   </div>
 );
 
 const Shell = () => {
-  const route = useRoute();
-  const { snapshot, demo, refreshing, today, netWorth } = useData();
-  const [palette, setPalette] = useState(false);
-  const [help, setHelp] = useState(false);
-  const openPalette = useCallback(() => setPalette(true), []);
-  const openHelp = useCallback(() => setHelp((v) => !v), []);
+  const location = useLocation();
+  const route = location.path;
+  const { snapshot, demo, refreshing, today, netWorth, plaidItems } = useData();
   useRouteEffects(pageTitle(route));
   const Screen = SCREENS[route] ?? Dashboard;
   const core = roomFigures(coreSnapshot(snapshot), today);
@@ -90,41 +90,41 @@ const Shell = () => {
     ...core,
     review: { ...core.review, count: needsReviewCount(snapshot) },
     wealth: { ...core.wealth, line },
+    month: shortMonth(today),
   };
-  const badges = useMemo(() => navBadges(coreSnapshot(snapshot)), [snapshot]);
+  const broken = plaidItems.filter((i) => i.error).length;
+  const badges = useMemo(() => navBadges(coreSnapshot(snapshot), broken), [snapshot, broken]);
   return (
-    <>
-      <Frame
-        route={route}
-        refreshing={refreshing}
-        sidebar={
-          <>
-            <Sidebar
-              route={route}
-              badges={badges}
-              figures={figures}
-              demo={demo}
-              sync={<SyncPill />}
-              onSearch={openPalette}
-            />
-            <TabBar route={route} figures={figures} />
-          </>
-        }
-        top={<RoomHeader route={route} badges={badges} />}
-      >
+    <Frame
+      route={route}
+      refreshing={refreshing}
+      sidebar={
+        <>
+          <Sidebar
+            route={route}
+            badges={badges}
+            figures={figures}
+            demo={demo}
+            sync={<SyncPill />}
+          />
+          <TabBar route={route} figures={figures} />
+        </>
+      }
+      top={<RoomHeader route={route} badges={badges} />}
+    >
+      <ErrorBoundary resetKey={`${location.path}?${location.params}`}>
         <Screen />
-      </Frame>
-      <Shortcuts onPalette={openPalette} onHelp={openHelp} />
-      {palette ? <CommandPalette onClose={() => setPalette(false)} /> : null}
-      {help ? <ShortcutSheet onClose={() => setHelp(false)} /> : null}
-    </>
+      </ErrorBoundary>
+    </Frame>
   );
 };
+
+const demoUrl = (): boolean => new URLSearchParams(window.location.search).has("demo");
 
 const Waiting = () => {
   const route = useRoute();
   return (
-    <Frame route={route} sidebar={<Sidebar route={route} demo={false} onSearch={() => {}} />}>
+    <Frame route={route} sidebar={<Sidebar route={route} demo={demoUrl()} />}>
       <Skeleton />
     </Frame>
   );
@@ -133,9 +133,9 @@ const Waiting = () => {
 const Failure = ({ message, retry }: { message: string; retry: () => void }) => {
   const route = useRoute();
   return (
-    <Frame route={route} sidebar={<Sidebar route={route} demo={false} onSearch={() => {}} />}>
+    <Frame route={route} sidebar={<Sidebar route={route} demo={demoUrl()} />}>
       <div className="empty" role="alert">
-        <h2>Can't reach your data</h2>
+        <h2>Can't load</h2>
         <button type="button" className="btn primary" onClick={retry}>
           Retry
         </button>
@@ -155,13 +155,15 @@ const RouteBoundary = ({ children }: { children: ReactNode }) => {
 
 export const App = () => (
   <RouteBoundary>
-    <DataProvider
-      loading={<Waiting />}
-      failed={(message, retry) => <Failure message={message} retry={retry} />}
-    >
-      <ToastProvider>
-        <Shell />
-      </ToastProvider>
-    </DataProvider>
+    <LayersProvider>
+      <DataProvider
+        loading={<Waiting />}
+        failed={(message, retry) => <Failure message={message} retry={retry} />}
+      >
+        <ToastProvider>
+          <Shell />
+        </ToastProvider>
+      </DataProvider>
+    </LayersProvider>
   </RouteBoundary>
 );

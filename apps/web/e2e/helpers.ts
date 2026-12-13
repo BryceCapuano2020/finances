@@ -6,7 +6,7 @@ export const ROUTES = [
   "/review",
   "/plan",
   "/plan/goals",
-  "/plan/cash-flow",
+  "/spending?view=cashflow",
   "/wealth",
   "/settings/categories",
   "/settings/rules",

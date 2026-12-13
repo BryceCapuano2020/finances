@@ -1923,7 +1923,12 @@ button.chip[aria-pressed="true"] {
   pointer-events: auto;
   animation: toast-in var(--dur) var(--ease) both;
 }
+.toast {
+  min-width: 260px;
+  justify-content: space-between;
+}
 .toast-action {
+  margin-left: auto;
   background: none;
   border: 0;
   color: #fff;
@@ -2317,11 +2322,16 @@ h1:focus {
   font-weight: 600;
 }
 .offline-strip {
-  padding: var(--s1) var(--s4);
+  position: fixed;
+  top: var(--s3);
+  right: var(--s4);
+  z-index: 30;
+  padding: var(--s1) var(--s3);
+  border-radius: var(--r-sm);
   background: var(--caution-soft);
   color: var(--caution);
   font-size: 12px;
-  text-align: center;
+  pointer-events: none;
 }
 .skeleton {
   display: flex;
@@ -2419,11 +2429,58 @@ h1:focus {
 .shortcuts {
   padding: var(--s5);
 }
+.shortcuts {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+.shortcuts:focus {
+  outline: 0;
+}
+.shortcuts h3 {
+  margin: var(--s4) 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
 .shortcuts dl {
-  margin: var(--s3) 0 0;
+  margin: var(--s1) 0 0;
 }
 .shortcuts dd {
+  display: flex;
+  gap: var(--s1);
   margin: 0;
+}
+.shortcuts kbd {
+  min-width: 22px;
+  padding: 0 var(--s1);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font: inherit;
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+  color: var(--text-2);
+}
+.palette-list .menu-option:hover:not(.on) {
+  background: transparent;
+}
+main:focus {
+  outline: 0;
+}
+.nav .room-link[aria-current] .figure-visual.segments i:not(.on) {
+  background: var(--surface);
+}
+.figure-visual.pending.spending {
+  height: 13px;
+}
+.figure-visual.pending.review {
+  height: 3px;
+}
+.figure-visual.pending.wealth {
+  height: 46px;
+}
+.error-frame details {
+  max-width: 100%;
 }
 @media (max-width: 900px) {
   .tabbar {
@@ -3448,6 +3505,13 @@ h1:focus {
   font-weight: 400;
   color: var(--text-2);
 }
+.room-label {
+  display: flex;
+  justify-content: space-between;
+}
+.room-month {
+  color: var(--text-3);
+}
 .room-figure {
   font-size: 16px;
   line-height: 22px;
@@ -3486,17 +3550,6 @@ h1:focus {
 .figure-visual.segments i.on {
   background: var(--accent);
 }
-.figure-visual.bar {
-  height: 6px;
-  border-radius: 3px;
-  background: var(--surface-3);
-  overflow: hidden;
-}
-.figure-visual.bar i {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-}
 .tabbar .tab-figure {
   font-size: 11px;
   line-height: 14px;
@@ -3513,20 +3566,20 @@ h1:focus {
   flex-direction: column;
   gap: var(--s2);
 }
-.nav-foot .chip {
-  align-self: flex-start;
-  margin-left: var(--s3);
-}
-.nav-settings {
+.nav-meta {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--s2);
+  padding-right: var(--s1);
 }
-.nav-settings .room-link {
-  flex: 1;
+.nav-meta .chip {
+  margin-left: var(--s3);
+}
+.nav-foot .room-link {
   color: var(--text-2);
 }
-.nav-settings .room-icon {
+.nav-foot .room-icon {
   background: none;
   color: var(--text-2);
 }

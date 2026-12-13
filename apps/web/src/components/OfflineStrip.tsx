@@ -14,7 +14,7 @@ export const OfflineStrip = () => {
   }, []);
   return online ? null : (
     <div className="offline-strip" role="status">
-      You are offline. Changes will not save.
+      Offline
     </div>
   );
 };
