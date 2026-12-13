@@ -154,7 +154,7 @@ test("x axis labels never overlap on a phone", async ({ page }) => {
       els.map((e) => e.getBoundingClientRect()).map((r) => ({ left: r.left, right: r.right })),
     );
   expect(rects.length).toBeGreaterThan(1);
-  rects
-    .slice(1)
-    .forEach((r, i) => expect(r.left).toBeGreaterThanOrEqual((rects[i]?.right ?? 0) + 4));
+  rects.slice(1).forEach((r, i) => {
+    expect(r.left).toBeGreaterThanOrEqual((rects[i]?.right ?? 0) + 4);
+  });
 });
