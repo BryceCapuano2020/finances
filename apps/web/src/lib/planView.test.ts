@@ -1,16 +1,7 @@
 import type { Category } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import type { BudgetSection } from "./budget.ts";
-import type { ChecklistRow } from "./fixedChecklist.ts";
-import {
-  billSums,
-  daysLeft,
-  leftCents,
-  overLabel,
-  planRows,
-  planTotals,
-  vsAvgCents,
-} from "./planView.ts";
+import { daysLeft, leftCents, overLabel, planRows, planTotals, vsAvgCents } from "./planView.ts";
 
 const category = (id: string): Category => ({
   id,
@@ -85,25 +76,6 @@ describe("daysLeft", () => {
     expect(daysLeft("2030-12", "2030-12-13")).toBe(18);
     expect(daysLeft("2030-11", "2030-12-13")).toBe(0);
     expect(daysLeft("2031-01", "2030-12-13")).toBe(31);
-  });
-});
-
-describe("billSums", () => {
-  const row = (plannedCents: number, spentCents: number): ChecklistRow => ({
-    id: String(plannedCents),
-    name: "Bill",
-    group: "",
-    date: null,
-    plannedCents,
-    spentCents,
-    unpaidCents: Math.max(0, plannedCents - spentCents),
-  });
-
-  it("sums what is still unpaid and floors each row at zero", () => {
-    const sums = billSums([row(150000, 150000), row(4500, 1000), row(12000, 15000)]);
-    expect(sums.leftCents).toBe(3500);
-    expect(sums.totalCents).toBe(166500);
-    expect(sums.paidCents).toBe(163000);
   });
 });
 

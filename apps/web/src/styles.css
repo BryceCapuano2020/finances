@@ -783,6 +783,10 @@ button.chip[aria-pressed="true"] {
   background: var(--accent-soft);
   color: var(--accent-ink);
 }
+.plan-row td .switch {
+  display: flex;
+  justify-content: flex-end;
+}
 .plan-ghost .bar {
   background: none;
   outline: 1px dashed var(--line);

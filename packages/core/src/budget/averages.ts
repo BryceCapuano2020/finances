@@ -2,8 +2,8 @@ import { monthEnd, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import { type CompareTo, comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
-import { flexibleOnly } from "./calendar.ts";
 import { projectedCurve } from "./compare-pace.ts";
+import { includedFlexible } from "./flexible.ts";
 import { categoryNormals } from "./normals.ts";
 import {
   completeMonthsBefore,
@@ -51,7 +51,7 @@ export const categoryAverages = (
 };
 
 export const flexibleSpentCents = (snapshot: Snapshot, month: IsoMonth): number =>
-  spentCents(countedSpending(flexibleOnly(snapshot), month, true));
+  spentCents(countedSpending(includedFlexible(snapshot), month, true));
 
 export const projectedFlexibleCents = (
   snapshot: Snapshot,
@@ -62,7 +62,7 @@ export const projectedFlexibleCents = (
 ): number | null => {
   if (month !== monthOf(today)) return null;
   const cmp = comparePeriod(
-    flexibleOnly(snapshot),
+    includedFlexible(snapshot),
     periodOf("month", today),
     today,
     to,

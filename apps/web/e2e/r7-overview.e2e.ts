@@ -102,7 +102,7 @@ test.describe("chart keys", () => {
     const end = await plot(page).getAttribute("aria-valuenow");
     await page.keyboard.press("Home");
     expect(await plot(page).getAttribute("aria-valuenow")).toBe("1");
-    await page.keyboard.press("PageDown");
+    await page.keyboard.press("PageUp");
     expect(await plot(page).getAttribute("aria-valuenow")).toBe("8");
     expect(Number(end)).toBeGreaterThan(20);
   });

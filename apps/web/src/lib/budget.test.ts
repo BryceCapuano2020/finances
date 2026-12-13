@@ -1,6 +1,6 @@
 import type { BudgetLine, Category, Transaction } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { budgetSections, turnedOff } from "./budget.ts";
+import { budgetSections, fillEmpty, turnedOff } from "./budget.ts";
 
 const ALL = { off: [], showUnused: true };
 
@@ -149,6 +149,25 @@ describe("unplanned spending under Fixed", () => {
   it("keeps it in Fixed while the month has no plan at all", () => {
     const empty = budgetSections("2030-12", withSupplies, [], spend, ALL);
     expect(empty[0]?.rows.map((r) => r.category.id)).toContain("supplies");
+  });
+});
+
+describe("a $0 plan", () => {
+  it("is still a plan, so a fixed category stays out of Flex", () => {
+    const sections = budgetSections("2030-12", categories, [...lines, line("rent", 0)], txs, ALL);
+    const keys = (id: string) =>
+      sections.find((s) => s.rows.some((r) => r.category.id === id))?.key;
+    expect(keys("rent")).toBe("fixed");
+  });
+});
+
+describe("fillEmpty", () => {
+  it("keeps only suggestions for categories with no line", () => {
+    const suggested = [line("rent", 100), line("food", 200), line("car", 300)];
+    expect(fillEmpty([line("food", 0)], suggested).map((l) => l.categoryId)).toEqual([
+      "rent",
+      "car",
+    ]);
   });
 });
 

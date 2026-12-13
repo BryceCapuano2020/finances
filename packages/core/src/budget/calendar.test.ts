@@ -183,6 +183,22 @@ describe("billsLeftCents", () => {
   });
 });
 
+describe("billsPaid with a plan", () => {
+  it("is paid out of the sum of fixed plans, whatever the streams say", () => {
+    const snapshot = ledger({
+      transactions: [spend("r", "2026-12-01", 150000, "rent")],
+      recurring: [rentStream],
+      budget: [
+        { month: "2026-12", categoryId: "rent", plannedCents: 150000, rolloverCents: 0 },
+        { month: "2026-12", categoryId: "insurance", plannedCents: 20000, rolloverCents: 0 },
+      ],
+    });
+    const paid = billsPaid(snapshot, "2026-12", "2026-12-10");
+    expect(paid.totalCents).toBe(150000);
+    expect(paid.paidCents).toBe(150000 - billsLeftCents(snapshot, "2026-12", "2026-12-10"));
+  });
+});
+
 describe("unplanned fixed spending", () => {
   it("is not a paid bill when the month has a plan and the category has none", () => {
     const snapshot = ledger({

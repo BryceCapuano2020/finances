@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { goTo, openDemo } from "./helpers.ts";
 
 const JAN = "/plan?p=month:2031-01-01";
@@ -114,15 +114,24 @@ test("an unplanned row keeps one line and the common row height", async ({ page 
 test("switches are centered on their row", async ({ page }) => {
   await openDemo(page, "/plan");
   const toggle = page.getByRole("switch", { name: "Show unused" });
-  const label = page.locator("label.switch").filter({ has: toggle });
-  const button = page.getByRole("button", { name: "Turn off", exact: true });
-  const mid = async (l: typeof label) => {
+  const margin = await page
+    .locator("label.switch")
+    .filter({ has: toggle })
+    .evaluate((el) => getComputedStyle(el).marginBottom);
+  expect(margin).toBe("0px");
+  await page.getByRole("button", { name: "Turn off", exact: true }).click();
+  const mid = async (l: Locator) => {
     const b = await l.boundingBox();
     return (b?.y ?? 0) + (b?.height ?? 0) / 2;
   };
-  expect(Math.abs((await mid(label)) - (await mid(button)))).toBeLessThanOrEqual(2);
-  const margin = await label.evaluate((el) => getComputedStyle(el).marginBottom);
-  expect(margin).toBe("0px");
+  const rows = page.locator("tbody tr.plan-row").filter({ has: page.locator("label.switch") });
+  const n = await rows.count();
+  expect(n).toBeGreaterThan(5);
+  for (let i = 0; i < n; i++) {
+    const r = rows.nth(i);
+    const gap = (await mid(r.locator("label.switch"))) - (await mid(r.locator("th a")));
+    expect(Math.abs(gap)).toBeLessThanOrEqual(1);
+  }
 });
 
 test("a closed month is read only and its figures agree", async ({ page }) => {

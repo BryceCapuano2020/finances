@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { tx } from "../insights/testkit.ts";
-import { HALF_YEAR, ledger, monthly, spend } from "./fixtures.ts";
+import { category, tx } from "../insights/testkit.ts";
+import { dining, HALF_YEAR, ledger, monthly, spend } from "./fixtures.ts";
 import { categoryAverages, flexibleSpentCents, projectedFlexibleCents } from "./index.ts";
 
 const history = monthly("dining", HALF_YEAR, [10000, 20000, 30000, 40000, 50000, 60000]);
@@ -87,5 +87,39 @@ describe("projectedFlexibleCents", () => {
 
   it("is null outside the current month", () => {
     expect(projectedFlexibleCents(month, "2026-11", "2026-12-13")).toBeNull();
+  });
+});
+
+describe("turned off categories", () => {
+  const groceries = category({ id: "groceries", variability: "flexible" });
+  const off = { savingsTargetCents: 0, offCategoryIds: ["groceries"], sinkingFunds: [] };
+  const rows = [
+    ...history,
+    ...monthly("groceries", HALF_YEAR, [5000, 5000, 5000, 5000, 5000, 5000]),
+    spend("now", "2026-12-04", 5000),
+    spend("shop", "2026-12-04", 9000, "groceries"),
+  ];
+  const build = (settings?: typeof off) =>
+    ledger({
+      asOf: "2026-12-13",
+      categories: [dining, groceries],
+      transactions: rows,
+      ...(settings ? { budgetSettings: settings } : {}),
+    });
+
+  it("leaves a turned off category out of flexible spent", () => {
+    expect(flexibleSpentCents(build(), "2026-12")).toBe(14000);
+    expect(flexibleSpentCents(build(off), "2026-12")).toBe(5000);
+  });
+
+  it("projects only the included categories", () => {
+    const included = projectedFlexibleCents(build(off), "2026-12", "2026-12-08");
+    const without = ledger({
+      asOf: "2026-12-13",
+      categories: [dining],
+      transactions: history.concat(spend("now", "2026-12-04", 5000)),
+    });
+    expect(included).toBe(projectedFlexibleCents(without, "2026-12", "2026-12-08"));
+    expect(included).not.toBe(projectedFlexibleCents(build(), "2026-12", "2026-12-08"));
   });
 });

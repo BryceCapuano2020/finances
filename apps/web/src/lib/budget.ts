@@ -41,9 +41,9 @@ const spentByCategory = (month: IsoMonth, transactions: Transaction[]): Map<stri
 
 export const movedToFlexible = (
   monthPlanned: boolean,
-  plannedCents: number,
+  hasPlan: boolean,
   spentCents: number,
-): boolean => monthPlanned && !plannedCents && spentCents > 0;
+): boolean => monthPlanned && !hasPlan && spentCents > 0;
 
 const isBudgeted = (c: Category): boolean => !c.disabled && c.kind === "expense";
 
@@ -61,8 +61,7 @@ export const budgetSections = (
   const lines = new Map(budget.filter((l) => l.month === month).map((l) => [l.categoryId, l]));
   const planned = lines.size > 0;
   const variabilityOf = (c: Category): Variability | null =>
-    c.variability === "fixed" &&
-    movedToFlexible(planned, lines.get(c.id)?.plannedCents ?? 0, spent.get(c.id) ?? 0)
+    c.variability === "fixed" && movedToFlexible(planned, lines.has(c.id), spent.get(c.id) ?? 0)
       ? "flexible"
       : c.variability;
   return SECTIONS.map(({ key, label }) => {
@@ -99,4 +98,9 @@ export const budgetSections = (
       spentCents: rows.reduce((s, r) => s + r.spentCents, 0),
     };
   }).filter((s) => s.rows.length > 0);
+};
+
+export const fillEmpty = (existing: BudgetLine[], suggested: BudgetLine[]): BudgetLine[] => {
+  const typed = new Set(existing.map((l) => l.categoryId));
+  return suggested.filter((l) => !typed.has(l.categoryId));
 };

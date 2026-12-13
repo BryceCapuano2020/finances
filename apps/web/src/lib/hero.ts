@@ -2,10 +2,10 @@ import {
   addDays,
   type CompareTo,
   comparePeriod,
-  flexibleOnly,
   formatDollars,
   type IsoDate,
   type IsoMonth,
+  includedFlexible,
   isMeaningfulGap,
   niceTicks,
   type PaceComparison,
@@ -33,7 +33,7 @@ export const spendingView = (
   historyFrom: IsoDate | undefined,
   chart: SpendingChart,
 ): SpendingView => {
-  const flexible = comparePeriod(flexibleOnly(snapshot), period, today, to, historyFrom);
+  const flexible = comparePeriod(includedFlexible(snapshot), period, today, to, historyFrom);
   if (chart !== "band") return { cmp: flexible, bills: null, flexibleCents: flexible.spentCents };
   const cmp = comparePeriod(snapshot, period, today, to, historyFrom);
   const rest = comparePeriod(withoutBills(snapshot), period, today, to, historyFrom);
