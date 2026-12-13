@@ -1,0 +1,9 @@
+{
+  "input": {
+    "cents": -123456,
+    "style": "signed"
+  },
+  "output": {
+    "text": "−$1,235"
+  }
+}

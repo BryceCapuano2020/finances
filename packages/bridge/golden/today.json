@@ -1,0 +1,8 @@
+{
+  "input": {
+    "timeZone": "America/Los_Angeles"
+  },
+  "output": {
+    "today": "2030-12-10"
+  }
+}
