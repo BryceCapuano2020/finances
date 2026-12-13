@@ -1,4 +1,5 @@
 import type { Account } from "@finances/core";
+import { type LedgerCategoryMerge, ledgerCategoryMerge } from "./ledger-category-merge.ts";
 import { type LedgerEdits, ledgerEdits } from "./ledger-edit.ts";
 import { type LedgerDailyEdits, ledgerDailyEdits } from "./ledger-edit-daily.ts";
 import { type LedgerReads, ledgerReads } from "./ledger-read.ts";
@@ -10,7 +11,8 @@ export interface OverridableLedger
   extends LedgerReads,
     LedgerWrites,
     LedgerEdits,
-    LedgerDailyEdits {
+    LedgerDailyEdits,
+    LedgerCategoryMerge {
   accounts(): Promise<Account[]>;
 }
 
@@ -23,4 +25,5 @@ export const d1Ledger = (
   ...ledgerWrites(db, now),
   ...ledgerEdits(db, newId),
   ...ledgerDailyEdits(db, newId, now),
+  ...ledgerCategoryMerge(db),
 });

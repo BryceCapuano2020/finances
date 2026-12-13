@@ -1,0 +1,101 @@
+import type { SinkingFund, TransactionQuery } from "@finances/core";
+
+type MergeOutcome = "merged" | "same" | "missing";
+
+export interface LedgerCategoryMerge {
+  mergeCategory(fromId: string, intoId: string): Promise<MergeOutcome>;
+}
+
+const swap = (ids: string[], from: string, into: string) => [
+  ...new Set(ids.map((id) => (id === from ? into : id))),
+];
+
+export const ledgerCategoryMerge = (db: D1Database): LedgerCategoryMerge => {
+  const exists = async (id: string) =>
+    (await db.prepare("SELECT 1 FROM categories WHERE id = ?").bind(id).first()) !== null;
+  const rows = async <Row>(sql: string) => (await db.prepare(sql).all<Row>()).results;
+  const update = (sql: string, ...params: unknown[]) => db.prepare(sql).bind(...params);
+
+  const rewrites = async (from: string, into: string) => {
+    const [rules, settings, filters] = await Promise.all([
+      rows<{ id: string; actions_json: string }>("SELECT id, actions_json FROM rules"),
+      rows<{ off_category_ids_json: string; sinking_funds_json: string }>(
+        "SELECT off_category_ids_json, sinking_funds_json FROM budget_settings",
+      ),
+      rows<{ id: string; query_json: string }>("SELECT id, query_json FROM saved_filters"),
+    ]);
+    return [
+      ...rules.map((r) => {
+        const actions = JSON.parse(r.actions_json) as Record<string, unknown>;
+        for (const key of ["setCategoryId", "paybackCategoryId"])
+          if (actions[key] === from) actions[key] = into;
+        return update(
+          "UPDATE rules SET actions_json = ? WHERE id = ?",
+          JSON.stringify(actions),
+          r.id,
+        );
+      }),
+      ...settings.map((s) => {
+        const funds = (JSON.parse(s.sinking_funds_json) as SinkingFund[]).map((f) =>
+          f.categoryId === from ? { ...f, categoryId: into } : f,
+        );
+        return update(
+          "UPDATE budget_settings SET off_category_ids_json = ?, sinking_funds_json = ?",
+          JSON.stringify(swap(JSON.parse(s.off_category_ids_json), from, into)),
+          JSON.stringify(funds),
+        );
+      }),
+      ...filters.map((f) => {
+        const query = JSON.parse(f.query_json) as TransactionQuery;
+        const next = query.categoryIds
+          ? { ...query, categoryIds: swap(query.categoryIds, from, into) }
+          : query;
+        return update(
+          "UPDATE saved_filters SET query_json = ? WHERE id = ?",
+          JSON.stringify(next),
+          f.id,
+        );
+      }),
+    ];
+  };
+
+  return {
+    async mergeCategory(fromId, intoId) {
+      if (fromId === intoId) return "same";
+      if (!(await exists(fromId)) || !(await exists(intoId))) return "missing";
+      await db.batch([
+        update("UPDATE transactions SET category_id = ? WHERE category_id = ?", intoId, fromId),
+        update(
+          "UPDATE transaction_overrides SET category_id = ? WHERE category_id = ?",
+          intoId,
+          fromId,
+        ),
+        update(
+          "UPDATE recurring_streams SET category_id = ? WHERE category_id = ?",
+          intoId,
+          fromId,
+        ),
+        update(
+          `INSERT INTO budget_lines (month, category_id, planned_cents, rollover_cents)
+           SELECT month, ?1, planned_cents, rollover_cents FROM budget_lines WHERE category_id = ?2
+           ON CONFLICT(month, category_id) DO UPDATE SET
+             planned_cents = planned_cents + excluded.planned_cents,
+             rollover_cents = rollover_cents + excluded.rollover_cents,
+             source = NULL`,
+          intoId,
+          fromId,
+        ),
+        update("DELETE FROM budget_lines WHERE category_id = ?", fromId),
+        ...(await rewrites(fromId, intoId)),
+        update("UPDATE category_merges SET into_id = ? WHERE into_id = ?", intoId, fromId),
+        update(
+          "INSERT OR REPLACE INTO category_merges (from_id, into_id) VALUES (?, ?)",
+          fromId,
+          intoId,
+        ),
+        update("DELETE FROM categories WHERE id = ?", fromId),
+      ]);
+      return "merged";
+    },
+  };
+};

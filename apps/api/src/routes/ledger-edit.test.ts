@@ -271,3 +271,18 @@ describe("accounts", () => {
     expect((await send("PATCH", "/accounts/nope", { hidden: true })).status).toBe(404);
   });
 });
+
+describe("category merge route", () => {
+  it("merges one category into another and rejects bad requests", async () => {
+    const { store, send } = await setup();
+    await store.upsertCategories([makeCategory({ id: "c2", name: "Supermarket" })]);
+    expect((await send("POST", "/categories/c2/merge", {})).status).toBe(400);
+    expect((await send("POST", "/categories/c2/merge", { intoId: "c2" })).status).toBe(400);
+    expect((await send("POST", "/categories/nope/merge", { intoId: "c1" })).status).toBe(404);
+    expect(await send("POST", "/categories/c2/merge", { intoId: "c1" })).toEqual({
+      status: 200,
+      body: { ok: true },
+    });
+    expect((await send("POST", "/categories/c2/merge", { intoId: "c1" })).status).toBe(404);
+  });
+});

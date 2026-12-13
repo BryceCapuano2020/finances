@@ -17,6 +17,9 @@ export type LedgerWrites = LedgerWriter &
     dismissInsight(key: string): Promise<boolean>;
   };
 
+const mergedCategory = (n: number) =>
+  `COALESCE((SELECT into_id FROM category_merges WHERE from_id = ?${n}), ?${n})`;
+
 const LINK_COLUMNS = [
   ["transfer_pairs", "out_id"],
   ["transfer_pairs", "in_id"],
@@ -73,7 +76,8 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
           db
             .prepare(
               `INSERT INTO categories (id, name, grp, kind, variability, rollover, emoji, disabled)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+               SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8
+               WHERE NOT EXISTS (SELECT 1 FROM category_merges WHERE from_id = ?1)
                ON CONFLICT(id) DO UPDATE SET name = excluded.name, grp = excluded.grp,
                  kind = CASE WHEN categories.kind_from_user = 1 THEN categories.kind ELSE excluded.kind END,
                  variability = excluded.variability, rollover = excluded.rollover, emoji = excluded.emoji,
@@ -100,7 +104,7 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
           db
             .prepare(
               `INSERT INTO transactions (id, account_id, date, amount_cents, merchant, raw_description, category_id, provider_category, category_confidence, logo_url, counterparty, notes, pending, reviewed)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ${mergedCategory(7)}, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
                ON CONFLICT(id) DO UPDATE SET account_id = excluded.account_id, date = excluded.date,
                  amount_cents = excluded.amount_cents, merchant = excluded.merchant,
                  raw_description = excluded.raw_description, category_id = excluded.category_id,
@@ -206,7 +210,7 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
           db
             .prepare(
               `INSERT OR IGNORE INTO budget_lines (month, category_id, planned_cents, rollover_cents, source)
-               VALUES (?, ?, ?, ?, 'monarch')`,
+               VALUES (?1, ${mergedCategory(2)}, ?3, ?4, 'monarch')`,
             )
             .bind(l.month, l.categoryId, l.plannedCents, l.rolloverCents),
         ),
@@ -222,7 +226,7 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
           db
             .prepare(
               `INSERT INTO recurring_streams (id, source, merchant, cadence, amount_cents, account_id, category_id, last_date, next_date)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ${mergedCategory(7)}, ?8, ?9)`,
             )
             .bind(
               s.id,
