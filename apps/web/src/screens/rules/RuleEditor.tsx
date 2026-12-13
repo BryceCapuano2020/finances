@@ -1,28 +1,28 @@
 import {
   type Account,
   accountDisplayName,
+  analyzeRules,
   type Category,
-  formatSigned,
+  formatCents,
   type Rule,
   type Tag,
 } from "@finances/core";
 import { X } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { MoneyField } from "../../components/MoneyField.tsx";
-import { Select } from "../../components/Select.tsx";
+import { Select, type SelectOption } from "../../components/Select.tsx";
 import { TransactionLink } from "../../components/TransactionLink.tsx";
 import { shortDate } from "../../lib/dates.ts";
-import type { Transaction } from "../../lib/merchant.ts";
+import { signed } from "../../lib/format.ts";
+import { coreTransactions, type Transaction } from "../../lib/merchant.ts";
 import {
   type AmountOp,
   criteriaFromDraft,
-  draftFromRule,
-  emptyDraft,
+  draftIssues,
   type RuleDraft,
   ruleFromDraft,
 } from "../../lib/ruleDraft.ts";
-import { ruleMatches } from "../../lib/rules.ts";
 import { TxName } from "../transactions/TxTitle.tsx";
 import { RuleTags } from "./RuleTags.tsx";
 
@@ -35,14 +35,15 @@ const AMOUNT_OPS: { value: AmountOp; label: string }[] = [
   { value: "eq", label: "Exactly" },
 ];
 
-type Field = "amount" | "account" | "rename" | "payback" | "tags" | "hide";
+type Field = "amount" | "account" | "category" | "rename" | "payback" | "tags" | "hide";
 
 const CONDITIONS: { value: Field; label: string }[] = [
-  { value: "amount", label: "Amount" },
+  { value: "amount", label: "Amount out" },
   { value: "account", label: "Account" },
 ];
 
 const ACTIONS: { value: Field; label: string }[] = [
+  { value: "category", label: "Category" },
   { value: "rename", label: "Rename merchant" },
   { value: "payback", label: "Payback for" },
   { value: "tags", label: "Tags" },
@@ -53,35 +54,76 @@ const usedFields = (d: RuleDraft): Set<Field> =>
   new Set<Field>([
     ...(d.amountOp !== "any" ? (["amount"] as const) : []),
     ...(d.accountIds.length ? (["account"] as const) : []),
+    ...(d.categoryId ? (["category"] as const) : []),
     ...(d.rename ? (["rename"] as const) : []),
     ...(d.paybackCategoryId ? (["payback"] as const) : []),
     ...(d.tagIds.length ? (["tags"] as const) : []),
     ...(d.hide ? (["hide"] as const) : []),
   ]);
 
-const Removable = ({
+const Line = ({
   label,
+  issue,
   onRemove,
   children,
 }: {
   label: string;
-  onRemove: () => void;
+  issue?: string | undefined;
+  onRemove?: () => void;
   children: ReactNode;
 }) => (
   <div className="rule-field">
+    <span className="rule-field-label">{label}</span>
     <div className="rule-field-body">{children}</div>
-    <button type="button" className="rule-remove" aria-label={`Remove ${label}`} onClick={onRemove}>
-      <X size={14} strokeWidth={1.75} />
-    </button>
+    {onRemove ? (
+      <button
+        type="button"
+        className="rule-remove"
+        aria-label={`Remove ${label.toLowerCase()}`}
+        onClick={onRemove}
+      >
+        <X size={14} strokeWidth={1.75} />
+      </button>
+    ) : (
+      <span />
+    )}
+    {issue ? (
+      <span className="rule-issue" role="alert">
+        {issue}
+      </span>
+    ) : null}
   </div>
+);
+
+const Pick = ({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: SelectOption[];
+  onChange: (value: string) => void;
+}) => (
+  <Select
+    label={label}
+    value={value}
+    options={options}
+    triggerContent={options.find((o) => o.value === value)?.label ?? "Choose"}
+    onChange={onChange}
+  />
 );
 
 interface Props {
   rule: Rule | null;
+  draft: RuleDraft;
+  rules: Rule[];
   accounts: Account[];
   categories: Category[];
   tags: Tag[];
   transactions: Transaction[];
+  onDraft: (draft: RuleDraft) => void;
   onSave: (body: Omit<Rule, "id">) => Promise<boolean>;
   onDelete: () => void;
   onClose: () => void;
@@ -89,43 +131,54 @@ interface Props {
 
 export const RuleEditor = ({
   rule,
+  draft,
+  rules,
   accounts,
   categories,
   tags,
   transactions,
+  onDraft,
   onSave,
   onDelete,
   onClose,
 }: Props) => {
-  const [draft, setDraft] = useState<RuleDraft>(() => (rule ? draftFromRule(rule) : emptyDraft()));
   const [shown, setShown] = useState<Set<Field>>(() => usedFields(draft));
-  const set = (patch: Partial<RuleDraft>) => setDraft((d) => ({ ...d, ...patch }));
+  const [all, setAll] = useState(false);
+  const merchant = useRef<HTMLInputElement>(null);
+  useEffect(() => merchant.current?.focus(), []);
+  const set = (patch: Partial<RuleDraft>) => onDraft({ ...draft, ...patch });
   const body = ruleFromDraft(draft);
   const criteria = criteriaFromDraft(draft);
-  const matched = criteria
-    ? transactions.filter((t) => ruleMatches({ id: "draft", criteria, actions: {} }, t))
-    : [];
+  const matched = useMemo(() => {
+    if (!criteria) return [];
+    const self = { id: rule?.id ?? "draft", criteria, actions: body?.actions ?? {} };
+    const list = rule ? rules.map((r) => (r.id === rule.id ? self : r)) : [self, ...rules];
+    const ids = new Set(
+      analyzeRules(list, coreTransactions(transactions)).find((s) => s.id === self.id)?.matchIds,
+    );
+    return transactions.filter((t) => ids.has(t.id));
+  }, [criteria, body, rule, rules, transactions]);
   const accountName = (id: string) => {
     const account = accounts.find((a) => a.id === id);
     return account ? accountDisplayName(account) : id;
   };
-  const categoryOptions = categories
-    .filter((c) => !c.disabled)
-    .map((c) => ({ value: c.id, label: c.name }));
+  const categoryOptions = (current: string) =>
+    categories
+      .filter((c) => !c.disabled || c.id === current)
+      .map((c) => ({ value: c.id, label: c.name }));
   const accountOptions = [
     ...(draft.accountIds.length > 1
       ? [{ value: "many", label: `${draft.accountIds.length} accounts` }]
       : []),
-    ...accounts.map((a) => ({ value: a.id, label: accountDisplayName(a) })),
+    ...accounts
+      .filter((a) => !a.closedOn || draft.accountIds.includes(a.id))
+      .map((a) => ({ value: a.id, label: accountDisplayName(a) })),
   ];
   const accountValue = draft.accountIds.length > 1 ? "many" : (draft.accountIds[0] ?? "");
 
   const add = (field: Field) => {
     setShown((s) => new Set(s).add(field));
     if (field === "amount") set({ amountOp: "gt" });
-    if (field === "account" && accounts[0]) set({ accountIds: [accounts[0].id] });
-    if (field === "payback" && categoryOptions[0])
-      set({ paybackCategoryId: categoryOptions[0].value });
     if (field === "hide") set({ hide: true });
   };
   const remove = (field: Field) => {
@@ -137,6 +190,7 @@ export const RuleEditor = ({
     const cleared: Record<Field, Partial<RuleDraft>> = {
       amount: { amountOp: "any", from: "", to: "" },
       account: { accountIds: [] },
+      category: { categoryId: "" },
       rename: { rename: "" },
       payback: { paybackCategoryId: "" },
       tags: { tagIds: [] },
@@ -157,108 +211,157 @@ export const RuleEditor = ({
         className="rule-add"
       />
     ) : null;
+
+  const drafted = draftIssues(draft);
+  const issues: Partial<Record<Field, string>> = {
+    ...(drafted.amount ? { amount: drafted.amount } : {}),
+    ...(shown.has("account") && !draft.accountIds.length ? { account: "Choose an account" } : {}),
+    ...(shown.has("category") && !draft.categoryId ? { category: "Choose a category" } : {}),
+    ...(shown.has("rename") && !draft.rename.trim() ? { rename: "Enter a name" } : {}),
+    ...(drafted.payback
+      ? { payback: drafted.payback }
+      : shown.has("payback") && !draft.paybackCategoryId
+        ? { payback: "Choose a category" }
+        : {}),
+    ...(shown.has("tags") && !draft.tagIds.length ? { tags: "Choose a tag" } : {}),
+  };
+  const valid = body !== null && Object.keys(issues).length === 0;
   const title = rule ? "Edit rule" : "New rule";
+  const visible = all ? matched : matched.slice(0, PREVIEW_LIMIT);
 
   return (
-    <aside className="rules-editor" aria-label={title}>
-      <h2>{title}</h2>
-      <h3>When</h3>
-      <div className="rule-fields">
-        <div className="rule-merchant-row">
-          <span>Merchant</span>
-          <Select
-            label="Merchant match"
-            value={draft.merchantOp}
-            triggerContent={draft.merchantOp === "eq" ? "is" : "contains"}
-            options={[
-              { value: "eq", label: "is" },
-              { value: "contains", label: "contains" },
-            ]}
-            onChange={(merchantOp) => set({ merchantOp: merchantOp as "eq" | "contains" })}
-          />
-          <input
-            aria-label="Merchant"
-            value={draft.merchant}
-            onChange={(e) => set({ merchant: e.target.value })}
-          />
+    // biome-ignore lint/a11y/noStaticElementInteractions: Escape closes the editor from any field
+    <aside
+      className="rules-editor"
+      aria-label={title}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.stopPropagation();
+        onClose();
+      }}
+    >
+      <div className="rules-editor-col">
+        <h2>{title}</h2>
+        <h3>When</h3>
+        <div className="rule-fields">
+          <Line
+            label="Merchant"
+            issue={!criteria && !draft.merchant.trim() ? "Add a condition" : undefined}
+          >
+            <Select
+              label="Merchant match"
+              value={draft.merchantOp}
+              triggerContent={draft.merchantOp === "eq" ? "is" : "contains"}
+              options={[
+                { value: "eq", label: "is" },
+                { value: "contains", label: "contains" },
+              ]}
+              onChange={(merchantOp) => set({ merchantOp: merchantOp as "eq" | "contains" })}
+            />
+            <input
+              ref={merchant}
+              aria-label="Merchant"
+              value={draft.merchant}
+              onChange={(e) => set({ merchant: e.target.value })}
+            />
+          </Line>
+          {shown.has("amount") ? (
+            <Line label="Amount out" issue={issues.amount} onRemove={() => remove("amount")}>
+              <Pick
+                label="Amount"
+                value={draft.amountOp}
+                options={AMOUNT_OPS}
+                onChange={(amountOp) => set({ amountOp: amountOp as AmountOp })}
+              />
+              <MoneyField
+                label={draft.amountOp === "between" ? "From" : "Value"}
+                value={draft.from}
+                onChange={(from) => set({ from })}
+              />
+              {draft.amountOp === "between" ? (
+                <MoneyField label="To" value={draft.to} onChange={(to) => set({ to })} />
+              ) : null}
+            </Line>
+          ) : null}
+          {shown.has("account") ? (
+            <Line label="Account" issue={issues.account} onRemove={() => remove("account")}>
+              <Pick
+                label="Account"
+                value={accountValue}
+                options={accountOptions}
+                onChange={(id) => id !== "many" && set({ accountIds: [id] })}
+              />
+            </Line>
+          ) : null}
+          {adder("Add condition", CONDITIONS)}
         </div>
-        {shown.has("amount") ? (
-          <Removable label="amount" onRemove={() => remove("amount")}>
-            <Select
-              label="Amount"
-              value={draft.amountOp}
-              options={AMOUNT_OPS}
-              onChange={(amountOp) => set({ amountOp: amountOp as AmountOp })}
-            />
-            <MoneyField
-              label={draft.amountOp === "between" ? "From" : "Value"}
-              value={draft.from}
-              onChange={(from) => set({ from })}
-            />
-            {draft.amountOp === "between" ? (
-              <MoneyField label="To" value={draft.to} onChange={(to) => set({ to })} />
-            ) : null}
-          </Removable>
-        ) : null}
-        {shown.has("account") ? (
-          <Removable label="account" onRemove={() => remove("account")}>
-            <Select
-              label="Account"
-              value={accountValue}
-              options={accountOptions}
-              onChange={(id) => id !== "many" && set({ accountIds: [id] })}
-            />
-          </Removable>
-        ) : null}
-        {adder("Add condition", CONDITIONS)}
-      </div>
-      <h3>Then</h3>
-      <div className="rule-fields">
-        <Select
-          label="Category"
-          value={draft.categoryId}
-          options={categoryOptions}
-          onChange={(categoryId) => set({ categoryId })}
-        />
-        {shown.has("rename") ? (
-          <Removable label="rename" onRemove={() => remove("rename")}>
-            <label className="field">
-              Rename merchant
-              <input value={draft.rename} onChange={(e) => set({ rename: e.target.value })} />
-            </label>
-          </Removable>
-        ) : null}
-        {shown.has("payback") ? (
-          <Removable label="payback" onRemove={() => remove("payback")}>
-            <Select
-              label="Payback for"
-              value={draft.paybackCategoryId}
-              options={categoryOptions}
-              onChange={(paybackCategoryId) => set({ paybackCategoryId })}
-            />
-          </Removable>
-        ) : null}
-        {shown.has("tags") ? (
-          <Removable label="tags" onRemove={() => remove("tags")}>
-            <div className="field">
-              <span>Tags</span>
+        <h3>Then</h3>
+        <div className="rule-fields">
+          {shown.has("category") ? (
+            <Line label="Category" issue={issues.category} onRemove={() => remove("category")}>
+              <Pick
+                label="Category"
+                value={draft.categoryId}
+                options={categoryOptions(draft.categoryId)}
+                onChange={(categoryId) => set({ categoryId })}
+              />
+            </Line>
+          ) : null}
+          {shown.has("rename") ? (
+            <Line label="Rename" issue={issues.rename} onRemove={() => remove("rename")}>
+              <input
+                aria-label="Rename merchant"
+                value={draft.rename}
+                onChange={(e) => set({ rename: e.target.value })}
+              />
+            </Line>
+          ) : null}
+          {shown.has("payback") ? (
+            <Line label="Payback for" issue={issues.payback} onRemove={() => remove("payback")}>
+              <Pick
+                label="Payback for"
+                value={draft.paybackCategoryId}
+                options={categoryOptions(draft.paybackCategoryId)}
+                onChange={(paybackCategoryId) => set({ paybackCategoryId })}
+              />
+            </Line>
+          ) : null}
+          {shown.has("tags") ? (
+            <Line label="Tags" issue={issues.tags} onRemove={() => remove("tags")}>
               <RuleTags tags={tags} value={draft.tagIds} onChange={(tagIds) => set({ tagIds })} />
-            </div>
-          </Removable>
-        ) : null}
-        {shown.has("hide") ? (
-          <Removable label="hide" onRemove={() => remove("hide")}>
-            <span>Hide from spending</span>
-          </Removable>
-        ) : null}
-        {adder("Add action", ACTIONS)}
+            </Line>
+          ) : null}
+          {shown.has("hide") ? (
+            <Line label="Hide from spending" onRemove={() => remove("hide")}>
+              <span />
+            </Line>
+          ) : null}
+          {adder("Add action", ACTIONS)}
+        </div>
+        <div className="actions">
+          <Button
+            variant="primary"
+            disabled={!valid}
+            onClick={async () => body && (await onSave(body)) && onClose()}
+          >
+            Save
+          </Button>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          {rule ? (
+            <Button variant="ghost" className="rule-delete" onClick={onDelete}>
+              Delete rule
+            </Button>
+          ) : null}
+        </div>
       </div>
       <div className="rule-preview">
         <span className="muted small">Matches</span>
         <b className="rule-preview-count">
           {matched.length} {matched.length === 1 ? "transaction" : "transactions"}
         </b>
-        {matched.slice(0, PREVIEW_LIMIT).map((t) => (
+        {visible.map((t) => (
           <div className="rule-preview-row" key={t.id}>
             <TransactionLink id={t.id}>
               <TxName tx={t} />
@@ -267,26 +370,14 @@ export const RuleEditor = ({
               </small>
             </TransactionLink>
             <span className={`num${t.amountCents > 0 ? " pos" : ""}`}>
-              {formatSigned(t.amountCents)}
+              {signed(t.amountCents, formatCents)}
             </span>
           </div>
         ))}
-      </div>
-      <div className="actions">
-        <Button
-          variant="primary"
-          disabled={!body}
-          onClick={async () => body && (await onSave(body)) && onClose()}
-        >
-          Save
-        </Button>
-        <Button variant="ghost" onClick={onClose}>
-          Cancel
-        </Button>
-        {rule ? (
-          <Button variant="ghost" className="rule-delete" onClick={onDelete}>
-            Delete rule
-          </Button>
+        {matched.length > PREVIEW_LIMIT ? (
+          <button type="button" className="rule-show-all" onClick={() => setAll(!all)}>
+            {all ? "Show fewer" : `Show all ${matched.length}`}
+          </button>
         ) : null}
       </div>
     </aside>

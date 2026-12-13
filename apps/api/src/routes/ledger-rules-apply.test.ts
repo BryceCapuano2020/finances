@@ -1,0 +1,57 @@
+import { expect, it } from "vitest";
+import { makeAccount, makeCategory, makeTransaction } from "../../test/builders.ts";
+import { testD1 } from "../../test/d1.ts";
+import { d1Ledger } from "../db/ledger.ts";
+import { ledgerRoutes } from "./ledger.ts";
+
+const setup = async () => {
+  const store = d1Ledger(testD1());
+  await store.upsertAccounts([makeAccount()]);
+  await store.upsertCategories([makeCategory(), makeCategory({ id: "c2", name: "Dining" })]);
+  await store.upsertTransactions([
+    makeTransaction({ id: "t1", merchant: "Corner Cafe", categoryId: null, date: "2030-01-10" }),
+    makeTransaction({ id: "t2", merchant: "Other Shop", categoryId: null, date: "2030-01-11" }),
+    makeTransaction({ id: "t3", merchant: "Corner Cafe", categoryId: "c1", date: "2030-01-12" }),
+  ]);
+  await store.setOverride("t3", { categoryId: "c1" });
+  const app = ledgerRoutes(() => store);
+  const send = async (method: string, path: string, body?: unknown) => {
+    const res = await app.request(path, {
+      method,
+      headers: { "content-type": "application/json" },
+      body: body === undefined ? null : JSON.stringify(body),
+    });
+    return {
+      status: res.status,
+      body: (await res.json().catch(() => null)) as {
+        before: { id: string; categoryId: string | null }[];
+        after: { id: string }[];
+      },
+    };
+  };
+  const rows = () => store.transactions({ from: "2030-01-01", to: "2030-12-31", limit: 50 });
+  return { store, send, rows };
+};
+
+it("applies the saved rules to existing transactions and can restore them", async () => {
+  const { store, send, rows } = await setup();
+  await store.createRule({
+    criteria: { merchant: { op: "eq", value: "Corner Cafe" } },
+    actions: { setCategoryId: "c2" },
+  });
+  const applied = await send("POST", "/rules/apply", { today: "2030-06-01" });
+  expect(applied.status).toBe(200);
+  expect(applied.body.after.map((t) => t.id)).toEqual(["t1"]);
+  expect(applied.body.before[0]?.categoryId).toBeNull();
+  expect((await rows()).find((t) => t.id === "t1")?.categoryId).toBe("c2");
+  expect((await rows()).find((t) => t.id === "t3")?.categoryId).toBe("c1");
+
+  const restored = await send("POST", "/rules/restore", { rows: applied.body.before });
+  expect(restored.status).toBe(200);
+  expect((await rows()).find((t) => t.id === "t1")?.categoryId).toBeNull();
+});
+
+it("rejects a restore body that is not a list of states", async () => {
+  const { send } = await setup();
+  expect((await send("POST", "/rules/restore", { rows: [{ id: 5 }] })).status).toBe(400);
+});

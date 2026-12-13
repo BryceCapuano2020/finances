@@ -1,6 +1,6 @@
 import type { Account, Category, Rule, Tag } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { thenView, whenView } from "./ruleView.ts";
+import { dropIndex, groupRules, numberRules, thenView, whenView } from "./ruleView.ts";
 
 const accounts = [
   { id: "a1", name: "Everyday Checking", institution: "Bank", type: "cash" },
@@ -80,11 +80,53 @@ describe("thenView", () => {
     );
     expect(view).toEqual({
       category: { id: "coffee", name: "Coffee" },
-      notes: ["Payback, Coffee", "Rename to Cafe", "Tag trip", "Hidden"],
+      notes: ["Payback for Coffee", "Rename to Cafe", "Tag trip", "Hide from spending"],
     });
   });
 
   it("has no category chip when the rule sets none", () => {
     expect(thenView(rule({}, { hide: true }), categories, tags).category).toBeNull();
+  });
+});
+
+describe("dropIndex", () => {
+  it("lands a rule above the row under the drop line, moving down", () => {
+    expect(dropIndex(0, 2)).toBe(1);
+  });
+
+  it("lands a rule above the row under the drop line, moving up", () => {
+    expect(dropIndex(3, 1)).toBe(1);
+  });
+});
+
+describe("numberRules", () => {
+  const rules = ["a", "b", "c", "d"].map((id) => ({ id, criteria: {}, actions: {} }));
+  const stats = new Map(
+    rules.map((r) => [
+      r.id,
+      {
+        id: r.id,
+        matchIds: [],
+        unused: r.id === "a" || r.id === "c",
+        blockedBy: null,
+        duplicateOf: null,
+      },
+    ]),
+  );
+
+  it("splits used and unused rules", () => {
+    const { main, unused } = groupRules(rules, stats);
+    expect(main.map((r) => r.id)).toEqual(["b", "d"]);
+    expect(unused.map((r) => r.id)).toEqual(["a", "c"]);
+  });
+
+  it("numbers the main list first and the unused rules after it without gaps", () => {
+    const numbers = numberRules(groupRules(rules, stats));
+    expect([...numbers.entries()]).toEqual([
+      ["b", 1],
+      ["d", 2],
+      ["a", 3],
+      ["c", 4],
+    ]);
   });
 });

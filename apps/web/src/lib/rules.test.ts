@@ -1,7 +1,7 @@
 import type { Rule } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { asMerchant, type Transaction } from "./merchant.ts";
-import { ruleExists, ruleFromTransaction } from "./rules.ts";
+import { applyStates, ruleChanges, ruleExists, ruleFromTransaction } from "./rules.ts";
 
 const tx = { merchant: asMerchant("Corner Market") } as Transaction;
 const venmo = {
@@ -42,5 +42,49 @@ describe("ruleExists", () => {
     const rules = [rule({ merchant: { op: "contains", value: "Cafe" } }, "coffee")];
     expect(ruleExists(rules, cafe, "coffee")).toBe(true);
     expect(ruleExists(rules, cafe, "dining")).toBe(false);
+  });
+});
+
+describe("ruleChanges", () => {
+  const snapshot = {
+    categories: [{ id: "groc", name: "Groceries", group: "Food", disabled: false }],
+    rules: [],
+    transactions: [
+      {
+        id: "t1",
+        merchant: asMerchant("Corner Market"),
+        categoryId: null,
+        amountCents: -500,
+        accountId: "a1",
+        rawDescription: "",
+      },
+      {
+        id: "t2",
+        merchant: asMerchant("Other"),
+        categoryId: null,
+        amountCents: -500,
+        accountId: "a1",
+        rawDescription: "",
+      },
+    ],
+  } as unknown as Parameters<typeof ruleChanges>[0];
+  const rule = {
+    id: "r1",
+    criteria: { merchant: { op: "eq" as const, value: "Corner Market" } },
+    actions: { setCategoryId: "groc" },
+  };
+
+  it("lists the transactions a rule changes with their old and new state", () => {
+    const { before, after } = ruleChanges(snapshot, [rule]);
+    expect(before.map((t) => [t.id, t.categoryId])).toEqual([["t1", null]]);
+    expect(after.map((t) => [t.id, t.categoryId])).toEqual([["t1", "groc"]]);
+  });
+
+  it("applies and restores states", () => {
+    const { before, after } = ruleChanges(snapshot, [rule]);
+    const applied = applyStates(snapshot, after);
+    expect(applied.transactions.map((t) => t.categoryId)).toEqual(["groc", null]);
+    const restored = applyStates(applied, before);
+    expect(restored.transactions.map((t) => t.categoryId)).toEqual([null, null]);
   });
 });

@@ -5,6 +5,7 @@ import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
 import { useAction } from "../../hooks/useAction.ts";
 import { moveRuleTo, reinsertRules, saveRule, setRules } from "../../lib/edits.ts";
+import { applyStates, ruleChanges, type TxState } from "../../lib/rules.ts";
 
 type Body = Omit<Rule, "id">;
 
@@ -12,16 +13,18 @@ const bodyOf = ({ id: _id, ...body }: Rule): Body => body;
 const plural = (n: number) => `${n} unused ${n === 1 ? "rule" : "rules"}`;
 
 export const useRuleActions = () => {
-  const { snapshot, demo, editSnapshot } = useData();
+  const { snapshot, demo, editSnapshot, today } = useData();
   const toast = useToast();
   const [error, run] = useAction();
   const latest = useRef(snapshot.rules);
   latest.current = snapshot.rules;
+  const latestSnapshot = useRef(snapshot);
+  latestSnapshot.current = snapshot;
 
   const sendOrder = (ids: string[]) =>
     demo ? Promise.resolve() : putJson("/api/rules/order", { ids });
 
-  const move = (id: string, to: number) => {
+  const move = (id: string, to: number, label: number) => {
     const from = latest.current.findIndex((r) => r.id === id);
     if (from < 0 || from === to) return;
     const apply = (index: number) => {
@@ -34,7 +37,7 @@ export const useRuleActions = () => {
       );
     };
     apply(to);
-    toast.show(`Moved to ${to + 1}`, { label: "Undo", run: () => apply(from) });
+    toast.show(`Moved to ${label}`, { label: "Undo", run: () => apply(from) });
   };
 
   const restore = (removed: Rule[], order: string[]) =>
@@ -73,7 +76,38 @@ export const useRuleActions = () => {
   const removeOne = (rule: Rule) => remove([rule], "Rule deleted");
   const cleanUp = (unused: Rule[]) => remove(unused, `Removed ${plural(unused.length)}`);
 
-  const create = (body: Body) =>
+  const restoreStates = (before: TxState[]) =>
+    editSnapshot(
+      (s) => applyStates(s, before),
+      () => postJson("/api/rules/restore", { rows: before }),
+    );
+
+  const applyToExisting = async (rules: Rule[]) => {
+    if (demo) return ruleChanges({ ...latestSnapshot.current, rules }, rules);
+    return postJson<{ before: TxState[]; after: TxState[] }>("/api/rules/apply", { today });
+  };
+
+  const saved = async (rules: Rule[], undoRule: () => Promise<unknown>) => {
+    const { before, after } = await applyToExisting(rules);
+    if (!after.length) {
+      toast.show("Rule saved");
+      return;
+    }
+    await editSnapshot(
+      (s) => applyStates(s, after),
+      () => Promise.resolve(),
+    );
+    toast.show(`Rule saved, ${after.length} updated`, {
+      label: "Undo",
+      run: () =>
+        run(async () => {
+          await undoRule();
+          await restoreStates(before);
+        }),
+    });
+  };
+
+  const create = (body: Body, onMade: (id: string) => void) =>
     run(async () => {
       const made = demo
         ? { id: `local-${Date.now()}`, ...body }
@@ -83,16 +117,36 @@ export const useRuleActions = () => {
         (s) => setRules(s, [made, ...s.rules]),
         () => sendOrder(order),
       );
-      toast.show("Rule saved");
+      onMade(made.id);
+      await saved([made, ...latest.current], () =>
+        editSnapshot(
+          (s) =>
+            setRules(
+              s,
+              s.rules.filter((r) => r.id !== made.id),
+            ),
+          () => deleteJson(`/api/rules/${made.id}`),
+        ),
+      );
     });
 
   const update = (id: string, body: Body) =>
     run(async () => {
+      const old = latest.current.find((r) => r.id === id);
       await editSnapshot(
         (s) => saveRule(s, { id, ...body }),
         () => patchJson(`/api/rules/${id}`, body),
       );
-      toast.show("Rule saved");
+      await saved(
+        latest.current.map((r) => (r.id === id ? { id, ...body } : r)),
+        () =>
+          old
+            ? editSnapshot(
+                (s) => saveRule(s, old),
+                () => patchJson(`/api/rules/${id}`, bodyOf(old)),
+              )
+            : Promise.resolve(),
+      );
     });
 
   return { error, move, removeOne, cleanUp, create, update };

@@ -1,6 +1,6 @@
 import type { Rule } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { draftFromRule, emptyDraft, ruleFromDraft } from "./ruleDraft.ts";
+import { draftFromRule, draftIssues, emptyDraft, ruleFromDraft } from "./ruleDraft.ts";
 
 const full: Rule = {
   id: "r1",
@@ -62,5 +62,39 @@ describe("ruleDraft", () => {
     };
     const { id: _id, ...body } = rule;
     expect(ruleFromDraft(draftFromRule(rule))).toEqual(body);
+  });
+});
+
+describe("draftIssues", () => {
+  const base = { ...emptyDraft(), merchant: "Cafe", categoryId: "coffee" };
+
+  it("has none for a complete draft", () => {
+    expect(draftIssues(base)).toEqual({});
+  });
+
+  it("marks a blank amount", () => {
+    expect(draftIssues({ ...base, amountOp: "gt", from: "" }).amount).toBe("Enter an amount");
+  });
+
+  it("marks a range that ends before it starts", () => {
+    const d = { ...base, amountOp: "between" as const, from: "50", to: "10" };
+    expect(draftIssues(d).amount).toBe("To must be at least From");
+  });
+
+  it("marks a payback rule that can never fire on a charge amount", () => {
+    const d = {
+      ...base,
+      categoryId: "",
+      amountOp: "gt" as const,
+      from: "10",
+      paybackCategoryId: "dining",
+    };
+    expect(draftIssues(d).payback).toBe("Needs money in, Amount is money out");
+  });
+
+  it("marks a payback rule that also sets a category", () => {
+    expect(draftIssues({ ...base, paybackCategoryId: "dining" }).payback).toBe(
+      "Category takes priority",
+    );
   });
 });

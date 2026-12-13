@@ -86,3 +86,19 @@ export const ruleFromDraft = (d: RuleDraft): Omit<Rule, "id"> | null => {
   };
   return criteria && Object.keys(actions).length ? { criteria, actions } : null;
 };
+
+export type DraftField = "amount" | "payback";
+
+export const draftIssues = (d: RuleDraft): Partial<Record<DraftField, string>> => {
+  const amount = amountCriteria(d);
+  const issues: Partial<Record<DraftField, string>> = {};
+  if (amount === null)
+    issues.amount =
+      d.amountOp === "between" && dollarsToCents(d.from) !== null
+        ? "To must be at least From"
+        : "Enter an amount";
+  if (d.paybackCategoryId && d.amountOp !== "any")
+    issues.payback = "Needs money in, Amount is money out";
+  else if (d.paybackCategoryId && d.categoryId) issues.payback = "Category takes priority";
+  return issues;
+};

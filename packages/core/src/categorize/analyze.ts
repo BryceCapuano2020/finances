@@ -18,6 +18,27 @@ const withoutPendingTwins = (transactions: Transaction[]): Transaction[] => {
   return transactions.filter((t) => !t.pending || !posted.has(twinKey(t)));
 };
 
+const contributors = (hits: Rule[], t: Transaction): Set<string> => {
+  const claimed = new Set<string>();
+  const taken = new Set<string>();
+  const claim = (rule: Rule, key: string) => {
+    if (taken.has(key)) return;
+    taken.add(key);
+    claimed.add(rule.id);
+  };
+  const setsCategory = hits.some((r) => r.actions.setCategoryId);
+  for (const r of hits) {
+    const { setCategoryId, setMerchant, paybackCategoryId, addTags, hide } = r.actions;
+    if (Object.keys(r.actions).length === 0) claim(r, `bare:${r.id}`);
+    if (setCategoryId) claim(r, "category");
+    if (setMerchant) claim(r, "merchant");
+    if (paybackCategoryId && t.amountCents > 0 && !setsCategory) claim(r, "payback");
+    if (hide) claim(r, "hide");
+    for (const tag of addTags ?? []) if (!t.tagIds?.includes(tag)) claim(r, `tag:${tag}`);
+  }
+  return claimed;
+};
+
 export const analyzeRules = (rules: Rule[], all: Transaction[]): RuleStats[] => {
   const transactions = withoutPendingTwins(all);
   const won = new Map<string, Transaction[]>();
@@ -27,10 +48,11 @@ export const analyzeRules = (rules: Rule[], all: Transaction[]): RuleStats[] => 
     const hits = rules.filter((r) => matchesRule(r, t));
     const [first] = hits;
     if (!first) continue;
-    won.set(first.id, [...(won.get(first.id) ?? []), t]);
+    const claimed = contributors(hits, t);
     for (const r of hits) {
       matchedAny.add(r.id);
-      if (r !== first && !blocker.has(r.id)) blocker.set(r.id, first.id);
+      if (claimed.has(r.id)) won.set(r.id, [...(won.get(r.id) ?? []), t]);
+      else if (r !== first && !blocker.has(r.id)) blocker.set(r.id, first.id);
     }
   }
   const firstWithSignature = new Map<string, string>();

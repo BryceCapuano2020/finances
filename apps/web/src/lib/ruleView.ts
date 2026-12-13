@@ -4,6 +4,7 @@ import {
   type Category,
   cleanMerchant,
   type Rule,
+  type RuleStats,
   type Tag,
 } from "@finances/core";
 import { plannedLabel } from "./moneyInput.ts";
@@ -58,13 +59,29 @@ export const thenView = ({ actions }: Rule, categories: Category[], tags: Tag[])
       ? { id: actions.setCategoryId, name: name(actions.setCategoryId) }
       : null,
     notes: [
-      ...(actions.paybackCategoryId ? [`Payback, ${name(actions.paybackCategoryId)}`] : []),
+      ...(actions.paybackCategoryId ? [`Payback for ${name(actions.paybackCategoryId)}`] : []),
       ...(actions.setMerchant ? [`Rename to ${actions.setMerchant}`] : []),
       ...(actions.addTags ?? []).flatMap((id) => {
         const tag = tags.find((t) => t.id === id);
         return tag ? [`Tag ${tag.name}`] : [];
       }),
-      ...(actions.hide ? ["Hidden"] : []),
+      ...(actions.hide ? ["Hide from spending"] : []),
     ],
   };
 };
+
+export interface RuleGroups {
+  main: Rule[];
+  unused: Rule[];
+}
+
+export const groupRules = (rules: Rule[], stats: Map<string, RuleStats>): RuleGroups => ({
+  main: rules.filter((r) => !stats.get(r.id)?.unused),
+  unused: rules.filter((r) => stats.get(r.id)?.unused),
+});
+
+export const numberRules = ({ main, unused }: RuleGroups): Map<string, number> =>
+  new Map([...main, ...unused].map((r, i) => [r.id, i + 1]));
+
+export const dropIndex = (from: number, target: number): number =>
+  from < target ? target - 1 : target;

@@ -34,6 +34,10 @@ export const RuleRow = (p: RuleRowProps) => {
   const then = thenView(rule, categories, p.tags);
   const status = statusText(stats, p.numberOf);
   const category = categories.find((c) => c.id === then.category?.id);
+  const whenTitle = [when.lead, when.main, ...when.extras.map((x) => `and ${x}`)]
+    .filter(Boolean)
+    .join(" ");
+  const thenTitle = [then.category?.name, ...then.notes].filter(Boolean).join(", ");
   const nudge = (e: KeyboardEvent) => {
     if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
     e.preventDefault();
@@ -71,7 +75,12 @@ export const RuleRow = (p: RuleRowProps) => {
         </button>
         <span className="num rule-number">{p.number}</span>
       </div>
-      <button type="button" className="rule-when rule-open" aria-label={`Edit rule ${p.number}`}>
+      <button
+        type="button"
+        className="rule-when rule-open"
+        aria-label={`Edit rule ${p.number}`}
+        title={whenTitle}
+      >
         {when.lead ? <span className="rule-muted">{when.lead} </span> : null}
         <span className="rule-main">{when.main}</span>
         {when.extras.map((x) => (
@@ -81,7 +90,7 @@ export const RuleRow = (p: RuleRowProps) => {
           </span>
         ))}
       </button>
-      <div className="rule-then">
+      <div className="rule-then" title={thenTitle}>
         {then.category ? (
           <span className="pill">
             <CategoryIcon name={category?.name ?? ""} group={category?.group ?? ""} size={14} />
@@ -89,7 +98,7 @@ export const RuleRow = (p: RuleRowProps) => {
           </span>
         ) : null}
         {then.notes.map((n) => (
-          <span className="rule-muted" key={n}>
+          <span className="rule-note" key={n}>
             {n}
           </span>
         ))}
@@ -97,19 +106,8 @@ export const RuleRow = (p: RuleRowProps) => {
       <div className="rule-matches num">
         {status ? (
           <span className="rule-status">{status}</span>
-        ) : stats.matchIds.length ? (
-          <button
-            type="button"
-            className="rule-count"
-            onClick={(e) => {
-              e.stopPropagation();
-              p.onOpen();
-            }}
-          >
-            {stats.matchIds.length}
-          </button>
         ) : (
-          <span className="muted">0</span>
+          <span className={stats.matchIds.length ? "" : "muted"}>{stats.matchIds.length}</span>
         )}
       </div>
     </div>
