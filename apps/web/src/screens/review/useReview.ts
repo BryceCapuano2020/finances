@@ -1,4 +1,4 @@
-import { type Category, formatDollars, type Rule } from "@finances/core";
+import { type Category, formatDollars, formatSigned, type Rule } from "@finances/core";
 import { useMemo, useRef, useState } from "react";
 import { deleteJson, postJson } from "../../api.ts";
 import { useToast } from "../../components/Toast.tsx";
@@ -199,7 +199,7 @@ export const useReview = () => {
         return apply(
           cursor,
           { countAsSpending: true, reviewed: true },
-          { message: `Confirmed ${nameOf(tx)}, Spending ${formatDollars(-tx.amountCents)}` },
+          { message: `Confirmed ${nameOf(tx)}` },
         );
       if (!tx.categoryId) return setMode("picker");
       return apply(cursor, { reviewed: true }, { message: `Confirmed ${nameOf(tx)}` });
@@ -208,7 +208,12 @@ export const useReview = () => {
       return apply(
         cursor,
         { countAsSpending: false, reviewed: true },
-        { message: `Excluded ${nameOf(tx)}` },
+        {
+          message:
+            item.kind === "refund"
+              ? `Spending ${formatSigned(tx.amountCents)}`
+              : `Excluded ${nameOf(tx)}`,
+        },
       );
     if (command.type === "rule") return rule();
     const category = item.kind === "review" ? item.suggestions[command.index] : undefined;

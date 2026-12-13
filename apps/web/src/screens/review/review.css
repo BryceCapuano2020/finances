@@ -75,7 +75,7 @@
   gap: var(--s4);
 }
 .rv-who {
-  flex: 1 1 150px;
+  flex: 1 1 200px;
   min-width: 0;
 }
 .rv-who h2 {
