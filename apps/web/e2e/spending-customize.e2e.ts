@@ -54,7 +54,7 @@ test("difference only draws one line around zero with side labels", async ({ pag
   await expect(card(page).locator(".hero-number")).toHaveText(/^[+−]\$|^\$0$/);
   const plot = card(page).locator(".spend-plot");
   const box = await plot.boundingBox();
-  await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) * 0.4, (box?.y ?? 0) + 60);
+  await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) * 0.2, (box?.y ?? 0) + 60);
   const tip = card(page).getByTestId("spend-tip");
   await expect(tip).toContainText("Difference");
   await expect(tip).toContainText("Spent");

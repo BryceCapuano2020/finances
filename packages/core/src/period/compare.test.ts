@@ -252,3 +252,26 @@ describe("coverage from the loaded window start", () => {
     ).toBe(false);
   });
 });
+
+describe("references still in progress", () => {
+  const snapshot = s([spend("a", "2026-02-10", 800)]);
+
+  it("leaves the running year out of the next year's comparison", () => {
+    const next = periodOf("year", "2027-03-01");
+    const available = periodCompareAvailability(snapshot, next, TODAY);
+    expect(available.usual).toBe(false);
+    expect(available.previous).toBe(false);
+  });
+
+  it("keeps finished references", () => {
+    const available = periodCompareAvailability(snapshot, periodOf("month", "2027-01-15"), TODAY);
+    expect(available.previous).toBe(false);
+    const now = periodCompareAvailability(
+      s([spend("a", "2026-10-10", 800), spend("b", "2026-11-10", 800)]),
+      periodOf("month", TODAY),
+      TODAY,
+    );
+    expect(now.previous).toBe(true);
+    expect(now.usual).toBe(true);
+  });
+});

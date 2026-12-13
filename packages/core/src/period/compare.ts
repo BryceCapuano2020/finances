@@ -56,16 +56,18 @@ const referencesFor = (
   snapshot: Snapshot,
   period: Period,
   to: CompareTo,
+  today: IsoDate,
   windowStart?: IsoDate,
 ): References => {
+  const finished = (p: Period) => p.end <= today && coversFrom(snapshot, p.start, windowStart);
   if (to === "usual") {
     const periods = Array.from({ length: USUAL_COUNT[period.kind] }, (_, i) =>
       earlier(period, i + 1),
-    ).filter((p) => coversFrom(snapshot, p.start, windowStart));
+    ).filter(finished);
     return { periods, complete: periods.length > 0 };
   }
   const reference = to === "previous" ? shiftPeriod(period, -1) : lastYearOf(period);
-  return { periods: [reference], complete: coversFrom(snapshot, reference.start, windowStart) };
+  return { periods: [reference], complete: finished(reference) };
 };
 
 const fitTo = (curve: Cents[], length: number): Cents[] =>
@@ -85,7 +87,7 @@ export const comparePeriod = (
   to: CompareTo,
   windowStart?: IsoDate,
 ): PaceComparison => {
-  const { periods, complete } = referencesFor(snapshot, period, to, windowStart);
+  const { periods, complete } = referencesFor(snapshot, period, to, today, windowStart);
   const spend = spendByDate(snapshot, [period, ...periods]);
   const current = curve(period, spend, today);
   const length = buckets(period).length + 1;
@@ -102,10 +104,10 @@ export const comparePeriod = (
 export const periodCompareAvailability = (
   snapshot: Snapshot,
   period: Period,
-  _today: IsoDate,
+  today: IsoDate,
   windowStart?: IsoDate,
 ): Record<CompareTo, boolean> => ({
-  usual: referencesFor(snapshot, period, "usual", windowStart).complete,
-  previous: referencesFor(snapshot, period, "previous", windowStart).complete,
-  lastYear: referencesFor(snapshot, period, "lastYear", windowStart).complete,
+  usual: referencesFor(snapshot, period, "usual", today, windowStart).complete,
+  previous: referencesFor(snapshot, period, "previous", today, windowStart).complete,
+  lastYear: referencesFor(snapshot, period, "lastYear", today, windowStart).complete,
 });

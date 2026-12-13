@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { axisTicks } from "./chartScale.ts";
 import { spendChart } from "./spendChart.ts";
 
 describe("spendChart", () => {
@@ -46,5 +47,12 @@ describe("spendChart", () => {
     const high = spendChart({ current: [0, 500], reference: [0, 900], projection: null });
     expect(high.top).toBeGreaterThan(900);
     expect(high.referenceLine.at(-1)?.y).toBeCloseTo(1 - 900 / high.top);
+  });
+
+  it("keeps a floor under the axis so an empty chart has distinct whole dollar ticks", () => {
+    const empty = spendChart({ current: [0], reference: [], projection: null });
+    expect(axisTicks(empty.top)).toEqual([0, 500, 1000]);
+    const small = spendChart({ current: [0, 560], reference: [], projection: null });
+    expect(axisTicks(small.top).every((c) => c % 100 === 0)).toBe(true);
   });
 });

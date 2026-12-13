@@ -25,11 +25,9 @@ export const spreadLabels = (ys: number[], gap: number, lo: number, hi: number):
   return out;
 };
 
-export const indexTicks = (last: number, count: number): number[] =>
-  last <= 1 || count < 2
-    ? [1]
-    : [
-        ...new Set(
-          Array.from({ length: count }, (_, i) => 1 + Math.round((i * (last - 1)) / (count - 1))),
-        ),
-      ];
+export const indexTicks = (last: number, count: number): number[] => {
+  if (last <= 1 || count < 2) return [1];
+  let step = 1;
+  while (Math.floor((last - 1) / step) + 1 > count) step += 1;
+  return Array.from({ length: Math.floor((last - 1) / step) + 1 }, (_, i) => 1 + i * step);
+};

@@ -28,13 +28,24 @@ test.describe("dashboard order and switch", () => {
     await expect(page.locator("aside")).toHaveCount(0);
   });
 
-  test("the banner links to the review inbox and is amber only when broken", async ({ page }) => {
+  test("the banner links each item to its page and turns only the reconnect link amber", async ({
+    page,
+  }) => {
     await openDemo(page, "/spending");
     const banner = page.locator(".banner");
-    await expect(banner).toHaveAttribute("href", "#/review");
+    await expect(banner.getByRole("link", { name: /to review/ })).toHaveAttribute(
+      "href",
+      "#/review",
+    );
     await expect(banner).toContainText("Needs you");
     expect(await banner.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(
-      "rgb(251, 239, 217)",
+      "rgb(239, 234, 252)",
+    );
+    const reconnect = banner.getByRole("link", { name: /reconnect/ });
+    expect(await reconnect.evaluate((e) => getComputedStyle(e).color)).not.toBe(
+      await banner
+        .getByRole("link", { name: /to review/ })
+        .evaluate((e) => getComputedStyle(e).color),
     );
     await page.goto("/?demo#/settings/connections");
     page.once("dialog", (d) => d.accept());
@@ -44,9 +55,6 @@ test.describe("dashboard order and switch", () => {
       .getByRole("link", { name: /^Spending/ })
       .click();
     await expect(page.locator(".banner")).not.toContainText("reconnect");
-    expect(await page.locator(".banner").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(
-      "rgb(239, 234, 252)",
-    );
   });
 
   test("the switch keeps its choice in the URL and Spending is the default", async ({ page }) => {
@@ -82,16 +90,16 @@ test.describe("hero", () => {
     await expect(hero(page).locator(".spend-halo")).toHaveCount(1);
   });
 
-  test("keeps three figures in one row on a phone", async ({ page }) => {
+  test("keeps both figures in one row on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await openDemo(page, "/spending");
     const figs = hero(page).locator(".hero-fig");
-    await expect(figs).toHaveCount(3);
+    await expect(figs).toHaveCount(2);
     const tops = await figs.evaluateAll((els) =>
       els.map((e) => Math.round(e.getBoundingClientRect().top)),
     );
     expect(new Set(tops).size).toBe(1);
-    await expect(figs.nth(1)).toContainText("Bills left");
+    await expect(figs.nth(0)).toContainText("Bills left");
     expect(await noOverflow(page)).toBe(true);
   });
 

@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { gapChart, gapSeries, heroChip, spendingView, tintFor } from "./hero.ts";
 
 describe("heroChip", () => {
-  it("points down in green when under usual and up in red when over", () => {
+  it("points down in green when under usual and up in plain ink when over", () => {
     expect(heroChip(-67100)).toEqual({ arrow: "down", amount: "$671", tone: "pos" });
-    expect(heroChip(16800)).toEqual({ arrow: "up", amount: "$168", tone: "neg" });
+    expect(heroChip(16800)).toEqual({ arrow: "up", amount: "$168", tone: "neutral" });
   });
   it("hides when the gap rounds to zero whole dollars", () => {
     expect(heroChip(49)).toBeNull();
@@ -14,10 +14,10 @@ describe("heroChip", () => {
   it("stays neutral within the larger of $25 and 15% of usual", () => {
     expect(heroChip(2000, 10000)?.tone).toBe("neutral");
     expect(heroChip(-2000, 10000)?.tone).toBe("neutral");
-    expect(heroChip(3000, 10000)?.tone).toBe("neg");
+    expect(heroChip(3000, 10000)?.tone).toBe("neutral");
     expect(heroChip(-3000, 10000)?.tone).toBe("pos");
     expect(heroChip(14000, 100000)?.tone).toBe("neutral");
-    expect(heroChip(16000, 100000)?.tone).toBe("neg");
+    expect(heroChip(16000, 100000)?.tone).toBe("neutral");
   });
   it("is hidden without a gap", () => {
     expect(heroChip(0)).toBeNull();
@@ -172,5 +172,13 @@ describe("spendingView band never decreases", () => {
     );
     const bills = band.bills ?? [];
     expect(bills.every((c, i) => c >= (bills[i - 1] ?? 0))).toBe(true);
+  });
+});
+
+describe("gapChart floor", () => {
+  it("keeps whole dollar ticks when there is no gap", () => {
+    const chart = gapChart([0], null, 2);
+    expect(chart.ticks.every((t) => t.cents % 100 === 0)).toBe(true);
+    expect(new Set(chart.ticks.map((t) => t.cents)).size).toBe(5);
   });
 });

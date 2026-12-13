@@ -1,6 +1,6 @@
 import { ChevronRight, Inbox } from "lucide-react";
 import { useData } from "../../data.tsx";
-import { bannerLabels, needsYou } from "../../lib/needsYou.ts";
+import { bannerLinks, needsYou } from "../../lib/needsYou.ts";
 import { needsReviewCount } from "../../lib/reviewCount.ts";
 
 export const NeedsBanner = () => {
@@ -12,19 +12,20 @@ export const NeedsBanner = () => {
     insights: insights.length,
   });
   if (items.length === 0) return null;
-  const broken = items.some((i) => i.broken);
   return (
-    <a className={`banner ${broken ? "broken" : ""}`} href="#/review">
+    <nav className="banner" aria-label="Needs you">
       <span className="banner-icon">
         <Inbox size={16} strokeWidth={1.75} aria-hidden="true" />
       </span>
       <span className="banner-title">Needs you</span>
       <span className="banner-labels">
-        {bannerLabels(items).map((l) => (
-          <span key={l}>{l}</span>
+        {bannerLinks(items).map((l) => (
+          <a key={l.label} href={l.href} className={l.broken ? "broken" : ""}>
+            {l.label}
+          </a>
         ))}
       </span>
       <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" className="banner-chev" />
-    </a>
+    </nav>
   );
 };

@@ -63,7 +63,7 @@ export const gapSeries = (
 export const heroChip = (
   deltaCents: number,
   usualCents?: number,
-): { arrow: "down" | "up"; amount: string; tone: "pos" | "neg" | "neutral" } | null =>
+): { arrow: "down" | "up"; amount: string; tone: "pos" | "neutral" } | null =>
   Math.round(Math.abs(deltaCents) / 100) === 0
     ? null
     : {
@@ -74,7 +74,7 @@ export const heroChip = (
             ? "neutral"
             : deltaCents < 0
               ? "pos"
-              : "neg",
+              : "neutral",
       };
 
 const MIN_TINT = 14;
@@ -101,9 +101,10 @@ export interface GapChart {
 
 const GAP_HEADROOM = 1.25;
 const GAP_TICKS = 3;
+const GAP_MIN = 500;
 
 export const gapChart = (line: number[], projection: number[] | null, length: number): GapChart => {
-  const peak = Math.max(1, ...line.map(Math.abs), ...(projection ?? []).map(Math.abs));
+  const peak = Math.max(GAP_MIN, ...line.map(Math.abs), ...(projection ?? []).map(Math.abs));
   const step = niceTicks(peak * GAP_HEADROOM, GAP_TICKS)[1] ?? peak;
   const half = Math.ceil((peak * GAP_HEADROOM) / (2 * step)) * 2 * step;
   const at = (i: number, cents: number): Pt => ({

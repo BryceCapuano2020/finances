@@ -1,11 +1,33 @@
-import { addDays, type IsoDate, type Period } from "@finances/core";
+import { addDays, daysBetween, type IsoDate, type Period } from "@finances/core";
 import { longDay, monthLabel, shortDate } from "./dates.ts";
 
-export const hoverIndex = (fraction: number, length: number, last: number): number =>
-  Math.min(last, Math.max(1, Math.round(fraction * (length - 1))));
+const WEEK = 7;
 
-export const stepIndex = (index: number | null, step: number, last: number): number =>
-  Math.min(last, Math.max(1, (index ?? last) + step));
+export const hoverIndex = (fraction: number, length: number, first = 1): number =>
+  Math.min(length - 1, Math.max(first, Math.round(fraction * (length - 1))));
+
+export const keyStep = (key: string, index: number, max: number, min = 1): number | null => {
+  const jumps: Record<string, number> = {
+    ArrowLeft: index - 1,
+    ArrowRight: index + 1,
+    PageUp: index - WEEK,
+    PageDown: index + WEEK,
+    Home: min,
+    End: max,
+  };
+  const next = jumps[key];
+  return next === undefined ? null : Math.min(max, Math.max(min, next));
+};
+
+export const firstDataIndex = (period: Period, historyFrom?: IsoDate): number => {
+  if (!historyFrom || historyFrom <= period.start) return 1;
+  if (period.kind === "year") {
+    return historyFrom.slice(0, 4) === period.start.slice(0, 4)
+      ? Number(historyFrom.slice(5, 7))
+      : 1;
+  }
+  return daysBetween(period.start, historyFrom) + 1;
+};
 
 export const hoverLabel = (period: Period, index: number): string =>
   period.kind === "year"
