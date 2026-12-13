@@ -120,6 +120,10 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 - The Plan screen moves to usual first, with budgets optional. The owner delegated this call to the lead. The design gets a preview first.
 - The license is decided at launch.
 - Price, the investments provider on hosted and any niche are decided at the hosted gate.
+- The app gets its own MCP server, and it is a foundation of the hosted product. This reverses the 11 December deferral of the MCP server.
+- The MCP server ships in both builds. Hosted runs the endpoint behind sign-in.
+- A connected agent gets full read and write access. Permissions follow current MCP practice, and the owner delegated the mechanism to the lead. That means OAuth 2.1 with PKCE, scoped consent, read-only and destructive hints on every tool, an audit log and undo.
+- The app itself still makes no model calls. The user's own agent does that work through the MCP server.
 
 ## Open
 
