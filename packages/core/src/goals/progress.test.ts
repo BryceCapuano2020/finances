@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Account, Goal } from "../domain.ts";
-import { goalAccounts, goalFormErrors, goalProgress, takenAccounts } from "./progress.ts";
+import {
+  goalAccounts,
+  goalFormErrors,
+  goalProgress,
+  shownSavedCents,
+  takenAccounts,
+} from "./progress.ts";
 
 const account = (id: string, balanceCents: number): Account => ({
   id,
@@ -166,5 +172,19 @@ describe("goalFormErrors", () => {
   });
   it("accepts a trailing dot", () => {
     expect(goalFormErrors({ ...ok, current: "$12." })).toEqual({});
+  });
+});
+
+describe("shownSavedCents", () => {
+  it("shows the target for a goal at target, not the account balance", () => {
+    const g = goal({ targetCents: 300_000, accountIds: ["a"] });
+    const p = goalProgress(g, [account("a", 4_200_000)], TODAY);
+    expect(p.savedCents).toBe(4_200_000);
+    expect(shownSavedCents(g, p)).toBe(300_000);
+  });
+
+  it("shows the saved amount below target", () => {
+    const g = goal({ accountIds: ["a"] });
+    expect(shownSavedCents(g, goalProgress(g, [account("a", 40_000)], TODAY))).toBe(40_000);
   });
 });

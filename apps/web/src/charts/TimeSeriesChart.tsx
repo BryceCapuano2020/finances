@@ -3,7 +3,7 @@ import { type KeyboardEvent, useState } from "react";
 import { spreadLabels } from "../lib/chartMath.ts";
 import { gridlines, makeScale, nearestByTime, project, timeTicks } from "../lib/chartScale.ts";
 import { monthLabel, shortDate } from "../lib/dates.ts";
-import type { SeriesPoint } from "../lib/networth.ts";
+import { endTagMargin, type SeriesPoint } from "../lib/networth.ts";
 import { DateTicks, EndTags, Gridlines } from "./Axes.tsx";
 import { Area, Crosshair, Line, ReferenceLine } from "./Marks.tsx";
 import { PlotFrame } from "./PlotFrame.tsx";
@@ -33,7 +33,13 @@ export const TimeSeriesChart = ({
   const [hover, setHover] = useState<number | null>(null);
   const [wrap, W] = useWidth();
   const H = W < PHONE_WIDTH ? 200 : 260;
-  const MARGIN = { ...BASE_MARGIN, right: W < PHONE_WIDTH ? PHONE_RIGHT : BASE_MARGIN.right };
+  const endLabels = [series.at(-1), reference.at(-1)].flatMap((p) =>
+    p ? [formatDollars(p.cents)] : [],
+  );
+  const MARGIN = {
+    ...BASE_MARGIN,
+    right: endTagMargin(endLabels, W < PHONE_WIDTH ? PHONE_RIGHT : BASE_MARGIN.right),
+  };
   const PLOT = { width: W - MARGIN.left - MARGIN.right, height: H - MARGIN.top - MARGIN.bottom };
   const xTicks = W < PHONE_WIDTH ? 3 : 5;
   if (series.length === 0) return <p className="muted pad">No data yet.</p>;

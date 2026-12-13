@@ -99,6 +99,16 @@ describe("benchmarkReturn", () => {
     expect(b.twr.total).toBeCloseTo(1.1 * (36000 / 33000) - 1);
   });
 
+  it("opens at the start value and ends higher from a higher start", () => {
+    const run = (start: number) =>
+      benchmarkReturn(prices, [flow("2026-01-04", 5000)], start, "2026-01-01", "2026-01-05").series;
+    const low = run(10000);
+    const high = run(30000);
+    expect(low[0]?.valueCents).toBe(10000);
+    expect(high[0]?.valueCents).toBe(30000);
+    expect(high.at(-1)?.valueCents).toBeGreaterThan(low.at(-1)?.valueCents ?? 0);
+  });
+
   it("starts from the first flow when the start value is zero", () => {
     const b = benchmarkReturn(prices, [flow("2026-01-03", 11000)], 0, "2026-01-01", "2026-01-05");
     expect(b.series.map((p) => p.valueCents)).toEqual([0, 0, 11000, 11000, 12000]);

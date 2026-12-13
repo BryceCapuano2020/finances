@@ -133,7 +133,7 @@ export const CategoryForm = ({
           </Button>
         </div>
       </form>
-      {isNew ? null : (
+      {isNew || targets.length === 0 ? null : (
         <div className="category-merge">
           <Select label="Merge into" value={mergeInto} options={targets} onChange={setMergeInto} />
           <Button disabled={mergeInto === ""} onClick={() => onMerge(mergeInto)}>

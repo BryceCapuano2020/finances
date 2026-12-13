@@ -1,4 +1,10 @@
-import { formatDollars, formatPercent, type Goal, type GoalProgress } from "@finances/core";
+import {
+  formatDollars,
+  formatPercent,
+  type Goal,
+  type GoalProgress,
+  shownSavedCents,
+} from "@finances/core";
 import { Chip } from "../../components/Chip.tsx";
 import { ProgressBar } from "../../components/ui.tsx";
 import { monthLabel } from "../../lib/dates.ts";
@@ -19,7 +25,7 @@ export const GoalCard = ({
 }) => (
   <section className="card pad goal-card" aria-label={goal.name}>
     <h2>{goal.name}</h2>
-    <div className="num value">{formatDollars(p.done ? goal.targetCents : p.savedCents)}</div>
+    <div className="num value">{formatDollars(shownSavedCents(goal, p))}</div>
     <div className="muted small num">of {formatDollars(goal.targetCents)}</div>
     <ProgressBar pct={p.ratio} tone="good" />
     <div className="row-between small">

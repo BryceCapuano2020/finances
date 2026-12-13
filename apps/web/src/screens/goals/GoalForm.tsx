@@ -6,6 +6,7 @@ import {
   goalProgress,
   type IsoDate,
   monthOf,
+  shownSavedCents,
 } from "@finances/core";
 import { useEffect, useRef, useState } from "react";
 import { initialMoney, MoneyField, MoneyInput } from "../../components/MoneyField.tsx";
@@ -18,6 +19,7 @@ export const GoalForm = ({
   accounts,
   today,
   taken,
+  draftRef,
   onSave,
   onCancel,
 }: {
@@ -25,6 +27,7 @@ export const GoalForm = ({
   accounts: Account[];
   today: IsoDate;
   taken: Map<string, string>;
+  draftRef: { current: Goal | null };
   onSave: (goal: Goal) => void;
   onCancel: () => void;
 }) => {
@@ -62,7 +65,9 @@ export const GoalForm = ({
     accountIds: linked,
     targetMonth: month,
   });
-  const savedCents = goalProgress(draft(), accounts, today).savedCents;
+  const preview = draft();
+  draftRef.current = preview;
+  const savedCents = shownSavedCents(preview, goalProgress(preview, accounts, today));
   return (
     <>
       <h2>{initial.name || "New goal"}</h2>

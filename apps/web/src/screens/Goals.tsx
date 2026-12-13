@@ -1,4 +1,10 @@
-import { type Goal, goalAccounts, goalProgress, takenAccounts } from "@finances/core";
+import {
+  accountRowName,
+  type Goal,
+  goalAccounts,
+  goalProgress,
+  takenAccounts,
+} from "@finances/core";
 import { useRef, useState } from "react";
 import { deleteJson, patchJson, postJson } from "../api.ts";
 import { Drawer } from "../components/Drawer.tsx";
@@ -8,6 +14,7 @@ import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { deleteGoal, saveGoal } from "../lib/edits.ts";
+import { goalChanged } from "./goals/changed.ts";
 import { GoalCard } from "./goals/GoalCard.tsx";
 import { GoalForm } from "./goals/GoalForm.tsx";
 
@@ -20,12 +27,13 @@ const blank = (): Goal => ({
 });
 
 export const Goals = () => {
-  const { snapshot, demo, editSnapshot, refresh } = useData();
+  const { snapshot, allAccounts, demo, editSnapshot, refresh } = useData();
   const toast = useToast();
   const [editing, setEditing] = useState<Goal | null>(null);
   const [error, run] = useAction({ exclusive: true });
   const addButton = useRef<HTMLButtonElement>(null);
   const lastDelete = useRef(0);
+  const draftRef = useRef<Goal | null>(null);
   const creating = editing !== null && !snapshot.goals.some((g) => g.id === editing.id);
 
   const save = async (goal: Goal) => {
@@ -37,10 +45,20 @@ export const Goals = () => {
       );
       if (creating) await refresh();
     });
-    if (ok) close(goal.id);
+    if (ok) finish(goal.id);
   };
 
   const close = (id: string) => {
+    const kept = draftRef.current;
+    if (editing && kept && goalChanged(editing, kept))
+      toast.show(`Discarded changes to ${editing.name || "new goal"}`, {
+        label: "Undo",
+        run: () => setEditing(kept),
+      });
+    finish(id);
+  };
+
+  const finish = (id: string) => {
     setEditing(null);
     requestAnimationFrame(() =>
       (
@@ -109,9 +127,13 @@ export const Goals = () => {
           <GoalForm
             key={editing.id}
             initial={editing}
-            accounts={goalAccounts(snapshot.accounts)}
+            accounts={goalAccounts(snapshot.accounts).map((a) => ({
+              ...a,
+              name: accountRowName(allAccounts.find((r) => r.id === a.id) ?? a),
+            }))}
             today={snapshot.asOf}
             taken={takenAccounts(snapshot.goals, editing.id)}
+            draftRef={draftRef}
             onSave={save}
             onCancel={() => close(editing.id)}
           />
