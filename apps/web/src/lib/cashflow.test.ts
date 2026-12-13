@@ -78,8 +78,8 @@ describe("cashFlow", () => {
   it("builds nodes by column", () => {
     const col = (n: number) => r.nodes.filter((x) => x.col === n).map((x) => x.label);
     expect(col(0)).toEqual(["pay"]);
-    expect(col(1)).toEqual(["Income"]);
-    expect(col(2)).toEqual(["Housing", "Living", "Savings"]);
+    expect(col(1)).toEqual(["Money in"]);
+    expect(col(2)).toEqual(["Housing", "Living", "Saved"]);
     expect(col(3)).toEqual(["rent", "food", "fun"]);
   });
   it("links conserve flow", () => {
@@ -91,7 +91,7 @@ describe("cashFlow", () => {
     expect(into("group:Living")).toBe(75000);
     expect(out("group:Living")).toBe(75000);
   });
-  it("adds a deficit source when spending exceeds income", () => {
+  it("adds a from savings source when a closed period spends more than it earned", () => {
     const d = cashFlow(
       categories,
       [tx("pay", 1000), tx("rent", -3000)],
@@ -99,7 +99,7 @@ describe("cashFlow", () => {
       "2030-12-31",
     );
     expect(d.netCents).toBe(-2000);
-    expect(d.nodes.some((n) => n.label === "Deficit" && n.col === 0)).toBe(true);
+    expect(d.nodes.some((n) => n.label === "From savings" && n.col === 0)).toBe(true);
     expect(d.savingsRate).toBe(-1);
   });
   it("handles no income", () => {
@@ -246,22 +246,54 @@ describe("cashFlowView before income lands", () => {
     tx("rent", -120000, "2030-12-03"),
     tx("food", -30000, "2030-12-04"),
   ];
-  const view = (txs: Transaction[]) =>
-    cashFlowView(snapshotOf(categories, txs, "2030-12-10"), "2030-12-01", "2030-12-31");
+  const view = (txs: Transaction[], projected = false) =>
+    cashFlowView(
+      snapshotOf(categories, txs, "2030-12-10"),
+      "2030-12-01",
+      "2030-12-31",
+      "2030-12-10",
+      { projected, plan: {} },
+    );
 
-  it("drops the deficit band and the savings rate", () => {
+  it("draws expected income instead of a deficit and drops the savings rate", () => {
     const v = view(midMonth);
     expect(v.incomeLanded).toBe(false);
     expect(v.savingsRate).toBeNull();
-    expect(v.flow.nodes.some((n) => n.id === "deficit")).toBe(false);
-    expect(v.flow.links.some((l) => l.source === "deficit")).toBe(false);
-    expect(v.flow.nodes.find((n) => n.id === "hub")?.label).toBe("Spending");
+    expect(v.flow.nodes.some((n) => n.id === "fromSavings")).toBe(false);
+    expect(v.flow.nodes.find((n) => n.id === "expected")?.valueCents).toBe(150000);
+    expect(v.flow.nodes.find((n) => n.id === "hub")?.label).toBe("Money in");
     expect(v.flow.expenseCents).toBe(150000);
   });
 
-  it("keeps the deficit once income has landed", () => {
+  it("keeps the shortfall expected until the month closes, even once some income landed", () => {
     const v = view([...midMonth, tx("pay", 100000, "2030-12-05")]);
     expect(v.incomeLanded).toBe(true);
-    expect(v.flow.nodes.some((n) => n.id === "deficit")).toBe(true);
+    expect(v.flow.nodes.some((n) => n.id === "expected")).toBe(true);
+  });
+
+  it("does not count projected income as landed", () => {
+    const v = cashFlowView(
+      {
+        ...snapshotOf(categories, midMonth, "2030-12-10"),
+        recurring: [
+          {
+            id: "s",
+            merchant: "Employer",
+            cadence: "monthly",
+            amountCents: 900000,
+            accountId: null,
+            categoryId: "pay",
+            lastDate: "2030-11-15",
+            nextDate: "2030-12-15",
+          },
+        ],
+      },
+      "2030-12-01",
+      "2030-12-31",
+      "2030-12-10",
+      { projected: true, plan: {} },
+    );
+    expect(v.incomeLanded).toBe(false);
+    expect(v.flow.incomeCents).toBe(900000);
   });
 });

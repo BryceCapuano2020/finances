@@ -20,25 +20,28 @@ export const displayedSavingsRate = (
     : clampRate(month.savingsRate);
 };
 
-const withoutDeficit = (flow: CashFlow): CashFlow => ({
-  ...flow,
-  nodes: flow.nodes
-    .filter((n) => n.id !== "deficit")
-    .map((n) => (n.id === "hub" ? { ...n, label: "Spending" } : n)),
-  links: flow.links.filter((l) => l.source !== "deficit"),
-});
-
 export interface CashFlowView {
   flow: CashFlow;
   incomeLanded: boolean;
   savingsRate: number | null;
 }
 
-export const cashFlowView = (snapshot: Snapshot, from: IsoDate, to: IsoDate): CashFlowView => {
-  const flow = cashFlow(snapshot, from, to);
+export interface FlowChoices {
+  projected: boolean;
+  plan: Record<string, number>;
+}
+
+export const cashFlowView = (
+  snapshot: Snapshot,
+  from: IsoDate,
+  to: IsoDate,
+  today: IsoDate,
+  { projected, plan }: FlowChoices = { projected: false, plan: {} },
+): CashFlowView => {
+  const flow = cashFlow(snapshot, from, to, { today, projected, plan });
   const trailing = cashFlow(snapshot, addDays(to, 1 - TRAILING_DAYS), to);
-  const savingsRate = displayedSavingsRate(flow, trailing, TRAILING_DAYS);
-  return savingsRate === null
-    ? { flow: withoutDeficit(flow), incomeLanded: false, savingsRate }
-    : { flow, incomeLanded: true, savingsRate };
+  const landed = projected ? cashFlow(snapshot, from, to, { today }) : flow;
+  const incomeLanded = displayedSavingsRate(landed, trailing, TRAILING_DAYS) !== null;
+  const savingsRate = incomeLanded ? displayedSavingsRate(flow, trailing, TRAILING_DAYS) : null;
+  return { flow, incomeLanded, savingsRate };
 };

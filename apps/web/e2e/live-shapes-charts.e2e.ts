@@ -68,8 +68,9 @@ for (const size of [
 
     test("sankey labels never overlap", async ({ page }) => {
       await open(page, "/plan/cash-flow");
+      await page.getByRole("button", { name: "Categories" }).click();
       await expect(page.locator("svg.sankey .sankey-label").first()).toBeVisible();
-      const boxes = await page.locator("svg.sankey .sankey-label").evaluateAll((els) =>
+      const boxes = await page.locator("svg.sankey text").evaluateAll((els) =>
         els.map((el) => {
           const r = el.getBoundingClientRect();
           return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
@@ -85,21 +86,20 @@ for (const size of [
       }
     });
 
-    test("before income lands there is no deficit band and Expenses matches the middle node", async ({
+    test("before income lands the shortfall is expected income and Spent matches the groups", async ({
       page,
     }) => {
       await open(page, "/plan/cash-flow");
       const chart = page.locator("svg.sankey");
-      await expect(chart).toContainText("Spending");
-      await expect(chart).not.toContainText("Deficit");
+      await expect(chart).toContainText("Money in");
+      await expect(chart).toContainText("Expected income");
+      await expect(chart).not.toContainText("From savings");
       const tile = (name: string) =>
         page.locator(".tile").filter({ hasText: name }).locator(".value");
-      await expect(tile("Net")).toHaveText("-");
-      await expect(tile("Savings rate")).toHaveText("-");
-      const expenses = (await tile("Expenses").innerText()).trim();
-      await expect(chart.locator(".sankey-label").filter({ hasText: /^Spending/ })).toContainText(
-        expenses,
-      );
+      await expect(tile("Saved")).toHaveText("-");
+      await expect(tile("Saving rate")).toHaveText("-");
+      const spent = (await tile("Spent").innerText()).trim();
+      await expect(chart.locator(".sankey-node[data-id='hub']")).toContainText(spent);
     });
 
     test("investments with late history, a partial last day and early SPY prices render clean", async ({
