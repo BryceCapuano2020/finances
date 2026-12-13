@@ -1,4 +1,4 @@
-import { formatDollars, formatSigned, type Period } from "@finances/core";
+import { formatNet, formatSigned, type Period } from "@finances/core";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { useData } from "../data.tsx";
 import { indexTicks, spreadLabels } from "../lib/chartMath.ts";
@@ -261,19 +261,19 @@ export const PaceChart = ({
               {spentAt === null ? null : (
                 <div className="spend-tip-row">
                   <span>Spent</span>
-                  <b className="num">{formatDollars(spentAt)}</b>
+                  <b className="num">{formatNet(spentAt)}</b>
                 </div>
               )}
               {projectedAt === null ? null : (
                 <div className="spend-tip-row">
                   <span>Projected</span>
-                  <b className="num">{formatDollars(projectedAt)}</b>
+                  <b className="num">{formatNet(projectedAt)}</b>
                 </div>
               )}
               {refAt === undefined ? null : (
                 <div className="spend-tip-row">
                   <span>{referenceName}</span>
-                  <b className="num">{formatDollars(refAt)}</b>
+                  <b className="num">{formatNet(refAt)}</b>
                 </div>
               )}
               {refAt !== undefined && !difference && spentAt !== null ? (
@@ -285,7 +285,7 @@ export const PaceChart = ({
               {billsAt === null ? null : (
                 <div className="spend-tip-row">
                   <span>Bills so far</span>
-                  <b className="num">{formatDollars(billsAt)}</b>
+                  <b className="num">{formatNet(billsAt)}</b>
                 </div>
               )}
             </div>
@@ -296,7 +296,7 @@ export const PaceChart = ({
             className={`spend-spent ${end.x < 0.2 ? "start" : ""}`}
             style={{ left: `${end.x * 100}%`, top: `${end.y * 100}%` }}
           >
-            Spent {formatDollars(current.at(-1) ?? 0)}
+            Spent {formatNet(current.at(-1) ?? 0)}
           </span>
         ) : null}
       </div>

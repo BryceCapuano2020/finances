@@ -87,6 +87,20 @@ describe("heroFigures breakdown", () => {
   const ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
   const categories = ids.map((id) => category({ id, group: `group-${id}` }));
 
+  it("lists the rows behind the Uncategorized slice", () => {
+    const transactions = [
+      tx({ id: "u1", date: "2026-12-02", amountCents: -4000, categoryId: null }),
+      tx({ id: "u2", date: "2026-12-03", amountCents: 1000, categoryId: null }),
+      spend("t-a", "2026-12-02", 1000, "a"),
+    ];
+    const snapshot = ledger({ asOf: "2026-12-10", categories, transactions });
+    const slice = heroFigures(snapshot, "2026-12", "2026-12-10").breakdown.find(
+      (b) => b.name === "Uncategorized",
+    );
+    expect(slice?.cents).toBe(3000);
+    expect(slice?.rows?.map((t) => t.id).sort()).toEqual(["u1", "u2"]);
+  });
+
   it("shows the top 5 categories and groups the rest as Other", () => {
     const transactions = ids.map((id, i) => spend(`t-${id}`, "2026-12-02", (i + 1) * 1000, id));
     const snapshot = ledger({ asOf: "2026-12-10", categories, transactions });

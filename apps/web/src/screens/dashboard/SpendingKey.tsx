@@ -3,13 +3,11 @@ import type { SpendingChart } from "../../lib/hero.ts";
 export const SpendingKey = ({
   chart,
   name,
-  versus,
   projected,
   hasReference,
 }: {
   chart: SpendingChart;
   name: string;
-  versus: string;
   projected: boolean;
   hasReference: boolean;
 }) => (

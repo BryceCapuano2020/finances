@@ -1,7 +1,6 @@
 import { addMonths, monthOf } from "../dates.ts";
 import type { Cents, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { countedTransactions } from "../flows/counted.ts";
-import { linkPaybacks } from "./paybacks.ts";
 
 const idsOfKind = (snapshot: Snapshot, kind: "income" | "expense"): Set<string> =>
   new Set(snapshot.categories.filter((c) => c.kind === kind).map((c) => c.id));
@@ -42,7 +41,7 @@ export const completeMonthsBefore = (
 };
 
 export const countedIn = (expenses: Transaction[], month: IsoMonth): Transaction[] => {
-  return inMonth(linkPaybacks(expenses), month).filter((t) => t.countAsSpending !== false);
+  return inMonth(expenses, month).filter((t) => t.countAsSpending !== false);
 };
 
 export const countedSpending = (

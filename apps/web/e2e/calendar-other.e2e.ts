@@ -114,6 +114,6 @@ test.describe("spending list fixes", () => {
     await expect(last).toHaveAttribute("data-category", "Shopping");
     await expect(last.locator(".bar-fill")).toHaveCount(0);
     await expect(last.locator(".amount")).toHaveClass(/pos/);
-    await expect(last.locator(".amount")).toHaveText(/^\+/);
+    await expect(last.locator(".amount")).toHaveText(/^\u2212/);
   });
 });

@@ -1,4 +1,4 @@
-import { formatDollars, formatPercent, formatSigned } from "@finances/core";
+import { formatDollars, formatNet, formatPercent, formatSigned } from "@finances/core";
 import {
   type FocusEvent,
   type KeyboardEvent,
@@ -57,9 +57,11 @@ interface Point {
 
 const nodeName = (n: FlowNode) => (n.kind === "netIn" ? `${n.label} net in` : n.label);
 const nodeAmount = (n: FlowNode) =>
-  n.kind === "netIn" || n.kind === "saved"
-    ? formatSigned(n.valueCents)
-    : formatDollars(n.valueCents);
+  n.kind === "netIn"
+    ? formatNet(-n.valueCents)
+    : n.kind === "saved"
+      ? formatSigned(n.valueCents)
+      : formatDollars(n.valueCents);
 const clickable = (n: FlowNode) =>
   n.kind === "group" || n.kind === "category" || n.kind === "netIn" || n.kind === "income";
 
@@ -271,7 +273,8 @@ export const SankeyChart = ({
           <Row label="Share of income" value={share(tipNode.valueCents)} />
           {tipNode.usualCents !== null ? (
             <>
-              <Row label="Avg month" value={formatDollars(tipNode.usualCents)} />
+              <Row label="Avg month" value={formatDollars(tipNode.avgCents ?? 0)} />
+              <Row label="Avg by today" value={formatDollars(tipNode.usualCents)} />
               <Row label="Change" value={formatSigned(changeCents(tipNode) ?? 0)} />
             </>
           ) : null}

@@ -6,9 +6,15 @@ test.beforeEach(async ({ page }) => openDemo(page, "/plan"));
 const flex = (page: import("@playwright/test").Page) =>
   page.locator('section.card[aria-label="Flexible"]');
 
-test("the three tiles read Flexible, Bills left and Days left", async ({ page }) => {
+test("the tiles read label over number", async ({ page }) => {
   const tiles = page.locator('section[aria-label="Budget pace"] .tile .label');
-  await expect(tiles).toHaveText(["Flexible", "Bills left", "Days left"]);
+  await expect(tiles).toHaveText([
+    "Flexible",
+    "Avg month by today",
+    "Projected flexible",
+    "Bills left",
+    "Days left",
+  ]);
   await expect(page.locator('section[aria-label="Savings"]')).toHaveCount(0);
 });
 
@@ -49,8 +55,8 @@ test("turning a category off removes it, updates totals and can be undone", asyn
   const before = await settledText(total);
   const flexTile = page
     .locator('section[aria-label="Budget pace"] .tile')
-    .filter({ hasText: "planned" })
-    .locator(".sub");
+    .filter({ has: page.locator(".label", { hasText: /^Planned$/ }) })
+    .locator(".value");
   const tileBefore = await settledText(flexTile);
   await expect(flex(page).locator("tbody tr").filter({ hasText: "Restaurants" })).toHaveCount(1);
   await page.getByRole("button", { name: "Turn off", exact: true }).click();

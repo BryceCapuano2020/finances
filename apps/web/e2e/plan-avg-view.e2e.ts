@@ -26,7 +26,13 @@ test("the avg view is the default and shows spent, avg month and a chip per row"
   const groceries = row(page, "Flexible", "Groceries");
   await expect(groceries.locator(".bar-tick")).toHaveCount(1);
   await expect(groceries.locator("td").nth(3).locator(".chip")).toHaveText(/\$\d|Even/);
-  await expect(tiles(page)).toHaveText(["Flexible", "Bills left", "Days left"]);
+  await expect(tiles(page)).toHaveText([
+    "Flexible",
+    "Avg month by today",
+    "Projected flexible",
+    "Bills left",
+    "Days left",
+  ]);
 });
 
 test("nothing is red against the avg month", async ({ page }) => {
@@ -44,7 +50,7 @@ test("Against plan shows spent, plan and over, red only when over", async ({ pag
     "Over",
     "On",
   ]);
-  await expect(tiles(page)).toHaveText(["Flexible", "Bills left", "Days left"]);
+  await expect(tiles(page)).toHaveText(["Flexible", "Planned", "Bills left", "Days left"]);
   const over = page.locator(".plan-row .chip.neg");
   expect(await over.count()).toBeGreaterThan(0);
   await expect(over.first()).toHaveText(/ over$/);
@@ -124,7 +130,7 @@ test("bills and flexible spending match the Spending screen", async ({ page }) =
   const hero = page.locator('section[aria-label="Spending pace"]');
   await expect(hero).toContainText("Flexible spent");
   const text = (await hero.innerText()).replace(/\s+/g, " ");
-  const flexible = text.match(/Flexible spent\s*(-?\$[\d,]+)/)?.[1];
+  const flexible = text.match(/Flexible spent\s*([-\u2212]?\$[\d,]+)/)?.[1];
   const projected = text.match(/Projected flexible\s*(\$[\d,]+)/)?.[1];
   expect(flexible).toBeTruthy();
   expect(projected).toBeTruthy();
@@ -133,9 +139,11 @@ test("bills and flexible spending match the Spending screen", async ({ page }) =
   await expect(page.locator('section[aria-label="Budget pace"] .tile').first()).toContainText(
     flexible ?? "",
   );
-  await expect(page.locator('section[aria-label="Budget pace"]')).toContainText(
-    `Projected flexible ${projected}`,
-  );
+  await expect(
+    page
+      .locator('section[aria-label="Budget pace"] .tile')
+      .filter({ hasText: "Projected flexible" }),
+  ).toContainText(projected ?? "");
   await expect(group(page, "Flexible").locator(".card-head .aside")).toContainText(
     `${flexible} of avg`,
   );

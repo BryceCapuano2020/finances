@@ -4,7 +4,9 @@ import {
   type CalendarDay,
   type Category,
   calendarMonth,
+  daySpentCents,
   formatCents,
+  formatDayNet,
   formatDollars,
   type IsoDate,
   type IsoMonth,
@@ -180,9 +182,7 @@ const Calendar = ({ period }: { period: Period }) => {
       <section key={date} className="day-list" aria-label="Selected day">
         <div className="row-between">
           <h2>{longDay(date)}</h2>
-          <span className="num total">
-            {formatDollars(rows.reduce((sum, t) => sum - t.amountCents, 0))}
-          </span>
+          <span className="num total">{formatDayNet(daySpentCents(core, date))}</span>
         </div>
         <ul>
           {rows.map(txRow)}
@@ -272,7 +272,7 @@ const Calendar = ({ period }: { period: Period }) => {
                   <span className="num cal-amt">{formatDollars(d.spentCents)}</span>
                 ) : null}
                 {d.spentCents < 0 ? (
-                  <span className="num cal-amt pos">{signed(-d.spentCents, formatDollars)}</span>
+                  <span className="num cal-amt pos">{formatDayNet(d.spentCents)}</span>
                 ) : null}
                 {future ? (
                   <span className="num cal-amt muted">

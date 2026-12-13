@@ -40,7 +40,11 @@ test("the chip names the figure it compares against on both screens", async ({ p
   await openDemo(page, "/spending");
   await expect(page.locator(".compare-chip")).toContainText("vs avg month by today");
   await goTo(page, "/plan");
-  await expect(flexibleTile(page)).toContainText("vs avg month by today");
+  await expect(
+    page.locator('section[aria-label="Budget pace"] .tile .label', {
+      hasText: "Avg month by today",
+    }),
+  ).toBeVisible();
 });
 
 test("a $0 Rent plan keeps the Rent payment in Bills paid", async ({ page }) => {

@@ -13,6 +13,7 @@ export interface BreakdownSlice {
   group: string;
   cents: number;
   inside?: BreakdownSlice[];
+  rows?: Transaction[];
 }
 
 export interface HeroFigures {
@@ -50,6 +51,7 @@ const breakdownOf = (counted: Transaction[], categories: Category[]): BreakdownS
     name: byId.get(id)?.name ?? "Uncategorized",
     group: byId.get(id)?.group ?? "",
     cents,
+    ...(byId.has(id) ? {} : { rows: counted.filter((t) => !byId.has(t.categoryId ?? "")) }),
   });
   const top = ranked.slice(0, BREAKDOWN_SIZE).map(slice);
   const inside = ranked.slice(BREAKDOWN_SIZE).map(slice);

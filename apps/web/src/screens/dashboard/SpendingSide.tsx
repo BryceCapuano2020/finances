@@ -1,4 +1,4 @@
-import { formatDollars } from "@finances/core";
+import { formatDollars, formatNet } from "@finances/core";
 
 const Stat = ({
   label,
@@ -32,11 +32,11 @@ export const SpendingSide = ({
   bills: { paidCents: number; totalCents: number } | null;
 }) => (
   <div className="spend-side-stats">
-    {referenceLabel ? <Stat label={referenceLabel} value={formatDollars(referenceCents)} /> : null}
+    {referenceLabel ? <Stat label={referenceLabel} value={formatNet(referenceCents)} /> : null}
     {projectedCents === null ? null : (
-      <Stat label={projectedLabel} value={formatDollars(projectedCents)} />
+      <Stat label={projectedLabel} value={formatNet(projectedCents)} />
     )}
-    {flexibleCents === null ? null : <Stat label="Flexible" value={formatDollars(flexibleCents)} />}
+    {flexibleCents === null ? null : <Stat label="Flexible" value={formatNet(flexibleCents)} />}
     {bills ? (
       <Stat
         label="Bills paid"

@@ -1,4 +1,10 @@
-import { categoryActivity, formatDollars, formatPercent, periodContains } from "@finances/core";
+import {
+  categoryActivity,
+  formatDollars,
+  formatNet,
+  formatPercent,
+  periodContains,
+} from "@finances/core";
 import { useEffect, useRef, useState } from "react";
 import { SankeyChart } from "../charts/SankeyChart.tsx";
 import { Card, PageHead, Stat } from "../components/ui.tsx";
@@ -112,7 +118,7 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
     <>
       <section className="tiles four" aria-label="Cash flow figures">
         <Stat label="Income" value={formatDollars(totals.incomeCents)} />
-        <Stat label="Spent" value={formatDollars(totals.spentCents)} />
+        <Stat label="Spent" value={formatNet(totals.spentCents)} />
         <Stat
           label="Saved"
           value={incomeLanded ? signed(totals.incomeCents - totals.spentCents) : "-"}
@@ -199,11 +205,10 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
             <CategoryPanel
               key={picked.id}
               name={picked.label}
-              figure={
-                picked.kind === "netIn" ? "Net in" : picked.kind === "income" ? "Received" : "Net"
-              }
+              figure={picked.kind === "income" ? "Received" : "Net"}
               period={`${periodLabel(period)}${isProjected ? ", projected" : ""}`}
-              amountCents={picked.valueCents}
+              amountCents={picked.kind === "netIn" ? -picked.valueCents : picked.valueCents}
+              avgCents={picked.avgCents}
               usualCents={picked.usualCents}
               rows={rows}
               upcoming={upcoming}

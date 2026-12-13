@@ -86,7 +86,7 @@ for (const size of [
       await expect(node(page, "hub")).toContainText("Money in");
       const netIn = node(page, "in:restaurants");
       await expect(netIn).toContainText("Restaurants net in");
-      await expect(netIn).toContainText("+$40");
+      await expect(netIn).toContainText("\u2212$40");
       await expect(page.locator('.sankey-node[data-id="inc:paycheck"]')).toContainText("Paychecks");
       await expect(page.locator(".sankey-node[data-kind='income']")).toHaveCount(1);
     });
@@ -116,7 +116,7 @@ for (const size of [
         .filter({ hasText: "net in" })
         .evaluateAll((rows) =>
           rows.map((r) =>
-            Number((r.querySelectorAll("td")[0]?.textContent ?? "").replace(/[+$,]/g, "")),
+            Number((r.querySelectorAll("td")[0]?.textContent ?? "").replace(/[\u2212+$,]/g, "")),
           ),
         );
       const groupsTotal = total.reduce((s, n) => s + n, 0) - netIn.reduce((s, n) => s + n, 0);
@@ -224,7 +224,7 @@ for (const size of [
       await open(page);
       await node(page, "in:restaurants").click();
       const panel = page.getByRole("complementary", { name: "Restaurants detail" });
-      await expect(panel).toContainText("Net in");
+      await expect(panel).toContainText("Net");
       await expect(panel.getByTestId("tx-count")).toHaveText("3");
       await expect(panel).toContainText("Jordan Lee");
       await expect(panel).toContainText("Sam Poe");

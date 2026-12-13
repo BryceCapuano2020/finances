@@ -1,4 +1,10 @@
-import { type FlexibleAverage, formatDollars, formatSigned, type IsoMonth } from "@finances/core";
+import {
+  type FlexibleAverage,
+  formatDollars,
+  formatNet,
+  formatSigned,
+  type IsoMonth,
+} from "@finances/core";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { Card, ProgressBar } from "../../components/ui.tsx";
 import { breakdownHref } from "../../lib/countedList.ts";
@@ -17,8 +23,8 @@ import { Switch } from "./Switch.tsx";
 const heading = (view: PlanComparison, rows: PlanRow[], average?: FlexibleAverage): string => {
   const t = planTotals(rows, average);
   return view === "avg"
-    ? `${formatDollars(t.spentCents)} of avg ${formatDollars(t.avgMonthCents)}`
-    : `${formatDollars(t.spentCents)} of ${formatDollars(t.plannedCents)} planned`;
+    ? `${formatNet(t.spentCents)} of avg ${formatDollars(t.avgMonthCents)}`
+    : `${formatNet(t.spentCents)} of ${formatDollars(t.plannedCents)} planned`;
 };
 
 const AvgChip = ({ cents }: { cents: number }) => {
@@ -137,7 +143,7 @@ export const PlanGroup = ({
                 {...(avg && top > 0 ? { tick: r.avgToDateCents / top } : {})}
               />
             </td>
-            <td className="num r">{formatDollars(r.spentCents)}</td>
+            <td className="num r">{formatNet(r.spentCents)}</td>
             <Figures
               row={r}
               view={view}

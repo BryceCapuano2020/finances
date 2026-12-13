@@ -25,6 +25,7 @@ const node = (
   valueCents,
   projectedCents: 0,
   usualCents: null,
+  avgCents: null,
   ...extra,
 });
 

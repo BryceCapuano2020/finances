@@ -47,10 +47,10 @@ for (const width of [1440, 375]) {
       await expect(prev(page)).toBeDisabled();
     });
 
-    test("a compare without data says Not enough history", async ({ page }) => {
+    test("a compare without data shows no chip", async ({ page }) => {
       await open(page, "/spending");
       while (await prev(page).isEnabled()) await prev(page).click();
-      await expect(hero(page).locator(".compare-chip")).toHaveText("Not enough history");
+      await expect(hero(page).locator(".compare-chip")).toHaveCount(0);
     });
   });
 }

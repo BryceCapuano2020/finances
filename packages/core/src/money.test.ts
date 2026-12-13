@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   formatAxis,
   formatCents,
+  formatDayNet,
   formatDollars,
+  formatNet,
   formatPercent,
   formatSigned,
   niceTicks,
@@ -96,5 +98,21 @@ describe("searchAmountCents", () => {
     expect(searchAmountCents("coffee")).toBeNull();
     expect(searchAmountCents("12.505")).toBeNull();
     expect(searchAmountCents("")).toBeNull();
+  });
+});
+
+describe("formatNet", () => {
+  it("uses the real minus for a negative net amount", () => {
+    expect(formatNet(-72500)).toBe("\u2212$725");
+    expect(formatNet(72500)).toBe("$725");
+    expect(formatNet(-20)).toBe("$0");
+  });
+});
+
+describe("formatDayNet", () => {
+  it("shows net money in with a plus and spending plain", () => {
+    expect(formatDayNet(-89800)).toBe("+$898");
+    expect(formatDayNet(21100)).toBe("$211");
+    expect(formatDayNet(0)).toBe("$0");
   });
 });

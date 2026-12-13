@@ -132,6 +132,9 @@ export const calendarMonth = (
 export const dayTransactions = (snapshot: Snapshot, date: IsoDate): Transaction[] =>
   countedSpending(snapshot, monthOf(date), true).filter((t) => t.date === date);
 
+export const daySpentCents = (snapshot: Snapshot, date: IsoDate): number =>
+  spentCents(dayTransactions(snapshot, date));
+
 const upcomingCents = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): number =>
   [...upcomingBills(snapshot, month, today).values()]
     .flat()

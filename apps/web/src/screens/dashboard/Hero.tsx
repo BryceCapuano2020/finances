@@ -2,11 +2,15 @@ import {
   billsLeftCents,
   billsPaid,
   formatDollars,
+  formatNet,
   formatSigned,
   heroFigures,
   periodBreakdown,
   periodCompareAvailability,
   projectedCurve,
+  projectedFlexibleCents,
+  projectedSpendCents,
+  vsAverageCents,
 } from "@finances/core";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useState } from "react";
@@ -62,7 +66,7 @@ export const Hero = () => {
   const [hovered, setHovered] = useState<number | null>(null);
   const hover = hovered !== null && hovered < length ? hovered : null;
   const index = Math.min(hover ?? todayIndex, todayIndex);
-  const gapAt = (cmp.current[index] ?? 0) - (cmp.reference[index] ?? 0);
+  const gapAt = vsAverageCents(cmp.current[index] ?? 0, cmp.reference[index] ?? 0);
   const chip = hasReference
     ? heroChip(gapAt, to === "usual" ? (cmp.reference[index] ?? 0) : undefined)
     : null;
@@ -75,22 +79,26 @@ export const Hero = () => {
         : monthly
           ? `${name} by today`
           : null;
-  const chipText = !hasReference
-    ? "Not enough history"
-    : difference
-      ? `Spent ${formatDollars(cmp.current[index] ?? cmp.spentCents)}`
-      : chip
-        ? `${chip.amount} vs ${hover === null && referenceLabel ? versusName(referenceLabel) : versus}`
-        : `vs ${versus}`;
-  const showChip = !upcoming && (!hasReference || difference || chip !== null);
+  const chipText = difference
+    ? `Spent ${formatNet(cmp.current[index] ?? cmp.spentCents)}`
+    : chip
+      ? `${chip.amount} vs ${hover === null && referenceLabel ? versusName(referenceLabel) : versus}`
+      : `vs ${versus}`;
+  const showChip = !upcoming && hasReference && (difference || chip !== null);
   const projection =
     hasReference && monthly && projectedVisible(through) && figures.daysLeft > 0
       ? projectedCurve(cmp.current, cmp.reference)
       : null;
+  const projectedCents =
+    projection === null
+      ? null
+      : chart === "band"
+        ? projectedSpendCents(snapshot, month, today, historyFrom)
+        : projectedFlexibleCents(snapshot, month, today, to, historyFrom);
   const gap = gapSeries(cmp.current, cmp.reference, false).line;
   const shown = difference
     ? formatSigned(gap[index] ?? 0)
-    : formatDollars(cmp.current[index] ?? cmp.spentCents);
+    : formatNet(cmp.current[index] ?? cmp.spentCents);
   const leadLabel = difference
     ? `Against ${versus}`
     : chart === "band"
@@ -150,7 +158,6 @@ export const Hero = () => {
           <SpendingKey
             chart={chart}
             name={name}
-            versus={versus}
             projected={projection !== null}
             hasReference={hasReference}
           />
@@ -159,7 +166,7 @@ export const Hero = () => {
           referenceLabel={referenceLabel}
           referenceCents={cmp.referenceToDateCents}
           projectedLabel={chart === "band" ? "Projected total" : "Projected flexible"}
-          projectedCents={projection?.at(-1) ?? null}
+          projectedCents={projectedCents}
           flexibleCents={chart === "band" && monthly ? flexibleCents : null}
           bills={monthly && !upcoming && !past ? billsPaid(snapshot, month, today) : null}
         />

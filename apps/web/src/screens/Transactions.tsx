@@ -1,5 +1,6 @@
 import {
   type Category,
+  formatDayNet,
   formatDollars,
   isIsoMonth,
   reviewQueue,
@@ -14,7 +15,6 @@ import { useData } from "../data.tsx";
 import { useEditors } from "../hooks/useEditors.ts";
 import { countedAmounts, daySpent, spentOf } from "../lib/countedList.ts";
 import { longDay, monthLabel } from "../lib/dates.ts";
-import { signed } from "../lib/format.ts";
 import { groupByDay } from "../lib/groupByDay.ts";
 import { paramsToQuery, queryToParams } from "../lib/hashRoute.ts";
 import { coreSnapshot, displayName, type Transaction } from "../lib/merchant.ts";
@@ -43,9 +43,7 @@ const isTyping = (target: EventTarget | null): boolean =>
 
 const DaySpend = ({ cents }: { cents: number }) =>
   cents === 0 ? null : (
-    <span className={`num ${cents < 0 ? "pos" : ""}`}>
-      {cents < 0 ? signed(-cents, formatDollars) : formatDollars(cents)}
-    </span>
+    <span className={`num ${cents < 0 ? "pos" : ""}`}>{formatDayNet(cents)}</span>
   );
 
 export const Transactions = () => {
