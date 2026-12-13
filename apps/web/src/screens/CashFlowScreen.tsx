@@ -124,7 +124,7 @@ const CashFlow = () => {
             </button>
           </fieldset>
           <Button aria-pressed={compare} onClick={() => setCompare(!compare)}>
-            Compare to usual
+            Compare to avg month
           </Button>
           <Button aria-pressed={table} onClick={() => setTable(!table)}>
             Table

@@ -73,7 +73,7 @@ export const CategoryPanel = ({
           </div>
         </div>
         <div>
-          <div className="label">Usual</div>
+          <div className="label">Avg month</div>
           <div className="num value">{usualCents === null ? "-" : formatDollars(usualCents)}</div>
         </div>
       </div>
