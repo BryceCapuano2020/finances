@@ -16,7 +16,6 @@ import { usePeriod } from "../../hooks/usePeriod.ts";
 import { useSpendingChoice } from "../../hooks/useSpendingChoice.ts";
 import { referenceName, referencePoint, versusName } from "../../lib/compare.ts";
 import {
-  calendarMonthOf,
   gapSeries,
   heroChip,
   projectedVisible,
