@@ -3525,6 +3525,7 @@ main:focus {
 }
 .strip-inner {
   position: relative;
+  width: 100%;
   min-width: 100%;
 }
 .strip-months {

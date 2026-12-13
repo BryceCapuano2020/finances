@@ -39,6 +39,23 @@ test.describe("strip placement", () => {
   });
 });
 
+test.describe("strip fits the width", () => {
+  for (const width of [1024, 1440, 1920]) {
+    test(`the last week column is inside the strip at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openDemo(page, "/spending");
+      const last = await cell(page, "2030-12-31").boundingBox();
+      const first = await cell(page, "2030-01-01").boundingBox();
+      const box = await strip(page).locator(".strip-scroll").boundingBox();
+      if (!(last && first && box)) throw new Error("strip cells missing");
+      expect(first.x).toBeGreaterThanOrEqual(box.x - 1);
+      expect(last.x + last.width).toBeLessThanOrEqual(box.x + box.width + 1);
+      expect(last.x + last.width).toBeGreaterThan(box.x + box.width - 12);
+      expect(last.height).toBeLessThanOrEqual(14);
+    });
+  }
+});
+
 test.describe("period titles", () => {
   test("every kind names the year", async ({ page }) => {
     await openDemo(page, "/spending?p=month:2030-12-01");

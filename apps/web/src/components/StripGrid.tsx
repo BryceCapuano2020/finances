@@ -1,5 +1,5 @@
 import { addDays, type IsoDate, type Period, periodContains } from "@finances/core";
-import { type KeyboardEvent, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { PlotFrame } from "../charts/PlotFrame.tsx";
 import type { StripLayout } from "../lib/stripLayout.ts";
 
@@ -9,6 +9,16 @@ const STEP = CELL + GAP;
 const PAD = 2;
 const ROWS = 7;
 const WEEK = 7;
+const PHONE = "(max-width: 640px)";
+
+const columnGeometry = (columns: number, width: number | null) => {
+  if (width === null) return { step: STEP, gap: GAP, cell: CELL, total: columns * STEP - GAP };
+  const inner = width - 2 * PAD;
+  const wide = (inner + GAP) / columns >= STEP;
+  const gap = wide ? GAP : GAP / 2;
+  const step = (inner + gap) / columns;
+  return { step, gap, cell: step - gap, total: inner };
+};
 
 const MOVES: Record<string, number> = {
   ArrowUp: -1,
@@ -39,6 +49,19 @@ export const StripGrid = ({
   const [hover, setHover] = useState<IsoDate | null>(null);
   const [cursor, setCursor] = useState<IsoDate | null>(null);
   const frame = useRef<SVGSVGElement>(null);
+  const [fit, setFit] = useState<number | null>(null);
+  useEffect(() => {
+    const parent = frame.current?.parentElement;
+    if (!parent) return;
+    const measure = () =>
+      setFit(window.matchMedia(PHONE).matches ? null : Math.floor(parent.clientWidth));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(parent);
+    return () => observer.disconnect();
+  }, []);
+  const geo = columnGeometry(columns, fit);
+  const width = geo.total + 2 * PAD;
   const dates = new Set(cells.map((c) => c.day.date));
   const hovered = hover ? info.periodAt(hover) : null;
   const stop =
@@ -59,12 +82,12 @@ export const StripGrid = ({
   return (
     <PlotFrame
       ref={frame}
-      width={columns * STEP - GAP + 2 * PAD}
+      width={width}
       height={ROWS * STEP - GAP + 2 * PAD}
       margin={{ left: PAD, top: PAD }}
       label={label}
       role="group"
-      style={{ "--w": `${columns * STEP - GAP + 2 * PAD}px` } as React.CSSProperties}
+      style={{ "--w": `${width}px` } as React.CSSProperties}
       className={
         info.selected.kind === "day" || info.selected.kind === "week" ? "heat-few" : "heat-many"
       }
@@ -85,9 +108,9 @@ export const StripGrid = ({
             key={day.date}
             className={classes.filter(Boolean).join(" ")}
             data-cell={day.date}
-            x={col * STEP}
+            x={col * geo.step}
             y={row * STEP}
-            width={CELL}
+            width={geo.cell}
             height={CELL}
             rx="2"
             role="button"
@@ -119,9 +142,9 @@ export const StripGrid = ({
           <rect
             key={c.day.date}
             className="heat-today"
-            x={c.col * STEP - 1}
+            x={c.col * geo.step - 1}
             y={c.row * STEP - 1}
-            width={CELL + 2}
+            width={geo.cell + 2}
             height={CELL + 2}
             rx="3"
           />
