@@ -122,6 +122,23 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 - The license is decided at launch.
 - Price, the investments provider on hosted and any niche are decided at the hosted gate.
 
+## Round 7 UX decisions (2026-12-13)
+
+- Cash flow lives only as the Spending view switch. Plan > Cash flow goes, and its route redirects there.
+- The year strip sits at the top, in the same place on Spending, Cash flow and Plan, and never moves when a period is picked. The Spending chart stays the main element of the page.
+- Dark mode is parked.
+- Red marks only real overspend against a plan. A higher figure than a comparison, a late goal or a card balance stays neutral.
+- No caption sentences anywhere, empty states included.
+- One control per job. One search. Reconnect lives on Connections only. A badge counts one thing and says what.
+- Destructive and bulk actions show an Undo toast instead of a confirm or a native dialog.
+- Past periods show Spent and the comparison only. Upcoming periods show upcoming bills. Days before data starts are not drawn.
+- Weeks start on Monday everywhere.
+- A saved rule applies to matching existing transactions at once, with Undo. A rule saved from Review clears that merchant's other queued items.
+- One account backs at most one goal.
+- A category can be merged into another, which is also how delete works.
+- Every list row opens its detail.
+- Other owner-call findings are decided by the lead, consistent with the above.
+
 ## Open
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens
