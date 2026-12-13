@@ -9,7 +9,9 @@ export const hoverIndex = (fraction: number, length: number, first = 1): number 
 export const keyStep = (key: string, index: number, max: number, min = 1): number | null => {
   const jumps: Record<string, number> = {
     ArrowLeft: index - 1,
+    ArrowDown: index - 1,
     ArrowRight: index + 1,
+    ArrowUp: index + 1,
     PageUp: index - WEEK,
     PageDown: index + WEEK,
     Home: min,

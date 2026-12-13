@@ -50,6 +50,8 @@ describe("keyStep", () => {
     expect(keyStep("PageDown", 30, 31)).toBe(31);
     expect(keyStep("ArrowLeft", 5, 31)).toBe(4);
     expect(keyStep("ArrowRight", 31, 31)).toBe(31);
+    expect(keyStep("ArrowUp", 5, 31)).toBe(6);
+    expect(keyStep("ArrowDown", 5, 31)).toBe(4);
     expect(keyStep("a", 5, 31)).toBeNull();
   });
 });

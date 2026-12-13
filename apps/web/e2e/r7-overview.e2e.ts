@@ -150,3 +150,38 @@ test.describe("first month of history", () => {
     expect(x).toBeGreaterThan(50);
   });
 });
+
+test.describe("overview round 7 follow-ups", () => {
+  test("an upcoming month with no plan shows the bills due, not $0", async ({ page }) => {
+    await openDemo(page, "/spending?p=month:2031-01-01");
+    const left = await hero(page).locator(".hero-fig .value").innerText();
+    expect(left).toMatch(/^\$[1-9][\d,]{3,}$/);
+    const due = await page.locator(".cal-bill").count();
+    expect(due).toBeGreaterThan(0);
+  });
+  test("Up and Down step the slider and Space does not scroll", async ({ page }) => {
+    await openDemo(page, "/spending");
+    await plot(page).focus();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("ArrowUp");
+    expect(await plot(page).getAttribute("aria-valuenow")).toBe("2");
+    await page.keyboard.press("ArrowDown");
+    expect(await plot(page).getAttribute("aria-valuenow")).toBe("1");
+    const blocked = await plot(page).evaluate((el) => {
+      const e = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
+      el.dispatchEvent(e);
+      return e.defaultPrevented;
+    });
+    expect(blocked).toBe(true);
+  });
+  test("a past month shows no Bills paid tile", async ({ page }) => {
+    await openDemo(page, "/spending?p=month:2030-10-01");
+    await expect(hero(page).locator(".spend-side-stats")).not.toContainText("Bills paid");
+    await openDemo(page, "/spending");
+    await expect(hero(page).locator(".spend-side-stats")).toContainText("Bills paid");
+  });
+  test("the calendar under a year shows the month that holds today", async ({ page }) => {
+    await openDemo(page, "/spending?p=year:2030-01-01");
+    await expect(page.locator('.cal-day[data-date="2030-12-09"]')).toBeVisible();
+  });
+});

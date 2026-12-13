@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gapChart, gapSeries, heroChip, spendingView, tintFor } from "./hero.ts";
+import { calendarMonthOf, gapChart, gapSeries, heroChip, spendingView, tintFor } from "./hero.ts";
 
 describe("heroChip", () => {
   it("points down in green when under usual and up in plain ink when over", () => {
@@ -180,5 +180,18 @@ describe("gapChart floor", () => {
     const chart = gapChart([0], null, 2);
     expect(chart.ticks.every((t) => t.cents % 100 === 0)).toBe(true);
     expect(new Set(chart.ticks.map((t) => t.cents)).size).toBe(5);
+  });
+});
+
+describe("calendarMonthOf", () => {
+  it("shows the current month under a year that holds today, else its edge month", () => {
+    const today = "2030-12-10";
+    expect(calendarMonthOf(periodOf("year", "2030-01-01"), today)).toBe("2030-12");
+    expect(calendarMonthOf(periodOf("year", "2029-01-01"), today)).toBe("2029-12");
+    expect(calendarMonthOf(periodOf("year", "2031-01-01"), today)).toBe("2031-01");
+  });
+  it("uses the first month of a month, week or day", () => {
+    expect(calendarMonthOf(periodOf("month", "2030-10-01"), "2030-12-10")).toBe("2030-10");
+    expect(calendarMonthOf(periodOf("week", "2030-12-08"), "2030-12-10")).toBe("2030-12");
   });
 });

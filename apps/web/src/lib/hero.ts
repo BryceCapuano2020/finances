@@ -5,6 +5,7 @@ import {
   flexibleOnly,
   formatDollars,
   type IsoDate,
+  type IsoMonth,
   isMeaningfulGap,
   niceTicks,
   type PaceComparison,
@@ -119,4 +120,10 @@ export const gapChart = (line: number[], projection: number[] | null, length: nu
     ticks: cents.map((c) => ({ cents: c, y: at(0, c).y })),
     end: points.at(-1) ?? at(0, 0),
   };
+};
+
+export const calendarMonthOf = (period: Period, today: IsoDate): IsoMonth => {
+  if (period.kind !== "year") return period.start.slice(0, 7);
+  if (today >= period.start && today <= period.end) return today.slice(0, 7);
+  return today > period.end ? period.end.slice(0, 7) : period.start.slice(0, 7);
 };

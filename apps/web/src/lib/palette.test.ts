@@ -75,6 +75,17 @@ describe("paletteResults", () => {
       paletteResults("venmo", { transactions: [venmo] }).some((r) => r.kind === "merchant"),
     ).toBe(false);
   });
+  it("lists one merchant for names that display the same", () => {
+    const out = paletteResults("harbor", {
+      transactions: [
+        tx("a", "TST* HARBOR RAMEN"),
+        tx("b", "Harbor Ramen", "2030-12-02"),
+        tx("c", "harbor ramen", "2030-12-03"),
+      ],
+    });
+    const merchants = out.filter((r) => r.kind === "merchant");
+    expect(merchants.map((m) => m.label)).toEqual(["Harbor Ramen"]);
+  });
   it("returns nothing for a miss", () => {
     expect(paletteResults("zzzz", data)).toEqual([]);
   });
