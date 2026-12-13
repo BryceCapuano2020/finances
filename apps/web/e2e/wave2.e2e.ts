@@ -40,8 +40,8 @@ test.describe("budget v2", () => {
   test("an empty month offers a suggested budget that can be edited and saved", async ({
     page,
   }) => {
-    await page.getByRole("button", { name: "Previous period" }).click();
-    await expect(page.getByRole("heading", { name: "Budget Nov 2030" })).toBeVisible();
+    await page.getByRole("button", { name: "Next period" }).click();
+    await expect(page.getByRole("heading", { name: "Budget Jan 2031" })).toBeVisible();
     await page.getByRole("button", { name: "Suggest a budget" }).click();
     const diner = page.getByLabel("Budget for Restaurants suggestion");
     await expect(diner).toBeVisible();

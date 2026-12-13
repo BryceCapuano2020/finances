@@ -1,6 +1,5 @@
 import {
   type CategoryAverage,
-  daysBetween,
   formatCents,
   formatDollars,
   type IsoDate,
@@ -30,8 +29,6 @@ export interface PlanTotals {
   avgMonthCents: number;
   avgToDateCents: number;
   plannedCents: number;
-  plannedSpentCents: number;
-  plannedCount: number;
   count: number;
 }
 
@@ -65,8 +62,6 @@ export const planTotals = (rows: PlanRow[]): PlanTotals => {
     avgMonthCents: sum(rows, (r) => r.avgMonthCents),
     avgToDateCents: sum(rows, (r) => r.avgToDateCents),
     plannedCents: sum(planned, (r) => r.capCents),
-    plannedSpentCents: sum(planned, (r) => r.spentCents),
-    plannedCount: planned.length,
     count: rows.length,
   };
 };
@@ -79,21 +74,10 @@ export const daysLeft = (month: IsoMonth, today: IsoDate): number => {
 };
 
 export const billSums = (bills: ChecklistRow[]) => {
-  const sum = (status: ChecklistRow["status"]) =>
-    bills.filter((b) => b.status === status).reduce((total, b) => total + b.amountCents, 0);
-  const paidCents = sum("paid");
-  const leftCents = sum("due");
-  return { paidCents, leftCents, totalCents: paidCents + leftCents };
-};
-
-export const dueCount = (bills: ChecklistRow[]): number =>
-  bills.filter((b) => b.status === "due").length;
-
-export const dueLabel = (date: IsoDate, today: IsoDate): string => {
-  const days = daysBetween(today, date);
-  if (days < 0) return "Overdue";
-  if (days === 0) return "Today";
-  return `In ${days} ${days === 1 ? "day" : "days"}`;
+  const total = (pick: (b: ChecklistRow) => number) => bills.reduce((n, b) => n + pick(b), 0);
+  const leftCents = total((b) => b.unpaidCents);
+  const totalCents = total((b) => b.plannedCents);
+  return { paidCents: totalCents - leftCents, leftCents, totalCents };
 };
 
 export const overLabel = (overCents: number): string =>

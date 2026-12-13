@@ -3,9 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { BudgetSection } from "./budget.ts";
 import type { ChecklistRow } from "./fixedChecklist.ts";
 import {
+  billSums,
   daysLeft,
-  dueCount,
-  dueLabel,
   leftCents,
   overLabel,
   planRows,
@@ -76,8 +75,6 @@ describe("planRows", () => {
       avgMonthCents: 66700,
       avgToDateCents: 29000,
       plannedCents: 65000,
-      plannedSpentCents: 28000,
-      plannedCount: 1,
       count: 2,
     });
   });
@@ -91,49 +88,22 @@ describe("daysLeft", () => {
   });
 });
 
-describe("bills", () => {
-  const bills: ChecklistRow[] = [
-    {
-      id: "a",
-      name: "Rent",
-      transactionId: null,
-      group: "",
-      categoryId: null,
-      amountCents: 150000,
-      status: "paid",
-      date: "2030-12-01",
-    },
-    {
-      id: "b",
-      name: "Gym",
-      transactionId: null,
-      group: "",
-      categoryId: null,
-      amountCents: 4500,
-      status: "due",
-      date: "2030-12-15",
-    },
-    {
-      id: "c",
-      name: "Cover",
-      transactionId: null,
-      group: "",
-      categoryId: null,
-      amountCents: 12000,
-      status: "due",
-      date: "2030-12-20",
-    },
-  ];
-
-  it("counts the bills still due", () => {
-    expect(dueCount(bills)).toBe(2);
+describe("billSums", () => {
+  const row = (plannedCents: number, spentCents: number): ChecklistRow => ({
+    id: String(plannedCents),
+    name: "Bill",
+    group: "",
+    date: null,
+    plannedCents,
+    spentCents,
+    unpaidCents: Math.max(0, plannedCents - spentCents),
   });
 
-  it("words the due date", () => {
-    expect(dueLabel("2030-12-15", "2030-12-13")).toBe("In 2 days");
-    expect(dueLabel("2030-12-14", "2030-12-13")).toBe("In 1 day");
-    expect(dueLabel("2030-12-13", "2030-12-13")).toBe("Today");
-    expect(dueLabel("2030-12-10", "2030-12-13")).toBe("Overdue");
+  it("sums what is still unpaid and floors each row at zero", () => {
+    const sums = billSums([row(150000, 150000), row(4500, 1000), row(12000, 15000)]);
+    expect(sums.leftCents).toBe(3500);
+    expect(sums.totalCents).toBe(166500);
+    expect(sums.paidCents).toBe(163000);
   });
 });
 

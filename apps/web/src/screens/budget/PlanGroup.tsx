@@ -18,7 +18,7 @@ const heading = (view: PlanComparison, rows: PlanRow[]): string => {
   const t = planTotals(rows);
   return view === "avg"
     ? `${formatDollars(t.spentCents)} of avg ${formatDollars(t.avgMonthCents)}`
-    : `${formatDollars(t.plannedSpentCents)} of ${formatDollars(t.plannedCents)} planned`;
+    : `${formatDollars(t.spentCents)} of ${formatDollars(t.plannedCents)} planned`;
 };
 
 const AvgChip = ({ cents }: { cents: number }) => {
@@ -33,19 +33,19 @@ const AvgChip = ({ cents }: { cents: number }) => {
 const Figures = ({
   row,
   view,
+  readOnly,
   onPlanned,
 }: {
   row: PlanRow;
   view: PlanComparison;
+  readOnly: boolean;
   onPlanned: (cents: number) => void;
 }) => {
   if (view === "avg") {
     return (
       <>
         <td className="num r muted">{formatDollars(row.avgMonthCents)}</td>
-        <td className="r">
-          <AvgChip cents={vsAvgCents(row)} />
-        </td>
+        <td className="r">{row.avgToDateCents > 0 ? <AvgChip cents={vsAvgCents(row)} /> : null}</td>
       </>
     );
   }
@@ -58,10 +58,10 @@ const Figures = ({
             {formatSigned(row.rolloverCents)}
           </span>
         ) : null}
-        {row.capCents <= 0 ? (
+        {row.capCents <= 0 && !readOnly ? (
           <span className="plan-carry muted small">Avg {formatDollars(row.avgMonthCents)}</span>
         ) : null}
-        <PlanCell name={row.name} cents={row.plannedCents} onSave={onPlanned} />
+        <PlanCell name={row.name} cents={row.plannedCents} readOnly={readOnly} onSave={onPlanned} />
       </td>
       <td className="num r">
         {over > 0 && row.capCents > 0 ? <span className="chip neg">{overLabel(over)}</span> : null}
@@ -76,6 +76,7 @@ export const PlanGroup = ({
   month,
   view,
   editing,
+  readOnly,
   onPlanned,
   onTurnOff,
 }: {
@@ -84,6 +85,7 @@ export const PlanGroup = ({
   month: IsoMonth;
   view: PlanComparison;
   editing: boolean;
+  readOnly: boolean;
   onPlanned: (categoryId: string, cents: number) => void;
   onTurnOff: (categoryId: string) => void;
 }) => (
@@ -120,7 +122,12 @@ export const PlanGroup = ({
               />
             </td>
             <td className="num r">{formatDollars(r.spentCents)}</td>
-            <Figures row={r} view={view} onPlanned={(cents) => onPlanned(r.id, cents)} />
+            <Figures
+              row={r}
+              view={view}
+              readOnly={readOnly}
+              onPlanned={(cents) => onPlanned(r.id, cents)}
+            />
             <td className="r">
               {editing ? (
                 <Switch label={`Include ${r.name}`} checked onChange={() => onTurnOff(r.id)} />

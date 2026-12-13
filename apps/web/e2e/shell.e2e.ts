@@ -130,12 +130,12 @@ test.describe("command palette and shortcuts", () => {
 });
 
 test.describe("budget fixed bills", () => {
-  test("the Bills group lists detected bills as paid or due", async ({ page }) => {
+  test("the Bills group lists planned bills as paid or left", async ({ page }) => {
     await openDemo(page, "/plan");
     const bills = page.locator('section[aria-label="Bills"]');
     await expect(bills).toContainText("Rent");
     await expect(bills).toContainText("Paid");
-    await expect(bills).toContainText(/In \d+ days?/);
+    await expect(bills).toContainText(/\$[\d,]+ left/);
   });
 });
 
