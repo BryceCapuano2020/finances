@@ -11,6 +11,7 @@ import { withoutPostedPending } from "../flows/pending.ts";
 import { cadenceOf, type DetectedCadence, nextOccurrence } from "../recurring/cadence.ts";
 import { liveStreams } from "../recurring/live.ts";
 import { unplannedFixedIds } from "./fixed-plan.ts";
+import { budgetFor } from "./for-month.ts";
 import { countedIn, countedSpending, expenseTransactions, spentCents } from "./spend.ts";
 import { median } from "./stats.ts";
 
@@ -263,6 +264,20 @@ export const billsPaid = (
   month: IsoMonth,
   today: IsoDate,
 ): { paidCents: number; totalCents: number } => {
+  const fixed = fixedIds(snapshot);
+  const plans = budgetFor(snapshot, month).filter((l) => fixed.has(l.categoryId));
+  if (plans.length > 0) {
+    const spent = new Map<string, number>();
+    for (const t of countedSpending(snapshot, month, true))
+      spent.set(t.categoryId ?? "", (spent.get(t.categoryId ?? "") ?? 0) - t.amountCents);
+    const extra = extraBills(snapshot, month, today);
+    const totalCents =
+      plans.reduce(
+        (total, l) => total + Math.max(l.plannedCents, spent.get(l.categoryId) ?? 0),
+        0,
+      ) + [...extra.values()].reduce((total, b) => total + b.paidCents + b.dueCents, 0);
+    return { paidCents: totalCents - upcomingCents(snapshot, month, today), totalCents };
+  }
   const paidCents = [...paidBills(snapshot, month)]
     .filter(([date]) => date <= today)
     .flatMap(([, list]) => list)
