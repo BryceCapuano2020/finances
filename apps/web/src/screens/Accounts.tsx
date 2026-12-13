@@ -88,6 +88,13 @@ export const Accounts = () => {
           >
             <Scroll>
               <table className="t accounts-grid">
+                <colgroup>
+                  <col />
+                  <col className="c-institution" />
+                  <col className="c-source" />
+                  <col className="c-balance" />
+                  <col className="c-actions" />
+                </colgroup>
                 <thead>
                   <tr>
                     <th scope="col">Account</th>

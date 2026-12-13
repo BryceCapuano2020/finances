@@ -520,6 +520,22 @@ button.chip[aria-pressed="true"] {
 .t td .bar {
   margin: 0;
 }
+.t.accounts-grid {
+  table-layout: fixed;
+  min-width: 680px;
+}
+.accounts-grid .c-institution {
+  width: 22%;
+}
+.accounts-grid .c-source {
+  width: 12%;
+}
+.accounts-grid .c-balance {
+  width: 16%;
+}
+.accounts-grid .c-actions {
+  width: 150px;
+}
 .t.budget-grid {
   table-layout: fixed;
   min-width: 760px;
@@ -1313,6 +1329,7 @@ button.chip[aria-pressed="true"] {
     min-width: 0;
   }
   .budget-grid colgroup,
+  .accounts-grid colgroup,
   .budget-grid thead,
   .fund-grid thead,
   .categories-grid thead,
@@ -2640,4 +2657,9 @@ tr:focus-within .account-actions .btn.icon-only,
   .account-actions .btn.icon-only {
     opacity: 1;
   }
+}
+.merchant-memo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

@@ -6,6 +6,7 @@ import { syncFlows } from "./flows.ts";
 import { itemErrorCode } from "./item-errors.ts";
 import { type PlaidItem, type PlaidItems, plaidItems } from "./items.ts";
 import { tryLock, unlock } from "./locks.ts";
+import { fetchMissingLogos } from "./logos.ts";
 import {
   mapAccounts,
   mapHoldings,
@@ -107,10 +108,17 @@ const syncTransactionsWithRetry = async (
   }
 };
 
-const loadProducts = async (api: PlaidApi, items: PlaidItems, item: PlaidItem) => {
-  const { item: info } = await api<{ item: { products: string[] } }>("/item/get", {
-    access_token: item.accessToken,
-  });
+const loadProducts = async (
+  api: PlaidApi,
+  items: PlaidItems,
+  item: PlaidItem,
+  institutionIds: Map<string, string>,
+) => {
+  const { item: info } = await api<{ item: { products: string[]; institution_id?: string } }>(
+    "/item/get",
+    { access_token: item.accessToken },
+  );
+  if (info.institution_id) institutionIds.set(item.institutionName, info.institution_id);
   await items.setProducts(item.itemId, info.products);
   return info.products;
 };
@@ -128,7 +136,9 @@ const syncPlaid = async (
   const flowsSkipped: string[] = [];
   const stamp = now.toISOString();
 
-  for (const item of await items.withTokens()) {
+  const institutionIds = new Map<string, string>();
+  const linked = await items.withTokens();
+  for (const item of linked) {
     try {
       const body = { access_token: item.accessToken };
       const fetched = await api<{ accounts: PlaidAccount[] }>("/accounts/get", body);
@@ -139,7 +149,7 @@ const syncPlaid = async (
         mapped.map((a) => a.id),
       );
 
-      const products = item.products ?? (await loadProducts(api, items, item));
+      const products = item.products ?? (await loadProducts(api, items, item, institutionIds));
       if (products.includes("transactions")) {
         const synced = await syncTransactionsWithRetry(api, db, writer, item);
         await items.saveCursor(item.itemId, synced.cursor, stamp);
@@ -190,6 +200,7 @@ const syncPlaid = async (
     }
   }
 
+  await fetchMissingLogos(api, db, linked, institutionIds, stamp);
   const complete = failures.length === 0;
   if (complete) await writer.replaceRecurring("plaid", []);
   const notes = [

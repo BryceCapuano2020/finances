@@ -1,5 +1,5 @@
 import type { Category } from "@finances/core";
-import { rowTitle } from "../../lib/merchant.ts";
+import { TxName } from "../transactions/TxTitle.tsx";
 import { Amount, Avatar, RefundChip } from "./Card.tsx";
 import type { ReviewItem, ReviewTransaction } from "./contract.ts";
 
@@ -33,7 +33,9 @@ export const Next = ({
             <li key={tx.id}>
               <button type="button" className="rv-queue-row" onClick={() => onGo(index)}>
                 <Avatar item={item} category={category} />
-                <span className="rv-name">{rowTitle(tx).title}</span>
+                <span className="rv-name">
+                  <TxName tx={tx} />
+                </span>
                 {item.kind === "refund" ? (
                   <RefundChip />
                 ) : category ? (

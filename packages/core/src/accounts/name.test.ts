@@ -49,4 +49,74 @@ describe("accountDisplayName", () => {
     );
     expect(accountDisplayName({ ...base, mask: "0000", userName: "  " })).toBe("Example Bank 0000");
   });
+
+  it("reads the mask from a dotted suffix when the mask column is empty", () => {
+    expect(accountDisplayName({ ...base, name: "CHECKING PLUS (...1234)" })).toBe(
+      "Example Bank 1234",
+    );
+    expect(
+      accountDisplayName({
+        name: "Brokerage Account (...a1b2)",
+        institution: "Example Brokerage",
+        type: "investment",
+      }),
+    ).toBe("Brokerage Account a1b2");
+  });
+
+  it("title-cases ALL CAPS names and keeps acronyms", () => {
+    expect(
+      accountDisplayName({
+        name: "ROTH IRA (...5678)",
+        institution: "Example Brokerage",
+        type: "investment",
+      }),
+    ).toBe("Roth IRA 5678");
+  });
+
+  it("drops the holder's name before the product", () => {
+    expect(
+      accountDisplayName({
+        name: "ALEX SAMPLE ROTH IRA (...5678)",
+        institution: "Example Brokerage",
+        type: "investment",
+      }),
+    ).toBe("Roth IRA 5678");
+    expect(
+      accountDisplayName({
+        name: "Alex Sample Brokerage",
+        institution: "Example Brokerage",
+        type: "investment",
+      }),
+    ).toBe("Brokerage");
+  });
+
+  it("keeps leading words that name the institution", () => {
+    expect(
+      accountDisplayName({
+        name: "Example Freedom Credit Card",
+        institution: "Example Bank",
+        type: "credit",
+      }),
+    ).toBe("Example Freedom Credit Card");
+  });
+
+  it("drops the import tag", () => {
+    expect(
+      accountDisplayName({
+        name: "Old Brokerage (from Monarch)",
+        institution: "Example Brokerage",
+        type: "investment",
+      }),
+    ).toBe("Old Brokerage");
+  });
+
+  it("calls a Venmo profile Venmo", () => {
+    expect(
+      accountDisplayName({
+        name: "Personal Profile",
+        institution: "Venmo - Personal",
+        type: "cash",
+      }),
+    ).toBe("Venmo");
+  });
 });

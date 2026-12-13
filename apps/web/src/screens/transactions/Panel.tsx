@@ -5,11 +5,11 @@ import { Drawer } from "../../components/Drawer.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { Select } from "../../components/Select.tsx";
 import { fullDate, shortDate } from "../../lib/dates.ts";
-import { rowTitle } from "../../lib/merchant.ts";
 import type { NetCost } from "../../lib/paybacks.ts";
 import { buildPatch, type TxPatch } from "../../lib/transactionPatch.ts";
 import { RuleOffer } from "./RuleOffer.tsx";
 import { TagEditor } from "./TagEditor.tsx";
+import { useRowTitle } from "./TxTitle.tsx";
 
 export const Panel = ({
   tx,
@@ -40,6 +40,7 @@ export const Panel = ({
   const [notes, setNotes] = useState(tx.notes);
   const [reviewed, setReviewed] = useState(tx.reviewed);
   const [error, setError] = useState("");
+  const { title } = useRowTitle(tx);
 
   const save = async () => {
     try {
@@ -61,7 +62,7 @@ export const Panel = ({
   return (
     <Drawer label="Transaction details" onClose={onClose}>
       <div className="row-between">
-        <h2>{rowTitle(tx).title}</h2>
+        <h2>{title}</h2>
         <button type="button" className="btn ghost" aria-label="Close details" onClick={onClose}>
           Close
         </button>

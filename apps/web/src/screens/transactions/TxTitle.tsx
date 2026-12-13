@@ -1,0 +1,31 @@
+import type { Transaction } from "@finances/core";
+import { useData } from "../../data.tsx";
+import { type RowTitle, rowTitle } from "../../lib/merchant.ts";
+import { VenmoVia } from "./MerchantLogo.tsx";
+
+export const useRowTitle = (tx: Transaction): RowTitle => {
+  const { allAccounts } = useData();
+  return rowTitle(tx, allAccounts.find((a) => a.id === tx.accountId)?.institution);
+};
+
+export const TxTitle = ({
+  tx,
+  heading = false,
+  className = "",
+}: {
+  tx: Transaction;
+  heading?: boolean;
+  className?: string;
+}) => {
+  const { title, memo, venmo } = useRowTitle(tx);
+  const Name = heading ? "h2" : "span";
+  return (
+    <span className={`merchant-stack ${className}`}>
+      <Name className="merchant-name">{title}</Name>
+      {memo ? <span className="merchant-memo muted small">{memo}</span> : null}
+      {venmo ? <VenmoVia /> : null}
+    </span>
+  );
+};
+
+export const TxName = ({ tx }: { tx: Transaction }) => <>{useRowTitle(tx).title}</>;

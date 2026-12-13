@@ -4,14 +4,61 @@ type NameInput = Pick<Account, "name" | "institution" | "type"> &
   Partial<Pick<Account, "mask" | "officialName" | "userName">>;
 
 const MASK_SUFFIX = /[\s\-–]*[(]?(?:x{2,}|\*{2,}|…|\.{3}|#)?\s*\d{4}[)]?$/i;
+const PAREN_MASK = /\s*\(\s*(?:\.{3}|…|x+|\*+)\s*([a-z0-9]{4})\s*\)\s*$/i;
+const IMPORT_TAG = /\s*\(from [^)]*\)\s*$/i;
+const PRODUCT_WORDS = new Set([
+  "roth",
+  "ira",
+  "401k",
+  "403b",
+  "brokerage",
+  "checking",
+  "savings",
+  "hsa",
+  "529",
+  "credit",
+]);
+const ACRONYMS = new Set(["ira", "hsa", "etf", "sep", "cd", "401k", "403b", "llc"]);
+const VENMO = /venmo/i;
 
-const clean = (text: string): string => text.replace(MASK_SUFFIX, "").replace(/\s+/g, " ").trim();
+const titleCase = (text: string): string =>
+  text === text.toUpperCase()
+    ? text
+        .toLowerCase()
+        .replace(/[a-z0-9']+/g, (w) =>
+          ACRONYMS.has(w) ? w.toUpperCase() : (w[0]?.toUpperCase() ?? "") + w.slice(1),
+        )
+    : text;
+
+const dropHolder = (text: string, institution: string): string => {
+  const words = text.split(" ");
+  const at = words.findIndex((w) => PRODUCT_WORDS.has(w.toLowerCase()));
+  if (at < 2 || at > 3) return text;
+  const known = institution.toLowerCase();
+  const holder = words.slice(0, at);
+  return holder.some((w) => known.includes(w.toLowerCase())) ? text : words.slice(at).join(" ");
+};
+
+const clean = (text: string, institution: string): string =>
+  dropHolder(
+    titleCase(
+      text
+        .replace(IMPORT_TAG, "")
+        .replace(PAREN_MASK, "")
+        .replace(MASK_SUFFIX, "")
+        .replace(/\s+/g, " ")
+        .trim(),
+    ),
+    institution,
+  );
 
 export const accountDisplayName = (a: NameInput): string => {
   const owner = a.userName?.trim();
   if (owner) return owner;
-  const product = clean(a.name) || clean(a.officialName ?? "") || a.institution;
+  if (VENMO.test(a.institution)) return "Venmo";
+  const mask = a.mask || PAREN_MASK.exec(a.name.replace(IMPORT_TAG, ""))?.[1] || undefined;
+  const product = clean(a.name, a.institution) || clean(a.officialName ?? "", a.institution);
   const banking = a.type === "cash" || a.type === "credit";
-  const base = banking && a.mask ? a.institution : product;
-  return a.mask ? `${base} ${a.mask}` : base;
+  const base = banking && mask ? a.institution : product || a.institution;
+  return mask ? `${base} ${mask}` : base;
 };

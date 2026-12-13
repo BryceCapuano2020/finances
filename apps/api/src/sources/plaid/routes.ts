@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import type { Env } from "../../env.ts";
 import { ledgerFor, type PlaidConfig, type PlaidDeps, PlaidError, plaidConfig } from "./client.ts";
 import { plaidItems } from "./items.ts";
+import { institutionLogos } from "./logos.ts";
 import { runPlaidSync } from "./source.ts";
 
 type Ctx = Context<{ Bindings: Env }>;
@@ -63,6 +64,7 @@ const removeItem = (deps: PlaidDeps) =>
 
 export const plaidRoutes = (deps: PlaidDeps = {}) =>
   new Hono<{ Bindings: Env }>()
+    .get("/logos", async (c) => c.json(await institutionLogos(c.env.DB).urls()))
     .post(
       "/link-token",
       handle(deps, async (c, { api, vault }) => {
