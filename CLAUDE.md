@@ -14,3 +14,4 @@
 - Check everything with `npx -y -p node@24 -- npm run check`.
 - Shared helpers live in one place: dates and money formatting in `packages/core`, request parsing in `apps/api/src/parse.ts`, OAuth rows in `apps/api/src/db/oauth-store.ts`. Use them, don't copy them.
 - UI work is not done until you have used it in a browser (hover, click, type, resize) and the Playwright suite in `apps/web/e2e` covers the interaction. `scripts/merge-pr.sh` runs it before every merge.
+- Run only the e2e files your change touches, for example `npx playwright test e2e/budget.e2e.ts`. Leave the full suite to `scripts/merge-pr.sh`. Parallel sessions running it at once overload the machine.
