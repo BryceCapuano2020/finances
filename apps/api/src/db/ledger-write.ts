@@ -1,4 +1,4 @@
-import type { LedgerStore, LedgerWriter, PaybackLink, TransferPair } from "@finances/core";
+import type { LedgerStore, LedgerWriter, TransferPair } from "@finances/core";
 import { flag } from "./ledger-rows.ts";
 import { type SyncStateWrites, syncStateWrites } from "./ledger-sync-state.ts";
 
@@ -13,7 +13,6 @@ export type LedgerWrites = LedgerWriter &
   SyncStateWrites &
   Pick<LedgerStore, "recordSync" | "saveInsights"> & {
     replaceAutoTransferPairs(pairs: TransferPair[]): Promise<void>;
-    replacePaybackSuggestions(links: PaybackLink[]): Promise<void>;
     setOverride(transactionId: string, override: TransactionOverride): Promise<boolean>;
     dismissInsight(key: string): Promise<boolean>;
   };
@@ -371,30 +370,6 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
                  AND EXISTS (SELECT 1 FROM transactions WHERE id = ?)`,
             )
             .bind(p.id, p.outId, p.inId, flag(p.confirmed), p.outId, p.inId),
-        ),
-      ]);
-    },
-
-    async replacePaybackSuggestions(links) {
-      await db.batch([
-        db.prepare("DELETE FROM payback_links WHERE confirmed = 0 AND dismissed = 0"),
-        ...links.map((l) =>
-          db
-            .prepare(
-              `INSERT OR IGNORE INTO payback_links (id, charge_id, payback_id, confirmed)
-               SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM transactions WHERE id = ?)
-                 AND EXISTS (SELECT 1 FROM transactions WHERE id = ?)
-                 AND NOT EXISTS (SELECT 1 FROM payback_links WHERE payback_id = ? AND dismissed = 1)`,
-            )
-            .bind(
-              l.id,
-              l.chargeId,
-              l.paybackId,
-              flag(l.confirmed),
-              l.chargeId,
-              l.paybackId,
-              l.paybackId,
-            ),
         ),
       ]);
     },

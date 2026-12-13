@@ -185,6 +185,10 @@ const buildTransactions = (): Transaction[] => {
   add("2030-10-20", "card1", "Lakeside Cabin", "travel", -20_000);
   add("2030-12-06", "checking", "Riley Chen", "travel", 5_000);
   add("2030-12-05", "checking", "Casey Lin", "travel", 2_000);
+  add("2030-12-03", "checking", "Venmo", "restaurants", -1_800);
+  list.at(-1)!.rawDescription = "VENMO PAYMENT RILEY CHEN";
+  list.at(-1)!.reviewed = true;
+  last("t-venmo");
   add("2030-12-07", "card2", "Trailhead Outfitters Return", "shopping", 90_000);
   last("t-return");
   for (const t of list) {

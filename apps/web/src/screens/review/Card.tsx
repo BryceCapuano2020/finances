@@ -1,8 +1,9 @@
 import { type Category, formatCents } from "@finances/core";
-import { Undo2, Users } from "lucide-react";
+import { Undo2 } from "lucide-react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { longDay } from "../../lib/dates.ts";
-import { initials } from "../../lib/merchant.ts";
+import { initials, rowTitle } from "../../lib/merchant.ts";
+import { VenmoVia } from "../transactions/MerchantLogo.tsx";
 import type { ReviewItem, ReviewTransaction } from "./contract.ts";
 import type { Command } from "./keys.ts";
 
@@ -12,8 +13,8 @@ export const Key = ({ children }: { children: string }) => (
   </span>
 );
 
-export const Amount = ({ tx, kind }: { tx: ReviewTransaction; kind: ReviewItem["kind"] }) =>
-  kind === "payback" || kind === "refund" ? (
+export const Amount = ({ tx }: { tx: ReviewTransaction }) =>
+  tx.amountCents > 0 ? (
     <span className="num rv-amount pos">+{formatCents(tx.amountCents)}</span>
   ) : (
     <span className="num rv-amount">{formatCents(Math.abs(tx.amountCents))}</span>
@@ -26,7 +27,7 @@ export const Avatar = ({
   item: ReviewItem;
   category?: Category | undefined;
 }) =>
-  item.kind === "payback" || !category ? (
+  !category ? (
     <span className="rv-avatar" aria-hidden="true">
       {initials(item.transaction.merchant)}
     </span>
@@ -35,13 +36,6 @@ export const Avatar = ({
       <CategoryIcon name={category.name} group={category.group} size={18} />
     </span>
   );
-
-export const PaybackChip = () => (
-  <span className="chip accent rv-chip">
-    <Users size={12} strokeWidth={1.75} aria-hidden="true" />
-    Payback
-  </span>
-);
 
 export const RefundChip = () => (
   <span className="chip accent rv-chip">
@@ -63,34 +57,45 @@ const ACTIONS: { key: string; label: string; type: Command["type"]; only?: Revie
   [
     { key: "E", label: "Confirm", type: "confirm" },
     { key: "R", label: "Rule", type: "rule", only: "review" },
-    { key: "P", label: "Payback", type: "payback", only: "payback" },
     { key: "X", label: "Exclude", type: "exclude" },
   ];
 
 export const Card = ({ item, tx, account, category, suggested, onCommand }: Props) => {
+  const { title, venmo } = rowTitle(tx);
   const filled = tx.categoryId ?? item.suggestions[0];
   return (
     <section className="rv-card" aria-label="Transaction">
       <div className="rv-main">
-        <span
-          className={item.kind === "payback" ? "rv-avatar big" : "rv-icon big"}
-          aria-hidden="true"
-        >
-          {item.kind === "payback" || !category ? (
-            initials(tx.merchant)
+        <span className="rv-icon big" aria-hidden="true">
+          {!category ? (
+            initials(title)
           ) : (
             <CategoryIcon name={category.name} group={category.group} size={28} />
           )}
         </span>
         <div className="rv-who">
-          <h2>{tx.merchant}</h2>
+          <h2>{title}</h2>
+          {venmo ? <VenmoVia /> : null}
           <div className="muted small">
             {longDay(tx.date)}
             <span className="rv-gap" />
             {account}
           </div>
         </div>
-        <Amount tx={tx} kind={item.kind} />
+        <Amount tx={tx} />
+        <div className="rv-inline">
+          {ACTIONS.filter((a) => !a.only || a.only === item.kind).map((a) => (
+            <button
+              key={a.type}
+              type="button"
+              className="rv-action"
+              onClick={() => onCommand({ type: a.type } as Command)}
+            >
+              <Key>{a.key}</Key>
+              {a.label}
+            </button>
+          ))}
+        </div>
       </div>
       {item.kind === "review" ? (
         <fieldset className="rv-row" aria-label="Category">
@@ -112,19 +117,6 @@ export const Card = ({ item, tx, account, category, suggested, onCommand }: Prop
           </button>
         </fieldset>
       ) : null}
-      <div className="rv-row">
-        {ACTIONS.filter((a) => !a.only || a.only === item.kind).map((a) => (
-          <button
-            key={a.type}
-            type="button"
-            className="rv-action"
-            onClick={() => onCommand({ type: a.type } as Command)}
-          >
-            <Key>{a.key}</Key>
-            {a.label}
-          </button>
-        ))}
-      </div>
     </section>
   );
 };

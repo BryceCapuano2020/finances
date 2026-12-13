@@ -142,26 +142,14 @@ describe("dismissed suggestions", () => {
     expect(await ledger.confirmTransferPair("t1", "t2")).toMatchObject({ confirmed: true });
     expect(ids((await snapshot(ledger)).transferPairs ?? [])).toHaveLength(1);
   });
-
-  it("keeps a deleted payback link gone when the same suggestion comes back", async () => {
-    const ledger = await setup();
-    const link = { id: "k1", chargeId: "t1", paybackId: "t2", confirmed: false };
-    await ledger.replacePaybackSuggestions([link]);
-    expect(await ledger.deletePaybackLink("k1")).toBe(true);
-    await ledger.replacePaybackSuggestions([link]);
-    expect((await snapshot(ledger)).paybackLinks).toEqual([]);
-    expect(await ledger.confirmPaybackLink("k1")).toBeNull();
-  });
 });
 
 describe("manual payback links", () => {
   it("creates a confirmed link and replaces any link for that payback", async () => {
     const ledger = await setup();
-    await ledger.replacePaybackSuggestions([
-      { id: "k1", chargeId: "t1", paybackId: "t3", confirmed: false },
-    ]);
+    await ledger.createPaybackLink("t1", "t3");
     const link = await ledger.createPaybackLink("t2", "t3");
-    expect(link).toEqual({ id: "manual:id1", chargeId: "t2", paybackId: "t3", confirmed: true });
+    expect(link).toEqual({ id: "manual:id2", chargeId: "t2", paybackId: "t3", confirmed: true });
     expect((await snapshot(ledger)).paybackLinks).toEqual([link]);
     expect(await ledger.createPaybackLink("t1", "t3")).toMatchObject({ chargeId: "t1" });
     expect((await snapshot(ledger)).paybackLinks).toHaveLength(1);
@@ -169,10 +157,8 @@ describe("manual payback links", () => {
 
   it("brings a dismissed payback back when the user links it", async () => {
     const ledger = await setup();
-    await ledger.replacePaybackSuggestions([
-      { id: "k1", chargeId: "t1", paybackId: "t3", confirmed: false },
-    ]);
-    await ledger.deletePaybackLink("k1");
+    const first = await ledger.createPaybackLink("t1", "t3");
+    await ledger.deletePaybackLink(first.id);
     await ledger.createPaybackLink("t2", "t3");
     expect(ids((await snapshot(ledger)).paybackLinks ?? [])).toHaveLength(1);
   });
@@ -184,39 +170,27 @@ describe("manual payback links", () => {
   });
 });
 
-describe("dismissed paybacks", () => {
-  it("does not suggest a dismissed payback again, even against another charge", async () => {
-    const ledger = await setup();
-    await ledger.replacePaybackSuggestions([
-      { id: "k1", chargeId: "t1", paybackId: "t3", confirmed: false },
-    ]);
-    await ledger.deletePaybackLink("k1");
-    await ledger.replacePaybackSuggestions([
-      { id: "k2", chargeId: "t2", paybackId: "t3", confirmed: false },
-      { id: "k3", chargeId: "t2", paybackId: "t1", confirmed: false },
-    ]);
-    expect(ids((await snapshot(ledger)).paybackLinks ?? [])).toEqual(["k3"]);
-  });
-});
-
 describe("payback links", () => {
-  it("replaces only unconfirmed suggestions and confirms one", async () => {
+  it("reads only confirmed links", async () => {
+    const d1 = testD1();
+    const ledger = d1Ledger(d1);
+    await ledger.upsertAccounts([makeAccount()]);
+    await ledger.upsertCategories([makeCategory()]);
+    await ledger.upsertTransactions(["t1", "t2"].map((id) => makeTransaction({ id })));
+    await d1
+      .prepare(
+        "INSERT INTO payback_links (id, charge_id, payback_id, confirmed) VALUES ('old', 't1', 't2', 0)",
+      )
+      .run();
+    expect((await snapshot(ledger)).paybackLinks).toEqual([]);
+  });
+
+  it("deletes a link once", async () => {
     const ledger = await setup();
-    await ledger.replacePaybackSuggestions([
-      { id: "k1", chargeId: "t1", paybackId: "t2", confirmed: false },
-      { id: "k2", chargeId: "t1", paybackId: "t3", confirmed: false },
-    ]);
-    expect(await ledger.confirmPaybackLink("k1")).toEqual({
-      id: "k1",
-      chargeId: "t1",
-      paybackId: "t2",
-      confirmed: true,
-    });
-    expect(await ledger.confirmPaybackLink("nope")).toBeNull();
-    await ledger.replacePaybackSuggestions([]);
-    expect(ids((await snapshot(ledger)).paybackLinks ?? [])).toEqual(["k1"]);
-    expect(await ledger.deletePaybackLink("k1")).toBe(true);
-    expect(await ledger.deletePaybackLink("k1")).toBe(false);
+    const link = await ledger.createPaybackLink("t1", "t2");
+    expect(await ledger.deletePaybackLink(link.id)).toBe(true);
+    expect(await ledger.deletePaybackLink(link.id)).toBe(false);
+    expect((await snapshot(ledger)).paybackLinks).toEqual([]);
   });
 });
 

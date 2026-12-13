@@ -1,4 +1,4 @@
-import type { PaybackLink, Transaction, TransferPair } from "@finances/core";
+import { addDays, type PaybackLink, type Transaction, type TransferPair } from "@finances/core";
 
 export interface NetCost {
   grossCents: number;
@@ -20,3 +20,24 @@ export const paybackNet = (
 
 export const transferIds = (pairs: TransferPair[] | undefined): Set<string> =>
   new Set((pairs ?? []).flatMap((p) => [p.outId, p.inId]));
+
+const LOOKBACK_DAYS = 90;
+const MAX_CHARGES = 50;
+
+export const paybackFor = (credit: Transaction, links: PaybackLink[]): PaybackLink | undefined =>
+  links.find((l) => l.confirmed && l.paybackId === credit.id);
+
+export const chargesBefore = (transactions: Transaction[], credit: Transaction): Transaction[] => {
+  const since = addDays(credit.date, -LOOKBACK_DAYS);
+  return transactions
+    .filter(
+      (t) =>
+        t.amountCents < 0 &&
+        !t.pending &&
+        t.categoryId !== null &&
+        t.date <= credit.date &&
+        t.date >= since,
+    )
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
+    .slice(0, MAX_CHARGES);
+};

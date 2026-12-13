@@ -9,7 +9,6 @@ import type {
   IsoDate,
   IsoMonth,
   NetWorthPoint,
-  PaybackLink,
   RecurringStream,
   Rule,
   Snapshot,
@@ -34,7 +33,6 @@ export interface LedgerWriter {
   closeAccounts(ids: string[], on: IsoDate): Promise<void>;
   carryOverrides(moves: { from: string; to: string }[]): Promise<void>;
   replaceAutoTransferPairs(pairs: TransferPair[]): Promise<void>;
-  replacePaybackSuggestions(links: PaybackLink[]): Promise<void>;
 }
 
 export interface LedgerReader {

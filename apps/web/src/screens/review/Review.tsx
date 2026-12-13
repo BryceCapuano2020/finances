@@ -4,7 +4,6 @@ import { CommandPalette } from "../../components/CommandPalette.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { useData } from "../../data.tsx";
 import { CategoryPicker } from "../transactions/CategoryPicker.tsx";
-import { Candidates } from "./Candidates.tsx";
 import { Card, Key } from "./Card.tsx";
 import { Insights } from "./Insights.tsx";
 import { commandFor } from "./keys.ts";
@@ -95,13 +94,6 @@ export const Review = () => {
               />
             </div>
           ) : null}
-          {r.mode === "payback" ? (
-            <Candidates
-              list={r.candidates}
-              onPick={(index) => r.dispatch({ type: "candidate", index })}
-              onNone={() => r.dispatch({ type: "noMatch" })}
-            />
-          ) : null}
         </>
       ) : (
         <div className="rv-card rv-done">
@@ -113,13 +105,13 @@ export const Review = () => {
       <Next items={r.items} live={r.live} cursor={r.cursor} categories={names} onGo={r.go} />
       <Insights />
       <footer className="rv-foot">
-        <button type="button" className="rv-action" onClick={() => r.dispatch({ type: "next" })}>
-          <Key>↓</Key>
-          Next
-        </button>
         <button type="button" className="rv-action" onClick={() => r.dispatch({ type: "prev" })}>
-          <Key>↑</Key>
+          <Key>←</Key>
           Previous
+        </button>
+        <button type="button" className="rv-action" onClick={() => r.dispatch({ type: "next" })}>
+          <Key>→</Key>
+          Next
         </button>
         <button type="button" className="rv-action" onClick={() => r.dispatch({ type: "undo" })}>
           <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />

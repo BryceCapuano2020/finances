@@ -1,17 +1,32 @@
-import type { SavedFilter, Tag, TransactionQuery } from "@finances/core";
+import type { PaybackLink, SavedFilter, Tag, TransactionQuery } from "@finances/core";
 import { deleteJson, postJson, putJson } from "../api.ts";
 import { useData } from "../data.tsx";
 
 const localId = (prefix: string): string => `${prefix}-${Date.now()}`;
 
 export const useEditors = () => {
-  const { demo, edit, editSnapshot, refresh } = useData();
+  const { snapshot, demo, edit, editSnapshot, refresh } = useData();
 
-  const dismissPayback = (id: string) =>
-    editSnapshot(
-      (s) => ({ ...s, paybackLinks: (s.paybackLinks ?? []).filter((l) => l.id !== id) }),
-      () => deleteJson(`/api/payback-links/${id}`),
+  const setPayback = async (paybackId: string, chargeId: string | null) => {
+    const existing = (snapshot.paybackLinks ?? []).find((l) => l.paybackId === paybackId);
+    const created =
+      chargeId === null
+        ? null
+        : demo
+          ? ({ id: localId("link"), chargeId, paybackId, confirmed: true } satisfies PaybackLink)
+          : await postJson<PaybackLink>("/api/payback-links", { chargeId, paybackId });
+    await editSnapshot(
+      (s) => ({
+        ...s,
+        paybackLinks: [
+          ...(s.paybackLinks ?? []).filter((l) => l.paybackId !== paybackId),
+          ...(created ? [created] : []),
+        ],
+      }),
+      () =>
+        existing && !created ? deleteJson(`/api/payback-links/${existing.id}`) : Promise.resolve(),
     );
+  };
 
   const setTags = (transactionId: string, tagIds: string[]) =>
     editSnapshot(
@@ -42,5 +57,5 @@ export const useEditors = () => {
     if (!demo) await refresh();
   };
 
-  return { dismissPayback, setTags, createTag, saveFilter };
+  return { setPayback, setTags, createTag, saveFilter };
 };

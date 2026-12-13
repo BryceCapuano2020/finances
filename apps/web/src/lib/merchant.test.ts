@@ -1,6 +1,6 @@
 import type { Category } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { filterCategories, initials, needsCheck } from "./merchant.ts";
+import { filterCategories, initials, needsCheck, rowTitle } from "./merchant.ts";
 
 describe("initials", () => {
   it("takes up to two capitals", () => {
@@ -44,5 +44,25 @@ describe("filterCategories", () => {
     expect(filterCategories(all, "rest").map((x) => x.id)).toEqual(["b"]);
     expect(filterCategories(all, "food").map((x) => x.id)).toEqual(["a", "b"]);
     expect(filterCategories(all, "zzz")).toEqual([]);
+  });
+});
+
+describe("rowTitle", () => {
+  it("shows the person for a Venmo row", () => {
+    expect(rowTitle({ merchant: "Venmo", rawDescription: "VENMO PAYMENT RILEY CHEN" })).toEqual({
+      title: "Riley Chen",
+      venmo: true,
+    });
+  });
+
+  it("keeps the merchant when no person is found or the row is not Venmo", () => {
+    expect(rowTitle({ merchant: "Venmo", rawDescription: "VENMO CASHOUT" })).toEqual({
+      title: "Venmo",
+      venmo: false,
+    });
+    expect(rowTitle({ merchant: "Corner Cafe", rawDescription: "CORNER CAFE 12" })).toEqual({
+      title: "Corner Cafe",
+      venmo: false,
+    });
   });
 });

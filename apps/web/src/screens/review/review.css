@@ -117,8 +117,7 @@
   background: var(--text);
   color: #fff;
 }
-.rv-icon.big,
-.rv-avatar.big {
+.rv-icon.big {
   width: 64px;
   height: 64px;
   font-size: 18px;
@@ -142,6 +141,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--s3);
+}
+.rv-inline {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s2);
 }
 .rv-pick,
 .rv-action {
@@ -182,7 +187,7 @@
   margin: 0;
   max-width: none;
 }
-.rv-candidates ul,
+
 .rv-next ul {
   list-style: none;
   margin: 0;
@@ -243,11 +248,14 @@
   .rv-main {
     flex-wrap: wrap;
   }
+  .rv-inline {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
   .rv-main .rv-amount {
     font-size: 26px;
   }
-  .rv-icon.big,
-  .rv-avatar.big {
+  .rv-icon.big {
     width: 48px;
     height: 48px;
   }
