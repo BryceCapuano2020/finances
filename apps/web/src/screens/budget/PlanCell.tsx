@@ -1,6 +1,6 @@
 import { formatDollars } from "@finances/core";
 import { useEffect, useRef, useState } from "react";
-import { centsToInput, parsePlanned } from "../../lib/moneyInput.ts";
+import { centsToInput, dollarsToCents, parsePlanned } from "../../lib/moneyInput.ts";
 
 export const PlanCell = ({
   name,
@@ -39,7 +39,7 @@ export const PlanCell = ({
     if (finished.current) return;
     const text = input.current?.value.trim() ?? "";
     const parsed = text === "" ? { ok: true as const, cents: 0 } : parsePlanned(text);
-    if (!parsed.ok) {
+    if (!parsed.ok || (text !== "" && dollarsToCents(text) !== parsed.cents)) {
       if (focusAfter) setInvalid(true);
       else close(false);
       return;

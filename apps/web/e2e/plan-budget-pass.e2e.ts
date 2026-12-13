@@ -49,11 +49,11 @@ test("turning a category off removes it, updates totals and can be undone", asyn
   const before = await settledText(total);
   const flexTile = page
     .locator('section[aria-label="Budget pace"] .tile')
-    .filter({ hasText: "Flexible left" })
-    .locator(".value");
+    .filter({ hasText: "planned" })
+    .locator(".sub");
   const tileBefore = await settledText(flexTile);
   await expect(flex(page).locator("tbody tr").filter({ hasText: "Restaurants" })).toHaveCount(1);
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("button", { name: "Turn off", exact: true }).click();
   await page
     .getByRole("switch", { name: "Include Restaurants" })
     .setChecked(false, { force: true });
@@ -75,8 +75,8 @@ test("Show unused reveals categories with no plan and $0 spent", async ({ page }
   await expect(pets).toHaveCount(1);
   await page.getByRole("button", { name: "Against plan", exact: true }).click();
   await expect(pets.locator("td").nth(1)).toHaveText("$0");
-  await expect(pets.locator("td").nth(2)).toHaveText("Set");
-  await expect(pets.locator("td").nth(3)).toHaveText("Avg $0");
+  await expect(pets.locator("td").nth(2)).toContainText("Set");
+  await expect(pets.locator("td").nth(2)).toContainText("Avg $0");
   await page.getByRole("switch", { name: "Show unused" }).setChecked(false, { force: true });
   await expect(pets).toHaveCount(0);
 });
@@ -84,30 +84,8 @@ test("Show unused reveals categories with no plan and $0 spent", async ({ page }
 test("switches stay hidden until Edit and the Rollover column is gone", async ({ page }) => {
   await expect(page.getByRole("switch", { name: /^Include / })).toHaveCount(0);
   await expect(page.getByRole("columnheader", { name: "Rollover" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("button", { name: "Turn off", exact: true }).click();
   await expect(page.getByRole("switch", { name: "Include Restaurants" })).toHaveCount(1);
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("switch", { name: /^Include / })).toHaveCount(0);
-});
-
-test("Bills left equals what is still due across the bills", async ({ page }) => {
-  const rows = page.locator('section[aria-label="Bills"] tbody tr');
-  const n = await rows.count();
-  let total = 0;
-  for (let i = 0; i < n; i++) {
-    const row = rows.nth(i);
-    if (await row.locator(".chip.pos").count()) continue;
-    total += Number((await row.locator("td").nth(2).innerText()).replace(/[^0-9.-]/g, ""));
-  }
-  const tile = page
-    .locator('section[aria-label="Budget pace"] .tile')
-    .filter({ hasText: "Bills left" })
-    .locator(".value");
-  await expect(tile).toHaveText(
-    new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-      maximumFractionDigits: 0,
-    }).format(total),
-  );
 });

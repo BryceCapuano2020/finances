@@ -1,4 +1,10 @@
-import { calendarMonth, type IsoDate, type IsoMonth, type Snapshot } from "@finances/core";
+import {
+  calendarMonth,
+  type IsoDate,
+  type IsoMonth,
+  type Snapshot,
+  unplannedFixedIds,
+} from "@finances/core";
 
 export interface ChecklistRow {
   id: string;
@@ -27,9 +33,15 @@ export const billRows = (
   }
   const paid = new Map<string, ChecklistRow>();
   const due: ChecklistRow[] = [];
+  const unplanned = unplannedFixedIds(snapshot, month);
   for (const day of calendarMonth(snapshot, month, today)) {
     for (const bill of day.bills) {
-      if (off.includes(bill.categoryId) || (bill.paid && day.date > today)) continue;
+      if (
+        off.includes(bill.categoryId) ||
+        unplanned.has(bill.categoryId) ||
+        (bill.paid && day.date > today)
+      )
+        continue;
       const category = categories.get(bill.categoryId);
       const base = {
         name: bill.name,

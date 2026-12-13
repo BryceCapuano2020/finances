@@ -299,6 +299,18 @@ describe("autoBudget", () => {
     ).toBe(4500);
   });
 
+  it("ignores a stale recurring stream for a fixed plan", () => {
+    const stale = ledger({
+      transactions: monthly("rent", HALF_YEAR, [150000, 150000, 150000, 150000, 150000, 150000]),
+      recurring: [
+        stream({ id: "old", categoryId: "rent", amountCents: -99000, lastDate: "2026-01-01" }),
+      ],
+    });
+    expect(autoBudget(stale, "2026-12").find((l) => l.categoryId === "rent")?.plannedCents).toBe(
+      150000,
+    );
+  });
+
   it("uses the latest recurring amount for fixed, else the median", () => {
     expect(planned("rent")).toBe(155000);
   });
