@@ -28,7 +28,7 @@ test("a hanging API times out and Retry loads again", async ({ page }) => {
     "GET /api/snapshot": (r) => (hang ? undefined : serve(r)),
   });
   await page.clock.fastForward(30_000);
-  await expect(page.getByRole("heading", { name: "Can't reach your data" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Can't load" })).toBeVisible();
   hang = false;
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.locator("main h1")).toBeVisible();
@@ -40,13 +40,13 @@ test("a failing saved-filters endpoint does not lock out the app", async ({ page
     "GET /api/plaid/items": respond(500, { error: "boom" }),
   });
   await expect(page.locator("main h1")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Can't reach your data" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Can't load" })).toHaveCount(0);
 });
 
 test("a 403 reloads once then reports expired access", async ({ page }) => {
   const loads = requestsTo(page, "GET", "/api/snapshot");
   await openLive(page, "/spending", { "GET /api/snapshot": respond(403, "Forbidden") });
-  await expect(page.getByRole("heading", { name: "Can't reach your data" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Can't load" })).toBeVisible();
   await page.getByText("Details").click();
   await expect(page.getByText("Access expired")).toBeVisible();
   expect(loads).toHaveLength(2);
@@ -57,7 +57,7 @@ test("an HTML login page reports expired access, not a parse error", async ({ pa
     "GET /api/snapshot": (r) =>
       r.fulfill({ status: 200, contentType: "text/html", body: "<html>Sign in</html>" }),
   });
-  await expect(page.getByRole("heading", { name: "Can't reach your data" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Can't load" })).toBeVisible();
   await page.getByText("Details").click();
   await expect(page.getByText("Access expired")).toBeVisible();
 });

@@ -25,7 +25,7 @@ test("Transactions sits under Spending in the sidebar", async ({ page }) => {
 test("Plan and Settings open their pages in the sidebar", async ({ page }) => {
   const nav = page.getByRole("navigation", { name: "Main" });
   await openDemo(page, "/plan");
-  for (const label of ["Budget", "Goals", "Cash flow"])
+  for (const label of ["Budget", "Goals"])
     await expect(nav.getByRole("link", { name: label })).toBeVisible();
   await openDemo(page, "/settings/rules");
   for (const label of ["Categories", "Rules", "Connections"])

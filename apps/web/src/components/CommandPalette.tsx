@@ -1,13 +1,19 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { useData } from "../data.tsx";
+import { useContext, useLayoutEffect, useRef, useState } from "react";
+import { DataContext } from "../data.tsx";
 import { paletteResults } from "../lib/palette.ts";
+import { useLayer } from "./useLayer.ts";
 
 export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
-  const { snapshot } = useData();
+  const snapshot = useContext(DataContext)?.snapshot;
   const [text, setText] = useState("");
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
-  const results = paletteResults(text, snapshot.transactions);
+  const dismiss = useLayer(onClose);
+  const results = paletteResults(text, {
+    transactions: snapshot?.transactions ?? [],
+    accounts: snapshot?.accounts ?? [],
+    categories: snapshot?.categories ?? [],
+  });
   const index = Math.min(active, Math.max(0, results.length - 1));
 
   useLayoutEffect(() => {
@@ -26,9 +32,9 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
         className="scrim"
         aria-label="Close search"
         tabIndex={-1}
-        onClick={onClose}
+        onClick={dismiss}
       />
-      <div className="palette" role="dialog" aria-label="Search">
+      <div className="palette" role="dialog" aria-label="Search" data-layer="palette">
         <input
           ref={input}
           className="palette-input"
@@ -40,8 +46,7 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
             setActive(0);
           }}
           onKeyDown={(e) => {
-            if (e.key === "Escape") onClose();
-            else if (e.key === "ArrowDown") {
+            if (e.key === "ArrowDown") {
               e.preventDefault();
               setActive(Math.min(results.length - 1, index + 1));
             } else if (e.key === "ArrowUp") {
@@ -56,10 +61,12 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
         <div className="palette-list">
           {results.map((r, i) => (
             <button
-              key={`${r.kind}-${r.href}`}
+              key={`${r.kind}-${r.href}-${r.hint}`}
               type="button"
               className={`menu-option ${i === index ? "on" : ""}`}
               aria-current={i === index}
+              ref={i === index ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
+              onMouseMove={() => setActive(i)}
               onClick={() => go(r.href)}
             >
               <span>{r.label}</span>

@@ -34,7 +34,7 @@ test.describe("navigation behavior", () => {
     await openDemo(page, "/spending");
     await page.evaluate(() => window.scrollTo(0, 600));
     await page.getByRole("link", { name: /^Plan/ }).click();
-    await expect(page).toHaveTitle("Plan | Finances");
+    await expect(page).toHaveTitle("Budget | Plan | Finances");
     await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe("H1");
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });

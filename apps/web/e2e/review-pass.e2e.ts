@@ -20,7 +20,7 @@ test("left and right move between items, up and down still work, the legend show
   await expect(page.locator(".rv-foot")).toContainText("→");
   await page.keyboard.press("?");
   await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toContainText(
-    "Left and right",
+    "Previous, next",
   );
 });
 

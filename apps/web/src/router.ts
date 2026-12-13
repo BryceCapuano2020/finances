@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { buildHash, parseHash, redirectFor } from "./lib/hashRoute.ts";
+import { buildHash, parseHash, redirectFor, redirectHash } from "./lib/hashRoute.ts";
 
 export interface Location {
   path: string;
@@ -11,7 +11,7 @@ const read = (): Location => {
   const here = parseHash(window.location.hash);
   const target = redirectFor(here.path);
   if (target) {
-    window.history.replaceState(null, "", buildHash(target, here.params));
+    window.history.replaceState(null, "", redirectHash(target, here.params));
     return parseHash(window.location.hash);
   }
   return here;
@@ -46,6 +46,27 @@ export const useLocation = (): Location => {
 export const useRoute = (): string => useLocation().path;
 
 const SAVED_KEY = "idx";
+const RESTORE_MS = 1500;
+
+let restoring = 0;
+let settling = false;
+let lastY = 0;
+
+const restoreScroll = (y: number): void => {
+  restoring += 1;
+  const token = restoring;
+  const deadline = performance.now() + RESTORE_MS;
+  settling = true;
+  lastY = y;
+  const step = () => {
+    if (token !== restoring) return;
+    window.scrollTo(0, y);
+    if (Math.abs(window.scrollY - y) > 1 && performance.now() < deadline)
+      requestAnimationFrame(step);
+    else settling = false;
+  };
+  step();
+};
 
 export const useRouteEffects = (title: string): void => {
   const positions = useRef(new Map<number, number>());
@@ -62,15 +83,22 @@ export const useRouteEffects = (title: string): void => {
       return counter.current;
     };
     current.current = stamp();
+    const onScroll = () => {
+      if (!settling) lastY = window.scrollY;
+    };
     const onChange = () => {
-      positions.current.set(current.current, window.scrollY);
+      positions.current.set(current.current, lastY);
       const state = window.history.state as Record<string, number> | null;
       const known = state && typeof state[SAVED_KEY] === "number";
       current.current = stamp();
-      window.scrollTo(0, known ? (positions.current.get(current.current) ?? 0) : 0);
+      restoreScroll(known ? (positions.current.get(current.current) ?? 0) : 0);
     };
     window.addEventListener("hashchange", onChange);
-    return () => window.removeEventListener("hashchange", onChange);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("hashchange", onChange);
+      window.removeEventListener("scroll", onScroll);
+    };
   }, []);
 
   const first = useRef(true);

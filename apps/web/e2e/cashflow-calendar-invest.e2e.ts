@@ -43,12 +43,11 @@ for (const size of [
       await openDemo(page, "/plan/cash-flow");
       const expenses = page.locator(".tile").filter({ hasText: "Spent" }).locator(".value");
       const december = await expenses.innerText();
-      await expect(page.locator("main h1")).toContainText("December");
       await page.goto("/?demo#/plan/cash-flow?p=month:2030-11-01");
-      await expect(page.locator("main h1")).toContainText("November");
       await expect(expenses).not.toHaveText(december);
+      await expect(page).toHaveURL(/#\/spending\?view=cashflow&p=month:2030-11-01/);
       await page.goto("/?demo#/plan/cash-flow?p=year:2030-01-01");
-      await expect(page.locator("main h1")).toContainText("2030");
+      await expect(page).toHaveURL(/p=year:2030-01-01/);
     });
 
     test("a net credit stays inside its category and never reads as income", async ({ page }) => {

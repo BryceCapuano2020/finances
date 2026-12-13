@@ -16,8 +16,14 @@ export const SIDEBAR_ROOMS = rooms(["spending", "review", "plan", "wealth"]);
 export const TAB_ROOMS = rooms(["spending", "plan", "wealth", "review"]);
 
 export const roomIcon = (room: Room): LucideIcon => ICONS[room.id];
-export const useRoomHref = (): ((room: Room) => string) => {
+
+export const usePageHref = (): ((room: Room, path: string) => string) => {
   const period = useLocation().params.get("p");
-  return (room) =>
-    buildHash(room.pages[0]?.path ?? "/", new URLSearchParams(period ? { p: period } : {}));
+  return (room, path) =>
+    buildHash(path, new URLSearchParams(period && room.id !== "settings" ? { p: period } : {}));
+};
+
+export const useRoomHref = (): ((room: Room) => string) => {
+  const pageHref = usePageHref();
+  return (room) => pageHref(room, room.pages[0]?.path ?? "/");
 };

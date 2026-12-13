@@ -1,34 +1,99 @@
-const ROWS: [string, string][] = [
-  ["Ctrl K", "Search everything"],
-  ["/", "Focus search"],
-  ["g then d, a, t, c, b, o, r, k, n", "Go to a page"],
-  ["j and k", "Move through transactions"],
-  ["r", "Mark reviewed"],
-  ["c", "Pick a category"],
-  ["Left and right", "Previous or next in Review"],
-  ["z", "Undo"],
-  ["?", "This list"],
-];
+import { useEffect, useRef } from "react";
+import { CHORDS } from "../lib/palette.ts";
+import { useLayer } from "./useLayer.ts";
 
-export const ShortcutSheet = ({ onClose }: { onClose: () => void }) => (
-  <>
-    <button
-      type="button"
-      className="scrim"
-      aria-label="Close shortcuts"
-      tabIndex={-1}
-      onClick={onClose}
-    />
-    <div className="palette shortcuts" role="dialog" aria-label="Keyboard shortcuts">
-      <h2>Shortcuts</h2>
-      <dl>
-        {ROWS.map(([keys, what]) => (
-          <div className="row-between line" key={keys}>
-            <dt>{what}</dt>
-            <dd className="muted">{keys}</dd>
-          </div>
+type Row = [keys: string[], label: string];
+
+interface Group {
+  title: string;
+  rows: Row[];
+}
+
+const ANYWHERE: Group = {
+  title: "Anywhere",
+  rows: [
+    [["⌘K"], "Search"],
+    [["Z"], "Undo"],
+    [["Esc"], "Close"],
+    [["?"], "This list"],
+  ],
+};
+
+const GO_TO: Group = {
+  title: "Go to",
+  rows: CHORDS.map((c): Row => [["G", c.key.toUpperCase()], c.label]),
+};
+
+const PAGE_GROUPS: Record<string, Group> = {
+  "/spending/transactions": {
+    title: "Transactions",
+    rows: [
+      [["J", "K"], "Next, previous"],
+      [["Enter"], "Open"],
+      [["R"], "Mark reviewed"],
+      [["C"], "Category"],
+      [["/"], "Filter"],
+    ],
+  },
+  "/review": {
+    title: "Review",
+    rows: [
+      [["E"], "Confirm"],
+      [["X"], "Exclude"],
+      [["R"], "Save rule"],
+      [["/"], "Category"],
+      [["1", "2", "3"], "Pick a suggestion"],
+      [["←", "→"], "Previous, next"],
+      [["⌘Z"], "Undo"],
+    ],
+  },
+};
+
+const shortcutGroups = (route: string): Group[] => {
+  const page = PAGE_GROUPS[route];
+  return page ? [page, ANYWHERE, GO_TO] : [ANYWHERE, GO_TO];
+};
+
+export const ShortcutSheet = ({ route, onClose }: { route: string; onClose: () => void }) => {
+  const dialog = useRef<HTMLDivElement>(null);
+  const dismiss = useLayer(onClose);
+  useEffect(() => dialog.current?.focus(), []);
+  return (
+    <>
+      <button
+        type="button"
+        className="scrim"
+        aria-label="Close shortcuts"
+        tabIndex={-1}
+        onClick={dismiss}
+      />
+      <div
+        ref={dialog}
+        className="palette shortcuts"
+        role="dialog"
+        aria-label="Keyboard shortcuts"
+        data-layer="help"
+        tabIndex={-1}
+      >
+        <h2>Shortcuts</h2>
+        {shortcutGroups(route).map((group) => (
+          <section key={group.title}>
+            <h3>{group.title}</h3>
+            <dl>
+              {group.rows.map(([keys, what]) => (
+                <div className="row-between line" key={what}>
+                  <dt>{what}</dt>
+                  <dd>
+                    {keys.map((k) => (
+                      <kbd key={k}>{k}</kbd>
+                    ))}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
         ))}
-      </dl>
-    </div>
-  </>
-);
+      </div>
+    </>
+  );
+};

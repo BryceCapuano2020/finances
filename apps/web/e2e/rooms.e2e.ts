@@ -10,7 +10,7 @@ const REDIRECTS: [string, string][] = [
   ["/budget", "#/plan"],
   ["/recurring", "#/plan"],
   ["/goals", "#/plan/goals"],
-  ["/cash-flow", "#/plan/cash-flow"],
+  ["/cash-flow", "#/spending?view=cashflow"],
   ["/accounts", "#/wealth"],
   ["/categories", "#/settings/categories"],
   ["/rules", "#/settings/rules"],
@@ -22,7 +22,9 @@ test.describe("old paths redirect and keep their query", () => {
     test(`${old} goes to ${target}`, async ({ page }) => {
       await page.goto(`/?demo#${old}?q=cafe&p=month:2030-10-01`);
       await page.locator("main h1").first().waitFor();
-      expect(await hash(page)).toBe(`${target}?q=cafe&p=month:2030-10-01`);
+      expect(await hash(page)).toBe(
+        `${target}${target.includes("?") ? "&" : "?"}q=cafe&p=month:2030-10-01`,
+      );
     });
   }
   test("a bare old path redirects without a query", async ({ page }) => {
@@ -46,7 +48,6 @@ const ROOM_PAGES: { room: string; pages: [string, string][] }[] = [
     pages: [
       ["Budget", "#/plan"],
       ["Goals", "#/plan/goals"],
-      ["Cash flow", "#/plan/cash-flow"],
     ],
   },
   { room: "Wealth", pages: [["Wealth", "#/wealth"]] },
@@ -101,7 +102,7 @@ test.describe("sidebar at 1440px", () => {
       .getByRole("navigation", { name: "Main" })
       .getByRole("link", { name: /^Settings/ })
       .click();
-    await expect.poll(() => hash(page)).toBe("#/settings/rules");
+    await expect.poll(() => hash(page)).toBe("#/settings/categories");
     await walkSubPages(page, SETTINGS_PAGES, desktopNav(page).locator(".nav-pages"));
   });
 
@@ -153,7 +154,7 @@ test.describe("tab bar at 375px", () => {
 
 test("page titles follow the room", async ({ page }) => {
   await openDemo(page, "/plan");
-  await expect(page).toHaveTitle("Plan | Finances");
+  await expect(page).toHaveTitle("Budget | Plan | Finances");
   await openDemo(page, "/plan/goals");
   await expect(page).toHaveTitle("Goals | Plan | Finances");
   await openDemo(page, "/settings/rules");
