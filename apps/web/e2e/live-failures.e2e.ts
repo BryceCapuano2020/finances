@@ -70,7 +70,7 @@ test("double-clicking Save on a new goal posts once and never patches a local id
   await openLive(page, "/plan/goals", { "POST /api/goals": respond(200, { id: "g1" }) });
   await page.getByRole("button", { name: "Add goal" }).click();
   await page.getByLabel("Name").fill("Trip");
-  await page.getByLabel("Target").fill("1000");
+  await page.getByLabel("Target", { exact: true }).fill("1000");
   await page.getByRole("button", { name: "Save" }).dblclick();
   await expect.poll(() => posts.length).toBe(1);
   expect(patches).toHaveLength(0);
