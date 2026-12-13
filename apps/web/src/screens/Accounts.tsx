@@ -1,18 +1,18 @@
 import type { AccountType } from "@finances/core";
-import { formatDollars, groupAccounts } from "@finances/core";
+import { formatCents, groupAccounts } from "@finances/core";
 import { Eye, EyeOff } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { patchJson } from "../api.ts";
 import { Button } from "../components/Button.tsx";
 import { ErrorText } from "../components/ErrorText.tsx";
 import { NetWorthChart } from "../components/NetWorthChart.tsx";
+import { useToast } from "../components/Toast.tsx";
 import { Card, PageHead, Scroll } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { type AccountPatch, patchAccount } from "../lib/accountEdits.ts";
 import { netWorth } from "../lib/networth.ts";
 import { type AccountActions, AccountRow } from "./accounts/AccountRow.tsx";
-import { usePlaidConnect } from "./connections/PlaidItems.tsx";
 import { InvestmentSection } from "./investments/InvestmentSection.tsx";
 
 const HISTORY_PREFIX = "monarch:history-";
@@ -26,12 +26,28 @@ const TYPES: { type: AccountType; label: string }[] = [
 ];
 
 export const Accounts = () => {
-  const { allAccounts, plaidItems, demo, editSnapshot } = useData();
-  const { connect } = usePlaidConnect();
+  const { allAccounts, editSnapshot, today } = useData();
+  const toast = useToast();
   const [error, run] = useAction();
   const [showHidden, setShowHidden] = useState(false);
+  const refocus = useRef<string | null>(null);
   const real = allAccounts.filter((a) => !a.id.startsWith(HISTORY_PREFIX));
   const hiddenCount = real.filter((a) => a.hidden).length;
+
+  useEffect(() => {
+    if (hiddenCount === 0) setShowHidden(false);
+  }, [hiddenCount]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per accounts change to settle focus
+  useEffect(() => {
+    const label = refocus.current;
+    if (label === null) return;
+    refocus.current = null;
+    const next = document.querySelector<HTMLElement>(
+      `section[aria-label="${label}"] button[aria-label^="Hide "]`,
+    );
+    (next ?? document.querySelector<HTMLElement>("main h1"))?.focus();
+  }, [allAccounts]);
 
   const save = (id: string, patch: AccountPatch) =>
     run(() =>
@@ -43,12 +59,15 @@ export const Accounts = () => {
 
   const actions: AccountActions = {
     rename: (id, userName) => save(id, { userName }),
-    setHidden: (id, hidden) => save(id, { hidden }),
-    live: !demo,
-    reconnect: (a) => {
-      const item = plaidItems.find((i) => i.error && i.institutionName === a.institution);
-      return item ? () => connect("banking", item.itemId) : null;
+    setHidden: (id, hidden, name) => {
+      if (hidden) {
+        refocus.current =
+          TYPES.find((t) => t.type === real.find((a) => a.id === id)?.type)?.label ?? "";
+        toast.show(`${name} hidden`, { label: "Undo", run: () => save(id, { hidden: false }) });
+      }
+      save(id, { hidden });
     },
+    today,
   };
 
   return (
@@ -57,6 +76,7 @@ export const Accounts = () => {
         {hiddenCount > 0 ? (
           <Button
             variant="ghost"
+            className="page-toggle"
             aria-pressed={showHidden}
             onClick={() => setShowHidden((v) => !v)}
           >
@@ -65,7 +85,7 @@ export const Accounts = () => {
             ) : (
               <Eye size={14} strokeWidth={1.75} aria-hidden="true" />
             )}
-            {showHidden ? "Hide hidden" : "Show hidden"}
+            Hidden
             <span className="num">{hiddenCount}</span>
           </Button>
         ) : null}
@@ -80,12 +100,7 @@ export const Accounts = () => {
         const list = showHidden ? [...counted, ...ofType.filter((a) => a.hidden)] : counted;
         if (list.length === 0) return null;
         return (
-          <Card
-            key={type}
-            title={label}
-            aside={<span className="num muted small">{formatDollars(netWorth(counted))}</span>}
-            flush
-          >
+          <Card key={type} title={label} flush>
             <Scroll>
               <table className="t accounts-grid">
                 <colgroup>
@@ -113,6 +128,15 @@ export const Accounts = () => {
                     <AccountRow key={a.id} account={a} actions={actions} />
                   ))}
                 </tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row">Total</th>
+                    <td />
+                    <td />
+                    <td className="num r balance">{formatCents(netWorth(counted))}</td>
+                    <td />
+                  </tr>
+                </tfoot>
               </table>
             </Scroll>
           </Card>

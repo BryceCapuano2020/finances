@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountDisplayName } from "./name.ts";
+import { accountDisplayName, accountRowName } from "./name.ts";
 
 const base = {
   name: "Plaid Checking",
@@ -138,5 +138,19 @@ describe("accountDisplayName", () => {
       const { mask: _mask, ...rest } = shape as typeof shape & { mask?: string };
       expect(accountDisplayName({ ...rest, name: once })).toBe(once);
     }
+  });
+});
+
+describe("accountRowName", () => {
+  it("names a banking account by product so the institution is not repeated", () => {
+    expect(accountRowName({ ...base, name: "Checking", mask: "1001" })).toBe("Checking 1001");
+    expect(accountRowName({ ...base, name: "Card 1", type: "credit", mask: "2001" })).toBe(
+      "Card 1 2001",
+    );
+  });
+
+  it("falls back to the display name without a product or mask", () => {
+    expect(accountRowName({ ...base, name: "Checking" })).toBe("Checking");
+    expect(accountRowName({ ...base, name: "x", userName: "Joint", mask: "1001" })).toBe("Joint");
   });
 });

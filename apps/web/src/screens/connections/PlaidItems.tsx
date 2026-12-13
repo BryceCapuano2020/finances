@@ -14,7 +14,7 @@ import { syncAge } from "../../lib/syncPill.ts";
 const UNDO_MS = 5200;
 const DEMO_HINT = "Not in demo";
 
-export const usePlaidConnect = () => {
+const usePlaidConnect = () => {
   const { refresh } = useData();
   const [error, run] = useAction();
   const [busy, setBusy] = useState(false);

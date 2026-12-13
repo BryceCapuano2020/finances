@@ -58,25 +58,31 @@ test.describe("investments", () => {
     expect(gap).toBeLessThanOrEqual(2);
   });
 
-  test("Accounts offers 1Y, 3Y and ALL and each changes the domain", async ({ page }) => {
+  test("Accounts offers 1Y, 3Y and ALL, and ALL starts where Net worth ALL starts", async ({
+    page,
+  }) => {
     await openDemo(page, "/wealth");
     const s = section(page);
     const froms: string[] = [];
-    for (const name of ["1Y", "3Y", "ALL"]) {
+    for (const name of ["1Y", "3Y"]) {
       await s.getByRole("button", { name, exact: true }).click();
       await expect
         .poll(async () => (await s.locator("svg").getAttribute("data-from")) ?? "")
         .not.toBe(froms.at(-1) ?? "");
       froms.push((await s.locator("svg").getAttribute("data-from")) ?? "");
     }
-    expect(new Set(froms).size).toBe(3);
+    await s.getByRole("button", { name: "ALL", exact: true }).click();
+    await page.getByRole("button", { name: "ALL", exact: true }).first().click();
+    const start = (await page.locator(".networth svg").getAttribute("data-from")) ?? "";
+    await expect(s.locator("svg")).toHaveAttribute("data-from", start);
   });
 
   test("drops the benchmark line when there are no prices yet", async ({ page }) => {
     await page.goto("/?demo&investments=no-prices#/wealth");
     const s = section(page);
     await expect(s.locator(".hchart-reference")).toHaveCount(0);
-    await expect(s).toContainText("SPY return", { ignoreCase: true });
+    await expect(s).not.toContainText("SPY return", { ignoreCase: true });
+    await expect(s).toContainText("Return", { ignoreCase: true });
   });
 });
 
