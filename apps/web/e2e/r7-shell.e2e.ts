@@ -263,7 +263,7 @@ test.describe("sidebar", () => {
       nav(page)
         .getByRole("link", { name: /^Connections/ })
         .locator(".badge"),
-    ).toHaveAttribute("title", "1 to reconnect");
+    ).toHaveAttribute("title", "2 need attention");
   });
 
   test("the active Settings row is as wide as the other rooms", async ({ page }) => {
@@ -344,7 +344,7 @@ test.describe("a broken screen", () => {
 });
 
 test.describe("toasts", () => {
-  test("a toast clears on navigation and keeps Undo at the right edge", async ({ page }) => {
+  test("a toast keeps Undo at the right edge and stays across navigation", async ({ page }) => {
     await openDemo(page, "/spending/transactions");
     await page.getByLabel("Search").fill("Metro");
     await page.locator(".tx-main").first().click();
@@ -361,6 +361,6 @@ test.describe("toasts", () => {
     await page.evaluate(() => {
       window.location.hash = "#/plan";
     });
-    await expect(toast).toHaveCount(0);
+    await expect(toast).toHaveCount(1);
   });
 });

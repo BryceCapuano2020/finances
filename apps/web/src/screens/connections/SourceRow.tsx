@@ -3,23 +3,22 @@ import { useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { fedLabel } from "../../lib/plaid.ts";
 import { syncAge } from "../../lib/syncPill.ts";
+import { sourceStatus } from "../../lib/syncStatus.ts";
 import { ConnRow } from "./ConnRow.tsx";
 
-type Status = { label: string; tone: string };
-
-const statusOf = (
+const ageOf = (
+  name: string,
   sync: SyncResult | null | undefined,
-  total: number,
-  closedOnly: boolean,
-): Status => {
-  if (!sync) return { label: total === 0 ? "None" : "Imported", tone: "muted" };
-  if (!sync.ok) return { label: "Failed", tone: "neg" };
-  if (total === 0) return { label: "No accounts", tone: "muted" };
-  if (closedOnly) return { label: "All closed", tone: "muted" };
-  return { label: "Healthy", tone: "pos" };
+  imported: string | null,
+  nowMs: number,
+): string => {
+  if (name === "monarch") return imported ?? "";
+  if (sync) return syncAge(sync.finishedAt, nowMs);
+  return imported ? `Imported ${imported}` : "";
 };
 
 export const SourceRow = ({
+  name,
   label,
   sync,
   accounts,
@@ -28,6 +27,7 @@ export const SourceRow = ({
   connect,
   demo,
 }: {
+  name: string;
   label: string;
   sync: SyncResult | null | undefined;
   accounts: { name: string; closedOn?: string | undefined }[];
@@ -57,8 +57,8 @@ export const SourceRow = ({
     <ConnRow
       name={label}
       fed={fed}
-      status={statusOf(sync, accounts.length, closedOnly)}
-      age={sync ? syncAge(sync.finishedAt, nowMs) : imported ? `Imported ${imported}` : ""}
+      status={sourceStatus(name, sync, accounts.length, closedOnly)}
+      age={ageOf(name, sync, imported, nowMs)}
       actions={
         <>
           {sync?.error ? (

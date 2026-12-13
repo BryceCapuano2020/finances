@@ -5,9 +5,9 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
-import { useRoute } from "../router.ts";
 
 interface ToastAction {
   label: string;
@@ -24,7 +24,7 @@ interface ToastApi {
   show: (message: string, action?: ToastAction) => void;
 }
 
-const TOAST_MS = 5000;
+const TOAST_MS = 10_000;
 
 const Context = createContext<ToastApi>({ show: () => {} });
 
@@ -36,28 +36,45 @@ const isTyping = (target: EventTarget | null): boolean =>
 let counter = 0;
 
 export const ToastProvider = ({ children }: { children: ReactNode }) => {
-  const route = useRoute();
   const [toast, setToast] = useState<ToastState | null>(null);
-  const [seen, setSeen] = useState(route);
-  if (seen !== route) {
-    setSeen(route);
-    setToast(null);
-  }
+  const [held, setHeld] = useState(false);
 
   const dismiss = useCallback(
     (id: number) => setToast((current) => (current?.id === id ? null : current)),
     [],
   );
 
-  const show = useCallback(
-    (message: string, action?: ToastAction) => {
-      counter += 1;
-      const next = { id: counter, message, ...(action && { action }) };
-      setToast(next);
-      setTimeout(() => dismiss(next.id), TOAST_MS);
-    },
-    [dismiss],
-  );
+  const show = useCallback((message: string, action?: ToastAction) => {
+    counter += 1;
+    const next = { id: counter, message, ...(action && { action }) };
+    setToast(next);
+    setHeld(false);
+  }, []);
+
+  const card = useRef<HTMLDivElement>(null);
+  const toastId = toast?.id;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rebinds when a new toast card mounts
+  useEffect(() => {
+    const el = card.current;
+    if (!el) return;
+    const hold = () => setHeld(true);
+    const release = () => setHeld(false);
+    const events = [
+      ["mouseenter", hold],
+      ["mouseleave", release],
+      ["focusin", hold],
+      ["focusout", release],
+    ] as const;
+    for (const [name, fn] of events) el.addEventListener(name, fn);
+    return () => {
+      for (const [name, fn] of events) el.removeEventListener(name, fn);
+    };
+  }, [toastId]);
+  useEffect(() => {
+    if (toastId === undefined || held) return;
+    const timer = setTimeout(() => dismiss(toastId), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [toastId, held, dismiss]);
 
   const undo = (current: ToastState) => {
     current.action?.run();
@@ -80,7 +97,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
       {children}
       <div className="toast-region" role="status" aria-live="polite">
         {toast ? (
-          <div className="toast" key={toast.id}>
+          <div className="toast" key={toast.id} ref={card}>
             <span>{toast.message}</span>
             {toast.action ? (
               <button type="button" className="toast-action" onClick={() => undo(toast)}>

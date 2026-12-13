@@ -10,6 +10,7 @@ import { longDay, monthLabel } from "../lib/dates.ts";
 import { signed } from "../lib/format.ts";
 import { groupByDay } from "../lib/groupByDay.ts";
 import { paramsToQuery, queryToParams } from "../lib/hashRoute.ts";
+import { displayName } from "../lib/merchant.ts";
 import { chargesBefore, paybackFor, paybackNet, transferIds } from "../lib/paybacks.ts";
 import { needsReviewCount } from "../lib/reviewCount.ts";
 import { filterTransactions, neighborId } from "../lib/transactionFilters.ts";
@@ -31,7 +32,7 @@ const DaySpend = ({ cents }: { cents: number }) =>
   );
 
 export const Transactions = () => {
-  const { snapshot, savedFilters, today } = useData();
+  const { snapshot, savedFilters, today, allAccounts } = useData();
   const toast = useToast();
   const { categories, accounts } = snapshot;
   const tags = snapshot.tags ?? [];
@@ -127,7 +128,13 @@ export const Transactions = () => {
         setPickerId(null);
         document.querySelector(`[data-tx-id="${next}"]`)?.scrollIntoView({ block: "nearest" });
       } else if (e.key === "r" && id) {
+        const row = byId.get(id);
         toggleReviewed(id, true);
+        if (row && !row.reviewed)
+          toast.show(`Reviewed ${displayName(row, allAccounts)}`, {
+            label: "Undo",
+            run: () => void toggleReviewed(id, false),
+          });
       } else if (e.key === "c" && cursorId) {
         e.preventDefault();
         setPickerId(cursorId);

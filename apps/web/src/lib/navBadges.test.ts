@@ -33,7 +33,7 @@ describe("navBadges", () => {
   it("counts connections that need a reconnect and labels each badge", () => {
     expect(navBadges(snap([]), 1)).toEqual({ "/settings/connections": 1 });
     expect(badgeLabel("/settings/rules", 2)).toBe("2 flagged");
-    expect(badgeLabel("/settings/connections", 1)).toBe("1 to reconnect");
+    expect(badgeLabel("/settings/connections", 1)).toBe("1 need attention");
   });
 
   it("does not count unused rules and shows nothing at zero", () => {

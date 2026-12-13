@@ -154,7 +154,7 @@ test.describe("bad params never blank the app", () => {
 });
 
 test.describe("error boundary", () => {
-  test("shows a small frame with a reload link and recovers when the hash changes", async ({
+  test("shows a small frame with Retry only in demo and recovers when the hash changes", async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -167,7 +167,8 @@ test.describe("error boundary", () => {
     await page.goto("/?demo#/spending?x=crash");
     const frame = page.locator(".error-frame");
     await expect(frame).toBeVisible();
-    await expect(frame.getByRole("link", { name: "Reload" })).toBeVisible();
+    await expect(frame.getByRole("button", { name: "Retry" })).toBeVisible();
+    await expect(frame.getByRole("link", { name: "Reload" })).toHaveCount(0);
     await goTo(page, "/spending");
     await expect(frame).toHaveCount(0);
     await expect(heading(page)).toHaveText("December");

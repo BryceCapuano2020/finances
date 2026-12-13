@@ -44,7 +44,6 @@ const PAGE_GROUPS: Record<string, Group> = {
       [["/"], "Category"],
       [["1", "2", "3"], "Pick a suggestion"],
       [["←", "→"], "Previous, next"],
-      [["⌘Z"], "Undo"],
     ],
   },
 };

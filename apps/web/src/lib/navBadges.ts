@@ -2,7 +2,7 @@ import { analyzeRules, type Snapshot } from "@finances/core";
 
 const LABELS: Record<string, string> = {
   "/settings/rules": "flagged",
-  "/settings/connections": "to reconnect",
+  "/settings/connections": "need attention",
 };
 
 export const badgeLabel = (path: string, count: number): string =>

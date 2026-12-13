@@ -21,10 +21,13 @@ export const Connections = () => {
           const sync = syncs[s.name];
           const accounts = snapshot.accounts.filter((a) => a.source === s.name);
           if (!sync && accounts.length === 0 && !("connect" in s)) return null;
-          const date = lastImportDate(snapshot, s.name);
+          const date =
+            lastImportDate(snapshot, s.name) ??
+            (s.name === "monarch" ? (sync?.finishedAt.slice(0, 10) ?? null) : null);
           return (
             <SourceRow
               key={s.name}
+              name={s.name}
               label={s.label}
               sync={sync}
               accounts={accounts}

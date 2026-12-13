@@ -69,10 +69,13 @@ describe("latestSyncFailed", () => {
   it("is false when a later sync succeeded", () => {
     expect(
       latestSyncFailed({
-        monarch: failed("monarch", "2030-12-10T07:00:00Z"),
-        snaptrade: r("snaptrade", "2030-12-10T08:00:00Z"),
+        snaptrade: failed("snaptrade", "2030-12-10T07:00:00Z"),
+        plaid: r("plaid", "2030-12-10T08:00:00Z"),
       }),
     ).toBe(false);
+  });
+  it("ignores a failed Monarch import", () => {
+    expect(latestSyncFailed({ monarch: failed("monarch", "2030-12-10T09:00:00Z") })).toBe(false);
   });
   it("is false when nothing synced", () => {
     expect(latestSyncFailed({ monarch: null })).toBe(false);
