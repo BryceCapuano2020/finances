@@ -124,13 +124,18 @@ test("bills and flexible spending match the Spending screen", async ({ page }) =
   await expect(hero).toContainText("Flexible spent");
   const text = (await hero.innerText()).replace(/\s+/g, " ");
   const flexible = text.match(/Flexible spent\s*(-?\$[\d,]+)/)?.[1];
+  const projected = text.match(/Projected flexible\s*(\$[\d,]+)/)?.[1];
   const paid = text.match(/Bills paid\s*(\$[\d,]+) of (\$[\d,]+)/);
   expect(flexible).toBeTruthy();
   expect(paid).toBeTruthy();
+  expect(projected).toBeTruthy();
   await page.goto("/?demo#/plan");
   await page.locator("main h1").waitFor();
   await expect(page.locator('section[aria-label="Budget pace"] .tile').first()).toContainText(
     flexible ?? "",
+  );
+  await expect(page.locator('section[aria-label="Budget pace"]')).toContainText(
+    `Projected flexible ${projected}`,
   );
   await expect(group(page, "Flexible").locator(".card-head .aside")).toContainText(
     `${flexible} of avg`,

@@ -7,6 +7,7 @@ import {
   flexBudget,
   flexibleSpentCents,
   formatDollars,
+  projectedFlexibleCents,
   sinkingFunds,
   thirdPaycheck,
 } from "@finances/core";
@@ -23,6 +24,7 @@ import { EMPTY_SETTINGS, toggleOff } from "../lib/budgetView.ts";
 import { monthLabel, shortDate } from "../lib/dates.ts";
 import { needsMonthCopy } from "../lib/edits.ts";
 import { billRows } from "../lib/fixedChecklist.ts";
+import { projectedVisible } from "../lib/hero.ts";
 import { budgetMonth } from "../lib/periodView.ts";
 import {
   billSums,
@@ -48,7 +50,7 @@ const VIEWS: Record<string, PlanComparison> = {
 const VIEW_LABELS = Object.keys(VIEWS);
 
 export const Budget = () => {
-  const { snapshot, today } = useData();
+  const { snapshot, today, historyFrom } = useData();
   const editors = useBudgetEditors();
   const [error, run] = useAction();
   const [period] = usePeriod();
@@ -109,6 +111,11 @@ export const Budget = () => {
         totals={planTotals(flexibleRows)}
         flexLeftCents={flexBudget(snapshot, month).leftCents}
         flexSpentCents={flexibleSpentCents(snapshot, month)}
+        projectedCents={
+          projectedVisible(today)
+            ? projectedFlexibleCents(snapshot, month, today, "usual", historyFrom)
+            : null
+        }
         billsLeftCents={sums.leftCents}
         billsDue={dueCount(bills)}
         days={daysLeft(month, today)}

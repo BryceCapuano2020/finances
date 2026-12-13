@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { tx } from "../insights/testkit.ts";
 import { HALF_YEAR, ledger, monthly, spend } from "./fixtures.ts";
-import { categoryAverages, flexibleSpentCents } from "./index.ts";
+import { categoryAverages, flexibleSpentCents, projectedFlexibleCents } from "./index.ts";
 
 const history = monthly("dining", HALF_YEAR, [10000, 20000, 30000, 40000, 50000, 60000]);
 const snapshot = ledger({ asOf: "2026-12-13", transactions: history });
@@ -63,5 +63,29 @@ describe("flexibleSpentCents", () => {
       ],
     });
     expect(flexibleSpentCents(month, "2026-12")).toBe(6500);
+  });
+});
+
+describe("projectedFlexibleCents", () => {
+  const rows = [
+    ...history,
+    spend("rent-hist", "2026-11-02", 90000, "rent"),
+    spend("now", "2026-12-04", 5000),
+    spend("bill", "2026-12-02", 150000, "rent"),
+  ];
+  const month = ledger({ asOf: "2026-12-13", transactions: rows });
+
+  it("projects flexible spending only, leaving bills out", () => {
+    const withoutRent = ledger({
+      asOf: "2026-12-13",
+      transactions: [...history, spend("now", "2026-12-04", 5000)],
+    });
+    const projected = projectedFlexibleCents(month, "2026-12", "2026-12-08");
+    expect(projected).toBeGreaterThan(5000);
+    expect(projected).toBe(projectedFlexibleCents(withoutRent, "2026-12", "2026-12-08"));
+  });
+
+  it("is null outside the current month", () => {
+    expect(projectedFlexibleCents(month, "2026-11", "2026-12-13")).toBeNull();
   });
 });

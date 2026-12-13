@@ -10,6 +10,7 @@ export const PlanTiles = ({
   view,
   totals,
   flexSpentCents,
+  projectedCents,
   flexLeftCents,
   billsLeftCents,
   billsDue,
@@ -18,13 +19,13 @@ export const PlanTiles = ({
   view: PlanComparison;
   totals: PlanTotals;
   flexSpentCents: number;
+  projectedCents: number | null;
   flexLeftCents: number;
   billsLeftCents: number;
   billsDue: number;
   days: number;
 }) => {
   const drift = totals.spentCents - totals.avgToDateCents;
-  const projected = flexSpentCents + Math.max(0, totals.avgMonthCents - totals.avgToDateCents);
   const perDay = days > 0 && flexLeftCents > 0 ? Math.round(flexLeftCents / days) : null;
   return (
     <section aria-label="Budget pace">
@@ -54,7 +55,9 @@ export const PlanTiles = ({
           value={String(days)}
           sub={
             view === "avg"
-              ? `Projected flexible ${formatDollars(projected)}`
+              ? projectedCents === null
+                ? undefined
+                : `Projected flexible ${formatDollars(projectedCents)}`
               : perDay === null
                 ? undefined
                 : `${formatDollars(perDay)} a day to stay on plan`
