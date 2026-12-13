@@ -62,9 +62,9 @@ test.describe("editor saves as you go", () => {
     await openDemo(page, "/settings/categories");
     await page
       .locator("tr", { has: page.getByRole("rowheader", { name: "Restaurants", exact: true }) })
-      .getByRole("button", { name: "Edit" })
+      .getByRole("button", { name: "Restaurants", exact: true })
       .click();
-    await page.getByLabel("Disabled").check();
+    await page.getByText("Hide", { exact: true }).click();
     await page.getByRole("button", { name: "Save" }).click();
     await page.evaluate(() => {
       window.location.hash = "/spending/transactions?tx=t-dinner";
