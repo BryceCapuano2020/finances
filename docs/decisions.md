@@ -62,6 +62,7 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 | 2026-12-12 | Breakdown heading | The heading stays "Breakdown" (or "Spending breakdown"), with the month total on the right. |
 | 2026-12-12 | Negative weeks | Spent can go below zero when unmatched paybacks outweigh spending. |
 | 2026-12-12 | Paybacks | Never suggested automatically. Marked by hand with P in Review or by a rule. |
+| 2026-12-13 | Local CI | CI moves off GitHub Actions to local runs. `scripts/merge-pr.sh` runs the check and Playwright on the PR merged with main, posts a `local-ci` status and merges. A pre-push hook runs the fast checks. Workflows run only by hand. Deploys stay manual. |
 
 ## Effects on the research recommendations
 

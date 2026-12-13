@@ -7,8 +7,9 @@
 - `packages/core` stays pure: no Cloudflare, fetch or DOM. Apps depend on core, never the reverse.
 - Money is integer cents.
 - Production deploys need the owner's yes each time. Preview uploads on pull requests are fine.
-- Branch protection is unavailable on this plan. Merge only through `scripts/merge-pr.sh`.
+- CI runs locally. Merge only through `scripts/merge-pr.sh <n>`: it merges the PR with main in a clean worktree, runs the check and Playwright, posts a `local-ci` status, then squash-merges. One merge runs at a time. GitHub Actions workflows run only by hand.
+- A pre-push hook runs lint, types and unit tests. `npm install` wires it up.
 - Workstreams own disjoint paths. See `docs/ownership.md`.
 - Check everything with `npx -y -p node@24 -- npm run check`.
 - Shared helpers live in one place: dates and money formatting in `packages/core`, request parsing in `apps/api/src/parse.ts`, OAuth rows in `apps/api/src/db/oauth-store.ts`. Use them, don't copy them.
-- UI work is not done until you have used it in a browser (hover, click, type, resize) and the Playwright suite in `apps/web/e2e` covers the interaction. CI runs it on every PR.
+- UI work is not done until you have used it in a browser (hover, click, type, resize) and the Playwright suite in `apps/web/e2e` covers the interaction. `scripts/merge-pr.sh` runs it before every merge.
