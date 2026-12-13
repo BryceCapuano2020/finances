@@ -1,6 +1,7 @@
 import { formatDollars, isIsoMonth, type TransactionQuery } from "@finances/core";
 import { useEffect, useMemo, useState } from "react";
 import { ErrorText } from "../components/ErrorText.tsx";
+import { useToast } from "../components/Toast.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useEditors } from "../hooks/useEditors.ts";
@@ -31,6 +32,7 @@ const DaySpend = ({ cents }: { cents: number }) =>
 
 export const Transactions = () => {
   const { snapshot, savedFilters, today } = useData();
+  const toast = useToast();
   const { categories, accounts } = snapshot;
   const tags = snapshot.tags ?? [];
   const links = snapshot.paybackLinks ?? [];
@@ -54,7 +56,7 @@ export const Transactions = () => {
     const p = new URLSearchParams(params);
     if (id) p.set("tx", id);
     else p.delete("tx");
-    setParams(p, id ? "push" : "replace");
+    setParams(p, id && !openId ? "push" : "replace");
   };
   const { transactions, done, loading, error, loadMore, patch, setTags } = useTransactions(
     query,
@@ -93,6 +95,20 @@ export const Transactions = () => {
     return attempt(patch(id, { categoryId, reviewed: true }));
   };
 
+  const openedId = opened?.id;
+  useEffect(() => {
+    if (!openedId) return;
+    setCursorId(openedId);
+    document.querySelector(`[data-tx-id="${openedId}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [openedId]);
+
+  useEffect(() => {
+    if (openId && !openedId && done && !loading) {
+      toast.show("Transaction not found");
+      setOpenId(null);
+    }
+  });
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -105,8 +121,9 @@ export const Transactions = () => {
       const ids = groups.flatMap((g) => g.items.map((t) => t.id));
       const id = openId ?? cursorId;
       if (e.key === "j" || e.key === "k") {
-        const next = neighborId(ids, cursorId, e.key === "j" ? 1 : -1);
+        const next = neighborId(ids, openId ?? cursorId, e.key === "j" ? 1 : -1);
         setCursorId(next);
+        if (openId && next) setOpenId(next);
         setPickerId(null);
         document.querySelector(`[data-tx-id="${next}"]`)?.scrollIntoView({ block: "nearest" });
       } else if (e.key === "r" && id) {

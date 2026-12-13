@@ -25,7 +25,7 @@ export const RuleOffer = ({
   const preview = { id: "preview", ...body };
   const matches = snapshot.transactions.filter((t) => ruleMatches(preview, t)).length;
   const exists = ruleExists(snapshot.rules, tx, categoryId);
-  if (exists) return <p className="muted small">A rule already does this.</p>;
+  if (exists) return null;
 
   const create = () =>
     run(async () => {
@@ -36,7 +36,7 @@ export const RuleOffer = ({
         (s) => saveRule(s, rule),
         async () => {},
       );
-      toast.show(`Rule saved. ${matches} updated.`, {
+      toast.show("Rule saved", {
         label: "Undo",
         run: () =>
           editSnapshot(
@@ -51,7 +51,7 @@ export const RuleOffer = ({
       <button type="button" className="btn ghost" onClick={create}>
         Always categorize <TxName tx={tx} /> as {categoryName}
       </button>
-      <span className="muted small num">Matches {matches} transactions</span>
+      <span className="muted small num">Matches {matches}</span>
       <ErrorText message={error} />
     </div>
   );

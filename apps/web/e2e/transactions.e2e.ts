@@ -44,11 +44,9 @@ test.describe("transactions", () => {
     const target = page.locator(`[data-tx-id="${id}"]`);
     await target.locator(".tx-main").click();
     await pick(page.locator(".drawer"), "Category", "Restaurants");
-    await page.getByRole("button", { name: "Save" }).click();
     await expect(target).toContainText("Restaurants");
     await target.locator(".tx-main").click();
     await pick(page.locator(".drawer"), "Category", "Uncategorized");
-    await page.getByRole("button", { name: "Save" }).click();
     await expect(target).toContainText("Uncategorized");
   });
 });

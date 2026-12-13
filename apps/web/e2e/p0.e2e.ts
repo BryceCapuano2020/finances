@@ -46,8 +46,8 @@ test("making a rule shows a toast with Undo", async ({ page }) => {
   await pick(page.locator(".drawer"), "Category", "Public transit");
   await page.getByRole("button", { name: /Always categorize Metro Transit/ }).click();
   const toast = page.getByRole("status");
-  await expect(toast).toContainText(/Rule saved\. \d+ updated\./);
-  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect(toast).toContainText("Rule saved");
+  await toast.getByRole("button", { name: "Undo" }).last().click();
   await goTo(page, "/settings/rules");
   await expect(page.getByText("Merchant is Metro Transit")).toHaveCount(0);
 });

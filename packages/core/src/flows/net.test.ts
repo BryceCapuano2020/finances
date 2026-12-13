@@ -73,6 +73,18 @@ describe("netTransactions", () => {
     expect(result.map((t) => [t.id, t.amountCents])).toEqual([["c", -5000]]);
   });
 
+  it("never lets a payback push a charge above zero", () => {
+    const transactions = [
+      tx({ id: "c", accountId: "chk", amountCents: -614, categoryId: "food" }),
+      tx({ id: "p", accountId: "venmo", amountCents: 3000 }),
+    ];
+    const paybackLinks = [{ id: "l", chargeId: "c", paybackId: "p", confirmed: true }];
+    const result = netTransactions(
+      withSnapshot({ accounts, categories, transactions, paybackLinks }),
+    );
+    expect(result.map((t) => [t.id, t.amountCents])).toEqual([["c", 0]]);
+  });
+
   it("ignores unconfirmed paybacks", () => {
     const transactions = [
       tx({ id: "c", accountId: "chk", amountCents: -10000, categoryId: "food" }),
