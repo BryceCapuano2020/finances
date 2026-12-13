@@ -183,6 +183,8 @@ for (const size of [
       await expect(panel).toBeVisible();
       await expect(panel.getByText("Transactions", { exact: true })).toBeVisible();
       await expect(panel.getByTestId("tx-count")).toHaveText("2");
+      await expect(panel.locator(".flow-tx small").first()).toHaveText("Dec 8");
+      await expect(panel).not.toContainText(/\d{4}-\d{2}-\d{2}/);
       const merchants = () =>
         panel
           .locator(".flow-tx li .grow")

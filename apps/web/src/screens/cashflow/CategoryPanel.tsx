@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { TransactionLink } from "../../components/TransactionLink.tsx";
+import { shortDate } from "../../lib/dates.ts";
 import { signed } from "../../lib/format.ts";
 import { activitySorts, SORT_LABELS } from "../../lib/sankeyView.ts";
 
@@ -101,7 +102,7 @@ export const CategoryPanel = ({
             <TransactionLink id={t.id}>
               <span className="grow">
                 {t.merchant}
-                <small>{t.date}</small>
+                <small>{shortDate(t.date)}</small>
               </span>
               <span className={`num ${t.amountCents > 0 ? "pos" : ""}`}>
                 {signed(t.amountCents, (c) => formatDollars(c))}
