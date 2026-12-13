@@ -132,7 +132,9 @@ export const paletteResults = (query: string, data: PaletteData): PaletteItem[] 
       (a): PaletteItem => ({ kind: "account", label: a.name, hint: "Account", href: "#/wealth" }),
     );
   const merchants = [
-    ...new Set(titled.filter((x) => !x.row.venmo).map((x) => merchantKey(x.t.merchant))),
+    ...new Map(
+      titled.filter((x) => !x.row.venmo).map((x) => [x.row.title.toLowerCase(), x.row.title]),
+    ).values(),
   ]
     .filter(has)
     .map(

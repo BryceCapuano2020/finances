@@ -168,6 +168,11 @@ describe("billsLeftCents", () => {
     expect(billsLeftCents(plan(150000, 170000), "2026-12", "2026-12-10")).toBe(0);
   });
 
+  it("shows the bills due when the month has no plan yet", () => {
+    const snapshot = ledger({ transactions: [], recurring: [rentStream] });
+    expect(billsLeftCents(snapshot, "2027-01", "2026-12-10")).toBe(150000);
+  });
+
   it("ignores flexible categories and unpaid recurring streams", () => {
     const snapshot = ledger({
       transactions: [],

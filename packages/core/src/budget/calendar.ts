@@ -138,8 +138,11 @@ const upcomingCents = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): num
     .flat()
     .reduce((total, bill) => total + bill.amountCents, 0);
 
-export const billsLeftCents = (snapshot: Snapshot, month: IsoMonth, _today: IsoDate): number => {
+export const billsLeftCents = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): number => {
   const fixed = fixedIds(snapshot);
+  const planned = budgetFor(snapshot, month).filter((l) => fixed.has(l.categoryId));
+  if (planned.length === 0 && month > today.slice(0, 7))
+    return upcomingCents(snapshot, month, today);
   const spent = new Map<string, number>();
   for (const t of countedSpending(snapshot, month, true))
     spent.set(t.categoryId ?? "", (spent.get(t.categoryId ?? "") ?? 0) - t.amountCents);

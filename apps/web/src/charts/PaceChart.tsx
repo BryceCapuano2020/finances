@@ -122,6 +122,7 @@ export const PaceChart = ({
   const key = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Escape") return onHover(null);
     if (!steppable) return;
+    if (e.key === " ") return e.preventDefault();
     const next = keyStep(e.key, hover ?? Math.max(last, first), length - 1, first);
     if (next === null) return;
     e.preventDefault();

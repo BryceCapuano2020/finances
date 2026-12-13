@@ -1,6 +1,7 @@
 import {
   addDays,
   autoBudget,
+  billsLeftCents,
   budgetFor,
   categoryAverages,
   countedSpending,
@@ -140,7 +141,7 @@ export const Budget = () => {
             ? projectedFlexibleCents(snapshot, month, today, "usual", historyFrom)
             : null
         }
-        billsLeftCents={sums.leftCents}
+        billsLeftCents={billsLeftCents(snapshot, month, today)}
         days={daysLeft(month, today)}
       />
       {third ? (
