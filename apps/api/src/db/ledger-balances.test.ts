@@ -87,6 +87,16 @@ describe("netWorth", () => {
     expect(series.at(-1)).toEqual(point("2026-01-12", 1_000));
   });
 
+  it("leaves hidden accounts out", async () => {
+    const ledger = await seed();
+    await ledger.recordBalances([balance("a2", "2026-01-10", 500)]);
+    await ledger.updateAccount("a2", { hidden: true });
+    expect(await ledger.netWorth("2026-01-01", "2026-01-12")).toEqual([
+      point("2026-01-10", 1_000),
+      point("2026-01-12", 1_000),
+    ]);
+  });
+
   it("ignores net_worth_history", async () => {
     const { ledger } = await setup();
     await ledger.replaceNetWorth("monarch", [point("2026-01-05", 9_999)]);
