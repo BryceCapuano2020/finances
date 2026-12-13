@@ -1,6 +1,6 @@
 import { type Category, calendarMonth } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { breakdownHref, countedRows, daySpent, spentOf } from "./countedList.ts";
+import { breakdownHref, countedAmounts, countedRows, daySpent, spentOf } from "./countedList.ts";
 import { asMerchant, coreSnapshot, type Snapshot, type Transaction } from "./merchant.ts";
 import { filterTransactions } from "./transactionFilters.ts";
 
@@ -44,20 +44,41 @@ const list = [
 
 describe("daySpent", () => {
   it("counts spending per day with pending, without income or held rows", () => {
-    const spent = daySpent(snapshot(list), ["2030-12-05", "2030-12-06"]);
+    const spent = daySpent(snapshot(list), list);
     expect(spent.get("2030-12-05")).toBe(2500 + 700);
     expect(spent.get("2030-12-06")).toBe(4000 - 500);
     expect(spent.get("2030-12-09")).toBeUndefined();
   });
   it("matches the calendar cell for every day", () => {
     const s = snapshot(list);
-    const spent = daySpent(
-      s,
-      list.map((t) => t.date),
-    );
+    const spent = daySpent(s, list);
     for (const day of calendarMonth(coreSnapshot(s), "2030-12", "2030-12-20")) {
       if (day.inMonth) expect(spent.get(day.date) ?? 0).toBe(day.spentCents);
     }
+  });
+  it("totals only the rows that are shown", () => {
+    const shown = list.filter((t) => t.id === "Corner Market");
+    const spent = daySpent(snapshot(list), shown);
+    expect(spent.get("2030-12-06")).toBe(4000);
+    expect(spent.get("2030-12-05")).toBeUndefined();
+  });
+  it("leaves a day out when only income is shown", () => {
+    const shown = list.filter((t) => t.id === "Payroll");
+    expect(daySpent(snapshot(list), shown).size).toBe(0);
+  });
+});
+
+describe("countedAmounts", () => {
+  it("nets a confirmed payback against its charge", () => {
+    const charge = tx("Gear Depot", { amountCents: -10000 });
+    const payback = tx("Friend", { amountCents: 4500, categoryId: null });
+    const s = {
+      ...snapshot([charge, payback]),
+      paybackLinks: [{ id: "l1", chargeId: charge.id, paybackId: payback.id, confirmed: true }],
+    } as Snapshot;
+    const amounts = countedAmounts(s, ["2030-12"]);
+    expect(spentOf([charge], amounts)).toBe(5500);
+    expect(spentOf([charge])).toBe(10000);
   });
 });
 
@@ -69,7 +90,7 @@ describe("countedRows", () => {
   it("sums to the category amount the breakdown shows", () => {
     const s = snapshot(list);
     const rows = filterTransactions(countedRows(s, "2030-12"), { categoryIds: ["food"] }, []);
-    expect(spentOf(rows)).toBe(2500 + 4000 - 500 + 700);
+    expect(spentOf(rows, countedAmounts(s, ["2030-12"]))).toBe(2500 + 4000 - 500 + 700);
   });
 });
 

@@ -154,7 +154,7 @@ test.describe("editor content", () => {
   });
 
   test("pending is a pill and money in shows a plus", async ({ page }) => {
-    await open(page, "t-cafe-pending");
+    await open(page, "t-transit-refund");
     await expect(drawer(page).locator(".tag", { hasText: "Pending" })).toBeVisible();
     await page.locator('[data-tx-id="t-sam"] .tx-main').click();
     await expect(drawer(page).locator(".panel-amount")).toHaveText("+$30.00");

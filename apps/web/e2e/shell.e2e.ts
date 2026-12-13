@@ -71,7 +71,7 @@ test.describe("url state", () => {
 
   test("the review filter is a link", async ({ page }) => {
     await page.goto("/?demo#/spending/transactions?review=1");
-    await expect(page.getByRole("button", { name: "Needs review" })).toHaveAttribute(
+    await expect(page.getByRole("button", { name: "To review" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );

@@ -16,17 +16,13 @@ const moveTo = async (page: Page, merchant: string) => {
 test.beforeEach(async ({ page }) => openDemo(page, "/spending/transactions"));
 
 for (const width of [1280, 1440]) {
-  test(`the primary filter row is one line at ${width}px`, async ({ page }) => {
+  test(`the primary filters sit on two rows at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await openDemo(page, "/spending/transactions");
     const tops = await page
       .locator(".filters.primary > *")
-      .evaluateAll((els) =>
-        els.map((e) =>
-          Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height),
-        ),
-      );
-    expect(new Set(tops).size).toBe(1);
+      .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().bottom)));
+    expect(new Set(tops).size).toBe(2);
     await expect(page.getByLabel("Min amount")).toHaveCount(0);
     await page.getByRole("button", { name: "More filters" }).click();
     await expect(page.getByLabel("Min amount")).toBeVisible();

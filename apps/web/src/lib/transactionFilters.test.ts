@@ -1,7 +1,15 @@
 import type { Category, TransactionQuery } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { asMerchant, type Transaction } from "./merchant.ts";
-import { filterTransactions, isEmptyQuery, neighborId, queryParams } from "./transactionFilters.ts";
+import {
+  filterTransactions,
+  isEmptyQuery,
+  knownIdsOnly,
+  neighborId,
+  queryParams,
+  sameQuery,
+  withoutPostedTwins,
+} from "./transactionFilters.ts";
 
 const tx = (id: string, over: Partial<Transaction>): Transaction => ({
   id,
@@ -62,6 +70,55 @@ describe("filterTransactions", () => {
   });
 });
 
+describe("filter extras", () => {
+  const venmo = tx("Venmo", { amountCents: -1800 });
+  const titleOf = (t: Transaction) => (t.id === "Venmo" ? "Riley Chen" : t.id);
+  it("searches the shown name as well as the raw merchant", () => {
+    const found = (text: string) =>
+      filterTransactions([venmo], { text }, [], { titleOf }).map((t) => t.id);
+    expect(found("riley")).toEqual(["Venmo"]);
+    expect(found("venmo")).toEqual(["Venmo"]);
+  });
+  it("keeps transfers out of In and Out", () => {
+    const cats = [{ id: "xfer", name: "Transfer", kind: "transfer" }] as Category[];
+    const move = tx("Move", { categoryId: "xfer", amountCents: -100000 });
+    expect(filterTransactions([move], { direction: "out" }, cats)).toEqual([]);
+    expect(filterTransactions([move], {}, cats)).toEqual([move]);
+  });
+  it("limits Needs review to the review queue", () => {
+    const rows = [tx("A", { reviewed: false }), tx("B", { reviewed: false })];
+    const got = filterTransactions(rows, { reviewed: false }, [], {
+      reviewQueueIds: new Set(["A"]),
+    });
+    expect(got.map((t) => t.id)).toEqual(["A"]);
+  });
+});
+
+describe("sameQuery", () => {
+  it("ignores key order", () => {
+    expect(
+      sameQuery(
+        { minCents: 10000, direction: "out", reviewed: false },
+        { reviewed: false, minCents: 10000, direction: "out" },
+      ),
+    ).toBe(true);
+    expect(sameQuery({ minCents: 1 }, { minCents: 2 })).toBe(false);
+  });
+});
+
+describe("knownIdsOnly", () => {
+  const known = {
+    accountIds: new Set(["a1"]),
+    categoryIds: new Set(["food"]),
+    tagIds: new Set<string>(),
+  };
+  it("drops ids that do not exist", () => {
+    expect(
+      knownIdsOnly({ categoryIds: ["bogus"], accountIds: ["a1"], tagIds: ["t"], text: "x" }, known),
+    ).toEqual({ accountIds: ["a1"], text: "x" });
+  });
+});
+
 describe("queryParams", () => {
   it("maps the query to the API params and skips empty values", () => {
     const p = queryParams({
@@ -107,5 +164,16 @@ describe("neighborId", () => {
     expect(neighborId(order, null, 1)).toBe("a");
     expect(neighborId(order, null, -1)).toBe("c");
     expect(neighborId([], null, 1)).toBeNull();
+  });
+});
+
+describe("withoutPostedTwins", () => {
+  it("drops a pending row whose posted twin is listed", () => {
+    const rows = [
+      tx("Lantern Pending", { amountCents: -163, pending: true }),
+      tx("Lantern Posted", { amountCents: -163 }),
+      tx("Other Pending", { amountCents: -500, pending: true }),
+    ];
+    expect(withoutPostedTwins(rows).map((t) => t.id)).toEqual(["Lantern Posted", "Other Pending"]);
   });
 });

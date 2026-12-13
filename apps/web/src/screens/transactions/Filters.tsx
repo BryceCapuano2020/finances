@@ -12,7 +12,7 @@ import { Select } from "../../components/Select.tsx";
 import { useData } from "../../data.tsx";
 import { datePresets } from "../../lib/datePresets.ts";
 import { centsToInput, dollarsToCents } from "../../lib/moneyInput.ts";
-import { isEmptyQuery } from "../../lib/transactionFilters.ts";
+import { isEmptyQuery, sameQuery } from "../../lib/transactionFilters.ts";
 
 const withoutKey = (q: TransactionQuery, key: keyof TransactionQuery): TransactionQuery => {
   const { [key]: _removed, ...rest } = q;
@@ -54,25 +54,34 @@ const AmountInput = ({
   );
 };
 
+const MANY = "\u0000many";
+
 const FilterSelect = ({
   label,
-  value,
+  ids,
   options,
   onChange,
 }: {
   label: string;
-  value: string;
+  ids: string[] | undefined;
   options: { id: string; name: string }[];
   onChange: (id: string) => void;
-}) => (
-  <Select
-    label={label}
-    value={value}
-    placeholder="All"
-    options={[{ value: "", label: "All" }, ...options.map((o) => ({ value: o.id, label: o.name }))]}
-    onChange={onChange}
-  />
-);
+}) => {
+  const many = (ids?.length ?? 0) > 1;
+  return (
+    <Select
+      label={label}
+      value={many ? MANY : (ids?.[0] ?? "")}
+      placeholder="All"
+      options={[
+        { value: "", label: "All" },
+        ...(many ? [{ value: MANY, label: `${ids?.length} selected` }] : []),
+        ...options.map((o) => ({ value: o.id, label: o.name })),
+      ]}
+      onChange={(id) => id !== MANY && onChange(id)}
+    />
+  );
+};
 
 export const Filters = ({
   query,
@@ -94,11 +103,22 @@ export const Filters = ({
   const { today, allAccounts } = useData();
   const named = new Map(allAccounts.map((a) => [a.id, accountRowName(a)]));
   const [naming, setNaming] = useState(false);
-  const [showMore, setShowMore] = useState(false);
   const rangeActive =
     query.minCents !== undefined || query.maxCents !== undefined || Boolean(query.from || query.to);
-  const open = showMore || rangeActive;
+  const [open, setOpen] = useState(rangeActive);
   const [name, setName] = useState("");
+  const [duplicate, setDuplicate] = useState(false);
+  useEffect(() => {
+    if (rangeActive) setOpen(true);
+  }, [rangeActive]);
+  const empty = isEmptyQuery(query);
+  useEffect(() => {
+    if (empty) {
+      setNaming(false);
+      setName("");
+      setDuplicate(false);
+    }
+  }, [empty]);
   const setList = (key: "accountIds" | "categoryIds" | "tagIds", id: string) =>
     onChange(id ? { ...query, [key]: [id] } : withoutKey(query, key));
   const setCents = (key: "minCents" | "maxCents", cents: number | null) =>
@@ -114,7 +134,7 @@ export const Filters = ({
           <input
             type="search"
             value={query.text ?? ""}
-            placeholder="Merchant, note, category or amount"
+            placeholder="Merchant, note or amount"
             onChange={(e) =>
               onChange(
                 e.target.value ? { ...query, text: e.target.value } : withoutKey(query, "text"),
@@ -124,19 +144,19 @@ export const Filters = ({
         </label>
         <FilterSelect
           label="Account"
-          value={query.accountIds?.[0] ?? ""}
+          ids={query.accountIds}
           options={accounts.map((a) => ({ id: a.id, name: named.get(a.id) ?? a.name }))}
           onChange={(id) => setList("accountIds", id)}
         />
         <FilterSelect
           label="Category"
-          value={query.categoryIds?.[0] ?? ""}
+          ids={query.categoryIds}
           options={categories}
           onChange={(id) => setList("categoryIds", id)}
         />
         <FilterSelect
           label="Tag"
-          value={query.tagIds?.[0] ?? ""}
+          ids={query.tagIds}
           options={tags}
           onChange={(id) => setList("tagIds", id)}
         />
@@ -169,13 +189,13 @@ export const Filters = ({
             )
           }
         >
-          Needs review
+          To review
         </button>
         <button
           type="button"
           className="btn ghost"
           aria-expanded={open}
-          onClick={() => setShowMore(!showMore)}
+          onClick={() => setOpen(!open)}
         >
           More filters
         </button>
@@ -204,8 +224,24 @@ export const Filters = ({
                 {p.name}
               </button>
             ))}
-            <DateField label="From" value={query.from ?? ""} onChange={(v) => setDate("from", v)} />
-            <DateField label="To" value={query.to ?? ""} onChange={(v) => setDate("to", v)} />
+            <div className="field">
+              From
+              <DateField
+                clearable
+                label="From"
+                value={query.from ?? ""}
+                onChange={(v) => setDate("from", v)}
+              />
+            </div>
+            <div className="field">
+              To
+              <DateField
+                clearable
+                label="To"
+                value={query.to ?? ""}
+                onChange={(v) => setDate("to", v)}
+              />
+            </div>
           </div>
         </div>
       ) : null}
@@ -215,13 +251,13 @@ export const Filters = ({
             key={f.id}
             type="button"
             className="chip"
-            aria-pressed={JSON.stringify(f.query) === JSON.stringify(query)}
+            aria-pressed={sameQuery(f.query, query)}
             onClick={() => onChange(f.query)}
           >
             {f.name}
           </button>
         ))}
-        {isEmptyQuery(query) ? null : (
+        {empty ? null : (
           <>
             <button type="button" className="btn ghost" onClick={() => onChange({})}>
               Clear
@@ -231,20 +267,35 @@ export const Filters = ({
                 className="save-form"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (name.trim()) {
-                    onSave(name.trim());
-                    setName("");
-                    setNaming(false);
+                  const entered = name.trim();
+                  if (!entered) return;
+                  if (savedFilters.some((f) => f.name.toLowerCase() === entered.toLowerCase())) {
+                    setDuplicate(true);
+                    return;
                   }
+                  onSave(entered);
+                  setName("");
+                  setNaming(false);
                 }}
               >
                 <input
                   // biome-ignore lint/a11y/noAutofocus: the name field opens from a button press
                   autoFocus
                   aria-label="Filter name"
+                  aria-invalid={duplicate}
                   placeholder="Name this filter"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setDuplicate(false);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Escape") return;
+                    e.stopPropagation();
+                    setNaming(false);
+                    setName("");
+                    setDuplicate(false);
+                  }}
                 />
                 <button type="submit" className="btn ghost">
                   Save

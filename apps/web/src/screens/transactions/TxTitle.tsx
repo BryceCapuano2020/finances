@@ -9,6 +9,11 @@ export const useRowTitle = (tx: Transaction): RowTitle => {
   return rowTitle(tx, allAccounts.find((a) => a.id === tx.accountId)?.institution);
 };
 
+export const useChargeTitle = (): ((tx: Transaction) => string) => {
+  const { allAccounts } = useData();
+  return (tx) => rowTitle(tx, allAccounts.find((a) => a.id === tx.accountId)?.institution).title;
+};
+
 export const TxTitle = ({
   tx,
   heading = false,
@@ -23,7 +28,17 @@ export const TxTitle = ({
   return (
     <span className={`merchant-stack ${className}`}>
       <Name className="merchant-name">{title}</Name>
-      {memo || venmo ? <span className="merchant-memo muted small">{memo ?? "Venmo"}</span> : null}
+      {venmo ? (
+        <span className="merchant-memo muted small">
+          {memo ? <span>{memo}</span> : null}
+          <span className="venmo-source">
+            <VenmoMark size={12} />
+            Venmo
+          </span>
+        </span>
+      ) : memo ? (
+        <span className="merchant-memo muted small">{memo}</span>
+      ) : null}
     </span>
   );
 };

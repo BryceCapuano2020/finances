@@ -67,6 +67,7 @@ export const Select = ({
         Math.max(0, Math.min(buttons.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))
       ]?.focus();
     } else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
+      e.stopPropagation();
       const now = Date.now();
       typed.current.text = now - typed.current.at > 700 ? e.key : typed.current.text + e.key;
       typed.current.at = now;
@@ -99,7 +100,7 @@ export const Select = ({
       </button>
       {open ? (
         // biome-ignore lint/a11y/noStaticElementInteractions: the popover routes keys to its option buttons
-        <div className="menu-popover" onKeyDown={onKeyDown}>
+        <div className="menu-popover" data-owns-keys onKeyDown={onKeyDown}>
           {options.map((o) => (
             <button
               key={o.value}

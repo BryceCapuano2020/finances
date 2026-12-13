@@ -159,7 +159,7 @@ test.describe("cash flow round 7", () => {
     const row = page.locator(".flow-tx li").filter({ hasText: "Riley Chen" });
     await expect(row.locator(".merchant-name")).toHaveText("Riley Chen");
     await expect(row.locator(".merchant-memo")).toContainText("Venmo");
-    await expect(row.locator(".venmo-mark")).toHaveCount(1);
+    await expect(row.locator(".venmo-mark")).toHaveCount(2);
   });
 
   test("an empty period shows dashes in both saving tiles and disables the view controls", async ({
