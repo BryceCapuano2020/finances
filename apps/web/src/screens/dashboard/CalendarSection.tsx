@@ -16,7 +16,7 @@ import { useData } from "../../data.tsx";
 import { longDay } from "../../lib/dates.ts";
 import { signed } from "../../lib/format.ts";
 import { rowTone } from "../../lib/tone.ts";
-import { TxTitle } from "../transactions/TxTitle.tsx";
+import { TxIcon, TxTitle } from "../transactions/TxTitle.tsx";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const WEEK = 7;
@@ -87,7 +87,11 @@ export const CalendarSection = ({ month, day }: { month: IsoMonth; day?: IsoDate
       <li key={t.id}>
         <TransactionLink id={t.id}>
           <span className="mix-icon">
-            <CategoryIcon name={c?.name ?? t.merchant} group={c?.group ?? ""} />
+            <TxIcon
+              tx={t}
+              size={20}
+              fallback={<CategoryIcon name={c?.name ?? t.merchant} group={c?.group ?? ""} />}
+            />
           </span>
           <TxTitle tx={t} className="grow" />
           {t.pending ? <span className="tag">Pending</span> : null}

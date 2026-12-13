@@ -5,7 +5,7 @@ import { plannedLabel } from "../../lib/moneyInput.ts";
 import type { NetCost } from "../../lib/paybacks.ts";
 import { txAmount } from "../../lib/txAmount.ts";
 import { MerchantLogo } from "./MerchantLogo.tsx";
-import { TxTitle, useRowTitle } from "./TxTitle.tsx";
+import { TxIcon, TxTitle, useRowTitle } from "./TxTitle.tsx";
 
 export const TxRow = ({
   tx,
@@ -29,7 +29,7 @@ export const TxRow = ({
   children?: ReactNode;
 }) => {
   const amount = txAmount(tx, category, isTransfer);
-  const { title, venmo } = useRowTitle(tx);
+  const { title } = useRowTitle(tx);
   return (
     <div
       className={`tx-block ${selected ? "sel" : ""} ${tx.reviewed ? "" : "unreviewed"}`}
@@ -61,10 +61,10 @@ export const TxRow = ({
         </button>
         <button type="button" className="tx-main" onClick={onSelect}>
           <span className="merchant">
-            <MerchantLogo
-              name={title}
-              url={venmo ? undefined : tx.logoUrl}
-              category={venmo ? undefined : category}
+            <TxIcon
+              tx={tx}
+              size={20}
+              fallback={<MerchantLogo name={title} url={tx.logoUrl} category={category} />}
             />
             <TxTitle tx={tx} />
             {tx.pending ? <span className="tag">Pending</span> : null}

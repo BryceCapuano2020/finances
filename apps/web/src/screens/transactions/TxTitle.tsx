@@ -1,7 +1,8 @@
 import type { Transaction } from "@finances/core";
+import type { ReactNode } from "react";
 import { useData } from "../../data.tsx";
 import { type RowTitle, rowTitle } from "../../lib/merchant.ts";
-import { VenmoVia } from "./MerchantLogo.tsx";
+import { VenmoMark } from "./MerchantLogo.tsx";
 
 export const useRowTitle = (tx: Transaction): RowTitle => {
   const { allAccounts } = useData();
@@ -22,10 +23,19 @@ export const TxTitle = ({
   return (
     <span className={`merchant-stack ${className}`}>
       <Name className="merchant-name">{title}</Name>
-      {memo ? <span className="merchant-memo muted small">{memo}</span> : null}
-      {venmo ? <VenmoVia /> : null}
+      {memo || venmo ? <span className="merchant-memo muted small">{memo ?? "Venmo"}</span> : null}
     </span>
   );
 };
 
 export const TxName = ({ tx }: { tx: Transaction }) => <>{useRowTitle(tx).title}</>;
+
+export const TxIcon = ({
+  tx,
+  size,
+  fallback,
+}: {
+  tx: Transaction;
+  size: number;
+  fallback: ReactNode;
+}) => (useRowTitle(tx).venmo ? <VenmoMark size={size} /> : fallback);

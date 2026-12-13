@@ -66,6 +66,7 @@ const snapshot = () => {
     ],
     transactions: [
       tx("t-venmo-live", "plaid:venmo", "2030-12-10", "Jordan Lee", "Dinner split"),
+      tx("t-venmo-bare", "plaid:venmo", "2030-12-09", "Sam Park", "Sam Park"),
       tx("t-monarch-new", "monarch:chk", "2030-12-08", "Corner Cafe", "CORNER CAFE"),
       tx("t-monarch-old", "monarch:chk", "2030-11-20", "Corner Cafe", "CORNER CAFE"),
       ...base.transactions,
@@ -182,13 +183,16 @@ test.describe("messy real shapes", () => {
     const row = page.locator('[data-tx-id="t-venmo-live"]');
     await expect(row.locator(".merchant-name")).toHaveText("Jordan Lee");
     await expect(row.locator(".merchant-memo")).toHaveText("Dinner split");
-    await expect(row.locator(".venmo-via")).toHaveText("Venmo");
+    await expect(row.locator(".venmo-mark")).toHaveCount(1);
+    await expect(row.locator(".venmo-via")).toHaveCount(0);
+    const bare = page.locator('[data-tx-id="t-venmo-bare"]');
+    await expect(bare.locator(".merchant-memo")).toHaveText("Venmo");
 
     await open(page, "/spending");
     await page.locator('.cal-day[data-date="2030-12-10"]').click();
-    const day = page.locator("li", { has: page.locator(".venmo-via") }).first();
+    const day = page.locator("li", { has: page.locator(".venmo-mark") }).first();
     await expect(day.locator(".merchant-name")).toHaveText("Jordan Lee");
-    await expect(day.locator(".merchant-memo")).toHaveText("Dinner split");
+    await expect(day.locator(".merchant-memo").first()).toHaveText("Dinner split");
 
     await open(page, "/review");
     await page.locator(".rv-card").waitFor();
@@ -199,6 +203,7 @@ test.describe("messy real shapes", () => {
     const card = page.locator(".rv-card");
     await expect(card.locator("h2")).toHaveText("Jordan Lee");
     await expect(card.locator(".merchant-memo")).toHaveText("Dinner split");
-    await expect(card.locator(".venmo-via")).toHaveText("Venmo");
+    await expect(card.locator(".venmo-mark")).toHaveCount(1);
+    await expect(card.locator(".venmo-via")).toHaveCount(0);
   });
 });

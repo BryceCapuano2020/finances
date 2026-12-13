@@ -3,7 +3,7 @@ import { Undo2 } from "lucide-react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { longDay } from "../../lib/dates.ts";
 import { initials } from "../../lib/merchant.ts";
-import { TxTitle, useRowTitle } from "../transactions/TxTitle.tsx";
+import { TxIcon, TxTitle, useRowTitle } from "../transactions/TxTitle.tsx";
 import type { ReviewItem, ReviewTransaction } from "./contract.ts";
 import type { Command } from "./keys.ts";
 
@@ -67,11 +67,17 @@ export const Card = ({ item, tx, account, category, suggested, onCommand }: Prop
     <section className="rv-card" aria-label="Transaction">
       <div className="rv-main">
         <span className="rv-icon big" aria-hidden="true">
-          {!category ? (
-            initials(title)
-          ) : (
-            <CategoryIcon name={category.name} group={category.group} size={28} />
-          )}
+          <TxIcon
+            tx={tx}
+            size={36}
+            fallback={
+              !category ? (
+                initials(title)
+              ) : (
+                <CategoryIcon name={category.name} group={category.group} size={28} />
+              )
+            }
+          />
         </span>
         <div className="rv-who">
           <TxTitle tx={tx} heading />
