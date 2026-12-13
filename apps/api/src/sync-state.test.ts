@@ -66,3 +66,24 @@ it("recategorizes from a stale snapshot without rewriting amount, date or pendin
     },
   ]);
 });
+
+it("saves rule tags and hides without touching a user's own spending choice", async () => {
+  const { db, ledger } = await setup();
+  await ledger.upsertTransactions([
+    makeTransaction({ id: "t1", date: "2030-11-01" }),
+    makeTransaction({ id: "t2", date: "2030-11-02" }),
+  ]);
+  await db.prepare("INSERT INTO tags (id, name) VALUES ('trip', 'trip')").run();
+  await ledger.setOverride("t2", { countAsSpending: true });
+  await runSync(ledger, [], TODAY, undefined, (snapshot) =>
+    snapshot.transactions.map((t) => ({
+      ...t,
+      tagIds: ["trip"],
+      ...(t.id === "t1" ? { countAsSpending: false } : { countAsSpending: true }),
+    })),
+  );
+  const rows = await listed(ledger);
+  const byId = (id: string) => rows.find((t) => t.id === id);
+  expect(byId("t1")).toMatchObject({ tagIds: ["trip"], countAsSpending: false });
+  expect(byId("t2")).toMatchObject({ tagIds: ["trip"], countAsSpending: true });
+});

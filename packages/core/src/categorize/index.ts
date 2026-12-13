@@ -2,6 +2,7 @@ import type { Category, Rule, Snapshot, Transaction } from "../domain.ts";
 import { matchesRule } from "./match.ts";
 import { defaultCategoryName } from "./plaid-categories.ts";
 
+export { analyzeRules, type RuleStats } from "./analyze.ts";
 export { isExpense, isTransfer } from "./category-kind.ts";
 export { cleanMerchant } from "./clean-merchant.ts";
 export { matchesRule } from "./match.ts";
@@ -22,22 +23,39 @@ const firstAction = <K extends keyof Rule["actions"]>(
 ): Rule["actions"][K] | undefined =>
   matched.find((r) => r.actions[action] !== undefined)?.actions[action];
 
+const withTags = (current: string[] | undefined, matched: Rule[]): string[] | undefined => {
+  const added = matched.flatMap((r) => r.actions.addTags ?? []);
+  const merged = [...new Set([...(current ?? []), ...added])];
+  return merged.length === (current?.length ?? 0) ? current : merged;
+};
+
 const categorizeOne = (snapshot: Snapshot, rules: Rule[], t: Transaction): Transaction => {
   const matched = rules.filter((r) => matchesRule(r, t));
+  const payback = t.amountCents > 0 ? firstAction(matched, "paybackCategoryId") : undefined;
+  const tagIds = withTags(t.tagIds, matched);
+  const hidden = matched.some((r) => r.actions.hide) && t.countAsSpending === undefined;
   return {
     ...t,
     categoryId:
-      firstAction(matched, "setCategoryId") ?? mapProviderCategory(snapshot.categories, t),
+      firstAction(matched, "setCategoryId") ??
+      payback ??
+      mapProviderCategory(snapshot.categories, t),
     merchant: firstAction(matched, "setMerchant") ?? t.merchant,
+    ...(tagIds ? { tagIds } : {}),
+    ...(hidden ? { countAsSpending: false } : {}),
   };
 };
 
 const usableRules = (snapshot: Snapshot): Rule[] => {
   const known = new Set(snapshot.categories.map((c) => c.id));
+  const usable = (id: string | undefined) => !id || known.has(id);
   return snapshot.rules.filter(
-    (r) => !r.actions.setCategoryId || known.has(r.actions.setCategoryId),
+    (r) => usable(r.actions.setCategoryId) && usable(r.actions.paybackCategoryId),
   );
 };
+
+const sameTags = (a: Transaction, b: Transaction): boolean =>
+  (a.tagIds ?? []).join() === (b.tagIds ?? []).join();
 
 export const categorize = (snapshot: Snapshot): Transaction[] => {
   const rules = usableRules(snapshot);
@@ -46,7 +64,10 @@ export const categorize = (snapshot: Snapshot): Transaction[] => {
     .map((t) => ({ before: t, after: categorizeOne(snapshot, rules, t) }))
     .filter(
       ({ before, after }) =>
-        before.categoryId !== after.categoryId || before.merchant !== after.merchant,
+        before.categoryId !== after.categoryId ||
+        before.merchant !== after.merchant ||
+        before.countAsSpending !== after.countAsSpending ||
+        !sameTags(before, after),
     )
     .map(({ after }) => after);
 };

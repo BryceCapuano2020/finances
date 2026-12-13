@@ -1,0 +1,117 @@
+import type { Account, Category, Rule, RuleStats, Tag } from "@finances/core";
+import { GripVertical } from "lucide-react";
+import type { DragEvent, KeyboardEvent } from "react";
+import { CategoryIcon } from "../../components/CategoryIcon.tsx";
+import { thenView, whenView } from "../../lib/ruleView.ts";
+
+export interface RuleRowProps {
+  rule: Rule;
+  stats: RuleStats;
+  number: number;
+  numberOf: (id: string) => number;
+  selected: boolean;
+  dropTarget: boolean;
+  accounts: Account[];
+  categories: Category[];
+  tags: Tag[];
+  onOpen: () => void;
+  onNudge: (direction: -1 | 1) => void;
+  onDragStart: () => void;
+  onDragOver: () => void;
+  onDrop: () => void;
+  onDragEnd: () => void;
+}
+
+const statusText = (stats: RuleStats, numberOf: (id: string) => number): string | null => {
+  if (stats.duplicateOf) return `Duplicate of ${numberOf(stats.duplicateOf)}`;
+  if (stats.blockedBy) return `Blocked by ${numberOf(stats.blockedBy)}`;
+  return null;
+};
+
+export const RuleRow = (p: RuleRowProps) => {
+  const { rule, stats, categories } = p;
+  const when = whenView(rule, p.accounts);
+  const then = thenView(rule, categories, p.tags);
+  const status = statusText(stats, p.numberOf);
+  const category = categories.find((c) => c.id === then.category?.id);
+  const nudge = (e: KeyboardEvent) => {
+    if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    e.preventDefault();
+    p.onNudge(e.key === "ArrowUp" ? -1 : 1);
+  };
+  const over = (e: DragEvent) => {
+    e.preventDefault();
+    p.onDragOver();
+  };
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: the row opens the editor; its When cell is the keyboard target
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the When cell is a button for the keyboard
+    <div
+      className={`rules-grid rule-row${p.selected ? " selected" : ""}${p.dropTarget ? " drop" : ""}`}
+      data-rule={rule.id}
+      draggable
+      onClick={p.onOpen}
+      onDragStart={p.onDragStart}
+      onDragOver={over}
+      onDrop={(e) => {
+        e.preventDefault();
+        p.onDrop();
+      }}
+      onDragEnd={p.onDragEnd}
+    >
+      <div className="rule-order">
+        <button
+          type="button"
+          className="rule-handle"
+          aria-label={`Reorder rule ${p.number}`}
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={nudge}
+        >
+          <GripVertical size={14} strokeWidth={1.75} />
+        </button>
+        <span className="num rule-number">{p.number}</span>
+      </div>
+      <button type="button" className="rule-when rule-open" aria-label={`Edit rule ${p.number}`}>
+        {when.lead ? <span className="rule-muted">{when.lead} </span> : null}
+        <span className="rule-main">{when.main}</span>
+        {when.extras.map((x) => (
+          <span className="rule-muted" key={x}>
+            {" "}
+            and {x}
+          </span>
+        ))}
+      </button>
+      <div className="rule-then">
+        {then.category ? (
+          <span className="pill">
+            <CategoryIcon name={category?.name ?? ""} group={category?.group ?? ""} size={14} />
+            {then.category.name}
+          </span>
+        ) : null}
+        {then.notes.map((n) => (
+          <span className="rule-muted" key={n}>
+            {n}
+          </span>
+        ))}
+      </div>
+      <div className="rule-matches num">
+        {status ? (
+          <span className="rule-status">{status}</span>
+        ) : stats.matchIds.length ? (
+          <button
+            type="button"
+            className="rule-count"
+            onClick={(e) => {
+              e.stopPropagation();
+              p.onOpen();
+            }}
+          >
+            {stats.matchIds.length}
+          </button>
+        ) : (
+          <span className="muted">0</span>
+        )}
+      </div>
+    </div>
+  );
+};

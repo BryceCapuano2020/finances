@@ -1,5 +1,5 @@
-import { chores, roomFigures } from "@finances/core";
-import { type ReactNode, useCallback, useState } from "react";
+import { roomFigures } from "@finances/core";
+import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { CommandPalette } from "./components/CommandPalette.tsx";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { OfflineStrip } from "./components/OfflineStrip.tsx";
@@ -90,7 +90,7 @@ const Shell = () => {
     review: { ...core.review, count: needsReviewCount(snapshot) },
     wealth: { ...core.wealth, line },
   };
-  const badges = navBadges(chores(snapshot));
+  const badges = useMemo(() => navBadges(snapshot), [snapshot]);
   return (
     <>
       <Frame

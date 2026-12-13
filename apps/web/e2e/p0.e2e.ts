@@ -83,12 +83,6 @@ test("categories show readable type labels", async ({ page }) => {
   await expect(page.locator("tbody")).toContainText("Non-monthly");
 });
 
-test("rules say 1 match, not 1 matches", async ({ page }) => {
-  await openDemo(page, "/settings/rules");
-  await expect(page.locator("main")).not.toContainText(/\b1 matches\b/);
-  await expect(page.locator("main")).toContainText(/\d+ match(es)?/);
-});
-
 test("the investments tile equals the account total", async ({ page }) => {
   await openDemo(page, "/wealth");
   const tile = await settledText(

@@ -152,6 +152,8 @@ export interface RuleActions {
   setMerchant?: string;
   addTags?: string[];
   linkGoalId?: string;
+  paybackCategoryId?: string;
+  hide?: boolean;
 }
 
 export interface Rule {

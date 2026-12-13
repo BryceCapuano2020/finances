@@ -20,8 +20,11 @@ export const ledgerEditRoutes = (store: () => OverridableLedger) => {
   const app = new Hono();
   const readBody = (c: { req: { json(): Promise<unknown> } }) => c.req.json().catch(() => null);
 
-  const knownActions = async ({ setCategoryId }: RuleActions) =>
-    setCategoryId === undefined || (await store().categoryExists(setCategoryId));
+  const knownActions = async ({ setCategoryId, paybackCategoryId }: RuleActions) => {
+    for (const id of [setCategoryId, paybackCategoryId])
+      if (id !== undefined && !(await store().categoryExists(id))) return false;
+    return true;
+  };
 
   app.put("/budget/:month/:categoryId", async (c) => {
     const month = parseMonth(c.req.param("month"));
@@ -81,7 +84,7 @@ export const ledgerEditRoutes = (store: () => OverridableLedger) => {
     if (!input || !hasCriteria(input.criteria))
       return badRequest("body needs valid criteria and actions");
     if (!(await knownActions(input.actions)))
-      return badRequest("setCategoryId must be an existing category");
+      return badRequest("category must be an existing category");
     return Response.json(await store().createRule(input), { status: 201 });
   });
 
@@ -98,7 +101,7 @@ export const ledgerEditRoutes = (store: () => OverridableLedger) => {
       return badRequest("body must set non-empty criteria or actions");
     }
     if (patch.actions && !(await knownActions(patch.actions))) {
-      return badRequest("setCategoryId must be an existing category");
+      return badRequest("category must be an existing category");
     }
     return found(await store().updateRule(c.req.param("id"), patch), "rule");
   });

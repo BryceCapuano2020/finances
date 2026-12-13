@@ -190,4 +190,62 @@ describe("categorize", () => {
     expect(changed?.categoryId).toBe("groc");
     expect(changed?.merchant).toBe("Market");
   });
+
+  describe("new actions", () => {
+    const run = (actions: object, over = {}, criteria = {}) =>
+      categorize(
+        withSnapshot({
+          categories,
+          transactions: [tx({ id: "t1", merchant: "Corner Market", ...over })],
+          rules: [rule({ id: "r1", criteria, actions })],
+        }),
+      )[0];
+
+    it("adds tags from every matching rule once", () => {
+      const out = categorize(
+        withSnapshot({
+          categories,
+          transactions: [tx({ id: "t1", tagIds: ["a"] })],
+          rules: [
+            rule({ id: "r1", actions: { addTags: ["a", "b"] } }),
+            rule({ id: "r2", actions: { addTags: ["b", "c"] } }),
+          ],
+        }),
+      );
+      expect(out[0]?.tagIds).toEqual(["a", "b", "c"]);
+    });
+
+    it("leaves a transaction alone when it already has every tag", () => {
+      expect(run({ addTags: ["a"] }, { tagIds: ["a"] })).toBeUndefined();
+    });
+
+    it("hides a matching transaction from spending", () => {
+      expect(run({ hide: true })?.countAsSpending).toBe(false);
+    });
+
+    it("leaves a transaction alone when it is already hidden", () => {
+      expect(run({ hide: true }, { countAsSpending: false })).toBeUndefined();
+    });
+
+    it("keeps a spending choice the owner already made", () => {
+      expect(run({ hide: true }, { countAsSpending: true })).toBeUndefined();
+    });
+
+    it("files a matching credit under the payback category", () => {
+      expect(run({ paybackCategoryId: "dine" }, { amountCents: 4000 })?.categoryId).toBe("dine");
+    });
+
+    it("ignores the payback action on a charge", () => {
+      expect(run({ paybackCategoryId: "dine" }, { amountCents: -4000 })).toBeUndefined();
+    });
+
+    it("lets a set category win over a payback category", () => {
+      const out = run({ setCategoryId: "groc", paybackCategoryId: "dine" }, { amountCents: 4000 });
+      expect(out?.categoryId).toBe("groc");
+    });
+
+    it("skips a payback rule whose category is gone", () => {
+      expect(run({ paybackCategoryId: "gone" }, { amountCents: 4000 })).toBeUndefined();
+    });
+  });
 });
