@@ -6,6 +6,7 @@ import { cashFlow } from "./cash-flow.ts";
 const categories = [
   category({ id: "pay", name: "Pay", group: "Income", kind: "income" }),
   category({ id: "food", name: "Food", group: "Living" }),
+  category({ id: "rent", name: "Rent", group: "Housing", variability: "fixed" }),
   category({ id: "xfer", kind: "transfer" }),
 ];
 
@@ -204,7 +205,7 @@ describe("cashFlow", () => {
       cadence: "monthly",
       amountCents: -90000,
       accountId: null,
-      categoryId: "food",
+      categoryId: "rent",
       lastDate: "2026-11-20",
       nextDate: "2026-12-20",
       ...over,
@@ -230,8 +231,8 @@ describe("cashFlow", () => {
           nextDate: "2026-12-15",
         }),
       ]);
-      expect(flow.nodes.find((n) => n.id === "cat:food")).toMatchObject({
-        valueCents: 100000,
+      expect(flow.nodes.find((n) => n.id === "cat:rent")).toMatchObject({
+        valueCents: 90000,
         projectedCents: 90000,
       });
       expect(flow.nodes.find((n) => n.id === "inc:pay")).toMatchObject({
@@ -245,7 +246,7 @@ describe("cashFlow", () => {
         stream({ nextDate: "2026-12-05" }),
         stream({ id: "z", nextDate: "2027-01-02" }),
       ]);
-      expect(flow.nodes.find((n) => n.id === "cat:food")?.projectedCents).toBe(0);
+      expect(flow.nodes.find((n) => n.id === "cat:rent")).toBeUndefined();
     });
 
     it("adds nothing without the projected option", () => {

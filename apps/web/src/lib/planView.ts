@@ -59,7 +59,7 @@ const sum = (rows: PlanRow[], pick: (r: PlanRow) => number): number =>
 export const planTotals = (rows: PlanRow[], average?: FlexibleAverage): PlanTotals => {
   const planned = rows.filter((r) => r.capCents > 0);
   return {
-    spentCents: sum(rows, (r) => r.spentCents),
+    spentCents: average?.spentCents ?? sum(rows, (r) => r.spentCents),
     avgMonthCents: average?.monthCents ?? sum(rows, (r) => r.avgMonthCents),
     avgToDateCents: average?.toDateCents ?? sum(rows, (r) => r.avgToDateCents),
     plannedCents: sum(planned, (r) => r.capCents),

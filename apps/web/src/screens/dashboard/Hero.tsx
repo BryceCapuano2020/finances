@@ -19,7 +19,7 @@ import { useData } from "../../data.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
 import { useSpendingChoice } from "../../hooks/useSpendingChoice.ts";
 import { referenceName, referencePoint, versusName } from "../../lib/compare.ts";
-import { gapSeries, heroChip, projectedVisible, spendingView } from "../../lib/hero.ts";
+import { gapSeries, heroChip, landedAt, projectedVisible, spendingView } from "../../lib/hero.ts";
 import { firstDataIndex } from "../../lib/heroHover.ts";
 import { coreSnapshot } from "../../lib/merchant.ts";
 import { budgetMonth, periodLabel, periodThrough } from "../../lib/periodView.ts";
@@ -85,16 +85,17 @@ export const Hero = () => {
       ? `${chip.amount} vs ${hover === null && referenceLabel ? versusName(referenceLabel) : versus}`
       : `vs ${versus}`;
   const showChip = !upcoming && hasReference && (difference || chip !== null);
-  const projection =
+  const curve =
     hasReference && monthly && projectedVisible(through) && figures.daysLeft > 0
       ? projectedCurve(cmp.current, cmp.reference)
       : null;
   const projectedCents =
-    projection === null
+    curve === null
       ? null
       : chart === "band"
-        ? projectedSpendCents(snapshot, month, today, historyFrom)
+        ? projectedSpendCents(snapshot, month, today)
         : projectedFlexibleCents(snapshot, month, today, to, historyFrom);
+  const projection = curve && projectedCents !== null ? landedAt(curve, projectedCents) : curve;
   const gap = gapSeries(cmp.current, cmp.reference, false).line;
   const shown = difference
     ? formatSigned(gap[index] ?? 0)

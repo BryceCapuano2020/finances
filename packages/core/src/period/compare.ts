@@ -1,9 +1,17 @@
-import { coversFrom, curveOf, finish, type PaceComparison } from "../budget/compare-pace.ts";
+import {
+  coversFrom,
+  curveOf,
+  finish,
+  type PaceComparison,
+  spendLookupByCategory,
+} from "../budget/compare-pace.ts";
+import { memoAverages, proratedAverages } from "../budget/figures.ts";
+import { completeMonthsBefore } from "../budget/spend.ts";
 import { median } from "../budget/stats.ts";
-import { monthEnd } from "../dates.ts";
+import { monthEnd, monthOf } from "../dates.ts";
 import type { Cents, IsoDate, Snapshot } from "../domain.ts";
-import { type Period, type PeriodKind, shiftPeriod } from "./period.ts";
-import { daysOf, spendByDate } from "./spend.ts";
+import { type Period, type PeriodKind, periodOf, shiftPeriod } from "./period.ts";
+import { daysOf, monthsOf, spendByDate } from "./spend.ts";
 
 export type CompareTo = "usual" | "previous" | "lastYear";
 
@@ -80,6 +88,39 @@ const medianCurve = (curves: Cents[][], length: number): Cents[] =>
     ? []
     : Array.from({ length }, (_, i) => median(curves.map((c) => fitTo(c, length)[i] ?? 0)));
 
+const NORMAL_MONTHS = 6;
+
+const usualMonth = (snapshot: Snapshot, period: Period, length: number): Cents[] => {
+  const periods = completeMonthsBefore(snapshot, monthOf(period.start), NORMAL_MONTHS).map((m) =>
+    periodOf("month", `${m}-01`),
+  );
+  const lookups = spendLookupByCategory(snapshot, periods.flatMap(monthsOf));
+  const total = Array.from({ length }, () => 0);
+  for (const spend of lookups.values()) {
+    const curves = periods.map((p) => curve(p, spend, p.end));
+    medianCurve(curves, length).forEach((cents, i) => {
+      total[i] = (total[i] ?? 0) + cents;
+    });
+  }
+  return total;
+};
+
+const usualRated = (snapshot: Snapshot, period: Period, today: IsoDate): Cents[] => {
+  const averagesOf = memoAverages(snapshot, today);
+  let top = 0;
+  return [
+    0,
+    ...buckets(period).map((b) => {
+      const cents = [...proratedAverages(averagesOf, period.start, b.end, today).values()].reduce(
+        (total, a) => total + a.avgCents,
+        0,
+      );
+      top = Math.max(top, cents);
+      return top;
+    }),
+  ];
+};
+
 export const comparePeriod = (
   snapshot: Snapshot,
   period: Period,
@@ -91,8 +132,14 @@ export const comparePeriod = (
   const spend = spendByDate(snapshot, [period, ...periods]);
   const current = curve(period, spend, today);
   const length = buckets(period).length + 1;
-  const curves = periods.map((p) => curve(p, spend, p.end));
-  const reference = to === "usual" ? medianCurve(curves, length) : fitTo(curves[0] ?? [], length);
+  const reference =
+    to !== "usual"
+      ? fitTo(periods[0] ? curve(periods[0], spend, periods[0].end) : [], length)
+      : periods.length === 0
+        ? []
+        : period.kind === "month"
+          ? usualMonth(snapshot, period, length)
+          : usualRated(snapshot, period, today);
   const first = periods[0];
   const label: PaceComparison["referenceLabel"] =
     to === "usual" || !first

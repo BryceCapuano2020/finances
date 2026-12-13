@@ -1,5 +1,6 @@
-import { categoryAverages } from "../budget/averages.ts";
-import { projectedSpendCents, rangeAverages } from "../budget/figures.ts";
+import { flexibleRest } from "../budget/averages.ts";
+import { dueBills } from "../budget/calendar.ts";
+import { rangeAverages } from "../budget/figures.ts";
 import { spendingRowsIn } from "../budget/spend.ts";
 import { monthEnd, monthOf } from "../dates.ts";
 import type { Category, IsoDate, Snapshot, Transaction } from "../domain.ts";
@@ -96,20 +97,21 @@ const addUpcoming = (
   const byId = new Map(snapshot.categories.map((c) => [c.id, c]));
   for (const stream of liveStreams(snapshot.recurring, today)) {
     const category = byId.get(stream.categoryId ?? "");
-    if (!stream.nextDate || category?.kind === "transfer") continue;
+    if (!stream.nextDate || stream.amountCents <= 0 || category?.kind === "transfer") continue;
     for (let due = stream.nextDate; due <= to; due = nextOccurrence(due, stream.cadence)) {
       if (due <= today) continue;
-      const cents = Math.abs(stream.amountCents);
-      if (stream.amountCents > 0) add(income, category, cents, cents);
-      else add(expense, category, cents, cents);
+      add(income, category, stream.amountCents, stream.amountCents);
     }
   }
   for (const check of upcomingPaychecks(snapshot, today, to)) {
     add(income, byId.get(check.categoryId ?? ""), check.cents, check.cents);
   }
+  for (const bill of dueBills(snapshot, today, to)) {
+    add(expense, byId.get(bill.categoryId), bill.amountCents, bill.amountCents);
+  }
 };
 
-const addPace = (
+const addRest = (
   snapshot: Snapshot,
   from: IsoDate,
   to: IsoDate,
@@ -118,23 +120,9 @@ const addPace = (
   expense: Map<string, Entry>,
 ) => {
   const month = monthOf(from);
-  if (from !== `${month}-01` || to !== monthEnd(month)) return;
-  const target = projectedSpendCents(snapshot, month, today);
-  if (target === null) return;
-  const have = [...expense.values()].reduce((s, e) => s + e.cents, 0);
-  const weights = categoryAverages(snapshot, month, today)
-    .filter((a) => byId.get(a.categoryId)?.variability === "flexible")
-    .map((a) => ({ id: a.categoryId, weight: Math.max(0, a.avgMonthCents - a.avgToDateCents) }))
-    .filter((w) => w.weight > 0);
-  const total = weights.reduce((s, w) => s + w.weight, 0);
-  const rest = target - have;
-  if (rest <= 0 || total === 0) return;
-  let left = rest;
-  weights.forEach((w, i) => {
-    const share = i === weights.length - 1 ? left : Math.round((rest * w.weight) / total);
-    left -= share;
-    add(expense, byId.get(w.id), share, share);
-  });
+  if (from !== `${month}-01` || to !== monthEnd(month) || month !== monthOf(today)) return;
+  for (const [id, rest] of flexibleRest(snapshot, month, today))
+    add(expense, byId.get(id), rest, rest);
 };
 
 const node = (
@@ -164,7 +152,7 @@ export const cashFlow = (
   const open = today !== undefined && today >= from && today < to;
   if (projected && open) {
     addUpcoming(snapshot, today, to, incomeMap, expenseMap);
-    addPace(snapshot, from, to, today, byId, expenseMap);
+    addRest(snapshot, from, to, today, byId, expenseMap);
   }
   for (const [id, cents] of Object.entries(plan)) {
     const entry = expenseMap.get(id);

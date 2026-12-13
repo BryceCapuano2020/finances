@@ -102,11 +102,11 @@ describe("billRows", () => {
   const rowsOf = (s: Snapshot, off: string[] = [], showAll = false) =>
     billRows(s, "2030-12", "2030-12-10", off, spending(s), showAll);
 
-  it("equals Bills left in total, whatever the recurring streams say", () => {
+  it("equals Bills left in total, with a due non monthly bill listed", () => {
     const rows = rowsOf(withPlan);
     const left = rows.reduce((n, r) => n + r.unpaidCents, 0);
     expect(left).toBe(billsLeftCents(withPlan, "2030-12", "2030-12-10"));
-    expect(left).toBe(5000);
+    expect(left).toBe(17000);
   });
 
   it("lists every planned fixed category and gives each its plan minus spent", () => {
@@ -115,6 +115,7 @@ describe("billRows", () => {
     ).toEqual([
       ["rent", 200000, 200000, 0],
       ["gym", 18000, 13000, 5000],
+      ["insurance", 57000, 45000, 12000],
     ]);
   });
 
@@ -128,12 +129,28 @@ describe("billRows", () => {
     expect(rowsOf(zero).map((r) => [r.name, r.plannedCents, r.unpaidCents])).toEqual([
       ["rent", 200000, 0],
       ["gym", 0, 0],
+      ["insurance", 57000, 12000],
     ]);
   });
 
   it("shows no due date for a bill with no stream and no payment", () => {
     const none = { ...withPlan, recurring: [], transactions: [] };
     expect(rowsOf(none).map((r) => r.date)).toEqual([null, null]);
+  });
+
+  it("lists a closed month's rent as the charge, not the refund that netted it", () => {
+    const closed = {
+      ...snapshot,
+      transactions: [
+        charge("old", "rent", "2030-11-01", 200000),
+        charge("back", "rent", "2030-11-12", -150000),
+      ],
+    };
+    const s = countedSpending(closed, "2030-11", true);
+    const rows = billRows(closed, "2030-11", "2030-12-10", [], s, false);
+    expect(rows.map((r) => [r.name, r.date, r.plannedCents, r.unpaidCents])).toEqual([
+      ["rent", "2030-11-01", 200000, 0],
+    ]);
   });
 
   it("lists a closed month's paid bills with no plan as paid", () => {
@@ -147,11 +164,12 @@ describe("billRows", () => {
   });
 
   it("leaves out turned off categories and unplanned ones until asked", () => {
-    expect(rowsOf(withPlan, ["rent"]).map((r) => r.name)).toEqual(["gym"]);
+    expect(rowsOf(withPlan, ["rent"]).map((r) => r.name)).toEqual(["gym", "insurance"]);
     expect(rowsOf({ ...withPlan, budget: [planned("rent", 200000)] }).map((r) => r.name)).toEqual([
       "rent",
+      "insurance",
     ]);
     const empty = { ...snapshot, budget: [] };
-    expect(rowsOf(empty, [], true).map((r) => r.name)).toEqual(["rent", "gym"]);
+    expect(rowsOf(empty, [], true).map((r) => r.name)).toEqual(["rent", "gym", "insurance"]);
   });
 });

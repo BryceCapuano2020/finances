@@ -2,8 +2,12 @@ import { describe, expect, it } from "vitest";
 import { demoSnapshot } from "../demo/snapshot.ts";
 import { DEMO_TODAY } from "../demo/today.ts";
 import { cashFlow } from "../flows/cash-flow.ts";
-import { categoryAverages, flexibleAverage } from "./averages.ts";
+import { comparePeriod } from "../period/compare.ts";
+import { periodOf } from "../period/period.ts";
+import { categoryAverages, flexibleAverage, projectedFlexibleCents } from "./averages.ts";
+import { billsLeftCents, calendarMonth, upcomingBillCents } from "./calendar.ts";
 import { projectedSpendCents, rangeAverages, vsAverageCents } from "./figures.ts";
+import { includedFlexible } from "./flexible.ts";
 import { heroFigures } from "./hero.ts";
 
 const snapshot = demoSnapshot();
@@ -63,6 +67,79 @@ describe("rangeAverages", () => {
   it("keeps the flexible total on one definition", () => {
     const flex = flexibleAverage(snapshot, month, DEMO_TODAY);
     expect(flex.monthCents).toBeGreaterThan(0);
+  });
+});
+
+describe("the average is the sum of the category averages", () => {
+  const sumOf = (
+    rows: ReturnType<typeof categoryAverages>,
+    pick: "avgMonthCents" | "avgToDateCents",
+  ) => rows.reduce((total, a) => total + a[pick], 0);
+
+  it.each(["2030-11", "2030-12", "2031-01"])("for flexible spending in %s", (m) => {
+    const flexible = includedFlexible(snapshot);
+    const cmp = comparePeriod(flexible, periodOf("month", `${m}-01`), DEMO_TODAY, "usual");
+    const rows = categoryAverages(flexible, m, DEMO_TODAY);
+    expect(cmp.referenceTotalCents).toBe(sumOf(rows, "avgMonthCents"));
+    expect(flexibleAverage(snapshot, m, DEMO_TODAY).monthCents).toBe(sumOf(rows, "avgMonthCents"));
+    if (m === month) expect(cmp.referenceToDateCents).toBe(sumOf(rows, "avgToDateCents"));
+  });
+
+  it("for all spending", () => {
+    const cmp = comparePeriod(snapshot, periodOf("month", DEMO_TODAY), DEMO_TODAY, "usual");
+    const rows = categoryAverages(snapshot, month, DEMO_TODAY);
+    expect(cmp.referenceTotalCents).toBe(sumOf(rows, "avgMonthCents"));
+    expect(cmp.referenceToDateCents).toBe(sumOf(rows, "avgToDateCents"));
+  });
+
+  it("for a week, the daily average times seven", () => {
+    const flexible = includedFlexible(snapshot);
+    const week = periodOf("week", DEMO_TODAY);
+    const cmp = comparePeriod(flexible, week, DEMO_TODAY, "usual");
+    const rows = [...rangeAverages(flexible, week.start, week.end, DEMO_TODAY).values()];
+    expect(cmp.referenceTotalCents).toBe(rows.reduce((total, a) => total + a.avgCents, 0));
+  });
+});
+
+describe("projected flexible", () => {
+  it("is what the flexible rows of projected cash flow add up to", () => {
+    const flow = cashFlow(snapshot, `${month}-01`, `${month}-31`, {
+      today: DEMO_TODAY,
+      projected: true,
+    });
+    const flexible = new Set(
+      includedFlexible(snapshot)
+        .categories.filter((c) => c.variability === "flexible")
+        .map((c) => c.id),
+    );
+    const rows = flow.nodes
+      .filter((n) => flexible.has(n.categoryId ?? ""))
+      .reduce((total, n) => total + (n.kind === "netIn" ? -n.valueCents : n.valueCents), 0);
+    expect(rows).toBe(projectedFlexibleCents(snapshot, month, DEMO_TODAY));
+  });
+});
+
+describe("bills due", () => {
+  it("lists the insurance bill on the calendar, in bills left and in the projection", () => {
+    const due = calendarMonth(snapshot, month, DEMO_TODAY).find((d) => d.date === "2030-12-20");
+    expect(due?.bills).toMatchObject([{ categoryId: "insurance", amountCents: 45000 }]);
+    expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBeGreaterThan(45000);
+    const flow = cashFlow(snapshot, `${month}-01`, `${month}-31`, {
+      today: DEMO_TODAY,
+      projected: true,
+    });
+    expect(flow.nodes.find((n) => n.categoryId === "insurance")?.valueCents).toBe(45000);
+  });
+
+  it("projects the gas and electric bill into January from its history", () => {
+    const due = calendarMonth(snapshot, "2031-01", DEMO_TODAY).find((d) => d.date === "2031-01-09");
+    expect(due?.bills).toMatchObject([{ categoryId: "utilities" }]);
+    const total = [...upcomingBillCents(snapshot, "2031-01", DEMO_TODAY).values()].reduce(
+      (a, b) => a + b,
+      0,
+    );
+    expect(billsLeftCents(snapshot, "2031-01", DEMO_TODAY)).toBe(total);
+    expect(total).toBeGreaterThan(220100);
   });
 });
 

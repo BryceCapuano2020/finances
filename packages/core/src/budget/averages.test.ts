@@ -142,12 +142,12 @@ describe("flexibleAverage", () => {
     ],
   });
 
-  it("is the median of whole flexible months, not the sum of category medians", () => {
-    expect(flexibleAverage(skewed, "2026-12", "2026-12-13").monthCents).toBe(45001);
+  it("is the sum of the category averages", () => {
+    expect(flexibleAverage(skewed, "2026-12", "2026-12-13").monthCents).toBe(35001);
   });
 
-  it("gives the median through today, and the whole average for a past month", () => {
-    expect(flexibleAverage(skewed, "2026-12", "2026-12-13").toDateCents).toBe(45001);
+  it("gives the category averages through today, and the whole average for a past month", () => {
+    expect(flexibleAverage(skewed, "2026-12", "2026-12-13").toDateCents).toBe(35001);
     const past = flexibleAverage(skewed, "2026-11", "2026-12-13");
     expect(past.toDateCents).toBe(past.monthCents);
     expect(past.monthCents).toBeGreaterThan(0);

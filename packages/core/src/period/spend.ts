@@ -3,7 +3,7 @@ import { addDays, addMonths, monthOf } from "../dates.ts";
 import type { Cents, IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import type { Period } from "./period.ts";
 
-const monthsOf = (period: Period): IsoMonth[] => {
+export const monthsOf = (period: Period): IsoMonth[] => {
   const months: IsoMonth[] = [];
   for (let m = monthOf(period.start); m <= monthOf(period.end); m = addMonths(m, 1)) months.push(m);
   return months;

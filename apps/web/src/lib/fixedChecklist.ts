@@ -1,6 +1,7 @@
 import {
   budgetFor,
   calendarMonth,
+  extraBills,
   type IsoDate,
   type IsoMonth,
   type Snapshot,
@@ -52,35 +53,59 @@ export const billRows = (
         planned.set(bill.categoryId, (planned.get(bill.categoryId) ?? 0) + bill.amountCents);
   const hasPlan = new Set(lines.map((l) => l.categoryId));
   const spent = new Map<string, number>();
+  const charged = new Map<string, number>();
   for (const t of spending) {
     const id = t.categoryId ?? "";
     spent.set(id, (spent.get(id) ?? 0) - t.amountCents);
+    if (t.amountCents < 0) charged.set(id, (charged.get(id) ?? 0) - t.amountCents);
   }
   if (unplanned && month < current)
-    for (const [id, cents] of spent) if (fixedIds.has(id) && cents > 0) planned.set(id, cents);
+    for (const [id, cents] of charged)
+      if (fixedIds.has(id)) {
+        planned.set(id, cents);
+        spent.set(id, cents);
+      }
   const dateOf = dueDates(snapshot, month, today);
-  return snapshot.categories
-    .filter((c) => c.variability === "fixed" && c.kind === "expense" && !c.disabled)
-    .filter((c) => !off.includes(c.id))
-    .flatMap((c) => {
-      const plannedCents = planned.get(c.id) ?? 0;
-      const spentCents = spent.get(c.id) ?? 0;
-      const shown =
-        hasPlan.has(c.id) ||
-        plannedCents > 0 ||
-        (showAll && !movedToFlexible(lines.length > 0, false, spentCents));
-      if (!shown) return [];
-      return [
-        {
-          id: c.id,
-          name: c.name,
-          group: c.group,
-          date: dateOf(c.id),
-          plannedCents,
-          spentCents,
-          unpaidCents: Math.max(0, plannedCents - spentCents),
-        },
-      ];
-    })
-    .sort((a, b) => (a.date ?? "9").localeCompare(b.date ?? "9") || a.name.localeCompare(b.name));
+  const extra = [...extraBills(snapshot, month, today)].flatMap(([id, bill]) => {
+    const c = snapshot.categories.find((x) => x.id === id);
+    return !c || c.disabled || off.includes(id)
+      ? []
+      : [
+          {
+            id,
+            name: c.name,
+            group: c.group,
+            date: dateOf(id),
+            plannedCents: bill.paidCents + bill.dueCents,
+            spentCents: bill.paidCents,
+            unpaidCents: bill.dueCents,
+          },
+        ];
+  });
+  return [
+    ...snapshot.categories
+      .filter((c) => c.variability === "fixed" && c.kind === "expense" && !c.disabled)
+      .filter((c) => !off.includes(c.id))
+      .flatMap((c) => {
+        const plannedCents = planned.get(c.id) ?? 0;
+        const spentCents = spent.get(c.id) ?? 0;
+        const shown =
+          hasPlan.has(c.id) ||
+          plannedCents > 0 ||
+          (showAll && !movedToFlexible(lines.length > 0, false, spentCents));
+        if (!shown) return [];
+        return [
+          {
+            id: c.id,
+            name: c.name,
+            group: c.group,
+            date: dateOf(c.id),
+            plannedCents,
+            spentCents,
+            unpaidCents: Math.max(0, plannedCents - spentCents),
+          },
+        ];
+      }),
+    ...extra,
+  ].sort((a, b) => (a.date ?? "9").localeCompare(b.date ?? "9") || a.name.localeCompare(b.name));
 };
