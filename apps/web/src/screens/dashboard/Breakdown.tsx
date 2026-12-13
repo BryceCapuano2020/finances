@@ -5,8 +5,16 @@ import { useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
 import { breakdownHref } from "../../lib/countedList.ts";
+import { signed } from "../../lib/format.ts";
 import { tintFor } from "../../lib/hero.ts";
 import { budgetMonth } from "../../lib/periodView.ts";
+
+const Amount = ({ cents }: { cents: number }) =>
+  cents < 0 ? (
+    <span className="num amount pos">{signed(-cents, formatDollars)}</span>
+  ) : (
+    <span className="num amount">{formatDollars(cents)}</span>
+  );
 
 export const Breakdown = ({ slices }: { slices: BreakdownSlice[] }) => {
   const [period] = usePeriod();
@@ -52,15 +60,17 @@ export const Breakdown = ({ slices }: { slices: BreakdownSlice[] }) => {
               </button>
             )}
             <span className="bar-track" aria-hidden="true">
-              <span
-                className="bar-fill"
-                style={{
-                  width: `${(s.cents / peak) * 100}%`,
-                  background: `color-mix(in srgb, var(--accent) ${tintFor(i, slices.length)}%, var(--surface))`,
-                }}
-              />
+              {s.cents > 0 ? (
+                <span
+                  className="bar-fill"
+                  style={{
+                    width: `${(s.cents / peak) * 100}%`,
+                    background: `color-mix(in srgb, var(--accent) ${tintFor(i, slices.length)}%, var(--surface))`,
+                  }}
+                />
+              ) : null}
             </span>
-            <span className="num amount">{formatDollars(s.cents)}</span>
+            <Amount cents={s.cents} />
             {!s.categoryId && open && s.inside ? (
               <ul className="inside">
                 {s.inside.map((c) => (
@@ -72,15 +82,17 @@ export const Breakdown = ({ slices }: { slices: BreakdownSlice[] }) => {
                       {c.name}
                     </a>
                     <span className="bar-track" aria-hidden="true">
-                      <span
-                        className="bar-fill"
-                        style={{
-                          width: `${(c.cents / peak) * 100}%`,
-                          background: "color-mix(in srgb, var(--accent) 30%, var(--surface))",
-                        }}
-                      />
+                      {c.cents > 0 ? (
+                        <span
+                          className="bar-fill"
+                          style={{
+                            width: `${(c.cents / peak) * 100}%`,
+                            background: "color-mix(in srgb, var(--accent) 30%, var(--surface))",
+                          }}
+                        />
+                      ) : null}
                     </span>
-                    <span className="num amount">{formatDollars(c.cents)}</span>
+                    <Amount cents={c.cents} />
                   </li>
                 ))}
               </ul>

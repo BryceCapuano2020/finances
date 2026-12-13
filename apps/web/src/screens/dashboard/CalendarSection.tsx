@@ -6,6 +6,7 @@ import {
   formatDollars,
   type IsoDate,
   type IsoMonth,
+  movedCents,
   otherByDay,
 } from "@finances/core";
 import { ArrowLeftRight, ChevronDown, ChevronUp } from "lucide-react";
@@ -178,6 +179,7 @@ export const CalendarSection = ({ month, day }: { month: IsoMonth; day?: IsoDate
                 >
                   Transfers
                   <span className="num">{moved.length}</span>
+                  <span className="num">{formatDollars(movedCents(moved))}</span>
                   {groupOpen ? (
                     <ChevronUp size={16} strokeWidth={1.75} aria-hidden="true" />
                   ) : (

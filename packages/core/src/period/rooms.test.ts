@@ -14,6 +14,7 @@ describe("roomFigures", () => {
       tx({
         id: "r1",
         date: "2026-12-11",
+        accountId: "a2",
         amountCents: -500,
         categoryId: "dining",
         reviewed: false,

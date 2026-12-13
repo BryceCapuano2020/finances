@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { tx } from "../insights/testkit.ts";
+import { withoutPostedPending } from "./pending.ts";
+
+const posted = (over = {}) => tx({ id: "posted", amountCents: -163, date: "2026-12-08", ...over });
+const pending = (over = {}) =>
+  tx({ id: "pending", amountCents: -163, date: "2026-12-08", pending: true, ...over });
+const ids = (rows: ReturnType<typeof tx>[]) => withoutPostedPending(rows).map((t) => t.id);
+
+describe("withoutPostedPending", () => {
+  it("drops a pending row when a posted row has the same account, amount and day", () => {
+    expect(ids([pending(), posted()])).toEqual(["posted"]);
+  });
+
+  it("drops it when the posted copy lands one day either side", () => {
+    expect(ids([pending(), posted({ date: "2026-12-09" })])).toEqual(["posted"]);
+    expect(ids([pending({ date: "2026-12-09" }), posted()])).toEqual(["posted"]);
+  });
+
+  it("keeps a pending row with no posted copy", () => {
+    expect(ids([pending()])).toEqual(["pending"]);
+  });
+
+  it("keeps it when the account, amount or gap differs", () => {
+    expect(ids([pending(), posted({ accountId: "a2" })])).toEqual(["pending", "posted"]);
+    expect(ids([pending(), posted({ amountCents: -164 })])).toEqual(["pending", "posted"]);
+    expect(ids([pending(), posted({ date: "2026-12-10" })])).toEqual(["pending", "posted"]);
+  });
+
+  it("lets one posted row cancel only one pending row", () => {
+    expect(ids([pending({ id: "p1" }), pending({ id: "p2" }), posted()])).toEqual(["p2", "posted"]);
+  });
+
+  it("never drops a posted row", () => {
+    expect(ids([posted({ id: "x" }), posted({ id: "y" })])).toEqual(["x", "y"]);
+  });
+});
