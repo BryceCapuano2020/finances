@@ -23,6 +23,7 @@ it("allows same-origin JSON writes", async () => {
 
 it("rejects cross-site writes", async () => {
   const res = await send("POST", {
+    cookie: "CF_Authorization=x",
     "sec-fetch-site": "cross-site",
     "content-type": "application/json",
   });
@@ -32,6 +33,7 @@ it("rejects cross-site writes", async () => {
 it("falls back to Origin when Sec-Fetch-Site is missing", async () => {
   const ok = await send("POST", { origin: "https://app.test", "content-type": "application/json" });
   const bad = await send("POST", {
+    cookie: "CF_Authorization=x",
     origin: "https://evil.test",
     "content-type": "application/json",
   });
@@ -46,4 +48,22 @@ it("rejects writes whose body is not JSON", async () => {
 it("leaves the signed Plaid webhook alone", async () => {
   const res = await send("POST", { "content-type": "application/json" }, "/webhooks/plaid");
   expect(res.status).toBe(200);
+});
+
+it("allows cookie-less JSON writes from a native client", async () => {
+  const res = await send("PATCH", { "content-type": "application/json" });
+  expect(res.status).toBe(200);
+});
+
+it("still refuses a cookie-bearing write with no origin", async () => {
+  const res = await send("PATCH", {
+    cookie: "CF_Authorization=x",
+    "content-type": "application/json",
+  });
+  expect(res.status).toBe(403);
+});
+
+it("still requires JSON from a native client", async () => {
+  const res = await send("POST", { "content-type": "text/plain" });
+  expect(res.status).toBe(415);
 });
