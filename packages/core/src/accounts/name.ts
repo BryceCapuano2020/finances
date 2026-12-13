@@ -5,6 +5,7 @@ type NameInput = Pick<Account, "name" | "institution" | "type"> &
 
 const MASK_SUFFIX = /[\s\-–]*[(]?(?:x{2,}|\*{2,}|…|\.{3}|#)?\s*\d{4}[)]?$/i;
 const PAREN_MASK = /\s*\(\s*(?:\.{3}|…|x+|\*+)\s*([a-z0-9]{4})\s*\)\s*$/i;
+const PLAIN_MASK = /\s((?=[a-z]*\d)[a-z0-9]{4})$/i;
 const IMPORT_TAG = /\s*\(from [^)]*\)\s*$/i;
 const PRODUCT_WORDS = new Set([
   "roth",
@@ -45,6 +46,7 @@ const clean = (text: string, institution: string): string =>
       text
         .replace(IMPORT_TAG, "")
         .replace(PAREN_MASK, "")
+        .replace(PLAIN_MASK, "")
         .replace(MASK_SUFFIX, "")
         .replace(/\s+/g, " ")
         .trim(),
@@ -56,7 +58,8 @@ export const accountDisplayName = (a: NameInput): string => {
   const owner = a.userName?.trim();
   if (owner) return owner;
   if (VENMO.test(a.institution)) return "Venmo";
-  const mask = a.mask || PAREN_MASK.exec(a.name.replace(IMPORT_TAG, ""))?.[1] || undefined;
+  const bare = a.name.replace(IMPORT_TAG, "");
+  const mask = a.mask || PAREN_MASK.exec(bare)?.[1] || PLAIN_MASK.exec(bare)?.[1] || undefined;
   const product = clean(a.name, a.institution) || clean(a.officialName ?? "", a.institution);
   const banking = a.type === "cash" || a.type === "credit";
   const base = banking && mask ? a.institution : product || a.institution;

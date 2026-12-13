@@ -119,4 +119,24 @@ describe("accountDisplayName", () => {
       }),
     ).toBe("Venmo");
   });
+
+  it("gives the same name when run on its own output", () => {
+    const shapes = [
+      { ...base, name: "CHECKING PLUS (...1234)" },
+      {
+        ...base,
+        name: "ALEX SAMPLE ROTH IRA (...5678)",
+        institution: "Example Brokerage",
+        type: "investment" as const,
+      },
+      { ...base, name: "Brokerage Account (...a1b2)", type: "investment" as const },
+      { ...base, mask: "0000" },
+      { ...base, name: "Old Brokerage (from Monarch)", type: "investment" as const },
+    ];
+    for (const shape of shapes) {
+      const once = accountDisplayName(shape);
+      const { mask: _mask, ...rest } = shape as typeof shape & { mask?: string };
+      expect(accountDisplayName({ ...rest, name: once })).toBe(once);
+    }
+  });
 });
