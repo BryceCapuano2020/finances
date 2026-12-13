@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fedLabel, itemState } from "./plaid.ts";
+import { attentionCount, fedLabel, itemState } from "./plaid.ts";
 
 const item = (error: string | null) => ({
   itemId: "1",
@@ -40,5 +40,30 @@ describe("fedLabel", () => {
   });
   it("is empty without accounts", () => {
     expect(fedLabel([]).text).toBe("");
+  });
+});
+
+describe("attentionCount", () => {
+  const ok = (source: "plaid" | "snaptrade" | "monarch", good = true) => ({
+    source,
+    startedAt: "2030-12-10T07:00:00Z",
+    finishedAt: "2030-12-10T07:00:10Z",
+    ok: good,
+    counts: {},
+  });
+  const items = [item(null), item(null), item("ITEM_LOGIN_REQUIRED")];
+
+  it("counts every bank row when the bank sync failed", () => {
+    expect(attentionCount(items, { plaid: ok("plaid", false) }, new Set())).toBe(3);
+  });
+  it("counts only broken items when the sync is fine", () => {
+    expect(attentionCount(items, { plaid: ok("plaid") }, new Set())).toBe(1);
+  });
+  it("counts a failed source but never Monarch", () => {
+    expect(attentionCount([], { snaptrade: ok("snaptrade", false) }, new Set())).toBe(1);
+    expect(attentionCount([], { monarch: ok("monarch", false) }, new Set())).toBe(0);
+  });
+  it("counts stale institutions", () => {
+    expect(attentionCount([item(null)], {}, new Set(["Bank"]))).toBe(1);
   });
 });

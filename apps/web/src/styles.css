@@ -3658,6 +3658,21 @@ main:focus {
   min-height: 32px;
   font-size: 13px;
 }
+@media (min-width: 901px) and (max-height: 700px) {
+  .nav {
+    padding-block: var(--s3);
+    gap: 0;
+  }
+  .nav .nav-pages a {
+    min-height: 28px;
+  }
+  .nav-pages {
+    padding-bottom: var(--s1);
+  }
+  .nav-foot {
+    gap: 0;
+  }
+}
 .gear {
   display: none;
   margin-left: auto;

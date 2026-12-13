@@ -1,3 +1,5 @@
+import { type SyncStatus, sourceStatus } from "./syncStatus.ts";
+
 export interface PlaidItem {
   itemId: string;
   institutionName: string;
@@ -26,3 +28,23 @@ export const fedLabel = (
   ].filter(Boolean);
   return { text: parts.join(", "), title: accounts.map((a) => a.name).join(", ") };
 };
+
+export const bankState = (
+  item: PlaidItem,
+  plaidSync: SyncStatus["plaid"],
+  stale: ReadonlySet<string>,
+): { label: string; tone: "pos" | "neg" | "caution" } => {
+  const base = itemState(item);
+  if (item.error) return base;
+  if (plaidSync && !plaidSync.ok) return { label: "Failed", tone: "neg" };
+  if (stale.has(item.institutionName)) return { label: "Stale", tone: "caution" };
+  return base;
+};
+
+export const attentionCount = (
+  items: PlaidItem[],
+  syncs: SyncStatus,
+  stale: ReadonlySet<string>,
+): number =>
+  items.filter((i) => bankState(i, syncs.plaid, stale).tone !== "pos").length +
+  (["snaptrade"] as const).filter((n) => sourceStatus(n, syncs[n], 1, false).tone === "neg").length;

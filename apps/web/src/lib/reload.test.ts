@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../api.ts";
-import { shouldReloadPage } from "./reload.ts";
+import { canReloadPage, shouldReloadPage } from "./reload.ts";
 
 describe("shouldReloadPage", () => {
   it("reloads once on 401 or a network error", () => {
@@ -13,5 +13,14 @@ describe("shouldReloadPage", () => {
   it("ignores other errors", () => {
     expect(shouldReloadPage(new ApiError(500, "x"), false)).toBe(false);
     expect(shouldReloadPage(new Error("x"), false)).toBe(false);
+  });
+});
+
+describe("canReloadPage", () => {
+  it("is off in demo mode where edits live in memory", () => {
+    expect(canReloadPage("?demo")).toBe(false);
+  });
+  it("is on for the live app", () => {
+    expect(canReloadPage("")).toBe(true);
   });
 });

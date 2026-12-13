@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from "react";
+import { canReloadPage } from "../lib/reload.ts";
 
 interface Props {
   resetKey: string;
@@ -34,15 +35,17 @@ export class ErrorBoundary extends Component<Props, State> {
         >
           Retry
         </button>
-        <a
-          href={window.location.href}
-          onClick={(e) => {
-            e.preventDefault();
-            window.location.reload();
-          }}
-        >
-          Reload
-        </a>
+        {canReloadPage(window.location.search) ? (
+          <a
+            href={window.location.href}
+            onClick={(e) => {
+              e.preventDefault();
+              window.location.reload();
+            }}
+          >
+            Reload
+          </a>
+        ) : null}
         <details>
           <summary>Details</summary>
           <p className="muted small">{error.message}</p>

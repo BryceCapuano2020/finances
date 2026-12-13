@@ -1,5 +1,5 @@
 import { roomFigures } from "@finances/core";
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { LayerOverlays, LayersProvider } from "./components/Layers.tsx";
 import { OfflineStrip } from "./components/OfflineStrip.tsx";
@@ -14,7 +14,8 @@ import { DataProvider, useData } from "./data.tsx";
 import { pageTitle } from "./lib/hashRoute.ts";
 import { coreSnapshot } from "./lib/merchant.ts";
 import { navBadges } from "./lib/navBadges.ts";
-import { netWorthSeries } from "./lib/networth.ts";
+import { netWorthSeries, staleAccounts } from "./lib/networth.ts";
+import { attentionCount } from "./lib/plaid.ts";
 import { needsReviewCount } from "./lib/reviewCount.ts";
 import { monthEndLine } from "./lib/wealthLine.ts";
 import { useLocation, useRoute, useRouteEffects } from "./router.ts";
@@ -81,7 +82,7 @@ const Frame = ({
 const Shell = () => {
   const location = useLocation();
   const route = location.path;
-  const { snapshot, demo, refreshing, today, netWorth, plaidItems } = useData();
+  const { snapshot, demo, refreshing, today, netWorth, plaidItems, syncs } = useData();
   useRouteEffects(pageTitle(route));
   const Screen = SCREENS[route] ?? Dashboard;
   const core = roomFigures(coreSnapshot(snapshot), today);
@@ -92,7 +93,8 @@ const Shell = () => {
     wealth: { ...core.wealth, line },
     month: shortMonth(today),
   };
-  const broken = plaidItems.filter((i) => i.error).length;
+  const stale = new Set(staleAccounts(snapshot.accounts, today).map((a) => a.institution));
+  const broken = attentionCount(plaidItems, syncs, stale);
   const badges = useMemo(() => navBadges(coreSnapshot(snapshot), broken), [snapshot, broken]);
   return (
     <Frame
@@ -132,6 +134,9 @@ const Waiting = () => {
 
 const Failure = ({ message, retry }: { message: string; retry: () => void }) => {
   const route = useRoute();
+  useEffect(() => {
+    document.title = "Can't load | Finances";
+  }, []);
   return (
     <Frame route={route} sidebar={<Sidebar route={route} demo={demoUrl()} />}>
       <div className="empty" role="alert">

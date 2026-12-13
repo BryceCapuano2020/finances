@@ -7,7 +7,7 @@ import { Card } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { useAction } from "../../hooks/useAction.ts";
 import { staleAccounts } from "../../lib/networth.ts";
-import { fedLabel, itemState, type PlaidItem } from "../../lib/plaid.ts";
+import { bankState, fedLabel, type PlaidItem } from "../../lib/plaid.ts";
 import { openPlaidLink } from "../../lib/plaidLink.ts";
 import { syncAge } from "../../lib/syncPill.ts";
 import { ConnRow } from "./ConnRow.tsx";
@@ -141,14 +141,7 @@ export const PlaidItems = () => {
             (a) => a.source === "plaid" && a.institution === item.institutionName,
           ),
         );
-        const base = itemState(item);
-        const state = item.error
-          ? base
-          : plaidSync && !plaidSync.ok
-            ? { label: "Failed", tone: "neg" }
-            : stale.has(item.institutionName)
-              ? { label: "Stale", tone: "caution" }
-              : base;
+        const state = bankState(item, plaidSync, stale);
         const broken = item.error || (plaidSync && !plaidSync.ok);
         return (
           <ConnRow

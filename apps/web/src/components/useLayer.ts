@@ -1,8 +1,17 @@
 import { useCallback, useEffect, useRef } from "react";
 import { LAYER_CLOSE } from "../lib/keyGate.ts";
 
+let lastOpener: Element | null = null;
+
+const openerOf = (active: Element | null): Element | null =>
+  active?.closest("[data-layer]") ? lastOpener : active;
+
 export const useLayer = (onClose: () => void): (() => void) => {
-  const opener = useRef(document.activeElement);
+  const opener = useRef<Element | null>(null);
+  if (opener.current === null) {
+    opener.current = openerOf(document.activeElement);
+    lastOpener = opener.current;
+  }
   const latest = useRef(onClose);
   latest.current = onClose;
   const dismiss = useCallback(() => {

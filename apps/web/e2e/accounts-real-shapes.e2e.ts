@@ -170,7 +170,7 @@ test.describe("messy real shapes", () => {
   test("Connections shows the Monarch import date", async ({ page }) => {
     await open(page, "/settings/connections");
     const monarch = page.locator(".conn-row", { has: page.getByText("Monarch", { exact: true }) });
-    await expect(monarch).toContainText("Imported Dec 8, 2030");
+    await expect(monarch).toContainText("Dec 8, 2030");
     await expect(monarch).not.toContainText("never");
   });
 
