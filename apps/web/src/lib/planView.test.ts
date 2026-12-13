@@ -7,6 +7,7 @@ import {
   dueCount,
   dueLabel,
   leftCents,
+  overLabel,
   planRows,
   planTotals,
   vsAvgCents,
@@ -133,5 +134,15 @@ describe("bills", () => {
     expect(dueLabel("2030-12-14", "2030-12-13")).toBe("In 1 day");
     expect(dueLabel("2030-12-13", "2030-12-13")).toBe("Today");
     expect(dueLabel("2030-12-10", "2030-12-13")).toBe("Overdue");
+  });
+});
+
+describe("overLabel", () => {
+  it("shows whole dollars when the overspend is a dollar or more", () => {
+    expect(overLabel(700)).toBe("$7 over");
+  });
+
+  it("shows cents when the overspend is under a dollar", () => {
+    expect(overLabel(23)).toBe("$0.23 over");
   });
 });

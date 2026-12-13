@@ -152,30 +152,59 @@ describe("calendarMonth", () => {
 });
 
 describe("billsLeftCents", () => {
-  const snapshot = withStreams(rentStream);
-
-  it("sums upcoming streams due after today in the month", () => {
-    expect(billsLeftCents(snapshot, "2026-12", "2026-12-10")).toBe(150000);
-  });
-
-  it("ignores streams that missed two cycles", () => {
-    const stale = stream({
-      id: "s-old",
-      cadence: "monthly",
-      amountCents: -230000,
-      categoryId: "rent",
-      lastDate: "2026-01-15",
-      nextDate: "2026-12-20",
+  const plan = (rentCents: number, spentCents: number) =>
+    ledger({
+      transactions: spentCents ? [spend("r", "2026-12-01", spentCents, "rent")] : [],
+      recurring: [rentStream],
+      budget: [{ month: "2026-12", categoryId: "rent", plannedCents: rentCents, rolloverCents: 0 }],
     });
-    expect(billsLeftCents(withStreams(rentStream, stale), "2026-12", "2026-12-10")).toBe(150000);
-    const days = calendarMonth(withStreams(stale), "2026-12", "2026-12-10");
-    expect(days.flatMap((d) => d.bills)).toEqual([]);
+
+  it("sums plan minus spent over fixed categories", () => {
+    expect(billsLeftCents(plan(150000, 0), "2026-12", "2026-12-10")).toBe(150000);
+    expect(billsLeftCents(plan(150000, 100000), "2026-12", "2026-12-10")).toBe(50000);
   });
 
-  it("is zero once they are past or absent", () => {
-    expect(billsLeftCents(snapshot, "2026-12", "2026-12-15")).toBe(0);
-    expect(billsLeftCents(withStreams(), "2026-12", "2026-12-10")).toBe(0);
+  it("floors each category at zero", () => {
+    expect(billsLeftCents(plan(150000, 170000), "2026-12", "2026-12-10")).toBe(0);
   });
+
+  it("ignores flexible categories and unpaid recurring streams", () => {
+    const snapshot = ledger({
+      transactions: [],
+      recurring: [rentStream],
+      budget: [{ month: "2026-12", categoryId: "dining", plannedCents: 40000, rolloverCents: 0 }],
+    });
+    expect(billsLeftCents(snapshot, "2026-12", "2026-12-10")).toBe(0);
+  });
+});
+
+describe("unplanned fixed spending", () => {
+  it("is not a paid bill when the month has a plan and the category has none", () => {
+    const snapshot = ledger({
+      transactions: [spend("r", "2026-12-01", 5000, "rent")],
+      budget: [{ month: "2026-12", categoryId: "dining", plannedCents: 40000, rolloverCents: 0 }],
+    });
+    expect(calendarMonth(snapshot, "2026-12", "2026-12-10").flatMap((d) => d.bills)).toEqual([]);
+    expect(billsPaid(snapshot, "2026-12", "2026-12-10").paidCents).toBe(0);
+  });
+
+  it("stays a paid bill when the month has no plan", () => {
+    const snapshot = ledger({ transactions: [spend("r", "2026-12-01", 5000, "rent")] });
+    expect(billsPaid(snapshot, "2026-12", "2026-12-10").paidCents).toBe(5000);
+  });
+});
+
+it("ignores streams that missed two cycles", () => {
+  const stale = stream({
+    id: "s-old",
+    cadence: "monthly",
+    amountCents: -230000,
+    categoryId: "rent",
+    lastDate: "2026-01-15",
+    nextDate: "2026-12-20",
+  });
+  const days = calendarMonth(withStreams(stale), "2026-12", "2026-12-10");
+  expect(days.flatMap((d) => d.bills)).toEqual([]);
 });
 
 describe("dayTransactions", () => {

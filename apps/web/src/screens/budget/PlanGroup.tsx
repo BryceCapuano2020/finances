@@ -1,8 +1,10 @@
-import { formatDollars, formatSigned } from "@finances/core";
+import { formatDollars, formatSigned, type IsoMonth } from "@finances/core";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { Card, ProgressBar } from "../../components/ui.tsx";
+import { breakdownHref } from "../../lib/countedList.ts";
 import {
   leftCents,
+  overLabel,
   type PlanComparison,
   type PlanRow,
   planTotals,
@@ -47,20 +49,22 @@ const Figures = ({
       </>
     );
   }
-  const left = leftCents(row);
+  const over = -leftCents(row);
   return (
     <>
       <td className="num r">
+        {row.rolloverCents !== 0 ? (
+          <span className="plan-carry muted small" title="Carried over">
+            {formatSigned(row.rolloverCents)}
+          </span>
+        ) : null}
+        {row.capCents <= 0 ? (
+          <span className="plan-carry muted small">Avg {formatDollars(row.avgMonthCents)}</span>
+        ) : null}
         <PlanCell name={row.name} cents={row.plannedCents} onSave={onPlanned} />
       </td>
       <td className="num r">
-        {row.capCents <= 0 ? (
-          <span className="muted small">Avg {formatDollars(row.avgMonthCents)}</span>
-        ) : left < 0 ? (
-          <span className="chip neg">{formatDollars(-left)} over</span>
-        ) : (
-          `${formatDollars(left)} left`
-        )}
+        {over > 0 && row.capCents > 0 ? <span className="chip neg">{overLabel(over)}</span> : null}
       </td>
     </>
   );
@@ -69,6 +73,7 @@ const Figures = ({
 export const PlanGroup = ({
   title,
   rows,
+  month,
   view,
   editing,
   onPlanned,
@@ -76,6 +81,7 @@ export const PlanGroup = ({
 }: {
   title: string;
   rows: PlanRow[];
+  month: IsoMonth;
   view: PlanComparison;
   editing: boolean;
   onPlanned: (categoryId: string, cents: number) => void;
@@ -88,7 +94,7 @@ export const PlanGroup = ({
         "Category",
         "Spent",
         view === "avg" ? "Avg month" : "Plan",
-        view === "avg" ? "Vs avg" : "Left",
+        view === "avg" ? "Vs avg" : "Over",
       ]}
       editing={editing}
     >
@@ -97,12 +103,14 @@ export const PlanGroup = ({
         const avg = view === "avg";
         const top = Math.max(avg || !planned ? r.avgMonthCents : r.capCents, r.spentCents);
         return (
-          <tr key={r.id} className={`plan-row ${editing ? "editing" : ""}`}>
+          <tr key={r.id} className="plan-row">
             <th scope="row" className="plan-name">
               <span className="plan-icon">
                 <CategoryIcon name={r.name} group={r.group} size={15} />
               </span>
-              {r.name}
+              <a className="plan-link" href={breakdownHref(month, r.id)}>
+                {r.name}
+              </a>
             </th>
             <td className={avg || planned ? "" : "plan-ghost"}>
               <ProgressBar
@@ -113,11 +121,11 @@ export const PlanGroup = ({
             </td>
             <td className="num r">{formatDollars(r.spentCents)}</td>
             <Figures row={r} view={view} onPlanned={(cents) => onPlanned(r.id, cents)} />
-            {editing ? (
-              <td className="r">
+            <td className="r">
+              {editing ? (
                 <Switch label={`Include ${r.name}`} checked onChange={() => onTurnOff(r.id)} />
-              </td>
-            ) : null}
+              ) : null}
+            </td>
           </tr>
         );
       })}

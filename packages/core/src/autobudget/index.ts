@@ -1,6 +1,7 @@
 import { completeMonthsBefore, expenseTransactions, inMonth, spentCents } from "../budget/spend.ts";
 import { median, roundTo, sum } from "../budget/stats.ts";
 import type { BudgetLine, Category, IsoMonth, RecurringStream, Snapshot } from "../domain.ts";
+import { liveStreams } from "../recurring/live.ts";
 
 const FLEX_MONTHS = 6;
 const YEAR_MONTHS = 12;
@@ -34,7 +35,7 @@ export const autoBudget = (snapshot: Snapshot, month: IsoMonth): BudgetLine[] =>
     }
     const typical = median(monthlySpend(c.id, flexMonths));
     if (c.variability === "fixed") {
-      const stream = latestStream(snapshot.recurring, c.id);
+      const stream = latestStream(liveStreams(snapshot.recurring, snapshot.asOf), c.id);
       if (stream) return Math.abs(stream.amountCents);
     }
     return roundPlan(typical);

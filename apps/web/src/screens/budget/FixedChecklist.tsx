@@ -36,7 +36,7 @@ export const FixedChecklist = ({
     >
       <PlanTable label="Bills" heads={["Name", "Due", "Amount", "Status"]} editing={editing}>
         {rows.map((r) => (
-          <tr key={r.id} className={`plan-row plan-bill ${editing ? "editing" : ""}`}>
+          <tr key={r.id} className="plan-row plan-bill">
             <th scope="row" className="plan-name">
               <span className="plan-icon">
                 <CategoryIcon name={r.name} group={r.group} size={15} />
@@ -57,17 +57,15 @@ export const FixedChecklist = ({
                 <span className="muted small">{dueLabel(r.date, today)}</span>
               )}
             </td>
-            {editing ? (
-              <td className="r">
-                {r.categoryId ? (
-                  <Switch
-                    label={`Include ${r.name}`}
-                    checked
-                    onChange={() => r.categoryId && onTurnOff(r.categoryId)}
-                  />
-                ) : null}
-              </td>
-            ) : null}
+            <td className="r">
+              {editing && r.categoryId ? (
+                <Switch
+                  label={`Include ${r.name}`}
+                  checked
+                  onChange={() => r.categoryId && onTurnOff(r.categoryId)}
+                />
+              ) : null}
+            </td>
           </tr>
         ))}
       </PlanTable>

@@ -33,16 +33,16 @@ test("nothing is red against the avg month", async ({ page }) => {
   await expect(page.locator(".plan-row .chip.neg")).toHaveCount(0);
 });
 
-test("Against plan shows spent, plan and left, red only when over", async ({ page }) => {
+test("Against plan shows spent, plan and over, red only when over", async ({ page }) => {
   await against(page, "Against plan").click();
   await expect(group(page, "Flexible").locator("thead th")).toHaveText([
     "Category",
     "Progress",
     "Spent",
     "Plan",
-    "Left",
+    "Over",
   ]);
-  await expect(tiles(page)).toHaveText(["Flexible left", "Bills left", "Days left"]);
+  await expect(tiles(page)).toHaveText(["Flexible", "Bills left", "Days left"]);
   const over = page.locator(".plan-row .chip.neg");
   expect(await over.count()).toBeGreaterThan(0);
   await expect(over.first()).toHaveText(/ over$/);
@@ -67,7 +67,6 @@ test("a plan is set in place with Enter, cancelled with Escape and saved on blur
   await page.keyboard.press("Enter");
   const value = pets.getByRole("button", { name: "Edit plan for Pets" });
   await expect(value).toHaveText("$75");
-  await expect(pets).toContainText("$75 left");
   await value.click();
   await page.keyboard.type("90");
   await page.getByRole("heading", { name: /Budget/ }).click();
@@ -105,7 +104,7 @@ for (const view of ["Against avg month", "Against plan"] as const) {
   test(`${view} fits a phone with Edit open`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await against(page, view).click();
-    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByRole("button", { name: "Turn off", exact: true }).click();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
     ).toBeLessThanOrEqual(0);

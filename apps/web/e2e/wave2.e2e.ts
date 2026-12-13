@@ -28,7 +28,7 @@ test.describe("budget v2", () => {
   test("a new month copies the previous one only when asked", async ({ page }) => {
     await page.getByRole("button", { name: "Next period" }).click();
     await expect(page.getByRole("heading", { name: "Budget Jan 2031" })).toBeVisible();
-    await expect(page.getByText("This month has no budget yet.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copy last month" })).toBeVisible();
     await page.getByRole("button", { name: "Against plan", exact: true }).click();
     await expect(page.getByRole("button", { name: "Set plan for Restaurants" })).toBeVisible();
     await page.getByRole("button", { name: "Copy last month" }).click();

@@ -49,7 +49,7 @@ export const budgetSections = (
   categories: Category[],
   budget: BudgetLine[],
   transactions: Transaction[],
-  { off, showUnused }: { off: string[]; showUnused: boolean },
+  { off, showUnused, keep }: { off: string[]; showUnused: boolean; keep?: Set<string> },
 ): BudgetSection[] => {
   const spent = spentByCategory(month, transactions);
   const lines = new Map(budget.filter((l) => l.month === month).map((l) => [l.categoryId, l]));
@@ -81,7 +81,12 @@ export const budgetSections = (
           tone: toneFor(pct, key),
         };
       })
-      .filter((r) => showUnused || r.plannedCents + r.rolloverCents + r.spentCents !== 0);
+      .filter(
+        (r) =>
+          showUnused ||
+          keep?.has(r.category.id) ||
+          r.plannedCents + r.rolloverCents + r.spentCents !== 0,
+      );
     return {
       key,
       label,

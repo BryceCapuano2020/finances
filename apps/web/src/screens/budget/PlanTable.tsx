@@ -27,11 +27,9 @@ export const PlanTable = ({
         <th scope="col" className="r">
           {heads[3]}
         </th>
-        {editing ? (
-          <th scope="col">
-            <span className="sr">On</span>
-          </th>
-        ) : null}
+        <th scope="col">
+          <span className="sr">On</span>
+        </th>
       </tr>
     </thead>
     <tbody>{children}</tbody>

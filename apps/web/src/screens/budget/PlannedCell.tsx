@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { centsToInput, parsePlanned, plannedLabel } from "../../lib/moneyInput.ts";
+import { centsToInput, dollarsToCents, parsePlanned, plannedLabel } from "../../lib/moneyInput.ts";
 
 const INVALID_MS = 1200;
 
@@ -57,12 +57,14 @@ export const PlannedCell = ({
       }}
       onBlur={() => {
         const parsed = parsePlanned(text ?? "");
-        if (!cancelled.current && !parsed.ok) {
+        const capped = parsed.ok && dollarsToCents(text ?? "") !== parsed.cents;
+        if (!cancelled.current && (!parsed.ok || capped)) {
           setInvalid(true);
           clearTimeout(timer.current);
           timer.current = setTimeout(() => setInvalid(false), INVALID_MS);
         }
-        if (!cancelled.current && parsed.ok && parsed.cents !== cents) onSave(parsed.cents);
+        if (!cancelled.current && parsed.ok && !capped && parsed.cents !== cents)
+          onSave(parsed.cents);
         setText(null);
       }}
     />

@@ -1,32 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openDemo, pick } from "./helpers.ts";
 
-const dollars = (text: string): number => Number(text.replace(/[^0-9.-]/g, "") || 0);
-
 test.beforeEach(async ({ page }) => openDemo(page, "/plan"));
 
 const plan = (page: Page) => page.getByRole("button", { name: "Against plan", exact: true });
-
-test("left is never below planned minus spent in any row", async ({ page }) => {
-  await page.getByRole("button", { name: "Next period" }).click();
-  await expect(page.getByRole("heading", { name: "Budget Jan 2031" })).toBeVisible();
-  await page.getByRole("button", { name: "Copy last month" }).click();
-  await plan(page).click();
-  const rows = page.locator(
-    'section[aria-label="Flexible"] tbody tr, section[aria-label="Non-monthly"] tbody tr',
-  );
-  const n = await rows.count();
-  expect(n).toBeGreaterThan(3);
-  for (let i = 0; i < n; i++) {
-    const cells = rows.nth(i).locator("td");
-    const planned = dollars((await cells.nth(2).innerText()).replace("Set", ""));
-    const spent = dollars(await cells.nth(1).innerText());
-    const leftText = await cells.nth(3).innerText();
-    if (planned === 0) continue;
-    const left = (leftText.includes("over") ? -1 : 1) * dollars(leftText);
-    expect(left).toBeGreaterThanOrEqual(planned - spent);
-  }
-});
 
 test("the groups share one column grid", async ({ page }) => {
   const xs = async (name: string) =>
@@ -73,7 +50,7 @@ test("on a phone every plan figure is visible and nothing overflows", async ({ p
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   ).toBeLessThanOrEqual(0);
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("button", { name: "Turn off", exact: true }).click();
   const row = page.locator('section[aria-label="Flexible"] tbody tr').first();
   for (const sel of ["th", "td:nth-child(3)", "td:nth-child(4)", "td:nth-child(5)", ".switch"]) {
     const box = (await row.locator(sel).first().boundingBox()) ?? { x: -1, width: 9999 };

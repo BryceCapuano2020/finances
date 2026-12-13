@@ -3,6 +3,8 @@ import type { Category, IsoDate, IsoMonth, Snapshot, Transaction } from "../doma
 import { withoutPostedPending } from "../flows/pending.ts";
 import { nextOccurrence } from "../recurring/cadence.ts";
 import { liveStreams } from "../recurring/live.ts";
+import { unplannedFixedIds } from "./fixed-plan.ts";
+import { budgetFor } from "./for-month.ts";
 import { countedIn, countedSpending, expenseTransactions, spentCents } from "./spend.ts";
 
 export interface CalendarBill {
@@ -53,7 +55,8 @@ const idsOf = (snapshot: Snapshot, ...kinds: Array<Category["variability"]>): Se
 const fixedIds = (snapshot: Snapshot): Set<string> => idsOf(snapshot, "fixed");
 
 const paidBills = (snapshot: Snapshot, month: IsoMonth): Map<IsoDate, CalendarBill[]> => {
-  const fixed = fixedIds(snapshot);
+  const unplanned = unplannedFixedIds(snapshot, month);
+  const fixed = new Set([...fixedIds(snapshot)].filter((id) => !unplanned.has(id)));
   const names = new Map(snapshot.categories.map((c) => [c.id, c.name]));
   const rows = countedIn(
     snapshot,
@@ -130,10 +133,20 @@ export const calendarMonth = (
 export const dayTransactions = (snapshot: Snapshot, date: IsoDate): Transaction[] =>
   countedSpending(snapshot, monthOf(date), true).filter((t) => t.date === date);
 
-export const billsLeftCents = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): number =>
+const upcomingCents = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): number =>
   [...upcomingBills(snapshot, month, today).values()]
     .flat()
     .reduce((total, bill) => total + bill.amountCents, 0);
+
+export const billsLeftCents = (snapshot: Snapshot, month: IsoMonth, _today: IsoDate): number => {
+  const fixed = fixedIds(snapshot);
+  const spent = new Map<string, number>();
+  for (const t of countedSpending(snapshot, month, true))
+    spent.set(t.categoryId ?? "", (spent.get(t.categoryId ?? "") ?? 0) - t.amountCents);
+  return budgetFor(snapshot, month)
+    .filter((l) => fixed.has(l.categoryId))
+    .reduce((total, l) => total + Math.max(0, l.plannedCents - (spent.get(l.categoryId) ?? 0)), 0);
+};
 
 export const upcomingBillCents = (
   snapshot: Snapshot,
@@ -156,7 +169,7 @@ export const billsPaid = (
     .filter(([date]) => date <= today)
     .flatMap(([, list]) => list)
     .reduce((total, bill) => total + bill.amountCents, 0);
-  return { paidCents, totalCents: paidCents + billsLeftCents(snapshot, month, today) };
+  return { paidCents, totalCents: paidCents + upcomingCents(snapshot, month, today) };
 };
 
 const withoutCategories = (snapshot: Snapshot, ids: Set<string>): Snapshot => ({

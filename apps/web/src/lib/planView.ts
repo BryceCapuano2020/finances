@@ -1,6 +1,8 @@
 import {
   type CategoryAverage,
   daysBetween,
+  formatCents,
+  formatDollars,
   type IsoDate,
   type IsoMonth,
   monthEnd,
@@ -19,6 +21,7 @@ export interface PlanRow {
   avgMonthCents: number;
   avgToDateCents: number;
   plannedCents: number;
+  rolloverCents: number;
   capCents: number;
 }
 
@@ -44,6 +47,7 @@ export const planRows = (
     avgMonthCents: averages.get(r.category.id)?.avgMonthCents ?? 0,
     avgToDateCents: averages.get(r.category.id)?.avgToDateCents ?? 0,
     plannedCents: r.plannedCents,
+    rolloverCents: r.rolloverCents,
     capCents: r.plannedCents + r.rolloverCents,
   }));
 
@@ -91,3 +95,6 @@ export const dueLabel = (date: IsoDate, today: IsoDate): string => {
   if (days === 0) return "Today";
   return `In ${days} ${days === 1 ? "day" : "days"}`;
 };
+
+export const overLabel = (overCents: number): string =>
+  `${overCents < 100 ? formatCents(overCents) : formatDollars(overCents)} over`;

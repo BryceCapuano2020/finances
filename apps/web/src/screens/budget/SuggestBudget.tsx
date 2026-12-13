@@ -9,21 +9,26 @@ export const SuggestBudget = ({
   categories,
   onSave,
   onCopy,
+  onOpenChange,
 }: {
   month: IsoMonth;
   suggested: BudgetLine[];
   categories: Category[];
   onSave: (lines: BudgetLine[]) => void;
   onCopy?: (() => void) | undefined;
+  onOpenChange: (open: boolean) => void;
 }) => {
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
   const [draft, setDraft] = useState(suggested);
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    onOpenChange(next);
+  };
   const names = new Map(categories.map((c) => [c.id, c.name]));
 
   if (!open) {
     return (
       <div className="suggest-offer">
-        <p className="muted">This month has no budget yet.</p>
         <button
           type="button"
           className="btn primary"
@@ -39,9 +44,6 @@ export const SuggestBudget = ({
           <button type="button" className="btn" onClick={onCopy}>
             Copy last month
           </button>
-        ) : null}
-        {suggested.length === 0 ? (
-          <span className="muted small">Not enough history to suggest one.</span>
         ) : null}
       </div>
     );

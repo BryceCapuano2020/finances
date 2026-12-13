@@ -1,0 +1,154 @@
+import { expect, type Page, test } from "@playwright/test";
+import { openDemo } from "./helpers.ts";
+
+const JAN = "/plan?p=month:2031-01-01";
+const NOV = "/plan?p=month:2030-11-01";
+const group = (page: Page, name: string) => page.locator(`section.card[aria-label="${name}"]`);
+const row = (page: Page, name: string, category: string) =>
+  group(page, name).locator("tbody tr").filter({ hasText: category });
+const againstPlan = (page: Page) =>
+  page.getByRole("button", { name: "Against plan", exact: true }).click();
+const tile = (page: Page, label: string) =>
+  page.locator('section[aria-label="Budget pace"] .tile').filter({ hasText: label });
+
+test("Bills left on Plan matches Overview in every month", async ({ page }) => {
+  for (const [plan, spending] of [
+    ["/plan", "/spending"],
+    [JAN, "/spending?p=month:2031-01-01"],
+  ] as const) {
+    await openDemo(page, plan);
+    const onPlan = await tile(page, "Bills left").locator(".value").innerText();
+    await openDemo(page, spending);
+    const stats = await page.locator(".hero-stats").innerText();
+    const onOverview = stats.match(/Bills left\s*(\$[\d,]+)/)?.[1];
+    expect(onPlan).toBe(onOverview);
+  }
+});
+
+test("a carried over amount shows next to the plan so the row adds up", async ({ page }) => {
+  await openDemo(page, "/plan");
+  await againstPlan(page);
+  const groceries = row(page, "Flexible", "Groceries");
+  await expect(groceries.locator(".plan-carry")).toHaveText("+$40");
+});
+
+test("an empty month keeps its rows with history while one amount is typed", async ({ page }) => {
+  await openDemo(page, JAN);
+  await againstPlan(page);
+  const flexible = group(page, "Flexible");
+  const before = await flexible.locator("tbody tr").count();
+  await row(page, "Flexible", "Restaurants")
+    .getByRole("button", { name: "Set plan for Restaurants" })
+    .click();
+  await page.keyboard.type("300");
+  await page.keyboard.press("Enter");
+  await expect(
+    row(page, "Flexible", "Restaurants").getByRole("button", { name: "Edit plan for Restaurants" }),
+  ).toBeFocused();
+  await expect(flexible.locator("tbody tr")).toHaveCount(before - 1);
+  await expect(row(page, "Flexible", "Pets")).toHaveCount(0);
+  await expect(row(page, "Flexible", "Groceries")).toContainText("Avg");
+  await expect(page.locator(".plan-row .fill.bad")).toHaveCount(0);
+});
+
+test("a closed month shows spent only, no bills left, days left or paycheck callout", async ({
+  page,
+}) => {
+  await openDemo(page, NOV);
+  await expect(page.locator('section[aria-label="Budget pace"] .tile')).toHaveCount(1);
+  await expect(page.getByText("Bills left")).toHaveCount(0);
+  await expect(page.getByText("Days left")).toHaveCount(0);
+  await expect(page.locator(".callout")).toHaveCount(0);
+});
+
+test("an unplanned month and an unaffordable history show no caption sentences", async ({
+  page,
+}) => {
+  await openDemo(page, JAN);
+  await expect(page.getByText(/no budget yet|Not enough history/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Suggest a budget" })).toBeVisible();
+});
+
+test("an open budget draft hides the tables that edit the same month", async ({ page }) => {
+  await openDemo(page, JAN);
+  await page.getByRole("button", { name: "Suggest a budget" }).click();
+  await expect(page.getByText("Suggested budget")).toBeVisible();
+  await expect(group(page, "Flexible")).toHaveCount(0);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(group(page, "Flexible")).toBeVisible();
+});
+
+test("turning switches on does not move the columns", async ({ page }) => {
+  await openDemo(page, "/plan");
+  await againstPlan(page);
+  const spent = group(page, "Flexible").getByRole("columnheader", { name: "Spent" });
+  const before = await spent.boundingBox();
+  await page.getByRole("button", { name: "Turn off", exact: true }).click();
+  await expect(page.getByRole("switch", { name: "Include Groceries" })).toBeVisible();
+  expect(await spent.boundingBox()).toEqual(before);
+});
+
+test("an amount over the limit is flagged and not saved", async ({ page }) => {
+  await openDemo(page, "/plan");
+  await againstPlan(page);
+  const groceries = row(page, "Flexible", "Groceries");
+  await groceries.getByRole("button", { name: "Edit plan for Groceries" }).click();
+  await page.keyboard.type("250000");
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Plan for Groceries")).toHaveAttribute("aria-invalid", "true");
+  await page.keyboard.press("Escape");
+  await expect(groceries.getByRole("button", { name: "Edit plan for Groceries" })).toHaveText(
+    "$450",
+  );
+});
+
+test("removing a fund offers Undo and an empty card has no table", async ({ page }) => {
+  await openDemo(page, "/plan");
+  await page.getByRole("button", { name: "Remove fund Insurance" }).click();
+  await expect(group(page, "Sinking funds").locator("table")).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: "Remove fund Insurance" })).toBeVisible();
+});
+
+test("a category name opens its transactions for the month", async ({ page }) => {
+  await openDemo(page, "/plan");
+  await row(page, "Flexible", "Groceries").getByRole("link", { name: "Groceries" }).click();
+  await expect(page).toHaveURL(/transactions\?cat=.*counted=2030-12/);
+});
+
+test("Against plan has no left or per day figure", async ({ page }) => {
+  await openDemo(page, "/plan");
+  await againstPlan(page);
+  await expect(page.getByText(/Flexible left|a day/)).toHaveCount(0);
+  await expect(group(page, "Flexible").getByRole("columnheader", { name: "Left" })).toHaveCount(0);
+  await expect(row(page, "Flexible", "Groceries")).not.toContainText("left");
+});
+
+test("a row with no plan shows a muted Avg figure and no red", async ({ page }) => {
+  await openDemo(page, JAN);
+  await againstPlan(page);
+  await expect(row(page, "Flexible", "Groceries")).toContainText("Avg $");
+  await expect(page.locator(".plan-row .fill.bad, .plan-row .chip.neg")).toHaveCount(0);
+});
+
+test("at 1024 the page does not scroll sideways and the sinking fund lines up", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openDemo(page, "/plan");
+  await againstPlan(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1024);
+  const gap = await page.evaluate(() => {
+    const th = [...document.querySelectorAll("th")].find((t) => t.textContent === "Target");
+    const input = document.querySelector<HTMLInputElement>(
+      'input[aria-label="Budget for Insurance target"]',
+    );
+    if (!th || !input) return 99;
+    const text =
+      th.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(th).paddingRight);
+    const value =
+      input.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(input).paddingRight);
+    return Math.abs(text - value);
+  });
+  expect(gap).toBeLessThan(2);
+});

@@ -138,15 +138,34 @@ describe("unplanned spending under Fixed", () => {
   const sections = budgetSections("2030-12", withSupplies, lines, spend, ALL);
   const keys = (id: string) => sections.find((s) => s.rows.some((r) => r.category.id === id))?.key;
 
-  it("moves a fixed category with spend and no plan to Flex", () => {
+  it("moves a fixed category with spend and no plan to Flex only", () => {
     expect(keys("supplies")).toBe("flexible");
     expect(keys("rent")).toBe("fixed");
-    const row = sections.flatMap((s) => s.rows).find((r) => r.category.id === "supplies");
-    expect(row?.tone).toBe("bad");
+    expect(sections.filter((s) => s.rows.some((r) => r.category.id === "supplies"))).toHaveLength(
+      1,
+    );
   });
 
   it("keeps it in Fixed while the month has no plan at all", () => {
     const empty = budgetSections("2030-12", withSupplies, [], spend, ALL);
     expect(empty[0]?.rows.map((r) => r.category.id)).toContain("supplies");
+  });
+});
+
+describe("rows kept by history", () => {
+  const history = new Set(["car"]);
+  const ids = (keep?: Set<string>) =>
+    budgetSections("2030-12", categories, [], [], {
+      off: [],
+      showUnused: false,
+      ...(keep ? { keep } : {}),
+    }).flatMap((s) => s.rows.map((r) => r.category.id));
+
+  it("hides unused rows without history", () => {
+    expect(ids()).toEqual([]);
+  });
+
+  it("keeps a row that has history even when it is unplanned and unspent", () => {
+    expect(ids(history)).toEqual(["car"]);
   });
 });

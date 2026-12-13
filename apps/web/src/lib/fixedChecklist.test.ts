@@ -1,6 +1,5 @@
 import {
   type Account,
-  billsLeftCents,
   billsPaid,
   type Category,
   type RecurringStream,
@@ -96,7 +95,6 @@ describe("billRows", () => {
     const paid = billsPaid(snapshot, "2030-12", "2030-12-10");
     expect(sums.paidCents).toBe(paid.paidCents);
     expect(sums.totalCents).toBe(paid.totalCents);
-    expect(sums.leftCents).toBe(billsLeftCents(snapshot, "2030-12", "2030-12-10"));
   });
 
   it("links an upcoming bill to its last charge", () => {
