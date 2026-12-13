@@ -5,6 +5,7 @@ import {
   duplicateOf,
   fitKind,
   isDirty,
+  mergeTargets,
   settleDraft,
   sortCategories,
 } from "./model.ts";
@@ -106,5 +107,20 @@ describe("countTransactions", () => {
       { categoryId: null },
     ]);
     expect([counts.get("a"), counts.get("b"), counts.get("z")]).toEqual([2, 1, undefined]);
+  });
+});
+
+describe("mergeTargets", () => {
+  it("lists other categories of the same type, sorted by group then name", () => {
+    const from = cat({ id: "from", name: "Pets", group: "Lifestyle" });
+    const targets = mergeTargets(from, [
+      from,
+      cat({ id: "z", name: "Zoo", group: "Lifestyle" }),
+      cat({ id: "p", name: "Pay", group: "Income", kind: "income" }),
+      cat({ id: "t", name: "Move", group: "Transfers", kind: "transfer" }),
+      cat({ id: "b", name: "Bus", group: "Transport" }),
+      cat({ id: "a", name: "Books", group: "Lifestyle" }),
+    ]);
+    expect(targets.map((c) => c.id)).toEqual(["a", "z", "b"]);
   });
 });

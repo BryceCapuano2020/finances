@@ -58,7 +58,7 @@ export const GoalCard = ({
       >
         Edit
       </button>
-      <button type="button" className="btn ghost" onClick={onDelete}>
+      <button type="button" className="btn ghost" disabled={locked} onClick={onDelete}>
         Delete
       </button>
     </div>

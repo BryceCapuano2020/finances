@@ -2,7 +2,8 @@ import type { Category, Variability } from "@finances/core";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { Select } from "../../components/Select.tsx";
-import { duplicateOf, fitKind } from "./model.ts";
+import { GroupField } from "./GroupField.tsx";
+import { duplicateOf, fitKind, mergeTargets } from "./model.ts";
 
 const VARIABILITY: { value: Variability; label: string }[] = [
   { value: "fixed", label: "Fixed" },
@@ -59,9 +60,11 @@ export const CategoryForm = ({
   const set = <K extends keyof Category>(key: K, value: Category[K]) =>
     onChange({ ...draft, [key]: value });
   const groups = [...new Set(categories.map((c) => c.group))];
-  const targets = categories
-    .filter((c) => c.id !== draft.id)
-    .map((c) => ({ value: c.id, label: c.name, hint: c.group }));
+  const targets = mergeTargets(draft, categories).map((c) => ({
+    value: c.id,
+    label: c.name,
+    hint: c.group,
+  }));
 
   return (
     <>
@@ -82,20 +85,12 @@ export const CategoryForm = ({
             onChange={(e) => set("name", e.target.value)}
           />
         </label>
-        <label className="field">
-          Group
-          <input
-            list="category-groups"
-            value={draft.group}
-            maxLength={MAX_NAME}
-            onChange={(e) => set("group", e.target.value)}
-          />
-          <datalist id="category-groups">
-            {groups.map((g) => (
-              <option key={g} value={g} />
-            ))}
-          </datalist>
-        </label>
+        <GroupField
+          value={draft.group}
+          groups={groups}
+          maxLength={MAX_NAME}
+          onChange={(group) => set("group", group)}
+        />
         {taken === null ? null : (
           <p className="small muted" role="alert">
             Already in {taken}

@@ -81,13 +81,13 @@ for (const size of [
   test.describe(`goal editor at ${size.width}`, () => {
     test.use({ viewport: size });
 
-    test("edit opens in place on the card", async ({ page }) => {
+    test("edit opens the goal in a drawer and keeps the cards in place", async ({ page }) => {
       await open(page);
       await page
         .getByRole("region", { name: "Trip" })
         .getByRole("button", { name: "Edit" })
         .click();
-      const card = page.getByRole("region", { name: "Trip" });
+      const card = page.locator(".drawer");
       await expect(card.getByLabel("Name")).toHaveValue("Trip");
       await expect(page.getByRole("button", { name: "Save" })).toHaveCount(1);
       const names = await page
@@ -99,7 +99,7 @@ for (const size of [
     test("fields run in one column in order", async ({ page }) => {
       await open(page);
       await page.getByRole("button", { name: "Add goal" }).click();
-      const card = page.locator(".cards > *").last();
+      const card = page.locator(".drawer");
       const labels = ["Name", "Target", "Target date", "Monthly"];
       const tops: number[] = [];
       for (const label of labels) {
@@ -122,7 +122,7 @@ for (const size of [
         .getByRole("region", { name: "Trip" })
         .getByRole("button", { name: "Edit" })
         .click();
-      const card = page.getByRole("region", { name: "Trip" });
+      const card = page.locator(".drawer");
       await expect(card.getByRole("checkbox")).toHaveCount(3);
       await expect(card.getByRole("checkbox", { name: "Sample Bank 1234" })).toBeVisible();
       await expect(card.getByRole("checkbox", { name: "Venmo" })).toBeVisible();
@@ -145,7 +145,7 @@ for (const size of [
         .getByRole("region", { name: "Trip" })
         .getByRole("button", { name: "Edit" })
         .click();
-      const box = page.getByRole("region", { name: "Trip" }).getByRole("checkbox").first();
+      const box = page.locator(".drawer").getByRole("checkbox").first();
       const [accent, expected] = await box.evaluate((el) => [
         getComputedStyle(el).accentColor,
         getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
@@ -160,7 +160,7 @@ for (const size of [
         .getByRole("region", { name: "Rainy Day" })
         .getByRole("button", { name: "Edit" })
         .click();
-      const card = page.getByRole("region", { name: "Rainy Day" });
+      const card = page.locator(".drawer");
       const total = card.locator(".goal-saved");
       await expect(total).toContainText("Saved so far");
       await expect(total).toContainText("$12,345");
@@ -174,7 +174,7 @@ for (const size of [
     test("amounts format while typing", async ({ page }) => {
       await open(page);
       await page.getByRole("button", { name: "Add goal" }).click();
-      const card = page.locator(".cards > *").last();
+      const card = page.locator(".drawer");
       const target = card.getByLabel("Target", { exact: true });
       await target.pressSequentially("100000");
       await expect(target).toHaveValue("$100,000");
@@ -185,9 +185,9 @@ for (const size of [
         .getByRole("region", { name: "Trip" })
         .getByRole("button", { name: "Edit" })
         .click();
-      await expect(
-        page.getByRole("region", { name: "Trip" }).getByLabel("Target", { exact: true }),
-      ).toHaveValue("$4,000");
+      await expect(page.locator(".drawer").getByLabel("Target", { exact: true })).toHaveValue(
+        "$4,000",
+      );
     });
 
     test("target date saves and flags a late projection", async ({ page }) => {
@@ -199,8 +199,9 @@ for (const size of [
       const trip = page.getByRole("region", { name: "Trip" });
       await expect(trip.getByText("Late")).toHaveCount(0);
       await trip.getByRole("button", { name: "Edit" }).click();
-      await trip.getByLabel("Target date").selectOption("2031-01");
-      await trip.getByRole("button", { name: "Save" }).click();
+      const drawer = page.locator(".drawer");
+      await drawer.getByLabel("Target date").selectOption("2031-01");
+      await drawer.getByRole("button", { name: "Save" }).click();
       await expect(trip).toContainText("Jan 2031");
       await expect(trip.getByText("Late")).toBeVisible();
       expect(patches[0]?.body).toMatchObject({ targetMonth: "2031-01" });
@@ -245,7 +246,7 @@ for (const size of [
     test("typing never scrolls the page", async ({ page }) => {
       await open(page);
       await page.getByRole("button", { name: "Add goal" }).click();
-      const card = page.locator(".cards > *").last();
+      const card = page.locator(".drawer");
       await card.getByLabel("Name").focus();
       const before = await page.evaluate(() => window.scrollY);
       await card.getByLabel("Name").pressSequentially("Car fund");

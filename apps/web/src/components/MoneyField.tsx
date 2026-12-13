@@ -69,5 +69,4 @@ export const MoneyField = ({
   );
 };
 
-export const initialMoney = (cents: number | undefined): string =>
-  cents === undefined ? "" : plannedLabel(cents);
+export const initialMoney = (cents: number): string => (cents === 0 ? "" : plannedLabel(cents));

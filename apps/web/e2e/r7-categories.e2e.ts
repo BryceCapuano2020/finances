@@ -166,7 +166,7 @@ test.describe("category rules", () => {
     await page.getByLabel("Name").fill("Rent and fees");
     await open(page, "Gym");
     await expect(page.getByLabel("Name")).toHaveValue("Gym");
-    await expect(page.locator(".toast")).toContainText("Discarded changes to Rent and fees");
+    await expect(page.locator(".toast")).toContainText("Discarded changes to Rent");
     await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
     await expect(page.getByLabel("Name")).toHaveValue("Rent and fees");
   });

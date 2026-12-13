@@ -29,15 +29,9 @@ export const GoalForm = ({
   onCancel: () => void;
 }) => {
   const [name, setName] = useState(initial.name);
-  const [target, setTarget] = useState(
-    initialMoney(initial.name ? initial.targetCents : undefined),
-  );
-  const [current, setCurrent] = useState(
-    initialMoney(initial.name ? initial.currentCents : undefined),
-  );
-  const [monthly, setMonthly] = useState(
-    initialMoney(initial.name ? initial.monthlyPlannedCents : undefined),
-  );
+  const [target, setTarget] = useState(initialMoney(initial.targetCents));
+  const [current, setCurrent] = useState(initialMoney(initial.currentCents));
+  const [monthly, setMonthly] = useState(initialMoney(initial.monthlyPlannedCents));
   const [month, setMonth] = useState(initial.targetMonth ?? "");
   const shown = new Set(accounts.map((a) => a.id));
   const [linked, setLinked] = useState((initial.accountIds ?? []).filter((id) => shown.has(id)));
@@ -51,10 +45,9 @@ export const GoalForm = ({
   const [tried, setTried] = useState(false);
   const shownErrors = tried ? errors : {};
   const first = useRef<HTMLInputElement>(null);
-  const card = useRef<HTMLElement>(null);
+  const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     first.current?.focus({ preventScroll: true });
-    card.current?.scrollIntoView({ block: "nearest" });
   }, []);
   const start = monthOf(today);
   const months = Array.from({ length: 120 }, (_, i) => addMonths(start, i));
@@ -71,23 +64,19 @@ export const GoalForm = ({
   });
   const savedCents = goalProgress(draft(), accounts, today).savedCents;
   return (
-    <section
-      ref={card}
-      className="card pad goal-card"
-      aria-label={initial.name || "New goal"}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.stopPropagation();
-          onCancel();
-        }
-      }}
-    >
+    <>
+      <h2>{initial.name || "New goal"}</h2>
       <form
+        ref={form}
         className="goal-form"
         onSubmit={(e) => {
           e.preventDefault();
           setTried(true);
           if (Object.keys(errors).length === 0) onSave(draft());
+          else
+            requestAnimationFrame(() =>
+              form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+            );
         }}
       >
         <label className="field">
@@ -143,6 +132,6 @@ export const GoalForm = ({
           </button>
         </div>
       </form>
-    </section>
+    </>
   );
 };

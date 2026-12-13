@@ -10,6 +10,7 @@ export const ledgerCategoryMergeRoutes = (store: () => OverridableLedger) => {
     if (typeof body?.intoId !== "string") return badRequest("body needs intoId");
     const outcome = await store().mergeCategory(c.req.param("id"), body.intoId);
     if (outcome === "same") return badRequest("a category cannot merge into itself");
+    if (outcome === "kind") return badRequest("categories must be the same type");
     return outcome === "missing" ? notFound("category") : Response.json({ ok: true });
   });
 

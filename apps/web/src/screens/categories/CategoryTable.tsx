@@ -47,7 +47,13 @@ export const CategoryTable = ({
             <th scope="row">
               <span className="cat-name">
                 <CategoryIcon name={c.name} group={c.group} size={16} />
-                <button type="button" className="cat-open" title={c.name} onClick={() => onOpen(c)}>
+                <button
+                  type="button"
+                  className="cat-open"
+                  data-category={c.id}
+                  title={c.name}
+                  onClick={() => onOpen(c)}
+                >
                   {c.name}
                 </button>
                 {c.disabled ? <Chip>Hidden</Chip> : null}
