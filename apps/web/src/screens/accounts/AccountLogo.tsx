@@ -1,5 +1,11 @@
-import { MerchantLogo } from "../transactions/MerchantLogo.tsx";
+import { useInstitutionLogos } from "../../lib/institutionLogos.ts";
+import { MerchantLogo, VenmoMark } from "../transactions/MerchantLogo.tsx";
 
-export const AccountLogo = ({ institution }: { institution: string }) => (
-  <MerchantLogo name={institution} url={undefined} />
-);
+export const AccountLogo = ({ institution }: { institution: string }) => {
+  const logos = useInstitutionLogos();
+  return /venmo/i.test(institution) ? (
+    <VenmoMark size={20} />
+  ) : (
+    <MerchantLogo name={institution} url={logos[institution]} />
+  );
+};

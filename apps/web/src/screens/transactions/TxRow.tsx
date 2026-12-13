@@ -1,10 +1,11 @@
 import type { Category, Transaction } from "@finances/core";
 import type { ReactNode } from "react";
-import { needsCheck, rowTitle } from "../../lib/merchant.ts";
+import { needsCheck } from "../../lib/merchant.ts";
 import { plannedLabel } from "../../lib/moneyInput.ts";
 import type { NetCost } from "../../lib/paybacks.ts";
 import { txAmount } from "../../lib/txAmount.ts";
-import { MerchantLogo, VenmoVia } from "./MerchantLogo.tsx";
+import { MerchantLogo } from "./MerchantLogo.tsx";
+import { TxIcon, TxTitle, useRowTitle } from "./TxTitle.tsx";
 
 export const TxRow = ({
   tx,
@@ -28,7 +29,7 @@ export const TxRow = ({
   children?: ReactNode;
 }) => {
   const amount = txAmount(tx, category, isTransfer);
-  const { title, venmo } = rowTitle(tx);
+  const { title } = useRowTitle(tx);
   return (
     <div
       className={`tx-block ${selected ? "sel" : ""} ${tx.reviewed ? "" : "unreviewed"}`}
@@ -60,15 +61,12 @@ export const TxRow = ({
         </button>
         <button type="button" className="tx-main" onClick={onSelect}>
           <span className="merchant">
-            <MerchantLogo
-              name={title}
-              url={venmo ? undefined : tx.logoUrl}
-              category={venmo ? undefined : category}
+            <TxIcon
+              tx={tx}
+              size={20}
+              fallback={<MerchantLogo name={title} url={tx.logoUrl} category={category} />}
             />
-            <span className="merchant-stack">
-              <span className="merchant-name">{title}</span>
-              {venmo ? <VenmoVia /> : null}
-            </span>
+            <TxTitle tx={tx} />
             {tx.pending ? <span className="tag">Pending</span> : null}
             {net ? <span className="chip">Paid back {plannedLabel(net.paybackCents)}</span> : null}
             {isTransfer ? <span className="tag quiet">Transfer</span> : null}

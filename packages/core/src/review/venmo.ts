@@ -20,3 +20,32 @@ export const venmoPerson = (rawDescription: string): string | null => {
     .filter((w) => /^[a-z][a-z'.-]*$/i.test(w) && !NOISE.has(w.toLowerCase()));
   return words.length === 0 ? null : words.map(titleCase).join(" ");
 };
+
+const VENMO_INSTITUTION = /venmo/i;
+
+export interface VenmoRow {
+  person: string;
+  memo: string | null;
+}
+
+interface VenmoInput {
+  merchant: string;
+  rawDescription: string;
+  notes?: string;
+}
+
+const memoFor = (tx: VenmoInput, person: string): string | null =>
+  [tx.rawDescription, tx.notes ?? ""]
+    .map((text) => text.trim())
+    .find((text) => text !== "" && text.toLowerCase() !== person.toLowerCase()) ?? null;
+
+export const venmoRow = (tx: VenmoInput, institution = ""): VenmoRow | null => {
+  if (VENMO_INSTITUTION.test(institution)) {
+    const person = tx.merchant.trim() || venmoPerson(tx.rawDescription);
+    return person ? { person, memo: memoFor(tx, person) } : null;
+  }
+  const person = venmoPerson(tx.rawDescription);
+  if (!person) return null;
+  const notes = (tx.notes ?? "").trim();
+  return { person, memo: notes && notes.toLowerCase() !== person.toLowerCase() ? notes : null };
+};

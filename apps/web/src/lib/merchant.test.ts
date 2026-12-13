@@ -8,6 +8,7 @@ describe("initials", () => {
     expect(initials("bluebird coffee shop")).toBe("BC");
     expect(initials("Payroll")).toBe("P");
     expect(initials("  ")).toBe("?");
+    expect(initials("Venmo - Personal")).toBe("VP");
   });
 });
 
@@ -51,6 +52,7 @@ describe("rowTitle", () => {
   it("shows the person for a Venmo row", () => {
     expect(rowTitle({ merchant: "Venmo", rawDescription: "VENMO PAYMENT RILEY CHEN" })).toEqual({
       title: "Riley Chen",
+      memo: null,
       venmo: true,
     });
   });
@@ -58,11 +60,22 @@ describe("rowTitle", () => {
   it("keeps the merchant when no person is found or the row is not Venmo", () => {
     expect(rowTitle({ merchant: "Venmo", rawDescription: "VENMO CASHOUT" })).toEqual({
       title: "Venmo",
+      memo: null,
       venmo: false,
     });
     expect(rowTitle({ merchant: "Corner Cafe", rawDescription: "CORNER CAFE 12" })).toEqual({
       title: "Corner Cafe",
+      memo: null,
       venmo: false,
     });
+  });
+
+  it("reads a live Venmo account row: person from the merchant, memo under it", () => {
+    expect(
+      rowTitle(
+        { merchant: "Jordan Lee", rawDescription: "Dinner split", notes: "" },
+        "Venmo - Personal",
+      ),
+    ).toEqual({ title: "Jordan Lee", memo: "Dinner split", venmo: true });
   });
 });

@@ -33,7 +33,15 @@ export const fakePlaid = (overrides: Record<string, Handler> = {}) => {
     "/accounts/get": accountsResponse,
     "/transactions/sync": (body: Record<string, unknown>) =>
       body.cursor === "cursor-1" ? transactionPages[1] : transactionPages[0],
-    "/item/get": { item: { item_id: "item-1", products: ["transactions", "investments"] } },
+    "/item/get": {
+      item: {
+        item_id: "item-1",
+        institution_id: "ins_test",
+        products: ["transactions", "investments"],
+      },
+    },
+    "/institutions/get_by_id": { institution: {} },
+    "/institutions/search": { institutions: [] },
     "/investments/holdings/get": holdingsResponse,
     "/investments/transactions/get": investmentTransactionsResponse,
     ...overrides,

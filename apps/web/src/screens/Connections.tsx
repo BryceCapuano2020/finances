@@ -1,6 +1,7 @@
 import { Card, PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
-import { agoLabel } from "../lib/dates.ts";
+import { agoLabel, dateInputLabel } from "../lib/dates.ts";
+import { lastImportDate } from "../lib/importDate.ts";
 import { PlaidItems } from "./connections/PlaidItems.tsx";
 
 const SOURCES = [
@@ -8,6 +9,9 @@ const SOURCES = [
   { name: "monarch", label: "Monarch" },
   { name: "snaptrade", label: "SnapTrade", href: "/auth/snaptrade/start" },
 ] as const;
+
+const importLabel = (date: string | null): string =>
+  date ? `Imported ${dateInputLabel(date)}` : "No transactions";
 
 export const Connections = () => {
   const { syncs, nowMs, snapshot } = useData();
@@ -46,7 +50,7 @@ export const Connections = () => {
                 {sync.error ? <p className="neg small">{sync.error}</p> : null}
               </>
             ) : hasAccounts ? (
-              <span className="muted small">Synced never</span>
+              <span className="muted small">{importLabel(lastImportDate(snapshot, s.name))}</span>
             ) : (
               <p className="muted">Not connected.</p>
             )}

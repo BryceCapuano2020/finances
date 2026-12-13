@@ -2,8 +2,8 @@ import { type Category, formatCents } from "@finances/core";
 import { Undo2 } from "lucide-react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { longDay } from "../../lib/dates.ts";
-import { initials, rowTitle } from "../../lib/merchant.ts";
-import { VenmoVia } from "../transactions/MerchantLogo.tsx";
+import { initials } from "../../lib/merchant.ts";
+import { TxIcon, TxTitle, useRowTitle } from "../transactions/TxTitle.tsx";
 import type { ReviewItem, ReviewTransaction } from "./contract.ts";
 import type { Command } from "./keys.ts";
 
@@ -61,21 +61,26 @@ const ACTIONS: { key: string; label: string; type: Command["type"]; only?: Revie
   ];
 
 export const Card = ({ item, tx, account, category, suggested, onCommand }: Props) => {
-  const { title, venmo } = rowTitle(tx);
+  const { title } = useRowTitle(tx);
   const filled = tx.categoryId ?? item.suggestions[0];
   return (
     <section className="rv-card" aria-label="Transaction">
       <div className="rv-main">
         <span className="rv-icon big" aria-hidden="true">
-          {!category ? (
-            initials(title)
-          ) : (
-            <CategoryIcon name={category.name} group={category.group} size={28} />
-          )}
+          <TxIcon
+            tx={tx}
+            size={36}
+            fallback={
+              !category ? (
+                initials(title)
+              ) : (
+                <CategoryIcon name={category.name} group={category.group} size={28} />
+              )
+            }
+          />
         </span>
         <div className="rv-who">
-          <h2>{title}</h2>
-          {venmo ? <VenmoVia /> : null}
+          <TxTitle tx={tx} heading />
           <div className="muted small">
             {longDay(tx.date)}
             <span className="rv-gap" />

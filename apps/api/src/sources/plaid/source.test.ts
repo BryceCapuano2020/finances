@@ -240,7 +240,7 @@ it("calls only transactions endpoints on a banking item", async () => {
   await source.sync(ledger, "2030-10-01");
   const called = new Set(paths(fake));
   expect(called.has("/transactions/sync")).toBe(true);
-  expect(called.has("/item/get")).toBe(false);
+  expect((await items.withTokens())[0]?.products).toEqual(["transactions"]);
   expect(called.has("/investments/holdings/get")).toBe(false);
   expect(called.has("/investments/transactions/get")).toBe(false);
 });

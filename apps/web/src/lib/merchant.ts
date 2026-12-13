@@ -1,10 +1,10 @@
-import { type Category, type CategoryConfidence, venmoPerson } from "@finances/core";
+import { type Category, type CategoryConfidence, venmoRow } from "@finances/core";
 
 export const initials = (name: string): string => {
   const letters = name
     .trim()
     .split(/\s+/)
-    .filter(Boolean)
+    .filter((w) => /[a-z0-9]/i.test(w))
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase() ?? "");
   return letters.join("") || "?";
@@ -20,10 +20,18 @@ export const filterCategories = (categories: Category[], text: string): Category
   );
 };
 
-export const rowTitle = (tx: {
-  merchant: string;
-  rawDescription: string;
-}): { title: string; venmo: boolean } => {
-  const person = venmoPerson(tx.rawDescription);
-  return person ? { title: person, venmo: true } : { title: tx.merchant, venmo: false };
+export interface RowTitle {
+  title: string;
+  memo: string | null;
+  venmo: boolean;
+}
+
+export const rowTitle = (
+  tx: { merchant: string; rawDescription: string; notes?: string },
+  institution = "",
+): RowTitle => {
+  const row = venmoRow(tx, institution);
+  return row
+    ? { title: row.person, memo: row.memo, venmo: true }
+    : { title: tx.merchant, memo: null, venmo: false };
 };

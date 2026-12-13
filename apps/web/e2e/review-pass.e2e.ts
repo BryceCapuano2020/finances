@@ -47,14 +47,26 @@ test("Confirm and Exclude sit inline on the right of the main row", async ({ pag
   expect(box!.y + box!.height).toBeLessThanOrEqual(row!.y + row!.height + 1);
 });
 
-test("a Venmo row shows the person with Venmo underneath", async ({ page }) => {
+test("a Venmo row has the mark as its logo, the person, and Venmo as the muted line", async ({
+  page,
+}) => {
   await openDemo(page, "/spending/transactions");
   const row = page.locator('[data-tx-id="t-venmo"]');
   await expect(row.locator(".merchant-name")).toHaveText("Riley Chen");
-  await expect(row.locator(".venmo-via")).toHaveText("Venmo");
-  const name = await row.locator(".merchant-name").boundingBox();
-  const via = await row.locator(".venmo-via").boundingBox();
-  expect(via!.y).toBeGreaterThan(name!.y);
+  await expect(row.locator(".merchant-memo")).toHaveText("Venmo");
+  await expect(row.locator(".venmo-mark")).toHaveCount(1);
+  await expect(row.locator(".logo-initials")).toHaveCount(0);
+  await expect(row.locator(".venmo-via")).toHaveCount(0);
+});
+
+test("the unread dot sits at the vertical center of its row", async ({ page }) => {
+  await openDemo(page, "/spending/transactions");
+  const block = page.locator(".tx-block.unreviewed").first();
+  const [top, height] = await block.evaluate((el) => [
+    Number.parseFloat(getComputedStyle(el, "::before").top),
+    el.getBoundingClientRect().height,
+  ]);
+  expect(Math.abs(top - height / 2)).toBeLessThanOrEqual(1);
 });
 
 test("payback is a field on a credit that links and clears a charge", async ({ page }) => {

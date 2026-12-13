@@ -79,9 +79,7 @@ export const AccountRow = ({ account, actions }: { account: Account; actions: Ac
       </th>
       <td className="muted institution">{account.institution}</td>
       <td className="muted source">{sourceLabel(account.source)}</td>
-      <td className={`num r balance ${account.balanceCents < 0 ? "neg" : ""}`}>
-        {formatCents(account.balanceCents)}
-      </td>
+      <td className="num r balance">{formatCents(account.balanceCents)}</td>
       <td className="r account-actions">
         {reconnect ? (
           <button type="button" className="btn ghost" disabled={!actions.live} onClick={reconnect}>

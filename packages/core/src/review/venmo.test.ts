@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isVenmo, venmoPerson } from "./venmo.ts";
+import { isVenmo, venmoPerson, venmoRow } from "./venmo.ts";
 
 describe("venmoPerson", () => {
   it.each([
@@ -24,5 +24,43 @@ describe("isVenmo", () => {
   it("matches the word Venmo in the description", () => {
     expect(isVenmo("VENMO PAYMENT RILEY CHEN")).toBe(true);
     expect(isVenmo("Corner Cafe")).toBe(false);
+  });
+});
+
+describe("venmoRow", () => {
+  it("reads a live Venmo account row by institution, person from the merchant", () => {
+    expect(
+      venmoRow(
+        { merchant: "Jordan Lee", rawDescription: "Dinner split", notes: "" },
+        "Venmo - Personal",
+      ),
+    ).toEqual({ person: "Jordan Lee", memo: "Dinner split" });
+  });
+
+  it("takes the memo from notes when the description repeats the person", () => {
+    expect(
+      venmoRow(
+        { merchant: "Jordan Lee", rawDescription: "jordan lee", notes: "Concert tickets" },
+        "Venmo",
+      ),
+    ).toEqual({ person: "Jordan Lee", memo: "Concert tickets" });
+  });
+
+  it("has no memo when nothing differs from the person", () => {
+    expect(
+      venmoRow({ merchant: "Jordan Lee", rawDescription: "Jordan Lee" }, "Venmo - Personal"),
+    ).toEqual({ person: "Jordan Lee", memo: null });
+  });
+
+  it("still reads a bank row that names Venmo in the description", () => {
+    expect(
+      venmoRow({ merchant: "Venmo", rawDescription: "VENMO PAYMENT RILEY CHEN" }, "Example Bank"),
+    ).toEqual({ person: "Riley Chen", memo: null });
+  });
+
+  it("ignores other rows", () => {
+    expect(
+      venmoRow({ merchant: "Corner Cafe", rawDescription: "CORNER CAFE" }, "Example Bank"),
+    ).toBeNull();
   });
 });
