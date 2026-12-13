@@ -75,6 +75,7 @@ const snapshot: Snapshot = {
     charge("g1", "gym", "2030-12-03", 13000),
     charge("i", "insurance", "2030-12-05", 45000),
     charge("f", "food", "2030-12-06", 9000),
+    { ...charge("f-nov", "gym", "2030-11-19", 5500), merchant: "Fiber" },
   ],
   budget: [],
   recurring: [
@@ -98,20 +99,26 @@ describe("billRows", () => {
     expect(sums.leftCents).toBe(billsLeftCents(snapshot, "2030-12", "2030-12-10"));
   });
 
+  it("links an upcoming bill to its last charge", () => {
+    expect(rows.map((r) => [r.name, r.transactionId])).toEqual([
+      ["rent", null],
+      ["gym", null],
+      ["Fiber", "f-nov"],
+    ]);
+  });
+
   it("merges a category's charges into one paid row dated by its last charge", () => {
-    expect(rows.filter((r) => r.status === "paid").map((r) => [r.merchant, r.amountCents])).toEqual(
-      [
-        ["rent", 200000],
-        ["gym", 13000],
-      ],
-    );
+    expect(rows.filter((r) => r.status === "paid").map((r) => [r.name, r.amountCents])).toEqual([
+      ["rent", 200000],
+      ["gym", 13000],
+    ]);
   });
 
   it("lists fixed categories only, leaves out turned-off ones and gives each a switch", () => {
     const off = billRows(snapshot, "2030-12", "2030-12-10", ["rent"]);
-    expect(off.some((r) => r.merchant === "rent")).toBe(false);
-    expect(rows.find((r) => r.merchant === "rent")?.categoryId).toBe("rent");
-    expect(rows.map((r) => r.merchant).sort()).toEqual(["Fiber", "gym", "rent"]);
+    expect(off.some((r) => r.name === "rent")).toBe(false);
+    expect(rows.find((r) => r.name === "rent")?.categoryId).toBe("rent");
+    expect(rows.map((r) => r.name).sort()).toEqual(["Fiber", "gym", "rent"]);
     expect(rows.every((r) => r.categoryId !== null)).toBe(true);
   });
 });

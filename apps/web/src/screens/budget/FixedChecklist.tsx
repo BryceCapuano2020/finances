@@ -1,5 +1,6 @@
 import { formatDollars } from "@finances/core";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
+import { TransactionLink } from "../../components/TransactionLink.tsx";
 import { Card } from "../../components/ui.tsx";
 import { shortDate } from "../../lib/dates.ts";
 import type { ChecklistRow } from "../../lib/fixedChecklist.ts";
@@ -38,9 +39,13 @@ export const FixedChecklist = ({
           <tr key={r.id} className={`plan-row plan-bill ${editing ? "editing" : ""}`}>
             <th scope="row" className="plan-name">
               <span className="plan-icon">
-                <CategoryIcon name={r.merchant} group={r.group} size={15} />
+                <CategoryIcon name={r.name} group={r.group} size={15} />
               </span>
-              {r.merchant}
+              {r.transactionId ? (
+                <TransactionLink id={r.transactionId}>{r.name}</TransactionLink>
+              ) : (
+                r.name
+              )}
             </th>
             <td />
             <td className="num r muted">{shortDate(r.date)}</td>
@@ -56,7 +61,7 @@ export const FixedChecklist = ({
               <td className="r">
                 {r.categoryId ? (
                   <Switch
-                    label={`Include ${r.merchant}`}
+                    label={`Include ${r.name}`}
                     checked
                     onChange={() => r.categoryId && onTurnOff(r.categoryId)}
                   />

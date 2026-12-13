@@ -94,7 +94,8 @@ describe("bills", () => {
   const bills: ChecklistRow[] = [
     {
       id: "a",
-      merchant: "Rent",
+      name: "Rent",
+      transactionId: null,
       group: "",
       categoryId: null,
       amountCents: 150000,
@@ -103,7 +104,8 @@ describe("bills", () => {
     },
     {
       id: "b",
-      merchant: "Gym",
+      name: "Gym",
+      transactionId: null,
       group: "",
       categoryId: null,
       amountCents: 4500,
@@ -112,7 +114,8 @@ describe("bills", () => {
     },
     {
       id: "c",
-      merchant: "Cover",
+      name: "Cover",
+      transactionId: null,
       group: "",
       categoryId: null,
       amountCents: 12000,
