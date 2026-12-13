@@ -8,7 +8,33 @@ One Worker named `finances` serves the API and the built web app from the same o
 npm run deploy
 ```
 
-This builds the web app, applies D1 migrations remotely, then deploys the Worker. Production deploys run by hand. Pull requests get preview versions.
+This runs `scripts/deploy.sh` from the repo root. Production deploys run by hand, and each one needs the owner's yes.
+
+The script does these steps in order.
+
+1. Refuses unless the working tree is clean and HEAD is `origin/main`.
+2. Runs `npm ci` and `npm run check` on the pinned Node version.
+3. Lists the migrations not yet applied and waits for a typed `yes`. `--yes` skips the prompt.
+4. Records a D1 restore point and appends it with the sha and UTC time to `deploy-log.txt` in the git common dir.
+5. Applies migrations, builds the web app and runs `wrangler deploy`.
+6. Confirms the new version is live and that the Worker answers the public webhook path with a 4xx. Every other path sits behind Access and returns a login redirect. If any step after the restore point fails, it prints the rollback commands and exits 1.
+7. Tags the commit `deploy-<UTC yyyymmdd-HHMM>-<shortsha>` and pushes only that tag.
+
+`npm run deploy -- --dry-run` runs steps 1 and 2 and prints the remote commands without running any of them. Pull requests get preview versions.
+
+## Migrations
+
+A migration must work with the previous Worker, because the old code serves traffic until the new one is live and rollback returns to it. Add columns and tables freely. Drop or rename a column or table only one release after the code stops using it.
+
+## Rollback
+
+```bash
+cd apps/api
+npx wrangler rollback
+npx wrangler d1 time-travel restore finances --bookmark=<bookmark>
+```
+
+The first command returns the Worker to the previous version. The second restores the database to the restore point the deploy printed and logged. Restoring loses writes made after that point.
 
 ## Access
 
