@@ -1,4 +1,10 @@
-import { formatDollars, isIsoMonth, reviewQueue, type TransactionQuery } from "@finances/core";
+import {
+  type Category,
+  formatDollars,
+  isIsoMonth,
+  reviewQueue,
+  type TransactionQuery,
+} from "@finances/core";
 import { X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { ErrorText } from "../components/ErrorText.tsx";
@@ -11,7 +17,7 @@ import { longDay, monthLabel } from "../lib/dates.ts";
 import { signed } from "../lib/format.ts";
 import { groupByDay } from "../lib/groupByDay.ts";
 import { paramsToQuery, queryToParams } from "../lib/hashRoute.ts";
-import { coreSnapshot, displayName } from "../lib/merchant.ts";
+import { coreSnapshot, displayName, type Transaction } from "../lib/merchant.ts";
 import { chargesBefore, paybackFor, paybackNet, transferIds } from "../lib/paybacks.ts";
 import { needsReviewCount } from "../lib/reviewCount.ts";
 import {
@@ -86,9 +92,17 @@ export const Transactions = () => {
   };
   const setOpenId = (id: string | null) => {
     const p = new URLSearchParams(params);
-    if (id) p.set("tx", id);
-    else p.delete("tx");
-    setParams(p, id && !openId ? "push" : "replace");
+    const state = window.history.state as { txOpen?: boolean } | null;
+    const pushed = state?.txOpen === true;
+    if (!id) {
+      p.delete("tx");
+      if (openId && pushed) window.history.back();
+      else setParams(p, "replace");
+      return;
+    }
+    p.set("tx", id);
+    setParams(p, openId ? "replace" : "push");
+    if (!openId || pushed) window.history.replaceState({ ...state, txOpen: true }, "");
   };
   const { transactions, done, loading, error, loadMore, patch, setTags } = useTransactions(
     query,
@@ -123,18 +137,7 @@ export const Transactions = () => {
     [filtered, snapshot, countedMonth],
   );
   const opened = transactions.find((t) => t.id === openId);
-  const openedKey = opened?.id;
   const visibleIds = useMemo(() => groups.flatMap((g) => g.items.map((t) => t.id)), [groups]);
-
-  useEffect(() => {
-    if (!openedKey) return;
-    setCursorId(openedKey);
-    document.querySelector(`[data-tx-id="${openedKey}"]`)?.scrollIntoView({ block: "center" });
-  }, [openedKey]);
-
-  useEffect(() => {
-    if (openId && !opened && done && !loading) setOpenId(null);
-  });
 
   useEffect(() => {
     if (!pickerId) return;
@@ -159,9 +162,14 @@ export const Transactions = () => {
       });
     return attempt(patch(id, { reviewed }));
   };
-  const applyCategory = (id: string, categoryId: string) => {
+  const applyCategory = (row: Transaction, category: Category) => {
     setPickerId(null);
-    return attempt(patch(id, { categoryId, reviewed: true }));
+    const { categoryId = null, reviewed } = row;
+    toast.show(`${displayName(row, allAccounts)} set to ${category.name}`, {
+      label: "Undo",
+      run: () => void attempt(patch(row.id, { categoryId, reviewed })),
+    });
+    return attempt(patch(row.id, { categoryId: category.id, reviewed: true }));
   };
 
   const openedId = opened?.id;
@@ -285,7 +293,7 @@ export const Transactions = () => {
                       <div className="tx-picker">
                         <CategoryPicker
                           categories={categories}
-                          onPick={(c) => applyCategory(t.id, c.id)}
+                          onPick={(c) => applyCategory(t, c)}
                           onClose={() => setPickerId(null)}
                         />
                       </div>

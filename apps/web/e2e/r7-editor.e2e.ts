@@ -116,11 +116,17 @@ test.describe("editor and the list", () => {
     await expect(page).not.toHaveURL(/tx=/);
   });
 
-  test("below 1100 the editor sits over a scrim that closes it", async ({ page }) => {
+  test("below 1100 the editor floats over the list and Escape closes it", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto("/?demo#/spending/transactions");
+    await page.locator(".tx-block").first().waitFor();
+    const before = await page.locator(".with-panel, .card").first().boundingBox();
     await open(page, "t-dinner");
-    await expect(page.locator(".drawer-scrim")).toBeVisible();
-    await page.mouse.click(60, 400);
+    const list = await page.locator(".with-panel .card").boundingBox();
+    const box = await drawer(page).boundingBox();
+    expect(Math.round(list?.width ?? 0)).toBe(Math.round(before?.width ?? 0));
+    expect(box?.x ?? 0).toBeLessThan((list?.x ?? 0) + (list?.width ?? 0) - 100);
+    await page.keyboard.press("Escape");
     await expect(drawer(page)).toHaveCount(0);
   });
 });
