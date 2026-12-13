@@ -107,6 +107,16 @@ describe("goals", () => {
     expect((await snapshot(ledger)).goals[0]?.accountIds).toBeUndefined();
   });
 
+  it("saves, reads and clears a target month", async () => {
+    const ledger = await setup();
+    const created = await ledger.createGoal({ ...input, targetMonth: "2031-06" });
+    expect((await snapshot(ledger)).goals).toEqual([created]);
+    expect(await ledger.updateGoal(created.id, { targetMonth: "" })).not.toHaveProperty(
+      "targetMonth",
+    );
+    expect((await snapshot(ledger)).goals[0]?.targetMonth).toBeUndefined();
+  });
+
   it("keeps imported goals", async () => {
     const ledger = await setup();
     await ledger.replaceGoals("monarch", [makeGoal()]);

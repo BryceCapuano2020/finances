@@ -100,6 +100,7 @@ export interface GoalRow {
   current_cents: number;
   monthly_planned_cents: number;
   account_ids_json: string;
+  target_month: string;
 }
 
 export interface RuleRow {
@@ -216,6 +217,7 @@ export const toGoal = (r: GoalRow): Goal => ({
   currentCents: r.current_cents,
   monthlyPlannedCents: r.monthly_planned_cents,
   ...linkedAccounts(r.account_ids_json),
+  ...(r.target_month ? { targetMonth: r.target_month } : {}),
 });
 
 export const toRule = (r: RuleRow): Rule => ({

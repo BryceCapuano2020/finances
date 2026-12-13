@@ -449,6 +449,75 @@ button.chip[aria-pressed="true"] {
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: var(--s6);
 }
+.goal-card {
+  min-width: 0;
+}
+.goal-actions {
+  margin-top: auto;
+  padding-top: var(--s3);
+}
+.goal-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--s3);
+}
+.goal-form .actions {
+  margin-top: auto;
+}
+.goal-accounts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+.goal-accounts ul {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.goal-accounts-title {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.goal-account {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1) 0;
+  font-size: 14px;
+}
+.goal-account input {
+  accent-color: var(--accent);
+}
+.goal-account-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.goal-saved {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  min-height: 36px;
+  border-top: 1px solid var(--border);
+  font-weight: 600;
+}
+.goal-saved-input {
+  width: 9em;
+  text-align: right;
+  background: var(--surface-2);
+  border: 0;
+  border-radius: var(--r-sm);
+  padding: var(--s1) var(--s3);
+  font: inherit;
+  color: var(--text);
+}
 .split {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);

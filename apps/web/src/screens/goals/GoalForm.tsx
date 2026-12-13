@@ -1,17 +1,19 @@
-import type { Account, Goal } from "@finances/core";
+import { type Account, type Goal, goalProgress, type IsoDate } from "@finances/core";
 import { useState } from "react";
 import { initialMoney, MoneyField } from "../../components/MoneyField.tsx";
-import { Card } from "../../components/ui.tsx";
-import { dollarsToCents } from "../../lib/moneyInput.ts";
+import { dollarsToCents, groupMoney } from "../../lib/moneyInput.ts";
+import { AccountPicker } from "./AccountPicker.tsx";
 
 export const GoalForm = ({
   initial,
   accounts,
+  today,
   onSave,
   onCancel,
 }: {
   initial: Goal;
   accounts: Account[];
+  today: IsoDate;
   onSave: (goal: Goal) => void;
   onCancel: () => void;
 }) => {
@@ -19,31 +21,40 @@ export const GoalForm = ({
   const [target, setTarget] = useState(
     initialMoney(initial.name ? initial.targetCents : undefined),
   );
-  const [current, setCurrent] = useState(initialMoney(initial.currentCents));
-  const [monthly, setMonthly] = useState(initialMoney(initial.monthlyPlannedCents));
-  const [linked, setLinked] = useState(initial.accountIds ?? []);
+  const [current, setCurrent] = useState(
+    initialMoney(initial.name ? initial.currentCents : undefined),
+  );
+  const [monthly, setMonthly] = useState(
+    initialMoney(initial.name ? initial.monthlyPlannedCents : undefined),
+  );
+  const [month, setMonth] = useState(initial.targetMonth ?? "");
+  const shown = new Set(accounts.map((a) => a.id));
+  const [linked, setLinked] = useState((initial.accountIds ?? []).filter((id) => shown.has(id)));
   const toggle = (id: string) =>
     setLinked((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
   const targetCents = dollarsToCents(target);
-  const currentCents = dollarsToCents(current);
-  const monthlyCents = dollarsToCents(monthly);
+  const optionalCents = (text: string) => (text.trim() === "" ? 0 : dollarsToCents(text));
+  const currentCents = optionalCents(current);
+  const monthlyCents = optionalCents(monthly);
   const valid =
     name.trim() !== "" && targetCents !== null && currentCents !== null && monthlyCents !== null;
+  const draft = (): Goal => ({
+    ...initial,
+    name: name.trim(),
+    targetCents: targetCents ?? 0,
+    currentCents: currentCents ?? 0,
+    monthlyPlannedCents: monthlyCents ?? 0,
+    accountIds: linked,
+    targetMonth: month,
+  });
+  const savedCents = goalProgress(draft(), accounts, today).savedCents;
   return (
-    <Card title={initial.name ? `Edit ${initial.name}` : "New goal"}>
+    <section className="card pad goal-card" aria-label={initial.name || "New goal"}>
       <form
-        className="form-grid"
+        className="goal-form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (valid)
-            onSave({
-              ...initial,
-              name: name.trim(),
-              targetCents,
-              currentCents,
-              monthlyPlannedCents: monthlyCents,
-              accountIds: linked,
-            });
+          if (valid) onSave(draft());
         }}
       >
         <label className="field">
@@ -51,23 +62,26 @@ export const GoalForm = ({
           <input value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <MoneyField label="Target" value={target} onChange={setTarget} />
-        {linked.length === 0 ? (
-          <MoneyField label="Saved so far" value={current} onChange={setCurrent} />
-        ) : null}
-        <MoneyField label="Planned a month" value={monthly} onChange={setMonthly} />
-        <fieldset className="field">
-          <legend>Accounts</legend>
-          {accounts.map((a) => (
-            <label className="check-row" key={a.id}>
-              <input
-                type="checkbox"
-                checked={linked.includes(a.id)}
-                onChange={() => toggle(a.id)}
-              />
-              {a.name}
-            </label>
-          ))}
-        </fieldset>
+        <label className="field">
+          Target date
+          <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+        </label>
+        <MoneyField label="Monthly" value={monthly} onChange={setMonthly} />
+        <AccountPicker
+          accounts={accounts}
+          linked={linked}
+          onToggle={toggle}
+          savedCents={savedCents}
+          manual={
+            <input
+              className="goal-saved-input"
+              aria-label="Saved so far"
+              inputMode="decimal"
+              value={current}
+              onChange={(e) => setCurrent(groupMoney(e.target.value))}
+            />
+          }
+        />
         <div className="actions">
           <button type="submit" className="btn primary" disabled={!valid}>
             Save
@@ -77,6 +91,6 @@ export const GoalForm = ({
           </button>
         </div>
       </form>
-    </Card>
+    </section>
   );
 };

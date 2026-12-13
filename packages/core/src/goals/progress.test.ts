@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Account, Goal } from "../domain.ts";
-import { goalProgress } from "./progress.ts";
+import { goalAccounts, goalProgress } from "./progress.ts";
 
 const account = (id: string, balanceCents: number): Account => ({
   id,
@@ -81,5 +81,39 @@ describe("goalProgress", () => {
 
   it("is not done with a zero target", () => {
     expect(goalProgress(goal({ targetCents: 0 }), [], TODAY).done).toBe(false);
+  });
+});
+
+describe("late", () => {
+  const base = { currentCents: 0, targetCents: 100_000, monthlyPlannedCents: 10_000 };
+
+  it("flags a projection later than the target month", () => {
+    expect(goalProgress(goal({ ...base, targetMonth: "2030-06" }), [], TODAY).late).toBe(true);
+  });
+
+  it("is on time when the projection meets the target month", () => {
+    expect(goalProgress(goal({ ...base, targetMonth: "2031-01" }), [], TODAY).late).toBe(false);
+  });
+
+  it("is never late without a target month or when done", () => {
+    expect(goalProgress(goal(base), [], TODAY).late).toBe(false);
+    expect(
+      goalProgress(goal({ ...base, currentCents: 100_000, targetMonth: "2030-01" }), [], TODAY)
+        .late,
+    ).toBe(false);
+  });
+});
+
+describe("goalAccounts", () => {
+  it("keeps open asset accounts and drops credit, loan and closed ones", () => {
+    const of = (id: string, over: Partial<Account>) => ({ ...account(id, 0), ...over });
+    const list = [
+      of("cash", {}),
+      of("invest", { type: "investment" }),
+      of("card", { type: "credit" }),
+      of("mortgage", { type: "loan" }),
+      of("old", { closedOn: "2029-01-01" }),
+    ];
+    expect(goalAccounts(list).map((a) => a.id)).toEqual(["cash", "invest"]);
   });
 });

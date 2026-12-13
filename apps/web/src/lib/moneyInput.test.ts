@@ -27,3 +27,17 @@ describe("planned amount display", () => {
     expect(plannedLabel(0)).toBe("$0");
   });
 });
+
+describe("typed money formatting", () => {
+  it("groups and prefixes while typing", async () => {
+    const { groupMoney } = await import("./moneyInput.ts");
+    expect(groupMoney("100000")).toBe("$100,000");
+    expect(groupMoney("$1,0000")).toBe("$10,000");
+    expect(groupMoney("69128.4")).toBe("$69,128.4");
+    expect(groupMoney("12.3456")).toBe("$12.34");
+    expect(groupMoney("5.")).toBe("$5.");
+    expect(groupMoney(".5")).toBe("$0.5");
+    expect(groupMoney("abc")).toBe("");
+    expect(groupMoney("")).toBe("");
+  });
+});

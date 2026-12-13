@@ -137,6 +137,7 @@ export interface Goal {
   currentCents: Cents;
   monthlyPlannedCents: Cents;
   accountIds?: string[];
+  targetMonth?: IsoMonth;
 }
 
 export interface RuleCriteria {
