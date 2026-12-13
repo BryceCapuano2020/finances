@@ -286,7 +286,8 @@ main > * {
   background: var(--accent-soft);
   color: var(--accent-ink);
 }
-.btn:disabled {
+.btn:disabled,
+.btn[aria-disabled="true"] {
   opacity: 0.45;
   cursor: not-allowed;
 }
@@ -540,9 +541,32 @@ button.chip[aria-pressed="true"] {
   padding: var(--s3) 0;
   flex-wrap: wrap;
 }
-.grow-left {
-  margin-left: var(--s3);
-  margin-right: auto;
+.conn-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 10rem 3rem 11rem;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3);
+}
+.conn-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.conn-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conn-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
+@media (max-width: 600px) {
+  .conn-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
 }
 
 /* tables */
@@ -2185,6 +2209,8 @@ h1:focus {
   background: var(--surface-2);
   color: var(--text-2);
   font-size: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .sync-pill:hover {
   text-decoration: none;
@@ -3356,8 +3382,10 @@ h1:focus {
   background: none;
   color: var(--text-2);
 }
-.nav .sync-pill {
+.nav .sync-pill:not(.stale) {
   background: none;
+}
+.nav .sync-pill {
   min-height: 24px;
   padding: 0 var(--s3);
 }

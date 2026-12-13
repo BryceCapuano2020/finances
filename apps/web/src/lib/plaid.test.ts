@@ -12,10 +12,16 @@ describe("itemState", () => {
   it("is healthy without an error", () => {
     expect(itemState(item(null))).toEqual({ label: "Healthy", tone: "pos" });
   });
-  it("shows the error text", () => {
+  it("names a login error as a reconnect", () => {
     expect(itemState(item("ITEM_LOGIN_REQUIRED"))).toEqual({
-      label: "ITEM_LOGIN_REQUIRED",
+      label: "Reconnect needed",
       tone: "neg",
     });
+  });
+  it("names an institution outage", () => {
+    expect(itemState(item("INSTITUTION_DOWN"))).toEqual({ label: "Bank down", tone: "neg" });
+  });
+  it("never shows a raw code", () => {
+    expect(itemState(item("SOME_NEW_CODE"))).toEqual({ label: "Error", tone: "neg" });
   });
 });
