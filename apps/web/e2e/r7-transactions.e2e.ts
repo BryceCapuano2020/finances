@@ -43,6 +43,21 @@ test.describe("r7 transactions list", () => {
     expect(Number(total)).toBe(Number(row));
   });
 
+  test("under the Rent category a day total equals the sum of its visible rows", async ({
+    page,
+  }) => {
+    await openDemo(page, route);
+    await pick(page, "Category", "Rent");
+    const days = page.locator("section", { has: page.locator(".tx-block") });
+    const cents = (text: string) => Math.round(Number(text.replace(/[^0-9.]/g, "")) * 100);
+    for (const day of await days.all()) {
+      const rows = await day.locator(".tx-row .num.r").allInnerTexts();
+      const total = await day.locator(".day-head .num").allInnerTexts();
+      if (total.length === 0) continue;
+      expect(cents(total[0] ?? "")).toBe(rows.reduce((sum, r) => sum + cents(r), 0));
+    }
+  });
+
   test("day totals line up with the amount column", async ({ page }) => {
     await openDemo(page, route);
     const total = await page.locator(".day-head .num").first().boundingBox();

@@ -1666,9 +1666,12 @@ button.chip[aria-pressed="true"] {
   .drawer-scrim {
     display: none;
   }
-}
-@media (min-width: 901px) {
   .shell:has(.drawer) main {
+    margin-right: calc(400px + var(--s4));
+  }
+}
+@media (min-width: 901px) and (max-width: 1099px) {
+  .shell:has(.tx-main):has(.drawer) main {
     margin-right: calc(400px + var(--s4));
   }
 }
