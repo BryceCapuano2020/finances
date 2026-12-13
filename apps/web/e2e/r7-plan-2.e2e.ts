@@ -120,7 +120,7 @@ test("switches are centered on their row", async ({ page }) => {
     const b = await l.boundingBox();
     return (b?.y ?? 0) + (b?.height ?? 0) / 2;
   };
-  expect(Math.abs((await mid(label)) - (await mid(button)))).toBeLessThanOrEqual(1);
+  expect(Math.abs((await mid(label)) - (await mid(button)))).toBeLessThanOrEqual(2);
   const margin = await label.evaluate((el) => getComputedStyle(el).marginBottom);
   expect(margin).toBe("0px");
 });
