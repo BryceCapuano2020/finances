@@ -19,17 +19,23 @@ export interface ChecklistRow {
   unpaidCents: number;
 }
 
-const dueDates = (snapshot: Snapshot, month: IsoMonth, today: IsoDate) => {
+const dueFigures = (snapshot: Snapshot, month: IsoMonth, today: IsoDate) => {
   const due = new Map<string, IsoDate>();
   const paid = new Map<string, IsoDate>();
+  const owed = new Map<string, number>();
   for (const day of calendarMonth(snapshot, month, today))
     for (const bill of day.bills) {
       const dates = bill.paid ? paid : due;
+      if (!bill.paid)
+        owed.set(bill.categoryId, (owed.get(bill.categoryId) ?? 0) + bill.amountCents);
       if (!bill.paid && dates.has(bill.categoryId)) continue;
       dates.set(bill.categoryId, day.date);
     }
-  return (categoryId: string): IsoDate | null =>
-    due.get(categoryId) ?? paid.get(categoryId) ?? null;
+  return {
+    dateOf: (categoryId: string): IsoDate | null =>
+      due.get(categoryId) ?? paid.get(categoryId) ?? null,
+    owedOf: (categoryId: string): number => owed.get(categoryId) ?? 0,
+  };
 };
 
 export const billRows = (
@@ -65,7 +71,7 @@ export const billRows = (
         planned.set(id, cents);
         spent.set(id, cents);
       }
-  const dateOf = dueDates(snapshot, month, today);
+  const { dateOf, owedOf } = dueFigures(snapshot, month, today);
   const extra = [...extraBills(snapshot, month, today)].flatMap(([id, bill]) => {
     const c = snapshot.categories.find((x) => x.id === id);
     return !c || c.disabled || off.includes(id)
@@ -102,7 +108,7 @@ export const billRows = (
             date: dateOf(c.id),
             plannedCents,
             spentCents,
-            unpaidCents: Math.max(0, plannedCents - spentCents),
+            unpaidCents: owedOf(c.id),
           },
         ];
       }),

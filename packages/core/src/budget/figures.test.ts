@@ -131,6 +131,27 @@ describe("bills due", () => {
     expect(flow.nodes.find((n) => n.categoryId === "insurance")?.valueCents).toBe(45000);
   });
 
+  it("is the bills due and no more, so a paid bill adds nothing", () => {
+    const due = [...upcomingBillCents(snapshot, month, DEMO_TODAY).values()].reduce(
+      (a, b) => a + b,
+      0,
+    );
+    expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBe(due);
+    expect(due).toBe(52099);
+  });
+
+  it("does not go up when the paid rent moves to Shopping", () => {
+    const moved = {
+      ...snapshot,
+      transactions: snapshot.transactions.map((t) =>
+        t.categoryId === "rent" && t.date.startsWith(month) ? { ...t, categoryId: "shopping" } : t,
+      ),
+    };
+    expect(billsLeftCents(moved, month, DEMO_TODAY)).toBeLessThanOrEqual(
+      billsLeftCents(snapshot, month, DEMO_TODAY),
+    );
+  });
+
   it("projects the gas and electric bill into January from its history", () => {
     const due = calendarMonth(snapshot, "2031-01", DEMO_TODAY).find((d) => d.date === "2031-01-09");
     expect(due?.bills).toMatchObject([{ categoryId: "utilities" }]);
