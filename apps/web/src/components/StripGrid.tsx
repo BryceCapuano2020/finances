@@ -4,9 +4,9 @@ import { PlotFrame } from "../charts/PlotFrame.tsx";
 import type { StripLayout } from "../lib/stripLayout.ts";
 
 const CELL = 12;
-const GAP = 2;
+const GAP = 4;
 const STEP = CELL + GAP;
-const PAD = 3;
+const PAD = 2;
 const ROWS = 7;
 const WEEK = 7;
 
@@ -64,6 +64,7 @@ export const StripGrid = ({
       margin={{ left: PAD, top: PAD }}
       label={label}
       role="group"
+      style={{ "--w": `${columns * STEP - GAP + 2 * PAD}px` } as React.CSSProperties}
       className={
         info.selected.kind === "day" || info.selected.kind === "week" ? "heat-few" : "heat-many"
       }

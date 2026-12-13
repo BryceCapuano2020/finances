@@ -15,7 +15,7 @@ export const Dashboard = () => {
   return (
     <div className="dash">
       <YearStrip />
-      <NeedsBanner />
+      {view === "cashflow" ? <NeedsBanner /> : null}
       <ViewSwitch view={view} />
       {view === "spending" ? <Hero /> : null}
       {view === "cashflow" ? (

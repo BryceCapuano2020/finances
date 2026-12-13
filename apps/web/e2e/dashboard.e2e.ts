@@ -6,17 +6,17 @@ const noOverflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 test.describe("dashboard order and switch", () => {
-  test("banner, switch, hero, figures, breakdown, calendar and day list in order", async ({
+  test("switch, hero, chart, banner, figures, breakdown, calendar and day list in order", async ({
     page,
   }) => {
     await openDemo(page, "/spending");
     const top = async (sel: string) =>
       ((await page.locator(sel).first().boundingBox()) ?? { y: -1 }).y;
     const order = [
-      ".banner",
       ".view-switch",
       ".hero-number",
       ".spend-chart",
+      ".banner",
       ".hero-stats",
       ".breakdown",
       ".calendar",

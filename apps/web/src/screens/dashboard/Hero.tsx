@@ -19,6 +19,7 @@ import { budgetMonth, periodLabel, periodThrough } from "../../lib/periodView.ts
 import { Breakdown } from "./Breakdown.tsx";
 import { CalendarSection } from "./CalendarSection.tsx";
 import { Customize } from "./Customize.tsx";
+import { NeedsBanner } from "./NeedsBanner.tsx";
 import { SpendingKey } from "./SpendingKey.tsx";
 import { SpendingSide } from "./SpendingSide.tsx";
 
@@ -144,6 +145,7 @@ export const Hero = () => {
           bills={monthly ? billsPaid(snapshot, month, today) : null}
         />
       </div>
+      <NeedsBanner />
       <div className="hero-stats">
         {monthly ? (
           <>
