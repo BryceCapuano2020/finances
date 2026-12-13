@@ -1,6 +1,30 @@
-import type { Category, Transaction } from "@finances/core";
+import type { Category, IsoDate, Snapshot, Transaction } from "@finances/core";
+import { cashFlow as coreCashFlow } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { cashFlow, displayedSavingsRate } from "./cashflow.ts";
+import { cashFlowView, displayedSavingsRate } from "./cashflow.ts";
+
+const snapshotOf = (
+  categories: Category[],
+  transactions: Transaction[],
+  asOf: IsoDate,
+): Snapshot => ({
+  asOf,
+  accounts: [],
+  categories,
+  transactions,
+  budget: [],
+  recurring: [],
+  goals: [],
+  rules: [],
+  holdings: [],
+});
+
+const cashFlow = (
+  categories: Category[],
+  transactions: Transaction[],
+  from: IsoDate,
+  to: IsoDate,
+) => coreCashFlow(snapshotOf(categories, transactions, to), from, to);
 
 const cat = (id: string, group: string, kind: Category["kind"]): Category => ({
   id,
@@ -47,16 +71,16 @@ describe("cashFlow", () => {
   const r = cashFlow(categories, txs, "2030-12-01", "2030-12-31");
   it("totals", () => {
     expect(r.incomeCents).toBe(500000);
-    expect(r.expenseCents).toBe(285000);
-    expect(r.netCents).toBe(215000);
-    expect(r.savingsRate).toBeCloseTo(0.43);
+    expect(r.expenseCents).toBe(275000);
+    expect(r.netCents).toBe(225000);
+    expect(r.savingsRate).toBeCloseTo(0.45);
   });
   it("builds nodes by column", () => {
     const col = (n: number) => r.nodes.filter((x) => x.col === n).map((x) => x.label);
     expect(col(0)).toEqual(["pay"]);
     expect(col(1)).toEqual(["Income"]);
-    expect(col(2)).toEqual(["Housing", "Living", "Uncategorized", "Savings"]);
-    expect(col(3)).toEqual(["rent", "food", "fun", "Uncategorized"]);
+    expect(col(2)).toEqual(["Housing", "Living", "Savings"]);
+    expect(col(3)).toEqual(["rent", "food", "fun"]);
   });
   it("links conserve flow", () => {
     const out = (id: string) =>
@@ -117,12 +141,12 @@ describe("transfers and refunds", () => {
       [
         tx("pay", 100000),
         withMerchant("Online Transfer to Savings", -30000),
-        withMerchant("Corner Market", -5000),
+        { ...tx("food", -5000), merchant: "Corner Market" },
       ],
       "2030-12-01",
       "2030-12-31",
     );
-    expect(r.expenseCents).toBe(35000);
+    expect(r.expenseCents).toBe(5000);
   });
   it("treats refunds in expense categories as less spending, never income", () => {
     const r = cashFlow(
@@ -206,13 +230,38 @@ describe("totals net refunds against spending", () => {
         income: txs
           .filter((t) => kind(t) === "income" || (!t.categoryId && t.amountCents > 0))
           .reduce((s, t) => s + t.amountCents, 0),
-        expense: -txs
-          .filter((t) => kind(t) === "expense" || (!t.categoryId && t.amountCents < 0))
-          .reduce((s, t) => s + t.amountCents, 0),
+        expense: -txs.filter((t) => kind(t) === "expense").reduce((s, t) => s + t.amountCents, 0),
       };
       const r = cashFlow(categories, txs, "2030-12-01", "2030-12-31");
       expect(r.incomeCents).toBe(expected.income);
       expect(r.expenseCents).toBe(expected.expense);
     }
+  });
+});
+
+describe("cashFlowView before income lands", () => {
+  const history = [tx("pay", 900000, "2030-10-05"), tx("pay", 900000, "2030-11-05")];
+  const midMonth = [
+    ...history,
+    tx("rent", -120000, "2030-12-03"),
+    tx("food", -30000, "2030-12-04"),
+  ];
+  const view = (txs: Transaction[]) =>
+    cashFlowView(snapshotOf(categories, txs, "2030-12-10"), "2030-12-01", "2030-12-31");
+
+  it("drops the deficit band and the savings rate", () => {
+    const v = view(midMonth);
+    expect(v.incomeLanded).toBe(false);
+    expect(v.savingsRate).toBeNull();
+    expect(v.flow.nodes.some((n) => n.id === "deficit")).toBe(false);
+    expect(v.flow.links.some((l) => l.source === "deficit")).toBe(false);
+    expect(v.flow.nodes.find((n) => n.id === "hub")?.label).toBe("Spending");
+    expect(v.flow.expenseCents).toBe(150000);
+  });
+
+  it("keeps the deficit once income has landed", () => {
+    const v = view([...midMonth, tx("pay", 100000, "2030-12-05")]);
+    expect(v.incomeLanded).toBe(true);
+    expect(v.flow.nodes.some((n) => n.id === "deficit")).toBe(true);
   });
 });

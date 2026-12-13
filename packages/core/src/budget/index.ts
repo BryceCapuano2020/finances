@@ -10,5 +10,5 @@ export * from "./month-summary.ts";
 export * from "./normals.ts";
 export * from "./savings.ts";
 export * from "./sinking-funds.ts";
-export { countedSpending } from "./spend.ts";
+export { countedSpending, spendingRowsIn, spentInRange } from "./spend.ts";
 export * from "./third-paycheck.ts";

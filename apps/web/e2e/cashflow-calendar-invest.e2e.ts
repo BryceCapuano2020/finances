@@ -51,7 +51,7 @@ for (const size of [
       await expect(page.locator("main h1")).toContainText("2030");
     });
 
-    test("a deficit hub is not labelled Income and credit categories feed the flow", async ({
+    test("a deficit hub is not labelled Income and a net credit comes off other spending", async ({
       page,
     }) => {
       await serveSnapshot(page, "/plan/cash-flow");
@@ -59,7 +59,8 @@ for (const size of [
       await expect(chart).toContainText("Spending");
       await expect(chart).not.toContainText("Income");
       await expect(chart).toContainText("Deficit");
-      await expect(chart).toContainText("Restaurants");
+      await expect(chart).not.toContainText("Restaurants");
+      await expect(chart).toContainText("Groceries");
     });
 
     test("the day list signs credits and a net-credit day shows its amount", async ({ page }) => {

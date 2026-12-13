@@ -72,3 +72,18 @@ export const layoutSankey = (
   }
   return { nodes: placed, links: placedLinks };
 };
+
+export const spreadLabels = (ys: number[], gap: number, limit: number): number[] => {
+  const order = ys.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y);
+  const placed: number[] = [];
+  for (const [k, item] of order.entries()) {
+    placed.push(k === 0 ? Math.max(0, item.y) : Math.max(item.y, (placed[k - 1] ?? 0) + gap));
+  }
+  for (let k = placed.length - 1; k >= 0; k -= 1) {
+    const cap = k === placed.length - 1 ? limit : (placed[k + 1] ?? limit) - gap;
+    placed[k] = Math.min(placed[k] ?? 0, cap);
+  }
+  const out = new Array<number>(ys.length).fill(0);
+  for (const [k, item] of order.entries()) out[item.i] = placed[k] ?? 0;
+  return out;
+};
