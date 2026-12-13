@@ -41,6 +41,14 @@ export const billRows = (
 ): ChecklistRow[] => {
   const lines = budgetFor(snapshot, month);
   const planned = new Map(lines.map((l) => [l.categoryId, l.plannedCents]));
+  const fixedIds = new Set(
+    snapshot.categories.filter((c) => c.variability === "fixed").map((c) => c.id),
+  );
+  const unplanned = !lines.some((l) => fixedIds.has(l.categoryId) && l.plannedCents > 0);
+  if (unplanned && month > today.slice(0, 7))
+    for (const day of calendarMonth(snapshot, month, today))
+      for (const bill of day.bills)
+        planned.set(bill.categoryId, (planned.get(bill.categoryId) ?? 0) + bill.amountCents);
   const spent = new Map<string, number>();
   for (const t of spending) {
     const id = t.categoryId ?? "";
