@@ -4,7 +4,6 @@ import { useLocation } from "../router.ts";
 import { CashFlowSection } from "./CashFlowScreen.tsx";
 import { Hero } from "./dashboard/Hero.tsx";
 import { NeedsBanner } from "./dashboard/NeedsBanner.tsx";
-import { NetWorthSection } from "./dashboard/NetWorthSection.tsx";
 import { ViewSwitch } from "./dashboard/ViewSwitch.tsx";
 
 export const Dashboard = () => {
@@ -18,12 +17,6 @@ export const Dashboard = () => {
         <>
           <Hero />
           <YearStrip />
-        </>
-      ) : null}
-      {view === "networth" ? (
-        <>
-          <h1 className="sr">Net worth</h1>
-          <NetWorthSection />
         </>
       ) : null}
       {view === "cashflow" ? (
