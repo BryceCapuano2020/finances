@@ -17,10 +17,11 @@ export interface KeyLike {
   ctrlKey: boolean;
   altKey: boolean;
   typing: boolean;
+  chord: boolean;
 }
 
 const CARD: Record<string, Command> = {
-  "/": { type: "other" },
+  o: { type: "other" },
   e: { type: "confirm" },
   r: { type: "rule" },
   x: { type: "exclude" },
@@ -35,7 +36,7 @@ const CARD: Record<string, Command> = {
 const digit = (key: string): number | null => (/^[1-9]$/.test(key) ? Number(key) - 1 : null);
 
 export const commandFor = (e: KeyLike, mode: Mode): Command | null => {
-  if (e.typing) return null;
+  if (e.typing || e.chord) return null;
   const key = e.key.toLowerCase();
   if ((e.metaKey || e.ctrlKey) && key === "z" && mode !== "picker") return { type: "undo" };
   if (e.metaKey || e.ctrlKey || e.altKey) return null;

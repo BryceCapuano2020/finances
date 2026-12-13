@@ -24,7 +24,13 @@ describe("inverse", () => {
     });
   });
 
-  it("restores defaults for fields that were never set", () => {
-    expect(inverse(tx, { countAsSpending: false })).toEqual({ countAsSpending: true });
+  it("clears a decision that was never made", () => {
+    expect(inverse(tx, { countAsSpending: false })).toEqual({ countAsSpending: undefined });
+  });
+
+  it("restores a decision that was made", () => {
+    expect(inverse({ ...tx, countAsSpending: false }, { countAsSpending: true })).toEqual({
+      countAsSpending: false,
+    });
   });
 });

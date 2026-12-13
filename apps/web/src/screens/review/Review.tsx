@@ -1,6 +1,5 @@
-import { Check, Search, Undo2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { CommandPalette } from "../../components/CommandPalette.tsx";
+import { Check, Undo2 } from "lucide-react";
+import { useEffect, useMemo, useRef } from "react";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { useData } from "../../data.tsx";
 import { CategoryPicker } from "../transactions/CategoryPicker.tsx";
@@ -8,8 +7,11 @@ import { Card, Key } from "./Card.tsx";
 import { Insights } from "./Insights.tsx";
 import { commandFor } from "./keys.ts";
 import { Next } from "./Next.tsx";
+import { pickerOrder } from "./order.ts";
 import { useReview } from "./useReview.ts";
 import "./review.css";
+
+const CHORD_MS = 1000;
 
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
@@ -18,12 +20,32 @@ const isTyping = (target: EventTarget | null): boolean =>
 export const Review = () => {
   const { snapshot } = useData();
   const r = useReview();
-  const [searching, setSearching] = useState(false);
+  const lastG = useRef(0);
+  const wasPicker = useRef(false);
+  const stage = useRef<HTMLDivElement>(null);
   const names = useMemo(() => new Map(snapshot.categories.map((c) => [c.id, c])), [snapshot]);
   const accounts = useMemo(() => new Map(snapshot.accounts.map((a) => [a.id, a.name])), [snapshot]);
 
   useEffect(() => {
+    if (r.mode !== "picker") return;
+    const onDown = (e: PointerEvent) => {
+      if (e.target instanceof Element && !e.target.closest(".rv-pop, [data-other]"))
+        r.dispatch({ type: "close" });
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  });
+
+  useEffect(() => {
+    if (wasPicker.current && r.mode === "card")
+      stage.current?.querySelector<HTMLElement>("[data-other]")?.focus();
+    wasPicker.current = r.mode === "picker";
+  }, [r.mode]);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const chord = Date.now() - lastG.current < CHORD_MS;
+      lastG.current = e.key === "g" && !isTyping(e.target) ? Date.now() : 0;
       const command = commandFor(
         {
           key: e.key,
@@ -31,6 +53,7 @@ export const Review = () => {
           ctrlKey: e.ctrlKey,
           altKey: e.altKey,
           typing: isTyping(e.target),
+          chord,
         },
         r.mode,
       );
@@ -44,20 +67,20 @@ export const Review = () => {
   });
 
   const total = r.items.length;
-  const position = r.cursor === null ? total : r.cursor + 1;
   const suggested = r.item?.suggestions.flatMap((id) => names.get(id) ?? []) ?? [];
+  const keepActiveVisible = () =>
+    requestAnimationFrame(() =>
+      stage.current
+        ?.querySelector('.rv-pop [aria-current="true"]')
+        ?.scrollIntoView({ block: "nearest" }),
+    );
 
   return (
     <div className="rv">
-      <button type="button" className="rv-search" onClick={() => setSearching(true)}>
-        <Search size={16} strokeWidth={1.75} aria-hidden="true" />
-        <span>Search or jump</span>
-        <kbd className="rv-key">⌘K</kbd>
-      </button>
       <header className="rv-head">
         <h1 tabIndex={-1}>Review</h1>
         <span className="rv-count num">
-          <strong>{position}</strong> of {total}
+          <strong>{r.remaining}</strong> To review
         </span>
       </header>
       <div
@@ -75,51 +98,81 @@ export const Review = () => {
           />
         ))}
       </div>
-      {r.item && r.tx ? (
-        <>
-          <Card
-            item={r.item}
-            tx={r.tx}
-            account={accounts.get(r.tx.accountId) ?? ""}
-            category={r.tx.categoryId ? names.get(r.tx.categoryId) : suggested[0]}
-            suggested={suggested}
-            onCommand={r.dispatch}
-          />
-          {r.mode === "picker" ? (
-            <div className="rv-pop">
-              <CategoryPicker
-                categories={snapshot.categories.filter((c) => !c.disabled)}
-                onPick={(c) => r.setCategory(c.id)}
-                onClose={() => r.dispatch({ type: "close" })}
-              />
-            </div>
-          ) : null}
-        </>
-      ) : (
-        <div className="rv-card rv-done">
-          <Check size={20} strokeWidth={1.75} aria-hidden="true" />
-          {total === 0 ? "Nothing to review" : "All reviewed"}
-        </div>
-      )}
+      <div className="rv-stage" ref={stage}>
+        {r.item && r.tx ? (
+          <>
+            <Card
+              item={r.item}
+              tx={r.tx}
+              account={accounts.get(r.tx.accountId) ?? ""}
+              category={r.tx.categoryId ? names.get(r.tx.categoryId) : undefined}
+              suggested={suggested}
+              onCommand={r.dispatch}
+            />
+            {r.mode === "picker" ? (
+              // biome-ignore lint/a11y/noStaticElementInteractions: scrolls the picker's active row into view
+              <div className="rv-pop" onKeyDown={keepActiveVisible}>
+                <CategoryPicker
+                  categories={pickerOrder(
+                    snapshot.categories.filter((c) => !c.disabled),
+                    r.tx.amountCents,
+                    r.item.suggestions,
+                  )}
+                  onPick={(c) => r.setCategory(c.id)}
+                  onClose={() => r.dispatch({ type: "close" })}
+                />
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <div className="rv-card rv-done">
+            <Check size={20} strokeWidth={1.75} aria-hidden="true" />
+            All reviewed
+          </div>
+        )}
+      </div>
       <ErrorText message={r.error} />
-      <Next items={r.items} live={r.live} cursor={r.cursor} categories={names} onGo={r.go} />
+      <Next
+        items={r.items}
+        live={r.live}
+        done={r.done}
+        cursor={r.cursor}
+        categories={names}
+        onGo={r.go}
+      />
       <Insights />
-      <footer className="rv-foot">
-        <button type="button" className="rv-action" onClick={() => r.dispatch({ type: "prev" })}>
-          <Key>←</Key>
-          Previous
-        </button>
-        <button type="button" className="rv-action" onClick={() => r.dispatch({ type: "next" })}>
-          <Key>→</Key>
-          Next
-        </button>
-        <button type="button" className="rv-action" onClick={() => r.dispatch({ type: "undo" })}>
-          <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />
-          <Key>⌘Z</Key>
-          Undo
-        </button>
-      </footer>
-      {searching ? <CommandPalette onClose={() => setSearching(false)} /> : null}
+      {total > 0 ? (
+        <footer className="rv-foot">
+          <button
+            type="button"
+            className="rv-action"
+            disabled={r.cursor === 0}
+            onClick={() => r.dispatch({ type: "prev" })}
+          >
+            <Key>←</Key>
+            Previous
+          </button>
+          <button
+            type="button"
+            className="rv-action"
+            disabled={r.cursor === null || r.cursor === total - 1}
+            onClick={() => r.dispatch({ type: "next" })}
+          >
+            <Key>→</Key>
+            Next
+          </button>
+          <button
+            type="button"
+            className="rv-action"
+            disabled={r.depth === 0}
+            onClick={() => r.dispatch({ type: "undo" })}
+          >
+            <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />
+            <Key>⌘Z</Key>
+            Undo
+          </button>
+        </footer>
+      ) : null}
     </div>
   );
 };

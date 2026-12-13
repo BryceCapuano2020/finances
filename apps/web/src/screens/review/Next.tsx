@@ -8,25 +8,29 @@ const SHOWN = 4;
 export const Next = ({
   items,
   live,
+  done,
   cursor,
   categories,
   onGo,
 }: {
   items: ReviewItem[];
   live: ReviewTransaction[];
+  done: boolean[];
   cursor: number | null;
   categories: Map<string, Category>;
   onGo: (index: number) => void;
 }) => {
-  const start = (cursor ?? -1) + 1;
-  const upcoming = items.slice(start, start + SHOWN);
+  if (cursor === null) return null;
+  const upcoming = items
+    .map((item, index) => ({ item, index }))
+    .filter(({ index }) => index > cursor && !done[index])
+    .slice(0, SHOWN);
   if (upcoming.length === 0) return null;
   return (
     <section className="rv-next" aria-label="Next">
       <h2>Next</h2>
       <ul>
-        {upcoming.map((item, i) => {
-          const index = start + i;
+        {upcoming.map(({ item, index }) => {
           const tx = live[index] ?? item.transaction;
           const category = tx.categoryId ? categories.get(tx.categoryId) : undefined;
           return (

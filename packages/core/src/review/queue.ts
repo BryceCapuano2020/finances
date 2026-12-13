@@ -54,10 +54,14 @@ const heldCredits = (snapshot: Snapshot): Transaction[] => {
 };
 
 const outOfScope = (snapshot: Snapshot): Set<string> => {
+  const linkedPaybacks = (snapshot.paybackLinks ?? []).map((l) => l.paybackId);
   const incomeIds = new Set(
     snapshot.categories.filter((c) => c.kind === "income").map((c) => c.id),
   );
-  const skipped = new Set(findTransferPairs(snapshot).flatMap((p) => [p.outId, p.inId]));
+  const skipped = new Set([
+    ...findTransferPairs(snapshot).flatMap((p) => [p.outId, p.inId]),
+    ...linkedPaybacks,
+  ]);
   for (const t of snapshot.transactions)
     if (t.categoryId && incomeIds.has(t.categoryId)) skipped.add(t.id);
   return skipped;

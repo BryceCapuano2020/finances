@@ -22,6 +22,20 @@ describe("reviewQueue suggestions", () => {
   });
 });
 
+describe("reviewQueue linked paybacks", () => {
+  it("leaves out a credit already linked to its charge", () => {
+    const queue = reviewQueue({
+      ...snap([
+        tx({ id: "charge", date: "2026-12-01", amountCents: -12000, reviewed: true }),
+        tx({ id: "back", date: "2026-12-02", amountCents: 4500, reviewed: false }),
+        tx({ id: "open", date: "2026-12-03", amountCents: -500, reviewed: false }),
+      ]),
+      paybackLinks: [{ id: "l1", paybackId: "back", chargeId: "charge", confirmed: true }],
+    });
+    expect(ids(queue)).toEqual(["open"]);
+  });
+});
+
 describe("reviewQueue", () => {
   it("is empty for an empty snapshot", () => {
     expect(reviewQueue(withSnapshot({}))).toEqual([]);
