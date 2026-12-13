@@ -174,7 +174,7 @@ run_stage() {
   (cd "$work-e2e/apps/web" && E2E_PORT="$port" npx playwright test --reporter=line --trace retain-on-failure --output "$logbase.results") >"$logbase.e2e.log" 2>&1 </dev/null &
   e2e_pid=$!
   if needs_ios; then
-    (cd "$work/apps/ios/FinancesKit" && swift test) >"$logbase.ios.log" 2>&1 </dev/null &
+    (cd "$work" && npm run build:bridge -w @finances/bridge && UPDATE_GOLDEN=1 npm test -w @finances/bridge && cd apps/ios/FinancesKit && swift test) >"$logbase.ios.log" 2>&1 </dev/null &
     ios_pid=$!
   fi
   wait "$check_pid" || { echo "check failed" >&2; code=1; }
