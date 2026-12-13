@@ -124,6 +124,7 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 - The MCP server ships in both builds. Hosted runs the endpoint behind sign-in.
 - A connected agent gets full read and write access. Permissions follow current MCP practice, and the owner delegated the mechanism to the lead. That means OAuth 2.1 with PKCE, scoped consent, read-only and destructive hints on every tool, an audit log and undo.
 - The app itself still makes no model calls. The user's own agent does that work through the MCP server.
+- The product surface for agents is the MCP server. Reading documents such as statements, and any other model work, belongs to the agent and scaffolding the user already runs. The app builds none of it.
 
 ## Open
 
