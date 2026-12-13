@@ -1,6 +1,13 @@
 import type { Category } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { asMerchant, filterCategories, initials, needsCheck, rowTitle } from "./merchant.ts";
+import {
+  asMerchant,
+  displayName,
+  filterCategories,
+  initials,
+  needsCheck,
+  rowTitle,
+} from "./merchant.ts";
 
 describe("initials", () => {
   it("takes up to two capitals", () => {
@@ -89,5 +96,26 @@ describe("rowTitle cleaning", () => {
     expect(
       rowTitle({ merchant: asMerchant("Visaconnectcornercafe"), rawDescription: "" }).title,
     ).toBe("Cornercafe");
+  });
+});
+
+describe("displayName", () => {
+  const accounts = [
+    { id: "a1", institution: "Example Bank" },
+    { id: "a2", institution: "Venmo - Personal" },
+  ];
+  const tx = (merchant: string, rawDescription: string, accountId = "a1") => ({
+    merchant: asMerchant(merchant),
+    rawDescription,
+    accountId,
+  });
+
+  it("names the person behind a Venmo payment", () => {
+    expect(displayName(tx("Venmo", "VENMO PAYMENT RILEY CHEN"), accounts)).toBe("Riley Chen");
+    expect(displayName(tx("Jordan Lee", "Dinner split", "a2"), accounts)).toBe("Jordan Lee");
+  });
+
+  it("cleans other merchants", () => {
+    expect(displayName(tx("Corner Cafe", "CORNER CAFE 12"), accounts)).toBe("Corner Cafe");
   });
 });

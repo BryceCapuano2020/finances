@@ -71,3 +71,8 @@ export const rowTitle = (
     ? { title: row.person, memo: row.memo, venmo: true }
     : { title: cleanMerchant(merchant), memo: null, venmo: false };
 };
+
+export const displayName = (
+  tx: { merchant: Merchant; rawDescription: string; notes?: string; accountId: string },
+  accounts: { id: string; institution?: string }[],
+): string => rowTitle(tx, accounts.find((a) => a.id === tx.accountId)?.institution).title;
