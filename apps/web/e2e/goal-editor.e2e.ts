@@ -136,6 +136,21 @@ for (const size of [
       );
     });
 
+    test("account checkboxes use the purple accent", async ({ page }) => {
+      await open(page);
+      await page
+        .getByRole("region", { name: "Trip" })
+        .getByRole("button", { name: "Edit" })
+        .click();
+      const box = page.getByRole("region", { name: "Trip" }).getByRole("checkbox").first();
+      const [accent, expected] = await box.evaluate((el) => [
+        getComputedStyle(el).accentColor,
+        getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
+      ]);
+      expect(accent).toBe("rgb(91, 47, 214)");
+      expect(expected).toBe("#5b2fd6");
+    });
+
     test("saved so far stays and follows the ticks", async ({ page }) => {
       await open(page);
       await page

@@ -491,6 +491,9 @@ button.chip[aria-pressed="true"] {
   padding: var(--s1) 0;
   font-size: 14px;
 }
+.goal-account input {
+  accent-color: var(--accent);
+}
 .goal-account-name {
   overflow: hidden;
   text-overflow: ellipsis;
