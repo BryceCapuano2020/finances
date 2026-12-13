@@ -197,25 +197,33 @@ test("Account starts empty and leaves out closed accounts", async ({ page }) => 
   await expect(editor.locator(".menu-popover")).not.toContainText("Monarch history");
 });
 
-test("a saved rule updates matching transactions at once and Undo reverts", async ({ page }) => {
+const saveHardwareRule = async (page: Page) => {
   await openDemo(page, "/settings/rules");
   const editor = await newRule(page, "Pine Street Hardware");
   await pick(editor, "Add action", "Category");
   await pick(editor, "Category", "Shopping");
   await editor.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Rule saved, 2 updated")).toBeVisible();
-  await goTo(page, "/spending/transactions");
-  const line = page
+};
+const hardwareLine = (page: Page) =>
+  page
     .getByRole("row")
     .or(page.locator(".tx-row"))
     .filter({ hasText: "Pine Street Hardware" })
     .first();
-  await expect(line).toContainText("Shopping");
-  await goTo(page, "/settings/rules");
+
+test("a saved rule updates matching transactions at once", async ({ page }) => {
+  await saveHardwareRule(page);
+  await goTo(page, "/spending/transactions");
+  await expect(hardwareLine(page)).toContainText("Shopping");
+});
+
+test("Undo on a saved rule reverts the rule and its updates", async ({ page }) => {
+  await saveHardwareRule(page);
   await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
   await expect(rows(page).filter({ hasText: "Pine Street Hardware" })).toHaveCount(0);
   await goTo(page, "/spending/transactions");
-  await expect(line).not.toContainText("Shopping");
+  await expect(hardwareLine(page)).not.toContainText("Shopping");
 });
 
 test("live mode applies the rule on the server and Undo restores", async ({ page }) => {
