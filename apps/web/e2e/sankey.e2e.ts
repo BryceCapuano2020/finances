@@ -91,7 +91,7 @@ for (const size of [
       await expect(page.locator(".sankey-node[data-kind='income']")).toHaveCount(1);
     });
 
-    test("the chart's spending equals the Spent figure", async ({ page }) => {
+    test("Spent is the chart's spending net of net-in refunds", async ({ page }) => {
       await open(page);
       const spent = (
         await page.locator(".tile").filter({ hasText: "Spent" }).locator(".value").innerText()
@@ -111,8 +111,16 @@ for (const size of [
               Number((r.querySelectorAll("td")[0]?.textContent ?? "").replace(/[$,]/g, "")),
             ),
         );
-      const groupsTotal = total.reduce((s, n) => s + n, 0);
-      expect(`$${(groupsTotal - 40).toLocaleString("en-US")}`).toBe(spent);
+      const netIn = await page
+        .locator(".flow-table tbody tr:not(.child)")
+        .filter({ hasText: "net in" })
+        .evaluateAll((rows) =>
+          rows.map((r) =>
+            Number((r.querySelectorAll("td")[0]?.textContent ?? "").replace(/[+$,]/g, "")),
+          ),
+        );
+      const groupsTotal = total.reduce((s, n) => s + n, 0) - netIn.reduce((s, n) => s + n, 0);
+      expect(`$${groupsTotal.toLocaleString("en-US")}`).toBe(spent);
     });
 
     test("hovering a category lights its path and dims the rest", async ({ page }) => {
@@ -140,7 +148,7 @@ for (const size of [
       await node(page, "group:Food").click();
       await expect(node(page, "cat:groceries")).toBeVisible();
       await expect(node(page, "cat:rent")).toHaveCount(0);
-      await page.getByRole("button", { name: "All groups" }).click();
+      await node(page, "group:Food").click();
       await expect(node(page, "cat:groceries")).toHaveCount(0);
       await page.getByRole("button", { name: "Categories" }).click();
       await expect(node(page, "cat:rent")).toBeVisible();
@@ -156,7 +164,7 @@ for (const size of [
       await expect(node(page, "cat:groceries").locator(".sankey-chip")).toContainText("+");
       await expect(page.locator(".sankey-link[data-target='cat:groceries']")).toHaveAttribute(
         "fill",
-        "var(--neg)",
+        "var(--caution)",
       );
       await page.getByRole("button", { name: "Compare to avg month" }).click();
       await expect(page.locator(".sankey-chip")).toHaveCount(0);

@@ -1,13 +1,11 @@
+import { formatCents } from "@finances/core";
 import type { FlowLink, FlowNode } from "./cashflow.ts";
-
-export type Level = "groups" | "categories";
 
 export const visibleFlow = (
   flow: { nodes: FlowNode[]; links: FlowLink[] },
-  level: Level,
   open: ReadonlySet<string>,
 ): { nodes: FlowNode[]; links: FlowLink[] } => {
-  const shown = (n: FlowNode) => n.col < 3 || level === "categories" || open.has(n.parent ?? "");
+  const shown = (n: FlowNode) => n.col < 3 || open.has(n.parent ?? "");
   const nodes = flow.nodes.filter(shown);
   const ids = new Set(nodes.map((n) => n.id));
   return { nodes, links: flow.links.filter((l) => ids.has(l.source) && ids.has(l.target)) };
@@ -63,3 +61,36 @@ export const SORT_LABELS: Record<keyof typeof activitySorts, string> = {
   biggest: "Biggest",
   smallest: "Smallest",
 };
+
+export const changeCents = (n: FlowNode): number | null => {
+  if (n.usualCents === null) return null;
+  return (n.kind === "netIn" ? -n.valueCents : n.valueCents) - n.usualCents;
+};
+
+export const tableOrder = (nodes: FlowNode[]): FlowNode[] => {
+  const left = nodes.filter((n) => n.col === 0);
+  const groups = nodes.filter((n) => n.kind === "group");
+  const children = (g: FlowNode) => nodes.filter((n) => n.parent === g.id);
+  return [
+    ...left,
+    ...groups.flatMap((g) => [g, ...children(g)]),
+    ...nodes.filter((n) => n.kind === "saved"),
+  ];
+};
+
+const SLIDER_STEP_DOLLARS = 10;
+const SLIDER_MIN_DOLLARS = 100;
+
+export const sliderMaxDollars = (usualCents: number | null, baseNetCents: number): number =>
+  Math.max(
+    SLIDER_MIN_DOLLARS,
+    Math.ceil(
+      Math.max((usualCents ?? 0) * 2, Math.abs(baseNetCents) * 1.5) / 100 / SLIDER_STEP_DOLLARS,
+    ) * SLIDER_STEP_DOLLARS,
+  );
+
+export const ellipsize = (text: string, maxChars: number): string =>
+  text.length <= maxChars ? text : `${text.slice(0, maxChars - 1).trimEnd()}\u2026`;
+
+export const signedCents = (cents: number): string =>
+  cents > 0 ? `+${formatCents(cents)}` : cents < 0 ? `−${formatCents(-cents)}` : formatCents(0);
