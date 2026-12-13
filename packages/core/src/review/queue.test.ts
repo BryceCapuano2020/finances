@@ -22,6 +22,26 @@ describe("reviewQueue suggestions", () => {
   });
 });
 
+describe("reviewQueue suggestions for a new merchant", () => {
+  it("spreads picks across groups so a less used flexible category is offered", () => {
+    const flexible = (id: string, group: string) =>
+      category({ id, group, variability: "flexible" });
+    const snapshot = ledger({
+      categories: [
+        flexible("food", "Food"),
+        flexible("coffee", "Food"),
+        flexible("shopping", "Lifestyle"),
+      ],
+      transactions: [
+        tx({ id: "n", merchant: "Corner Hardware", categoryId: null, reviewed: false }),
+        ...["a", "b", "c"].map((id) => tx({ id, merchant: "Market", categoryId: "food" })),
+        ...["d", "e"].map((id) => tx({ id, merchant: "Beans", categoryId: "coffee" })),
+      ],
+    });
+    expect(reviewQueue(snapshot)[0]?.suggestions).toContain("shopping");
+  });
+});
+
 describe("reviewQueue credit suggestions", () => {
   it("suggests income categories before expense ones for money in", () => {
     const queue = reviewQueue({

@@ -146,7 +146,9 @@ export const paletteResults = (query: string, data: PaletteData): PaletteItem[] 
       }),
     );
   const found = titled
-    .filter(({ t, row }) => has(`${row.title} ${row.memo ?? ""} ${merchantKey(t.merchant)}`))
+    .filter(({ t, row }) =>
+      has(`${row.title} ${row.memo ?? ""} ${merchantKey(t.merchant)} ${row.venmo ? "venmo" : ""}`),
+    )
     .sort((a, b) => b.t.date.localeCompare(a.t.date))
     .slice(0, MAX_TRANSACTIONS)
     .map(

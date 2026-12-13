@@ -141,3 +141,76 @@ test.describe("rule editor focus", () => {
     await expect.poll(() => activeIn(page, "[data-field='account']")).toBe(true);
   });
 });
+
+const ACTION_ROW = /^(←\s*Previous|→\s*Next|.*Undo|New rule|Save|Cancel|Delete rule)$/;
+
+const coveredControls = (page: Page) =>
+  page.evaluate((source) => {
+    const actionRow = new RegExp(source);
+    const toast = document.querySelector(".toast")?.getBoundingClientRect();
+    if (!toast) return ["no toast"];
+    return [...document.querySelectorAll("a[href], button")]
+      .filter((el) => !el.closest(".toast"))
+      .filter((el) => actionRow.test(el.textContent?.trim() ?? ""))
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        return (
+          r.width > 0 &&
+          r.left < toast.right &&
+          r.right > toast.left &&
+          r.top < toast.bottom &&
+          r.bottom > toast.top
+        );
+      })
+      .map((el) => el.textContent?.trim() ?? "");
+  }, ACTION_ROW.source);
+
+for (const size of [
+  { width: 1280, height: 800 },
+  { width: 375, height: 812 },
+]) {
+  test.describe(`toast placement at ${size.width}`, () => {
+    test.use({ viewport: size });
+
+    test("Review: the toast covers no controls", async ({ page }) => {
+      await openDemo(page, "/review");
+      await page.keyboard.press("e");
+      await expect(page.locator(".toast")).toBeVisible();
+      await page.waitForTimeout(400);
+      expect(await coveredControls(page)).toEqual([]);
+    });
+
+    test("Transactions: the toast covers no controls", async ({ page }) => {
+      await openDemo(page, "/spending/transactions");
+      await page.keyboard.press("j");
+      await page.keyboard.press("r");
+      await expect(page.locator(".toast")).toBeVisible();
+      await page.waitForTimeout(400);
+      expect(await coveredControls(page)).toEqual([]);
+    });
+
+    test("Rules: the toast covers no controls", async ({ page }) => {
+      await openDemo(page, "/settings/rules");
+      await page.locator("[data-rule='rule3'] .rule-when").click();
+      await editorOf(page).getByRole("button", { name: "Delete rule" }).click();
+      await expect(page.locator(".toast")).toBeVisible();
+      await page.waitForTimeout(400);
+      expect(await coveredControls(page)).toEqual([]);
+    });
+  });
+}
+
+test("Cmd+Z in Review dismisses the toast it undid", async ({ page }) => {
+  await openDemo(page, "/review");
+  await page.keyboard.press("e");
+  await expect(page.locator(".toast")).toBeVisible();
+  await page.keyboard.press("Meta+z");
+  await expect(page.locator(".toast")).toHaveCount(0);
+});
+
+test("the Undo button in Review dismisses its toast", async ({ page }) => {
+  await openDemo(page, "/review");
+  await page.keyboard.press("e");
+  await undo(page);
+  await expect(page.locator(".toast")).toHaveCount(0);
+});

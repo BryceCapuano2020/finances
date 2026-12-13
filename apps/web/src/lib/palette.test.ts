@@ -75,6 +75,14 @@ describe("paletteResults", () => {
       paletteResults("venmo", { transactions: [venmo] }).some((r) => r.kind === "merchant"),
     ).toBe(false);
   });
+  it("finds a Venmo payment by its source even when the merchant is the person", () => {
+    const venmo = {
+      ...tx("v", "Riley Chen", "2030-12-03", -4000),
+      rawDescription: "VENMO PAYMENT Riley Chen",
+    } as Transaction;
+    const out = paletteResults("venmo", { transactions: [venmo] });
+    expect(out[0]).toMatchObject({ kind: "transaction", label: "Riley Chen" });
+  });
   it("lists one merchant for names that display the same", () => {
     const out = paletteResults("harbor", {
       transactions: [
