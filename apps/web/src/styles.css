@@ -1851,7 +1851,9 @@ button.chip[aria-pressed="true"] {
     font-size: 24px;
     line-height: 28px;
   }
-  :is(a, button, select, textarea, summary, input:not([type="checkbox"])):not(#hit) {
+  :is(a, button, select, textarea, summary, input:not([type="checkbox"], [type="radio"])):not(
+    #hit
+  ) {
     min-height: 44px;
     min-width: 44px;
   }
@@ -2511,6 +2513,7 @@ h1:focus {
 }
 .customize-option {
   display: flex;
+  min-height: 36px;
   align-items: center;
   gap: var(--s3);
   padding: var(--s2) var(--s3);

@@ -123,3 +123,23 @@ test("no app text, label or title says hero", async ({ page }) => {
   });
   expect(found).toEqual([]);
 });
+
+test("popover radios stay 16px with 36px rows on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openDemo(page, "/spending");
+  await customize(page).click();
+  const radio = await page.getByRole("radio", { name: "Flexible only" }).boundingBox();
+  expect(Math.round(radio?.width ?? 0)).toBe(16);
+  const row = await page.locator(".customize-option").first().boundingBox();
+  expect(row?.height).toBeLessThanOrEqual(40);
+});
+
+test("the band covers the whole month, past today", async ({ page }) => {
+  await openDemo(page, "/spending");
+  await pickChart(page, "All spending, bills as a band");
+  const band = await card(page).locator(".spend-band").boundingBox();
+  const plot = await card(page).locator(".spend-plot").boundingBox();
+  expect((band?.x ?? 0) + (band?.width ?? 0)).toBeGreaterThan(
+    (plot?.x ?? 0) + (plot?.width ?? 0) - 2,
+  );
+});

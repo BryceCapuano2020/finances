@@ -8,6 +8,7 @@ import {
   dayTransactions,
   movedCents,
   otherByDay,
+  upcomingBillCents,
   withoutBills,
 } from "./calendar.ts";
 import { income, ledger, spend } from "./fixtures.ts";
@@ -300,5 +301,13 @@ describe("billsPaid", () => {
 
   it("is zero without bills", () => {
     expect(billsPaid(ledger({}), "2026-12", "2026-12-10")).toEqual({ paidCents: 0, totalCents: 0 });
+  });
+});
+
+describe("upcomingBillCents", () => {
+  it("lists amounts by due date after today", () => {
+    expect(upcomingBillCents(withStreams(rentStream), "2026-12", "2026-12-10")).toEqual(
+      new Map([["2026-12-15", 150000]]),
+    );
   });
 });

@@ -1,15 +1,17 @@
 import {
+  addDays,
   type CompareTo,
   comparePeriod,
   formatDollars,
   type IsoDate,
   isMeaningfulGap,
+  niceTicks,
   type PaceComparison,
   type Period,
   type Snapshot,
+  upcomingBillCents,
   withoutBills,
 } from "@finances/core";
-import { axisTicks } from "./chartScale.ts";
 
 export type SpendingChart = NonNullable<Snapshot["viewSettings"]>["spendingChart"];
 
@@ -33,6 +35,13 @@ export const spendingView = (
   if (chart !== "band") return { cmp: flexible, bills: null, flexibleCents: flexible.spentCents };
   const cmp = comparePeriod(snapshot, period, today, to, historyFrom);
   const bills = cmp.current.map((cents, i) => cents - (flexible.current[i] ?? 0));
+  if (period.kind === "month") {
+    const due = upcomingBillCents(snapshot, period.start.slice(0, 7), today);
+    const days = cmp.reference.length - 1;
+    for (let i = bills.length; i <= days; i += 1) {
+      bills.push((bills[i - 1] ?? 0) + (due.get(addDays(period.start, i - 1)) ?? 0));
+    }
+  }
   return { cmp, bills, flexibleCents: flexible.spentCents };
 };
 
@@ -85,18 +94,19 @@ export interface GapChart {
   end: Pt;
 }
 
-const GAP_HEADROOM = 1.12;
+const GAP_HEADROOM = 1.25;
+const GAP_TICKS = 3;
 
 export const gapChart = (line: number[], projection: number[] | null, length: number): GapChart => {
-  const half =
-    Math.max(1, ...line.map(Math.abs), ...(projection ?? []).map(Math.abs)) * GAP_HEADROOM;
+  const peak = Math.max(1, ...line.map(Math.abs), ...(projection ?? []).map(Math.abs));
+  const step = niceTicks(peak * GAP_HEADROOM, GAP_TICKS)[1] ?? peak;
+  const half = Math.ceil((peak * GAP_HEADROOM) / (2 * step)) * 2 * step;
   const at = (i: number, cents: number): Pt => ({
     x: i / Math.max(1, length - 1),
     y: 0.5 - cents / (2 * half),
   });
   const points = line.map((c, i) => at(i, c));
-  const above = axisTicks(half).filter((c) => c > 0);
-  const cents = [...above.map((c) => -c).reverse(), 0, ...above];
+  const cents = [-half, -half / 2, 0, half / 2, half];
   return {
     line: points,
     projection: projection?.map((c, i) => at(line.length - 1 + i, c)) ?? null,

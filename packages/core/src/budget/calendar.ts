@@ -135,6 +135,18 @@ export const billsLeftCents = (snapshot: Snapshot, month: IsoMonth, today: IsoDa
     .flat()
     .reduce((total, bill) => total + bill.amountCents, 0);
 
+export const upcomingBillCents = (
+  snapshot: Snapshot,
+  month: IsoMonth,
+  today: IsoDate,
+): Map<IsoDate, number> =>
+  new Map(
+    [...upcomingBills(snapshot, month, today)].map(([date, list]) => [
+      date,
+      list.reduce((total, bill) => total + bill.amountCents, 0),
+    ]),
+  );
+
 export const billsPaid = (
   snapshot: Snapshot,
   month: IsoMonth,

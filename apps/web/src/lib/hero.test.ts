@@ -88,9 +88,10 @@ describe("spendingView", () => {
     const flexible = view("flexible");
     const band = view("band");
     const bills = band.bills ?? [];
-    expect(bills).toHaveLength(band.cmp.current.length);
-    expect(bills.at(-1)).toBeGreaterThan(0);
-    expect((bills.at(-1) ?? 0) + flexible.cmp.spentCents).toBe(band.cmp.spentCents);
+    expect(bills.length).toBeGreaterThanOrEqual(band.cmp.current.length);
+    const today = band.cmp.current.length - 1;
+    expect(bills[today]).toBeGreaterThan(0);
+    expect((bills[today] ?? 0) + flexible.cmp.spentCents).toBe(band.cmp.spentCents);
     expect(band.flexibleCents).toBe(flexible.cmp.spentCents);
     expect(bills.every((c, i) => c >= (bills[i - 1] ?? 0))).toBe(true);
   });
@@ -124,5 +125,29 @@ describe("gapChart", () => {
         .map((c) => -c)
         .sort((a, b) => a - b),
     ).toEqual(cents.filter((c) => c < 0).sort((a, b) => a - b));
+  });
+});
+
+describe("gapChart range", () => {
+  it("covers the projection and rounds up to a symmetric nice range", () => {
+    const chart = gapChart([0, 24600], [24600, 24600], 5);
+    expect(chart.ticks.map((t) => t.cents)).toEqual([-40000, -20000, 0, 20000, 40000]);
+    expect(chart.projection?.every((p) => p.y > 0 && p.y < 0.5)).toBe(true);
+  });
+});
+
+describe("spendingView band", () => {
+  it("steps the bills band through the rest of the month", () => {
+    const snapshot = demoSnapshot();
+    const band = spendingView(
+      snapshot,
+      periodOf("month", snapshot.asOf),
+      snapshot.asOf,
+      "usual",
+      undefined,
+      "band",
+    );
+    expect(band.bills).toHaveLength(band.cmp.reference.length);
+    expect(band.bills?.at(-1)).toBeGreaterThan(band.bills?.[band.cmp.current.length - 1] ?? 0);
   });
 });
