@@ -449,12 +449,39 @@ button.chip[aria-pressed="true"] {
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: var(--s6);
 }
+.cards:has(.goal-form) {
+  align-items: start;
+}
 .goal-card {
   min-width: 0;
+}
+.goal-card h2 {
+  overflow-wrap: anywhere;
 }
 .goal-actions {
   margin-top: auto;
   padding-top: var(--s3);
+}
+.goal-actions .btn.ghost:first-child {
+  margin-left: calc(-1 * var(--s3));
+}
+.goal-form select {
+  background: var(--surface-2);
+  border: 0;
+  border-radius: var(--r-sm);
+  padding: var(--s2) var(--s3);
+  font-size: 14px;
+  line-height: 20px;
+  min-height: 36px;
+  color: var(--text);
+}
+.field-error {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-2);
+}
+.goal-form [aria-invalid="true"] {
+  outline: 1px solid var(--caution);
 }
 .goal-form {
   display: flex;

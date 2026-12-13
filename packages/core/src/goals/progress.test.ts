@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Account, Goal } from "../domain.ts";
-import { goalAccounts, goalProgress } from "./progress.ts";
+import { goalAccounts, goalFormErrors, goalProgress, takenAccounts } from "./progress.ts";
 
 const account = (id: string, balanceCents: number): Account => ({
   id,
@@ -115,5 +115,56 @@ describe("goalAccounts", () => {
       of("old", { closedOn: "2029-01-01" }),
     ];
     expect(goalAccounts(list).map((a) => a.id)).toEqual(["cash", "invest"]);
+  });
+});
+
+describe("goal edge cases", () => {
+  it("has no projection for a zero target", () => {
+    const p = goalProgress(goal({ targetCents: 0, currentCents: 50_000 }), [], TODAY);
+    expect(p.projectedMonth).toBeNull();
+    expect(p.late).toBe(false);
+  });
+  it("has no projection past 100 years", () => {
+    const p = goalProgress(goal({ monthlyPlannedCents: 1 }), [], TODAY);
+    expect(p.projectedMonth).toBeNull();
+  });
+  it("never projects before the current month", () => {
+    const p = goalProgress(goal({ currentCents: 99_999, monthlyPlannedCents: 100_000 }), [], TODAY);
+    expect(p.projectedMonth).toBe("2030-04");
+  });
+});
+
+describe("takenAccounts", () => {
+  it("maps accounts to other goals that use them", () => {
+    const goals = [
+      goal({ id: "a", name: "Trip", accountIds: ["x", "y"] }),
+      goal({ id: "b", name: "Car", accountIds: ["z"] }),
+    ];
+    const taken = takenAccounts(goals, "b");
+    expect(taken.get("x")).toBe("Trip");
+    expect(taken.has("z")).toBe(false);
+  });
+});
+
+describe("goalFormErrors", () => {
+  const ok = { name: "Trip", target: "$500", linked: 0, current: "", monthly: "" };
+  it("accepts a valid draft", () => {
+    expect(goalFormErrors(ok)).toEqual({});
+  });
+  it("flags a missing name and a zero target", () => {
+    expect(goalFormErrors({ ...ok, name: " ", target: "$0" })).toEqual({
+      name: "Enter a name",
+      target: "Enter an amount above $0",
+    });
+  });
+  it("flags a target above the cap", () => {
+    expect(goalFormErrors({ ...ok, target: "$1,000,000,000" }).target).toBeDefined();
+  });
+  it("ignores the manual saved value when accounts are linked", () => {
+    expect(goalFormErrors({ ...ok, linked: 1, current: "abc" })).toEqual({});
+    expect(goalFormErrors({ ...ok, current: "abc" }).current).toBeDefined();
+  });
+  it("accepts a trailing dot", () => {
+    expect(goalFormErrors({ ...ok, current: "$12." })).toEqual({});
   });
 });

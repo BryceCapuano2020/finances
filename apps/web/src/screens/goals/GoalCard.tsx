@@ -2,21 +2,24 @@ import { formatDollars, formatPercent, type Goal, type GoalProgress } from "@fin
 import { Chip } from "../../components/Chip.tsx";
 import { ProgressBar } from "../../components/ui.tsx";
 import { monthLabel } from "../../lib/dates.ts";
+import { plannedLabel } from "../../lib/moneyInput.ts";
 
 export const GoalCard = ({
   goal,
   progress: p,
   onEdit,
   onDelete,
+  locked,
 }: {
   goal: Goal;
   progress: GoalProgress;
   onEdit: () => void;
   onDelete: () => void;
+  locked: boolean;
 }) => (
   <section className="card pad goal-card" aria-label={goal.name}>
     <h2>{goal.name}</h2>
-    <div className="num value">{formatDollars(p.savedCents)}</div>
+    <div className="num value">{formatDollars(p.done ? goal.targetCents : p.savedCents)}</div>
     <div className="muted small num">of {formatDollars(goal.targetCents)}</div>
     <ProgressBar pct={p.ratio} tone="good" />
     <div className="row-between small">
@@ -28,7 +31,7 @@ export const GoalCard = ({
         <span className="num">{formatPercent(p.ratio, 0)}</span>
       )}
       {goal.monthlyPlannedCents > 0 ? (
-        <span className="muted num">{formatDollars(goal.monthlyPlannedCents)} a month</span>
+        <span className="muted num">{plannedLabel(goal.monthlyPlannedCents)} a month</span>
       ) : null}
     </div>
     {goal.targetMonth ? (
@@ -41,12 +44,18 @@ export const GoalCard = ({
       <div className="row-between small">
         <span className="muted">Projected</span>
         <span className="num">
-          {p.late ? <Chip tone="neg">Late</Chip> : null} {monthLabel(p.projectedMonth)}
+          {p.late ? <Chip tone="caution">Late</Chip> : null} {monthLabel(p.projectedMonth)}
         </span>
       </div>
     ) : null}
     <div className="actions goal-actions">
-      <button type="button" className="btn ghost" onClick={onEdit}>
+      <button
+        type="button"
+        className="btn ghost"
+        data-edit={goal.id}
+        disabled={locked}
+        onClick={onEdit}
+      >
         Edit
       </button>
       <button type="button" className="btn ghost" onClick={onDelete}>
