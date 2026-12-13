@@ -100,6 +100,13 @@ for (const size of [
       await open(page);
       await page.getByRole("button", { name: "Add goal" }).click();
       const card = page.locator(".drawer");
+      let last = -1;
+      await expect(async () => {
+        const x = (await card.boundingBox())?.x ?? -1;
+        const settled = x === last;
+        last = x;
+        expect(settled).toBe(true);
+      }).toPass();
       const labels = ["Name", "Target", "Target date", "Monthly"];
       const tops: number[] = [];
       for (const label of labels) {
@@ -233,6 +240,17 @@ for (const size of [
 
     test("cards in a row share top and height at rest", async ({ page }) => {
       await open(page);
+      let lastTops = "";
+      await expect(async () => {
+        const tops = JSON.stringify(
+          await page
+            .locator(".cards > *")
+            .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top)),
+        );
+        const settled = tops === lastTops;
+        lastTops = tops;
+        expect(settled).toBe(true);
+      }).toPass();
       const boxes = await page
         .locator(".cards > *")
         .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
