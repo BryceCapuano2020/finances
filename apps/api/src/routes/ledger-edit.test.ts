@@ -164,6 +164,35 @@ describe("rules", () => {
     ).toBe(404);
   });
 
+  it("stores amount range, account, payback and hide", async () => {
+    const { send } = await setup();
+    const body = {
+      criteria: {
+        merchant: { op: "eq", value: "Alex Sample" },
+        amount: { op: "between", cents: 1000, toCents: 5000 },
+        accountIds: ["a1"],
+      },
+      actions: { paybackCategoryId: "c1", hide: true, setMerchant: "Alex", addTags: ["trip"] },
+    };
+    expect(await send("POST", "/rules", body)).toEqual({
+      status: 201,
+      body: { ...body, id: "manual:id1" },
+    });
+    const patched = await send("PATCH", "/rules/manual:id1", { actions: { hide: false } });
+    expect((patched.body as { actions: unknown }).actions).toEqual({ hide: false });
+  });
+
+  it("rejects an unknown payback category and a non-boolean hide", async () => {
+    const { send } = await setup();
+    const base = { criteria: rule.criteria };
+    const unknown = { ...base, actions: { paybackCategoryId: "nope" } };
+    expect((await send("POST", "/rules", unknown)).status).toBe(400);
+    expect((await send("POST", "/rules", { ...base, actions: { hide: "yes" } })).status).toBe(400);
+    await send("POST", "/rules", rule);
+    const patch = { actions: { paybackCategoryId: "nope" } };
+    expect((await send("PATCH", "/rules/manual:id1", patch)).status).toBe(400);
+  });
+
   it("reorders", async () => {
     const { send } = await setup();
     await send("POST", "/rules", rule);

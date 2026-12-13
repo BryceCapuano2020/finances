@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kindLabel, matchCountLabel, variabilityLabel } from "./labels.ts";
+import { kindLabel, variabilityLabel } from "./labels.ts";
 import { parsePlanned } from "./moneyInput.ts";
 import { recentByDate } from "./recent.ts";
 
@@ -29,11 +29,6 @@ describe("labels", () => {
     expect(variabilityLabel("flexible")).toBe("Flex");
     expect(variabilityLabel("non_monthly")).toBe("Non-monthly");
     expect(variabilityLabel(null)).toBe("");
-  });
-  it("pluralizes match counts", () => {
-    expect(matchCountLabel(0)).toBe("0 matches");
-    expect(matchCountLabel(1)).toBe("1 match");
-    expect(matchCountLabel(12)).toBe("12 matches");
   });
 });
 

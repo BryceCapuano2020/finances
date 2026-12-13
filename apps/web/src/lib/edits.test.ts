@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   deleteGoal,
   deleteRule,
-  moveRule,
+  moveRuleTo,
+  reinsertRules,
   saveCategory,
   saveGoal,
   saveRule,
   setPlanned,
+  setRules,
 } from "./edits.ts";
 
 const category = (id: string): Category => ({
@@ -74,11 +76,31 @@ describe("rules", () => {
     expect(ids(saveRule(snapshot, rule("r4")))).toEqual(["r1", "r2", "r3", "r4"]);
     expect(ids(deleteRule(snapshot, "r2"))).toEqual(["r1", "r3"]);
   });
-  it("moves up and down, clamped at the ends", () => {
-    expect(ids(moveRule(snapshot, "r2", -1))).toEqual(["r2", "r1", "r3"]);
-    expect(ids(moveRule(snapshot, "r2", 1))).toEqual(["r1", "r3", "r2"]);
-    expect(ids(moveRule(snapshot, "r1", -1))).toEqual(["r1", "r2", "r3"]);
-    expect(ids(moveRule(snapshot, "r3", 1))).toEqual(["r1", "r2", "r3"]);
+  it("moves a rule to an index, clamped to the list", () => {
+    expect(ids(moveRuleTo(snapshot, "r3", 0))).toEqual(["r3", "r1", "r2"]);
+    expect(ids(moveRuleTo(snapshot, "r1", 2))).toEqual(["r2", "r3", "r1"]);
+    expect(ids(moveRuleTo(snapshot, "r1", 9))).toEqual(["r2", "r3", "r1"]);
+    expect(ids(moveRuleTo(snapshot, "r2", -4))).toEqual(["r2", "r1", "r3"]);
+    expect(ids(moveRuleTo(snapshot, "gone", 1))).toEqual(["r1", "r2", "r3"]);
+  });
+  it("puts restored rules back at their old places", () => {
+    const left = deleteRule(deleteRule(snapshot, "r1"), "r3").rules;
+    const restored = [rule("r1"), rule("r3")];
+    expect(reinsertRules(left, restored, ["r1", "r2", "r3"]).map((r) => r.id)).toEqual([
+      "r1",
+      "r2",
+      "r3",
+    ]);
+    const added = [rule("n"), ...left];
+    expect(reinsertRules(added, restored, ["r1", "r2", "r3"]).map((r) => r.id)).toEqual([
+      "r1",
+      "r2",
+      "r3",
+      "n",
+    ]);
+  });
+  it("replaces the whole list", () => {
+    expect(ids(setRules(snapshot, [rule("x")]))).toEqual(["x"]);
   });
 });
 

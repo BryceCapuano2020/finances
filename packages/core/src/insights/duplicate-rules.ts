@@ -15,13 +15,13 @@ const normalize = (value: unknown): unknown => {
 
 const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-const signature = (rule: Rule): string =>
+export const ruleSignature = (rule: Rule): string =>
   JSON.stringify(normalize({ criteria: rule.criteria, actions: rule.actions }));
 
 export const duplicateRuleGroups = (snapshot: Snapshot): string[][] => {
   const groups = new Map<string, string[]>();
   for (const rule of snapshot.rules) {
-    const key = signature(rule);
+    const key = ruleSignature(rule);
     groups.set(key, [...(groups.get(key) ?? []), rule.id]);
   }
   return [...groups.values()].filter((ids) => ids.length >= 2).map((ids) => [...ids].sort(cmp));

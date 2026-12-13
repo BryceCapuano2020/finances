@@ -53,6 +53,8 @@ const actionFields: Fields<RuleActions> = {
   setMerchant: optional(isString),
   addTags: optional(listOf(isString)),
   linkGoalId: optional(isString),
+  paybackCategoryId: optional(isString),
+  hide: optional(isBoolean),
 };
 
 const categoryFields: Fields<Omit<Category, "id">> = {

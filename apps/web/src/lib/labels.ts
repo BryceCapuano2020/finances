@@ -26,5 +26,3 @@ export const kindLabel = (kind: CategoryKind): string => KINDS[kind];
 
 export const variabilityLabel = (variability: Variability | null): string =>
   variability ? VARIABILITY[variability] : "";
-
-export const matchCountLabel = (n: number): string => `${n} ${n === 1 ? "match" : "matches"}`;
