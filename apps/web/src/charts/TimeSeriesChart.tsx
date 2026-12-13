@@ -20,7 +20,7 @@ export const TimeSeriesChart = ({
   reference = [],
   label,
   name = "Portfolio",
-  referenceLabel = "Usual",
+  referenceLabel = "Avg month",
   referenceDashed = true,
 }: {
   series: SeriesPoint[];

@@ -13,7 +13,7 @@ export const FlowTable = ({ nodes }: { nodes: FlowNode[] }) => (
         <tr>
           <th scope="col">Name</th>
           <th scope="col">Net</th>
-          <th scope="col">Usual</th>
+          <th scope="col">Avg month</th>
           <th scope="col">Change</th>
         </tr>
       </thead>

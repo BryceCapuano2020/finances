@@ -148,17 +148,17 @@ for (const size of [
       await expect(node(page, "cat:rent")).toHaveCount(0);
     });
 
-    test("compare to usual tints over and under bands and adds chips", async ({ page }) => {
+    test("compare to avg month tints over and under bands and adds chips", async ({ page }) => {
       await open(page);
       await page.getByRole("button", { name: "Categories" }).click();
-      await page.getByRole("button", { name: "Compare to usual" }).click();
+      await page.getByRole("button", { name: "Compare to avg month" }).click();
       await expect(node(page, "cat:groceries")).toHaveAttribute("data-tone", "over");
       await expect(node(page, "cat:groceries").locator(".sankey-chip")).toContainText("+");
       await expect(page.locator(".sankey-link[data-target='cat:groceries']")).toHaveAttribute(
         "fill",
         "var(--neg)",
       );
-      await page.getByRole("button", { name: "Compare to usual" }).click();
+      await page.getByRole("button", { name: "Compare to avg month" }).click();
       await expect(page.locator(".sankey-chip")).toHaveCount(0);
     });
 

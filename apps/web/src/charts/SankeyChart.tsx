@@ -224,7 +224,7 @@ export const SankeyChart = ({
             {tipNode.usualCents !== null ? (
               <>
                 <div>
-                  <dt>Usual</dt>
+                  <dt>Avg month</dt>
                   <dd>{formatDollars(tipNode.usualCents)}</dd>
                 </div>
                 <div>
