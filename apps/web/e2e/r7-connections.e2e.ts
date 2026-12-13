@@ -27,12 +27,12 @@ test("demo connect and reconnect controls are inert and never leave the app", as
   expect(requests.filter((u) => u.includes("link-token"))).toHaveLength(0);
   await expect(page.locator("main")).not.toContainText(/POST \/api/);
   await expect(page.locator("main")).not.toContainText("ITEM_LOGIN_REQUIRED");
-  const [a, b] = await Promise.all(
-    ["Bank or card", "Investments"].map((n) =>
-      page.getByRole("button", { name: n }).evaluate((e) => getComputedStyle(e).backgroundColor),
-    ),
-  );
-  expect(a).toBe(b);
+  await page.mouse.move(0, 0);
+  const fill = (n: string) =>
+    page.getByRole("button", { name: n }).evaluate((e) => getComputedStyle(e).backgroundColor);
+  await expect
+    .poll(async () => (await fill("Bank or card")) === (await fill("Investments")))
+    .toBe(true);
 });
 
 test("the page shows one health per bank, with sync age matching the pill", async ({ page }) => {
@@ -105,17 +105,23 @@ test("with every bank removed the card says so", async ({ page }) => {
 
 test("reconnect disables while the request is in flight", async ({ page }) => {
   let calls = 0;
+  let release = () => {};
+  const held = new Promise<void>((res) => {
+    release = res;
+  });
   await openLive(page, "/settings/connections", {
     "POST /api/plaid/link-token": async (r) => {
       calls += 1;
-      await new Promise((res) => setTimeout(res, 300));
+      await held;
       await r.fulfill({ status: 502, contentType: "application/json", body: "{}" });
     },
   });
   const reconnect = page.getByRole("button", { name: "Reconnect" });
   await reconnect.click();
+  await expect.poll(() => calls).toBe(1);
   await reconnect.click({ force: true });
   await reconnect.click({ force: true });
+  release();
   await expect(page.getByRole("alert")).toBeVisible({ timeout: 5000 });
   expect(calls).toBe(1);
 });
