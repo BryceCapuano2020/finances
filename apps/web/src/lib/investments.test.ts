@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { demoInvestments } from "../fixtures.ts";
 import {
   hasHistory,
   INVESTMENT_RANGES,
@@ -75,4 +76,18 @@ describe("returnMeasurable", () => {
       true,
     );
   });
+});
+
+describe("demo investment returns", () => {
+  it("differ by range and match the series growth", () => {
+    const today = "2030-12-10";
+    const totals = INVESTMENT_RANGES.map(
+      (r) => demoInvestments(investmentFrom(r, today, "2025-01-01"), today).twr?.total,
+    );
+    expect(new Set(totals).size).toBe(3);
+    const benchmarks = INVESTMENT_RANGES.map(
+      (r) => demoInvestments(investmentFrom(r, today, "2025-01-01"), today).benchmark?.twr.total,
+    );
+    expect(new Set(benchmarks).size).toBe(3);
+  }, 20_000);
 });

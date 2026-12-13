@@ -1,4 +1,11 @@
-import type { Account, Category, SavedFilter, Tag, TransactionQuery } from "@finances/core";
+import {
+  type Account,
+  accountRowName,
+  type Category,
+  type SavedFilter,
+  type Tag,
+  type TransactionQuery,
+} from "@finances/core";
 import { useEffect, useState } from "react";
 import { DateField } from "../../components/DateField.tsx";
 import { Select } from "../../components/Select.tsx";
@@ -84,7 +91,8 @@ export const Filters = ({
   onChange: (next: TransactionQuery) => void;
   onSave: (name: string) => void;
 }) => {
-  const { today } = useData();
+  const { today, allAccounts } = useData();
+  const named = new Map(allAccounts.map((a) => [a.id, accountRowName(a)]));
   const [naming, setNaming] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const rangeActive =
@@ -117,7 +125,7 @@ export const Filters = ({
         <FilterSelect
           label="Account"
           value={query.accountIds?.[0] ?? ""}
-          options={accounts}
+          options={accounts.map((a) => ({ id: a.id, name: named.get(a.id) ?? a.name }))}
           onChange={(id) => setList("accountIds", id)}
         />
         <FilterSelect

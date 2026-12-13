@@ -79,6 +79,7 @@ export const AccountRow = ({ account, actions }: { account: Account; actions: Ac
             <>
               <a
                 className="account-link"
+                data-account-id={account.id}
                 href={`#/spending/transactions?acct=${encodeURIComponent(account.id)}`}
               >
                 {name}
