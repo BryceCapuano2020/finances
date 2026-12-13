@@ -15,3 +15,11 @@ export const parsePlanned = (text: string): { ok: true; cents: number } | { ok: 
   const cents = dollarsToCents(text);
   return cents === null ? { ok: false } : { ok: true, cents: Math.min(cents, MAX_PLANNED_CENTS) };
 };
+
+export const groupMoney = (text: string): string => {
+  const [whole = "", ...rest] = text.replace(/[^\d.]/g, "").split(".");
+  const digits = whole.replace(/^0+(?=\d)/, "");
+  if (!digits && rest.length === 0) return "";
+  const grouped = (digits || "0").replace(/\B(?=(\d{3})+$)/g, ",");
+  return `$${grouped}${rest.length ? `.${rest.join("").slice(0, 2)}` : ""}`;
+};

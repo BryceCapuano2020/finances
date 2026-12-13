@@ -6,7 +6,11 @@ export interface GoalProgress {
   ratio: number;
   done: boolean;
   projectedMonth: IsoMonth | null;
+  late: boolean;
 }
+
+export const goalAccounts = (accounts: Account[]): Account[] =>
+  accounts.filter((a) => !a.closedOn && a.type !== "credit" && a.type !== "loan");
 
 const savedFrom = (goal: Goal, accounts: Account[]): Cents => {
   if (!goal.accountIds?.length) return goal.currentCents;
@@ -20,11 +24,8 @@ export const goalProgress = (goal: Goal, accounts: Account[], today: IsoDate): G
   const ratio = goal.targetCents > 0 ? savedCents / goal.targetCents : 0;
   const done = goal.targetCents > 0 && savedCents >= goal.targetCents;
   const months = Math.ceil((goal.targetCents - savedCents) / goal.monthlyPlannedCents);
-  return {
-    savedCents,
-    ratio,
-    done,
-    projectedMonth:
-      done || goal.monthlyPlannedCents <= 0 ? null : addMonths(monthOf(today), months),
-  };
+  const projectedMonth =
+    done || goal.monthlyPlannedCents <= 0 ? null : addMonths(monthOf(today), months);
+  const late = !!projectedMonth && !!goal.targetMonth && projectedMonth > goal.targetMonth;
+  return { savedCents, ratio, done, projectedMonth, late };
 };

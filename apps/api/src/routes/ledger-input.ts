@@ -8,6 +8,7 @@ import type {
   RuleCriteria,
   Variability,
 } from "@finances/core";
+import { isIsoMonth } from "@finances/core";
 import type { TransactionOverride } from "../db/ledger.ts";
 import type { AccountPatch } from "../db/ledger-edit.ts";
 import { isoDate } from "../parse.ts";
@@ -72,6 +73,7 @@ const goalFields: Fields<Omit<Goal, "id">> = {
   currentCents: isCents,
   monthlyPlannedCents: isCents,
   accountIds: optional(listOf(isString)),
+  targetMonth: optional((v): v is string => v === "" || (typeof v === "string" && isIsoMonth(v))),
 };
 
 const ruleFields: Fields<Omit<Rule, "id">> = {

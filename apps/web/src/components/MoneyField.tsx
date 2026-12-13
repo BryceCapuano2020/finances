@@ -1,4 +1,4 @@
-import { centsToInput } from "../lib/moneyInput.ts";
+import { groupMoney, plannedLabel } from "../lib/moneyInput.ts";
 
 export const MoneyField = ({
   label,
@@ -11,9 +11,13 @@ export const MoneyField = ({
 }) => (
   <label className="field">
     {label}
-    <input inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} />
+    <input
+      inputMode="decimal"
+      value={value}
+      onChange={(e) => onChange(groupMoney(e.target.value))}
+    />
   </label>
 );
 
 export const initialMoney = (cents: number | undefined): string =>
-  cents === undefined ? "" : centsToInput(cents);
+  cents === undefined ? "" : plannedLabel(cents);

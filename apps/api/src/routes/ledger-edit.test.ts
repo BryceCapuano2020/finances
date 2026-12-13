@@ -124,6 +124,10 @@ describe("goals", () => {
       accountIds: ["a", "b"],
     });
     expect((await send("PATCH", "/goals/manual:id1", { accountIds: [3] })).status).toBe(400);
+    expect(
+      (await send("PATCH", "/goals/manual:id1", { targetMonth: "2031-06" })).body,
+    ).toMatchObject({ targetMonth: "2031-06" });
+    expect((await send("PATCH", "/goals/manual:id1", { targetMonth: "June" })).status).toBe(400);
     expect((await send("DELETE", "/goals/manual:id1")).status).toBe(200);
     expect((await send("DELETE", "/goals/manual:id1")).status).toBe(404);
     expect((await send("PATCH", "/goals/nope", { name: "x" })).status).toBe(404);
