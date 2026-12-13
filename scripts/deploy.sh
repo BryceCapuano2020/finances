@@ -60,11 +60,17 @@ else
   echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $sha $bookmark" >>"$log"
 fi
 
+rollback_hint() {
+  echo "Deploy did not finish. Roll back with:" >&2
+  echo "  (cd apps/api && npx wrangler rollback)" >&2
+  echo "  (cd apps/api && npx wrangler d1 time-travel restore finances --bookmark=$bookmark)" >&2
+}
+[ "$dry_run" = 1 ] || trap rollback_hint EXIT
 remote "${wrangler[@]}" d1 migrations apply DB --remote
 if [ "$dry_run" = 1 ]; then
   echo "[dry-run] would run: npm run build -w @finances/web"
   echo "[dry-run] would run in apps/api: ${wrangler[*]} deploy"
-  echo "[dry-run] would check $app_origin/health and tag deploy-<utc>-$short"
+  echo "[dry-run] would confirm the version is live, check $app_origin/webhooks/plaid answers 4xx and tag deploy-<utc>-$short"
   exit 0
 fi
 
@@ -74,17 +80,18 @@ deploy_out=$(cd apps/api && "${wrangler[@]}" deploy 2>&1 | tee /dev/stderr)
 version=$(grep -oE 'Current Version ID: *[0-9a-f-]+' <<<"$deploy_out" | awk '{print $NF}' || true)
 echo "Version: ${version:-unknown}"
 
+live() {
+  [ -z "$version" ] || (cd apps/api && "${wrangler[@]}" deployments status) | grep -q "$version" || return 1
+  code=$(curl -sS -o /dev/null -w '%{http_code}' "$app_origin/webhooks/plaid" || echo 000)
+  [ "$code" -ge 400 ] && [ "$code" -lt 500 ]
+}
 healthy=0
 for _ in 1 2 3 4 5; do
-  if curl -fsS "$app_origin/health" >/dev/null; then healthy=1; break; fi
+  if live; then healthy=1; break; fi
   sleep 3
 done
-if [ "$healthy" = 0 ]; then
-  echo "Health check failed. Roll back with:" >&2
-  echo "  (cd apps/api && npx wrangler rollback)" >&2
-  echo "  (cd apps/api && npx wrangler d1 time-travel restore finances --bookmark=$bookmark)" >&2
-  exit 1
-fi
+[ "$healthy" = 1 ] || exit 1
+trap - EXIT
 
 tag="deploy-$(date -u +%Y%m%d-%H%M)-$short"
 git tag -a "$tag" -m "Deploy $short${version:+ version $version}"

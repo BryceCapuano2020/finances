@@ -17,7 +17,7 @@ The script does these steps in order.
 3. Lists the migrations not yet applied and waits for a typed `yes`. `--yes` skips the prompt.
 4. Records a D1 restore point and appends it with the sha and UTC time to `deploy-log.txt` in the git common dir.
 5. Applies migrations, builds the web app and runs `wrangler deploy`.
-6. Checks `/health` with retries. On failure it prints the rollback commands and exits 1.
+6. Confirms the new version is live and that the Worker answers the public webhook path with a 4xx. Every other path sits behind Access and returns a login redirect. If any step after the restore point fails, it prints the rollback commands and exits 1.
 7. Tags the commit `deploy-<UTC yyyymmdd-HHMM>-<shortsha>` and pushes only that tag.
 
 `npm run deploy -- --dry-run` runs steps 1 and 2 and prints the remote commands without running any of them. Pull requests get preview versions.
