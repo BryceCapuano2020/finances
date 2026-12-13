@@ -21,6 +21,7 @@ test("the avg view is the default and shows spent, avg month and a chip per row"
     "Spent",
     "Avg month",
     "Vs avg",
+    "On",
   ]);
   const groceries = row(page, "Flexible", "Groceries");
   await expect(groceries.locator(".bar-tick")).toHaveCount(1);
@@ -41,6 +42,7 @@ test("Against plan shows spent, plan and over, red only when over", async ({ pag
     "Spent",
     "Plan",
     "Over",
+    "On",
   ]);
   await expect(tiles(page)).toHaveText(["Flexible", "Bills left", "Days left"]);
   const over = page.locator(".plan-row .chip.neg");

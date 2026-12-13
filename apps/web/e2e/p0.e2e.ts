@@ -24,7 +24,7 @@ test("a payback keeps the gross row amount with a chip and the day header shows 
   await expect(page.locator(".drawer")).toContainText("Net cost");
 });
 
-test("budget inline edit flags bad input and clamps large amounts", async ({ page }) => {
+test("budget inline edit flags bad input and amounts over the limit", async ({ page }) => {
   await openDemo(page, "/plan");
   await page.getByRole("button", { name: "Against plan", exact: true }).click();
   await page.getByRole("button", { name: "Edit plan for Restaurants" }).click();
@@ -34,9 +34,9 @@ test("budget inline edit flags bad input and clamps large amounts", async ({ pag
   await expect(input).toHaveAttribute("aria-invalid", "true");
   await input.fill("9999999");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Edit plan for Restaurants" })).toHaveText(
-    "$100,000",
-  );
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Edit plan for Restaurants" })).toHaveText("$580");
 });
 
 test("making a rule shows a toast with Undo", async ({ page }) => {
