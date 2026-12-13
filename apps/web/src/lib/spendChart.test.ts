@@ -55,4 +55,22 @@ describe("spendChart", () => {
     const small = spendChart({ current: [0, 560], reference: [], projection: null });
     expect(axisTicks(small.top).every((c) => c % 100 === 0)).toBe(true);
   });
+
+  it("keeps negative values inside the plot", () => {
+    const below = spendChart({
+      current: [0, -20000, -50000],
+      reference: [0, 10000, 20000, 30000],
+      projection: null,
+    });
+    const ys = [...below.line, ...below.referenceLine].map((p) => p.y);
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...ys)).toBeLessThanOrEqual(1);
+    expect(below.zero).toBeLessThan(1);
+    expect(below.line[0]?.y).toBe(below.zero);
+    expect(below.bottom).toBeLessThan(0);
+  });
+  it("keeps the zero baseline at the bottom without negatives", () => {
+    expect(chart.zero).toBe(1);
+    expect(chart.bottom).toBe(0);
+  });
 });

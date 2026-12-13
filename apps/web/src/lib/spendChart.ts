@@ -10,6 +10,8 @@ export interface SpendChart {
   shadeTone: "pos" | "neg" | null;
   end: Point;
   top: number;
+  bottom: number;
+  zero: number;
 }
 
 const HEADROOM = 1.12;
@@ -25,11 +27,13 @@ export const spendChart = ({
   projection: number[] | null;
 }): SpendChart => {
   const length = Math.max(reference.length, current.length, 2);
-  const top = Math.max(
-    MIN_TOP,
-    Math.max(...current, ...reference, ...(projected ?? [])) * HEADROOM,
-  );
-  const at = (i: number, cents: number): Point => ({ x: i / (length - 1), y: 1 - cents / top });
+  const values = [...current, ...reference, ...(projected ?? [])];
+  const top = Math.max(MIN_TOP, Math.max(...values) * HEADROOM);
+  const bottom = Math.min(0, Math.min(...values) * HEADROOM);
+  const at = (i: number, cents: number): Point => ({
+    x: i / (length - 1),
+    y: (top - cents) / (top - bottom),
+  });
   const line = current.map((c, i) => at(i, c));
   const referenceLine = reference.map((c, i) => at(i, c));
   const end = line.at(-1) ?? at(0, 0);
@@ -38,5 +42,14 @@ export const spendChart = ({
   const last = current.length - 1;
   const gap = reference.length > last ? (current[last] ?? 0) - (reference[last] ?? 0) : null;
   const shadeTone = gap === null || reference.length === 0 ? null : gap > 0 ? "neg" : "pos";
-  return { line, referenceLine, projection, shadeTone, end, top };
+  return {
+    line,
+    referenceLine,
+    projection,
+    shadeTone,
+    end,
+    top,
+    bottom,
+    zero: top / (top - bottom),
+  };
 };
