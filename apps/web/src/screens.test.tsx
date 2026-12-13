@@ -78,7 +78,7 @@ describe("needs banner", () => {
     const html = render(data);
     expect(html).toContain("to review");
     expect(html).toContain("1 reconnect");
-    expect(html).toContain("banner broken");
+    expect(html).toMatch(/<a href="#\/settings\/connections" class="broken">1 reconnect<\/a>/);
   });
   it("is empty when there is nothing to act on", () => {
     const quiet = {

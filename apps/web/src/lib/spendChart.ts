@@ -13,6 +13,7 @@ export interface SpendChart {
 }
 
 const HEADROOM = 1.12;
+const MIN_TOP = 1000;
 
 export const spendChart = ({
   current,
@@ -24,7 +25,10 @@ export const spendChart = ({
   projection: number[] | null;
 }): SpendChart => {
   const length = Math.max(reference.length, current.length, 2);
-  const top = Math.max(1, ...current, ...reference, ...(projected ?? [])) * HEADROOM;
+  const top = Math.max(
+    MIN_TOP,
+    Math.max(...current, ...reference, ...(projected ?? [])) * HEADROOM,
+  );
   const at = (i: number, cents: number): Point => ({ x: i / (length - 1), y: 1 - cents / top });
   const line = current.map((c, i) => at(i, c));
   const referenceLine = reference.map((c, i) => at(i, c));

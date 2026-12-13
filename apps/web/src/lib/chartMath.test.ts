@@ -53,8 +53,13 @@ describe("spreadLabels", () => {
 });
 
 describe("indexTicks", () => {
-  it("spreads ticks evenly from the first to the last index", () => {
-    expect(indexTicks(31, 5)).toEqual([1, 9, 16, 24, 31]);
+  it("steps by one even gap from the first index", () => {
+    expect(indexTicks(31, 5)).toEqual([1, 8, 15, 22, 29]);
+    expect(indexTicks(7, 5)).toEqual([1, 3, 5, 7]);
+    expect(indexTicks(12, 5)).toEqual([1, 4, 7, 10]);
+  });
+  it("labels every index when they fit", () => {
+    expect(indexTicks(7, 8)).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
   it("drops duplicates on short ranges", () => {
     expect(indexTicks(2, 5)).toEqual([1, 2]);

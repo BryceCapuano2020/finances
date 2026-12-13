@@ -2558,10 +2558,6 @@ h1:focus {
   background: var(--pos-soft);
   color: var(--pos);
 }
-.compare-chip.neg {
-  background: var(--neg-soft);
-  color: var(--neg);
-}
 .menu-option:disabled {
   color: var(--text-3);
   cursor: default;
@@ -2578,12 +2574,17 @@ h1:focus {
   background: var(--accent-soft);
   color: var(--accent-ink);
 }
-.banner:hover {
-  text-decoration: none;
-  filter: brightness(0.98);
+.banner-labels a {
+  padding: var(--s1) var(--s2);
+  margin: calc(var(--s1) * -1) calc(var(--s2) * -1);
+  border-radius: var(--r-sm);
+  color: var(--accent-ink);
 }
-.banner.broken {
-  background: var(--caution-soft);
+.banner-labels a:hover {
+  text-decoration: none;
+  background: var(--surface);
+}
+.banner-labels a.broken {
   color: var(--caution);
 }
 .banner-icon {
@@ -2643,6 +2644,10 @@ h1:focus {
   align-items: center;
   justify-content: center;
   gap: var(--s2);
+}
+.hero-head .tag {
+  position: absolute;
+  left: calc(50% + 60px);
 }
 .hero-head h1 {
   font-size: 15px;
@@ -2822,7 +2827,7 @@ h1:focus {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
-  padding: 24px 92px 26px 44px;
+  padding: 32px 92px 26px 44px;
 }
 .spend-plot {
   position: relative;
@@ -2892,6 +2897,10 @@ h1:focus {
   pointer-events: none;
   transform: translateX(-50%);
 }
+.spend-tip.low {
+  top: auto;
+  bottom: 0;
+}
 .spend-tip.start {
   transform: translateX(-10%);
 }
@@ -2917,7 +2926,7 @@ h1:focus {
   fill: var(--pos-soft);
 }
 .spend-shade.neg {
-  fill: var(--neg-soft);
+  fill: var(--surface-2);
 }
 .spend-halo {
   position: absolute;
@@ -2938,7 +2947,7 @@ h1:focus {
 }
 .spend-partial {
   position: absolute;
-  top: -20px;
+  top: -28px;
   transform: translateX(-50%);
   font-size: 11px;
   font-weight: 600;
@@ -3021,6 +3030,9 @@ h1:focus {
   }
 }
 @media (max-width: 640px) {
+  .hero-head .tag {
+    position: static;
+  }
   .hero-head {
     justify-content: space-between;
   }
@@ -3031,7 +3043,7 @@ h1:focus {
     padding-left: 36px;
   }
   .spend-chart {
-    padding: 24px 66px 26px 36px;
+    padding: 32px 66px 26px 36px;
   }
   .spend-end b {
     font-size: 13px;
@@ -3051,8 +3063,9 @@ h1:focus {
   font-weight: 700;
 }
 .hero-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  justify-content: space-around;
+  text-align: center;
   gap: var(--s4);
   margin-top: var(--s2);
 }
@@ -3060,6 +3073,9 @@ h1:focus {
   font-size: 20px;
   font-weight: 600;
   letter-spacing: -0.02em;
+}
+.hero-fig .value.neg {
+  color: var(--neg);
 }
 .hero-fig .value {
   font-size: 28px;

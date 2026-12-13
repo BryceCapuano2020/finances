@@ -4,9 +4,11 @@ import {
   formatDollars,
   formatSigned,
   heroFigures,
+  periodBreakdown,
   periodCompareAvailability,
   projectedCurve,
 } from "@finances/core";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { useState } from "react";
 import { PaceChart } from "../../charts/PaceChart.tsx";
 import { useData } from "../../data.tsx";
@@ -14,6 +16,7 @@ import { usePeriod } from "../../hooks/usePeriod.ts";
 import { useSpendingChoice } from "../../hooks/useSpendingChoice.ts";
 import { referenceName, referencePoint, versusName } from "../../lib/compare.ts";
 import { gapSeries, heroChip, projectedVisible, spendingView } from "../../lib/hero.ts";
+import { firstDataIndex } from "../../lib/heroHover.ts";
 import { coreSnapshot } from "../../lib/merchant.ts";
 import { budgetMonth, periodLabel, periodThrough } from "../../lib/periodView.ts";
 import { Breakdown } from "./Breakdown.tsx";
@@ -22,10 +25,10 @@ import { Customize } from "./Customize.tsx";
 import { SpendingKey } from "./SpendingKey.tsx";
 import { SpendingSide } from "./SpendingSide.tsx";
 
-const Figure = ({ label, value }: { label: string; value: string }) => (
+const Figure = ({ label, value, over }: { label: string; value: string; over?: boolean }) => (
   <div className="hero-fig">
     <div className="label">{label}</div>
-    <div className="num value">{value}</div>
+    <div className={`num value ${over ? "neg" : ""}`}>{value}</div>
   </div>
 );
 
@@ -47,28 +50,34 @@ export const Hero = () => {
   );
   const name = referenceName(to, cmp.referenceLabel, period.kind);
   const versus = versusName(name);
-  const hasReference = cmp.referenceTotalCents > 0;
+  const hasReference = cmp.referenceComplete;
+  const upcoming = period.start > today;
+  const past = period.end < today;
   const chart = hasReference ? picked : picked === "difference" ? "flexible" : picked;
   const difference = chart === "difference";
+  const through = periodThrough(period, today);
+  const monthly = period.kind === "month";
+  const length = Math.max(cmp.reference.length, cmp.current.length, 2);
+  const todayIndex = cmp.current.length - 1;
+  const [hovered, setHovered] = useState<number | null>(null);
+  const hover = hovered !== null && hovered < length ? hovered : null;
+  const index = Math.min(hover ?? todayIndex, todayIndex);
+  const gapAt = (cmp.current[index] ?? 0) - (cmp.reference[index] ?? 0);
   const chip = hasReference
-    ? heroChip(cmp.deltaCents, to === "usual" ? cmp.referenceToDateCents : undefined)
+    ? heroChip(gapAt, to === "usual" ? (cmp.reference[index] ?? 0) : undefined)
     : null;
   const chipText = !hasReference
     ? "Not enough history"
     : difference
-      ? `Spent ${formatDollars(cmp.spentCents)}`
+      ? `Spent ${formatDollars(cmp.current[index] ?? cmp.spentCents)}`
       : chip
         ? `${chip.amount} vs ${versus}`
         : `vs ${versus}`;
-  const through = periodThrough(period, today);
-  const monthly = period.kind === "month";
+  const showChip = !upcoming && (!hasReference || difference || chip !== null);
   const projection =
     hasReference && monthly && projectedVisible(through) && figures.daysLeft > 0
       ? projectedCurve(cmp.current, cmp.reference)
       : null;
-  const [hovered, setHovered] = useState<number | null>(null);
-  const hover = hovered !== null && hovered < cmp.current.length ? hovered : null;
-  const index = hover ?? cmp.current.length - 1;
   const gap = gapSeries(cmp.current, cmp.reference, false).line;
   const shown = difference
     ? formatSigned(gap[index] ?? 0)
@@ -79,13 +88,14 @@ export const Hero = () => {
       ? "Spent"
       : "Flexible spent";
   const pointKind = period.kind === "week" || period.kind === "year" ? period.kind : null;
-  const referenceLabel = !hasReference
-    ? null
-    : pointKind
-      ? `${name} by ${referencePoint(pointKind, through)}`
-      : monthly
-        ? `${name} by today`
-        : null;
+  const referenceLabel =
+    !hasReference || upcoming || cmp.referenceToDateCents === cmp.referenceTotalCents
+      ? null
+      : pointKind
+        ? `${name} by ${referencePoint(pointKind, through)}`
+        : monthly
+          ? `${name} by today`
+          : null;
   return (
     <section className="hero" aria-label="Spending pace">
       <header className="hero-head">
@@ -103,14 +113,23 @@ export const Hero = () => {
       <div className="hero-lead">
         <div className="label">{leadLabel}</div>
         <h2 className="hero-number num">{shown}</h2>
-        <span
-          className={`chip compare-chip ${!difference && chip && chip.tone !== "neutral" ? chip.tone : ""}`}
-        >
-          {!difference && chip ? (
-            <span aria-hidden="true">{chip.arrow === "down" ? "↓" : "↑"}</span>
-          ) : null}
-          {chipText}
-        </span>
+        {showChip ? (
+          <span
+            className={`chip compare-chip ${!difference && chip && chip.tone !== "neutral" ? chip.tone : ""}`}
+          >
+            {!difference && chip ? (
+              <>
+                {chip.arrow === "down" ? (
+                  <ArrowDown size={14} strokeWidth={2} aria-hidden="true" />
+                ) : (
+                  <ArrowUp size={14} strokeWidth={2} aria-hidden="true" />
+                )}
+                <span className="sr">{chip.arrow === "down" ? "Down" : "Up"}</span>
+              </>
+            ) : null}
+            {chipText}
+          </span>
+        ) : null}
       </div>
       <div className="hero-body">
         <div className="hero-main">
@@ -126,6 +145,7 @@ export const Hero = () => {
             label={`Spent and ${name}`}
             chart={chart}
             bills={bills}
+            first={firstDataIndex(period, historyFrom)}
           />
           <SpendingKey
             chart={chart}
@@ -141,22 +161,28 @@ export const Hero = () => {
           projectedLabel={chart === "band" ? "Projected total" : "Projected flexible"}
           projectedCents={projection?.at(-1) ?? null}
           flexibleCents={chart === "band" && monthly ? flexibleCents : null}
-          bills={monthly ? billsPaid(snapshot, month, today) : null}
+          bills={monthly && !upcoming ? billsPaid(snapshot, month, today) : null}
         />
       </div>
       <div className="hero-stats">
-        {monthly ? (
+        {monthly && !past ? (
           <>
-            <Figure label="Flex left" value={formatDollars(figures.flexLeftCents)} />
+            {upcoming ? null : (
+              <Figure
+                label="Flex left"
+                value={formatDollars(figures.flexLeftCents)}
+                over={figures.flexLeftCents < 0}
+              />
+            )}
             <Figure
               label="Bills left"
               value={formatDollars(billsLeftCents(snapshot, month, today))}
             />
-            <Figure label="Days left" value={String(figures.daysLeft)} />
+            {upcoming ? null : <Figure label="Days left" value={String(figures.daysLeft)} />}
           </>
         ) : null}
       </div>
-      <Breakdown slices={figures.breakdown} />
+      <Breakdown slices={periodBreakdown(snapshot, period.start, period.end)} />
       <CalendarSection month={month} day={period.kind === "day" ? period.start : undefined} />
     </section>
   );

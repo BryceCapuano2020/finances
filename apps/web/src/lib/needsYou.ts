@@ -73,13 +73,16 @@ export const needsYou = ({
   return items;
 };
 
-export const bannerLabels = (items: NeedItem[]): string[] => {
-  const labels: string[] = [];
+export const bannerLinks = (
+  items: NeedItem[],
+): { label: string; href: string; broken: boolean }[] => {
+  const links: { label: string; href: string; broken: boolean }[] = [];
   const broken = items.filter((i) => i.broken).length;
   for (const i of items) {
-    if (i.broken) {
-      if (labels.every((l) => !l.endsWith("reconnect"))) labels.push(`${broken} reconnect`);
-    } else labels.push(i.short);
+    if (!i.broken) links.push({ label: i.short, href: i.href, broken: false });
+    else if (links.every((l) => !l.broken)) {
+      links.push({ label: `${broken} reconnect`, href: i.href, broken: true });
+    }
   }
-  return labels;
+  return links;
 };

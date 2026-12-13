@@ -5,7 +5,7 @@ import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
 import { HALF_YEAR, ledger, spend } from "./fixtures.ts";
 import { budgetFor } from "./for-month.ts";
-import { flexBudget, heroFigures } from "./hero.ts";
+import { flexBudget, heroFigures, periodBreakdown } from "./hero.ts";
 
 const usualPace = (snapshot: Parameters<typeof comparePeriod>[0], day: string) =>
   comparePeriod(snapshot, periodOf("month", day), day, "usual");
@@ -232,5 +232,27 @@ describe("flexBudget", () => {
     const light = { ...base, transactions: [spend("d", "2026-12-05", 10000, "dining")] };
     expect(flexBudget(light, "2026-12").usedFraction).toBeCloseTo(0.25);
     expect(flexBudget(light, "2026-12").leftCents).toBe(30000);
+  });
+});
+
+describe("periodBreakdown", () => {
+  const snapshot = ledger({
+    asOf: "2026-12-10",
+    transactions: [
+      spend("a", "2026-12-02", 20000, "dining"),
+      spend("b", "2026-12-09", 5000, "dining"),
+      spend("c", "2026-12-09", 100000, "rent"),
+      spend("d", "2026-11-09", 7000, "dining"),
+    ],
+  });
+
+  it("totals only the days of the period", () => {
+    const week = periodBreakdown(snapshot, "2026-12-07", "2026-12-13");
+    expect(week.map((s) => [s.categoryId, s.cents])).toEqual([
+      ["rent", 100000],
+      ["dining", 5000],
+    ]);
+    const year = periodBreakdown(snapshot, "2026-01-01", "2026-12-31");
+    expect(year.reduce((sum, s) => sum + s.cents, 0)).toBe(132000);
   });
 });

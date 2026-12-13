@@ -3,7 +3,7 @@ import type { Category, IsoDate, IsoMonth, Snapshot, Transaction } from "../doma
 import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
 import { budgetFor } from "./for-month.ts";
-import { countedIn, expenseTransactions, spentCents } from "./spend.ts";
+import { countedIn, expenseTransactions, spendingRowsIn, spentCents } from "./spend.ts";
 
 const BREAKDOWN_SIZE = 5;
 
@@ -57,6 +57,9 @@ const breakdownOf = (counted: Transaction[], categories: Category[]): BreakdownS
   const other = { categoryId: null, name: "Other", group: "Other", cents: rest, inside };
   return ranked.length > BREAKDOWN_SIZE ? [...top, other] : top;
 };
+
+export const periodBreakdown = (snapshot: Snapshot, from: IsoDate, to: IsoDate): BreakdownSlice[] =>
+  breakdownOf(spendingRowsIn(snapshot, from, to), snapshot.categories);
 
 export interface FlexBudget {
   leftCents: number;

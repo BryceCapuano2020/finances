@@ -79,10 +79,15 @@ export const Customize = ({
       setOpen(false);
       button.current?.focus();
     };
+    const focusAway = (e: FocusEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
     document.addEventListener("click", away);
+    document.addEventListener("focusin", focusAway);
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("click", away);
+      document.removeEventListener("focusin", focusAway);
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);

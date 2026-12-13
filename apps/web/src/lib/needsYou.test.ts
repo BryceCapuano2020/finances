@@ -1,6 +1,6 @@
 import type { RecurringStream } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { bannerLabels, needsYou } from "./needsYou.ts";
+import { bannerLinks, needsYou } from "./needsYou.ts";
 import type { Upcoming } from "./recurring.ts";
 
 const bill = (amountCents: number): Upcoming => ({
@@ -40,7 +40,7 @@ describe("needsYou", () => {
       dueSoon: [],
       insights: 2,
     });
-    expect(bannerLabels(items)).toEqual(["7 to review", "2 insights"]);
+    expect(bannerLinks(items).map((l) => l.label)).toEqual(["7 to review", "2 insights"]);
     expect(items.map((i) => i.href)).toEqual(["#/review", "#/review"]);
   });
   it("pluralizes", () => {
@@ -64,7 +64,12 @@ describe("needsYou", () => {
       brokenBanks: ["A", "B"],
       dueSoon: [bill(100)],
     });
-    expect(bannerLabels(items)).toEqual(["2 to review", "2 reconnect", "1 bill due"]);
+    expect(bannerLinks(items).map((l) => l.label)).toEqual([
+      "2 to review",
+      "2 reconnect",
+      "1 bill due",
+    ]);
+    expect(bannerLinks(items).find((l) => l.broken)?.href).toBe("#/settings/connections");
   });
   it("gives dropdown rows that do not repeat the count", () => {
     const items = needsYou({
