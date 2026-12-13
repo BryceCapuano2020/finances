@@ -1,8 +1,6 @@
 import {
   addDays,
   autoBudget,
-  billsLeftCents,
-  billsPaid,
   budgetFor,
   categoryAverages,
   countedSpending,
@@ -24,9 +22,16 @@ import { budgetSections, turnedOff } from "../lib/budget.ts";
 import { EMPTY_SETTINGS, toggleOff } from "../lib/budgetView.ts";
 import { monthLabel, shortDate } from "../lib/dates.ts";
 import { needsMonthCopy } from "../lib/edits.ts";
-import { fixedChecklist } from "../lib/fixedChecklist.ts";
+import { billRows } from "../lib/fixedChecklist.ts";
 import { budgetMonth } from "../lib/periodView.ts";
-import { daysLeft, dueCount, type PlanComparison, planRows, planTotals } from "../lib/planView.ts";
+import {
+  billSums,
+  daysLeft,
+  dueCount,
+  type PlanComparison,
+  planRows,
+  planTotals,
+} from "../lib/planView.ts";
 import { FixedChecklist } from "./budget/FixedChecklist.tsx";
 import { PlanGroup } from "./budget/PlanGroup.tsx";
 import { PlanTiles } from "./budget/PlanTiles.tsx";
@@ -84,11 +89,8 @@ export const Budget = () => {
       />
     ) : null;
   };
-  const bills = fixedChecklist(snapshot.recurring, snapshot.categories, month, today, {
-    spending,
-    off: settings.offCategoryIds,
-  });
-  const billSums = billsPaid(snapshot, month, today);
+  const bills = billRows(snapshot, month, today, settings.offCategoryIds);
+  const sums = billSums(bills);
 
   return (
     <div className="one-col wide">
@@ -107,7 +109,7 @@ export const Budget = () => {
         totals={planTotals(flexibleRows)}
         flexLeftCents={flexBudget(snapshot, month).leftCents}
         flexSpentCents={flexibleSpentCents(snapshot, month)}
-        billsLeftCents={billsLeftCents(snapshot, month, today)}
+        billsLeftCents={sums.leftCents}
         billsDue={dueCount(bills)}
         days={daysLeft(month, today)}
       />
@@ -152,8 +154,8 @@ export const Budget = () => {
         rows={bills}
         today={today}
         editing={editing}
-        paidCents={billSums.paidCents}
-        totalCents={billSums.totalCents}
+        paidCents={sums.paidCents}
+        totalCents={sums.totalCents}
         onTurnOff={(id) => run(() => editors.saveSettings(toggleOff(settings, id)))}
       />
       {group("non_monthly")}

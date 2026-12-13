@@ -76,7 +76,7 @@ test("a plan is set in place with Enter, cancelled with Escape and saved on blur
 
 test("bills list the due date, amount and a Paid chip or days until due", async ({ page }) => {
   const bills = group(page, "Bills");
-  await expect(bills).toContainText("Ironworks Gym");
+  await expect(bills).toContainText("Rent");
   await expect(bills.locator("tbody tr").first()).toContainText(/\$\d/);
   await expect(bills.locator(".chip.pos").first()).toHaveText("Paid");
   await expect(bills).toContainText(/In \d+ days?/);
@@ -139,4 +139,23 @@ test("bills and flexible spending match the Spending screen", async ({ page }) =
     `${paid?.[1]} of ${paid?.[2]} paid`,
   );
   await expect(row(page, "Bills", "Rent")).toHaveCount(1);
+});
+
+test("the Bills header equals the sum of the Paid rows and of all rows", async ({ page }) => {
+  const bills = group(page, "Bills");
+  const rows = bills.locator("tbody tr");
+  const n = await rows.count();
+  let paid = 0;
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const cents = Number(
+      (await rows.nth(i).locator("td").nth(2).innerText()).replace(/[^0-9.-]/g, ""),
+    );
+    total += cents;
+    if (await rows.nth(i).locator(".chip.pos").count()) paid += cents;
+  }
+  const money = (v: number) => `$${v.toLocaleString("en-US")}`;
+  await expect(bills.locator(".card-head .aside")).toHaveText(
+    `${money(paid)} of ${money(total)} paid`,
+  );
 });

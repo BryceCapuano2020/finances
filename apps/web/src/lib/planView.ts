@@ -74,6 +74,14 @@ export const daysLeft = (month: IsoMonth, today: IsoDate): number => {
   return length - Number(today.slice(8, 10));
 };
 
+export const billSums = (bills: ChecklistRow[]) => {
+  const sum = (status: ChecklistRow["status"]) =>
+    bills.filter((b) => b.status === status).reduce((total, b) => total + b.amountCents, 0);
+  const paidCents = sum("paid");
+  const leftCents = sum("due");
+  return { paidCents, leftCents, totalCents: paidCents + leftCents };
+};
+
 export const dueCount = (bills: ChecklistRow[]): number =>
   bills.filter((b) => b.status === "due").length;
 
