@@ -1,4 +1,4 @@
-import { type Category, formatDollars, formatSigned, type Rule } from "@finances/core";
+import { type Category, formatSigned, type Rule } from "@finances/core";
 import { useMemo, useRef, useState } from "react";
 import { deleteJson, postJson } from "../../api.ts";
 import { useToast } from "../../components/Toast.tsx";

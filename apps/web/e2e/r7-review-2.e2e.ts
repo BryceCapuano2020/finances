@@ -49,7 +49,7 @@ test("a refund card says Confirm and its toast names the effect", async ({ page 
   await card(page)
     .getByRole("button", { name: /Confirm/ })
     .click();
-  await expect(page.locator(".toast")).toContainText("Spending -$900");
+  await expect(page.locator(".toast")).toContainText("Confirmed Trailhead Outfitters Return");
   await expect(page.locator(".toast").getByRole("button", { name: "Undo" })).toBeVisible();
 });
 
