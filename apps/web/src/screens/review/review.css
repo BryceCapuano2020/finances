@@ -7,23 +7,6 @@
   flex-direction: column;
   gap: var(--s5);
 }
-.rv-search {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  min-height: 48px;
-  padding: 0 var(--s4);
-  border: 0;
-  border-radius: 14px;
-  background: var(--accent-soft);
-  color: var(--text-2);
-  font: inherit;
-  cursor: pointer;
-}
-.rv-search span {
-  flex: 1;
-  text-align: left;
-}
 .rv-key {
   display: inline-flex;
   align-items: center;
@@ -72,7 +55,11 @@
 .rv-progress .current {
   background: color-mix(in srgb, var(--accent) 40%, white);
 }
+.rv-stage {
+  position: relative;
+}
 .rv-card {
+  min-height: 188px;
   display: flex;
   flex-direction: column;
   gap: var(--s4);
@@ -82,25 +69,28 @@
 }
 .rv-main {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s4);
 }
 .rv-who {
-  flex: 1;
+  flex: 1 1 150px;
   min-width: 0;
 }
 .rv-who h2 {
   margin: 0;
   font-size: 22px;
   font-weight: 700;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+.rv-account {
+  white-space: nowrap;
 }
 .rv-gap {
   display: inline-block;
   width: var(--s4);
 }
-.rv-icon,
-.rv-avatar {
+.rv-icon {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -112,10 +102,6 @@
   color: var(--accent);
   font-size: 11px;
   font-weight: 700;
-}
-.rv-avatar {
-  background: var(--text);
-  color: #fff;
 }
 .rv-icon.big {
   width: 64px;
@@ -179,9 +165,22 @@
   color: var(--text-2);
   padding: 0 var(--s2);
 }
-.rv-action:hover,
-.rv-queue-row:hover {
+.rv-action:hover:not(:disabled),
+.rv-queue-row:hover,
+.rv-insight:hover {
   background: var(--surface-3);
+}
+.rv-pick:hover:not(.on) {
+  background: var(--surface-3);
+}
+.rv-action:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.rv-pop {
+  position: absolute;
+  inset: calc(100% + var(--s2)) 0 auto;
+  z-index: 5;
 }
 .rv-pop .picker {
   margin: 0;
@@ -193,7 +192,8 @@
   margin: 0;
   padding: 0;
 }
-.rv-next h2 {
+.rv-next h2,
+.rv-insights h2 {
   margin: 0 var(--s3) var(--s2);
   font-size: 14px;
   font-weight: 600;
@@ -245,9 +245,6 @@
   .rv-card {
     padding: var(--s4);
   }
-  .rv-main {
-    flex-wrap: wrap;
-  }
   .rv-inline {
     flex-basis: 100%;
     justify-content: flex-start;
@@ -259,12 +256,6 @@
     width: 48px;
     height: 48px;
   }
-}
-
-.rv-insights h2 {
-  font-size: 15px;
-  font-weight: 600;
-  margin: 24px 0 8px;
 }
 
 .rv-insights ul {
@@ -285,9 +276,12 @@
   flex: 1;
   flex-wrap: wrap;
   justify-content: flex-start;
-  align-items: baseline;
+  align-items: center;
   text-align: left;
   gap: 4px 16px;
+  min-height: 48px;
+  padding: 0 var(--s3);
+  border-radius: 12px;
   color: inherit;
   text-decoration: none;
 }

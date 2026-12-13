@@ -213,5 +213,7 @@ test("the banner's review count matches the Review room", async ({ page }) => {
     Number((await banner.getByText(pattern).textContent())?.match(/\d+/)?.[0] ?? 0);
   const total = await count(/to review/);
   await openDemo(page, "/review");
-  await expect(page.getByText(new RegExp(`^1 of ${total}$`))).toBeVisible();
+  await expect(
+    page.locator(".rv-count").getByText(new RegExp(`^${total} To review$`)),
+  ).toBeVisible();
 });

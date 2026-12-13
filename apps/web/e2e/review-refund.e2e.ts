@@ -19,7 +19,7 @@ for (const [name, size] of [
     test("shows as a review item and confirming clears it", async ({ page }) => {
       await openDemo(page, "/review");
       await gotoRefund(page);
-      await expect(card(page).getByRole("button", { name: /Confirm/ })).toBeVisible();
+      await expect(card(page).getByRole("button", { name: /Reduce spending/ })).toBeVisible();
       await expect(card(page).getByRole("button", { name: /Exclude/ })).toBeVisible();
       await expect(card(page).getByRole("group", { name: "Category" })).toHaveCount(0);
       await page.keyboard.press("e");

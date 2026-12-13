@@ -24,9 +24,10 @@ test("left and right move between items, up and down still work, the legend show
   );
 });
 
-test("the search bar leads Review and Review has no payback action", async ({ page }) => {
+test("Review has one search, in the sidebar, and no payback action", async ({ page }) => {
   await openDemo(page, "/review");
-  await expect(page.locator(".rv > *").first()).toHaveClass(/rv-search/);
+  await expect(page.getByRole("button", { name: /Search or jump/ })).toHaveCount(0);
+  await expect(page.locator(".rv > *").first()).toHaveClass(/rv-head/);
   await expect(page.getByRole("button", { name: /Payback/ })).toHaveCount(0);
   await expect(page.locator(".rv-next")).not.toContainText("Payback");
   await page.keyboard.press("p");
@@ -36,7 +37,7 @@ test("the search bar leads Review and Review has no payback action", async ({ pa
 test("Confirm and Exclude sit inline on the right of the main row", async ({ page }) => {
   await openDemo(page, "/review");
   const main = page.locator(".rv-card .rv-main").first();
-  const confirm = main.getByRole("button", { name: /Confirm/ });
+  const confirm = main.getByRole("button", { name: /Confirm|Reduce spending/ });
   await expect(confirm).toBeVisible();
   const amount = await main.locator(".rv-amount").boundingBox();
   const box = await confirm.boundingBox();

@@ -7,6 +7,7 @@ const key = (k: string, extra: Partial<KeyLike> = {}): KeyLike => ({
   ctrlKey: false,
   altKey: false,
   typing: false,
+  chord: false,
   ...extra,
 });
 
@@ -15,7 +16,7 @@ describe("commandFor in card mode", () => {
     ["1", { type: "pick", index: 0 }],
     ["2", { type: "pick", index: 1 }],
     ["3", { type: "pick", index: 2 }],
-    ["/", { type: "other" }],
+    ["o", { type: "other" }],
     ["e", { type: "confirm" }],
     ["E", { type: "confirm" }],
     ["r", { type: "rule" }],
@@ -50,6 +51,17 @@ describe("commandFor in card mode", () => {
   it("ignores everything while a text input has focus", () => {
     expect(commandFor(key("e", { typing: true }), "card")).toBeNull();
     expect(commandFor(key("z", { metaKey: true, typing: true }), "card")).toBeNull();
+  });
+});
+
+describe("commandFor around chords and search", () => {
+  it("leaves the key after g to the chord handler", () => {
+    for (const k of ["r", "k", "e", "x", "j", "ArrowRight"])
+      expect(commandFor(key(k, { chord: true }), "card")).toBeNull();
+  });
+
+  it("leaves slash to the shell search", () => {
+    expect(commandFor(key("/"), "card")).toBeNull();
   });
 });
 

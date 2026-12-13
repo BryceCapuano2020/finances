@@ -7,7 +7,7 @@ const merchant = (page: Page) => card(page).locator("h2");
 const done = (page: Page) => page.locator(".rv-progress .done");
 
 const gotoReview = async (page: Page) => {
-  while (!(await card(page).getByRole("group", { name: "Category" }).count())) {
+  while (!(await card(page).locator(".rv-pick.on").count())) {
     await page.keyboard.press("j");
   }
 };
@@ -20,17 +20,16 @@ test.describe("review inbox keys", () => {
 
   test("shows the heading, count, progress and next queue", async ({ page }) => {
     await expect(page.getByRole("heading", { name: "Review", level: 1 })).toBeVisible();
-    await expect(count(page)).toHaveText(/1 of \d+/);
+    await expect(count(page)).toHaveText(/\d+ To review/);
     await expect(page.locator(".rv-progress span").first()).toBeVisible();
     await expect(page.locator(".rv-next .rv-queue-row").first()).toBeVisible();
-    await expect(page.locator("main").getByText("⌘K")).toBeVisible();
   });
 
   test("e confirms and advances", async ({ page }) => {
     const first = await merchant(page).innerText();
     await page.keyboard.press("e");
     await expect(done(page)).toHaveCount(1);
-    await expect(count(page)).toHaveText(/2 of/);
+    await expect(count(page)).toHaveText(/\d+ To review/);
     await expect(merchant(page)).not.toHaveText(first);
   });
 
@@ -42,9 +41,9 @@ test.describe("review inbox keys", () => {
     await expect(card(page).locator(".rv-pick.on")).toContainText(/\w/);
   });
 
-  test("slash opens the full picker and enter applies", async ({ page }) => {
+  test("o opens the full picker and enter applies", async ({ page }) => {
     await gotoReview(page);
-    await page.keyboard.press("/");
+    await page.keyboard.press("o");
     await expect(page.getByRole("dialog", { name: "Pick a category" })).toBeVisible();
     await page.keyboard.type("Gym");
     await page.keyboard.press("Enter");
@@ -60,13 +59,12 @@ test.describe("review inbox keys", () => {
   test("r creates a rule and counts it done", async ({ page }) => {
     await gotoReview(page);
     await page.keyboard.press("r");
-    await expect(done(page)).toHaveCount(1);
+    await expect(done(page).first()).toBeVisible();
   });
 
   test("j and k move without acting", async ({ page }) => {
     const first = await merchant(page).innerText();
     await page.keyboard.press("j");
-    await expect(count(page)).toHaveText(/2 of/);
     await expect(merchant(page)).not.toHaveText(first);
     await page.keyboard.press("k");
     await expect(merchant(page)).toHaveText(first);
@@ -84,7 +82,7 @@ test.describe("review inbox keys", () => {
   });
 
   test("keys are ignored while the search input has focus", async ({ page }) => {
-    await page.getByRole("button", { name: /Search or jump/ }).click();
+    await page.keyboard.press("Meta+k");
     await page.getByRole("dialog", { name: "Search" }).getByRole("textbox").fill("e");
     await page.keyboard.press("e");
     await expect(done(page)).toHaveCount(0);
@@ -111,7 +109,7 @@ test.describe("review inbox mouse", () => {
       .getByRole("button", { name: /Exclude/ })
       .click();
     await expect(done(page)).toHaveCount(2);
-    await page.getByRole("button", { name: /Undo/ }).click();
+    await page.locator(".rv-foot").getByRole("button", { name: /Undo/ }).click();
     await expect(done(page)).toHaveCount(1);
   });
 
