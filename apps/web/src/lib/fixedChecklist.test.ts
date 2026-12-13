@@ -47,9 +47,12 @@ describe("fixedChecklist", () => {
 
   it("marks bills paid when they posted this month and due when one is coming", () => {
     expect(rows.map((r) => [r.merchant, r.status, r.date])).toEqual([
-      ["Gym", "due", "2030-12-15"],
       ["Rent", "paid", "2030-12-01"],
+      ["Gym", "due", "2030-12-15"],
     ]);
+  });
+  it("carries the category group for the icon", () => {
+    expect(rows.map((r) => r.group)).toEqual(["g", "g"]);
   });
   it("leaves out income and streams with nothing this month", () => {
     expect(rows.some((r) => r.merchant === "Payroll" || r.merchant === "Old")).toBe(false);

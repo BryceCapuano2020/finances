@@ -1,15 +1,17 @@
 import { expect, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
 
-test("budget planned amounts show as money until focused", async ({ page }) => {
+test("budget plans show as money until clicked", async ({ page }) => {
   await openDemo(page, "/plan");
-  const input = page.locator(".cell-input").first();
-  await expect(input).toHaveValue(/^\$[\d,]+$/);
-  await input.focus();
+  await page.getByRole("button", { name: "Against plan", exact: true }).click();
+  const value = page.getByRole("button", { name: "Edit plan for Restaurants" });
+  await expect(value).toHaveText(/^\$[\d,]+$/);
+  await value.click();
+  const input = page.getByLabel("Plan for Restaurants");
   await expect(input).toHaveValue(/^\d+(\.\d+)?$/);
   await input.fill("1234");
   await input.press("Enter");
-  await expect(input).toHaveValue("$1,234");
+  await expect(value).toHaveText("$1,234");
 });
 
 test("accounts shows no raw source ids", async ({ page }) => {
@@ -30,38 +32,40 @@ test("on a phone the sidebar becomes a 56px tab bar", async ({ page }) => {
 });
 
 test.describe("planned amount editing", () => {
-  test.beforeEach(async ({ page }) => openDemo(page, "/plan"));
-
-  test("click then type replaces the value", async ({ page }) => {
-    const input = page.locator(".cell-input").first();
-    await input.click();
-    await page.keyboard.type("555");
-    await page.keyboard.press("Enter");
-    await expect(input).toHaveValue("$555");
+  test.beforeEach(async ({ page }) => {
+    await openDemo(page, "/plan");
+    await page.getByRole("button", { name: "Against plan", exact: true }).click();
   });
 
-  test("tabbing in then typing replaces the value", async ({ page }) => {
-    const input = page.locator(".cell-input").first();
-    await page.getByRole("link", { name: /^Settings/ }).focus();
-    for (let i = 0; i < 40; i++) {
-      await page.keyboard.press("Tab");
-      if (await input.evaluate((el) => el === document.activeElement)) break;
-    }
+  test("click then type replaces the value", async ({ page }) => {
+    await page.getByRole("button", { name: "Edit plan for Restaurants" }).click();
+    await page.keyboard.type("555");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Edit plan for Restaurants" })).toHaveText(
+      "$555",
+    );
+  });
+
+  test("tabbing in then pressing Enter opens the editor", async ({ page }) => {
+    const value = page.getByRole("button", { name: "Edit plan for Restaurants" });
+    await value.focus();
+    await page.keyboard.press("Enter");
     await page.keyboard.type("321");
     await page.keyboard.press("Enter");
-    await expect(input).toHaveValue("$321");
+    await expect(value).toHaveText("$321");
+    await expect(value).toBeFocused();
   });
 
   test("blur commits and Escape reverts", async ({ page }) => {
-    const input = page.locator(".cell-input").first();
-    const original = await input.inputValue();
-    await input.click();
+    const value = page.getByRole("button", { name: "Edit plan for Restaurants" });
+    const original = await value.innerText();
+    await value.click();
     await page.keyboard.type("999");
     await page.keyboard.press("Escape");
-    await expect(input).toHaveValue(original);
-    await input.click();
+    await expect(value).toHaveText(original);
+    await value.click();
     await page.keyboard.type("1,500");
     await page.getByRole("heading", { name: /Budget/ }).click();
-    await expect(input).toHaveValue("$1,500");
+    await expect(value).toHaveText("$1,500");
   });
 });

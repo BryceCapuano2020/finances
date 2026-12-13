@@ -1,6 +1,6 @@
 import type { BudgetLine, Category, Transaction } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { budgetSections, fixedLeftCents, turnedOff } from "./budget.ts";
+import { budgetSections, turnedOff } from "./budget.ts";
 
 const ALL = { off: [], showUnused: true };
 
@@ -148,15 +148,5 @@ describe("unplanned spending under Fixed", () => {
   it("keeps it in Fixed while the month has no plan at all", () => {
     const empty = budgetSections("2030-12", withSupplies, [], spend, ALL);
     expect(empty[0]?.rows.map((r) => r.category.id)).toContain("supplies");
-  });
-});
-
-describe("fixedLeftCents", () => {
-  it("sums what is left in each fixed category and ignores overspend", () => {
-    const fixed = [cat("rent", "fixed"), cat("gym", "fixed"), cat("net", "fixed")];
-    const plan = [line("rent", 200000), line("gym", 10000), line("net", 5000)];
-    const spend = [tx("rent", "2030-12-01", -150000), tx("net", "2030-12-02", -7000)];
-    const sections = budgetSections("2030-12", fixed, plan, spend, ALL);
-    expect(fixedLeftCents(sections)).toBe(60000);
   });
 });

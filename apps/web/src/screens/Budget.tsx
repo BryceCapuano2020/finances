@@ -2,34 +2,48 @@ import {
   addDays,
   autoBudget,
   budgetFor,
+  categoryAverages,
   countedSpending,
+  flexBudget,
   formatDollars,
   sinkingFunds,
   thirdPaycheck,
 } from "@finances/core";
-import { Fragment, useState } from "react";
+import { useMemo, useState } from "react";
 import { ErrorText } from "../components/ErrorText.tsx";
-import { PageHead } from "../components/ui.tsx";
+import { PageHead, Segmented } from "../components/ui.tsx";
 import { YearStrip } from "../components/YearStrip.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { useBudgetEditors } from "../hooks/useBudgetEditors.ts";
 import { usePeriod } from "../hooks/usePeriod.ts";
-import { budgetSections, fixedLeftCents, turnedOff } from "../lib/budget.ts";
+import { budgetSections, turnedOff } from "../lib/budget.ts";
 import { EMPTY_SETTINGS, toggleOff } from "../lib/budgetView.ts";
 import { monthLabel, shortDate } from "../lib/dates.ts";
 import { needsMonthCopy } from "../lib/edits.ts";
 import { fixedChecklist } from "../lib/fixedChecklist.ts";
 import { budgetMonth } from "../lib/periodView.ts";
-import { BudgetTable } from "./budget/BudgetTable.tsx";
+import {
+  billTotals,
+  daysLeft,
+  type PlanComparison,
+  planRows,
+  planTotals,
+} from "../lib/planView.ts";
 import { FixedChecklist } from "./budget/FixedChecklist.tsx";
-import { PaceTiles } from "./budget/PaceTiles.tsx";
+import { PlanGroup } from "./budget/PlanGroup.tsx";
+import { PlanTiles } from "./budget/PlanTiles.tsx";
 import { SinkingFunds } from "./budget/SinkingFunds.tsx";
 import { SuggestBudget } from "./budget/SuggestBudget.tsx";
 import { Switch } from "./budget/Switch.tsx";
 import { TurnedOff } from "./budget/TurnedOff.tsx";
 
 const FUND_DEFAULT_DAYS = 180;
+const VIEWS: Record<string, PlanComparison> = {
+  "Against avg month": "avg",
+  "Against plan": "plan",
+};
+const VIEW_LABELS = Object.keys(VIEWS);
 
 export const Budget = () => {
   const { snapshot, today } = useData();
@@ -38,6 +52,8 @@ export const Budget = () => {
   const [period] = usePeriod();
   const [showUnused, setShowUnused] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [viewLabel, setViewLabel] = useState("Against avg month");
+  const view = VIEWS[viewLabel] ?? "avg";
   const month = budgetMonth(period);
   const settings = snapshot.budgetSettings ?? EMPTY_SETTINGS;
   const lines = budgetFor(snapshot, month);
@@ -51,15 +67,51 @@ export const Budget = () => {
     { off: settings.offCategoryIds, showUnused: showUnused || empty },
   );
   const suggested = autoBudget(snapshot, month);
-  const suggestions = new Map(suggested.map((l) => [l.categoryId, l.plannedCents]));
   const third = thirdPaycheck(snapshot, month);
+  const averages = useMemo(
+    () => new Map(categoryAverages(snapshot, month, today).map((a) => [a.categoryId, a])),
+    [snapshot, month, today],
+  );
+  const groups = sections
+    .filter((s) => s.key !== "fixed")
+    .map((s) => ({ section: s, rows: planRows(s, averages) }));
+  const flexibleRows = groups.find((g) => g.section.key === "flexible")?.rows ?? [];
+  const group = (key: string) => {
+    const found = groups.find((g) => g.section.key === key);
+    return found ? (
+      <PlanGroup
+        title={found.section.label}
+        rows={found.rows}
+        view={view}
+        editing={editing}
+        onPlanned={(id, cents) => run(() => editors.savePlanned(month, id, cents))}
+        onTurnOff={(id) => run(() => editors.saveSettings(toggleOff(settings, id)))}
+      />
+    ) : null;
+  };
+  const bills = fixedChecklist(snapshot.recurring, snapshot.categories, month, today);
+  const billSums = billTotals(bills);
 
   return (
     <div className="one-col wide">
       <YearStrip />
-      <PageHead title={`Budget ${monthLabel(month)}`} />
+      <PageHead title={`Budget ${monthLabel(month)}`}>
+        <Segmented
+          label="Compare against"
+          options={VIEW_LABELS}
+          value={viewLabel}
+          onChange={setViewLabel}
+        />
+      </PageHead>
       <ErrorText message={error} />
-      <PaceTiles month={month} billsLeftCents={fixedLeftCents(sections)} />
+      <PlanTiles
+        view={view}
+        totals={planTotals(flexibleRows)}
+        flexLeftCents={flexBudget(snapshot, month).leftCents}
+        billsLeftCents={billSums.leftCents}
+        billsDue={billSums.dueCount}
+        days={daysLeft(month, today)}
+      />
       {third ? (
         <p className="callout">
           Three paydays this month ({third.paydays.map(shortDate).join(", ")}). Send the third
@@ -96,23 +148,9 @@ export const Budget = () => {
           }
         />
       ) : null}
-      {sections.map((s) => (
-        <Fragment key={s.key}>
-          <BudgetTable
-            section={s}
-            unplanned={empty}
-            editing={editing}
-            suggestions={suggestions}
-            onPlanned={(id, cents) => run(() => editors.savePlanned(month, id, cents))}
-            onTurnOff={(id) => run(() => editors.saveSettings(toggleOff(settings, id)))}
-          />
-          {s.key === "fixed" ? (
-            <FixedChecklist
-              rows={fixedChecklist(snapshot.recurring, snapshot.categories, month, today)}
-            />
-          ) : null}
-        </Fragment>
-      ))}
+      {group("flexible")}
+      <FixedChecklist rows={bills} today={today} editing={editing} />
+      {group("non_monthly")}
       <TurnedOff
         categories={turnedOff(snapshot.categories, settings.offCategoryIds)}
         onTurnOn={(id) => run(() => editors.saveSettings(toggleOff(settings, id)))}

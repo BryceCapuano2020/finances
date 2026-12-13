@@ -10,9 +10,10 @@ const heroLeft = async (page: Page): Promise<string> => {
 };
 
 const budgetLeft = async (page: Page): Promise<string> => {
+  await page.getByRole("button", { name: "Against plan", exact: true }).click();
   const fig = page
     .locator('section[aria-label="Budget pace"] .tile')
-    .filter({ hasText: "Flex left" })
+    .filter({ hasText: "Flexible left" })
     .locator(".value");
   await expect(fig).toHaveText(/\$/);
   return amount(await fig.innerText());
