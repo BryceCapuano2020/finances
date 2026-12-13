@@ -101,3 +101,18 @@ describe("breakdownHref", () => {
     );
   });
 });
+
+describe("net of a confirmed payback", () => {
+  it("sums the net cost of a charge with a confirmed payback, like the breakdown", () => {
+    const s = {
+      ...snapshot([
+        tx("Gear", { amountCents: -12000 }),
+        tx("Friend", { amountCents: 4500, date: "2030-12-06" }),
+      ]),
+      paybackLinks: [{ id: "l", chargeId: "Gear", paybackId: "Friend", confirmed: true }],
+    } as Snapshot;
+    const rows = countedRows(s, "2030-12");
+    expect(spentOf(rows)).toBe(12000);
+    expect(spentOf(rows, countedAmounts(s, ["2030-12"]))).toBe(7500);
+  });
+});

@@ -13,6 +13,7 @@ import { budgetMonth, periodLabel } from "../lib/periodView.ts";
 import { sliderMaxDollars, visibleFlow } from "../lib/sankeyView.ts";
 import { CategoryPanel } from "./cashflow/CategoryPanel.tsx";
 import { FlowTable } from "./cashflow/FlowTable.tsx";
+import { TxDrawer } from "./cashflow/TxDrawer.tsx";
 
 const omit = (plan: Record<string, number>, id: string | undefined) =>
   Object.fromEntries(Object.entries(plan).filter(([k]) => k !== id));
@@ -28,6 +29,7 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
   const [period] = usePeriod();
   const [state, setState] = useState(() => loadFlowState(stateKey));
   const [applied, setApplied] = useState(false);
+  const [openTx, setOpenTx] = useState<string | null>(null);
   const focusPanel = useRef(false);
   useEffect(() => saveFlowState(stateKey, state), [stateKey, state]);
   const patch = (next: Partial<FlowState>) => setState((prev) => ({ ...prev, ...next }));
@@ -58,11 +60,11 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
 
   const onNode = (node: FlowNode) => {
     if (node.kind === "group") {
+      const closing = opened.has(node.id);
       patch({
         all: false,
-        opened: opened.has(node.id)
-          ? [...opened].filter((x) => x !== node.id)
-          : [...opened, node.id],
+        opened: closing ? [...opened].filter((x) => x !== node.id) : [...opened, node.id],
+        ...(closing && picked?.parent === node.id ? { selected: null } : {}),
       });
       return;
     }
@@ -80,7 +82,11 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
   escapeClose.current = onScreen ? close : () => undefined;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("[role=dialog]"))
+      if (
+        e.key !== "Escape" ||
+        e.defaultPrevented ||
+        document.querySelector("[role=dialog], [data-tx-editor]")
+      )
         return;
       escapeClose.current();
     };
@@ -204,6 +210,7 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
               sort={sort}
               focusOnMount={focusPanel.current}
               onSort={(next) => patch({ sort: next })}
+              onOpenTx={setOpenTx}
               onClose={close}
               plan={
                 planned && categoryId
@@ -233,6 +240,7 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
           ) : null}
         </div>
       </Card>
+      {openTx ? <TxDrawer id={openTx} onClose={() => setOpenTx(null)} /> : null}
     </>
   );
 };

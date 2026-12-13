@@ -126,11 +126,11 @@ test.describe("chart keys", () => {
 });
 
 test.describe("chip tone and glyph", () => {
-  test("above the average is plain ink with a named direction", async ({ page }) => {
+  test("a gap from the average is never red and has a named direction", async ({ page }) => {
     await openDemo(page, "/spending");
     await expect(chip(page)).not.toHaveClass(/neg/);
     await expect(chip(page).locator("svg")).toBeVisible();
-    await expect(chip(page)).toContainText("Up");
+    await expect(chip(page)).toContainText("Down");
   });
   test("the title stays put when Upcoming appears", async ({ page }) => {
     await openDemo(page, "/spending");

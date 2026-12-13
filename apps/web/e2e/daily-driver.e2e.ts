@@ -140,7 +140,7 @@ test.describe("search and saved filters", () => {
 
 test.describe("paybacks", () => {
   test("a confirmed charge shows net cost and transfers carry a marker", async ({ page }) => {
-    await expect(row(page, "Gear Depot").locator(".tx-main .num")).toHaveText("-$120.00");
+    await expect(row(page, "Gear Depot").locator(".tx-main .num")).toContainText("-$120.00");
     await expect(row(page, "Gear Depot")).toContainText("Paid back $45");
     await expect(row(page, "Transfer to Savings").first()).toContainText("Transfer");
   });

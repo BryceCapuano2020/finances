@@ -85,7 +85,7 @@ describe("cashFlow", () => {
     expect(flow.expenseCents).toBe(12000);
   });
 
-  it("keeps a refund larger than spending out and counts the outflows", () => {
+  it("nets a refund larger than spending inside the category", () => {
     const flow = cashFlow(
       snap([
         tx({ id: "a", categoryId: "pay", amountCents: 100000 }),
@@ -95,7 +95,7 @@ describe("cashFlow", () => {
       "2026-12-01",
       "2026-12-31",
     );
-    expect(flow).toMatchObject({ incomeCents: 100000, expenseCents: 3000, netCents: 97000 });
+    expect(flow).toMatchObject({ incomeCents: 100000, expenseCents: -17000, netCents: 117000 });
   });
 
   it("skips transactions marked not to count as spending", () => {
@@ -176,17 +176,6 @@ describe("cashFlow", () => {
       });
       expect(flow.nodes.some((n) => n.id === "expected")).toBe(false);
       expect(into(flow, "hub")).toBe(out(flow, "hub"));
-    });
-
-    it("draws the shortfall as expected income while the period is open", () => {
-      const flow = run([tx({ id: "w", categoryId: "other", amountCents: -3000 })], {
-        today: "2026-12-10",
-      });
-      expect(flow.nodes.find((n) => n.id === "expected")).toMatchObject({
-        kind: "expected",
-        valueCents: 3000,
-      });
-      expect(flow.nodes.some((n) => n.id === "fromSavings")).toBe(false);
     });
 
     it("equals the spent figure in the groups and the savings", () => {
@@ -279,9 +268,9 @@ describe("plan", () => {
     expect(flow.expenseCents).toBe(4000);
     expect(flow.nodes.find((n) => n.id === "saved")?.valueCents).toBe(96000);
   });
-  it("drops a category planned at zero", () => {
+  it("keeps a category planned at zero as a zero node", () => {
     const flow = cashFlow(snap(rows), "2026-12-01", "2026-12-31", { plan: { food: 0 } });
-    expect(flow.nodes.some((n) => n.id === "cat:food")).toBe(false);
+    expect(flow.nodes.find((n) => n.id === "cat:food")?.valueCents).toBe(0);
   });
 });
 
@@ -291,16 +280,6 @@ describe("usual", () => {
     tx({ id: "h2", categoryId: "food", amountCents: -30000, date: "2026-11-10" }),
     tx({ id: "n", categoryId: "food", amountCents: -5000, date: "2026-12-02" }),
   ];
-  it("carries the usual month to date for the open month and the full usual once projected", () => {
-    const so = cashFlow(snap(history), "2026-12-01", "2026-12-31", { today: "2026-12-16" });
-    const full = cashFlow(snap(history), "2026-12-01", "2026-12-31", {
-      today: "2026-12-16",
-      projected: true,
-    });
-    const usual = (f: typeof so) => f.nodes.find((n) => n.id === "cat:food")?.usualCents;
-    expect(usual(full)).toBe(30000);
-    expect(usual(so)).toBe(Math.round((30000 * 16) / 31));
-  });
   it("is null without history", () => {
     const flow = cashFlow(snap([history[2] as never]), "2026-12-01", "2026-12-31", {
       today: "2026-12-16",

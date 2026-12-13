@@ -2,7 +2,6 @@ import { formatCents, formatDollars, formatSigned } from "@finances/core";
 import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Button } from "../../components/Button.tsx";
-import { TransactionLink } from "../../components/TransactionLink.tsx";
 import type { UpcomingBill } from "../../lib/cashflow.ts";
 import type { FlowSort } from "../../lib/cashflowState.ts";
 import { shortDate } from "../../lib/dates.ts";
@@ -35,6 +34,7 @@ export interface PanelProps {
   focusOnMount: boolean;
   plan: PlanProps | null;
   onSort(sort: FlowSort): void;
+  onOpenTx(id: string): void;
   onClose(): void;
 }
 
@@ -50,6 +50,7 @@ export const CategoryPanel = ({
   focusOnMount,
   plan,
   onSort,
+  onOpenTx,
   onClose,
 }: PanelProps) => {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -76,7 +77,9 @@ export const CategoryPanel = ({
           <div className="flow-trio">
             <div>
               <div className="label">{figure}</div>
-              <div className="num value">{formatDollars(amountCents)}</div>
+              <div className="num value">
+                {figure === "Net in" ? formatSigned(amountCents) : formatDollars(amountCents)}
+              </div>
             </div>
             <div>
               <div className="label">Avg month</div>
@@ -109,7 +112,12 @@ export const CategoryPanel = ({
               <ul className="flow-tx">
                 {ordered.map((t) => (
                   <li key={t.id}>
-                    <TransactionLink id={t.id}>
+                    <button
+                      type="button"
+                      className="tx-link"
+                      data-tx-open
+                      onClick={() => onOpenTx(t.id)}
+                    >
                       <TxIcon tx={t} size={20} fallback={null} />
                       <span className="grow">
                         <TxTitle tx={t} />
@@ -118,7 +126,7 @@ export const CategoryPanel = ({
                       <span className={`num ${t.amountCents > 0 ? "pos" : ""}`}>
                         {signedCents(t.amountCents)}
                       </span>
-                    </TransactionLink>
+                    </button>
                   </li>
                 ))}
               </ul>

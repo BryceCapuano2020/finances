@@ -27,8 +27,6 @@ const SORTS: FlowSort[] = ["newest", "oldest", "biggest", "smallest"];
 
 const parse = (raw: unknown): FlowState => {
   const r = (raw ?? {}) as Partial<FlowState>;
-  const plan: Record<string, number> = {};
-  for (const [k, v] of Object.entries(r.plan ?? {})) if (Number.isFinite(v)) plan[k] = v;
   return {
     projected: r.projected === true,
     opened: Array.isArray(r.opened) ? r.opened.filter((x) => typeof x === "string") : [],
@@ -37,7 +35,7 @@ const parse = (raw: unknown): FlowState => {
     table: r.table === true,
     selected: typeof r.selected === "string" ? r.selected : null,
     sort: SORTS.includes(r.sort as FlowSort) ? (r.sort as FlowSort) : "newest",
-    plan,
+    plan: {},
   };
 };
 

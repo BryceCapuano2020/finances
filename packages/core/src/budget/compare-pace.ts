@@ -39,7 +39,7 @@ export const spendLookup = (snapshot: Snapshot, months: IsoMonth[]): ((date: Iso
   const expenses = expenseTransactions(snapshot, true);
   const byDate = new Map<IsoDate, Cents>();
   for (const month of new Set(months)) {
-    for (const t of countedIn(snapshot, expenses, month)) {
+    for (const t of countedIn(expenses, month)) {
       byDate.set(t.date, (byDate.get(t.date) ?? 0) - t.amountCents);
     }
   }

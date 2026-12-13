@@ -98,7 +98,10 @@ export const Transactions = () => {
   const [pickerId, setPickerId] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
   const names = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
-  const byId = useMemo(() => new Map(transactions.map((t) => [t.id, t])), [transactions]);
+  const byId = useMemo(
+    () => new Map(snapshot.transactions.map((t) => [t.id, t])),
+    [snapshot.transactions],
+  );
   const tagNames = useMemo(() => new Map(tags.map((t) => [t.id, t.name])), [tags]);
   const transfers = useMemo(() => transferIds(snapshot.transferPairs), [snapshot.transferPairs]);
   const reviewQueueIds = useMemo(

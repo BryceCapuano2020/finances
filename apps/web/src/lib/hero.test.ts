@@ -1,3 +1,4 @@
+import { countedSpending } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { calendarMonthOf, gapChart, gapSeries, heroChip, spendingView, tintFor } from "./hero.ts";
 
@@ -91,7 +92,15 @@ describe("spendingView", () => {
     expect(bills.length).toBeGreaterThanOrEqual(band.cmp.current.length);
     const today = band.cmp.current.length - 1;
     expect(bills[today]).toBeGreaterThan(0);
-    expect((bills[today] ?? 0) + flexible.cmp.spentCents).toBe(band.cmp.spentCents);
+    const nonMonthly = new Set(
+      snapshot.categories.filter((c) => c.variability === "non_monthly").map((c) => c.id),
+    );
+    const nonMonthlyCents = countedSpending(snapshot, "2030-12", true)
+      .filter((t) => t.categoryId === null || nonMonthly.has(t.categoryId))
+      .reduce((total, t) => total - t.amountCents, 0);
+    expect((bills[today] ?? 0) + flexible.cmp.spentCents + nonMonthlyCents).toBe(
+      band.cmp.spentCents,
+    );
     expect(band.flexibleCents).toBe(flexible.cmp.spentCents);
     expect(bills.every((c, i) => c >= (bills[i - 1] ?? 0))).toBe(true);
   });

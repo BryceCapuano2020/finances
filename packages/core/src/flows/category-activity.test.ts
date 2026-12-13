@@ -47,6 +47,20 @@ describe("categoryActivity", () => {
       ["q", 3000, "2030-12-07"],
     ]);
   });
+  it("lists uncategorized spending with its linked paybacks and sums to the header", () => {
+    const s = withSnapshot({
+      categories: [category({ id: "food" })],
+      transactions: [
+        tx({ id: "u", categoryId: null, amountCents: -9000, date: "2030-12-04" }),
+        tx({ id: "up", categoryId: null, amountCents: 4500, date: "2030-12-06" }),
+        tx({ id: "other", categoryId: null, amountCents: 2000, date: "2030-12-07" }),
+      ],
+      paybackLinks: [{ id: "l", chargeId: "u", paybackId: "up", confirmed: true }],
+    });
+    const rows = categoryActivity(s, "Uncategorized", "2030-12-01", "2030-12-31");
+    expect(rows.map((t) => t.id).sort()).toEqual(["other", "u", "up"]);
+    expect(rows.reduce((total, t) => total + t.amountCents, 0)).toBe(-2500);
+  });
   it("sums to the category net", () => {
     const rows = categoryActivity(snap, "food", "2030-12-01", "2030-12-31");
     expect(rows.reduce((s, t) => s + t.amountCents, 0)).toBe(-9000);

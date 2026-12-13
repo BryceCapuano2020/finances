@@ -79,16 +79,16 @@ describe("cashFlow", () => {
   const r = cashFlow(categories, txs, "2030-12-01", "2030-12-31");
   it("totals", () => {
     expect(r.incomeCents).toBe(500000);
-    expect(r.expenseCents).toBe(275000);
-    expect(r.netCents).toBe(225000);
-    expect(r.savingsRate).toBeCloseTo(0.45);
+    expect(r.expenseCents).toBe(285000);
+    expect(r.netCents).toBe(215000);
+    expect(r.savingsRate).toBeCloseTo(0.43);
   });
   it("builds nodes by column", () => {
     const col = (n: number) => r.nodes.filter((x) => x.col === n).map((x) => x.label);
     expect(col(0)).toEqual(["pay"]);
     expect(col(1)).toEqual(["Money in"]);
-    expect(col(2)).toEqual(["Housing", "Living", "Saved"]);
-    expect(col(3)).toEqual(["rent", "food", "fun"]);
+    expect(col(2)).toEqual(["Housing", "Living", "Uncategorized", "Saved"]);
+    expect(col(3)).toEqual(["rent", "food", "fun", "Uncategorized"]);
   });
   it("links conserve flow", () => {
     const out = (id: string) =>
@@ -148,13 +148,13 @@ describe("transfers and refunds", () => {
       cats,
       [
         tx("pay", 100000),
-        withMerchant("Online Transfer to Savings", -30000),
+        { ...tx("food", -30000), merchant: "Online Transfer to Savings" },
         { ...tx("food", -5000), merchant: "Corner Market" },
       ],
       "2030-12-01",
       "2030-12-31",
     );
-    expect(r.expenseCents).toBe(5000);
+    expect(r.expenseCents).toBe(35000);
   });
   it("treats refunds in expense categories as less spending, never income", () => {
     const r = cashFlow(
@@ -166,15 +166,16 @@ describe("transfers and refunds", () => {
     expect(r.incomeCents).toBe(100000);
     expect(r.expenseCents).toBe(15000);
   });
-  it("counts uncategorized deposits as income", () => {
+  it("counts uncategorized spending and leaves uncategorized deposits out of income", () => {
     const r = cashFlow(
       cats,
       [withMerchant("Friend repays dinner", 4000), tx("pay", 100000)],
       "2030-12-01",
       "2030-12-31",
     );
-    expect(r.incomeCents).toBe(104000);
-    expect(r.nodes.some((n) => n.col === 0 && n.label === "Uncategorized")).toBe(true);
+    expect(r.incomeCents).toBe(100000);
+    expect(r.nodes.some((n) => n.kind === "income" && n.label === "Uncategorized")).toBe(false);
+    expect(r.expenseCents).toBe(-4000);
   });
 });
 
@@ -197,15 +198,15 @@ describe("displayedSavingsRate", () => {
 });
 
 describe("totals net refunds against spending", () => {
-  it("holds out a refund that exceeds its category spending", () => {
+  it("nets a refund that exceeds its category spending", () => {
     const r = cashFlow(
       categories,
       [tx("pay", 100000), tx("food", -10000), tx("fun", -3000), tx("fun", 5000)],
       "2030-12-01",
       "2030-12-31",
     );
-    expect(r.expenseCents).toBe(13000);
-    expect(r.netCents).toBe(87000);
+    expect(r.expenseCents).toBe(8000);
+    expect(r.netCents).toBe(92000);
   });
 
   it("keeps the Sankey in balance when a category nets negative", () => {
@@ -235,10 +236,10 @@ describe("totals net refunds against spending", () => {
       ).map((t, i) => ({ ...t, id: `r${run}-${i}` }));
       const kind = (t: Transaction) => categories.find((c) => c.id === t.categoryId)?.kind;
       const expected = {
-        income: txs
-          .filter((t) => kind(t) === "income" || (!t.categoryId && t.amountCents > 0))
+        income: txs.filter((t) => kind(t) === "income").reduce((s, t) => s + t.amountCents, 0),
+        expense: -txs
+          .filter((t) => kind(t) === "expense" || !t.categoryId)
           .reduce((s, t) => s + t.amountCents, 0),
-        expense: -txs.filter((t) => kind(t) === "expense").reduce((s, t) => s + t.amountCents, 0),
       };
       const r = cashFlow(categories, txs, "2030-12-01", "2030-12-31");
       expect(r.incomeCents).toBe(expected.income);
@@ -263,20 +264,20 @@ describe("cashFlowView before income lands", () => {
       { projected, plan: {} },
     );
 
-  it("draws expected income instead of a deficit and drops the savings rate", () => {
+  it("draws the shortfall as From savings and drops the savings rate", () => {
     const v = view(midMonth);
     expect(v.incomeLanded).toBe(false);
     expect(v.savingsRate).toBeNull();
-    expect(v.flow.nodes.some((n) => n.id === "fromSavings")).toBe(false);
-    expect(v.flow.nodes.find((n) => n.id === "expected")?.valueCents).toBe(150000);
+    expect(v.flow.nodes.some((n) => n.label === "Expected income")).toBe(false);
+    expect(v.flow.nodes.find((n) => n.id === "fromSavings")?.valueCents).toBe(150000);
     expect(v.flow.nodes.find((n) => n.id === "hub")?.label).toBe("Money in");
     expect(v.flow.expenseCents).toBe(150000);
   });
 
-  it("keeps the shortfall expected until the month closes, even once some income landed", () => {
+  it("draws the shortfall as From savings even once some income landed", () => {
     const v = view([...midMonth, tx("pay", 100000, "2030-12-05")]);
     expect(v.incomeLanded).toBe(true);
-    expect(v.flow.nodes.some((n) => n.id === "expected")).toBe(true);
+    expect(v.flow.nodes.some((n) => n.id === "fromSavings")).toBe(true);
   });
 
   it("does not count projected income as landed", () => {
@@ -322,7 +323,7 @@ describe("cashFlowView totals", () => {
     });
     const flow = {
       ...view([], "2030-12-01", "2030-12-31").flow,
-      nodes: [n("income", 320000), n("netIn", 500), n("expected", 900), n("group", 200000)],
+      nodes: [n("income", 320000), n("netIn", 500), n("fromSavings", 900), n("group", 200000)],
     };
     expect(flowTotals(flow)).toEqual({ incomeCents: 320000, spentCents: 199500 });
   });

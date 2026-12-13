@@ -101,6 +101,9 @@ describe("changeCents", () => {
     const refunded = node("r", 0, 500, { kind: "netIn", usualCents: 800 });
     expect(changeCents(refunded)).toBe(-1300);
   });
+  it("takes the difference of the rounded dollars the chart shows", () => {
+    expect(changeCents(node("a", 3, 2150, { usualCents: 2049 }))).toBe(200);
+  });
   it("is the amount less usual for a spend node and null without usual", () => {
     expect(changeCents(node("a", 3, 900, { usualCents: 400 }))).toBe(500);
     expect(changeCents(node("a", 3, 900))).toBeNull();

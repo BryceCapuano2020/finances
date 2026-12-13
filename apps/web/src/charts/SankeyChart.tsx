@@ -24,8 +24,7 @@ const CHAR_PX = 6.6;
 const FILL: Record<FlowNode["kind"], string> = {
   income: "var(--pos)",
   netIn: "var(--text-3)",
-  expected: "var(--pos)",
-  fromSavings: "var(--neg)",
+  fromSavings: "var(--text-3)",
   hub: "var(--text)",
   group: "var(--accent)",
   saved: "var(--pos)",
@@ -33,7 +32,7 @@ const FILL: Record<FlowNode["kind"], string> = {
 };
 
 const tintOf = (tone: "over" | "under" | null, kind: FlowNode["kind"]): string =>
-  tone === "over" ? "var(--caution)" : tone === "under" ? "var(--pos)" : FILL[kind];
+  tone === "under" ? "var(--pos)" : FILL[kind];
 
 export interface SankeyProps {
   nodes: FlowNode[];
@@ -59,7 +58,7 @@ interface Point {
 const nodeName = (n: FlowNode) => (n.kind === "netIn" ? `${n.label} net in` : n.label);
 const nodeAmount = (n: FlowNode) =>
   n.kind === "netIn" || n.kind === "saved"
-    ? `+${formatDollars(n.valueCents)}`
+    ? formatSigned(n.valueCents)
     : formatDollars(n.valueCents);
 const clickable = (n: FlowNode) =>
   n.kind === "group" || n.kind === "category" || n.kind === "netIn" || n.kind === "income";
@@ -181,8 +180,6 @@ export const SankeyChart = ({
               d={l.path}
               fill={tintOf(tone, source.kind === "hub" ? target.kind : source.kind)}
               fillOpacity={tracing ? (on ? 0.42 : 0.06) : base}
-              strokeDasharray={source.kind === "expected" ? "4 3" : undefined}
-              stroke={source.kind === "expected" ? "var(--pos)" : "none"}
               onPointerMove={(e) => show(`${l.source}>${l.target}`, e, l.target)}
             />
           );
@@ -232,12 +229,10 @@ export const SankeyChart = ({
                 width={NODE}
                 height={n.h}
                 rx="3"
-                fill={n.kind === "expected" ? "none" : fill}
+                fill={fill}
                 fillOpacity={n.kind === "category" ? 0.65 : 1}
-                stroke={n.kind === "expected" ? fill : "none"}
-                strokeDasharray={n.kind === "expected" ? "3 2" : undefined}
               />
-              {ratio > 0 && n.kind !== "expected" ? (
+              {ratio > 0 ? (
                 <rect
                   x={n.x}
                   y={n.y + n.h * (1 - ratio)}

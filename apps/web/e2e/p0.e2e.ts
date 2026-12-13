@@ -6,7 +6,7 @@ test("a payback keeps the gross row amount with a chip and the day header shows 
 }) => {
   await openDemo(page, "/spending/transactions");
   const charge = page.locator(".tx-block").filter({ hasText: "Gear Depot" }).first();
-  await expect(charge.locator(".tx-main .num")).toHaveText("-$120.00");
+  await expect(charge.locator(".tx-main .num")).toContainText("-$120.00");
   await expect(charge).toContainText("Paid back $45");
   const day = page.locator("section", { has: charge });
   const header = await settledText(day.locator(".day-head .num"));
@@ -14,11 +14,7 @@ test("a payback keeps the gross row amount with a chip and the day header shows 
   const amounts = await day.locator(".tx-main .num").allInnerTexts();
   const cents = (t: string) =>
     Math.round(Number(t.replace(/[^0-9.-]/g, "").replace("−", "-")) * 100);
-  const net =
-    -amounts
-      .map(cents)
-      .filter((c) => c < 0)
-      .reduce((a, b) => a + b, 0) - 4500;
+  const net = -amounts.map((t) => cents(t.split("\n")[0] ?? "")).reduce((a, b) => a + b, 0) - 4500;
   expect(cents(header)).toBe(Math.round(net / 100) * 100);
   await charge.locator(".tx-main").click();
   await expect(page.locator(".drawer")).toContainText("Net cost");

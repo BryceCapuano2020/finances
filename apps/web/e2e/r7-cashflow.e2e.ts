@@ -143,7 +143,7 @@ test.describe("cash flow round 7", () => {
     await page.getByRole("button", { name: "Table" }).click();
     const names = await page.locator(".flow-table tbody th").allInnerTexts();
     expect(names.indexOf("Groceries")).toBeGreaterThan(names.indexOf("Food"));
-    expect(names.indexOf("Groceries")).toBeLessThan(names.indexOf("Lifestyle"));
+    expect(names.indexOf("Groceries")).toBeLessThan(names.indexOf("Saved"));
     expect(names.at(-1)).toBe("Saved");
     expect(names.indexOf("Rent")).toBeLessThan(names.indexOf("Saved"));
     await page.getByRole("button", { name: "Groceries", exact: true }).click();
@@ -172,17 +172,17 @@ test.describe("cash flow round 7", () => {
     await expect(page.getByText("No cash flow in this range.")).toHaveCount(0);
   });
 
-  test("the panel survives opening a transaction and coming back", async ({ page }) => {
+  test("the panel survives opening a transaction and closing it", async ({ page }) => {
     await open(page);
     await page.getByRole("button", { name: "Categories" }).click();
     await node(page, "cat:groceries").click();
     await page
       .getByRole("complementary", { name: "Groceries detail" })
-      .locator(".flow-tx li a")
+      .locator(".flow-tx li [data-tx-open]")
       .first()
       .click();
-    await expect(page).toHaveURL(/tx=/);
-    await page.goBack();
+    await expect(page.locator(".drawer")).toBeVisible();
+    await page.getByRole("button", { name: "Close details" }).click();
     await expect(page.getByRole("complementary", { name: "Groceries detail" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Categories" })).toHaveAttribute(
       "aria-pressed",

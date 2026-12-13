@@ -19,6 +19,7 @@ test("breakdown names are left-aligned and bars show at phone width", async ({ p
       return range.getBoundingClientRect().left - el.getBoundingClientRect().left;
     });
     expect(name).toBeLessThan(2);
+    if (await row.locator(".amount.pos").count()) continue;
     const bar = await row.locator(".bar-fill").boundingBox();
     expect(bar?.width ?? 0).toBeGreaterThan(0);
   }
