@@ -3474,7 +3474,7 @@ main:focus {
 .strip {
   display: flex;
   flex-direction: column;
-  gap: var(--s2);
+  gap: var(--s1);
 }
 .strip-head {
   display: flex;
@@ -3493,8 +3493,16 @@ main:focus {
   font-size: 17px;
   font-weight: 600;
 }
+.strip-total .hero-fig {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+}
 .strip-total .hero-fig .value {
   font-size: 17px;
+}
+.strip-controls :is(.btn, .segmented button) {
+  min-height: 28px;
 }
 .strip-controls .btn[aria-disabled="true"] {
   opacity: 0.4;
@@ -3521,7 +3529,7 @@ main:focus {
 }
 .strip-months {
   position: relative;
-  height: 24px;
+  height: 16px;
 }
 .strip-month {
   position: absolute;
@@ -3543,7 +3551,7 @@ main:focus {
 }
 .strip-inner svg {
   display: block;
-  width: 100%;
+  width: var(--w);
   height: auto;
 }
 .heat-cell {
@@ -3610,7 +3618,7 @@ main:focus {
 .strip-legend {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  margin-left: auto;
   gap: var(--s1);
   font-size: 12px;
   color: var(--text-2);
@@ -3662,6 +3670,9 @@ main:focus {
   }
   .strip-months {
     height: 44px;
+  }
+  .strip-inner svg {
+    width: 100%;
   }
   .breakdown li,
   .breakdown .inside li {

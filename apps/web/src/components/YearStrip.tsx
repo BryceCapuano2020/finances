@@ -61,6 +61,13 @@ export const YearStrip = ({ kinds = PERIOD_KINDS }: { kinds?: readonly PeriodKin
             <div className="num value">{formatDollars(total)}</div>
           </div>
         </div>
+        <div className="strip-legend" aria-hidden="true">
+          <span>Less</span>
+          {LEGEND.map((shade) => (
+            <span key={shade} className={`swatch shade-${shade}`} />
+          ))}
+          <span>More</span>
+        </div>
         <div className="strip-controls">
           <button
             type="button"
@@ -125,13 +132,6 @@ export const YearStrip = ({ kinds = PERIOD_KINDS }: { kinds?: readonly PeriodKin
             }}
           />
         </div>
-      </div>
-      <div className="strip-legend" aria-hidden="true">
-        <span>Less</span>
-        {LEGEND.map((shade) => (
-          <span key={shade} className={`swatch shade-${shade}`} />
-        ))}
-        <span>More</span>
       </div>
     </section>
   );
