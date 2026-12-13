@@ -14,7 +14,7 @@ interface Props {
   categories: Category[];
   tags: Tag[];
   onOpen: (id: string) => void;
-  onMove: (id: string, to: number, label: number) => void;
+  onMove: (id: string, to: number) => void;
   onCleanUp: (unused: Rule[]) => void;
 }
 
@@ -25,7 +25,7 @@ export const RulesTable = (p: Props) => {
   const refocus = useRef<string | null>(null);
   const groups = groupRules(p.rules, p.stats);
   const { main, unused } = groups;
-  const numbers = numberRules(groups);
+  const numbers = numberRules(p.rules);
   const unusedIds = unused.map((r) => r.id).join();
 
   useEffect(() => {
@@ -49,7 +49,7 @@ export const RulesTable = (p: Props) => {
     setOverId(null);
   };
 
-  const row = (rule: Rule, group: Rule[], offset: number) => {
+  const row = (rule: Rule, group: Rule[]) => {
     const stats = p.stats.get(rule.id);
     if (!stats) return null;
     const at = (id: string) => p.rules.findIndex((r) => r.id === id);
@@ -70,14 +70,13 @@ export const RulesTable = (p: Props) => {
             const neighbor = group[group.indexOf(rule) + direction];
             if (!neighbor) return;
             refocus.current = rule.id;
-            p.onMove(rule.id, at(neighbor.id), numbers.get(neighbor.id) ?? 0);
+            p.onMove(rule.id, at(neighbor.id));
           }}
           onDragStart={() => setDragId(rule.id)}
           onDragOver={() => group.some((r) => r.id === dragId) && setOverId(rule.id)}
           onDrop={() => {
             if (dragId && dragId !== rule.id && group.some((r) => r.id === dragId)) {
-              const rest = group.filter((r) => r.id !== dragId);
-              p.onMove(dragId, dropIndex(at(dragId), at(rule.id)), offset + rest.indexOf(rule) + 1);
+              p.onMove(dragId, dropIndex(at(dragId), at(rule.id)));
             }
             endDrag();
           }}
@@ -97,7 +96,7 @@ export const RulesTable = (p: Props) => {
         <span className="num">Matches</span>
       </div>
       {p.openId === "new" ? p.editor : null}
-      <div className="rules-main">{main.map((r) => row(r, main, 0))}</div>
+      <div className="rules-main">{main.map((r) => row(r, main))}</div>
       {unused.length ? (
         <details
           className="rules-unused"
@@ -118,7 +117,7 @@ export const RulesTable = (p: Props) => {
               Clean up
             </button>
           </summary>
-          {unused.map((r) => row(r, unused, main.length))}
+          {unused.map((r) => row(r, unused))}
         </details>
       ) : null}
     </div>

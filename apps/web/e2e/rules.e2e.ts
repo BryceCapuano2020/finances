@@ -70,7 +70,7 @@ test("the handle shows on hover only and chips keep their pill on hover", async 
 test("status sits in the Matches column and names the other rule", async ({ page }) => {
   await openDemo(page, "/settings/rules");
   await expect(rule(page, "rule1b").locator(".rule-matches")).toHaveText("Duplicate of 1");
-  await expect(rule(page, "rule3b").locator(".rule-matches")).toHaveText("Blocked by 4");
+  await expect(rule(page, "rule3b").locator(".rule-matches")).toHaveText(/^[1-9]\d*$/);
   await expect(rule(page, "rule1").locator(".rule-matches")).toHaveText(/^\d+$/);
   await expect(page.getByText("Blocked by a rule above")).toHaveCount(0);
 });

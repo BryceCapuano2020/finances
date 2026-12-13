@@ -94,14 +94,16 @@ test("double-clicking Save on a new category posts once and never patches a loca
 
 test("double-clicking Always categorize creates one rule", async ({ page }) => {
   const posts = requestsTo(page, "POST", "/api/rules");
+  const created = () => posts.filter((u) => u.endsWith("/api/rules"));
   await openLive(page, "/spending/transactions", {
     "POST /api/rules": respond(200, { id: "r1", criteria: {}, actions: {} }),
+    "POST /api/rules/apply": respond(200, { before: [], after: [] }),
   });
   await page.getByLabel("Search").fill("Metro");
   await page.locator(".tx-main").first().click();
   await pick(page.locator(".drawer"), "Category", "Public transit");
   await page.getByRole("button", { name: /Always categorize Metro Transit/ }).dblclick();
-  await expect.poll(() => posts.length).toBe(1);
+  await expect.poll(() => created().length).toBe(1);
   await page.waitForTimeout(300);
-  expect(posts).toHaveLength(1);
+  expect(created()).toHaveLength(1);
 });

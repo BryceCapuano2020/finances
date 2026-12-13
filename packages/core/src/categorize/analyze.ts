@@ -34,7 +34,7 @@ const contributors = (hits: Rule[], t: Transaction): Set<string> => {
     if (setMerchant) claim(r, "merchant");
     if (paybackCategoryId && t.amountCents > 0 && !setsCategory) claim(r, "payback");
     if (hide) claim(r, "hide");
-    for (const tag of addTags ?? []) if (!t.tagIds?.includes(tag)) claim(r, `tag:${tag}`);
+    for (const tag of addTags ?? []) claim(r, `tag:${tag}`);
   }
   return claimed;
 };

@@ -71,3 +71,8 @@ export const categorize = (snapshot: Snapshot): Transaction[] => {
     )
     .map(({ after }) => after);
 };
+
+export const applyRule = (snapshot: Snapshot, rule: Rule): Transaction[] => {
+  const hit = new Set(snapshot.transactions.filter((t) => matchesRule(rule, t)).map((t) => t.id));
+  return categorize(snapshot).filter((t) => hit.has(t.id));
+};

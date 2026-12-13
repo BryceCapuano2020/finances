@@ -75,13 +75,29 @@ describe("ruleChanges", () => {
   };
 
   it("lists the transactions a rule changes with their old and new state", () => {
-    const { before, after } = ruleChanges(snapshot, [rule]);
+    const { before, after } = ruleChanges(snapshot, [rule], rule);
     expect(before.map((t) => [t.id, t.categoryId])).toEqual([["t1", null]]);
     expect(after.map((t) => [t.id, t.categoryId])).toEqual([["t1", "groc"]]);
   });
 
+  it("leaves rows the user categorized and rows of other rules alone", () => {
+    const other = {
+      ...rule,
+      id: "r2",
+      criteria: { merchant: { op: "eq" as const, value: "Other" } },
+    };
+    const manual = {
+      ...snapshot,
+      transactions: snapshot.transactions.map((t) =>
+        t.id === "t1" ? { ...t, categoryFromUser: true } : t,
+      ),
+    };
+    expect(ruleChanges(manual, [rule, other], rule).after).toEqual([]);
+    expect(ruleChanges(snapshot, [rule, other], other).after.map((t) => t.id)).toEqual(["t2"]);
+  });
+
   it("applies and restores states", () => {
-    const { before, after } = ruleChanges(snapshot, [rule]);
+    const { before, after } = ruleChanges(snapshot, [rule], rule);
     const applied = applyStates(snapshot, after);
     expect(applied.transactions.map((t) => t.categoryId)).toEqual(["groc", null]);
     const restored = applyStates(applied, before);

@@ -1,4 +1,4 @@
-import { categorize, matchesRule, type Rule, venmoPerson } from "@finances/core";
+import { applyRule, matchesRule, type Rule, venmoPerson } from "@finances/core";
 import {
   asMerchant,
   coreSnapshot,
@@ -53,8 +53,9 @@ const stateOf = (t: Transaction): TxState => ({
 export const ruleChanges = (
   snapshot: Snapshot,
   rules: Rule[],
+  saved: Rule,
 ): { before: TxState[]; after: TxState[] } => {
-  const changed = categorize({ ...coreSnapshot(snapshot), rules });
+  const changed = applyRule({ ...coreSnapshot(snapshot), rules }, saved);
   const ids = new Set(changed.map((t) => t.id));
   return {
     before: snapshot.transactions.filter((t) => ids.has(t.id)).map(stateOf),

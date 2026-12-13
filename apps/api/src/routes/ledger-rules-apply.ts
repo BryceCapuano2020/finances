@@ -1,8 +1,8 @@
-import { addDays, categorize, type Transaction, todayIso } from "@finances/core";
+import { addDays, applyRule, categorize, type Transaction, todayIso } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
 import type { TransactionState } from "../db/ledger-rule-restore.ts";
-import { badRequest } from "./ledger-respond.ts";
+import { badRequest, notFound } from "./ledger-respond.ts";
 
 const WINDOW_DAYS = 730;
 
@@ -31,14 +31,22 @@ export const ledgerRulesApplyRoutes = (store: () => OverridableLedger) => {
   const app = new Hono();
 
   app.post("/rules/apply", async (c) => {
-    const body = (await c.req.json().catch(() => null)) as { today?: unknown } | null;
+    const body = (await c.req.json().catch(() => null)) as {
+      today?: unknown;
+      ruleId?: unknown;
+    } | null;
     const today =
       typeof body?.today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.today)
         ? body.today
         : todayIso(new Date(), "UTC");
     const ledger = store();
     const snapshot = await ledger.snapshot(addDays(today, -WINDOW_DAYS), today);
-    const changed = categorize(snapshot);
+    const saved =
+      typeof body?.ruleId === "string"
+        ? snapshot.rules.find((r) => r.id === body.ruleId)
+        : undefined;
+    if (typeof body?.ruleId === "string" && !saved) return notFound("rule");
+    const changed = saved ? applyRule(snapshot, saved) : categorize(snapshot);
     const ids = new Set(changed.map((t) => t.id));
     await ledger.recategorize(changed);
     return c.json({

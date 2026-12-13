@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { category, emptySnapshot, rule, tx, withSnapshot } from "../insights/testkit.ts";
-import { categorize } from "./index.ts";
+import { applyRule, categorize } from "./index.ts";
 
 const categories = [
   category({ id: "groc", name: "Groceries" }),
@@ -247,5 +247,42 @@ describe("categorize", () => {
     it("skips a payback rule whose category is gone", () => {
       expect(run({ paybackCategoryId: "gone" }, { amountCents: 4000 })).toBeUndefined();
     });
+  });
+});
+
+describe("applyRule", () => {
+  const cafe = rule({
+    id: "r1",
+    criteria: { merchant: { op: "eq", value: "Corner Cafe" } },
+    actions: { setCategoryId: "dine" },
+  });
+  const other = rule({
+    id: "r2",
+    criteria: { merchant: { op: "eq", value: "Other Shop" } },
+    actions: { setCategoryId: "misc" },
+  });
+
+  it("changes only rows the given rule matches", () => {
+    const snapshot = withSnapshot({
+      categories,
+      transactions: [
+        tx({ id: "t1", merchant: "Corner Cafe", categoryId: "groc" }),
+        tx({ id: "t2", merchant: "Other Shop", categoryId: "groc" }),
+        tx({ id: "t3", merchant: "Market", providerCategory: "FOOD_AND_DRINK_GROCERIES" }),
+      ],
+      rules: [cafe, other],
+    });
+    expect(applyRule(snapshot, cafe).map((t) => t.id)).toEqual(["t1"]);
+  });
+
+  it("leaves a row the user categorized alone", () => {
+    const snapshot = withSnapshot({
+      categories,
+      transactions: [
+        tx({ id: "t1", merchant: "Corner Cafe", categoryId: "misc", categoryFromUser: true }),
+      ],
+      rules: [cafe],
+    });
+    expect(applyRule(snapshot, cafe)).toEqual([]);
   });
 });
