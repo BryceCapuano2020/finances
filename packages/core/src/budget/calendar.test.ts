@@ -148,6 +148,20 @@ describe("billsLeftCents", () => {
     expect(billsLeftCents(snapshot, "2026-12", "2026-12-10")).toBe(150000);
   });
 
+  it("ignores streams that missed two cycles", () => {
+    const stale = stream({
+      id: "s-old",
+      cadence: "monthly",
+      amountCents: -230000,
+      categoryId: "rent",
+      lastDate: "2026-01-15",
+      nextDate: "2026-12-20",
+    });
+    expect(billsLeftCents(withStreams(rentStream, stale), "2026-12", "2026-12-10")).toBe(150000);
+    const days = calendarMonth(withStreams(stale), "2026-12", "2026-12-10");
+    expect(days.flatMap((d) => d.bills)).toEqual([]);
+  });
+
   it("is zero once they are past or absent", () => {
     expect(billsLeftCents(snapshot, "2026-12", "2026-12-15")).toBe(0);
     expect(billsLeftCents(withStreams(), "2026-12", "2026-12-10")).toBe(0);

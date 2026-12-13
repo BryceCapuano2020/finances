@@ -539,6 +539,11 @@ button.chip[aria-pressed="true"] {
 .budget-grid .switch {
   margin: 0;
 }
+.budget-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
 .off-list {
   display: flex;
   flex-wrap: wrap;
@@ -1375,7 +1380,6 @@ button.chip[aria-pressed="true"] {
     flex: 1 1 100%;
   }
   .budget-grid td.left,
-  .budget-grid td.rollover,
   .fund-grid td.saved,
   .fund-grid td.setaside {
     font-size: 12px;
@@ -1389,15 +1393,6 @@ button.chip[aria-pressed="true"] {
   }
   .budget-grid td.left.neg {
     color: var(--neg);
-  }
-  .budget-grid td.rollover {
-    order: 6;
-  }
-  .budget-grid td.rollover::before {
-    content: "Rollover ";
-  }
-  .budget-grid td.rollover:empty {
-    display: none;
   }
   .budget-grid td.on {
     order: 8;

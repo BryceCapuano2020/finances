@@ -1,4 +1,10 @@
-import type { Category, IsoDate, IsoMonth, RecurringStream } from "@finances/core";
+import {
+  type Category,
+  type IsoDate,
+  type IsoMonth,
+  liveStreams,
+  type RecurringStream,
+} from "@finances/core";
 
 export interface ChecklistRow {
   id: string;
@@ -12,9 +18,10 @@ export const fixedChecklist = (
   streams: RecurringStream[],
   categories: Category[],
   month: IsoMonth,
+  today: IsoDate,
 ): ChecklistRow[] => {
   const income = new Set(categories.filter((c) => c.kind === "income").map((c) => c.id));
-  return streams
+  return liveStreams(streams, today)
     .filter((s) => !(s.categoryId && income.has(s.categoryId)))
     .flatMap((s): ChecklistRow[] => {
       const base = { id: s.id, merchant: s.merchant, amountCents: Math.abs(s.amountCents) };

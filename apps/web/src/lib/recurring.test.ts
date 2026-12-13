@@ -93,6 +93,13 @@ describe("upcoming in a window", () => {
 });
 
 describe("upcoming", () => {
+  it("ignores streams that missed two cycles", () => {
+    const stale = { ...s("old", "monthly", "2030-12-12"), lastDate: "2030-06-12" };
+    expect(upcoming([stale, s("a", "monthly", "2030-12-14")], "2030-12-10", 30, [])).toHaveLength(
+      1,
+    );
+  });
+
   it("sorts and limits to a window", () => {
     const list = upcoming(
       [

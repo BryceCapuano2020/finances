@@ -1,6 +1,7 @@
 import { addDays, monthEnd, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { nextOccurrence } from "../recurring/cadence.ts";
+import { liveStreams } from "../recurring/live.ts";
 import { countedIn, countedSpending, expenseTransactions, spentCents } from "./spend.ts";
 
 export interface CalendarBill {
@@ -83,7 +84,7 @@ const upcomingBills = (
 ): Map<IsoDate, CalendarBill[]> => {
   const bills = new Map<IsoDate, CalendarBill[]>();
   const end = monthEnd(month);
-  for (const stream of snapshot.recurring) {
+  for (const stream of liveStreams(snapshot.recurring, today)) {
     if (!stream.nextDate || stream.amountCents >= 0) continue;
     for (let due = stream.nextDate; due <= end; due = nextOccurrence(due, stream.cadence)) {
       if (due <= today || monthOf(due) !== month) continue;
