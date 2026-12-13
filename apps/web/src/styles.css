@@ -858,13 +858,6 @@ button.chip[aria-pressed="true"] {
   align-items: center;
   gap: var(--s2);
 }
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: var(--s3) var(--s4);
-  align-items: end;
-  padding-bottom: var(--s4);
-}
 .cell-input {
   width: 96px;
   background: transparent;
@@ -2017,6 +2010,7 @@ button.chip[aria-pressed="true"] {
     min-width: 0;
   }
   .accounts-grid colgroup,
+  .categories-grid colgroup,
   .fund-grid thead,
   .categories-grid thead,
   .accounts-grid thead {
@@ -2354,8 +2348,98 @@ h1:focus {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+.t.categories-grid {
+  table-layout: fixed;
+  min-width: 0;
+}
+.categories-grid .c-name {
+  width: 24%;
+}
+.categories-grid .c-group {
+  width: 19%;
+}
+.categories-grid .c-kind {
+  width: 12%;
+}
+.categories-grid .c-var {
+  width: 17%;
+}
+.categories-grid .c-roll {
+  width: 12%;
+}
+.categories-grid .c-count {
+  width: 16%;
+}
+.categories-grid tbody tr {
+  position: relative;
+}
+.categories-grid tbody tr:hover,
+.categories-grid tbody tr.on {
+  background: var(--surface-2);
+}
+@media (min-width: 641px) {
+  .categories-grid td,
+  .categories-grid th {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding-left: var(--s2);
+  }
+}
+.cat-name {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  color: var(--accent);
+}
+.cat-open {
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--text);
+  padding: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  cursor: pointer;
+}
+.cat-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.categories-grid td.roll svg {
+  color: var(--accent);
+  vertical-align: middle;
+}
+.category-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+.category-toggles {
+  display: flex;
+  gap: var(--s5);
+}
+.category-toggles .switch {
+  margin-bottom: 0;
+}
+.category-merge {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s3);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+.category-merge .field {
+  flex: 1;
+  min-width: 0;
+}
 @media (max-width: 640px) {
-  .categories-grid td.edit {
+  .categories-grid td.count {
     order: 2;
   }
   .categories-grid td.group,

@@ -2,6 +2,7 @@ import type { SourceName } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
 import { boundedInt } from "../parse.ts";
+import { ledgerCategoryMergeRoutes } from "./ledger-category-merge.ts";
 import { ledgerDailyRoutes } from "./ledger-daily.ts";
 import { ledgerEditRoutes } from "./ledger-edit.ts";
 import { parseOverride, parseRange } from "./ledger-input.ts";
@@ -28,6 +29,7 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
   });
 
   app.route("/", ledgerEditRoutes(store));
+  app.route("/", ledgerCategoryMergeRoutes(store));
   app.route("/", ledgerDailyRoutes(store));
   app.route("/", ledgerInvestmentRoutes(store));
   app.route("/", ledgerRecurringRoutes(store));

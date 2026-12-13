@@ -55,7 +55,8 @@ import {
   Wrench,
   Zap,
 } from "lucide-react";
-import type { ComponentType } from "react";
+import { type ComponentType, useContext } from "react";
+import { DataContext } from "../data.tsx";
 import { categoryIconKey, type IconKey } from "../lib/categoryIcon.ts";
 
 type Icon = ComponentType<{ size?: number; strokeWidth?: number }>;
@@ -127,6 +128,10 @@ export const CategoryIcon = ({
   group: string;
   size?: number;
 }) => {
-  const Icon = ICONS[categoryIconKey(name, group)];
+  const pinned = useContext(DataContext)?.snapshot.categories.find(
+    (c) => c.name === name && c.group === group,
+  )?.emoji;
+  const Icon =
+    ICONS[pinned && pinned in ICONS ? (pinned as IconKey) : categoryIconKey(name, group)];
   return <Icon size={size} strokeWidth={1.75} />;
 };

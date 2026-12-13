@@ -10,7 +10,7 @@ for (const width of [1440, 375]) {
       const row = (name: string) =>
         page.locator("tr", { has: page.getByRole("rowheader", { name, exact: true }) });
       await expect(row("Gym").locator(".kind")).toHaveText("Expense");
-      await row("Gym").getByRole("button", { name: "Edit" }).click();
+      await row("Gym").getByRole("button", { name: "Gym", exact: true }).click();
       await pick(page, "Type", "Transfer");
       await page.getByRole("button", { name: "Save" }).click();
       await expect(row("Gym").locator(".kind")).toHaveText("Transfer");

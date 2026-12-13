@@ -1,13 +1,27 @@
 import type { Category } from "@finances/core";
-import { useState } from "react";
+import { Plus } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { patchJson, postJson } from "../api.ts";
+import { Button } from "../components/Button.tsx";
+import { Drawer } from "../components/Drawer.tsx";
 import { ErrorText } from "../components/ErrorText.tsx";
-import { Card, PageHead, Scroll } from "../components/ui.tsx";
+import { useToast } from "../components/Toast.tsx";
+import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { saveCategory } from "../lib/edits.ts";
-import { kindLabel, variabilityLabel } from "../lib/labels.ts";
 import { CategoryForm } from "./categories/CategoryForm.tsx";
+import { CategoryTable } from "./categories/CategoryTable.tsx";
+import { mergeCategoryInto } from "./categories/merge.ts";
+import {
+  countTransactions,
+  fitKind,
+  isDirty,
+  settleDraft,
+  sortCategories,
+} from "./categories/model.ts";
+
+const MERGE_DELAY_MS = 5200;
 
 const blank = (): Category => ({
   id: `local-${Date.now()}`,
@@ -21,13 +35,48 @@ const blank = (): Category => ({
 });
 
 export const Categories = () => {
-  const { snapshot, editSnapshot, refresh } = useData();
-  const [editing, setEditing] = useState<Category | null>(null);
+  const { snapshot, editSnapshot, refresh, demo } = useData();
+  const toast = useToast();
+  const [draft, setDraft] = useState<Category | null>(null);
   const [error, run] = useAction({ exclusive: true });
-  const creating = editing !== null && !snapshot.categories.some((c) => c.id === editing.id);
-  const groups = [...new Set(snapshot.categories.map((c) => c.group))];
+  const opener = useRef<HTMLElement | null>(null);
+  const pendingMerge = useRef<(() => void) | null>(null);
+  const saved = snapshot.categories.find((c) => c.id === draft?.id) ?? null;
+  const creating = draft !== null && saved === null;
+  const sorted = useMemo(() => sortCategories(snapshot.categories), [snapshot.categories]);
+  const counts = useMemo(() => countTransactions(snapshot.transactions), [snapshot.transactions]);
 
-  const save = async (category: Category) => {
+  useEffect(() => () => pendingMerge.current?.(), []);
+
+  const restoreFocus = () =>
+    requestAnimationFrame(() => {
+      if (opener.current?.isConnected) opener.current.focus();
+    });
+
+  const abandon = () => {
+    if (!draft || !isDirty(saved ?? { ...blank(), id: draft.id }, draft)) return;
+    const kept = draft;
+    toast.show(`Discarded changes to ${kept.name || "new category"}`, {
+      label: "Undo",
+      run: () => setDraft(kept),
+    });
+  };
+
+  const open = (next: Category) => {
+    if (draft?.id !== next.id) abandon();
+    opener.current = document.activeElement as HTMLElement | null;
+    setDraft(next);
+  };
+
+  const close = () => {
+    abandon();
+    setDraft(null);
+    restoreFocus();
+  };
+
+  const save = async () => {
+    if (!draft) return;
+    const category = settleDraft(fitKind(draft), snapshot.categories);
     const { id, ...body } = category;
     const ok = await run(async () => {
       await editSnapshot(
@@ -37,60 +86,82 @@ export const Categories = () => {
       );
       if (creating) await refresh();
     });
-    if (ok) setEditing(null);
+    if (ok) {
+      setDraft(null);
+      restoreFocus();
+    }
+  };
+
+  const merge = (intoId: string) => {
+    if (!draft) return;
+    const from = draft;
+    const into = snapshot.categories.find((c) => c.id === intoId);
+    if (!into) return;
+    const before = snapshot;
+    setDraft(null);
+    editSnapshot(
+      (s) => mergeCategoryInto(s, from.id, intoId),
+      () => Promise.resolve(),
+    );
+    const commit = () => {
+      pendingMerge.current = null;
+      if (demo) return;
+      postJson(`/api/categories/${from.id}/merge`, { intoId }).catch(() => refresh());
+    };
+    const timer = setTimeout(commit, MERGE_DELAY_MS);
+    pendingMerge.current = () => {
+      clearTimeout(timer);
+      commit();
+    };
+    toast.show(`Merged ${from.name} into ${into.name}`, {
+      label: "Undo",
+      run: () => {
+        clearTimeout(timer);
+        pendingMerge.current = null;
+        editSnapshot(
+          () => before,
+          () => Promise.resolve(),
+        );
+      },
+    });
   };
 
   return (
     <>
       <PageHead title="Categories">
-        <button type="button" className="btn primary" onClick={() => setEditing(blank())}>
+        <Button variant="primary" onClick={() => open(blank())}>
+          <Plus size={16} strokeWidth={1.75} />
           Add category
-        </button>
+        </Button>
       </PageHead>
       <ErrorText message={error} />
-      {editing ? (
-        <CategoryForm
-          key={editing.id}
-          initial={editing}
-          groups={groups}
-          onSave={save}
-          onCancel={() => setEditing(null)}
-        />
+      <section className="card" aria-label="Categories">
+        <div className="card-body flush">
+          <CategoryTable
+            categories={sorted}
+            counts={counts}
+            selectedId={draft?.id ?? null}
+            onOpen={open}
+          />
+        </div>
+      </section>
+      {draft ? (
+        <Drawer
+          label={creating ? "New category" : `Edit ${saved?.name ?? draft.name}`}
+          onClose={close}
+        >
+          <CategoryForm
+            key={draft.id}
+            draft={draft}
+            categories={snapshot.categories}
+            isNew={creating}
+            onChange={setDraft}
+            onSave={save}
+            onCancel={close}
+            onMerge={merge}
+          />
+        </Drawer>
       ) : null}
-      <Card title="All categories" flush>
-        <Scroll>
-          <table className="t categories-grid">
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Group</th>
-                <th scope="col">Type</th>
-                <th scope="col">Budget type</th>
-                <th scope="col">Rollover</th>
-                <th scope="col">
-                  <span className="sr">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {snapshot.categories.map((c) => (
-                <tr key={c.id} className={c.disabled ? "muted" : ""}>
-                  <th scope="row">{c.name}</th>
-                  <td className="group">{c.group}</td>
-                  <td className="kind">{kindLabel(c.kind)}</td>
-                  <td className="var">{variabilityLabel(c.variability)}</td>
-                  <td className="roll">{c.rollover ? "Rollover" : ""}</td>
-                  <td className="r edit">
-                    <button type="button" className="btn ghost" onClick={() => setEditing(c)}>
-                      Edit
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Scroll>
-      </Card>
     </>
   );
 };
