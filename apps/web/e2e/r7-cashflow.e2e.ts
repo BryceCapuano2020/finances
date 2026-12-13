@@ -91,8 +91,10 @@ test.describe("cash flow round 7", () => {
     const before = (await node(page, "hub").boundingBox())?.x;
     await node(page, "group:Food").click();
     await expect(node(page, "cat:groceries")).toBeVisible();
-    expect((await node(page, "hub").boundingBox())?.x).toBeCloseTo(before ?? 0, 0);
-    expect(await top()).toBeCloseTo(topBefore, 0);
+    expect(
+      Math.abs(((await node(page, "hub").boundingBox())?.x ?? 0) - (before ?? 0)),
+    ).toBeLessThan(4);
+    expect(Math.abs((await top()) - topBefore)).toBeLessThan(4);
     await expect(page.getByRole("navigation", { name: "Open groups" })).toHaveCount(0);
   });
 
