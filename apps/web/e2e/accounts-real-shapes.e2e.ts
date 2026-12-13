@@ -119,7 +119,12 @@ test.describe("messy real shapes", () => {
     });
     await expect(bank.locator("img.logo")).toHaveCount(1);
     const credit = page.locator("tr", { has: page.getByRole("rowheader", { name: /Venmo/ }) });
-    await expect(credit.locator(".logo-initials")).toHaveCount(1);
+    await expect(credit.locator(".logo-initials")).toHaveCount(0);
+    await expect(credit.locator("svg").first()).toBeVisible();
+    const unlisted = page.locator("tr", {
+      has: page.getByRole("rowheader", { name: /Example Credit Union/ }),
+    });
+    await expect(unlisted.locator(".logo-initials")).toHaveText("EC");
   });
 
   test("every table shares one grid and balances end on the same edge", async ({ page }) => {

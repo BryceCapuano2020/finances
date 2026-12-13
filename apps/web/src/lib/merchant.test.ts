@@ -8,6 +8,7 @@ describe("initials", () => {
     expect(initials("bluebird coffee shop")).toBe("BC");
     expect(initials("Payroll")).toBe("P");
     expect(initials("  ")).toBe("?");
+    expect(initials("Venmo - Personal")).toBe("VP");
   });
 });
 
