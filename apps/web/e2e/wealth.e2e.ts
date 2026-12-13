@@ -16,36 +16,36 @@ test("Wealth is the home for accounts", async ({ page }) => {
 
 test("account names are clean and carry a logo", async ({ page }) => {
   await openDemo(page, "/wealth");
-  await expect(row(page, "Example Bank 1001")).toBeVisible();
+  await expect(row(page, "Checking 1001")).toBeVisible();
   await expect(row(page, "Roth IRA 3002")).toBeVisible();
-  await expect(row(page, "Example Bank 1001").locator(".logo")).toBeVisible();
+  await expect(row(page, "Checking 1001").locator(".logo")).toBeVisible();
 });
 
 test("renaming an account updates it", async ({ page }) => {
   await openDemo(page, "/wealth");
-  await page.getByRole("button", { name: "Rename Example Bank 1001" }).click();
-  const field = page.getByRole("textbox", { name: "Name for Example Bank 1001" });
+  await page.getByRole("button", { name: "Rename Checking 1001" }).click();
+  const field = page.getByRole("textbox", { name: "Name for Checking 1001" });
   await field.fill("Joint account");
   await field.press("Enter");
   await expect(row(page, "Joint account")).toBeVisible();
-  await expect(row(page, "Example Bank 1001")).toHaveCount(0);
+  await expect(row(page, "Checking 1001")).toHaveCount(0);
 });
 
-test("hiding an account removes it and Show hidden brings it back", async ({ page }) => {
+test("hiding an account removes it and the Hidden toggle brings it back", async ({ page }) => {
   await openDemo(page, "/wealth");
-  const totals = page.locator(".card", { hasText: "Cash" }).locator(".aside .num").first();
+  const totals = page.locator(".card", { hasText: "Cash" }).locator("tfoot .balance");
   const before = await totals.textContent();
-  await page.getByRole("button", { name: "Hide Example Bank 1001" }).click();
-  await expect(row(page, "Example Bank 1001")).toHaveCount(0);
+  await page.getByRole("button", { name: "Hide Checking 1001" }).click();
+  await expect(row(page, "Checking 1001")).toHaveCount(0);
   await expect(totals).not.toHaveText(before ?? "");
-  await page.getByRole("button", { name: /Show hidden/ }).click();
-  await expect(row(page, "Example Bank 1001")).toBeVisible();
-  await page.getByRole("button", { name: "Show Example Bank 1001" }).click();
-  await expect(page.getByRole("button", { name: /Show hidden/ })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Hidden/ }).click();
+  await expect(row(page, "Checking 1001")).toBeVisible();
+  await page.getByRole("button", { name: "Show Checking 1001" }).click();
+  await expect(page.getByRole("button", { name: /^Hidden/ })).toHaveCount(0);
   await expect(totals).toHaveText(before ?? "");
 });
 
-test("a card with a login problem offers Reconnect", async ({ page }) => {
+test("Reconnect lives on Connections only", async ({ page }) => {
   await openDemo(page, "/wealth");
-  await expect(page.getByRole("button", { name: "Reconnect" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reconnect" })).toHaveCount(0);
 });

@@ -6,6 +6,7 @@ export type InvestmentRange = "1Y" | "3Y" | "ALL";
 export const INVESTMENT_RANGES: InvestmentRange[] = ["1Y", "3Y", "ALL"];
 
 const RANGE_DAYS: Record<InvestmentRange, number> = { "1Y": 365, "3Y": 1095, ALL: 1825 };
+const API_LIMIT_DAYS = 1825;
 
 export interface ValuePoint {
   date: IsoDate;
@@ -34,8 +35,15 @@ export interface InvestmentPerformance {
   availability: Availability;
 }
 
-export const investmentFrom = (range: InvestmentRange, today: IsoDate): IsoDate =>
-  addDays(today, -RANGE_DAYS[range]);
+export const investmentFrom = (
+  range: InvestmentRange,
+  today: IsoDate,
+  historyStart?: IsoDate,
+): IsoDate => {
+  const limit = addDays(today, -API_LIMIT_DAYS);
+  if (range !== "ALL" || !historyStart) return addDays(today, -RANGE_DAYS[range]);
+  return historyStart > limit ? historyStart : limit;
+};
 
 export const toSeries = (points: ValuePoint[] | undefined): SeriesPoint[] =>
   (points ?? []).map((p) => ({ date: p.date, cents: p.valueCents }));

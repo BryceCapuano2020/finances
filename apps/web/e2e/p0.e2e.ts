@@ -94,9 +94,10 @@ test("the investments tile equals the account total", async ({ page }) => {
   );
   const group = await settledText(
     page
-      .locator("section.card", { has: page.getByRole("heading", { name: "Investments" }) })
-      .last()
-      .locator(".card-head .num"),
+      .locator("section.card", {
+        has: page.getByRole("heading", { name: "Investments", exact: true }),
+      })
+      .locator("tfoot .balance"),
   );
-  expect(tile).toBe(group);
+  expect(`${tile}.00`).toBe(group);
 });

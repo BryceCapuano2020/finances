@@ -65,3 +65,14 @@ export const accountDisplayName = (a: NameInput): string => {
   const base = banking && mask ? a.institution : product || a.institution;
   return mask ? `${base} ${mask}` : base;
 };
+
+export const accountRowName = (a: NameInput): string => {
+  const bare = a.name.replace(IMPORT_TAG, "");
+  const mask = a.mask || PAREN_MASK.exec(bare)?.[1] || PLAIN_MASK.exec(bare)?.[1] || undefined;
+  const banking = a.type === "cash" || a.type === "credit";
+  if (a.userName?.trim() || VENMO.test(a.institution) || !banking || !mask) {
+    return accountDisplayName(a);
+  }
+  const product = clean(a.name, a.institution) || clean(a.officialName ?? "", a.institution);
+  return `${product || a.institution} ${mask}`;
+};

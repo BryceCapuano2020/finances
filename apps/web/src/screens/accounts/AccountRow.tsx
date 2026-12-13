@@ -1,14 +1,15 @@
-import { type Account, accountDisplayName, formatCents } from "@finances/core";
+import { type Account, accountRowName, formatCents, type IsoDate } from "@finances/core";
 import { Eye, EyeOff, Pencil } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { shortDate } from "../../lib/dates.ts";
 import { sourceLabel } from "../../lib/labels.ts";
+import { isStale } from "../../lib/networth.ts";
 import { AccountLogo } from "./AccountLogo.tsx";
 
 export interface AccountActions {
   rename(id: string, name: string | null): void;
-  setHidden(id: string, hidden: boolean): void;
-  live: boolean;
-  reconnect(account: Account): (() => void) | null;
+  setHidden(id: string, hidden: boolean, name: string): void;
+  today: IsoDate;
 }
 
 const RenameField = ({
@@ -19,7 +20,7 @@ const RenameField = ({
 }: {
   value: string;
   label: string;
-  onSave: (name: string) => void;
+  onSave: (name: string, byKey: boolean) => void;
   onCancel: () => void;
 }) => {
   const [draft, setDraft] = useState(value);
@@ -31,9 +32,9 @@ const RenameField = ({
       maxLength={80}
       ref={(el) => el?.focus()}
       onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => onSave(draft)}
+      onBlur={() => onSave(draft, false)}
       onKeyDown={(e) => {
-        if (e.key === "Enter") onSave(draft);
+        if (e.key === "Enter") onSave(draft, true);
         if (e.key === "Escape") onCancel();
       }}
     />
@@ -42,9 +43,18 @@ const RenameField = ({
 
 export const AccountRow = ({ account, actions }: { account: Account; actions: AccountActions }) => {
   const [editing, setEditing] = useState(false);
-  const name = accountDisplayName(account);
-  const reconnect = actions.reconnect(account);
-  const finish = (next: string) => {
+  const pencil = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  const name = accountRowName(account);
+  const stale = isStale(account, actions.today);
+  useEffect(() => {
+    if (!editing && restoreFocus.current) {
+      restoreFocus.current = false;
+      setTimeout(() => pencil.current?.focus(), 0);
+    }
+  }, [editing]);
+  const finish = (next: string, byKey: boolean) => {
+    restoreFocus.current = byKey;
     setEditing(false);
     const trimmed = next.trim();
     if (trimmed === name) return;
@@ -60,12 +70,29 @@ export const AccountRow = ({ account, actions }: { account: Account; actions: Ac
               value={name}
               label={`Name for ${name}`}
               onSave={finish}
-              onCancel={() => setEditing(false)}
+              onCancel={() => {
+                restoreFocus.current = true;
+                setEditing(false);
+              }}
             />
           ) : (
             <>
-              <span>{name}</span>
+              <a
+                className="account-link"
+                href={`#/spending/transactions?acct=${encodeURIComponent(account.id)}`}
+              >
+                {name}
+              </a>
+              {stale ? (
+                <span className="account-stale">
+                  <span className="caution small">Stale</span>
+                  <span className="num muted small">
+                    {shortDate(account.updatedAt.slice(0, 10))}
+                  </span>
+                </span>
+              ) : null}
               <button
+                ref={pencil}
                 type="button"
                 className="btn ghost icon-only"
                 aria-label={`Rename ${name}`}
@@ -81,16 +108,11 @@ export const AccountRow = ({ account, actions }: { account: Account; actions: Ac
       <td className="muted source">{sourceLabel(account.source)}</td>
       <td className="num r balance">{formatCents(account.balanceCents)}</td>
       <td className="r account-actions">
-        {reconnect ? (
-          <button type="button" className="btn ghost" disabled={!actions.live} onClick={reconnect}>
-            Reconnect
-          </button>
-        ) : null}
         <button
           type="button"
           className="btn ghost icon-only"
           aria-label={`${account.hidden ? "Show" : "Hide"} ${name}`}
-          onClick={() => actions.setHidden(account.id, !account.hidden)}
+          onClick={() => actions.setHidden(account.id, !account.hidden, name)}
         >
           {account.hidden ? (
             <Eye size={14} strokeWidth={1.75} aria-hidden="true" />

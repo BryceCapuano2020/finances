@@ -92,7 +92,7 @@ const open = (page: Page, route: string) =>
     "GET /api/net-worth": respond(200, []),
   });
 
-const names = (page: Page) => page.locator("tbody th[scope=row] .account-name > span:not(.logo)");
+const names = (page: Page) => page.locator("tbody th[scope=row] .account-name > a");
 
 test.describe("messy real shapes", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
@@ -103,7 +103,7 @@ test.describe("messy real shapes", () => {
     const all = await names(page).allInnerTexts();
     expect(all).toEqual(
       expect.arrayContaining([
-        "Example Credit Union 1234",
+        "Checking Plus 1234",
         "Roth IRA 5678",
         "Brokerage Account a1b2",
         "Old Brokerage",
@@ -116,14 +116,14 @@ test.describe("messy real shapes", () => {
   test("Plaid institution logos replace letters and the fallback stays", async ({ page }) => {
     await open(page, "/wealth");
     const bank = page.locator("tr", {
-      has: page.getByRole("rowheader", { name: /Example Bank 1001/ }),
+      has: page.getByRole("rowheader", { name: /Checking 1001/ }),
     });
     await expect(bank.locator("img.logo")).toHaveCount(1);
     const credit = page.locator("tr", { has: page.getByRole("rowheader", { name: /Venmo/ }) });
     await expect(credit.locator(".logo-initials")).toHaveCount(0);
     await expect(credit.locator("svg").first()).toBeVisible();
     const unlisted = page.locator("tr", {
-      has: page.getByRole("rowheader", { name: /Example Credit Union/ }),
+      has: page.getByRole("rowheader", { name: /Checking Plus/ }),
     });
     await expect(unlisted.locator(".logo-initials")).toHaveText("EC");
   });
@@ -154,7 +154,7 @@ test.describe("messy real shapes", () => {
   test("credit card balances are ink with a minus sign", async ({ page }) => {
     await open(page, "/wealth");
     const cell = page
-      .locator("tr", { has: page.getByRole("rowheader", { name: /Example Card Co 2001/ }) })
+      .locator("tr", { has: page.getByRole("rowheader", { name: /Card 1 2001/ }) })
       .locator("td.balance");
     await expect(cell).toHaveText(/^-/);
     const [card, cash] = await Promise.all([

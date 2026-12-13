@@ -8,13 +8,14 @@ import {
 } from "../lib/investments.ts";
 
 export const useInvestments = (range: InvestmentRange) => {
-  const { demo, today } = useData();
+  const { demo, today, netWorth } = useData();
+  const historyStart = netWorth[0]?.date;
   const [data, setData] = useState<InvestmentPerformance | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
-    const from = investmentFrom(range, today);
+    const from = investmentFrom(range, today, historyStart);
     const load = demo
       ? import("../fixtures.ts").then((f) =>
           f.demoInvestments(
@@ -35,7 +36,7 @@ export const useInvestments = (range: InvestmentRange) => {
     return () => {
       cancelled = true;
     };
-  }, [demo, today, range]);
+  }, [demo, today, range, historyStart]);
 
   return { data, error };
 };

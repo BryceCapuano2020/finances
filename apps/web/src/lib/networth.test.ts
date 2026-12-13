@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   changeOver,
   currentNetWorth,
+  isStale,
   lastDays,
   netWorth,
   netWorthSeries,
@@ -39,7 +40,7 @@ describe("netWorthSeries", () => {
     expect(
       netWorthSeries(
         [pt("2030-12-09", 1000, -300), pt("2030-12-10", 1200, -300)],
-        [],
+        [acct("a", 1200), acct("b", -300)],
         "2030-12-10",
       ),
     ).toEqual([
@@ -112,6 +113,29 @@ describe("periodChange", () => {
   });
 });
 
+describe("netWorthSeries alignment", () => {
+  it("shifts the whole series so its end is the open accounts total", () => {
+    const series = netWorthSeries(
+      [pt("2030-12-08", 900, -100), pt("2030-12-09", 1000, -100)],
+      [acct("a", 500)],
+      "2030-12-09",
+    );
+    expect(series).toEqual([
+      { date: "2030-12-08", cents: 400 },
+      { date: "2030-12-09", cents: 500 },
+    ]);
+  });
+});
+
+describe("isStale", () => {
+  it("is true for an open account untouched for more than 3 days", () => {
+    const old = { ...acct("a", 0), updatedAt: "2030-12-01T10:00:00Z" };
+    expect(isStale(old, "2030-12-10")).toBe(true);
+    expect(isStale({ ...old, closedOn: "2030-12-02" }, "2030-12-10")).toBe(false);
+    expect(isStale({ ...old, updatedAt: "2030-12-09T10:00:00Z" }, "2030-12-10")).toBe(false);
+  });
+});
+
 describe("staleAccounts", () => {
   const at = (id: string, updatedAt: string, closedOn?: string): Account => ({
     ...acct(id, 0),
@@ -148,7 +172,14 @@ describe("currentNetWorth", () => {
       ),
     ).toBe(2500000);
   });
-  it("uses the last point even when balances differ", () => {
-    expect(currentNetWorth([pt("2030-12-10", 100, -40)], accounts, "2030-12-10")).toBe(60);
+  it("matches the open accounts even when the series ends elsewhere", () => {
+    expect(currentNetWorth([pt("2030-12-10", 100, -40)], accounts, "2030-12-10")).toBe(2500000);
+  });
+  it("leaves out closed accounts", () => {
+    const withClosed = [...accounts, { ...acct("old", 500000), closedOn: "2030-01-01" }];
+    expect(currentNetWorth([], withClosed, "2030-12-10")).toBe(2500000);
+    expect(currentNetWorth([pt("2030-12-10", 3500000, -1000000)], withClosed, "2030-12-10")).toBe(
+      2500000,
+    );
   });
 });

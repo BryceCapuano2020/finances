@@ -16,6 +16,11 @@ describe("investmentFrom", () => {
     expect(investmentFrom("3Y", "2030-12-10")).toBe("2027-12-11");
     expect(investmentFrom("ALL", "2030-12-10")).toBe("2025-12-11");
   });
+  it("starts ALL where the net worth history starts, within the API limit", () => {
+    expect(investmentFrom("ALL", "2030-12-10", "2028-03-01")).toBe("2028-03-01");
+    expect(investmentFrom("ALL", "2030-12-10", "2010-01-01")).toBe("2025-12-11");
+    expect(investmentFrom("1Y", "2030-12-10", "2030-06-01")).toBe("2029-12-10");
+  });
 });
 
 describe("toSeries", () => {

@@ -7,7 +7,7 @@ import { useAction } from "../../hooks/useAction.ts";
 import { itemState } from "../../lib/plaid.ts";
 import { openPlaidLink } from "../../lib/plaidLink.ts";
 
-export const usePlaidConnect = () => {
+const usePlaidConnect = () => {
   const { refresh } = useData();
   const [error, run] = useAction();
 
