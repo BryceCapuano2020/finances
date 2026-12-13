@@ -109,6 +109,18 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 - A category's Type can change after creation. A Security deposit transfer category is seeded. No Budget type explainer.
 - Not built: naming the usual months, dropping outlier months, marking smoothed days, net-negative breakdown rows, showing all categories.
 
+## Product direction (2026-12-13)
+
+- The app becomes open source with a paid hosted tier. Hosted is built after its waitlist reaches 50 to 100.
+- Hosted sells convenience only. It has the same features as the open source build, plus bank sync, backups, updates, connection monitoring and support.
+- The stance is "for people who don't budget".
+- LLM and decision-model integration stays deferred.
+- Current work is the trust and speed fix batch.
+- Monarch parity is frozen except CSV export, the rule builder, Monarch import and click-through from figures.
+- The Plan screen moves to usual first, with budgets optional. The owner delegated this call to the lead. The design gets a preview first.
+- The license is decided at launch.
+- Price, the investments provider on hosted and any niche are decided at the hosted gate.
+
 ## Open
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens
