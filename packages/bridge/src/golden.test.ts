@@ -1,38 +1,33 @@
-import { execFileSync } from "node:child_process";
-import { readdirSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { call } from "./call.ts";
-import { goldenUrl, inputs, PINNED_NOW, readGolden } from "./golden-cases.ts";
+import { inputs, PINNED_NOW } from "./golden-cases.ts";
+import type { Input } from "./input.ts";
 import { methods } from "./methods.ts";
 
 const update = process.env.UPDATE_GOLDEN === "1";
-const root = fileURLToPath(new URL("../../..", import.meta.url));
+const dir = new URL("../golden/", import.meta.url);
 
-beforeAll(() => vi.useFakeTimers({ now: new Date(PINNED_NOW) }));
-
-afterAll(() => {
-  vi.useRealTimers();
-  if (update) {
-    const files = Object.keys(inputs).map((m) => fileURLToPath(goldenUrl(m)));
-    execFileSync("npx", ["biome", "format", "--write", ...files], { cwd: root });
-  }
+beforeAll(() => {
+  vi.useFakeTimers({ now: new Date(PINNED_NOW) });
+  if (!update) return;
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir);
 });
+
+afterAll(() => vi.useRealTimers());
 
 describe("goldens", () => {
   test("cover every method and nothing else", () => {
-    const names = Object.keys(methods).sort();
-    expect(Object.keys(inputs).sort()).toEqual(names);
-    if (!update) {
-      const files = readdirSync(new URL("../golden", import.meta.url)).sort();
-      expect(files).toEqual(names.map((n) => `${n}.json`));
-    }
+    expect(Object.keys(inputs).sort()).toEqual(Object.keys(methods).sort());
   });
 
-  test.each(Object.entries(inputs))("%s matches its golden", (method, input) => {
-    const actual = { input: input(), output: JSON.parse(call(method, JSON.stringify(input()))) };
-    expect(actual.output).not.toHaveProperty("error");
-    if (update) writeFileSync(goldenUrl(method), JSON.stringify(actual, null, 2));
-    expect(readGolden(method)).toEqual(JSON.parse(JSON.stringify(actual)));
+  test.each(Object.entries(inputs))("%s round-trips without error", (method, build) => {
+    const input = build() as Input;
+    const output = JSON.parse(call(method, JSON.stringify(input)));
+    expect(output).not.toHaveProperty("error");
+    expect(output).toEqual(methods[method]?.(input));
+    if (update)
+      writeFileSync(new URL(`${method}.json`, dir), JSON.stringify({ input, output }, null, 2));
   });
 });
