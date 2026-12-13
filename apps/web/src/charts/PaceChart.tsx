@@ -12,11 +12,13 @@ import { Area, Band, Line, ReferenceLine, TodayRule } from "./Marks.tsx";
 import { type EndLabel, EndLabels, PLOT_HEIGHT, XTicks, YTicks } from "./PaceAxes.tsx";
 import { PlotFrame } from "./PlotFrame.tsx";
 import type { Pt } from "./path.ts";
+import { useWidth } from "./useWidth.ts";
 
 const W = 1000;
 const H = 100;
 const END_LABEL_GAP = 42;
-const X_TICKS = 5;
+const MAX_X_TICKS = 5;
+const TICK_SPACING = 60;
 
 const bandPoints = (bills: number[], top: number, length: number): Pt[] =>
   bills.flatMap((cents, i) => {
@@ -58,6 +60,7 @@ export const PaceChart = ({
   bills: number[] | null;
 }) => {
   const { today } = useData();
+  const [plotRef, width] = useWidth();
   const last = current.length - 1;
   const projectedCents = projection?.at(-1) ?? null;
   const partial = period.start <= today && today <= period.end;
@@ -76,7 +79,10 @@ export const PaceChart = ({
     : axisTicks(chart.top).map((cents) => ({ cents, y: 1 - cents / chart.top }));
   const zeroY = difference ? 0.5 : 1;
   const band = bills && !difference ? bandPoints(bills, chart.top, length) : null;
-  const xTicks = indexTicks(length - 1, X_TICKS).map((i) => ({
+  const xTicks = indexTicks(
+    length - 1,
+    Math.max(2, Math.min(MAX_X_TICKS, Math.floor(width / TICK_SPACING))),
+  ).map((i) => ({
     x: i / (length - 1),
     label: tickLabel(period, i),
   }));
@@ -121,6 +127,7 @@ export const PaceChart = ({
   return (
     <div className="spend-chart" data-end={current.at(-1) ?? 0}>
       <div
+        ref={plotRef}
         className="spend-plot"
         role="slider"
         aria-valuemin={1}

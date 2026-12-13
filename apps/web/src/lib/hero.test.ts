@@ -151,3 +151,26 @@ describe("spendingView band", () => {
     expect(band.bills?.at(-1)).toBeGreaterThan(band.bills?.[band.cmp.current.length - 1] ?? 0);
   });
 });
+
+describe("spendingView band never decreases", () => {
+  it("holds the band level when a bill category is refunded", () => {
+    const snapshot = demoSnapshot();
+    const rent = snapshot.transactions.find((t) => t.categoryId === "rent" && t.amountCents < 0);
+    const refund = {
+      ...(rent as NonNullable<typeof rent>),
+      id: "refund",
+      amountCents: 150000,
+      date: snapshot.asOf,
+    };
+    const band = spendingView(
+      { ...snapshot, transactions: [...snapshot.transactions, refund] },
+      periodOf("month", snapshot.asOf),
+      snapshot.asOf,
+      "usual",
+      undefined,
+      "band",
+    );
+    const bills = band.bills ?? [];
+    expect(bills.every((c, i) => c >= (bills[i - 1] ?? 0))).toBe(true);
+  });
+});

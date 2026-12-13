@@ -35,6 +35,9 @@ export const spendingView = (
   if (chart !== "band") return { cmp: flexible, bills: null, flexibleCents: flexible.spentCents };
   const cmp = comparePeriod(snapshot, period, today, to, historyFrom);
   const bills = cmp.current.map((cents, i) => cents - (flexible.current[i] ?? 0));
+  bills.forEach((cents, i) => {
+    bills[i] = Math.max(cents, bills[i - 1] ?? 0);
+  });
   if (period.kind === "month") {
     const due = upcomingBillCents(snapshot, period.start.slice(0, 7), today);
     const days = cmp.reference.length - 1;

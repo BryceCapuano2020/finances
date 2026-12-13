@@ -143,3 +143,18 @@ test("the band covers the whole month, past today", async ({ page }) => {
     (plot?.x ?? 0) + (plot?.width ?? 0) - 2,
   );
 });
+
+test("x axis labels never overlap on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openDemo(page, "/spending");
+  await pickChart(page, "All spending, bills as a band");
+  const rects = await card(page)
+    .locator(".spend-xtick")
+    .evaluateAll((els) =>
+      els.map((e) => e.getBoundingClientRect()).map((r) => ({ left: r.left, right: r.right })),
+    );
+  expect(rects.length).toBeGreaterThan(1);
+  rects
+    .slice(1)
+    .forEach((r, i) => expect(r.left).toBeGreaterThanOrEqual((rects[i]?.right ?? 0) + 4));
+});
