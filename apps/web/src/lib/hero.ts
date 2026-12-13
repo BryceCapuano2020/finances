@@ -2,6 +2,7 @@ import {
   addDays,
   type CompareTo,
   comparePeriod,
+  flexibleOnly,
   formatDollars,
   type IsoDate,
   isMeaningfulGap,
@@ -31,10 +32,11 @@ export const spendingView = (
   historyFrom: IsoDate | undefined,
   chart: SpendingChart,
 ): SpendingView => {
-  const flexible = comparePeriod(withoutBills(snapshot), period, today, to, historyFrom);
+  const flexible = comparePeriod(flexibleOnly(snapshot), period, today, to, historyFrom);
   if (chart !== "band") return { cmp: flexible, bills: null, flexibleCents: flexible.spentCents };
   const cmp = comparePeriod(snapshot, period, today, to, historyFrom);
-  const bills = cmp.current.map((cents, i) => cents - (flexible.current[i] ?? 0));
+  const rest = comparePeriod(withoutBills(snapshot), period, today, to, historyFrom);
+  const bills = cmp.current.map((cents, i) => cents - (rest.current[i] ?? 0));
   bills.forEach((cents, i) => {
     bills[i] = Math.max(cents, bills[i - 1] ?? 0);
   });

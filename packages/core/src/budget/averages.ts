@@ -1,6 +1,6 @@
 import { monthEnd, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
-import { withoutBills } from "./calendar.ts";
+import { flexibleOnly } from "./calendar.ts";
 import { categoryNormals } from "./normals.ts";
 import {
   completeMonthsBefore,
@@ -48,4 +48,4 @@ export const categoryAverages = (
 };
 
 export const flexibleSpentCents = (snapshot: Snapshot, month: IsoMonth): number =>
-  spentCents(countedSpending(withoutBills(snapshot), month, true));
+  spentCents(countedSpending(flexibleOnly(snapshot), month, true));

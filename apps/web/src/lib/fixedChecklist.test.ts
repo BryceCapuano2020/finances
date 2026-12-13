@@ -103,15 +103,15 @@ describe("billRows", () => {
       [
         ["rent", 200000],
         ["gym", 13000],
-        ["insurance", 45000],
       ],
     );
   });
 
-  it("leaves out turned-off categories and gives only fixed ones a switch", () => {
+  it("lists fixed categories only, leaves out turned-off ones and gives each a switch", () => {
     const off = billRows(snapshot, "2030-12", "2030-12-10", ["rent"]);
     expect(off.some((r) => r.merchant === "rent")).toBe(false);
     expect(rows.find((r) => r.merchant === "rent")?.categoryId).toBe("rent");
-    expect(rows.find((r) => r.merchant === "insurance")?.categoryId).toBeNull();
+    expect(rows.map((r) => r.merchant).sort()).toEqual(["Fiber", "gym", "rent"]);
+    expect(rows.every((r) => r.categoryId !== null)).toBe(true);
   });
 });
