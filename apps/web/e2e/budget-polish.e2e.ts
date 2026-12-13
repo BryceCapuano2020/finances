@@ -5,33 +5,38 @@ const dollars = (text: string): number => Number(text.replace(/[^0-9.-]/g, "") |
 
 test.beforeEach(async ({ page }) => openDemo(page, "/plan"));
 
+const plan = (page: Page) => page.getByRole("button", { name: "Against plan", exact: true });
+
 test("left is never below planned minus spent in any row", async ({ page }) => {
   await page.getByRole("button", { name: "Next period" }).click();
   await expect(page.getByRole("heading", { name: "Budget Jan 2031" })).toBeVisible();
   await page.getByRole("button", { name: "Copy last month" }).click();
+  await plan(page).click();
   const rows = page.locator(
-    'section[aria-label="Fixed"] tbody tr, section[aria-label="Flex"] tbody tr, section[aria-label="Non-monthly"] tbody tr',
+    'section[aria-label="Flexible"] tbody tr, section[aria-label="Non-monthly"] tbody tr',
   );
   const n = await rows.count();
-  expect(n).toBeGreaterThan(5);
+  expect(n).toBeGreaterThan(3);
   for (let i = 0; i < n; i++) {
-    const row = rows.nth(i);
-    const planned = dollars(await row.locator(".cell-input").inputValue());
-    const spent = dollars(await row.locator("td.spent").innerText());
-    const left = dollars(await row.locator("td.left").innerText());
+    const cells = rows.nth(i).locator("td");
+    const planned = dollars((await cells.nth(2).innerText()).replace("Set", ""));
+    const spent = dollars(await cells.nth(1).innerText());
+    const leftText = await cells.nth(3).innerText();
+    if (planned === 0) continue;
+    const left = (leftText.includes("over") ? -1 : 1) * dollars(leftText);
     expect(left).toBeGreaterThanOrEqual(planned - spent);
   }
 });
 
-test("the three tables share one column grid", async ({ page }) => {
+test("the groups share one column grid", async ({ page }) => {
   const xs = async (name: string) =>
     page
       .locator(`section[aria-label="${name}"] thead th`)
       .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
-  const fixed = await xs("Fixed");
-  expect(fixed.length).toBeGreaterThanOrEqual(5);
-  expect(await xs("Flex")).toEqual(fixed);
-  expect(await xs("Non-monthly")).toEqual(fixed);
+  const flexible = await xs("Flexible");
+  expect(flexible.length).toBeGreaterThanOrEqual(5);
+  expect(await xs("Bills")).toEqual(flexible);
+  expect(await xs("Non-monthly")).toEqual(flexible);
 });
 
 test("sinking funds have no caption, show the date once and focus the new target", async ({
@@ -61,24 +66,21 @@ test("investment tiles drop the in and out sub-line", async ({ page }: { page: P
   await expect(s).not.toContainText(/in, \$/);
 });
 
-test("on a phone budget rows are stacked cards with every figure visible", async ({ page }) => {
+test("on a phone every plan figure is visible and nothing overflows", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await openDemo(page, "/plan");
+  await plan(page).click();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   ).toBeLessThanOrEqual(0);
-  await page.getByRole("button", { name: "Edit" }).click();
-  const row = page.locator('section[aria-label="Flex"] tbody tr').first();
-  for (const sel of ["th", "td.planned .cell-input", "td.spent", "td.left", ".switch"]) {
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const row = page.locator('section[aria-label="Flexible"] tbody tr').first();
+  for (const sel of ["th", "td:nth-child(3)", "td:nth-child(4)", "td:nth-child(5)", ".switch"]) {
     const box = (await row.locator(sel).first().boundingBox()) ?? { x: -1, width: 9999 };
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(375);
   }
-  const tops = await row
-    .locator("th, td.spent, td.planned")
-    .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(14);
-  await expect(page.locator('section[aria-label="Flex"] thead')).toBeHidden();
+  await expect(page.locator('section[aria-label="Flexible"] thead')).toBeHidden();
 });
 
 test("the sinking fund due date is not clipped", async ({ page }) => {
@@ -101,8 +103,9 @@ for (const size of [
     await expect(page.getByRole("heading", { name: "Budget Jan 2031" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Suggest a budget" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Copy last month" })).toBeVisible();
-    const rows = page.locator('section[aria-label="Fixed"] tbody tr');
+    await plan(page).click();
+    const rows = page.locator('section[aria-label="Flexible"] tbody tr');
     expect(await rows.count()).toBeGreaterThan(1);
-    await expect(rows.first().locator(".cell-input")).toHaveValue("");
+    await expect(rows.first().getByRole("button", { name: /^Set plan for/ })).toBeVisible();
   });
 }

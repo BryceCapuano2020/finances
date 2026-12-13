@@ -26,16 +26,17 @@ test("a payback keeps the gross row amount with a chip and the day header shows 
 
 test("budget inline edit flags bad input and clamps large amounts", async ({ page }) => {
   await openDemo(page, "/plan");
-  const input = page.getByLabel("Budget for Rent", { exact: true });
-  await input.click();
+  await page.getByRole("button", { name: "Against plan", exact: true }).click();
+  await page.getByRole("button", { name: "Edit plan for Restaurants" }).click();
+  const input = page.getByLabel("Plan for Restaurants");
   await page.keyboard.type("abc");
   await page.keyboard.press("Enter");
   await expect(input).toHaveAttribute("aria-invalid", "true");
-  await expect(input).toHaveValue("$2,000");
-  await input.click();
-  await page.keyboard.type("9999999");
+  await input.fill("9999999");
   await page.keyboard.press("Enter");
-  await expect(input).toHaveValue("$100,000");
+  await expect(page.getByRole("button", { name: "Edit plan for Restaurants" })).toHaveText(
+    "$100,000",
+  );
 });
 
 test("making a rule shows a toast with Undo", async ({ page }) => {

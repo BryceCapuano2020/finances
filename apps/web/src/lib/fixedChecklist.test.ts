@@ -1,57 +1,117 @@
-import type { Category, RecurringStream } from "@finances/core";
+import {
+  type Account,
+  billsLeftCents,
+  billsPaid,
+  type Category,
+  type RecurringStream,
+  type Snapshot,
+  type Transaction,
+} from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { fixedChecklist } from "./fixedChecklist.ts";
+import { billRows } from "./fixedChecklist.ts";
+import { billSums } from "./planView.ts";
 
-const stream = (id: string, over: Partial<RecurringStream>): RecurringStream => ({
+const category = (id: string, variability: Category["variability"]): Category => ({
+  id,
+  name: id,
+  group: "g",
+  kind: "expense",
+  variability,
+  rollover: false,
+  emoji: "",
+  disabled: false,
+});
+const charge = (id: string, categoryId: string, date: string, cents: number): Transaction => ({
+  id,
+  accountId: "a",
+  date,
+  amountCents: -cents,
+  merchant: id,
+  rawDescription: id,
+  categoryId,
+  notes: "",
+  pending: false,
+  reviewed: true,
+});
+const stream = (
+  id: string,
+  categoryId: string,
+  nextDate: string,
+  cents: number,
+): RecurringStream => ({
   id,
   merchant: id,
   cadence: "monthly",
-  amountCents: 10000,
+  amountCents: -cents,
   accountId: null,
-  categoryId: null,
+  categoryId,
   lastDate: null,
-  nextDate: null,
-  ...over,
+  nextDate,
 });
-const cat = (id: string, kind: Category["kind"]): Category =>
-  ({
-    id,
-    name: id,
-    group: "g",
-    kind,
-    variability: null,
-    rollover: false,
-    emoji: "",
-    disabled: false,
-  }) as Category;
 
-describe("fixedChecklist", () => {
-  const streams = [
-    stream("Rent", {
-      lastDate: "2030-12-01",
-      nextDate: "2031-01-01",
-      amountCents: 200000,
-      categoryId: "rent",
-    }),
-    stream("Gym", { lastDate: "2030-11-15", nextDate: "2030-12-15", categoryId: "gym" }),
-    stream("Payroll", { lastDate: "2030-12-02", nextDate: "2030-12-16", categoryId: "pay" }),
-    stream("Old", { lastDate: "2030-09-01", nextDate: "2030-12-20", categoryId: "old" }),
-  ];
-  const cats = [
-    cat("rent", "expense"),
-    cat("gym", "expense"),
-    cat("pay", "income"),
-    cat("old", "expense"),
-  ];
-  const rows = fixedChecklist(streams, cats, "2030-12", "2030-12-10");
+const snapshot: Snapshot = {
+  asOf: "2030-12-10",
+  accounts: [
+    {
+      id: "a",
+      source: "manual",
+      externalId: "a",
+      name: "a",
+      institution: "Bank",
+      type: "cash",
+      subtype: "checking",
+      balanceCents: 0,
+      updatedAt: "2030-12-10T00:00:00Z",
+    } as Account,
+  ],
+  categories: [
+    category("rent", "fixed"),
+    category("gym", "fixed"),
+    category("insurance", "non_monthly"),
+    category("food", "flexible"),
+  ],
+  transactions: [
+    charge("r", "rent", "2030-12-01", 200000),
+    charge("g1", "gym", "2030-12-03", 13000),
+    charge("i", "insurance", "2030-12-05", 45000),
+    charge("f", "food", "2030-12-06", 9000),
+  ],
+  budget: [],
+  recurring: [
+    stream("Fiber", "gym", "2030-12-19", 5500),
+    stream("Cover", "insurance", "2030-12-20", 12000),
+    stream("Snacks", "food", "2030-12-22", 1600),
+  ],
+  goals: [],
+  rules: [],
+  holdings: [],
+};
 
-  it("marks bills paid when they posted this month and due when one is coming", () => {
-    expect(rows.map((r) => [r.merchant, r.status, r.date])).toEqual([
-      ["Gym", "due", "2030-12-15"],
-      ["Rent", "paid", "2030-12-01"],
-    ]);
+describe("billRows", () => {
+  const rows = billRows(snapshot, "2030-12", "2030-12-10", []);
+
+  it("lists exactly what the spending screen counts as bills", () => {
+    const sums = billSums(rows);
+    const paid = billsPaid(snapshot, "2030-12", "2030-12-10");
+    expect(sums.paidCents).toBe(paid.paidCents);
+    expect(sums.totalCents).toBe(paid.totalCents);
+    expect(sums.leftCents).toBe(billsLeftCents(snapshot, "2030-12", "2030-12-10"));
   });
-  it("leaves out income and streams with nothing this month", () => {
-    expect(rows.some((r) => r.merchant === "Payroll" || r.merchant === "Old")).toBe(false);
+
+  it("merges a category's charges into one paid row dated by its last charge", () => {
+    expect(rows.filter((r) => r.status === "paid").map((r) => [r.merchant, r.amountCents])).toEqual(
+      [
+        ["rent", 200000],
+        ["gym", 13000],
+      ],
+    );
+  });
+
+  it("lists fixed categories only, leaves out turned-off ones and gives each a switch", () => {
+    const off = billRows(snapshot, "2030-12", "2030-12-10", ["rent"]);
+    expect(off.some((r) => r.merchant === "rent")).toBe(false);
+    expect(rows.find((r) => r.merchant === "rent")?.categoryId).toBe("rent");
+    expect(rows.map((r) => r.merchant).sort()).toEqual(["Fiber", "gym", "rent"]);
+    expect(rows.every((r) => r.categoryId !== null)).toBe(true);
   });
 });

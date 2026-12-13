@@ -22,7 +22,7 @@ export interface BudgetSection {
 
 const SECTIONS: { key: Variability; label: string }[] = [
   { key: "fixed", label: "Fixed" },
-  { key: "flexible", label: "Flex" },
+  { key: "flexible", label: "Flexible" },
   { key: "non_monthly", label: "Non-monthly" },
 ];
 
@@ -43,12 +43,6 @@ const isBudgeted = (c: Category): boolean => !c.disabled && c.kind === "expense"
 
 export const turnedOff = (categories: Category[], off: string[]): Category[] =>
   categories.filter((c) => isBudgeted(c) && off.includes(c.id));
-
-export const fixedLeftCents = (sections: BudgetSection[]): number =>
-  sections
-    .filter((s) => s.key === "fixed")
-    .flatMap((s) => s.rows)
-    .reduce((total, r) => total + Math.max(0, r.availableCents), 0);
 
 export const budgetSections = (
   month: IsoMonth,

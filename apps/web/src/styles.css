@@ -605,29 +605,152 @@ button.chip[aria-pressed="true"] {
 .accounts-grid .c-actions {
   width: 150px;
 }
-.t.budget-grid {
-  table-layout: fixed;
-  min-width: 760px;
-}
-.budget-grid .c-name {
-  width: 20%;
-}
-.budget-grid .c-progress {
-  width: 14%;
-}
-.budget-grid .c-money {
-  width: 11%;
-}
-.budget-grid .c-on {
-  width: 7%;
-}
-.budget-grid .switch {
-  margin: 0;
-}
 .budget-tools {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+.plan-table,
+.plan-table thead,
+.plan-table tbody {
+  display: block;
+}
+.plan-table th,
+.plan-table td {
+  padding: 0;
+  border: 0;
+  height: auto;
+  text-align: left;
+}
+.plan-row {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) 84px 92px 96px;
+  column-gap: var(--s4);
+  align-items: center;
+  padding: var(--s3) var(--s2);
+  border-bottom: 1px solid var(--line-faint);
+  border-radius: var(--r-sm);
+}
+.plan-row.editing {
+  grid-template-columns: 170px minmax(0, 1fr) 84px 92px 96px 56px;
+}
+.plan-row:not(.plan-head):hover {
+  background: var(--surface-2);
+}
+.plan-table .r {
+  text-align: right;
+}
+.plan-row .bar {
+  margin-top: 0;
+}
+.plan-row:hover .bar {
+  background: var(--surface);
+}
+.plan-head {
+  padding-block: var(--s2);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--text-2);
+}
+.plan-name {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  font-weight: 500;
+}
+.plan-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.plan-ghost .bar {
+  background: none;
+  outline: 1px dashed var(--line);
+  outline-offset: -1px;
+}
+.plan-ghost .fill {
+  opacity: 0.35;
+}
+.plan-value,
+.plan-set,
+.plan-input {
+  font: inherit;
+  font-size: 14px;
+}
+.plan-value,
+.plan-set {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  padding: var(--s1) 0;
+  min-height: 32px;
+}
+.plan-value {
+  color: var(--text);
+  border-bottom: 1px dashed transparent;
+}
+.plan-value:hover {
+  border-bottom-color: var(--text-3);
+}
+.plan-set {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.plan-input {
+  width: 84px;
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+}
+.plan-input.invalid {
+  border-color: var(--neg);
+}
+@media (max-width: 820px) {
+  .plan-row {
+    grid-template-columns: 120px minmax(0, 1fr) 70px 76px 76px;
+    column-gap: var(--s2);
+  }
+  .plan-row.editing {
+    grid-template-columns: 120px minmax(0, 1fr) 70px 76px 76px 44px;
+  }
+}
+@media (max-width: 640px) {
+  .plan-table thead {
+    display: none;
+  }
+  .plan-row,
+  .plan-row.editing {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    row-gap: var(--s2);
+  }
+  .plan-row > :nth-child(1) {
+    grid-row: 1;
+    grid-column: 1 / -1;
+  }
+  .plan-row.editing > :nth-child(1) {
+    grid-column: 1 / 3;
+  }
+  .plan-row > :nth-child(2) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .plan-row > :nth-child(3) {
+    text-align: left;
+  }
+  .plan-row > :nth-child(6) {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .plan-bill > :nth-child(2) {
+    display: none;
+  }
 }
 .off-list {
   display: flex;
@@ -1374,6 +1497,11 @@ button.chip[aria-pressed="true"] {
   border-radius: var(--r-md);
   background: var(--accent-soft);
 }
+.callout.split {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+}
 .suggest-offer {
   display: flex;
   align-items: center;
@@ -1382,11 +1510,6 @@ button.chip[aria-pressed="true"] {
 }
 .suggest-offer p {
   margin: 0;
-}
-.btn.suggest {
-  padding: 0 var(--s2);
-  font-size: 11px;
-  min-height: 24px;
 }
 .fund-add {
   display: flex;
@@ -1872,28 +1995,23 @@ button.chip[aria-pressed="true"] {
   .menu-option {
     min-height: 44px;
   }
-  .t.budget-grid,
   .t.fund-grid,
   .t.accounts-grid,
   .t.categories-grid {
     display: block;
     min-width: 0;
   }
-  .budget-grid colgroup,
   .accounts-grid colgroup,
-  .budget-grid thead,
   .fund-grid thead,
   .categories-grid thead,
   .accounts-grid thead {
     display: none;
   }
-  .budget-grid tbody,
   .fund-grid tbody,
   .categories-grid tbody,
   .accounts-grid tbody {
     display: block;
   }
-  .budget-grid tr,
   .fund-grid tr,
   .categories-grid tr,
   .accounts-grid tr {
@@ -1903,8 +2021,6 @@ button.chip[aria-pressed="true"] {
     gap: var(--s1) var(--s3);
     padding: var(--s3) 0;
   }
-  .budget-grid th,
-  .budget-grid td,
   .fund-grid th,
   .fund-grid td,
   .categories-grid th,
@@ -1917,49 +2033,16 @@ button.chip[aria-pressed="true"] {
     border: 0;
     text-align: left;
   }
-  .budget-grid th[scope="row"],
   .fund-grid th[scope="row"],
   .categories-grid th[scope="row"],
   .accounts-grid th[scope="row"] {
     order: 1;
     flex: 1 1 auto;
   }
-  .budget-grid td.spent {
-    order: 2;
-  }
-  .budget-grid td.spent::after {
-    content: " /";
-  }
-  .budget-grid td.planned {
-    order: 3;
-  }
-  .budget-grid td.planned .cell-input {
-    width: 84px;
-    padding-left: 0;
-    text-align: left;
-  }
-  .budget-grid td.bar-cell {
-    order: 4;
-    flex: 1 1 100%;
-  }
-  .budget-grid td.left,
   .fund-grid td.saved,
   .fund-grid td.setaside {
     font-size: 12px;
     color: var(--text-2);
-  }
-  .budget-grid td.left {
-    order: 5;
-  }
-  .budget-grid td.left::before {
-    content: "Left ";
-  }
-  .budget-grid td.left.neg {
-    color: var(--neg);
-  }
-  .budget-grid td.on {
-    order: 8;
-    margin-left: auto;
   }
   .fund-grid td.target {
     order: 2;
@@ -2240,19 +2323,6 @@ h1:focus {
 }
 .shortcuts dd {
   margin: 0;
-}
-.checklist {
-  list-style: none;
-  margin: var(--s3) 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s3);
-}
-.checklist li {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
 }
 @media (max-width: 900px) {
   .tabbar {

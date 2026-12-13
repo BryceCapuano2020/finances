@@ -17,7 +17,7 @@ export const SpendingKey = ({
     {chart === "difference" && hasReference ? (
       <li>
         <i className="key-line" />
-        Spent minus {versus}
+        Difference
       </li>
     ) : (
       <>

@@ -5,7 +5,7 @@ test.describe("budget v2", () => {
   test.beforeEach(async ({ page }) => openDemo(page, "/plan"));
 
   test("shows the third paycheck callout", async ({ page }) => {
-    await expect(page.getByText(/Three paydays this month/)).toBeVisible();
+    await expect(page.getByText(/Third paycheck/)).toBeVisible();
   });
 
   test("sinking funds show the monthly set-aside and update when the target changes", async ({
@@ -29,10 +29,12 @@ test.describe("budget v2", () => {
     await page.getByRole("button", { name: "Next period" }).click();
     await expect(page.getByRole("heading", { name: "Budget Jan 2031" })).toBeVisible();
     await expect(page.getByText("This month has no budget yet.")).toBeVisible();
-    const input = page.locator("section[aria-label='Fixed'] .cell-input").first();
-    await expect(input).toHaveValue("");
+    await page.getByRole("button", { name: "Against plan", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Set plan for Restaurants" })).toBeVisible();
     await page.getByRole("button", { name: "Copy last month" }).click();
-    await expect(input).toHaveValue("$2,000");
+    await expect(page.getByRole("button", { name: "Edit plan for Restaurants" })).toHaveText(
+      "$580",
+    );
   });
 
   test("an empty month offers a suggested budget that can be edited and saved", async ({
@@ -41,20 +43,15 @@ test.describe("budget v2", () => {
     await page.getByRole("button", { name: "Previous period" }).click();
     await expect(page.getByRole("heading", { name: "Budget Nov 2030" })).toBeVisible();
     await page.getByRole("button", { name: "Suggest a budget" }).click();
-    const rent = page.getByLabel("Budget for Rent suggestion");
-    await expect(rent).toBeVisible();
-    await rent.click();
+    const diner = page.getByLabel("Budget for Restaurants suggestion");
+    await expect(diner).toBeVisible();
+    await diner.click();
     await page.keyboard.type("2100");
     await page.keyboard.press("Enter");
     await page.getByRole("button", { name: "Save budget" }).click();
-    const planned = page.getByLabel("Budget for Rent", { exact: true });
-    await expect(planned).toHaveValue("$2,100");
-    await planned.click();
-    await page.keyboard.type("0");
-    await page.keyboard.press("Enter");
-    const suggest = page.getByRole("button", { name: /Suggest \$/ }).first();
-    await expect(suggest).toBeVisible();
-    await suggest.click();
-    await expect(planned).not.toHaveValue("$0");
+    await page.getByRole("button", { name: "Against plan", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Edit plan for Restaurants" })).toHaveText(
+      "$2,100",
+    );
   });
 });

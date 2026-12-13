@@ -1,5 +1,5 @@
 import { addDays, monthEnd, monthOf } from "../dates.ts";
-import type { IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
+import type { Category, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { withoutPostedPending } from "../flows/pending.ts";
 import { nextOccurrence } from "../recurring/cadence.ts";
 import { liveStreams } from "../recurring/live.ts";
@@ -47,12 +47,10 @@ const SHADE_FLOORS = [1, 2500, 10000, 40000];
 export const shadeOf = (cents: number): Shade =>
   SHADE_FLOORS.filter((floor) => cents >= floor).length as Shade;
 
-const fixedIds = (snapshot: Snapshot): Set<string> =>
-  new Set(
-    snapshot.categories
-      .filter((c) => c.variability === "fixed" || c.variability === "non_monthly")
-      .map((c) => c.id),
-  );
+const idsOf = (snapshot: Snapshot, ...kinds: Array<Category["variability"]>): Set<string> =>
+  new Set(snapshot.categories.filter((c) => kinds.includes(c.variability)).map((c) => c.id));
+
+const fixedIds = (snapshot: Snapshot): Set<string> => idsOf(snapshot, "fixed");
 
 const paidBills = (snapshot: Snapshot, month: IsoMonth): Map<IsoDate, CalendarBill[]> => {
   const fixed = fixedIds(snapshot);
@@ -85,8 +83,10 @@ const upcomingBills = (
 ): Map<IsoDate, CalendarBill[]> => {
   const bills = new Map<IsoDate, CalendarBill[]>();
   const end = monthEnd(month);
+  const fixed = fixedIds(snapshot);
   for (const stream of liveStreams(snapshot.recurring, today)) {
-    if (!stream.nextDate || stream.amountCents >= 0) continue;
+    if (!stream.nextDate || stream.amountCents >= 0 || !fixed.has(stream.categoryId ?? ""))
+      continue;
     for (let due = stream.nextDate; due <= end; due = nextOccurrence(due, stream.cadence)) {
       if (due <= today || monthOf(due) !== month) continue;
       bills.set(due, [
@@ -159,13 +159,16 @@ export const billsPaid = (
   return { paidCents, totalCents: paidCents + billsLeftCents(snapshot, month, today) };
 };
 
-export const withoutBills = (snapshot: Snapshot): Snapshot => {
-  const bills = fixedIds(snapshot);
-  return {
-    ...snapshot,
-    transactions: snapshot.transactions.filter((t) => !bills.has(t.categoryId ?? "")),
-  };
-};
+const withoutCategories = (snapshot: Snapshot, ids: Set<string>): Snapshot => ({
+  ...snapshot,
+  transactions: snapshot.transactions.filter((t) => !ids.has(t.categoryId ?? "")),
+});
+
+export const withoutBills = (snapshot: Snapshot): Snapshot =>
+  withoutCategories(snapshot, fixedIds(snapshot));
+
+export const flexibleOnly = (snapshot: Snapshot): Snapshot =>
+  withoutCategories(snapshot, idsOf(snapshot, "fixed", "non_monthly"));
 
 export const otherByDay = (snapshot: Snapshot, month: IsoMonth): Map<IsoDate, Transaction[]> => {
   const counted = new Set(countedSpending(snapshot, month, true).map((t) => t.id));

@@ -2,68 +2,128 @@ import {
   addDays,
   autoBudget,
   budgetFor,
+  categoryAverages,
   countedSpending,
+  flexBudget,
+  flexibleSpentCents,
   formatDollars,
+  projectedFlexibleCents,
   sinkingFunds,
   thirdPaycheck,
 } from "@finances/core";
-import { Fragment, useState } from "react";
+import { useMemo, useState } from "react";
 import { ErrorText } from "../components/ErrorText.tsx";
-import { PageHead } from "../components/ui.tsx";
+import { PageHead, Segmented } from "../components/ui.tsx";
 import { YearStrip } from "../components/YearStrip.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { useBudgetEditors } from "../hooks/useBudgetEditors.ts";
 import { usePeriod } from "../hooks/usePeriod.ts";
-import { budgetSections, fixedLeftCents, turnedOff } from "../lib/budget.ts";
+import { budgetSections, turnedOff } from "../lib/budget.ts";
 import { EMPTY_SETTINGS, toggleOff } from "../lib/budgetView.ts";
 import { monthLabel, shortDate } from "../lib/dates.ts";
 import { needsMonthCopy } from "../lib/edits.ts";
-import { fixedChecklist } from "../lib/fixedChecklist.ts";
+import { billRows } from "../lib/fixedChecklist.ts";
+import { projectedVisible } from "../lib/hero.ts";
 import { budgetMonth } from "../lib/periodView.ts";
-import { BudgetTable } from "./budget/BudgetTable.tsx";
+import {
+  billSums,
+  daysLeft,
+  dueCount,
+  type PlanComparison,
+  planRows,
+  planTotals,
+} from "../lib/planView.ts";
 import { FixedChecklist } from "./budget/FixedChecklist.tsx";
-import { PaceTiles } from "./budget/PaceTiles.tsx";
+import { PlanGroup } from "./budget/PlanGroup.tsx";
+import { PlanTiles } from "./budget/PlanTiles.tsx";
 import { SinkingFunds } from "./budget/SinkingFunds.tsx";
 import { SuggestBudget } from "./budget/SuggestBudget.tsx";
 import { Switch } from "./budget/Switch.tsx";
 import { TurnedOff } from "./budget/TurnedOff.tsx";
 
 const FUND_DEFAULT_DAYS = 180;
+const VIEWS: Record<string, PlanComparison> = {
+  "Against avg month": "avg",
+  "Against plan": "plan",
+};
+const VIEW_LABELS = Object.keys(VIEWS);
 
 export const Budget = () => {
-  const { snapshot, today } = useData();
+  const { snapshot, today, historyFrom } = useData();
   const editors = useBudgetEditors();
   const [error, run] = useAction();
   const [period] = usePeriod();
   const [showUnused, setShowUnused] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [viewLabel, setViewLabel] = useState("Against avg month");
+  const view = VIEWS[viewLabel] ?? "avg";
   const month = budgetMonth(period);
   const settings = snapshot.budgetSettings ?? EMPTY_SETTINGS;
   const lines = budgetFor(snapshot, month);
   const empty = lines.length === 0;
 
-  const sections = budgetSections(
-    month,
-    snapshot.categories,
-    lines,
-    countedSpending(snapshot, month),
-    { off: settings.offCategoryIds, showUnused: showUnused || empty },
-  );
+  const spending = countedSpending(snapshot, month, true);
+  const sections = budgetSections(month, snapshot.categories, lines, spending, {
+    off: settings.offCategoryIds,
+    showUnused: showUnused || empty,
+  });
   const suggested = autoBudget(snapshot, month);
-  const suggestions = new Map(suggested.map((l) => [l.categoryId, l.plannedCents]));
   const third = thirdPaycheck(snapshot, month);
+  const averages = useMemo(
+    () => new Map(categoryAverages(snapshot, month, today).map((a) => [a.categoryId, a])),
+    [snapshot, month, today],
+  );
+  const groups = sections
+    .filter((s) => s.key !== "fixed")
+    .map((s) => ({ section: s, rows: planRows(s, averages) }));
+  const flexibleRows = groups.find((g) => g.section.key === "flexible")?.rows ?? [];
+  const group = (key: string) => {
+    const found = groups.find((g) => g.section.key === key);
+    return found ? (
+      <PlanGroup
+        title={found.section.label}
+        rows={found.rows}
+        view={view}
+        editing={editing}
+        onPlanned={(id, cents) => run(() => editors.savePlanned(month, id, cents))}
+        onTurnOff={(id) => run(() => editors.saveSettings(toggleOff(settings, id)))}
+      />
+    ) : null;
+  };
+  const bills = billRows(snapshot, month, today, settings.offCategoryIds);
+  const sums = billSums(bills);
 
   return (
     <div className="one-col wide">
       <YearStrip />
-      <PageHead title={`Budget ${monthLabel(month)}`} />
+      <PageHead title={`Budget ${monthLabel(month)}`}>
+        <Segmented
+          label="Compare against"
+          options={VIEW_LABELS}
+          value={viewLabel}
+          onChange={setViewLabel}
+        />
+      </PageHead>
       <ErrorText message={error} />
-      <PaceTiles month={month} billsLeftCents={fixedLeftCents(sections)} />
+      <PlanTiles
+        view={view}
+        totals={planTotals(flexibleRows)}
+        flexLeftCents={flexBudget(snapshot, month).leftCents}
+        flexSpentCents={flexibleSpentCents(snapshot, month)}
+        projectedCents={
+          projectedVisible(today)
+            ? projectedFlexibleCents(snapshot, month, today, "usual", historyFrom)
+            : null
+        }
+        billsLeftCents={sums.leftCents}
+        billsDue={dueCount(bills)}
+        days={daysLeft(month, today)}
+      />
       {third ? (
-        <p className="callout">
-          Three paydays this month ({third.paydays.map(shortDate).join(", ")}). Send the third
-          paycheck, {formatDollars(third.routeToSavingsCents)}, to savings.
+        <p className="callout split">
+          <span>Third paycheck {shortDate(third.paydays.at(-1) ?? month)}</span>
+          <strong className="num">{formatDollars(third.routeToSavingsCents)} to savings</strong>
         </p>
       ) : null}
       <div className="budget-tools">
@@ -96,23 +156,16 @@ export const Budget = () => {
           }
         />
       ) : null}
-      {sections.map((s) => (
-        <Fragment key={s.key}>
-          <BudgetTable
-            section={s}
-            unplanned={empty}
-            editing={editing}
-            suggestions={suggestions}
-            onPlanned={(id, cents) => run(() => editors.savePlanned(month, id, cents))}
-            onTurnOff={(id) => run(() => editors.saveSettings(toggleOff(settings, id)))}
-          />
-          {s.key === "fixed" ? (
-            <FixedChecklist
-              rows={fixedChecklist(snapshot.recurring, snapshot.categories, month, today)}
-            />
-          ) : null}
-        </Fragment>
-      ))}
+      {group("flexible")}
+      <FixedChecklist
+        rows={bills}
+        today={today}
+        editing={editing}
+        paidCents={sums.paidCents}
+        totalCents={sums.totalCents}
+        onTurnOff={(id) => run(() => editors.saveSettings(toggleOff(settings, id)))}
+      />
+      {group("non_monthly")}
       <TurnedOff
         categories={turnedOff(snapshot.categories, settings.offCategoryIds)}
         onTurnOn={(id) => run(() => editors.saveSettings(toggleOff(settings, id)))}

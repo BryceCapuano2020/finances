@@ -188,7 +188,7 @@ export const PaceChart = ({
         <XTicks ticks={xTicks} />
         {partial ? (
           <span className="spend-partial" style={{ left: `${end.x * 100}%` }}>
-            Today, partial
+            Today
           </span>
         ) : null}
         <EndLabels labels={endLabels} />

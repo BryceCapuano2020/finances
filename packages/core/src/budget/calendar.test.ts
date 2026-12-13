@@ -6,6 +6,7 @@ import {
   billsPaid,
   calendarMonth,
   dayTransactions,
+  flexibleOnly,
   movedCents,
   otherByDay,
   upcomingBillCents,
@@ -272,9 +273,49 @@ describe("withoutBills", () => {
     spend("annual", "2026-12-02", 9000, "insurance"),
   ];
 
+  it("drops fixed rows and keeps flexible and non monthly ones", () => {
+    const rest = withoutBills(ledger({ transactions }));
+    expect(rest.transactions.map((t) => t.id)).toEqual(["cafe", "annual"]);
+  });
+});
+
+describe("flexibleOnly", () => {
   it("drops fixed and non monthly rows and keeps flexible ones", () => {
-    const flexible = withoutBills(ledger({ transactions }));
+    const flexible = flexibleOnly(
+      ledger({
+        transactions: [
+          spend("cafe", "2026-12-03", 1200),
+          spend("landlord", "2026-12-01", 150000, "rent"),
+          spend("annual", "2026-12-02", 9000, "insurance"),
+        ],
+      }),
+    );
     expect(flexible.transactions.map((t) => t.id)).toEqual(["cafe"]);
+  });
+});
+
+describe("bills are fixed categories only", () => {
+  it("leaves non monthly spending and streams out of paid and left", () => {
+    const snapshot = ledger({
+      transactions: [
+        spend("landlord", "2026-12-01", 150000, "rent"),
+        spend("annual", "2026-12-02", 9000, "insurance"),
+      ],
+      recurring: [
+        stream({
+          id: "s-cover",
+          cadence: "monthly",
+          amountCents: -12000,
+          categoryId: "insurance",
+          lastDate: "2026-11-20",
+          nextDate: "2026-12-20",
+        }),
+      ],
+    });
+    expect(billsPaid(snapshot, "2026-12", "2026-12-10")).toEqual({
+      paidCents: 150000,
+      totalCents: 150000,
+    });
   });
 });
 
