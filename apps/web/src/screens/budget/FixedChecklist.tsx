@@ -3,26 +3,32 @@ import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { Card } from "../../components/ui.tsx";
 import { shortDate } from "../../lib/dates.ts";
 import type { ChecklistRow } from "../../lib/fixedChecklist.ts";
-import { billTotals, dueLabel } from "../../lib/planView.ts";
+import { dueLabel } from "../../lib/planView.ts";
 import { PlanTable } from "./PlanTable.tsx";
+import { Switch } from "./Switch.tsx";
 
 export const FixedChecklist = ({
   rows,
   today,
   editing,
+  paidCents,
+  totalCents,
+  onTurnOff,
 }: {
   rows: ChecklistRow[];
   today: string;
   editing: boolean;
+  paidCents: number;
+  totalCents: number;
+  onTurnOff: (categoryId: string) => void;
 }) => {
   if (rows.length === 0) return null;
-  const totals = billTotals(rows);
   return (
     <Card
       title="Bills"
       aside={
         <span className="num muted small">
-          {formatDollars(totals.paidCents)} of {formatDollars(totals.totalCents)} paid
+          {formatDollars(paidCents)} of {formatDollars(totalCents)} paid
         </span>
       }
       flush
@@ -46,7 +52,17 @@ export const FixedChecklist = ({
                 <span className="muted small">{dueLabel(r.date, today)}</span>
               )}
             </td>
-            {editing ? <td /> : null}
+            {editing ? (
+              <td className="r">
+                {r.categoryId ? (
+                  <Switch
+                    label={`Include ${r.merchant}`}
+                    checked
+                    onChange={() => r.categoryId && onTurnOff(r.categoryId)}
+                  />
+                ) : null}
+              </td>
+            ) : null}
           </tr>
         ))}
       </PlanTable>

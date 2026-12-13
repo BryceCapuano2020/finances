@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { BudgetSection } from "./budget.ts";
 import type { ChecklistRow } from "./fixedChecklist.ts";
 import {
-  billTotals,
   daysLeft,
+  dueCount,
   dueLabel,
   leftCents,
   planRows,
@@ -96,28 +96,33 @@ describe("bills", () => {
       id: "a",
       merchant: "Rent",
       group: "",
+      categoryId: null,
       amountCents: 150000,
       status: "paid",
       date: "2030-12-01",
     },
-    { id: "b", merchant: "Gym", group: "", amountCents: 4500, status: "due", date: "2030-12-15" },
+    {
+      id: "b",
+      merchant: "Gym",
+      group: "",
+      categoryId: null,
+      amountCents: 4500,
+      status: "due",
+      date: "2030-12-15",
+    },
     {
       id: "c",
       merchant: "Cover",
       group: "",
+      categoryId: null,
       amountCents: 12000,
       status: "due",
       date: "2030-12-20",
     },
   ];
 
-  it("totals paid, left and the number still due", () => {
-    expect(billTotals(bills)).toEqual({
-      paidCents: 150000,
-      totalCents: 166500,
-      leftCents: 16500,
-      dueCount: 2,
-    });
+  it("counts the bills still due", () => {
+    expect(dueCount(bills)).toBe(2);
   });
 
   it("words the due date", () => {

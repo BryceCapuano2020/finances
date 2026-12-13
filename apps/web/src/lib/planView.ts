@@ -74,12 +74,8 @@ export const daysLeft = (month: IsoMonth, today: IsoDate): number => {
   return length - Number(today.slice(8, 10));
 };
 
-export const billTotals = (bills: ChecklistRow[]) => {
-  const due = bills.filter((b) => b.status === "due");
-  const leftCents = due.reduce((total, b) => total + b.amountCents, 0);
-  const paidCents = bills.reduce((total, b) => total + b.amountCents, 0) - leftCents;
-  return { paidCents, totalCents: paidCents + leftCents, leftCents, dueCount: due.length };
-};
+export const dueCount = (bills: ChecklistRow[]): number =>
+  bills.filter((b) => b.status === "due").length;
 
 export const dueLabel = (date: IsoDate, today: IsoDate): string => {
   const days = daysBetween(today, date);

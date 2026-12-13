@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { HALF_YEAR, ledger, monthly } from "./fixtures.ts";
-import { categoryAverages } from "./index.ts";
+import { tx } from "../insights/testkit.ts";
+import { HALF_YEAR, ledger, monthly, spend } from "./fixtures.ts";
+import { categoryAverages, flexibleSpentCents } from "./index.ts";
 
 const history = monthly("dining", HALF_YEAR, [10000, 20000, 30000, 40000, 50000, 60000]);
 const snapshot = ledger({ asOf: "2026-12-13", transactions: history });
@@ -8,12 +9,27 @@ const diningAverage = (month: string, today: string) =>
   categoryAverages(snapshot, month, today).find((a) => a.categoryId === "dining");
 
 describe("categoryAverages", () => {
-  it("prorates the 6 month median to today inside the current month", () => {
+  it("takes the median spending through the same day of the month", () => {
     expect(diningAverage("2026-12", "2026-12-13")).toEqual({
       categoryId: "dining",
       avgMonthCents: 35000,
-      avgToDateCents: Math.round((35000 * 13) / 31),
+      avgToDateCents: 35000,
     });
+  });
+
+  it("counts only history charged on or before today's day", () => {
+    expect(diningAverage("2026-12", "2026-12-05")?.avgToDateCents).toBe(0);
+    const early = ledger({
+      asOf: "2026-12-13",
+      transactions: [
+        ...history,
+        ...HALF_YEAR.map((m, i) => spend(`early-${m}`, `${m}-02`, (i + 1) * 1000)),
+      ],
+    });
+    const found = categoryAverages(early, "2026-12", "2026-12-05").find(
+      (a) => a.categoryId === "dining",
+    );
+    expect(found?.avgToDateCents).toBe(3500);
   });
 
   it("uses the whole average for a past month and none for a future month", () => {
@@ -26,5 +42,26 @@ describe("categoryAverages", () => {
       (a) => a.categoryId === "rent",
     );
     expect(none).toEqual({ categoryId: "rent", avgMonthCents: 0, avgToDateCents: 0 });
+  });
+});
+
+describe("flexibleSpentCents", () => {
+  it("leaves out bills and counts pending charges", () => {
+    const month = ledger({
+      asOf: "2026-12-13",
+      transactions: [
+        spend("a", "2026-12-02", 4000),
+        spend("rent", "2026-12-01", 150000, "rent"),
+        spend("ins", "2026-12-03", 9000, "insurance"),
+        tx({
+          id: "p",
+          date: "2026-12-12",
+          amountCents: -2500,
+          categoryId: "dining",
+          pending: true,
+        }),
+      ],
+    });
+    expect(flexibleSpentCents(month, "2026-12")).toBe(6500);
   });
 });

@@ -9,6 +9,7 @@ const driftTone = (cents: number): ChipTone =>
 export const PlanTiles = ({
   view,
   totals,
+  flexSpentCents,
   flexLeftCents,
   billsLeftCents,
   billsDue,
@@ -16,13 +17,14 @@ export const PlanTiles = ({
 }: {
   view: PlanComparison;
   totals: PlanTotals;
+  flexSpentCents: number;
   flexLeftCents: number;
   billsLeftCents: number;
   billsDue: number;
   days: number;
 }) => {
   const drift = totals.spentCents - totals.avgToDateCents;
-  const projected = totals.spentCents + Math.max(0, totals.avgMonthCents - totals.avgToDateCents);
+  const projected = flexSpentCents + Math.max(0, totals.avgMonthCents - totals.avgToDateCents);
   const perDay = days > 0 && flexLeftCents > 0 ? Math.round(flexLeftCents / days) : null;
   return (
     <section aria-label="Budget pace">
@@ -30,7 +32,7 @@ export const PlanTiles = ({
         {view === "avg" ? (
           <Stat
             label="Flexible"
-            value={formatDollars(totals.spentCents)}
+            value={formatDollars(flexSpentCents)}
             delta={formatSigned(drift)}
             deltaTone={driftTone(drift)}
             sub="vs avg by today"

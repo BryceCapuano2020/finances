@@ -1,10 +1,13 @@
 import {
   addDays,
   autoBudget,
+  billsLeftCents,
+  billsPaid,
   budgetFor,
   categoryAverages,
   countedSpending,
   flexBudget,
+  flexibleSpentCents,
   formatDollars,
   sinkingFunds,
   thirdPaycheck,
@@ -23,13 +26,7 @@ import { monthLabel, shortDate } from "../lib/dates.ts";
 import { needsMonthCopy } from "../lib/edits.ts";
 import { fixedChecklist } from "../lib/fixedChecklist.ts";
 import { budgetMonth } from "../lib/periodView.ts";
-import {
-  billTotals,
-  daysLeft,
-  type PlanComparison,
-  planRows,
-  planTotals,
-} from "../lib/planView.ts";
+import { daysLeft, dueCount, type PlanComparison, planRows, planTotals } from "../lib/planView.ts";
 import { FixedChecklist } from "./budget/FixedChecklist.tsx";
 import { PlanGroup } from "./budget/PlanGroup.tsx";
 import { PlanTiles } from "./budget/PlanTiles.tsx";
@@ -59,13 +56,11 @@ export const Budget = () => {
   const lines = budgetFor(snapshot, month);
   const empty = lines.length === 0;
 
-  const sections = budgetSections(
-    month,
-    snapshot.categories,
-    lines,
-    countedSpending(snapshot, month),
-    { off: settings.offCategoryIds, showUnused: showUnused || empty },
-  );
+  const spending = countedSpending(snapshot, month, true);
+  const sections = budgetSections(month, snapshot.categories, lines, spending, {
+    off: settings.offCategoryIds,
+    showUnused: showUnused || empty,
+  });
   const suggested = autoBudget(snapshot, month);
   const third = thirdPaycheck(snapshot, month);
   const averages = useMemo(
@@ -89,8 +84,11 @@ export const Budget = () => {
       />
     ) : null;
   };
-  const bills = fixedChecklist(snapshot.recurring, snapshot.categories, month, today);
-  const billSums = billTotals(bills);
+  const bills = fixedChecklist(snapshot.recurring, snapshot.categories, month, today, {
+    spending,
+    off: settings.offCategoryIds,
+  });
+  const billSums = billsPaid(snapshot, month, today);
 
   return (
     <div className="one-col wide">
@@ -108,8 +106,9 @@ export const Budget = () => {
         view={view}
         totals={planTotals(flexibleRows)}
         flexLeftCents={flexBudget(snapshot, month).leftCents}
-        billsLeftCents={billSums.leftCents}
-        billsDue={billSums.dueCount}
+        flexSpentCents={flexibleSpentCents(snapshot, month)}
+        billsLeftCents={billsLeftCents(snapshot, month, today)}
+        billsDue={dueCount(bills)}
         days={daysLeft(month, today)}
       />
       {third ? (
@@ -149,7 +148,14 @@ export const Budget = () => {
         />
       ) : null}
       {group("flexible")}
-      <FixedChecklist rows={bills} today={today} editing={editing} />
+      <FixedChecklist
+        rows={bills}
+        today={today}
+        editing={editing}
+        paidCents={billSums.paidCents}
+        totalCents={billSums.totalCents}
+        onTurnOff={(id) => run(() => editors.saveSettings(toggleOff(settings, id)))}
+      />
       {group("non_monthly")}
       <TurnedOff
         categories={turnedOff(snapshot.categories, settings.offCategoryIds)}

@@ -117,3 +117,26 @@ for (const view of ["Against avg month", "Against plan"] as const) {
     }
   });
 }
+
+test("bills and flexible spending match the Spending screen", async ({ page }) => {
+  await page.goto("/?demo#/spending");
+  const hero = page.locator('section[aria-label="Spending pace"]');
+  await expect(hero).toContainText("Flexible spent");
+  const text = (await hero.innerText()).replace(/\s+/g, " ");
+  const flexible = text.match(/Flexible spent\s*(-?\$[\d,]+)/)?.[1];
+  const paid = text.match(/Bills paid\s*(\$[\d,]+) of (\$[\d,]+)/);
+  expect(flexible).toBeTruthy();
+  expect(paid).toBeTruthy();
+  await page.goto("/?demo#/plan");
+  await page.locator("main h1").waitFor();
+  await expect(page.locator('section[aria-label="Budget pace"] .tile').first()).toContainText(
+    flexible ?? "",
+  );
+  await expect(group(page, "Flexible").locator(".card-head .aside")).toContainText(
+    `${flexible} of avg`,
+  );
+  await expect(group(page, "Bills").locator(".card-head .aside")).toHaveText(
+    `${paid?.[1]} of ${paid?.[2]} paid`,
+  );
+  await expect(row(page, "Bills", "Rent")).toHaveCount(1);
+});
