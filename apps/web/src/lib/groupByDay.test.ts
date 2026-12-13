@@ -1,13 +1,13 @@
-import type { Transaction } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { groupByDay } from "./groupByDay.ts";
+import { asMerchant, type Transaction } from "./merchant.ts";
 
 const tx = (id: string, date: string, amountCents: number, reviewed = true): Transaction => ({
   id,
   accountId: "a",
   date,
   amountCents,
-  merchant: id,
+  merchant: asMerchant(id),
   rawDescription: id,
   categoryId: null,
   notes: "",

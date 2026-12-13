@@ -1,6 +1,7 @@
-import { type Category, calendarMonth, type Snapshot, type Transaction } from "@finances/core";
+import { type Category, calendarMonth } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { breakdownHref, countedRows, daySpent, spentOf } from "./countedList.ts";
+import { asMerchant, coreSnapshot, type Snapshot, type Transaction } from "./merchant.ts";
 import { filterTransactions } from "./transactionFilters.ts";
 
 const tx = (id: string, over: Partial<Transaction>): Transaction => ({
@@ -8,7 +9,7 @@ const tx = (id: string, over: Partial<Transaction>): Transaction => ({
   accountId: "a1",
   date: "2030-12-05",
   amountCents: -1000,
-  merchant: id,
+  merchant: asMerchant(id),
   rawDescription: id,
   categoryId: "food",
   notes: "",
@@ -54,7 +55,7 @@ describe("daySpent", () => {
       s,
       list.map((t) => t.date),
     );
-    for (const day of calendarMonth(s, "2030-12", "2030-12-20")) {
+    for (const day of calendarMonth(coreSnapshot(s), "2030-12", "2030-12-20")) {
       if (day.inMonth) expect(spent.get(day.date) ?? 0).toBe(day.spentCents);
     }
   });

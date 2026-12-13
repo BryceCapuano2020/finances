@@ -26,16 +26,18 @@ export const Avatar = ({
 }: {
   item: ReviewItem;
   category?: Category | undefined;
-}) =>
-  !category ? (
+}) => {
+  const { title } = useRowTitle(item.transaction);
+  return !category ? (
     <span className="rv-avatar" aria-hidden="true">
-      {initials(item.transaction.merchant)}
+      {initials(title)}
     </span>
   ) : (
     <span className="rv-icon" aria-hidden="true">
       <CategoryIcon name={category.name} group={category.group} size={18} />
     </span>
   );
+};
 
 export const RefundChip = () => (
   <span className="chip accent rv-chip">
@@ -64,7 +66,7 @@ export const Card = ({ item, tx, account, category, suggested, onCommand }: Prop
   const { title } = useRowTitle(tx);
   const filled = tx.categoryId ?? item.suggestions[0];
   return (
-    <section className="rv-card" aria-label="Transaction">
+    <section className="rv-card" aria-label="Transaction" data-tx-editor>
       <div className="rv-main">
         <span className="rv-icon big" aria-hidden="true">
           <TxIcon

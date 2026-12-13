@@ -14,6 +14,7 @@ import { HeatCells } from "../charts/HeatCells.tsx";
 import { useData } from "../data.tsx";
 import { usePeriod, usePeriodLimits } from "../hooks/usePeriod.ts";
 import { longDay, monthName } from "../lib/dates.ts";
+import { coreSnapshot } from "../lib/merchant.ts";
 import { PERIOD_KINDS, withKind } from "../lib/periodView.ts";
 import { stripLayout } from "../lib/stripLayout.ts";
 
@@ -25,7 +26,10 @@ export const YearStrip = () => {
   const [period, setPeriod] = usePeriod();
   const limits = usePeriodLimits();
   const year = Number(period.start.slice(0, 4));
-  const days = useMemo(() => yearStrip(snapshot, year, today), [snapshot, year, today]);
+  const days = useMemo(
+    () => yearStrip(coreSnapshot(snapshot), year, today),
+    [snapshot, year, today],
+  );
   const layout = useMemo(() => stripLayout(days), [days]);
   const scroller = useRef<HTMLDivElement>(null);
   const total = days.reduce((sum, d) => sum + d.spentCents, 0);

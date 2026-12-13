@@ -5,7 +5,7 @@ import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
 import { useAction } from "../../hooks/useAction.ts";
 import { deleteRule, saveRule } from "../../lib/edits.ts";
-import { ruleFromTransaction } from "../../lib/rules.ts";
+import { ruleExists, ruleFromTransaction } from "../../lib/rules.ts";
 import type { TxPatch } from "../../lib/transactionPatch.ts";
 import { type ReviewItem, type ReviewTransaction, reviewQueue } from "./contract.ts";
 import { nextCursor } from "./cursor.ts";
@@ -59,10 +59,7 @@ export const useReview = () => {
     });
 
   const createRule = async (target: ReviewTransaction, categoryId: string) => {
-    const exists = snapshot.rules.some(
-      (r) =>
-        r.criteria.merchant?.value === target.merchant && r.actions.setCategoryId === categoryId,
-    );
+    const exists = ruleExists(snapshot.rules, target, categoryId);
     if (exists) return undefined;
     const body = ruleFromTransaction(target, categoryId);
     const rule: Rule = demo

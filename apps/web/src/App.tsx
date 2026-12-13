@@ -13,6 +13,7 @@ import { TabBar } from "./components/TabBar.tsx";
 import { ToastProvider } from "./components/Toast.tsx";
 import { DataProvider, useData } from "./data.tsx";
 import { pageTitle } from "./lib/hashRoute.ts";
+import { coreSnapshot } from "./lib/merchant.ts";
 import { navBadges } from "./lib/navBadges.ts";
 import { netWorthSeries } from "./lib/networth.ts";
 import { needsReviewCount } from "./lib/reviewCount.ts";
@@ -83,7 +84,7 @@ const Shell = () => {
   const openHelp = useCallback(() => setHelp((v) => !v), []);
   useRouteEffects(pageTitle(route));
   const Screen = SCREENS[route] ?? Dashboard;
-  const core = roomFigures(snapshot, today);
+  const core = roomFigures(coreSnapshot(snapshot), today);
   const line = monthEndLine(netWorthSeries(netWorth, snapshot.accounts, today), today);
   const figures = {
     ...core,

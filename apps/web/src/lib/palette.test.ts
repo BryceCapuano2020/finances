@@ -1,9 +1,9 @@
-import type { Transaction } from "@finances/core";
 import { describe, expect, it } from "vitest";
+import { asMerchant, type Transaction } from "./merchant.ts";
 import { chordTarget, paletteResults } from "./palette.ts";
 
 const tx = (id: string, merchant: string): Transaction =>
-  ({ id, merchant, date: "2030-12-01", amountCents: -500 }) as Transaction;
+  ({ id, merchant: asMerchant(merchant), date: "2030-12-01", amountCents: -500 }) as Transaction;
 const transactions = [
   tx("1", "Corner Market"),
   tx("2", "Bluebird Coffee"),

@@ -1,5 +1,6 @@
-import type { Tag, Transaction } from "@finances/core";
+import type { Tag } from "@finances/core";
 import { useState } from "react";
+import type { Transaction } from "../../lib/merchant.ts";
 
 export const TagEditor = ({
   tx,

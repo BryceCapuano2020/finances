@@ -1,6 +1,7 @@
 import { reviewQueue } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { demoSnapshot } from "../fixtures.ts";
+import { brandSnapshot } from "./merchant.ts";
 import { needsReviewCount } from "./reviewCount.ts";
 
 describe("needsReviewCount", () => {
@@ -16,7 +17,7 @@ describe("needsReviewCount", () => {
     }));
     const snapshot = { ...base, transactions: [...base.transactions, ...pending] };
     const unreviewed = snapshot.transactions.filter((t) => !t.reviewed).length;
-    const count = needsReviewCount(snapshot);
+    const count = needsReviewCount(brandSnapshot(snapshot));
     expect(count).toBe(reviewQueue(snapshot).length);
     expect(count).toBeLessThan(unreviewed);
   });

@@ -1,4 +1,5 @@
-import type { IsoDate, Transaction } from "@finances/core";
+import type { IsoDate } from "@finances/core";
+import type { Transaction } from "./merchant.ts";
 
 export interface DayGroup {
   date: IsoDate;

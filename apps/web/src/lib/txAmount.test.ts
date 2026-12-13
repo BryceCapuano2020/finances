@@ -1,5 +1,6 @@
-import type { Category, Transaction } from "@finances/core";
+import type { Category } from "@finances/core";
 import { describe, expect, it } from "vitest";
+import { asMerchant, type Transaction } from "./merchant.ts";
 import { txAmount } from "./txAmount.ts";
 
 const tx = (amountCents: number): Transaction => ({
@@ -7,7 +8,7 @@ const tx = (amountCents: number): Transaction => ({
   accountId: "a",
   date: "2030-12-01",
   amountCents,
-  merchant: "Corner Cafe",
+  merchant: asMerchant("Corner Cafe"),
   rawDescription: "",
   categoryId: null,
   notes: "",

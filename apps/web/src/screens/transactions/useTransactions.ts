@@ -1,9 +1,10 @@
-import type { IsoMonth, Transaction, TransactionQuery } from "@finances/core";
+import type { IsoMonth, TransactionQuery } from "@finances/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getJson } from "../../api.ts";
 import { useData } from "../../data.tsx";
 import { useEditors } from "../../hooks/useEditors.ts";
 import { countedRows } from "../../lib/countedList.ts";
+import type { Transaction } from "../../lib/merchant.ts";
 import { queryParams } from "../../lib/transactionFilters.ts";
 import type { TxPatch } from "../../lib/transactionPatch.ts";
 

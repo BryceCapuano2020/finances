@@ -1,5 +1,6 @@
-import { type Category, formatCents, type Transaction } from "@finances/core";
+import { type Category, formatCents } from "@finances/core";
 import { signed } from "./format.ts";
+import type { Transaction } from "./merchant.ts";
 import { rowTone } from "./tone.ts";
 
 export const txAmount = (

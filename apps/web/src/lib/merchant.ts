@@ -1,4 +1,36 @@
-import { type Category, type CategoryConfidence, cleanMerchant, venmoRow } from "@finances/core";
+import {
+  type Category,
+  type CategoryConfidence,
+  type Snapshot as CoreSnapshot,
+  type Transaction as CoreTransaction,
+  cleanMerchant,
+  venmoRow,
+} from "@finances/core";
+
+declare const merchantBrand: unique symbol;
+
+export interface Merchant {
+  readonly [merchantBrand]: "merchant";
+}
+
+export type Transaction = Omit<CoreTransaction, "merchant"> & { merchant: Merchant };
+
+export type Snapshot = Omit<CoreSnapshot, "transactions"> & { transactions: Transaction[] };
+
+export const brandSnapshot = (snapshot: CoreSnapshot): Snapshot => snapshot as unknown as Snapshot;
+
+export const brandTransactions = (list: CoreTransaction[]): Transaction[] =>
+  list as unknown as Transaction[];
+
+export const coreSnapshot = (snapshot: Snapshot): CoreSnapshot =>
+  snapshot as unknown as CoreSnapshot;
+
+export const coreTransaction = (tx: Transaction): CoreTransaction =>
+  tx as unknown as CoreTransaction;
+
+export const asMerchant = (text: string): Merchant => text as unknown as Merchant;
+
+export const merchantKey = (merchant: Merchant): string => merchant as unknown as string;
 
 export const initials = (name: string): string => {
   const letters = name
@@ -27,11 +59,12 @@ export interface RowTitle {
 }
 
 export const rowTitle = (
-  tx: { merchant: string; rawDescription: string; notes?: string },
+  tx: { merchant: Merchant; rawDescription: string; notes?: string },
   institution = "",
 ): RowTitle => {
-  const row = venmoRow(tx, institution);
+  const merchant = merchantKey(tx.merchant);
+  const row = venmoRow({ ...tx, merchant }, institution);
   return row
     ? { title: row.person, memo: row.memo, venmo: true }
-    : { title: cleanMerchant(tx.merchant), memo: null, venmo: false };
+    : { title: cleanMerchant(merchant), memo: null, venmo: false };
 };

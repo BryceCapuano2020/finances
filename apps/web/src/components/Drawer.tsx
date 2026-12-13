@@ -24,6 +24,7 @@ export const Drawer = ({
     <aside
       ref={root}
       className="drawer"
+      data-tx-editor
       aria-label={label}
       tabIndex={-1}
       onKeyDown={(e) => {

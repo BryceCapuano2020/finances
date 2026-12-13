@@ -16,6 +16,7 @@ import { TransactionLink } from "../../components/TransactionLink.tsx";
 import { useData } from "../../data.tsx";
 import { longDay } from "../../lib/dates.ts";
 import { signed } from "../../lib/format.ts";
+import { brandTransactions, coreSnapshot } from "../../lib/merchant.ts";
 import { rowTone } from "../../lib/tone.ts";
 import { TxIcon, TxTitle } from "../transactions/TxTitle.tsx";
 
@@ -38,10 +39,10 @@ const dayLabel = (d: CalendarDay): string => {
 
 export const CalendarSection = ({ month, day }: { month: IsoMonth; day?: IsoDate | undefined }) => {
   const { snapshot, today } = useData();
-  const days = calendarMonth(snapshot, month, today);
+  const days = calendarMonth(coreSnapshot(snapshot), month, today);
   const picked = days.find((d) => d.date === day && d.inMonth)?.date;
   const initial: IsoDate = picked ?? days.find((d) => d.isToday)?.date ?? `${month}-01`;
-  const other = otherByDay(snapshot, month);
+  const other = otherByDay(coreSnapshot(snapshot), month);
   const [selected, setSelected] = useState<IsoDate>(initial);
   const [openDay, setOpenDay] = useState<IsoDate | null>(null);
   const groupOpen = openDay === selected;
@@ -80,8 +81,9 @@ export const CalendarSection = ({ month, day }: { month: IsoMonth; day?: IsoDate
     move(date, by);
   };
 
-  const rows = dayTransactions(snapshot, selected);
-  const moved = other.get(selected) ?? [];
+  const rows = brandTransactions(dayTransactions(coreSnapshot(snapshot), selected));
+  const movedCore = other.get(selected) ?? [];
+  const moved = brandTransactions(movedCore);
   const txRow = (t: (typeof rows)[number]) => {
     const c = t.categoryId ? categories.get(t.categoryId) : undefined;
     return (
@@ -91,7 +93,7 @@ export const CalendarSection = ({ month, day }: { month: IsoMonth; day?: IsoDate
             <TxIcon
               tx={t}
               size={20}
-              fallback={<CategoryIcon name={c?.name ?? t.merchant} group={c?.group ?? ""} />}
+              fallback={<CategoryIcon name={c?.name ?? ""} group={c?.group ?? ""} />}
             />
           </span>
           <TxTitle tx={t} className="grow" />
@@ -179,7 +181,7 @@ export const CalendarSection = ({ month, day }: { month: IsoMonth; day?: IsoDate
                 >
                   Transfers
                   <span className="num">{moved.length}</span>
-                  <span className="num">{formatDollars(movedCents(moved))}</span>
+                  <span className="num">{formatDollars(movedCents(movedCore))}</span>
                   {groupOpen ? (
                     <ChevronUp size={16} strokeWidth={1.75} aria-hidden="true" />
                   ) : (

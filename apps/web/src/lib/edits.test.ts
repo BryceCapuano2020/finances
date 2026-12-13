@@ -1,4 +1,4 @@
-import type { Category, Goal, Rule, Snapshot } from "@finances/core";
+import type { Category, Goal, Rule } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import {
   deleteGoal,
@@ -11,6 +11,7 @@ import {
   setPlanned,
   setRules,
 } from "./edits.ts";
+import type { Snapshot } from "./merchant.ts";
 
 const category = (id: string): Category => ({
   id,

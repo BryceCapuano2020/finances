@@ -31,7 +31,12 @@ export const Next = ({
           const category = tx.categoryId ? categories.get(tx.categoryId) : undefined;
           return (
             <li key={tx.id}>
-              <button type="button" className="rv-queue-row" onClick={() => onGo(index)}>
+              <button
+                type="button"
+                className="rv-queue-row"
+                data-tx-open
+                onClick={() => onGo(index)}
+              >
                 <Avatar item={item} category={category} />
                 <span className="rv-name">
                   <TxName tx={tx} />

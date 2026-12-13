@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { asMerchant } from "../../lib/merchant.ts";
 import type { ReviewTransaction } from "./contract.ts";
 import { inverse } from "./undo.ts";
 
@@ -7,7 +8,7 @@ const tx: ReviewTransaction = {
   accountId: "a",
   date: "2030-01-02",
   amountCents: -1000,
-  merchant: "Example",
+  merchant: asMerchant("Example"),
   rawDescription: "EXAMPLE",
   categoryId: "groceries",
   notes: "",
