@@ -20,7 +20,7 @@ const uncategorized = async (page: Page) =>
   (await card(page).locator(".rv-pick.on").count()) === 0;
 const refund = (page: Page) =>
   card(page)
-    .getByRole("button", { name: /Reduce spending/ })
+    .getByRole("button", { name: /Subtract/ })
     .count()
     .then((n) => n > 0);
 
@@ -66,7 +66,7 @@ test("Undo from the toast and z put an excluded refund back", async ({ page }) =
   await expect(done(page)).toHaveCount(0);
   await expect(title(page)).toHaveText(name);
   expect(await remaining(page)).toBe(before);
-  await expect(card(page).getByRole("button", { name: /Reduce spending/ })).toBeVisible();
+  await expect(card(page).getByRole("button", { name: /Subtract/ })).toBeVisible();
   await expect(card(page).locator(".chip", { hasText: "Refund" })).toBeVisible();
 });
 
@@ -217,3 +217,31 @@ for (const [w, h] of [
     ).toBeLessThanOrEqual(0);
   });
 }
+
+test("a long refund title stays on one line at 1440 and wraps at most once at 1024", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.reload();
+  await expect(title(page)).toContainText("Trailhead");
+  expect((await title(page).boundingBox())?.height ?? 99).toBeLessThan(30);
+  const tall = (await card(page).boundingBox())?.height ?? 0;
+  await page.setViewportSize({ width: 1024, height: 768 });
+  expect((await title(page).boundingBox())?.height ?? 99).toBeLessThan(55);
+  expect(tall).toBeLessThanOrEqual(200);
+});
+
+test("each insight dismiss sits on its row's text line", async ({ page }) => {
+  const gaps = await page.evaluate(() =>
+    [...document.querySelectorAll(".rv-insights li")].map((li) => {
+      const mid = (el: Element | null) => {
+        const b = el?.getBoundingClientRect();
+        return b ? b.top + b.height / 2 : 0;
+      };
+      return Math.abs(
+        mid(li.querySelector(".rv-dismiss")) - mid(li.querySelector(".rv-insight-label")),
+      );
+    }),
+  );
+  for (const g of gaps) expect(g).toBeLessThanOrEqual(2);
+});

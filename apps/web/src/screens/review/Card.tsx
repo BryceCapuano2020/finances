@@ -69,7 +69,7 @@ const ACTIONS: { key: string; label: string; type: Command["type"]; only?: Revie
   ];
 
 const labelFor = (label: string, kind: ReviewItem["kind"]): string =>
-  kind === "refund" && label === "Confirm" ? "Reduce spending" : label;
+  kind === "refund" && label === "Confirm" ? "Subtract" : label;
 
 export const Card = ({ item, tx, account, category, suggested, onCommand }: Props) => {
   const { title } = useRowTitle(tx);

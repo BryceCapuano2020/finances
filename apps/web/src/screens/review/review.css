@@ -79,7 +79,7 @@
 }
 .rv-who h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
   overflow-wrap: break-word;
 }
@@ -104,8 +104,8 @@
   font-weight: 700;
 }
 .rv-icon.big {
-  width: 64px;
-  height: 64px;
+  width: 56px;
+  height: 56px;
   font-size: 18px;
 }
 .rv-amount {
@@ -113,7 +113,7 @@
   font-weight: 700;
 }
 .rv-main .rv-amount {
-  font-size: 32px;
+  font-size: 28px;
   font-weight: 800;
 }
 .rv-amount.pos {
