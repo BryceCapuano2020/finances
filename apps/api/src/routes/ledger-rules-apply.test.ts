@@ -55,3 +55,24 @@ it("rejects a restore body that is not a list of states", async () => {
   const { send } = await setup();
   expect((await send("POST", "/rules/restore", { rows: [{ id: 5 }] })).status).toBe(400);
 });
+
+it("applies only the saved rule and keeps a manual category", async () => {
+  const { store, send, rows } = await setup();
+  const cafe = await store.createRule({
+    criteria: { merchant: { op: "eq", value: "Corner Cafe" } },
+    actions: { setCategoryId: "c2" },
+  });
+  await store.createRule({
+    criteria: { merchant: { op: "eq", value: "Other Shop" } },
+    actions: { setCategoryId: "c2" },
+  });
+  const applied = await send("POST", "/rules/apply", { today: "2030-06-01", ruleId: cafe.id });
+  expect(applied.body.after.map((t) => t.id)).toEqual(["t1"]);
+  expect((await rows()).find((t) => t.id === "t2")?.categoryId).toBeNull();
+  expect((await rows()).find((t) => t.id === "t3")?.categoryId).toBe("c1");
+});
+
+it("rejects an unknown rule id", async () => {
+  const { send } = await setup();
+  expect((await send("POST", "/rules/apply", { ruleId: "nope" })).status).toBe(404);
+});

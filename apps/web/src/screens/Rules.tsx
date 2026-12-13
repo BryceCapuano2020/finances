@@ -41,13 +41,16 @@ export const Rules = () => {
   };
   const close = () => {
     if (editing) drafts.current.delete(editing);
-    returnFocus.current = rule?.id ?? null;
+    returnFocus.current = rule?.id ?? NEW;
     choose(null);
   };
 
   useEffect(() => {
     if (open || !returnFocus.current) return;
-    document.querySelector<HTMLElement>(`[data-rule="${returnFocus.current}"] .rule-open`)?.focus();
+    const row = document.querySelector<HTMLElement>(
+      `[data-rule="${returnFocus.current}"] .rule-open`,
+    );
+    (row ?? document.querySelector<HTMLElement>("[data-new-rule]"))?.focus();
     returnFocus.current = null;
   }, [open]);
 
@@ -58,7 +61,7 @@ export const Rules = () => {
   return (
     <>
       <PageHead title="Rules">
-        <Button variant="primary" onClick={() => choose(NEW)}>
+        <Button variant="primary" data-new-rule onClick={() => choose(NEW)}>
           <Plus size={16} strokeWidth={1.75} />
           New rule
         </Button>
@@ -75,7 +78,10 @@ export const Rules = () => {
           tags={snapshot.tags ?? []}
           onOpen={choose}
           onMove={actions.move}
-          onCleanUp={actions.cleanUp}
+          onCleanUp={(unused) => {
+            choose(null);
+            actions.cleanUp(unused);
+          }}
           editor={
             open && editing ? (
               <RuleEditor

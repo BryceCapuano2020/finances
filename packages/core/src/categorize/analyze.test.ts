@@ -126,4 +126,20 @@ describe("analyzeRules", () => {
     ]);
     expect(second?.matchIds).toHaveLength(2);
   });
+
+  it("counts a tag the row already has as supplied", () => {
+    const [first, second] = only(
+      [
+        byMerchant("r1", "Corner Cafe"),
+        rule({
+          id: "r2",
+          criteria: { merchant: { op: "eq", value: "Corner Cafe" } },
+          actions: { setCategoryId: "c", addTags: ["work"] },
+        }),
+      ],
+      [tx({ id: "t1", merchant: "Corner Cafe", tagIds: ["work"] })],
+    );
+    expect(first?.matchIds).toEqual(["t1"]);
+    expect(second).toMatchObject({ matchIds: ["t1"], blockedBy: null });
+  });
 });

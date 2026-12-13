@@ -220,7 +220,15 @@ export const DataProvider = ({
         ...d,
         snapshot: {
           ...d.snapshot,
-          transactions: d.snapshot.transactions.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+          transactions: d.snapshot.transactions.map((t) =>
+            t.id === id
+              ? {
+                  ...t,
+                  ...patch,
+                  ...(patch.categoryId === undefined ? {} : { categoryFromUser: true }),
+                }
+              : t,
+          ),
         },
       }));
     },

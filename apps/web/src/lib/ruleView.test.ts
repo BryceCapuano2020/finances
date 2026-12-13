@@ -120,13 +120,13 @@ describe("numberRules", () => {
     expect(unused.map((r) => r.id)).toEqual(["a", "c"]);
   });
 
-  it("numbers the main list first and the unused rules after it without gaps", () => {
-    const numbers = numberRules(groupRules(rules, stats));
+  it("numbers every rule by its place in the evaluation order", () => {
+    const numbers = numberRules(rules);
     expect([...numbers.entries()]).toEqual([
-      ["b", 1],
-      ["d", 2],
-      ["a", 3],
-      ["c", 4],
+      ["a", 1],
+      ["b", 2],
+      ["c", 3],
+      ["d", 4],
     ]);
   });
 });

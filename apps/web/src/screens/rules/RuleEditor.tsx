@@ -10,7 +10,7 @@ import {
 import { X } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../components/Button.tsx";
-import { MoneyField } from "../../components/MoneyField.tsx";
+import { MoneyInput } from "../../components/MoneyField.tsx";
 import { Select, type SelectOption } from "../../components/Select.tsx";
 import { TransactionLink } from "../../components/TransactionLink.tsx";
 import { shortDate } from "../../lib/dates.ts";
@@ -23,7 +23,7 @@ import {
   type RuleDraft,
   ruleFromDraft,
 } from "../../lib/ruleDraft.ts";
-import { TxName } from "../transactions/TxTitle.tsx";
+import { TxName, useRowTitle } from "../transactions/TxTitle.tsx";
 import { RuleTags } from "./RuleTags.tsx";
 
 const PREVIEW_LIMIT = 6;
@@ -94,6 +94,15 @@ const Line = ({
     ) : null}
   </div>
 );
+
+const PreviewSource = ({ tx, account }: { tx: Transaction; account: string }) => {
+  const { venmo } = useRowTitle(tx);
+  return (
+    <small className="muted">
+      {[venmo ? "Venmo" : null, shortDate(tx.date), account].filter(Boolean).join(", ")}
+    </small>
+  );
+};
 
 const Pick = ({
   label,
@@ -273,13 +282,13 @@ export const RuleEditor = ({
                 options={AMOUNT_OPS}
                 onChange={(amountOp) => set({ amountOp: amountOp as AmountOp })}
               />
-              <MoneyField
-                label={draft.amountOp === "between" ? "From" : "Value"}
+              <MoneyInput
+                aria-label={draft.amountOp === "between" ? "From" : "Value"}
                 value={draft.from}
                 onChange={(from) => set({ from })}
               />
               {draft.amountOp === "between" ? (
-                <MoneyField label="To" value={draft.to} onChange={(to) => set({ to })} />
+                <MoneyInput aria-label="To" value={draft.to} onChange={(to) => set({ to })} />
               ) : null}
             </Line>
           ) : null}
@@ -365,9 +374,7 @@ export const RuleEditor = ({
           <div className="rule-preview-row" key={t.id}>
             <TransactionLink id={t.id}>
               <TxName tx={t} />
-              <small className="muted">
-                {shortDate(t.date)}, {accountName(t.accountId)}
-              </small>
+              <PreviewSource tx={t} account={accountName(t.accountId)} />
             </TransactionLink>
             <span className={`num${t.amountCents > 0 ? " pos" : ""}`}>
               {signed(t.amountCents, formatCents)}

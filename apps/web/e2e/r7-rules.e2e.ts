@@ -109,11 +109,14 @@ test("dragging a rule down lands it on the drop line", async ({ page }) => {
   expect(after).toHaveLength(before.length);
 });
 
-test("order numbers run 1 to n across Unused", async ({ page }) => {
+test("order numbers are the evaluation order, also inside Unused", async ({ page }) => {
   await openDemo(page, "/settings/rules");
   await page.locator(".rules-unused summary").click();
-  const numbers = await page.locator(".rule-number").allTextContents();
-  expect(numbers.map(Number)).toEqual(numbers.map((_, i) => i + 1));
+  const all = await rows(page).evaluateAll((els) =>
+    els.map((e) => [e.getAttribute("data-rule"), e.querySelector(".rule-number")?.textContent]),
+  );
+  const order = demoSnapshot().rules.map((r, i) => [r.id, String(i + 1)]);
+  expect([...all].sort()).toEqual([...order].sort());
 });
 
 test("a rule saved with no matches shows in the opened Unused group", async ({ page }) => {
@@ -203,7 +206,7 @@ const saveHardwareRule = async (page: Page) => {
   await pick(editor, "Add action", "Category");
   await pick(editor, "Category", "Shopping");
   await editor.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Rule saved, 2 updated")).toBeVisible();
+  await expect(page.getByText("Rule saved, 1 updated")).toBeVisible();
 };
 const hardwareLine = (page: Page) =>
   page

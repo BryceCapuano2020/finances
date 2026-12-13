@@ -1,12 +1,9 @@
-import type { Rule } from "@finances/core";
-import { deleteJson, postJson } from "../../api.ts";
 import { ErrorText } from "../../components/ErrorText.tsx";
-import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
 import { useAction } from "../../hooks/useAction.ts";
-import { deleteRule, saveRule } from "../../lib/edits.ts";
 import type { Transaction } from "../../lib/merchant.ts";
 import { ruleExists, ruleFromTransaction, ruleMatches } from "../../lib/rules.ts";
+import { useRuleActions } from "../rules/useRuleActions.ts";
 import { TxName } from "./TxTitle.tsx";
 
 export const RuleOffer = ({
@@ -18,8 +15,8 @@ export const RuleOffer = ({
   categoryId: string;
   categoryName: string;
 }) => {
-  const { snapshot, demo, editSnapshot } = useData();
-  const toast = useToast();
+  const { snapshot } = useData();
+  const actions = useRuleActions();
   const [error, run] = useAction({ exclusive: true });
   const body = ruleFromTransaction(tx, categoryId);
   const preview = { id: "preview", ...body };
@@ -27,32 +24,17 @@ export const RuleOffer = ({
   const exists = ruleExists(snapshot.rules, tx, categoryId);
   if (exists) return null;
 
-  const create = () =>
-    run(async () => {
-      const rule: Rule = demo
-        ? { id: `local-${Date.now()}`, ...body }
-        : await postJson<Rule>("/api/rules", body);
-      await editSnapshot(
-        (s) => saveRule(s, rule),
-        async () => {},
-      );
-      toast.show("Rule saved", {
-        label: "Undo",
-        run: () =>
-          editSnapshot(
-            (s) => deleteRule(s, rule.id),
-            () => (demo ? Promise.resolve() : deleteJson(`/api/rules/${rule.id}`)),
-          ),
-      });
-    });
-
   return (
     <div className="rule-offer">
-      <button type="button" className="btn ghost" onClick={create}>
+      <button
+        type="button"
+        className="btn ghost"
+        onClick={() => run(async () => actions.create(body, () => {}))}
+      >
         Always categorize <TxName tx={tx} /> as {categoryName}
       </button>
       <span className="muted small num">Matches {matches}</span>
-      <ErrorText message={error} />
+      <ErrorText message={error ?? actions.error} />
     </div>
   );
 };

@@ -24,7 +24,7 @@ export const useRuleActions = () => {
   const sendOrder = (ids: string[]) =>
     demo ? Promise.resolve() : putJson("/api/rules/order", { ids });
 
-  const move = (id: string, to: number, label: number) => {
+  const move = (id: string, to: number) => {
     const from = latest.current.findIndex((r) => r.id === id);
     if (from < 0 || from === to) return;
     const apply = (index: number) => {
@@ -37,7 +37,7 @@ export const useRuleActions = () => {
       );
     };
     apply(to);
-    toast.show(`Moved to ${label}`, { label: "Undo", run: () => apply(from) });
+    toast.show(`Moved to ${to + 1}`, { label: "Undo", run: () => apply(from) });
   };
 
   const restore = (removed: Rule[], order: string[]) =>
@@ -82,15 +82,18 @@ export const useRuleActions = () => {
       () => postJson("/api/rules/restore", { rows: before }),
     );
 
-  const applyToExisting = async (rules: Rule[]) => {
-    if (demo) return ruleChanges({ ...latestSnapshot.current, rules }, rules);
-    return postJson<{ before: TxState[]; after: TxState[] }>("/api/rules/apply", { today });
+  const applyToExisting = async (rules: Rule[], rule: Rule) => {
+    if (demo) return ruleChanges(latestSnapshot.current, rules, rule);
+    return postJson<{ before: TxState[]; after: TxState[] }>("/api/rules/apply", {
+      today,
+      ruleId: rule.id,
+    });
   };
 
-  const saved = async (rules: Rule[], undoRule: () => Promise<unknown>) => {
-    const { before, after } = await applyToExisting(rules);
+  const saved = async (rules: Rule[], rule: Rule, undoRule: () => Promise<unknown>) => {
+    const { before, after } = await applyToExisting(rules, rule);
     if (!after.length) {
-      toast.show("Rule saved");
+      toast.show("Rule saved", { label: "Undo", run: () => run(undoRule) });
       return;
     }
     await editSnapshot(
@@ -118,7 +121,7 @@ export const useRuleActions = () => {
         () => sendOrder(order),
       );
       onMade(made.id);
-      await saved([made, ...latest.current], () =>
+      await saved([made, ...latest.current], made, () =>
         editSnapshot(
           (s) =>
             setRules(
@@ -137,8 +140,10 @@ export const useRuleActions = () => {
         (s) => saveRule(s, { id, ...body }),
         () => patchJson(`/api/rules/${id}`, body),
       );
+      const updated = { id, ...body };
       await saved(
-        latest.current.map((r) => (r.id === id ? { id, ...body } : r)),
+        latest.current.map((r) => (r.id === id ? updated : r)),
+        updated,
         () =>
           old
             ? editSnapshot(

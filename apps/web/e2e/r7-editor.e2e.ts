@@ -136,7 +136,7 @@ test.describe("editor content", () => {
     const offer = drawer(page).getByRole("button", { name: /^Always categorize/ });
     await expect(offer).toHaveText("Always categorize Riley Chen as Groceries");
     await offer.click();
-    await expect(page.getByText("Rule saved", { exact: true })).toBeVisible();
+    await expect(page.getByText(/^Rule saved/)).toBeVisible();
     await page.evaluate(() => {
       window.location.hash = "/settings/rules";
     });

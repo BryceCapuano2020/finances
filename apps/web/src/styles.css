@@ -1203,6 +1203,10 @@ button.chip[aria-pressed="true"] {
   min-height: 36px;
   color: var(--text);
 }
+.rule-field-body > input,
+.rule-field-body .menu-trigger {
+  border: 1px solid var(--line);
+}
 .rule-issue {
   grid-column: 2 / 3;
   font-size: 12px;
