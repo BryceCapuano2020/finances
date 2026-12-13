@@ -1,0 +1,123 @@
+import type { CompareTo, PeriodKind } from "@finances/core";
+import { SlidersHorizontal } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { compareOptions } from "../../lib/compare.ts";
+import type { SpendingChart } from "../../lib/hero.ts";
+
+const CHARTS: { value: SpendingChart; label: string }[] = [
+  { value: "flexible", label: "Flexible only" },
+  { value: "difference", label: "Difference only" },
+  { value: "band", label: "All spending, bills as a band" },
+];
+
+const Group = ({
+  legend,
+  name,
+  value,
+  options,
+  onChange,
+}: {
+  legend: string;
+  name: string;
+  value: string;
+  options: { value: string; label: string; disabled?: boolean }[];
+  onChange: (value: string) => void;
+}) => (
+  <fieldset className="customize-group">
+    <legend>{legend}</legend>
+    {options.map((o) => (
+      <label key={o.value} className="customize-option">
+        <input
+          type="radio"
+          name={name}
+          value={o.value}
+          checked={o.value === value}
+          disabled={o.disabled}
+          onChange={() => onChange(o.value)}
+        />
+        {o.label}
+      </label>
+    ))}
+  </fieldset>
+);
+
+export const Customize = ({
+  kind,
+  chart,
+  to,
+  available,
+  onChart,
+  onTo,
+}: {
+  kind: PeriodKind;
+  chart: SpendingChart;
+  to: CompareTo;
+  available: Record<CompareTo, boolean>;
+  onChart: (chart: SpendingChart) => void;
+  onTo: (to: CompareTo) => void;
+}) => {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+
+  const close = () => {
+    setOpen(false);
+    button.current?.focus();
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    root.current?.querySelector<HTMLInputElement>("input:checked")?.focus();
+    const away = (e: PointerEvent) => {
+      if (root.current?.contains(e.target as Node)) return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      setOpen(false);
+      button.current?.focus();
+    };
+    document.addEventListener("click", away);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("click", away);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="customize" ref={root}>
+      <button
+        ref={button}
+        type="button"
+        className="customize-button"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        onClick={() => (open ? close() : setOpen(true))}
+      >
+        <SlidersHorizontal size={16} aria-hidden="true" />
+        Customize
+      </button>
+      {open ? (
+        <div className="customize-popover" role="dialog" aria-label="Customize chart">
+          <Group
+            legend="Chart"
+            name="chart"
+            value={chart}
+            options={CHARTS}
+            onChange={(v) => onChart(v as SpendingChart)}
+          />
+          <Group
+            legend="Compare to"
+            name="compare"
+            value={to}
+            options={compareOptions(kind).map((o) => ({ ...o, disabled: !available[o.value] }))}
+            onChange={(v) => onTo(v as CompareTo)}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+};

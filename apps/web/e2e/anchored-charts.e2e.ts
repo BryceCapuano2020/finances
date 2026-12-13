@@ -25,7 +25,7 @@ for (const width of [1440, 375]) {
       await expect(hero(page).locator(".spend-spent")).toContainText(/^Spent \$/);
       const ends = hero(page).locator(".spend-end");
       await expect(ends.filter({ hasText: "Projected" })).toContainText("$");
-      await expect(ends.filter({ hasText: "Usual" })).toContainText("$");
+      await expect(ends.filter({ hasText: "Avg month" })).toContainText("$");
     });
 
     test("end labels never overlap", async ({ page }) => {

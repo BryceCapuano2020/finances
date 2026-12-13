@@ -9,6 +9,7 @@ import {
   parseTagIds,
   parseTagName,
   parseTransferPair,
+  parseViewSettings,
 } from "./ledger-input-daily.ts";
 import { badRequest, found, notFound, removed } from "./ledger-respond.ts";
 
@@ -112,6 +113,12 @@ export const ledgerDailyRoutes = (store: () => OverridableLedger) => {
     const exists = await Promise.all(categoryIds.map((id) => store().categoryExists(id)));
     if (!exists.every(Boolean)) return badRequest("every category id must exist");
     return c.json(await store().saveBudgetSettings(settings));
+  });
+
+  app.put("/view-settings", async (c) => {
+    const settings = parseViewSettings(await readBody(c));
+    if (!settings) return badRequest("body needs spendingChart and compareTo");
+    return c.json(await store().saveViewSettings(settings));
   });
 
   app.post("/budget/:month/copy-previous", async (c) => {

@@ -135,6 +135,38 @@ export const billsLeftCents = (snapshot: Snapshot, month: IsoMonth, today: IsoDa
     .flat()
     .reduce((total, bill) => total + bill.amountCents, 0);
 
+export const upcomingBillCents = (
+  snapshot: Snapshot,
+  month: IsoMonth,
+  today: IsoDate,
+): Map<IsoDate, number> =>
+  new Map(
+    [...upcomingBills(snapshot, month, today)].map(([date, list]) => [
+      date,
+      list.reduce((total, bill) => total + bill.amountCents, 0),
+    ]),
+  );
+
+export const billsPaid = (
+  snapshot: Snapshot,
+  month: IsoMonth,
+  today: IsoDate,
+): { paidCents: number; totalCents: number } => {
+  const paidCents = [...paidBills(snapshot, month)]
+    .filter(([date]) => date <= today)
+    .flatMap(([, list]) => list)
+    .reduce((total, bill) => total + bill.amountCents, 0);
+  return { paidCents, totalCents: paidCents + billsLeftCents(snapshot, month, today) };
+};
+
+export const withoutBills = (snapshot: Snapshot): Snapshot => {
+  const bills = fixedIds(snapshot);
+  return {
+    ...snapshot,
+    transactions: snapshot.transactions.filter((t) => !bills.has(t.categoryId ?? "")),
+  };
+};
+
 export const otherByDay = (snapshot: Snapshot, month: IsoMonth): Map<IsoDate, Transaction[]> => {
   const counted = new Set(countedSpending(snapshot, month, true).map((t) => t.id));
   return byDay(

@@ -283,7 +283,7 @@ const insights: Insight[] = [
     link: "/plan",
     figures: [
       { label: "Budget", cents: 150_000 },
-      { label: "Usual", cents: 200_000 },
+      { label: "Avg month", cents: 200_000 },
     ],
     subjectIds: ["rent"],
   },

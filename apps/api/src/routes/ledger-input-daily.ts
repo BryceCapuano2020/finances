@@ -1,5 +1,5 @@
 import type { SavedFilter, SinkingFund, TransactionQuery } from "@finances/core";
-import type { BudgetSettingsInput } from "../db/ledger-rows.ts";
+import type { BudgetSettingsInput, ViewSettings } from "../db/ledger-rows.ts";
 import {
   type Fields,
   isBoolean,
@@ -43,6 +43,14 @@ const settingsFields: Fields<BudgetSettingsInput> = {
     shaped<SinkingFund>({ categoryId: isString, targetCents: isCents, dueDate: isDate }),
   ),
 };
+
+const viewFields: Fields<ViewSettings> = {
+  spendingChart: oneOf("flexible", "difference", "band"),
+  compareTo: oneOf("usual", "previous", "lastYear"),
+};
+
+export const parseViewSettings = (body: unknown) =>
+  parseFields(body, viewFields, ["spendingChart", "compareTo"]) as ViewSettings | null;
 
 export const parseTransferPair = (body: unknown) => {
   const pair = parseFields<{ outId: string; inId: string }>(body, { outId: isName, inId: isName }, [

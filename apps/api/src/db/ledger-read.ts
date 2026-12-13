@@ -37,6 +37,8 @@ import {
   toTag,
   toTransaction,
   toTransferPair,
+  toViewSettings,
+  type ViewSettingsRow,
 } from "./ledger-rows.ts";
 import { type ListQuery, transactionFilter, transactionSelect } from "./ledger-transactions.ts";
 
@@ -72,6 +74,11 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
 
   const readBudgetSettings = async () =>
     toBudgetSettings(await db.prepare("SELECT * FROM budget_settings").first<BudgetSettingsRow>());
+
+  const readViewSettings = async () => {
+    const row = await db.prepare("SELECT * FROM view_settings").first<ViewSettingsRow>();
+    return row ? { viewSettings: toViewSettings(row) } : {};
+  };
 
   const recurringDecisions = () =>
     all(
@@ -162,6 +169,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         paybackLinks,
         tagRows,
         storedSettings,
+        view,
       ] = await Promise.all([
         accounts(),
         all(toCategory, "SELECT * FROM categories ORDER BY id"),
@@ -183,6 +191,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         ),
         tags(),
         readBudgetSettings(),
+        readViewSettings(),
       ]);
       const { bufferTargetCents, ...stored } = storedSettings;
       return {
@@ -199,6 +208,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         paybackLinks,
         tags: tagRows,
         budgetSettings: stored,
+        ...view,
         ...(bufferTargetCents === undefined ? {} : { bufferTargetCents }),
       };
     },

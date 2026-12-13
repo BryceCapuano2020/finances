@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { heroChip, tintFor } from "./hero.ts";
+import { gapChart, gapSeries, heroChip, spendingView, tintFor } from "./hero.ts";
 
 describe("heroChip", () => {
   it("points down in green when under usual and up in red when over", () => {
@@ -66,5 +66,111 @@ describe("demo deposit refund", () => {
     for (let i = 1; i < current.length; i += 1) {
       expect(current[i] ?? 0).toBeGreaterThanOrEqual(current[i - 1] ?? 0);
     }
+  });
+});
+
+describe("spendingView", () => {
+  const snapshot = demoSnapshot();
+  const today = snapshot.asOf;
+  const month = periodOf("month", today);
+  const view = (chart: "flexible" | "difference" | "band") =>
+    spendingView(snapshot, month, today, "usual", undefined, chart);
+
+  it("leaves bills out of both lines when flexible only", () => {
+    const flexible = view("flexible");
+    const band = view("band");
+    expect(flexible.bills).toBeNull();
+    expect(flexible.cmp.spentCents).toBeLessThan(band.cmp.spentCents);
+    expect(flexible.cmp.referenceTotalCents).toBeLessThan(band.cmp.referenceTotalCents);
+  });
+
+  it("splits the total into flexible spending and a bill band", () => {
+    const flexible = view("flexible");
+    const band = view("band");
+    const bills = band.bills ?? [];
+    expect(bills.length).toBeGreaterThanOrEqual(band.cmp.current.length);
+    const today = band.cmp.current.length - 1;
+    expect(bills[today]).toBeGreaterThan(0);
+    expect((bills[today] ?? 0) + flexible.cmp.spentCents).toBe(band.cmp.spentCents);
+    expect(band.flexibleCents).toBe(flexible.cmp.spentCents);
+    expect(bills.every((c, i) => c >= (bills[i - 1] ?? 0))).toBe(true);
+  });
+});
+
+describe("gapSeries", () => {
+  it("is this period minus the comparison, with a flat projection", () => {
+    const { line, projection } = gapSeries([0, 100, 250], [0, 150, 200, 400, 500], true);
+    expect(line).toEqual([0, -50, 50]);
+    expect(projection).toEqual([50, 50, 50]);
+  });
+
+  it("has no projection when it is not shown", () => {
+    expect(gapSeries([0, 100], [0, 80, 90], false).projection).toBeNull();
+  });
+});
+
+describe("gapChart", () => {
+  it("centres zero and mirrors the ticks", () => {
+    const chart = gapChart([0, 5000, -3000], [-3000, -3000], 5);
+    expect(chart.line.map((p) => p.y)).toEqual([0.5, expect.any(Number), expect.any(Number)]);
+    expect(chart.line[1]?.y).toBeLessThan(0.5);
+    expect(chart.line[2]?.y).toBeGreaterThan(0.5);
+    expect(chart.end).toEqual(chart.line[2]);
+    expect(chart.projection?.[0]?.x).toBe(0.5);
+    const cents = chart.ticks.map((t) => t.cents);
+    expect(cents).toContain(0);
+    expect(
+      cents
+        .filter((c) => c > 0)
+        .map((c) => -c)
+        .sort((a, b) => a - b),
+    ).toEqual(cents.filter((c) => c < 0).sort((a, b) => a - b));
+  });
+});
+
+describe("gapChart range", () => {
+  it("covers the projection and rounds up to a symmetric nice range", () => {
+    const chart = gapChart([0, 24600], [24600, 24600], 5);
+    expect(chart.ticks.map((t) => t.cents)).toEqual([-40000, -20000, 0, 20000, 40000]);
+    expect(chart.projection?.every((p) => p.y > 0 && p.y < 0.5)).toBe(true);
+  });
+});
+
+describe("spendingView band", () => {
+  it("steps the bills band through the rest of the month", () => {
+    const snapshot = demoSnapshot();
+    const band = spendingView(
+      snapshot,
+      periodOf("month", snapshot.asOf),
+      snapshot.asOf,
+      "usual",
+      undefined,
+      "band",
+    );
+    expect(band.bills).toHaveLength(band.cmp.reference.length);
+    expect(band.bills?.at(-1)).toBeGreaterThan(band.bills?.[band.cmp.current.length - 1] ?? 0);
+  });
+});
+
+describe("spendingView band never decreases", () => {
+  it("holds the band level when a bill category is refunded", () => {
+    const snapshot = demoSnapshot();
+    const rent = snapshot.transactions.find((t) => t.categoryId === "rent" && t.amountCents < 0);
+    const refund = {
+      ...(rent as NonNullable<typeof rent>),
+      id: "refund",
+      amountCents: 150000,
+      date: snapshot.asOf,
+    };
+    const band = spendingView(
+      { ...snapshot, transactions: [...snapshot.transactions, refund] },
+      periodOf("month", snapshot.asOf),
+      snapshot.asOf,
+      "usual",
+      undefined,
+      "band",
+    );
+    const bills = band.bills ?? [];
+    expect(bills.every((c, i) => c >= (bills[i - 1] ?? 0))).toBe(true);
   });
 });
