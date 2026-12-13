@@ -1,19 +1,18 @@
 import { useData } from "../data.tsx";
-import { syncPill } from "../lib/syncPill.ts";
-import { latestSyncAt, latestSyncFailed } from "../lib/syncStatus.ts";
+import { pillView } from "../lib/syncPill.ts";
 
 export const SyncPill = () => {
-  const { syncs, nowMs } = useData();
-  const { label, stale } = syncPill(latestSyncAt(syncs), nowMs);
-  const failed = latestSyncFailed(syncs);
+  const { syncs, plaidItems, nowMs } = useData();
+  const { text, aria, alert } = pillView(syncs, plaidItems, nowMs);
   return (
     <a
-      className={`sync-pill ${stale || failed ? "stale" : ""}`}
+      className={`sync-pill ${alert ? "stale" : ""}`}
       href="#/settings/connections"
-      aria-label={failed ? `Last sync failed ${label} ago` : `Last sync ${label}`}
+      aria-label={aria}
+      title={aria}
     >
       <span className="sync-dot" aria-hidden="true" />
-      {failed ? "failed" : label}
+      {text}
     </a>
   );
 };
