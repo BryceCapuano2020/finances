@@ -321,5 +321,5 @@ export const otherByDay = (snapshot: Snapshot, month: IsoMonth): Map<IsoDate, Tr
   );
 };
 
-export const movedCents = (rows: Transaction[]): number =>
-  rows.filter((t) => t.amountCents < 0).reduce((sum, t) => sum - t.amountCents, 0);
+export const netCents = (rows: Transaction[]): number =>
+  rows.reduce((sum, t) => sum + t.amountCents, 0);

@@ -53,7 +53,9 @@ for (const width of [1440, 375]) {
       await day(page, "Mon, Dec 2").click();
       await expect(page).toHaveURL(/p=week:2030-12-02/);
       await expect(heading(page)).toHaveText("Dec 2 to Dec 8, 2030");
-      await strip(page).getByRole("button", { name: "Nov", exact: true }).click();
+      await strip(page)
+        .getByRole("button", { name: "Nov", exact: true })
+        .click({ position: { x: 8, y: 6 } });
       await expect(page).toHaveURL(/p=month:2030-11-01/);
       await expect(heading(page)).toHaveText("November 2030");
       await page.goBack();
@@ -62,7 +64,9 @@ for (const width of [1440, 375]) {
 
     test("the period follows you to another room", async ({ page }) => {
       await openDemo(page, "/spending");
-      await strip(page).getByRole("button", { name: "Nov", exact: true }).click();
+      await strip(page)
+        .getByRole("button", { name: "Nov", exact: true })
+        .click({ position: { x: 8, y: 6 } });
       const nav = page.getByRole("navigation", { name: width > 640 ? "Main" : "Tabs" });
       await nav.getByRole("link", { name: /^Plan/ }).click();
       await expect(page).toHaveURL(/#\/plan\?p=month:2030-11-01/);
@@ -94,7 +98,9 @@ for (const width of [1440, 375]) {
 
     test("the strip picks the budget month in Plan", async ({ page }) => {
       await openDemo(page, "/plan");
-      await strip(page).getByRole("button", { name: "Nov", exact: true }).click();
+      await strip(page)
+        .getByRole("button", { name: "Nov", exact: true })
+        .click({ position: { x: 8, y: 6 } });
       await expect(page.getByRole("heading", { name: "November 2030" })).toBeVisible();
       await day(page, "Mon, Dec 2").click();
       await expect(page.getByRole("heading", { name: "December 2030" })).toBeVisible();

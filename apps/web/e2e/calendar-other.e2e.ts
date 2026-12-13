@@ -25,11 +25,11 @@ test.describe("calendar shows every transaction", () => {
     await page.locator('.cal-day[data-date="2030-12-07"]').click();
     await page.getByRole("button", { name: /Transfers/ }).click();
     const out = page
-      .locator(".day-list li a")
+      .locator(".day-list li .tx-link")
       .filter({ hasText: "Transfer to Savings" })
       .locator(".num");
     const inn = page
-      .locator(".day-list li a")
+      .locator(".day-list li .tx-link")
       .filter({ hasText: "Transfer from Checking" })
       .locator(".num");
     await expect(out).toHaveText("-$1,000.00");
@@ -103,7 +103,7 @@ test.describe("spending list fixes", () => {
     await openDemo(page, "/spending");
     await page.locator('.cal-day[data-date="2030-12-07"]').click();
     const group = page.getByRole("button", { name: /Transfers/ });
-    await expect(group.locator(".num")).toHaveText(["2", "$1,000"]);
+    await expect(group.locator(".num")).toHaveText(["2", "$0"]);
   });
 
   test("a refunded category inside Other has no bar and shows a credit", async ({ page }) => {

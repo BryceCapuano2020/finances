@@ -3368,6 +3368,11 @@ main:focus {
   justify-content: flex-start;
   gap: var(--s4);
   min-height: 44px;
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
   color: inherit;
   text-decoration: none;
 }
@@ -3518,25 +3523,6 @@ main:focus {
 .heat-cell:not(:is(.shade-1, .shade-2, .shade-3, .shade-4)) {
   fill: var(--surface-2);
 }
-.heat-cell.muted {
-  fill: none;
-  stroke: var(--line);
-  stroke-width: 1;
-  cursor: default;
-}
-.heat-week {
-  fill: var(--surface-2);
-  cursor: pointer;
-}
-.heat-week:hover {
-  fill: var(--accent);
-}
-.heat-outline {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 1.5;
-  pointer-events: none;
-}
 .heat-cell.future {
   fill: none;
   stroke: var(--line);
@@ -3623,12 +3609,30 @@ main:focus {
 @media (max-width: 640px) {
   .strip-inner {
     min-width: 0;
-    width: calc(100% * var(--cols) / 18);
+    width: calc(100% * var(--cols) / 19);
+  }
+  .strip-head {
+    gap: var(--s1) var(--s3);
+  }
+  .strip-legend > span:not(.swatch) {
+    display: none;
+  }
+  .strip-controls {
+    flex: 1 0 100%;
+    justify-content: space-between;
+  }
+  .strip-controls .segmented button:not(#hit) {
+    padding: 0 var(--s2);
   }
   .strip-months {
-    height: 44px;
+    height: 14px;
+  }
+  .strip-months .strip-month:not(#hit) {
+    align-items: flex-start;
+    justify-content: flex-start;
   }
   .strip-inner svg {
+    position: relative;
     width: 100%;
   }
   .breakdown li,

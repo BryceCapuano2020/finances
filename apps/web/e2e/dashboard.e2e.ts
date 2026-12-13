@@ -163,10 +163,10 @@ for (const width of [1440, 375]) {
     await page.setViewportSize({ width, height: 900 });
     await openDemo(page, "/spending");
     await page.locator(".cal-day:has(.cal-amt:not(.muted))").first().click();
-    const row = page.locator('section[aria-label="Selected day"] li a').first();
+    const row = page.locator('section[aria-label="Selected day"] li .tx-link').first();
     const merchant = (await row.innerText()).split("\n")[0]?.trim() ?? "";
     await row.click();
-    await expect(page).toHaveURL(/#\/spending\/transactions\?tx=/);
+    await expect(page).not.toHaveURL(/transactions/);
     await expect(page.locator(".drawer h2")).toHaveText(merchant);
   });
 }
