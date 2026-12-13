@@ -11,7 +11,8 @@ import {
 
 interface ToastAction {
   label: string;
-  run: () => void;
+  run: () => unknown;
+  focus?: string;
 }
 
 interface ToastState {
@@ -29,6 +30,14 @@ const TOAST_MS = 10_000;
 const Context = createContext<ToastApi>({ show: () => {} });
 
 export const useToast = (): ToastApi => useContext(Context);
+
+const focusTarget = (selector: string | undefined) => {
+  if (!selector) return;
+  requestAnimationFrame(() => {
+    const target = document.querySelector<HTMLElement>(selector);
+    (target ?? document.querySelector<HTMLElement>("main h1"))?.focus({ preventScroll: true });
+  });
+};
 
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
@@ -77,8 +86,13 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   }, [toastId, held, dismiss]);
 
   const undo = (current: ToastState) => {
-    current.action?.run();
+    const action = current.action;
     dismiss(current.id);
+    if (!action) return;
+    Promise.resolve(action.run()).then(
+      () => focusTarget(action.focus),
+      () => focusTarget(action.focus),
+    );
   };
 
   useEffect(() => {

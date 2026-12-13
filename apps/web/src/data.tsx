@@ -14,6 +14,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { ApiError, getJson, patchJson, postJson } from "./api.ts";
@@ -68,7 +69,28 @@ export const useData = (): Data => {
   return value;
 };
 
+const DEMO_EDITS_KEY = "finances-demo-edits";
+
+const readDemoEdits = (): Loaded | null => {
+  try {
+    const raw = sessionStorage.getItem(DEMO_EDITS_KEY);
+    return raw ? (JSON.parse(raw) as Loaded) : null;
+  } catch {
+    return null;
+  }
+};
+
+const writeDemoEdits = (data: Loaded) => {
+  try {
+    sessionStorage.setItem(DEMO_EDITS_KEY, JSON.stringify(data));
+  } catch {
+    sessionStorage.removeItem(DEMO_EDITS_KEY);
+  }
+};
+
 const loadDemo = async (backfill: boolean): Promise<Loaded> => {
+  const saved = readDemoEdits();
+  if (saved) return { ...saved, backfill };
   const f = await import("./fixtures.ts");
   return {
     snapshot: brandSnapshot(f.demoSnapshot()),
@@ -151,12 +173,14 @@ export const DataProvider = ({
 }) => {
   const [state, setState] = useState<State>({ status: "loading" });
   const [refreshing, setRefreshing] = useState(false);
+  const pristine = useRef<Loaded | null>(null);
 
   const reload = useCallback(() => {
     setState({ status: "loading" });
     load().then(
       (data) => {
         sessionStorage.removeItem(RELOAD_KEY);
+        pristine.current = data;
         setState({ status: "ready", data });
       },
       (e: unknown) => {
@@ -174,6 +198,10 @@ export const DataProvider = ({
   }, []);
 
   const demo = state.status === "ready" && state.data.demo;
+  const demoData = demo ? state.data : null;
+  useEffect(() => {
+    if (demoData && demoData !== pristine.current) writeDemoEdits(demoData);
+  }, [demoData]);
   const live = state.status === "ready" && !state.data.demo;
 
   useEffect(() => {

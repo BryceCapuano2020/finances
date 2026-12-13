@@ -133,7 +133,8 @@ export const Transactions = () => {
         if (row && !row.reviewed)
           toast.show(`Reviewed ${displayName(row, allAccounts)}`, {
             label: "Undo",
-            run: () => void toggleReviewed(id, false),
+            run: () => toggleReviewed(id, false),
+            focus: `[data-tx-id="${id}"] .check-btn`,
           });
       } else if (e.key === "c" && cursorId) {
         e.preventDefault();

@@ -61,18 +61,25 @@ const usedFields = (d: RuleDraft): Set<Field> =>
     ...(d.hide ? (["hide"] as const) : []),
   ]);
 
+const FIRST_CONTROL = ".rule-field-body input, .rule-field-body button, button";
+
+const focusFirst = (el: Element | null | undefined) =>
+  el?.querySelector<HTMLElement>(FIRST_CONTROL)?.focus();
+
 const Line = ({
+  field,
   label,
   issue,
   onRemove,
   children,
 }: {
+  field: string;
   label: string;
   issue?: string | undefined;
   onRemove?: () => void;
   children: ReactNode;
 }) => (
-  <div className="rule-field">
+  <div className="rule-field" data-field={field}>
     <span className="rule-field-label">{label}</span>
     <div className="rule-field-body">{children}</div>
     {onRemove ? (
@@ -154,6 +161,12 @@ export const RuleEditor = ({
   const [shown, setShown] = useState<Set<Field>>(() => usedFields(draft));
   const [all, setAll] = useState(false);
   const merchant = useRef<HTMLInputElement>(null);
+  const root = useRef<HTMLElement>(null);
+  const afterRender = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    afterRender.current?.();
+    afterRender.current = null;
+  });
   useEffect(() => merchant.current?.focus(), []);
   const set = (patch: Partial<RuleDraft>) => onDraft({ ...draft, ...patch });
   const body = ruleFromDraft(draft);
@@ -187,10 +200,15 @@ export const RuleEditor = ({
 
   const add = (field: Field) => {
     setShown((s) => new Set(s).add(field));
+    afterRender.current = () => focusFirst(root.current?.querySelector(`[data-field="${field}"]`));
     if (field === "amount") set({ amountOp: "gt" });
     if (field === "hide") set({ hide: true });
   };
   const remove = (field: Field) => {
+    const line = root.current?.querySelector(`[data-field="${field}"]`);
+    const parent = line?.parentElement;
+    const index = line && parent ? Array.from(parent.children).indexOf(line) : -1;
+    afterRender.current = () => focusFirst(parent?.children[index]);
     setShown((s) => {
       const next = new Set(s);
       next.delete(field);
@@ -241,6 +259,7 @@ export const RuleEditor = ({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape closes the editor from any field
     <aside
+      ref={root}
       className="rules-editor"
       aria-label={title}
       onKeyDown={(e) => {
@@ -254,6 +273,7 @@ export const RuleEditor = ({
         <h3>When</h3>
         <div className="rule-fields">
           <Line
+            field="merchant"
             label="Merchant"
             issue={!criteria && !draft.merchant.trim() ? "Add a condition" : undefined}
           >
@@ -275,7 +295,12 @@ export const RuleEditor = ({
             />
           </Line>
           {shown.has("amount") ? (
-            <Line label="Amount out" issue={issues.amount} onRemove={() => remove("amount")}>
+            <Line
+              field="amount"
+              label="Amount out"
+              issue={issues.amount}
+              onRemove={() => remove("amount")}
+            >
               <Pick
                 label="Amount"
                 value={draft.amountOp}
@@ -293,7 +318,12 @@ export const RuleEditor = ({
             </Line>
           ) : null}
           {shown.has("account") ? (
-            <Line label="Account" issue={issues.account} onRemove={() => remove("account")}>
+            <Line
+              field="account"
+              label="Account"
+              issue={issues.account}
+              onRemove={() => remove("account")}
+            >
               <Pick
                 label="Account"
                 value={accountValue}
@@ -307,7 +337,12 @@ export const RuleEditor = ({
         <h3>Then</h3>
         <div className="rule-fields">
           {shown.has("category") ? (
-            <Line label="Category" issue={issues.category} onRemove={() => remove("category")}>
+            <Line
+              field="category"
+              label="Category"
+              issue={issues.category}
+              onRemove={() => remove("category")}
+            >
               <Pick
                 label="Category"
                 value={draft.categoryId}
@@ -317,7 +352,12 @@ export const RuleEditor = ({
             </Line>
           ) : null}
           {shown.has("rename") ? (
-            <Line label="Rename" issue={issues.rename} onRemove={() => remove("rename")}>
+            <Line
+              field="rename"
+              label="Rename"
+              issue={issues.rename}
+              onRemove={() => remove("rename")}
+            >
               <input
                 aria-label="Rename merchant"
                 value={draft.rename}
@@ -326,7 +366,12 @@ export const RuleEditor = ({
             </Line>
           ) : null}
           {shown.has("payback") ? (
-            <Line label="Payback for" issue={issues.payback} onRemove={() => remove("payback")}>
+            <Line
+              field="payback"
+              label="Payback for"
+              issue={issues.payback}
+              onRemove={() => remove("payback")}
+            >
               <Pick
                 label="Payback for"
                 value={draft.paybackCategoryId}
@@ -336,12 +381,12 @@ export const RuleEditor = ({
             </Line>
           ) : null}
           {shown.has("tags") ? (
-            <Line label="Tags" issue={issues.tags} onRemove={() => remove("tags")}>
+            <Line field="tags" label="Tags" issue={issues.tags} onRemove={() => remove("tags")}>
               <RuleTags tags={tags} value={draft.tagIds} onChange={(tagIds) => set({ tagIds })} />
             </Line>
           ) : null}
           {shown.has("hide") ? (
-            <Line label="Hide from spending" onRemove={() => remove("hide")}>
+            <Line field="hide" label="Hide from spending" onRemove={() => remove("hide")}>
               <span />
             </Line>
           ) : null}
