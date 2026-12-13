@@ -144,6 +144,26 @@ The owner accepted the MCP server design. The full spec is a private doc the own
 - The name shown inside agents waits for the project rename.
 - The consent page, the Connections list, the Activity view and the overview card each get a design preview first.
 
+## Rival sweep (2026-12-13)
+
+The owner answered these after a sweep of rival products. The sweep report is a private file the owner holds.
+
+- The app serves two kinds of individual equally. One has a cushion and watches saving and drift. The other is a tight budgeter who plans every dollar. Couples are out of scope. This replaces the stance "for people who don't budget".
+- For tight budgeters the app builds the full plan-every-dollar loop: targets, one unassigned figure and tools to assign money.
+- Four areas are built to beat every rival.
+  - Reversible agent edits: a change log and undo on every write, previews before saving and narrow consent, then the MCP server.
+  - First run: a public demo, a one-field sign-up, the bank link, then backfilled history.
+  - The glance: home leads with saving rate and drift against the user's own usual, signed, with the age of the data.
+  - Review by exception: transfers and card payments pair themselves, and the queue asks only about rows the app is unsure of.
+- A public demo on made-up data is the front door, ahead of any sign-up.
+- Hosted is built with no waitlist gate. This reverses the gate of 50 to 100 names.
+- Price and the investments provider on hosted were tied to that gate. They are open again and get decided before hosted launches.
+- Native iOS moves ahead of the hosted launch. The owner starts an iOS builder session when ready.
+- Custom reports, the monthly close, tax category work and long-tail categorizing are left to the user's agent through the MCP server.
+- The app sends no email or push at launch. One monthly email is wanted later and is deferred.
+- Skipped: more investment depth, bill cancellation and negotiation, couples features, multi-currency, Amazon and receipt detail, and an in-app assistant.
+- The app is light as built, so the 11 December Look entry is out of date. The sweep raised no change to the look.
+
 ## Open
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens
