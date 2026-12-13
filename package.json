@@ -17,6 +17,7 @@
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build -w @finances/web && npm run build -w @finances/api",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "prepare": "git config core.hooksPath .githooks || true",
     "deploy": "npm run build -w @finances/web && npm run deploy -w @finances/api"
   },
   "devDependencies": {

@@ -21,6 +21,6 @@ npm run check
 ## Workflow
 
 - Branch from `main`, open a pull request, and use a conventional commit title.
-- CI runs lint, typecheck, tests and build. Pull requests from this repo get Cloudflare preview URLs once the Cloudflare secrets are set.
+- CI runs locally. `scripts/merge-pr.sh <n>` runs lint, typecheck, tests, build and Playwright on the pull request merged with main, then merges it. A pre-push hook runs the fast checks. GitHub Actions workflows run only by hand.
 - Merge with `scripts/merge-pr.sh <n>`. It refuses unless checks are green.
 - Release Please keeps `CHANGELOG.md` and the version.
