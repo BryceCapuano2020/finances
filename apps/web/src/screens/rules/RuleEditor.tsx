@@ -2,12 +2,9 @@ import {
   type Account,
   accountDisplayName,
   type Category,
-  cleanMerchant,
   formatSigned,
-  matchesRule,
   type Rule,
   type Tag,
-  type Transaction,
 } from "@finances/core";
 import { X } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -16,7 +13,7 @@ import { MoneyField } from "../../components/MoneyField.tsx";
 import { Select } from "../../components/Select.tsx";
 import { TransactionLink } from "../../components/TransactionLink.tsx";
 import { shortDate } from "../../lib/dates.ts";
-import { rowTitle } from "../../lib/merchant.ts";
+import type { Transaction } from "../../lib/merchant.ts";
 import {
   type AmountOp,
   criteriaFromDraft,
@@ -25,6 +22,8 @@ import {
   type RuleDraft,
   ruleFromDraft,
 } from "../../lib/ruleDraft.ts";
+import { ruleMatches } from "../../lib/rules.ts";
+import { TxName } from "../transactions/TxTitle.tsx";
 import { RuleTags } from "./RuleTags.tsx";
 
 const PREVIEW_LIMIT = 6;
@@ -104,7 +103,7 @@ export const RuleEditor = ({
   const body = ruleFromDraft(draft);
   const criteria = criteriaFromDraft(draft);
   const matched = criteria
-    ? transactions.filter((t) => matchesRule({ id: "draft", criteria, actions: {} }, t))
+    ? transactions.filter((t) => ruleMatches({ id: "draft", criteria, actions: {} }, t))
     : [];
   const accountName = (id: string) => {
     const account = accounts.find((a) => a.id === id);
@@ -262,7 +261,7 @@ export const RuleEditor = ({
         {matched.slice(0, PREVIEW_LIMIT).map((t) => (
           <div className="rule-preview-row" key={t.id}>
             <TransactionLink id={t.id}>
-              {cleanMerchant(rowTitle(t).title)}
+              <TxName tx={t} />
               <small className="muted">
                 {shortDate(t.date)}, {accountName(t.accountId)}
               </small>

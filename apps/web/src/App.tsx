@@ -91,7 +91,7 @@ const Shell = () => {
     review: { ...core.review, count: needsReviewCount(snapshot) },
     wealth: { ...core.wealth, line },
   };
-  const badges = useMemo(() => navBadges(snapshot), [snapshot]);
+  const badges = useMemo(() => navBadges(coreSnapshot(snapshot)), [snapshot]);
   return (
     <>
       <Frame

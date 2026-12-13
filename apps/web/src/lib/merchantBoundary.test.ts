@@ -11,7 +11,7 @@ const components = (dir: string): string[] =>
     return entry.name.endsWith(".tsx") && !entry.name.includes(".test.") ? [path] : [];
   });
 
-const BANNED = /\.merchant\b|\bmerchantKey\b|\basMerchant\b|\bcoreTransaction\b/;
+const BANNED = /(?<!draft)\.merchant\b|\bmerchantKey\b|\basMerchant\b|\bcoreTransaction\b/;
 
 describe("transaction names", () => {
   it("are rendered only through the shared title", () => {

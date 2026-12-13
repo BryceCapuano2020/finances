@@ -22,6 +22,9 @@ export const brandSnapshot = (snapshot: CoreSnapshot): Snapshot => snapshot as u
 export const brandTransactions = (list: CoreTransaction[]): Transaction[] =>
   list as unknown as Transaction[];
 
+export const coreTransactions = (list: Transaction[]): CoreTransaction[] =>
+  list as unknown as CoreTransaction[];
+
 export const coreSnapshot = (snapshot: Snapshot): CoreSnapshot =>
   snapshot as unknown as CoreSnapshot;
 

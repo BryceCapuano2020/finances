@@ -11,7 +11,21 @@ const NAMES = [
   ),
 ];
 
-const RULE_CRITERIA: Record<string, string> = { "/settings/rules": ".row-between.line" };
+const RULE_CRITERIA: Record<string, string> = { "/settings/rules": ".rule-when" };
+
+const REVEAL: Record<string, (page: Page) => Promise<void>> = {
+  "/settings/rules": async (page) => {
+    await page.locator(".rule-row").first().click();
+    await page.locator(".rule-preview-row").first().waitFor();
+  },
+  "/plan/cash-flow": async (page) => {
+    await page.getByRole("button", { name: "Categories" }).click();
+    await page.locator('.sankey-node[data-id="cat:groceries"]').click();
+    await page.locator(".flow-tx li").first().waitFor();
+  },
+};
+
+const reveal = (page: Page, route: string) => REVEAL[route]?.(page);
 
 const strays = (page: Page, skip: string): Promise<string[]> =>
   page.evaluate(
@@ -37,12 +51,14 @@ for (const route of ROUTES) {
   test(`${route} shows every transaction name inside a link to its editor`, async ({ page }) => {
     await openDemo(page, route);
     await page.waitForLoadState("networkidle");
+    await reveal(page, route);
     expect(await strays(page, RULE_CRITERIA[route] ?? "")).toEqual([]);
   });
 
   test(`${route} opens the editor from a transaction name`, async ({ page }) => {
     await openDemo(page, route);
     await page.waitForLoadState("networkidle");
+    await reveal(page, route);
     const opener = page.locator("[data-tx-open]").first();
     test.skip((await opener.count()) === 0, "no transactions on this route");
     const text = await opener.innerText();
