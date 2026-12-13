@@ -1,5 +1,5 @@
-import { type Goal, goalAccounts, goalProgress } from "@finances/core";
-import { useState } from "react";
+import { type Goal, goalAccounts, goalProgress, takenAccounts } from "@finances/core";
+import { useRef, useState } from "react";
 import { deleteJson, patchJson, postJson } from "../api.ts";
 import { ErrorText } from "../components/ErrorText.tsx";
 import { useToast } from "../components/Toast.tsx";
@@ -23,6 +23,8 @@ export const Goals = () => {
   const toast = useToast();
   const [editing, setEditing] = useState<Goal | null>(null);
   const [error, run] = useAction({ exclusive: true });
+  const addButton = useRef<HTMLButtonElement>(null);
+  const lastDelete = useRef(0);
   const creating = editing !== null && !snapshot.goals.some((g) => g.id === editing.id);
 
   const save = async (goal: Goal) => {
@@ -34,28 +36,41 @@ export const Goals = () => {
       );
       if (creating) await refresh();
     });
-    if (ok) setEditing(null);
+    if (ok) close(goal.id);
   };
 
-  const remove = (goal: Goal) =>
-    run(async () => {
+  const close = (id: string) => {
+    setEditing(null);
+    requestAnimationFrame(() =>
+      (
+        document.querySelector<HTMLElement>(`[data-edit="${CSS.escape(id)}"]`) ?? addButton.current
+      )?.focus(),
+    );
+  };
+
+  const remove = (goal: Goal) => {
+    if (Date.now() - lastDelete.current < 700) return;
+    lastDelete.current = Date.now();
+    addButton.current?.focus();
+    return run(async () => {
+      const index = snapshot.goals.findIndex((g) => g.id === goal.id);
       await editSnapshot(
         (s) => deleteGoal(s, goal.id),
         () => deleteJson(`/api/goals/${goal.id}`),
       );
       toast.show(`Deleted ${goal.name}`, {
         label: "Undo",
-        run: () => restore(goal),
+        run: () => restore(goal, index),
       });
     });
+  };
 
-  const restore = async ({ id, ...body }: Goal) => {
+  const restore = async ({ id, ...body }: Goal, index: number) => {
     const back = demo ? { id, ...body } : await postJson<Goal>("/api/goals", body);
     await editSnapshot(
-      (s) => saveGoal(s, back),
+      (s) => ({ ...s, goals: s.goals.toSpliced(Math.min(index, s.goals.length), 0, back) }),
       async () => {},
     );
-    await refresh();
   };
 
   const form = (goal: Goal) => (
@@ -64,15 +79,22 @@ export const Goals = () => {
       initial={goal}
       accounts={goalAccounts(snapshot.accounts)}
       today={snapshot.asOf}
+      taken={takenAccounts(snapshot.goals, goal.id)}
       onSave={save}
-      onCancel={() => setEditing(null)}
+      onCancel={() => close(goal.id)}
     />
   );
 
   return (
     <>
       <PageHead title="Goals">
-        <button type="button" className="btn primary" onClick={() => setEditing(blank())}>
+        <button
+          ref={addButton}
+          type="button"
+          className="btn primary"
+          disabled={editing !== null}
+          onClick={() => setEditing(blank())}
+        >
           Add goal
         </button>
       </PageHead>
@@ -87,6 +109,7 @@ export const Goals = () => {
               key={g.id}
               goal={g}
               progress={goalProgress(g, snapshot.accounts, snapshot.asOf)}
+              locked={editing !== null}
               onEdit={() => setEditing(g)}
               onDelete={() => remove(g)}
             />
