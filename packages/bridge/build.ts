@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
-export const OUTPUT = new URL("dist/shared.js", import.meta.url);
+const OUTPUT = new URL("dist/shared.js", import.meta.url);
 
 export const bundle = async (): Promise<string> => {
   const result = await build({
