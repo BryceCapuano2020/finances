@@ -5,7 +5,6 @@ import { periodLabel } from "../lib/periodView.ts";
 import { useLocation } from "../router.ts";
 import { CashFlowSection } from "./CashFlowScreen.tsx";
 import { Hero } from "./dashboard/Hero.tsx";
-import { NeedsBanner } from "./dashboard/NeedsBanner.tsx";
 import { ViewSwitch } from "./dashboard/ViewSwitch.tsx";
 
 export const Dashboard = () => {
@@ -15,7 +14,6 @@ export const Dashboard = () => {
   return (
     <div className="dash">
       <YearStrip />
-      {view === "cashflow" ? <NeedsBanner /> : null}
       <ViewSwitch view={view} />
       {view === "spending" ? <Hero /> : null}
       {view === "cashflow" ? (

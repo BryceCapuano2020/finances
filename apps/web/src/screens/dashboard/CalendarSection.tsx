@@ -25,7 +25,7 @@ import { longDay, mondayRow } from "../../lib/dates.ts";
 import { signed } from "../../lib/format.ts";
 import { groupByDay, otherInRange, splitOther } from "../../lib/groupByDay.ts";
 import { brandTransactions, coreSnapshot, type Transaction } from "../../lib/merchant.ts";
-import { budgetMonth } from "../../lib/periodView.ts";
+import { budgetMonth, monthOnly } from "../../lib/periodView.ts";
 import { rowTone } from "../../lib/tone.ts";
 import { TxIcon, TxTitle } from "../transactions/TxTitle.tsx";
 
@@ -70,7 +70,8 @@ const datesOf = (period: Period, local: IsoDate): IsoDate[] => {
 
 export const CalendarSection = () => {
   const [period] = usePeriod();
-  return period.kind === "year" ? null : <Calendar period={period} />;
+  const { today } = useData();
+  return <Calendar period={period.kind === "year" ? monthOnly(period, today) : period} />;
 };
 
 const Calendar = ({ period }: { period: Period }) => {

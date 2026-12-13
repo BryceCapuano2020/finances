@@ -5,19 +5,6 @@ const hero = (page: Page) => page.locator('section[aria-label="Spending pace"]')
 const plot = (page: Page) => hero(page).locator(".spend-plot");
 const chip = (page: Page) => hero(page).locator(".compare-chip");
 
-test.describe("needs banner", () => {
-  test("each item links to its own page", async ({ page }) => {
-    await openDemo(page, "/spending");
-    const banner = page.getByRole("navigation", { name: "Needs you" });
-    await expect(banner.getByRole("link", { name: /to review/ })).toHaveAttribute(
-      "href",
-      "#/review",
-    );
-    await banner.getByRole("link", { name: /reconnect/ }).click();
-    await expect(page).toHaveURL(/#\/settings\/connections/);
-  });
-});
-
 test.describe("breakdown follows the period", () => {
   test("a week lists only that week", async ({ page }) => {
     await openDemo(page, "/spending?p=week:2030-12-08");

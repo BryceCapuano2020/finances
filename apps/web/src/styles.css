@@ -873,26 +873,6 @@ button.chip[aria-pressed="true"] {
   list-style: none;
 }
 
-/* insights */
-.insight {
-  padding: var(--s4) 0;
-  display: flex;
-  gap: var(--s3);
-}
-.dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--text-3);
-  margin-top: 7px;
-  flex: none;
-}
-.dot.act {
-  background: var(--neg);
-}
-.dot.warn {
-  background: var(--caution);
-}
 .detail {
   margin: var(--s2) 0 0;
 }
@@ -2811,52 +2791,6 @@ main:focus {
   background: none;
 }
 
-.banner {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  min-height: 52px;
-  padding: var(--s2) var(--s4);
-  border-radius: var(--r-md);
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-}
-.banner-labels a {
-  padding: var(--s1) var(--s2);
-  margin: calc(var(--s1) * -1) calc(var(--s2) * -1);
-  border-radius: var(--r-sm);
-  color: var(--accent-ink);
-}
-.banner-labels a:hover {
-  text-decoration: none;
-  background: var(--surface);
-}
-.banner-labels a.broken {
-  color: var(--caution);
-}
-.banner-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--surface);
-  flex: none;
-}
-.banner-title {
-  font-weight: 600;
-  color: var(--text);
-}
-.banner-labels {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s1) var(--s4);
-  flex: 1;
-  font-size: 14px;
-}
-.banner-chev {
-  flex: none;
-}
 .view-switch {
   display: flex;
   justify-content: center;
@@ -3687,10 +3621,6 @@ main:focus {
   .cal-amt {
     font-size: 11px;
   }
-  .banner-labels {
-    flex-direction: column;
-    gap: 0;
-  }
   .hero-fig .value {
     font-size: 22px;
   }
@@ -3718,6 +3648,17 @@ main:focus {
 }
 .nav .room-link[aria-current] .room-icon {
   background: var(--surface);
+}
+.nav .room-link.waiting {
+  background: var(--accent-soft);
+}
+.nav .room-link.waiting .room-icon {
+  background: var(--accent);
+  color: var(--surface);
+}
+.nav .room-link.waiting .room-figure {
+  font-weight: 700;
+  color: var(--accent-ink);
 }
 .nav .room-link:has(.room-body) {
   align-items: flex-start;

@@ -187,10 +187,10 @@ test.describe("calendar and day list", () => {
     await expect(page.locator(".day-list h2").last()).toHaveText("Mon, Dec 2");
   });
 
-  test("a year shows neither calendar nor day list", async ({ page }) => {
+  test("a year shows the calendar of the month that holds today", async ({ page }) => {
     await openDemo(page, "/spending?p=year:2030-01-01");
-    await expect(page.locator(".calendar")).toHaveCount(0);
-    await expect(page.locator(".day-list")).toHaveCount(0);
+    await expect(page.locator('.cal-day[data-date="2030-12-09"]')).toBeVisible();
+    await expect(page.locator('.cal-day[data-date="2030-11-20"]')).toHaveCount(0);
   });
 
   test("pay stays out of the Transfers group", async ({ page }) => {

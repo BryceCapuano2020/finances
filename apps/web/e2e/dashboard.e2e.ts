@@ -6,7 +6,7 @@ const noOverflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 test.describe("dashboard order and switch", () => {
-  test("switch, hero, chart, banner, figures, breakdown, calendar and day list in order", async ({
+  test("switch, hero, chart, figures, breakdown, calendar and day list in order", async ({
     page,
   }) => {
     await openDemo(page, "/spending");
@@ -16,7 +16,6 @@ test.describe("dashboard order and switch", () => {
       ".view-switch",
       ".hero-number",
       ".spend-chart",
-      ".banner",
       ".hero-stats",
       ".breakdown",
       ".calendar",
@@ -26,35 +25,6 @@ test.describe("dashboard order and switch", () => {
     expect(ys).toEqual([...ys].sort((a, b) => a - b));
     expect(new Set(ys).size).toBe(order.length);
     await expect(page.locator("aside")).toHaveCount(0);
-  });
-
-  test("the banner links each item to its page and turns only the reconnect link amber", async ({
-    page,
-  }) => {
-    await openDemo(page, "/spending");
-    const banner = page.locator(".banner");
-    await expect(banner.getByRole("link", { name: /to review/ })).toHaveAttribute(
-      "href",
-      "#/review",
-    );
-    await expect(banner).toContainText("Needs you");
-    expect(await banner.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(
-      "rgb(239, 234, 252)",
-    );
-    const reconnect = banner.getByRole("link", { name: /reconnect/ });
-    expect(await reconnect.evaluate((e) => getComputedStyle(e).color)).not.toBe(
-      await banner
-        .getByRole("link", { name: /to review/ })
-        .evaluate((e) => getComputedStyle(e).color),
-    );
-    await page.goto("/?demo#/settings/connections");
-    page.once("dialog", (d) => d.accept());
-    await page.getByRole("button", { name: "Remove" }).nth(1).click();
-    await page
-      .getByRole("navigation", { name: "Main" })
-      .getByRole("link", { name: /^Spending/ })
-      .click();
-    await expect(page.locator(".banner")).not.toContainText("reconnect");
   });
 
   test("the switch keeps its choice in the URL and Spending is the default", async ({ page }) => {
@@ -200,15 +170,3 @@ for (const width of [1440, 375]) {
     await expect(page.locator(".drawer h2")).toHaveText(merchant);
   });
 }
-
-test("the banner's review count matches the Review room", async ({ page }) => {
-  await openDemo(page, "/spending");
-  const banner = page.locator(".banner-labels");
-  const count = async (pattern: RegExp) =>
-    Number((await banner.getByText(pattern).textContent())?.match(/\d+/)?.[0] ?? 0);
-  const total = await count(/to review/);
-  await openDemo(page, "/review");
-  await expect(
-    page.locator(".rv-count").getByText(new RegExp(`^${total} to review$`)),
-  ).toBeVisible();
-});
