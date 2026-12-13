@@ -25,7 +25,7 @@ test.describe("r7 transactions list", () => {
     const count = Number(
       (
         await page
-          .getByText(/\d+ need review/)
+          .getByText(/^\d+ to review$/)
           .first()
           .innerText()
       ).match(/\d+/)?.[0],
