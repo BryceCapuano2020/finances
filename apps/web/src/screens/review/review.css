@@ -62,6 +62,7 @@
   min-height: 188px;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: var(--s4);
   padding: var(--s5);
   border-radius: 24px;
