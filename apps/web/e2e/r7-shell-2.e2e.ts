@@ -59,8 +59,9 @@ test.describe("connections badge", () => {
     await openLive(page, "/settings/connections", {
       "GET /api/sync-status": respond(200, { ...syncs, plaid: { ...syncs.plaid, ok: false } }),
     });
-    const failed = await page.locator(".conn-status:is(.neg, .caution)").count();
-    expect(failed).toBeGreaterThan(1);
+    const flagged = page.locator(".conn-status:is(.neg, .caution)");
+    await expect.poll(() => flagged.count()).toBeGreaterThan(1);
+    const failed = await flagged.count();
     const badge = nav(page).getByRole("img", { name: `${failed} need attention` });
     await expect(badge).toHaveText(String(failed));
   });
