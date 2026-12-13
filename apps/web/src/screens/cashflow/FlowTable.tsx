@@ -1,12 +1,22 @@
 import { formatDollars, formatSigned } from "@finances/core";
 import type { FlowNode } from "../../lib/cashflow.ts";
+import { changeCents, tableOrder } from "../../lib/sankeyView.ts";
 
-const shown = (n: FlowNode) => n.kind !== "hub";
+const opens = (n: FlowNode) =>
+  n.kind !== "saved" && n.kind !== "expected" && n.kind !== "fromSavings";
 
-const change = (n: FlowNode) =>
-  n.usualCents === null ? "-" : formatSigned(n.valueCents - n.usualCents);
+const amount = (n: FlowNode) =>
+  n.kind === "netIn" ? formatSigned(n.valueCents) : formatDollars(n.valueCents);
 
-export const FlowTable = ({ nodes }: { nodes: FlowNode[] }) => (
+export const FlowTable = ({
+  nodes,
+  selectedId,
+  onNode,
+}: {
+  nodes: FlowNode[];
+  selectedId: string | null;
+  onNode(node: FlowNode): void;
+}) => (
   <div className="scroll" data-scroll-x>
     <table className="flow-table">
       <thead>
@@ -18,14 +28,32 @@ export const FlowTable = ({ nodes }: { nodes: FlowNode[] }) => (
         </tr>
       </thead>
       <tbody>
-        {nodes.filter(shown).map((n) => (
-          <tr key={n.id} className={n.col === 3 ? "child" : ""}>
-            <th scope="row">{n.kind === "netIn" ? `${n.label} net in` : n.label}</th>
-            <td>{formatDollars(n.valueCents)}</td>
-            <td>{n.usualCents === null ? "-" : formatDollars(n.usualCents)}</td>
-            <td>{change(n)}</td>
-          </tr>
-        ))}
+        {tableOrder(nodes).map((n) => {
+          const change = changeCents(n);
+          const name = n.kind === "netIn" ? `${n.label} net in` : n.label;
+          return (
+            <tr key={n.id} className={n.col === 3 ? "child" : ""}>
+              <th scope="row">
+                {opens(n) ? (
+                  <button
+                    type="button"
+                    className="flow-row-open"
+                    data-flow-id={n.id}
+                    aria-pressed={n.id === selectedId}
+                    onClick={() => onNode(n)}
+                  >
+                    {name}
+                  </button>
+                ) : (
+                  name
+                )}
+              </th>
+              <td>{amount(n)}</td>
+              <td>{n.usualCents === null ? "-" : formatDollars(n.usualCents)}</td>
+              <td>{change === null ? "-" : formatSigned(change)}</td>
+            </tr>
+          );
+        })}
       </tbody>
     </table>
   </div>

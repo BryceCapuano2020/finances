@@ -1,7 +1,14 @@
 import type { Category, IsoDate, Snapshot, Transaction } from "@finances/core";
 import { cashFlow as coreCashFlow } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { cashFlowView, displayedSavingsRate } from "./cashflow.ts";
+import {
+  cashFlowView,
+  displayedSavingsRate,
+  type FlowNode,
+  flowTotals,
+  incomeActivity,
+  upcomingBills,
+} from "./cashflow.ts";
 import { brandSnapshot } from "./merchant.ts";
 
 const snapshotOf = (
@@ -296,5 +303,63 @@ describe("cashFlowView before income lands", () => {
     );
     expect(v.incomeLanded).toBe(false);
     expect(v.flow.incomeCents).toBe(900000);
+  });
+});
+
+describe("cashFlowView totals", () => {
+  const cats = [...categories, cat("transit", "Living", "expense")];
+  const view = (txs: Transaction[], from: IsoDate, to: IsoDate) =>
+    cashFlowView(brandSnapshot(snapshotOf(cats, txs, to)), from, to, "2031-06-01");
+  it("counts money in and spending the way the chart draws them", () => {
+    const n = (kind: FlowNode["kind"], valueCents: number): FlowNode => ({
+      id: kind,
+      label: kind,
+      col: 0,
+      kind,
+      valueCents,
+      projectedCents: 0,
+      usualCents: null,
+    });
+    const flow = {
+      ...view([], "2030-12-01", "2030-12-31").flow,
+      nodes: [n("income", 320000), n("netIn", 500), n("expected", 900), n("group", 200000)],
+    };
+    expect(flowTotals(flow)).toEqual({ incomeCents: 320500, spentCents: 200000 });
+  });
+  it("shows no saving figures for a period with no income", () => {
+    const v = view([], "2031-01-01", "2031-12-31");
+    expect(v.incomeLanded).toBe(false);
+    expect(v.savingsRate).toBeNull();
+  });
+});
+
+describe("panel rows without spending", () => {
+  const snap = brandSnapshot(
+    snapshotOf(
+      categories,
+      [tx("pay", 500000), tx(null, 2000), tx("pay", 900, "2030-11-02")],
+      "2030-12-10",
+    ),
+  );
+  it("lists the deposits behind an income node", () => {
+    expect(incomeActivity(snap, "inc:pay", "2030-12-01", "2030-12-31")).toHaveLength(1);
+    expect(incomeActivity(snap, "inc:Uncategorized", "2030-12-01", "2030-12-31")).toHaveLength(1);
+  });
+  it("lists the bills still due in the period", () => {
+    const recurring = [
+      {
+        id: "s",
+        merchant: "Fastlane Internet",
+        cadence: "monthly",
+        amountCents: -5500,
+        accountId: "a",
+        categoryId: "rent",
+        lastDate: "2030-11-19",
+        nextDate: "2030-12-19",
+      },
+    ] as Snapshot["recurring"];
+    const due = upcomingBills({ recurring }, "rent", "2030-12-10", "2030-12-31");
+    expect(due.map((b) => b.merchant)).toEqual(["Fastlane Internet"]);
+    expect(upcomingBills({ recurring }, "food", "2030-12-10", "2030-12-31")).toEqual([]);
   });
 });

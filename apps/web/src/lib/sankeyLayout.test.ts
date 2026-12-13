@@ -41,13 +41,15 @@ describe("layoutSankey", () => {
     expect(at("g1")?.x).toBeLessThan(at("c1")?.x ?? 0);
   });
 
-  it("spreads three columns when no category is open", () => {
+  it("keeps every column in place when categories are hidden", () => {
     const flat = layoutSankey(
       nodes.filter((n) => n.col < 3),
       links.slice(0, 3),
       options,
     );
-    expect(flat.nodes.find((n) => n.id === "g1")?.x).toBe(800 - 12);
+    for (const id of ["a", "hub", "g1"]) {
+      expect(flat.nodes.find((n) => n.id === id)?.x).toBe(at(id)?.x);
+    }
   });
 
   it("sizes every node on the hub scale", () => {

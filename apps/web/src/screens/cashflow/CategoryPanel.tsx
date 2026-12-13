@@ -1,147 +1,187 @@
-import { formatDollars } from "@finances/core";
+import { formatCents, formatDollars, formatSigned } from "@finances/core";
 import { X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef } from "react";
 import { Button } from "../../components/Button.tsx";
 import { TransactionLink } from "../../components/TransactionLink.tsx";
+import type { UpcomingBill } from "../../lib/cashflow.ts";
+import type { FlowSort } from "../../lib/cashflowState.ts";
 import { shortDate } from "../../lib/dates.ts";
-import { signed } from "../../lib/format.ts";
 import type { Transaction } from "../../lib/merchant.ts";
-import { activitySorts, SORT_LABELS } from "../../lib/sankeyView.ts";
-import { TxName } from "../transactions/TxTitle.tsx";
+import { activitySorts, SORT_LABELS, signedCents } from "../../lib/sankeyView.ts";
+import { TxIcon, TxTitle } from "../transactions/TxTitle.tsx";
 
-type SortKey = keyof typeof activitySorts;
+const SORTS = Object.keys(SORT_LABELS) as FlowSort[];
 
-const SORTS = Object.keys(SORT_LABELS) as SortKey[];
-const SLIDER_STEP_DOLLARS = 10;
-const SLIDER_MIN_DOLLARS = 100;
-
-export interface PanelProps {
-  name: string;
-  period: string;
-  netCents: number;
-  usualCents: number | null;
-  rows: Transaction[];
+interface PlanProps {
   planCents: number;
   savedCents: number;
+  maxDollars: number;
   canApply: boolean;
   applied: boolean;
   onPlan(cents: number): void;
   onReset(): void;
   onApply(): void;
+}
+
+export interface PanelProps {
+  name: string;
+  figure: string;
+  period: string;
+  amountCents: number;
+  usualCents: number | null;
+  rows: Transaction[];
+  upcoming: UpcomingBill[];
+  sort: FlowSort;
+  focusOnMount: boolean;
+  plan: PlanProps | null;
+  onSort(sort: FlowSort): void;
   onClose(): void;
 }
 
 export const CategoryPanel = ({
   name,
+  figure,
   period,
-  netCents,
+  amountCents,
   usualCents,
   rows,
-  planCents,
-  savedCents,
-  canApply,
-  applied,
-  onPlan,
-  onReset,
-  onApply,
+  upcoming,
+  sort,
+  focusOnMount,
+  plan,
+  onSort,
   onClose,
 }: PanelProps) => {
-  const [sort, setSort] = useState<SortKey>("newest");
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focusOnMount) heading.current?.focus();
+  }, [focusOnMount]);
   const ordered = [...rows].sort(activitySorts[sort]);
-  const maxDollars = Math.max(
-    SLIDER_MIN_DOLLARS,
-    Math.ceil(
-      Math.max((usualCents ?? 0) * 2, Math.abs(planCents) * 1.5, Math.abs(netCents) * 1.5) /
-        100 /
-        SLIDER_STEP_DOLLARS,
-    ) * SLIDER_STEP_DOLLARS,
-  );
+  const listed = rows.length > 0;
   return (
     <aside className="flow-panel" aria-label={`${name} detail`}>
       <div className="flow-panel-head">
         <div>
-          <h3>{name}</h3>
+          <h3 ref={heading} tabIndex={-1}>
+            {name}
+          </h3>
           <div className="muted">{period}</div>
         </div>
         <button type="button" className="btn ghost icon-only" aria-label="Close" onClick={onClose}>
           <X size={16} aria-hidden="true" />
         </button>
       </div>
-      <div className="flow-trio">
-        <div>
-          <div className="label">{netCents < 0 ? "Net in" : "Net"}</div>
-          <div className="num value">
-            {netCents < 0 ? signed(-netCents) : formatDollars(netCents)}
+      <div className="flow-panel-body">
+        <div className="flow-panel-col">
+          <div className="flow-trio">
+            <div>
+              <div className="label">{figure}</div>
+              <div className="num value">{formatDollars(amountCents)}</div>
+            </div>
+            <div>
+              <div className="label">Avg month</div>
+              <div className="num value">
+                {usualCents === null ? "-" : formatDollars(usualCents)}
+              </div>
+            </div>
           </div>
+          {listed ? (
+            <>
+              <div className="flow-tx-head">
+                <h4>Transactions</h4>
+                <span className="num" data-testid="tx-count">
+                  {rows.length}
+                </span>
+              </div>
+              <fieldset className="segmented" aria-label="Sort transactions">
+                {SORTS.map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={key === sort ? "on" : ""}
+                    aria-pressed={key === sort}
+                    onClick={() => onSort(key)}
+                  >
+                    {SORT_LABELS[key]}
+                  </button>
+                ))}
+              </fieldset>
+              <ul className="flow-tx">
+                {ordered.map((t) => (
+                  <li key={t.id}>
+                    <TransactionLink id={t.id}>
+                      <TxIcon tx={t} size={20} fallback={null} />
+                      <span className="grow">
+                        <TxTitle tx={t} />
+                        <small>{shortDate(t.date)}</small>
+                      </span>
+                      <span className={`num ${t.amountCents > 0 ? "pos" : ""}`}>
+                        {signedCents(t.amountCents)}
+                      </span>
+                    </TransactionLink>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          {upcoming.length > 0 ? (
+            <>
+              <div className="flow-tx-head">
+                <h4>Upcoming</h4>
+                <span className="num" data-testid="upcoming-count">
+                  {upcoming.length}
+                </span>
+              </div>
+              <ul className="flow-tx">
+                {upcoming.map(({ id, merchant: billName, date, amountCents }) => (
+                  <li key={id}>
+                    <div className="flow-upcoming">
+                      <span className="grow">
+                        {billName}
+                        <small>{shortDate(date)}</small>
+                      </span>
+                      <span className="num">{formatCents(Math.abs(amountCents))}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
         </div>
-        <div>
-          <div className="label">Avg month</div>
-          <div className="num value">{usualCents === null ? "-" : formatDollars(usualCents)}</div>
-        </div>
-      </div>
-      <div className="flow-tx-head">
-        <h4>Transactions</h4>
-        <span className="num" data-testid="tx-count">
-          {rows.length}
-        </span>
-      </div>
-      <fieldset className="segmented" aria-label="Sort transactions">
-        {SORTS.map((key) => (
-          <button
-            key={key}
-            type="button"
-            className={key === sort ? "on" : ""}
-            aria-pressed={key === sort}
-            onClick={() => setSort(key)}
-          >
-            {SORT_LABELS[key]}
-          </button>
-        ))}
-      </fieldset>
-      <ul className="flow-tx">
-        {ordered.map((t) => (
-          <li key={t.id}>
-            <TransactionLink id={t.id}>
-              <span className="grow">
-                <TxName tx={t} />
-                <small>{shortDate(t.date)}</small>
-              </span>
-              <span className={`num ${t.amountCents > 0 ? "pos" : ""}`}>
-                {signed(t.amountCents, (c) => formatDollars(c))}
-              </span>
-            </TransactionLink>
-          </li>
-        ))}
-      </ul>
-      <h4>Plan</h4>
-      <div className="flow-plan">
-        <span>Net</span>
-        <b className="num">{formatDollars(planCents)}</b>
-      </div>
-      <input
-        type="range"
-        min={0}
-        max={maxDollars}
-        step={SLIDER_STEP_DOLLARS}
-        value={Math.round(planCents / 100)}
-        aria-label={`Plan for ${name}`}
-        onChange={(e) => onPlan(Number(e.target.value) * 100)}
-      />
-      <div className="flow-plan">
-        <span>Saved</span>
-        <b className="num" data-testid="plan-saved">
-          {formatDollars(savedCents)}
-        </b>
-      </div>
-      <div className="actions pad">
-        {canApply ? (
-          <Button variant="primary" onClick={onApply}>
-            {applied ? "Applied" : "Apply to budget"}
-          </Button>
+        {plan ? (
+          <div className="flow-panel-col">
+            <h4>Plan</h4>
+            <div className="flow-plan">
+              <span>Net</span>
+              <b className="num">{formatDollars(plan.planCents)}</b>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={plan.maxDollars}
+              step={10}
+              value={Math.round(plan.planCents / 100)}
+              aria-label={`Plan for ${name}`}
+              onChange={(e) => plan.onPlan(Number(e.target.value) * 100)}
+            />
+            <div className="flow-plan">
+              <span>Saved</span>
+              <b className="num" data-testid="plan-saved">
+                {formatSigned(plan.savedCents)}
+              </b>
+            </div>
+            <div className="actions pad">
+              {plan.canApply ? (
+                <Button variant="primary" onClick={plan.onApply}>
+                  {plan.applied ? "Applied" : "Apply to budget"}
+                </Button>
+              ) : null}
+              <Button variant="ghost" onClick={plan.onReset}>
+                Reset
+              </Button>
+            </div>
+          </div>
         ) : null}
-        <Button variant="ghost" onClick={onReset}>
-          Reset
-        </Button>
       </div>
     </aside>
   );

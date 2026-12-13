@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { FlowLink, FlowNode } from "./cashflow.ts";
-import { activitySorts, changeTone, traceSet, visibleFlow } from "./sankeyView.ts";
+import {
+  activitySorts,
+  changeCents,
+  changeTone,
+  ellipsize,
+  signedCents,
+  sliderMaxDollars,
+  tableOrder,
+  traceSet,
+  visibleFlow,
+} from "./sankeyView.ts";
 
 const node = (
   id: string,
@@ -37,17 +47,17 @@ const flow = { nodes, links };
 
 describe("visibleFlow", () => {
   it("hides categories at the group level", () => {
-    const v = visibleFlow(flow, "groups", new Set());
+    const v = visibleFlow(flow, new Set());
     expect(v.nodes.map((n) => n.id)).toEqual(["inc", "hub", "g1", "g2"]);
     expect(v.links).toHaveLength(3);
   });
   it("opens one group in place", () => {
-    const open = visibleFlow(flow, "groups", new Set(["g1"]));
+    const open = visibleFlow(flow, new Set(["g1"]));
     expect(open.nodes.map((n) => n.id)).toEqual(["inc", "hub", "g1", "g2", "c1"]);
     expect(open.links.some((l) => l.target === "c2")).toBe(false);
   });
-  it("shows every category at the category level", () => {
-    expect(visibleFlow(flow, "categories", new Set()).nodes).toHaveLength(6);
+  it("shows every category when every group is open", () => {
+    expect(visibleFlow(flow, new Set(["g1", "g2"])).nodes).toHaveLength(6);
   });
 });
 
@@ -83,5 +93,52 @@ describe("activitySorts", () => {
     expect(order("oldest")).toEqual([-500, -2000, 9000]);
     expect(order("biggest")).toEqual([9000, -2000, -500]);
     expect(order("smallest")).toEqual([-500, -2000, 9000]);
+  });
+});
+
+describe("changeCents", () => {
+  it("measures a net-in category as a swing from usual spend", () => {
+    const refunded = node("r", 0, 500, { kind: "netIn", usualCents: 800 });
+    expect(changeCents(refunded)).toBe(-1300);
+  });
+  it("is the amount less usual for a spend node and null without usual", () => {
+    expect(changeCents(node("a", 3, 900, { usualCents: 400 }))).toBe(500);
+    expect(changeCents(node("a", 3, 900))).toBeNull();
+  });
+});
+
+describe("tableOrder", () => {
+  it("lists each category under its group and Saved last", () => {
+    const rows = tableOrder([
+      node("inc", 0, 100, { kind: "income" }),
+      node("hub", 1, 100, { kind: "hub" }),
+      node("g1", 2, 60, { kind: "group" }),
+      node("g2", 2, 30, { kind: "group" }),
+      node("saved", 2, 10, { kind: "saved" }),
+      node("c1", 3, 60, { parent: "g1" }),
+      node("c2", 3, 30, { parent: "g2" }),
+    ]);
+    expect(rows.map((n) => n.id)).toEqual(["inc", "g1", "c1", "g2", "c2", "saved"]);
+  });
+});
+
+describe("sliderMaxDollars", () => {
+  it("depends on the base figures, never on the plan", () => {
+    expect(sliderMaxDollars(43600, 16100)).toBe(880);
+    expect(sliderMaxDollars(null, 1000)).toBe(100);
+  });
+});
+
+describe("ellipsize", () => {
+  it("cuts long names with an ellipsis and leaves short ones", () => {
+    expect(ellipsize("Restaurants, takeout and late", 12)).toBe("Restaurants\u2026");
+    expect(ellipsize("Groceries", 12)).toBe("Groceries");
+  });
+});
+
+describe("signedCents", () => {
+  it("keeps cents and uses one minus glyph", () => {
+    expect(signedCents(-6624)).toBe("\u2212$66.24");
+    expect(signedCents(1500)).toBe("+$15.00");
   });
 });
