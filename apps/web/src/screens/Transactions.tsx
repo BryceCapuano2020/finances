@@ -149,7 +149,11 @@ export const Transactions = () => {
     );
   const toggleReviewed = (id: string, reviewed: boolean) => {
     if (reviewed)
-      toast.show("Marked reviewed", { label: "Undo", run: () => patch(id, { reviewed: false }) });
+      toast.show("Marked reviewed", {
+        label: "Undo",
+        run: () => patch(id, { reviewed: false }),
+        focus: `[data-tx-id="${id}"] .check-btn`,
+      });
     return attempt(patch(id, { reviewed }));
   };
   const applyCategory = (id: string, categoryId: string) => {

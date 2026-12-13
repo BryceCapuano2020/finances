@@ -11,6 +11,7 @@ type Body = Omit<Rule, "id">;
 
 const bodyOf = ({ id: _id, ...body }: Rule): Body => body;
 const handle = (id: string) => `[data-rule="${id}"] .rule-handle`;
+const CLEAN_UP = ".rules-unused summary .btn";
 const plural = (n: number) => `${n} unused ${n === 1 ? "rule" : "rules"}`;
 
 export const useRuleActions = () => {
@@ -41,6 +42,8 @@ export const useRuleActions = () => {
     toast.show(`Moved to ${to + 1}`, { label: "Undo", run: () => apply(from), focus: handle(id) });
   };
 
+  const restoredFirst = useRef<string | null>(null);
+
   const restore = (removed: Rule[], order: string[]) =>
     run(async () => {
       const renamed = new Map<string, string>();
@@ -50,6 +53,7 @@ export const useRuleActions = () => {
         renamed.set(rule.id, made.id);
         restored.push(made);
       }
+      restoredFirst.current = restored[0]?.id ?? null;
       const wanted = order.map((id) => renamed.get(id) ?? id);
       const next = reinsertRules(latest.current, restored, wanted);
       await editSnapshot(
@@ -58,7 +62,8 @@ export const useRuleActions = () => {
       );
     });
 
-  const remove = (removed: Rule[], message: string) => {
+  const remove = (removed: Rule[], message: string, focus: () => string) => {
+    restoredFirst.current = null;
     const order = latest.current.map((r) => r.id);
     const gone = new Set(removed.map((r) => r.id));
     run(() =>
@@ -74,12 +79,14 @@ export const useRuleActions = () => {
     toast.show(message, {
       label: "Undo",
       run: () => restore(removed, order),
-      focus: handle(removed[0]?.id ?? ""),
+      focus,
     });
   };
 
-  const removeOne = (rule: Rule) => remove([rule], "Rule deleted");
-  const cleanUp = (unused: Rule[]) => remove(unused, `Removed ${plural(unused.length)}`);
+  const removeOne = (rule: Rule) =>
+    remove([rule], "Rule deleted", () => handle(restoredFirst.current ?? rule.id));
+  const cleanUp = (unused: Rule[]) =>
+    remove(unused, `Removed ${plural(unused.length)}`, () => CLEAN_UP);
 
   const restoreStates = (before: TxState[]) =>
     editSnapshot(

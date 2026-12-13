@@ -3,6 +3,7 @@ import { canReloadPage } from "../lib/reload.ts";
 
 interface Props {
   resetKey: string;
+  title?: string | undefined;
   children: ReactNode;
 }
 
@@ -11,12 +12,18 @@ interface State {
   key: string;
 }
 
-const FrameTitle = () => {
+const FrameTitle = ({ restore }: { restore: string | undefined }) => {
   useEffect(() => {
     document.title = "Can't load | Finances";
-  }, []);
+    return () => {
+      if (restore) document.title = restore;
+    };
+  }, [restore]);
   return null;
 };
+
+const focusHeading = () =>
+  document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true });
 
 export class ErrorBoundary extends Component<Props, State> {
   state: State = { error: null, key: this.props.resetKey };
@@ -34,12 +41,12 @@ export class ErrorBoundary extends Component<Props, State> {
     if (!error) return this.props.children;
     return (
       <div className="error-frame" role="alert">
-        <FrameTitle />
+        <FrameTitle restore={this.props.title} />
         <h2>Something broke</h2>
         <button
           type="button"
           className="btn primary"
-          onClick={() => this.setState({ error: null })}
+          onClick={() => this.setState({ error: null }, focusHeading)}
         >
           Retry
         </button>
