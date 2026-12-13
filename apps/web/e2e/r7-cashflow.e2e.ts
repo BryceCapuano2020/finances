@@ -12,7 +12,7 @@ test.describe("cash flow round 7", () => {
     const spent = ((await tile(page, "Spent").textContent()) ?? "").trim();
     await expect(
       page
-        .locator(".sidebar")
+        .getByRole("navigation", { name: "Main" })
         .getByRole("link", { name: /Spending/ })
         .first(),
     ).toContainText(spent);
@@ -80,12 +80,19 @@ test.describe("cash flow round 7", () => {
 
   test("opening a group keeps the columns and the chart in place", async ({ page }) => {
     await open(page);
+    const top = () =>
+      page.locator(".sankey").evaluate((el) => el.getBoundingClientRect().y + window.scrollY);
+    let topBefore = await top();
+    await expect(async () => {
+      const last = topBefore;
+      topBefore = await top();
+      expect(topBefore).toBe(last);
+    }).toPass();
     const before = (await node(page, "hub").boundingBox())?.x;
-    const top = await page.locator(".sankey").boundingBox();
     await node(page, "group:Food").click();
     await expect(node(page, "cat:groceries")).toBeVisible();
     expect((await node(page, "hub").boundingBox())?.x).toBeCloseTo(before ?? 0, 0);
-    expect((await page.locator(".sankey").boundingBox())?.y).toBeCloseTo(top?.y ?? 0, 0);
+    expect(await top()).toBeCloseTo(topBefore, 0);
     await expect(page.getByRole("navigation", { name: "Open groups" })).toHaveCount(0);
   });
 
