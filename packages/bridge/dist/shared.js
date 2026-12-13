@@ -163,23 +163,6 @@
     (t) => (withPending || !t.pending) && !isPersonTransfer(t)
   );
 
-  // ../core/src/flows/refunds.ts
-  var bigRefunds = (snapshot, month) => {
-    const expenseIds = new Set(snapshot.categories.filter(isExpense).map((c) => c.id));
-    const rows = countedTransactions(snapshot).filter(
-      (t) => monthOf(t.date) === month && t.categoryId !== null && expenseIds.has(t.categoryId)
-    );
-    const outflows = /* @__PURE__ */ new Map();
-    for (const t of rows) {
-      if (t.amountCents < 0) {
-        outflows.set(t.categoryId ?? "", (outflows.get(t.categoryId ?? "") ?? 0) - t.amountCents);
-      }
-    }
-    return rows.filter(
-      (t) => t.amountCents > 0 && t.countAsSpending === void 0 && t.amountCents > (outflows.get(t.categoryId ?? "") ?? 0)
-    ).map((t) => t.id);
-  };
-
   // ../core/src/budget/paybacks.ts
   var LOOK_BACK_DAYS = 30;
   var byDate = (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
@@ -211,19 +194,17 @@
   var idsOfKind = (snapshot, kind) => new Set(snapshot.categories.filter((c) => c.kind === kind).map((c) => c.id));
   var expenseTransactions = (snapshot, withPending = false) => {
     const ids = idsOfKind(snapshot, "expense");
+    const known = new Set(snapshot.categories.map((c) => c.id));
     return countedTransactions(snapshot, withPending).filter(
-      (t) => t.categoryId !== null && ids.has(t.categoryId)
+      (t) => t.categoryId === null || !known.has(t.categoryId) ? true : ids.has(t.categoryId)
     );
   };
   var spentCents = (transactions) => 0 - transactions.reduce((total, t) => total + t.amountCents, 0);
   var inMonth = (transactions, month) => transactions.filter((t) => monthOf(t.date) === month);
-  var countedIn = (snapshot, expenses, month) => {
-    const held = new Set(bigRefunds(snapshot, month));
-    return inMonth(linkPaybacks(expenses), month).filter(
-      (t) => t.countAsSpending !== false && !held.has(t.id)
-    );
+  var countedIn = (expenses, month) => {
+    return inMonth(linkPaybacks(expenses), month).filter((t) => t.countAsSpending !== false);
   };
-  var countedSpending = (snapshot, month, withPending = false) => countedIn(snapshot, expenseTransactions(snapshot, withPending), month);
+  var countedSpending = (snapshot, month, withPending = false) => countedIn(expenseTransactions(snapshot, withPending), month);
 
   // ../core/src/budget/stats.ts
   var median = (values) => {
@@ -249,7 +230,7 @@
     const expenses = expenseTransactions(snapshot, true);
     const byDate2 = /* @__PURE__ */ new Map();
     for (const month of new Set(months)) {
-      for (const t of countedIn(snapshot, expenses, month)) {
+      for (const t of countedIn(expenses, month)) {
         byDate2.set(t.date, (byDate2.get(t.date) ?? 0) - t.amountCents);
       }
     }
@@ -457,7 +438,7 @@
     const ranked2 = [...totals.entries()].sort((a, b) => b[1] - a[1]);
     const slice = ([id, cents]) => ({
       categoryId: id,
-      name: byId.get(id)?.name ?? id,
+      name: byId.get(id)?.name ?? "Uncategorized",
       group: byId.get(id)?.group ?? "",
       cents
     });
@@ -472,7 +453,7 @@
       snapshot.categories.filter((c) => c.variability === "flexible").map((c) => c.id)
     );
     const lines = budgetFor(snapshot, month).filter((l) => flexible.has(l.categoryId));
-    const counted = countedIn(snapshot, expenseTransactions(snapshot, true), month);
+    const counted = countedIn(expenseTransactions(snapshot, true), month);
     const budget = lines.reduce((sum3, l) => sum3 + l.plannedCents + l.rolloverCents, 0);
     const spent = lines.reduce((sum3, l) => sum3 + spentIn(counted, l.categoryId), 0);
     return {
@@ -484,7 +465,7 @@
     const past = monthOf(today) > month;
     const day = clampToMonth(today, month);
     const usual = comparePeriod(snapshot, periodOf("month", day), day, "usual");
-    const counted = countedIn(snapshot, expenseTransactions(snapshot, true), month);
+    const counted = countedIn(expenseTransactions(snapshot, true), month);
     const spent = spentCents(counted);
     const usualTotalCents = usual.referenceTotalCents;
     const usualToDate = past ? usualTotalCents : usual.referenceToDateCents;
@@ -501,6 +482,23 @@
       projectedCents: past ? spent : spent + ahead,
       breakdown: breakdownOf(counted, snapshot.categories)
     };
+  };
+
+  // ../core/src/flows/refunds.ts
+  var bigRefunds = (snapshot, month) => {
+    const expenseIds = new Set(snapshot.categories.filter(isExpense).map((c) => c.id));
+    const rows = countedTransactions(snapshot).filter(
+      (t) => monthOf(t.date) === month && t.categoryId !== null && expenseIds.has(t.categoryId)
+    );
+    const outflows = /* @__PURE__ */ new Map();
+    for (const t of rows) {
+      if (t.amountCents < 0) {
+        outflows.set(t.categoryId ?? "", (outflows.get(t.categoryId ?? "") ?? 0) - t.amountCents);
+      }
+    }
+    return rows.filter(
+      (t) => t.amountCents > 0 && t.countAsSpending === void 0 && t.amountCents > (outflows.get(t.categoryId ?? "") ?? 0)
+    ).map((t) => t.id);
   };
 
   // ../core/src/demo/today.ts
@@ -844,6 +842,16 @@
     return ranked(counts);
   };
   var incomeCategories = (snapshot) => snapshot.categories.filter((c) => c.kind === "income" && !c.disabled).map((c) => c.id);
+  var spreadAcrossGroups = (snapshot, popular) => {
+    const rank = (id) => {
+      const at = popular.indexOf(id);
+      return at < 0 ? popular.length : at;
+    };
+    const flexible = snapshot.categories.filter((c) => c.kind === "expense" && c.variability === "flexible" && !c.disabled).sort((a, b) => rank(a.id) - rank(b.id));
+    const leaders = /* @__PURE__ */ new Map();
+    for (const c of flexible) if (!leaders.has(c.group)) leaders.set(c.group, c.id);
+    return [.../* @__PURE__ */ new Set([...popular.slice(0, 1), ...leaders.values(), ...popular])];
+  };
   var suggestionsFor = (snapshot, t, popular) => {
     const merchant = normalize(t.merchant);
     const counts = /* @__PURE__ */ new Map();
@@ -851,7 +859,7 @@
       if (other.id === t.id || !other.categoryId || normalize(other.merchant) !== merchant) continue;
       counts.set(other.categoryId, (counts.get(other.categoryId) ?? 0) + 1);
     }
-    const fallback = t.amountCents > 0 ? [...incomeCategories(snapshot), ...popular] : popular;
+    const fallback = t.amountCents > 0 ? [...incomeCategories(snapshot), ...popular] : spreadAcrossGroups(snapshot, popular);
     const picks = [...t.categoryId ? [t.categoryId] : [], ...ranked(counts), ...fallback];
     return [...new Set(picks)].slice(0, MAX_SUGGESTIONS);
   };

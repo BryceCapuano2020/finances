@@ -7415,16 +7415,16 @@
   },
   "output": {
     "spending": {
-      "spentCents": 264976,
-      "heat": [1, 2, 0, 1, 4, 2, 2, 2, 3, 2, 1, 2, 3, 2]
+      "spentCents": 177776,
+      "heat": [1, 2, 0, 1, 4, 2, 2, 2, 2, 0, 0, 3, 3, 2]
     },
     "review": {
       "count": 16,
       "doneFraction": 0.2962962962962963
     },
     "plan": {
-      "flexLeftCents": 97235,
-      "usedFraction": 0.3665472312703583
+      "flexLeftCents": 187235,
+      "usedFraction": 0
     },
     "wealth": {
       "netWorthCents": 16778500
