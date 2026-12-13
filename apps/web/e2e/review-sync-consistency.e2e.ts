@@ -20,7 +20,7 @@ test("banner, sidebar and Transactions show the same review count", async ({ pag
   await openDemo(page, "/spending/transactions");
   const transactions = firstNumber(
     await page
-      .getByText(/\d+ need review/)
+      .getByText(/\d+ to review/)
       .first()
       .innerText(),
   );

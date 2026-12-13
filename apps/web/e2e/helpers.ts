@@ -25,7 +25,7 @@ export const goTo = (page: Page, route: string) =>
 
 export const reviewCount = async (page: Page): Promise<number> => {
   const text = await page
-    .getByText(/\d+ need review/)
+    .getByText(/\d+ to review/)
     .first()
     .innerText();
   return Number(text.match(/\d+/)?.[0]);

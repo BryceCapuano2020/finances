@@ -4,10 +4,12 @@ import { ErrorText } from "../../components/ErrorText.tsx";
 import { useData } from "../../data.tsx";
 import { CategoryPicker } from "../transactions/CategoryPicker.tsx";
 import { Card, Key } from "./Card.tsx";
+import type { ReviewTransaction } from "./contract.ts";
 import { Insights } from "./Insights.tsx";
 import { commandFor } from "./keys.ts";
 import { Next } from "./Next.tsx";
 import { pickerOrder } from "./order.ts";
+import { paidBackCents } from "./paidBack.ts";
 import { useReview } from "./useReview.ts";
 import "./review.css";
 
@@ -24,6 +26,11 @@ export const Review = () => {
   const wasPicker = useRef(false);
   const stage = useRef<HTMLDivElement>(null);
   const names = useMemo(() => new Map(snapshot.categories.map((c) => [c.id, c])), [snapshot]);
+  const links = snapshot.paybackLinks ?? [];
+  const byId = useMemo(
+    () => new Map(snapshot.transactions.map((t) => [t.id, t as ReviewTransaction])),
+    [snapshot.transactions],
+  );
   const accounts = useMemo(() => new Map(snapshot.accounts.map((a) => [a.id, a.name])), [snapshot]);
 
   useEffect(() => {
@@ -79,9 +86,11 @@ export const Review = () => {
     <div className="rv">
       <header className="rv-head">
         <h1 tabIndex={-1}>Review</h1>
-        <span className="rv-count num">
-          <strong>{r.remaining}</strong> To review
-        </span>
+        {r.remaining > 0 ? (
+          <span className="rv-count num">
+            <strong>{r.remaining}</strong> to review
+          </span>
+        ) : null}
       </header>
       <div
         className="rv-progress"
@@ -103,6 +112,7 @@ export const Review = () => {
           <>
             <Card
               item={r.item}
+              paidBack={paidBackCents(r.tx, links, byId)}
               tx={r.tx}
               account={accounts.get(r.tx.accountId) ?? ""}
               category={r.tx.categoryId ? names.get(r.tx.categoryId) : undefined}

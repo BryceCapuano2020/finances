@@ -20,7 +20,7 @@ test.describe("review inbox keys", () => {
 
   test("shows the heading, count, progress and next queue", async ({ page }) => {
     await expect(page.getByRole("heading", { name: "Review", level: 1 })).toBeVisible();
-    await expect(count(page)).toHaveText(/\d+ To review/);
+    await expect(count(page)).toHaveText(/\d+ to review/);
     await expect(page.locator(".rv-progress span").first()).toBeVisible();
     await expect(page.locator(".rv-next .rv-queue-row").first()).toBeVisible();
   });
@@ -29,7 +29,7 @@ test.describe("review inbox keys", () => {
     const first = await merchant(page).innerText();
     await page.keyboard.press("e");
     await expect(done(page)).toHaveCount(1);
-    await expect(count(page)).toHaveText(/\d+ To review/);
+    await expect(count(page)).toHaveText(/\d+ to review/);
     await expect(merchant(page)).not.toHaveText(first);
   });
 
@@ -105,6 +105,7 @@ test.describe("review inbox mouse", () => {
       .getByRole("button", { name: /Confirm/ })
       .click();
     await expect(done(page)).toHaveCount(1);
+    await page.waitForTimeout(450);
     await card(page)
       .getByRole("button", { name: /Exclude/ })
       .click();

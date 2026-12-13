@@ -209,6 +209,6 @@ test("the banner's review count matches the Review room", async ({ page }) => {
   const total = await count(/to review/);
   await openDemo(page, "/review");
   await expect(
-    page.locator(".rv-count").getByText(new RegExp(`^${total} To review$`)),
+    page.locator(".rv-count").getByText(new RegExp(`^${total} to review$`)),
   ).toBeVisible();
 });
