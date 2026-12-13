@@ -6,7 +6,7 @@ A native SwiftUI app that runs the same TypeScript logic as the web app. Only th
 
 The web app loads one raw `Snapshot` from `/api/snapshot` and computes every figure on the client with `packages/core`. The iOS app does the same thing on the phone.
 
-- `packages/bridge` exposes a small facade over core: JSON in, JSON out. esbuild bundles it into one file, `apps/ios/FinancesKit/Sources/FinancesKit/Resources/shared.js`.
+- `packages/bridge` exposes a small facade over core: JSON in, JSON out. esbuild bundles it into one file, `packages/bridge/dist/shared.js`. The iOS app references that file as a bundle resource.
 - The app runs that file in JavaScriptCore, off the main thread. No Swift port of finance logic.
 - `packages/bridge/golden/*.json` holds facade outputs for the synthetic demo snapshot. A vitest writes them and fails if they drift. Swift tests decode every golden file, so the Swift `Codable` types cannot drift from the TypeScript ones.
 - A vitest fails if the committed `shared.js` differs from a fresh build.
