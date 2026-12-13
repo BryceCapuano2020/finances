@@ -1,4 +1,4 @@
-import { formatAxis, formatDollars } from "@finances/core";
+import { formatAxis, formatNet } from "@finances/core";
 
 export interface EndLabel {
   name: string;
@@ -37,7 +37,7 @@ export const EndLabels = ({ labels }: { labels: EndLabel[] }) => (
     {labels.map((l) => (
       <span key={l.name} className="spend-end" style={{ top: l.y }}>
         <span>{l.name}</span>
-        <b className="num">{formatDollars(l.cents)}</b>
+        <b className="num">{formatNet(l.cents)}</b>
       </span>
     ))}
   </>

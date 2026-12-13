@@ -158,7 +158,7 @@ test("the suggested budget draft shows whole dollars", async ({ page }) => {
   for (const v of values) expect(v).toMatch(/^\$[\d,]+$/);
 });
 
-test("a disabled category leaves the Plan tiles", async ({ page }) => {
+test("a hidden category leaves the Plan rows and keeps the Plan tiles", async ({ page }) => {
   await openDemo(page, "/plan");
   await view(page, "Against plan");
   const before = await tile(page, "Flexible").innerText();
@@ -168,6 +168,6 @@ test("a disabled category leaves the Plan tiles", async ({ page }) => {
   await page.getByRole("button", { name: "Save" }).click();
   await goTo(page, "/plan");
   await view(page, "Against plan");
-  expect(await tile(page, "Flexible").innerText()).not.toBe(before);
+  expect(await tile(page, "Flexible").innerText()).toBe(before);
   await expect(row(page, "Flexible", "Groceries")).toHaveCount(0);
 });

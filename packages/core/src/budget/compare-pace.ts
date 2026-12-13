@@ -46,6 +46,24 @@ export const spendLookup = (snapshot: Snapshot, months: IsoMonth[]): ((date: Iso
   return (date) => byDate.get(date) ?? 0;
 };
 
+export const spendLookupByCategory = (
+  snapshot: Snapshot,
+  months: IsoMonth[],
+): Map<string, (date: IsoDate) => Cents> => {
+  const expenses = expenseTransactions(snapshot, true);
+  const known = new Set(snapshot.categories.filter((c) => c.kind === "expense").map((c) => c.id));
+  const byCategory = new Map<string, Map<IsoDate, Cents>>();
+  for (const month of new Set(months)) {
+    for (const t of countedIn(expenses, month)) {
+      if (!known.has(t.categoryId ?? "")) continue;
+      const days = byCategory.get(t.categoryId ?? "") ?? new Map<IsoDate, Cents>();
+      days.set(t.date, (days.get(t.date) ?? 0) - t.amountCents);
+      byCategory.set(t.categoryId ?? "", days);
+    }
+  }
+  return new Map([...byCategory].map(([id, days]) => [id, (date: IsoDate) => days.get(date) ?? 0]));
+};
+
 export const coversFrom = (snapshot: Snapshot, start: IsoDate, windowStart?: IsoDate): boolean => {
   const first = snapshot.transactions.map((t) => t.date).sort()[0];
   if (first === undefined) return false;

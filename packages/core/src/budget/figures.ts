@@ -1,10 +1,7 @@
 import { addMonths, daysBetween, monthEnd, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
-import { comparePeriod } from "../period/compare.ts";
-import { periodOf } from "../period/period.ts";
-import { categoryAverages } from "./averages.ts";
+import { type CategoryAverage, categoryAverages, flexibleRest } from "./averages.ts";
 import { upcomingBillCents } from "./calendar.ts";
-import { projectedCurve } from "./compare-pace.ts";
 import { spentInRange } from "./spend.ts";
 
 export interface RangeAverage {
@@ -21,18 +18,31 @@ export const projectedSpendCents = (
   snapshot: Snapshot,
   month: IsoMonth,
   today: IsoDate,
-  historyFrom?: IsoDate,
 ): number | null => {
   if (month !== monthOf(today)) return null;
-  const spent = spentInRange(snapshot, `${month}-01`, monthEnd(month));
-  const floor = spent + upcomingTotal(snapshot, month, today);
-  const cmp = comparePeriod(snapshot, periodOf("month", today), today, "usual", historyFrom);
-  const pace = cmp.referenceComplete ? projectedCurve(cmp.current, cmp.reference)?.at(-1) : null;
-  return Math.max(floor, pace ?? 0);
+  const rest = [...flexibleRest(snapshot, month, today).values()].reduce((a, b) => a + b, 0);
+  return (
+    spentInRange(snapshot, `${month}-01`, monthEnd(month)) +
+    upcomingTotal(snapshot, month, today) +
+    rest
+  );
 };
 
-export const rangeAverages = (
-  snapshot: Snapshot,
+type AveragesOf = (month: IsoMonth) => CategoryAverage[];
+
+export const memoAverages = (snapshot: Snapshot, today: IsoDate): AveragesOf => {
+  const cache = new Map<IsoMonth, CategoryAverage[]>();
+  return (month) => {
+    const known = cache.get(month);
+    if (known) return known;
+    const fresh = categoryAverages(snapshot, month, today);
+    cache.set(month, fresh);
+    return fresh;
+  };
+};
+
+export const proratedAverages = (
+  averagesOf: AveragesOf,
   from: IsoDate,
   to: IsoDate,
   today: IsoDate,
@@ -47,7 +57,7 @@ export const rangeAverages = (
     const through = today < end ? today : end;
     const days = daysBetween(start, end) + 1;
     const elapsed = through >= start ? daysBetween(start, through) + 1 : 0;
-    for (const a of categoryAverages(snapshot, m, today)) {
+    for (const a of averagesOf(m)) {
       const entry = totals.get(a.categoryId) ?? { avgCents: 0, toDateCents: 0 };
       entry.avgCents += whole
         ? a.avgMonthCents
@@ -60,6 +70,13 @@ export const rangeAverages = (
   }
   return totals;
 };
+
+export const rangeAverages = (
+  snapshot: Snapshot,
+  from: IsoDate,
+  to: IsoDate,
+  today: IsoDate,
+): Map<string, RangeAverage> => proratedAverages(memoAverages(snapshot, today), from, to, today);
 
 const wholeDollars = (cents: number): number => Math.round(cents / 100) * 100;
 

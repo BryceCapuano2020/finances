@@ -53,6 +53,17 @@ export const categoryAverages = (
 export const flexibleSpentCents = (snapshot: Snapshot, month: IsoMonth): number =>
   spentCents(countedSpending(includedFlexible(snapshot), month, true));
 
+export const flexibleRest = (
+  snapshot: Snapshot,
+  month: IsoMonth,
+  today: IsoDate,
+): Map<string, number> =>
+  new Map(
+    categoryAverages(includedFlexible(snapshot), month, today)
+      .map((a): [string, number] => [a.categoryId, a.avgMonthCents - a.avgToDateCents])
+      .filter(([, rest]) => rest > 0),
+  );
+
 export const projectedFlexibleCents = (
   snapshot: Snapshot,
   month: IsoMonth,
@@ -61,6 +72,11 @@ export const projectedFlexibleCents = (
   historyFrom?: IsoDate,
 ): number | null => {
   if (month !== monthOf(today)) return null;
+  if (to === "usual") {
+    const average = flexibleAverage(snapshot, month, today).monthCents;
+    const rest = [...flexibleRest(snapshot, month, today).values()].reduce((a, b) => a + b, 0);
+    return average > 0 ? flexibleSpentCents(snapshot, month) + rest : null;
+  }
   const cmp = comparePeriod(
     includedFlexible(snapshot),
     periodOf("month", today),
@@ -76,6 +92,7 @@ export const projectedFlexibleCents = (
 export interface FlexibleAverage {
   monthCents: number;
   toDateCents: number;
+  spentCents: number;
 }
 
 export const flexibleAverage = (
@@ -91,5 +108,9 @@ export const flexibleAverage = (
     "usual",
     historyFrom,
   );
-  return { monthCents: cmp.referenceTotalCents, toDateCents: cmp.referenceToDateCents };
+  return {
+    monthCents: cmp.referenceTotalCents,
+    toDateCents: cmp.referenceToDateCents,
+    spentCents: flexibleSpentCents(snapshot, month),
+  };
 };

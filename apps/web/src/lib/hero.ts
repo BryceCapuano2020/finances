@@ -51,6 +51,12 @@ export const spendingView = (
   return { cmp, bills, flexibleCents: flexible.spentCents };
 };
 
+export const landedAt = (curve: number[], endCents: number): number[] => {
+  const steps = Math.max(1, curve.length - 1);
+  const off = endCents - (curve.at(-1) ?? 0);
+  return curve.map((cents, i) => cents + Math.round((off * i) / steps));
+};
+
 export const gapSeries = (
   current: number[],
   reference: number[],

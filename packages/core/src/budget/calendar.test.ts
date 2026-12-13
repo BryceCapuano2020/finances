@@ -383,28 +383,78 @@ describe("flexibleOnly", () => {
   });
 });
 
-describe("bills are fixed categories only", () => {
-  it("leaves non monthly spending and streams out of paid and left", () => {
+describe("bills are fixed categories and non monthly categories with a stream", () => {
+  const insurance = (nextDate: string) =>
+    stream({
+      id: "s-cover",
+      cadence: "quarterly",
+      amountCents: -45000,
+      categoryId: "insurance",
+      lastDate: "2026-09-20",
+      nextDate,
+    });
+
+  it("counts a non monthly bill that is due as paid, left and on the calendar", () => {
     const snapshot = ledger({
       transactions: [
         spend("landlord", "2026-12-01", 150000, "rent"),
-        spend("annual", "2026-12-02", 9000, "insurance"),
+        spend("annual", "2026-12-02", 9000, "dining"),
       ],
-      recurring: [
-        stream({
-          id: "s-cover",
-          cadence: "monthly",
-          amountCents: -12000,
-          categoryId: "insurance",
-          lastDate: "2026-11-20",
-          nextDate: "2026-12-20",
-        }),
-      ],
+      recurring: [insurance("2026-12-20")],
     });
     expect(billsPaid(snapshot, "2026-12", "2026-12-10")).toEqual({
       paidCents: 150000,
-      totalCents: 150000,
+      totalCents: 195000,
     });
+    expect(billsLeftCents(snapshot, "2026-12", "2026-12-10")).toBe(45000);
+    const days = calendarMonth(snapshot, "2026-12", "2026-12-10");
+    expect(day(days, "2026-12-20")?.bills).toMatchObject([{ categoryId: "insurance" }]);
+    expect(upcomingBillCents(snapshot, "2026-12", "2026-12-10").get("2026-12-20")).toBe(45000);
+  });
+
+  it("leaves a non monthly category without a stream out", () => {
+    const snapshot = ledger({
+      transactions: [spend("annual", "2026-12-02", 9000, "insurance")],
+    });
+    expect(billsPaid(snapshot, "2026-12", "2026-12-10")).toEqual({ paidCents: 0, totalCents: 0 });
+  });
+});
+
+describe("paid bills are the charges", () => {
+  it("keeps a refund in the same category from standing in for the payment", () => {
+    const snapshot = ledger({
+      transactions: [
+        spend("landlord", "2026-11-01", 200000, "rent"),
+        spend("refund", "2026-11-12", -150000, "rent"),
+      ],
+    });
+    const days = calendarMonth(snapshot, "2026-11", "2026-12-10");
+    expect(day(days, "2026-11-01")?.bills).toMatchObject([
+      { categoryId: "rent", amountCents: 200000 },
+    ]);
+    expect(day(days, "2026-11-12")?.bills).toEqual([]);
+  });
+});
+
+describe("inferred bills", () => {
+  const history = ["2026-08", "2026-09", "2026-10", "2026-11", "2026-12"].map((m, i) =>
+    spend(`power-${m}`, `${m}-09`, 9000 + i * 100, "rent"),
+  );
+
+  it("projects the next due date and amount of a bill with a steady cadence and no stream", () => {
+    const snapshot = ledger({ transactions: history });
+    expect(upcomingBillCents(snapshot, "2027-01", "2026-12-10").get("2027-01-09")).toBe(9200);
+    expect(billsLeftCents(snapshot, "2027-01", "2026-12-10")).toBe(9200);
+  });
+
+  it("needs a steady rhythm", () => {
+    const uneven = [
+      spend("a", "2026-08-02", 9000, "rent"),
+      spend("b", "2026-09-25", 9000, "rent"),
+      spend("c", "2026-10-03", 9000, "rent"),
+    ];
+    const snapshot = ledger({ transactions: uneven });
+    expect(billsLeftCents(snapshot, "2027-01", "2026-12-10")).toBe(0);
   });
 });
 

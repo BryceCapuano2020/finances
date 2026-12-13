@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { rangeAverages } from "../budget/figures.ts";
 import { ledger, spend } from "../budget/fixtures.ts";
 import { tx } from "../insights/testkit.ts";
 import { comparePeriod, periodCompareAvailability } from "./compare.ts";
@@ -119,31 +120,41 @@ describe("comparePeriod usual", () => {
     expect(usual.reference).toHaveLength(31);
   });
 
-  it("uses the same weekday over recent weeks for a day", () => {
-    const snapshot = s([
-      spend("w1", "2026-12-02", 100),
-      spend("w2", "2026-11-25", 300),
-      spend("w3", "2026-11-18", 200),
-      spend("other", "2026-12-05", 9999),
-    ]);
-    const r = comparePeriod(snapshot, periodOf("day", TODAY), TODAY, "usual");
-    expect(r.reference).toEqual([0, 200]);
+  const monthlyDining = s(
+    ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"].map((m) =>
+      spend(`m${m}`, `${m}-10`, 3100),
+    ),
+  );
+
+  it("is the daily average times one day for a day", () => {
+    const r = comparePeriod(monthlyDining, periodOf("day", TODAY), TODAY, "usual");
+    expect(r.reference).toEqual([0, 100]);
   });
 
-  it("uses recent weeks for a week", () => {
-    const snapshot = s([
-      spend("w1", "2026-12-01", 100),
-      spend("w2", "2026-11-24", 300),
-      spend("w3", "2026-11-16", 200),
-    ]);
-    const r = comparePeriod(snapshot, periodOf("week", TODAY), TODAY, "usual");
-    expect(r.referenceTotalCents).toBe(200);
+  it("is the daily average times seven for a week", () => {
+    const r = comparePeriod(monthlyDining, periodOf("week", TODAY), TODAY, "usual");
+    expect(r.referenceTotalCents).toBe(700);
+    expect(r.reference).toHaveLength(8);
+    expect(r.reference[3]).toBe(300);
   });
 
-  it("uses previous years for a year", () => {
-    const snapshot = s([spend("a", "2024-01-01", 100), spend("b", "2025-03-01", 300)]);
-    const r = comparePeriod(snapshot, periodOf("year", TODAY), TODAY, "usual");
-    expect(r.referenceTotalCents).toBe(200);
+  it("adds the monthly averages for a year", () => {
+    const months = Array.from({ length: 12 }, (_, i) => `2025-${String(i + 1).padStart(2, "0")}`);
+    const past = s(months.map((m) => spend(`y${m}`, `${m}-01`, 3100)));
+    const r = comparePeriod(past, periodOf("year", TODAY), TODAY, "usual");
+    const rows = [...rangeAverages(past, "2026-01-01", "2026-12-31", TODAY).values()];
+    expect(r.referenceTotalCents).toBe(rows.reduce((total, a) => total + a.avgCents, 0));
+    expect(r.referenceTotalCents).toBeGreaterThan(0);
+  });
+
+  it("sums the category medians, not the median of the totals", () => {
+    const rows = ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"];
+    const skewed = s([
+      ...rows.map((m, i) => spend(`d${m}`, `${m}-10`, i === 0 ? 100000 : 1000)),
+      ...rows.map((m, i) => spend(`r${m}`, `${m}-10`, i === 1 ? 100000 : 1000, "rent")),
+    ]);
+    const r = comparePeriod(skewed, periodOf("month", TODAY), TODAY, "usual");
+    expect(r.referenceTotalCents).toBe(2000);
   });
 
   it("is empty and incomplete without history", () => {

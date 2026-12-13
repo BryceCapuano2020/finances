@@ -1,6 +1,14 @@
 import { countedSpending } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { calendarMonthOf, gapChart, gapSeries, heroChip, spendingView, tintFor } from "./hero.ts";
+import {
+  calendarMonthOf,
+  gapChart,
+  gapSeries,
+  heroChip,
+  landedAt,
+  spendingView,
+  tintFor,
+} from "./hero.ts";
 
 describe("heroChip", () => {
   it("points down in green when under usual and up in plain ink when over", () => {
@@ -105,6 +113,13 @@ describe("spendingView", () => {
     );
     expect(band.flexibleCents).toBe(flexible.cmp.spentCents);
     expect(bills.every((c, i) => c >= (bills[i - 1] ?? 0))).toBe(true);
+  });
+});
+
+describe("landedAt", () => {
+  it("moves the end of a projection to the headline and keeps the start", () => {
+    expect(landedAt([100, 150, 200], 300)).toEqual([100, 200, 300]);
+    expect(landedAt([100, 150, 200], 200)).toEqual([100, 150, 200]);
   });
 });
 

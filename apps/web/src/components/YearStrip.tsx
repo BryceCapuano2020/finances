@@ -1,5 +1,5 @@
 import {
-  formatDollars,
+  formatNet,
   type IsoDate,
   type Period,
   type PeriodKind,
@@ -58,7 +58,7 @@ export const YearStrip = ({ kinds = PERIOD_KINDS }: { kinds?: readonly PeriodKin
           <h2 className="strip-year">{year}</h2>
           <div className="hero-fig">
             <div className="label">Year total</div>
-            <div className="num value">{formatDollars(total)}</div>
+            <div className="num value">{formatNet(total)}</div>
           </div>
         </div>
         <div className="strip-legend" aria-hidden="true">
@@ -124,7 +124,7 @@ export const YearStrip = ({ kinds = PERIOD_KINDS }: { kinds?: readonly PeriodKin
             label={`Spending by day in ${year}`}
             info={{
               disabled: (date) => stripDisabled(date, limits),
-              label: (date) => `${longDay(date)}, ${formatDollars(spent.get(date) ?? 0)}`,
+              label: (date) => `${longDay(date)}, ${formatNet(spent.get(date) ?? 0)}`,
               periodAt,
               select: (date) => setPeriod(periodAt(date)),
               selected: period,
