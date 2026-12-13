@@ -34,6 +34,16 @@ const sam = tx("Sam", 3000, { date: "2030-12-10" });
 const lee = tx("Lee", 1500, { date: "2030-12-11" });
 
 describe("paybackNet", () => {
+  it("caps a payback larger than the charge", () => {
+    const small = tx("Small", -614);
+    const big = tx("Big", 3000);
+    expect(paybackNet(small, [link("l1", "Small", "Big", true)], byId([small, big]))).toEqual({
+      grossCents: 614,
+      paybackCents: 614,
+      netCents: 0,
+    });
+  });
+
   it("is null without confirmed links", () => {
     expect(
       paybackNet(dinner, [link("l1", "Dinner", "Sam", false)], byId([dinner, sam])),

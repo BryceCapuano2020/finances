@@ -1,16 +1,20 @@
 import { type Category, formatCents, type Tag } from "@finances/core";
+import { X } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "../../api.ts";
 import { Drawer } from "../../components/Drawer.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { Select } from "../../components/Select.tsx";
+import { useToast } from "../../components/Toast.tsx";
+import { useData } from "../../data.tsx";
 import { fullDate, shortDate } from "../../lib/dates.ts";
-import type { Transaction } from "../../lib/merchant.ts";
+import { displayName, type Transaction } from "../../lib/merchant.ts";
 import type { NetCost } from "../../lib/paybacks.ts";
-import { buildPatch, type TxPatch } from "../../lib/transactionPatch.ts";
+import type { TxPatch } from "../../lib/transactionPatch.ts";
+import { txAmount } from "../../lib/txAmount.ts";
 import { RuleOffer } from "./RuleOffer.tsx";
 import { TagEditor } from "./TagEditor.tsx";
-import { useChargeTitle, useRowTitle } from "./TxTitle.tsx";
+import { useRowTitle } from "./TxTitle.tsx";
 
 export const Panel = ({
   tx,
@@ -37,74 +41,87 @@ export const Panel = ({
   onSave: (patch: TxPatch) => Promise<void>;
   onClose: () => void;
 }) => {
-  const [categoryId, setCategoryId] = useState(tx.categoryId ?? "");
+  const toast = useToast();
+  const { allAccounts } = useData();
   const [notes, setNotes] = useState(tx.notes);
-  const [reviewed, setReviewed] = useState(tx.reviewed);
+  const [picked, setPicked] = useState(false);
   const [error, setError] = useState("");
   const { title } = useRowTitle(tx);
-  const chargeTitle = useChargeTitle();
+  const category = categories.find((c) => c.id === tx.categoryId);
+  const amount = txAmount(tx, category, false);
+  const canPayback =
+    tx.amountCents > 0 && category?.kind !== "income" && category?.kind !== "transfer";
 
-  const save = async () => {
-    try {
-      const patch = buildPatch(
-        { categoryId: tx.categoryId, notes: tx.notes, reviewed: tx.reviewed },
-        { categoryId, notes, reviewed },
-      );
-      if (Object.keys(patch).length > 0) await onSave(patch);
-      onClose();
-    } catch (e) {
-      setError(
-        e instanceof ApiError && e.status === 404
-          ? "This transaction no longer exists."
-          : "Could not save. Try again.",
-      );
-    }
+  const fail = (e: unknown) =>
+    setError(
+      e instanceof ApiError && e.status === 404
+        ? "This transaction no longer exists."
+        : "Could not save. Try again.",
+    );
+
+  const saveNotes = async () => {
+    if (notes !== tx.notes) await onSave({ notes });
+  };
+  const closeSaving = () => saveNotes().then(onClose, fail);
+
+  const pickCategory = (value: string) => {
+    const before = tx.categoryId;
+    setError("");
+    setPicked(true);
+    onSave({ categoryId: value || null }).then(
+      () =>
+        toast.show("Category saved", {
+          label: "Undo",
+          run: () => onSave({ categoryId: before }).catch(fail),
+        }),
+      fail,
+    );
   };
 
   return (
-    <Drawer label="Transaction details" onClose={onClose}>
+    <Drawer label="Transaction details" onClose={closeSaving}>
       <div className="row-between">
         <h2>{title}</h2>
-        <button type="button" className="btn ghost" aria-label="Close details" onClick={onClose}>
-          Close
+        <button
+          type="button"
+          className="btn ghost icon-only"
+          aria-label="Close details"
+          onClick={closeSaving}
+        >
+          <X size={16} aria-hidden="true" />
         </button>
       </div>
-      <div className="num panel-amount">{formatCents(tx.amountCents)}</div>
-      <div className="muted small">
-        {fullDate(tx.date)} {tx.pending ? "Pending" : ""}
+      <div className={`num panel-amount ${amount.tone}`}>{amount.text}</div>
+      <div className="row-between">
+        <span className="muted small">{fullDate(tx.date)}</span>
+        {tx.pending ? <span className="tag">Pending</span> : null}
       </div>
-      <div className="muted small">{tx.rawDescription}</div>
       <Select
         label="Category"
-        value={categoryId}
+        value={tx.categoryId ?? ""}
         placeholder="Uncategorized"
         options={[
           { value: "", label: "Uncategorized" },
           ...categories
-            .filter((c) => !c.disabled)
+            .filter((c) => !c.disabled || c.id === tx.categoryId)
             .map((c) => ({ value: c.id, label: c.name, hint: c.group })),
         ]}
-        onChange={setCategoryId}
+        onChange={pickCategory}
       />
-      {categoryId ? (
-        <RuleOffer
-          tx={tx}
-          categoryId={categoryId}
-          categoryName={categories.find((c) => c.id === categoryId)?.name ?? ""}
-        />
-      ) : null}
-      {tx.amountCents > 0 ? (
+      {canPayback ? (
         <Select
           label="Payback"
           value={paybackChargeId}
           placeholder="None"
           options={[
             { value: "", label: "None" },
-            ...charges.map((c) => ({
-              value: c.id,
-              label: chargeTitle(c),
-              hint: `${shortDate(c.date)} ${formatCents(Math.abs(c.amountCents))}`,
-            })),
+            ...charges
+              .filter((c) => categories.find((k) => k.id === c.categoryId)?.kind !== "transfer")
+              .map((c) => ({
+                value: c.id,
+                label: displayName(c, allAccounts),
+                hint: `${shortDate(c.date)} ${formatCents(Math.abs(c.amountCents))}`,
+              })),
           ]}
           onChange={(id) =>
             onSetPayback(id || null).catch(() => setError("Could not link. Try again."))
@@ -125,16 +142,25 @@ export const Panel = ({
       ) : null}
       <label className="field">
         Notes
-        <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <textarea
+          rows={3}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          onBlur={() => saveNotes().catch(fail)}
+        />
       </label>
       <label className="check-row">
-        <input type="checkbox" checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} />{" "}
+        <input
+          type="checkbox"
+          checked={tx.reviewed}
+          onChange={(e) => onSave({ reviewed: e.target.checked }).catch(fail)}
+        />{" "}
         Reviewed
       </label>
       <ErrorText message={error} />
-      <button type="button" className="btn primary" onClick={save}>
-        Save
-      </button>
+      {picked && category ? (
+        <RuleOffer tx={tx} categoryId={category.id} categoryName={category.name} />
+      ) : null}
     </Drawer>
   );
 };

@@ -14,8 +14,11 @@ export const paybackNet = (
 ): NetCost | null => {
   const confirmed = links.filter((l) => l.confirmed && l.chargeId === charge.id);
   if (confirmed.length === 0) return null;
-  const paybackCents = confirmed.reduce((s, l) => s + (byId.get(l.paybackId)?.amountCents ?? 0), 0);
   const grossCents = Math.abs(charge.amountCents);
+  const paybackCents = Math.min(
+    grossCents,
+    confirmed.reduce((s, l) => s + (byId.get(l.paybackId)?.amountCents ?? 0), 0),
+  );
   return { grossCents, paybackCents, netCents: grossCents - paybackCents };
 };
 

@@ -887,6 +887,11 @@ button.chip[aria-pressed="true"] {
   gap: var(--s1);
   align-items: flex-start;
 }
+.rule-offer .btn {
+  text-align: left;
+  height: auto;
+  white-space: normal;
+}
 .rules-stage {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1434,6 +1439,7 @@ button.chip[aria-pressed="true"] {
   color: var(--text-3);
   cursor: pointer;
   padding: 0 var(--s1);
+  vertical-align: middle;
 }
 .net-cost summary {
   cursor: pointer;
@@ -1481,7 +1487,16 @@ button.chip[aria-pressed="true"] {
   line-height: 38px;
   font-weight: 600;
 }
+.drawer-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 14;
+  background: rgba(0, 0, 0, 0.18);
+}
 @media (min-width: 1100px) {
+  .drawer-scrim {
+    display: none;
+  }
   .shell:has(.drawer) main {
     margin-right: calc(400px + var(--s4));
   }

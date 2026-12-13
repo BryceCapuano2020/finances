@@ -27,7 +27,10 @@ const foldPaybacks = (snapshot: Snapshot, transactions: Transaction[]): Transact
     const charge = byId.get(link.chargeId);
     const payback = byId.get(link.paybackId);
     if (!charge || !payback) continue;
-    returned.set(charge.id, (returned.get(charge.id) ?? 0) + payback.amountCents);
+    returned.set(
+      charge.id,
+      Math.min(Math.abs(charge.amountCents), (returned.get(charge.id) ?? 0) + payback.amountCents),
+    );
     folded.add(payback.id);
   }
   return transactions

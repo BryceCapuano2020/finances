@@ -1,4 +1,5 @@
 import type { Tag } from "@finances/core";
+import { X } from "lucide-react";
 import { useState } from "react";
 import type { Transaction } from "../../lib/merchant.ts";
 
@@ -16,9 +17,9 @@ export const TagEditor = ({
   const [text, setText] = useState("");
   const current = tx.tagIds ?? [];
   const byId = new Map(tags.map((t) => [t.id, t]));
+  const name = text.trim();
 
   const add = async () => {
-    const name = text.trim().replace(/^#/, "");
     if (!name) return;
     const existing = tags.find((t) => t.name.toLowerCase() === name.toLowerCase());
     const tag = existing ?? (await onCreate(name));
@@ -29,26 +30,27 @@ export const TagEditor = ({
   return (
     <div className="tag-editor">
       <div className="label small">Tags</div>
-      <div className="tag-list">
-        {current.map((id) => (
-          <span key={id} className="tag-item">
-            #{byId.get(id)?.name ?? id}
-            <button
-              type="button"
-              aria-label={`Remove tag ${byId.get(id)?.name ?? id}`}
-              onClick={() => onSet(current.filter((t) => t !== id))}
-            >
-              x
-            </button>
-          </span>
-        ))}
-      </div>
+      {current.length > 0 ? (
+        <div className="tag-list">
+          {current.map((id) => (
+            <span key={id} className="tag-item">
+              #{byId.get(id)?.name ?? id}
+              <button
+                type="button"
+                aria-label={`Remove tag ${byId.get(id)?.name ?? id}`}
+                onClick={() => onSet(current.filter((t) => t !== id))}
+              >
+                <X size={12} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : null}
       <input
         aria-label="Add tag"
-        list="tag-options"
-        placeholder="Add a tag and press Enter"
+        placeholder="Tag"
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => setText(e.target.value.replace(/^#+/, ""))}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
@@ -56,11 +58,6 @@ export const TagEditor = ({
           }
         }}
       />
-      <datalist id="tag-options">
-        {tags.map((t) => (
-          <option key={t.id} value={t.name} />
-        ))}
-      </datalist>
     </div>
   );
 };
