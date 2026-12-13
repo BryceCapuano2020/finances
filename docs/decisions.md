@@ -153,6 +153,13 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 - Not built: investment depth, bill cancellation, multi-currency, Amazon and receipts, an in-app assistant.
 - iOS gets its own session, started by the owner.
 
+## Refunds and the net rule (2026-12-13)
+
+- A big refund stays out of spending until it is reviewed. Confirm in Review nets it inside its category. Exclude keeps it out for good.
+- A manual edit always wins over a rule or the hold.
+- Moving a charge between categories never changes total spending.
+- A saved rule applies only to its own rows and never overrides a manual edit.
+
 ## Open
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens
