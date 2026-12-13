@@ -7,10 +7,15 @@ const tile = (page: Page, label: string) =>
   page.locator(".tile").filter({ hasText: label }).locator(".value");
 
 test.describe("cash flow round 7", () => {
-  test("the tiles equal what the chart draws", async ({ page }) => {
+  test("Spent matches the sidebar Spending figure", async ({ page }) => {
     await open(page);
-    const income = ((await tile(page, "Income").textContent()) ?? "").trim();
-    await expect(node(page, "hub")).toContainText(income);
+    const spent = ((await tile(page, "Spent").textContent()) ?? "").trim();
+    await expect(
+      page
+        .locator(".sidebar")
+        .getByRole("link", { name: /Spending/ })
+        .first(),
+    ).toContainText(spent);
   });
 
   test("the plan slider range stays put while it moves", async ({ page }) => {

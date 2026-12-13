@@ -310,7 +310,7 @@ describe("cashFlowView totals", () => {
   const cats = [...categories, cat("transit", "Living", "expense")];
   const view = (txs: Transaction[], from: IsoDate, to: IsoDate) =>
     cashFlowView(brandSnapshot(snapshotOf(cats, txs, to)), from, to, "2031-06-01");
-  it("counts money in and spending the way the chart draws them", () => {
+  it("counts income without net-in nodes and nets them out of spending", () => {
     const n = (kind: FlowNode["kind"], valueCents: number): FlowNode => ({
       id: kind,
       label: kind,
@@ -324,7 +324,7 @@ describe("cashFlowView totals", () => {
       ...view([], "2030-12-01", "2030-12-31").flow,
       nodes: [n("income", 320000), n("netIn", 500), n("expected", 900), n("group", 200000)],
     };
-    expect(flowTotals(flow)).toEqual({ incomeCents: 320500, spentCents: 200000 });
+    expect(flowTotals(flow)).toEqual({ incomeCents: 320000, spentCents: 199500 });
   });
   it("shows no saving figures for a period with no income", () => {
     const v = view([], "2031-01-01", "2031-12-31");

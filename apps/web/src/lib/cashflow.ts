@@ -26,13 +26,12 @@ export interface FlowTotals {
   spentCents: number;
 }
 
+const sumOf = (flow: CashFlow, kind: string): number =>
+  flow.nodes.filter((n) => n.kind === kind).reduce((sum, n) => sum + n.valueCents, 0);
+
 export const flowTotals = (flow: CashFlow): FlowTotals => ({
-  incomeCents: flow.nodes
-    .filter((n) => n.kind === "income" || n.kind === "netIn")
-    .reduce((sum, n) => sum + n.valueCents, 0),
-  spentCents: flow.nodes
-    .filter((n) => n.kind === "group")
-    .reduce((sum, n) => sum + n.valueCents, 0),
+  incomeCents: sumOf(flow, "income"),
+  spentCents: sumOf(flow, "group") - sumOf(flow, "netIn"),
 });
 
 export interface CashFlowView {

@@ -91,7 +91,7 @@ for (const size of [
       await expect(page.locator(".sankey-node[data-kind='income']")).toHaveCount(1);
     });
 
-    test("the chart's spending equals the Spent figure", async ({ page }) => {
+    test("Spent is the chart's spending net of net-in refunds", async ({ page }) => {
       await open(page);
       const spent = (
         await page.locator(".tile").filter({ hasText: "Spent" }).locator(".value").innerText()
@@ -111,7 +111,15 @@ for (const size of [
               Number((r.querySelectorAll("td")[0]?.textContent ?? "").replace(/[$,]/g, "")),
             ),
         );
-      const groupsTotal = total.reduce((s, n) => s + n, 0);
+      const netIn = await page
+        .locator(".flow-table tbody tr:not(.child)")
+        .filter({ hasText: "net in" })
+        .evaluateAll((rows) =>
+          rows.map((r) =>
+            Number((r.querySelectorAll("td")[0]?.textContent ?? "").replace(/[+$,]/g, "")),
+          ),
+        );
+      const groupsTotal = total.reduce((s, n) => s + n, 0) - netIn.reduce((s, n) => s + n, 0);
       expect(`$${groupsTotal.toLocaleString("en-US")}`).toBe(spent);
     });
 
