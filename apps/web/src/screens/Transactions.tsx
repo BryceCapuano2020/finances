@@ -1,7 +1,7 @@
 import {
   type Category,
-  formatDayNet,
   formatDollars,
+  formatNet,
   isIsoMonth,
   reviewQueue,
   type TransactionQuery,
@@ -42,12 +42,10 @@ const isTyping = (target: EventTarget | null): boolean =>
     target.closest(".menu-popover") !== null);
 
 const DaySpend = ({ cents }: { cents: number }) =>
-  cents === 0 ? null : (
-    <span className={`num ${cents < 0 ? "pos" : ""}`}>{formatDayNet(cents)}</span>
-  );
+  cents === 0 ? null : <span className={`num ${cents < 0 ? "pos" : ""}`}>{formatNet(cents)}</span>;
 
 export const Transactions = () => {
-  const { snapshot, savedFilters, today, allAccounts } = useData();
+  const { snapshot, savedFilters, allAccounts } = useData();
   const { categories } = snapshot;
   const accounts = useMemo(
     () => snapshot.accounts.filter((a) => !a.id.startsWith(HISTORY_PREFIX)),
@@ -268,7 +266,7 @@ export const Transactions = () => {
           {groups.map((g) => (
             <section key={g.date} aria-label={g.date}>
               <h3 className="day-head">
-                <span>{g.date === today ? "Today" : longDay(g.date)}</span>
+                <span>{longDay(g.date)}</span>
                 <DaySpend cents={daySpend.get(g.date) ?? 0} />
               </h3>
               {g.items.map((t) => {

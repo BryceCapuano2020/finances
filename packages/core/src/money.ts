@@ -12,18 +12,14 @@ export const formatDollars = (cents: number): string => {
   return cents < 0 && whole !== 0 ? `-${text}` : text;
 };
 
-export const formatDayNet = (spentCents: number): string =>
-  spentCents < 0 ? formatSigned(-spentCents) : formatDollars(spentCents);
-
 export const formatPercent = (ratio: number, digits = 1): string =>
   `${(ratio * 100).toFixed(digits)}%`;
 
 const MINUS = "\u2212";
 
-export const formatNet = (cents: number): string => {
-  const text = formatDollars(Math.abs(cents));
-  return cents < 0 && text !== "$0" ? `${MINUS}${text}` : text;
-};
+export const formatNet = (spentCents: number): string =>
+  spentCents < 0 ? formatSigned(-spentCents) : formatDollars(spentCents);
+
 const STEPS = [1, 2, 2.5, 5, 10];
 
 export const niceTicks = (max: number, count: number): number[] => {

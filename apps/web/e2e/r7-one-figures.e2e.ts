@@ -1,7 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { goTo, openDemo } from "./helpers.ts";
 
-const MINUS = "−";
 const DEC = "month:2030-12-01";
 const NOV = "month:2030-11-01";
 const JAN = "month:2031-01-01";
@@ -87,21 +86,21 @@ test("a category reads the same average, by-today and difference on Plan and Cas
   expect(plan[3]).toMatch(/^\+\$\d+/);
 });
 
-test("net refunds read with one minus and one sign everywhere", async ({ page }) => {
+test("net refunds read +, with no hyphen minus, everywhere", async ({ page }) => {
   await openDemo(page, `/plan?p=${DEC}`);
   const planShopping = (await planRow(page, "Shopping").locator("td").allInnerTexts()).map((t) =>
     t.trim(),
   );
-  expect(planShopping[1]).toBe(`${MINUS}$725`);
+  expect(planShopping[1]).toBe("+$725");
   const main = await page.locator("main").innerText();
   expect(main).not.toMatch(/-\$\d/);
   await openCashTable(page, DEC);
-  expect((await cells(page, "Shopping net in"))[0]).toBe(`${MINUS}$725`);
+  expect((await cells(page, "Shopping net in"))[0]).toBe("+$725");
   await goTo(page, `/spending?p=${DEC}`);
   await page.getByRole("button", { name: /Other/ }).click();
   await expect(
     page.locator(".breakdown .inside li", { hasText: "Shopping" }).locator(".amount"),
-  ).toHaveText(`${MINUS}$725`);
+  ).toHaveText("+$725");
 });
 
 test("the sidebar and Cash flow spend match Overview", async ({ page }) => {

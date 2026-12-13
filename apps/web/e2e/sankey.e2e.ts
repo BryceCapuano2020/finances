@@ -86,7 +86,7 @@ for (const size of [
       await expect(node(page, "hub")).toContainText("Money in");
       const netIn = node(page, "in:restaurants");
       await expect(netIn).toContainText("Restaurants net in");
-      await expect(netIn).toContainText("\u2212$40");
+      await expect(netIn).toContainText("+$40");
       await expect(page.locator('.sankey-node[data-id="inc:paycheck"]')).toContainText("Paychecks");
       await expect(page.locator(".sankey-node[data-kind='income']")).toHaveCount(1);
     });

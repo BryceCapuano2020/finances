@@ -130,7 +130,7 @@ test("bills and flexible spending match the Spending screen", async ({ page }) =
   const hero = page.locator('section[aria-label="Spending pace"]');
   await expect(hero).toContainText("Flexible spent");
   const text = (await hero.innerText()).replace(/\s+/g, " ");
-  const flexible = text.match(/Flexible spent\s*([-\u2212]?\$[\d,]+)/)?.[1];
+  const flexible = text.match(/Flexible spent\s*([-\u2212+]?\$[\d,]+)/)?.[1];
   const projected = text.match(/Projected flexible\s*(\$[\d,]+)/)?.[1];
   expect(flexible).toBeTruthy();
   expect(projected).toBeTruthy();
