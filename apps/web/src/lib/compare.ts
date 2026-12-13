@@ -8,7 +8,7 @@ const COMPARE_VALUES: CompareTo[] = ["usual", "previous", "lastYear"];
 const monthShort = (iso: string): string => MONTHS[Number(iso.slice(5, 7)) - 1] ?? "";
 
 export const compareOptions = (kind: PeriodKind): { value: CompareTo; label: string }[] => [
-  { value: "usual", label: `Usual ${kind}` },
+  { value: "usual", label: `Average ${kind}` },
   { value: "previous", label: `Previous ${kind}` },
   ...(kind === "year" ? [] : [{ value: "lastYear" as const, label: `Same ${kind} last year` }]),
 ];
@@ -32,11 +32,14 @@ const lastYearName = (kind: PeriodKind, start: IsoDate): string => {
   return kind === "year" ? start.slice(0, 4) : "Last year";
 };
 
-export const referenceName = (to: CompareTo, label: ReferenceLabel): string => {
+export const referenceName = (to: CompareTo, label: ReferenceLabel, period: PeriodKind): string => {
   const kind = label.kind;
-  if (to === "usual" || kind === "usual" || !label.period) return "Usual";
+  if (to === "usual" || kind === "usual" || !label.period) return `Avg ${period}`;
   return to === "previous" ? previousName(kind, label.period) : lastYearName(kind, label.period);
 };
 
 export const referencePoint = (kind: "week" | "year", day: IsoDate): string =>
   kind === "week" ? (WEEKDAYS[new Date(`${day}T00:00:00Z`).getUTCDay()] ?? "") : monthShort(day);
+
+export const versusName = (name: string): string =>
+  /^(Avg|Last|Yesterday)/.test(name) ? name.toLowerCase() : name;

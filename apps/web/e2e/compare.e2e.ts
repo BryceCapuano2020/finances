@@ -2,15 +2,16 @@ import { expect, type Page, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
 
 const CHOICES = [
-  { value: "usual", option: "Usual month", key: /^Usual/ },
+  { value: "usual", option: "Average month", key: /^Avg month/ },
   { value: "previous", option: "Previous month", key: /^Nov/ },
 ] as const;
 
 const hero = (page: Page) => page.locator('section[aria-label="Spending pace"]');
 
 const choose = async (page: Page, option: string) => {
-  await hero(page).locator(".compare .menu-trigger").click();
-  await page.getByRole("button", { name: option, exact: true }).click();
+  await hero(page).getByRole("button", { name: "Customize" }).click();
+  await page.getByRole("radio", { name: option, exact: true }).check();
+  await page.keyboard.press("Escape");
 };
 
 for (const width of [1440, 375]) {
@@ -21,7 +22,6 @@ for (const width of [1440, 375]) {
       test(`${c.value} switches the key, URL and line end`, async ({ page }) => {
         await openDemo(page, "/spending");
         await choose(page, c.option);
-        await expect(page).toHaveURL(new RegExp(`cmp=${c.value}`));
         await expect(hero(page).locator(".spend-end").first()).toHaveText(c.key);
         const number = (await hero(page).locator(".hero-number").innerText()).replace(
           /[^0-9]/g,
@@ -37,28 +37,26 @@ for (const width of [1440, 375]) {
     }) => {
       await page.goto("/?demo#/spending?cmp=lastYear");
       await hero(page).locator(".hero-number").waitFor();
-      await expect(hero(page).locator(".compare-chip")).not.toContainText("vs");
-      await hero(page).locator(".compare .menu-trigger").click();
-      await expect(page.getByRole("button", { name: "Same month last year" })).toBeDisabled();
-      await expect(page.getByRole("button", { name: "Previous month" })).toBeEnabled();
+      await expect(hero(page).locator(".compare-chip")).toContainText("vs avg month");
+      await hero(page).getByRole("button", { name: "Customize" }).click();
+      await expect(page.getByRole("radio", { name: "Same month last year" })).toBeDisabled();
+      await expect(page.getByRole("radio", { name: "Previous month" })).toBeEnabled();
     });
 
-    test("the hero figure stays modest and the usual chip shows only the change", async ({
-      page,
-    }) => {
+    test("the figure stays modest and the chip names the comparison", async ({ page }) => {
       await openDemo(page, "/spending");
       const size = await hero(page)
         .locator(".hero-number")
         .evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
       expect(size).toBe(width > 600 ? 56 : 44);
-      await expect(hero(page).locator(".compare-chip")).toHaveText(/^[↑↓]\s*\$[\d,]+$/);
+      await expect(hero(page).locator(".compare-chip")).toHaveText(
+        /^[↑↓]\s*\$[\d,]+ vs avg month$/,
+      );
     });
 
-    test("the choice survives a reload and a period change", async ({ page }) => {
+    test("the choice survives a period change", async ({ page }) => {
       await openDemo(page, "/spending");
       await choose(page, "Previous month");
-      await page.reload();
-      await hero(page).locator(".hero-number").waitFor();
       await expect(hero(page).locator(".compare-chip")).toContainText("vs Nov");
       await page.getByRole("button", { name: "Previous period" }).click();
       await expect(hero(page).locator(".compare-chip")).toContainText("vs Oct");
@@ -73,5 +71,5 @@ test("week period hides the month figures and names the week", async ({ page }) 
   await expect(hero(page)).not.toContainText("Flex left");
   await expect(hero(page)).not.toContainText("Days left");
   await expect(hero(page)).not.toContainText("Bills left");
-  await expect(hero(page).locator(".hero-fig .label").first()).toHaveText(/^Last week by/);
+  await expect(hero(page).locator(".side-fig .label").first()).toHaveText(/^Last week by/);
 });

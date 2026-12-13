@@ -213,6 +213,10 @@ export interface Snapshot {
   tags?: Tag[];
   budgetSettings?: BudgetSettings;
   bufferTargetCents?: Cents;
+  viewSettings?: {
+    spendingChart: "flexible" | "difference" | "band";
+    compareTo: "usual" | "previous" | "lastYear";
+  };
 }
 
 export type InsightKind = "budget_drift" | "cash_savings" | "data_hygiene";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { heroChip, tintFor } from "./hero.ts";
+import { gapChart, gapSeries, heroChip, spendingView, tintFor } from "./hero.ts";
 
 describe("heroChip", () => {
   it("points down in green when under usual and up in red when over", () => {
@@ -66,5 +66,63 @@ describe("demo deposit refund", () => {
     for (let i = 1; i < current.length; i += 1) {
       expect(current[i] ?? 0).toBeGreaterThanOrEqual(current[i - 1] ?? 0);
     }
+  });
+});
+
+describe("spendingView", () => {
+  const snapshot = demoSnapshot();
+  const today = snapshot.asOf;
+  const month = periodOf("month", today);
+  const view = (chart: "flexible" | "difference" | "band") =>
+    spendingView(snapshot, month, today, "usual", undefined, chart);
+
+  it("leaves bills out of both lines when flexible only", () => {
+    const flexible = view("flexible");
+    const band = view("band");
+    expect(flexible.bills).toBeNull();
+    expect(flexible.cmp.spentCents).toBeLessThan(band.cmp.spentCents);
+    expect(flexible.cmp.referenceTotalCents).toBeLessThan(band.cmp.referenceTotalCents);
+  });
+
+  it("splits the total into flexible spending and a bill band", () => {
+    const flexible = view("flexible");
+    const band = view("band");
+    const bills = band.bills ?? [];
+    expect(bills).toHaveLength(band.cmp.current.length);
+    expect(bills.at(-1)).toBeGreaterThan(0);
+    expect((bills.at(-1) ?? 0) + flexible.cmp.spentCents).toBe(band.cmp.spentCents);
+    expect(band.flexibleCents).toBe(flexible.cmp.spentCents);
+    expect(bills.every((c, i) => c >= (bills[i - 1] ?? 0))).toBe(true);
+  });
+});
+
+describe("gapSeries", () => {
+  it("is this period minus the comparison, with a flat projection", () => {
+    const { line, projection } = gapSeries([0, 100, 250], [0, 150, 200, 400, 500], true);
+    expect(line).toEqual([0, -50, 50]);
+    expect(projection).toEqual([50, 50, 50]);
+  });
+
+  it("has no projection when it is not shown", () => {
+    expect(gapSeries([0, 100], [0, 80, 90], false).projection).toBeNull();
+  });
+});
+
+describe("gapChart", () => {
+  it("centres zero and mirrors the ticks", () => {
+    const chart = gapChart([0, 5000, -3000], [-3000, -3000], 5);
+    expect(chart.line.map((p) => p.y)).toEqual([0.5, expect.any(Number), expect.any(Number)]);
+    expect(chart.line[1]?.y).toBeLessThan(0.5);
+    expect(chart.line[2]?.y).toBeGreaterThan(0.5);
+    expect(chart.end).toEqual(chart.line[2]);
+    expect(chart.projection?.[0]?.x).toBe(0.5);
+    const cents = chart.ticks.map((t) => t.cents);
+    expect(cents).toContain(0);
+    expect(
+      cents
+        .filter((c) => c > 0)
+        .map((c) => -c)
+        .sort((a, b) => a - b),
+    ).toEqual(cents.filter((c) => c < 0).sort((a, b) => a - b));
   });
 });

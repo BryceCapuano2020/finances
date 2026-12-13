@@ -1,8 +1,9 @@
-import { formatDollars, type Period } from "@finances/core";
+import { formatDollars, formatSigned, type Period } from "@finances/core";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { useData } from "../data.tsx";
 import { indexTicks, spreadLabels } from "../lib/chartMath.ts";
 import { axisTicks } from "../lib/chartScale.ts";
+import { gapChart, gapSeries, type SpendingChart } from "../lib/hero.ts";
 import { hoverIndex, hoverLabel, stepIndex, tickLabel } from "../lib/heroHover.ts";
 import { spendChart } from "../lib/spendChart.ts";
 import { EndDot } from "./EndDot.tsx";
@@ -14,8 +15,20 @@ import type { Pt } from "./path.ts";
 
 const W = 1000;
 const H = 100;
-const END_LABEL_GAP = 36;
+const END_LABEL_GAP = 42;
 const X_TICKS = 5;
+
+const bandPoints = (bills: number[], top: number, length: number): Pt[] =>
+  bills.flatMap((cents, i) => {
+    const x = i / (length - 1);
+    const before = 1 - (bills[i - 1] ?? 0) / top;
+    return i === 0
+      ? [{ x, y: 1 }]
+      : [
+          { x, y: before },
+          { x, y: 1 - cents / top },
+        ];
+  });
 
 const scaled = (points: Pt[]): Pt[] => points.map((p) => ({ x: p.x * W, y: p.y * H }));
 
@@ -27,7 +40,10 @@ export const PaceChart = ({
   hover,
   onHover,
   referenceName,
+  versus,
   label,
+  chart: mode,
+  bills,
 }: {
   current: number[];
   reference: number[];
@@ -36,18 +52,30 @@ export const PaceChart = ({
   hover: number | null;
   onHover: (index: number | null) => void;
   referenceName: string;
+  versus: string;
   label: string;
+  chart: SpendingChart;
+  bills: number[] | null;
 }) => {
   const { today } = useData();
   const last = current.length - 1;
   const projectedCents = projection?.at(-1) ?? null;
   const partial = period.start <= today && today <= period.end;
+  const length = Math.max(reference.length, current.length, 2);
+  const difference = mode === "difference" && reference.length > 0;
+  const gap = gapSeries(current, reference, projection !== null);
+  const flat = gapChart(gap.line, gap.projection, length);
   const chart = spendChart({ current, reference, projection });
   const referenceTotal = reference.at(-1) ?? 0;
-  const line = scaled(chart.line);
-  const referenceLine = scaled(chart.referenceLine);
-  const length = Math.max(reference.length, current.length, 2);
-  const yTicks = axisTicks(chart.top).map((cents) => ({ cents, y: 1 - cents / chart.top }));
+  const line = scaled(difference ? flat.line : chart.line);
+  const referenceLine = difference ? [] : scaled(chart.referenceLine);
+  const projectionLine = difference ? flat.projection : chart.projection;
+  const end = difference ? flat.end : chart.end;
+  const yTicks = difference
+    ? flat.ticks
+    : axisTicks(chart.top).map((cents) => ({ cents, y: 1 - cents / chart.top }));
+  const zeroY = difference ? 0.5 : 1;
+  const band = bills && !difference ? bandPoints(bills, chart.top, length) : null;
   const xTicks = indexTicks(length - 1, X_TICKS).map((i) => ({
     x: i / (length - 1),
     label: tickLabel(period, i),
@@ -58,11 +86,15 @@ export const PaceChart = ({
     ends.push({ name, cents });
     endYs.push(y * PLOT_HEIGHT);
   };
-  if (referenceTotal > 0) addEnd(referenceName, referenceTotal, chart.referenceLine.at(-1)?.y ?? 1);
-  if (chart.projection && projectedCents !== null) {
-    addEnd("Projected", projectedCents, chart.projection.at(-1)?.y ?? 1);
+  if (!difference) {
+    if (referenceTotal > 0) {
+      addEnd(referenceName, referenceTotal, chart.referenceLine.at(-1)?.y ?? 1);
+    }
+    if (chart.projection && projectedCents !== null) {
+      addEnd("Projected", projectedCents, chart.projection.at(-1)?.y ?? 1);
+    }
+    if (!partial) addEnd("Spent", current.at(-1) ?? 0, chart.end.y);
   }
-  if (!partial) addEnd("Spent", current.at(-1) ?? 0, chart.end.y);
   const half = END_LABEL_GAP / 2;
   const endLabels = spreadLabels(endYs, END_LABEL_GAP, half, PLOT_HEIGHT - half).map((y, i) => ({
     ...(ends[i] as Omit<EndLabel, "y">),
@@ -83,6 +115,8 @@ export const PaceChart = ({
   };
   const at = hover === null ? null : (line[hover] ?? null);
   const refAt = hover === null ? undefined : reference[hover];
+  const spentAt = hover === null ? 0 : (current[hover] ?? 0);
+  const billsAt = hover === null || !bills ? null : (bills[hover] ?? 0);
   const edge = at === null ? "mid" : at.x < 0.25 * W ? "start" : at.x > 0.75 * W ? "end" : "mid";
   return (
     <div className="spend-chart" data-end={current.at(-1) ?? 0}>
@@ -118,8 +152,14 @@ export const PaceChart = ({
               y2={t.y * H}
             />
           ))}
-          <Area points={line} bottom={H} fill="url(#spend-fill)" />
-          {chart.shadeTone === null
+          {band ? <Area points={scaled(band)} bottom={H} className="spend-band" /> : null}
+          <Area
+            points={line}
+            bottom={zeroY * H}
+            fill={difference ? undefined : "url(#spend-fill)"}
+            className={difference ? "spend-gap-fill" : undefined}
+          />
+          {chart.shadeTone === null || difference
             ? null
             : gapSegments(line, referenceLine).map((g) => (
                 <Band
@@ -132,22 +172,26 @@ export const PaceChart = ({
           {referenceLine.length > 0 ? (
             <ReferenceLine points={referenceLine} className="spend-ref" />
           ) : null}
-          {chart.projection ? (
-            <Line points={scaled(chart.projection)} className="spend-proj" />
-          ) : null}
-          <TodayRule x={chart.end.x * W} height={H} />
+          {projectionLine ? <Line points={scaled(projectionLine)} className="spend-proj" /> : null}
+          <TodayRule x={end.x * W} height={H} />
           {at ? <line className="spend-hover-rule" x1={at.x} x2={at.x} y1="0" y2={H} /> : null}
           <Line points={line} className="spend-line" />
         </PlotFrame>
         <YTicks ticks={yTicks} />
         <XTicks ticks={xTicks} />
         {partial ? (
-          <span className="spend-partial" style={{ left: `${chart.end.x * 100}%` }}>
+          <span className="spend-partial" style={{ left: `${end.x * 100}%` }}>
             Today, partial
           </span>
         ) : null}
         <EndLabels labels={endLabels} />
-        <EndDot x={chart.end.x} y={chart.end.y} />
+        {difference ? (
+          <>
+            <span className="spend-side top">More than {versus}</span>
+            <span className="spend-side bottom">Less than {versus}</span>
+          </>
+        ) : null}
+        <EndDot x={end.x} y={end.y} />
         {at && hover !== null ? (
           <>
             <span
@@ -160,9 +204,15 @@ export const PaceChart = ({
               style={{ left: `${(at.x / W) * 100}%` }}
             >
               <div className="spend-tip-date">{hoverLabel(period, hover)}</div>
+              {refAt !== undefined && difference ? (
+                <div className="spend-tip-row">
+                  <span>Difference</span>
+                  <b className="num">{formatSigned(spentAt - refAt)}</b>
+                </div>
+              ) : null}
               <div className="spend-tip-row">
                 <span>Spent</span>
-                <b className="num">{formatDollars(current[hover] ?? 0)}</b>
+                <b className="num">{formatDollars(spentAt)}</b>
               </div>
               {refAt === undefined ? null : (
                 <div className="spend-tip-row">
@@ -170,13 +220,25 @@ export const PaceChart = ({
                   <b className="num">{formatDollars(refAt)}</b>
                 </div>
               )}
+              {refAt !== undefined && !difference ? (
+                <div className="spend-tip-row">
+                  <span>Difference</span>
+                  <b className="num">{formatSigned(spentAt - refAt)}</b>
+                </div>
+              ) : null}
+              {billsAt === null ? null : (
+                <div className="spend-tip-row">
+                  <span>Bills so far</span>
+                  <b className="num">{formatDollars(billsAt)}</b>
+                </div>
+              )}
             </div>
           </>
         ) : null}
-        {partial && hover === null ? (
+        {partial && hover === null && !difference ? (
           <span
-            className={`spend-spent ${chart.end.x < 0.2 ? "start" : ""}`}
-            style={{ left: `${chart.end.x * 100}%`, top: `${chart.end.y * 100}%` }}
+            className={`spend-spent ${end.x < 0.2 ? "start" : ""}`}
+            style={{ left: `${end.x * 100}%`, top: `${end.y * 100}%` }}
           >
             Spent {formatDollars(current.at(-1) ?? 0)}
           </span>

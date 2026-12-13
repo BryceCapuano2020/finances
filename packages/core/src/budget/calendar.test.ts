@@ -3,10 +3,12 @@ import { stream, tx } from "../insights/testkit.ts";
 import { yearStrip } from "../period/strip.ts";
 import {
   billsLeftCents,
+  billsPaid,
   calendarMonth,
   dayTransactions,
   movedCents,
   otherByDay,
+  withoutBills,
 } from "./calendar.ts";
 import { income, ledger, spend } from "./fixtures.ts";
 
@@ -259,5 +261,44 @@ describe("movedCents", () => {
 
   it("is zero for no rows", () => {
     expect(movedCents([])).toBe(0);
+  });
+});
+
+describe("withoutBills", () => {
+  const transactions = [
+    spend("cafe", "2026-12-03", 1200),
+    spend("landlord", "2026-12-01", 150000, "rent"),
+    spend("annual", "2026-12-02", 9000, "insurance"),
+  ];
+
+  it("drops fixed and non monthly rows and keeps flexible ones", () => {
+    const flexible = withoutBills(ledger({ transactions }));
+    expect(flexible.transactions.map((t) => t.id)).toEqual(["cafe"]);
+  });
+});
+
+describe("billsPaid", () => {
+  it("adds paid bills to the ones still due", () => {
+    const snapshot = ledger({
+      transactions: [spend("landlord", "2026-12-01", 150000, "rent")],
+      recurring: [
+        stream({
+          id: "s-net",
+          cadence: "monthly",
+          amountCents: -6000,
+          categoryId: "rent",
+          lastDate: "2026-11-20",
+          nextDate: "2026-12-20",
+        }),
+      ],
+    });
+    expect(billsPaid(snapshot, "2026-12", "2026-12-10")).toEqual({
+      paidCents: 150000,
+      totalCents: 156000,
+    });
+  });
+
+  it("is zero without bills", () => {
+    expect(billsPaid(ledger({}), "2026-12", "2026-12-10")).toEqual({ paidCents: 0, totalCents: 0 });
   });
 });

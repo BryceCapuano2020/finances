@@ -19,7 +19,7 @@ for (const width of [1440, 375]) {
       await expect(tip).toBeVisible();
       await expect(tip).toContainText(/[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+/);
       await expect(tip).toContainText("Spent");
-      await expect(tip).toContainText("Usual");
+      await expect(tip).toContainText("Avg month");
       await expect(tip).toContainText("$");
       await expect(number(page)).not.toHaveText(today);
       await page.mouse.move(box.x + box.width / 2, box.y - 120);

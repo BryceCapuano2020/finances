@@ -78,7 +78,7 @@ test.describe("hero", () => {
         return { size: cs.fontSize, weight: cs.fontWeight };
       });
     expect(style).toEqual({ size: "56px", weight: "800" });
-    await expect(hero(page).locator(".spend-end")).toContainText(["Usual", "Projected"]);
+    await expect(hero(page).locator(".spend-end")).toContainText(["Avg month", "Projected"]);
     await expect(hero(page).locator(".spend-halo")).toHaveCount(1);
   });
 
