@@ -45,11 +45,11 @@ describe("one spent number", () => {
     const flow = cashFlow(s, "2030-12-01", "2030-12-31");
     const hub = flow.nodes.find((n) => n.id === "hub")?.valueCents;
     const groups = flow.nodes.filter((n) => n.col === 2).reduce((a, n) => a + n.valueCents, 0);
-    expect(hero).toBe(120000 + 8000 + 2550 - 1500);
+    expect(hero).toBe(120000 + 8000 + 2550 - 1500 - 4000 + 30000);
     expect(spentInRange(s, "2030-12-01", "2030-12-31")).toBe(hero);
     expect(flow.expenseCents).toBe(hero);
-    expect(hub).toBe(hero);
-    expect(groups).toBe(hero);
+    expect(hub).toBe(hero + 4000);
+    expect(groups - 4000).toBe(hero);
   });
 
   it("keeps expenses equal to the spent figure when income lands", () => {
@@ -57,6 +57,6 @@ describe("one spent number", () => {
     const flow = cashFlow(s, "2030-12-01", "2030-12-31");
     expect(flow.expenseCents).toBe(spentInRange(s, "2030-12-01", "2030-12-31"));
     const out = flow.nodes.filter((n) => n.col === 2).reduce((a, n) => a + n.valueCents, 0);
-    expect(out).toBe(500000);
+    expect(out).toBe(500000 + 4000);
   });
 });

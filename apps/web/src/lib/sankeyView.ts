@@ -64,7 +64,8 @@ export const SORT_LABELS: Record<keyof typeof activitySorts, string> = {
 
 export const changeCents = (n: FlowNode): number | null => {
   if (n.usualCents === null) return null;
-  return (n.kind === "netIn" ? -n.valueCents : n.valueCents) - n.usualCents;
+  const dollars = (cents: number) => Math.round(cents / 100) * 100;
+  return dollars(n.kind === "netIn" ? -n.valueCents : n.valueCents) - dollars(n.usualCents);
 };
 
 export const tableOrder = (nodes: FlowNode[]): FlowNode[] => {

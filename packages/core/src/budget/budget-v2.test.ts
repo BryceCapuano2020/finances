@@ -176,12 +176,12 @@ describe("monthSummary", () => {
     ],
   });
 
-  it("drops transfers and leaves uncategorized rows out like the spending total", () => {
+  it("drops transfers and counts uncategorized spending like the spending total", () => {
     expect(monthSummary(snapshot, "2026-12")).toEqual({
       incomeCents: 500000,
-      expenseCents: 300000,
-      savedCents: 200000,
-      savingsRate: 0.4,
+      expenseCents: 320000,
+      savedCents: 180000,
+      savingsRate: 0.36,
     });
   });
 

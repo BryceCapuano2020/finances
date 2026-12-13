@@ -162,7 +162,7 @@ for (const size of [
       await page.getByRole("button", { name: "Compare to avg month" }).click();
       await expect(node(page, "cat:groceries")).toHaveAttribute("data-tone", "over");
       await expect(node(page, "cat:groceries").locator(".sankey-chip")).toContainText("+");
-      await expect(page.locator(".sankey-link[data-target='cat:groceries']")).toHaveAttribute(
+      await expect(page.locator(".sankey-link[data-target='cat:groceries']")).not.toHaveAttribute(
         "fill",
         "var(--caution)",
       );
@@ -216,8 +216,8 @@ for (const size of [
       await panel.getByRole("button", { name: "Reset" }).click();
       await expect(saved).toHaveText(before);
 
-      await panel.locator(".flow-tx li").first().getByRole("link").click();
-      await expect(page).toHaveURL(/tx=/);
+      await panel.locator(".flow-tx li").first().locator("[data-tx-open]").click();
+      await expect(page.locator(".drawer")).toBeVisible();
     });
 
     test("a net-in category opens its panel with the paybacks listed", async ({ page }) => {

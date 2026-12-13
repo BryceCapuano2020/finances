@@ -17,6 +17,11 @@ describe("cash flow state", () => {
     expect(loadFlowState("month2030-12-01", store)).toEqual(state);
     expect(loadFlowState("month2030-11-01", store)).toEqual(initialFlowState);
   });
+  it("never restores a what-if plan", () => {
+    const store = memory();
+    saveFlowState("k", { ...initialFlowState, plan: { food: 0 } }, store);
+    expect(loadFlowState("k", store).plan).toEqual({});
+  });
   it("falls back to the defaults on garbage", () => {
     const store = { getItem: () => "{nope" };
     expect(loadFlowState("x", store)).toEqual(initialFlowState);

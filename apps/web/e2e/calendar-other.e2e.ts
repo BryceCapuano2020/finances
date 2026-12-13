@@ -85,7 +85,7 @@ test.describe("spending list fixes", () => {
     await openDemo(page, "/spending");
     await page.locator('.cal-day[data-date="2030-12-07"]').click();
     const group = page.getByRole("button", { name: /Transfers/ });
-    await expect(group.locator(".num")).toHaveText(["3", "$1,000"]);
+    await expect(group.locator(".num")).toHaveText(["2", "$1,000"]);
   });
 
   test("a refunded category inside Other has no bar and shows a credit", async ({ page }) => {
@@ -93,7 +93,7 @@ test.describe("spending list fixes", () => {
     await page.getByRole("button", { name: /Other/ }).click();
     const rows = page.locator(".breakdown .inside li");
     const last = rows.last();
-    await expect(last).toHaveAttribute("data-category", "Public transit");
+    await expect(last).toHaveAttribute("data-category", "Shopping");
     await expect(last.locator(".bar-fill")).toHaveCount(0);
     await expect(last.locator(".amount")).toHaveClass(/pos/);
     await expect(last.locator(".amount")).toHaveText(/^\+/);

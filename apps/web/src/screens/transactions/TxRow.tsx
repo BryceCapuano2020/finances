@@ -1,4 +1,4 @@
-import type { Category } from "@finances/core";
+import { type Category, formatCents } from "@finances/core";
 import type { ReactNode } from "react";
 import type { Transaction } from "../../lib/merchant.ts";
 import { needsCheck } from "../../lib/merchant.ts";
@@ -81,7 +81,15 @@ export const TxRow = ({
               <span className="tag check-mark">Check</span>
             ) : null}
           </span>
-          <span className={`num r ${amount.tone}`}>{amount.text}</span>
+          <span className={`num r ${amount.tone}`}>
+            {amount.text}
+            {net ? (
+              <span className="net-line">
+                <span className="label">Net</span>
+                <span>{`-${formatCents(net.netCents)}`}</span>
+              </span>
+            ) : null}
+          </span>
         </button>
       </div>
       {children}

@@ -86,14 +86,14 @@ for (const size of [
       }
     });
 
-    test("before income lands the shortfall is expected income and Spent matches the groups", async ({
+    test("before income lands the shortfall is From savings and Spent matches the groups", async ({
       page,
     }) => {
-      await open(page, "/plan/cash-flow");
+      await open(page, "/spending?view=cashflow");
       const chart = page.locator("svg.sankey");
       await expect(chart).toContainText("Money in");
-      await expect(chart).toContainText("Expected income");
-      await expect(chart).not.toContainText("From savings");
+      await expect(chart).toContainText("From savings");
+      await expect(chart).not.toContainText("Expected income");
       const tile = (name: string) =>
         page.locator(".tile").filter({ hasText: name }).locator(".value");
       await expect(tile("Saved")).toHaveText("-");

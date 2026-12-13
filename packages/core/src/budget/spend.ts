@@ -1,7 +1,6 @@
 import { addMonths, monthOf } from "../dates.ts";
 import type { Cents, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { countedTransactions } from "../flows/counted.ts";
-import { bigRefunds } from "../flows/refunds.ts";
 import { linkPaybacks } from "./paybacks.ts";
 
 const idsOfKind = (snapshot: Snapshot, kind: "income" | "expense"): Set<string> =>
@@ -9,8 +8,9 @@ const idsOfKind = (snapshot: Snapshot, kind: "income" | "expense"): Set<string> 
 
 export const expenseTransactions = (snapshot: Snapshot, withPending = false): Transaction[] => {
   const ids = idsOfKind(snapshot, "expense");
-  return countedTransactions(snapshot, withPending).filter(
-    (t) => t.categoryId !== null && ids.has(t.categoryId),
+  const known = new Set(snapshot.categories.map((c) => c.id));
+  return countedTransactions(snapshot, withPending).filter((t) =>
+    t.categoryId === null || !known.has(t.categoryId) ? true : ids.has(t.categoryId),
   );
 };
 
@@ -41,22 +41,15 @@ export const completeMonthsBefore = (
   return months.filter((m) => start !== null && m >= start);
 };
 
-export const countedIn = (
-  snapshot: Snapshot,
-  expenses: Transaction[],
-  month: IsoMonth,
-): Transaction[] => {
-  const held = new Set(bigRefunds(snapshot, month));
-  return inMonth(linkPaybacks(expenses), month).filter(
-    (t) => t.countAsSpending !== false && !held.has(t.id),
-  );
+export const countedIn = (expenses: Transaction[], month: IsoMonth): Transaction[] => {
+  return inMonth(linkPaybacks(expenses), month).filter((t) => t.countAsSpending !== false);
 };
 
 export const countedSpending = (
   snapshot: Snapshot,
   month: IsoMonth,
   withPending = false,
-): Transaction[] => countedIn(snapshot, expenseTransactions(snapshot, withPending), month);
+): Transaction[] => countedIn(expenseTransactions(snapshot, withPending), month);
 
 const monthsIn = (from: IsoDate, to: IsoDate): IsoMonth[] => {
   const months: IsoMonth[] = [];
@@ -67,7 +60,7 @@ const monthsIn = (from: IsoDate, to: IsoDate): IsoMonth[] => {
 export const spendingRowsIn = (snapshot: Snapshot, from: IsoDate, to: IsoDate): Transaction[] => {
   const expenses = expenseTransactions(snapshot, true);
   return monthsIn(from, to)
-    .flatMap((m) => countedIn(snapshot, expenses, m))
+    .flatMap((m) => countedIn(expenses, m))
     .filter((t) => t.date >= from && t.date <= to);
 };
 

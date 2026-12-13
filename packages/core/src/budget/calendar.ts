@@ -59,7 +59,6 @@ const paidBills = (snapshot: Snapshot, month: IsoMonth): Map<IsoDate, CalendarBi
   const fixed = new Set([...fixedIds(snapshot)].filter((id) => !unplanned.has(id)));
   const names = new Map(snapshot.categories.map((c) => [c.id, c.name]));
   const rows = countedIn(
-    snapshot,
     expenseTransactions(snapshot, true).filter((t) => fixed.has(t.categoryId ?? "")),
     month,
   );
@@ -189,8 +188,17 @@ const withoutCategories = (snapshot: Snapshot, ids: Set<string>): Snapshot => ({
 export const withoutBills = (snapshot: Snapshot): Snapshot =>
   withoutCategories(snapshot, fixedIds(snapshot));
 
-export const flexibleOnly = (snapshot: Snapshot): Snapshot =>
-  withoutCategories(snapshot, idsOf(snapshot, "fixed", "non_monthly"));
+export const flexibleOnly = (snapshot: Snapshot): Snapshot => {
+  const kept = withoutCategories(snapshot, idsOf(snapshot, "fixed", "non_monthly"));
+  const known = new Set(snapshot.categories.map((c) => c.id));
+  const paybacks = new Set((snapshot.paybackLinks ?? []).map((l) => l.paybackId));
+  return {
+    ...kept,
+    transactions: kept.transactions.filter(
+      (t) => (t.categoryId !== null && known.has(t.categoryId)) || paybacks.has(t.id),
+    ),
+  };
+};
 
 export const otherByDay = (snapshot: Snapshot, month: IsoMonth): Map<IsoDate, Transaction[]> => {
   const counted = new Set(countedSpending(snapshot, month, true).map((t) => t.id));

@@ -3,17 +3,10 @@ import type { Category, IsoDate, Snapshot, Transaction } from "../domain.ts";
 import { nextOccurrence } from "../recurring/cadence.ts";
 import { liveStreams } from "../recurring/live.ts";
 import { countedTransactions } from "./counted.ts";
+import { upcomingPaychecks } from "./paychecks.ts";
 import { usualByCategory } from "./usual.ts";
 
-export type FlowKind =
-  | "income"
-  | "netIn"
-  | "expected"
-  | "fromSavings"
-  | "hub"
-  | "group"
-  | "saved"
-  | "category";
+export type FlowKind = "income" | "netIn" | "fromSavings" | "hub" | "group" | "saved" | "category";
 
 export interface FlowNode {
   id: string;
@@ -56,18 +49,14 @@ interface Entry {
   projectedCents: number;
 }
 
-const UNCATEGORIZED = "Uncategorized";
+export const UNCATEGORIZED = "Uncategorized";
 
 const clampRate = (rate: number): number => Math.max(-1, Math.min(1, rate));
 
 const incomeRows = (snapshot: Snapshot, from: IsoDate, to: IsoDate): Transaction[] => {
   const kinds = new Map(snapshot.categories.map((c) => [c.id, c.kind]));
   return countedTransactions(snapshot).filter(
-    (t) =>
-      t.date >= from &&
-      t.date <= to &&
-      (kinds.get(t.categoryId ?? "") === "income" ||
-        (kinds.get(t.categoryId ?? "") === undefined && t.amountCents > 0)),
+    (t) => t.date >= from && t.date <= to && kinds.get(t.categoryId ?? "") === "income",
   );
 };
 
@@ -112,6 +101,9 @@ const addUpcoming = (
       else add(expense, category, cents, cents);
     }
   }
+  for (const check of upcomingPaychecks(snapshot, today, to)) {
+    add(income, byId.get(check.categoryId ?? ""), check.cents, check.cents);
+  }
 };
 
 const node = (
@@ -146,8 +138,8 @@ export const cashFlow = (
     else add(expenseMap, byId.get(id), cents);
   }
   const usual = usualByCategory(snapshot, from, to, actual, {
-    today: today ?? to,
-    projected: projected || !open,
+    today: open ? today : undefined,
+    projected,
   });
 
   const allIncome = byCents([...incomeMap.values()]);
@@ -158,7 +150,7 @@ export const cashFlow = (
   const netCents = incomeCents - expenseCents;
   const savingsRate = incomeCents > 0 ? clampRate(netCents / incomeCents) : 0;
 
-  const spending = expense.filter((e) => e.cents > 0);
+  const spending = expense.filter((e) => e.cents > 0 || (e.cents === 0 && e.id in plan));
   const netIn = expense.filter((e) => e.cents < 0).sort((a, b) => a.cents - b.cents);
   const moneyIn = sum(income) + netIn.reduce((s, e) => s - e.cents, 0);
   const spendingCents = sum(spending);
@@ -199,19 +191,16 @@ export const cashFlow = (
     toHub(`in:${e.id}`, -e.cents);
   }
   if (shortfall > 0) {
-    const closed = today === undefined || to < today;
-    const id = closed ? "fromSavings" : "expected";
     nodes.push(
       node({
-        id,
-        label: closed ? "From savings" : "Expected income",
+        id: "fromSavings",
+        label: "From savings",
         col: 0,
-        kind: closed ? "fromSavings" : "expected",
+        kind: "fromSavings",
         valueCents: shortfall,
-        projectedCents: closed ? 0 : shortfall,
       }),
     );
-    toHub(id, shortfall);
+    toHub("fromSavings", shortfall);
   }
   if (hubCents > 0) {
     nodes.push(node({ id: "hub", label: "Money in", col: 1, kind: "hub", valueCents: hubCents }));

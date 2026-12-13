@@ -60,7 +60,7 @@ test("Undo from the toast and z put an excluded refund back", async ({ page }) =
   const name = await title(page).innerText();
   const before = await remaining(page);
   await page.keyboard.press("x");
-  await expect(page.locator(".toast")).toContainText("Excluded");
+  await expect(page.locator(".toast")).toContainText(/Spending \+\$/);
   expect(await remaining(page)).toBe(before - 1);
   await page.keyboard.press("z");
   await expect(done(page)).toHaveCount(0);

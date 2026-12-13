@@ -28,7 +28,7 @@ describe("budgetFor", () => {
     expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(-1000);
   });
 
-  it("rolls over with the same spend the Spent column uses", () => {
+  it("rolls over with the same net spend the Spent column uses, credits included", () => {
     const snapshot = withSnapshot({
       categories: [dining],
       budget: [
@@ -41,7 +41,7 @@ describe("budgetFor", () => {
         spend("b", "2026-11-06", 30000),
       ],
     });
-    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(50000);
+    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(550000);
   });
 
   it("returns only the requested month and keeps the planned amount", () => {

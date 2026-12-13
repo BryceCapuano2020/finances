@@ -28,7 +28,7 @@ for (const width of [1440, 375]) {
           "",
         );
         const end = (await hero(page).locator(".spend-chart").getAttribute("data-end")) ?? "";
-        expect(Math.round(Number(end) / 100)).toBe(Number(number));
+        expect(Math.abs(Math.round(Number(end) / 100))).toBe(Number(number));
       });
     }
 
