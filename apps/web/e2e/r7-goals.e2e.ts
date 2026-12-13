@@ -65,7 +65,7 @@ for (const size of [
       await form.getByLabel("Name").fill("Bike");
       await form.getByLabel("Target", { exact: true }).fill("0");
       await form.getByRole("button", { name: "Save" }).click();
-      await expect(form.getByText("Enter an amount above $0")).toBeVisible();
+      await expect(form.getByText("Above $0")).toBeVisible();
       await expect(form.locator("input[aria-invalid]")).toHaveCount(1);
       await expect(card(page, "Bike")).toHaveCount(0);
     });
@@ -74,8 +74,8 @@ for (const size of [
       const form = await addDraft(page);
       await expect(form.getByRole("button", { name: "Save" })).toBeEnabled();
       await form.getByRole("button", { name: "Save" }).click();
-      await expect(form.getByText("Enter a name")).toBeVisible();
-      await expect(form.getByText("Enter an amount above $0")).toBeVisible();
+      await expect(form.getByText("Required")).toBeVisible();
+      await expect(form.getByText("Above $0")).toBeVisible();
     });
 
     test("amounts stop at nine digits and never project past 100 years", async ({ page }) => {

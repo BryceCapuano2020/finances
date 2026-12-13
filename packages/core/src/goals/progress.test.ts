@@ -153,8 +153,8 @@ describe("goalFormErrors", () => {
   });
   it("flags a missing name and a zero target", () => {
     expect(goalFormErrors({ ...ok, name: " ", target: "$0" })).toEqual({
-      name: "Enter a name",
-      target: "Enter an amount above $0",
+      name: "Required",
+      target: "Above $0",
     });
   });
   it("flags a target above the cap", () => {

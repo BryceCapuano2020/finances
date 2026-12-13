@@ -63,13 +63,13 @@ export const goalFormErrors = (draft: {
   monthly: string;
 }): GoalFormErrors => {
   const errors: GoalFormErrors = {};
-  if (draft.name.trim() === "") errors.name = "Enter a name";
+  if (draft.name.trim() === "") errors.name = "Required";
   const target = parseCents(draft.target);
-  if (target === null || target <= 0) errors.target = "Enter an amount above $0";
-  else if (target > MAX_GOAL_CENTS) errors.target = "Enter a smaller amount";
+  if (target === null || target <= 0) errors.target = "Above $0";
+  else if (target > MAX_GOAL_CENTS) errors.target = "Too large";
   if (draft.linked === 0 && draft.current.trim() !== "" && parseCents(draft.current) === null)
-    errors.current = "Enter an amount";
+    errors.current = "Required";
   if (draft.monthly.trim() !== "" && parseCents(draft.monthly) === null)
-    errors.monthly = "Enter an amount";
+    errors.monthly = "Required";
   return errors;
 };
