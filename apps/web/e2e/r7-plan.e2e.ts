@@ -55,7 +55,10 @@ test("a closed month shows spent only, no bills left, days left or paycheck call
   page,
 }) => {
   await openDemo(page, NOV);
-  await expect(page.locator('section[aria-label="Budget pace"] .tile')).toHaveCount(1);
+  await expect(
+    page.locator('section[aria-label="Budget pace"] .tile .label', { hasText: "Flexible" }),
+  ).toHaveText("Flexible");
+  await expect(page.getByText("Projected flexible")).toHaveCount(0);
   await expect(page.getByText("Bills left")).toHaveCount(0);
   await expect(page.getByText("Days left")).toHaveCount(0);
   await expect(page.locator(".callout")).toHaveCount(0);

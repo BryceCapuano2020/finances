@@ -62,11 +62,7 @@ test("projected flexible leaves out turned off categories on Plan and Overview",
   page,
 }) => {
   await openDemo(page, "/plan");
-  const projected = async () =>
-    cents(
-      ((await tile(page, "Days left").innerText()).match(/Projected flexible \$([\d,]+)/) ??
-        [])[1] ?? "0",
-    );
+  const projected = async () => cents(await tileValue(page, "Projected flexible"));
   const before = await projected();
   await turnOff(page, "Groceries");
   const after = await projected();
@@ -74,7 +70,7 @@ test("projected flexible leaves out turned off categories on Plan and Overview",
   await goTo(page, "/spending");
   await expect(page.getByText(`Projected flexible`).first()).toBeVisible();
   const side = await page.locator(".hero-body").innerText();
-  expect(cents((side.match(/Projected flexible\s+\$([\d,]+)/) ?? [])[1] ?? "0")).toBe(after);
+  expect(cents((side.match(/Projected flexible\s+[-+]?\$([\d,]+)/) ?? [])[1] ?? "0")).toBe(after);
 });
 
 test("a closed month compares the full month and its chip equals its card", async ({ page }) => {

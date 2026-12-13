@@ -139,8 +139,7 @@ test("a closed month is read only and its figures agree", async ({ page }) => {
   await expect(page.getByRole("button", { name: /plan for/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Suggest a budget" })).toHaveCount(0);
   const aside = await group(page, "Flexible").locator(".card-head .aside").innerText();
-  const sub = await tile(page, "Flexible").innerText();
-  expect(sub.replace(/\s+/g, " ")).toContain(aside.replace(/^\$[\d,]+ of /, "of "));
+  expect(cents(aside.split(" of ")[1] ?? "")).toBe(cents(await tileValue(page, "Planned")));
   expect(cents(aside.split(" of ")[0] ?? "")).toBe(cents(await tileValue(page, "Flexible")));
 });
 
