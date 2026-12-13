@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import type { FlowLink, FlowNode } from "./cashflow.ts";
+import { activitySorts, changeTone, traceSet, visibleFlow } from "./sankeyView.ts";
+
+const node = (
+  id: string,
+  col: FlowNode["col"],
+  valueCents: number,
+  extra: Partial<FlowNode> = {},
+): FlowNode => ({
+  id,
+  label: id,
+  col,
+  kind: "category",
+  valueCents,
+  projectedCents: 0,
+  usualCents: null,
+  ...extra,
+});
+
+const nodes = [
+  node("inc", 0, 100),
+  node("hub", 1, 100, { kind: "hub" }),
+  node("g1", 2, 60, { kind: "group" }),
+  node("g2", 2, 40, { kind: "group" }),
+  node("c1", 3, 60, { parent: "g1" }),
+  node("c2", 3, 40, { parent: "g2" }),
+];
+const links: FlowLink[] = [
+  { source: "inc", target: "hub", valueCents: 100 },
+  { source: "hub", target: "g1", valueCents: 60 },
+  { source: "hub", target: "g2", valueCents: 40 },
+  { source: "g1", target: "c1", valueCents: 60 },
+  { source: "g2", target: "c2", valueCents: 40 },
+];
+const flow = { nodes, links };
+
+describe("visibleFlow", () => {
+  it("hides categories at the group level", () => {
+    const v = visibleFlow(flow, "groups", new Set());
+    expect(v.nodes.map((n) => n.id)).toEqual(["inc", "hub", "g1", "g2"]);
+    expect(v.links).toHaveLength(3);
+  });
+  it("opens one group in place", () => {
+    const open = visibleFlow(flow, "groups", new Set(["g1"]));
+    expect(open.nodes.map((n) => n.id)).toEqual(["inc", "hub", "g1", "g2", "c1"]);
+    expect(open.links.some((l) => l.target === "c2")).toBe(false);
+  });
+  it("shows every category at the category level", () => {
+    expect(visibleFlow(flow, "categories", new Set()).nodes).toHaveLength(6);
+  });
+});
+
+describe("traceSet", () => {
+  it("lights the path from income to the category and nothing else", () => {
+    expect([...traceSet(links, "c1")].sort()).toEqual(["c1", "g1", "hub", "inc"]);
+  });
+  it("lights everything downstream of a source", () => {
+    expect(traceSet(links, "inc").size).toBe(6);
+  });
+});
+
+describe("changeTone", () => {
+  it("is over or under only past 5% and $10 of usual", () => {
+    expect(changeTone(20000, 10000)).toBe("over");
+    expect(changeTone(5000, 10000)).toBe("under");
+    expect(changeTone(10400, 10000)).toBeNull();
+    expect(changeTone(10800, 10000)).toBeNull();
+    expect(changeTone(100000, null)).toBeNull();
+  });
+});
+
+describe("activitySorts", () => {
+  const rows = [
+    { date: "2030-12-02", amountCents: -500 },
+    { date: "2030-12-09", amountCents: 9000 },
+    { date: "2030-12-05", amountCents: -2000 },
+  ];
+  const order = (key: keyof typeof activitySorts) =>
+    [...rows].sort(activitySorts[key]).map((r) => r.amountCents);
+  it("sorts newest, oldest, biggest and smallest", () => {
+    expect(order("newest")).toEqual([9000, -2000, -500]);
+    expect(order("oldest")).toEqual([-500, -2000, 9000]);
+    expect(order("biggest")).toEqual([9000, -2000, -500]);
+    expect(order("smallest")).toEqual([-500, -2000, 9000]);
+  });
+});

@@ -1,53 +1,87 @@
 import { describe, expect, it } from "vitest";
 import type { FlowLink, FlowNode } from "./cashflow.ts";
-import { layoutSankey, spreadLabels } from "./sankeyLayout.ts";
+import { layoutSankey } from "./sankeyLayout.ts";
 
-const nodes: FlowNode[] = [
-  { id: "a", label: "A", col: 0, valueCents: 100 },
-  { id: "b", label: "B", col: 1, valueCents: 60 },
-  { id: "c", label: "C", col: 1, valueCents: 40 },
-];
-const links: FlowLink[] = [
-  { source: "a", target: "b", valueCents: 60 },
-  { source: "a", target: "c", valueCents: 40 },
-];
-
-describe("layoutSankey", () => {
-  const out = layoutSankey(nodes, links, { width: 400, height: 200, nodeWidth: 10, pad: 10 });
-  it("places columns left to right", () => {
-    const x = (id: string) => out.nodes.find((n) => n.id === id)?.x ?? -1;
-    expect(x("a")).toBe(0);
-    expect(x("b")).toBe(390);
-  });
-  it("sizes nodes by value on one scale and stacks with padding", () => {
-    const b = out.nodes.find((n) => n.id === "b");
-    const c = out.nodes.find((n) => n.id === "c");
-    expect(b?.h).toBeCloseTo(((200 - 10) * 60) / 100);
-    expect(c?.y).toBeCloseTo((b?.y ?? 0) + (b?.h ?? 0) + 10);
-  });
-  it("makes a link path per link with matching thickness", () => {
-    expect(out.links.length).toBe(2);
-    expect(out.links[0]?.width).toBeCloseTo(out.nodes.find((n) => n.id === "b")?.h ?? 0);
-    expect(out.links[0]?.path.startsWith("M")).toBe(true);
-  });
+const node = (id: string, col: FlowNode["col"], valueCents: number, parent?: string): FlowNode => ({
+  id,
+  label: id,
+  col,
+  kind: ["income", "hub", "group", "category"][col] as FlowNode["kind"],
+  valueCents,
+  projectedCents: 0,
+  usualCents: null,
+  ...(parent ? { parent } : {}),
 });
 
-describe("spreadLabels", () => {
-  it("keeps every label a gap apart and inside the limit", () => {
-    const out = spreadLabels([10, 11, 12, 13, 395, 399], 14, 400);
-    const sorted = [...out].sort((a, b) => a - b);
-    for (let i = 1; i < sorted.length; i += 1) {
-      expect((sorted[i] ?? 0) - (sorted[i - 1] ?? 0)).toBeGreaterThanOrEqual(14);
+const nodes = [
+  node("a", 0, 100000),
+  node("hub", 1, 100000),
+  node("g1", 2, 60000),
+  node("g2", 2, 40000),
+  node("c1", 3, 60000, "g1"),
+  node("c2", 3, 1000, "g2"),
+  node("c3", 3, 39000, "g2"),
+];
+const links: FlowLink[] = [
+  { source: "a", target: "hub", valueCents: 100000 },
+  { source: "hub", target: "g1", valueCents: 60000 },
+  { source: "hub", target: "g2", valueCents: 40000 },
+  { source: "g1", target: "c1", valueCents: 60000 },
+  { source: "g2", target: "c2", valueCents: 1000 },
+  { source: "g2", target: "c3", valueCents: 39000 },
+];
+const options = { width: 800, height: 400, nodeWidth: 12, gap: 10, slot: 34 };
+const out = layoutSankey(nodes, links, options);
+const at = (id: string) => out.nodes.find((n) => n.id === id);
+
+describe("layoutSankey", () => {
+  it("places the columns left to right", () => {
+    expect(at("a")?.x).toBe(0);
+    expect(at("hub")?.x).toBeLessThan(at("g1")?.x ?? 0);
+    expect(at("g1")?.x).toBeLessThan(at("c1")?.x ?? 0);
+  });
+
+  it("spreads three columns when no category is open", () => {
+    const flat = layoutSankey(
+      nodes.filter((n) => n.col < 3),
+      links.slice(0, 3),
+      options,
+    );
+    expect(flat.nodes.find((n) => n.id === "g1")?.x).toBe(800 - 12);
+  });
+
+  it("sizes every node on the hub scale", () => {
+    expect(at("hub")?.h).toBe(400);
+    expect(at("g1")?.h).toBeCloseTo(240);
+  });
+
+  it("gives every node at least a label slot so labels never touch", () => {
+    const col3 = out.nodes.filter((n) => n.col === 3).sort((p, q) => p.y - q.y);
+    for (const [i, n] of col3.entries()) {
+      const next = col3[i + 1];
+      if (next) expect(next.y - n.y).toBeGreaterThanOrEqual(34);
     }
-    expect(Math.max(...out)).toBeLessThanOrEqual(400);
-    expect(Math.min(...out)).toBeGreaterThanOrEqual(0);
   });
-  it("leaves spaced labels where they are", () => {
-    expect(spreadLabels([20, 60, 100], 14, 400)).toEqual([20, 60, 100]);
+
+  it("keeps each category beside its group", () => {
+    expect(at("c1")?.y).toBe(at("g1")?.y);
+    expect(at("c2")?.y).toBe(at("g2")?.y);
   });
-  it("returns labels in the original order", () => {
-    const out = spreadLabels([100, 10, 11], 14, 400);
-    expect(out[1]).toBeLessThan(out[2] ?? 0);
-    expect(out[0]).toBe(100);
+
+  it("centers the hub on its groups", () => {
+    const hub = at("hub");
+    const bottom = Math.max(...out.nodes.filter((n) => n.col >= 2).map((n) => n.y + n.h));
+    expect((hub?.y ?? 0) + (hub?.h ?? 0) / 2).toBeCloseTo(bottom / 2, 0);
+  });
+
+  it("draws a ribbon per link as wide as its value", () => {
+    expect(out.links).toHaveLength(6);
+    const link = out.links.find((l) => l.target === "g1");
+    expect(link?.width).toBeCloseTo(240);
+    expect(link?.path.endsWith("Z")).toBe(true);
+  });
+
+  it("is empty without nodes", () => {
+    expect(layoutSankey([], [], options)).toEqual({ nodes: [], links: [], height: 0 });
   });
 });
