@@ -22,7 +22,7 @@ for (const width of [1440, 375]) {
       await expect(hero(page).locator(".spend-ytick").filter({ hasText: /^\$0$/ })).toBeVisible();
       await expect(hero(page).locator(".spend-xtick").first()).toBeVisible();
       await expect(hero(page).locator(".spend-partial")).toContainText("Today");
-      await expect(hero(page).locator(".spend-spent")).toContainText(/^Spent -?\$/);
+      await expect(hero(page).locator(".spend-spent")).toContainText(/^Spent [-+]?\$/);
       const ends = hero(page).locator(".spend-end");
       await expect(ends.filter({ hasText: "Projected" })).toContainText("$");
       await expect(ends.filter({ hasText: "Avg month" })).toContainText("$");

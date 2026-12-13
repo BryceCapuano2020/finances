@@ -56,17 +56,19 @@ import { comparePeriod, periodOf } from "@finances/core";
 import { demoSnapshot } from "../fixtures.ts";
 
 describe("demo deposit refund", () => {
-  it("never makes the November pace dip", () => {
+  it("ends the November pace at the month's net spending", () => {
+    const snapshot = demoSnapshot();
     const { current } = comparePeriod(
-      demoSnapshot(),
+      snapshot,
       periodOf("month", "2030-11-30"),
       "2030-11-30",
       "usual",
     );
-    expect(current.length).toBeGreaterThan(20);
-    for (let i = 1; i < current.length; i += 1) {
-      expect(current[i] ?? 0).toBeGreaterThanOrEqual(current[i - 1] ?? 0);
-    }
+    const net = countedSpending(snapshot, "2030-11", true).reduce(
+      (sum, t) => sum - t.amountCents,
+      0,
+    );
+    expect(current.at(-1)).toBe(net);
   });
 });
 

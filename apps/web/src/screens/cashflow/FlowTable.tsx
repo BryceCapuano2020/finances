@@ -1,13 +1,15 @@
-import { formatDollars, formatSigned } from "@finances/core";
+import { formatDollars, formatNet, formatSigned } from "@finances/core";
 import type { FlowNode } from "../../lib/cashflow.ts";
 import { changeCents, tableOrder } from "../../lib/sankeyView.ts";
 
 const opens = (n: FlowNode) => n.kind !== "saved" && n.kind !== "fromSavings";
 
 const amount = (n: FlowNode) =>
-  n.kind === "netIn" || n.kind === "saved"
-    ? formatSigned(n.valueCents)
-    : formatDollars(n.valueCents);
+  n.kind === "netIn"
+    ? formatNet(-n.valueCents)
+    : n.kind === "saved"
+      ? formatSigned(n.valueCents)
+      : formatNet(n.valueCents);
 
 export const FlowTable = ({
   nodes,
@@ -25,6 +27,7 @@ export const FlowTable = ({
           <th scope="col">Name</th>
           <th scope="col">Net</th>
           <th scope="col">Avg month</th>
+          <th scope="col">Avg by today</th>
           <th scope="col">Change</th>
         </tr>
       </thead>
@@ -50,6 +53,7 @@ export const FlowTable = ({
                 )}
               </th>
               <td>{amount(n)}</td>
+              <td>{n.avgCents === null ? "-" : formatDollars(n.avgCents)}</td>
               <td>{n.usualCents === null ? "-" : formatDollars(n.usualCents)}</td>
               <td>{change === null ? "-" : formatSigned(change)}</td>
             </tr>

@@ -59,7 +59,7 @@ describe("never spending", () => {
 });
 
 describe("paybacks", () => {
-  it("come off the day of the expense, so the line ends at spent", () => {
+  it("dip on the day they arrive, so the line ends at spent", () => {
     const s = ledger(
       withAccount({
         transactions: [
@@ -69,7 +69,7 @@ describe("paybacks", () => {
         ],
       }),
     );
-    expect(usualPace(s, "2026-12-03").current).toEqual([0, 7000, 7000, 8000]);
+    expect(usualPace(s, "2026-12-03").current).toEqual([0, 10000, 7000, 8000]);
     expect(spentCents(countedSpending(s, "2026-12"))).toBe(8000);
   });
 
@@ -83,19 +83,6 @@ describe("paybacks", () => {
       }),
     );
     expect(usualPace(s, "2026-12-02").current).toEqual([0, -500, 9500]);
-  });
-
-  it("keep the usual curves non-decreasing when they repay an expense", () => {
-    const s = ledger(
-      withAccount({
-        transactions: HALF_YEAR.flatMap((m) => [
-          spend(`a-${m}`, `${m}-02`, 10000),
-          { ...spend(`r-${m}`, `${m}-05`, 0), amountCents: 4000 },
-        ]),
-      }),
-    );
-    const { reference: average } = usualPace(s, "2026-12-03");
-    expect(average.every((v, i) => i === 0 || v >= (average[i - 1] ?? 0))).toBe(true);
   });
 });
 

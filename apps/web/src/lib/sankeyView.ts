@@ -1,4 +1,4 @@
-import { formatCents } from "@finances/core";
+import { formatCents, vsAverageCents } from "@finances/core";
 import type { FlowLink, FlowNode } from "./cashflow.ts";
 
 export const visibleFlow = (
@@ -64,8 +64,7 @@ export const SORT_LABELS: Record<keyof typeof activitySorts, string> = {
 
 export const changeCents = (n: FlowNode): number | null => {
   if (n.usualCents === null) return null;
-  const dollars = (cents: number) => Math.round(cents / 100) * 100;
-  return dollars(n.kind === "netIn" ? -n.valueCents : n.valueCents) - dollars(n.usualCents);
+  return vsAverageCents(n.kind === "netIn" ? -n.valueCents : n.valueCents, n.usualCents);
 };
 
 export const tableOrder = (nodes: FlowNode[]): FlowNode[] => {

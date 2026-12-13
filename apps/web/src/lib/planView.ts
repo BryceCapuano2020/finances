@@ -7,6 +7,7 @@ import {
   type IsoMonth,
   monthEnd,
   monthOf,
+  vsAverageCents,
 } from "@finances/core";
 import type { BudgetSection } from "./budget.ts";
 
@@ -48,7 +49,7 @@ export const planRows = (
     capCents: r.plannedCents + r.rolloverCents,
   }));
 
-export const vsAvgCents = (r: PlanRow): number => r.spentCents - r.avgToDateCents;
+export const vsAvgCents = (r: PlanRow): number => vsAverageCents(r.spentCents, r.avgToDateCents);
 
 export const leftCents = (r: PlanRow): number => r.capCents - r.spentCents;
 

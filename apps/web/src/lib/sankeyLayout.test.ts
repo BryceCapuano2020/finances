@@ -10,6 +10,7 @@ const node = (id: string, col: FlowNode["col"], valueCents: number, parent?: str
   valueCents,
   projectedCents: 0,
   usualCents: null,
+  avgCents: null,
   ...(parent ? { parent } : {}),
 });
 

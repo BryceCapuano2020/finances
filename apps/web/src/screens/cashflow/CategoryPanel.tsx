@@ -1,4 +1,4 @@
-import { formatCents, formatDollars, formatSigned } from "@finances/core";
+import { formatCents, formatDollars, formatNet, formatSigned } from "@finances/core";
 import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Button } from "../../components/Button.tsx";
@@ -27,6 +27,7 @@ export interface PanelProps {
   figure: string;
   period: string;
   amountCents: number;
+  avgCents: number | null;
   usualCents: number | null;
   rows: Transaction[];
   upcoming: UpcomingBill[];
@@ -43,6 +44,7 @@ export const CategoryPanel = ({
   figure,
   period,
   amountCents,
+  avgCents,
   usualCents,
   rows,
   upcoming,
@@ -77,16 +79,18 @@ export const CategoryPanel = ({
           <div className="flow-trio">
             <div>
               <div className="label">{figure}</div>
-              <div className="num value">
-                {figure === "Net in" ? formatSigned(amountCents) : formatDollars(amountCents)}
-              </div>
+              <div className="num value">{formatNet(amountCents)}</div>
             </div>
             <div>
               <div className="label">Avg month</div>
-              <div className="num value">
-                {usualCents === null ? "-" : formatDollars(usualCents)}
-              </div>
+              <div className="num value">{avgCents === null ? "-" : formatDollars(avgCents)}</div>
             </div>
+            {usualCents !== null && usualCents !== avgCents ? (
+              <div>
+                <div className="label">Avg by today</div>
+                <div className="num value">{formatDollars(usualCents)}</div>
+              </div>
+            ) : null}
           </div>
           {listed ? (
             <>

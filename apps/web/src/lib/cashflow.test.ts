@@ -320,6 +320,7 @@ describe("cashFlowView totals", () => {
       valueCents,
       projectedCents: 0,
       usualCents: null,
+      avgCents: null,
     });
     const flow = {
       ...view([], "2030-12-01", "2030-12-31").flow,

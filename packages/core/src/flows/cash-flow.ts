@@ -1,10 +1,12 @@
+import { categoryAverages } from "../budget/averages.ts";
+import { projectedSpendCents, rangeAverages } from "../budget/figures.ts";
 import { spendingRowsIn } from "../budget/spend.ts";
+import { monthEnd, monthOf } from "../dates.ts";
 import type { Category, IsoDate, Snapshot, Transaction } from "../domain.ts";
 import { nextOccurrence } from "../recurring/cadence.ts";
 import { liveStreams } from "../recurring/live.ts";
 import { countedTransactions } from "./counted.ts";
 import { upcomingPaychecks } from "./paychecks.ts";
-import { usualByCategory } from "./usual.ts";
 
 export type FlowKind = "income" | "netIn" | "fromSavings" | "hub" | "group" | "saved" | "category";
 
@@ -16,6 +18,7 @@ export interface FlowNode {
   valueCents: number;
   projectedCents: number;
   usualCents: number | null;
+  avgCents: number | null;
   parent?: string;
   categoryId?: string;
 }
@@ -106,11 +109,40 @@ const addUpcoming = (
   }
 };
 
+const addPace = (
+  snapshot: Snapshot,
+  from: IsoDate,
+  to: IsoDate,
+  today: IsoDate,
+  byId: Map<string, Category>,
+  expense: Map<string, Entry>,
+) => {
+  const month = monthOf(from);
+  if (from !== `${month}-01` || to !== monthEnd(month)) return;
+  const target = projectedSpendCents(snapshot, month, today);
+  if (target === null) return;
+  const have = [...expense.values()].reduce((s, e) => s + e.cents, 0);
+  const weights = categoryAverages(snapshot, month, today)
+    .filter((a) => byId.get(a.categoryId)?.variability === "flexible")
+    .map((a) => ({ id: a.categoryId, weight: Math.max(0, a.avgMonthCents - a.avgToDateCents) }))
+    .filter((w) => w.weight > 0);
+  const total = weights.reduce((s, w) => s + w.weight, 0);
+  const rest = target - have;
+  if (rest <= 0 || total === 0) return;
+  let left = rest;
+  weights.forEach((w, i) => {
+    const share = i === weights.length - 1 ? left : Math.round((rest * w.weight) / total);
+    left -= share;
+    add(expense, byId.get(w.id), share, share);
+  });
+};
+
 const node = (
-  n: Omit<FlowNode, "projectedCents" | "usualCents"> & Partial<FlowNode>,
+  n: Omit<FlowNode, "projectedCents" | "usualCents" | "avgCents"> & Partial<FlowNode>,
 ): FlowNode => ({
   projectedCents: 0,
   usualCents: null,
+  avgCents: null,
   ...n,
 });
 
@@ -129,18 +161,23 @@ export const cashFlow = (
   for (const t of incomeRows(snapshot, from, to)) {
     add(incomeMap, byId.get(t.categoryId ?? ""), t.amountCents);
   }
-  const actual = new Map([...expenseMap].map(([id, e]) => [id, e.cents]));
   const open = today !== undefined && today >= from && today < to;
-  if (projected && open) addUpcoming(snapshot, today, to, incomeMap, expenseMap);
+  if (projected && open) {
+    addUpcoming(snapshot, today, to, incomeMap, expenseMap);
+    addPace(snapshot, from, to, today, byId, expenseMap);
+  }
   for (const [id, cents] of Object.entries(plan)) {
     const entry = expenseMap.get(id);
     if (entry) entry.cents = cents;
     else add(expenseMap, byId.get(id), cents);
   }
-  const usual = usualByCategory(snapshot, from, to, actual, {
-    today: open ? today : undefined,
-    projected,
-  });
+  const averages = rangeAverages(snapshot, from, to, open ? today : to);
+  const usual = new Map(
+    [...averages].filter(([, a]) => a.toDateCents > 0).map(([id, a]) => [id, a.toDateCents]),
+  );
+  const avg = new Map(
+    [...averages].filter(([, a]) => a.avgCents > 0).map(([id, a]) => [id, a.avgCents]),
+  );
 
   const allIncome = byCents([...incomeMap.values()]);
   const income = allIncome.filter((e) => e.cents > 0);
@@ -185,6 +222,7 @@ export const cashFlow = (
         kind: "netIn",
         valueCents: -e.cents,
         usualCents: usual.get(e.id) ?? null,
+        avgCents: avg.get(e.id) ?? null,
         categoryId: e.id,
       }),
     );
@@ -215,6 +253,10 @@ export const cashFlow = (
     const members = expense.filter((e) => e.group === name && usual.has(e.id));
     return members.length > 0 ? members.reduce((s, e) => s + (usual.get(e.id) ?? 0), 0) : null;
   };
+  const groupAvg = (name: string): number | null => {
+    const members = expense.filter((e) => e.group === name && avg.has(e.id));
+    return members.length > 0 ? members.reduce((s, e) => s + (avg.get(e.id) ?? 0), 0) : null;
+  };
   for (const g of groupList) {
     nodes.push(
       node({
@@ -225,6 +267,7 @@ export const cashFlow = (
         valueCents: g.cents,
         projectedCents: g.entries.reduce((s, e) => s + e.projectedCents, 0),
         usualCents: groupUsual(g.name),
+        avgCents: groupAvg(g.name),
       }),
     );
     links.push({ source: "hub", target: `group:${g.name}`, valueCents: g.cents });
@@ -244,6 +287,7 @@ export const cashFlow = (
           valueCents: e.cents,
           projectedCents: e.projectedCents,
           usualCents: usual.get(e.id) ?? null,
+          avgCents: avg.get(e.id) ?? null,
           parent: `group:${g.name}`,
           categoryId: e.id,
         }),

@@ -124,7 +124,7 @@ describe("usual in a projected view", () => {
       cashFlow(snap(history), "2030-12-01", "2030-12-31", { today: "2030-12-16", projected });
     const usual = (f: ReturnType<typeof run>) =>
       f.nodes.find((n) => n.id === "cat:food")?.usualCents;
-    expect(usual(run(true))).toBe(Math.round((30000 * 16) / 31));
+    expect(usual(run(true))).toBe(30000);
     expect(usual(run(false))).toBe(usual(run(true)));
   });
 });

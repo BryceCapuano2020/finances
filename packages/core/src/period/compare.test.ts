@@ -215,13 +215,13 @@ describe("comparePeriod shared rules", () => {
     );
   });
 
-  it("takes a payback off the day of the expense it repays", () => {
+  it("takes a payback off on the day it arrives", () => {
     const refunded = s([
       spend("a", "2026-12-07", 1000),
       { ...spend("r", "2026-12-08", 0), amountCents: 300 },
     ]);
     expect(comparePeriod(refunded, periodOf("week", TODAY), TODAY, "previous").current).toEqual([
-      0, 700, 700, 700,
+      0, 1000, 700, 700,
     ]);
   });
 });

@@ -3,6 +3,7 @@ import {
   formatAxis,
   formatCents,
   formatDollars,
+  formatNet,
   formatPercent,
   formatSigned,
   niceTicks,
@@ -96,5 +97,13 @@ describe("searchAmountCents", () => {
     expect(searchAmountCents("coffee")).toBeNull();
     expect(searchAmountCents("12.505")).toBeNull();
     expect(searchAmountCents("")).toBeNull();
+  });
+});
+
+describe("formatNet", () => {
+  it("shows net money in with a plus and net spending plain", () => {
+    expect(formatNet(-72500)).toBe("+$725");
+    expect(formatNet(72500)).toBe("$725");
+    expect(formatNet(-20)).toBe("$0");
   });
 });

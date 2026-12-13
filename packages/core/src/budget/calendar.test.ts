@@ -5,6 +5,7 @@ import {
   billsLeftCents,
   billsPaid,
   calendarMonth,
+  daySpentCents,
   dayTransactions,
   flexibleOnly,
   movedCents,
@@ -73,14 +74,14 @@ describe("calendarMonth", () => {
     expect(dayTransactions(ledger({ transactions: [pending] }), "2026-12-03")).toHaveLength(1);
   });
 
-  it("matches counted spending, with a payback landing on the expense day", () => {
+  it("matches counted spending, with a payback netting on its own day", () => {
     const transactions = [
       spend("dinner", "2026-12-05", 30000),
       tx({ id: "p", date: "2026-12-09", amountCents: 10000, categoryId: "dining" }),
     ];
     const days = calendarMonth(ledger({ transactions }), "2026-12", "2026-12-10");
-    expect(day(days, "2026-12-05")?.spentCents).toBe(20000);
-    expect(day(days, "2026-12-09")?.spentCents).toBe(0);
+    expect(day(days, "2026-12-05")?.spentCents).toBe(30000);
+    expect(day(days, "2026-12-09")?.spentCents).toBe(-10000);
   });
 
   it("counts paid bills in the cell and keeps their icon", () => {
@@ -252,8 +253,22 @@ it("ignores streams that missed two cycles", () => {
   expect(days.flatMap((d) => d.bills)).toEqual([]);
 });
 
+describe("daySpentCents", () => {
+  it("is the calendar cell for the same day, net of paybacks", () => {
+    const transactions = [
+      spend("dinner", "2026-12-05", 30000),
+      tx({ id: "p", date: "2026-12-09", amountCents: 10000, categoryId: "dining" }),
+    ];
+    const snapshot = ledger({ transactions });
+    for (const d of calendarMonth(snapshot, "2026-12", "2026-12-10")) {
+      if (d.inMonth) expect(daySpentCents(snapshot, d.date)).toBe(d.spentCents);
+    }
+    expect(daySpentCents(snapshot, "2026-12-09")).toBe(-10000);
+  });
+});
+
 describe("dayTransactions", () => {
-  it("returns counted rows for the day after payback linking", () => {
+  it("returns counted rows at their own dates", () => {
     const transactions = [
       spend("dinner", "2026-12-05", 30000),
       tx({ id: "p", date: "2026-12-09", amountCents: 10000, categoryId: "dining" }),
@@ -264,8 +279,8 @@ describe("dayTransactions", () => {
       dayTransactions(snapshot, "2026-12-05")
         .map((t) => t.id)
         .sort(),
-    ).toEqual(["dinner", "p"]);
-    expect(dayTransactions(snapshot, "2026-12-09")).toEqual([]);
+    ).toEqual(["dinner"]);
+    expect(dayTransactions(snapshot, "2026-12-09").map((t) => t.id)).toEqual(["p"]);
   });
 
   it("is empty for an empty snapshot", () => {

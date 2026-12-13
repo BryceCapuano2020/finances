@@ -1,6 +1,7 @@
 import {
   type Category,
   formatDollars,
+  formatNet,
   isIsoMonth,
   reviewQueue,
   type TransactionQuery,
@@ -14,7 +15,6 @@ import { useData } from "../data.tsx";
 import { useEditors } from "../hooks/useEditors.ts";
 import { countedAmounts, daySpent, spentOf } from "../lib/countedList.ts";
 import { longDay, monthLabel } from "../lib/dates.ts";
-import { signed } from "../lib/format.ts";
 import { groupByDay } from "../lib/groupByDay.ts";
 import { paramsToQuery, queryToParams } from "../lib/hashRoute.ts";
 import { coreSnapshot, displayName, type Transaction } from "../lib/merchant.ts";
@@ -42,14 +42,10 @@ const isTyping = (target: EventTarget | null): boolean =>
     target.closest(".menu-popover") !== null);
 
 const DaySpend = ({ cents }: { cents: number }) =>
-  cents === 0 ? null : (
-    <span className={`num ${cents < 0 ? "pos" : ""}`}>
-      {cents < 0 ? signed(-cents, formatDollars) : formatDollars(cents)}
-    </span>
-  );
+  cents === 0 ? null : <span className={`num ${cents < 0 ? "pos" : ""}`}>{formatNet(cents)}</span>;
 
 export const Transactions = () => {
-  const { snapshot, savedFilters, today, allAccounts } = useData();
+  const { snapshot, savedFilters, allAccounts } = useData();
   const { categories } = snapshot;
   const accounts = useMemo(
     () => snapshot.accounts.filter((a) => !a.id.startsWith(HISTORY_PREFIX)),
@@ -270,7 +266,7 @@ export const Transactions = () => {
           {groups.map((g) => (
             <section key={g.date} aria-label={g.date}>
               <h3 className="day-head">
-                <span>{g.date === today ? "Today" : longDay(g.date)}</span>
+                <span>{longDay(g.date)}</span>
                 <DaySpend cents={daySpend.get(g.date) ?? 0} />
               </h3>
               {g.items.map((t) => {

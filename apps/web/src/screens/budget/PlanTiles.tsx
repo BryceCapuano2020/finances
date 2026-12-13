@@ -1,12 +1,10 @@
-import { formatDollars, formatSigned } from "@finances/core";
+import { formatDollars, formatNet, formatSigned, vsAverageCents } from "@finances/core";
 import type { ChipTone } from "../../components/Chip.tsx";
 import { Stat } from "../../components/ui.tsx";
 import type { PlanComparison, PlanTotals } from "../../lib/planView.ts";
 
 const driftTone = (cents: number): ChipTone =>
   Math.abs(cents) < 50 ? "neutral" : cents > 0 ? "accent" : "pos";
-
-const wholeDollars = (cents: number): number => Math.round(cents / 100) * 100;
 
 export const PlanTiles = ({
   view,
@@ -24,41 +22,39 @@ export const PlanTiles = ({
   days: number;
 }) => {
   const reference = closed ? totals.avgMonthCents : totals.avgToDateCents;
-  const drift = wholeDollars(totals.spentCents) - wholeDollars(reference);
+  const drift = vsAverageCents(totals.spentCents, reference);
   return (
     <section aria-label="Budget pace">
       <div className="tiles">
         {view === "avg" ? (
-          <Stat
-            label="Flexible"
-            value={formatDollars(totals.spentCents)}
-            {...(reference > 0
-              ? {
-                  delta: formatSigned(drift),
-                  deltaTone: driftTone(drift),
-                  sub: closed ? "vs avg month" : "vs avg month by today",
-                }
-              : {})}
-          />
+          <>
+            <Stat
+              label="Flexible"
+              value={formatNet(totals.spentCents)}
+              {...(reference > 0
+                ? { delta: formatSigned(drift), deltaTone: driftTone(drift) }
+                : {})}
+            />
+            {reference > 0 ? (
+              <Stat
+                label={closed ? "Avg month" : "Avg month by today"}
+                value={formatDollars(reference)}
+              />
+            ) : null}
+            {!closed && projectedCents !== null ? (
+              <Stat label="Projected flexible" value={formatNet(projectedCents)} />
+            ) : null}
+          </>
         ) : (
-          <Stat
-            label="Flexible"
-            value={formatDollars(totals.spentCents)}
-            sub={`of ${formatDollars(totals.plannedCents)} planned`}
-          />
+          <>
+            <Stat label="Flexible" value={formatNet(totals.spentCents)} />
+            <Stat label="Planned" value={formatDollars(totals.plannedCents)} />
+          </>
         )}
         {closed ? null : (
           <>
             <Stat label="Bills left" value={formatDollars(billsLeftCents)} />
-            <Stat
-              label="Days left"
-              value={String(days)}
-              sub={
-                view === "avg" && projectedCents !== null
-                  ? `Projected flexible ${formatDollars(projectedCents)}`
-                  : undefined
-              }
-            />
+            <Stat label="Days left" value={String(days)} />
           </>
         )}
       </div>

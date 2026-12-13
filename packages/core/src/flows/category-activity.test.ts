@@ -65,4 +65,15 @@ describe("categoryActivity", () => {
     const rows = categoryActivity(snap, "food", "2030-12-01", "2030-12-31");
     expect(rows.reduce((s, t) => s + t.amountCents, 0)).toBe(-9000);
   });
+  it("keeps a week to its own dates", () => {
+    const s = withSnapshot({
+      categories: [category({ id: "food" })],
+      transactions: [
+        tx({ id: "u", categoryId: null, amountCents: -14800, date: "2030-12-08" }),
+        tx({ id: "later", categoryId: null, amountCents: 3000, date: "2030-12-10" }),
+      ],
+    });
+    const rows = categoryActivity(s, "Uncategorized", "2030-12-02", "2030-12-08");
+    expect(rows.map((t) => t.id)).toEqual(["u"]);
+  });
 });

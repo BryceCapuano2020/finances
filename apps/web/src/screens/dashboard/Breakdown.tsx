@@ -1,24 +1,38 @@
-import type { BreakdownSlice } from "@finances/core";
-import { formatDollars } from "@finances/core";
+import type { BreakdownSlice, Transaction } from "@finances/core";
+import { formatCents, formatNet } from "@finances/core";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
+import { TransactionLink } from "../../components/TransactionLink.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
 import { breakdownHref } from "../../lib/countedList.ts";
-import { signed } from "../../lib/format.ts";
 import { tintFor } from "../../lib/hero.ts";
+import { brandTransactions } from "../../lib/merchant.ts";
 import { budgetMonth } from "../../lib/periodView.ts";
+import { TxTitle } from "../transactions/TxTitle.tsx";
 
-const Amount = ({ cents }: { cents: number }) =>
-  cents < 0 ? (
-    <span className="num amount pos">{signed(-cents, formatDollars)}</span>
-  ) : (
-    <span className="num amount">{formatDollars(cents)}</span>
-  );
+const Amount = ({ cents }: { cents: number }) => (
+  <span className={`num amount ${cents < 0 ? "pos" : ""}`}>{formatNet(cents)}</span>
+);
+
+const Rows = ({ rows }: { rows: Transaction[] }) => (
+  <ul className="inside">
+    {brandTransactions(rows).map((t) => (
+      <li key={t.id}>
+        <TransactionLink id={t.id}>
+          <TxTitle tx={t} className="grow" />
+          <span className={`num ${t.amountCents > 0 ? "pos" : ""}`}>
+            {formatCents(Math.abs(t.amountCents))}
+          </span>
+        </TransactionLink>
+      </li>
+    ))}
+  </ul>
+);
 
 export const Breakdown = ({ slices }: { slices: BreakdownSlice[] }) => {
   const [period] = usePeriod();
-  const [open, setOpen] = useState(false);
+  const [openKey, setOpenKey] = useState<string | null>(null);
   if (slices.length === 0) return null;
   const month = budgetMonth(period);
   const total = slices.reduce((sum, s) => sum + s.cents, 0);
@@ -27,78 +41,88 @@ export const Breakdown = ({ slices }: { slices: BreakdownSlice[] }) => {
     <section className="breakdown" aria-label="Breakdown">
       <div className="row-between">
         <h2>Breakdown</h2>
-        <span className="num total">{formatDollars(total)}</span>
+        <span className="num total">{formatNet(total)}</span>
       </div>
       <ul>
-        {slices.map((s, i) => (
-          <li
-            key={s.categoryId ?? "other"}
-            data-category={s.name}
-            style={s.categoryId ? { position: "relative" } : undefined}
-          >
-            <span className="mix-icon">
-              <CategoryIcon name={s.name} group={s.group} />
-            </span>
-            {s.categoryId ? (
-              <a className="name" href={breakdownHref(month, s.categoryId)}>
-                {s.name}
-                <span aria-hidden="true" style={{ position: "absolute", inset: 0 }} />
-              </a>
-            ) : (
-              <button
-                type="button"
-                className="name more"
-                aria-expanded={open}
-                onClick={() => setOpen(!open)}
-              >
-                {s.name}
-                {open ? (
-                  <ChevronUp size={16} strokeWidth={1.75} aria-hidden="true" />
-                ) : (
-                  <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />
-                )}
-              </button>
-            )}
-            <span className="bar-track" aria-hidden="true">
-              {s.cents > 0 ? (
-                <span
-                  className="bar-fill"
-                  style={{
-                    width: `${(s.cents / peak) * 100}%`,
-                    background: `color-mix(in srgb, var(--accent) ${tintFor(i, slices.length)}%, var(--surface))`,
-                  }}
-                />
+        {slices.map((s, i) => {
+          const key = s.categoryId ?? "other";
+          const open = openKey === key;
+          return (
+            <li
+              key={s.categoryId ?? "other"}
+              data-category={s.name}
+              style={s.categoryId ? { position: "relative" } : undefined}
+            >
+              <span className="mix-icon">
+                <CategoryIcon name={s.name} group={s.group} />
+              </span>
+              {s.categoryId ? (
+                <a className="name" href={breakdownHref(month, s.categoryId)}>
+                  {s.name}
+                  <span aria-hidden="true" style={{ position: "absolute", inset: 0 }} />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  className="name more"
+                  aria-expanded={open}
+                  onClick={() => setOpenKey(open ? null : key)}
+                >
+                  {s.name}
+                  {open ? (
+                    <ChevronUp size={16} strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                </button>
+              )}
+              <span className="bar-track" aria-hidden="true">
+                {s.cents > 0 ? (
+                  <span
+                    className="bar-fill"
+                    style={{
+                      width: `${(s.cents / peak) * 100}%`,
+                      background: `color-mix(in srgb, var(--accent) ${tintFor(i, slices.length)}%, var(--surface))`,
+                    }}
+                  />
+                ) : null}
+              </span>
+              <Amount cents={s.cents} />
+              {!s.categoryId && open && s.rows ? <Rows rows={s.rows} /> : null}
+              {!s.categoryId && open && s.inside ? (
+                <ul className="inside">
+                  {s.inside.map((c) => (
+                    <li key={c.categoryId} data-category={c.name}>
+                      <span className="mix-icon">
+                        <CategoryIcon name={c.name} group={c.group} />
+                      </span>
+                      {c.rows ? (
+                        <span className="name">{c.name}</span>
+                      ) : (
+                        <a className="name" href={breakdownHref(month, c.categoryId ?? "")}>
+                          {c.name}
+                        </a>
+                      )}
+                      <span className="bar-track" aria-hidden="true">
+                        {c.cents > 0 ? (
+                          <span
+                            className="bar-fill"
+                            style={{
+                              width: `${(c.cents / peak) * 100}%`,
+                              background: "color-mix(in srgb, var(--accent) 30%, var(--surface))",
+                            }}
+                          />
+                        ) : null}
+                      </span>
+                      <Amount cents={c.cents} />
+                      {c.rows ? <Rows rows={c.rows} /> : null}
+                    </li>
+                  ))}
+                </ul>
               ) : null}
-            </span>
-            <Amount cents={s.cents} />
-            {!s.categoryId && open && s.inside ? (
-              <ul className="inside">
-                {s.inside.map((c) => (
-                  <li key={c.categoryId} data-category={c.name}>
-                    <span className="mix-icon">
-                      <CategoryIcon name={c.name} group={c.group} />
-                    </span>
-                    <a className="name" href={breakdownHref(month, c.categoryId ?? "")}>
-                      {c.name}
-                    </a>
-                    <span className="bar-track" aria-hidden="true">
-                      {c.cents > 0 ? (
-                        <span
-                          className="bar-fill"
-                          style={{
-                            width: `${(c.cents / peak) * 100}%`,
-                            background: "color-mix(in srgb, var(--accent) 30%, var(--surface))",
-                          }}
-                        />
-                      ) : null}
-                    </span>
-                    <Amount cents={c.cents} />
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
