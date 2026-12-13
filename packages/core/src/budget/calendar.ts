@@ -144,8 +144,5 @@ export const otherByDay = (snapshot: Snapshot, month: IsoMonth): Map<IsoDate, Tr
   );
 };
 
-export const movedCents = (rows: Transaction[]): number => {
-  const out = rows.filter((t) => t.amountCents < 0).reduce((sum, t) => sum - t.amountCents, 0);
-  const into = rows.filter((t) => t.amountCents > 0).reduce((sum, t) => sum + t.amountCents, 0);
-  return Math.max(out, into);
-};
+export const movedCents = (rows: Transaction[]): number =>
+  rows.filter((t) => t.amountCents < 0).reduce((sum, t) => sum - t.amountCents, 0);

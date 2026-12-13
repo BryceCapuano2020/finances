@@ -3,6 +3,7 @@ import { matchesRule } from "./match.ts";
 import { defaultCategoryName } from "./plaid-categories.ts";
 
 export { isExpense, isTransfer } from "./category-kind.ts";
+export { cleanMerchant } from "./clean-merchant.ts";
 export { matchesRule } from "./match.ts";
 export { DEFAULT_CATEGORY_NAMES } from "./plaid-categories.ts";
 

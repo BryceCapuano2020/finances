@@ -1,4 +1,4 @@
-import { type Category, type CategoryConfidence, venmoRow } from "@finances/core";
+import { type Category, type CategoryConfidence, cleanMerchant, venmoRow } from "@finances/core";
 
 export const initials = (name: string): string => {
   const letters = name
@@ -33,5 +33,5 @@ export const rowTitle = (
   const row = venmoRow(tx, institution);
   return row
     ? { title: row.person, memo: row.memo, venmo: true }
-    : { title: tx.merchant, memo: null, venmo: false };
+    : { title: cleanMerchant(tx.merchant), memo: null, venmo: false };
 };

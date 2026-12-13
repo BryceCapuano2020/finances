@@ -85,7 +85,7 @@ test.describe("spending list fixes", () => {
     await openDemo(page, "/spending");
     await page.locator('.cal-day[data-date="2030-12-07"]').click();
     const group = page.getByRole("button", { name: /Transfers/ });
-    await expect(group.locator(".num")).toHaveText(["3", "$1,900"]);
+    await expect(group.locator(".num")).toHaveText(["3", "$1,000"]);
   });
 
   test("a refunded category inside Other has no bar and shows a credit", async ({ page }) => {

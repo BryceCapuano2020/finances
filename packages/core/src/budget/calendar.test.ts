@@ -247,13 +247,13 @@ describe("pending copies in the day list", () => {
 });
 
 describe("movedCents", () => {
-  it("counts a transfer pair once", () => {
+  it("sums outflows only, so a pair counts once", () => {
     const rows = [tx({ id: "o", amountCents: -100000 }), tx({ id: "i", amountCents: 100000 })];
     expect(movedCents(rows)).toBe(100000);
   });
 
-  it("uses the larger side when legs are unpaired", () => {
-    const rows = [tx({ id: "o", amountCents: -30000 }), tx({ id: "i", amountCents: 5000 })];
+  it("ignores inflows such as a refund", () => {
+    const rows = [tx({ id: "o", amountCents: -30000 }), tx({ id: "i", amountCents: 90000 })];
     expect(movedCents(rows)).toBe(30000);
   });
 
