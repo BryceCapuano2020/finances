@@ -111,6 +111,7 @@ export const RulesTable = (p: Props) => {
               className="btn"
               onClick={(e) => {
                 e.preventDefault();
+                refocus.current = main[0]?.id ?? null;
                 p.onCleanUp(unused);
               }}
             >

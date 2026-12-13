@@ -43,7 +43,7 @@ const DaySpend = ({ cents }: { cents: number }) =>
   );
 
 export const Transactions = () => {
-  const { snapshot, savedFilters, today, allAccounts } = useData();
+  const { snapshot, savedFilters, allAccounts } = useData();
   const { categories } = snapshot;
   const accounts = useMemo(
     () => snapshot.accounts.filter((a) => !a.id.startsWith(HISTORY_PREFIX)),
@@ -262,7 +262,7 @@ export const Transactions = () => {
           {groups.map((g) => (
             <section key={g.date} aria-label={g.date}>
               <h3 className="day-head">
-                <span>{g.date === today ? "Today" : longDay(g.date)}</span>
+                <span>{longDay(g.date)}</span>
                 <DaySpend cents={daySpend.get(g.date) ?? 0} />
               </h3>
               {g.items.map((t) => {

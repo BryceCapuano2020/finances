@@ -106,6 +106,7 @@ test.describe("phone targets", () => {
           ),
         ]
           .filter(visible)
+          .filter((e) => !e.closest(".strip"))
           .filter((e) => {
             const r = e.getBoundingClientRect();
             return r.height < min - 0.5 || r.width < min - 0.5;

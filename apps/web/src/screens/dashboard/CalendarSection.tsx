@@ -10,7 +10,7 @@ import {
   type IsoMonth,
   monthEnd,
   monthOf,
-  movedCents,
+  netCents,
   type Period,
   periodContains,
   periodOf,
@@ -19,7 +19,6 @@ import {
 import { ArrowLeftRight, ChevronDown, ChevronUp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
-import { TransactionLink } from "../../components/TransactionLink.tsx";
 import { useData } from "../../data.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
 import { longDay, mondayRow } from "../../lib/dates.ts";
@@ -29,6 +28,7 @@ import { brandTransactions, coreSnapshot, type Transaction } from "../../lib/mer
 import { budgetMonth, monthOnly } from "../../lib/periodView.ts";
 import { rowTone } from "../../lib/tone.ts";
 import { txAmount } from "../../lib/txAmount.ts";
+import { TxDrawer } from "../cashflow/TxDrawer.tsx";
 import { TxIcon, TxTitle } from "../transactions/TxTitle.tsx";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -59,14 +59,20 @@ const dayLabel = (d: CalendarDay): string => {
   return `${longDay(d.date)}${spent}${bills}`;
 };
 
-const monthGrid = (days: CalendarDay[], month: IsoMonth): (CalendarDay | string)[] => {
+const monthGrid = (days: CalendarDay[]): (CalendarDay | string)[] => {
   const cells: (CalendarDay | string)[] = Array.from(
-    { length: mondayRow(`${month}-01`) },
+    { length: mondayRow(days[0]?.date ?? "") },
     (_, i) => `lead-${i}`,
   );
   cells.push(...days);
   for (let i = 0; cells.length % WEEK !== 0; i += 1) cells.push(`tail-${i}`);
   return cells;
+};
+
+const monthsOf = (period: Period): IsoMonth[] => {
+  const first = monthOf(period.start);
+  const last = monthOf(period.end);
+  return first === last ? [first] : [first, last];
 };
 
 const datesOf = (period: Period, local: IsoDate): IsoDate[] => {
@@ -86,11 +92,13 @@ const Calendar = ({ period }: { period: Period }) => {
   const [, setPeriod] = usePeriod();
   const core = coreSnapshot(snapshot);
   const month = budgetMonth(period);
-  const days = calendarMonth(core, month, today).filter((d) => d.inMonth);
+  const months = period.kind === "month" ? [month] : monthsOf(period);
+  const days = months.flatMap((m) => calendarMonth(core, m, today).filter((d) => d.inMonth));
   const initial: IsoDate = days.find((d) => d.isToday)?.date ?? `${month}-01`;
   const [local, setLocal] = useState<IsoDate>(initial);
   const [cursor, setCursor] = useState<IsoDate | null>(null);
   const [openDay, setOpenDay] = useState<IsoDate | null>(null);
+  const [openTx, setOpenTx] = useState<string | null>(null);
   const grid = useRef<HTMLDivElement>(null);
   const pending = useRef<IsoDate | null>(null);
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
@@ -129,7 +137,7 @@ const Calendar = ({ period }: { period: Period }) => {
     if (period.kind === "month") setLocal(next);
   };
 
-  const monthRows = otherInRange(core, `${month}-01`, monthEnd(month));
+  const monthRows = otherInRange(core, `${months[0]}-01`, monthEnd(months.at(-1) ?? month));
   const hasTransfers = (date: IsoDate): boolean =>
     splitOther(monthRows.get(date) ?? [], kinds).transfers.length > 0;
 
@@ -152,7 +160,7 @@ const Calendar = ({ period }: { period: Period }) => {
     const amount = rowAmount(t, c);
     return (
       <li key={t.id}>
-        <TransactionLink id={t.id}>
+        <button type="button" className="tx-link" data-tx-open onClick={() => setOpenTx(t.id)}>
           <span className="mix-icon">
             <TxIcon
               tx={t}
@@ -163,7 +171,7 @@ const Calendar = ({ period }: { period: Period }) => {
           <TxTitle tx={t} className="grow" />
           {t.pending ? <span className="tag">Pending</span> : null}
           <span className={`num ${amount.tone}`}>{amount.text}</span>
-        </TransactionLink>
+        </button>
       </li>
     );
   };
@@ -212,7 +220,9 @@ const Calendar = ({ period }: { period: Period }) => {
               >
                 <span className="grow">Transfers</span>
                 <span className="num muted">{transfers.length}</span>
-                <span className="num">{formatDollars(movedCents(other.get(date) ?? []))}</span>
+                <span className="num muted">
+                  {signed(netCents(split.transfers), formatDollars)}
+                </span>
                 {open ? (
                   <ChevronUp size={16} strokeWidth={1.75} aria-hidden="true" />
                 ) : (
@@ -236,7 +246,7 @@ const Calendar = ({ period }: { period: Period }) => {
           ))}
         </div>
         <div className="cal-grid" ref={grid}>
-          {monthGrid(days, month).map((d) => {
+          {monthGrid(days).map((d) => {
             if (typeof d === "string")
               return <span key={d} className="cal-blank" aria-hidden="true" />;
             const future = d.isFuture && d.bills.length > 0;
@@ -285,6 +295,7 @@ const Calendar = ({ period }: { period: Period }) => {
         </div>
       </section>
       {listed.map(block)}
+      {openTx ? <TxDrawer id={openTx} onClose={() => setOpenTx(null)} /> : null}
     </>
   );
 };

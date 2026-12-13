@@ -7,7 +7,7 @@ import {
   calendarMonth,
   dayTransactions,
   flexibleOnly,
-  movedCents,
+  netCents,
   otherByDay,
   upcomingBillCents,
   withoutBills,
@@ -300,19 +300,23 @@ describe("pending copies in the day list", () => {
   });
 });
 
-describe("movedCents", () => {
-  it("sums outflows only, so a pair counts once", () => {
+describe("netCents", () => {
+  it("nets a pair to zero", () => {
     const rows = [tx({ id: "o", amountCents: -100000 }), tx({ id: "i", amountCents: 100000 })];
-    expect(movedCents(rows)).toBe(100000);
+    expect(netCents(rows)).toBe(0);
   });
 
-  it("ignores inflows such as a refund", () => {
-    const rows = [tx({ id: "o", amountCents: -30000 }), tx({ id: "i", amountCents: 90000 })];
-    expect(movedCents(rows)).toBe(30000);
+  it("is positive for an inbound-only day", () => {
+    expect(netCents([tx({ id: "i", amountCents: 90000 })])).toBe(90000);
+  });
+
+  it("is negative when outflows lead", () => {
+    const rows = [tx({ id: "o", amountCents: -30000 }), tx({ id: "i", amountCents: 10000 })];
+    expect(netCents(rows)).toBe(-20000);
   });
 
   it("is zero for no rows", () => {
-    expect(movedCents([])).toBe(0);
+    expect(netCents([])).toBe(0);
   });
 });
 
