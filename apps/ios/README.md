@@ -4,8 +4,10 @@ A SwiftUI app that runs the same TypeScript logic as the web app. The logic ship
 
 ## Layout
 
-- `FinancesKit` is a Swift package. It holds the models, the JavaScriptCore runtime, the API client, the Keychain store and the snapshot cache.
-- `Finances` is the app target. It holds screens only.
+- `FinancesKit` is a Swift package. It holds the models, the JavaScriptCore runtime, the API client, the Keychain store, the snapshot cache, `AppStore`, `PeriodState` and the chip rules.
+- `Finances` is the app target. `App` holds navigation, `Kit` holds shared views, and each screen lives in `Screens/<Screen>`.
+- `AppStore.apply(_:)` is the one write path. It changes the snapshot at once, sends the request, rolls back on failure and offers Undo. Demo edits stay on the device.
+- Period math runs in core through the bridge. `CoreCall.swift` is the only file that knows the call shape.
 - `Finances.xcodeproj` uses synchronized folders. New files in `Finances` join the target with no project edit.
 
 ## Build the shared logic
@@ -34,6 +36,21 @@ The app target builds with the same destination.
 
 ```bash
 xcodebuild build -project apps/ios/Finances.xcodeproj -scheme Finances -destination 'platform=iOS Simulator,name=iPhone 17'
+```
+
+## Preview
+
+Launch arguments open any screen on demo data with no taps.
+
+- `-demo YES` turns on Demo.
+- `-screen <tab>/<page>` opens a page, for example `spending/transactions`, `plan/goals` or `settings/rules`.
+- Add `/first` to open the first row's detail, for example `spending/transactions/first`.
+- `-tab <id>` picks a tab: `spending`, `plan`, `wealth` or `review`.
+
+`scripts/preview.sh` boots a simulator named Finances Preview, builds and installs the app, and saves one screenshot per screen in `private/preview-ios/<screen>/screen.png`.
+
+```bash
+apps/ios/scripts/preview.sh spending/overview spending/transactions/first settings/rules
 ```
 
 ## Run
