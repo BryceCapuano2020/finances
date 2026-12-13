@@ -126,6 +126,24 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 - The app itself still makes no model calls. The user's own agent does that work through the MCP server.
 - The product surface for agents is the MCP server. Reading documents such as statements, and any other model work, belongs to the agent and scaffolding the user already runs. The app builds none of it.
 
+## MCP server (2026-12-13)
+
+The owner accepted the MCP server design. The full spec is a private doc the owner holds.
+
+- The server has 24 tools shaped around jobs, 12 read and 12 write.
+- Two scopes, read and write. Consent offers read alone by default, with write as one tick.
+- Every write is logged with before and after values, can be previewed with a dry run and can be undone. Deletes can be undone too.
+- The server shows no confirmation prompt of its own. A change over 100 rows needs a dry run first. Each connection may change 5,000 rows a day.
+- Every grant stores the list of accounts the agent may see. The picker ships after launch.
+- One overview card that renders inside the agent's app is in the first release, built last.
+- Statements may be imported only into accounts with no bank feed, at first. The server refuses an import whose balances do not add up.
+- The change log is kept for 12 months.
+- An agent may not start a bank sync.
+- The four packaged jobs ship as skills and as MCP prompts.
+- The build follows the trust and speed fixes and lands before the open source launch.
+- The name shown inside agents waits for the project rename.
+- The consent page, the Connections list, the Activity view and the overview card each get a design preview first.
+
 ## Open
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens
