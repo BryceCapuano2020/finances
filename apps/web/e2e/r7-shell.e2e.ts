@@ -120,7 +120,7 @@ test.describe("layers", () => {
 
   test("g chords do not trigger page keys", async ({ page }) => {
     await openDemo(page, "/spending/transactions");
-    const unreviewed = page.getByText(/\d+ need review/);
+    const unreviewed = page.getByText(/\d+ to review/);
     const before = await unreviewed.textContent();
     await page.keyboard.press("j");
     await page.keyboard.press("g");

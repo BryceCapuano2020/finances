@@ -53,6 +53,11 @@ describe("filterCategories", () => {
     expect(filterCategories(all, "food").map((x) => x.id)).toEqual(["a", "b"]);
     expect(filterCategories(all, "zzz")).toEqual([]);
   });
+
+  it("ranks a name that starts with the text above one that contains it", () => {
+    const list = [c("x", "Coffee shops", "Food"), c("y", "Shopping", "Lifestyle")];
+    expect(filterCategories(list, "shop").map((x) => x.id)).toEqual(["y", "x"]);
+  });
 });
 
 describe("rowTitle", () => {

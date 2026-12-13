@@ -146,7 +146,9 @@ export const Transactions = () => {
   return (
     <>
       <PageHead title="Transactions">
-        <span className="muted small">{needsReviewCount(snapshot)} need review</span>
+        {needsReviewCount(snapshot) > 0 ? (
+          <span className="muted small">{needsReviewCount(snapshot)} to review</span>
+        ) : null}
       </PageHead>
       {countedMonth ? (
         <div className="hero-fig">

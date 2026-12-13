@@ -3,6 +3,7 @@ import { Undo2 } from "lucide-react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { longDay } from "../../lib/dates.ts";
 import { initials } from "../../lib/merchant.ts";
+import { plannedLabel } from "../../lib/moneyInput.ts";
 import { TxIcon, TxTitle, useRowTitle } from "../transactions/TxTitle.tsx";
 import type { ReviewItem, ReviewTransaction } from "./contract.ts";
 import type { Command } from "./keys.ts";
@@ -54,6 +55,7 @@ export const RefundChip = () => (
 
 interface Props {
   item: ReviewItem;
+  paidBack: number | null;
   tx: ReviewTransaction;
   account: string;
   category: Category | undefined;
@@ -68,10 +70,7 @@ const ACTIONS: { key: string; label: string; type: Command["type"]; only?: Revie
     { key: "X", label: "Exclude", type: "exclude" },
   ];
 
-const labelFor = (label: string, kind: ReviewItem["kind"]): string =>
-  kind === "refund" && label === "Confirm" ? "Subtract" : label;
-
-export const Card = ({ item, tx, account, category, suggested, onCommand }: Props) => {
+export const Card = ({ item, paidBack, tx, account, category, suggested, onCommand }: Props) => {
   const { title } = useRowTitle(tx);
   const extra = category && !suggested.some((c) => c.id === category.id) ? category : undefined;
   return (
@@ -97,7 +96,14 @@ export const Card = ({ item, tx, account, category, suggested, onCommand }: Prop
             <span className="rv-gap" />
             <span className="rv-account">{account}</span>
           </div>
-          {item.kind === "refund" ? <RefundChip /> : null}
+          {item.kind === "refund" || paidBack !== null ? (
+            <div className="rv-chips">
+              {item.kind === "refund" ? <RefundChip /> : null}
+              {paidBack !== null ? (
+                <span className="chip rv-chip">Paid back {plannedLabel(paidBack)}</span>
+              ) : null}
+            </div>
+          ) : null}
         </div>
         <Amount tx={tx} />
         <div className="rv-inline">
@@ -109,7 +115,7 @@ export const Card = ({ item, tx, account, category, suggested, onCommand }: Prop
               onClick={() => onCommand({ type: a.type } as Command)}
             >
               <Key>{a.key}</Key>
-              {labelFor(a.label, item.kind)}
+              {a.label}
             </button>
           ))}
         </div>

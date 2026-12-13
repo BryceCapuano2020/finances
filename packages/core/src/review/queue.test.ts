@@ -22,6 +22,27 @@ describe("reviewQueue suggestions", () => {
   });
 });
 
+describe("reviewQueue credit suggestions", () => {
+  it("suggests income categories before expense ones for money in", () => {
+    const queue = reviewQueue({
+      ...snap([
+        tx({ id: "in", merchant: "New Payer", amountCents: 3000, reviewed: false }),
+        tx({ id: "f1", merchant: "Market", categoryId: "food", reviewed: true }),
+        tx({ id: "f2", merchant: "Market", categoryId: "food", reviewed: true }),
+      ]),
+      categories: [
+        dining,
+        category({ id: "food" }),
+        category({ id: "pay", kind: "income" }),
+        category({ id: "gift", kind: "income" }),
+      ],
+    });
+    const suggestions = queue.find((i) => i.transaction.id === "in")?.suggestions ?? [];
+    expect(suggestions.slice(0, 2).sort()).toEqual(["gift", "pay"]);
+    expect(suggestions).toHaveLength(3);
+  });
+});
+
 describe("reviewQueue linked paybacks", () => {
   it("leaves out a credit already linked to its charge", () => {
     const queue = reviewQueue({

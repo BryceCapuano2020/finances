@@ -50,9 +50,11 @@ export const needsCheck = (confidence: CategoryConfidence | undefined): boolean 
 
 export const filterCategories = (categories: Category[], text: string): Category[] => {
   const q = text.trim().toLowerCase();
-  return categories.filter(
+  const matches = categories.filter(
     (c) => !c.disabled && (!q || `${c.name} ${c.group}`.toLowerCase().includes(q)),
   );
+  const starts = (c: Category) => (c.name.toLowerCase().startsWith(q) ? 0 : 1);
+  return q ? matches.sort((a, b) => starts(a) - starts(b)) : matches;
 };
 
 export interface RowTitle {

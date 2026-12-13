@@ -1,6 +1,6 @@
 .rv {
   width: 100%;
-  max-width: 760px;
+  max-width: 840px;
   min-width: 0;
   margin: 0 auto;
   display: flex;
@@ -82,7 +82,19 @@
   margin: 0;
   font-size: 20px;
   font-weight: 700;
-  overflow-wrap: break-word;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rv-who .muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rv-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
 }
 .rv-account {
   white-space: nowrap;
@@ -170,6 +182,7 @@
 .rv-queue-row:hover,
 .rv-insight:hover {
   background: var(--surface-3);
+  text-decoration: none;
 }
 .rv-pick:hover:not(.on) {
   background: var(--surface-3);
@@ -245,6 +258,10 @@
 @media (max-width: 600px) {
   .rv-card {
     padding: var(--s4);
+  }
+  .rv-who h2 {
+    white-space: normal;
+    overflow-wrap: break-word;
   }
   .rv-inline {
     flex-basis: 100%;

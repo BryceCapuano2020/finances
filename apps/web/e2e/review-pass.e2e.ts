@@ -37,7 +37,7 @@ test("Review has one search, in the sidebar, and no payback action", async ({ pa
 test("Confirm and Exclude sit inline on the right of the main row", async ({ page }) => {
   await openDemo(page, "/review");
   const main = page.locator(".rv-card .rv-main").first();
-  const confirm = main.getByRole("button", { name: /Confirm|Subtract/ });
+  const confirm = main.getByRole("button", { name: /Confirm/ });
   await expect(confirm).toBeVisible();
   const amount = await main.locator(".rv-amount").boundingBox();
   const box = await confirm.boundingBox();

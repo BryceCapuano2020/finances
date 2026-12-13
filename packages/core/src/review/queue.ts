@@ -28,6 +28,9 @@ const popularCategories = (snapshot: Snapshot): string[] => {
   return ranked(counts);
 };
 
+const incomeCategories = (snapshot: Snapshot): string[] =>
+  snapshot.categories.filter((c) => c.kind === "income" && !c.disabled).map((c) => c.id);
+
 const suggestionsFor = (snapshot: Snapshot, t: Transaction, popular: string[]): string[] => {
   const merchant = normalize(t.merchant);
   const counts = new Map<string, number>();
@@ -35,7 +38,8 @@ const suggestionsFor = (snapshot: Snapshot, t: Transaction, popular: string[]): 
     if (other.id === t.id || !other.categoryId || normalize(other.merchant) !== merchant) continue;
     counts.set(other.categoryId, (counts.get(other.categoryId) ?? 0) + 1);
   }
-  const picks = [...(t.categoryId ? [t.categoryId] : []), ...ranked(counts), ...popular];
+  const fallback = t.amountCents > 0 ? [...incomeCategories(snapshot), ...popular] : popular;
+  const picks = [...(t.categoryId ? [t.categoryId] : []), ...ranked(counts), ...fallback];
   return [...new Set(picks)].slice(0, MAX_SUGGESTIONS);
 };
 

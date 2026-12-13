@@ -20,15 +20,15 @@ const uncategorized = async (page: Page) =>
   (await card(page).locator(".rv-pick.on").count()) === 0;
 const refund = (page: Page) =>
   card(page)
-    .getByRole("button", { name: /Subtract/ })
+    .locator(".chip", { hasText: "Refund" })
     .count()
     .then((n) => n > 0);
 
 test.beforeEach(async ({ page }) => openDemo(page, "/review"));
 
-test("Review has one search and one count labelled To review", async ({ page }) => {
+test("Review has one search and one count labelled to review", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Search or jump/ })).toHaveCount(0);
-  await expect(page.locator(".rv-count")).toContainText("To review");
+  await expect(page.locator(".rv-count")).toContainText("to review");
   const sidebar = Number(
     (
       await page
@@ -66,7 +66,7 @@ test("Undo from the toast and z put an excluded refund back", async ({ page }) =
   await expect(done(page)).toHaveCount(0);
   await expect(title(page)).toHaveText(name);
   expect(await remaining(page)).toBe(before);
-  await expect(card(page).getByRole("button", { name: /Subtract/ })).toBeVisible();
+  await expect(card(page).getByRole("button", { name: /Confirm/ })).toBeVisible();
   await expect(card(page).locator(".chip", { hasText: "Refund" })).toBeVisible();
 });
 
@@ -157,7 +157,7 @@ test("saving a rule clears the same merchant's other queued items and Undo resto
   );
   const before = await remaining(page);
   await page.keyboard.press("r");
-  await expect(page.locator(".toast")).toContainText(/Rule saved\. \d+ updated/);
+  await expect(page.locator(".toast")).toContainText(/Rule saved for .+\. \d+ updated/);
   expect(await remaining(page)).toBeLessThanOrEqual(before - 2);
   await page.keyboard.press("z");
   expect(await remaining(page)).toBe(before);
@@ -172,10 +172,11 @@ test("finished Review hides Next, keeps Previous and uses one empty phrase", asy
     } else {
       await page.keyboard.press("e");
     }
+    await page.waitForTimeout(450);
   }
   await expect(page.locator(".rv-done")).toHaveText("All reviewed");
   await expect(page.locator(".rv-next")).toHaveCount(0);
-  expect(await remaining(page)).toBe(0);
+  await expect(page.locator(".rv-count")).toHaveCount(0);
   await page.getByRole("button", { name: /Previous/ }).click();
   await expect(card(page).locator("h2")).toBeVisible();
   await expect(page.locator(".rv-next")).toHaveCount(0);
