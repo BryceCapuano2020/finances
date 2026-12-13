@@ -79,3 +79,11 @@ describe("rowTitle", () => {
     ).toEqual({ title: "Jordan Lee", memo: "Dinner split", venmo: true });
   });
 });
+
+describe("rowTitle cleaning", () => {
+  it("cleans glued processor strings", () => {
+    expect(rowTitle({ merchant: "Visaconnectcornercafe", rawDescription: "" }).title).toBe(
+      "Cornercafe",
+    );
+  });
+});

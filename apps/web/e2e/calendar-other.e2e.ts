@@ -65,3 +65,37 @@ test("the view toggle has exactly Spending and Cash flow", async ({ page }) => {
   const buttons = page.locator(".view-switch button");
   await expect(buttons).toHaveText(["Spending", "Cash flow"]);
 });
+
+test.describe("spending list fixes", () => {
+  test("a pending charge with a posted copy shows once", async ({ page }) => {
+    await openDemo(page, "/spending");
+    await page.locator('.cal-day[data-date="2030-12-02"]').click();
+    await expect(page.locator(".day-list li", { hasText: "Lantern Cafe" })).toHaveCount(1);
+    await expect(page.locator(".day-list li", { hasText: /Lantern Cafe.*Pending/ })).toHaveCount(0);
+  });
+
+  test("the day list uses the cleaned person name for a Venmo row", async ({ page }) => {
+    await openDemo(page, "/spending");
+    await page.locator('.cal-day[data-date="2030-12-03"]').click();
+    await expect(page.locator(".day-list")).toContainText("Riley Chen");
+    await expect(page.locator(".day-list")).not.toContainText("VENMO");
+  });
+
+  test("the Transfers group shows its total", async ({ page }) => {
+    await openDemo(page, "/spending");
+    await page.locator('.cal-day[data-date="2030-12-07"]').click();
+    const group = page.getByRole("button", { name: /Transfers/ });
+    await expect(group.locator(".num")).toHaveText(["3", "$1,000"]);
+  });
+
+  test("a refunded category inside Other has no bar and shows a credit", async ({ page }) => {
+    await openDemo(page, "/spending");
+    await page.getByRole("button", { name: /Other/ }).click();
+    const rows = page.locator(".breakdown .inside li");
+    const last = rows.last();
+    await expect(last).toHaveAttribute("data-category", "Public transit");
+    await expect(last.locator(".bar-fill")).toHaveCount(0);
+    await expect(last.locator(".amount")).toHaveClass(/pos/);
+    await expect(last.locator(".amount")).toHaveText(/^\+/);
+  });
+});

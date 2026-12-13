@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { stream, tx } from "../insights/testkit.ts";
 import { yearStrip } from "../period/strip.ts";
-import { billsLeftCents, calendarMonth, dayTransactions, otherByDay } from "./calendar.ts";
+import {
+  billsLeftCents,
+  calendarMonth,
+  dayTransactions,
+  movedCents,
+  otherByDay,
+} from "./calendar.ts";
 import { income, ledger, spend } from "./fixtures.ts";
 
 const rentStream = stream({
@@ -214,5 +220,44 @@ describe("otherByDay", () => {
     ];
     const days = calendarMonth(ledger({ transactions }), "2026-12", "2026-12-10");
     expect(day(days, "2026-12-07")?.spentCents).toBe(3000);
+  });
+});
+
+describe("pending copies in the day list", () => {
+  const dup = (over = {}) =>
+    tx({ id: "p", date: "2026-12-08", amountCents: -163, categoryId: "dining", ...over });
+  const snapshot = ledger({
+    transactions: [dup({ pending: true }), dup({ id: "q", date: "2026-12-09" })],
+  });
+
+  it("lists a pending row once its posted copy exists", () => {
+    expect(dayTransactions(snapshot, "2026-12-08")).toEqual([]);
+    expect(dayTransactions(snapshot, "2026-12-09").map((t) => t.id)).toEqual(["q"]);
+  });
+
+  it("does not move the dropped pending row into the transfers group", () => {
+    expect(otherByDay(snapshot, "2026-12").size).toBe(0);
+  });
+
+  it("keeps the day total from counting the charge twice", () => {
+    const days = calendarMonth(snapshot, "2026-12", "2026-12-10");
+    expect(days.find((d) => d.date === "2026-12-08")?.spentCents).toBe(0);
+    expect(days.find((d) => d.date === "2026-12-09")?.spentCents).toBe(163);
+  });
+});
+
+describe("movedCents", () => {
+  it("sums outflows only, so a pair counts once", () => {
+    const rows = [tx({ id: "o", amountCents: -100000 }), tx({ id: "i", amountCents: 100000 })];
+    expect(movedCents(rows)).toBe(100000);
+  });
+
+  it("ignores inflows such as a refund", () => {
+    const rows = [tx({ id: "o", amountCents: -30000 }), tx({ id: "i", amountCents: 90000 })];
+    expect(movedCents(rows)).toBe(30000);
+  });
+
+  it("is zero for no rows", () => {
+    expect(movedCents([])).toBe(0);
   });
 });

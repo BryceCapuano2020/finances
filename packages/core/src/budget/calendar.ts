@@ -1,5 +1,6 @@
 import { addDays, monthEnd, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
+import { withoutPostedPending } from "../flows/pending.ts";
 import { nextOccurrence } from "../recurring/cadence.ts";
 import { liveStreams } from "../recurring/live.ts";
 import { countedIn, countedSpending, expenseTransactions, spentCents } from "./spend.ts";
@@ -137,8 +138,11 @@ export const billsLeftCents = (snapshot: Snapshot, month: IsoMonth, today: IsoDa
 export const otherByDay = (snapshot: Snapshot, month: IsoMonth): Map<IsoDate, Transaction[]> => {
   const counted = new Set(countedSpending(snapshot, month, true).map((t) => t.id));
   return byDay(
-    snapshot.transactions
+    withoutPostedPending(snapshot.transactions)
       .filter((t) => monthOf(t.date) === month && !counted.has(t.id))
       .sort((a, b) => a.date.localeCompare(b.date)),
   );
 };
+
+export const movedCents = (rows: Transaction[]): number =>
+  rows.filter((t) => t.amountCents < 0).reduce((sum, t) => sum - t.amountCents, 0);

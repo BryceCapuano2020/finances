@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { category, line } from "../insights/testkit.ts";
+import { category, line, tx } from "../insights/testkit.ts";
 import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
 import { HALF_YEAR, ledger, spend } from "./fixtures.ts";
@@ -104,6 +104,17 @@ describe("heroFigures breakdown", () => {
       ["a", 1000],
     ]);
     expect(breakdown.reduce((t, b) => t + b.cents, 0)).toBe(spentCents);
+  });
+
+  it("lists a category whose refunds exceed its spend last inside Other, with a negative amount", () => {
+    const transactions = [
+      ...ids.slice(1).map((id, i) => spend(`t-${id}`, "2026-12-02", (i + 2) * 1000, id)),
+      tx({ id: "refund", date: "2026-12-03", amountCents: 11000, categoryId: "a", pending: true }),
+      spend("t-a", "2026-12-02", 1000, "a"),
+    ];
+    const snapshot = ledger({ asOf: "2026-12-10", categories, transactions });
+    const other = heroFigures(snapshot, "2026-12", "2026-12-10").breakdown.at(-1);
+    expect(other?.inside?.at(-1)).toMatchObject({ categoryId: "a", cents: -10000 });
   });
 
   it("always sums exactly to spent over random months", () => {

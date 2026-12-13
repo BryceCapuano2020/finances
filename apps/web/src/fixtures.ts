@@ -191,6 +191,17 @@ const buildTransactions = (): Transaction[] => {
   last("t-venmo");
   add("2030-12-07", "card2", "Trailhead Outfitters Return", "shopping", 90_000);
   last("t-return");
+  add("2030-12-02", "card1", "Lantern Cafe", "coffee", -163);
+  list.at(-1)!.reviewed = true;
+  last("t-cafe-posted");
+  add("2030-12-02", "card1", "Lantern Cafe", "coffee", -163);
+  last("t-cafe-pending");
+  list.at(-1)!.pending = true;
+  list.at(-1)!.reviewed = true;
+  add("2030-12-02", "card1", "Metro Transit Refund", "transit", 1_500);
+  last("t-transit-refund");
+  list.at(-1)!.pending = true;
+  list.at(-1)!.reviewed = true;
   for (const t of list) {
     if (t.merchant === "Corner Market") t.logoUrl = LOGO;
     if (t.merchant === "Skyway Air") t.tagIds = ["trip"];
