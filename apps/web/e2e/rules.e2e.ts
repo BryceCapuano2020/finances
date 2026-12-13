@@ -127,15 +127,22 @@ test("editing saves every condition and action", async ({ page }) => {
   await openDemo(page, "/settings/rules");
   await page.locator("[data-rule='rule2'] .rule-when").click();
   const editor = page.getByRole("complementary", { name: "Edit rule" });
-  await editor.getByLabel("Merchant match").selectOption("eq");
+  await pick(editor, "Merchant match", "is");
   await editor.getByLabel("Merchant", { exact: true }).fill("Bluebird Coffee");
-  await editor.getByLabel("Amount").selectOption("between");
+  await pick(editor, "Amount", "Between");
   await editor.getByLabel("From", { exact: true }).fill("4");
   await editor.getByLabel("To", { exact: true }).fill("9");
   await pick(editor, "Account", "Example Card Co 2001");
   await editor.getByLabel("Rename merchant").fill("Bluebird");
   await pick(editor, "Payback for", "Restaurants");
-  await editor.getByRole("button", { name: "trip" }).click();
+  await editor.getByRole("button", { name: "Tag trip" }).click();
+  await expect(editor.getByText("Tags", { exact: true })).toBeVisible();
+  await editor.getByLabel("New tag").fill("errands");
+  await editor.getByRole("button", { name: "Add tag" }).click();
+  await expect(editor.getByRole("button", { name: "Tag errands" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await editor.getByLabel("Hide from spending").check();
   await editor.getByRole("button", { name: "Save" }).click();
   const row = page.locator("[data-rule='rule2']");
@@ -146,6 +153,7 @@ test("editing saves every condition and action", async ({ page }) => {
   await expect(row.locator(".rule-then")).toContainText("Rename to");
   await expect(row.locator(".rule-then")).toContainText("Payback for Restaurants");
   await expect(row.locator(".rule-then")).toContainText("trip");
+  await expect(row.locator(".rule-then")).toContainText("errands");
   await expect(row.locator(".rule-then")).toContainText("Hide");
 });
 

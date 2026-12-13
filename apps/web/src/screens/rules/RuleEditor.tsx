@@ -13,6 +13,7 @@ import { Button } from "../../components/Button.tsx";
 import { MoneyField } from "../../components/MoneyField.tsx";
 import { Select } from "../../components/Select.tsx";
 import { TransactionLink } from "../../components/TransactionLink.tsx";
+import { useEditors } from "../../hooks/useEditors.ts";
 import { shortDate } from "../../lib/dates.ts";
 import {
   type AmountOp,
@@ -54,6 +55,7 @@ export const RuleEditor = ({
   onDelete,
   onClose,
 }: Props) => {
+  const { createTag } = useEditors();
   const [draft, setDraft] = useState<RuleDraft>(() => (rule ? draftFromRule(rule) : emptyDraft()));
   const set = (patch: Partial<RuleDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const body = ruleFromDraft(draft);
@@ -82,6 +84,15 @@ export const RuleEditor = ({
         ? draft.tagIds.filter((t) => t !== id)
         : [...draft.tagIds, id],
     });
+  const [newTag, setNewTag] = useState("");
+  const addTag = async () => {
+    const name = newTag.trim();
+    if (!name) return;
+    const existing = tags.find((t) => t.name.toLowerCase() === name.toLowerCase());
+    const tag = existing ?? (await createTag(name));
+    if (!draft.tagIds.includes(tag.id)) set({ tagIds: [...draft.tagIds, tag.id] });
+    setNewTag("");
+  };
   const title = rule ? "Edit rule" : "New rule";
 
   return (
@@ -89,33 +100,25 @@ export const RuleEditor = ({
       <h2>{title}</h2>
       <h3>When</h3>
       <div className="rule-fields">
-        <label className="field">
-          Merchant match
-          <select
-            value={draft.merchantOp}
-            onChange={(e) => set({ merchantOp: e.target.value as "eq" | "contains" })}
-          >
-            <option value="eq">is</option>
-            <option value="contains">contains</option>
-          </select>
-        </label>
+        <Select
+          label="Merchant match"
+          value={draft.merchantOp}
+          options={[
+            { value: "eq", label: "is" },
+            { value: "contains", label: "contains" },
+          ]}
+          onChange={(merchantOp) => set({ merchantOp: merchantOp as "eq" | "contains" })}
+        />
         <label className="field">
           Merchant
           <input value={draft.merchant} onChange={(e) => set({ merchant: e.target.value })} />
         </label>
-        <label className="field">
-          Amount
-          <select
-            value={draft.amountOp}
-            onChange={(e) => set({ amountOp: e.target.value as AmountOp })}
-          >
-            {AMOUNT_OPS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          label="Amount"
+          value={draft.amountOp}
+          options={AMOUNT_OPS}
+          onChange={(amountOp) => set({ amountOp: amountOp as AmountOp })}
+        />
         {draft.amountOp === "any" ? null : (
           <MoneyField
             label={draft.amountOp === "between" ? "From" : "Value"}
@@ -160,21 +163,38 @@ export const RuleEditor = ({
           Hide from spending
         </label>
       </div>
-      {tags.length ? (
-        <fieldset className="rule-tags" aria-label="Add tag">
+      <div className="field">
+        Tags
+        <div className="rule-tags">
           {tags.map((t) => (
             <button
               key={t.id}
               type="button"
               className="chip"
+              aria-label={`Tag ${t.name}`}
               aria-pressed={draft.tagIds.includes(t.id)}
               onClick={() => toggleTag(t.id)}
             >
               {t.name}
             </button>
           ))}
-        </fieldset>
-      ) : null}
+          <input
+            className="rule-tag-new"
+            aria-label="New tag"
+            placeholder="New tag"
+            value={newTag}
+            onChange={(e) => setNewTag(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              addTag();
+            }}
+          />
+          <Button variant="ghost" disabled={!newTag.trim()} onClick={addTag}>
+            Add tag
+          </Button>
+        </div>
+      </div>
       <div className="rule-preview">
         <span className="muted small">Matches</span>
         <b className="rule-preview-count">
