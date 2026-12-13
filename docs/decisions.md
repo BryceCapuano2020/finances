@@ -139,6 +139,20 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 - Every list row opens its detail.
 - Other owner-call findings are decided by the lead, consistent with the above.
 
+## Direction calls (2026-12-13, evening)
+
+- Change log and undo come next after Round 7. Every write, from a person, a rule, a sync or an agent, goes through one path that records who, when, and the rows before and after. An Activity list offers Undo on each change. One Undo reverts a whole rule run. The MCP server builds on this.
+- Plan keeps "Against avg month" as the default. "Against plan" becomes plan every dollar: To assign, Income, Assigned, an Assign menu (Fill targets, Copy last month, Avg month), a Target per category, a Needs chip, and Cover on over rows. Every change gets an Undo toast. Sinking funds fold into Non-monthly targets. A Saving group is added.
+- Safe-to-spend figures stay banned everywhere. To assign is the only exception.
+- Dated events go on a Monday-start month calendar, never in sentences. A copy check flags relative-date phrases.
+- Four internal checks, never shown: minutes from sign-up to the first real figure, review items per user per month, page change and filter under 200 ms with first figures within 1 s, and the share of writes that can be undone.
+- The app serves people with a cushion and tight budgeters equally. Couples are out of scope.
+- A public demo on made-up data is the front door, before any sign-up.
+- Hosted comes after the open source launch, with no waitlist gate. Price waits for real Plaid rates. The license stays deferred.
+- No email or push at launch.
+- Not built: investment depth, bill cancellation, multi-currency, Amazon and receipts, an in-app assistant.
+- iOS gets its own session, started by the owner.
+
 ## Open
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens
