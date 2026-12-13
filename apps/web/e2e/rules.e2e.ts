@@ -36,7 +36,7 @@ test("a row is plain merchant text and a category chip", async ({ page }) => {
   await expect(rule(page, "rule6").locator(".rule-when")).toHaveText(
     "Sam Rivera and Example Bank 1001",
   );
-  await expect(rule(page, "rule6").locator(".rule-then")).toHaveText("Payback, Restaurants");
+  await expect(rule(page, "rule6").locator(".rule-then")).toHaveText("Payback for Restaurants");
   await expect(rule(page, "rule6").locator(".pill")).toHaveCount(0);
   await expect(rule(page, "rule3b").locator(".rule-then")).toHaveText("ShoppingTag work");
   await expect(rule(page, "rule3b").locator(".pill")).toHaveCount(1);
@@ -181,15 +181,19 @@ test("the editor headings outrank the labels and Merchant is one row", async ({ 
   const size = (l: import("@playwright/test").Locator) =>
     l.evaluate((e) => Number.parseFloat(getComputedStyle(e).fontSize));
   const heading = await size(editor.getByRole("heading", { name: "When" }));
-  const label = await size(editor.getByText("Category", { exact: true }));
+  const label = await size(editor.locator(".rule-field-label").first());
   expect(heading).toBeGreaterThan(label);
-  const centers = await editor.locator(".rule-merchant-row > *").evaluateAll((els) =>
-    els.map((e) => {
-      const r = e.getBoundingClientRect();
-      return Math.round(r.top + r.height / 2);
-    }),
-  );
-  expect(centers).toHaveLength(3);
+  const centers = await editor
+    .locator(".rule-field")
+    .first()
+    .locator(".rule-field-body > *")
+    .evaluateAll((els) =>
+      els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return Math.round(r.top + r.height / 2);
+      }),
+    );
+  expect(centers).toHaveLength(2);
   expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(4);
 });
 
@@ -215,10 +219,9 @@ test("preview amounts use the signed colors and link to transactions", async ({ 
   );
 });
 
-test("the match count opens the editor on that rule", async ({ page }) => {
+test("the match count is plain text", async ({ page }) => {
   await openDemo(page, "/settings/rules");
-  await rule(page, "rule3").locator(".rule-matches button").click();
-  await expect(editorOf(page)).toBeVisible();
+  await expect(rule(page, "rule3").locator(".rule-matches button")).toHaveCount(0);
 });
 
 test("conditions and actions are added on demand and saved", async ({ page }) => {
@@ -227,7 +230,7 @@ test("conditions and actions are added on demand and saved", async ({ page }) =>
   const editor = editorOf(page);
   await pick(editor, "Merchant match", "is");
   await editor.getByLabel("Merchant", { exact: true }).fill("Bluebird Coffee");
-  await pick(editor, "Add condition", "Amount");
+  await pick(editor, "Add condition", "Amount out");
   await pick(editor, "Amount", "Between");
   await editor.getByLabel("From", { exact: true }).fill("4");
   await editor.getByLabel("To", { exact: true }).fill("9");
@@ -236,8 +239,6 @@ test("conditions and actions are added on demand and saved", async ({ page }) =>
   await expect(editor.getByRole("button", { name: /^Add condition/ })).toHaveCount(0);
   await pick(editor, "Add action", "Rename merchant");
   await editor.getByLabel("Rename merchant").fill("Bluebird");
-  await pick(editor, "Add action", "Payback for");
-  await pick(editor, "Payback for", "Restaurants");
   await pick(editor, "Add action", "Tags");
   await editor.getByRole("button", { name: "Tag trip" }).click();
   await expect(editor.getByRole("button", { name: "Remove tag trip" })).toBeVisible();
@@ -252,10 +253,9 @@ test("conditions and actions are added on demand and saved", async ({ page }) =>
     "Bluebird Coffee and $4 to $9 and Example Card Co 2001",
   );
   await expect(row.locator(".rule-then")).toContainText("Rename to Bluebird");
-  await expect(row.locator(".rule-then")).toContainText("Payback, Restaurants");
   await expect(row.locator(".rule-then")).toContainText("Tag trip");
   await expect(row.locator(".rule-then")).toContainText("Tag errands");
-  await expect(row.locator(".rule-then")).toContainText("Hidden");
+  await expect(row.locator(".rule-then")).toContainText("Hide from spending");
 });
 
 test("a condition can be removed again", async ({ page }) => {
@@ -273,6 +273,10 @@ test("New rule adds a rule at the top", async ({ page }) => {
   await page.getByRole("button", { name: "New rule" }).click();
   const editor = editorOf(page, "New rule");
   await editor.getByLabel("Merchant", { exact: true }).fill("Harbor Ramen");
+  await expect(editor.getByRole("button", { name: "Save" })).toBeDisabled();
+  await expect(editor.getByText("Add an action")).toHaveCount(0);
+  await pick(editor, "Add action", "Category");
+  await expect(editor.getByText("Choose a category")).toBeVisible();
   await expect(editor.getByRole("button", { name: "Save" })).toBeDisabled();
   await pick(editor, "Category", "Restaurants");
   await editor.getByRole("button", { name: "Save" }).click();

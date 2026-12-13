@@ -1,27 +1,42 @@
 import type { Account, Category, Rule, RuleStats, Tag } from "@finances/core";
 import { ChevronRight } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { dropIndex, groupRules, numberRules } from "../../lib/ruleView.ts";
 import { RuleRow } from "./RuleRow.tsx";
 
 interface Props {
   rules: Rule[];
   stats: Map<string, RuleStats>;
-  selectedId: string | null;
+  openId: string | null;
+  reveal: string | null;
+  editor: ReactNode;
   accounts: Account[];
   categories: Category[];
   tags: Tag[];
   onOpen: (id: string) => void;
-  onMove: (id: string, to: number) => void;
+  onMove: (id: string, to: number, label: number) => void;
   onCleanUp: (unused: Rule[]) => void;
 }
 
 export const RulesTable = (p: Props) => {
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
+  const [unusedOpen, setUnusedOpen] = useState(false);
   const refocus = useRef<string | null>(null);
-  const isUnused = (r: Rule) => p.stats.get(r.id)?.unused ?? false;
-  const unused = p.rules.filter(isUnused);
-  const main = p.rules.filter((r) => !isUnused(r));
+  const groups = groupRules(p.rules, p.stats);
+  const { main, unused } = groups;
+  const numbers = numberRules(groups);
+  const unusedIds = unused.map((r) => r.id).join();
+
+  useEffect(() => {
+    if (p.openId && unusedIds.split(",").includes(p.openId)) setUnusedOpen(true);
+  }, [p.openId, unusedIds]);
+
+  useEffect(() => {
+    if (!p.reveal || !unusedIds.split(",").includes(p.reveal)) return;
+    setUnusedOpen(true);
+    document.querySelector(`[data-rule="${p.reveal}"]`)?.scrollIntoView?.({ block: "nearest" });
+  }, [p.reveal, unusedIds]);
 
   useEffect(() => {
     if (!refocus.current) return;
@@ -34,36 +49,42 @@ export const RulesTable = (p: Props) => {
     setOverId(null);
   };
 
-  const row = (rule: Rule, group: Rule[]) => {
+  const row = (rule: Rule, group: Rule[], offset: number) => {
     const stats = p.stats.get(rule.id);
     if (!stats) return null;
+    const at = (id: string) => p.rules.findIndex((r) => r.id === id);
     return (
-      <RuleRow
-        key={rule.id}
-        rule={rule}
-        stats={stats}
-        number={p.rules.indexOf(rule) + 1}
-        numberOf={(id) => p.rules.findIndex((r) => r.id === id) + 1}
-        selected={p.selectedId === rule.id}
-        dropTarget={overId === rule.id && dragId !== rule.id}
-        accounts={p.accounts}
-        categories={p.categories}
-        tags={p.tags}
-        onOpen={() => p.onOpen(rule.id)}
-        onNudge={(direction) => {
-          const neighbor = group[group.indexOf(rule) + direction];
-          if (!neighbor) return;
-          refocus.current = rule.id;
-          p.onMove(rule.id, p.rules.indexOf(neighbor));
-        }}
-        onDragStart={() => setDragId(rule.id)}
-        onDragOver={() => setOverId(rule.id)}
-        onDrop={() => {
-          if (dragId && dragId !== rule.id) p.onMove(dragId, p.rules.indexOf(rule));
-          endDrag();
-        }}
-        onDragEnd={endDrag}
-      />
+      <div key={rule.id}>
+        <RuleRow
+          rule={rule}
+          stats={stats}
+          number={numbers.get(rule.id) ?? 0}
+          numberOf={(id) => numbers.get(id) ?? 0}
+          selected={p.openId === rule.id}
+          dropTarget={overId === rule.id && dragId !== rule.id}
+          accounts={p.accounts}
+          categories={p.categories}
+          tags={p.tags}
+          onOpen={() => p.onOpen(rule.id)}
+          onNudge={(direction) => {
+            const neighbor = group[group.indexOf(rule) + direction];
+            if (!neighbor) return;
+            refocus.current = rule.id;
+            p.onMove(rule.id, at(neighbor.id), numbers.get(neighbor.id) ?? 0);
+          }}
+          onDragStart={() => setDragId(rule.id)}
+          onDragOver={() => group.some((r) => r.id === dragId) && setOverId(rule.id)}
+          onDrop={() => {
+            if (dragId && dragId !== rule.id && group.some((r) => r.id === dragId)) {
+              const rest = group.filter((r) => r.id !== dragId);
+              p.onMove(dragId, dropIndex(at(dragId), at(rule.id)), offset + rest.indexOf(rule) + 1);
+            }
+            endDrag();
+          }}
+          onDragEnd={endDrag}
+        />
+        {p.openId === rule.id ? p.editor : null}
+      </div>
     );
   };
 
@@ -75,9 +96,14 @@ export const RulesTable = (p: Props) => {
         <span>Then</span>
         <span className="num">Matches</span>
       </div>
-      <div className="rules-main">{main.map((r) => row(r, main))}</div>
+      {p.openId === "new" ? p.editor : null}
+      <div className="rules-main">{main.map((r) => row(r, main, 0))}</div>
       {unused.length ? (
-        <details className="rules-unused">
+        <details
+          className="rules-unused"
+          open={unusedOpen}
+          onToggle={(e) => setUnusedOpen(e.currentTarget.open)}
+        >
           <summary>
             <ChevronRight className="rules-chevron" size={16} strokeWidth={1.75} />
             <h2>Unused {unused.length}</h2>
@@ -92,7 +118,7 @@ export const RulesTable = (p: Props) => {
               Clean up
             </button>
           </summary>
-          {unused.map((r) => row(r, unused))}
+          {unused.map((r) => row(r, unused, main.length))}
         </details>
       ) : null}
     </div>

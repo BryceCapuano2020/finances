@@ -92,4 +92,38 @@ describe("analyzeRules", () => {
     const [stats] = analyzeRules([byMerchant("r1", "Corner Cafe")], twins);
     expect(stats?.matchIds.sort()).toEqual(["other", "posted"]);
   });
+
+  it("lets a later rule win the actions an earlier rule leaves alone", () => {
+    const rename = rule({
+      id: "r1",
+      criteria: { merchant: { op: "eq", value: "Corner Cafe" } },
+      actions: { setMerchant: "Cafe" },
+    });
+    const [first, second] = only([rename, byMerchant("r2", "Corner Cafe")]);
+    expect(first?.matchIds).toHaveLength(2);
+    expect(second).toMatchObject({ matchIds: ["t1", "t2"], blockedBy: null });
+  });
+
+  it("blocks a rule whose category and tags are already taken", () => {
+    const tagged = (id: string) =>
+      rule({
+        id,
+        criteria: { merchant: { op: "eq", value: "Corner Cafe" } },
+        actions: { setCategoryId: "c", addTags: ["work"] },
+      });
+    const [, second] = only([tagged("r1"), tagged("r2")]);
+    expect(second?.matchIds).toEqual([]);
+  });
+
+  it("keeps a rule that adds a tag the earlier rule did not", () => {
+    const [, second] = only([
+      byMerchant("r1", "Corner Cafe"),
+      rule({
+        id: "r2",
+        criteria: { merchant: { op: "eq", value: "Corner Cafe" } },
+        actions: { setCategoryId: "c", addTags: ["work"] },
+      }),
+    ]);
+    expect(second?.matchIds).toHaveLength(2);
+  });
 });
