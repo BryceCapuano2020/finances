@@ -161,15 +161,25 @@ else
 fi
 cp -cR "$work" "$work-e2e"
 
+needs_ios() {
+  [ -d "$work/apps/ios/FinancesKit" ] || return 1
+  git -C "$root" diff --name-only "$base" "$head" | grep -qE '^(apps/ios|packages/core|packages/bridge)/'
+}
+
 run_stage() {
   set +m
-  local port=$((20000 + RANDOM % 20000)) check_pid e2e_pid code=0
+  local port=$((20000 + RANDOM % 20000)) check_pid e2e_pid ios_pid="" code=0
   (cd "$work" && npm run check) >"$logbase.check.log" 2>&1 </dev/null &
   check_pid=$!
   (cd "$work-e2e/apps/web" && E2E_PORT="$port" npx playwright test --reporter=line --trace retain-on-failure --output "$logbase.results") >"$logbase.e2e.log" 2>&1 </dev/null &
   e2e_pid=$!
+  if needs_ios; then
+    (cd "$work" && npm run build:bridge -w @finances/bridge && UPDATE_GOLDEN=1 npm test -w @finances/bridge && cd apps/ios/FinancesKit && swift test) >"$logbase.ios.log" 2>&1 </dev/null &
+    ios_pid=$!
+  fi
   wait "$check_pid" || { echo "check failed" >&2; code=1; }
   wait "$e2e_pid" || { echo "playwright failed" >&2; code=1; }
+  [ -z "$ios_pid" ] || wait "$ios_pid" || { echo "swift test failed" >&2; code=1; }
   return "$code"
 }
 
@@ -188,7 +198,8 @@ watchdog_pid=""
 echo "Check and Playwright took $((SECONDS - stage_started))s."
 if [ "$stage_code" -ne 0 ]; then
   [ "$stage_code" -lt 128 ] || echo "Stage was killed or timed out after ${stage_limit}s." >&2
-  for part in check e2e; do
+  for part in check e2e ios; do
+    [ -f "$logbase.$part.log" ] || continue
     echo "--- $part (last lines) ---" >&2
     tail -n 25 "$logbase.$part.log" >&2
   done
