@@ -2,7 +2,7 @@ import { formatDollars, formatSigned, type Period } from "@finances/core";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { useData } from "../data.tsx";
 import { indexTicks, spreadLabels } from "../lib/chartMath.ts";
-import { axisTicks } from "../lib/chartScale.ts";
+import { spendAxisTicks } from "../lib/chartScale.ts";
 import { gapChart, gapSeries, type SpendingChart } from "../lib/hero.ts";
 import { hoverIndex, hoverLabel, keyStep, tickLabel } from "../lib/heroHover.ts";
 import { spendChart } from "../lib/spendChart.ts";
@@ -20,15 +20,19 @@ const END_LABEL_GAP = 42;
 const MAX_X_TICKS = 5;
 const TICK_SPACING = 60;
 
-const bandPoints = (bills: number[], top: number, length: number): Pt[] =>
+const bandPoints = (
+  bills: number[],
+  y: (cents: number) => number,
+  zero: number,
+  length: number,
+): Pt[] =>
   bills.flatMap((cents, i) => {
     const x = i / (length - 1);
-    const before = 1 - (bills[i - 1] ?? 0) / top;
     return i === 0
-      ? [{ x, y: 1 }]
+      ? [{ x, y: zero }]
       : [
-          { x, y: before },
-          { x, y: 1 - cents / top },
+          { x, y: y(bills[i - 1] ?? 0) },
+          { x, y: y(cents) },
         ];
   });
 
@@ -83,9 +87,20 @@ export const PaceChart = ({
   const end = difference ? flat.end : chart.end;
   const yTicks = difference
     ? flat.ticks
-    : axisTicks(chart.top).map((cents) => ({ cents, y: 1 - cents / chart.top }));
-  const zeroY = difference ? 0.5 : 1;
-  const band = bills && !difference ? bandPoints(bills, chart.top, length) : null;
+    : spendAxisTicks(chart.top, chart.bottom).map((cents) => ({
+        cents,
+        y: (chart.top - cents) / (chart.top - chart.bottom),
+      }));
+  const zeroY = difference ? 0.5 : chart.zero;
+  const band =
+    bills && !difference
+      ? bandPoints(
+          bills,
+          (cents) => (chart.top - cents) / (chart.top - chart.bottom),
+          chart.zero,
+          length,
+        )
+      : null;
   const xTicks = indexTicks(
     length - 1,
     Math.max(2, Math.min(MAX_X_TICKS, Math.floor(width / TICK_SPACING))),
@@ -167,41 +182,48 @@ export const PaceChart = ({
               <stop offset="0" stopColor="var(--accent)" stopOpacity="0.18" />
               <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
             </linearGradient>
+            <clipPath id="spend-clip">
+              <rect x="0" y="0" width={W} height={H} />
+            </clipPath>
           </defs>
-          {yTicks.map((t) => (
-            <line
-              key={t.cents}
-              className={t.cents === 0 ? "spend-base" : "spend-grid"}
-              x1="0"
-              x2={W}
-              y1={t.y * H}
-              y2={t.y * H}
+          <g clipPath="url(#spend-clip)">
+            {yTicks.map((t) => (
+              <line
+                key={t.cents}
+                className={t.cents === 0 ? "spend-base" : "spend-grid"}
+                x1="0"
+                x2={W}
+                y1={t.y * H}
+                y2={t.y * H}
+              />
+            ))}
+            {band ? <Area points={scaled(band)} bottom={zeroY * H} className="spend-band" /> : null}
+            <Area
+              points={line}
+              bottom={zeroY * H}
+              fill={difference ? undefined : "url(#spend-fill)"}
+              className={difference ? "spend-gap-fill" : undefined}
             />
-          ))}
-          {band ? <Area points={scaled(band)} bottom={H} className="spend-band" /> : null}
-          <Area
-            points={line}
-            bottom={zeroY * H}
-            fill={difference ? undefined : "url(#spend-fill)"}
-            className={difference ? "spend-gap-fill" : undefined}
-          />
-          {chart.shadeTone === null || difference
-            ? null
-            : gapSegments(line, referenceLine).map((g) => (
-                <Band
-                  key={`${g.tone}-${g.upper[0]?.x}`}
-                  upper={g.upper}
-                  lower={g.lower}
-                  className={`spend-shade ${g.tone}`}
-                />
-              ))}
-          {referenceLine.length > 0 ? (
-            <ReferenceLine points={referenceLine} className="spend-ref" />
-          ) : null}
-          {projectionLine ? <Line points={scaled(projectionLine)} className="spend-proj" /> : null}
-          {partial ? <TodayRule x={end.x * W} height={H} /> : null}
-          {at ? <line className="spend-hover-rule" x1={at.x} x2={at.x} y1="0" y2={H} /> : null}
-          <Line points={line} className="spend-line" />
+            {chart.shadeTone === null || difference
+              ? null
+              : gapSegments(line, referenceLine).map((g) => (
+                  <Band
+                    key={`${g.tone}-${g.upper[0]?.x}`}
+                    upper={g.upper}
+                    lower={g.lower}
+                    className={`spend-shade ${g.tone}`}
+                  />
+                ))}
+            {referenceLine.length > 0 ? (
+              <ReferenceLine points={referenceLine} className="spend-ref" />
+            ) : null}
+            {projectionLine ? (
+              <Line points={scaled(projectionLine)} className="spend-proj" />
+            ) : null}
+            {partial ? <TodayRule x={end.x * W} height={H} /> : null}
+            {at ? <line className="spend-hover-rule" x1={at.x} x2={at.x} y1="0" y2={H} /> : null}
+            <Line points={line} className="spend-line" />
+          </g>
         </PlotFrame>
         <YTicks ticks={yTicks} />
         <XTicks ticks={xTicks} />
