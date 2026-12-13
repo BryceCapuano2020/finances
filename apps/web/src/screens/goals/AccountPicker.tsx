@@ -1,4 +1,4 @@
-import { type Account, accountDisplayName, formatDollars } from "@finances/core";
+import { type Account, formatDollars } from "@finances/core";
 
 export const AccountPicker = ({
   accounts,
@@ -17,7 +17,7 @@ export const AccountPicker = ({
     <span className="goal-accounts-title">Accounts</span>
     <ul>
       {accounts.map((a) => {
-        const name = accountDisplayName(a);
+        const { name } = a;
         return (
           <li key={a.id}>
             <label className="goal-account">
