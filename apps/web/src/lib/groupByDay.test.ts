@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { groupByDay } from "./groupByDay.ts";
+import { demoSnapshot } from "../fixtures.ts";
+import { groupByDay, otherInRange, splitOther } from "./groupByDay.ts";
 import { asMerchant, type Transaction } from "./merchant.ts";
 
 const tx = (id: string, date: string, amountCents: number, reviewed = true): Transaction => ({
@@ -24,5 +25,31 @@ describe("groupByDay", () => {
     ]);
     expect(groups.map((g) => g.date)).toEqual(["2030-12-10", "2030-12-09"]);
     expect(groups[1]?.items.map((t) => t.id)).toEqual(["a", "c"]);
+  });
+});
+
+describe("splitOther", () => {
+  const kinds = new Map([
+    ["transfer", "transfer"],
+    ["paychecks", "income"],
+  ]);
+  it("keeps only real transfers in the group", () => {
+    const rows = [
+      { ...tx("t", "2030-12-07", -100), categoryId: "transfer" },
+      { ...tx("p", "2030-12-07", 300), categoryId: "paychecks" },
+      tx("u", "2030-12-07", -14),
+    ];
+    const split = splitOther(rows, kinds);
+    expect(split.transfers.map((t) => t.id)).toEqual(["t"]);
+    expect(split.rest.map((t) => t.id)).toEqual(["p", "u"]);
+  });
+});
+
+describe("otherInRange", () => {
+  it("collects uncounted rows across a month boundary", () => {
+    const snapshot = demoSnapshot();
+    const days = otherInRange(snapshot, "2030-12-01", "2030-12-31");
+    expect(days.get("2030-12-07")?.length).toBeGreaterThan(0);
+    expect(otherInRange(snapshot, "2030-12-08", "2030-12-09").has("2030-12-07")).toBe(false);
   });
 });

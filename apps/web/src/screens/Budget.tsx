@@ -21,12 +21,12 @@ import { useBudgetEditors } from "../hooks/useBudgetEditors.ts";
 import { usePeriod } from "../hooks/usePeriod.ts";
 import { budgetSections, turnedOff } from "../lib/budget.ts";
 import { EMPTY_SETTINGS, toggleOff } from "../lib/budgetView.ts";
-import { monthLabel, shortDate } from "../lib/dates.ts";
+import { shortDate } from "../lib/dates.ts";
 import { needsMonthCopy } from "../lib/edits.ts";
 import { billRows } from "../lib/fixedChecklist.ts";
 import { projectedVisible } from "../lib/hero.ts";
 import { coreSnapshot } from "../lib/merchant.ts";
-import { budgetMonth } from "../lib/periodView.ts";
+import { budgetMonth, monthOnly, periodLabel } from "../lib/periodView.ts";
 import {
   billSums,
   daysLeft,
@@ -55,7 +55,8 @@ export const Budget = () => {
   const snapshot = coreSnapshot(webSnapshot);
   const editors = useBudgetEditors();
   const [error, run] = useAction();
-  const [period] = usePeriod();
+  const [picked] = usePeriod();
+  const period = monthOnly(picked, today);
   const [showUnused, setShowUnused] = useState(false);
   const [editing, setEditing] = useState(false);
   const [viewLabel, setViewLabel] = useState("Against avg month");
@@ -98,8 +99,8 @@ export const Budget = () => {
 
   return (
     <div className="one-col wide">
-      <YearStrip />
-      <PageHead title={`Budget ${monthLabel(month)}`}>
+      <YearStrip kinds={["month"]} />
+      <PageHead title={periodLabel(period)}>
         <Segmented
           label="Compare against"
           options={VIEW_LABELS}

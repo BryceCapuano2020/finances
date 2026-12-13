@@ -13,6 +13,7 @@ for (const width of [1440, 375]) {
     }) => {
       await openDemo(page, "/spending");
       const today = await number(page).innerText();
+      await plot(page).scrollIntoViewIfNeeded();
       const box = (await plot(page).boundingBox())!;
       await page.mouse.move(box.x + box.width * 0.1, box.y + box.height / 2);
       const tip = page.getByTestId("spend-tip");

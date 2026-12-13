@@ -64,7 +64,7 @@ for (const size of [
 
     test("the day list signs credits and a net-credit day shows its amount", async ({ page }) => {
       await serveSnapshot(page, "/spending");
-      const creditDay = page.locator('[data-date="2030-12-07"]');
+      const creditDay = page.locator('.cal-day[data-date="2030-12-07"]');
       await expect(creditDay).toContainText("+$60");
       await expect(creditDay).toHaveAttribute("aria-label", /credited/);
       await creditDay.click();

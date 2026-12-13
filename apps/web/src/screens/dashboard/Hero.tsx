@@ -157,7 +157,7 @@ export const Hero = () => {
         ) : null}
       </div>
       <Breakdown slices={figures.breakdown} />
-      <CalendarSection month={month} day={period.kind === "day" ? period.start : undefined} />
+      <CalendarSection />
     </section>
   );
 };

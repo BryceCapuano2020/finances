@@ -1,27 +1,42 @@
 import {
+  addDays,
+  type CalendarBill,
   type CalendarDay,
   calendarMonth,
-  dayTransactions,
   formatCents,
   formatDollars,
   type IsoDate,
   type IsoMonth,
+  monthEnd,
+  monthOf,
   movedCents,
-  otherByDay,
+  type Period,
+  periodContains,
+  periodOf,
+  spendingRowsIn,
 } from "@finances/core";
 import { ArrowLeftRight, ChevronDown, ChevronUp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { TransactionLink } from "../../components/TransactionLink.tsx";
 import { useData } from "../../data.tsx";
-import { longDay } from "../../lib/dates.ts";
+import { usePeriod } from "../../hooks/usePeriod.ts";
+import { longDay, mondayRow } from "../../lib/dates.ts";
 import { signed } from "../../lib/format.ts";
-import { brandTransactions, coreSnapshot } from "../../lib/merchant.ts";
+import { groupByDay, otherInRange, splitOther } from "../../lib/groupByDay.ts";
+import { brandTransactions, coreSnapshot, type Transaction } from "../../lib/merchant.ts";
+import { budgetMonth } from "../../lib/periodView.ts";
 import { rowTone } from "../../lib/tone.ts";
 import { TxIcon, TxTitle } from "../transactions/TxTitle.tsx";
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const WEEK = 7;
+const STEPS: Record<string, number> = {
+  ArrowLeft: -1,
+  ArrowRight: 1,
+  ArrowUp: -WEEK,
+  ArrowDown: WEEK,
+};
 
 const rowAmount = (cents: number): string =>
   cents > 0 ? signed(cents, formatCents) : formatCents(-cents);
@@ -37,21 +52,44 @@ const dayLabel = (d: CalendarDay): string => {
   return `${longDay(d.date)}${spent}${bills}`;
 };
 
-export const CalendarSection = ({ month, day }: { month: IsoMonth; day?: IsoDate | undefined }) => {
+const monthGrid = (days: CalendarDay[], month: IsoMonth): (CalendarDay | string)[] => {
+  const cells: (CalendarDay | string)[] = Array.from(
+    { length: mondayRow(`${month}-01`) },
+    (_, i) => `lead-${i}`,
+  );
+  cells.push(...days);
+  for (let i = 0; cells.length % WEEK !== 0; i += 1) cells.push(`tail-${i}`);
+  return cells;
+};
+
+const datesOf = (period: Period, local: IsoDate): IsoDate[] => {
+  if (period.kind === "day") return [period.start];
+  if (period.kind === "month") return [local];
+  return Array.from({ length: WEEK }, (_, i) => addDays(period.end, -i));
+};
+
+export const CalendarSection = () => {
+  const [period] = usePeriod();
+  return period.kind === "year" ? null : <Calendar period={period} />;
+};
+
+const Calendar = ({ period }: { period: Period }) => {
   const { snapshot, today } = useData();
-  const days = calendarMonth(coreSnapshot(snapshot), month, today);
-  const picked = days.find((d) => d.date === day && d.inMonth)?.date;
-  const initial: IsoDate = picked ?? days.find((d) => d.isToday)?.date ?? `${month}-01`;
-  const other = otherByDay(coreSnapshot(snapshot), month);
-  const [selected, setSelected] = useState<IsoDate>(initial);
+  const [, setPeriod] = usePeriod();
+  const core = coreSnapshot(snapshot);
+  const month = budgetMonth(period);
+  const days = calendarMonth(core, month, today).filter((d) => d.inMonth);
+  const initial: IsoDate = days.find((d) => d.isToday)?.date ?? `${month}-01`;
+  const [local, setLocal] = useState<IsoDate>(initial);
+  const [cursor, setCursor] = useState<IsoDate | null>(null);
   const [openDay, setOpenDay] = useState<IsoDate | null>(null);
-  const groupOpen = openDay === selected;
   const grid = useRef<HTMLDivElement>(null);
   const pending = useRef<IsoDate | null>(null);
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
+  const kinds = new Map(snapshot.categories.map((c) => [c.id, c.kind as string]));
 
   useEffect(() => {
-    setSelected(initial);
+    setLocal(initial);
   }, [initial]);
 
   useEffect(() => {
@@ -60,31 +98,48 @@ export const CalendarSection = ({ month, day }: { month: IsoMonth; day?: IsoDate
     pending.current = null;
   });
 
-  const move = (from: IsoDate, by: number) => {
-    const index = days.findIndex((d) => d.date === from);
-    const next = days[index + by];
-    if (!next?.inMonth) return;
-    pending.current = next.date;
-    setSelected(next.date);
+  const selectedIn = (date: IsoDate): boolean =>
+    period.kind === "month" ? date === local : periodContains(period, date);
+  const first = period.kind === "month" ? local : period.start;
+  const stop = cursor && days.some((d) => d.date === cursor) ? cursor : first;
+  const tabStop = days.some((d) => d.date === stop) ? stop : days[0]?.date;
+
+  const choose = (date: IsoDate) => {
+    if (period.kind === "month") setLocal(date);
+    else setPeriod(periodOf(period.kind, date));
   };
 
   const onKey = (e: React.KeyboardEvent, date: IsoDate) => {
-    const step: Record<string, number> = {
-      ArrowLeft: -1,
-      ArrowRight: 1,
-      ArrowUp: -WEEK,
-      ArrowDown: WEEK,
-    };
-    const by = step[e.key];
+    const by = STEPS[e.key];
     if (by === undefined) return;
     e.preventDefault();
-    move(date, by);
+    const index = days.findIndex((d) => d.date === date);
+    const next = days[index + by]?.date;
+    if (!next) return;
+    pending.current = next;
+    setCursor(next);
+    if (period.kind === "month") setLocal(next);
   };
 
-  const rows = brandTransactions(dayTransactions(coreSnapshot(snapshot), selected));
-  const movedCore = other.get(selected) ?? [];
-  const moved = brandTransactions(movedCore);
-  const txRow = (t: (typeof rows)[number]) => {
+  const monthRows = otherInRange(core, `${month}-01`, monthEnd(month));
+  const hasTransfers = (date: IsoDate): boolean =>
+    splitOther(monthRows.get(date) ?? [], kinds).transfers.length > 0;
+
+  const listed = datesOf(period, local);
+  const from = listed.reduce((a, b) => (a < b ? a : b));
+  const to = listed.reduce((a, b) => (a > b ? a : b));
+  const counted = new Map(
+    groupByDay(brandTransactions(spendingRowsIn(core, from, to))).map((g) => [g.date, g.items]),
+  );
+  const other = otherInRange(core, from, to);
+  const billDays = new Map<IsoDate, CalendarBill[]>();
+  for (const m of new Set(listed.map(monthOf)))
+    for (const d of calendarMonth(core, m, today)) {
+      const due = d.bills.filter((b) => !b.paid);
+      if (d.inMonth && due.length > 0) billDays.set(d.date, due);
+    }
+
+  const txRow = (t: Transaction) => {
     const c = t.categoryId ? categories.get(t.categoryId) : undefined;
     return (
       <li key={t.id}>
@@ -105,6 +160,66 @@ export const CalendarSection = ({ month, day }: { month: IsoMonth; day?: IsoDate
       </li>
     );
   };
+
+  const block = (date: IsoDate) => {
+    const rows = counted.get(date) ?? [];
+    const split = splitOther(other.get(date) ?? [], kinds);
+    const transfers = brandTransactions(split.transfers);
+    const rest = brandTransactions(split.rest);
+    const bills = billDays.get(date) ?? [];
+    if (rows.length + rest.length + transfers.length + bills.length === 0) return null;
+    const open = openDay === date;
+    return (
+      <section key={date} className="day-list" aria-label="Selected day">
+        <div className="row-between">
+          <h2>{longDay(date)}</h2>
+          <span className="num total">
+            {formatDollars(rows.reduce((sum, t) => sum - t.amountCents, 0))}
+          </span>
+        </div>
+        <ul>
+          {rows.map(txRow)}
+          {rest.map(txRow)}
+          {bills.map((b) => (
+            <li key={`${b.name}-${b.amountCents}`}>
+              <div className="tx-link">
+                <span className="mix-icon">
+                  <CategoryIcon
+                    name={categories.get(b.categoryId)?.name ?? b.name}
+                    group={categories.get(b.categoryId)?.group ?? ""}
+                  />
+                </span>
+                <span className="grow">{b.name}</span>
+                <span className="tag">Due</span>
+                <span className="num">{formatCents(b.amountCents)}</span>
+              </div>
+            </li>
+          ))}
+          {transfers.length > 0 ? (
+            <li className="group">
+              <button
+                type="button"
+                className="more"
+                aria-expanded={open}
+                onClick={() => setOpenDay(open ? null : date)}
+              >
+                <span className="grow">Transfers</span>
+                <span className="num muted">{transfers.length}</span>
+                <span className="num">{formatDollars(movedCents(other.get(date) ?? []))}</span>
+                {open ? (
+                  <ChevronUp size={16} strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />
+                )}
+              </button>
+              {open ? <ul className="inside">{transfers.map(txRow)}</ul> : null}
+            </li>
+          ) : null}
+        </ul>
+      </section>
+    );
+  };
+
   return (
     <>
       <section className="calendar" aria-label="Calendar">
@@ -114,19 +229,20 @@ export const CalendarSection = ({ month, day }: { month: IsoMonth; day?: IsoDate
           ))}
         </div>
         <div className="cal-grid" ref={grid}>
-          {days.map((d) => {
+          {monthGrid(days, month).map((d) => {
+            if (typeof d === "string")
+              return <span key={d} className="cal-blank" aria-hidden="true" />;
             const future = d.isFuture && d.bills.length > 0;
             return (
               <button
                 key={d.date}
                 type="button"
-                className={`cal-day shade-${d.shade} ${d.isToday ? "today" : ""} ${d.inMonth ? "" : "out"}`}
+                className={`cal-day shade-${d.shade} ${d.isToday ? "today" : ""} ${d.isFuture ? "future" : ""}`}
                 data-date={d.date}
-                aria-pressed={d.date === selected}
+                aria-pressed={selectedIn(d.date)}
                 aria-label={dayLabel(d)}
-                tabIndex={d.date === selected ? 0 : -1}
-                disabled={!d.inMonth}
-                onClick={() => setSelected(d.date)}
+                tabIndex={d.date === tabStop ? 0 : -1}
+                onClick={() => choose(d.date)}
                 onKeyDown={(e) => onKey(e, d.date)}
               >
                 <span className="cal-top">
@@ -139,16 +255,16 @@ export const CalendarSection = ({ month, day }: { month: IsoMonth; day?: IsoDate
                       </span>
                     );
                   })}
-                  {other.has(d.date) && d.inMonth ? (
+                  {hasTransfers(d.date) ? (
                     <span className="cal-other">
                       <ArrowLeftRight size={14} strokeWidth={1.75} aria-hidden="true" />
                     </span>
                   ) : null}
                 </span>
-                {d.inMonth && d.spentCents > 0 ? (
+                {d.spentCents > 0 ? (
                   <span className="num cal-amt">{formatDollars(d.spentCents)}</span>
                 ) : null}
-                {d.inMonth && d.spentCents < 0 ? (
+                {d.spentCents < 0 ? (
                   <span className="num cal-amt pos">{signed(-d.spentCents, formatDollars)}</span>
                 ) : null}
                 {future ? (
@@ -161,39 +277,7 @@ export const CalendarSection = ({ month, day }: { month: IsoMonth; day?: IsoDate
           })}
         </div>
       </section>
-      {rows.length + moved.length > 0 ? (
-        <section className="day-list" aria-label="Selected day">
-          <div className="row-between">
-            <h2>{longDay(selected)}</h2>
-            <span className="num total">
-              {formatDollars(rows.reduce((sum, t) => sum - t.amountCents, 0))}
-            </span>
-          </div>
-          <ul>
-            {rows.map(txRow)}
-            {moved.length > 0 ? (
-              <li className="group">
-                <button
-                  type="button"
-                  className="more"
-                  aria-expanded={groupOpen}
-                  onClick={() => setOpenDay(groupOpen ? null : selected)}
-                >
-                  Transfers
-                  <span className="num">{moved.length}</span>
-                  <span className="num">{formatDollars(movedCents(movedCore))}</span>
-                  {groupOpen ? (
-                    <ChevronUp size={16} strokeWidth={1.75} aria-hidden="true" />
-                  ) : (
-                    <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />
-                  )}
-                </button>
-                {groupOpen ? <ul>{moved.map(txRow)}</ul> : null}
-              </li>
-            ) : null}
-          </ul>
-        </section>
-      ) : null}
+      {listed.map(block)}
     </>
   );
 };
