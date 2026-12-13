@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { isRealIsoDate } from "../lib/datePresets.ts";
 import { dateInputLabel } from "../lib/dates.ts";
 
@@ -16,7 +16,6 @@ export const DateField = ({
   const [text, setText] = useState(value);
   const [invalid, setInvalid] = useState(false);
   const [editing, setEditing] = useState(false);
-  const done = useRef(false);
   useEffect(() => {
     setText(value);
     setInvalid(false);
@@ -43,7 +42,6 @@ export const DateField = ({
       placeholder="YYYY-MM-DD"
       value={editing || !isRealIsoDate(value) ? text : dateInputLabel(value)}
       onFocus={() => {
-        done.current = false;
         setEditing(true);
         setText(value);
       }}
@@ -55,20 +53,15 @@ export const DateField = ({
         if (e.key === "Enter") {
           e.preventDefault();
           commit();
-          done.current = true;
-          e.currentTarget.blur();
         } else if (e.key === "Escape") {
           e.stopPropagation();
           setText(value);
           setInvalid(false);
-          done.current = true;
-          e.currentTarget.blur();
         }
       }}
       onBlur={() => {
         setEditing(false);
-        if (done.current) done.current = false;
-        else commit();
+        commit();
       }}
     />
   );

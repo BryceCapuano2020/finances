@@ -106,6 +106,7 @@ export const Filters = ({
   const rangeActive =
     query.minCents !== undefined || query.maxCents !== undefined || Boolean(query.from || query.to);
   const [open, setOpen] = useState(rangeActive);
+  const [dateReset, setDateReset] = useState(0);
   const [name, setName] = useState("");
   const [duplicate, setDuplicate] = useState(false);
   useEffect(() => {
@@ -219,7 +220,10 @@ export const Filters = ({
                 type="button"
                 className="chip"
                 aria-pressed={query.from === p.from && query.to === p.to}
-                onClick={() => onChange({ ...query, from: p.from, to: p.to })}
+                onClick={() => {
+                  setDateReset(dateReset + 1);
+                  onChange({ ...query, from: p.from, to: p.to });
+                }}
               >
                 {p.name}
               </button>
@@ -227,6 +231,7 @@ export const Filters = ({
             <div className="field">
               From
               <DateField
+                key={`from-${dateReset}`}
                 clearable
                 label="From"
                 value={query.from ?? ""}
@@ -236,6 +241,7 @@ export const Filters = ({
             <div className="field">
               To
               <DateField
+                key={`to-${dateReset}`}
                 clearable
                 label="To"
                 value={query.to ?? ""}
@@ -259,7 +265,14 @@ export const Filters = ({
         ))}
         {empty ? null : (
           <>
-            <button type="button" className="btn ghost" onClick={() => onChange({})}>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => {
+                setDateReset(dateReset + 1);
+                onChange({});
+              }}
+            >
               Clear
             </button>
             {naming ? (

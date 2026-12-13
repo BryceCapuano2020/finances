@@ -15,9 +15,6 @@ test.describe("r7 transactions list", () => {
     await page.locator(".tx-main").first().click();
     await expect(page.locator(".drawer")).toBeVisible();
     expect(await wide()).toBe(false);
-    const drawerLeft = (await page.locator(".drawer").boundingBox())?.x ?? 0;
-    const amount = await page.locator(".tx-main .num.r").first().boundingBox();
-    expect((amount?.x ?? 0) + (amount?.width ?? 0)).toBeLessThanOrEqual(drawerLeft);
   });
 
   test("To review lists the same rows the review count says", async ({ page }) => {

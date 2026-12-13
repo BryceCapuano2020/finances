@@ -1613,8 +1613,29 @@ button.chip[aria-pressed="true"] {
 }
 
 /* drawer */
-.with-panel {
-  padding-right: 0;
+@media (min-width: 901px) {
+  .with-panel {
+    display: grid;
+  }
+  .with-panel > * {
+    grid-area: 1 / 1;
+  }
+  .with-panel .drawer {
+    position: sticky;
+    top: var(--s5);
+    z-index: 15;
+    justify-self: end;
+    align-self: start;
+    width: 360px;
+    max-height: calc(100vh - 2 * var(--s5));
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+  }
+}
+@media (min-width: 1280px) {
+  .with-panel .drawer {
+    width: 400px;
+  }
 }
 .drawer {
   position: fixed;
@@ -1659,18 +1680,8 @@ button.chip[aria-pressed="true"] {
   .shell:has(.drawer) main {
     margin-right: calc(400px + var(--s4));
   }
-}
-@media (min-width: 901px) and (max-width: 1099px) {
-  .shell:has(.tx-main):has(.drawer) main {
-    margin-right: calc(400px + var(--s4));
-  }
-}
-@media (min-width: 901px) and (max-width: 1399px) {
-  .shell:has(.drawer) .tx-main {
-    grid-template-columns: minmax(0, 1fr) 100px;
-  }
-  .shell:has(.drawer) .tx-main > :nth-child(2) {
-    display: none;
+  .shell:has(.with-panel .drawer) main {
+    margin-right: var(--gutter);
   }
 }
 
