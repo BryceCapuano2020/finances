@@ -15,15 +15,14 @@ const txs = [
 const only = (rules: ReturnType<typeof byMerchant>[], over = txs) => analyzeRules(rules, over);
 
 describe("analyzeRules", () => {
-  it("counts matches and reports the newest match date", () => {
+  it("counts matches", () => {
     const [cafe] = only([byMerchant("r1", "Corner Cafe")]);
     expect(cafe?.matchIds.sort()).toEqual(["t1", "t2"]);
-    expect(cafe?.lastDate).toBe("2030-03-09");
   });
 
-  it("gives a rule with no matching transaction zero matches and no last date", () => {
+  it("gives a rule with no matching transaction zero matches", () => {
     const [none] = only([byMerchant("r1", "Nowhere")]);
-    expect(none).toMatchObject({ matchIds: [], lastDate: null, unused: true });
+    expect(none).toMatchObject({ matchIds: [], unused: true });
   });
 
   it("matches merchant contains", () => {

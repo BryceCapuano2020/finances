@@ -1,18 +1,14 @@
-import type { IsoDate, Rule, Transaction } from "../domain.ts";
+import type { Rule, Transaction } from "../domain.ts";
 import { ruleSignature } from "../insights/duplicate-rules.ts";
 import { matchesRule } from "./match.ts";
 
 export interface RuleStats {
   id: string;
   matchIds: string[];
-  lastDate: IsoDate | null;
   unused: boolean;
   blockedBy: string | null;
   duplicateOf: string | null;
 }
-
-const newest = (dates: IsoDate[]): IsoDate | null =>
-  dates.reduce<IsoDate | null>((best, d) => (best === null || d > best ? d : best), null);
 
 const twinKey = (t: Transaction): string =>
   [t.accountId, t.date, t.amountCents, t.merchant.toLowerCase()].join("|");
@@ -46,7 +42,6 @@ export const analyzeRules = (rules: Rule[], all: Transaction[]): RuleStats[] => 
     return {
       id: r.id,
       matchIds: matches.map((t) => t.id),
-      lastDate: newest(matches.map((t) => t.date)),
       unused: !matchedAny.has(r.id),
       blockedBy: matches.length === 0 && !original ? (blocker.get(r.id) ?? null) : null,
       duplicateOf: original,

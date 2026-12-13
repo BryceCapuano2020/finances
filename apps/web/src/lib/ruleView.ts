@@ -8,85 +8,63 @@ import {
 } from "@finances/core";
 import { plannedLabel } from "./moneyInput.ts";
 
-export interface WhenPart {
-  label: string;
-  value: string;
+export interface WhenView {
+  lead: string;
+  main: string;
+  extras: string[];
 }
 
-export type ThenPart =
-  | { kind: "category"; label: string; categoryId: string }
-  | { kind: "text"; label: string; value: string };
+export interface ThenView {
+  category: { id: string; name: string } | null;
+  notes: string[];
+}
 
-const AMOUNT_LABEL = {
-  eq: "Amount is",
-  gt: "Amount over",
-  lt: "Amount under",
-  between: "Amount between",
+const amountText = ({ op, cents, toCents }: NonNullable<Rule["criteria"]["amount"]>): string => {
+  if (op === "between") return `${plannedLabel(cents)} to ${plannedLabel(toCents ?? cents)}`;
+  const word = { gt: "over ", lt: "under ", eq: "" }[op];
+  return `${word}${plannedLabel(cents)}`;
 };
 
-const amountValue = ({ op, cents, toCents }: NonNullable<Rule["criteria"]["amount"]>): string =>
-  op === "between"
-    ? `${plannedLabel(cents)} to ${plannedLabel(toCents ?? cents)}`
-    : plannedLabel(cents);
-
-export const whenParts = ({ criteria }: Rule, accounts: Account[]): WhenPart[] => {
+export const whenView = ({ criteria }: Rule, accounts: Account[]): WhenView => {
   const { merchant, statementContains, amount, accountIds } = criteria;
-  const parts: WhenPart[] = [
-    ...(merchant
-      ? [
-          {
-            label: merchant.op === "eq" ? "Merchant is" : "Merchant contains",
-            value: cleanMerchant(merchant.value),
-          },
-        ]
-      : []),
-    ...(statementContains ? [{ label: "Statement contains", value: statementContains }] : []),
-    ...(amount ? [{ label: AMOUNT_LABEL[amount.op], value: amountValue(amount) }] : []),
+  const extras = [
+    ...(statementContains ? [`statement ${statementContains}`] : []),
+    ...(amount ? [amountText(amount)] : []),
     ...(accountIds?.length
       ? [
-          {
-            label: "Account is",
-            value: accountIds
-              .map((id) => {
-                const account = accounts.find((a) => a.id === id);
-                return account ? accountDisplayName(account) : id;
-              })
-              .join(", "),
-          },
+          accountIds
+            .map((id) => {
+              const account = accounts.find((a) => a.id === id);
+              return account ? accountDisplayName(account) : id;
+            })
+            .join(", "),
         ]
       : []),
   ];
-  return parts.length ? parts : [{ label: "Any transaction", value: "" }];
+  if (merchant)
+    return {
+      lead: merchant.op === "contains" ? "contains" : "",
+      main: cleanMerchant(merchant.value),
+      extras,
+    };
+  const [first, ...rest] = extras;
+  return { lead: "", main: first ?? "Any transaction", extras: rest };
 };
 
-export const thenParts = ({ actions }: Rule, categories: Category[], tags: Tag[]): ThenPart[] => {
+export const thenView = ({ actions }: Rule, categories: Category[], tags: Tag[]): ThenView => {
   const name = (id: string) => categories.find((c) => c.id === id)?.name ?? "Unknown";
-  return [
-    ...(actions.setCategoryId
-      ? [
-          {
-            kind: "category" as const,
-            label: name(actions.setCategoryId),
-            categoryId: actions.setCategoryId,
-          },
-        ]
-      : []),
-    ...(actions.setMerchant
-      ? [{ kind: "text" as const, label: "Rename to", value: actions.setMerchant }]
-      : []),
-    ...(actions.paybackCategoryId
-      ? [
-          {
-            kind: "category" as const,
-            label: `Payback for ${name(actions.paybackCategoryId)}`,
-            categoryId: actions.paybackCategoryId,
-          },
-        ]
-      : []),
-    ...(actions.addTags ?? []).flatMap((id) => {
-      const tag = tags.find((t) => t.id === id);
-      return tag ? [{ kind: "text" as const, label: "Tag", value: tag.name }] : [];
-    }),
-    ...(actions.hide ? [{ kind: "text" as const, label: "Hide", value: "" }] : []),
-  ];
+  return {
+    category: actions.setCategoryId
+      ? { id: actions.setCategoryId, name: name(actions.setCategoryId) }
+      : null,
+    notes: [
+      ...(actions.paybackCategoryId ? [`Payback, ${name(actions.paybackCategoryId)}`] : []),
+      ...(actions.setMerchant ? [`Rename to ${actions.setMerchant}`] : []),
+      ...(actions.addTags ?? []).flatMap((id) => {
+        const tag = tags.find((t) => t.id === id);
+        return tag ? [`Tag ${tag.name}`] : [];
+      }),
+      ...(actions.hide ? ["Hidden"] : []),
+    ],
+  };
 };

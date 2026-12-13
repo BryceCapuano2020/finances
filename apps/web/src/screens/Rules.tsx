@@ -40,10 +40,6 @@ export const Rules = () => {
           categories={snapshot.categories}
           tags={snapshot.tags ?? []}
           onOpen={setEditing}
-          onDelete={(r) => {
-            if (r.id === editing) setEditing(null);
-            actions.removeOne(r);
-          }}
           onMove={actions.move}
           onCleanUp={actions.cleanUp}
         />

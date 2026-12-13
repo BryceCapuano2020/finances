@@ -1,4 +1,5 @@
 import type { Account, Category, Rule, RuleStats, Tag } from "@finances/core";
+import { ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { RuleRow } from "./RuleRow.tsx";
 
@@ -10,7 +11,6 @@ interface Props {
   categories: Category[];
   tags: Tag[];
   onOpen: (id: string) => void;
-  onDelete: (rule: Rule) => void;
   onMove: (id: string, to: number) => void;
   onCleanUp: (unused: Rule[]) => void;
 }
@@ -43,13 +43,13 @@ export const RulesTable = (p: Props) => {
         rule={rule}
         stats={stats}
         number={p.rules.indexOf(rule) + 1}
+        numberOf={(id) => p.rules.findIndex((r) => r.id === id) + 1}
         selected={p.selectedId === rule.id}
         dropTarget={overId === rule.id && dragId !== rule.id}
         accounts={p.accounts}
         categories={p.categories}
         tags={p.tags}
         onOpen={() => p.onOpen(rule.id)}
-        onDelete={() => p.onDelete(rule)}
         onNudge={(direction) => {
           const neighbor = group[group.indexOf(rule) + direction];
           if (!neighbor) return;
@@ -74,13 +74,12 @@ export const RulesTable = (p: Props) => {
         <span>When</span>
         <span>Then</span>
         <span className="num">Matches</span>
-        <span className="num">Last match</span>
-        <span />
       </div>
       <div className="rules-main">{main.map((r) => row(r, main))}</div>
       {unused.length ? (
         <details className="rules-unused">
           <summary>
+            <ChevronRight className="rules-chevron" size={16} strokeWidth={1.75} />
             <h2>Unused {unused.length}</h2>
             <button
               type="button"

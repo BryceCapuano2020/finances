@@ -1,22 +1,20 @@
 import type { Account, Category, Rule, RuleStats, Tag } from "@finances/core";
-import { GripVertical, X } from "lucide-react";
+import { GripVertical } from "lucide-react";
 import type { DragEvent, KeyboardEvent } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
-import { Chip } from "../../components/Chip.tsx";
-import { shortDate } from "../../lib/dates.ts";
-import { thenParts, whenParts } from "../../lib/ruleView.ts";
+import { thenView, whenView } from "../../lib/ruleView.ts";
 
 export interface RuleRowProps {
   rule: Rule;
   stats: RuleStats;
   number: number;
+  numberOf: (id: string) => number;
   selected: boolean;
   dropTarget: boolean;
   accounts: Account[];
   categories: Category[];
   tags: Tag[];
   onOpen: () => void;
-  onDelete: () => void;
   onNudge: (direction: -1 | 1) => void;
   onDragStart: () => void;
   onDragOver: () => void;
@@ -24,9 +22,18 @@ export interface RuleRowProps {
   onDragEnd: () => void;
 }
 
+const statusText = (stats: RuleStats, numberOf: (id: string) => number): string | null => {
+  if (stats.duplicateOf) return `Duplicate of ${numberOf(stats.duplicateOf)}`;
+  if (stats.blockedBy) return `Blocked by ${numberOf(stats.blockedBy)}`;
+  return null;
+};
+
 export const RuleRow = (p: RuleRowProps) => {
   const { rule, stats, categories } = p;
-  const matches = stats.matchIds.length;
+  const when = whenView(rule, p.accounts);
+  const then = thenView(rule, categories, p.tags);
+  const status = statusText(stats, p.numberOf);
+  const category = categories.find((c) => c.id === then.category?.id);
   const nudge = (e: KeyboardEvent) => {
     if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
     e.preventDefault();
@@ -60,42 +67,37 @@ export const RuleRow = (p: RuleRowProps) => {
           onClick={(e) => e.stopPropagation()}
           onKeyDown={nudge}
         >
-          <GripVertical size={16} strokeWidth={1.75} />
+          <GripVertical size={14} strokeWidth={1.75} />
         </button>
-        <span className="num">{p.number}</span>
+        <span className="num rule-number">{p.number}</span>
       </div>
       <button type="button" className="rule-when rule-open" aria-label={`Edit rule ${p.number}`}>
-        {whenParts(rule, p.accounts).map((part, i) => (
-          <span className="rule-part" key={part.label}>
-            {i ? <span className="rule-op">and</span> : null}
-            <span className="rule-op">{part.label}</span>
-            {part.value ? <span className="pill">{part.value}</span> : null}
+        {when.lead ? <span className="rule-muted">{when.lead} </span> : null}
+        <span className="rule-main">{when.main}</span>
+        {when.extras.map((x) => (
+          <span className="rule-muted" key={x}>
+            {" "}
+            and {x}
           </span>
         ))}
       </button>
       <div className="rule-then">
-        {thenParts(rule, categories, p.tags).map((part) =>
-          part.kind === "category" ? (
-            <span className="pill" key={part.label}>
-              <CategoryIcon
-                name={categories.find((c) => c.id === part.categoryId)?.name ?? ""}
-                group={categories.find((c) => c.id === part.categoryId)?.group ?? ""}
-                size={14}
-              />
-              {part.label}
-            </span>
-          ) : (
-            <span className="rule-part" key={part.label + part.value}>
-              <span className="rule-op">{part.label}</span>
-              {part.value ? <span className="pill">{part.value}</span> : null}
-            </span>
-          ),
-        )}
-        {stats.duplicateOf ? <Chip tone="caution">Duplicate</Chip> : null}
-        {stats.blockedBy ? <Chip tone="caution">Blocked by a rule above</Chip> : null}
+        {then.category ? (
+          <span className="pill">
+            <CategoryIcon name={category?.name ?? ""} group={category?.group ?? ""} size={14} />
+            {then.category.name}
+          </span>
+        ) : null}
+        {then.notes.map((n) => (
+          <span className="rule-muted" key={n}>
+            {n}
+          </span>
+        ))}
       </div>
       <div className="rule-matches num">
-        {matches ? (
+        {status ? (
+          <span className="rule-status">{status}</span>
+        ) : stats.matchIds.length ? (
           <button
             type="button"
             className="rule-count"
@@ -104,25 +106,11 @@ export const RuleRow = (p: RuleRowProps) => {
               p.onOpen();
             }}
           >
-            {matches}
+            {stats.matchIds.length}
           </button>
         ) : (
           <span className="muted">0</span>
         )}
-      </div>
-      <div className="rule-last num muted">{stats.lastDate ? shortDate(stats.lastDate) : ""}</div>
-      <div>
-        <button
-          type="button"
-          className="rule-del"
-          aria-label={`Delete rule ${p.number}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            p.onDelete();
-          }}
-        >
-          <X size={16} strokeWidth={1.75} />
-        </button>
       </div>
     </div>
   );

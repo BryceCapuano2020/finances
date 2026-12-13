@@ -7,44 +7,103 @@ const rows = (page: Page) => page.locator("[data-rule]");
 const rowFor = (page: Page, text: string) => rows(page).filter({ hasText: text }).first();
 const ids = (page: Page) =>
   rows(page).evaluateAll((els) => els.map((e) => e.getAttribute("data-rule")));
+const rule = (page: Page, id: string) => page.locator(`[data-rule='${id}']`);
+const editorOf = (page: Page, name = "Edit rule") => page.getByRole("complementary", { name });
+const openUnused = (page: Page) => page.locator(".rules-unused summary").click();
 
-test("the table has one header row and reads When and Then", async ({ page }) => {
+test.use({ viewport: { width: 1440, height: 900 } });
+
+test("the table has one header row with four columns and no Last match", async ({ page }) => {
   await openDemo(page, "/settings/rules");
   await expect(page.getByRole("button", { name: "New rule" })).toBeVisible();
-  await expect(page.locator(".rules-head > *")).toHaveText([
-    "Order",
-    "When",
-    "Then",
-    "Matches",
-    "Last match",
-    "",
-  ]);
+  await expect(page.locator(".rules-head > *")).toHaveText(["Order", "When", "Then", "Matches"]);
   await expect(page.locator(".rules-head [title='First match wins']")).toHaveText("Order");
+  await expect(page.getByText("Last match")).toHaveCount(0);
   await expect(page.getByText("Details")).toHaveCount(0);
-  await expect(page.getByText(/\bsets\b/)).toHaveCount(0);
-  const market = rowFor(page, "Corner Market");
-  await expect(market.locator(".rule-when")).toContainText("Merchant is");
-  await expect(market.locator(".rule-when .pill")).toHaveText("Corner Market");
-  await expect(market.locator(".rule-then .pill")).toContainText("Groceries");
-  await expect(market.locator(".rule-then svg")).toHaveCount(1);
-  await expect(market.locator(".rule-matches")).toHaveText(/^\d+$/);
-  await expect(market.locator(".rule-last")).toHaveText(/\w+ \d+/);
+  await expect(page.getByRole("button", { name: /Delete rule/ })).toHaveCount(0);
 });
 
-test("duplicates, blocked rules and unused rules are marked", async ({ page }) => {
+test("a row is plain merchant text and a category chip", async ({ page }) => {
   await openDemo(page, "/settings/rules");
-  await expect(rowFor(page, "Corner Market").getByText("Duplicate")).toHaveCount(0);
-  await expect(page.locator("[data-rule='rule1b']").getByText("Duplicate")).toBeVisible();
-  await expect(
-    page.locator("[data-rule='rule3b']").getByText("Blocked by a rule above"),
-  ).toBeVisible();
-  await expect(
-    page.locator("[data-rule='rule3']").getByText("Blocked by a rule above"),
-  ).toHaveCount(0);
-  const unused = page.locator(".rules-unused");
-  await expect(unused.getByRole("heading")).toHaveText("Unused 2");
-  await expect(unused.locator("[data-rule]")).toHaveCount(2);
-  await expect(page.locator(".rules-main [data-rule='rule5']")).toHaveCount(0);
+  const market = rowFor(page, "Corner Market");
+  await expect(market.locator(".rule-when")).toHaveText("Corner Market");
+  await expect(market.locator(".rule-when .pill")).toHaveCount(0);
+  await expect(market.locator(".pill")).toHaveCount(1);
+  await expect(market.locator(".pill")).toHaveText("Groceries");
+  await expect(market.locator(".pill svg")).toHaveCount(1);
+  await expect(rule(page, "rule2").locator(".rule-when")).toHaveText("contains Coffee");
+  await expect(rule(page, "rule3").locator(".rule-when")).toHaveText(/^Ironworks Gym$/);
+  await expect(rule(page, "rule6").locator(".rule-when")).toHaveText(
+    "Sam Rivera and Example Bank 1001",
+  );
+  await expect(rule(page, "rule6").locator(".rule-then")).toHaveText("Payback, Restaurants");
+  await expect(rule(page, "rule6").locator(".pill")).toHaveCount(0);
+  await expect(rule(page, "rule3b").locator(".rule-then")).toHaveText("ShoppingTag work");
+  await expect(rule(page, "rule3b").locator(".pill")).toHaveCount(1);
+});
+
+test("every row is one line at 1440", async ({ page }) => {
+  await openDemo(page, "/settings/rules");
+  await openUnused(page);
+  const heights = await rows(page).evaluateAll((els) =>
+    els.map((e) => Math.round(e.getBoundingClientRect().height)),
+  );
+  expect(heights.length).toBeGreaterThan(5);
+  expect(new Set(heights).size).toBe(1);
+});
+
+test("the handle shows on hover only and chips keep their pill on hover", async ({ page }) => {
+  await openDemo(page, "/settings/rules");
+  const row = rule(page, "rule2");
+  const handle = row.locator(".rule-handle");
+  await expect(handle).toHaveCSS("opacity", "0");
+  const pill = row.locator(".pill");
+  const idle = await pill.evaluate((e) => getComputedStyle(e).backgroundColor);
+  await row.hover();
+  await expect(handle).toHaveCSS("opacity", "1");
+  const rowTint = await row.evaluate((e) => getComputedStyle(e).backgroundColor);
+  const hovered = await pill.evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(hovered).toBe(idle);
+  expect(hovered).not.toBe(rowTint);
+});
+
+test("status sits in the Matches column and names the other rule", async ({ page }) => {
+  await openDemo(page, "/settings/rules");
+  await expect(rule(page, "rule1b").locator(".rule-matches")).toHaveText("Duplicate of 1");
+  await expect(rule(page, "rule3b").locator(".rule-matches")).toHaveText("Blocked by 4");
+  await expect(rule(page, "rule1").locator(".rule-matches")).toHaveText(/^\d+$/);
+  await expect(page.getByText("Blocked by a rule above")).toHaveCount(0);
+});
+
+test("each rule is in one place and unused rules sit behind a chevron", async ({ page }) => {
+  await openDemo(page, "/settings/rules");
+  const main = await page
+    .locator(".rules-main [data-rule]")
+    .evaluateAll((e) => e.map((x) => x.getAttribute("data-rule")));
+  const unused = await page
+    .locator(".rules-unused [data-rule]")
+    .evaluateAll((e) => e.map((x) => x.getAttribute("data-rule")));
+  expect(unused).toEqual(["rule5", "rule6b"]);
+  expect(main.filter((id) => unused.includes(id))).toEqual([]);
+  expect((await ids(page)).length).toBe(main.length + unused.length);
+  await expect(page.locator(".rules-unused summary h2")).toHaveText("Unused 2");
+  await expect(page.locator(".rules-unused .rules-chevron")).toBeVisible();
+  const before = await page
+    .locator(".rules-chevron")
+    .evaluate((e) => getComputedStyle(e).transform);
+  await openUnused(page);
+  await expect
+    .poll(() => page.locator(".rules-chevron").evaluate((e) => getComputedStyle(e).transform))
+    .not.toBe(before);
+});
+
+test("the Rules badge equals the flagged count", async ({ page }) => {
+  await openDemo(page, "/settings/rules");
+  await openUnused(page);
+  const flagged = await page.locator(".rule-status").count();
+  await expect(page.locator(".nav-pages a", { hasText: "Rules" }).locator(".badge")).toHaveText(
+    String(flagged),
+  );
 });
 
 test("Clean up removes unused rules and Undo brings them back", async ({ page }) => {
@@ -53,7 +112,7 @@ test("Clean up removes unused rules and Undo brings them back", async ({ page })
   await page.getByRole("button", { name: "Clean up" }).click();
   await expect(page.getByText("Removed 2 unused rules")).toBeVisible();
   await expect(page.locator(".rules-unused")).toHaveCount(0);
-  expect(await ids(page)).toEqual(before.filter((id) => id !== "rule5" && id !== "rule6"));
+  expect(await ids(page)).toEqual(before.filter((id) => id !== "rule5" && id !== "rule6b"));
   await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
   await expect.poll(() => ids(page)).toEqual(before);
 });
@@ -61,119 +120,169 @@ test("Clean up removes unused rules and Undo brings them back", async ({ page })
 test("Alt with the arrow keys moves a rule and shows a toast", async ({ page }) => {
   await openDemo(page, "/settings/rules");
   const before = await ids(page);
-  await page.locator("[data-rule='rule2'] .rule-handle").focus();
+  await rule(page, "rule2").locator(".rule-handle").focus();
   await page.keyboard.press("Alt+ArrowUp");
   await expect(page.getByText("Moved to 2")).toBeVisible();
   const after = await ids(page);
   expect(after.indexOf("rule2")).toBe(before.indexOf("rule2") - 1);
-  await expect(page.locator("[data-rule='rule2'] .rule-handle")).toBeFocused();
+  await expect(rule(page, "rule2").locator(".rule-handle")).toBeFocused();
   await page.keyboard.press("Alt+ArrowDown");
   expect(await ids(page)).toEqual(before);
-  await page.locator(".toast").getByRole("button", { name: "Undo" }).last().click();
 });
 
 test("dragging a row reorders the rules", async ({ page }) => {
   await openDemo(page, "/settings/rules");
   const before = await ids(page);
-  await page
-    .locator("[data-rule='rule2'] .rule-handle")
-    .dragTo(page.locator("[data-rule='rule1']"));
+  await rule(page, "rule2").locator(".rule-handle").dragTo(rule(page, "rule1"));
   await expect(page.getByText("Moved to 1")).toBeVisible();
   const after = await ids(page);
   expect(after.slice(0, 2)).toEqual(["rule2", "rule1"]);
   expect(after).toHaveLength(before.length);
 });
 
-test("delete shows on hover and gives Undo in place", async ({ page }) => {
+test("Delete rule in the editor is muted text and gives Undo", async ({ page }) => {
   await openDemo(page, "/settings/rules");
   const before = await ids(page);
-  const row = page.locator("[data-rule='rule2']");
-  const del = row.getByRole("button", { name: /Delete rule/ });
-  await expect(del).toHaveCSS("opacity", "0");
-  await row.hover();
-  await expect(del).toHaveCSS("opacity", "1");
+  await rule(page, "rule2").locator(".rule-when").click();
+  const del = editorOf(page).getByRole("button", { name: "Delete rule" });
+  const neg = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue("--neg").trim(),
+  );
+  const color = await del.evaluate((e) => getComputedStyle(e).color);
+  expect(neg).not.toBe("");
+  expect(color).not.toBe("rgb(196, 53, 43)");
   await del.click();
   await expect(page.getByText("Rule deleted")).toBeVisible();
-  await expect(row).toHaveCount(0);
+  await expect(rule(page, "rule2")).toHaveCount(0);
   await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
   await expect.poll(() => ids(page)).toEqual(before);
 });
 
-test("clicking a row opens the editor with a live preview that links to transactions", async ({
-  page,
-}) => {
+test("the editor shows only fields in use", async ({ page }) => {
   await openDemo(page, "/settings/rules");
-  await rowFor(page, "Corner Market").locator(".rule-when").click();
-  const editor = page.getByRole("complementary", { name: "Edit rule" });
-  await expect(editor).toBeVisible();
-  await expect(editor.getByLabel("Merchant", { exact: true })).toHaveValue("Corner Market");
-  const preview = editor.locator(".rule-preview");
-  await expect(preview.locator(".rule-preview-count")).toHaveText(/^\d+ transactions$/);
-  const link = preview.locator("a.tx-link").first();
-  await expect(link).toHaveAttribute("href", /#\/spending\/transactions\?tx=/);
-  await editor.getByLabel("Merchant", { exact: true }).fill("Nowhere Special");
-  await expect(preview.locator(".rule-preview-count")).toHaveText("0 transactions");
-  await editor.getByRole("button", { name: "Cancel" }).click();
-  await expect(editor).toHaveCount(0);
+  await rule(page, "rule3").locator(".rule-when").click();
+  const editor = editorOf(page);
+  await expect(editor.getByLabel("Merchant", { exact: true })).toHaveValue("Ironworks Gym");
+  await expect(editor.getByRole("button", { name: /^Amount/ })).toHaveCount(0);
+  await expect(editor.getByRole("button", { name: /^Account/ })).toHaveCount(0);
+  await expect(editor.getByLabel("Rename merchant")).toHaveCount(0);
+  await expect(editor.getByRole("button", { name: /^Payback for/ })).toHaveCount(0);
+  await expect(editor.getByText("Tags", { exact: true })).toHaveCount(0);
+  await expect(editor.getByText("Hide from spending")).toHaveCount(0);
+  await expect(editor.getByText(/No change|Any amount|Any account/)).toHaveCount(0);
+  await expect(editor.getByRole("button", { name: /^Add condition/ })).toBeVisible();
+  await expect(editor.getByRole("button", { name: /^Add action/ })).toBeVisible();
+});
+
+test("the editor headings outrank the labels and Merchant is one row", async ({ page }) => {
+  await openDemo(page, "/settings/rules");
+  await rule(page, "rule3").locator(".rule-when").click();
+  const editor = editorOf(page);
+  const size = (l: import("@playwright/test").Locator) =>
+    l.evaluate((e) => Number.parseFloat(getComputedStyle(e).fontSize));
+  const heading = await size(editor.getByRole("heading", { name: "When" }));
+  const label = await size(editor.getByText("Category", { exact: true }));
+  expect(heading).toBeGreaterThan(label);
+  const centers = await editor.locator(".rule-merchant-row > *").evaluateAll((els) =>
+    els.map((e) => {
+      const r = e.getBoundingClientRect();
+      return Math.round(r.top + r.height / 2);
+    }),
+  );
+  expect(centers).toHaveLength(3);
+  expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(4);
+});
+
+test("preview amounts use the signed colors and link to transactions", async ({ page }) => {
+  await openDemo(page, "/settings/rules");
+  await rule(page, "rule6").locator(".rule-when").click();
+  const preview = editorOf(page).locator(".rule-preview");
+  await expect(preview.locator(".rule-preview-count")).toHaveText("1 transaction");
+  const amount = preview.locator(".rule-preview-row .num").first();
+  await expect(amount).toHaveText(/^\+\$30/);
+  const pos = await page.evaluate(() => {
+    const probe = document.createElement("span");
+    probe.className = "pos";
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  });
+  await expect(amount).toHaveCSS("color", pos);
+  await expect(preview.locator("a.tx-link").first()).toHaveAttribute(
+    "href",
+    /#\/spending\/transactions\?tx=/,
+  );
 });
 
 test("the match count opens the editor on that rule", async ({ page }) => {
   await openDemo(page, "/settings/rules");
-  await page.locator("[data-rule='rule3'] .rule-matches button").click();
-  await expect(page.getByRole("complementary", { name: "Edit rule" })).toBeVisible();
+  await rule(page, "rule3").locator(".rule-matches button").click();
+  await expect(editorOf(page)).toBeVisible();
 });
 
-test("editing saves every condition and action", async ({ page }) => {
+test("conditions and actions are added on demand and saved", async ({ page }) => {
   await openDemo(page, "/settings/rules");
-  await page.locator("[data-rule='rule2'] .rule-when").click();
-  const editor = page.getByRole("complementary", { name: "Edit rule" });
+  await rule(page, "rule2").locator(".rule-when").click();
+  const editor = editorOf(page);
   await pick(editor, "Merchant match", "is");
   await editor.getByLabel("Merchant", { exact: true }).fill("Bluebird Coffee");
+  await pick(editor, "Add condition", "Amount");
   await pick(editor, "Amount", "Between");
   await editor.getByLabel("From", { exact: true }).fill("4");
   await editor.getByLabel("To", { exact: true }).fill("9");
+  await pick(editor, "Add condition", "Account");
   await pick(editor, "Account", "Example Card Co 2001");
+  await expect(editor.getByRole("button", { name: /^Add condition/ })).toHaveCount(0);
+  await pick(editor, "Add action", "Rename merchant");
   await editor.getByLabel("Rename merchant").fill("Bluebird");
+  await pick(editor, "Add action", "Payback for");
   await pick(editor, "Payback for", "Restaurants");
+  await pick(editor, "Add action", "Tags");
   await editor.getByRole("button", { name: "Tag trip" }).click();
-  await expect(editor.getByText("Tags", { exact: true })).toBeVisible();
+  await expect(editor.getByRole("button", { name: "Remove tag trip" })).toBeVisible();
+  await expect(editor.getByRole("button", { name: "Add tag" })).toHaveCount(0);
   await editor.getByLabel("New tag").fill("errands");
-  await editor.getByRole("button", { name: "Add tag" }).click();
-  await expect(editor.getByRole("button", { name: "Tag errands" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await editor.getByLabel("Hide from spending").check();
+  await editor.getByLabel("New tag").press("Enter");
+  await expect(editor.getByRole("button", { name: "Remove tag errands" })).toBeVisible();
+  await pick(editor, "Add action", "Hide from spending");
   await editor.getByRole("button", { name: "Save" }).click();
-  const row = page.locator("[data-rule='rule2']");
-  await expect(row.locator(".rule-when")).toContainText("Merchant is");
-  await expect(row.locator(".rule-when")).toContainText("Amount between");
-  await expect(row.locator(".rule-when")).toContainText("$4 to $9");
-  await expect(row.locator(".rule-when")).toContainText("Example Card Co 2001");
-  await expect(row.locator(".rule-then")).toContainText("Rename to");
-  await expect(row.locator(".rule-then")).toContainText("Payback for Restaurants");
-  await expect(row.locator(".rule-then")).toContainText("trip");
-  await expect(row.locator(".rule-then")).toContainText("errands");
-  await expect(row.locator(".rule-then")).toContainText("Hide");
+  const row = rule(page, "rule2");
+  await expect(row.locator(".rule-when")).toHaveText(
+    "Bluebird Coffee and $4 to $9 and Example Card Co 2001",
+  );
+  await expect(row.locator(".rule-then")).toContainText("Rename to Bluebird");
+  await expect(row.locator(".rule-then")).toContainText("Payback, Restaurants");
+  await expect(row.locator(".rule-then")).toContainText("Tag trip");
+  await expect(row.locator(".rule-then")).toContainText("Tag errands");
+  await expect(row.locator(".rule-then")).toContainText("Hidden");
+});
+
+test("a condition can be removed again", async ({ page }) => {
+  await openDemo(page, "/settings/rules");
+  await rule(page, "rule6").locator(".rule-when").click();
+  const editor = editorOf(page);
+  await editor.getByRole("button", { name: "Remove account" }).click();
+  await editor.getByRole("button", { name: "Save" }).click();
+  await expect(rule(page, "rule6").locator(".rule-when")).toHaveText("Sam Rivera");
 });
 
 test("New rule adds a rule at the top", async ({ page }) => {
   await openDemo(page, "/settings/rules");
   const count = (await ids(page)).length;
   await page.getByRole("button", { name: "New rule" }).click();
-  const editor = page.getByRole("complementary", { name: "New rule" });
+  const editor = editorOf(page, "New rule");
   await editor.getByLabel("Merchant", { exact: true }).fill("Harbor Ramen");
   await expect(editor.getByRole("button", { name: "Save" })).toBeDisabled();
   await pick(editor, "Category", "Restaurants");
   await editor.getByRole("button", { name: "Save" }).click();
   await expect(rows(page)).toHaveCount(count + 1);
-  await expect(rows(page).first().locator(".rule-when .pill")).toHaveText("Harbor Ramen");
+  await expect(rows(page).first().locator(".rule-when")).toHaveText("Harbor Ramen");
 });
 
 test("the Matches column leaves out charges a rule above already caught", async ({ page }) => {
   await openDemo(page, "/settings/rules");
-  await expect(page.locator("[data-rule='rule3b'] .rule-matches")).toHaveText("0");
-  await expect(page.locator("[data-rule='rule3'] .rule-matches")).not.toHaveText("0");
+  await expect(rule(page, "rule3").locator(".rule-matches")).not.toHaveText("0");
 });
 
 test("rules work on messy live data and persist moves, deletes and undo", async ({ page }) => {
@@ -239,11 +348,8 @@ test("rules work on messy live data and persist moves, deletes and undo", async 
   await expect(page.locator("[data-rule='m1'] .rule-matches")).toHaveText("1");
   await expect(page.locator("[data-rule='m3'] .rule-when")).toContainText("Roth IRA");
   await expect(page.locator("[data-rule='m3'] .rule-when")).not.toContainText("(...");
-  await page.locator("[data-rule='m2']").hover();
-  await page
-    .locator("[data-rule='m2']")
-    .getByRole("button", { name: /Delete rule/ })
-    .click();
+  await page.locator("[data-rule='m2'] .rule-when").click();
+  await page.getByRole("button", { name: "Delete rule" }).click();
   await expect.poll(() => calls.some((c) => c.startsWith("delete"))).toBe(true);
   await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
   await expect.poll(() => calls.some((c) => c.startsWith("create"))).toBe(true);

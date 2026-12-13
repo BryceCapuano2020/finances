@@ -375,7 +375,7 @@ export const demoSnapshot = (): Snapshot => {
         actions: { setCategoryId: "shopping", addTags: ["work"] },
       },
       {
-        id: "rule4",
+        id: "rule6",
         criteria: { merchant: { op: "eq", value: "Sam Rivera" }, accountIds: ["checking"] },
         actions: { paybackCategoryId: "restaurants" },
       },
@@ -385,7 +385,7 @@ export const demoSnapshot = (): Snapshot => {
         actions: { setCategoryId: "coffee" },
       },
       {
-        id: "rule6",
+        id: "rule6b",
         criteria: { merchant: { op: "contains", value: "Bookshop" } },
         actions: { setCategoryId: "shopping", hide: true },
       },
