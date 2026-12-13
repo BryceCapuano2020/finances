@@ -1,9 +1,5 @@
-import {
-  type Category,
-  searchAmountCents,
-  type Transaction,
-  type TransactionQuery,
-} from "@finances/core";
+import { type Category, searchAmountCents, type TransactionQuery } from "@finances/core";
+import { merchantKey, type Transaction } from "./merchant.ts";
 
 const has = (list: string[] | undefined, value: string): boolean =>
   !list || list.length === 0 || list.includes(value);
@@ -59,7 +55,7 @@ export const filterTransactions = (
       (!q.to || t.date <= q.to) &&
       (!text ||
         (cents !== null && size === cents) ||
-        `${t.merchant} ${t.notes} ${names.get(t.categoryId ?? "") ?? ""}`
+        `${merchantKey(t.merchant)} ${t.notes} ${names.get(t.categoryId ?? "") ?? ""}`
           .toLowerCase()
           .includes(text))
     );

@@ -1,6 +1,7 @@
-import type { Account, Snapshot, Transaction } from "@finances/core";
+import type { Account } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { lastImportDate } from "./importDate.ts";
+import type { Snapshot, Transaction } from "./merchant.ts";
 
 const snapshot = (
   accounts: Pick<Account, "id" | "source">[],

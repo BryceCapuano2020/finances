@@ -8,6 +8,7 @@ import { useBudgetEditors } from "../hooks/useBudgetEditors.ts";
 import { usePeriod } from "../hooks/usePeriod.ts";
 import { cashFlowView, type FlowNode } from "../lib/cashflow.ts";
 import { signed } from "../lib/format.ts";
+import { brandTransactions, coreSnapshot } from "../lib/merchant.ts";
 import { budgetMonth, periodLabel } from "../lib/periodView.ts";
 import { type Level, visibleFlow } from "../lib/sankeyView.ts";
 import { CategoryPanel } from "./cashflow/CategoryPanel.tsx";
@@ -173,7 +174,9 @@ const CashFlow = () => {
               period={`${periodLabel(period)}${isProjected ? ", projected" : ""}`}
               netCents={baseNet}
               usualCents={picked?.usualCents ?? null}
-              rows={categoryActivity(snapshot, selected, period.start, period.end)}
+              rows={brandTransactions(
+                categoryActivity(coreSnapshot(snapshot), selected, period.start, period.end),
+              )}
               planCents={plan[selected] ?? baseNet}
               savedCents={flow.incomeCents - flow.expenseCents}
               canApply={period.kind === "month" && category.kind === "expense"}

@@ -6,8 +6,8 @@ import {
   type Goal,
   type IsoMonth,
   type Rule,
-  type Snapshot,
 } from "@finances/core";
+import type { Snapshot } from "./merchant.ts";
 
 const upsert = <T extends { id: string }>(list: T[], item: T): T[] =>
   list.some((x) => x.id === item.id)

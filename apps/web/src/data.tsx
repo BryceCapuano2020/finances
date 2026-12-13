@@ -1,10 +1,10 @@
 import {
   type Account,
   addDays,
+  type Snapshot as CoreSnapshot,
   type Insight,
   type NetWorthPoint,
   type SavedFilter,
-  type Snapshot,
   todayIso,
 } from "@finances/core";
 import {
@@ -19,6 +19,7 @@ import {
 import { ApiError, getJson, patchJson, postJson } from "./api.ts";
 import { HISTORY_DAYS } from "./lib/constants.ts";
 import { historyStart } from "./lib/historyRange.ts";
+import { brandSnapshot, type Snapshot } from "./lib/merchant.ts";
 import { netWorthPath, readBackfill, writeBackfill } from "./lib/netWorthQuery.ts";
 import type { PlaidItem } from "./lib/plaid.ts";
 import { presentAccounts } from "./lib/presentAccounts.ts";
@@ -70,7 +71,7 @@ export const useData = (): Data => {
 const loadDemo = async (backfill: boolean): Promise<Loaded> => {
   const f = await import("./fixtures.ts");
   return {
-    snapshot: f.demoSnapshot(),
+    snapshot: brandSnapshot(f.demoSnapshot()),
     insights: f.demoInsights(),
     syncs: f.demoSyncs(),
     plaidItems: f.demoPlaidItems(),
@@ -107,7 +108,7 @@ const loadLive = async (backfill: boolean): Promise<Loaded> => {
   const historyFrom = historyStart(today);
   const range = `from=${historyFrom}&to=${today}`;
   const [snapshot, insights, syncs, netWorth, plaidItems, savedFilters] = await Promise.all([
-    getJson<Snapshot>(`/api/snapshot?${range}`),
+    getJson<CoreSnapshot>(`/api/snapshot?${range}`).then(brandSnapshot),
     getJson<Insight[]>("/api/insights"),
     getJson<SyncStatus>("/api/sync-status"),
     getJson<NetWorthPoint[]>(netWorthPath(ALL_HISTORY_FROM, today, backfill)),

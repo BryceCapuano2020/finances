@@ -1,5 +1,6 @@
-import type { CashFlow, IsoDate, Snapshot } from "@finances/core";
+import type { CashFlow, IsoDate } from "@finances/core";
 import { addDays, cashFlow } from "@finances/core";
+import { coreSnapshot, type Snapshot } from "./merchant.ts";
 
 export type { CashFlow, FlowLink, FlowNode } from "@finances/core";
 
@@ -38,9 +39,9 @@ export const cashFlowView = (
   today: IsoDate,
   { projected, plan }: FlowChoices = { projected: false, plan: {} },
 ): CashFlowView => {
-  const flow = cashFlow(snapshot, from, to, { today, projected, plan });
-  const trailing = cashFlow(snapshot, addDays(to, 1 - TRAILING_DAYS), to);
-  const landed = projected ? cashFlow(snapshot, from, to, { today }) : flow;
+  const flow = cashFlow(coreSnapshot(snapshot), from, to, { today, projected, plan });
+  const trailing = cashFlow(coreSnapshot(snapshot), addDays(to, 1 - TRAILING_DAYS), to);
+  const landed = projected ? cashFlow(coreSnapshot(snapshot), from, to, { today }) : flow;
   const incomeLanded = displayedSavingsRate(landed, trailing, TRAILING_DAYS) !== null;
   const savingsRate = incomeLanded ? displayedSavingsRate(flow, trailing, TRAILING_DAYS) : null;
   return { flow, incomeLanded, savingsRate };

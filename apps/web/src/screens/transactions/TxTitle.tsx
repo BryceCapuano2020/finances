@@ -1,12 +1,17 @@
-import type { Transaction } from "@finances/core";
 import type { ReactNode } from "react";
 import { useData } from "../../data.tsx";
+import type { Transaction } from "../../lib/merchant.ts";
 import { type RowTitle, rowTitle } from "../../lib/merchant.ts";
 import { VenmoMark } from "./MerchantLogo.tsx";
 
 export const useRowTitle = (tx: Transaction): RowTitle => {
   const { allAccounts } = useData();
   return rowTitle(tx, allAccounts.find((a) => a.id === tx.accountId)?.institution);
+};
+
+export const useChargeTitle = (): ((tx: Transaction) => string) => {
+  const { allAccounts } = useData();
+  return (tx) => rowTitle(tx, allAccounts.find((a) => a.id === tx.accountId)?.institution).title;
 };
 
 export const TxTitle = ({

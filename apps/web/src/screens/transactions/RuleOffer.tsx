@@ -1,11 +1,13 @@
-import { matchesRule, type Rule, type Transaction } from "@finances/core";
+import type { Rule } from "@finances/core";
 import { deleteJson, postJson } from "../../api.ts";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
 import { useAction } from "../../hooks/useAction.ts";
 import { deleteRule, saveRule } from "../../lib/edits.ts";
-import { ruleFromTransaction } from "../../lib/rules.ts";
+import type { Transaction } from "../../lib/merchant.ts";
+import { ruleExists, ruleFromTransaction, ruleMatches } from "../../lib/rules.ts";
+import { TxName } from "./TxTitle.tsx";
 
 export const RuleOffer = ({
   tx,
@@ -21,10 +23,8 @@ export const RuleOffer = ({
   const [error, run] = useAction({ exclusive: true });
   const body = ruleFromTransaction(tx, categoryId);
   const preview = { id: "preview", ...body };
-  const matches = snapshot.transactions.filter((t) => matchesRule(preview, t)).length;
-  const exists = snapshot.rules.some(
-    (r) => r.criteria.merchant?.value === tx.merchant && r.actions.setCategoryId === categoryId,
-  );
+  const matches = snapshot.transactions.filter((t) => ruleMatches(preview, t)).length;
+  const exists = ruleExists(snapshot.rules, tx, categoryId);
   if (exists) return <p className="muted small">A rule already does this.</p>;
 
   const create = () =>
@@ -49,7 +49,7 @@ export const RuleOffer = ({
   return (
     <div className="rule-offer">
       <button type="button" className="btn ghost" onClick={create}>
-        Always categorize {tx.merchant} as {categoryName}
+        Always categorize <TxName tx={tx} /> as {categoryName}
       </button>
       <span className="muted small num">Matches {matches} transactions</span>
       <ErrorText message={error} />

@@ -1,15 +1,16 @@
-import { type Category, formatCents, type Tag, type Transaction } from "@finances/core";
+import { type Category, formatCents, type Tag } from "@finances/core";
 import { useState } from "react";
 import { ApiError } from "../../api.ts";
 import { Drawer } from "../../components/Drawer.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { Select } from "../../components/Select.tsx";
 import { fullDate, shortDate } from "../../lib/dates.ts";
+import type { Transaction } from "../../lib/merchant.ts";
 import type { NetCost } from "../../lib/paybacks.ts";
 import { buildPatch, type TxPatch } from "../../lib/transactionPatch.ts";
 import { RuleOffer } from "./RuleOffer.tsx";
 import { TagEditor } from "./TagEditor.tsx";
-import { useRowTitle } from "./TxTitle.tsx";
+import { useChargeTitle, useRowTitle } from "./TxTitle.tsx";
 
 export const Panel = ({
   tx,
@@ -41,6 +42,7 @@ export const Panel = ({
   const [reviewed, setReviewed] = useState(tx.reviewed);
   const [error, setError] = useState("");
   const { title } = useRowTitle(tx);
+  const chargeTitle = useChargeTitle();
 
   const save = async () => {
     try {
@@ -100,7 +102,7 @@ export const Panel = ({
             { value: "", label: "None" },
             ...charges.map((c) => ({
               value: c.id,
-              label: c.merchant,
+              label: chargeTitle(c),
               hint: `${shortDate(c.date)} ${formatCents(Math.abs(c.amountCents))}`,
             })),
           ]}

@@ -1,5 +1,6 @@
-import type { Account, Snapshot } from "@finances/core";
+import type { Account } from "@finances/core";
 import { describe, expect, it } from "vitest";
+import type { Snapshot } from "./merchant.ts";
 import { presentAccounts } from "./presentAccounts.ts";
 
 const account = (id: string, extra: Partial<Account> = {}): Account => ({

@@ -1,8 +1,8 @@
-import type { Transaction } from "@finances/core";
 import { describe, expect, it } from "vitest";
+import { asMerchant, type Transaction } from "./merchant.ts";
 import { ruleFromTransaction } from "./rules.ts";
 
-const tx = { merchant: "Corner Market" } as Transaction;
+const tx = { merchant: asMerchant("Corner Market") } as Transaction;
 
 describe("ruleFromTransaction", () => {
   it("matches the merchant and sets the category", () => {

@@ -1,4 +1,5 @@
-import { accountDisplayName, type Snapshot } from "@finances/core";
+import { accountDisplayName } from "@finances/core";
+import type { Snapshot } from "./merchant.ts";
 
 export const presentAccounts = (snapshot: Snapshot): Snapshot => ({
   ...snapshot,

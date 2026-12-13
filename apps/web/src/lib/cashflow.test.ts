@@ -2,6 +2,7 @@ import type { Category, IsoDate, Snapshot, Transaction } from "@finances/core";
 import { cashFlow as coreCashFlow } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { cashFlowView, displayedSavingsRate } from "./cashflow.ts";
+import { brandSnapshot } from "./merchant.ts";
 
 const snapshotOf = (
   categories: Category[],
@@ -248,7 +249,7 @@ describe("cashFlowView before income lands", () => {
   ];
   const view = (txs: Transaction[], projected = false) =>
     cashFlowView(
-      snapshotOf(categories, txs, "2030-12-10"),
+      brandSnapshot(snapshotOf(categories, txs, "2030-12-10")),
       "2030-12-01",
       "2030-12-31",
       "2030-12-10",
@@ -273,7 +274,7 @@ describe("cashFlowView before income lands", () => {
 
   it("does not count projected income as landed", () => {
     const v = cashFlowView(
-      {
+      brandSnapshot({
         ...snapshotOf(categories, midMonth, "2030-12-10"),
         recurring: [
           {
@@ -287,7 +288,7 @@ describe("cashFlowView before income lands", () => {
             nextDate: "2030-12-15",
           },
         ],
-      },
+      }),
       "2030-12-01",
       "2030-12-31",
       "2030-12-10",

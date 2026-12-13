@@ -1,6 +1,6 @@
 import type { Category } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { filterCategories, initials, needsCheck, rowTitle } from "./merchant.ts";
+import { asMerchant, filterCategories, initials, needsCheck, rowTitle } from "./merchant.ts";
 
 describe("initials", () => {
   it("takes up to two capitals", () => {
@@ -50,7 +50,9 @@ describe("filterCategories", () => {
 
 describe("rowTitle", () => {
   it("shows the person for a Venmo row", () => {
-    expect(rowTitle({ merchant: "Venmo", rawDescription: "VENMO PAYMENT RILEY CHEN" })).toEqual({
+    expect(
+      rowTitle({ merchant: asMerchant("Venmo"), rawDescription: "VENMO PAYMENT RILEY CHEN" }),
+    ).toEqual({
       title: "Riley Chen",
       memo: null,
       venmo: true,
@@ -58,12 +60,14 @@ describe("rowTitle", () => {
   });
 
   it("keeps the merchant when no person is found or the row is not Venmo", () => {
-    expect(rowTitle({ merchant: "Venmo", rawDescription: "VENMO CASHOUT" })).toEqual({
+    expect(rowTitle({ merchant: asMerchant("Venmo"), rawDescription: "VENMO CASHOUT" })).toEqual({
       title: "Venmo",
       memo: null,
       venmo: false,
     });
-    expect(rowTitle({ merchant: "Corner Cafe", rawDescription: "CORNER CAFE 12" })).toEqual({
+    expect(
+      rowTitle({ merchant: asMerchant("Corner Cafe"), rawDescription: "CORNER CAFE 12" }),
+    ).toEqual({
       title: "Corner Cafe",
       memo: null,
       venmo: false,
@@ -73,7 +77,7 @@ describe("rowTitle", () => {
   it("reads a live Venmo account row: person from the merchant, memo under it", () => {
     expect(
       rowTitle(
-        { merchant: "Jordan Lee", rawDescription: "Dinner split", notes: "" },
+        { merchant: asMerchant("Jordan Lee"), rawDescription: "Dinner split", notes: "" },
         "Venmo - Personal",
       ),
     ).toEqual({ title: "Jordan Lee", memo: "Dinner split", venmo: true });
@@ -82,8 +86,8 @@ describe("rowTitle", () => {
 
 describe("rowTitle cleaning", () => {
   it("cleans glued processor strings", () => {
-    expect(rowTitle({ merchant: "Visaconnectcornercafe", rawDescription: "" }).title).toBe(
-      "Cornercafe",
-    );
+    expect(
+      rowTitle({ merchant: asMerchant("Visaconnectcornercafe"), rawDescription: "" }).title,
+    ).toBe("Cornercafe");
   });
 });

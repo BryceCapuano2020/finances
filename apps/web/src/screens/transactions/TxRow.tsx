@@ -1,5 +1,6 @@
-import type { Category, Transaction } from "@finances/core";
+import type { Category } from "@finances/core";
 import type { ReactNode } from "react";
+import type { Transaction } from "../../lib/merchant.ts";
 import { needsCheck } from "../../lib/merchant.ts";
 import { plannedLabel } from "../../lib/moneyInput.ts";
 import type { NetCost } from "../../lib/paybacks.ts";
@@ -39,11 +40,7 @@ export const TxRow = ({
         <button
           type="button"
           className={`check-btn ${tx.reviewed ? "on" : ""}`}
-          aria-label={
-            tx.reviewed
-              ? `Reviewed, mark ${tx.merchant} unreviewed`
-              : `Mark ${tx.merchant} reviewed`
-          }
+          aria-label={tx.reviewed ? `Reviewed, mark ${title} unreviewed` : `Mark ${title} reviewed`}
           aria-pressed={tx.reviewed}
           onClick={onToggleReviewed}
         >
@@ -59,7 +56,7 @@ export const TxRow = ({
             ) : null}
           </svg>
         </button>
-        <button type="button" className="tx-main" onClick={onSelect}>
+        <button type="button" className="tx-main" data-tx-open onClick={onSelect}>
           <span className="merchant">
             <TxIcon
               tx={tx}

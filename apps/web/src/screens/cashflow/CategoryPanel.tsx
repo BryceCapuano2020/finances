@@ -1,11 +1,13 @@
-import { formatDollars, type Transaction } from "@finances/core";
+import { formatDollars } from "@finances/core";
 import { X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { TransactionLink } from "../../components/TransactionLink.tsx";
 import { shortDate } from "../../lib/dates.ts";
 import { signed } from "../../lib/format.ts";
+import type { Transaction } from "../../lib/merchant.ts";
 import { activitySorts, SORT_LABELS } from "../../lib/sankeyView.ts";
+import { TxName } from "../transactions/TxTitle.tsx";
 
 type SortKey = keyof typeof activitySorts;
 
@@ -101,7 +103,7 @@ export const CategoryPanel = ({
           <li key={t.id}>
             <TransactionLink id={t.id}>
               <span className="grow">
-                {t.merchant}
+                <TxName tx={t} />
                 <small>{shortDate(t.date)}</small>
               </span>
               <span className={`num ${t.amountCents > 0 ? "pos" : ""}`}>

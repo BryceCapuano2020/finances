@@ -1,4 +1,5 @@
-import { addDays, type PaybackLink, type Transaction, type TransferPair } from "@finances/core";
+import { addDays, type PaybackLink, type TransferPair } from "@finances/core";
+import type { Transaction } from "./merchant.ts";
 
 export interface NetCost {
   grossCents: number;

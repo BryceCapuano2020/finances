@@ -5,6 +5,7 @@ import { Button } from "../components/Button.tsx";
 import { ErrorText } from "../components/ErrorText.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
+import { coreTransactions } from "../lib/merchant.ts";
 import { RuleEditor } from "./rules/RuleEditor.tsx";
 import { RulesTable } from "./rules/RulesTable.tsx";
 import { useRuleActions } from "./rules/useRuleActions.ts";
@@ -16,7 +17,10 @@ export const Rules = () => {
   const actions = useRuleActions();
   const [editing, setEditing] = useState<string | null>(null);
   const stats = useMemo(
-    () => new Map(analyzeRules(snapshot.rules, snapshot.transactions).map((s) => [s.id, s])),
+    () =>
+      new Map(
+        analyzeRules(snapshot.rules, coreTransactions(snapshot.transactions)).map((s) => [s.id, s]),
+      ),
     [snapshot.rules, snapshot.transactions],
   );
   const rule = snapshot.rules.find((r) => r.id === editing) ?? null;

@@ -1,5 +1,5 @@
-import type { Transaction } from "@finances/core";
 import { ROOMS, transactionHref } from "./hashRoute.ts";
+import { merchantKey, type Transaction } from "./merchant.ts";
 
 export interface PaletteItem {
   kind: "page" | "action" | "merchant" | "transaction";
@@ -51,7 +51,7 @@ export const paletteResults = (query: string, transactions: Transaction[]): Pale
   const q = query.trim().toLowerCase();
   if (!q) return PAGES;
   const has = (text: string) => text.toLowerCase().includes(q);
-  const merchants = [...new Set(transactions.map((t) => t.merchant))].filter(has).map(
+  const merchants = [...new Set(transactions.map((t) => merchantKey(t.merchant)))].filter(has).map(
     (m): PaletteItem => ({
       kind: "merchant",
       label: m,
@@ -60,12 +60,12 @@ export const paletteResults = (query: string, transactions: Transaction[]): Pale
     }),
   );
   const found = transactions
-    .filter((t) => has(t.merchant))
+    .filter((t) => has(merchantKey(t.merchant)))
     .slice(0, MAX_TRANSACTIONS)
     .map(
       (t): PaletteItem => ({
         kind: "transaction",
-        label: t.merchant,
+        label: merchantKey(t.merchant),
         hint: t.date,
         href: transactionHref(t.id),
       }),

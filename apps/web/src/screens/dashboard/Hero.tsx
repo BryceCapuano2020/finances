@@ -14,6 +14,7 @@ import { usePeriod } from "../../hooks/usePeriod.ts";
 import { useSpendingChoice } from "../../hooks/useSpendingChoice.ts";
 import { referenceName, referencePoint, versusName } from "../../lib/compare.ts";
 import { gapSeries, heroChip, projectedVisible, spendingView } from "../../lib/hero.ts";
+import { coreSnapshot } from "../../lib/merchant.ts";
 import { budgetMonth, periodLabel, periodThrough } from "../../lib/periodView.ts";
 import { Breakdown } from "./Breakdown.tsx";
 import { CalendarSection } from "./CalendarSection.tsx";
@@ -29,7 +30,8 @@ const Figure = ({ label, value }: { label: string; value: string }) => (
 );
 
 export const Hero = () => {
-  const { snapshot, today, historyFrom } = useData();
+  const { snapshot: webSnapshot, today, historyFrom } = useData();
+  const snapshot = coreSnapshot(webSnapshot);
   const [period] = usePeriod();
   const month = budgetMonth(period);
   const figures = heroFigures(snapshot, month, today);

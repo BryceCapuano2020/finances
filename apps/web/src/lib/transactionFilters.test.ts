@@ -1,5 +1,6 @@
-import type { Category, Transaction, TransactionQuery } from "@finances/core";
+import type { Category, TransactionQuery } from "@finances/core";
 import { describe, expect, it } from "vitest";
+import { asMerchant, type Transaction } from "./merchant.ts";
 import { filterTransactions, isEmptyQuery, neighborId, queryParams } from "./transactionFilters.ts";
 
 const tx = (id: string, over: Partial<Transaction>): Transaction => ({
@@ -7,7 +8,7 @@ const tx = (id: string, over: Partial<Transaction>): Transaction => ({
   accountId: "a1",
   date: "2030-12-01",
   amountCents: -1000,
-  merchant: id,
+  merchant: asMerchant(id),
   rawDescription: id,
   categoryId: null,
   notes: "",

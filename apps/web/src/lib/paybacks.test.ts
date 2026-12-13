@@ -1,5 +1,6 @@
-import type { PaybackLink, Transaction, TransferPair } from "@finances/core";
+import type { PaybackLink, TransferPair } from "@finances/core";
 import { describe, expect, it } from "vitest";
+import { asMerchant, type Transaction } from "./merchant.ts";
 import { chargesBefore, paybackFor, paybackNet, transferIds } from "./paybacks.ts";
 
 const tx = (id: string, amountCents: number, over: Partial<Transaction> = {}): Transaction => ({
@@ -7,7 +8,7 @@ const tx = (id: string, amountCents: number, over: Partial<Transaction> = {}): T
   accountId: "a",
   date: "2030-12-09",
   amountCents,
-  merchant: id,
+  merchant: asMerchant(id),
   rawDescription: id,
   categoryId: null,
   notes: "",

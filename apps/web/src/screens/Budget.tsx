@@ -25,6 +25,7 @@ import { monthLabel, shortDate } from "../lib/dates.ts";
 import { needsMonthCopy } from "../lib/edits.ts";
 import { billRows } from "../lib/fixedChecklist.ts";
 import { projectedVisible } from "../lib/hero.ts";
+import { coreSnapshot } from "../lib/merchant.ts";
 import { budgetMonth } from "../lib/periodView.ts";
 import {
   billSums,
@@ -50,7 +51,8 @@ const VIEWS: Record<string, PlanComparison> = {
 const VIEW_LABELS = Object.keys(VIEWS);
 
 export const Budget = () => {
-  const { snapshot, today, historyFrom } = useData();
+  const { snapshot: webSnapshot, today, historyFrom } = useData();
+  const snapshot = coreSnapshot(webSnapshot);
   const editors = useBudgetEditors();
   const [error, run] = useAction();
   const [period] = usePeriod();
@@ -150,7 +152,7 @@ export const Budget = () => {
           categories={snapshot.categories}
           onSave={(next) => run(() => editors.saveLines(month, next))}
           onCopy={
-            needsMonthCopy(snapshot, month)
+            needsMonthCopy(webSnapshot, month)
               ? () => run(() => editors.copyPrevious(month))
               : undefined
           }

@@ -1,4 +1,5 @@
-import type { Snapshot, SourceName } from "@finances/core";
+import type { SourceName } from "@finances/core";
+import type { Snapshot } from "./merchant.ts";
 
 export const lastImportDate = (snapshot: Snapshot, source: SourceName): string | null => {
   const ids = new Set(snapshot.accounts.filter((a) => a.source === source).map((a) => a.id));
