@@ -11,7 +11,8 @@ import {
 
 interface ToastAction {
   label: string;
-  run: () => void;
+  run: () => unknown;
+  focus?: string;
 }
 
 interface ToastState {
@@ -21,14 +22,23 @@ interface ToastState {
 }
 
 interface ToastApi {
-  show: (message: string, action?: ToastAction) => void;
+  show: (message: string, action?: ToastAction) => number;
+  dismiss: (id: number) => void;
 }
 
 const TOAST_MS = 10_000;
 
-const Context = createContext<ToastApi>({ show: () => {} });
+const Context = createContext<ToastApi>({ show: () => 0, dismiss: () => {} });
 
 export const useToast = (): ToastApi => useContext(Context);
+
+const focusTarget = (selector: string | undefined) => {
+  if (!selector) return;
+  requestAnimationFrame(() => {
+    const target = document.querySelector<HTMLElement>(selector);
+    (target ?? document.querySelector<HTMLElement>("main h1"))?.focus({ preventScroll: true });
+  });
+};
 
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
@@ -49,6 +59,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
     const next = { id: counter, message, ...(action && { action }) };
     setToast(next);
     setHeld(false);
+    return next.id;
   }, []);
 
   const card = useRef<HTMLDivElement>(null);
@@ -77,8 +88,13 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   }, [toastId, held, dismiss]);
 
   const undo = (current: ToastState) => {
-    current.action?.run();
+    const action = current.action;
     dismiss(current.id);
+    if (!action) return;
+    Promise.resolve(action.run()).then(
+      () => focusTarget(action.focus),
+      () => focusTarget(action.focus),
+    );
   };
 
   useEffect(() => {
@@ -90,7 +106,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const api = useMemo(() => ({ show }), [show]);
+  const api = useMemo(() => ({ show, dismiss }), [show, dismiss]);
 
   return (
     <Context.Provider value={api}>

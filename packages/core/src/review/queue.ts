@@ -31,6 +31,19 @@ const popularCategories = (snapshot: Snapshot): string[] => {
 const incomeCategories = (snapshot: Snapshot): string[] =>
   snapshot.categories.filter((c) => c.kind === "income" && !c.disabled).map((c) => c.id);
 
+const spreadAcrossGroups = (snapshot: Snapshot, popular: string[]): string[] => {
+  const rank = (id: string) => {
+    const at = popular.indexOf(id);
+    return at < 0 ? popular.length : at;
+  };
+  const flexible = snapshot.categories
+    .filter((c) => c.kind === "expense" && c.variability === "flexible" && !c.disabled)
+    .sort((a, b) => rank(a.id) - rank(b.id));
+  const leaders = new Map<string, string>();
+  for (const c of flexible) if (!leaders.has(c.group)) leaders.set(c.group, c.id);
+  return [...new Set([...popular.slice(0, 1), ...leaders.values(), ...popular])];
+};
+
 const suggestionsFor = (snapshot: Snapshot, t: Transaction, popular: string[]): string[] => {
   const merchant = normalize(t.merchant);
   const counts = new Map<string, number>();
@@ -38,7 +51,10 @@ const suggestionsFor = (snapshot: Snapshot, t: Transaction, popular: string[]): 
     if (other.id === t.id || !other.categoryId || normalize(other.merchant) !== merchant) continue;
     counts.set(other.categoryId, (counts.get(other.categoryId) ?? 0) + 1);
   }
-  const fallback = t.amountCents > 0 ? [...incomeCategories(snapshot), ...popular] : popular;
+  const fallback =
+    t.amountCents > 0
+      ? [...incomeCategories(snapshot), ...popular]
+      : spreadAcrossGroups(snapshot, popular);
   const picks = [...(t.categoryId ? [t.categoryId] : []), ...ranked(counts), ...fallback];
   return [...new Set(picks)].slice(0, MAX_SUGGESTIONS);
 };

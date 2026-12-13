@@ -2046,7 +2046,7 @@ button.chip[aria-pressed="true"] {
 .toast-region {
   position: fixed;
   left: 50%;
-  bottom: var(--s5);
+  bottom: calc(var(--s5) + 64px);
   transform: translateX(-50%);
   z-index: 30;
   display: flex;
@@ -2626,6 +2626,12 @@ main:focus {
 @media (max-width: 900px) {
   .tabbar {
     display: flex;
+  }
+  .toast-region {
+    right: var(--s3);
+    left: var(--s3);
+    bottom: calc(64px + env(safe-area-inset-bottom) + var(--s3));
+    transform: none;
   }
 }
 

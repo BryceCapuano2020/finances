@@ -1,4 +1,4 @@
-import { Component, type ReactNode } from "react";
+import { Component, type ReactNode, useEffect } from "react";
 import { canReloadPage } from "../lib/reload.ts";
 
 interface Props {
@@ -10,6 +10,13 @@ interface State {
   error: Error | null;
   key: string;
 }
+
+const FrameTitle = () => {
+  useEffect(() => {
+    document.title = "Can't load | Finances";
+  }, []);
+  return null;
+};
 
 export class ErrorBoundary extends Component<Props, State> {
   state: State = { error: null, key: this.props.resetKey };
@@ -27,6 +34,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (!error) return this.props.children;
     return (
       <div className="error-frame" role="alert">
+        <FrameTitle />
         <h2>Something broke</h2>
         <button
           type="button"

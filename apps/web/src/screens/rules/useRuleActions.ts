@@ -10,6 +10,7 @@ import { applyStates, ruleChanges, type TxState } from "../../lib/rules.ts";
 type Body = Omit<Rule, "id">;
 
 const bodyOf = ({ id: _id, ...body }: Rule): Body => body;
+const handle = (id: string) => `[data-rule="${id}"] .rule-handle`;
 const plural = (n: number) => `${n} unused ${n === 1 ? "rule" : "rules"}`;
 
 export const useRuleActions = () => {
@@ -37,7 +38,7 @@ export const useRuleActions = () => {
       );
     };
     apply(to);
-    toast.show(`Moved to ${to + 1}`, { label: "Undo", run: () => apply(from) });
+    toast.show(`Moved to ${to + 1}`, { label: "Undo", run: () => apply(from), focus: handle(id) });
   };
 
   const restore = (removed: Rule[], order: string[]) =>
@@ -70,7 +71,11 @@ export const useRuleActions = () => {
         () => Promise.all(removed.map((r) => deleteJson(`/api/rules/${r.id}`))),
       ),
     );
-    toast.show(message, { label: "Undo", run: () => restore(removed, order) });
+    toast.show(message, {
+      label: "Undo",
+      run: () => restore(removed, order),
+      focus: handle(removed[0]?.id ?? ""),
+    });
   };
 
   const removeOne = (rule: Rule) => remove([rule], "Rule deleted");
@@ -93,7 +98,11 @@ export const useRuleActions = () => {
   const saved = async (rules: Rule[], rule: Rule, undoRule: () => Promise<unknown>) => {
     const { before, after } = await applyToExisting(rules, rule);
     if (!after.length) {
-      toast.show("Rule saved", { label: "Undo", run: () => run(undoRule) });
+      toast.show("Rule saved", {
+        label: "Undo",
+        run: () => run(undoRule),
+        focus: handle(rule.id),
+      });
       return;
     }
     await editSnapshot(
@@ -107,6 +116,7 @@ export const useRuleActions = () => {
           await undoRule();
           await restoreStates(before);
         }),
+      focus: handle(rule.id),
     });
   };
 

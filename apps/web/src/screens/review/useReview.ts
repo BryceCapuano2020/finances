@@ -19,6 +19,7 @@ import { inverse, type ReviewPatch } from "./undo.ts";
 const QUIET_MS = 400;
 
 interface Undo {
+  toastId?: number;
   index: number;
   run: () => Promise<unknown>;
 }
@@ -77,6 +78,7 @@ export const useReview = () => {
     run(async () => {
       if (!undos.current.includes(entry)) return;
       undos.current = undos.current.filter((u) => u !== entry);
+      if (entry.toastId !== undefined) toast.dismiss(entry.toastId);
       setDepth(undos.current.length);
       await entry.run();
       go(entry.index);
@@ -107,7 +109,7 @@ export const useReview = () => {
       };
       undos.current.push(entry);
       setDepth(undos.current.length);
-      toast.show(applied.message, { label: "Undo", run: () => undoEntry(entry) });
+      entry.toastId = toast.show(applied.message, { label: "Undo", run: () => undoEntry(entry) });
       const closed = new Set(targets.map((t) => t.index));
       setMode("card");
       setCursor(
