@@ -6,6 +6,8 @@ import type { PlanComparison, PlanTotals } from "../../lib/planView.ts";
 const driftTone = (cents: number): ChipTone =>
   Math.abs(cents) < 50 ? "neutral" : cents > 0 ? "accent" : "pos";
 
+const wholeDollars = (cents: number): number => Math.round(cents / 100) * 100;
+
 export const PlanTiles = ({
   view,
   totals,
@@ -21,7 +23,8 @@ export const PlanTiles = ({
   billsLeftCents: number;
   days: number;
 }) => {
-  const drift = totals.spentCents - totals.avgToDateCents;
+  const reference = closed ? totals.avgMonthCents : totals.avgToDateCents;
+  const drift = wholeDollars(totals.spentCents) - wholeDollars(reference);
   return (
     <section aria-label="Budget pace">
       <div className="tiles">
@@ -29,8 +32,12 @@ export const PlanTiles = ({
           <Stat
             label="Flexible"
             value={formatDollars(totals.spentCents)}
-            {...(totals.avgToDateCents > 0
-              ? { delta: formatSigned(drift), deltaTone: driftTone(drift), sub: "vs avg by today" }
+            {...(reference > 0
+              ? {
+                  delta: formatSigned(drift),
+                  deltaTone: driftTone(drift),
+                  sub: closed ? "vs avg month" : "vs avg by today",
+                }
               : {})}
           />
         ) : (

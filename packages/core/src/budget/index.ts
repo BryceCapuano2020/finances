@@ -5,6 +5,7 @@ export * from "./calendar.ts";
 export * from "./compare-pace.ts";
 export * from "./copy-forward.ts";
 export * from "./fixed-plan.ts";
+export * from "./flexible.ts";
 export * from "./for-month.ts";
 export * from "./gap-band.ts";
 export * from "./hero.ts";

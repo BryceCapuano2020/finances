@@ -44,16 +44,20 @@ export const billRows = (
   const fixedIds = new Set(
     snapshot.categories.filter((c) => c.variability === "fixed").map((c) => c.id),
   );
-  const unplanned = !lines.some((l) => fixedIds.has(l.categoryId) && l.plannedCents > 0);
-  if (unplanned && month > today.slice(0, 7))
+  const unplanned = !lines.some((l) => fixedIds.has(l.categoryId));
+  const current = today.slice(0, 7);
+  if (unplanned && month > current)
     for (const day of calendarMonth(snapshot, month, today))
       for (const bill of day.bills)
         planned.set(bill.categoryId, (planned.get(bill.categoryId) ?? 0) + bill.amountCents);
+  const hasPlan = new Set(lines.map((l) => l.categoryId));
   const spent = new Map<string, number>();
   for (const t of spending) {
     const id = t.categoryId ?? "";
     spent.set(id, (spent.get(id) ?? 0) - t.amountCents);
   }
+  if (unplanned && month < current)
+    for (const [id, cents] of spent) if (fixedIds.has(id) && cents > 0) planned.set(id, cents);
   const dateOf = dueDates(snapshot, month, today);
   return snapshot.categories
     .filter((c) => c.variability === "fixed" && c.kind === "expense" && !c.disabled)
@@ -61,8 +65,11 @@ export const billRows = (
     .flatMap((c) => {
       const plannedCents = planned.get(c.id) ?? 0;
       const spentCents = spent.get(c.id) ?? 0;
-      if (plannedCents <= 0 && (!showAll || movedToFlexible(lines.length > 0, 0, spentCents)))
-        return [];
+      const shown =
+        hasPlan.has(c.id) ||
+        plannedCents > 0 ||
+        (showAll && !movedToFlexible(lines.length > 0, false, spentCents));
+      if (!shown) return [];
       return [
         {
           id: c.id,

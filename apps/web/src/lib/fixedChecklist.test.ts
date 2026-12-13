@@ -9,7 +9,6 @@ import {
 } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { billRows } from "./fixedChecklist.ts";
-import { billSums } from "./planView.ts";
 
 const category = (id: string, variability: Category["variability"]): Category => ({
   id,
@@ -105,8 +104,9 @@ describe("billRows", () => {
 
   it("equals Bills left in total, whatever the recurring streams say", () => {
     const rows = rowsOf(withPlan);
-    expect(billSums(rows).leftCents).toBe(billsLeftCents(withPlan, "2030-12", "2030-12-10"));
-    expect(billSums(rows).leftCents).toBe(5000);
+    const left = rows.reduce((n, r) => n + r.unpaidCents, 0);
+    expect(left).toBe(billsLeftCents(withPlan, "2030-12", "2030-12-10"));
+    expect(left).toBe(5000);
   });
 
   it("lists every planned fixed category and gives each its plan minus spent", () => {
@@ -121,6 +121,29 @@ describe("billRows", () => {
   it("lists a planned category that has no recurring stream", () => {
     const noStream = { ...withPlan, recurring: [] };
     expect(rowsOf(noStream).map((r) => r.name)).toContain("gym");
+  });
+
+  it("keeps a bill planned at $0 and still lists it as a bill", () => {
+    const zero = { ...withPlan, budget: [planned("rent", 200000), planned("gym", 0)] };
+    expect(rowsOf(zero).map((r) => [r.name, r.plannedCents, r.unpaidCents])).toEqual([
+      ["rent", 200000, 0],
+      ["gym", 0, 0],
+    ]);
+  });
+
+  it("shows no due date for a bill with no stream and no payment", () => {
+    const none = { ...withPlan, recurring: [], transactions: [] };
+    expect(rowsOf(none).map((r) => r.date)).toEqual([null, null]);
+  });
+
+  it("lists a closed month's paid bills with no plan as paid", () => {
+    const closed = {
+      ...snapshot,
+      transactions: [charge("old", "rent", "2030-11-02", 200000)],
+    };
+    const s = countedSpending(closed, "2030-11", true);
+    const rows = billRows(closed, "2030-11", "2030-12-10", [], s, false);
+    expect(rows.map((r) => [r.name, r.plannedCents, r.unpaidCents])).toEqual([["rent", 200000, 0]]);
   });
 
   it("leaves out turned off categories and unplanned ones until asked", () => {

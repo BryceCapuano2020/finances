@@ -12,8 +12,8 @@ export const keyStep = (key: string, index: number, max: number, min = 1): numbe
     ArrowDown: index - 1,
     ArrowRight: index + 1,
     ArrowUp: index + 1,
-    PageUp: index - WEEK,
-    PageDown: index + WEEK,
+    PageUp: index + WEEK,
+    PageDown: index - WEEK,
     Home: min,
     End: max,
   };

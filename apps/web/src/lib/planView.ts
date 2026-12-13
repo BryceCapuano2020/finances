@@ -8,7 +8,6 @@ import {
   monthOf,
 } from "@finances/core";
 import type { BudgetSection } from "./budget.ts";
-import type { ChecklistRow } from "./fixedChecklist.ts";
 
 export type PlanComparison = "avg" | "plan";
 
@@ -71,13 +70,6 @@ export const daysLeft = (month: IsoMonth, today: IsoDate): number => {
   if (month < monthOf(today)) return 0;
   if (month > monthOf(today)) return length;
   return length - Number(today.slice(8, 10));
-};
-
-export const billSums = (bills: ChecklistRow[]) => {
-  const total = (pick: (b: ChecklistRow) => number) => bills.reduce((n, b) => n + pick(b), 0);
-  const leftCents = total((b) => b.unpaidCents);
-  const totalCents = total((b) => b.plannedCents);
-  return { paidCents: totalCents - leftCents, leftCents, totalCents };
 };
 
 export const overLabel = (overCents: number): string =>

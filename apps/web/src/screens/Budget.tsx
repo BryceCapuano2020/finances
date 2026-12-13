@@ -2,6 +2,7 @@ import {
   addDays,
   autoBudget,
   billsLeftCents,
+  billsPaid,
   budgetFor,
   categoryAverages,
   countedSpending,
@@ -20,7 +21,7 @@ import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { useBudgetEditors } from "../hooks/useBudgetEditors.ts";
 import { usePeriod } from "../hooks/usePeriod.ts";
-import { budgetSections, turnedOff } from "../lib/budget.ts";
+import { budgetSections, fillEmpty, turnedOff } from "../lib/budget.ts";
 import { EMPTY_SETTINGS, toggleOff } from "../lib/budgetView.ts";
 import { monthLabel, shortDate } from "../lib/dates.ts";
 import { needsMonthCopy } from "../lib/edits.ts";
@@ -28,7 +29,7 @@ import { billRows } from "../lib/fixedChecklist.ts";
 import { projectedVisible } from "../lib/hero.ts";
 import { coreSnapshot } from "../lib/merchant.ts";
 import { budgetMonth } from "../lib/periodView.ts";
-import { billSums, daysLeft, type PlanComparison, planRows, planTotals } from "../lib/planView.ts";
+import { daysLeft, type PlanComparison, planRows, planTotals } from "../lib/planView.ts";
 import { FixedChecklist } from "./budget/FixedChecklist.tsx";
 import { PlanGroup } from "./budget/PlanGroup.tsx";
 import { PlanTiles } from "./budget/PlanTiles.tsx";
@@ -84,7 +85,8 @@ export const Budget = () => {
     showUnused: showUnused || fresh,
     keep,
   });
-  const suggested = autoBudget(snapshot, month);
+  const typed = snapshot.budget.filter((l) => l.month === month);
+  const suggested = fillEmpty(typed, autoBudget(snapshot, month));
   const closed = month < monthOf(today);
   const savePlanned = (id: string, cents: number) => {
     setTouched([...touched, `${month}/${id}`]);
@@ -118,7 +120,7 @@ export const Budget = () => {
     spending,
     showUnused || fresh,
   );
-  const sums = billSums(bills);
+  const sums = billsPaid(snapshot, month, today);
 
   return (
     <div className="one-col wide">
@@ -173,7 +175,7 @@ export const Budget = () => {
           suggested={suggested}
           categories={snapshot.categories}
           onOpenChange={(open) => setDraftMonth(open ? month : null)}
-          onSave={(next) => run(() => editors.saveLines(month, next))}
+          onSave={(next) => run(() => editors.saveLines(month, [...typed, ...next]))}
           onCopy={opened?.copy ? () => run(() => editors.copyPrevious(month)) : undefined}
         />
       ) : null}

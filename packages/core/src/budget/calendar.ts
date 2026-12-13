@@ -168,6 +168,12 @@ export const billsPaid = (
   month: IsoMonth,
   today: IsoDate,
 ): { paidCents: number; totalCents: number } => {
+  const fixed = fixedIds(snapshot);
+  const plans = budgetFor(snapshot, month).filter((l) => fixed.has(l.categoryId));
+  if (plans.length > 0) {
+    const totalCents = plans.reduce((total, l) => total + l.plannedCents, 0);
+    return { paidCents: totalCents - billsLeftCents(snapshot, month, today), totalCents };
+  }
   const paidCents = [...paidBills(snapshot, month)]
     .filter(([date]) => date <= today)
     .flatMap(([, list]) => list)
