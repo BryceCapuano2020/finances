@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { bundle } from "../build.ts";
 import { call } from "./call.ts";
 import { inputs, PINNED_NOW } from "./golden-cases.ts";
+import { screenCases } from "./screen-cases.ts";
 
 const JSC = "/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc";
 
@@ -28,16 +29,21 @@ describe.skipIf(!existsSync(JSC))("JavaScriptCore", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  test.each(Object.entries(inputs))("runs %s like Node does", (method, build) => {
-    const input = JSON.stringify(build());
-    const script = join(dir, `${method}.js`);
+  const calls = [
+    ...Object.entries(inputs).map(([name, build]) => ({ id: name, name, args: build() })),
+    ...screenCases,
+  ];
+
+  test.each(calls)("runs $id like Node does", ({ id, name, args }) => {
+    const input = JSON.stringify(args);
+    const script = join(dir, `${id.replace("/", "-")}.js`);
     writeFileSync(
       script,
       `${pinClock}
 load(${JSON.stringify(shared)});
-print(encodeURIComponent(Finances.call(${JSON.stringify(method)}, ${JSON.stringify(input)})));`,
+print(encodeURIComponent(Finances.call(${JSON.stringify(name)}, ${JSON.stringify(input)})));`,
     );
     const printed = execFileSync(JSC, [script], { encoding: "utf8", maxBuffer: 16_000_000 });
-    expect(JSON.parse(decodeURIComponent(printed.trim()))).toEqual(JSON.parse(call(method, input)));
+    expect(JSON.parse(decodeURIComponent(printed.trim()))).toEqual(JSON.parse(call(name, input)));
   });
 });
