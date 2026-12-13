@@ -42,6 +42,20 @@ describe("categoryAverages", () => {
     expect(diningAverage("2027-02", "2026-12-13")?.avgToDateCents).toBe(0);
   });
 
+  it("reads a finished month's by-today as its whole average, even with charges on day 31", () => {
+    const late = ledger({
+      asOf: "2026-12-13",
+      transactions: ["2026-05", "2026-07", "2026-08", "2026-10"].map((m, i) =>
+        spend(`late-${m}`, `${m}-31`, (i + 1) * 1000),
+      ),
+    });
+    const found = categoryAverages(late, "2026-11", "2026-12-13").find(
+      (a) => a.categoryId === "dining",
+    );
+    expect(found?.avgToDateCents).toBe(found?.avgMonthCents);
+    expect(found?.avgMonthCents).toBeGreaterThan(0);
+  });
+
   it("is zero for a category with no history", () => {
     const none = categoryAverages(snapshot, "2026-12", "2026-12-13").find(
       (a) => a.categoryId === "rent",

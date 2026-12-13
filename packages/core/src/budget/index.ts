@@ -12,6 +12,7 @@ export * from "./gap-band.ts";
 export * from "./hero.ts";
 export * from "./month-summary.ts";
 export * from "./normals.ts";
+export * from "./round.ts";
 export * from "./savings.ts";
 export * from "./sinking-funds.ts";
 export { countedSpending, spendingRowsIn, spentInRange } from "./spend.ts";
