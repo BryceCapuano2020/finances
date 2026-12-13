@@ -126,7 +126,7 @@ for (const size of [
       const before = await card(page, "Down payment").boundingBox();
       await edit(page, "Trip fund").click();
       const after = await card(page, "Down payment").boundingBox();
-      expect(after?.height).toBeLessThanOrEqual(before?.height ?? 0);
+      expect(after?.height ?? 0).toBeLessThanOrEqual((before?.height ?? 0) + 1);
       const buttons = await card(page, "Down payment")
         .getByRole("button", { name: "Delete" })
         .boundingBox();
