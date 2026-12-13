@@ -180,8 +180,9 @@ test.describe("messy real shapes", () => {
     await open(page, "/spending/transactions");
     const row = page.locator('[data-tx-id="t-venmo-live"]');
     await expect(row.locator(".merchant-name")).toHaveText("Jordan Lee");
-    await expect(row.locator(".merchant-memo")).toHaveText("Dinner split");
-    await expect(row.locator(".venmo-mark")).toHaveCount(1);
+    await expect(row.locator(".merchant-memo")).toContainText("Dinner split");
+    await expect(row.locator(".venmo-source")).toHaveText("Venmo");
+    await expect(row.locator(".venmo-mark")).toHaveCount(2);
     await expect(row.locator(".venmo-via")).toHaveCount(0);
     const bare = page.locator('[data-tx-id="t-venmo-bare"]');
     await expect(bare.locator(".merchant-memo")).toHaveText("Venmo");
@@ -190,7 +191,7 @@ test.describe("messy real shapes", () => {
     await page.locator('.cal-day[data-date="2030-12-10"]').click();
     const day = page.locator("li", { has: page.locator(".venmo-mark") }).first();
     await expect(day.locator(".merchant-name")).toHaveText("Jordan Lee");
-    await expect(day.locator(".merchant-memo").first()).toHaveText("Dinner split");
+    await expect(day.locator(".merchant-memo").first()).toContainText("Dinner split");
 
     await open(page, "/review");
     await page.locator(".rv-card").waitFor();
@@ -200,8 +201,8 @@ test.describe("messy real shapes", () => {
     }
     const card = page.locator(".rv-card");
     await expect(card.locator("h2")).toHaveText("Jordan Lee");
-    await expect(card.locator(".merchant-memo")).toHaveText("Dinner split");
-    await expect(card.locator(".venmo-mark")).toHaveCount(1);
+    await expect(card.locator(".merchant-memo")).toContainText("Dinner split");
+    await expect(card.locator(".venmo-source")).toHaveText("Venmo");
     await expect(card.locator(".venmo-via")).toHaveCount(0);
   });
 });

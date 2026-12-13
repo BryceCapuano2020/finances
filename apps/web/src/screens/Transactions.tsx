@@ -1,28 +1,39 @@
-import { formatDollars, isIsoMonth, type TransactionQuery } from "@finances/core";
+import { formatDollars, isIsoMonth, reviewQueue, type TransactionQuery } from "@finances/core";
+import { X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { ErrorText } from "../components/ErrorText.tsx";
 import { useToast } from "../components/Toast.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useEditors } from "../hooks/useEditors.ts";
-import { daySpent, spentOf } from "../lib/countedList.ts";
+import { countedAmounts, daySpent, spentOf } from "../lib/countedList.ts";
 import { longDay, monthLabel } from "../lib/dates.ts";
 import { signed } from "../lib/format.ts";
 import { groupByDay } from "../lib/groupByDay.ts";
 import { paramsToQuery, queryToParams } from "../lib/hashRoute.ts";
-import { displayName } from "../lib/merchant.ts";
+import { coreSnapshot, displayName } from "../lib/merchant.ts";
 import { chargesBefore, paybackFor, paybackNet, transferIds } from "../lib/paybacks.ts";
 import { needsReviewCount } from "../lib/reviewCount.ts";
-import { filterTransactions, neighborId } from "../lib/transactionFilters.ts";
+import {
+  filterTransactions,
+  knownIdsOnly,
+  neighborId,
+  withoutPostedTwins,
+} from "../lib/transactionFilters.ts";
 import { setParams, useLocation } from "../router.ts";
 import { CategoryPicker } from "./transactions/CategoryPicker.tsx";
 import { Filters } from "./transactions/Filters.tsx";
 import { Panel } from "./transactions/Panel.tsx";
 import { TxRow } from "./transactions/TxRow.tsx";
+import { useChargeTitle } from "./transactions/TxTitle.tsx";
 import { useTransactions } from "./transactions/useTransactions.ts";
 
+const HISTORY_PREFIX = "monarch:history-";
+
 const isTyping = (target: EventTarget | null): boolean =>
-  target instanceof HTMLElement && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+  target instanceof HTMLElement &&
+  (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
+    target.closest(".menu-popover") !== null);
 
 const DaySpend = ({ cents }: { cents: number }) =>
   cents === 0 ? null : (
@@ -33,25 +44,45 @@ const DaySpend = ({ cents }: { cents: number }) =>
 
 export const Transactions = () => {
   const { snapshot, savedFilters, today, allAccounts } = useData();
+  const { categories } = snapshot;
+  const accounts = useMemo(
+    () => snapshot.accounts.filter((a) => !a.id.startsWith(HISTORY_PREFIX)),
+    [snapshot.accounts],
+  );
   const toast = useToast();
-  const { categories, accounts } = snapshot;
+  const titleOf = useChargeTitle();
   const tags = snapshot.tags ?? [];
   const links = snapshot.paybackLinks ?? [];
   const editors = useEditors();
   const { params } = useLocation();
   const key = params.toString();
   // biome-ignore lint/correctness/useExhaustiveDependencies: the query follows the URL text
-  const query = useMemo(() => paramsToQuery(params), [key]);
+  const rawQuery = useMemo(() => paramsToQuery(params), [key]);
+  const query = useMemo(
+    () =>
+      knownIdsOnly(rawQuery, {
+        accountIds: new Set(accounts.map((a) => a.id)),
+        categoryIds: new Set(categories.map((c) => c.id)),
+        tagIds: new Set(tags.map((t) => t.id)),
+      }),
+    [rawQuery, accounts, categories, tags],
+  );
   const openId = params.get("tx");
   const countedParam = params.get("counted");
   const countedMonth = countedParam && isIsoMonth(countedParam) ? countedParam : null;
   const setQuery = (next: TransactionQuery) => {
-    const sameButText =
-      JSON.stringify({ ...next, text: undefined }) ===
-      JSON.stringify({ ...query, text: undefined });
+    const typed = { text: undefined, minCents: undefined, maxCents: undefined };
+    const sameButTyped =
+      JSON.stringify({ ...next, ...typed }) === JSON.stringify({ ...query, ...typed });
     const p = queryToParams(next);
     if (openId) p.set("tx", openId);
-    setParams(p, sameButText ? "replace" : "push");
+    if (countedMonth) p.set("counted", countedMonth);
+    setParams(p, sameButTyped ? "replace" : "push");
+  };
+  const clearScope = () => {
+    const p = new URLSearchParams(params);
+    p.delete("counted");
+    setParams(p, "push");
   };
   const setOpenId = (id: string | null) => {
     const p = new URLSearchParams(params);
@@ -70,27 +101,57 @@ export const Transactions = () => {
   const byId = useMemo(() => new Map(transactions.map((t) => [t.id, t])), [transactions]);
   const tagNames = useMemo(() => new Map(tags.map((t) => [t.id, t.name])), [tags]);
   const transfers = useMemo(() => transferIds(snapshot.transferPairs), [snapshot.transferPairs]);
+  const reviewQueueIds = useMemo(
+    () => new Set(reviewQueue(coreSnapshot(snapshot)).map((i) => i.transaction.id)),
+    [snapshot],
+  );
   const filtered = useMemo(
-    () => filterTransactions(transactions, query, categories),
-    [transactions, query, categories],
+    () =>
+      filterTransactions(withoutPostedTwins(transactions), query, categories, {
+        titleOf,
+        reviewQueueIds,
+      }),
+    [transactions, query, categories, titleOf, reviewQueueIds],
   );
   const groups = useMemo(() => groupByDay(filtered), [filtered]);
-  const daySpend = useMemo(
-    () =>
-      daySpent(
-        snapshot,
-        groups.map((g) => g.date),
-      ),
-    [snapshot, groups],
+  const daySpend = useMemo(() => daySpent(snapshot, filtered), [snapshot, filtered]);
+  const spent = useMemo(
+    () => (countedMonth ? spentOf(filtered, countedAmounts(snapshot, [countedMonth])) : 0),
+    [filtered, snapshot, countedMonth],
   );
   const opened = transactions.find((t) => t.id === openId);
+  const openedKey = opened?.id;
+  const visibleIds = useMemo(() => groups.flatMap((g) => g.items.map((t) => t.id)), [groups]);
+
+  useEffect(() => {
+    if (!openedKey) return;
+    setCursorId(openedKey);
+    document.querySelector(`[data-tx-id="${openedKey}"]`)?.scrollIntoView({ block: "center" });
+  }, [openedKey]);
+
+  useEffect(() => {
+    if (openId && !opened && done && !loading) setOpenId(null);
+  });
+
+  useEffect(() => {
+    if (!pickerId) return;
+    const away = (e: PointerEvent) => {
+      if (!(e.target instanceof Element) || !e.target.closest(".tx-picker")) setPickerId(null);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [pickerId]);
 
   const attempt = (work: Promise<unknown>) =>
     work.then(
       () => setActionError(""),
       () => setActionError("That did not save. Try again."),
     );
-  const toggleReviewed = (id: string, reviewed: boolean) => attempt(patch(id, { reviewed }));
+  const toggleReviewed = (id: string, reviewed: boolean) => {
+    if (reviewed)
+      toast.show("Marked reviewed", { label: "Undo", run: () => patch(id, { reviewed: false }) });
+    return attempt(patch(id, { reviewed }));
+  };
   const applyCategory = (id: string, categoryId: string) => {
     setPickerId(null);
     return attempt(patch(id, { categoryId, reviewed: true }));
@@ -119,8 +180,8 @@ export const Transactions = () => {
         return;
       }
       if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
-      const ids = groups.flatMap((g) => g.items.map((t) => t.id));
-      const id = openId ?? cursorId;
+      const ids = visibleIds;
+      const id = cursorId ?? openId;
       if (e.key === "j" || e.key === "k") {
         const next = neighborId(ids, openId ?? cursorId, e.key === "j" ? 1 : -1);
         setCursorId(next);
@@ -129,6 +190,12 @@ export const Transactions = () => {
         document.querySelector(`[data-tx-id="${next}"]`)?.scrollIntoView({ block: "nearest" });
       } else if (e.key === "r" && id) {
         const row = byId.get(id);
+        if (query.reviewed === false) {
+          const after = neighborId(ids, id, 1);
+          const next = after === id ? neighborId(ids, id, -1) : after;
+          setCursorId(next === id ? null : next);
+          if (openId && next && next !== id) setOpenId(next);
+        }
         toggleReviewed(id, true);
         if (row && !row.reviewed)
           toast.show(`Reviewed ${displayName(row, allAccounts)}`, {
@@ -160,7 +227,15 @@ export const Transactions = () => {
       {countedMonth ? (
         <div className="hero-fig">
           <div className="label">Spent in {monthLabel(countedMonth)}</div>
-          <div className="num value">{formatDollars(spentOf(filtered))}</div>
+          <div className="num value">{formatDollars(spent)}</div>
+        </div>
+      ) : null}
+      {countedMonth ? (
+        <div className="chips">
+          <button type="button" className="chip accent" onClick={clearScope}>
+            {monthLabel(countedMonth)}
+            <X size={12} aria-label="Remove month" />
+          </button>
         </div>
       ) : null}
       <Filters
@@ -175,9 +250,7 @@ export const Transactions = () => {
       <ErrorText message={error || actionError} />
       <div className={opened ? "with-panel" : ""}>
         <div className="card">
-          {groups.length === 0 && !loading ? (
-            <p className="muted pad">No transactions match.</p>
-          ) : null}
+          {groups.length === 0 && !loading ? <p className="muted pad">No results</p> : null}
           {groups.map((g) => (
             <section key={g.date} aria-label={g.date}>
               <h3 className="day-head">
@@ -201,11 +274,13 @@ export const Transactions = () => {
                     onToggleReviewed={() => toggleReviewed(t.id, !t.reviewed)}
                   >
                     {pickerId === t.id ? (
-                      <CategoryPicker
-                        categories={categories}
-                        onPick={(c) => applyCategory(t.id, c.id)}
-                        onClose={() => setPickerId(null)}
-                      />
+                      <div className="tx-picker">
+                        <CategoryPicker
+                          categories={categories}
+                          onPick={(c) => applyCategory(t.id, c.id)}
+                          onClose={() => setPickerId(null)}
+                        />
+                      </div>
                     ) : null}
                   </TxRow>
                 );

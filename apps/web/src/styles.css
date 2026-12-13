@@ -1333,12 +1333,21 @@ button.chip[aria-pressed="true"] {
   gap: var(--s3);
   align-items: end;
 }
-.filters.primary {
-  flex-wrap: nowrap;
-}
 .filters .search {
-  flex: 1 1 260px;
+  flex: 1 1 280px;
   min-width: 200px;
+}
+.filters.primary .btn {
+  order: 1;
+  white-space: nowrap;
+}
+.filters.primary::after {
+  content: "";
+  flex-basis: 100%;
+  order: 2;
+}
+.filters.primary .field.menu {
+  order: 3;
 }
 .filters-block {
   display: flex;
@@ -1420,7 +1429,7 @@ button.chip[aria-pressed="true"] {
 .day-head {
   display: flex;
   justify-content: space-between;
-  padding: var(--s5) 0 var(--s2);
+  padding: var(--s5) var(--s3) var(--s2) 0;
   font-size: 12px;
   line-height: 16px;
   font-weight: 600;
@@ -1435,6 +1444,25 @@ button.chip[aria-pressed="true"] {
 .tx-block:hover,
 .tx-block.sel {
   background: var(--surface-2);
+}
+.tx-block:hover .tag:not(.quiet),
+.tx-block.sel .tag:not(.quiet),
+.tx-block:hover .chip,
+.tx-block.sel .chip {
+  background: var(--surface);
+}
+.tx-block:has(.tx-picker) {
+  content-visibility: visible;
+}
+.tx-picker {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 6;
+}
+.tx-picker .picker {
+  margin: 0 0 0 52px;
 }
 .tx-block.unreviewed::before {
   content: "";
@@ -1491,6 +1519,21 @@ button.chip[aria-pressed="true"] {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  overflow: hidden;
+}
+.venmo-source {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.merchant-memo:has(.venmo-source) {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+}
+.merchant-stack .merchant-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tx-block.unreviewed .merchant-name {
   font-weight: 600;
@@ -1509,8 +1552,8 @@ button.chip[aria-pressed="true"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--surface-3);
-  color: var(--text-2);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 9px;
   font-weight: 600;
 }
@@ -1619,15 +1662,20 @@ button.chip[aria-pressed="true"] {
   z-index: 14;
   background: rgba(0, 0, 0, 0.18);
 }
-@media (min-width: 1100px) {
+@media (min-width: 901px) {
   .drawer-scrim {
     display: none;
   }
   .shell:has(.drawer) main {
     margin-right: calc(400px + var(--s4));
   }
-  .shell:has(.drawer) .filters.primary {
-    flex-wrap: wrap;
+}
+@media (min-width: 901px) and (max-width: 1399px) {
+  .shell:has(.drawer) .tx-main {
+    grid-template-columns: minmax(0, 1fr) 100px;
+  }
+  .shell:has(.drawer) .tx-main > :nth-child(2) {
+    display: none;
   }
 }
 
@@ -2107,9 +2155,6 @@ button.chip[aria-pressed="true"] {
   }
   .tx-main > :nth-child(2) {
     display: none;
-  }
-  .filters.primary {
-    flex-wrap: wrap;
   }
   .drawer {
     top: auto;

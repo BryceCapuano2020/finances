@@ -66,7 +66,9 @@ export const TxRow = ({
             <TxTitle tx={tx} />
             {tx.pending ? <span className="tag">Pending</span> : null}
             {net ? <span className="chip">Paid back {plannedLabel(net.paybackCents)}</span> : null}
-            {isTransfer ? <span className="tag quiet">Transfer</span> : null}
+            {isTransfer && category?.kind !== "transfer" ? (
+              <span className="tag quiet">Transfer</span>
+            ) : null}
             {tags.map((t) => (
               <span key={t} className="tag quiet">
                 #{t}

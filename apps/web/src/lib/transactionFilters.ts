@@ -1,5 +1,10 @@
-import { type Category, searchAmountCents, type TransactionQuery } from "@finances/core";
-import { merchantKey, type Transaction } from "./merchant.ts";
+import {
+  type Category,
+  searchAmountCents,
+  type TransactionQuery,
+  withoutPostedPending,
+} from "@finances/core";
+import { coreTransaction, merchantKey, type Transaction } from "./merchant.ts";
 
 const has = (list: string[] | undefined, value: string): boolean =>
   !list || list.length === 0 || list.includes(value);
@@ -32,30 +37,56 @@ export const queryParams = (q: TransactionQuery): URLSearchParams => {
   return p;
 };
 
+export interface FilterExtras {
+  titleOf?: (t: Transaction) => string;
+  reviewQueueIds?: Set<string>;
+}
+
+export const sameQuery = (a: TransactionQuery, b: TransactionQuery): boolean =>
+  queryParams(a).toString() === queryParams(b).toString();
+
+export const knownIdsOnly = (
+  q: TransactionQuery,
+  known: { accountIds: Set<string>; categoryIds: Set<string>; tagIds: Set<string> },
+): TransactionQuery => {
+  const keep = (key: "accountIds" | "categoryIds" | "tagIds") => {
+    const ids = q[key]?.filter((id) => known[key].has(id));
+    return ids?.length ? { [key]: ids } : {};
+  };
+  const { accountIds, categoryIds, tagIds, ...rest } = q;
+  return { ...rest, ...keep("accountIds"), ...keep("categoryIds"), ...keep("tagIds") };
+};
+
 export const filterTransactions = (
   transactions: Transaction[],
   q: TransactionQuery,
   categories: Category[],
+  extras: FilterExtras = {},
 ): Transaction[] => {
   const names = new Map(categories.map((c) => [c.id, c.name]));
+  const transferCategories = new Set(
+    categories.filter((c) => c.kind === "transfer").map((c) => c.id),
+  );
   const text = q.text?.trim().toLowerCase() ?? "";
   const cents = searchAmountCents(text);
   return transactions.filter((t) => {
     const size = Math.abs(t.amountCents);
     return (
       (q.reviewed === undefined || t.reviewed === q.reviewed) &&
+      (q.reviewed !== false || !extras.reviewQueueIds || extras.reviewQueueIds.has(t.id)) &&
       has(q.accountIds, t.accountId) &&
       has(q.categoryIds, t.categoryId ?? "") &&
       (!q.tagIds?.length || q.tagIds.some((id) => t.tagIds?.includes(id))) &&
       (q.minCents === undefined || size >= q.minCents) &&
       (q.maxCents === undefined || size <= q.maxCents) &&
       (q.direction === undefined ||
-        (q.direction === "in" ? t.amountCents > 0 : t.amountCents < 0)) &&
+        (!transferCategories.has(t.categoryId ?? "") &&
+          (q.direction === "in" ? t.amountCents > 0 : t.amountCents < 0))) &&
       (!q.from || t.date >= q.from) &&
       (!q.to || t.date <= q.to) &&
       (!text ||
         (cents !== null && size === cents) ||
-        `${merchantKey(t.merchant)} ${t.notes} ${names.get(t.categoryId ?? "") ?? ""}`
+        `${merchantKey(t.merchant)} ${extras.titleOf?.(t) ?? ""} ${t.notes} ${names.get(t.categoryId ?? "") ?? ""}`
           .toLowerCase()
           .includes(text))
     );
@@ -67,4 +98,9 @@ export const neighborId = (ids: string[], current: string | null, delta: 1 | -1)
   const at = current === null ? -1 : ids.indexOf(current);
   if (at < 0) return delta === 1 ? (ids[0] ?? null) : (ids.at(-1) ?? null);
   return ids[Math.min(ids.length - 1, Math.max(0, at + delta))] ?? null;
+};
+
+export const withoutPostedTwins = (rows: Transaction[]): Transaction[] => {
+  const keep = new Set(withoutPostedPending(rows.map(coreTransaction)).map((t) => t.id));
+  return rows.filter((t) => keep.has(t.id));
 };

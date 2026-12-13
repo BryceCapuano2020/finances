@@ -55,7 +55,7 @@ test("a Venmo row has the mark as its logo, the person, and Venmo as the muted l
   const row = page.locator('[data-tx-id="t-venmo"]');
   await expect(row.locator(".merchant-name")).toHaveText("Riley Chen");
   await expect(row.locator(".merchant-memo")).toHaveText("Venmo");
-  await expect(row.locator(".venmo-mark")).toHaveCount(1);
+  await expect(row.locator(".venmo-mark")).toHaveCount(2);
   await expect(row.locator(".logo-initials")).toHaveCount(0);
   await expect(row.locator(".venmo-via")).toHaveCount(0);
 });
