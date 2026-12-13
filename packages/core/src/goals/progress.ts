@@ -36,6 +36,9 @@ export const goalProgress = (goal: Goal, accounts: Account[], today: IsoDate): G
   return { savedCents, ratio, done, projectedMonth, late };
 };
 
+export const shownSavedCents = (goal: Goal, progress: GoalProgress): Cents =>
+  progress.done ? goal.targetCents : progress.savedCents;
+
 export const takenAccounts = (goals: Goal[], exceptId: string): Map<string, string> => {
   const taken = new Map<string, string>();
   for (const g of goals)

@@ -98,7 +98,7 @@ for (const size of [
       const form = page.locator(".drawer");
       await form.getByLabel("Saved so far").fill("");
       await form.getByLabel("Saved so far").pressSequentially("12.");
-      await form.getByRole("checkbox", { name: "Example Bank 1001" }).check();
+      await form.getByRole("checkbox", { name: "Checking 1001" }).check();
       await form.getByRole("button", { name: "Save" }).click();
       const trip = card(page, "Down payment");
       await expect(trip.getByRole("button", { name: "Edit" })).toBeVisible();
@@ -107,10 +107,10 @@ for (const size of [
 
     test("an account backs one goal", async ({ page }) => {
       await edit(page, "Emergency fund").click();
-      await page.locator(".drawer").getByRole("checkbox", { name: "Example Bank 1001" }).check();
+      await page.locator(".drawer").getByRole("checkbox", { name: "Checking 1001" }).check();
       await page.locator(".drawer").getByRole("button", { name: "Save" }).click();
       await edit(page, "Trip fund").click();
-      const box = page.locator(".drawer").getByRole("checkbox", { name: "Example Bank 1001" });
+      const box = page.locator(".drawer").getByRole("checkbox", { name: "Checking 1001" });
       await expect(box).toBeDisabled();
       await expect(page.locator(".drawer")).toContainText("Emergency fund");
     });

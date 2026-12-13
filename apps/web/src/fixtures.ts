@@ -447,7 +447,7 @@ export const demoPlaidItems = (): PlaidItem[] => [
 ];
 
 const INVESTMENT_START_CENTS = 9_000_000;
-const BENCHMARK_END_RATIO = 1.017;
+const BENCHMARK_GAIN_RATIO = 1.05;
 const MONTHLY_DEPOSIT_CENTS = 100_000;
 
 const seriesReturn = (points: ValuePoint[], from: string, to: string) => {
@@ -501,10 +501,15 @@ export const demoInvestments = (
   };
   const deposited = Math.floor(days / 30) * MONTHLY_DEPOSIT_CENTS;
   const series = endOn(indices.map((i) => dayPoint(i, 0.09, 0)));
-  const benchmarkSeries = endOn(
-    indices.map((i) => dayPoint(i, 0.11, 2)),
-    Math.round(total * BENCHMARK_END_RATIO),
-  );
+  const raw = indices.map((i) => dayPoint(i, 0.11, 2));
+  const rawFirst = raw[0]?.valueCents ?? 0;
+  const startCents = series[0]?.valueCents ?? 0;
+  const rawGain = (raw.at(-1)?.valueCents ?? 0) - rawFirst || 1;
+  const gainScale = ((total - startCents) * BENCHMARK_GAIN_RATIO) / rawGain;
+  const benchmarkSeries = raw.map((p) => ({
+    ...p,
+    valueCents: Math.round(startCents + (p.valueCents - rawFirst) * gainScale),
+  }));
   return {
     from,
     to,

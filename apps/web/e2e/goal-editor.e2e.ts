@@ -124,14 +124,14 @@ for (const size of [
         .click();
       const card = page.locator(".drawer");
       await expect(card.getByRole("checkbox")).toHaveCount(3);
-      await expect(card.getByRole("checkbox", { name: "Sample Bank 1234" })).toBeVisible();
+      await expect(card.getByRole("checkbox", { name: "Checking Plus 1234" })).toBeVisible();
       await expect(card.getByRole("checkbox", { name: "Venmo" })).toBeVisible();
       await expect(card.getByRole("checkbox", { name: "Roth IRA 5678" })).toBeVisible();
       await expect(card.getByText("ALEX SAMPLE")).toHaveCount(0);
       await expect(card.getByText("CREDIT CARD")).toHaveCount(0);
       await expect(card.getByText("(...1234)")).toHaveCount(0);
       await expect(card.getByText("$12,345")).toBeVisible();
-      const row = card.locator(".goal-account").filter({ hasText: "Sample Bank 1234" });
+      const row = card.locator(".goal-account").filter({ hasText: "Checking Plus 1234" });
       const rowBox = await row.boundingBox();
       const balanceBox = await row.getByText("$12,345").boundingBox();
       expect((balanceBox?.x ?? 0) + (balanceBox?.width ?? 0)).toBeGreaterThan(
@@ -166,7 +166,7 @@ for (const size of [
       await expect(total).toContainText("$12,345");
       await card.getByRole("checkbox", { name: "Venmo" }).check();
       await expect(total).toContainText("$12,465");
-      await card.getByRole("checkbox", { name: "Sample Bank 1234" }).uncheck();
+      await card.getByRole("checkbox", { name: "Checking Plus 1234" }).uncheck();
       await card.getByRole("checkbox", { name: "Venmo" }).uncheck();
       await expect(total).toContainText("Saved so far");
     });

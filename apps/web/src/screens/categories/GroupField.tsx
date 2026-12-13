@@ -13,9 +13,10 @@ export const GroupField = ({
 }) => {
   const id = useId();
   const [open, setOpen] = useState(false);
+  const sorted = [...groups].sort((a, b) => a.localeCompare(b));
   const typed = value.trim().toLowerCase();
   const exact = groups.some((g) => g.toLowerCase() === typed);
-  const suggestions = exact ? groups : groups.filter((g) => g.toLowerCase().includes(typed));
+  const suggestions = exact ? sorted : sorted.filter((g) => g.toLowerCase().includes(typed));
   const showing = open && suggestions.length > 0;
   return (
     <div className="field group-field">
