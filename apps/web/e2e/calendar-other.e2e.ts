@@ -20,6 +20,24 @@ test.describe("calendar shows every transaction", () => {
     expect(await day.locator(".cal-amt").allTextContents()).toEqual(before);
   });
 
+  test("transfers in the day list are grey, with a minus out and a plus in", async ({ page }) => {
+    await openDemo(page, "/spending");
+    await page.locator('.cal-day[data-date="2030-12-07"]').click();
+    await page.getByRole("button", { name: /Transfers/ }).click();
+    const out = page
+      .locator(".day-list li a")
+      .filter({ hasText: "Transfer to Savings" })
+      .locator(".num");
+    const inn = page
+      .locator(".day-list li a")
+      .filter({ hasText: "Transfer from Checking" })
+      .locator(".num");
+    await expect(out).toHaveText("-$1,000.00");
+    await expect(out).toHaveClass(/muted/);
+    await expect(inn).toHaveText("+$1,000.00");
+    await expect(inn).toHaveClass(/muted/);
+  });
+
   test("the day total ignores transfers", async ({ page }) => {
     await openDemo(page, "/spending");
     await page.locator('.cal-day[data-date="2030-12-07"]').click();

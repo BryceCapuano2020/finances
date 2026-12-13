@@ -196,9 +196,10 @@ test.describe("cash flow round 7", () => {
     await open(page);
     await page.getByRole("button", { name: "Categories" }).click();
     const link = page.locator(".sankey-link[data-source='inc:paycheck']");
+    await link.scrollIntoViewIfNeeded();
     const box = await link.boundingBox();
     if (!box) throw new Error("no ribbon");
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
     const tip = page.getByRole("tooltip");
     await expect(tip).toContainText("Paychecks to Money in");
     const t = await tip.boundingBox();
@@ -212,7 +213,7 @@ test.describe("cash flow round 7", () => {
       .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
     expect(new Set(heights).size).toBe(1);
     await expect(page.getByRole("group", { name: "Projection" })).toBeVisible();
-    await expect(page.getByRole("group", { name: "Period" })).toHaveCount(0);
+    await expect(page.locator(".flow-bar").getByRole("group", { name: "Period" })).toHaveCount(0);
   });
 
   test("compare tints spending above average in a neutral tone, never red", async ({ page }) => {

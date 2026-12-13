@@ -77,7 +77,7 @@ for (const size of [
   test(`an empty month lists spending with no plan at ${size.width}`, async ({ page }) => {
     await page.setViewportSize(size);
     await page.getByRole("button", { name: "Next period" }).click();
-    await expect(page.getByRole("heading", { name: "Budget Jan 2031" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "January 2031" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Suggest a budget" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Copy last month" })).toBeVisible();
     await plan(page).click();

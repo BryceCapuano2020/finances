@@ -27,7 +27,7 @@ test.describe("budget v2", () => {
 
   test("a new month copies the previous one only when asked", async ({ page }) => {
     await page.getByRole("button", { name: "Next period" }).click();
-    await expect(page.getByRole("heading", { name: "Budget Jan 2031" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "January 2031" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Copy last month" })).toBeVisible();
     await page.getByRole("button", { name: "Against plan", exact: true }).click();
     await expect(page.getByRole("button", { name: "Set plan for Restaurants" })).toBeVisible();
@@ -41,7 +41,7 @@ test.describe("budget v2", () => {
     page,
   }) => {
     await page.getByRole("button", { name: "Next period" }).click();
-    await expect(page.getByRole("heading", { name: "Budget Jan 2031" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "January 2031" })).toBeVisible();
     await page.getByRole("button", { name: "Suggest a budget" }).click();
     const diner = page.getByLabel("Budget for Restaurants suggestion");
     await expect(diner).toBeVisible();

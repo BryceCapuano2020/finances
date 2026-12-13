@@ -84,9 +84,9 @@ test.describe("url state", () => {
     expect(await hash(page)).toBe("#/plan?p=month:2030-11-01");
     await page.getByRole("button", { name: "Previous period" }).click();
     await page.goBack();
-    await expect(page.getByRole("heading", { name: "Budget Nov 2030" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "November 2030" })).toBeVisible();
     await page.goto("/?demo#/plan?p=month:2030-10-01");
-    await expect(page.getByRole("heading", { name: "Budget Oct 2030" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "October 2030" })).toBeVisible();
   });
 });
 

@@ -20,10 +20,11 @@ const RoomLink = ({
   const Icon = roomIcon(room);
   const roomHref = useRoomHref();
   const figure = figures ? figureText(room.id, figures) : null;
+  const waiting = room.id === "review" && (figures?.review.count ?? 0) > 0;
   return (
     <a
       href={roomHref(room)}
-      className="room-link"
+      className={waiting ? "room-link waiting" : "room-link"}
       aria-current={active ? (hasPages(room) ? "true" : "page") : undefined}
     >
       <span className="room-icon">

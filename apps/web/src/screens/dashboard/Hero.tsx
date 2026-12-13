@@ -15,13 +15,7 @@ import { useData } from "../../data.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
 import { useSpendingChoice } from "../../hooks/useSpendingChoice.ts";
 import { referenceName, referencePoint, versusName } from "../../lib/compare.ts";
-import {
-  calendarMonthOf,
-  gapSeries,
-  heroChip,
-  projectedVisible,
-  spendingView,
-} from "../../lib/hero.ts";
+import { gapSeries, heroChip, projectedVisible, spendingView } from "../../lib/hero.ts";
 import { firstDataIndex } from "../../lib/heroHover.ts";
 import { coreSnapshot } from "../../lib/merchant.ts";
 import { budgetMonth, periodLabel, periodThrough } from "../../lib/periodView.ts";
@@ -182,10 +176,7 @@ export const Hero = () => {
         ) : null}
       </div>
       <Breakdown slices={periodBreakdown(snapshot, period.start, period.end)} />
-      <CalendarSection
-        month={calendarMonthOf(period, today)}
-        day={period.kind === "day" ? period.start : undefined}
-      />
+      <CalendarSection />
     </section>
   );
 };

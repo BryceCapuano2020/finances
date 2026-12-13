@@ -21,7 +21,7 @@ test.describe("toast", () => {
     await page.keyboard.press("r");
     await expect(toast(page)).toContainText(/^Reviewed \S/);
     await go(page, "#/plan");
-    await expect(page.locator("main h1")).toContainText("Budget");
+    await expect(page).toHaveTitle("Budget | Plan | Finances");
     await expect(toast(page)).toHaveCount(1);
     await page.keyboard.press("z");
     await expect(toast(page)).toHaveCount(0);

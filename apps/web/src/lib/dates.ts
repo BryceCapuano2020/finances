@@ -10,6 +10,8 @@ const parts = (iso: string): [number, number, number] => {
 
 export const weekday = (iso: string): number => new Date(`${iso}T00:00:00Z`).getUTCDay();
 
+export const mondayRow = (iso: string): number => (weekday(iso) + 6) % 7;
+
 export const shortDate = (iso: string): string => {
   const [, m, d] = parts(iso);
   return `${MONTHS[m - 1]} ${d}`;

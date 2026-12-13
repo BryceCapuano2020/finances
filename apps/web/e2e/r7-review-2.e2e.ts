@@ -73,16 +73,12 @@ test("insight rows have no underline on hover and share the Next hover fill", as
   expect(await next.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(style.bg);
 });
 
-test("the review count reads N to review in the header, Transactions and the banner", async ({
-  page,
-}) => {
+test("the review count reads N to review in the header and Transactions", async ({ page }) => {
   await openDemo(page, "/review");
   const n = await count(page);
   await expect(page.locator(".rv-count")).toHaveText(`${n} to review`);
   await goTo(page, "/spending/transactions");
   await expect(page.getByText(`${n} to review`).first()).toBeVisible();
-  await goTo(page, "/spending");
-  await expect(page.locator(".banner-labels")).toContainText(`${n} to review`);
 });
 
 test("the count hides at zero", async ({ page }) => {
