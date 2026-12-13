@@ -7,12 +7,14 @@ import { Switch } from "./Switch.tsx";
 export const BudgetTable = ({
   section,
   unplanned,
+  editing,
   suggestions,
   onPlanned,
   onTurnOff,
 }: {
   section: BudgetSection;
   unplanned: boolean;
+  editing: boolean;
   suggestions: Map<string, number>;
   onPlanned: (categoryId: string, cents: number) => void;
   onTurnOff: (categoryId: string) => void;
@@ -35,8 +37,7 @@ export const BudgetTable = ({
           <col className="c-money" />
           <col className="c-money" />
           <col className="c-money" />
-          <col className="c-money" />
-          <col className="c-on" />
+          {editing ? <col className="c-on" /> : null}
         </colgroup>
         <thead>
           <tr>
@@ -48,17 +49,16 @@ export const BudgetTable = ({
               Planned
             </th>
             <th scope="col" className="r">
-              Rollover
-            </th>
-            <th scope="col" className="r">
               Spent
             </th>
             <th scope="col" className="r">
               Left
             </th>
-            <th scope="col">
-              <span className="sr">On</span>
-            </th>
+            {editing ? (
+              <th scope="col">
+                <span className="sr">On</span>
+              </th>
+            ) : null}
           </tr>
         </thead>
         <tbody>
@@ -89,20 +89,19 @@ export const BudgetTable = ({
                     </button>
                   ) : null}
                 </td>
-                <td className="num r muted rollover">
-                  {r.rolloverCents === 0 ? "" : formatDollars(r.rolloverCents)}
-                </td>
                 <td className="num r spent">{formatDollars(r.spentCents)}</td>
                 <td className={`num r left ${over ? "neg" : ""}`}>
                   {unplanned ? "" : formatDollars(r.availableCents)}
                 </td>
-                <td className="r on">
-                  <Switch
-                    label={`Include ${r.category.name}`}
-                    checked
-                    onChange={() => onTurnOff(id)}
-                  />
-                </td>
+                {editing ? (
+                  <td className="r on">
+                    <Switch
+                      label={`Include ${r.category.name}`}
+                      checked
+                      onChange={() => onTurnOff(id)}
+                    />
+                  </td>
+                ) : null}
               </tr>
             );
           })}

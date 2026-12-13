@@ -15,7 +15,7 @@ import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { useBudgetEditors } from "../hooks/useBudgetEditors.ts";
 import { usePeriod } from "../hooks/usePeriod.ts";
-import { budgetSections, turnedOff } from "../lib/budget.ts";
+import { budgetSections, fixedLeftCents, turnedOff } from "../lib/budget.ts";
 import { EMPTY_SETTINGS, toggleOff } from "../lib/budgetView.ts";
 import { monthLabel, shortDate } from "../lib/dates.ts";
 import { needsMonthCopy } from "../lib/edits.ts";
@@ -37,6 +37,7 @@ export const Budget = () => {
   const [error, run] = useAction();
   const [period] = usePeriod();
   const [showUnused, setShowUnused] = useState(false);
+  const [editing, setEditing] = useState(false);
   const month = budgetMonth(period);
   const settings = snapshot.budgetSettings ?? EMPTY_SETTINGS;
   const lines = budgetFor(snapshot, month);
@@ -58,19 +59,29 @@ export const Budget = () => {
       <YearStrip />
       <PageHead title={`Budget ${monthLabel(month)}`} />
       <ErrorText message={error} />
-      <PaceTiles month={month} />
+      <PaceTiles month={month} billsLeftCents={fixedLeftCents(sections)} />
       {third ? (
         <p className="callout">
           Three paydays this month ({third.paydays.map(shortDate).join(", ")}). Send the third
           paycheck, {formatDollars(third.routeToSavingsCents)}, to savings.
         </p>
       ) : null}
-      <Switch
-        label="Show unused"
-        name="Show unused"
-        checked={showUnused}
-        onChange={() => setShowUnused(!showUnused)}
-      />
+      <div className="budget-tools">
+        <Switch
+          label="Show unused"
+          name="Show unused"
+          checked={showUnused}
+          onChange={() => setShowUnused(!showUnused)}
+        />
+        <button
+          type="button"
+          className="btn ghost"
+          aria-pressed={editing}
+          onClick={() => setEditing(!editing)}
+        >
+          {editing ? "Done" : "Edit"}
+        </button>
+      </div>
       {empty ? (
         <SuggestBudget
           key={month}
@@ -90,12 +101,15 @@ export const Budget = () => {
           <BudgetTable
             section={s}
             unplanned={empty}
+            editing={editing}
             suggestions={suggestions}
             onPlanned={(id, cents) => run(() => editors.savePlanned(month, id, cents))}
             onTurnOff={(id) => run(() => editors.saveSettings(toggleOff(settings, id)))}
           />
           {s.key === "fixed" ? (
-            <FixedChecklist rows={fixedChecklist(snapshot.recurring, snapshot.categories, month)} />
+            <FixedChecklist
+              rows={fixedChecklist(snapshot.recurring, snapshot.categories, month, today)}
+            />
           ) : null}
         </Fragment>
       ))}

@@ -44,6 +44,12 @@ const isBudgeted = (c: Category): boolean => !c.disabled && c.kind === "expense"
 export const turnedOff = (categories: Category[], off: string[]): Category[] =>
   categories.filter((c) => isBudgeted(c) && off.includes(c.id));
 
+export const fixedLeftCents = (sections: BudgetSection[]): number =>
+  sections
+    .filter((s) => s.key === "fixed")
+    .flatMap((s) => s.rows)
+    .reduce((total, r) => total + Math.max(0, r.availableCents), 0);
+
 export const budgetSections = (
   month: IsoMonth,
   categories: Category[],
@@ -53,9 +59,17 @@ export const budgetSections = (
 ): BudgetSection[] => {
   const spent = spentByCategory(month, transactions);
   const lines = new Map(budget.filter((l) => l.month === month).map((l) => [l.categoryId, l]));
+  const planned = lines.size > 0;
+  const variabilityOf = (c: Category): Variability | null =>
+    planned &&
+    c.variability === "fixed" &&
+    !lines.get(c.id)?.plannedCents &&
+    (spent.get(c.id) ?? 0) > 0
+      ? "flexible"
+      : c.variability;
   return SECTIONS.map(({ key, label }) => {
     const rows = categories
-      .filter((c) => c.variability === key && isBudgeted(c) && !off.includes(c.id))
+      .filter((c) => variabilityOf(c) === key && isBudgeted(c) && !off.includes(c.id))
       .map((category): BudgetRow => {
         const line = lines.get(category.id);
         const plannedCents = line?.plannedCents ?? 0;

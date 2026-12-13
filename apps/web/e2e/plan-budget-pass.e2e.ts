@@ -64,6 +64,7 @@ test("turning a category off removes it, updates totals and can be undone", asyn
     .locator(".value");
   const tileBefore = await settledText(flexTile);
   await expect(flex(page).locator("tbody tr").filter({ hasText: "Restaurants" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Edit" }).click();
   await page
     .getByRole("switch", { name: "Include Restaurants" })
     .setChecked(false, { force: true });
@@ -87,4 +88,29 @@ test("Show unused reveals categories at $0 planned and $0 spent", async ({ page 
   await expect(pets.locator("td.spent")).toHaveText("$0");
   await page.getByRole("switch", { name: "Show unused" }).setChecked(false, { force: true });
   await expect(pets).toHaveCount(0);
+});
+
+test("switches stay hidden until Edit and the Rollover column is gone", async ({ page }) => {
+  await expect(page.getByRole("switch", { name: /^Include / })).toHaveCount(0);
+  await expect(page.getByRole("columnheader", { name: "Rollover" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Edit" }).click();
+  await expect(page.getByRole("switch", { name: "Include Restaurants" })).toHaveCount(1);
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("switch", { name: /^Include / })).toHaveCount(0);
+});
+
+test("Bills left equals what is left across the Fixed rows", async ({ page }) => {
+  const left = await page.locator('section[aria-label="Fixed"] td.left').allInnerTexts();
+  const total = left.reduce((sum, t) => sum + Math.max(0, Number(t.replace(/[^0-9.-]/g, ""))), 0);
+  const tile = page
+    .locator('section[aria-label="Budget pace"] .tile')
+    .filter({ hasText: "Bills left" })
+    .locator(".value");
+  await expect(tile).toHaveText(
+    new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+      maximumFractionDigits: 0,
+    }).format(total),
+  );
 });

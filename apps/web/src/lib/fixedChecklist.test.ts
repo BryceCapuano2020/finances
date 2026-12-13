@@ -35,7 +35,7 @@ describe("fixedChecklist", () => {
     }),
     stream("Gym", { lastDate: "2030-11-15", nextDate: "2030-12-15", categoryId: "gym" }),
     stream("Payroll", { lastDate: "2030-12-02", nextDate: "2030-12-16", categoryId: "pay" }),
-    stream("Old", { lastDate: "2030-09-01", nextDate: "2030-10-01", categoryId: "old" }),
+    stream("Old", { lastDate: "2030-09-01", nextDate: "2030-12-20", categoryId: "old" }),
   ];
   const cats = [
     cat("rent", "expense"),
@@ -43,7 +43,7 @@ describe("fixedChecklist", () => {
     cat("pay", "income"),
     cat("old", "expense"),
   ];
-  const rows = fixedChecklist(streams, cats, "2030-12");
+  const rows = fixedChecklist(streams, cats, "2030-12", "2030-12-10");
 
   it("marks bills paid when they posted this month and due when one is coming", () => {
     expect(rows.map((r) => [r.merchant, r.status, r.date])).toEqual([

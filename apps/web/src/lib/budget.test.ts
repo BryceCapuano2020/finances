@@ -1,6 +1,6 @@
 import type { BudgetLine, Category, Transaction } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { budgetSections, turnedOff } from "./budget.ts";
+import { budgetSections, fixedLeftCents, turnedOff } from "./budget.ts";
 
 const ALL = { off: [], showUnused: true };
 
@@ -129,5 +129,34 @@ describe("turning categories off and hiding unused ones", () => {
 
   it("lists the turned off categories", () => {
     expect(turnedOff(extra, ["food", "gym"]).map((c) => c.id)).toEqual(["food", "gym"]);
+  });
+});
+
+describe("unplanned spending under Fixed", () => {
+  const withSupplies = [...categories, cat("supplies", "fixed")];
+  const spend = [...txs, tx("supplies", "2030-12-08", -4000)];
+  const sections = budgetSections("2030-12", withSupplies, lines, spend, ALL);
+  const keys = (id: string) => sections.find((s) => s.rows.some((r) => r.category.id === id))?.key;
+
+  it("moves a fixed category with spend and no plan to Flex", () => {
+    expect(keys("supplies")).toBe("flexible");
+    expect(keys("rent")).toBe("fixed");
+    const row = sections.flatMap((s) => s.rows).find((r) => r.category.id === "supplies");
+    expect(row?.tone).toBe("bad");
+  });
+
+  it("keeps it in Fixed while the month has no plan at all", () => {
+    const empty = budgetSections("2030-12", withSupplies, [], spend, ALL);
+    expect(empty[0]?.rows.map((r) => r.category.id)).toContain("supplies");
+  });
+});
+
+describe("fixedLeftCents", () => {
+  it("sums what is left in each fixed category and ignores overspend", () => {
+    const fixed = [cat("rent", "fixed"), cat("gym", "fixed"), cat("net", "fixed")];
+    const plan = [line("rent", 200000), line("gym", 10000), line("net", 5000)];
+    const spend = [tx("rent", "2030-12-01", -150000), tx("net", "2030-12-02", -7000)];
+    const sections = budgetSections("2030-12", fixed, plan, spend, ALL);
+    expect(fixedLeftCents(sections)).toBe(60000);
   });
 });

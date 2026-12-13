@@ -4,6 +4,7 @@ import {
   type Category,
   daysBetween,
   type IsoDate,
+  liveStreams,
   monthEnd,
   monthOf,
   type RecurringStream,
@@ -74,7 +75,7 @@ export const upcoming = (
   categories: Category[],
 ): Upcoming[] => {
   const incomeIds = new Set(categories.filter((c) => c.kind === "income").map((c) => c.id));
-  return streams
+  return liveStreams(streams, today)
     .flatMap((stream) =>
       occurrences(stream, today, addDays(today, windowDays)).map((date) => ({
         stream,
