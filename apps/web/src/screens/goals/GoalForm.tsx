@@ -33,8 +33,9 @@ export const GoalForm = ({
   const toggle = (id: string) =>
     setLinked((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
   const targetCents = dollarsToCents(target);
-  const currentCents = dollarsToCents(current);
-  const monthlyCents = dollarsToCents(monthly);
+  const optionalCents = (text: string) => (text.trim() === "" ? 0 : dollarsToCents(text));
+  const currentCents = optionalCents(current);
+  const monthlyCents = optionalCents(monthly);
   const valid =
     name.trim() !== "" && targetCents !== null && currentCents !== null && monthlyCents !== null;
   const draft = (): Goal => ({
