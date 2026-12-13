@@ -43,6 +43,11 @@ test.describe("chart states", () => {
     await expect(hero(page).locator(".spend-today")).toHaveCount(0);
     await expect(hero(page).locator(".spend-dot")).toHaveCount(0);
   });
+  test("the current month has no Flex left tile", async ({ page }) => {
+    await openDemo(page, "/spending");
+    await expect(hero(page).locator(".hero-fig")).toHaveCount(2);
+    await expect(hero(page)).not.toContainText("Flex left");
+  });
   test("past month shows no left or days tiles", async ({ page }) => {
     await openDemo(page, "/spending?p=month:2030-10-01");
     await expect(hero(page).locator(".hero-fig")).toHaveCount(0);

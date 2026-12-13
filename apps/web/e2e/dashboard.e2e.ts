@@ -90,16 +90,16 @@ test.describe("hero", () => {
     await expect(hero(page).locator(".spend-halo")).toHaveCount(1);
   });
 
-  test("keeps three figures in one row on a phone", async ({ page }) => {
+  test("keeps both figures in one row on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await openDemo(page, "/spending");
     const figs = hero(page).locator(".hero-fig");
-    await expect(figs).toHaveCount(3);
+    await expect(figs).toHaveCount(2);
     const tops = await figs.evaluateAll((els) =>
       els.map((e) => Math.round(e.getBoundingClientRect().top)),
     );
     expect(new Set(tops).size).toBe(1);
-    await expect(figs.nth(1)).toContainText("Bills left");
+    await expect(figs.nth(0)).toContainText("Bills left");
     expect(await noOverflow(page)).toBe(true);
   });
 

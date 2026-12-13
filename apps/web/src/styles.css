@@ -3074,9 +3074,6 @@ h1:focus {
   font-weight: 600;
   letter-spacing: -0.02em;
 }
-.hero-fig .value.neg {
-  color: var(--neg);
-}
 .hero-fig .value {
   font-size: 28px;
   font-weight: 700;

@@ -25,10 +25,10 @@ import { Customize } from "./Customize.tsx";
 import { SpendingKey } from "./SpendingKey.tsx";
 import { SpendingSide } from "./SpendingSide.tsx";
 
-const Figure = ({ label, value, over }: { label: string; value: string; over?: boolean }) => (
+const Figure = ({ label, value }: { label: string; value: string }) => (
   <div className="hero-fig">
     <div className="label">{label}</div>
-    <div className={`num value ${over ? "neg" : ""}`}>{value}</div>
+    <div className="num value">{value}</div>
   </div>
 );
 
@@ -167,13 +167,6 @@ export const Hero = () => {
       <div className="hero-stats">
         {monthly && !past ? (
           <>
-            {upcoming ? null : (
-              <Figure
-                label="Flex left"
-                value={formatDollars(figures.flexLeftCents)}
-                over={figures.flexLeftCents < 0}
-              />
-            )}
             <Figure
               label="Bills left"
               value={formatDollars(billsLeftCents(snapshot, month, today))}
