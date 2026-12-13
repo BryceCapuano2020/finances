@@ -160,6 +160,14 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 - Moving a charge between categories never changes total spending.
 - A saved rule applies only to its own rows and never overrides a manual edit.
 
+## iOS start (2026-12-13)
+
+- iOS shares logic by running the bundled TypeScript core in JavaScriptCore. Only the SwiftUI screens are new. See `docs/ios.md`.
+- Scope starts small. The ground goes in first, then screens follow one at a time with the owner until iOS matches web.
+- Native iOS look with the purple accent.
+- Signing uses the owner's free Apple team for now. No TestFlight and no push yet.
+- iOS tests join `scripts/merge-pr.sh`, run when a pull request touches `apps/ios` or the shared packages.
+
 ## Open
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens

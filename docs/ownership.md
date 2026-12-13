@@ -15,6 +15,8 @@ Each workstream owns only its paths. Shared files belong to the lead, so a chang
 | Investments | `packages/core/src/investments/**` | Time-weighted return and benchmark |
 | Plaid | `apps/api/src/sources/plaid/**`, `apps/api/migrations/05xx_*`, `apps/api/test/plaid/**` | Link, token storage, `plaidSource`, the webhook |
 | Web | `apps/web/**` | UI, after the design preview is approved |
+| Bridge | `packages/bridge/**` | The facade over core for iOS, the `shared.js` bundle and golden fixtures |
+| iOS | `apps/ios/**` | FinancesKit and the SwiftUI app, after the design preview is approved |
 
 ## Rules
 
