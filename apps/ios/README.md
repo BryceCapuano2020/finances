@@ -24,10 +24,16 @@ Package tests run on the Mac. Golden tests run when `packages/bridge/golden` and
 cd apps/ios/FinancesKit && swift test
 ```
 
-The same tests run on an iPhone simulator through the app scheme.
+The same tests run on an iPhone simulator.
 
 ```bash
-xcodebuild test -project apps/ios/Finances.xcodeproj -scheme Finances -destination 'platform=iOS Simulator,name=iPhone 17'
+cd apps/ios/FinancesKit && xcodebuild test -scheme FinancesKit -destination 'platform=iOS Simulator,name=iPhone 17'
+```
+
+The app target builds with the same destination.
+
+```bash
+xcodebuild build -project apps/ios/Finances.xcodeproj -scheme Finances -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
 ## Run

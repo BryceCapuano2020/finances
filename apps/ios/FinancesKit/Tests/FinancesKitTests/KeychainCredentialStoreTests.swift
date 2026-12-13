@@ -3,7 +3,16 @@ import Testing
 @testable import FinancesKit
 
 struct KeychainCredentialStoreTests {
-    @Test func savesLoadsAndClears() throws {
+    static let hasKeychain: Bool = {
+        #if os(macOS)
+        true
+        #else
+        false
+        #endif
+    }()
+
+    @Test(.enabled(if: hasKeychain, "a test bundle without a host app has no keychain entitlement on iOS"))
+    func savesLoadsAndClears() throws {
         let store = KeychainCredentialStore(service: "dev.finances.tests.\(UUID().uuidString)")
         defer { try? store.clear() }
         #expect(try store.load() == nil)
