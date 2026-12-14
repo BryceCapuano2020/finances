@@ -14,8 +14,13 @@ export const formatSigned = (value: number): string => core.formatSigned(value, 
 export const exactCents = (value: number): string => core.formatCents(value, { cents: true });
 export const formatNet = (value: number): string => core.formatNet(value, { cents });
 
-export const rowsToShow = (values: number[]): number[] =>
-  cents ? values : core.roundedToDollars(values);
+const negate = (values: number[]) => values.map((v) => 0 - v);
+
+export const rowsToShow = (values: number[]): number[] => {
+  if (cents) return values;
+  const sum = values.reduce((total, v) => total + v, 0);
+  return sum < 0 ? negate(core.roundedToDollars(negate(values))) : core.roundedToDollars(values);
+};
 
 const DOLLAR = 100;
 

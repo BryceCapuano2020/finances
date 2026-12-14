@@ -46,12 +46,15 @@ export const dayShown = (snapshot: Snapshot, rows: Transaction[]): DayShown => {
   const days = new Map<IsoDate, Transaction[]>();
   for (const t of rows) if (amounts.has(t.id)) days.set(t.date, [...(days.get(t.date) ?? []), t]);
   for (const [date, counted] of days) {
-    const values = rowsToShow(counted.map((t) => amounts.get(t.id) ?? 0));
+    const spent = rowsToShow(counted.map((t) => -(amounts.get(t.id) ?? 0)));
     counted.forEach((t, i) => {
-      shown.rows.set(t.id, values[i] ?? 0);
+      shown.rows.set(t.id, -(spent[i] ?? 0));
       if (amounts.get(t.id) !== t.amountCents) shown.partial.add(t.id);
     });
-    shown.totals.set(date, -values.reduce((sum, c) => sum + c, 0));
+    shown.totals.set(
+      date,
+      spent.reduce((sum, c) => sum + c, 0),
+    );
   }
   return shown;
 };

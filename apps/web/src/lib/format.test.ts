@@ -46,6 +46,7 @@ describe("show cents", () => {
   it("rounds rows to whole dollars that add up, and keeps exact cents when shown", () => {
     const rows = [3_340, 3_330, 3_330];
     expect(rowsToShow(rows)).toEqual([3_400, 3_300, 3_300]);
+    expect(rowsToShow([-89_750])).toEqual([-89_800]);
     setShowCents(true);
     expect(rowsToShow(rows)).toEqual(rows);
   });

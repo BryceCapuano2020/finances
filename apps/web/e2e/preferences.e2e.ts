@@ -111,10 +111,15 @@ test("Display sits after Activity in the Settings sub-nav with no count", async 
 test("on a phone the Settings sub-nav scrolls Display into view", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await openDemo(page, "/settings/display");
-  const display = page
-    .getByRole("navigation", { name: "Settings" })
-    .getByRole("link", { name: "Display", exact: true });
-  await expect(display).toBeInViewport({ ratio: 1 });
+  const nav = page.getByRole("navigation", { name: "Settings" });
+  const display = nav.getByRole("link", { name: "Display", exact: true });
+  await expect(display).toBeInViewport();
+  await expect
+    .poll(async () => {
+      const [link, box] = await Promise.all([display.boundingBox(), nav.boundingBox()]);
+      return (link?.x ?? 0) + (link?.width ?? 0) <= (box?.x ?? 0) + (box?.width ?? 0) + 1;
+    })
+    .toBe(true);
   await expect(display).toHaveAttribute("aria-current", "page");
 });
 

@@ -9,14 +9,14 @@ export const RoomHeader = ({ route }: { route: string }) => {
   const pageHref = usePageHref();
   const nav = useRef<HTMLElement>(null);
   useEffect(() => {
-    const current = nav.current?.querySelector<HTMLElement>(`[data-path="${route}"]`);
-    if (nav.current && current)
-      nav.current.scrollLeft = current.offsetLeft + current.offsetWidth - nav.current.clientWidth;
+    nav.current
+      ?.querySelector<HTMLElement>(`[data-path="${route}"]`)
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [route]);
   return (
     <header className="roomhead">
       {pages.length ? (
-        <nav ref={nav} className="segmented" aria-label={room?.label}>
+        <nav ref={nav} className="segmented" aria-label={room?.label} data-scroll-x>
           {pages.map((page) => (
             <a
               key={page.path}

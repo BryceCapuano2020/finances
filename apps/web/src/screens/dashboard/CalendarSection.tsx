@@ -193,7 +193,7 @@ const Calendar = ({ period }: { period: Period }) => {
 
   const block = (date: IsoDate) => {
     const rows = counted.get(date) ?? [];
-    const shown = rowsToShow(rows.map((t) => t.amountCents));
+    const shown = rowsToShow(rows.map((t) => -t.amountCents)).map((c) => -c);
     const split = splitOther(other.get(date) ?? [], kinds);
     const transfers = brandTransactions(split.transfers);
     const rest = brandTransactions(split.rest);
@@ -204,7 +204,11 @@ const Calendar = ({ period }: { period: Period }) => {
       <section key={date} className="day-list" aria-label="Selected day">
         <div className="row-between">
           <h2>{longDay(date)}</h2>
-          <span className="num total">{formatNet(daySpentCents(core, date))}</span>
+          <span className="num total">
+            {formatNet(
+              rows.length > 0 ? -shown.reduce((sum, c) => sum + c, 0) : daySpentCents(core, date),
+            )}
+          </span>
         </div>
         {rows.length > 0 ? <ul>{rows.map((t, i) => txRow(t, shown[i]))}</ul> : null}
         {rest.length + bills.length + transfers.length > 0 ? (

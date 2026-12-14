@@ -88,9 +88,14 @@ describe("dayShown", () => {
     const shown = dayShown(snapshot(rows), rows);
     expect(shown.totals.get(day)).toBe(3100);
     expect(["Cafe A", "Cafe B", "Cafe C"].map((id) => shown.rows.get(id))).toEqual([
-      -1000, -1000, -1100,
+      -1100, -1000, -1000,
     ]);
     expect(shown.rows.has("Payroll")).toBe(false);
+  });
+
+  it("rounds half a dollar of spending up, like the calendar cell", () => {
+    const half = [tx("Cafe", { amountCents: -1250, date: day })];
+    expect(dayShown(snapshot(half), half).totals.get(day)).toBe(1300);
   });
 
   it("matches daySpent within a dollar on every day", () => {
