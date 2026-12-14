@@ -69,8 +69,7 @@ interface Call<Input> {
 const EXPECTED_ARG = {
   kind: "any",
   optional: true,
-  description:
-    "Before values from a dry run, as { entity_id: { field: value } }. A changed row answers stale",
+  description: "{ entity_id: { field: before } } from a dry run",
 } as const;
 
 export const commandTool = <A, Input>(

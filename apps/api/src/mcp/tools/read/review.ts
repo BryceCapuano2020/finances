@@ -26,7 +26,7 @@ const row = s.obj({
 export const getReviewQueue = readTool({
   name: "get_review_queue",
   title: "Review queue",
-  description: `Transactions that wait for review, newest first, with suggested categories and any linked transfer or payback. A refund item is a large credit that needs a decision. The order and count match the Review screen. ${THIRD_PARTY_TEXT}`,
+  description: `Transactions waiting for review, newest first, with suggested categories and linked transfers or paybacks. A refund item is a large credit to decide on. Matches the Review screen. ${THIRD_PARTY_TEXT}`,
   input: s.obj(PAGING),
   output: s.obj({ currency: s.str(), total: s.int(0), ...pageOf(row) }),
   async run(input, ctx) {

@@ -41,7 +41,7 @@ const output = s.obj({
 export const getOverview = readTool({
   name: "get_overview",
   title: "Overview of this month",
-  description: `Start here. Returns this month's spending against the usual, the month-end projection, bills paid, saved, net worth, the review count, open insights and sync health. Figures are the ones the app shows. ${THIRD_PARTY_TEXT}`,
+  description: `Start here. This month's spending against usual, month-end projection, bills paid, saved, net worth, review count, open insights and sync health, as the app shows them. ${THIRD_PARTY_TEXT}`,
   input: s.obj({ response_format: FORMAT }),
   output,
   async run(input, ctx) {

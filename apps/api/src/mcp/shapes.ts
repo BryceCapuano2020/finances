@@ -4,19 +4,19 @@ const WRITE_ARGS = {
   dry_run: {
     kind: "boolean",
     optional: true,
-    description: "Return the rows it would change and write nothing",
+    description: "Preview only, writes nothing",
   },
   idempotency_key: {
     kind: "text",
     maxLength: 200,
     optional: true,
-    description: "Replaying the same key with the same arguments returns the first result",
+    description: "A replay returns the first result",
   },
   preview_handle: {
     kind: "text",
     maxLength: 200,
     optional: true,
-    description: "From a dry run of the same call. Required above 100 rows",
+    description: "From a dry run. Needed above 100 rows",
   },
 } as const satisfies Args;
 

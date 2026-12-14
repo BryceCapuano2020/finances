@@ -27,7 +27,7 @@ const row = s.obj({
 export const getRecurring = readTool({
   name: "get_recurring",
   title: "Recurring charges",
-  description: `Recurring charges and income with cadence, next date, the cost over a year and any change in amount. Negative amounts are money out. Streams that stopped are left out. Dismissed streams appear only with include_dismissed. ${THIRD_PARTY_TEXT}`,
+  description: `Recurring charges and income with cadence, next date, yearly cost and any change in amount. Negative is money out. Stopped streams are left out. Dismissed ones need include_dismissed. ${THIRD_PARTY_TEXT}`,
   input: s.obj({ include_dismissed: s.opt(s.bool()), ...PAGING, response_format: FORMAT }),
   output: s.obj({ currency: s.str(), ...pageOf(row) }),
   async run(input, ctx) {

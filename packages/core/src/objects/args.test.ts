@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Args, argOf, argsSchema, validateArgs } from "./args.ts";
+import { type Args, argOf, argsSchema, outputSchema, validateArgs } from "./args.ts";
 import { transactionObject } from "./transaction.ts";
 
 const ARGS = {
@@ -26,7 +26,6 @@ describe("argsSchema", () => {
         set: {
           type: "object",
           additionalProperties: false,
-          required: [],
           properties: {
             notes: { type: "string", maxLength: 2000 },
             categoryId: { anyOf: [{ type: "string", minLength: 1 }, { type: "null" }] },
@@ -78,5 +77,24 @@ describe("validateArgs ranges and dates", () => {
       error: "limit is at most 200",
     });
     expect(validateArgs(args, { limit: 0 })).toEqual({ ok: false, error: "limit is at least 1" });
+  });
+});
+
+describe("outputSchema", () => {
+  it("drops input-only limits and keeps fields that share their names", () => {
+    const schema = outputSchema({
+      name: { kind: "text", maxLength: 10 },
+      maxLength: { kind: "object", fields: { id: { kind: "id" } } },
+      list: { kind: "list", of: { kind: "id" }, optional: true },
+    });
+    expect(schema).toEqual({
+      type: "object",
+      required: ["name", "maxLength"],
+      properties: {
+        name: { type: "string" },
+        maxLength: { type: "object", required: ["id"], properties: { id: { type: "string" } } },
+        list: { type: "array", items: { type: "string" } },
+      },
+    });
   });
 });

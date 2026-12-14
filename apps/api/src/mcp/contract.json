@@ -15,22 +15,20 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": [],
         "properties": {
           "response_format": {
             "type": "string",
             "enum": ["concise", "detailed"],
-            "description": "concise (default) returns the usual fields. detailed adds the raw fields."
+            "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "currency",
           "month",
-          "spent_cents",
+          "flexible_spent_cents",
           "usual_cents",
           "drift_cents",
           "projected_month_end_cents",
@@ -48,8 +46,9 @@
           "month": {
             "type": "string"
           },
-          "spent_cents": {
-            "type": "integer"
+          "flexible_spent_cents": {
+            "type": "integer",
+            "description": "Spending this month in flexible categories. Leaves out fixed bills and uncategorized spending, so it can be below get_spending total_cents."
           },
           "usual_cents": {
             "type": "integer"
@@ -77,14 +76,12 @@
             "type": "integer"
           },
           "review_count": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "insights": {
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["key", "title"],
               "properties": {
                 "key": {
@@ -111,7 +108,6 @@
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["source", "ok", "last_ok_at", "age_hours"],
               "properties": {
                 "source": {
@@ -133,8 +129,7 @@
                 "age_hours": {
                   "anyOf": [
                     {
-                      "type": "integer",
-                      "minimum": 0
+                      "type": "integer"
                     },
                     {
                       "type": "null"
@@ -160,7 +155,6 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": [],
         "properties": {
           "include_hidden": {
             "type": "boolean"
@@ -168,23 +162,20 @@
           "limit": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 200,
-            "description": "Rows per page, at most 200."
+            "maximum": 200
           },
           "cursor": {
-            "type": "string",
-            "description": "next_cursor from the previous page."
+            "type": "string"
           },
           "response_format": {
             "type": "string",
             "enum": ["concise", "detailed"],
-            "description": "concise (default) returns the usual fields. detailed adds the raw fields."
+            "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": ["currency", "rows", "next_cursor"],
         "properties": {
           "currency": {
@@ -194,7 +185,6 @@
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": [
                 "id",
                 "name",
@@ -303,7 +293,6 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": [],
         "properties": {
           "sections": {
             "type": "array",
@@ -315,13 +304,12 @@
           "response_format": {
             "type": "string",
             "enum": ["concise", "detailed"],
-            "description": "concise (default) returns the usual fields. detailed adds the raw fields."
+            "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": ["currency"],
         "properties": {
           "currency": {
@@ -331,20 +319,16 @@
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["id", "name", "group", "kind", "disabled"],
               "properties": {
                 "id": {
-                  "type": "string",
-                  "minLength": 1
+                  "type": "string"
                 },
                 "name": {
-                  "type": "string",
-                  "maxLength": 100
+                  "type": "string"
                 },
                 "group": {
-                  "type": "string",
-                  "maxLength": 100
+                  "type": "string"
                 },
                 "kind": {
                   "type": "string",
@@ -376,7 +360,6 @@
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["id", "name"],
               "properties": {
                 "id": {
@@ -392,18 +375,20 @@
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["id", "position", "criteria", "actions"],
               "properties": {
                 "id": {
                   "type": "string"
                 },
                 "position": {
-                  "type": "integer",
-                  "minimum": 0
+                  "type": "integer"
                 },
-                "criteria": {},
-                "actions": {}
+                "criteria": {
+                  "description": "The save_rule criteria shape"
+                },
+                "actions": {
+                  "description": "The save_rule actions shape"
+                }
               }
             }
           },
@@ -411,7 +396,6 @@
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": [
                 "id",
                 "name",
@@ -423,24 +407,19 @@
               ],
               "properties": {
                 "id": {
-                  "type": "string",
-                  "minLength": 1
+                  "type": "string"
                 },
                 "name": {
-                  "type": "string",
-                  "maxLength": 100
+                  "type": "string"
                 },
                 "target_cents": {
-                  "type": "integer",
-                  "minimum": 0
+                  "type": "integer"
                 },
                 "current_cents": {
-                  "type": "integer",
-                  "minimum": 0
+                  "type": "integer"
                 },
                 "monthly_planned_cents": {
-                  "type": "integer",
-                  "minimum": 0
+                  "type": "integer"
                 },
                 "account_ids": {
                   "type": "array",
@@ -466,7 +445,6 @@
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["id", "name", "query"],
               "properties": {
                 "id": {
@@ -483,7 +461,6 @@
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["key", "value", "label", "description", "type", "default"],
               "properties": {
                 "key": {
@@ -532,7 +509,6 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": [],
         "properties": {
           "text": {
             "type": "string",
@@ -565,7 +541,6 @@
           "amount": {
             "type": "object",
             "additionalProperties": false,
-            "required": [],
             "properties": {
               "min_cents": {
                 "type": "integer"
@@ -606,23 +581,20 @@
           "limit": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 200,
-            "description": "Rows per page, at most 200."
+            "maximum": 200
           },
           "cursor": {
-            "type": "string",
-            "description": "next_cursor from the previous page."
+            "type": "string"
           },
           "response_format": {
             "type": "string",
             "enum": ["concise", "detailed"],
-            "description": "concise (default) returns the usual fields. detailed adds the raw fields."
+            "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": ["currency", "rows", "next_cursor"],
         "properties": {
           "currency": {
@@ -632,7 +604,6 @@
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": [
                 "id",
                 "date",
@@ -647,20 +618,17 @@
               ],
               "properties": {
                 "id": {
-                  "type": "string",
-                  "minLength": 1
+                  "type": "string"
                 },
                 "date": {
                   "type": "string",
                   "format": "date"
                 },
                 "account_id": {
-                  "type": "string",
-                  "minLength": 1
+                  "type": "string"
                 },
                 "merchant": {
-                  "type": "string",
-                  "minLength": 1
+                  "type": "string"
                 },
                 "amount_cents": {
                   "type": "integer"
@@ -702,8 +670,6 @@
                 },
                 "links": {
                   "type": "object",
-                  "additionalProperties": false,
-                  "required": [],
                   "properties": {
                     "transfer_with": {
                       "type": "string"
@@ -766,7 +732,6 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": [],
         "properties": {
           "month": {
             "type": "string",
@@ -785,23 +750,20 @@
           "limit": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 200,
-            "description": "Rows per page, at most 200."
+            "maximum": 200
           },
           "cursor": {
-            "type": "string",
-            "description": "next_cursor from the previous page."
+            "type": "string"
           },
           "response_format": {
             "type": "string",
             "enum": ["concise", "detailed"],
-            "description": "concise (default) returns the usual fields. detailed adds the raw fields."
+            "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "currency",
           "from",
@@ -831,7 +793,6 @@
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["category_id", "name", "spent_cents", "usual_cents", "drift_cents"],
               "properties": {
                 "category_id": {
@@ -920,7 +881,6 @@
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": ["currency", "months"],
         "properties": {
           "currency": {
@@ -930,7 +890,6 @@
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": [
                 "month",
                 "income_cents",
@@ -981,15 +940,16 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["from", "to"],
         "properties": {
           "from": {
             "type": "string",
-            "format": "date"
+            "format": "date",
+            "description": "Defaults to one year before to."
           },
           "to": {
             "type": "string",
-            "format": "date"
+            "format": "date",
+            "description": "Defaults to today."
           },
           "interval": {
             "type": "string",
@@ -998,23 +958,20 @@
           "limit": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 200,
-            "description": "Rows per page, at most 200."
+            "maximum": 200
           },
           "cursor": {
-            "type": "string",
-            "description": "next_cursor from the previous page."
+            "type": "string"
           },
           "response_format": {
             "type": "string",
             "enum": ["concise", "detailed"],
-            "description": "concise (default) returns the usual fields. detailed adds the raw fields."
+            "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": ["currency", "series", "next_cursor", "groups"],
         "properties": {
           "currency": {
@@ -1024,7 +981,6 @@
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["date", "net_worth_cents"],
               "properties": {
                 "date": {
@@ -1051,7 +1007,6 @@
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["group", "total_cents"],
               "properties": {
                 "group": {
@@ -1065,7 +1020,6 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "additionalProperties": false,
                     "required": ["id", "name", "balance_cents"],
                     "properties": {
                       "id": {
@@ -1099,7 +1053,6 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": [],
         "properties": {
           "include_dismissed": {
             "type": "boolean"
@@ -1107,23 +1060,20 @@
           "limit": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 200,
-            "description": "Rows per page, at most 200."
+            "maximum": 200
           },
           "cursor": {
-            "type": "string",
-            "description": "next_cursor from the previous page."
+            "type": "string"
           },
           "response_format": {
             "type": "string",
             "enum": ["concise", "detailed"],
-            "description": "concise (default) returns the usual fields. detailed adds the raw fields."
+            "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": ["currency", "rows", "next_cursor"],
         "properties": {
           "currency": {
@@ -1133,7 +1083,6 @@
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": [
                 "stream_key",
                 "merchant",
@@ -1237,15 +1186,16 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["from", "to"],
         "properties": {
           "from": {
             "type": "string",
-            "format": "date"
+            "format": "date",
+            "description": "Defaults to one year before to."
           },
           "to": {
             "type": "string",
-            "format": "date"
+            "format": "date",
+            "description": "Defaults to today."
           },
           "cursor": {
             "type": "string"
@@ -1259,7 +1209,6 @@
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "currency",
           "portfolio_value_cents",
@@ -1301,7 +1250,6 @@
             "anyOf": [
               {
                 "type": "object",
-                "additionalProperties": false,
                 "required": ["symbol", "twr_pct"],
                 "properties": {
                   "symbol": {
@@ -1324,7 +1272,6 @@
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["account_id", "symbol", "quantity", "value_cents", "cost_basis_cents"],
               "properties": {
                 "account_id": {
@@ -1378,7 +1325,6 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": [],
         "properties": {
           "month": {
             "type": "string",
@@ -1387,13 +1333,12 @@
           "response_format": {
             "type": "string",
             "enum": ["concise", "detailed"],
-            "description": "concise (default) returns the usual fields. detailed adds the raw fields."
+            "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": ["currency", "month", "lines", "savings", "sinking_funds", "goals"],
         "properties": {
           "currency": {
@@ -1407,7 +1352,6 @@
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": [
                 "category_id",
                 "name",
@@ -1464,7 +1408,6 @@
           },
           "savings": {
             "type": "object",
-            "additionalProperties": false,
             "required": ["target_cents", "saved_cents", "income_cents", "rate"],
             "properties": {
               "target_cents": {
@@ -1492,7 +1435,6 @@
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": [
                 "category_id",
                 "target_cents",
@@ -1524,7 +1466,6 @@
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": [
                 "id",
                 "name",
@@ -1595,37 +1536,31 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": [],
         "properties": {
           "limit": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 200,
-            "description": "Rows per page, at most 200."
+            "maximum": 200
           },
           "cursor": {
-            "type": "string",
-            "description": "next_cursor from the previous page."
+            "type": "string"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": ["currency", "total", "rows", "next_cursor"],
         "properties": {
           "currency": {
             "type": "string"
           },
           "total": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "rows": {
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": [
                 "transaction_id",
                 "reason",
@@ -1660,7 +1595,6 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "additionalProperties": false,
                     "required": ["category_id", "name"],
                     "properties": {
                       "category_id": {
@@ -1674,7 +1608,6 @@
                 },
                 "transfer_match": {
                   "type": "object",
-                  "additionalProperties": false,
                   "required": ["other_id", "confirmed"],
                   "properties": {
                     "other_id": {
@@ -1687,7 +1620,6 @@
                 },
                 "payback_match": {
                   "type": "object",
-                  "additionalProperties": false,
                   "required": ["other_id", "confirmed"],
                   "properties": {
                     "other_id": {
@@ -1727,7 +1659,6 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": [],
         "properties": {
           "from": {
             "type": "string",
@@ -1750,30 +1681,26 @@
           "limit": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 200,
-            "description": "Rows per page, at most 200."
+            "maximum": 200
           },
           "cursor": {
-            "type": "string",
-            "description": "next_cursor from the previous page."
+            "type": "string"
           },
           "response_format": {
             "type": "string",
             "enum": ["concise", "detailed"],
-            "description": "concise (default) returns the usual fields. detailed adds the raw fields."
+            "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": ["rows", "next_cursor"],
         "properties": {
           "rows": {
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["change_id", "at", "actor", "summary", "rows_count"],
               "properties": {
                 "change_id": {
@@ -1785,7 +1712,6 @@
                 },
                 "actor": {
                   "type": "object",
-                  "additionalProperties": false,
                   "required": ["kind"],
                   "properties": {
                     "kind": {
@@ -1801,8 +1727,7 @@
                   "type": "string"
                 },
                 "rows_count": {
-                  "type": "integer",
-                  "minimum": 0
+                  "type": "integer"
                 },
                 "tool": {
                   "type": "string"
@@ -1823,7 +1748,6 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "additionalProperties": false,
                     "required": ["entity", "entity_id", "field", "before", "after"],
                     "properties": {
                       "entity": {
@@ -1884,7 +1808,6 @@
           "query": {
             "type": "object",
             "additionalProperties": false,
-            "required": [],
             "properties": {
               "text": {
                 "type": "string",
@@ -1911,7 +1834,6 @@
               "amount": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [],
                 "properties": {
                   "min_cents": {
                     "type": "integer"
@@ -1941,7 +1863,6 @@
           "set": {
             "type": "object",
             "additionalProperties": false,
-            "required": [],
             "properties": {
               "category": {
                 "anyOf": [
@@ -1979,27 +1900,26 @@
             }
           },
           "expected": {
-            "description": "Before values from a dry run, as { entity_id: { field: value } }. A changed row answers stale"
+            "description": "{ entity_id: { field: before } } from a dry run"
           },
           "dry_run": {
             "type": "boolean",
-            "description": "Return the rows it would change and write nothing"
+            "description": "Preview only, writes nothing"
           },
           "idempotency_key": {
             "type": "string",
             "maxLength": 200,
-            "description": "Replaying the same key with the same arguments returns the first result"
+            "description": "A replay returns the first result"
           },
           "preview_handle": {
             "type": "string",
             "maxLength": 200,
-            "description": "From a dry run of the same call. Required above 100 rows"
+            "description": "From a dry run. Needed above 100 rows"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "change_id",
           "dry_run",
@@ -2013,8 +1933,7 @@
           "change_id": {
             "anyOf": [
               {
-                "type": "string",
-                "minLength": 1
+                "type": "string"
               },
               {
                 "type": "null"
@@ -2025,14 +1944,12 @@
             "type": "boolean"
           },
           "rows_changed": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "rows": {
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["entity", "entity_id", "field", "before", "after"],
               "properties": {
                 "entity": {
@@ -2053,8 +1970,7 @@
             }
           },
           "more_rows": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "summary": {
             "type": "string"
@@ -2067,8 +1983,7 @@
             "format": "date-time"
           },
           "daily_rows_left": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           }
         }
       }
@@ -2113,27 +2028,26 @@
             "minLength": 1
           },
           "expected": {
-            "description": "Before values from a dry run, as { entity_id: { field: value } }. A changed row answers stale"
+            "description": "{ entity_id: { field: before } } from a dry run"
           },
           "dry_run": {
             "type": "boolean",
-            "description": "Return the rows it would change and write nothing"
+            "description": "Preview only, writes nothing"
           },
           "idempotency_key": {
             "type": "string",
             "maxLength": 200,
-            "description": "Replaying the same key with the same arguments returns the first result"
+            "description": "A replay returns the first result"
           },
           "preview_handle": {
             "type": "string",
             "maxLength": 200,
-            "description": "From a dry run of the same call. Required above 100 rows"
+            "description": "From a dry run. Needed above 100 rows"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "change_id",
           "dry_run",
@@ -2147,8 +2061,7 @@
           "change_id": {
             "anyOf": [
               {
-                "type": "string",
-                "minLength": 1
+                "type": "string"
               },
               {
                 "type": "null"
@@ -2159,14 +2072,12 @@
             "type": "boolean"
           },
           "rows_changed": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "rows": {
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["entity", "entity_id", "field", "before", "after"],
               "properties": {
                 "entity": {
@@ -2187,8 +2098,7 @@
             }
           },
           "more_rows": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "summary": {
             "type": "string"
@@ -2201,8 +2111,7 @@
             "format": "date-time"
           },
           "daily_rows_left": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           }
         }
       }
@@ -2227,10 +2136,88 @@
             "minLength": 1
           },
           "criteria": {
-            "type": "object"
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "merchant": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["op", "value"],
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "enum": ["eq", "contains"]
+                  },
+                  "value": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                }
+              },
+              "statement_contains": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "amount": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["op", "cents"],
+                "properties": {
+                  "op": {
+                    "type": "string",
+                    "enum": ["eq", "gt", "lt", "between"]
+                  },
+                  "cents": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "to_cents": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "description": "Spending amount in cents. between also takes to_cents"
+              },
+              "account_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "At least one. A transaction must match all given"
           },
           "actions": {
-            "type": "object"
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "set_category_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "set_merchant": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "add_tags": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "link_goal_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "payback_category_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "hide": {
+                "type": "boolean"
+              }
+            },
+            "description": "At least one"
           },
           "position": {
             "type": "integer",
@@ -2240,27 +2227,26 @@
             "type": "boolean"
           },
           "expected": {
-            "description": "Before values from a dry run, as { entity_id: { field: value } }. A changed row answers stale"
+            "description": "{ entity_id: { field: before } } from a dry run"
           },
           "dry_run": {
             "type": "boolean",
-            "description": "Return the rows it would change and write nothing"
+            "description": "Preview only, writes nothing"
           },
           "idempotency_key": {
             "type": "string",
             "maxLength": 200,
-            "description": "Replaying the same key with the same arguments returns the first result"
+            "description": "A replay returns the first result"
           },
           "preview_handle": {
             "type": "string",
             "maxLength": 200,
-            "description": "From a dry run of the same call. Required above 100 rows"
+            "description": "From a dry run. Needed above 100 rows"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "change_id",
           "dry_run",
@@ -2274,8 +2260,7 @@
           "change_id": {
             "anyOf": [
               {
-                "type": "string",
-                "minLength": 1
+                "type": "string"
               },
               {
                 "type": "null"
@@ -2286,14 +2271,12 @@
             "type": "boolean"
           },
           "rows_changed": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "rows": {
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["entity", "entity_id", "field", "before", "after"],
               "properties": {
                 "entity": {
@@ -2314,8 +2297,7 @@
             }
           },
           "more_rows": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "summary": {
             "type": "string"
@@ -2328,8 +2310,7 @@
             "format": "date-time"
           },
           "daily_rows_left": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           }
         }
       }
@@ -2410,27 +2391,26 @@
             "type": "boolean"
           },
           "expected": {
-            "description": "Before values from a dry run, as { entity_id: { field: value } }. A changed row answers stale"
+            "description": "{ entity_id: { field: before } } from a dry run"
           },
           "dry_run": {
             "type": "boolean",
-            "description": "Return the rows it would change and write nothing"
+            "description": "Preview only, writes nothing"
           },
           "idempotency_key": {
             "type": "string",
             "maxLength": 200,
-            "description": "Replaying the same key with the same arguments returns the first result"
+            "description": "A replay returns the first result"
           },
           "preview_handle": {
             "type": "string",
             "maxLength": 200,
-            "description": "From a dry run of the same call. Required above 100 rows"
+            "description": "From a dry run. Needed above 100 rows"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "change_id",
           "dry_run",
@@ -2444,8 +2424,7 @@
           "change_id": {
             "anyOf": [
               {
-                "type": "string",
-                "minLength": 1
+                "type": "string"
               },
               {
                 "type": "null"
@@ -2456,14 +2435,12 @@
             "type": "boolean"
           },
           "rows_changed": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "rows": {
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["entity", "entity_id", "field", "before", "after"],
               "properties": {
                 "entity": {
@@ -2484,8 +2461,7 @@
             }
           },
           "more_rows": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "summary": {
             "type": "string"
@@ -2498,8 +2474,7 @@
             "format": "date-time"
           },
           "daily_rows_left": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           }
         }
       }
@@ -2517,7 +2492,6 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": [],
         "properties": {
           "id": {
             "type": "string",
@@ -2539,27 +2513,26 @@
             "type": "boolean"
           },
           "expected": {
-            "description": "Before values from a dry run, as { entity_id: { field: value } }. A changed row answers stale"
+            "description": "{ entity_id: { field: before } } from a dry run"
           },
           "dry_run": {
             "type": "boolean",
-            "description": "Return the rows it would change and write nothing"
+            "description": "Preview only, writes nothing"
           },
           "idempotency_key": {
             "type": "string",
             "maxLength": 200,
-            "description": "Replaying the same key with the same arguments returns the first result"
+            "description": "A replay returns the first result"
           },
           "preview_handle": {
             "type": "string",
             "maxLength": 200,
-            "description": "From a dry run of the same call. Required above 100 rows"
+            "description": "From a dry run. Needed above 100 rows"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "change_id",
           "dry_run",
@@ -2573,8 +2546,7 @@
           "change_id": {
             "anyOf": [
               {
-                "type": "string",
-                "minLength": 1
+                "type": "string"
               },
               {
                 "type": "null"
@@ -2585,14 +2557,12 @@
             "type": "boolean"
           },
           "rows_changed": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "rows": {
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["entity", "entity_id", "field", "before", "after"],
               "properties": {
                 "entity": {
@@ -2613,8 +2583,7 @@
             }
           },
           "more_rows": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "summary": {
             "type": "string"
@@ -2627,8 +2596,7 @@
             "format": "date-time"
           },
           "daily_rows_left": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           }
         }
       }
@@ -2657,27 +2625,26 @@
             "maxLength": 100
           },
           "expected": {
-            "description": "Before values from a dry run, as { entity_id: { field: value } }. A changed row answers stale"
+            "description": "{ entity_id: { field: before } } from a dry run"
           },
           "dry_run": {
             "type": "boolean",
-            "description": "Return the rows it would change and write nothing"
+            "description": "Preview only, writes nothing"
           },
           "idempotency_key": {
             "type": "string",
             "maxLength": 200,
-            "description": "Replaying the same key with the same arguments returns the first result"
+            "description": "A replay returns the first result"
           },
           "preview_handle": {
             "type": "string",
             "maxLength": 200,
-            "description": "From a dry run of the same call. Required above 100 rows"
+            "description": "From a dry run. Needed above 100 rows"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "change_id",
           "dry_run",
@@ -2691,8 +2658,7 @@
           "change_id": {
             "anyOf": [
               {
-                "type": "string",
-                "minLength": 1
+                "type": "string"
               },
               {
                 "type": "null"
@@ -2703,14 +2669,12 @@
             "type": "boolean"
           },
           "rows_changed": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "rows": {
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["entity", "entity_id", "field", "before", "after"],
               "properties": {
                 "entity": {
@@ -2731,8 +2695,7 @@
             }
           },
           "more_rows": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "summary": {
             "type": "string"
@@ -2745,8 +2708,7 @@
             "format": "date-time"
           },
           "daily_rows_left": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           }
         }
       }
@@ -2764,7 +2726,6 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": [],
         "properties": {
           "id": {
             "type": "string",
@@ -2800,27 +2761,26 @@
             }
           },
           "expected": {
-            "description": "Before values from a dry run, as { entity_id: { field: value } }. A changed row answers stale"
+            "description": "{ entity_id: { field: before } } from a dry run"
           },
           "dry_run": {
             "type": "boolean",
-            "description": "Return the rows it would change and write nothing"
+            "description": "Preview only, writes nothing"
           },
           "idempotency_key": {
             "type": "string",
             "maxLength": 200,
-            "description": "Replaying the same key with the same arguments returns the first result"
+            "description": "A replay returns the first result"
           },
           "preview_handle": {
             "type": "string",
             "maxLength": 200,
-            "description": "From a dry run of the same call. Required above 100 rows"
+            "description": "From a dry run. Needed above 100 rows"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "change_id",
           "dry_run",
@@ -2834,8 +2794,7 @@
           "change_id": {
             "anyOf": [
               {
-                "type": "string",
-                "minLength": 1
+                "type": "string"
               },
               {
                 "type": "null"
@@ -2846,14 +2805,12 @@
             "type": "boolean"
           },
           "rows_changed": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "rows": {
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["entity", "entity_id", "field", "before", "after"],
               "properties": {
                 "entity": {
@@ -2874,8 +2831,7 @@
             }
           },
           "more_rows": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "summary": {
             "type": "string"
@@ -2888,8 +2844,7 @@
             "format": "date-time"
           },
           "daily_rows_left": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           }
         }
       }
@@ -2928,27 +2883,26 @@
             "type": "boolean"
           },
           "expected": {
-            "description": "Before values from a dry run, as { entity_id: { field: value } }. A changed row answers stale"
+            "description": "{ entity_id: { field: before } } from a dry run"
           },
           "dry_run": {
             "type": "boolean",
-            "description": "Return the rows it would change and write nothing"
+            "description": "Preview only, writes nothing"
           },
           "idempotency_key": {
             "type": "string",
             "maxLength": 200,
-            "description": "Replaying the same key with the same arguments returns the first result"
+            "description": "A replay returns the first result"
           },
           "preview_handle": {
             "type": "string",
             "maxLength": 200,
-            "description": "From a dry run of the same call. Required above 100 rows"
+            "description": "From a dry run. Needed above 100 rows"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "change_id",
           "dry_run",
@@ -2962,8 +2916,7 @@
           "change_id": {
             "anyOf": [
               {
-                "type": "string",
-                "minLength": 1
+                "type": "string"
               },
               {
                 "type": "null"
@@ -2974,14 +2927,12 @@
             "type": "boolean"
           },
           "rows_changed": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "rows": {
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["entity", "entity_id", "field", "before", "after"],
               "properties": {
                 "entity": {
@@ -3002,8 +2953,7 @@
             }
           },
           "more_rows": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "summary": {
             "type": "string"
@@ -3016,8 +2966,7 @@
             "format": "date-time"
           },
           "daily_rows_left": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           }
         }
       }
@@ -3035,7 +2984,6 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": [],
         "properties": {
           "recurring": {
             "type": "object",
@@ -3064,27 +3012,26 @@
             }
           },
           "expected": {
-            "description": "Before values from a dry run, as { entity_id: { field: value } }. A changed row answers stale"
+            "description": "{ entity_id: { field: before } } from a dry run"
           },
           "dry_run": {
             "type": "boolean",
-            "description": "Return the rows it would change and write nothing"
+            "description": "Preview only, writes nothing"
           },
           "idempotency_key": {
             "type": "string",
             "maxLength": 200,
-            "description": "Replaying the same key with the same arguments returns the first result"
+            "description": "A replay returns the first result"
           },
           "preview_handle": {
             "type": "string",
             "maxLength": 200,
-            "description": "From a dry run of the same call. Required above 100 rows"
+            "description": "From a dry run. Needed above 100 rows"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "change_id",
           "dry_run",
@@ -3098,8 +3045,7 @@
           "change_id": {
             "anyOf": [
               {
-                "type": "string",
-                "minLength": 1
+                "type": "string"
               },
               {
                 "type": "null"
@@ -3110,14 +3056,12 @@
             "type": "boolean"
           },
           "rows_changed": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "rows": {
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["entity", "entity_id", "field", "before", "after"],
               "properties": {
                 "entity": {
@@ -3138,8 +3082,7 @@
             }
           },
           "more_rows": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "summary": {
             "type": "string"
@@ -3152,8 +3095,7 @@
             "format": "date-time"
           },
           "daily_rows_left": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           }
         }
       }
@@ -3217,27 +3159,26 @@
             "maxItems": 1000
           },
           "expected": {
-            "description": "Before values from a dry run, as { entity_id: { field: value } }. A changed row answers stale"
+            "description": "{ entity_id: { field: before } } from a dry run"
           },
           "dry_run": {
             "type": "boolean",
-            "description": "Return the rows it would change and write nothing"
+            "description": "Preview only, writes nothing"
           },
           "idempotency_key": {
             "type": "string",
             "maxLength": 200,
-            "description": "Replaying the same key with the same arguments returns the first result"
+            "description": "A replay returns the first result"
           },
           "preview_handle": {
             "type": "string",
             "maxLength": 200,
-            "description": "From a dry run of the same call. Required above 100 rows"
+            "description": "From a dry run. Needed above 100 rows"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "change_id",
           "dry_run",
@@ -3251,8 +3192,7 @@
           "change_id": {
             "anyOf": [
               {
-                "type": "string",
-                "minLength": 1
+                "type": "string"
               },
               {
                 "type": "null"
@@ -3263,14 +3203,12 @@
             "type": "boolean"
           },
           "rows_changed": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "rows": {
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["entity", "entity_id", "field", "before", "after"],
               "properties": {
                 "entity": {
@@ -3291,8 +3229,7 @@
             }
           },
           "more_rows": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "summary": {
             "type": "string"
@@ -3305,8 +3242,7 @@
             "format": "date-time"
           },
           "daily_rows_left": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           }
         }
       }
@@ -3335,27 +3271,26 @@
             "minLength": 1
           },
           "expected": {
-            "description": "Before values from a dry run, as { entity_id: { field: value } }. A changed row answers stale"
+            "description": "{ entity_id: { field: before } } from a dry run"
           },
           "dry_run": {
             "type": "boolean",
-            "description": "Return the rows it would change and write nothing"
+            "description": "Preview only, writes nothing"
           },
           "idempotency_key": {
             "type": "string",
             "maxLength": 200,
-            "description": "Replaying the same key with the same arguments returns the first result"
+            "description": "A replay returns the first result"
           },
           "preview_handle": {
             "type": "string",
             "maxLength": 200,
-            "description": "From a dry run of the same call. Required above 100 rows"
+            "description": "From a dry run. Needed above 100 rows"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "change_id",
           "dry_run",
@@ -3369,8 +3304,7 @@
           "change_id": {
             "anyOf": [
               {
-                "type": "string",
-                "minLength": 1
+                "type": "string"
               },
               {
                 "type": "null"
@@ -3381,14 +3315,12 @@
             "type": "boolean"
           },
           "rows_changed": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "rows": {
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["entity", "entity_id", "field", "before", "after"],
               "properties": {
                 "entity": {
@@ -3409,8 +3341,7 @@
             }
           },
           "more_rows": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "summary": {
             "type": "string"
@@ -3423,8 +3354,7 @@
             "format": "date-time"
           },
           "daily_rows_left": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           }
         }
       }
@@ -3450,23 +3380,22 @@
           },
           "dry_run": {
             "type": "boolean",
-            "description": "Return the rows it would change and write nothing"
+            "description": "Preview only, writes nothing"
           },
           "idempotency_key": {
             "type": "string",
             "maxLength": 200,
-            "description": "Replaying the same key with the same arguments returns the first result"
+            "description": "A replay returns the first result"
           },
           "preview_handle": {
             "type": "string",
             "maxLength": 200,
-            "description": "From a dry run of the same call. Required above 100 rows"
+            "description": "From a dry run. Needed above 100 rows"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "change_id",
           "dry_run",
@@ -3480,8 +3409,7 @@
           "change_id": {
             "anyOf": [
               {
-                "type": "string",
-                "minLength": 1
+                "type": "string"
               },
               {
                 "type": "null"
@@ -3492,14 +3420,12 @@
             "type": "boolean"
           },
           "rows_changed": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "rows": {
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["entity", "entity_id", "field", "before", "after"],
               "properties": {
                 "entity": {
@@ -3520,8 +3446,7 @@
             }
           },
           "more_rows": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "summary": {
             "type": "string"
@@ -3534,8 +3459,7 @@
             "format": "date-time"
           },
           "daily_rows_left": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           }
         }
       }
@@ -3558,7 +3482,6 @@
           "values": {
             "type": "object",
             "additionalProperties": false,
-            "required": [],
             "properties": {
               "showCents": {
                 "type": "boolean"
@@ -3578,27 +3501,26 @@
             }
           },
           "expected": {
-            "description": "Before values from a dry run, as { entity_id: { field: value } }. A changed row answers stale"
+            "description": "{ entity_id: { field: before } } from a dry run"
           },
           "dry_run": {
             "type": "boolean",
-            "description": "Return the rows it would change and write nothing"
+            "description": "Preview only, writes nothing"
           },
           "idempotency_key": {
             "type": "string",
             "maxLength": 200,
-            "description": "Replaying the same key with the same arguments returns the first result"
+            "description": "A replay returns the first result"
           },
           "preview_handle": {
             "type": "string",
             "maxLength": 200,
-            "description": "From a dry run of the same call. Required above 100 rows"
+            "description": "From a dry run. Needed above 100 rows"
           }
         }
       },
       "output": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "change_id",
           "dry_run",
@@ -3612,8 +3534,7 @@
           "change_id": {
             "anyOf": [
               {
-                "type": "string",
-                "minLength": 1
+                "type": "string"
               },
               {
                 "type": "null"
@@ -3624,14 +3545,12 @@
             "type": "boolean"
           },
           "rows_changed": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "rows": {
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": false,
               "required": ["entity", "entity_id", "field", "before", "after"],
               "properties": {
                 "entity": {
@@ -3652,8 +3571,7 @@
             }
           },
           "more_rows": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           },
           "summary": {
             "type": "string"
@@ -3666,8 +3584,7 @@
             "format": "date-time"
           },
           "daily_rows_left": {
-            "type": "integer",
-            "minimum": 0
+            "type": "integer"
           }
         }
       }

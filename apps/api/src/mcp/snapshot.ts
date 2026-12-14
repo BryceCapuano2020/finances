@@ -1,4 +1,4 @@
-import { argsSchema } from "@finances/core";
+import { argsSchema, outputSchema } from "@finances/core";
 import { isWrite, type ToolDef } from "./contract.ts";
 import { ordered } from "./registry.ts";
 import { WRITE_RESULT, writeInput } from "./shapes.ts";
@@ -27,7 +27,7 @@ export const snapshotTools = (tools: readonly ToolDef[]): ToolSnapshot[] =>
     scope: t.scope,
     annotations: t.annotations,
     input: argsSchema(isWrite(t) ? writeInput(t.input) : t.input) as Schema,
-    output: argsSchema(isWrite(t) ? WRITE_RESULT : t.output) as Schema,
+    output: outputSchema(isWrite(t) ? WRITE_RESULT : t.output) as Schema,
   }));
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

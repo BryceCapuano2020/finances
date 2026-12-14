@@ -1,10 +1,13 @@
-import { type Args, argsSchema, validateArgs } from "@finances/core";
+import { type Args, argsSchema, outputSchema, validateArgs } from "@finances/core";
 import type { StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 
 type Input = Record<string, unknown>;
 
-export const standardSchema = (args: Args): StandardSchemaWithJSON<Input, Input> => {
-  const json = argsSchema(args);
+export const standardSchema = (
+  args: Args,
+  as: "input" | "output" = "input",
+): StandardSchemaWithJSON<Input, Input> => {
+  const json = as === "input" ? argsSchema(args) : outputSchema(args);
   return {
     "~standard": {
       version: 1,

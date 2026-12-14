@@ -40,7 +40,7 @@ export const mcpServer = (
         title: tool.title,
         description: tool.description,
         inputSchema: standardSchema(write ? writeInput(tool.input) : tool.input),
-        outputSchema: standardSchema(write ? WRITE_RESULT : tool.output),
+        outputSchema: standardSchema(write ? WRITE_RESULT : tool.output, "output"),
         annotations: tool.annotations,
       },
       async (args) => {

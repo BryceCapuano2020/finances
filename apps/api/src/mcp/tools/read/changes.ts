@@ -76,7 +76,7 @@ const toRow = (b: ChangeBatch, detailed: boolean) => ({
 export const listChanges = readTool({
   name: "list_changes",
   title: "Change log",
-  description: `The change log, newest first, filtered by date, tool or connection. connection is app (changes made in the app, by rules or by sync), this (this connection) or a connection id. Each change can be undone with undo_change using its change_id. ${THIRD_PARTY_TEXT}`,
+  description: `The change log, newest first. connection is app (the app, rules and sync), this, or a connection id. Undo a change with undo_change and its change_id. ${THIRD_PARTY_TEXT}`,
   input: s.obj({
     from: s.opt(s.date()),
     to: s.opt(s.date()),

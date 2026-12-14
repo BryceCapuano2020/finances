@@ -36,7 +36,7 @@ export const getSpending = readTool({
   name: "get_spending",
   title: "Spending by category",
   description:
-    "Spending by category for a month, or for a range of dates, with each category's usual so far and its drift in cents. Drift is spent minus usual. A category with no history has no usual. Figures match the Cash flow screen.",
+    "Spending by category for a month or a date range, with each category's usual so far and drift (spent minus usual) in cents. Matches the Cash flow screen.",
   input: s.obj({
     month: s.describe(s.opt(s.month()), "A month like 2030-12. Give this, or from and to."),
     from: s.describe(s.opt(s.date()), "First day of a range at most two years long."),

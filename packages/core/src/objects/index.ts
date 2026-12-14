@@ -15,6 +15,7 @@ export {
   argsSchema,
   type ListArg,
   type ObjectArg,
+  outputSchema,
   type ScalarArg,
   validateArgs,
 } from "./args.ts";

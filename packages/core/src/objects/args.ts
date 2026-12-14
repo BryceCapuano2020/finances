@@ -40,14 +40,17 @@ const argSchema = (arg: Arg): Schema => {
   return described(arg, propertySchema(arg as Property));
 };
 
-export const argsSchema = (args: Args): Schema => ({
-  type: "object",
-  additionalProperties: false,
-  required: Object.entries(args)
+export const argsSchema = (args: Args): Schema => {
+  const required = Object.entries(args)
     .filter(([, a]) => !a.optional)
-    .map(([name]) => name),
-  properties: Object.fromEntries(Object.entries(args).map(([name, a]) => [name, argSchema(a)])),
-});
+    .map(([name]) => name);
+  return {
+    type: "object",
+    additionalProperties: false,
+    ...(required.length ? { required } : {}),
+    properties: Object.fromEntries(Object.entries(args).map(([name, a]) => [name, argSchema(a)])),
+  };
+};
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -96,3 +99,23 @@ export const validateArgs = <T = Record<string, unknown>>(
   const error = fieldsError("", args, raw);
   return error ? { ok: false, error } : { ok: true, value: raw as T };
 };
+
+const INPUT_ONLY = new Set([
+  "additionalProperties",
+  "minLength",
+  "maxLength",
+  "minimum",
+  "maximum",
+]);
+
+const loosened = (schema: unknown): unknown => {
+  if (Array.isArray(schema)) return schema.map(loosened);
+  if (!isRecord(schema)) return schema;
+  return Object.fromEntries(
+    Object.entries(schema)
+      .filter(([k, v]) => !INPUT_ONLY.has(k) || isRecord(v))
+      .map(([k, v]) => [k, loosened(v)]),
+  );
+};
+
+export const outputSchema = (args: Args): Schema => loosened(argsSchema(args)) as Schema;

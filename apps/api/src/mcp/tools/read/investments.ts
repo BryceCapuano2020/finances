@@ -37,7 +37,7 @@ export const getInvestments = readTool({
   name: "get_investments",
   title: "Investments",
   description:
-    "Holdings of open investment accounts, the portfolio value, the time-weighted return over the range, the S&P 500 (SPY) return over the same range and net contributions. Returns are in percent. Returns are null when the history is missing. Hidden accounts are left out.",
+    "Holdings of open investment accounts, portfolio value, time-weighted return and the S&P 500 (SPY) return over the range, and net contributions. Returns are percent, null without history. Hidden accounts are left out.",
   input: s.obj({
     ...YEAR_RANGE,
     cursor: s.opt(s.str()),
