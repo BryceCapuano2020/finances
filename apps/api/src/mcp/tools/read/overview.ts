@@ -16,7 +16,10 @@ const insight = s.obj({
 const output = s.obj({
   currency: s.str(),
   month: s.str(),
-  spent_cents: s.cents(),
+  flexible_spent_cents: s.describe(
+    s.cents(),
+    "Spending this month in flexible categories. Leaves out fixed bills and uncategorized spending, so it can be below get_spending total_cents.",
+  ),
   usual_cents: s.cents(),
   drift_cents: s.cents(),
   projected_month_end_cents: s.nullable(s.cents()),
@@ -49,7 +52,7 @@ export const getOverview = readTool({
     return {
       currency: CURRENCY,
       month: monthOf(ctx.today),
-      spent_cents: figures.spentCents,
+      flexible_spent_cents: figures.spentCents,
       usual_cents: figures.usualCents,
       drift_cents: figures.spentCents - figures.usualCents,
       projected_month_end_cents: figures.projectedCents,
