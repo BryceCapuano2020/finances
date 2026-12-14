@@ -22,11 +22,19 @@ const netWorthCents = (snapshot: Snapshot) =>
     .filter((a) => !a.closedOn && !a.hidden)
     .reduce((sum, a) => sum + a.balanceCents, 0);
 
-export const landedFigures = (snapshot: Snapshot, start: IsoDate, end: IsoDate, today: IsoDate) => {
-  const nodes = cashFlow(snapshot, start, end, { today }).nodes.map((n) =>
+const landedNodes = (snapshot: Snapshot, start: IsoDate, end: IsoDate, today: IsoDate) =>
+  cashFlow(snapshot, start, end, { today }).nodes.map((n) =>
     n.kind === "income" ? { ...n, valueCents: n.valueCents - n.projectedCents } : n,
   );
-  return flowFigures(nodes, false);
+
+export const landedFigures = (snapshot: Snapshot, start: IsoDate, end: IsoDate, today: IsoDate) =>
+  flowFigures(landedNodes(snapshot, start, end, today), false);
+
+export const landedCents = (snapshot: Snapshot, start: IsoDate, end: IsoDate, today: IsoDate) => {
+  const nodes = landedNodes(snapshot, start, end, today);
+  const sum = (kind: string) =>
+    nodes.filter((n) => n.kind === kind).reduce((total, n) => total + n.valueCents, 0);
+  return { incomeCents: sum("income"), spentCents: sum("category") - sum("netIn") };
 };
 
 const savedCents = (snapshot: Snapshot, start: IsoDate, end: IsoDate, today: IsoDate) => {

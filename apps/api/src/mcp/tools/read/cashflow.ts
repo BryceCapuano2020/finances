@@ -1,4 +1,11 @@
-import { addMonths, invalidInput, landedFigures, monthEnd, arg as s } from "@finances/core";
+import {
+  addMonths,
+  invalidInput,
+  landedCents,
+  landedFigures,
+  monthEnd,
+  arg as s,
+} from "@finances/core";
 import { loadSnapshot } from "./load.ts";
 import { CURRENCY, readTool } from "./tool.ts";
 
@@ -17,7 +24,7 @@ export const getCashFlow = readTool({
   name: "get_cash_flow",
   title: "Cash flow by month",
   description:
-    "Income, spending and saved by month, as the Cash flow screen shows them. Only income that has landed counts. Savings rate is saved divided by income, and null when income is zero. Whole-dollar rounding follows the app.",
+    "Income, spending and saved by month, as the Cash flow screen shows them. Only income that has landed counts. Savings rate is saved divided by income, and null when income is zero. Amounts are whole dollars unless the Show cents preference is on.",
   input: s.obj({ from_month: s.month(), to_month: s.month() }),
   output: s.obj({ currency: s.str(), months: s.arr(month) }),
   async run(input, ctx) {
@@ -30,11 +37,13 @@ export const getCashFlow = readTool({
         { from_month: "2030-01", to_month: "2030-12" },
       );
     const snapshot = await loadSnapshot(ctx, `${first}-01`);
+    const { showCents } = await ctx.ledger.preferences();
+    const figures = showCents ? landedCents : landedFigures;
     return {
       currency: CURRENCY,
       months: Array.from({ length: count + 1 }, (_, i) => {
         const m = addMonths(first, i);
-        const landed = landedFigures(snapshot, `${m}-01`, monthEnd(m), ctx.today);
+        const landed = figures(snapshot, `${m}-01`, monthEnd(m), ctx.today);
         const saved = landed.incomeCents - landed.spentCents;
         return {
           month: m,

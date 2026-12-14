@@ -2,7 +2,6 @@ import {
   type ChangeActor,
   type ChangeBatch,
   type ChangeRow,
-  type JsonValue,
   pageLimit,
   paginate,
   readCursor,

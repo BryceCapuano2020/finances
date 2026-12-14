@@ -1,1 +1,6 @@
-export { type HeadlineFigures, headlineFigures, landedFigures } from "./headline.ts";
+export {
+  type HeadlineFigures,
+  headlineFigures,
+  landedCents,
+  landedFigures,
+} from "./headline.ts";
