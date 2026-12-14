@@ -1736,6 +1736,10 @@
           "tool": {
             "type": "string"
           },
+          "session": {
+            "type": "string",
+            "description": "Only changes of this session id."
+          },
           "connection": {
             "type": "string"
           },
@@ -1766,7 +1770,7 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["change_id", "at", "actor", "summary", "rows_count", "steps"],
+              "required": ["change_id", "at", "actor", "summary", "rows_count"],
               "properties": {
                 "change_id": {
                   "type": "string"
@@ -1796,25 +1800,14 @@
                   "type": "integer",
                   "minimum": 0
                 },
-                "steps": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": ["tool", "summary", "at"],
-                    "properties": {
-                      "tool": {
-                        "type": "string"
-                      },
-                      "summary": {
-                        "type": "string"
-                      },
-                      "at": {
-                        "type": "string",
-                        "format": "date-time"
-                      }
-                    }
-                  }
+                "tool": {
+                  "type": "string"
+                },
+                "session": {
+                  "type": "string"
+                },
+                "connection_id": {
+                  "type": "string"
                 },
                 "undone_by": {
                   "type": "string"

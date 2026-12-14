@@ -115,12 +115,20 @@ export const fakeLedger = (parts: Partial<DemoParts> = {}): AgentLedger => {
     insights: async () => all.insights,
     lastSync: async (source) => (source === "plaid" ? sync : null),
     preferences: async () => withDefaults({}),
-    changes: async (before, limit) => {
+    changes: async (before, limit, filter = {}) => {
+      const matching = all.batches.filter(
+        (b) =>
+          (!filter.from || b.at.slice(0, 10) >= filter.from) &&
+          (!filter.to || b.at.slice(0, 10) <= filter.to) &&
+          (!filter.tool || b.tool === filter.tool) &&
+          (!filter.sessionId || b.sessionId === filter.sessionId) &&
+          (!filter.connection ||
+            (filter.connection === "app" ? !b.connectionId : b.connectionId === filter.connection)),
+      );
       const start = before ?? 0;
-      const slice = all.batches.slice(start, start + limit);
       return {
-        batches: slice,
-        next: start + limit < all.batches.length ? String(start + limit) : null,
+        batches: matching.slice(start, start + limit),
+        next: start + limit < matching.length ? String(start + limit) : null,
       };
     },
     transactions: async ({ limit, offset = 0, ...query }) =>
@@ -153,7 +161,6 @@ export const readContext = (
   },
   today: over.today ?? DEMO_TODAY,
   now: over.now ?? NOW,
-  sessionId: "session-1",
   allows: (id) => {
     const ids = over.connection?.accountIds ?? "all";
     return ids === "all" || ids.includes(id);

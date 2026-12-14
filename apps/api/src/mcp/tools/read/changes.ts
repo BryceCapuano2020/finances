@@ -11,16 +11,7 @@ import {
 import { FORMAT, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
 const SCAN_PAGE = 100;
-const MAX_SCANNED = 5_000;
 const MAX_DETAIL_ROWS = 50;
-
-interface Step {
-  tool: string;
-  summary: string;
-  at: string;
-}
-
-type Recorded = ChangeBatch & { steps?: Step[]; connectionId?: string };
 
 const row = s.obj({
   change_id: s.str(),
@@ -28,7 +19,9 @@ const row = s.obj({
   actor: s.obj({ kind: s.oneOf(["user", "rule", "sync", "agent"]), name: s.opt(s.str()) }),
   summary: s.str(),
   rows_count: s.int(0),
-  steps: s.arr(s.obj({ tool: s.str(), summary: s.str(), at: s.timestamp() })),
+  tool: s.opt(s.str()),
+  session: s.opt(s.str()),
+  connection_id: s.opt(s.str()),
   undone_by: s.opt(s.str()),
   undoes: s.opt(s.str()),
   rows: s.opt(
@@ -57,23 +50,18 @@ const summaryOf = (rows: readonly ChangeRow[]): string => {
   return `${rows.length} ${rows.length === 1 ? "row" : "rows"}${entities.length > 0 ? `: ${entities.join(", ")}` : ""}`;
 };
 
-const fromConnection = (b: Recorded, connection: string, clientId: string | undefined): boolean => {
-  if (connection === "app") return b.actor.kind !== "agent";
-  if (b.actor.kind !== "agent") return false;
-  const wanted = connection === "this" ? clientId : connection;
-  return b.actor.clientId === wanted || b.connectionId === wanted;
-};
-
-const toRow = (b: Recorded, detailed: boolean) => ({
+const toRow = (b: ChangeBatch, detailed: boolean) => ({
   change_id: b.id,
   at: b.at,
   actor: {
     kind: b.actor.kind,
     ...(actorName(b.actor) ? { name: actorName(b.actor) as string } : {}),
   },
-  summary: summaryOf(b.rows),
+  summary: b.summary ?? summaryOf(b.rows),
   rows_count: b.rows.length,
-  steps: b.steps ?? [],
+  ...(b.tool ? { tool: b.tool } : {}),
+  ...(b.sessionId ? { session: b.sessionId } : {}),
+  ...(b.connectionId ? { connection_id: b.connectionId } : {}),
   ...(b.undoneBy ? { undone_by: b.undoneBy } : {}),
   ...(b.undoes ? { undoes: b.undoes } : {}),
   ...(detailed
@@ -98,6 +86,7 @@ export const listChanges = readTool({
     from: s.opt(s.date()),
     to: s.opt(s.date()),
     tool: s.opt(s.str()),
+    session: s.describe(s.opt(s.str()), "Only changes of this session id."),
     connection: s.opt(s.str()),
     ...PAGING,
     response_format: FORMAT,
@@ -109,26 +98,25 @@ export const listChanges = readTool({
     const offset = readCursor(cursor, query);
     const limit = pageLimit(asked);
     const wanted = offset + limit + 1;
-    const kept: Recorded[] = [];
+    const filter = {
+      ...(filters.from ? { from: filters.from } : {}),
+      ...(filters.to ? { to: filters.to } : {}),
+      ...(filters.tool ? { tool: filters.tool } : {}),
+      ...(filters.session ? { sessionId: filters.session } : {}),
+      ...(filters.connection
+        ? { connection: filters.connection === "this" ? ctx.connection.id : filters.connection }
+        : {}),
+    };
+    const kept: ChangeBatch[] = [];
     let before: number | null = null;
-    let scanned = 0;
-    while (kept.length < wanted && scanned < MAX_SCANNED) {
-      const page = await ctx.ledger.changes(before, SCAN_PAGE);
-      scanned += page.batches.length;
-      let older = false;
-      for (const b of page.batches as Recorded[]) {
-        const day = b.at.slice(0, 10);
-        if (filters.from && day < filters.from) {
-          older = true;
-          break;
-        }
-        if (filters.to && day > filters.to) continue;
-        if (filters.connection && !fromConnection(b, filters.connection, ctx.connection.clientId))
-          continue;
-        if (filters.tool && !b.steps?.some((st) => st.tool === filters.tool)) continue;
-        kept.push(b);
-      }
-      if (older || page.next === null) break;
+    while (kept.length < wanted) {
+      const page = await ctx.ledger.changes(
+        before,
+        Math.min(SCAN_PAGE, wanted - kept.length),
+        filter,
+      );
+      kept.push(...page.batches);
+      if (page.next === null) break;
       before = Number(page.next);
     }
     const detailed = format === "detailed";
