@@ -313,6 +313,7 @@ const WRITES: Record<string, Write> = {
       ],
       import_id: `import:${int(rng, 1, 99)}`,
       existing: [],
+      newest_balance_date: null,
     }),
   syncAccounts: (l, _, rng) => {
     const n = int(rng, 1, 9);

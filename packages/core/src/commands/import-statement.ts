@@ -27,6 +27,7 @@ export interface StatementImport {
   rows: StatementRow[];
   import_id: string;
   existing: LedgerRow[];
+  newest_balance_date: string | null;
 }
 
 const row: Args = {
@@ -49,6 +50,7 @@ const fields: Args = {
   ...importStatementArgs,
   import_id: { kind: "id" },
   existing: { kind: "list", of: { kind: "object", fields: { id: { kind: "id" }, ...row } } },
+  newest_balance_date: { kind: "date", nullable: true },
 };
 
 export const freshRows = (rows: StatementRow[], existing: LedgerRow[]) => {
@@ -110,6 +112,7 @@ export const importStatement: Command<StatementImport> = {
         hints: tie.hints.map((h) => ({ kind: h.kind, description: h.description })),
       });
     const fresh = freshRows(input.rows, input.existing);
+    if (!fresh.length) return { ok: true, plan: { ops: [] } };
     const ids = fresh.map((_, i) => `${input.import_id}:${i}`);
     const inserts = fresh.map(
       (r, i): Op => ({
@@ -148,6 +151,17 @@ export const importStatement: Command<StatementImport> = {
         created_at: now,
       },
     };
-    return { ok: true, plan: { ops: [...inserts, balance, record] } };
+    const newest = !input.newest_balance_date || input.end >= input.newest_balance_date;
+    const current: Op[] = newest
+      ? [
+          {
+            kind: "update",
+            table: "accounts",
+            key: { id: input.account },
+            values: { balance_cents: statement.closingCents },
+          },
+        ]
+      : [];
+    return { ok: true, plan: { ops: [...inserts, balance, ...current, record] } };
   },
 };

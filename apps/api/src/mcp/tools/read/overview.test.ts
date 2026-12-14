@@ -20,7 +20,7 @@ it("returns the headline figures the screens show", async () => {
   expect(data).toMatchObject({
     currency: "USD",
     month: "2030-12",
-    spent_cents: core.spentCents,
+    flexible_spent_cents: core.spentCents,
     usual_cents: core.usualCents,
     drift_cents: core.spentCents - core.usualCents,
     projected_month_end_cents: core.projectedCents,
@@ -29,6 +29,13 @@ it("returns the headline figures the screens show", async () => {
     saved_cents: core.savedCents,
     review_count: reviewQueue(demoSnapshot()).length,
   });
+});
+
+it("names the flexible spending figure and says what it leaves out", () => {
+  const field = getOverview.output.flexible_spent_cents;
+  expect(field?.description).toContain("fixed bills");
+  expect(field?.description).toContain("uncategorized");
+  expect(getOverview.output).not.toHaveProperty("spent_cents");
 });
 
 it("lists open insights and sync health", async () => {

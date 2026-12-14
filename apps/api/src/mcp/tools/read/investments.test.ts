@@ -1,4 +1,4 @@
-import { DEMO_TODAY, demoSnapshot, investmentPerformance } from "@finances/core";
+import { addDays, DEMO_TODAY, demoSnapshot, investmentPerformance } from "@finances/core";
 import { expect, it } from "vitest";
 import { call, fakeLedger, readContext } from "../../../../test/mcp-read.ts";
 import { investmentInput } from "../../../db/investment-input.ts";
@@ -75,4 +75,12 @@ it("reports missing data instead of guessing", async () => {
 it("refuses a range over five years", async () => {
   const result = await call(getInvestments, { from: "2020-01-01", to: DEMO_TODAY });
   expect(result.data).toMatchObject({ error: { code: "invalid_input" } });
+});
+
+it("defaults to the year ending today", async () => {
+  const given = await call(getInvestments, { from: addDays(DEMO_TODAY, -365), to: DEMO_TODAY });
+  const { data, isError } = await call(getInvestments, {});
+  expect(isError).toBeUndefined();
+  expect(data).toEqual(given.data);
+  expect(getInvestments.input.from?.description).toContain("year");
 });

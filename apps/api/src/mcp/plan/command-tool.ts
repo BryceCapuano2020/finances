@@ -54,6 +54,8 @@ interface CommandToolSpec<A, Input> {
   title: string;
   description: string;
   input: Args;
+  example?: Record<string, unknown>;
+  normalize?(args: Record<string, unknown>): Record<string, unknown>;
   command: Command<Input>;
   prepare(args: A, ctx: ToolContext): Promise<Outcome<Input>>;
   summary(args: A, rows: number, input: Input): string;
@@ -67,8 +69,7 @@ interface Call<Input> {
 const EXPECTED_ARG = {
   kind: "any",
   optional: true,
-  description:
-    "Before values from a dry run, as { entity_id: { field: value } }. A changed row answers stale",
+  description: "{ entity_id: { field: before } } from a dry run",
 } as const;
 
 export const commandTool = <A, Input>(
@@ -86,6 +87,8 @@ export const commandTool = <A, Input>(
     title: spec.title,
     description: spec.description,
     input,
+    ...(spec.example ? { example: spec.example } : {}),
+    ...(spec.normalize ? { normalize: spec.normalize } : {}),
     annotations: {
       readOnlyHint: false,
       destructiveHint: spec.command.destructive,
@@ -97,7 +100,8 @@ export const commandTool = <A, Input>(
       if (!ctx.connection.scopes.includes("ledger:write"))
         return refuse("insufficient_scope", `${spec.name} needs the ledger:write scope`);
       const parsed = validateArgs<A & { expected?: Expected }>(input, raw);
-      if (!parsed.ok) return refuse("invalid_input", parsed.error);
+      if (!parsed.ok)
+        return refuse("invalid_input", parsed.error, spec.example ? { example: spec.example } : {});
       const { expected, ...args } = parsed.value;
       const prepared = await spec.prepare(args as A, ctx);
       if (!prepared.ok) return prepared;

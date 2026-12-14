@@ -82,6 +82,7 @@ export interface ToolError {
   fix: string;
   example?: unknown;
   closest?: string[];
+  candidates?: { id: string; name: string }[];
   details?: Record<string, unknown>;
 }
 
@@ -96,6 +97,8 @@ interface ToolBase {
   description: string;
   input: Args;
   annotations: Hints;
+  example?: Record<string, unknown>;
+  normalize?(args: Record<string, unknown>): Record<string, unknown>;
 }
 
 export interface ReadToolDef<I, O> extends ToolBase {

@@ -15,6 +15,7 @@ export {
   argsSchema,
   type ListArg,
   type ObjectArg,
+  outputSchema,
   type ScalarArg,
   validateArgs,
 } from "./args.ts";
@@ -26,6 +27,7 @@ export type {
   RelationTarget,
 } from "./define.ts";
 export { columnOf } from "./define.ts";
+export { camelKeys, ruleActionsArgs, ruleCriteriaArgs, snakeKeys } from "./rule.ts";
 export { patchSchema, recordSchema } from "./schema.ts";
 export { MAX_NOTES } from "./transaction.ts";
 export { propertyError, type Validated, validatePatch } from "./validate.ts";

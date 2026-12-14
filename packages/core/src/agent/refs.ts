@@ -8,7 +8,20 @@ export interface Named {
 
 export type RefResult =
   | { ok: true; id: string }
-  | { ok: false; code: "not_found" | "ambiguous_name"; closest: string[] };
+  | { ok: false; code: "not_found"; closest: string[] }
+  | { ok: false; code: "ambiguous_name"; closest: string[]; candidates: Candidate[] };
+
+interface Candidate {
+  id: string;
+  name: string;
+}
+
+const ambiguous = (matches: readonly Named[]): RefResult => ({
+  ok: false,
+  code: "ambiguous_name",
+  closest: matches.map((c) => c.name),
+  candidates: matches.map(({ id, name }) => ({ id, name })),
+});
 
 const CLOSEST = 3;
 
@@ -27,7 +40,7 @@ const distance = (a: string, b: string): number => {
   return row[b.length] ?? 0;
 };
 
-const closestNames = (wanted: string, candidates: readonly Named[]): string[] =>
+export const closestNames = (wanted: string, candidates: readonly Named[]): string[] =>
   candidates
     .map((c) => ({
       name: c.name,
@@ -45,8 +58,7 @@ export const resolveRef = (ref: string, candidates: readonly Named[]): RefResult
     [c.name, ...(c.also ?? [])].some((n) => plain(n) === wanted),
   );
   if (exact.length === 1 && exact[0]) return { ok: true, id: exact[0].id };
-  if (exact.length > 1)
-    return { ok: false, code: "ambiguous_name", closest: exact.map((c) => c.name) };
+  if (exact.length > 1) return ambiguous(exact);
   const prefixed =
     wanted === ""
       ? []
@@ -54,28 +66,33 @@ export const resolveRef = (ref: string, candidates: readonly Named[]): RefResult
           [c.name, ...(c.also ?? [])].some((n) => plain(n).startsWith(wanted)),
         );
   if (prefixed.length === 1 && prefixed[0]) return { ok: true, id: prefixed[0].id };
-  if (prefixed.length > 1)
-    return {
-      ok: false,
-      code: "ambiguous_name",
-      closest: prefixed.map((c) => c.name).slice(0, CLOSEST),
-    };
+  if (prefixed.length > 1) return ambiguous(prefixed.slice(0, CLOSEST));
   return { ok: false, code: "not_found", closest: closestNames(wanted, candidates) };
+};
+
+const LISTED_BY: Record<string, string> = { account: "list_accounts" };
+const MADE_BY: Record<string, string> = { tag: "save_tag", category: "save_category" };
+
+export const refFix = (what: string, code: "not_found" | "ambiguous_name"): string => {
+  const from = LISTED_BY[what] ?? "get_reference";
+  if (code === "ambiguous_name")
+    return `Pass the ${what} id from ${from}, or one of the names in closest.`;
+  const an = /^[aeiou]/.test(what) ? "an" : "a";
+  const make = MADE_BY[what] ? ` To add a new ${what}, call ${MADE_BY[what]} first.` : "";
+  return `Pass ${an} ${what} id from ${from}, or one of the names in closest.${make}`;
 };
 
 export const requireRef = (ref: string, candidates: readonly Named[], what: string): string => {
   const found = resolveRef(ref, candidates);
   if (found.ok) return found.id;
-  const ambiguous = found.code === "ambiguous_name";
-  const an = /^[aeiou]/.test(what) ? "an" : "a";
   throw new AgentError({
     code: found.code,
-    message: ambiguous
-      ? `more than one ${what} matches the given name`
-      : `no ${what} matches the given name or id`,
-    fix: ambiguous
-      ? `Pass the ${what} id from get_reference, or one of the names in closest.`
-      : `Pass ${an} ${what} id from get_reference, or one of the names in closest.`,
+    message:
+      found.code === "ambiguous_name"
+        ? `more than one ${what} matches the given name`
+        : `no ${what} matches the given name or id`,
+    fix: refFix(what, found.code),
     closest: found.closest,
+    ...(found.code === "ambiguous_name" ? { candidates: found.candidates } : {}),
   });
 };

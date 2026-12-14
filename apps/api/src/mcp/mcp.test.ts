@@ -1,5 +1,6 @@
 import { beforeEach, expect, it } from "vitest";
 import { ORIGIN, testWorker } from "../../test/mcp-worker.ts";
+import { JOB_PROMPTS } from "./prompts/index.ts";
 import { READ_TOOLS } from "./tools/read/index.ts";
 import { WRITE_TOOLS } from "./tools/write/index.ts";
 
@@ -46,6 +47,18 @@ it.each([
   await client.close();
 });
 
+it("lists and gets the packaged job prompts", async () => {
+  const { access_token } = await w.tokenFor("ledger:read");
+  const client = await w.connect(access_token, { pin: "2026-07-28" });
+  expect(client.getServerCapabilities()?.prompts).toBeDefined();
+  const { prompts } = await client.listPrompts();
+  expect(prompts.map((p) => p.name)).toEqual(JOB_PROMPTS.map((p) => p.name));
+  const got = await client.getPrompt({ name: "find-leaks" });
+  expect(got.messages[0]?.content).toMatchObject({ type: "text" });
+  expect(JSON.stringify(got.messages)).toContain("get_recurring");
+  await client.close();
+});
+
 it("refuses a write tool on a read grant with 403 naming ledger:write", async () => {
   const { access_token } = await w.tokenFor("ledger:read");
   const res = await w.rpc(access_token, "tools/call", {
@@ -81,6 +94,18 @@ it("lists and runs write tools for a write grant, with derived schemas", async (
   });
   expect(refused.isError).toBe(true);
   expect(refused.structuredContent).toMatchObject({ error: { code: "dry_run_required" } });
+  await client.close();
+});
+
+it("keeps tools/list with both scopes under 47 KB", async () => {
+  const { access_token } = await w.tokenFor("ledger:read ledger:write");
+  const client = await w.connect(access_token, { pin: "2026-07-28" });
+  const names = new Set([...READ_NAMES, ...WRITE_TOOLS.map((t) => t.name)]);
+  const { tools } = await client.listTools();
+  const bytes = new TextEncoder().encode(
+    JSON.stringify({ tools: tools.filter((t) => names.has(t.name)) }),
+  ).length;
+  expect(bytes).toBeLessThan(47_000);
   await client.close();
 });
 
@@ -121,7 +146,11 @@ it("expires a connection unused for 30 days and refuses a revoked one", async ()
   expect(row?.revoked_at).not.toBeNull();
   const again = await w.tokenFor("ledger:read");
   await w.env.DB.prepare("UPDATE mcp_connections SET revoked_at = '2026-01-01T00:00:00Z'").run();
-  expect((await w.rpc(again.access_token, "tools/list", {})).status).toBe(401);
+  const revoked = await w.rpc(again.access_token, "tools/list", {});
+  expect(revoked.status).toBe(401);
+  expect(revoked.headers.get("www-authenticate")).toContain(
+    `resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/mcp"`,
+  );
 });
 
 it("records each connection with read only unless write was asked for", async () => {

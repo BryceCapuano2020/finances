@@ -81,7 +81,8 @@ export const commandRunner = (
     const checked = checkExpected(touched, options.expected ?? {});
     if (!checked.ok) return refused(checked.stale ? "stale" : "invalid_input", checked.message);
     const preview = touched.flatMap((t) => t.rows);
-    const result = { ops, preview, count: touched.length };
+    const records = new Set(touched.map((t) => `${t.def.entity}:${t.entityId}`));
+    const result = { ops, preview, count: records.size };
     if (dryRun || !touched.length) return { ok: true, plan: { ...result, changeId: null } };
     const changeId = log.callBatch ?? crypto.randomUUID();
     try {

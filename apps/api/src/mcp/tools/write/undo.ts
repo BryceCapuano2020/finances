@@ -1,23 +1,11 @@
 import type { ChangeRow } from "@finances/core";
+import { accountScope } from "../../account-scope.ts";
 import { defineWriteTool, type Outcome, ok, type ToolContext } from "../../contract.ts";
 import { refuse } from "../../plan/command-tool.ts";
-
-const OUTSIDE = "outside";
-
-const accountOf = async (ctx: ToolContext, row: ChangeRow) => {
-  if (row.entity === "account") return row.entityId.replace(/^[a-z_]+:/, "").split("|")[0];
-  if (row.entity !== "transaction" || row.entityId.includes(":")) return undefined;
-  return (await ctx.ledger.transactionById(row.entityId))?.accountId ?? OUTSIDE;
-};
-
-const allowed = async (ctx: ToolContext, rows: ChangeRow[]) => {
-  if (ctx.connection.accountIds === "all") return true;
-  const ids = await Promise.all(rows.map((r) => accountOf(ctx, r)));
-  return ids.every((id) => id === undefined || ctx.allows(id));
-};
+import { counted, countRecords } from "../../rows.ts";
 
 const skippedNote = (skipped: ChangeRow[]) =>
-  skipped.length ? `, skipped ${skipped.length} rows edited since` : "";
+  skipped.length ? `, skipped ${counted(skipped.length, "row")} edited since` : "";
 
 const preview = async (
   ctx: ToolContext,
@@ -35,12 +23,10 @@ const preview = async (
       details: { entity_ids: outcome.rows.map((r) => r.entityId) },
     });
   if (outcome.kind !== "preview") return refuse("stale", "This change cannot be previewed");
-  if (!(await allowed(ctx, outcome.rows)))
+  if ((await accountScope(ctx).visible(outcome.rows)).length < outcome.rows.length)
     return refuse("account_not_allowed", "This change touches an account outside this connection");
   return ok({ rows: outcome.rows, skipped: outcome.skipped });
 };
-
-const records = (rows: ChangeRow[]) => new Set(rows.map((r) => `${r.entity}${r.entityId}`)).size;
 
 export const undoChangeTool = defineWriteTool<{ change_id: string }, string>({
   name: "undo_change",
@@ -62,8 +48,8 @@ export const undoChangeTool = defineWriteTool<{ change_id: string }, string>({
     return ok({
       ops: args.change_id,
       preview: rows,
-      rows: records(rows),
-      summary: `Undid ${records(rows)} rows${skippedNote(skipped)}`,
+      rows: countRecords(rows),
+      summary: `Undid ${counted(countRecords(rows), "row")}${skippedNote(skipped)}`,
     });
   },
   async apply(changeId, ctx) {

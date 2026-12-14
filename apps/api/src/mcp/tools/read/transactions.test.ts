@@ -103,3 +103,12 @@ it("reads notes and merchants only from data fields", async () => {
   expect(JSON.stringify({ ...data, rows: [] })).not.toContain("Ignore");
   expect(fakeLedger).toBeDefined();
 });
+
+it("refuses an impossible date and a limit over the maximum", async () => {
+  const bad = await call(searchTransactions, { from: "2026-13-45" });
+  expect(bad.data).toMatchObject({
+    error: { code: "invalid_input", message: "from must be a real date" },
+  });
+  const big = await call(searchTransactions, { limit: 500 });
+  expect(big.data).toMatchObject({ error: { message: "limit is at most 200" } });
+});

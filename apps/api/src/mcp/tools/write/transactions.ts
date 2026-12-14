@@ -11,6 +11,7 @@ import {
 } from "@finances/core";
 import { type Outcome, ok, type ToolContext } from "../../contract.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
+import { counted } from "../../rows.ts";
 import { accountsOf, type Reference, reference, resolveMany } from "./refs.ts";
 
 interface TransactionsSet {
@@ -155,7 +156,7 @@ export const updateTransactionsTool = commandTool<UpdateArgs, TransactionsEdit>(
     if (!ids.value.length) return refuse("not_found", "No transactions match");
     return ok({ ids: ids.value, ...edit.value });
   },
-  summary: (_, rows) => `Changed ${rows} transaction rows`,
+  summary: (_, rows) => `Changed ${counted(rows, "transaction")}`,
 });
 
 interface LinkArgs {

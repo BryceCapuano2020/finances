@@ -1,22 +1,30 @@
 import {
   addDays,
   applyRule,
+  camelKeys,
   type Rule,
   type Snapshot,
   saveRule,
   saveRuleArgs,
+  snakeKeys,
   type TransactionState,
 } from "@finances/core";
 import { ok } from "../../contract.ts";
 import { commandTool } from "../../plan/command-tool.ts";
+import { counted } from "../../rows.ts";
 import { resolveMany } from "./refs.ts";
 
 const HISTORY_DAYS = 730;
 
+const EXAMPLE = {
+  criteria: { merchant: { op: "contains", value: "Corner Market" } },
+  actions: { set_category_id: "Groceries", add_tags: ["Weekly"] },
+};
+
 interface RuleArgs {
   id?: string;
-  criteria: Rule["criteria"];
-  actions: Rule["actions"];
+  criteria: Record<string, unknown>;
+  actions: Record<string, unknown>;
   position?: number;
   apply_to_existing?: boolean;
 }
@@ -54,13 +62,20 @@ export const saveRuleTool = commandTool<RuleArgs, RuleInput>({
   description:
     "Creates or edits a rule and sets its place in the order. It reruns over past transactions unless apply_to_existing is false. A dry run gives the match count.",
   input: saveRuleArgs,
+  example: EXAMPLE,
+  normalize: (args) => ({
+    ...args,
+    ...(args.criteria === undefined ? {} : { criteria: snakeKeys(args.criteria) }),
+    ...(args.actions === undefined ? {} : { actions: snakeKeys(args.actions) }),
+  }),
   command: saveRule,
   async prepare(args, ctx) {
     const snapshot = await ctx.ledger.snapshot(addDays(ctx.today, -HISTORY_DAYS), ctx.today);
-    const actions = resolveActions(snapshot, args.actions);
+    const criteria = camelKeys(args.criteria) as Rule["criteria"];
+    const actions = resolveActions(snapshot, camelKeys(args.actions) as Rule["actions"]);
     if (!actions.ok) return actions;
     const id = args.id ?? `manual:${crypto.randomUUID()}`;
-    const rule: Rule = { id, criteria: args.criteria, actions: actions.value };
+    const rule: Rule = { id, criteria, actions: actions.value };
     const rules = snapshot.rules.some((r) => r.id === id)
       ? snapshot.rules.map((r) => (r.id === id ? rule : r))
       : [...snapshot.rules, rule];
@@ -73,7 +88,7 @@ export const saveRuleTool = commandTool<RuleArgs, RuleInput>({
     return ok({
       id,
       create: !args.id,
-      criteria: args.criteria,
+      criteria,
       actions: actions.value,
       ...(args.position === undefined ? {} : { position: args.position }),
       order: snapshot.rules.map((r) => r.id),
@@ -81,5 +96,5 @@ export const saveRuleTool = commandTool<RuleArgs, RuleInput>({
     });
   },
   summary: (args, _, input) =>
-    `${args.id ? "Edited" : "Created"} a rule matching ${input.changes.length} transactions`,
+    `${args.id ? "Edited" : "Created"} a rule matching ${counted(input.changes.length, "transaction")}`,
 });

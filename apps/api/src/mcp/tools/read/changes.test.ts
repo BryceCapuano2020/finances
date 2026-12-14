@@ -1,6 +1,6 @@
 import type { ChangeBatch } from "@finances/core";
 import { expect, it } from "vitest";
-import { call, readContext } from "../../../../test/mcp-read.ts";
+import { call, fakeLedger, readContext } from "../../../../test/mcp-read.ts";
 import { listChanges } from "./changes.ts";
 import { validateOutput } from "./testing.ts";
 
@@ -115,4 +115,58 @@ it("pages", async () => {
   expect(rows(first.data)).toHaveLength(2);
   const second = await call(listChanges, { limit: 2, cursor: first.data.next_cursor }, ctx());
   expect(rows(second.data).map((r) => r.change_id)).toEqual(["b3", "b2"]);
+});
+
+it("keeps only rows, labels and batches in the accounts this connection may see", async () => {
+  const ledger = fakeLedger({
+    batches: [
+      batch("b3", "2030-12-10T10:00:00Z", { kind: "user" }, { summary: "Recategorized Bus Line" }),
+      batch(
+        "b2",
+        "2030-12-09T10:00:00Z",
+        { kind: "agent", clientId: "c-2", name: "Other" },
+        {
+          connectionId: "k-2",
+          summary: "Balance for Card",
+          rows: [
+            {
+              entity: "account",
+              entityId: "balance:card|2030-12-01",
+              field: "balance_cents",
+              before: 1,
+              after: 2,
+              label: "Card",
+            },
+            { entity: "transaction", entityId: "t2", field: "notes", before: "", after: "x" },
+          ],
+        },
+      ),
+      batch(
+        "b1",
+        "2030-12-08T10:00:00Z",
+        { kind: "user" },
+        {
+          rows: [{ entity: "category", entityId: "c9", field: "name", before: "A", after: "B" }],
+        },
+      ),
+    ],
+  });
+  const restricted = readContext(
+    {},
+    {
+      ledger: {
+        ...ledger,
+        transactionById: async (id: string) =>
+          ({ id, accountId: id === "t1" ? "checking" : "card" }) as never,
+      },
+      connection: { id: "k-1", accountIds: ["checking"] },
+    },
+  );
+  const { data } = await call(listChanges, { response_format: "detailed" }, restricted);
+  expect(rows(data).map((r) => r.change_id)).toEqual(["b3", "b1"]);
+  const [first] = rows(data);
+  expect(first?.rows_count).toBe(1);
+  expect(first?.rows).toEqual([expect.objectContaining({ entity_id: "t1" })]);
+  expect(first?.summary).not.toContain("Bus Line");
+  expect(validateOutput(listChanges, data)).toBeNull();
 });

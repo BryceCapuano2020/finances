@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { type ConnectionInfo, isWrite, type Outcome, type ToolDef } from "./contract.ts";
 import type { LimitStore } from "./limits.ts";
+import { JOB_PROMPTS, jobMessages } from "./prompts/index.ts";
 import { ordered } from "./registry.ts";
 import { type CallContext, runTool } from "./run.ts";
 import { standardSchema } from "./schema.ts";
@@ -39,7 +40,7 @@ export const mcpServer = (
         title: tool.title,
         description: tool.description,
         inputSchema: standardSchema(write ? writeInput(tool.input) : tool.input),
-        outputSchema: standardSchema(write ? WRITE_RESULT : tool.output),
+        outputSchema: standardSchema(write ? WRITE_RESULT : tool.output, "output"),
         annotations: tool.annotations,
       },
       async (args) => {
@@ -48,5 +49,9 @@ export const mcpServer = (
       },
     );
   }
+  for (const job of JOB_PROMPTS)
+    server.registerPrompt(job.name, { title: job.title, description: job.description }, () =>
+      jobMessages(job),
+    );
   return server;
 };

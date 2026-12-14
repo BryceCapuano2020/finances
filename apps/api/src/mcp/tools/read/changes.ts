@@ -2,12 +2,13 @@ import {
   type ChangeActor,
   type ChangeBatch,
   type ChangeRow,
-  type JsonValue,
   pageLimit,
   paginate,
   readCursor,
   arg as s,
 } from "@finances/core";
+import { accountScope } from "../../account-scope.ts";
+import { counted, countRecords, shownRows } from "../../rows.ts";
 import { FORMAT, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
 const SCAN_PAGE = 100;
@@ -47,7 +48,8 @@ const actorName = (actor: ChangeActor): string | undefined =>
 
 const summaryOf = (rows: readonly ChangeRow[]): string => {
   const entities = [...new Set(rows.map((r) => r.entity))];
-  return `${rows.length} ${rows.length === 1 ? "row" : "rows"}${entities.length > 0 ? `: ${entities.join(", ")}` : ""}`;
+  const count = countRecords(rows);
+  return `${counted(count, "row")}${entities.length > 0 ? `: ${entities.join(", ")}` : ""}`;
 };
 
 const toRow = (b: ChangeBatch, detailed: boolean) => ({
@@ -58,7 +60,7 @@ const toRow = (b: ChangeBatch, detailed: boolean) => ({
     ...(actorName(b.actor) ? { name: actorName(b.actor) as string } : {}),
   },
   summary: b.summary ?? summaryOf(b.rows),
-  rows_count: b.rows.length,
+  rows_count: countRecords(b.rows),
   ...(b.tool ? { tool: b.tool } : {}),
   ...(b.sessionId ? { session: b.sessionId } : {}),
   ...(b.connectionId ? { connection_id: b.connectionId } : {}),
@@ -66,14 +68,7 @@ const toRow = (b: ChangeBatch, detailed: boolean) => ({
   ...(b.undoes ? { undoes: b.undoes } : {}),
   ...(detailed
     ? {
-        rows: b.rows.slice(0, MAX_DETAIL_ROWS).map((r) => ({
-          entity: r.entity,
-          entity_id: r.entityId,
-          field: r.field,
-          before: r.before as JsonValue,
-          after: r.after as JsonValue,
-          ...(r.label ? { label: r.label } : {}),
-        })),
+        rows: shownRows(b.rows).slice(0, MAX_DETAIL_ROWS),
       }
     : {}),
 });
@@ -81,7 +76,7 @@ const toRow = (b: ChangeBatch, detailed: boolean) => ({
 export const listChanges = readTool({
   name: "list_changes",
   title: "Change log",
-  description: `The change log, newest first, filtered by date, tool or connection. connection is app (changes made in the app, by rules or by sync), this (this connection) or a connection id. Each change can be undone with undo_change using its change_id. ${THIRD_PARTY_TEXT}`,
+  description: `The change log, newest first. connection is app (the app, rules and sync), this, or a connection id. Undo a change with undo_change and its change_id. ${THIRD_PARTY_TEXT}`,
   input: s.obj({
     from: s.opt(s.date()),
     to: s.opt(s.date()),
@@ -107,6 +102,14 @@ export const listChanges = readTool({
         ? { connection: filters.connection === "this" ? ctx.connection.id : filters.connection }
         : {}),
     };
+    const scope = accountScope(ctx);
+    const scoped = async (b: ChangeBatch): Promise<ChangeBatch | null> => {
+      const rows = await scope.visible(b.rows);
+      if (rows.length === b.rows.length) return b;
+      if (!rows.length) return null;
+      const { summary: _, ...rest } = b;
+      return { ...rest, rows };
+    };
     const kept: ChangeBatch[] = [];
     let before: number | null = null;
     while (kept.length < wanted) {
@@ -115,7 +118,8 @@ export const listChanges = readTool({
         Math.min(SCAN_PAGE, wanted - kept.length),
         filter,
       );
-      kept.push(...page.batches);
+      const visible = await Promise.all(page.batches.map(scoped));
+      kept.push(...visible.filter((b): b is ChangeBatch => b !== null));
       if (page.next === null) break;
       before = Number(page.next);
     }

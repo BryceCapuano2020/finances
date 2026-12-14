@@ -8,6 +8,7 @@ export interface AgentErrorBody {
   fix: string;
   example?: JsonValue;
   closest?: string[];
+  candidates?: { id: string; name: string }[];
 }
 
 export class AgentError extends Error {

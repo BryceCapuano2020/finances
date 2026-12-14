@@ -1,3 +1,4 @@
+import { validateArgs } from "@finances/core";
 import {
   fail,
   isWrite,
@@ -10,6 +11,8 @@ import {
   type WriteToolDef,
 } from "./contract.ts";
 import { argsHash, LIMITS, type LimitStore } from "./limits.ts";
+import { shownRows } from "./rows.ts";
+import { writeInput } from "./shapes.ts";
 
 const SHOWN_ROWS = 50;
 
@@ -37,15 +40,8 @@ const resultOf = (
   change_id: changeId,
   dry_run: dryRun,
   rows_changed: plan.rows,
-  rows: plan.preview.slice(0, SHOWN_ROWS).map((r) => ({
-    entity: r.entity,
-    entity_id: r.entityId,
-    field: r.field,
-    before: r.before,
-    after: r.after,
-    ...(r.label === undefined ? {} : { label: r.label }),
-  })),
-  more_rows: Math.max(0, plan.preview.length - SHOWN_ROWS),
+  rows: shownRows(plan.preview).slice(0, SHOWN_ROWS),
+  more_rows: Math.max(0, shownRows(plan.preview).length - SHOWN_ROWS),
   summary: plan.summary,
   daily_rows_left: dailyRowsLeft,
 });
@@ -134,14 +130,25 @@ const runWrite = async (
   return ok(result);
 };
 
+const invalidInput = (tool: ToolDef, message: string) =>
+  fail({
+    code: "invalid_input",
+    message,
+    fix: "Fix the argument named in the message and retry",
+    ...(tool.example ? { example: tool.example } : {}),
+  });
+
 export const runTool = async (
   tool: ToolDef,
-  args: Record<string, unknown>,
+  raw: Record<string, unknown>,
   context: CallContext,
   limits: LimitStore,
 ): Promise<Outcome<unknown>> => {
   const ctx = context(tool.title);
   if (!ctx.connection.scopes.includes(tool.scope)) return refuseScope(tool);
+  const args = tool.normalize ? tool.normalize(raw ?? {}) : raw;
+  const checked = validateArgs(isWrite(tool) ? writeInput(tool.input) : tool.input, args ?? {});
+  if (!checked.ok) return invalidInput(tool, checked.error);
   const call = await limits.countCall();
   if (!call.ok)
     return fail({

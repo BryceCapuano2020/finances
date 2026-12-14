@@ -1,6 +1,7 @@
 import {
   addMonths,
   type BudgetLine,
+  closestNames,
   decide,
   decideArgs,
   deleteItem,
@@ -21,7 +22,8 @@ import {
 } from "@finances/core";
 import { ok } from "../../contract.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
-import { accountsOf, reference, resolveMany, resolveOne } from "./refs.ts";
+import { counted } from "../../rows.ts";
+import { accountsOf, nameTaken, reference, resolveMany, resolveOne } from "./refs.ts";
 
 type Input<C> = C extends { plan(rows: never, input: infer I, now: string): unknown } ? I : never;
 
@@ -80,7 +82,7 @@ export const setPlanTool = commandTool<PlanArgs, PlanArgs>({
         : {}),
     });
   },
-  summary: ({ month }, rows) => `Changed ${rows} plan rows for ${month}`,
+  summary: ({ month }, rows) => `Changed ${counted(rows, "plan row")} for ${month}`,
 });
 
 export const saveCategoryTool = commandTool({
@@ -89,7 +91,12 @@ export const saveCategoryTool = commandTool({
   description: "Creates, renames, regroups or disables a category.",
   input: saveCategoryArgs,
   command: saveCategory,
-  prepare: async (args: { id?: string }) => ok(created(args)),
+  async prepare(args: { id?: string; name?: string }, ctx) {
+    const taken = nameTaken((await reference(ctx)).categories, args.name, args.id);
+    return taken
+      ? refuse("invalid_input", `A category named ${taken.name} exists`)
+      : ok(created(args));
+  },
   summary: (args) => (args.id ? "Edited a category" : "Created a category"),
 });
 
@@ -99,7 +106,10 @@ export const saveTagTool = commandTool({
   description: "Creates or renames a tag.",
   input: saveTagArgs,
   command: saveTag,
-  prepare: async (args: { id?: string; name: string }) => ok(created(args)),
+  async prepare(args: { id?: string; name: string }, ctx) {
+    const taken = nameTaken((await reference(ctx)).tags ?? [], args.name, args.id);
+    return taken ? refuse("invalid_input", `A tag named ${taken.name} exists`) : ok(created(args));
+  },
   summary: (args) => (args.id ? "Renamed a tag" : "Created a tag"),
 });
 
@@ -130,13 +140,41 @@ export const updateAccountTool = commandTool({
   summary: () => "Updated an account",
 });
 
+const unknownKey = (keys: string[], key: string, what: string) =>
+  keys.includes(key)
+    ? null
+    : refuse("not_found", `No ${what} with key ${key}`, {
+        fix:
+          what === "insight"
+            ? "Use a key from get_overview"
+            : "Use a stream_key from get_recurring",
+        closest: closestNames(
+          key.toLowerCase(),
+          keys.map((k) => ({ id: k, name: k })),
+        ),
+      });
+
 export const decideTool = commandTool({
   name: "decide",
   title: "Decide",
   description: "Keeps or dismisses a recurring charge, or dismisses an insight.",
   input: decideArgs,
   command: decide,
-  prepare: async (args: Input<typeof decide>) => ok(args),
+  async prepare(args: Input<typeof decide>, ctx) {
+    if (args.recurring) {
+      const snapshot = await reference(ctx);
+      const decided = await ctx.ledger.recurringDecisions();
+      const keys = [...snapshot.recurring.map((r) => r.id), ...decided.map((d) => d.streamKey)];
+      const missing = unknownKey(keys, args.recurring.stream_key, "recurring charge");
+      if (missing) return missing;
+    }
+    if (args.insight) {
+      const keys = (await ctx.ledger.insights()).map((i) => i.key);
+      const missing = unknownKey(keys, args.insight.key, "insight");
+      if (missing) return missing;
+    }
+    return ok(args);
+  },
   summary: (args) =>
     args.recurring
       ? `Marked a recurring charge ${args.recurring.decision}`
@@ -168,5 +206,5 @@ export const setPreferencesTool = commandTool({
     Object.keys(args.values ?? {}).length
       ? ok(args)
       : refuse("invalid_input", "values must set at least one preference"),
-  summary: (_, rows) => `Changed ${rows} preferences`,
+  summary: (_, rows) => `Changed ${counted(rows, "preference")}`,
 });
