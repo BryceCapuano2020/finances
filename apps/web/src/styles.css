@@ -2157,6 +2157,9 @@ button.chip[aria-pressed="true"] {
   min-width: 260px;
   justify-content: space-between;
 }
+body:has(.toast) main {
+  padding-bottom: calc(var(--s7) + 56px);
+}
 .toast-action {
   margin-left: auto;
   background: none;
