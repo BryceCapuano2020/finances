@@ -107,7 +107,7 @@ test.describe("activity", () => {
     await expect(batch(page, "Claude").locator(".act-total .act-amt")).toHaveText("$64");
     await expect(batch(page, "Groceries").last().locator(".act-total .act-amt")).toHaveCount(0);
     const rights = await page
-      .locator(".act-total .act-amt")
+      .locator(".act-total .act-amt:visible, .act-line-total .act-amt:visible")
       .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().right)));
     expect(new Set(rights).size).toBe(1);
   });
@@ -230,6 +230,15 @@ for (const size of SIZES) {
         await expect(venmo.locator("tbody tr").first().locator("td").nth(2)).toHaveText("$45");
       }
       if (size.width < 640) {
+        const line = await venmo.evaluate((li) => {
+          const top = (sel: string) => li.querySelector(sel)?.getBoundingClientRect().top ?? -1;
+          const name = li.querySelector(".act-name");
+          return {
+            sameLine: Math.abs(top(".act-obj") - top(".act-line-total .act-amt")) < 4,
+            nameCut: name ? name.scrollWidth > name.clientWidth : true,
+          };
+        });
+        expect(line).toEqual({ sameLine: true, nameCut: false });
         const first = venmo.locator(".act-stack li").first();
         await expect(first.locator(".act-stack-head .act-amt")).toHaveText("$45");
         await expect(first).toContainText("Sam Rivera");

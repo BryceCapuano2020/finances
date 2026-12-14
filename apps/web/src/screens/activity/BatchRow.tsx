@@ -9,6 +9,7 @@ import { BatchDetail } from "./BatchDetail.tsx";
 const ICONS = { user: User, rule: ListFilter, agent: Bot, sync: RefreshCw };
 
 const Outcome = ({ batch, nameOf }: { batch: ChangeBatch; nameOf: NameOf }) => {
+  const money = batch.counts ? null : batchMoney(batch);
   const { counts } = batch;
   if (counts)
     return (
@@ -23,6 +24,11 @@ const Outcome = ({ batch, nameOf }: { batch: ChangeBatch; nameOf: NameOf }) => {
   return (
     <>
       <span className="act-obj">{what}</span>
+      {money ? (
+        <span className="act-line-total">
+          <Amount money={money} />
+        </span>
+      ) : null}
       {from === null ? null : (
         <>
           <span className="act-pill old">{from}</span>
