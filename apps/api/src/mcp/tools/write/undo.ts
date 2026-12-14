@@ -2,9 +2,10 @@ import type { ChangeRow } from "@finances/core";
 import { accountScope } from "../../account-scope.ts";
 import { defineWriteTool, type Outcome, ok, type ToolContext } from "../../contract.ts";
 import { refuse } from "../../plan/command-tool.ts";
+import { counted, countRecords } from "../../rows.ts";
 
 const skippedNote = (skipped: ChangeRow[]) =>
-  skipped.length ? `, skipped ${skipped.length} rows edited since` : "";
+  skipped.length ? `, skipped ${counted(skipped.length, "row")} edited since` : "";
 
 const preview = async (
   ctx: ToolContext,
@@ -27,8 +28,6 @@ const preview = async (
   return ok({ rows: outcome.rows, skipped: outcome.skipped });
 };
 
-const records = (rows: ChangeRow[]) => new Set(rows.map((r) => `${r.entity}${r.entityId}`)).size;
-
 export const undoChangeTool = defineWriteTool<{ change_id: string }, string>({
   name: "undo_change",
   title: "Undo change",
@@ -49,8 +48,8 @@ export const undoChangeTool = defineWriteTool<{ change_id: string }, string>({
     return ok({
       ops: args.change_id,
       preview: rows,
-      rows: records(rows),
-      summary: `Undid ${records(rows)} rows${skippedNote(skipped)}`,
+      rows: countRecords(rows),
+      summary: `Undid ${counted(countRecords(rows), "row")}${skippedNote(skipped)}`,
     });
   },
   async apply(changeId, ctx) {

@@ -22,6 +22,7 @@ import {
 } from "@finances/core";
 import { ok } from "../../contract.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
+import { counted } from "../../rows.ts";
 import { accountsOf, nameTaken, reference, resolveMany, resolveOne } from "./refs.ts";
 
 type Input<C> = C extends { plan(rows: never, input: infer I, now: string): unknown } ? I : never;
@@ -81,7 +82,7 @@ export const setPlanTool = commandTool<PlanArgs, PlanArgs>({
         : {}),
     });
   },
-  summary: ({ month }, rows) => `Changed ${rows} plan rows for ${month}`,
+  summary: ({ month }, rows) => `Changed ${counted(rows, "plan row")} for ${month}`,
 });
 
 export const saveCategoryTool = commandTool({
@@ -205,5 +206,5 @@ export const setPreferencesTool = commandTool({
     Object.keys(args.values ?? {}).length
       ? ok(args)
       : refuse("invalid_input", "values must set at least one preference"),
-  summary: (_, rows) => `Changed ${rows} preferences`,
+  summary: (_, rows) => `Changed ${counted(rows, "preference")}`,
 });

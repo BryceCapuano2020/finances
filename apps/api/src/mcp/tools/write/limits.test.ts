@@ -43,7 +43,7 @@ describe("update_transactions limits", () => {
     const outcome = await f.call("update_transactions", { ...args, preview_handle: handle });
     expect(outcome).toMatchObject({
       ok: true,
-      value: { rows_changed: MAX_ROWS_PER_CALL, more_rows: 1_450 },
+      value: { rows_changed: MAX_ROWS_PER_CALL, more_rows: 450 },
     });
     expect((await f.batches()).length).toBe(1);
   });

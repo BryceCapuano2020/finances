@@ -11,6 +11,7 @@ import {
   type WriteToolDef,
 } from "./contract.ts";
 import { argsHash, LIMITS, type LimitStore } from "./limits.ts";
+import { shownRows } from "./rows.ts";
 import { writeInput } from "./shapes.ts";
 
 const SHOWN_ROWS = 50;
@@ -39,15 +40,8 @@ const resultOf = (
   change_id: changeId,
   dry_run: dryRun,
   rows_changed: plan.rows,
-  rows: plan.preview.slice(0, SHOWN_ROWS).map((r) => ({
-    entity: r.entity,
-    entity_id: r.entityId,
-    field: r.field,
-    before: r.before,
-    after: r.after,
-    ...(r.label === undefined ? {} : { label: r.label }),
-  })),
-  more_rows: Math.max(0, plan.preview.length - SHOWN_ROWS),
+  rows: shownRows(plan.preview).slice(0, SHOWN_ROWS),
+  more_rows: Math.max(0, shownRows(plan.preview).length - SHOWN_ROWS),
   summary: plan.summary,
   daily_rows_left: dailyRowsLeft,
 });

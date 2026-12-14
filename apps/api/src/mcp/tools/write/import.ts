@@ -1,6 +1,7 @@
 import { freshRows, importStatement, importStatementArgs } from "@finances/core";
 import { ok } from "../../contract.ts";
 import { commandTool } from "../../plan/command-tool.ts";
+import { counted } from "../../rows.ts";
 import { accountsOf, reference, resolveOne } from "./refs.ts";
 
 type ImportInput = Parameters<typeof importStatement.plan>[1];
@@ -25,6 +26,6 @@ export const importStatementTool = commandTool<ImportArgs, ImportInput>({
   },
   summary: (_, __, input) => {
     const added = freshRows(input.rows, input.existing).length;
-    return `Added ${added} rows, skipped ${input.rows.length - added} already in the ledger`;
+    return `Added ${counted(added, "row")}, skipped ${input.rows.length - added} already in the ledger`;
   },
 });

@@ -128,16 +128,13 @@ const fresh = (rows: unknown[] = []) =>
 
 const plain = (rows: WriteResult["rows"]) => fresh(rows.map(({ label: _, ...r }) => r));
 
-const loggedRows = async (f: WriteFixture, id: string | null) =>
-  (await f.batches())
-    .find((b) => b.id === id)
-    ?.rows.map((r) => ({
-      entity: r.entity,
-      entity_id: r.entityId,
-      field: r.field,
-      before: r.before,
-      after: r.after,
-    }));
+type Logged = { change_id: string; rows_count: number; rows: WriteResult["rows"] };
+
+const logged = async (f: WriteFixture, id: string | null) => {
+  const listed = await f.call("list_changes", { response_format: "detailed" });
+  if (!listed.ok) throw new Error(listed.error.message);
+  return (listed.value as unknown as { rows: Logged[] }).rows.find((b) => b.change_id === id);
+};
 
 describe("write tools", () => {
   it("lists all 13 writes in the contract order", () => {
@@ -166,6 +163,30 @@ describe("write tools", () => {
     ]);
   });
 
+  it("previews user-facing fields per transaction, labelled, and counts transactions", async () => {
+    const f = await writeFixture();
+    const real = ok(
+      await f.call("update_transactions", {
+        ids: ["t1"],
+        set: { category: "Household", reviewed: true },
+      }),
+    );
+    expect(real.rows.map((r) => [r.field, r.label])).toEqual([
+      ["category_id", "Corner Market"],
+      ["reviewed", "Corner Market"],
+    ]);
+    expect(real.rows_changed).toBe(1);
+    expect(real.summary).toBe("Changed 1 transaction");
+    const tagged = ok(
+      await f.call("update_transactions", {
+        ids: ["t1", "t2"],
+        set: { notes: "x", add_tags: ["Trip"] },
+      }),
+    );
+    expect(tagged.rows_changed).toBe(2);
+    expect((await logged(f, tagged.change_id))?.rows_count).toBe(2);
+  });
+
   describe.each(Object.entries(CASES))("%s", (name, c) => {
     it("answers invalid_input for any wrong-shaped argument", async () => {
       const f = await writeFixture();
@@ -190,7 +211,9 @@ describe("write tools", () => {
       expect(real.rows_changed).toBeGreaterThan(0);
       expect(real.rows_changed).toBe(dry.rows_changed);
       expect(plain(real.rows)).toEqual(plain(dry.rows));
-      expect(fresh(await loggedRows(f, real.change_id))).toEqual(plain(dry.rows));
+      const log = await logged(f, real.change_id);
+      expect(plain(log?.rows ?? [])).toEqual(plain(dry.rows));
+      expect(log?.rows_count).toBe(real.rows_changed);
     });
 
     it("undoes back to the start, and undoing the undo reapplies it", async () => {

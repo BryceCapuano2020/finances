@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { changeFixture } from "../../../test/changes/fixture.ts";
 
 const loggedRows = async (ledger: Awaited<ReturnType<typeof changeFixture>>["ledger"]) =>
-  (await ledger.changes(null, 1)).batches[0]?.rows.map(({ label, date, amountCents, ...r }) => r);
+  (await ledger.changes(null, 1)).batches[0]?.rows.map(({ date, amountCents, ...r }) => r);
 
 describe("commandRunner", () => {
   it("logs exactly the rows its dry run previews", async () => {

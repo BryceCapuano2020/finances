@@ -6,7 +6,7 @@ import {
   type Op,
   WHOLE_RECORD,
 } from "@finances/core";
-import { snapshotSql } from "../changes/snapshot.ts";
+import { labelSql, snapshotSql } from "../changes/snapshot.ts";
 import { type Tracked, tracked } from "../changes/tracked.ts";
 import { at, opKey } from "./sql.ts";
 
@@ -16,6 +16,7 @@ export interface Touched {
   entityId: string;
   before: ChangeRecord | null;
   after: ChangeRecord | null;
+  label: string | null;
   rows: ChangeRow[];
 }
 
@@ -35,17 +36,22 @@ const applied = (def: Tracked, state: ChangeRecord | null, op: Op): ChangeRecord
 };
 
 const snapshots = async (db: D1Database, def: Tracked, keys: JsonValue[][]) => {
+  const keyed = def.keys.map((_, i) => at(i));
   const found = await db
     .prepare(
-      `SELECT ${snapshotSql(
-        def,
-        def.keys.map((_, i) => at(i)),
-      )} AS snap FROM json_each(?) ORDER BY key`,
+      `SELECT ${snapshotSql(def, keyed)} AS snap, ${labelSql(def, keyed)[0]} AS label
+       FROM json_each(?) ORDER BY key`,
     )
     .bind(JSON.stringify(keys))
-    .all<{ snap: string | null }>();
-  return found.results.map((r) => (r.snap === null ? null : (JSON.parse(r.snap) as ChangeRecord)));
+    .all<{ snap: string | null; label: string | null }>();
+  return found.results.map((r) => ({
+    record: r.snap === null ? null : (JSON.parse(r.snap) as ChangeRecord),
+    label: r.label,
+  }));
 };
+
+const nameOf = (record: ChangeRecord | null) =>
+  typeof record?.name === "string" ? record.name : null;
 
 export const previewOps = async (db: D1Database, ops: Op[]): Promise<Touched[]> => {
   const touched = new Map<string, Touched>();
@@ -60,6 +66,7 @@ export const previewOps = async (db: D1Database, ops: Op[]): Promise<Touched[]> 
         entityId: `${def.prefix ?? ""}${key.join("|")}`,
         before: null,
         after: null,
+        label: null,
         rows: [],
       });
   }
@@ -72,8 +79,9 @@ export const previewOps = async (db: D1Database, ops: Op[]): Promise<Touched[]> 
       group.map((t) => t.key),
     );
     group.forEach((t, i) => {
-      t.before = found[i] ?? null;
+      t.before = found[i]?.record ?? null;
       t.after = t.before;
+      t.label = found[i]?.label ?? null;
     });
   }
   for (const op of ops) {
@@ -84,10 +92,15 @@ export const previewOps = async (db: D1Database, ops: Op[]): Promise<Touched[]> 
   return order
     .flatMap((table) => all.filter((t) => t.def.table === table))
     .filter((t) => !same(t.before, t.after))
-    .map((t) => ({
-      ...t,
-      rows: fieldRows(t.def.entity, t.entityId, t.before, t.after, t.def.partial),
-    }));
+    .map((t) => {
+      const label = t.label ?? nameOf(t.after) ?? nameOf(t.before);
+      return {
+        ...t,
+        rows: fieldRows(t.def.entity, t.entityId, t.before, t.after, t.def.partial).map((r) =>
+          label ? { ...r, label } : r,
+        ),
+      };
+    });
 };
 
 export type Expected = Record<string, Record<string, JsonValue>>;

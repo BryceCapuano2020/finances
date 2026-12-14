@@ -22,7 +22,7 @@ describe("import_statement", () => {
     const outcome = await f.call("import_statement", statement);
     expect(outcome).toMatchObject({
       ok: true,
-      value: { summary: "Added 1 rows, skipped 1 already in the ledger" },
+      value: { summary: "Added 1 row, skipped 1 already in the ledger" },
     });
     expect(
       await count(f.db, "SELECT COUNT(*) AS n FROM transactions WHERE account_id = 'a3'"),

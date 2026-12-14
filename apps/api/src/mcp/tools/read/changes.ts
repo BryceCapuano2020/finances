@@ -9,6 +9,7 @@ import {
   arg as s,
 } from "@finances/core";
 import { accountScope } from "../../account-scope.ts";
+import { counted, countRecords, shownRows } from "../../rows.ts";
 import { FORMAT, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
 const SCAN_PAGE = 100;
@@ -48,7 +49,8 @@ const actorName = (actor: ChangeActor): string | undefined =>
 
 const summaryOf = (rows: readonly ChangeRow[]): string => {
   const entities = [...new Set(rows.map((r) => r.entity))];
-  return `${rows.length} ${rows.length === 1 ? "row" : "rows"}${entities.length > 0 ? `: ${entities.join(", ")}` : ""}`;
+  const count = countRecords(rows);
+  return `${counted(count, "row")}${entities.length > 0 ? `: ${entities.join(", ")}` : ""}`;
 };
 
 const toRow = (b: ChangeBatch, detailed: boolean) => ({
@@ -59,7 +61,7 @@ const toRow = (b: ChangeBatch, detailed: boolean) => ({
     ...(actorName(b.actor) ? { name: actorName(b.actor) as string } : {}),
   },
   summary: b.summary ?? summaryOf(b.rows),
-  rows_count: b.rows.length,
+  rows_count: countRecords(b.rows),
   ...(b.tool ? { tool: b.tool } : {}),
   ...(b.sessionId ? { session: b.sessionId } : {}),
   ...(b.connectionId ? { connection_id: b.connectionId } : {}),
@@ -67,14 +69,7 @@ const toRow = (b: ChangeBatch, detailed: boolean) => ({
   ...(b.undoes ? { undoes: b.undoes } : {}),
   ...(detailed
     ? {
-        rows: b.rows.slice(0, MAX_DETAIL_ROWS).map((r) => ({
-          entity: r.entity,
-          entity_id: r.entityId,
-          field: r.field,
-          before: r.before as JsonValue,
-          after: r.after as JsonValue,
-          ...(r.label ? { label: r.label } : {}),
-        })),
+        rows: shownRows(b.rows).slice(0, MAX_DETAIL_ROWS),
       }
     : {}),
 });

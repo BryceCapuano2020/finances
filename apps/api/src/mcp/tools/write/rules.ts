@@ -11,6 +11,7 @@ import {
 } from "@finances/core";
 import { ok } from "../../contract.ts";
 import { commandTool } from "../../plan/command-tool.ts";
+import { counted } from "../../rows.ts";
 import { resolveMany } from "./refs.ts";
 
 const HISTORY_DAYS = 730;
@@ -95,5 +96,5 @@ export const saveRuleTool = commandTool<RuleArgs, RuleInput>({
     });
   },
   summary: (args, _, input) =>
-    `${args.id ? "Edited" : "Created"} a rule matching ${input.changes.length} transactions`,
+    `${args.id ? "Edited" : "Created"} a rule matching ${counted(input.changes.length, "transaction")}`,
 });
