@@ -81,7 +81,7 @@ describe("recategorizeTransactions", () => {
         values: { category_override: 0, count_as_spending: 0, updated_at: NOW },
       },
     ]);
-    expect(planned.plan.preview.map((r) => [r.field, r.before, r.after])).toEqual([
+    expect((planned.plan.preview ?? []).map((r) => [r.field, r.before, r.after])).toEqual([
       ["tag_ids", ["g1"], ["g1", "g2"]],
       ["transaction_id", null, "t1"],
       ["category_override", null, 0],

@@ -42,8 +42,38 @@ describe("updateTransactions", () => {
       { transaction_id: "t1" },
       { transaction_id: "t2" },
     ]);
-    expect(planned.plan.preview.filter((r) => r.field === "reviewed")).toEqual([
+    expect((planned.plan.preview ?? []).filter((r) => r.field === "reviewed")).toEqual([
       { entity: "transaction", entityId: "t1", field: "reviewed", before: null, after: 1 },
+    ]);
+  });
+
+  it("adds and removes tags on every row, with or without a patch", () => {
+    expect(updateTransactions.parse({ ids: ["t1"], set: {}, addTags: ["g2"] }).ok).toBe(true);
+    expect(updateTransactions.parse({ ids: ["t1"], set: {} }).ok).toBe(false);
+    const edit = { ids: ["t1"], set: {}, addTags: ["g2"], removeTags: ["g1"] };
+    expect(updateTransactions.reads(edit).at(-1)).toEqual({
+      table: "transaction_tags",
+      key: { transaction_id: "t1" },
+    });
+    const planned = updateTransactions.plan(
+      [{ id: "t1" }, null, { tag_ids: ["g1", "g3"] }],
+      edit,
+      NOW,
+    );
+    expect(planned.ok && planned.plan.ops).toEqual([
+      {
+        kind: "upsert",
+        table: "transaction_tags",
+        key: { transaction_id: "t1" },
+        values: { tag_ids: ["g2", "g3"] },
+      },
+    ]);
+  });
+
+  it("names the accounts it touches", () => {
+    const edit = { ids: ["t1"], set: { notes: "x" } };
+    expect(updateTransactions.accounts?.([{ id: "t1", account_id: "a1" }, null], edit)).toEqual([
+      "a1",
     ]);
   });
 

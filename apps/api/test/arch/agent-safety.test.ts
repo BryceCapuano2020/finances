@@ -1,6 +1,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { updateTransaction } from "@finances/core";
 import { beforeAll, describe, expect, it } from "vitest";
+import { changeLog } from "../../src/db/changes/capture.ts";
+import { commandRunner } from "../../src/db/write/run.ts";
 import { isWrite, TOOL_ORDER, type ToolDef } from "../../src/mcp/contract.ts";
 import { limitStore } from "../../src/mcp/limits.ts";
 import { ordered, TOOLS } from "../../src/mcp/registry.ts";
@@ -12,6 +15,8 @@ import {
   snapshotTools,
   type ToolSnapshot,
 } from "../../src/mcp/snapshot.ts";
+import { changeFixture } from "../changes/fixture.ts";
+import { writeFixture } from "../mcp/write-fixture.ts";
 import { testContext } from "../mcp.ts";
 import { TEST_TOOLS } from "../mcp-tools.ts";
 import { testWorker } from "../mcp-worker.ts";
@@ -54,7 +59,7 @@ describe("safe agents", () => {
   it("replays a call with the same idempotency key and refuses that key with other input", async () => {
     const { db, ctx, context } = testContext();
     const limits = limitStore(db, ctx.connection.id, new Date(), "UTC", () => "x");
-    const [, tool] = WRITES[0] ?? [];
+    const [, tool] = WRITES.find(([name]) => name === "test_write") ?? [];
     if (!tool) throw new Error("no write tool");
     const args = { rows: 1, note: "n", idempotency_key: "k" };
     const first = await runTool(tool, args, context, limits);
@@ -63,8 +68,42 @@ describe("safe agents", () => {
     expect(!other.ok && other.error.code).toBe("idempotency_conflict");
   });
 
-  it.todo("answers 409 stale when the expected before values no longer match (workstream D)");
-  it.todo("writes nothing when a compare-and-set check fails inside the D1 batch (workstream D)");
+  it("answers stale when the expected before values no longer match", async () => {
+    const f = await writeFixture();
+    await f.call("update_transactions", { ids: ["t1"], set: { notes: "first" } });
+    const outcome = await f.call("update_transactions", {
+      ids: ["t1"],
+      set: { notes: "second" },
+      expected: { t1: { notes: null } },
+    });
+    expect(!outcome.ok && outcome.error.code).toBe("stale");
+  });
+
+  it("writes nothing when a compare-and-set check fails inside the D1 batch", async () => {
+    const { db, ledger } = await changeFixture();
+    await ledger.run(updateTransaction, { id: "t1", set: { notes: "mine" } });
+    const raced = {
+      ...db,
+      prepare: db.prepare.bind(db),
+      batch: async (statements: D1PreparedStatement[]) => {
+        await db.prepare("UPDATE transaction_overrides SET notes = 'theirs'").run();
+        return db.batch(statements);
+      },
+    } as D1Database;
+    const now = () => "2030-01-01T00:00:00Z";
+    const runner = commandRunner(raced, changeLog(raced, { kind: "user" }, now), now);
+    const outcome = await runner.run(
+      updateTransaction,
+      { id: "t1", set: { reviewed: true } },
+      { expected: { t1: { notes: "mine" } } },
+    );
+    expect(!outcome.ok && outcome.code).toBe("stale");
+    expect(await db.prepare("SELECT notes, reviewed FROM transaction_overrides").first()).toEqual({
+      notes: "theirs",
+      reviewed: null,
+    });
+    expect((await ledger.changes(null, 5)).batches).toHaveLength(1);
+  });
 
   it("keeps no tool away from bank sync", () => {
     const reaches = sourceFiles("apps/api/src/mcp").filter((f) =>

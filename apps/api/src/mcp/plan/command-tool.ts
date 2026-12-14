@@ -1,0 +1,120 @@
+import {
+  type Args,
+  type Command,
+  type CommandError,
+  type JsonValue,
+  validateArgs,
+} from "@finances/core";
+import type { Grant } from "../../db/write/run.ts";
+import {
+  defineWriteTool,
+  fail,
+  type Outcome,
+  ok,
+  type ToolContext,
+  type ToolError,
+  type WriteToolDef,
+} from "../contract.ts";
+
+type Expected = Record<string, Record<string, JsonValue>>;
+
+const FIXES: Record<CommandError["code"], string> = {
+  not_found: "Check the id or name with get_reference or search_transactions",
+  invalid_input: "Fix the arguments named in the message and retry",
+  insufficient_scope: "Reconnect and grant ledger:write",
+  account_not_allowed: "Pick rows in accounts this connection may change",
+  too_many_rows: "Split the change into calls of at most 500 rows",
+  stale: "Run the call again with dry_run: true and use the new before values",
+  import_has_feed: "Import statements only into manual or Monarch-imported accounts",
+  import_unbalanced: "Check the rows against the statement, using difference_cents and hints",
+  already_undone: "Nothing to do. list_changes shows the undo",
+  sync_not_undoable: "Bank sync changes come back on the next sync. Edit the rows instead",
+};
+
+const toolError = ({ code, message, details }: CommandError): ToolError => ({
+  code,
+  message,
+  fix: FIXES[code],
+  ...(details ? { details } : {}),
+});
+
+export const refuse = (
+  code: CommandError["code"],
+  message: string,
+  extra: Partial<ToolError> = {},
+): Outcome<never> => fail({ ...toolError({ code, message }), ...extra });
+
+const grantOf = (ctx: ToolContext): Grant => ({
+  scopes: ctx.connection.scopes,
+  accountIds: ctx.connection.accountIds,
+});
+
+interface CommandToolSpec<A, Input> {
+  name: string;
+  title: string;
+  description: string;
+  input: Args;
+  command: Command<Input>;
+  prepare(args: A, ctx: ToolContext): Promise<Outcome<Input>>;
+  summary(args: A, rows: number, input: Input): string;
+}
+
+interface Call<Input> {
+  input: Input;
+  expected?: Expected;
+}
+
+const EXPECTED_ARG = {
+  kind: "any",
+  optional: true,
+  description:
+    "Before values from a dry run, as { entity_id: { field: value } }. A changed row answers stale",
+} as const;
+
+export const commandTool = <A, Input>(
+  spec: CommandToolSpec<A, Input>,
+): WriteToolDef<unknown, unknown> => {
+  const run = (call: Call<Input>, ctx: ToolContext, dryRun: boolean) =>
+    ctx.ledger.run(spec.command, call.input, {
+      dryRun,
+      grant: grantOf(ctx),
+      ...(call.expected ? { expected: call.expected } : {}),
+    });
+  const input: Args = { ...spec.input, expected: EXPECTED_ARG };
+  return defineWriteTool<unknown, Call<Input>>({
+    name: spec.name,
+    title: spec.title,
+    description: spec.description,
+    input,
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: spec.command.destructive,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+    limits: "counted",
+    async plan(raw, ctx) {
+      if (!ctx.connection.scopes.includes("ledger:write"))
+        return refuse("insufficient_scope", `${spec.name} needs the ledger:write scope`);
+      const parsed = validateArgs<A & { expected?: Expected }>(input, raw);
+      if (!parsed.ok) return refuse("invalid_input", parsed.error);
+      const { expected, ...args } = parsed.value;
+      const prepared = await spec.prepare(args as A, ctx);
+      if (!prepared.ok) return prepared;
+      const call = { input: prepared.value, ...(expected ? { expected } : {}) };
+      const outcome = await run(call, ctx, true);
+      if (!outcome.ok) return fail(toolError(outcome));
+      const { preview, count } = outcome.plan;
+      return ok({
+        ops: call,
+        preview,
+        rows: count,
+        summary: spec.summary(args as A, count, prepared.value),
+      });
+    },
+    async apply(call, ctx) {
+      const outcome = await run(call, ctx, false);
+      return outcome.ok ? ok({ changeId: outcome.plan.changeId }) : fail(toolError(outcome));
+    },
+  }) as WriteToolDef<unknown, unknown>;
+};

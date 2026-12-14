@@ -1,7 +1,6 @@
-import type { ChangeRecord, Op, RowRef } from "@finances/core";
-import { byKeys, keyedRows } from "../changes/capture.ts";
-import { restoreStatements } from "../changes/restore.ts";
-import { capturedKeys, snapshotSql } from "../changes/snapshot.ts";
+import type { ChangeRecord, JsonValue, Op, RowRef } from "@finances/core";
+import { byKeys, type Capture } from "../changes/capture.ts";
+import { snapshotSql } from "../changes/snapshot.ts";
 import { tracked } from "../changes/tracked.ts";
 
 const NAME = /^[a-z_]+$/;
@@ -11,78 +10,128 @@ const named = (names: string[]) => {
   return names;
 };
 
-const where = (key: ChangeRecord) =>
-  named(Object.keys(key))
-    .map((c) => `${c} = ?`)
-    .join(" AND ");
+export const at = (i: number, source = "value") => `json_extract(${source}, '$[${i}]')`;
 
-const keyOf = (ref: RowRef) => tracked(ref.table).keys.map((k) => ref.key[k] ?? null);
-
-const groupKeys = (refs: RowRef[]) => {
-  const groups = new Map<string, unknown[][]>();
-  for (const ref of refs) {
-    const table = tracked(ref.table).table;
-    const keys = groups.get(table) ?? [];
-    keys.push(keyOf(ref));
-    groups.set(table, keys);
+const groupBy = <T>(items: T[], keyOf: (item: T) => string) => {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const key = keyOf(item);
+    groups.set(key, [...(groups.get(key) ?? []), item]);
   }
-  return groups;
+  return [...groups.values()];
 };
 
-const readTable = async (db: D1Database, table: string, keys: unknown[][]) => {
-  const def = tracked(table);
-  const columns = capturedKeys(def);
-  const found = await db
-    .prepare(
-      `SELECT json_array(${columns.join(", ")}) AS key_json, ${snapshotSql(def, columns)} AS row_json
-       FROM (${keyedRows(table)}) k`,
-    )
-    .bind(JSON.stringify(keys))
-    .all<{ key_json: string; row_json: string | null }>();
-  return found.results.map((r) => [`${table}${r.key_json}`, r.row_json] as const);
+export const opKey = (op: { table: string; key: ChangeRecord }) => {
+  const def = tracked(op.table);
+  const extra = Object.keys(op.key).filter((k) => !def.keys.includes(k));
+  if (extra.length || def.keys.some((k) => !(k in op.key)))
+    throw new Error(`op on ${def.table} must key by ${def.keys.join(", ")}`);
+  return def.keys.map((k) => op.key[k] as JsonValue);
 };
 
 export const readRows = async (db: D1Database, refs: RowRef[]) => {
-  const tables = await Promise.all(
-    [...groupKeys(refs)].map(([table, keys]) => readTable(db, table, keys)),
-  );
-  const rows = new Map(tables.flat());
-  return refs.map((ref) => {
-    const json = rows.get(`${tracked(ref.table).table}${JSON.stringify(keyOf(ref))}`);
-    return json ? (JSON.parse(json) as ChangeRecord) : null;
+  const out: (ChangeRecord | null)[] = refs.map(() => null);
+  const indexed = refs.map((ref, index) => ({ ref, index }));
+  for (const members of groupBy(indexed, ({ ref }) => `${ref.table}|${Object.keys(ref.key)}`)) {
+    const first = members[0] as (typeof members)[number];
+    const def = tracked(first.ref.table);
+    const columns = named(Object.keys(first.ref.key));
+    const keys = JSON.stringify(members.map(({ ref }) => Object.values(ref.key)));
+    const sql = def.tagSet
+      ? `SELECT j.key AS i, ${snapshotSql(def, [at(0, "j.value")])} AS snap FROM json_each(?) j`
+      : `SELECT j.key AS i, t.* FROM json_each(?) j JOIN ${def.table} t
+         ON ${columns.map((c, i) => `t.${c} = ${at(i, "j.value")}`).join(" AND ")}`;
+    const found = await db.prepare(sql).bind(keys).all<ChangeRecord & { i: number }>();
+    for (const { i, snap, ...row } of found.results) {
+      const slot = (members[i] as (typeof members)[number]).index;
+      out[slot] ??= def.tagSet ? JSON.parse(String(snap)) : row;
+    }
+  }
+  return out;
+};
+
+export const opCaptures = (ops: Op[]): Capture[] =>
+  groupBy(ops, (op) => tracked(op.table).table).map((group) => {
+    const keys = [...new Set(group.map((op) => JSON.stringify(opKey(op))))];
+    return byKeys(
+      tracked((group[0] as Op).table).table,
+      keys.map((k) => JSON.parse(k)),
+    );
   });
-};
 
-const upsert = (db: D1Database, table: string, op: Extract<Op, { kind: "upsert" }>) => {
-  const row = { ...op.key, ...op.values };
-  const columns = named(Object.keys(row));
-  const keys = named(Object.keys(op.key));
-  const updates = columns.filter((c) => !keys.includes(c)).map((c) => `${c} = excluded.${c}`);
-  return db
+const valueColumns = (op: Op) =>
+  op.kind === "delete" ? [] : named(Object.keys(op.values)).filter((c) => !(c in op.key));
+
+const tagStatements = (db: D1Database, rows: string) => [
+  db
     .prepare(
-      `INSERT INTO ${table} (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})
-       ON CONFLICT(${keys.join(", ")}) DO UPDATE SET ${updates.join(", ")}`,
+      `DELETE FROM transaction_tags WHERE transaction_id IN (SELECT ${at(0)} FROM json_each(?))`,
     )
-    .bind(...Object.values(row));
-};
+    .bind(rows),
+  db
+    .prepare(
+      `INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id)
+       SELECT ${at(0, "j.value")}, t.value FROM json_each(?) j, json_each(${at(1, "j.value")}) t
+       WHERE EXISTS (SELECT 1 FROM tags WHERE id = t.value)
+         AND EXISTS (SELECT 1 FROM transactions WHERE id = ${at(0, "j.value")})`,
+    )
+    .bind(rows),
+];
 
-export const opStatements = (db: D1Database, op: Op): D1PreparedStatement[] => {
+const groupStatements = (db: D1Database, group: Op[]) => {
+  const op = group[0] as Op;
   const def = tracked(op.table);
-  if (def.tagSet)
-    return restoreStatements(db, [
-      {
-        table: def.table,
-        key: keyOf(op) as string[],
-        from: {},
-        to: op.kind === "delete" ? null : op.values,
-      },
-    ]);
+  const keys = def.keys;
+  const values = valueColumns(op);
+  const rows = JSON.stringify(
+    group.map((o) => [
+      ...opKey(o),
+      ...values.map((c) => (o.kind === "delete" ? null : (o.values[c] ?? null))),
+    ]),
+  );
+  if (def.tagSet) return tagStatements(db, rows).slice(0, op.kind === "delete" ? 1 : 2);
+  const t = def.table;
   if (op.kind === "delete")
     return [
-      db.prepare(`DELETE FROM ${def.table} WHERE ${where(op.key)}`).bind(...Object.values(op.key)),
+      db
+        .prepare(
+          `DELETE FROM ${t} WHERE EXISTS (SELECT 1 FROM json_each(?) WHERE ${keys.map((k, i) => `${t}.${k} = ${at(i)}`).join(" AND ")})`,
+        )
+        .bind(rows),
     ];
-  return [upsert(db, def.table, op)];
+  const source = [...keys, ...values].map((c, i) => `${at(i)} AS ${c}`).join(", ");
+  if (op.kind === "update")
+    return [
+      db
+        .prepare(
+          `UPDATE ${t} SET ${values.map((c) => `${c} = j.${c}`).join(", ")}
+           FROM (SELECT ${source} FROM json_each(?)) j
+           WHERE ${keys.map((k) => `${t}.${k} = j.${k}`).join(" AND ")}`,
+        )
+        .bind(rows),
+    ];
+  const columns = [...keys, ...values];
+  const set = values.length
+    ? `UPDATE SET ${values.map((c) => `${c} = excluded.${c}`).join(", ")}`
+    : "NOTHING";
+  return [
+    db
+      .prepare(
+        `INSERT INTO ${t} (${columns.join(", ")}) SELECT ${columns.join(", ")} FROM (SELECT ${source} FROM json_each(?)) WHERE true
+         ON CONFLICT(${keys.join(", ")}) DO ${set}`,
+      )
+      .bind(rows),
+  ];
 };
 
-export const opCaptures = (ops: Op[]) =>
-  [...groupKeys(ops)].map(([table, keys]) => byKeys(table, keys));
+const signature = (op: Op) => `${op.kind}|${tracked(op.table).table}|${valueColumns(op)}`;
+
+export const opStatements = (db: D1Database, ops: Op[]) => {
+  const runs: Op[][] = [];
+  for (const op of ops) {
+    const last = runs.at(-1);
+    if (last && signature(last[0] as Op) === signature(op)) last.push(op);
+    else runs.push([op]);
+  }
+  return runs.flatMap((run) => groupStatements(db, run));
+};

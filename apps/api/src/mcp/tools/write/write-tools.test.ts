@@ -1,0 +1,220 @@
+import { describe, expect, it } from "vitest";
+import {
+  READ_ONLY,
+  SOME,
+  type WriteFixture,
+  writeFixture,
+} from "../../../../test/mcp/write-fixture.ts";
+import type { Outcome, WriteResult } from "../../contract.ts";
+import { WRITE_TOOLS } from "./index.ts";
+
+type Case = {
+  args: (f: WriteFixture) => Promise<Record<string, unknown>> | Record<string, unknown>;
+  outside?: (f: WriteFixture) => Promise<Record<string, unknown>> | Record<string, unknown>;
+};
+
+const STATEMENT = {
+  account: "Cash Box",
+  start: "2030-01-01",
+  end: "2030-01-31",
+  opening_cents: 10_000,
+  closing_cents: 5_000,
+  rows: [
+    { date: "2030-01-05", amount_cents: -2_000, description: "Cafe Downtown" },
+    { date: "2030-01-20", amount_cents: -3_000, description: "Book Shop" },
+  ],
+};
+
+const CASES: Record<string, Case> = {
+  update_transactions: {
+    args: () => ({
+      ids: ["t1", "t2"],
+      set: { category: "Household", notes: "split", add_tags: ["Trip"] },
+    }),
+    outside: () => ({ ids: ["t1", "t3"], set: { reviewed: true } }),
+  },
+  link_transactions: {
+    args: () => ({ kind: "payback", action: "link", charge_id: "t1", payback_id: "t4" }),
+    outside: () => ({ kind: "transfer", action: "link", out_id: "t1", in_id: "t5" }),
+  },
+  save_rule: {
+    args: () => ({
+      criteria: { merchant: { op: "contains", value: "Corner" } },
+      actions: { setCategoryId: "Household" },
+      position: 0,
+    }),
+    outside: () => ({
+      criteria: { accountIds: ["a2"] },
+      actions: { setCategoryId: "c2" },
+    }),
+  },
+  set_plan: {
+    args: () => ({
+      month: "2030-01",
+      lines: [
+        { category: "Groceries", planned_cents: 40_000 },
+        { category: "c2", planned_cents: 5_000 },
+      ],
+      savings_target_cents: 50_000,
+      sinking_funds: [{ category: "Household", target_cents: 60_000, due_date: "2030-12-01" }],
+    }),
+  },
+  save_category: { args: () => ({ name: "Pets", group: "Life", kind: "expense" }) },
+  save_tag: { args: () => ({ name: "Holiday" }) },
+  save_goal: {
+    args: () => ({ name: "House", target_cents: 300_000, account_ids: ["Everyday Checking"] }),
+    outside: () => ({ id: "g0", account_ids: ["a2"] }),
+  },
+  update_account: {
+    args: () => ({ account: "a1", name: "Bills", hidden: true }),
+    outside: () => ({ account: "Card", hidden: true }),
+  },
+  decide: {
+    args: () => ({
+      recurring: { stream_key: "gym|", decision: "rejected" },
+      insight: { key: "i0" },
+    }),
+  },
+  import_statement: {
+    args: () => STATEMENT,
+    outside: () => ({
+      ...STATEMENT,
+      account: "a4",
+      rows: STATEMENT.rows.slice(1),
+      opening_cents: 8_000,
+    }),
+  },
+  delete_item: { args: (f) => ({ kind: "tag", id: f.tagId }) },
+  undo_change: {
+    args: async (f) => {
+      const done = await f.call("update_transactions", { ids: ["t1"], set: { notes: "x" } });
+      return { change_id: done.ok ? done.value.change_id : "" };
+    },
+    outside: async (f) => {
+      const done = await f.call("update_transactions", { ids: ["t3"], set: { notes: "x" } });
+      return { change_id: done.ok ? done.value.change_id : "" };
+    },
+  },
+  set_preferences: { args: () => ({ values: { showCents: true, spendingChart: "band" } }) },
+};
+
+const ok = (outcome: Outcome<WriteResult>): WriteResult => {
+  if (!outcome.ok) throw new Error(`${outcome.error.code}: ${outcome.error.message}`);
+  return outcome.value;
+};
+
+const fresh = (rows: unknown[] = []) =>
+  rows
+    .map((r) =>
+      JSON.stringify(r)
+        .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "new")
+        .replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, "now"),
+    )
+    .sort();
+
+const plain = (rows: WriteResult["rows"]) => fresh(rows.map(({ label: _, ...r }) => r));
+
+const loggedRows = async (f: WriteFixture, id: string | null) =>
+  (await f.batches())
+    .find((b) => b.id === id)
+    ?.rows.map((r) => ({
+      entity: r.entity,
+      entity_id: r.entityId,
+      field: r.field,
+      before: r.before,
+      after: r.after,
+    }));
+
+describe("write tools", () => {
+  it("lists all 13 writes in the contract order", () => {
+    expect(WRITE_TOOLS.map((t) => t.name)).toEqual(
+      Object.keys(CASES).sort((a, b) => {
+        const order = [
+          "update_transactions",
+          "link_transactions",
+          "save_rule",
+          "set_plan",
+          "save_category",
+          "save_tag",
+          "save_goal",
+          "update_account",
+          "decide",
+          "import_statement",
+          "delete_item",
+          "undo_change",
+          "set_preferences",
+        ];
+        return order.indexOf(a) - order.indexOf(b);
+      }),
+    );
+    expect(WRITE_TOOLS.filter((t) => t.annotations.destructiveHint).map((t) => t.name)).toEqual([
+      "delete_item",
+    ]);
+  });
+
+  describe.each(Object.entries(CASES))("%s", (name, c) => {
+    it("previews in a dry run exactly the rows it logs", async () => {
+      const f = await writeFixture();
+      const args = await c.args(f);
+      const before = (await f.batches()).length;
+      const dry = ok(await f.call(name, { ...args, dry_run: true }));
+      expect(dry.change_id).toBeNull();
+      expect((await f.batches()).length).toBe(before);
+      const real = ok(await f.call(name, args));
+      expect(real.rows_changed).toBeGreaterThan(0);
+      expect(real.rows_changed).toBe(dry.rows_changed);
+      expect(plain(real.rows)).toEqual(plain(dry.rows));
+      expect(fresh(await loggedRows(f, real.change_id))).toEqual(plain(dry.rows));
+    });
+
+    it("undoes back to the start, and undoing the undo reapplies it", async () => {
+      const f = await writeFixture();
+      const args = await c.args(f);
+      const start = await f.dump();
+      const done = ok(await f.call(name, args));
+      const after = await f.dump();
+      expect(after).not.toEqual(start);
+      const undo = ok(await f.call("undo_change", { change_id: done.change_id }));
+      expect(await f.dump()).toEqual(start);
+      ok(await f.call("undo_change", { change_id: undo.change_id }));
+      expect(await f.dump()).toEqual(after);
+    });
+
+    it("refuses a read-only grant and writes nothing", async () => {
+      const f = await writeFixture();
+      const args = await c.args(f);
+      const start = await f.dump();
+      const outcome = await f.call(name, args, READ_ONLY);
+      expect(outcome).toMatchObject({ ok: false, error: { code: "insufficient_scope" } });
+      expect(await f.dump()).toEqual(start);
+    });
+
+    it.runIf(name !== "undo_change")(
+      "refuses a stale expected value and accepts the previewed one",
+      async () => {
+        const f = await writeFixture();
+        const args = await c.args(f);
+        const dry = ok(await f.call(name, { ...args, dry_run: true }));
+        const first = dry.rows.find((r) => r.before !== null);
+        if (!first) return;
+        const wrong = { [first.entity_id]: { [first.field]: "something else" } };
+        expect(await f.call(name, { ...args, expected: wrong })).toMatchObject({
+          ok: false,
+          error: { code: "stale" },
+        });
+        const right = { [first.entity_id]: { [first.field]: first.before } };
+        expect((await f.call(name, { ...args, expected: right })).ok).toBe(true);
+      },
+    );
+
+    it.runIf(c.outside)("refuses an account outside the grant", async () => {
+      const f = await writeFixture();
+      const args = await (c.outside as NonNullable<Case["outside"]>)(f);
+      const start = await f.dump();
+      const outcome = await f.call(name, args, SOME);
+      expect(outcome).toMatchObject({ ok: false, error: { code: "account_not_allowed" } });
+      expect(await f.dump()).toEqual(start);
+      expect((await f.call(name, args)).ok).toBe(true);
+    });
+  });
+});
