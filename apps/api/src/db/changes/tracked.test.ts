@@ -5,7 +5,13 @@ import { changeFixture, dump } from "../../../test/changes/fixture.ts";
 import type { OverridableLedger } from "../ledger.ts";
 import { TRACKED, tracked } from "./tracked.ts";
 
-const FULL = ["transactions", "account_balances", "statement_imports", "plaid_account_links"];
+const FULL = [
+  "transactions",
+  "account_balances",
+  "statement_imports",
+  "plaid_account_links",
+  "transaction_flags",
+];
 
 interface Row {
   key: ChangeRecord;
@@ -107,6 +113,7 @@ const ROWS: Record<string, Row> = {
     key: { id: "b1" },
     values: { charge_id: "t1", payback_id: "t2", confirmed: 1, dismissed: 0 },
   },
+  transaction_flags: { key: { transaction_id: "t3" }, values: { reason: "unmatched" } },
   plaid_account_links: {
     key: { plaid_account_id: "p1" },
     values: { item_id: "item1", monarch_account_id: "a1", confirmed_at: STAMP },
