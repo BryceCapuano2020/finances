@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextCursor } from "./cursor.ts";
+import { nextCursor, upcoming } from "./cursor.ts";
 
 describe("nextCursor", () => {
   it("moves to the next open item", () => {
@@ -14,5 +14,16 @@ describe("nextCursor", () => {
   it("returns null when everything is done", () => {
     expect(nextCursor([true, true], 1)).toBeNull();
     expect(nextCursor([], 0)).toBeNull();
+  });
+});
+
+describe("upcoming", () => {
+  it("lists open items after the cursor, then the ones skipped before it", () => {
+    expect(upcoming([false, false, false, false], 2)).toEqual([3, 0, 1]);
+    expect(upcoming([false, true, false, false], 2)).toEqual([3, 0]);
+  });
+
+  it("is empty when nothing else is open", () => {
+    expect(upcoming([true, false, true], 1)).toEqual([]);
   });
 });

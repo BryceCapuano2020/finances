@@ -107,17 +107,24 @@ export const Card = ({ item, paidBack, tx, account, category, suggested, onComma
         </div>
         <Amount tx={tx} />
         <div className="rv-inline">
-          {ACTIONS.filter((a) => !a.only || a.only === item.kind).map((a) => (
-            <button
-              key={a.type}
-              type="button"
-              className="rv-action"
-              onClick={() => onCommand({ type: a.type } as Command)}
-            >
-              <Key>{a.key}</Key>
-              {a.label}
-            </button>
-          ))}
+          {ACTIONS.map((a) =>
+            a.only && a.only !== item.kind ? (
+              <span key={a.type} className="rv-action vacant" aria-hidden="true">
+                <Key>{a.key}</Key>
+                {a.label}
+              </span>
+            ) : (
+              <button
+                key={a.type}
+                type="button"
+                className="rv-action"
+                onClick={() => onCommand({ type: a.type } as Command)}
+              >
+                <Key>{a.key}</Key>
+                {a.label}
+              </button>
+            ),
+          )}
         </div>
       </div>
       {item.kind === "review" ? (
@@ -149,7 +156,9 @@ export const Card = ({ item, paidBack, tx, account, category, suggested, onComma
             Other
           </button>
         </fieldset>
-      ) : null}
+      ) : (
+        <div className="rv-row vacant" aria-hidden="true" />
+      )}
     </section>
   );
 };

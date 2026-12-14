@@ -163,7 +163,9 @@ test("saving a rule clears the same merchant's other queued items and Undo resto
   expect(await remaining(page)).toBe(before);
 });
 
-test("finished Review hides Next, keeps Previous and uses one empty phrase", async ({ page }) => {
+test("finished Review hides Next, disables Previous and uses one empty phrase", async ({
+  page,
+}) => {
   for (let i = 0; i < 60 && (await card(page).locator("h2").count()); i++) {
     if (await uncategorized(page)) {
       await page.keyboard.press("1");
@@ -177,7 +179,8 @@ test("finished Review hides Next, keeps Previous and uses one empty phrase", asy
   await expect(page.locator(".rv-done")).toHaveText("All reviewed");
   await expect(page.locator(".rv-next")).toHaveCount(0);
   await expect(page.locator(".rv-count")).toHaveCount(0);
-  await page.getByRole("button", { name: /Previous/ }).click();
+  await expect(page.getByRole("button", { name: /Previous/ })).toBeDisabled();
+  await page.locator(".rv-foot").getByRole("button", { name: /Undo/ }).click();
   await expect(card(page).locator("h2")).toBeVisible();
   await expect(page.locator(".rv-next")).toHaveCount(0);
 });
