@@ -90,7 +90,7 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
         const accessToken = itemId ? await plaidItems(c.env.DB, vault).accessToken(itemId) : null;
         if (itemId && !accessToken) return c.json({ error: "Unknown item" }, 404);
         const res = await api<{ link_token: string }>("/link/token/create", {
-          client_name: "Finances",
+          client_name: "Ingot",
           language: "en",
           country_codes: ["US"],
           user: { client_user_id: "owner" },
