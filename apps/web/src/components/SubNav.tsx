@@ -1,15 +1,8 @@
 import { Settings } from "lucide-react";
 import { hasPages, ROOMS, roomOf } from "../lib/hashRoute.ts";
-import { badgeLabel } from "../lib/navBadges.ts";
 import { usePageHref } from "./nav.ts";
 
-export const RoomHeader = ({
-  route,
-  badges,
-}: {
-  route: string;
-  badges: Record<string, number>;
-}) => {
+export const RoomHeader = ({ route }: { route: string }) => {
   const room = roomOf(route);
   const pages = room && hasPages(room) ? room.pages : [];
   const pageHref = usePageHref();
@@ -24,16 +17,6 @@ export const RoomHeader = ({
               aria-current={route === page.path ? "page" : undefined}
             >
               {page.label}
-              {badges[page.path] ? (
-                <span
-                  className="badge"
-                  role="img"
-                  title={badgeLabel(page.path, badges[page.path] ?? 0)}
-                  aria-label={badgeLabel(page.path, badges[page.path] ?? 0)}
-                >
-                  {badges[page.path]}
-                </span>
-              ) : null}
             </a>
           ))}
         </nav>

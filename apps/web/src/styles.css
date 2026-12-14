@@ -103,7 +103,6 @@ textarea {
 .value,
 .cell-input,
 .hchart-text,
-.badge,
 .day-head .num {
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum", "cv11";
@@ -202,12 +201,6 @@ textarea {
   background: var(--accent-soft);
   color: var(--accent-ink);
   font-weight: 600;
-}
-.badge {
-  margin-left: auto;
-  font-size: 11px;
-  line-height: 14px;
-  color: var(--text-3);
 }
 main {
   margin: var(--s5) var(--gutter) var(--s7) 0;

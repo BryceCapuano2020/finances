@@ -1,0 +1,231 @@
+.act-day h2 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+  margin: 0 0 var(--s1);
+}
+.act-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.act-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 112px;
+  align-items: center;
+  gap: var(--s3);
+  padding-right: var(--s2);
+  border-radius: var(--r-md);
+}
+.act-row:has(.act-toggle:not(:disabled):hover, [aria-expanded="true"]) {
+  background: var(--surface-2);
+}
+.act-cells {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 72px 200px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s3);
+}
+.act-toggle {
+  display: block;
+  padding: var(--s3) var(--s2);
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.act-toggle:disabled {
+  cursor: default;
+}
+.act-time {
+  white-space: nowrap;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.act-who {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+}
+.act-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.act-ico {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.act-ico.agent {
+  background: #e7f0ef;
+  color: var(--chart-1);
+}
+.act-ico.sync {
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.act-what {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  color: var(--text-3);
+}
+.act-obj {
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.act-pill {
+  font-size: 12px;
+  padding: 2px var(--s2);
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  white-space: nowrap;
+}
+.act-pill.old {
+  background: var(--surface-2);
+  color: var(--text-2);
+  text-decoration: line-through;
+}
+.act-action {
+  text-align: right;
+}
+.act-chip {
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 7px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.act-batch.undone :is(.act-obj, .act-name) {
+  color: var(--text-3);
+}
+.act-detail {
+  margin: 0 var(--s2) var(--s3) 84px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow-x: auto;
+}
+.act-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.act-table th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+  padding: var(--s2) var(--s3);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.act-table td {
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--line-faint);
+}
+.act-table tr:last-child td {
+  border-bottom: 0;
+}
+.act-stack {
+  display: none;
+}
+.act-more {
+  display: block;
+  padding: var(--s2) var(--s3);
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.act-more:hover {
+  color: var(--text);
+}
+.act-load {
+  display: block;
+  margin: var(--s5) auto 0;
+}
+@media (min-width: 641px) {
+  .act-action .btn:not(#hit) {
+    min-height: 0;
+    min-width: 0;
+    padding: var(--s1) var(--s3);
+  }
+}
+@media (max-width: 640px) {
+  .act-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  .act-action {
+    padding-top: var(--s1);
+  }
+  .act-action .btn {
+    border: 0;
+    background: none;
+    color: var(--accent-ink);
+    font-weight: 600;
+  }
+  .act-cells {
+    grid-template-columns: 64px minmax(0, 1fr);
+    row-gap: var(--s1);
+  }
+  .act-what {
+    grid-column: 2;
+    flex-wrap: wrap;
+  }
+  .act-obj {
+    flex-basis: 100%;
+    white-space: normal;
+  }
+  .act-detail {
+    margin-left: var(--s2);
+  }
+  .act-table {
+    display: none;
+  }
+  .act-stack {
+    display: block;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .act-stack li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    padding: var(--s3);
+  }
+  .act-stack-head {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--s3);
+  }
+  .act-stack-change {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+    color: var(--text-3);
+  }
+}

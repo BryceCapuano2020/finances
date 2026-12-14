@@ -53,19 +53,7 @@ test.describe("toast", () => {
   });
 });
 
-test.describe("connections badge", () => {
-  test("counts every row that needs attention", async ({ page }) => {
-    const syncs = demoSyncs();
-    await openLive(page, "/settings/connections", {
-      "GET /api/sync-status": respond(200, { ...syncs, plaid: { ...syncs.plaid, ok: false } }),
-    });
-    const flagged = page.locator(".conn-status:is(.neg, .caution)");
-    await expect.poll(() => flagged.count()).toBeGreaterThan(1);
-    const failed = await flagged.count();
-    const badge = nav(page).getByRole("img", { name: `${failed} need attention` });
-    await expect(badge).toHaveText(String(failed));
-  });
-
+test.describe("connections", () => {
   test("a failed Monarch import is never counted or called Failed", async ({ page }) => {
     const syncs = demoSyncs();
     await openLive(page, "/settings/connections", {
@@ -75,7 +63,6 @@ test.describe("connections badge", () => {
     await expect(row).not.toContainText("Failed");
     await expect(row).toContainText("1 closed");
     await expect(row).toContainText(/[A-Z][a-z]{2} \d{1,2}, \d{4}/);
-    await expect(nav(page).getByRole("img", { name: /need attention/ })).toHaveText("2");
   });
 });
 

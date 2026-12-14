@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo } from "react";
+import { type ReactNode, useEffect } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { LayerOverlays, LayersProvider } from "./components/Layers.tsx";
 import { OfflineStrip } from "./components/OfflineStrip.tsx";
@@ -11,13 +11,10 @@ import { ToastProvider } from "./components/Toast.tsx";
 import { DataProvider, useData } from "./data.tsx";
 import { useFocusParam } from "./hooks/useFocusParam.ts";
 import { pageTitle } from "./lib/hashRoute.ts";
-import { coreSnapshot } from "./lib/merchant.ts";
-import { navBadges } from "./lib/navBadges.ts";
-import { staleAccounts } from "./lib/networth.ts";
-import { attentionCount } from "./lib/plaid.ts";
 import { needsReviewCount } from "./lib/reviewCount.ts";
 import { useLocation, useRoute, useRouteEffects } from "./router.ts";
 import { Accounts } from "./screens/Accounts.tsx";
+import { Activity } from "./screens/Activity.tsx";
 import { Budget } from "./screens/Budget.tsx";
 import { Categories } from "./screens/Categories.tsx";
 import { Connections } from "./screens/Connections.tsx";
@@ -37,6 +34,7 @@ const SCREENS: Record<string, () => React.JSX.Element> = {
   "/settings/categories": Categories,
   "/settings/rules": Rules,
   "/settings/connections": Connections,
+  "/settings/activity": Activity,
 };
 
 const Frame = ({
@@ -80,31 +78,22 @@ const Frame = ({
 const Shell = () => {
   const location = useLocation();
   const route = location.path;
-  const { snapshot, demo, refreshing, today, plaidItems, syncs } = useData();
+  const { snapshot, demo, refreshing } = useData();
   useRouteEffects(pageTitle(route));
   useFocusParam();
   const Screen = SCREENS[route] ?? Dashboard;
   const reviewWaiting = needsReviewCount(snapshot) > 0;
-  const stale = new Set(staleAccounts(snapshot.accounts, today).map((a) => a.institution));
-  const broken = attentionCount(plaidItems, syncs, stale);
-  const badges = useMemo(() => navBadges(coreSnapshot(snapshot), broken), [snapshot, broken]);
   return (
     <Frame
       route={route}
       refreshing={refreshing}
       sidebar={
         <>
-          <Sidebar
-            route={route}
-            badges={badges}
-            reviewWaiting={reviewWaiting}
-            demo={demo}
-            sync={<SyncPill />}
-          />
+          <Sidebar route={route} reviewWaiting={reviewWaiting} demo={demo} sync={<SyncPill />} />
           <TabBar route={route} reviewWaiting={reviewWaiting} />
         </>
       }
-      top={<RoomHeader route={route} badges={badges} />}
+      top={<RoomHeader route={route} />}
     >
       <ErrorBoundary resetKey={`${location.path}?${location.params}`} title={pageTitle(route)}>
         <Screen />

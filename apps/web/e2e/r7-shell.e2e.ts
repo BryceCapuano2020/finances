@@ -248,19 +248,12 @@ test.describe("routes and titles", () => {
 });
 
 test.describe("sidebar", () => {
-  test("Settings always opens Categories and badges say what they count", async ({ page }) => {
+  test("Settings always opens Categories and the sub-nav shows no counts", async ({ page }) => {
     await openDemo(page, "/spending");
     const settings = nav(page).getByRole("link", { name: /^Settings/ });
     await expect(settings).toHaveAttribute("href", "#/settings/categories");
-    await expect(settings.locator(".badge")).toHaveCount(0);
     await settings.click();
-    const rules = nav(page).getByRole("link", { name: /^Rules/ });
-    await expect(rules.locator(".badge")).toHaveAttribute("title", /\d+ flagged/);
-    await expect(
-      nav(page)
-        .getByRole("link", { name: /^Connections/ })
-        .locator(".badge"),
-    ).toHaveAttribute("title", "2 need attention");
+    await expect(nav(page).locator(".badge")).toHaveCount(0);
   });
 
   test("the active Settings row is as wide as the other rooms", async ({ page }) => {
