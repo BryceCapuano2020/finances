@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   describePreferences,
+  displayPagePreferences,
   PREFERENCES,
   type PreferenceSpec,
   parsePreferencePatch,
@@ -19,6 +20,12 @@ describe("registry", () => {
       expect(spec.description.length, key).toBeGreaterThan(0);
       expect(preferenceError(spec as PreferenceSpec, spec.default), key).toBeNull();
     }
+  });
+});
+
+describe("displayPagePreferences", () => {
+  it("puts Show cents first and leaves choices that live on their own screens out", () => {
+    expect(displayPagePreferences()).toEqual(["showCents"]);
   });
 });
 

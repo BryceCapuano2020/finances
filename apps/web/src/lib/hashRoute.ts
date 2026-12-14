@@ -40,6 +40,7 @@ export const ROOMS: Record<RoomId, Room> = {
       { path: "/settings/rules", label: "Rules" },
       { path: "/settings/connections", label: "Connections" },
       { path: "/settings/activity", label: "Activity" },
+      { path: "/settings/display", label: "Display" },
     ],
   },
 };

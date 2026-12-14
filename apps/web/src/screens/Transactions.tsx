@@ -6,7 +6,7 @@ import { useToast } from "../components/Toast.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useEditors } from "../hooks/useEditors.ts";
-import { countedAmounts, daySpent, spentOf } from "../lib/countedList.ts";
+import { countedAmounts, dayShown, spentOf } from "../lib/countedList.ts";
 import { longDay, monthLabel } from "../lib/dates.ts";
 import { formatDollars, formatNet } from "../lib/format.ts";
 import { groupByDay } from "../lib/groupByDay.ts";
@@ -122,7 +122,7 @@ export const Transactions = () => {
     [transactions, query, categories, titleOf, reviewQueueIds],
   );
   const groups = useMemo(() => groupByDay(filtered), [filtered]);
-  const daySpend = useMemo(() => daySpent(snapshot, filtered), [snapshot, filtered]);
+  const daySpend = useMemo(() => dayShown(snapshot, filtered), [snapshot, filtered]);
   const spent = useMemo(
     () => (countedMonth ? spentOf(filtered, countedAmounts(snapshot, [countedMonth])) : 0),
     [filtered, snapshot, countedMonth],
@@ -267,7 +267,7 @@ export const Transactions = () => {
             <section key={g.date} aria-label={g.date}>
               <h3 className="day-head">
                 <span>{longDay(g.date)}</span>
-                <DaySpend cents={daySpend.get(g.date) ?? 0} />
+                <DaySpend cents={daySpend.totals.get(g.date) ?? 0} />
               </h3>
               {g.items.map((t) => {
                 return (
@@ -278,6 +278,8 @@ export const Transactions = () => {
                     tags={(t.tagIds ?? []).map((id) => tagNames.get(id) ?? id)}
                     net={paybackNet(t, links, byId)}
                     isTransfer={transfers.has(t.id)}
+                    shownCents={daySpend.rows.get(t.id)}
+                    shownAsNet={daySpend.partial.has(t.id)}
                     selected={t.id === cursorId}
                     onSelect={() => {
                       setCursorId(t.id);

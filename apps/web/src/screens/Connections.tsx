@@ -2,7 +2,6 @@ import { Card, PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { dateInputLabel } from "../lib/dates.ts";
 import { lastImportDate } from "../lib/importDate.ts";
-import { DisplayCard } from "./connections/DisplayCard.tsx";
 import { PlaidItems } from "./connections/PlaidItems.tsx";
 import { SourceRow } from "./connections/SourceRow.tsx";
 
@@ -36,7 +35,6 @@ export const Connections = () => {
           );
         })}
       </Card>
-      <DisplayCard />
     </>
   );
 };

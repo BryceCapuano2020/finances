@@ -7,11 +7,12 @@ export const txAmount = (
   tx: Transaction,
   category: Category | undefined,
   isTransfer: boolean,
+  cents = tx.amountCents,
 ): { text: string; tone: "pos" | "muted" | "" } => {
   const tone = isTransfer ? "muted" : rowTone(category);
   const inflow = tx.amountCents > 0;
   return {
-    text: formatSigned(tx.amountCents),
+    text: formatSigned(cents),
     tone: inflow && tone === "" ? "pos" : tone,
   };
 };

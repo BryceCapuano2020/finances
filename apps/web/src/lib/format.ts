@@ -17,6 +17,21 @@ export const formatNet = (value: number): string => core.formatNet(value, { cent
 export const rowsToShow = (values: number[]): number[] =>
   cents ? values : core.roundedToDollars(values);
 
+const DOLLAR = 100;
+
+export const rowsToTotal = (values: number[], total: number): number[] => {
+  const floors = values.map((v) => Math.floor(v / DOLLAR));
+  const extra = total / DOLLAR - floors.reduce((sum, d) => sum + d, 0);
+  if (cents || !Number.isInteger(extra) || extra < 0 || extra > values.length)
+    return rowsToShow(values);
+  const order = values
+    .map((v, index) => ({ index, remainder: v - Math.floor(v / DOLLAR) * DOLLAR }))
+    .sort((a, b) => b.remainder - a.remainder || a.index - b.index)
+    .slice(0, extra);
+  for (const { index } of order) floors[index] = (floors[index] ?? 0) + 1;
+  return floors.map((d) => d * DOLLAR);
+};
+
 export const rowsByKeyToShow = (values: Map<string, number>): Map<string, number> =>
   cents ? values : core.roundedByKey(values);
 

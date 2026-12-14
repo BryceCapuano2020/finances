@@ -6,6 +6,7 @@ import {
   formatNet,
   formatSigned,
   rowsToShow,
+  rowsToTotal,
   setShowCents,
   signed,
 } from "./format.ts";
@@ -47,5 +48,22 @@ describe("show cents", () => {
     expect(rowsToShow(rows)).toEqual([3_400, 3_300, 3_300]);
     setShowCents(true);
     expect(rowsToShow(rows)).toEqual(rows);
+  });
+});
+
+describe("rowsToTotal", () => {
+  it("rounds rows so they add up to a whole-dollar total", () => {
+    expect(rowsToTotal([3_340, 3_340, 3_340], 10_000)).toEqual([3_400, 3_300, 3_300]);
+    expect(rowsToTotal([3_360, 3_360, 3_360], 10_000)).toEqual([3_400, 3_300, 3_300]);
+    expect(rowsToTotal([-2_550, 12_550], 10_000)).toEqual([-2_500, 12_500]);
+  });
+
+  it("rounds on their own when the total is not their sum", () => {
+    expect(rowsToTotal([1_040, 2_060], 9_900)).toEqual([1_000, 2_100]);
+  });
+
+  it("keeps exact cents when shown", () => {
+    setShowCents(true);
+    expect(rowsToTotal([3_340, 3_340], 6_700)).toEqual([3_340, 3_340]);
   });
 });

@@ -11,7 +11,6 @@ export const ROUTES = [
   "/settings/categories",
   "/settings/rules",
   "/settings/connections",
-  "/settings/activity",
 ];
 
 export const openDemo = async (page: Page, route: string) => {

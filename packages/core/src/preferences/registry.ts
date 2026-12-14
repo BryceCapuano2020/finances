@@ -1,6 +1,7 @@
 interface Described {
   label: string;
   description: string;
+  onDisplayPage?: boolean;
 }
 
 export type PreferenceSpec = Described &
@@ -16,6 +17,7 @@ export const PREFERENCES = {
     default: false,
     label: "Show cents",
     description: "Show money to the cent. Off shows whole dollars.",
+    onDisplayPage: true,
   },
   spendingChart: {
     type: "enum",
@@ -94,3 +96,6 @@ export const parsePreferencePatch = (body: unknown): PatchResult => {
 
 export const describePreferences = (values: Preferences): PreferenceInfo[] =>
   KEYS.map((key) => ({ key, value: values[key], ...PREFERENCES[key] }));
+
+export const displayPagePreferences = (): PreferenceKey[] =>
+  KEYS.filter((key) => (PREFERENCES[key] as PreferenceSpec).onDisplayPage === true);

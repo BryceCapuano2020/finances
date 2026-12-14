@@ -62,6 +62,7 @@ const KEYWORDS: Record<string, string> = {
   "/settings/categories": "category",
   "/settings/rules": "rule",
   "/settings/connections": "banks sync plaid connect",
+  "/settings/display": "cents money preferences",
 };
 
 const squash = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, "");

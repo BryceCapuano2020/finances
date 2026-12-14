@@ -36,21 +36,21 @@ const expectCents = async (page: Page) => {
 test("amounts show whole dollars until Show cents is on, and Undo turns it off", async ({
   page,
 }) => {
-  await openDemo(page, "/settings/connections");
+  await openDemo(page, "/settings/display");
   await expect(showCents(page)).not.toBeChecked();
   await expectWhole(page);
 
-  await goTo(page, "/settings/connections");
+  await goTo(page, "/settings/display");
   await flip(page);
   await expect(showCents(page)).toBeChecked();
-  await expect(page.getByRole("status")).toContainText("Cents shown");
+  await expect(page.getByRole("status")).toContainText("Show cents on");
   await expectCents(page);
 
   await page.reload();
   await page.locator("main h1").waitFor();
   await expectCents(page);
 
-  await goTo(page, "/settings/connections");
+  await goTo(page, "/settings/display");
   await flip(page);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(showCents(page)).toBeChecked();
@@ -62,7 +62,7 @@ test("amounts show whole dollars until Show cents is on, and Undo turns it off",
 test("Show cents saves through the preferences endpoint", async ({ page }) => {
   const patches: unknown[] = [];
   let saved: Record<string, unknown> = {};
-  await openLive(page, "/settings/connections", {
+  await openLive(page, "/settings/display", {
     "GET /api/snapshot": (r) =>
       r.fulfill({
         contentType: "application/json",
@@ -91,4 +91,56 @@ test("the Plan comparison is a saved preference", async ({ page }) => {
     "true",
   );
   expect(await page.evaluate(() => localStorage.getItem("plan-compare"))).toBeNull();
+});
+
+test("Display sits after Activity in the Settings sub-nav with no count", async ({ page }) => {
+  await openDemo(page, "/settings/display");
+  await expect(page.locator("main h1")).toHaveText("Display");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  const links = nav.locator('a[href*="#/settings/"]');
+  const labels = await links.allInnerTexts();
+  expect(labels.slice(-2).map((t) => t.trim())).toEqual(["Activity", "Display"]);
+  await expect(nav.getByRole("link", { name: "Display", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await openDemo(page, "/settings/connections");
+  await expect(page.getByRole("switch", { name: "Show cents" })).toHaveCount(0);
+});
+
+test("on a phone the Settings sub-nav scrolls Display into view", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openDemo(page, "/settings/display");
+  const display = page
+    .getByRole("navigation", { name: "Settings" })
+    .getByRole("link", { name: "Display", exact: true });
+  await expect(display).toBeInViewport({ ratio: 1 });
+  await expect(display).toHaveAttribute("aria-current", "page");
+});
+
+const signedCents = (text: string) =>
+  Math.round(Number(text.replace(/[^0-9.]/g, "")) * 100) * (text.trim().startsWith("+") ? -1 : 1);
+
+test("every Transactions day total is the sum of its counted rows in whole dollars", async ({
+  page,
+}) => {
+  await openDemo(page, "/spending/transactions");
+  const days = page.locator("section", { has: page.locator(".tx-block") });
+  await expect(days.first()).toBeVisible();
+  let checked = 0;
+  for (const day of await days.all()) {
+    const head = await day.locator(".day-head .num").allInnerTexts();
+    const amounts = await day
+      .locator('.tx-block[data-counted="amount"] .num.r')
+      .evaluateAll((els) => els.map((el) => el.firstChild?.textContent ?? ""));
+    const nets = await day
+      .locator('.tx-block[data-counted="net"] .net-line span:last-child')
+      .allInnerTexts();
+    const rows = [...amounts, ...nets].map(signedCents);
+    const total = rows.reduce((sum, c) => sum + c, 0);
+    for (const c of rows) expect(Math.abs(c % 100)).toBe(0);
+    expect(head.length === 0 ? 0 : signedCents(head[0] ?? ""), head[0]).toEqual(total);
+    checked += 1;
+  }
+  expect(checked).toBeGreaterThan(5);
 });

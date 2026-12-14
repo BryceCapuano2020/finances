@@ -33,6 +33,7 @@ describe("preferences", () => {
       default: false,
       label: "Show cents",
       description: PREFERENCES.showCents.description,
+      onDisplayPage: true,
     });
   });
 
