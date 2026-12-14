@@ -93,7 +93,7 @@ test.describe("review bug round", () => {
     const extra = Number(toast.match(/(\d+) updated/)?.[1] ?? 0);
     expect(await remaining(page)).toBe(before - 1 - extra);
     expect(extra).toBeGreaterThan(0);
-    await page.keyboard.press("z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(() => remaining(page)).toBe(before);
   });
 
