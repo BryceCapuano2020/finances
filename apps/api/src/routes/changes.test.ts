@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { changeFixture } from "../../test/changes/fixture.ts";
+import { d1Ledger } from "../db/ledger.ts";
 import { ledgerRoutes } from "./ledger.ts";
 
 const setup = async () => {
@@ -58,6 +59,55 @@ describe("change routes", () => {
     const res = await send("POST", `/changes/${id}/undo`);
     expect(res.status).toBe(409);
     expect(res.body.rows).toHaveLength(1);
+  });
+
+  it("undoes what has not moved on and reports the skipped rows", async () => {
+    const { send, ledger } = await setup();
+    await ledger.setOverrides(["t1", "t2"], { notes: "trip" });
+    const id = (await send("GET", "/changes")).body.batches[0].id;
+    await ledger.setOverride("t2", { notes: "work" });
+    const preview = await send("POST", `/changes/${id}/undo?dryRun=1`);
+    expect(preview.body.skipped.length).toBeGreaterThan(0);
+    const res = await send("POST", `/changes/${id}/undo`);
+    expect(res.status).toBe(200);
+    expect(res.body.undoes).toBe(id);
+    expect(res.body.skipped.every((r: { entityId: string }) => r.entityId === "t2")).toBe(true);
+  });
+
+  it("filters the log and undoes an agent session", async () => {
+    const { send, db } = await setup();
+    const agent = (sessionId: string, tool: string) =>
+      d1Ledger(
+        db,
+        () => "2030-01-01T09:00:00Z",
+        () => crypto.randomUUID(),
+        { kind: "agent", clientId: "cli", name: "Helper", connectionId: "conn1" },
+        { tool, summary: `${tool} summary`, sessionId },
+      );
+    await agent("s1", "save_tag").createTag("Trip");
+    await agent("s1", "update_transactions").setOverrides(["t1"], { notes: "trip" });
+    await send("PUT", "/budget/2030-01/c1", { plannedCents: 100 });
+    const listed = await send(
+      "GET",
+      "/changes?connection=conn1&tool=save_tag&from=2030-01-01&to=2030-01-01",
+    );
+    expect(listed.body.batches).toEqual([
+      expect.objectContaining({
+        tool: "save_tag",
+        sessionId: "s1",
+        connectionId: "conn1",
+        summary: "save_tag summary",
+      }),
+    ]);
+    expect((await send("GET", "/changes?connection=app")).body.batches).toHaveLength(1);
+    expect((await send("GET", "/changes?session=s1")).body.batches).toHaveLength(2);
+    expect((await send("GET", "/changes?from=June")).status).toBe(400);
+    const undone = await send("POST", "/changes/sessions/s1/undo");
+    expect(undone.status).toBe(200);
+    expect(undone.body.batches).toHaveLength(2);
+    expect(undone.body.skipped).toEqual([]);
+    expect((await send("POST", "/changes/sessions/s1/undo")).status).toBe(409);
+    expect((await send("POST", "/changes/sessions/nope/undo")).status).toBe(404);
   });
 
   it("refuses to undo a sync batch", async () => {

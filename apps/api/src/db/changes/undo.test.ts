@@ -34,6 +34,32 @@ describe("undo", () => {
     });
   });
 
+  it("restores the rows that did not move on and reports the ones that did", async () => {
+    const { ledger, latest } = await changeFixture();
+    await ledger.setOverrides(["t1", "t2"], { notes: "trip" });
+    const both = await latest();
+    await ledger.setOverride("t2", { notes: "work" });
+    const preview = await ledger.undoChange(both?.id ?? "", true);
+    expect(preview.kind === "preview" && new Set(preview.skipped.map((r) => r.entityId))).toEqual(
+      new Set(["t2"]),
+    );
+    const outcome = await ledger.undoChange(both?.id ?? "", false);
+    if (outcome.kind !== "done") throw new Error(outcome.kind);
+    expect(outcome.skipped.every((r) => r.entityId === "t2")).toBe(true);
+    expect(outcome.skipped).toContainEqual(
+      expect.objectContaining({ field: "notes", after: "trip" }),
+    );
+    expect(new Set(outcome.batch.rows.map((r) => r.entityId))).toEqual(new Set(["t1"]));
+    const notes = await ledger.transactions({ from: "2026-01-01", to: "2026-01-31", limit: 9 });
+    expect(notes.find((t) => t.id === "t1")?.notes).toBe("");
+    expect(notes.find((t) => t.id === "t2")?.notes).toBe("work");
+    const redo = await ledger.undoChange(outcome.batch.id, false);
+    expect(redo.kind).toBe("done");
+    expect((await ledger.changes(null, 9)).batches.find((b) => b.id === both?.id)?.undoneBy).toBe(
+      undefined,
+    );
+  });
+
   it("allows an undo when a later change touched another field", async () => {
     const { ledger, latest } = await changeFixture();
     await ledger.updateCategory("c1", { name: "Food" });
@@ -54,6 +80,7 @@ describe("undo", () => {
     expect(outcome).toEqual({
       kind: "preview",
       rows: [expect.objectContaining({ field: "*", before: expect.any(Object), after: null })],
+      skipped: [],
     });
     expect((await ledger.changes(null, 50)).batches[0]?.undoneBy).toBeUndefined();
   });

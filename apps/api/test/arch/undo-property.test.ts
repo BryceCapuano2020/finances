@@ -125,13 +125,23 @@ const WRITES: Record<string, Write> = {
   updateRule: (l) => l.updateRule("r0", { criteria: { statementContains: "BUS" } }),
   deleteRule: (l) => l.deleteRule("r0"),
   reorderRules: async (l, db) => l.reorderRules((await ids(db, "SELECT id FROM rules")).reverse()),
-  applyRuleChanges: async (l, db, rng) =>
-    l.applyRuleChanges(
-      [{ id: pick(rng, await tx(db)), categoryId: pick(rng, await cats(db)), merchant: "Ruled" }],
-      { kind: "rule", ruleId: "r0", name: "SHOP" },
-    ),
+  applyRuleToExisting: async (l, _, rng) =>
+    l.applyRuleToExisting(rng() < 0.5 ? "r0" : null, "2030-02-01"),
   restoreStates: async (l, db, rng) =>
-    l.restoreStates([{ id: pick(rng, await tx(db)), categoryId: null, merchant: "Restored" }]),
+    l.restoreStates([
+      {
+        id: pick(rng, await tx(db)),
+        categoryId: null,
+        merchant: "Restored",
+        tagIds: [],
+        countAsSpending: rng() < 0.5,
+      },
+    ]),
+  setOverrides: async (l, db, rng) =>
+    l.setOverrides((await tx(db)).filter(() => rng() < 0.5).concat("t0"), {
+      categoryId: pick(rng, await cats(db)),
+      notes: `bulk ${int(rng, 1, 9)}`,
+    }),
   setRecurringDecision: (l, _, rng) =>
     l.setRecurringDecision("s0", pick(rng, ["confirmed", "rejected"])),
   confirmTransferPair: async (l, db, rng) => {
@@ -176,6 +186,16 @@ const WRITES: Record<string, Write> = {
   savePreferences: (l, _, rng) =>
     l.savePreferences({ showCents: rng() < 0.5, spendingChart: pick(rng, ["flexible", "band"]) }),
 };
+
+const SESSION_WRITES = [
+  "recategorize",
+  "editTransaction",
+  "setOverrides",
+  "setBudgetLine",
+  "createRule",
+  "updateCategory",
+  "applyRuleToExisting",
+];
 
 const batchIds = async (ledger: OverridableLedger) =>
   (await ledger.changes(null, 200)).batches.map((b) => b.id).reverse();
@@ -226,29 +246,72 @@ describe("undo is proven on synthetic ledgers", () => {
   );
 
   it.each(SEEDS.slice(0, 6))(
-    "an agent session undone together returns to the start (seed %i)",
+    "an agent session of calls undone together returns to the start (seed %i)",
     async (seed) => {
       const rng = seeded(seed);
-      const agent: ChangeActor = { kind: "agent", clientId: "client", name: "Agent" };
-      const { db, ledger } = await syntheticLedger(rng, agent);
+      const { db, ledger } = await syntheticLedger(rng);
       const start = await dump(db);
-      const session: string[] = [];
+      const agent: ChangeActor = {
+        kind: "agent",
+        clientId: "cli",
+        name: "Agent",
+        connectionId: "c",
+      };
+      let tick = 0;
+      const clock = () => `2030-02-01T00:${String(tick++ % 60).padStart(2, "0")}:00Z`;
       for (let i = 0; i < 5; i += 1) {
-        const name = pick(rng, [
-          "recategorize",
-          "editTransaction",
-          "setBudgetLine",
-          "createRule",
-          "updateCategory",
-        ]);
-        session.push(...(await record(ledger, () => (WRITES[name] as Write)(ledger, db, rng))));
+        const name = pick(rng, SESSION_WRITES);
+        const call = d1Ledger(db, clock, () => `call${tick++}`, agent, {
+          tool: name,
+          summary: name,
+        });
+        await (WRITES[name] as Write)(call, db, rng);
       }
       const page = await ledger.changes(null, 50);
-      expect(
-        page.batches.filter((b) => session.includes(b.id)).every((b) => b.actor.kind === "agent"),
-      ).toBe(true);
-      await undoNewestFirst(ledger, session);
+      expect(new Set(page.batches.map((b) => b.sessionId)).size).toBe(1);
+      expect(page.batches.every((b) => b.actor.kind === "agent")).toBe(true);
+      const outcome = await ledger.undoSession(page.batches[0]?.sessionId ?? "");
+      expect(outcome).toMatchObject({ kind: "done", skipped: [] });
       expect(await dump(db)).toEqual(start);
+    },
+  );
+
+  it.each(SEEDS.slice(0, 6))(
+    "an undone session skips and reports what the user edited since (seed %i)",
+    async (seed) => {
+      const rng = seeded(seed);
+      const { db, ledger } = await syntheticLedger(rng);
+      const agent: ChangeActor = {
+        kind: "agent",
+        clientId: "cli",
+        name: "Agent",
+        connectionId: "c",
+      };
+      const call = (tool: string) =>
+        d1Ledger(
+          db,
+          () => "2030-02-01T00:00:00Z",
+          () => crypto.randomUUID(),
+          agent,
+          {
+            tool,
+            summary: tool,
+            sessionId: "session",
+          },
+        );
+      const ids = await tx(db);
+      await call("update_transactions").setOverrides(ids, { notes: "agent" });
+      const kept = pick(rng, ids);
+      await ledger.setOverride(kept, { notes: "mine" });
+      const outcome = await ledger.undoSession("session");
+      if (outcome.kind !== "done") throw new Error(outcome.kind);
+      expect(new Set(outcome.skipped.map((r) => r.entityId))).toEqual(new Set([kept]));
+      const notes = await db
+        .prepare(
+          "SELECT transaction_id, notes FROM transaction_overrides WHERE notes = 'agent' OR notes = 'mine'",
+        )
+        .all<{ transaction_id: string; notes: string }>();
+      expect(notes.results).toEqual([{ transaction_id: kept, notes: "mine" }]);
     },
   );
 });

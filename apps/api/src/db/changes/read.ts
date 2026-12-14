@@ -1,4 +1,10 @@
-import { type ChangeBatch, type ChangeRecord, type ChangeRow, fieldRows } from "@finances/core";
+import {
+  type ChangeBatch,
+  type ChangeFilter,
+  type ChangeRecord,
+  type ChangeRow,
+  fieldRows,
+} from "@finances/core";
 import { tracked } from "./tracked.ts";
 
 export interface StoredRow {
@@ -20,6 +26,10 @@ interface BatchRow {
   counts_json: string | null;
   undoes: string | null;
   undone_by: string | null;
+  connection_id: string | null;
+  session_id: string | null;
+  tool: string | null;
+  summary: string | null;
 }
 
 export const parseRecord = (json: string | null) =>
@@ -50,6 +60,10 @@ const toBatch = (b: BatchRow, rows: StoredRow[]): ChangeBatch => ({
   ...(b.undone_by ? { undoneBy: b.undone_by } : {}),
   ...(b.undoes ? { undoes: b.undoes } : {}),
   ...(b.counts_json ? { counts: JSON.parse(b.counts_json) } : {}),
+  ...(b.connection_id ? { connectionId: b.connection_id } : {}),
+  ...(b.session_id ? { sessionId: b.session_id } : {}),
+  ...(b.tool ? { tool: b.tool } : {}),
+  ...(b.summary ? { summary: b.summary } : {}),
 });
 
 export interface ChangePage {
@@ -73,15 +87,34 @@ export const changeBatch = async (db: D1Database, id: string) => {
   return b && toBatch(b, await storedRows(db, id));
 };
 
+const APP_CONNECTION = "app";
+
+const FILTERED = `SELECT * FROM change_batches WHERE seq < ?1
+  AND (?2 IS NULL OR (?2 = '${APP_CONNECTION}' AND connection_id IS NULL) OR connection_id = ?2)
+  AND (?3 IS NULL OR tool = ?3)
+  AND (?4 IS NULL OR session_id = ?4)
+  AND (?5 IS NULL OR at >= ?5)
+  AND (?6 IS NULL OR substr(at, 1, length(?6)) <= ?6)
+  ORDER BY seq DESC LIMIT ?7`;
+
 export const changePage = async (
   db: D1Database,
   before: number | null,
   limit: number,
+  filter: ChangeFilter = {},
 ): Promise<ChangePage> => {
   const batches = (
     await db
-      .prepare("SELECT * FROM change_batches WHERE seq < ? ORDER BY seq DESC LIMIT ?")
-      .bind(before ?? Number.MAX_SAFE_INTEGER, limit)
+      .prepare(FILTERED)
+      .bind(
+        before ?? Number.MAX_SAFE_INTEGER,
+        filter.connection ?? null,
+        filter.tool ?? null,
+        filter.sessionId ?? null,
+        filter.from ?? null,
+        filter.to ?? null,
+        limit,
+      )
       .all<BatchRow>()
   ).results;
   const rows = (

@@ -1,5 +1,7 @@
 import type { ChangeRecord, Op, RowRef } from "@finances/core";
-import { byKey } from "../changes/capture.ts";
+import { byKeys, keyedRows } from "../changes/capture.ts";
+import { restoreStatements } from "../changes/restore.ts";
+import { capturedKeys, snapshotSql } from "../changes/snapshot.ts";
 import { tracked } from "../changes/tracked.ts";
 
 const NAME = /^[a-z_]+$/;
@@ -14,16 +16,44 @@ const where = (key: ChangeRecord) =>
     .map((c) => `${c} = ?`)
     .join(" AND ");
 
-export const readRow = (db: D1Database, ref: RowRef) =>
-  db
-    .prepare(`SELECT * FROM ${tracked(ref.table).table} WHERE ${where(ref.key)}`)
-    .bind(...Object.values(ref.key))
-    .first<ChangeRecord>();
+const keyOf = (ref: RowRef) => tracked(ref.table).keys.map((k) => ref.key[k] ?? null);
 
-export const opStatement = (db: D1Database, op: Op) => {
-  const table = tracked(op.table).table;
-  if (op.kind === "delete")
-    return db.prepare(`DELETE FROM ${table} WHERE ${where(op.key)}`).bind(...Object.values(op.key));
+const groupKeys = (refs: RowRef[]) => {
+  const groups = new Map<string, unknown[][]>();
+  for (const ref of refs) {
+    const table = tracked(ref.table).table;
+    const keys = groups.get(table) ?? [];
+    keys.push(keyOf(ref));
+    groups.set(table, keys);
+  }
+  return groups;
+};
+
+const readTable = async (db: D1Database, table: string, keys: unknown[][]) => {
+  const def = tracked(table);
+  const columns = capturedKeys(def);
+  const found = await db
+    .prepare(
+      `SELECT json_array(${columns.join(", ")}) AS key_json, ${snapshotSql(def, columns)} AS row_json
+       FROM (${keyedRows(table)}) k`,
+    )
+    .bind(JSON.stringify(keys))
+    .all<{ key_json: string; row_json: string | null }>();
+  return found.results.map((r) => [`${table}${r.key_json}`, r.row_json] as const);
+};
+
+export const readRows = async (db: D1Database, refs: RowRef[]) => {
+  const tables = await Promise.all(
+    [...groupKeys(refs)].map(([table, keys]) => readTable(db, table, keys)),
+  );
+  const rows = new Map(tables.flat());
+  return refs.map((ref) => {
+    const json = rows.get(`${tracked(ref.table).table}${JSON.stringify(keyOf(ref))}`);
+    return json ? (JSON.parse(json) as ChangeRecord) : null;
+  });
+};
+
+const upsert = (db: D1Database, table: string, op: Extract<Op, { kind: "upsert" }>) => {
   const row = { ...op.key, ...op.values };
   const columns = named(Object.keys(row));
   const keys = named(Object.keys(op.key));
@@ -36,7 +66,23 @@ export const opStatement = (db: D1Database, op: Op) => {
     .bind(...Object.values(row));
 };
 
-export const opCapture = (op: Op) => {
+export const opStatements = (db: D1Database, op: Op): D1PreparedStatement[] => {
   const def = tracked(op.table);
-  return byKey(def.table, ...def.keys.map((k) => op.key[k]));
+  if (def.tagSet)
+    return restoreStatements(db, [
+      {
+        table: def.table,
+        key: keyOf(op) as string[],
+        from: {},
+        to: op.kind === "delete" ? null : op.values,
+      },
+    ]);
+  if (op.kind === "delete")
+    return [
+      db.prepare(`DELETE FROM ${def.table} WHERE ${where(op.key)}`).bind(...Object.values(op.key)),
+    ];
+  return [upsert(db, def.table, op)];
 };
+
+export const opCaptures = (ops: Op[]) =>
+  [...groupKeys(ops)].map(([table, keys]) => byKeys(table, keys));

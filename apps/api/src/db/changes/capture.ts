@@ -1,4 +1,4 @@
-import type { ChangeActor, SyncCounts } from "@finances/core";
+import type { AgentCall, ChangeActor, SyncCounts } from "@finances/core";
 import { capturedKeys, labelSql, snapshotSql, storedKeys } from "./snapshot.ts";
 import { tracked } from "./tracked.ts";
 
@@ -19,6 +19,14 @@ export const byKey = (table: string, ...key: unknown[]) =>
 
 export const byIds = (table: string, ids: string[]) =>
   capture(table, "SELECT value AS k0 FROM json_each(?)", JSON.stringify(ids));
+
+export const keyedRows = (table: string) =>
+  `SELECT ${tracked(table)
+    .keys.map((_, i) => `json_extract(value, '$[${i}]') AS k${i}`)
+    .join(", ")} FROM json_each(?)`;
+
+export const byKeys = (table: string, keys: unknown[][]) =>
+  capture(table, keyedRows(table), JSON.stringify(keys));
 
 const before = (db: D1Database, batchId: string, c: Capture) => {
   const def = tracked(c.table);
@@ -62,26 +70,52 @@ export interface ChangeLog {
   syncBatch(source: string, counts: SyncCounts): D1PreparedStatement;
 }
 
-export const changeLog = (db: D1Database, actor: ChangeActor, now: () => string): ChangeLog => {
-  const open = (id: string, who: ChangeActor, extra: { undoes?: string; counts?: SyncCounts }) =>
-    db
+const SESSION_GAP_MS = 30 * 60 * 1000;
+
+const sessionStart = (at: string) => new Date(Date.parse(at) - SESSION_GAP_MS).toISOString();
+
+export const changeLog = (
+  db: D1Database,
+  actor: ChangeActor,
+  now: () => string,
+  call?: AgentCall,
+): ChangeLog => {
+  const callBatch = call ? crypto.randomUUID() : null;
+  const connectionId = actor.kind === "agent" ? (actor.connectionId ?? null) : null;
+
+  const open = (id: string, who: ChangeActor, extra: { undoes?: string; counts?: SyncCounts }) => {
+    const at = now();
+    return db
       .prepare(
-        "INSERT INTO change_batches (id, at, actor_json, undoes, counts_json) VALUES (?, ?, ?, ?, ?)",
+        `INSERT OR IGNORE INTO change_batches
+           (id, at, actor_json, undoes, counts_json, connection_id, session_id, tool, summary)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, CASE WHEN ?7 IS NULL THEN NULL ELSE COALESCE(?8,
+           (SELECT session_id FROM change_batches
+            WHERE ?6 IS NOT NULL AND connection_id = ?6 AND session_id IS NOT NULL AND at >= ?9
+            ORDER BY seq DESC LIMIT 1), ?10) END, ?7, ?11)`,
       )
       .bind(
         id,
-        now(),
+        at,
         JSON.stringify(who),
         extra.undoes ?? null,
         extra.counts ? JSON.stringify(extra.counts) : null,
+        connectionId,
+        call?.tool ?? null,
+        call?.sessionId ?? null,
+        sessionStart(at),
+        crypto.randomUUID(),
+        call?.summary ?? null,
       );
+  };
 
   return {
     async write(captures, statements, options = {}) {
-      const id = options.id ?? crypto.randomUUID();
+      const id = options.id ?? callBatch ?? crypto.randomUUID();
+      const who = call ? actor : (options.actor ?? actor);
       const tables = [...new Set(captures.map((c) => c.table))];
       const results = await db.batch([
-        open(id, options.actor ?? actor, options),
+        open(id, who, options),
         ...captures.map((c) => before(db, id, c)),
         ...statements,
         ...tables.map((t) => after(db, id, t)),

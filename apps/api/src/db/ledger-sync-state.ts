@@ -10,9 +10,9 @@ export interface SyncStateWrites {
 
 export type SyncStore = LedgerStore & SyncStateWrites;
 
-export type RecategorizedRow = Parameters<SyncStateWrites["recategorize"]>[0][number];
+type RecategorizedRow = Parameters<SyncStateWrites["recategorize"]>[0][number];
 
-export const recategorizeStatements = (db: D1Database, rows: RecategorizedRow[]) => {
+const recategorizeStatements = (db: D1Database, rows: RecategorizedRow[]) => {
   const now = new Date().toISOString();
   return rows.flatMap((t) => [
     db
