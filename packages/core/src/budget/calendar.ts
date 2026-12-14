@@ -77,7 +77,7 @@ const HISTORY_CHARGES = 6;
 const MIN_CHARGES = 3;
 
 const inferredStreams = (snapshot: Snapshot, today: IsoDate): RecurringStream[] => {
-  const streamed = new Set(snapshot.recurring.map((s) => s.categoryId ?? ""));
+  const streamed = new Set(liveStreams(snapshot.recurring, today).map((s) => s.categoryId ?? ""));
   const charges = expenseTransactions(snapshot).filter((t) => t.amountCents < 0 && t.date <= today);
   return [...fixedIds(snapshot)]
     .filter((id) => !streamed.has(id))
@@ -155,7 +155,8 @@ export const dueBills = (snapshot: Snapshot, today: IsoDate, to: IsoDate): DueBi
   for (const stream of billStreams(snapshot, today)) {
     if (!stream.nextDate || stream.amountCents >= 0 || !ids.has(stream.categoryId ?? "")) continue;
     for (let date = stream.nextDate; date <= to; date = nextOccurrence(date, stream.cadence)) {
-      if (date <= today || paidAlready(stream, date, charged)) continue;
+      const overdue = PER_MONTH.has(stream.cadence) && monthOf(date) === monthOf(today);
+      if ((date <= today && !overdue) || paidAlready(stream, date, charged)) continue;
       due.push({
         date,
         categoryId: stream.categoryId ?? "",

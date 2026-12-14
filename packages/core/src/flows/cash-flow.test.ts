@@ -241,12 +241,14 @@ describe("cashFlow", () => {
       });
     });
 
-    it("leaves bills before today and after the period out", () => {
-      const flow = project([
-        stream({ nextDate: "2026-12-05" }),
-        stream({ id: "z", nextDate: "2027-01-02" }),
-      ]);
+    it("leaves bills after the period out", () => {
+      const flow = project([stream({ nextDate: "2027-01-02" })]);
       expect(flow.nodes.find((n) => n.id === "cat:rent")).toBeUndefined();
+    });
+
+    it("keeps an unpaid bill from earlier this month in the projection", () => {
+      const flow = project([stream({ lastDate: "2026-11-05", nextDate: "2026-12-05" })]);
+      expect(flow.nodes.find((n) => n.id === "cat:rent")).toMatchObject({ projectedCents: 90000 });
     });
 
     it("adds nothing without the projected option", () => {
