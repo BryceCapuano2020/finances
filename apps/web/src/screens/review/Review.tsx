@@ -24,6 +24,7 @@ export const Review = () => {
   const r = useReview();
   const lastG = useRef(0);
   const wasPicker = useRef(false);
+  const pickerTx = useRef<string | undefined>(undefined);
   const stage = useRef<HTMLDivElement>(null);
   const names = useMemo(() => new Map(snapshot.categories.map((c) => [c.id, c])), [snapshot]);
   const links = snapshot.paybackLinks ?? [];
@@ -44,10 +45,15 @@ export const Review = () => {
   });
 
   useEffect(() => {
-    if (wasPicker.current && r.mode === "card")
-      stage.current?.querySelector<HTMLElement>("[data-other]")?.focus();
+    if (wasPicker.current && r.mode === "card") {
+      const moved = r.tx?.id !== pickerTx.current;
+      stage.current
+        ?.querySelector<HTMLElement>(moved ? ".rv-inline .rv-action" : "[data-other]")
+        ?.focus();
+    }
     wasPicker.current = r.mode === "picker";
-  }, [r.mode]);
+    pickerTx.current = r.tx?.id;
+  }, [r.mode, r.tx?.id]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -141,22 +147,12 @@ export const Review = () => {
           </div>
         )}
       </div>
-      <ErrorText message={r.error} />
-      <Next
-        items={r.items}
-        live={r.live}
-        done={r.done}
-        cursor={r.cursor}
-        categories={names}
-        onGo={r.go}
-      />
-      <Insights />
       {total > 0 ? (
         <footer className="rv-foot">
           <button
             type="button"
             className="rv-action"
-            disabled={r.cursor === 0}
+            disabled={r.cursor === null || r.cursor === 0}
             onClick={() => r.dispatch({ type: "prev" })}
           >
             <Key>←</Key>
@@ -183,6 +179,16 @@ export const Review = () => {
           </button>
         </footer>
       ) : null}
+      <ErrorText message={r.error} />
+      <Next
+        items={r.items}
+        live={r.live}
+        done={r.done}
+        cursor={r.cursor}
+        categories={names}
+        onGo={r.go}
+      />
+      <Insights />
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import { type Category, formatSigned, type Rule } from "@finances/core";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteJson, postJson } from "../../api.ts";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
@@ -13,16 +13,25 @@ import { type ReviewItem, type ReviewTransaction, reviewQueue } from "./contract
 import { coveringRule } from "./covered.ts";
 import { nextCursor } from "./cursor.ts";
 import type { Command, Mode } from "./keys.ts";
-import { returned } from "./returned.ts";
+import { returned, withReturned } from "./returned.ts";
 import { inverse, type ReviewPatch } from "./undo.ts";
-
-const QUIET_MS = 400;
 
 interface Undo {
   toastId?: number;
   index: number;
-  run: () => Promise<unknown>;
+  befores: { id: string; before: ReviewPatch }[];
+  extraUndo?: (() => Promise<unknown>) | undefined;
 }
+
+const session: {
+  undos: Undo[];
+  items: ReviewItem[];
+  cursor: number | null;
+  undoEntry?: (entry: Undo) => Promise<unknown>;
+} = { undos: [], items: [], cursor: null };
+
+const ruleMessage = (name: string, made: boolean, updated: number) =>
+  `${made ? `Rule saved for ${name}` : `Confirmed ${name}`}${updated ? `. ${updated} updated` : ""}`;
 
 interface Applied {
   message: string;
@@ -34,29 +43,37 @@ export const useReview = () => {
   const { snapshot, allAccounts, demo, patchTransaction, editSnapshot } = useData();
   const toast = useToast();
   const [error, run] = useAction();
-  const [items, setItems] = useState<ReviewItem[]>(() => reviewQueue(snapshot));
-  const [cursor, setCursor] = useState<number | null>(items.length ? 0 : null);
+  const [start] = useState(() => {
+    if (session.undos.length) return { items: session.items, cursor: session.cursor };
+    const queue = reviewQueue(snapshot);
+    return { items: queue, cursor: queue.length ? 0 : null };
+  });
+  const [items, setItems] = useState<ReviewItem[]>(start.items);
+  const [cursor, setCursor] = useState<number | null>(start.cursor);
   const [mode, setMode] = useState<Mode>("card");
-  const [depth, setDepth] = useState(0);
-  const undos = useRef<Undo[]>([]);
-  const busy = useRef(false);
-  const quietUntil = useRef(0);
+  const [depth, setDepth] = useState(session.undos.length);
+  const [, tick] = useState(0);
+  const waiting = useRef<Command[]>([]);
+  const draining = useRef(false);
+  const committed = useRef<(() => void) | null>(null);
+  const current = useRef<(command: Command) => unknown>(() => undefined);
+
+  useEffect(() => {
+    session.items = items;
+    session.cursor = cursor;
+    committed.current?.();
+    committed.current = null;
+  });
 
   const fresh = useMemo(() => reviewQueue(snapshot), [snapshot]);
   const back = returned(items, fresh);
   if (back.length > 0) {
-    setItems([...items, ...back]);
-    if (cursor === null) setCursor(items.length);
+    const merged = withReturned(items, back);
+    setItems(merged);
+    if (cursor === null)
+      setCursor(merged.findIndex((m) => back.some((b) => b.transaction.id === m.transaction.id)));
   }
 
-  const locked = () => busy.current || Date.now() < quietUntil.current;
-  const hold = () => {
-    busy.current = true;
-  };
-  const release = () => {
-    busy.current = false;
-    quietUntil.current = Date.now() + QUIET_MS;
-  };
   const nameOf = (t: ReviewTransaction) => displayName(t, allAccounts);
 
   const live = useMemo(() => {
@@ -76,51 +93,40 @@ export const useReview = () => {
 
   const undoEntry = (entry: Undo) =>
     run(async () => {
-      if (!undos.current.includes(entry)) return;
-      undos.current = undos.current.filter((u) => u !== entry);
+      if (!session.undos.includes(entry)) return;
+      session.undos = session.undos.filter((u) => u !== entry);
       if (entry.toastId !== undefined) toast.dismiss(entry.toastId);
-      setDepth(undos.current.length);
-      await entry.run();
+      setDepth(session.undos.length);
+      for (const b of entry.befores) await patchTransaction(b.id, b.before as TxPatch);
+      await entry.extraUndo?.();
       go(entry.index);
     });
+  session.undoEntry = undoEntry;
 
-  const apply = (index: number, patch: ReviewPatch, applied: Applied, held = false) => {
-    if (!held) {
-      if (locked()) return;
-      hold();
-    }
-    return run(async () => {
-      const target = live[index];
-      if (!target) return release();
-      const targets = [{ index, tx: target }, ...(applied.also ?? [])];
-      const befores = targets.map((t) => ({ id: t.tx.id, before: inverse(t.tx, patch) }));
-      try {
-        for (const t of targets) await patchTransaction(t.tx.id, patch as TxPatch);
-      } catch (e) {
-        release();
-        throw e;
-      }
-      const entry: Undo = {
-        index,
-        run: async () => {
-          for (const b of befores) await patchTransaction(b.id, b.before as TxPatch);
-          await applied.extraUndo?.();
-        },
-      };
-      undos.current.push(entry);
-      setDepth(undos.current.length);
-      entry.toastId = toast.show(applied.message, { label: "Undo", run: () => undoEntry(entry) });
-      const closed = new Set(targets.map((t) => t.index));
-      setMode("card");
-      setCursor(
-        nextCursor(
-          done.map((d, i) => d || closed.has(i)),
-          index,
-        ),
-      );
-      release();
+  const applyNow = async (index: number, patch: ReviewPatch, applied: Applied) => {
+    const target = live[index];
+    if (!target) return;
+    const targets = [{ index, tx: target }, ...(applied.also ?? [])];
+    const befores = targets.map((t) => ({ id: t.tx.id, before: inverse(t.tx, patch) }));
+    for (const t of targets) await patchTransaction(t.tx.id, patch as TxPatch);
+    const entry: Undo = { index, befores, extraUndo: applied.extraUndo };
+    session.undos.push(entry);
+    setDepth(session.undos.length);
+    entry.toastId = toast.show(applied.message, {
+      label: "Undo",
+      run: () => session.undoEntry?.(entry),
     });
+    const closed = new Set(targets.map((t) => t.index));
+    setMode("card");
+    setCursor(
+      nextCursor(
+        done.map((d, i) => d || closed.has(i)),
+        index,
+      ),
+    );
   };
+  const apply = (index: number, patch: ReviewPatch, applied: Applied) =>
+    run(() => applyNow(index, patch, applied));
 
   const createRule = async (target: ReviewTransaction, categoryId: string) => {
     const body = ruleFromTransaction(target, categoryId);
@@ -140,12 +146,12 @@ export const useReview = () => {
   };
 
   const move = (step: 1 | -1) => {
-    if (cursor === null) return step === -1 && items.length ? go(items.length - 1) : undefined;
+    if (cursor === null) return;
     const to = cursor + step;
     if (to >= 0 && to < items.length) go(to);
   };
   const undo = () => {
-    const last = undos.current.at(-1);
+    const last = session.undos.at(-1);
     return last ? undoEntry(last) : undefined;
   };
 
@@ -160,36 +166,27 @@ export const useReview = () => {
     if (cursor === null || !tx || item?.kind !== "review") return;
     const categoryId = tx.categoryId;
     if (!categoryId) return setMode("picker");
-    if (locked()) return;
-    hold();
     return run(async () => {
-      try {
-        const covering = coveringRule(snapshot.rules, tx, categoryId);
-        const made = covering ? undefined : await createRule(tx, categoryId);
-        const matcher = covering ?? made?.rule;
-        const also = live.flatMap((t, index) =>
-          matcher && index !== cursor && !done[index] && items[index]?.kind === "review"
-            ? ruleMatches(matcher, t)
-              ? [{ index, tx: t }]
-              : []
-            : [],
-        );
-        const message = made
-          ? `Rule saved for ${nameOf(tx)}${also.length ? `. ${also.length} updated` : ""}`
-          : `Confirmed ${nameOf(tx)}`;
-        await apply(
-          cursor,
-          { categoryId, reviewed: true },
-          { message, extraUndo: made?.drop, also },
-          true,
-        );
-      } finally {
-        release();
-      }
+      const covering = coveringRule(snapshot.rules, tx, categoryId);
+      const made = covering ? undefined : await createRule(tx, categoryId);
+      const matcher = covering ?? made?.rule;
+      const also = live.flatMap((t, index) =>
+        matcher && index !== cursor && !done[index] && items[index]?.kind === "review"
+          ? ruleMatches(matcher, t)
+            ? [{ index, tx: t }]
+            : []
+          : [],
+      );
+      const message = ruleMessage(nameOf(tx), Boolean(made), also.length);
+      await applyNow(
+        cursor,
+        { categoryId, reviewed: true },
+        { message, extraUndo: made?.drop, also },
+      );
     });
   };
 
-  const dispatch = (command: Command) => {
+  const execute = (command: Command) => {
     if (command.type === "undo") return undo();
     if (command.type === "close") return setMode("card");
     if (command.type === "next") return move(1);
@@ -220,6 +217,24 @@ export const useReview = () => {
     if (command.type === "rule") return rule();
     const category = item.kind === "review" ? item.suggestions[command.index] : undefined;
     return category ? setCategory(category) : undefined;
+  };
+
+  current.current = execute;
+  const dispatch = async (command: Command) => {
+    waiting.current.push(command);
+    if (draining.current) return;
+    draining.current = true;
+    try {
+      for (let next = waiting.current.shift(); next; next = waiting.current.shift()) {
+        await current.current(next);
+        await new Promise<void>((resolve) => {
+          committed.current = resolve;
+          tick((n) => n + 1);
+        });
+      }
+    } finally {
+      draining.current = false;
+    }
   };
 
   const categories: Category[] = snapshot.categories;
