@@ -9,10 +9,12 @@ import { useRef, useState } from "react";
 import { deleteJson, patchJson, postJson } from "../api.ts";
 import { Drawer } from "../components/Drawer.tsx";
 import { ErrorText } from "../components/ErrorText.tsx";
+import { StagedSlot } from "../components/StagedSlot.tsx";
 import { useToast } from "../components/Toast.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
+import { useStagedRemoval } from "../hooks/useStagedRemoval.ts";
 import { deleteGoal, saveGoal } from "../lib/edits.ts";
 import { goalChanged } from "./goals/changed.ts";
 import { GoalCard } from "./goals/GoalCard.tsx";
@@ -27,12 +29,11 @@ const blank = (): Goal => ({
 });
 
 export const Goals = () => {
-  const { snapshot, allAccounts, demo, editSnapshot, refresh } = useData();
+  const { snapshot, allAccounts, editSnapshot, refresh } = useData();
   const toast = useToast();
   const [editing, setEditing] = useState<Goal | null>(null);
   const [error, run] = useAction({ exclusive: true });
   const addButton = useRef<HTMLButtonElement>(null);
-  const lastDelete = useRef(0);
   const draftRef = useRef<Goal | null>(null);
   const creating = editing !== null && !snapshot.goals.some((g) => g.id === editing.id);
 
@@ -67,29 +68,22 @@ export const Goals = () => {
     );
   };
 
-  const remove = (goal: Goal) => {
-    if (Date.now() - lastDelete.current < 700) return;
-    lastDelete.current = Date.now();
-    addButton.current?.focus();
-    return run(async () => {
-      const index = snapshot.goals.findIndex((g) => g.id === goal.id);
-      await editSnapshot(
-        (s) => deleteGoal(s, goal.id),
-        () => deleteJson(`/api/goals/${goal.id}`),
-      );
-      toast.show(`Deleted ${goal.name}`, {
-        label: "Undo",
-        run: () => restore(goal, index),
-      });
-    });
-  };
+  const removal = useStagedRemoval<Goal>({
+    keyOf: (g) => g.id,
+    single: (g) => `Deleted ${g.name}`,
+    commit: (goals) =>
+      run(async () => {
+        for (const { id } of goals)
+          await editSnapshot(
+            (s) => deleteGoal(s, id),
+            () => deleteJson(`/api/goals/${id}`),
+          );
+      }),
+  });
 
-  const restore = async ({ id, ...body }: Goal, index: number) => {
-    const back = demo ? { id, ...body } : await postJson<Goal>("/api/goals", body);
-    await editSnapshot(
-      (s) => ({ ...s, goals: s.goals.toSpliced(Math.min(index, s.goals.length), 0, back) }),
-      async () => {},
-    );
+  const remove = (goal: Goal) => {
+    addButton.current?.focus();
+    removal.stage(goal);
   };
 
   return (
@@ -106,17 +100,20 @@ export const Goals = () => {
         </button>
       </PageHead>
       <ErrorText message={error} />
-      {snapshot.goals.length === 0 && !creating ? <p className="muted">No goals yet.</p> : null}
-      <div className="cards">
+      {snapshot.goals.every(removal.isStaged) && !creating ? (
+        <p className="muted">No goals yet.</p>
+      ) : null}
+      <div className="cards" {...removal.listProps}>
         {snapshot.goals.map((g) => (
-          <GoalCard
-            key={g.id}
-            goal={g}
-            progress={goalProgress(g, snapshot.accounts, snapshot.asOf)}
-            locked={editing !== null}
-            onEdit={() => setEditing(g)}
-            onDelete={() => remove(g)}
-          />
+          <StagedSlot key={g.id} staged={removal.isStaged(g)} holdSpace={removal.holdSpace}>
+            <GoalCard
+              goal={g}
+              progress={goalProgress(g, snapshot.accounts, snapshot.asOf)}
+              locked={editing !== null}
+              onEdit={() => setEditing(g)}
+              onDelete={() => remove(g)}
+            />
+          </StagedSlot>
         ))}
       </div>
       {editing ? (

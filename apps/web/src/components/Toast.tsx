@@ -13,6 +13,7 @@ interface ToastAction {
   label: string;
   run: () => unknown;
   focus?: string | (() => string);
+  onExpire?: () => void;
 }
 
 interface ToastState {
@@ -45,7 +46,8 @@ const focusTarget = (focus: ToastAction["focus"]) => {
 };
 
 const isTyping = (target: EventTarget | null): boolean =>
-  target instanceof HTMLElement && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+  target instanceof HTMLElement &&
+  (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
 let counter = 0;
 
@@ -53,15 +55,25 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   const [toast, setToast] = useState<ToastState | null>(null);
   const [held, setHeld] = useState(false);
 
-  const dismiss = useCallback(
-    (id: number) => setToast((current) => (current?.id === id ? null : current)),
-    [],
-  );
+  const live = useRef<ToastState | null>(null);
+
+  const close = useCallback((id: number, expired: boolean) => {
+    const current = live.current;
+    if (current?.id !== id) return;
+    live.current = null;
+    setToast(null);
+    if (expired) current.action?.onExpire?.();
+  }, []);
+
+  const dismiss = useCallback((id: number) => close(id, true), [close]);
 
   const show = useCallback((message: string, action?: ToastAction) => {
     counter += 1;
     const next = { id: counter, message, ...(action && { action }) };
+    const previous = live.current;
+    live.current = next;
     setToast(next);
+    previous?.action?.onExpire?.();
     setHeld(false);
     return next.id;
   }, []);
@@ -93,7 +105,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
 
   const undo = (current: ToastState) => {
     const action = current.action;
-    dismiss(current.id);
+    close(current.id, false);
     if (!action) return;
     Promise.resolve(action.run()).then(
       () => focusTarget(action.focus),
@@ -103,7 +115,8 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "z" || e.altKey || !toast?.action || isTyping(e.target)) return;
+      const undoes = e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey) && !e.shiftKey;
+      if (!undoes || e.altKey || !toast?.action || isTyping(e.target)) return;
       e.preventDefault();
       undo(toast);
     };

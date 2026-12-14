@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 export const ConnRow = ({
   name,
@@ -7,7 +7,9 @@ export const ConnRow = ({
   age,
   actions,
   detail,
+  ref,
 }: {
+  ref?: Ref<HTMLDivElement>;
   name: string;
   fed: { text: string; title: string };
   status: { label: string; tone: string };
@@ -15,7 +17,7 @@ export const ConnRow = ({
   actions: ReactNode;
   detail?: ReactNode;
 }) => (
-  <div className="conn-row">
+  <div className="conn-row" ref={ref}>
     <div className="conn-name">
       <span>{name}</span>
       {fed.text ? (

@@ -5,6 +5,7 @@ import {
   type GoalProgress,
   shownSavedCents,
 } from "@finances/core";
+import type { Ref } from "react";
 import { Chip } from "../../components/Chip.tsx";
 import { ProgressBar } from "../../components/ui.tsx";
 import { monthLabel } from "../../lib/dates.ts";
@@ -16,14 +17,16 @@ export const GoalCard = ({
   onEdit,
   onDelete,
   locked,
+  ref,
 }: {
+  ref?: Ref<HTMLElement>;
   goal: Goal;
   progress: GoalProgress;
   onEdit: () => void;
   onDelete: () => void;
   locked: boolean;
 }) => (
-  <section className="card pad goal-card" aria-label={goal.name}>
+  <section className="card pad goal-card" aria-label={goal.name} ref={ref}>
     <h2>{goal.name}</h2>
     <div className="num value">{formatDollars(shownSavedCents(goal, p))}</div>
     <div className="muted small num">of {formatDollars(goal.targetCents)}</div>

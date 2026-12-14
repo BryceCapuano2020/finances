@@ -62,7 +62,7 @@ test("Undo from the toast and z put an excluded refund back", async ({ page }) =
   await page.keyboard.press("x");
   await expect(page.locator(".toast")).toContainText(/Spending \+\$/);
   expect(await remaining(page)).toBe(before - 1);
-  await page.keyboard.press("z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(done(page)).toHaveCount(0);
   await expect(title(page)).toHaveText(name);
   expect(await remaining(page)).toBe(before);
@@ -159,7 +159,7 @@ test("saving a rule clears the same merchant's other queued items and Undo resto
   await page.keyboard.press("r");
   await expect(page.locator(".toast")).toContainText(/Rule saved for .+\. \d+ updated/);
   expect(await remaining(page)).toBeLessThanOrEqual(before - 2);
-  await page.keyboard.press("z");
+  await page.keyboard.press("ControlOrMeta+z");
   expect(await remaining(page)).toBe(before);
 });
 
