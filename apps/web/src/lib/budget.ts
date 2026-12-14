@@ -1,11 +1,5 @@
-import {
-  type BudgetLine,
-  type Category,
-  type IsoMonth,
-  roundedByKey,
-  type Transaction,
-  type Variability,
-} from "@finances/core";
+import type { BudgetLine, Category, IsoMonth, Transaction, Variability } from "@finances/core";
+import { rowsByKeyToShow } from "./format.ts";
 
 export type Tone = "good" | "warn" | "bad" | "accent";
 
@@ -58,7 +52,7 @@ const shownSpentByCategory = (
       spent.set(id, (spent.get(id) ?? 0) - t.amountCents);
     }
   }
-  return roundedByKey(spent);
+  return rowsByKeyToShow(spent);
 };
 
 export const movedToFlexible = (

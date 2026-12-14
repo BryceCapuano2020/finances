@@ -1,11 +1,4 @@
-import {
-  type FlowFigure,
-  type FlowFigures,
-  formatDollars,
-  formatNet,
-  formatPercent,
-  formatSigned,
-} from "@finances/core";
+import { type FlowFigure, type FlowFigures, formatPercent } from "@finances/core";
 import {
   type FocusEvent,
   type KeyboardEvent,
@@ -16,6 +9,7 @@ import {
   useState,
 } from "react";
 import type { FlowLink, FlowNode } from "../lib/cashflow.ts";
+import { formatDollars, formatNet, formatSigned } from "../lib/format.ts";
 import { layoutSankey, type PlacedNode } from "../lib/sankeyLayout.ts";
 import { ellipsize, linkKey, nodeTone, pathKeys } from "../lib/sankeyView.ts";
 import { DirectLabel } from "./Axes.tsx";

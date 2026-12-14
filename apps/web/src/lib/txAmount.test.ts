@@ -19,12 +19,12 @@ const kind = (k: Category["kind"]) => ({ kind: k }) as Category;
 
 describe("txAmount", () => {
   it("signs money in with a plus and the positive tone", () => {
-    expect(txAmount(tx(12500), kind("income"), false)).toEqual({ text: "+$125.00", tone: "pos" });
-    expect(txAmount(tx(500), kind("expense"), false)).toEqual({ text: "+$5.00", tone: "pos" });
-    expect(txAmount(tx(500), undefined, false)).toEqual({ text: "+$5.00", tone: "pos" });
+    expect(txAmount(tx(12500), kind("income"), false)).toEqual({ text: "+$125", tone: "pos" });
+    expect(txAmount(tx(500), kind("expense"), false)).toEqual({ text: "+$5", tone: "pos" });
+    expect(txAmount(tx(500), undefined, false)).toEqual({ text: "+$5", tone: "pos" });
   });
   it("shows charges without a minus", () => {
-    expect(txAmount(tx(-1250), kind("expense"), false)).toEqual({ text: "$12.50", tone: "" });
+    expect(txAmount(tx(-1250), kind("expense"), false)).toEqual({ text: "$13", tone: "" });
   });
   it("keeps transfers grey", () => {
     expect(txAmount(tx(10000), kind("transfer"), false).tone).toBe("muted");

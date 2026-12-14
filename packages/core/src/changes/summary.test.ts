@@ -51,8 +51,13 @@ describe("changeSummary", () => {
     };
     expect(changeSummary(batch([row]))).toEqual({
       what: "Plan Groceries",
+      from: "$400",
+      to: "$450",
+    });
+    expect(changeSummary(batch([{ ...row, after: 45_050 }]), undefined, { cents: true })).toEqual({
+      what: "Plan Groceries",
       from: "$400.00",
-      to: "$450.00",
+      to: "$450.50",
     });
   });
 

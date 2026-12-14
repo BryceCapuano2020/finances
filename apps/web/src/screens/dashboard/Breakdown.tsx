@@ -1,12 +1,11 @@
 import type { BreakdownSlice, Transaction } from "@finances/core";
-import { formatCents, formatNet } from "@finances/core";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { TransactionLink } from "../../components/TransactionLink.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
 import { breakdownHref } from "../../lib/countedList.ts";
-import { signed } from "../../lib/format.ts";
+import { formatNet, formatSigned } from "../../lib/format.ts";
 import { tintFor } from "../../lib/hero.ts";
 import { brandTransactions } from "../../lib/merchant.ts";
 import { budgetMonth } from "../../lib/periodView.ts";
@@ -23,7 +22,7 @@ const Rows = ({ rows }: { rows: Transaction[] }) => (
         <TransactionLink id={t.id}>
           <TxTitle tx={t} className="grow" />
           <span className={`num ${t.amountCents > 0 ? "pos" : ""}`}>
-            {t.amountCents > 0 ? signed(t.amountCents, formatCents) : formatCents(-t.amountCents)}
+            {formatSigned(t.amountCents)}
           </span>
         </TransactionLink>
       </li>

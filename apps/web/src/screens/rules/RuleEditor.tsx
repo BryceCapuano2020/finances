@@ -3,7 +3,6 @@ import {
   accountDisplayName,
   analyzeRules,
   type Category,
-  formatCents,
   type Rule,
   type Tag,
 } from "@finances/core";
@@ -14,7 +13,7 @@ import { MoneyInput } from "../../components/MoneyField.tsx";
 import { Select, type SelectOption } from "../../components/Select.tsx";
 import { TransactionLink } from "../../components/TransactionLink.tsx";
 import { shortDate } from "../../lib/dates.ts";
-import { signed } from "../../lib/format.ts";
+import { formatSigned } from "../../lib/format.ts";
 import { coreTransactions, type Transaction } from "../../lib/merchant.ts";
 import {
   type AmountOp,
@@ -431,7 +430,7 @@ export const RuleEditor = ({
               <PreviewSource tx={t} account={accountName(t.accountId)} />
             </TransactionLink>
             <span className={`num${t.amountCents > 0 ? " pos" : ""}`}>
-              {signed(t.amountCents, formatCents)}
+              {formatSigned(t.amountCents)}
             </span>
           </div>
         ))}

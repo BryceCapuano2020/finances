@@ -1,7 +1,8 @@
-import { type BudgetLine, type Category, formatDollars, type IsoMonth } from "@finances/core";
+import type { BudgetLine, Category, IsoMonth } from "@finances/core";
 import { useEffect, useRef, useState } from "react";
 import { Card } from "../../components/ui.tsx";
 import { plannedTotalCents } from "../../lib/budget.ts";
+import { formatDollars } from "../../lib/format.ts";
 import { PlannedCell } from "./PlannedCell.tsx";
 
 const wholeDollars = (line: BudgetLine): BudgetLine => ({

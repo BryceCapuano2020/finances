@@ -1,5 +1,5 @@
 import type { AccountType } from "@finances/core";
-import { formatCents, groupAccounts } from "@finances/core";
+import { groupAccounts } from "@finances/core";
 import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { patchJson } from "../api.ts";
@@ -11,6 +11,7 @@ import { Card, PageHead, Scroll } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { type AccountPatch, patchAccount } from "../lib/accountEdits.ts";
+import { formatCents } from "../lib/format.ts";
 import { netWorth } from "../lib/networth.ts";
 import { type AccountActions, AccountRow } from "./accounts/AccountRow.tsx";
 import { InvestmentSection } from "./investments/InvestmentSection.tsx";

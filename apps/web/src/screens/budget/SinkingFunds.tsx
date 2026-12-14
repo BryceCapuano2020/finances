@@ -1,15 +1,11 @@
-import {
-  type BudgetSettings,
-  type Category,
-  formatDollars,
-  type SinkingFundPlan,
-} from "@finances/core";
+import type { BudgetSettings, Category, SinkingFundPlan } from "@finances/core";
 import { useRef, useState } from "react";
 import { DateField } from "../../components/DateField.tsx";
 import { Select } from "../../components/Select.tsx";
 import { useToast } from "../../components/Toast.tsx";
 import { Card } from "../../components/ui.tsx";
 import { removeFund, upsertFund } from "../../lib/budgetView.ts";
+import { formatDollars } from "../../lib/format.ts";
 import { PlannedCell } from "./PlannedCell.tsx";
 
 export const SinkingFunds = ({

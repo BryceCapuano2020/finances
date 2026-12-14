@@ -160,7 +160,8 @@ test("the preview lists every match on request with cents and a plain minus", as
   await expect(editor.locator(".rule-preview-row")).toHaveCount(total);
   const amounts = await editor.locator(".rule-preview-row .num").allTextContents();
   expect(amounts.join("")).not.toContain("−");
-  expect(amounts.some((a) => /\.\d\d$/.test(a))).toBe(true);
+  expect(amounts.length).toBeGreaterThan(0);
+  expect(amounts.every((a) => /^\+?\$[\d,]+$/.test(a))).toBe(true);
 });
 
 test("a category can be removed and the rule still saves with another action", async ({ page }) => {

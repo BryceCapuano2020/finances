@@ -11,7 +11,11 @@ import {
 import { version } from "../package.json";
 import { type Input, isoDate, num, object, text } from "./input.ts";
 
-const formatters = { dollars: formatDollars, cents: formatCents, signed: formatSigned };
+const formatters = {
+  dollars: formatDollars,
+  cents: (cents: number) => formatCents(cents, { cents: true }),
+  signed: formatSigned,
+};
 
 const formatter = (style: string) => {
   if (!Object.hasOwn(formatters, style)) throw new Error(`Unknown style: ${style}`);

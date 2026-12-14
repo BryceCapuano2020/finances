@@ -1,5 +1,6 @@
-import { type Category, formatCents } from "@finances/core";
+import type { Category } from "@finances/core";
 import type { ReactNode } from "react";
+import { formatCents } from "../../lib/format.ts";
 import type { Transaction } from "../../lib/merchant.ts";
 import { needsCheck } from "../../lib/merchant.ts";
 import { plannedLabel } from "../../lib/moneyInput.ts";

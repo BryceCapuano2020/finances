@@ -1,4 +1,24 @@
-import { formatSigned } from "@finances/core";
+import * as core from "@finances/core";
+
+let cents = false;
+
+export const setShowCents = (on: boolean): void => {
+  cents = on;
+};
+
+export const moneyOptions = (): core.MoneyOptions => ({ cents });
+
+export const formatCents = (value: number): string => core.formatCents(value, { cents });
+export const formatDollars = (value: number): string => core.formatDollars(value, { cents });
+export const formatSigned = (value: number): string => core.formatSigned(value, { cents });
+export const exactCents = (value: number): string => core.formatCents(value, { cents: true });
+export const formatNet = (value: number): string => core.formatNet(value, { cents });
+
+export const rowsToShow = (values: number[]): number[] =>
+  cents ? values : core.roundedToDollars(values);
+
+export const rowsByKeyToShow = (values: Map<string, number>): Map<string, number> =>
+  cents ? values : core.roundedByKey(values);
 
 export const signed = (value: number, format?: (v: number) => string): string =>
   format ? (value > 0 ? `+${format(value)}` : format(value)) : formatSigned(value);

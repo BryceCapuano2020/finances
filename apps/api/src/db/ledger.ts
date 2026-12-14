@@ -4,6 +4,7 @@ import { type LedgerChanges, ledgerChanges } from "./changes/index.ts";
 import { type LedgerCategoryMerge, ledgerCategoryMerge } from "./ledger-category-merge.ts";
 import { type LedgerEdits, ledgerEdits } from "./ledger-edit.ts";
 import { type LedgerDailyEdits, ledgerDailyEdits } from "./ledger-edit-daily.ts";
+import { type LedgerPreferences, ledgerPreferences } from "./ledger-preferences.ts";
 import { type LedgerReads, ledgerReads } from "./ledger-read.ts";
 import { type RuleRestoreWrites, ruleRestoreWrites } from "./ledger-rule-restore.ts";
 import { type LedgerWrites, ledgerWrites, type TransactionOverride } from "./ledger-write.ts";
@@ -17,7 +18,8 @@ export interface OverridableLedger
     LedgerDailyEdits,
     LedgerCategoryMerge,
     RuleRestoreWrites,
-    LedgerChanges {
+    LedgerChanges,
+    LedgerPreferences {
   accounts(): Promise<Account[]>;
 }
 
@@ -36,5 +38,6 @@ export const d1Ledger = (
     ...ledgerCategoryMerge(db, log),
     ...ruleRestoreWrites(db, log),
     ...ledgerChanges(db, log),
+    ...ledgerPreferences(db, log),
   };
 };

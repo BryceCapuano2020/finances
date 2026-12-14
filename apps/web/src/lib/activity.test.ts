@@ -35,8 +35,8 @@ describe("activity", () => {
     const view = rowView(row, nameOf, 0);
     expect([view.field, view.before, view.after, view.date]).toEqual([
       "Planned",
-      "$400.00",
-      "$450.00",
+      "$400",
+      "$450",
       "Dec 2030",
     ]);
   });

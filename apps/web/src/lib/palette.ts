@@ -1,6 +1,6 @@
 import type { Account, Category } from "@finances/core";
-import { formatCents } from "@finances/core";
 import { longDay } from "./dates.ts";
+import { formatCents } from "./format.ts";
 import { buildHash, parseHash, ROOMS, transactionHref } from "./hashRoute.ts";
 import { merchantKey, rowTitle, type Transaction } from "./merchant.ts";
 

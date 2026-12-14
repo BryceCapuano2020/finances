@@ -294,7 +294,7 @@ test("a net credit reads + on the week chart, the band, the strip and Breakdown 
   await expect(page.locator(".breakdown .total")).toHaveText(bandHero);
   await expect(page.locator('[data-cell="2030-12-07"]')).toHaveAttribute("aria-label", /\+\$898/);
   await page.locator(".breakdown button.name", { hasText: "Uncategorized" }).click();
-  await expect(page.locator(".breakdown .inside")).toContainText("+$20.00");
+  await expect(page.locator(".breakdown .inside")).toContainText("+$20");
   expect(await page.locator("main").innerText()).not.toMatch(/-\$\d/);
 });
 

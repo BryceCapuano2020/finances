@@ -1,5 +1,6 @@
-import { type FlowFigures, formatDollars, formatNet, formatSigned } from "@finances/core";
+import type { FlowFigures } from "@finances/core";
 import type { FlowNode } from "../../lib/cashflow.ts";
+import { formatDollars, formatNet, formatSigned } from "../../lib/format.ts";
 import { tableOrder } from "../../lib/sankeyView.ts";
 
 const opens = (n: FlowNode) => n.kind !== "saved" && n.kind !== "fromSavings";

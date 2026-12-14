@@ -1,10 +1,10 @@
-import { formatDollars, portfolioValue } from "@finances/core";
+import { portfolioValue } from "@finances/core";
 import { type CSSProperties, useState } from "react";
 import { TimeSeriesChart } from "../../charts/TimeSeriesChart.tsx";
 import { Segmented, Stat } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { useInvestments } from "../../hooks/useInvestments.ts";
-import { signed } from "../../lib/format.ts";
+import { formatDollars, signed } from "../../lib/format.ts";
 import {
   hasHistory,
   INVESTMENT_RANGES,

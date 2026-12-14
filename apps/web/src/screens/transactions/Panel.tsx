@@ -1,4 +1,4 @@
-import { type Category, formatCents, type Tag } from "@finances/core";
+import type { Category, Tag } from "@finances/core";
 import { X } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "../../api.ts";
@@ -8,6 +8,7 @@ import { Select } from "../../components/Select.tsx";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
 import { fullDate, shortDate } from "../../lib/dates.ts";
+import { formatCents } from "../../lib/format.ts";
 import { displayName, type Transaction } from "../../lib/merchant.ts";
 import type { NetCost } from "../../lib/paybacks.ts";
 import type { TxPatch } from "../../lib/transactionPatch.ts";

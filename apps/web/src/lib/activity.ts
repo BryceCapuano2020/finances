@@ -12,7 +12,7 @@ import {
   WHOLE_RECORD,
 } from "@finances/core";
 import { monthLabel, shortDate } from "./dates.ts";
-import { signed } from "./format.ts";
+import { moneyOptions, signed } from "./format.ts";
 
 type ActorKind = ChangeActor["kind"];
 
@@ -133,7 +133,7 @@ export const groupBatchesByDay = (batches: ChangeBatch[]): DayGroup[] => {
 export const dayLabel = shortDate;
 
 export const batchSummary = (batch: ChangeBatch, nameOf: NameOf): ChangeSummary => {
-  const summary = changeSummary(batch, nameOf);
+  const summary = changeSummary(batch, nameOf, moneyOptions());
   return batch.undoes ? { ...summary, what: `Undo ${summary.what}` } : summary;
 };
 
@@ -149,8 +149,8 @@ export const rowView = (row: ChangeRow, nameOf: NameOf, index: number): RowView 
     date: rowDate(row.date),
     item: row.label ?? row.entityId,
     field: whole ? (row.after === null ? "Deleted" : "Created") : fieldLabel(row.field),
-    before: whole ? "" : showValue(row.field, row.before, nameOf),
-    after: whole ? "" : showValue(row.field, row.after, nameOf),
+    before: whole ? "" : showValue(row.field, row.before, nameOf, moneyOptions()),
+    after: whole ? "" : showValue(row.field, row.after, nameOf, moneyOptions()),
     amount: moneyView(row.amountCents),
   };
 };

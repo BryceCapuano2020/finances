@@ -1,8 +1,8 @@
-import { formatDollars, isBackfillBlocked } from "@finances/core";
+import { isBackfillBlocked } from "@finances/core";
 import { useState } from "react";
 import { TimeSeriesChart } from "../charts/TimeSeriesChart.tsx";
 import { useData } from "../data.tsx";
-import { signed } from "../lib/format.ts";
+import { formatDollars, signed } from "../lib/format.ts";
 import {
   currentNetWorth,
   netWorthSeries,

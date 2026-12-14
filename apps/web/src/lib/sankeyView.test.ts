@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FlowLink, FlowNode } from "./cashflow.ts";
+import { setShowCents } from "./format.ts";
 import {
   activitySorts,
   changeTone,
@@ -146,8 +147,12 @@ describe("ellipsize", () => {
 });
 
 describe("signedCents", () => {
-  it("keeps cents and uses one minus glyph", () => {
+  it("shows whole dollars without a minus, and cents once turned on", () => {
+    expect(signedCents(-6624)).toBe("$66");
+    expect(signedCents(1500)).toBe("+$15");
+    setShowCents(true);
     expect(signedCents(-6624)).toBe("$66.24");
     expect(signedCents(1500)).toBe("+$15.00");
+    setShowCents(false);
   });
 });

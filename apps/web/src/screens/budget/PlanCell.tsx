@@ -1,6 +1,6 @@
-import { formatDollars } from "@finances/core";
 import { useEffect, useRef, useState } from "react";
 import { useToast } from "../../components/Toast.tsx";
+import { formatDollars } from "../../lib/format.ts";
 import { centsToInput, parsePlanned } from "../../lib/moneyInput.ts";
 
 export const PlanCell = ({

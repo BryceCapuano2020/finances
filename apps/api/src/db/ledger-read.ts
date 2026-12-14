@@ -18,6 +18,7 @@ import { investmentFlows } from "../sources/plaid/flows.ts";
 import { prices } from "../sources/tiingo/index.ts";
 import type { RecurringDecision } from "./ledger-edit-daily.ts";
 import { backfillTransactionsSql, balancesSql, toDatedBalance } from "./ledger-networth.ts";
+import { readPreferences } from "./ledger-preferences.ts";
 import {
   type BudgetSettingsRow,
   type StoredBudgetSettings,
@@ -37,8 +38,6 @@ import {
   toTag,
   toTransaction,
   toTransferPair,
-  toViewSettings,
-  type ViewSettingsRow,
 } from "./ledger-rows.ts";
 import { type ListQuery, transactionFilter, transactionSelect } from "./ledger-transactions.ts";
 
@@ -75,9 +74,10 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
   const readBudgetSettings = async () =>
     toBudgetSettings(await db.prepare("SELECT * FROM budget_settings").first<BudgetSettingsRow>());
 
-  const readViewSettings = async () => {
-    const row = await db.prepare("SELECT * FROM view_settings").first<ViewSettingsRow>();
-    return row ? { viewSettings: toViewSettings(row) } : {};
+  const readView = async () => {
+    const preferences = await readPreferences(db);
+    const { spendingChart, compareTo } = preferences;
+    return { preferences, viewSettings: { spendingChart, compareTo } };
   };
 
   const recurringDecisions = () =>
@@ -195,7 +195,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         ),
         tags(),
         readBudgetSettings(),
-        readViewSettings(),
+        readView(),
       ]);
       const { bufferTargetCents, ...stored } = storedSettings;
       return {

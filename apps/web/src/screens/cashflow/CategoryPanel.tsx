@@ -1,10 +1,10 @@
-import { formatCents, formatDollars, formatNet, formatSigned } from "@finances/core";
 import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Button } from "../../components/Button.tsx";
 import type { UpcomingBill } from "../../lib/cashflow.ts";
 import type { FlowSort } from "../../lib/cashflowState.ts";
 import { shortDate } from "../../lib/dates.ts";
+import { formatCents, formatDollars, formatNet, formatSigned } from "../../lib/format.ts";
 import type { Transaction } from "../../lib/merchant.ts";
 import { activitySorts, SORT_LABELS, signedCents } from "../../lib/sankeyView.ts";
 import { TxIcon, TxTitle } from "../transactions/TxTitle.tsx";

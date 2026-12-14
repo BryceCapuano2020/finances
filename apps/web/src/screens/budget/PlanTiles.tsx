@@ -1,6 +1,7 @@
-import { formatDollars, formatNet, formatSigned, vsAverageCents } from "@finances/core";
+import { vsAverageCents } from "@finances/core";
 import type { ChipTone } from "../../components/Chip.tsx";
 import { Stat } from "../../components/ui.tsx";
+import { formatDollars, formatNet, formatSigned } from "../../lib/format.ts";
 import type { PlanComparison, PlanTotals } from "../../lib/planView.ts";
 
 const FILLER_KEYS = ["first", "second", "third"];

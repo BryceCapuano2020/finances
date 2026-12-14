@@ -6,7 +6,7 @@ test("a payback keeps the gross row amount with a chip and the day header shows 
 }) => {
   await openDemo(page, "/spending/transactions");
   const charge = page.locator(".tx-block").filter({ hasText: "Gear Depot" }).first();
-  await expect(charge.locator(".tx-main .num")).toContainText("$120.00");
+  await expect(charge.locator(".tx-main .num")).toContainText("$120");
   await expect(charge).toContainText("Paid back $45");
   const day = page.locator("section", { has: charge });
   const header = await settledText(day.locator(".day-head .num"));
@@ -95,5 +95,5 @@ test("the investments tile equals the account total", async ({ page }) => {
       })
       .locator("tfoot .balance"),
   );
-  expect(`${tile}.00`).toBe(group);
+  expect(tile).toBe(group);
 });

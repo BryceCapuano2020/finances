@@ -1,9 +1,6 @@
 import {
   billsLeftCents,
   billsPaid,
-  formatDollars,
-  formatNet,
-  formatSigned,
   heroFigures,
   periodBreakdown,
   periodCompareAvailability,
@@ -19,6 +16,7 @@ import { useData } from "../../data.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
 import { useSpendingChoice } from "../../hooks/useSpendingChoice.ts";
 import { referenceName, referencePoint, versusName } from "../../lib/compare.ts";
+import { formatDollars, formatNet, formatSigned } from "../../lib/format.ts";
 import { gapSeries, heroChip, landedAt, projectedVisible, spendingView } from "../../lib/hero.ts";
 import { firstDataIndex } from "../../lib/heroHover.ts";
 import { coreSnapshot } from "../../lib/merchant.ts";

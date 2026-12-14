@@ -308,17 +308,7 @@ export const toSavedFilter = (r: SavedFilterRow): SavedFilter => ({
   query: JSON.parse(r.query_json),
 });
 
-export interface ViewSettingsRow {
-  spending_chart: string;
-  compare_to: string;
-}
-
 export type ViewSettings = NonNullable<Snapshot["viewSettings"]>;
-
-export const toViewSettings = (r: ViewSettingsRow): ViewSettings => ({
-  spendingChart: r.spending_chart as ViewSettings["spendingChart"],
-  compareTo: r.compare_to as ViewSettings["compareTo"],
-});
 
 export type StoredBudgetSettings = BudgetSettings & { bufferTargetCents?: Cents };
 export type BudgetSettingsInput = BudgetSettings & { bufferTargetCents?: Cents | null };

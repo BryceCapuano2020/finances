@@ -2,17 +2,14 @@ import {
   type Category,
   type CategoryAverage,
   type FlexibleAverage,
-  formatCents,
-  formatDollars,
   type IsoDate,
   type IsoMonth,
   monthEnd,
   monthOf,
-  roundedByKey,
-  roundedToDollars,
   vsAverageCents,
 } from "@finances/core";
 import type { BudgetSection } from "./budget.ts";
+import { exactCents, formatDollars, rowsByKeyToShow, rowsToShow } from "./format.ts";
 
 export type PlanComparison = "avg" | "plan";
 
@@ -82,12 +79,12 @@ export const daysLeft = (month: IsoMonth, today: IsoDate): number => {
 };
 
 export const overLabel = (overCents: number): string =>
-  `${overCents < 100 ? formatCents(overCents) : formatDollars(overCents)} over`;
+  `${overCents < 100 ? exactCents(overCents) : formatDollars(overCents)} over`;
 
 export const shownRows = (rows: PlanRow[], skip: (row: PlanRow) => boolean): PlanRow[] => {
   const counted = rows.filter((r) => !skip(r));
   const rounded = (pick: (r: PlanRow) => number) => {
-    const dollars = roundedToDollars(counted.map(pick));
+    const dollars = rowsToShow(counted.map(pick));
     return new Map(counted.map((r, i) => [r.id, dollars[i] ?? 0]));
   };
   const spent = rounded((r) => r.spentCents);
@@ -117,7 +114,7 @@ export const hiddenRow = (
   );
   if (ids.size === 0) return null;
   const mine = [...ids].map((id) => averages.get(id));
-  const wholeSpent = roundedByKey(
+  const wholeSpent = rowsByKeyToShow(
     spending.reduce(
       (map, t) => map.set(t.categoryId ?? "", (map.get(t.categoryId ?? "") ?? 0) - t.amountCents),
       new Map<string, number>(),

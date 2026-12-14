@@ -1,5 +1,5 @@
-import { type Category, formatCents } from "@finances/core";
-import { signed } from "./format.ts";
+import type { Category } from "@finances/core";
+import { formatSigned } from "./format.ts";
 import type { Transaction } from "./merchant.ts";
 import { rowTone } from "./tone.ts";
 
@@ -11,7 +11,7 @@ export const txAmount = (
   const tone = isTransfer ? "muted" : rowTone(category);
   const inflow = tx.amountCents > 0;
   return {
-    text: signed(tx.amountCents, formatCents),
+    text: formatSigned(tx.amountCents),
     tone: inflow && tone === "" ? "pos" : tone,
   };
 };

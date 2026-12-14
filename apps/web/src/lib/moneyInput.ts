@@ -1,4 +1,4 @@
-import { formatCents, formatDollars, MAX_MONEY_CENTS } from "@finances/core";
+import { formatCents, MAX_MONEY_CENTS } from "@finances/core";
 export const dollarsToCents = (text: string): number | null => {
   const clean = text.replace(/[$,\s]/g, "");
   return /^\d+(\.\d{0,2})?$/.test(clean) ? Math.round(Number(clean) * 100) : null;
@@ -7,7 +7,7 @@ export const dollarsToCents = (text: string): number | null => {
 export const centsToInput = (cents: number): string => String(cents / 100);
 
 export const plannedLabel = (cents: number): string =>
-  cents % 100 === 0 ? formatDollars(cents) : formatCents(cents);
+  formatCents(cents, { cents: cents % 100 !== 0 });
 
 export type PlannedParse =
   | { ok: true; cents: number }
