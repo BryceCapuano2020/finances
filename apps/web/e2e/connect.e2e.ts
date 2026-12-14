@@ -46,7 +46,7 @@ test.describe("consent page", () => {
     await expect(page.getByText("Asked for")).toHaveCount(0);
     await expect(page.getByRole("checkbox", { name: "Allow write" })).not.toBeChecked();
     await expect(page.locator(".shell, .nav")).toHaveCount(0);
-    await expect(page).toHaveTitle("Connect an agent | Finances");
+    await expect(page).toHaveTitle("Connect an agent | Ingot");
   });
 
   test("marks write as asked for when the agent requested it", async ({ page }) => {

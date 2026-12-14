@@ -5,7 +5,7 @@ description: Read the statements the user provides, send each to import_statemen
 
 # Import statements
 
-Read each statement the user gives you and import it. Use only the Finances tools for the ledger. You read the statement yourself.
+Read each statement the user gives you and import it. Use only the Ingot tools for the ledger. You read the statement yourself.
 
 ## Rules
 

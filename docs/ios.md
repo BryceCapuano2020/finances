@@ -28,7 +28,7 @@ apps/ios/Finances        SwiftUI app target, screens only
 ## Platform
 
 - iOS 18 and up, Swift 6, SwiftUI, Swift Charts.
-- Native look: SF Pro, system lists, sheets and swipe actions, purple accent. Charts follow the web's chart language.
+- Native look: SF Pro, system lists, sheets and swipe actions, gold accent. Charts follow the web's chart language.
 - Auth: a Cloudflare Access service token in the Keychain, sent as `CF-Access-Client-Id` and `CF-Access-Client-Secret`. Access turns it into the JWT the API already checks.
 - Demo mode runs on the bundled demo snapshot with no network, like `?demo` on web.
 - The last snapshot is cached on disk. The app opens on it, then refreshes.

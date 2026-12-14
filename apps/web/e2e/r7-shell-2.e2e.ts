@@ -21,7 +21,7 @@ test.describe("toast", () => {
     await page.keyboard.press("r");
     await expect(toast(page)).toContainText(/^Reviewed \S/);
     await go(page, "#/plan");
-    await expect(page).toHaveTitle("Budget | Plan | Finances");
+    await expect(page).toHaveTitle("Budget | Plan | Ingot");
     await expect(toast(page)).toHaveCount(1);
     await page.keyboard.press("ControlOrMeta+z");
     await expect(toast(page)).toHaveCount(0);
@@ -91,7 +91,7 @@ test("Escape from the palette opened over the sheet returns focus to the opener"
 test("a load failure titles the tab Can't load", async ({ page }) => {
   await openLive(page, "/spending", { "GET /api/snapshot": respond(500, { error: "boom" }) });
   await expect(page.getByRole("heading", { name: "Can't load" })).toBeVisible();
-  await expect(page).toHaveTitle("Can't load | Finances");
+  await expect(page).toHaveTitle("Can't load | Ingot");
 });
 
 test("the Review sheet lists Undo once", async ({ page }) => {

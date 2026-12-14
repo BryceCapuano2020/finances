@@ -5,7 +5,7 @@ description: Clear the review queue, match transfers and paybacks, then report s
 
 # Close the month
 
-Work through the review queue, then report how the month went. Use only the Finances tools.
+Work through the review queue, then report how the month went. Use only the Ingot tools.
 
 ## Rules
 

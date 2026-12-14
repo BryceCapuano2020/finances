@@ -84,14 +84,14 @@ describe("redirects and titles", () => {
     );
   });
   it("titles each page after its room", () => {
-    expect(pageTitle("/plan")).toBe("Budget | Plan | Finances");
-    expect(pageTitle("/spending")).toBe("Overview | Spending | Finances");
-    expect(pageTitle("/settings/categories")).toBe("Categories | Settings | Finances");
-    expect(pageTitle("/review")).toBe("Review | Finances");
-    expect(pageTitle("/wealth")).toBe("Wealth | Finances");
-    expect(pageTitle("/plan/goals")).toBe("Goals | Plan | Finances");
-    expect(pageTitle("/settings/rules")).toBe("Rules | Settings | Finances");
-    expect(pageTitle("/nope")).toBe("Finances");
+    expect(pageTitle("/plan")).toBe("Budget | Plan | Ingot");
+    expect(pageTitle("/spending")).toBe("Overview | Spending | Ingot");
+    expect(pageTitle("/settings/categories")).toBe("Categories | Settings | Ingot");
+    expect(pageTitle("/review")).toBe("Review | Ingot");
+    expect(pageTitle("/wealth")).toBe("Wealth | Ingot");
+    expect(pageTitle("/plan/goals")).toBe("Goals | Plan | Ingot");
+    expect(pageTitle("/settings/rules")).toBe("Rules | Settings | Ingot");
+    expect(pageTitle("/nope")).toBe("Ingot");
   });
   it("links transactions into Spending", () => {
     expect(transactionHref("a b")).toBe("#/spending/transactions?tx=a%20b");

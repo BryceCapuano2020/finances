@@ -24,7 +24,7 @@ const build = (origin: string, app: AppFetch, tools: readonly ToolDef[]) =>
     clientRegistrationEndpoint: "/oauth/register",
     scopesSupported: SCOPES,
     requiredScopes: [READ],
-    resourceMetadata: { resource: `${origin}${MCP_PATH}`, resource_name: "Finances" },
+    resourceMetadata: { resource: `${origin}${MCP_PATH}`, resource_name: "Ingot" },
     accessTokenTTL: 3600,
     refreshTokenTTL: 30 * DAY_SECONDS,
     refreshTokenIdleTTL: 30 * DAY_SECONDS,

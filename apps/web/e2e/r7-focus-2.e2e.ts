@@ -81,7 +81,7 @@ test("a screen crash sets the tab title and Retry restores it and focuses the he
   await setCrash(page, true);
   await goTo(page, "/settings/rules");
   await expect(page.locator(".error-frame")).toBeVisible();
-  await expect(page).toHaveTitle("Can't load | Finances");
+  await expect(page).toHaveTitle("Can't load | Ingot");
   await setCrash(page, false);
   await page.locator(".error-frame").getByRole("button", { name: "Retry" }).click();
   await expect(page.locator("main h1")).toBeFocused();
@@ -102,7 +102,7 @@ test("a shell crash sets the tab title", async ({ page }) => {
   });
   await goTo(page, "/settings/connections");
   await expect(page.locator(".error-frame")).toBeVisible();
-  await expect(page).toHaveTitle("Can't load | Finances");
+  await expect(page).toHaveTitle("Can't load | Ingot");
 });
 
 test("live: Undo of a deleted rule focuses the restored rule under its new id", async ({

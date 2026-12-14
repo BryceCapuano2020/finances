@@ -77,8 +77,8 @@ export const redirectFor = (path: string): string | null =>
 export const pageTitle = (path: string): string => {
   const room = roomOf(path);
   const page = room?.pages.find((p) => p.path === path);
-  if (!room || !page) return "Finances";
-  return hasPages(room) ? `${page.label} | ${room.label} | Finances` : `${room.label} | Finances`;
+  if (!room || !page) return "Ingot";
+  return hasPages(room) ? `${page.label} | ${room.label} | Ingot` : `${room.label} | Ingot`;
 };
 
 export const parseHash = (hash: string): { path: string; params: URLSearchParams } => {

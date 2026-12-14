@@ -20,7 +20,7 @@ export const Sparkline = ({
   }));
   return (
     <PlotFrame width={width} height={height} label={label}>
-      <Line points={points} stroke="var(--accent)" strokeWidth="1.5" strokeLinejoin="round" />
+      <Line points={points} stroke="var(--accent-line)" strokeWidth="1.5" strokeLinejoin="round" />
     </PlotFrame>
   );
 };

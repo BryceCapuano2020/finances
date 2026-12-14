@@ -30,14 +30,14 @@
   height: 28px;
   border-radius: 50%;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   display: grid;
   place-items: center;
   flex: none;
 }
 .cx-ico.brand {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .cx-ico.agent {
   background: #e7f0ef;
@@ -113,7 +113,7 @@
   display: grid;
   place-items: center;
   flex: none;
-  color: #fff;
+  color: var(--on-accent);
   pointer-events: none;
 }
 .cx-tick svg {
@@ -121,13 +121,13 @@
 }
 .cx-check:checked ~ .cx-tick {
   background: var(--accent);
-  border-color: var(--accent);
+  border-color: var(--accent-line);
 }
 .cx-check:checked ~ .cx-tick svg {
   opacity: 1;
 }
 .cx-check:focus-visible ~ .cx-tick {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 .cx-det {

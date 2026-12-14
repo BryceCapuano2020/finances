@@ -5,7 +5,7 @@ export const yearInReview = {
     "Report income, spending, savings rate and net worth change for the year. Use when the user asks how the year went.",
   text: `# Year in review
 
-Report how a calendar year went. Use only the Finances tools. If the user did not name a year, use the last full year.
+Report how a calendar year went. Use only the Ingot tools. If the user did not name a year, use the last full year.
 
 ## Rules
 

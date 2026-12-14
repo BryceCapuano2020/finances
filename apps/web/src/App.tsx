@@ -120,7 +120,7 @@ const Waiting = () => {
 const Failure = ({ message, retry }: { message: string; retry: () => void }) => {
   const route = useRoute();
   useEffect(() => {
-    document.title = "Can't load | Finances";
+    document.title = "Can't load | Ingot";
   }, []);
   return (
     <Frame route={route} sidebar={<Sidebar route={route} demo={demoUrl()} />}>

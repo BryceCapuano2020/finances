@@ -5,7 +5,7 @@ export const importStatements = {
     "Read the statements the user provides, send each to import_statement, and report which tied out. Use when the user hands over bank or card statements.",
   text: `# Import statements
 
-Read each statement the user gives you and import it. Use only the Finances tools for the ledger. You read the statement yourself.
+Read each statement the user gives you and import it. Use only the Ingot tools for the ledger. You read the statement yourself.
 
 ## Rules
 

@@ -205,13 +205,13 @@ test.describe("routes and titles", () => {
   test("unknown routes redirect and each page names itself in the title", async ({ page }) => {
     await page.goto("/?demo#/nope");
     await expect.poll(() => hash(page)).toBe("#/spending");
-    await expect(page).toHaveTitle("Overview | Spending | Finances");
+    await expect(page).toHaveTitle("Overview | Spending | Ingot");
     await page.goto("/?demo#/settings");
     await page.reload();
     await expect.poll(() => hash(page)).toBe("#/settings/categories");
-    await expect(page).toHaveTitle("Categories | Settings | Finances");
+    await expect(page).toHaveTitle("Categories | Settings | Ingot");
     await openDemo(page, "/plan");
-    await expect(page).toHaveTitle("Budget | Plan | Finances");
+    await expect(page).toHaveTitle("Budget | Plan | Ingot");
   });
 
   test("sidebar page links keep the period", async ({ page }) => {

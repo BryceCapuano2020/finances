@@ -30,7 +30,7 @@ export const mcpServer = (
   connection: ConnectionInfo,
   prepare: (tool: ToolDef) => Promise<Prepared>,
 ) => {
-  const server = new McpServer({ name: "finances", version: SERVER_VERSION });
+  const server = new McpServer({ name: "ingot", version: SERVER_VERSION });
   for (const tool of visibleTools(tools, connection)) {
     const write = isWrite(tool);
     server.registerTool(
