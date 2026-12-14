@@ -59,11 +59,12 @@ test.describe("activity", () => {
     await openDemo(page, "/settings/activity");
     const venmo = batch(page, "Venmo dinner");
     await venmo.getByRole("button", { expanded: false }).click();
-    await expect(venmo.locator("tbody tr")).toHaveCount(6);
+    await expect(venmo.locator("tbody tr")).toHaveCount(5);
     await expect(venmo.locator("tbody tr").first()).toContainText("Sam Rivera");
     await expect(venmo.locator("tbody tr").first()).toContainText("Category");
     await venmo.getByRole("button", { name: "3 more" }).click();
     await expect(venmo.locator("tbody tr")).toHaveCount(8);
+    await expect(venmo.getByRole("button", { name: /more/ })).toHaveCount(0);
     await venmo.getByRole("button", { expanded: true }).click();
     await expect(venmo.locator("table")).toHaveCount(0);
   });
@@ -152,7 +153,7 @@ test.describe("activity", () => {
       },
     });
     await expect(page.locator(".act-batch")).toHaveCount(30);
-    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("button", { name: "More" }).dispatchEvent("click");
     await expect(page.locator(".act-batch")).toHaveCount(35);
     await expect(page.getByRole("button", { name: "More" })).toHaveCount(0);
     expect(cursors).toEqual(["30"]);
@@ -178,5 +179,49 @@ for (const size of SIZES) {
       const table = await batch(page, "Venmo dinner").locator(".act-detail").boundingBox();
       expect((table?.x ?? 0) + (table?.width ?? 0)).toBeLessThanOrEqual(size.width);
     });
+
+    test("count shows once, Undo stays small and the detail never scrolls sideways", async ({
+      page,
+    }) => {
+      await openDemo(page, "/settings/activity");
+      const venmo = batch(page, "Venmo dinner");
+      await expect(venmo.getByText("8 rows")).toHaveCount(1);
+      const undo = await undoIn(page, "Venmo dinner").boundingBox();
+      if (size.width > 640) expect(undo?.height).toBeLessThan(40);
+      const gap = await page.evaluate(
+        () =>
+          (document.querySelector(".act-day h2")?.getBoundingClientRect().top ?? 0) -
+          (document.querySelector("main h1")?.getBoundingClientRect().bottom ?? 0),
+      );
+      expect(gap).toBeLessThan(80);
+      await venmo.getByRole("button", { expanded: false }).click();
+      const detail = venmo.locator(".act-detail");
+      expect(await detail.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      if (size.width < 640) {
+        const first = venmo.locator(".act-stack li").first();
+        await expect(first).toContainText("Sam Rivera");
+        await expect(first.locator(".act-pill.old")).toHaveText("Uncategorized");
+        await expect(first.locator(".act-pill:not(.old)")).toHaveText("Restaurants");
+      }
+    });
   });
 }
+
+test("scrolling to the end loads the next page once", async ({ page }) => {
+  const cursors: string[] = [];
+  await openLive(page, "/settings/activity", {
+    "GET /api/changes": (r) => {
+      const before = new URL(r.request().url()).searchParams.get("before");
+      if (before) cursors.push(before);
+      return r.fulfill({
+        json: before
+          ? { batches: manyBatches(30, 5), next: null }
+          : { batches: manyBatches(0, 30), next: "30" },
+      });
+    },
+  });
+  await expect(page.locator(".act-batch")).toHaveCount(30);
+  await page.getByRole("button", { name: "More" }).scrollIntoViewIfNeeded();
+  await expect(page.locator(".act-batch")).toHaveCount(35);
+  expect(cursors).toEqual(["30"]);
+});

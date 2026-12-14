@@ -1,7 +1,6 @@
 import { Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { hasPages, ROOMS, type Room, roomOf } from "../lib/hashRoute.ts";
-import { badgeLabel } from "../lib/navBadges.ts";
 import { useLayers } from "./Layers.tsx";
 import { roomIcon, SIDEBAR_ROOMS, usePageHref, useRoomHref } from "./nav.ts";
 import { ReviewDot } from "./ReviewDot.tsx";
@@ -32,53 +31,30 @@ const RoomLink = ({
   );
 };
 
-const RoomPages = ({
-  room,
-  route,
-  badges,
-}: {
-  room: Room;
-  route: string;
-  badges?: Record<string, number> | undefined;
-}) => {
+const RoomPages = ({ room, route }: { room: Room; route: string }) => {
   const pageHref = usePageHref();
   return hasPages(room) ? (
     <div className="nav-pages">
-      {room.pages.map((page) => {
-        const count = badges?.[page.path];
-        return (
-          <a
-            key={page.path}
-            href={pageHref(room, page.path)}
-            aria-current={route === page.path ? "page" : undefined}
-          >
-            {page.label}
-            {count ? (
-              <span
-                className="badge"
-                role="img"
-                title={badgeLabel(page.path, count)}
-                aria-label={badgeLabel(page.path, count)}
-              >
-                {count}
-              </span>
-            ) : null}
-          </a>
-        );
-      })}
+      {room.pages.map((page) => (
+        <a
+          key={page.path}
+          href={pageHref(room, page.path)}
+          aria-current={route === page.path ? "page" : undefined}
+        >
+          {page.label}
+        </a>
+      ))}
     </div>
   ) : null;
 };
 
 export const Sidebar = ({
   route,
-  badges,
   reviewWaiting = false,
   demo,
   sync,
 }: {
   route: string;
-  badges?: Record<string, number>;
   reviewWaiting?: boolean;
   demo: boolean;
   sync?: ReactNode;
@@ -99,7 +75,7 @@ export const Sidebar = ({
             active={current === room.id}
             waiting={room.id === "review" && reviewWaiting}
           />
-          {current === room.id ? <RoomPages room={room} route={route} badges={badges} /> : null}
+          {current === room.id ? <RoomPages room={room} route={route} /> : null}
         </div>
       ))}
       <div className="nav-foot">
@@ -108,9 +84,7 @@ export const Sidebar = ({
           {sync}
         </div>
         <RoomLink room={ROOMS.settings} active={current === "settings"} />
-        {current === "settings" ? (
-          <RoomPages room={ROOMS.settings} route={route} badges={badges} />
-        ) : null}
+        {current === "settings" ? <RoomPages room={ROOMS.settings} route={route} /> : null}
       </div>
     </nav>
   );

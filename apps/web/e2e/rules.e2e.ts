@@ -97,15 +97,6 @@ test("each rule is in one place and unused rules sit behind a chevron", async ({
     .not.toBe(before);
 });
 
-test("the Rules badge equals the flagged count", async ({ page }) => {
-  await openDemo(page, "/settings/rules");
-  await openUnused(page);
-  const flagged = await page.locator(".rule-status").count();
-  await expect(page.locator(".nav-pages a", { hasText: "Rules" }).locator(".badge")).toHaveText(
-    String(flagged),
-  );
-});
-
 test("Clean up removes unused rules and Undo brings them back", async ({ page }) => {
   await openDemo(page, "/settings/rules");
   const before = await ids(page);

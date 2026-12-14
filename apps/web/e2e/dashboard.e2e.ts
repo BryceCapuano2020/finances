@@ -140,13 +140,9 @@ test.describe("calendar", () => {
   });
 });
 
-test("Settings shows no badge and the Rules page shows the chore count", async ({ page }) => {
-  await openDemo(page, "/spending");
-  await expect(page.locator(".nav a", { hasText: "Settings" }).locator(".badge")).toHaveCount(0);
+test("the Settings sub-nav shows no counts", async ({ page }) => {
   await openDemo(page, "/settings/rules");
-  await expect(page.locator(".nav-pages a", { hasText: "Rules" }).locator(".badge")).toHaveText(
-    /^\d+$/,
-  );
+  await expect(page.locator(".nav-pages .badge")).toHaveCount(0);
 });
 
 test("a failed logo falls back to initials or the category icon", async ({ page }) => {

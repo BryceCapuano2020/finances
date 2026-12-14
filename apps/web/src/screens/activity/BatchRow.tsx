@@ -74,11 +74,6 @@ export const BatchRow = ({
             <span className="act-what">
               <Outcome batch={batch} nameOf={nameOf} />
             </span>
-            <span className="act-count">
-              {batch.counts
-                ? ""
-                : `${batch.rows.length} ${batch.rows.length === 1 ? "row" : "rows"}`}
-            </span>
           </span>
         </button>
         <span className="act-action">

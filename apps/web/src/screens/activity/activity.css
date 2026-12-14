@@ -2,7 +2,7 @@
   font-size: 13px;
   font-weight: 600;
   color: var(--text-2);
-  margin: var(--s5) 0 var(--s1);
+  margin: 0 0 var(--s1);
 }
 .act-list {
   list-style: none;
@@ -19,7 +19,7 @@
   flex: 1;
   min-width: 0;
   display: grid;
-  grid-template-columns: 56px 200px minmax(0, 1fr) 64px;
+  grid-template-columns: 56px 200px minmax(0, 1fr);
   align-items: center;
   gap: var(--s3);
 }
@@ -100,12 +100,6 @@
   color: var(--text-2);
   text-decoration: line-through;
 }
-.act-count {
-  text-align: right;
-  color: var(--text-2);
-  font-variant-numeric: tabular-nums;
-  font-size: 13px;
-}
 .act-action {
   text-align: right;
 }
@@ -148,13 +142,17 @@
 .act-table tr:last-child td {
   border-bottom: 0;
 }
+.act-stack {
+  display: none;
+}
 .act-more {
+  display: block;
+  padding: var(--s2) var(--s3);
   border: 0;
   background: none;
   font: inherit;
   color: var(--text-3);
   cursor: pointer;
-  padding: 0;
 }
 .act-more:hover {
   color: var(--text);
@@ -163,28 +161,67 @@
   display: block;
   margin: var(--s5) auto 0;
 }
-@media (max-width: 760px) {
+@media (min-width: 641px) {
+  .act-action .btn:not(#hit) {
+    min-height: 0;
+    min-width: 0;
+    padding: var(--s1) var(--s3);
+  }
+}
+@media (max-width: 640px) {
   .act-row {
     grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  .act-action {
+    padding-top: var(--s1);
+  }
+  .act-action .btn {
+    border: 0;
+    background: none;
+    color: var(--accent-ink);
+    font-weight: 600;
   }
   .act-cells {
     grid-template-columns: 48px minmax(0, 1fr);
-    row-gap: var(--s2);
+    row-gap: var(--s1);
   }
   .act-what {
-    grid-column: 1 / -1;
+    grid-column: 2;
     flex-wrap: wrap;
   }
-  .act-count {
-    display: none;
+  .act-obj {
+    flex-basis: 100%;
+    white-space: normal;
   }
   .act-detail {
     margin-left: var(--s2);
   }
-  .act-table :is(th, td) {
-    padding: var(--s2);
-  }
-  .act-table :is(th, td):nth-child(1) {
+  .act-table {
     display: none;
+  }
+  .act-stack {
+    display: block;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .act-stack li {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    padding: var(--s3);
+  }
+  .act-stack-head {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--s3);
+  }
+  .act-stack-change {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+    color: var(--text-3);
   }
 }
