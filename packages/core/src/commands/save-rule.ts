@@ -1,6 +1,6 @@
 import type { Rule } from "../domain.ts";
 import { type Args, argOf, validateArgs } from "../objects/args.ts";
-import { ruleObject } from "../objects/rule.ts";
+import { ruleActionsArgs, ruleCriteriaArgs, ruleObject, snakeKeys } from "../objects/rule.ts";
 import { recategorizeTransactions, type TransactionState } from "./recategorize-transactions.ts";
 import { type Command, type Op, refused } from "./types.ts";
 
@@ -22,7 +22,13 @@ const ruleArgs = {
 
 export const saveRuleArgs: Args = {
   id: { kind: "id", optional: true },
-  ...ruleArgs,
+  criteria: {
+    kind: "object",
+    fields: ruleCriteriaArgs,
+    description: "At least one. A transaction must match all given",
+  },
+  actions: { kind: "object", fields: ruleActionsArgs, description: "At least one" },
+  position: ruleArgs.position,
   apply_to_existing: { kind: "boolean", optional: true },
 };
 
@@ -34,18 +40,13 @@ const args: Args = {
   changes: { kind: "list", of: { kind: "any" } },
 };
 
-const CRITERIA = ["merchant", "statementContains", "amount", "accountIds"];
-const ACTIONS = [
-  "setCategoryId",
-  "setMerchant",
-  "addTags",
-  "linkGoalId",
-  "paybackCategoryId",
-  "hide",
-];
+const CRITERIA = Object.keys(ruleCriteriaArgs);
+const ACTIONS = Object.keys(ruleActionsArgs);
 
-const known = (value: object, keys: string[]) =>
-  Object.keys(value).length > 0 && Object.keys(value).every((k) => keys.includes(k));
+const known = (value: object, keys: string[]) => {
+  const given = Object.keys(snakeKeys(value));
+  return given.length > 0 && given.every((k) => keys.includes(k));
+};
 
 export const saveRule: Command<RuleSave> = {
   name: "save_rule",

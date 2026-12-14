@@ -3,8 +3,11 @@ import {
   describePreferences,
   goalObject,
   type PreferenceInfo,
+  ruleActionsArgs,
+  ruleCriteriaArgs,
   type Snapshot,
   arg as s,
+  snakeKeys,
 } from "@finances/core";
 import { loadReference } from "./load.ts";
 import { CURRENCY, FORMAT, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
@@ -53,7 +56,14 @@ const output = s.obj({
   categories: s.opt(s.arr(category)),
   tags: s.opt(s.arr(s.obj({ id: s.str(), name: s.str() }))),
   rules: s.opt(
-    s.arr(s.obj({ id: s.str(), position: s.int(0), criteria: s.json(), actions: s.json() })),
+    s.arr(
+      s.obj({
+        id: s.str(),
+        position: s.int(0),
+        criteria: s.obj(ruleCriteriaArgs),
+        actions: s.obj(ruleActionsArgs),
+      }),
+    ),
   ),
   goals: s.opt(s.arr(goal)),
   saved_filters: s.opt(s.arr(s.obj({ id: s.str(), name: s.str(), query: s.json() }))),
@@ -120,8 +130,8 @@ export const getReference = readTool({
             rules: rules.map((r, position) => ({
               id: r.id,
               position,
-              criteria: r.criteria as never,
-              actions: r.actions as never,
+              criteria: snakeKeys(r.criteria) as never,
+              actions: snakeKeys(r.actions) as never,
             })),
           }
         : {}),

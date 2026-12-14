@@ -27,6 +27,7 @@ export type {
 } from "./define.ts";
 export { columnOf } from "./define.ts";
 export { patchSchema, recordSchema } from "./schema.ts";
+export { camelKeys, ruleActionsArgs, ruleCriteriaArgs, snakeKeys } from "./rule.ts";
 export { MAX_NOTES } from "./transaction.ts";
 export { propertyError, type Validated, validatePatch } from "./validate.ts";
 export {

@@ -1,0 +1,61 @@
+import { argsSchema } from "@finances/core";
+import { expect, it } from "vitest";
+import { writeFixture } from "../../../../test/mcp/write-fixture.ts";
+import { writeInput } from "../../shapes.ts";
+import { saveRuleTool } from "./rules.ts";
+
+it("publishes the criteria and actions shape in snake_case", () => {
+  const schema = argsSchema(writeInput(saveRuleTool.input)) as {
+    properties: Record<string, { properties: Record<string, unknown> }>;
+  };
+  expect(Object.keys(schema.properties.criteria?.properties ?? {})).toEqual([
+    "merchant",
+    "statement_contains",
+    "amount",
+    "account_ids",
+  ]);
+  expect(schema.properties.criteria?.properties.merchant).toMatchObject({
+    properties: { op: { enum: ["eq", "contains"] } },
+  });
+  expect(Object.keys(schema.properties.actions?.properties ?? {})).toContain("set_category_id");
+});
+
+it("saves a rule given snake_case or camelCase keys", async () => {
+  const f = await writeFixture();
+  const snake = await f.call("save_rule", {
+    criteria: { statement_contains: "CAFE" },
+    actions: { set_category_id: "Household", add_tags: ["Trip"] },
+  });
+  const camel = await f.call("save_rule", {
+    criteria: { statementContains: "BUS" },
+    actions: { setCategoryId: "Household" },
+  });
+  expect(snake.ok && camel.ok).toBe(true);
+  const rules = await f.ledger.rules();
+  expect(rules.map((r) => r.criteria.statementContains)).toEqual(
+    expect.arrayContaining(["CAFE", "BUS"]),
+  );
+  expect(rules.find((r) => r.criteria.statementContains === "CAFE")?.actions.setCategoryId).toBe(
+    "c2",
+  );
+});
+
+it("answers a wrong shape with invalid_input, a fix and an example", async () => {
+  const f = await writeFixture();
+  const outcome = await f.call("save_rule", {
+    criteria: { merchant: "Corner" },
+    actions: { set_category_id: "Household" },
+  });
+  expect(outcome).toMatchObject({
+    ok: false,
+    error: {
+      code: "invalid_input",
+      message: "criteria.merchant must be an object",
+      example: { criteria: { merchant: { op: "contains" } } },
+    },
+  });
+  if (!outcome.ok) expect(outcome.error.fix).toBeTruthy();
+  const empty = await f.call("save_rule", { criteria: {}, actions: { hide: true } });
+  expect(empty).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+  if (!empty.ok) expect(empty.error.message).toContain("statement_contains");
+});

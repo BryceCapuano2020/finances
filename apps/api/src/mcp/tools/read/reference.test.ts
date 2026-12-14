@@ -1,4 +1,10 @@
-import { demoSnapshot, describePreferences, withDefaults } from "@finances/core";
+import {
+  demoSnapshot,
+  describePreferences,
+  ruleActionsArgs,
+  ruleCriteriaArgs,
+  withDefaults,
+} from "@finances/core";
 import { expect, it } from "vitest";
 import { call } from "../../../../test/mcp-read.ts";
 import { getReference } from "./reference.ts";
@@ -53,4 +59,14 @@ it("adds raw category fields when detailed", async () => {
   });
   expect((data.categories as object[])[1]).toHaveProperty("variability", "fixed");
   expect(validateOutput(getReference, data)).toBeNull();
+});
+
+it("returns rules in the same snake_case shape save_rule takes", async () => {
+  const { data } = await call(getReference, { sections: ["rules"] });
+  const rules = data.rules as { criteria: object; actions: object }[];
+  const keys = (pick: (r: (typeof rules)[number]) => object) =>
+    [...new Set(rules.flatMap((r) => Object.keys(pick(r))))];
+  expect(keys((r) => r.criteria).every((k) => k in ruleCriteriaArgs)).toBe(true);
+  expect(keys((r) => r.actions).every((k) => k in ruleActionsArgs)).toBe(true);
+  expect(keys((r) => r.actions)).toContain("set_category_id");
 });

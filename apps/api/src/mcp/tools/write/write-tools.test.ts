@@ -98,6 +98,20 @@ const CASES: Record<string, Case> = {
   set_preferences: { args: () => ({ values: { showCents: true, spendingChart: "band" } }) },
 };
 
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+const wrongShapes = (args: Record<string, unknown>) =>
+  Object.entries(args).flatMap(([key, value]) => [
+    { ...args, [key]: { wrong_key: 1 } },
+    ...(isObject(value)
+      ? Object.entries(value).map(([inner, v]) => ({
+          ...args,
+          [key]: { ...value, [inner]: isObject(v) ? "wrong" : { wrong_key: 1 } },
+        }))
+      : []),
+  ]);
+
 const ok = (outcome: Outcome<WriteResult>): WriteResult => {
   if (!outcome.ok) throw new Error(`${outcome.error.code}: ${outcome.error.message}`);
   return outcome.value;
@@ -153,6 +167,18 @@ describe("write tools", () => {
   });
 
   describe.each(Object.entries(CASES))("%s", (name, c) => {
+    it("answers invalid_input for any wrong-shaped argument", async () => {
+      const f = await writeFixture();
+      const args = await c.args(f);
+      for (const variant of wrongShapes(args)) {
+        const outcome = await f.call(name, variant);
+        expect(outcome, JSON.stringify(variant)).toMatchObject({
+          ok: false,
+          error: { code: "invalid_input" },
+        });
+      }
+    });
+
     it("previews in a dry run exactly the rows it logs", async () => {
       const f = await writeFixture();
       const args = await c.args(f);
