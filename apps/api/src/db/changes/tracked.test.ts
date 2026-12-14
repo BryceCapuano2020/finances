@@ -1,0 +1,222 @@
+import type { ChangeRecord, Command, Op } from "@finances/core";
+import { describe, expect, it } from "vitest";
+import { makeInsight } from "../../../test/builders.ts";
+import { changeFixture, dump } from "../../../test/changes/fixture.ts";
+import type { OverridableLedger } from "../ledger.ts";
+import { TRACKED, tracked } from "./tracked.ts";
+
+const FULL = ["transactions", "account_balances", "statement_imports"];
+
+interface Row {
+  key: ChangeRecord;
+  values: ChangeRecord;
+  owned?: (ledger: OverridableLedger) => Promise<unknown>;
+}
+
+const STAMP = "2030-01-05T00:00:00Z";
+
+const ROWS: Record<string, Row> = {
+  accounts: {
+    key: { id: "a1" },
+    values: {},
+    owned: (l) => l.updateAccount("a1", { userName: "Bills", hidden: true }),
+  },
+  account_balances: {
+    key: { account_id: "a1", date: "2030-01-31" },
+    values: { balance_cents: 12_345 },
+  },
+  statement_imports: {
+    key: { id: "s1" },
+    values: {
+      account_id: "a1",
+      start_date: "2030-01-01",
+      end_date: "2030-01-31",
+      opening_cents: 10_000,
+      closing_cents: 12_345,
+      created_at: STAMP,
+    },
+  },
+  categories: {
+    key: { id: "c9" },
+    values: {
+      name: "Pets",
+      grp: "Home",
+      kind: "expense",
+      variability: "flexible",
+      rollover: 0,
+      emoji: "p",
+      disabled: 0,
+      kind_from_user: 0,
+    },
+  },
+  tags: { key: { id: "g9" }, values: { name: "Trip" } },
+  goals: {
+    key: { id: "goal9" },
+    values: {
+      source: "manual",
+      name: "Bike",
+      target_cents: 90_000,
+      current_cents: 0,
+      monthly_planned_cents: 5_000,
+      account_ids_json: "[]",
+      target_month: "2030-09",
+    },
+  },
+  rules: {
+    key: { id: "r9" },
+    values: {
+      source: "manual",
+      criteria_json: '{"statementContains":"BUS"}',
+      actions_json: '{"setCategoryId":"c2"}',
+      position: 3,
+    },
+  },
+  transactions: {
+    key: { id: "t9" },
+    values: {
+      account_id: "a1",
+      date: "2030-01-20",
+      amount_cents: -2_500,
+      merchant: "Book Shop",
+      raw_description: "BOOK SHOP 12",
+      category_id: "c1",
+      notes: "",
+      pending: 0,
+      reviewed: 0,
+      provider_category: null,
+      logo_url: null,
+      counterparty: null,
+      category_confidence: null,
+    },
+  },
+  transaction_overrides: {
+    key: { transaction_id: "t3" },
+    values: { category_override: 0, notes: "split", updated_at: STAMP },
+  },
+  transaction_tags: { key: { transaction_id: "t3" }, values: { tag_ids: ["g0"] } },
+  budget_lines: {
+    key: { month: "2030-01", category_id: "c1" },
+    values: { planned_cents: 40_000, rollover_cents: 0, source: "manual" },
+  },
+  category_merges: { key: { from_id: "c8" }, values: { into_id: "c1" } },
+  transfer_pairs: {
+    key: { id: "p1" },
+    values: { out_id: "t1", in_id: "t2", confirmed: 1, dismissed: 0 },
+  },
+  payback_links: {
+    key: { id: "b1" },
+    values: { charge_id: "t1", payback_id: "t2", confirmed: 1, dismissed: 0 },
+  },
+  saved_filters: { key: { id: "f1" }, values: { name: "Buses", query_json: "{}" } },
+  budget_settings: {
+    key: { id: 1 },
+    values: {
+      savings_target_cents: 50_000,
+      capped_category_ids_json: "[]",
+      off_category_ids_json: "[]",
+      sinking_funds_json: "[]",
+      buffer_target_cents: null,
+    },
+  },
+  view_settings: { key: { id: 1 }, values: { spending_chart: "band", compare_to: "usual" } },
+  preferences: { key: { key: "showCents" }, values: { value_json: "true" } },
+  recurring_decisions: {
+    key: { stream_key: "s0" },
+    values: { decision: "confirmed", decided_at: STAMP },
+  },
+  insights: { key: { key: "k1" }, values: {}, owned: (l) => l.dismissInsight("k1") },
+};
+
+const write = (op: Op): Command<null> => ({
+  name: `test_${op.kind}`,
+  object: "transaction",
+  destructive: op.kind === "delete",
+  parse: () => ({ ok: true, value: null }),
+  reads: () => [],
+  plan: () => ({ ok: true, plan: { ops: [op], preview: [] } }),
+});
+
+const seeded = async () => {
+  const fixture = await changeFixture();
+  const { db, ledger } = fixture;
+  await ledger.saveInsights([makeInsight()]);
+  await db.prepare("INSERT INTO tags (id, name) VALUES ('g0', 'Seeded')").run();
+  return fixture;
+};
+
+const columnsOf = async (db: D1Database, table: string) =>
+  (await db.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>()).results.map(
+    (c) => c.name,
+  );
+
+describe("tracked tables", () => {
+  it.each(FULL)("tracks every column of %s", async (table) => {
+    const { db } = await changeFixture();
+    expect(tracked(table).columns.sort()).toEqual((await columnsOf(db, table)).sort());
+  });
+
+  it("has a round trip row for every tracked table", () => {
+    expect(Object.keys(ROWS).sort()).toEqual(TRACKED.map((t) => t.table).sort());
+  });
+
+  it.each(TRACKED.map((t) => t.table))("undo and its undo round-trip on %s", async (table) => {
+    const { db, ledger, undoLatest } = await seeded();
+    const row = ROWS[table] as Row;
+    const { owned } = row;
+    const steps = owned
+      ? [() => owned(ledger)]
+      : (["upsert", "delete"] as const).map(
+          (kind) => () =>
+            ledger.run(write({ kind, table, key: row.key, values: row.values }), null),
+        );
+    for (const [i, step] of steps.entries()) {
+      const before = await dump(db);
+      await step();
+      const after = await dump(db);
+      expect(after, `step ${i} changed ${table}`).not.toEqual(before);
+      await undoLatest();
+      expect(await dump(db), `undo of step ${i}`).toEqual(before);
+      await undoLatest();
+      expect(await dump(db), `undo of the undo of step ${i}`).toEqual(after);
+    }
+  });
+
+  it("undoes an import: its transactions, its balance and its statement row", async () => {
+    const { db, ledger, undoLatest } = await seeded();
+    const start = await dump(db);
+    const ops: Op[] = [
+      {
+        kind: "upsert",
+        table: "statement_imports",
+        key: { id: "s1" },
+        values: ROWS.statement_imports?.values ?? {},
+      },
+      ...["t7", "t8"].map(
+        (id): Op => ({
+          kind: "upsert",
+          table: "transactions",
+          key: { id },
+          values: ROWS.transactions?.values ?? {},
+        }),
+      ),
+      {
+        kind: "upsert",
+        table: "account_balances",
+        key: { account_id: "a1", date: "2030-01-31" },
+        values: { balance_cents: 12_345 },
+      },
+    ];
+    const importing: Command<null> = {
+      ...write(ops[0] as Op),
+      plan: () => ({ ok: true, plan: { ops, preview: [] } }),
+    };
+    await ledger.run(importing, null);
+    const imported = await dump(db);
+    expect(imported.statement_imports).toHaveLength(1);
+    expect(imported.transactions?.length).toBe((start.transactions?.length ?? 0) + 2);
+    await undoLatest();
+    expect(await dump(db)).toEqual(start);
+    await undoLatest();
+    expect(await dump(db)).toEqual(imported);
+  });
+});

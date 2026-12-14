@@ -1,6 +1,5 @@
-import { applyRule } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { makeInsight } from "../../../test/builders.ts";
+import { makeInsight, makeTransaction } from "../../../test/builders.ts";
 import { changeFixture } from "../../../test/changes/fixture.ts";
 
 describe("change log for transactions", () => {
@@ -40,8 +39,7 @@ describe("change log for transactions", () => {
     });
     const actor = { kind: "rule" as const, ruleId: rule.id, name: "Corner Market" };
     await expectUndoRestores(async () => {
-      const snapshot = await ledger.snapshot("2026-01-01", "2026-12-31");
-      await ledger.applyRuleChanges(applyRule(snapshot, rule), actor);
+      await ledger.applyRuleToExisting(rule.id, "2026-12-31");
       const batch = await latest();
       expect(batch?.actor).toEqual(actor);
       const rows = batch?.rows.filter((r) => r.field === "category_id") ?? [];
@@ -57,13 +55,56 @@ describe("change log for transactions", () => {
     await expectUndoRestores(async () => {
       await ledger.restoreStates([{ id: "t1", categoryId: "c2", merchant: "Corner Mkt" }]);
       expect((await latest())?.rows).toEqual([
-        expect.objectContaining({ field: "category_id", before: "c1", after: "c2" }),
         expect.objectContaining({
           field: "merchant",
           before: "Corner Market",
           after: "Corner Mkt",
         }),
+        expect.objectContaining({ field: "category_id", before: "c1", after: "c2" }),
       ]);
+    });
+  });
+
+  it("previews a rule apply without writing and refuses an unknown rule", async () => {
+    const { ledger, latest } = await changeFixture();
+    const rule = await ledger.createRule({
+      criteria: { merchant: { op: "eq", value: "Corner Market" } },
+      actions: { setCategoryId: "c2", addTags: [] },
+    });
+    const created = await latest();
+    const outcome = await ledger.applyRuleToExisting(rule.id, "2026-12-31", { dryRun: true });
+    expect(outcome.ok && outcome.preview.map((r) => [r.entityId, r.field, r.after]).sort()).toEqual(
+      [
+        ["t1", "category_id", "c2"],
+        ["t2", "category_id", "c2"],
+      ],
+    );
+    expect((await latest())?.id).toBe(created?.id);
+    expect(await ledger.applyRuleToExisting("nope", "2026-12-31")).toMatchObject({
+      ok: false,
+      code: "not_found",
+    });
+  });
+
+  it("sets many overrides in one log write", async () => {
+    const { db, ledger, latest, expectUndoRestores } = await changeFixture();
+    const ids = Array.from({ length: 500 }, (_, i) => `bulk${i}`);
+    await ledger.upsertTransactions(ids.map((id) => makeTransaction({ id })));
+    let batches = 0;
+    const batch = db.batch.bind(db);
+    db.batch = ((statements: D1PreparedStatement[]) => {
+      batches += 1;
+      return batch(statements);
+    }) as typeof db.batch;
+    await expectUndoRestores(async () => {
+      const outcome = await ledger.setOverrides(ids, { categoryId: "c2", reviewed: true });
+      expect(outcome.ok).toBe(true);
+      expect(batches).toBe(1);
+      expect(new Set((await latest())?.rows.map((r) => r.entityId)).size).toBe(500);
+    });
+    expect(await ledger.setOverrides(["t1", "nope"], { notes: "x" })).toMatchObject({
+      ok: false,
+      code: "not_found",
     });
   });
 

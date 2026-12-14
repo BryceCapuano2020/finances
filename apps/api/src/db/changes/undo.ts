@@ -1,5 +1,5 @@
 import { type ChangeBatch, type ChangeRow, inverseRows, isStale } from "@finances/core";
-import { type ChangeLog, capture } from "./capture.ts";
+import { byKeys, type ChangeLog } from "./capture.ts";
 import { changeBatch, parseRecord, type StoredRow, storedRows, toChangeRows } from "./read.ts";
 import { type Restore, restoreStatements } from "./restore.ts";
 import { snapshotSql, storedKeys } from "./snapshot.ts";
@@ -10,8 +10,8 @@ export type UndoOutcome =
   | { kind: "sync" }
   | { kind: "undone" }
   | { kind: "stale"; rows: ChangeRow[] }
-  | { kind: "preview"; rows: ChangeRow[] }
-  | { kind: "done"; batch: ChangeBatch };
+  | { kind: "preview"; rows: ChangeRow[]; skipped: ChangeRow[] }
+  | { kind: "done"; batch: ChangeBatch; skipped: ChangeRow[] };
 
 const tablesOf = (rows: StoredRow[]) => [...new Set(rows.map((r) => r.tbl))];
 
@@ -30,15 +30,13 @@ const currentRecords = async (db: D1Database, batchId: string, rows: StoredRow[]
   return current;
 };
 
-const keysOf = (batchId: string, table: string) => {
-  const columns = tracked(table).keys.map((_, i) => `json_extract(key_json, '$[${i}]') AS k${i}`);
-  return capture(
-    table,
-    `SELECT ${columns.join(", ")} FROM change_rows WHERE batch_id = ? AND tbl = ?`,
-    batchId,
-    table,
+const keysOf = (rows: StoredRow[]) =>
+  tablesOf(rows).map((table) =>
+    byKeys(
+      table,
+      rows.filter((r) => r.tbl === table).map((r) => JSON.parse(r.key_json) as unknown[]),
+    ),
   );
-};
 
 const toRestore = (r: StoredRow): Restore => ({
   table: r.tbl,
@@ -46,6 +44,18 @@ const toRestore = (r: StoredRow): Restore => ({
   from: parseRecord(r.after_json),
   to: parseRecord(r.before_json),
 });
+
+const splitStale = async (db: D1Database, id: string) => {
+  const rows = await storedRows(db, id);
+  const current = await currentRecords(db, id, rows);
+  const stale = (r: StoredRow) =>
+    isStale(
+      parseRecord(r.before_json),
+      parseRecord(r.after_json),
+      parseRecord(current.get(`${r.tbl}${r.key_json}`) ?? null),
+    );
+  return { fresh: rows.filter((r) => !stale(r)), skipped: rows.filter(stale) };
+};
 
 export const undoChange = async (
   db: D1Database,
@@ -57,22 +67,20 @@ export const undoChange = async (
   if (!batch) return { kind: "missing" };
   if (batch.actor.kind === "sync") return { kind: "sync" };
   if (batch.undoneBy) return { kind: "undone" };
-  const rows = await storedRows(db, id);
-  const current = await currentRecords(db, id, rows);
-  const stale = rows.filter((r) =>
-    isStale(
-      parseRecord(r.before_json),
-      parseRecord(r.after_json),
-      parseRecord(current.get(`${r.tbl}${r.key_json}`) ?? null),
-    ),
-  );
-  if (stale.length) return { kind: "stale", rows: stale.flatMap(toChangeRows) };
-  if (dryRun) return { kind: "preview", rows: inverseRows(batch) };
+  const { fresh, skipped } = await splitStale(db, id);
+  const skippedRows = skipped.flatMap(toChangeRows);
+  if (!fresh.length) return { kind: "stale", rows: skippedRows };
+  if (dryRun)
+    return {
+      kind: "preview",
+      rows: inverseRows({ ...batch, rows: fresh.flatMap(toChangeRows) }),
+      skipped: skippedRows,
+    };
   const undoId = crypto.randomUUID();
   await log.write(
-    tablesOf(rows).map((t) => keysOf(id, t)),
+    keysOf(fresh),
     [
-      ...restoreStatements(db, rows.map(toRestore)),
+      ...restoreStatements(db, fresh.map(toRestore)),
       db.prepare("UPDATE change_batches SET undone_by = ? WHERE id = ?").bind(undoId, id),
       db
         .prepare("UPDATE change_batches SET undone_by = NULL WHERE id = ? AND undone_by = ?")
@@ -81,5 +89,5 @@ export const undoChange = async (
     { undoes: id, id: undoId },
   );
   const undone = await changeBatch(db, undoId);
-  return undone ? { kind: "done", batch: undone } : { kind: "undone" };
+  return undone ? { kind: "done", batch: undone, skipped: skippedRows } : { kind: "undone" };
 };

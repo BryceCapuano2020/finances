@@ -1,4 +1,9 @@
-import { type Command, updateTransaction } from "@finances/core";
+import {
+  type Command,
+  recategorizeTransactions,
+  updateTransaction,
+  updateTransactions,
+} from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { changeFixture } from "../../../test/changes/fixture.ts";
 
@@ -15,6 +20,29 @@ describe("commandRunner", () => {
     const rows = preview.ok ? preview.plan.preview : null;
     expect(applied.ok && applied.plan.preview).toEqual(rows);
     expect(await loggedRows(ledger)).toEqual(rows);
+  });
+
+  it.each([
+    [
+      "update_transactions",
+      updateTransactions,
+      { ids: ["t1", "t2", "t3"], set: { notes: "bulk" } },
+    ],
+    [
+      "recategorize_transactions",
+      recategorizeTransactions,
+      [
+        { id: "t1", categoryId: "c2", merchant: "Corner Mkt", tagIds: ["g0"] },
+        { id: "t2", categoryId: "c1", merchant: "Corner Market", countAsSpending: false },
+      ],
+    ],
+  ] as const)("logs exactly the rows the %s dry run previews", async (_, command, input) => {
+    const { db, ledger } = await changeFixture();
+    await db.prepare("INSERT INTO tags (id, name) VALUES ('g0', 'Trip')").run();
+    const preview = await ledger.run(command as Command<unknown>, input, { dryRun: true });
+    expect((await ledger.changes(null, 1)).batches).toEqual([]);
+    await ledger.run(command as Command<unknown>, input);
+    expect(await loggedRows(ledger)).toEqual(preview.ok ? preview.plan.preview : null);
   });
 
   it("records the actor it is given", async () => {

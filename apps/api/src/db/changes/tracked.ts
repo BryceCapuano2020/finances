@@ -24,6 +24,9 @@ const nameOf =
   ([id]) =>
     `(SELECT ${column} FROM ${table} WHERE id = ${id})`;
 
+const accountName: Sql = ([id]) =>
+  `(SELECT COALESCE(user_name, name) FROM accounts WHERE id = ${id})`;
+
 const preferenceLabel: Sql = ([key]) =>
   `CASE ${key} ${Object.entries(PREFERENCES)
     .map(([k, spec]) => `WHEN '${k}' THEN '${spec.label}'`)
@@ -36,6 +39,36 @@ export const TRACKED: Tracked[] = [
     keys: ["id"],
     columns: ["id", "user_name", "hidden"],
     label: nameOf("accounts", "COALESCE(user_name, name)"),
+  },
+  {
+    table: "account_balances",
+    entity: "account",
+    prefix: "balance:",
+    keys: ["account_id", "date"],
+    columns: ["account_id", "date", "balance_cents"],
+    label: accountName,
+    date: ([, date]) => date as string,
+    amount: ([account, date]) =>
+      `(SELECT balance_cents FROM account_balances WHERE account_id = ${account} AND date = ${date})`,
+  },
+  {
+    table: "statement_imports",
+    entity: "account",
+    prefix: "statement:",
+    keys: ["id"],
+    columns: [
+      "id",
+      "account_id",
+      "start_date",
+      "end_date",
+      "opening_cents",
+      "closing_cents",
+      "created_at",
+    ],
+    label: ([id]) =>
+      `(SELECT COALESCE(a.user_name, a.name) FROM statement_imports s JOIN accounts a ON a.id = s.account_id WHERE s.id = ${id})`,
+    date: ([id]) => `(SELECT end_date FROM statement_imports WHERE id = ${id})`,
+    amount: ([id]) => `(SELECT closing_cents FROM statement_imports WHERE id = ${id})`,
   },
   {
     table: "categories",
@@ -90,7 +123,22 @@ export const TRACKED: Tracked[] = [
     table: "transactions",
     entity: "transaction",
     keys: ["id"],
-    columns: ["id", "category_id", "merchant"],
+    columns: [
+      "id",
+      "account_id",
+      "date",
+      "amount_cents",
+      "merchant",
+      "raw_description",
+      "category_id",
+      "notes",
+      "pending",
+      "reviewed",
+      "provider_category",
+      "logo_url",
+      "counterparty",
+      "category_confidence",
+    ],
     label: transactionLabel,
     date: transactionDate,
     amount: transactionAmount,

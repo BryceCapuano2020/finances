@@ -21,7 +21,21 @@ export type ChangeActor =
   | { kind: "user" }
   | { kind: "rule"; ruleId: string; name: string }
   | { kind: "sync"; source: string }
-  | { kind: "agent"; clientId: string; name: string };
+  | { kind: "agent"; clientId: string; name: string; connectionId?: string };
+
+export interface AgentCall {
+  tool: string;
+  summary: string;
+  sessionId?: string;
+}
+
+export interface ChangeFilter {
+  connection?: string;
+  tool?: string;
+  sessionId?: string;
+  from?: string;
+  to?: string;
+}
 
 export const WHOLE_RECORD = "*";
 
@@ -50,6 +64,10 @@ export interface ChangeBatch {
   undoneBy?: string;
   undoes?: string;
   counts?: SyncCounts;
+  connectionId?: string;
+  sessionId?: string;
+  tool?: string;
+  summary?: string;
 }
 
 export interface ChangeSummary {

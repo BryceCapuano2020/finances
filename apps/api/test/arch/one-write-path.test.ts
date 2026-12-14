@@ -19,7 +19,6 @@ const BURN_DOWN: Record<string, number> = {
   "apps/api/src/db/ledger-edit-daily.ts": 16,
   "apps/api/src/db/ledger-edit.ts": 12,
   "apps/api/src/db/ledger-preferences.ts": 1,
-  "apps/api/src/db/ledger-rule-restore.ts": 4,
   "apps/api/src/db/ledger-sync-state.ts": 5,
   "apps/api/src/db/ledger-write.ts": 24,
   "apps/api/src/sources/plaid/flows.ts": 1,

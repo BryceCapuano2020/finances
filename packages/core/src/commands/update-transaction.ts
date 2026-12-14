@@ -39,7 +39,7 @@ const nextOverride = (current: ChangeRecord | null, set: TransactionPatch): Chan
   };
 };
 
-const pick = (row: ChangeRecord | null): ChangeRecord =>
+export const overrideRecord = (row: ChangeRecord | null): ChangeRecord =>
   Object.fromEntries(OVERRIDE_FIELDS.map((f) => [f, row?.[f] ?? null]));
 
 export const updateTransaction: Command<TransactionEdit> = {
@@ -65,8 +65,8 @@ export const updateTransaction: Command<TransactionEdit> = {
   plan([transaction, current], { id, set }, now) {
     if (!transaction) return { ok: false, code: "not_found", message: "transaction not found" };
     const values = { ...nextOverride(current ?? null, set), updated_at: now };
-    const before = current ? pick(current) : {};
-    const after = pick({ ...values, transaction_id: id });
+    const before = current ? overrideRecord(current) : {};
+    const after = overrideRecord({ ...values, transaction_id: id });
     return {
       ok: true,
       plan: {

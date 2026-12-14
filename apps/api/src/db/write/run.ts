@@ -1,10 +1,10 @@
 import type { ChangeActor, Command, CommandError, Plan } from "@finances/core";
 import type { ChangeLog } from "../changes/capture.ts";
-import { opCapture, opStatement, readRow } from "./sql.ts";
+import { opCaptures, opStatements, readRows } from "./sql.ts";
 
-type CommandOutcome = { ok: true; plan: Plan } | ({ ok: false } & CommandError);
+export type CommandOutcome = { ok: true; plan: Plan } | ({ ok: false } & CommandError);
 
-interface RunOptions {
+export interface RunOptions {
   dryRun?: boolean;
   actor?: ChangeActor;
 }
@@ -21,13 +21,13 @@ export const commandRunner = (
   async run(command, raw, options = {}) {
     const parsed = command.parse(raw);
     if (!parsed.ok) return { ok: false, code: "invalid_input", message: parsed.error };
-    const rows = await Promise.all(command.reads(parsed.value).map((ref) => readRow(db, ref)));
+    const rows = await readRows(db, command.reads(parsed.value));
     const planned = command.plan(rows, parsed.value, now());
-    if (!planned.ok || options.dryRun) return planned;
+    if (!planned.ok || options.dryRun || !planned.plan.ops.length) return planned;
     const { ops } = planned.plan;
     await log.write(
-      ops.map(opCapture),
-      ops.map((op) => opStatement(db, op)),
+      opCaptures(ops),
+      ops.flatMap((op) => opStatements(db, op)),
       options.actor ? { actor: options.actor } : {},
     );
     return planned;

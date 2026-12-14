@@ -1,20 +1,23 @@
-import type { ChangeBatch, ChangeEntity } from "@finances/core";
+import type { ChangeBatch, ChangeEntity, ChangeFilter } from "@finances/core";
 import type { ChangeLog } from "./capture.ts";
 import { objectChanges } from "./history.ts";
 import { type ChangePage, changePage } from "./read.ts";
+import { type SessionUndoOutcome, undoSession } from "./session.ts";
 import { type UndoOutcome, undoChange } from "./undo.ts";
 
 export { byIds, byKey, type Capture, type ChangeLog, capture } from "./capture.ts";
 
 export interface LedgerChanges {
-  changes(before: number | null, limit: number): Promise<ChangePage>;
+  changes(before: number | null, limit: number, filter?: ChangeFilter): Promise<ChangePage>;
   undoChange(id: string, dryRun: boolean): Promise<UndoOutcome>;
+  undoSession(sessionId: string): Promise<SessionUndoOutcome>;
   objectChanges(entity: ChangeEntity, id: string, limit: number): Promise<ChangeBatch[]>;
 }
 
 export const ledgerChanges = (db: D1Database, log: ChangeLog): LedgerChanges => ({
-  changes: (before, limit) => changePage(db, before, limit),
+  changes: (before, limit, filter) => changePage(db, before, limit, filter),
   undoChange: (id, dryRun) => undoChange(db, log, id, dryRun),
+  undoSession: (sessionId) => undoSession(db, log, sessionId),
   objectChanges: (entity, id, limit) => objectChanges(db, entity, id, limit),
 });
 
