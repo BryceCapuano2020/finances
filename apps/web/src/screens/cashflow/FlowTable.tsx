@@ -64,7 +64,9 @@ export const FlowTable = ({
                 <td>{amount(n, value)}</td>
                 <td>{avg === null ? "-" : formatDollars(avg)}</td>
                 <td>{usual === null ? "-" : formatDollars(usual)}</td>
-                <td>{change === null ? "-" : formatSigned(change)}</td>
+                <td data-cents={change ?? undefined}>
+                  {change === null ? "-" : formatSigned(change)}
+                </td>
               </tr>
             );
           })}

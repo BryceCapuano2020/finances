@@ -88,4 +88,4 @@ export const ellipsize = (text: string, maxChars: number): string =>
   text.length <= maxChars ? text : `${text.slice(0, maxChars - 1).trimEnd()}\u2026`;
 
 export const signedCents = (cents: number): string =>
-  cents > 0 ? `+${formatCents(cents)}` : cents < 0 ? `−${formatCents(-cents)}` : formatCents(0);
+  cents > 0 ? `+${formatCents(cents)}` : formatCents(cents);

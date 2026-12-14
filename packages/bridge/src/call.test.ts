@@ -10,9 +10,9 @@ describe("call", () => {
 
   test("formats cents in each style", () => {
     const format = (style: string) => run("format", { cents: -123_456, style }).text;
-    expect(format("dollars")).toBe("-$1,235");
-    expect(format("cents")).toBe("-$1,234.56");
-    expect(format("signed")).toBe("−$1,235");
+    expect(format("dollars")).toBe("$1,235");
+    expect(format("cents")).toBe("$1,234.56");
+    expect(format("signed")).toBe("$1,235");
   });
 
   test.each([

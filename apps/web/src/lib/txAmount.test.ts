@@ -23,8 +23,8 @@ describe("txAmount", () => {
     expect(txAmount(tx(500), kind("expense"), false)).toEqual({ text: "+$5.00", tone: "pos" });
     expect(txAmount(tx(500), undefined, false)).toEqual({ text: "+$5.00", tone: "pos" });
   });
-  it("leaves charges neutral", () => {
-    expect(txAmount(tx(-1250), kind("expense"), false)).toEqual({ text: "-$12.50", tone: "" });
+  it("shows charges without a minus", () => {
+    expect(txAmount(tx(-1250), kind("expense"), false)).toEqual({ text: "$12.50", tone: "" });
   });
   it("keeps transfers grey", () => {
     expect(txAmount(tx(10000), kind("transfer"), false).tone).toBe("muted");

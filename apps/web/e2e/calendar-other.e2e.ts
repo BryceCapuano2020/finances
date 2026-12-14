@@ -20,7 +20,7 @@ test.describe("calendar shows every transaction", () => {
     expect(await day.locator(".cal-amt").allTextContents()).toEqual(before);
   });
 
-  test("transfers in the day list are grey, with a minus out and a plus in", async ({ page }) => {
+  test("transfers in the day list are grey, with a plus in and no minus out", async ({ page }) => {
     await openDemo(page, "/spending");
     await page.locator('.cal-day[data-date="2030-12-07"]').click();
     await page.getByRole("button", { name: /Transfers/ }).click();
@@ -32,7 +32,7 @@ test.describe("calendar shows every transaction", () => {
       .locator(".day-list li .tx-link")
       .filter({ hasText: "Transfer from Checking" })
       .locator(".num");
-    await expect(out).toHaveText("-$1,000.00");
+    await expect(out).toHaveText("$1,000.00");
     await expect(out).toHaveClass(/muted/);
     await expect(inn).toHaveText("+$1,000.00");
     await expect(inn).toHaveClass(/muted/);
@@ -43,6 +43,19 @@ test.describe("calendar shows every transaction", () => {
     await page.locator('.cal-day[data-date="2030-12-07"]').click();
     const total = await page.locator(".day-list .total").textContent();
     expect(total).not.toContain("1,000");
+  });
+
+  test("the day header adds up to the rows above Not spending", async ({ page }) => {
+    await openDemo(page, "/spending");
+    await page.locator('.cal-day[data-date="2030-12-07"]').click();
+    const cents = (text: string | null) =>
+      Math.round(Number((text ?? "").replace(/[^0-9.]/g, "")) * 100) *
+      ((text ?? "").startsWith("+") ? -1 : 1);
+    const header = await page.locator(".day-list .total").textContent();
+    const amounts = await page.locator(".day-list > ul:first-of-type li .num").allTextContents();
+    const rowsTotal = amounts.map(cents).reduce((a, b) => a + b, 0) / 100;
+    expect(Math.abs(rowsTotal - cents(header) / 100)).toBeLessThan(1);
+    await expect(page.locator(".day-list h3.label")).toHaveText("Not spending");
   });
 
   test("a day with nothing shows no selected-day row", async ({ page }) => {

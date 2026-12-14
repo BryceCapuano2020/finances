@@ -267,7 +267,9 @@ export const PaceChart = ({
               {refAt !== undefined && difference && spentAt !== null ? (
                 <div className="spend-tip-row">
                   <span>Difference</span>
-                  <b className="num">{formatSigned(vsAverageCents(spentAt, refAt))}</b>
+                  <b className="num" data-cents={vsAverageCents(spentAt, refAt)}>
+                    {formatSigned(vsAverageCents(spentAt, refAt))}
+                  </b>
                 </div>
               ) : null}
               {spentAt === null ? null : (
@@ -291,7 +293,9 @@ export const PaceChart = ({
               {refAt !== undefined && !difference && spentAt !== null ? (
                 <div className="spend-tip-row">
                   <span>Difference</span>
-                  <b className="num">{formatSigned(vsAverageCents(spentAt, refAt))}</b>
+                  <b className="num" data-cents={vsAverageCents(spentAt, refAt)}>
+                    {formatSigned(vsAverageCents(spentAt, refAt))}
+                  </b>
                 </div>
               ) : null}
               {billsAt === null ? null : (

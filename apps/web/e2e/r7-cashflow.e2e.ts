@@ -154,8 +154,13 @@ test.describe("cash flow round 7", () => {
     await page.locator(".sankey-node[data-id$=':restaurants']").click();
     const row = page.locator(".flow-tx li").filter({ hasText: "Riley Chen" });
     await expect(row.locator(".merchant-name")).toHaveText("Riley Chen");
-    await expect(row.locator(".merchant-memo")).toContainText("Venmo");
-    await expect(row.locator(".venmo-mark")).toHaveCount(2);
+    await expect(row).not.toContainText("Venmo");
+    await expect(row.locator(".venmo-mark")).toHaveCount(1);
+    const others = page.locator(".flow-tx li").filter({ hasNotText: "Riley Chen" }).first();
+    const height = async (el: typeof row) => (await el.boundingBox())?.height;
+    expect(await height(row)).toBe(await height(others));
+    const nameX = async (el: typeof row) => (await el.locator(".merchant-name").boundingBox())?.x;
+    expect(await nameX(row)).toBe(await nameX(others));
   });
 
   test("an empty period shows dashes in both saving tiles and disables the view controls", async ({

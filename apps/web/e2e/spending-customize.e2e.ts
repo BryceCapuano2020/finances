@@ -51,7 +51,7 @@ test("difference only draws one line around zero with side labels", async ({ pag
   await expect(card(page).locator(".spend-ref")).toHaveCount(0);
   await expect(card(page).locator(".spend-gap-fill")).toHaveCount(1);
   await expect(card(page).locator(".hero-lead .label")).toHaveText("Against avg month");
-  await expect(card(page).locator(".hero-number")).toHaveText(/^[+−]\$|^\$0$/);
+  await expect(card(page).locator(".hero-number")).toHaveText(/^\+?\$\d/);
   const plot = card(page).locator(".spend-plot");
   const box = await plot.boundingBox();
   await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) * 0.2, (box?.y ?? 0) + 60);

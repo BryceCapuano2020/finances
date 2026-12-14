@@ -252,11 +252,11 @@ test.describe("r7 transactions list", () => {
     expect(rest).not.toBe("");
   });
 
-  test("a Venmo row shows the name, the memo and the Venmo source", async ({ page }) => {
+  test("a Venmo row shows the name and the mark without the word Venmo", async ({ page }) => {
     await openDemo(page, route);
-    const row = page.locator(".tx-block", { has: page.locator(".venmo-source") }).first();
+    const row = page.locator(".tx-block", { has: page.locator(".venmo-mark") }).first();
     await expect(row).toContainText("Riley Chen");
-    await expect(row.locator(".venmo-source")).toContainText("Venmo");
+    await expect(row).not.toContainText("Venmo");
   });
 
   test("a pending charge with a posted twin is listed once", async ({ page }) => {

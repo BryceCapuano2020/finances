@@ -70,6 +70,7 @@ describe("versusName", () => {
     expect(versusName("Avg month")).toBe("avg month");
     expect(versusName("Last week")).toBe("last week");
     expect(versusName("Yesterday")).toBe("yesterday");
+    expect(versusName("Avg week by Tue")).toBe("avg week by Tue");
     expect(versusName("Nov")).toBe("Nov");
     expect(versusName("Dec 2029")).toBe("Dec 2029");
   });

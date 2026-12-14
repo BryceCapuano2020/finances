@@ -147,7 +147,7 @@ describe("ellipsize", () => {
 
 describe("signedCents", () => {
   it("keeps cents and uses one minus glyph", () => {
-    expect(signedCents(-6624)).toBe("\u2212$66.24");
+    expect(signedCents(-6624)).toBe("$66.24");
     expect(signedCents(1500)).toBe("+$15.00");
   });
 });

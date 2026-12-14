@@ -25,12 +25,14 @@ const flaggedCopy = (page: Page) =>
         const sentence = title && /\b(is|holds|has|needs|are)\b/i.test(text);
         const banned = phrases.some((p) => text.toLowerCase().includes(p));
         const qualifier = /,\s+[a-z]/.test(text);
+        const minus = /[-\u2212]\s?\$\d/.test(text);
         const bannedWord = words.some((w) => new RegExp(`\\b${w}\\b`, "i").test(text));
         if (
           /\byour\b/i.test(text) ||
           text.length > max ||
           sentence ||
           banned ||
+          minus ||
           qualifier ||
           bannedWord
         )

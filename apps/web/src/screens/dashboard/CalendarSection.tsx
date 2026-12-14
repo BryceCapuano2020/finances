@@ -197,8 +197,11 @@ const Calendar = ({ period }: { period: Period }) => {
           <h2>{longDay(date)}</h2>
           <span className="num total">{formatNet(daySpentCents(core, date))}</span>
         </div>
+        {rows.length > 0 ? <ul>{rows.map(txRow)}</ul> : null}
+        {rest.length + bills.length + transfers.length > 0 ? (
+          <h3 className="label">Not spending</h3>
+        ) : null}
         <ul>
-          {rows.map(txRow)}
           {rest.map(txRow)}
           {bills.map((b) => (
             <li key={`${b.name}-${b.amountCents}`}>

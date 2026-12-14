@@ -11,7 +11,7 @@ for (const width of [1440, 375]) {
       await expect(inflow).toBeVisible();
       await expect(inflow).toHaveText(/^\+\$/);
       const charge = page.locator(".tx-row .num.r:not(.pos):not(.muted)").first();
-      await expect(charge).toHaveText(/^-\$/);
+      await expect(charge).toHaveText(/^\$/);
     });
 
     test("a day header equals its calendar cell", async ({ page }) => {
@@ -53,7 +53,7 @@ for (const width of [1440, 375]) {
         .toBeGreaterThanOrEqual(1000);
       const texts = await rows.allTextContents();
       expect(texts.some((t) => t.startsWith("+"))).toBe(true);
-      expect(texts.some((t) => t.startsWith("-"))).toBe(true);
+      expect(texts.some((t) => t.startsWith("$"))).toBe(true);
     });
 
     test("a breakdown row opens a list that totals the row", async ({ page }) => {
