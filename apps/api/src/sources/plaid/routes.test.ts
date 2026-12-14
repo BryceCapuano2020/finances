@@ -50,6 +50,7 @@ it("creates a link token with the products and webhook", async () => {
     additional_consented_products: ["liabilities"],
     webhook: "https://api.example.test/webhooks/plaid",
     redirect_uri: "https://api.example.test/connect/oauth",
+    client_name: "Ingot",
     user: { client_user_id: "owner" },
   });
   expect(fake.seen[0]?.body).not.toHaveProperty("optional_products");
