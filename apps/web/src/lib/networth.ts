@@ -1,4 +1,4 @@
-import { type Account, addDays, type IsoDate, type NetWorthPoint } from "@finances/core";
+import { type Account, addDays, alignEnd, type IsoDate, type NetWorthPoint } from "@finances/core";
 
 export type Range = "1M" | "3M" | "6M" | "YTD" | "1Y" | "ALL";
 const END_CHAR_PX = 8.6;
@@ -45,13 +45,6 @@ export const staleAccounts = (accounts: Account[], today: IsoDate): Account[] =>
 
 export const netWorth = (accounts: Account[]): number =>
   accounts.reduce((sum, a) => sum + a.balanceCents, 0);
-
-const alignEnd = (series: SeriesPoint[], endCents: number): SeriesPoint[] => {
-  const last = series.at(-1);
-  if (!last) return series;
-  const shift = endCents - last.cents;
-  return shift === 0 ? series : series.map((p) => ({ ...p, cents: p.cents + shift }));
-};
 
 export const netWorthSeries = (
   points: NetWorthPoint[],

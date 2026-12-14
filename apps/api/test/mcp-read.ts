@@ -1,0 +1,180 @@
+import {
+  type Account,
+  addMonths,
+  type ChangeBatch,
+  type DatedBalance,
+  DEMO_TODAY,
+  demoSnapshot,
+  type Insight,
+  type InvestmentFlow,
+  type IsoDate,
+  type NetWorthPoint,
+  type PricePoint,
+  type Snapshot,
+  type SyncResult,
+  type Transaction,
+  type TransactionQuery,
+  validateArgs,
+  withDefaults,
+} from "@finances/core";
+import {
+  type AgentLedger,
+  type ConnectionInfo,
+  fail,
+  type ToolContext,
+  type ToolDef,
+} from "../src/mcp/contract.ts";
+
+const NOW = `${DEMO_TODAY}T14:00:00Z`;
+
+export interface DemoParts {
+  snapshot: Snapshot;
+  balances: DatedBalance[];
+  flows: InvestmentFlow[];
+  prices: PricePoint[];
+  insights: Insight[];
+  batches: ChangeBatch[];
+}
+
+const matches = (t: Transaction, q: TransactionQuery & { accountId?: string }) =>
+  (!q.from || t.date >= q.from) &&
+  (!q.to || t.date <= q.to) &&
+  (!q.accountIds?.length || q.accountIds.includes(t.accountId)) &&
+  (!q.categoryIds?.length || q.categoryIds.includes(t.categoryId ?? "")) &&
+  (!q.tagIds?.length || q.tagIds.some((id) => t.tagIds?.includes(id))) &&
+  (q.minCents === undefined || Math.abs(t.amountCents) >= q.minCents) &&
+  (q.maxCents === undefined || Math.abs(t.amountCents) <= q.maxCents) &&
+  (q.direction !== "in" || t.amountCents > 0) &&
+  (q.direction !== "out" || t.amountCents < 0) &&
+  (q.reviewed === undefined || t.reviewed === q.reviewed) &&
+  (!q.text ||
+    [t.merchant, t.notes].some((s) => s.toLowerCase().includes((q.text ?? "").toLowerCase())));
+
+const addDemoParts = (snapshot: Snapshot): DemoParts => ({
+  snapshot,
+  balances: snapshot.accounts
+    .filter((a) => a.type === "investment")
+    .flatMap((a): DatedBalance[] => [
+      { accountId: a.id, date: "2030-06-01", balanceCents: Math.round(a.balanceCents * 0.9) },
+      { accountId: a.id, date: DEMO_TODAY, balanceCents: a.balanceCents },
+    ]),
+  flows: [{ accountId: "brokerage", date: "2030-08-01", amountCents: 50_000 }],
+  prices: [
+    { symbol: "SPY", date: "2030-05-30", closeCents: 50_000 },
+    { symbol: "SPY", date: DEMO_TODAY, closeCents: 55_000 },
+  ],
+  insights: [
+    {
+      key: "drift-1",
+      kind: "budget_drift",
+      severity: "warn",
+      title: "Dining out is high",
+      detail: "Restaurants are over the usual.",
+      figures: [],
+      subjectIds: ["restaurants"],
+    },
+  ],
+  batches: [],
+});
+
+const netWorthPoints = (accounts: Account[]): NetWorthPoint[] => {
+  const open = accounts.filter((a) => !a.closedOn && !a.hidden);
+  const assets = open.filter((a) => a.balanceCents > 0).reduce((s, a) => s + a.balanceCents, 0);
+  const debts = open.filter((a) => a.balanceCents < 0).reduce((s, a) => s + a.balanceCents, 0);
+  return Array.from({ length: 13 }, (_, i) => ({
+    date: i === 12 ? DEMO_TODAY : `${addMonths("2029-12", i)}-01`,
+    assetsCents: assets - (12 - i) * 100_000 - (i === 12 ? 100 : 0),
+    liabilitiesCents: debts,
+  }));
+};
+
+export const fakeLedger = (parts: Partial<DemoParts> = {}): AgentLedger => {
+  const all = { ...addDemoParts(demoSnapshot()), ...parts };
+  const sync: SyncResult = {
+    source: "plaid",
+    startedAt: "2030-12-10T07:55:00Z",
+    finishedAt: "2030-12-10T08:00:00Z",
+    ok: true,
+    counts: {},
+  };
+  return {
+    snapshot: async (from: IsoDate, to: IsoDate) => ({
+      ...all.snapshot,
+      asOf: to,
+      transactions: all.snapshot.transactions.filter((t) => t.date >= from && t.date <= to),
+    }),
+    accounts: async () => all.snapshot.accounts,
+    netWorth: async () => netWorthPoints(all.snapshot.accounts),
+    accountBalances: async () => all.balances,
+    investmentFlows: async () => all.flows,
+    prices: async () => all.prices,
+    recurringDecisions: async () => [{ streamKey: "r-gym", decision: "rejected", decidedAt: NOW }],
+    savedFilters: async () => [{ id: "sf1", name: "Big", query: { minCents: 10_000 } }],
+    rules: async () => all.snapshot.rules,
+    tags: async () => all.snapshot.tags ?? [],
+    insights: async () => all.insights,
+    lastSync: async (source) => (source === "plaid" ? sync : null),
+    preferences: async () => withDefaults({}),
+    changes: async (before, limit) => {
+      const start = before ?? 0;
+      const slice = all.batches.slice(start, start + limit);
+      return {
+        batches: slice,
+        next: start + limit < all.batches.length ? String(start + limit) : null,
+      };
+    },
+    transactions: async ({ limit, offset = 0, ...query }) =>
+      all.snapshot.transactions
+        .filter((t) => matches(t, query))
+        .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
+        .slice(offset, offset + limit),
+    transactionById: async (id) => all.snapshot.transactions.find((t) => t.id === id) ?? null,
+  } satisfies Partial<AgentLedger> as unknown as AgentLedger;
+};
+
+export const readContext = (
+  parts: Partial<DemoParts> = {},
+  over: {
+    ledger?: AgentLedger;
+    connection?: Partial<ConnectionInfo>;
+    today?: IsoDate;
+    now?: string;
+  } = {},
+): ToolContext => ({
+  ledger: over.ledger ?? fakeLedger(parts),
+  connection: {
+    id: "conn-1",
+    clientId: "client-1",
+    clientName: "Test agent",
+    scopes: ["ledger:read"],
+    accountIds: "all",
+    dailyRowCap: 5000,
+    ...over.connection,
+  },
+  today: over.today ?? DEMO_TODAY,
+  now: over.now ?? NOW,
+  sessionId: "session-1",
+  allows: (id) => {
+    const ids = over.connection?.accountIds ?? "all";
+    return ids === "all" || ids.includes(id);
+  },
+});
+
+export const call = async (tool: ToolDef, input: unknown, ctx: ToolContext = readContext()) => {
+  const checked = validateArgs(tool.input, input ?? {});
+  const outcome =
+    "run" in tool && checked.ok
+      ? await tool.run(checked.value, ctx)
+      : fail({
+          code: "invalid_input",
+          message: checked.ok ? "not a read tool" : checked.error,
+          fix: `Send arguments that match the input schema of ${tool.name}.`,
+        });
+  const data = (outcome.ok ? outcome.value : { error: outcome.error }) as Record<string, unknown>;
+  return {
+    isError: outcome.ok ? undefined : true,
+    data,
+    structuredContent: data,
+    content: [{ type: "text" as const, text: JSON.stringify(data) }] as const,
+  };
+};

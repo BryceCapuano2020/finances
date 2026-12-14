@@ -1,4 +1,5 @@
 export * from "./accounts/index.ts";
+export * from "./agent/index.ts";
 export * from "./budget/index.ts";
 export * from "./categorize/index.ts";
 export * from "./changes/index.ts";

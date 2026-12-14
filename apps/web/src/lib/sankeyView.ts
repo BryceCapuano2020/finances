@@ -1,4 +1,4 @@
-import type { PeriodKind } from "@finances/core";
+import { changeTone, type PeriodKind } from "@finances/core";
 import type { FlowLink, FlowNode } from "./cashflow.ts";
 import { formatSigned } from "./format.ts";
 
@@ -24,16 +24,6 @@ export const pathKeys = (nodes: FlowNode[], links: FlowLink[], id: string): Set<
 };
 
 export const avgLabel = (kind: PeriodKind): string => `Avg ${kind}`;
-
-const MIN_CHANGE_CENTS = 1000;
-const MIN_CHANGE_SHARE = 0.05;
-
-export const changeTone = (cents: number, usual: number | null): "over" | "under" | null => {
-  if (usual === null) return null;
-  const change = cents - usual;
-  if (Math.abs(change) < Math.max(MIN_CHANGE_CENTS, usual * MIN_CHANGE_SHARE)) return null;
-  return change > 0 ? "over" : "under";
-};
 
 interface Dated {
   date: string;

@@ -1,0 +1,77 @@
+import {
+  type PaybackLink,
+  pageLimit,
+  paginate,
+  readCursor,
+  reviewQueue,
+  arg as s,
+} from "@finances/core";
+import { loadSnapshot } from "./load.ts";
+import { CURRENCY, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
+
+const match = s.obj({ other_id: s.str(), confirmed: s.bool() });
+
+const row = s.obj({
+  transaction_id: s.str(),
+  reason: s.oneOf(["review", "refund"]),
+  date: s.date(),
+  account_id: s.str(),
+  merchant: s.str(),
+  amount_cents: s.cents(),
+  suggestions: s.arr(s.obj({ category_id: s.str(), name: s.str() })),
+  transfer_match: s.opt(match),
+  payback_match: s.opt(match),
+});
+
+export const getReviewQueue = readTool({
+  name: "get_review_queue",
+  title: "Review queue",
+  description: `Transactions that wait for review, newest first, with suggested categories and any linked transfer or payback. A refund item is a large credit that needs a decision. The order and count match the Review screen. ${THIRD_PARTY_TEXT}`,
+  input: s.obj(PAGING),
+  output: s.obj({ currency: s.str(), total: s.int(0), ...pageOf(row) }),
+  async run(input, ctx) {
+    const snapshot = await loadSnapshot(ctx);
+    const names = new Map(snapshot.categories.map((c) => [c.id, c.name]));
+    const queue = reviewQueue(snapshot);
+    const paybacks = (id: string): PaybackLink | undefined =>
+      snapshot.paybackLinks?.find((l) => l.chargeId === id || l.paybackId === id);
+    const items = queue.map((item) => {
+      const t = item.transaction;
+      const pair = snapshot.transferPairs?.find((p) => p.outId === t.id || p.inId === t.id);
+      const payback = paybacks(t.id);
+      return {
+        transaction_id: t.id,
+        reason: item.kind,
+        date: t.date,
+        account_id: t.accountId,
+        merchant: t.merchant,
+        amount_cents: t.amountCents,
+        suggestions: item.suggestions.map((id) => ({ category_id: id, name: names.get(id) ?? id })),
+        ...(pair
+          ? {
+              transfer_match: {
+                other_id: pair.outId === t.id ? pair.inId : pair.outId,
+                confirmed: pair.confirmed,
+              },
+            }
+          : {}),
+        ...(payback
+          ? {
+              payback_match: {
+                other_id: payback.chargeId === t.id ? payback.paybackId : payback.chargeId,
+                confirmed: payback.confirmed,
+              },
+            }
+          : {}),
+      };
+    });
+    const query = "review";
+    const offset = readCursor(input.cursor, query);
+    const limit = pageLimit(input.limit);
+    return {
+      currency: CURRENCY,
+      total: items.length,
+      ...paginate(items.slice(offset, offset + limit + 1), { limit, offset, query }),
+    };
+  },
+});

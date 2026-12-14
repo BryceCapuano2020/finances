@@ -1,6 +1,7 @@
 import { TOOL_ORDER, type ToolDef } from "./contract.ts";
+import { READ_TOOLS } from "./tools/read/index.ts";
 
-export const TOOLS: ToolDef[] = [];
+export const TOOLS: ToolDef[] = [...(READ_TOOLS as readonly ToolDef[])];
 
 const rank = (name: string) => {
   const i = (TOOL_ORDER as readonly string[]).indexOf(name);

@@ -1,0 +1,51 @@
+import { accountDisplayName, demoAccounts, groupAccounts } from "@finances/core";
+import { expect, it } from "vitest";
+import { call } from "../../../../test/mcp-read.ts";
+import { listAccounts } from "./accounts.ts";
+import { validateOutput } from "./testing.ts";
+
+const rows = (data: Record<string, unknown>) =>
+  data.rows as {
+    id: string;
+    name: string;
+    group: string;
+    balance_cents: number;
+    closed_on?: string;
+  }[];
+
+it("lists open accounts grouped as the Accounts screen does", async () => {
+  const { data } = await call(listAccounts, {});
+  const open = demoAccounts().filter((a) => !a.closedOn && !a.hidden);
+  const grouped = groupAccounts(open);
+  expect(rows(data).map((r) => r.id)).toEqual(
+    [...grouped.assets, ...grouped.debts].map((a) => a.id),
+  );
+  expect(rows(data)[0]).toMatchObject({
+    name: accountDisplayName(grouped.assets[0] ?? (demoAccounts()[0] as never)),
+    group: "assets",
+    has_bank_feed: true,
+    hidden: false,
+  });
+  expect(data.next_cursor).toBeNull();
+  expect(validateOutput(listAccounts, data)).toBeNull();
+});
+
+it("shows closed accounts only when asked", async () => {
+  const { data } = await call(listAccounts, { include_hidden: true });
+  expect(rows(data).some((r) => r.closed_on === "2030-01-01")).toBe(true);
+  expect(validateOutput(listAccounts, data)).toBeNull();
+});
+
+it("pages at the limit", async () => {
+  const first = await call(listAccounts, { limit: 3 });
+  expect(rows(first.data)).toHaveLength(3);
+  const second = await call(listAccounts, { limit: 3, cursor: first.data.next_cursor });
+  expect(rows(second.data)[0]?.id).not.toBe(rows(first.data)[0]?.id);
+  expect(rows(second.data).length).toBeGreaterThan(0);
+});
+
+it("adds raw fields when detailed", async () => {
+  const { data } = await call(listAccounts, { response_format: "detailed", limit: 1 });
+  expect(rows(data)[0]).toHaveProperty("subtype");
+  expect(validateOutput(listAccounts, data)).toBeNull();
+});
