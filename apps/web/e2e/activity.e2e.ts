@@ -100,6 +100,14 @@ test.describe("activity", () => {
     await expect(goal).toContainText("Undone 4:13 PM");
   });
 
+  test("batch summaries show the money they moved", async ({ page }) => {
+    await openDemo(page, "/settings/activity");
+    await expect(batch(page, "Cafe Verde").locator(".act-what .act-amt")).toHaveText("$42");
+    await expect(batch(page, "Venmo dinner").locator(".act-what .act-amt")).toHaveText("$283");
+    await expect(batch(page, "Claude").locator(".act-what .act-amt")).toHaveText("$64");
+    await expect(batch(page, "Groceries").last().locator(".act-what .act-amt")).toHaveCount(0);
+  });
+
   test("a sync batch shows counts and no Undo", async ({ page }) => {
     await openDemo(page, "/settings/activity");
     const sync = batch(page, "Plaid sync");
@@ -206,8 +214,20 @@ for (const size of SIZES) {
       await venmo.getByRole("button", { expanded: false }).click();
       const detail = venmo.locator(".act-detail");
       expect(await detail.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      if (size.width >= 640) {
+        await expect(venmo.locator("thead th")).toHaveText([
+          "Date",
+          "Item",
+          "Amount",
+          "Field",
+          "Before",
+          "After",
+        ]);
+        await expect(venmo.locator("tbody tr").first().locator("td").nth(2)).toHaveText("$45");
+      }
       if (size.width < 640) {
         const first = venmo.locator(".act-stack li").first();
+        await expect(first.locator(".act-stack-head .act-amt")).toHaveText("$45");
         await expect(first).toContainText("Sam Rivera");
         await expect(first.locator(".act-pill.old")).toHaveText("Uncategorized");
         await expect(first.locator(".act-pill:not(.old)")).toHaveText("Restaurants");

@@ -6,11 +6,13 @@ import {
   type ChangeSummary,
   changeSummary,
   inverseRows,
+  movedCents,
   type NameOf,
   showValue,
   WHOLE_RECORD,
 } from "@finances/core";
 import { monthLabel, shortDate } from "./dates.ts";
+import { signed } from "./format.ts";
 
 type ActorKind = ChangeActor["kind"];
 
@@ -24,6 +26,16 @@ export interface DayGroup {
   batches: ChangeBatch[];
 }
 
+export interface Money {
+  text: string;
+  inflow: boolean;
+}
+
+const moneyView = (cents: number | null | undefined): Money | null =>
+  cents === null || cents === undefined ? null : { text: signed(cents), inflow: cents > 0 };
+
+export const batchMoney = (batch: ChangeBatch): Money | null => moneyView(movedCents(batch));
+
 export interface RowView {
   key: string;
   date: string;
@@ -31,6 +43,7 @@ export interface RowView {
   field: string;
   before: string;
   after: string;
+  amount: Money | null;
 }
 
 export const PREVIEW_ROWS = 5;
@@ -138,6 +151,7 @@ export const rowView = (row: ChangeRow, nameOf: NameOf, index: number): RowView 
     field: whole ? (row.after === null ? "Deleted" : "Created") : fieldLabel(row.field),
     before: whole ? "" : showValue(row.field, row.before, nameOf),
     after: whole ? "" : showValue(row.field, row.after, nameOf),
+    amount: moneyView(row.amountCents),
   };
 };
 

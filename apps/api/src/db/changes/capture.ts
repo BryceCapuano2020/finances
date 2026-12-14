@@ -23,11 +23,11 @@ export const byIds = (table: string, ids: string[]) =>
 const before = (db: D1Database, batchId: string, c: Capture) => {
   const def = tracked(c.table);
   const keys = capturedKeys(def);
-  const [label, date] = labelSql(def, keys);
+  const [label, date, amount] = labelSql(def, keys);
   return db
     .prepare(
-      `INSERT OR IGNORE INTO change_rows (batch_id, tbl, key_json, before_json, label, label_date)
-       SELECT ?, '${def.table}', json_array(${keys.join(", ")}), ${snapshotSql(def, keys)}, ${label}, ${date}
+      `INSERT OR IGNORE INTO change_rows (batch_id, tbl, key_json, before_json, label, label_date, amount_cents)
+       SELECT ?, '${def.table}', json_array(${keys.join(", ")}), ${snapshotSql(def, keys)}, ${label}, ${date}, ${amount}
        FROM (${c.keys}) k`,
     )
     .bind(batchId, ...c.params);
@@ -36,11 +36,12 @@ const before = (db: D1Database, batchId: string, c: Capture) => {
 const after = (db: D1Database, batchId: string, table: string) => {
   const def = tracked(table);
   const keys = storedKeys(def);
-  const [label, date] = labelSql(def, keys);
+  const [label, date, amount] = labelSql(def, keys);
   return db
     .prepare(
       `UPDATE change_rows SET after_json = ${snapshotSql(def, keys)},
-         label = COALESCE(label, ${label}), label_date = COALESCE(label_date, ${date})
+         label = COALESCE(label, ${label}), label_date = COALESCE(label_date, ${date}),
+         amount_cents = COALESCE(amount_cents, ${amount})
        WHERE batch_id = ? AND tbl = '${def.table}'`,
     )
     .bind(batchId);

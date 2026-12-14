@@ -2,7 +2,8 @@ import type { ChangeBatch, NameOf } from "@finances/core";
 import { ArrowRight, Bot, ListFilter, RefreshCw, User } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../components/Button.tsx";
-import { actorView, batchSummary, timeLabel, undoneAt } from "../../lib/activity.ts";
+import { actorView, batchMoney, batchSummary, timeLabel, undoneAt } from "../../lib/activity.ts";
+import { Amount } from "./Amount.tsx";
 import { BatchDetail } from "./BatchDetail.tsx";
 
 const ICONS = { user: User, rule: ListFilter, agent: Bot, sync: RefreshCw };
@@ -19,6 +20,7 @@ const Outcome = ({ batch, nameOf }: { batch: ChangeBatch; nameOf: NameOf }) => {
       </>
     );
   const { what, from, to } = batchSummary(batch, nameOf);
+  const money = batchMoney(batch);
   return (
     <>
       <span className="act-obj">{what}</span>
@@ -29,6 +31,7 @@ const Outcome = ({ batch, nameOf }: { batch: ChangeBatch; nameOf: NameOf }) => {
         </>
       )}
       <span className="act-pill">{to}</span>
+      {money ? <Amount money={money} /> : null}
     </>
   );
 };

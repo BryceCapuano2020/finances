@@ -2,6 +2,7 @@ import type { ChangeBatch, NameOf } from "@finances/core";
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { PREVIEW_ROWS, rowView } from "../../lib/activity.ts";
+import { Amount } from "./Amount.tsx";
 
 export const BatchDetail = ({ batch, nameOf }: { batch: ChangeBatch; nameOf: NameOf }) => {
   const [all, setAll] = useState(false);
@@ -15,6 +16,7 @@ export const BatchDetail = ({ batch, nameOf }: { batch: ChangeBatch; nameOf: Nam
           <tr>
             <th>Date</th>
             <th>Item</th>
+            <th>Amount</th>
             <th>Field</th>
             <th>Before</th>
             <th>After</th>
@@ -25,6 +27,9 @@ export const BatchDetail = ({ batch, nameOf }: { batch: ChangeBatch; nameOf: Nam
             <tr key={view.key}>
               <td>{view.date}</td>
               <td>{view.item}</td>
+              <td>
+                <Amount money={view.amount} />
+              </td>
               <td>{view.field}</td>
               <td>{view.before}</td>
               <td>{view.after}</td>
@@ -37,7 +42,15 @@ export const BatchDetail = ({ batch, nameOf }: { batch: ChangeBatch; nameOf: Nam
           <li key={view.key}>
             <span className="act-stack-head">
               <span>{view.item}</span>
-              <span className="act-time">{view.date}</span>
+              <span className="act-time">
+                {view.date}
+                {view.amount ? (
+                  <>
+                    {" "}
+                    <Amount money={view.amount} />
+                  </>
+                ) : null}
+              </span>
             </span>
             <span className="act-stack-change">
               <span>{view.field}</span>

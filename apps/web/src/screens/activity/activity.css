@@ -229,3 +229,14 @@
     color: var(--text-3);
   }
 }
+.act-amt {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.act-time .act-amt {
+  margin-left: var(--s2);
+  color: var(--text);
+}
+.act-time .act-amt.pos {
+  color: var(--pos);
+}
