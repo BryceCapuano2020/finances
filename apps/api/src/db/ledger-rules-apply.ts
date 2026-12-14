@@ -11,6 +11,7 @@ import {
   type TransactionState,
 } from "@finances/core";
 import type { LedgerReads } from "./ledger-read.ts";
+import { ALL_RULES } from "./write/recategorize.ts";
 import type { CommandOutcome, CommandRunner, RunOptions } from "./write/run.ts";
 
 const WINDOW_DAYS = 730;
@@ -23,7 +24,7 @@ export interface LedgerRulesApply {
   applyRuleToExisting(
     ruleId: string | null,
     today: string,
-    options?: Pick<RunOptions, "dryRun">,
+    options?: Pick<RunOptions, "dryRun" | "sessionId">,
   ): Promise<RulesApplyOutcome>;
   restoreStates(rows: TransactionState[]): Promise<CommandOutcome>;
 }
@@ -36,13 +37,14 @@ const stateOf = (t: Transaction): TransactionState => ({
   ...(t.countAsSpending === undefined ? {} : { countAsSpending: t.countAsSpending }),
 });
 
-const ruleActor = (rule: Rule | undefined): ChangeActor => ({
-  kind: "rule",
-  ruleId: rule?.id ?? "all",
-  name: rule
-    ? (rule.criteria.merchant?.value ?? rule.criteria.statementContains ?? "Rule")
-    : "All rules",
-});
+const ruleActor = (rule: Rule | undefined): ChangeActor =>
+  rule
+    ? {
+        kind: "rule",
+        ruleId: rule.id,
+        name: rule.criteria.merchant?.value ?? rule.criteria.statementContains ?? "Rule",
+      }
+    : ALL_RULES;
 
 export const ledgerRulesApply = (
   reads: Pick<LedgerReads, "snapshot">,

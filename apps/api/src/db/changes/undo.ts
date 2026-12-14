@@ -57,15 +57,26 @@ const splitStale = async (db: D1Database, id: string) => {
   return { fresh: rows.filter((r) => !stale(r)), skipped: rows.filter(stale) };
 };
 
+export interface UndoOptions {
+  allowSync?: boolean;
+}
+
+const UNDOABLE_SYNC_SOURCE = "plaid";
+
+const refusesSync = (batch: ChangeBatch, options: UndoOptions) =>
+  batch.actor.kind === "sync" &&
+  !(options.allowSync && batch.actor.source === UNDOABLE_SYNC_SOURCE);
+
 export const undoChange = async (
   db: D1Database,
   log: ChangeLog,
   id: string,
   dryRun: boolean,
+  options: UndoOptions = {},
 ): Promise<UndoOutcome> => {
   const batch = await changeBatch(db, id);
   if (!batch) return { kind: "missing" };
-  if (batch.actor.kind === "sync") return { kind: "sync" };
+  if (refusesSync(batch, options)) return { kind: "sync" };
   if (batch.undoneBy) return { kind: "undone" };
   const { fresh, skipped } = await splitStale(db, id);
   const skippedRows = skipped.flatMap(toChangeRows);

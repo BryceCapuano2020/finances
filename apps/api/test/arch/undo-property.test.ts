@@ -27,6 +27,7 @@ import {
 } from "../builders.ts";
 import { dump } from "../changes/fixture.ts";
 import { testD1 } from "../d1.ts";
+import { type FakeChunk, fakeApply, SYNC_ACTOR } from "../sync/sync-command.ts";
 
 type Rng = () => number;
 
@@ -418,6 +419,40 @@ describe("undo is proven on synthetic ledgers", () => {
         )
         .all<{ transaction_id: string; notes: string }>();
       expect(notes.results).toEqual([{ transaction_id: kept, notes: "mine" }]);
+    },
+  );
+});
+
+describe("a sync run is one undoable session", () => {
+  it.each(SEEDS.slice(0, 6))(
+    "chunks, closes, links and categorizes, then undoes to the start (seed %i)",
+    async (seed) => {
+      const rng = seeded(seed);
+      const { db, ledger } = await syntheticLedger(rng);
+      const start = await dump(db);
+      const existing = await tx(db);
+      const fresh = Array.from({ length: int(rng, 3, 9) }, (_, i) => ({
+        id: `n${i}`,
+        amount: -int(rng, 100, 90_000),
+      }));
+      const chunks: FakeChunk[] = [
+        {
+          rows: [...fresh.slice(0, 2), { id: pick(rng, existing), amount: int(rng, 1, 9_000) }],
+          remove: existing.filter(() => rng() < 0.3),
+        },
+        {
+          rows: fresh.slice(2),
+          closeAccount: "a1",
+          link: { plaidAccountId: `p${seed}`, monarchAccountId: "a1" },
+        },
+      ];
+      for (const chunk of chunks)
+        await ledger.run(fakeApply, chunk, { actor: SYNC_ACTOR, sessionId: "run" });
+      await ledger.applyRuleToExisting(null, "2030-02-01", { sessionId: "run" });
+      expect(await dump(db)).not.toEqual(start);
+      const outcome = await ledger.undoSession("run", { allowSync: true });
+      expect(outcome).toMatchObject({ kind: "done", skipped: [] });
+      expect(await dump(db)).toEqual(start);
     },
   );
 });

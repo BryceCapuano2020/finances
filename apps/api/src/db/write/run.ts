@@ -35,6 +35,7 @@ export interface RunOptions {
   actor?: ChangeActor;
   grant?: Grant;
   expected?: Expected;
+  sessionId?: string;
 }
 
 export interface CommandRunner {
@@ -77,7 +78,11 @@ export const commandRunner = (
       await log.write(
         opCaptures(ops),
         [...guardStatements(db, checked.guards), ...opStatements(db, ops)],
-        { id: changeId, ...(options.actor ? { actor: options.actor } : {}) },
+        {
+          id: changeId,
+          ...(options.actor ? { actor: options.actor } : {}),
+          ...(options.sessionId ? { sessionId: options.sessionId } : {}),
+        },
       );
     } catch (e) {
       if (isGuardFailure(e)) return refused("stale", "a row changed while this write ran");

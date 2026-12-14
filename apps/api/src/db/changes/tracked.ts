@@ -37,7 +37,7 @@ export const TRACKED: Tracked[] = [
     table: "accounts",
     entity: "account",
     keys: ["id"],
-    columns: ["id", "user_name", "hidden"],
+    columns: ["id", "user_name", "hidden", "closed_on", "source"],
     label: nameOf("accounts", "COALESCE(user_name, name)"),
   },
   {
@@ -199,6 +199,14 @@ export const TRACKED: Tracked[] = [
     prefix: "payback_link:",
     keys: ["id"],
     columns: ["id", "charge_id", "payback_id", "confirmed", "dismissed"],
+  },
+  {
+    table: "plaid_account_links",
+    entity: "account",
+    prefix: "plaid_link:",
+    keys: ["plaid_account_id"],
+    columns: ["plaid_account_id", "item_id", "monarch_account_id", "confirmed_at"],
+    label: ([id]) => `(SELECT COALESCE(a.user_name, a.name) FROM accounts a WHERE a.id = ${id})`,
   },
   {
     table: "saved_filters",

@@ -59,6 +59,7 @@ interface WriteOptions {
   actor?: ChangeActor;
   undoes?: string;
   id?: string;
+  sessionId?: string;
 }
 
 export interface ChangeLog {
@@ -84,16 +85,20 @@ export const changeLog = (
   const callBatch = call ? crypto.randomUUID() : null;
   const connectionId = actor.kind === "agent" ? (actor.connectionId ?? null) : null;
 
-  const open = (id: string, who: ChangeActor, extra: { undoes?: string; counts?: SyncCounts }) => {
+  const open = (
+    id: string,
+    who: ChangeActor,
+    extra: { undoes?: string; counts?: SyncCounts; sessionId?: string },
+  ) => {
     const at = now();
     return db
       .prepare(
         `INSERT OR IGNORE INTO change_batches
            (id, at, actor_json, undoes, counts_json, connection_id, session_id, tool, summary)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, CASE WHEN ?7 IS NULL THEN NULL ELSE COALESCE(?8,
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, COALESCE(?12, CASE WHEN ?7 IS NULL THEN NULL ELSE COALESCE(?8,
            (SELECT session_id FROM change_batches
             WHERE ?6 IS NOT NULL AND connection_id = ?6 AND session_id IS NOT NULL AND at >= ?9
-            ORDER BY seq DESC LIMIT 1), ?10) END, ?7, ?11)`,
+            ORDER BY seq DESC LIMIT 1), ?10) END), ?7, ?11)`,
       )
       .bind(
         id,
@@ -107,6 +112,7 @@ export const changeLog = (
         sessionStart(at),
         crypto.randomUUID(),
         call?.summary ?? null,
+        extra.sessionId ?? null,
       );
   };
 
