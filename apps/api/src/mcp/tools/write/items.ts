@@ -21,7 +21,7 @@ import {
 } from "@finances/core";
 import { ok } from "../../contract.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
-import { accountsOf, reference, resolveMany, resolveOne } from "./refs.ts";
+import { accountsOf, nameTaken, reference, resolveMany, resolveOne } from "./refs.ts";
 
 type Input<C> = C extends { plan(rows: never, input: infer I, now: string): unknown } ? I : never;
 
@@ -89,7 +89,12 @@ export const saveCategoryTool = commandTool({
   description: "Creates, renames, regroups or disables a category.",
   input: saveCategoryArgs,
   command: saveCategory,
-  prepare: async (args: { id?: string }) => ok(created(args)),
+  async prepare(args: { id?: string; name?: string }, ctx) {
+    const taken = nameTaken((await reference(ctx)).categories, args.name, args.id);
+    return taken
+      ? refuse("invalid_input", `A category named ${taken.name} exists`)
+      : ok(created(args));
+  },
   summary: (args) => (args.id ? "Edited a category" : "Created a category"),
 });
 
@@ -99,7 +104,10 @@ export const saveTagTool = commandTool({
   description: "Creates or renames a tag.",
   input: saveTagArgs,
   command: saveTag,
-  prepare: async (args: { id?: string; name: string }) => ok(created(args)),
+  async prepare(args: { id?: string; name: string }, ctx) {
+    const taken = nameTaken((await reference(ctx)).tags ?? [], args.name, args.id);
+    return taken ? refuse("invalid_input", `A tag named ${taken.name} exists`) : ok(created(args));
+  },
   summary: (args) => (args.id ? "Renamed a tag" : "Created a tag"),
 });
 

@@ -8,7 +8,20 @@ export interface Named {
 
 export type RefResult =
   | { ok: true; id: string }
-  | { ok: false; code: "not_found" | "ambiguous_name"; closest: string[] };
+  | { ok: false; code: "not_found"; closest: string[] }
+  | { ok: false; code: "ambiguous_name"; closest: string[]; candidates: Candidate[] };
+
+export interface Candidate {
+  id: string;
+  name: string;
+}
+
+const ambiguous = (matches: readonly Named[]): RefResult => ({
+  ok: false,
+  code: "ambiguous_name",
+  closest: matches.map((c) => c.name),
+  candidates: matches.map(({ id, name }) => ({ id, name })),
+});
 
 const CLOSEST = 3;
 
@@ -45,8 +58,7 @@ export const resolveRef = (ref: string, candidates: readonly Named[]): RefResult
     [c.name, ...(c.also ?? [])].some((n) => plain(n) === wanted),
   );
   if (exact.length === 1 && exact[0]) return { ok: true, id: exact[0].id };
-  if (exact.length > 1)
-    return { ok: false, code: "ambiguous_name", closest: exact.map((c) => c.name) };
+  if (exact.length > 1) return ambiguous(exact);
   const prefixed =
     wanted === ""
       ? []
@@ -54,28 +66,24 @@ export const resolveRef = (ref: string, candidates: readonly Named[]): RefResult
           [c.name, ...(c.also ?? [])].some((n) => plain(n).startsWith(wanted)),
         );
   if (prefixed.length === 1 && prefixed[0]) return { ok: true, id: prefixed[0].id };
-  if (prefixed.length > 1)
-    return {
-      ok: false,
-      code: "ambiguous_name",
-      closest: prefixed.map((c) => c.name).slice(0, CLOSEST),
-    };
+  if (prefixed.length > 1) return ambiguous(prefixed.slice(0, CLOSEST));
   return { ok: false, code: "not_found", closest: closestNames(wanted, candidates) };
 };
 
 export const requireRef = (ref: string, candidates: readonly Named[], what: string): string => {
   const found = resolveRef(ref, candidates);
   if (found.ok) return found.id;
-  const ambiguous = found.code === "ambiguous_name";
+  const many = found.code === "ambiguous_name";
   const an = /^[aeiou]/.test(what) ? "an" : "a";
   throw new AgentError({
     code: found.code,
-    message: ambiguous
+    message: many
       ? `more than one ${what} matches the given name`
       : `no ${what} matches the given name or id`,
-    fix: ambiguous
+    fix: many
       ? `Pass the ${what} id from get_reference, or one of the names in closest.`
       : `Pass ${an} ${what} id from get_reference, or one of the names in closest.`,
     closest: found.closest,
+    ...(found.code === "ambiguous_name" ? { candidates: found.candidates } : {}),
   });
 };

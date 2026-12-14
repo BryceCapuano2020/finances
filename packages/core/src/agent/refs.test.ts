@@ -46,6 +46,7 @@ describe("resolveRef", () => {
       ok: false,
       code: "ambiguous_name",
       closest: ["Travel", "travel"],
+      candidates: twins,
     });
   });
 });

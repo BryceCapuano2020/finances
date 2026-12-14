@@ -82,6 +82,7 @@ export interface ToolError {
   fix: string;
   example?: unknown;
   closest?: string[];
+  candidates?: { id: string; name: string }[];
   details?: Record<string, unknown>;
 }
 

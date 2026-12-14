@@ -22,6 +22,7 @@ export const resolveMany = (items: Named[], refs: string[], what: string): Outco
             message: `More than one ${what} matches ${ref}`,
             fix: "Use the id from get_reference",
             closest: found.closest,
+            candidates: found.candidates,
           });
     ids.push(found.id);
   }
@@ -32,3 +33,10 @@ export const resolveOne = (items: Named[], ref: string, what: string): Outcome<s
   const found = resolveMany(items, [ref], what);
   return found.ok ? ok(found.value[0] as string) : fail(found.error);
 };
+
+const plainName = (name: string) => name.trim().toLowerCase();
+
+export const nameTaken = (items: Named[], name: string | undefined, id: string | undefined) =>
+  name === undefined
+    ? undefined
+    : items.find((i) => i.id !== id && plainName(i.name) === plainName(name));
