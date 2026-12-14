@@ -14,7 +14,16 @@
   "assets": {
     "directory": "../web/dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/auth/*", "/webhooks/*", "/health", "/mcp", "/mcp/*", "/oauth/*", "/.well-known/oauth-*"]
+    "run_worker_first": [
+      "/api/*",
+      "/auth/*",
+      "/webhooks/*",
+      "/health",
+      "/mcp",
+      "/mcp/*",
+      "/oauth/*",
+      "/.well-known/oauth-*"
+    ]
   },
   "vars": {
     "MONARCH_MCP_URL": "https://api.monarch.com/mcp",
