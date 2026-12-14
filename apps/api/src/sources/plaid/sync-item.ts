@@ -1,0 +1,80 @@
+import { applyBankChanges, type BankRow, todayIso } from "@finances/core";
+import type { OverridableLedger } from "../../db/ledger.ts";
+import { chunked } from "../../db/write/chunks.ts";
+import { PLAID_PREFIX, relatedIds, toBankRow } from "./bank-rows.ts";
+import type { PlaidApi } from "./client.ts";
+import type { PlaidItem, PlaidItems } from "./items.ts";
+import { fetchChanges } from "./pages.ts";
+import type { SyncRuns } from "./runs.ts";
+import { committed, SYNC_ACTOR } from "./writes.ts";
+
+const CHUNK_ROWS = 200;
+
+export interface SyncItemDeps {
+  api: PlaidApi;
+  db: D1Database;
+  items: PlaidItems;
+  runs: SyncRuns;
+  ledger: Pick<OverridableLedger, "run" | "applyRuleToExisting">;
+  now: () => string;
+  timeZone?: string | undefined;
+  newId?: () => string;
+}
+
+interface Chunk {
+  rows: BankRow[];
+  removed: string[];
+}
+
+const chunksOf = (rows: BankRow[], removed: string[]): Chunk[] => {
+  const left = new Set(removed);
+  const withPosted = chunked(rows, CHUNK_ROWS).map((part) => {
+    const carried = part.flatMap((r) =>
+      r.pending_transaction_id && left.delete(r.pending_transaction_id)
+        ? [r.pending_transaction_id]
+        : [],
+    );
+    return { rows: part, removed: carried };
+  });
+  return [
+    ...withPosted,
+    ...chunked([...left], CHUNK_ROWS).map((part) => ({ rows: [], removed: part })),
+  ];
+};
+
+const touchedIds = ({ rows, removed }: Chunk) => [
+  ...rows.flatMap((r) => [r.id, ...(r.pending_transaction_id ? [r.pending_transaction_id] : [])]),
+  ...removed,
+];
+
+export const syncItemTransactions = async (deps: SyncItemDeps, item: PlaidItem) => {
+  const changes = await fetchChanges(deps.api, item.accessToken, item.cursor);
+  const runId = (deps.newId ?? (() => crypto.randomUUID()))();
+  const rows = changes.upserts.map(toBankRow);
+  const removed = changes.removed.map((id) => `${PLAID_PREFIX}${id}`);
+  await deps.runs.start(runId, item.itemId, item.cursor, deps.now());
+  let changed = 0;
+  for (const chunk of chunksOf(rows, removed)) {
+    const { pairIds, linkIds } = await relatedIds(deps.db, touchedIds(chunk));
+    const input = {
+      item_id: item.itemId,
+      rows: chunk.rows,
+      removed: chunk.removed,
+      pair_ids: pairIds,
+      link_ids: linkIds,
+    };
+    const options = { actor: SYNC_ACTOR, sessionId: runId };
+    changed += committed(
+      applyBankChanges.name,
+      await deps.ledger.run(applyBankChanges, input, options),
+    ).count;
+  }
+  if (rows.length > 0)
+    await deps.ledger.applyRuleToExisting(null, todayIso(new Date(deps.now()), deps.timeZone), {
+      sessionId: runId,
+    });
+  const counts = { transactions: rows.length, removed: removed.length, changed };
+  await deps.runs.finish(runId, changes.cursor, counts, deps.now());
+  await deps.items.saveCursor(item.itemId, changes.cursor, deps.now());
+  return { runId, counts };
+};

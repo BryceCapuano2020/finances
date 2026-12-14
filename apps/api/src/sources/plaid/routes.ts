@@ -1,51 +1,55 @@
 import { todayIso } from "@finances/core";
-import type { Context } from "hono";
 import { Hono } from "hono";
 import type { Env } from "../../env.ts";
-import { ledgerFor, type PlaidConfig, type PlaidDeps, PlaidError, plaidConfig } from "./client.ts";
+import { ledgerFor, type PlaidConfig, type PlaidDeps, PlaidError } from "./client.ts";
+import { type Ctx, handle } from "./handle.ts";
 import { plaidItems } from "./items.ts";
+import { linkReviewRoutes } from "./link-review.ts";
 import { institutionLogos } from "./logos.ts";
+import { runRoutes } from "./run-routes.ts";
+import { syncRuns } from "./runs.ts";
 import { runPlaidSync } from "./source.ts";
-
-type Ctx = Context<{ Bindings: Env }>;
-
-const handle =
-  (deps: PlaidDeps, run: (c: Ctx, config: PlaidConfig) => Promise<Response>) => async (c: Ctx) => {
-    const config = await plaidConfig(c.env, deps);
-    if (!config) return c.json({ error: "Plaid not configured" }, 503);
-    try {
-      return await run(c, config);
-    } catch (e) {
-      if (e instanceof PlaidError) return c.json({ error: e.code, message: e.message }, 502);
-      throw e;
-    }
-  };
 
 const PRODUCTS = {
   banking: { products: ["transactions"], transactions: { days_requested: 730 } },
   investments: { products: ["investments"] },
 };
 
+interface ExchangeBody {
+  public_token?: string;
+  institution_name?: string;
+  institution_id?: string;
+}
+
+const clock = (deps: PlaidDeps) => (deps.now ?? (() => new Date()))();
+
 const linkItem = async (
   c: Ctx,
   { api, vault }: PlaidConfig,
   deps: PlaidDeps,
   publicToken: string,
-  institutionName?: string,
+  institution: { name?: string | undefined; id?: string | undefined },
 ) => {
   const res = await api<{ access_token: string; item_id: string }>("/item/public_token/exchange", {
     public_token: publicToken,
   });
-  const now = (deps.now ?? (() => new Date()))().toISOString();
   await plaidItems(c.env.DB, vault).add(
-    res.item_id,
-    institutionName || "Unknown institution",
-    res.access_token,
-    now,
+    {
+      itemId: res.item_id,
+      institutionName: institution.name || "Unknown institution",
+      institutionId: institution.id ?? null,
+      accessToken: res.access_token,
+      status: "preview",
+    },
+    clock(deps).toISOString(),
   );
-  c.executionCtx.waitUntil(runPlaidSync(c.env, deps));
   return res.item_id;
 };
+
+const removeAtPlaid = (api: PlaidConfig["api"], accessToken: string) =>
+  api("/item/remove", { access_token: accessToken }).catch((e: unknown) => {
+    if (!(e instanceof PlaidError && e.code === "ITEM_NOT_FOUND")) throw e;
+  });
 
 const removeItem = (deps: PlaidDeps) =>
   handle(deps, async (c, { api, vault }) => {
@@ -53,12 +57,22 @@ const removeItem = (deps: PlaidDeps) =>
     const itemId = c.req.param("id") ?? "";
     const accessToken = await items.accessToken(itemId);
     if (!accessToken) return c.json({ error: "Unknown item" }, 404);
-    await api("/item/remove", { access_token: accessToken }).catch((e: unknown) => {
-      if (!(e instanceof PlaidError && e.code === "ITEM_NOT_FOUND")) throw e;
-    });
-    const closedOn = todayIso((deps.now ?? (() => new Date()))(), c.env.APP_TIME_ZONE);
+    await removeAtPlaid(api, accessToken);
+    const closedOn = todayIso(clock(deps), c.env.APP_TIME_ZONE);
     await ledgerFor(deps, c.env.DB).closeAccounts(await items.accountIds(itemId), closedOn);
     await items.remove(itemId);
+    return c.json({ ok: true });
+  });
+
+const discardItem = (deps: PlaidDeps) =>
+  handle(deps, async (c, { api, vault }) => {
+    const items = plaidItems(c.env.DB, vault);
+    const item = await items.get(c.req.param("id") ?? "");
+    if (!item) return c.json({ error: "Unknown item" }, 404);
+    if (item.status !== "preview") return c.json({ error: "Item is already linked" }, 409);
+    await removeAtPlaid(api, item.accessToken);
+    await syncRuns(c.env.DB).forget(item.itemId);
+    await items.remove(item.itemId);
     return c.json({ ok: true });
   });
 
@@ -81,6 +95,7 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
           country_codes: ["US"],
           user: { client_user_id: "owner" },
           webhook: `${c.env.APP_ORIGIN}/webhooks/plaid`,
+          redirect_uri: `${c.env.APP_ORIGIN}/connect/oauth`,
           ...(accessToken
             ? { access_token: accessToken }
             : {
@@ -94,9 +109,16 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
     .post(
       "/exchange",
       handle(deps, async (c, config) => {
-        const body = await c.req.json<{ public_token?: string; institution_name?: string }>();
+        const body = await c.req.json<ExchangeBody>();
         if (!body.public_token) return c.json({ error: "public_token is required" }, 400);
-        const itemId = await linkItem(c, config, deps, body.public_token, body.institution_name);
+        const existing = body.institution_id
+          ? await plaidItems(c.env.DB, config.vault).byInstitution(body.institution_id)
+          : null;
+        if (existing) return c.json({ error: "Use Reconnect", itemId: existing }, 409);
+        const itemId = await linkItem(c, config, deps, body.public_token, {
+          name: body.institution_name,
+          id: body.institution_id,
+        });
         return c.json({ itemId });
       }),
     )
@@ -109,7 +131,7 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
               { institution_id: "ins_109508", initial_products: ["transactions"] },
             );
             return c.json({
-              itemId: await linkItem(c, config, deps, created.public_token, "Sandbox"),
+              itemId: await linkItem(c, config, deps, created.public_token, { name: "Sandbox" }),
             });
           })(c),
     )
@@ -121,15 +143,19 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
     )
     .delete("/items/:id", removeItem(deps))
     .post("/items/:id/remove", removeItem(deps))
+    .post("/items/:id/discard", discardItem(deps))
     .post(
       "/items/:id/repaired",
       handle(deps, async (c, { vault }) => {
         const items = plaidItems(c.env.DB, vault);
         const itemId = c.req.param("id") ?? "";
         if (!(await items.accessToken(itemId))) return c.json({ error: "Unknown item" }, 404);
-        const now = (deps.now ?? (() => new Date()))().toISOString();
+        const now = clock(deps).toISOString();
         await items.setError(itemId, null, now);
+        await items.requestSync(itemId, now);
         c.executionCtx.waitUntil(runPlaidSync(c.env, deps));
         return c.json({ ok: true });
       }),
-    );
+    )
+    .route("/", linkReviewRoutes(deps))
+    .route("/", runRoutes(deps));

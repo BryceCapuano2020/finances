@@ -62,6 +62,10 @@ const input = s.obj({
   from: s.opt(s.date()),
   to: s.opt(s.date()),
   reviewed: s.opt(s.bool()),
+  unmatched: s.describe(
+    s.opt(s.bool()),
+    "True finds rows left unmatched when a bank account joined its imported history.",
+  ),
   ids: s.describe(
     s.opt(s.arr(s.str(), MAX_IDS)),
     "Look up these transaction ids. Other filters are ignored.",
@@ -159,6 +163,7 @@ export const searchTransactions = readTool({
       ...(args.from ? { from: args.from } : {}),
       ...(args.to ? { to: args.to } : {}),
       ...(args.reviewed === undefined ? {} : { reviewed: args.reviewed }),
+      ...(args.unmatched === undefined ? {} : { unmatched: args.unmatched }),
     });
     return { currency: CURRENCY, ...paginate(fetched.map(present), { limit, offset, query }) };
   },

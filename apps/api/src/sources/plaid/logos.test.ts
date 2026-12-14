@@ -1,11 +1,9 @@
 import { expect, it } from "vitest";
 import { testD1 } from "../../../test/d1.ts";
-import { fakePlaid, plaidEnv, plaidLedger, TOKEN_KEY } from "../../../test/plaid/fake.ts";
-import { plaidItems } from "./items.ts";
+import { fakePlaid, plaidEnv, plaidLedger, seedItem } from "../../../test/plaid/fake.ts";
 import { institutionLogos } from "./logos.ts";
 import { plaidRoutes } from "./routes.ts";
 import { plaidSource } from "./source.ts";
-import { tokenVault } from "./vault.ts";
 
 const NOW = new Date("2030-11-10T12:00:00Z");
 
@@ -20,12 +18,7 @@ const setup = async () => {
       institutions: body.query === "Imported Credit Union" ? [{ logo: "SEARCHLOGO" }] : [{}],
     }),
   });
-  await plaidItems(db, await tokenVault(TOKEN_KEY)).add(
-    "item-1",
-    "Test Bank",
-    "access-secret-1",
-    "2030-11-01T00:00:00Z",
-  );
+  await seedItem(db);
   const { ledger } = plaidLedger(db);
   await ledger.upsertAccounts([
     {

@@ -1,12 +1,22 @@
+import type { ItemPatch } from "./health.ts";
 import type { TokenVault } from "./vault.ts";
+
+export type ItemStatus = "preview" | "live" | "paused";
 
 interface Row {
   item_id: string;
   institution_name: string;
+  institution_id: string | null;
   access_token_enc: string;
   cursor: string | null;
   products: string | null;
   error: string | null;
+  status: ItemStatus;
+  consent_expires_at: string | null;
+  last_synced_at: string | null;
+  sync_requested_at: string | null;
+  history_ready: number;
+  new_accounts: number;
   created_at: string;
 }
 
@@ -16,6 +26,7 @@ export interface PlaidItem {
   accessToken: string;
   cursor: string | null;
   products: string[] | null;
+  status: ItemStatus;
 }
 
 export interface PublicItem {
@@ -23,98 +34,207 @@ export interface PublicItem {
   institutionName: string;
   error: string | null;
   createdAt: string;
+  status: ItemStatus;
+  consentExpiresAt: string | null;
+  lastSyncedAt: string | null;
+  syncRequested: boolean;
+  historyReady: boolean;
+  newAccounts: boolean;
 }
 
-export const plaidItems = (db: D1Database, vault: TokenVault) => ({
-  async withTokens(): Promise<PlaidItem[]> {
-    const { results } = await db
-      .prepare("SELECT * FROM plaid_items ORDER BY created_at")
-      .all<Row>();
-    return Promise.all(
-      results.map(async (r) => ({
-        itemId: r.item_id,
-        institutionName: r.institution_name,
-        accessToken: await vault.open(r.access_token_enc),
-        cursor: r.cursor,
-        products: r.products ? (JSON.parse(r.products) as string[]) : null,
-      })),
-    );
-  },
-  async list(): Promise<PublicItem[]> {
-    const { results } = await db
-      .prepare(
-        "SELECT item_id, institution_name, error, created_at FROM plaid_items ORDER BY created_at",
-      )
-      .all<Row>();
-    return results.map((r) => ({
-      itemId: r.item_id,
-      institutionName: r.institution_name,
-      error: r.error,
-      createdAt: r.created_at,
-    }));
-  },
-  async accessToken(itemId: string): Promise<string | null> {
-    const row = await db
-      .prepare("SELECT access_token_enc FROM plaid_items WHERE item_id = ?")
-      .bind(itemId)
-      .first<Row>();
-    return row ? vault.open(row.access_token_enc) : null;
-  },
-  async linkAccounts(itemId: string, accountIds: string[]) {
-    if (accountIds.length === 0) return;
-    await db.batch(
-      accountIds.map((id) =>
-        db
-          .prepare(
-            `INSERT INTO plaid_item_accounts (account_id, item_id) VALUES (?, ?)
-             ON CONFLICT(account_id) DO UPDATE SET item_id = excluded.item_id`,
-          )
-          .bind(id, itemId),
-      ),
-    );
-  },
-  async accountIds(itemId: string): Promise<string[]> {
-    const { results } = await db
-      .prepare("SELECT account_id FROM plaid_item_accounts WHERE item_id = ?")
-      .bind(itemId)
-      .all<{ account_id: string }>();
-    return results.map((r) => r.account_id);
-  },
-  async add(itemId: string, institutionName: string, accessToken: string, now: string) {
-    await db
-      .prepare(
-        `INSERT INTO plaid_items (item_id, institution_name, access_token_enc, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(item_id) DO UPDATE SET institution_name = excluded.institution_name,
-           access_token_enc = excluded.access_token_enc, products = NULL, error = NULL, updated_at = excluded.updated_at`,
-      )
-      .bind(itemId, institutionName, await vault.seal(accessToken), now, now)
-      .run();
-  },
-  async setProducts(itemId: string, products: string[]) {
-    await db
-      .prepare("UPDATE plaid_items SET products = ? WHERE item_id = ?")
-      .bind(JSON.stringify(products), itemId)
-      .run();
-  },
-  async saveCursor(itemId: string, cursor: string, now: string) {
-    await db
-      .prepare("UPDATE plaid_items SET cursor = ?, updated_at = ? WHERE item_id = ?")
-      .bind(cursor, now, itemId)
-      .run();
-  },
-  async setError(itemId: string, error: string | null, now: string) {
-    await db
-      .prepare("UPDATE plaid_items SET error = ?, updated_at = ? WHERE item_id = ?")
-      .bind(error, now, itemId)
-      .run();
-  },
-  async remove(itemId: string) {
-    await db.batch([
-      db.prepare("DELETE FROM plaid_item_accounts WHERE item_id = ?").bind(itemId),
-      db.prepare("DELETE FROM plaid_items WHERE item_id = ?").bind(itemId),
-    ]);
-  },
+export interface NewItem {
+  itemId: string;
+  institutionName: string;
+  institutionId: string | null;
+  accessToken: string;
+  status: ItemStatus;
+}
+
+const toPublic = (r: Row): PublicItem => ({
+  itemId: r.item_id,
+  institutionName: r.institution_name,
+  error: r.error,
+  createdAt: r.created_at,
+  status: r.status,
+  consentExpiresAt: r.consent_expires_at,
+  lastSyncedAt: r.last_synced_at,
+  syncRequested: r.sync_requested_at !== null,
+  historyReady: r.history_ready === 1,
+  newAccounts: r.new_accounts === 1,
 });
+
+const PATCH_COLUMNS: Record<keyof ItemPatch, string> = {
+  error: "error",
+  consentExpiresAt: "consent_expires_at",
+  historyReady: "history_ready",
+  newAccounts: "new_accounts",
+};
+
+const patchValue = (value: ItemPatch[keyof ItemPatch]) => (value === true ? 1 : value);
+
+export const plaidItems = (db: D1Database, vault: TokenVault) => {
+  const withToken = async (r: Row): Promise<PlaidItem> => ({
+    itemId: r.item_id,
+    institutionName: r.institution_name,
+    accessToken: await vault.open(r.access_token_enc),
+    cursor: r.cursor,
+    products: r.products ? (JSON.parse(r.products) as string[]) : null,
+    status: r.status,
+  });
+  const row = (itemId: string) =>
+    db.prepare("SELECT * FROM plaid_items WHERE item_id = ?").bind(itemId).first<Row>();
+
+  return {
+    async withTokens(): Promise<PlaidItem[]> {
+      const { results } = await db
+        .prepare("SELECT * FROM plaid_items ORDER BY created_at")
+        .all<Row>();
+      return Promise.all(results.map(withToken));
+    },
+    async get(itemId: string): Promise<PlaidItem | null> {
+      const found = await row(itemId);
+      return found ? withToken(found) : null;
+    },
+    async list(): Promise<PublicItem[]> {
+      const { results } = await db
+        .prepare("SELECT * FROM plaid_items ORDER BY created_at")
+        .all<Row>();
+      return results.map(toPublic);
+    },
+    async accessToken(itemId: string): Promise<string | null> {
+      const found = await row(itemId);
+      return found ? vault.open(found.access_token_enc) : null;
+    },
+    async byInstitution(institutionId: string): Promise<string | null> {
+      const found = await db
+        .prepare("SELECT item_id FROM plaid_items WHERE institution_id = ?")
+        .bind(institutionId)
+        .first<{ item_id: string }>();
+      return found?.item_id ?? null;
+    },
+    async linkAccounts(itemId: string, accountIds: string[]) {
+      if (accountIds.length === 0) return;
+      await db.batch(
+        accountIds.map((id) =>
+          db
+            .prepare(
+              `INSERT INTO plaid_item_accounts (account_id, item_id) VALUES (?, ?)
+               ON CONFLICT(account_id) DO UPDATE SET item_id = excluded.item_id`,
+            )
+            .bind(id, itemId),
+        ),
+      );
+    },
+    async accountIds(itemId: string): Promise<string[]> {
+      const { results } = await db
+        .prepare("SELECT account_id FROM plaid_item_accounts WHERE item_id = ?")
+        .bind(itemId)
+        .all<{ account_id: string }>();
+      return results.map((r) => r.account_id);
+    },
+    async add(item: NewItem, now: string) {
+      await db
+        .prepare(
+          `INSERT INTO plaid_items (item_id, institution_name, institution_id, access_token_enc, status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(item_id) DO UPDATE SET institution_name = excluded.institution_name,
+             institution_id = excluded.institution_id, access_token_enc = excluded.access_token_enc,
+             status = excluded.status, products = NULL, error = NULL, updated_at = excluded.updated_at`,
+        )
+        .bind(
+          item.itemId,
+          item.institutionName,
+          item.institutionId,
+          await vault.seal(item.accessToken),
+          item.status,
+          now,
+          now,
+        )
+        .run();
+    },
+    async setProducts(itemId: string, products: string[]) {
+      await db
+        .prepare("UPDATE plaid_items SET products = ? WHERE item_id = ?")
+        .bind(JSON.stringify(products), itemId)
+        .run();
+    },
+    async saveCursor(itemId: string, cursor: string | null, now: string) {
+      await db
+        .prepare("UPDATE plaid_items SET cursor = ?, updated_at = ? WHERE item_id = ?")
+        .bind(cursor, now, itemId)
+        .run();
+    },
+    async markSynced(itemId: string, now: string) {
+      await db
+        .prepare("UPDATE plaid_items SET last_synced_at = ?, updated_at = ? WHERE item_id = ?")
+        .bind(now, now, itemId)
+        .run();
+    },
+    async setError(itemId: string, error: string | null, now: string) {
+      await db
+        .prepare("UPDATE plaid_items SET error = ?, updated_at = ? WHERE item_id = ?")
+        .bind(error, now, itemId)
+        .run();
+    },
+    async setStatus(itemId: string, status: ItemStatus, now: string) {
+      await db
+        .prepare("UPDATE plaid_items SET status = ?, updated_at = ? WHERE item_id = ?")
+        .bind(status, now, itemId)
+        .run();
+    },
+    async patch(itemId: string, patch: ItemPatch, now: string) {
+      const keys = Object.keys(patch) as (keyof ItemPatch)[];
+      if (keys.length === 0) return;
+      await db
+        .prepare(
+          `UPDATE plaid_items SET ${keys.map((k) => `${PATCH_COLUMNS[k]} = ?`).join(", ")}, updated_at = ?
+           WHERE item_id = ?`,
+        )
+        .bind(...keys.map((k) => patchValue(patch[k])), now, itemId)
+        .run();
+    },
+    async requestSync(itemId: string, now: string) {
+      await db
+        .prepare("UPDATE plaid_items SET sync_requested_at = ? WHERE item_id = ?")
+        .bind(now, itemId)
+        .run();
+    },
+    async requestStale(cutoff: string, now: string) {
+      await db
+        .prepare(
+          `UPDATE plaid_items SET sync_requested_at = ?
+           WHERE status = 'live' AND sync_requested_at IS NULL
+             AND (last_synced_at IS NULL OR last_synced_at < ?)`,
+        )
+        .bind(now, cutoff)
+        .run();
+    },
+    async nextRequested(): Promise<{ itemId: string; requestedAt: string } | null> {
+      const found = await db
+        .prepare(
+          `SELECT item_id, sync_requested_at FROM plaid_items
+           WHERE status = 'live' AND sync_requested_at IS NOT NULL
+           ORDER BY sync_requested_at, item_id LIMIT 1`,
+        )
+        .first<{ item_id: string; sync_requested_at: string }>();
+      return found ? { itemId: found.item_id, requestedAt: found.sync_requested_at } : null;
+    },
+    async claim(itemId: string, requestedAt: string): Promise<boolean> {
+      const result = await db
+        .prepare(
+          "UPDATE plaid_items SET sync_requested_at = NULL WHERE item_id = ? AND sync_requested_at = ?",
+        )
+        .bind(itemId, requestedAt)
+        .run();
+      return result.meta.changes === 1;
+    },
+    async remove(itemId: string) {
+      await db.batch([
+        db.prepare("DELETE FROM plaid_item_accounts WHERE item_id = ?").bind(itemId),
+        db.prepare("DELETE FROM plaid_items WHERE item_id = ?").bind(itemId),
+      ]);
+    },
+  };
+};
 
 export type PlaidItems = ReturnType<typeof plaidItems>;
