@@ -215,6 +215,14 @@ ios_part() { cd "$work" && npm run build:bridge -w @finances/bridge && UPDATE_GO
 
 failed_files() { awk '/^ +[0-9]+ failed/ { on = 1; next } on && /^ +[0-9]+ / { on = 0 } on && /›/' "$1" | grep -oE 'e2e/[^:]+\.e2e\.ts' | sort -u; }
 
+blame_passes() {
+  local log="$1" file present=()
+  shift
+  for file in "$@"; do [ ! -f "$work/apps/web/$file" ] || present+=("$file"); done
+  [ ${#present[@]} -gt 0 ] || return 0
+  (cd "$work/apps/web" && E2E_PORT=$((20000 + RANDOM % 20000)) npx playwright test --reporter=line --retries=1 "${present[@]}") >"$log" 2>&1 </dev/null
+}
+
 part() {
   local name="$1"
   shift
@@ -324,7 +332,7 @@ land() {
     stack "$i"
     install
     # shellcheck disable=SC2086
-    if (cd "$work/apps/web" && E2E_PORT=$((20000 + RANDOM % 20000)) npx playwright test --reporter=line --retries=1 $files) >"$logmain-blame-${prs[$i]}.log" 2>&1 </dev/null; then
+    if blame_passes "$logmain-blame-${prs[$i]}.log" $files; then
       rest+=("$i")
     else
       blamed=true
