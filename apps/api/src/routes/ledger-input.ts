@@ -9,7 +9,6 @@ import type {
   Variability,
 } from "@finances/core";
 import { isIsoMonth } from "@finances/core";
-import type { TransactionOverride } from "../db/ledger.ts";
 import type { AccountPatch } from "../db/ledger-edit.ts";
 import { isoDate } from "../parse.ts";
 import {
@@ -19,7 +18,6 @@ import {
   isName,
   isString,
   listOf,
-  MAX_NOTES,
   MAX_RULES,
   nonEmpty,
   nullable,
@@ -131,20 +129,6 @@ export const parseRuleOrder = (body: unknown) => {
   ]);
   return fields?.ids ?? null;
 };
-
-export const parseOverride = (body: unknown) =>
-  nonEmpty(
-    parseFields<TransactionOverride>(
-      body,
-      {
-        categoryId: nullable(isString),
-        notes: text(MAX_NOTES),
-        reviewed: isBoolean,
-        countAsSpending: isBoolean,
-      },
-      [],
-    ),
-  );
 
 export const hasCriteria = (criteria: RuleCriteria) => Object.keys(criteria).length > 0;
 

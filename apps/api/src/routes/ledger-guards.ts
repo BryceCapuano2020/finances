@@ -4,7 +4,6 @@ export type Guard<T> = (value: unknown) => value is T;
 export type Fields<T> = { [K in keyof T]-?: Guard<T[K]> };
 
 const MAX_TEXT = 200;
-export const MAX_NOTES = 2_000;
 const MAX_ITEMS = 50;
 export const MAX_RULES = 500;
 
