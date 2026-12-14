@@ -34,6 +34,7 @@ const ledger = () =>
         reviewed: 1,
       }),
       ledgerRow({ id: "monarch:t2", account_id: MONARCH, date: "2030-02-10", merchant: "Gym" }),
+      ledgerRow({ id: "monarch:t5", account_id: MONARCH, date: "2029-06-10", merchant: "Pool" }),
       ledgerRow({
         id: "cash:t9",
         account_id: "cash",
@@ -63,6 +64,7 @@ const input = {
   ],
   pairs: [{ plaid_id: "plaid:t1", monarch_id: "monarch:t1" }],
   unmatched_monarch: ["monarch:t2"],
+  moved_monarch: ["monarch:t5"],
   unmatched_plaid: ["plaid:t3"],
   pair_ids: ["tp1"],
   link_ids: ["pl1"],
@@ -126,6 +128,13 @@ describe("adopt_history", () => {
     store.run(adoptHistory, input);
     expect(store.get("transactions", { id: "plaid:t0" })).toMatchObject({ account_id: PLAID });
     expect(store.get("transaction_flags", { transaction_id: "plaid:t0" })).toBeNull();
+  });
+
+  it("moves Monarch rows older than the bank's history without a flag", () => {
+    const store = ledger();
+    store.run(adoptHistory, input);
+    expect(store.get("transactions", { id: "monarch:t5" })).toMatchObject({ account_id: PLAID });
+    expect(store.get("transaction_flags", { transaction_id: "monarch:t5" })).toBeNull();
   });
 
   it("plans nothing when replayed", () => {

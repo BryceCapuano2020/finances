@@ -50,6 +50,7 @@ export interface AdoptHistory {
   plaid_rows: BankRow[];
   pairs: RowPair[];
   unmatched_monarch: string[];
+  moved_monarch: string[];
   unmatched_plaid: string[];
   pair_ids: string[];
   link_ids: string[];
@@ -94,6 +95,7 @@ export interface RowMatches {
   likely: RowPair[];
   unmatched_plaid: string[];
   unmatched_monarch: string[];
+  older_monarch: string[];
   history: string[];
 }
 

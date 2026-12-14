@@ -30,6 +30,7 @@ export const adoptHistoryArgs: Args = {
   plaid_rows: bankRows,
   pairs: { kind: "list", of: pair },
   unmatched_monarch: ids,
+  moved_monarch: ids,
   unmatched_plaid: ids,
   pair_ids: ids,
   link_ids: ids,
@@ -40,6 +41,7 @@ const rowIds = (input: AdoptHistory) => [
     ...input.plaid_rows.map((r) => r.id),
     ...input.pairs.map((p) => p.monarch_id),
     ...input.unmatched_monarch,
+    ...input.moved_monarch,
   ]),
 ];
 
@@ -52,6 +54,7 @@ const usedTwice = (input: AdoptHistory) => {
   const all = [
     ...input.pairs.flatMap((p) => [p.plaid_id, p.monarch_id]),
     ...input.unmatched_monarch,
+    ...input.moved_monarch,
     ...input.unmatched_plaid,
   ];
   return all.find((id, i) => all.indexOf(id) !== i);
@@ -183,7 +186,8 @@ export const adoptHistory: Command<AdoptHistory> = {
         });
     }
     for (const id of input.unmatched_plaid) flagUnmatched(states.get(id), id, steps);
-    for (const id of input.unmatched_monarch) {
+    const moved = new Set(input.moved_monarch);
+    for (const id of [...input.unmatched_monarch, ...input.moved_monarch]) {
       const state = states.get(id);
       if (!state?.row) continue;
       if (state.row.account_id !== input.plaid_account)
@@ -193,7 +197,7 @@ export const adoptHistory: Command<AdoptHistory> = {
           key: { id },
           values: { account_id: input.plaid_account },
         });
-      flagUnmatched(state, id, steps);
+      if (!moved.has(id)) flagUnmatched(state, id, steps);
     }
     relink(links, renamed, new Set(), steps);
     return { ok: true, plan: { ops: orderedOps(steps) } };

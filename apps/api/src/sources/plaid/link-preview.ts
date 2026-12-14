@@ -28,6 +28,7 @@ export interface Fetched {
   accounts: Account[];
   rows: BankRow[];
   products: string[];
+  historyReady: boolean;
 }
 
 export const fetchItem = async (api: PlaidApi, item: PlaidItem, now: Date): Promise<Fetched> => {
@@ -37,13 +38,14 @@ export const fetchItem = async (api: PlaidApi, item: PlaidItem, now: Date): Prom
     api<{ item: { products: string[] } }>("/item/get", body),
   ]);
   const products = item.products ?? info.products;
-  const rows = products.includes("transactions")
-    ? (await fetchChanges(api, item.accessToken, null)).upserts.map(toBankRow)
-    : [];
+  const changes = products.includes("transactions")
+    ? await fetchChanges(api, item.accessToken, null)
+    : null;
   return {
     accounts: mapAccounts(accounts, item.institutionName, now.toISOString()),
-    rows,
+    rows: changes?.upserts.map(toBankRow) ?? [],
     products,
+    historyReady: changes?.historyReady ?? true,
   };
 };
 
@@ -169,6 +171,7 @@ const summary =
       plaidRows: briefs(rows, matches?.unmatched_plaid ?? []),
       monarchRows: briefs(kept, matches?.unmatched_monarch ?? []),
     },
+    olderMonarch: matches?.older_monarch.length ?? 0,
     newHistory: matches ? matches.history.length : rows.length,
     tieOut,
   });
@@ -186,5 +189,10 @@ export const reviewLink = async (api: PlaidApi, db: D1Database, item: PlaidItem,
     }),
   );
   const names = new Map(candidates.map((m) => [m.id, m.name]));
-  return { itemId: item.itemId, status: item.status, accounts: plans.map(summary(names)) };
+  return {
+    itemId: item.itemId,
+    status: item.status,
+    historyReady: fetched.historyReady,
+    accounts: plans.map(summary(names)),
+  };
 };

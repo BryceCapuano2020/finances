@@ -24,10 +24,28 @@ describe("matchRows", () => {
   });
 
   it("leaves rows four days apart unmatched", () => {
-    const result = matchRows([row("p1", "2030-03-06", -1_250)], [row("m1", "2030-03-02", -1_250)]);
+    const result = matchRows(
+      [row("p0", "2030-03-01", -99, "Bus Line"), row("p1", "2030-03-06", -1_250)],
+      [row("m1", "2030-03-02", -1_250)],
+    );
     expect(result.sure).toEqual([]);
     expect(result.unmatched_plaid).toEqual(["p1"]);
     expect(result.unmatched_monarch).toEqual(["m1"]);
+  });
+
+  it("keeps Monarch rows older than the bank's history out of unmatched", () => {
+    const result = matchRows(
+      [row("p1", "2030-03-10", -1_250)],
+      [row("m1", "2030-01-05", -900, "Book Shop"), row("m2", "2030-03-12", -4_000, "Book Shop")],
+    );
+    expect(result.older_monarch).toEqual(["m1"]);
+    expect(result.unmatched_monarch).toEqual(["m2"]);
+  });
+
+  it("treats every Monarch row as older when the bank sends no rows", () => {
+    const result = matchRows([], [row("m1", "2030-01-05", -900)]);
+    expect(result.older_monarch).toEqual(["m1"]);
+    expect(result.unmatched_monarch).toEqual([]);
   });
 
   it("does not pair different merchants", () => {

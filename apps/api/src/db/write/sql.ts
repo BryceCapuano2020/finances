@@ -95,7 +95,7 @@ const groupStatements = (db: D1Database, group: Op[]) => {
     return [
       db
         .prepare(
-          `DELETE FROM ${t} WHERE EXISTS (SELECT 1 FROM json_each(?) WHERE ${keys.map((k, i) => `${t}.${k} = ${at(i)}`).join(" AND ")})`,
+          `DELETE FROM ${t} WHERE (${keys.join(", ")}) IN (SELECT ${keys.map((_, i) => at(i)).join(", ")} FROM json_each(?))`,
         )
         .bind(rows),
     ];

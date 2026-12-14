@@ -67,14 +67,18 @@ export const matchRows = (plaid: MatchableRow[], monarch: MatchableRow[]): RowMa
     pool.filter((c) => !isSure(c) && isLikely(c)),
     used,
   );
-  const oldest = monarch.map((m) => m.date).sort()[0];
+  const oldestOf = (rows: MatchableRow[]) => rows.map((r) => r.date).sort()[0];
+  const [oldestMonarch, oldestPlaid] = [oldestOf(monarch), oldestOf(plaid)];
   const left = plaid.filter((p) => !used.has(`p:${p.id}`));
-  const isHistory = (p: MatchableRow) => !oldest || p.date < oldest;
+  const kept = monarch.filter((m) => !used.has(`m:${m.id}`));
+  const isHistory = (p: MatchableRow) => !oldestMonarch || p.date < oldestMonarch;
+  const isOlder = (m: MatchableRow) => !oldestPlaid || m.date < oldestPlaid;
   return {
     sure,
     likely,
     unmatched_plaid: left.filter((p) => !isHistory(p)).map((p) => p.id),
-    unmatched_monarch: monarch.filter((m) => !used.has(`m:${m.id}`)).map((m) => m.id),
+    unmatched_monarch: kept.filter((m) => !isOlder(m)).map((m) => m.id),
+    older_monarch: kept.filter(isOlder).map((m) => m.id),
     history: left.filter(isHistory).map((p) => p.id),
   };
 };
