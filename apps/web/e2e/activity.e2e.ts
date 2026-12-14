@@ -46,7 +46,7 @@ test.describe("activity", () => {
     await expect(page.locator(".act-day h2")).toHaveText(["Dec 10", "Dec 9"]);
     await expect(page.locator(".act-day").first().locator(".act-batch")).toHaveCount(3);
     const first = batch(page, "Cafe Verde");
-    await expect(first).toContainText("7:41");
+    await expect(first).toContainText("7:41 AM");
     await expect(first).toContainText("You");
     await expect(first.locator(".act-pill.old")).toHaveText("Groceries");
     await expect(first.locator(".act-pill:not(.old)")).toHaveText("Restaurants");
@@ -62,6 +62,14 @@ test.describe("activity", () => {
     await expect(venmo.locator("tbody tr")).toHaveCount(5);
     await expect(venmo.locator("tbody tr").first()).toContainText("Sam Rivera");
     await expect(venmo.locator("tbody tr").first()).toContainText("Category");
+    const reach = await venmo.evaluate((li) => {
+      const row = li.querySelector(".act-row")?.getBoundingClientRect();
+      const undo = li.querySelector(".act-action button")?.getBoundingClientRect();
+      const color = getComputedStyle(li.querySelector(".act-row") as Element).backgroundColor;
+      return { covers: (row?.right ?? 0) >= (undo?.right ?? 1), color };
+    });
+    expect(reach.covers).toBe(true);
+    expect(reach.color).not.toBe("rgba(0, 0, 0, 0)");
     await venmo.getByRole("button", { name: "3 more" }).click();
     await expect(venmo.locator("tbody tr")).toHaveCount(8);
     await expect(venmo.getByRole("button", { name: /more/ })).toHaveCount(0);
@@ -76,10 +84,11 @@ test.describe("activity", () => {
     await expect(page.locator(".act-batch")).toHaveCount(8);
     const top = page.locator(".act-batch").first();
     await expect(top).toContainText("Undo Cafe Verde");
+    await expect(top).toContainText("3:30 PM");
     await expect(top.locator(".act-pill.old")).toHaveText("Restaurants");
     await expect(top.locator(".act-pill:not(.old)")).toHaveText("Groceries");
     const original = page.locator(".act-batch.undone", { hasText: "Cafe Verde" }).last();
-    await expect(original).toContainText("Undone 8:00");
+    await expect(original).toContainText("Undone 3:30 PM");
     await expect(original.getByRole("button", { name: /^Undo/ })).toHaveCount(0);
   });
 
@@ -88,7 +97,7 @@ test.describe("activity", () => {
     const goal = page.locator(".act-batch.undone");
     await expect(goal).toHaveCount(1);
     await expect(goal).toContainText("Goal Trip fund");
-    await expect(goal).toContainText("Undone 16:13");
+    await expect(goal).toContainText("Undone 4:13 PM");
   });
 
   test("a sync batch shows counts and no Undo", async ({ page }) => {

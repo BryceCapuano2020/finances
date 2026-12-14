@@ -13,6 +13,7 @@ interface Page {
 export type ActivityStatus = "loading" | "ready" | "failed";
 
 const PAGE_SIZE = 50;
+const DEMO_CLOCK = "T15:30:00Z";
 const CHANGED_SINCE = "That item changed since. Nothing was undone.";
 
 const fetchPage = (cursor: string | null): Promise<Page> =>
@@ -24,7 +25,7 @@ const demoPage = async (): Promise<Page> => ({
 });
 
 export const useActivity = () => {
-  const { demo, snapshot, nowMs } = useData();
+  const { demo, snapshot, today } = useData();
   const toast = useToast();
   const [batches, setBatches] = useState<ChangeBatch[]>([]);
   const [next, setNext] = useState<string | null>(null);
@@ -68,7 +69,7 @@ export const useActivity = () => {
       undone.current += 1;
       try {
         const made = demo
-          ? demoUndo(batch, `undo-${undone.current}`, new Date(nowMs).toISOString())
+          ? demoUndo(batch, `undo-${undone.current}`, `${today}${DEMO_CLOCK}`)
           : await postJson<ChangeBatch>(`/api/changes/${batch.id}/undo`);
         setBatches((current) => [made, ...markUndone(current, batch.id, made.id)]);
         toast.show(`Undid ${batchSummary(batch, nameOf).what}`);
@@ -78,7 +79,7 @@ export const useActivity = () => {
         setBusyId(null);
       }
     },
-    [demo, nowMs, nameOf, toast],
+    [demo, today, nameOf, toast],
   );
 
   return { batches, hasMore: next !== null, status, busyId, nameOf, more, undo, retry: load };

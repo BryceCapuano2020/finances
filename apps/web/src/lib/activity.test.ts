@@ -10,6 +10,7 @@ import {
   markUndone,
   nameLookup,
   rowView,
+  timeLabel,
 } from "./activity.ts";
 
 process.env.TZ = "UTC";
@@ -38,6 +39,12 @@ describe("activity", () => {
       "$450.00",
       "Dec 2030",
     ]);
+  });
+
+  it("shows 12-hour times", () => {
+    expect(timeLabel("2030-12-10T23:41:00Z")).toBe("11:41 PM");
+    expect(timeLabel("2030-12-10T00:05:00Z")).toBe("12:05 AM");
+    expect(timeLabel("2030-12-10T12:00:00Z")).toBe("12:00 PM");
   });
 
   it("labels fields", () => {

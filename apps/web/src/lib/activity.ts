@@ -97,7 +97,8 @@ const pad = (n: number): string => String(n).padStart(2, "0");
 
 export const timeLabel = (at: string): string => {
   const d = clock(at);
-  return `${d.getHours()}:${pad(d.getMinutes())}`;
+  const hour = d.getHours() % 12 || 12;
+  return `${hour}:${pad(d.getMinutes())} ${d.getHours() < 12 ? "AM" : "PM"}`;
 };
 
 const dayOf = (at: string): string => {
