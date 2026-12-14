@@ -11,7 +11,7 @@
 }
 .act-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 112px;
+  grid-template-columns: minmax(0, 1fr) 88px 112px;
   align-items: center;
   gap: var(--s3);
   padding-right: var(--s2);
@@ -174,8 +174,11 @@
 }
 @media (max-width: 640px) {
   .act-row {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: start;
+  }
+  .act-total {
+    padding-top: calc(var(--s3) + 4px);
   }
   .act-action {
     padding-top: var(--s1);
@@ -233,10 +236,15 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.act-total {
+  text-align: right;
+  color: var(--text);
+}
+.act-total .act-amt.pos,
+.act-time .act-amt.pos {
+  color: var(--pos);
+}
 .act-time .act-amt {
   margin-left: var(--s2);
   color: var(--text);
-}
-.act-time .act-amt.pos {
-  color: var(--pos);
 }

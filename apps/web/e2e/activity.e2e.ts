@@ -102,10 +102,14 @@ test.describe("activity", () => {
 
   test("batch summaries show the money they moved", async ({ page }) => {
     await openDemo(page, "/settings/activity");
-    await expect(batch(page, "Cafe Verde").locator(".act-what .act-amt")).toHaveText("$42");
-    await expect(batch(page, "Venmo dinner").locator(".act-what .act-amt")).toHaveText("$283");
-    await expect(batch(page, "Claude").locator(".act-what .act-amt")).toHaveText("$64");
-    await expect(batch(page, "Groceries").last().locator(".act-what .act-amt")).toHaveCount(0);
+    await expect(batch(page, "Cafe Verde").locator(".act-total .act-amt")).toHaveText("$42");
+    await expect(batch(page, "Venmo dinner").locator(".act-total .act-amt")).toHaveText("$283");
+    await expect(batch(page, "Claude").locator(".act-total .act-amt")).toHaveText("$64");
+    await expect(batch(page, "Groceries").last().locator(".act-total .act-amt")).toHaveCount(0);
+    const rights = await page
+      .locator(".act-total .act-amt")
+      .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().right)));
+    expect(new Set(rights).size).toBe(1);
   });
 
   test("a sync batch shows counts and no Undo", async ({ page }) => {

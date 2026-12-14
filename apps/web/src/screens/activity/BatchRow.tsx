@@ -20,7 +20,6 @@ const Outcome = ({ batch, nameOf }: { batch: ChangeBatch; nameOf: NameOf }) => {
       </>
     );
   const { what, from, to } = batchSummary(batch, nameOf);
-  const money = batchMoney(batch);
   return (
     <>
       <span className="act-obj">{what}</span>
@@ -31,7 +30,6 @@ const Outcome = ({ batch, nameOf }: { batch: ChangeBatch; nameOf: NameOf }) => {
         </>
       )}
       <span className="act-pill">{to}</span>
-      {money ? <Amount money={money} /> : null}
     </>
   );
 };
@@ -56,6 +54,7 @@ export const BatchRow = ({
   const reversed = batch.undoneBy !== undefined;
   const undoneTime = undoneAt(batch, batches);
   const { what } = batchSummary(batch, nameOf);
+  const money = batch.counts ? null : batchMoney(batch);
   return (
     <li className={`act-batch${reversed ? " undone" : ""}`}>
       <div className="act-row">
@@ -79,6 +78,9 @@ export const BatchRow = ({
             </span>
           </span>
         </button>
+        <span className="act-total">
+          <Amount money={money} />
+        </span>
         <span className="act-action">
           {reversed ? (
             <span className="act-chip">{undoneTime ? `Undone ${undoneTime}` : "Undone"}</span>
