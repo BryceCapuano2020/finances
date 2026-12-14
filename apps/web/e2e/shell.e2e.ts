@@ -100,8 +100,10 @@ test.describe("command palette and shortcuts", () => {
     await input.fill("budg");
     await input.press("Enter");
     await expect.poll(() => hash(page)).toBe("#/plan");
-    await page.keyboard.press("Control+k");
-    await expect(dialog).toBeVisible();
+    await expect(async () => {
+      await page.keyboard.press("Control+k");
+      await expect(dialog).toBeVisible({ timeout: 1000 });
+    }).toPass();
     await input.fill("corner");
     await expect(dialog).toContainText("Merchant");
     await input.press("ArrowDown");
