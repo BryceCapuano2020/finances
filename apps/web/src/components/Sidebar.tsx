@@ -1,6 +1,6 @@
 import { Search } from "lucide-react";
 import type { ReactNode } from "react";
-import { hasPages, ROOMS, type Room, roomOf } from "../lib/hashRoute.ts";
+import { hasPages, parentPage, ROOMS, type Room, roomOf } from "../lib/hashRoute.ts";
 import { useLayers } from "./Layers.tsx";
 import { roomIcon, SIDEBAR_ROOMS, usePageHref, useRoomHref } from "./nav.ts";
 import { ReviewDot } from "./ReviewDot.tsx";
@@ -39,7 +39,7 @@ const RoomPages = ({ room, route }: { room: Room; route: string }) => {
         <a
           key={page.path}
           href={pageHref(room, page.path)}
-          aria-current={route === page.path ? "page" : undefined}
+          aria-current={parentPage(route) === page.path ? "page" : undefined}
         >
           {page.label}
         </a>

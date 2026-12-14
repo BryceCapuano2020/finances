@@ -2,10 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
 import { openLive } from "./liveApi.ts";
 
-const banks = (page: Page) =>
-  page
-    .locator("section", { has: page.getByRole("heading", { name: "Institutions" }) })
-    .locator(".conn-row");
+const banks = (page: Page) => page.locator(".brow.revoked");
 const removeIn = (page: Page, index: number) =>
   banks(page).nth(index).getByRole("button", { name: "Remove" });
 const goal = (page: Page, name: string) => page.getByRole("region", { name });
@@ -13,6 +10,7 @@ const deleteGoal = (page: Page, name: string) =>
   goal(page, name).getByRole("button", { name: "Delete" });
 
 const clickTwiceInPlace = async (page: Page, target: ReturnType<Page["locator"]>, gap: number) => {
+  await target.scrollIntoViewIfNeeded();
   const box = await target.boundingBox();
   if (!box) throw new Error("no box");
   const x = box.x + box.width / 2;
@@ -34,10 +32,10 @@ for (const size of [
       page,
     }) => {
       await openDemo(page, "/settings/connections");
-      await expect(banks(page)).toHaveCount(3);
+      await expect(banks(page)).toHaveCount(2);
       await clickTwiceInPlace(page, removeIn(page, 0), 60);
       await page.getByRole("button", { name: "Undo" }).click();
-      await expect(banks(page)).toHaveCount(3);
+      await expect(banks(page)).toHaveCount(2);
     });
 
     test("removing two banks in a row shares one toast and Undo restores both", async ({
@@ -45,25 +43,25 @@ for (const size of [
     }) => {
       await openDemo(page, "/settings/connections");
       await removeIn(page, 0).click();
-      await removeIn(page, 1).click();
+      await removeIn(page, 0).click();
       await expect(page.locator(".toast")).toHaveCount(1);
       await expect(page.locator(".toast")).toContainText("2 removed");
       await page.mouse.move(0, 0);
-      await expect(banks(page)).toHaveCount(1);
+      await expect(banks(page)).toHaveCount(0);
       await page.getByRole("button", { name: "Undo" }).click();
-      await expect(banks(page)).toHaveCount(3);
+      await expect(banks(page)).toHaveCount(2);
     });
 
     test("a removed bank keeps its space while the pointer stays on the list", async ({ page }) => {
       await openDemo(page, "/settings/connections");
-      const before = await banks(page).nth(1).boundingBox();
+      const top = (row: ReturnType<typeof banks>) =>
+        row.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+      const before = await top(banks(page).nth(1));
       await removeIn(page, 0).click();
-      await expect(banks(page)).toHaveCount(2);
-      const after = await banks(page).first().boundingBox();
-      expect(Math.abs((after?.y ?? 0) - (before?.y ?? 99))).toBeLessThan(1);
+      await expect(banks(page)).toHaveCount(1);
+      expect(Math.abs((await top(banks(page).first())) - before)).toBeLessThan(2);
       await page.mouse.move(0, 0);
-      const settled = await banks(page).first().boundingBox();
-      expect(settled?.y).toBeLessThan((before?.y ?? 0) - 20);
+      await expect.poll(async () => (await top(banks(page).first())) < before - 20).toBe(true);
     });
 
     test("focus stays on a Remove button after a removal", async ({ page }) => {
@@ -80,15 +78,15 @@ for (const size of [
         if (r.request().method() === "DELETE") deletes.push(r.request().url());
         await r.fulfill({ status: 200, contentType: "application/json", body: "{}" });
       });
-      await expect(banks(page)).toHaveCount(3);
+      await expect(banks(page)).toHaveCount(2);
       await removeIn(page, 0).click();
-      await removeIn(page, 1).click();
+      await removeIn(page, 0).click();
       await page.mouse.move(0, 0);
       await page.clock.fastForward(9000);
       expect(deletes).toHaveLength(0);
       await page.clock.fastForward(2000);
       await expect.poll(() => deletes.length).toBe(2);
-      await expect(banks(page)).toHaveCount(1);
+      await expect(banks(page)).toHaveCount(0);
     });
 
     test("two slow clicks on the same Delete spot remove one goal and Undo restores it", async ({

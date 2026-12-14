@@ -1,76 +1,58 @@
-import { useRef, useState } from "react";
-import { deleteJson, postJson } from "../../api.ts";
-import { Button } from "../../components/Button.tsx";
+import type { Account } from "@finances/core";
+import { ChevronDown } from "lucide-react";
+import { useState } from "react";
+import { deleteJson, errorMessage, patchJson } from "../../api.ts";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { StagedSlot } from "../../components/StagedSlot.tsx";
-import { Card } from "../../components/ui.tsx";
+import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
-import { useAction } from "../../hooks/useAction.ts";
+import { useResume } from "../../hooks/useResume.ts";
 import { useStagedRemoval } from "../../hooks/useStagedRemoval.ts";
-import { staleAccounts } from "../../lib/networth.ts";
-import { bankState, fedLabel, type PlaidItem } from "../../lib/plaid.ts";
-import { openPlaidLink } from "../../lib/plaidLink.ts";
-import { syncAge } from "../../lib/syncPill.ts";
-import { ConnRow } from "./ConnRow.tsx";
+import type { PlaidItem } from "../../lib/plaid.ts";
+import { AccountsPanel } from "./AccountsPanel.tsx";
+import { BankRow } from "./BankRow.tsx";
+import "./connections.css";
 
 const DEMO_HINT = "Not in demo";
 
-const usePlaidConnect = () => {
-  const { refresh } = useData();
-  const [error, run] = useAction();
-  const [busy, setBusy] = useState(false);
-  const inFlight = useRef(false);
+const NOTES = [
+  "Banks sync on their own about every 12 hours.",
+  "New accounts at a linked bank are not added until you add them.",
+  "Keep by statement turns an account into a manual one. Its history stays.",
+  "Removing a bank keeps every row already saved.",
+];
 
-  const connect = async (kind: "banking" | "investments", itemId?: string) => {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setBusy(true);
-    try {
-      await run(async () => {
-        const { linkToken } = await postJson<{ linkToken: string }>(
-          "/api/plaid/link-token",
-          itemId ? { itemId } : { kind },
-        );
-        await openPlaidLink(linkToken, (publicToken, institutionName) =>
-          run(async () => {
-            if (itemId) {
-              await postJson(`/api/plaid/items/${itemId}/repaired`);
-            } else {
-              await postJson("/api/plaid/exchange", {
-                public_token: publicToken,
-                institution_name: institutionName,
-              });
-            }
-            await refresh();
-          }),
-        );
-      });
-    } finally {
-      inFlight.current = false;
-      setBusy(false);
-    }
-  };
+const iconFor = (accounts: Account[]) =>
+  accounts.some((a) => a.type === "investment")
+    ? "trend"
+    : accounts.some((a) => a.type === "credit")
+      ? "card"
+      : "bank";
 
-  return { error, run, connect, busy };
-};
-
-export const PlaidItems = () => {
-  const { plaidItems, snapshot, demo, edit, refresh, syncs, nowMs, today } = useData();
-  const { error, run, connect, busy } = usePlaidConnect();
-  const stale = new Set(staleAccounts(snapshot.accounts, today).map((a) => a.institution));
-  const plaidSync = syncs.plaid;
+export const PlaidItems = ({
+  connect,
+  error,
+  busy,
+}: {
+  connect: (kind: "banking" | "investments", itemId?: string) => void;
+  error: string;
+  busy: boolean;
+}) => {
+  const { plaidItems, snapshot, demo, edit, editSnapshot, refresh, nowMs } = useData();
+  const toast = useToast();
+  const resume = useResume();
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const unavailable = demo || busy;
 
-  const send = (itemId: string) =>
-    run(async () => {
-      if (demo) return;
-      try {
-        await deleteJson(`/api/plaid/items/${itemId}`);
-      } catch (e) {
-        await refresh();
-        throw e;
-      }
-    });
+  const send = async (itemId: string) => {
+    if (demo) return;
+    try {
+      await deleteJson(`/api/plaid/items/${itemId}`);
+    } catch (e) {
+      await refresh();
+      toast.show(errorMessage(e));
+    }
+  };
 
   const removal = useStagedRemoval<PlaidItem>({
     keyOf: (item) => item.itemId,
@@ -86,87 +68,93 @@ export const PlaidItems = () => {
   });
 
   const remove = (item: PlaidItem) => {
-    const others = plaidItems.filter((i) => i.itemId !== item.itemId && !removal.isStaged(i));
-    const index = plaidItems.findIndex((i) => i.itemId === item.itemId);
-    const next = others.find((i) => plaidItems.indexOf(i) > index) ?? others.at(-1);
     removal.stage(item);
     requestAnimationFrame(() =>
-      document
-        .querySelector<HTMLElement>(
-          next ? `[data-remove="${CSS.escape(next.itemId)}"]` : "[data-connect]",
-        )
-        ?.focus(),
+      (
+        document.querySelector<HTMLElement>(
+          `[data-remove]:not([data-remove="${CSS.escape(item.itemId)}"])`,
+        ) ?? document.querySelector<HTMLElement>("[data-connect]")
+      )?.focus({ preventScroll: true }),
     );
   };
 
+  const keepByStatement = async (account: Account) => {
+    try {
+      await editSnapshot(
+        (s) => ({
+          ...s,
+          accounts: s.accounts.map((a) => (a.id === account.id ? { ...a, source: "manual" } : a)),
+        }),
+        () => patchJson(`/api/accounts/${encodeURIComponent(account.id)}`, { source: "manual" }),
+      );
+      toast.show("Kept by statement");
+    } catch (e) {
+      toast.show(errorMessage(e));
+    }
+  };
+
+  const toggle = (id: string) =>
+    setOpen((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
   return (
-    <Card
-      title="Institutions"
-      aside={
-        <>
-          <Button
-            aria-disabled={unavailable}
-            title={demo ? DEMO_HINT : undefined}
-            data-connect
-            onClick={() => !unavailable && connect("banking")}
-          >
-            Bank or card
-          </Button>
-          <Button
-            aria-disabled={unavailable}
-            title={demo ? DEMO_HINT : undefined}
-            onClick={() => !unavailable && connect("investments")}
-          >
-            Investments
-          </Button>
-        </>
-      }
-      flush
-    >
+    <div className="px">
+      <details className="px-details">
+        <summary>
+          Details <ChevronDown aria-hidden="true" strokeWidth={2} />
+        </summary>
+        <ul>
+          {NOTES.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+      </details>
       {plaidItems.every(removal.isStaged) ? <p className="muted pad">No banks</p> : null}
       <div {...removal.listProps}>
         {plaidItems.map((item) => {
-          const fed = fedLabel(
-            snapshot.accounts.filter(
-              (a) => a.source === "plaid" && a.institution === item.institutionName,
-            ),
+          const accounts = snapshot.accounts.filter(
+            (a) =>
+              (a.source === "plaid" || a.source === "manual") &&
+              a.institution === item.institutionName &&
+              !a.closedOn,
           );
-          const state = bankState(item, plaidSync, stale);
-          const broken = item.error || (plaidSync && !plaidSync.ok);
           return (
             <StagedSlot
               key={item.itemId}
               staged={removal.isStaged(item)}
               holdSpace={removal.holdSpace}
             >
-              <ConnRow
-                name={item.institutionName}
-                fed={fed}
-                status={state}
-                age={plaidSync ? syncAge(plaidSync.finishedAt, nowMs) : ""}
-                actions={
-                  <>
-                    {broken ? (
-                      <Button
-                        variant="ghost"
-                        aria-disabled={unavailable}
-                        title={demo ? DEMO_HINT : undefined}
-                        onClick={() => !unavailable && connect("banking", item.itemId)}
-                      >
-                        Reconnect
-                      </Button>
-                    ) : null}
-                    <Button variant="ghost" data-remove={item.itemId} onClick={() => remove(item)}>
-                      Remove
-                    </Button>
-                  </>
+              <BankRow
+                item={item}
+                accountCount={accounts.length}
+                nowMs={nowMs}
+                expanded={open.has(item.itemId)}
+                unavailable={unavailable}
+                title={demo ? DEMO_HINT : undefined}
+                icon={iconFor(accounts)}
+                panel={
+                  <AccountsPanel
+                    accounts={accounts}
+                    onKeep={keepByStatement}
+                    onRemove={() => remove(item)}
+                  />
                 }
+                onToggle={() => toggle(item.itemId)}
+                onReview={() => {
+                  window.location.hash = `/settings/connections/review?item=${encodeURIComponent(item.itemId)}`;
+                }}
+                onSignIn={() => connect("banking", item.itemId)}
+                onResume={() => resume(item)}
+                onRemove={() => remove(item)}
               />
             </StagedSlot>
           );
         })}
       </div>
       <ErrorText message={error} />
-    </Card>
+    </div>
   );
 };

@@ -1,6 +1,6 @@
 import { Settings } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { hasPages, ROOMS, roomOf } from "../lib/hashRoute.ts";
+import { hasPages, parentPage, ROOMS, roomOf } from "../lib/hashRoute.ts";
 import { usePageHref } from "./nav.ts";
 
 export const RoomHeader = ({ route }: { route: string }) => {
@@ -22,7 +22,7 @@ export const RoomHeader = ({ route }: { route: string }) => {
               key={page.path}
               href={room ? pageHref(room, page.path) : `#${page.path}`}
               data-path={page.path}
-              aria-current={route === page.path ? "page" : undefined}
+              aria-current={parentPage(route) === page.path ? "page" : undefined}
             >
               {page.label}
             </a>

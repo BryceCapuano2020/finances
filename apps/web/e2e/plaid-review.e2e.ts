@@ -1,0 +1,172 @@
+import { expect, type Page, test } from "@playwright/test";
+import { demoLinkPreview } from "../src/fixturePlaid.ts";
+import { openDemo } from "./helpers.ts";
+import { openLive, respond } from "./liveApi.ts";
+
+test.use({ timezoneId: "UTC" });
+
+const SIZES = [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 768 },
+  { width: 375, height: 812 },
+];
+
+const REVIEW = "/settings/connections/review?item=item5";
+
+const account = (page: Page, name: string) =>
+  page.locator(".px-acct", { has: page.getByText(name, { exact: true }) });
+
+const confirm = (page: Page) => page.getByRole("button", { name: "Confirm" });
+
+test.describe("link review", () => {
+  test("shows the bank, each account, its figures and the tie out", async ({ page }) => {
+    await openDemo(page, REVIEW);
+    await expect(page.locator("main h1")).toHaveText("Harbor Card");
+    await expect(page.getByText("3 accounts found")).toBeVisible();
+    await expect(page.locator(".px-acct")).toHaveCount(3);
+    const cash = account(page, "Harbor Cash Card");
+    for (const label of [
+      "Sure matches",
+      "Likely matches",
+      "Unmatched ledger",
+      "Unmatched bank",
+      "New history",
+      "Balance",
+    ])
+      await expect(cash.locator(".px-fig").getByText(label, { exact: true })).toBeVisible();
+    await expect(cash.locator(".px-fig", { hasText: "Sure matches" })).toContainText("412");
+    await expect(cash).toContainText("Ties");
+    await expect(account(page, "Harbor Rewards Visa")).toContainText("Off by $23");
+    await expect(page.locator("main")).not.toContainText(/cost/i);
+  });
+
+  test("Confirm waits until every account has a match", async ({ page }) => {
+    await openDemo(page, REVIEW);
+    await expect(confirm(page)).toBeDisabled();
+    await expect(page.getByText("1 needs a match")).toBeVisible();
+    const cash = account(page, "Harbor Cash Card");
+    await expect(cash.getByRole("radio", { name: "Harbor Cash Card" })).toBeChecked();
+    const rewards = account(page, "Harbor Rewards Visa");
+    await expect(rewards.getByText("Pick one")).toBeVisible();
+    await rewards.getByRole("radio", { name: "Harbor Travel Card" }).click();
+    await expect(confirm(page)).toBeEnabled();
+    await expect(page.getByText("Ready", { exact: true })).toBeVisible();
+    await expect(page.getByText("New", { exact: true })).toBeVisible();
+  });
+
+  test("Rows opens the likely and unmatched tables and accepts likely per row", async ({
+    page,
+  }) => {
+    await openDemo(page, REVIEW);
+    const cash = account(page, "Harbor Cash Card");
+    await cash.getByText("Rows").click();
+    await expect(cash.getByRole("heading", { name: "Likely matches" })).toBeVisible();
+    await expect(cash.getByRole("heading", { name: "Only in the ledger" })).toBeVisible();
+    await expect(cash.getByRole("heading", { name: "Only at the bank" })).toBeVisible();
+    await expect(cash.getByRole("row", { name: /Lantern Cafe/ }).first()).toContainText("$21");
+    const accept = cash.getByRole("checkbox", { name: /Lantern Cafe/ });
+    await expect(accept).toBeChecked();
+    await accept.uncheck();
+    await expect(accept).not.toBeChecked();
+  });
+
+  test("Discard leaves with nothing saved", async ({ page }) => {
+    await openDemo(page, REVIEW);
+    await page.getByRole("button", { name: "Discard" }).click();
+    await expect(page.getByRole("heading", { name: "Link discarded" })).toBeVisible();
+    await page.getByRole("link", { name: "Back to Connections" }).click();
+    await expect(page).toHaveURL(/#\/settings\/connections$/);
+    await expect(page.locator(".brow", { hasText: "Harbor Card" })).toHaveCount(0);
+  });
+
+  test("Confirm in demo links the bank and returns to Connections as Synced", async ({ page }) => {
+    await openDemo(page, REVIEW);
+    await account(page, "Harbor Rewards Visa").getByRole("radio", { name: "New account" }).click();
+    await confirm(page).click();
+    await expect(page.getByRole("heading", { name: "Harbor Card linked" })).toBeVisible();
+    await page.getByRole("link", { name: "Back to Connections" }).click();
+    await expect(page.locator(".brow", { hasText: "Harbor Card" })).toContainText("Synced");
+  });
+});
+
+test.describe("live", () => {
+  test("loads the preview and posts the picks and accepted likely rows", async ({ page }) => {
+    const posted: unknown[] = [];
+    await openLive(page, REVIEW, {
+      "GET /api/plaid/items/item5/preview": (r) => r.fulfill({ json: demoLinkPreview("item5") }),
+      "POST /api/plaid/items/item5/confirm": (r) => {
+        posted.push(r.request().postDataJSON());
+        return r.fulfill({ json: { ok: true } });
+      },
+    });
+    await expect(page.locator(".px-acct")).toHaveCount(3);
+    await account(page, "Harbor Cash Card").getByText("Rows").click();
+    await account(page, "Harbor Cash Card")
+      .getByRole("checkbox", { name: /Harbor Gas/ })
+      .uncheck();
+    await account(page, "Harbor Rewards Visa")
+      .getByRole("radio", { name: "Harbor Rewards Card" })
+      .click();
+    await confirm(page).click();
+    await expect(page.getByRole("heading", { name: "Harbor Card linked" })).toBeVisible();
+    expect(posted).toEqual([
+      {
+        matches: {
+          "plaid-cash": "demo-cash",
+          "plaid-rewards": "demo-rewards",
+          "plaid-savings": null,
+        },
+        likelyAccepted: ["pl1"],
+      },
+    ]);
+  });
+
+  test("a refused confirm shows the reason and keeps the review", async ({ page }) => {
+    await openLive(page, REVIEW, {
+      "GET /api/plaid/items/item5/preview": (r) => r.fulfill({ json: demoLinkPreview("item5") }),
+      "POST /api/plaid/items/item5/confirm": respond(409, { error: "A sync is running" }),
+    });
+    await account(page, "Harbor Rewards Visa").getByRole("radio", { name: "New account" }).click();
+    await confirm(page).click();
+    await expect(page.getByText("A sync is running")).toBeVisible();
+    await expect(page.locator(".px-acct")).toHaveCount(3);
+  });
+
+  test("Discard posts to the discard route", async ({ page }) => {
+    let discarded = false;
+    await openLive(page, REVIEW, {
+      "GET /api/plaid/items/item5/preview": (r) => r.fulfill({ json: demoLinkPreview("item5") }),
+      "POST /api/plaid/items/item5/discard": (r) => {
+        discarded = true;
+        return r.fulfill({ json: { ok: true } });
+      },
+    });
+    await page.getByRole("button", { name: "Discard" }).click();
+    await expect(page.getByRole("heading", { name: "Link discarded" })).toBeVisible();
+    expect(discarded).toBe(true);
+  });
+
+  test("a preview that cannot load offers Retry", async ({ page }) => {
+    await openLive(page, REVIEW, {
+      "GET /api/plaid/items/item5/preview": respond(500, { error: "down" }),
+    });
+    await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  });
+});
+
+for (const size of SIZES) {
+  test.describe(`layout at ${size.width}`, () => {
+    test.use({ viewport: size });
+
+    test("accounts, figures and the action bar fit", async ({ page }) => {
+      await openDemo(page, REVIEW);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+      await page.getByRole("button", { name: "Discard" }).scrollIntoViewIfNeeded();
+      const box = await confirm(page).boundingBox();
+      expect(box && box.x + box.width <= size.width).toBe(true);
+    });
+  });
+}

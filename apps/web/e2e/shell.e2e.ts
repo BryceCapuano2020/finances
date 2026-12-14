@@ -154,8 +154,8 @@ test.describe("phone shell", () => {
 
 test("connections offers one action per product", async ({ page }) => {
   await openDemo(page, "/settings/connections");
-  await expect(page.getByRole("button", { name: "Bank or card" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Investments" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add bank" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add investments" })).toBeVisible();
 });
 
 test("palette results are clickable above the scrim", async ({ page }) => {

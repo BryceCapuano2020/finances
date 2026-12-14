@@ -1,0 +1,149 @@
+import type { LucideIcon } from "lucide-react";
+import {
+  ChevronDown,
+  CircleCheck,
+  CirclePlus,
+  Clock,
+  CloudOff,
+  CreditCard,
+  Inbox,
+  KeyRound,
+  Landmark,
+  LoaderCircle,
+  Pause,
+  Play,
+  RefreshCw,
+  Trash2,
+  TrendingUp,
+  Unplug,
+} from "lucide-react";
+import type { Ref } from "react";
+import { Button } from "../../components/Button.tsx";
+import { Chip } from "../../components/Chip.tsx";
+import { type ItemKind, itemView, type PlaidItem } from "../../lib/plaid.ts";
+
+const STATE_ICONS: Record<ItemKind, LucideIcon> = {
+  synced: CircleCheck,
+  gathering: LoaderCircle,
+  ready: Inbox,
+  signin: KeyRound,
+  expires: Clock,
+  down: CloudOff,
+  paused: Pause,
+  revoked: Unplug,
+};
+
+export const BankRow = ({
+  item,
+  accountCount,
+  nowMs,
+  expanded,
+  unavailable,
+  title,
+  icon,
+  panel,
+  onToggle,
+  onReview,
+  onSignIn,
+  onResume,
+  onRemove,
+  ref,
+}: {
+  item: PlaidItem;
+  accountCount: number;
+  nowMs: number;
+  expanded: boolean;
+  unavailable: boolean;
+  title: string | undefined;
+  icon: "bank" | "card" | "trend";
+  panel: React.ReactNode;
+  onToggle: () => void;
+  onReview: () => void;
+  onSignIn: () => void;
+  onResume: () => void;
+  onRemove: () => void;
+  ref?: Ref<HTMLDivElement>;
+}) => {
+  const view = itemView(item, nowMs);
+  const StateIcon = STATE_ICONS[view.kind];
+  const Icon = icon === "card" ? CreditCard : icon === "trend" ? TrendingUp : Landmark;
+  const disabled = { "aria-disabled": unavailable, title } as const;
+  return (
+    <div className={`brow${view.kind === "revoked" ? " revoked" : ""}`} ref={ref}>
+      <div className="brow-who">
+        <span className="px-ico">
+          <Icon aria-hidden="true" strokeWidth={2} />
+        </span>
+        <div>
+          <b>{item.institutionName}</b>
+          <div className="brow-chips">
+            <Chip tone={view.tone}>
+              <StateIcon aria-hidden="true" strokeWidth={2} />
+              {view.label}
+            </Chip>
+            {item.newAccounts ? (
+              <Chip tone="accent">
+                <CirclePlus aria-hidden="true" strokeWidth={2} />
+                New accounts
+              </Chip>
+            ) : null}
+          </div>
+        </div>
+      </div>
+      <div className="brow-cell">
+        <div className="px-label">{view.metaLabel}</div>
+        <div className="v">{view.meta}</div>
+        {view.percent === null ? null : (
+          <div className="px-prog">
+            <i style={{ width: `${view.percent}%` }} />
+          </div>
+        )}
+      </div>
+      <div className="brow-cell count">
+        <div className="px-label">Accounts</div>
+        <div className="v">{item.status === "preview" ? "Pending" : accountCount}</div>
+      </div>
+      <div className="brow-acts">
+        {view.kind === "ready" ? (
+          <Button variant="primary" onClick={onReview}>
+            <Inbox aria-hidden="true" strokeWidth={2} />
+            Review
+          </Button>
+        ) : null}
+        {view.kind === "signin" ? (
+          <Button variant="primary" {...disabled} onClick={() => !unavailable && onSignIn()}>
+            <KeyRound aria-hidden="true" strokeWidth={2} />
+            Sign in
+          </Button>
+        ) : null}
+        {view.kind === "expires" ? (
+          <Button {...disabled} onClick={() => !unavailable && onSignIn()}>
+            <RefreshCw aria-hidden="true" strokeWidth={2} />
+            Reconnect
+          </Button>
+        ) : null}
+        {view.kind === "paused" ? (
+          <Button variant="primary" onClick={onResume}>
+            <Play aria-hidden="true" strokeWidth={2} />
+            Resume
+          </Button>
+        ) : null}
+        {view.kind === "revoked" ? (
+          <Button className="danger" data-remove={item.itemId} onClick={onRemove}>
+            <Trash2 aria-hidden="true" strokeWidth={2} />
+            Remove
+          </Button>
+        ) : null}
+        <button type="button" className="px-link" aria-expanded={expanded} onClick={onToggle}>
+          Accounts
+          <ChevronDown
+            aria-hidden="true"
+            strokeWidth={2}
+            style={{ transform: expanded ? "rotate(180deg)" : "none" }}
+          />
+        </button>
+      </div>
+      {expanded ? <div className="brow-panel">{panel}</div> : null}
+    </div>
+  );
+};

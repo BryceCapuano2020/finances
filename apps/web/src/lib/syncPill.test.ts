@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { PlaidItem } from "./plaid.ts";
 import { pillView, syncAge, syncPill } from "./syncPill.ts";
 
 const now = Date.parse("2030-12-10T12:00:00Z");
@@ -35,11 +36,17 @@ describe("pillView", () => {
     ok: true,
     counts: {},
   });
-  const item = (error: string | null) => ({
+  const item = (error: string | null): PlaidItem => ({
     itemId: "i",
     institutionName: "Bank",
     error,
     createdAt: "2030-01-01T00:00:00Z",
+    status: "live",
+    consentExpiresAt: null,
+    lastSyncedAt: null,
+    syncRequested: false,
+    historyReady: true,
+    newAccounts: false,
   });
 
   it("reads healthy syncs as an age", () => {

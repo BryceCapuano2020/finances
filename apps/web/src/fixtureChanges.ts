@@ -62,6 +62,23 @@ const tripFund = {
   current_cents: 90_000,
 };
 
+const runBatch = (
+  id: string,
+  at: string,
+  itemId: string,
+  added: number,
+  updated: number,
+  removed: number,
+): ChangeBatch => ({
+  id: `${id}-b`,
+  at,
+  actor: { kind: "sync", source: "plaid" },
+  connectionId: itemId,
+  sessionId: id,
+  rows: [],
+  counts: { added, updated, removed },
+});
+
 export const demoChanges = (): ChangeBatch[] => [
   {
     id: "c1",
@@ -83,6 +100,7 @@ export const demoChanges = (): ChangeBatch[] => [
     agentRow("a3", "Noodle House", "shopping", "restaurants", -2_300),
     agentRow("moved1", "Harbor Grill", "shopping", "restaurants", -5_100),
   ]),
+  runBatch("run-a3", "2030-12-10T06:05:00Z", "item1", 14, 2, 1),
   {
     id: "c3",
     at: "2030-12-10T06:02:00Z",
@@ -90,6 +108,8 @@ export const demoChanges = (): ChangeBatch[] => [
     rows: [],
     counts: { added: 14, updated: 2, removed: 0 },
   },
+  runBatch("run-b1", "2030-12-10T06:01:00Z", "item3", 3, 0, 0),
+  runBatch("run-a2", "2030-12-10T00:02:00Z", "item1", 5, 1, 0),
   {
     id: "c4",
     at: "2030-12-09T22:15:00Z",
@@ -145,6 +165,7 @@ export const demoChanges = (): ChangeBatch[] => [
       },
     ],
   },
+  runBatch("run-m1", "2030-12-09T06:02:00Z", "item7", 9, 1, 2),
 ];
 
 export const changedSince = (row: ChangeRow): boolean => row.entityId.startsWith("moved");

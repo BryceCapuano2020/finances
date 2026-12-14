@@ -158,18 +158,22 @@ export const rowView = (row: ChangeRow, nameOf: NameOf, index: number): RowView 
 export const markUndone = (batches: ChangeBatch[], id: string, undoneBy: string): ChangeBatch[] =>
   batches.map((b) => (b.id === id ? { ...b, undoneBy } : b));
 
+export const isRunBatch = (batch: ChangeBatch): boolean =>
+  batch.actor.kind === "sync" && batch.sessionId !== undefined && batch.undoes === undefined;
+
 export type DayEntry =
   | { kind: "batch"; batch: ChangeBatch }
+  | { kind: "run"; sessionId: string; batches: ChangeBatch[] }
   | { kind: "session"; sessionId: string; batches: ChangeBatch[] };
 
 export const dayEntries = (batches: ChangeBatch[]): DayEntry[] => {
   const entries: DayEntry[] = [];
   for (const batch of batches) {
     const last = entries.at(-1);
-    if (batch.sessionId && last?.kind === "session" && last.sessionId === batch.sessionId)
+    const kind = isRunBatch(batch) ? "run" : "session";
+    if (batch.sessionId && last?.kind === kind && last.sessionId === batch.sessionId)
       last.batches.push(batch);
-    else if (batch.sessionId)
-      entries.push({ kind: "session", sessionId: batch.sessionId, batches: [batch] });
+    else if (batch.sessionId) entries.push({ kind, sessionId: batch.sessionId, batches: [batch] });
     else entries.push({ kind: "batch", batch });
   }
   return entries;
