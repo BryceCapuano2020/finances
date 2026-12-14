@@ -1,3 +1,7 @@
+import type { ChangeActor } from "@finances/core";
+import { byIds, type ChangeLog } from "./changes/index.ts";
+import { type RecategorizedRow, recategorizeStatements } from "./ledger-sync-state.ts";
+
 export interface TransactionState {
   id: string;
   categoryId: string | null;
@@ -8,12 +12,28 @@ export interface TransactionState {
 
 export interface RuleRestoreWrites {
   restoreStates(rows: TransactionState[]): Promise<void>;
+  applyRuleChanges(rows: RecategorizedRow[], actor: ChangeActor): Promise<void>;
 }
 
-export const ruleRestoreWrites = (db: D1Database): RuleRestoreWrites => ({
+const transactionCaptures = (rows: { id: string }[]) => {
+  const ids = rows.map((r) => r.id);
+  return [
+    byIds("transactions", ids),
+    byIds("transaction_tags", ids),
+    byIds("transaction_overrides", ids),
+  ];
+};
+
+export const ruleRestoreWrites = (db: D1Database, log: ChangeLog): RuleRestoreWrites => ({
+  async applyRuleChanges(rows, actor) {
+    if (!rows.length) return;
+    await log.write(transactionCaptures(rows), recategorizeStatements(db, rows), { actor });
+  },
+
   async restoreStates(rows) {
     if (!rows.length) return;
-    await db.batch(
+    await log.write(
+      transactionCaptures(rows),
       rows.flatMap((t) => [
         db
           .prepare("UPDATE transactions SET category_id = ?, merchant = ? WHERE id = ?")

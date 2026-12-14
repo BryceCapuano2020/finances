@@ -1,4 +1,12 @@
-import { addDays, applyRule, categorize, type Transaction, todayIso } from "@finances/core";
+import {
+  addDays,
+  applyRule,
+  type ChangeActor,
+  categorize,
+  type Rule,
+  type Transaction,
+  todayIso,
+} from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
 import type { TransactionState } from "../db/ledger-rule-restore.ts";
@@ -12,6 +20,14 @@ const stateOf = (t: Transaction): TransactionState => ({
   merchant: t.merchant,
   ...(t.tagIds ? { tagIds: t.tagIds } : {}),
   ...(t.countAsSpending === undefined ? {} : { countAsSpending: t.countAsSpending }),
+});
+
+const ruleActor = (rule: Rule | undefined): ChangeActor => ({
+  kind: "rule",
+  ruleId: rule?.id ?? "all",
+  name: rule
+    ? (rule.criteria.merchant?.value ?? rule.criteria.statementContains ?? "Rule")
+    : "All rules",
 });
 
 const isState = (v: unknown): v is TransactionState => {
@@ -48,7 +64,7 @@ export const ledgerRulesApplyRoutes = (store: () => OverridableLedger) => {
     if (typeof body?.ruleId === "string" && !saved) return notFound("rule");
     const changed = saved ? applyRule(snapshot, saved) : categorize(snapshot);
     const ids = new Set(changed.map((t) => t.id));
-    await ledger.recategorize(changed);
+    await ledger.applyRuleChanges(changed, ruleActor(saved));
     return c.json({
       before: snapshot.transactions.filter((t) => ids.has(t.id)).map(stateOf),
       after: changed.map(stateOf),

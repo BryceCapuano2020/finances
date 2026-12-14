@@ -1,0 +1,197 @@
+import type { ChangeEntity } from "@finances/core";
+
+type Sql = (keys: string[]) => string;
+
+export interface Tracked {
+  table: string;
+  entity: ChangeEntity;
+  keys: string[];
+  columns: string[];
+  prefix?: string;
+  partial?: boolean;
+  tagSet?: boolean;
+  fill?: Record<string, string>;
+  label?: Sql;
+  date?: Sql;
+}
+
+const transactionLabel: Sql = ([id]) => `(SELECT merchant FROM transactions WHERE id = ${id})`;
+const transactionDate: Sql = ([id]) => `(SELECT date FROM transactions WHERE id = ${id})`;
+const nameOf =
+  (table: string, column = "name"): Sql =>
+  ([id]) =>
+    `(SELECT ${column} FROM ${table} WHERE id = ${id})`;
+
+export const TRACKED: Tracked[] = [
+  {
+    table: "accounts",
+    entity: "account",
+    keys: ["id"],
+    columns: ["id", "user_name", "hidden"],
+    label: nameOf("accounts", "COALESCE(user_name, name)"),
+  },
+  {
+    table: "categories",
+    entity: "category",
+    keys: ["id"],
+    columns: [
+      "id",
+      "name",
+      "grp",
+      "kind",
+      "variability",
+      "rollover",
+      "emoji",
+      "disabled",
+      "kind_from_user",
+    ],
+    label: nameOf("categories"),
+  },
+  {
+    table: "tags",
+    entity: "setting",
+    prefix: "tag:",
+    keys: ["id"],
+    columns: ["id", "name"],
+    label: nameOf("tags"),
+  },
+  {
+    table: "goals",
+    entity: "goal",
+    keys: ["id"],
+    columns: [
+      "id",
+      "source",
+      "name",
+      "target_cents",
+      "current_cents",
+      "monthly_planned_cents",
+      "account_ids_json",
+      "target_month",
+    ],
+    label: nameOf("goals"),
+  },
+  {
+    table: "rules",
+    entity: "rule",
+    keys: ["id"],
+    columns: ["id", "source", "criteria_json", "actions_json", "position"],
+    label: ([id]) =>
+      `(SELECT COALESCE(json_extract(criteria_json, '$.merchant.value'), json_extract(criteria_json, '$.statementContains')) FROM rules WHERE id = ${id})`,
+  },
+  {
+    table: "transactions",
+    entity: "transaction",
+    keys: ["id"],
+    columns: ["id", "category_id", "merchant"],
+    label: transactionLabel,
+    date: transactionDate,
+  },
+  {
+    table: "transaction_overrides",
+    entity: "transaction",
+    keys: ["transaction_id"],
+    columns: [
+      "transaction_id",
+      "category_id",
+      "category_override",
+      "notes",
+      "reviewed",
+      "count_as_spending",
+    ],
+    partial: true,
+    fill: { updated_at: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')" },
+    label: transactionLabel,
+    date: transactionDate,
+  },
+  {
+    table: "transaction_tags",
+    entity: "transaction",
+    keys: ["transaction_id"],
+    columns: ["tag_ids"],
+    tagSet: true,
+    label: transactionLabel,
+    date: transactionDate,
+  },
+  {
+    table: "budget_lines",
+    entity: "budget_line",
+    keys: ["month", "category_id"],
+    columns: ["month", "category_id", "planned_cents", "rollover_cents", "source"],
+    label: ([, category]) => `(SELECT name FROM categories WHERE id = ${category})`,
+    date: ([month]) => month as string,
+  },
+  {
+    table: "category_merges",
+    entity: "category",
+    keys: ["from_id"],
+    columns: ["from_id", "into_id"],
+    partial: true,
+  },
+  {
+    table: "transfer_pairs",
+    entity: "transaction",
+    prefix: "transfer_pair:",
+    keys: ["id"],
+    columns: ["id", "out_id", "in_id", "confirmed", "dismissed"],
+  },
+  {
+    table: "payback_links",
+    entity: "transaction",
+    prefix: "payback_link:",
+    keys: ["id"],
+    columns: ["id", "charge_id", "payback_id", "confirmed", "dismissed"],
+  },
+  {
+    table: "saved_filters",
+    entity: "setting",
+    prefix: "saved_filter:",
+    keys: ["id"],
+    columns: ["id", "name", "query_json"],
+    label: nameOf("saved_filters"),
+  },
+  {
+    table: "budget_settings",
+    entity: "setting",
+    prefix: "budget_settings:",
+    keys: ["id"],
+    columns: [
+      "id",
+      "savings_target_cents",
+      "capped_category_ids_json",
+      "off_category_ids_json",
+      "sinking_funds_json",
+      "buffer_target_cents",
+    ],
+  },
+  {
+    table: "view_settings",
+    entity: "setting",
+    prefix: "view_settings:",
+    keys: ["id"],
+    columns: ["id", "spending_chart", "compare_to"],
+  },
+  {
+    table: "recurring_decisions",
+    entity: "setting",
+    prefix: "recurring:",
+    keys: ["stream_key"],
+    columns: ["stream_key", "decision", "decided_at"],
+  },
+  {
+    table: "insights",
+    entity: "setting",
+    prefix: "insight:",
+    keys: ["key"],
+    columns: ["key", "dismissed_at"],
+    label: ([key]) => `(SELECT title FROM insights WHERE key = ${key})`,
+  },
+];
+
+export const tracked = (table: string): Tracked => {
+  const def = TRACKED.find((t) => t.table === table);
+  if (!def) throw new Error(`untracked table ${table}`);
+  return def;
+};
+
+export const rank = (table: string) => TRACKED.findIndex((t) => t.table === table);

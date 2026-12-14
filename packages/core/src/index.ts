@@ -1,6 +1,7 @@
 export * from "./accounts/index.ts";
 export * from "./budget/index.ts";
 export * from "./categorize/index.ts";
+export * from "./changes/index.ts";
 export * from "./dates.ts";
 export * from "./demo/index.ts";
 export * from "./domain.ts";

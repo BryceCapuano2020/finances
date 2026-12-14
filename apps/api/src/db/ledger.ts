@@ -1,4 +1,6 @@
-import type { Account } from "@finances/core";
+import type { Account, ChangeActor } from "@finances/core";
+import { changeLog } from "./changes/capture.ts";
+import { type LedgerChanges, ledgerChanges } from "./changes/index.ts";
 import { type LedgerCategoryMerge, ledgerCategoryMerge } from "./ledger-category-merge.ts";
 import { type LedgerEdits, ledgerEdits } from "./ledger-edit.ts";
 import { type LedgerDailyEdits, ledgerDailyEdits } from "./ledger-edit-daily.ts";
@@ -14,7 +16,8 @@ export interface OverridableLedger
     LedgerEdits,
     LedgerDailyEdits,
     LedgerCategoryMerge,
-    RuleRestoreWrites {
+    RuleRestoreWrites,
+    LedgerChanges {
   accounts(): Promise<Account[]>;
 }
 
@@ -22,11 +25,16 @@ export const d1Ledger = (
   db: D1Database,
   now: () => string = () => new Date().toISOString(),
   newId: () => string = () => crypto.randomUUID(),
-): OverridableLedger => ({
-  ...ledgerReads(db),
-  ...ledgerWrites(db, now),
-  ...ledgerEdits(db, newId),
-  ...ledgerDailyEdits(db, newId, now),
-  ...ledgerCategoryMerge(db),
-  ...ruleRestoreWrites(db),
-});
+  actor: ChangeActor = { kind: "user" },
+): OverridableLedger => {
+  const log = changeLog(db, actor, now);
+  return {
+    ...ledgerReads(db),
+    ...ledgerWrites(db, now, log),
+    ...ledgerEdits(db, newId, log),
+    ...ledgerDailyEdits(db, newId, now, log),
+    ...ledgerCategoryMerge(db, log),
+    ...ruleRestoreWrites(db, log),
+    ...ledgerChanges(db, log),
+  };
+};

@@ -1,4 +1,5 @@
 import type { LedgerStore, LedgerWriter, TransferPair } from "@finances/core";
+import { byKey, type ChangeLog, pruneChanges } from "./changes/index.ts";
 import { flag } from "./ledger-rows.ts";
 import { type SyncStateWrites, syncStateWrites } from "./ledger-sync-state.ts";
 
@@ -27,7 +28,28 @@ const LINK_COLUMNS = [
   ["payback_links", "payback_id"],
 ] as const;
 
-export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites => {
+const UPSERT_COLUMNS = [
+  "account_id",
+  "date",
+  "amount_cents",
+  "merchant",
+  "raw_description",
+  "category_id",
+  "provider_category",
+  "category_confidence",
+  "logo_url",
+  "counterparty",
+  "notes",
+  "pending",
+  "reviewed",
+];
+
+const changedOnUpsert = UPSERT_COLUMNS.map((c) => `transactions.${c} IS NOT excluded.${c}`).join(
+  " OR ",
+);
+
+export const ledgerWrites = (db: D1Database, now: () => string, log: ChangeLog): LedgerWrites => {
+  const counts = { added: 0, updated: 0, removed: 0 };
   const replace = (
     table: string,
     scope: string,
@@ -99,7 +121,13 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
 
     async upsertTransactions(rows) {
       if (!rows.length) return;
-      await db.batch([
+      const existing = await db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM transactions WHERE id IN (SELECT value FROM json_each(?))",
+        )
+        .bind(JSON.stringify(rows.map((t) => t.id)))
+        .first<number>("n");
+      const results = await db.batch([
         ...rows.map((t) =>
           db
             .prepare(
@@ -111,7 +139,8 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
                  provider_category = excluded.provider_category,
                  category_confidence = excluded.category_confidence, logo_url = excluded.logo_url,
                  counterparty = excluded.counterparty,
-                 notes = excluded.notes, pending = excluded.pending, reviewed = excluded.reviewed`,
+                 notes = excluded.notes, pending = excluded.pending, reviewed = excluded.reviewed
+               WHERE ${changedOnUpsert}`,
             )
             .bind(
               t.id,
@@ -141,6 +170,10 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
           ),
         ),
       ]);
+      const written = results.slice(0, rows.length).reduce((n, r) => n + r.meta.changes, 0);
+      const added = rows.length - (existing ?? 0);
+      counts.added += added;
+      counts.updated += written - added;
     },
 
     async recordBalances(balances) {
@@ -195,12 +228,15 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
 
     async removeTransactions(ids) {
       if (!ids.length) return;
-      await db.batch(
+      const results = await db.batch(
         ids.flatMap((id) => [
           db.prepare("DELETE FROM transaction_overrides WHERE transaction_id = ?").bind(id),
           db.prepare("DELETE FROM transactions WHERE id = ?").bind(id),
         ]),
       );
+      counts.removed += results
+        .filter((_, i) => i % 2 === 1)
+        .reduce((n, r) => n + r.meta.changes, 0);
     },
 
     async replaceBudget(month, lines) {
@@ -309,20 +345,26 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
     },
 
     async recordSync(r) {
-      await db
-        .prepare(
-          `INSERT INTO sync_runs (source, started_at, finished_at, ok, counts_json, error)
+      const synced = { ...counts };
+      Object.assign(counts, { added: 0, updated: 0, removed: 0 });
+      const changed = synced.added + synced.updated + synced.removed > 0;
+      await db.batch([
+        ...pruneChanges(db, now()),
+        ...(changed ? [log.syncBatch(r.source, synced)] : []),
+        db
+          .prepare(
+            `INSERT INTO sync_runs (source, started_at, finished_at, ok, counts_json, error)
            VALUES (?, ?, ?, ?, ?, ?)`,
-        )
-        .bind(
-          r.source,
-          r.startedAt,
-          r.finishedAt,
-          flag(r.ok),
-          JSON.stringify(r.counts),
-          r.error ?? null,
-        )
-        .run();
+          )
+          .bind(
+            r.source,
+            r.startedAt,
+            r.finishedAt,
+            flag(r.ok),
+            JSON.stringify(r.counts),
+            r.error ?? null,
+          ),
+      ]);
     },
 
     async saveInsights(insights) {
@@ -356,11 +398,15 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
     },
 
     async dismissInsight(key) {
-      const r = await db
-        .prepare("UPDATE insights SET dismissed_at = ? WHERE key = ? AND dismissed_at IS NULL")
-        .bind(now(), key)
-        .run();
-      return r.meta.changes > 0;
+      const [r] = await log.write(
+        [byKey("insights", key)],
+        [
+          db
+            .prepare("UPDATE insights SET dismissed_at = ? WHERE key = ? AND dismissed_at IS NULL")
+            .bind(now(), key),
+        ],
+      );
+      return (r?.meta.changes ?? 0) > 0;
     },
 
     async replaceAutoTransferPairs(pairs) {
@@ -379,7 +425,7 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
     },
 
     async setOverride(transactionId, o) {
-      const r = await db
+      const statement = db
         .prepare(
           `INSERT INTO transaction_overrides (transaction_id, category_id, category_override, notes, reviewed, count_as_spending, updated_at)
            SELECT id, ?, ?, ?, ?, ?, ? FROM transactions WHERE id = ?
@@ -399,9 +445,9 @@ export const ledgerWrites = (db: D1Database, now: () => string): LedgerWrites =>
           o.countAsSpending === undefined ? null : flag(o.countAsSpending),
           now(),
           transactionId,
-        )
-        .run();
-      return r.meta.changes > 0;
+        );
+      const [r] = await log.write([byKey("transaction_overrides", transactionId)], [statement]);
+      return (r?.meta.changes ?? 0) > 0;
     },
   };
 };
