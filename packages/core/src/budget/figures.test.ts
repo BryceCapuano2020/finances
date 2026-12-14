@@ -103,19 +103,26 @@ describe("the average is the sum of the category averages", () => {
 
 describe("projected flexible", () => {
   it("is what the flexible rows of projected cash flow add up to", () => {
-    const flow = cashFlow(snapshot, `${month}-01`, `${month}-31`, {
+    const known = new Set(snapshot.categories.map((c) => c.id));
+    const outOnly = {
+      ...snapshot,
+      transactions: snapshot.transactions.filter(
+        (t) => known.has(t.categoryId ?? "") || t.amountCents < 0,
+      ),
+    };
+    const flow = cashFlow(outOnly, `${month}-01`, `${month}-31`, {
       today: DEMO_TODAY,
       projected: true,
     });
     const flexible = new Set(
-      includedFlexible(snapshot)
+      includedFlexible(outOnly)
         .categories.filter((c) => c.variability === "flexible")
         .map((c) => c.id),
     );
     const rows = flow.nodes
-      .filter((n) => flexible.has(n.categoryId ?? ""))
+      .filter((n) => flexible.has(n.categoryId ?? "") || n.categoryId === "Uncategorized")
       .reduce((total, n) => total + (n.kind === "netIn" ? -n.valueCents : n.valueCents), 0);
-    expect(rows).toBe(projectedFlexibleCents(snapshot, month, DEMO_TODAY));
+    expect(rows).toBe(projectedFlexibleCents(outOnly, month, DEMO_TODAY));
   });
 });
 

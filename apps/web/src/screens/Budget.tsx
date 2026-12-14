@@ -37,7 +37,9 @@ import {
   type PlanComparison,
   type PlanRow,
   planRows,
+  planSpending,
   planTotals,
+  uncategorizedRow,
 } from "../lib/planView.ts";
 import { FixedChecklist } from "./budget/FixedChecklist.tsx";
 import { PlanGroup } from "./budget/PlanGroup.tsx";
@@ -91,7 +93,7 @@ export const Budget = () => {
     () => new Map(categoryAverages(snapshot, month, today).map((a) => [a.categoryId, a])),
     [snapshot, month, today],
   );
-  const spending = countedSpending(snapshot, month, true);
+  const spending = planSpending(snapshot.categories, countedSpending(snapshot, month, true));
   const withHistory = useMemo(
     () => new Set([...averages].filter(([, a]) => a.avgMonthCents > 0).map(([id]) => id)),
     [averages],
@@ -116,7 +118,11 @@ export const Budget = () => {
   const groups = sections
     .filter((s) => s.key !== "fixed")
     .map((s) => ({ section: s, rows: planRows(s, averages) }));
-  const flexibleRows = groups.find((g) => g.section.key === "flexible")?.rows ?? [];
+  const lostRow = uncategorizedRow(snapshot.categories, averages, spending);
+  const flexibleRows = [
+    ...(groups.find((g) => g.section.key === "flexible")?.rows ?? []),
+    ...(lostRow ? [lostRow] : []),
+  ];
   const flexAverage = flexibleAverage(snapshot, month, today, historyFrom);
   const bills = billRows(snapshot, month, today, shownOff, spending, showUnused || fresh);
   const billed = new Set(bills.map((b) => b.id));
@@ -137,7 +143,7 @@ export const Budget = () => {
         title={found.section.label}
         rows={
           found.section.key === "flexible"
-            ? [...found.rows, ...hiddenRows]
+            ? [...found.rows, ...(lostRow ? [lostRow] : []), ...hiddenRows]
             : found.rows.filter((r) => !billed.has(r.id) && !idleScheduled(r))
         }
         off={settings.offCategoryIds}

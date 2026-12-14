@@ -1,5 +1,5 @@
 import { monthEnd, monthOf } from "../dates.ts";
-import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
+import type { IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { type CompareTo, comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
 import { projectedCurve } from "./compare-pace.ts";
@@ -10,7 +10,9 @@ import {
   countedSpending,
   expenseTransactions,
   inMonth,
+  isUncategorized,
   spentCents,
+  UNCATEGORIZED,
 } from "./spend.ts";
 import { median } from "./stats.ts";
 
@@ -38,18 +40,29 @@ export const categoryAverages = (
   const day = throughDay(month, today);
   const expenses = expenseTransactions(snapshot);
   const months = completeMonthsBefore(snapshot, month, NORMAL_MONTHS);
-  return categoryNormals(snapshot, month).map((n) => {
-    const own = expenses.filter((t) => t.categoryId === n.categoryId);
+  const average = (categoryId: string, own: Transaction[], normalCents: number) => {
     const toDate =
       day === null
         ? 0
         : month < monthOf(today)
-          ? n.normalCents
+          ? normalCents
           : median(
               months.map((m) => spentCents(inMonth(own, m).filter((t) => dayOf(t.date) <= day))),
             );
-    return { categoryId: n.categoryId, avgMonthCents: n.normalCents, avgToDateCents: toDate };
-  });
+    return { categoryId, avgMonthCents: normalCents, avgToDateCents: toDate };
+  };
+  const lost = expenses.filter((t) => isUncategorized(snapshot, t));
+  const lostNormal = median(months.map((m) => spentCents(inMonth(lost, m))));
+  return [
+    ...categoryNormals(snapshot, month).map((n) =>
+      average(
+        n.categoryId,
+        expenses.filter((t) => t.categoryId === n.categoryId),
+        n.normalCents,
+      ),
+    ),
+    average(UNCATEGORIZED, lost, lostNormal),
+  ];
 };
 
 export const flexibleSpentCents = (snapshot: Snapshot, month: IsoMonth): number =>

@@ -1,6 +1,6 @@
 import { monthOf } from "../dates.ts";
 import type { Cents, IsoDate, IsoMonth, Snapshot } from "../domain.ts";
-import { countedIn, expenseTransactions } from "./spend.ts";
+import { countedIn, expenseTransactions, UNCATEGORIZED } from "./spend.ts";
 
 export interface ReferenceLabel {
   kind: "day" | "week" | "month" | "usual" | "year";
@@ -51,14 +51,14 @@ export const spendLookupByCategory = (
   months: IsoMonth[],
 ): Map<string, (date: IsoDate) => Cents> => {
   const expenses = expenseTransactions(snapshot, true);
-  const known = new Set(snapshot.categories.filter((c) => c.kind === "expense").map((c) => c.id));
+  const known = new Set(snapshot.categories.map((c) => c.id));
   const byCategory = new Map<string, Map<IsoDate, Cents>>();
   for (const month of new Set(months)) {
     for (const t of countedIn(expenses, month)) {
-      if (!known.has(t.categoryId ?? "")) continue;
-      const days = byCategory.get(t.categoryId ?? "") ?? new Map<IsoDate, Cents>();
+      const id = known.has(t.categoryId ?? "") ? (t.categoryId ?? "") : UNCATEGORIZED;
+      const days = byCategory.get(id) ?? new Map<IsoDate, Cents>();
       days.set(t.date, (days.get(t.date) ?? 0) - t.amountCents);
-      byCategory.set(t.categoryId ?? "", days);
+      byCategory.set(id, days);
     }
   }
   return new Map([...byCategory].map(([id, days]) => [id, (date: IsoDate) => days.get(date) ?? 0]));
