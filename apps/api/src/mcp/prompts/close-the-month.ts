@@ -5,7 +5,7 @@ export const closeTheMonth = {
     "Clear the review queue, match transfers and paybacks, then report spending against usual and the categories that drifted. Use when the user wants to close out a month.",
   text: `# Close the month
 
-Work through the review queue, then report how the month went. Use only the Finances tools.
+Work through the review queue, then report how the month went. Use only the Ingot tools.
 
 ## Rules
 

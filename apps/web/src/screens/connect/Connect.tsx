@@ -7,7 +7,7 @@ import { ErrorText } from "../../components/ErrorText.tsx";
 import type { ConsentRequest } from "../../lib/connections.ts";
 import "./connect.css";
 
-const PRODUCT = "Finances";
+const PRODUCT = "Ingot";
 
 const NOTES = [
   "Read covers 12 tools: accounts, transactions, spending, cash flow, plans.",

@@ -26,7 +26,7 @@ test.describe("agents page", () => {
     const labels = await page.locator(".roomhead .segmented a").allInnerTexts();
     expect(labels).toEqual(["Categories", "Rules", "Connections", "Activity", "Display", "Agents"]);
     await expect(page.locator(".roomhead .segmented a[aria-current='page']")).toHaveText("Agents");
-    await expect(page).toHaveTitle("Agents | Settings | Finances");
+    await expect(page).toHaveTitle("Agents | Settings | Ingot");
     await expect(page.getByText("Apps that read and edit the ledger")).toHaveCount(0);
   });
 

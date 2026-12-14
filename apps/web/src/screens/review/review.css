@@ -113,7 +113,7 @@
   height: 28px;
   border-radius: 50%;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 11px;
   font-weight: 700;
 }
@@ -176,11 +176,11 @@
 }
 .rv-pick.on {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .rv-pick.on .rv-key {
-  background: rgb(255 255 255 / 20%);
-  color: #fff;
+  background: rgb(22 19 14 / 15%);
+  color: var(--on-accent);
 }
 .rv-action {
   background: transparent;

@@ -31,7 +31,7 @@ export const HeatCells = ({ cells, label }: { cells: HeatCell[]; label: string }
           height={CELL}
           rx="2"
           fill="var(--accent)"
-          fillOpacity={0.12 + 0.88 * Math.min(1, Math.max(0, c.level))}
+          fillOpacity={0.22 + 0.78 * Math.min(1, Math.max(0, c.level))}
         />
       ))}
     </PlotFrame>

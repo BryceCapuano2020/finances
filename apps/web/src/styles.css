@@ -8,23 +8,26 @@
   --text: #1d1b18;
   --text-2: #5c574f;
   --text-3: #8a847a;
-  --accent: #5b2fd6;
-  --accent-ink: #4a23b8;
-  --accent-soft: #efeafc;
+  --accent: #c8961e;
+  --accent-ink: #6e510c;
+  --accent-text: #82600e;
+  --on-accent: #16130e;
+  --accent-line: #a37812;
+  --accent-soft: #efe0bf;
   --pos: #1f7a52;
   --pos-soft: #e3f3ea;
   --neg: #c4352b;
   --neg-soft: #fbe6e3;
-  --caution: #a8650f;
-  --caution-soft: #fbefd9;
-  --chart-1: #2f6f6a;
-  --chart-2: #5b2fd6;
-  --chart-3: #d9a441;
-  --chart-4: #5f7fb5;
-  --chart-5: #8a6fa8;
-  --chart-6: #7fa05f;
-  --chart-7: #b8845f;
-  --chart-8: #a8a198;
+  --caution: #c2410c;
+  --caution-soft: #fde7d9;
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #b04fd0;
+  --chart-5: #ee7fac;
+  --chart-6: #008a17;
+  --chart-7: #6a4ce2;
+  --chart-8: #ec4647;
   --chart-line: #1d1b18;
   --chart-ref: #b9b3a8;
   --chart-grid: #efebe4;
@@ -96,7 +99,7 @@ textarea {
   color: inherit;
 }
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 .num,
@@ -268,14 +271,14 @@ main > * {
 }
 .btn.primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   min-height: 36px;
   border-radius: 8px;
   padding: 0 var(--s4);
   font-size: 14px;
 }
 .btn.primary:hover {
-  background: var(--accent-ink);
+  background: #b5861a;
 }
 .btn.ghost {
   background: transparent;
@@ -840,7 +843,7 @@ button.chip[aria-pressed="true"] {
   font-weight: 600;
 }
 .plan-input {
-  border-color: var(--accent);
+  border-color: var(--accent-line);
   background: var(--surface);
   color: var(--text);
 }
@@ -1136,7 +1139,7 @@ button.chip[aria-pressed="true"] {
   font-weight: 500;
 }
 .pill svg {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .rule-status {
   font-size: 12px;
@@ -1255,7 +1258,7 @@ button.chip[aria-pressed="true"] {
 }
 .rule-add {
   align-self: flex-start;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .rule-tags {
   display: flex;
@@ -1294,7 +1297,7 @@ button.chip[aria-pressed="true"] {
   border: 0;
   background: none;
   padding: var(--s2) 0 0;
-  color: var(--accent);
+  color: var(--accent-text);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
@@ -1315,7 +1318,7 @@ button.chip[aria-pressed="true"] {
   color: var(--text);
 }
 .rule-preview-row a:hover {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .btn.rule-delete {
   margin-left: auto;
@@ -1515,7 +1518,7 @@ button.chip[aria-pressed="true"] {
   background: var(--surface-2);
 }
 .tx-block.sel {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-line);
   outline-offset: -2px;
 }
 .tx-block:hover .tag:not(.quiet),
@@ -1623,7 +1626,7 @@ button.chip[aria-pressed="true"] {
   align-items: center;
   justify-content: center;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 9px;
   font-weight: 600;
 }
@@ -1878,7 +1881,7 @@ button.chip[aria-pressed="true"] {
   outline: none;
 }
 .sankey-node:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 .sankey-node[data-kind="income"],
@@ -2124,7 +2127,7 @@ button.chip[aria-pressed="true"] {
   left: 14px;
 }
 .switch input:focus-visible + .switch-track {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -2765,7 +2768,7 @@ main:focus {
   align-items: center;
   gap: var(--s2);
   min-width: 0;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .cat-name svg {
   flex: none;
@@ -2792,7 +2795,7 @@ main:focus {
   inset: 0;
 }
 .categories-grid td.roll svg {
-  color: var(--accent);
+  color: var(--accent-text);
   vertical-align: middle;
 }
 .category-form {
@@ -2863,7 +2866,7 @@ main:focus {
   display: grid;
   place-items: center;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .logo-initials svg {
   width: 60%;
@@ -3012,7 +3015,7 @@ main:focus {
   cursor: pointer;
 }
 .customize-button svg {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .customize-button[aria-expanded="true"] {
   background: var(--accent-soft);
@@ -3142,7 +3145,7 @@ main:focus {
   vector-effect: non-scaling-stroke;
 }
 .spend-line {
-  stroke: var(--accent);
+  stroke: var(--accent-line);
   stroke-width: 2.5;
   stroke-linejoin: round;
 }
@@ -3152,14 +3155,14 @@ main:focus {
   stroke-dasharray: 5 4;
 }
 .spend-proj {
-  stroke: var(--accent);
+  stroke: var(--accent-line);
   stroke-opacity: 0.45;
   stroke-width: 1.5;
   stroke-dasharray: 1 4;
   stroke-linecap: round;
 }
 .spend-plot:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-line);
   outline-offset: 4px;
   border-radius: 8px;
 }
@@ -3502,23 +3505,23 @@ main:focus {
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .shade-1 {
-  --tint: 14%;
+  --tint: 24%;
 }
 .shade-2 {
-  --tint: 28%;
+  --tint: 40%;
 }
 .shade-3 {
-  --tint: 44%;
+  --tint: 58%;
 }
 .shade-4 {
-  --tint: 62%;
+  --tint: 78%;
 }
 :is(.shade-1, .shade-2, .shade-3, .shade-4) {
   background: color-mix(in srgb, var(--accent) var(--tint), var(--surface));
   fill: color-mix(in srgb, var(--accent) var(--tint), var(--surface));
 }
 .cal-day.shade-4 {
-  color: #fff;
+  color: var(--on-accent);
 }
 .strip {
   display: flex;
@@ -3649,7 +3652,7 @@ main:focus {
   stroke-width: 1.5;
 }
 .heat-cell.hover {
-  stroke: var(--accent);
+  stroke: var(--accent-line);
   stroke-width: 1.5;
 }
 .heat-cell:focus {
@@ -3657,7 +3660,7 @@ main:focus {
 }
 .heat-today {
   fill: none;
-  stroke: var(--accent);
+  stroke: var(--accent-line);
   stroke-width: 1.5;
   pointer-events: none;
 }
@@ -3678,7 +3681,7 @@ main:focus {
   border-radius: 2px;
 }
 .cal-day.today {
-  box-shadow: 0 0 0 2px var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-line);
 }
 .cal-day[aria-pressed="true"] {
   outline: 2px solid var(--text);
@@ -3693,14 +3696,14 @@ main:focus {
 .cal-bill,
 .cal-other {
   display: inline-flex;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .cal-other {
   opacity: 0.7;
 }
 .cal-day.shade-4 .cal-bill,
 .cal-day.shade-4 .cal-other {
-  color: #fff;
+  color: var(--on-accent);
 }
 .cal-amt {
   font-size: 13px;

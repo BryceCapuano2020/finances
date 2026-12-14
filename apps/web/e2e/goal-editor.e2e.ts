@@ -146,7 +146,7 @@ for (const size of [
       );
     });
 
-    test("account checkboxes use the purple accent", async ({ page }) => {
+    test("account checkboxes use the accent", async ({ page }) => {
       await open(page);
       await page
         .getByRole("region", { name: "Trip" })
@@ -157,8 +157,8 @@ for (const size of [
         getComputedStyle(el).accentColor,
         getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
       ]);
-      expect(accent).toBe("rgb(91, 47, 214)");
-      expect(expected).toBe("#5b2fd6");
+      expect(accent).toBe("rgb(200, 150, 30)");
+      expect(expected).toBe("#c8961e");
     });
 
     test("saved so far stays and follows the ticks", async ({ page }) => {

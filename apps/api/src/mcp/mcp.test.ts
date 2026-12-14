@@ -21,7 +21,10 @@ it("challenges an unauthenticated call with the resource metadata address", asyn
 
 it("serves protected resource and authorization server metadata", async () => {
   const resource = await w.call("/.well-known/oauth-protected-resource/mcp");
-  expect(await resource.json()).toMatchObject({ resource: `${ORIGIN}/mcp` });
+  expect(await resource.json()).toMatchObject({
+    resource: `${ORIGIN}/mcp`,
+    resource_name: "Ingot",
+  });
   const server = await w.call("/.well-known/oauth-authorization-server");
   expect(await server.json()).toMatchObject({
     authorization_endpoint: `${ORIGIN}/oauth/authorize`,

@@ -154,9 +154,9 @@ test.describe("tab bar at 375px", () => {
 
 test("page titles follow the room", async ({ page }) => {
   await openDemo(page, "/plan");
-  await expect(page).toHaveTitle("Budget | Plan | Finances");
+  await expect(page).toHaveTitle("Budget | Plan | Ingot");
   await openDemo(page, "/plan/goals");
-  await expect(page).toHaveTitle("Goals | Plan | Finances");
+  await expect(page).toHaveTitle("Goals | Plan | Ingot");
   await openDemo(page, "/settings/rules");
-  await expect(page).toHaveTitle("Rules | Settings | Finances");
+  await expect(page).toHaveTitle("Rules | Settings | Ingot");
 });

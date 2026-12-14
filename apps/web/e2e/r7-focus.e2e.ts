@@ -33,7 +33,7 @@ test.describe("a shell crash", () => {
     });
     await goTo(page, "/spending");
     await expect(page.locator(".error-frame")).toBeVisible();
-    await expect(page).toHaveTitle("Can't load | Finances");
+    await expect(page).toHaveTitle("Can't load | Ingot");
     await page.evaluate(() => {
       (window as unknown as { crashNow: boolean }).crashNow = false;
     });

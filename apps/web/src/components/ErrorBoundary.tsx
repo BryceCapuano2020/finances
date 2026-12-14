@@ -14,7 +14,7 @@ interface State {
 
 const FrameTitle = ({ restore }: { restore: string | undefined }) => {
   useEffect(() => {
-    document.title = "Can't load | Finances";
+    document.title = "Can't load | Ingot";
     return () => {
       if (restore) document.title = restore;
     };

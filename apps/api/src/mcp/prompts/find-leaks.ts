@@ -5,7 +5,7 @@ export const findLeaks = {
     "List recurring charges that rose, look unused or are duplicated, with the yearly cost of each. Use when the user wants to cut recurring spending.",
   text: `# Find leaks
 
-Find recurring charges the user may want to cut. Use only the Finances tools.
+Find recurring charges the user may want to cut. Use only the Ingot tools.
 
 ## Rules
 
