@@ -1,0 +1,29 @@
+import type { ChangeLog } from "./capture.ts";
+import { type ChangePage, changePage } from "./read.ts";
+import { type UndoOutcome, undoChange } from "./undo.ts";
+
+export { byIds, byKey, type Capture, type ChangeLog, capture } from "./capture.ts";
+
+export interface LedgerChanges {
+  changes(before: number | null, limit: number): Promise<ChangePage>;
+  undoChange(id: string, dryRun: boolean): Promise<UndoOutcome>;
+}
+
+export const ledgerChanges = (db: D1Database, log: ChangeLog): LedgerChanges => ({
+  changes: (before, limit) => changePage(db, before, limit),
+  undoChange: (id, dryRun) => undoChange(db, log, id, dryRun),
+});
+
+export const pruneChanges = (db: D1Database, now: string) => {
+  const cutoff = new Date(now);
+  cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 1);
+  const at = cutoff.toISOString();
+  return [
+    db
+      .prepare(
+        "DELETE FROM change_rows WHERE batch_id IN (SELECT id FROM change_batches WHERE at < ?)",
+      )
+      .bind(at),
+    db.prepare("DELETE FROM change_batches WHERE at < ?").bind(at),
+  ];
+};

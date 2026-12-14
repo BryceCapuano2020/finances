@@ -1,4 +1,5 @@
 import type { Account, BudgetLine, Category, Goal, IsoMonth, Rule } from "@finances/core";
+import { byIds, byKey, type ChangeLog } from "./changes/index.ts";
 import {
   type AccountRow,
   type BudgetLineRow,
@@ -37,18 +38,19 @@ export interface LedgerEdits {
   reorderRules(ids: string[]): Promise<boolean>;
 }
 
-export const ledgerEdits = (db: D1Database, newId: () => string): LedgerEdits => {
-  const run = (sql: string, ...params: unknown[]) =>
-    db
-      .prepare(sql)
-      .bind(...params)
-      .run();
+export const ledgerEdits = (db: D1Database, newId: () => string, log: ChangeLog): LedgerEdits => {
+  const statement = (sql: string, ...params: unknown[]) => db.prepare(sql).bind(...params);
+  const logged = async (table: string, key: unknown[], sql: string, ...params: unknown[]) => {
+    const [result] = await log.write([byKey(table, ...key)], [statement(sql, ...params)]);
+    return result as D1Result;
+  };
   const first = <Row>(sql: string, ...params: unknown[]) =>
     db
       .prepare(sql)
       .bind(...params)
       .first<Row>();
-  const removed = async (sql: string, id: string) => (await run(sql, id)).meta.changes > 0;
+  const removed = async (table: string, sql: string, id: string) =>
+    (await logged(table, [id], sql, id)).meta.changes > 0;
   const manualId = () => `manual:${newId()}`;
 
   const categoryById = async (id: string) => {
@@ -65,7 +67,9 @@ export const ledgerEdits = (db: D1Database, newId: () => string): LedgerEdits =>
   };
 
   const insertRule = (id: string, rule: Omit<Rule, "id">) =>
-    run(
+    logged(
+      "rules",
+      [id],
       `INSERT INTO rules (id, source, criteria_json, actions_json, position)
        VALUES (?, 'manual', ?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM rules))`,
       id,
@@ -75,7 +79,9 @@ export const ledgerEdits = (db: D1Database, newId: () => string): LedgerEdits =>
 
   return {
     async setBudgetLine(month, categoryId, plannedCents) {
-      const r = await run(
+      const r = await logged(
+        "budget_lines",
+        [month, categoryId],
         `INSERT INTO budget_lines (month, category_id, planned_cents, rollover_cents)
          SELECT ?, id, ?, 0 FROM categories WHERE id = ?
          ON CONFLICT(month, category_id) DO UPDATE SET planned_cents = excluded.planned_cents, source = NULL`,
@@ -93,7 +99,9 @@ export const ledgerEdits = (db: D1Database, newId: () => string): LedgerEdits =>
     },
 
     async deleteBudgetLine(month, categoryId) {
-      const r = await run(
+      const r = await logged(
+        "budget_lines",
+        [month, categoryId],
         "DELETE FROM budget_lines WHERE month = ? AND category_id = ?",
         month,
         categoryId,
@@ -103,7 +111,9 @@ export const ledgerEdits = (db: D1Database, newId: () => string): LedgerEdits =>
 
     async createCategory(input) {
       const category = { ...input, id: manualId() };
-      await run(
+      await logged(
+        "categories",
+        [category.id],
         `INSERT INTO categories (id, name, grp, kind, variability, rollover, emoji, disabled)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         category.id,
@@ -126,7 +136,9 @@ export const ledgerEdits = (db: D1Database, newId: () => string): LedgerEdits =>
         user_name: patch.userName === undefined ? row.user_name : patch.userName?.trim() || null,
         hidden: patch.hidden === undefined ? row.hidden : flag(patch.hidden),
       };
-      await run(
+      await logged(
+        "accounts",
+        [id],
         "UPDATE accounts SET user_name = ?, hidden = ? WHERE id = ?",
         next.user_name,
         next.hidden,
@@ -139,7 +151,9 @@ export const ledgerEdits = (db: D1Database, newId: () => string): LedgerEdits =>
       const current = await categoryById(id);
       if (!current) return null;
       const next = { ...current, ...patch };
-      await run(
+      await logged(
+        "categories",
+        [id],
         `UPDATE categories SET name = ?, grp = ?, kind = ?, kind_from_user = kind_from_user OR ?, variability = ?, rollover = ?, emoji = ?, disabled = ?
          WHERE id = ?`,
         next.name,
@@ -157,7 +171,9 @@ export const ledgerEdits = (db: D1Database, newId: () => string): LedgerEdits =>
 
     async createGoal(input) {
       const goal = { ...input, id: manualId() };
-      await run(
+      await logged(
+        "goals",
+        [goal.id],
         `INSERT INTO goals (id, source, name, target_cents, current_cents, monthly_planned_cents, account_ids_json, target_month)
          VALUES (?, 'manual', ?, ?, ?, ?, ?, ?)`,
         goal.id,
@@ -175,7 +191,9 @@ export const ledgerEdits = (db: D1Database, newId: () => string): LedgerEdits =>
       const current = await goalById(id);
       if (!current) return null;
       const next = { ...current, ...patch };
-      await run(
+      await logged(
+        "goals",
+        [id],
         "UPDATE goals SET name = ?, target_cents = ?, current_cents = ?, monthly_planned_cents = ?, account_ids_json = ?, target_month = ? WHERE id = ?",
         next.name,
         next.targetCents,
@@ -188,7 +206,7 @@ export const ledgerEdits = (db: D1Database, newId: () => string): LedgerEdits =>
       return goalById(id);
     },
 
-    deleteGoal: (id) => removed("DELETE FROM goals WHERE id = ?", id),
+    deleteGoal: (id) => removed("goals", "DELETE FROM goals WHERE id = ?", id),
 
     async createRule(input) {
       const rule = { ...input, id: manualId() };
@@ -200,7 +218,9 @@ export const ledgerEdits = (db: D1Database, newId: () => string): LedgerEdits =>
       const current = await ruleById(id);
       if (!current) return null;
       const next = { ...current, ...patch };
-      await run(
+      await logged(
+        "rules",
+        [id],
         "UPDATE rules SET criteria_json = ?, actions_json = ? WHERE id = ?",
         JSON.stringify(next.criteria),
         JSON.stringify(next.actions),
@@ -209,7 +229,7 @@ export const ledgerEdits = (db: D1Database, newId: () => string): LedgerEdits =>
       return next;
     },
 
-    deleteRule: (id) => removed("DELETE FROM rules WHERE id = ?", id),
+    deleteRule: (id) => removed("rules", "DELETE FROM rules WHERE id = ?", id),
 
     async reorderRules(ids) {
       const existing = (await db.prepare("SELECT id FROM rules").all<{ id: string }>()).results;
@@ -218,9 +238,10 @@ export const ledgerEdits = (db: D1Database, newId: () => string): LedgerEdits =>
         ids.length === existing.length &&
         existing.every((r) => ids.includes(r.id));
       if (!sameSet) return false;
-      await db.batch(
+      await log.write(
+        [byIds("rules", ids)],
         ids.map((id, position) =>
-          db.prepare("UPDATE rules SET position = ? WHERE id = ?").bind(position, id),
+          statement("UPDATE rules SET position = ? WHERE id = ?", position, id),
         ),
       );
       return true;

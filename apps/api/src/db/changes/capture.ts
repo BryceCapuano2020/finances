@@ -1,0 +1,101 @@
+import type { ChangeActor, SyncCounts } from "@finances/core";
+import { capturedKeys, labelSql, snapshotSql, storedKeys } from "./snapshot.ts";
+import { tracked } from "./tracked.ts";
+
+export interface Capture {
+  table: string;
+  keys: string;
+  params: unknown[];
+}
+
+export const capture = (table: string, keys: string, ...params: unknown[]): Capture => ({
+  table,
+  keys,
+  params,
+});
+
+export const byKey = (table: string, ...key: unknown[]) =>
+  capture(table, `SELECT ${key.map((_, i) => `? AS k${i}`).join(", ")}`, ...key);
+
+export const byIds = (table: string, ids: string[]) =>
+  capture(table, "SELECT value AS k0 FROM json_each(?)", JSON.stringify(ids));
+
+const before = (db: D1Database, batchId: string, c: Capture) => {
+  const def = tracked(c.table);
+  const keys = capturedKeys(def);
+  const [label, date] = labelSql(def, keys);
+  return db
+    .prepare(
+      `INSERT OR IGNORE INTO change_rows (batch_id, tbl, key_json, before_json, label, label_date)
+       SELECT ?, '${def.table}', json_array(${keys.join(", ")}), ${snapshotSql(def, keys)}, ${label}, ${date}
+       FROM (${c.keys}) k`,
+    )
+    .bind(batchId, ...c.params);
+};
+
+const after = (db: D1Database, batchId: string, table: string) => {
+  const def = tracked(table);
+  const keys = storedKeys(def);
+  const [label, date] = labelSql(def, keys);
+  return db
+    .prepare(
+      `UPDATE change_rows SET after_json = ${snapshotSql(def, keys)},
+         label = COALESCE(label, ${label}), label_date = COALESCE(label_date, ${date})
+       WHERE batch_id = ? AND tbl = '${def.table}'`,
+    )
+    .bind(batchId);
+};
+
+interface WriteOptions {
+  actor?: ChangeActor;
+  undoes?: string;
+  id?: string;
+}
+
+export interface ChangeLog {
+  write(
+    captures: Capture[],
+    statements: D1PreparedStatement[],
+    options?: WriteOptions,
+  ): Promise<D1Result[]>;
+  syncBatch(source: string, counts: SyncCounts): D1PreparedStatement;
+}
+
+export const changeLog = (db: D1Database, actor: ChangeActor, now: () => string): ChangeLog => {
+  const open = (id: string, who: ChangeActor, extra: { undoes?: string; counts?: SyncCounts }) =>
+    db
+      .prepare(
+        "INSERT INTO change_batches (id, at, actor_json, undoes, counts_json) VALUES (?, ?, ?, ?, ?)",
+      )
+      .bind(
+        id,
+        now(),
+        JSON.stringify(who),
+        extra.undoes ?? null,
+        extra.counts ? JSON.stringify(extra.counts) : null,
+      );
+
+  return {
+    async write(captures, statements, options = {}) {
+      const id = options.id ?? crypto.randomUUID();
+      const tables = [...new Set(captures.map((c) => c.table))];
+      const results = await db.batch([
+        open(id, options.actor ?? actor, options),
+        ...captures.map((c) => before(db, id, c)),
+        ...statements,
+        ...tables.map((t) => after(db, id, t)),
+        db
+          .prepare("DELETE FROM change_rows WHERE batch_id = ? AND before_json IS after_json")
+          .bind(id),
+        db
+          .prepare(
+            "DELETE FROM change_batches WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM change_rows WHERE batch_id = ?1)",
+          )
+          .bind(id),
+      ]);
+      return results.slice(1 + captures.length, 1 + captures.length + statements.length);
+    },
+
+    syncBatch: (source, counts) => open(crypto.randomUUID(), { kind: "sync", source }, { counts }),
+  };
+};

@@ -1,4 +1,5 @@
 import type { SinkingFund, TransactionQuery } from "@finances/core";
+import { byKey, type ChangeLog, capture } from "./changes/index.ts";
 
 type MergeOutcome = "merged" | "same" | "missing" | "kind";
 
@@ -10,7 +11,34 @@ const swap = (ids: string[], from: string, into: string) => [
   ...new Set(ids.map((id) => (id === from ? into : id))),
 ];
 
-export const ledgerCategoryMerge = (db: D1Database): LedgerCategoryMerge => {
+const captures = (from: string, into: string) => [
+  capture("transactions", "SELECT id AS k0 FROM transactions WHERE category_id = ?", from),
+  capture(
+    "transaction_overrides",
+    "SELECT transaction_id AS k0 FROM transaction_overrides WHERE category_id = ?",
+    from,
+  ),
+  capture(
+    "budget_lines",
+    `SELECT month AS k0, category_id AS k1 FROM budget_lines WHERE category_id = ?
+     UNION SELECT month, ? FROM budget_lines WHERE category_id = ?`,
+    from,
+    into,
+    from,
+  ),
+  capture("rules", "SELECT id AS k0 FROM rules"),
+  capture("budget_settings", "SELECT id AS k0 FROM budget_settings"),
+  capture("saved_filters", "SELECT id AS k0 FROM saved_filters"),
+  capture(
+    "category_merges",
+    "SELECT from_id AS k0 FROM category_merges WHERE into_id = ? UNION SELECT ?",
+    from,
+    from,
+  ),
+  byKey("categories", from),
+];
+
+export const ledgerCategoryMerge = (db: D1Database, log: ChangeLog): LedgerCategoryMerge => {
   const kindOf = async (id: string) =>
     (
       await db
@@ -70,7 +98,7 @@ export const ledgerCategoryMerge = (db: D1Database): LedgerCategoryMerge => {
       const [fromKind, intoKind] = await Promise.all([kindOf(fromId), kindOf(intoId)]);
       if (fromKind === undefined || intoKind === undefined) return "missing";
       if (fromKind !== intoKind) return "kind";
-      await db.batch([
+      await log.write(captures(fromId, intoId), [
         update("UPDATE transactions SET category_id = ? WHERE category_id = ?", intoId, fromId),
         update(
           "UPDATE transaction_overrides SET category_id = ? WHERE category_id = ?",
