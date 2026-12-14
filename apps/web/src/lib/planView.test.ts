@@ -1,4 +1,4 @@
-import type { Category } from "@finances/core";
+import { type Category, vsAverageCents } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import type { BudgetSection } from "./budget.ts";
 import {
@@ -6,6 +6,7 @@ import {
   hiddenRow,
   leftCents,
   overLabel,
+  type PlanRow,
   planRows,
   planTotals,
   shownRows,
@@ -34,6 +35,7 @@ const section: BudgetSection = {
       plannedCents: 60000,
       rolloverCents: 5000,
       spentCents: 28000,
+      shownSpentCents: 28000,
       availableCents: 37000,
       pct: 0.4,
       tone: "good",
@@ -43,6 +45,7 @@ const section: BudgetSection = {
       plannedCents: 0,
       rolloverCents: 0,
       spentCents: 4600,
+      shownSpentCents: 4600,
       availableCents: -4600,
       pct: 2,
       tone: "bad",
@@ -67,6 +70,14 @@ describe("planRows", () => {
     expect(vsAvgCents(rows[0] as (typeof rows)[number])).toBe(3000);
     expect(leftCents(rows[0] as (typeof rows)[number])).toBe(37000);
     expect(leftCents(rows[1] as (typeof rows)[number])).toBe(-4600);
+  });
+
+  it("moves the average's spent total by the rounding of the rows", () => {
+    const average = { monthCents: 66700, toDateCents: 29000, spentCents: 32600 };
+    const lifted = rows.map((r, i) =>
+      i === 0 ? { ...r, shownSpentCents: r.spentCents + 100 } : r,
+    );
+    expect(planTotals(lifted, average).spentCents).toBe(32700);
   });
 
   it("totals spending, average and only the rows that have a plan", () => {
@@ -102,23 +113,42 @@ const row = (id: string, spentCents: number, avgMonthCents: number, avgToDateCen
   ...(rows[0] as (typeof rows)[number]),
   id,
   spentCents,
+  shownSpentCents: undefined,
   avgMonthCents,
   avgToDateCents,
 });
 
 describe("shownRows", () => {
-  it("rounds the spent and average columns so each adds up to the rounded total and leaves by-today alone", () => {
+  it("rounds the spent and average columns so each adds up to the rounded total", () => {
     const list = [
       row("a", 11040, 43633, 10040),
       row("b", 11040, 26888, 10040),
       row("c", 11040, 6346, 10040),
     ];
     const shown = shownRows(list, () => false);
-    const sum = (pick: (r: (typeof list)[number]) => number) =>
-      shown.reduce((n, r) => n + pick(r), 0);
+    const sum = (pick: (r: PlanRow) => number) => shown.reduce((n, r) => n + pick(r), 0);
     expect(sum((r) => r.avgMonthCents)).toBe(Math.round(76867 / 100) * 100);
     expect(sum((r) => r.spentCents)).toBe(Math.round(33120 / 100) * 100);
-    expect(shown.map((r) => r.avgToDateCents)).toEqual([10040, 10040, 10040]);
+  });
+
+  it("rounds by-today so the chips add up to the rounded spent less the rounded by-today", () => {
+    const list = [
+      row("a", 40640, 45099, 45099),
+      row("b", 32050, 26950, 26950),
+      row("c", 6850, 6410, 6410),
+      row("d", 34550, 24540, 24540),
+    ];
+    const shown = shownRows(list, () => false);
+    const chips = shown.reduce((n, r) => n + vsAvgCents(r), 0);
+    const spent = list.reduce((n, r) => n + r.spentCents, 0);
+    const avg = list.reduce((n, r) => n + r.avgToDateCents, 0);
+    expect(chips).toBe(vsAverageCents(spent, avg));
+    expect(shown.reduce((n, r) => n + r.avgToDateCents, 0)).toBe(Math.round(avg / 100) * 100);
+  });
+
+  it("takes spent from the whole-month rounding when the row carries it", () => {
+    const shown = shownRows([{ ...row("a", 40640, 1, 1), shownSpentCents: 40700 }], () => false);
+    expect(shown[0]?.spentCents).toBe(40700);
   });
 
   it("leaves skipped rows out of the apportioning and unrounded", () => {
@@ -144,6 +174,7 @@ describe("hiddenRow", () => {
       id: "hidden",
       name: "Hidden",
       spentCents: 4000,
+      shownSpentCents: 4000,
       avgMonthCents: 9000,
       avgToDateCents: 3000,
     });

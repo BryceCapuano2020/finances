@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { FlowLink, FlowNode } from "./cashflow.ts";
 import {
   activitySorts,
-  changeCents,
   changeTone,
   ellipsize,
-  shownFigures,
+  linkKey,
+  nodeTone,
+  pathKeys,
   signedCents,
   sliderMaxDollars,
   tableOrder,
-  traceSet,
   visibleFlow,
 } from "./sankeyView.ts";
 
@@ -63,12 +63,18 @@ describe("visibleFlow", () => {
   });
 });
 
-describe("traceSet", () => {
-  it("lights the path from income to the category and nothing else", () => {
-    expect([...traceSet(links, "c1")].sort()).toEqual(["c1", "g1", "hub", "inc"]);
+describe("pathKeys", () => {
+  it("lights the path from the hub to a category and nothing else", () => {
+    expect([...pathKeys(nodes, links, "c1")].sort()).toEqual(["g1>c1", "hub>g1"]);
   });
-  it("lights everything downstream of a source", () => {
-    expect(traceSet(links, "inc").size).toBe(6);
+  it("lights only the link of a left band", () => {
+    expect([...pathKeys(nodes, links, "inc")]).toEqual(["inc>hub"]);
+  });
+  it("lights a group with its own links", () => {
+    expect([...pathKeys(nodes, links, "g1")].sort()).toEqual(["g1>c1", "hub>g1"]);
+  });
+  it("names a link by its ends", () => {
+    expect(linkKey(links[1] as FlowLink)).toBe("hub>g1");
   });
 });
 
@@ -98,17 +104,15 @@ describe("activitySorts", () => {
   });
 });
 
-describe("changeCents", () => {
-  it("measures a net-in category as a swing from usual spend", () => {
-    const refunded = node("r", 0, 500, { kind: "netIn", usualCents: 800 });
-    expect(changeCents(refunded)).toBe(-1300);
+describe("nodeTone", () => {
+  it("reads a net-in node as under when money came in", () => {
+    const refunded = node("r", 0, 50000, { kind: "netIn", usualCents: 8000, avgCents: 8000 });
+    expect(nodeTone(refunded, false)).toBe("under");
   });
-  it("takes the difference of the rounded dollars the chart shows", () => {
-    expect(changeCents(node("a", 3, 2150, { usualCents: 2049 }))).toBe(200);
-  });
-  it("is the amount less usual for a spend node and null without usual", () => {
-    expect(changeCents(node("a", 3, 900, { usualCents: 400 }))).toBe(500);
-    expect(changeCents(node("a", 3, 900))).toBeNull();
+  it("compares a projected node with the average month, not by today", () => {
+    const n = node("a", 3, 45000, { usualCents: 12700, avgCents: 43600 });
+    expect(nodeTone(n, false)).toBe("over");
+    expect(nodeTone(n, true)).toBeNull();
   });
 });
 
@@ -145,27 +149,5 @@ describe("signedCents", () => {
   it("keeps cents and uses one minus glyph", () => {
     expect(signedCents(-6624)).toBe("\u2212$66.24");
     expect(signedCents(1500)).toBe("+$15.00");
-  });
-});
-
-describe("shownFigures", () => {
-  const rows = [
-    node("g", 2, 70000, { kind: "group", avgCents: 70000, usualCents: 50000 }),
-    node("a", 3, 20040, { parent: "g", avgCents: 20040, usualCents: 10040 }),
-    node("b", 3, 20040, { parent: "g", avgCents: 20040, usualCents: 20040 }),
-    node("c", 3, 29920, { parent: "g", avgCents: 29920, usualCents: 19920 }),
-  ];
-
-  it("rounds the rows of a group so they add up to the group total", () => {
-    const shown = shownFigures(rows);
-    const kids = ["a", "b", "c"].map((id) => shown.get(id));
-    expect(kids.reduce((n, f) => n + (f?.valueCents ?? 0), 0)).toBe(shown.get("g")?.valueCents);
-    expect(kids.reduce((n, f) => n + (f?.avgCents ?? 0), 0)).toBe(shown.get("g")?.avgCents);
-    expect(kids.reduce((n, f) => n + (f?.usualCents ?? 0), 0)).toBe(shown.get("g")?.usualCents);
-  });
-
-  it("keeps a lone figure as plain whole dollars and null as null", () => {
-    const shown = shownFigures([node("x", 0, 12350)]);
-    expect(shown.get("x")).toEqual({ valueCents: 12400, avgCents: null, usualCents: null });
   });
 });

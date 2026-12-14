@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { roundedToDollars } from "./round.ts";
+import { roundedByKey, roundedToDollars } from "./round.ts";
 
 describe("roundedToDollars", () => {
   it("rounds each row to whole dollars so the rows add up to the rounded total", () => {
@@ -22,5 +22,23 @@ describe("roundedToDollars", () => {
   it("handles negative rows and an empty list", () => {
     expect(roundedToDollars([-10040, -5060])).toEqual([-10000, -5100]);
     expect(roundedToDollars([])).toEqual([]);
+  });
+});
+
+describe("roundedByKey", () => {
+  it("gives the same dollars whatever order the rows arrive in", () => {
+    const a = new Map([
+      ["b", 150],
+      ["a", 150],
+      ["c", 40],
+    ]);
+    const b = new Map([
+      ["c", 40],
+      ["a", 150],
+      ["b", 150],
+    ]);
+    expect([...roundedByKey(a)].sort()).toEqual([...roundedByKey(b)].sort());
+    expect(roundedByKey(a).get("a")).toBe(200);
+    expect(roundedByKey(a).get("b")).toBe(100);
   });
 });

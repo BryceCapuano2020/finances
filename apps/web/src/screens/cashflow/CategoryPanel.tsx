@@ -10,6 +10,7 @@ import { activitySorts, SORT_LABELS, signedCents } from "../../lib/sankeyView.ts
 import { TxIcon, TxTitle } from "../transactions/TxTitle.tsx";
 
 const SORTS = Object.keys(SORT_LABELS) as FlowSort[];
+const PANEL_PEEK = 160;
 
 interface PlanProps {
   planCents: number;
@@ -27,6 +28,7 @@ export interface PanelProps {
   figure: string;
   period: string;
   amountCents: number;
+  avgLabel: string;
   avgCents: number | null;
   usualCents: number | null;
   rows: Transaction[];
@@ -44,6 +46,7 @@ export const CategoryPanel = ({
   figure,
   period,
   amountCents,
+  avgLabel,
   avgCents,
   usualCents,
   rows,
@@ -56,13 +59,18 @@ export const CategoryPanel = ({
   onClose,
 }: PanelProps) => {
   const heading = useRef<HTMLHeadingElement>(null);
+  const panel = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (focusOnMount) heading.current?.focus();
+    if (!focusOnMount) return;
+    heading.current?.focus({ preventScroll: true });
+    const top = panel.current?.getBoundingClientRect().top ?? 0;
+    const peek = window.innerHeight - PANEL_PEEK;
+    if (top > peek) window.scrollBy({ top: top - peek });
   }, [focusOnMount]);
   const ordered = [...rows].sort(activitySorts[sort]);
   const listed = rows.length > 0;
   return (
-    <aside className="flow-panel" aria-label={`${name} detail`}>
+    <aside ref={panel} className="flow-panel" aria-label={`${name} detail`}>
       <div className="flow-panel-head">
         <div>
           <h3 ref={heading} tabIndex={-1}>
@@ -82,7 +90,7 @@ export const CategoryPanel = ({
               <div className="num value">{formatNet(amountCents)}</div>
             </div>
             <div>
-              <div className="label">Avg month</div>
+              <div className="label">{avgLabel}</div>
               <div className="num value">{avgCents === null ? "-" : formatDollars(avgCents)}</div>
             </div>
             {usualCents !== null && usualCents !== avgCents ? (

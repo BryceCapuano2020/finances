@@ -237,13 +237,9 @@ export const cashFlow = (
   const groupList = [...groups.entries()]
     .map(([name, entries]) => ({ name, entries, cents: sum(entries) }))
     .sort((a, b) => b.cents - a.cents);
-  const groupUsual = (name: string): number | null => {
-    const members = expense.filter((e) => e.group === name && usual.has(e.id));
-    return members.length > 0 ? members.reduce((s, e) => s + (usual.get(e.id) ?? 0), 0) : null;
-  };
-  const groupAvg = (name: string): number | null => {
-    const members = expense.filter((e) => e.group === name && avg.has(e.id));
-    return members.length > 0 ? members.reduce((s, e) => s + (avg.get(e.id) ?? 0), 0) : null;
+  const memberSum = (entries: Entry[], figures: Map<string, number>): number | null => {
+    const members = entries.filter((e) => figures.has(e.id));
+    return members.length > 0 ? members.reduce((s, e) => s + (figures.get(e.id) ?? 0), 0) : null;
   };
   for (const g of groupList) {
     nodes.push(
@@ -254,8 +250,8 @@ export const cashFlow = (
         kind: "group",
         valueCents: g.cents,
         projectedCents: g.entries.reduce((s, e) => s + e.projectedCents, 0),
-        usualCents: groupUsual(g.name),
-        avgCents: groupAvg(g.name),
+        usualCents: memberSum(g.entries, usual),
+        avgCents: memberSum(g.entries, avg),
       }),
     );
     links.push({ source: "hub", target: `group:${g.name}`, valueCents: g.cents });

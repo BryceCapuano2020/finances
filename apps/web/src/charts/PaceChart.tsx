@@ -1,5 +1,5 @@
-import { formatNet, formatSigned, type Period } from "@finances/core";
-import type { KeyboardEvent, PointerEvent } from "react";
+import { formatNet, formatSigned, type Period, vsAverageCents } from "@finances/core";
+import { type KeyboardEvent, type PointerEvent, useLayoutEffect, useRef, useState } from "react";
 import { useData } from "../data.tsx";
 import { indexTicks, spreadLabels } from "../lib/chartMath.ts";
 import { spendAxisTicks } from "../lib/chartScale.ts";
@@ -19,6 +19,7 @@ const H = 100;
 const END_LABEL_GAP = 42;
 const MAX_X_TICKS = 5;
 const TICK_SPACING = 60;
+const TIP_LIFT = 14;
 
 const bandPoints = (
   bills: number[],
@@ -155,8 +156,18 @@ export const PaceChart = ({
   const spentAt = hover === null || ahead ? null : (current[hover] ?? 0);
   const projectedAt = hover === null || !ahead ? null : (projection?.[hover - last] ?? null);
   const billsAt = hover === null || !bills ? null : (bills[hover] ?? 0);
-  const edge = at === null ? "mid" : at.x < 0.25 * W ? "start" : at.x > 0.75 * W ? "end" : "mid";
-  const low = at !== null && at.y < 0.45 * H ? "low" : "";
+  const tipRef = useRef<HTMLDivElement>(null);
+  const [tipBox, setTipBox] = useState({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const el = tipRef.current;
+    if (el && (el.offsetWidth !== tipBox.w || el.offsetHeight !== tipBox.h))
+      setTipBox({ w: el.offsetWidth, h: el.offsetHeight });
+  });
+  const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+  const tipLeft = at ? clamp((at.x / W) * width - tipBox.w / 2, 0, width - tipBox.w) : 0;
+  const tipTop = at
+    ? clamp((at.y / H) * PLOT_HEIGHT - tipBox.h - TIP_LIFT, 0, PLOT_HEIGHT - tipBox.h)
+    : 0;
   const shownIndex = Math.min(length - 1, Math.max(first, hover ?? last));
   return (
     <div className="spend-chart" data-end={current.at(-1) ?? 0}>
@@ -247,15 +258,16 @@ export const PaceChart = ({
               style={{ left: `${(at.x / W) * 100}%`, top: `${(at.y / H) * 100}%` }}
             />
             <div
-              className={`spend-tip ${edge} ${low}`}
+              ref={tipRef}
+              className="spend-tip"
               data-testid="spend-tip"
-              style={{ left: `${(at.x / W) * 100}%` }}
+              style={{ left: tipLeft, top: tipTop }}
             >
               <div className="spend-tip-date">{hoverLabel(period, hover)}</div>
               {refAt !== undefined && difference && spentAt !== null ? (
                 <div className="spend-tip-row">
                   <span>Difference</span>
-                  <b className="num">{formatSigned(spentAt - refAt)}</b>
+                  <b className="num">{formatSigned(vsAverageCents(spentAt, refAt))}</b>
                 </div>
               ) : null}
               {spentAt === null ? null : (
@@ -279,7 +291,7 @@ export const PaceChart = ({
               {refAt !== undefined && !difference && spentAt !== null ? (
                 <div className="spend-tip-row">
                   <span>Difference</span>
-                  <b className="num">{formatSigned(spentAt - refAt)}</b>
+                  <b className="num">{formatSigned(vsAverageCents(spentAt, refAt))}</b>
                 </div>
               ) : null}
               {billsAt === null ? null : (

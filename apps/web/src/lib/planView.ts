@@ -8,6 +8,7 @@ import {
   type IsoMonth,
   monthEnd,
   monthOf,
+  roundedByKey,
   roundedToDollars,
   vsAverageCents,
 } from "@finances/core";
@@ -20,6 +21,7 @@ export interface PlanRow {
   name: string;
   group: string;
   spentCents: number;
+  shownSpentCents?: number | undefined;
   avgMonthCents: number;
   avgToDateCents: number;
   plannedCents: number;
@@ -45,6 +47,7 @@ export const planRows = (
     name: r.category.name,
     group: r.category.group,
     spentCents: r.spentCents,
+    shownSpentCents: r.shownSpentCents,
     avgMonthCents: averages.get(r.category.id)?.avgMonthCents ?? 0,
     avgToDateCents: averages.get(r.category.id)?.avgToDateCents ?? 0,
     plannedCents: r.plannedCents,
@@ -61,8 +64,9 @@ const sum = (rows: PlanRow[], pick: (r: PlanRow) => number): number =>
 
 export const planTotals = (rows: PlanRow[], average?: FlexibleAverage): PlanTotals => {
   const planned = rows.filter((r) => r.capCents > 0);
+  const rounding = sum(rows, (r) => (r.shownSpentCents ?? r.spentCents) - r.spentCents);
   return {
-    spentCents: average?.spentCents ?? sum(rows, (r) => r.spentCents),
+    spentCents: average ? average.spentCents + rounding : sum(rows, (r) => r.spentCents),
     avgMonthCents: average?.monthCents ?? sum(rows, (r) => r.avgMonthCents),
     avgToDateCents: average?.toDateCents ?? sum(rows, (r) => r.avgToDateCents),
     plannedCents: sum(planned, (r) => r.capCents),
@@ -82,14 +86,18 @@ export const overLabel = (overCents: number): string =>
 
 export const shownRows = (rows: PlanRow[], skip: (row: PlanRow) => boolean): PlanRow[] => {
   const counted = rows.filter((r) => !skip(r));
-  const rounded = (pick: (r: PlanRow) => number) =>
-    new Map(counted.map((r, i) => [r.id, roundedToDollars(counted.map(pick))[i] ?? 0]));
+  const rounded = (pick: (r: PlanRow) => number) => {
+    const dollars = roundedToDollars(counted.map(pick));
+    return new Map(counted.map((r, i) => [r.id, dollars[i] ?? 0]));
+  };
   const spent = rounded((r) => r.spentCents);
   const avg = rounded((r) => r.avgMonthCents);
+  const byToday = rounded((r) => r.avgToDateCents);
   return rows.map((r) => ({
     ...r,
-    spentCents: spent.get(r.id) ?? r.spentCents,
+    spentCents: r.shownSpentCents ?? spent.get(r.id) ?? r.spentCents,
     avgMonthCents: avg.get(r.id) ?? r.avgMonthCents,
+    avgToDateCents: byToday.get(r.id) ?? r.avgToDateCents,
   }));
 };
 
@@ -109,6 +117,12 @@ export const hiddenRow = (
   );
   if (ids.size === 0) return null;
   const mine = [...ids].map((id) => averages.get(id));
+  const wholeSpent = roundedByKey(
+    spending.reduce(
+      (map, t) => map.set(t.categoryId ?? "", (map.get(t.categoryId ?? "") ?? 0) - t.amountCents),
+      new Map<string, number>(),
+    ),
+  );
   const total = (pick: (a: CategoryAverage) => number) =>
     mine.reduce((sum, a) => sum + (a ? pick(a) : 0), 0);
   return {
@@ -118,6 +132,7 @@ export const hiddenRow = (
     spentCents: spending
       .filter((t) => ids.has(t.categoryId ?? ""))
       .reduce((sum, t) => sum - t.amountCents, 0),
+    shownSpentCents: [...ids].reduce((sum, id) => sum + (wholeSpent.get(id) ?? 0), 0),
     avgMonthCents: total((a) => a.avgMonthCents),
     avgToDateCents: total((a) => a.avgToDateCents),
     plannedCents: 0,

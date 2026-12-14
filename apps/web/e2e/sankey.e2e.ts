@@ -83,11 +83,13 @@ for (const size of [
       page,
     }) => {
       await open(page);
-      await expect(node(page, "hub")).toContainText("Money in");
+      await expect(node(page, "hub")).toHaveAttribute("aria-label", /Money in/);
       const netIn = node(page, "in:restaurants");
-      await expect(netIn).toContainText("Restaurants net in");
-      await expect(netIn).toContainText("+$40");
-      await expect(page.locator('.sankey-node[data-id="inc:paycheck"]')).toContainText("Paychecks");
+      await expect(netIn).toHaveAttribute("aria-label", /Restaurants net in \+\$40/);
+      await expect(page.locator('.sankey-node[data-id="inc:paycheck"]')).toHaveAttribute(
+        "aria-label",
+        /Paychecks/,
+      );
       await expect(page.locator(".sankey-node[data-kind='income']")).toHaveCount(1);
     });
 

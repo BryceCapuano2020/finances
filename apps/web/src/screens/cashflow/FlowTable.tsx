@@ -1,6 +1,6 @@
-import { formatDollars, formatNet, formatSigned } from "@finances/core";
+import { type FlowFigures, formatDollars, formatNet, formatSigned } from "@finances/core";
 import type { FlowNode } from "../../lib/cashflow.ts";
-import { changeCents, shownFigures, tableOrder } from "../../lib/sankeyView.ts";
+import { tableOrder } from "../../lib/sankeyView.ts";
 
 const opens = (n: FlowNode) => n.kind !== "saved" && n.kind !== "fromSavings";
 
@@ -13,14 +13,17 @@ const amount = (n: FlowNode, cents: number) =>
 
 export const FlowTable = ({
   nodes,
+  figures,
+  avgLabel,
   selectedId,
   onNode,
 }: {
   nodes: FlowNode[];
+  figures: FlowFigures;
+  avgLabel: string;
   selectedId: string | null;
   onNode(node: FlowNode): void;
 }) => {
-  const shown = shownFigures(nodes);
   return (
     <div className="scroll" data-scroll-x>
       <table className="flow-table">
@@ -28,18 +31,18 @@ export const FlowTable = ({
           <tr>
             <th scope="col">Name</th>
             <th scope="col">Net</th>
-            <th scope="col">Avg month</th>
+            <th scope="col">{avgLabel}</th>
             <th scope="col">Avg by today</th>
             <th scope="col">Change</th>
           </tr>
         </thead>
         <tbody>
           {tableOrder(nodes).map((n) => {
-            const figures = shown.get(n.id);
-            const value = figures?.valueCents ?? n.valueCents;
-            const usual = figures?.usualCents ?? null;
-            const avg = figures?.avgCents ?? null;
-            const change = changeCents(n);
+            const shown = figures.byId.get(n.id);
+            const value = shown?.valueCents ?? n.valueCents;
+            const usual = shown?.usualCents ?? null;
+            const avg = shown?.avgCents ?? null;
+            const change = shown?.changeCents ?? null;
             const name = n.kind === "netIn" ? `${n.label} net in` : n.label;
             return (
               <tr key={n.id} className={n.col === 3 ? "child" : ""}>

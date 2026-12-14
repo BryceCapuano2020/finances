@@ -1,4 +1,4 @@
-import { formatCents, roundedToDollars, vsAverageCents } from "@finances/core";
+import { formatCents, type PeriodKind } from "@finances/core";
 import type { FlowLink, FlowNode } from "./cashflow.ts";
 
 export const visibleFlow = (
@@ -11,23 +11,18 @@ export const visibleFlow = (
   return { nodes, links: flow.links.filter((l) => ids.has(l.source) && ids.has(l.target)) };
 };
 
-export const traceSet = (links: FlowLink[], id: string): Set<string> => {
-  const set = new Set([id]);
-  const walk = (from: "source" | "target", to: "source" | "target") => {
-    const queue = [id];
-    for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
-      for (const l of links) {
-        if (l[to] === next && !set.has(l[from])) {
-          set.add(l[from]);
-          queue.push(l[from]);
-        }
-      }
-    }
-  };
-  walk("source", "target");
-  walk("target", "source");
-  return set;
+export const linkKey = (l: FlowLink): string => `${l.source}>${l.target}`;
+
+export const pathKeys = (nodes: FlowNode[], links: FlowLink[], id: string): Set<string> => {
+  const parent = nodes.find((n) => n.id === id)?.parent;
+  return new Set(
+    links
+      .filter((l) => l.source === id || l.target === id || (parent && l.target === parent))
+      .map(linkKey),
+  );
 };
+
+export const avgLabel = (kind: PeriodKind): string => `Avg ${kind}`;
 
 const MIN_CHANGE_CENTS = 1000;
 const MIN_CHANGE_SHARE = 0.05;
@@ -62,9 +57,9 @@ export const SORT_LABELS: Record<keyof typeof activitySorts, string> = {
   smallest: "Smallest",
 };
 
-export const changeCents = (n: FlowNode): number | null => {
-  if (n.usualCents === null) return null;
-  return vsAverageCents(n.kind === "netIn" ? -n.valueCents : n.valueCents, n.usualCents);
+export const nodeTone = (n: FlowNode, projected: boolean): "over" | "under" | null => {
+  const basis = projected ? n.avgCents : n.usualCents;
+  return changeTone(n.kind === "netIn" ? -n.valueCents : n.valueCents, basis);
 };
 
 export const tableOrder = (nodes: FlowNode[]): FlowNode[] => {
@@ -94,36 +89,3 @@ export const ellipsize = (text: string, maxChars: number): string =>
 
 export const signedCents = (cents: number): string =>
   cents > 0 ? `+${formatCents(cents)}` : cents < 0 ? `−${formatCents(-cents)}` : formatCents(0);
-
-export interface ShownFigures {
-  valueCents: number;
-  avgCents: number | null;
-  usualCents: number | null;
-}
-
-const wholeDollars = (cents: number): number => Math.round(cents / 100) * 100;
-
-export const shownFigures = (nodes: FlowNode[]): Map<string, ShownFigures> => {
-  const shown = new Map<string, ShownFigures>(
-    nodes.map((n) => [
-      n.id,
-      {
-        valueCents: wholeDollars(n.valueCents),
-        avgCents: n.avgCents === null ? null : wholeDollars(n.avgCents),
-        usualCents: n.usualCents === null ? null : wholeDollars(n.usualCents),
-      },
-    ]),
-  );
-  for (const parent of nodes.filter((n) => n.kind === "group")) {
-    const kids = nodes.filter((n) => n.parent === parent.id);
-    for (const field of ["valueCents", "avgCents", "usualCents"] as const) {
-      const have = kids.filter((k) => k[field] !== null);
-      const rounded = roundedToDollars(have.map((k) => k[field] ?? 0));
-      have.forEach((k, i) => {
-        const figures = shown.get(k.id);
-        if (figures) figures[field] = rounded[i] ?? 0;
-      });
-    }
-  }
-  return shown;
-};

@@ -91,8 +91,14 @@ for (const size of [
     }) => {
       await open(page, "/spending?view=cashflow");
       const chart = page.locator("svg.sankey");
-      await expect(chart).toContainText("Money in");
-      await expect(chart).toContainText("From savings");
+      await expect(chart.locator(".sankey-node[data-id='hub']")).toHaveAttribute(
+        "aria-label",
+        /Money in/,
+      );
+      await expect(chart.locator(".sankey-node[data-id='fromSavings']")).toHaveAttribute(
+        "aria-label",
+        /From savings/,
+      );
       await expect(chart).not.toContainText("Expected income");
       const tile = (name: string) =>
         page.locator(".tile").filter({ hasText: name }).locator(".value");
