@@ -1,0 +1,157 @@
+import {
+  type Category,
+  type ChangeActor,
+  type ChangeBatch,
+  type ChangeRow,
+  type ChangeSummary,
+  changeSummary,
+  inverseRows,
+  type NameOf,
+  showValue,
+  WHOLE_RECORD,
+} from "@finances/core";
+import { monthLabel, shortDate } from "./dates.ts";
+
+type ActorKind = ChangeActor["kind"];
+
+export interface ActorView {
+  kind: ActorKind;
+  name: string;
+}
+
+export interface DayGroup {
+  date: string;
+  batches: ChangeBatch[];
+}
+
+export interface RowView {
+  key: string;
+  date: string;
+  item: string;
+  field: string;
+  before: string;
+  after: string;
+}
+
+export const PREVIEW_ROWS = 5;
+
+const CATEGORY_FIELDS = new Set(["category_id", "into_id", "from_id"]);
+const FLAG_FIELDS = new Set([
+  "reviewed",
+  "hidden",
+  "disabled",
+  "rollover",
+  "confirmed",
+  "dismissed",
+  "count_as_spending",
+  "category_override",
+  "kind_from_user",
+]);
+const FIELD_LABELS: Record<string, string> = {
+  category_id: "Category",
+  into_id: "Merged into",
+  from_id: "Merged from",
+  grp: "Group",
+  user_name: "Name",
+  planned_cents: "Planned",
+  rollover_cents: "Rollover",
+  count_as_spending: "Counts as spending",
+  tag_ids: "Tags",
+  criteria_json: "Match",
+  actions_json: "Actions",
+};
+
+const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+export const fieldLabel = (field: string): string =>
+  FIELD_LABELS[field] ??
+  sentence(
+    field
+      .replace(/_json$/, "")
+      .replace(/_cents$/, "")
+      .replaceAll("_", " "),
+  );
+
+export const nameLookup =
+  (categories: Category[]): NameOf =>
+  (field, value) => {
+    if (CATEGORY_FIELDS.has(field)) {
+      if (value === null) return "Uncategorized";
+      return categories.find((c) => c.id === value)?.name;
+    }
+    if (FLAG_FIELDS.has(field) && (value === 0 || value === 1 || typeof value === "boolean"))
+      return value ? "Yes" : "No";
+    return undefined;
+  };
+
+export const actorView = (actor: ChangeActor): ActorView => {
+  if (actor.kind === "user") return { kind: "user", name: "You" };
+  if (actor.kind === "rule") return { kind: "rule", name: actor.name };
+  if (actor.kind === "agent") return { kind: "agent", name: actor.name };
+  return { kind: "sync", name: actor.source === "plaid" ? "Plaid sync" : sentence(actor.source) };
+};
+
+const clock = (at: string): Date => new Date(at);
+
+const pad = (n: number): string => String(n).padStart(2, "0");
+
+export const timeLabel = (at: string): string => {
+  const d = clock(at);
+  return `${d.getHours()}:${pad(d.getMinutes())}`;
+};
+
+const dayOf = (at: string): string => {
+  const d = clock(at);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+export const groupBatchesByDay = (batches: ChangeBatch[]): DayGroup[] => {
+  const groups: DayGroup[] = [];
+  for (const batch of batches) {
+    const date = dayOf(batch.at);
+    const last = groups.at(-1);
+    if (last?.date === date) last.batches.push(batch);
+    else groups.push({ date, batches: [batch] });
+  }
+  return groups;
+};
+
+export const dayLabel = shortDate;
+
+export const batchSummary = (batch: ChangeBatch, nameOf: NameOf): ChangeSummary => {
+  const summary = changeSummary(batch, nameOf);
+  return batch.undoes ? { ...summary, what: `Undo ${summary.what}` } : summary;
+};
+
+const rowDate = (date: string | undefined): string => {
+  if (!date) return "";
+  return date.length === 7 ? monthLabel(date) : shortDate(date);
+};
+
+export const rowView = (row: ChangeRow, nameOf: NameOf, index: number): RowView => {
+  const whole = row.field === WHOLE_RECORD;
+  return {
+    key: `${row.entityId}:${row.field}:${index}`,
+    date: rowDate(row.date),
+    item: row.label ?? row.entityId,
+    field: whole ? (row.after === null ? "Deleted" : "Created") : fieldLabel(row.field),
+    before: whole ? "" : showValue(row.field, row.before, nameOf),
+    after: whole ? "" : showValue(row.field, row.after, nameOf),
+  };
+};
+
+export const markUndone = (batches: ChangeBatch[], id: string, undoneBy: string): ChangeBatch[] =>
+  batches.map((b) => (b.id === id ? { ...b, undoneBy } : b));
+
+export const demoUndo = (batch: ChangeBatch, id: string, at: string): ChangeBatch => ({
+  id,
+  at,
+  actor: { kind: "user" },
+  undoes: batch.id,
+  rows: inverseRows(batch),
+});
+
+export const undoneAt = (batch: ChangeBatch, batches: ChangeBatch[]): string | null => {
+  const undoer = batches.find((b) => b.id === batch.undoneBy);
+  return undoer ? timeLabel(undoer.at) : null;
+};

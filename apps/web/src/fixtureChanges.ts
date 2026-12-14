@@ -1,0 +1,117 @@
+import { type ChangeBatch, type ChangeRow, WHOLE_RECORD } from "@finances/core";
+
+const categoryRow = (
+  id: string,
+  label: string,
+  date: string,
+  before: string | null,
+  after: string,
+): ChangeRow => ({
+  entity: "transaction",
+  entityId: id,
+  field: "category_id",
+  before,
+  after,
+  label,
+  date,
+});
+
+const venmoRows = (): ChangeRow[] =>
+  [
+    "Sam Rivera",
+    "Riley Chen",
+    "Jordan Lee",
+    "Sam Rivera",
+    "Riley Chen",
+    "Jordan Lee",
+    "Sam Rivera",
+    "Riley Chen",
+  ].map((name, i) => categoryRow(`v${i}`, name, `2030-12-0${9 - i}`, null, "restaurants"));
+
+const streamingRows = (): ChangeRow[] =>
+  ["2030-12-09", "2030-11-09", "2030-10-09", "2030-09-09"].map((date, i) =>
+    categoryRow(`s${i}`, "StreamBox", date, "shopping", "streaming"),
+  );
+
+const tripFund = {
+  id: "g2",
+  name: "Trip fund",
+  target_cents: 240_000,
+  current_cents: 90_000,
+};
+
+export const demoChanges = (): ChangeBatch[] => [
+  {
+    id: "c1",
+    at: "2030-12-10T07:41:00Z",
+    actor: { kind: "user" },
+    rows: [categoryRow("t12", "Cafe Verde", "2030-12-09", "groceries", "restaurants")],
+  },
+  {
+    id: "c2",
+    at: "2030-12-10T07:40:00Z",
+    actor: { kind: "rule", ruleId: "rule1", name: "Venmo dinner" },
+    rows: venmoRows(),
+  },
+  {
+    id: "c3",
+    at: "2030-12-10T06:02:00Z",
+    actor: { kind: "sync", source: "plaid" },
+    rows: [],
+    counts: { added: 14, updated: 2, removed: 0 },
+  },
+  {
+    id: "c4",
+    at: "2030-12-09T22:15:00Z",
+    actor: { kind: "agent", clientId: "agent1", name: "Claude" },
+    rows: streamingRows(),
+  },
+  {
+    id: "c5",
+    at: "2030-12-09T16:13:00Z",
+    actor: { kind: "user" },
+    undoes: "c6",
+    rows: [
+      {
+        entity: "goal",
+        entityId: "g2",
+        field: WHOLE_RECORD,
+        before: null,
+        after: tripFund,
+        label: "Trip fund",
+      },
+    ],
+  },
+  {
+    id: "c6",
+    at: "2030-12-09T16:12:00Z",
+    actor: { kind: "user" },
+    undoneBy: "c5",
+    rows: [
+      {
+        entity: "goal",
+        entityId: "g2",
+        field: WHOLE_RECORD,
+        before: tripFund,
+        after: null,
+        label: "Trip fund",
+      },
+    ],
+  },
+  {
+    id: "c7",
+    at: "2030-12-09T09:05:00Z",
+    actor: { kind: "user" },
+    rows: [
+      {
+        entity: "budget_line",
+        entityId: "2030-12|groceries",
+        field: "planned_cents",
+        before: 40_000,
+        after: 45_000,
+        label: "Groceries",
+        date: "2030-12",
+      },
+    ],
+  },
+];

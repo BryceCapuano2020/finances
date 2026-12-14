@@ -19,13 +19,13 @@ const PREFIX: Record<ChangeEntity, string> = {
   setting: "Setting",
 };
 
-const show = (field: string, value: JsonValue, nameOf: NameOf): string => {
+export const showValue = (field: string, value: JsonValue, nameOf: NameOf): string => {
   const named = nameOf(field, value);
   if (named !== undefined) return named;
   if (value === null) return "None";
   if (typeof value === "number" && Number.isInteger(value) && field.endsWith("cents"))
     return formatCents(value);
-  if (Array.isArray(value)) return value.map((v) => show(field, v, nameOf)).join(", ");
+  if (Array.isArray(value)) return value.map((v) => showValue(field, v, nameOf)).join(", ");
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 };
 
@@ -59,6 +59,10 @@ export const changeSummary = (
     unique(rows.map((r) => r.before)) &&
     unique(rows.map((r) => r.after));
   return shared
-    ? { what, from: show(field, first.before, nameOf), to: show(field, first.after, nameOf) }
+    ? {
+        what,
+        from: showValue(field, first.before, nameOf),
+        to: showValue(field, first.after, nameOf),
+      }
     : { what, from: null, to: "Edited" };
 };
