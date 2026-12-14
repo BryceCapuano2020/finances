@@ -2,6 +2,7 @@ import {
   type Account,
   addDays,
   type Snapshot as CoreSnapshot,
+  historyStart,
   type Insight,
   type NetWorthPoint,
   type SavedFilter,
@@ -20,7 +21,6 @@ import {
 import { ApiError, getJson, patchJson, postJson } from "./api.ts";
 import { HISTORY_DAYS } from "./lib/constants.ts";
 import { setShowCents } from "./lib/format.ts";
-import { historyStart } from "./lib/historyRange.ts";
 import { brandSnapshot, type Snapshot } from "./lib/merchant.ts";
 import { netWorthPath, readBackfill, writeBackfill } from "./lib/netWorthQuery.ts";
 import type { PlaidItem } from "./lib/plaid.ts";

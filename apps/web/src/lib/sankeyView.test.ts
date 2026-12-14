@@ -3,7 +3,6 @@ import type { FlowLink, FlowNode } from "./cashflow.ts";
 import { setShowCents } from "./format.ts";
 import {
   activitySorts,
-  changeTone,
   ellipsize,
   linkKey,
   nodeTone,
@@ -76,16 +75,6 @@ describe("pathKeys", () => {
   });
   it("names a link by its ends", () => {
     expect(linkKey(links[1] as FlowLink)).toBe("hub>g1");
-  });
-});
-
-describe("changeTone", () => {
-  it("is over or under only past 5% and $10 of usual", () => {
-    expect(changeTone(20000, 10000)).toBe("over");
-    expect(changeTone(5000, 10000)).toBe("under");
-    expect(changeTone(10400, 10000)).toBeNull();
-    expect(changeTone(10800, 10000)).toBeNull();
-    expect(changeTone(100000, null)).toBeNull();
   });
 });
 

@@ -1,0 +1,38 @@
+import { DEMO_TODAY, demoSnapshot, reviewQueue } from "@finances/core";
+import { expect, it } from "vitest";
+import { call } from "../../../../test/mcp-read.ts";
+import { getReviewQueue } from "./review.ts";
+import { validateOutput } from "./testing.ts";
+
+type Item = {
+  transaction_id: string;
+  reason: string;
+  suggestions: { category_id: string; name: string }[];
+};
+const items = (data: Record<string, unknown>) => data.rows as Item[];
+
+it("returns the queue the Review screen walks, in order", async () => {
+  const { data } = await call(getReviewQueue, { limit: 200 });
+  const queue = reviewQueue({ ...demoSnapshot(), asOf: DEMO_TODAY });
+  expect(queue.length).toBeGreaterThan(0);
+  expect(data.total).toBe(queue.length);
+  expect(items(data).map((i) => i.transaction_id)).toEqual(queue.map((q) => q.transaction.id));
+  expect(items(data)[0]?.reason).toBe(queue[0]?.kind);
+  expect(items(data)[0]?.suggestions.map((s) => s.category_id)).toEqual(queue[0]?.suggestions);
+  expect(validateOutput(getReviewQueue, data)).toBeNull();
+});
+
+it("pages the queue", async () => {
+  const first = await call(getReviewQueue, { limit: 2 });
+  expect(items(first.data)).toHaveLength(2);
+  const second = await call(getReviewQueue, { limit: 2, cursor: first.data.next_cursor });
+  expect(items(second.data)[0]?.transaction_id).not.toBe(items(first.data)[0]?.transaction_id);
+});
+
+it("names the transaction a confirmed payback is linked to", async () => {
+  const { data } = await call(getReviewQueue, { limit: 200 });
+  const linked = (data.rows as { payback_match?: { other_id: string } }[]).filter(
+    (r) => r.payback_match,
+  );
+  for (const r of linked) expect(r.payback_match?.other_id).toBeTruthy();
+});

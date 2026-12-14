@@ -1,0 +1,78 @@
+import { DEMO_TODAY, demoSnapshot, investmentPerformance } from "@finances/core";
+import { expect, it } from "vitest";
+import { call, fakeLedger, readContext } from "../../../../test/mcp-read.ts";
+import { investmentInput } from "../../../db/investment-input.ts";
+import { getInvestments } from "./investments.ts";
+import { validateOutput } from "./testing.ts";
+
+const FROM = "2030-06-01";
+
+it("returns the performance the Wealth screen shows", async () => {
+  const { data } = await call(getInvestments, { from: FROM, to: DEMO_TODAY });
+  const perf = investmentPerformance(
+    await investmentInput(fakeLedger(), FROM, DEMO_TODAY),
+    FROM,
+    DEMO_TODAY,
+  );
+  expect(perf.twr).not.toBeNull();
+  expect(data).toMatchObject({
+    portfolio_value_cents: perf.portfolioValueCents,
+    twr_pct: Math.round((perf.twr?.total ?? 0) * 10_000) / 100,
+    net_contributions_cents: perf.contributions.netCents,
+    benchmark: {
+      symbol: "SPY",
+      twr_pct: Math.round((perf.benchmark?.twr.total ?? 0) * 10_000) / 100,
+    },
+  });
+  expect(validateOutput(getInvestments, data)).toBeNull();
+});
+
+it("lists holdings of open investment accounts only", async () => {
+  const snapshot = demoSnapshot();
+  const ledger = {
+    snapshot: {
+      ...snapshot,
+      holdings: [
+        {
+          accountId: "brokerage",
+          symbol: "VTI",
+          quantity: 10,
+          valueCents: 250_000,
+          costBasisCents: 200_000,
+        },
+        {
+          accountId: "checking",
+          symbol: "ODD",
+          quantity: 1,
+          valueCents: 100,
+          costBasisCents: null,
+        },
+      ],
+    },
+  };
+  const { data } = await call(getInvestments, { from: FROM, to: DEMO_TODAY }, readContext(ledger));
+  expect(data.holdings).toEqual([
+    {
+      account_id: "brokerage",
+      symbol: "VTI",
+      quantity: 10,
+      value_cents: 250_000,
+      cost_basis_cents: 200_000,
+    },
+  ]);
+});
+
+it("reports missing data instead of guessing", async () => {
+  const { data } = await call(
+    getInvestments,
+    { from: FROM, to: DEMO_TODAY },
+    readContext({}, { ledger: { ...fakeLedger(), accountBalances: async () => [] } }),
+  );
+  expect(data).toMatchObject({ twr_pct: null, benchmark: null });
+  expect(validateOutput(getInvestments, data)).toBeNull();
+});
+
+it("refuses a range over five years", async () => {
+  const result = await call(getInvestments, { from: "2020-01-01", to: DEMO_TODAY });
+  expect(result.data).toMatchObject({ error: { code: "invalid_input" } });
+});

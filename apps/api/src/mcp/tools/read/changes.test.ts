@@ -1,0 +1,118 @@
+import type { ChangeBatch } from "@finances/core";
+import { expect, it } from "vitest";
+import { call, readContext } from "../../../../test/mcp-read.ts";
+import { listChanges } from "./changes.ts";
+import { validateOutput } from "./testing.ts";
+
+const batch = (
+  id: string,
+  at: string,
+  actor: ChangeBatch["actor"],
+  over: Partial<ChangeBatch> = {},
+): ChangeBatch => ({
+  id,
+  at,
+  actor,
+  rows: [
+    {
+      entity: "transaction",
+      entityId: "t1",
+      field: "categoryId",
+      before: "a",
+      after: "b",
+      label: "Corner Market",
+    },
+    { entity: "transaction", entityId: "t2", field: "categoryId", before: "a", after: "b" },
+  ],
+  ...over,
+});
+
+const batches: ChangeBatch[] = [
+  batch(
+    "b5",
+    "2030-12-10T10:00:00Z",
+    { kind: "agent", clientId: "c-1", name: "Helper" },
+    {
+      connectionId: "k-1",
+      sessionId: "s-1",
+      tool: "update_transactions",
+      summary: "Recategorized 2 rows",
+    },
+  ),
+  batch("b4", "2030-12-09T10:00:00Z", { kind: "user" }, { undoneBy: "b6" }),
+  batch(
+    "b3",
+    "2030-12-08T10:00:00Z",
+    { kind: "agent", clientId: "c-2", name: "Other" },
+    { connectionId: "k-2", sessionId: "s-2", tool: "save_tag" },
+  ),
+  batch("b2", "2030-12-05T10:00:00Z", { kind: "rule", ruleId: "r1", name: "Coffee" }),
+  batch("b1", "2030-11-01T10:00:00Z", { kind: "user" }),
+];
+const ctx = () => readContext({ batches }, { connection: { id: "k-1" } });
+type Row = {
+  change_id: string;
+  summary: string;
+  rows_count: number;
+  rows?: unknown[];
+  undone_by?: string;
+};
+const rows = (data: Record<string, unknown>) => data.rows as Row[];
+
+it("lists changes newest first with a one line summary", async () => {
+  const { data } = await call(listChanges, {}, ctx());
+  expect(rows(data).map((r) => r.change_id)).toEqual(["b5", "b4", "b3", "b2", "b1"]);
+  expect(rows(data)[0]).toMatchObject({ summary: "Recategorized 2 rows", rows_count: 2 });
+  expect(rows(data)[1]?.undone_by).toBe("b6");
+  expect(rows(data)[0]).not.toHaveProperty("rows");
+  expect(validateOutput(listChanges, data)).toBeNull();
+});
+
+it("filters by date", async () => {
+  const { data } = await call(listChanges, { from: "2030-12-05", to: "2030-12-09" }, ctx());
+  expect(rows(data).map((r) => r.change_id)).toEqual(["b4", "b3", "b2"]);
+});
+
+it("filters by connection", async () => {
+  expect(
+    rows((await call(listChanges, { connection: "app" }, ctx())).data).map((r) => r.change_id),
+  ).toEqual(["b4", "b2", "b1"]);
+  expect(
+    rows((await call(listChanges, { connection: "this" }, ctx())).data).map((r) => r.change_id),
+  ).toEqual(["b5"]);
+  expect(
+    rows((await call(listChanges, { connection: "k-2" }, ctx())).data).map((r) => r.change_id),
+  ).toEqual(["b3"]);
+});
+
+it("filters by tool and by session", async () => {
+  expect(
+    rows((await call(listChanges, { tool: "save_tag" }, ctx())).data).map((r) => r.change_id),
+  ).toEqual(["b3"]);
+  expect(
+    rows((await call(listChanges, { session: "s-1" }, ctx())).data).map((r) => r.change_id),
+  ).toEqual(["b5"]);
+});
+
+it("shows the tool, session and recorded summary", async () => {
+  const first = rows((await call(listChanges, {}, ctx())).data)[0];
+  expect(first).toMatchObject({
+    tool: "update_transactions",
+    session: "s-1",
+    connection_id: "k-1",
+    summary: "Recategorized 2 rows",
+  });
+});
+
+it("returns the changed rows when detailed", async () => {
+  const { data } = await call(listChanges, { response_format: "detailed", limit: 1 }, ctx());
+  expect(rows(data)[0]?.rows).toHaveLength(2);
+  expect(validateOutput(listChanges, data)).toBeNull();
+});
+
+it("pages", async () => {
+  const first = await call(listChanges, { limit: 2 }, ctx());
+  expect(rows(first.data)).toHaveLength(2);
+  const second = await call(listChanges, { limit: 2, cursor: first.data.next_cursor }, ctx());
+  expect(rows(second.data).map((r) => r.change_id)).toEqual(["b3", "b2"]);
+});

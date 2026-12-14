@@ -1,5 +1,8 @@
 import { beforeEach, expect, it } from "vitest";
 import { ORIGIN, testWorker } from "../../test/mcp-worker.ts";
+import { READ_TOOLS } from "./tools/read/index.ts";
+
+const READ_NAMES = READ_TOOLS.map((t) => t.name);
 
 let w: Awaited<ReturnType<typeof testWorker>>;
 beforeEach(async () => {
@@ -33,7 +36,7 @@ it.each([
   expect(scope).toBe("ledger:read");
   const client = await w.connect(access_token, mode);
   const { tools } = await client.listTools();
-  expect(tools.map((t) => t.name)).toEqual(["ping"]);
+  expect(tools.map((t) => t.name)).toEqual([...READ_NAMES, "ping"]);
   const result = await client.callTool({ name: "ping", arguments: {} });
   expect(result.structuredContent).toEqual({ accounts: 2 });
   await client.close();
@@ -55,8 +58,8 @@ it("lists and runs write tools for a write grant, with derived schemas", async (
   const { access_token } = await w.tokenFor("ledger:read ledger:write");
   const client = await w.connect(access_token, { pin: "2026-07-28" });
   const { tools } = await client.listTools();
-  expect(tools.map((t) => t.name)).toEqual(["ping", "test_write", "test_undo"]);
-  expect(tools[1]?.inputSchema).toMatchObject({
+  expect(tools.map((t) => t.name)).toEqual([...READ_NAMES, "ping", "test_write", "test_undo"]);
+  expect(tools.find((t) => t.name === "test_write")?.inputSchema).toMatchObject({
     required: ["rows", "note"],
     properties: { note: { type: "string", maxLength: 2000 }, dry_run: { type: "boolean" } },
   });

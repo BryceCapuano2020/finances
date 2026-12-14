@@ -1,0 +1,30 @@
+import type { Snapshot } from "../domain.ts";
+
+export const scopeSnapshot = (
+  snapshot: Snapshot,
+  allows: (accountId: string) => boolean,
+): Snapshot => {
+  const transactions = snapshot.transactions.filter((t) => allows(t.accountId));
+  const kept = new Set(transactions.map((t) => t.id));
+  return {
+    ...snapshot,
+    accounts: snapshot.accounts.filter((a) => allows(a.id)),
+    transactions,
+    holdings: snapshot.holdings.filter((h) => allows(h.accountId)),
+    recurring: snapshot.recurring.filter((r) => r.accountId === null || allows(r.accountId)),
+    ...(snapshot.transferPairs
+      ? {
+          transferPairs: snapshot.transferPairs.filter(
+            (p) => kept.has(p.outId) && kept.has(p.inId),
+          ),
+        }
+      : {}),
+    ...(snapshot.paybackLinks
+      ? {
+          paybackLinks: snapshot.paybackLinks.filter(
+            (l) => kept.has(l.chargeId) && kept.has(l.paybackId),
+          ),
+        }
+      : {}),
+  };
+};
