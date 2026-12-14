@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stream, tx } from "../insights/testkit.ts";
+import { category, stream, tx } from "../insights/testkit.ts";
 import { yearStrip } from "../period/strip.ts";
 import {
   billsLeftCents,
@@ -557,6 +557,94 @@ describe("inferred bills", () => {
     ];
     const snapshot = ledger({ transactions: uneven });
     expect(billsLeftCents(snapshot, "2027-01", "2026-12-10")).toBe(0);
+  });
+});
+
+describe("monthly bills from split and month-end payments", () => {
+  const rent = (id: string, date: string, cents: number, merchant = "Landlord") =>
+    tx({ id, date, amountCents: -cents, merchant, categoryId: "rent" });
+  const stale = stream({
+    id: "s-old",
+    merchant: "Old Landlord",
+    cadence: "monthly",
+    amountCents: -90000,
+    categoryId: "rent",
+    lastDate: "2026-03-31",
+    nextDate: "2026-04-30",
+  });
+  const history = [
+    rent("jul", "2026-07-31", 120000),
+    rent("aug-a", "2026-08-30", 70000),
+    rent("aug-b", "2026-08-31", 50000, "Second Payee"),
+    rent("sep-a", "2026-09-30", 60000),
+    rent("sep-b", "2026-09-30", 60000),
+    rent("oct", "2026-10-31", 120000),
+    rent("oct-fee", "2026-10-12", 1500, "Late Fee"),
+    rent("nov", "2026-11-30", 120000),
+  ];
+  const snapshotWith = (...extra: ReturnType<typeof rent>[]) =>
+    ledger({ transactions: [...history, ...extra], recurring: [stale] });
+
+  it("keeps the bill in bills left near the month end", () => {
+    expect(billsLeftCents(snapshotWith(), "2026-12", "2026-12-14")).toBe(120000);
+  });
+
+  it("includes the bill in the bills paid total", () => {
+    expect(billsPaid(snapshotWith(), "2026-12", "2026-12-14")).toEqual({
+      paidCents: 0,
+      totalCents: 120000,
+    });
+  });
+
+  it("projects the bill on the last day of short and long months", () => {
+    expect(upcomingBillCents(snapshotWith(), "2026-12", "2026-12-14")).toEqual(
+      new Map([["2026-12-31", 120000]]),
+    );
+    expect(upcomingBillCents(snapshotWith(), "2027-02", "2026-12-14").get("2027-02-28")).toBe(
+      120000,
+    );
+  });
+
+  it("counts as paid once this month's payment posts", () => {
+    const snapshot = snapshotWith(rent("dec", "2026-12-31", 120000));
+    expect(billsLeftCents(snapshot, "2026-12", "2026-12-31")).toBe(0);
+    expect(billsPaid(snapshot, "2026-12", "2026-12-31")).toEqual({
+      paidCents: 120000,
+      totalCents: 120000,
+    });
+  });
+
+  it("counts a split month as one payment", () => {
+    const snapshot = snapshotWith(
+      rent("dec-a", "2026-12-30", 60000),
+      rent("dec-b", "2026-12-30", 60000),
+    );
+    expect(billsLeftCents(snapshot, "2026-12", "2026-12-31")).toBe(0);
+  });
+
+  it("keeps a half payment due", () => {
+    const snapshot = snapshotWith(rent("dec-a", "2026-12-30", 60000));
+    expect(billsLeftCents(snapshot, "2026-12", "2026-12-31")).toBe(120000);
+  });
+
+  it("does not count a small fee alone as paying the bill", () => {
+    const snapshot = snapshotWith(rent("dec-fee", "2026-12-05", 1500, "Late Fee"));
+    expect(billsLeftCents(snapshot, "2026-12", "2026-12-14")).toBe(120000);
+  });
+
+  it("leaves a weekly bill on the per-charge path", () => {
+    const gym = category({ id: "gym", variability: "fixed" });
+    const weekly = ["2026-11-23", "2026-11-30", "2026-12-07"].map((date) =>
+      tx({ id: `gym-${date}`, date, amountCents: -5000, categoryId: "gym" }),
+    );
+    const snapshot = ledger({ categories: [gym], transactions: weekly });
+    expect(upcomingBillCents(snapshot, "2026-12", "2026-12-10")).toEqual(
+      new Map([
+        ["2026-12-14", 5000],
+        ["2026-12-21", 5000],
+        ["2026-12-28", 5000],
+      ]),
+    );
   });
 });
 

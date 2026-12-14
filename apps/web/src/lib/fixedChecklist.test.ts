@@ -8,7 +8,7 @@ import {
   type Transaction,
 } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { billRows } from "./fixedChecklist.ts";
+import { billRows, billStatus, type ChecklistRow } from "./fixedChecklist.ts";
 
 const category = (id: string, variability: Category["variability"]): Category => ({
   id,
@@ -187,5 +187,50 @@ describe("billRows", () => {
     ]);
     const empty = { ...snapshot, budget: [] };
     expect(rowsOf(empty, [], true).map((r) => r.name)).toEqual(["rent", "gym", "insurance"]);
+  });
+});
+
+describe("month-end rent with split payments and a stale stream", () => {
+  const rentCharge = (id: string, date: string, cents: number) => charge(id, "rent", date, cents);
+  const history = [
+    rentCharge("a", "2030-06-30", 120000),
+    rentCharge("b", "2030-07-31", 60000),
+    rentCharge("c", "2030-07-31", 60000),
+    rentCharge("d", "2030-08-31", 120000),
+    rentCharge("e", "2030-09-30", 120000),
+    rentCharge("f", "2030-10-31", 120000),
+    rentCharge("fee", "2030-10-12", 1500),
+    rentCharge("g", "2030-11-30", 120000),
+  ];
+  const stale: RecurringStream = {
+    ...stream("Old Landlord", "rent", "2030-03-31", 90000),
+    lastDate: "2030-02-28",
+  };
+  const planned = { month: "2030-12", categoryId: "rent", plannedCents: 120000, rolloverCents: 0 };
+  const month: Snapshot = {
+    ...snapshot,
+    transactions: history,
+    recurring: [stale],
+    budget: [planned],
+  };
+  const rowOn = (s: Snapshot, today: string): ChecklistRow => {
+    const rows = billRows(s, "2030-12", today, [], countedSpending(s, "2030-12", true), false);
+    return rows[0] ?? ({} as ChecklistRow);
+  };
+
+  it("lists the bill with its due date and the amount left", () => {
+    const row = rowOn(month, "2030-12-14");
+    expect(row).toMatchObject({ date: "2030-12-31", unpaidCents: 120000, spentCents: 0 });
+    expect(billStatus(row)).toBe("left");
+  });
+
+  it("shows paid only once this month's payment posted", () => {
+    const paid = { ...month, transactions: [...history, rentCharge("h", "2030-12-31", 120000)] };
+    expect(billStatus(rowOn(paid, "2030-12-31"))).toBe("paid");
+  });
+
+  it("shows nothing for a planned bill with no schedule and no payment", () => {
+    const none = { ...month, transactions: [], recurring: [] };
+    expect(billStatus(rowOn(none, "2030-12-14"))).toBeNull();
   });
 });

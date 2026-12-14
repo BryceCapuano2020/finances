@@ -117,3 +117,9 @@ export const billRows = (
     ...extra,
   ].sort((a, b) => (a.date ?? "9").localeCompare(b.date ?? "9") || a.name.localeCompare(b.name));
 };
+
+export const billStatus = (row: ChecklistRow): "left" | "paid" | null => {
+  if (row.plannedCents === 0) return null;
+  if (row.unpaidCents > 0) return "left";
+  return row.spentCents > 0 ? "paid" : null;
+};
