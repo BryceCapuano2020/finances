@@ -130,7 +130,7 @@ const runWrite = async (
   return ok(result);
 };
 
-export const invalidInput = (tool: ToolDef, message: string) =>
+const invalidInput = (tool: ToolDef, message: string) =>
   fail({
     code: "invalid_input",
     message,

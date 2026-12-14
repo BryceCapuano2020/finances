@@ -11,7 +11,7 @@ export type RefResult =
   | { ok: false; code: "not_found"; closest: string[] }
   | { ok: false; code: "ambiguous_name"; closest: string[]; candidates: Candidate[] };
 
-export interface Candidate {
+interface Candidate {
   id: string;
   name: string;
 }
