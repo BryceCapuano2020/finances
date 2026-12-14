@@ -104,16 +104,14 @@
   text-decoration: line-through;
 }
 .act-action {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--s1);
+  text-align: right;
 }
 .act-chip.skipped {
-  white-space: normal;
-  text-align: right;
   background: var(--caution-soft);
   color: var(--caution);
+}
+.act-skipnote {
+  padding: 0 var(--s2) var(--s2) 84px;
 }
 .act-filter {
   display: flex;
@@ -136,8 +134,13 @@
   font-size: 14px;
   font-weight: 600;
 }
-.act-session-head .act-action {
+.act-session-undo,
+.act-session-status {
   margin-left: auto;
+}
+.act-session-status {
+  display: flex;
+  gap: var(--s2);
 }
 .act-session-list {
   list-style: none;
@@ -219,6 +222,22 @@
   }
   .act-session-head {
     flex-wrap: wrap;
+    row-gap: var(--s1);
+  }
+  .act-session-status {
+    flex-basis: 100%;
+    margin-left: 0;
+    padding-left: 40px;
+  }
+  .act-long {
+    display: none;
+  }
+  .act-action .act-chip {
+    display: inline-block;
+    margin-top: var(--s2);
+  }
+  .act-skipnote {
+    padding-left: 72px;
   }
   .act-row {
     grid-template-columns: minmax(0, 1fr) auto;

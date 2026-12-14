@@ -40,44 +40,46 @@ export const Agents = () => {
   return (
     <>
       <PageHead title="Agents" />
-      <details className="ag-details">
-        <summary>
-          Details <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
-        </summary>
-        <ul>
-          {NOTES.map((note) => (
-            <li key={note}>{note}</li>
+      <div className="ag-body">
+        <details className="ag-details">
+          <summary>
+            Details <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
+          </summary>
+          <ul>
+            {NOTES.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        </details>
+        {status === "failed" ? (
+          <div className="empty" role="alert">
+            <h2>Can't load</h2>
+            <Button variant="primary" onClick={retry}>
+              Retry
+            </Button>
+          </div>
+        ) : null}
+        {status === "ready" && items.length === 0 ? (
+          <div className="ag-empty">
+            <span className="ag-ico lg">
+              <Plug size={20} strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <h2>No agents connected</h2>
+            <p className="ag-hint">Paste this address into an agent to connect.</p>
+            <ServerAddress />
+          </div>
+        ) : null}
+        <div className="ag-list">
+          {items.map((c) => (
+            <AgentRow
+              key={c.id}
+              connection={c}
+              revoked={removal.isStaged(c)}
+              onRevoke={() => removal.stage(c)}
+              onSaveCap={(cap) => save(c, cap)}
+            />
           ))}
-        </ul>
-      </details>
-      {status === "failed" ? (
-        <div className="empty" role="alert">
-          <h2>Can't load</h2>
-          <Button variant="primary" onClick={retry}>
-            Retry
-          </Button>
         </div>
-      ) : null}
-      {status === "ready" && items.length === 0 ? (
-        <div className="ag-empty">
-          <span className="ag-ico lg">
-            <Plug size={20} strokeWidth={1.75} aria-hidden="true" />
-          </span>
-          <h2>No agents connected</h2>
-          <p className="ag-hint">Paste this address into an agent to connect.</p>
-          <ServerAddress />
-        </div>
-      ) : null}
-      <div className="ag-list">
-        {items.map((c) => (
-          <AgentRow
-            key={c.id}
-            connection={c}
-            revoked={removal.isStaged(c)}
-            onRevoke={() => removal.stage(c)}
-            onSaveCap={(cap) => save(c, cap)}
-          />
-        ))}
       </div>
     </>
   );

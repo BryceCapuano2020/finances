@@ -2,8 +2,9 @@ import type { ChangeBatch, NameOf } from "@finances/core";
 import { Bot } from "lucide-react";
 import { Button } from "../../components/Button.tsx";
 import { Chip } from "../../components/Chip.tsx";
-import { actorView, sessionKey, sessionPending, skippedLabel } from "../../lib/activity.ts";
+import { actorView, sessionKey, sessionPending } from "../../lib/activity.ts";
 import { BatchRow } from "./BatchRow.tsx";
+import { SkippedChip } from "./SkippedChip.tsx";
 
 export const SessionRow = ({
   sessionId,
@@ -37,24 +38,22 @@ export const SessionRow = ({
         </span>
         <h3>{name}</h3>
         <Chip tone="accent">{changes.length === 1 ? "1 change" : `${changes.length} changes`}</Chip>
-        <span className="act-action">
-          {pending.length > 0 ? (
-            <Button
-              disabled={busyId === sessionKey(sessionId)}
-              aria-label={`Undo session by ${name}`}
-              onClick={() => onUndoSession(sessionId)}
-            >
-              Undo session
-            </Button>
-          ) : (
-            <>
-              <span className="act-chip">Undone</span>
-              {skippedCount > 0 ? (
-                <span className="act-chip skipped">{skippedLabel(skippedCount)}</span>
-              ) : null}
-            </>
-          )}
-        </span>
+        {pending.length > 0 ? (
+          <Button
+            className="act-session-undo"
+            disabled={busyId === sessionKey(sessionId)}
+            aria-label={`Undo session by ${name}`}
+            onClick={() => onUndoSession(sessionId)}
+          >
+            Undo session
+          </Button>
+        ) : null}
+        {pending.length === 0 || skippedCount > 0 ? (
+          <span className="act-session-status">
+            {pending.length === 0 ? <span className="act-chip">Undone</span> : null}
+            {skippedCount > 0 ? <SkippedChip count={skippedCount} /> : null}
+          </span>
+        ) : null}
       </div>
       <ul className="act-session-list">
         {batches.map((batch) => (

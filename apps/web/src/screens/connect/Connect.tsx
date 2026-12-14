@@ -42,7 +42,7 @@ const Shell = ({ children }: { children: React.ReactNode }) => (
       </span>
       {PRODUCT}
     </div>
-    <main className="cx-card">{children}</main>
+    <section className="cx-card">{children}</section>
   </div>
 );
 

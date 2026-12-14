@@ -202,3 +202,28 @@ for (const size of SIZES) {
     });
   });
 }
+
+test.describe("nested session rows on a phone", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test("show the actor name untruncated and the what line", async ({ page }) => {
+    await openDemo(page, "/settings/activity");
+    await undoSessionButton(page).click();
+    await expect(session(page).locator(".act-session-status")).toContainText("1 skipped");
+    for (const nested of await session(page).locator(".act-batch").all()) {
+      const name = nested.locator(".act-name");
+      expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      const what = await nested.locator(".act-obj").boundingBox();
+      expect(what?.width).toBeGreaterThan(60);
+      const time = await nested.locator(".act-time").boundingBox();
+      const chip = await nested.locator(".act-action .act-chip").boundingBox();
+      expect(Math.abs((chip?.y ?? 0) - (time?.y ?? 99))).toBeLessThan(12);
+      expect(chip?.x ?? 0).toBeGreaterThan((time?.x ?? 0) + (time?.width ?? 0));
+    }
+    const status = await session(page).locator(".act-session-status").boundingBox();
+    const heading = await session(page).locator("h3").boundingBox();
+    expect(status?.y).toBeGreaterThan((heading?.y ?? 0) + (heading?.height ?? 0) - 2);
+    const chip = await session(page).locator(".act-session-status .skipped").first().boundingBox();
+    expect(chip?.height).toBeLessThan(30);
+  });
+});
