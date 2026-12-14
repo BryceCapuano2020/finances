@@ -1,8 +1,12 @@
 import {
+  adoptHistory,
+  applyBankChanges,
+  type BankRow,
   type ChangeActor,
   decide,
   deleteItem,
   importStatement,
+  linkAccount,
   linkTransactions,
   saveCategory,
   saveGoal,
@@ -10,6 +14,7 @@ import {
   saveTag,
   setPlan,
   setPreferences,
+  syncAccounts,
   updateAccount,
   updateTransaction,
   updateTransactions,
@@ -93,6 +98,25 @@ const syntheticLedger = async (rng: Rng, actor?: ChangeActor) => {
   await db.batch([db.prepare("DELETE FROM change_rows"), db.prepare("DELETE FROM change_batches")]);
   return { db, ledger };
 };
+
+const bankRow = (rng: Rng, id: string, over: Partial<BankRow> = {}): BankRow => ({
+  id,
+  account_id: "a1",
+  date: `2030-01-${String(int(rng, 1, 28)).padStart(2, "0")}`,
+  amount_cents: -int(rng, 100, 90_000),
+  pending: false,
+  merchant: pick(rng, MERCHANTS),
+  raw_description: "BANK ROW",
+  provider_category: null,
+  category_confidence: null,
+  logo_url: null,
+  counterparty: null,
+  pending_transaction_id: null,
+  ...over,
+});
+
+const shuffled = async (db: D1Database, rng: Rng, sql = "SELECT id FROM transactions") =>
+  (await ids(db, sql)).sort(() => rng() - 0.5);
 
 type Write = (ledger: OverridableLedger, db: D1Database, rng: Rng) => Promise<unknown>;
 
@@ -288,6 +312,77 @@ const WRITES: Record<string, Write> = {
       import_id: `import:${int(rng, 1, 99)}`,
       existing: [],
     }),
+  syncAccounts: (l, _, rng) => {
+    const n = int(rng, 1, 9);
+    return l.run(syncAccounts, {
+      item_id: "item1",
+      accounts: [
+        {
+          id: `plaid:p${n}`,
+          external_id: `p${n}`,
+          name: "Rewards Card",
+          official_name: null,
+          institution: "Sample Bank",
+          type: "credit",
+          subtype: "credit card",
+          mask: "4821",
+          balance_cents: -int(rng, 1, 90_000),
+        },
+        {
+          id: "a2",
+          external_id: "x2",
+          name: `Renamed ${int(rng, 1, 9)}`,
+          official_name: null,
+          institution: "Sample Bank",
+          type: "cash",
+          subtype: "checking",
+          mask: null,
+          balance_cents: 100_000,
+        },
+      ],
+    });
+  },
+  linkAccount: (l, _, rng) =>
+    l.run(linkAccount, {
+      plaid_account: pick(rng, ["a1", "a2"]),
+      item_id: "item1",
+      monarch_account: rng() < 0.5 ? "a2" : null,
+    }),
+  applyBankChanges: async (l, db, rng) => {
+    const [modified, pending, ...rest] = await shuffled(db, rng);
+    return l.run(applyBankChanges, {
+      item_id: "item1",
+      rows: [
+        bankRow(rng, "bank:new"),
+        bankRow(rng, modified as string, { amount_cents: -int(rng, 1, 999) }),
+        bankRow(rng, "bank:posted", { pending_transaction_id: pending as string }),
+      ],
+      removed: [pending as string, ...rest.filter(() => rng() < 0.3)],
+      pair_ids: await ids(db, "SELECT id FROM transfer_pairs"),
+      link_ids: await ids(db, "SELECT id FROM payback_links"),
+    });
+  },
+  adoptHistory: async (l, db, rng) => {
+    const [matched, ...rest] = await shuffled(
+      db,
+      rng,
+      "SELECT id FROM transactions WHERE account_id = 'a1'",
+    );
+    const plaidRows = [bankRow(rng, "bank:p1", { account_id: "a2" })];
+    const unmatched = [bankRow(rng, "bank:p2", { account_id: "a2" })];
+    return l.run(adoptHistory, {
+      plaid_account: "a2",
+      monarch_account: "a1",
+      balance_dates: [],
+      goal_ids: ["g0"],
+      plaid_rows: [...plaidRows, ...unmatched],
+      pairs: matched ? [{ plaid_id: "bank:p1", monarch_id: matched }] : [],
+      unmatched_monarch: rest,
+      unmatched_plaid: ["bank:p2"],
+      pair_ids: await ids(db, "SELECT id FROM transfer_pairs"),
+      link_ids: await ids(db, "SELECT id FROM payback_links"),
+    });
+  },
   savePreferences: (l, _, rng) =>
     l.savePreferences({ showCents: rng() < 0.5, spendingChart: pick(rng, ["flexible", "band"]) }),
 };

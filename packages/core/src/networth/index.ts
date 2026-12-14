@@ -65,7 +65,8 @@ const buildTimeline = (
 
 const buildTimelines = (input: NetWorthInput, from: IsoDate, backfill: boolean): Timeline[] => {
   const blocked = !backfill || isBackfillBlocked(input.accounts);
-  const start = from > switchDate(input.accounts) ? from : switchDate(input.accounts);
+  const switched = switchDate(input.accounts, input.balances);
+  const start = from > switched ? from : switched;
   return [...groupByAccount(input.balances)].flatMap(([accountId, known]) => {
     const account = input.accounts.find((a) => a.id === accountId);
     const first = known[0];

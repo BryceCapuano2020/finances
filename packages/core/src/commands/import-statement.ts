@@ -1,6 +1,7 @@
 import { type Args, validateArgs } from "../objects/args.ts";
 import { owedStatement, tieOut } from "../statements/tie-out.ts";
 import type { Statement } from "../statements/types.ts";
+import { looselySame } from "../sync/words.ts";
 import { type Command, type Op, refused } from "./types.ts";
 
 export const MAX_STATEMENT_ROWS = 1_000;
@@ -48,13 +49,6 @@ const fields: Args = {
   ...importStatementArgs,
   import_id: { kind: "id" },
   existing: { kind: "list", of: { kind: "object", fields: { id: { kind: "id" }, ...row } } },
-};
-
-const words = (text: string) => new Set(text.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []);
-
-const looselySame = (a: string, b: string) => {
-  const [x, y] = [words(a), words(b)];
-  return !x.size || !y.size || [...x].some((w) => y.has(w));
 };
 
 export const freshRows = (rows: StatementRow[], existing: LedgerRow[]) => {

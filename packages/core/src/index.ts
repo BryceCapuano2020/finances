@@ -23,4 +23,5 @@ export * from "./recurring/index.ts";
 export { liveStreams } from "./recurring/live.ts";
 export * from "./review/index.ts";
 export * from "./statements/index.ts";
+export * from "./sync/index.ts";
 export * from "./views/index.ts";
