@@ -87,3 +87,21 @@ it("saves rule tags and hides without touching a user's own spending choice", as
   expect(byId("t1")).toMatchObject({ tagIds: ["trip"], countAsSpending: false });
   expect(byId("t2")).toMatchObject({ tagIds: ["trip"], countAsSpending: true });
 });
+
+it("logs the categorization after a sync as an All rules batch that can be undone", async () => {
+  const { db, ledger } = await setup();
+  await ledger.upsertTransactions([
+    makeTransaction({ id: "t1", date: "2030-11-01", categoryId: null }),
+  ]);
+  await runSync(ledger, [], TODAY, undefined, (snapshot) =>
+    snapshot.transactions.map((t) => ({ ...t, categoryId: "c1" })),
+  );
+  const [batch] = (await ledger.changes(null, 5)).batches;
+  expect(batch?.actor).toEqual({ kind: "rule", ruleId: "all", name: "All rules" });
+  expect(batch?.rows).toContainEqual(
+    expect.objectContaining({ entityId: "t1", field: "category_id", after: "c1" }),
+  );
+  await ledger.undoChange(batch?.id ?? "", false);
+  const row = await db.prepare("SELECT category_id FROM transactions WHERE id = 't1'").first();
+  expect(row).toEqual({ category_id: null });
+});

@@ -5,7 +5,13 @@ import { changeFixture, dump } from "../../../test/changes/fixture.ts";
 import type { OverridableLedger } from "../ledger.ts";
 import { TRACKED, tracked } from "./tracked.ts";
 
-const FULL = ["transactions", "account_balances", "statement_imports"];
+const FULL = [
+  "transactions",
+  "account_balances",
+  "statement_imports",
+  "plaid_account_links",
+  "transaction_flags",
+];
 
 interface Row {
   key: ChangeRecord;
@@ -107,6 +113,11 @@ const ROWS: Record<string, Row> = {
     key: { id: "b1" },
     values: { charge_id: "t1", payback_id: "t2", confirmed: 1, dismissed: 0 },
   },
+  transaction_flags: { key: { transaction_id: "t3" }, values: { reason: "unmatched" } },
+  plaid_account_links: {
+    key: { plaid_account_id: "p1" },
+    values: { item_id: "item1", monarch_account_id: "a1", confirmed_at: STAMP },
+  },
   saved_filters: { key: { id: "f1" }, values: { name: "Buses", query_json: "{}" } },
   budget_settings: {
     key: { id: 1 },
@@ -153,6 +164,24 @@ describe("tracked tables", () => {
   it.each(FULL)("tracks every column of %s", async (table) => {
     const { db } = await changeFixture();
     expect(tracked(table).columns.sort()).toEqual((await columnsOf(db, table)).sort());
+  });
+
+  it("tracks closing and keeping an account by statement", async () => {
+    const { db, ledger, undoLatest } = await seeded();
+    const before = await dump(db);
+    await ledger.run(
+      write({
+        kind: "update",
+        table: "accounts",
+        key: { id: "a1" },
+        values: { closed_on: "2030-01-31", source: "manual" },
+      }),
+      null,
+    );
+    const row = await db.prepare("SELECT closed_on, source FROM accounts WHERE id = 'a1'").first();
+    expect(row).toEqual({ closed_on: "2030-01-31", source: "manual" });
+    await undoLatest();
+    expect(await dump(db)).toEqual(before);
   });
 
   it("has a round trip row for every tracked table", () => {

@@ -16,6 +16,8 @@ import { type LedgerPreferences, ledgerPreferences } from "./ledger-preferences.
 import { type LedgerReads, ledgerReads } from "./ledger-read.ts";
 import { type LedgerRulesApply, ledgerRulesApply } from "./ledger-rules-apply.ts";
 import { type LedgerWrites, ledgerWrites } from "./ledger-write.ts";
+import { type ChunkRunner, chunkRunner } from "./write/chunks.ts";
+import { type SyncRecategorize, syncRecategorize } from "./write/recategorize.ts";
 import {
   type CommandOutcome,
   type CommandRunner,
@@ -33,7 +35,9 @@ export interface OverridableLedger
     LedgerChanges,
     LedgerPreferences,
     LedgerImport,
-    CommandRunner {
+    CommandRunner,
+    ChunkRunner,
+    SyncRecategorize {
   accounts(): Promise<Account[]>;
   setOverride(transactionId: string, override: TransactionPatch): Promise<boolean>;
   setOverrides(
@@ -67,6 +71,8 @@ export const d1Ledger = (
     ...ledgerPreferences(db, log),
     ...ledgerImport(db),
     ...commands,
+    ...chunkRunner(commands),
+    ...syncRecategorize(db, commands),
     setOverride: async (id, override) =>
       (await commands.run(updateTransaction, { id, set: defined(override) })).ok,
     setOverrides: (ids, override, options) =>

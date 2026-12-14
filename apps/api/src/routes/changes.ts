@@ -43,6 +43,8 @@ export const changeRoutes = (store: () => OverridableLedger) => {
     switch (outcome.kind) {
       case "missing":
         return notFound("session");
+      case "sync":
+        return badRequest("undo sync runs from Connections");
       case "undone":
         return conflict("session was already undone");
       case "stale":
@@ -58,7 +60,7 @@ export const changeRoutes = (store: () => OverridableLedger) => {
       case "missing":
         return notFound("change");
       case "sync":
-        return badRequest("sync changes cannot be undone");
+        return badRequest("undo the sync run");
       case "undone":
         return conflict("change was already undone");
       case "stale":
