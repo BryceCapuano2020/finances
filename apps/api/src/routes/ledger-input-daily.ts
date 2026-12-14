@@ -28,6 +28,7 @@ const queryFields: Fields<TransactionQuery> = {
   to: isDate,
   reviewed: isBoolean,
   direction: oneOf("in", "out"),
+  unmatched: isBoolean,
 };
 
 const filterFields: Fields<Omit<SavedFilter, "id">> = {
@@ -102,6 +103,7 @@ export const parseSearchParams = (params: URLSearchParams): TransactionQuery | n
     to: params.get("to"),
     reviewed: toBoolean(params.get("reviewed")),
     direction: params.get("direction"),
+    unmatched: toBoolean(params.get("unmatched")),
   };
   const defined = Object.fromEntries(
     Object.entries(candidate).flatMap(([key, value]) => {

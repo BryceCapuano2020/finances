@@ -1,9 +1,14 @@
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { beforeAll, expect, it } from "vitest";
 import { testD1 } from "../../../test/d1.ts";
-import { executionCtx, fakePlaid, plaidEnv, plaidError } from "../../../test/plaid/fake.ts";
-import { plaidItems } from "./items.ts";
-import { tokenVault } from "./vault.ts";
+import {
+  executionCtx,
+  fakePlaid,
+  plaidEnv,
+  plaidError,
+  seedItem,
+} from "../../../test/plaid/fake.ts";
+import { tryLock } from "./locks.ts";
 import { plaidWebhook } from "./webhook.ts";
 
 const NOW = new Date("2030-11-10T12:00:00Z");
@@ -34,12 +39,7 @@ const setup = async (kid: string, overrides: Record<string, unknown> = {}) => {
     "/webhook_verification_key/get": { key: { ...jwk, kid } },
     ...overrides,
   });
-  await plaidItems(db, await tokenVault(env.PLAID_TOKEN_KEY ?? "")).add(
-    "item-1",
-    "Test Bank",
-    "access-secret-1",
-    "t",
-  );
+  await seedItem(db);
   const hook = plaidWebhook({ fetch: fake.fetchFn, now: () => NOW });
   const send = async (body: string, token?: string) => {
     const exec = executionCtx();
@@ -79,10 +79,8 @@ it("rejects a missing header, a tampered body and a stale token", async () => {
   expect(fake.seen.some((s) => s.path === "/accounts/get")).toBe(false);
 });
 
-it("records item errors and syncs", async () => {
-  const { db, send } = await setup("kid-err-0001", {
-    "/accounts/get": plaidError("ITEM_LOGIN_REQUIRED"),
-  });
+it("records an item error without syncing", async () => {
+  const { db, fake, send } = await setup("kid-err-0001");
   const body = event({
     webhook_type: "ITEM",
     webhook_code: "ERROR",
@@ -91,6 +89,34 @@ it("records item errors and syncs", async () => {
   expect((await send(body, await signed(body, "kid-err-0001"))).status).toBe(200);
   const row = await db.prepare("SELECT error FROM plaid_items").first<{ error: string | null }>();
   expect(row?.error).toBe("ITEM_LOGIN_REQUIRED");
+  expect(fake.seen.some((s) => s.path === "/accounts/get")).toBe(false);
+});
+
+it("stores the consent expiry and the new accounts badge on its own item", async () => {
+  const { db, fake, send } = await setup("kid-health-0001");
+  const expiring = event({
+    webhook_type: "ITEM",
+    webhook_code: "PENDING_EXPIRATION",
+    consent_expiration_time: "2030-12-01T00:00:00Z",
+  });
+  await send(expiring, await signed(expiring, "kid-health-0001"));
+  const badge = event({ webhook_type: "ITEM", webhook_code: "NEW_ACCOUNTS_AVAILABLE" });
+  await send(badge, await signed(badge, "kid-health-0001"));
+  const row = await db
+    .prepare("SELECT consent_expires_at, new_accounts FROM plaid_items WHERE item_id = 'item-1'")
+    .first();
+  expect(row).toEqual({ consent_expires_at: "2030-12-01T00:00:00Z", new_accounts: 1 });
+  expect(fake.seen.some((s) => s.path === "/accounts/get")).toBe(false);
+});
+
+it("keeps a sync request that arrives while another sync holds the lock", async () => {
+  const { db, fake, send } = await setup("kid-busy-0001");
+  await tryLock(db, NOW);
+  const body = event({});
+  await send(body, await signed(body, "kid-busy-0001"));
+  expect(fake.seen.some((s) => s.path === "/accounts/get")).toBe(false);
+  const row = await db.prepare("SELECT sync_requested_at FROM plaid_items").first();
+  expect(row).toEqual({ sync_requested_at: NOW.toISOString() });
 });
 
 it("ignores events it does not act on", async () => {

@@ -2,18 +2,12 @@ import { Hono } from "hono";
 import { decodeProtectedHeader, importJWK, type JWK, jwtVerify } from "jose";
 import type { Env } from "../../env.ts";
 import { type PlaidApi, type PlaidDeps, plaidConfig } from "./client.ts";
+import { type WebhookEvent, webhookEffect } from "./health.ts";
 import { plaidItems } from "./items.ts";
 import { firstSeen } from "./locks.ts";
 import { runPlaidSync } from "./source.ts";
 
 const MAX_TOKEN_AGE = "5 min";
-const SYNC_EVENTS = new Set([
-  "TRANSACTIONS:SYNC_UPDATES_AVAILABLE",
-  "TRANSACTIONS:DEFAULT_UPDATE",
-  "HOLDINGS:DEFAULT_UPDATE",
-  "ITEM:ERROR",
-  "ITEM:LOGIN_REPAIRED",
-]);
 
 const KEY_ID_SHAPE = /^[A-Za-z0-9_-]{8,64}$/;
 const UNKNOWN_KEY_MINUTES = 10;
@@ -65,13 +59,6 @@ const verifyWebhook = async (
   }
 };
 
-interface WebhookEvent {
-  webhook_type: string;
-  webhook_code: string;
-  item_id?: string;
-  error?: { error_code?: string } | null;
-}
-
 export const plaidWebhook = (deps: PlaidDeps = {}) =>
   new Hono<{ Bindings: Env }>().post("/", async (c) => {
     const config = await plaidConfig(c.env, deps);
@@ -84,15 +71,18 @@ export const plaidWebhook = (deps: PlaidDeps = {}) =>
     if (!(await firstSeen(c.env.DB, await sha256Hex(token), now))) return c.json({ ok: true });
 
     const event = JSON.parse(body) as WebhookEvent;
-    if (!SYNC_EVENTS.has(`${event.webhook_type}:${event.webhook_code}`))
-      return c.json({ ok: true });
+    const effect = webhookEffect(event, now);
+    const itemId = event.item_id;
+    if (!effect || !itemId) return c.json({ ok: true });
 
-    const record = async () => {
-      if (event.webhook_type !== "ITEM" || !event.item_id) return;
-      const error =
-        event.webhook_code === "ERROR" ? (event.error?.error_code ?? "ITEM_ERROR") : null;
-      await plaidItems(c.env.DB, config.vault).setError(event.item_id, error, now.toISOString());
+    const items = plaidItems(c.env.DB, config.vault);
+    const apply = async () => {
+      const stamp = now.toISOString();
+      await items.patch(itemId, effect.patch, stamp);
+      if (!effect.sync) return;
+      await items.requestSync(itemId, stamp);
+      await runPlaidSync(c.env, deps);
     };
-    c.executionCtx.waitUntil(record().then(() => runPlaidSync(c.env, deps)));
+    c.executionCtx.waitUntil(apply());
     return c.json({ ok: true });
   });

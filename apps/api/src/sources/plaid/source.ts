@@ -1,244 +1,232 @@
-import { type LedgerWriter, type Source, type Transaction, todayIso } from "@finances/core";
+import { type LedgerWriter, type Source, syncAccounts, todayIso } from "@finances/core";
+import type { OverridableLedger } from "../../db/ledger.ts";
 import type { Env } from "../../env.ts";
 import { runSync, SKIPPED } from "../../sync.ts";
 import { ledgerFor, type PlaidApi, type PlaidDeps, PlaidError, plaidConfig } from "./client.ts";
+import { drainRequested } from "./drain.ts";
 import { syncFlows } from "./flows.ts";
 import { itemErrorCode } from "./item-errors.ts";
 import { type PlaidItem, type PlaidItems, plaidItems } from "./items.ts";
-import { tryLock, unlock } from "./locks.ts";
 import { fetchMissingLogos } from "./logos.ts";
 import {
   mapAccounts,
   mapHoldings,
-  mapTransaction,
   type PlaidAccount,
   type PlaidHolding,
   type PlaidSecurity,
-  type PlaidTransaction,
-  pendingMoves,
 } from "./map.ts";
+import { syncRuns } from "./runs.ts";
+import { syncItemTransactions } from "./sync-item.ts";
+import { committed, SYNC_ACTOR, syncLedger, toBankAccounts } from "./writes.ts";
 
-const PAGE_SIZE = 500;
-const MUTATION_RETRIES = 3;
-interface SyncPage {
-  added: PlaidTransaction[];
-  modified: PlaidTransaction[];
-  removed: { transaction_id: string }[];
-  next_cursor: string;
-  has_more: boolean;
+const STALE_HOURS = 12;
+
+interface Counts {
+  accounts: number;
+  transactions: number;
+  removed: number;
+  holdings: number;
+  holdingsSkipped: number;
+  flows: number;
+  flowsSkipped: number;
 }
 
-const optional = async <T>(request: Promise<T>, skipped: string[]): Promise<T | null> =>
-  request.catch((e: unknown) => {
-    skipped.push(e instanceof PlaidError ? e.code : e instanceof Error ? e.message : String(e));
-    return null;
-  });
+interface ItemResult {
+  counts: Counts;
+  notes: string[];
+  failed: boolean;
+}
 
-const CHUNK = 90;
+interface Context {
+  api: PlaidApi;
+  db: D1Database;
+  items: PlaidItems;
+  writer: LedgerWriter;
+  ledger: OverridableLedger;
+  now: Date;
+  timeZone: string | undefined;
+  institutionIds: Map<string, string>;
+}
 
-const CONFIDENT = new Set(["very_high", "high", "medium"]);
+const empty = (): Counts => ({
+  accounts: 0,
+  transactions: 0,
+  removed: 0,
+  holdings: 0,
+  holdingsSkipped: 0,
+  flows: 0,
+  flowsSkipped: 0,
+});
 
-const keepUserState = async (db: D1Database, rows: Transaction[]): Promise<Transaction[]> => {
-  const known = new Map<string, { category_id: string | null; reviewed: number }>();
-  for (let i = 0; i < rows.length; i += CHUNK) {
-    const ids = rows.slice(i, i + CHUNK).map((t) => t.id);
-    const { results } = await db
-      .prepare(
-        `SELECT id, category_id, reviewed FROM transactions
-         WHERE id IN (${ids.map(() => "?").join(",")})`,
-      )
-      .bind(...ids)
-      .all<{ id: string; category_id: string | null; reviewed: number }>();
-    for (const r of results) known.set(r.id, r);
-  }
-  return rows.map((t) => {
-    const before = known.get(t.id);
-    return {
-      ...t,
-      categoryId: before?.category_id ?? t.categoryId,
-      reviewed: before?.reviewed === 1 && CONFIDENT.has(t.categoryConfidence ?? ""),
-    };
-  });
-};
+const reason = (e: unknown) =>
+  e instanceof PlaidError ? e.code : e instanceof Error ? e.message : String(e);
 
-const syncTransactions = async (
-  api: PlaidApi,
-  db: D1Database,
-  writer: LedgerWriter,
-  item: PlaidItem,
-) => {
-  let cursor = item.cursor ?? "";
-  const counts = { transactions: 0, removed: 0 };
-  const removed: string[] = [];
-  for (let hasMore = true; hasMore; ) {
-    const page = await api<SyncPage>("/transactions/sync", {
-      access_token: item.accessToken,
-      ...(cursor && { cursor }),
-      count: PAGE_SIZE,
-    });
-    const incoming = [...page.added, ...page.modified];
-    const changed = await keepUserState(db, incoming.map(mapTransaction));
-    if (changed.length > 0) await writer.upsertTransactions(changed);
-    const moves = pendingMoves(incoming);
-    if (moves.length > 0) await writer.carryOverrides(moves);
-    removed.push(...page.removed.map((r) => `plaid:${r.transaction_id}`));
-    counts.transactions += changed.length;
-    cursor = page.next_cursor;
-    hasMore = page.has_more;
-  }
-  if (removed.length > 0) await writer.removeTransactions(removed);
-  counts.removed = removed.length;
-  return { counts, cursor };
-};
-
-const syncTransactionsWithRetry = async (
-  api: PlaidApi,
-  db: D1Database,
-  writer: LedgerWriter,
-  item: PlaidItem,
-) => {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await syncTransactions(api, db, writer, item);
-    } catch (e) {
-      const mutated =
-        e instanceof PlaidError && e.code === "TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION";
-      if (!mutated || attempt >= MUTATION_RETRIES) throw e;
-    }
-  }
-};
-
-const loadProducts = async (
-  api: PlaidApi,
-  items: PlaidItems,
-  item: PlaidItem,
-  institutionIds: Map<string, string>,
-) => {
-  const { item: info } = await api<{ item: { products: string[]; institution_id?: string } }>(
+const loadProducts = async (ctx: Context, item: PlaidItem) => {
+  const { item: info } = await ctx.api<{ item: { products: string[]; institution_id?: string } }>(
     "/item/get",
     { access_token: item.accessToken },
   );
-  if (info.institution_id) institutionIds.set(item.institutionName, info.institution_id);
-  await items.setProducts(item.itemId, info.products);
+  if (info.institution_id) ctx.institutionIds.set(item.institutionName, info.institution_id);
+  await ctx.items.setProducts(item.itemId, info.products);
   return info.products;
 };
 
-const syncPlaid = async (
-  api: PlaidApi,
-  db: D1Database,
-  items: PlaidItems,
-  writer: LedgerWriter,
-  now: Date,
+const syncInvestments = async (
+  ctx: Context,
+  item: PlaidItem,
+  externalIds: Map<string, string>,
+  counts: Counts,
+  notes: string[],
 ) => {
-  const counts = { accounts: 0, transactions: 0, removed: 0, holdings: 0, flows: 0 };
-  const failures: string[] = [];
-  const holdingsSkipped: string[] = [];
-  const flowsSkipped: string[] = [];
-  const stamp = now.toISOString();
-
-  const institutionIds = new Map<string, string>();
-  const linked = await items.withTokens();
-  for (const item of linked) {
-    try {
-      const body = { access_token: item.accessToken };
-      const fetched = await api<{ accounts: PlaidAccount[] }>("/accounts/get", body);
-      const mapped = mapAccounts(fetched.accounts, item.institutionName, stamp);
-      await writer.upsertAccounts(mapped);
-      await items.linkAccounts(
-        item.itemId,
-        mapped.map((a) => a.id),
-      );
-
-      const products = item.products ?? (await loadProducts(api, items, item, institutionIds));
-      if (products.includes("transactions")) {
-        const synced = await syncTransactionsWithRetry(api, db, writer, item);
-        await items.saveCursor(item.itemId, synced.cursor, stamp);
-        counts.transactions += synced.counts.transactions;
-        counts.removed += synced.counts.removed;
-      }
-
-      const investments = products.includes("investments")
-        ? mapped.filter((a) => a.type === "investment")
-        : [];
-      const held =
-        investments.length > 0
-          ? await optional(
-              api<{ holdings: PlaidHolding[]; securities: PlaidSecurity[] }>(
-                "/investments/holdings/get",
-                body,
-              ),
-              holdingsSkipped,
-            )
-          : null;
-      if (held) {
-        const byAccount = mapHoldings(held.holdings, held.securities);
-        for (const account of investments) {
-          const holdings = byAccount.get(account.id) ?? [];
-          await writer.replaceHoldings(account.id, holdings);
-          counts.holdings += holdings.length;
-        }
-      }
-      if (investments.length > 0) {
-        const flows = await optional(
-          syncFlows(
-            api,
-            db,
-            item.accessToken,
-            investments.map((a) => a.externalId),
-            todayIso(now),
-          ),
-          flowsSkipped,
-        );
-        counts.flows += flows ?? 0;
-      }
-      counts.accounts += mapped.length;
-      await items.setError(item.itemId, null, stamp);
-    } catch (e) {
-      failures.push(`${item.institutionName}: ${e instanceof Error ? e.message : String(e)}`);
-      const code = itemErrorCode(e);
-      if (code) await items.setError(item.itemId, code, stamp);
+  if (externalIds.size === 0) return;
+  const held = await ctx
+    .api<{ holdings: PlaidHolding[]; securities: PlaidSecurity[] }>("/investments/holdings/get", {
+      access_token: item.accessToken,
+    })
+    .catch((e: unknown) => {
+      counts.holdingsSkipped += 1;
+      notes.push(`holdings skipped: ${reason(e)}`);
+    });
+  if (held) {
+    const byAccount = mapHoldings(held.holdings, held.securities);
+    for (const id of externalIds.keys()) {
+      const holdings = byAccount.get(id) ?? [];
+      await ctx.writer.replaceHoldings(id, holdings);
+      counts.holdings += holdings.length;
     }
   }
-
-  await fetchMissingLogos(api, db, linked, institutionIds, stamp);
-  const complete = failures.length === 0;
-  if (complete) await writer.replaceRecurring("plaid", []);
-  const notes = [
-    ...failures,
-    ...holdingsSkipped.map((code) => `holdings skipped: ${code}`),
-    ...flowsSkipped.map((code) => `flows skipped: ${code}`),
-  ];
-  return {
-    source: "plaid" as const,
-    ok: complete,
-    counts: {
-      ...counts,
-      holdingsSkipped: holdingsSkipped.length,
-      flowsSkipped: flowsSkipped.length,
-    },
-    ...(notes.length > 0 && { error: notes.join("; ") }),
-  };
+  const flows = await syncFlows(
+    ctx.api,
+    ctx.db,
+    item.accessToken,
+    [...externalIds.values()],
+    todayIso(ctx.now),
+  ).catch((e: unknown) => {
+    counts.flowsSkipped += 1;
+    notes.push(`flows skipped: ${reason(e)}`);
+  });
+  counts.flows += flows ?? 0;
 };
 
-export const plaidSource = (env: Env, deps: PlaidDeps = {}): Source => ({
+const syncItem = async (ctx: Context, itemId: string): Promise<ItemResult> => {
+  const counts = empty();
+  const notes: string[] = [];
+  const item = await ctx.items.get(itemId);
+  if (item?.status !== "live") return { counts, notes, failed: false };
+  const stamp = ctx.now.toISOString();
+  try {
+    const fetched = await ctx.api<{ accounts: PlaidAccount[] }>("/accounts/get", {
+      access_token: item.accessToken,
+    });
+    const mapped = mapAccounts(fetched.accounts, item.institutionName, stamp);
+    committed(
+      syncAccounts.name,
+      await ctx.ledger.run(
+        syncAccounts,
+        { item_id: item.itemId, accounts: toBankAccounts(mapped) },
+        { actor: SYNC_ACTOR },
+      ),
+    );
+    await ctx.items.linkAccounts(
+      item.itemId,
+      mapped.map((a) => a.id),
+    );
+    counts.accounts += mapped.length;
+
+    const products = item.products ?? (await loadProducts(ctx, item));
+    if (products.includes("transactions")) {
+      const synced = await syncItemTransactions(
+        {
+          api: ctx.api,
+          db: ctx.db,
+          items: ctx.items,
+          runs: syncRuns(ctx.db),
+          ledger: ctx.ledger,
+          now: () => stamp,
+          timeZone: ctx.timeZone,
+        },
+        item,
+      );
+      counts.transactions += synced.counts.transactions;
+      counts.removed += synced.counts.removed;
+    }
+    if (products.includes("investments")) {
+      const investments = mapped.filter((a) => a.type === "investment");
+      await syncInvestments(
+        ctx,
+        item,
+        new Map(investments.map((a) => [a.id, a.externalId])),
+        counts,
+        notes,
+      );
+    }
+    await ctx.items.setError(item.itemId, null, stamp);
+    await ctx.items.markSynced(item.itemId, stamp);
+    return { counts, notes, failed: false };
+  } catch (e) {
+    const code = itemErrorCode(e);
+    if (code) await ctx.items.setError(item.itemId, code, stamp);
+    return { counts, notes: [`${item.institutionName}: ${reason(e)}`], failed: true };
+  }
+};
+
+const sum = (results: ItemResult[]) =>
+  results.reduce((total, r) => {
+    for (const key of Object.keys(total) as (keyof Counts)[]) total[key] += r.counts[key];
+    return total;
+  }, empty());
+
+interface SourceOptions {
+  stale?: boolean;
+}
+
+export const plaidSource = (
+  env: Env,
+  deps: PlaidDeps = {},
+  { stale = true }: SourceOptions = {},
+): Source => ({
   name: "plaid",
   sync: async (writer) => {
     const config = await plaidConfig(env, deps);
     if (!config) return { source: "plaid", ok: false, counts: {}, error: "Plaid not configured" };
-    const now = (deps.now ?? (() => new Date()))();
-    if (!(await tryLock(env.DB, now)))
+    const clock = deps.now ?? (() => new Date());
+    const now = clock();
+    const items = plaidItems(env.DB, config.vault);
+    if (stale)
+      await items.requestStale(
+        new Date(now.getTime() - STALE_HOURS * 3_600_000).toISOString(),
+        now.toISOString(),
+      );
+    const ctx: Context = {
+      api: config.api,
+      db: env.DB,
+      items,
+      writer,
+      ledger: syncLedger(env.DB, () => clock().toISOString()),
+      now,
+      timeZone: env.APP_TIME_ZONE,
+      institutionIds: new Map(),
+    };
+    const results = await drainRequested(env.DB, items, clock, (id) => syncItem(ctx, id));
+    if (!results)
       return { source: "plaid", ok: false, counts: {}, error: `${SKIPPED} sync already running` };
-    try {
-      return await syncPlaid(config.api, env.DB, plaidItems(env.DB, config.vault), writer, now);
-    } finally {
-      await unlock(env.DB);
-    }
+    const linked = await items.withTokens();
+    await fetchMissingLogos(config.api, env.DB, linked, ctx.institutionIds, now.toISOString());
+    const ok = results.every((r) => !r.failed);
+    if (ok) await writer.replaceRecurring("plaid", []);
+    const notes = results.flatMap((r) => r.notes);
+    return {
+      source: "plaid" as const,
+      ok,
+      counts: { ...sum(results) },
+      ...(notes.length > 0 && { error: notes.join("; ") }),
+    };
   },
 });
 
 export const runPlaidSync = (env: Env, deps: PlaidDeps = {}) =>
   runSync(
     ledgerFor(deps, env.DB),
-    [plaidSource(env, deps)],
+    [plaidSource(env, deps, { stale: false })],
     todayIso((deps.now ?? (() => new Date()))(), env.APP_TIME_ZONE),
   );

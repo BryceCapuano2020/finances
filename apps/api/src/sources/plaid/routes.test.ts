@@ -7,6 +7,7 @@ import {
   plaidError,
   plaidLedger,
 } from "../../../test/plaid/fake.ts";
+import type { Env } from "../../env.ts";
 import { plaidRoutes } from "./routes.ts";
 
 const setup = (overrides = {}) => {
@@ -19,6 +20,16 @@ const setup = (overrides = {}) => {
     ledger: () => ledger,
   });
   return { db, fake, log, routes, env: plaidEnv(db), exec: executionCtx() };
+};
+
+const linked = async (routes: ReturnType<typeof plaidRoutes>, env: Env) => {
+  const exec = executionCtx();
+  const exchange = post("/exchange", { public_token: "p", institution_name: "Test Bank" });
+  await routes.request(exchange.path, exchange.init, env, exec.ctx);
+  const confirm = post("/items/item-1/confirm", { matches: {} });
+  const res = await routes.request(confirm.path, confirm.init, env, exec.ctx);
+  await exec.done();
+  return res;
 };
 
 const post = (path: string, body: unknown) => ({
@@ -38,6 +49,7 @@ it("creates a link token with the products and webhook", async () => {
     products: ["transactions"],
     additional_consented_products: ["liabilities"],
     webhook: "https://api.example.test/webhooks/plaid",
+    redirect_uri: "https://api.example.test/connect/oauth",
     user: { client_user_id: "owner" },
   });
   expect(fake.seen[0]?.body).not.toHaveProperty("optional_products");
@@ -63,12 +75,10 @@ it("rejects an unknown link kind", async () => {
 });
 
 it("removes a dead item through POST /items/:id/remove", async () => {
-  const { db, fake, log, routes, env, exec } = setup({
+  const { db, fake, log, routes, env } = setup({
     "/item/remove": plaidError("ITEM_NOT_FOUND"),
   });
-  const first = post("/exchange", { public_token: "p", institution_name: "Test Bank" });
-  await routes.request(first.path, first.init, env, exec.ctx);
-  await exec.done();
+  await linked(routes, env);
   expect((await routes.request("/items/item-1/remove", { method: "POST" }, env)).status).toBe(200);
   expect(fake.seen.some((s) => s.path === "/item/remove")).toBe(true);
   expect(log.some((l) => l.startsWith("closeAccounts"))).toBe(true);
@@ -76,19 +86,45 @@ it("removes a dead item through POST /items/:id/remove", async () => {
   expect((await routes.request("/items/nope/remove", { method: "POST" }, env)).status).toBe(404);
 });
 
-it("exchanges a public token, encrypts the token and starts a sync", async () => {
+it("exchanges a public token into a preview item without syncing the ledger", async () => {
   const { db, fake, routes, env, exec } = setup();
   const { path, init } = post("/exchange", {
     public_token: "public-1",
     institution_name: "Test Bank",
+    institution_id: "ins_test",
   });
   const res = await routes.request(path, init, env, exec.ctx);
   expect(await res.json()).toEqual({ itemId: "item-1" });
   await exec.done();
   const row = await db.prepare("SELECT * FROM plaid_items").first<Record<string, string>>();
+  expect(row).toMatchObject({ status: "preview", institution_id: "ins_test" });
   expect(row?.access_token_enc).toBeTruthy();
   expect(JSON.stringify(row)).not.toContain("access-secret-1");
-  expect(fake.seen.some((s) => s.path === "/transactions/sync")).toBe(true);
+  expect(fake.seen.some((s) => s.path === "/transactions/sync")).toBe(false);
+  expect(await db.prepare("SELECT 1 FROM transactions").first()).toBeNull();
+});
+
+it("refuses a second item for a linked institution before exchanging", async () => {
+  const { fake, routes, env, exec } = setup();
+  const first = post("/exchange", { public_token: "p", institution_id: "ins_test" });
+  await routes.request(first.path, first.init, env, exec.ctx);
+  fake.seen.length = 0;
+  const again = post("/exchange", { public_token: "p2", institution_id: "ins_test" });
+  const res = await routes.request(again.path, again.init, env, exec.ctx);
+  expect(res.status).toBe(409);
+  expect(await res.json()).toEqual({ error: "Use Reconnect", itemId: "item-1" });
+  expect(fake.seen).toEqual([]);
+});
+
+it("discards a preview item at Plaid and refuses to discard a live one", async () => {
+  const { db, fake, routes, env, exec } = setup();
+  const first = post("/exchange", { public_token: "p", institution_id: "ins_test" });
+  await routes.request(first.path, first.init, env, exec.ctx);
+  expect((await routes.request("/items/item-1/discard", { method: "POST" }, env)).status).toBe(200);
+  expect(fake.seen.some((s) => s.path === "/item/remove")).toBe(true);
+  expect(await db.prepare("SELECT 1 FROM plaid_items").first()).toBeNull();
+  await linked(routes, env);
+  expect((await routes.request("/items/item-1/discard", { method: "POST" }, env)).status).toBe(409);
 });
 
 it("rejects an exchange without a public token", async () => {
@@ -98,10 +134,8 @@ it("rejects an exchange without a public token", async () => {
 });
 
 it("lists items without tokens and shows errors", async () => {
-  const { db, routes, env, exec } = setup();
-  const { path, init } = post("/exchange", { public_token: "p", institution_name: "Test Bank" });
-  await routes.request(path, init, env, exec.ctx);
-  await exec.done();
+  const { db, routes, env } = setup();
+  await linked(routes, env);
   await db.prepare("UPDATE plaid_items SET error = 'ITEM_LOGIN_REQUIRED'").run();
   const text = await (await routes.request("/items", {}, env)).text();
   expect(JSON.parse(text).items).toEqual([
@@ -110,16 +144,20 @@ it("lists items without tokens and shows errors", async () => {
       institutionName: "Test Bank",
       error: "ITEM_LOGIN_REQUIRED",
       createdAt: expect.any(String),
+      status: "live",
+      consentExpiresAt: null,
+      lastSyncedAt: expect.any(String),
+      syncRequested: false,
+      historyReady: false,
+      newAccounts: false,
     },
   ]);
   expect(text).not.toContain("access");
 });
 
 it("removes an item at Plaid and deletes the row", async () => {
-  const { db, fake, routes, env, exec } = setup();
-  const { path, init } = post("/exchange", { public_token: "p", institution_name: "Test Bank" });
-  await routes.request(path, init, env, exec.ctx);
-  await exec.done();
+  const { db, fake, routes, env } = setup();
+  await linked(routes, env);
   expect((await routes.request("/items/item-1", { method: "DELETE" }, env)).status).toBe(200);
   expect(fake.seen.find((s) => s.path === "/item/remove")?.body.access_token).toBe(
     "access-secret-1",
@@ -138,10 +176,8 @@ it("answers 503 when unconfigured and 502 with the Plaid code on failure", async
 });
 
 it("creates an update mode link token for an existing item", async () => {
-  const { fake, routes, env, exec } = setup();
-  const { path, init } = post("/exchange", { public_token: "p", institution_name: "Test Bank" });
-  await routes.request(path, init, env, exec.ctx);
-  await exec.done();
+  const { fake, routes, env } = setup();
+  await linked(routes, env);
   const req = post("/link-token", { itemId: "item-1" });
   const res = await routes.request(req.path, req.init, env);
   expect(await res.json()).toEqual({ linkToken: "link-sandbox-1" });
@@ -162,10 +198,8 @@ it("404s update mode for an unknown item", async () => {
 });
 
 it("clears the item error and syncs when repaired", async () => {
-  const { db, fake, routes, env, exec } = setup();
-  const first = post("/exchange", { public_token: "p", institution_name: "Test Bank" });
-  await routes.request(first.path, first.init, env, exec.ctx);
-  await exec.done();
+  const { db, fake, routes, env } = setup();
+  await linked(routes, env);
   await db.prepare("UPDATE plaid_items SET error = 'ITEM_LOGIN_REQUIRED'").run();
   fake.seen.length = 0;
   const again = executionCtx();
@@ -196,7 +230,6 @@ it("creates a sandbox item through the same path as exchange", async () => {
     .prepare("SELECT institution_name FROM plaid_items")
     .first<{ institution_name: string }>();
   expect(row?.institution_name).toBe("Sandbox");
-  expect(fake.seen.some((s) => s.path === "/accounts/get")).toBe(true);
 });
 
 it("hides the sandbox route outside sandbox", async () => {
@@ -211,10 +244,8 @@ it("hides the sandbox route outside sandbox", async () => {
 });
 
 it("closes the item's accounts when it is removed", async () => {
-  const { fake, log, routes, env, exec } = setup();
-  const { path, init } = post("/exchange", { public_token: "p", institution_name: "Test Bank" });
-  await routes.request(path, init, env, exec.ctx);
-  await exec.done();
+  const { fake, log, routes, env } = setup();
+  await linked(routes, env);
   expect((await routes.request("/items/item-1", { method: "DELETE" }, env)).status).toBe(200);
   const removed = log.find((l) => l.startsWith("closeAccounts"));
   expect(removed?.split(" ")[1]?.split(",").sort()).toEqual([
@@ -229,10 +260,8 @@ it("closes the item's accounts when it is removed", async () => {
 });
 
 it("treats ITEM_NOT_FOUND on removal as already removed", async () => {
-  const { db, log, routes, env, exec } = setup({ "/item/remove": plaidError("ITEM_NOT_FOUND") });
-  const { path, init } = post("/exchange", { public_token: "p", institution_name: "Test Bank" });
-  await routes.request(path, init, env, exec.ctx);
-  await exec.done();
+  const { db, log, routes, env } = setup({ "/item/remove": plaidError("ITEM_NOT_FOUND") });
+  await linked(routes, env);
   expect((await routes.request("/items/item-1", { method: "DELETE" }, env)).status).toBe(200);
   expect(log.some((l) => l.startsWith("closeAccounts"))).toBe(true);
   expect(await db.prepare("SELECT 1 FROM plaid_items").first()).toBeNull();
@@ -240,16 +269,14 @@ it("treats ITEM_NOT_FOUND on removal as already removed", async () => {
 });
 
 it("syncs with the configured time zone", async () => {
-  const { db, env, exec } = setup();
+  const { db, env } = setup();
   const zoned = { ...env, APP_TIME_ZONE: "America/New_York" };
   const late = plaidRoutes({
     fetch: fakePlaid().fetchFn,
     now: () => new Date("2030-12-01T03:00:00Z"),
     ledger: () => plaidLedger(db).ledger,
   });
-  const { path, init } = post("/exchange", { public_token: "p", institution_name: "Test Bank" });
-  await late.request(path, init, zoned, exec.ctx);
-  await exec.done();
+  await linked(late, zoned);
   const row = await db
     .prepare("SELECT MAX(date) AS d FROM account_balances")
     .first<{ d: string }>();
@@ -257,10 +284,8 @@ it("syncs with the configured time zone", async () => {
 });
 
 it("keeps history and investment flows when an item is removed, and closes its accounts", async () => {
-  const { db, routes, env, exec } = setup();
-  const { path, init } = post("/exchange", { public_token: "p", institution_name: "Test Bank" });
-  await routes.request(path, init, env, exec.ctx);
-  await exec.done();
+  const { db, routes, env } = setup();
+  await linked(routes, env);
   await db.prepare("INSERT INTO tags (id, name) VALUES ('tag1', 'Trip')").run();
   await db
     .prepare("INSERT INTO transaction_tags (transaction_id, tag_id) VALUES ('plaid:tx1', 'tag1')")

@@ -167,6 +167,7 @@ describe("transaction search", () => {
     "maxCents=1.5",
     "direction=sideways",
     "reviewed=maybe",
+    "unmatched=maybe",
     "from=2026-01-01",
     "text=" + "x".repeat(201),
     `${Array.from({ length: 51 }, () => "accountId=a1").join("&")}`,

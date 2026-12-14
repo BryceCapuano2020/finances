@@ -1,3 +1,4 @@
+import { UNMATCHED } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { makeAccount, makeCategory, makeTransaction } from "../../test/builders.ts";
 import { testD1 } from "../../test/d1.ts";
@@ -242,6 +243,30 @@ describe("search", () => {
     expect(await search({ reviewed: true })).toEqual(["t2"]);
     expect(await search({ reviewed: false })).toEqual(["t1", "t3"]);
     expect(await search({ from: "2026-01-03", to: "2026-01-03" })).toEqual(["t3"]);
+  });
+
+  it("filters rows flagged unmatched when an account joined its history", async () => {
+    const ledger = await setup();
+    const flag = {
+      kind: "upsert",
+      table: "transaction_flags",
+      key: { transaction_id: "t2" },
+      values: { reason: UNMATCHED },
+    } as const;
+    await ledger.run(
+      {
+        name: "flag",
+        object: "transaction",
+        destructive: false,
+        parse: (raw) => ({ ok: true, value: raw }),
+        reads: () => [],
+        plan: () => ({ ok: true, plan: { ops: [flag] } }),
+      },
+      null,
+    );
+    const search = async (query: object) => ids(await ledger.transactions({ ...wide, ...query }));
+    expect(await search({ unmatched: true })).toEqual(["t2"]);
+    expect(await search({ unmatched: false })).toEqual(["t3", "t1"]);
   });
 });
 

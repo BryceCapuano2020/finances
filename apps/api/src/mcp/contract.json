@@ -591,6 +591,10 @@
           "reviewed": {
             "type": "boolean"
           },
+          "unmatched": {
+            "type": "boolean",
+            "description": "True finds rows left unmatched when a bank account joined its imported history."
+          },
           "ids": {
             "type": "array",
             "items": {

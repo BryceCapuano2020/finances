@@ -5,24 +5,20 @@ import {
   plaidEnv,
   plaidError,
   plaidLedger,
-  TOKEN_KEY,
+  seedItem,
 } from "../../../test/plaid/fake.ts";
 import { transactionPages } from "../../../test/plaid/fixtures.ts";
 import { d1Ledger } from "../../db/ledger.ts";
 import { investmentFlows } from "./flows.ts";
-import { plaidItems } from "./items.ts";
 import { tryLock } from "./locks.ts";
 import { plaidSource } from "./source.ts";
-import { tokenVault } from "./vault.ts";
 
 const NOW = new Date("2030-11-10T12:00:00Z");
 
 const setup = async (overrides = {}) => {
   const db = testD1();
   const fake = fakePlaid(overrides);
-  const vault = await tokenVault(TOKEN_KEY);
-  const items = plaidItems(db, vault);
-  await items.add("item-1", "Test Bank", "access-secret-1", "2030-11-01T00:00:00Z");
+  const items = await seedItem(db);
   const { ledger, log } = plaidLedger(db);
   const source = plaidSource(plaidEnv(db), { fetch: fake.fetchFn, now: () => NOW });
   return { db, fake, items, ledger, log, source };
@@ -62,20 +58,27 @@ it("syncs accounts, pages transactions, removes and saves the cursor", async () 
 });
 
 it("removes transactions Plaid reports as removed", async () => {
-  const { ledger, source } = await setup({
-    "/transactions/sync": () => ({
-      added: [],
-      modified: [],
-      removed: [{ transaction_id: "tx1" }],
-      next_cursor: "c",
-      has_more: false,
-    }),
-  });
+  const { db, items, ledger, source } = await setup();
   await source.sync(ledger, "2030-10-01");
-  const writer = { ...ledger, removeTransactions: async (ids: string[]) => void seen.push(ids) };
-  const seen: string[][] = [];
-  await source.sync(writer, "2030-10-01");
-  expect(seen).toEqual([["plaid:tx1"]]);
+  expect(
+    await db.prepare("SELECT 1 FROM transactions WHERE id = 'plaid:tx1'").first(),
+  ).not.toBeNull();
+  await items.saveCursor("item-1", "cursor-2", NOW.toISOString());
+  await items.requestSync("item-1", NOW.toISOString());
+  const removing = plaidSource(plaidEnv(db), {
+    fetch: fakePlaid({
+      "/transactions/sync": {
+        added: [],
+        modified: [],
+        removed: [{ transaction_id: "tx1" }],
+        next_cursor: "cursor-3",
+        has_more: false,
+      },
+    }).fetchFn,
+    now: () => NOW,
+  });
+  await removing.sync(ledger, "2030-10-01");
+  expect(await db.prepare("SELECT 1 FROM transactions WHERE id = 'plaid:tx1'").first()).toBeNull();
 });
 
 it("treats any holdings error as non-fatal and reports the code", async () => {
@@ -117,18 +120,6 @@ it("records an item error", async () => {
   expect((await items.list())[0]?.error).toBe("ITEM_LOGIN_REQUIRED");
 });
 
-it("carries overrides from the pending row to the posted row before removing it", async () => {
-  const { ledger, log, source } = await setup();
-  await source.sync(ledger, "2030-10-01");
-  const carry = log.findIndex((l) => l === "carry plaid:tx_pending>plaid:tx3");
-  expect(carry).toBeGreaterThan(
-    log.findIndex((l) => l.startsWith("upsert") && l.includes("plaid:tx3")),
-  );
-  expect(carry).toBeLessThan(
-    log.findIndex((l) => l.startsWith("remove") && l.includes("plaid:tx_pending")),
-  );
-});
-
 it("keeps an existing category when Plaid modifies a transaction", async () => {
   const { db, ledger, source } = await setup();
   await source.sync(ledger, "2030-10-01");
@@ -145,6 +136,7 @@ it("keeps an existing category when Plaid modifies a transaction", async () => {
     },
   ]);
   await db.prepare("UPDATE transactions SET category_id = 'c1' WHERE id = 'plaid:tx3'").run();
+  await db.prepare("UPDATE plaid_items SET cursor = NULL, sync_requested_at = 'now'").run();
   await source.sync(ledger, "2030-10-01");
   const row = await db
     .prepare("SELECT category_id FROM transactions WHERE id = 'plaid:tx3'")
@@ -174,7 +166,7 @@ it("skips when another sync holds the lock, and releases it afterwards", async (
   expect(await tryLock(db, later)).toBe(true);
 });
 
-it("keeps user review on a confident modification but not on low confidence", async () => {
+it("keeps user review when Plaid modifies a row, whatever the confidence", async () => {
   const confident = { ...transactionPages[0]?.added[0] };
   const unsure = {
     ...transactionPages[1]?.modified[0],
@@ -183,6 +175,7 @@ it("keeps user review on a confident modification but not on low confidence", as
   const { db, ledger, source } = await setup();
   await source.sync(ledger, "2030-10-01");
   await db.prepare("UPDATE transactions SET reviewed = 1").run();
+  await db.prepare("UPDATE plaid_items SET sync_requested_at = 'now'").run();
   const again = plaidSource(plaidEnv(db), {
     fetch: fakePlaid({
       "/transactions/sync": {
@@ -203,7 +196,7 @@ it("keeps user review on a confident modification but not on low confidence", as
     .all<{ id: string; reviewed: number }>();
   expect(rows.results).toEqual([
     { id: "plaid:tx1", reviewed: 1 },
-    { id: "plaid:tx3", reviewed: 0 },
+    { id: "plaid:tx3", reviewed: 1 },
   ]);
 });
 
@@ -321,7 +314,7 @@ it("carries tags, transfer pairs, payback links and overrides to the posted row,
     )
     .run();
   await ledger.setOverride("plaid:p1", { notes: "kept" });
-  await db.prepare("UPDATE plaid_items SET cursor = 'c1'").run();
+  await db.prepare("UPDATE plaid_items SET cursor = 'c1', sync_requested_at = 'now'").run();
   await source.sync(ledger, "2030-10-01");
   const ids = async (sql: string) =>
     (await db.prepare(sql).all<Record<string, string>>()).results.map((r) => Object.values(r));

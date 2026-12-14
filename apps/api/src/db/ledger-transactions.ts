@@ -1,4 +1,4 @@
-import { searchAmountRange, type TransactionQuery } from "@finances/core";
+import { searchAmountRange, type TransactionQuery, UNMATCHED } from "@finances/core";
 
 export type ListQuery = TransactionQuery & { accountId?: string; limit: number; offset?: number };
 
@@ -49,6 +49,11 @@ export const transactionFilter = (q: Partial<ListQuery>) => {
   if (q.direction === "in") add("t.amount_cents > 0");
   if (q.direction === "out") add("t.amount_cents < 0");
   if (q.reviewed !== undefined) add(`${reviewedExpr} = ?`, q.reviewed ? 1 : 0);
+  if (q.unmatched !== undefined)
+    add(
+      `${q.unmatched ? "" : "NOT "}EXISTS (SELECT 1 FROM transaction_flags f WHERE f.transaction_id = t.id AND f.reason = ?)`,
+      UNMATCHED,
+    );
   if (q.text) {
     const like = `%${escapeLike(q.text)}%`;
     const amount = searchAmountRange(q.text);

@@ -1,5 +1,7 @@
 import { d1Ledger, type OverridableLedger } from "../../src/db/ledger.ts";
 import type { Env } from "../../src/env.ts";
+import { type NewItem, plaidItems } from "../../src/sources/plaid/items.ts";
+import { tokenVault } from "../../src/sources/plaid/vault.ts";
 import {
   accountsResponse,
   holdingsResponse,
@@ -107,4 +109,24 @@ export const plaidLedger = (db: D1Database) => {
     },
   };
   return { ledger, log };
+};
+
+export const seedItem = async (
+  db: D1Database,
+  over: Partial<NewItem> = {},
+  at = "2030-11-01T00:00:00Z",
+) => {
+  const items = plaidItems(db, await tokenVault(TOKEN_KEY));
+  await items.add(
+    {
+      itemId: "item-1",
+      institutionName: "Test Bank",
+      institutionId: "ins_test",
+      accessToken: "access-secret-1",
+      status: "live",
+      ...over,
+    },
+    at,
+  );
+  return items;
 };

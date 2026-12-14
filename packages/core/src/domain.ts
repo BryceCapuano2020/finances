@@ -92,6 +92,7 @@ export interface TransactionQuery {
   to?: IsoDate;
   reviewed?: boolean;
   direction?: "in" | "out";
+  unmatched?: boolean;
 }
 
 export interface SavedFilter {
