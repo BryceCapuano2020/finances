@@ -29,6 +29,7 @@
       "migrations_dir": "migrations"
     }
   ],
+  "kv_namespaces": [{ "binding": "OAUTH_KV" }],
   "preview_urls": false,
   "env": {
     "preview": {

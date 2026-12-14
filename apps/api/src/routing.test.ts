@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import "../test/cloudflare-workers.ts";
 import type { Env } from "./env.ts";
 import { buildApp } from "./index.ts";
 

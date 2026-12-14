@@ -5,6 +5,7 @@ import { accessConfig, accessGuard } from "./access.ts";
 import { sameOriginWrites } from "./csrf.ts";
 import { d1Ledger } from "./db/ledger.ts";
 import type { Env } from "./env.ts";
+import { withMcp } from "./mcp/provider.ts";
 import { ledgerRoutes } from "./routes/ledger.ts";
 import { monarchAuthRoutes, monarchSource } from "./sources/monarch/index.ts";
 import { plaidRoutes, plaidSource, plaidWebhook } from "./sources/plaid/index.ts";
@@ -51,7 +52,7 @@ export const runScheduled = async (
 };
 
 export default {
-  fetch: (request, env, ctx) => buildApp(env).fetch(request, env, ctx),
+  fetch: withMcp(async (request, env, ctx) => buildApp(env).fetch(request, env, ctx)),
   scheduled: async (_event, env, ctx) => {
     ctx.waitUntil(runScheduled(env));
   },
