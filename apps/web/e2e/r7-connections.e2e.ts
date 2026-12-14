@@ -126,27 +126,6 @@ test("reconnect disables while the request is in flight", async ({ page }) => {
   expect(calls).toBe(1);
 });
 
-test("a failed source keeps its raw error behind Details", async ({ page }) => {
-  const failing = {
-    ...demoSyncs(),
-    snaptrade: {
-      source: "snaptrade",
-      startedAt: "2030-12-10T07:00:00Z",
-      finishedAt: "2030-12-10T07:00:00Z",
-      ok: false,
-      counts: {},
-      error: "raw provider failure text",
-    },
-  };
-  await openLive(page, "/settings/connections", { "GET /api/sync-status": respond(200, failing) });
-  const card = rowOf(page, "SnapTrade");
-  await expect(card).toContainText("Failed");
-  await expect(card).not.toContainText("raw provider failure text");
-  await expect(card).not.toContainText("Synced");
-  await card.getByRole("button", { name: "Details" }).click();
-  await expect(card).toContainText("raw provider failure text");
-});
-
 test("a long institution name stays on one row at 1024 and on a phone", async ({ page }) => {
   await openDemo(page, "/settings/connections");
   for (const width of [1024, 375]) {
@@ -154,13 +133,6 @@ test("a long institution name stays on one row at 1024 and on a phone", async ({
     const doc = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(doc).toBeLessThanOrEqual(width);
   }
-});
-
-test("Reconnect shows only on a source that needs it", async ({ page }) => {
-  await openDemo(page, "/settings/connections");
-  await expect(rowOf(page, "SnapTrade")).toContainText("Healthy");
-  await expect(rowOf(page, "SnapTrade").getByRole("button", { name: "Reconnect" })).toHaveCount(0);
-  await expect(rowOf(page, "SnapTrade").getByRole("link", { name: "Reconnect" })).toHaveCount(0);
 });
 
 test("a failed bank sync offers Reconnect like a reconnect-needed bank", async ({ page }) => {
@@ -186,7 +158,7 @@ test("every account sits under the connection that feeds it", async ({ page }) =
   expect(await fed("Example Bank")).toContain("1001");
   expect(await fed("Example Card Co")).toContain("2001");
   expect(await fed("Example Brokerage")).toContain("3002");
-  expect(await fed("SnapTrade")).toContain("3001");
+  expect(await fed("Example Brokerage")).toContain("3001");
 });
 
 test("status and age columns align on every row at 390 and 1440", async ({ page }) => {
@@ -196,7 +168,7 @@ test("status and age columns align on every row at 390 and 1440", async ({ page 
     const xs = await page
       .locator(".conn-row .conn-status")
       .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
-    expect(xs.length).toBeGreaterThanOrEqual(5);
+    expect(xs.length).toBeGreaterThanOrEqual(4);
     expect(new Set(xs).size).toBe(1);
     const doc = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(doc).toBeLessThanOrEqual(width);

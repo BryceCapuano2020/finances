@@ -5,10 +5,7 @@ import { lastImportDate } from "../lib/importDate.ts";
 import { PlaidItems } from "./connections/PlaidItems.tsx";
 import { SourceRow } from "./connections/SourceRow.tsx";
 
-const SOURCES = [
-  { name: "monarch", label: "Monarch" },
-  { name: "snaptrade", label: "SnapTrade", connect: { href: "/auth/snaptrade/start" } },
-] as const;
+const SOURCES = [{ name: "monarch", label: "Monarch" }] as const;
 
 export const Connections = () => {
   const { syncs, nowMs, snapshot, demo } = useData();
@@ -20,7 +17,7 @@ export const Connections = () => {
         {SOURCES.map((s) => {
           const sync = syncs[s.name];
           const accounts = snapshot.accounts.filter((a) => a.source === s.name);
-          if (!sync && accounts.length === 0 && !("connect" in s)) return null;
+          if (!sync && accounts.length === 0) return null;
           const date =
             lastImportDate(snapshot, s.name) ??
             (s.name === "monarch" ? (sync?.finishedAt.slice(0, 10) ?? null) : null);
@@ -34,7 +31,6 @@ export const Connections = () => {
               imported={date ? dateInputLabel(date) : null}
               nowMs={nowMs}
               demo={demo}
-              {...("connect" in s ? { connect: s.connect } : {})}
             />
           );
         })}

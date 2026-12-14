@@ -3,7 +3,6 @@ import type { CategoryKind, SourceName, Variability } from "@finances/core";
 const LABELS: Record<SourceName, string> = {
   monarch: "Imported",
   plaid: "Plaid",
-  snaptrade: "SnapTrade",
   detected: "Detected",
   manual: "Manual",
 };

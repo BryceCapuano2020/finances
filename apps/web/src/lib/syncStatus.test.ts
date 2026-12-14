@@ -15,12 +15,12 @@ describe("latestSyncAt", () => {
     expect(
       latestSyncAt({
         monarch: r("monarch", "2030-12-10T07:00:00Z"),
-        snaptrade: r("snaptrade", "2030-12-10T08:00:00Z"),
+        plaid: r("plaid", "2030-12-10T08:00:00Z"),
       }),
     ).toBe("2030-12-10T08:00:00Z");
   });
   it("skips sources that never synced", () => {
-    expect(latestSyncAt({ monarch: null, snaptrade: r("snaptrade", "2030-12-10T08:00:00Z") })).toBe(
+    expect(latestSyncAt({ monarch: null, plaid: r("plaid", "2030-12-10T08:00:00Z") })).toBe(
       "2030-12-10T08:00:00Z",
     );
   });
@@ -28,7 +28,7 @@ describe("latestSyncAt", () => {
     expect(
       latestSyncAt({
         monarch: { ...r("monarch", "2030-12-10T09:00:00Z"), counts: { transactions: 0 } },
-        snaptrade: r("snaptrade", "2030-12-10T08:00:00Z"),
+        plaid: r("plaid", "2030-12-10T08:00:00Z"),
       }),
     ).toBe("2030-12-10T09:00:00Z");
   });
@@ -36,12 +36,12 @@ describe("latestSyncAt", () => {
     expect(
       latestSyncAt({
         monarch: { ...r("monarch", "2030-12-10T09:00:00Z"), ok: false },
-        snaptrade: r("snaptrade", "2030-12-10T08:00:00Z"),
+        plaid: r("plaid", "2030-12-10T08:00:00Z"),
       }),
     ).toBe("2030-12-10T08:00:00Z");
   });
   it("is null when nothing synced", () => {
-    expect(latestSyncAt({ monarch: null, snaptrade: null })).toBeNull();
+    expect(latestSyncAt({ monarch: null, plaid: null })).toBeNull();
   });
 });
 
@@ -62,17 +62,9 @@ describe("latestSyncFailed", () => {
     expect(
       latestSyncFailed({
         monarch: r("monarch", "2030-12-10T07:00:00Z"),
-        snaptrade: failed("snaptrade", "2030-12-10T08:00:00Z"),
+        plaid: failed("plaid", "2030-12-10T08:00:00Z"),
       }),
     ).toBe(true);
-  });
-  it("is false when a later sync succeeded", () => {
-    expect(
-      latestSyncFailed({
-        snaptrade: failed("snaptrade", "2030-12-10T07:00:00Z"),
-        plaid: r("plaid", "2030-12-10T08:00:00Z"),
-      }),
-    ).toBe(false);
   });
   it("ignores a failed Monarch import", () => {
     expect(latestSyncFailed({ monarch: failed("monarch", "2030-12-10T09:00:00Z") })).toBe(false);

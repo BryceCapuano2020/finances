@@ -14,7 +14,7 @@ const MASKS: Record<string, string> = {
 
 const account = (id: string, name: string, type: Account["type"], balance: number): Account => ({
   id,
-  source: id === "brokerage" ? "snaptrade" : id.startsWith("monarch:") ? "monarch" : "plaid",
+  source: id.startsWith("monarch:") ? "monarch" : "plaid",
   externalId: id,
   name,
   institution:

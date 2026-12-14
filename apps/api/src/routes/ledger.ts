@@ -18,7 +18,7 @@ const parseOffset = boundedInt({ min: 0, max: 1_000_000, fallback: 0 });
 
 const MAX_SNAPSHOT_DAYS = 731;
 
-const syncSources: SourceName[] = ["plaid", "snaptrade"];
+const syncSources: SourceName[] = ["plaid"];
 
 export const ledgerRoutes = (store: () => OverridableLedger) => {
   const app = new Hono();

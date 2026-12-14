@@ -20,9 +20,9 @@ it("keeps Monarch off unless MONARCH_ENABLED is true", () => {
   const names = (e: Partial<Env>) => sourcesFor({ ...env, ...e } as Env).map((s) => s.name);
   const mounted = (e: Partial<Env>) =>
     buildApp({ ...env, ...e } as Env).routes.some((r) => r.path.startsWith("/auth/monarch"));
-  expect(names({})).toEqual(["plaid", "snaptrade"]);
+  expect(names({})).toEqual(["plaid"]);
   expect(mounted({})).toBe(false);
-  expect(names({ MONARCH_ENABLED: "true" })).toEqual(["plaid", "monarch", "snaptrade"]);
+  expect(names({ MONARCH_ENABLED: "true" })).toEqual(["plaid", "monarch"]);
   expect(mounted({ MONARCH_ENABLED: "true" })).toBe(true);
 });
 
