@@ -11,9 +11,11 @@ const WALKS_TRANSACTIONS = new Set<Account["type"]>(["cash", "credit"]);
 export const isBackfillBlocked = (accounts: Account[]): boolean =>
   accounts.some((a) => a.source === "monarch" && !a.closedOn);
 
-export const switchDate = (accounts: Account[]): IsoDate =>
+export const switchDate = (accounts: Account[], balances: DatedBalance[]): IsoDate =>
   accounts
-    .filter((a) => a.source === "monarch" && a.closedOn)
+    .filter(
+      (a) => a.source === "monarch" && a.closedOn && balances.some((b) => b.accountId === a.id),
+    )
     .map((a) => a.closedOn ?? "")
     .reduce((latest, date) => (date > latest ? date : latest), "");
 

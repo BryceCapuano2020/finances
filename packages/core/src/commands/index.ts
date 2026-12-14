@@ -1,3 +1,5 @@
+export { adoptHistory, adoptHistoryArgs } from "./adopt-history.ts";
+export { applyBankChanges, applyBankChangesArgs } from "./apply-bank-changes.ts";
 export {
   freshRows,
   importStatement,
@@ -5,6 +7,7 @@ export {
   type LedgerRow as StatementLedgerRow,
   MAX_STATEMENT_ROWS,
 } from "./import-statement.ts";
+export { linkAccount, linkAccountArgs } from "./link-account.ts";
 export { linkTransactions, linkTransactionsArgs } from "./link-transactions.ts";
 export {
   isTransactionState,
@@ -31,6 +34,7 @@ export {
   setPreferences,
   setPreferencesArgs,
 } from "./settle-items.ts";
+export { syncAccounts, syncAccountsArgs } from "./sync-accounts.ts";
 export {
   type Command,
   type CommandError,

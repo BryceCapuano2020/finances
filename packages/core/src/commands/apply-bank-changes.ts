@@ -1,0 +1,86 @@
+import { type Args, validateArgs } from "../objects/args.ts";
+import { bankRows, ids } from "../sync/args.ts";
+import {
+  dropState,
+  emptySteps,
+  linkReads,
+  linksOf,
+  moveState,
+  orderedOps,
+  relink,
+  stateReads,
+  statesOf,
+} from "../sync/carry.ts";
+import { bankChanged, bankValues, insertValues } from "../sync/fields.ts";
+import type { ApplyBankChanges } from "../sync/types.ts";
+import type { Command } from "./types.ts";
+
+export const applyBankChangesArgs: Args = {
+  item_id: { kind: "id" },
+  rows: bankRows,
+  removed: ids,
+  pair_ids: ids,
+  link_ids: ids,
+};
+
+const touchedIds = (input: ApplyBankChanges) => [
+  ...new Set([
+    ...input.rows.map((r) => r.id),
+    ...input.rows.flatMap((r) => (r.pending_transaction_id ? [r.pending_transaction_id] : [])),
+    ...input.removed,
+  ]),
+];
+
+export const applyBankChanges: Command<ApplyBankChanges> = {
+  name: "apply_bank_changes",
+  object: "transaction",
+  destructive: true,
+  parse: (raw) => validateArgs<ApplyBankChanges>(applyBankChangesArgs, raw),
+  reads: (input) => [
+    ...stateReads(touchedIds(input)),
+    ...linkReads(input.pair_ids, input.link_ids),
+  ],
+
+  plan(rows, input) {
+    const touched = touchedIds(input);
+    const states = statesOf(rows, touched);
+    const links = linksOf(rows.slice(4 * touched.length), input.pair_ids.length);
+    const steps = emptySteps();
+    const renamed = new Map<string, string>();
+    const dropped = new Set<string>();
+    for (const row of input.rows) {
+      const current = states.get(row.id)?.row;
+      if (current) {
+        if (bankChanged(current, row))
+          steps.insert.push({
+            kind: "update",
+            table: "transactions",
+            key: { id: row.id },
+            values: bankValues(row),
+          });
+        continue;
+      }
+      const pending = row.pending_transaction_id
+        ? states.get(row.pending_transaction_id)
+        : undefined;
+      const source = pending?.row ? pending : undefined;
+      steps.insert.push({
+        kind: "upsert",
+        table: "transactions",
+        key: { id: row.id },
+        values: insertValues(row, source?.row ?? null),
+      });
+      if (!source) continue;
+      moveState(source, row.id, steps);
+      renamed.set(source.id, row.id);
+    }
+    for (const id of input.removed) {
+      const state = states.get(id);
+      if (renamed.has(id) || !state?.row) continue;
+      dropState(state, steps);
+      dropped.add(id);
+    }
+    relink(links, renamed, dropped, steps);
+    return { ok: true, plan: { ops: orderedOps(steps) } };
+  },
+};

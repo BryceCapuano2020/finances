@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import { matchRows } from "./match-rows.ts";
+import type { MatchableRow } from "./types.ts";
+
+const row = (id: string, date: string, amount_cents: number, merchant = "Corner Market") =>
+  ({
+    id,
+    date,
+    amount_cents,
+    merchant,
+    raw_description: merchant.toUpperCase(),
+    pending: false,
+  }) satisfies MatchableRow;
+
+describe("matchRows", () => {
+  it("pairs exact amounts within three days that share a merchant word", () => {
+    const result = matchRows(
+      [row("p1", "2030-03-04", -1_250)],
+      [row("m1", "2030-03-02", -1_250, "Corner Market #12")],
+    );
+    expect(result.sure).toEqual([{ plaid_id: "p1", monarch_id: "m1" }]);
+    expect(result.unmatched_plaid).toEqual([]);
+    expect(result.unmatched_monarch).toEqual([]);
+  });
+
+  it("leaves rows four days apart unmatched", () => {
+    const result = matchRows([row("p1", "2030-03-06", -1_250)], [row("m1", "2030-03-02", -1_250)]);
+    expect(result.sure).toEqual([]);
+    expect(result.unmatched_plaid).toEqual(["p1"]);
+    expect(result.unmatched_monarch).toEqual(["m1"]);
+  });
+
+  it("does not pair different merchants", () => {
+    const result = matchRows(
+      [row("p1", "2030-03-02", -1_250, "Bus Line")],
+      [row("m1", "2030-03-02", -1_250, "Book Shop")],
+    );
+    expect(result.sure).toEqual([]);
+  });
+
+  it("flags a pending tip as likely", () => {
+    const pending = { ...row("m1", "2030-03-02", -2_000, "Cafe Verde"), pending: true };
+    const result = matchRows([row("p1", "2030-03-03", -2_400, "Cafe Verde")], [pending]);
+    expect(result.sure).toEqual([]);
+    expect(result.likely).toEqual([{ plaid_id: "p1", monarch_id: "m1" }]);
+  });
+
+  it("does not call a far amount likely", () => {
+    const result = matchRows(
+      [row("p1", "2030-03-03", -5_000, "Cafe Verde")],
+      [row("m1", "2030-03-02", -2_000, "Cafe Verde")],
+    );
+    expect(result.likely).toEqual([]);
+  });
+
+  it("matches one to one, closest date first", () => {
+    const result = matchRows(
+      [row("p1", "2030-03-05", -900), row("p2", "2030-03-02", -900)],
+      [row("m1", "2030-03-02", -900)],
+    );
+    expect(result.sure).toEqual([{ plaid_id: "p2", monarch_id: "m1" }]);
+    expect(result.unmatched_plaid).toEqual(["p1"]);
+  });
+
+  it("never uses a row twice across sure and likely", () => {
+    const result = matchRows(
+      [row("p1", "2030-03-02", -900), row("p2", "2030-03-02", -950)],
+      [row("m1", "2030-03-02", -900)],
+    );
+    expect(result.sure).toEqual([{ plaid_id: "p1", monarch_id: "m1" }]);
+    expect(result.likely).toEqual([]);
+    expect(result.unmatched_plaid).toEqual(["p2"]);
+  });
+
+  it("counts bank rows older than the oldest ledger row as history", () => {
+    const result = matchRows(
+      [row("p0", "2029-12-01", -300), row("p1", "2030-03-02", -900)],
+      [row("m1", "2030-03-02", -900), row("m2", "2030-02-01", -100, "Gym")],
+    );
+    expect(result.history).toEqual(["p0"]);
+    expect(result.unmatched_plaid).toEqual([]);
+    expect(result.unmatched_monarch).toEqual(["m2"]);
+  });
+
+  it("treats every bank row as history when the ledger has none", () => {
+    expect(matchRows([row("p1", "2030-03-02", -900)], []).history).toEqual(["p1"]);
+  });
+});

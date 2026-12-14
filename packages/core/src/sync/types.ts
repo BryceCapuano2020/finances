@@ -20,7 +20,6 @@ export interface BankRow {
 export interface BankAccount {
   id: string;
   external_id: string;
-  item_id: string;
   name: string;
   official_name: string | null;
   institution: string;
