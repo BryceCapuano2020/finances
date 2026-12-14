@@ -15,6 +15,7 @@ import { needsReviewCount } from "./lib/reviewCount.ts";
 import { useLocation, useRoute, useRouteEffects } from "./router.ts";
 import { Accounts } from "./screens/Accounts.tsx";
 import { Activity } from "./screens/Activity.tsx";
+import { Agents } from "./screens/Agents.tsx";
 import { Budget } from "./screens/Budget.tsx";
 import { Categories } from "./screens/Categories.tsx";
 import { Connections } from "./screens/Connections.tsx";
@@ -37,6 +38,7 @@ const SCREENS: Record<string, () => React.JSX.Element> = {
   "/settings/connections": Connections,
   "/settings/activity": Activity,
   "/settings/display": Display,
+  "/settings/agents": Agents,
 };
 
 const Frame = ({

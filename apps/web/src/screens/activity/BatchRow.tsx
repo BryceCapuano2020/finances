@@ -5,6 +5,7 @@ import { Button } from "../../components/Button.tsx";
 import { actorView, batchMoney, batchSummary, timeLabel, undoneAt } from "../../lib/activity.ts";
 import { Amount } from "./Amount.tsx";
 import { BatchDetail } from "./BatchDetail.tsx";
+import { SkippedChip } from "./SkippedChip.tsx";
 
 const ICONS = { user: User, rule: ListFilter, agent: Bot, sync: RefreshCw };
 
@@ -45,12 +46,14 @@ export const BatchRow = ({
   batches,
   nameOf,
   busy,
+  skipped = 0,
   onUndo,
 }: {
   batch: ChangeBatch;
   batches: ChangeBatch[];
   nameOf: NameOf;
   busy: boolean;
+  skipped?: number;
   onUndo: (batch: ChangeBatch) => void;
 }) => {
   const [open, setOpen] = useState(false);
@@ -89,7 +92,9 @@ export const BatchRow = ({
         </span>
         <span className="act-action">
           {reversed ? (
-            <span className="act-chip">{undoneTime ? `Undone ${undoneTime}` : "Undone"}</span>
+            <span className="act-chip">
+              Undone{undoneTime ? <span className="act-long"> {undoneTime}</span> : null}
+            </span>
           ) : batch.counts ? null : (
             <Button disabled={busy} aria-label={`Undo ${what}`} onClick={() => onUndo(batch)}>
               Undo
@@ -97,6 +102,11 @@ export const BatchRow = ({
           )}
         </span>
       </div>
+      {skipped > 0 ? (
+        <div className="act-skipnote">
+          <SkippedChip count={skipped} />
+        </div>
+      ) : null}
       {open ? <BatchDetail batch={batch} nameOf={nameOf} /> : null}
     </li>
   );

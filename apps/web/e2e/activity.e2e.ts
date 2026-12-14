@@ -42,16 +42,16 @@ test.describe("activity", () => {
       "aria-current",
       "page",
     );
-    await expect(page.locator(".act-batch")).toHaveCount(7);
+    await expect(page.locator(".act-batch")).toHaveCount(9);
     await expect(page.locator(".act-day h2")).toHaveText(["Dec 10", "Dec 9"]);
-    await expect(page.locator(".act-day").first().locator(".act-batch")).toHaveCount(3);
+    await expect(page.locator(".act-day").first().locator(".act-batch")).toHaveCount(5);
     const first = batch(page, "Cafe Verde");
     await expect(first).toContainText("7:41 AM");
     await expect(first).toContainText("You");
     await expect(first.locator(".act-pill.old")).toHaveText("Groceries");
     await expect(first.locator(".act-pill:not(.old)")).toHaveText("Restaurants");
     await expect(batch(page, "Venmo dinner")).toContainText("Uncategorized");
-    await expect(batch(page, "Claude")).toContainText("Streaming");
+    await expect(batch(page, "Streaming")).toContainText("Claude");
     await expect(batch(page, "Groceries").last()).toContainText("$400");
   });
 
@@ -81,7 +81,7 @@ test.describe("activity", () => {
     await openDemo(page, "/settings/activity");
     await undoIn(page, "Cafe Verde").click();
     await expect(page.locator(".toast")).toContainText("Undid Cafe Verde");
-    await expect(page.locator(".act-batch")).toHaveCount(8);
+    await expect(page.locator(".act-batch")).toHaveCount(10);
     const top = page.locator(".act-batch").first();
     await expect(top).toContainText("Undo Cafe Verde");
     await expect(top).toContainText("3:30 PM");
@@ -104,7 +104,7 @@ test.describe("activity", () => {
     await openDemo(page, "/settings/activity");
     await expect(batch(page, "Cafe Verde").locator(".act-total .act-amt")).toHaveText("$42");
     await expect(batch(page, "Venmo dinner").locator(".act-total .act-amt")).toHaveText("$283");
-    await expect(batch(page, "Claude").locator(".act-total .act-amt")).toHaveText("$64");
+    await expect(batch(page, "Streaming").locator(".act-total .act-amt")).toHaveText("$64");
     await expect(batch(page, "Groceries").last().locator(".act-total .act-amt")).toHaveCount(0);
     const rights = await page
       .locator(".act-total .act-amt:visible, .act-line-total .act-amt:visible")
@@ -130,7 +130,7 @@ test.describe("activity", () => {
     });
     await undoIn(page, "Cafe Verde").click();
     await expect(page.locator(".toast")).toContainText("Nothing was undone");
-    await expect(page.locator(".act-batch")).toHaveCount(7);
+    await expect(page.locator(".act-batch")).toHaveCount(9);
     await expect(undoIn(page, "Cafe Verde")).toBeVisible();
   });
 
@@ -187,7 +187,7 @@ for (const size of SIZES) {
 
     test("rows and the open detail fit the screen", async ({ page }) => {
       await openDemo(page, "/settings/activity");
-      await expect(page.locator(".act-batch")).toHaveCount(7);
+      await expect(page.locator(".act-batch")).toHaveCount(9);
       await batch(page, "Venmo dinner").getByRole("button", { expanded: false }).click();
       const fits = await page.evaluate(
         () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,

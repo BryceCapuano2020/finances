@@ -1,0 +1,220 @@
+.ag-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  margin-top: calc(var(--s4) - var(--s7));
+}
+.ag-list {
+  display: flex;
+  flex-direction: column;
+}
+.ag-details summary {
+  list-style: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--text-2);
+  font-size: 13px;
+}
+.ag-details summary::-webkit-details-marker {
+  display: none;
+}
+.ag-details summary svg {
+  transition: transform var(--dur) var(--ease);
+}
+.ag-details[open] summary svg {
+  transform: rotate(180deg);
+}
+.ag-details ul {
+  margin: var(--s2) 0 0;
+  padding-left: var(--s4);
+  color: var(--text-2);
+  line-height: 1.6;
+  font-size: 13px;
+}
+.ag-ico {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #e7f0ef;
+  color: var(--chart-1);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.ag-ico.lg {
+  width: 44px;
+  height: 44px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ag-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.3fr) repeat(4, minmax(0, 1fr)) auto;
+  gap: var(--s5);
+  align-items: center;
+  padding: var(--s4) var(--s2);
+  border-top: 1px solid var(--line-faint);
+}
+.ag-row:first-child {
+  border-top: 0;
+}
+.ag-who {
+  display: flex;
+  gap: var(--s3);
+  align-items: center;
+  min-width: 0;
+}
+.ag-who b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: var(--s1);
+}
+.ag-label {
+  font-size: 12px;
+  color: var(--text-2);
+  margin-bottom: var(--s1);
+}
+.ag-cell {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ag-cap {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.ag-cap .ag-label {
+  margin: 0;
+}
+.ag-used {
+  font-weight: 600;
+}
+.ag-cap input {
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  width: 76px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 3px var(--s2);
+  background: var(--surface);
+  color: var(--text);
+  text-align: right;
+}
+.ag-cap input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.ag-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-2);
+  margin-top: var(--s2);
+  overflow: hidden;
+  max-width: 160px;
+}
+.ag-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 2px;
+}
+.ag-bar.hot i {
+  background: var(--caution);
+}
+.ag-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--accent-ink);
+  font-weight: 500;
+  font-size: 13px;
+}
+.ag-acts {
+  display: flex;
+  justify-content: flex-end;
+}
+.btn.ag-revoke {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--neg);
+}
+.btn.ag-revoke:hover {
+  background: var(--neg-soft);
+}
+.ag-row.revoked :is(.ag-who, .ag-cell) {
+  opacity: 0.5;
+}
+.ag-empty {
+  border: 1px dashed var(--line);
+  border-radius: var(--r-lg);
+  padding: var(--s7) var(--s5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s3);
+  text-align: center;
+}
+.ag-empty h2 {
+  font-size: 17px;
+  margin: 0;
+}
+.ag-hint {
+  margin: 0;
+  color: var(--text-2);
+}
+.ag-addr {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  background: var(--surface-2);
+  border-radius: var(--r-md);
+  padding: 6px 6px 6px var(--s4);
+  max-width: 100%;
+}
+.ag-addr code {
+  font: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 1180px) {
+  .ag-row {
+    grid-template-columns: minmax(160px, 1fr) repeat(2, minmax(0, 1fr)) auto;
+    row-gap: var(--s4);
+  }
+  .ag-row .ag-acts {
+    grid-column: 4;
+    grid-row: 1;
+  }
+}
+@media (max-width: 760px) {
+  .ag-row {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s3) var(--s4);
+    padding: var(--s4) 0;
+  }
+  .ag-row .ag-who {
+    grid-column: 1 / -1;
+  }
+  .ag-row .ag-acts {
+    grid-column: 2;
+    grid-row: auto;
+    align-self: end;
+  }
+  .ag-row .ag-capcell {
+    grid-column: 1 / -1;
+  }
+  .ag-bar {
+    max-width: none;
+  }
+  .ag-empty {
+    padding: var(--s5) var(--s3);
+  }
+  .ag-addr code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

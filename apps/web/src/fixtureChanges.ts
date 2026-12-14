@@ -37,6 +37,24 @@ const streamingRows = (): ChangeRow[] =>
     categoryRow(`s${i}`, "StreamBox", date, "shopping", "streaming", -1_599),
   );
 
+const agentRow = (
+  id: string,
+  label: string,
+  before: string,
+  after: string,
+  amountCents: number,
+): ChangeRow => categoryRow(id, label, "2030-12-08", before, after, amountCents);
+
+const sessionBatch = (id: string, at: string, tool: string, rows: ChangeRow[]): ChangeBatch => ({
+  id,
+  at,
+  actor: { kind: "agent", clientId: "agent1", name: "Claude", connectionId: "conn1" },
+  connectionId: "conn1",
+  sessionId: "s1",
+  tool,
+  rows,
+});
+
 const tripFund = {
   id: "g2",
   name: "Trip fund",
@@ -57,6 +75,14 @@ export const demoChanges = (): ChangeBatch[] => [
     actor: { kind: "rule", ruleId: "rule1", name: "Venmo dinner" },
     rows: venmoRows(),
   },
+  sessionBatch("c8", "2030-12-10T07:12:00Z", "update_transactions", [
+    agentRow("a1", "Corner Deli", "shopping", "groceries", -1_850),
+    agentRow("a2", "Fresh Market", "shopping", "groceries", -6_400),
+  ]),
+  sessionBatch("c9", "2030-12-10T07:10:00Z", "update_transactions", [
+    agentRow("a3", "Noodle House", "shopping", "restaurants", -2_300),
+    agentRow("moved1", "Harbor Grill", "shopping", "restaurants", -5_100),
+  ]),
   {
     id: "c3",
     at: "2030-12-10T06:02:00Z",
@@ -67,7 +93,8 @@ export const demoChanges = (): ChangeBatch[] => [
   {
     id: "c4",
     at: "2030-12-09T22:15:00Z",
-    actor: { kind: "agent", clientId: "agent1", name: "Claude" },
+    actor: { kind: "agent", clientId: "agent1", name: "Claude", connectionId: "conn1" },
+    connectionId: "conn1",
     rows: streamingRows(),
   },
   {
@@ -119,3 +146,5 @@ export const demoChanges = (): ChangeBatch[] => [
     ],
   },
 ];
+
+export const changedSince = (row: ChangeRow): boolean => row.entityId.startsWith("moved");

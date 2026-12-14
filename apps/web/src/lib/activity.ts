@@ -158,13 +158,63 @@ export const rowView = (row: ChangeRow, nameOf: NameOf, index: number): RowView 
 export const markUndone = (batches: ChangeBatch[], id: string, undoneBy: string): ChangeBatch[] =>
   batches.map((b) => (b.id === id ? { ...b, undoneBy } : b));
 
-export const demoUndo = (batch: ChangeBatch, id: string, at: string): ChangeBatch => ({
-  id,
-  at,
-  actor: { kind: "user" },
-  undoes: batch.id,
-  rows: inverseRows(batch),
-});
+export type DayEntry =
+  | { kind: "batch"; batch: ChangeBatch }
+  | { kind: "session"; sessionId: string; batches: ChangeBatch[] };
+
+export const dayEntries = (batches: ChangeBatch[]): DayEntry[] => {
+  const entries: DayEntry[] = [];
+  for (const batch of batches) {
+    const last = entries.at(-1);
+    if (batch.sessionId && last?.kind === "session" && last.sessionId === batch.sessionId)
+      last.batches.push(batch);
+    else if (batch.sessionId)
+      entries.push({ kind: "session", sessionId: batch.sessionId, batches: [batch] });
+    else entries.push({ kind: "batch", batch });
+  }
+  return entries;
+};
+
+export const sessionPending = (batches: ChangeBatch[]): ChangeBatch[] =>
+  batches.filter((b) => !b.undoes && b.undoneBy === undefined);
+
+export const sessionKey = (id: string): string => `session:${id}`;
+
+export const skippedLabel = (count: number): string => `${count} skipped, changed since`;
+
+export interface UndoResult {
+  batches: ChangeBatch[];
+  skipped: ChangeRow[];
+}
+
+export const applyUndo = (current: ChangeBatch[], result: UndoResult): ChangeBatch[] => {
+  const made = [...result.batches].sort((a, b) => b.at.localeCompare(a.at));
+  const marked = made.reduce(
+    (list, m) => (m.undoes ? markUndone(list, m.undoes, m.id) : list),
+    current,
+  );
+  return [...made, ...marked];
+};
+
+export const demoUndo = (
+  batch: ChangeBatch,
+  id: string,
+  at: string,
+  changedSince: (row: ChangeRow) => boolean = () => false,
+): { batch: ChangeBatch; skipped: ChangeRow[] } => {
+  const rows = inverseRows(batch);
+  const stale = new Set(rows.filter(changedSince).map((r) => r.entityId));
+  return {
+    batch: {
+      id,
+      at,
+      actor: { kind: "user" },
+      undoes: batch.id,
+      rows: rows.filter((r) => !stale.has(r.entityId)),
+    },
+    skipped: rows.filter((r) => stale.has(r.entityId)),
+  };
+};
 
 export const undoneAt = (batch: ChangeBatch, batches: ChangeBatch[]): string | null => {
   const undoer = batches.find((b) => b.id === batch.undoneBy);

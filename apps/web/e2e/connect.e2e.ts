@@ -1,0 +1,124 @@
+import { expect, type Page, test } from "@playwright/test";
+
+const SIZES = [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 768 },
+  { width: 375, height: 812 },
+];
+
+const RETURN = "https://atlas.example.com/oauth/callback";
+
+const request = (write: boolean) => ({
+  id: "req1",
+  client_id: "agent2",
+  client_name: "Atlas",
+  redirect_uri: RETURN,
+  scopes: write ? ["ledger:read", "ledger:write"] : ["ledger:read"],
+  write_requested: write,
+});
+
+const open = async (page: Page, write = false, status = 200) => {
+  const posted: unknown[] = [];
+  await page.route("**/api/connections/requests/req1", async (route) => {
+    if (route.request().method() === "POST") {
+      posted.push(route.request().postDataJSON());
+      return route.fulfill({
+        json: { connection_id: "c1", redirectTo: `${RETURN}?code=abc` },
+      });
+    }
+    return status === 200
+      ? route.fulfill({ json: request(write) })
+      : route.fulfill({ status, json: { error: "request not found or expired" } });
+  });
+  await page.route("https://atlas.example.com/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<p>Back in the agent</p>" }),
+  );
+  await page.goto("/connect/req1");
+  return posted;
+};
+
+test.describe("consent page", () => {
+  test("shows the agent, return address and read grant outside the shell", async ({ page }) => {
+    await open(page);
+    await expect(page.locator("h1")).toHaveText("Atlas");
+    await expect(page.getByText(RETURN)).toBeVisible();
+    await expect(page.getByText("Always granted")).toBeVisible();
+    await expect(page.getByText("Asked for")).toHaveCount(0);
+    await expect(page.getByRole("checkbox", { name: "Allow write" })).not.toBeChecked();
+    await expect(page.locator(".shell, .nav")).toHaveCount(0);
+    await expect(page).toHaveTitle("Connect an agent | Finances");
+  });
+
+  test("marks write as asked for when the agent requested it", async ({ page }) => {
+    await open(page, true);
+    await expect(page.getByText("Asked for")).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Allow write" })).not.toBeChecked();
+  });
+
+  test("Allow with write ticked posts the choice and follows the redirect", async ({ page }) => {
+    const posted = await open(page, true);
+    await page.getByText("Edit transactions, rules, plans and goals.").click();
+    await expect(page.getByRole("checkbox", { name: "Allow write" })).toBeChecked();
+    await page.getByRole("button", { name: "Allow" }).click();
+    await expect(page.getByText("Back in the agent")).toBeVisible();
+    expect(page.url()).toBe(`${RETURN}?code=abc`);
+    expect(posted).toEqual([{ allow: true, write: true, redirect_uri: RETURN }]);
+  });
+
+  test("Allow without write grants read only", async ({ page }) => {
+    const posted = await open(page);
+    await page.getByRole("button", { name: "Allow" }).click();
+    await expect(page.getByText("Back in the agent")).toBeVisible();
+    expect(posted).toEqual([{ allow: true, write: false, redirect_uri: RETURN }]);
+  });
+
+  test("Deny never grants write, even when ticked", async ({ page }) => {
+    const posted = await open(page, true);
+    await page.getByText("Edit transactions, rules, plans and goals.").click();
+    await page.getByRole("button", { name: "Deny" }).click();
+    await expect(page.getByText("Back in the agent")).toBeVisible();
+    expect(posted).toEqual([{ allow: false, write: false, redirect_uri: RETURN }]);
+  });
+
+  test("Details lists what each grant covers", async ({ page }) => {
+    await open(page);
+    await page.getByText("Details").click();
+    await expect(page.getByText("Read covers 12 tools")).toBeVisible();
+    await expect(page.getByText("Write covers 13 tools")).toBeVisible();
+  });
+
+  test("an expired request says so and offers no Allow", async ({ page }) => {
+    await open(page, false, 404);
+    await expect(page.locator("h1")).toHaveText("Request expired");
+    await expect(page.getByRole("button", { name: "Allow" })).toHaveCount(0);
+  });
+
+  test("a failed answer keeps the page and shows the error", async ({ page }) => {
+    await open(page);
+    await page.route("**/api/connections/requests/req1", (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({ status: 401, json: { error: "Access identity required" } })
+        : route.fallback(),
+    );
+    await page.getByRole("button", { name: "Allow" }).click();
+    await expect(page.getByRole("alert")).toHaveText("Access identity required");
+    await expect(page.getByRole("button", { name: "Allow" })).toBeEnabled();
+  });
+});
+
+for (const size of SIZES) {
+  test(`consent page fits at ${size.width}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await open(page, true);
+    await expect(page.locator("h1")).toHaveText("Atlas");
+    const fits = await page.evaluate(
+      () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+    );
+    expect(fits).toBe(true);
+    for (const name of ["Deny", "Allow"]) {
+      const box = await page.getByRole("button", { name }).boundingBox();
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(size.width);
+      expect(box?.height).toBeGreaterThanOrEqual(36);
+    }
+  });
+}
