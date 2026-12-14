@@ -20,7 +20,7 @@ export type ChangeEntity =
 export type ChangeActor =
   | { kind: "user" }
   | { kind: "rule"; ruleId: string; name: string }
-  | { kind: "sync"; source: string }
+  | { kind: "sync"; source: string; name?: string }
   | { kind: "agent"; clientId: string; name: string; connectionId?: string };
 
 export interface AgentCall {

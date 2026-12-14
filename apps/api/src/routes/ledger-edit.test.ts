@@ -6,7 +6,8 @@ import { ledgerRoutes } from "./ledger.ts";
 
 const setup = async () => {
   let n = 0;
-  const store = d1Ledger(testD1(), undefined, () => `id${++n}`);
+  const db = testD1();
+  const store = d1Ledger(db, undefined, () => `id${++n}`);
   await store.upsertCategories([makeCategory()]);
   const app = ledgerRoutes(() => store);
   const send = async (method: string, path: string, body?: unknown) => {
@@ -17,7 +18,7 @@ const setup = async () => {
     });
     return { status: res.status, body: await res.json().catch(() => null) };
   };
-  return { store, send };
+  return { db, store, send };
 };
 
 describe("budget", () => {
@@ -269,6 +270,54 @@ describe("accounts", () => {
   it("returns 404 for an unknown account", async () => {
     const { send } = await setup();
     expect((await send("PATCH", "/accounts/nope", { hidden: true })).status).toBe(404);
+  });
+});
+
+describe("keep by statement", () => {
+  const feeds = async () => {
+    const ctx = await setup();
+    await ctx.store.upsertAccounts([
+      makeAccount({ id: "m1", externalId: "m1" }),
+      makeAccount({ id: "m2", externalId: "m2" }),
+      makeAccount({ id: "live", source: "plaid", externalId: "live" }),
+      makeAccount({ id: "gone", source: "plaid", externalId: "gone" }),
+      makeAccount({ id: "revoked", source: "plaid", externalId: "revoked" }),
+    ]);
+    const { db } = ctx;
+    await db.batch([
+      db.prepare(
+        `INSERT INTO plaid_items (item_id, institution_name, access_token_enc, created_at, updated_at, error)
+         VALUES ('i-live', 'Sample Bank', 'x', 't', 't', NULL), ('i-rev', 'Sample Bank', 'x', 't', 't', 'USER_PERMISSION_REVOKED')`,
+      ),
+      db.prepare(
+        "INSERT INTO plaid_item_accounts (account_id, item_id) VALUES ('live', 'i-live'), ('revoked', 'i-rev')",
+      ),
+      db.prepare(
+        "INSERT INTO plaid_account_links (plaid_account_id, item_id, monarch_account_id, confirmed_at) VALUES ('live', 'i-live', 'm2', 't')",
+      ),
+    ]);
+    return ctx;
+  };
+
+  it.each(["m1", "gone", "revoked"])("switches %s to manual and undoes it", async (id) => {
+    const { store, send } = await feeds();
+    const res = await send("PATCH", `/accounts/${id}`, { source: "manual" });
+    expect(res).toMatchObject({ status: 200, body: { id, source: "manual" } });
+    const [batch] = (await store.changes(null, 1)).batches;
+    expect(batch?.rows).toMatchObject([{ entityId: id, field: "source", after: "manual" }]);
+    await store.undoChange(batch?.id ?? "", false);
+    expect((await store.accounts()).find((a) => a.id === id)?.source).not.toBe("manual");
+  });
+
+  it.each(["live", "m2"])("refuses %s while a bank feed is live", async (id) => {
+    const { send } = await feeds();
+    expect((await send("PATCH", `/accounts/${id}`, { source: "manual" })).status).toBe(409);
+  });
+
+  it("rejects other sources and unknown accounts", async () => {
+    const { send } = await feeds();
+    expect((await send("PATCH", "/accounts/m1", { source: "plaid" })).status).toBe(400);
+    expect((await send("PATCH", "/accounts/nope", { source: "manual" })).status).toBe(404);
   });
 });
 

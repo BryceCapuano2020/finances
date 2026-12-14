@@ -77,6 +77,33 @@ it("saves the cursor and records the run after every chunk commits", async () =>
   expect(batches?.n).toBeGreaterThanOrEqual(3);
 });
 
+it("labels each batch of the run with the item, the bank and its counts", async () => {
+  const { ledger, run } = await setup();
+  await run(apiFor({ "/transactions/sync": page({ added: many(250) }) }));
+  const { runId } = await run(
+    apiFor({
+      "/transactions/sync": page({
+        added: [plaidTx("t900")],
+        modified: [plaidTx("t1", { amount: 99 })],
+        removed: [{ transaction_id: "t2" }],
+      }),
+    }),
+  );
+  const page2 = await ledger.changes(null, 10, { sessionId: runId });
+  const syncs = page2.batches.filter((b) => b.actor.kind === "sync");
+  expect(syncs.every((b) => b.connectionId === "item-1")).toBe(true);
+  expect(syncs[0]?.actor).toEqual({ kind: "sync", source: "plaid", name: "Test Bank" });
+  const total = syncs.reduce(
+    (sum, b) => ({
+      added: sum.added + (b.counts?.added ?? 0),
+      updated: sum.updated + (b.counts?.updated ?? 0),
+      removed: sum.removed + (b.counts?.removed ?? 0),
+    }),
+    { added: 0, updated: 0, removed: 0 },
+  );
+  expect(total).toEqual({ added: 1, updated: 1, removed: 1 });
+});
+
 it("keeps the old cursor when a chunk fails, and a replay changes nothing twice", async () => {
   const { db, ledger, run, cursor, count } = await setup();
   const api = apiFor({ "/transactions/sync": page({ added: many(450) }) });

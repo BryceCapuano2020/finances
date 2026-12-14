@@ -7,6 +7,7 @@ export {
   type LedgerRow as StatementLedgerRow,
   MAX_STATEMENT_ROWS,
 } from "./import-statement.ts";
+export { keepByStatement } from "./keep-by-statement.ts";
 export { linkAccount, linkAccountArgs } from "./link-account.ts";
 export { linkTransactions, linkTransactionsArgs } from "./link-transactions.ts";
 export {

@@ -100,6 +100,7 @@ export interface AccountPlan {
   match: AccountMatch;
   rows: BankRow[];
   monarch: MatchableAccount | null;
+  kept: MatchableRow[];
   matches: RowMatches | null;
   tieOut: AccountTieOut | null;
 }
@@ -112,44 +113,65 @@ export const planAccount = async (
   monarch: MatchableAccount | null,
 ): Promise<AccountPlan> => {
   const own = rows.filter((r) => r.account_id === account.id);
-  if (!monarch) return { account, match, rows: own, monarch, matches: null, tieOut: null };
+  if (!monarch)
+    return { account, match, rows: own, monarch, kept: [], matches: null, tieOut: null };
   const kept = await monarchRows(db, monarch.id);
-  const matches = matchRows(own, kept);
   return {
     account,
     match,
     rows: own,
     monarch,
-    matches,
+    kept,
+    matches: matchRows(own, kept),
     tieOut: tieOut(account, monarch, own, kept),
   };
 };
 
 const proposed = (match: AccountMatch) => (match.kind === "sure" ? match.monarch : null);
 
-const brief = (rows: BankRow[], id: string) => {
-  const row = rows.find((r) => r.id === id);
-  return row ? { date: row.date, amountCents: row.amount_cents, merchant: row.merchant } : null;
+type Brief = { id: string; date: string; merchant: string; amount_cents: number };
+
+const briefs = (rows: Brief[], ids: string[]) => {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return ids.flatMap((id) => {
+    const row = byId.get(id);
+    return row
+      ? [{ id, date: row.date, merchant: row.merchant, amountCents: row.amount_cents }]
+      : [];
+  });
 };
 
-const summary = ({ account, match, rows, monarch, matches, tieOut }: AccountPlan) => ({
-  plaidAccount: account.id,
-  name: account.name,
-  type: account.type,
-  mask: account.mask ?? null,
-  match,
-  monarchAccount: monarch?.id ?? null,
-  adopted: {
-    sure: matches?.sure.length ?? 0,
-    likely: (matches?.likely ?? []).map((p) => ({ ...p, plaid: brief(rows, p.plaid_id) })),
-  },
-  unmatched: {
-    plaid: matches?.unmatched_plaid.length ?? 0,
-    monarch: matches?.unmatched_monarch.length ?? 0,
-  },
-  newHistory: matches ? matches.history.length : rows.length,
-  tieOut,
-});
+const named = (match: AccountMatch, names: Map<string, string>) =>
+  match.kind === "ambiguous"
+    ? { ...match, candidates: match.candidates.map((id) => ({ id, name: names.get(id) ?? id })) }
+    : match;
+
+const summary =
+  (names: Map<string, string>) =>
+  ({ account, match, rows, monarch, kept, matches, tieOut }: AccountPlan) => ({
+    plaidAccount: account.id,
+    name: account.name,
+    type: account.type,
+    mask: account.mask ?? null,
+    match: named(match, names),
+    monarchAccount: monarch?.id ?? null,
+    adopted: {
+      sure: matches?.sure.length ?? 0,
+      likely: (matches?.likely ?? []).map((p) => ({
+        ...p,
+        bank: briefs(rows, [p.plaid_id])[0] ?? null,
+        ledger: briefs(kept, [p.monarch_id])[0] ?? null,
+      })),
+    },
+    unmatched: {
+      plaid: matches?.unmatched_plaid.length ?? 0,
+      monarch: matches?.unmatched_monarch.length ?? 0,
+      plaidRows: briefs(rows, matches?.unmatched_plaid ?? []),
+      monarchRows: briefs(kept, matches?.unmatched_monarch ?? []),
+    },
+    newHistory: matches ? matches.history.length : rows.length,
+    tieOut,
+  });
 
 export const reviewLink = async (api: PlaidApi, db: D1Database, item: PlaidItem, now: Date) => {
   const fetched = await fetchItem(api, item, now);
@@ -163,5 +185,6 @@ export const reviewLink = async (api: PlaidApi, db: D1Database, item: PlaidItem,
       return planAccount(db, account, match, fetched.rows, monarch);
     }),
   );
-  return { itemId: item.itemId, status: item.status, accounts: plans.map(summary) };
+  const names = new Map(candidates.map((m) => [m.id, m.name]));
+  return { itemId: item.itemId, status: item.status, accounts: plans.map(summary(names)) };
 };

@@ -2,10 +2,12 @@ import {
   type Account,
   type AgentCall,
   type ChangeActor,
+  keepByStatement,
   type TransactionPatch,
   updateTransaction,
   updateTransactions,
 } from "@finances/core";
+import { feedEnded } from "./account-feed.ts";
 import { changeLog } from "./changes/capture.ts";
 import { type LedgerChanges, ledgerChanges } from "./changes/index.ts";
 import { type LedgerCategoryMerge, ledgerCategoryMerge } from "./ledger-category-merge.ts";
@@ -45,6 +47,7 @@ export interface OverridableLedger
     override: TransactionPatch,
     options?: Pick<RunOptions, "dryRun">,
   ): Promise<CommandOutcome>;
+  keepByStatement(accountId: string): Promise<CommandOutcome>;
 }
 
 const defined = (o: TransactionPatch) =>
@@ -77,5 +80,10 @@ export const d1Ledger = (
       (await commands.run(updateTransaction, { id, set: defined(override) })).ok,
     setOverrides: (ids, override, options) =>
       commands.run(updateTransactions, { ids, set: defined(override) }, options),
+    keepByStatement: async (accountId) =>
+      commands.run(keepByStatement, {
+        account: accountId,
+        feed_ended: await feedEnded(db, accountId),
+      }),
   };
 };

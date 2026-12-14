@@ -6,7 +6,7 @@ import type { PlaidApi } from "./client.ts";
 import type { PlaidItem, PlaidItems } from "./items.ts";
 import { fetchChanges } from "./pages.ts";
 import type { SyncRuns } from "./runs.ts";
-import { committed, SYNC_ACTOR } from "./writes.ts";
+import { committed, itemRun } from "./writes.ts";
 
 const CHUNK_ROWS = 200;
 
@@ -63,7 +63,7 @@ export const syncItemTransactions = async (deps: SyncItemDeps, item: PlaidItem) 
       pair_ids: pairIds,
       link_ids: linkIds,
     };
-    const options = { actor: SYNC_ACTOR, sessionId: runId };
+    const options = itemRun(item, runId);
     changed += committed(
       applyBankChanges.name,
       await deps.ledger.run(applyBankChanges, input, options),

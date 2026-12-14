@@ -15,7 +15,7 @@ import type { PlaidItem, PlaidItems } from "./items.ts";
 import { type AccountPlan, fetchItem, monarchAccounts, planAccount } from "./link-preview.ts";
 import { syncRuns } from "./runs.ts";
 import { syncItemTransactions } from "./sync-item.ts";
-import { committed, SYNC_ACTOR, syncLedger, toBankAccounts } from "./writes.ts";
+import { committed, itemRun, syncLedger, toBankAccounts } from "./writes.ts";
 
 const CHUNK = 200;
 
@@ -114,7 +114,7 @@ const linkAccounts = async (
   body: Confirmation,
   sessionId: string,
 ) => {
-  const options = { actor: SYNC_ACTOR, sessionId };
+  const options = itemRun(item, sessionId);
   const accepted = new Set(body.likelyAccepted ?? []);
   for (const plan of plans) {
     committed(
@@ -152,7 +152,7 @@ export const confirmLink = async (deps: ConfirmDeps, item: PlaidItem, body: Conf
     await ledger.run(
       syncAccounts,
       { item_id: item.itemId, accounts: toBankAccounts(fetched.accounts) },
-      { actor: SYNC_ACTOR, sessionId },
+      itemRun(item, sessionId),
     ),
   );
   await deps.items.linkAccounts(

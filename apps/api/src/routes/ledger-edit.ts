@@ -1,6 +1,7 @@
 import type { RuleActions } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
+import { isSourceChange, keepByStatement } from "./account-source.ts";
 import {
   hasCriteria,
   parseAccountPatch,
@@ -44,7 +45,9 @@ export const ledgerEditRoutes = (store: () => OverridableLedger) => {
   });
 
   app.patch("/accounts/:id", async (c) => {
-    const patch = parseAccountPatch(await readBody(c));
+    const body = await readBody(c);
+    if (isSourceChange(body)) return keepByStatement(store(), c.req.param("id"), body);
+    const patch = parseAccountPatch(body);
     if (!patch) return badRequest("body must set userName or hidden");
     return found(await store().updateAccount(c.req.param("id"), patch), "account");
   });
