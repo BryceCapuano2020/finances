@@ -14,14 +14,15 @@ export const Drawer = ({
   close.current = onClose;
   useLayoutEffect(() => {
     const opener = document.activeElement;
-    root.current?.focus();
+    root.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !document.querySelector(".picker, .menu-popover")) close.current();
     };
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+      if (opener instanceof HTMLElement && opener.isConnected)
+        opener.focus({ preventScroll: true });
     };
   }, []);
   return (

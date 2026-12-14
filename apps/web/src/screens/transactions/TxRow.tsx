@@ -57,7 +57,7 @@ export const TxRow = ({
           </svg>
         </button>
         <button type="button" className="tx-main" data-tx-open onClick={onSelect}>
-          <span className="merchant">
+          <span className="merchant" title={title}>
             <TxIcon
               tx={tx}
               size={20}

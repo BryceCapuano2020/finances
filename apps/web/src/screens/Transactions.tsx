@@ -7,7 +7,7 @@ import {
   type TransactionQuery,
 } from "@finances/core";
 import { X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ErrorText } from "../components/ErrorText.tsx";
 import { useToast } from "../components/Toast.tsx";
 import { PageHead } from "../components/ui.tsx";
@@ -32,6 +32,7 @@ import { Filters } from "./transactions/Filters.tsx";
 import { Panel } from "./transactions/Panel.tsx";
 import { TxRow } from "./transactions/TxRow.tsx";
 import { useChargeTitle } from "./transactions/TxTitle.tsx";
+import { usePanelBesideRow } from "./transactions/usePanelBesideRow.ts";
 import { useTransactions } from "./transactions/useTransactions.ts";
 
 const HISTORY_PREFIX = "monarch:history-";
@@ -133,6 +134,8 @@ export const Transactions = () => {
     [filtered, snapshot, countedMonth],
   );
   const opened = transactions.find((t) => t.id === openId);
+  const grid = useRef<HTMLDivElement>(null);
+  usePanelBesideRow(grid, opened?.id);
   const visibleIds = useMemo(() => groups.flatMap((g) => g.items.map((t) => t.id)), [groups]);
 
   useEffect(() => {
@@ -186,19 +189,22 @@ export const Transactions = () => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (pickerId) setPickerId(null);
-        else if (openId) setOpenId(null);
-        else setCursorId(null);
+        else if (!openId) setCursorId(null);
         return;
       }
       if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
       const ids = visibleIds;
       const id = cursorId ?? openId;
-      if (e.key === "j" || e.key === "k") {
-        const next = neighborId(ids, openId ?? cursorId, e.key === "j" ? 1 : -1);
+      const step = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 }[e.key];
+      if (step) {
+        e.preventDefault();
+        const next = neighborId(ids, openId ?? cursorId, step === 1 ? 1 : -1);
         setCursorId(next);
         if (openId && next) setOpenId(next);
         setPickerId(null);
-        document.querySelector(`[data-tx-id="${next}"]`)?.scrollIntoView({ block: "nearest" });
+        const target = document.querySelector(`[data-tx-id="${next}"]`);
+        target?.scrollIntoView({ block: "nearest" });
+        if (!openId) target?.querySelector<HTMLElement>(".tx-main")?.focus({ preventScroll: true });
       } else if (e.key === "r" && id) {
         const row = byId.get(id);
         if (query.reviewed === false) {
@@ -260,7 +266,7 @@ export const Transactions = () => {
         onSave={(name) => attempt(editors.saveFilter(name, query))}
       />
       <ErrorText message={error || actionError} />
-      <div className={opened ? "with-panel" : ""}>
+      <div ref={grid} className={opened ? "with-panel" : ""}>
         <div className="card">
           {groups.length === 0 && !loading ? <p className="muted pad">No results</p> : null}
           {groups.map((g) => (

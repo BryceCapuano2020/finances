@@ -72,7 +72,10 @@ export const Panel = ({
       () =>
         toast.show("Category saved", {
           label: "Undo",
-          run: () => onSave({ categoryId: before }).catch(fail),
+          run: () => {
+            setPicked(false);
+            return onSave({ categoryId: before }).catch(fail);
+          },
           focus: `[data-tx-id="${tx.id}"] .tx-main`,
         }),
       fail,
