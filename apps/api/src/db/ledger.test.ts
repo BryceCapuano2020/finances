@@ -180,7 +180,7 @@ describe("replace operations", () => {
     const goal = (id: string) => makeGoal({ id });
     const rule = (id: string) => makeRule({ id });
     await ledger.replaceRecurring("monarch", [stream("r1"), stream("r2")]);
-    await ledger.replaceRecurring("snaptrade", [stream("r3")]);
+    await ledger.replaceRecurring("plaid", [stream("r3")]);
     await ledger.replaceRecurring("monarch", [stream("r4")]);
     await ledger.replaceGoals("monarch", [goal("g1")]);
     await ledger.replaceGoals("monarch", [goal("g2")]);
@@ -191,6 +191,27 @@ describe("replace operations", () => {
     expect(snap.recurring.find((r) => r.id === "r4")).toEqual(stream("r4"));
     expect(snap.goals).toEqual([goal("g2")]);
     expect(snap.rules).toEqual([rule("u2")]);
+  });
+});
+
+describe("archived SnapTrade rows", () => {
+  it("loads the ledger and leaves out accounts and holdings with source snaptrade", async () => {
+    const db = testD1();
+    const ledger = d1Ledger(db);
+    await ledger.upsertAccounts([account()]);
+    await db
+      .prepare(
+        "INSERT INTO accounts (id, source, external_id, name, institution, type, subtype, balance_cents, updated_at) VALUES ('old', 'snaptrade', 'x', 'Old', 'Broker', 'investment', '', 5, '2026-01-01')",
+      )
+      .run();
+    await db
+      .prepare(
+        "INSERT INTO holdings (account_id, symbol, quantity, value_cents) VALUES ('old', 'AAA', 1, 1)",
+      )
+      .run();
+    const snap = await ledger.snapshot("2026-01-01", "2026-12-31");
+    expect(snap.accounts.map((a) => a.id)).toEqual(["a1"]);
+    expect(snap.holdings).toEqual([]);
   });
 });
 
@@ -207,20 +228,20 @@ describe("sync runs", () => {
       counts: {},
       error: "boom",
     });
-    expect(await ledger.lastSync("snaptrade")).toBeNull();
+    expect(await ledger.lastSync("plaid")).toBeNull();
   });
 
   it("omits error when the run succeeded", async () => {
     const ledger = await setup();
     const result = {
-      source: "snaptrade" as const,
+      source: "plaid" as const,
       startedAt: "s",
       finishedAt: "f",
       ok: true,
       counts: {},
     };
     await ledger.recordSync(result);
-    expect(await ledger.lastSync("snaptrade")).toEqual(result);
+    expect(await ledger.lastSync("plaid")).toEqual(result);
   });
 });
 
@@ -268,7 +289,7 @@ describe("replaceNetWorth", () => {
     const db = testD1();
     const ledger = d1Ledger(db);
     await ledger.replaceNetWorth("monarch", [point("2026-01-01", 1), point("2026-02-01", 2)]);
-    await ledger.replaceNetWorth("snaptrade", [point("2026-02-01", 5)]);
+    await ledger.replaceNetWorth("plaid", [point("2026-02-01", 5)]);
     await ledger.replaceNetWorth("monarch", [point("2026-02-01", 20)]);
     const rows = await db
       .prepare("SELECT source, date, assets_cents FROM net_worth_history ORDER BY source, date")
@@ -276,7 +297,7 @@ describe("replaceNetWorth", () => {
     expect(rows.results).toEqual([
       { source: "monarch", date: "2026-01-01", assets_cents: 1 },
       { source: "monarch", date: "2026-02-01", assets_cents: 20 },
-      { source: "snaptrade", date: "2026-02-01", assets_cents: 5 },
+      { source: "plaid", date: "2026-02-01", assets_cents: 5 },
     ]);
   });
 });

@@ -42,7 +42,7 @@ Every route except `/health` and the static app requires a Cloudflare Access JWT
 
 ## Previews
 
-Pull requests upload to a separate Worker, `finances-preview`, with its own empty D1 and no Plaid or SnapTrade secrets. Its API answers 503 because Access is not configured there, so previews are for the UI with `?demo`. Production has `preview_urls` off.
+Pull requests upload to a separate Worker, `finances-preview`, with its own empty D1 and no Plaid secrets. Its API answers 503 because Access is not configured there, so previews are for the UI with `?demo`. Production has `preview_urls` off.
 
 ## Access and the webhook
 
@@ -65,7 +65,6 @@ The link-token route takes `kind` (`banking` or `investments`, default `banking`
 | Name | Where | Purpose |
 |---|---|---|
 | `PLAID_CLIENT_ID`, `PLAID_SECRET`, `PLAID_ENV`, `PLAID_TOKEN_KEY` | Worker | Plaid keys and the token encryption key. Make the key with `openssl rand -base64 32`. |
-| `SNAPTRADE_CLIENT_ID`, `SNAPTRADE_CONSUMER_KEY` | Worker | SnapTrade Personal keys |
 
 ## Local
 

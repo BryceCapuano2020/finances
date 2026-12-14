@@ -1,4 +1,4 @@
-import { type SyncStatus, sourceStatus } from "./syncStatus.ts";
+import type { SyncStatus } from "./syncStatus.ts";
 
 export interface PlaidItem {
   itemId: string;
@@ -45,6 +45,4 @@ export const attentionCount = (
   items: PlaidItem[],
   syncs: SyncStatus,
   stale: ReadonlySet<string>,
-): number =>
-  items.filter((i) => bankState(i, syncs.plaid, stale).tone !== "pos").length +
-  (["snaptrade"] as const).filter((n) => sourceStatus(n, syncs[n], 1, false).tone === "neg").length;
+): number => items.filter((i) => bankState(i, syncs.plaid, stale).tone !== "pos").length;

@@ -7,7 +7,6 @@ Each workstream owns only its paths. Shared files belong to the lead, so a chang
 | Lead | `packages/core/src/{domain,ports,money,index}.ts`, `apps/api/src/{index,env,sync,access}.ts`, `apps/api/wrangler.jsonc`, `apps/api/migrations/000x_*`, `apps/api/test/d1.ts`, `.github/workflows/{ci,pr-title,release,preview}.yml`, root config, `docs/` | Contract, wiring, CI |
 | Ledger | `apps/api/src/db/ledger*.ts`, `apps/api/src/routes/ledger*.ts`, `apps/api/migrations/01xx_*` | `d1Ledger`, the read API for the web app |
 | Monarch | `apps/api/src/sources/monarch/**`, `apps/api/migrations/02xx_*` | MCP OAuth, `monarchSource`, `monarchAuthRoutes` |
-| SnapTrade | `apps/api/src/sources/snaptrade/**`, `apps/api/migrations/03xx_*` | `snaptradeSource`, `snaptradeAuthRoutes` |
 | Insights | `packages/core/src/insights/**`, `packages/core/src/categorize/**`, `packages/core/src/networth/**` | `runDetectors`, the detectors, and `categorize` |
 | Flows | `packages/core/src/flows/**` | `netTransactions`, transfer pairing, payback suggestions, cash flow totals |
 | Budget | `packages/core/src/budget/**`, `packages/core/src/autobudget/**` | Normals, drift, pace, savings target, sinking funds, auto-budget |

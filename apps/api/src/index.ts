@@ -8,7 +8,6 @@ import type { Env } from "./env.ts";
 import { ledgerRoutes } from "./routes/ledger.ts";
 import { monarchAuthRoutes, monarchSource } from "./sources/monarch/index.ts";
 import { plaidRoutes, plaidSource, plaidWebhook } from "./sources/plaid/index.ts";
-import { snaptradeAuthRoutes, snaptradeSource } from "./sources/snaptrade/index.ts";
 import { syncPrices } from "./sources/tiingo/index.ts";
 import { runSync } from "./sync.ts";
 
@@ -17,7 +16,6 @@ const monarchOn = (env: Env) => env.MONARCH_ENABLED === "true";
 export const sourcesFor = (env: Env) => [
   plaidSource(env),
   ...(monarchOn(env) ? [monarchSource(env)] : []),
-  snaptradeSource(env),
 ];
 
 export const buildApp = (env: Env) => {
@@ -31,8 +29,7 @@ export const buildApp = (env: Env) => {
       ledgerRoutes(() => d1Ledger(env.DB)),
     )
     .route("/api/plaid", plaidRoutes())
-    .route("/webhooks/plaid", plaidWebhook())
-    .route("/auth/snaptrade", snaptradeAuthRoutes());
+    .route("/webhooks/plaid", plaidWebhook());
   return monarchOn(env) ? app.route("/auth/monarch", monarchAuthRoutes()) : app;
 };
 

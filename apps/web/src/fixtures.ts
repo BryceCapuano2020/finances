@@ -62,13 +62,6 @@ const syncs: SyncStatus = {
     ok: true,
     counts: { accounts: 0 },
   },
-  snaptrade: {
-    source: "snaptrade",
-    startedAt: `${DEMO_TODAY}T07:46:20Z`,
-    finishedAt: `${DEMO_TODAY}T07:46:31Z`,
-    ok: true,
-    counts: { accounts: 1, holdings: 14 },
-  },
 };
 
 const LATE_ACCOUNT_CENTS = 4_000_000;

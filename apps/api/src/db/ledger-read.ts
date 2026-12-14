@@ -92,7 +92,8 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
 
   const tags = () => all(toTag, "SELECT * FROM tags ORDER BY name, id");
 
-  const accounts = () => all(toAccount, "SELECT * FROM accounts ORDER BY id");
+  const accounts = () =>
+    all(toAccount, "SELECT * FROM accounts WHERE source <> 'snaptrade' ORDER BY id");
 
   return {
     accounts,
@@ -183,7 +184,10 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         all(toStream, "SELECT * FROM recurring_streams ORDER BY id"),
         all(toGoal, "SELECT * FROM goals ORDER BY id"),
         allRules(),
-        all(toHolding, "SELECT * FROM holdings ORDER BY account_id, symbol"),
+        all(
+          toHolding,
+          "SELECT * FROM holdings WHERE account_id IN (SELECT id FROM accounts WHERE source <> 'snaptrade') ORDER BY account_id, symbol",
+        ),
         all(toTransferPair, "SELECT * FROM transfer_pairs WHERE dismissed = 0 ORDER BY id"),
         all(
           toPaybackLink,

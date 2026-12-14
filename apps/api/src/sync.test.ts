@@ -41,7 +41,7 @@ it("records each source and keeps going after a failure", async () => {
     ok: true,
     counts: { accounts: 2 },
   }));
-  const bad = source("snaptrade", async () => {
+  const bad = source("plaid", async () => {
     throw new Error("boom");
   });
   let tick = 0;
@@ -51,7 +51,7 @@ it("records each source and keeps going after a failure", async () => {
 
   expect(recorded).toEqual([
     {
-      source: "snaptrade",
+      source: "plaid",
       ok: false,
       counts: {},
       error: "boom",

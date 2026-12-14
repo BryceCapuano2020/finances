@@ -44,7 +44,7 @@ describe("fedLabel", () => {
 });
 
 describe("attentionCount", () => {
-  const ok = (source: "plaid" | "snaptrade" | "monarch", good = true) => ({
+  const ok = (source: "plaid" | "monarch", good = true) => ({
     source,
     startedAt: "2030-12-10T07:00:00Z",
     finishedAt: "2030-12-10T07:00:10Z",
@@ -59,8 +59,7 @@ describe("attentionCount", () => {
   it("counts only broken items when the sync is fine", () => {
     expect(attentionCount(items, { plaid: ok("plaid") }, new Set())).toBe(1);
   });
-  it("counts a failed source but never Monarch", () => {
-    expect(attentionCount([], { snaptrade: ok("snaptrade", false) }, new Set())).toBe(1);
+  it("never counts Monarch", () => {
     expect(attentionCount([], { monarch: ok("monarch", false) }, new Set())).toBe(0);
   });
   it("counts stale institutions", () => {

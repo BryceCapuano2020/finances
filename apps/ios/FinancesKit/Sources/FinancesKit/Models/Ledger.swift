@@ -1,7 +1,7 @@
 public typealias Cents = Int
 
 public enum SourceName: String, Codable, Sendable {
-    case plaid, monarch, snaptrade, detected, manual
+    case plaid, monarch, detected, manual
 }
 
 public enum AccountType: String, Codable, Sendable {

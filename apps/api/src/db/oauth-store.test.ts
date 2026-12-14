@@ -23,5 +23,5 @@ it("round-trips a record per provider", async () => {
     pkceVerifier: null,
     state: null,
   });
-  expect(await oauthStore(db, "snaptrade").read()).toBeNull();
+  expect(await oauthStore(db, "plaid").read()).toBeNull();
 });

@@ -182,8 +182,8 @@ describe("GET /sync-status", () => {
     };
     await store.recordSync(run);
     const body = await (await get("/sync-status")).json();
-    expect(body).toEqual({ plaid: run, snaptrade: null });
-    expect(Object.keys(body as object)).toEqual(["plaid", "snaptrade"]);
+    expect(body).toEqual({ plaid: run });
+    expect(Object.keys(body as object)).toEqual(["plaid"]);
   });
 });
 

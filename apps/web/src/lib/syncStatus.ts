@@ -1,7 +1,7 @@
 import type { SourceName, SyncResult } from "@finances/core";
 
 export type SyncStatus = Partial<
-  Record<Extract<SourceName, "plaid" | "monarch" | "snaptrade">, SyncResult | null>
+  Record<Extract<SourceName, "plaid" | "monarch">, SyncResult | null>
 >;
 
 const latestSync = (status: SyncStatus): SyncResult | null =>
