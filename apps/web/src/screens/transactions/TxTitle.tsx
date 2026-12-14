@@ -43,4 +43,11 @@ export const TxIcon = ({
   tx: Transaction;
   size: number;
   fallback: ReactNode;
-}) => (useRowTitle(tx).venmo && fallback !== null ? <VenmoMark size={size} /> : fallback);
+}) => {
+  if (useRowTitle(tx).venmo) return <VenmoMark size={size} />;
+  return fallback === null ? (
+    <span style={{ width: size, flexShrink: 0 }} aria-hidden="true" />
+  ) : (
+    fallback
+  );
+};
