@@ -14,7 +14,7 @@ const covered = (path: string) =>
     rule.endsWith("/*") ? path.startsWith(rule.slice(0, -1)) : path === rule,
   );
 
-const AWAITING_OWNER = ["/oauth/authorize"];
+const AWAITING_OWNER: string[] = [];
 
 it("sends every API route to the Worker before static assets", () => {
   const paths = buildApp({} as Env)

@@ -3,6 +3,8 @@
   "name": "finances",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "minify": true,
   "observability": {
     "enabled": true
   },
@@ -12,7 +14,16 @@
   "assets": {
     "directory": "../web/dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/auth/*", "/webhooks/*", "/health"]
+    "run_worker_first": [
+      "/api/*",
+      "/auth/*",
+      "/webhooks/*",
+      "/health",
+      "/mcp",
+      "/mcp/*",
+      "/oauth/*",
+      "/.well-known/oauth-*"
+    ]
   },
   "vars": {
     "MONARCH_MCP_URL": "https://api.monarch.com/mcp",
@@ -29,6 +40,7 @@
       "migrations_dir": "migrations"
     }
   ],
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "b2fc4832fea944c29110fd58681e32e5" }],
   "preview_urls": false,
   "env": {
     "preview": {
@@ -49,7 +61,8 @@
           "database_id": "ad308fd5-17ed-4a33-a983-cdb866cef689",
           "migrations_dir": "migrations"
         }
-      ]
+      ],
+      "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "634599185bf947c386af54c2dfec99b8" }]
     }
   }
 }
