@@ -48,14 +48,14 @@ test("Confirm and Exclude sit inline on the right of the main row", async ({ pag
   expect(box!.y + box!.height).toBeLessThanOrEqual(row!.y + row!.height + 1);
 });
 
-test("a Venmo row has the mark as its logo, the person, and Venmo as the muted line", async ({
+test("a Venmo row has the mark as its logo, and the person with no Venmo word", async ({
   page,
 }) => {
   await openDemo(page, "/spending/transactions");
   const row = page.locator('[data-tx-id="t-venmo"]');
   await expect(row.locator(".merchant-name")).toHaveText("Riley Chen");
-  await expect(row.locator(".merchant-memo")).toHaveText("Venmo");
-  await expect(row.locator(".venmo-mark")).toHaveCount(2);
+  await expect(row.locator(".merchant-memo")).toHaveCount(0);
+  await expect(row.locator(".venmo-mark")).toHaveCount(1);
   await expect(row.locator(".logo-initials")).toHaveCount(0);
   await expect(row.locator(".venmo-via")).toHaveCount(0);
 });

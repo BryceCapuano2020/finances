@@ -151,12 +151,12 @@ test.describe("messy real shapes", () => {
     }
   });
 
-  test("credit card balances are ink with a minus sign", async ({ page }) => {
+  test("credit card balances are ink with no minus sign", async ({ page }) => {
     await open(page, "/wealth");
     const cell = page
       .locator("tr", { has: page.getByRole("rowheader", { name: /Card 1 2001/ }) })
       .locator("td.balance");
-    await expect(cell).toHaveText(/^-/);
+    await expect(cell).not.toHaveText(/^[-\u2212]/);
     const [card, cash] = await Promise.all([
       cell.evaluate((el) => getComputedStyle(el).color),
       page
@@ -181,11 +181,11 @@ test.describe("messy real shapes", () => {
     const row = page.locator('[data-tx-id="t-venmo-live"]');
     await expect(row.locator(".merchant-name")).toHaveText("Jordan Lee");
     await expect(row.locator(".merchant-memo")).toContainText("Dinner split");
-    await expect(row.locator(".venmo-source")).toHaveText("Venmo");
-    await expect(row.locator(".venmo-mark")).toHaveCount(2);
+    await expect(row).not.toContainText("Venmo");
+    await expect(row.locator(".venmo-mark")).toHaveCount(1);
     await expect(row.locator(".venmo-via")).toHaveCount(0);
     const bare = page.locator('[data-tx-id="t-venmo-bare"]');
-    await expect(bare.locator(".merchant-memo")).toHaveText("Venmo");
+    await expect(bare.locator(".merchant-memo")).toHaveCount(0);
 
     await open(page, "/spending");
     await page.locator('.cal-day[data-date="2030-12-10"]').click();
@@ -202,7 +202,7 @@ test.describe("messy real shapes", () => {
     const card = page.locator(".rv-card");
     await expect(card.locator("h2")).toHaveText("Jordan Lee");
     await expect(card.locator(".merchant-memo")).toContainText("Dinner split");
-    await expect(card.locator(".venmo-source")).toHaveText("Venmo");
+    await expect(card.locator(".venmo-source")).toHaveCount(0);
     await expect(card.locator(".venmo-via")).toHaveCount(0);
   });
 });

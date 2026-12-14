@@ -2,20 +2,17 @@ const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" 
 
 export const formatCents = (cents: number): string => {
   if (!Number.isInteger(cents)) throw new RangeError(`Not whole cents: ${cents}`);
-  return usd.format(cents / 100 + 0);
+  return usd.format(Math.abs(cents) / 100);
 };
 
 export const formatDollars = (cents: number): string => {
   if (!Number.isFinite(cents)) throw new RangeError(`Not a finite amount: ${cents}`);
   const whole = Math.round(Math.abs(cents) / 100);
-  const text = `$${whole.toLocaleString("en-US")}`;
-  return cents < 0 && whole !== 0 ? `-${text}` : text;
+  return `$${whole.toLocaleString("en-US")}`;
 };
 
 export const formatPercent = (ratio: number, digits = 1): string =>
   `${(ratio * 100).toFixed(digits)}%`;
-
-const MINUS = "\u2212";
 
 export const formatNet = (spentCents: number): string =>
   spentCents < 0 ? formatSigned(-spentCents) : formatDollars(spentCents);
@@ -34,16 +31,15 @@ const compact = (value: number): string => `${Math.round(value * 10) / 10}`;
 
 export const formatAxis = (cents: number): string => {
   const dollars = Math.abs(cents) / 100;
-  const sign = cents < 0 ? MINUS : "";
-  if (dollars >= 1_000_000) return `${sign}$${compact(dollars / 1_000_000)}M`;
-  if (dollars >= 1_000) return `${sign}$${compact(dollars / 1_000)}K`;
-  return `${sign}$${Math.round(dollars)}`;
+  if (dollars >= 1_000_000) return `$${compact(dollars / 1_000_000)}M`;
+  if (dollars >= 1_000) return `$${compact(dollars / 1_000)}K`;
+  return `$${Math.round(dollars)}`;
 };
 
 export const formatSigned = (cents: number): string => {
   const text = formatDollars(Math.abs(cents));
   if (Math.round(Math.abs(cents) / 100) === 0) return text;
-  return `${cents < 0 ? MINUS : "+"}${text}`;
+  return cents < 0 ? text : `+${text}`;
 };
 
 export const searchAmountCents = (text: string): number | null => {

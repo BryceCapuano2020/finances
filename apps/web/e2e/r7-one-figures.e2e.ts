@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { goTo, openDemo, pick } from "./helpers.ts";
 
 const DEC = "month:2030-12-01";
@@ -179,10 +179,15 @@ test("a year with no history shows no chip", async ({ page }) => {
 
 const dollars = (text: string | null | undefined): number =>
   Number((text ?? "").replace(/[^0-9.-]/g, "").replace(/^-$/, "0"));
-const signedDollars = (text: string): number => {
+const signedDollars = (text: string, under: boolean): number => {
   const n = Number(text.replace(/[^0-9]/g, ""));
-  return /^[-\u2212]/.test(text.trim()) ? -n : n;
+  return under ? -n : n;
 };
+const chipValue = async (chip: Locator): Promise<number> =>
+  signedDollars(
+    (await chip.textContent()) ?? "",
+    /\bpos\b/.test((await chip.getAttribute("class")) ?? ""),
+  );
 const planRowAverages = async (page: Page): Promise<number> => {
   const rows = page.locator('section.card[aria-label="Flexible"] tbody tr');
   const cells = await rows.locator("td:nth-child(4)").allInnerTexts();
@@ -190,8 +195,11 @@ const planRowAverages = async (page: Page): Promise<number> => {
 };
 const planRowChips = async (page: Page): Promise<number> => {
   const rows = page.locator('section.card[aria-label="Flexible"] tbody tr');
-  const cells = await rows.locator("td:nth-child(5)").allInnerTexts();
-  return cells.reduce((total, c) => total + (/\d/.test(c) ? signedDollars(c) : 0), 0);
+  const chips = await rows.locator("td:nth-child(5) .chip").all();
+  const values = await Promise.all(
+    chips.map(async (c) => (((await c.textContent()) ?? "").match(/\d/) ? chipValue(c) : 0)),
+  );
+  return values.reduce((total, v) => total + v, 0);
 };
 const within = (a: number, b: number, tolerance: number) =>
   expect(Math.abs(a - b)).toBeLessThanOrEqual(tolerance);
@@ -242,8 +250,8 @@ test("rows add up to the average, by-today and chip headlines on Plan", async ({
     within(await planRowAverages(page), dollars(await planAverage(page)), 2);
   }
   await openDemo(page, `/plan?p=${DEC}`);
-  const chip = (await page.locator('section[aria-label="Budget pace"] .chip').textContent()) ?? "";
-  within(await planRowChips(page), signedDollars(chip), 3);
+  const chip = await chipValue(page.locator('section[aria-label="Budget pace"] .chip'));
+  within(await planRowChips(page), chip, 3);
 });
 
 test("a week average is the daily average times its days on Overview and Cash flow", async ({
@@ -402,8 +410,8 @@ test("a hidden category shows as one Hidden row so the Flexible rows add up", as
   await expect(planRow(page, "Groceries")).toHaveCount(0);
   expect(await planAverage(page)).toBe("$1,053");
   expect(await planRowAverages(page)).toBe(dollars(await planAverage(page)));
-  const chip = (await page.locator('section[aria-label="Budget pace"] .chip').textContent()) ?? "";
-  expect(await planRowChips(page)).toBe(signedDollars(chip));
+  const chip = await chipValue(page.locator('section[aria-label="Budget pace"] .chip'));
+  expect(await planRowChips(page)).toBe(chip);
 });
 
 test("a finished month reads the same Avg by today as Avg month", async ({ page }) => {

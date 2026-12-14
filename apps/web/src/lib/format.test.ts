@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { signed } from "./format.ts";
 
 describe("signed", () => {
-  it("uses the core dollar formatter with a real minus", () => {
+  it("uses the core dollar formatter and never a minus", () => {
     expect(signed(1250)).toBe("+$13");
-    expect(signed(-1250)).toBe("\u2212$13");
+    expect(signed(-1250)).toBe("$13");
     expect(signed(0)).toBe("$0");
   });
   it("takes any formatter", () => {

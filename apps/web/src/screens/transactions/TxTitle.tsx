@@ -23,22 +23,12 @@ export const TxTitle = ({
   heading?: boolean;
   className?: string;
 }) => {
-  const { title, memo, venmo } = useRowTitle(tx);
+  const { title, memo } = useRowTitle(tx);
   const Name = heading ? "h2" : "span";
   return (
     <span className={`merchant-stack ${className}`}>
       <Name className="merchant-name">{title}</Name>
-      {venmo ? (
-        <span className="merchant-memo muted small">
-          {memo ? <span>{memo}</span> : null}
-          <span className="venmo-source">
-            <VenmoMark size={12} />
-            Venmo
-          </span>
-        </span>
-      ) : memo ? (
-        <span className="merchant-memo muted small">{memo}</span>
-      ) : null}
+      {memo ? <span className="merchant-memo muted small">{memo}</span> : null}
     </span>
   );
 };
@@ -53,4 +43,4 @@ export const TxIcon = ({
   tx: Transaction;
   size: number;
   fallback: ReactNode;
-}) => (useRowTitle(tx).venmo ? <VenmoMark size={size} /> : fallback);
+}) => (useRowTitle(tx).venmo && fallback !== null ? <VenmoMark size={size} /> : fallback);

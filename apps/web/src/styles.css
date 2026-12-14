@@ -1579,16 +1579,6 @@ button.chip[aria-pressed="true"] {
   min-width: 0;
   overflow: hidden;
 }
-.venmo-source {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s1);
-}
-.merchant-memo:has(.venmo-source) {
-  display: flex;
-  gap: var(--s2);
-  align-items: center;
-}
 .merchant-stack .merchant-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3365,6 +3355,9 @@ main:focus {
   display: flex;
   flex-direction: column;
   gap: var(--s3);
+}
+.day-list h3.label {
+  margin: var(--s4) 0 var(--s3);
 }
 .breakdown li {
   display: grid;

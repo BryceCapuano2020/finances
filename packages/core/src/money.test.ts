@@ -15,8 +15,8 @@ describe("formatCents", () => {
     expect(formatCents(123456)).toBe("$1,234.56");
   });
 
-  it("puts the sign before the currency symbol", () => {
-    expect(formatCents(-5)).toBe("-$0.05");
+  it("never prints a minus", () => {
+    expect(formatCents(-5)).toBe("$0.05");
   });
 
   it("formats zero", () => {
@@ -29,9 +29,9 @@ describe("formatCents", () => {
 });
 
 describe("formatDollars", () => {
-  it("rounds to whole dollars and keeps the sign", () => {
+  it("rounds to whole dollars and never prints a minus", () => {
     expect(formatDollars(123456)).toBe("$1,235");
-    expect(formatDollars(-150000)).toBe("-$1,500");
+    expect(formatDollars(-150000)).toBe("$1,500");
     expect(formatDollars(-40)).toBe("$0");
   });
 });
@@ -76,13 +76,14 @@ describe("formatAxis", () => {
     expect(formatAxis(250000)).toBe("$2.5K");
     expect(formatAxis(15000000)).toBe("$150K");
     expect(formatAxis(120000000)).toBe("$1.2M");
+    expect(formatAxis(-250000)).toBe("$2.5K");
   });
 });
 
 describe("formatSigned", () => {
-  it("uses a plus and the true minus sign", () => {
+  it("uses a plus and never a minus", () => {
     expect(formatSigned(45700)).toBe("+$457");
-    expect(formatSigned(-45700)).toBe("−$457");
+    expect(formatSigned(-45700)).toBe("$457");
     expect(formatSigned(0)).toBe("$0");
   });
 });

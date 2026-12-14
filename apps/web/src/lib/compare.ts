@@ -42,4 +42,4 @@ export const referencePoint = (kind: "week" | "year", day: IsoDate): string =>
   kind === "week" ? (WEEKDAYS[new Date(`${day}T00:00:00Z`).getUTCDay()] ?? "") : monthShort(day);
 
 export const versusName = (name: string): string =>
-  /^(Avg|Last|Yesterday)/.test(name) ? name.toLowerCase() : name;
+  name.replace(/^(Avg|Last|Yesterday)\b[^A-Z]*/, (lead) => lead.toLowerCase());

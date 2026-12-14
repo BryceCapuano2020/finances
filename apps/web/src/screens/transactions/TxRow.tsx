@@ -86,7 +86,7 @@ export const TxRow = ({
             {net ? (
               <span className="net-line">
                 <span className="label">Net</span>
-                <span>{`-${formatCents(net.netCents)}`}</span>
+                <span>{formatCents(net.netCents)}</span>
               </span>
             ) : null}
           </span>

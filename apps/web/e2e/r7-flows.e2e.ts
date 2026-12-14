@@ -129,10 +129,10 @@ test.describe("cash flow projection", () => {
     await node(page, "cat:Uncategorized").click();
     const panel = page.getByRole("complementary", { name: "Uncategorized detail" });
     const cents = (t: string) =>
-      Math.round(Number(t.replace(/[^0-9.]/g, "")) * 100) * (/[-\u2212]/.test(t) ? -1 : 1);
+      Math.round(Number(t.replace(/[^0-9.]/g, "")) * 100) * (t.startsWith("+") ? -1 : 1);
     const header = cents((await panel.locator(".flow-trio .value").first().innerText()) ?? "");
     const rows = await panel.locator(".flow-tx li .num").allInnerTexts();
-    expect(-rows.reduce((total, t) => total + cents(t), 0)).toBe(header);
+    expect(rows.reduce((total, t) => total + cents(t), 0)).toBe(header);
     await expect(panel).not.toContainText("Lee Park");
   });
 
