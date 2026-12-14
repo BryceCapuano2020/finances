@@ -21,7 +21,7 @@ const earliestLines = (lines: BudgetLine[]): Map<string, BudgetLine> => {
 
 export const budgetFor = (snapshot: Snapshot, month: IsoMonth): BudgetLine[] => {
   const rolling = new Set(snapshot.categories.filter((c) => c.rollover).map((c) => c.id));
-  const first = earliestLines(snapshot.budget);
+  const first = earliestLines(snapshot.budget.filter((l) => l.plannedCents > 0));
   const planned = sumBy(snapshot.budget.map((l) => [key(l.categoryId, l.month), l.plannedCents]));
   const spentByMonth = new Map<IsoMonth, Map<string, number>>();
   const spentIn = (categoryId: string, m: IsoMonth): number => {

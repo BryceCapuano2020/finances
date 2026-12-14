@@ -5,12 +5,24 @@ const now = Date.parse("2030-12-10T12:00:00Z");
 
 describe("syncPill", () => {
   it("shows short ages and stays calm when fresh", () => {
-    expect(syncPill("2030-12-10T11:47:00Z", now)).toEqual({ label: "13m", stale: false });
-    expect(syncPill("2030-12-10T11:59:50Z", now)).toEqual({ label: "now", stale: false });
-    expect(syncPill("2030-12-10T09:00:00Z", now)).toEqual({ label: "3h", stale: false });
+    expect(syncPill("2030-12-10T11:47:00Z", now)).toEqual({
+      label: "13m",
+      stale: false,
+    });
+    expect(syncPill("2030-12-10T11:59:50Z", now)).toEqual({
+      label: "now",
+      stale: false,
+    });
+    expect(syncPill("2030-12-10T09:00:00Z", now)).toEqual({
+      label: "3h",
+      stale: false,
+    });
   });
   it("turns amber when stale", () => {
-    expect(syncPill("2030-12-09T09:00:00Z", now)).toEqual({ label: "1d", stale: true });
+    expect(syncPill("2030-12-09T09:00:00Z", now)).toEqual({
+      label: "1d",
+      stale: true,
+    });
     expect(syncPill(null, now)).toEqual({ label: "never", stale: true });
   });
 });
@@ -48,25 +60,41 @@ describe("pillView", () => {
   });
   it("flags a failed sync without an age", () => {
     const failed = { ...ok("2030-12-10T11:47:00Z"), ok: false };
-    expect(pillView({ plaid: failed }, [], now)).toEqual({
+    expect(pillView({ plaid: failed }, [item(null)], now)).toEqual({
       text: "failed",
       aria: "Last sync failed",
       alert: true,
     });
   });
-  it("turns stale when plaid is old even if another source is fresh", () => {
+  it("ignores a fresh Monarch import when plaid is old", () => {
     const view = pillView(
       {
         plaid: ok("2029-11-01T00:00:00Z"),
         monarch: { ...ok("2030-12-10T11:59:50Z"), source: "monarch" },
       },
-      [],
+      [item(null)],
       now,
     );
-    expect(view).toEqual({ text: "now", aria: "Last sync now", alert: true });
+    expect(view.text).toBe("404d");
+    expect(view.alert).toBe(true);
   });
-  it("says never when nothing synced", () => {
-    expect(pillView({}, [], now)).toEqual({ text: "never", aria: "Never synced", alert: true });
+  it("says never when a bank is linked but nothing synced", () => {
+    expect(pillView({}, [item(null)], now)).toEqual({
+      text: "never",
+      aria: "Never synced",
+      alert: true,
+    });
+  });
+  it("shows no age without linked banks, whatever the history says", () => {
+    const stale = {
+      plaid: ok("2030-12-10T11:47:00Z"),
+      monarch: { ...ok("2030-12-10T11:59:50Z"), source: "monarch" as const },
+    };
+    expect(pillView(stale, [], now)).toEqual({
+      text: "none",
+      aria: "No linked sources",
+      alert: false,
+    });
   });
 });
 

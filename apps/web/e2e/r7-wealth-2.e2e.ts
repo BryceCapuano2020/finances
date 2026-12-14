@@ -17,23 +17,6 @@ test("Return differs between 1Y and 3Y", async ({ page }) => {
   await expect(value).not.toHaveText(oneYear);
 });
 
-test("Portfolio value equals the Investments total with a single history point", async ({
-  page,
-}) => {
-  await page.goto("/?demo&investments=single-point#/wealth");
-  const portfolio = page
-    .locator(`${performance} .tile`)
-    .filter({ hasText: "Portfolio value" })
-    .locator(".value");
-  const total = page
-    .locator("section.card", {
-      has: page.getByRole("heading", { name: "Investments", exact: true }),
-    })
-    .locator("tfoot .balance");
-  const groupTotal = (await total.innerText()).replace(/\.00$/, "");
-  await expect(portfolio).toHaveText(groupTotal);
-});
-
 test("Undo of a hide returns focus to the restored row name", async ({ page }) => {
   await openDemo(page, "/wealth");
   await page.getByRole("button", { name: "Hide Roth IRA 3002" }).click();

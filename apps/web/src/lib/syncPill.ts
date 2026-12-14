@@ -28,6 +28,7 @@ export interface PillView {
 }
 
 export const pillView = (syncs: SyncStatus, items: PlaidItem[], nowMs: number): PillView => {
+  if (items.length === 0) return { text: "none", aria: "No linked sources", alert: false };
   if (latestSyncFailed(syncs)) return { text: "failed", aria: "Last sync failed", alert: true };
   const { label, stale } = syncPill(latestSyncAt(syncs), nowMs);
   const plaidStale = syncs.plaid ? syncPill(syncs.plaid.finishedAt, nowMs).stale : false;

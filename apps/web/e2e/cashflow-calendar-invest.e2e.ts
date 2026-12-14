@@ -74,16 +74,14 @@ for (const size of [
       await expect(page.locator(".day-list li").first()).toContainText("+$60.00");
     });
 
-    test("return shows a dash until there are 30 days of history", async ({ page }) => {
+    test("Performance stays hidden until there are 30 days of history", async ({ page }) => {
       const short = demoInvestments("2030-12-01", "2030-12-10");
       await openLive(page, "/wealth", {
         "GET /api/investments/performance": (r) =>
           r.fulfill({ contentType: "application/json", body: JSON.stringify(short) }),
       });
-      const s = page.locator('section[aria-label="Investment performance"]');
-      await expect(s.locator(".tile").filter({ hasText: "Return" }).first()).toContainText("-");
-      await expect(s.locator(".tile").filter({ hasText: "SPY return" })).not.toContainText("%");
-      await expect(s.locator(".tile").filter({ hasText: /^Return/ })).not.toContainText("%");
+      await expect(page.locator(".networth")).toBeVisible();
+      await expect(page.locator('section[aria-label="Investment performance"]')).toHaveCount(0);
     });
 
     test("the backfill switch shows on demo and hides while Monarch is connected", async ({

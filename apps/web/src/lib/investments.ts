@@ -63,5 +63,7 @@ export const returnMeasurable = (points: ValuePoint[] | undefined): boolean => {
   return !!first && !!last && daysBetween(first.date, last.date) >= MIN_RETURN_DAYS;
 };
 
-export const returnLabel = (ratio: number | null | undefined, history: boolean): string =>
-  history ? percentLabel(ratio) : "-";
+export const performanceVisible = (
+  portfolioValueCents: number,
+  points: ValuePoint[] | undefined,
+): boolean => portfolioValueCents > 0 && returnMeasurable(points);

@@ -186,19 +186,16 @@ test("tiles keep a gap above the chart axis", async ({ page }) => {
   expect((svg?.y ?? 0) - ((tiles?.y ?? 0) + (tiles?.height ?? 0))).toBeGreaterThanOrEqual(12);
 });
 
-test("investment empty states drop dead tiles and the range control", async ({ page }) => {
+test("investment empty states drop dead tiles, and a single point hides Performance", async ({
+  page,
+}) => {
   await page.goto("/?demo&investments=no-prices#/wealth");
   const section = page.locator('section[aria-label="Investment performance"]');
   await expect(section.getByText("Portfolio value")).toBeVisible();
   await expect(section.getByText("SPY return")).toHaveCount(0);
   await page.goto("/?demo&investments=single-point#/wealth");
-  await expect(section.getByText("Portfolio value")).toBeVisible();
-  await expect(section.getByRole("button", { name: "ALL", exact: true })).toHaveCount(0);
-  const tiles = await section
-    .locator(".tile")
-    .evaluateAll((t) => t.map((e) => e.getBoundingClientRect().width));
-  expect(tiles.length).toBe(2);
-  expect(tiles[0]).toBeGreaterThan(250);
+  await expect(page.locator(".networth")).toBeVisible();
+  await expect(section).toHaveCount(0);
 });
 
 test("the Show hidden button does not push the page down", async ({ page }) => {

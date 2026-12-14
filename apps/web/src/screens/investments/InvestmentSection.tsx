@@ -10,8 +10,7 @@ import {
   INVESTMENT_RANGES,
   type InvestmentRange,
   percentLabel,
-  returnLabel,
-  returnMeasurable,
+  performanceVisible,
   toSeries,
 } from "../../lib/investments.ts";
 
@@ -23,8 +22,8 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
   const benchmark = toSeries(data?.benchmark?.series);
   const value = data ? portfolioValue(snapshot.accounts) : undefined;
   const history = hasHistory(data?.series);
-  const measurable = returnMeasurable(data?.series);
   const c = data?.contributions;
+  if (!performanceVisible(portfolioValue(snapshot.accounts), data?.series)) return null;
   const tileCount = 2 + (history ? 1 : 0) + (history && data?.benchmark ? 1 : 0);
 
   return (
@@ -47,9 +46,9 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
           <>
             <Stat
               label="Return"
-              value={returnLabel(data?.twr?.total, measurable)}
+              value={percentLabel(data?.twr?.total)}
               sub={
-                measurable && data?.twr?.annualized != null
+                data?.twr?.annualized != null
                   ? `${percentLabel(data.twr.annualized)} a year`
                   : undefined
               }
@@ -57,9 +56,9 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
             {data?.benchmark ? (
               <Stat
                 label="SPY return"
-                value={returnLabel(data.benchmark.twr.total, measurable)}
+                value={percentLabel(data.benchmark.twr.total)}
                 sub={
-                  measurable && data.benchmark.twr.annualized != null
+                  data.benchmark.twr.annualized != null
                     ? `${percentLabel(data.benchmark.twr.annualized)} a year`
                     : undefined
                 }
