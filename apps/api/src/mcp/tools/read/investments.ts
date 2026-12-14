@@ -10,7 +10,7 @@ import {
 } from "@finances/core";
 import { investmentInput } from "../../../db/investment-input.ts";
 import { loadReference } from "./load.ts";
-import { CURRENCY, readTool } from "./tool.ts";
+import { CURRENCY, readTool, YEAR_RANGE, yearRange } from "./tool.ts";
 
 const MAX_DAYS = 5 * 366;
 const PERCENT = 10_000;
@@ -39,8 +39,7 @@ export const getInvestments = readTool({
   description:
     "Holdings of open investment accounts, the portfolio value, the time-weighted return over the range, the S&P 500 (SPY) return over the same range and net contributions. Returns are in percent. Returns are null when the history is missing. Hidden accounts are left out.",
   input: s.obj({
-    from: s.date(),
-    to: s.date(),
+    ...YEAR_RANGE,
     cursor: s.opt(s.str()),
     limit: s.opt(s.int(1, 200)),
   }),
@@ -55,7 +54,8 @@ export const getInvestments = readTool({
     next_cursor: s.nullable(s.str()),
   }),
   async run(input, ctx) {
-    if (input.from > input.to || daysBetween(input.from, input.to) > MAX_DAYS)
+    const { from, to } = yearRange(input, ctx.today);
+    if (from > to || daysBetween(from, to) > MAX_DAYS)
       throw invalidInput(
         "the range must run forward and cover at most five years",
         "Pass from and to as dates.",
@@ -64,11 +64,7 @@ export const getInvestments = readTool({
           to: "2030-12-31",
         },
       );
-    const perf = investmentPerformance(
-      await investmentInput(ctx.ledger, input.from, input.to),
-      input.from,
-      input.to,
-    );
+    const perf = investmentPerformance(await investmentInput(ctx.ledger, from, to), from, to);
     const snapshot = await loadReference(ctx);
     const open = new Set(
       snapshot.accounts
@@ -84,7 +80,7 @@ export const getInvestments = readTool({
         value_cents: h.valueCents,
         cost_basis_cents: h.costBasisCents,
       }));
-    const query = JSON.stringify({ from: input.from, to: input.to });
+    const query = JSON.stringify({ from, to });
     const offset = readCursor(input.cursor, query);
     const limit = pageLimit(input.limit);
     const page = paginate(held.slice(offset, offset + limit + 1), { limit, offset, query });

@@ -11,7 +11,7 @@ import {
   arg as s,
 } from "@finances/core";
 import { historyFrom, loadSnapshot, openAccounts } from "./load.ts";
-import { CURRENCY, FORMAT, PAGING, readTool } from "./tool.ts";
+import { CURRENCY, FORMAT, PAGING, readTool, YEAR_RANGE, yearRange } from "./tool.ts";
 
 const MAX_DAY_RANGE = 366;
 const TYPES = ["cash", "investment", "other", "credit", "loan"] as const;
@@ -28,8 +28,7 @@ export const getNetWorth = readTool({
   description:
     "The net worth series and totals by account type. Hidden and closed accounts are left out, as on the Wealth screen. The last point equals the net worth the app shows. interval month (default) keeps the last point of each month.",
   input: s.obj({
-    from: s.date(),
-    to: s.date(),
+    ...YEAR_RANGE,
     interval: s.opt(s.oneOf(["day", "month"])),
     ...PAGING,
     response_format: FORMAT,
@@ -41,13 +40,14 @@ export const getNetWorth = readTool({
     groups: s.arr(group),
   }),
   async run(input, ctx) {
-    if (input.from > input.to)
+    const { from, to } = yearRange(input, ctx.today);
+    if (from > to)
       throw invalidInput("from is after to", "Pass from on or before to.", {
         from: "2030-01-01",
         to: "2030-12-31",
       });
     const interval = input.interval ?? "month";
-    if (interval === "day" && daysBetween(input.from, input.to) > MAX_DAY_RANGE)
+    if (interval === "day" && daysBetween(from, to) > MAX_DAY_RANGE)
       throw invalidInput(
         "day points are limited to one year",
         "Use interval month, or a shorter range.",
@@ -60,8 +60,7 @@ export const getNetWorth = readTool({
     const snapshot = await loadSnapshot(ctx);
     const open = openAccounts(snapshot.accounts);
     const current = headlineFigures(snapshot, ctx.today, historyFrom(ctx)).netWorthCents;
-    const history =
-      ctx.connection.accountIds === "all" ? await ctx.ledger.netWorth(input.from, input.to) : [];
+    const history = ctx.connection.accountIds === "all" ? await ctx.ledger.netWorth(from, to) : [];
     const points = history.map((p) => ({
       date: p.date,
       cents: p.assetsCents + p.liabilitiesCents,
@@ -75,7 +74,7 @@ export const getNetWorth = readTool({
             (p, i) =>
               i === aligned.length - 1 || aligned[i + 1]?.date.slice(0, 7) !== p.date.slice(0, 7),
           );
-    const query = JSON.stringify({ from: input.from, to: input.to, interval });
+    const query = JSON.stringify({ from, to, interval });
     const offset = readCursor(input.cursor, query);
     const limit = pageLimit(input.limit, 100);
     const page = paginate(

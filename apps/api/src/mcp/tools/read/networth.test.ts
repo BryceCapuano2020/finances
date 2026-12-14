@@ -1,4 +1,4 @@
-import { DEMO_TODAY, demoSnapshot, headlineFigures } from "@finances/core";
+import { addDays, DEMO_TODAY, demoSnapshot, headlineFigures } from "@finances/core";
 import { expect, it } from "vitest";
 import { call } from "../../../../test/mcp-read.ts";
 import { getNetWorth } from "./networth.ts";
@@ -54,4 +54,12 @@ it("pages the series", async () => {
     cursor: first.data.next_cursor,
   });
   expect(series(second.data)[0]?.date).toBe("2030-05-01");
+});
+
+it("defaults to the year ending today", async () => {
+  const given = await call(getNetWorth, { from: addDays(DEMO_TODAY, -365), to: DEMO_TODAY });
+  const { data, isError } = await call(getNetWorth, {});
+  expect(isError).toBeUndefined();
+  expect(data).toEqual(given.data);
+  expect(getNetWorth.input.to?.description).toContain("today");
 });

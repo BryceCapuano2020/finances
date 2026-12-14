@@ -1,4 +1,13 @@
-import { AgentError, type Arg, arg, guardSize, type Infer, type ObjectArg } from "@finances/core";
+import {
+  AgentError,
+  type Arg,
+  addDays,
+  arg,
+  guardSize,
+  type Infer,
+  type IsoDate,
+  type ObjectArg,
+} from "@finances/core";
 import { defineTool, fail, ok, type ReadToolDef, type ToolContext } from "../../contract.ts";
 
 export const CURRENCY = "USD";
@@ -21,6 +30,16 @@ export const FORMAT = arg.describe(
 export const PAGING = {
   limit: arg.describe(arg.opt(arg.int(1, 200)), "Rows per page, at most 200."),
   cursor: arg.describe(arg.opt(arg.str()), "next_cursor from the previous page."),
+};
+
+export const YEAR_RANGE = {
+  from: arg.describe(arg.opt(arg.date()), "Defaults to one year before to."),
+  to: arg.describe(arg.opt(arg.date()), "Defaults to today."),
+};
+
+export const yearRange = (input: { from?: IsoDate; to?: IsoDate }, today: IsoDate) => {
+  const to = input.to ?? today;
+  return { from: input.from ?? addDays(to, -365), to };
 };
 
 export const pageOf = <const I extends Arg>(row: I) => ({
