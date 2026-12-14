@@ -23,7 +23,7 @@ test.describe("toast", () => {
     await go(page, "#/plan");
     await expect(page).toHaveTitle("Budget | Plan | Finances");
     await expect(toast(page)).toHaveCount(1);
-    await page.keyboard.press("z");
+    await page.keyboard.press("ControlOrMeta+z");
     await expect(toast(page)).toHaveCount(0);
   });
 

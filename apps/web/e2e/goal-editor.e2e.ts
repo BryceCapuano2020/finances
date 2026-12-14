@@ -232,10 +232,11 @@ for (const size of [
         .click();
       await expect(page.getByRole("region", { name: "Trip" })).toHaveCount(0);
       expect(dialogs).toBe(0);
-      expect(deletes).toHaveLength(1);
+      expect(deletes).toHaveLength(0);
       await page.getByRole("button", { name: "Undo" }).click();
       await expect(page.getByRole("region", { name: "Trip" })).toBeVisible();
-      expect(posts[0]?.body).toMatchObject({ name: "Trip", targetCents: 400_000 });
+      expect(deletes).toHaveLength(0);
+      expect(posts).toHaveLength(0);
     });
 
     test("cards in a row share top and height at rest", async ({ page }) => {

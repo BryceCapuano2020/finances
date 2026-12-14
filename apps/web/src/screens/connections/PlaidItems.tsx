@@ -1,18 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { deleteJson, postJson } from "../../api.ts";
 import { Button } from "../../components/Button.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
-import { useToast } from "../../components/Toast.tsx";
+import { StagedSlot } from "../../components/StagedSlot.tsx";
 import { Card } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { useAction } from "../../hooks/useAction.ts";
+import { useStagedRemoval } from "../../hooks/useStagedRemoval.ts";
 import { staleAccounts } from "../../lib/networth.ts";
 import { bankState, fedLabel, type PlaidItem } from "../../lib/plaid.ts";
 import { openPlaidLink } from "../../lib/plaidLink.ts";
 import { syncAge } from "../../lib/syncPill.ts";
 import { ConnRow } from "./ConnRow.tsx";
 
-const UNDO_MS = 5200;
 const DEMO_HINT = "Not in demo";
 
 const usePlaidConnect = () => {
@@ -54,13 +54,9 @@ const usePlaidConnect = () => {
   return { error, run, connect, busy };
 };
 
-const byCreated = (a: PlaidItem, b: PlaidItem) => a.createdAt.localeCompare(b.createdAt);
-
 export const PlaidItems = () => {
   const { plaidItems, snapshot, demo, edit, refresh, syncs, nowMs, today } = useData();
-  const toast = useToast();
   const { error, run, connect, busy } = usePlaidConnect();
-  const pending = useRef(new Map<string, () => void>());
   const stale = new Set(staleAccounts(snapshot.accounts, today).map((a) => a.institution));
   const plaidSync = syncs.plaid;
   const unavailable = demo || busy;
@@ -76,39 +72,31 @@ export const PlaidItems = () => {
       }
     });
 
-  const flush = (itemId: string) => {
-    pending.current.get(itemId)?.();
-    pending.current.delete(itemId);
-  };
-
-  useEffect(() => {
-    const open = pending.current;
-    return () => {
-      for (const send of open.values()) send();
-    };
-  }, []);
+  const removal = useStagedRemoval<PlaidItem>({
+    keyOf: (item) => item.itemId,
+    single: (item) => `Removed ${item.institutionName}`,
+    commit: (items) => {
+      const gone = new Set(items.map((i) => i.itemId));
+      void edit(
+        (d) => ({ ...d, plaidItems: d.plaidItems.filter((i) => !gone.has(i.itemId)) }),
+        async () => {},
+      );
+      for (const item of items) void send(item.itemId);
+    },
+  });
 
   const remove = (item: PlaidItem) => {
-    const timer = setTimeout(() => flush(item.itemId), UNDO_MS);
-    pending.current.set(item.itemId, () => {
-      clearTimeout(timer);
-      void send(item.itemId);
-    });
-    void edit(
-      (d) => ({ ...d, plaidItems: d.plaidItems.filter((i) => i.itemId !== item.itemId) }),
-      async () => {},
+    const others = plaidItems.filter((i) => i.itemId !== item.itemId && !removal.isStaged(i));
+    const index = plaidItems.findIndex((i) => i.itemId === item.itemId);
+    const next = others.find((i) => plaidItems.indexOf(i) > index) ?? others.at(-1);
+    removal.stage(item);
+    requestAnimationFrame(() =>
+      document
+        .querySelector<HTMLElement>(
+          next ? `[data-remove="${CSS.escape(next.itemId)}"]` : "[data-connect]",
+        )
+        ?.focus(),
     );
-    toast.show(`Removed ${item.institutionName}`, {
-      label: "Undo",
-      run: () => {
-        clearTimeout(timer);
-        pending.current.delete(item.itemId);
-        void edit(
-          (d) => ({ ...d, plaidItems: [...d.plaidItems, item].sort(byCreated) }),
-          async () => {},
-        );
-      },
-    });
   };
 
   return (
@@ -119,6 +107,7 @@ export const PlaidItems = () => {
           <Button
             aria-disabled={unavailable}
             title={demo ? DEMO_HINT : undefined}
+            data-connect
             onClick={() => !unavailable && connect("banking")}
           >
             Bank or card
@@ -134,42 +123,49 @@ export const PlaidItems = () => {
       }
       flush
     >
-      {plaidItems.length === 0 ? <p className="muted pad">No banks</p> : null}
-      {plaidItems.map((item) => {
-        const fed = fedLabel(
-          snapshot.accounts.filter(
-            (a) => a.source === "plaid" && a.institution === item.institutionName,
-          ),
-        );
-        const state = bankState(item, plaidSync, stale);
-        const broken = item.error || (plaidSync && !plaidSync.ok);
-        return (
-          <ConnRow
-            key={item.itemId}
-            name={item.institutionName}
-            fed={fed}
-            status={state}
-            age={plaidSync ? syncAge(plaidSync.finishedAt, nowMs) : ""}
-            actions={
-              <>
-                {broken ? (
-                  <Button
-                    variant="ghost"
-                    aria-disabled={unavailable}
-                    title={demo ? DEMO_HINT : undefined}
-                    onClick={() => !unavailable && connect("banking", item.itemId)}
-                  >
-                    Reconnect
-                  </Button>
-                ) : null}
-                <Button variant="ghost" onClick={() => remove(item)}>
-                  Remove
-                </Button>
-              </>
-            }
-          />
-        );
-      })}
+      {plaidItems.every(removal.isStaged) ? <p className="muted pad">No banks</p> : null}
+      <div {...removal.listProps}>
+        {plaidItems.map((item) => {
+          const fed = fedLabel(
+            snapshot.accounts.filter(
+              (a) => a.source === "plaid" && a.institution === item.institutionName,
+            ),
+          );
+          const state = bankState(item, plaidSync, stale);
+          const broken = item.error || (plaidSync && !plaidSync.ok);
+          return (
+            <StagedSlot
+              key={item.itemId}
+              staged={removal.isStaged(item)}
+              holdSpace={removal.holdSpace}
+            >
+              <ConnRow
+                name={item.institutionName}
+                fed={fed}
+                status={state}
+                age={plaidSync ? syncAge(plaidSync.finishedAt, nowMs) : ""}
+                actions={
+                  <>
+                    {broken ? (
+                      <Button
+                        variant="ghost"
+                        aria-disabled={unavailable}
+                        title={demo ? DEMO_HINT : undefined}
+                        onClick={() => !unavailable && connect("banking", item.itemId)}
+                      >
+                        Reconnect
+                      </Button>
+                    ) : null}
+                    <Button variant="ghost" data-remove={item.itemId} onClick={() => remove(item)}>
+                      Remove
+                    </Button>
+                  </>
+                }
+              />
+            </StagedSlot>
+          );
+        })}
+      </div>
       <ErrorText message={error} />
     </Card>
   );

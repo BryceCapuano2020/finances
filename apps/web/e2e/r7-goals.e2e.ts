@@ -26,6 +26,7 @@ for (const size of [
     test("double-clicking Delete removes one goal", async ({ page }) => {
       await card(page, "Emergency fund").getByRole("button", { name: "Delete" }).dblclick();
       await expect(card(page, "Emergency fund")).toHaveCount(0);
+      await page.mouse.move(0, 0);
       expect(await names(page)).toHaveLength(3);
     });
 
