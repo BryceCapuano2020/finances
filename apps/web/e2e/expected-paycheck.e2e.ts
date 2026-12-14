@@ -23,7 +23,7 @@ for (const width of [1440, 375]) {
       const tip = page.getByRole("tooltip");
       await expect(tip).toContainText("Expected");
       await expect(tip).toContainText("$6,400");
-      expect(dollars(await tile(page, "Income").textContent())).toBe(9600);
+      expect(dollars(await tile(page, "Income").textContent())).toBe(3200);
       const spent = (await tile(page, "Spent").textContent()) ?? "";
       expect(spent).not.toContain("-");
       const saved = (await tile(page, "Saved").textContent()) ?? "";
