@@ -70,19 +70,28 @@ export const resolveRef = (ref: string, candidates: readonly Named[]): RefResult
   return { ok: false, code: "not_found", closest: closestNames(wanted, candidates) };
 };
 
+const LISTED_BY: Record<string, string> = { account: "list_accounts" };
+const MADE_BY: Record<string, string> = { tag: "save_tag", category: "save_category" };
+
+export const refFix = (what: string, code: "not_found" | "ambiguous_name"): string => {
+  const from = LISTED_BY[what] ?? "get_reference";
+  if (code === "ambiguous_name")
+    return `Pass the ${what} id from ${from}, or one of the names in closest.`;
+  const an = /^[aeiou]/.test(what) ? "an" : "a";
+  const make = MADE_BY[what] ? ` To add a new ${what}, call ${MADE_BY[what]} first.` : "";
+  return `Pass ${an} ${what} id from ${from}, or one of the names in closest.${make}`;
+};
+
 export const requireRef = (ref: string, candidates: readonly Named[], what: string): string => {
   const found = resolveRef(ref, candidates);
   if (found.ok) return found.id;
-  const many = found.code === "ambiguous_name";
-  const an = /^[aeiou]/.test(what) ? "an" : "a";
   throw new AgentError({
     code: found.code,
-    message: many
-      ? `more than one ${what} matches the given name`
-      : `no ${what} matches the given name or id`,
-    fix: many
-      ? `Pass the ${what} id from get_reference, or one of the names in closest.`
-      : `Pass ${an} ${what} id from get_reference, or one of the names in closest.`,
+    message:
+      found.code === "ambiguous_name"
+        ? `more than one ${what} matches the given name`
+        : `no ${what} matches the given name or id`,
+    fix: refFix(what, found.code),
     closest: found.closest,
     ...(found.code === "ambiguous_name" ? { candidates: found.candidates } : {}),
   });

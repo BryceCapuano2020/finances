@@ -1,4 +1,4 @@
-import { type Named, resolveRef, type Snapshot } from "@finances/core";
+import { type Named, refFix, resolveRef, type Snapshot } from "@finances/core";
 import { fail, type Outcome, ok, type ToolContext } from "../../contract.ts";
 import { refuse } from "../../plan/command-tool.ts";
 
@@ -19,11 +19,14 @@ export const resolveMany = (items: Named[], refs: string[], what: string): Outco
     const found = resolveRef(ref, items);
     if (!found.ok)
       return found.code === "not_found"
-        ? refuse("not_found", `No ${what} named ${ref}`, { closest: found.closest })
+        ? refuse("not_found", `No ${what} named ${ref}`, {
+            closest: found.closest,
+            fix: refFix(what, "not_found"),
+          })
         : fail({
             code: "ambiguous_name",
             message: `More than one ${what} matches ${ref}`,
-            fix: "Use the id from get_reference",
+            fix: refFix(what, "ambiguous_name"),
             closest: found.closest,
             candidates: found.candidates,
           });

@@ -52,3 +52,12 @@ it("answers an unknown stream or insight key with not_found and the closest keys
   });
   expect(await f.dump()).toEqual(start);
 });
+
+it("points a missing account to list_accounts and a missing tag to save_tag", async () => {
+  const f = await writeFixture();
+  const account = await f.call("update_account", { account: "Nowhere", hidden: true });
+  expect(account.ok ? "" : account.error.fix).toContain("list_accounts");
+  const tag = await f.call("update_transactions", { ids: ["t1"], set: { add_tags: ["Nope"] } });
+  expect(tag).toMatchObject({ ok: false, error: { message: "No tag named Nope" } });
+  expect(tag.ok ? "" : tag.error.fix).toContain("save_tag");
+});

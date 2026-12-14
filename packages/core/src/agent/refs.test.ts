@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AgentError } from "./errors.ts";
-import { requireRef, resolveRef } from "./refs.ts";
+import { refFix, requireRef, resolveRef } from "./refs.ts";
 
 const categories = [
   { id: "c1", name: "Groceries" },
@@ -73,5 +73,14 @@ describe("requireRef", () => {
       expect(body.message).toBe("no category matches the given name or id");
       expect(body.message).not.toContain("Grocries");
     }
+  });
+});
+
+describe("refFix", () => {
+  it("points accounts to list_accounts and new tags to save_tag", () => {
+    expect(refFix("account", "not_found")).toContain("list_accounts");
+    expect(refFix("account", "not_found")).not.toContain("get_reference");
+    expect(refFix("tag", "not_found")).toContain("save_tag");
+    expect(refFix("category", "ambiguous_name")).toContain("get_reference");
   });
 });

@@ -17,6 +17,7 @@ export {
   closestNames,
   type Named,
   type RefResult,
+  refFix,
   requireRef,
   resolveRef,
 } from "./refs.ts";
