@@ -1,4 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="Ingot">
+  <title>Ingot</title>
   <rect width="1024" height="1024" fill="#16130e"/>
   <g fill="#efbf04" stroke="#efbf04" stroke-width="40" stroke-linejoin="round">
     <polygon points="412,326 612,326 652,478 372,478"/>
