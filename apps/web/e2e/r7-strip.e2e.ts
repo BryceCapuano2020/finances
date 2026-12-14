@@ -99,9 +99,9 @@ test.describe("strip cells", () => {
     await expect(page).toHaveURL(/p=day:2030-12-20/);
   });
 
-  test("cells carry a title and out of range cells are disabled", async ({ page }) => {
+  test("cells carry a label and out of range cells are disabled", async ({ page }) => {
     await openDemo(page, "/spending?p=month:2029-12-01");
-    await expect(cell(page, "2029-12-05").locator("title")).toHaveText(/Wed, Dec 5, \$/);
+    await expect(cell(page, "2029-12-05")).toHaveAttribute("aria-label", /Wed, Dec 5, \$/);
     await expect(cell(page, "2029-03-05")).toHaveAttribute("aria-disabled", "true");
     await cell(page, "2029-03-05").click({ force: true });
     await expect(page).toHaveURL(/p=month:2029-12-01/);

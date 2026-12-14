@@ -14,7 +14,7 @@ import { useData } from "../data.tsx";
 import { usePeriod, usePeriodLimits } from "../hooks/usePeriod.ts";
 import { longDay, monthName } from "../lib/dates.ts";
 import { coreSnapshot } from "../lib/merchant.ts";
-import { monthOnly, PERIOD_KINDS, withKind } from "../lib/periodView.ts";
+import { monthOnly, PERIOD_KINDS, periodLabel, withKind } from "../lib/periodView.ts";
 import { stripDisabled, stripLayout, stripYear } from "../lib/stripLayout.ts";
 import { StripGrid } from "./StripGrid.tsx";
 
@@ -127,6 +127,12 @@ export const YearStrip = ({ kinds = PERIOD_KINDS }: { kinds?: readonly PeriodKin
               label: (date) => `${longDay(date)}, ${formatNet(spent.get(date) ?? 0)}`,
               periodAt,
               select: (date) => setPeriod(periodAt(date)),
+              tip: (date) => {
+                const hovered = periodAt(date);
+                return hovered.kind === "day"
+                  ? `${longDay(date)}, ${formatNet(spent.get(date) ?? 0)}`
+                  : periodLabel(hovered);
+              },
               selected: period,
               today,
             }}
