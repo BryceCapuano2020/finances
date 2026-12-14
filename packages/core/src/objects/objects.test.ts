@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { OBJECTS, patchSchema, transactionObject, validatePatch } from "./index.ts";
+import { PREFERENCES, parsePreferencePatch } from "../preferences/registry.ts";
+import {
+  OBJECTS,
+  patchSchema,
+  preferencesObject,
+  transactionObject,
+  validatePatch,
+} from "./index.ts";
 
 describe("object definitions", () => {
   it("name every relation after a known object", () => {
-    const targets = new Set([...Object.keys(OBJECTS), "preferences", "tag"]);
+    const targets = new Set([...Object.keys(OBJECTS), "tag"]);
     for (const definition of Object.values(OBJECTS))
       for (const p of Object.values(definition.properties))
         if (p.relation) expect(targets).toContain(p.relation);
@@ -53,5 +60,22 @@ describe("patchSchema", () => {
       anyOf: [{ type: "string", minLength: 1 }, { type: "null" }],
     });
     expect(props.notes).toEqual({ type: "string", maxLength: 2_000 });
+  });
+});
+
+describe("preferences object", () => {
+  it("has one editable property per preference", () => {
+    expect(Object.keys(preferencesObject.properties)).toEqual(Object.keys(PREFERENCES));
+  });
+
+  it.each([
+    { showCents: true },
+    { showCents: "yes" },
+    { spendingChart: "band" },
+    { spendingChart: "pie" },
+    { compareTo: 3 },
+    { unknown: true },
+  ])("agrees with parsePreferencePatch on %o", (body) => {
+    expect(validatePatch(preferencesObject, body).ok).toBe(parsePreferencePatch(body).ok);
   });
 });

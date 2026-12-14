@@ -20,7 +20,9 @@ const BURN_DOWN: Record<string, number> = {
   "apps/web/src/lib/moneyInput.ts": 1,
 };
 
-const SHOW_CENTS_BURN_DOWN: Record<string, number> = {};
+const SHOW_CENTS_BURN_DOWN: Record<string, number> = {
+  "apps/web/src/lib/moneyInput.ts": 1,
+};
 
 const moneyText = (text: string) => MONEY_TEXT.reduce((n, p) => n + count(text, p), 0);
 

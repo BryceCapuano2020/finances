@@ -6,7 +6,7 @@ Status: accepted, 2026-12-14.
 
 The MCP server gives a user's agent read and write access to the ledger. People, rules, sync and agents will all change the same rows. The owner asked for strong code fundamentals under that design.
 
-Today each object is described several times. API parsing, the change log, web forms and the iOS models each keep their own field list. Writes are SQL spread over seven files. A figure can be computed in core and again on a screen. Prose rules do not stop any of that from drifting.
+Today each object is described several times. API parsing, the change log, web forms and the iOS models each keep their own field list. Writes are SQL spread over eight files. A figure can be computed in core and again on a screen. Prose rules do not stop any of that from drifting.
 
 ## Decision
 
@@ -16,15 +16,15 @@ Where today's code breaks a rule, the check carries a burn-down list. A list may
 
 ### 1. One definition per object
 
-Transaction, merchant, category, account, goal and rule are each defined once in `packages/core/src/objects/`. A definition lists every property with its column, kind, whether it is editable, and its relation target. The preferences object is the registry in `packages/core/src/preferences/`, with the same metadata. API parsing, MCP tool schemas, web forms and iOS models derive from these definitions.
+Transaction, merchant, category, account, goal and rule are each defined once in `packages/core/src/objects/`. A definition lists every property with its column, kind, whether it is editable, and its relation target. The preferences object is built from the registry in `packages/core/src/preferences/`, so each preference is one editable property. API parsing, MCP tool schemas, web forms and iOS models derive from these definitions.
 
-The definitions stay plain TypeScript with no dependency. Core is bundled into the iOS app through `packages/bridge`, so every dependency ships to the phone. A definition also needs metadata that zod lacks, so zod would need a wrapper anyway. `validatePatch` and `patchSchema` cover the 13 property kinds in about 100 lines, and `patchSchema` emits JSON Schema for MCP. Adding zod would also change `package.json` and the lock file. We revisit this if nested shapes such as rule criteria outgrow the kinds.
+The definitions stay plain TypeScript with no dependency. Core is bundled into the iOS app through `packages/bridge`, so every dependency ships to the phone. A definition also needs metadata that zod lacks, so zod would need a wrapper anyway. `validatePatch` and `patchSchema` cover the 13 property kinds in about 110 lines, and `patchSchema` emits JSON Schema for MCP. Adding zod would also change `package.json` and the lock file. We revisit this if nested shapes such as rule criteria outgrow the kinds.
 
 | Check | File |
 |---|---|
 | Each definition names every column of its D1 tables, read with `PRAGMA table_info` on `testD1()`. A new migration column fails until the definition lists it. Only the merchant has no table, and its columns must exist. | `apps/api/test/arch/objects-cover-columns.test.ts` |
 | No file under `apps/api/src/mcp/` declares a schema by hand. zod imports, `z.` calls, JSON Schema literals and inline `inputSchema` objects fail. The scan runs before any MCP code exists. | `apps/api/test/arch/mcp-derives-schemas.test.ts` |
-| Validation and JSON Schema follow the definition. | `packages/core/src/objects/objects.test.ts` |
+| Validation and JSON Schema follow the definition. The preferences object accepts exactly what `parsePreferencePatch` accepts. | `packages/core/src/objects/objects.test.ts` |
 
 `PATCH /api/transactions/:id` already parses through the transaction definition. Web forms and iOS models move over as their screens change. No check covers them yet.
 
@@ -36,7 +36,7 @@ The interface is `Command` in `packages/core/src/commands/types.ts`. The referen
 
 | Check | File |
 |---|---|
-| INSERT, UPDATE, DELETE or REPLACE SQL outside `apps/api/src/db/write/` and `apps/api/src/db/changes/` fails. Infra tables are exempt by name: Plaid items and locks, webhook dedupe, OAuth tokens, institution logos, prices and sync runs. Burn-down: 7 files, 74 statements. | `apps/api/test/arch/one-write-path.test.ts` |
+| INSERT, UPDATE, DELETE or REPLACE SQL outside `apps/api/src/db/write/` and `apps/api/src/db/changes/` fails. Infra tables are exempt by name: Plaid items and locks, webhook dedupe, OAuth tokens, institution logos, prices and sync runs. Burn-down: 8 files, 74 statements. | `apps/api/test/arch/one-write-path.test.ts` |
 | A dry run writes nothing, and its preview equals the rows the change log records. An op on a table the change log does not track throws. | `apps/api/src/db/write/run.test.ts` |
 | The reference command plans, previews and refuses missing rows. | `packages/core/src/commands/update-transaction.test.ts` |
 
@@ -46,7 +46,7 @@ A seeded generator builds synthetic ledgers with accounts, categories, transacti
 
 | Check | File |
 |---|---|
-| Each of the 29 write paths the change log covers runs on 4 seeds, then its undo. Every tracked table must match the start. | `apps/api/test/arch/undo-property.test.ts` |
+| Each of the 33 write paths the change log covers runs on 4 seeds, then its undo. Every tracked table must match the start. | `apps/api/test/arch/undo-property.test.ts` |
 | 12 seeded runs of 8 random writes, undone newest first, return to the start. | same file |
 | 6 seeded agent sessions, each a run of batches by an agent actor, undone together newest first, return to the start. | same file |
 
@@ -70,7 +70,7 @@ Money is integer cents. Text for money comes from `packages/core/src/money.ts`, 
 | Check | File |
 |---|---|
 | `Intl.NumberFormat`, `toFixed`, number `toLocaleString`, `toLocaleString` with a currency, and `$` glued to a value fail outside the two formatter files. Burn-down: 2 files, 7 uses. | `apps/api/test/arch/money-format.test.ts` |
-| Web files import `formatCents`, `formatDollars`, `formatSigned` and `formatNet` from the web wrapper, so Show cents always applies. | same file |
+| Web files import `formatCents`, `formatDollars`, `formatSigned` and `formatNet` from the web wrapper, so Show cents always applies. Burn-down: 1 file. | same file |
 
 It does not cover Swift, chart axes (`formatAxis`) or percentages.
 

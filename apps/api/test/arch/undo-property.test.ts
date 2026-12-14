@@ -173,8 +173,8 @@ const WRITES: Record<string, Write> = {
       offCategoryIds: [],
       sinkingFunds: [],
     }),
-  saveViewSettings: (l, _, rng) =>
-    l.saveViewSettings({ spendingChart: pick(rng, ["flexible", "band"]), compareTo: "usual" }),
+  savePreferences: (l, _, rng) =>
+    l.savePreferences({ showCents: rng() < 0.5, spendingChart: pick(rng, ["flexible", "band"]) }),
 };
 
 const batchIds = async (ledger: OverridableLedger) =>
