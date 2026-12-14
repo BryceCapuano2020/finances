@@ -1,5 +1,6 @@
 import { beforeEach, expect, it } from "vitest";
 import { ORIGIN, testWorker } from "../../test/mcp-worker.ts";
+import { JOB_PROMPTS } from "./prompts/index.ts";
 import { READ_TOOLS } from "./tools/read/index.ts";
 import { WRITE_TOOLS } from "./tools/write/index.ts";
 
@@ -43,6 +44,18 @@ it.each([
   expect(tools.map((t) => t.name)).toEqual([...READ_NAMES, "ping"]);
   const result = await client.callTool({ name: "ping", arguments: {} });
   expect(result.structuredContent).toEqual({ accounts: 2 });
+  await client.close();
+});
+
+it("lists and gets the packaged job prompts", async () => {
+  const { access_token } = await w.tokenFor("ledger:read");
+  const client = await w.connect(access_token, { pin: "2026-07-28" });
+  expect(client.getServerCapabilities()?.prompts).toBeDefined();
+  const { prompts } = await client.listPrompts();
+  expect(prompts.map((p) => p.name)).toEqual(JOB_PROMPTS.map((p) => p.name));
+  const got = await client.getPrompt({ name: "find-leaks" });
+  expect(got.messages[0]?.content).toMatchObject({ type: "text" });
+  expect(JSON.stringify(got.messages)).toContain("get_recurring");
   await client.close();
 });
 
