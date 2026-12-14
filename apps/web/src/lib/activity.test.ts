@@ -57,7 +57,7 @@ describe("activity", () => {
 
   it("groups consecutive batches by day", () => {
     const groups = groupBatchesByDay(demoChanges());
-    expect(groups.map((g) => g.batches.length)).toEqual([5, 4]);
+    expect(groups.map((g) => g.batches.length)).toEqual([8, 5]);
   });
 
   it("prefixes undo batches and reverses their rows", () => {

@@ -158,7 +158,8 @@
   background: var(--surface-2);
   color: var(--text-2);
 }
-.act-batch.undone :is(.act-obj, .act-name) {
+.act-batch.undone :is(.act-obj, .act-name),
+.act-run.undone :is(.act-obj, .act-name) {
   color: var(--text-3);
 }
 .act-detail {
@@ -333,4 +334,65 @@
 .act-time .act-amt {
   margin-left: var(--s2);
   color: var(--text);
+}
+.act-pill.plain {
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.act-run .act-row {
+  grid-template-columns: minmax(0, 1fr) 88px 132px;
+  padding: var(--s3) var(--s2);
+}
+.act-run .act-action .btn {
+  gap: var(--s1);
+}
+.act-paused .act-row {
+  background: var(--caution-soft);
+}
+.act-ico.paused {
+  background: transparent;
+  color: var(--caution);
+}
+.act-state {
+  color: var(--caution);
+  font-size: 13px;
+}
+.act-paused-list {
+  margin-bottom: var(--s4);
+}
+@media (max-width: 640px) {
+  .act-run .act-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "who time action"
+      "what what what";
+    align-items: center;
+    gap: var(--s2) var(--s3);
+    padding: var(--s3) var(--s2);
+  }
+  .act-run .act-cells {
+    display: contents;
+  }
+  .act-run .act-who {
+    grid-area: who;
+  }
+  .act-run .act-time {
+    grid-area: time;
+  }
+  .act-run .act-what {
+    grid-area: what;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+  }
+  .act-run .act-action {
+    grid-area: action;
+    padding: 0;
+  }
+  .act-run .act-name {
+    white-space: normal;
+  }
+  .act-run .act-total {
+    display: none;
+  }
 }

@@ -13,6 +13,7 @@ import {
   skippedLabel,
   type UndoResult,
 } from "../lib/activity.ts";
+import type { SyncRunView } from "../lib/syncRuns.ts";
 
 interface Page {
   batches: ChangeBatch[];
@@ -54,7 +55,7 @@ const fromResponse = ({ skipped = [], ...batch }: ChangeBatch & { skipped?: Chan
 });
 
 export const useActivity = (connection: string | null) => {
-  const { demo, snapshot, today } = useData();
+  const { demo, snapshot, today, edit, refresh } = useData();
   const toast = useToast();
   const [batches, setBatches] = useState<ChangeBatch[]>([]);
   const [next, setNext] = useState<string | null>(null);
@@ -160,6 +161,45 @@ export const useActivity = (connection: string | null) => {
     [demo, batches, demoUndone, finish, guarded],
   );
 
+  const undoRun = useCallback(
+    (run: SyncRunView) =>
+      guarded(sessionKey(run.id), async () => {
+        try {
+          if (demo) {
+            const pending = sessionPending(batches.filter((b) => b.sessionId === run.id));
+            const all = await Promise.all(pending.map(demoUndone));
+            setBatches((current) =>
+              applyUndo(current, { batches: all.map((r) => r.batch), skipped: [] }),
+            );
+            await edit(
+              (d) => ({
+                ...d,
+                plaidItems: d.plaidItems.map((i) =>
+                  i.itemId === run.itemId ? { ...i, status: "paused" } : i,
+                ),
+              }),
+              async () => {},
+            );
+            toast.show(`Undid sync for ${run.bank}`);
+            return;
+          }
+          const { skipped = [] } = await postJson<{ skipped?: ChangeRow[] }>(
+            `/api/plaid/runs/${run.id}/undo`,
+          );
+          load();
+          await refresh();
+          toast.show(
+            skipped.length > 0
+              ? `Undid sync for ${run.bank}, ${skippedLabel(skipped.length)}`
+              : `Undid sync for ${run.bank}`,
+          );
+        } catch (e) {
+          toast.show(errorMessage(e));
+        }
+      }),
+    [demo, batches, demoUndone, guarded, edit, refresh, load, toast],
+  );
+
   return {
     batches,
     hasMore: next !== null,
@@ -170,6 +210,7 @@ export const useActivity = (connection: string | null) => {
     more,
     undo,
     undoSession,
+    undoRun,
     retry: load,
   };
 };

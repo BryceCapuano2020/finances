@@ -92,6 +92,7 @@ describe("redirects and titles", () => {
     expect(pageTitle("/plan/goals")).toBe("Goals | Plan | Ingot");
     expect(pageTitle("/settings/rules")).toBe("Rules | Settings | Ingot");
     expect(pageTitle("/nope")).toBe("Ingot");
+    expect(pageTitle("/settings/connections/review")).toBe("Connections | Settings | Ingot");
   });
   it("links transactions into Spending", () => {
     expect(transactionHref("a b")).toBe("#/spending/transactions?tx=a%20b");

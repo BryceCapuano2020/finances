@@ -1,18 +1,42 @@
+import { Plus } from "lucide-react";
+import { Button } from "../components/Button.tsx";
 import { Card, PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
+import { usePlaidConnect } from "../hooks/usePlaidConnect.ts";
 import { dateInputLabel } from "../lib/dates.ts";
 import { lastImportDate } from "../lib/importDate.ts";
 import { PlaidItems } from "./connections/PlaidItems.tsx";
 import { SourceRow } from "./connections/SourceRow.tsx";
 
 const SOURCES = [{ name: "monarch", label: "Monarch" }] as const;
+const DEMO_HINT = "Not in demo";
 
 export const Connections = () => {
   const { syncs, nowMs, snapshot, demo } = useData();
+  const { error, connect, busy } = usePlaidConnect();
+  const unavailable = demo || busy;
   return (
     <>
-      <PageHead title="Connections" />
-      <PlaidItems />
+      <PageHead title="Connections">
+        <Button
+          aria-disabled={unavailable}
+          title={demo ? DEMO_HINT : undefined}
+          onClick={() => !unavailable && connect("investments")}
+        >
+          Add investments
+        </Button>
+        <Button
+          variant="primary"
+          aria-disabled={unavailable}
+          title={demo ? DEMO_HINT : undefined}
+          data-connect
+          onClick={() => !unavailable && connect("banking")}
+        >
+          <Plus size={14} aria-hidden="true" strokeWidth={2} />
+          Add bank
+        </Button>
+      </PageHead>
+      <PlaidItems connect={connect} error={error} busy={busy} />
       <Card title="Sources" flush>
         {SOURCES.map((s) => {
           const sync = syncs[s.name];

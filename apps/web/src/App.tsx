@@ -19,6 +19,7 @@ import { Agents } from "./screens/Agents.tsx";
 import { Budget } from "./screens/Budget.tsx";
 import { Categories } from "./screens/Categories.tsx";
 import { Connections } from "./screens/Connections.tsx";
+import { LinkReview } from "./screens/connections/LinkReview.tsx";
 import { Dashboard } from "./screens/Dashboard.tsx";
 import { Display } from "./screens/Display.tsx";
 import { Goals } from "./screens/Goals.tsx";
@@ -36,6 +37,7 @@ const SCREENS: Record<string, () => React.JSX.Element> = {
   "/settings/categories": Categories,
   "/settings/rules": Rules,
   "/settings/connections": Connections,
+  "/settings/connections/review": LinkReview,
   "/settings/activity": Activity,
   "/settings/display": Display,
   "/settings/agents": Agents,

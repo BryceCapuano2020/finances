@@ -2,10 +2,14 @@ import { useEffect, useRef } from "react";
 import { Button } from "../components/Button.tsx";
 import { Chip } from "../components/Chip.tsx";
 import { PageHead } from "../components/ui.tsx";
+import { useData } from "../data.tsx";
 import { useActivity } from "../hooks/useActivity.ts";
-import { dayEntries, dayLabel, groupBatchesByDay } from "../lib/activity.ts";
+import { useResume } from "../hooks/useResume.ts";
+import { dayEntries, dayLabel, groupBatchesByDay, isRunBatch } from "../lib/activity.ts";
+import { isRunUndo, newestRunIds, runView, type SyncRunView } from "../lib/syncRuns.ts";
 import { useLocation } from "../router.ts";
 import { BatchRow } from "./activity/BatchRow.tsx";
+import { PausedRow, RunRow } from "./activity/RunRow.tsx";
 import { SessionRow } from "./activity/SessionRow.tsx";
 import "./activity/activity.css";
 
@@ -29,11 +33,56 @@ const MoreButton = ({ onMore }: { onMore: () => void }) => {
 
 export const Activity = () => {
   const connection = useLocation().params.get("connection");
-  const { batches, hasMore, status, busyId, skipped, nameOf, more, undo, undoSession, retry } =
-    useActivity(connection);
-  const groups = groupBatchesByDay(batches);
+  const {
+    batches,
+    hasMore,
+    status,
+    busyId,
+    skipped,
+    nameOf,
+    more,
+    undo,
+    undoSession,
+    undoRun,
+    retry,
+  } = useActivity(connection);
+  const { plaidItems } = useData();
+  const resume = useResume();
+  const visible = batches.filter((b) => !isRunUndo(b, batches));
+  const groups = groupBatchesByDay(visible);
+  const bankOf = (id: string) => plaidItems.find((i) => i.itemId === id)?.institutionName;
+  const runs = new Map<string, SyncRunView>();
+  for (const id of new Set(visible.filter(isRunBatch).map((b) => b.sessionId ?? ""))) {
+    runs.set(
+      id,
+      runView(
+        id,
+        batches.filter((b) => b.sessionId === id && isRunBatch(b)),
+        batches,
+        bankOf,
+      ),
+    );
+  }
+  const newest = newestRunIds([...runs.values()]);
+  const paused = plaidItems.filter((i) => i.status === "paused" && !connection);
+  const pausedTime = (itemId: string) =>
+    [...runs.values()].find((r) => r.itemId === itemId && r.undoneTime)?.undoneTime ?? null;
   const agent = batches.find((b) => b.actor.kind === "agent")?.actor;
   const filterName = connection === "app" ? "App" : agent && "name" in agent ? agent.name : "Agent";
+  const pausedList =
+    paused.length > 0 ? (
+      <ul className="act-list act-paused-list">
+        {paused.map((item) => (
+          <PausedRow
+            key={item.itemId}
+            itemId={item.itemId}
+            name={item.institutionName}
+            time={pausedTime(item.itemId)}
+            onResume={() => resume(item)}
+          />
+        ))}
+      </ul>
+    ) : null;
   return (
     <>
       <PageHead title="Activity" />
@@ -54,12 +103,24 @@ export const Activity = () => {
         </div>
       ) : null}
       {status === "ready" && groups.length === 0 ? <p className="muted">Nothing yet</p> : null}
-      {groups.map((group) => (
+      {groups.length === 0 ? pausedList : null}
+      {groups.map((group, index) => (
         <section key={group.date} className="act-day">
           <h2>{dayLabel(group.date)}</h2>
+          {index === 0 ? pausedList : null}
           <ul className="act-list">
             {dayEntries(group.batches).map((entry) =>
-              entry.kind === "session" ? (
+              entry.kind === "run" ? (
+                runs.has(entry.sessionId) ? (
+                  <RunRow
+                    key={entry.sessionId}
+                    run={runs.get(entry.sessionId) as SyncRunView}
+                    canUndo={newest.has(entry.sessionId)}
+                    busy={busyId === `session:${entry.sessionId}`}
+                    onUndo={undoRun}
+                  />
+                ) : null
+              ) : entry.kind === "session" ? (
                 <SessionRow
                   key={entry.sessionId}
                   sessionId={entry.sessionId}
