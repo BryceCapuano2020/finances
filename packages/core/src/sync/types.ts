@@ -1,0 +1,111 @@
+import type { AccountType, Cents, IsoDate } from "../domain.ts";
+
+export type CategoryConfidenceText = "very_high" | "high" | "medium" | "low" | "unknown";
+
+export interface BankRow {
+  id: string;
+  account_id: string;
+  date: IsoDate;
+  amount_cents: Cents;
+  pending: boolean;
+  merchant: string;
+  raw_description: string;
+  provider_category: string | null;
+  category_confidence: CategoryConfidenceText | null;
+  logo_url: string | null;
+  counterparty: string | null;
+  pending_transaction_id: string | null;
+}
+
+export interface BankAccount {
+  id: string;
+  external_id: string;
+  item_id: string;
+  name: string;
+  official_name: string | null;
+  institution: string;
+  type: AccountType;
+  subtype: string;
+  mask: string | null;
+  balance_cents: Cents;
+}
+
+export interface ApplyBankChanges {
+  item_id: string;
+  rows: BankRow[];
+  removed: string[];
+  pair_ids: string[];
+  link_ids: string[];
+}
+
+export interface RowPair {
+  plaid_id: string;
+  monarch_id: string;
+}
+
+export interface AdoptHistory {
+  plaid_account: string;
+  monarch_account: string;
+  balance_dates: IsoDate[];
+  goal_ids: string[];
+  plaid_rows: BankRow[];
+  pairs: RowPair[];
+  unmatched_monarch: string[];
+  unmatched_plaid: string[];
+  pair_ids: string[];
+  link_ids: string[];
+}
+
+export interface LinkAccount {
+  plaid_account: string;
+  item_id: string;
+  monarch_account: string | null;
+}
+
+export interface SyncAccounts {
+  item_id: string;
+  accounts: BankAccount[];
+}
+
+export interface MatchableAccount {
+  id: string;
+  name: string;
+  institution: string;
+  type: AccountType;
+  mask: string | null;
+  balance_cents: Cents;
+}
+
+export type AccountMatch =
+  | { kind: "sure"; plaid: string; monarch: string }
+  | { kind: "ambiguous"; plaid: string; candidates: string[] }
+  | { kind: "new"; plaid: string };
+
+export interface MatchableRow {
+  id: string;
+  date: IsoDate;
+  amount_cents: Cents;
+  merchant: string;
+  raw_description: string;
+  pending: boolean;
+}
+
+export interface RowMatches {
+  sure: RowPair[];
+  likely: RowPair[];
+  unmatched_plaid: string[];
+  unmatched_monarch: string[];
+  history: string[];
+}
+
+export interface AccountTieOut {
+  account: string;
+  ties: boolean;
+  difference_cents: Cents;
+}
+
+export const UNMATCHED = "unmatched";
+export type ReviewReason = typeof UNMATCHED;
+
+export const LINKS_TABLE = "plaid_account_links";
+export const FLAGS_TABLE = "transaction_flags";
