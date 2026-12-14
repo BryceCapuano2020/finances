@@ -106,7 +106,9 @@ describe("spendingView", () => {
       snapshot.categories.filter((c) => c.variability === "non_monthly").map((c) => c.id),
     );
     const nonMonthlyCents = countedSpending(snapshot, "2030-12", true)
-      .filter((t) => t.categoryId === null || nonMonthly.has(t.categoryId))
+      .filter(
+        (t) => nonMonthly.has(t.categoryId ?? "") || (t.categoryId === null && t.amountCents > 0),
+      )
       .reduce((total, t) => total - t.amountCents, 0);
     expect((bills[today] ?? 0) + flexible.cmp.spentCents + nonMonthlyCents).toBe(
       band.cmp.spentCents,
