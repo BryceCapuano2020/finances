@@ -170,7 +170,49 @@ describe("billsLeftCents", () => {
   it("sums the bills still due, the same figure the projection adds", () => {
     const snapshot = withStreams(rentStream);
     expect(billsLeftCents(snapshot, "2026-12", "2026-12-10")).toBe(150000);
-    expect(billsLeftCents(snapshot, "2026-12", "2026-12-16")).toBe(0);
+    expect(billsLeftCents(snapshot, "2026-12", "2026-12-16")).toBe(150000);
+  });
+
+  it("keeps a monthly bill due after its date until it is paid", () => {
+    const early = { ...rentStream, lastDate: "2026-11-01", nextDate: "2026-12-01" };
+    expect(billsLeftCents(withStreams(early), "2026-12", "2026-12-13")).toBe(150000);
+    const paid = ledger({
+      transactions: [
+        tx({
+          id: "r",
+          date: "2026-12-02",
+          amountCents: -150000,
+          merchant: "Landlord",
+          categoryId: "rent",
+        }),
+      ],
+      recurring: [early],
+    });
+    expect(billsLeftCents(paid, "2026-12", "2026-12-13")).toBe(0);
+  });
+
+  it("infers a bill when the stored stream for its category went stale", () => {
+    const stale = stream({
+      id: "s-old",
+      merchant: "Old Landlord",
+      cadence: "monthly",
+      amountCents: -150000,
+      categoryId: "rent",
+      lastDate: "2026-01-28",
+      nextDate: "2026-12-28",
+    });
+    const charge = (id: string, date: string) =>
+      tx({ id, date, amountCents: -150000, merchant: "Landlord", categoryId: "rent" });
+    const snapshot = ledger({
+      transactions: [
+        charge("a", "2026-09-01"),
+        charge("b", "2026-10-01"),
+        charge("c", "2026-11-01"),
+      ],
+      recurring: [stale],
+    });
+    expect(billsLeftCents(snapshot, "2026-12", "2026-12-13")).toBe(150000);
+    expect(billsPaid(snapshot, "2026-12", "2026-12-13")).toMatchObject({ paidCents: 0 });
   });
 
   it("does not count a bill that was paid and only recategorized", () => {
