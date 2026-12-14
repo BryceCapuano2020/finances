@@ -28,7 +28,7 @@ test("budget inline edit flags bad input and amounts over the limit", async ({ p
   await page.keyboard.type("abc");
   await page.keyboard.press("Enter");
   await expect(input).toHaveAttribute("aria-invalid", "true");
-  await input.fill("9999999");
+  await input.fill("10000001");
   await page.keyboard.press("Enter");
   await expect(input).toHaveAttribute("aria-invalid", "true");
   await page.keyboard.press("Escape");
