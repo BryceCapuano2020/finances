@@ -17,10 +17,19 @@ describe("change log for transactions", () => {
         after: "c2",
         label: "Corner Market",
         date: "2026-01-10",
+        amountCents: -5_000,
       });
     });
     await ledger.setOverride("t1", { categoryId: "c2" });
     await expectUndoRestores(() => ledger.setOverride("t1", { notes: "split", reviewed: true }));
+  });
+
+  it("records the transaction amount on each of its rows", async () => {
+    const { ledger, latest } = await changeFixture();
+    await ledger.setOverride("t1", { categoryId: "c2", notes: "split" });
+    const rows = (await latest())?.rows ?? [];
+    expect(rows.length).toBeGreaterThan(1);
+    expect(rows.every((r) => r.amountCents === -5_000)).toBe(true);
   });
 
   it("logs a rule apply over several rows as one rule batch and undoes it", async () => {

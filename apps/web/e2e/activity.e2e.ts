@@ -100,6 +100,18 @@ test.describe("activity", () => {
     await expect(goal).toContainText("Undone 4:13 PM");
   });
 
+  test("batch summaries show the money they moved", async ({ page }) => {
+    await openDemo(page, "/settings/activity");
+    await expect(batch(page, "Cafe Verde").locator(".act-total .act-amt")).toHaveText("$42");
+    await expect(batch(page, "Venmo dinner").locator(".act-total .act-amt")).toHaveText("$283");
+    await expect(batch(page, "Claude").locator(".act-total .act-amt")).toHaveText("$64");
+    await expect(batch(page, "Groceries").last().locator(".act-total .act-amt")).toHaveCount(0);
+    const rights = await page
+      .locator(".act-total .act-amt:visible, .act-line-total .act-amt:visible")
+      .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().right)));
+    expect(new Set(rights).size).toBe(1);
+  });
+
   test("a sync batch shows counts and no Undo", async ({ page }) => {
     await openDemo(page, "/settings/activity");
     const sync = batch(page, "Plaid sync");
@@ -206,8 +218,29 @@ for (const size of SIZES) {
       await venmo.getByRole("button", { expanded: false }).click();
       const detail = venmo.locator(".act-detail");
       expect(await detail.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      if (size.width >= 640) {
+        await expect(venmo.locator("thead th")).toHaveText([
+          "Date",
+          "Item",
+          "Amount",
+          "Field",
+          "Before",
+          "After",
+        ]);
+        await expect(venmo.locator("tbody tr").first().locator("td").nth(2)).toHaveText("$45");
+      }
       if (size.width < 640) {
+        const line = await venmo.evaluate((li) => {
+          const top = (sel: string) => li.querySelector(sel)?.getBoundingClientRect().top ?? -1;
+          const name = li.querySelector(".act-name");
+          return {
+            sameLine: Math.abs(top(".act-obj") - top(".act-line-total .act-amt")) < 4,
+            nameCut: name ? name.scrollWidth > name.clientWidth : true,
+          };
+        });
+        expect(line).toEqual({ sameLine: true, nameCut: false });
         const first = venmo.locator(".act-stack li").first();
+        await expect(first.locator(".act-stack-head .act-amt")).toHaveText("$45");
         await expect(first).toContainText("Sam Rivera");
         await expect(first.locator(".act-pill.old")).toHaveText("Uncategorized");
         await expect(first.locator(".act-pill:not(.old)")).toHaveText("Restaurants");

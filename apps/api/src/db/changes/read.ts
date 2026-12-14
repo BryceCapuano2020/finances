@@ -9,6 +9,7 @@ export interface StoredRow {
   after_json: string | null;
   label: string | null;
   label_date: string | null;
+  amount_cents?: number | null;
 }
 
 interface BatchRow {
@@ -30,6 +31,7 @@ export const toChangeRows = (row: StoredRow): ChangeRow[] => {
   const extra = {
     ...(row.label === null ? {} : { label: row.label }),
     ...(row.label_date === null ? {} : { date: row.label_date }),
+    ...(row.amount_cents == null ? {} : { amountCents: row.amount_cents }),
   };
   return fieldRows(
     def.entity,

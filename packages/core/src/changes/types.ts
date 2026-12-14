@@ -33,6 +33,7 @@ export interface ChangeRow {
   after: JsonValue;
   label?: string;
   date?: string;
+  amountCents?: number;
 }
 
 export interface SyncCounts {

@@ -13,10 +13,12 @@ export interface Tracked {
   fill?: Record<string, string>;
   label?: Sql;
   date?: Sql;
+  amount?: Sql;
 }
 
 const transactionLabel: Sql = ([id]) => `(SELECT merchant FROM transactions WHERE id = ${id})`;
 const transactionDate: Sql = ([id]) => `(SELECT date FROM transactions WHERE id = ${id})`;
+const transactionAmount: Sql = ([id]) => `(SELECT amount_cents FROM transactions WHERE id = ${id})`;
 const nameOf =
   (table: string, column = "name"): Sql =>
   ([id]) =>
@@ -86,6 +88,7 @@ export const TRACKED: Tracked[] = [
     columns: ["id", "category_id", "merchant"],
     label: transactionLabel,
     date: transactionDate,
+    amount: transactionAmount,
   },
   {
     table: "transaction_overrides",
@@ -103,6 +106,7 @@ export const TRACKED: Tracked[] = [
     fill: { updated_at: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')" },
     label: transactionLabel,
     date: transactionDate,
+    amount: transactionAmount,
   },
   {
     table: "transaction_tags",
@@ -112,6 +116,7 @@ export const TRACKED: Tracked[] = [
     tagSet: true,
     label: transactionLabel,
     date: transactionDate,
+    amount: transactionAmount,
   },
   {
     table: "budget_lines",

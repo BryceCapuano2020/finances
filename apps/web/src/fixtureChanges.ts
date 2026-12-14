@@ -6,6 +6,7 @@ const categoryRow = (
   date: string,
   before: string | null,
   after: string,
+  amountCents: number,
 ): ChangeRow => ({
   entity: "transaction",
   entityId: id,
@@ -14,23 +15,26 @@ const categoryRow = (
   after,
   label,
   date,
+  amountCents,
 });
 
 const venmoRows = (): ChangeRow[] =>
   [
-    "Sam Rivera",
-    "Riley Chen",
-    "Jordan Lee",
-    "Sam Rivera",
-    "Riley Chen",
-    "Jordan Lee",
-    "Sam Rivera",
-    "Riley Chen",
-  ].map((name, i) => categoryRow(`v${i}`, name, `2030-12-0${9 - i}`, null, "restaurants"));
+    ["Sam Rivera", 4_500],
+    ["Riley Chen", 2_800],
+    ["Jordan Lee", 3_200],
+    ["Sam Rivera", 4_500],
+    ["Riley Chen", 2_800],
+    ["Jordan Lee", 3_200],
+    ["Sam Rivera", 4_500],
+    ["Riley Chen", 2_800],
+  ].map(([name, cents], i) =>
+    categoryRow(`v${i}`, String(name), `2030-12-0${9 - i}`, null, "restaurants", -Number(cents)),
+  );
 
 const streamingRows = (): ChangeRow[] =>
   ["2030-12-09", "2030-11-09", "2030-10-09", "2030-09-09"].map((date, i) =>
-    categoryRow(`s${i}`, "StreamBox", date, "shopping", "streaming"),
+    categoryRow(`s${i}`, "StreamBox", date, "shopping", "streaming", -1_599),
   );
 
 const tripFund = {
@@ -45,7 +49,7 @@ export const demoChanges = (): ChangeBatch[] => [
     id: "c1",
     at: "2030-12-10T07:41:00Z",
     actor: { kind: "user" },
-    rows: [categoryRow("t12", "Cafe Verde", "2030-12-09", "groceries", "restaurants")],
+    rows: [categoryRow("t12", "Cafe Verde", "2030-12-09", "groceries", "restaurants", -4_200)],
   },
   {
     id: "c2",

@@ -16,4 +16,5 @@ export const capturedKeys = (def: Tracked) => def.keys.map((_, i) => `k.k${i}`);
 export const labelSql = (def: Tracked, keys: string[]) => [
   def.label?.(keys) ?? "NULL",
   def.date?.(keys) ?? "NULL",
+  def.amount?.(keys) ?? "NULL",
 ];
