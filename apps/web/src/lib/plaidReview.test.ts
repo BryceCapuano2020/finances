@@ -16,7 +16,7 @@ const account = (match: ReviewAccount["match"], id = "p1"): ReviewAccount => ({
   match,
   monarchAccount: null,
   adopted: { sure: 0, likely: [] },
-  unmatched: { plaid: 0, monarch: 0 },
+  unmatched: { plaid: 0, monarch: 0, plaidRows: [], monarchRows: [] },
   newHistory: 0,
   tieOut: null,
 });
@@ -27,7 +27,17 @@ describe("initialPicks", () => {
   it("preselects a sure match, a new account, and leaves an ambiguous one open", () => {
     const picks = initialPicks([
       account({ kind: "sure", plaid: "a", monarch: "m1" }, "a"),
-      account({ kind: "ambiguous", plaid: "b", candidates: ["m2", "m3"] }, "b"),
+      account(
+        {
+          kind: "ambiguous",
+          plaid: "b",
+          candidates: [
+            { id: "m2", name: "Name m2" },
+            { id: "m3", name: "Name m3" },
+          ],
+        },
+        "b",
+      ),
       account({ kind: "new", plaid: "c" }, "c"),
     ]);
     expect(picks).toEqual({ a: "m1", b: undefined, c: null });
@@ -43,7 +53,14 @@ describe("optionsFor", () => {
   });
   it("offers every candidate and a new account when ambiguous", () => {
     const labels = optionsFor(
-      account({ kind: "ambiguous", plaid: "a", candidates: ["m2", "m3"] }),
+      account({
+        kind: "ambiguous",
+        plaid: "a",
+        candidates: [
+          { id: "m2", name: "Name m2" },
+          { id: "m3", name: "Name m3" },
+        ],
+      }),
       names,
     ).map((o) => o.label);
     expect(labels).toEqual(["Name m2", "Name m3", "New account"]);
@@ -73,7 +90,11 @@ describe("confirmBody", () => {
 
 describe("accountTag", () => {
   const sure = account({ kind: "sure", plaid: "a", monarch: "m1" });
-  const ambiguous = account({ kind: "ambiguous", plaid: "a", candidates: ["m2"] });
+  const ambiguous = account({
+    kind: "ambiguous",
+    plaid: "a",
+    candidates: [{ id: "m2", name: "Name m2" }],
+  });
   it("tags each state", () => {
     expect(accountTag(sure, "m1")).toBe("sure");
     expect(accountTag(sure, null)).toBe("new");

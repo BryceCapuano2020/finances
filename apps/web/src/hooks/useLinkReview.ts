@@ -40,8 +40,8 @@ export const useLinkReview = (itemId: string) => {
   useEffect(load, [load]);
 
   const nameOf = useMemo(
-    () => (id: string) => preview?.names?.[id] ?? allAccounts.find((a) => a.id === id)?.name ?? id,
-    [preview, allAccounts],
+    () => (id: string) => allAccounts.find((a) => a.id === id)?.name,
+    [allAccounts],
   );
 
   const pick = (account: string, value: string | null) =>

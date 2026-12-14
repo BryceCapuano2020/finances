@@ -1,4 +1,5 @@
 export interface BriefRow {
+  id: string;
   date: string;
   amountCents: number;
   merchant: string;
@@ -7,13 +8,13 @@ export interface BriefRow {
 export interface LikelyPair {
   plaid_id: string;
   monarch_id: string;
-  plaid: BriefRow | null;
-  ledger?: BriefRow;
+  bank: BriefRow | null;
+  ledger: BriefRow | null;
 }
 
 type AccountMatch =
   | { kind: "sure"; plaid: string; monarch: string }
-  | { kind: "ambiguous"; plaid: string; candidates: string[] }
+  | { kind: "ambiguous"; plaid: string; candidates: { id: string; name: string }[] }
   | { kind: "new"; plaid: string };
 
 export interface ReviewAccount {
@@ -24,7 +25,7 @@ export interface ReviewAccount {
   match: AccountMatch;
   monarchAccount: string | null;
   adopted: { sure: number; likely: LikelyPair[] };
-  unmatched: { plaid: number; monarch: number; plaidRows?: BriefRow[]; monarchRows?: BriefRow[] };
+  unmatched: { plaid: number; monarch: number; plaidRows: BriefRow[]; monarchRows: BriefRow[] };
   newHistory: number;
   tieOut: { account: string; ties: boolean; difference_cents: number } | null;
 }
@@ -33,7 +34,6 @@ export interface LinkPreview {
   itemId: string;
   status: string;
   accounts: ReviewAccount[];
-  names?: Record<string, string>;
 }
 
 export type Picks = Record<string, string | null | undefined>;
@@ -53,12 +53,18 @@ export const initialPicks = (accounts: ReviewAccount[]): Picks =>
     ]),
   );
 
-export const optionsFor = (account: ReviewAccount, nameOf: (id: string) => string): Option[] => {
+export const optionsFor = (
+  account: ReviewAccount,
+  nameOf: (id: string) => string | undefined,
+): Option[] => {
   const fresh: Option = { label: NEW_ACCOUNT, value: null };
   const { match } = account;
   if (match.kind === "new") return [fresh];
-  const ids = match.kind === "sure" ? [match.monarch] : match.candidates;
-  return [...ids.map((id) => ({ label: nameOf(id), value: id })), fresh];
+  const picks =
+    match.kind === "sure"
+      ? [{ id: match.monarch, name: nameOf(match.monarch) ?? account.name }]
+      : match.candidates;
+  return [...picks.map((c) => ({ label: c.name, value: c.id })), fresh];
 };
 
 export const missingPicks = (picks: Picks): number =>

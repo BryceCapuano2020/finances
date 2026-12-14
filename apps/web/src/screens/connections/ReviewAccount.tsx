@@ -69,7 +69,7 @@ export const ReviewAccount = ({
   account: Account;
   pick: string | null | undefined;
   accepted: ReadonlySet<string>;
-  nameOf: (id: string) => string;
+  nameOf: (id: string) => string | undefined;
   onPick: (value: string | null) => void;
   onToggleLikely: (plaidId: string) => void;
 }) => {

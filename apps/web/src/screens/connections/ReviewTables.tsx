@@ -34,14 +34,14 @@ export const LikelyTable = ({
                   <input
                     type="checkbox"
                     checked={accepted.has(p.plaid_id)}
-                    aria-label={`Accept ${rowName(p.plaid) || p.plaid_id}`}
+                    aria-label={`Accept ${rowName(p.bank) || p.plaid_id}`}
                     onChange={() => onToggle(p.plaid_id)}
                   />
                 </td>
-                <td>{p.plaid ? shortDate(p.plaid.date) : ""}</td>
-                <td>{rowName(p.plaid)}</td>
+                <td>{p.bank ? shortDate(p.bank.date) : ""}</td>
+                <td>{rowName(p.bank)}</td>
                 <td className="r">{p.ledger ? dollars(p.ledger.amountCents) : ""}</td>
-                <td className="r">{p.plaid ? dollars(p.plaid.amountCents) : ""}</td>
+                <td className="r">{p.bank ? dollars(p.bank.amountCents) : ""}</td>
               </tr>
             ))}
           </tbody>
@@ -50,8 +50,8 @@ export const LikelyTable = ({
     </div>
   );
 
-export const UnmatchedTable = ({ title, rows }: { title: string; rows: BriefRow[] | undefined }) =>
-  !rows || rows.length === 0 ? null : (
+export const UnmatchedTable = ({ title, rows }: { title: string; rows: BriefRow[] }) =>
+  rows.length === 0 ? null : (
     <div className="px-sect">
       <h3>{title}</h3>
       <div className="px-tbl">
@@ -65,7 +65,7 @@ export const UnmatchedTable = ({ title, rows }: { title: string; rows: BriefRow[
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={`${r.date}:${rowName(r)}:${r.amountCents}`}>
+              <tr key={r.id}>
                 <td>{shortDate(r.date)}</td>
                 <td>{rowName(r)}</td>
                 <td className="r">{dollars(r.amountCents)}</td>
