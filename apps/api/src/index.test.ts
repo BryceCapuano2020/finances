@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import "../test/cloudflare-workers.ts";
 import type { Env } from "./env.ts";
 import { buildApp, runScheduled, sourcesFor } from "./index.ts";
 

@@ -1,19 +1,119 @@
-import { describe, it } from "vitest";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { beforeAll, describe, expect, it } from "vitest";
+import { isWrite, TOOL_ORDER, type ToolDef } from "../../src/mcp/contract.ts";
+import { limitStore } from "../../src/mcp/limits.ts";
+import { ordered, TOOLS } from "../../src/mcp/registry.ts";
+import { runTool } from "../../src/mcp/run.ts";
+import {
+  breakingChanges,
+  type ContractFile,
+  nextContract,
+  snapshotTools,
+  type ToolSnapshot,
+} from "../../src/mcp/snapshot.ts";
+import { testContext } from "../mcp.ts";
+import { TEST_TOOLS } from "../mcp-tools.ts";
+import { testWorker } from "../mcp-worker.ts";
+import { read, sourceFiles } from "./scan.ts";
 
-const PENDING = "skipped until the MCP server PR, see docs/adr/0001-objects-commands-and-agents.md";
+const ALL: ToolDef[] = [...TOOLS, ...TEST_TOOLS];
+const WRITES = ALL.filter(isWrite).map((t) => [t.name, t] as const);
+const CONTRACT = join(import.meta.dirname, "..", "..", "src", "mcp", "contract.json");
 
-describe(`safe agents (${PENDING})`, () => {
-  it.todo("refuses every write tool on a read-only grant, one case per tool");
-  it.todo("checks the scope inside each command, not only at the /mcp edge");
-  it.todo("sets readOnlyHint, destructiveHint, idempotentHint and openWorldHint on every tool");
-  it.todo("replays a call with the same idempotency key and refuses that key with other input");
-  it.todo("answers 409 stale when the expected before values no longer match");
-  it.todo("writes nothing when a compare-and-set check fails inside the D1 batch");
+describe("safe agents", () => {
+  let worker: Awaited<ReturnType<typeof testWorker>>;
+  let readToken: string;
+  beforeAll(async () => {
+    worker = await testWorker();
+    readToken = (await worker.tokenFor("ledger:read")).access_token;
+  });
+
+  it.each(WRITES)("refuses %s on a read-only grant at the /mcp edge", async (name) => {
+    const res = await worker.rpc(readToken, "tools/call", { name, arguments: {} });
+    expect(res.status).toBe(403);
+    expect(res.headers.get("www-authenticate")).toContain('scope="ledger:read ledger:write"');
+  });
+
+  it.each(WRITES)("refuses %s on a read-only grant inside the handler", async (_name, tool) => {
+    const { db, ctx } = testContext({ scopes: ["ledger:read"] });
+    const limits = limitStore(db, ctx.connection.id, new Date(), "UTC", () => "x");
+    const outcome = await runTool(tool, {}, ctx, limits);
+    expect(!outcome.ok && outcome.error.code).toBe("insufficient_scope");
+  });
+
+  it.each(ALL.map((t) => [t.name, t] as const))("sets all four hints on %s", (_name, tool) => {
+    const a = tool.annotations;
+    for (const hint of ["readOnlyHint", "destructiveHint", "idempotentHint"] as const)
+      expect(typeof a[hint]).toBe("boolean");
+    expect(a.openWorldHint).toBe(false);
+    expect(a.readOnlyHint).toBe(tool.scope === "ledger:read");
+    expect(a.destructiveHint).toBe(tool.name === "delete_item");
+  });
+
+  it("replays a call with the same idempotency key and refuses that key with other input", async () => {
+    const { db, ctx } = testContext();
+    const limits = limitStore(db, ctx.connection.id, new Date(), "UTC", () => "x");
+    const [, tool] = WRITES[0] ?? [];
+    if (!tool) throw new Error("no write tool");
+    const args = { rows: 1, note: "n", idempotency_key: "k" };
+    const first = await runTool(tool, args, ctx, limits);
+    expect(await runTool(tool, args, ctx, limits)).toEqual(first);
+    const other = await runTool(tool, { ...args, rows: 2 }, ctx, limits);
+    expect(!other.ok && other.error.code).toBe("idempotency_conflict");
+  });
+
+  it.todo("answers 409 stale when the expected before values no longer match (write module)");
+  it.todo("writes nothing when a compare-and-set check fails inside the D1 batch (write module)");
+
+  it("keeps no tool away from bank sync", () => {
+    const reaches = sourceFiles("apps/api/src/mcp").filter((f) =>
+      /from\s+["'][./]*(?:sync|sources\/[^"']*)\.ts["']|\brunSync\b/.test(read(f)),
+    );
+    expect(reaches).toEqual([]);
+  });
 });
 
-describe(`stable contract (${PENDING})`, () => {
-  it.todo(
-    "matches the snapshot of tool names, order and schemas in apps/api/src/mcp/contract.json",
-  );
-  it.todo("needs a contract version bump for a breaking schema change");
+describe("stable contract", () => {
+  const file = JSON.parse(readFileSync(CONTRACT, "utf8")) as ContractFile;
+  const current = snapshotTools(TOOLS);
+
+  if (process.env.UPDATE_MCP_CONTRACT)
+    writeFileSync(CONTRACT, `${JSON.stringify(nextContract(file, current), null, 2)}\n`);
+
+  it("lists production tools by name in TOOL_ORDER", () => {
+    expect(
+      TOOLS.map((t) => t.name).filter((n) => !(TOOL_ORDER as readonly string[]).includes(n)),
+    ).toEqual([]);
+    expect(ordered(TOOLS).map((t) => t.name)).toEqual(
+      TOOL_ORDER.filter((n) => TOOLS.some((t) => t.name === n)),
+    );
+  });
+
+  it("matches the snapshot of tool names, order and schemas in apps/api/src/mcp/contract.json", () => {
+    expect(current, "Run with UPDATE_MCP_CONTRACT=1 to refresh contract.json").toEqual(file.tools);
+  });
+
+  it("needs a contract version bump for a breaking schema change", () => {
+    expect(breakingChanges(file.baseline, file.tools)).toEqual([]);
+  });
+
+  it("spots breaking changes and bumps the version for them", () => {
+    const [tool] = snapshotTools(TEST_TOOLS.filter(isWrite));
+    if (!tool) throw new Error("no tool");
+    const base: ContractFile = { version: 3, baseline: [tool], tools: [tool] };
+    const optional: ToolSnapshot = {
+      ...tool,
+      input: { ...tool.input, properties: { ...tool.input.properties, extra: {} } },
+    };
+    const required: ToolSnapshot = {
+      ...optional,
+      input: { ...optional.input, required: [...(tool.input.required ?? []), "extra"] },
+    };
+    expect(breakingChanges([tool], [optional])).toEqual([]);
+    expect(nextContract(base, [optional]).version).toBe(3);
+    expect(breakingChanges([tool], [required])).toEqual(["test_write now requires extra"]);
+    expect(breakingChanges([tool], [])).toEqual(["test_write was removed"]);
+    expect(nextContract(base, [required])).toMatchObject({ version: 4, baseline: [required] });
+  });
 });

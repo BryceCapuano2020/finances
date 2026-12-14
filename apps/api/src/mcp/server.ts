@@ -1,0 +1,58 @@
+import { McpServer } from "@modelcontextprotocol/server";
+import {
+  type ConnectionInfo,
+  isWrite,
+  type Outcome,
+  type ToolContext,
+  type ToolDef,
+} from "./contract.ts";
+import type { LimitStore } from "./limits.ts";
+import { ordered } from "./registry.ts";
+import { runTool } from "./run.ts";
+import { standardSchema } from "./schema.ts";
+import { WRITE_RESULT, writeInput } from "./shapes.ts";
+
+const SERVER_VERSION = "1.0.0";
+
+export interface Prepared {
+  ctx: ToolContext;
+  limits: LimitStore;
+}
+
+const visibleTools = (tools: readonly ToolDef[], connection: ConnectionInfo) =>
+  ordered(tools).filter((t) => connection.scopes.includes(t.scope));
+
+const respond = (outcome: Outcome<unknown>) => {
+  const structured = outcome.ok ? outcome.value : { error: outcome.error };
+  return {
+    content: [{ type: "text" as const, text: JSON.stringify(structured) }],
+    structuredContent: structured as Record<string, unknown>,
+    ...(outcome.ok ? {} : { isError: true }),
+  };
+};
+
+export const mcpServer = (
+  tools: readonly ToolDef[],
+  connection: ConnectionInfo,
+  prepare: (tool: ToolDef) => Promise<Prepared>,
+) => {
+  const server = new McpServer({ name: "finances", version: SERVER_VERSION });
+  for (const tool of visibleTools(tools, connection)) {
+    const write = isWrite(tool);
+    server.registerTool(
+      tool.name,
+      {
+        title: tool.title,
+        description: tool.description,
+        inputSchema: standardSchema(write ? writeInput(tool.input) : tool.input),
+        outputSchema: standardSchema(write ? WRITE_RESULT : tool.output),
+        annotations: tool.annotations,
+      },
+      async (args) => {
+        const { ctx, limits } = await prepare(tool);
+        return respond(await runTool(tool, args, ctx, limits));
+      },
+    );
+  }
+  return server;
+};

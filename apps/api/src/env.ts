@@ -1,3 +1,5 @@
+import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
+
 export interface Env {
   DB: D1Database;
   APP_ORIGIN: string;
@@ -11,4 +13,7 @@ export interface Env {
   PLAID_ENV?: "sandbox" | "production";
   PLAID_TOKEN_KEY?: string;
   TIINGO_API_KEY?: string;
+  OAUTH_KV: KVNamespace;
+  OAUTH_PROVIDER: OAuthHelpers;
+  MCP_DEV_AUTO_APPROVE?: string;
 }
