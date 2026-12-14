@@ -64,6 +64,14 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 | 2026-12-12 | Negative weeks | Spent can go below zero when unmatched paybacks outweigh spending. |
 | 2026-12-12 | Paybacks | Never suggested automatically. Marked by hand with P in Review or by a rule. |
 | 2026-12-13 | Local CI | CI moves off GitHub Actions to local runs. `scripts/merge-pr.sh` runs the check and Playwright on the PR merged with main, posts a `local-ci` status and merges. A pre-push hook runs the fast checks. Workflows run only by hand. Deploys stay manual. |
+| 2026-12-14 | Sign rule | Spending never shows a minus. Money in shows "+" in green. A "+" on a spending change, such as "Spending +$900", is allowed. |
+| 2026-12-14 | Whole dollars | Money shows whole dollars by default. Show cents is a preference on a new Settings, Display page. |
+| 2026-12-14 | Preferences | Every preference can be read and written through MCP. Enrichments ship as options the user or their agent configures. |
+| 2026-12-14 | Sidebar | No numbers in the sidebar. Review shows a dot when items wait, and nothing at zero. |
+| 2026-12-14 | Bills paid | The sum of actual charges, never the plan. |
+| 2026-12-14 | Rows add up | Rows always add up to their totals. Whole dollars use largest-remainder rounding. |
+| 2026-12-14 | Rollover start | Rollover starts at the first month that has a plan. |
+| 2026-12-14 | Sync pill | Counts only linked, active sources. |
 
 ## Effects on the research recommendations
 
@@ -219,6 +227,30 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 - A hidden account leaves net worth and every Wealth figure, Performance included (Return, SPY return, Net contributions, Portfolio value).
 - Hiding a debt raises net worth. That is correct.
 - Rows shown under Hidden stay out of the card Total and appear dimmed. A card with only hidden rows has no Total.
+
+## Round 8 decisions (2026-12-14)
+
+- Removes inside the toast window merge into one Undo. Nothing is deleted until the Undo expires. A removed row keeps its space while the pointer stays on the list.
+- In the open month, Cash flow draws the paycheck still due as a dashed expected inflow. From savings covers only what that leaves. The Income, Spent and Saved tiles count only money that has landed.
+- The change log records every write with before, after and amount. Every batch has an Undo except sync. The log is kept 12 months. The Activity view lives under Settings.
+- MCP comes before more features. The order is the bug round, then the change log and Activity view, then the MCP server.
+- Each agent session gets one batch id, so one Undo reverts the whole session.
+- The first MCP write tools are recategorize, link a refund to its charge, create or edit a rule, and adjust a budget.
+- The six concept mocks were approved, with no moments on Wealth.
+- Round 8 holds the small items that fold into existing screens. Review shows the effect of each action on the figure before you act. Plan shows Spent per category, with "$18 over" in red on an overspent row. The palette gets typo tolerance, ghost completion and in-place settings actions. Wealth account cards get a sparkline and the data age.
+- Round 9 holds the big efforts. These are the Review inbox, the merchant page, Plan by hand, the instant answers palette, First run and the Wealth timeline.
+- On hold until MCP ships: the goal page, the Spending year section, Round 8 items 25 to 28 and all of Round 9. Every screen gets an owner preview before deploy.
+- After MCP, one PR each, in this order. Transactions show which rule set the category. Plan draws rollover inside the progress bar, with a carried-in deficit as a faded red segment. Wealth stacks net worth by cash, investments and debt. Selecting a rule previews its matches, and the list shows rules that match nothing.
+- The shared table with saved views waits until after MCP.
+
+## Product Vision later list (2026-12-14)
+
+- These ship as options after an owner preview: spending gap shading, a Breakdown category that opens its trend, Transactions icons, lighter pending rows and a refund tied to its charge, a merchant spark in the detail panel, collapsing empty categories, budget type shown as an icon, an accent picker, and a dashed projection beside the actuals.
+- Gap shading is green under pace and neutral over. Red marks only real overspend.
+- The accent picker offers 6 to 8 presets that pass AA in light and dark. Green and red stay reserved.
+- The dashed projection is deterministic and never a spendable figure.
+- Icons are Lucide only.
+- Sparklines appear only on account cards, merchants and categories.
 
 ## Open
 
