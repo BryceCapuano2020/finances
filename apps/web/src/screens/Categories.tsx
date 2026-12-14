@@ -9,6 +9,7 @@ import { useToast } from "../components/Toast.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
+import { useEditorParam } from "../hooks/useEditorParam.ts";
 import { saveCategory } from "../lib/edits.ts";
 import { CategoryForm } from "./categories/CategoryForm.tsx";
 import { CategoryTable } from "./categories/CategoryTable.tsx";
@@ -22,6 +23,7 @@ import {
 } from "./categories/model.ts";
 
 const MERGE_DELAY_MS = 5200;
+const NEW = "new";
 
 const blank = (): Category => ({
   id: `local-${Date.now()}`,
@@ -37,12 +39,18 @@ const blank = (): Category => ({
 export const Categories = () => {
   const { snapshot, editSnapshot, refresh, demo } = useData();
   const toast = useToast();
-  const [draft, setDraft] = useState<Category | null>(null);
+  const { editing, edit, leave } = useEditorParam("category");
+  const drafts = useRef(new Map<string, Category>());
+  const fresh = useRef(blank());
+  const [, rerender] = useState(0);
   const [error, run] = useAction({ exclusive: true });
   const opener = useRef<HTMLElement | null>(null);
   const pendingMerge = useRef<(() => void) | null>(null);
-  const saved = snapshot.categories.find((c) => c.id === draft?.id) ?? null;
-  const creating = draft !== null && saved === null;
+  const saved = snapshot.categories.find((c) => c.id === editing) ?? null;
+  const creating = editing === NEW;
+  const draft = editing
+    ? (drafts.current.get(editing) ?? (creating ? fresh.current : saved))
+    : null;
   const sorted = useMemo(() => sortCategories(snapshot.categories), [snapshot.categories]);
   const counts = useMemo(() => countTransactions(snapshot.transactions), [snapshot.transactions]);
 
@@ -61,24 +69,43 @@ export const Categories = () => {
       )?.focus(),
     );
 
+  const choose = (id: string | null) => (id ? edit(id) : leave());
+
+  const setDraft = (next: Category) => {
+    if (!editing) return;
+    drafts.current.set(editing, next);
+    rerender((n) => n + 1);
+  };
+
   const abandon = () => {
-    if (!draft || !isDirty(saved ?? { ...blank(), id: draft.id }, draft)) return;
+    if (!draft || !editing) return;
+    drafts.current.delete(editing);
+    if (!isDirty(saved ?? { ...blank(), id: draft.id }, draft)) return;
     const kept = draft;
+    const key = editing;
     toast.show(`Discarded changes to ${saved?.name ?? "new category"}`, {
       label: "Undo",
-      run: () => setDraft(kept),
+      run: () => {
+        drafts.current.set(key, kept);
+        choose(key);
+      },
     });
   };
 
-  const open = (next: Category) => {
-    if (draft?.id !== next.id) abandon();
+  const open = (next: Category | null) => {
+    if (editing && draft?.id !== next?.id) abandon();
     opener.current = document.activeElement as HTMLElement | null;
-    setDraft(next);
+    if (next === null) {
+      fresh.current = blank();
+      choose(NEW);
+      return;
+    }
+    choose(next.id);
   };
 
   const close = () => {
     abandon();
-    setDraft(null);
+    choose(null);
     restoreFocus();
   };
 
@@ -95,7 +122,8 @@ export const Categories = () => {
       if (creating) await refresh();
     });
     if (ok) {
-      setDraft(null);
+      drafts.current.delete(editing ?? "");
+      choose(null);
       restoreFocus();
     }
   };
@@ -106,7 +134,8 @@ export const Categories = () => {
     const into = snapshot.categories.find((c) => c.id === intoId);
     if (!into) return;
     const before = snapshot;
-    setDraft(null);
+    drafts.current.delete(editing ?? "");
+    choose(null);
     focusRow(intoId);
     editSnapshot(
       (s) => mergeCategoryInto(s, from.id, intoId),
@@ -138,7 +167,7 @@ export const Categories = () => {
   return (
     <>
       <PageHead title="Categories">
-        <Button variant="primary" onClick={() => open(blank())}>
+        <Button variant="primary" onClick={() => open(null)}>
           <Plus size={16} strokeWidth={1.75} />
           Add category
         </Button>

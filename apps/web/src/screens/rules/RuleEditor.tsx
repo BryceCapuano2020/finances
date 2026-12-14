@@ -50,6 +50,9 @@ const ACTIONS: { value: Field; label: string }[] = [
   { value: "hide", label: "Hide from spending" },
 ];
 
+const isTextField = (target: EventTarget): boolean =>
+  target instanceof HTMLInputElement && !target.closest(".menu-popover, .picker, .rule-tags");
+
 const usedFields = (d: RuleDraft): Set<Field> =>
   new Set<Field>([
     ...(d.amountOp !== "any" ? (["amount"] as const) : []),
@@ -63,8 +66,8 @@ const usedFields = (d: RuleDraft): Set<Field> =>
 
 const FIRST_CONTROL = ".rule-field-body input, .rule-field-body button, button";
 
-const focusFirst = (el: Element | null | undefined) =>
-  el?.querySelector<HTMLElement>(FIRST_CONTROL)?.focus();
+const focusFirst = (el: Element | null | undefined, selector = FIRST_CONTROL) =>
+  el?.querySelector<HTMLElement>(selector)?.focus();
 
 const Line = ({
   field,
@@ -167,7 +170,7 @@ export const RuleEditor = ({
     afterRender.current?.();
     afterRender.current = null;
   });
-  useEffect(() => merchant.current?.focus(), []);
+  useEffect(() => merchant.current?.focus({ preventScroll: true }), []);
   const set = (patch: Partial<RuleDraft>) => onDraft({ ...draft, ...patch });
   const body = ruleFromDraft(draft);
   const criteria = criteriaFromDraft(draft);
@@ -200,7 +203,11 @@ export const RuleEditor = ({
 
   const add = (field: Field) => {
     setShown((s) => new Set(s).add(field));
-    afterRender.current = () => focusFirst(root.current?.querySelector(`[data-field="${field}"]`));
+    afterRender.current = () =>
+      focusFirst(
+        root.current?.querySelector(`[data-field="${field}"]`),
+        field === "amount" ? ".rule-field-body input" : FIRST_CONTROL,
+      );
     if (field === "amount") set({ amountOp: "gt" });
     if (field === "hide") set({ hide: true });
   };
@@ -254,6 +261,7 @@ export const RuleEditor = ({
   };
   const valid = body !== null && Object.keys(issues).length === 0;
   const title = rule ? "Edit rule" : "New rule";
+  const save = async () => body && (await onSave(body)) && onClose();
   const visible = all ? matched : matched.slice(0, PREVIEW_LIMIT);
 
   return (
@@ -263,6 +271,11 @@ export const RuleEditor = ({
       className="rules-editor"
       aria-label={title}
       onKeyDown={(e) => {
+        if (e.key === "Enter" && valid && isTextField(e.target)) {
+          e.preventDefault();
+          save();
+          return;
+        }
         if (e.key !== "Escape") return;
         e.stopPropagation();
         onClose();
@@ -393,11 +406,7 @@ export const RuleEditor = ({
           {adder("Add action", ACTIONS)}
         </div>
         <div className="actions">
-          <Button
-            variant="primary"
-            disabled={!valid}
-            onClick={async () => body && (await onSave(body)) && onClose()}
-          >
+          <Button variant="primary" disabled={!valid} onClick={save}>
             Save
           </Button>
           <Button variant="ghost" onClick={onClose}>

@@ -6,10 +6,7 @@ import { openLive, respond, serve } from "./liveApi.ts";
 test.use({ viewport: { width: 1440, height: 900 } });
 
 const nav = (page: Page) => page.getByRole("navigation", { name: "Main" });
-const reviewFigure = (page: Page) =>
-  nav(page)
-    .getByRole("link", { name: /^Review/ })
-    .locator(".room-figure");
+const reviewFigure = (page: Page) => page.locator(".rv-count strong");
 const hash = (page: Page) => page.evaluate(() => window.location.hash);
 const palette = (page: Page) => page.getByRole("dialog", { name: "Search" });
 const sheet = (page: Page) => page.getByRole("dialog", { name: "Keyboard shortcuts" });
@@ -276,15 +273,6 @@ test.describe("sidebar", () => {
     expect(new Set(widths).size).toBe(1);
   });
 
-  test("the Review progress is full at zero and never full while items wait", async ({ page }) => {
-    await openDemo(page, "/spending");
-    const filled = await nav(page)
-      .getByRole("link", { name: /^Review/ })
-      .locator(".segments i.on")
-      .count();
-    expect(filled).toBeLessThan(7);
-  });
-
   test("room links do not move once the data arrives", async ({ page }) => {
     let release: () => void = () => {};
     const gate = new Promise<void>((resolve) => {
@@ -303,7 +291,7 @@ test.describe("sidebar", () => {
     const before = await top();
     release();
     await expect(page.locator("main h1")).toBeVisible();
-    await expect(nav(page).locator(".room-figure").first()).not.toBeEmpty();
+    await expect(nav(page).locator(".room-icon").first()).toBeVisible();
     expect(await top()).toBe(before);
   });
 });

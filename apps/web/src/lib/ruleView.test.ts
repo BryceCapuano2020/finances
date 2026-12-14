@@ -91,11 +91,27 @@ describe("thenView", () => {
 
 describe("dropIndex", () => {
   it("lands a rule above the row under the drop line, moving down", () => {
-    expect(dropIndex(0, 2)).toBe(1);
+    expect(dropIndex(0, 2, "before")).toBe(1);
   });
 
   it("lands a rule above the row under the drop line, moving up", () => {
-    expect(dropIndex(3, 1)).toBe(1);
+    expect(dropIndex(3, 1, "before")).toBe(1);
+  });
+
+  it("lands a rule below the row under the drop line, moving down", () => {
+    expect(dropIndex(0, 2, "after")).toBe(2);
+  });
+
+  it("lands a rule below the row under the drop line, moving up", () => {
+    expect(dropIndex(3, 1, "after")).toBe(2);
+  });
+
+  it("moves a rule one row down when dropped below the next row", () => {
+    expect(dropIndex(0, 1, "after")).toBe(1);
+  });
+
+  it("can drop a rule last", () => {
+    expect(dropIndex(0, 4, "after")).toBe(4);
   });
 });
 

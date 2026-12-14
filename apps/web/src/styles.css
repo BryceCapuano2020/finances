@@ -183,6 +183,16 @@ textarea {
     background var(--dur-fast) var(--ease),
     color var(--dur-fast) var(--ease);
 }
+.nav a,
+.nav-search {
+  position: relative;
+}
+.nav a::after,
+.nav-search::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--s1) / -2) 0;
+}
 .nav a:hover {
   text-decoration: none;
   background: var(--surface-2);
@@ -1043,8 +1053,11 @@ button.chip[aria-pressed="true"] {
 .rule-row.selected {
   background: var(--accent-soft);
 }
-.rule-row.drop {
+.rule-row.drop-before {
   box-shadow: inset 0 2px 0 var(--accent);
+}
+.rule-row.drop-after {
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 .rule-order {
   display: flex;
@@ -1318,6 +1331,22 @@ button.chip[aria-pressed="true"] {
 @media (max-width: 900px) {
   .rules-editor {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .rule-field {
+    grid-template-columns: minmax(0, 1fr) 28px;
+  }
+  .rule-field-label {
+    grid-column: 1 / -1;
+    min-height: 20px;
+    font-size: 12px;
+  }
+  .rule-issue {
+    grid-column: 1 / 2;
+  }
+  .rule-field-body > input {
+    flex-basis: 100%;
   }
 }
 @media (hover: none) {
@@ -1752,6 +1781,9 @@ button.chip[aria-pressed="true"] {
     margin-right: calc(400px + var(--s4));
   }
   .shell:has(.with-panel .drawer) main {
+    margin-right: var(--gutter);
+  }
+  .shell:has(.categories-grid):has(.drawer) main {
     margin-right: var(--gutter);
   }
 }
@@ -2678,18 +2710,6 @@ h1:focus {
 main:focus {
   outline: 0;
 }
-.nav .room-link[aria-current] .figure-visual.segments i:not(.on) {
-  background: var(--surface);
-}
-.figure-visual.pending.spending {
-  height: 13px;
-}
-.figure-visual.pending.review {
-  height: 3px;
-}
-.figure-visual.pending.wealth {
-  height: 46px;
-}
 .error-frame details {
   max-width: 100%;
 }
@@ -2813,16 +2833,37 @@ main:focus {
   min-width: 0;
 }
 @media (max-width: 640px) {
+  .categories-grid tr {
+    display: grid;
+    grid-template-columns: auto auto auto minmax(0, 1fr);
+    align-items: baseline;
+    row-gap: var(--s1);
+  }
+  .categories-grid th[scope="row"] {
+    grid-area: 1 / 1 / 2 / 4;
+    min-width: 0;
+    overflow: hidden;
+  }
   .categories-grid td.count {
-    order: 2;
+    grid-area: 1 / 4 / 2 / 5;
+    justify-self: end;
+  }
+  .categories-grid td.count::after {
+    content: " transactions";
+    font-size: 12px;
+    color: var(--text-2);
   }
   .categories-grid td.group,
   .categories-grid td.kind,
   .categories-grid td.var,
   .categories-grid td.roll {
-    order: 3;
+    grid-row: 2;
     font-size: 12px;
     color: var(--text-2);
+  }
+  .categories-grid td.roll {
+    grid-area: 2 / 4 / 3 / 5;
+    justify-self: end;
   }
   .categories-grid td.roll:empty {
     display: none;
@@ -3748,89 +3789,21 @@ main:focus {
 .nav .room-link[aria-current] .room-icon {
   background: var(--surface);
 }
-.nav .room-link.waiting {
-  background: var(--accent-soft);
-}
-.nav .room-link.waiting .room-icon {
-  background: var(--accent);
-  color: var(--surface);
-}
-.nav .room-link.waiting .room-figure {
-  font-weight: 700;
-  color: var(--accent-ink);
-}
-.nav .room-link:has(.room-body) {
-  align-items: flex-start;
-  padding-top: var(--s3);
-  padding-bottom: var(--s3);
-}
-.room-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.room-label {
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 400;
-  color: var(--text-2);
-}
-.room-label {
-  display: flex;
-  justify-content: space-between;
-}
-.room-month {
-  color: var(--text-3);
-}
-.room-figure {
-  font-size: 16px;
-  line-height: 22px;
-  font-weight: 600;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-.figure-visual {
-  display: block;
-  margin-top: var(--s1);
-}
-.figure-visual svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.figure-visual.line {
-  margin-top: 0;
-}
-.figure-visual.line svg {
-  overflow: visible;
-}
-.figure-visual.line path {
-  stroke: var(--pos);
-}
-.figure-visual.segments {
-  display: flex;
-  gap: 3px;
-}
-.figure-visual.segments i {
-  flex: 1;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--accent-soft);
-}
-.figure-visual.segments i.on {
+.room-dot {
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-radius: 50%;
   background: var(--accent);
 }
-.tabbar .tab-figure {
-  font-size: 11px;
-  line-height: 14px;
-  font-weight: 600;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
+.tabbar a {
+  position: relative;
 }
-.tabbar a[aria-current="page"] .tab-figure {
-  color: var(--accent-ink);
+.tabbar .room-dot {
+  position: absolute;
+  top: 10px;
+  left: calc(50% + 8px);
+  margin: 0;
 }
 .nav-foot {
   margin-top: auto;

@@ -105,6 +105,7 @@ export const Customize = ({
         ref={button}
         type="button"
         className="customize-button"
+        data-focus="customize"
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => (open ? close() : setOpen(true))}

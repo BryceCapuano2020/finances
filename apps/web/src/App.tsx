@@ -1,9 +1,7 @@
-import { roomFigures } from "@finances/core";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { LayerOverlays, LayersProvider } from "./components/Layers.tsx";
 import { OfflineStrip } from "./components/OfflineStrip.tsx";
-import { shortMonth } from "./components/RoomFigure.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
 import { Skeleton } from "./components/Skeleton.tsx";
 import { RoomHeader } from "./components/SubNav.tsx";
@@ -11,13 +9,13 @@ import { SyncPill } from "./components/SyncPill.tsx";
 import { TabBar } from "./components/TabBar.tsx";
 import { ToastProvider } from "./components/Toast.tsx";
 import { DataProvider, useData } from "./data.tsx";
+import { useFocusParam } from "./hooks/useFocusParam.ts";
 import { pageTitle } from "./lib/hashRoute.ts";
 import { coreSnapshot } from "./lib/merchant.ts";
 import { navBadges } from "./lib/navBadges.ts";
-import { netWorthSeries, staleAccounts } from "./lib/networth.ts";
+import { staleAccounts } from "./lib/networth.ts";
 import { attentionCount } from "./lib/plaid.ts";
 import { needsReviewCount } from "./lib/reviewCount.ts";
-import { monthEndLine } from "./lib/wealthLine.ts";
 import { useLocation, useRoute, useRouteEffects } from "./router.ts";
 import { Accounts } from "./screens/Accounts.tsx";
 import { Budget } from "./screens/Budget.tsx";
@@ -82,17 +80,11 @@ const Frame = ({
 const Shell = () => {
   const location = useLocation();
   const route = location.path;
-  const { snapshot, demo, refreshing, today, netWorth, plaidItems, syncs } = useData();
+  const { snapshot, demo, refreshing, today, plaidItems, syncs } = useData();
   useRouteEffects(pageTitle(route));
+  useFocusParam();
   const Screen = SCREENS[route] ?? Dashboard;
-  const core = roomFigures(coreSnapshot(snapshot), today);
-  const line = monthEndLine(netWorthSeries(netWorth, snapshot.accounts, today), today);
-  const figures = {
-    ...core,
-    review: { ...core.review, count: needsReviewCount(snapshot) },
-    wealth: { ...core.wealth, line },
-    month: shortMonth(today),
-  };
+  const reviewWaiting = needsReviewCount(snapshot) > 0;
   const stale = new Set(staleAccounts(snapshot.accounts, today).map((a) => a.institution));
   const broken = attentionCount(plaidItems, syncs, stale);
   const badges = useMemo(() => navBadges(coreSnapshot(snapshot), broken), [snapshot, broken]);
@@ -105,11 +97,11 @@ const Shell = () => {
           <Sidebar
             route={route}
             badges={badges}
-            figures={figures}
+            reviewWaiting={reviewWaiting}
             demo={demo}
             sync={<SyncPill />}
           />
-          <TabBar route={route} figures={figures} />
+          <TabBar route={route} reviewWaiting={reviewWaiting} />
         </>
       }
       top={<RoomHeader route={route} badges={badges} />}

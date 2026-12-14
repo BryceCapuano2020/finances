@@ -5,7 +5,7 @@ import { buildHash, parseHash, ROOMS, transactionHref } from "./hashRoute.ts";
 import { merchantKey, rowTitle, type Transaction } from "./merchant.ts";
 
 export interface PaletteItem {
-  kind: "page" | "action" | "category" | "account" | "merchant" | "transaction";
+  kind: "page" | "action" | "setting" | "category" | "account" | "merchant" | "transaction";
   label: string;
   hint: string;
   href: string;
@@ -61,7 +61,7 @@ const KEYWORDS: Record<string, string> = {
   "/wealth": "net worth accounts balances",
   "/settings/categories": "category",
   "/settings/rules": "rule",
-  "/settings/connections": "banks sync plaid reconnect connect",
+  "/settings/connections": "banks sync plaid connect",
 };
 
 const squash = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -102,6 +102,54 @@ const ACTIONS: Entry[] = [
   ),
 ];
 
+const SETTINGS: Entry[] = [
+  entry(
+    {
+      kind: "setting",
+      label: "Reconnect a bank",
+      hint: "Setting",
+      href: "#/settings/connections?focus=reconnect",
+    },
+    "connection sync plaid",
+  ),
+  entry(
+    {
+      kind: "setting",
+      label: "Customize chart",
+      hint: "Setting",
+      href: "#/spending?focus=customize",
+    },
+    "view settings compare",
+  ),
+  entry(
+    { kind: "setting", label: "New rule", hint: "Setting", href: "#/settings/rules?rule=new" },
+    "rules add",
+  ),
+  entry(
+    {
+      kind: "setting",
+      label: "Add category",
+      hint: "Setting",
+      href: "#/settings/categories?category=new",
+    },
+    "new",
+  ),
+];
+
+const categorySettings = (categories: Category[]): Entry[] =>
+  categories.flatMap((c) =>
+    (["hide", "merge"] as const).map((control) =>
+      entry({
+        kind: "setting",
+        label: `${control === "hide" ? "Hide" : "Merge"} ${c.name}`,
+        hint: "Setting",
+        href: `#/settings/categories?category=${encodeURIComponent(c.id)}&focus=${control}`,
+      }),
+    ),
+  );
+
+export const paletteKey = (item: PaletteItem): string => `${item.kind}|${item.href}|${item.label}`;
+
 const MAX_RESULTS = 12;
 const MAX_TRANSACTIONS = 5;
 
@@ -129,7 +177,12 @@ export const paletteResults = (query: string, data: PaletteData): PaletteItem[] 
   const accounts = (data.accounts ?? [])
     .filter((a) => has(a.name))
     .map(
-      (a): PaletteItem => ({ kind: "account", label: a.name, hint: "Account", href: "#/wealth" }),
+      (a): PaletteItem => ({
+        kind: "account",
+        label: a.name,
+        hint: "Account",
+        href: `#/spending/transactions?acct=${encodeURIComponent(a.id)}`,
+      }),
     );
   const merchants = [
     ...new Map(
@@ -164,6 +217,7 @@ export const paletteResults = (query: string, data: PaletteData): PaletteItem[] 
     ...ACTIONS.filter((a) => matches(a, q)),
     ...categories,
     ...accounts,
+    ...[...SETTINGS, ...categorySettings(data.categories ?? [])].filter((e) => matches(e, q)),
     ...merchants,
     ...found,
   ].slice(0, MAX_RESULTS);

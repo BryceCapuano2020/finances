@@ -22,7 +22,7 @@ const Toggle = ({
   checked: boolean;
   onChange: (on: boolean) => void;
 }) => (
-  <label className="switch">
+  <label className="switch" data-focus={label.toLowerCase()}>
     <input
       type="checkbox"
       role="switch"
@@ -134,7 +134,7 @@ export const CategoryForm = ({
         </div>
       </form>
       {isNew || targets.length === 0 ? null : (
-        <div className="category-merge">
+        <div className="category-merge" data-focus="merge">
           <Select label="Merge into" value={mergeInto} options={targets} onChange={setMergeInto} />
           <Button disabled={mergeInto === ""} onClick={() => onMerge(mergeInto)}>
             Merge
