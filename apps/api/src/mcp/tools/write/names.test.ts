@@ -39,3 +39,16 @@ it("answers an ambiguous name with each candidate's id and name", async () => {
     },
   });
 });
+
+it("answers an unknown stream or insight key with not_found and the closest keys", async () => {
+  const f = await writeFixture();
+  const start = await f.dump();
+  expect(
+    await f.call("decide", { recurring: { stream_key: "gym", decision: "rejected" } }),
+  ).toMatchObject({ ok: false, error: { code: "not_found", closest: ["gym|"] } });
+  expect(await f.call("decide", { insight: { key: "i9" } })).toMatchObject({
+    ok: false,
+    error: { code: "not_found", closest: ["i0"] },
+  });
+  expect(await f.dump()).toEqual(start);
+});

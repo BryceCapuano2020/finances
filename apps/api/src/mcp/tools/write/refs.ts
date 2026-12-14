@@ -2,7 +2,10 @@ import { type Named, resolveRef, type Snapshot } from "@finances/core";
 import { fail, type Outcome, ok, type ToolContext } from "../../contract.ts";
 import { refuse } from "../../plan/command-tool.ts";
 
-export type Reference = Pick<Snapshot, "accounts" | "categories" | "tags" | "rules" | "budget">;
+export type Reference = Pick<
+  Snapshot,
+  "accounts" | "categories" | "tags" | "rules" | "budget" | "recurring"
+>;
 
 export const reference = (ctx: ToolContext): Promise<Reference> =>
   ctx.ledger.snapshot(ctx.today, ctx.today);

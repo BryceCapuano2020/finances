@@ -9,6 +9,7 @@ import {
   makeGoal,
   makeInsight,
   makeRule,
+  makeStream,
   makeTransaction,
 } from "../builders.ts";
 import { dump } from "../changes/fixture.ts";
@@ -64,6 +65,7 @@ export const writeFixture = async () => {
   await ledger.replaceGoals("manual", [makeGoal({ id: "g0" })]);
   await ledger.replaceRules("manual", [makeRule({ id: "r0", actions: { setCategoryId: "c1" } })]);
   await ledger.saveInsights([makeInsight({ key: "i0" })]);
+  await ledger.replaceRecurring("detected", [makeStream({ id: "gym|" })]);
   await ledger.setBudgetLine("2030-01", "c1", 10_000);
   const tag = await ledger.createTag("Trip");
   await ledger.setTransactionTags("t1", [tag.id]);

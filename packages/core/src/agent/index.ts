@@ -13,7 +13,13 @@ export {
   readCursor,
 } from "./page.ts";
 export { previousAmountCents, yearlyCents } from "./recurring.ts";
-export { type Named, type RefResult, requireRef, resolveRef } from "./refs.ts";
+export {
+  closestNames,
+  type Named,
+  type RefResult,
+  requireRef,
+  resolveRef,
+} from "./refs.ts";
 export { scopeSnapshot } from "./scope.ts";
 export {
   type CategoryUsual,

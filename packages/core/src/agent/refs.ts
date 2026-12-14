@@ -40,7 +40,7 @@ const distance = (a: string, b: string): number => {
   return row[b.length] ?? 0;
 };
 
-const closestNames = (wanted: string, candidates: readonly Named[]): string[] =>
+export const closestNames = (wanted: string, candidates: readonly Named[]): string[] =>
   candidates
     .map((c) => ({
       name: c.name,
