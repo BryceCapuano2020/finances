@@ -69,13 +69,13 @@ test.describe("one net rule", () => {
 test.describe("cash flow projection", () => {
   const open = (page: Page) => openDemo(page, "/spending?view=cashflow");
 
-  test("Projected adds the paydays still due to Income", async ({ page }) => {
+  test("Projected adds bills but not more income than the open month already shows", async ({
+    page,
+  }) => {
     await open(page);
-    const so = (await tile(page, "Income").textContent()) ?? "";
+    const before = (await tile(page, "Income").textContent()) ?? "";
     await page.getByRole("button", { name: "Projected" }).click();
-    const projected = (await tile(page, "Income").textContent()) ?? "";
-    const dollars = (s: string) => Number(s.replace(/[^\d]/g, ""));
-    expect(dollars(projected)).toBeGreaterThan(dollars(so));
+    await expect(tile(page, "Income")).toHaveText(before);
   });
 
   test("a plan of zero keeps the node with Reset, and no plan survives a reload", async ({

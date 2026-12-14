@@ -341,6 +341,9 @@ export const SankeyChart = ({
         <Tooltip at={tip} title={nodeName(tipNode)}>
           <Row label="Amount" value={nodeAmount(tipNode)} />
           <Row label="Share of income" value={share(Math.abs(valueFor(tipNode)))} />
+          {tipNode.projectedCents > 0 ? (
+            <Row label="Expected" value={formatDollars(tipNode.projectedCents)} />
+          ) : null}
           {figure(tipNode.id)?.usualCents != null ? (
             <>
               <Row label={avgLabel} value={formatDollars(figure(tipNode.id)?.avgCents ?? 0)} />
