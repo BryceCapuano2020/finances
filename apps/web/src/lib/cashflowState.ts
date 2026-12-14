@@ -23,6 +23,7 @@ export const initialFlowState: FlowState = {
 };
 
 const PREFIX = "cashflow:";
+const VIEW_KEY = "cashflow-view";
 const SORTS: FlowSort[] = ["newest", "oldest", "biggest", "smallest"];
 
 const parse = (raw: unknown): FlowState => {
@@ -39,9 +40,20 @@ const parse = (raw: unknown): FlowState => {
   };
 };
 
-export const loadFlowState = (key: string, storage?: Pick<Storage, "getItem">) => {
+type View = Pick<FlowState, "compare" | "table">;
+
+const lastView = (storage: Pick<Storage, "getItem">): Partial<View> => {
+  const raw = JSON.parse(storage.getItem(VIEW_KEY) ?? "null") as Partial<View> | null;
+  return {
+    ...(typeof raw?.compare === "boolean" ? { compare: raw.compare } : {}),
+    ...(typeof raw?.table === "boolean" ? { table: raw.table } : {}),
+  };
+};
+
+export const loadFlowState = (key: string, storage?: Pick<Storage, "getItem">): FlowState => {
   try {
-    return parse(JSON.parse((storage ?? sessionStorage).getItem(PREFIX + key) ?? "null"));
+    const store = storage ?? sessionStorage;
+    return { ...parse(JSON.parse(store.getItem(PREFIX + key) ?? "null")), ...lastView(store) };
   } catch {
     return initialFlowState;
   }
@@ -53,7 +65,9 @@ export const saveFlowState = (
   storage?: Pick<Storage, "setItem">,
 ) => {
   try {
-    (storage ?? sessionStorage).setItem(PREFIX + key, JSON.stringify(state));
+    const store = storage ?? sessionStorage;
+    store.setItem(PREFIX + key, JSON.stringify(state));
+    store.setItem(VIEW_KEY, JSON.stringify({ compare: state.compare, table: state.table }));
   } catch {
     return;
   }

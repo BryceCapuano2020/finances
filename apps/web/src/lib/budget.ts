@@ -1,4 +1,11 @@
-import type { BudgetLine, Category, IsoMonth, Transaction, Variability } from "@finances/core";
+import {
+  type BudgetLine,
+  type Category,
+  type IsoMonth,
+  roundedByKey,
+  type Transaction,
+  type Variability,
+} from "@finances/core";
 
 export type Tone = "good" | "warn" | "bad" | "accent";
 
@@ -7,6 +14,7 @@ interface BudgetRow {
   plannedCents: number;
   rolloverCents: number;
   spentCents: number;
+  shownSpentCents: number;
   availableCents: number;
   pct: number;
   tone: Tone;
@@ -39,6 +47,20 @@ const spentByCategory = (month: IsoMonth, transactions: Transaction[]): Map<stri
   return spent;
 };
 
+const shownSpentByCategory = (
+  month: IsoMonth,
+  transactions: Transaction[],
+): Map<string, number> => {
+  const spent = new Map<string, number>();
+  for (const t of transactions) {
+    if (t.date.startsWith(month)) {
+      const id = t.categoryId ?? "";
+      spent.set(id, (spent.get(id) ?? 0) - t.amountCents);
+    }
+  }
+  return roundedByKey(spent);
+};
+
 export const movedToFlexible = (
   monthPlanned: boolean,
   hasPlan: boolean,
@@ -58,6 +80,7 @@ export const budgetSections = (
   { off, showUnused, keep }: { off: string[]; showUnused: boolean; keep?: Set<string> },
 ): BudgetSection[] => {
   const spent = spentByCategory(month, transactions);
+  const shownSpent = shownSpentByCategory(month, transactions);
   const lines = new Map(budget.filter((l) => l.month === month).map((l) => [l.categoryId, l]));
   const planned = lines.size > 0;
   const variabilityOf = (c: Category): Variability | null =>
@@ -79,6 +102,7 @@ export const budgetSections = (
           plannedCents,
           rolloverCents,
           spentCents,
+          shownSpentCents: shownSpent.get(category.id) ?? 0,
           availableCents: cap - spentCents,
           pct,
           tone: toneFor(pct, key),

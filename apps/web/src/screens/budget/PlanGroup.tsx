@@ -154,7 +154,7 @@ export const PlanGroup = ({
             <td className="num r">{formatNet(r.spentCents)}</td>
             <Figures
               row={r}
-              chipCents={vsAvgCents(rows.find((x) => x.id === r.id) ?? r)}
+              chipCents={vsAvgCents(r)}
               view={view}
               readOnly={readOnly}
               onPlanned={(cents) => onPlanned(r.id, cents)}

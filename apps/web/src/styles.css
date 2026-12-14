@@ -3156,27 +3156,17 @@ main:focus {
 }
 .spend-tip {
   position: absolute;
-  top: 0;
   z-index: 2;
-  min-width: 120px;
+  box-sizing: border-box;
+  width: 184px;
   padding: var(--s2) var(--s3);
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface);
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
   font-size: 12px;
+  white-space: nowrap;
   pointer-events: none;
-  transform: translateX(-50%);
-}
-.spend-tip.low {
-  top: auto;
-  bottom: 0;
-}
-.spend-tip.start {
-  transform: translateX(-10%);
-}
-.spend-tip.end {
-  transform: translateX(-90%);
 }
 .spend-tip-date {
   color: var(--text-2);

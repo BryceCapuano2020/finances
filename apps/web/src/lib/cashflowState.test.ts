@@ -26,4 +26,18 @@ describe("cash flow state", () => {
     const store = { getItem: () => "{nope" };
     expect(loadFlowState("x", store)).toEqual(initialFlowState);
   });
+  it("keeps Table and Compare when another period opens", () => {
+    const store = memory();
+    saveFlowState("month2030-12-01", { ...initialFlowState, table: true, compare: true }, store);
+    const next = loadFlowState("month2030-11-01", store);
+    expect(next.table).toBe(true);
+    expect(next.compare).toBe(true);
+    expect(next.selected).toBeNull();
+  });
+  it("lets the latest choice win over what an old period saved", () => {
+    const store = memory();
+    saveFlowState("a", { ...initialFlowState, table: true }, store);
+    saveFlowState("b", { ...initialFlowState, table: false }, store);
+    expect(loadFlowState("a", store).table).toBe(false);
+  });
 });

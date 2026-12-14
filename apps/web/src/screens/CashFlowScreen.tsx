@@ -1,5 +1,6 @@
 import {
   categoryActivity,
+  flowFigures,
   formatDollars,
   formatNet,
   formatPercent,
@@ -16,7 +17,7 @@ import { type FlowState, loadFlowState, saveFlowState } from "../lib/cashflowSta
 import { signed } from "../lib/format.ts";
 import { brandTransactions, coreSnapshot } from "../lib/merchant.ts";
 import { budgetMonth, periodLabel } from "../lib/periodView.ts";
-import { sliderMaxDollars, visibleFlow } from "../lib/sankeyView.ts";
+import { avgLabel as avgLabelOf, sliderMaxDollars, visibleFlow } from "../lib/sankeyView.ts";
 import { CategoryPanel } from "./cashflow/CategoryPanel.tsx";
 import { FlowTable } from "./cashflow/FlowTable.tsx";
 import { TxDrawer } from "./cashflow/TxDrawer.tsx";
@@ -54,7 +55,11 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
           plan: {},
         })
       : view;
-  const { flow, totals, incomeLanded, savingsRate } = view;
+  const { flow, incomeLanded, savingsRate } = view;
+  const figures = flowFigures(flow.nodes, isProjected);
+  const baseFigures = base === view ? figures : flowFigures(base.flow.nodes, isProjected);
+  const avgLabel = avgLabelOf(period.kind);
+  const totals = { incomeCents: figures.incomeCents, spentCents: figures.spentCents };
   const empty = flow.nodes.length === 0;
   const groupIds = flow.nodes.filter((n) => n.kind === "group").map((n) => n.id);
   const opened = new Set(state.all ? groupIds : state.opened);
@@ -63,6 +68,7 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
   const picked = base.flow.nodes.find((n) => n.id === selected);
   const onScreen = picked !== undefined && shown.nodes.some((n) => n.id === picked.id);
   const categoryId = picked?.categoryId;
+  const pickedFigure = picked ? baseFigures.byId.get(picked.id) : undefined;
 
   const onNode = (node: FlowNode) => {
     if (node.kind === "group") {
@@ -153,7 +159,7 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
               aria-pressed={compare}
               onClick={() => patch({ compare: !compare })}
             >
-              Compare to avg month
+              Compare to {avgLabel.toLowerCase()}
             </button>
             <button
               type="button"
@@ -189,12 +195,20 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
         <div className="flow-stage">
           <div className="flow-chart">
             {table ? (
-              <FlowTable nodes={shown.nodes} selectedId={picked?.id ?? null} onNode={onNode} />
+              <FlowTable
+                nodes={shown.nodes}
+                figures={figures}
+                avgLabel={avgLabel}
+                selectedId={picked?.id ?? null}
+                onNode={onNode}
+              />
             ) : (
               <SankeyChart
                 nodes={shown.nodes}
                 links={shown.links}
-                incomeCents={totals.incomeCents}
+                figures={figures}
+                projected={isProjected}
+                avgLabel={avgLabel}
                 compare={compare}
                 selectedId={onScreen ? (picked?.id ?? null) : null}
                 onNode={onNode}
@@ -207,9 +221,16 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
               name={picked.label}
               figure={picked.kind === "income" ? "Received" : "Net"}
               period={`${periodLabel(period)}${isProjected ? ", projected" : ""}`}
-              amountCents={picked.kind === "netIn" ? -picked.valueCents : picked.valueCents}
-              avgCents={picked.avgCents}
-              usualCents={picked.usualCents}
+              amountCents={
+                pickedFigure === undefined
+                  ? picked.valueCents
+                  : picked.kind === "netIn"
+                    ? -pickedFigure.valueCents
+                    : pickedFigure.valueCents
+              }
+              avgLabel={avgLabel}
+              avgCents={pickedFigure ? pickedFigure.avgCents : picked.avgCents}
+              usualCents={pickedFigure ? pickedFigure.usualCents : picked.usualCents}
               rows={rows}
               upcoming={upcoming}
               sort={sort}

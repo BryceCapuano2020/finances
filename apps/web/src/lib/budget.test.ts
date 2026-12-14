@@ -194,3 +194,18 @@ describe("plannedTotalCents", () => {
     expect(plannedTotalCents([line("a", 30000)], [line("b", 12000), line("c", 500)])).toBe(42500);
   });
 });
+
+describe("budgetSections whole-dollar spent", () => {
+  it("rounds every category the same way across all spending, so rows add up to the month", () => {
+    const cats = [cat("a", "flexible"), cat("b", "flexible"), cat("c", "fixed")];
+    const spend = [
+      tx("a", "2030-12-02", -40640),
+      tx("b", "2030-12-02", -32050),
+      tx("c", "2030-12-02", -50050),
+    ];
+    const rows = budgetSections("2030-12", cats, [], spend, ALL).flatMap((s) => s.rows);
+    const shown = rows.map((r) => r.shownSpentCents);
+    expect(shown.reduce((a, b) => a + b, 0)).toBe(Math.round(122740 / 100) * 100);
+    expect(rows.find((r) => r.category.id === "a")?.spentCents).toBe(40640);
+  });
+});

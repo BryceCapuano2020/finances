@@ -3,6 +3,7 @@ import type { Category, IsoDate, IsoMonth, Snapshot, Transaction } from "../doma
 import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
 import { budgetFor } from "./for-month.ts";
+import { roundedByKey } from "./round.ts";
 import { countedIn, expenseTransactions, spendingRowsIn, spentCents } from "./spend.ts";
 
 const BREAKDOWN_SIZE = 5;
@@ -38,14 +39,21 @@ const clampToMonth = (today: IsoDate, month: IsoMonth): IsoDate => {
 const spentIn = (counted: Transaction[], categoryId: string): number =>
   spentCents(counted.filter((t) => t.categoryId === categoryId));
 
-const breakdownOf = (counted: Transaction[], categories: Category[]): BreakdownSlice[] => {
+const breakdownOf = (
+  counted: Transaction[],
+  categories: Category[],
+  whole = false,
+): BreakdownSlice[] => {
   const byId = new Map(categories.map((c) => [c.id, c]));
   const totals = new Map<string, number>();
   for (const t of counted) {
     const id = t.categoryId ?? "";
     totals.set(id, (totals.get(id) ?? 0) + -t.amountCents);
   }
-  const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1]);
+  const dollars = whole ? roundedByKey(totals) : totals;
+  const ranked = [...totals.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([id]): [string, number] => [id, dollars.get(id) ?? 0]);
   const slice = ([id, cents]: [string, number]): BreakdownSlice => ({
     categoryId: id,
     name: byId.get(id)?.name ?? "Uncategorized",
@@ -61,7 +69,7 @@ const breakdownOf = (counted: Transaction[], categories: Category[]): BreakdownS
 };
 
 export const periodBreakdown = (snapshot: Snapshot, from: IsoDate, to: IsoDate): BreakdownSlice[] =>
-  breakdownOf(spendingRowsIn(snapshot, from, to), snapshot.categories);
+  breakdownOf(spendingRowsIn(snapshot, from, to), snapshot.categories, true);
 
 export interface FlexBudget {
   leftCents: number;

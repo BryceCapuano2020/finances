@@ -1,20 +1,32 @@
-import { formatDollars, formatNet, formatPercent, formatSigned } from "@finances/core";
+import {
+  type FlowFigure,
+  type FlowFigures,
+  formatDollars,
+  formatNet,
+  formatPercent,
+  formatSigned,
+} from "@finances/core";
 import {
   type FocusEvent,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  useEffect,
+  useRef,
   useState,
 } from "react";
 import type { FlowLink, FlowNode } from "../lib/cashflow.ts";
 import { layoutSankey, type PlacedNode } from "../lib/sankeyLayout.ts";
-import { changeCents, changeTone, ellipsize, traceSet } from "../lib/sankeyView.ts";
+import { ellipsize, linkKey, nodeTone, pathKeys } from "../lib/sankeyView.ts";
 import { DirectLabel } from "./Axes.tsx";
 import { PlotFrame } from "./PlotFrame.tsx";
 import { useWidth } from "./useWidth.ts";
 
-const MIN_WIDTH = 640;
+const NARROW = 560;
 const LABEL_ROOM = 176;
+const NARROW_LABEL_ROOM = 92;
+const MIN_WIDTH = 240;
+const LINK_HIT = 8;
 const NODE = 12;
 const BASE_HEIGHT = 420;
 const SLOT = 36;
@@ -37,7 +49,9 @@ const tintOf = (tone: "over" | "under" | null, kind: FlowNode["kind"]): string =
 export interface SankeyProps {
   nodes: FlowNode[];
   links: FlowLink[];
-  incomeCents: number;
+  figures: FlowFigures;
+  projected: boolean;
+  avgLabel: string;
   compare: boolean;
   selectedId: string | null;
   onNode(node: FlowNode): void;
@@ -56,12 +70,15 @@ interface Point {
 }
 
 const nodeName = (n: FlowNode) => (n.kind === "netIn" ? `${n.label} net in` : n.label);
-const nodeAmount = (n: FlowNode) =>
+const amountOf = (n: FlowNode, cents: number) =>
   n.kind === "netIn"
-    ? formatNet(-n.valueCents)
+    ? formatNet(-cents)
     : n.kind === "saved"
-      ? formatSigned(n.valueCents)
-      : formatDollars(n.valueCents);
+      ? formatSigned(cents)
+      : formatDollars(cents);
+const leftKinds = new Set<FlowNode["kind"]>(["income", "netIn", "fromSavings"]);
+const gapTo = (from: number, low: number, high: number) =>
+  from < low ? low - from : from > high ? from - high : 0;
 const clickable = (n: FlowNode) =>
   n.kind === "group" || n.kind === "category" || n.kind === "netIn" || n.kind === "income";
 
@@ -74,13 +91,14 @@ const Row = ({ label, value }: { label: string; value: string }) => (
 
 const TIP_GAP = 14;
 const TIP_FLIP_Y = 170;
+const TIP_WIDTH = 280;
 
 const Tooltip = ({ at, title, children }: { at: Tip; title: string; children: ReactNode }) => (
   <div
     className="sankey-tip"
     role="tooltip"
     style={{
-      left: Math.min(at.x + TIP_GAP, window.innerWidth - 280),
+      left: Math.max(8, Math.min(at.x + TIP_GAP, window.innerWidth - TIP_WIDTH)),
       top: at.y > TIP_FLIP_Y ? at.y - TIP_GAP : at.y + TIP_GAP * 2,
       transform: at.y > TIP_FLIP_Y ? "translateY(-100%)" : undefined,
     }}
@@ -93,7 +111,9 @@ const Tooltip = ({ at, title, children }: { at: Tip; title: string; children: Re
 export const SankeyChart = ({
   nodes,
   links,
-  incomeCents,
+  figures,
+  projected,
+  avgLabel,
   compare,
   selectedId,
   onNode,
@@ -101,9 +121,11 @@ export const SankeyChart = ({
   const [ref, measured] = useWidth();
   const [hover, setHover] = useState<string | null>(null);
   const [tip, setTip] = useState<Tip | null>(null);
+  const touched = useRef(false);
   const W = Math.max(MIN_WIDTH, measured);
+  const labelRoom = W < NARROW ? NARROW_LABEL_ROOM : LABEL_ROOM;
   const layout = layoutSankey(nodes, links, {
-    width: W - LABEL_ROOM,
+    width: W - labelRoom,
     height: BASE_HEIGHT,
     nodeWidth: NODE,
     gap: 14,
@@ -111,18 +133,59 @@ export const SankeyChart = ({
   });
   const H = layout.height + 12;
   const byId = new Map(layout.nodes.map((n) => [n.id, n]));
-  const lit = traceSet(links, hover ?? selectedId ?? "");
-  const tracing = (hover ?? selectedId) !== null && lit.size > 1;
-  const toneOf = (n: FlowNode) => (compare ? changeTone(n.valueCents, n.usualCents) : null);
+  const figure = (id: string): FlowFigure | undefined => figures.byId.get(id);
+  const valueFor = (n: FlowNode) => figure(n.id)?.valueCents ?? n.valueCents;
+  const nodeAmount = (n: FlowNode) => amountOf(n, valueFor(n));
+  const litKeys =
+    hover !== null && links.some((l) => linkKey(l) === hover)
+      ? new Set([hover])
+      : pathKeys(nodes, links, hover ?? selectedId ?? "");
+  const tracing = (hover ?? selectedId) !== null && litKeys.size > 0;
+  const toneOf = (n: FlowNode) => (compare ? nodeTone(n, projected) : null);
 
   const show = (id: string, e: Point, lit?: string) => {
-    const link = lit !== undefined;
     setHover(lit ?? id);
-    setTip({ id, link, x: e.clientX, y: e.clientY });
+    setTip({ id, link: lit !== undefined, x: e.clientX, y: e.clientY });
   };
   const hide = () => {
     setHover(null);
     setTip(null);
+  };
+  useEffect(() => {
+    if (!tip) return;
+    const outside = (e: Event) => {
+      if (ref.current?.contains(e.target as Node)) return;
+      setHover(null);
+      setTip(null);
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [tip, ref]);
+  const nearest = (e: PointerEvent<SVGSVGElement>): PlacedNode | undefined => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const scale = box.width > 0 ? W / box.width : 1;
+    const px = (e.clientX - box.left) * scale;
+    const py = (e.clientY - box.top) * scale;
+    const cost = (n: PlacedNode) =>
+      Math.hypot(
+        gapTo(px, n.x - 6, n.x + NODE + 14 + LABEL_HIT),
+        gapTo(py, n.y, n.y + Math.max(n.h, SLOT)),
+      ) *
+        1000 +
+      Math.abs(px - (n.x + NODE / 2));
+    return layout.nodes.reduce<PlacedNode | undefined>(
+      (best, n) => (best === undefined || cost(n) < cost(best) ? n : best),
+      undefined,
+    );
+  };
+  const follow = (e: PointerEvent<SVGSVGElement>) => {
+    touched.current = e.pointerType === "touch";
+    if ((e.target as Element).closest(".sankey-link")) return;
+    const found = nearest(e);
+    if (found) show(found.id, e);
+  };
+  const leave = (e: PointerEvent) => {
+    if (e.pointerType !== "touch") hide();
   };
   const onKey = (e: KeyboardEvent, n: FlowNode) => {
     if (e.key !== "Enter" && e.key !== " ") return;
@@ -130,18 +193,21 @@ export const SankeyChart = ({
     if (clickable(n)) pick(n);
   };
   const pick = (n: FlowNode) => {
-    hide();
+    if (!touched.current) hide();
     onNode(n);
   };
-  const share = (cents: number) => (incomeCents > 0 ? formatPercent(cents / incomeCents, 0) : "-");
+  const share = (cents: number) =>
+    figures.incomeCents > 0 ? formatPercent(cents / figures.incomeCents, 0) : "-";
   const tipNode = tip && !tip.link ? byId.get(tip.id) : undefined;
-  const tipLink = tip?.link
-    ? layout.links.find((l) => `${l.source}>${l.target}` === tip.id)
-    : undefined;
+  const tipLink = tip?.link ? layout.links.find((l) => linkKey(l) === tip.id) : undefined;
+  const linkEnd = (l: { source: string; target: string }) => {
+    const source = byId.get(l.source) as PlacedNode;
+    return leftKinds.has(source.kind) ? source : (byId.get(l.target) as PlacedNode);
+  };
   const opened = new Set(nodes.map((n) => n.parent));
-  const step = (W - LABEL_ROOM - NODE) / 3;
+  const step = (W - labelRoom - NODE) / 3;
   const fits = (n: FlowNode) =>
-    Math.floor((n.col === 3 ? LABEL_ROOM - 24 : step - NODE - 16) / CHAR_PX);
+    Math.floor((n.col === 3 ? labelRoom - 24 : step - NODE - 16) / CHAR_PX);
 
   if (layout.nodes.length === 0) return <p className="muted pad">No cash flow</p>;
   return (
@@ -153,7 +219,9 @@ export const SankeyChart = ({
         className="sankey"
         role="group"
         style={{ width: W, height: H }}
-        onPointerLeave={hide}
+        onPointerMove={follow}
+        onPointerDown={follow}
+        onPointerLeave={leave}
       >
         <defs>
           <pattern
@@ -171,7 +239,7 @@ export const SankeyChart = ({
           const target = byId.get(l.target) as PlacedNode;
           const source = byId.get(l.source) as PlacedNode;
           const tone = toneOf(target);
-          const on = lit.has(l.source) && lit.has(l.target);
+          const on = litKeys.has(linkKey(l));
           const base = tone ? 0.26 : 0.14;
           return (
             <path
@@ -182,7 +250,9 @@ export const SankeyChart = ({
               d={l.path}
               fill={tintOf(tone, source.kind === "hub" ? target.kind : source.kind)}
               fillOpacity={tracing ? (on ? 0.42 : 0.06) : base}
-              onPointerMove={(e) => show(`${l.source}>${l.target}`, e, l.target)}
+              stroke="transparent"
+              strokeWidth={LINK_HIT}
+              onPointerMove={(e) => show(linkKey(l), e, linkKey(l))}
             />
           );
         })}
@@ -192,7 +262,7 @@ export const SankeyChart = ({
           const ratio = Math.min(1, n.projectedCents / Math.max(1, n.valueCents));
           const x = n.x + NODE + 8;
           const y = n.h >= SLOT + 8 ? n.y + n.h / 2 : n.y + SLOT / 2;
-          const change = tone ? changeCents(n) : null;
+          const change = tone ? (figure(n.id)?.changeCents ?? null) : null;
           const semantics = (node: FlowNode) =>
             clickable(node)
               ? {
@@ -203,17 +273,17 @@ export const SankeyChart = ({
                   "aria-pressed": node.kind !== "group" ? node.id === selectedId : undefined,
                   onClick: () => pick(node),
                   onKeyDown: (e: KeyboardEvent) => onKey(e, node),
-                  onPointerMove: (e: PointerEvent) => show(node.id, e),
                   onFocus: (e: FocusEvent<SVGGElement>) => {
                     const r = e.currentTarget.getBoundingClientRect();
                     show(node.id, { clientX: r.right, clientY: r.top });
                   },
-                  onBlur: hide,
+                  onBlur: () => {
+                    if (!touched.current) hide();
+                  },
                 }
               : {
                   role: "img",
                   "aria-label": `${nodeName(node)} ${nodeAmount(node)}`,
-                  onPointerMove: (e: PointerEvent) => show(node.id, e),
                 };
           return (
             <g
@@ -270,12 +340,15 @@ export const SankeyChart = ({
       {tip && tipNode ? (
         <Tooltip at={tip} title={nodeName(tipNode)}>
           <Row label="Amount" value={nodeAmount(tipNode)} />
-          <Row label="Share of income" value={share(tipNode.valueCents)} />
-          {tipNode.usualCents !== null ? (
+          <Row label="Share of income" value={share(Math.abs(valueFor(tipNode)))} />
+          {figure(tipNode.id)?.usualCents != null ? (
             <>
-              <Row label="Avg month" value={formatDollars(tipNode.avgCents ?? 0)} />
-              <Row label="Avg by today" value={formatDollars(tipNode.usualCents)} />
-              <Row label="Change" value={formatSigned(changeCents(tipNode) ?? 0)} />
+              <Row label={avgLabel} value={formatDollars(figure(tipNode.id)?.avgCents ?? 0)} />
+              <Row
+                label="Avg by today"
+                value={formatDollars(figure(tipNode.id)?.usualCents ?? 0)}
+              />
+              <Row label="Change" value={formatSigned(figure(tipNode.id)?.changeCents ?? 0)} />
             </>
           ) : null}
         </Tooltip>
@@ -285,8 +358,8 @@ export const SankeyChart = ({
           at={tip}
           title={`${nodeName(byId.get(tipLink.source) as PlacedNode)} to ${nodeName(byId.get(tipLink.target) as PlacedNode)}`}
         >
-          <Row label="Amount" value={formatDollars(tipLink.valueCents)} />
-          <Row label="Share of income" value={share(tipLink.valueCents)} />
+          <Row label="Amount" value={formatDollars(Math.abs(valueFor(linkEnd(tipLink))))} />
+          <Row label="Share of income" value={share(Math.abs(valueFor(linkEnd(tipLink))))} />
         </Tooltip>
       ) : null}
     </div>
