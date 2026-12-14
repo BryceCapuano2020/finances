@@ -3,7 +3,7 @@ import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { Card } from "../../components/ui.tsx";
 import { breakdownHref } from "../../lib/countedList.ts";
 import { shortDate } from "../../lib/dates.ts";
-import type { ChecklistRow } from "../../lib/fixedChecklist.ts";
+import { billStatus, type ChecklistRow } from "../../lib/fixedChecklist.ts";
 import { formatDollars } from "../../lib/format.ts";
 import { PlanCell } from "./PlanCell.tsx";
 import { PlanTable } from "./PlanTable.tsx";
@@ -63,11 +63,10 @@ export const FixedChecklist = ({
               />
             </td>
             <td className="r">
-              {r.plannedCents === 0 ? null : r.unpaidCents === 0 ? (
-                <span className="chip pos">Paid</span>
-              ) : (
+              {billStatus(r) === "paid" ? <span className="chip pos">Paid</span> : null}
+              {billStatus(r) === "left" ? (
                 <span className="num muted small">{formatDollars(r.unpaidCents)} left</span>
-              )}
+              ) : null}
             </td>
             <td className="r">
               {editing ? (

@@ -11,6 +11,7 @@ import { withoutPostedPending } from "../flows/pending.ts";
 import { cadenceOf, type DetectedCadence, nextOccurrence } from "../recurring/cadence.ts";
 import { liveStreams } from "../recurring/live.ts";
 import { unplannedFixedIds } from "./fixed-plan.ts";
+import { monthlyBill, monthPaid } from "./monthly-bills.ts";
 import { countedIn, countedSpending, expenseTransactions, spentCents } from "./spend.ts";
 import { median } from "./stats.ts";
 
@@ -88,6 +89,25 @@ const inferredStreams = (snapshot: Snapshot, today: IsoDate): RecurringStream[] 
       const last = own.at(-1);
       const cadence: DetectedCadence | null =
         own.length >= MIN_CHARGES ? cadenceOf(own.map((t) => t.date)) : null;
+      if (cadence !== "weekly" && cadence !== "biweekly") {
+        const monthly = monthlyBill(
+          charges.filter((t) => t.categoryId === id),
+          today,
+        );
+        if (monthly)
+          return [
+            {
+              id: `inferred-${id}`,
+              merchant: monthly.merchant,
+              cadence: "monthly" as const,
+              amountCents: -monthly.amountCents,
+              accountId: monthly.accountId,
+              categoryId: id,
+              lastDate: monthly.lastDate,
+              nextDate: monthly.nextDate,
+            },
+          ];
+      }
       if (!last || !cadence) return [];
       return [
         {
@@ -139,13 +159,21 @@ export interface DueBill extends CalendarBill {
 
 const PER_MONTH = new Set<RecurringStream["cadence"]>(["monthly", "quarterly", "annual"]);
 
-const paidAlready = (stream: RecurringStream, date: IsoDate, charged: Transaction[]): boolean =>
-  PER_MONTH.has(stream.cadence) &&
-  charged.some(
+const paidAlready = (stream: RecurringStream, date: IsoDate, charged: Transaction[]): boolean => {
+  if (!PER_MONTH.has(stream.cadence)) return false;
+  if (stream.id.startsWith("inferred-") && stream.cadence === "monthly")
+    return monthPaid(
+      charged.filter(
+        (t) => t.categoryId === stream.categoryId && monthOf(t.date) === monthOf(date),
+      ),
+      -stream.amountCents,
+    );
+  return charged.some(
     (t) =>
       monthOf(t.date) === monthOf(date) &&
       t.merchant.toLowerCase() === stream.merchant.toLowerCase(),
   );
+};
 
 export const dueBills = (snapshot: Snapshot, today: IsoDate, to: IsoDate): DueBill[] => {
   const ids = billIds(snapshot);
