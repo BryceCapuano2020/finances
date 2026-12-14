@@ -5,7 +5,7 @@ import {
   INVESTMENT_RANGES,
   investmentFrom,
   percentLabel,
-  returnLabel,
+  performanceVisible,
   returnMeasurable,
   toSeries,
 } from "./investments.ts";
@@ -52,14 +52,6 @@ describe("hasHistory", () => {
   });
 });
 
-describe("returnLabel", () => {
-  it("dashes the return when there is no history to measure", () => {
-    expect(returnLabel(0, false)).toBe("-");
-    expect(returnLabel(null, true)).toBe("-");
-    expect(returnLabel(0.084, true)).toBe("+8.4%");
-  });
-});
-
 describe("returnMeasurable", () => {
   const p = (date: string, valueCents: number) => ({ date, valueCents });
   it("needs a positive start value and at least 30 days of span", () => {
@@ -90,4 +82,15 @@ describe("demo investment returns", () => {
     );
     expect(new Set(benchmarks).size).toBe(3);
   }, 20_000);
+});
+
+describe("performanceVisible", () => {
+  const p = (date: string, valueCents: number) => ({ date, valueCents });
+  const long = [p("2030-11-10", 400), p("2030-12-10", 500)];
+  it("needs holdings and enough history for a return", () => {
+    expect(performanceVisible(500, long)).toBe(true);
+    expect(performanceVisible(0, long)).toBe(false);
+    expect(performanceVisible(500, [p("2030-12-05", 400), p("2030-12-10", 500)])).toBe(false);
+    expect(performanceVisible(500, undefined)).toBe(false);
+  });
 });

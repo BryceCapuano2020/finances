@@ -86,14 +86,8 @@ test.describe("investments", () => {
   });
 });
 
-test("a single balance date hides the chart and the return tiles", async ({ page }) => {
+test("a single balance date hides the whole Performance section", async ({ page }) => {
   await page.goto("/?demo&investments=single-point#/wealth");
-  const s = page.locator('section[aria-label="Investment performance"]');
-  await expect(s).toContainText("Portfolio value", { ignoreCase: true });
-  await expect(s).toContainText("Net contributions", { ignoreCase: true });
-  await expect(s).not.toContainText("Return", { ignoreCase: true });
-  await expect(s).not.toContainText("SPY", { ignoreCase: true });
-  await expect(s.locator("svg")).toHaveCount(0);
-  await expect(s.locator(".legend")).toHaveCount(0);
-  await expect(s.locator("p")).toHaveCount(0);
+  await expect(page.locator(".networth")).toBeVisible();
+  await expect(section(page)).toHaveCount(0);
 });

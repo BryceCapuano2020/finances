@@ -81,9 +81,9 @@ const richSnapshot = (): Snapshot => {
     ],
     budget: [
       line({ month: "2026-12", categoryId: "rent", plannedCents: 150000 }),
-      line({ month: "2026-10", categoryId: "dining", rolloverCents: -5000 }),
-      line({ month: "2026-11", categoryId: "dining", rolloverCents: -9000 }),
-      line({ month: "2026-12", categoryId: "dining", rolloverCents: -19000 }),
+      line({ month: "2026-10", categoryId: "dining", plannedCents: 100000 }),
+      line({ month: "2026-11", categoryId: "dining", plannedCents: 100000 }),
+      line({ month: "2026-12", categoryId: "dining", plannedCents: 100000 }),
     ],
     recurring: [
       stream({ id: "gym", merchant: "Gym", lastDate: "2026-08-01", nextDate: "2027-01-01" }),

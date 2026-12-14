@@ -71,7 +71,6 @@ test("a failed sync reads failed on one line without an age", async ({ page }) =
   );
   await openLive(page, "/spending", {
     "GET /api/sync-status": respond(200, failing),
-    "GET /api/plaid/items": respond(200, { items: [] }),
   });
   const pill = pillOf(page);
   await expect(pill).toHaveText("failed");

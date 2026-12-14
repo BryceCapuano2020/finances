@@ -10,7 +10,7 @@ const sync = (source: string, finishedAt: string, counts: Record<string, number>
   counts,
 });
 
-test("the pill ages from the newest successful sync, even one that wrote no rows and ticks while open", async ({
+test("the pill ages from the plaid sync, ignores a fresher Monarch import and ticks while open", async ({
   page,
 }) => {
   await openLive(page, "/spending", {
@@ -22,7 +22,20 @@ test("the pill ages from the newest successful sync, even one that wrote no rows
   const pill = page.getByRole("navigation", { name: "Main" }).getByRole("link", {
     name: /Last sync/,
   });
-  await expect(pill).toHaveText("30m");
+  await expect(pill).toHaveText("4h");
   await page.clock.fastForward(60 * 60_000);
-  await expect(pill).toHaveText("1h");
+  await expect(pill).toHaveText("5h");
+});
+
+test("the pill shows no age when no bank is linked", async ({ page }) => {
+  await openLive(page, "/spending", {
+    "GET /api/plaid/items": respond(200, { items: [] }),
+    "GET /api/sync-status": respond(200, {
+      plaid: sync("plaid", `${DEMO_TODAY}T11:30:00Z`, { transactions: 5 }),
+      monarch: sync("monarch", `${DEMO_TODAY}T11:50:00Z`, { transactions: 5 }),
+    }),
+  });
+  const pill = page.getByRole("link", { name: "No linked sources" });
+  await expect(pill).toHaveText("none");
+  await expect(pill).not.toHaveClass(/stale/);
 });

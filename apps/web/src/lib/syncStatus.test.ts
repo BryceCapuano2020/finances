@@ -11,45 +11,29 @@ const r = (source: SyncResult["source"], finishedAt: string): SyncResult => ({
 });
 
 describe("latestSyncAt", () => {
-  it("picks the newest finish across sources", () => {
-    expect(
-      latestSyncAt({
-        monarch: r("monarch", "2030-12-10T07:00:00Z"),
-        plaid: r("plaid", "2030-12-10T08:00:00Z"),
-      }),
-    ).toBe("2030-12-10T08:00:00Z");
-  });
-  it("skips sources that never synced", () => {
-    expect(latestSyncAt({ monarch: null, plaid: r("plaid", "2030-12-10T08:00:00Z") })).toBe(
-      "2030-12-10T08:00:00Z",
-    );
-  });
-  it("counts a successful sync that wrote no rows", () => {
-    expect(
-      latestSyncAt({
-        monarch: { ...r("monarch", "2030-12-10T09:00:00Z"), counts: { transactions: 0 } },
-        plaid: r("plaid", "2030-12-10T08:00:00Z"),
-      }),
-    ).toBe("2030-12-10T09:00:00Z");
-  });
-  it("ignores failed syncs", () => {
-    expect(
-      latestSyncAt({
-        monarch: { ...r("monarch", "2030-12-10T09:00:00Z"), ok: false },
-        plaid: r("plaid", "2030-12-10T08:00:00Z"),
-      }),
-    ).toBe("2030-12-10T08:00:00Z");
-  });
-  it("is null when nothing synced", () => {
-    expect(latestSyncAt({ monarch: null, plaid: null })).toBeNull();
-  });
-});
-
-describe("latestSyncAt with a plaid key", () => {
-  it("ignores sources the API does not list", () => {
+  it("reads the plaid sync", () => {
     expect(latestSyncAt({ plaid: r("plaid", "2030-12-10T09:00:00Z") })).toBe(
       "2030-12-10T09:00:00Z",
     );
+  });
+  it("does not count a Monarch import", () => {
+    expect(
+      latestSyncAt({
+        monarch: r("monarch", "2030-12-10T09:00:00Z"),
+        plaid: r("plaid", "2030-12-10T08:00:00Z"),
+      }),
+    ).toBe("2030-12-10T08:00:00Z");
+    expect(latestSyncAt({ monarch: r("monarch", "2030-12-10T09:00:00Z") })).toBeNull();
+  });
+  it("ignores a failed plaid sync", () => {
+    expect(
+      latestSyncAt({
+        plaid: { ...r("plaid", "2030-12-10T08:00:00Z"), ok: false },
+      }),
+    ).toBeNull();
+  });
+  it("is null when nothing synced", () => {
+    expect(latestSyncAt({ monarch: null, plaid: null })).toBeNull();
   });
 });
 

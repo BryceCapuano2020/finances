@@ -1,3 +1,4 @@
+import { budgetFor } from "../budget/for-month.ts";
 import { addMonths, monthOf } from "../dates.ts";
 import type { BudgetLine, Detector, Insight } from "../domain.ts";
 import { formatDollars } from "../money.ts";
@@ -28,7 +29,8 @@ const byCategory = (lines: BudgetLine[]): Map<string, BudgetLine[]> => {
 
 export const compoundingRollover: Detector = (snapshot) => {
   const current = monthOf(snapshot.asOf);
-  const upToNow = snapshot.budget.filter((l) => l.month <= current);
+  const months = [...new Set(snapshot.budget.map((l) => l.month))].filter((m) => m <= current);
+  const upToNow = months.flatMap((m) => budgetFor(snapshot, m));
   const insights: Insight[] = [];
   for (const [categoryId, lines] of byCategory(upToNow)) {
     const latest = lines[lines.length - 1];
