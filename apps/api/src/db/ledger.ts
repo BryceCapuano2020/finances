@@ -11,6 +11,7 @@ import { type LedgerChanges, ledgerChanges } from "./changes/index.ts";
 import { type LedgerCategoryMerge, ledgerCategoryMerge } from "./ledger-category-merge.ts";
 import { type LedgerEdits, ledgerEdits } from "./ledger-edit.ts";
 import { type LedgerDailyEdits, ledgerDailyEdits } from "./ledger-edit-daily.ts";
+import { type LedgerImport, ledgerImport } from "./ledger-import.ts";
 import { type LedgerPreferences, ledgerPreferences } from "./ledger-preferences.ts";
 import { type LedgerReads, ledgerReads } from "./ledger-read.ts";
 import { type LedgerRulesApply, ledgerRulesApply } from "./ledger-rules-apply.ts";
@@ -31,6 +32,7 @@ export interface OverridableLedger
     LedgerRulesApply,
     LedgerChanges,
     LedgerPreferences,
+    LedgerImport,
     CommandRunner {
   accounts(): Promise<Account[]>;
   setOverride(transactionId: string, override: TransactionPatch): Promise<boolean>;
@@ -63,6 +65,7 @@ export const d1Ledger = (
     ...ledgerRulesApply(reads, commands),
     ...ledgerChanges(db, log),
     ...ledgerPreferences(db, log),
+    ...ledgerImport(db),
     ...commands,
     setOverride: async (id, override) =>
       (await commands.run(updateTransaction, { id, set: defined(override) })).ok,

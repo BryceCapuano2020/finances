@@ -1,17 +1,50 @@
-import type { ChangeActor, Command, CommandError, Plan } from "@finances/core";
+import {
+  type ChangeActor,
+  type ChangeRow,
+  type Command,
+  type CommandError,
+  type Op,
+  refused,
+} from "@finances/core";
 import type { ChangeLog } from "../changes/capture.ts";
+import {
+  checkExpected,
+  type Expected,
+  guardStatements,
+  isGuardFailure,
+  previewOps,
+} from "./preview.ts";
 import { opCaptures, opStatements, readRows } from "./sql.ts";
 
-export type CommandOutcome = { ok: true; plan: Plan } | ({ ok: false } & CommandError);
+export interface Grant {
+  scopes: readonly string[];
+  accountIds: readonly string[] | "all";
+}
+
+interface Applied {
+  ops: Op[];
+  preview: ChangeRow[];
+  count: number;
+  changeId: string | null;
+}
+
+export type CommandOutcome = { ok: true; plan: Applied } | ({ ok: false } & CommandError);
 
 export interface RunOptions {
   dryRun?: boolean;
   actor?: ChangeActor;
+  grant?: Grant;
+  expected?: Expected;
 }
 
 export interface CommandRunner {
   run<Input>(command: Command<Input>, raw: unknown, options?: RunOptions): Promise<CommandOutcome>;
 }
+
+const outside = (grant: Grant | undefined, ids: string[]) =>
+  !grant || grant.accountIds === "all"
+    ? []
+    : [...new Set(ids)].filter((id) => !grant.accountIds.includes(id));
 
 export const commandRunner = (
   db: D1Database,
@@ -19,17 +52,37 @@ export const commandRunner = (
   now: () => string,
 ): CommandRunner => ({
   async run(command, raw, options = {}) {
+    const { grant, dryRun = false } = options;
+    if (grant && !grant.scopes.includes("ledger:write"))
+      return refused("insufficient_scope", "this connection can only read");
     const parsed = command.parse(raw);
-    if (!parsed.ok) return { ok: false, code: "invalid_input", message: parsed.error };
+    if (!parsed.ok) return refused("invalid_input", parsed.error);
     const rows = await readRows(db, command.reads(parsed.value));
     const planned = command.plan(rows, parsed.value, now());
-    if (!planned.ok || options.dryRun || !planned.plan.ops.length) return planned;
+    if (!planned.ok) return planned;
+    const blocked = outside(grant, command.accounts?.(rows, parsed.value) ?? []);
+    if (blocked.length)
+      return refused("account_not_allowed", "this connection cannot change that account", {
+        account_ids: blocked,
+      });
     const { ops } = planned.plan;
-    await log.write(
-      opCaptures(ops),
-      ops.flatMap((op) => opStatements(db, op)),
-      options.actor ? { actor: options.actor } : {},
-    );
-    return planned;
+    const touched = await previewOps(db, ops);
+    const checked = checkExpected(touched, options.expected ?? {});
+    if (!checked.ok) return refused(checked.stale ? "stale" : "invalid_input", checked.message);
+    const preview = touched.flatMap((t) => t.rows);
+    const result = { ops, preview, count: touched.length };
+    if (dryRun || !touched.length) return { ok: true, plan: { ...result, changeId: null } };
+    const changeId = log.callBatch ?? crypto.randomUUID();
+    try {
+      await log.write(
+        opCaptures(ops),
+        [...guardStatements(db, checked.guards), ...opStatements(db, ops)],
+        { id: changeId, ...(options.actor ? { actor: options.actor } : {}) },
+      );
+    } catch (e) {
+      if (isGuardFailure(e)) return refused("stale", "a row changed while this write ran");
+      throw e;
+    }
+    return { ok: true, plan: { ...result, changeId } };
   },
 });

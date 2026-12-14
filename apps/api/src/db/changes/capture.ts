@@ -20,7 +20,7 @@ export const byKey = (table: string, ...key: unknown[]) =>
 export const byIds = (table: string, ids: string[]) =>
   capture(table, "SELECT value AS k0 FROM json_each(?)", JSON.stringify(ids));
 
-export const keyedRows = (table: string) =>
+const keyedRows = (table: string) =>
   `SELECT ${tracked(table)
     .keys.map((_, i) => `json_extract(value, '$[${i}]') AS k${i}`)
     .join(", ")} FROM json_each(?)`;
@@ -68,6 +68,7 @@ export interface ChangeLog {
     options?: WriteOptions,
   ): Promise<D1Result[]>;
   syncBatch(source: string, counts: SyncCounts): D1PreparedStatement;
+  callBatch: string | null;
 }
 
 const SESSION_GAP_MS = 30 * 60 * 1000;
@@ -132,5 +133,6 @@ export const changeLog = (
     },
 
     syncBatch: (source, counts) => open(crypto.randomUUID(), { kind: "sync", source }, { counts }),
+    callBatch,
   };
 };

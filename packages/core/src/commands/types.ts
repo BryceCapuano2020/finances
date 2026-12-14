@@ -1,4 +1,4 @@
-import type { ChangeRecord, ChangeRow } from "../changes/types.ts";
+import type { ChangeRecord, ChangeRow, JsonValue } from "../changes/types.ts";
 import type { ObjectName } from "../objects/define.ts";
 import type { Validated } from "../objects/validate.ts";
 
@@ -9,22 +9,46 @@ export interface RowRef {
 
 export type Op =
   | { kind: "upsert"; table: string; key: ChangeRecord; values: ChangeRecord }
+  | { kind: "update"; table: string; key: ChangeRecord; values: ChangeRecord }
   | { kind: "delete"; table: string; key: ChangeRecord };
 
 export interface Plan {
   ops: Op[];
-  preview: ChangeRow[];
+  preview?: ChangeRow[];
 }
 
-export type CommandError = { code: "not_found" | "invalid_input"; message: string };
+export type CommandErrorCode =
+  | "not_found"
+  | "invalid_input"
+  | "insufficient_scope"
+  | "account_not_allowed"
+  | "too_many_rows"
+  | "stale"
+  | "import_has_feed"
+  | "import_unbalanced"
+  | "already_undone"
+  | "sync_not_undoable";
+
+export type CommandError = {
+  code: CommandErrorCode;
+  message: string;
+  details?: { [key: string]: JsonValue };
+};
 
 export type Planned = { ok: true; plan: Plan } | ({ ok: false } & CommandError);
 
 export interface Command<Input> {
   name: string;
-  object: ObjectName;
+  object: ObjectName | "tag" | "budget" | "decision" | "saved_filter" | "statement";
   destructive: boolean;
   parse(raw: unknown): Validated<Input>;
   reads(input: Input): RowRef[];
+  accounts?(rows: (ChangeRecord | null)[], input: Input): string[];
   plan(rows: (ChangeRecord | null)[], input: Input, now: string): Planned;
 }
+
+export const refused = (
+  code: CommandErrorCode,
+  message: string,
+  details?: CommandError["details"],
+) => ({ ok: false, code, message, ...(details ? { details } : {}) }) as const;

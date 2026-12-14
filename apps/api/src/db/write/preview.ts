@@ -1,0 +1,155 @@
+import {
+  type ChangeRecord,
+  type ChangeRow,
+  fieldRows,
+  type JsonValue,
+  type Op,
+  WHOLE_RECORD,
+} from "@finances/core";
+import { snapshotSql } from "../changes/snapshot.ts";
+import { type Tracked, tracked } from "../changes/tracked.ts";
+import { at, opKey } from "./sql.ts";
+
+export interface Touched {
+  def: Tracked;
+  key: JsonValue[];
+  entityId: string;
+  before: ChangeRecord | null;
+  after: ChangeRecord | null;
+  rows: ChangeRow[];
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+const pick = (def: Tracked, record: ChangeRecord): ChangeRecord =>
+  Object.fromEntries(def.columns.map((c) => [c, record[c] ?? null]));
+
+const applied = (def: Tracked, state: ChangeRecord | null, op: Op): ChangeRecord | null => {
+  if (def.tagSet) {
+    const ids = op.kind === "delete" ? [] : (op.values.tag_ids as string[]);
+    return { tag_ids: [...new Set(ids)].sort() };
+  }
+  if (op.kind === "delete") return null;
+  if (op.kind === "update") return state && pick(def, { ...state, ...op.values });
+  return pick(def, { ...(state ?? {}), ...op.values, ...op.key });
+};
+
+const snapshots = async (db: D1Database, def: Tracked, keys: JsonValue[][]) => {
+  const found = await db
+    .prepare(
+      `SELECT ${snapshotSql(
+        def,
+        def.keys.map((_, i) => at(i)),
+      )} AS snap FROM json_each(?) ORDER BY key`,
+    )
+    .bind(JSON.stringify(keys))
+    .all<{ snap: string | null }>();
+  return found.results.map((r) => (r.snap === null ? null : (JSON.parse(r.snap) as ChangeRecord)));
+};
+
+export const previewOps = async (db: D1Database, ops: Op[]): Promise<Touched[]> => {
+  const touched = new Map<string, Touched>();
+  for (const op of ops) {
+    const def = tracked(op.table);
+    const key = opKey(op);
+    const id = `${def.table}${JSON.stringify(key)}`;
+    if (!touched.has(id))
+      touched.set(id, {
+        def,
+        key,
+        entityId: `${def.prefix ?? ""}${key.join("|")}`,
+        before: null,
+        after: null,
+        rows: [],
+      });
+  }
+  const all = [...touched.values()];
+  for (const table of new Set(all.map((t) => t.def.table))) {
+    const group = all.filter((t) => t.def.table === table);
+    const found = await snapshots(
+      db,
+      tracked(table),
+      group.map((t) => t.key),
+    );
+    group.forEach((t, i) => {
+      t.before = found[i] ?? null;
+      t.after = t.before;
+    });
+  }
+  for (const op of ops) {
+    const t = touched.get(`${tracked(op.table).table}${JSON.stringify(opKey(op))}`) as Touched;
+    t.after = applied(t.def, t.after, op);
+  }
+  const order = [...new Set(ops.map((op) => tracked(op.table).table))];
+  return order
+    .flatMap((table) => all.filter((t) => t.def.table === table))
+    .filter((t) => !same(t.before, t.after))
+    .map((t) => ({
+      ...t,
+      rows: fieldRows(t.def.entity, t.entityId, t.before, t.after, t.def.partial),
+    }));
+};
+
+export type Expected = Record<string, Record<string, JsonValue>>;
+
+export interface Guard {
+  def: Tracked;
+  key: JsonValue[];
+  field: string;
+  value: JsonValue;
+}
+
+export type Checked =
+  | { ok: true; guards: Guard[] }
+  | { ok: false; stale: boolean; message: string };
+
+const currentValue = (t: Touched, field: string) =>
+  field === WHOLE_RECORD ? t.before : (t.before?.[field] ?? null);
+
+export const checkExpected = (touched: Touched[], expected: Expected): Checked => {
+  const guards: Guard[] = [];
+  for (const [entityId, fields] of Object.entries(expected)) {
+    for (const [field, value] of Object.entries(fields ?? {})) {
+      const t = touched.find(
+        (x) => x.entityId === entityId && (field === WHOLE_RECORD || x.def.columns.includes(field)),
+      );
+      if (!t)
+        return {
+          ok: false,
+          stale: false,
+          message: `${entityId} ${field} is not part of this write`,
+        };
+      if (!same(currentValue(t, field), value))
+        return {
+          ok: false,
+          stale: true,
+          message: `${entityId} ${field} changed since the preview`,
+        };
+      const record = field === WHOLE_RECORD && value !== null ? (value as ChangeRecord) : null;
+      if (record)
+        for (const column of t.def.columns)
+          guards.push({ def: t.def, key: t.key, field: column, value: record[column] ?? null });
+      else guards.push({ def: t.def, key: t.key, field, value });
+    }
+  }
+  return { ok: true, guards };
+};
+
+export const guardStatements = (db: D1Database, guards: Guard[]) =>
+  guards.map(({ def, key, field, value }) => {
+    const snap = snapshotSql(
+      def,
+      def.keys.map((_, i) => at(i, "?1")),
+    );
+    const guard = (holds: string) =>
+      db.prepare(`INSERT INTO write_guards (ok) SELECT 0 WHERE NOT (${holds})`);
+    return field === WHOLE_RECORD
+      ? guard(`${snap} IS NULL`).bind(JSON.stringify(key))
+      : guard(`json_extract(${snap}, '$.${field}') IS json_extract(?2, '$')`).bind(
+          JSON.stringify(key),
+          JSON.stringify(value),
+        );
+  });
+
+export const isGuardFailure = (e: unknown) =>
+  e instanceof Error && /write_guard_failed/.test(e.message);

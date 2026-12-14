@@ -1,9 +1,46 @@
 export {
+  freshRows,
+  importStatement,
+  importStatementArgs,
+  type LedgerRow as StatementLedgerRow,
+  MAX_STATEMENT_ROWS,
+} from "./import-statement.ts";
+export { linkTransactions, linkTransactionsArgs } from "./link-transactions.ts";
+export {
   isTransactionState,
   recategorizeTransactions,
   type TransactionState,
 } from "./recategorize-transactions.ts";
-export type { Command, CommandError, Op, Plan, Planned, RowRef } from "./types.ts";
+export {
+  saveCategory,
+  saveCategoryArgs,
+  saveGoal,
+  saveGoalArgs,
+  saveTag,
+  saveTagArgs,
+  updateAccount,
+  updateAccountArgs,
+} from "./save-items.ts";
+export { saveRule, saveRuleArgs } from "./save-rule.ts";
+export { type PlanLine, setPlan, setPlanArgs } from "./set-plan.ts";
+export {
+  decide,
+  decideArgs,
+  deleteItem,
+  deleteItemArgs,
+  setPreferences,
+  setPreferencesArgs,
+} from "./settle-items.ts";
+export {
+  type Command,
+  type CommandError,
+  type CommandErrorCode,
+  type Op,
+  type Plan,
+  type Planned,
+  type RowRef,
+  refused,
+} from "./types.ts";
 export {
   type TransactionEdit,
   type TransactionPatch,

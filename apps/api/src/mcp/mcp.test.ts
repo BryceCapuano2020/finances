@@ -1,6 +1,7 @@
 import { beforeEach, expect, it } from "vitest";
 import { ORIGIN, testWorker } from "../../test/mcp-worker.ts";
 import { READ_TOOLS } from "./tools/read/index.ts";
+import { WRITE_TOOLS } from "./tools/write/index.ts";
 
 const READ_NAMES = READ_TOOLS.map((t) => t.name);
 
@@ -58,7 +59,13 @@ it("lists and runs write tools for a write grant, with derived schemas", async (
   const { access_token } = await w.tokenFor("ledger:read ledger:write");
   const client = await w.connect(access_token, { pin: "2026-07-28" });
   const { tools } = await client.listTools();
-  expect(tools.map((t) => t.name)).toEqual([...READ_NAMES, "ping", "test_write", "test_undo"]);
+  expect(tools.map((t) => t.name)).toEqual([
+    ...READ_NAMES,
+    ...WRITE_TOOLS.map((t) => t.name),
+    "ping",
+    "test_write",
+    "test_undo",
+  ]);
   expect(tools.find((t) => t.name === "test_write")?.inputSchema).toMatchObject({
     required: ["rows", "note"],
     properties: { note: { type: "string", maxLength: 2000 }, dry_run: { type: "boolean" } },

@@ -1,0 +1,159 @@
+import { type Args, validateArgs } from "../objects/args.ts";
+import { owedStatement, tieOut } from "../statements/tie-out.ts";
+import type { Statement } from "../statements/types.ts";
+import { type Command, type Op, refused } from "./types.ts";
+
+export const MAX_STATEMENT_ROWS = 1_000;
+const FED_BY_HAND = ["manual", "monarch"];
+
+export interface StatementRow {
+  date: string;
+  amount_cents: number;
+  description: string;
+}
+
+export interface LedgerRow extends StatementRow {
+  id: string;
+}
+
+export interface StatementImport {
+  account: string;
+  start: string;
+  end: string;
+  opening_cents: number;
+  closing_cents: number;
+  owed?: boolean;
+  rows: StatementRow[];
+  import_id: string;
+  existing: LedgerRow[];
+}
+
+const row: Args = {
+  date: { kind: "date" },
+  amount_cents: { kind: "cents" },
+  description: { kind: "text", maxLength: 500 },
+};
+
+export const importStatementArgs: Args = {
+  account: { kind: "ref", relation: "account" },
+  start: { kind: "date" },
+  end: { kind: "date" },
+  opening_cents: { kind: "cents" },
+  closing_cents: { kind: "cents" },
+  owed: { kind: "boolean", optional: true },
+  rows: { kind: "list", of: { kind: "object", fields: row }, maxItems: MAX_STATEMENT_ROWS },
+};
+
+const fields: Args = {
+  ...importStatementArgs,
+  import_id: { kind: "id" },
+  existing: { kind: "list", of: { kind: "object", fields: { id: { kind: "id" }, ...row } } },
+};
+
+const words = (text: string) => new Set(text.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []);
+
+const looselySame = (a: string, b: string) => {
+  const [x, y] = [words(a), words(b)];
+  return !x.size || !y.size || [...x].some((w) => y.has(w));
+};
+
+export const freshRows = (rows: StatementRow[], existing: LedgerRow[]) => {
+  const unused = [...existing];
+  return rows.filter((r) => {
+    const i = unused.findIndex(
+      (e) =>
+        e.date === r.date &&
+        e.amount_cents === r.amount_cents &&
+        looselySame(e.description, r.description),
+    );
+    if (i >= 0) unused.splice(i, 1);
+    return i < 0;
+  });
+};
+
+const statementOf = (input: StatementImport): Statement => {
+  const statement = {
+    accountId: input.account,
+    start: input.start,
+    end: input.end,
+    openingCents: input.opening_cents,
+    closingCents: input.closing_cents,
+    transactions: input.rows.map((r) => ({
+      date: r.date,
+      amountCents: r.amount_cents,
+      description: r.description,
+    })),
+  };
+  return input.owed ? owedStatement(statement) : statement;
+};
+
+export const importStatement: Command<StatementImport> = {
+  name: "import_statement",
+  object: "statement",
+  destructive: false,
+  parse: (raw) => validateArgs<StatementImport>(fields, raw),
+  reads: ({ account, import_id, end }) => [
+    { table: "accounts", key: { id: account } },
+    { table: "statement_imports", key: { id: import_id } },
+    { table: "account_balances", key: { account_id: account, date: end } },
+  ],
+  accounts: (_, { account }) => [account],
+
+  plan([account, prior], input, now) {
+    if (!account) return refused("not_found", "account not found");
+    if (!FED_BY_HAND.includes(String(account.source)))
+      return refused("import_has_feed", "this account syncs from a bank feed");
+    if (prior) return refused("invalid_input", "this import already ran");
+    if (input.start > input.end) return refused("invalid_input", "start is after end");
+    const outside = input.rows.filter((r) => r.date < input.start || r.date > input.end);
+    if (outside.length)
+      return refused("invalid_input", `${outside.length} rows fall outside start and end`);
+    const statement = statementOf(input);
+    const tie = tieOut(statement);
+    if (!tie.ties)
+      return refused("import_unbalanced", "opening plus rows does not equal closing", {
+        difference_cents: tie.differenceCents,
+        hints: tie.hints.map((h) => ({ kind: h.kind, description: h.description })),
+      });
+    const fresh = freshRows(input.rows, input.existing);
+    const ids = fresh.map((_, i) => `${input.import_id}:${i}`);
+    const inserts = fresh.map(
+      (r, i): Op => ({
+        kind: "upsert",
+        table: "transactions",
+        key: { id: ids[i] as string },
+        values: {
+          account_id: input.account,
+          date: r.date,
+          amount_cents: r.amount_cents,
+          merchant: r.description,
+          raw_description: r.description,
+          category_id: null,
+          notes: "",
+          pending: 0,
+          reviewed: 0,
+        },
+      }),
+    );
+    const balance: Op = {
+      kind: "upsert",
+      table: "account_balances",
+      key: { account_id: input.account, date: input.end },
+      values: { balance_cents: statement.closingCents },
+    };
+    const record: Op = {
+      kind: "upsert",
+      table: "statement_imports",
+      key: { id: input.import_id },
+      values: {
+        account_id: input.account,
+        start_date: input.start,
+        end_date: input.end,
+        opening_cents: statement.openingCents,
+        closing_cents: statement.closingCents,
+        created_at: now,
+      },
+    };
+    return { ok: true, plan: { ops: [...inserts, balance, record] } };
+  },
+};

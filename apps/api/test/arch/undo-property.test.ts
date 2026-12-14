@@ -1,4 +1,19 @@
-import { type ChangeActor, updateTransaction } from "@finances/core";
+import {
+  type ChangeActor,
+  decide,
+  deleteItem,
+  importStatement,
+  linkTransactions,
+  saveCategory,
+  saveGoal,
+  saveRule,
+  saveTag,
+  setPlan,
+  setPreferences,
+  updateAccount,
+  updateTransaction,
+  updateTransactions,
+} from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { d1Ledger, type OverridableLedger } from "../../src/db/ledger.ts";
 import {
@@ -161,9 +176,14 @@ const WRITES: Record<string, Write> = {
     const [a, b] = (await tx(db)).sort(() => rng() - 0.5);
     return a && b ? l.deletePaybackLink((await l.createPaybackLink(a, b)).id) : null;
   },
-  updateTag: async (l, db, rng) =>
-    l.updateTag(pick(rng, await ids(db, "SELECT id FROM tags")), `Renamed ${int(rng, 1, 99)}`),
-  deleteTag: async (l, db, rng) => l.deleteTag(pick(rng, await ids(db, "SELECT id FROM tags"))),
+  updateTag: async (l, db, rng) => {
+    const tags = await ids(db, "SELECT id FROM tags");
+    return tags.length ? l.updateTag(pick(rng, tags), `Renamed ${int(rng, 1, 99)}`) : null;
+  },
+  deleteTag: async (l, db, rng) => {
+    const tags = await ids(db, "SELECT id FROM tags");
+    return tags.length ? l.deleteTag(pick(rng, tags)) : null;
+  },
   updateSavedFilter: async (l) => {
     const view = await l.createSavedFilter({ name: "View", query: { text: "bus" } });
     return l.updateSavedFilter(view.id, { name: "Buses" });
@@ -182,6 +202,90 @@ const WRITES: Record<string, Write> = {
       savingsTargetCents: int(rng, 0, 90_000),
       offCategoryIds: [],
       sinkingFunds: [],
+    }),
+  tagTransactions: async (l, db, rng) =>
+    l.run(updateTransactions, {
+      ids: (await tx(db)).filter(() => rng() < 0.5).concat("t0"),
+      set: { categoryId: pick(rng, await cats(db)) },
+      addTags: await ids(db, "SELECT id FROM tags"),
+    }),
+  linkPayback: async (l, db, rng) => {
+    const [a, b] = (await tx(db)).sort(() => rng() - 0.5);
+    return l.run(linkTransactions, {
+      kind: "payback",
+      action: "link",
+      charge_id: a,
+      payback_id: b,
+    });
+  },
+  saveRule: async (l, db, rng) =>
+    l.run(saveRule, {
+      id: `manual:r${int(rng, 1, 99)}`,
+      create: true,
+      criteria: { statementContains: "SHOP" },
+      actions: { setCategoryId: pick(rng, await cats(db)) },
+      position: 0,
+      order: await ids(db, "SELECT id FROM rules ORDER BY position, id"),
+      changes: [
+        { id: pick(rng, await tx(db)), categoryId: pick(rng, await cats(db)), merchant: "Shop" },
+      ],
+    }),
+  setPlan: async (l, db, rng) =>
+    l.run(setPlan, {
+      month: pick(rng, MONTHS),
+      lines: [{ category: pick(rng, await cats(db)), planned_cents: rng() < 0.3 ? null : 5_000 }],
+      savings_target_cents: int(rng, 0, 90_000),
+    }),
+  saveCategory: async (l, db, rng) =>
+    l.run(saveCategory, {
+      id: pick(rng, await cats(db)),
+      create: false,
+      name: `Renamed ${int(rng, 1, 99)}`,
+      kind: pick(rng, ["income", "expense"]),
+    }),
+  saveTag: (l, _, rng) =>
+    l.run(saveTag, {
+      id: `manual:tag${int(rng, 1, 99)}`,
+      create: true,
+      name: `Tag ${int(rng, 1, 99)}`,
+    }),
+  saveGoal: (l, _, rng) =>
+    l.run(saveGoal, {
+      id: "g0",
+      create: false,
+      target_cents: int(rng, 1, 500_000),
+      account_ids: ["a2"],
+    }),
+  updateAccountCommand: (l, _, rng) =>
+    l.run(updateAccount, {
+      account: pick(rng, ["a1", "a2"]),
+      name: `Name ${int(rng, 1, 9)}`,
+      hidden: true,
+    }),
+  decide: (l, _, rng) =>
+    l.run(decide, {
+      recurring: { stream_key: "gym|", decision: pick(rng, ["confirmed", "rejected"]) },
+      insight: { key: "i0" },
+    }),
+  deleteItemTag: async (l, db) => {
+    const [tag] = await ids(db, "SELECT id FROM tags");
+    const tagged = await ids(db, "SELECT transaction_id AS id FROM transaction_tags");
+    return l.run(deleteItem, { kind: "tag", id: tag, tagged });
+  },
+  setPreferences: (l, _, rng) => l.run(setPreferences, { values: { showCents: rng() < 0.5 } }),
+  importStatement: (l, _, rng) =>
+    l.run(importStatement, {
+      account: "a1",
+      start: "2030-01-01",
+      end: "2030-01-31",
+      opening_cents: 0,
+      closing_cents: -2_500,
+      rows: [
+        { date: "2030-01-03", amount_cents: -1_000, description: "Cafe" },
+        { date: "2030-01-04", amount_cents: -1_500, description: "Book Shop" },
+      ],
+      import_id: `import:${int(rng, 1, 99)}`,
+      existing: [],
     }),
   savePreferences: (l, _, rng) =>
     l.savePreferences({ showCents: rng() < 0.5, spendingChart: pick(rng, ["flexible", "band"]) }),
@@ -221,10 +325,12 @@ describe("undo is proven on synthetic ledgers", () => {
       const rng = seeded(seed);
       const { db, ledger } = await syntheticLedger(rng);
       const start = await dump(db);
-      await undoNewestFirst(
-        ledger,
-        await record(ledger, () => (WRITES[name] as Write)(ledger, db, rng)),
-      );
+      let outcome: unknown;
+      const batches = await record(ledger, async () => {
+        outcome = await (WRITES[name] as Write)(ledger, db, rng);
+      });
+      expect(outcome, `${name} seed ${seed}`).not.toMatchObject({ ok: false });
+      await undoNewestFirst(ledger, batches);
       expect(await dump(db), `${name} seed ${seed}`).toEqual(start);
     }
   });
