@@ -38,7 +38,7 @@ const range = (p: Property): Schema => ({
   ...(p.max === undefined ? {} : { maximum: p.max }),
 });
 
-const propertySchema = (p: Property): Schema => {
+export const propertySchema = (p: Property): Schema => {
   const schema = base(p);
   return p.nullable ? { anyOf: [schema, { type: "null" }] } : schema;
 };
