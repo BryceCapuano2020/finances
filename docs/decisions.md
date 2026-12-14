@@ -121,6 +121,49 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 - The Plan screen moves to usual first, with budgets optional. The owner delegated this call to the lead. The design gets a preview first.
 - The license is decided at launch.
 - Price, the investments provider on hosted and any niche are decided at the hosted gate.
+- The app gets its own MCP server, and it is a foundation of the hosted product. This reverses the 11 December deferral of the MCP server.
+- The MCP server ships in both builds. Hosted runs the endpoint behind sign-in.
+- A connected agent gets full read and write access. Permissions follow current MCP practice, and the owner delegated the mechanism to the lead. That means OAuth 2.1 with PKCE, scoped consent, read-only and destructive hints on every tool, an audit log and undo.
+- The app itself still makes no model calls. The user's own agent does that work through the MCP server.
+- The product surface for agents is the MCP server. Reading documents such as statements, and any other model work, belongs to the agent and scaffolding the user already runs. The app builds none of it.
+
+## MCP server (2026-12-13)
+
+The owner accepted the MCP server design. The full spec is a private doc the owner holds.
+
+- The server has 24 tools shaped around jobs, 12 read and 12 write.
+- Two scopes, read and write. Consent offers read alone by default, with write as one tick.
+- Every write is logged with before and after values, can be previewed with a dry run and can be undone. Deletes can be undone too.
+- The server shows no confirmation prompt of its own. A change over 100 rows needs a dry run first. Each connection may change 5,000 rows a day.
+- Every grant stores the list of accounts the agent may see. The picker ships after launch.
+- One overview card that renders inside the agent's app is in the first release, built last.
+- Statements may be imported only into accounts with no bank feed, at first. The server refuses an import whose balances do not add up.
+- The change log is kept for 12 months.
+- An agent may not start a bank sync.
+- The four packaged jobs ship as skills and as MCP prompts.
+- The build follows the trust and speed fixes and lands before the open source launch.
+- The name shown inside agents waits for the project rename.
+- The consent page, the Connections list, the Activity view and the overview card each get a design preview first.
+
+## Rival sweep (2026-12-13)
+
+The owner answered these after a sweep of rival products. The sweep report is a private file the owner holds.
+
+- The app serves two kinds of individual equally. One has a cushion and watches saving and drift. The other is a tight budgeter who plans every dollar. Couples are out of scope. This replaces the stance "for people who don't budget".
+- For tight budgeters the app builds the full plan-every-dollar loop: targets, one unassigned figure and tools to assign money.
+- Four areas are built to beat every rival.
+  - Reversible agent edits: a change log and undo on every write, previews before saving and narrow consent, then the MCP server.
+  - First run: a public demo, a one-field sign-up, the bank link, then backfilled history.
+  - The glance: home leads with saving rate and drift against the user's own usual, signed, with the age of the data.
+  - Review by exception: transfers and card payments pair themselves, and the queue asks only about rows the app is unsure of.
+- A public demo on made-up data is the front door, ahead of any sign-up.
+- Hosted is built with no waitlist gate. This reverses the gate of 50 to 100 names.
+- Price and the investments provider on hosted were tied to that gate. They are open again and get decided before hosted launches.
+- Native iOS moves ahead of the hosted launch. The owner starts an iOS builder session when ready.
+- Custom reports, the monthly close, tax category work and long-tail categorizing are left to the user's agent through the MCP server.
+- The app sends no email or push at launch. One monthly email is wanted later and is deferred.
+- Skipped: more investment depth, bill cancellation and negotiation, couples features, multi-currency, Amazon and receipt detail, and an in-app assistant.
+- The app is light as built, so the 11 December Look entry is out of date. The sweep raised no change to the look.
 
 ## Round 7 UX decisions (2026-12-13)
 
