@@ -8,6 +8,7 @@ import {
   readCursor,
   arg as s,
 } from "@finances/core";
+import { accountScope } from "../../account-scope.ts";
 import { FORMAT, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
 const SCAN_PAGE = 100;
@@ -107,6 +108,14 @@ export const listChanges = readTool({
         ? { connection: filters.connection === "this" ? ctx.connection.id : filters.connection }
         : {}),
     };
+    const scope = accountScope(ctx);
+    const scoped = async (b: ChangeBatch): Promise<ChangeBatch | null> => {
+      const rows = await scope.visible(b.rows);
+      if (rows.length === b.rows.length) return b;
+      if (!rows.length) return null;
+      const { summary: _, ...rest } = b;
+      return { ...rest, rows };
+    };
     const kept: ChangeBatch[] = [];
     let before: number | null = null;
     while (kept.length < wanted) {
@@ -115,7 +124,8 @@ export const listChanges = readTool({
         Math.min(SCAN_PAGE, wanted - kept.length),
         filter,
       );
-      kept.push(...page.batches);
+      const visible = await Promise.all(page.batches.map(scoped));
+      kept.push(...visible.filter((b): b is ChangeBatch => b !== null));
       if (page.next === null) break;
       before = Number(page.next);
     }

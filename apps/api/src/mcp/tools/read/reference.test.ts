@@ -64,8 +64,9 @@ it("adds raw category fields when detailed", async () => {
 it("returns rules in the same snake_case shape save_rule takes", async () => {
   const { data } = await call(getReference, { sections: ["rules"] });
   const rules = data.rules as { criteria: object; actions: object }[];
-  const keys = (pick: (r: (typeof rules)[number]) => object) =>
-    [...new Set(rules.flatMap((r) => Object.keys(pick(r))))];
+  const keys = (pick: (r: (typeof rules)[number]) => object) => [
+    ...new Set(rules.flatMap((r) => Object.keys(pick(r)))),
+  ];
   expect(keys((r) => r.criteria).every((k) => k in ruleCriteriaArgs)).toBe(true);
   expect(keys((r) => r.actions).every((k) => k in ruleActionsArgs)).toBe(true);
   expect(keys((r) => r.actions)).toContain("set_category_id");
