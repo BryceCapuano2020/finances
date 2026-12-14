@@ -3,6 +3,8 @@ import type { ChipTone } from "../../components/Chip.tsx";
 import { Stat } from "../../components/ui.tsx";
 import type { PlanComparison, PlanTotals } from "../../lib/planView.ts";
 
+const FILLER_KEYS = ["first", "second", "third"];
+
 const driftTone = (cents: number): ChipTone =>
   Math.abs(cents) < 50 ? "neutral" : cents > 0 ? "accent" : "pos";
 
@@ -23,6 +25,11 @@ export const PlanTiles = ({
 }) => {
   const reference = closed ? totals.avgMonthCents : totals.avgToDateCents;
   const drift = vsAverageCents(totals.spentCents, reference);
+  const liveTiles = closed ? 0 : 2;
+  const avgTiles =
+    1 + (reference > 0 ? 1 : 0) + (!closed && projectedCents !== null ? 1 : 0) + liveTiles;
+  const planTiles = 2 + liveTiles;
+  const fillers = Math.max(avgTiles, planTiles) - (view === "avg" ? avgTiles : planTiles);
   return (
     <section aria-label="Budget pace">
       <div className="tiles">
@@ -57,6 +64,9 @@ export const PlanTiles = ({
             <Stat label="Days left" value={String(days)} />
           </>
         )}
+        {FILLER_KEYS.slice(0, fillers).map((key) => (
+          <div key={key} className="tile filler" aria-hidden="true" />
+        ))}
       </div>
     </section>
   );

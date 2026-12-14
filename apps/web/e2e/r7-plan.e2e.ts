@@ -96,7 +96,7 @@ test("an amount over the limit is flagged and not saved", async ({ page }) => {
   await againstPlan(page);
   const groceries = row(page, "Flexible", "Groceries");
   await groceries.getByRole("button", { name: "Edit plan for Groceries" }).click();
-  await page.keyboard.type("250000");
+  await page.keyboard.type("10000001");
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Plan for Groceries")).toHaveAttribute("aria-invalid", "true");
   await page.keyboard.press("Escape");

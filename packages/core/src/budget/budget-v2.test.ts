@@ -315,6 +315,39 @@ describe("autoBudget", () => {
     expect(planned("rent")).toBe(155000);
   });
 
+  it("plans a bill at the amount the Bills list shows for the month", () => {
+    const bills = ledger({
+      transactions: [
+        ...["2026-09-09", "2026-10-09", "2026-11-09"].map((date, i) =>
+          spend(`gas-${date}`, date, 9100 + i * 100, "rent"),
+        ),
+      ],
+    });
+    expect(autoBudget(bills, "2026-12").find((l) => l.categoryId === "rent")?.plannedCents).toBe(
+      9200,
+    );
+  });
+
+  it("leaves a scheduled non-monthly bill out of a month it is not due", () => {
+    const quarterly = ledger({
+      transactions: [spend("ins", "2026-10-20", 45000, "insurance")],
+      recurring: [
+        stream({
+          id: "cover",
+          categoryId: "insurance",
+          cadence: "quarterly",
+          amountCents: -45000,
+          lastDate: "2026-10-20",
+          nextDate: "2027-01-20",
+        }),
+      ],
+    });
+    expect(autoBudget(quarterly, "2026-12").map((l) => l.categoryId)).not.toContain("insurance");
+    expect(
+      autoBudget(quarterly, "2027-01").find((l) => l.categoryId === "insurance")?.plannedCents,
+    ).toBe(45000);
+  });
+
   it("spreads non-monthly costs over a year", () => {
     expect(planned("insurance")).toBe(10000);
   });

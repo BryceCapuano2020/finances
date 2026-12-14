@@ -102,6 +102,22 @@ describe("billRows", () => {
   const rowsOf = (s: Snapshot, off: string[] = [], showAll = false) =>
     billRows(s, "2030-12", "2030-12-10", off, spending(s), showAll);
 
+  it("keeps the due date of a bill whose payment moved to another category", () => {
+    const moved: Snapshot = {
+      ...withPlan,
+      transactions: withPlan.transactions.map((t) =>
+        t.id === "r" ? { ...t, categoryId: "food" } : t,
+      ),
+      recurring: [
+        ...withPlan.recurring,
+        { ...stream("Landlord", "rent", "2031-01-01", 200000), lastDate: "2030-12-01" },
+      ],
+    };
+    const rows = rowsOf(moved);
+    expect(rows.find((r) => r.id === "rent")?.date).toBe("2030-12-01");
+    expect(rows[0]?.id).toBe("rent");
+  });
+
   it("equals Bills left in total, with a due non monthly bill listed", () => {
     const rows = rowsOf(withPlan);
     const left = rows.reduce((n, r) => n + r.unpaidCents, 0);
