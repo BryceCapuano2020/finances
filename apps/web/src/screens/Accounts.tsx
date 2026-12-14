@@ -30,7 +30,7 @@ export const Accounts = () => {
   const toast = useToast();
   const [error, run] = useAction();
   const [showHidden, setShowHidden] = useState(false);
-  const refocus = useRef<string | null>(null);
+  const refocus = useRef<number | null>(null);
   const restored = useRef<string | null>(null);
   const real = allAccounts.filter((a) => !a.id.startsWith(HISTORY_PREFIX));
   const hiddenCount = real.filter((a) => a.hidden).length;
@@ -47,13 +47,15 @@ export const Accounts = () => {
       document.querySelector<HTMLElement>(`a[data-account-id="${id}"]`)?.focus();
       return;
     }
-    const label = refocus.current;
-    if (label === null) return;
+    const index = refocus.current;
+    if (index === null) return;
     refocus.current = null;
-    const next = document.querySelector<HTMLElement>(
-      `section[aria-label="${label}"] button[aria-label^="Hide "]`,
-    );
-    (next ?? document.querySelector<HTMLElement>("main h1"))?.focus();
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const hides = document.querySelectorAll<HTMLElement>('main button[aria-label^="Hide "]');
+    const next =
+      hides[Math.min(index, hides.length - 1)] ??
+      document.querySelector<HTMLElement>(".page-toggle");
+    (next ?? document.querySelector<HTMLElement>("main h1"))?.focus({ preventScroll: true });
   }, [allAccounts]);
 
   const save = (id: string, patch: AccountPatch) =>
@@ -68,8 +70,9 @@ export const Accounts = () => {
     rename: (id, userName) => save(id, { userName }),
     setHidden: (id, hidden, name) => {
       if (hidden) {
-        refocus.current =
-          TYPES.find((t) => t.type === real.find((a) => a.id === id)?.type)?.label ?? "";
+        refocus.current = [
+          ...document.querySelectorAll('main button[aria-label^="Hide "]'),
+        ].findIndex((b) => b.getAttribute("aria-label") === `Hide ${name}`);
         toast.show(`${name} hidden`, {
           label: "Undo",
           run: () => {
@@ -108,9 +111,9 @@ export const Accounts = () => {
       <InvestmentSection full />
       {TYPES.map(({ type, label }) => {
         const ofType = real.filter((a) => a.type === type);
-        const grouped = groupAccounts(ofType.filter((a) => !a.hidden));
-        const counted = [...grouped.assets, ...grouped.debts];
-        const list = showHidden ? [...counted, ...ofType.filter((a) => a.hidden)] : counted;
+        const grouped = groupAccounts(showHidden ? ofType : ofType.filter((a) => !a.hidden));
+        const list = [...grouped.assets, ...grouped.debts];
+        const counted = list.filter((a) => !a.hidden);
         if (list.length === 0) return null;
         return (
           <Card key={type} title={label} flush>
@@ -141,15 +144,17 @@ export const Accounts = () => {
                     <AccountRow key={a.id} account={a} actions={actions} />
                   ))}
                 </tbody>
-                <tfoot>
-                  <tr>
-                    <th scope="row">Total</th>
-                    <td />
-                    <td />
-                    <td className="num r balance">{formatCents(netWorth(counted))}</td>
-                    <td />
-                  </tr>
-                </tfoot>
+                {counted.length > 0 ? (
+                  <tfoot>
+                    <tr>
+                      <th scope="row">Total</th>
+                      <td />
+                      <td />
+                      <td className="num r balance">{formatCents(netWorth(counted))}</td>
+                      <td />
+                    </tr>
+                  </tfoot>
+                ) : null}
               </table>
             </Scroll>
           </Card>

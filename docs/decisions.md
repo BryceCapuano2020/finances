@@ -213,6 +213,12 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 
 - Bills left is the bills still due and unpaid this month, from the recurring streams. A bill paid this month stays paid even if its charge moves to another category. This replaces the earlier rule of plan minus spent per fixed category.
 
+## Hidden accounts (2026-12-14)
+
+- A hidden account leaves net worth and every Wealth figure, Performance included (Return, SPY return, Net contributions, Portfolio value).
+- Hiding a debt raises net worth. That is correct.
+- Rows shown under Hidden stay out of the card Total and appear dimmed. A card with only hidden rows has no Total.
+
 ## Open
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens

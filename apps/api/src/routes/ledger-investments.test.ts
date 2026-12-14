@@ -105,6 +105,22 @@ describe("GET /investments/performance", () => {
     ]);
   });
 
+  it("leaves out hidden accounts from every figure", async () => {
+    const s = await setup();
+    await s.store.recordBalances([
+      balance("i1", "2026-01-01", 100_000),
+      balance("i2", "2026-01-01", 50_000),
+    ]);
+    await s.live(100_000);
+    await s.addFlow("i2", "2026-01-10", 9_000);
+    await s.store.updateAccount("i2", { hidden: true });
+    const { body } = await s.get(range);
+    expect(body.series.map((p: { valueCents: number }) => p.valueCents)).toEqual([
+      100_000, 100_000,
+    ]);
+    expect(body.contributions.inCents).toBe(0);
+  });
+
   it("counts flows only for open investment accounts", async () => {
     const s = await setup();
     await seedGrowth(s);

@@ -18,16 +18,9 @@ import {
 export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
   const [range, setRange] = useState<InvestmentRange>("1Y");
   const { data, error } = useInvestments(range);
-  const { allAccounts, snapshot } = useData();
-  const hiddenCents = allAccounts
-    .filter((a) => a.type === "investment" && a.hidden && !a.closedOn)
-    .reduce((sum, a) => sum + a.balanceCents, 0);
-  const lowered = (points: ReturnType<typeof toSeries>) =>
-    points.length === 0 || hiddenCents === 0
-      ? points
-      : points.map((p) => ({ ...p, cents: p.cents - hiddenCents }));
-  const portfolio = lowered(toSeries(data?.series));
-  const benchmark = lowered(toSeries(data?.benchmark?.series));
+  const { snapshot } = useData();
+  const portfolio = toSeries(data?.series);
+  const benchmark = toSeries(data?.benchmark?.series);
   const value = data ? portfolioValue(snapshot.accounts) : undefined;
   const history = hasHistory(data?.series);
   const measurable = returnMeasurable(data?.series);
