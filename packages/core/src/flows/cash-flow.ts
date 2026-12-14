@@ -87,12 +87,11 @@ const sum = (entries: { cents: number }[]): number => entries.reduce((s, e) => s
 
 const byCents = (entries: Entry[]): Entry[] => [...entries].sort((a, b) => b.cents - a.cents);
 
-const addUpcoming = (
+const addUpcomingIncome = (
   snapshot: Snapshot,
   today: IsoDate,
   to: IsoDate,
   income: Map<string, Entry>,
-  expense: Map<string, Entry>,
 ) => {
   const byId = new Map(snapshot.categories.map((c) => [c.id, c]));
   for (const stream of liveStreams(snapshot.recurring, today)) {
@@ -106,6 +105,15 @@ const addUpcoming = (
   for (const check of upcomingPaychecks(snapshot, today, to)) {
     add(income, byId.get(check.categoryId ?? ""), check.cents, check.cents);
   }
+};
+
+const addUpcomingBills = (
+  snapshot: Snapshot,
+  today: IsoDate,
+  to: IsoDate,
+  expense: Map<string, Entry>,
+) => {
+  const byId = new Map(snapshot.categories.map((c) => [c.id, c]));
   for (const bill of dueBills(snapshot, today, to)) {
     add(expense, byId.get(bill.categoryId), bill.amountCents, bill.amountCents);
   }
@@ -150,8 +158,9 @@ export const cashFlow = (
     add(incomeMap, byId.get(t.categoryId ?? ""), t.amountCents);
   }
   const open = today !== undefined && today >= from && today < to;
+  if (open) addUpcomingIncome(snapshot, today, to, incomeMap);
   if (projected && open) {
-    addUpcoming(snapshot, today, to, incomeMap, expenseMap);
+    addUpcomingBills(snapshot, today, to, expenseMap);
     addRest(snapshot, from, to, today, byId, expenseMap);
   }
   for (const [id, cents] of Object.entries(plan)) {

@@ -55,7 +55,7 @@ export const cashFlowView = (
 ): CashFlowView => {
   const flow = cashFlow(coreSnapshot(snapshot), from, to, { today, projected, plan });
   const trailing = cashFlow(coreSnapshot(snapshot), addDays(to, 1 - TRAILING_DAYS), to);
-  const landed = projected ? cashFlow(coreSnapshot(snapshot), from, to, { today }) : flow;
+  const landed = cashFlow(coreSnapshot(snapshot), from, to);
   const totals = flowTotals(flow);
   const incomeLanded =
     totals.incomeCents > 0 && displayedSavingsRate(landed, trailing, TRAILING_DAYS) !== null;

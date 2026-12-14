@@ -206,7 +206,7 @@ test.describe("cash flow chart pointer", () => {
     await flow(page, DEC);
     await press(page, "Categories");
     const node = page.locator('.sankey-node[data-id="cat:groceries"]');
-    await node.scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const before = await page.evaluate(() => window.scrollY);
     await node.click();
     const panel = page.getByRole("complementary", { name: "Groceries detail" });

@@ -59,7 +59,16 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
   const figures = flowFigures(flow.nodes, isProjected);
   const baseFigures = base === view ? figures : flowFigures(base.flow.nodes, isProjected);
   const avgLabel = avgLabelOf(period.kind);
-  const totals = { incomeCents: figures.incomeCents, spentCents: figures.spentCents };
+  const landedNodes = isProjected
+    ? flow.nodes
+    : flow.nodes.map((n) =>
+        n.kind === "income" ? { ...n, valueCents: n.valueCents - n.projectedCents } : n,
+      );
+  const landedFigures = isProjected ? figures : flowFigures(landedNodes, false);
+  const totals = {
+    incomeCents: landedFigures.incomeCents,
+    spentCents: landedFigures.spentCents,
+  };
   const empty = flow.nodes.length === 0;
   const groupIds = flow.nodes.filter((n) => n.kind === "group").map((n) => n.id);
   const opened = new Set(state.all ? groupIds : state.opened);
