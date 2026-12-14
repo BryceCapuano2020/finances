@@ -1,4 +1,6 @@
+import type { ChangeBatch, ChangeEntity } from "@finances/core";
 import type { ChangeLog } from "./capture.ts";
+import { objectChanges } from "./history.ts";
 import { type ChangePage, changePage } from "./read.ts";
 import { type UndoOutcome, undoChange } from "./undo.ts";
 
@@ -7,11 +9,13 @@ export { byIds, byKey, type Capture, type ChangeLog, capture } from "./capture.t
 export interface LedgerChanges {
   changes(before: number | null, limit: number): Promise<ChangePage>;
   undoChange(id: string, dryRun: boolean): Promise<UndoOutcome>;
+  objectChanges(entity: ChangeEntity, id: string, limit: number): Promise<ChangeBatch[]>;
 }
 
 export const ledgerChanges = (db: D1Database, log: ChangeLog): LedgerChanges => ({
   changes: (before, limit) => changePage(db, before, limit),
   undoChange: (id, dryRun) => undoChange(db, log, id, dryRun),
+  objectChanges: (entity, id, limit) => objectChanges(db, entity, id, limit),
 });
 
 export const pruneChanges = (db: D1Database, now: string) => {

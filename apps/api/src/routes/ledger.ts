@@ -1,4 +1,4 @@
-import type { SourceName } from "@finances/core";
+import { type SourceName, updateTransaction } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
 import { boundedInt } from "../parse.ts";
@@ -6,7 +6,7 @@ import { changeRoutes } from "./changes.ts";
 import { ledgerCategoryMergeRoutes } from "./ledger-category-merge.ts";
 import { ledgerDailyRoutes } from "./ledger-daily.ts";
 import { ledgerEditRoutes } from "./ledger-edit.ts";
-import { parseOverride, parseRange } from "./ledger-input.ts";
+import { parseRange } from "./ledger-input.ts";
 import { parseSearchParams } from "./ledger-input-daily.ts";
 import { ledgerInvestmentRoutes } from "./ledger-investments.ts";
 import { ledgerPreferenceRoutes } from "./ledger-preferences.ts";
@@ -54,11 +54,11 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
   });
 
   app.patch("/transactions/:id", async (c) => {
-    const override = parseOverride(await c.req.json().catch(() => null));
-    if (!override) return bad("body must set categoryId, notes or reviewed");
+    const set = await c.req.json().catch(() => null);
     const id = c.req.param("id");
-    const saved = await store().setOverride(id, override);
-    return found(saved ? await store().transactionById(id) : null, "transaction");
+    const outcome = await store().run(updateTransaction, { id, set });
+    if (!outcome.ok && outcome.code === "invalid_input") return bad(outcome.message);
+    return found(outcome.ok ? await store().transactionById(id) : null, "transaction");
   });
 
   app.get("/snapshot", async (c) => {

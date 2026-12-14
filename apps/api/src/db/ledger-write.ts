@@ -3,18 +3,10 @@ import { byKey, type ChangeLog, pruneChanges } from "./changes/index.ts";
 import { flag } from "./ledger-rows.ts";
 import { type SyncStateWrites, syncStateWrites } from "./ledger-sync-state.ts";
 
-export interface TransactionOverride {
-  categoryId?: string | null;
-  notes?: string;
-  reviewed?: boolean;
-  countAsSpending?: boolean;
-}
-
 export type LedgerWrites = LedgerWriter &
   SyncStateWrites &
   Pick<LedgerStore, "recordSync" | "saveInsights"> & {
     replaceAutoTransferPairs(pairs: TransferPair[]): Promise<void>;
-    setOverride(transactionId: string, override: TransactionOverride): Promise<boolean>;
     dismissInsight(key: string): Promise<boolean>;
   };
 
@@ -422,32 +414,6 @@ export const ledgerWrites = (db: D1Database, now: () => string, log: ChangeLog):
             .bind(p.id, p.outId, p.inId, flag(p.confirmed), p.outId, p.inId),
         ),
       ]);
-    },
-
-    async setOverride(transactionId, o) {
-      const statement = db
-        .prepare(
-          `INSERT INTO transaction_overrides (transaction_id, category_id, category_override, notes, reviewed, count_as_spending, updated_at)
-           SELECT id, ?, ?, ?, ?, ?, ? FROM transactions WHERE id = ?
-           ON CONFLICT(transaction_id) DO UPDATE SET
-             category_id = CASE WHEN excluded.category_override = 1 THEN excluded.category_id ELSE category_id END,
-             category_override = MAX(category_override, excluded.category_override),
-             notes = COALESCE(excluded.notes, notes),
-             reviewed = COALESCE(excluded.reviewed, reviewed),
-             count_as_spending = COALESCE(excluded.count_as_spending, count_as_spending),
-             updated_at = excluded.updated_at`,
-        )
-        .bind(
-          o.categoryId ?? null,
-          flag(o.categoryId !== undefined),
-          o.notes ?? null,
-          o.reviewed === undefined ? null : flag(o.reviewed),
-          o.countAsSpending === undefined ? null : flag(o.countAsSpending),
-          now(),
-          transactionId,
-        );
-      const [r] = await log.write([byKey("transaction_overrides", transactionId)], [statement]);
-      return (r?.meta.changes ?? 0) > 0;
     },
   };
 };

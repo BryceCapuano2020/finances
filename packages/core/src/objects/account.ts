@@ -1,0 +1,33 @@
+import type { ObjectDefinition } from "./define.ts";
+
+export const accountObject = {
+  name: "account",
+  table: "accounts",
+  key: "id",
+  properties: {
+    id: { column: "id", kind: "id", editable: false },
+    source: {
+      column: "source",
+      kind: "enum",
+      values: ["plaid", "monarch", "detected", "manual"],
+      editable: false,
+    },
+    externalId: { column: "external_id", kind: "text", editable: false },
+    name: { column: "name", kind: "text", editable: false },
+    institution: { column: "institution", kind: "text", editable: false },
+    type: {
+      column: "type",
+      kind: "enum",
+      values: ["cash", "credit", "investment", "loan", "other"],
+      editable: false,
+    },
+    subtype: { column: "subtype", kind: "text", editable: false },
+    balanceCents: { column: "balance_cents", kind: "cents", editable: false },
+    updatedAt: { column: "updated_at", kind: "timestamp", editable: false },
+    closedOn: { column: "closed_on", kind: "date", nullable: true, editable: false },
+    mask: { column: "mask", kind: "text", nullable: true, editable: false },
+    officialName: { column: "official_name", kind: "text", nullable: true, editable: false },
+    userName: { column: "user_name", kind: "text", maxLength: 100, nullable: true, editable: true },
+    hidden: { column: "hidden", kind: "boolean", editable: true },
+  },
+} as const satisfies ObjectDefinition;

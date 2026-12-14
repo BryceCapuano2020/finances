@@ -1,0 +1,254 @@
+import { type ChangeActor, updateTransaction } from "@finances/core";
+import { describe, expect, it } from "vitest";
+import { d1Ledger, type OverridableLedger } from "../../src/db/ledger.ts";
+import {
+  makeAccount,
+  makeCategory,
+  makeGoal,
+  makeInsight,
+  makeRule,
+  makeStream,
+  makeTransaction,
+} from "../builders.ts";
+import { dump } from "../changes/fixture.ts";
+import { testD1 } from "../d1.ts";
+
+type Rng = () => number;
+
+const seeded = (seed: number): Rng => {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  };
+};
+
+const int = (rng: Rng, lo: number, hi: number) => lo + Math.floor(rng() * (hi - lo + 1));
+const pick = <T>(rng: Rng, items: T[]): T => items[int(rng, 0, items.length - 1)] as T;
+const MERCHANTS = ["Corner Market", "Bus Line", "Gym", "Book Shop", "Cafe"];
+const MONTHS = ["2030-01", "2030-02"];
+
+const ids = async (db: D1Database, sql: string) =>
+  (await db.prepare(sql).all<{ id: string }>()).results.map((r) => r.id);
+
+const tx = (db: D1Database) => ids(db, "SELECT id FROM transactions");
+const cats = (db: D1Database) => ids(db, "SELECT id FROM categories");
+
+const syntheticLedger = async (rng: Rng, actor?: ChangeActor) => {
+  const db = testD1();
+  let n = 0;
+  const ledger = d1Ledger(
+    db,
+    () => `2030-02-01T00:00:${String(n++ % 60).padStart(2, "0")}Z`,
+    () => `id${n++}`,
+    actor,
+  );
+  const categories = Array.from({ length: int(rng, 2, 5) }, (_, i) =>
+    makeCategory({ id: `c${i}`, name: `Category ${i}` }),
+  );
+  await ledger.upsertAccounts([makeAccount(), makeAccount({ id: "a2", externalId: "x2" })]);
+  await ledger.upsertCategories(categories);
+  await ledger.upsertTransactions(
+    Array.from({ length: int(rng, 4, 16) }, (_, i) =>
+      makeTransaction({
+        id: `t${i}`,
+        accountId: pick(rng, ["a1", "a2"]),
+        date: `2030-01-${String(int(rng, 1, 28)).padStart(2, "0")}`,
+        amountCents: int(rng, -50_000, 50_000),
+        merchant: pick(rng, MERCHANTS),
+        categoryId: rng() < 0.2 ? null : pick(rng, categories).id,
+      }),
+    ),
+  );
+  await ledger.replaceGoals("manual", [makeGoal({ id: "g0" })]);
+  await ledger.replaceRules("manual", [makeRule({ id: "r0", actions: { setCategoryId: "c0" } })]);
+  await ledger.replaceRecurring("monarch", [makeStream({ id: "s0" })]);
+  await ledger.saveInsights([makeInsight({ key: "i0" })]);
+  await ledger.setBudgetLine("2030-01", "c0", 10_000);
+  const tag = await ledger.createTag("Seeded");
+  for (const id of await tx(db))
+    if (rng() < 0.5) {
+      await ledger.setOverride(id, { notes: `seeded ${id}`, reviewed: rng() < 0.5 });
+      await ledger.setTransactionTags(id, [tag.id]);
+    }
+  await db.batch([db.prepare("DELETE FROM change_rows"), db.prepare("DELETE FROM change_batches")]);
+  return { db, ledger };
+};
+
+type Write = (ledger: OverridableLedger, db: D1Database, rng: Rng) => Promise<unknown>;
+
+const WRITES: Record<string, Write> = {
+  recategorize: async (l, db, rng) =>
+    l.run(updateTransaction, {
+      id: pick(rng, await tx(db)),
+      set: { categoryId: rng() < 0.2 ? null : pick(rng, await cats(db)) },
+    }),
+  editTransaction: async (l, db, rng) =>
+    l.run(updateTransaction, {
+      id: pick(rng, await tx(db)),
+      set: { notes: `note ${int(rng, 1, 9)}`, reviewed: rng() < 0.5, countAsSpending: rng() < 0.5 },
+    }),
+  dismissInsight: (l) => l.dismissInsight("i0"),
+  updateAccount: async (l, _, rng) =>
+    l.updateAccount(pick(rng, ["a1", "a2"]), {
+      userName: `Name ${int(rng, 1, 9)}`,
+      hidden: rng() < 0.5,
+    }),
+  setBudgetLine: async (l, db, rng) =>
+    l.setBudgetLine(pick(rng, MONTHS), pick(rng, await cats(db)), int(rng, 0, 90_000)),
+  deleteBudgetLine: (l) => l.deleteBudgetLine("2030-01", "c0"),
+  copyPreviousBudget: (l) => l.copyPreviousBudget("2030-02"),
+  createCategory: (l, _, rng) =>
+    l.createCategory({ ...makeCategory(), name: `New ${int(rng, 1, 99)}` }),
+  updateCategory: async (l, db, rng) =>
+    l.updateCategory(pick(rng, await cats(db)), {
+      name: `Renamed ${int(rng, 1, 99)}`,
+      rollover: rng() < 0.5,
+    }),
+  mergeCategory: async (l, db, rng) => {
+    const [from, into] = (await cats(db)).sort(() => rng() - 0.5);
+    return from && into ? l.mergeCategory(from, into) : null;
+  },
+  createGoal: (l, _, rng) => l.createGoal({ ...makeGoal(), name: `Goal ${int(rng, 1, 99)}` }),
+  updateGoal: (l, _, rng) => l.updateGoal("g0", { targetCents: int(rng, 1, 500_000) }),
+  deleteGoal: (l) => l.deleteGoal("g0"),
+  createRule: (l, db, rng) =>
+    cats(db).then((c) =>
+      l.createRule({
+        criteria: { statementContains: "SHOP" },
+        actions: { setCategoryId: pick(rng, c) },
+      }),
+    ),
+  updateRule: (l) => l.updateRule("r0", { criteria: { statementContains: "BUS" } }),
+  deleteRule: (l) => l.deleteRule("r0"),
+  reorderRules: async (l, db) => l.reorderRules((await ids(db, "SELECT id FROM rules")).reverse()),
+  applyRuleChanges: async (l, db, rng) =>
+    l.applyRuleChanges(
+      [{ id: pick(rng, await tx(db)), categoryId: pick(rng, await cats(db)), merchant: "Ruled" }],
+      { kind: "rule", ruleId: "r0", name: "SHOP" },
+    ),
+  restoreStates: async (l, db, rng) =>
+    l.restoreStates([{ id: pick(rng, await tx(db)), categoryId: null, merchant: "Restored" }]),
+  setRecurringDecision: (l, _, rng) =>
+    l.setRecurringDecision("s0", pick(rng, ["confirmed", "rejected"])),
+  confirmTransferPair: async (l, db, rng) => {
+    const [a, b] = (await tx(db)).sort(() => rng() - 0.5);
+    return a && b ? l.confirmTransferPair(a, b) : null;
+  },
+  createPaybackLink: async (l, db, rng) => {
+    const [a, b] = (await tx(db)).sort(() => rng() - 0.5);
+    return a && b ? l.createPaybackLink(a, b) : null;
+  },
+  deleteTransferPair: async (l, db, rng) => {
+    const [a, b] = (await tx(db)).sort(() => rng() - 0.5);
+    const pair = a && b ? await l.confirmTransferPair(a, b) : null;
+    return pair ? l.deleteTransferPair(pair.id) : null;
+  },
+  deletePaybackLink: async (l, db, rng) => {
+    const [a, b] = (await tx(db)).sort(() => rng() - 0.5);
+    return a && b ? l.deletePaybackLink((await l.createPaybackLink(a, b)).id) : null;
+  },
+  updateTag: async (l, db, rng) =>
+    l.updateTag(pick(rng, await ids(db, "SELECT id FROM tags")), `Renamed ${int(rng, 1, 99)}`),
+  deleteTag: async (l, db, rng) => l.deleteTag(pick(rng, await ids(db, "SELECT id FROM tags"))),
+  updateSavedFilter: async (l) => {
+    const view = await l.createSavedFilter({ name: "View", query: { text: "bus" } });
+    return l.updateSavedFilter(view.id, { name: "Buses" });
+  },
+  deleteSavedFilter: async (l) =>
+    l.deleteSavedFilter((await l.createSavedFilter({ name: "View", query: {} })).id),
+  createTag: (l, _, rng) => l.createTag(`Tag ${int(rng, 1, 99)}`),
+  tagTransaction: async (l, db, rng) => {
+    const tag = await l.createTag(`Tag ${int(rng, 1, 99)}`);
+    return l.setTransactionTags(pick(rng, await tx(db)), [tag.id]);
+  },
+  savedFilter: (l, _, rng) =>
+    l.createSavedFilter({ name: `View ${int(rng, 1, 9)}`, query: { text: "cafe" } }),
+  saveBudgetSettings: (l, _, rng) =>
+    l.saveBudgetSettings({
+      savingsTargetCents: int(rng, 0, 90_000),
+      offCategoryIds: [],
+      sinkingFunds: [],
+    }),
+  saveViewSettings: (l, _, rng) =>
+    l.saveViewSettings({ spendingChart: pick(rng, ["flexible", "band"]), compareTo: "usual" }),
+};
+
+const batchIds = async (ledger: OverridableLedger) =>
+  (await ledger.changes(null, 200)).batches.map((b) => b.id).reverse();
+
+const record = async (ledger: OverridableLedger, write: () => Promise<unknown>) => {
+  const before = new Set(await batchIds(ledger));
+  await write();
+  return (await batchIds(ledger)).filter((id) => !before.has(id));
+};
+
+const undoNewestFirst = async (ledger: OverridableLedger, batches: string[]) => {
+  for (const id of [...batches].reverse()) {
+    const outcome = await ledger.undoChange(id, false);
+    expect(outcome.kind, `undo of ${id}`).toBe("done");
+  }
+};
+
+const SEEDS = Array.from({ length: 12 }, (_, i) => i + 1);
+
+describe("undo is proven on synthetic ledgers", () => {
+  it.each(Object.keys(WRITES))("%s undoes back to the start", async (name) => {
+    for (const seed of SEEDS.slice(0, 4)) {
+      const rng = seeded(seed);
+      const { db, ledger } = await syntheticLedger(rng);
+      const start = await dump(db);
+      await undoNewestFirst(
+        ledger,
+        await record(ledger, () => (WRITES[name] as Write)(ledger, db, rng)),
+      );
+      expect(await dump(db), `${name} seed ${seed}`).toEqual(start);
+    }
+  });
+
+  it.each(SEEDS)(
+    "a random run of writes undone newest first returns to the start (seed %i)",
+    async (seed) => {
+      const rng = seeded(seed);
+      const { db, ledger } = await syntheticLedger(rng);
+      const start = await dump(db);
+      const batches: string[] = [];
+      for (let i = 0; i < 8; i += 1) {
+        const name = pick(rng, Object.keys(WRITES));
+        batches.push(...(await record(ledger, () => (WRITES[name] as Write)(ledger, db, rng))));
+      }
+      await undoNewestFirst(ledger, batches);
+      expect(await dump(db)).toEqual(start);
+    },
+  );
+
+  it.each(SEEDS.slice(0, 6))(
+    "an agent session undone together returns to the start (seed %i)",
+    async (seed) => {
+      const rng = seeded(seed);
+      const agent: ChangeActor = { kind: "agent", clientId: "client", name: "Agent" };
+      const { db, ledger } = await syntheticLedger(rng, agent);
+      const start = await dump(db);
+      const session: string[] = [];
+      for (let i = 0; i < 5; i += 1) {
+        const name = pick(rng, [
+          "recategorize",
+          "editTransaction",
+          "setBudgetLine",
+          "createRule",
+          "updateCategory",
+        ]);
+        session.push(...(await record(ledger, () => (WRITES[name] as Write)(ledger, db, rng))));
+      }
+      const page = await ledger.changes(null, 50);
+      expect(
+        page.batches.filter((b) => session.includes(b.id)).every((b) => b.actor.kind === "agent"),
+      ).toBe(true);
+      await undoNewestFirst(ledger, session);
+      expect(await dump(db)).toEqual(start);
+    },
+  );
+});
