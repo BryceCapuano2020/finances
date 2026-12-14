@@ -72,7 +72,7 @@ it("previews matches, adoption, unmatched rows, new history and the tie-out", as
   const preview = (await res.json()) as { accounts: Record<string, unknown>[] };
   const checking = preview.accounts.find((a) => a.plaidAccount === "plaid:acc_chk");
   expect(checking).toMatchObject({
-    match: { kind: "ambiguous", candidates: ["monarch:m1"] },
+    match: { kind: "ambiguous", candidates: [{ id: "monarch:m1", name: "Everyday Checking" }] },
     monarchAccount: null,
   });
   expect(await db.prepare("SELECT 1 FROM transactions WHERE id LIKE 'plaid:%'").first()).toBeNull();
@@ -95,9 +95,60 @@ it("previews a sure match with adopted rows, unmatched rows and a tie-out", asyn
       match: { kind: "sure", plaid: "plaid:acc_chk", monarch: "monarch:m1" },
       monarchAccount: "monarch:m1",
       adopted: { sure: 1, likely: [] },
-      unmatched: { plaid: 1, monarch: 1 },
+      unmatched: {
+        plaid: 1,
+        monarch: 1,
+        plaidRows: [
+          {
+            id: "plaid:tx2",
+            date: "2030-11-03",
+            merchant: "TEST EMPLOYER PAY",
+            amountCents: 200_000,
+          },
+        ],
+        monarchRows: [
+          { id: "monarch:extra", date: "2030-10-25", merchant: "Gone Shop", amountCents: -500 },
+        ],
+      },
       newHistory: 0,
       tieOut: { account: "plaid:acc_chk", ties: true, difference_cents: 0 },
+    },
+  ]);
+});
+
+it("shows both sides of a likely match", async () => {
+  const { ledger, send } = await setup({
+    "/accounts/get": { ...accountsResponse, accounts: accountsResponse.accounts.slice(0, 1) },
+  });
+  await ledger.upsertTransactions([
+    makeTransaction({
+      id: "monarch:pay",
+      accountId: "monarch:m1",
+      date: "2030-11-03",
+      amountCents: 190_000,
+      merchant: "Test Employer Pay",
+      categoryId: null,
+    }),
+  ]);
+  const preview = (await (await send("/items/item-1/preview")).json()) as {
+    accounts: { adopted: { likely: unknown[] } }[];
+  };
+  expect(preview.accounts[0]?.adopted.likely).toEqual([
+    {
+      plaid_id: "plaid:tx2",
+      monarch_id: "monarch:pay",
+      bank: {
+        id: "plaid:tx2",
+        date: "2030-11-03",
+        merchant: "TEST EMPLOYER PAY",
+        amountCents: 200_000,
+      },
+      ledger: {
+        id: "monarch:pay",
+        date: "2030-11-03",
+        merchant: "Test Employer Pay",
+        amountCents: 190_000,
+      },
     },
   ]);
 });

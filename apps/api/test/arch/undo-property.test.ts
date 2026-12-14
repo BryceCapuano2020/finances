@@ -132,6 +132,8 @@ const WRITES: Record<string, Write> = {
       set: { notes: `note ${int(rng, 1, 9)}`, reviewed: rng() < 0.5, countAsSpending: rng() < 0.5 },
     }),
   dismissInsight: (l) => l.dismissInsight("i0"),
+  keepByStatement: async (l, db, rng) =>
+    l.keepByStatement(pick(rng, await ids(db, "SELECT id FROM accounts"))),
   updateAccount: async (l, _, rng) =>
     l.updateAccount(pick(rng, ["a1", "a2"]), {
       userName: `Name ${int(rng, 1, 9)}`,

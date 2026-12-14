@@ -5,6 +5,7 @@ import {
   type CommandError,
   type Op,
   refused,
+  type SyncCounts,
 } from "@finances/core";
 import type { ChangeLog } from "../changes/capture.ts";
 import {
@@ -36,11 +37,20 @@ export interface RunOptions {
   grant?: Grant;
   expected?: Expected;
   sessionId?: string;
+  connectionId?: string;
 }
 
 export interface CommandRunner {
   run<Input>(command: Command<Input>, raw: unknown, options?: RunOptions): Promise<CommandOutcome>;
 }
+
+const SYNC_KINDS = { upsert: "added", update: "updated", delete: "removed" } as const;
+
+const syncCounts = (ops: Op[]): SyncCounts => {
+  const counts = { added: 0, updated: 0, removed: 0 };
+  for (const op of ops) if (op.table === "transactions") counts[SYNC_KINDS[op.kind]] += 1;
+  return counts;
+};
 
 const outside = (grant: Grant | undefined, ids: string[]) =>
   !grant || grant.accountIds === "all"
@@ -82,6 +92,8 @@ export const commandRunner = (
           id: changeId,
           ...(options.actor ? { actor: options.actor } : {}),
           ...(options.sessionId ? { sessionId: options.sessionId } : {}),
+          ...(options.connectionId ? { connectionId: options.connectionId } : {}),
+          ...(options.actor?.kind === "sync" ? { counts: syncCounts(ops) } : {}),
         },
       );
     } catch (e) {

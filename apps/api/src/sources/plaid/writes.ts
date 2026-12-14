@@ -24,3 +24,9 @@ export const committed = (command: string, outcome: CommandOutcome) => {
   if (!outcome.ok) throw new Error(`${command} refused: ${outcome.message}`);
   return outcome.plan;
 };
+
+export const itemRun = (item: { itemId: string; institutionName: string }, sessionId: string) => ({
+  actor: { ...SYNC_ACTOR, name: item.institutionName },
+  sessionId,
+  connectionId: item.itemId,
+});

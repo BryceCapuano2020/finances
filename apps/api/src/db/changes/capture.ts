@@ -60,6 +60,8 @@ interface WriteOptions {
   undoes?: string;
   id?: string;
   sessionId?: string;
+  connectionId?: string;
+  counts?: SyncCounts;
 }
 
 export interface ChangeLog {
@@ -88,7 +90,7 @@ export const changeLog = (
   const open = (
     id: string,
     who: ChangeActor,
-    extra: { undoes?: string; counts?: SyncCounts; sessionId?: string },
+    extra: { undoes?: string; counts?: SyncCounts; sessionId?: string; connectionId?: string },
   ) => {
     const at = now();
     return db
@@ -106,7 +108,7 @@ export const changeLog = (
         JSON.stringify(who),
         extra.undoes ?? null,
         extra.counts ? JSON.stringify(extra.counts) : null,
-        connectionId,
+        extra.connectionId ?? connectionId,
         call?.tool ?? null,
         call?.sessionId ?? null,
         sessionStart(at),
