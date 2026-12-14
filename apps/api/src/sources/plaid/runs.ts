@@ -65,6 +65,9 @@ export const syncRuns = (db: D1Database) => ({
   async markUndone(id: string, now: string) {
     await db.prepare("UPDATE plaid_sync_runs SET undone_at = ? WHERE id = ?").bind(now, id).run();
   },
+  async discard(id: string) {
+    await db.prepare("DELETE FROM plaid_sync_runs WHERE id = ?").bind(id).run();
+  },
   async forget(itemId: string) {
     await db.prepare("DELETE FROM plaid_sync_runs WHERE item_id = ?").bind(itemId).run();
   },

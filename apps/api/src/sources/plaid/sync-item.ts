@@ -69,12 +69,13 @@ export const syncItemTransactions = async (deps: SyncItemDeps, item: PlaidItem) 
       await deps.ledger.run(applyBankChanges, input, options),
     ).count;
   }
-  if (rows.length > 0)
+  if (changed > 0)
     await deps.ledger.applyRuleToExisting(null, todayIso(new Date(deps.now()), deps.timeZone), {
       sessionId: runId,
     });
   const counts = { transactions: rows.length, removed: removed.length, changed };
-  await deps.runs.finish(runId, changes.cursor, counts, deps.now());
+  if (changed === 0) await deps.runs.discard(runId);
+  else await deps.runs.finish(runId, changes.cursor, counts, deps.now());
   await deps.items.saveCursor(item.itemId, changes.cursor, deps.now());
-  return { runId, counts };
+  return { runId: changed === 0 ? null : runId, counts };
 };

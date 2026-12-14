@@ -11,15 +11,19 @@ export interface SyncPage {
   removed: { transaction_id: string }[];
   next_cursor: string;
   has_more: boolean;
+  transactions_update_status?: string;
 }
 
 export interface Changes {
   upserts: PlaidTransaction[];
   removed: string[];
   cursor: string;
+  historyReady: boolean;
 }
 
-export const mergePages = (pages: SyncPage[]): Omit<Changes, "cursor"> => {
+const LOADING = new Set(["NOT_READY", "INITIAL_UPDATE_COMPLETE"]);
+
+export const mergePages = (pages: SyncPage[]): Omit<Changes, "cursor" | "historyReady"> => {
   const upserts = new Map<string, PlaidTransaction>();
   const removed = new Set<string>();
   for (const page of pages) {
@@ -48,7 +52,8 @@ const fetchPages = async (api: PlaidApi, accessToken: string, start: string | nu
     cursor = page.next_cursor;
     more = page.has_more;
   }
-  return { ...mergePages(pages), cursor: cursor ?? "" };
+  const status = pages.at(-1)?.transactions_update_status ?? "";
+  return { ...mergePages(pages), cursor: cursor ?? "", historyReady: !LOADING.has(status) };
 };
 
 export const fetchChanges = async (

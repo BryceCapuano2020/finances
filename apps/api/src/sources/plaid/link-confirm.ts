@@ -36,6 +36,7 @@ interface Settled {
   pairs: RowPair[];
   unmatchedPlaid: string[];
   unmatchedMonarch: string[];
+  olderMonarch: string[];
 }
 
 const settle = (matches: RowMatches, accepted: Set<string>): Settled => {
@@ -47,6 +48,7 @@ const settle = (matches: RowMatches, accepted: Set<string>): Settled => {
     pairs: [...matches.sure, ...taken],
     unmatchedPlaid: [...matches.unmatched_plaid, ...declined.map((p) => p.plaid_id)],
     unmatchedMonarch: [...matches.unmatched_monarch, ...declined.map((p) => p.monarch_id)],
+    olderMonarch: matches.older_monarch,
   };
 };
 
@@ -77,12 +79,14 @@ const adoptChunks = async (db: D1Database, plan: AccountPlan, settled: Settled) 
     goal_ids: await goalIds(db, monarch),
   };
   const rowChunks: BankRow[][] = chunked(plan.rows, CHUNK);
-  const monarchChunks = chunked(settled.unmatchedMonarch, CHUNK);
+  const monarchChunks = chunked([...settled.unmatchedMonarch, ...settled.olderMonarch], CHUNK);
+  const older = new Set(settled.olderMonarch);
   const count = Math.max(1, rowChunks.length + monarchChunks.length);
   const unmatchedPlaid = new Set(settled.unmatchedPlaid);
   const inputs: AdoptHistory[] = [];
   for (let i = 0; i < count; i++) {
     const rows = rowChunks[i] ?? [];
+    const monarchIds = i >= rowChunks.length ? (monarchChunks[i - rowChunks.length] ?? []) : [];
     const ids = new Set(rows.map((r) => r.id));
     const pairs = settled.pairs.filter((p) => ids.has(p.plaid_id));
     const { pairIds, linkIds } = await relatedIds(
@@ -95,7 +99,8 @@ const adoptChunks = async (db: D1Database, plan: AccountPlan, settled: Settled) 
       plaid_rows: rows,
       pairs,
       unmatched_plaid: rows.filter((r) => unmatchedPlaid.has(r.id)).map((r) => r.id),
-      unmatched_monarch: i >= rowChunks.length ? (monarchChunks[i - rowChunks.length] ?? []) : [],
+      unmatched_monarch: monarchIds.filter((id) => !older.has(id)),
+      moved_monarch: monarchIds.filter((id) => older.has(id)),
       pair_ids: pairIds,
       link_ids: linkIds,
     });
@@ -139,6 +144,7 @@ export const confirmLink = async (deps: ConfirmDeps, item: PlaidItem, body: Conf
   const stamp = deps.now.toISOString();
   const ledger = syncLedger(deps.db, () => stamp);
   const fetched = await fetchItem(deps.api, item, deps.now);
+  if (!fetched.historyReady) return { ok: false as const, error: "History is still loading" };
   const open = new Map((await monarchAccounts(deps.db)).map((m) => [m.id, m]));
   const picks = fetched.accounts.map((a) => chosen(body.matches[a.id], open));
   if (picks.includes(false)) return { ok: false as const, error: "Unknown Monarch account" };

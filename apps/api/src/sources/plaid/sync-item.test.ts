@@ -68,7 +68,7 @@ it("saves the cursor and records the run after every chunk commits", async () =>
   const result = await run(apiFor({ "/transactions/sync": page({ added: many(450) }) }));
   expect(await count()).toBe(450);
   expect(await cursor()).toBe("after");
-  const stored = await syncRuns(db).get(result.runId);
+  const stored = await syncRuns(db).get(result.runId ?? "");
   expect(stored).toMatchObject({ cursorBefore: null, cursorAfter: "after", finishedAt: STAMP });
   const batches = await db
     .prepare("SELECT COUNT(*) AS n FROM change_batches WHERE session_id = ?")
@@ -89,7 +89,7 @@ it("labels each batch of the run with the item, the bank and its counts", async 
       }),
     }),
   );
-  const page2 = await ledger.changes(null, 10, { sessionId: runId });
+  const page2 = await ledger.changes(null, 10, { sessionId: runId ?? "" });
   const syncs = page2.batches.filter((b) => b.actor.kind === "sync");
   expect(syncs.every((b) => b.connectionId === "item-1")).toBe(true);
   expect(syncs[0]?.actor).toEqual({ kind: "sync", source: "plaid", name: "Test Bank" });
@@ -102,6 +102,18 @@ it("labels each batch of the run with the item, the bank and its counts", async 
     { added: 0, updated: 0, removed: 0 },
   );
   expect(total).toEqual({ added: 1, updated: 1, removed: 1 });
+});
+
+it("records no run when a sync changes nothing, so Undo stays on the last real run", async () => {
+  const { db, item, run, cursor } = await setup();
+  const first = await run(apiFor({ "/transactions/sync": page({ added: many(2) }) }));
+  const empty = await run(apiFor({ "/transactions/sync": page({ next_cursor: "later" }) }), {
+    ...item,
+    cursor: "after",
+  });
+  expect(empty.runId).toBeNull();
+  expect(await cursor()).toBe("later");
+  expect((await syncRuns(db).newest("item-1"))?.id).toBe(first.runId);
 });
 
 it("keeps the old cursor when a chunk fails, and a replay changes nothing twice", async () => {

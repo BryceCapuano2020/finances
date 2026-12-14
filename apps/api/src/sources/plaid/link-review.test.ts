@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { makeAccount, makeCategory, makeTransaction } from "../../../test/builders.ts";
 import { testD1 } from "../../../test/d1.ts";
 import { executionCtx, fakePlaid, plaidEnv } from "../../../test/plaid/fake.ts";
-import { accountsResponse } from "../../../test/plaid/fixtures.ts";
+import { accountsResponse, transactionPages } from "../../../test/plaid/fixtures.ts";
 import { d1Ledger } from "../../db/ledger.ts";
 import { plaidRoutes } from "./routes.ts";
 
@@ -27,7 +27,7 @@ const setup = async (overrides: Record<string, unknown> = {}) => {
       externalId: "m1",
       name: "Everyday Checking",
       institution: "Test Bank",
-      balanceCents: 124_690,
+      balanceCents: 123_456,
     }),
   ]);
   await ledger.upsertTransactions([
@@ -43,9 +43,17 @@ const setup = async (overrides: Record<string, unknown> = {}) => {
     makeTransaction({
       id: "monarch:extra",
       accountId: "monarch:m1",
-      date: "2030-10-25",
+      date: "2030-11-02",
       amountCents: -500,
       merchant: "Gone Shop",
+      categoryId: null,
+    }),
+    makeTransaction({
+      id: "monarch:old",
+      accountId: "monarch:m1",
+      date: "2030-09-01",
+      amountCents: -800,
+      merchant: "Old Shop",
       categoryId: null,
     }),
   ]);
@@ -107,9 +115,10 @@ it("previews a sure match with adopted rows, unmatched rows and a tie-out", asyn
           },
         ],
         monarchRows: [
-          { id: "monarch:extra", date: "2030-10-25", merchant: "Gone Shop", amountCents: -500 },
+          { id: "monarch:extra", date: "2030-11-02", merchant: "Gone Shop", amountCents: -500 },
         ],
       },
+      olderMonarch: 1,
       newHistory: 0,
       tieOut: { account: "plaid:acc_chk", ties: true, difference_cents: 0 },
     },
@@ -170,6 +179,9 @@ it("confirms: adopts Monarch state, flags unmatched rows, syncs and goes live", 
   expect(await row("SELECT account_id FROM transactions WHERE id = 'monarch:extra'")).toEqual({
     account_id: "plaid:acc_chk",
   });
+  expect(await row("SELECT account_id FROM transactions WHERE id = 'monarch:old'")).toEqual({
+    account_id: "plaid:acc_chk",
+  });
   const flags = await db
     .prepare("SELECT transaction_id, reason FROM transaction_flags ORDER BY transaction_id")
     .all();
@@ -189,6 +201,22 @@ it("confirms: adopts Monarch state, flags unmatched rows, syncs and goes live", 
     cursor_after: "cursor-2",
   });
   expect((await send("/items/item-1/confirm", { matches: {} })).status).toBe(409);
+});
+
+it("waits for Plaid's full history before a confirm", async () => {
+  const { db, send } = await setup({
+    "/transactions/sync": {
+      ...transactionPages[0],
+      has_more: false,
+      transactions_update_status: "INITIAL_UPDATE_COMPLETE",
+    },
+  });
+  const preview = (await (await send("/items/item-1/preview")).json()) as Record<string, unknown>;
+  expect(preview.historyReady).toBe(false);
+  const res = await send("/items/item-1/confirm", { matches: { "plaid:acc_chk": "monarch:m1" } });
+  expect(res.status).toBe(409);
+  expect(await db.prepare("SELECT status FROM plaid_items").first()).toEqual({ status: "preview" });
+  expect(await db.prepare("SELECT 1 FROM transactions WHERE id LIKE 'plaid:%'").first()).toBeNull();
 });
 
 it("refuses a confirm that names an unknown Monarch account or reuses one", async () => {

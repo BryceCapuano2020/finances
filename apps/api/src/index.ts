@@ -1,7 +1,7 @@
 import { todayIso } from "@finances/core";
 import { Hono } from "hono";
 import { secureHeaders } from "hono/secure-headers";
-import { accessConfig, accessGuard } from "./access.ts";
+import { type AccessConfig, accessConfig, accessGuard } from "./access.ts";
 import { sameOriginWrites } from "./csrf.ts";
 import { d1Ledger } from "./db/ledger.ts";
 import type { Env } from "./env.ts";
@@ -22,10 +22,10 @@ export const sourcesFor = (env: Env) => [
   ...(monarchOn(env) ? [monarchSource(env)] : []),
 ];
 
-export const buildApp = (env: Env) => {
+export const buildApp = (env: Env, access: (env: Env) => AccessConfig | null = accessConfig) => {
   const app = new Hono<{ Bindings: Env }>()
     .use(secureHeaders())
-    .use(accessGuard(accessConfig))
+    .use(accessGuard(access))
     .use(sameOriginWrites((e: Env) => e.APP_ORIGIN))
     .get("/health", (c) => c.json({ ok: true }))
     .route("/oauth", authorizeRoutes())
