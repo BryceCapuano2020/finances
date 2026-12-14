@@ -1,13 +1,17 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
 
 const NOV = "p=month:2030-11-01";
 const DEC = "p=month:2030-12-01";
 const flow = (page: Page, period: string) => openDemo(page, `/spending?view=cashflow&${period}`);
-const dollars = (text: string): number => {
-  const negative = /[-−]/.test(text);
-  const value = Number(text.replace(/[^0-9.]/g, ""));
-  return negative ? -value : value;
+const dollars = (text: string): number => Number(text.replace(/[^0-9.]/g, ""));
+const signedBy = (text: string, cents: number | null): number =>
+  (cents !== null && cents < 0 ? -1 : 1) * dollars(text);
+const chipDollars = async (chip: Locator): Promise<number> => {
+  const text = await chip.innerText();
+  if (text === "Even") return 0;
+  const under = /\bpos\b/.test((await chip.getAttribute("class")) ?? "");
+  return (under ? -1 : 1) * dollars(text);
 };
 const sumOf = (values: number[]) => values.reduce((a, b) => a + b, 0);
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
@@ -16,6 +20,9 @@ const tableRows = async (page: Page) =>
     rows.map((row) => ({
       child: row.classList.contains("child"),
       cells: [...row.querySelectorAll("th, td")].map((c) => c.textContent?.trim() ?? ""),
+      cents: [...row.querySelectorAll("th, td")].map((c) =>
+        c.hasAttribute("data-cents") ? Number(c.getAttribute("data-cents")) : null,
+      ),
     })),
   );
 
@@ -25,16 +32,13 @@ test.describe("figures add up", () => {
     const flexible = page.locator("section", {
       has: page.getByRole("heading", { name: "Flexible" }),
     });
-    const chips = await flexible
-      .locator(".plan-row td:last-child .chip, .plan-row .chip")
-      .allInnerTexts();
-    const header = await page
+    const chips = await flexible.locator(".plan-row td:last-child .chip, .plan-row .chip").all();
+    const header = page
       .locator('section[aria-label="Budget pace"] .tile', { hasText: "Flexible" })
       .locator(".delta, .chip")
-      .first()
-      .innerText();
+      .first();
     expect(chips.length).toBeGreaterThan(3);
-    expect(sumOf(chips.map((c) => (c === "Even" ? 0 : dollars(c))))).toBe(dollars(header));
+    expect(sumOf(await Promise.all(chips.map(chipDollars)))).toBe(await chipDollars(header));
     const groceries = await page
       .locator(".plan-row", { hasText: "Groceries" })
       .locator("td.num")
@@ -77,12 +81,14 @@ test.describe("figures add up", () => {
         const kids: typeof rows = [];
         for (let k = i + 1; rows[k]?.child; k += 1) kids.push(rows[k] as (typeof rows)[number]);
         const kidsChange = kids.map((k) =>
-          k.cells[change] === "-" ? 0 : dollars(k.cells[change] ?? ""),
+          k.cells[change] === "-" ? 0 : signedBy(k.cells[change] ?? "", k.cents[change] ?? null),
         );
         expect(sumOf(kids.map((k) => dollars(k.cells[net] ?? "")))).toBe(
           dollars(group.cells[net] ?? ""),
         );
-        expect(sumOf(kidsChange)).toBe(dollars(group.cells[change] ?? ""));
+        expect(sumOf(kidsChange)).toBe(
+          signedBy(group.cells[change] ?? "", group.cents[change] ?? null),
+        );
       }
     });
   }
@@ -94,11 +100,17 @@ test.describe("figures add up", () => {
     await press(page, "Table");
     const rows = await tableRows(page);
     const header = await page.locator(".flow-table thead th").allInnerTexts();
-    const groceries = rows.find((r) => r.cells[0] === "Groceries")?.cells ?? [];
+    const row = rows.find((r) => r.cells[0] === "Groceries");
+    const groceries = row?.cells ?? [];
     expect(
       dollars(groceries[header.indexOf("Net")] ?? "") -
         dollars(groceries[header.indexOf("Avg month")] ?? ""),
-    ).toBe(dollars(groceries[header.indexOf("Change")] ?? ""));
+    ).toBe(
+      signedBy(
+        groceries[header.indexOf("Change")] ?? "",
+        row?.cents[header.indexOf("Change")] ?? null,
+      ),
+    );
   });
 
   test("a net-in node keeps one sign in the amount and the chip", async ({ page }) => {
@@ -243,8 +255,13 @@ test.describe("spending chart tooltip", () => {
       const spent = read("Spent");
       const avg = read("Avg month");
       const difference = read("Difference");
+      const marked = tip.locator("[data-cents]").first();
+      const differenceCents = (await marked.count())
+        ? await marked.getAttribute("data-cents")
+        : null;
       const spend = (text: string) => (text.startsWith("+") ? -dollars(text) : dollars(text));
-      if (spent && avg && difference) expect(spend(spent) - spend(avg)).toBe(dollars(difference));
+      if (spent && avg && difference)
+        expect(spend(spent) - spend(avg)).toBe(signedBy(difference, Number(differenceCents)));
       const rect = (await tip.boundingBox())!;
       expect(rect.x).toBeGreaterThanOrEqual(box.x - 1);
       expect(rect.x + rect.width).toBeLessThanOrEqual(box.x + box.width + 1);
