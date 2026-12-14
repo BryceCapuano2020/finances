@@ -7,6 +7,17 @@ import { preferencesObject } from "./preferences.ts";
 import { ruleObject } from "./rule.ts";
 import { transactionObject } from "./transaction.ts";
 
+export {
+  type AnyArg,
+  type Arg,
+  type Args,
+  argOf,
+  argsSchema,
+  type ListArg,
+  type ObjectArg,
+  type ScalarArg,
+  validateArgs,
+} from "./args.ts";
 export type {
   ObjectDefinition,
   ObjectName,

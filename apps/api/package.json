@@ -10,12 +10,17 @@
     "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy"
   },
   "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.4.2",
     "@finances/core": "*",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.36.2",
     "hono": "5.0.1",
-    "jose": "6.3.1"
+    "jose": "6.3.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261209.1",
+    "@modelcontextprotocol/client": "2.4.0",
     "@types/node": "24.19.5",
     "wrangler": "4.173.1"
   }

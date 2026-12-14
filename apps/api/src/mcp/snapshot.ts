@@ -1,0 +1,56 @@
+import { argsSchema } from "@finances/core";
+import { isWrite, type ToolDef } from "./contract.ts";
+import { ordered } from "./registry.ts";
+import { WRITE_RESULT, writeInput } from "./shapes.ts";
+
+type Schema = { required?: string[]; properties?: Record<string, unknown> };
+
+export interface ToolSnapshot {
+  name: string;
+  title: string;
+  scope: string;
+  annotations: object;
+  input: Schema;
+  output: Schema;
+}
+
+export interface ContractFile {
+  version: number;
+  baseline: ToolSnapshot[];
+  tools: ToolSnapshot[];
+}
+
+export const snapshotTools = (tools: readonly ToolDef[]): ToolSnapshot[] =>
+  ordered(tools).map((t) => ({
+    name: t.name,
+    title: t.title,
+    scope: t.scope,
+    annotations: t.annotations,
+    input: argsSchema(isWrite(t) ? writeInput(t.input) : t.input) as Schema,
+    output: argsSchema(isWrite(t) ? WRITE_RESULT : t.output) as Schema,
+  }));
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+const keeps = (was: Schema, now: Schema) =>
+  Object.entries(was.properties ?? {}).every(([k, s]) => same(now.properties?.[k], s));
+
+export const breakingChanges = (baseline: ToolSnapshot[], tools: ToolSnapshot[]): string[] =>
+  baseline.flatMap((was) => {
+    const now = tools.find((t) => t.name === was.name);
+    if (!now) return [`${was.name} was removed`];
+    const problems: string[] = [];
+    if (now.scope !== was.scope) problems.push(`${was.name} changed scope`);
+    const newlyRequired = (now.input.required ?? []).filter(
+      (r) => !was.input.required?.includes(r),
+    );
+    if (newlyRequired.length) problems.push(`${was.name} now requires ${newlyRequired.join(", ")}`);
+    if (!keeps(was.input, now.input)) problems.push(`${was.name} changed an input`);
+    if (!keeps(was.output, now.output)) problems.push(`${was.name} changed an output`);
+    return problems;
+  });
+
+export const nextContract = (file: ContractFile, tools: ToolSnapshot[]): ContractFile =>
+  breakingChanges(file.baseline, tools).length
+    ? { version: file.version + 1, baseline: tools, tools }
+    : { ...file, tools };

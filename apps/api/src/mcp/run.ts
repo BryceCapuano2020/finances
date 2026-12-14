@@ -1,0 +1,154 @@
+import {
+  fail,
+  isWrite,
+  type Outcome,
+  ok,
+  type ToolContext,
+  type ToolDef,
+  type WritePlan,
+  type WriteResult,
+  type WriteToolDef,
+} from "./contract.ts";
+import { argsHash, LIMITS, type LimitStore } from "./limits.ts";
+
+const SHOWN_ROWS = 50;
+
+export type CallContext = (summary: string) => ToolContext;
+
+interface WriteControls {
+  dry_run?: boolean;
+  idempotency_key?: string;
+  preview_handle?: string;
+}
+
+const refuseScope = (tool: ToolDef) =>
+  fail({
+    code: "insufficient_scope",
+    message: `${tool.name} needs the ${tool.scope} scope`,
+    fix: `Reconnect and grant ${tool.scope}`,
+  });
+
+const resultOf = (
+  plan: WritePlan<unknown>,
+  changeId: string | null,
+  dryRun: boolean,
+  dailyRowsLeft: number,
+): WriteResult => ({
+  change_id: changeId,
+  dry_run: dryRun,
+  rows_changed: plan.rows,
+  rows: plan.preview.slice(0, SHOWN_ROWS).map((r) => ({
+    entity: r.entity,
+    entity_id: r.entityId,
+    field: r.field,
+    before: r.before,
+    after: r.after,
+    ...(r.label === undefined ? {} : { label: r.label }),
+  })),
+  more_rows: Math.max(0, plan.preview.length - SHOWN_ROWS),
+  summary: plan.summary,
+  daily_rows_left: dailyRowsLeft,
+});
+
+const checkHandle = async (
+  limits: LimitStore,
+  tool: string,
+  hash: string,
+  handle: string | undefined,
+): Promise<Outcome<null>> => {
+  if (!handle)
+    return fail({
+      code: "dry_run_required",
+      message: `This call changes more than ${LIMITS.previewAboveRows} rows`,
+      fix: "Run it with dry_run: true, then repeat it with the returned preview_handle",
+      example: { dry_run: true },
+    });
+  const check = await limits.checkPreview(handle, tool, hash);
+  if (check === "ok") return ok(null);
+  return fail({
+    code: check,
+    message:
+      check === "preview_expired"
+        ? "The preview handle expired"
+        : "The preview handle does not match this call",
+    fix: "Run the same call with dry_run: true for a new preview_handle",
+  });
+};
+
+const runWrite = async (
+  tool: WriteToolDef<unknown, unknown>,
+  args: Record<string, unknown>,
+  context: CallContext,
+  limits: LimitStore,
+): Promise<Outcome<WriteResult>> => {
+  const ctx = context(tool.title);
+  const {
+    dry_run: dryRun = false,
+    idempotency_key: key,
+    preview_handle: handle,
+    ...input
+  } = args as WriteControls & Record<string, unknown>;
+  const hash = await argsHash(tool.name, input);
+  if (key && !dryRun) {
+    const prior = await limits.replay(key);
+    if (prior && prior.hash !== hash)
+      return fail({
+        code: "idempotency_conflict",
+        message: "This idempotency_key was used with other arguments",
+        fix: "Use a new idempotency_key for a different call",
+      });
+    if (prior) return ok(prior.result as WriteResult);
+  }
+  const planned = await tool.plan(input, ctx);
+  if (!planned.ok) return planned;
+  const plan = planned.value;
+  const counted = tool.limits === "counted";
+  const left = Math.max(0, ctx.connection.dailyRowCap - (await limits.rowsUsedToday()));
+  const large = counted && plan.rows > LIMITS.previewAboveRows;
+  if (dryRun) {
+    const result = resultOf(plan, null, true, left);
+    if (!large) return ok(result);
+    const { handle: preview_handle, expiresAt } = await limits.savePreview(
+      tool.name,
+      hash,
+      plan.rows,
+    );
+    return ok({ ...result, preview_handle, expires_at: expiresAt });
+  }
+  if (large) {
+    const checked = await checkHandle(limits, tool.name, hash, handle);
+    if (!checked.ok) return checked;
+  }
+  if (counted && plan.rows > left)
+    return fail({
+      code: "daily_limit",
+      message: `This call changes ${plan.rows} rows and ${left} are left today`,
+      fix: "Try again after the reset, or ask the owner to raise the daily cap in Settings",
+      details: { daily_rows_left: left, resets_on: limits.resetsOn() },
+    });
+  const applied = await tool.apply(plan.ops, context(plan.summary));
+  if (!applied.ok) return applied;
+  if (counted) await limits.addRows(plan.rows);
+  const result = resultOf(plan, applied.value.changeId, false, counted ? left - plan.rows : left);
+  if (key) await limits.remember(key, hash, result);
+  return ok(result);
+};
+
+export const runTool = async (
+  tool: ToolDef,
+  args: Record<string, unknown>,
+  context: CallContext,
+  limits: LimitStore,
+): Promise<Outcome<unknown>> => {
+  const ctx = context(tool.title);
+  if (!ctx.connection.scopes.includes(tool.scope)) return refuseScope(tool);
+  const call = await limits.countCall();
+  if (!call.ok)
+    return fail({
+      code: "call_limit",
+      message: `More than ${LIMITS.callsPerMinute} calls this minute`,
+      fix: `Wait ${call.retryAfterSeconds} seconds, then retry`,
+      details: { retry_after_seconds: call.retryAfterSeconds },
+    });
+  return isWrite(tool) ? runWrite(tool, args, context, limits) : tool.run(args, ctx);
+};

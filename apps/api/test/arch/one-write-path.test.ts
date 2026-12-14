@@ -12,6 +12,11 @@ const INFRA_TABLES = new Set([
   "institution_logos",
   "prices",
   "sync_runs",
+  "mcp_connections",
+  "mcp_auth_requests",
+  "mcp_usage",
+  "mcp_previews",
+  "mcp_idempotency",
 ]);
 
 const BURN_DOWN: Record<string, number> = {

@@ -5,6 +5,10 @@ import { accessConfig, accessGuard } from "./access.ts";
 import { sameOriginWrites } from "./csrf.ts";
 import { d1Ledger } from "./db/ledger.ts";
 import type { Env } from "./env.ts";
+import { authorizeRoutes } from "./mcp/authorize.ts";
+import { withMcp } from "./mcp/provider.ts";
+import { pruneMcp } from "./mcp/prune.ts";
+import { connectionRoutes } from "./routes/connections.ts";
 import { ledgerRoutes } from "./routes/ledger.ts";
 import { monarchAuthRoutes, monarchSource } from "./sources/monarch/index.ts";
 import { plaidRoutes, plaidSource, plaidWebhook } from "./sources/plaid/index.ts";
@@ -24,6 +28,8 @@ export const buildApp = (env: Env) => {
     .use(accessGuard(accessConfig))
     .use(sameOriginWrites((e: Env) => e.APP_ORIGIN))
     .get("/health", (c) => c.json({ ok: true }))
+    .route("/oauth", authorizeRoutes())
+    .route("/api/connections", connectionRoutes())
     .route(
       "/api",
       ledgerRoutes(() => d1Ledger(env.DB)),
@@ -38,20 +44,21 @@ const scheduledJobs = (env: Env) => {
   return {
     sync: () => runSync(d1Ledger(env.DB), sourcesFor(env), today),
     prices: () => syncPrices(env, env.DB, today).then(() => undefined),
+    mcp: () => pruneMcp(env.DB, new Date()),
   };
 };
 
 export const runScheduled = async (
   env: Env,
-  jobs: { sync: () => Promise<void>; prices: () => Promise<void> } = scheduledJobs(env),
+  jobs: Record<string, () => Promise<void>> = scheduledJobs(env),
 ) => {
-  const results = await Promise.allSettled([jobs.sync(), jobs.prices()]);
+  const results = await Promise.allSettled(Object.values(jobs).map((job) => job()));
   for (const r of results)
     if (r.status === "rejected") console.error("scheduled job failed", r.reason);
 };
 
 export default {
-  fetch: (request, env, ctx) => buildApp(env).fetch(request, env, ctx),
+  fetch: withMcp(async (request, env, ctx) => buildApp(env).fetch(request, env, ctx)),
   scheduled: async (_event, env, ctx) => {
     ctx.waitUntil(runScheduled(env));
   },
