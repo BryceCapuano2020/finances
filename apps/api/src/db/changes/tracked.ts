@@ -50,6 +50,7 @@ export const TRACKED: Tracked[] = [
       "type",
       "subtype",
       "mask",
+      "balance_cents",
     ],
     label: nameOf("accounts", "COALESCE(user_name, name)"),
   },

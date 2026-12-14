@@ -5,7 +5,7 @@ import { counted } from "../../rows.ts";
 import { accountsOf, reference, resolveOne } from "./refs.ts";
 
 type ImportInput = Parameters<typeof importStatement.plan>[1];
-type ImportArgs = Omit<ImportInput, "import_id" | "existing">;
+type ImportArgs = Omit<ImportInput, "import_id" | "existing" | "newest_balance_date">;
 
 export const importStatementTool = commandTool<ImportArgs, ImportInput>({
   name: "import_statement",
@@ -22,10 +22,12 @@ export const importStatementTool = commandTool<ImportArgs, ImportInput>({
       account: account.value,
       import_id: `import:${crypto.randomUUID()}`,
       existing: await ctx.ledger.statementRows(account.value, args.start, args.end),
+      newest_balance_date: await ctx.ledger.newestBalanceDate(account.value),
     });
   },
   summary: (_, __, input) => {
     const added = freshRows(input.rows, input.existing).length;
+    if (!added) return `No new rows, ${counted(input.rows.length, "row")} already in the ledger`;
     return `Added ${counted(added, "row")}, skipped ${input.rows.length - added} already in the ledger`;
   },
 });

@@ -99,4 +99,48 @@ describe("import_statement", () => {
     expect(await count(f.db, "SELECT COUNT(*) AS n FROM account_balances")).toBe(0);
     expect(await count(f.db, "SELECT COUNT(*) AS n FROM statement_imports")).toBe(0);
   });
+
+  it("writes nothing when a re-import adds no rows", async () => {
+    const f = await writeFixture();
+    expect((await f.call("import_statement", statement)).ok).toBe(true);
+    const before = await f.dump();
+    const again = await f.call("import_statement", statement);
+    expect(again).toMatchObject({
+      ok: true,
+      value: {
+        change_id: null,
+        rows_changed: 0,
+        summary: "No new rows, 2 rows already in the ledger",
+      },
+    });
+    expect(await f.dump()).toEqual(before);
+    expect(await count(f.db, "SELECT COUNT(*) AS n FROM statement_imports")).toBe(1);
+  });
+
+  const balanceOf = (f: { db: D1Database }, id: string) =>
+    f.db.prepare("SELECT balance_cents FROM accounts WHERE id = ?").bind(id).first("balance_cents");
+
+  it("sets the account balance from the newest statement, and undo restores it", async () => {
+    const f = await writeFixture();
+    const start = await balanceOf(f, "a3");
+    expect(start).not.toBe(5_000);
+    const done = await f.call("import_statement", statement);
+    expect(await balanceOf(f, "a3")).toBe(5_000);
+    expect(done.ok && done.value.rows.some((r) => r.field === "balance_cents")).toBe(true);
+    const id = done.ok ? done.value.change_id : null;
+    expect((await f.call("undo_change", { change_id: id })).ok).toBe(true);
+    expect(await balanceOf(f, "a3")).toBe(start);
+  });
+
+  it("leaves the account balance alone for an older statement", async () => {
+    const f = await writeFixture();
+    await f.db
+      .prepare(
+        "INSERT INTO account_balances (account_id, date, balance_cents) VALUES ('a3', '2030-03-01', 7700)",
+      )
+      .run();
+    const start = await balanceOf(f, "a3");
+    expect((await f.call("import_statement", statement)).ok).toBe(true);
+    expect(await balanceOf(f, "a3")).toBe(start);
+  });
 });
