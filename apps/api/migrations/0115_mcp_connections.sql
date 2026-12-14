@@ -17,14 +17,6 @@ CREATE TABLE mcp_auth_requests (
   client_name TEXT NOT NULL,
   expires_at TEXT NOT NULL
 );
-CREATE TABLE mcp_sessions (
-  id TEXT PRIMARY KEY,
-  connection_id TEXT NOT NULL,
-  mcp_session_id TEXT,
-  opened_at TEXT NOT NULL,
-  last_write_at TEXT NOT NULL
-);
-CREATE INDEX mcp_sessions_connection ON mcp_sessions (connection_id, last_write_at);
 CREATE TABLE mcp_usage (
   connection_id TEXT NOT NULL,
   bucket TEXT NOT NULL,

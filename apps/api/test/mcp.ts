@@ -27,8 +27,8 @@ export const testContext = (options: TestContextOptions = {}) => {
     ...(options.accountIds && { accountIds: options.accountIds }),
   });
   const now = options.now ?? new Date("2026-03-15T12:00:00Z");
-  return {
-    db,
-    ctx: toolContext({ db, connection, sessionId: options.sessionId ?? "session-1", now }),
-  };
+  const sessionId = options.sessionId ?? "session-1";
+  const context = (summary: string) =>
+    toolContext({ db, connection, call: { tool: "test_tool", summary, sessionId }, now });
+  return { db, ctx: context("Test call"), context };
 };

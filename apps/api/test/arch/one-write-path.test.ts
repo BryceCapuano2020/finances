@@ -14,7 +14,6 @@ const INFRA_TABLES = new Set([
   "sync_runs",
   "mcp_connections",
   "mcp_auth_requests",
-  "mcp_sessions",
   "mcp_usage",
   "mcp_previews",
   "mcp_idempotency",

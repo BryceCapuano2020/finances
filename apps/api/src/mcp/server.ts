@@ -1,21 +1,15 @@
 import { McpServer } from "@modelcontextprotocol/server";
-import {
-  type ConnectionInfo,
-  isWrite,
-  type Outcome,
-  type ToolContext,
-  type ToolDef,
-} from "./contract.ts";
+import { type ConnectionInfo, isWrite, type Outcome, type ToolDef } from "./contract.ts";
 import type { LimitStore } from "./limits.ts";
 import { ordered } from "./registry.ts";
-import { runTool } from "./run.ts";
+import { type CallContext, runTool } from "./run.ts";
 import { standardSchema } from "./schema.ts";
 import { WRITE_RESULT, writeInput } from "./shapes.ts";
 
 const SERVER_VERSION = "1.0.0";
 
 export interface Prepared {
-  ctx: ToolContext;
+  context: CallContext;
   limits: LimitStore;
 }
 
@@ -49,8 +43,8 @@ export const mcpServer = (
         annotations: tool.annotations,
       },
       async (args) => {
-        const { ctx, limits } = await prepare(tool);
-        return respond(await runTool(tool, args, ctx, limits));
+        const { context, limits } = await prepare(tool);
+        return respond(await runTool(tool, args, context, limits));
       },
     );
   }

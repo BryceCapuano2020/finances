@@ -7,7 +7,6 @@ import { type ConnectionInfo, isWrite, type ToolDef } from "./contract.ts";
 import { limitStore } from "./limits.ts";
 import { READ, WRITE } from "./scopes.ts";
 import { mcpServer } from "./server.ts";
-import { resolveSession } from "./session.ts";
 
 type Authed = { auth?: OAuthResourceAuth; props?: { connectionId?: string } };
 
@@ -52,20 +51,17 @@ export const mcpApiHandler = (tools: readonly ToolDef[]) => ({
     if (asksWrite && !connection.scopes.includes(WRITE))
       return insufficientScope(auth, [READ, WRITE]);
     const mcpSessionId = request.headers.get("mcp-session-id");
-    const prepare = async (tool: ToolDef) => {
-      const sessionId = await resolveSession(
-        env.DB,
-        connection.id,
-        mcpSessionId,
-        now,
-        newId,
-        isWrite(tool),
-      );
-      return {
-        ctx: toolContext({ db: env.DB, connection, sessionId, now, timeZone: env.APP_TIME_ZONE }),
-        limits: limitStore(env.DB, connection.id, now, env.APP_TIME_ZONE, newId),
-      };
-    };
+    const prepare = async (tool: ToolDef) => ({
+      context: (summary: string) =>
+        toolContext({
+          db: env.DB,
+          connection,
+          call: { tool: tool.name, summary, ...(mcpSessionId && { sessionId: mcpSessionId }) },
+          now,
+          timeZone: env.APP_TIME_ZONE,
+        }),
+      limits: limitStore(env.DB, connection.id, now, env.APP_TIME_ZONE, newId),
+    });
     return createMcpHandler(() => mcpServer(tools, connection, prepare))(request, env, ctx);
   },
 });

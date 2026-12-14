@@ -3,28 +3,30 @@ import { testContext } from "../../test/mcp.ts";
 import { applied, ping, testUndo, testWrite } from "../../test/mcp-tools.ts";
 import type { Outcome, ToolContext, WriteResult } from "./contract.ts";
 import { LIMITS, limitStore } from "./limits.ts";
+import type { CallContext } from "./run.ts";
 import { runTool } from "./run.ts";
 
 const NOW = new Date("2026-03-15T12:00:00Z");
 let db: D1Database;
 let ctx: ToolContext;
+let context: CallContext;
 let ids = 0;
 const store = (connectionId = "conn-1", now = NOW) =>
   limitStore(db, connectionId, now, "UTC", () => `id-${++ids}`);
 
 beforeEach(() => {
-  ({ db, ctx } = testContext({ now: NOW }));
+  ({ db, ctx, context } = testContext({ now: NOW }));
   applied.length = 0;
 });
 
 const write = async (args: Record<string, unknown>, limits = store(), tool = testWrite) =>
-  (await runTool(tool, { note: "n", ...args }, ctx, limits)) as Outcome<WriteResult>;
+  (await runTool(tool, { note: "n", ...args }, context, limits)) as Outcome<WriteResult>;
 
 const code = (o: Outcome<unknown>) => (o.ok ? "ok" : o.error.code);
 
 describe("runTool", () => {
   it("checks the scope inside the handler", async () => {
-    const read = testContext({ scopes: ["ledger:read"] }).ctx;
+    const read = testContext({ scopes: ["ledger:read"] }).context;
     expect(code(await runTool(testWrite, { rows: 1, note: "n" }, read, store()))).toBe(
       "insufficient_scope",
     );
@@ -39,7 +41,7 @@ describe("runTool", () => {
       rows_changed: 3,
       daily_rows_left: 4997,
     });
-    expect(applied).toEqual([{ rows: 3, sessionId: "session-1" }]);
+    expect(applied).toEqual([3]);
   });
 
   it("shows the first 50 rows and counts the rest", async () => {
@@ -85,7 +87,7 @@ describe("runTool", () => {
 
   it("exempts undo from the cap and the 100-row rule", async () => {
     ctx.connection.dailyRowCap = 10;
-    expect(code(await runTool(testUndo, { rows: 500 }, ctx, store()))).toBe("ok");
+    expect(code(await runTool(testUndo, { rows: 500 }, context, store()))).toBe("ok");
     expect(await store().rowsUsedToday()).toBe(0);
   });
 
@@ -100,13 +102,13 @@ describe("runTool", () => {
   it("limits calls per minute", async () => {
     const limits = store();
     for (let i = 0; i < LIMITS.callsPerMinute; i++)
-      expect(code(await runTool(ping, {}, ctx, limits))).toBe("ok");
-    const r = await runTool(ping, {}, ctx, limits);
+      expect(code(await runTool(ping, {}, context, limits))).toBe("ok");
+    const r = await runTool(ping, {}, context, limits);
     expect(!r.ok && r.error).toMatchObject({
       code: "call_limit",
       details: { retry_after_seconds: 60 },
     });
     const next = store("conn-1", new Date(NOW.getTime() + 60_000));
-    expect(code(await runTool(ping, {}, ctx, next))).toBe("ok");
+    expect(code(await runTool(ping, {}, context, next))).toBe("ok");
   });
 });

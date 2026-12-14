@@ -13,6 +13,8 @@ import { argsHash, LIMITS, type LimitStore } from "./limits.ts";
 
 const SHOWN_ROWS = 50;
 
+export type CallContext = (summary: string) => ToolContext;
+
 interface WriteControls {
   dry_run?: boolean;
   idempotency_key?: string;
@@ -76,9 +78,10 @@ const checkHandle = async (
 const runWrite = async (
   tool: WriteToolDef<unknown, unknown>,
   args: Record<string, unknown>,
-  ctx: ToolContext,
+  context: CallContext,
   limits: LimitStore,
 ): Promise<Outcome<WriteResult>> => {
+  const ctx = context(tool.title);
   const {
     dry_run: dryRun = false,
     idempotency_key: key,
@@ -123,7 +126,7 @@ const runWrite = async (
       fix: "Try again after the reset, or ask the owner to raise the daily cap in Settings",
       details: { daily_rows_left: left, resets_on: limits.resetsOn() },
     });
-  const applied = await tool.apply(plan.ops, ctx);
+  const applied = await tool.apply(plan.ops, context(plan.summary));
   if (!applied.ok) return applied;
   if (counted) await limits.addRows(plan.rows);
   const result = resultOf(plan, applied.value.changeId, false, counted ? left - plan.rows : left);
@@ -134,9 +137,10 @@ const runWrite = async (
 export const runTool = async (
   tool: ToolDef,
   args: Record<string, unknown>,
-  ctx: ToolContext,
+  context: CallContext,
   limits: LimitStore,
 ): Promise<Outcome<unknown>> => {
+  const ctx = context(tool.title);
   if (!ctx.connection.scopes.includes(tool.scope)) return refuseScope(tool);
   const call = await limits.countCall();
   if (!call.ok)
@@ -146,5 +150,5 @@ export const runTool = async (
       fix: `Wait ${call.retryAfterSeconds} seconds, then retry`,
       details: { retry_after_seconds: call.retryAfterSeconds },
     });
-  return isWrite(tool) ? runWrite(tool, args, ctx, limits) : tool.run(args, ctx);
+  return isWrite(tool) ? runWrite(tool, args, context, limits) : tool.run(args, ctx);
 };

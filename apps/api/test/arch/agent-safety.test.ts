@@ -36,9 +36,9 @@ describe("safe agents", () => {
   });
 
   it.each(WRITES)("refuses %s on a read-only grant inside the handler", async (_name, tool) => {
-    const { db, ctx } = testContext({ scopes: ["ledger:read"] });
+    const { db, ctx, context } = testContext({ scopes: ["ledger:read"] });
     const limits = limitStore(db, ctx.connection.id, new Date(), "UTC", () => "x");
-    const outcome = await runTool(tool, {}, ctx, limits);
+    const outcome = await runTool(tool, {}, context, limits);
     expect(!outcome.ok && outcome.error.code).toBe("insufficient_scope");
   });
 
@@ -52,19 +52,19 @@ describe("safe agents", () => {
   });
 
   it("replays a call with the same idempotency key and refuses that key with other input", async () => {
-    const { db, ctx } = testContext();
+    const { db, ctx, context } = testContext();
     const limits = limitStore(db, ctx.connection.id, new Date(), "UTC", () => "x");
     const [, tool] = WRITES[0] ?? [];
     if (!tool) throw new Error("no write tool");
     const args = { rows: 1, note: "n", idempotency_key: "k" };
-    const first = await runTool(tool, args, ctx, limits);
-    expect(await runTool(tool, args, ctx, limits)).toEqual(first);
-    const other = await runTool(tool, { ...args, rows: 2 }, ctx, limits);
+    const first = await runTool(tool, args, context, limits);
+    expect(await runTool(tool, args, context, limits)).toEqual(first);
+    const other = await runTool(tool, { ...args, rows: 2 }, context, limits);
     expect(!other.ok && other.error.code).toBe("idempotency_conflict");
   });
 
-  it.todo("answers 409 stale when the expected before values no longer match (write module)");
-  it.todo("writes nothing when a compare-and-set check fails inside the D1 batch (write module)");
+  it.todo("answers 409 stale when the expected before values no longer match (workstream D)");
+  it.todo("writes nothing when a compare-and-set check fails inside the D1 batch (workstream D)");
 
   it("keeps no tool away from bank sync", () => {
     const reaches = sourceFiles("apps/api/src/mcp").filter((f) =>

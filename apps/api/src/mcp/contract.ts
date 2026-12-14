@@ -54,7 +54,6 @@ export interface ToolContext {
   connection: ConnectionInfo;
   now: string;
   today: IsoDate;
-  sessionId: string;
   allows(accountId: string): boolean;
 }
 

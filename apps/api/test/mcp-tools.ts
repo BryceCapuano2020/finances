@@ -16,7 +16,7 @@ export const ping = defineTool<Record<string, never>, { accounts: number }>({
   run: async (_input, ctx) => ok({ accounts: (await ctx.ledger.accounts()).length }),
 });
 
-export const applied: { rows: number; sessionId: string }[] = [];
+export const applied: number[] = [];
 
 export const testWrite = defineWriteTool<{ rows: number; note: string }, number>({
   name: "test_write",
@@ -46,8 +46,8 @@ export const testWrite = defineWriteTool<{ rows: number; note: string }, number>
         after: note,
       })),
     }),
-  apply: async (rows, ctx) => {
-    applied.push({ rows, sessionId: ctx.sessionId });
+  apply: async (rows) => {
+    applied.push(rows);
     return ok({ changeId: `change-${applied.length}` });
   },
 });
