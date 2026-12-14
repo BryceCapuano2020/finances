@@ -57,3 +57,26 @@ describe("validateArgs", () => {
     expect(validateArgs(ARGS, input)).toEqual({ ok: false, error });
   });
 });
+
+describe("validateArgs ranges and dates", () => {
+  const args = {
+    day: { kind: "date", optional: true },
+    limit: { kind: "integer", min: 1, max: 200, optional: true },
+  } as const satisfies Args;
+
+  it.each(["2026-13-45", "2026-02-30", "2026-00-10"])("refuses the date %s", (day) => {
+    expect(validateArgs(args, { day })).toEqual({ ok: false, error: "day must be a real date" });
+  });
+
+  it("accepts a leap day", () => {
+    expect(validateArgs(args, { day: "2028-02-29" }).ok).toBe(true);
+  });
+
+  it("names the bound a number breaks", () => {
+    expect(validateArgs(args, { limit: 500 })).toEqual({
+      ok: false,
+      error: "limit is at most 200",
+    });
+    expect(validateArgs(args, { limit: 0 })).toEqual({ ok: false, error: "limit is at least 1" });
+  });
+});
