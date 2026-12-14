@@ -7,10 +7,7 @@ const overlaps = (
   a: { x: number; y: number; width: number; height: number },
   b: { x: number; y: number; width: number; height: number },
 ) =>
-  a.x < b.x + b.width &&
-  b.x < a.x + a.width &&
-  a.y < b.y + b.height + GAP &&
-  b.y < a.y + a.height;
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height + GAP && b.y < a.y + a.height;
 
 const clearAtBottom = async (page: Page) => {
   await openDemo(page, "/review");
