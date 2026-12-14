@@ -2,7 +2,14 @@ import type { ChangeBatch, NameOf } from "@finances/core";
 import { ArrowRight, Bot, ListFilter, RefreshCw, User } from "lucide-react";
 import { useState } from "react";
 import { Button } from "../../components/Button.tsx";
-import { actorView, batchMoney, batchSummary, timeLabel, undoneAt } from "../../lib/activity.ts";
+import {
+  actorView,
+  batchMoney,
+  batchSummary,
+  skippedLabel,
+  timeLabel,
+  undoneAt,
+} from "../../lib/activity.ts";
 import { Amount } from "./Amount.tsx";
 import { BatchDetail } from "./BatchDetail.tsx";
 
@@ -45,12 +52,14 @@ export const BatchRow = ({
   batches,
   nameOf,
   busy,
+  skipped = 0,
   onUndo,
 }: {
   batch: ChangeBatch;
   batches: ChangeBatch[];
   nameOf: NameOf;
   busy: boolean;
+  skipped?: number;
   onUndo: (batch: ChangeBatch) => void;
 }) => {
   const [open, setOpen] = useState(false);
@@ -89,7 +98,12 @@ export const BatchRow = ({
         </span>
         <span className="act-action">
           {reversed ? (
-            <span className="act-chip">{undoneTime ? `Undone ${undoneTime}` : "Undone"}</span>
+            <>
+              <span className="act-chip">{undoneTime ? `Undone ${undoneTime}` : "Undone"}</span>
+              {skipped > 0 ? (
+                <span className="act-chip skipped">{skippedLabel(skipped)}</span>
+              ) : null}
+            </>
           ) : batch.counts ? null : (
             <Button disabled={busy} aria-label={`Undo ${what}`} onClick={() => onUndo(batch)}>
               Undo

@@ -1,13 +1,27 @@
-import type { ChangeBatch } from "@finances/core";
+import type { ChangeBatch, ChangeRow } from "@finances/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, errorMessage, getJson, postJson } from "../api.ts";
 import { useToast } from "../components/Toast.tsx";
 import { useData } from "../data.tsx";
-import { batchSummary, demoUndo, markUndone, nameLookup } from "../lib/activity.ts";
+import {
+  applyUndo,
+  batchSummary,
+  demoUndo,
+  nameLookup,
+  sessionKey,
+  sessionPending,
+  skippedLabel,
+  type UndoResult,
+} from "../lib/activity.ts";
 
 interface Page {
   batches: ChangeBatch[];
   next: string | null;
+}
+
+interface DemoUndone {
+  batch: ChangeBatch;
+  skipped: ChangeRow[];
 }
 
 export type ActivityStatus = "loading" | "ready" | "failed";
@@ -16,28 +30,44 @@ const PAGE_SIZE = 50;
 const DEMO_CLOCK = "T15:30:00Z";
 const CHANGED_SINCE = "That item changed since. Nothing was undone.";
 
-const fetchPage = (cursor: string | null): Promise<Page> =>
-  getJson<Page>(`/api/changes?limit=${PAGE_SIZE}${cursor ? `&before=${cursor}` : ""}`);
+const fetchPage = (cursor: string | null, connection: string | null): Promise<Page> =>
+  getJson<Page>(
+    `/api/changes?limit=${PAGE_SIZE}${cursor ? `&before=${cursor}` : ""}${
+      connection ? `&connection=${encodeURIComponent(connection)}` : ""
+    }`,
+  );
 
-const demoPage = async (): Promise<Page> => ({
-  batches: (await import("../fixtureChanges.ts")).demoChanges(),
-  next: null,
+const connectionOf = (batch: ChangeBatch): string | undefined =>
+  batch.connectionId ?? (batch.actor.kind === "agent" ? batch.actor.connectionId : undefined);
+
+const demoPage = async (connection: string | null): Promise<Page> => {
+  const all = (await import("../fixtureChanges.ts")).demoChanges();
+  const batches = connection
+    ? all.filter((b) => (connection === "app" ? !connectionOf(b) : connectionOf(b) === connection))
+    : all;
+  return { batches, next: null };
+};
+
+const fromResponse = ({ skipped = [], ...batch }: ChangeBatch & { skipped?: ChangeRow[] }) => ({
+  batches: [batch],
+  skipped,
 });
 
-export const useActivity = () => {
+export const useActivity = (connection: string | null) => {
   const { demo, snapshot, today } = useData();
   const toast = useToast();
   const [batches, setBatches] = useState<ChangeBatch[]>([]);
   const [next, setNext] = useState<string | null>(null);
   const [status, setStatus] = useState<ActivityStatus>("loading");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [skipped, setSkipped] = useState<Record<string, number>>({});
   const loadingMore = useRef(false);
   const undone = useRef(0);
   const nameOf = useMemo(() => nameLookup(snapshot.categories), [snapshot.categories]);
 
   const load = useCallback(() => {
     setStatus("loading");
-    (demo ? demoPage() : fetchPage(null)).then(
+    (demo ? demoPage(connection) : fetchPage(null, connection)).then(
       (page) => {
         setBatches(page.batches);
         setNext(page.next);
@@ -45,7 +75,7 @@ export const useActivity = () => {
       },
       () => setStatus("failed"),
     );
-  }, [demo]);
+  }, [demo, connection]);
 
   useEffect(load, [load]);
 
@@ -53,7 +83,7 @@ export const useActivity = () => {
     if (!next || loadingMore.current) return;
     loadingMore.current = true;
     try {
-      const page = await fetchPage(next);
+      const page = await fetchPage(next, connection);
       setBatches((current) => [...current, ...page.batches]);
       setNext(page.next);
     } catch (e) {
@@ -61,26 +91,85 @@ export const useActivity = () => {
     } finally {
       loadingMore.current = false;
     }
-  }, [next, toast]);
+  }, [next, connection, toast]);
 
-  const undo = useCallback(
-    async (batch: ChangeBatch) => {
-      setBusyId(batch.id);
+  const finish = useCallback(
+    (result: UndoResult, key: string, message: string) => {
+      setBatches((current) => applyUndo(current, result));
+      const count = result.skipped.length;
+      if (count > 0) setSkipped((current) => ({ ...current, [key]: count }));
+      toast.show(count > 0 ? `${message}, ${skippedLabel(count)}` : message);
+    },
+    [toast],
+  );
+
+  const failed = useCallback(
+    (e: unknown) =>
+      toast.show(e instanceof ApiError && e.status === 409 ? CHANGED_SINCE : errorMessage(e)),
+    [toast],
+  );
+
+  const demoUndone = useCallback(
+    async (batch: ChangeBatch): Promise<DemoUndone> => {
       undone.current += 1;
+      const id = `undo-${undone.current}`;
+      const { changedSince } = await import("../fixtureChanges.ts");
+      return demoUndo(batch, id, `${today}${DEMO_CLOCK}`, changedSince);
+    },
+    [today],
+  );
+
+  const guarded = useCallback(
+    async (key: string, work: () => Promise<void>) => {
+      setBusyId(key);
       try {
-        const made = demo
-          ? demoUndo(batch, `undo-${undone.current}`, `${today}${DEMO_CLOCK}`)
-          : await postJson<ChangeBatch>(`/api/changes/${batch.id}/undo`);
-        setBatches((current) => [made, ...markUndone(current, batch.id, made.id)]);
-        toast.show(`Undid ${batchSummary(batch, nameOf).what}`);
+        await work();
       } catch (e) {
-        toast.show(e instanceof ApiError && e.status === 409 ? CHANGED_SINCE : errorMessage(e));
+        failed(e);
       } finally {
         setBusyId(null);
       }
     },
-    [demo, today, nameOf, toast],
+    [failed],
   );
 
-  return { batches, hasMore: next !== null, status, busyId, nameOf, more, undo, retry: load };
+  const undo = useCallback(
+    (batch: ChangeBatch) =>
+      guarded(batch.id, async () => {
+        const result = demo
+          ? await demoUndone(batch).then((r) => ({ batches: [r.batch], skipped: r.skipped }))
+          : fromResponse(await postJson(`/api/changes/${batch.id}/undo`));
+        finish(result, batch.id, `Undid ${batchSummary(batch, nameOf).what}`);
+      }),
+    [demo, demoUndone, finish, guarded, nameOf],
+  );
+
+  const undoSession = useCallback(
+    (sessionId: string) =>
+      guarded(sessionKey(sessionId), async () => {
+        const result = demo
+          ? await Promise.all(
+              sessionPending(batches.filter((b) => b.sessionId === sessionId)).map(demoUndone),
+            ).then((all) => ({
+              batches: all.map((r) => r.batch),
+              skipped: all.flatMap((r) => r.skipped),
+            }))
+          : await postJson<UndoResult>(`/api/changes/sessions/${sessionId}/undo`);
+        finish(result, sessionKey(sessionId), "Undid session");
+      }),
+    [demo, batches, demoUndone, finish, guarded],
+  );
+
+  return {
+    batches,
+    hasMore: next !== null,
+    status,
+    busyId,
+    skipped,
+    nameOf,
+    more,
+    undo,
+    undoSession,
+    retry: load,
+  };
 };

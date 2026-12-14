@@ -93,13 +93,15 @@ test("the Plan comparison is a saved preference", async ({ page }) => {
   expect(await page.evaluate(() => localStorage.getItem("plan-compare"))).toBeNull();
 });
 
-test("Display sits after Activity in the Settings sub-nav with no count", async ({ page }) => {
+test("Display sits after Activity and before Agents in the Settings sub-nav with no count", async ({
+  page,
+}) => {
   await openDemo(page, "/settings/display");
   await expect(page.locator("main h1")).toHaveText("Display");
   const nav = page.getByRole("navigation", { name: "Main" });
   const links = nav.locator('a[href*="#/settings/"]');
   const labels = await links.allInnerTexts();
-  expect(labels.slice(-2).map((t) => t.trim())).toEqual(["Activity", "Display"]);
+  expect(labels.slice(-3).map((t) => t.trim())).toEqual(["Activity", "Display", "Agents"]);
   await expect(nav.getByRole("link", { name: "Display", exact: true })).toHaveAttribute(
     "aria-current",
     "page",
