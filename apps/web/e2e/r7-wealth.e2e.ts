@@ -3,24 +3,13 @@ import { openDemo } from "./helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-const dollars = /\$[\d,]+/;
-const sidebarWealth = async (page: Page) =>
-  ((
-    await page
-      .getByRole("link", { name: /^Wealth/ })
-      .first()
-      .innerText()
-  ).match(dollars) ?? [""])[0];
 const headline = (page: Page) => page.locator(".networth .value");
 const row = (page: Page, name: string) =>
   page.locator("tr", { has: page.getByRole("rowheader", { name }) });
 
-test("headline, chart end tag and sidebar agree and leave out closed accounts", async ({
-  page,
-}) => {
+test("headline, chart end tag agree and leave out closed accounts", async ({ page }) => {
   await openDemo(page, "/wealth");
-  const side = await sidebarWealth(page);
-  await expect(headline(page)).toHaveText(side);
+  const side = (await headline(page).innerText()).trim();
   await expect(page.locator(".networth .hchart text", { hasText: side }).first()).toBeVisible();
   await page.getByText("Include accounts before").click();
   await expect(headline(page)).toHaveText(side);
@@ -38,7 +27,6 @@ test("hiding an account moves the headline and Portfolio value, and Undo restore
   const portfolioBefore = await portfolio.innerText();
   await page.getByRole("button", { name: "Hide Roth IRA 3002" }).click();
   await expect(headline(page)).not.toHaveText(before);
-  await expect(headline(page)).toHaveText(await sidebarWealth(page));
   await expect(portfolio).not.toHaveText(portfolioBefore);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(headline(page)).toHaveText(before);

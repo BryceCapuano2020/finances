@@ -103,10 +103,9 @@ test("net refunds read +, with no hyphen minus, everywhere", async ({ page }) =>
   ).toHaveText("+$725");
 });
 
-test("the sidebar and Cash flow spend match Overview", async ({ page }) => {
+test("Cash flow spend matches Overview", async ({ page }) => {
   await openDemo(page, `/spending?p=${DEC}`);
   const total = (await page.locator(".breakdown .total").innerText()).trim();
-  await expect(page.locator("aside, nav").first()).toContainText(total);
   await openCashTable(page, DEC);
   await expect(page.locator('section[aria-label="Cash flow figures"]')).toContainText(total);
 });

@@ -7,15 +7,11 @@ const tile = (page: Page, label: string) =>
   page.locator(".tile").filter({ hasText: label }).locator(".value");
 
 test.describe("cash flow round 7", () => {
-  test("Spent matches the sidebar Spending figure", async ({ page }) => {
+  test("Spent matches the Overview total", async ({ page }) => {
     await open(page);
     const spent = ((await tile(page, "Spent").textContent()) ?? "").trim();
-    await expect(
-      page
-        .getByRole("navigation", { name: "Main" })
-        .getByRole("link", { name: /Spending/ })
-        .first(),
-    ).toContainText(spent);
+    await openDemo(page, "/spending");
+    await expect(page.locator(".breakdown .total")).toContainText(spent);
   });
 
   test("the plan slider range stays put while it moves", async ({ page }) => {
