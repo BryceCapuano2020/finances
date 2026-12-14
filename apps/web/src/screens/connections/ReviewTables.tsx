@@ -14,9 +14,9 @@ export const LikelyTable = ({
   onToggle: (plaidId: string) => void;
 }) =>
   pairs.length === 0 ? null : (
-    <div className="sect">
+    <div className="px-sect">
       <h3>Likely matches</h3>
-      <div className="tbl">
+      <div className="px-tbl">
         <table>
           <thead>
             <tr>
@@ -52,9 +52,9 @@ export const LikelyTable = ({
 
 export const UnmatchedTable = ({ title, rows }: { title: string; rows: BriefRow[] | undefined }) =>
   !rows || rows.length === 0 ? null : (
-    <div className="sect">
+    <div className="px-sect">
       <h3>{title}</h3>
-      <div className="tbl">
+      <div className="px-tbl">
         <table>
           <thead>
             <tr>

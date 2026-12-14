@@ -14,17 +14,17 @@ export const AccountsPanel = ({
   onKeep: (account: Account) => void;
   onRemove: () => void;
 }) => (
-  <div className="alist">
+  <div className="px-alist">
     {accounts.map((a) => {
       const Icon = iconFor(a.type);
       return (
-        <div className="ar" key={a.id}>
-          <div className="ar-name">
+        <div className="px-ar" key={a.id}>
+          <div className="px-ar-name">
             <span className="px-ico sm">
               <Icon aria-hidden="true" strokeWidth={2} />
             </span>
             <span>{a.name}</span>
-            {a.mask ? <span className="ar-mask">{a.mask}</span> : null}
+            {a.mask ? <span className="px-ar-mask">{a.mask}</span> : null}
           </div>
           {a.source === "manual" ? (
             <Chip>
@@ -40,7 +40,7 @@ export const AccountsPanel = ({
         </div>
       );
     })}
-    <div className="ar-foot">
+    <div className="px-ar-foot">
       <button type="button" className="px-link" onClick={onRemove}>
         <Trash2 aria-hidden="true" strokeWidth={2} />
         Remove bank

@@ -25,7 +25,7 @@ test.describe("states", () => {
     await expect(synced).toContainText("12 minutes ago");
     await expect(bank(page, "Cedar Credit Union")).toContainText("Gathering history");
     await expect(bank(page, "Cedar Credit Union")).toContainText("42%");
-    await expect(bank(page, "Cedar Credit Union").locator(".prog i")).toHaveCSS("width", /px/);
+    await expect(bank(page, "Cedar Credit Union").locator(".px-prog i")).toHaveCSS("width", /px/);
     await expect(bank(page, "Harbor Card")).toContainText("Ready to review");
     await expect(bank(page, "Harbor Card").getByRole("button", { name: "Review" })).toBeVisible();
     await expect(bank(page, "Example Card Co")).toContainText("Sign in needed");
@@ -89,7 +89,7 @@ test.describe("accounts", () => {
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    const first = row.locator(".ar").first();
+    const first = row.locator(".px-ar").first();
     await first.getByRole("button", { name: "Keep by statement" }).click();
     await expect(first).toContainText("By statement");
     expect(patches).toEqual([{ source: "manual" }]);

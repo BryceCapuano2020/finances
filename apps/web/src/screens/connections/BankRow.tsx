@@ -94,7 +94,7 @@ export const BankRow = ({
         <div className="px-label">{view.metaLabel}</div>
         <div className="v">{view.meta}</div>
         {view.percent === null ? null : (
-          <div className="prog">
+          <div className="px-prog">
             <i style={{ width: `${view.percent}%` }} />
           </div>
         )}

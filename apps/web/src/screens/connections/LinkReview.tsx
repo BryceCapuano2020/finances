@@ -18,7 +18,7 @@ const NOTES = [
 ];
 
 const Done = ({ saved, name }: { saved: boolean; name: string }) => (
-  <div className="done">
+  <div className="px-done">
     <span className="px-ico">
       {saved ? (
         <CircleCheck aria-hidden="true" strokeWidth={2} />
@@ -91,7 +91,7 @@ export const LinkReview = () => {
               />
             ))}
             <ErrorText message={review.error} />
-            <div className="bar-actions">
+            <div className="px-bar">
               {missing > 0 ? (
                 <Chip tone="caution">
                   <TriangleAlert size={12} aria-hidden="true" strokeWidth={2} />

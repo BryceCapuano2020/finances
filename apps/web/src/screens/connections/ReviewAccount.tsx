@@ -30,7 +30,7 @@ const icon = (type: string) =>
   type === "credit" ? CreditCard : type === "investment" ? TrendingUp : Landmark;
 
 const Figure = ({ label, value }: { label: string; value: number }) => (
-  <div className="fig">
+  <div className="px-fig">
     <div className="px-label">{label}</div>
     <div className="v">{value}</div>
   </div>
@@ -39,7 +39,7 @@ const Figure = ({ label, value }: { label: string; value: number }) => (
 const Balance = ({ account }: { account: Account }) => {
   const off = account.tieOut && !account.tieOut.ties ? account.tieOut.difference_cents : 0;
   return (
-    <div className="fig bal">
+    <div className="px-fig bal">
       <div className="px-label">Balance</div>
       <div className="v sm">
         {off === 0 ? (
@@ -77,15 +77,15 @@ export const ReviewAccount = ({
   const tag = accountTag(account, pick);
   const options = optionsFor(account, nameOf);
   return (
-    <section className="acct" aria-label={account.name}>
-      <div className="ahead">
-        <div className="ahead-who">
+    <section className="px-acct" aria-label={account.name}>
+      <div className="px-ahead">
+        <div className="px-ahead-who">
           <span className="px-ico">
             <Icon aria-hidden="true" strokeWidth={2} />
           </span>
           <div>
             <b>{account.name}</b>
-            {account.mask ? <span className="ahead-mask">Ending {account.mask}</span> : null}
+            {account.mask ? <span className="px-ahead-mask">Ending {account.mask}</span> : null}
           </div>
         </div>
         <Chip tone={TAG_TONES[tag]}>
@@ -97,13 +97,13 @@ export const ReviewAccount = ({
           {TAG_LABELS[tag]}
         </Chip>
       </div>
-      <div className="match">
+      <div className="px-match">
         <div className="px-label">Matches</div>
-        <div className="opts" role="radiogroup" aria-label={`Match for ${account.name}`}>
+        <div className="px-opts" role="radiogroup" aria-label={`Match for ${account.name}`}>
           {options.map((o) => {
             const on = pick === o.value;
             return (
-              <label key={o.label} className="opt">
+              <label key={o.label} className="px-opt">
                 <input
                   type="radio"
                   name={`match-${account.plaidAccount}`}
@@ -117,7 +117,7 @@ export const ReviewAccount = ({
           })}
         </div>
       </div>
-      <div className="figs">
+      <div className="px-figs">
         <Figure label="Sure matches" value={account.adopted.sure} />
         <Figure label="Likely matches" value={account.adopted.likely.length} />
         <Figure label="Unmatched ledger" value={account.unmatched.monarch} />
@@ -126,7 +126,7 @@ export const ReviewAccount = ({
         <Balance account={account} />
       </div>
       {rowTotal(account) > 0 ? (
-        <details className="px-details rows-det">
+        <details className="px-details px-rows-det">
           <summary>
             Rows <ChevronDown aria-hidden="true" strokeWidth={2} />
           </summary>

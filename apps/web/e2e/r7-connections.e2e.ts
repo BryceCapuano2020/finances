@@ -125,6 +125,6 @@ test("every account sits under the connection that feeds it", async ({ page }) =
   await openDemo(page, "/settings/connections");
   const row = rowOf(page, "Example Brokerage");
   await row.getByRole("button", { name: "Accounts" }).click();
-  await expect(row.locator(".ar")).toHaveCount(2);
-  await expect(row.locator(".ar").first()).toContainText("3001");
+  await expect(row.locator(".px-ar")).toHaveCount(2);
+  await expect(row.locator(".px-ar").first()).toContainText("3001");
 });

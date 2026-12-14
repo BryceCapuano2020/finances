@@ -14,7 +14,7 @@ const SIZES = [
 const REVIEW = "/settings/connections/review?item=item5";
 
 const account = (page: Page, name: string) =>
-  page.locator(".acct", { has: page.getByText(name, { exact: true }) });
+  page.locator(".px-acct", { has: page.getByText(name, { exact: true }) });
 
 const confirm = (page: Page) => page.getByRole("button", { name: "Confirm" });
 
@@ -23,7 +23,7 @@ test.describe("link review", () => {
     await openDemo(page, REVIEW);
     await expect(page.locator("main h1")).toHaveText("Harbor Card");
     await expect(page.getByText("3 accounts found")).toBeVisible();
-    await expect(page.locator(".acct")).toHaveCount(3);
+    await expect(page.locator(".px-acct")).toHaveCount(3);
     const cash = account(page, "Harbor Cash Card");
     for (const label of [
       "Sure matches",
@@ -33,8 +33,8 @@ test.describe("link review", () => {
       "New history",
       "Balance",
     ])
-      await expect(cash.locator(".fig").getByText(label, { exact: true })).toBeVisible();
-    await expect(cash.locator(".fig", { hasText: "Sure matches" })).toContainText("412");
+      await expect(cash.locator(".px-fig").getByText(label, { exact: true })).toBeVisible();
+    await expect(cash.locator(".px-fig", { hasText: "Sure matches" })).toContainText("412");
     await expect(cash).toContainText("Ties");
     await expect(account(page, "Harbor Rewards Visa")).toContainText("Off by $23");
     await expect(page.locator("main")).not.toContainText(/cost/i);
@@ -99,7 +99,7 @@ test.describe("live", () => {
         return r.fulfill({ json: { ok: true } });
       },
     });
-    await expect(page.locator(".acct")).toHaveCount(3);
+    await expect(page.locator(".px-acct")).toHaveCount(3);
     await account(page, "Harbor Cash Card").getByText("Rows").click();
     await account(page, "Harbor Cash Card")
       .getByRole("checkbox", { name: /Harbor Gas/ })
@@ -129,7 +129,7 @@ test.describe("live", () => {
     await account(page, "Harbor Rewards Visa").getByRole("radio", { name: "New account" }).click();
     await confirm(page).click();
     await expect(page.getByText("A sync is running")).toBeVisible();
-    await expect(page.locator(".acct")).toHaveCount(3);
+    await expect(page.locator(".px-acct")).toHaveCount(3);
   });
 
   test("Discard posts to the discard route", async ({ page }) => {
