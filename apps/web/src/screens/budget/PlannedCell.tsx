@@ -1,7 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { centsToInput, dollarsToCents, parsePlanned, plannedLabel } from "../../lib/moneyInput.ts";
-
-const INVALID_MS = 1200;
+import { centsToInput, parsePlanned, plannedLabel } from "../../lib/moneyInput.ts";
 
 export const PlannedCell = ({
   name,
@@ -20,8 +18,7 @@ export const PlannedCell = ({
   const input = useRef<HTMLInputElement>(null);
   const justOpened = useRef(false);
   const cancelled = useRef(false);
-  const [invalid, setInvalid] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (focusOnMount) input.current?.focus();
@@ -35,38 +32,50 @@ export const PlannedCell = ({
   }, [text]);
 
   return (
-    <input
-      ref={input}
-      className={`cell-input num r ${invalid ? "invalid" : ""}`}
-      aria-invalid={invalid}
-      inputMode="decimal"
-      aria-label={`Budget for ${name}`}
-      value={text ?? (blank ? "" : plannedLabel(cents))}
-      onFocus={() => {
-        cancelled.current = false;
-        justOpened.current = true;
-        setText(centsToInput(cents));
-      }}
-      onChange={(e) => setText(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") e.currentTarget.blur();
-        if (e.key === "Escape") {
-          cancelled.current = true;
-          e.currentTarget.blur();
-        }
-      }}
-      onBlur={() => {
-        const parsed = parsePlanned(text ?? "");
-        const capped = parsed.ok && dollarsToCents(text ?? "") !== parsed.cents;
-        if (!cancelled.current && (!parsed.ok || capped)) {
-          setInvalid(true);
-          clearTimeout(timer.current);
-          timer.current = setTimeout(() => setInvalid(false), INVALID_MS);
-        }
-        if (!cancelled.current && parsed.ok && !capped && parsed.cents !== cents)
-          onSave(parsed.cents);
-        setText(null);
-      }}
-    />
+    <span className="plan-edit">
+      {error ? (
+        <span className="plan-error" role="alert">
+          {error}
+        </span>
+      ) : null}
+      <input
+        ref={input}
+        className={`cell-input cell-editable num r ${error ? "invalid" : ""}`}
+        aria-invalid={error !== null}
+        inputMode="decimal"
+        aria-label={`Budget for ${name}`}
+        value={text ?? (blank ? "" : plannedLabel(cents))}
+        onFocus={() => {
+          cancelled.current = false;
+          justOpened.current = true;
+          setText(error ? (text ?? "") : centsToInput(cents));
+        }}
+        onChange={(e) => {
+          setError(null);
+          setText(e.target.value);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") {
+            cancelled.current = true;
+            e.currentTarget.blur();
+          }
+        }}
+        onBlur={() => {
+          if (cancelled.current) {
+            setError(null);
+            setText(null);
+            return;
+          }
+          const parsed = parsePlanned(text ?? "");
+          if (!parsed.ok) {
+            setError(parsed.error);
+            return;
+          }
+          if (parsed.cents !== cents) onSave(parsed.cents);
+          setText(null);
+        }}
+      />
+    </span>
   );
 };

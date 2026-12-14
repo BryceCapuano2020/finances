@@ -1,6 +1,7 @@
 import {
   type Account,
   addMonths,
+  formatDollars,
   type Goal,
   goalFormErrors,
   goalProgress,
@@ -13,6 +14,8 @@ import { initialMoney, MoneyField, MoneyInput } from "../../components/MoneyFiel
 import { monthLabel } from "../../lib/dates.ts";
 import { dollarsToCents } from "../../lib/moneyInput.ts";
 import { AccountPicker } from "./AccountPicker.tsx";
+
+const wholeMoney = (cents: number): string => (cents === 0 ? "" : formatDollars(cents));
 
 export const GoalForm = ({
   initial,
@@ -33,7 +36,7 @@ export const GoalForm = ({
 }) => {
   const [name, setName] = useState(initial.name);
   const [target, setTarget] = useState(initialMoney(initial.targetCents));
-  const [current, setCurrent] = useState(initialMoney(initial.currentCents));
+  const [current, setCurrent] = useState(wholeMoney(initial.currentCents));
   const [monthly, setMonthly] = useState(initialMoney(initial.monthlyPlannedCents));
   const [month, setMonth] = useState(initial.targetMonth ?? "");
   const shown = new Set(accounts.map((a) => a.id));
@@ -60,7 +63,10 @@ export const GoalForm = ({
     ...initial,
     name: name.trim(),
     targetCents: targetCents ?? 0,
-    currentCents: linked.length > 0 ? initial.currentCents : (currentCents ?? 0),
+    currentCents:
+      linked.length > 0 || current === wholeMoney(initial.currentCents)
+        ? initial.currentCents
+        : (currentCents ?? 0),
     monthlyPlannedCents: monthlyCents ?? 0,
     accountIds: linked,
     targetMonth: month,

@@ -166,6 +166,12 @@ describe("goalFormErrors", () => {
   it("flags a target above the cap", () => {
     expect(goalFormErrors({ ...ok, target: "$1,000,000,000" }).target).toBeDefined();
   });
+  it("flags a monthly or saved value above the same cap", () => {
+    expect(goalFormErrors({ ...ok, monthly: "$10,000,001" }).monthly).toBe("Too large");
+    expect(goalFormErrors({ ...ok, current: "$10,000,001" }).current).toBe("Too large");
+    expect(goalFormErrors({ ...ok, target: "$10,000,000" })).toEqual({});
+    expect(goalFormErrors({ ...ok, target: "$10,000,001" }).target).toBe("Too large");
+  });
   it("ignores the manual saved value when accounts are linked", () => {
     expect(goalFormErrors({ ...ok, linked: 1, current: "abc" })).toEqual({});
     expect(goalFormErrors({ ...ok, current: "abc" }).current).toBeDefined();

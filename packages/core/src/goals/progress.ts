@@ -11,7 +11,7 @@ export interface GoalProgress {
 
 const MAX_PROJECTED_MONTHS = 1200;
 
-const MAX_GOAL_CENTS = 99_999_999_900;
+export const MAX_MONEY_CENTS = 1_000_000_000;
 
 export const goalAccounts = (accounts: Account[]): Account[] =>
   accounts.filter((a) => !a.closedOn && a.type !== "credit" && a.type !== "loan");
@@ -69,10 +69,16 @@ export const goalFormErrors = (draft: {
   if (draft.name.trim() === "") errors.name = "Required";
   const target = parseCents(draft.target);
   if (target === null || target <= 0) errors.target = "Above $0";
-  else if (target > MAX_GOAL_CENTS) errors.target = "Too large";
-  if (draft.linked === 0 && draft.current.trim() !== "" && parseCents(draft.current) === null)
-    errors.current = "Required";
-  if (draft.monthly.trim() !== "" && parseCents(draft.monthly) === null)
-    errors.monthly = "Required";
+  else if (target > MAX_MONEY_CENTS) errors.target = "Too large";
+  const optional = (text: string): string | undefined => {
+    if (text.trim() === "") return undefined;
+    const cents = parseCents(text);
+    if (cents === null) return "Required";
+    return cents > MAX_MONEY_CENTS ? "Too large" : undefined;
+  };
+  const current = draft.linked === 0 ? optional(draft.current) : undefined;
+  if (current) errors.current = current;
+  const monthly = optional(draft.monthly);
+  if (monthly) errors.monthly = monthly;
   return errors;
 };

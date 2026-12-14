@@ -245,15 +245,26 @@ describe("billsLeftCents", () => {
 });
 
 describe("billsPaid with a plan", () => {
-  it("counts a bill paid under its plan as fully paid and owing nothing", () => {
+  it("counts the charge, never the plan, for a bill paid under its plan", () => {
     const snapshot = ledger({
       transactions: [spend("g", "2026-12-09", 8700, "rent")],
       budget: [{ month: "2026-12", categoryId: "rent", plannedCents: 10000, rolloverCents: 0 }],
     });
     expect(billsPaid(snapshot, "2026-12", "2026-12-10")).toEqual({
-      paidCents: 10000,
-      totalCents: 10000,
+      paidCents: 8700,
+      totalCents: 8700,
     });
+  });
+
+  it("never goes negative when the plan is far under the charges or the bill is due", () => {
+    const snapshot = ledger({
+      transactions: [spend("g", "2026-12-09", 8700, "rent")],
+      recurring: [rentStream],
+      budget: [{ month: "2026-12", categoryId: "rent", plannedCents: 25000, rolloverCents: 0 }],
+    });
+    const { paidCents, totalCents } = billsPaid(snapshot, "2026-12", "2026-12-10");
+    expect(paidCents).toBeGreaterThanOrEqual(0);
+    expect(totalCents).toBeGreaterThanOrEqual(paidCents);
   });
 
   it("adds the bills due to the bills paid", () => {

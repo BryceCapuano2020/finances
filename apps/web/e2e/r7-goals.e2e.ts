@@ -86,8 +86,12 @@ for (const size of [
       await expect(form.getByLabel("Target", { exact: true })).toHaveValue("$999,999,999");
       await form.getByLabel("Monthly").pressSequentially("0.01");
       await form.getByRole("button", { name: "Save" }).click();
+      await expect(form.getByText("Too large")).toBeVisible();
+      await form.getByLabel("Target", { exact: true }).fill("");
+      await form.getByLabel("Target", { exact: true }).pressSequentially("10000000");
+      await form.getByRole("button", { name: "Save" }).click();
       const saved = card(page, "Big");
-      await expect(saved).toContainText("$999,999,999");
+      await expect(saved).toContainText("$10,000,000");
       await expect(saved).toContainText("$0.01 a month");
       await expect(saved.getByText("Projected")).toHaveCount(0);
     });

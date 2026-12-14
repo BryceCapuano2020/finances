@@ -151,6 +151,7 @@ test("a month with no average or no days yet shows no comparison chip", async ({
 test("the suggested budget draft shows whole dollars", async ({ page }) => {
   await openDemo(page, JAN);
   await page.getByRole("button", { name: "Suggest a budget" }).click();
+  await page.locator(":focus").blur();
   const values = await page
     .getByLabel(/suggestion/)
     .evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));

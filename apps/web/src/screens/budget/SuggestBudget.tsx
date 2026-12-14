@@ -1,5 +1,5 @@
 import { type BudgetLine, type Category, formatDollars, type IsoMonth } from "@finances/core";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card } from "../../components/ui.tsx";
 import { plannedTotalCents } from "../../lib/budget.ts";
 import { PlannedCell } from "./PlannedCell.tsx";
@@ -28,6 +28,14 @@ export const SuggestBudget = ({
 }) => {
   const [open, setOpenState] = useState(false);
   const [draft, setDraft] = useState(suggested);
+  const offer = useRef<HTMLButtonElement>(null);
+  const cancelled = useRef(false);
+  useEffect(() => {
+    if (!open && cancelled.current) {
+      cancelled.current = false;
+      offer.current?.focus();
+    }
+  }, [open]);
   const setOpen = (next: boolean) => {
     setOpenState(next);
     onOpenChange(next);
@@ -38,6 +46,7 @@ export const SuggestBudget = ({
     return (
       <div className="suggest-offer">
         <button
+          ref={offer}
           type="button"
           className="btn primary"
           disabled={suggested.length === 0}
@@ -76,13 +85,14 @@ export const SuggestBudget = ({
           </tr>
         </thead>
         <tbody>
-          {draft.map((l) => (
+          {draft.map((l, i) => (
             <tr key={l.categoryId}>
               <th scope="row">{names.get(l.categoryId) ?? l.categoryId}</th>
               <td className="num r">
                 <PlannedCell
                   name={`${names.get(l.categoryId) ?? l.categoryId} suggestion`}
                   cents={l.plannedCents}
+                  focusOnMount={i === 0}
                   onSave={(cents) =>
                     setDraft(
                       draft.map((x) =>
@@ -107,7 +117,14 @@ export const SuggestBudget = ({
         >
           Save budget
         </button>
-        <button type="button" className="btn ghost" onClick={() => setOpen(false)}>
+        <button
+          type="button"
+          className="btn ghost"
+          onClick={() => {
+            cancelled.current = true;
+            setOpen(false);
+          }}
+        >
           Cancel
         </button>
       </div>

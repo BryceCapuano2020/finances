@@ -1,3 +1,4 @@
+import { billAmountsDue, billsScheduled } from "../budget/calendar.ts";
 import { completeMonthsBefore, expenseTransactions, inMonth, spentCents } from "../budget/spend.ts";
 import { median, roundTo, sum } from "../budget/stats.ts";
 import type { BudgetLine, Category, IsoMonth, RecurringStream, Snapshot } from "../domain.ts";
@@ -29,7 +30,12 @@ export const autoBudget = (snapshot: Snapshot, month: IsoMonth): BudgetLine[] =>
     const own = expenses.filter((t) => t.categoryId === categoryId);
     return months.map((m) => spentCents(inMonth(own, m)));
   };
+  const dues = billAmountsDue(snapshot, month, snapshot.asOf);
+  const scheduled = billsScheduled(snapshot, snapshot.asOf);
   const planFor = (c: Category): number => {
+    const due = dues.get(c.id);
+    if (due !== undefined) return due;
+    if (c.variability === "non_monthly" && scheduled.has(c.id)) return 0;
     if (c.variability === "non_monthly") {
       return roundPlan(sum(monthlySpend(c.id, yearMonths)) / YEAR_MONTHS);
     }

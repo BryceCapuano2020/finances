@@ -1,6 +1,7 @@
 import { formatDollars } from "@finances/core";
 import { useEffect, useRef, useState } from "react";
-import { centsToInput, dollarsToCents, parsePlanned } from "../../lib/moneyInput.ts";
+import { useToast } from "../../components/Toast.tsx";
+import { centsToInput, parsePlanned } from "../../lib/moneyInput.ts";
 
 export const PlanCell = ({
   name,
@@ -14,7 +15,8 @@ export const PlanCell = ({
   onSave: (cents: number) => void;
 }) => {
   const [open, setOpen] = useState(false);
-  const [invalid, setInvalid] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const finished = useRef(false);
@@ -33,7 +35,7 @@ export const PlanCell = ({
   const close = (focusAfter: boolean) => {
     finished.current = true;
     refocus.current = focusAfter;
-    setInvalid(false);
+    setError(null);
     setOpen(false);
   };
 
@@ -41,12 +43,19 @@ export const PlanCell = ({
     if (finished.current) return;
     const text = input.current?.value.trim() ?? "";
     const parsed = text === "" ? { ok: true as const, cents: 0 } : parsePlanned(text);
-    if (!parsed.ok || (text !== "" && dollarsToCents(text) !== parsed.cents)) {
-      if (focusAfter) setInvalid(true);
-      else close(false);
+    if (!parsed.ok) {
+      setError(parsed.error);
       return;
     }
-    if (parsed.cents !== cents) onSave(parsed.cents);
+    if (parsed.cents !== cents) {
+      onSave(parsed.cents);
+      if (parsed.cents === 0)
+        toast.show(`${name} plan cleared`, {
+          label: "Undo",
+          run: () => onSave(cents),
+          focus: `button[aria-label="Set plan for ${CSS.escape(name)}"]`,
+        });
+    }
     close(focusAfter);
   };
 
@@ -54,20 +63,27 @@ export const PlanCell = ({
 
   if (open) {
     return (
-      <input
-        ref={input}
-        className={`plan-input num r ${invalid ? "invalid" : ""}`}
-        aria-label={`Plan for ${name}`}
-        aria-invalid={invalid}
-        inputMode="decimal"
-        defaultValue={cents > 0 ? centsToInput(cents) : ""}
-        onChange={() => setInvalid(false)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") commit(true);
-          if (e.key === "Escape") close(true);
-        }}
-        onBlur={() => commit(false)}
-      />
+      <span className="plan-edit">
+        {error ? (
+          <span className="plan-error" role="alert">
+            {error}
+          </span>
+        ) : null}
+        <input
+          ref={input}
+          className={`plan-input num r ${error ? "invalid" : ""}`}
+          aria-label={`Plan for ${name}`}
+          aria-invalid={error !== null}
+          inputMode="decimal"
+          defaultValue={cents > 0 ? centsToInput(cents) : ""}
+          onChange={() => setError(null)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commit(true);
+            if (e.key === "Escape") close(true);
+          }}
+          onBlur={() => commit(false)}
+        />
+      </span>
     );
   }
 

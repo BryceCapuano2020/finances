@@ -11,7 +11,6 @@ import { withoutPostedPending } from "../flows/pending.ts";
 import { cadenceOf, type DetectedCadence, nextOccurrence } from "../recurring/cadence.ts";
 import { liveStreams } from "../recurring/live.ts";
 import { unplannedFixedIds } from "./fixed-plan.ts";
-import { budgetFor } from "./for-month.ts";
 import { countedIn, countedSpending, expenseTransactions, spentCents } from "./spend.ts";
 import { median } from "./stats.ts";
 
@@ -169,6 +168,41 @@ export const dueBills = (snapshot: Snapshot, today: IsoDate, to: IsoDate): DueBi
   return due;
 };
 
+export const billAmountsDue = (
+  snapshot: Snapshot,
+  month: IsoMonth,
+  today: IsoDate,
+): Map<string, number> => {
+  const amounts = new Map<string, number>();
+  for (const bill of dueBills(snapshot, today, monthEnd(month)))
+    if (monthOf(bill.date) === month)
+      amounts.set(bill.categoryId, (amounts.get(bill.categoryId) ?? 0) + bill.amountCents);
+  return amounts;
+};
+
+export const billsScheduled = (snapshot: Snapshot, today: IsoDate): Set<string> =>
+  new Set(billStreams(snapshot, today).map((s) => s.categoryId ?? ""));
+
+export const billDueDates = (
+  snapshot: Snapshot,
+  month: IsoMonth,
+  today: IsoDate,
+): Map<string, IsoDate> => {
+  const ids = billIds(snapshot);
+  const dates = new Map<string, IsoDate>();
+  for (const stream of billStreams(snapshot, today)) {
+    const id = stream.categoryId ?? "";
+    const anchor = stream.nextDate ?? stream.lastDate;
+    if (!ids.has(id) || !anchor || dates.has(id)) continue;
+    const inMonth = [stream.nextDate, stream.lastDate].find((d) => d && monthOf(d) === month);
+    const monthly = stream.cadence === "monthly";
+    const day = Math.min(Number(anchor.slice(8, 10)), Number(monthEnd(month).slice(8, 10)));
+    const date = inMonth ?? (monthly ? `${month}-${String(day).padStart(2, "0")}` : null);
+    if (date) dates.set(id, date);
+  }
+  return dates;
+};
+
 const upcomingBills = (
   snapshot: Snapshot,
   month: IsoMonth,
@@ -265,20 +299,6 @@ export const billsPaid = (
   month: IsoMonth,
   today: IsoDate,
 ): { paidCents: number; totalCents: number } => {
-  const fixed = fixedIds(snapshot);
-  const plans = budgetFor(snapshot, month).filter((l) => fixed.has(l.categoryId));
-  if (plans.length > 0) {
-    const spent = new Map<string, number>();
-    for (const t of countedSpending(snapshot, month, true))
-      spent.set(t.categoryId ?? "", (spent.get(t.categoryId ?? "") ?? 0) - t.amountCents);
-    const extra = extraBills(snapshot, month, today);
-    const totalCents =
-      plans.reduce(
-        (total, l) => total + Math.max(l.plannedCents, spent.get(l.categoryId) ?? 0),
-        0,
-      ) + [...extra.values()].reduce((total, b) => total + b.paidCents + b.dueCents, 0);
-    return { paidCents: totalCents - upcomingCents(snapshot, month, today), totalCents };
-  }
   const paidCents = [...paidBills(snapshot, month)]
     .filter(([date]) => date <= today)
     .flatMap(([, list]) => list)

@@ -9,14 +9,14 @@ describe("parsePlanned", () => {
     expect(parsePlanned("$12.50")).toEqual({ ok: true, cents: 1250 });
     expect(parsePlanned("0")).toEqual({ ok: true, cents: 0 });
   });
-  it("clamps to 0 through 100,000 dollars", () => {
-    expect(parsePlanned("9999999")).toEqual({ ok: true, cents: 10_000_000 });
-    expect(parsePlanned("100000")).toEqual({ ok: true, cents: 10_000_000 });
+  it("names an amount above the goal cap", () => {
+    expect(parsePlanned("10000000")).toEqual({ ok: true, cents: 1_000_000_000 });
+    expect(parsePlanned("10000001")).toEqual({ ok: false, error: "Too large" });
   });
   it("rejects bad input", () => {
-    expect(parsePlanned("abc")).toEqual({ ok: false });
-    expect(parsePlanned("")).toEqual({ ok: false });
-    expect(parsePlanned("-5")).toEqual({ ok: false });
+    expect(parsePlanned("abc")).toEqual({ ok: false, error: "Invalid" });
+    expect(parsePlanned("")).toEqual({ ok: false, error: "Invalid" });
+    expect(parsePlanned("-5")).toEqual({ ok: false, error: "Invalid" });
   });
 });
 

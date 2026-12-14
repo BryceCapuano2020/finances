@@ -30,7 +30,14 @@ import { billRows } from "../lib/fixedChecklist.ts";
 import { projectedVisible } from "../lib/hero.ts";
 import { coreSnapshot } from "../lib/merchant.ts";
 import { budgetMonth, monthOnly, periodLabel } from "../lib/periodView.ts";
-import { daysLeft, hiddenRow, type PlanComparison, planRows, planTotals } from "../lib/planView.ts";
+import {
+  daysLeft,
+  hiddenRow,
+  type PlanComparison,
+  type PlanRow,
+  planRows,
+  planTotals,
+} from "../lib/planView.ts";
 import { FixedChecklist } from "./budget/FixedChecklist.tsx";
 import { PlanGroup } from "./budget/PlanGroup.tsx";
 import { PlanTiles } from "./budget/PlanTiles.tsx";
@@ -45,6 +52,11 @@ const VIEWS: Record<string, PlanComparison> = {
   "Against plan": "plan",
 };
 const VIEW_LABELS = Object.keys(VIEWS);
+const VIEW_KEY = "plan-compare";
+const storedView = (): string => {
+  const saved = globalThis.localStorage?.getItem(VIEW_KEY) ?? "";
+  return VIEW_LABELS.includes(saved) ? saved : "Against avg month";
+};
 
 export const Budget = () => {
   const { snapshot: webSnapshot, today, historyFrom } = useData();
@@ -61,7 +73,7 @@ export const Budget = () => {
   const root = useRef<HTMLDivElement>(null);
   const [kept, setKept] = useState<string[]>([]);
   const [touched, setTouched] = useState<string[]>([]);
-  const [viewLabel, setViewLabel] = useState("Against avg month");
+  const [viewLabel, setViewLabel] = useState(storedView);
   const view = VIEWS[viewLabel] ?? "avg";
   const month = budgetMonth(period);
   const settings = snapshot.budgetSettings ?? EMPTY_SETTINGS;
@@ -118,6 +130,8 @@ export const Budget = () => {
     settings.offCategoryIds,
   );
   const hiddenRows = hiddenFlexible ? [hiddenFlexible] : [];
+  const idleScheduled = (r: PlanRow) =>
+    !showUnused && scheduled.has(r.id) && r.plannedCents === 0 && r.spentCents === 0;
   const group = (key: string) => {
     const found = groups.find((g) => g.section.key === key);
     return found && !drafting ? (
@@ -126,7 +140,7 @@ export const Budget = () => {
         rows={
           found.section.key === "flexible"
             ? [...found.rows, ...hiddenRows]
-            : found.rows.filter((r) => !billed.has(r.id))
+            : found.rows.filter((r) => !billed.has(r.id) && !idleScheduled(r))
         }
         off={settings.offCategoryIds}
         {...(found.section.key === "flexible" ? { average: flexAverage } : {})}
@@ -157,7 +171,10 @@ export const Budget = () => {
           label="Compare against"
           options={VIEW_LABELS}
           value={viewLabel}
-          onChange={setViewLabel}
+          onChange={(label) => {
+            localStorage.setItem(VIEW_KEY, label);
+            setViewLabel(label);
+          }}
         />
       </PageHead>
       <ErrorText message={error} />

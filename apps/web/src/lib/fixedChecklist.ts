@@ -1,4 +1,5 @@
 import {
+  billDueDates,
   budgetFor,
   calendarMonth,
   extraBills,
@@ -31,9 +32,10 @@ const dueFigures = (snapshot: Snapshot, month: IsoMonth, today: IsoDate) => {
       if (!bill.paid && dates.has(bill.categoryId)) continue;
       dates.set(bill.categoryId, day.date);
     }
+  const scheduled = billDueDates(snapshot, month, today);
   return {
     dateOf: (categoryId: string): IsoDate | null =>
-      due.get(categoryId) ?? paid.get(categoryId) ?? null,
+      due.get(categoryId) ?? paid.get(categoryId) ?? scheduled.get(categoryId) ?? null,
     owedOf: (categoryId: string): number => owed.get(categoryId) ?? 0,
   };
 };
