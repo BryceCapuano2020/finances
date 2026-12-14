@@ -130,22 +130,27 @@ test("every Transactions day total is the sum of its counted rows in whole dolla
   page,
 }) => {
   await openDemo(page, "/spending/transactions");
-  const days = page.locator("section", { has: page.locator(".tx-block") });
-  await expect(days.first()).toBeVisible();
-  let checked = 0;
-  for (const day of await days.all()) {
-    const head = await day.locator(".day-head .num").allInnerTexts();
-    const amounts = await day
-      .locator('.tx-block[data-counted="amount"] .num.r')
-      .evaluateAll((els) => els.map((el) => el.firstChild?.textContent ?? ""));
-    const nets = await day
-      .locator('.tx-block[data-counted="net"] .net-line span:last-child')
-      .allInnerTexts();
-    const rows = [...amounts, ...nets].map(signedCents);
-    const total = rows.reduce((sum, c) => sum + c, 0);
-    for (const c of rows) expect(Math.abs(c % 100)).toBe(0);
-    expect(head.length === 0 ? 0 : signedCents(head[0] ?? ""), head[0]).toEqual(total);
-    checked += 1;
+  await expect(page.locator(".tx-block").first()).toBeVisible();
+  const days = await page.evaluate(() =>
+    [...document.querySelectorAll("section")]
+      .filter((day) => day.querySelector(".tx-block"))
+      .map((day) => ({
+        head: day.querySelector(".day-head .num")?.textContent ?? "",
+        rows: [
+          ...[...day.querySelectorAll('.tx-block[data-counted="amount"] .num.r')].map(
+            (el) => el.firstChild?.textContent ?? "",
+          ),
+          ...[
+            ...day.querySelectorAll('.tx-block[data-counted="net"] .net-line span:last-child'),
+          ].map((el) => el.textContent ?? ""),
+        ],
+      })),
+  );
+  expect(days.length).toBeGreaterThan(5);
+  for (const { head, rows } of days) {
+    const shown = rows.map(signedCents);
+    for (const c of shown) expect(Math.abs(c % 100)).toBe(0);
+    const total = shown.reduce((sum, c) => sum + c, 0);
+    expect(head === "" ? 0 : signedCents(head), `${head} vs ${rows.join(" ")}`).toEqual(total);
   }
-  expect(checked).toBeGreaterThan(5);
 });

@@ -49,7 +49,15 @@ export const formatSigned = (cents: number, options: MoneyOptions = {}): string 
   return cents < 0 ? text : `+${text}`;
 };
 
-export const searchAmountCents = (text: string): number | null => {
+export interface AmountRange {
+  min: number;
+  max: number;
+}
+
+export const searchAmountRange = (text: string): AmountRange | null => {
   const clean = text.replace(/[$,\s]/g, "").replace(/^-/, "");
-  return /^\d+(\.\d{1,2})?$/.test(clean) ? Math.round(Number(clean) * 100) : null;
+  if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null;
+  const cents = Math.round(Number(clean) * 100);
+  if (clean.includes(".")) return { min: cents, max: cents };
+  return { min: Math.max(0, cents - 50), max: cents + 99 };
 };

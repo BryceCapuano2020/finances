@@ -1,6 +1,6 @@
 import {
   type Category,
-  searchAmountCents,
+  searchAmountRange,
   type TransactionQuery,
   withoutPostedPending,
 } from "@finances/core";
@@ -68,7 +68,7 @@ export const filterTransactions = (
     categories.filter((c) => c.kind === "transfer").map((c) => c.id),
   );
   const text = q.text?.trim().toLowerCase() ?? "";
-  const cents = searchAmountCents(text);
+  const amount = searchAmountRange(text);
   return transactions.filter((t) => {
     const size = Math.abs(t.amountCents);
     return (
@@ -85,7 +85,7 @@ export const filterTransactions = (
       (!q.from || t.date >= q.from) &&
       (!q.to || t.date <= q.to) &&
       (!text ||
-        (cents !== null && size === cents) ||
+        (amount !== null && size >= amount.min && size <= amount.max) ||
         `${merchantKey(t.merchant)} ${extras.titleOf?.(t) ?? ""} ${t.notes} ${names.get(t.categoryId ?? "") ?? ""}`
           .toLowerCase()
           .includes(text))

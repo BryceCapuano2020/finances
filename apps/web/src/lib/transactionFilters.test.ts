@@ -47,6 +47,12 @@ describe("filterTransactions", () => {
     expect(ids({ text: "6.25" })).toEqual(["Bluebird Coffee"]);
     expect(ids({ text: "-6.25" })).toEqual(["Bluebird Coffee"]);
   });
+  it("finds an amount by the whole dollars shown or by exact cents", () => {
+    for (const text of ["64", "$64", "64.18", "-$64"])
+      expect(ids({ text }), text).toEqual(["Corner Market"]);
+    expect(ids({ text: "6" })).toEqual(["Bluebird Coffee"]);
+    expect(ids({ text: "64.19" })).toEqual([]);
+  });
   it("filters by account, category, tag and review", () => {
     expect(ids({ accountIds: ["a2"] })).toEqual(["Bluebird Coffee"]);
     expect(ids({ categoryIds: ["food"] })).toEqual(["Corner Market"]);
