@@ -134,7 +134,11 @@ it("expires a connection unused for 30 days and refuses a revoked one", async ()
   expect(row?.revoked_at).not.toBeNull();
   const again = await w.tokenFor("ledger:read");
   await w.env.DB.prepare("UPDATE mcp_connections SET revoked_at = '2026-01-01T00:00:00Z'").run();
-  expect((await w.rpc(again.access_token, "tools/list", {})).status).toBe(401);
+  const revoked = await w.rpc(again.access_token, "tools/list", {});
+  expect(revoked.status).toBe(401);
+  expect(revoked.headers.get("www-authenticate")).toContain(
+    `resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/mcp"`,
+  );
 });
 
 it("records each connection with read only unless write was asked for", async () => {

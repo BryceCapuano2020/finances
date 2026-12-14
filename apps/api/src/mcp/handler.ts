@@ -24,12 +24,12 @@ const calledTool = (message: unknown) => {
   return m?.method === "tools/call" ? String(m.params?.name) : null;
 };
 
-const invalidToken = () =>
+const invalidToken = (env: Env) =>
   new Response(JSON.stringify({ error: "invalid_token" }), {
     status: 401,
     headers: {
       "content-type": "application/json",
-      "www-authenticate": 'Bearer error="invalid_token"',
+      "www-authenticate": `Bearer error="invalid_token", resource_metadata="${env.APP_ORIGIN}/.well-known/oauth-protected-resource/mcp"`,
     },
   });
 
@@ -38,10 +38,10 @@ const newId = () => crypto.randomUUID();
 export const mcpApiHandler = (tools: readonly ToolDef[]) => ({
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const { auth, props } = ctx as unknown as Authed;
-    if (!auth) return invalidToken();
+    if (!auth) return invalidToken(env);
     const now = new Date();
     const found = await liveConnection(env, props?.connectionId, now);
-    if (!found) return invalidToken();
+    if (!found) return invalidToken(env);
     const connection: ConnectionInfo = {
       ...found,
       scopes: found.scopes.filter((s) => auth.scope.includes(s)),
