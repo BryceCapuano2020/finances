@@ -1,6 +1,6 @@
 import { useContext, useLayoutEffect, useRef, useState } from "react";
 import { DataContext } from "../data.tsx";
-import { paletteResults } from "../lib/palette.ts";
+import { paletteKey, paletteResults } from "../lib/palette.ts";
 import { useLayer } from "./useLayer.ts";
 
 export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
@@ -61,7 +61,7 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
         <div className="palette-list">
           {results.map((r, i) => (
             <button
-              key={`${r.kind}-${r.href}-${r.hint}`}
+              key={paletteKey(r)}
               type="button"
               className={`menu-option ${i === index ? "on" : ""}`}
               aria-current={i === index}

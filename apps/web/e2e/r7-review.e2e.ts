@@ -29,15 +29,13 @@ test.beforeEach(async ({ page }) => openDemo(page, "/review"));
 test("Review has one search and one count labelled to review", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Search or jump/ })).toHaveCount(0);
   await expect(page.locator(".rv-count")).toContainText("to review");
-  const sidebar = Number(
-    (
-      await page
-        .getByRole("link", { name: /^Review/ })
-        .first()
-        .innerText()
-    ).match(/\d+/)?.[0],
-  );
-  expect(await remaining(page)).toBe(sidebar);
+  await expect(
+    page
+      .getByRole("link", { name: /^Review/ })
+      .first()
+      .locator(".room-dot"),
+  ).toBeVisible();
+  expect(await remaining(page)).toBeGreaterThan(0);
   const before = await remaining(page);
   await page.keyboard.press("x");
   expect(await remaining(page)).toBe(before - 1);

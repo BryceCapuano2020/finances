@@ -102,7 +102,7 @@ test("dragging a rule down lands it on the drop line", async ({ page }) => {
   const [a, b, c] = main;
   await rule(page, a ?? "")
     .locator(".rule-handle")
-    .dragTo(rule(page, c ?? ""));
+    .dragTo(rule(page, c ?? ""), { targetPosition: { x: 200, y: 4 } });
   const after = await ids(page);
   expect(after.indexOf(a ?? "")).toBe(after.indexOf(c ?? "") - 1);
   expect(after.indexOf(b ?? "")).toBeLessThan(after.indexOf(a ?? ""));

@@ -13,7 +13,7 @@ const ANYWHERE: Group = {
   title: "Anywhere",
   rows: [
     [["⌘K"], "Search"],
-    [["Z"], "Undo"],
+    [["⌘Z"], "Undo"],
     [["Esc"], "Close"],
     [["?"], "This list"],
   ],

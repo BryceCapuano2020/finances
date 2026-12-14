@@ -4,50 +4,30 @@ import { hasPages, ROOMS, type Room, roomOf } from "../lib/hashRoute.ts";
 import { badgeLabel } from "../lib/navBadges.ts";
 import { useLayers } from "./Layers.tsx";
 import { roomIcon, SIDEBAR_ROOMS, usePageHref, useRoomHref } from "./nav.ts";
-import { FigureVisual, figureMonth, figureText, type LiveFigures } from "./RoomFigure.tsx";
+import { ReviewDot } from "./ReviewDot.tsx";
 
 const RoomLink = ({
   room,
   active,
-  figures,
-  loading = false,
+  waiting = false,
 }: {
   room: Room;
   active: boolean;
-  figures?: LiveFigures | undefined;
-  loading?: boolean;
+  waiting?: boolean;
 }) => {
   const Icon = roomIcon(room);
   const roomHref = useRoomHref();
-  const figure = figures ? figureText(room.id, figures) : null;
-  const waiting = room.id === "review" && (figures?.review.count ?? 0) > 0;
   return (
     <a
       href={roomHref(room)}
-      className={waiting ? "room-link waiting" : "room-link"}
+      className="room-link"
       aria-current={active ? (hasPages(room) ? "true" : "page") : undefined}
     >
       <span className="room-icon">
         <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
       </span>
-      {figures && figure ? (
-        <span className="room-body">
-          <span className="room-label">
-            {room.label}
-            <span className="room-month">{figureMonth(room.id, figures)}</span>
-          </span>
-          <span className="room-figure">{figure}</span>
-          <FigureVisual id={room.id} figures={figures} />
-        </span>
-      ) : loading && room.id !== "plan" ? (
-        <span className="room-body">
-          <span className="room-label">{room.label}</span>
-          <span className="room-figure">&nbsp;</span>
-          <span className={`figure-visual pending ${room.id}`} aria-hidden="true" />
-        </span>
-      ) : (
-        <span>{room.label}</span>
-      )}
+      <span>{room.label}</span>
+      {waiting ? <ReviewDot /> : null}
     </a>
   );
 };
@@ -93,13 +73,13 @@ const RoomPages = ({
 export const Sidebar = ({
   route,
   badges,
-  figures,
+  reviewWaiting = false,
   demo,
   sync,
 }: {
   route: string;
   badges?: Record<string, number>;
-  figures?: LiveFigures;
+  reviewWaiting?: boolean;
   demo: boolean;
   sync?: ReactNode;
 }) => {
@@ -114,7 +94,11 @@ export const Sidebar = ({
       </button>
       {SIDEBAR_ROOMS.map((room) => (
         <div key={room.id} className="nav-room">
-          <RoomLink room={room} active={current === room.id} figures={figures} loading={!figures} />
+          <RoomLink
+            room={room}
+            active={current === room.id}
+            waiting={room.id === "review" && reviewWaiting}
+          />
           {current === room.id ? <RoomPages room={room} route={route} badges={badges} /> : null}
         </div>
       ))}

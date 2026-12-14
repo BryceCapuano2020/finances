@@ -83,5 +83,9 @@ export const groupRules = (rules: Rule[], stats: Map<string, RuleStats>): RuleGr
 export const numberRules = (rules: Rule[]): Map<string, number> =>
   new Map(rules.map((r, i) => [r.id, i + 1]));
 
-export const dropIndex = (from: number, target: number): number =>
-  from < target ? target - 1 : target;
+export type DropPlace = "before" | "after";
+
+export const dropIndex = (from: number, target: number, place: DropPlace): number => {
+  const slot = place === "before" ? target : target + 1;
+  return from < slot ? slot - 1 : slot;
+};

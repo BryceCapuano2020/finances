@@ -1,16 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openDemo, pick } from "./helpers.ts";
+import { goTo, openDemo, pick } from "./helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-const sidebarSpending = async (page: Page) =>
-  (
-    (await page
-      .getByRole("navigation", { name: "Main" })
-      .getByRole("link", { name: /Spending/ })
-      .first()
-      .textContent()) ?? ""
-  ).trim();
+const overviewSpending = async (page: Page) => {
+  await goTo(page, "/spending");
+  const total = page.locator(".breakdown .total");
+  await expect(total).toBeVisible();
+  return ((await total.textContent()) ?? "").trim();
+};
 
 const node = (page: Page, id: string) => page.locator(`.sankey-node[data-id="${id}"]`);
 const tile = (page: Page, label: string) =>
@@ -19,7 +17,8 @@ const tile = (page: Page, label: string) =>
 test.describe("one net rule", () => {
   test("moving rent to Shopping leaves spending alone and every view agrees", async ({ page }) => {
     await openDemo(page, "/spending/transactions");
-    const before = await sidebarSpending(page);
+    const before = await overviewSpending(page);
+    await goTo(page, "/spending/transactions");
     await page
       .locator("[data-tx-id]")
       .filter({ hasText: "Maple Property" })
@@ -29,7 +28,7 @@ test.describe("one net rule", () => {
     await pick(page.locator(".drawer"), "Category", "Shopping");
     await expect(page.getByText("Category saved")).toBeVisible();
     await page.keyboard.press("Escape");
-    expect(await sidebarSpending(page)).toBe(before);
+    expect(await overviewSpending(page)).toBe(before);
 
     await page.goto("/?demo#/spending");
     await page.locator("main h1").waitFor();

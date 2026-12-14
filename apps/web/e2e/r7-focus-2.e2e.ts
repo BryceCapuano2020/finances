@@ -90,11 +90,11 @@ test("a screen crash sets the tab title and Retry restores it and focuses the he
 
 test("a shell crash sets the tab title", async ({ page }) => {
   await page.addInitScript(() => {
-    const original = Date.prototype.toLocaleString;
-    Date.prototype.toLocaleString = function (...args) {
+    const original = Array.prototype.filter;
+    Array.prototype.filter = function (...args: Parameters<typeof original>) {
       if ((window as unknown as { crashNow?: boolean }).crashNow) throw new Error("boom");
       return original.apply(this, args);
-    };
+    } as typeof original;
   });
   await openDemo(page, "/settings/rules");
   await page.evaluate(() => {

@@ -1,25 +1,20 @@
 import { expect, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
 
-const firstNumber = (text: string | null) => Number(text?.match(/\d+/)?.[0]);
-
-test("sidebar and Transactions show the same review count", async ({ page }) => {
+test("the sidebar dot and Transactions agree that items wait", async ({ page }) => {
   await openDemo(page, "/spending");
-  const sidebar = firstNumber(
-    await page
+  await expect(
+    page
       .getByRole("navigation", { name: "Main" })
       .getByRole("link", { name: /^Review/ })
-      .innerText(),
-  );
+      .locator(".room-dot"),
+  ).toBeVisible();
   await openDemo(page, "/spending/transactions");
-  const transactions = firstNumber(
-    await page
-      .getByText(/\d+ to review/)
-      .first()
-      .innerText(),
-  );
-  expect(sidebar).toBeGreaterThan(0);
-  expect(transactions).toBe(sidebar);
+  const text = await page
+    .getByText(/\d+ to review/)
+    .first()
+    .innerText();
+  expect(Number(text.match(/\d+/)?.[0])).toBeGreaterThan(0);
 });
 
 test("connections lists the Monarch source and the sync pill reads its time", async ({ page }) => {

@@ -5,9 +5,9 @@ import { Button } from "../components/Button.tsx";
 import { ErrorText } from "../components/ErrorText.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
+import { useEditorParam } from "../hooks/useEditorParam.ts";
 import { coreTransactions } from "../lib/merchant.ts";
 import { draftFromRule, emptyDraft, type RuleDraft } from "../lib/ruleDraft.ts";
-import { setParams, useLocation } from "../router.ts";
 import { RuleEditor } from "./rules/RuleEditor.tsx";
 import { RulesTable } from "./rules/RulesTable.tsx";
 import { useRuleActions } from "./rules/useRuleActions.ts";
@@ -17,8 +17,7 @@ const NEW = "new";
 export const Rules = () => {
   const { snapshot } = useData();
   const actions = useRuleActions();
-  const { params } = useLocation();
-  const editing = params.get("rule");
+  const { editing, edit, leave } = useEditorParam("rule");
   const drafts = useRef(new Map<string, RuleDraft>());
   const returnFocus = useRef<string | null>(null);
   const [reveal, setReveal] = useState<string | null>(null);
@@ -33,12 +32,7 @@ export const Rules = () => {
   const rule = snapshot.rules.find((r) => r.id === editing) ?? null;
   const open = editing === NEW || rule !== null;
 
-  const choose = (id: string | null) => {
-    const next = new URLSearchParams(params);
-    if (id) next.set("rule", id);
-    else next.delete("rule");
-    setParams(next, id ? "push" : "replace");
-  };
+  const choose = (id: string | null) => (id ? edit(id) : leave());
   const close = () => {
     if (editing) drafts.current.delete(editing);
     returnFocus.current = rule?.id ?? NEW;

@@ -2,7 +2,7 @@ import type { Account, Category, Rule, RuleStats, Tag } from "@finances/core";
 import { GripVertical } from "lucide-react";
 import type { DragEvent, KeyboardEvent } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
-import { thenView, whenView } from "../../lib/ruleView.ts";
+import { type DropPlace, thenView, whenView } from "../../lib/ruleView.ts";
 
 export interface RuleRowProps {
   rule: Rule;
@@ -10,14 +10,14 @@ export interface RuleRowProps {
   number: number;
   numberOf: (id: string) => number;
   selected: boolean;
-  dropTarget: boolean;
+  dropPlace: DropPlace | null;
   accounts: Account[];
   categories: Category[];
   tags: Tag[];
   onOpen: () => void;
   onNudge: (direction: -1 | 1) => void;
   onDragStart: () => void;
-  onDragOver: () => void;
+  onDragOver: (place: DropPlace) => void;
   onDrop: () => void;
   onDragEnd: () => void;
 }
@@ -27,6 +27,8 @@ const statusText = (stats: RuleStats, numberOf: (id: string) => number): string 
   if (stats.blockedBy) return `Blocked by ${numberOf(stats.blockedBy)}`;
   return null;
 };
+
+const dropClass = { before: " drop-before", after: " drop-after", none: "" };
 
 export const RuleRow = (p: RuleRowProps) => {
   const { rule, stats, categories } = p;
@@ -43,15 +45,16 @@ export const RuleRow = (p: RuleRowProps) => {
     e.preventDefault();
     p.onNudge(e.key === "ArrowUp" ? -1 : 1);
   };
-  const over = (e: DragEvent) => {
+  const over = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
-    p.onDragOver();
+    const box = e.currentTarget.getBoundingClientRect();
+    p.onDragOver(e.clientY < box.top + box.height / 2 ? "before" : "after");
   };
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the row opens the editor; its When cell is the keyboard target
     // biome-ignore lint/a11y/useKeyWithClickEvents: the When cell is a button for the keyboard
     <div
-      className={`rules-grid rule-row${p.selected ? " selected" : ""}${p.dropTarget ? " drop" : ""}`}
+      className={`rules-grid rule-row${p.selected ? " selected" : ""}${dropClass[p.dropPlace ?? "none"]}`}
       data-rule={rule.id}
       draggable
       onClick={p.onOpen}

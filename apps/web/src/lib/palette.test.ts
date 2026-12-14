@@ -1,7 +1,7 @@
 import type { Account, Category } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { asMerchant, type Transaction } from "./merchant.ts";
-import { chordHash, paletteResults } from "./palette.ts";
+import { chordHash, paletteKey, paletteResults } from "./palette.ts";
 
 const tx = (id: string, merchant: string, date = "2030-12-01", amountCents = -500): Transaction =>
   ({
@@ -93,6 +93,41 @@ describe("paletteResults", () => {
     });
     const merchants = out.filter((r) => r.kind === "merchant");
     expect(merchants.map((m) => m.label)).toEqual(["Harbor Ramen"]);
+  });
+  it("sends an account result to that account's transactions", () => {
+    expect(paletteResults("checking", data)[0]).toMatchObject({
+      href: "#/spending/transactions?acct=a1",
+    });
+  });
+  it("gives every result a distinct key", () => {
+    const two = {
+      ...data,
+      accounts: [
+        { id: "a1", name: "Everyday Checking 0000" },
+        { id: "a2", name: "Everyday Checking 1111" },
+      ] as Account[],
+    };
+    const keys = paletteResults("checking", two).map(paletteKey);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+  it("finds settings pages and the controls inside them", () => {
+    expect(paletteResults("reconnect", data)[0]).toMatchObject({
+      kind: "setting",
+      href: "#/settings/connections?focus=reconnect",
+    });
+    expect(paletteResults("hide grocer", data)[0]).toMatchObject({
+      kind: "setting",
+      href: "#/settings/categories?category=c1&focus=hide",
+    });
+    expect(paletteResults("merge grocer", data)[0]).toMatchObject({
+      href: "#/settings/categories?category=c1&focus=merge",
+    });
+    expect(paletteResults("view settings", data)[0]).toMatchObject({
+      href: "#/spending?focus=customize",
+    });
+    expect(paletteResults("customize", data)[0]).toMatchObject({
+      href: "#/spending?focus=customize",
+    });
   });
   it("returns nothing for a miss", () => {
     expect(paletteResults("zzzz", data)).toEqual([]);

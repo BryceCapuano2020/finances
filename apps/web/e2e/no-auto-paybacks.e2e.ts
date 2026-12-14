@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
 
-test("the Review count never counts paybacks to link", async ({ page }) => {
+test("the Review dot never counts paybacks to link", async ({ page }) => {
   await openDemo(page, "/spending");
   const review = page
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: /^Review/ });
-  await expect(review).toContainText(/\d+/);
+  await expect(review.locator(".room-dot")).toBeVisible();
   await expect(review).not.toContainText(/payback/i);
   await review.click();
   await expect(page.getByText(/Payback (for|from)/)).toHaveCount(0);

@@ -133,7 +133,9 @@ test("Alt with the arrow keys moves a rule and shows a toast", async ({ page }) 
 test("dragging a row reorders the rules", async ({ page }) => {
   await openDemo(page, "/settings/rules");
   const before = await ids(page);
-  await rule(page, "rule2").locator(".rule-handle").dragTo(rule(page, "rule1"));
+  await rule(page, "rule2")
+    .locator(".rule-handle")
+    .dragTo(rule(page, "rule1"), { targetPosition: { x: 200, y: 4 } });
   await expect(page.getByText("Moved to 1")).toBeVisible();
   const after = await ids(page);
   expect(after.slice(0, 2)).toEqual(["rule2", "rule1"]);
