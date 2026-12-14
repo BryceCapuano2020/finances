@@ -8,7 +8,12 @@ import {
 } from "../lib/investments.ts";
 
 export const useInvestments = (range: InvestmentRange) => {
-  const { demo, today, netWorth } = useData();
+  const { demo, today, netWorth, allAccounts } = useData();
+  const hiddenKey = allAccounts
+    .filter((a) => a.type === "investment" && a.hidden)
+    .map((a) => a.id)
+    .sort()
+    .join(",");
   const historyStart = netWorth[0]?.date;
   const [data, setData] = useState<InvestmentPerformance | null>(null);
   const [error, setError] = useState("");
@@ -22,6 +27,7 @@ export const useInvestments = (range: InvestmentRange) => {
             from,
             today,
             new URLSearchParams(window.location.search).get("investments"),
+            hiddenKey === "" ? [] : hiddenKey.split(","),
           ),
         )
       : getJson<InvestmentPerformance>(`/api/investments/performance?from=${from}&to=${today}`);
@@ -36,7 +42,7 @@ export const useInvestments = (range: InvestmentRange) => {
     return () => {
       cancelled = true;
     };
-  }, [demo, today, range, historyStart]);
+  }, [demo, today, range, historyStart, hiddenKey]);
 
   return { data, error };
 };

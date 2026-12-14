@@ -3910,7 +3910,10 @@ tr:focus-within .account-actions .btn.icon-only,
   white-space: nowrap;
 }
 .account-hidden {
-  opacity: 0.55;
+  opacity: 0.4;
+}
+.account-hidden .balance {
+  text-decoration: line-through;
 }
 .networth .switch-track {
   background: #7d776c;

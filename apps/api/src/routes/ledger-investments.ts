@@ -18,7 +18,7 @@ export const ledgerInvestmentRoutes = (store: () => OverridableLedger) => {
     const ledger = store();
 
     const accounts = (await ledger.accounts()).filter(
-      (a) => a.type === "investment" && !a.closedOn,
+      (a) => a.type === "investment" && !a.closedOn && !a.hidden,
     );
     const open = new Set(accounts.map((a) => a.id));
     const balances = (await ledger.accountBalances()).filter((b) => open.has(b.accountId));

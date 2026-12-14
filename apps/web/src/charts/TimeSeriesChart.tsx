@@ -1,5 +1,5 @@
 import { formatAxis, formatDollars } from "@finances/core";
-import { type KeyboardEvent, useState } from "react";
+import { type KeyboardEvent, type PointerEvent, useEffect, useState } from "react";
 import { spreadLabels } from "../lib/chartMath.ts";
 import { gridlines, makeScale, nearestByTime, project, timeTicks } from "../lib/chartScale.ts";
 import { monthLabel, shortDate } from "../lib/dates.ts";
@@ -16,6 +16,8 @@ const PHONE_WIDTH = 520;
 const LONG_SPAN_DAYS = 300;
 const AXIS_CHAR_PX = 7.2;
 const AXIS_PAD = 12;
+const TIP_HEIGHT = 72;
+const TIP_GAP = 12;
 
 const axisMargin = (labels: string[]): number =>
   Math.max(
@@ -40,6 +42,16 @@ export const TimeSeriesChart = ({
 }) => {
   const [hover, setHover] = useState<number | null>(null);
   const [wrap, W] = useWidth();
+  const pinned = hover !== null;
+  useEffect(() => {
+    const root = wrap.current;
+    if (!pinned || !root) return;
+    const away = (e: globalThis.PointerEvent) => {
+      if (e.pointerType !== "mouse" && !root.contains(e.target as Node)) setHover(null);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [pinned, wrap.current]);
   const H = W < PHONE_WIDTH ? 200 : 260;
   const endLabels = [series.at(-1), reference.at(-1)].flatMap((p) =>
     p ? [formatDollars(p.cents)] : [],
@@ -102,7 +114,12 @@ export const TimeSeriesChart = ({
   const last = series.at(-1);
   const px = point ? scale.x(point.date) : 0;
   const py = point ? scale.y(point.cents) : 0;
-  const onRight = px > PLOT.width / 2;
+  const shiftPct = PLOT.width > 0 ? Math.min(1, Math.max(0, px / PLOT.width)) * 100 : 0;
+  const below = py < TIP_HEIGHT + TIP_GAP;
+  const hoverAt = (e: PointerEvent<SVGSVGElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    setHover(nearestByTime(series, scale, e.clientX - box.left - MARGIN.left));
+  };
 
   return (
     <div className="hchart" ref={wrap}>
@@ -116,11 +133,9 @@ export const TimeSeriesChart = ({
         data-plot-w={PLOT.width}
         data-plot-h={PLOT.height}
         data-to={reference.length > 0 ? reference.at(-1)?.date : series.at(-1)?.date}
-        onPointerMove={(e) => {
-          const box = e.currentTarget.getBoundingClientRect();
-          setHover(nearestByTime(series, scale, e.clientX - box.left - MARGIN.left));
-        }}
-        onPointerLeave={() => setHover(null)}
+        onPointerDown={hoverAt}
+        onPointerMove={hoverAt}
+        onPointerLeave={(e) => e.pointerType === "mouse" && setHover(null)}
         role="slider"
         tabIndex={0}
         aria-valuemin={0}
@@ -172,7 +187,9 @@ export const TimeSeriesChart = ({
           style={{
             left: MARGIN.left + px,
             top: MARGIN.top + py,
-            transform: `translate(${onRight ? "calc(-100% - 8px)" : "8px"}, calc(-100% - 12px))`,
+            transform: below
+              ? `translate(-${shiftPct}%, ${TIP_GAP}px)`
+              : `translate(-${shiftPct}%, calc(-100% - ${TIP_GAP}px))`,
           }}
         >
           <span className="muted">

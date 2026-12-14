@@ -143,9 +143,10 @@ export const demoInvestments = (
   from: string,
   to: string,
   scenario: string | null = null,
+  hiddenIds: readonly string[] = [],
 ): InvestmentPerformance => {
   const total = accounts
-    .filter((a) => a.type === "investment")
+    .filter((a) => a.type === "investment" && !hiddenIds.includes(a.id))
     .reduce((sum, a) => sum + a.balanceCents, 0);
   if (scenario === "single-point") {
     const only = { date: to, valueCents: total };
