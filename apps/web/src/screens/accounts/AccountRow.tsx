@@ -1,7 +1,8 @@
-import { type Account, accountRowName, formatCents, type IsoDate } from "@finances/core";
+import { type Account, accountRowName, type IsoDate } from "@finances/core";
 import { Eye, EyeOff, Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { shortDate } from "../../lib/dates.ts";
+import { formatCents } from "../../lib/format.ts";
 import { sourceLabel } from "../../lib/labels.ts";
 import { isStale } from "../../lib/networth.ts";
 import { AccountLogo } from "./AccountLogo.tsx";
@@ -41,7 +42,15 @@ const RenameField = ({
   );
 };
 
-export const AccountRow = ({ account, actions }: { account: Account; actions: AccountActions }) => {
+export const AccountRow = ({
+  account,
+  actions,
+  shownCents = account.balanceCents,
+}: {
+  account: Account;
+  actions: AccountActions;
+  shownCents?: number | undefined;
+}) => {
   const [editing, setEditing] = useState(false);
   const pencil = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
@@ -107,7 +116,7 @@ export const AccountRow = ({ account, actions }: { account: Account; actions: Ac
       </th>
       <td className="muted institution">{account.institution}</td>
       <td className="muted source">{sourceLabel(account.source)}</td>
-      <td className="num r balance">{formatCents(account.balanceCents)}</td>
+      <td className="num r balance">{formatCents(shownCents)}</td>
       <td className="r account-actions">
         <button
           type="button"

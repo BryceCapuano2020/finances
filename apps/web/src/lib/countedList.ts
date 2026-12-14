@@ -1,4 +1,5 @@
 import { countedSpending, type IsoDate, type IsoMonth, monthOf } from "@finances/core";
+import { rowsToShow } from "./format.ts";
 import { coreSnapshot, type Snapshot, type Transaction } from "./merchant.ts";
 
 export const countedAmounts = (
@@ -28,6 +29,34 @@ export const daySpent = (snapshot: Snapshot, rows: Transaction[]): Map<IsoDate, 
     if (cents !== undefined) spent.set(t.date, (spent.get(t.date) ?? 0) - cents);
   }
   return spent;
+};
+
+export interface DayShown {
+  totals: Map<IsoDate, number>;
+  rows: Map<string, number>;
+  partial: Set<string>;
+}
+
+export const dayShown = (snapshot: Snapshot, rows: Transaction[]): DayShown => {
+  const amounts = countedAmounts(
+    snapshot,
+    rows.map((t) => monthOf(t.date)),
+  );
+  const shown: DayShown = { totals: new Map(), rows: new Map(), partial: new Set() };
+  const days = new Map<IsoDate, Transaction[]>();
+  for (const t of rows) if (amounts.has(t.id)) days.set(t.date, [...(days.get(t.date) ?? []), t]);
+  for (const [date, counted] of days) {
+    const spent = rowsToShow(counted.map((t) => -(amounts.get(t.id) ?? 0)));
+    counted.forEach((t, i) => {
+      shown.rows.set(t.id, -(spent[i] ?? 0));
+      if (amounts.get(t.id) !== t.amountCents) shown.partial.add(t.id);
+    });
+    shown.totals.set(
+      date,
+      spent.reduce((sum, c) => sum + c, 0),
+    );
+  }
+  return shown;
 };
 
 export const countedRows = (snapshot: Snapshot, month: IsoMonth): Transaction[] => {

@@ -1,6 +1,6 @@
 import type { Account, Category } from "@finances/core";
-import { formatCents } from "@finances/core";
 import { longDay } from "./dates.ts";
+import { formatCents } from "./format.ts";
 import { buildHash, parseHash, ROOMS, transactionHref } from "./hashRoute.ts";
 import { merchantKey, rowTitle, type Transaction } from "./merchant.ts";
 
@@ -62,6 +62,7 @@ const KEYWORDS: Record<string, string> = {
   "/settings/categories": "category",
   "/settings/rules": "rule",
   "/settings/connections": "banks sync plaid connect",
+  "/settings/display": "cents money preferences",
 };
 
 const squash = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, "");

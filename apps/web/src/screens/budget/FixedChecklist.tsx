@@ -1,9 +1,10 @@
-import { formatDollars, type IsoMonth } from "@finances/core";
+import type { IsoMonth } from "@finances/core";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { Card } from "../../components/ui.tsx";
 import { breakdownHref } from "../../lib/countedList.ts";
 import { shortDate } from "../../lib/dates.ts";
 import type { ChecklistRow } from "../../lib/fixedChecklist.ts";
+import { formatDollars } from "../../lib/format.ts";
 import { PlanCell } from "./PlanCell.tsx";
 import { PlanTable } from "./PlanTable.tsx";
 import { Switch } from "./Switch.tsx";

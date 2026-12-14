@@ -14,6 +14,7 @@ export * from "./money.ts";
 export * from "./networth/index.ts";
 export * from "./period/index.ts";
 export type * from "./ports.ts";
+export * from "./preferences/index.ts";
 export * from "./recurring/index.ts";
 export { liveStreams } from "./recurring/live.ts";
 export * from "./review/index.ts";

@@ -1,4 +1,5 @@
-import { formatAxis, formatNet } from "@finances/core";
+import { formatAxis } from "@finances/core";
+import { formatNet } from "../lib/format.ts";
 
 export interface EndLabel {
   name: string;

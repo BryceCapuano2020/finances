@@ -9,6 +9,7 @@ import { ledgerEditRoutes } from "./ledger-edit.ts";
 import { parseOverride, parseRange } from "./ledger-input.ts";
 import { parseSearchParams } from "./ledger-input-daily.ts";
 import { ledgerInvestmentRoutes } from "./ledger-investments.ts";
+import { ledgerPreferenceRoutes } from "./ledger-preferences.ts";
 import { ledgerRecurringRoutes } from "./ledger-recurring.ts";
 import { badRequest, found, notFound } from "./ledger-respond.ts";
 import { ledgerRulesApplyRoutes } from "./ledger-rules-apply.ts";
@@ -37,6 +38,7 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
   app.route("/", ledgerRecurringRoutes(store));
   app.route("/", ledgerRulesApplyRoutes(store));
   app.route("/", changeRoutes(store));
+  app.route("/", ledgerPreferenceRoutes(store));
 
   app.get("/accounts", async (c) => c.json(await store().accounts()));
 

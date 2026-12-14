@@ -1,4 +1,4 @@
-import type { ChangeEntity } from "@finances/core";
+import { type ChangeEntity, PREFERENCES } from "@finances/core";
 
 type Sql = (keys: string[]) => string;
 
@@ -23,6 +23,11 @@ const nameOf =
   (table: string, column = "name"): Sql =>
   ([id]) =>
     `(SELECT ${column} FROM ${table} WHERE id = ${id})`;
+
+const preferenceLabel: Sql = ([key]) =>
+  `CASE ${key} ${Object.entries(PREFERENCES)
+    .map(([k, spec]) => `WHEN '${k}' THEN '${spec.label}'`)
+    .join(" ")} END`;
 
 export const TRACKED: Tracked[] = [
   {
@@ -175,6 +180,14 @@ export const TRACKED: Tracked[] = [
     prefix: "view_settings:",
     keys: ["id"],
     columns: ["id", "spending_chart", "compare_to"],
+  },
+  {
+    table: "preferences",
+    entity: "setting",
+    prefix: "preference:",
+    keys: ["key"],
+    columns: ["key", "value_json"],
+    label: preferenceLabel,
   },
   {
     table: "recurring_decisions",

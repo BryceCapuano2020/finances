@@ -21,9 +21,6 @@ import {
   toSavedFilter,
   toTag,
   toTransferPair,
-  toViewSettings,
-  type ViewSettings,
-  type ViewSettingsRow,
 } from "./ledger-rows.ts";
 
 type RecurringDecisionValue = "confirmed" | "rejected";
@@ -54,7 +51,6 @@ export interface LedgerDailyEdits {
   ): Promise<SavedFilter | null>;
   deleteSavedFilter(id: string): Promise<boolean>;
   saveBudgetSettings(settings: BudgetSettingsInput): Promise<StoredBudgetSettings>;
-  saveViewSettings(settings: ViewSettings): Promise<ViewSettings>;
   copyPreviousBudget(month: IsoMonth): Promise<BudgetLine[]>;
 }
 
@@ -268,19 +264,6 @@ export const ledgerDailyEdits = (
         flag(settings.bufferTargetCents !== undefined),
       );
       return toBudgetSettings(await first<BudgetSettingsRow>("SELECT * FROM budget_settings"));
-    },
-
-    async saveViewSettings(settings) {
-      await logged(
-        [byKey("view_settings", 1)],
-        `INSERT INTO view_settings (id, spending_chart, compare_to) VALUES (1, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET spending_chart = excluded.spending_chart, compare_to = excluded.compare_to`,
-        settings.spendingChart,
-        settings.compareTo,
-      );
-      return toViewSettings(
-        (await first<ViewSettingsRow>("SELECT * FROM view_settings")) as ViewSettingsRow,
-      );
     },
 
     async copyPreviousBudget(month) {

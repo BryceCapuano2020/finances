@@ -1,8 +1,9 @@
-import { formatNet, formatSigned, type Period, vsAverageCents } from "@finances/core";
+import { type Period, vsAverageCents } from "@finances/core";
 import { type KeyboardEvent, type PointerEvent, useLayoutEffect, useRef, useState } from "react";
 import { useData } from "../data.tsx";
 import { indexTicks, spreadLabels } from "../lib/chartMath.ts";
 import { spendAxisTicks } from "../lib/chartScale.ts";
+import { formatNet, formatSigned } from "../lib/format.ts";
 import { gapChart, gapSeries, type SpendingChart } from "../lib/hero.ts";
 import { hoverIndex, hoverLabel, keyStep, tickLabel } from "../lib/heroHover.ts";
 import { spendChart } from "../lib/spendChart.ts";

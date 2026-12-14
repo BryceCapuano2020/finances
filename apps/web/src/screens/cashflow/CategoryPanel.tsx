@@ -1,10 +1,16 @@
-import { formatCents, formatDollars, formatNet, formatSigned } from "@finances/core";
 import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Button } from "../../components/Button.tsx";
 import type { UpcomingBill } from "../../lib/cashflow.ts";
 import type { FlowSort } from "../../lib/cashflowState.ts";
 import { shortDate } from "../../lib/dates.ts";
+import {
+  formatCents,
+  formatDollars,
+  formatNet,
+  formatSigned,
+  rowsToTotal,
+} from "../../lib/format.ts";
 import type { Transaction } from "../../lib/merchant.ts";
 import { activitySorts, SORT_LABELS, signedCents } from "../../lib/sankeyView.ts";
 import { TxIcon, TxTitle } from "../transactions/TxTitle.tsx";
@@ -68,6 +74,11 @@ export const CategoryPanel = ({
     if (top > peek) window.scrollBy({ top: top - peek });
   }, [focusOnMount]);
   const ordered = [...rows].sort(activitySorts[sort]);
+  const spent = rowsToTotal(
+    rows.map((t) => -t.amountCents),
+    amountCents,
+  );
+  const shown = new Map(rows.map((t, i) => [t.id, -(spent[i] ?? 0)]));
   const listed = rows.length > 0;
   return (
     <aside ref={panel} className="flow-panel" aria-label={`${name} detail`}>
@@ -136,7 +147,7 @@ export const CategoryPanel = ({
                         <small>{shortDate(t.date)}</small>
                       </span>
                       <span className={`num ${t.amountCents > 0 ? "pos" : ""}`}>
-                        {signedCents(t.amountCents)}
+                        {signedCents(shown.get(t.id) ?? t.amountCents)}
                       </span>
                     </button>
                   </li>

@@ -5,9 +5,6 @@ import {
   type Category,
   calendarMonth,
   daySpentCents,
-  formatCents,
-  formatDollars,
-  formatNet,
   type IsoDate,
   monthOf,
   netCents,
@@ -22,7 +19,14 @@ import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { useData } from "../../data.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
 import { longDay, mondayRow } from "../../lib/dates.ts";
-import { signed } from "../../lib/format.ts";
+import {
+  formatCents,
+  formatDollars,
+  formatNet,
+  formatSigned,
+  rowsToShow,
+  signed,
+} from "../../lib/format.ts";
 import { groupByDay, otherInRange, splitOther } from "../../lib/groupByDay.ts";
 import { brandTransactions, coreSnapshot, type Transaction } from "../../lib/merchant.ts";
 import { budgetMonth, monthOnly } from "../../lib/periodView.ts";
@@ -40,11 +44,15 @@ const STEPS: Record<string, number> = {
   ArrowDown: WEEK,
 };
 
-const rowAmount = (t: Transaction, c: Category | undefined): { text: string; tone: string } =>
+const rowAmount = (
+  t: Transaction,
+  c: Category | undefined,
+  cents = t.amountCents,
+): { text: string; tone: string } =>
   c?.kind === "transfer"
     ? txAmount(t, c, true)
     : {
-        text: t.amountCents > 0 ? signed(t.amountCents, formatCents) : formatCents(-t.amountCents),
+        text: formatSigned(cents),
         tone: t.amountCents > 0 ? "pos" : rowTone(c),
       };
 
@@ -162,9 +170,9 @@ const Calendar = ({ period }: { period: Period }) => {
       if (d.inMonth && due.length > 0) billDays.set(d.date, due);
     }
 
-  const txRow = (t: Transaction) => {
+  const txRow = (t: Transaction, cents?: number) => {
     const c = t.categoryId ? categories.get(t.categoryId) : undefined;
-    const amount = rowAmount(t, c);
+    const amount = rowAmount(t, c, cents);
     return (
       <li key={t.id}>
         <button type="button" className="tx-link" data-tx-open onClick={() => setOpenTx(t.id)}>
@@ -185,6 +193,7 @@ const Calendar = ({ period }: { period: Period }) => {
 
   const block = (date: IsoDate) => {
     const rows = counted.get(date) ?? [];
+    const shown = rowsToShow(rows.map((t) => -t.amountCents)).map((c) => -c);
     const split = splitOther(other.get(date) ?? [], kinds);
     const transfers = brandTransactions(split.transfers);
     const rest = brandTransactions(split.rest);
@@ -195,14 +204,18 @@ const Calendar = ({ period }: { period: Period }) => {
       <section key={date} className="day-list" aria-label="Selected day">
         <div className="row-between">
           <h2>{longDay(date)}</h2>
-          <span className="num total">{formatNet(daySpentCents(core, date))}</span>
+          <span className="num total">
+            {formatNet(
+              rows.length > 0 ? -shown.reduce((sum, c) => sum + c, 0) : daySpentCents(core, date),
+            )}
+          </span>
         </div>
-        {rows.length > 0 ? <ul>{rows.map(txRow)}</ul> : null}
+        {rows.length > 0 ? <ul>{rows.map((t, i) => txRow(t, shown[i]))}</ul> : null}
         {rest.length + bills.length + transfers.length > 0 ? (
           <h3 className="label">Not spending</h3>
         ) : null}
         <ul>
-          {rest.map(txRow)}
+          {rest.map((t) => txRow(t))}
           {bills.map((b) => (
             <li key={`${b.name}-${b.amountCents}`}>
               <div className="tx-link">
@@ -237,7 +250,7 @@ const Calendar = ({ period }: { period: Period }) => {
                   <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />
                 )}
               </button>
-              {open ? <ul className="inside">{transfers.map(txRow)}</ul> : null}
+              {open ? <ul className="inside">{transfers.map((t) => txRow(t))}</ul> : null}
             </li>
           ) : null}
         </ul>

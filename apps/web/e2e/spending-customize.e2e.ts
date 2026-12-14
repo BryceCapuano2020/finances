@@ -81,14 +81,14 @@ test("the compare choice renames the chip, key and labels", async ({ page }) => 
 });
 
 test("the choice is saved on the server and survives a reload", async ({ page }) => {
-  let saved: unknown = null;
-  const snapshot = () => ({ ...demoSnapshot(), ...(saved ? { viewSettings: saved } : {}) });
+  let saved: Record<string, unknown> = {};
+  const snapshot = () => ({ ...demoSnapshot(), preferences: saved });
   const handlers = {
     "GET /api/snapshot": (r: import("@playwright/test").Route) =>
       r.fulfill({ contentType: "application/json", body: JSON.stringify(snapshot()) }),
-    "PUT /api/view-settings": async (r: import("@playwright/test").Route) => {
-      saved = r.request().postDataJSON();
-      await respond(200, saved)(r);
+    "PATCH /api/preferences": async (r: import("@playwright/test").Route) => {
+      saved = { ...saved, ...r.request().postDataJSON() };
+      await respond(200, { preferences: [] })(r);
     },
   };
   await openLive(page, "/spending", handlers);

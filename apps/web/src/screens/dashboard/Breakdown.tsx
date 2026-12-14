@@ -1,12 +1,11 @@
 import type { BreakdownSlice, Transaction } from "@finances/core";
-import { formatCents, formatNet } from "@finances/core";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { TransactionLink } from "../../components/TransactionLink.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
 import { breakdownHref } from "../../lib/countedList.ts";
-import { signed } from "../../lib/format.ts";
+import { formatNet, formatSigned, rowsToTotal } from "../../lib/format.ts";
 import { tintFor } from "../../lib/hero.ts";
 import { brandTransactions } from "../../lib/merchant.ts";
 import { budgetMonth } from "../../lib/periodView.ts";
@@ -16,20 +15,26 @@ const Amount = ({ cents }: { cents: number }) => (
   <span className={`num amount ${cents < 0 ? "pos" : ""}`}>{formatNet(cents)}</span>
 );
 
-const Rows = ({ rows }: { rows: Transaction[] }) => (
-  <ul className="inside">
-    {brandTransactions(rows).map((t) => (
-      <li key={t.id}>
-        <TransactionLink id={t.id}>
-          <TxTitle tx={t} className="grow" />
-          <span className={`num ${t.amountCents > 0 ? "pos" : ""}`}>
-            {t.amountCents > 0 ? signed(t.amountCents, formatCents) : formatCents(-t.amountCents)}
-          </span>
-        </TransactionLink>
-      </li>
-    ))}
-  </ul>
-);
+const Rows = ({ rows, total }: { rows: Transaction[]; total: number }) => {
+  const spent = rowsToTotal(
+    rows.map((t) => -t.amountCents),
+    total,
+  );
+  return (
+    <ul className="inside">
+      {brandTransactions(rows).map((t, i) => (
+        <li key={t.id}>
+          <TransactionLink id={t.id}>
+            <TxTitle tx={t} className="grow" />
+            <span className={`num ${t.amountCents > 0 ? "pos" : ""}`}>
+              {formatSigned(-(spent[i] ?? -t.amountCents))}
+            </span>
+          </TransactionLink>
+        </li>
+      ))}
+    </ul>
+  );
+};
 
 export const Breakdown = ({ slices }: { slices: BreakdownSlice[] }) => {
   const [period] = usePeriod();
@@ -89,7 +94,7 @@ export const Breakdown = ({ slices }: { slices: BreakdownSlice[] }) => {
                 ) : null}
               </span>
               <Amount cents={s.cents} />
-              {!s.categoryId && open && s.rows ? <Rows rows={s.rows} /> : null}
+              {!s.categoryId && open && s.rows ? <Rows rows={s.rows} total={s.cents} /> : null}
               {!s.categoryId && open && s.inside ? (
                 <ul className="inside">
                   {s.inside.map((c) => (
@@ -116,7 +121,7 @@ export const Breakdown = ({ slices }: { slices: BreakdownSlice[] }) => {
                         ) : null}
                       </span>
                       <Amount cents={c.cents} />
-                      {c.rows ? <Rows rows={c.rows} /> : null}
+                      {c.rows ? <Rows rows={c.rows} total={c.cents} /> : null}
                     </li>
                   ))}
                 </ul>

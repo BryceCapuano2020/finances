@@ -1,3 +1,5 @@
+import type { Preferences } from "./preferences/registry.ts";
+
 export type Cents = number;
 export type IsoDate = string;
 export type IsoMonth = string;
@@ -217,6 +219,7 @@ export interface Snapshot {
     spendingChart: "flexible" | "difference" | "band";
     compareTo: "usual" | "previous" | "lastYear";
   };
+  preferences?: Preferences;
 }
 
 export type InsightKind = "budget_drift" | "cash_savings" | "data_hygiene";

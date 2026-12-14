@@ -29,7 +29,7 @@ test.describe("desktop", () => {
     ).toBeLessThan(0.5);
   });
 
-  test("with every card hidden there is no $0.00 Total", async ({ page }) => {
+  test("with every card hidden there is no $0 Total", async ({ page }) => {
     await openDemo(page, "/wealth");
     for (const name of ["Card 1", "Card 2", "Card 3"]) {
       await page.getByRole("button", { name: `Hide ${name}` }).click();

@@ -1,4 +1,5 @@
-import { type Account, formatDollars } from "@finances/core";
+import type { Account } from "@finances/core";
+import { formatDollars } from "../../lib/format.ts";
 
 export const AccountPicker = ({
   accounts,

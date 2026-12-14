@@ -2,7 +2,6 @@ import {
   addDays,
   type CompareTo,
   comparePeriod,
-  formatDollars,
   type IsoDate,
   type IsoMonth,
   includedFlexible,
@@ -14,10 +13,9 @@ import {
   upcomingBillCents,
   withoutBills,
 } from "@finances/core";
+import { formatDollars } from "./format.ts";
 
 export type SpendingChart = NonNullable<Snapshot["viewSettings"]>["spendingChart"];
-
-export const DEFAULT_CHART: SpendingChart = "flexible";
 
 export interface SpendingView {
   cmp: PaceComparison;

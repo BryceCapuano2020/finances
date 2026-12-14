@@ -1,11 +1,4 @@
-import {
-  categoryActivity,
-  flowFigures,
-  formatDollars,
-  formatNet,
-  formatPercent,
-  periodContains,
-} from "@finances/core";
+import { categoryActivity, flowFigures, formatPercent, periodContains } from "@finances/core";
 import { useEffect, useRef, useState } from "react";
 import { SankeyChart } from "../charts/SankeyChart.tsx";
 import { Card, PageHead, Stat } from "../components/ui.tsx";
@@ -14,7 +7,7 @@ import { useBudgetEditors } from "../hooks/useBudgetEditors.ts";
 import { usePeriod } from "../hooks/usePeriod.ts";
 import { cashFlowView, type FlowNode, incomeActivity, upcomingBills } from "../lib/cashflow.ts";
 import { type FlowState, loadFlowState, saveFlowState } from "../lib/cashflowState.ts";
-import { signed } from "../lib/format.ts";
+import { formatDollars, formatNet, signed } from "../lib/format.ts";
 import { brandTransactions, coreSnapshot } from "../lib/merchant.ts";
 import { budgetMonth, periodLabel } from "../lib/periodView.ts";
 import { avgLabel as avgLabelOf, sliderMaxDollars, visibleFlow } from "../lib/sankeyView.ts";

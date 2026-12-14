@@ -32,9 +32,9 @@ test.describe("calendar shows every transaction", () => {
       .locator(".day-list li .tx-link")
       .filter({ hasText: "Transfer from Checking" })
       .locator(".num");
-    await expect(out).toHaveText("$1,000.00");
+    await expect(out).toHaveText("$1,000");
     await expect(out).toHaveClass(/muted/);
-    await expect(inn).toHaveText("+$1,000.00");
+    await expect(inn).toHaveText("+$1,000");
     await expect(inn).toHaveClass(/muted/);
   });
 

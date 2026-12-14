@@ -1,5 +1,6 @@
-import { type Category, formatCents } from "@finances/core";
+import type { Category } from "@finances/core";
 import type { ReactNode } from "react";
+import { formatCents } from "../../lib/format.ts";
 import type { Transaction } from "../../lib/merchant.ts";
 import { needsCheck } from "../../lib/merchant.ts";
 import { plannedLabel } from "../../lib/moneyInput.ts";
@@ -14,6 +15,8 @@ export const TxRow = ({
   tags,
   net,
   isTransfer,
+  shownCents,
+  shownAsNet = false,
   selected,
   onSelect,
   onToggleReviewed,
@@ -24,17 +27,21 @@ export const TxRow = ({
   tags: string[];
   net: NetCost | null;
   isTransfer: boolean;
+  shownCents?: number | undefined;
+  shownAsNet?: boolean;
   selected: boolean;
   onSelect: () => void;
   onToggleReviewed: () => void;
   children?: ReactNode;
 }) => {
-  const amount = txAmount(tx, category, isTransfer);
+  const amount = txAmount(tx, category, isTransfer, shownAsNet ? undefined : shownCents);
+  const counted = shownCents === undefined ? undefined : shownAsNet ? "net" : "amount";
   const { title } = useRowTitle(tx);
   return (
     <div
       className={`tx-block ${selected ? "sel" : ""} ${tx.reviewed ? "" : "unreviewed"}`}
       data-tx-id={tx.id}
+      data-counted={counted}
     >
       <div className="tx-row">
         <button
@@ -86,7 +93,9 @@ export const TxRow = ({
             {net ? (
               <span className="net-line">
                 <span className="label">Net</span>
-                <span>{formatCents(net.netCents)}</span>
+                <span>
+                  {formatCents(shownAsNet && shownCents !== undefined ? -shownCents : net.netCents)}
+                </span>
               </span>
             ) : null}
           </span>

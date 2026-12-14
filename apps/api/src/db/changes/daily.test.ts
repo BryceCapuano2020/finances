@@ -36,7 +36,7 @@ describe("change log for daily edits", () => {
       }),
     );
     await expectUndoRestores(() =>
-      ledger.saveViewSettings({ spendingChart: "difference", compareTo: "lastYear" }),
+      ledger.savePreferences({ spendingChart: "difference", compareTo: "lastYear" }),
     );
     await expectUndoRestores(() => ledger.setRecurringDecision("gym", "confirmed"));
   });

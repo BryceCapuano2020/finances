@@ -1,4 +1,4 @@
-import { formatCents } from "../money.ts";
+import { formatCents, type MoneyOptions } from "../money.ts";
 import {
   type ChangeBatch,
   type ChangeEntity,
@@ -19,13 +19,18 @@ const PREFIX: Record<ChangeEntity, string> = {
   setting: "Setting",
 };
 
-export const showValue = (field: string, value: JsonValue, nameOf: NameOf): string => {
+export const showValue = (
+  field: string,
+  value: JsonValue,
+  nameOf: NameOf,
+  money: MoneyOptions = {},
+): string => {
   const named = nameOf(field, value);
   if (named !== undefined) return named;
   if (value === null) return "None";
   if (typeof value === "number" && Number.isInteger(value) && field.endsWith("cents"))
-    return formatCents(value);
-  if (Array.isArray(value)) return value.map((v) => showValue(field, v, nameOf)).join(", ");
+    return formatCents(value, money);
+  if (Array.isArray(value)) return value.map((v) => showValue(field, v, nameOf, money)).join(", ");
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 };
 
@@ -34,6 +39,7 @@ const unique = (values: unknown[]) => new Set(values.map((v) => JSON.stringify(v
 export const changeSummary = (
   batch: ChangeBatch,
   nameOf: NameOf = () => undefined,
+  money: MoneyOptions = {},
 ): ChangeSummary => {
   if (batch.counts) {
     const { added, updated } = batch.counts;
@@ -61,8 +67,8 @@ export const changeSummary = (
   return shared
     ? {
         what,
-        from: showValue(field, first.before, nameOf),
-        to: showValue(field, first.after, nameOf),
+        from: showValue(field, first.before, nameOf, money),
+        to: showValue(field, first.after, nameOf, money),
       }
     : { what, from: null, to: "Edited" };
 };

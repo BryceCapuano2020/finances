@@ -163,7 +163,7 @@ test.describe("editor content", () => {
     await open(page, "t-transit-refund");
     await expect(drawer(page).locator(".tag", { hasText: "Pending" })).toBeVisible();
     await page.locator('[data-tx-id="t-sam"] .tx-main').click();
-    await expect(drawer(page).locator(".panel-amount")).toHaveText("+$30.00");
+    await expect(drawer(page).locator(".panel-amount")).toHaveText("+$30");
   });
 
   test("Payback is only offered for money in that is not pay or a transfer", async ({ page }) => {

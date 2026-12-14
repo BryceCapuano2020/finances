@@ -1,7 +1,6 @@
 import {
   type Account,
   addMonths,
-  formatDollars,
   type Goal,
   goalFormErrors,
   goalProgress,
@@ -12,6 +11,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { initialMoney, MoneyField, MoneyInput } from "../../components/MoneyField.tsx";
 import { monthLabel } from "../../lib/dates.ts";
+import { formatDollars } from "../../lib/format.ts";
 import { dollarsToCents } from "../../lib/moneyInput.ts";
 import { AccountPicker } from "./AccountPicker.tsx";
 

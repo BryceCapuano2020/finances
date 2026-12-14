@@ -1,8 +1,9 @@
-import { formatAxis, formatDollars } from "@finances/core";
+import { formatAxis } from "@finances/core";
 import { type KeyboardEvent, type PointerEvent, useEffect, useState } from "react";
 import { spreadLabels } from "../lib/chartMath.ts";
 import { gridlines, makeScale, nearestByTime, project, timeTicks } from "../lib/chartScale.ts";
 import { monthLabel, shortDate } from "../lib/dates.ts";
+import { formatDollars } from "../lib/format.ts";
 import { endTagMargin, type SeriesPoint } from "../lib/networth.ts";
 import { DateTicks, EndTags, Gridlines } from "./Axes.tsx";
 import { Area, Crosshair, Line, ReferenceLine } from "./Marks.tsx";

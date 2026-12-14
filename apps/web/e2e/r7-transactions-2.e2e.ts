@@ -154,8 +154,8 @@ test("a transfer out shows no minus in the grey transfer tone and a transfer in 
 }) => {
   await openDemo(page, route);
   const out = page.locator(".tx-block", { hasText: "Transfer to Savings" }).first();
-  await expect(out.locator(".num.r")).toHaveText(/^\$1,000\.00$/);
+  await expect(out.locator(".num.r")).toHaveText(/^\$1,000$/);
   await expect(out.locator(".num.r")).toHaveClass(/muted/);
   const into = page.locator(".tx-block", { hasText: "Transfer from Checking" }).first();
-  await expect(into.locator(".num.r")).toHaveText(/^\+\$1,000\.00$/);
+  await expect(into.locator(".num.r")).toHaveText(/^\+\$1,000$/);
 });

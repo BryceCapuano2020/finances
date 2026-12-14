@@ -1,7 +1,8 @@
-import { type Category, formatCents } from "@finances/core";
+import type { Category } from "@finances/core";
 import { Undo2 } from "lucide-react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { longDay } from "../../lib/dates.ts";
+import { formatCents } from "../../lib/format.ts";
 import { initials } from "../../lib/merchant.ts";
 import { plannedLabel } from "../../lib/moneyInput.ts";
 import { TxIcon, TxTitle, useRowTitle } from "../transactions/TxTitle.tsx";

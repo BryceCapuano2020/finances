@@ -264,9 +264,12 @@ describe("budget settings", () => {
 describe("view settings", () => {
   const chosen = { spendingChart: "difference", compareTo: "previous" };
 
-  it("is absent from the snapshot until saved, then round trips", async () => {
+  it("starts at the defaults, then round trips", async () => {
     const { send, store } = await setup();
-    expect((await store.snapshot("2026-01-01", "2026-12-31")).viewSettings).toBeUndefined();
+    expect((await store.snapshot("2026-01-01", "2026-12-31")).viewSettings).toEqual({
+      spendingChart: "flexible",
+      compareTo: "usual",
+    });
     expect(await send("PUT", "/view-settings", chosen)).toEqual({ status: 200, body: chosen });
     expect((await store.snapshot("2026-01-01", "2026-12-31")).viewSettings).toEqual(chosen);
     const next = { spendingChart: "band", compareTo: "lastYear" };

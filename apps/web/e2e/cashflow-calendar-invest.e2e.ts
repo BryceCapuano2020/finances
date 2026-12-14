@@ -71,7 +71,7 @@ for (const size of [
       await expect(creditDay).toContainText("+$60");
       await expect(creditDay).toHaveAttribute("aria-label", /credited/);
       await creditDay.click();
-      await expect(page.locator(".day-list li").first()).toContainText("+$60.00");
+      await expect(page.locator(".day-list li").first()).toContainText("+$60");
     });
 
     test("Performance stays hidden until there are 30 days of history", async ({ page }) => {

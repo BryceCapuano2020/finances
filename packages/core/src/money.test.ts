@@ -7,20 +7,28 @@ import {
   formatPercent,
   formatSigned,
   niceTicks,
-  searchAmountCents,
+  searchAmountRange,
 } from "./money.ts";
 
+const CENTS = { cents: true };
+
 describe("formatCents", () => {
-  it("formats positive amounts with grouping", () => {
-    expect(formatCents(123456)).toBe("$1,234.56");
+  it("shows whole dollars by default", () => {
+    expect(formatCents(123456)).toBe("$1,235");
+    expect(formatCents(123449)).toBe("$1,234");
+  });
+
+  it("formats positive amounts with grouping when cents are on", () => {
+    expect(formatCents(123456, CENTS)).toBe("$1,234.56");
   });
 
   it("never prints a minus", () => {
-    expect(formatCents(-5)).toBe("$0.05");
+    expect(formatCents(-5, CENTS)).toBe("$0.05");
+    expect(formatCents(-5)).toBe("$0");
   });
 
   it("formats zero", () => {
-    expect(formatCents(0)).toBe("$0.00");
+    expect(formatCents(0, CENTS)).toBe("$0.00");
   });
 
   it("rejects fractional cents", () => {
@@ -34,6 +42,10 @@ describe("formatDollars", () => {
     expect(formatDollars(-150000)).toBe("$1,500");
     expect(formatDollars(-40)).toBe("$0");
   });
+
+  it("shows cents when asked", () => {
+    expect(formatDollars(123456, CENTS)).toBe("$1,234.56");
+  });
 });
 
 describe("formatPercent", () => {
@@ -45,7 +57,7 @@ describe("formatPercent", () => {
 
 describe("edge cases", () => {
   it("never prints negative zero", () => {
-    expect(formatCents(-0)).toBe("$0.00");
+    expect(formatCents(-0, CENTS)).toBe("$0.00");
     expect(formatDollars(-0)).toBe("$0");
   });
 
@@ -86,18 +98,38 @@ describe("formatSigned", () => {
     expect(formatSigned(-45700)).toBe("$457");
     expect(formatSigned(0)).toBe("$0");
   });
+
+  it("keeps the plus with cents", () => {
+    expect(formatSigned(45750, CENTS)).toBe("+$457.50");
+    expect(formatSigned(-45750, CENTS)).toBe("$457.50");
+    expect(formatSigned(20, CENTS)).toBe("+$0.20");
+    expect(formatSigned(0, CENTS)).toBe("$0.00");
+  });
 });
 
-describe("searchAmountCents", () => {
-  it("reads dollars with optional sign, symbol and commas", () => {
-    expect(searchAmountCents("12.50")).toBe(1250);
-    expect(searchAmountCents("$12.5")).toBe(1250);
-    expect(searchAmountCents("-$1,200")).toBe(120000);
+describe("searchAmountRange", () => {
+  const finds = (text: string, cents: number) => {
+    const range = searchAmountRange(text);
+    return range !== null && cents >= range.min && cents <= range.max;
+  };
+
+  it("finds a row by whole dollars, with or without the symbol, and by exact cents", () => {
+    for (const text of ["66", "$66", "66.24", "-$66.24"]) expect(finds(text, 6624)).toBe(true);
+    expect(finds("67", 6670)).toBe(true);
+    expect(finds("66", 6670)).toBe(true);
+    expect(finds("66.25", 6624)).toBe(false);
+    expect(finds("65", 6624)).toBe(false);
   });
+
+  it("reads grouping and a single decimal", () => {
+    expect(searchAmountRange("$1,200")).toEqual({ min: 119_950, max: 120_099 });
+    expect(searchAmountRange("12.5")).toEqual({ min: 1250, max: 1250 });
+  });
+
   it("rejects words and long fractions", () => {
-    expect(searchAmountCents("coffee")).toBeNull();
-    expect(searchAmountCents("12.505")).toBeNull();
-    expect(searchAmountCents("")).toBeNull();
+    expect(searchAmountRange("coffee")).toBeNull();
+    expect(searchAmountRange("12.505")).toBeNull();
+    expect(searchAmountRange("")).toBeNull();
   });
 });
 
@@ -106,5 +138,7 @@ describe("formatNet", () => {
     expect(formatNet(-72500)).toBe("+$725");
     expect(formatNet(72500)).toBe("$725");
     expect(formatNet(-20)).toBe("$0");
+    expect(formatNet(-20, CENTS)).toBe("+$0.20");
+    expect(formatNet(72550, CENTS)).toBe("$725.50");
   });
 });

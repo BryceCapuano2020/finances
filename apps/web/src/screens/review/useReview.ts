@@ -1,10 +1,11 @@
-import { type Category, formatSigned, type Rule } from "@finances/core";
+import type { Category, Rule } from "@finances/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteJson, postJson } from "../../api.ts";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
 import { useAction } from "../../hooks/useAction.ts";
 import { deleteRule, saveRule } from "../../lib/edits.ts";
+import { formatSigned } from "../../lib/format.ts";
 import { displayName } from "../../lib/merchant.ts";
 import { needsReviewCount } from "../../lib/reviewCount.ts";
 import { ruleFromTransaction, ruleMatches } from "../../lib/rules.ts";

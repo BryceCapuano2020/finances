@@ -50,7 +50,7 @@ test.describe("one net rule", () => {
     await openDemo(page, "/spending/transactions");
     const row = page.locator('[data-tx-id="t-gear"]');
     await expect(row.locator(".net-line .label")).toHaveText("Net");
-    await expect(row.locator(".net-line")).toContainText("$75.00");
+    await expect(row.locator(".net-line")).toContainText("$75");
   });
 
   test("a person's refund nets in its category and is not filed as a transfer", async ({

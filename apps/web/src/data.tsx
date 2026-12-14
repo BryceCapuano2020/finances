@@ -19,6 +19,7 @@ import {
 } from "react";
 import { ApiError, getJson, patchJson, postJson } from "./api.ts";
 import { HISTORY_DAYS } from "./lib/constants.ts";
+import { setShowCents } from "./lib/format.ts";
 import { historyStart } from "./lib/historyRange.ts";
 import { brandSnapshot, type Snapshot } from "./lib/merchant.ts";
 import { netWorthPath, readBackfill, writeBackfill } from "./lib/netWorthQuery.ts";
@@ -296,6 +297,7 @@ export const DataProvider = ({
   );
   if (state.status === "loading") return <>{loading}</>;
   if (state.status === "error") return <>{failed(state.message, reload)}</>;
+  setShowCents(state.data.snapshot.preferences?.showCents === true);
   return (
     <DataContext.Provider
       value={{

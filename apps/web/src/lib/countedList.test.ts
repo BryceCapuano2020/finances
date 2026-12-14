@@ -1,6 +1,13 @@
 import { type Category, calendarMonth } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { breakdownHref, countedAmounts, countedRows, daySpent, spentOf } from "./countedList.ts";
+import {
+  breakdownHref,
+  countedAmounts,
+  countedRows,
+  dayShown,
+  daySpent,
+  spentOf,
+} from "./countedList.ts";
 import { asMerchant, coreSnapshot, type Snapshot, type Transaction } from "./merchant.ts";
 import { filterTransactions } from "./transactionFilters.ts";
 
@@ -65,6 +72,52 @@ describe("daySpent", () => {
   it("leaves a day out when only income is shown", () => {
     const shown = list.filter((t) => t.id === "Payroll");
     expect(daySpent(snapshot(list), shown).size).toBe(0);
+  });
+});
+
+describe("dayShown", () => {
+  const day = "2030-12-07";
+  const rows = [
+    tx("Cafe A", { amountCents: -1040, date: day }),
+    tx("Cafe B", { amountCents: -1040, date: day }),
+    tx("Cafe C", { amountCents: -1040, date: day }),
+    tx("Payroll", { amountCents: 300_050, categoryId: "pay", date: day }),
+  ];
+
+  it("rounds the counted rows so they add up to the day total", () => {
+    const shown = dayShown(snapshot(rows), rows);
+    expect(shown.totals.get(day)).toBe(3100);
+    expect(["Cafe A", "Cafe B", "Cafe C"].map((id) => shown.rows.get(id))).toEqual([
+      -1100, -1000, -1000,
+    ]);
+    expect(shown.rows.has("Payroll")).toBe(false);
+  });
+
+  it("rounds half a dollar of spending up, like the calendar cell", () => {
+    const half = [tx("Cafe", { amountCents: -1250, date: day })];
+    expect(dayShown(snapshot(half), half).totals.get(day)).toBe(1300);
+  });
+
+  it("matches daySpent within a dollar on every day", () => {
+    const s = snapshot(list);
+    const shown = dayShown(s, list);
+    for (const [date, cents] of daySpent(s, list))
+      expect(Math.abs((shown.totals.get(date) ?? 0) - cents)).toBeLessThan(100);
+  });
+
+  it("rounds a netted charge by its counted part and marks it partial", () => {
+    const charge = tx("Gear Depot", { amountCents: -10_040 });
+    const payback = tx("Friend", { amountCents: 4_500, categoryId: null });
+    const coffee = tx("Cafe", { amountCents: -360 });
+    const s = {
+      ...snapshot([charge, payback, coffee]),
+      paybackLinks: [{ id: "l1", chargeId: charge.id, paybackId: payback.id, confirmed: true }],
+    } as Snapshot;
+    const shown = dayShown(s, [charge, payback, coffee]);
+    expect(shown.partial).toEqual(new Set(["Gear Depot"]));
+    expect(shown.rows.get("Gear Depot")).toBe(-5_500);
+    expect(shown.rows.get("Cafe")).toBe(-400);
+    expect(shown.totals.get("2030-12-05")).toBe(5_900);
   });
 });
 

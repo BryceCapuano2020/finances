@@ -103,13 +103,13 @@ test("a stale account is marked in its row with the date it last updated", async
   await expect(row(page, "Checking 1001")).not.toContainText("Stale");
 });
 
-test("group totals sit under Balance in cents", async ({ page }) => {
+test("group totals sit under Balance", async ({ page }) => {
   await openDemo(page, "/wealth");
   const card = page.locator("section.card", {
     has: page.getByRole("heading", { name: "Cash", exact: true }),
   });
   const total = card.locator("tfoot .balance");
-  await expect(total).toHaveText("$568.00".replace("568", "56,800"));
+  await expect(total).toHaveText("$56,800");
   const balance = await card.locator("tbody tr").first().locator("td.balance").boundingBox();
   const sum = await total.boundingBox();
   expect(

@@ -118,7 +118,8 @@ export const ledgerDailyRoutes = (store: () => OverridableLedger) => {
   app.put("/view-settings", async (c) => {
     const settings = parseViewSettings(await readBody(c));
     if (!settings) return badRequest("body needs spendingChart and compareTo");
-    return c.json(await store().saveViewSettings(settings));
+    const { spendingChart, compareTo } = await store().savePreferences(settings);
+    return c.json({ spendingChart, compareTo });
   });
 
   app.post("/budget/:month/copy-previous", async (c) => {

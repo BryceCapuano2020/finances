@@ -1,4 +1,4 @@
-import { formatDollars, formatNet } from "@finances/core";
+import { formatDollars, formatNet } from "../../lib/format.ts";
 
 const Stat = ({
   label,

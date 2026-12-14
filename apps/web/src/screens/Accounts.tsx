@@ -1,5 +1,5 @@
 import type { AccountType } from "@finances/core";
-import { formatCents, groupAccounts } from "@finances/core";
+import { groupAccounts } from "@finances/core";
 import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { patchJson } from "../api.ts";
@@ -11,7 +11,7 @@ import { Card, PageHead, Scroll } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { type AccountPatch, patchAccount } from "../lib/accountEdits.ts";
-import { netWorth } from "../lib/networth.ts";
+import { formatCents, rowsToShow } from "../lib/format.ts";
 import { type AccountActions, AccountRow } from "./accounts/AccountRow.tsx";
 import { InvestmentSection } from "./investments/InvestmentSection.tsx";
 
@@ -114,6 +114,8 @@ export const Accounts = () => {
         const grouped = groupAccounts(showHidden ? ofType : ofType.filter((a) => !a.hidden));
         const list = [...grouped.assets, ...grouped.debts];
         const counted = list.filter((a) => !a.hidden);
+        const balances = rowsToShow(counted.map((a) => a.balanceCents));
+        const shown = new Map(counted.map((a, i) => [a.id, balances[i]]));
         if (list.length === 0) return null;
         return (
           <Card key={type} title={label} flush>
@@ -141,7 +143,12 @@ export const Accounts = () => {
                 </thead>
                 <tbody>
                   {list.map((a) => (
-                    <AccountRow key={a.id} account={a} actions={actions} />
+                    <AccountRow
+                      key={a.id}
+                      account={a}
+                      actions={actions}
+                      shownCents={shown.get(a.id)}
+                    />
                   ))}
                 </tbody>
                 {counted.length > 0 ? (
@@ -150,7 +157,9 @@ export const Accounts = () => {
                       <th scope="row">Total</th>
                       <td />
                       <td />
-                      <td className="num r balance">{formatCents(netWorth(counted))}</td>
+                      <td className="num r balance">
+                        {formatCents(balances.reduce((sum, c) => sum + c, 0))}
+                      </td>
                       <td />
                     </tr>
                   </tfoot>

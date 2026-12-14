@@ -1,14 +1,9 @@
-import {
-  formatDollars,
-  formatPercent,
-  type Goal,
-  type GoalProgress,
-  shownSavedCents,
-} from "@finances/core";
+import { formatPercent, type Goal, type GoalProgress, shownSavedCents } from "@finances/core";
 import type { Ref } from "react";
 import { Chip } from "../../components/Chip.tsx";
 import { ProgressBar } from "../../components/ui.tsx";
 import { monthLabel } from "../../lib/dates.ts";
+import { formatDollars } from "../../lib/format.ts";
 import { plannedLabel } from "../../lib/moneyInput.ts";
 
 export const GoalCard = ({

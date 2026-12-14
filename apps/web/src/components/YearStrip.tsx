@@ -1,5 +1,4 @@
 import {
-  formatNet,
   type IsoDate,
   type Period,
   type PeriodKind,
@@ -13,6 +12,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useData } from "../data.tsx";
 import { usePeriod, usePeriodLimits } from "../hooks/usePeriod.ts";
 import { longDay, monthName } from "../lib/dates.ts";
+import { formatNet } from "../lib/format.ts";
 import { coreSnapshot } from "../lib/merchant.ts";
 import { monthOnly, PERIOD_KINDS, periodLabel, withKind } from "../lib/periodView.ts";
 import { stripDisabled, stripLayout, stripYear } from "../lib/stripLayout.ts";

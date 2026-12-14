@@ -1,8 +1,8 @@
-import { formatDollars } from "@finances/core";
 import { X } from "lucide-react";
 import { useRef, useState } from "react";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
+import { formatDollars } from "../../lib/format.ts";
 
 const UNDO_MS = 5000;
 

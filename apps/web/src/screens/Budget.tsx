@@ -7,7 +7,6 @@ import {
   categoryAverages,
   countedSpending,
   flexibleAverage,
-  formatDollars,
   type IsoMonth,
   monthOf,
   projectedFlexibleCents,
@@ -22,11 +21,13 @@ import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { useBudgetEditors } from "../hooks/useBudgetEditors.ts";
 import { usePeriod } from "../hooks/usePeriod.ts";
+import { usePreferences } from "../hooks/usePreferences.ts";
 import { budgetSections, fillEmpty, turnedOff } from "../lib/budget.ts";
 import { EMPTY_SETTINGS, toggleOff } from "../lib/budgetView.ts";
 import { shortDate } from "../lib/dates.ts";
 import { needsMonthCopy } from "../lib/edits.ts";
 import { billRows } from "../lib/fixedChecklist.ts";
+import { formatDollars } from "../lib/format.ts";
 import { projectedVisible } from "../lib/hero.ts";
 import { coreSnapshot } from "../lib/merchant.ts";
 import { budgetMonth, monthOnly, periodLabel } from "../lib/periodView.ts";
@@ -52,11 +53,8 @@ const VIEWS: Record<string, PlanComparison> = {
   "Against plan": "plan",
 };
 const VIEW_LABELS = Object.keys(VIEWS);
-const VIEW_KEY = "plan-compare";
-const storedView = (): string => {
-  const saved = globalThis.localStorage?.getItem(VIEW_KEY) ?? "";
-  return VIEW_LABELS.includes(saved) ? saved : "Against avg month";
-};
+const labelOf = (view: PlanComparison) =>
+  VIEW_LABELS.find((label) => VIEWS[label] === view) ?? "Against avg month";
 
 export const Budget = () => {
   const { snapshot: webSnapshot, today, historyFrom } = useData();
@@ -73,8 +71,8 @@ export const Budget = () => {
   const root = useRef<HTMLDivElement>(null);
   const [kept, setKept] = useState<string[]>([]);
   const [touched, setTouched] = useState<string[]>([]);
-  const [viewLabel, setViewLabel] = useState(storedView);
-  const view = VIEWS[viewLabel] ?? "avg";
+  const preferences = usePreferences();
+  const view = preferences.values.planCompare;
   const month = budgetMonth(period);
   const settings = snapshot.budgetSettings ?? EMPTY_SETTINGS;
   const shownOff = settings.offCategoryIds.filter((id) => !kept.includes(id));
@@ -170,11 +168,8 @@ export const Budget = () => {
         <Segmented
           label="Compare against"
           options={VIEW_LABELS}
-          value={viewLabel}
-          onChange={(label) => {
-            localStorage.setItem(VIEW_KEY, label);
-            setViewLabel(label);
-          }}
+          value={labelOf(view)}
+          onChange={(label) => run(() => preferences.save({ planCompare: VIEWS[label] ?? "avg" }))}
         />
       </PageHead>
       <ErrorText message={error} />

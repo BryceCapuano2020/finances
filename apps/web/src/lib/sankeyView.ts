@@ -1,5 +1,6 @@
-import { formatCents, type PeriodKind } from "@finances/core";
+import type { PeriodKind } from "@finances/core";
 import type { FlowLink, FlowNode } from "./cashflow.ts";
+import { formatSigned } from "./format.ts";
 
 export const visibleFlow = (
   flow: { nodes: FlowNode[]; links: FlowLink[] },
@@ -87,5 +88,4 @@ export const sliderMaxDollars = (usualCents: number | null, baseNetCents: number
 export const ellipsize = (text: string, maxChars: number): string =>
   text.length <= maxChars ? text : `${text.slice(0, maxChars - 1).trimEnd()}\u2026`;
 
-export const signedCents = (cents: number): string =>
-  cents > 0 ? `+${formatCents(cents)}` : formatCents(cents);
+export const signedCents = (cents: number): string => formatSigned(cents);

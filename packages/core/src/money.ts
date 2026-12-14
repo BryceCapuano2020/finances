@@ -1,21 +1,28 @@
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
-export const formatCents = (cents: number): string => {
-  if (!Number.isInteger(cents)) throw new RangeError(`Not whole cents: ${cents}`);
-  return usd.format(Math.abs(cents) / 100);
+export interface MoneyOptions {
+  cents?: boolean;
+}
+
+const shown = (cents: number, showCents: boolean) =>
+  showCents ? Math.round(Math.abs(cents)) : Math.round(Math.abs(cents) / 100) * 100;
+
+export const formatDollars = (cents: number, { cents: showCents = false }: MoneyOptions = {}) => {
+  if (!Number.isFinite(cents)) throw new RangeError(`Not a finite amount: ${cents}`);
+  const amount = shown(cents, showCents);
+  return showCents ? usd.format(amount / 100) : `$${(amount / 100).toLocaleString("en-US")}`;
 };
 
-export const formatDollars = (cents: number): string => {
-  if (!Number.isFinite(cents)) throw new RangeError(`Not a finite amount: ${cents}`);
-  const whole = Math.round(Math.abs(cents) / 100);
-  return `$${whole.toLocaleString("en-US")}`;
+export const formatCents = (cents: number, options: MoneyOptions = {}): string => {
+  if (!Number.isInteger(cents)) throw new RangeError(`Not whole cents: ${cents}`);
+  return formatDollars(cents, options);
 };
 
 export const formatPercent = (ratio: number, digits = 1): string =>
   `${(ratio * 100).toFixed(digits)}%`;
 
-export const formatNet = (spentCents: number): string =>
-  spentCents < 0 ? formatSigned(-spentCents) : formatDollars(spentCents);
+export const formatNet = (spentCents: number, options: MoneyOptions = {}): string =>
+  spentCents < 0 ? formatSigned(-spentCents, options) : formatDollars(spentCents, options);
 
 const STEPS = [1, 2, 2.5, 5, 10];
 
@@ -36,13 +43,21 @@ export const formatAxis = (cents: number): string => {
   return `$${Math.round(dollars)}`;
 };
 
-export const formatSigned = (cents: number): string => {
-  const text = formatDollars(Math.abs(cents));
-  if (Math.round(Math.abs(cents) / 100) === 0) return text;
+export const formatSigned = (cents: number, options: MoneyOptions = {}): string => {
+  const text = formatDollars(cents, options);
+  if (shown(cents, options.cents ?? false) === 0) return text;
   return cents < 0 ? text : `+${text}`;
 };
 
-export const searchAmountCents = (text: string): number | null => {
+export interface AmountRange {
+  min: number;
+  max: number;
+}
+
+export const searchAmountRange = (text: string): AmountRange | null => {
   const clean = text.replace(/[$,\s]/g, "").replace(/^-/, "");
-  return /^\d+(\.\d{1,2})?$/.test(clean) ? Math.round(Number(clean) * 100) : null;
+  if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null;
+  const cents = Math.round(Number(clean) * 100);
+  if (clean.includes(".")) return { min: cents, max: cents };
+  return { min: Math.max(0, cents - 50), max: cents + 99 };
 };

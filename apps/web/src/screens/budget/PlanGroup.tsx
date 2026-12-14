@@ -1,13 +1,8 @@
-import {
-  type FlexibleAverage,
-  formatDollars,
-  formatNet,
-  formatSigned,
-  type IsoMonth,
-} from "@finances/core";
+import type { FlexibleAverage, IsoMonth } from "@finances/core";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { Card, ProgressBar } from "../../components/ui.tsx";
 import { breakdownHref } from "../../lib/countedList.ts";
+import { formatDollars, formatNet, formatSigned } from "../../lib/format.ts";
 import {
   leftCents,
   overLabel,
