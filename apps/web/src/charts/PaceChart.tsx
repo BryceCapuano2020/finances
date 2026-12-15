@@ -11,12 +11,7 @@ import { useData } from "../data.tsx";
 import { indexTicks, spreadLabels } from "../lib/chartMath.ts";
 import { formatNet, formatSigned } from "../lib/format.ts";
 import { gapChart, gapSeries, type SpendingChart } from "../lib/hero.ts";
-import {
-  hoverIndex,
-  hoverLabel,
-  keyStep,
-  tickLabel,
-} from "../lib/heroHover.ts";
+import { hoverIndex, hoverLabel, keyStep, tickLabel } from "../lib/heroHover.ts";
 import { leaveRef } from "../lib/motion.ts";
 import { spendChart } from "../lib/spendChart.ts";
 import { EndDot } from "./EndDot.tsx";
@@ -33,8 +28,7 @@ const MAX_X_TICKS = 5;
 const TICK_SPACING = 60;
 const TIP_LIFT = 14;
 
-const scaled = (points: Pt[]): Pt[] =>
-  points.map((p) => ({ x: p.x * W, y: p.y * H }));
+const scaled = (points: Pt[]): Pt[] => points.map((p) => ({ x: p.x * W, y: p.y * H }));
 
 export const PaceChart = ({
   current,
@@ -102,16 +96,10 @@ export const PaceChart = ({
     if (chart.projection && projectedCents !== null) {
       addEnd("Projected", projectedCents, chart.projection.at(-1)?.y ?? 1);
     }
-    if (!partial && !upcoming)
-      addEnd("Spent", current.at(-1) ?? 0, chart.end.y);
+    if (!partial && !upcoming) addEnd("Spent", current.at(-1) ?? 0, chart.end.y);
   }
   const half = END_LABEL_GAP / 2;
-  const endLabels = spreadLabels(
-    endYs,
-    END_LABEL_GAP,
-    half,
-    PLOT_HEIGHT - half,
-  ).map((y, i) => ({
+  const endLabels = spreadLabels(endYs, END_LABEL_GAP, half, PLOT_HEIGHT - half).map((y, i) => ({
     ...(ends[i] as Omit<EndLabel, "y">),
     y,
   }));
@@ -125,12 +113,7 @@ export const PaceChart = ({
     if (e.key === "Escape") return onHover(null);
     if (!steppable) return;
     if (e.key === " ") return e.preventDefault();
-    const next = keyStep(
-      e.key,
-      hover ?? Math.max(last, first),
-      length - 1,
-      first,
-    );
+    const next = keyStep(e.key, hover ?? Math.max(last, first), length - 1, first);
     if (next === null) return;
     e.preventDefault();
     onHover(next);
@@ -141,17 +124,13 @@ export const PaceChart = ({
     hover === null
       ? null
       : ahead
-        ? ((projectionLine ? aheadLine[hover - last] : aheadLine[hover]) ??
-          null)
+        ? ((projectionLine ? aheadLine[hover - last] : aheadLine[hover]) ?? null)
         : (fullLine[hover] ?? null);
   const refAt = hover === null ? undefined : reference[hover];
   const spentAt = hover === null || ahead ? null : (current[hover] ?? 0);
-  const projectedAt =
-    hover === null || !ahead ? null : (projection?.[hover - last] ?? null);
+  const projectedAt = hover === null || !ahead ? null : (projection?.[hover - last] ?? null);
   const tipReferenceName =
-    !upcoming && referenceName.startsWith("Avg ")
-      ? "Avg to date"
-      : referenceName;
+    !upcoming && referenceName.startsWith("Avg ") ? "Avg to date" : referenceName;
   const tipRef = useRef<HTMLDivElement | null>(null);
   const attachTip = useCallback((el: HTMLDivElement | null) => {
     tipRef.current = el;
@@ -163,8 +142,7 @@ export const PaceChart = ({
     if (el && (el.offsetWidth !== tipBox.w || el.offsetHeight !== tipBox.h))
       setTipBox({ w: el.offsetWidth, h: el.offsetHeight });
   });
-  const clamp = (value: number, low: number, high: number) =>
-    Math.max(low, Math.min(high, value));
+  const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
   const pointX = at ? (at.x / W) * width : 0;
   const pointY = at ? (at.y / H) * PLOT_HEIGHT : 0;
   const fitsAbove = pointY - tipBox.h - TIP_LIFT >= 0;
@@ -174,11 +152,7 @@ export const PaceChart = ({
   const tipLeft = !at
     ? 0
     : beside
-      ? clamp(
-          flipLeft ? pointX - TIP_LIFT - tipBox.w : pointX + TIP_LIFT,
-          0,
-          width - tipBox.w,
-        )
+      ? clamp(flipLeft ? pointX - TIP_LIFT - tipBox.w : pointX + TIP_LIFT, 0, width - tipBox.w)
       : clamp(pointX - tipBox.w / 2, 0, width - tipBox.w);
   const tipTop = !at
     ? 0
@@ -206,25 +180,14 @@ export const PaceChart = ({
         onKeyDown={key}
         onBlur={() => onHover(null)}
       >
-        <PlotFrame
-          width={W}
-          height={H}
-          label={label}
-          preserveAspectRatio="none"
-        >
+        <PlotFrame width={W} height={H} label={label} preserveAspectRatio="none">
           <defs>
             <clipPath id="spend-clip">
               <rect x="0" y="0" width={W} height={H} />
             </clipPath>
           </defs>
           <g clipPath="url(#spend-clip)">
-            <line
-              className="spend-base"
-              x1="0"
-              x2={W}
-              y1={zeroY * H}
-              y2={zeroY * H}
-            />
+            <line className="spend-base" x1="0" x2={W} y1={zeroY * H} y2={zeroY * H} />
             {referenceLine.length > 0 ? (
               <ReferenceLine points={referenceLine} className="spend-ref" />
             ) : null}
@@ -232,15 +195,7 @@ export const PaceChart = ({
               <Line points={scaled(projectionLine)} className="spend-proj" />
             ) : null}
             {partial ? <TodayRule x={end.x * W} height={H} /> : null}
-            {at ? (
-              <line
-                className="spend-hover-rule"
-                x1={at.x}
-                x2={at.x}
-                y1="0"
-                y2={H}
-              />
-            ) : null}
+            {at ? <line className="spend-hover-rule" x1={at.x} x2={at.x} y1="0" y2={H} /> : null}
             <Line points={line} className="spend-line" />
           </g>
         </PlotFrame>
@@ -277,10 +232,7 @@ export const PaceChart = ({
               {refAt !== undefined && difference && spentAt !== null ? (
                 <div className="spend-tip-row">
                   <span>Difference</span>
-                  <b
-                    className="num"
-                    data-cents={vsAverageCents(spentAt, refAt)}
-                  >
+                  <b className="num" data-cents={vsAverageCents(spentAt, refAt)}>
                     {formatSigned(vsAverageCents(spentAt, refAt))}
                   </b>
                 </div>
@@ -306,10 +258,7 @@ export const PaceChart = ({
               {refAt !== undefined && !difference && spentAt !== null ? (
                 <div className="spend-tip-row">
                   <span>Difference</span>
-                  <b
-                    className="num"
-                    data-cents={vsAverageCents(spentAt, refAt)}
-                  >
+                  <b className="num" data-cents={vsAverageCents(spentAt, refAt)}>
                     {formatSigned(vsAverageCents(spentAt, refAt))}
                   </b>
                 </div>

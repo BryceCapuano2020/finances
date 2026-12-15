@@ -16,9 +16,7 @@ for (const size of SIZES) {
       viewport: { width: size.width, height: size.height },
     });
     for (const day of DAYS) {
-      test(`hugs its rows and clears the hovered point on a ${day.name} day`, async ({
-        page,
-      }) => {
+      test(`hugs its rows and clears the hovered point on a ${day.name} day`, async ({ page }) => {
         await openDemo(page, "/spending");
         const plot = page.locator(".spend-plot");
         await plot.scrollIntoViewIfNeeded();
@@ -42,12 +40,7 @@ for (const size of SIZES) {
           const first = el.firstElementChild!.getBoundingClientRect();
           const last = el.lastElementChild!.getBoundingClientRect();
           const kids = last.bottom - first.top;
-          return (
-            kids +
-            parseFloat(style.paddingTop) +
-            parseFloat(style.paddingBottom) +
-            2
-          );
+          return kids + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + 2;
         });
         expect(tipBox.height).toBeLessThanOrEqual(content);
       });
