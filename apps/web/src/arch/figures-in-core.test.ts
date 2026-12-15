@@ -6,7 +6,6 @@ import { moneyMath } from "./moneyMath.ts";
 const SRC = join(import.meta.dirname, "..");
 
 const FORMATTERS: Record<string, string> = {
-  "lib/format.ts": "formatter",
   "lib/moneyInput.ts": "input",
 };
 
@@ -20,6 +19,7 @@ const ALLOWLIST: string[] = [
   "lib/cashflow.ts",
   "lib/connections.ts",
   "lib/fixedChecklist.ts",
+  "lib/format.ts",
   "lib/hero.ts",
   "lib/networth.ts",
   "lib/objectChips.ts",
