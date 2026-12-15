@@ -552,3 +552,22 @@ a.obj-actor:hover {
   vertical-align: middle;
   color: var(--caution);
 }
+.obj-tx .tx-main {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.obj-tx .tx-main > span:nth-child(2) {
+  display: none;
+}
+.obj .obj-tx .check-btn {
+  align-self: center;
+  padding-left: var(--s3);
+}
+.obj-tx .day-head {
+  padding-right: var(--s3);
+}
+.obj-props .plan-value,
+.obj-props .plan-set,
+.obj-props .plan-input,
+.obj-props .plan-static {
+  margin-right: calc(var(--s2) * -1);
+}

@@ -1,0 +1,87 @@
+import { expect, type Page, test } from "@playwright/test";
+import { openDemo } from "./helpers.ts";
+
+test.use({ reducedMotion: "reduce" });
+
+const shot = (name: string) =>
+  `/private/tmp/claude-501/s/004903207650/scratchpad/category-page/${name}.png`;
+
+const openFromBreakdown = async (page: Page) => {
+  await openDemo(page, "/spending");
+  const row = page.locator('.breakdown li[data-category="Groceries"]');
+  const name = (await row.getAttribute("data-category")) ?? "";
+  await row.locator("[data-open-category]").first().click();
+  return { name, panel: page.getByRole("complementary", { name: `${name} details` }) };
+};
+
+test("a Breakdown row opens the category panel with chart, pace, merchants, transactions and history", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { name, panel } = await openFromBreakdown(page);
+  await expect(panel).toBeVisible();
+  await expect(panel.locator(".obj-figure .label")).toHaveText("Spent this month");
+  await expect(panel.locator(".obj-figure .value")).toHaveText(/^\$\d/);
+  await expect(panel.locator(".year-bar")).toHaveCount(12);
+  await expect(panel.locator(".year-avg")).toHaveCount(1);
+  await expect(panel.getByRole("heading", { name: /^Top merchants/ }).first()).toBeVisible();
+  await expect(panel.locator("[data-category-transactions] [data-tx-id]").first()).toBeVisible();
+  await expect(panel.getByRole("region", { name: "History" })).toBeVisible();
+  await page.screenshot({ path: shot("panel-1440"), animations: "disabled" });
+
+  await panel.locator("[data-merchant-link]").first().click();
+  await expect(page.getByRole("complementary", { name: /details$/ })).not.toHaveAccessibleName(
+    `${name} details`,
+  );
+});
+
+test("opening a transaction from the category panel shows the details panel", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { panel } = await openFromBreakdown(page);
+  await panel.locator("[data-category-transactions] .tx-main").first().click();
+  await expect(page.locator(".drawer").last().locator("textarea, input").first()).toBeVisible();
+});
+
+test("the plan is set inline for the current month and the plan line appears", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { panel } = await openFromBreakdown(page);
+  await panel.getByRole("button", { name: /^(Edit|Set) plan for/ }).click();
+  const input = panel.getByRole("textbox", { name: /^Plan for/ });
+  await input.fill("777");
+  await input.press("Enter");
+  await expect(panel.getByRole("button", { name: /^Edit plan for/ })).toHaveText("$777");
+  await expect(panel.getByTestId("plan-line")).toHaveCount(1);
+});
+
+test("picking a past month lists that month and locks the plan", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { panel } = await openFromBreakdown(page);
+  await panel.locator(".year-bar").nth(8).click();
+  await expect(panel.locator(".year-bar.selected")).toHaveCount(1);
+  await panel.locator(".obj-head").hover();
+  await expect(panel.locator(".obj-figure .label")).toContainText("Spent");
+  await expect(panel.getByRole("button", { name: /plan for/i })).toHaveCount(0);
+});
+
+test("hover on a Breakdown name still shows the sparkline", async ({ page }) => {
+  await openDemo(page, "/spending");
+  await page.locator(".breakdown li[data-category] [data-open-category]").first().hover();
+  await expect(page.locator(".trend-tip")).toBeVisible();
+});
+
+test("a Plan category name opens the panel, and the page URL works at 375", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openDemo(page, "/plan");
+  const link = page.locator("[data-open-category]").first();
+  const id = (await link.getAttribute("data-open-category")) ?? "";
+  await link.click();
+  await expect(page.locator(".obj-panel")).toBeVisible();
+  await page.screenshot({ path: shot("plan-panel-1440"), animations: "disabled" });
+  await page.getByRole("link", { name: "Open as page" }).click();
+  await expect(page).toHaveURL(new RegExp(`#/spending/category/${id}`));
+  await expect(page.locator("main h1")).toBeVisible();
+  await page.screenshot({ path: shot("page-1440"), animations: "disabled" });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.screenshot({ path: shot("page-375"), fullPage: true, animations: "disabled" });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});

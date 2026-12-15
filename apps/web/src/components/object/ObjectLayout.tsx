@@ -27,6 +27,7 @@ type Editor = (close: () => void) => ReactNode;
 const BACK = {
   merchant: { href: "#/spending/transactions", label: "Transactions" },
   goal: { href: "#/plan/goals", label: "Goals" },
+  category: { href: "#/spending", label: "Spending" },
 };
 
 const COUNT_MS = 350;

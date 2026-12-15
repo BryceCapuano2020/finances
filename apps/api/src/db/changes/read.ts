@@ -100,7 +100,8 @@ const FILTERED = `SELECT * FROM change_batches WHERE seq < ?1
   AND (?8 IS NULL OR (json_extract(actor_json, '$.kind') != 'sync' AND id IN (
     SELECT batch_id FROM change_rows
     WHERE tbl IN (SELECT value FROM json_each(?8))
-      AND (?9 IS NULL OR key_json = ?9)
+      AND (?9 IS NULL OR key_json = ?9
+        OR (tbl = 'budget_lines' AND json_extract(key_json, '$[1]') = ?11))
       AND (?10 IS NULL OR label = ?10))))
   ORDER BY seq DESC LIMIT ?7`;
 
@@ -126,6 +127,7 @@ export const changePage = async (
         scope?.tables ?? null,
         scope?.key ?? null,
         scope?.label ?? null,
+        scope?.planCategory ?? null,
       )
       .all<BatchRow>()
   ).results;

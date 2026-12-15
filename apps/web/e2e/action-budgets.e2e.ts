@@ -229,6 +229,14 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
       await page.keyboard.press("Escape");
     },
   },
+  "category.open": {
+    route: "/spending",
+    drive: async (page) => {
+      await page.locator("[data-open-category]").first().click();
+      await page.waitForTimeout(100);
+      await page.keyboard.press("Escape");
+    },
+  },
   "wealth.change-range": {
     route: "/wealth",
     drive: async (page) => {

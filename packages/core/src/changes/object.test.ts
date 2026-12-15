@@ -30,4 +30,18 @@ describe("objectRows", () => {
     const b = batch([tx("Corner Market"), tx("Bus Line")]);
     expect(objectRows(b, { kind: "merchant", id: "Corner Market" })).toEqual([tx("Corner Market")]);
   });
+
+  it("keeps the plan edits of one category", () => {
+    const plan = (id: string) =>
+      row({ entity: "budget_line", entityId: id, field: "planned_cents" });
+    const b = batch([
+      plan("2030-12|dining"),
+      plan("2030-12|rent"),
+      row({ entity: "category", entityId: "dining", field: "name" }),
+    ]);
+    expect(objectRows(b, { kind: "category", id: "dining" }).map((r) => r.entityId)).toEqual([
+      "2030-12|dining",
+      "dining",
+    ]);
+  });
 });

@@ -15,6 +15,7 @@ export const ACTIONS = [
   "plan.set-planned",
   "plan.change-month",
   "goals.open",
+  "category.open",
   "wealth.change-range",
   "rules.save",
   "search.open",

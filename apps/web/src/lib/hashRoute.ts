@@ -52,18 +52,19 @@ const CHILDREN: Record<string, string> = {
   "/settings/connections/review": "/settings/connections",
 };
 
-export type ObjectTarget = { kind: "merchant" | "goal"; id: string };
+export type ObjectTarget = { kind: "merchant" | "goal" | "category"; id: string };
 
 const OBJECT_ROOTS: Record<ObjectTarget["kind"], { root: string; parent: string }> = {
   merchant: { root: "/spending/merchant/", parent: "/spending/transactions" },
   goal: { root: "/plan/goals/", parent: "/plan/goals" },
+  category: { root: "/spending/category/", parent: "/spending" },
 };
 
 export const objectPath = ({ kind, id }: ObjectTarget): string =>
   `${OBJECT_ROOTS[kind].root}${encodeURIComponent(id)}`;
 
 export const objectOfPath = (path: string): ObjectTarget | null => {
-  for (const kind of ["merchant", "goal"] as const) {
+  for (const kind of ["merchant", "goal", "category"] as const) {
     const { root } = OBJECT_ROOTS[kind];
     if (path.startsWith(root) && path.length > root.length)
       return { kind, id: decodeURIComponent(path.slice(root.length)) };
@@ -175,7 +176,7 @@ export const ruleHref = (id: string): string => `#/settings/rules?rule=${encodeU
 export const transactionHref = (id: string): string =>
   `#/spending/transactions?tx=${encodeURIComponent(id)}`;
 
-const PANEL_PARAMS = ["tx", "rule", "merchant", "goal", "via"];
+const PANEL_PARAMS = ["tx", "rule", "merchant", "goal", "category", "via"];
 
 export const objectParams = (
   current: URLSearchParams,
@@ -190,9 +191,11 @@ export const objectParams = (
 };
 
 export const panelObject = (params: URLSearchParams): ObjectTarget | null => {
-  for (const kind of ["merchant", "goal"] as const) {
+  for (const kind of ["merchant", "goal", "category"] as const) {
     const id = params.get(kind);
     if (id) return { kind, id };
   }
   return null;
 };
+
+export const categoryHref = (id: string): string => `#${objectPath({ kind: "category", id })}`;
