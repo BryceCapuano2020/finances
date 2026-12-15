@@ -8,11 +8,12 @@ Rounding: each row rounds once to whole dollars. A total rounds its exact cent s
 |---|---|---|
 | `planView` | snapshot, month, `{ showUnused, keep, whole, averages, today, historyFrom }` | Plan: sections (Fixed, Flexible, Non-monthly, Unplanned), rows (Plan, Rollover, Spent, Left, Over), section headers and top figures |
 | `planRowView` | plan, rollover, spent | One Plan row |
-| `billsView` | snapshot, month, today | Plan bills: rows, header paid, Bills left, edit value |
+| `billsView` | snapshot, month, today, `{ whole }` | Plan bills: rows, header paid, Bills left, edit value |
 | `billMatches` | plan, due date, payment | The bill match rule |
 | `monthBreakdown` | snapshot, month | Spending Breakdown rows and total, Uncategorized netted |
 | `calendarView` | snapshot, month, today | Spending calendar: day totals that add to the Breakdown total, future bills apart |
 | `cashFlowViews` | snapshot, from, to, today, `{ plan }` | Cash flow So far and Projected: headline, chart nodes, table |
 | `accountFilterOptions` | snapshot | Transactions account filter list |
 | `accountFilterIds` | options, account id | The account ids a listed account covers |
+| `periodBreakdown` | snapshot, from, to, `{ whole }` | Breakdown card: slices (Other last, rows inside), total rounded once |
 | `shownCents`, `totalShownCents`, `differenceCents`, `ratePercent` | cents | Row, total, difference and rate rounding |
