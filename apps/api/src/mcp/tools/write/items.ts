@@ -48,7 +48,7 @@ export const setPlanTool = commandTool<PlanArgs, PlanArgs>({
   name: "set_plan",
   title: "Set plan",
   description:
-    "Sets planned amounts for a month by category, the savings target and sinking funds, or copies last month's plan.",
+    "Sets planned amounts for a month by category, the savings target, sinking funds and the categories left off the plan, or copies last month's plan.",
   input: setPlanArgs,
   command: setPlan,
   async prepare(args, ctx) {
@@ -63,8 +63,10 @@ export const setPlanTool = commandTool<PlanArgs, PlanArgs>({
       (args.sinking_funds ?? []).map((f) => f.category),
       "category",
     );
+    const off = resolveMany(ref.categories, args.off_category_ids ?? [], "category");
     if (!lines.ok) return lines;
     if (!funds.ok) return funds;
+    if (!off.ok) return off;
     const named = (args.lines ?? []).map((l, i) => ({ ...l, category: lines.value[i] as string }));
     const { copy_last_month: copy, ...rest } = args;
     return ok({
@@ -72,6 +74,7 @@ export const setPlanTool = commandTool<PlanArgs, PlanArgs>({
       ...(args.lines || copy
         ? { lines: copy ? withLastMonth(named, ref.budget, args.month) : named }
         : {}),
+      ...(args.off_category_ids ? { off_category_ids: off.value } : {}),
       ...(args.sinking_funds
         ? {
             sinking_funds: args.sinking_funds.map((f, i) => ({
@@ -130,14 +133,20 @@ export const saveGoalTool = commandTool({
 export const updateAccountTool = commandTool({
   name: "update_account",
   title: "Update account",
-  description: "Sets an account's display name or hides it.",
+  description:
+    "Sets an account's display name, hides it, or keeps it by statement with source manual once its bank feed has ended.",
   input: updateAccountArgs,
   command: updateAccount,
-  async prepare(args: { account: string; name?: string | null; hidden?: boolean }, ctx) {
+  async prepare(
+    args: { account: string; name?: string | null; hidden?: boolean; source?: "manual" },
+    ctx,
+  ) {
     const account = resolveOne(accountsOf(await reference(ctx)), args.account, "account");
-    return account.ok ? ok({ ...args, account: account.value }) : account;
+    if (!account.ok) return account;
+    const feed = args.source ? { feed_ended: await ctx.ledger.feedEnded(account.value) } : {};
+    return ok({ ...args, ...feed, account: account.value });
   },
-  summary: () => "Updated an account",
+  summary: (args) => (args.source ? "Kept an account by statement" : "Updated an account"),
 });
 
 const unknownKey = (keys: string[], key: string, what: string) =>

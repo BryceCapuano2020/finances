@@ -7,12 +7,16 @@ import { counted, countRecords } from "../../rows.ts";
 const skippedNote = (skipped: ChangeRow[]) =>
   skipped.length ? `, skipped ${counted(skipped.length, "row")} edited since` : "";
 
-const preview = async (
-  ctx: ToolContext,
-  changeId: string,
-): Promise<Outcome<{ rows: ChangeRow[]; skipped: ChangeRow[] }>> => {
-  if (!ctx.connection.scopes.includes("ledger:write"))
-    return refuse("insufficient_scope", "undo_change needs the ledger:write scope");
+type Preview = Outcome<{ rows: ChangeRow[]; skipped: ChangeRow[] }>;
+
+const SESSION_PAGE = 200;
+
+const reachable = async (ctx: ToolContext, rows: ChangeRow[]): Promise<Preview> =>
+  (await accountScope(ctx).visible(rows)).length < rows.length
+    ? refuse("account_not_allowed", "This change touches an account outside this connection")
+    : ok({ rows, skipped: [] });
+
+const preview = async (ctx: ToolContext, changeId: string): Promise<Preview> => {
   const outcome = await ctx.ledger.undoChange(changeId, true);
   if (outcome.kind === "missing") return refuse("not_found", "No change with that id");
   if (outcome.kind === "sync")
@@ -23,17 +27,51 @@ const preview = async (
       details: { entity_ids: outcome.rows.map((r) => r.entityId) },
     });
   if (outcome.kind !== "preview") return refuse("stale", "This change cannot be previewed");
-  if ((await accountScope(ctx).visible(outcome.rows)).length < outcome.rows.length)
-    return refuse("account_not_allowed", "This change touches an account outside this connection");
-  return ok({ rows: outcome.rows, skipped: outcome.skipped });
+  const found = await reachable(ctx, outcome.rows);
+  return found.ok ? ok({ rows: outcome.rows, skipped: outcome.skipped }) : found;
 };
 
-export const undoChangeTool = defineWriteTool<{ change_id: string }, string>({
+const previewSession = async (ctx: ToolContext, sessionId: string): Promise<Preview> => {
+  const { batches } = await ctx.ledger.changes(null, SESSION_PAGE, { sessionId });
+  if (!batches.length) return refuse("not_found", "No session with that id");
+  const rows: ChangeRow[] = [];
+  const skipped: ChangeRow[] = [];
+  for (const batch of batches) {
+    const outcome = await ctx.ledger.undoChange(batch.id, true);
+    if (outcome.kind === "sync")
+      return refuse("sync_not_undoable", "Bank sync sessions cannot be undone here");
+    if (outcome.kind === "preview") {
+      rows.push(...outcome.rows);
+      skipped.push(...outcome.skipped);
+    }
+    if (outcome.kind === "stale") skipped.push(...outcome.rows);
+  }
+  if (!rows.length)
+    return skipped.length
+      ? refuse("stale", "Every row was edited since this session")
+      : refuse("already_undone", "This session was already undone");
+  const found = await reachable(ctx, rows);
+  return found.ok ? ok({ rows, skipped }) : found;
+};
+
+interface Target {
+  change_id?: string;
+  session_id?: string;
+}
+
+const targetOf = (args: Target) =>
+  args.session_id
+    ? ({ kind: "session", id: args.session_id } as const)
+    : ({ kind: "change", id: args.change_id as string } as const);
+
+type UndoOps = ReturnType<typeof targetOf>;
+
+export const undoChangeTool = defineWriteTool<Target, UndoOps>({
   name: "undo_change",
   title: "Undo change",
   description:
-    "Reverses one change, deleted items included. Rows edited since are skipped and reported. An undo is itself a change, so it can be undone too.",
-  input: { change_id: { kind: "id" } },
+    "Reverses one change, or every change of a session with session_id. Deleted items come back. Rows edited since are skipped and reported. An undo is itself a change. Bank sync changes are refused.",
+  input: { change_id: { kind: "id", optional: true }, session_id: { kind: "id", optional: true } },
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,
@@ -42,20 +80,29 @@ export const undoChangeTool = defineWriteTool<{ change_id: string }, string>({
   },
   limits: "exempt",
   async plan(args, ctx) {
-    const found = await preview(ctx, args.change_id);
+    if (Boolean(args.change_id) === Boolean(args.session_id))
+      return refuse("invalid_input", "Give change_id or session_id, not both");
+    const target = targetOf(args);
+    const found =
+      target.kind === "session"
+        ? await previewSession(ctx, target.id)
+        : await preview(ctx, target.id);
     if (!found.ok) return found;
     const { rows, skipped } = found.value;
     return ok({
-      ops: args.change_id,
+      ops: target,
       preview: rows,
       rows: countRecords(rows),
       summary: `Undid ${counted(countRecords(rows), "row")}${skippedNote(skipped)}`,
     });
   },
-  async apply(changeId, ctx) {
-    const outcome = await ctx.ledger.undoChange(changeId, false);
-    return outcome.kind === "done"
-      ? ok({ changeId: outcome.batch.id })
-      : refuse("stale", "Rows changed while undoing. Preview again");
+  async apply(target, ctx) {
+    const stale = refuse("stale", "Rows changed while undoing. Preview again");
+    if (target.kind === "change") {
+      const outcome = await ctx.ledger.undoChange(target.id, false);
+      return outcome.kind === "done" ? ok({ changeId: outcome.batch.id }) : stale;
+    }
+    const outcome = await ctx.ledger.undoSession(target.id);
+    return outcome.kind === "done" ? ok({ changeId: outcome.batches[0]?.id ?? null }) : stale;
   },
 });

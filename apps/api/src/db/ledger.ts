@@ -50,6 +50,7 @@ export interface OverridableLedger
     options?: Pick<RunOptions, "dryRun">,
   ): Promise<CommandOutcome>;
   keepByStatement(accountId: string): Promise<CommandOutcome>;
+  feedEnded(accountId: string): Promise<boolean>;
 }
 
 const defined = (o: TransactionPatch) =>
@@ -83,6 +84,7 @@ export const d1Ledger = (
       (await commands.run(updateTransaction, { id, set: defined(override) })).ok,
     setOverrides: (ids, override, options) =>
       commands.run(updateTransactions, { ids, set: defined(override) }, options),
+    feedEnded: (accountId) => feedEnded(db, accountId),
     keepByStatement: async (accountId) =>
       commands.run(keepByStatement, {
         account: accountId,

@@ -1,0 +1,80 @@
+import type { ChangeRow } from "@finances/core";
+import { defineWriteTool, ok } from "../../contract.ts";
+import { refuse } from "../../plan/command-tool.ts";
+import { counted, countRecords } from "../../rows.ts";
+import { reference, resolveOne } from "./refs.ts";
+
+interface Merge {
+  from: string;
+  into: string;
+}
+
+const MOVED_LIMIT = 10_000;
+
+export const mergeCategoriesTool = defineWriteTool<Merge, Merge>({
+  name: "merge_categories",
+  title: "Merge categories",
+  description:
+    "Moves every transaction, plan line, rule and saved filter from one category into another of the same kind, then removes the first. Counts as one row per category and transaction. Undo restores both.",
+  input: {
+    from: { kind: "text", maxLength: 200, description: "Category id or name to remove" },
+    into: { kind: "text", maxLength: 200, description: "Category id or name to keep" },
+  },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: false,
+  },
+  limits: "counted",
+  async plan(args, ctx) {
+    if (ctx.connection.accountIds !== "all")
+      return refuse(
+        "account_not_allowed",
+        "Merging recategorizes transactions in every account, so it needs a connection with all accounts",
+      );
+    const { categories } = await reference(ctx);
+    const from = resolveOne(categories, args.from, "category");
+    const into = resolveOne(categories, args.into, "category");
+    if (!from.ok) return from;
+    if (!into.ok) return into;
+    if (from.value === into.value)
+      return refuse("invalid_input", "A category cannot merge into itself");
+    const [source, target] = [from.value, into.value].map((id) =>
+      categories.find((c) => c.id === id),
+    );
+    if (source?.kind !== target?.kind)
+      return refuse("invalid_input", "Categories must be the same kind to merge");
+    const moved = await ctx.ledger.transactions({ categoryIds: [from.value], limit: MOVED_LIMIT });
+    const rows: ChangeRow[] = [
+      {
+        entity: "category",
+        entityId: from.value,
+        field: "merged_into",
+        before: null,
+        after: into.value,
+        label: source?.name ?? from.value,
+      },
+      ...moved.map((t) => ({
+        entity: "transaction" as const,
+        entityId: t.id,
+        field: "category_id",
+        before: from.value,
+        after: into.value,
+        label: t.merchant,
+      })),
+    ];
+    return ok({
+      ops: { from: from.value, into: into.value },
+      preview: rows,
+      rows: countRecords(rows),
+      summary: `Merged ${source?.name} into ${target?.name}, moving ${counted(moved.length, "transaction")}`,
+    });
+  },
+  async apply({ from, into }, ctx) {
+    const { outcome, changeId } = await ctx.ledger.mergeCategoryLogged(from, into);
+    return outcome === "merged"
+      ? ok({ changeId })
+      : refuse("stale", "The categories changed while merging. Preview again");
+  },
+});

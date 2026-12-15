@@ -21,6 +21,8 @@ export {
   recategorizeTransactions,
   type TransactionState,
 } from "./recategorize-transactions.ts";
+export { reorderRules, reorderRulesArgs } from "./reorder-rules.ts";
+export { saveSavedFilter, saveSavedFilterArgs } from "./save-filter.ts";
 export {
   saveCategory,
   saveCategoryArgs,

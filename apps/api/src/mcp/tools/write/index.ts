@@ -1,4 +1,5 @@
 import type { ToolDef } from "../../contract.ts";
+import { saveSavedFilterTool } from "./filters.ts";
 import { importStatementTool } from "./import.ts";
 import {
   decideTool,
@@ -10,7 +11,9 @@ import {
   setPreferencesTool,
   updateAccountTool,
 } from "./items.ts";
+import { mergeCategoriesTool } from "./merge.ts";
 import { saveRuleTool } from "./rules.ts";
+import { applyRulesTool, reorderRulesTool } from "./rules-bulk.ts";
 import {
   deleteTransactionsTool,
   linkTransactionsTool,
@@ -23,10 +26,14 @@ export const WRITE_TOOLS = [
   linkTransactionsTool,
   deleteTransactionsTool,
   saveRuleTool,
+  reorderRulesTool,
+  applyRulesTool,
   setPlanTool,
   saveCategoryTool,
+  mergeCategoriesTool,
   saveTagTool,
   saveGoalTool,
+  saveSavedFilterTool,
   updateAccountTool,
   decideTool,
   importStatementTool,
