@@ -54,7 +54,9 @@ export const TimeSeriesChart = ({
     return () => document.removeEventListener("pointerdown", away);
   }, [pinned, wrap.current]);
   const H = W < PHONE_WIDTH ? 200 : 260;
-  const endLabels = reference.slice(-1).map((p) => formatDollars(p.cents));
+  const endLabels = [series.at(-1), reference.at(-1)].flatMap((p) =>
+    p ? [formatDollars(p.cents)] : [],
+  );
   const right = endTagMargin(endLabels, W < PHONE_WIDTH ? PHONE_RIGHT : BASE_MARGIN.right);
   const sizing = makeScale([...series, ...reference], {
     width: W - BASE_MARGIN.left - right,
@@ -94,9 +96,10 @@ export const TimeSeriesChart = ({
     move();
   };
 
-  const endPoints = reference
-    .slice(-1)
-    .map((p) => ({ name: referenceLabel, cents: p.cents, y: scale.y(p.cents) }));
+  const endPoints = [
+    ...(reference.length > 0 ? [{ name: referenceLabel, p: reference.at(-1) }] : []),
+    { name, p: series.at(-1) },
+  ].flatMap((e) => (e.p ? [{ name: e.name, cents: e.p.cents, y: scale.y(e.p.cents) }] : []));
   const half = END_TAG_HEIGHT / 2;
   const endYs = spreadLabels(
     endPoints.map((e) => e.y),

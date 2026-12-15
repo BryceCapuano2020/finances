@@ -80,8 +80,8 @@ export const groupRules = (rules: Rule[], stats: Map<string, RuleStats>): RuleGr
   unused: rules.filter((r) => stats.get(r.id)?.unused),
 });
 
-export const numberRules = ({ main, unused }: RuleGroups): Map<string, number> =>
-  new Map([...main, ...unused].map((r, i) => [r.id, i + 1]));
+export const numberRules = (rules: Rule[]): Map<string, number> =>
+  new Map(rules.map((r, i) => [r.id, i + 1]));
 
 export type DropPlace = "before" | "after";
 

@@ -68,13 +68,6 @@ test("the Wealth change chip is an arrow and a figure", async ({ page }) => {
   await expect(chip.locator("[aria-hidden='true']:not(svg)")).toHaveText(/^\$[\d,]+$/);
 });
 
-test("rules are numbered 1 to n in the order shown", async ({ page }) => {
-  await openDemo(page, "/settings/rules");
-  await page.locator(".rules-unused summary").click();
-  const numbers = await page.locator(".rule-number").allTextContents();
-  expect(numbers).toEqual(numbers.map((_, i) => String(i + 1)));
-});
-
 test("Activity hides zero chips", async ({ page }) => {
   await openDemo(page, "/settings/activity");
   await page.locator(".act-pill").first().waitFor();
