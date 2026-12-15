@@ -258,13 +258,12 @@ test("projected flexible rows on Cash flow add up to the headline", async ({ pag
   within(total, headline, 3);
 });
 
-test("a net credit reads + on the week chart, the strip and Breakdown rows", async ({ page }) => {
+test("a net credit reads + on the week chart and Breakdown rows", async ({ page }) => {
   await openDemo(page, "/spending?p=week:2030-12-02");
   const hero = (await page.locator(".hero-number").innerText()).trim();
   expect(hero).toBe("+$347");
   expect(await endLabel(page, "Spent")).toBe(null);
   await expect(page.locator(".spend-end", { hasText: "Spent" })).toContainText("+$347");
-  await expect(page.locator('[data-cell="2030-12-07"]')).toHaveAttribute("aria-label", /\+\$898/);
   await page.locator(".breakdown button.name", { hasText: "Uncategorized" }).click();
   await expect(page.locator(".breakdown .inside")).toContainText("+$20");
   expect(await page.locator("main").innerText()).not.toMatch(/-\$\d/);

@@ -1,0 +1,52 @@
+import { demoSnapshot } from "@finances/core";
+import { describe, expect, it } from "vitest";
+import { categoryChanges, lastYearSpan, yearMonths } from "./yearSection.ts";
+
+describe("yearMonths", () => {
+  it("lists twelve months and averages the finished ones", () => {
+    const year = yearMonths(demoSnapshot(), 2030, "2030-12-10");
+    expect(year.months).toHaveLength(12);
+    expect(year.months[0]?.month).toBe("2030-01");
+    const finished = year.months.slice(0, 11).filter((m) => m.cents > 0);
+    const sum = finished.reduce((s, m) => s + m.cents, 0);
+    expect(year.avgCents).toBe(Math.round(sum / finished.length));
+    expect(year.totalCents).toBe(year.months.reduce((s, m) => s + m.cents, 0));
+  });
+  it("counts months that have not started as empty", () => {
+    const year = yearMonths(demoSnapshot(), 2030, "2030-03-05");
+    expect(year.months.slice(3).every((m) => m.cents === 0)).toBe(true);
+  });
+});
+
+describe("lastYearSpan", () => {
+  it("runs Jan 1 to today in the current year and the full year in a past one", () => {
+    expect(lastYearSpan(2030, "2030-12-10")).toEqual({
+      from: "2030-01-01",
+      to: "2030-12-10",
+      priorFrom: "2029-01-01",
+      priorTo: "2029-12-10",
+    });
+    expect(lastYearSpan(2028, "2030-12-10").to).toBe("2028-12-31");
+  });
+  it("clamps Feb 29", () => {
+    expect(lastYearSpan(2028, "2028-02-29").priorTo).toBe("2027-02-28");
+  });
+});
+
+const slice = (name: string, cents: number) => ({ categoryId: name, name, group: "g", cents });
+
+describe("categoryChanges", () => {
+  it("ranks categories by the size of the move against last year", () => {
+    const rows = categoryChanges(
+      [slice("Rent", 100000), slice("Coffee", 5000), slice("Travel", 90000)],
+      [slice("Rent", 100000), slice("Coffee", 4000), slice("Travel", 20000)],
+    );
+    expect(rows.map((r) => [r.name, r.delta])).toEqual([
+      ["Travel", 70000],
+      ["Coffee", 1000],
+    ]);
+  });
+  it("shows nothing when last year has no spending", () => {
+    expect(categoryChanges([slice("Rent", 100000)], [])).toEqual([]);
+  });
+});
