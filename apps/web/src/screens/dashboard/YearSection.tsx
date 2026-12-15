@@ -83,7 +83,10 @@ export const YearSection = () => {
               <span className="year-plot">
                 <span className="year-fill" style={{ height: `${(m.cents / peak) * 100}%` }} />
               </span>
-              <span className="year-month">{monthName(m.month).slice(0, 3)}</span>
+              <span className="year-month" aria-hidden="true">
+                <span className="year-long">{monthName(m.month).slice(0, 3)}</span>
+                <span className="year-short">{monthName(m.month).slice(0, 1)}</span>
+              </span>
             </button>
           );
         })}

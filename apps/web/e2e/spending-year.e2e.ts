@@ -26,6 +26,29 @@ for (const width of [1440, 375]) {
       expect(breakdown).toBeLessThan(yearTop);
     });
 
+    test("bars sit inside the section without overlapping", async ({ page }) => {
+      await openDemo(page, "/spending");
+      const section = await year(page).boundingBox();
+      if (!section) throw new Error("year missing");
+      const boxes = await bars(page).evaluateAll((els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        }),
+      );
+      expect(boxes).toHaveLength(12);
+      for (const [i, b] of boxes.entries()) {
+        expect(b.left).toBeGreaterThanOrEqual(section.x - 0.5);
+        expect(b.right).toBeLessThanOrEqual(section.x + section.width + 0.5);
+        const next = boxes[i + 1];
+        if (next) expect(next.left).toBeGreaterThan(b.right);
+      }
+      const ring = await year(page).locator(".year-bar.selected .year-plot").boundingBox();
+      const bar = await year(page).locator(".year-bar.selected").boundingBox();
+      if (!ring || !bar) throw new Error("selected missing");
+      expect(ring.x + ring.width).toBeLessThanOrEqual(bar.x + bar.width + 0.5);
+    });
+
     test("twelve month bars fit the width and a click opens that month", async ({ page }) => {
       await openDemo(page, "/spending");
       await expect(bars(page)).toHaveCount(12);

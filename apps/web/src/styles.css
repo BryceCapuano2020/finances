@@ -3040,7 +3040,7 @@ main:focus {
   position: relative;
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: var(--s1);
+  gap: 3px;
 }
 .year-avg {
   position: absolute;
@@ -3048,11 +3048,6 @@ main:focus {
   right: 0;
   border-top: 1.5px dashed var(--text-3);
   pointer-events: none;
-}
-.year-bar:not(#hit) {
-  min-width: 0;
-  align-items: stretch;
-  justify-content: flex-start;
 }
 .year-bar {
   display: flex;
@@ -3084,10 +3079,9 @@ main:focus {
 .year-bar.over .year-fill {
   background: var(--accent);
 }
-.year-bar.selected .year-fill {
-  box-shadow:
-    0 0 0 2px var(--surface),
-    0 0 0 4px var(--text);
+.year-bar.selected .year-plot {
+  box-shadow: inset 0 0 0 2px var(--text);
+  border-radius: 4px;
 }
 .year-bar:hover:not(:disabled) .year-fill {
   background: var(--accent-line);
@@ -3096,6 +3090,17 @@ main:focus {
   height: calc(var(--year-label) - var(--s1));
   font-size: 12px;
   text-align: center;
+}
+.year-short {
+  display: none;
+}
+@media (max-width: 640px) {
+  .year-long {
+    display: none;
+  }
+  .year-short {
+    display: inline;
+  }
 }
 .year-bar.selected .year-month {
   color: var(--text);
@@ -4043,4 +4048,9 @@ tr:focus-within .account-actions .btn.icon-only,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.year-bar.year-bar:not(#hit) {
+  min-width: 0;
+  align-items: stretch;
+  justify-content: flex-start;
 }
