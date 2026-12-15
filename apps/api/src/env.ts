@@ -13,6 +13,8 @@ export interface Env {
   PLAID_ENV?: "sandbox" | "production";
   PLAID_TOKEN_KEY?: string;
   TIINGO_API_KEY?: string;
+  CF_ACCOUNT_ID?: string;
+  CF_ANALYTICS_TOKEN?: string;
   OAUTH_KV: KVNamespace;
   OAUTH_PROVIDER: OAuthHelpers;
   MCP_DEV_AUTO_APPROVE?: string;

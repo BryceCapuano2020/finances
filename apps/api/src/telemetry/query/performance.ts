@@ -1,4 +1,5 @@
 import { SINGLE_TENANT, type TenantKey } from "@finances/core";
+import type { Env } from "../../env.ts";
 import { type AnalyticsCredentials, analyticsSql, type FetchPort, type SqlRow } from "./client.ts";
 import { type PerformanceKind, performanceSql } from "./sql.ts";
 
@@ -17,13 +18,10 @@ type PerformanceReport =
 
 export type PerformanceSource = (kind: PerformanceKind, days: number) => Promise<PerformanceReport>;
 
-interface MetricsEnv {
-  CF_ACCOUNT_ID?: string;
-  CF_ANALYTICS_TOKEN?: string;
-}
+type MetricsEnv = Pick<Env, "CF_ACCOUNT_ID" | "CF_ANALYTICS_TOKEN">;
 
-export const analyticsCredentials = (env: object): AnalyticsCredentials | null => {
-  const { CF_ACCOUNT_ID: accountId, CF_ANALYTICS_TOKEN: token } = env as MetricsEnv;
+export const analyticsCredentials = (env: MetricsEnv): AnalyticsCredentials | null => {
+  const { CF_ACCOUNT_ID: accountId, CF_ANALYTICS_TOKEN: token } = env;
   return accountId && token ? { accountId, token } : null;
 };
 
@@ -54,7 +52,7 @@ export const performanceSource =
   };
 
 export const performanceSourceFor = (
-  env: object,
+  env: MetricsEnv,
   tenant: TenantKey = SINGLE_TENANT,
 ): PerformanceSource | undefined => {
   const credentials = analyticsCredentials(env);

@@ -1,4 +1,4 @@
-export const METRICS_DATASET = "finances_metrics";
+export const METRICS_DATASET = "ingot_metrics";
 export const SCHEMA_VERSION = "1";
 export const TENANT_COLUMN = "index1";
 
