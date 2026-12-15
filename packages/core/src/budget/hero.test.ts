@@ -273,12 +273,12 @@ describe("periodBreakdown", () => {
   });
 
   it("totals only the days of the period", () => {
-    const week = periodBreakdown(snapshot, "2026-12-07", "2026-12-13");
+    const week = periodBreakdown(snapshot, "2026-12-07", "2026-12-13").slices;
     expect(week.map((s) => [s.categoryId, s.cents])).toEqual([
       ["rent", 100000],
       ["dining", 5000],
     ]);
     const year = periodBreakdown(snapshot, "2026-01-01", "2026-12-31");
-    expect(year.reduce((sum, s) => sum + s.cents, 0)).toBe(132000);
+    expect(year.totalCents).toBe(132000);
   });
 });

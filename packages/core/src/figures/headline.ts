@@ -3,10 +3,9 @@ import { billsPaid } from "../budget/bills.ts";
 import { includedFlexible } from "../budget/flexible.ts";
 import { monthOf } from "../dates.ts";
 import type { IsoDate, Snapshot } from "../domain.ts";
-import { cashFlow } from "../flows/cash-flow.ts";
-import { flowFigures } from "../flows/figures.ts";
 import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
+import { landedHeadline } from "../views/cash-flow.ts";
 
 export interface HeadlineFigures {
   spentCents: number;
@@ -22,24 +21,14 @@ const netWorthCents = (snapshot: Snapshot) =>
     .filter((a) => !a.closedOn && !a.hidden)
     .reduce((sum, a) => sum + a.balanceCents, 0);
 
-const landedNodes = (snapshot: Snapshot, start: IsoDate, end: IsoDate, today: IsoDate) =>
-  cashFlow(snapshot, start, end, { today }).nodes.map((n) =>
-    n.kind === "income" ? { ...n, valueCents: n.valueCents - n.projectedCents } : n,
-  );
-
-export const landedFigures = (snapshot: Snapshot, start: IsoDate, end: IsoDate, today: IsoDate) =>
-  flowFigures(landedNodes(snapshot, start, end, today), false);
-
-export const landedCents = (snapshot: Snapshot, start: IsoDate, end: IsoDate, today: IsoDate) => {
-  const nodes = landedNodes(snapshot, start, end, today);
-  const sum = (kind: string) =>
-    nodes.filter((n) => n.kind === kind).reduce((total, n) => total + n.valueCents, 0);
-  return { incomeCents: sum("income"), spentCents: sum("category") - sum("netIn") };
+export const landedFigures = (snapshot: Snapshot, start: IsoDate, end: IsoDate, today: IsoDate) => {
+  const { incomeCents, spentCents } = landedHeadline(snapshot, start, end, today);
+  return { incomeCents, spentCents };
 };
 
-const savedCents = (snapshot: Snapshot, start: IsoDate, end: IsoDate, today: IsoDate) => {
-  const landed = landedFigures(snapshot, start, end, today);
-  return landed.incomeCents - landed.spentCents;
+export const landedCents = (snapshot: Snapshot, start: IsoDate, end: IsoDate, today: IsoDate) => {
+  const { incomeCents, spentCents } = landedHeadline(snapshot, start, end, today, false);
+  return { incomeCents, spentCents };
 };
 
 export const headlineFigures = (
@@ -56,6 +45,6 @@ export const headlineFigures = (
     projectedCents: projectedFlexibleCents(snapshot, month, today, "usual", historyFrom),
     billsPaidCents: billsPaid(snapshot, month, today).paidCents,
     netWorthCents: netWorthCents(snapshot),
-    savedCents: savedCents(snapshot, period.start, period.end, today),
+    savedCents: landedHeadline(snapshot, period.start, period.end, today).savedCents,
   };
 };

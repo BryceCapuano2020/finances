@@ -96,6 +96,16 @@ const modeView = (
   };
 };
 
+export const landedHeadline = (
+  snapshot: Snapshot,
+  from: IsoDate,
+  to: IsoDate,
+  today: IsoDate,
+  whole = true,
+): FlowHeadline =>
+  modeView(cashFlow(snapshot, from, to, { today, upcomingIncome: false }), false, 0, whole)
+    .headline;
+
 export const cashFlowViews = (
   snapshot: Snapshot,
   from: IsoDate,

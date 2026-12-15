@@ -2,8 +2,8 @@ import { monthEnd, monthOf } from "../dates.ts";
 import type { Category, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
+import { shownCents, type ViewOptions } from "../views/rounding.ts";
 import { budgetFor } from "./for-month.ts";
-import { roundedByKey } from "./round.ts";
 import { countedIn, expenseTransactions, spendingRowsIn, spentCents } from "./spend.ts";
 
 const BREAKDOWN_SIZE = 5;
@@ -50,26 +50,44 @@ const breakdownOf = (
     const id = byId.has(t.categoryId ?? "") ? (t.categoryId ?? "") : "";
     totals.set(id, (totals.get(id) ?? 0) + -t.amountCents);
   }
-  const dollars = whole ? roundedByKey(totals) : totals;
-  const ranked = [...totals.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([id]): [string, number] => [id, dollars.get(id) ?? 0]);
+  const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1]);
   const slice = ([id, cents]: [string, number]): BreakdownSlice => ({
     categoryId: id,
     name: byId.get(id)?.name ?? "Uncategorized",
     group: byId.get(id)?.group ?? "",
-    cents,
+    cents: shownCents(cents, whole),
     ...(byId.has(id) ? {} : { rows: counted.filter((t) => !byId.has(t.categoryId ?? "")) }),
   });
   const top = ranked.slice(0, BREAKDOWN_SIZE).map(slice);
   const inside = ranked.slice(BREAKDOWN_SIZE).map(slice);
-  const rest = inside.reduce((total, s) => total + s.cents, 0);
-  const other = { categoryId: null, name: "Other", group: "Other", cents: rest, inside };
+  const rest = ranked.slice(BREAKDOWN_SIZE).reduce((total, [, cents]) => total + cents, 0);
+  const other = {
+    categoryId: null,
+    name: "Other",
+    group: "Other",
+    cents: shownCents(rest, whole),
+    inside,
+  };
   return ranked.length > BREAKDOWN_SIZE ? [...top, other] : top;
 };
 
-export const periodBreakdown = (snapshot: Snapshot, from: IsoDate, to: IsoDate): BreakdownSlice[] =>
-  breakdownOf(spendingRowsIn(snapshot, from, to), snapshot.categories, true);
+export interface PeriodBreakdown {
+  slices: BreakdownSlice[];
+  totalCents: number;
+}
+
+export const periodBreakdown = (
+  snapshot: Snapshot,
+  from: IsoDate,
+  to: IsoDate,
+  { whole = true }: ViewOptions = {},
+): PeriodBreakdown => {
+  const rows = spendingRowsIn(snapshot, from, to);
+  return {
+    slices: breakdownOf(rows, snapshot.categories, whole),
+    totalCents: shownCents(spentCents(rows), whole),
+  };
+};
 
 export interface FlexBudget {
   leftCents: number;

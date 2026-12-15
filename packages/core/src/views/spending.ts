@@ -1,44 +1,9 @@
 import { type CalendarDay, calendarMonth } from "../budget/calendar.ts";
+import { periodBreakdown } from "../budget/hero.ts";
 import { roundedToDollars } from "../budget/round.ts";
-import { countedSpending, UNCATEGORIZED } from "../budget/spend.ts";
+import { monthEnd } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import { shownCents, sumCents, totalShownCents, type ViewOptions } from "./rounding.ts";
-
-export interface BreakdownRowView {
-  categoryId: string | null;
-  name: string;
-  spentCents: number;
-}
-
-export interface BreakdownView {
-  rows: BreakdownRowView[];
-  totalCents: number;
-}
-
-export const monthBreakdown = (
-  snapshot: Snapshot,
-  month: IsoMonth,
-  { whole = true }: ViewOptions = {},
-): BreakdownView => {
-  const names = new Map(snapshot.categories.map((c) => [c.id, c.name]));
-  const byCategory = new Map<string | null, number>();
-  for (const t of countedSpending(snapshot, month, true)) {
-    const id = names.has(t.categoryId ?? "") ? t.categoryId : null;
-    byCategory.set(id, (byCategory.get(id) ?? 0) - t.amountCents);
-  }
-  const entries = [...byCategory].sort((a, b) => b[1] - a[1]);
-  return {
-    rows: entries.map(([categoryId, cents]) => ({
-      categoryId,
-      name: categoryId === null ? UNCATEGORIZED : (names.get(categoryId) ?? categoryId),
-      spentCents: shownCents(cents, whole),
-    })),
-    totalCents: totalShownCents(
-      entries.map(([, cents]) => cents),
-      whole,
-    ),
-  };
-};
 
 export interface CalendarDayView extends CalendarDay {
   futureBillCents: number;
@@ -81,10 +46,7 @@ export const calendarView = (
   const future = inMonth.flatMap((d) => d.bills.filter((b) => !b.paid)).map((b) => b.amountCents);
   return {
     days,
-    totalCents: totalShownCents(
-      inMonth.map((d) => d.spentCents),
-      whole,
-    ),
+    totalCents: periodBreakdown(snapshot, `${month}-01`, monthEnd(month), { whole }).totalCents,
     futureBillCents: totalShownCents(future, whole),
   };
 };

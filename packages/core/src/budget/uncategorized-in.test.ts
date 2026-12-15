@@ -20,7 +20,7 @@ const snapshot = ledger({
 
 describe("uncategorized money in nets everywhere", () => {
   it("in the period breakdown, once for every unknown category", () => {
-    const slices = periodBreakdown(snapshot, "2026-12-01", "2026-12-31");
+    const { slices } = periodBreakdown(snapshot, "2026-12-01", "2026-12-31");
     expect(slices.map((s) => [s.name, s.cents])).toEqual([["Uncategorized", 10800]]);
   });
 
