@@ -2257,28 +2257,17 @@ div.stale {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--s7);
+  gap: inherit;
 }
 .route-slot.route-in {
   animation: route-in var(--dur) var(--ease) backwards;
 }
-.route-stage {
-  display: contents;
-}
-.route-stage[data-hold] {
-  position: absolute;
-  inset: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s7);
+.route-slot[data-hold] {
+  overflow: hidden;
   visibility: hidden;
-  pointer-events: none;
 }
-.route-stage.route-ghost {
+.route-slot.route-ghost {
   position: absolute;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s7);
   pointer-events: none;
 }
 @keyframes route-in {

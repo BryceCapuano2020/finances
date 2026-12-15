@@ -41,9 +41,9 @@ const fadeOut = (ghost: HTMLElement): void => {
   setTimeout(() => ghost.remove(), exitMs());
 };
 
-const makeGhost = (stage: HTMLElement): HTMLElement => {
-  const ghost = stage.cloneNode(true) as HTMLElement;
-  ghost.removeAttribute("data-hold");
+const makeGhost = (slot: HTMLElement): HTMLElement => {
+  const ghost = slot.cloneNode(true) as HTMLElement;
+  ghost.classList.remove("route-in");
   ghost.classList.add("route-ghost");
   ghost.setAttribute("inert", "");
   ghost.setAttribute("aria-hidden", "true");
@@ -59,7 +59,6 @@ const fadeIn = (slot: HTMLElement): void => {
 
 export const RouteStage = ({ routeKey, children }: { routeKey: string; children: ReactNode }) => {
   const slot = useRef<HTMLDivElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
   const shown = useRef(routeKey);
   const waiting = useRef(0);
   const holding = useRef(false);
@@ -71,9 +70,9 @@ export const RouteStage = ({ routeKey, children }: { routeKey: string; children:
     if (!el || !holding.current) return;
     holding.current = false;
     clearTimeout(limit.current);
-    stage.current?.removeAttribute("data-hold");
+    el.removeAttribute("data-hold");
     for (const ghost of document.querySelectorAll(".content > .route-ghost")) ghost.remove();
-    el.style.minHeight = "";
+    el.style.height = "";
     fadeIn(el);
     const heading = el.querySelector<HTMLElement>("h1");
     if (heading && !el.closest("main")?.contains(document.activeElement))
@@ -93,18 +92,17 @@ export const RouteStage = ({ routeKey, children }: { routeKey: string; children:
   useEffect(() => {
     const hold = () => {
       const el = slot.current;
-      const live = stage.current;
-      if (!el || !live || holding.current || readLocation().path === shown.current) return;
+      if (!el || holding.current || readLocation().path === shown.current) return;
       const frame = el.getBoundingClientRect();
       const layer = el.closest<HTMLElement>(".content");
       if (!layer) return;
       holding.current = true;
       const origin = layer.getBoundingClientRect();
-      const ghost = makeGhost(live);
-      ghost.style.cssText = `left:${frame.left - origin.left}px;top:${frame.top - origin.top}px;width:${frame.width}px`;
+      const ghost = makeGhost(el);
+      ghost.style.cssText = `left:${frame.left - origin.left}px;top:${frame.top - origin.top}px;width:${frame.width}px;gap:${getComputedStyle(el).rowGap}`;
       layer.append(ghost);
-      el.style.minHeight = `${frame.height}px`;
-      live.setAttribute("data-hold", "");
+      el.style.height = `${frame.height}px`;
+      el.setAttribute("data-hold", "");
       limit.current = setTimeout(() => release.current(), HOLD_LIMIT_MS);
     };
     window.addEventListener("hashchange", hold);
@@ -132,9 +130,7 @@ export const RouteStage = ({ routeKey, children }: { routeKey: string; children:
   return (
     <GateContext.Provider value={gate.current}>
       <div ref={slot} className="route-slot">
-        <div ref={stage} className="route-stage">
-          {children}
-        </div>
+        {children}
       </div>
     </GateContext.Provider>
   );

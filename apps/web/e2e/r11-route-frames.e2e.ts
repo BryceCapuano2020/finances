@@ -29,7 +29,7 @@ const recordHeights = (page: Page) =>
     w.__frames = [];
     const tick = () => {
       const h1 = document.querySelector("main h1:not(.route-ghost h1)");
-      const hidden = !!h1?.closest(".route-stage[data-hold]");
+      const hidden = !!h1?.closest(".route-slot[data-hold]");
       w.__frames.push({
         h1: h1?.textContent ?? "",
         height: document.querySelector("main")?.getBoundingClientRect().height ?? 0,
