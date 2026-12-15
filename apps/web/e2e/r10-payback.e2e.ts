@@ -71,4 +71,16 @@ test.describe("payback suggestion", () => {
       (box?.x ?? 0) + (box?.width ?? 0),
     );
   });
+
+  test("payments from one person sit together and Next folds them", async ({ page }) => {
+    await openDemo(page, "/review");
+    await reachPayback(page);
+    await page.keyboard.press("k");
+    const rows = page.locator(".rv-next .rv-queue-row", { hasText: "Dana Brooks" });
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText("×2");
+    await page.keyboard.press("j");
+    await page.keyboard.press("j");
+    await expect(card(page)).toContainText("Dana Brooks");
+  });
 });

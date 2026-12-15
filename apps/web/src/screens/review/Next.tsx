@@ -25,16 +25,22 @@ export const Next = ({
   const order = upcoming(done, cursor);
   const ahead = order.filter((index) => index > cursor).slice(0, SHOWN);
   const skipped = order.filter((index) => index < cursor);
-  const queue = [...ahead, ...skipped].flatMap((index) => {
+  const entries = [...ahead, ...skipped].flatMap((index) => {
     const item = items[index];
     return item ? [{ item, index }] : [];
+  });
+  const queue = entries.flatMap((entry, i) => {
+    const group = entry.item.group;
+    if (group && entries[i - 1]?.item.group === group) return [];
+    const same = group ? entries.filter((e) => e.item.group === group) : [entry];
+    return [{ ...entry, count: same.length }];
   });
   if (queue.length === 0) return null;
   return (
     <section className="rv-next" aria-label="Next">
       <h2>Next</h2>
       <ul>
-        {queue.map(({ item, index }) => {
+        {queue.map(({ item, index, count }) => {
           const tx = live[index] ?? item.transaction;
           const category = tx.categoryId ? categories.get(tx.categoryId) : undefined;
           return (
@@ -54,6 +60,7 @@ export const Next = ({
                 ) : category ? (
                   <span className="muted small">{category.name}</span>
                 ) : null}
+                {count > 1 ? <span className="chip rv-chip num">×{count}</span> : null}
                 <Amount tx={tx} />
               </button>
             </li>

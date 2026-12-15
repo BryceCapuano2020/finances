@@ -3,13 +3,14 @@ import { addDays, monthOf } from "../dates.ts";
 import type { Snapshot, Transaction } from "../domain.ts";
 import { findTransferPairs } from "../flows/pairs.ts";
 import { bigRefunds } from "../flows/refunds.ts";
-import { type PaybackMatch, paybackMatch } from "./payback.ts";
+import { type PaybackMatch, paybackMatch, personFor } from "./payback.ts";
 
 export interface ReviewItem {
   transaction: Transaction;
   kind: "review" | "refund" | "payback";
   suggestions: string[];
   match?: PaybackMatch;
+  group?: string;
 }
 
 const WINDOW_DAYS = 60;
@@ -89,6 +90,33 @@ const outOfScope = (snapshot: Snapshot): Set<string> => {
   return skipped;
 };
 
+const groupPeople = (
+  rows: Transaction[],
+  people: (t: Transaction) => string | null,
+): Transaction[] => {
+  const first = new Map<string, number>();
+  rows.forEach((t, i) => {
+    const key = people(t)?.toLowerCase();
+    if (key && !first.has(key)) first.set(key, i);
+  });
+  const slot = (t: Transaction, i: number) => first.get(people(t)?.toLowerCase() ?? "") ?? i;
+  return rows
+    .map((t, i) => ({ t, at: slot(t, i), i }))
+    .sort((a, b) => a.at - b.at || a.i - b.i)
+    .map((x) => x.t);
+};
+
+const groupOf = (
+  person: string | null,
+  rows: Transaction[],
+  people: (t: Transaction) => string | null,
+): { group?: string } => {
+  const key = person?.toLowerCase();
+  return key && rows.filter((t) => people(t)?.toLowerCase() === key).length > 1
+    ? { group: key }
+    : {};
+};
+
 export const reviewQueue = (snapshot: Snapshot): ReviewItem[] => {
   const refunds = heldCredits(snapshot)
     .filter((t) => t.countAsSpending === undefined)
@@ -108,5 +136,12 @@ export const reviewQueue = (snapshot: Snapshot): ReviewItem[] => {
       ...(match ? { match } : {}),
     };
   };
-  return [...refunds.map((t) => item(t, "refund")), ...reviews.map((t) => item(t, "review"))];
+  const institutions = new Map(snapshot.accounts.map((a) => [a.id, a.institution]));
+  const people = (t: Transaction): string | null =>
+    t.amountCents > 0 ? personFor(t, institutions.get(t.accountId) ?? "") : null;
+  const grouped = groupPeople(reviews, people);
+  return [
+    ...refunds.map((t) => item(t, "refund")),
+    ...grouped.map((t) => ({ ...item(t, "review"), ...groupOf(people(t), grouped, people) })),
+  ];
 };
