@@ -135,23 +135,22 @@ test.describe("transactions feel", () => {
 
   test("More filters opens with a height animation", async ({ page }) => {
     await openDemo(page, route);
-    const tops = await page.evaluate(async () => {
-      const card = document.querySelector(".card") as HTMLElement;
-      const seen: number[] = [];
-      const button = [...document.querySelectorAll("button")].find(
-        (b) => b.textContent === "More filters",
-      );
-      button?.click();
-      for (let i = 0; i < 30; i++) {
-        await new Promise((r) => requestAnimationFrame(r));
-        seen.push(Math.round(card.getBoundingClientRect().top));
-      }
-      return seen;
+    await page.getByRole("button", { name: "More filters" }).click();
+    const reveal = page.locator('.filters-block > .reveal[data-open="true"]');
+    await expect(reveal).toHaveCount(1);
+    const transition = await reveal.evaluate((el) => {
+      const style = getComputedStyle(el);
+      const properties = style.transitionProperty.split(", ");
+      const durations = style.transitionDuration.split(", ");
+      const at = properties.indexOf("grid-template-rows");
+      return { at, seconds: Number.parseFloat(durations[at] ?? "0") };
     });
-    const start = tops[0] ?? 0;
-    const end = tops[tops.length - 1] ?? 0;
-    expect(end).toBeGreaterThan(start);
-    expect(new Set(tops.filter((t) => t > start && t < end)).size).toBeGreaterThan(0);
+    expect(transition.at).toBeGreaterThanOrEqual(0);
+    expect(transition.seconds).toBeGreaterThan(0);
+    await expect
+      .poll(() => reveal.evaluate((el) => el.getBoundingClientRect().height))
+      .toBeGreaterThan(20);
+    await expect(page.getByLabel("Min amount")).toBeVisible();
   });
 
   test("a pressed saved filter turns off when clicked again", async ({ page }) => {
