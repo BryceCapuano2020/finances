@@ -377,6 +377,16 @@ a.obj-row:hover {
 a.obj-actor:hover {
   color: var(--text);
 }
+.year-bar.current .year-plot {
+  outline: 1.5px dashed var(--accent-line);
+  outline-offset: -1.5px;
+  border-radius: 4px;
+}
+@media (min-width: 1100px) {
+  .shell:has(.drawer .obj-panel) main {
+    margin-right: var(--gutter);
+  }
+}
 .obj-delete {
   align-self: flex-start;
   margin-left: calc(var(--s3) * -1);
@@ -477,9 +487,13 @@ a.obj-actor:hover {
     height: 40px;
   }
   .obj-name h1,
-  .obj-name h2 {
-    font-size: 24px;
-    line-height: 30px;
+  .obj-name h2,
+  .obj-panel .obj-name h2 {
+    font-size: 20px;
+    line-height: 26px;
+  }
+  .obj-head {
+    gap: var(--s3);
   }
   .obj-figure .value {
     font-size: 40px;

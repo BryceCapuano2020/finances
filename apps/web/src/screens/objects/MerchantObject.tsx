@@ -3,7 +3,7 @@ import {
   merchantMonthly,
   merchantSpentCents,
   merchantTopCategoryId,
-  merchantVersusAverage,
+  merchantVersusUsual,
   merchantWeekday,
   monthOf,
 } from "@finances/core";
@@ -21,7 +21,13 @@ import { monthLabel, shortDate } from "../../lib/dates.ts";
 import { formatDollars } from "../../lib/format.ts";
 import { ruleHref, transactionHref } from "../../lib/hashRoute.ts";
 import { heroChip } from "../../lib/hero.ts";
-import { coreTransactions, displayName, type Transaction } from "../../lib/merchant.ts";
+import {
+  coreSnapshot,
+  coreTransactions,
+  displayName,
+  type Transaction,
+} from "../../lib/merchant.ts";
+
 import { merchantTransactions } from "../../lib/objectData.ts";
 import { ruleMatches } from "../../lib/rules.ts";
 import { thenView, whenView } from "../../lib/ruleView.ts";
@@ -110,11 +116,10 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
     (l) => l.confirmed && (mineIds.has(l.chargeId) || mineIds.has(l.paybackId)),
   );
   const bars = rhythm ? weekdayBars(core, id, today) : monthBars(core, id, today);
-  const versus = merchantVersusAverage(core, id, today);
-  const avgCents = rhythm
-    ? Math.round(bars.reduce((sum, b) => sum + b.cents, 0) / bars.length)
-    : versus.averageCents;
-  const chip = heroChip(versus.deltaCents, versus.averageCents);
+  const prior = rhythm ? bars : bars.slice(0, -1);
+  const avgCents = Math.round(prior.reduce((sum, b) => sum + b.cents, 0) / prior.length);
+  const versus = merchantVersusUsual(coreSnapshot(snapshot), id, today);
+  const chip = versus.complete ? heroChip(versus.gapCents, versus.usualToDateCents) : null;
   const [scrubbed, setScrubbed] = useState<string | null>(null);
   const hovered = bars.find((b) => b.key === scrubbed);
   const viaTransaction = useLocation().params.get("via") === "tx";
@@ -129,7 +134,7 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
       figure={{
         label: "Spent this month",
         cents: merchantSpentCents(core, id, today),
-        chip: chip ? <CompareChip chip={chip} versus="its average month" /> : null,
+        chip: chip ? <CompareChip chip={chip} versus="usual to date" /> : null,
       }}
       scrub={hovered ? { label: hovered.label.replace(/ \$.*$/, ""), cents: hovered.cents } : null}
       onClose={onClose}
@@ -174,7 +179,7 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
           key={rhythm ? "week" : "month"}
           bars={bars}
           avgCents={avgCents}
-          selected={rhythm ? undefined : monthOf(today)}
+          current={rhythm ? undefined : monthOf(today)}
           onScrub={setScrubbed}
           tip={false}
         />

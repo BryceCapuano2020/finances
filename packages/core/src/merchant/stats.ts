@@ -1,5 +1,8 @@
+import { vsAverageCents } from "../budget/figures.ts";
 import { addMonths, monthOf } from "../dates.ts";
-import type { Cents, IsoDate, IsoMonth, Transaction } from "../domain.ts";
+import type { Cents, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
+import { comparePeriod } from "../period/compare.ts";
+import { periodOf } from "../period/period.ts";
 
 export const MERCHANT_MONTHS = 12;
 
@@ -66,18 +69,25 @@ export const merchantTopCategoryId = (transactions: Transaction[], name: string)
   return best?.[0] ?? null;
 };
 
-export interface VersusAverage {
-  averageCents: Cents;
-  deltaCents: Cents;
+export interface VersusUsual {
+  gapCents: Cents;
+  usualToDateCents: Cents;
+  complete: boolean;
 }
 
-export const merchantVersusAverage = (
-  transactions: Transaction[],
+export const merchantVersusUsual = (
+  snapshot: Snapshot,
   name: string,
-  asOf: IsoDate,
-): VersusAverage => {
-  const months = merchantMonthly(transactions, name, asOf);
-  const past = months.slice(0, -1);
-  const averageCents = Math.round(past.reduce((sum, m) => sum + m.cents, 0) / past.length);
-  return { averageCents, deltaCents: (months.at(-1)?.cents ?? 0) - averageCents };
+  today: IsoDate,
+): VersusUsual => {
+  const own = {
+    ...snapshot,
+    transactions: snapshot.transactions.filter((t) => t.merchant === name),
+  };
+  const cmp = comparePeriod(own, periodOf("month", `${monthOf(today)}-01`), today, "usual");
+  return {
+    gapCents: vsAverageCents(cmp.spentCents, cmp.referenceToDateCents),
+    usualToDateCents: cmp.referenceToDateCents,
+    complete: cmp.referenceComplete,
+  };
 };

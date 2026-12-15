@@ -30,7 +30,12 @@ test("the merchant opens from a transaction, expands to a page and Back returns 
   await expect(panel.locator(".obj-figure .value")).not.toContainText("-");
   await expect(panel.locator(".obj-figure .compare-chip")).toBeVisible();
   await expect(panel.locator(".year-bar")).toHaveCount(12);
-  await expect(panel.locator(".year-bar.selected")).toHaveCount(1);
+  await expect(panel.locator(".year-bar.current")).toHaveCount(1);
+  await expect(panel.locator(".year-bar.selected")).toHaveCount(0);
+  const outline = await panel
+    .locator(".year-bar.current .year-plot")
+    .evaluate((el) => getComputedStyle(el).outlineStyle);
+  expect(outline).toBe("dashed");
   await expect(panel.locator(".year-avg")).toHaveCount(1);
   await expect(panel.locator("[data-rule-link]")).toHaveCount(1);
   await expect(panel.locator("[data-rule-link]")).toContainText("Matches");
@@ -174,6 +179,9 @@ test("the goal chart colour follows the pace, the card bar agrees, and no status
   await expect(goalPanel(page, "Down payment")).toHaveCSS("opacity", "1");
   const ahead = goalPanel(page, "Down payment").locator(".obj-chart");
   await expect(ahead).toHaveAttribute("data-status", "ahead");
+  await expect(goalPanel(page, "Down payment").locator(".obj-axis span").last()).toHaveText(
+    "Mar 2033",
+  );
   await expect(goalPanel(page, "Down payment").locator(".obj-figure .compare-chip")).toHaveClass(
     /pos/,
   );
@@ -260,6 +268,9 @@ test.describe("phone", () => {
     );
     await expect(page.locator(".year-bar")).toHaveCount(12);
     await expect(page.locator("button.year-bar")).toHaveCount(0);
+    expect((await merchantPanel(page).locator(".obj-name h2").boundingBox())?.height).toBeLessThan(
+      30,
+    );
     const last = await page.locator(".year-bar").last().boundingBox();
     expect((last?.x ?? 0) + (last?.width ?? 0)).toBeLessThanOrEqual(375);
     await page.screenshot({ path: shot("merchant-375"), animations: "disabled" });
@@ -267,6 +278,9 @@ test.describe("phone", () => {
 
   test("a long press shows the edit control on a goal property", async ({ page }) => {
     await openGoal(page, "Emergency fund");
+    expect(
+      (await goalPanel(page, "Emergency fund").locator(".obj-name h2").boundingBox())?.height,
+    ).toBeLessThan(30);
     const target = goalPanel(page, "Emergency fund").locator("[data-prop='Target']");
     const edit = target.getByRole("button", { name: "Edit target" });
     await expect(edit).toHaveCSS("opacity", "0");

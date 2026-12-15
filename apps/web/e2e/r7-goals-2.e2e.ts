@@ -21,6 +21,14 @@ for (const size of [
       await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
     });
 
+    test("opening a goal panel moves no card", async ({ page }) => {
+      const before = await boxes(page);
+      await card(page, "Trip fund").getByRole("button", { name: "Trip fund" }).click();
+      await expect(page.getByRole("complementary", { name: "Trip fund details" })).toBeVisible();
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+      expect(await boxes(page)).toEqual(before);
+    });
+
     test("Add goal moves no card either", async ({ page }) => {
       const before = await boxes(page);
       await page.getByRole("button", { name: "Add goal" }).click();

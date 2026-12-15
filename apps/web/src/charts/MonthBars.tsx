@@ -14,6 +14,7 @@ export const MonthBars = ({
   bars,
   avgCents,
   selected,
+  current,
   isOff,
   onPick,
   onScrub,
@@ -22,6 +23,7 @@ export const MonthBars = ({
   bars: BarDatum[];
   avgCents: number;
   selected?: string | undefined;
+  current?: string | undefined;
   isOff?: (key: string) => boolean;
   onPick?: (key: string) => void;
   onScrub?: (key: string | null) => void;
@@ -61,7 +63,7 @@ export const MonthBars = ({
         />
         {bars.map((b) => {
           const isSelected = selected === b.key;
-          const className = `year-bar ${isSelected ? "selected" : ""} ${b.cents > avgCents ? "over" : ""}`;
+          const className = `year-bar ${isSelected ? "selected" : ""} ${current === b.key ? "current" : ""} ${b.cents > avgCents ? "over" : ""}`;
           const inner = (
             <>
               <span className="year-plot">

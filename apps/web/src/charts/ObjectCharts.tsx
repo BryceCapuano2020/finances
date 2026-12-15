@@ -6,7 +6,7 @@ import { pointsPath } from "./path.ts";
 const W = 600;
 const H = 120;
 const PAD = 8;
-const AHEAD_DAYS = 548;
+const MAX_RANGE_DAYS = 1096;
 const STATUS_LABEL = {
   ahead: "ahead of the planned pace",
   behind: "behind the planned pace",
@@ -43,12 +43,13 @@ export const SavedChart = ({
   const [index, setIndex] = useState<number | null>(null);
   const today = saved.at(-1)?.date ?? "";
   const finish = pace.at(-1);
-  const cap = addDays(today, AHEAD_DAYS);
+  const start = saved[0]?.date ?? today;
+  const cap = addDays(start, MAX_RANGE_DAYS);
   const target = targetMonth ? monthEnd(targetMonth) : "";
   let endDate = today;
   if (finish && finish.date > endDate) endDate = finish.date < cap ? finish.date : cap;
   if (target > endDate) endDate = target < cap ? target : cap;
-  const first = day(saved[0]?.date ?? today);
+  const first = day(start);
   const span = Math.max(day(endDate) - first, 1);
   const paceAt = (date: string) => along(pace, day(date));
   const paceEnd = pace.length > 1 ? paceAt(endDate) : null;
@@ -94,7 +95,7 @@ export const SavedChart = ({
     pick(Math.min(saved.length - 1, Math.max(0, (index ?? saved.length - 1) + step)));
   };
   const marker = index === null ? end : saved[index];
-  const dates = [saved[0]?.date ?? today, endDate];
+  const dates = [saved[0]?.date ?? today, finish && finish.date > endDate ? finish.date : endDate];
   return (
     <div className="obj-chart" data-status={status ?? "none"}>
       <div

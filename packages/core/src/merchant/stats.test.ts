@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { vsAverageCents } from "../budget/figures.ts";
+import { demoSnapshot } from "../demo/snapshot.ts";
 import type { Transaction } from "../domain.ts";
+import { comparePeriod } from "../period/compare.ts";
+import { periodOf } from "../period/period.ts";
 import {
   merchantMonthly,
   merchantSpentCents,
   merchantTopCategoryId,
-  merchantVersusAverage,
+  merchantVersusUsual,
   merchantWeekday,
 } from "./stats.ts";
 
@@ -69,10 +73,27 @@ describe("merchantTopCategoryId", () => {
   });
 });
 
-describe("merchantVersusAverage", () => {
-  it("compares the as of month with the mean of the eleven months before it", () => {
-    const { averageCents, deltaCents } = merchantVersusAverage(list, "Corner Market", "2030-12-14");
-    expect(averageCents).toBe(Math.round(900 / 11));
-    expect(deltaCents).toBe(3_000 - averageCents);
+describe("merchantVersusUsual", () => {
+  const snapshot = demoSnapshot();
+  const name = "Corner Market";
+  const mid = "2030-12-10";
+
+  it("compares month to date with usual to the same day, as the Spending hero does", () => {
+    const { gapCents, usualToDateCents, complete } = merchantVersusUsual(snapshot, name, mid);
+    const cmp = comparePeriod(
+      { ...snapshot, transactions: snapshot.transactions.filter((t) => t.merchant === name) },
+      periodOf("month", "2030-12-01"),
+      mid,
+      "usual",
+    );
+    expect(complete).toBe(true);
+    expect(usualToDateCents).toBe(cmp.referenceToDateCents);
+    expect(gapCents).toBe(vsAverageCents(cmp.spentCents, cmp.referenceToDateCents));
+  });
+
+  it("uses a smaller usual figure mid month than at month end", () => {
+    const early = merchantVersusUsual(snapshot, name, mid).usualToDateCents;
+    const late = merchantVersusUsual(snapshot, name, "2030-12-31").usualToDateCents;
+    expect(early).toBeLessThan(late);
   });
 });
