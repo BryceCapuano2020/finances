@@ -256,6 +256,20 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 
 - Spending hero: removed the side column, legend, fills and gridlines; the chip shows arrow and amount only. The 'bills as a band' chart option is removed. Uncategorized money in keeps netting against flexible spent.
 
+## Round 10 scope (2026-12-14)
+
+- Hosting for other people is dropped, so items built for new users or a tight-budget persona are cut.
+- Cut: Plan by hand (plan every dollar).
+- Cut: first run and onboarding. Demo data covers visitors.
+- Cut: instant-answer cards in search. The agent answers over MCP. The recategorize command stays in the palette.
+- Later: rollover inside the Plan bar, Review swipe, the Settled log, the People page.
+- Merged: the goal page, merchant page and rule source become object pages (one layout: side panel to full page, one key figure, properties in place, one chart, linked records, change log with Undo).
+- Merged: net worth by type becomes the Wealth timeline, stacked by cash, investments and debt, with a change bridge. No milestones.
+- Paybacks: a person-to-person payment is linked to the charge it covered in Review, suggested and confirmed with one key, and nets in every figure. No requests or settle-up.
+- Plan mode shows Spent, never Left. Overspend reads "$18 over" in red. Avg month chips are an arrow plus a number.
+- The band chart option stays removed.
+- Concept mocks are intent, not pixels. Each phase gets one owner preview from the real app on demo data before deploy.
+
 ## Open
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens
