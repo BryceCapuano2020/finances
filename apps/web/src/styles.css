@@ -719,9 +719,6 @@ button.chip[aria-pressed="true"] {
   height: 6px;
   margin-right: var(--s2);
   border-radius: 50%;
-  background: var(--pos);
-}
-.age-dot.stale {
   background: var(--caution);
 }
 .accounts-grid td.spark svg {

@@ -115,7 +115,7 @@ export const AccountRow = ({
         title={`${sourceLabel(account.source)}, ${age.stale ? "stale" : "current"}`}
       >
         <span className="age-figure" aria-hidden="true">
-          <span className={`age-dot${age.stale ? " stale" : ""}`} />
+          {age.stale ? <span className="age-dot" /> : null}
           {age.figure}
         </span>
         <span className="sr">

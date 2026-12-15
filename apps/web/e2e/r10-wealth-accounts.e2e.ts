@@ -11,11 +11,11 @@ for (const [label, width, height] of [
   test.describe(`account rows at ${label}`, () => {
     test.use({ viewport: { width, height } });
 
-    test("a live link shows its age with a current dot", async ({ page }) => {
+    test("a live link shows its age with no dot", async ({ page }) => {
       await openDemo(page, "/wealth");
       const checking = row(page, "Checking 1001");
       await expect(checking.locator(".age")).toContainText("1m");
-      await expect(checking.locator(".age-dot")).not.toHaveClass(/stale/);
+      await expect(checking.locator(".age-dot")).toHaveCount(0);
       await expect(checking.locator(".age .sr")).toContainText("Synced");
       await expect(checking).not.toContainText("Stale");
     });
@@ -26,7 +26,6 @@ for (const [label, width, height] of [
       await openDemo(page, "/wealth");
       const stale = row(page, "Auto loan 4001");
       await expect(stale.locator(".age")).toContainText("Dec 2");
-      await expect(stale.locator(".age-dot")).toHaveClass(/stale/);
       await expect(stale.locator(".age-dot")).toHaveCSS("background-color", "rgb(194, 65, 12)");
       await expect(stale.locator(".age")).toHaveAttribute("title", /stale/);
     });
