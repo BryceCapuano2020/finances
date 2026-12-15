@@ -30,6 +30,17 @@ export interface ActionPoint {
 
 export type MetricPoint = RequestPoint | ActionPoint;
 
+declare const tenantBrand: unique symbol;
+
+export type TenantKey = string & { readonly [tenantBrand]: true };
+
+export const SINGLE_TENANT = "owner" as TenantKey;
+
+export const asTenantKey = (opaque: string): TenantKey => {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(opaque)) throw new Error("Tenant key must be an opaque token");
+  return opaque as TenantKey;
+};
+
 export interface AnalyticsRow {
   indexes: [string];
   blobs: string[];
@@ -45,15 +56,15 @@ export const addDbCost = (total: DbCost, add: DbCost): DbCost => ({
   rowsWritten: total.rowsWritten + add.rowsWritten,
 });
 
-export const toAnalyticsRow = (point: MetricPoint): AnalyticsRow =>
+export const toAnalyticsRow = (point: MetricPoint, tenant: TenantKey): AnalyticsRow =>
   point.kind === "request"
     ? {
-        indexes: [`request:${point.route}`],
+        indexes: [tenant],
         blobs: [String(POINT_VERSION), point.kind, point.route, point.method, String(point.status)],
         doubles: [point.wallMs, point.queries, point.dbMs, point.rowsRead, point.rowsWritten],
       }
     : {
-        indexes: [`action:${point.action}`],
+        indexes: [tenant],
         blobs: [String(POINT_VERSION), point.kind, point.action],
         doubles: [
           point.durationMs,
