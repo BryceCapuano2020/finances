@@ -1,5 +1,4 @@
 import type { Cents, IsoDate } from "../domain.ts";
-import { tieOut } from "../statements/tie-out.ts";
 import type { AccountTieOut } from "./types.ts";
 
 export interface TieOutInput {
@@ -10,19 +9,12 @@ export interface TieOutInput {
   rows: { date: IsoDate; amount_cents: Cents; pending: boolean }[];
 }
 
+const total = (rows: { amount_cents: Cents }[]) => rows.reduce((sum, r) => sum + r.amount_cents, 0);
+
 export const accountTieOut = (input: TieOutInput): AccountTieOut => {
-  const later = input.rows.filter((r) => r.date > input.since && !r.pending);
-  const result = tieOut({
-    accountId: input.account,
-    start: input.since,
-    end: input.since,
-    openingCents: input.ledger_cents,
-    closingCents: input.bank_cents,
-    transactions: later.map((r) => ({
-      date: r.date,
-      amountCents: r.amount_cents,
-      description: "",
-    })),
-  });
-  return { account: input.account, ties: result.ties, difference_cents: result.differenceCents };
+  const later = input.rows.filter((r) => r.date > input.since);
+  const pending_cents = total(later.filter((r) => r.pending));
+  const gap = input.bank_cents - input.ledger_cents - total(later.filter((r) => !r.pending));
+  const ties = gap === 0 || gap === pending_cents;
+  return { account: input.account, ties, difference_cents: ties ? 0 : gap, pending_cents };
 };

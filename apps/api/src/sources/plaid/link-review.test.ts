@@ -87,10 +87,21 @@ it("previews matches, adoption, unmatched rows, new history and the tie-out", as
   expect(JSON.stringify(preview)).not.toContain("cost");
 });
 
-it("previews a sure match with adopted rows, unmatched rows and a tie-out", async () => {
-  const { send } = await setup({
-    "/accounts/get": { ...accountsResponse, accounts: accountsResponse.accounts.slice(0, 1) },
-  });
+const lateRow = makeTransaction({
+  id: "monarch:late",
+  accountId: "monarch:m1",
+  date: "2030-11-05",
+  amountCents: -700,
+  merchant: "Late Shop",
+  categoryId: null,
+});
+
+const onlyChecking = {
+  "/accounts/get": { ...accountsResponse, accounts: accountsResponse.accounts.slice(0, 1) },
+};
+
+it("previews a sure match with adopted rows, new history and a tie-out", async () => {
+  const { send } = await setup(onlyChecking);
   const preview = (await (await send("/items/item-1/preview")).json()) as {
     accounts: Record<string, unknown>[];
   };
@@ -104,32 +115,34 @@ it("previews a sure match with adopted rows, unmatched rows and a tie-out", asyn
       monarchAccount: "monarch:m1",
       adopted: { sure: 1, likely: [] },
       unmatched: {
-        plaid: 1,
+        plaid: 0,
         monarch: 1,
-        plaidRows: [
-          {
-            id: "plaid:tx2",
-            date: "2030-11-03",
-            merchant: "TEST EMPLOYER PAY",
-            amountCents: 200_000,
-          },
-        ],
+        plaidRows: [],
         monarchRows: [
           { id: "monarch:extra", date: "2030-11-02", merchant: "Gone Shop", amountCents: -500 },
         ],
       },
       olderMonarch: 1,
-      newHistory: 0,
-      tieOut: { account: "plaid:acc_chk", ties: true, difference_cents: 0 },
+      newHistory: 1,
+      tieOut: { account: "plaid:acc_chk", ties: true, difference_cents: 0, pending_cents: 200_000 },
     },
   ]);
 });
 
+it("lists a bank row inside the ledger's date range as unmatched", async () => {
+  const { ledger, send } = await setup(onlyChecking);
+  await ledger.upsertTransactions([lateRow]);
+  const preview = (await (await send("/items/item-1/preview")).json()) as {
+    accounts: { unmatched: { plaidRows: { id: string }[] }; newHistory: number }[];
+  };
+  expect(preview.accounts[0]?.unmatched.plaidRows.map((r) => r.id)).toEqual(["plaid:tx2"]);
+  expect(preview.accounts[0]?.newHistory).toBe(0);
+});
+
 it("shows both sides of a likely match", async () => {
-  const { ledger, send } = await setup({
-    "/accounts/get": { ...accountsResponse, accounts: accountsResponse.accounts.slice(0, 1) },
-  });
+  const { ledger, send } = await setup(onlyChecking);
   await ledger.upsertTransactions([
+    lateRow,
     makeTransaction({
       id: "monarch:pay",
       accountId: "monarch:m1",
@@ -163,7 +176,8 @@ it("shows both sides of a likely match", async () => {
 });
 
 it("confirms: adopts Monarch state, flags unmatched rows, syncs and goes live", async () => {
-  const { db, send } = await setup();
+  const { db, ledger, send } = await setup();
+  await ledger.upsertTransactions([lateRow]);
   const res = await send("/items/item-1/confirm", { matches: { "plaid:acc_chk": "monarch:m1" } });
   expect(res.status).toBe(200);
   const body = (await res.json()) as { runId: string; linkSession: string };
@@ -187,6 +201,7 @@ it("confirms: adopts Monarch state, flags unmatched rows, syncs and goes live", 
     .all();
   expect(flags.results).toEqual([
     { transaction_id: "monarch:extra", reason: "unmatched" },
+    { transaction_id: "monarch:late", reason: "unmatched" },
     { transaction_id: "plaid:tx2", reason: "unmatched" },
   ]);
   expect(await row("SELECT closed_on FROM accounts WHERE id = 'monarch:m1'")).toEqual({
@@ -201,6 +216,17 @@ it("confirms: adopts Monarch state, flags unmatched rows, syncs and goes live", 
     cursor_after: "cursor-2",
   });
   expect((await send("/items/item-1/confirm", { matches: {} })).status).toBe(409);
+});
+
+it("adopts a bank row newer than the ledger as plain history, with no flag", async () => {
+  const { db, send } = await setup();
+  await send("/items/item-1/confirm", { matches: { "plaid:acc_chk": "monarch:m1" } });
+  expect(
+    await db.prepare("SELECT 1 FROM transactions WHERE id = 'plaid:tx2'").first(),
+  ).not.toBeNull();
+  expect(
+    await db.prepare("SELECT 1 FROM transaction_flags WHERE transaction_id = 'plaid:tx2'").first(),
+  ).toBeNull();
 });
 
 it("waits for Plaid's full history before a confirm", async () => {
