@@ -25,7 +25,7 @@ import { brandSnapshot, type Snapshot } from "./lib/merchant.ts";
 import { netWorthPath, readBackfill, writeBackfill } from "./lib/netWorthQuery.ts";
 import type { PlaidItem } from "./lib/plaid.ts";
 import { presentAccounts } from "./lib/presentAccounts.ts";
-import { shouldReloadPage } from "./lib/reload.ts";
+import { RELOAD_KEY, shouldReloadPage } from "./lib/reload.ts";
 import type { SyncStatus } from "./lib/syncStatus.ts";
 import type { TxPatch } from "./lib/transactionPatch.ts";
 
@@ -115,7 +115,6 @@ const loadDemo = async (backfill: boolean): Promise<Loaded> => {
 const ALL_HISTORY_FROM = "2000-01-01";
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const CLOCK_TICK_MS = 60_000;
-const RELOAD_KEY = "finances-reloaded";
 
 const recover = (error: unknown): boolean => {
   if (!shouldReloadPage(error, sessionStorage.getItem(RELOAD_KEY) === "1")) return false;
