@@ -96,20 +96,10 @@ interface Hint {
   onPointerLeave: () => void;
   onFocus: () => void;
   onBlur: () => void;
-  effect: SpentPreview | null;
 }
 
-const Hinted = ({
-  hint: { effect, ...handlers },
-  children,
-}: {
-  hint: Hint;
-  children: (props: Omit<Hint, "effect">) => React.ReactNode;
-}) => (
-  <span className="rv-hinted">
-    {children(handlers)}
-    {effect ? <Effect effect={effect} /> : null}
-  </span>
+const Hinted = ({ hint, children }: { hint: Hint; children: (props: Hint) => React.ReactNode }) => (
+  <span className="rv-hinted">{children(hint)}</span>
 );
 
 export const Card = ({
@@ -123,15 +113,15 @@ export const Card = ({
   onCommand,
   previewOf,
 }: Props) => {
-  const [hint, setHint] = useState<string | null>(null);
+  const [hint, setHint] = useState<{ id: string; command: Command } | null>(null);
   const hintFor = (id: string, command: Command) => ({
-    onPointerEnter: () => setHint(id),
+    onPointerEnter: () => setHint({ id, command }),
     onPointerLeave: () => setHint(null),
-    onFocus: () => setHint(id),
+    onFocus: () => setHint({ id, command }),
     onBlur: () => setHint(null),
-    effect: hint === id ? previewOf(command) : null,
   });
   const { title } = useRowTitle(tx);
+  const effect = hint ? previewOf(hint.command) : null;
   const extra = category && !suggested.some((c) => c.id === category.id) ? category : undefined;
   return (
     <section className="rv-card" aria-label="Transaction" data-tx-editor>
@@ -245,6 +235,7 @@ export const Card = ({
       ) : (
         <div className="rv-row vacant" aria-hidden="true" />
       )}
+      <div className="rv-effect-line">{effect ? <Effect effect={effect} /> : null}</div>
     </section>
   );
 };
