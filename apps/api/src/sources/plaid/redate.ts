@@ -1,0 +1,33 @@
+import { redateBankRows } from "@finances/core";
+import { chunked } from "../../db/write/chunks.ts";
+import { toBankRow } from "./bank-rows.ts";
+import type { PlaidItem } from "./items.ts";
+import { fetchChanges } from "./pages.ts";
+import type { SyncItemDeps } from "./sync-item.ts";
+import { committed, itemRun } from "./writes.ts";
+
+const CHUNK_ROWS = 200;
+
+export const redateItem = async (deps: SyncItemDeps, item: PlaidItem, cursor: string) => {
+  const { upserts } = await fetchChanges(deps.api, item.accessToken, null);
+  const rows = upserts.map(toBankRow).map(({ id, date }) => ({ id, date }));
+  const runId = (deps.newId ?? (() => crypto.randomUUID()))();
+  await deps.runs.start(runId, item.itemId, cursor, deps.now());
+  let changed = 0;
+  for (const part of chunked(rows, CHUNK_ROWS)) {
+    const input = { item_id: item.itemId, rows: part };
+    changed += committed(
+      redateBankRows.name,
+      await deps.ledger.run(redateBankRows, input, itemRun(item, runId)),
+    ).count;
+  }
+  if (changed === 0) await deps.runs.discard(runId);
+  else
+    await deps.runs.finish(
+      runId,
+      cursor,
+      { transactions: rows.length, removed: 0, changed },
+      deps.now(),
+    );
+  await deps.items.markDatedByPurchase(item.itemId);
+};

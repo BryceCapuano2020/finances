@@ -21,6 +21,7 @@ export interface PlaidTransaction {
   account_id: string;
   amount: number;
   date: string;
+  authorized_date?: string | null;
   name: string;
   merchant_name?: string | null;
   pending: boolean;
@@ -94,7 +95,7 @@ export const mapTransaction = (t: PlaidTransaction): Transaction => {
   return {
     id: prefixed(t.transaction_id),
     accountId: prefixed(t.account_id),
-    date: t.date,
+    date: t.authorized_date ?? t.date,
     amountCents: negate(toCents(t.amount)),
     merchant: t.merchant_name ?? t.name,
     rawDescription: t.name,

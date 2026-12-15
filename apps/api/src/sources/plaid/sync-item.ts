@@ -5,6 +5,7 @@ import { PLAID_PREFIX, relatedIds, toBankRow } from "./bank-rows.ts";
 import type { PlaidApi } from "./client.ts";
 import type { PlaidItem, PlaidItems } from "./items.ts";
 import { fetchChanges } from "./pages.ts";
+import { redateItem } from "./redate.ts";
 import type { SyncRuns } from "./runs.ts";
 import { committed, itemRun } from "./writes.ts";
 
@@ -77,5 +78,6 @@ export const syncItemTransactions = async (deps: SyncItemDeps, item: PlaidItem) 
   if (changed === 0) await deps.runs.discard(runId);
   else await deps.runs.finish(runId, changes.cursor, counts, deps.now());
   await deps.items.saveCursor(item.itemId, changes.cursor, deps.now());
+  if (!item.datedByPurchase) await redateItem(deps, item, changes.cursor);
   return { runId: changed === 0 ? null : runId, counts };
 };

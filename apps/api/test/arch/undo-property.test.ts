@@ -9,6 +9,7 @@ import {
   importStatement,
   linkAccount,
   linkTransactions,
+  redateBankRows,
   saveCategory,
   saveGoal,
   saveRule,
@@ -380,6 +381,14 @@ const WRITES: Record<string, Write> = {
       link_ids: await ids(db, "SELECT id FROM payback_links"),
     });
   },
+  redateBankRows: async (l, db, rng) =>
+    l.run(redateBankRows, {
+      item_id: "item1",
+      rows: (await shuffled(db, rng)).map((id) => ({
+        id,
+        date: `2030-01-${String(int(rng, 1, 28)).padStart(2, "0")}`,
+      })),
+    }),
   adoptHistory: async (l, db, rng) => {
     const [matched, ...rest] = await shuffled(
       db,
