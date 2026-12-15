@@ -1,5 +1,5 @@
 import type { Category, Tag } from "@finances/core";
-import { X } from "lucide-react";
+import { Workflow, X } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "../../api.ts";
 import { Drawer } from "../../components/Drawer.tsx";
@@ -9,8 +9,11 @@ import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
 import { fullDate, shortDate } from "../../lib/dates.ts";
 import { formatCents } from "../../lib/format.ts";
+import { ruleHref } from "../../lib/hashRoute.ts";
 import { displayName, type Transaction } from "../../lib/merchant.ts";
 import type { NetCost } from "../../lib/paybacks.ts";
+import { categoryRule } from "../../lib/ruleSource.ts";
+import { whenView } from "../../lib/ruleView.ts";
 import type { TxPatch } from "../../lib/transactionPatch.ts";
 import { txAmount } from "../../lib/txAmount.ts";
 import { RuleOffer } from "./RuleOffer.tsx";
@@ -43,12 +46,13 @@ export const Panel = ({
   onClose: () => void;
 }) => {
   const toast = useToast();
-  const { allAccounts } = useData();
+  const { allAccounts, snapshot } = useData();
   const [notes, setNotes] = useState(tx.notes);
   const [picked, setPicked] = useState(false);
   const [error, setError] = useState("");
   const { title } = useRowTitle(tx);
   const category = categories.find((c) => c.id === tx.categoryId);
+  const source = categoryRule(snapshot.rules, tx);
   const amount = txAmount(tx, category, false);
   const canPayback =
     tx.amountCents > 0 && category?.kind !== "income" && category?.kind !== "transfer";
@@ -113,6 +117,15 @@ export const Panel = ({
         ]}
         onChange={pickCategory}
       />
+      {source ? (
+        <a className="panel-rule" href={ruleHref(source.id)} data-rule-source={source.id}>
+          <span className="muted small">Set by rule</span>
+          <span className="panel-rule-name">
+            <Workflow size={14} strokeWidth={1.75} aria-hidden="true" />
+            {whenView(source, snapshot.accounts).main}
+          </span>
+        </a>
+      ) : null}
       {canPayback ? (
         <Select
           label="Payback"

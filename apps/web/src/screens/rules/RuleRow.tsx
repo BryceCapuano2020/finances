@@ -1,5 +1,5 @@
 import type { Account, Category, Rule, RuleStats, Tag } from "@finances/core";
-import { GripVertical } from "lucide-react";
+import { CircleSlash, GripVertical } from "lucide-react";
 import type { DragEvent, KeyboardEvent } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { type DropPlace, thenView, whenView } from "../../lib/ruleView.ts";
@@ -107,6 +107,16 @@ export const RuleRow = (p: RuleRowProps) => {
         ))}
       </div>
       <div className="rule-matches num">
+        {stats.unused ? (
+          <span
+            className="rule-flag"
+            title="Matches nothing"
+            role="img"
+            aria-label="Matches nothing"
+          >
+            <CircleSlash size={14} strokeWidth={1.75} />
+          </span>
+        ) : null}
         {status ? (
           <span className="rule-status">{status}</span>
         ) : (

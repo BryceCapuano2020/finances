@@ -147,5 +147,7 @@ export const paramsToQuery = (p: URLSearchParams): TransactionQuery => {
   return query;
 };
 
+export const ruleHref = (id: string): string => `#/settings/rules?rule=${encodeURIComponent(id)}`;
+
 export const transactionHref = (id: string): string =>
   `#/spending/transactions?tx=${encodeURIComponent(id)}`;
