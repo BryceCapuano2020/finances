@@ -1,9 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 
 const hero = (page: Page) => page.locator('section[aria-label="Spending pace"]');
-const strip = (page: Page) => page.locator('section[aria-label="Year strip"]');
-const prev = (page: Page) => strip(page).getByRole("button", { name: "Previous period" });
-const next = (page: Page) => strip(page).getByRole("button", { name: "Next period" });
+const prev = (page: Page) => page.getByRole("button", { name: "Previous period" });
+const next = (page: Page) => page.getByRole("button", { name: "Next period" });
 
 const open = async (page: Page, hash: string) => {
   await page.goto(`/?demo#${hash}`);

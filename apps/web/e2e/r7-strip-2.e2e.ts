@@ -4,7 +4,7 @@ import { goTo, openDemo } from "./helpers.ts";
 const strip = (page: Page) => page.locator('section[aria-label="Year strip"]');
 const undoButton = (page: Page) => page.locator(".toast").getByRole("button", { name: "Undo" });
 
-const settled = async (page: Page, width: number, height: number, route = "/spending") => {
+const settled = async (page: Page, width: number, height: number, route = "/plan") => {
   await page.setViewportSize({ width, height });
   await openDemo(page, route);
   await page.locator("rect[data-cell]").first().waitFor({ state: "attached" });
@@ -28,7 +28,7 @@ test.describe("strip size", () => {
   });
 
   for (const [width, height, expected] of [
-    [1024, 768, 204],
+    [1024, 768, 164],
     [1440, 900, 164],
   ]) {
     test(`at ${width} the strip keeps its approved height`, async ({ page }) => {

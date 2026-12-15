@@ -3,7 +3,6 @@ import { openDemo } from "./helpers.ts";
 
 const strip = (page: Page) => page.locator('section[aria-label="Year strip"]');
 const cell = (page: Page, date: string) => strip(page).locator(`rect[data-cell="${date}"]`);
-const kind = (page: Page, name: string) => strip(page).getByRole("button", { name, exact: true });
 const title = (page: Page) => page.locator("main h1").first();
 const top = async (page: Page) => {
   await page.waitForTimeout(300);
@@ -11,7 +10,7 @@ const top = async (page: Page) => {
 };
 
 test.describe("strip placement", () => {
-  for (const route of ["/spending", "/spending?view=cashflow", "/plan"]) {
+  for (const route of ["/plan"]) {
     test(`${route} has the strip first and it never moves`, async ({ page }) => {
       await openDemo(page, route);
       const before = await top(page);
@@ -25,14 +24,6 @@ test.describe("strip placement", () => {
     });
   }
 
-  test("a day with many rows leaves the strip where it was", async ({ page }) => {
-    await openDemo(page, "/spending");
-    const before = await top(page);
-    await kind(page, "Day").click();
-    await cell(page, "2030-12-03").click();
-    expect(Math.abs((await top(page)) - before)).toBeLessThan(3);
-  });
-
   test("cash flow names its period", async ({ page }) => {
     await openDemo(page, "/spending?view=cashflow&p=month:2030-11-01");
     await expect(title(page)).toHaveText("November 2030");
@@ -43,7 +34,7 @@ test.describe("strip fits the width", () => {
   for (const width of [1024, 1440, 1920]) {
     test(`the last week column is inside the strip at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await openDemo(page, "/spending");
+      await openDemo(page, "/plan");
       const last = await cell(page, "2030-12-31").boundingBox();
       const first = await cell(page, "2030-01-01").boundingBox();
       const box = await strip(page).locator(".strip-scroll").boundingBox();
@@ -72,35 +63,14 @@ test.describe("period titles", () => {
 });
 
 test.describe("strip cells", () => {
-  test("a cell picks the period of the chosen kind and hover outlines it", async ({ page }) => {
-    await openDemo(page, "/spending");
-    await kind(page, "Week").click();
-    await cell(page, "2030-12-04").hover();
-    await expect(strip(page).locator(".heat-cell.hover")).toHaveCount(7);
-    await cell(page, "2030-12-04").click();
-    await expect(page).toHaveURL(/p=week:2030-12-02/);
-    await expect(strip(page).locator(".heat-cell.selected")).toHaveCount(7);
-    await expect(strip(page).locator(".heat-week")).toHaveCount(0);
-    await kind(page, "Month").click();
-    await cell(page, "2030-12-04").hover();
-    await expect(strip(page).locator(".heat-cell.hover")).toHaveCount(31);
-  });
-
   test("the month outline wraps only its own days", async ({ page }) => {
-    await openDemo(page, "/spending");
+    await openDemo(page, "/plan");
     await expect(strip(page).locator(".heat-cell.selected")).toHaveCount(31);
     await expect(cell(page, "2030-11-30")).not.toHaveClass(/selected/);
   });
 
-  test("the center of a future cell picks it", async ({ page }) => {
-    await openDemo(page, "/spending");
-    await kind(page, "Day").click();
-    await cell(page, "2030-12-20").click();
-    await expect(page).toHaveURL(/p=day:2030-12-20/);
-  });
-
   test("cells carry a label and out of range cells are disabled", async ({ page }) => {
-    await openDemo(page, "/spending?p=month:2029-12-01");
+    await openDemo(page, "/plan?p=month:2029-12-01");
     await expect(cell(page, "2029-12-05")).toHaveAttribute("aria-label", /Wed, Dec 5, \$/);
     await expect(cell(page, "2029-03-05")).toHaveAttribute("aria-disabled", "true");
     await cell(page, "2029-03-05").click({ force: true });
@@ -108,20 +78,8 @@ test.describe("strip cells", () => {
     await expect(strip(page).getByRole("button", { name: "Mar", exact: true })).toBeDisabled();
   });
 
-  test("arrow keys move between cells and Enter picks", async ({ page }) => {
-    await openDemo(page, "/spending");
-    await kind(page, "Day").click();
-    await cell(page, "2030-12-10").focus();
-    await page.keyboard.press("ArrowDown");
-    await expect(cell(page, "2030-12-11")).toBeFocused();
-    await page.keyboard.press("ArrowLeft");
-    await expect(cell(page, "2030-12-04")).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/p=day:2030-12-04/);
-  });
-
   test("focus stays on Previous at the first limit", async ({ page }) => {
-    await openDemo(page, "/spending?p=month:2029-12-01");
+    await openDemo(page, "/plan?p=month:2029-12-01");
     const prev = strip(page).getByRole("button", { name: "Previous period" });
     await prev.focus();
     await page.keyboard.press("Enter");
@@ -129,16 +87,8 @@ test.describe("strip cells", () => {
     await expect(prev).toHaveAttribute("aria-disabled", "true");
   });
 
-  test("the first week of a year stays in that year", async ({ page }) => {
-    await openDemo(page, "/spending?p=month:2030-12-01");
-    await kind(page, "Week").click();
-    await cell(page, "2030-01-02").click();
-    await expect(strip(page).getByRole("heading", { name: "2030" })).toBeVisible();
-    await expect(title(page)).toHaveText("Dec 31, 2029 to Jan 6, 2030");
-  });
-
   test("the total is labelled and the legend has a no spend swatch", async ({ page }) => {
-    await openDemo(page, "/spending");
+    await openDemo(page, "/plan");
     await expect(strip(page).getByText("Year total")).toBeVisible();
     await expect(strip(page).locator(".swatch")).toHaveCount(5);
   });

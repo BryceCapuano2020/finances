@@ -143,8 +143,8 @@ export const Hero = () => {
           </>
         ) : null}
       </div>
-      <Breakdown slices={periodBreakdown(snapshot, period.start, period.end)} />
       <CalendarSection />
+      <Breakdown slices={periodBreakdown(snapshot, period.start, period.end)} />
     </section>
   );
 };
