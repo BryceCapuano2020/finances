@@ -1,6 +1,6 @@
-import type { ActionPoint } from "@finances/core";
+import type { ClientErrorCode, ClientErrorPoint, ClientErrorSurface } from "@finances/core";
 import { buildActionPoint } from "./actionPoint.ts";
-import { beaconSink } from "./beacon.ts";
+import { beaconSink, type ClientPoint } from "./beacon.ts";
 import {
   BATCH_CAP,
   INPUT_MEMORY,
@@ -10,22 +10,63 @@ import {
   RING_SIZE,
   SETTLE_MS,
 } from "./constants.ts";
+import { errorClassOf } from "./errors.ts";
 import { createInputLog, watchInputs } from "./inputs.ts";
 import type { Interaction } from "./interactions.ts";
 import { observeInteractions } from "./observe.ts";
 import { createBatchQueue } from "./queue.ts";
 import { createRequestLog } from "./requests.ts";
 import { createRingBuffer } from "./ringBuffer.ts";
-import { watchRoutes } from "./route.ts";
+import { currentPath, watchRoutes } from "./route.ts";
 import { silently } from "./safe.ts";
+import { sessionId } from "./session.ts";
+import { createTraceLog } from "./trace.ts";
 
 declare global {
   interface Window {
-    __ingotMetrics?: ActionPoint[];
+    __ingotMetrics?: ClientPoint[];
   }
 }
 
 const requestLog = createRequestLog(REQUEST_RETENTION_MS);
+const trace = createTraceLog();
+const MAX_ERRORS_PER_SESSION = 50;
+
+export const requestHeaders = (): Record<string, string> => {
+  try {
+    return { "x-ingot-session": sessionId(), "x-ingot-trace": trace.forRequest() };
+  } catch {
+    return {};
+  }
+};
+
+interface ErrorDetail {
+  surface: ClientErrorSurface;
+  status?: number;
+  errorClass?: string;
+}
+
+let emitError: (point: ClientErrorPoint) => void = () => undefined;
+let reported = 0;
+
+export const reportError = (code: ClientErrorCode, detail: ErrorDetail): void => {
+  try {
+    if (reported >= MAX_ERRORS_PER_SESSION) return;
+    reported += 1;
+    const current = trace.current();
+    emitError({
+      kind: "client-error",
+      code,
+      route: currentPath(),
+      sessionId: sessionId(),
+      action: current?.action ?? "none",
+      ...(current && { traceId: current.traceId }),
+      ...detail,
+    });
+  } catch {
+    return;
+  }
+};
 
 export const trackRequest = (): ((response?: Response) => void) => {
   try {
@@ -42,29 +83,51 @@ const isDemo = (): boolean => new URLSearchParams(window.location.search).has("d
 
 export const initTelemetry = silently(() => {
   const demo = isDemo();
-  const ring = demo || import.meta.env.DEV ? createRingBuffer<ActionPoint>(RING_SIZE) : null;
+  const ring = demo || import.meta.env.DEV ? createRingBuffer<ClientPoint>(RING_SIZE) : null;
   if (ring) window.__ingotMetrics = ring.items;
-  const queue = createBatchQueue<ActionPoint>(BATCH_CAP, beaconSink(METRICS_URL));
-  const emit = (point: ActionPoint): void => {
+  const queue = createBatchQueue<ClientPoint>(BATCH_CAP, beaconSink(METRICS_URL));
+  const emit = (point: ClientPoint): void => {
     ring?.push(point);
     if (!demo) queue.add(point);
   };
+  emitError = emit;
+  const id = sessionId();
   const settle = (found: Interaction[]): void => {
     if (found.length === 0) return;
     setTimeout(
       silently(() => {
         for (const i of found)
-          requestLog
-            .settled(i.startTime, i.endTime + SETTLE_MS, MAX_REQUEST_WAIT_MS)
-            .then(silently((cost) => emit(buildActionPoint(i, cost))));
+          requestLog.settled(i.startTime, i.endTime + SETTLE_MS, MAX_REQUEST_WAIT_MS).then(
+            silently((cost) => {
+              const traceId = trace.traceOf(i.action, i.startTime);
+              emit({
+                ...buildActionPoint(i, cost),
+                sessionId: id,
+                ...(traceId && { traceId }),
+              });
+            }),
+          );
       }),
       SETTLE_MS,
     );
   };
   const inputs = createInputLog(INPUT_MEMORY);
-  watchInputs(window, inputs);
+  watchInputs(
+    window,
+    inputs,
+    silently((action, time) => trace.begin(action, time)),
+  );
   observeInteractions(settle, inputs);
-  watchRoutes((route) => settle([route]));
+  watchRoutes(
+    (route) => settle([route]),
+    silently((startTime) => trace.begin("nav.route", startTime)),
+  );
+  window.addEventListener("error", (e) =>
+    reportError("js_error", { surface: "window", errorClass: errorClassOf(e.error) }),
+  );
+  window.addEventListener("unhandledrejection", (e) =>
+    reportError("unhandled_rejection", { surface: "window", errorClass: errorClassOf(e.reason) }),
+  );
   window.addEventListener("pagehide", queue.flush);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") queue.flush();

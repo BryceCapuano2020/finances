@@ -1,4 +1,5 @@
-import { trackRequest } from "./telemetry/index.ts";
+import { codeFromStatus } from "./telemetry/errors.ts";
+import { reportError, requestHeaders, trackRequest } from "./telemetry/index.ts";
 
 export class ApiError extends Error {
   constructor(
@@ -19,7 +20,7 @@ const send = async (method: string, path: string, body?: unknown) => {
   try {
     const res = await fetch(path, {
       method,
-      headers: body ? { "content-type": "application/json" } : {},
+      headers: { ...(body ? { "content-type": "application/json" } : {}), ...requestHeaders() },
       body: body ? JSON.stringify(body) : null,
       signal: controller.signal,
     });
@@ -27,7 +28,11 @@ const send = async (method: string, path: string, body?: unknown) => {
     finishRequest(res);
     return { res, text };
   } catch (e) {
-    if (controller.signal.aborted) throw new ApiError(408, "The request timed out");
+    if (controller.signal.aborted) {
+      reportError("timeout", { surface: "fetch", status: 408 });
+      throw new ApiError(408, "The request timed out");
+    }
+    reportError("network", { surface: "fetch" });
     throw e;
   } finally {
     finishRequest();
@@ -40,9 +45,11 @@ const expired = () => new ApiError(401, "Access expired");
 const request = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
   const { res, text } = await send(method, path, body);
   if (res.status === 403 || res.headers.get("content-type")?.includes("text/html")) {
+    reportError("access_expired", { surface: "fetch", status: res.status });
     throw expired();
   }
   if (!res.ok) {
+    reportError(codeFromStatus(res.status), { surface: "fetch", status: res.status });
     const body = (() => {
       try {
         return JSON.parse(text) as { error?: string; message?: string };
