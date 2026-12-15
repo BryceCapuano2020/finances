@@ -339,3 +339,25 @@ test.describe("phone", () => {
     await page.screenshot({ path: shot("goal-375"), animations: "disabled" });
   });
 });
+
+test("the whole goal card opens the goal and the tab title names it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openDemo(page, "/plan/goals");
+  const value = await page
+    .locator(".goal-card", { hasText: "Emergency fund" })
+    .locator(".value")
+    .boundingBox();
+  await page.mouse.click((value?.x ?? 0) + 4, (value?.y ?? 0) + 4);
+  await expect(goalPanel(page, "Emergency fund")).toBeVisible();
+  await goalPanel(page, "Emergency fund").getByRole("link", { name: "Open as page" }).click();
+  await expect(page).toHaveTitle("Emergency fund | Plan | Ingot");
+});
+
+test("a merchant page titles the tab with the merchant and its history has no bank feed rows", async ({
+  page,
+}) => {
+  await openDemo(page, "/spending/merchant/Corner%20Market");
+  await expect(page).toHaveTitle("Corner Market | Spending | Ingot");
+  await expect(page.getByText("Bank feed")).toHaveCount(0);
+  await expect(page.getByText(/\b0 updated/)).toHaveCount(0);
+});

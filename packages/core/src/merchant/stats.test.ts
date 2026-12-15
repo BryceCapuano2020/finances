@@ -5,6 +5,7 @@ import type { Transaction } from "../domain.ts";
 import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
 import {
+  merchantAverageCents,
   merchantMonthly,
   merchantSpentCents,
   merchantTopCategoryId,
@@ -96,5 +97,49 @@ describe("merchantVersusUsual", () => {
     const late = merchantVersusUsual(snapshot, name, "2030-12-31").usualToDateCents;
     expect(early).toBeLessThan(late);
     expect(merchantVersusUsual(snapshot, name, mid).usualMonthCents).toBe(late);
+  });
+});
+
+describe("merchantVersusUsual for a once a month bill", () => {
+  const billDays = ["2030-06", "2030-07", "2030-08", "2030-09", "2030-10", "2030-11"].map((m, i) =>
+    tx(`p${i}`, `${m}-15`, -8_000, { merchant: "Power Co" }),
+  );
+  const run = (today: string, extra: Transaction[] = []) =>
+    merchantVersusUsual(
+      { ...demoSnapshot(), transactions: [...billDays, ...extra] },
+      "Power Co",
+      today,
+    );
+
+  it("shows no chip before the usual charge day", () => {
+    expect(run("2030-12-10").complete).toBe(false);
+  });
+
+  it("shows no chip when the bill came early and the usual day has not passed", () => {
+    expect(
+      run("2030-12-10", [tx("e", "2030-12-05", -8_000, { merchant: "Power Co" })]).complete,
+    ).toBe(false);
+  });
+
+  it("compares against the usual month once the usual day has passed", () => {
+    const paid = run("2030-12-20", [tx("n", "2030-12-15", -9_000, { merchant: "Power Co" })]);
+    expect(paid).toMatchObject({ complete: true, usualToDateCents: 8_000, gapCents: 1_000 });
+    expect(run("2030-12-20")).toMatchObject({ complete: true, gapCents: -8_000 });
+  });
+});
+
+describe("merchantAverageCents", () => {
+  it("averages complete months from the first charge", () => {
+    const gym = [
+      tx("g1", "2030-07-02", -3_000, { merchant: "Gym" }),
+      tx("g2", "2030-08-02", -3_000, { merchant: "Gym" }),
+      tx("g3", "2030-09-02", -3_000, { merchant: "Gym" }),
+      tx("g4", "2030-12-02", -9_000, { merchant: "Gym" }),
+    ];
+    expect(merchantAverageCents(gym, "Gym", "2030-12-14")).toBe(Math.round(9_000 / 5));
+  });
+
+  it("is zero without charges", () => {
+    expect(merchantAverageCents([], "Gym", "2030-12-14")).toBe(0);
   });
 });

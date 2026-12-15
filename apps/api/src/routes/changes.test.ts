@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { changeFixture } from "../../test/changes/fixture.ts";
+import { fakeApply, SYNC_ACTOR } from "../../test/sync/sync-command.ts";
 import { d1Ledger } from "../db/ledger.ts";
 import { ledgerRoutes } from "./ledger.ts";
 
@@ -61,6 +62,21 @@ describe("change routes", () => {
     });
     const none = await send("GET", "/changes?object=merchant&id=Nobody");
     expect(none.body.batches).toEqual([]);
+  });
+
+  it("leaves sync batches out of an object history", async () => {
+    const { send, ledger } = await setup();
+    await ledger.run(
+      fakeApply,
+      { rows: [{ id: "t1", amount: -1_111, merchant: "Corner Market" }] },
+      { actor: SYNC_ACTOR },
+    );
+    await send("PATCH", "/transactions/t1", { categoryId: "c2" });
+    const all = await send("GET", "/changes");
+    expect(all.body.batches.map((b: any) => b.actor.kind)).toContain("sync");
+    const market = await send("GET", "/changes?object=merchant&id=Corner%20Market");
+    expect(market.body.batches).toHaveLength(1);
+    expect(market.body.batches[0].actor.kind).not.toBe("sync");
   });
 
   it("rejects an object filter without a known kind and an id", async () => {

@@ -39,6 +39,18 @@ export const merchantMonthly = (
   });
 };
 
+export const merchantAverageCents = (
+  transactions: Transaction[],
+  name: string,
+  asOf: IsoDate,
+): Cents => {
+  const prior = merchantMonthly(transactions, name, asOf).slice(0, -1);
+  const first = prior.findIndex((m) => m.cents > 0);
+  if (first < 0) return 0;
+  const counted = prior.slice(first);
+  return Math.round(counted.reduce((sum, m) => sum + m.cents, 0) / counted.length);
+};
+
 export const merchantSpentCents = (
   transactions: Transaction[],
   name: string,
@@ -76,20 +88,50 @@ export interface VersusUsual {
   complete: boolean;
 }
 
+const median = (values: number[]): number => {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)] ?? 0;
+};
+
+const usualChargeDay = (mine: Transaction[], today: IsoDate): number | null => {
+  const thisMonth = monthOf(today);
+  const byMonth = new Map<IsoMonth, number[]>();
+  for (const t of mine) {
+    const month = monthOf(t.date);
+    if (t.amountCents >= 0 || month >= thisMonth || month < windowStart(today)) continue;
+    byMonth.set(month, [...(byMonth.get(month) ?? []), Number(t.date.slice(8, 10))]);
+  }
+  const months = [...byMonth.values()];
+  const single = months.filter((days) => days.length === 1);
+  if (months.length < 2 || single.length * 2 <= months.length) return null;
+  return median(single.flat());
+};
+
 export const merchantVersusUsual = (
   snapshot: Snapshot,
   name: string,
   today: IsoDate,
 ): VersusUsual => {
-  const own = {
-    ...snapshot,
-    transactions: snapshot.transactions.filter((t) => t.merchant === name),
-  };
-  const cmp = comparePeriod(own, periodOf("month", `${monthOf(today)}-01`), today, "usual");
+  const mine = snapshot.transactions.filter((t) => t.merchant === name);
+  const cmp = comparePeriod(
+    { ...snapshot, transactions: mine },
+    periodOf("month", `${monthOf(today)}-01`),
+    today,
+    "usual",
+  );
+  const day = usualChargeDay(mine, today);
+  const usualMonthCents = cmp.referenceTotalCents;
+  if (day !== null)
+    return {
+      gapCents: vsAverageCents(cmp.spentCents, usualMonthCents),
+      usualToDateCents: usualMonthCents,
+      usualMonthCents,
+      complete: cmp.referenceComplete && Number(today.slice(8, 10)) >= day,
+    };
   return {
     gapCents: vsAverageCents(cmp.spentCents, cmp.referenceToDateCents),
     usualToDateCents: cmp.referenceToDateCents,
-    usualMonthCents: cmp.referenceTotalCents,
+    usualMonthCents,
     complete: cmp.referenceComplete,
   };
 };

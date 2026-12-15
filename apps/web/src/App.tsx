@@ -87,9 +87,13 @@ const Shell = () => {
   const location = useLocation();
   const route = location.path;
   const { snapshot, demo, refreshing } = useData();
-  useRouteEffects(pageTitle(route));
+  const object = objectOfPath(route);
+  const objectName =
+    object?.kind === "goal" ? snapshot.goals.find((g) => g.id === object.id)?.name : object?.id;
+  const title = pageTitle(route, objectName);
+  useRouteEffects(title);
   useFocusParam();
-  const Screen = objectOfPath(route) ? ObjectPage : (SCREENS[route] ?? Dashboard);
+  const Screen = object ? ObjectPage : (SCREENS[route] ?? Dashboard);
   const reviewWaiting = needsReviewCount(snapshot) > 0;
   return (
     <Frame
@@ -104,7 +108,7 @@ const Shell = () => {
       top={<RoomHeader route={route} />}
     >
       <RouteStage routeKey={route}>
-        <ErrorBoundary resetKey={`${location.path}?${location.params}`} title={pageTitle(route)}>
+        <ErrorBoundary resetKey={`${location.path}?${location.params}`} title={title}>
           <Screen />
           <ObjectPanel />
         </ErrorBoundary>

@@ -97,11 +97,11 @@ const FILTERED = `SELECT * FROM change_batches WHERE seq < ?1
   AND (?4 IS NULL OR session_id = ?4)
   AND (?5 IS NULL OR at >= ?5)
   AND (?6 IS NULL OR substr(at, 1, length(?6)) <= ?6)
-  AND (?8 IS NULL OR id IN (
+  AND (?8 IS NULL OR (json_extract(actor_json, '$.kind') != 'sync' AND id IN (
     SELECT batch_id FROM change_rows
     WHERE tbl IN (SELECT value FROM json_each(?8))
       AND (?9 IS NULL OR key_json = ?9)
-      AND (?10 IS NULL OR label = ?10)))
+      AND (?10 IS NULL OR label = ?10))))
   ORDER BY seq DESC LIMIT ?7`;
 
 export const changePage = async (

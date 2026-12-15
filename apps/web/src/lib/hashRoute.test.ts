@@ -129,6 +129,10 @@ describe("object routes", () => {
     expect(parentPage("/plan/goals/g1")).toBe("/plan/goals");
     expect(parentPage("/spending/merchant/Corner%20Market")).toBe("/spending/transactions");
     expect(pageTitle("/plan/goals/g1")).toBe("Goals | Plan | Ingot");
+    expect(pageTitle("/plan/goals/g1", "Trip fund")).toBe("Trip fund | Plan | Ingot");
+    expect(pageTitle("/spending/merchant/Power%20Co", "Power Co")).toBe(
+      "Power Co | Spending | Ingot",
+    );
   });
 
   it("reads and writes the panel param, replacing the transaction panel", () => {
