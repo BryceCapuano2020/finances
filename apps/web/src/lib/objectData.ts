@@ -1,13 +1,13 @@
 import type { ObjectTarget } from "./hashRoute.ts";
-import { merchantKey, type Transaction } from "./merchant.ts";
+import { merchantKey, sourceKey, type Transaction } from "./merchant.ts";
 
 export const merchantTarget = (tx: Transaction): ObjectTarget => ({
   kind: "merchant",
-  id: merchantKey(tx.merchant),
+  id: sourceKey(tx),
 });
 
 export const merchantTransactions = (transactions: Transaction[], name: string): Transaction[] =>
-  transactions.filter((t) => merchantKey(t.merchant) === name);
+  transactions.filter((t) => sourceKey(t) === name);
 
 export const merchantLogos = (
   transactions: Transaction[],

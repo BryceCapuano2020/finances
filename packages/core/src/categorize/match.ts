@@ -1,4 +1,5 @@
 import type { Rule, Transaction } from "../domain.ts";
+import { sourceMerchantOf } from "../merchant/source.ts";
 
 const lower = (text: string): string => text.toLowerCase();
 
@@ -6,7 +7,8 @@ const matchesMerchant = (criteria: Rule["criteria"], t: Transaction): boolean =>
   const merchant = criteria.merchant;
   if (!merchant) return true;
   const value = lower(merchant.value);
-  return merchant.op === "eq" ? lower(t.merchant) === value : lower(t.merchant).includes(value);
+  const name = lower(sourceMerchantOf(t));
+  return merchant.op === "eq" ? name === value : name.includes(value);
 };
 
 const matchesAmount = (criteria: Rule["criteria"], t: Transaction): boolean => {

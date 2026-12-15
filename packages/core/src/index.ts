@@ -16,6 +16,7 @@ export * from "./goals/progress.ts";
 export * from "./insights/index.ts";
 export * from "./investments/index.ts";
 export * from "./merchant/index.ts";
+export * from "./merchant/source.ts";
 export * from "./money.ts";
 export * from "./networth/index.ts";
 export * from "./objects/index.ts";

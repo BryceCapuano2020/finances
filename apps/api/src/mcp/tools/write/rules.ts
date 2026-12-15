@@ -7,6 +7,7 @@ import {
   saveRule,
   saveRuleArgs,
   snakeKeys,
+  sourceMerchantOf,
   type TransactionState,
 } from "@finances/core";
 import { ok } from "../../contract.ts";
@@ -51,7 +52,7 @@ const resolveActions = (snapshot: Snapshot, actions: Rule["actions"]) => {
 const stateOf = (t: Snapshot["transactions"][number]): TransactionState => ({
   id: t.id,
   categoryId: t.categoryId,
-  merchant: t.merchant,
+  merchant: sourceMerchantOf(t),
   ...(t.tagIds ? { tagIds: t.tagIds } : {}),
   ...(t.countAsSpending === undefined ? {} : { countAsSpending: t.countAsSpending }),
 });

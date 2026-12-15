@@ -3,6 +3,7 @@ import { addMonths, monthOf } from "../dates.ts";
 import type { Cents, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
+import { sourceMerchantOf } from "./source.ts";
 
 export const MERCHANT_MONTHS = 12;
 
@@ -19,7 +20,7 @@ export interface WeekdaySpend {
 const spend = (t: Transaction): Cents => (t.amountCents < 0 ? -t.amountCents : 0);
 
 const ofMerchant = (transactions: Transaction[], name: string): Transaction[] =>
-  transactions.filter((t) => t.merchant === name);
+  transactions.filter((t) => sourceMerchantOf(t) === name);
 
 const windowStart = (asOf: IsoDate): IsoMonth => addMonths(monthOf(asOf), 1 - MERCHANT_MONTHS);
 

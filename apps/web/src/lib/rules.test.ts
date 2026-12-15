@@ -17,6 +17,16 @@ describe("ruleFromTransaction", () => {
     });
   });
 
+  it("keys a renamed row on its source merchant", () => {
+    const renamed = {
+      merchant: asMerchant("Corner"),
+      sourceMerchant: "Corner Market",
+    } as Transaction;
+    expect(ruleFromTransaction(renamed, "groceries").criteria).toEqual({
+      merchant: { op: "eq", value: "Corner Market" },
+    });
+  });
+
   it("keys a Venmo payment on the person, not on Venmo", () => {
     expect(ruleFromTransaction(venmo, "dining")).toEqual({
       criteria: { statementContains: "Riley Chen" },

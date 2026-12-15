@@ -71,6 +71,7 @@ export interface TransactionRow {
   tag_ids_json: string;
   count_as_spending: number | null;
   goal_id: string | null;
+  source_merchant: string | null;
   category_from_user: number;
   notes: string;
   pending: number;
@@ -185,6 +186,7 @@ export const toTransaction = (r: TransactionRow): Transaction => {
     ...(tagIds.length ? { tagIds } : {}),
     ...(r.count_as_spending === null ? {} : { countAsSpending: r.count_as_spending === 1 }),
     ...(r.goal_id ? { goalId: r.goal_id } : {}),
+    ...(r.source_merchant === null ? {} : { sourceMerchant: r.source_merchant }),
     notes: r.notes,
     pending: r.pending === 1,
     reviewed: r.reviewed === 1,

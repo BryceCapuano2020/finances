@@ -1,5 +1,5 @@
 import { type IsoDate, type RecurringStream, streamFor } from "@finances/core";
-import { asMerchant, coreTransaction, type Snapshot, type Transaction } from "./merchant.ts";
+import { coreTransaction, renamedTo, type Snapshot, type Transaction } from "./merchant.ts";
 
 export const editableMerchant = (tx: Transaction): string => coreTransaction(tx).merchant;
 
@@ -19,10 +19,10 @@ export interface TxPatch {
 export const patchRow = (t: Transaction, patch: TxPatch): Transaction => {
   const { merchant, goalId, ...rest } = patch;
   const { goalId: _, ...kept } = t;
+  const base = goalId === null ? kept : t;
   return {
-    ...(goalId === null ? kept : t),
+    ...(merchant === undefined ? base : renamedTo(base, merchant)),
     ...rest,
-    ...(merchant === undefined ? {} : { merchant: asMerchant(merchant) }),
     ...(typeof goalId === "string" ? { goalId } : {}),
     ...(patch.categoryId === undefined ? {} : { categoryFromUser: true }),
   };
@@ -38,7 +38,7 @@ export const sameMerchantIds = (rows: Transaction[], merchant: string, exceptId:
 
 export const renameIn = (rows: Transaction[], ids: string[], merchant: string): Transaction[] => {
   const picked = new Set(ids);
-  return rows.map((t) => (picked.has(t.id) ? { ...t, merchant: asMerchant(merchant) } : t));
+  return rows.map((t) => (picked.has(t.id) ? renamedTo(t, merchant) : t));
 };
 
 export const renameRows = (snapshot: Snapshot, ids: string[], merchant: string): Snapshot => ({

@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { countedIn } from "../budget/spend.ts";
+import { categorize, matchesRule } from "../categorize/index.ts";
 import type { Goal, RecurringStream, Transaction } from "../domain.ts";
 import { goalContributions, goalProgress } from "../goals/progress.ts";
+import * as kit from "../insights/testkit.ts";
+import { sourceMerchantOf } from "../merchant/source.ts";
+import { merchantMonthly } from "../merchant/stats.ts";
 import { streamKey } from "../recurring/index.ts";
 import { liveStreams, streamFor } from "../recurring/live.ts";
 import { bankRow, ledgerRow, memoryStore } from "../sync/testkit.ts";
 import { applyBankChanges } from "./apply-bank-changes.ts";
-import { redateBankRows } from "./redate-bank-rows.ts";
+import { backfillBankRows } from "./backfill-bank-rows.ts";
+import { recategorizeTransactions } from "./recategorize-transactions.ts";
 import { decide } from "./settle-items.ts";
 import { updateTransactions } from "./update-transactions.ts";
 
@@ -84,7 +89,7 @@ describe.each(FIELDS)("transaction field $field", ({ set, column, stored }) => {
     const store = seeded();
     store.run(updateTransactions, { ids: [ID], set });
     store.run(applyBankChanges, bankChanges({}));
-    store.run(redateBankRows, { item_id: "item1", rows: [{ id: ID, date: "2030-03-09" }] });
+    store.run(backfillBankRows, { item_id: "item1", rows: [{ id: ID, date: "2030-03-09" }] });
     expect(store.get("transaction_overrides", { transaction_id: ID })?.[column]).toBe(stored);
   });
 });
@@ -173,5 +178,68 @@ describe("transaction field recurring totals", () => {
   it("turning recurring off drops the stream from forecasts", () => {
     expect(liveStreams([stream], "2030-03-15")).toEqual([stream]);
     expect(liveStreams([{ ...stream, rejected: true }], "2030-03-15")).toEqual([]);
+  });
+});
+
+describe("a merchant rename changes only what is shown", () => {
+  const renamed = kit.tx({
+    id: "r1",
+    merchant: "Corner Cafe",
+    sourceMerchant: "SQ CORNER CAFE",
+    categoryId: null,
+  });
+  const cafeRule = kit.rule({
+    id: "u1",
+    criteria: { merchant: { op: "eq", value: "SQ CORNER CAFE" } },
+    actions: { setCategoryId: "dining" },
+  });
+  const snapshot = kit.withSnapshot({
+    categories: [kit.category({ id: "dining" })],
+    rules: [cafeRule],
+    transactions: [renamed],
+  });
+
+  it("keeps the rule matching, so the next sync still applies it", () => {
+    expect(matchesRule(cafeRule, renamed)).toBe(true);
+    expect(categorize(snapshot)).toEqual([
+      { ...kit.tx({ id: "r1", merchant: "SQ CORNER CAFE" }), categoryId: "dining" },
+    ]);
+    const store = memoryStore({
+      transactions: [ledgerRow({ id: "r1", merchant: "SQ CORNER CAFE" })],
+      transaction_overrides: [{ transaction_id: "r1", merchant: "Corner Cafe" }],
+    });
+    store.run(recategorizeTransactions, [
+      { id: "r1", categoryId: "dining", merchant: "SQ CORNER CAFE" },
+    ]);
+    expect(store.get("transactions", { id: "r1" })).toMatchObject({
+      merchant: "SQ CORNER CAFE",
+      category_id: "dining",
+    });
+    expect(store.get("transaction_overrides", { transaction_id: "r1" })?.merchant).toBe(
+      "Corner Cafe",
+    );
+  });
+
+  it("does not count a rename as a rule change on every sync", () => {
+    const tagged = { ...renamed, categoryId: "dining" };
+    expect(categorize({ ...snapshot, transactions: [tagged] })).toEqual([]);
+  });
+
+  it("keeps the row in its stream and its merchant history", () => {
+    const stream = {
+      id: "s1",
+      merchant: "SQ CORNER CAFE",
+      cadence: "monthly" as const,
+      amountCents: -1_000,
+      accountId: null,
+      categoryId: null,
+      lastDate: null,
+      nextDate: null,
+    };
+    expect(streamFor([stream], renamed)).toBe(stream);
+    expect(sourceMerchantOf(renamed)).toBe("SQ CORNER CAFE");
+    const plain = kit.tx({ id: "p1", merchant: "SQ CORNER CAFE" });
+    const months = merchantMonthly([renamed, plain], "SQ CORNER CAFE", "2026-12-31");
+    expect(months.at(-1)?.cents).toBe(2_000);
   });
 });

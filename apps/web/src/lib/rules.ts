@@ -3,20 +3,20 @@ import {
   asMerchant,
   coreSnapshot,
   coreTransaction,
-  merchantKey,
   type Snapshot,
+  sourceKey,
   type Transaction,
 } from "./merchant.ts";
 
 const venmoPersonFor = (tx: Transaction): string | null =>
-  /^venmo$/i.test(merchantKey(tx.merchant)) ? venmoPerson(tx.rawDescription ?? "") : null;
+  /^venmo$/i.test(sourceKey(tx)) ? venmoPerson(tx.rawDescription ?? "") : null;
 
 export const ruleFromTransaction = (tx: Transaction, categoryId: string): Omit<Rule, "id"> => {
   const person = venmoPersonFor(tx);
   return {
     criteria: person
       ? { statementContains: person }
-      : { merchant: { op: "eq", value: merchantKey(tx.merchant) } },
+      : { merchant: { op: "eq", value: sourceKey(tx) } },
     actions: { setCategoryId: categoryId },
   };
 };
@@ -45,7 +45,7 @@ export interface TxState {
 const stateOf = (t: Transaction): TxState => ({
   id: t.id,
   categoryId: t.categoryId,
-  merchant: merchantKey(t.merchant),
+  merchant: sourceKey(t),
   ...(t.tagIds ? { tagIds: t.tagIds } : {}),
   ...(t.countAsSpending === undefined ? {} : { countAsSpending: t.countAsSpending }),
 });
@@ -74,7 +74,9 @@ export const applyStates = (snapshot: Snapshot, states: TxState[]): Snapshot => 
       return {
         ...rest,
         categoryId: s.categoryId,
-        merchant: asMerchant(s.merchant),
+        ...(t.sourceMerchant === undefined
+          ? { merchant: asMerchant(s.merchant) }
+          : { sourceMerchant: s.merchant }),
         ...(s.tagIds ? { tagIds: s.tagIds } : {}),
         ...(s.countAsSpending === undefined ? {} : { countAsSpending: s.countAsSpending }),
       };

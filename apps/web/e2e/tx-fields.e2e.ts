@@ -1,4 +1,5 @@
-import { expect, type Page, type Request, test } from "@playwright/test";
+import { expect, type Page, type Request, type Route, test } from "@playwright/test";
+import { demoSnapshot } from "../src/fixtures.ts";
 import { openLive } from "./liveApi.ts";
 
 test.use({ timezoneId: "UTC" });
@@ -34,6 +35,47 @@ test("renaming a merchant offers every row from it as one change", async ({ page
     .poll(() => sent.find((s) => s.method === "PATCH" && s.path === "/api/transactions")?.body)
     .toMatchObject({ set: { merchant: "Ironworks" } });
   await expect(page.locator(".tx-block", { hasText: "Ironworks Gym" })).toHaveCount(0);
+});
+
+test("a renamed row keeps its rule and its recurring stream", async ({ page }) => {
+  const drawer = await openRow(page, "Ironworks Gym");
+  await expect(drawer.locator("[data-rule-source]")).toBeVisible();
+  const merchant = drawer.getByLabel("Merchant");
+  await merchant.fill("Ironworks");
+  await merchant.press("Enter");
+  await expect(drawer.locator("h2")).toContainText("Ironworks");
+  await expect(drawer.getByRole("button", { name: "Recurring" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(drawer.locator("[data-rule-source]")).toBeVisible();
+});
+
+test("a row the server reads as renamed still shows its rule and stream", async ({ page }) => {
+  const renamed = demoSnapshot();
+  renamed.transactions = renamed.transactions.map((t) =>
+    t.merchant === "Ironworks Gym"
+      ? { ...t, merchant: "Ironworks", sourceMerchant: t.merchant }
+      : t,
+  );
+  const body = (r: Route, value: unknown) =>
+    r.fulfill({ contentType: "application/json", body: JSON.stringify(value) });
+  await openLive(page, "/spending/transactions", {
+    "GET /api/snapshot": (r) => body(r, renamed),
+    "GET /api/transactions": (r) => body(r, renamed.transactions),
+  });
+  await expect(page.locator(".tx-block", { hasText: "Ironworks Gym" })).toHaveCount(0);
+  await page
+    .locator(".tx-block", { hasText: "Ironworks" })
+    .first()
+    .locator("[data-tx-open]")
+    .click();
+  const drawer = page.locator(".drawer");
+  await expect(drawer.getByRole("button", { name: "Recurring" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(drawer.locator("[data-rule-source]")).toBeVisible();
 });
 
 test("date, goal and hide from reports save from the panel", async ({ page }) => {

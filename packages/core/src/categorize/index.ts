@@ -1,4 +1,5 @@
 import type { Category, Rule, Snapshot, Transaction } from "../domain.ts";
+import { asSource } from "../merchant/source.ts";
 import { matchesRule } from "./match.ts";
 import { defaultCategoryName } from "./plaid-categories.ts";
 
@@ -61,6 +62,7 @@ const sameTags = (a: Transaction, b: Transaction): boolean =>
 export const categorize = (snapshot: Snapshot): Transaction[] => {
   const rules = usableRules(snapshot);
   return snapshot.transactions
+    .map(asSource)
     .filter((t) => !t.categoryFromUser)
     .map((t) => ({ before: t, after: categorizeOne(snapshot, rules, t) }))
     .filter(

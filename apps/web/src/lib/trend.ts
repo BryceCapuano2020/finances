@@ -7,7 +7,7 @@ import {
   merchantMonthly,
   type Snapshot,
 } from "@finances/core";
-import { coreTransactions, merchantKey, type Transaction } from "./merchant.ts";
+import { coreTransactions, sourceKey, type Transaction } from "./merchant.ts";
 
 const TREND_MONTHS = 12;
 
@@ -25,7 +25,7 @@ export interface MerchantTrend {
   avgMonthCents: Cents;
 }
 
-export const merchantId = (tx: Transaction): string => merchantKey(tx.merchant);
+export const merchantId = (tx: Transaction): string => sourceKey(tx);
 
 export const merchantTrend = (
   transactions: Transaction[],

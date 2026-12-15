@@ -1,4 +1,9 @@
-import { type BudgetLine, type Holding, redateBankRows, updateTransactions } from "@finances/core";
+import {
+  type BudgetLine,
+  backfillBankRows,
+  type Holding,
+  updateTransactions,
+} from "@finances/core";
 import { describe, expect, it } from "vitest";
 import {
   makeAccount as account,
@@ -130,7 +135,7 @@ describe("hand-set transaction fields", () => {
       set: { merchant: "Corner Cafe", date: "2026-02-02", goalId },
     });
     await ledger.upsertTransactions([txn({ merchant: "SQ *CORNER", date: "2026-01-16" })]);
-    await ledger.run(redateBankRows, { item_id: "i1", rows: [{ id: "t1", date: "2026-01-14" }] });
+    await ledger.run(backfillBankRows, { item_id: "i1", rows: [{ id: "t1", date: "2026-01-14" }] });
     const shown = { merchant: "Corner Cafe", date: "2026-02-02", goalId };
     expect((await ledger.transactions(month))[0]).toMatchObject(shown);
     expect(await ledger.transactions({ ...month, to: "2026-01-31" })).toEqual([]);
@@ -138,6 +143,25 @@ describe("hand-set transaction fields", () => {
     expect((await ledger.snapshot("2026-02-01", "2026-02-28")).transactions[0]).toMatchObject(
       shown,
     );
+  });
+
+  it("keep rules on the bank merchant after a rename", async () => {
+    const ledger = await setup();
+    await ledger.upsertTransactions([txn({ merchant: "SQ CORNER CAFE", categoryId: null })]);
+    await ledger.run(updateTransactions, { ids: ["t1"], set: { merchant: "Corner Cafe" } });
+    await ledger.createRule(
+      makeRule({
+        criteria: { merchant: { op: "eq", value: "SQ CORNER CAFE" } },
+        actions: { setCategoryId: "c2" },
+      }),
+    );
+    await ledger.applyRuleToExisting(null, "2026-02-28");
+    expect((await ledger.transactions(month))[0]).toMatchObject({
+      merchant: "Corner Cafe",
+      sourceMerchant: "SQ CORNER CAFE",
+      categoryId: "c2",
+    });
+    expect(await ledger.transactions({ ...month, text: "sq corner" })).toHaveLength(1);
   });
 
   it("undo restores the bank merchant", async () => {

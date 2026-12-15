@@ -1,5 +1,6 @@
 import { daysBetween } from "../dates.ts";
 import type { IsoDate, RecurringStream, Transaction } from "../domain.ts";
+import { sourceMerchantOf } from "../merchant/source.ts";
 import { nextOccurrence } from "./cadence.ts";
 
 const GRACE_DAYS = 3;
@@ -17,10 +18,10 @@ const normalized = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCas
 
 export const streamFor = (
   streams: RecurringStream[],
-  tx: Pick<Transaction, "merchant" | "categoryId">,
+  tx: Pick<Transaction, "merchant" | "sourceMerchant" | "categoryId">,
 ): RecurringStream | undefined =>
   streams.find(
     (s) =>
-      normalized(s.merchant) === normalized(tx.merchant) &&
+      normalized(s.merchant) === normalized(sourceMerchantOf(tx)) &&
       (s.categoryId === null || s.categoryId === tx.categoryId),
   );

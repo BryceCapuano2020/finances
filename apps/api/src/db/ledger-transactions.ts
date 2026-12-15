@@ -23,6 +23,7 @@ export const transactionSelect = `
       (SELECT tag_id FROM transaction_tags WHERE transaction_id = t.id ORDER BY tag_id)) AS tag_ids_json,
     o.count_as_spending AS count_as_spending,
     (SELECT g.id FROM goals g WHERE g.id = o.goal_id) AS goal_id,
+    CASE WHEN o.merchant IS NOT t.merchant THEN t.merchant END AS source_merchant,
     ${notesExpr} AS notes,
     t.pending,
     ${reviewedExpr} AS reviewed
@@ -70,11 +71,12 @@ export const transactionFilter = (q: Partial<ListQuery>) => {
     const amount = searchAmountRange(q.text);
     const clauses = [
       `${merchantExpr} LIKE ? ESCAPE '\\'`,
+      "t.merchant LIKE ? ESCAPE '\\'",
       `${notesExpr} LIKE ? ESCAPE '\\'`,
       "t.counterparty LIKE ? ESCAPE '\\'",
       `EXISTS (SELECT 1 FROM categories c WHERE c.id = ${categoryExpr} AND c.name LIKE ? ESCAPE '\\')`,
     ];
-    const values: unknown[] = [like, like, like, like];
+    const values: unknown[] = [like, like, like, like, like];
     if (amount !== null) {
       clauses.push("ABS(t.amount_cents) BETWEEN ? AND ?");
       values.push(amount.min, amount.max);

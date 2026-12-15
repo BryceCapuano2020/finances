@@ -34,6 +34,18 @@ export const asMerchant = (text: string): Merchant => text as unknown as Merchan
 
 export const merchantKey = (merchant: Merchant): string => merchant as unknown as string;
 
+export const sourceKey = (tx: Transaction): string => tx.sourceMerchant ?? merchantKey(tx.merchant);
+
+export const renamedTo = (tx: Transaction, name: string): Transaction => {
+  const { sourceMerchant: _, ...rest } = tx;
+  const source = sourceKey(tx);
+  return {
+    ...rest,
+    merchant: asMerchant(name),
+    ...(name === source ? {} : { sourceMerchant: source }),
+  };
+};
+
 export const initials = (name: string): string => {
   const letters = name
     .trim()

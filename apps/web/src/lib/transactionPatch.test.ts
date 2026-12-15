@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asMerchant, type Snapshot, type Transaction } from "./merchant.ts";
+import { asMerchant, type Snapshot, sourceKey, type Transaction } from "./merchant.ts";
 import {
   applyTxPatch,
   renameRows,
@@ -52,5 +52,19 @@ describe("transaction patches", () => {
     const off = setStreamRejected(snapshot, "s1", true);
     expect(off.recurring).toEqual([{ id: "s1", rejected: true }, { id: "s2" }]);
     expect(setStreamRejected(off, "s1", false).recurring).toEqual([{ id: "s1" }, { id: "s2" }]);
+  });
+});
+
+describe("renames keep the source merchant", () => {
+  it("remembers the bank name once, and forgets it when renamed back", () => {
+    const once = applyTxPatch(snapshot, "t1", { merchant: "Cafe" });
+    const twice = applyTxPatch(once, "t1", { merchant: "Corner" });
+    expect(twice.transactions[0]).toMatchObject({ merchant: "Corner", sourceMerchant: "SQ CAFE" });
+    expect(sourceKey(twice.transactions[0] as Transaction)).toBe("SQ CAFE");
+    const back = applyTxPatch(twice, "t1", { merchant: "SQ CAFE" });
+    expect(back.transactions[0]).not.toHaveProperty("sourceMerchant");
+    expect(renameRows(snapshot, ["t2"], "Cafe").transactions[1]).toMatchObject({
+      sourceMerchant: "SQ CAFE",
+    });
   });
 });
