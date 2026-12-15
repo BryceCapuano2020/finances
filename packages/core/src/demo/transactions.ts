@@ -42,7 +42,7 @@ export const demoTransactions = (): Transaction[] => {
       add(date, "savings", "Transfer from Checking", "transfer", 100_000);
     }
     if (day === 9) add(date, "checking", "City Power & Gas", "utilities", -rand(7_000, 11_000));
-    if (day === 14) add(date, "checking", "Fastlane Internet", "internet", -5_500);
+    if (day === 8) add(date, "checking", "Fastlane Internet", "internet", -5_500);
     if (day === 3) add(date, "card1", "Ironworks Gym", "gym", -12_995);
     if (day === 22) add(date, "card1", "StreamBox", "streaming", -1_599);
     if (day === 20 && Number(month.slice(5)) % 3 === 0)

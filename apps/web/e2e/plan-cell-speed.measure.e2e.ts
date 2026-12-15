@@ -16,7 +16,7 @@ test("plan cell paints the new value before the write ends", async ({ page }) =>
     return route.fulfill({ contentType: "application/json", body: "{}" });
   });
   await page.locator("main h1").waitFor();
-  const cell = page.getByRole("button", { name: /^(Edit|Set) plan for/ }).first();
+  const cell = page.getByRole("button", { name: "Edit plan for Streaming" });
   const paints: number[] = [];
   for (let round = 0; round < RUNS; round++) {
     await cell.click();
@@ -28,7 +28,7 @@ test("plan cell paints the new value before the write ends", async ({ page }) =>
           const t0 = performance.now();
           const field = document.querySelector<HTMLInputElement>("input.plan-input");
           const watch = () => {
-            const button = document.querySelector("button.plan-value");
+            const button = document.querySelector('button[aria-label="Edit plan for Streaming"]');
             if (button?.textContent?.includes(value)) {
               requestAnimationFrame(() =>
                 requestAnimationFrame(() => resolve(performance.now() - t0)),

@@ -12,7 +12,7 @@ import { withoutPostedPending } from "../flows/pending.ts";
 import { cadenceOf, type DetectedCadence, nextOccurrence } from "../recurring/cadence.ts";
 import { liveStreams } from "../recurring/live.ts";
 import { unplannedFixedIds } from "./fixed-plan.ts";
-import { monthlyBill, monthPaid } from "./monthly-bills.ts";
+import { inDueWindow, monthlyBill, monthPaid, paysAbout } from "./monthly-bills.ts";
 import { countedIn, countedSpending, expenseTransactions, spentCents } from "./spend.ts";
 import { median } from "./stats.ts";
 
@@ -162,17 +162,13 @@ const PER_MONTH = new Set<RecurringStream["cadence"]>(["monthly", "quarterly", "
 
 const paidAlready = (stream: RecurringStream, date: IsoDate, charged: Transaction[]): boolean => {
   if (!PER_MONTH.has(stream.cadence)) return false;
-  if (stream.id.startsWith("inferred-") && stream.cadence === "monthly")
-    return monthPaid(
-      charged.filter(
-        (t) => t.categoryId === stream.categoryId && monthOf(t.date) === monthOf(date),
-      ),
-      -stream.amountCents,
-    );
-  return charged.some(
+  const near = charged.filter((t) => inDueWindow(t, date));
+  const own = near.filter((t) => t.categoryId === stream.categoryId);
+  if (stream.id.startsWith("inferred-")) return monthPaid(own, -stream.amountCents);
+  return near.some(
     (t) =>
-      monthOf(t.date) === monthOf(date) &&
-      t.merchant.toLowerCase() === stream.merchant.toLowerCase(),
+      t.merchant.toLowerCase() === stream.merchant.toLowerCase() ||
+      (t.categoryId === stream.categoryId && paysAbout(t, -stream.amountCents)),
   );
 };
 

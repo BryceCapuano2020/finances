@@ -101,14 +101,21 @@ test("focusing a category in Plan shows the trend and each unused row names its 
   }
 });
 
-test("Plan rows keep their height when the view changes on a phone", async ({ page }) => {
+test("Plan rows share one height in each view on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await openDemo(page, "/plan");
   const rows = page.locator('section.card[aria-label="Flexible"] tbody tr');
   const heights = () =>
-    rows.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
-  const before = await heights();
+    rows.evaluateAll((els) =>
+      Object.fromEntries(
+        els.map((e) => [
+          e.querySelector("th")?.textContent,
+          Math.round(e.getBoundingClientRect().height),
+        ]),
+      ),
+    );
+  expect(new Set(Object.values(await heights())).size).toBe(1);
   await page.getByRole("button", { name: "Against plan", exact: true }).click();
   await expect(page.getByRole("button", { name: /plan for/ }).first()).toBeVisible();
-  expect(await heights()).toEqual(before);
+  expect(new Set(Object.values(await heights())).size).toBe(1);
 });

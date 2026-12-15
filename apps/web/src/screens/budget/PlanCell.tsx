@@ -4,14 +4,23 @@ import { formatDollars } from "../../lib/format.ts";
 import { centsToInput, parsePlanned } from "../../lib/moneyInput.ts";
 import { action } from "../../telemetry/action.ts";
 
+const planButton = (name: string, own: HTMLButtonElement | null) =>
+  own?.isConnected
+    ? own
+    : document.querySelector<HTMLButtonElement>(
+        `button[aria-label="Edit plan for ${CSS.escape(name)}"], button[aria-label="Set plan for ${CSS.escape(name)}"]`,
+      );
+
 export const PlanCell = ({
   name,
   cents,
+  shownCents = cents,
   readOnly = false,
   onSave,
 }: {
   name: string;
   cents: number;
+  shownCents?: number;
   readOnly?: boolean;
   onSave: (cents: number) => void;
 }) => {
@@ -21,23 +30,19 @@ export const PlanCell = ({
   const input = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const finished = useRef(false);
-  const refocus = useRef(false);
 
   useEffect(() => {
     if (open) {
       finished.current = false;
       input.current?.select();
-    } else if (refocus.current) {
-      refocus.current = false;
-      setTimeout(() => trigger.current?.focus());
     }
   }, [open]);
 
   const close = (focusAfter: boolean) => {
     finished.current = true;
-    refocus.current = focusAfter;
     setError(null);
     setOpen(false);
+    if (focusAfter) setTimeout(() => planButton(name, trigger.current)?.focus());
   };
 
   const commit = (focusAfter: boolean) => {
@@ -60,7 +65,7 @@ export const PlanCell = ({
     close(focusAfter);
   };
 
-  if (readOnly) return <span className="plan-static num">{formatDollars(cents)}</span>;
+  if (readOnly) return <span className="plan-static num">{formatDollars(shownCents)}</span>;
 
   if (open) {
     return (
@@ -98,7 +103,7 @@ export const PlanCell = ({
       aria-label={cents > 0 ? `Edit plan for ${name}` : `Set plan for ${name}`}
       onClick={() => setOpen(true)}
     >
-      {cents > 0 ? formatDollars(cents) : "Set"}
+      {cents > 0 ? formatDollars(shownCents) : "Set"}
     </button>
   );
 };

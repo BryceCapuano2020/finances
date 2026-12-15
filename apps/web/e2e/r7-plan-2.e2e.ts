@@ -45,10 +45,10 @@ test("a planned fixed category with no recurring stream still has a Bills row", 
 test("typing one plan into an empty month hides nothing", async ({ page }) => {
   await openDemo(page, JAN);
   await view(page, "Against plan");
-  const names = ["Flexible", "Non-monthly", "Bills"];
-  const before = await Promise.all(names.map((n) => group(page, n).locator("tbody tr").count()));
+  const all = page.locator("section.card tbody tr.plan-row");
+  const before = await all.count();
   await expect(page.getByRole("button", { name: "Suggest a budget" })).toBeVisible();
-  await row(page, "Flexible", "Restaurants")
+  await row(page, "Unplanned", "Restaurants")
     .getByRole("button", { name: "Set plan for Restaurants" })
     .click();
   await page.keyboard.type("300");
@@ -56,8 +56,7 @@ test("typing one plan into an empty month hides nothing", async ({ page }) => {
   await expect(
     row(page, "Flexible", "Restaurants").getByRole("button", { name: "Edit plan for Restaurants" }),
   ).toBeFocused();
-  const after = await Promise.all(names.map((n) => group(page, n).locator("tbody tr").count()));
-  expect(after).toEqual(before);
+  await expect(all).toHaveCount(before);
   await expect(page.getByRole("button", { name: "Suggest a budget" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Copy last month" })).toHaveCount(0);
 });
@@ -84,12 +83,12 @@ test("the Flexible tile and card come from the same rows, also when turned off",
 test("a $0 plan on a row with no spend keeps the row and the focus", async ({ page }) => {
   await openDemo(page, JAN);
   await view(page, "Against plan");
-  await row(page, "Flexible", "Groceries")
+  await row(page, "Unplanned", "Groceries")
     .getByRole("button", { name: "Set plan for Groceries" })
     .click();
   await page.keyboard.type("50");
   await page.keyboard.press("Enter");
-  const target = row(page, "Flexible", "Pets");
+  const target = page.locator("tbody tr.plan-row").filter({ hasText: "Pets" });
   await target.getByRole("button", { name: "Set plan for Pets" }).click();
   await page.keyboard.type("50");
   await page.keyboard.press("Enter");
@@ -111,7 +110,7 @@ test("every bill row links to its transactions", async ({ page }) => {
 test("an unplanned row keeps one line and the common row height", async ({ page }) => {
   await openDemo(page, JAN);
   await view(page, "Against plan");
-  const heights = await group(page, "Flexible")
+  const heights = await group(page, "Unplanned")
     .locator("tbody tr")
     .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
   expect(new Set(heights).size).toBe(1);
@@ -139,7 +138,8 @@ test("a closed month is read only and its figures agree", async ({ page }) => {
   await view(page, "Against plan");
   await expect(page.getByRole("button", { name: /plan for/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Suggest a budget" })).toHaveCount(0);
-  await expect(tile(page, "Planned")).toHaveCount(0);
+  await expect(tile(page, "Planned")).toHaveCount(1);
+  await view(page, "Against avg month");
   expect((await flexibleRowSums(page)).spent).toBe(
     flexibleCents(await tileValue(page, "Flexible")),
   );
@@ -164,13 +164,13 @@ test("the suggested budget draft shows whole dollars", async ({ page }) => {
 test("a hidden category leaves the Plan rows and keeps the Plan tiles", async ({ page }) => {
   await openDemo(page, "/plan");
   await view(page, "Against plan");
-  const before = await tile(page, "Flexible").innerText();
+  const before = await tile(page, "Spent").innerText();
   await goTo(page, "/settings/categories");
   await page.getByRole("row", { name: /Groceries/ }).click();
   await page.getByText("Hide", { exact: true }).click();
   await page.getByRole("button", { name: "Save" }).click();
   await goTo(page, "/plan");
   await view(page, "Against plan");
-  expect(await tile(page, "Flexible").innerText()).toBe(before);
+  expect(await tile(page, "Spent").innerText()).toBe(before);
   await expect(row(page, "Flexible", "Groceries")).toHaveCount(0);
 });

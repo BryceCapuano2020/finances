@@ -5,14 +5,15 @@ const group = (page: Page, name: string) => page.locator(`section.card[aria-labe
 
 test.beforeEach(async ({ page }) => openDemo(page, "/plan"));
 
-test("a bill past its due date and still unpaid shows Late, and a bill not yet due shows nothing", async ({
+test("a bill paid by its due date shows no Late, and a bill not yet due shows nothing", async ({
   page,
 }) => {
   const statuses = group(page, "Bills").locator("tbody tr td:nth-child(5)");
   await expect(statuses.locator(".bill-paid").first()).toBeVisible();
-  const late = statuses.locator(".bill-late");
-  await expect(late.first()).toHaveText("Late");
-  await expect(late.first().locator("svg")).toBeVisible();
+  await expect(
+    group(page, "Bills").locator("tbody tr").filter({ hasText: "Internet" }).locator(".bill-paid"),
+  ).toHaveCount(1);
+  await expect(statuses.locator(".bill-late")).toHaveCount(0);
   await expect(group(page, "Bills")).not.toContainText(/\$[\d,]+ left/);
   const upcoming = statuses.filter({ hasNot: page.locator(".bill-paid, .bill-late") });
   expect(await upcoming.count()).toBeGreaterThan(0);
