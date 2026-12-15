@@ -10,6 +10,7 @@ import {
   type Transaction,
   transactionObject,
 } from "@finances/core";
+import { withMergedAccounts } from "../../../merged-accounts.ts";
 import { accountNames, loadReference } from "./load.ts";
 import { CURRENCY, FORMAT, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
@@ -165,11 +166,9 @@ export const searchTransactions = readTool({
         from: "2030-01-01",
         to: "2030-01-31",
       });
-    const accountIds = resolveAll(
-      args.account,
-      accountNames(await ctx.ledger.accounts()),
-      "account",
-    );
+    const accounts = await ctx.ledger.accounts();
+    const named = resolveAll(args.account, accountNames(accounts), "account");
+    const accountIds = named && withMergedAccounts(accounts, named);
     const categoryIds = resolveAll(args.category, snapshot.categories, "category");
     const tagIds = resolveAll(args.tag, snapshot.tags ?? [], "tag");
     const fetched = await ctx.ledger.transactions({

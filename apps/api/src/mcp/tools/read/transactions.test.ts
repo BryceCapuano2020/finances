@@ -1,4 +1,4 @@
-import { demoSnapshot, type Transaction } from "@finances/core";
+import { type Account, demoSnapshot, type Transaction } from "@finances/core";
 import { expect, it } from "vitest";
 import { call, fakeLedger, readContext } from "../../../../test/mcp-read.ts";
 import { validateOutput } from "./testing.ts";
@@ -48,6 +48,35 @@ it("accepts an account by display name", async () => {
   expect(
     new Set(rows(data).map((r) => (r as unknown as { account_id: string }).account_id)),
   ).toEqual(new Set(["savings"]));
+});
+
+it("matches every account id behind a merged account entry", async () => {
+  const base = demoSnapshot();
+  const twin = (id: string, source: "monarch" | "plaid", name: string) => ({
+    ...(base.accounts[0] as Account),
+    id,
+    source,
+    name,
+    institution: "Sample Bank",
+    mask: "1234",
+    type: "cash" as const,
+  });
+  const row = (id: string, accountId: string) => ({
+    ...(base.transactions[0] as Transaction),
+    id,
+    accountId,
+    date: "2030-12-02",
+  });
+  const snapshot = {
+    ...base,
+    accounts: [twin("m1", "monarch", "Checking (...1234)"), twin("p1", "plaid", "CHECKING 1234")],
+    transactions: [row("tm", "m1"), row("tp", "p1")],
+  };
+  const ctx = readContext({}, { ledger: fakeLedger({ snapshot }) });
+  for (const account of ["m1", "p1"]) {
+    const { data } = await call(searchTransactions, { account: [account] }, ctx);
+    expect(rows(data).map((r) => r.id).sort()).toEqual(["tm", "tp"]);
+  }
 });
 
 it("pages with a cursor and never repeats a row", async () => {
