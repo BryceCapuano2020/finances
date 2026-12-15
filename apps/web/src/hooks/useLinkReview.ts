@@ -22,19 +22,26 @@ export const useLinkReview = (itemId: string) => {
   const [error, setError] = useState("");
 
   const load = useCallback(() => {
+    let current = true;
     setStatus("loading");
+    setPreview(null);
+    setError("");
     const source = demo
       ? import("../fixturePlaid.ts").then((m) => m.demoLinkPreview(itemId))
       : getJson<LinkPreview>(`/api/plaid/items/${encodeURIComponent(itemId)}/preview`);
     source.then(
       (loaded) => {
+        if (!current) return;
         setPreview(loaded);
         setPicks(initialPicks(loaded.accounts));
         setAccepted(defaultAccepted(loaded.accounts));
         setStatus("ready");
       },
-      () => setStatus("failed"),
+      () => current && setStatus("failed"),
     );
+    return () => {
+      current = false;
+    };
   }, [demo, itemId]);
 
   useEffect(load, [load]);

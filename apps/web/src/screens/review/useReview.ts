@@ -14,6 +14,7 @@ import { type ReviewItem, type ReviewTransaction, reviewQueue } from "./contract
 import { coveringRule } from "./covered.ts";
 import { nextCursor } from "./cursor.ts";
 import type { Command, Mode } from "./keys.ts";
+import { patchFor } from "./preview.ts";
 import { returned, withReturned } from "./returned.ts";
 import { inverse, type ReviewPatch } from "./undo.ts";
 
@@ -194,30 +195,21 @@ export const useReview = () => {
     if (command.type === "prev") return move(-1);
     if (cursor === null || !item || !tx) return;
     if (command.type === "other") return setMode("picker");
-    if (command.type === "confirm") {
-      if (item.kind === "refund")
-        return apply(
-          cursor,
-          { countAsSpending: true, reviewed: true },
-          { message: `Confirmed ${nameOf(tx)}` },
-        );
-      if (!tx.categoryId) return setMode("picker");
-      return apply(cursor, { reviewed: true }, { message: `Confirmed ${nameOf(tx)}` });
-    }
-    if (command.type === "exclude")
-      return apply(
-        cursor,
-        { countAsSpending: false, reviewed: true },
-        {
-          message:
-            item.kind === "refund"
-              ? `Spending ${formatSigned(tx.amountCents)}`
-              : `Excluded ${nameOf(tx)}`,
-        },
-      );
+    const patch = patchFor(command, item, tx);
+    if (command.type === "confirm")
+      return patch
+        ? apply(cursor, patch, { message: `Confirmed ${nameOf(tx)}` })
+        : setMode("picker");
+    if (command.type === "exclude" && patch)
+      return apply(cursor, patch, {
+        message:
+          item.kind === "refund"
+            ? `Spending ${formatSigned(tx.amountCents)}`
+            : `Excluded ${nameOf(tx)}`,
+      });
     if (command.type === "rule") return rule();
-    const category = item.kind === "review" ? item.suggestions[command.index] : undefined;
-    return category ? setCategory(category) : undefined;
+    const categoryId = patch?.categoryId;
+    return command.type === "pick" && categoryId ? setCategory(categoryId) : undefined;
   };
 
   current.current = execute;

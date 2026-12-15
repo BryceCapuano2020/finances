@@ -1,0 +1,46 @@
+import { headlineFigures } from "@finances/core";
+import { coreSnapshot, type Snapshot } from "../../lib/merchant.ts";
+import type { ReviewItem, ReviewTransaction } from "./contract.ts";
+import type { Command } from "./keys.ts";
+import type { ReviewPatch } from "./undo.ts";
+
+export const patchFor = (
+  command: Command,
+  item: ReviewItem,
+  tx: ReviewTransaction,
+): ReviewPatch | null => {
+  const refund = item.kind === "refund";
+  if (command.type === "confirm") {
+    if (refund) return { countAsSpending: true, reviewed: true };
+    return tx.categoryId ? { reviewed: true } : null;
+  }
+  if (command.type === "exclude") return { countAsSpending: false, reviewed: true };
+  if (command.type === "rule")
+    return !refund && tx.categoryId ? { categoryId: tx.categoryId, reviewed: true } : null;
+  if (command.type === "pick") {
+    const categoryId = refund ? undefined : item.suggestions[command.index];
+    return categoryId ? { categoryId, reviewed: true } : null;
+  }
+  return null;
+};
+
+export interface SpentPreview {
+  from: number;
+  to: number;
+}
+
+export const spentPreview = (
+  snapshot: Snapshot,
+  today: string,
+  historyFrom: string,
+  tx: ReviewTransaction,
+  patch: ReviewPatch,
+): SpentPreview => {
+  const spent = (s: Snapshot) =>
+    headlineFigures(coreSnapshot(s), today as never, historyFrom as never).spentCents;
+  const after = {
+    ...snapshot,
+    transactions: snapshot.transactions.map((t) => (t.id === tx.id ? { ...t, ...patch } : t)),
+  } as Snapshot;
+  return { from: spent(snapshot), to: spent(after) };
+};

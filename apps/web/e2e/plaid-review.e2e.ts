@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { demoLinkPreview } from "../src/fixturePlaid.ts";
-import { openDemo } from "./helpers.ts";
+import { goTo, openDemo } from "./helpers.ts";
 import { openLive, respond } from "./liveApi.ts";
 
 test.use({ timezoneId: "UTC" });
@@ -202,3 +202,13 @@ for (const size of SIZES) {
     });
   });
 }
+
+test("going straight from one link review to another follows the item", async ({ page }) => {
+  await openDemo(page, REVIEW);
+  await expect(page.locator("main h1")).toHaveText("Harbor Card");
+  await expect(page.locator(".px-acct").first()).toBeVisible();
+  await goTo(page, "/settings/connections/review?item=item4");
+  await expect(page.locator("main h1")).toHaveText("Cedar Credit Union");
+  await goTo(page, REVIEW);
+  await expect(page.locator("main h1")).toHaveText("Harbor Card");
+});

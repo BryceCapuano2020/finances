@@ -1,13 +1,15 @@
 import type { Category } from "@finances/core";
-import { Undo2 } from "lucide-react";
+import { ArrowRight, Undo2 } from "lucide-react";
+import { useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { longDay } from "../../lib/dates.ts";
-import { formatCents } from "../../lib/format.ts";
+import { formatCents, formatNet } from "../../lib/format.ts";
 import { initials } from "../../lib/merchant.ts";
 import { plannedLabel } from "../../lib/moneyInput.ts";
 import { TxIcon, TxTitle, useRowTitle } from "../transactions/TxTitle.tsx";
 import type { ReviewItem, ReviewTransaction } from "./contract.ts";
 import type { Command } from "./keys.ts";
+import type { SpentPreview } from "./preview.ts";
 
 export const Key = ({ children }: { children: string }) => (
   <span className="rv-key" aria-hidden="true">
@@ -62,7 +64,20 @@ interface Props {
   category: Category | undefined;
   suggested: Category[];
   onCommand: (command: Command) => void;
+  previewOf: (command: Command) => SpentPreview | null;
 }
+
+const Effect = ({ effect }: { effect: SpentPreview }) => (
+  <span
+    className="rv-effect num"
+    role="tooltip"
+    aria-label={`Spent from ${formatNet(effect.from)} to ${formatNet(effect.to)}`}
+  >
+    {formatNet(effect.from)}
+    <ArrowRight size={12} strokeWidth={1.75} aria-hidden="true" />
+    {formatNet(effect.to)}
+  </span>
+);
 
 const ACTIONS: { key: string; label: string; type: Command["type"]; only?: ReviewItem["kind"] }[] =
   [
@@ -71,7 +86,45 @@ const ACTIONS: { key: string; label: string; type: Command["type"]; only?: Revie
     { key: "X", label: "Exclude", type: "exclude" },
   ];
 
-export const Card = ({ item, paidBack, tx, account, category, suggested, onCommand }: Props) => {
+interface Hint {
+  onPointerEnter: () => void;
+  onPointerLeave: () => void;
+  onFocus: () => void;
+  onBlur: () => void;
+  effect: SpentPreview | null;
+}
+
+const Hinted = ({
+  hint: { effect, ...handlers },
+  children,
+}: {
+  hint: Hint;
+  children: (props: Omit<Hint, "effect">) => React.ReactNode;
+}) => (
+  <span className="rv-hinted">
+    {children(handlers)}
+    {effect ? <Effect effect={effect} /> : null}
+  </span>
+);
+
+export const Card = ({
+  item,
+  paidBack,
+  tx,
+  account,
+  category,
+  suggested,
+  onCommand,
+  previewOf,
+}: Props) => {
+  const [hint, setHint] = useState<string | null>(null);
+  const hintFor = (id: string, command: Command) => ({
+    onPointerEnter: () => setHint(id),
+    onPointerLeave: () => setHint(null),
+    onFocus: () => setHint(id),
+    onBlur: () => setHint(null),
+    effect: hint === id ? previewOf(command) : null,
+  });
   const { title } = useRowTitle(tx);
   const extra = category && !suggested.some((c) => c.id === category.id) ? category : undefined;
   return (
@@ -115,15 +168,19 @@ export const Card = ({ item, paidBack, tx, account, category, suggested, onComma
                 {a.label}
               </span>
             ) : (
-              <button
-                key={a.type}
-                type="button"
-                className="rv-action"
-                onClick={() => onCommand({ type: a.type } as Command)}
-              >
-                <Key>{a.key}</Key>
-                {a.label}
-              </button>
+              <Hinted key={a.type} hint={hintFor(a.type, { type: a.type } as Command)}>
+                {(props) => (
+                  <button
+                    type="button"
+                    className="rv-action"
+                    onClick={() => onCommand({ type: a.type } as Command)}
+                    {...props}
+                  >
+                    <Key>{a.key}</Key>
+                    {a.label}
+                  </button>
+                )}
+              </Hinted>
             ),
           )}
         </div>
@@ -131,16 +188,20 @@ export const Card = ({ item, paidBack, tx, account, category, suggested, onComma
       {item.kind === "review" ? (
         <fieldset className="rv-row" aria-label="Category">
           {suggested.map((c, i) => (
-            <button
-              key={c.id}
-              type="button"
-              className={c.id === tx.categoryId ? "rv-pick on" : "rv-pick"}
-              aria-pressed={c.id === tx.categoryId}
-              onClick={() => onCommand({ type: "pick", index: i })}
-            >
-              <Key>{String(i + 1)}</Key>
-              {c.name}
-            </button>
+            <Hinted key={c.id} hint={hintFor(c.id, { type: "pick", index: i })}>
+              {(props) => (
+                <button
+                  type="button"
+                  className={c.id === tx.categoryId ? "rv-pick on" : "rv-pick"}
+                  aria-pressed={c.id === tx.categoryId}
+                  onClick={() => onCommand({ type: "pick", index: i })}
+                  {...props}
+                >
+                  <Key>{String(i + 1)}</Key>
+                  {c.name}
+                </button>
+              )}
+            </Hinted>
           ))}
           {extra ? (
             <span className="rv-pick on" aria-current="true">
