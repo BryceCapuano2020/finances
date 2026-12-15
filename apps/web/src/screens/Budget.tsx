@@ -148,9 +148,15 @@ export const Budget = () => {
   const hiddenRows = hiddenFlexible ? [hiddenFlexible] : [];
   const idleScheduled = (r: PlanRow) =>
     scheduled.has(r.id) && r.plannedCents === 0 && r.spentCents === 0;
+  const neverUsedYearly = (r: PlanRow) =>
+    variability.get(r.id) === "non_monthly" &&
+    r.capCents === 0 &&
+    r.spentCents === 0 &&
+    r.avgMonthCents === 0;
+  const idle = (r: PlanRow) => idleScheduled(r) || neverUsedYearly(r);
   const shownIds = new Set([
     ...allBills.map((b) => b.id),
-    ...groups.flatMap((g) => g.rows.filter((r) => !idleScheduled(r)).map((r) => r.id)),
+    ...groups.flatMap((g) => g.rows.filter((r) => !idle(r)).map((r) => r.id)),
     ...flexibleRows.map((r) => r.id),
   ]);
   const unusedRows = everyRow.filter(
@@ -167,10 +173,11 @@ export const Budget = () => {
         rows={
           found.section.key === "flexible"
             ? [...found.rows.filter(notHeld), ...(lostRow ? [lostRow] : []), ...hiddenRows]
-            : found.rows.filter((r) => !billed.has(r.id) && !idleScheduled(r) && notHeld(r))
+            : found.rows.filter((r) => !billed.has(r.id) && !idle(r) && notHeld(r))
         }
         off={settings.offCategoryIds}
         {...(found.section.key === "flexible" ? { average: flexAverage } : {})}
+        lumpy={found.section.key === "non_monthly"}
         month={month}
         view={view}
         editing={editing}

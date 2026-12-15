@@ -1,7 +1,8 @@
 import type { IsoMonth } from "@finances/core";
-import { Check } from "lucide-react";
+import { Check, Clock } from "lucide-react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { Card } from "../../components/ui.tsx";
+import { useData } from "../../data.tsx";
 import { breakdownHref } from "../../lib/countedList.ts";
 import { shortDate } from "../../lib/dates.ts";
 import { billStatus, type ChecklistRow } from "../../lib/fixedChecklist.ts";
@@ -31,6 +32,8 @@ export const FixedChecklist = ({
   onPlanned: (categoryId: string, cents: number) => void;
   onTurnOff: (categoryId: string) => void;
 }) => {
+  const { today } = useData();
+  const status = (r: ChecklistRow) => billStatus(r, today);
   if (rows.length === 0) return null;
   return (
     <Card
@@ -64,10 +67,15 @@ export const FixedChecklist = ({
               />
             </td>
             <td className="r">
-              {billStatus(r) === "paid" ? (
+              {status(r) === "paid" ? (
                 <span className="bill-paid pos">
                   <Check size={16} strokeWidth={2} aria-hidden="true" />
                   <span className="sr">Paid</span>
+                </span>
+              ) : status(r) === "late" ? (
+                <span className="bill-late">
+                  <Clock size={14} strokeWidth={2} aria-hidden="true" />
+                  Late
                 </span>
               ) : null}
             </td>

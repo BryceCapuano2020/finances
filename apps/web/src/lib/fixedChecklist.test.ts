@@ -221,16 +221,22 @@ describe("month-end rent with split payments and a stale stream", () => {
   it("lists the bill with its due date and the amount left", () => {
     const row = rowOn(month, "2030-12-14");
     expect(row).toMatchObject({ date: "2030-12-31", unpaidCents: 120000, spentCents: 0 });
-    expect(billStatus(row)).toBe("left");
+    expect(billStatus(row, "2030-12-14")).toBeNull();
+  });
+
+  it("marks an unpaid bill late once its due date has passed", () => {
+    const row = rowOn(month, "2030-12-14");
+    expect(billStatus(row, "2031-01-02")).toBe("late");
+    expect(billStatus(row, "2030-12-31")).toBeNull();
   });
 
   it("shows paid only once this month's payment posted", () => {
     const paid = { ...month, transactions: [...history, rentCharge("h", "2030-12-31", 120000)] };
-    expect(billStatus(rowOn(paid, "2030-12-31"))).toBe("paid");
+    expect(billStatus(rowOn(paid, "2030-12-31"), "2030-12-31")).toBe("paid");
   });
 
   it("shows nothing for a planned bill with no schedule and no payment", () => {
     const none = { ...month, transactions: [], recurring: [] };
-    expect(billStatus(rowOn(none, "2030-12-14"))).toBeNull();
+    expect(billStatus(rowOn(none, "2030-12-14"), "2030-12-14")).toBeNull();
   });
 });

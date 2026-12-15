@@ -1,0 +1,37 @@
+import { expect, type Page, test } from "@playwright/test";
+import { openDemo } from "./helpers.ts";
+
+const group = (page: Page, name: string) => page.locator(`section.card[aria-label="${name}"]`);
+
+test.beforeEach(async ({ page }) => openDemo(page, "/plan"));
+
+test("a bill past its due date and still unpaid shows Late, and a bill not yet due shows nothing", async ({
+  page,
+}) => {
+  const statuses = group(page, "Bills").locator("tbody tr td:nth-child(5)");
+  await expect(statuses.locator(".bill-paid").first()).toBeVisible();
+  const late = statuses.locator(".bill-late");
+  await expect(late.first()).toHaveText("Late");
+  await expect(late.first().locator("svg")).toBeVisible();
+  await expect(group(page, "Bills")).not.toContainText(/\$[\d,]+ left/);
+  const upcoming = statuses.filter({ hasNot: page.locator(".bill-paid, .bill-late") });
+  expect(await upcoming.count()).toBeGreaterThan(0);
+  await expect(upcoming.first()).toHaveText("");
+});
+
+test("Non-monthly compares nothing against a zero average", async ({ page }) => {
+  const yearly = group(page, "Non-monthly");
+  await expect(yearly.locator(".card-head .aside")).not.toContainText("avg");
+  await expect(yearly.locator(".bar-tick")).toHaveCount(0);
+  await expect(yearly.locator(".compare-chip")).toHaveCount(0);
+  await expect(yearly.locator("tbody .bar")).toHaveCount(0);
+});
+
+test("Non-monthly rows with no spend, plan or average sit under unused", async ({ page }) => {
+  await openDemo(page, "/plan?p=month:2031-01-01");
+  const yearly = group(page, "Non-monthly");
+  for (const row of await yearly.locator("tbody tr").all()) {
+    const text = await row.innerText();
+    expect(text).toMatch(/\$[1-9]/);
+  }
+});
