@@ -23,7 +23,7 @@ const flip = (page: Page, category: string) =>
 test("Overview and Plan show the same average month and the same chip", async ({ page }) => {
   await openDemo(page, "/spending");
   const hero = page.locator('section[aria-label="Spending pace"]');
-  const overviewChip = money(await hero.locator(".compare-chip").innerText());
+  const overviewChip = money(await hero.locator(".compare-chip > span[aria-hidden]").innerText());
   const overviewAverage = (await hero.innerText()).match(/Avg month\s*\$([\d,]+)/)?.[1] ?? "";
   await goTo(page, "/plan");
   await expect(flexibleTile(page).locator(".chip")).toBeVisible();
@@ -38,7 +38,7 @@ test("Overview and Plan show the same average month and the same chip", async ({
 
 test("the chip names the figure it compares against on both screens", async ({ page }) => {
   await openDemo(page, "/spending");
-  await expect(page.locator(".compare-chip")).toContainText("vs avg month by today");
+  await expect(page.locator(".compare-chip")).toContainText("versus avg month by today");
   await goTo(page, "/plan");
   await expect(
     page.locator('section[aria-label="Budget pace"] .tile .label', {

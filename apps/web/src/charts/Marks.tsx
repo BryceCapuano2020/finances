@@ -1,5 +1,5 @@
 import type { SVGProps } from "react";
-import { areaPath, bandPath, type Pt, pointsPath } from "./path.ts";
+import { areaPath, type Pt, pointsPath } from "./path.ts";
 
 type PathProps = Omit<SVGProps<SVGPathElement>, "d" | "points">;
 
@@ -17,10 +17,6 @@ export const ReferenceLine = ({
 
 export const Area = ({ points, bottom, ...rest }: { points: Pt[]; bottom: number } & PathProps) => (
   <path d={areaPath(points, bottom)} stroke="none" {...rest} />
-);
-
-export const Band = ({ upper, lower, ...rest }: { upper: Pt[]; lower: Pt[] } & PathProps) => (
-  <path d={bandPath(upper, lower)} stroke="none" {...rest} />
 );
 
 export const Baseline = ({

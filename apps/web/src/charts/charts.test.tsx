@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { HeatCells } from "./HeatCells.tsx";
 import { Baseline } from "./Marks.tsx";
 import { PlotFrame } from "./PlotFrame.tsx";
-import { areaPath, bandPath, pointsPath } from "./path.ts";
+import { areaPath, pointsPath } from "./path.ts";
 import { Sparkline } from "./Sparkline.tsx";
 
 const root = join(import.meta.dirname, "..");
@@ -42,7 +42,6 @@ describe("path helpers", () => {
     expect(pointsPath(points)).toBe("M0.00 10.00 L5.00 4.00");
     expect(areaPath(points, 20)).toBe("M0.00 10.00 L5.00 4.00 L5.00 20 L0.00 20Z");
     expect(areaPath([], 20)).toBe("");
-    expect(bandPath(points, points)).toContain("L5.00 4.00 L0.00 10.00Z");
   });
 });
 

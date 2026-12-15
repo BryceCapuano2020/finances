@@ -1,6 +1,5 @@
 import {
   billsLeftCents,
-  billsPaid,
   heroFigures,
   periodBreakdown,
   periodCompareAvailability,
@@ -24,8 +23,6 @@ import { budgetMonth, periodLabel, periodThrough } from "../../lib/periodView.ts
 import { Breakdown } from "./Breakdown.tsx";
 import { CalendarSection } from "./CalendarSection.tsx";
 import { Customize } from "./Customize.tsx";
-import { SpendingKey } from "./SpendingKey.tsx";
-import { SpendingSide } from "./SpendingSide.tsx";
 
 const Figure = ({ label, value }: { label: string; value: string }) => (
   <div className="hero-fig">
@@ -42,14 +39,7 @@ export const Hero = () => {
   const figures = heroFigures(snapshot, month, today);
   const available = periodCompareAvailability(snapshot, period, today, historyFrom);
   const { chart: picked, to, setChart, setTo } = useSpendingChoice(available);
-  const { cmp, bills, flexibleCents } = spendingView(
-    snapshot,
-    period,
-    today,
-    to,
-    historyFrom,
-    picked,
-  );
+  const { cmp, bills } = spendingView(snapshot, period, today, to, historyFrom, picked);
   const name = referenceName(to, cmp.referenceLabel, period.kind);
   const versus = versusName(name);
   const hasReference = cmp.referenceComplete;
@@ -77,11 +67,7 @@ export const Hero = () => {
         : monthly
           ? `${name} by today`
           : null;
-  const chipText = difference
-    ? `Spent ${formatNet(cmp.current[index] ?? cmp.spentCents)}`
-    : chip
-      ? `${chip.amount} vs ${hover === null && referenceLabel ? versusName(referenceLabel) : versus}`
-      : `vs ${versus}`;
+  const spokenVersus = hover === null && referenceLabel ? versusName(referenceLabel) : versus;
   const showChip = !upcoming && hasReference && (difference || chip !== null);
   const curve =
     hasReference && monthly && projectedVisible(through) && figures.daysLeft > 0
@@ -131,45 +117,31 @@ export const Hero = () => {
                 ) : (
                   <ArrowUp size={14} strokeWidth={2} aria-hidden="true" />
                 )}
-                <span className="sr">{chip.arrow === "down" ? "Down" : "Up"}</span>
+                <span className="sr">
+                  {chip.arrow === "down" ? "Down" : "Up"} {chip.amount} versus {spokenVersus}
+                </span>
+                <span aria-hidden="true">{chip.amount}</span>
               </>
-            ) : null}
-            {chipText}
+            ) : (
+              `Spent ${formatNet(cmp.current[index] ?? cmp.spentCents)}`
+            )}
           </span>
         ) : null}
       </div>
-      <div className="hero-body">
-        <div className="hero-main">
-          <PaceChart
-            current={cmp.current}
-            reference={hasReference ? cmp.reference : []}
-            projection={projection}
-            period={period}
-            hover={hover}
-            onHover={setHovered}
-            referenceName={name}
-            versus={versus}
-            label={`Spent and ${name}`}
-            chart={chart}
-            bills={bills}
-            first={firstDataIndex(period, historyFrom)}
-          />
-          <SpendingKey
-            chart={chart}
-            name={name}
-            projected={projection !== null}
-            hasReference={hasReference}
-          />
-        </div>
-        <SpendingSide
-          referenceLabel={referenceLabel}
-          referenceCents={cmp.referenceToDateCents}
-          projectedLabel={chart === "band" ? "Projected total" : "Projected flexible"}
-          projectedCents={projectedCents}
-          flexibleCents={chart === "band" && monthly ? flexibleCents : null}
-          bills={monthly && !upcoming && !past ? billsPaid(snapshot, month, today) : null}
-        />
-      </div>
+      <PaceChart
+        current={cmp.current}
+        reference={hasReference ? cmp.reference : []}
+        projection={projection}
+        period={period}
+        hover={hover}
+        onHover={setHovered}
+        referenceName={name}
+        versus={versus}
+        label={`Spent and ${name}`}
+        chart={chart}
+        bills={bills}
+        first={firstDataIndex(period, historyFrom)}
+      />
       <div className="hero-stats">
         {monthly && !past ? (
           <>

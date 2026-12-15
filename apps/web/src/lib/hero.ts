@@ -20,7 +20,6 @@ export type SpendingChart = NonNullable<Snapshot["viewSettings"]>["spendingChart
 export interface SpendingView {
   cmp: PaceComparison;
   bills: number[] | null;
-  flexibleCents: number;
 }
 
 export const spendingView = (
@@ -32,7 +31,7 @@ export const spendingView = (
   chart: SpendingChart,
 ): SpendingView => {
   const flexible = comparePeriod(includedFlexible(snapshot), period, today, to, historyFrom);
-  if (chart !== "band") return { cmp: flexible, bills: null, flexibleCents: flexible.spentCents };
+  if (chart !== "band") return { cmp: flexible, bills: null };
   const cmp = comparePeriod(snapshot, period, today, to, historyFrom);
   const rest = comparePeriod(withoutBills(snapshot), period, today, to, historyFrom);
   const bills = cmp.current.map((cents, i) => cents - (rest.current[i] ?? 0));
@@ -46,7 +45,7 @@ export const spendingView = (
       bills.push((bills[i - 1] ?? 0) + (due.get(addDays(period.start, i - 1)) ?? 0));
     }
   }
-  return { cmp, bills, flexibleCents: flexible.spentCents };
+  return { cmp, bills };
 };
 
 export const landedAt = (curve: number[], endCents: number): number[] => {

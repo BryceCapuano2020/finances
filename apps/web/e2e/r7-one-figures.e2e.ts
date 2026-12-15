@@ -6,12 +6,6 @@ const DEC = "month:2030-12-01";
 const NOV = "month:2030-11-01";
 const JAN = "month:2031-01-01";
 
-const side = async (page: Page, label: string): Promise<string | null> => {
-  const fig = page.locator(".side-fig").filter({ has: page.locator(".label", { hasText: label }) });
-  return (await fig.count()) === 0
-    ? null
-    : (await fig.first().locator(".value").innerText()).trim();
-};
 const heroText = (page: Page) => page.locator('section[aria-label="Spending pace"]').innerText();
 const endLabel = async (page: Page, name: string): Promise<string | null> =>
   (await heroText(page)).match(new RegExp(`${name}\\s*\\n?\\s*(\\$[\\d,]+)`))?.[1] ?? null;
@@ -48,8 +42,7 @@ test("December reads one projected, average and by-today figure on every screen"
   const overviewChip = ((await page.locator(".compare-chip").textContent()) ?? "")
     .match(/\$([\d,]+)/)?.[1]
     ?.replace(/,/g, "");
-  const overviewToday = await side(page, "Avg month by today");
-  const overviewProjected = await side(page, "Projected flexible");
+  const overviewProjected = await endLabel(page, "Projected");
   expect(overviewAvg).toBe("$1,053");
 
   await goTo(page, `/plan?p=${DEC}`);
@@ -63,14 +56,13 @@ test("December reads one projected, average and by-today figure on every screen"
 
   await goTo(page, `/spending?p=${DEC}`);
   await band(page);
-  const bandProjected = await side(page, "Projected total");
+  const bandProjected = await endLabel(page, "Projected");
   expect(bandProjected).not.toBeNull();
   await openCashTable(page, DEC);
   await page.getByRole("button", { name: "Projected", exact: true }).click();
   await expect(
     page.locator(".tiles .stat, .tiles > div").filter({ hasText: "Spent" }).first(),
   ).toContainText(bandProjected as string);
-  expect(overviewToday).not.toBeNull();
 });
 
 test("a category reads the same average, by-today and difference on Plan and Cash flow", async ({
@@ -271,7 +263,7 @@ test("a week average is the daily average times its days on Overview and Cash fl
 
 test("projected flexible rows on Cash flow add up to the headline", async ({ page }) => {
   await openDemo(page, `/spending?p=${DEC}`);
-  const headline = dollars(await side(page, "Projected flexible"));
+  const headline = dollars(await endLabel(page, "Projected"));
   await openCashTable(page, DEC);
   await page.getByRole("button", { name: "Projected", exact: true }).click();
   let total = 0;

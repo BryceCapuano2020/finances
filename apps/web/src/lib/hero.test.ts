@@ -113,7 +113,6 @@ describe("spendingView", () => {
     expect((bills[today] ?? 0) + flexible.cmp.spentCents + nonMonthlyCents).toBe(
       band.cmp.spentCents,
     );
-    expect(band.flexibleCents).toBe(flexible.cmp.spentCents);
     expect(bills.every((c, i) => c >= (bills[i - 1] ?? 0))).toBe(true);
   });
 });

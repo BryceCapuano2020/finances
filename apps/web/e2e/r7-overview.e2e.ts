@@ -40,10 +40,8 @@ test.describe("chart states", () => {
     await expect(hero(page).locator(".hero-fig")).toHaveCount(0);
     await expect(chip(page)).toBeVisible();
   });
-  test("an empty week has distinct y ticks", async ({ page }) => {
+  test("an empty week has x ticks", async ({ page }) => {
     await openDemo(page, "/spending?p=week:2031-01-27");
-    const ticks = await hero(page).locator(".spend-ytick").allInnerTexts();
-    expect(new Set(ticks).size).toBe(ticks.length);
     expect(await hero(page).locator(".spend-xtick").count()).toBeGreaterThan(2);
   });
   test("week and year x ticks are evenly spaced", async ({ page }) => {
@@ -72,12 +70,6 @@ test.describe("chart states", () => {
   test("year with only the running year has no usual", async ({ page }) => {
     await openDemo(page, "/spending?p=year:2031-01-01");
     await expect(hero(page).locator(".spend-end", { hasText: "Avg year" })).toHaveCount(0);
-  });
-  test("the week figure is not shown twice", async ({ page }) => {
-    await openDemo(page, "/spending?p=week:2030-12-02");
-    await expect(
-      hero(page).locator(".spend-side-stats .side-fig", { hasText: "Avg week by" }),
-    ).toHaveCount(0);
   });
 });
 
@@ -160,12 +152,6 @@ test.describe("overview round 7 follow-ups", () => {
       return e.defaultPrevented;
     });
     expect(blocked).toBe(true);
-  });
-  test("a past month shows no Bills paid tile", async ({ page }) => {
-    await openDemo(page, "/spending?p=month:2030-10-01");
-    await expect(hero(page).locator(".spend-side-stats")).not.toContainText("Bills paid");
-    await openDemo(page, "/spending");
-    await expect(hero(page).locator(".spend-side-stats")).toContainText("Bills paid");
   });
   test("the calendar under a year shows the month that holds today", async ({ page }) => {
     await openDemo(page, "/spending?p=year:2030-01-01");

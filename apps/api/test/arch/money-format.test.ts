@@ -16,7 +16,7 @@ const CORE_FORMATTER =
   /import\s*\{[^}]*\bformat(?:Cents|Dollars|Signed|Net)\b[^}]*\}\s*from\s*"@finances\/core"/g;
 
 const BURN_DOWN: Record<string, number> = {
-  "apps/web/src/charts/path.ts": 6,
+  "apps/web/src/charts/path.ts": 4,
   "apps/web/src/lib/moneyInput.ts": 1,
 };
 

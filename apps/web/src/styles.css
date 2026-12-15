@@ -2967,33 +2967,6 @@ main:focus {
 .hero-lead .label {
   color: var(--text-3);
 }
-.hero-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 200px;
-  gap: var(--s5);
-  align-items: start;
-}
-.hero-main {
-  min-width: 0;
-}
-.spend-side-stats {
-  display: grid;
-  gap: var(--s4);
-  padding-top: var(--s5);
-}
-.meter {
-  height: 6px;
-  margin-top: var(--s2);
-  border-radius: 3px;
-  background: var(--surface-2);
-  overflow: hidden;
-}
-.meter i {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
-  background: var(--text-3);
-}
 .customize {
   position: absolute;
   top: 0;
@@ -3062,60 +3035,6 @@ main:focus {
   margin: 0;
   accent-color: var(--accent);
 }
-.spend-band {
-  fill: var(--surface-3);
-}
-.spend-gap-fill {
-  fill: var(--accent);
-  fill-opacity: 0.12;
-}
-.spend-side {
-  position: absolute;
-  right: 0;
-  font-size: 11px;
-  color: var(--text-3);
-  pointer-events: none;
-}
-.spend-side.top {
-  top: 4px;
-}
-.spend-side.bottom {
-  bottom: 4px;
-}
-.spend-key {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s4);
-  list-style: none;
-  margin: 0;
-  padding: 0 0 0 44px;
-  font-size: 12px;
-  color: var(--text-3);
-}
-.spend-key li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s2);
-}
-.key-line {
-  display: inline-block;
-  width: 16px;
-  height: 2px;
-  background: var(--accent);
-}
-.key-line.ref {
-  background: repeating-linear-gradient(90deg, var(--chart-ref) 0 5px, transparent 5px 8px);
-}
-.key-line.proj {
-  background: repeating-linear-gradient(90deg, var(--accent) 0 2px, transparent 2px 5px);
-}
-.key-band {
-  display: inline-block;
-  width: 16px;
-  height: 10px;
-  border-radius: 2px;
-  background: var(--surface-3);
-}
 .hero-number {
   margin: 0;
   text-align: center;
@@ -3128,7 +3047,7 @@ main:focus {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
-  padding: 32px 92px 26px 44px;
+  padding: 32px 92px 26px 0;
 }
 .spend-plot {
   position: relative;
@@ -3156,8 +3075,8 @@ main:focus {
 }
 .spend-proj {
   stroke: var(--accent-line);
-  stroke-opacity: 0.45;
-  stroke-width: 1.5;
+  stroke-opacity: 0.85;
+  stroke-width: 2;
   stroke-dasharray: 1 4;
   stroke-linecap: round;
 }
@@ -3213,11 +3132,18 @@ main:focus {
   stroke-width: 1;
   stroke-dasharray: 2 4;
 }
-.spend-shade.pos {
-  fill: var(--pos-soft);
+.spend-side {
+  position: absolute;
+  right: 0;
+  font-size: 11px;
+  color: var(--text-3);
+  pointer-events: none;
 }
-.spend-shade.neg {
-  fill: var(--surface-2);
+.spend-side.top {
+  top: 4px;
+}
+.spend-side.bottom {
+  bottom: 4px;
 }
 .spend-halo {
   position: absolute;
@@ -3246,41 +3172,18 @@ main:focus {
   white-space: nowrap;
   pointer-events: none;
 }
-.spend-spent {
-  position: absolute;
-  transform: translate(-100%, -28px);
-  margin-left: 10px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text);
-  white-space: nowrap;
-  pointer-events: none;
-}
-.spend-spent.start {
-  transform: translate(0, -28px);
-  margin-left: -10px;
-}
-.spend-grid,
 .spend-base {
-  stroke: var(--chart-grid);
   stroke-width: 1;
 }
 .spend-base {
   stroke: var(--text-3);
   stroke-opacity: 0.5;
 }
-.spend-ytick,
 .spend-xtick {
   position: absolute;
   font-size: 11px;
   color: var(--text-3);
   pointer-events: none;
-}
-.spend-ytick {
-  white-space: nowrap;
-  right: 100%;
-  margin-right: 8px;
-  transform: translateY(-50%);
 }
 .spend-xtick {
   white-space: nowrap;
@@ -3311,15 +3214,6 @@ main:focus {
   font-size: 15px;
   color: var(--text);
 }
-@media (max-width: 820px) {
-  .hero-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .spend-side-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding-top: 0;
-  }
-}
 @media (max-width: 640px) {
   .hero-head .tag {
     position: static;
@@ -3330,11 +3224,8 @@ main:focus {
   .customize {
     position: static;
   }
-  .spend-key {
-    padding-left: 36px;
-  }
   .spend-chart {
-    padding: 32px 66px 26px 36px;
+    padding: 32px 66px 26px 0;
   }
   .spend-end b {
     font-size: 13px;
@@ -3355,15 +3246,11 @@ main:focus {
 }
 .hero-stats {
   display: flex;
-  justify-content: space-around;
-  text-align: center;
-  gap: var(--s4);
+  gap: var(--s7, 48px);
   margin-top: var(--s2);
 }
-.side-fig .value {
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+.hero-fig .label {
+  color: var(--text-3);
 }
 .hero-fig .value {
   font-size: 28px;

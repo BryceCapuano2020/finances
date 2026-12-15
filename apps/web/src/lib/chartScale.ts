@@ -89,11 +89,3 @@ export const nearestByTime = (series: SeriesPoint[], s: Scale, x: number): numbe
 
 export const axisTicks = (top: number, count = ZERO_TICKS): number[] =>
   niceTicks(top, count).filter((cents) => cents <= top);
-
-export const spendAxisTicks = (top: number, bottom: number, count = ZERO_TICKS): number[] => {
-  const step = stepFor(top - bottom);
-  const first = Math.ceil(bottom / step - 1e-9) * step;
-  const ticks: number[] = [];
-  for (let cents = first; cents <= top + 1e-9; cents += step) ticks.push(Math.round(cents));
-  return bottom === 0 ? axisTicks(top, count) : ticks;
-};

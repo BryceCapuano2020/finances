@@ -35,12 +35,31 @@ test("Escape and an outside click close it and return focus to the button", asyn
   await expect(customize(page)).toBeFocused();
 });
 
-test("flexible only shows the bills paid meter and no band", async ({ page }) => {
+test("the chip shows only an arrow and an amount, with the comparison for screen readers", async ({
+  page,
+}) => {
   await openDemo(page, "/spending");
-  await expect(card(page).getByText("Bills paid")).toBeVisible();
-  await expect(card(page).locator(".meter")).toBeVisible();
-  await expect(card(page).locator(".spend-band")).toHaveCount(0);
+  const chip = card(page).locator(".compare-chip");
+  await expect(chip.locator("svg")).toHaveCount(1);
+  await expect(chip.locator(".sr")).toHaveText(/^(Up|Down) \$[\d,]+ versus avg month by today$/);
+  await expect(chip.locator("> span[aria-hidden]")).toHaveText(/^\$[\d,]+$/);
+  expect((await chip.locator(".sr").boundingBox())?.width).toBeLessThanOrEqual(1);
   await expect(card(page).locator(".hero-lead .label")).toHaveText("Flexible spent");
+});
+
+test("the hero has no side column, legend, fills or gridlines", async ({ page }) => {
+  await openDemo(page, "/spending");
+  await expect(card(page).locator(".spend-end")).toHaveCount(2);
+  await expect(card(page).locator(".spend-side-stats")).toHaveCount(0);
+  await expect(card(page).getByText("Bills paid")).toHaveCount(0);
+  await expect(card(page).getByRole("list", { name: "Chart key" })).toHaveCount(0);
+  await expect(card(page).locator(".spend-plot path[fill]:not([fill='none'])")).toHaveCount(0);
+  await expect(card(page).locator(".spend-grid, .spend-ytick, .spend-spent")).toHaveCount(0);
+  const figures = card(page).locator(".hero-stats .hero-fig");
+  await expect(figures.nth(0).locator(".label")).toHaveText("Bills left");
+  await expect(figures.nth(0).locator(".value")).toHaveText(/^\$[\d,]+$/);
+  await expect(figures.nth(1).locator(".label")).toHaveText("Days left");
+  await expect(figures.nth(1).locator(".value")).toHaveText(/^\d+$/);
 });
 
 test("difference only draws one line around zero with side labels", async ({ page }) => {
@@ -49,7 +68,6 @@ test("difference only draws one line around zero with side labels", async ({ pag
   await expect(card(page).getByText("More than avg month")).toBeVisible();
   await expect(card(page).getByText("Less than avg month")).toBeVisible();
   await expect(card(page).locator(".spend-ref")).toHaveCount(0);
-  await expect(card(page).locator(".spend-gap-fill")).toHaveCount(1);
   await expect(card(page).locator(".hero-lead .label")).toHaveText("Against avg month");
   await expect(card(page).locator(".hero-number")).toHaveText(/^\+?\$\d/);
   const plot = card(page).locator(".spend-plot");
@@ -61,23 +79,22 @@ test("difference only draws one line around zero with side labels", async ({ pag
   await expect(tip).toContainText("Avg month");
 });
 
-test("the band mode draws bills under the lines and the tip lists them", async ({ page }) => {
+test("the band mode lists bills in the tip", async ({ page }) => {
   await openDemo(page, "/spending");
   await pickChart(page, "All spending, bills as a band");
-  await expect(card(page).locator(".spend-band")).toHaveCount(1);
   await expect(card(page).locator(".hero-lead .label")).toHaveText("Spent");
-  await expect(card(page).getByText("Projected total")).toBeVisible();
+  await expect(card(page).locator(".spend-end", { hasText: "Projected" })).toBeVisible();
   const box = await card(page).locator(".spend-plot").boundingBox();
   await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) * 0.5, (box?.y ?? 0) + 60);
   await expect(card(page).getByTestId("spend-tip")).toContainText("Bills so far");
 });
 
-test("the compare choice renames the chip, key and labels", async ({ page }) => {
+test("the compare choice renames the chip and labels", async ({ page }) => {
   await openDemo(page, "/spending");
   await customize(page).click();
   await page.getByRole("radio", { name: "Previous month" }).check();
-  await expect(card(page).locator(".compare-chip")).toContainText("vs Nov");
-  await expect(card(page).getByRole("list", { name: "Chart key" })).toContainText("Nov");
+  await expect(card(page).locator(".compare-chip")).toContainText("versus Nov");
+  await expect(card(page).locator(".spend-end", { hasText: "Nov" })).toBeVisible();
 });
 
 test("the choice is saved on the server and survives a reload", async ({ page }) => {
@@ -132,16 +149,6 @@ test("popover radios stay 16px with 36px rows on a phone", async ({ page }) => {
   expect(Math.round(radio?.width ?? 0)).toBe(16);
   const row = await page.locator(".customize-option").first().boundingBox();
   expect(row?.height).toBeLessThanOrEqual(40);
-});
-
-test("the band covers the whole month, past today", async ({ page }) => {
-  await openDemo(page, "/spending");
-  await pickChart(page, "All spending, bills as a band");
-  const band = await card(page).locator(".spend-band").boundingBox();
-  const plot = await card(page).locator(".spend-plot").boundingBox();
-  expect((band?.x ?? 0) + (band?.width ?? 0)).toBeGreaterThan(
-    (plot?.x ?? 0) + (plot?.width ?? 0) - 2,
-  );
 });
 
 test("x axis labels never overlap on a phone", async ({ page }) => {
