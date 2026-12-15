@@ -12,7 +12,6 @@ const OPERATOR = { exempt: "Operator data, never served to agents" };
 const WEBHOOK = { exempt: "Plaid calls this, not a user action" };
 
 const PENDING_TOOLS = [
-  "delete_transactions",
   "mark_repaired",
   "merge_transactions",
   "resume_connection",
@@ -47,6 +46,7 @@ const WRITE_ROUTES: Record<string, Coverage> = {
   "DELETE /api/tags/:id": { tool: "delete_item" },
   "PUT /api/transactions/:id/tags": { tool: "update_transactions" },
   "PATCH /api/transactions": { tool: "update_transactions" },
+  "DELETE /api/transactions": { tool: "delete_transactions" },
   "PATCH /api/transactions/:id": { tool: "update_transactions" },
   "POST /api/saved-filters": { tool: "save_saved_filter" },
   "PATCH /api/saved-filters/:id": { tool: "save_saved_filter" },
