@@ -1,5 +1,5 @@
 import type { AccountType } from "@finances/core";
-import { addDays, groupAccounts } from "@finances/core";
+import { groupAccounts } from "@finances/core";
 import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { patchJson } from "../api.ts";
@@ -13,14 +13,12 @@ import { useAccountHistory } from "../hooks/useAccountHistory.ts";
 import { useAction } from "../hooks/useAction.ts";
 import { balanceSeries } from "../lib/accountData.ts";
 import { type AccountPatch, patchAccount } from "../lib/accountEdits.ts";
-import { HISTORY_DAYS } from "../lib/constants.ts";
 import { formatCents, rowsToShow } from "../lib/format.ts";
 import { accountCheckAt, itemFor } from "../lib/lastCheck.ts";
 import { type AccountActions, AccountRow } from "./accounts/AccountRow.tsx";
 import { InvestmentSection } from "./investments/InvestmentSection.tsx";
 
 const HISTORY_PREFIX = "monarch:history-";
-const SPARK_DAYS = 90;
 
 const TYPES: { type: AccountType; label: string }[] = [
   { type: "cash", label: "Cash" },
@@ -32,13 +30,12 @@ const TYPES: { type: AccountType; label: string }[] = [
 
 export const Accounts = () => {
   const { allAccounts, editSnapshot, today, nowMs, plaidItems } = useData();
-  const { rows: history } = useAccountHistory(HISTORY_DAYS);
+  const { rows: history } = useAccountHistory();
   const toast = useToast();
   const [error, run] = useAction();
   const [showHidden, setShowHidden] = useState(false);
   const refocus = useRef<number | null>(null);
   const restored = useRef<string | null>(null);
-  const recent = history.filter((r) => r.date >= addDays(today, -SPARK_DAYS));
   const real = allAccounts.filter((a) => !a.id.startsWith(HISTORY_PREFIX) && !a.closedOn);
   const hiddenCount = real.filter((a) => a.hidden).length;
 
@@ -117,7 +114,7 @@ export const Accounts = () => {
         ) : null}
       </PageHead>
       <ErrorText message={error} />
-      <NetWorthChart history={history} />
+      <NetWorthChart />
       <InvestmentSection full />
       {TYPES.map(({ type, label }) => {
         const ofType = real.filter((a) => a.type === type);
@@ -162,7 +159,7 @@ export const Accounts = () => {
                       account={a}
                       actions={actions}
                       shownCents={shown.get(a.id)}
-                      series={balanceSeries(recent, a, actions.linkedOn(a))}
+                      series={balanceSeries(history, a, actions.linkedOn(a))}
                     />
                   ))}
                 </tbody>

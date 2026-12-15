@@ -1,4 +1,4 @@
-import { type DatedBalance, isBackfillBlocked, likeForLikeChange } from "@finances/core";
+import { isBackfillBlocked } from "@finances/core";
 import { useState } from "react";
 import { TimeSeriesChart } from "../charts/TimeSeriesChart.tsx";
 import { useData } from "../data.tsx";
@@ -41,20 +41,11 @@ const StaleMarker = () => {
   );
 };
 
-export const NetWorthChart = ({
-  title = "Net worth",
-  history = [],
-}: {
-  title?: string;
-  history?: DatedBalance[];
-}) => {
+export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
   const { snapshot, netWorth: points, today, backfill, setBackfill } = useData();
   const [range, setRange] = useState<Range>("1Y");
   const shown = rangeSeries(netWorthSeries(points, snapshot.accounts, today), range, today);
-  const first = shown[0];
-  const likeForLike =
-    range === "ALL" || !first ? null : likeForLikeChange(history, first.date, today);
-  const change = likeForLike ?? periodChange(shown);
+  const change = periodChange(shown);
   return (
     <section className="card networth" aria-label={title}>
       <div className="networth-head">
