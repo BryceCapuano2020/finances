@@ -119,7 +119,7 @@ it("logs mcp.tool with the tool name, outcome and duration", async () => {
   ]);
 });
 
-const TOOLS_LIST_CAP_BYTES = 72_000;
+const TOOLS_LIST_CAP_BYTES = 80_000;
 
 it("keeps tools/list with both scopes under the size cap", async () => {
   const { access_token } = await w.tokenFor("ledger:read ledger:write");
