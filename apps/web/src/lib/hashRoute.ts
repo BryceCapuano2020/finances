@@ -176,7 +176,15 @@ export const ruleHref = (id: string): string => `#/settings/rules?rule=${encodeU
 export const transactionHref = (id: string): string =>
   `#/spending/transactions?tx=${encodeURIComponent(id)}`;
 
-const PANEL_PARAMS = ["tx", "rule", "merchant", "goal", "category", "via"];
+const PANEL_KEYS: Record<ObjectTarget["kind"], string> = {
+  merchant: "merchant",
+  goal: "goal",
+  category: "categoryPage",
+};
+
+export const panelKey = ({ kind }: { kind: ObjectTarget["kind"] }): string => PANEL_KEYS[kind];
+
+const PANEL_PARAMS = ["tx", "rule", ...Object.values(PANEL_KEYS), "via"];
 
 export const objectParams = (
   current: URLSearchParams,
@@ -185,14 +193,14 @@ export const objectParams = (
 ): URLSearchParams => {
   const next = new URLSearchParams(current);
   for (const key of PANEL_PARAMS) next.delete(key);
-  next.set(target.kind, target.id);
+  next.set(panelKey(target), target.id);
   if (via) next.set("via", via);
   return next;
 };
 
 export const panelObject = (params: URLSearchParams): ObjectTarget | null => {
   for (const kind of ["merchant", "goal", "category"] as const) {
-    const id = params.get(kind);
+    const id = params.get(PANEL_KEYS[kind]);
     if (id) return { kind, id };
   }
   return null;

@@ -5,6 +5,7 @@ import {
   objectParams,
   objectPath,
   pageTitle,
+  panelKey,
   panelObject,
   paramsToQuery,
   parentPage,
@@ -145,5 +146,16 @@ describe("object routes", () => {
     expect(objectParams(new URLSearchParams(), target, "tx").get("via")).toBe("tx");
     expect(panelObject(new URLSearchParams("goal=g1"))).toEqual({ kind: "goal", id: "g1" });
     expect(panelObject(new URLSearchParams())).toBeNull();
+  });
+
+  describe("category panel param", () => {
+    it("does not use the param the Categories settings editor owns", () => {
+      const target = { kind: "category" as const, id: "dining" };
+      const params = objectParams(new URLSearchParams(), target);
+      expect(params.has("category")).toBe(false);
+      expect(panelKey(target)).not.toBe("category");
+      expect(panelObject(params)).toEqual(target);
+      expect(panelObject(new URLSearchParams("category=dining"))).toBeNull();
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { type ObjectTarget, objectOfPath, panelObject } from "../../lib/hashRoute.ts";
+import { type ObjectTarget, objectOfPath, panelKey, panelObject } from "../../lib/hashRoute.ts";
 import { setParams, useLocation } from "../../router.ts";
 import { CategoryObject } from "./CategoryObject.tsx";
 import { GoalObject } from "./GoalObject.tsx";
@@ -23,7 +23,7 @@ export const ObjectPanel = () => {
   if (!target || objectOfPath(path)) return null;
   const close = () => {
     const next = new URLSearchParams(params);
-    next.delete(target.kind);
+    next.delete(panelKey(target));
     next.delete("via");
     next.delete("month");
     setParams(next, "push");
