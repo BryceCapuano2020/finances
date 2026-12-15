@@ -18,20 +18,22 @@ export const Dashboard = () => {
         <ViewSwitch view={view} />
         <PeriodControls />
       </div>
-      {view === "spending" ? (
-        <>
-          <Hero />
-          <YearSection />
-        </>
-      ) : null}
-      {view === "cashflow" ? (
-        <>
-          <header className="hero-head">
-            <h1 tabIndex={-1}>{periodLabel(period)}</h1>
-          </header>
-          <CashFlowSection />
-        </>
-      ) : null}
+      <div className="dash-body swap" key={`${view}:${period.kind}:${period.start}`}>
+        {view === "spending" ? (
+          <>
+            <Hero />
+            <YearSection />
+          </>
+        ) : null}
+        {view === "cashflow" ? (
+          <>
+            <header className="hero-head">
+              <h1 tabIndex={-1}>{periodLabel(period)}</h1>
+            </header>
+            <CashFlowSection />
+          </>
+        ) : null}
+      </div>
     </div>
   );
 };

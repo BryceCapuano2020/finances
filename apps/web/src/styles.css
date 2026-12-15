@@ -121,6 +121,8 @@ textarea {
   .ag-row,
   .act-row,
   .tx-main,
+  .plan-unused-toggle,
+  .plan-row,
   select,
   input,
   textarea
@@ -461,7 +463,7 @@ button.chip[aria-pressed="true"] {
   height: 6px;
   border-radius: 3px;
   background: var(--text);
-  transition: width 240ms var(--ease);
+  transition: width var(--dur) var(--ease);
 }
 .fill.good {
   background: var(--pos);
@@ -814,7 +816,8 @@ button.chip[aria-pressed="true"] {
   border-bottom: 1px solid var(--line-faint);
   border-radius: var(--r-sm);
 }
-.plan-row:not(.plan-head):hover {
+.plan-row:not(.plan-head):hover,
+.plan-unused-toggle:hover {
   background: var(--surface-2);
 }
 .plan-row.off > :not(:last-child) {
@@ -2988,7 +2991,9 @@ main:focus {
   height: 60%;
 }
 
-.dash {
+.dash,
+.dash-body,
+.swap {
   display: flex;
   flex-direction: column;
   gap: var(--s7);
@@ -3996,5 +4001,92 @@ tr:focus-within .account-actions .btn.icon-only,
   to {
     opacity: 0;
     transform: translate(-50%, -4px);
+  }
+}
+
+/* spending and plan feel */
+.trend-host {
+  display: contents;
+}
+.plan-name {
+  position: relative;
+}
+.trend-tip {
+  top: 50%;
+  left: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  margin-left: var(--s3);
+  transform: translateY(-50%);
+}
+.breakdown .trend-tip {
+  left: 220px;
+}
+.trend-tip svg {
+  display: block;
+  width: 100%;
+  height: 36px;
+}
+.plan-unused .card-head {
+  display: none;
+}
+.plan-type {
+  display: inline-flex;
+  color: var(--text-3);
+}
+.plan-unused-toggle {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  padding: var(--s3) var(--s2);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+}
+.breakdown .reveal {
+  grid-column: 1 / -1;
+}
+.swap {
+  animation: fade-in var(--dur-fast) var(--ease) both;
+}
+.spend-tip,
+.strip-tip {
+  animation: fade-in var(--dur-fast) var(--ease) both;
+}
+.spend-tip {
+  min-height: 148px;
+}
+.spend-tip.trend-tip {
+  min-height: 0;
+}
+.spend-tip.leaving,
+.strip-tip.leaving {
+  animation-name: fade-out;
+}
+.plan-row td .switch {
+  animation: fade-in var(--dur) var(--ease) both;
+}
+.budget-tools {
+  justify-content: flex-end;
+}
+.budget-tools .btn {
+  min-width: 9em;
+  justify-content: center;
+}
+@media (max-width: 640px) {
+  .plan-row > td:not(:nth-child(2)) {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 44px;
+  }
+  .plan-row > td:nth-child(3) {
+    justify-content: flex-start;
   }
 }

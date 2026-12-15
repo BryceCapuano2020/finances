@@ -11,6 +11,7 @@ import {
   monthOf,
   sinkingFunds,
   thirdPaycheck,
+  type Variability,
 } from "@finances/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ErrorText } from "../components/ErrorText.tsx";
@@ -44,8 +45,8 @@ import { PlanGroup } from "./budget/PlanGroup.tsx";
 import { PlanTiles } from "./budget/PlanTiles.tsx";
 import { SinkingFunds } from "./budget/SinkingFunds.tsx";
 import { SuggestBudget } from "./budget/SuggestBudget.tsx";
-import { Switch } from "./budget/Switch.tsx";
 import { TurnedOff } from "./budget/TurnedOff.tsx";
+import { Unused } from "./budget/Unused.tsx";
 
 const FUND_DEFAULT_DAYS = 180;
 const VIEWS: Record<string, PlanComparison> = {
@@ -63,12 +64,12 @@ export const Budget = () => {
   const [error, run] = useAction();
   const [picked] = usePeriod();
   const period = monthOnly(picked, today);
-  const [showUnused, setShowUnused] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draftMonth, setDraftMonth] = useState<IsoMonth | null>(null);
   const [opened, setOpened] = useState<{ month: IsoMonth; copy: boolean } | null>(null);
   const [refocus, setRefocus] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const [pinned, setPinned] = useState<{ month: IsoMonth; ids: string[] } | null>(null);
   const [kept, setKept] = useState<string[]>([]);
   const [touched, setTouched] = useState<string[]>([]);
   const preferences = usePreferences();
@@ -80,6 +81,8 @@ export const Budget = () => {
     if (editing && !settings.offCategoryIds.includes(id)) setKept([...kept, id]);
     return run(() => editors.saveSettings(toggleOff(settings, id)));
   };
+  const held = pinned?.month === month ? pinned.ids : null;
+  const notHeld = (r: { id: string }) => !held?.includes(r.id);
   const lines = budgetFor(snapshot, month);
   const empty = lines.length === 0;
   if (empty && opened?.month !== month)
@@ -100,11 +103,13 @@ export const Budget = () => {
     ...withHistory,
     ...touched.filter((k) => k.startsWith(month)).map((k) => k.slice(month.length + 1)),
   ]);
-  const sections = budgetSections(month, snapshot.categories, lines, spending, {
-    off: shownOff,
-    showUnused: showUnused || fresh,
-    keep,
-  });
+  const sectionsFor = (showUnused: boolean) =>
+    budgetSections(month, snapshot.categories, lines, spending, {
+      off: shownOff,
+      showUnused,
+      keep,
+    });
+  const sections = sectionsFor(fresh);
   const typed = snapshot.budget.filter((l) => l.month === month);
   const suggested = fillEmpty(typed, autoBudget(snapshot, month));
   const closed = month < monthOf(today);
@@ -113,6 +118,13 @@ export const Budget = () => {
     return run(() => editors.savePlanned(month, id, cents));
   };
   const third = closed ? null : thirdPaycheck(snapshot, month);
+  const variability = new Map<string, Variability>();
+  const everyRow = sectionsFor(true).flatMap((s) =>
+    planRows(s, averages).map((row) => {
+      variability.set(row.id, s.key);
+      return row;
+    }),
+  );
   const groups = sections
     .filter((s) => s.key !== "fixed")
     .map((s) => ({ section: s, rows: planRows(s, averages) }));
@@ -122,19 +134,28 @@ export const Budget = () => {
     ...(lostRow ? [lostRow] : []),
   ];
   const flexAverage = flexibleAverage(snapshot, month, today, historyFrom);
-  const bills = billRows(snapshot, month, today, shownOff, spending, showUnused || fresh);
-  const billed = new Set(bills.map((b) => b.id));
+  const allBills = billRows(snapshot, month, today, shownOff, spending, fresh);
+  const bills = allBills.filter(notHeld);
+  const billed = new Set(allBills.map((b) => b.id));
   const scheduled = new Set(snapshot.recurring.map((s) => s.categoryId ?? ""));
   const hiddenFlexible = hiddenRow(
     snapshot.categories,
     averages,
     spending,
     settings.offCategoryIds,
-    showUnused,
+    fresh,
   );
   const hiddenRows = hiddenFlexible ? [hiddenFlexible] : [];
   const idleScheduled = (r: PlanRow) =>
-    !showUnused && scheduled.has(r.id) && r.plannedCents === 0 && r.spentCents === 0;
+    !fresh && scheduled.has(r.id) && r.plannedCents === 0 && r.spentCents === 0;
+  const shownIds = new Set([
+    ...allBills.map((b) => b.id),
+    ...groups.flatMap((g) => g.rows.filter((r) => !idleScheduled(r)).map((r) => r.id)),
+    ...flexibleRows.map((r) => r.id),
+  ]);
+  const unusedRows = everyRow.filter(
+    (r) => (held?.includes(r.id) || !shownIds.has(r.id)) && !shownOff.includes(r.id),
+  );
   const group = (key: string) => {
     const found = groups.find((g) => g.section.key === key);
     return found && !drafting ? (
@@ -142,8 +163,8 @@ export const Budget = () => {
         title={found.section.label}
         rows={
           found.section.key === "flexible"
-            ? [...found.rows, ...(lostRow ? [lostRow] : []), ...hiddenRows]
-            : found.rows.filter((r) => !billed.has(r.id) && !idleScheduled(r))
+            ? [...found.rows.filter(notHeld), ...(lostRow ? [lostRow] : []), ...hiddenRows]
+            : found.rows.filter((r) => !billed.has(r.id) && !idleScheduled(r) && notHeld(r))
         }
         off={settings.offCategoryIds}
         {...(found.section.key === "flexible" ? { average: flexAverage } : {})}
@@ -180,78 +201,92 @@ export const Budget = () => {
         />
       </PageHead>
       <ErrorText message={error} />
-      <PlanTiles
-        view={view}
-        totals={planTotals(
-          flexibleRows.filter((r) => !settings.offCategoryIds.includes(r.id)),
-          flexAverage,
-        )}
-        closed={closed}
-        billsLeftCents={billsLeftCents(snapshot, month, today)}
-        days={daysLeft(month, today)}
-      />
-      {third ? (
-        <p className="callout split">
-          <span>Third paycheck {shortDate(third.paydays.at(-1) ?? month)}</span>
-          <strong className="num">{formatDollars(third.routeToSavingsCents)} to savings</strong>
-        </p>
-      ) : null}
-      <div className="budget-tools">
-        <Switch
-          label="Show unused"
-          name="Show unused"
-          checked={showUnused}
-          onChange={() => setShowUnused(!showUnused)}
+      <div className="swap" key={`${month}:${view}`}>
+        <PlanTiles
+          view={view}
+          totals={planTotals(
+            flexibleRows.filter((r) => !settings.offCategoryIds.includes(r.id)),
+            flexAverage,
+          )}
+          closed={closed}
+          billsLeftCents={billsLeftCents(snapshot, month, today)}
+          days={daysLeft(month, today)}
         />
-        <button
-          type="button"
-          className="btn ghost"
-          aria-pressed={editing}
-          onClick={() => {
-            setEditing(!editing);
-            setKept([]);
-          }}
-        >
-          {editing ? "Done" : "Choose categories"}
-        </button>
-      </div>
-      {fresh && (typed.length === 0 || drafting) ? (
-        <SuggestBudget
-          key={month}
+        {third ? (
+          <p className="callout split">
+            <span>Third paycheck {shortDate(third.paydays.at(-1) ?? month)}</span>
+            <strong className="num">{formatDollars(third.routeToSavingsCents)} to savings</strong>
+          </p>
+        ) : null}
+        <div className="budget-tools">
+          <button
+            type="button"
+            className="btn ghost"
+            aria-pressed={editing}
+            onClick={() => {
+              setEditing(!editing);
+              setKept([]);
+            }}
+          >
+            {editing ? "Done" : "Choose categories"}
+          </button>
+        </div>
+        {fresh && (typed.length === 0 || drafting) ? (
+          <SuggestBudget
+            key={month}
+            month={month}
+            suggested={suggested}
+            typed={typed}
+            categories={snapshot.categories}
+            onOpenChange={(open) => setDraftMonth(open ? month : null)}
+            onSave={(next) => {
+              setRefocus(true);
+              return run(() => editors.saveLines(month, [...typed, ...next]));
+            }}
+            onCopy={opened?.copy ? () => run(() => editors.copyPrevious(month)) : undefined}
+          />
+        ) : null}
+        {group("flexible")}
+        <FixedChecklist
+          rows={bills}
           month={month}
-          suggested={suggested}
-          typed={typed}
-          categories={snapshot.categories}
-          onOpenChange={(open) => setDraftMonth(open ? month : null)}
-          onSave={(next) => {
-            setRefocus(true);
-            return run(() => editors.saveLines(month, [...typed, ...next]));
-          }}
-          onCopy={opened?.copy ? () => run(() => editors.copyPrevious(month)) : undefined}
+          readOnly={closed}
+          editing={editing}
+          off={settings.offCategoryIds}
+          paidCents={sums.paidCents}
+          totalCents={sums.totalCents}
+          onPlanned={savePlanned}
+          onTurnOff={toggle}
         />
-      ) : null}
-      {group("flexible")}
-      <FixedChecklist
-        rows={bills}
-        month={month}
-        readOnly={closed}
-        editing={editing}
-        off={settings.offCategoryIds}
-        paidCents={sums.paidCents}
-        totalCents={sums.totalCents}
-        onPlanned={savePlanned}
-        onTurnOff={toggle}
-      />
-      {group("non_monthly")}
-      <TurnedOff categories={turnedOff(snapshot.categories, shownOff)} onTurnOn={toggle} />
-      <SinkingFunds
-        plans={sinkingFunds(snapshot, today, settings)}
-        settings={settings}
-        scheduled={scheduled}
-        categories={snapshot.categories}
-        defaultDue={addDays(today, FUND_DEFAULT_DAYS)}
-        onChange={(next) => run(() => editors.saveSettings(next))}
-      />
+        {group("non_monthly")}
+        <Unused
+          count={unusedRows.length}
+          open={held !== null}
+          onToggle={() => setPinned(held ? null : { month, ids: unusedRows.map((r) => r.id) })}
+        >
+          <PlanGroup
+            title="Unused"
+            rows={unusedRows}
+            off={settings.offCategoryIds}
+            typeOf={(id) => variability.get(id)}
+            month={month}
+            view={view}
+            editing={editing}
+            readOnly={closed}
+            onPlanned={savePlanned}
+            onTurnOff={toggle}
+          />
+        </Unused>
+        <TurnedOff categories={turnedOff(snapshot.categories, shownOff)} onTurnOn={toggle} />
+        <SinkingFunds
+          plans={sinkingFunds(snapshot, today, settings)}
+          settings={settings}
+          scheduled={scheduled}
+          categories={snapshot.categories}
+          defaultDue={addDays(today, FUND_DEFAULT_DAYS)}
+          onChange={(next) => run(() => editors.saveSettings(next))}
+        />
+      </div>
     </div>
   );
 };
