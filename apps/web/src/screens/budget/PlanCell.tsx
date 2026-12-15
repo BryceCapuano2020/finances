@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useToast } from "../../components/Toast.tsx";
 import { formatDollars } from "../../lib/format.ts";
 import { centsToInput, parsePlanned } from "../../lib/moneyInput.ts";
+import { action } from "../../telemetry/action.ts";
 
 export const PlanCell = ({
   name,
@@ -71,6 +72,7 @@ export const PlanCell = ({
         ) : null}
         <input
           ref={input}
+          {...action("plan.set-planned")}
           className={`plan-input num r ${error ? "invalid" : ""}`}
           aria-label={`Plan for ${name}`}
           aria-invalid={error !== null}
@@ -92,6 +94,7 @@ export const PlanCell = ({
       ref={trigger}
       type="button"
       className={cents > 0 ? "plan-value num" : "plan-set"}
+      {...action("plan.set-planned")}
       aria-label={cents > 0 ? `Edit plan for ${name}` : `Set plan for ${name}`}
       onClick={() => setOpen(true)}
     >

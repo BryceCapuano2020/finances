@@ -19,7 +19,8 @@ const parseActionPoint = (raw: unknown): ActionPoint | null => {
   const input = raw as Record<string, unknown>;
   if (typeof input.action !== "string" || !isActionName(input.action)) return null;
   const numbers = NUMBER_FIELDS.map((field) => milliseconds(input[field]));
-  if (numbers.includes(null)) return null;
+  const settled = input.settledMs === undefined ? numbers[0] : milliseconds(input.settledMs);
+  if (numbers.includes(null) || settled === null) return null;
   const [durationMs, inputDelayMs, processingMs, presentationMs, requests, serverMs] =
     numbers as number[];
   return {
@@ -31,6 +32,7 @@ const parseActionPoint = (raw: unknown): ActionPoint | null => {
     presentationMs,
     requests,
     serverMs,
+    settledMs: settled,
   } as ActionPoint;
 };
 

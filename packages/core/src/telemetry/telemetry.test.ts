@@ -70,7 +70,7 @@ describe("metric points", () => {
       ),
     ).toEqual({
       indexes: ["owner"],
-      blobs: ["1", "request", "GET /api/snapshot", "GET", "200"],
+      blobs: ["2", "request", "GET /api/snapshot", "GET", "200"],
       doubles: [40, 3, 12, 900, 0],
     });
   });
@@ -87,10 +87,11 @@ describe("metric points", () => {
           presentationMs: 26,
           requests: 2,
           serverMs: 60,
+          settledMs: 310,
         },
         SINGLE_TENANT,
       ).doubles,
-    ).toEqual([120, 4, 90, 26, 2, 60]);
+    ).toEqual([120, 4, 90, 26, 2, 60, 310]);
   });
 
   it("indexes every point by an opaque tenant key", () => {

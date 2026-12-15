@@ -15,5 +15,10 @@ export const buildActionPoint = (interaction: Interaction, cost: ServerCost): Ac
     presentationMs: tenth(split.presentationMs),
     requests: cost.requests,
     serverMs: tenth(cost.serverMs),
+    settledMs: tenth(
+      cost.requests > 0
+        ? Math.max(split.durationMs, cost.settledAt - interaction.startTime)
+        : split.durationMs,
+    ),
   };
 };

@@ -10,6 +10,7 @@ const point = {
   presentationMs: 16,
   requests: 0,
   serverMs: 0,
+  settledMs: 40,
 };
 
 afterEach(() => vi.unstubAllGlobals());

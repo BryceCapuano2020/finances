@@ -119,6 +119,7 @@ export const Review = () => {
             disabled={r.cursor === null || r.cursor === 0}
             aria-label="Previous"
             {...action("review.previous")}
+            aria-keyshortcuts="ArrowLeft ArrowUp K"
             onClick={() => r.dispatch({ type: "prev" })}
           >
             <Key>←</Key>
@@ -132,6 +133,7 @@ export const Review = () => {
             disabled={r.cursor === null || r.cursor === total - 1}
             aria-label="Next"
             {...action("review.next")}
+            aria-keyshortcuts="ArrowRight ArrowDown J"
             onClick={() => r.dispatch({ type: "next" })}
           >
             <Key>→</Key>
@@ -160,6 +162,7 @@ export const Review = () => {
             disabled={r.depth === 0}
             aria-label="Undo"
             {...action("review.undo")}
+            aria-keyshortcuts="Meta+Z Control+Z"
             onClick={() => r.dispatch({ type: "undo" })}
           >
             <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />
