@@ -2521,33 +2521,47 @@ div.stale {
     order: 1;
     flex: 1 1 auto;
   }
-  .fund-grid td.saved,
-  .fund-grid td.setaside {
-    font-size: 12px;
-    color: var(--text-2);
+  .fund-grid tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-areas: "n n n x" "d t s m";
+    align-items: start;
+    gap: var(--s2) var(--s3);
   }
-  .fund-grid td.target {
-    order: 2;
-  }
-  .fund-grid td.due {
-    order: 3;
-    flex: 1 1 auto;
-  }
-  .fund-grid td.saved {
-    order: 4;
-  }
-  .fund-grid td.saved::before {
-    content: "Saved ";
-  }
-  .fund-grid td.setaside {
-    order: 5;
-  }
-  .fund-grid td.setaside::after {
-    content: " a month";
+  .fund-grid tbody th[scope="row"] {
+    grid-area: n;
+    align-self: center;
   }
   .fund-grid td.remove {
-    order: 6;
-    margin-left: auto;
+    grid-area: x;
+  }
+  .fund-grid td.due {
+    grid-area: d;
+  }
+  .fund-grid td.target {
+    grid-area: t;
+  }
+  .fund-grid td.saved {
+    grid-area: s;
+  }
+  .fund-grid td.setaside {
+    grid-area: m;
+  }
+  .fund-grid td[data-label] {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  .fund-grid td.due {
+    align-self: end;
+  }
+  .fund-grid td.target .cell-input {
+    margin-block: -12px;
+  }
+  .fund-grid td[data-label]::before {
+    content: attr(data-label);
+    font-size: 11px;
+    color: var(--text-2);
   }
   .accounts-grid tbody tr {
     display: grid;

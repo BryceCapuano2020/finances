@@ -1,12 +1,8 @@
-import type { Variability } from "../domain.ts";
-
 const MAX_SPILL = 0.25;
 
 export interface PlanInput {
   plannedCents: number;
-  rolloverCents: number;
   spentCents: number;
-  variability: Variability;
 }
 
 export interface PlanFigure {
@@ -25,28 +21,43 @@ export interface PlanSums {
   overCents: number;
 }
 
-const basisCents = (r: PlanInput): number =>
-  r.variability === "non_monthly" ? r.plannedCents : r.plannedCents + r.rolloverCents;
+export interface BillInput {
+  plannedCents: number;
+  spentCents: number;
+  unpaidCents: number;
+}
 
 const clamp = (value: number, top: number): number => Math.min(top, Math.max(0, value));
 
-export const planFigure = (r: PlanInput): PlanFigure | null => {
-  const planCents = basisCents(r);
-  if (r.plannedCents <= 0 || planCents <= 0) return null;
-  const gap = planCents - r.spentCents;
+export const planFigure = ({ plannedCents, spentCents }: PlanInput): PlanFigure | null => {
+  if (plannedCents <= 0) return null;
+  const gap = plannedCents - spentCents;
   return {
-    planCents,
-    spentCents: r.spentCents,
+    planCents: plannedCents,
+    spentCents,
     leftCents: Math.max(0, gap),
     overCents: Math.max(0, -gap),
-    fill: clamp(r.spentCents / planCents, 1),
-    spill: clamp(-gap / planCents, MAX_SPILL),
+    fill: clamp(spentCents / plannedCents, 1),
+    spill: clamp(-gap / plannedCents, MAX_SPILL),
   };
 };
 
-export const planSums = (rows: PlanInput[]): PlanSums => {
-  const plannedCents = rows.reduce((sum, r) => sum + (planFigure(r)?.planCents ?? 0), 0);
-  const spentCents = rows.reduce((sum, r) => sum + r.spentCents, 0);
+const sumsOf = (plannedCents: number, spentCents: number): PlanSums => {
   const gap = plannedCents - spentCents;
   return { plannedCents, spentCents, leftCents: Math.max(0, gap), overCents: Math.max(0, -gap) };
 };
+
+export const planSums = (rows: PlanInput[]): PlanSums =>
+  sumsOf(
+    rows.reduce((sum, r) => sum + (planFigure(r)?.planCents ?? 0), 0),
+    rows.reduce((sum, r) => sum + r.spentCents, 0),
+  );
+
+export const sectionSums = (sections: PlanInput[]): PlanSums =>
+  sumsOf(
+    sections.reduce((sum, s) => sum + s.plannedCents, 0),
+    sections.reduce((sum, s) => sum + s.spentCents, 0),
+  );
+
+export const billShownCents = (bill: BillInput): number =>
+  bill.unpaidCents === 0 && bill.spentCents > 0 ? bill.spentCents : bill.plannedCents;

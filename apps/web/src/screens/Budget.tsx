@@ -11,6 +11,7 @@ import {
   monthOf,
   planFigure,
   planSums,
+  sectionSums,
   sinkingFunds,
   thirdPaycheck,
   type Variability,
@@ -173,12 +174,9 @@ export const Budget = () => {
       : found.rows.filter((r) => !billed.has(r.id) && !idle(r) && notHeld(r));
   };
   const byPlan = view === "plan";
-  const planned = (key: Variability) => (r: PlanRow) =>
-    settings.offCategoryIds.includes(r.id) || planFigure({ ...r, variability: key }) !== null;
+  const planned = (r: PlanRow) => settings.offCategoryIds.includes(r.id) || planFigure(r) !== null;
   const unplanned = byPlan
-    ? (["flexible", "non_monthly"] as const).flatMap((key) =>
-        groupRows(key).filter((r) => !planned(key)(r)),
-      )
+    ? [...groupRows("flexible"), ...groupRows("non_monthly")].filter((r) => !planned(r))
     : [];
   const shared = {
     off: settings.offCategoryIds,
@@ -195,7 +193,7 @@ export const Budget = () => {
     return found && !drafting ? (
       <PlanGroup
         title={found.section.label}
-        rows={byPlan ? rows.filter(planned(key)) : rows}
+        rows={byPlan ? rows.filter(planned) : rows}
         {...(key === "flexible" ? { average: flexAverage } : {})}
         lumpy={key === "non_monthly"}
         {...shared}
@@ -203,18 +201,14 @@ export const Budget = () => {
     ) : null;
   };
   const counted = (r: { id: string }) => !settings.offCategoryIds.includes(r.id);
-  const planTotals = planSums([
-    ...groupRows("flexible")
-      .filter(counted)
-      .map((r) => ({ ...r, variability: "flexible" as const })),
-    ...groupRows("non_monthly")
-      .filter(counted)
-      .map((r) => ({ ...r, variability: "non_monthly" as const })),
-    ...bills
-      .filter(counted)
-      .map((b) => ({ ...b, rolloverCents: 0, variability: "fixed" as const })),
-  ]);
   const sums = billsPaid(snapshot, month, today);
+  const shownSums = (rows: PlanRow[]) => planSums(rows.filter(counted));
+  const planTotals = sectionSums([
+    shownSums(groupRows("flexible").filter(planned)),
+    shownSums(groupRows("non_monthly").filter(planned)),
+    shownSums(unplanned),
+    ...(bills.length > 0 ? [{ plannedCents: sums.totalCents, spentCents: sums.paidCents }] : []),
+  ]);
   useEffect(() => {
     if (!refocus || drafting) return;
     const cell = root.current?.querySelector<HTMLElement>(

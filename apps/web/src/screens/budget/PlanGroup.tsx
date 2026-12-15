@@ -26,24 +26,23 @@ const TYPE_LABEL: Record<Variability, string> = {
   flexible: "flexible",
   non_monthly: "non-monthly",
 };
-const figureOf = (r: PlanRow, variability: Variability): PlanFigure | null =>
-  planFigure({ ...r, variability });
-
 const heading = (
   view: PlanComparison,
   rows: PlanRow[],
   upcoming: boolean,
-  variability: Variability,
+  lumpy: boolean,
+  quiet: boolean,
   average?: FlexibleAverage,
 ): string | null => {
   if (view === "plan") {
-    const sums = planSums(rows.map((r) => ({ ...r, variability })));
+    const sums = planSums(rows);
+    if (quiet) return formatNet(sums.spentCents);
     return sums.plannedCents > 0
       ? `${formatNet(sums.spentCents)} of ${formatDollars(sums.plannedCents)} planned`
       : null;
   }
   const t = planTotals(rows, average);
-  if (variability === "non_monthly") return formatNet(t.spentCents);
+  if (lumpy) return formatNet(t.spentCents);
   if (average) return null;
   const reference = upcoming ? t.avgMonthCents : t.avgToDateCents;
   if (reference === 0) return formatNet(t.spentCents);
@@ -88,9 +87,17 @@ const Figures = ({
   if (row.hidden && view === "plan") return <td className="r" colSpan={2} />;
   if (view === "plan" && quiet)
     return (
-      <td className="num r" colSpan={2} data-label="Plan">
-        <PlanCell name={row.name} cents={row.plannedCents} readOnly={readOnly} onSave={onPlanned} />
-      </td>
+      <>
+        <td className="num r" data-label="Plan">
+          <PlanCell
+            name={row.name}
+            cents={row.plannedCents}
+            readOnly={readOnly}
+            onSave={onPlanned}
+          />
+        </td>
+        <td />
+      </>
     );
   if (view === "avg" && lumpy) return <td className="r" colSpan={2} />;
   if (view === "avg") {
@@ -154,18 +161,17 @@ export const PlanGroup = ({
 }) => {
   const { today } = useData();
   const upcoming = month > monthOf(today);
-  const kind: Variability = lumpy ? "non_monthly" : "flexible";
   const avg = view === "avg";
-  const aside =
-    typeOf || quiet
-      ? null
-      : heading(
-          view,
-          rows.filter((r) => !off.includes(r.id)),
-          upcoming,
-          kind,
-          average,
-        );
+  const aside = typeOf
+    ? null
+    : heading(
+        view,
+        rows.filter((r) => !off.includes(r.id)),
+        upcoming,
+        lumpy,
+        quiet,
+        average,
+      );
   const card = (
     <Card
       title={title}
@@ -183,7 +189,7 @@ export const PlanGroup = ({
         editing={editing}
       >
         {shownRows(rows, (r) => off.includes(r.id)).map((r) => {
-          const figure = avg ? null : figureOf(r, typeOf?.(r.id) ?? kind);
+          const figure = avg ? null : planFigure(r);
           const top = Math.max(r.avgMonthCents, r.spentCents);
           return (
             <tr key={r.id} className={`plan-row ${off.includes(r.id) ? "off" : ""}`}>

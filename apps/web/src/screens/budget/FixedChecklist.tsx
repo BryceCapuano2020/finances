@@ -1,4 +1,4 @@
-import type { IsoMonth } from "@finances/core";
+import { billShownCents, type IsoMonth } from "@finances/core";
 import { Check, Clock } from "lucide-react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { Card } from "../../components/ui.tsx";
@@ -62,6 +62,7 @@ export const FixedChecklist = ({
               <PlanCell
                 name={r.name}
                 cents={r.plannedCents}
+                shownCents={billShownCents(r)}
                 readOnly={readOnly}
                 onSave={(cents) => onPlanned(r.id, cents)}
               />

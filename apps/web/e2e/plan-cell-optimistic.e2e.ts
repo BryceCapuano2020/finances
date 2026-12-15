@@ -14,8 +14,7 @@ const openPlan = async (page: Page, onPut: (route: Route) => unknown) => {
   );
 };
 
-const firstCell = (page: Page) =>
-  page.getByRole("button", { name: /^(Edit|Set) plan for/ }).first();
+const firstCell = (page: Page) => page.getByRole("button", { name: "Edit plan for Streaming" });
 
 const enterPlan = async (page: Page) => {
   await firstCell(page).click();

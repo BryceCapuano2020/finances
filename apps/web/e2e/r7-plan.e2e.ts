@@ -202,3 +202,49 @@ test("on a phone each plan figure has its label above it", async ({ page }) => {
   );
   expect(stacked).toEqual(["column", "column", "column"]);
 });
+
+test("the header is the sum of the section headings, and paid bills show what was paid", async ({
+  page,
+}) => {
+  await openDemo(page, "/plan");
+  await againstPlan(page);
+  const cents = (text: string) => Math.round(Number(text.replace(/[^0-9.-]/g, "")) * 100);
+  const aside = (name: string) => group(page, name).locator(".card-head .aside").innerText();
+  const pair = async (name: string) =>
+    ((await aside(name)).match(/[+]?\$[\d,]+/g) ?? []).map((t) =>
+      t.startsWith("+") ? -cents(t) : cents(t),
+    );
+  const [flexSpent = 0, flexPlan = 0] = await pair("Flexible");
+  const [billsPaid = 0, billsPlan = 0] = await pair("Bills");
+  const [yearSpent = 0, yearPlan = 0] = await pair("Non-monthly");
+  const [loose = 0] = await pair("Unplanned");
+  const value = (label: string) =>
+    page
+      .locator('section[aria-label="Budget pace"] .tile')
+      .filter({ has: page.locator(".label", { hasText: new RegExp(`^${label}$`) }) })
+      .locator(".value")
+      .innerText();
+  const planned = flexPlan + billsPlan + yearPlan;
+  const spent = flexSpent + billsPaid + yearSpent + loose;
+  expect(cents(await value("Planned"))).toBe(planned);
+  expect(cents(await value("Spent"))).toBe(spent);
+  expect(cents(await value("Left"))).toBe(planned - spent);
+  const bills = group(page, "Bills").locator("tbody tr");
+  const shown = await bills.locator("td:nth-child(4)").allInnerTexts();
+  expect(shown.reduce((sum, t) => sum + cents(t), 0)).toBe(billsPlan);
+  await expect(bills.filter({ hasText: "Gas & electric" }).locator("td").nth(2)).not.toHaveText(
+    "$100",
+  );
+});
+
+test("on a phone each sinking fund figure has its label above it", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openDemo(page, "/plan");
+  const cells = group(page, "Sinking funds").locator("tbody tr").first().locator("td[data-label]");
+  const labels = await cells.evaluateAll((els) =>
+    els.map((e) => getComputedStyle(e, "::before").content),
+  );
+  expect(labels).toEqual(['"Target"', '"Saved"', '"Monthly"']);
+  const tops = await cells.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+  expect(new Set(tops).size).toBe(1);
+});

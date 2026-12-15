@@ -14,11 +14,13 @@ const planButton = (name: string, own: HTMLButtonElement | null) =>
 export const PlanCell = ({
   name,
   cents,
+  shownCents = cents,
   readOnly = false,
   onSave,
 }: {
   name: string;
   cents: number;
+  shownCents?: number;
   readOnly?: boolean;
   onSave: (cents: number) => void;
 }) => {
@@ -63,7 +65,7 @@ export const PlanCell = ({
     close(focusAfter);
   };
 
-  if (readOnly) return <span className="plan-static num">{formatDollars(cents)}</span>;
+  if (readOnly) return <span className="plan-static num">{formatDollars(shownCents)}</span>;
 
   if (open) {
     return (
@@ -101,7 +103,7 @@ export const PlanCell = ({
       aria-label={cents > 0 ? `Edit plan for ${name}` : `Set plan for ${name}`}
       onClick={() => setOpen(true)}
     >
-      {cents > 0 ? formatDollars(cents) : "Set"}
+      {cents > 0 ? formatDollars(shownCents) : "Set"}
     </button>
   );
 };

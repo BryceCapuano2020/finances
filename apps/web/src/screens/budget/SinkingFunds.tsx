@@ -83,7 +83,7 @@ export const SinkingFunds = ({
                       onChange={(v) => onChange(upsertFund(settings, { ...fund, dueDate: v }))}
                     />
                   </td>
-                  <td className="num r target">
+                  <td className="num r target" data-label="Target">
                     <PlannedCell
                       name={`${name} target`}
                       cents={fund.targetCents}
@@ -93,8 +93,10 @@ export const SinkingFunds = ({
                       }
                     />
                   </td>
-                  <td className="num r saved">{formatDollars(plan?.savedCents ?? 0)}</td>
-                  <td className="num r setaside">
+                  <td className="num r saved" data-label="Saved">
+                    {formatDollars(plan?.savedCents ?? 0)}
+                  </td>
+                  <td className="num r setaside" data-label="Monthly">
                     {formatDollars(plan?.monthlySetAsideCents ?? 0)}
                   </td>
                   <td className="r remove">
