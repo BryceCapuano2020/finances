@@ -5,6 +5,9 @@ The owner decides taste. Agents check everything else, and no agent grades its o
 ## Freeze
 No new features merge until the gate runs. Fixes, the Chase confirm repair and the gate itself continue. Open feature PRs wait for a verifier PASS.
 
+## Figures live in core
+Every number shown is computed in `packages/core`, including sums, differences, rounding and which rows count. Web and iOS only lay out and format what core returns. A boundary test fails on money math in `apps/web`. Its allowlist of old files only shrinks.
+
 ## Per feature
 1. **Spec.** Product Vision writes `private/specs/<feature>.md`:
    - checks written as "when X, then Y", each one visible in a browser
