@@ -9,7 +9,7 @@ import {
 import { usePhone } from "../../hooks/usePhone.ts";
 
 export interface TipSpot {
-  merchant: string;
+  key: string;
   top: number;
   left: number;
 }
@@ -23,7 +23,7 @@ const spotFor = (target: EventTarget | null, selector: string): TipSpot | null =
   const name = block?.querySelector(".merchant-name");
   if (!hit || !block || !name) return null;
   return {
-    merchant: block.dataset.merchant ?? "",
+    key: block.dataset.merchant ?? "",
     top: block.getBoundingClientRect().bottom + 4,
     left: name.getBoundingClientRect().left,
   };

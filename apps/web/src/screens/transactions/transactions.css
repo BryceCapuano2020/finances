@@ -63,15 +63,3 @@
     min-height: 44px;
   }
 }
-.merchant-tip {
-  position: fixed;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
-  width: auto;
-  animation: fade-in var(--dur) var(--ease) both;
-}
-.merchant-tip-avg {
-  display: flex;
-  flex-direction: column;
-}

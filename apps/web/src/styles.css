@@ -4017,6 +4017,7 @@ tr:focus-within .account-actions .btn.icon-only,
   display: flex;
   flex-direction: column;
   gap: var(--s1);
+  animation: fade-in var(--dur) var(--ease) both;
 }
 .trend-avg {
   display: flex;
