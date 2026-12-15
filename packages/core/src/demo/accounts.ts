@@ -38,6 +38,10 @@ export const demoAccounts = (): Account[] => [
   account("card3", "Card 3", "credit", 45),
   account("brokerage", "Brokerage", "investment", 61_400),
   account("ira", "Roth IRA", "investment", 58_200),
-  { ...account("auto", "Auto loan", "loan", -6_200), updatedAt: "2030-12-02T08:00:00Z" },
+  {
+    ...account("auto", "Auto loan", "loan", -6_200),
+    institution: "Quarry Savings",
+    updatedAt: "2030-12-02T08:00:00Z",
+  },
   { ...account("monarch:history-1", "Monarch history", "cash", 5_000), closedOn: "2030-01-01" },
 ];

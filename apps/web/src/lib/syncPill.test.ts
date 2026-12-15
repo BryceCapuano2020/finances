@@ -36,27 +36,39 @@ describe("pillView", () => {
     ok: true,
     counts: {},
   });
-  const item = (error: string | null): PlaidItem => ({
+  const item = (error: string | null, lastSyncedAt: string | null = null): PlaidItem => ({
     itemId: "i",
     institutionName: "Bank",
     error,
     createdAt: "2030-01-01T00:00:00Z",
     status: "live",
     consentExpiresAt: null,
-    lastSyncedAt: null,
+    lastSyncedAt,
     syncRequested: false,
     historyReady: true,
     newAccounts: false,
   });
 
   it("reads healthy syncs as an age", () => {
-    const view = pillView({ plaid: ok("2030-12-10T11:47:00Z") }, [item(null)], now);
+    const view = pillView(
+      { plaid: ok("2030-12-10T11:47:00Z") },
+      [item(null, "2030-12-10T11:47:00Z")],
+      now,
+    );
     expect(view).toEqual({ text: "13m", aria: "Last sync 13m", alert: false });
+  });
+  it("counts the last successful bank check, not a scheduled run that fetched nothing", () => {
+    const view = pillView(
+      { plaid: ok("2030-12-10T10:00:00Z") },
+      [item(null, "2030-12-09T22:00:00Z")],
+      now,
+    );
+    expect(view).toMatchObject({ text: "14h", alert: true });
   });
   it("flags a bank that needs a reconnect", () => {
     const view = pillView(
       { plaid: ok("2030-12-10T11:47:00Z") },
-      [item("ITEM_LOGIN_REQUIRED")],
+      [item("ITEM_LOGIN_REQUIRED", "2030-12-10T11:47:00Z")],
       now,
     );
     expect(view).toEqual({
@@ -79,7 +91,7 @@ describe("pillView", () => {
         plaid: ok("2029-11-01T00:00:00Z"),
         monarch: { ...ok("2030-12-10T11:59:50Z"), source: "monarch" },
       },
-      [item(null)],
+      [item(null, "2029-11-01T00:00:00Z")],
       now,
     );
     expect(view.text).toBe("404d");

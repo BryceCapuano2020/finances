@@ -737,6 +737,11 @@ button.chip[aria-pressed="true"] {
 .accounts-grid .c-institution {
   width: 22%;
 }
+.accounts-grid td.institution {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .accounts-grid .c-age {
   width: 12%;
 }

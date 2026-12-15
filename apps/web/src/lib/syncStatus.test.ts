@@ -1,6 +1,6 @@
 import type { SyncResult } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { latestSyncAt, latestSyncFailed } from "./syncStatus.ts";
+import { latestSyncFailed } from "./syncStatus.ts";
 
 const r = (source: SyncResult["source"], finishedAt: string): SyncResult => ({
   source,
@@ -8,33 +8,6 @@ const r = (source: SyncResult["source"], finishedAt: string): SyncResult => ({
   finishedAt,
   ok: true,
   counts: { transactions: 1 },
-});
-
-describe("latestSyncAt", () => {
-  it("reads the plaid sync", () => {
-    expect(latestSyncAt({ plaid: r("plaid", "2030-12-10T09:00:00Z") })).toBe(
-      "2030-12-10T09:00:00Z",
-    );
-  });
-  it("does not count a Monarch import", () => {
-    expect(
-      latestSyncAt({
-        monarch: r("monarch", "2030-12-10T09:00:00Z"),
-        plaid: r("plaid", "2030-12-10T08:00:00Z"),
-      }),
-    ).toBe("2030-12-10T08:00:00Z");
-    expect(latestSyncAt({ monarch: r("monarch", "2030-12-10T09:00:00Z") })).toBeNull();
-  });
-  it("ignores a failed plaid sync", () => {
-    expect(
-      latestSyncAt({
-        plaid: { ...r("plaid", "2030-12-10T08:00:00Z"), ok: false },
-      }),
-    ).toBeNull();
-  });
-  it("is null when nothing synced", () => {
-    expect(latestSyncAt({ monarch: null, plaid: null })).toBeNull();
-  });
 });
 
 describe("latestSyncFailed", () => {

@@ -5,16 +5,13 @@ import {
   CirclePlus,
   Clock,
   CloudOff,
-  CreditCard,
   Inbox,
   KeyRound,
-  Landmark,
   LoaderCircle,
   Pause,
   Play,
   RefreshCw,
   Trash2,
-  TrendingUp,
   Unplug,
 } from "lucide-react";
 import type { Ref } from "react";
@@ -23,6 +20,7 @@ import { Chip } from "../../components/Chip.tsx";
 import { Reveal } from "../../components/Reveal.tsx";
 import { StatusChip } from "../../components/StatusChip.tsx";
 import { type ItemKind, itemView, type PlaidItem } from "../../lib/plaid.ts";
+import { AccountLogo } from "../accounts/AccountLogo.tsx";
 
 const STATE_ICONS: Record<ItemKind, LucideIcon> = {
   synced: CircleCheck,
@@ -42,7 +40,6 @@ export const BankRow = ({
   expanded,
   unavailable,
   title,
-  icon,
   panel,
   onToggle,
   onReview,
@@ -57,7 +54,6 @@ export const BankRow = ({
   expanded: boolean;
   unavailable: boolean;
   title: string | undefined;
-  icon: "bank" | "card" | "trend";
   panel: React.ReactNode;
   onToggle: () => void;
   onReview: () => void;
@@ -68,14 +64,11 @@ export const BankRow = ({
 }) => {
   const view = itemView(item, nowMs);
   const StateIcon = STATE_ICONS[view.kind];
-  const Icon = icon === "card" ? CreditCard : icon === "trend" ? TrendingUp : Landmark;
   const disabled = { "aria-disabled": unavailable, title } as const;
   return (
     <div className={`brow${view.kind === "revoked" ? " revoked" : ""}`} ref={ref}>
       <div className="brow-who">
-        <span className="px-ico">
-          <Icon aria-hidden="true" strokeWidth={2} />
-        </span>
+        <AccountLogo institution={item.institutionName} />
         <div>
           <b>{item.institutionName}</b>
           <div className="brow-chips">
