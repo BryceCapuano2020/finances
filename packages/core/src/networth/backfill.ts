@@ -1,4 +1,5 @@
 import type { Account, Cents, DatedBalance, IsoDate, Transaction } from "../domain.ts";
+import { upperBound } from "./bisect.ts";
 
 export interface BackfillPlan {
   start: IsoDate;
@@ -32,9 +33,12 @@ export const planBackfill = (
   const settled = transactions.filter(
     (t) => t.accountId === account.id && !t.pending && t.date <= first.date,
   );
+  const ordered = [...settled].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const after: Cents[] = new Array(ordered.length + 1).fill(0);
+  for (let i = ordered.length - 1; i >= 0; i--)
+    after[i] = (after[i + 1] as Cents) + (ordered[i] as Transaction).amountCents;
   const valueAt = (date: IsoDate): Cents =>
-    first.balanceCents -
-    settled.filter((t) => t.date > date).reduce((s, t) => s + t.amountCents, 0);
+    first.balanceCents - (after[upperBound(ordered, date, (t) => t.date)] as Cents);
   const changeDates = [...new Set(settled.map((t) => t.date))].filter(
     (d) => d >= start && d < first.date,
   );

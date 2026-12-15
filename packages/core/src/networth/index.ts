@@ -11,6 +11,7 @@ export { isBackfillBlocked } from "./backfill.ts";
 export { groupAccounts, isDebt } from "./groups.ts";
 
 import { type BackfillPlan, isBackfillBlocked, planBackfill, switchDate } from "./backfill.ts";
+import { upperBound } from "./bisect.ts";
 import { isDebt } from "./groups.ts";
 import { smoothDips } from "./smooth.ts";
 
@@ -32,7 +33,11 @@ const byDate = (a: DatedBalance, b: DatedBalance): number =>
 
 const groupByAccount = (balances: DatedBalance[]): Map<string, DatedBalance[]> => {
   const groups = new Map<string, DatedBalance[]>();
-  for (const b of balances) groups.set(b.accountId, [...(groups.get(b.accountId) ?? []), b]);
+  for (const b of balances) {
+    const group = groups.get(b.accountId);
+    if (group) group.push(b);
+    else groups.set(b.accountId, [b]);
+  }
   for (const [id, group] of groups) groups.set(id, smoothDips(group.sort(byDate)));
   return groups;
 };
@@ -47,7 +52,7 @@ const buildTimeline = (
   const closedOn = account?.closedOn;
   const valueAt = (date: IsoDate): Cents | null => {
     if (closedOn && date >= closedOn) return null;
-    const latest = known.findLast((b) => b.date <= date);
+    const latest = known[upperBound(known, date, (b) => b.date) - 1];
     if (latest) return latest.balanceCents;
     return backfill && date >= backfill.start ? backfill.valueAt(date) : null;
   };
@@ -67,8 +72,9 @@ const buildTimelines = (input: NetWorthInput, from: IsoDate, backfill: boolean):
   const blocked = !backfill || isBackfillBlocked(input.accounts);
   const switched = switchDate(input.accounts, input.balances);
   const start = from > switched ? from : switched;
+  const accountsById = new Map(input.accounts.map((a) => [a.id, a]));
   return [...groupByAccount(input.balances)].flatMap(([accountId, known]) => {
-    const account = input.accounts.find((a) => a.id === accountId);
+    const account = accountsById.get(accountId);
     const first = known[0];
     const plan = blocked || !first ? null : planBackfill(account, first, input.transactions, start);
     const timeline = buildTimeline(account, known, plan);

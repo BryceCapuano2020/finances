@@ -288,13 +288,17 @@ it("undoes runs newest first, rewinds the cursor, pauses, and resumes", async ()
 const listed = async (send: (path: string) => Promise<Response>) =>
   ((await (await send("/items")).json()) as { items: { historyReady: boolean }[] }).items;
 
-it("marks a preview item ready when Plaid reports its history done, without a webhook", async () => {
-  const { send } = await setup({
+it("marks a preview item ready after the list, without a webhook and without waiting on Plaid", async () => {
+  const { send, fake } = await setup({
     "/transactions/sync": {
       ...transactionPages[0],
       transactions_update_status: "HISTORICAL_UPDATE_COMPLETE",
     },
   });
+  const plaidCalls = () => fake.seen.filter((s) => s.path === "/transactions/sync").length;
+  const before = plaidCalls();
+  expect((await listed(send))[0]?.historyReady).toBe(false);
+  expect(plaidCalls()).toBe(before + 1);
   expect((await listed(send))[0]?.historyReady).toBe(true);
 });
 

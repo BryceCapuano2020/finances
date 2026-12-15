@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import type { Env } from "../../env.ts";
 import { ledgerFor, type PlaidConfig, type PlaidDeps, PlaidError } from "./client.ts";
 import { type Ctx, handle } from "./handle.ts";
-import { plaidItems } from "./items.ts";
+import { type PlaidItems, type PublicItem, plaidItems } from "./items.ts";
 import { linkReviewRoutes } from "./link-review.ts";
 import { institutionLogos } from "./logos.ts";
 import { historyDone } from "./pages.ts";
@@ -45,6 +45,22 @@ const linkItem = async (
     clock(deps).toISOString(),
   );
   return res.item_id;
+};
+
+const gatheringHistory = (listed: PublicItem[]) =>
+  listed.filter((item) => item.status === "preview" && !item.historyReady);
+
+const markHistoryReady = async (
+  items: PlaidItems,
+  api: PlaidConfig["api"],
+  gathering: PublicItem[],
+  stamp: string,
+) => {
+  for (const item of gathering) {
+    const token = await items.accessToken(item.itemId);
+    if (token && (await historyDone(api, token)))
+      await items.patch(item.itemId, { historyReady: true }, stamp);
+  }
 };
 
 const removeAtPlaid = (api: PlaidConfig["api"], accessToken: string) =>
@@ -140,14 +156,14 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
       "/items",
       handle(deps, async (c, { api, vault }) => {
         const items = plaidItems(c.env.DB, vault);
+        const listed = await items.list();
         const stamp = clock(deps).toISOString();
-        for (const item of await items.list()) {
-          if (item.status !== "preview" || item.historyReady) continue;
-          const token = await items.accessToken(item.itemId);
-          if (token && (await historyDone(api, token)))
-            await items.patch(item.itemId, { historyReady: true }, stamp);
-        }
-        return c.json({ items: await items.list() });
+        const gathering = gatheringHistory(listed);
+        if (gathering.length > 0)
+          c.executionCtx.waitUntil(
+            markHistoryReady(items, api, gathering, stamp).catch(() => undefined),
+          );
+        return c.json({ items: listed });
       }),
     )
     .delete("/items/:id", removeItem(deps))
