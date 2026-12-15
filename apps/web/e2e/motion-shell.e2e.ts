@@ -19,14 +19,20 @@ const sawLeaving = (page: Page) =>
 test.describe("shell motion", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("opening Settings sub-pages leaves the Settings row where it is", async ({ page }) => {
+  test("Settings opens downward after Wealth and the foot does not move", async ({ page }) => {
     await openDemo(page, "/spending");
     const settings = nav(page).getByRole("link", { name: /^Settings/ });
-    const before = await settings.boundingBox();
+    const wealth = nav(page).getByRole("link", { name: /^Wealth/ });
+    const wealthBox = await wealth.boundingBox();
+    const settingsBox = await settings.boundingBox();
+    expect(settingsBox?.y).toBeGreaterThan((wealthBox?.y ?? 0) + (wealthBox?.height ?? 0) - 1);
+    const foot = await page.locator(".nav-foot").boundingBox();
     await settings.click();
-    await expect(nav(page).getByRole("link", { name: "Display" })).toBeVisible();
-    const after = await settings.boundingBox();
-    expect(after?.y).toBe(before?.y);
+    const display = nav(page).getByRole("link", { name: "Display" });
+    await expect(display).toBeVisible();
+    expect((await display.boundingBox())?.y).toBeGreaterThan(settingsBox?.y ?? 0);
+    expect(await page.locator(".nav-foot").boundingBox()).toEqual(foot);
+    await expect(page.locator(".nav-foot").getByRole("link", { name: /Settings/ })).toHaveCount(0);
   });
 
   test("a replaced toast updates in place and leaves with an exit", async ({ page }) => {

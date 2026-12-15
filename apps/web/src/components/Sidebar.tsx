@@ -1,6 +1,6 @@
 import { Search } from "lucide-react";
 import type { ReactNode } from "react";
-import { hasPages, parentPage, ROOMS, type Room, roomOf } from "../lib/hashRoute.ts";
+import { hasPages, parentPage, type Room, roomOf } from "../lib/hashRoute.ts";
 import { useLayers } from "./Layers.tsx";
 import { roomIcon, SIDEBAR_ROOMS, usePageHref, useRoomHref } from "./nav.ts";
 import { Reveal } from "./Reveal.tsx";
@@ -86,10 +86,6 @@ export const Sidebar = ({
           {demo ? <span className="chip accent">Demo</span> : null}
           {sync}
         </div>
-        <RoomLink room={ROOMS.settings} active={current === "settings"} />
-        <Reveal open={current === "settings"}>
-          <RoomPages room={ROOMS.settings} route={route} />
-        </Reveal>
       </div>
     </nav>
   );

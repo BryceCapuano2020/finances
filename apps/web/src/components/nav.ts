@@ -12,7 +12,7 @@ const ICONS: Record<RoomId, LucideIcon> = {
 
 const rooms = (ids: RoomId[]): Room[] => ids.map((id) => ROOMS[id]);
 
-export const SIDEBAR_ROOMS = rooms(["spending", "review", "plan", "wealth"]);
+export const SIDEBAR_ROOMS = rooms(["spending", "review", "plan", "wealth", "settings"]);
 export const TAB_ROOMS = rooms(["spending", "plan", "wealth", "review"]);
 
 export const roomIcon = (room: Room): LucideIcon => ICONS[room.id];

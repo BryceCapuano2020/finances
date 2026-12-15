@@ -3778,22 +3778,8 @@ main:focus {
 }
 .nav-foot {
   margin-top: auto;
-  display: flex;
-  flex-direction: column;
-}
-.nav-foot > .nav-meta {
-  order: 1;
-  margin-bottom: var(--s2);
-}
-.nav-foot > .reveal {
-  order: 2;
-}
-.nav-foot .nav-pages {
-  margin-top: var(--s1);
-  border-top: 1px solid var(--line);
-}
-.nav-foot > .room-link {
-  order: 3;
+  flex: none;
+  height: calc(24px + var(--s2));
 }
 .nav-meta {
   min-height: 24px;
@@ -3805,13 +3791,6 @@ main:focus {
 }
 .nav-meta .chip {
   margin-left: var(--s3);
-}
-.nav-foot .room-link {
-  color: var(--text-2);
-}
-.nav-foot .room-icon {
-  background: none;
-  color: var(--text-2);
 }
 .nav .sync-pill:not(.stale) {
   background: none;
@@ -3846,9 +3825,6 @@ main:focus {
   }
   .nav-pages {
     padding-bottom: var(--s1);
-  }
-  .nav-foot {
-    gap: 0;
   }
 }
 .roomhead-end {
