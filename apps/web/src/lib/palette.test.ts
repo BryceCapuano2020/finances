@@ -1,7 +1,7 @@
 import type { Account, Category } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { asMerchant, type Transaction } from "./merchant.ts";
-import { chordHash, paletteKey, paletteResults } from "./palette.ts";
+import { chordHash, ghostCompletion, paletteKey, paletteResults } from "./palette.ts";
 
 const tx = (id: string, merchant: string, date = "2030-12-01", amountCents = -500): Transaction =>
   ({
@@ -117,7 +117,7 @@ describe("paletteResults", () => {
     });
     expect(paletteResults("hide grocer", data)[0]).toMatchObject({
       kind: "setting",
-      href: "#/settings/categories?category=c1&focus=hide",
+      command: { type: "hide-category", id: "c1" },
     });
     expect(paletteResults("merge grocer", data)[0]).toMatchObject({
       href: "#/settings/categories?category=c1&focus=merge",
@@ -145,5 +145,71 @@ describe("chordHash", () => {
     expect(chordHash("i", "#/spending")).toBe("#/review");
     expect(chordHash("w", "#/spending")).toBe("#/wealth");
     expect(chordHash("q", "#/spending")).toBeNull();
+  });
+});
+
+describe("typo tolerance", () => {
+  const restaurants = { ...data, categories: [{ id: "c9", name: "Restaurants" } as Category] };
+  it("finds a category despite a missing letter or a swap", () => {
+    expect(paletteResults("resturant", restaurants)[0]).toMatchObject({ label: "Restaurants" });
+    expect(paletteResults("restuarant", restaurants)[0]).toMatchObject({ label: "Restaurants" });
+  });
+  it("finds a merchant despite a typo", () => {
+    expect(paletteResults("bluebrid", data).some((r) => r.label === "Bluebird Coffee")).toBe(true);
+  });
+  it("does not match short or unrelated words", () => {
+    expect(paletteResults("xyz", data)).toEqual([]);
+    expect(paletteResults("suggest", data)).toEqual([]);
+  });
+});
+
+describe("ghostCompletion", () => {
+  it("completes from the first result that starts with the query", () => {
+    const results = paletteResults("corn", data);
+    expect(ghostCompletion("corn", results)).toBe("Corner Market");
+  });
+  it("is empty when nothing starts with the query or it already matches", () => {
+    expect(ghostCompletion("resturant", paletteResults("resturant", data))).toBe("");
+    expect(ghostCompletion("Corner Market", paletteResults("Corner Market", data))).toBe("");
+    expect(ghostCompletion("", paletteResults("", data))).toBe("");
+  });
+});
+
+describe("in place commands", () => {
+  const rich = {
+    transactions: transactions.map((t, i) => ({ ...t, categoryId: i === 1 ? "c2" : null })),
+    accounts: [{ id: "a1", name: "Everyday Checking 0000" } as Account],
+    categories: [
+      { id: "c1", name: "Groceries" } as Category,
+      { id: "c2", name: "Coffee" } as Category,
+    ],
+  };
+  it("hides an account and a category in place", () => {
+    expect(paletteResults("hide account everyday", rich)[0]).toMatchObject({
+      label: "Hide account Everyday Checking 0000",
+      command: { type: "hide-account", id: "a1" },
+    });
+    expect(paletteResults("hide groceries", rich)[0]).toMatchObject({
+      label: "Hide Groceries",
+      command: { type: "hide-category", id: "c1" },
+    });
+  });
+  it("merges one category into another", () => {
+    expect(paletteResults("merge coffee into groceries", rich)[0]).toMatchObject({
+      label: "Merge Coffee into Groceries",
+      command: { type: "merge-category", fromId: "c2", intoId: "c1" },
+    });
+  });
+  it("recategorizes every row of a merchant", () => {
+    expect(paletteResults("recategorize corner market to groceries", rich)[0]).toMatchObject({
+      label: "Recategorize Corner Market to Groceries",
+      hint: "2 transactions",
+      command: { type: "recategorize", ids: ["1", "3"], categoryId: "c1" },
+    });
+  });
+  it("offers nothing for an unknown target", () => {
+    expect(paletteResults("recategorize zzzz to groceries", rich).some((r) => r.command)).toBe(
+      false,
+    );
   });
 });

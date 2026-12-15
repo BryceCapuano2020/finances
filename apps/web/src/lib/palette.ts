@@ -1,14 +1,17 @@
 import type { Account, Category } from "@finances/core";
 import { longDay } from "./dates.ts";
 import { formatCents } from "./format.ts";
+import { nearText } from "./fuzzy.ts";
 import { buildHash, parseHash, ROOMS, transactionHref } from "./hashRoute.ts";
 import { merchantKey, rowTitle, type Transaction } from "./merchant.ts";
+import { commandItems, type PaletteCommand } from "./paletteCommands.ts";
 
 export interface PaletteItem {
   kind: "page" | "action" | "setting" | "category" | "account" | "merchant" | "transaction";
   label: string;
   hint: string;
   href: string;
+  command?: PaletteCommand;
 }
 
 export interface PaletteData {
@@ -155,12 +158,13 @@ export const paletteKey = (item: PaletteItem): string => `${item.kind}|${item.hr
 const MAX_RESULTS = 12;
 const MAX_TRANSACTIONS = 5;
 
-const matches = (e: Entry, q: string): boolean => squash(`${e.label} ${e.words}`).includes(q);
+const matches = (e: Entry, q: string): boolean =>
+  squash(`${e.label} ${e.words}`).includes(q) || nearText(q, `${e.label} ${e.words}`);
 
 export const paletteResults = (query: string, data: PaletteData): PaletteItem[] => {
   const q = squash(query);
   if (!q) return PAGES;
-  const has = (text: string) => squash(text).includes(q);
+  const has = (text: string) => squash(text).includes(q) || nearText(q, text);
   const institutions = new Map((data.accounts ?? []).map((a) => [a.id, a.institution]));
   const titled = data.transactions.map((t) => ({
     t,
@@ -214,13 +218,27 @@ export const paletteResults = (query: string, data: PaletteData): PaletteItem[] 
         href: transactionHref(t.id),
       }),
     );
+  const commands = commandItems(query, data);
+  const taken = new Set(commands.map((c) => c.label));
   return [
+    ...commands,
     ...PAGES.filter((p) => matches(p, q)),
     ...ACTIONS.filter((a) => matches(a, q)),
     ...categories,
     ...accounts,
-    ...[...SETTINGS, ...categorySettings(data.categories ?? [])].filter((e) => matches(e, q)),
+    ...[...SETTINGS, ...categorySettings(data.categories ?? [])].filter(
+      (e) => matches(e, q) && !taken.has(e.label),
+    ),
     ...merchants,
     ...found,
   ].slice(0, MAX_RESULTS);
+};
+
+export const ghostCompletion = (query: string, results: PaletteItem[]): string => {
+  const typed = query.toLowerCase();
+  if (!typed.trim()) return "";
+  const hit = results.find(
+    (r) => r.label.length > query.length && r.label.toLowerCase().startsWith(typed),
+  );
+  return hit ? hit.label : "";
 };

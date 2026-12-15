@@ -1,4 +1,4 @@
-import { type SourceName, updateTransaction } from "@finances/core";
+import { type SourceName, updateTransaction, updateTransactions } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
 import { boundedInt } from "../parse.ts";
@@ -51,6 +51,13 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
     const offset = parseOffset(c.req.query("offset"));
     if (offset === null) return bad("offset must be an integer from 0 to 1000000");
     return c.json(await store().transactions({ ...query, limit, offset }));
+  });
+
+  app.patch("/transactions", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const outcome = await store().run(updateTransactions, body);
+    if (outcome.ok) return c.json({ ok: true });
+    return outcome.code === "invalid_input" ? bad(outcome.message) : notFound("transaction");
   });
 
   app.patch("/transactions/:id", async (c) => {

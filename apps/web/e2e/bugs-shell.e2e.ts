@@ -38,8 +38,8 @@ test.describe("shell bugs at 1440", () => {
     await openDemo(page, "/spending");
     await search(page, "hide pets");
     await page.keyboard.press("Enter");
-    await expect(page.locator(".drawer")).toBeVisible();
-    await expect(page.locator(".drawer").getByRole("switch", { name: "Hide" })).toBeFocused();
+    await expect(page.getByText("Pets hidden")).toBeVisible();
+    await expect(page.locator(".drawer")).toHaveCount(0);
 
     await search(page, "merge pets");
     await page.keyboard.press("Enter");

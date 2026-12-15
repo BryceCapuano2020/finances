@@ -1,7 +1,8 @@
 import { useContext, useLayoutEffect, useRef, useState } from "react";
 import { DataContext } from "../data.tsx";
-import { paletteKey, paletteResults } from "../lib/palette.ts";
+import { ghostCompletion, type PaletteItem, paletteKey, paletteResults } from "../lib/palette.ts";
 import { useLayer } from "./useLayer.ts";
+import { usePaletteRun } from "./usePaletteRun.ts";
 
 export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
   const snapshot = useContext(DataContext)?.snapshot;
@@ -20,8 +21,12 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
     input.current?.focus();
   }, []);
 
-  const go = (href: string) => {
-    window.location.hash = href;
+  const runCommand = usePaletteRun();
+  const ghost = ghostCompletion(text, results);
+
+  const go = (item: PaletteItem) => {
+    if (item.command) runCommand(item.command);
+    else window.location.hash = item.href;
     onClose();
   };
 
@@ -35,29 +40,41 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
         onClick={dismiss}
       />
       <div className="palette" role="dialog" aria-label="Search" data-layer="palette">
-        <input
-          ref={input}
-          className="palette-input"
-          aria-label="Search pages, merchants and actions"
-          placeholder="Search"
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            setActive(0);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              setActive(Math.min(results.length - 1, index + 1));
-            } else if (e.key === "ArrowUp") {
-              e.preventDefault();
-              setActive(Math.max(0, index - 1));
-            } else if (e.key === "Enter") {
-              const pick = results[index];
-              if (pick) go(pick.href);
-            }
-          }}
-        />
+        <div className="palette-field">
+          {ghost ? (
+            <span className="palette-ghost" aria-hidden="true">
+              <span className="palette-ghost-typed">{text}</span>
+              {ghost.slice(text.length)}
+            </span>
+          ) : null}
+          <input
+            ref={input}
+            className="palette-input"
+            aria-label="Search pages, merchants and actions"
+            placeholder="Search"
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              setActive(0);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setActive(Math.min(results.length - 1, index + 1));
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setActive(Math.max(0, index - 1));
+              } else if (e.key === "Tab" && ghost) {
+                e.preventDefault();
+                setText(ghost);
+                setActive(0);
+              } else if (e.key === "Enter") {
+                const pick = results[index];
+                if (pick) go(pick);
+              }
+            }}
+          />
+        </div>
         <div className="palette-list">
           {results.map((r, i) => (
             <button
@@ -67,7 +84,7 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
               aria-current={i === index}
               ref={i === index ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
               onMouseMove={() => setActive(i)}
-              onClick={() => go(r.href)}
+              onClick={() => go(r)}
             >
               <span>{r.label}</span>
               <span className="muted small">{r.hint}</span>
