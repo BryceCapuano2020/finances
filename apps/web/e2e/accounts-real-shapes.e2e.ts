@@ -72,6 +72,14 @@ const snapshot = () => {
       tx("t-venmo-live", "plaid:venmo", "2030-12-10", "Jordan Lee", "Dinner split"),
       tx("t-venmo-bare", "plaid:venmo", "2030-12-09", "Sam Park", "Sam Park"),
       tx("t-monarch-new", "monarch:chk", "2030-12-08", "Corner Cafe", "CORNER CAFE"),
+      tx("t-raw-person", "monarch:chk", "2030-12-07", "JORDAN EXAMPLE", "JORDAN EXAMPLE"),
+      tx(
+        "t-raw-masked",
+        "monarch:chk",
+        "2030-12-06",
+        "Withdrawal to Example Savings XXXXXXX1234",
+        "Withdrawal to Example Savings XXXXXXX1234",
+      ),
       tx("t-monarch-old", "monarch:chk", "2030-11-20", "Corner Cafe", "CORNER CAFE"),
       ...base.transactions,
     ],
@@ -219,5 +227,23 @@ test.describe("messy real shapes", () => {
     await expect(card.locator(".merchant-memo")).toContainText("Dinner split");
     await expect(card.locator(".venmo-source")).toHaveCount(0);
     await expect(card.locator(".venmo-via")).toHaveCount(0);
+  });
+
+  test("raw bank names read clean in Transactions and Review", async ({ page }) => {
+    await open(page, "/spending/transactions");
+    const person = page.locator('[data-tx-id="t-raw-person"]');
+    const masked = page.locator('[data-tx-id="t-raw-masked"]');
+    await expect(person.locator(".merchant-name")).toHaveText("Jordan Example");
+    await expect(masked.locator(".merchant-name")).toHaveText("Withdrawal to Example Savings");
+
+    await open(page, "/review");
+    await page.locator(".rv-card").waitFor();
+    const seen = new Set<string>();
+    for (let n = 0; n < 40; n++) {
+      seen.add((await page.locator(".rv-card h2").textContent()) ?? "");
+      await page.keyboard.press("ArrowRight");
+    }
+    expect(seen).toContain("Jordan Example");
+    expect(seen).toContain("Withdrawal to Example Savings");
   });
 });
