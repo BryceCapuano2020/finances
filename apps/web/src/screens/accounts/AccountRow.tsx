@@ -114,13 +114,13 @@ export const AccountRow = ({
         className="age num"
         title={`${sourceLabel(account.source)}, ${age.stale ? "stale" : "current"}`}
       >
-        <span className="age-figure" aria-hidden="true">
+        <span
+          className="age-figure"
+          role="img"
+          aria-label={`${age.live ? "Synced" : "Imported"} ${age.figure}${age.stale ? ", stale" : ""}`}
+        >
           {age.stale ? <span className="age-dot" /> : null}
           {age.figure}
-        </span>
-        <span className="sr">
-          {age.live ? "Synced" : "Imported"} {age.figure}
-          {age.stale ? ", stale" : ""}
         </span>
       </td>
       <td className="spark">

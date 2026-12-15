@@ -16,7 +16,7 @@ for (const [label, width, height] of [
       const checking = row(page, "Checking 1001");
       await expect(checking.locator(".age")).toContainText("1m");
       await expect(checking.locator(".age-dot")).toHaveCount(0);
-      await expect(checking.locator(".age .sr")).toContainText("Synced");
+      await expect(checking.getByRole("img", { name: /^Synced/ })).toBeVisible();
       await expect(checking).not.toContainText("Stale");
     });
 
@@ -27,6 +27,7 @@ for (const [label, width, height] of [
       const stale = row(page, "Auto loan 4001");
       await expect(stale.locator(".age")).toContainText("Dec 2");
       await expect(stale.locator(".age-dot")).toHaveCSS("background-color", "rgb(194, 65, 12)");
+      await expect(stale.getByRole("img", { name: /, stale$/ })).toBeVisible();
       await expect(stale.locator(".age")).toHaveAttribute("title", /stale/);
     });
 
