@@ -5,6 +5,7 @@ import { Sparkline } from "../../charts/Sparkline.tsx";
 import { dataAge } from "../../lib/accountData.ts";
 import { formatCents } from "../../lib/format.ts";
 import { sourceLabel } from "../../lib/labels.ts";
+import { leaveRef } from "../../lib/motion.ts";
 import { AccountLogo } from "./AccountLogo.tsx";
 
 export interface AccountActions {
@@ -73,7 +74,7 @@ export const AccountRow = ({
     actions.rename(account.id, trimmed === "" ? null : trimmed);
   };
   return (
-    <tr className={account.hidden ? "account-hidden" : undefined}>
+    <tr ref={leaveRef} className={account.hidden ? "account-hidden" : undefined}>
       <th scope="row">
         <span className="account-name">
           <AccountLogo institution={account.institution} />

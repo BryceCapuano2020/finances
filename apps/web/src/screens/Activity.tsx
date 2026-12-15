@@ -106,6 +106,7 @@ export const Activity = () => {
           </Button>
         </div>
       ) : null}
+      {status === "loading" ? <div className="list-hold" aria-hidden="true" /> : null}
       {status === "ready" && groups.length === 0 ? <p className="muted">Nothing yet</p> : null}
       {groups.length === 0 ? pausedList : null}
       {groups.map((group, index) => (

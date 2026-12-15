@@ -64,6 +64,7 @@
 .px-link svg {
   width: 13px;
   height: 13px;
+  transition: transform var(--dur-fast) var(--ease);
 }
 .px-link:hover {
   text-decoration: underline;
@@ -156,9 +157,11 @@
   background: var(--accent);
   border-radius: 2px;
 }
-.brow-panel {
+.brow > .reveal {
   grid-column: 1 / -1;
-  margin: -6px 0 0;
+  margin-top: -6px;
+}
+.brow-panel {
   padding-left: 40px;
 }
 .px-alist {
@@ -224,9 +227,11 @@
   .brow-acts .btn {
     flex: 1;
   }
+  .brow > .reveal {
+    margin-top: -4px;
+  }
   .brow-panel {
     padding-left: 0;
-    margin-top: -4px;
   }
   .px-ar {
     flex-wrap: wrap;

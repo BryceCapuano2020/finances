@@ -20,6 +20,7 @@ import {
 import type { Ref } from "react";
 import { Button } from "../../components/Button.tsx";
 import { Chip } from "../../components/Chip.tsx";
+import { Reveal } from "../../components/Reveal.tsx";
 import { StatusChip } from "../../components/StatusChip.tsx";
 import { type ItemKind, itemView, type PlaidItem } from "../../lib/plaid.ts";
 
@@ -141,7 +142,9 @@ export const BankRow = ({
           />
         </button>
       </div>
-      {expanded ? <div className="brow-panel">{panel}</div> : null}
+      <Reveal open={expanded}>
+        <div className="brow-panel">{panel}</div>
+      </Reveal>
     </div>
   );
 };

@@ -13,6 +13,7 @@ import {
   staleAccounts,
 } from "../lib/networth.ts";
 import { Chip } from "./Chip.tsx";
+import { Reveal } from "./Reveal.tsx";
 import { Segmented } from "./ui.tsx";
 
 const StaleMarker = () => {
@@ -33,7 +34,9 @@ const StaleMarker = () => {
       >
         Details
       </button>
-      {open ? <p className="muted small">{stale.map((a) => a.name).join(", ")}</p> : null}
+      <Reveal open={open}>
+        <p className="muted small stale-names">{stale.map((a) => a.name).join(", ")}</p>
+      </Reveal>
     </div>
   );
 };
@@ -72,7 +75,9 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
           Include accounts before they connected
         </label>
       )}
-      <TimeSeriesChart series={shown} name={title} label={`${title} over ${range}`} />
+      <div key={range} className="swap-in">
+        <TimeSeriesChart series={shown} name={title} label={`${title} over ${range}`} />
+      </div>
       <StaleMarker />
     </section>
   );

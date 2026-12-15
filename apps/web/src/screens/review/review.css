@@ -48,6 +48,7 @@
   height: 3px;
   border-radius: 2px;
   background: var(--surface-3);
+  transition: background-color var(--dur-fast) var(--ease);
 }
 .rv-progress .done {
   background: var(--accent);
@@ -57,17 +58,20 @@
 }
 .rv-stage {
   position: relative;
+  display: grid;
+  min-height: 208px;
 }
 .rv-card {
   position: relative;
   min-height: 188px;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   gap: var(--s4);
   padding: var(--s5);
   border-radius: 24px;
   background: var(--surface-2);
+  animation: fade-in var(--dur-fast) var(--ease) both;
 }
 .rv-card:focus {
   outline: none;
@@ -198,6 +202,22 @@
   position: absolute;
   inset: calc(100% + var(--s2)) 0 auto;
   z-index: 5;
+  animation: rv-pop-in var(--dur) var(--ease) both;
+}
+.rv-pop.leaving {
+  animation: rv-pop-out var(--dur-fast) var(--ease) both;
+}
+@keyframes rv-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes rv-pop-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 .rv-pop .picker {
   margin: 0;
@@ -208,6 +228,10 @@
   list-style: none;
   margin: 0;
   padding: 0;
+  min-height: calc(4 * 48px);
+}
+.rv-next li {
+  animation: fade-in var(--dur) var(--ease) both;
 }
 .rv-next h2,
 .rv-insights h2 {
@@ -278,6 +302,10 @@
   font-size: 0.8125rem;
   white-space: nowrap;
   pointer-events: none;
+  animation: fade-in var(--dur-fast) var(--ease) both;
+}
+.rv-effect.leaving {
+  animation-name: fade-out;
 }
 .rv {
   padding-bottom: 96px;
@@ -289,6 +317,17 @@
   gap: var(--s3);
 }
 @media (max-width: 600px) {
+  .rv {
+    gap: var(--s4);
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+  .rv-stage {
+    min-height: 460px;
+  }
+  .rv-foot {
+    flex-wrap: nowrap;
+    gap: var(--s1);
+  }
   .rv-card {
     padding: var(--s4);
     padding-bottom: var(--s5);
@@ -362,6 +401,15 @@
 
 .rv-insight:not(#hit) {
   justify-content: flex-start;
+}
+
+.rv-pick,
+.rv-action,
+.rv-queue-row,
+.rv-insight {
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
 }
 
 @media (hover: hover) {

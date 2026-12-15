@@ -6,6 +6,7 @@ import { longDay } from "../../lib/dates.ts";
 import { formatCents, formatNet } from "../../lib/format.ts";
 import { initials } from "../../lib/merchant.ts";
 import { plannedLabel } from "../../lib/moneyInput.ts";
+import { leaveRef } from "../../lib/motion.ts";
 import { TxIcon, TxName, TxTitle, useRowTitle } from "../transactions/TxTitle.tsx";
 import type { ReviewItem, ReviewTransaction } from "./contract.ts";
 import type { Command } from "./keys.ts";
@@ -70,6 +71,7 @@ interface Props {
 
 const Effect = ({ effect }: { effect: SpentPreview }) => (
   <span
+    ref={leaveRef}
     className="rv-effect num"
     role="tooltip"
     aria-label={`Spent from ${formatNet(effect.from)} to ${formatNet(effect.to)}`}

@@ -5,6 +5,7 @@ import { ErrorText } from "../../components/ErrorText.tsx";
 import { useData } from "../../data.tsx";
 import { formatNet } from "../../lib/format.ts";
 import { coreSnapshot } from "../../lib/merchant.ts";
+import { leaveRef } from "../../lib/motion.ts";
 import { CategoryPicker } from "../transactions/CategoryPicker.tsx";
 import { Card, Key } from "./Card.tsx";
 import type { ReviewTransaction } from "./contract.ts";
@@ -128,6 +129,7 @@ export const Review = () => {
         {r.item && r.tx ? (
           <>
             <Card
+              key={r.tx.id}
               item={r.item}
               charge={r.item.match ? byId.get(r.item.match.chargeId) : undefined}
               paidBack={paidBackCents(r.tx, links, byId)}
@@ -152,7 +154,7 @@ export const Review = () => {
             />
             {r.mode === "picker" ? (
               // biome-ignore lint/a11y/noStaticElementInteractions: scrolls the picker's active row into view
-              <div className="rv-pop" onKeyDown={keepActiveVisible}>
+              <div ref={leaveRef} className="rv-pop" onKeyDown={keepActiveVisible}>
                 <CategoryPicker
                   categories={pickerOrder(
                     snapshot.categories.filter((c) => !c.disabled),

@@ -234,7 +234,7 @@ test("a long refund title stays on one line at 1440 and wraps at most once at 10
   const tall = (await card(page).boundingBox())?.height ?? 0;
   await page.setViewportSize({ width: 1024, height: 768 });
   expect((await title(page).boundingBox())?.height ?? 99).toBeLessThan(55);
-  expect(tall).toBeLessThanOrEqual(200);
+  expect(tall).toBeLessThanOrEqual(208);
 });
 
 test("each insight dismiss sits on its row's text line", async ({ page }) => {

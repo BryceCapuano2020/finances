@@ -4127,5 +4127,50 @@ tr:focus-within .account-actions .btn.icon-only,
   }
   .plan-row > td:nth-child(3) {
     justify-content: flex-start;
+
+/* wealth and settings motion */
+.swap-in {
+  animation: fade-in var(--dur-fast) var(--ease) both;
+}
+.investments.held {
+  min-height: 428px;
+}
+@media (max-width: 900px) {
+  .investments.held {
+    min-height: 412px;
+  }
+}
+.stale .reveal {
+  flex-basis: 100%;
+}
+.stale-names {
+  margin: 0;
+  padding-bottom: var(--s1);
+}
+.account-name .btn,
+.account-actions .btn.icon-only {
+  transition: opacity var(--dur-fast) var(--ease);
+}
+.account-hidden {
+  transition: opacity var(--dur-fast) var(--ease);
+}
+.list-hold {
+  min-height: 360px;
+}
+.page-head {
+  min-height: 40px;
+}
+.page-head .aside .btn {
+  min-height: 36px;
+}
+@media (max-width: 900px) {
+  .page-head {
+    align-items: center;
+    min-height: 44px;
+  }
+}
+@media (min-width: 901px) {
+  .rules-editor {
+    min-height: 450px;
   }
 }
