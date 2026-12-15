@@ -35,10 +35,12 @@ test("December reads one projected, average and by-today figure on every screen"
     .match(/\$([\d,]+)/)?.[1]
     ?.replace(/,/g, "");
   expect(overviewAvg).toBe("$1,053");
+  const overviewSpent = dollars(await page.locator(".hero-number").innerText());
+  const overviewByToday = overviewSpent - Number(overviewChip);
 
   await goTo(page, `/plan?p=${DEC}`);
   await expect(page.locator('section[aria-label="Budget pace"] .chip')).toBeVisible();
-  expect(dollars(await planAverage(page))).toBeGreaterThan(0);
+  expect(dollars(await planAverage(page))).toBe(overviewByToday);
   const planDelta = await page
     .locator('section[aria-label="Budget pace"] .compare-chip > span[aria-hidden]')
     .innerText();
