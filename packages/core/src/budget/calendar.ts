@@ -7,6 +7,7 @@ import type {
   Snapshot,
   Transaction,
 } from "../domain.ts";
+import { pairedIds } from "../flows/net.ts";
 import { withoutPostedPending } from "../flows/pending.ts";
 import { cadenceOf, type DetectedCadence, nextOccurrence } from "../recurring/cadence.ts";
 import { liveStreams } from "../recurring/live.ts";
@@ -346,10 +347,15 @@ export const flexibleOnly = (snapshot: Snapshot): Snapshot => {
   const kept = withoutCategories(snapshot, idsOf(snapshot, "fixed", "non_monthly"));
   const known = new Set(snapshot.categories.map((c) => c.id));
   const paybacks = new Set((snapshot.paybackLinks ?? []).map((l) => l.paybackId));
+  const paired = pairedIds(snapshot);
   return {
     ...kept,
     transactions: kept.transactions.filter(
-      (t) => (t.categoryId !== null && known.has(t.categoryId)) || paybacks.has(t.id),
+      (t) =>
+        !paired.has(t.id) &&
+        ((t.categoryId !== null && known.has(t.categoryId)) ||
+          t.amountCents < 0 ||
+          paybacks.has(t.id)),
     ),
   };
 };

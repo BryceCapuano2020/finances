@@ -4,7 +4,7 @@ import { findTransferPairs, pairGapDays } from "./pairs.ts";
 
 const AUTO_PAIR_DAYS = 3;
 
-const pairedIds = (snapshot: Snapshot): Set<string> => {
+export const pairedIds = (snapshot: Snapshot): Set<string> => {
   const byId = new Map(snapshot.transactions.map((t) => [t.id, t]));
   const ids = new Set<string>();
   for (const pair of findTransferPairs(snapshot)) {

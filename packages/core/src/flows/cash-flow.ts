@@ -1,7 +1,7 @@
 import { flexibleRest } from "../budget/averages.ts";
 import { dueBills } from "../budget/calendar.ts";
 import { rangeAverages } from "../budget/figures.ts";
-import { spendingRowsIn } from "../budget/spend.ts";
+import { spendingRowsIn, UNCATEGORIZED } from "../budget/spend.ts";
 import { monthEnd, monthOf } from "../dates.ts";
 import type { Category, IsoDate, Snapshot, Transaction } from "../domain.ts";
 import { nextOccurrence } from "../recurring/cadence.ts";
@@ -53,7 +53,7 @@ interface Entry {
   projectedCents: number;
 }
 
-export const UNCATEGORIZED = "Uncategorized";
+export { UNCATEGORIZED };
 
 const clampRate = (rate: number): number => Math.max(-1, Math.min(1, rate));
 

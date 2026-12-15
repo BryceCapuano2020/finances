@@ -1,3 +1,4 @@
+import { demoSnapshot, uncategorizedFlexibleCents } from "@finances/core";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { goTo, openDemo, pick } from "./helpers.ts";
 
@@ -277,6 +278,7 @@ test("projected flexible rows on Cash flow add up to the headline", async ({ pag
   for (const name of ["Groceries", "Restaurants", "Coffee shops", "Public transit"])
     total += dollars((await cells(page, name))[0]);
   total -= dollars((await cells(page, "Shopping net in"))[0]);
+  total += uncategorizedFlexibleCents(demoSnapshot(), "2030-12") / 100;
   within(total, headline, 3);
 });
 
@@ -285,9 +287,9 @@ test("a net credit reads + on the week chart, the band, the strip and Breakdown 
 }) => {
   await openDemo(page, "/spending?p=week:2030-12-02");
   const hero = (await page.locator(".hero-number").innerText()).trim();
-  expect(hero).toBe("+$495");
+  expect(hero).toBe("+$347");
   expect(await endLabel(page, "Spent")).toBe(null);
-  await expect(page.locator(".spend-end", { hasText: "Spent" })).toContainText("+$495");
+  await expect(page.locator(".spend-end", { hasText: "Spent" })).toContainText("+$347");
   await band(page);
   const bandHero = (await page.locator(".hero-number").innerText()).trim();
   await expect(page.locator(".spend-end", { hasText: "Spent" })).toContainText(bandHero);
@@ -445,4 +447,15 @@ test("rows add to the shown total on Plan and Cash flow, to the dollar", async (
     for (const n of food) total += dollars((await cells(page, n))[col]);
     expect(Math.abs(total - dollars((await cells(page, "Food"))[col]))).toBe(0);
   }
+});
+
+test("an uncategorized charge shows as its own Flexible row and counts in the headline", async ({
+  page,
+}) => {
+  await openDemo(page, `/plan?p=${DEC}`);
+  const row = planRow(page, "Uncategorized");
+  await expect(row).toHaveCount(1);
+  await expect(row.locator("td").nth(1)).toHaveText("$148");
+  await expect(row.locator("a")).toHaveCount(0);
+  await expect(page.locator('section[aria-label="Budget pace"]')).toContainText("+$189");
 });

@@ -18,7 +18,7 @@ const output = s.obj({
   month: s.str(),
   flexible_spent_cents: s.describe(
     s.cents(),
-    "Spending this month in flexible categories. Leaves out fixed bills and uncategorized spending, so it can be below get_spending total_cents.",
+    "Spending this month in flexible categories. Excludes fixed bills; includes uncategorized spending.",
   ),
   usual_cents: s.cents(),
   drift_cents: s.cents(),

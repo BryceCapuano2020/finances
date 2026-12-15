@@ -10,6 +10,7 @@ import {
   type PlanRow,
   planTotals,
   shownRows,
+  UNCATEGORIZED_ROW,
   vsAvgCents,
 } from "../../lib/planView.ts";
 import { PlanCell } from "./PlanCell.tsx";
@@ -50,7 +51,11 @@ const Figures = ({
     return (
       <>
         <td className="num r muted">{formatDollars(row.avgMonthCents)}</td>
-        <td className="r">{row.avgToDateCents > 0 ? <AvgChip cents={chipCents} /> : null}</td>
+        <td className="r">
+          {row.avgToDateCents > 0 || row.id === UNCATEGORIZED_ROW ? (
+            <AvgChip cents={chipCents} />
+          ) : null}
+        </td>
       </>
     );
   }

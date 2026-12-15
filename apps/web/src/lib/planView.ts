@@ -6,12 +6,15 @@ import {
   type IsoMonth,
   monthEnd,
   monthOf,
+  UNCATEGORIZED,
   vsAverageCents,
 } from "@finances/core";
 import type { BudgetSection } from "./budget.ts";
 import { exactCents, formatDollars, rowsByKeyToShow, rowsToShow } from "./format.ts";
 
 export type PlanComparison = "avg" | "plan";
+
+export const UNCATEGORIZED_ROW = "uncategorized";
 
 export interface PlanRow {
   id: string;
@@ -96,6 +99,44 @@ export const shownRows = (rows: PlanRow[], skip: (row: PlanRow) => boolean): Pla
     avgMonthCents: avg.get(r.id) ?? r.avgMonthCents,
     avgToDateCents: byToday.get(r.id) ?? r.avgToDateCents,
   }));
+};
+
+type SpendingRow = { categoryId: string | null; amountCents: number };
+
+const isKnown = (categories: Category[], t: SpendingRow): boolean =>
+  categories.some((c) => c.id === t.categoryId);
+
+export const planSpending = <T extends SpendingRow>(categories: Category[], rows: T[]): T[] =>
+  rows.filter((t) => isKnown(categories, t) || t.amountCents < 0);
+
+export const uncategorizedRow = (
+  categories: Category[],
+  averages: Map<string, CategoryAverage>,
+  spending: SpendingRow[],
+): PlanRow | null => {
+  const mine = spending.filter((t) => !isKnown(categories, t));
+  const spent = mine.reduce((sum, t) => sum - t.amountCents, 0);
+  const average = averages.get(UNCATEGORIZED);
+  if (spent === 0 && !average?.avgMonthCents) return null;
+  const whole = rowsByKeyToShow(
+    spending.reduce((map, t) => {
+      const key = isKnown(categories, t) ? (t.categoryId ?? "") : "";
+      return map.set(key, (map.get(key) ?? 0) - t.amountCents);
+    }, new Map<string, number>()),
+  );
+  return {
+    id: UNCATEGORIZED_ROW,
+    name: "Uncategorized",
+    group: "",
+    spentCents: spent,
+    shownSpentCents: whole.get("") ?? 0,
+    avgMonthCents: average?.avgMonthCents ?? 0,
+    avgToDateCents: average?.avgToDateCents ?? 0,
+    plannedCents: 0,
+    rolloverCents: 0,
+    capCents: 0,
+    hidden: true,
+  };
 };
 
 export const hiddenRow = (

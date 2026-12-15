@@ -87,12 +87,12 @@ describe("category totals agree with the drill-in", () => {
 });
 
 describe("flexible spending", () => {
-  it("leaves uncategorized rows out, like the Plan flexible figure", () => {
+  it("counts uncategorized money out as flexible", () => {
     const s = snap([
       tx({ id: "u", categoryId: null, amountCents: -14800, date: "2030-12-08" }),
       tx({ id: "g", categoryId: "shop", amountCents: -5000, date: "2030-12-09" }),
     ]);
-    expect(flexibleOnly(s).transactions.map((t) => t.id)).toEqual(["g"]);
+    expect(flexibleOnly(s).transactions.map((t) => t.id)).toEqual(["u", "g"]);
   });
 
   it("keeps an uncategorized payback so its charge still nets", () => {

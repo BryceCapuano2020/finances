@@ -8,8 +8,10 @@ import {
   overLabel,
   type PlanRow,
   planRows,
+  planSpending,
   planTotals,
   shownRows,
+  uncategorizedRow,
   vsAvgCents,
 } from "./planView.ts";
 
@@ -183,5 +185,52 @@ describe("hiddenRow", () => {
   it("is null when nothing is hidden or turned off", () => {
     expect(hiddenRow([category("food")], averages, spending, [])).toBeNull();
     expect(hiddenRow([hidden], averages, spending, ["tea"])).toBeNull();
+  });
+});
+
+describe("uncategorizedRow", () => {
+  const food = category("food");
+  const lost = { categoryId: null, amountCents: -14800 };
+  const spending = planSpending(
+    [food],
+    [{ categoryId: "food", amountCents: -5000 }, lost, { categoryId: null, amountCents: 2000 }],
+  );
+  const avgs = new Map([
+    ["Uncategorized", { categoryId: "Uncategorized", avgMonthCents: 4000, avgToDateCents: 1000 }],
+  ]);
+
+  it("drops uncategorized money in from plan spending", () => {
+    expect(spending).toHaveLength(2);
+  });
+
+  it("is its own row for uncategorized money out", () => {
+    expect(uncategorizedRow([food], avgs, spending)).toMatchObject({
+      id: "uncategorized",
+      name: "Uncategorized",
+      spentCents: 14800,
+      shownSpentCents: 14800,
+      avgMonthCents: 4000,
+      avgToDateCents: 1000,
+      hidden: true,
+    });
+  });
+
+  it("adds up with the flexible rows to the header spent", () => {
+    const flexible = planRows(section, averages);
+    const extra = uncategorizedRow([food], avgs, spending);
+    const total = (list: PlanRow[]) => list.reduce((n, r) => n + r.spentCents, 0);
+    const rowsWith = [...flexible, ...(extra ? [extra] : [])];
+    const header = planTotals(rowsWith, {
+      monthCents: 0,
+      toDateCents: 0,
+      spentCents: total(flexible) + 14800,
+    });
+    expect(header.spentCents).toBe(total(rowsWith));
+  });
+
+  it("is null when nothing is uncategorized", () => {
+    expect(
+      uncategorizedRow([food], new Map(), [{ categoryId: "food", amountCents: -100 }]),
+    ).toBeNull();
   });
 });

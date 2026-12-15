@@ -2,6 +2,11 @@ import { addMonths, monthOf } from "../dates.ts";
 import type { Cents, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { countedTransactions } from "../flows/counted.ts";
 
+export const UNCATEGORIZED = "Uncategorized";
+
+export const isUncategorized = (snapshot: Snapshot, t: Transaction): boolean =>
+  !snapshot.categories.some((c) => c.id === t.categoryId);
+
 const idsOfKind = (snapshot: Snapshot, kind: "income" | "expense"): Set<string> =>
   new Set(snapshot.categories.filter((c) => c.kind === kind).map((c) => c.id));
 
