@@ -149,7 +149,7 @@ test("escape cancels an inline edit without closing the panel", async ({ page })
   await expect(panel).toBeVisible();
 });
 
-test("a goal without a target month shows no pace chip, no shading and a plain bar", async ({
+test("a goal without a target month shows no pace chip, no shading and a gold bar", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -166,7 +166,10 @@ test("a goal without a target month shows no pace chip, no shading and a plain b
   await page.keyboard.press("Escape");
   await expect(
     page.locator(".goal-card", { hasText: "Emergency fund" }).locator(".fill"),
-  ).toHaveClass(/plain/);
+  ).toHaveClass(/accent/);
+  await expect(page.locator(".goal-card", { hasText: "New laptop" }).locator(".fill")).toHaveClass(
+    /good/,
+  );
 });
 
 test("the goal chart colour follows the pace, the card bar agrees, and no status word shows", async ({
@@ -196,8 +199,11 @@ test("the goal chart colour follows the pace, the card bar agrees, and no status
     .locator(".row-between", { hasText: "Projected" })
     .locator(".num")
     .innerText();
+  await expect(
+    page.locator(".goal-card", { hasText: "Trip fund" }).locator(".goal-late"),
+  ).toHaveCount(1);
   await expect(goalPanel(page, "Trip fund").locator(".obj-axis span").last()).toHaveText(
-    story.trim(),
+    story.trim().replace(/^Late\s*/, ""),
   );
   await page.keyboard.press("Escape");
   const card = page.locator(".goal-card", { hasText: "Trip fund" }).locator(".fill");
