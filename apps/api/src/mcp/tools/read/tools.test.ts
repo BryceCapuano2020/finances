@@ -33,6 +33,7 @@ describe("the read tools", () => {
       "get_plan",
       "get_review_queue",
       "list_changes",
+      "get_performance",
     ]);
   });
 

@@ -5,6 +5,7 @@ import { listChanges } from "./changes.ts";
 import { getInvestments } from "./investments.ts";
 import { getNetWorth } from "./networth.ts";
 import { getOverview } from "./overview.ts";
+import { getPerformance } from "./performance.ts";
 import { getPlan } from "./plan.ts";
 import { getRecurring } from "./recurring.ts";
 import { getReference } from "./reference.ts";
@@ -25,4 +26,5 @@ export const READ_TOOLS: readonly ReadToolDef<never, unknown>[] = [
   getPlan,
   getReviewQueue,
   listChanges,
+  getPerformance,
 ];

@@ -1793,6 +1793,78 @@
       }
     },
     {
+      "name": "get_performance",
+      "title": "App performance",
+      "scope": "ledger:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["actions", "routes"]
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "required": ["status", "kind", "days", "rows"],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["ok", "not_configured", "unavailable"]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "days": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["name", "count", "p50_ms", "p95_ms"],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer"
+                },
+                "p50_ms": {
+                  "type": "number"
+                },
+                "p95_ms": {
+                  "type": "number"
+                },
+                "avg_rows_read": {
+                  "type": "number"
+                },
+                "avg_queries": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "name": "update_transactions",
       "title": "Update transactions",
       "scope": "ledger:write",

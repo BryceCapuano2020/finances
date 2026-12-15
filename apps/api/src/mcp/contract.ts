@@ -1,5 +1,6 @@
 import type { Args, ChangeRow, IsoDate } from "@finances/core";
 import type { OverridableLedger } from "../db/ledger.ts";
+import type { PerformanceSource } from "../telemetry/query/performance.ts";
 
 export type Scope = "ledger:read" | "ledger:write";
 
@@ -16,6 +17,7 @@ export const TOOL_ORDER = [
   "get_plan",
   "get_review_queue",
   "list_changes",
+  "get_performance",
   "update_transactions",
   "link_transactions",
   "save_rule",
@@ -55,6 +57,7 @@ export interface ToolContext {
   now: string;
   today: IsoDate;
   allows(accountId: string): boolean;
+  performance?: PerformanceSource;
 }
 
 type ToolErrorCode =

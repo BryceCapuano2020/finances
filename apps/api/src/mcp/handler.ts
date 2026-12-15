@@ -1,6 +1,7 @@
 import { insufficientScope, type OAuthResourceAuth } from "@cloudflare/workers-oauth-provider";
 import { createMcpHandler } from "agents/mcp/server";
 import type { Env } from "../env.ts";
+import { performanceSourceFor } from "../telemetry/query/performance.ts";
 import { liveConnection } from "./auth/grants.ts";
 import { toolContext } from "./context.ts";
 import { type ConnectionInfo, isWrite, type ToolDef } from "./contract.ts";
@@ -59,6 +60,7 @@ export const mcpApiHandler = (tools: readonly ToolDef[]) => ({
           call: { tool: tool.name, summary, ...(mcpSessionId && { sessionId: mcpSessionId }) },
           now,
           timeZone: env.APP_TIME_ZONE,
+          performance: performanceSourceFor(env),
         }),
       limits: limitStore(env.DB, connection.id, now, env.APP_TIME_ZONE, newId),
     });
