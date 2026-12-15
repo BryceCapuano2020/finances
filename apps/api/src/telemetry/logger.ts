@@ -6,7 +6,7 @@ export interface Ids {
 }
 
 export interface Telemetry extends Readonly<Ids> {
-  emit<N extends EventName>(name: N, fields: EventFields<N>): void;
+  emit<N extends EventName>(name: N, fields: EventFields<N>, ids?: Partial<Ids>): void;
 }
 
 export type WriteLine = (line: object) => void;
@@ -15,10 +15,10 @@ const consoleLine: WriteLine = (line) => console.log(line);
 
 export const createTelemetry = (ids: Ids, write: WriteLine = consoleLine): Telemetry => ({
   ...ids,
-  emit: (name, fields) => {
+  emit: (name, fields, override) => {
     try {
       if (!parseEventFields(name, fields)) return;
-      write({ event: name, ...ids, ...fields });
+      write({ event: name, ...ids, ...override, ...fields });
     } catch {
       return;
     }

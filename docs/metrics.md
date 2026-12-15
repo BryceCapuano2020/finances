@@ -107,11 +107,16 @@ The browser sets `x-ingot-trace` (one id per user action) and `x-ingot-session` 
 | `cron.run` | items (jobs run), outcome | the scheduled handler, always, even when a job throws |
 | `mcp.tool` | tool, ok, ms | each MCP tool call |
 | `undo.batch` | kind (`change`, `session`), rows | the undo routes, on success |
-| `client.error` | errorClass, code, action, route | decoded from `POST /api/metrics` |
+| `client.error` | code, surface, route, action, errorClass?, status? | decoded from `POST /api/metrics`. Carries the body `sessionId` and `traceId` |
 
 `outcome` on `request.done` is `error` for a status of 500 or more, otherwise `ok`. A 4xx is `ok` here, so read `status` for refusals.
 
-`client.error` is also written to Analytics Engine as a `client-error` point: blob3 error class, blob4 code, blob5 action (`none` when no action is active), blob6 route pattern. The browser sends `{kind: "client-error", errorClass, code, action, route}` in the same array as action points. `code` is one of `network`, `timeout`, `aborted`, `http_4xx`, `http_5xx`, `parse`, `render`, `unknown`, or an 8 character hex hash of the message. Anything else drops the point.
+`client.error` is also written to Analytics Engine as a `client-error` point: blob3 code, blob4 surface, blob5 route pattern, blob6 action (`none` when no action is active), blob7 error class (empty when absent), blob8 trace id, blob9 session id, double1 status (0 when absent). The browser sends `{kind: "client-error", code, surface, route, action, errorClass?, status?, sessionId?, traceId?}` in the same array as action points. The contract is `packages/core/src/telemetry/client-error.ts`.
+
+- `code` is one of `network`, `timeout`, `aborted`, `http_4xx`, `http_5xx`, `parse`, `render`, `js_error`, `unhandled_rejection`, `access_expired`, `changed_since`, `unknown`, or an 8 character hex hash of the message.
+- `surface` is `window`, `boundary`, `fetch`, `alert` or `toast`. `status` (100 to 599) is allowed only on `fetch`.
+- `sessionId` and `traceId` ride in the body because `sendBeacon` cannot set headers. When present they replace the request headers on that point's `client.error` event and its row. Request-level events keep the header ids.
+- Any other value drops the point.
 
 ### Outcomes the platform reports
 
@@ -133,7 +138,7 @@ These are the filters and calculations the Cloudflare observability MCP runs aga
 
 ### What errors did users see in the last day
 
-Workers Logs: filter `event = request.done` and `outcome = error`, calculation `count`, group by `route` and `status`, time range 24 hours. Add a second query with `event = client.error`, group by `errorClass`, `code`, `action`, `route`.
+Workers Logs: filter `event = request.done` and `outcome = error`, calculation `count`, group by `route` and `status`, time range 24 hours. Add a second query with `event = client.error`, group by `code`, `surface`, `action`, `route`.
 
 Analytics Engine:
 
@@ -146,10 +151,10 @@ ORDER BY count DESC
 ```
 
 ```sql
-SELECT blob3 AS error_class, blob4 AS code, blob5 AS action, blob6 AS route, SUM(_sample_interval) AS count
+SELECT blob3 AS code, blob4 AS surface, blob6 AS action, blob5 AS route, SUM(_sample_interval) AS count
 FROM ingot_metrics
 WHERE blob2 = 'client-error' AND timestamp > NOW() - INTERVAL '1' DAY
-GROUP BY error_class, code, action, route
+GROUP BY code, surface, action, route
 ORDER BY count DESC
 ```
 
@@ -186,7 +191,7 @@ For the slow requests behind an action, filter `event = request.done` in Workers
 
 ### Replay session Y
 
-Workers Logs: filter `sessionId = <id>`, order by timestamp ascending. Each line carries `traceId`, so group by it to see one user action at a time. Action timing is not in the logs. Cross-check it with the action points, which carry no session id.
+Workers Logs: filter `sessionId = <id>`, order by timestamp ascending. Each line carries `traceId`, so group by it to see one user action at a time. `client.error` lines carry the session id from the beacon body, so browser errors appear in the same replay. Action timing is not in the logs and action points carry no session id. In Analytics Engine, client errors for a session are `blob2 = 'client-error' AND blob9 = '<id>'`.
 
 ### Reconstruct a bank link confirm from its steps
 

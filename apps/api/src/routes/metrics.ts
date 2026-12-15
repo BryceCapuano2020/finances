@@ -29,9 +29,13 @@ export const metricsRoutes = (sink: MetricsSink) =>
     const tenant = tenantFor(c);
     const body = await readJsonQuietly(c.req.raw);
     for (const point of parseActionPoints(body)) sink.write(point, tenant);
-    for (const { kind: _kind, ...fields } of clientErrors(body)) {
-      emitFor(c.env, "client.error", fields);
-      sink.write({ kind: "client-error", ...fields }, tenant);
+    for (const point of clientErrors(body)) {
+      const { kind: _kind, sessionId, traceId, ...fields } = point;
+      emitFor(c.env, "client.error", fields, {
+        ...(sessionId && { sessionId }),
+        ...(traceId && { traceId }),
+      });
+      sink.write(point, tenant);
     }
     return c.body(null, 204);
   });

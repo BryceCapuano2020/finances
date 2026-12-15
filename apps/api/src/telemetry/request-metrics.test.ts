@@ -188,3 +188,44 @@ it("never changes a response when the analytics dataset throws", async () => {
   const res = await app.request("/api/accounts", { headers: same }, env);
   expect(res.status).toBe(200);
 });
+
+it("prefers the ids in a client error body over the request headers", async () => {
+  const log = lines();
+  const { app, env } = setup();
+  await app.request(
+    "/api/metrics",
+    {
+      method: "POST",
+      headers: {
+        ...same,
+        "content-type": "application/json",
+        "x-ingot-trace": "trace-header-1",
+        "x-ingot-session": "sess-header-1",
+      },
+      body: JSON.stringify([
+        {
+          kind: "client-error",
+          code: "render",
+          surface: "boundary",
+          action: "none",
+          route: "/x",
+          traceId: "trace-body-001",
+          sessionId: "sess-body-001",
+        },
+      ]),
+    },
+    env,
+  );
+  const events = log.events();
+  expect(events[0]).toMatchObject({
+    event: "client.error",
+    traceId: "trace-body-001",
+    sessionId: "sess-body-001",
+  });
+  expect(events[1]).toMatchObject({
+    event: "request.done",
+    traceId: "trace-header-1",
+    sessionId: "sess-header-1",
+  });
+  log.spy.mockRestore();
+});

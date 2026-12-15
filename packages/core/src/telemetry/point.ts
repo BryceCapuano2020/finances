@@ -1,5 +1,5 @@
 import type { ActionName } from "./actions.ts";
-import type { ClientErrorPoint } from "./events.ts";
+import type { ClientErrorPoint } from "./client-error.ts";
 
 export const POINT_VERSION = 2;
 
@@ -66,12 +66,15 @@ export const toAnalyticsRow = (point: MetricPoint, tenant: TenantKey): Analytics
         blobs: [
           String(POINT_VERSION),
           point.kind,
-          point.errorClass,
           point.code,
-          point.action,
+          point.surface,
           point.route,
+          point.action,
+          point.errorClass ?? "",
+          point.traceId ?? "",
+          point.sessionId ?? "",
         ],
-        doubles: [],
+        doubles: [point.status ?? 0],
       }
     : point.kind === "request"
       ? {

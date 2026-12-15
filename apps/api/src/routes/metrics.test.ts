@@ -47,10 +47,13 @@ it("accepts a sendBeacon style Blob body", async () => {
 
 const clientError = {
   kind: "client-error",
-  errorClass: "TypeError",
   code: "network",
-  action: "review.confirm",
+  surface: "fetch",
   route: "/review/:id",
+  action: "review.confirm",
+  status: 503,
+  sessionId: "sess-abc-123",
+  traceId: "trace-abc-123",
 };
 
 it("writes a decoded client error point and drops free text", async () => {

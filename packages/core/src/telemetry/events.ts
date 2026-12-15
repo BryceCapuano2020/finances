@@ -1,6 +1,4 @@
-import { type ActionName, isActionName } from "./actions.ts";
-
-type Kind = "string" | "number" | "boolean";
+type Kind = "string" | "number" | "boolean" | "string?" | "number?";
 
 export const EVENT_FIELDS = {
   "request.done": {
@@ -17,19 +15,36 @@ export const EVENT_FIELDS = {
   "cron.run": { items: "number", outcome: "string" },
   "mcp.tool": { tool: "string", ok: "boolean", ms: "number" },
   "undo.batch": { kind: "string", rows: "number" },
-  "client.error": { errorClass: "string", code: "string", action: "string", route: "string" },
+  "client.error": {
+    code: "string",
+    surface: "string",
+    route: "string",
+    action: "string",
+    errorClass: "string?",
+    status: "number?",
+  },
 } as const satisfies Record<string, Record<string, Kind>>;
 
 export type EventName = keyof typeof EVENT_FIELDS;
 
-type KindType = { string: string; number: number; boolean: boolean };
+type Plain = { string: string; number: number; boolean: boolean };
+
+type Shape<N extends EventName> = (typeof EVENT_FIELDS)[N];
+
+type Optional<N extends EventName> = {
+  [K in keyof Shape<N>]: Shape<N>[K] extends `${string}?` ? K : never;
+}[keyof Shape<N>];
+
+type Typed<N extends EventName, K extends keyof Shape<N>> = Plain[Extract<
+  Shape<N>[K],
+  string
+> extends `${infer B}?`
+  ? Extract<B, keyof Plain>
+  : Extract<Shape<N>[K], keyof Plain>];
 
 export type EventFields<N extends EventName> = {
-  -readonly [K in keyof (typeof EVENT_FIELDS)[N]]: KindType[Extract<
-    (typeof EVENT_FIELDS)[N][K],
-    Kind
-  >];
-};
+  -readonly [K in Exclude<keyof Shape<N>, Optional<N>>]: Typed<N, K>;
+} & { -readonly [K in Optional<N>]?: Typed<N, K> };
 
 export const EVENT_NAMES = Object.keys(EVENT_FIELDS) as EventName[];
 
@@ -41,11 +56,14 @@ export const parseEventFields = <N extends EventName>(
   fields: Record<string, unknown>,
 ): EventFields<N> | null => {
   const shape: Record<string, Kind> = EVENT_FIELDS[name];
-  const keys = Object.keys(fields);
-  const exact =
-    keys.length === Object.keys(shape).length &&
-    keys.every((key) => key in shape && typeof fields[key] === shape[key]);
-  return exact ? (fields as EventFields<N>) : null;
+  const matches = ([key, value]: [string, unknown]) => {
+    const kind = shape[key];
+    return kind !== undefined && typeof value === kind.replace("?", "");
+  };
+  const complete = Object.entries(shape).every(
+    ([key, kind]) => kind.endsWith("?") || key in fields,
+  );
+  return complete && Object.entries(fields).every(matches) ? (fields as EventFields<N>) : null;
 };
 
 export type OutcomeLabel = "ok" | "error";
@@ -59,41 +77,4 @@ export const opaqueRef = (value: string): string => {
     hash = Math.imul(hash, 0x01000193) >>> 0;
   }
   return hash.toString(16).padStart(8, "0");
-};
-
-export const KNOWN_ERROR_CODES = [
-  "network",
-  "timeout",
-  "aborted",
-  "http_4xx",
-  "http_5xx",
-  "parse",
-  "render",
-  "unknown",
-] as const;
-
-export interface ClientErrorPoint {
-  kind: "client-error";
-  errorClass: string;
-  code: string;
-  action: ActionName | "none";
-  route: string;
-}
-
-const CLASS_SHAPE = /^[A-Za-z][A-Za-z0-9]{0,39}$/;
-const HASH_SHAPE = /^[0-9a-f]{8}$/;
-const ROUTE_SHAPE = /^[A-Za-z0-9/:_-]{1,80}$/;
-
-const isCode = (value: string) =>
-  HASH_SHAPE.test(value) || (KNOWN_ERROR_CODES as readonly string[]).includes(value);
-
-export const asClientError = (raw: unknown): ClientErrorPoint | null => {
-  if (typeof raw !== "object" || raw === null) return null;
-  const { kind, errorClass, code, action, route } = raw as Record<string, unknown>;
-  if (kind !== "client-error") return null;
-  if (typeof errorClass !== "string" || !CLASS_SHAPE.test(errorClass)) return null;
-  if (typeof code !== "string" || !isCode(code)) return null;
-  if (typeof action !== "string" || (action !== "none" && !isActionName(action))) return null;
-  if (typeof route !== "string" || !ROUTE_SHAPE.test(route)) return null;
-  return { kind, errorClass, code, action: action as ActionName | "none", route };
 };

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   asClientError,
+  CLIENT_ERROR_CODES,
   EVENT_NAMES,
   isEventName,
   opaqueRef,
@@ -30,6 +31,17 @@ describe("event schema", () => {
     expect(parseEventFields("webhook.received", { type: "x", email: "a@b.test" })).toBeNull();
   });
 
+  it("allows optional fields to be absent", () => {
+    expect(
+      parseEventFields("client.error", {
+        code: "network",
+        surface: "fetch",
+        route: "/x",
+        action: "none",
+      }),
+    ).not.toBeNull();
+  });
+
   it("rejects a missing field or a wrong type", () => {
     expect(parseEventFields("undo.batch", { kind: "session" })).toBeNull();
     expect(parseEventFields("undo.batch", { kind: "session", rows: "3" })).toBeNull();
@@ -48,18 +60,30 @@ describe("opaqueRef", () => {
 describe("client error", () => {
   const base = {
     kind: "client-error",
-    errorClass: "TypeError",
     code: "network",
-    action: "review.confirm",
+    surface: "fetch",
     route: "/review/:id",
+    action: "review.confirm",
   };
 
-  it("decodes a known code", () => {
+  it("decodes a minimal point", () => {
     expect(asClientError(base)).toEqual(base);
   });
 
-  it("accepts a message hash in place of a code", () => {
+  it("keeps the optional fields and the body ids", () => {
+    const full = {
+      ...base,
+      errorClass: "TypeError",
+      status: 503,
+      sessionId: "sess-abc-123",
+      traceId: "trace-abc-123",
+    };
+    expect(asClientError(full)).toEqual(full);
+  });
+
+  it("accepts a message hash and every known code", () => {
     expect(asClientError({ ...base, code: "a1b2c3d4" })?.code).toBe("a1b2c3d4");
+    for (const code of CLIENT_ERROR_CODES) expect(asClientError({ ...base, code })).not.toBeNull();
   });
 
   it("rejects free text in any field", () => {
@@ -67,21 +91,34 @@ describe("client error", () => {
     expect(asClientError({ ...base, errorClass: "Error: bob@x.test" })).toBeNull();
     expect(asClientError({ ...base, route: "/review?q=cafe luna" })).toBeNull();
     expect(asClientError({ ...base, action: "typed words" })).toBeNull();
+    expect(asClientError({ ...base, surface: "somewhere" })).toBeNull();
+  });
+
+  it("rejects malformed ids and a status outside fetch or range", () => {
+    expect(asClientError({ ...base, traceId: "bad id!" })).toBeNull();
+    expect(asClientError({ ...base, sessionId: "short" })).toBeNull();
+    expect(asClientError({ ...base, status: 99 })).toBeNull();
+    expect(asClientError({ ...base, status: 404, surface: "toast" })).toBeNull();
   });
 
   it("drops unknown properties", () => {
     expect(asClientError({ ...base, message: "secret" })).not.toHaveProperty("message");
   });
 
-  it("maps to an analytics row of blobs", () => {
-    const point = asClientError(base);
-    expect(point && toAnalyticsRow(point, SINGLE_TENANT).blobs).toEqual([
+  it("maps to an analytics row with ids in blobs and status as a double", () => {
+    const point = asClientError({ ...base, status: 503, traceId: "trace-abc-123" });
+    const row = point && toAnalyticsRow(point, SINGLE_TENANT);
+    expect(row?.blobs).toEqual([
       "2",
       "client-error",
-      "TypeError",
       "network",
-      "review.confirm",
+      "fetch",
       "/review/:id",
+      "review.confirm",
+      "",
+      "trace-abc-123",
+      "",
     ]);
+    expect(row?.doubles).toEqual([503]);
   });
 });
