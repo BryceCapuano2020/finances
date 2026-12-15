@@ -21,10 +21,11 @@ export const PREFERENCES = {
   },
   spendingChart: {
     type: "enum",
-    values: ["flexible", "difference", "band"],
+    values: ["flexible", "difference"],
     default: "flexible",
     label: "Spending chart",
-    description: "Chart style on the Spending page: flexible lines, difference bars or a band.",
+    description:
+      "Chart style on the Spending page: flexible lines or the difference from the comparison.",
   },
   compareTo: {
     type: "enum",

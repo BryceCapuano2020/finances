@@ -95,7 +95,7 @@ const CASES: Record<string, Case> = {
       return { change_id: done.ok ? done.value.change_id : "" };
     },
   },
-  set_preferences: { args: () => ({ values: { showCents: true, spendingChart: "band" } }) },
+  set_preferences: { args: () => ({ values: { showCents: true, spendingChart: "difference" } }) },
 };
 
 const isObject = (v: unknown): v is Record<string, unknown> =>

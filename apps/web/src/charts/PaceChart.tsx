@@ -33,7 +33,6 @@ export const PaceChart = ({
   versus,
   label,
   chart: mode,
-  bills,
   first,
 }: {
   current: number[];
@@ -46,7 +45,6 @@ export const PaceChart = ({
   versus: string;
   label: string;
   chart: SpendingChart;
-  bills: number[] | null;
   first: number;
 }) => {
   const { today } = useData();
@@ -123,7 +121,6 @@ export const PaceChart = ({
   const refAt = hover === null ? undefined : reference[hover];
   const spentAt = hover === null || ahead ? null : (current[hover] ?? 0);
   const projectedAt = hover === null || !ahead ? null : (projection?.[hover - last] ?? null);
-  const billsAt = hover === null || !bills ? null : (bills[hover] ?? 0);
   const tipRef = useRef<HTMLDivElement>(null);
   const [tipBox, setTipBox] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
@@ -235,12 +232,6 @@ export const PaceChart = ({
                   </b>
                 </div>
               ) : null}
-              {billsAt === null ? null : (
-                <div className="spend-tip-row">
-                  <span>Bills so far</span>
-                  <b className="num">{formatNet(billsAt)}</b>
-                </div>
-              )}
             </div>
           </>
         ) : null}

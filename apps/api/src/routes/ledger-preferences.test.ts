@@ -74,9 +74,9 @@ describe("preferences", () => {
 
   it("keeps the view settings endpoint on the same store", async () => {
     const { send, value, ledger } = await setup();
-    const chosen = { spendingChart: "band", compareTo: "lastYear" };
+    const chosen = { spendingChart: "difference", compareTo: "lastYear" };
     expect(await send("PUT", "/view-settings", chosen)).toEqual({ status: 200, body: chosen });
-    expect(await value("spendingChart")).toBe("band");
+    expect(await value("spendingChart")).toBe("difference");
     expect((await ledger.snapshot("2030-01-01", "2030-01-31")).viewSettings).toEqual(chosen);
   });
 });

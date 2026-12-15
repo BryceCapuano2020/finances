@@ -71,6 +71,7 @@ describe("preferences object", () => {
   it.each([
     { showCents: true },
     { showCents: "yes" },
+    { spendingChart: "difference" },
     { spendingChart: "band" },
     { spendingChart: "pie" },
     { compareTo: 3 },

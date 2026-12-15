@@ -273,7 +273,7 @@ describe("view settings", () => {
     });
     expect(await send("PUT", "/view-settings", chosen)).toEqual({ status: 200, body: chosen });
     expect((await store.snapshot("2026-01-01", "2026-12-31")).viewSettings).toEqual(chosen);
-    const next = { spendingChart: "band", compareTo: "lastYear" };
+    const next = { spendingChart: "difference", compareTo: "lastYear" };
     expect((await send("PUT", "/view-settings", next)).body).toEqual(next);
     expect((await store.snapshot("2026-01-01", "2026-12-31")).viewSettings).toEqual(next);
   });

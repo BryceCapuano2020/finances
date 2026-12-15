@@ -23,6 +23,13 @@ describe("registry", () => {
   });
 });
 
+describe("a retired spendingChart value", () => {
+  it("falls back to the default", () => {
+    expect(withDefaults({ spendingChart: "band" }).spendingChart).toBe("flexible");
+    expect(withDefaults({ spendingChart: "difference" }).spendingChart).toBe("difference");
+  });
+});
+
 describe("displayPagePreferences", () => {
   it("puts Show cents first and leaves choices that live on their own screens out", () => {
     expect(displayPagePreferences()).toEqual(["showCents"]);

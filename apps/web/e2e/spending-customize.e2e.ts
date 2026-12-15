@@ -16,7 +16,7 @@ test("Customize opens two radio groups with the defaults selected", async ({ pag
   await openDemo(page, "/spending");
   await customize(page).click();
   const dialog = page.getByRole("dialog", { name: "Customize chart" });
-  await expect(dialog.getByRole("radio")).toHaveCount(6);
+  await expect(dialog.getByRole("radio")).toHaveCount(5);
   await expect(dialog.getByRole("radio", { name: "Flexible only" })).toBeChecked();
   await expect(dialog.getByRole("radio", { name: "Average month" })).toBeChecked();
   await expect(dialog.getByRole("radio", { name: "Previous month" })).not.toBeChecked();
@@ -77,16 +77,6 @@ test("difference only draws one line around zero with side labels", async ({ pag
   await expect(tip).toContainText("Difference");
   await expect(tip).toContainText("Spent");
   await expect(tip).toContainText("Avg month");
-});
-
-test("the band mode lists bills in the tip", async ({ page }) => {
-  await openDemo(page, "/spending");
-  await pickChart(page, "All spending, bills as a band");
-  await expect(card(page).locator(".hero-lead .label")).toHaveText("Spent");
-  await expect(card(page).locator(".spend-end", { hasText: "Projected" })).toBeVisible();
-  const box = await card(page).locator(".spend-plot").boundingBox();
-  await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) * 0.5, (box?.y ?? 0) + 60);
-  await expect(card(page).getByTestId("spend-tip")).toContainText("Bills so far");
 });
 
 test("the compare choice renames the chip and labels", async ({ page }) => {
@@ -154,7 +144,6 @@ test("popover radios stay 16px with 36px rows on a phone", async ({ page }) => {
 test("x axis labels never overlap on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await openDemo(page, "/spending");
-  await pickChart(page, "All spending, bills as a band");
   const rects = await card(page)
     .locator(".spend-xtick")
     .evaluateAll((els) =>

@@ -388,7 +388,10 @@ const WRITES: Record<string, Write> = {
     });
   },
   savePreferences: (l, _, rng) =>
-    l.savePreferences({ showCents: rng() < 0.5, spendingChart: pick(rng, ["flexible", "band"]) }),
+    l.savePreferences({
+      showCents: rng() < 0.5,
+      spendingChart: pick(rng, ["flexible", "difference"]),
+    }),
 };
 
 const SESSION_WRITES = [

@@ -46,7 +46,7 @@ const settingsFields: Fields<BudgetSettingsInput> = {
 };
 
 const viewFields: Fields<ViewSettings> = {
-  spendingChart: oneOf("flexible", "difference", "band"),
+  spendingChart: oneOf("flexible", "difference"),
   compareTo: oneOf("usual", "previous", "lastYear"),
 };
 

@@ -252,6 +252,10 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 - Icons are Lucide only.
 - Sparklines appear only on account cards, merchants and categories.
 
+## Spending hero (2026-12-14)
+
+- Spending hero: removed the side column, legend, fills and gridlines; the chip shows arrow and amount only. The 'bills as a band' chart option is removed. Uncategorized money in keeps netting against flexible spent.
+
 ## Open
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens

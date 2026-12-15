@@ -5,7 +5,6 @@ import {
   periodCompareAvailability,
   projectedCurve,
   projectedFlexibleCents,
-  projectedSpendCents,
   vsAverageCents,
 } from "@finances/core";
 import { ArrowDown, ArrowUp } from "lucide-react";
@@ -39,7 +38,7 @@ export const Hero = () => {
   const figures = heroFigures(snapshot, month, today);
   const available = periodCompareAvailability(snapshot, period, today, historyFrom);
   const { chart: picked, to, setChart, setTo } = useSpendingChoice(available);
-  const { cmp, bills } = spendingView(snapshot, period, today, to, historyFrom, picked);
+  const cmp = spendingView(snapshot, period, today, to, historyFrom);
   const name = referenceName(to, cmp.referenceLabel, period.kind);
   const versus = versusName(name);
   const hasReference = cmp.referenceComplete;
@@ -74,21 +73,13 @@ export const Hero = () => {
       ? projectedCurve(cmp.current, cmp.reference)
       : null;
   const projectedCents =
-    curve === null
-      ? null
-      : chart === "band"
-        ? projectedSpendCents(snapshot, month, today)
-        : projectedFlexibleCents(snapshot, month, today, to, historyFrom);
+    curve === null ? null : projectedFlexibleCents(snapshot, month, today, to, historyFrom);
   const projection = curve && projectedCents !== null ? landedAt(curve, projectedCents) : curve;
   const gap = gapSeries(cmp.current, cmp.reference, false).line;
   const shown = difference
     ? formatSigned(gap[index] ?? 0)
     : formatNet(cmp.current[index] ?? cmp.spentCents);
-  const leadLabel = difference
-    ? `Against ${versus}`
-    : chart === "band"
-      ? "Spent"
-      : "Flexible spent";
+  const leadLabel = difference ? `Against ${versus}` : "Flexible spent";
   return (
     <section className="hero" aria-label="Spending pace">
       <header className="hero-head">
@@ -139,7 +130,6 @@ export const Hero = () => {
         versus={versus}
         label={`Spent and ${name}`}
         chart={chart}
-        bills={bills}
         first={firstDataIndex(period, historyFrom)}
       />
       <div className="hero-stats">
