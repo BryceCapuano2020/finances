@@ -182,6 +182,25 @@ describe("change routes", () => {
     expect((await ledger.changes(null, 50)).batches.filter((b) => b.undoes)).toHaveLength(1);
   });
 
+  it("redoes a whole group when its undo is undone", async () => {
+    const { send } = await setup();
+    for (const cents of [100, 200, 300, 400])
+      await send("PUT", "/budget/2030-01/c1", { plannedCents: cents });
+    const ids = (await send("GET", "/changes")).body.batches
+      .slice(0, 3)
+      .map((b: { id: string }) => b.id);
+    const undo = await send("POST", "/changes/group/undo", { ids });
+    const redo = await send("POST", `/changes/${undo.body.id}/undo`);
+    expect(redo.status).toBe(200);
+    expect(redo.body.rows).toEqual([
+      expect.objectContaining({ field: "planned_cents", before: 100, after: 400 }),
+    ]);
+    const log = (await send("GET", "/changes")).body.batches;
+    for (const id of ids)
+      expect(log.find((b: { id: string }) => b.id === id).undoneBy).toBeUndefined();
+    expect(log.find((b: { id: string }) => b.id === undo.body.id).undoneBy).toBe(redo.body.id);
+  });
+
   it("rejects a malformed or unknown group", async () => {
     const { send } = await setup();
     expect((await send("POST", "/changes/group/undo", { ids: "x" })).status).toBe(400);

@@ -93,9 +93,7 @@ export const undoChange = async (
     [
       ...restoreStatements(db, fresh.map(toRestore)),
       db.prepare("UPDATE change_batches SET undone_by = ? WHERE id = ?").bind(undoId, id),
-      db
-        .prepare("UPDATE change_batches SET undone_by = NULL WHERE id = ? AND undone_by = ?")
-        .bind(batch.undoes ?? null, id),
+      db.prepare("UPDATE change_batches SET undone_by = NULL WHERE undone_by = ?").bind(id),
     ],
     { undoes: id, id: undoId },
   );
