@@ -362,6 +362,9 @@
 .px-tbl tr:last-child td {
   border-bottom: 0;
 }
+.px-tbl .d {
+  white-space: nowrap;
+}
 .px-tbl .r {
   text-align: right;
 }

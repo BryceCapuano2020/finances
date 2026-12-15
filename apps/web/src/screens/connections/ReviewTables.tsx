@@ -55,7 +55,7 @@ export const LikelyTable = ({
                     onChange={() => onToggle(p.plaid_id)}
                   />
                 </td>
-                <td>{rowDate(likelyDate(p), today)}</td>
+                <td className="d">{rowDate(likelyDate(p), today)}</td>
                 <td>
                   <Side row={p.ledger} />
                 </td>
@@ -88,7 +88,7 @@ export const UnmatchedTable = ({ title, rows }: { title: string; rows: BriefRow[
           <tbody>
             {newestFirst(rows, (r) => r.date).map((r) => (
               <tr key={r.id}>
-                <td>{rowDate(r.date, today)}</td>
+                <td className="d">{rowDate(r.date, today)}</td>
                 <td>{rowName(r)}</td>
                 <td className="r">
                   <Amount cents={r.amountCents} />
