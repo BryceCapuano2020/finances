@@ -1,7 +1,10 @@
+import { headlineFigures } from "@finances/core";
 import { Check, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { useData } from "../../data.tsx";
+import { formatNet } from "../../lib/format.ts";
+import { coreSnapshot } from "../../lib/merchant.ts";
 import { CategoryPicker } from "../transactions/CategoryPicker.tsx";
 import { Card, Key } from "./Card.tsx";
 import type { ReviewTransaction } from "./contract.ts";
@@ -10,6 +13,7 @@ import { commandFor } from "./keys.ts";
 import { Next } from "./Next.tsx";
 import { pickerOrder } from "./order.ts";
 import { paidBackCents } from "./paidBack.ts";
+import { patchFor, spentPreview } from "./preview.ts";
 import { useReview } from "./useReview.ts";
 import "./review.css";
 
@@ -20,7 +24,7 @@ const isTyping = (target: EventTarget | null): boolean =>
   (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable);
 
 export const Review = () => {
-  const { snapshot } = useData();
+  const { snapshot, today, historyFrom } = useData();
   const r = useReview();
   const lastG = useRef(0);
   const wasPicker = useRef(false);
@@ -79,6 +83,10 @@ export const Review = () => {
     return () => window.removeEventListener("keydown", onKey, true);
   });
 
+  const spent = useMemo(
+    () => headlineFigures(coreSnapshot(snapshot), today, historyFrom).spentCents,
+    [snapshot, today, historyFrom],
+  );
   const total = r.items.length;
   const suggested = r.item?.suggestions.flatMap((id) => names.get(id) ?? []) ?? [];
   const keepActiveVisible = () =>
@@ -124,6 +132,12 @@ export const Review = () => {
               category={r.tx.categoryId ? names.get(r.tx.categoryId) : undefined}
               suggested={suggested}
               onCommand={r.dispatch}
+              previewOf={(command) => {
+                const patch = r.item && r.tx ? patchFor(command, r.item, r.tx) : null;
+                return patch && r.tx
+                  ? spentPreview(snapshot, today, historyFrom, r.tx, patch)
+                  : null;
+              }}
             />
             {r.mode === "picker" ? (
               // biome-ignore lint/a11y/noStaticElementInteractions: scrolls the picker's active row into view
@@ -143,7 +157,14 @@ export const Review = () => {
         ) : (
           <div className="rv-card rv-done">
             <Check size={20} strokeWidth={1.75} aria-hidden="true" />
-            All reviewed
+            <div className="rv-fig">
+              <span className="label">Reviewed</span>
+              <span className="num value">{r.done.filter(Boolean).length}</span>
+            </div>
+            <div className="rv-fig">
+              <span className="label">Spent</span>
+              <span className="num value">{formatNet(spent)}</span>
+            </div>
           </div>
         )}
       </div>

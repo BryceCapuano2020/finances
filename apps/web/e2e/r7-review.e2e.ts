@@ -174,7 +174,7 @@ test("finished Review hides Next, disables Previous and uses one empty phrase", 
     }
     await page.waitForTimeout(450);
   }
-  await expect(page.locator(".rv-done")).toHaveText("All reviewed");
+  await expect(page.locator(".rv-done")).toContainText("Reviewed");
   await expect(page.locator(".rv-next")).toHaveCount(0);
   await expect(page.locator(".rv-count")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Previous/ })).toBeDisabled();

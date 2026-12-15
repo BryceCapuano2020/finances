@@ -1,5 +1,4 @@
 import { Check, ChevronDown, CircleCheck, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
-import { useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { Chip } from "../../components/Chip.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
@@ -36,9 +35,7 @@ const Done = ({ saved, name }: { saved: boolean; name: string }) => (
 export const LinkReview = () => {
   const itemId = useLocation().params.get("item") ?? "";
   const { plaidItems } = useData();
-  const [name] = useState(
-    () => plaidItems.find((i) => i.itemId === itemId)?.institutionName ?? "Review link",
-  );
+  const name = plaidItems.find((i) => i.itemId === itemId)?.institutionName ?? "Review link";
   const review = useLinkReview(itemId);
   const { preview, status, missing } = review;
   return (
