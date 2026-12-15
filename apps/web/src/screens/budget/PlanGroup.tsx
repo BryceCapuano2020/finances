@@ -117,7 +117,6 @@ export const PlanGroup = ({
 }) => {
   const { today } = useData();
   const upcoming = month > monthOf(today);
-  const mixed = typeOf ? new Set(rows.map((r) => typeOf(r.id))).size > 1 : false;
   const aside = typeOf
     ? null
     : heading(
@@ -165,9 +164,7 @@ export const PlanGroup = ({
                     </a>
                   </CategoryTrend>
                 )}
-                {mixed && typeOf?.(r.id) ? (
-                  <VariabilityIcon type={typeOf(r.id) as Variability} />
-                ) : null}
+                {typeOf?.(r.id) ? <VariabilityIcon type={typeOf(r.id) as Variability} /> : null}
               </th>
               <td className={avg || planned ? "" : "plan-ghost"}>
                 <ProgressBar
