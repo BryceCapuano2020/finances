@@ -191,16 +191,16 @@ export const planView = (
     const row = exactRow(
       c.id,
       c.name,
-      bill ? bill.planCents : (line?.plannedCents ?? 0),
+      bill ? (bill.paidCents ?? bill.planCents) : (line?.plannedCents ?? 0),
       bill ? 0 : (line?.rolloverCents ?? 0),
       bill ? (bill.paidCents ?? 0) : (spent.get(c.id) ?? 0),
       whole,
       averageFor(c.id),
     );
+    if (bill) row.view.editPlanCents = bill.planCents;
     const used = row.capCents + row.spentCents !== 0;
     const key = sectionOf(c);
-    const loose =
-      !averages && key !== "fixed" && row.view.editPlanCents <= 0 && row.spentCents !== 0;
+    const loose = !averages && key !== "fixed" && row.view.editPlanCents <= 0;
     if (showUnused || keep?.has(c.id) || used) put(loose ? "unplanned" : key, row);
   }
   const lost = spent.get(UNCATEGORIZED_ROW) ?? 0;

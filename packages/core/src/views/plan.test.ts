@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ledger, spend } from "../budget/fixtures.ts";
 import { category, line, stream, tx } from "../insights/testkit.ts";
+import { billsView } from "./bills.ts";
 import { planRowView, planView } from "./plan.ts";
 
 const d = (dollars: number) => dollars * 100;
@@ -218,5 +219,75 @@ describe("Fixed section is the bills shown plus stream-less fixed rows", () => {
     const fixed = view.sections.find((s) => s.key === "fixed");
     expect(fixed?.rows.map((r) => r.id)).toContain("gym");
     expect(view.sections.find((s) => s.key === "unplanned")).toBeUndefined();
+  });
+});
+
+describe("round 5 rules", () => {
+  it("puts every flexible row with no plan in Unplanned, spent or not", () => {
+    const view = planView(
+      ledger({
+        asOf: "2026-12-15",
+        categories: [
+          category({ id: "a", variability: "flexible" }),
+          category({ id: "z", variability: "flexible" }),
+        ],
+        budget: [line({ categoryId: "a", plannedCents: 10000 })],
+        transactions: [spend("1", "2026-12-02", 4000, "a")],
+      }),
+      "2026-12",
+    );
+    expect(view.sections.find((s) => s.key === "unplanned")?.rows.map((r) => r.id)).toEqual(["z"]);
+    expect(view.sections.find((s) => s.key === "flexible")?.rows.map((r) => r.id)).toEqual(["a"]);
+  });
+
+  it("plans a paid bill at its paid amount and an unpaid bill at its plan", () => {
+    const rent = category({ id: "rent", variability: "fixed" });
+    const ins = category({ id: "ins", variability: "fixed" });
+    const snapshot = ledger({
+      asOf: "2026-12-15",
+      categories: [rent, ins],
+      budget: [
+        line({ categoryId: "rent", plannedCents: d(1500) }),
+        line({ categoryId: "ins", plannedCents: d(450) }),
+      ],
+      recurring: [
+        stream({
+          id: "s1",
+          categoryId: "rent",
+          merchant: "Landlord",
+          amountCents: -d(1500),
+          lastDate: "2026-11-01",
+          nextDate: "2026-12-01",
+        }),
+        stream({
+          id: "s2",
+          categoryId: "ins",
+          merchant: "Acme",
+          amountCents: -d(450),
+          lastDate: "2026-11-20",
+          nextDate: "2026-12-20",
+        }),
+      ],
+      transactions: [
+        tx({
+          id: "p",
+          categoryId: "rent",
+          merchant: "Landlord",
+          amountCents: -d(1400),
+          date: "2026-12-01",
+        }),
+      ],
+    });
+    const view = planView(snapshot, "2026-12", { today: "2026-12-15" });
+    const fixed = view.sections.find((s) => s.key === "fixed");
+    expect(fixed?.rows.find((r) => r.id === "rent")).toMatchObject({
+      planCents: d(1400),
+      spentCents: d(1400),
+    });
+    expect(fixed?.rows.find((r) => r.id === "ins")).toMatchObject({
+      planCents: d(450),
+      spentCents: 0,
+    });
+    expect(fixed?.plannedCents).toBe(billsView(snapshot, "2026-12", "2026-12-15").totalCents);
   });
 });
