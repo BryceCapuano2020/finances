@@ -2,7 +2,7 @@ import { isBackfillBlocked } from "@finances/core";
 import { useState } from "react";
 import { TimeSeriesChart } from "../charts/TimeSeriesChart.tsx";
 import { useData } from "../data.tsx";
-import { formatDollars, signed } from "../lib/format.ts";
+import { formatDollars } from "../lib/format.ts";
 import {
   currentNetWorth,
   netWorthSeries,
@@ -12,7 +12,7 @@ import {
   rangeSeries,
   staleAccounts,
 } from "../lib/networth.ts";
-import { Chip } from "./Chip.tsx";
+import { CompareChip } from "./CompareChip.tsx";
 import { Reveal } from "./Reveal.tsx";
 import { Segmented } from "./ui.tsx";
 
@@ -55,9 +55,14 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
             <div className="num value">
               {formatDollars(currentNetWorth(points, snapshot.accounts, today))}
             </div>
-            <Chip tone={change >= 0 ? "pos" : "neutral"}>
-              {signed(change)} {range}
-            </Chip>
+            <CompareChip
+              chip={{
+                arrow: change >= 0 ? "up" : "down",
+                amount: formatDollars(Math.abs(change)),
+                tone: change >= 0 ? "pos" : "neutral",
+              }}
+              versus={`${range} ago`}
+            />
           </div>
         </div>
         <Segmented label="Range" options={RANGES} value={range} onChange={setRange} />

@@ -136,13 +136,13 @@ describe("numberRules", () => {
     expect(unused.map((r) => r.id)).toEqual(["a", "c"]);
   });
 
-  it("numbers every rule by its place in the evaluation order", () => {
-    const numbers = numberRules(rules);
+  it("numbers the rows in the order they are shown", () => {
+    const numbers = numberRules(groupRules(rules, stats));
     expect([...numbers.entries()]).toEqual([
-      ["a", 1],
-      ["b", 2],
-      ["c", 3],
-      ["d", 4],
+      ["b", 1],
+      ["d", 2],
+      ["a", 3],
+      ["c", 4],
     ]);
   });
 });

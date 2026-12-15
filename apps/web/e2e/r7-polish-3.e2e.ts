@@ -84,7 +84,7 @@ for (const size of sizes) {
 
     test("end labels stay inside the chart box", async ({ page }) => {
       await openDemo(page, "/wealth");
-      for (const chart of ["Net worth", "Investment performance"]) {
+      for (const chart of ["Investment performance"]) {
         const box = page.locator(`[aria-label="${chart}"] .hchart`);
         await box.scrollIntoViewIfNeeded();
         const outer = await box.boundingBox();

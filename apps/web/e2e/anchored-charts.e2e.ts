@@ -35,11 +35,9 @@ for (const width of [1440, 375]) {
       });
     });
 
-    test("net worth chart names its end labels", async ({ page }) => {
+    test("net worth chart leaves the headline number out of its end", async ({ page }) => {
       await openDemo(page, "/wealth");
-      const tags = page.locator('[aria-label="Net worth"] .hchart-end');
-      await expect(tags.first()).toContainText("Net worth");
-      await expect(tags.first()).toContainText("$");
+      await expect(page.locator('[aria-label="Net worth"] .hchart-end')).toHaveCount(0);
       await expect(page.locator('[aria-label="Net worth"] .hchart-fill')).toHaveCount(1);
     });
 
@@ -49,9 +47,7 @@ for (const width of [1440, 375]) {
       await expect(nw.locator(".hchart-text").filter({ hasText: /^\$0$/ })).toHaveCount(0);
       const inv = page.locator('[aria-label="Investment performance"] .hchart');
       await expect(inv.locator(".hchart-text").filter({ hasText: /^\$0$/ })).toHaveCount(0);
-      const values = await inv.locator(".hchart-end-value").allTextContents();
-      expect(values).toHaveLength(2);
-      expect(new Set(values).size).toBe(2);
+      await expect(inv.locator(".hchart-end-name")).toHaveText(["SPY"]);
     });
   });
 }

@@ -134,9 +134,9 @@ export const Filters = ({
     <div className="filters-block">
       <div className="filters primary">
         <label className="field search">
-          Search
           <input
             type="search"
+            aria-label="Search"
             value={query.text ?? ""}
             placeholder="Merchant, note or amount"
             onChange={(e) =>

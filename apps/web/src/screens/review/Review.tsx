@@ -110,21 +110,62 @@ export const Review = () => {
           </span>
         ) : null}
       </header>
-      <div
-        className="rv-progress"
-        role="progressbar"
-        aria-label="Progress"
-        aria-valuemin={0}
-        aria-valuemax={total}
-        aria-valuenow={r.done.filter(Boolean).length}
-      >
-        {r.items.map((item, i) => (
-          <span
-            key={item.transaction.id}
-            className={r.done[i] ? "done" : i === r.cursor ? "current" : ""}
-          />
-        ))}
-      </div>
+      {total > 0 ? (
+        <div className="rv-foot">
+          <button
+            type="button"
+            className="rv-action"
+            disabled={r.cursor === null || r.cursor === 0}
+            aria-label="Previous"
+            onClick={() => r.dispatch({ type: "prev" })}
+          >
+            <Key>←</Key>
+            <span className="rv-text" aria-hidden="true">
+              Previous
+            </span>
+          </button>
+          <button
+            type="button"
+            className="rv-action"
+            disabled={r.cursor === null || r.cursor === total - 1}
+            aria-label="Next"
+            onClick={() => r.dispatch({ type: "next" })}
+          >
+            <Key>→</Key>
+            <span className="rv-text" aria-hidden="true">
+              Next
+            </span>
+          </button>
+          <div
+            className="rv-progress"
+            role="progressbar"
+            aria-label="Progress"
+            aria-valuemin={0}
+            aria-valuemax={total}
+            aria-valuenow={r.done.filter(Boolean).length}
+          >
+            {r.items.map((item, i) => (
+              <span
+                key={item.transaction.id}
+                className={r.done[i] ? "done" : i === r.cursor ? "current" : ""}
+              />
+            ))}
+          </div>
+          <button
+            type="button"
+            className="rv-action rv-undo"
+            disabled={r.depth === 0}
+            aria-label="Undo"
+            onClick={() => r.dispatch({ type: "undo" })}
+          >
+            <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />
+            <Key>⌘Z</Key>
+            <span className="rv-text" aria-hidden="true">
+              Undo
+            </span>
+          </button>
+        </div>
+      ) : null}
       <div className="rv-stage" ref={stage}>
         {r.item && r.tx ? (
           <>
@@ -181,38 +222,6 @@ export const Review = () => {
           </div>
         )}
       </div>
-      {total > 0 ? (
-        <footer className="rv-foot">
-          <button
-            type="button"
-            className="rv-action"
-            disabled={r.cursor === null || r.cursor === 0}
-            onClick={() => r.dispatch({ type: "prev" })}
-          >
-            <Key>←</Key>
-            Previous
-          </button>
-          <button
-            type="button"
-            className="rv-action"
-            disabled={r.cursor === null || r.cursor === total - 1}
-            onClick={() => r.dispatch({ type: "next" })}
-          >
-            <Key>→</Key>
-            Next
-          </button>
-          <button
-            type="button"
-            className="rv-action"
-            disabled={r.depth === 0}
-            onClick={() => r.dispatch({ type: "undo" })}
-          >
-            <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />
-            <Key>⌘Z</Key>
-            Undo
-          </button>
-        </footer>
-      ) : null}
       <ErrorText message={r.error} />
       <Next
         items={r.items}

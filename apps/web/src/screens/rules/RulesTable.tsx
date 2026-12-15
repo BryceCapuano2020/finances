@@ -36,7 +36,7 @@ export const RulesTable = (p: Props) => {
   const refocus = useRef<string | null>(null);
   const groups = groupRules(p.rules, p.stats);
   const { main, unused } = groups;
-  const numbers = numberRules(p.rules);
+  const numbers = numberRules(groups);
   const unusedIds = unused.map((r) => r.id).join();
   const [hold, setHold] = useState<{ id: string; height: number } | null>(null);
 
