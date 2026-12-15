@@ -146,6 +146,10 @@
   flex-wrap: wrap;
   gap: var(--s3);
 }
+.rv-action.vacant {
+  visibility: hidden;
+  pointer-events: none;
+}
 .rv-inline {
   display: flex;
   flex-wrap: wrap;

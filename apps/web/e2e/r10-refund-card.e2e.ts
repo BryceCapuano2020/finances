@@ -15,7 +15,7 @@ for (const [width, height] of [
   test.describe(`refund card at ${width}`, () => {
     test.use({ viewport: { width, height } });
 
-    test("is shorter than a normal card and keeps Confirm and Exclude together", async ({
+    test("is shorter than a normal card and keeps Confirm and Exclude in place", async ({
       page,
     }) => {
       await openDemo(page, "/review");
@@ -35,9 +35,14 @@ for (const [width, height] of [
       for (let i = 0; i < 60 && (await isRefund(page)); i++) await page.keyboard.press("j");
       const normal = await card(page).boundingBox();
       expect(refund?.height ?? 0).toBeLessThan((normal?.height ?? 0) - 20);
-      const gap = (exclude?.x ?? 0) - ((confirm?.x ?? 0) + (confirm?.width ?? 0));
-      expect(gap).toBeGreaterThanOrEqual(0);
-      expect(gap).toBeLessThanOrEqual(12);
+      const normalConfirm = await card(page)
+        .getByRole("button", { name: /Confirm/ })
+        .boundingBox();
+      const normalExclude = await card(page)
+        .getByRole("button", { name: /Exclude/ })
+        .boundingBox();
+      expect(Math.round(confirm?.x ?? 0)).toBe(Math.round(normalConfirm?.x ?? -1));
+      expect(Math.round(exclude?.x ?? 0)).toBe(Math.round(normalExclude?.x ?? -1));
     });
   });
 }

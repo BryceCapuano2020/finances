@@ -179,21 +179,28 @@ export const Card = ({
         </div>
         <Amount tx={tx} />
         <div className="rv-inline">
-          {ACTIONS.filter((a) => !a.only || a.only.includes(item.kind)).map((a) => (
-            <Hinted key={a.type} hint={hintFor(a.type, { type: a.type } as Command)}>
-              {(props) => (
-                <button
-                  type="button"
-                  className="rv-action"
-                  onClick={() => onCommand({ type: a.type } as Command)}
-                  {...props}
-                >
-                  <Key>{a.key}</Key>
-                  {a.label}
-                </button>
-              )}
-            </Hinted>
-          ))}
+          {ACTIONS.map((a) =>
+            a.only && !a.only.includes(item.kind) ? (
+              <span key={a.type} className="rv-action vacant" aria-hidden="true">
+                <Key>{a.key}</Key>
+                {a.label}
+              </span>
+            ) : (
+              <Hinted key={a.type} hint={hintFor(a.type, { type: a.type } as Command)}>
+                {(props) => (
+                  <button
+                    type="button"
+                    className="rv-action"
+                    onClick={() => onCommand({ type: a.type } as Command)}
+                    {...props}
+                  >
+                    <Key>{a.key}</Key>
+                    {a.label}
+                  </button>
+                )}
+              </Hinted>
+            ),
+          )}
         </div>
       </div>
       {item.kind !== "refund" ? (
