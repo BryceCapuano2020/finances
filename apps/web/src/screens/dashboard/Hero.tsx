@@ -1,5 +1,5 @@
 import {
-  billsLeftCents,
+  billsView,
   heroFigures,
   periodBreakdown,
   periodCompareAvailability,
@@ -13,7 +13,7 @@ import { useData } from "../../data.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
 import { useSpendingChoice } from "../../hooks/useSpendingChoice.ts";
 import { referenceName, referencePoint, versusName } from "../../lib/compare.ts";
-import { formatDollars, formatNet, formatSigned } from "../../lib/format.ts";
+import { formatDollars, formatNet, formatSigned, viewOptions } from "../../lib/format.ts";
 import { heroChip, heroGap, landedAt, projectedVisible, spendingView } from "../../lib/hero.ts";
 import { firstDataIndex } from "../../lib/heroHover.ts";
 import { coreSnapshot } from "../../lib/merchant.ts";
@@ -121,7 +121,7 @@ export const Hero = () => {
           <>
             <Figure
               label="Bills left"
-              value={formatDollars(billsLeftCents(snapshot, month, today))}
+              value={formatDollars(billsView(snapshot, month, today, viewOptions()).leftCents)}
             />
             {upcoming ? null : <Figure label="Days left" value={String(figures.daysLeft)} />}
           </>
