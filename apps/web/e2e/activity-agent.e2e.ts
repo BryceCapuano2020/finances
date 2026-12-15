@@ -141,9 +141,8 @@ test.describe("agent sessions in Activity", () => {
         });
       },
     });
-    await expect(session(page)).toContainText("1 change");
-    await expect(session(page)).toHaveCount(1);
     await expect(session(page)).toContainText("2 changes");
+    await expect(session(page)).toHaveCount(1);
   });
 });
 

@@ -200,6 +200,64 @@ export const Filters = ({
         >
           More filters
         </button>
+        {empty ? null : (
+          <>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => {
+                setDateReset(dateReset + 1);
+                onChange({});
+              }}
+            >
+              Clear
+            </button>
+            {naming ? (
+              <form
+                className="save-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const entered = name.trim();
+                  if (!entered) return;
+                  if (savedFilters.some((f) => f.name.toLowerCase() === entered.toLowerCase())) {
+                    setDuplicate(true);
+                    return;
+                  }
+                  onSave(entered);
+                  setName("");
+                  setNaming(false);
+                }}
+              >
+                <input
+                  // biome-ignore lint/a11y/noAutofocus: the name field opens from a button press
+                  autoFocus
+                  aria-label="Filter name"
+                  aria-invalid={duplicate}
+                  placeholder="Name this filter"
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setDuplicate(false);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Escape") return;
+                    e.stopPropagation();
+                    setNaming(false);
+                    setName("");
+                    setDuplicate(false);
+                  }}
+                />
+                <button type="submit" className="btn ghost">
+                  Save
+                </button>
+              </form>
+            ) : (
+              <button type="button" className="btn ghost" onClick={() => setNaming(true)}>
+                Save filter
+              </button>
+            )}
+          </>
+        )}
       </div>
       {open ? (
         <div className="filters more">
@@ -251,7 +309,7 @@ export const Filters = ({
           </div>
         </div>
       ) : null}
-      {savedFilters.length === 0 && empty ? null : (
+      {savedFilters.length === 0 ? null : (
         <div className="chips">
           {savedFilters.map((f) => (
             <button
@@ -264,64 +322,6 @@ export const Filters = ({
               {f.name}
             </button>
           ))}
-          {empty ? null : (
-            <>
-              <button
-                type="button"
-                className="btn ghost"
-                onClick={() => {
-                  setDateReset(dateReset + 1);
-                  onChange({});
-                }}
-              >
-                Clear
-              </button>
-              {naming ? (
-                <form
-                  className="save-form"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const entered = name.trim();
-                    if (!entered) return;
-                    if (savedFilters.some((f) => f.name.toLowerCase() === entered.toLowerCase())) {
-                      setDuplicate(true);
-                      return;
-                    }
-                    onSave(entered);
-                    setName("");
-                    setNaming(false);
-                  }}
-                >
-                  <input
-                    // biome-ignore lint/a11y/noAutofocus: the name field opens from a button press
-                    autoFocus
-                    aria-label="Filter name"
-                    aria-invalid={duplicate}
-                    placeholder="Name this filter"
-                    value={name}
-                    onChange={(e) => {
-                      setName(e.target.value);
-                      setDuplicate(false);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key !== "Escape") return;
-                      e.stopPropagation();
-                      setNaming(false);
-                      setName("");
-                      setDuplicate(false);
-                    }}
-                  />
-                  <button type="submit" className="btn ghost">
-                    Save
-                  </button>
-                </form>
-              ) : (
-                <button type="button" className="btn ghost" onClick={() => setNaming(true)}>
-                  Save filter
-                </button>
-              )}
-            </>
-          )}
         </div>
       )}
     </div>
