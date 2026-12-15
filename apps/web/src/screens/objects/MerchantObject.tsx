@@ -114,10 +114,6 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
       onClose={onClose}
     >
       <div className="obj-props">
-        <PropertyRow label="Name">{id}</PropertyRow>
-        <PropertyRow label="Logo">
-          {logo ? <MerchantLogo name={id} url={logo} /> : <span className="muted">None</span>}
-        </PropertyRow>
         <PropertyRow label="Category">
           {top ? (
             <>

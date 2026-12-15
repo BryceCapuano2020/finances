@@ -3,13 +3,13 @@ import type { Rule } from "../domain.ts";
 export const demoRules = (): Rule[] => [
   {
     id: "rule1",
-    criteria: { merchant: { op: "eq", value: "Corner Market" } },
-    actions: { setCategoryId: "groceries" },
+    criteria: { merchant: { op: "eq", value: "Harbor Ramen" } },
+    actions: { setCategoryId: "restaurants" },
   },
   {
     id: "rule1b",
-    criteria: { merchant: { op: "eq", value: "Corner Market" } },
-    actions: { setCategoryId: "groceries" },
+    criteria: { merchant: { op: "eq", value: "Harbor Ramen" } },
+    actions: { setCategoryId: "restaurants" },
   },
   {
     id: "rule2",
@@ -40,5 +40,10 @@ export const demoRules = (): Rule[] => [
     id: "rule6b",
     criteria: { merchant: { op: "contains", value: "Bookshop" } },
     actions: { setCategoryId: "shopping", hide: true },
+  },
+  {
+    id: "rule7",
+    criteria: { merchant: { op: "eq", value: "Corner Market" } },
+    actions: { setCategoryId: "groceries" },
   },
 ];

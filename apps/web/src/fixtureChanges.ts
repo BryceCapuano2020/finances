@@ -229,7 +229,7 @@ export const demoObjectChanges = (): ChangeBatch[] => [
   {
     id: "market2",
     at: "2030-11-06T18:20:00Z",
-    actor: { kind: "rule", ruleId: "rule1", name: "Corner Market" },
+    actor: { kind: "rule", ruleId: "rule7", name: "Corner Market" },
     rows: marketRows().slice(1),
   },
 ];

@@ -69,13 +69,15 @@ export const InlineEditor = ({
   );
 };
 
-export const PropertyRow = ({
-  label,
+export const InPlace = ({
+  prop,
   editor,
+  className = "",
   children,
 }: {
-  label: string;
-  editor?: (close: () => void) => ReactNode;
+  prop: string;
+  editor?: ((close: () => void) => ReactNode) | undefined;
+  className?: string;
   children: ReactNode;
 }) => {
   const [editing, setEditing] = useState(false);
@@ -87,12 +89,11 @@ export const PropertyRow = ({
   };
   return (
     <div
-      className="obj-prop"
-      data-prop={label}
+      className={`obj-inplace ${className}`.trim()}
+      data-prop={prop}
       data-armed={armed || undefined}
       {...(editor ? press : {})}
     >
-      <span className="label">{label}</span>
       {editing && editor ? (
         editor(close)
       ) : (
@@ -102,7 +103,7 @@ export const PropertyRow = ({
             <button
               type="button"
               className="btn ghost icon-only obj-edit obj-reveal"
-              aria-label={`Edit ${label.toLowerCase()}`}
+              aria-label={`Edit ${prop.toLowerCase()}`}
               onClick={() => setEditing(true)}
             >
               <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -113,3 +114,20 @@ export const PropertyRow = ({
     </div>
   );
 };
+
+export const PropertyRow = ({
+  label,
+  editor,
+  children,
+}: {
+  label: string;
+  editor?: (close: () => void) => ReactNode;
+  children: ReactNode;
+}) => (
+  <div className="obj-prop">
+    <span className="label">{label}</span>
+    <InPlace prop={label} editor={editor}>
+      {children}
+    </InPlace>
+  </div>
+);

@@ -29,8 +29,7 @@ const HistoryItem = ({
     >
       <span className="muted small num">{shortDate(batch.at.slice(0, 10))}</span>
       <span className="obj-history-what">
-        <span>{what}</span>
-        <span className="muted small obj-history-change">
+        <span className="obj-history-change">
           {from === null ? null : (
             <>
               {from}

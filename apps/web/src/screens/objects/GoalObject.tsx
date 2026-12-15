@@ -85,22 +85,29 @@ const GoalView = ({ goal, variant, onClose }: ObjectProps & { goal: Goal }) => {
       icon={<Target size={32} strokeWidth={1.5} aria-hidden="true" />}
       name={goal.name}
       figure={{ label: "Saved", value: formatDollars(saved) }}
+      nameEditor={(close) => (
+        <TextEditor
+          label="name"
+          value={goal.name}
+          onSave={(name) => change({ name }, "Name").then(close)}
+          onCancel={close}
+        />
+      )}
+      figureEditor={
+        linked.length === 0
+          ? (close) => (
+              <MoneyEditor
+                label="saved"
+                cents={goal.currentCents}
+                onSave={(currentCents) => change({ currentCents }, "Saved").then(close)}
+                onCancel={close}
+              />
+            )
+          : undefined
+      }
       onClose={onClose}
     >
       <div className="obj-props">
-        <PropertyRow
-          label="Name"
-          editor={(close) => (
-            <TextEditor
-              label="name"
-              value={goal.name}
-              onSave={(name) => change({ name }, "Name").then(close)}
-              onCancel={close}
-            />
-          )}
-        >
-          {goal.name}
-        </PropertyRow>
         <PropertyRow
           label="Target"
           editor={(close) => (
@@ -114,9 +121,6 @@ const GoalView = ({ goal, variant, onClose }: ObjectProps & { goal: Goal }) => {
           )}
         >
           <span className="num">{formatDollars(goal.targetCents)}</span>
-        </PropertyRow>
-        <PropertyRow label="Saved">
-          <span className="num">{formatDollars(saved)}</span>
         </PropertyRow>
         <PropertyRow
           label="Monthly plan"
@@ -170,12 +174,7 @@ const GoalView = ({ goal, variant, onClose }: ObjectProps & { goal: Goal }) => {
           )}
         </PropertyRow>
       </div>
-      <SavedChart
-        saved={pace.saved}
-        pace={pace.pace}
-        status={pace.status}
-        targetCents={goal.targetCents}
-      />
+      <SavedChart saved={pace.saved} pace={pace.pace} status={pace.status} />
       {funding.length > 0 ? (
         <ObjectSection title="Funding accounts">
           <ul className="obj-rows">

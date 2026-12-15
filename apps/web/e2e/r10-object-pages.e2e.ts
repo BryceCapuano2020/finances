@@ -16,15 +16,26 @@ test("the merchant opens from a transaction, expands to a page and Back returns 
   await page.setViewportSize({ width: 1440, height: 900 });
   await openMerchantFromTransaction(page);
   const panel = page.getByRole("complementary", { name: "Corner Market details" });
+  const head = await panel.locator(".obj-head").boundingBox();
+  expect(head?.y).toBeGreaterThanOrEqual(0);
+  expect(await panel.evaluate((el) => el.scrollTop)).toBe(0);
+  await expect(panel.getByRole("button", { name: "Close" })).toBeInViewport({ ratio: 1 });
   await expect(panel.locator(".obj-figure .label")).toHaveText("Spent this month");
   await expect(panel.locator(".obj-figure .value")).toHaveText(/^\$\d/);
   await expect(panel.locator(".obj-figure .value")).not.toContainText("-");
   await expect(panel.locator(".obj-bar")).toHaveCount(12);
+  await panel.locator(".obj-bar").nth(2).hover();
+  await expect(page.getByRole("tooltip")).toHaveText(/^Mar 2030 \$\d/);
+  await panel.locator(".obj-bar").nth(4).focus();
+  await expect(page.getByRole("tooltip")).toHaveText(/^May 2030 \$\d/);
+  await expect(panel.locator(".obj-history li").first()).not.toContainText("Corner Market");
   await panel.getByRole("button", { name: "Weekly rhythm" }).click();
   await expect(panel.locator(".obj-bar")).toHaveCount(7);
   await panel.getByRole("button", { name: "Monthly trend" }).click();
   await expect(panel.locator(".obj-bar")).toHaveCount(12);
-  await expect(panel.locator("[data-rule-link]")).toHaveCount(2);
+  await expect(panel.locator("[data-rule-link]")).toHaveCount(1);
+  await expect(panel.locator("[data-prop='Name'], [data-prop='Logo']")).toHaveCount(1);
+  await expect(panel.locator("[data-prop='Name'] .obj-edit")).toHaveCount(0);
   await expect(panel.locator("[data-rule-link]").first()).toContainText("Groceries");
   await expect(panel.locator("[data-payback]")).toHaveCount(1);
   await expect(panel.locator("[data-tx-link]")).toHaveCount(1);
@@ -90,7 +101,7 @@ test("a goal target is edited in place and Undo restores it", async ({ page }) =
 test("escape cancels an inline edit without closing the panel", async ({ page }) => {
   await openGoal(page, "Emergency fund");
   const panel = goalPanel(page, "Emergency fund");
-  const name = panel.locator("[data-prop='Name']");
+  const name = panel.locator(".obj-head [data-prop='Name']");
   await name.getByRole("button", { name: "Edit name" }).focus();
   await name.getByRole("button", { name: "Edit name" }).press("Enter");
   await name.getByRole("textbox", { name: "name" }).press("Escape");
@@ -105,10 +116,16 @@ test("the goal chart colour follows the pace and carries no status word", async 
   await expect(behind).toHaveAttribute("data-status", "behind");
   await expect(behind.getByRole("img", { name: /behind the planned pace/ })).toBeVisible();
   await expect(goalPanel(page, "Emergency fund")).not.toContainText(/behind|ahead|late/i);
+  await expect(behind.locator(".obj-axis span")).toHaveText(["Jan 2030", "Dec 2030"]);
+  await expect(goalPanel(page, "Emergency fund")).toHaveCSS("opacity", "1");
+  await expect(
+    goalPanel(page, "Emergency fund").locator(".obj-history li").first(),
+  ).not.toContainText("Goal Emergency");
   const line = behind.locator(".obj-saved-line");
   expect(await line.evaluate((el) => getComputedStyle(el).stroke)).toBe("rgb(194, 65, 12)");
   await page.screenshot({ path: shot("goal-behind-1440"), animations: "disabled" });
   await openGoal(page, "Down payment");
+  await expect(goalPanel(page, "Down payment")).toHaveCSS("opacity", "1");
   const ahead = goalPanel(page, "Down payment").locator(".obj-chart");
   await expect(ahead).toHaveAttribute("data-status", "ahead");
   expect(await ahead.locator(".obj-saved-line").evaluate((el) => getComputedStyle(el).stroke)).toBe(
@@ -139,6 +156,10 @@ test.describe("phone", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       375,
     );
+    await expect(page.locator(".obj-bar")).toHaveCount(12);
+    const last = await page.locator(".obj-bar").last().boundingBox();
+    expect((last?.x ?? 0) + (last?.width ?? 0)).toBeLessThanOrEqual(375);
+    expect((await page.locator(".obj-bar-fill").first().boundingBox())?.width).toBeGreaterThan(10);
     await page.screenshot({ path: shot("merchant-375"), animations: "disabled" });
   });
 
@@ -152,4 +173,22 @@ test.describe("phone", () => {
     await expect(edit).toHaveCSS("opacity", "1");
     await page.screenshot({ path: shot("goal-375"), animations: "disabled" });
   });
+});
+
+test("the goal name and saved amount edit in the header, and the rows do not repeat them", async ({
+  page,
+}) => {
+  await openGoal(page, "Emergency fund");
+  const panel = goalPanel(page, "Emergency fund");
+  await expect(
+    panel.locator(".obj-prop [data-prop='Name'], .obj-prop [data-prop='Saved']"),
+  ).toHaveCount(0);
+  const saved = panel.locator(".obj-figure [data-prop='Saved']");
+  await saved.hover();
+  await saved.getByRole("button", { name: "Edit saved" }).click();
+  await saved.getByRole("textbox", { name: "saved" }).fill("17000");
+  await saved.getByRole("textbox", { name: "saved" }).press("Enter");
+  await expect(saved).toContainText("$17,000");
+  await page.getByRole("status").getByRole("button", { name: "Undo" }).click();
+  await expect(saved).toContainText("$16,800");
 });

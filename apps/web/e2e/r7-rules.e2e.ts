@@ -272,7 +272,7 @@ test("a rule on a disabled category still shows it in the editor", async ({ page
     c.id === "groceries" ? { ...c, disabled: true } : c,
   );
   await openLive(page, "/settings/rules", { "GET /api/snapshot": respond(200, snapshot) });
-  await rule(page, "rule1").locator(".rule-when").click();
+  await rule(page, "rule7").locator(".rule-when").click();
   await expect(editorOf(page).getByRole("button", { name: /^Category/ })).toContainText(
     "Groceries",
   );
