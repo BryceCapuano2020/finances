@@ -1,5 +1,6 @@
 import { useContext, useLayoutEffect, useRef, useState } from "react";
 import { DataContext } from "../data.tsx";
+import { leaveRef } from "../lib/motion.ts";
 import { ghostCompletion, type PaletteItem, paletteKey, paletteResults } from "../lib/palette.ts";
 import { useLayer } from "./useLayer.ts";
 import { usePaletteRun } from "./usePaletteRun.ts";
@@ -33,13 +34,20 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
   return (
     <>
       <button
+        ref={leaveRef}
         type="button"
         className="scrim"
         aria-label="Close search"
         tabIndex={-1}
         onClick={dismiss}
       />
-      <div className="palette" role="dialog" aria-label="Search" data-layer="palette">
+      <div
+        ref={leaveRef}
+        className="palette"
+        role="dialog"
+        aria-label="Search"
+        data-layer="palette"
+      >
         <div className="palette-field">
           {ghost ? (
             <span className="palette-ghost" aria-hidden="true">

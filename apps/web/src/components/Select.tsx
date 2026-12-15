@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { leaveRef } from "../lib/motion.ts";
 
 export interface SelectOption {
   value: string;
@@ -100,7 +101,7 @@ export const Select = ({
       </button>
       {open ? (
         // biome-ignore lint/a11y/noStaticElementInteractions: the popover routes keys to its option buttons
-        <div className="menu-popover" data-owns-keys onKeyDown={onKeyDown}>
+        <div ref={leaveRef} className="menu-popover" data-owns-keys onKeyDown={onKeyDown}>
           {options.map((o) => (
             <button
               key={o.value}

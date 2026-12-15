@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { exitMs } from "../lib/motion.ts";
 
 interface ToastAction {
   label: string;
@@ -53,6 +54,7 @@ let counter = 0;
 
 export const ToastProvider = ({ children }: { children: ReactNode }) => {
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [leaving, setLeaving] = useState<ToastState | null>(null);
   const [held, setHeld] = useState(false);
 
   const live = useRef<ToastState | null>(null);
@@ -62,6 +64,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
     if (current?.id !== id) return;
     live.current = null;
     setToast(null);
+    setLeaving(current);
     if (expired) current.action?.onExpire?.();
   }, []);
 
@@ -73,6 +76,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
     const previous = live.current;
     live.current = next;
     setToast(next);
+    setLeaving(null);
     previous?.action?.onExpire?.();
     setHeld(false);
     return next.id;
@@ -103,6 +107,12 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
     return () => clearTimeout(timer);
   }, [toastId, held, dismiss]);
 
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = setTimeout(() => setLeaving(null), exitMs());
+    return () => clearTimeout(timer);
+  }, [leaving]);
+
   const undo = (current: ToastState) => {
     const action = current.action;
     close(current.id, false);
@@ -124,18 +134,19 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  const shown = toast ?? leaving;
   const api = useMemo(() => ({ show, dismiss }), [show, dismiss]);
 
   return (
     <Context.Provider value={api}>
       {children}
       <div className="toast-region" role="status" aria-live="polite">
-        {toast ? (
-          <div className="toast" key={toast.id} ref={card}>
-            <span>{toast.message}</span>
-            {toast.action ? (
-              <button type="button" className="toast-action" onClick={() => undo(toast)}>
-                {toast.action.label}
+        {shown ? (
+          <div className={toast ? "toast" : "toast leaving"} ref={card}>
+            <span>{shown.message}</span>
+            {shown.action ? (
+              <button type="button" className="toast-action" onClick={() => undo(shown)}>
+                {shown.action.label}
               </button>
             ) : null}
           </div>

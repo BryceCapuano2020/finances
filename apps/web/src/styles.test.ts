@@ -12,4 +12,10 @@ describe("stylesheet rules", () => {
   it("never uppercases text", () => {
     expect(css).not.toMatch(/text-transform:\s*uppercase/);
   });
+  it("keeps the toast from padding the page card", () => {
+    expect(css).not.toMatch(/body:has\(\.toast\)/);
+  });
+  it("lets component layout beat the phone touch-target rule", () => {
+    expect(css).not.toMatch(/:is\(a, button, summary\):not\(#hit\)/);
+  });
 });

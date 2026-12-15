@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
+import { leaveRef } from "../lib/motion.ts";
 import { CHORDS } from "../lib/palette.ts";
 import { useLayer } from "./useLayer.ts";
 
@@ -54,12 +55,17 @@ const shortcutGroups = (route: string): Group[] => {
 };
 
 export const ShortcutSheet = ({ route, onClose }: { route: string; onClose: () => void }) => {
-  const dialog = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDivElement | null>(null);
+  const attach = useCallback((el: HTMLDivElement | null) => {
+    dialog.current = el;
+    return leaveRef(el);
+  }, []);
   const dismiss = useLayer(onClose);
   useEffect(() => dialog.current?.focus(), []);
   return (
     <>
       <button
+        ref={leaveRef}
         type="button"
         className="scrim"
         aria-label="Close shortcuts"
@@ -67,7 +73,7 @@ export const ShortcutSheet = ({ route, onClose }: { route: string; onClose: () =
         onClick={dismiss}
       />
       <div
-        ref={dialog}
+        ref={attach}
         className="palette shortcuts"
         role="dialog"
         aria-label="Keyboard shortcuts"
