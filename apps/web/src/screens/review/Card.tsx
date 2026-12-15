@@ -124,7 +124,11 @@ export const Card = ({
   const effect = hint ? previewOf(hint.command) : null;
   const extra = category && !suggested.some((c) => c.id === category.id) ? category : undefined;
   return (
-    <section className="rv-card" aria-label="Transaction" data-tx-editor>
+    <section
+      className={item.kind === "refund" ? "rv-card compact" : "rv-card"}
+      aria-label="Transaction"
+      data-tx-editor
+    >
       <div className="rv-main">
         <span className="rv-icon big" aria-hidden="true">
           <TxIcon
@@ -232,9 +236,7 @@ export const Card = ({
             Other
           </button>
         </fieldset>
-      ) : (
-        <div className="rv-row vacant" aria-hidden="true" />
-      )}
+      ) : null}
       <div className="rv-effect-line">{effect ? <Effect effect={effect} /> : null}</div>
     </section>
   );
