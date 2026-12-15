@@ -1,7 +1,14 @@
 import type { ActionPoint } from "@finances/core";
 import { buildActionPoint } from "./actionPoint.ts";
 import { beaconSink } from "./beacon.ts";
-import { BATCH_CAP, METRICS_URL, REQUEST_RETENTION_MS, RING_SIZE, SETTLE_MS } from "./constants.ts";
+import {
+  BATCH_CAP,
+  MAX_REQUEST_WAIT_MS,
+  METRICS_URL,
+  REQUEST_RETENTION_MS,
+  RING_SIZE,
+  SETTLE_MS,
+} from "./constants.ts";
 import type { Interaction } from "./interactions.ts";
 import { observeInteractions } from "./observe.ts";
 import { createBatchQueue } from "./queue.ts";
@@ -18,9 +25,16 @@ declare global {
 
 const requestLog = createRequestLog(REQUEST_RETENTION_MS);
 
-export const observeRequest = silently((startedAt: number, response: Response) =>
-  requestLog.record(startedAt, response.headers.get("server-timing")),
-);
+export const trackRequest = (): ((response?: Response) => void) => {
+  try {
+    const finish = requestLog.begin(performance.now());
+    return silently((response?: Response) =>
+      finish(response?.headers.get("server-timing") ?? null),
+    );
+  } catch {
+    return () => undefined;
+  }
+};
 
 const isDemo = (): boolean => new URLSearchParams(window.location.search).has("demo");
 
@@ -38,7 +52,9 @@ export const initTelemetry = silently(() => {
     setTimeout(
       silently(() => {
         for (const i of found)
-          emit(buildActionPoint(i, requestLog.within(i.startTime, i.endTime + SETTLE_MS)));
+          requestLog
+            .settled(i.startTime, i.endTime + SETTLE_MS, MAX_REQUEST_WAIT_MS)
+            .then(silently((cost) => emit(buildActionPoint(i, cost))));
       }),
       SETTLE_MS,
     );

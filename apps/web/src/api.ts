@@ -1,4 +1,4 @@
-import { observeRequest } from "./telemetry/index.ts";
+import { trackRequest } from "./telemetry/index.ts";
 
 export class ApiError extends Error {
   constructor(
@@ -15,7 +15,7 @@ export const REQUEST_TIMEOUT_MS = 20_000;
 const send = async (method: string, path: string, body?: unknown) => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  const startedAt = performance.now();
+  const finishRequest = trackRequest();
   try {
     const res = await fetch(path, {
       method,
@@ -24,12 +24,13 @@ const send = async (method: string, path: string, body?: unknown) => {
       signal: controller.signal,
     });
     const text = await res.text();
-    observeRequest(startedAt, res);
+    finishRequest(res);
     return { res, text };
   } catch (e) {
     if (controller.signal.aborted) throw new ApiError(408, "The request timed out");
     throw e;
   } finally {
+    finishRequest();
     clearTimeout(timer);
   }
 };
