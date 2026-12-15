@@ -576,6 +576,21 @@ describe("a monthly bill whose price changed", () => {
     ],
   });
 
+  it("dates a bill by its recent charges when an early one landed on another day", () => {
+    const gym = (id: string, date: string) =>
+      tx({ id, date, amountCents: -13000, merchant: "Gym", categoryId: "rent" });
+    const joined = ledger({
+      transactions: [
+        gym("jul", "2026-07-08"),
+        gym("aug", "2026-08-27"),
+        gym("sep", "2026-09-27"),
+        gym("oct", "2026-10-27"),
+        gym("nov", "2026-11-27"),
+      ],
+    });
+    expect(upcomingBillCents(joined, "2026-12", "2026-12-14").get("2026-12-27")).toBe(13000);
+  });
+
   it("expects the amount of the last few months", () => {
     expect(billsLeftCents(snapshot, "2026-12", "2026-12-14")).toBe(150000);
   });

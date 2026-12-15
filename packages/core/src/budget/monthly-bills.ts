@@ -69,7 +69,7 @@ export const monthlyBill = (charges: Transaction[], today: IsoDate): MonthlyBill
   const span = monthIndex(current) - monthIndex(start) + 1;
   if (paidMonths.length * 2 <= span) return null;
   const mains = paidMonths.filter(([month]) => month < current).map(([, rows]) => mainCharge(rows));
-  const day = dueDay(mains);
+  const day = dueDay(mains.slice(-RECENT_MONTHS));
   const last = mains.at(-1);
   if (day === null || !last) return null;
   return {
