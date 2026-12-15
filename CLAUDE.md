@@ -6,6 +6,7 @@
 - Never commit real financial data. Real observations go in `private/`, which git ignores. Fixtures use synthetic values.
 - `packages/core` stays pure: no Cloudflare, fetch or DOM. Apps depend on core, never the reverse.
 - Money is integer cents.
+- Figures live in core. Every number shown is computed in `packages/core`, including sums, differences, rounding and which rows count. Web and iOS only lay out and format. A boundary test fails on money math in `apps/web`.
 - Production deploys need the owner's yes each time. Preview uploads on pull requests are fine.
 - CI runs locally. Merge only through `scripts/merge-pr.sh <n>`: it merges the PR with main in a clean worktree, runs the check and Playwright side by side (20 minute limit), posts a `local-ci` status, then squash-merges. One merge runs at a time. GitHub Actions workflows run only by hand.
 - A PR that changes gate files (scripts, hooks, workflows, lint, type and build config, package.json scripts) is refused unless the owner approves and you pass `--owner-approved`. Use `--dry-run` to test. Logs and traces land in the git dir under `merge-logs`.
