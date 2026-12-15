@@ -1,9 +1,9 @@
 import type { Category, Tag } from "@finances/core";
-import { Workflow, X } from "lucide-react";
+import { Workflow } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "../../api.ts";
-import { Drawer } from "../../components/Drawer.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
+import { ObjectPanel } from "../../components/object/ObjectPanel.tsx";
 import { Reveal } from "../../components/Reveal.tsx";
 import { Select } from "../../components/Select.tsx";
 import { useToast } from "../../components/Toast.tsx";
@@ -23,7 +23,8 @@ import { CheckMark } from "./CheckMark.tsx";
 import { RuleOffer } from "./RuleOffer.tsx";
 import { TagEditor } from "./TagEditor.tsx";
 import "./transactions.css";
-import { useRowTitle } from "./TxTitle.tsx";
+import { MerchantLogo } from "./MerchantLogo.tsx";
+import { TxIcon, useRowTitle } from "./TxTitle.tsx";
 
 export const Panel = ({
   tx,
@@ -113,36 +114,39 @@ export const Panel = ({
   };
 
   return (
-    <Drawer label="Transaction details" onClose={(byMouse) => closeSaving(byMouse)}>
-      <div className="row-between">
-        <h2>
-          {venmo ? (
-            title
-          ) : (
-            <button
-              type="button"
-              className="obj-link"
-              data-open-merchant
-              onClick={() => openObject(merchantTarget(tx), "tx")}
-            >
-              {title}
-            </button>
-          )}
-        </h2>
-        <button
-          type="button"
-          className="btn ghost icon-only"
-          aria-label="Close details"
-          onClick={(e) => closeSaving(e.detail > 0)}
-        >
-          <X size={16} aria-hidden="true" />
-        </button>
-      </div>
-      <div className={`num panel-amount ${amount.tone}`}>{amount.text}</div>
-      <div className="row-between">
-        <span className="muted small">{fullDate(tx.date)}</span>
-        {tx.pending ? <span className="tag">Pending</span> : null}
-      </div>
+    <ObjectPanel
+      label="Transaction details"
+      icon={
+        <TxIcon
+          tx={tx}
+          size={48}
+          fallback={<MerchantLogo name={title} url={tx.logoUrl} category={category} />}
+        />
+      }
+      name={
+        venmo ? (
+          title
+        ) : (
+          <button
+            type="button"
+            className="obj-link"
+            data-open-merchant
+            onClick={() => openObject(merchantTarget(tx), "tx")}
+          >
+            {title}
+          </button>
+        )
+      }
+      figureLabel={fullDate(tx.date)}
+      figure={
+        <span className="obj-value">
+          <span className={`num value ${amount.tone}`}>{amount.text}</span>
+          {tx.pending ? <span className="tag">Pending</span> : null}
+        </span>
+      }
+      scrollKey={tx.id}
+      onClose={(byMouse) => closeSaving(byMouse)}
+    >
       <Select
         label="Category"
         value={tx.categoryId ?? ""}
@@ -220,6 +224,6 @@ export const Panel = ({
           <RuleOffer tx={tx} categoryId={category.id} categoryName={category.name} />
         ) : null}
       </Reveal>
-    </Drawer>
+    </ObjectPanel>
   );
 };

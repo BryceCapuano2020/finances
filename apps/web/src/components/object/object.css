@@ -538,3 +538,11 @@ a.obj-actor:hover {
   vertical-align: middle;
   color: var(--caution);
 }
+.obj-form {
+  gap: var(--s4);
+}
+@media (min-width: 901px) {
+  .drawer-scrim:has(+ .drawer .obj-form) {
+    pointer-events: none;
+  }
+}

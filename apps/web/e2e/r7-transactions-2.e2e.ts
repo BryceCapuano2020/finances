@@ -13,7 +13,7 @@ for (const width of [1280, 1024]) {
     test("the editor floats over the list and nothing reflows", async ({ page }) => {
       await openDemo(page, route);
       const filtersBefore = await filterBox(page);
-      const listBefore = await page.locator(".with-panel, .card").first().boundingBox();
+      const listBefore = await page.locator(".card").first().boundingBox();
       const row = page.locator('[data-tx-id="t-dinner"] .tx-main');
       const before = await row.boundingBox();
       const categories = await page.locator(".tx-main > :nth-child(2)").first().isVisible();
@@ -21,7 +21,7 @@ for (const width of [1280, 1024]) {
       await expect(page.locator(".drawer")).toBeVisible();
       await page.waitForTimeout(400);
       const filtersAfter = await filterBox(page);
-      const listAfter = await page.locator(".with-panel .card").boundingBox();
+      const listAfter = await page.locator(".card").boundingBox();
       const after = await row.boundingBox();
       const drawer = await page.locator(".drawer").boundingBox();
       expect(Math.round(filtersAfter?.height ?? 0)).toBe(Math.round(filtersBefore?.height ?? 0));
@@ -32,8 +32,7 @@ for (const width of [1280, 1024]) {
       expect(await page.locator(".tx-main > :nth-child(2)").first().isVisible()).toBe(categories);
       const listRight = (listAfter?.x ?? 0) + (listAfter?.width ?? 0);
       expect(drawer?.x ?? 0).toBeLessThan(listRight - 100);
-      expect((drawer?.x ?? 0) + (drawer?.width ?? 0)).toBeLessThanOrEqual(listRight + 1);
-      expect(drawer?.y ?? 0).toBeGreaterThanOrEqual((filtersAfter?.y ?? 0) + 0);
+      expect((drawer?.x ?? 0) + (drawer?.width ?? 0)).toBeLessThanOrEqual(width);
     });
   });
 }

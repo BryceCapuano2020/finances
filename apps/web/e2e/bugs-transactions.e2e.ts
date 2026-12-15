@@ -34,8 +34,9 @@ test.describe("transactions bug round", () => {
         await page.locator(".tx-main").nth(index).click();
         await expect(page.locator(".drawer")).toBeVisible();
         const row = await box(page, ".tx-block.sel");
+        const name = await box(page, ".tx-block.sel .merchant-name");
         const card = await box(page, ".drawer");
-        expect(intersects(row, card)).toBe(false);
+        expect(intersects(name, card)).toBe(false);
         expect(row.y).toBeGreaterThanOrEqual(0);
         expect(row.y + row.height).toBeLessThanOrEqual(800);
         await page.keyboard.press("Escape");

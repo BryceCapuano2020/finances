@@ -28,7 +28,6 @@ import { MerchantTip } from "./transactions/MerchantTip.tsx";
 import { Panel } from "./transactions/Panel.tsx";
 import { useChargeTitle } from "./transactions/TxTitle.tsx";
 import { useMerchantTip } from "./transactions/useMerchantTip.ts";
-import { usePanelBesideRow } from "./transactions/usePanelBesideRow.ts";
 import { useTransactions } from "./transactions/useTransactions.ts";
 
 const HISTORY_PREFIX = "monarch:history-";
@@ -153,8 +152,6 @@ export const Transactions = () => {
     [filtered, snapshot, countedMonth],
   );
   const opened = transactions.find((t) => t.id === openId);
-  const grid = useRef<HTMLDivElement>(null);
-  usePanelBesideRow(grid, opened?.id);
   const visibleIds = useMemo(() => groups.flatMap((g) => g.items.map((t) => t.id)), [groups]);
 
   useEffect(() => {
@@ -320,7 +317,7 @@ export const Transactions = () => {
         onSave={(name) => attempt(editors.saveFilter(name, query))}
       />
       <ErrorText message={error || actionError} />
-      <div ref={grid} className={opened ? "with-panel" : ""}>
+      <>
         {/* biome-ignore lint/a11y/noStaticElementInteractions: delegated hover and focus for the merchant trend */}
         <div className="card" {...tip.handlers}>
           {groups.length === 0 && !loading ? <p className="muted pad">No results</p> : null}
@@ -381,7 +378,7 @@ export const Transactions = () => {
             }}
           />
         ) : null}
-      </div>
+      </>
     </>
   );
 };

@@ -10,26 +10,22 @@
 }
 
 .filters-block > .reveal,
-.drawer > .reveal {
+.obj-form > .reveal {
   transition:
     grid-template-rows var(--dur-fast) var(--ease),
     opacity var(--dur-fast) var(--ease),
     margin-top var(--dur-fast) var(--ease);
 }
 .filters-block > .reveal[data-open="true"],
-.drawer > .reveal[data-open="true"] {
+.obj-form > .reveal[data-open="true"] {
   transition:
     grid-template-rows var(--dur) var(--ease),
     opacity var(--dur) var(--ease),
     margin-top var(--dur) var(--ease);
 }
 .filters-block > .reveal[data-open="false"],
-.drawer > .reveal[data-open="false"] {
+.obj-form > .reveal[data-open="false"] {
   margin-top: calc(-1 * var(--s3));
-}
-
-.with-panel .drawer[data-placed] {
-  transition: margin-top var(--dur) var(--ease);
 }
 
 .tx-block.pending .tx-main {

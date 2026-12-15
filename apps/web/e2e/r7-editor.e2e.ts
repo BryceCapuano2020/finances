@@ -120,9 +120,9 @@ test.describe("editor and the list", () => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.goto("/?demo#/spending/transactions");
     await page.locator(".tx-block").first().waitFor();
-    const before = await page.locator(".with-panel, .card").first().boundingBox();
+    const before = await page.locator(".card").first().boundingBox();
     await open(page, "t-dinner");
-    const list = await page.locator(".with-panel .card").boundingBox();
+    const list = await page.locator(".card").boundingBox();
     const box = await drawer(page).boundingBox();
     expect(Math.round(list?.width ?? 0)).toBe(Math.round(before?.width ?? 0));
     expect(box?.x ?? 0).toBeLessThan((list?.x ?? 0) + (list?.width ?? 0) - 100);
@@ -163,7 +163,7 @@ test.describe("editor content", () => {
     await open(page, "t-transit-refund");
     await expect(drawer(page).locator(".tag", { hasText: "Pending" })).toBeVisible();
     await page.locator('[data-tx-id="t-sam"] .tx-main').click();
-    await expect(drawer(page).locator(".panel-amount")).toHaveText("+$30");
+    await expect(drawer(page).locator(".obj-figure .value")).toHaveText("+$30");
   });
 
   test("Payback is only offered for money in that is not pay or a transfer", async ({ page }) => {
