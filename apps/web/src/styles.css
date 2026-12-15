@@ -4196,6 +4196,12 @@ tr:focus-within .account-actions .btn.icon-only,
   display: inline-flex;
   align-items: center;
 }
+.bill-late {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--caution);
+}
 .month-title {
   gap: var(--s2);
 }

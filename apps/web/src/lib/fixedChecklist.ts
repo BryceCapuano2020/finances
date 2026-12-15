@@ -118,8 +118,8 @@ export const billRows = (
   ].sort((a, b) => (a.date ?? "9").localeCompare(b.date ?? "9") || a.name.localeCompare(b.name));
 };
 
-export const billStatus = (row: ChecklistRow): "left" | "paid" | null => {
+export const billStatus = (row: ChecklistRow, today: IsoDate): "late" | "paid" | null => {
   if (row.plannedCents === 0) return null;
-  if (row.unpaidCents > 0) return "left";
+  if (row.unpaidCents > 0) return row.date !== null && row.date < today ? "late" : null;
   return row.spentCents > 0 ? "paid" : null;
 };
