@@ -7,7 +7,10 @@ export const SYNC_ACTOR: ChangeActor = { kind: "sync", source: "plaid" };
 export const syncLedger = (db: D1Database, now: () => string) =>
   d1Ledger(db, now, undefined, SYNC_ACTOR);
 
-export const toBankAccounts = (accounts: Account[]): BankAccount[] =>
+export const toBankAccounts = (
+  accounts: Account[],
+  details: Map<string, Partial<BankAccount>> = new Map(),
+): BankAccount[] =>
   accounts.map((a) => ({
     id: a.id,
     external_id: a.externalId,
@@ -18,6 +21,7 @@ export const toBankAccounts = (accounts: Account[]): BankAccount[] =>
     subtype: a.subtype,
     mask: a.mask ?? null,
     balance_cents: a.balanceCents,
+    ...details.get(a.id),
   }));
 
 export const committed = (command: string, outcome: CommandOutcome) => {

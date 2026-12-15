@@ -2,7 +2,22 @@ import type { AccountType, Cents, IsoDate } from "../domain.ts";
 
 export type CategoryConfidenceText = "very_high" | "high" | "medium" | "low" | "unknown";
 
-export interface BankRow {
+export interface BankDetails {
+  authorized_date: IsoDate | null;
+  authorized_datetime: string | null;
+  datetime: string | null;
+  location_json: string | null;
+  payment_channel: string | null;
+  merchant_entity_id: string | null;
+  website: string | null;
+  counterparty_type: string | null;
+  counterparty_logo_url: string | null;
+  counterparty_website: string | null;
+  category_primary: string | null;
+  original_description: string | null;
+}
+
+export interface BankRow extends Partial<BankDetails> {
   id: string;
   account_id: string;
   date: IsoDate;
@@ -27,6 +42,9 @@ export interface BankAccount {
   subtype: string;
   mask: string | null;
   balance_cents: Cents;
+  available_cents?: Cents | null;
+  credit_limit_cents?: Cents | null;
+  persistent_account_id?: string | null;
 }
 
 export interface ApplyBankChanges {

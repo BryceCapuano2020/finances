@@ -1,6 +1,11 @@
 export { adoptHistory, adoptHistoryArgs } from "./adopt-history.ts";
 export { applyBankChanges, applyBankChangesArgs } from "./apply-bank-changes.ts";
 export {
+  type BackfillBankRows,
+  backfillBankRows,
+  backfillBankRowsArgs,
+} from "./backfill-bank-rows.ts";
+export {
   deleteTransactions,
   deleteTransactionsArgs,
   type TransactionsDeletion,
@@ -27,7 +32,6 @@ export {
   recategorizeTransactions,
   type TransactionState,
 } from "./recategorize-transactions.ts";
-export { type RedateBankRows, redateBankRows, redateBankRowsArgs } from "./redate-bank-rows.ts";
 export { reorderRules, reorderRulesArgs } from "./reorder-rules.ts";
 export { saveSavedFilter, saveSavedFilterArgs } from "./save-filter.ts";
 export {

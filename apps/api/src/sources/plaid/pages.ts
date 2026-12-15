@@ -47,6 +47,7 @@ const fetchPages = async (api: PlaidApi, accessToken: string, start: string | nu
       access_token: accessToken,
       ...(cursor && { cursor }),
       count: PAGE_SIZE,
+      options: { include_original_description: true },
     });
     pages.push(page);
     cursor = page.next_cursor;

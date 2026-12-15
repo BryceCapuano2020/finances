@@ -180,7 +180,7 @@ const planSteps = async (
   const steps: Step[] = [
     {
       command: "sync_accounts",
-      input: { item_id: item.itemId, accounts: toBankAccounts(fetched.accounts) },
+      input: { item_id: item.itemId, accounts: toBankAccounts(fetched.accounts, fetched.details) },
     },
   ];
   for (const plan of plans) {

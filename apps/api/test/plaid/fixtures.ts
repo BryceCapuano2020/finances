@@ -9,6 +9,7 @@ export const accountsResponse = {
   accounts: [
     {
       account_id: "acc_chk",
+      persistent_account_id: "persist-chk",
       name: "Everyday",
       type: "depository",
       subtype: "checking",
@@ -32,7 +33,7 @@ export const accountsResponse = {
       name: "Card",
       type: "credit",
       subtype: "credit card",
-      balances: { current: 321.1, available: 678.9 },
+      balances: { current: 321.1, available: 678.9, limit: 1000 },
     },
     {
       account_id: "acc_loan",

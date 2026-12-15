@@ -1,5 +1,23 @@
 import type { ChangeRecord } from "../changes/types.ts";
-import type { BankRow } from "./types.ts";
+import type { BankDetails, BankRow } from "./types.ts";
+
+export const DETAIL_FIELDS = [
+  "authorized_date",
+  "authorized_datetime",
+  "datetime",
+  "location_json",
+  "payment_channel",
+  "merchant_entity_id",
+  "website",
+  "counterparty_type",
+  "counterparty_logo_url",
+  "counterparty_website",
+  "category_primary",
+  "original_description",
+] as const satisfies readonly (keyof BankDetails)[];
+
+export const detailValues = (row: Partial<BankDetails>): ChangeRecord =>
+  Object.fromEntries(DETAIL_FIELDS.map((f) => [f, row[f] ?? null]));
 
 export const BANK_OWNED = [
   "account_id",
@@ -11,6 +29,7 @@ export const BANK_OWNED = [
   "category_confidence",
   "logo_url",
   "counterparty",
+  ...DETAIL_FIELDS,
 ] as const;
 
 export const SET_ON_INSERT = ["merchant", "category_id", "notes", "reviewed"] as const;
@@ -33,6 +52,9 @@ export const ACCOUNT_BANK_OWNED = [
   "subtype",
   "mask",
   "balance_cents",
+  "available_cents",
+  "credit_limit_cents",
+  "persistent_account_id",
 ] as const;
 
 export const ACCOUNT_USER_OWNED = ["user_name", "hidden"] as const;
@@ -47,6 +69,7 @@ export const bankValues = (row: BankRow): ChangeRecord => ({
   category_confidence: row.category_confidence,
   logo_url: row.logo_url,
   counterparty: row.counterparty,
+  ...detailValues(row),
 });
 
 const defaults = (row: BankRow): ChangeRecord => ({

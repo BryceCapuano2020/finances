@@ -16,6 +16,9 @@ const accountFields: Args = {
   subtype: { kind: "text" },
   mask: nullableText,
   balance_cents: { kind: "cents" },
+  available_cents: { kind: "cents", nullable: true, optional: true },
+  credit_limit_cents: { kind: "cents", nullable: true, optional: true },
+  persistent_account_id: { ...nullableText, optional: true },
 };
 
 export const syncAccountsArgs: Args = {
@@ -25,6 +28,9 @@ export const syncAccountsArgs: Args = {
 
 const providerValues = ({ id: _, ...account }: BankAccount): ChangeRecord => ({
   source: "plaid",
+  available_cents: null,
+  credit_limit_cents: null,
+  persistent_account_id: null,
   ...account,
 });
 

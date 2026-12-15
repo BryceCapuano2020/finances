@@ -4,6 +4,7 @@ import type { Env } from "../../env.ts";
 import { runSync, SKIPPED } from "../../sync.ts";
 import { emitFor } from "../../telemetry/context.ts";
 import { ledgerFor, type PlaidApi, type PlaidDeps, PlaidError, plaidConfig } from "./client.ts";
+import { accountDetailsById } from "./details.ts";
 import { drainRequested } from "./drain.ts";
 import { syncFlows } from "./flows.ts";
 import { itemErrorCode } from "./item-errors.ts";
@@ -16,6 +17,7 @@ import {
   type PlaidHolding,
   type PlaidSecurity,
 } from "./map.ts";
+import { storeRawAccounts } from "./raw.ts";
 import { syncRuns } from "./runs.ts";
 import { syncItemTransactions } from "./sync-item.ts";
 import { committed, SYNC_ACTOR, syncLedger, toBankAccounts } from "./writes.ts";
@@ -122,11 +124,13 @@ const syncItem = async (ctx: Context, itemId: string): Promise<ItemResult> => {
       access_token: item.accessToken,
     });
     const mapped = mapAccounts(fetched.accounts, item.institutionName, stamp);
+    const details = accountDetailsById(fetched.accounts);
+    await storeRawAccounts(ctx.db, fetched.accounts, stamp);
     committed(
       syncAccounts.name,
       await ctx.ledger.run(
         syncAccounts,
-        { item_id: item.itemId, accounts: toBankAccounts(mapped) },
+        { item_id: item.itemId, accounts: toBankAccounts(mapped, details) },
         { actor: SYNC_ACTOR },
       ),
     );
