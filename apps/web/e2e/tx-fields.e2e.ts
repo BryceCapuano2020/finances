@@ -81,10 +81,14 @@ test("a row the server reads as renamed still shows its rule and stream", async 
 test("date, goal and hide from reports save from the panel", async ({ page }) => {
   const sent = writes(page);
   const drawer = await openRow(page);
+  const shown = drawer.getByRole("button", { name: /^Date/ });
+  await expect(shown).toHaveText(/\w{3}, \w{3} \d{1,2}, \d{4}/);
+  await shown.click();
   const date = drawer.getByLabel("Date");
   await date.fill("2030-11-02");
   await date.press("Enter");
   await expect.poll(() => sent.at(-1)?.body).toEqual({ date: "2030-11-02" });
+  await expect(drawer.getByRole("button", { name: /^Date/ })).toHaveText("Sat, Nov 2, 2030");
   const hide = drawer.getByRole("button", { name: "Hide from reports" });
   await hide.click();
   await expect(hide).toHaveAttribute("aria-pressed", "true");

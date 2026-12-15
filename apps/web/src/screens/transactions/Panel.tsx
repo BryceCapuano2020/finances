@@ -19,6 +19,7 @@ import { categoryRule } from "../../lib/ruleSource.ts";
 import { whenView } from "../../lib/ruleView.ts";
 import { editableMerchant, rowStream, type TxPatch } from "../../lib/transactionPatch.ts";
 import { txAmount } from "../../lib/txAmount.ts";
+import { DateField } from "./DateField.tsx";
 import { PanelToggles } from "./PanelToggles.tsx";
 import { RenameOffer } from "./RenameOffer.tsx";
 import { RuleOffer } from "./RuleOffer.tsx";
@@ -191,16 +192,7 @@ export const Panel = ({
             onKeyDown={saveOnEnter}
           />
         </label>
-        <label className="field">
-          Date
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            onBlur={saveOnBlur}
-            onKeyDown={saveOnEnter}
-          />
-        </label>
+        <DateField value={date} onChange={setDate} onDone={saveOnBlur} />
       </div>
       <Reveal open={renamedFrom !== "" && renamedFrom !== merchant}>
         {renamedFrom ? (
