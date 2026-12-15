@@ -145,3 +145,18 @@ describe("billsView", () => {
     expect(view.paidCents).toBe(150000);
   });
 });
+
+describe("billsView total", () => {
+  it("rounds the exact sum of paid and left once", () => {
+    const view = billsView(
+      base({ insurance: 10050, rent: 10000 }, [
+        tx({ id: "r", categoryId: "rent", merchant: "Landlord", amountCents: -8750, date: day(1) }),
+      ]),
+      "2026-12",
+      day(15),
+    );
+    expect(view.paidCents).toBe(8800);
+    expect(view.leftCents).toBe(10100);
+    expect(view.totalCents).toBe(18800);
+  });
+});

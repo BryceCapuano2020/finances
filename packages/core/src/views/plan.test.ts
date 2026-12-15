@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ledger, spend } from "../budget/fixtures.ts";
-import { category, line, tx } from "../insights/testkit.ts";
+import { category, line, stream, tx } from "../insights/testkit.ts";
 import { planRowView, planView } from "./plan.ts";
 
 const d = (dollars: number) => dollars * 100;
@@ -166,5 +166,57 @@ describe("unplanned section", () => {
       expect(s.spentCents).toBe(Math.round((exact ?? 0) / 100) * 100);
     }
     expect(view.top.spentCents).toBe(Math.round((4000 + 2500 + 1500 + 999) / 100) * 100);
+  });
+});
+
+describe("Fixed section is the bills shown plus stream-less fixed rows", () => {
+  const rent = category({ id: "rent", variability: "fixed" });
+  const gym = category({ id: "gym", variability: "fixed" });
+  const base = (transactions: ReturnType<typeof tx>[]) =>
+    ledger({
+      asOf: "2026-12-15",
+      categories: [rent, gym, ...cats("a")],
+      budget: [
+        line({ categoryId: "rent", plannedCents: d(1500) }),
+        line({ categoryId: "a", plannedCents: d(100) }),
+      ],
+      recurring: [
+        stream({
+          id: "s",
+          categoryId: "rent",
+          merchant: "Landlord",
+          amountCents: -d(1500),
+          lastDate: "2026-11-01",
+          nextDate: "2026-12-01",
+        }),
+      ],
+      transactions,
+    });
+  const rentPaid = (id: string, date: string) =>
+    tx({ id, categoryId: "rent", merchant: "Landlord", amountCents: -d(1500), date });
+
+  it("counts a bill paid twice once, so the top matches the cards", () => {
+    const view = planView(
+      base([rentPaid("r1", "2026-12-01"), rentPaid("r2", "2026-12-02")]),
+      "2026-12",
+    );
+    const fixed = view.sections.find((s) => s.key === "fixed");
+    expect(fixed).toMatchObject({ plannedCents: d(1500), spentCents: d(1500) });
+    expect(view.top.spentCents).toBe(d(1500));
+  });
+
+  it("shows a bill's plan and an unpaid bill as spent zero", () => {
+    const fixed = planView(base([]), "2026-12").sections.find((s) => s.key === "fixed");
+    expect(fixed?.rows[0]).toMatchObject({ id: "rent", planCents: d(1500), spentCents: 0 });
+  });
+
+  it("keeps a fixed category with spending and no stream in Fixed", () => {
+    const view = planView(
+      base([tx({ id: "g", categoryId: "gym", amountCents: -d(40), date: "2026-12-03" })]),
+      "2026-12",
+    );
+    const fixed = view.sections.find((s) => s.key === "fixed");
+    expect(fixed?.rows.map((r) => r.id)).toContain("gym");
+    expect(view.sections.find((s) => s.key === "unplanned")).toBeUndefined();
   });
 });

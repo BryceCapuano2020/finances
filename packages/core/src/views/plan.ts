@@ -1,8 +1,9 @@
 import { type CategoryAverage, categoryAverages, flexibleAverage } from "../budget/averages.ts";
+import { billRows } from "../budget/bills.ts";
 import { budgetFor } from "../budget/for-month.ts";
 import { countedSpending, UNCATEGORIZED } from "../budget/spend.ts";
 import type { Category, IsoDate, IsoMonth, Snapshot, Variability } from "../domain.ts";
-import { differenceCents, shownCents, totalShownCents, type ViewOptions } from "./rounding.ts";
+import { differenceCents, shownCents, type ViewOptions } from "./rounding.ts";
 
 export const UNCATEGORIZED_ROW = "uncategorized";
 
@@ -179,22 +180,20 @@ export const planView = (
   );
   const averageFor = (id: string, key = id): Average | undefined =>
     averages ? { ...NO_AVERAGE, ...avgOf.get(key) } : undefined;
-  const planned = lines.size > 0;
-  const sectionOf = (c: Category): Variability =>
-    c.variability === "fixed" && planned && !lines.has(c.id) && (spent.get(c.id) ?? 0) > 0
-      ? "flexible"
-      : (c.variability ?? "flexible");
+  const bills = new Map(billRows(snapshot, month, today).map((b) => [b.categoryId, b]));
+  const sectionOf = (c: Category): Variability => c.variability ?? "flexible";
   const exactRows = new Map<SectionKey, Exact[]>();
   const put = (key: SectionKey, row: Exact) =>
     exactRows.set(key, [...(exactRows.get(key) ?? []), row]);
   for (const c of snapshot.categories.filter((cat) => isBudgeted(cat) && !off.has(cat.id))) {
     const line = lines.get(c.id);
+    const bill = c.variability === "fixed" ? bills.get(c.id) : undefined;
     const row = exactRow(
       c.id,
       c.name,
-      line?.plannedCents ?? 0,
-      line?.rolloverCents ?? 0,
-      spent.get(c.id) ?? 0,
+      bill ? bill.planCents : (line?.plannedCents ?? 0),
+      bill ? 0 : (line?.rolloverCents ?? 0),
+      bill ? (bill.paidCents ?? 0) : (spent.get(c.id) ?? 0),
       whole,
       averageFor(c.id),
     );

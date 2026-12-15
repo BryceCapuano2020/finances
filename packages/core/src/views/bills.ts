@@ -17,6 +17,7 @@ export interface BillsView {
   rows: BillRowView[];
   paidCents: number;
   leftCents: number;
+  totalCents: number;
 }
 
 export const billsView = (
@@ -44,6 +45,10 @@ export const billsView = (
     ),
     leftCents: totalShownCents(
       rows.filter((r) => r.paidCents === null).map((r) => r.planCents),
+      whole,
+    ),
+    totalCents: totalShownCents(
+      rows.map((r) => r.paidCents ?? r.planCents),
       whole,
     ),
   };
