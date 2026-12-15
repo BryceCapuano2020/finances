@@ -11,6 +11,8 @@ describe("arithmetic on cents", () => {
     expect(rules("spent.set(day, (spent.get(day) ?? 0) - cents);")).toEqual(["arithmetic"]);
     expect(rules("const half = b.cents % 2;")).toEqual(["arithmetic"]);
     expect(rules("const x = row.amount_cents + 1;")).toEqual(["arithmetic"]);
+    expect(rules("const x = centsTotal + 1;")).toEqual(["arithmetic"]);
+    expect(rules('const x = r["amountCents"] + 1;')).toEqual(["arithmetic"]);
     expect(rules("const x = row.amountCents! + 1;")).toEqual(["arithmetic"]);
     expect(rules("const x = (row.amountCents as number) + 1;")).toEqual(["arithmetic"]);
   });
@@ -22,6 +24,8 @@ describe("arithmetic on cents", () => {
     expect(rules("// left = capCents - spentCents")).toEqual([]);
     expect(rules("const next = { ...rowCents, id };")).toEqual([]);
     expect(rules("const f = (amountCents) => amountCents;")).toEqual([]);
+    expect(rules("const label = formatNet(-cents);")).toEqual([]);
+    expect(rules("function flip() { return -amountCents; }")).toEqual([]);
     expect(rules("const row = `\x24{a}-\x24{b}`; const c = rowCents;")).toEqual([]);
   });
 });
@@ -40,6 +44,13 @@ describe("reduce over cents", () => {
 
   it("flags a seed written as 0 as number", () => {
     expect(rules("balances.reduce((sum, c) => sum + c, 0 as number);")).toEqual(["reduce"]);
+  });
+
+  it("flags generics, reduceRight and zero seeds in other spellings", () => {
+    expect(rules("balances.reduce<number>((sum, c) => sum + c, 0);")).toEqual(["reduce"]);
+    expect(rules("balances.reduceRight((sum, c) => sum + c, 0);")).toEqual(["reduce"]);
+    expect(rules("balances.reduce((sum, c) => sum + c, 0.0);")).toEqual(["reduce"]);
+    expect(rules("balances.reduce((sum, c) => sum + c, 0 satisfies number);")).toEqual(["reduce"]);
   });
 
   it("allows a reduce that does not add cents", () => {

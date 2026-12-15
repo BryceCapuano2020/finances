@@ -1,6 +1,6 @@
 export type Hit = { line: number; rule: string; text: string };
 
-const CENTS = String.raw`[\w.]*cents\b(?!\s*\()`;
+const CENTS = String.raw`[\w.]*cents\w*\b(?!\s*\()`;
 const CAST = String.raw`(?:!|\s+as\s+\w+)*`;
 const OP = String.raw`(?:[+\-*/%]=?)(?![>=])`;
 
@@ -11,9 +11,14 @@ const RULES: { rule: string; pattern: RegExp }[] = [
   },
   {
     rule: "arithmetic",
-    pattern: new RegExp(String.raw`[\w)\]]\s*(?<![.+\-*/%])${OP}\s*\(*${CENTS}`, "i"),
+    pattern: new RegExp(
+      String.raw`[\w)\]]\s*(?<!\b(?:return|yield|case|typeof|void|else)\s*)(?<![.+\-*/%])${OP}\s*\(*${CENTS}`,
+      "i",
+    ),
   },
 ];
+
+const BRACKET_NAME = /\[\s*["'`](\w+)["'`]\s*\]/g;
 
 const EXEMPT_FILES: Record<string, string> = { "lib/moneyInput.ts": "input" };
 const EXEMPT_DIRS: Record<string, string> = { "telemetry/": "durations" };
@@ -24,7 +29,8 @@ export const isScanned = (file: string): boolean =>
   !(file in EXEMPT_FILES) &&
   !Object.keys(EXEMPT_DIRS).some((dir) => file.startsWith(dir));
 
-const SUMMING_REDUCE = /^[\s\S]*(?<![=<>])[+-](?!>)[\s\S]*,\s*0(?:\s+as\s+\w+)?\s*,?\s*\)$/;
+const SUMMING_REDUCE =
+  /^[\s\S]*(?<![=<>])[+-](?!>)[\s\S]*,\s*0(?:\.0)?(?:\s+(?:as|satisfies)\s+\w+)?\s*,?\s*\)$/;
 
 const DOLLAR_SCALE = /[/*]\s*(?:100|DOLLAR|CENTS_PER_DOLLAR)\b/;
 const MONEY_WORD = /cents|dollar/i;
@@ -91,7 +97,7 @@ const callSpan = (code: string, open: number): string => {
 const lineOf = (code: string, index: number) => code.slice(0, index).split("\n").length;
 
 export const moneyMath = (source: string): Hit[] => {
-  const code = blankStrings(source);
+  const code = blankStrings(source.replace(BRACKET_NAME, ".$1"));
   const lines = code.split("\n");
   const original = source.split("\n");
   const hits: Hit[] = [];
@@ -104,7 +110,7 @@ export const moneyMath = (source: string): Hit[] => {
       add(i + 1, "dollar-scale");
   });
 
-  for (const m of code.matchAll(/\.reduce\(/g)) {
+  for (const m of code.matchAll(/\.reduce(?:Right)?(?:<[^>]*>)?\(/g)) {
     const span = callSpan(code, m.index + m[0].length - 1);
     if (SUMMING_REDUCE.test(span)) add(lineOf(code, m.index), "reduce");
   }
