@@ -1,4 +1,4 @@
-import { postJson } from "../api.ts";
+import { ApiError, postJson } from "../api.ts";
 import type { LinkResult } from "./plaidLink.ts";
 
 export const finishLink = async (result: LinkResult, itemId?: string): Promise<void> => {
@@ -13,5 +13,13 @@ export const finishLink = async (result: LinkResult, itemId?: string): Promise<v
   });
 };
 
+export const LINK_START_FAILED = "Plaid couldn't start. Try again in a minute.";
+
 export const requestLinkToken = (itemId?: string, kind: "banking" | "investments" = "banking") =>
-  postJson<{ linkToken: string }>("/api/plaid/link-token", itemId ? { itemId } : { kind });
+  postJson<{ linkToken: string }>("/api/plaid/link-token", itemId ? { itemId } : { kind }).catch(
+    (e) => {
+      throw e instanceof ApiError && e.status === 502
+        ? new ApiError(e.status, LINK_START_FAILED, e.detail ?? e.message)
+        : e;
+    },
+  );

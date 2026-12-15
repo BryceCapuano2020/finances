@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { ApiError } from "../api.ts";
 import { useToast } from "../components/Toast.tsx";
 import { useData } from "../data.tsx";
 import { finishLink, requestLinkToken } from "../lib/plaidFlow.ts";
@@ -11,15 +12,20 @@ export const usePlaidConnect = () => {
   const toast = useToast();
   const [error, run] = useAction();
   const [busy, setBusy] = useState(false);
+  const [detail, setDetail] = useState("");
   const inFlight = useRef(false);
 
   const connect = async (kind: "banking" | "investments", itemId?: string) => {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
+    setDetail("");
     try {
       await run(async () => {
-        const { linkToken } = await requestLinkToken(itemId, kind);
+        const { linkToken } = await requestLinkToken(itemId, kind).catch((e) => {
+          setDetail(e instanceof ApiError ? (e.detail ?? "") : "");
+          throw e;
+        });
         stashLink(sessionStorage, itemId ? { token: linkToken, itemId } : { token: linkToken });
         await openPlaidLink(linkToken, {
           onSuccess: (result) =>
@@ -36,5 +42,5 @@ export const usePlaidConnect = () => {
     }
   };
 
-  return { error, connect, busy };
+  return { error, detail, connect, busy };
 };

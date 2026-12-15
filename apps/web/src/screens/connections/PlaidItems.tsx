@@ -32,10 +32,12 @@ const iconFor = (accounts: Account[]) =>
 export const PlaidItems = ({
   connect,
   error,
+  detail,
   busy,
 }: {
   connect: (kind: "banking" | "investments", itemId?: string) => void;
   error: string;
+  detail: string;
   busy: boolean;
 }) => {
   const { plaidItems, snapshot, demo, edit, editSnapshot, refresh, nowMs } = useData();
@@ -155,6 +157,14 @@ export const PlaidItems = ({
         })}
       </div>
       <ErrorText message={error} />
+      {error && detail ? (
+        <details className="px-details">
+          <summary>
+            Details <ChevronDown aria-hidden="true" strokeWidth={2} />
+          </summary>
+          <p className="muted small">{detail}</p>
+        </details>
+      ) : null}
     </div>
   );
 };

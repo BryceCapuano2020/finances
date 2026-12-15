@@ -13,7 +13,7 @@ const DEMO_HINT = "Not in demo";
 
 export const Connections = () => {
   const { syncs, nowMs, snapshot, demo } = useData();
-  const { error, connect, busy } = usePlaidConnect();
+  const { error, detail, connect, busy } = usePlaidConnect();
   const unavailable = demo || busy;
   return (
     <>
@@ -36,7 +36,7 @@ export const Connections = () => {
           Add bank
         </Button>
       </PageHead>
-      <PlaidItems connect={connect} error={error} busy={busy} />
+      <PlaidItems connect={connect} error={error} detail={detail} busy={busy} />
       <Card title="Sources" flush>
         {SOURCES.map((s) => {
           const sync = syncs[s.name];
