@@ -2274,7 +2274,11 @@ div.stale {
   visibility: hidden;
   pointer-events: none;
 }
-.route-ghost {
+.route-stage.route-ghost {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s7);
   pointer-events: none;
 }
 @keyframes route-in {
@@ -2572,6 +2576,7 @@ div.stale {
 }
 .content {
   min-width: 0;
+  position: relative;
 }
 .skip {
   position: absolute;

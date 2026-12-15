@@ -41,31 +41,8 @@ const fadeOut = (ghost: HTMLElement): void => {
   setTimeout(() => ghost.remove(), exitMs());
 };
 
-const HEADING_STYLES = [
-  "font",
-  "letter-spacing",
-  "color",
-  "margin",
-  "text-transform",
-  "flex",
-] as const;
-
-const asPlainText = (live: Element, copy: Element): void => {
-  const style = getComputedStyle(live);
-  const plain = document.createElement("div");
-  plain.className = copy.className;
-  plain.textContent = copy.textContent;
-  for (const name of HEADING_STYLES) plain.style.setProperty(name, style.getPropertyValue(name));
-  copy.replaceWith(plain);
-};
-
 const makeGhost = (stage: HTMLElement): HTMLElement => {
   const ghost = stage.cloneNode(true) as HTMLElement;
-  const live = stage.querySelectorAll("h1");
-  ghost.querySelectorAll("h1").forEach((copy, i) => {
-    const source = live[i];
-    if (source) asPlainText(source, copy);
-  });
   ghost.removeAttribute("data-hold");
   ghost.classList.add("route-ghost");
   ghost.setAttribute("inert", "");
@@ -95,7 +72,8 @@ export const RouteStage = ({ routeKey, children }: { routeKey: string; children:
     holding.current = false;
     clearTimeout(limit.current);
     stage.current?.removeAttribute("data-hold");
-    for (const ghost of el.querySelectorAll(":scope > .route-ghost")) ghost.remove();
+    for (const ghost of document.querySelectorAll(".content > .route-ghost")) ghost.remove();
+    el.style.minHeight = "";
     fadeIn(el);
     const heading = el.querySelector<HTMLElement>("h1");
     if (heading && !el.closest("main")?.contains(document.activeElement))
@@ -117,8 +95,15 @@ export const RouteStage = ({ routeKey, children }: { routeKey: string; children:
       const el = slot.current;
       const live = stage.current;
       if (!el || !live || holding.current || readLocation().path === shown.current) return;
+      const frame = el.getBoundingClientRect();
+      const layer = el.closest<HTMLElement>(".content");
+      if (!layer) return;
       holding.current = true;
-      live.before(makeGhost(live));
+      const origin = layer.getBoundingClientRect();
+      const ghost = makeGhost(live);
+      ghost.style.cssText = `left:${frame.left - origin.left}px;top:${frame.top - origin.top}px;width:${frame.width}px`;
+      layer.append(ghost);
+      el.style.minHeight = `${frame.height}px`;
       live.setAttribute("data-hold", "");
       limit.current = setTimeout(() => release.current(), HOLD_LIMIT_MS);
     };

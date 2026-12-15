@@ -96,6 +96,22 @@ test.describe("route frames", () => {
     ).toBeGreaterThanOrEqual(2);
   });
 
+  test("a held route keeps main headings unique", async ({ page }) => {
+    await openDemo(page, "/settings/display");
+    await page.evaluate(() => {
+      const w = window as unknown as { __max: number };
+      w.__max = 0;
+      const tick = () => {
+        w.__max = Math.max(w.__max, document.querySelectorAll("main h1").length);
+        requestAnimationFrame(tick);
+      };
+      tick();
+      window.location.hash = "/settings/agents";
+    });
+    await expect(page.locator("main h1")).toHaveText("Agents");
+    expect(await page.evaluate(() => (window as unknown as { __max: number }).__max)).toBe(1);
+  });
+
   test("a cold load shows the page frame before data arrives", async ({ page }) => {
     await page.route("**/assets/fixtures*", async (route) => {
       await new Promise((r) => setTimeout(r, 800));
