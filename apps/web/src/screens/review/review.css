@@ -59,6 +59,7 @@
   position: relative;
 }
 .rv-card {
+  position: relative;
   min-height: 188px;
   display: flex;
   flex-direction: column;
@@ -257,15 +258,18 @@
   position: relative;
   display: inline-flex;
 }
-.rv-effect {
+.rv-effect-line {
   position: absolute;
-  top: calc(100% + var(--s1));
-  right: 0;
-  z-index: 6;
+  right: var(--s4);
+  bottom: var(--s1);
+  display: flex;
+  pointer-events: none;
+}
+.rv-effect {
   display: inline-flex;
   align-items: center;
   gap: var(--s1);
-  padding: var(--s1) var(--s2);
+  padding: 1px var(--s2);
   border-radius: 8px;
   background: var(--surface-3);
   color: var(--text);
@@ -285,6 +289,11 @@
 @media (max-width: 600px) {
   .rv-card {
     padding: var(--s4);
+    padding-bottom: var(--s5);
+  }
+  .rv-effect-line {
+    right: var(--s3);
+    bottom: 2px;
   }
   .rv-who h2 {
     white-space: normal;
