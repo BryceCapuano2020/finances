@@ -65,6 +65,7 @@
 }
 .obj-name {
   flex: 1;
+  min-width: 0;
 }
 .obj-name .obj-inplace {
   position: relative;
