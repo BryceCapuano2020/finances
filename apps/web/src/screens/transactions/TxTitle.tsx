@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useCallback } from "react";
 import { useData } from "../../data.tsx";
 import type { Transaction } from "../../lib/merchant.ts";
 import { type RowTitle, rowTitle } from "../../lib/merchant.ts";
@@ -11,7 +11,10 @@ export const useRowTitle = (tx: Transaction): RowTitle => {
 
 export const useChargeTitle = (): ((tx: Transaction) => string) => {
   const { allAccounts } = useData();
-  return (tx) => rowTitle(tx, allAccounts.find((a) => a.id === tx.accountId)?.institution).title;
+  return useCallback(
+    (tx) => rowTitle(tx, allAccounts.find((a) => a.id === tx.accountId)?.institution).title,
+    [allAccounts],
+  );
 };
 
 export const TxTitle = ({

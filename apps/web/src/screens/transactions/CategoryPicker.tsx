@@ -1,6 +1,7 @@
 import type { Category } from "@finances/core";
 import { useState } from "react";
 import { filterCategories } from "../../lib/merchant.ts";
+import { leaveRef } from "../../lib/motion.ts";
 
 export const CategoryPicker = ({
   categories,
@@ -16,7 +17,7 @@ export const CategoryPicker = ({
   const matches = filterCategories(categories, text);
   const index = Math.min(active, Math.max(0, matches.length - 1));
   return (
-    <div className="picker" role="dialog" aria-label="Pick a category">
+    <div ref={leaveRef} className="picker" role="dialog" aria-label="Pick a category">
       <input
         // biome-ignore lint/a11y/noAutofocus: the picker opens from a keypress and needs focus
         autoFocus

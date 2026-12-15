@@ -11,7 +11,7 @@ export const usePanelBesideRow = (grid: RefObject<HTMLElement | null>, openedId?
     if (!host || !openedId) return;
     const place = () => {
       const row = host.querySelector(`[data-tx-id="${openedId}"]`);
-      const card = host.querySelector<HTMLElement>(".drawer");
+      const card = host.querySelector<HTMLElement>(".drawer:not(.leaving)");
       if (!row || !card) return;
       const r = row.getBoundingClientRect();
       const g = host.getBoundingClientRect();
@@ -26,10 +26,39 @@ export const usePanelBesideRow = (grid: RefObject<HTMLElement | null>, openedId?
     };
     host.querySelector(`[data-tx-id="${openedId}"]`)?.scrollIntoView({ block: "nearest" });
     place();
+    const card = host.querySelector<HTMLElement>(".drawer:not(.leaving)");
     const watcher = new ResizeObserver(place);
     watcher.observe(host);
-    const card = host.querySelector(".drawer:not(.leaving)");
-    if (card) watcher.observe(card);
-    return () => watcher.disconnect();
+    if (!card) return () => watcher.disconnect();
+    watcher.observe(card);
+    card.scrollTop = 0;
+    let atBottom = true;
+    let pinnedAt = -1;
+    const track = () => {
+      if (card.scrollTop === pinnedAt) return;
+      atBottom = card.scrollHeight - card.scrollTop - card.clientHeight < 4;
+    };
+    const grew = new ResizeObserver(() => {
+      place();
+      if (!atBottom) return;
+      card.scrollTop = card.scrollHeight;
+      pinnedAt = card.scrollTop;
+    });
+    const watchChildren = () => {
+      grew.disconnect();
+      for (const child of card.children) grew.observe(child);
+    };
+    const changes = new MutationObserver(watchChildren);
+    watchChildren();
+    changes.observe(card, { childList: true });
+    card.addEventListener("scroll", track, { passive: true });
+    if (!card.hasAttribute("data-placed"))
+      requestAnimationFrame(() => card.setAttribute("data-placed", ""));
+    return () => {
+      watcher.disconnect();
+      grew.disconnect();
+      changes.disconnect();
+      card.removeEventListener("scroll", track);
+    };
   }, [grid, openedId]);
 };

@@ -7,7 +7,7 @@ export const Drawer = ({
   children,
 }: {
   label: string;
-  onClose: () => void;
+  onClose: (byMouse?: boolean) => void;
   children: ReactNode;
 }) => {
   const root = useRef<HTMLElement | null>(null);
@@ -40,7 +40,7 @@ export const Drawer = ({
         ref={leaveRef}
         className="drawer-scrim"
         aria-hidden="true"
-        onClick={() => close.current()}
+        onClick={() => close.current(true)}
       />
       <aside
         ref={attach}

@@ -1046,11 +1046,6 @@ button.chip[aria-pressed="true"] {
 .field.search {
   max-width: 420px;
 }
-.check-row {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-}
 .cell-input {
   width: 96px;
   background: transparent;
@@ -1740,11 +1735,6 @@ button.chip[aria-pressed="true"] {
 .picker-list button:hover {
   background: var(--surface-2);
 }
-.tag-editor {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
-}
 .tag-list {
   display: flex;
   flex-wrap: wrap;
@@ -1818,7 +1808,7 @@ button.chip[aria-pressed="true"] {
   display: flex;
   flex-direction: column;
   gap: var(--s3);
-  animation: drawer-in var(--dur) var(--ease) both;
+  animation: drawer-in var(--dur) var(--ease) backwards;
 }
 .drawer-grabber {
   display: none;
@@ -2348,7 +2338,7 @@ div.stale {
     height: 85vh;
     border-left: 0;
     border-radius: var(--r-lg) var(--r-lg) 0 0;
-    animation: sheet-in 240ms var(--ease) both;
+    animation: sheet-in 240ms var(--ease) backwards;
   }
   .drawer-grabber {
     display: block;
@@ -2383,7 +2373,6 @@ div.stale {
   .nav a {
     justify-content: flex-start;
   }
-  .check-row,
   .switch {
     min-height: 44px;
   }

@@ -23,10 +23,10 @@ test.describe("editor saves as you go", () => {
 
   test("the Reviewed box follows changes made in the list", async ({ page }) => {
     await open(page, "t-dinner");
-    const box = drawer(page).getByRole("checkbox", { name: "Reviewed" });
-    await expect(box).not.toBeChecked();
+    const box = drawer(page).getByRole("button", { name: "Reviewed" });
+    await expect(box).toHaveAttribute("aria-pressed", "false");
     await page.locator('[data-tx-id="t-dinner"] .check-btn').click();
-    await expect(box).toBeChecked();
+    await expect(box).toHaveAttribute("aria-pressed", "true");
     await pick(drawer(page), "Category", "Groceries");
     await expect(page.locator('[data-tx-id="t-dinner"] .check-btn')).toHaveAttribute(
       "aria-pressed",

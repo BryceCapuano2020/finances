@@ -1,6 +1,7 @@
 import type { Tag } from "@finances/core";
 import { X } from "lucide-react";
 import { useState } from "react";
+import { Reveal } from "../../components/Reveal.tsx";
 import type { Transaction } from "../../lib/merchant.ts";
 
 export const TagEditor = ({
@@ -30,7 +31,7 @@ export const TagEditor = ({
   return (
     <div className="tag-editor">
       <div className="label small">Tags</div>
-      {current.length > 0 ? (
+      <Reveal open={current.length > 0}>
         <div className="tag-list">
           {current.map((id) => (
             <span key={id} className="tag-item">
@@ -45,7 +46,7 @@ export const TagEditor = ({
             </span>
           ))}
         </div>
-      ) : null}
+      </Reveal>
       <input
         aria-label="Add tag"
         placeholder="Tag"
