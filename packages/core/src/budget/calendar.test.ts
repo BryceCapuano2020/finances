@@ -545,8 +545,8 @@ describe("inferred bills", () => {
 
   it("projects the next due date and amount of a bill with a steady cadence and no stream", () => {
     const snapshot = ledger({ transactions: history });
-    expect(upcomingBillCents(snapshot, "2027-01", "2026-12-10").get("2027-01-09")).toBe(9200);
-    expect(billsLeftCents(snapshot, "2027-01", "2026-12-10")).toBe(9200);
+    expect(upcomingBillCents(snapshot, "2027-01", "2026-12-10").get("2027-01-09")).toBe(9300);
+    expect(billsLeftCents(snapshot, "2027-01", "2026-12-10")).toBe(9300);
   });
 
   it("needs a steady rhythm", () => {
@@ -557,6 +557,27 @@ describe("inferred bills", () => {
     ];
     const snapshot = ledger({ transactions: uneven });
     expect(billsLeftCents(snapshot, "2027-01", "2026-12-10")).toBe(0);
+  });
+});
+
+describe("a monthly bill whose price changed", () => {
+  const charge = (month: string, cents: number) =>
+    tx({
+      id: month,
+      date: `${month}-30`,
+      amountCents: -cents,
+      merchant: "Landlord",
+      categoryId: "rent",
+    });
+  const snapshot = ledger({
+    transactions: [
+      ...["2026-06", "2026-07", "2026-08"].map((m) => charge(m, 230000)),
+      ...["2026-09", "2026-10", "2026-11"].map((m) => charge(m, 150000)),
+    ],
+  });
+
+  it("expects the amount of the last few months", () => {
+    expect(billsLeftCents(snapshot, "2026-12", "2026-12-14")).toBe(150000);
   });
 });
 
