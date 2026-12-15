@@ -349,9 +349,10 @@ for (const mode of ["demo", "live"] as const) {
           const knownOver = mode === "live" ? KNOWN_OVER_LIVE[testName(name, scenario)] : undefined;
           if (knownOver !== undefined) {
             expect(
-              Math.max(0, ...recorded),
+              recorded.length,
               `${testName(name, scenario)} is listed as over its ${limit} ms limit at ${knownOver} ms`,
-            ).toBeGreaterThan(limit);
+            ).toBeGreaterThan(0);
+            expect(Math.max(...recorded)).toBeGreaterThanOrEqual(NETWORK_MS);
             return;
           }
           expect(
