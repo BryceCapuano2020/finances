@@ -4,9 +4,9 @@ import { exitMs } from "../lib/motion.ts";
 export const Reveal = ({ open, children }: { open: boolean; children: ReactNode }) => {
   const [mounted, setMounted] = useState(open);
   const [shown, setShown] = useState(open);
+  if (open && !mounted) setMounted(true);
   useEffect(() => {
     if (open) {
-      setMounted(true);
       const frame = requestAnimationFrame(() => setShown(true));
       return () => cancelAnimationFrame(frame);
     }

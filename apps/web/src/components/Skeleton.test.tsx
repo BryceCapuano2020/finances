@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { Skeleton } from "./Skeleton.tsx";
 
 describe("Skeleton", () => {
-  it("renders nothing during the first 150ms", () => {
-    expect(renderToString(<Skeleton />)).toBe("");
+  it("renders a page head and blocks at once", () => {
+    const html = renderToString(<Skeleton />);
+    expect(html).toContain("skeleton-bar wide");
+    expect(html.match(/skeleton-block/g)?.length).toBe(2);
   });
 });
