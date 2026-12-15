@@ -31,11 +31,11 @@ describe("review queue on the ledger", () => {
     expect(await queued(ledger)).toEqual(["low", "unknown", "high"]);
   });
 
-  it("drops a low confidence row once the user sets its category", async () => {
+  it("keeps a low confidence row queued after the user sets its category", async () => {
     const ledger = await setup();
     await ledger.upsertTransactions([bankRow({ id: "t1" })]);
     await ledger.setOverride("t1", { categoryId: "c2" });
-    expect(await queued(ledger)).toEqual([]);
+    expect(await queued(ledger)).toEqual(["t1"]);
   });
 
   it.each([

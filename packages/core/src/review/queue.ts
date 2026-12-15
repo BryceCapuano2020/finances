@@ -1,5 +1,4 @@
 import { expenseTransactions } from "../budget/spend.ts";
-import { categoryRuleId } from "../categorize/source.ts";
 import { addDays, monthOf } from "../dates.ts";
 import type { Snapshot, Transaction } from "../domain.ts";
 import { findTransferPairs } from "../flows/pairs.ts";
@@ -127,12 +126,7 @@ export const reviewQueue = (snapshot: Snapshot): ReviewItem[] => {
   const skipped = outOfScope(snapshot);
   const popular = popularCategories(snapshot);
   const reviews = snapshot.transactions
-    .filter(
-      (t) =>
-        !taken.has(t.id) &&
-        !skipped.has(t.id) &&
-        inReviewQueue(t, categoryRuleId(snapshot.rules, t) !== null),
-    )
+    .filter((t) => !taken.has(t.id) && !skipped.has(t.id) && inReviewQueue(t))
     .sort(newestFirst);
   const item = (transaction: Transaction, kind: ReviewItem["kind"]): ReviewItem => {
     const match = kind === "review" ? paybackMatch(snapshot, transaction) : null;

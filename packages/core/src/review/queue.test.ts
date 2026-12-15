@@ -203,7 +203,7 @@ describe("reviewQueue scope", () => {
 });
 
 describe("reviewQueue low confidence rows", () => {
-  it("lists a low confidence provider row and drops one a rule categorizes", () => {
+  it("keeps a low confidence row queued whoever set its category", () => {
     const rule = {
       id: "r1",
       criteria: { merchant: { op: "contains" as const, value: "Beans" } },
@@ -211,9 +211,10 @@ describe("reviewQueue low confidence rows", () => {
     };
     const low = { categoryId: "food", categoryConfidence: "low" as const, reviewed: false };
     const rows = [
-      tx({ id: "p", merchant: "Corner", ...low }),
-      tx({ id: "r", merchant: "Beans", ...low }),
+      tx({ id: "p", date: "2026-12-03", merchant: "Corner", ...low }),
+      tx({ id: "r", date: "2026-12-02", merchant: "Beans", ...low }),
+      tx({ id: "u", date: "2026-12-01", merchant: "Shop", categoryFromUser: true, ...low }),
     ];
-    expect(ids(reviewQueue({ ...snap(rows), rules: [rule] }))).toEqual(["p"]);
+    expect(ids(reviewQueue({ ...snap(rows), rules: [rule] }))).toEqual(["p", "r", "u"]);
   });
 });
