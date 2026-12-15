@@ -1,4 +1,4 @@
-import { WHOLE_RECORD } from "@finances/core";
+import { demoSnapshot, WHOLE_RECORD } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { demoChanges, demoObjectChanges } from "./fixtureChanges.ts";
 
@@ -39,6 +39,18 @@ describe("demo change history", () => {
     for (const [key, entries] of rowsByObject()) {
       const first = [...entries].sort((a, b) => a.at.localeCompare(b.at))[0];
       expect(first?.created || first?.whole === false, key).toBe(true);
+    }
+  });
+
+  it("ends each goal's saved history at its current saved amount", () => {
+    const saved = demoObjectChanges()
+      .flatMap((b) => b.rows.map((row) => ({ at: b.at, row })))
+      .filter(({ row }) => row.entity === "goal" && row.field === "current_cents");
+    for (const goal of demoSnapshot().goals.filter((g) => g.currentCents > 0 && g.id !== "g4")) {
+      const last = saved
+        .filter(({ row }) => row.entityId === goal.id)
+        .sort((a, b) => b.at.localeCompare(a.at))[0];
+      expect(last?.row.after, goal.id).toBe(goal.currentCents);
     }
   });
 });
