@@ -251,4 +251,27 @@ describe("change routes", () => {
       { event: "undo.batch", traceId: "trace-test-0001", kind: "change", rows: expect.any(Number) },
     ]);
   });
+
+  it("logs undo.batch with kind group on a group undo", async () => {
+    const { send, ledger } = await setup();
+    for (const cents of [100, 200, 300])
+      await send("PUT", "/budget/2030-01/c1", { plannedCents: cents });
+    const ids = (await send("GET", "/changes")).body.batches
+      .slice(0, 2)
+      .map((b: { id: string }) => b.id);
+    const env = {};
+    const events = captureEvents(env);
+    await ledgerRoutes(() => ledger).request(
+      "/changes/group/undo",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ids }),
+      },
+      env,
+    );
+    expect(events).toEqual([
+      { event: "undo.batch", traceId: "trace-test-0001", kind: "group", rows: 1 },
+    ]);
+  });
 });
