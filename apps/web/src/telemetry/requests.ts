@@ -4,6 +4,7 @@ import { APP_TIMING } from "./constants.ts";
 interface RequestSample {
   startedAt: number;
   serverMs: number;
+  settledAt: number;
   done: boolean;
   finished: Promise<void>;
 }
@@ -11,7 +12,13 @@ interface RequestSample {
 export interface ServerCost {
   requests: number;
   serverMs: number;
+  settledAt: number;
 }
+
+const afterNextFrame = (paint: () => void): void => {
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => paint());
+  else setTimeout(paint);
+};
 
 const serverMsOf = (header: string | null): number => {
   const entries = parseServerTiming(header);
@@ -19,13 +26,18 @@ const serverMsOf = (header: string | null): number => {
   return app ?? Math.max(0, ...entries.map((e) => e.dur ?? 0));
 };
 
-export const createRequestLog = (retainMs: number, now: () => number = () => performance.now()) => {
+export const createRequestLog = (
+  retainMs: number,
+  now: () => number = () => performance.now(),
+  nextFrame: (paint: () => void) => void = afterNextFrame,
+) => {
   let samples: RequestSample[] = [];
   const inside = (from: number, to: number) =>
     samples.filter((s) => s.startedAt >= from && s.startedAt <= to);
   const cost = (found: RequestSample[]): ServerCost => ({
     requests: found.length,
     serverMs: found.reduce((sum, s) => sum + s.serverMs, 0),
+    settledAt: Math.max(0, ...found.map((s) => s.settledAt)),
   });
   return {
     begin(startedAt: number): (serverTiming: string | null) => void {
@@ -33,6 +45,7 @@ export const createRequestLog = (retainMs: number, now: () => number = () => per
       const sample: RequestSample = {
         startedAt,
         serverMs: 0,
+        settledAt: 0,
         done: false,
         finished: new Promise<void>((r) => {
           resolve = r;
@@ -43,7 +56,10 @@ export const createRequestLog = (retainMs: number, now: () => number = () => per
         if (sample.done) return;
         sample.done = true;
         sample.serverMs = serverMsOf(serverTiming);
-        resolve();
+        nextFrame(() => {
+          sample.settledAt = now();
+          resolve();
+        });
       };
     },
     within: (from: number, to: number): ServerCost => cost(inside(from, to)),

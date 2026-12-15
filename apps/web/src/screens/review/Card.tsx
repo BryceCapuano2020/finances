@@ -204,6 +204,7 @@ export const Card = ({
                     type="button"
                     className="rv-action"
                     {...action(a.action)}
+                    aria-keyshortcuts={a.key}
                     onClick={() => onCommand({ type: a.type } as Command)}
                     {...props}
                   >
@@ -226,6 +227,7 @@ export const Card = ({
                   className={c.id === tx.categoryId ? "rv-pick on" : "rv-pick"}
                   aria-pressed={c.id === tx.categoryId}
                   {...action("review.pick-category")}
+                  aria-keyshortcuts={String(i + 1)}
                   onClick={() => onCommand({ type: "pick", index: i })}
                   {...props}
                 >

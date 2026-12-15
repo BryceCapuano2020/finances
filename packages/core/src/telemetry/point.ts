@@ -1,6 +1,6 @@
 import type { ActionName } from "./actions.ts";
 
-export const POINT_VERSION = 1;
+export const POINT_VERSION = 2;
 
 export interface DbCost {
   queries: number;
@@ -26,6 +26,7 @@ export interface ActionPoint {
   presentationMs: number;
   requests: number;
   serverMs: number;
+  settledMs: number;
 }
 
 export type MetricPoint = RequestPoint | ActionPoint;
@@ -73,5 +74,6 @@ export const toAnalyticsRow = (point: MetricPoint, tenant: TenantKey): Analytics
           point.presentationMs,
           point.requests,
           point.serverMs,
+          point.settledMs,
         ],
       };
