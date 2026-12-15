@@ -1,4 +1,3 @@
-import { formatAxis } from "@finances/core";
 import { formatNet } from "../lib/format.ts";
 
 export interface EndLabel {
@@ -8,16 +7,6 @@ export interface EndLabel {
 }
 
 export const PLOT_HEIGHT = 220;
-
-export const YTicks = ({ ticks }: { ticks: { cents: number; y: number }[] }) => (
-  <>
-    {ticks.map((t) => (
-      <span key={t.cents} className="spend-ytick num" style={{ top: `${t.y * 100}%` }}>
-        {formatAxis(t.cents)}
-      </span>
-    ))}
-  </>
-);
 
 export const XTicks = ({ ticks }: { ticks: { x: number; label: string }[] }) => (
   <>

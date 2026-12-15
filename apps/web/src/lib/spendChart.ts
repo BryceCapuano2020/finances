@@ -7,7 +7,6 @@ export interface SpendChart {
   line: Point[];
   referenceLine: Point[];
   projection: Point[] | null;
-  shadeTone: "pos" | "neg" | null;
   end: Point;
   top: number;
   bottom: number;
@@ -39,14 +38,10 @@ export const spendChart = ({
   const end = line.at(-1) ?? at(0, 0);
   const first = current.length - 1;
   const projection = projected?.map((c, i) => at(first + i, c)) ?? null;
-  const last = current.length - 1;
-  const gap = reference.length > last ? (current[last] ?? 0) - (reference[last] ?? 0) : null;
-  const shadeTone = gap === null || reference.length === 0 ? null : gap > 0 ? "neg" : "pos";
   return {
     line,
     referenceLine,
     projection,
-    shadeTone,
     end,
     top,
     bottom,

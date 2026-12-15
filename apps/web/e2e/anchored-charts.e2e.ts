@@ -15,14 +15,10 @@ for (const width of [1440, 375]) {
   test.describe(`anchored charts at ${width}px`, () => {
     test.use({ viewport: { width, height: 900 } });
 
-    test("hero chart has a $0 tick, a Today label, the spent figure and named end labels", async ({
-      page,
-    }) => {
+    test("hero chart has a Today label and named end labels", async ({ page }) => {
       await openDemo(page, "/spending");
-      await expect(hero(page).locator(".spend-ytick").filter({ hasText: /^\$0$/ })).toBeVisible();
       await expect(hero(page).locator(".spend-xtick").first()).toBeVisible();
       await expect(hero(page).locator(".spend-partial")).toContainText("Today");
-      await expect(hero(page).locator(".spend-spent")).toContainText(/^Spent [-+]?\$/);
       const ends = hero(page).locator(".spend-end");
       await expect(ends.filter({ hasText: "Projected" })).toContainText("$");
       await expect(ends.filter({ hasText: "Avg month" })).toContainText("$");

@@ -1,5 +1,4 @@
 import {
-  addDays,
   type CompareTo,
   comparePeriod,
   type IsoDate,
@@ -10,18 +9,10 @@ import {
   type PaceComparison,
   type Period,
   type Snapshot,
-  upcomingBillCents,
-  withoutBills,
 } from "@finances/core";
 import { formatDollars } from "./format.ts";
 
 export type SpendingChart = NonNullable<Snapshot["viewSettings"]>["spendingChart"];
-
-export interface SpendingView {
-  cmp: PaceComparison;
-  bills: number[] | null;
-  flexibleCents: number;
-}
 
 export const spendingView = (
   snapshot: Snapshot,
@@ -29,25 +20,7 @@ export const spendingView = (
   today: IsoDate,
   to: CompareTo,
   historyFrom: IsoDate | undefined,
-  chart: SpendingChart,
-): SpendingView => {
-  const flexible = comparePeriod(includedFlexible(snapshot), period, today, to, historyFrom);
-  if (chart !== "band") return { cmp: flexible, bills: null, flexibleCents: flexible.spentCents };
-  const cmp = comparePeriod(snapshot, period, today, to, historyFrom);
-  const rest = comparePeriod(withoutBills(snapshot), period, today, to, historyFrom);
-  const bills = cmp.current.map((cents, i) => cents - (rest.current[i] ?? 0));
-  bills.forEach((cents, i) => {
-    bills[i] = Math.max(cents, bills[i - 1] ?? 0);
-  });
-  if (period.kind === "month") {
-    const due = upcomingBillCents(snapshot, period.start.slice(0, 7), today);
-    const days = cmp.reference.length - 1;
-    for (let i = bills.length; i <= days; i += 1) {
-      bills.push((bills[i - 1] ?? 0) + (due.get(addDays(period.start, i - 1)) ?? 0));
-    }
-  }
-  return { cmp, bills, flexibleCents: flexible.spentCents };
-};
+): PaceComparison => comparePeriod(includedFlexible(snapshot), period, today, to, historyFrom);
 
 export const landedAt = (curve: number[], endCents: number): number[] => {
   const steps = Math.max(1, curve.length - 1);

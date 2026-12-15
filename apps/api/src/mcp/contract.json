@@ -3488,7 +3488,7 @@
               },
               "spendingChart": {
                 "type": "string",
-                "enum": ["flexible", "difference", "band"]
+                "enum": ["flexible", "difference"]
               },
               "compareTo": {
                 "type": "string",

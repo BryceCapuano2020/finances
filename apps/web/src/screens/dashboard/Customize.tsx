@@ -7,7 +7,6 @@ import type { SpendingChart } from "../../lib/hero.ts";
 const CHARTS: { value: SpendingChart; label: string }[] = [
   { value: "flexible", label: "Flexible only" },
   { value: "difference", label: "Difference only" },
-  { value: "band", label: "All spending, bills as a band" },
 ];
 
 const Group = ({

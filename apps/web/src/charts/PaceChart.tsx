@@ -2,15 +2,13 @@ import { type Period, vsAverageCents } from "@finances/core";
 import { type KeyboardEvent, type PointerEvent, useLayoutEffect, useRef, useState } from "react";
 import { useData } from "../data.tsx";
 import { indexTicks, spreadLabels } from "../lib/chartMath.ts";
-import { spendAxisTicks } from "../lib/chartScale.ts";
 import { formatNet, formatSigned } from "../lib/format.ts";
 import { gapChart, gapSeries, type SpendingChart } from "../lib/hero.ts";
 import { hoverIndex, hoverLabel, keyStep, tickLabel } from "../lib/heroHover.ts";
 import { spendChart } from "../lib/spendChart.ts";
 import { EndDot } from "./EndDot.tsx";
-import { gapSegments } from "./gapSegments.ts";
-import { Area, Band, Line, ReferenceLine, TodayRule } from "./Marks.tsx";
-import { type EndLabel, EndLabels, PLOT_HEIGHT, XTicks, YTicks } from "./PaceAxes.tsx";
+import { Line, ReferenceLine, TodayRule } from "./Marks.tsx";
+import { type EndLabel, EndLabels, PLOT_HEIGHT, XTicks } from "./PaceAxes.tsx";
 import { PlotFrame } from "./PlotFrame.tsx";
 import type { Pt } from "./path.ts";
 import { useWidth } from "./useWidth.ts";
@@ -21,22 +19,6 @@ const END_LABEL_GAP = 42;
 const MAX_X_TICKS = 5;
 const TICK_SPACING = 60;
 const TIP_LIFT = 14;
-
-const bandPoints = (
-  bills: number[],
-  y: (cents: number) => number,
-  zero: number,
-  length: number,
-): Pt[] =>
-  bills.flatMap((cents, i) => {
-    const x = i / (length - 1);
-    return i === 0
-      ? [{ x, y: zero }]
-      : [
-          { x, y: y(bills[i - 1] ?? 0) },
-          { x, y: y(cents) },
-        ];
-  });
 
 const scaled = (points: Pt[]): Pt[] => points.map((p) => ({ x: p.x * W, y: p.y * H }));
 
@@ -51,7 +33,6 @@ export const PaceChart = ({
   versus,
   label,
   chart: mode,
-  bills,
   first,
 }: {
   current: number[];
@@ -64,7 +45,6 @@ export const PaceChart = ({
   versus: string;
   label: string;
   chart: SpendingChart;
-  bills: number[] | null;
   first: number;
 }) => {
   const { today } = useData();
@@ -87,22 +67,7 @@ export const PaceChart = ({
   const referenceLine = fullReference.slice(from);
   const projectionLine = difference ? flat.projection : chart.projection;
   const end = difference ? flat.end : chart.end;
-  const yTicks = difference
-    ? flat.ticks
-    : spendAxisTicks(chart.top, chart.bottom).map((cents) => ({
-        cents,
-        y: (chart.top - cents) / (chart.top - chart.bottom),
-      }));
   const zeroY = difference ? 0.5 : chart.zero;
-  const band =
-    bills && !difference
-      ? bandPoints(
-          bills,
-          (cents) => (chart.top - cents) / (chart.top - chart.bottom),
-          chart.zero,
-          length,
-        )
-      : null;
   const xTicks = indexTicks(
     length - 1,
     Math.max(2, Math.min(MAX_X_TICKS, Math.floor(width / TICK_SPACING))),
@@ -156,7 +121,6 @@ export const PaceChart = ({
   const refAt = hover === null ? undefined : reference[hover];
   const spentAt = hover === null || ahead ? null : (current[hover] ?? 0);
   const projectedAt = hover === null || !ahead ? null : (projection?.[hover - last] ?? null);
-  const billsAt = hover === null || !bills ? null : (bills[hover] ?? 0);
   const tipRef = useRef<HTMLDivElement>(null);
   const [tipBox, setTipBox] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
@@ -190,42 +154,12 @@ export const PaceChart = ({
       >
         <PlotFrame width={W} height={H} label={label} preserveAspectRatio="none">
           <defs>
-            <linearGradient id="spend-fill" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stopColor="var(--accent)" stopOpacity="0.18" />
-              <stop offset="1" stopColor="var(--accent)" stopOpacity="0" />
-            </linearGradient>
             <clipPath id="spend-clip">
               <rect x="0" y="0" width={W} height={H} />
             </clipPath>
           </defs>
           <g clipPath="url(#spend-clip)">
-            {yTicks.map((t) => (
-              <line
-                key={t.cents}
-                className={t.cents === 0 ? "spend-base" : "spend-grid"}
-                x1="0"
-                x2={W}
-                y1={t.y * H}
-                y2={t.y * H}
-              />
-            ))}
-            {band ? <Area points={scaled(band)} bottom={zeroY * H} className="spend-band" /> : null}
-            <Area
-              points={line}
-              bottom={zeroY * H}
-              fill={difference ? undefined : "url(#spend-fill)"}
-              className={difference ? "spend-gap-fill" : undefined}
-            />
-            {chart.shadeTone === null || difference
-              ? null
-              : gapSegments(line, referenceLine).map((g) => (
-                  <Band
-                    key={`${g.tone}-${g.upper[0]?.x}`}
-                    upper={g.upper}
-                    lower={g.lower}
-                    className={`spend-shade ${g.tone}`}
-                  />
-                ))}
+            <line className="spend-base" x1="0" x2={W} y1={zeroY * H} y2={zeroY * H} />
             {referenceLine.length > 0 ? (
               <ReferenceLine points={referenceLine} className="spend-ref" />
             ) : null}
@@ -237,7 +171,6 @@ export const PaceChart = ({
             <Line points={line} className="spend-line" />
           </g>
         </PlotFrame>
-        <YTicks ticks={yTicks} />
         <XTicks ticks={xTicks} />
         {partial ? (
           <span className="spend-partial" style={{ left: `${end.x * 100}%` }}>
@@ -299,22 +232,8 @@ export const PaceChart = ({
                   </b>
                 </div>
               ) : null}
-              {billsAt === null ? null : (
-                <div className="spend-tip-row">
-                  <span>Bills so far</span>
-                  <b className="num">{formatNet(billsAt)}</b>
-                </div>
-              )}
             </div>
           </>
-        ) : null}
-        {partial && hover === null && !difference && period.kind !== "day" ? (
-          <span
-            className={`spend-spent ${end.x < 0.2 ? "start" : ""}`}
-            style={{ left: `${end.x * 100}%`, top: `${end.y * 100}%` }}
-          >
-            Spent {formatNet(current.at(-1) ?? 0)}
-          </span>
         ) : null}
       </div>
     </div>

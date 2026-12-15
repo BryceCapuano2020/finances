@@ -1,4 +1,3 @@
-import { countedSpending } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import {
   calendarMonthOf,
@@ -60,7 +59,7 @@ describe("projectedVisible", () => {
   });
 });
 
-import { comparePeriod, periodOf } from "@finances/core";
+import { comparePeriod, countedSpending, periodOf } from "@finances/core";
 import { demoSnapshot } from "../fixtures.ts";
 
 describe("demo deposit refund", () => {
@@ -81,40 +80,13 @@ describe("demo deposit refund", () => {
 });
 
 describe("spendingView", () => {
-  const snapshot = demoSnapshot();
-  const today = snapshot.asOf;
-  const month = periodOf("month", today);
-  const view = (chart: "flexible" | "difference" | "band") =>
-    spendingView(snapshot, month, today, "usual", undefined, chart);
-
-  it("leaves bills out of both lines when flexible only", () => {
-    const flexible = view("flexible");
-    const band = view("band");
-    expect(flexible.bills).toBeNull();
-    expect(flexible.cmp.spentCents).toBeLessThan(band.cmp.spentCents);
-    expect(flexible.cmp.referenceTotalCents).toBeLessThan(band.cmp.referenceTotalCents);
-  });
-
-  it("splits the total into flexible spending and a bill band", () => {
-    const flexible = view("flexible");
-    const band = view("band");
-    const bills = band.bills ?? [];
-    expect(bills.length).toBeGreaterThanOrEqual(band.cmp.current.length);
-    const today = band.cmp.current.length - 1;
-    expect(bills[today]).toBeGreaterThan(0);
-    const nonMonthly = new Set(
-      snapshot.categories.filter((c) => c.variability === "non_monthly").map((c) => c.id),
-    );
-    const nonMonthlyCents = countedSpending(snapshot, "2030-12", true)
-      .filter(
-        (t) => nonMonthly.has(t.categoryId ?? "") || (t.categoryId === null && t.amountCents > 0),
-      )
-      .reduce((total, t) => total - t.amountCents, 0);
-    expect((bills[today] ?? 0) + flexible.cmp.spentCents + nonMonthlyCents).toBe(
-      band.cmp.spentCents,
-    );
-    expect(band.flexibleCents).toBe(flexible.cmp.spentCents);
-    expect(bills.every((c, i) => c >= (bills[i - 1] ?? 0))).toBe(true);
+  it("leaves bills out of both lines", () => {
+    const snapshot = demoSnapshot();
+    const month = periodOf("month", snapshot.asOf);
+    const flexible = spendingView(snapshot, month, snapshot.asOf, "usual", undefined);
+    const all = comparePeriod(snapshot, month, snapshot.asOf, "usual", undefined);
+    expect(flexible.spentCents).toBeLessThan(all.spentCents);
+    expect(flexible.referenceTotalCents).toBeLessThan(all.referenceTotalCents);
   });
 });
 
@@ -161,45 +133,6 @@ describe("gapChart range", () => {
     const chart = gapChart([0, 24600], [24600, 24600], 5);
     expect(chart.ticks.map((t) => t.cents)).toEqual([-40000, -20000, 0, 20000, 40000]);
     expect(chart.projection?.every((p) => p.y > 0 && p.y < 0.5)).toBe(true);
-  });
-});
-
-describe("spendingView band", () => {
-  it("steps the bills band through the rest of the month", () => {
-    const snapshot = demoSnapshot();
-    const band = spendingView(
-      snapshot,
-      periodOf("month", snapshot.asOf),
-      snapshot.asOf,
-      "usual",
-      undefined,
-      "band",
-    );
-    expect(band.bills).toHaveLength(band.cmp.reference.length);
-    expect(band.bills?.at(-1)).toBeGreaterThan(band.bills?.[band.cmp.current.length - 1] ?? 0);
-  });
-});
-
-describe("spendingView band never decreases", () => {
-  it("holds the band level when a bill category is refunded", () => {
-    const snapshot = demoSnapshot();
-    const rent = snapshot.transactions.find((t) => t.categoryId === "rent" && t.amountCents < 0);
-    const refund = {
-      ...(rent as NonNullable<typeof rent>),
-      id: "refund",
-      amountCents: 150000,
-      date: snapshot.asOf,
-    };
-    const band = spendingView(
-      { ...snapshot, transactions: [...snapshot.transactions, refund] },
-      periodOf("month", snapshot.asOf),
-      snapshot.asOf,
-      "usual",
-      undefined,
-      "band",
-    );
-    const bills = band.bills ?? [];
-    expect(bills.every((c, i) => c >= (bills[i - 1] ?? 0))).toBe(true);
   });
 });
 

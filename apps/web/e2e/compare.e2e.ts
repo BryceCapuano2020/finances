@@ -37,7 +37,7 @@ for (const width of [1440, 375]) {
     }) => {
       await page.goto("/?demo#/spending?cmp=lastYear");
       await hero(page).locator(".hero-number").waitFor();
-      await expect(hero(page).locator(".compare-chip")).toContainText("vs avg month");
+      await expect(hero(page).locator(".compare-chip")).toContainText("versus avg month");
       await hero(page).getByRole("button", { name: "Customize" }).click();
       await expect(page.getByRole("radio", { name: "Same month last year" })).toBeDisabled();
       await expect(page.getByRole("radio", { name: "Previous month" })).toBeEnabled();
@@ -50,16 +50,16 @@ for (const width of [1440, 375]) {
         .evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
       expect(size).toBe(width > 600 ? 56 : 44);
       await expect(hero(page).locator(".compare-chip")).toHaveText(
-        /^(Up|Down)\$[\d,]+ vs avg month by today$/,
+        /^(Up|Down) \$[\d,]+ versus avg month by today\$[\d,]+$/,
       );
     });
 
     test("the choice survives a period change", async ({ page }) => {
       await openDemo(page, "/spending");
       await choose(page, "Previous month");
-      await expect(hero(page).locator(".compare-chip")).toContainText("vs Nov");
+      await expect(hero(page).locator(".compare-chip")).toContainText("versus Nov");
       await page.getByRole("button", { name: "Previous period" }).click();
-      await expect(hero(page).locator(".compare-chip")).toContainText("vs Oct");
+      await expect(hero(page).locator(".compare-chip")).toContainText("versus Oct");
     });
   });
 }
@@ -71,5 +71,4 @@ test("week period hides the month figures and names the week", async ({ page }) 
   await expect(hero(page)).not.toContainText("Flex left");
   await expect(hero(page)).not.toContainText("Days left");
   await expect(hero(page)).not.toContainText("Bills left");
-  await expect(hero(page).locator(".side-fig .label").first()).toHaveText(/^Last week by/);
 });

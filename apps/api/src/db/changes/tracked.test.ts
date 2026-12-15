@@ -129,7 +129,7 @@ const ROWS: Record<string, Row> = {
       buffer_target_cents: null,
     },
   },
-  view_settings: { key: { id: 1 }, values: { spending_chart: "band", compare_to: "usual" } },
+  view_settings: { key: { id: 1 }, values: { spending_chart: "difference", compare_to: "usual" } },
   preferences: { key: { key: "showCents" }, values: { value_json: "true" } },
   recurring_decisions: {
     key: { stream_key: "s0" },

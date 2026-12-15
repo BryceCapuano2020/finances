@@ -68,9 +68,8 @@ test("projected flexible leaves out turned off categories on Plan and Overview",
   const after = await projected();
   expect(after).toBeLessThan(before);
   await goTo(page, "/spending");
-  await expect(page.getByText(`Projected flexible`).first()).toBeVisible();
-  const side = await page.locator(".hero-body").innerText();
-  expect(cents((side.match(/Projected flexible\s+[-+]?\$([\d,]+)/) ?? [])[1] ?? "0")).toBe(after);
+  const end = page.locator(".spend-end", { hasText: "Projected" }).locator("b");
+  expect(cents(await end.innerText())).toBe(after);
 });
 
 test("a closed month compares the full month and its chip equals its card", async ({ page }) => {
@@ -93,15 +92,4 @@ test("a closed month shows its Bills card read only", async ({ page }) => {
 test("a paid bill shows the date of its charge", async ({ page }) => {
   await openDemo(page, "/plan");
   await expect(row(page, "Bills", "Gym").locator("td").nth(1)).toHaveText("Dec 3");
-});
-
-test("Overview Bills paid total equals the Plan Bills card", async ({ page }) => {
-  await openDemo(page, "/plan");
-  const aside = (await group(page, "Bills").locator(".card-head .aside").innerText()).replace(
-    /\s+paid$/,
-    "",
-  );
-  await goTo(page, "/spending");
-  const side = (await page.locator(".hero-body").innerText()).replace(/\s+/g, " ");
-  expect(side).toContain(`Bills paid ${aside}`);
 });

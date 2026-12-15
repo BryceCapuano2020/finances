@@ -30,17 +30,10 @@ describe("spendChart", () => {
       spendChart({ current: [0, 1], reference: [0, 1, 2], projection: null }).projection,
     ).toBeNull();
   });
-  it("shades the gap in the tone of who leads", () => {
-    expect(chart.shadeTone).toBe("pos");
-    expect(
-      spendChart({ current: [0, 500], reference: [0, 100, 200], projection: null }).shadeTone,
-    ).toBe("neg");
-  });
   it("handles an empty reference", () => {
     const empty = spendChart({ current: [0, 50], reference: [], projection: null });
     expect(empty.line).toHaveLength(2);
     expect(empty.referenceLine).toEqual([]);
-    expect(empty.shadeTone).toBeNull();
   });
 
   it("reports the top of the axis in cents above the highest value", () => {

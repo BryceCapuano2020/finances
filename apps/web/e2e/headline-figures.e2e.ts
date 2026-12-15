@@ -25,11 +25,8 @@ test("Spending shows the core headline figures", async ({ page }) => {
   await expect(hero.locator(".hero-number")).toHaveText(formatNet(core.spentCents));
   const usual = formatDollars(core.usualCents).replace(/[$]/g, "\\$");
   await expect(hero).toContainText(new RegExp(`Avg month\\s*${usual}`));
-  await expect(figure(page, ".side-fig", "Projected flexible")).toHaveText(
+  await expect(hero.locator(".spend-end", { hasText: "Projected" }).locator("b")).toHaveText(
     formatNet(core.projectedCents ?? 0),
-  );
-  await expect(figure(page, ".side-fig", "Bills paid")).toContainText(
-    `${formatDollars(core.billsPaidCents)} of`,
   );
 });
 

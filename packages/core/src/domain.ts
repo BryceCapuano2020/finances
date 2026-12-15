@@ -217,7 +217,7 @@ export interface Snapshot {
   budgetSettings?: BudgetSettings;
   bufferTargetCents?: Cents;
   viewSettings?: {
-    spendingChart: "flexible" | "difference" | "band";
+    spendingChart: "flexible" | "difference";
     compareTo: "usual" | "previous" | "lastYear";
   };
   preferences?: Preferences;
