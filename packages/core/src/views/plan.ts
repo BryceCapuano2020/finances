@@ -210,31 +210,24 @@ export const planView = (
       averages ? "flexible" : "unplanned",
       exactRow(UNCATEGORIZED_ROW, UNCATEGORIZED, 0, 0, lost, whole, lostAverage),
     );
-  if (averages) {
-    const hiddenIds = snapshot.categories
-      .filter(
-        (c) => c.disabled && c.kind === "expense" && c.variability === "flexible" && !off.has(c.id),
-      )
-      .map((c) => c.id);
-    if (hiddenIds.length > 0) {
-      const own = hiddenIds.map((id) => spent.get(id) ?? 0);
-      const mine = hiddenIds.map((id) => averageFor(id) ?? NO_AVERAGE);
-      const row = exactRow(
-        HIDDEN_ROW,
-        "Hidden",
-        0,
-        0,
-        sum(own),
-        whole,
-        {
+  const hiddenIds = snapshot.categories
+    .filter(
+      (c) => c.disabled && c.kind === "expense" && c.variability === "flexible" && !off.has(c.id),
+    )
+    .map((c) => c.id);
+  if (hiddenIds.length > 0) {
+    const hiddenSpent = sum(hiddenIds.map((id) => spent.get(id) ?? 0));
+    const mine = hiddenIds.map((id) => averageFor(id) ?? NO_AVERAGE);
+    const hiddenAverage = averages
+      ? {
           avgMonthCents: sum(mine.map((a) => a.avgMonthCents)),
           avgToDateCents: sum(mine.map((a) => a.avgToDateCents)),
-        },
-        true,
-      );
-      const idle = row.spentCents === 0 && row.avgMonthCents === 0;
-      if (!idle || showUnused) put("flexible", row);
-    }
+        }
+      : undefined;
+    const row = exactRow(HIDDEN_ROW, "Hidden", 0, 0, hiddenSpent, whole, hiddenAverage, true);
+    const idle = hiddenSpent === 0 && (hiddenAverage?.avgMonthCents ?? 0) === 0;
+    if (averages ? !idle || showUnused : hiddenSpent !== 0)
+      put(averages ? "flexible" : "unplanned", row);
   }
 
   const sections = SECTIONS.flatMap(({ key, label }): PlanSectionView[] => {

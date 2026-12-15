@@ -299,13 +299,16 @@ describe("billsPaid with a plan", () => {
 });
 
 describe("billsPaid with a zero plan or a payment off the plan", () => {
-  it("lists no bill when the plan is zero", () => {
+  it("uses the stream amount when the plan is zero", () => {
     const snapshot = ledger({
       recurring: [rentStream],
       transactions: [spend("r", "2026-12-14", 150000, "rent")],
       budget: [{ month: "2026-12", categoryId: "rent", plannedCents: 0, rolloverCents: 0 }],
     });
-    expect(billsPaid(snapshot, "2026-12", "2026-12-16")).toEqual({ paidCents: 0, totalCents: 0 });
+    expect(billsPaid(snapshot, "2026-12", "2026-12-16")).toEqual({
+      paidCents: 150000,
+      totalCents: 150000,
+    });
   });
 
   it("leaves a bill unpaid when the payment is over 25% off its plan", () => {

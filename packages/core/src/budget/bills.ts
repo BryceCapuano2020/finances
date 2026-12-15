@@ -20,7 +20,8 @@ export const billRows = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): B
   const used = new Set<string>();
   return [...dues]
     .flatMap(([categoryId, due]): BillRow[] => {
-      const planCents = lines.get(categoryId) ?? due.streamCents;
+      const line = lines.get(categoryId) ?? 0;
+      const planCents = line > 0 ? line : due.streamCents;
       if (planCents <= 0) return [];
       const match = closestMatch(
         payments.filter(

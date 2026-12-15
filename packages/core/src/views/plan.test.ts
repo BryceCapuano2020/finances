@@ -291,3 +291,27 @@ describe("round 5 rules", () => {
     expect(fixed?.plannedCents).toBe(billsView(snapshot, "2026-12", "2026-12-15").totalCents);
   });
 });
+
+describe("Hidden row in plan mode", () => {
+  it("keeps a hidden category's spending in Unplanned so the top does not change", () => {
+    const make = (disabled: boolean) =>
+      planView(
+        ledger({
+          asOf: "2026-12-15",
+          categories: [
+            category({ id: "a", variability: "flexible" }),
+            category({ id: "h", variability: "flexible", disabled }),
+          ],
+          budget: [line({ categoryId: "a", plannedCents: 10000 })],
+          transactions: [spend("1", "2026-12-02", 4000, "a"), spend("2", "2026-12-02", 2500, "h")],
+        }),
+        "2026-12",
+      );
+    const hidden = make(true);
+    expect(hidden.top.spentCents).toBe(make(false).top.spentCents);
+    const row = hidden.sections
+      .find((s) => s.key === "unplanned")
+      ?.rows.find((r) => r.id === "hidden");
+    expect(row).toMatchObject({ hidden: true, spentCents: 2500 });
+  });
+});
