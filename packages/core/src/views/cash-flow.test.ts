@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { ledger, spend } from "../budget/fixtures.ts";
+import { category, tx } from "../insights/testkit.ts";
+import { cashFlowViews } from "./cash-flow.ts";
+
+const snapshot = ledger({
+  asOf: "2026-12-15",
+  categories: [
+    category({ id: "dining", group: "Food", variability: "flexible" }),
+    category({ id: "pay", kind: "income", group: "Income" }),
+  ],
+  transactions: [
+    tx({
+      id: "p1",
+      amountCents: 500050,
+      categoryId: "pay",
+      date: "2026-12-01",
+      merchant: "Employer",
+    }),
+    spend("d1", "2026-12-02", 12049, "dining"),
+    spend("d2", "2026-12-03", 25050, "dining"),
+  ],
+});
+
+describe("cashFlowViews", () => {
+  const views = cashFlowViews(snapshot, "2026-12-01", "2026-12-31", "2026-12-15");
+
+  it("rounds the headline once from exact cents", () => {
+    const { headline } = views.soFar;
+    expect(headline.incomeCents).toBe(500100);
+    expect(headline.spentCents).toBe(37100);
+    expect(headline.savedCents).toBe(463000);
+    expect(headline.ratePercent).toBe(93);
+  });
+
+  it("shows the headline figures the chart nodes show", () => {
+    const { headline, nodes } = views.soFar;
+    const sum = (kind: string) =>
+      nodes.filter((n) => n.kind === kind).reduce((t, n) => t + n.valueCents, 0);
+    expect(sum("income")).toBe(headline.incomeCents);
+    expect(sum("group")).toBe(headline.spentCents);
+    expect(nodes.find((n) => n.kind === "saved")?.valueCents).toBe(headline.savedCents);
+  });
+
+  it("keeps the money in total off the chart as a second figure", () => {
+    expect(views.soFar.nodes.find((n) => n.kind === "hub")?.showValue).toBe(false);
+  });
+
+  it("projected mode headline matches its own nodes", () => {
+    const { headline, nodes } = views.projected;
+    const spent = nodes.filter((n) => n.kind === "group").reduce((t, n) => t + n.valueCents, 0);
+    expect(spent).toBe(headline.spentCents);
+    expect(headline.spentCents).toBeGreaterThanOrEqual(views.soFar.headline.spentCents);
+  });
+
+  it("has no rate without income", () => {
+    const none = cashFlowViews(
+      ledger({ asOf: "2026-12-15" }),
+      "2026-12-01",
+      "2026-12-31",
+      "2026-12-15",
+    );
+    expect(none.soFar.headline.ratePercent).toBeNull();
+  });
+});

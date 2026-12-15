@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import { ledger, spend } from "../budget/fixtures.ts";
+import { category, line, tx } from "../insights/testkit.ts";
+import { planRowView, planView } from "./plan.ts";
+
+const d = (dollars: number) => dollars * 100;
+const cats = (...ids: string[]) =>
+  ids.map((id) => category({ id, variability: "flexible", rollover: true }));
+
+const plan = (
+  rows: Array<[string, number, number, number]>,
+  extra = [] as ReturnType<typeof tx>[],
+  month = "2026-12",
+) =>
+  planView(
+    ledger({
+      asOf: "2026-12-15",
+      categories: cats(...rows.map(([id]) => id)),
+      budget: rows.map(([categoryId, p, r]) =>
+        line({ categoryId, plannedCents: d(p), rolloverCents: d(r), month }),
+      ),
+      transactions: [
+        ...rows.map(([id, , , s]) => spend(`t-${id}`, "2026-12-03", d(s), id)),
+        ...extra,
+      ],
+    }),
+    month,
+  );
+
+describe("plan rollover rows", () => {
+  it.each([
+    [450, 40, 161, 329, 0],
+    [200, -263, 445, 0, 508],
+    [300, 1938, 0, 2238, 0],
+    [0, 0, 25, 0, 25],
+  ])("plan %i rollover %i spent %i leaves %i, over %i", (p, r, s, left, over) => {
+    const row = planRowView({
+      id: "a",
+      name: "a",
+      planCents: d(p),
+      rolloverCents: d(r),
+      spentCents: d(s),
+    });
+    expect(row).toMatchObject({
+      planCents: d(p),
+      rolloverCents: d(r),
+      spentCents: d(s),
+      leftCents: d(left),
+      overCents: d(over),
+    });
+  });
+
+  it("shows an unplanned row as over, with no left", () => {
+    const view = planView(
+      ledger({
+        asOf: "2026-12-15",
+        categories: cats("a"),
+        budget: [line({ categoryId: "a", plannedCents: d(10) })],
+        transactions: [spend("x", "2026-12-02", d(25), "a"), spend("y", "2026-12-02", d(5), "a")],
+      }),
+      "2026-12",
+    );
+    expect(view.sections[0]?.rows[0]).toMatchObject({ leftCents: 0, overCents: d(20) });
+    const unplanned = plan([["b", 0, 0, 25]]).sections[0]?.rows[0];
+    expect(unplanned).toMatchObject({ leftCents: 0, overCents: d(25), unplanned: true });
+  });
+});
+
+describe("plan rows from a month", () => {
+  it("reads rollover from the budget line", () => {
+    const row = plan([["a", 450, 40, 161]]).sections[0]?.rows[0];
+    expect(row).toMatchObject({ rolloverCents: d(40), leftCents: d(329) });
+  });
+});
+
+describe("plan totals", () => {
+  const rows: Array<[string, number, number, number]> = [
+    ["a", 450, 40, 161],
+    ["b", 580, 0, 210],
+    ["c", 15, 0, 22],
+  ];
+
+  it("heads a section with the sum of its rows", () => {
+    const section = plan(rows).sections[0];
+    expect(section).toMatchObject({ plannedCents: d(1085), spentCents: d(393) });
+  });
+
+  it("sums the top figures from the sections", () => {
+    const view = plan(rows);
+    expect(view.top).toEqual({
+      plannedCents: d(1085),
+      spentCents: d(393),
+      leftCents: d(692),
+    });
+  });
+
+  it("rounds a section total from exact cents once", () => {
+    const view = planView(
+      ledger({
+        asOf: "2026-12-15",
+        categories: cats("a", "b", "c"),
+        budget: ["a", "b", "c"].map((id) => line({ categoryId: id, plannedCents: 10000 })),
+        transactions: [
+          spend("1", "2026-12-02", 250, "a"),
+          spend("2", "2026-12-02", 149, "b"),
+          spend("3", "2026-12-02", 150, "c"),
+        ],
+      }),
+      "2026-12",
+    );
+    const section = view.sections[0];
+    expect(section?.rows.map((r) => r.spentCents)).toEqual([300, 100, 200]);
+    expect(section?.spentCents).toBe(500);
+    expect(view.top.spentCents).toBe(500);
+    expect(view.top.leftCents).toBe(29500);
+  });
+
+  it("nets uncategorized money in against uncategorized spending", () => {
+    const view = plan(
+      [["a", 100, 0, 0]],
+      [
+        tx({ id: "u1", amountCents: -148, categoryId: null, date: "2026-12-04" }),
+        tx({ id: "u2", amountCents: 20, categoryId: null, date: "2026-12-05" }),
+        tx({ id: "u3", amountCents: 30, categoryId: null, date: "2026-12-06" }),
+      ],
+    );
+    const row = view.sections.flatMap((s) => s.rows).find((r) => r.id === "uncategorized");
+    expect(row?.spentCents).toBe(100);
+  });
+});
