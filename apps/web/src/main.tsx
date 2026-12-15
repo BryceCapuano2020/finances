@@ -4,6 +4,7 @@ import { App } from "./App.tsx";
 import { connectRequestId } from "./lib/connections.ts";
 import { installKeyGate } from "./lib/keyGate.ts";
 import { isOauthReturn } from "./lib/plaidLinkStash.ts";
+import { reloadOnce } from "./lib/reload.ts";
 import { Connect } from "./screens/connect/Connect.tsx";
 import { OauthReturn } from "./screens/connect/OauthReturn.tsx";
 import "@fontsource-variable/inter";
@@ -13,6 +14,11 @@ const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root");
 
 installKeyGate();
+
+window.addEventListener("vite:preloadError", (event) => {
+  event.preventDefault();
+  reloadOnce(sessionStorage, () => window.location.reload());
+});
 
 const requestId = connectRequestId(window.location.pathname);
 

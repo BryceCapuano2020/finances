@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../api.ts";
-import { canReloadPage, shouldReloadPage } from "./reload.ts";
+import { canReloadPage, reloadOnce, shouldReloadPage } from "./reload.ts";
 
 describe("shouldReloadPage", () => {
   it("reloads once on 401 or a network error", () => {
@@ -22,5 +22,22 @@ describe("canReloadPage", () => {
   });
   it("is on for the live app", () => {
     expect(canReloadPage("")).toBe(true);
+  });
+});
+
+describe("reloadOnce", () => {
+  const storage = () => {
+    const data = new Map<string, string>();
+    return {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => void data.set(k, v),
+    };
+  };
+  it("reloads the first time and never twice in a row", () => {
+    const store = storage();
+    let reloads = 0;
+    expect(reloadOnce(store, () => reloads++)).toBe(true);
+    expect(reloadOnce(store, () => reloads++)).toBe(false);
+    expect(reloads).toBe(1);
   });
 });
