@@ -97,11 +97,13 @@ test.describe("review bug round", () => {
     await expect.poll(() => remaining(page)).toBe(before);
   });
 
-  test("jumping ahead keeps skipped items in Next", async ({ page }) => {
-    const names = page.locator(".rv-next .rv-name");
-    const skipped = await names.first().innerText();
+  test("jumping ahead leaves the skipped item reachable with Previous", async ({ page }) => {
+    const skipped = await card(page).locator("h2").innerText();
     await page.locator(".rv-next .rv-queue-row").nth(1).click();
-    await expect(page.locator(".rv-next")).toContainText(skipped);
+    await expect(card(page).locator("h2")).not.toHaveText(skipped);
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await expect(card(page).locator("h2")).toHaveText(skipped);
   });
 
   test("the empty state disables Previous", async ({ page }) => {

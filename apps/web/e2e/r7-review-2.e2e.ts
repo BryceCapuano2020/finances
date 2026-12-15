@@ -107,7 +107,7 @@ test("money in suggests income categories first", async ({ page }) => {
   await expect(card(page).locator(".rv-pick").first()).toContainText("Paychecks");
 });
 
-test("an item that returns to the queue after coming back to Review is listed again", async ({
+test("an item that returns to the queue after coming back to Review is reachable again", async ({
   page,
 }) => {
   await openDemo(page, "/review");
@@ -122,6 +122,9 @@ test("an item that returns to the queue after coming back to Review is listed ag
   await goTo(page, "/review");
   await expect(page.locator(".rv-count strong")).toHaveText(String(before));
   await expect(page.locator(".rv-progress span")).toHaveCount(before);
-  await page.locator(".rv-next .rv-queue-row", { hasText: name }).click();
+  for (let i = 0; i < before; i++) {
+    if ((await title(page).innerText()).includes(name)) break;
+    await page.keyboard.press("ArrowLeft");
+  }
   await expect(title(page)).toContainText(name);
 });

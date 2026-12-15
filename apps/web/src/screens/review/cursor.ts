@@ -10,3 +10,8 @@ export const upcoming = (done: boolean[], from: number): number[] => {
     (i) => !done[i],
   );
 };
+
+const NEXT_SHOWN = 4;
+
+export const nextUp = (done: boolean[], from: number, count = NEXT_SHOWN): number[] =>
+  upcoming(done, from).slice(0, count);

@@ -4,9 +4,7 @@ import { Reveal } from "../../components/Reveal.tsx";
 import { TxName } from "../transactions/TxTitle.tsx";
 import { Amount, Avatar, RefundChip } from "./Card.tsx";
 import type { ReviewItem, ReviewTransaction } from "./contract.ts";
-import { upcoming } from "./cursor.ts";
-
-const SHOWN = 4;
+import { nextUp } from "./cursor.ts";
 
 export const Next = ({
   items,
@@ -24,11 +22,7 @@ export const Next = ({
   onGo: (index: number) => void;
 }) => {
   const kept = useRef<ReactNode>(null);
-  const from = cursor ?? 0;
-  const order = cursor === null ? [] : upcoming(done, cursor);
-  const ahead = order.filter((index) => index > from).slice(0, SHOWN);
-  const skipped = order.filter((index) => index < from);
-  const entries = [...ahead, ...skipped].flatMap((index) => {
+  const entries = (cursor === null ? [] : nextUp(done, cursor)).flatMap((index) => {
     const item = items[index];
     return item ? [{ item, index }] : [];
   });
@@ -42,7 +36,7 @@ export const Next = ({
     kept.current = (
       <section className="rv-next" aria-label="Next">
         <h2>Next</h2>
-        <ul>
+        <ul className="rv-strip">
           {queue.map(({ item, index, count }) => {
             const tx = live[index] ?? item.transaction;
             const category = tx.categoryId ? categories.get(tx.categoryId) : undefined;
@@ -54,17 +48,21 @@ export const Next = ({
                   data-tx-open
                   onClick={() => onGo(index)}
                 >
-                  <Avatar item={item} category={category} />
+                  <span className="rv-queue-top">
+                    <Avatar item={item} category={category} />
+                    {count > 1 ? <span className="chip rv-chip num">×{count}</span> : null}
+                    <Amount tx={tx} />
+                  </span>
                   <span className="rv-name">
                     <TxName tx={tx} />
                   </span>
                   {item.kind === "refund" ? (
                     <RefundChip />
                   ) : category ? (
-                    <span className="muted small">{category.name}</span>
-                  ) : null}
-                  {count > 1 ? <span className="chip rv-chip num">×{count}</span> : null}
-                  <Amount tx={tx} />
+                    <span className="muted small rv-cat">{category.name}</span>
+                  ) : (
+                    <span className="rv-cat" />
+                  )}
                 </button>
               </li>
             );
