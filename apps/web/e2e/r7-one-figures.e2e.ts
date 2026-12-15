@@ -1,6 +1,6 @@
 import { demoSnapshot, uncategorizedFlexibleCents } from "@finances/core";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { goTo, openDemo, pick } from "./helpers.ts";
+import { goTo, openDemo, openNetInDemo, pick } from "./helpers.ts";
 
 const DEC = "month:2030-12-01";
 const NOV = "month:2030-11-01";
@@ -64,7 +64,7 @@ test("a category reads the same average, by-today and difference on Plan and Cas
 });
 
 test("net refunds read +, with no hyphen minus, everywhere", async ({ page }) => {
-  await openDemo(page, `/plan?p=${DEC}`);
+  await openNetInDemo(page, `/plan?p=${DEC}`);
   const planShopping = (await planRow(page, "Shopping").locator("td").allInnerTexts()).map((t) =>
     t.trim(),
   );
@@ -120,14 +120,14 @@ test("the Uncategorized row in Breakdown lists its rows", async ({ page }) => {
 });
 
 test("the refund keeps its own date on the calendar", async ({ page }) => {
-  await openDemo(page, `/spending?p=${DEC}`);
+  await openNetInDemo(page, `/spending?p=${DEC}`);
   await expect(page.locator('[data-date="2030-12-01"]')).toContainText("$2,003");
   await expect(page.locator('[data-date="2030-12-07"]')).toContainText("+$898");
 });
 
 test("day totals agree on the calendar, the day list and Transactions", async ({ page }) => {
   const days = { "2030-12-07": "+$898", "2030-12-08": "$211", "2030-12-10": "$39" };
-  await openDemo(page, `/spending?p=${DEC}`);
+  await openNetInDemo(page, `/spending?p=${DEC}`);
   for (const [date, total] of Object.entries(days)) {
     const cell = page.locator(`.cal-day[data-date="${date}"]`);
     await cell.click();
@@ -233,7 +233,7 @@ test("rows add up to the average, by-today and chip headlines on Plan", async ({
 test("a week average is the daily average times its days on Overview and Cash flow", async ({
   page,
 }) => {
-  await openDemo(page, `/plan?p=${DEC}`);
+  await openNetInDemo(page, `/plan?p=${DEC}`);
   const month = await planRowAverages(page);
   await goTo(page, "/spending?p=week:2030-12-02");
   const week = dollars(await endLabel(page, "Avg week"));
@@ -246,7 +246,7 @@ test("a week average is the daily average times its days on Overview and Cash fl
 });
 
 test("projected flexible rows on Cash flow add up to the headline", async ({ page }) => {
-  await openDemo(page, `/spending?p=${DEC}`);
+  await openNetInDemo(page, `/spending?p=${DEC}`);
   const headline = dollars(await endLabel(page, "Projected"));
   await openCashTable(page, DEC);
   await page.getByRole("button", { name: "Projected", exact: true }).click();
@@ -259,7 +259,7 @@ test("projected flexible rows on Cash flow add up to the headline", async ({ pag
 });
 
 test("a net credit reads + on the week chart and Breakdown rows", async ({ page }) => {
-  await openDemo(page, "/spending?p=week:2030-12-02");
+  await openNetInDemo(page, "/spending?p=week:2030-12-02");
   const hero = (await page.locator(".hero-number").innerText()).trim();
   expect(hero).toBe("+$347");
   expect(await endLabel(page, "Spent")).toBe(null);
@@ -421,7 +421,7 @@ test("rows add to the shown total on Plan and Cash flow, to the dollar", async (
 test("an uncategorized charge shows as its own Flexible row and counts in the headline", async ({
   page,
 }) => {
-  await openDemo(page, `/plan?p=${DEC}`);
+  await openNetInDemo(page, `/plan?p=${DEC}`);
   const row = planRow(page, "Uncategorized");
   await expect(row).toHaveCount(1);
   await expect(row.locator("td").nth(1)).toHaveText("$148");

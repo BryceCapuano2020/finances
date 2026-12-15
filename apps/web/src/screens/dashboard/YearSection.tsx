@@ -1,4 +1,4 @@
-import { periodBreakdown, periodOf } from "@finances/core";
+import { monthOf, periodBreakdown, periodOf } from "@finances/core";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StripTip, type TipAnchor } from "../../components/StripTip.tsx";
@@ -19,13 +19,17 @@ const Figure = ({ label, value }: { label: string; value: string }) => (
 );
 
 export const YearSection = () => {
-  const { snapshot: webSnapshot, today } = useData();
+  const { snapshot: webSnapshot, today, historyFrom } = useData();
   const phone = usePhone();
   const [period, setPeriod] = usePeriod();
   const limits = usePeriodLimits();
   const snapshot = coreSnapshot(webSnapshot);
   const year = Number(period.start.slice(0, 4));
-  const data = useMemo(() => yearMonths(snapshot, year, today), [snapshot, year, today]);
+  const selected = period.kind === "month" ? monthOf(period.start) : undefined;
+  const data = useMemo(
+    () => yearMonths(snapshot, year, today, historyFrom, selected),
+    [snapshot, year, today, historyFrom, selected],
+  );
   const span = lastYearSpan(year, today);
   const rows = useMemo(
     () =>
@@ -52,7 +56,7 @@ export const YearSection = () => {
     <section className="year-section" aria-label="Year">
       <h2>{year}</h2>
       <div className="year-figs">
-        <Figure label={`Flexible spent ${year}`} value={formatNet(data.totalCents)} />
+        <Figure label="Flexible spent" value={formatNet(data.totalCents)} />
         <Figure label="Avg month" value={formatNet(data.avgCents)} />
       </div>
       <div className="year-bars" ref={box} onPointerLeave={() => setTip(null)}>

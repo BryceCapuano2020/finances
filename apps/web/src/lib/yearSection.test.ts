@@ -1,16 +1,37 @@
-import { demoSnapshot } from "@finances/core";
+import {
+  comparePeriod,
+  demoSnapshot,
+  flexibleAverage,
+  includedFlexible,
+  periodOf,
+} from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { categoryChanges, lastYearSpan, yearMonths } from "./yearSection.ts";
 
 describe("yearMonths", () => {
-  it("lists twelve months and averages the finished ones", () => {
-    const year = yearMonths(demoSnapshot(), 2030, "2030-12-10");
+  it("lists twelve months and uses the chart's average month", () => {
+    const snapshot = demoSnapshot();
+    const year = yearMonths(snapshot, 2030, "2030-12-10");
     expect(year.months).toHaveLength(12);
     expect(year.months[0]?.month).toBe("2030-01");
-    const finished = year.months.slice(0, 11).filter((m) => m.cents > 0);
-    const sum = finished.reduce((s, m) => s + m.cents, 0);
-    expect(year.avgCents).toBe(Math.round(sum / finished.length));
+    expect(year.avgCents).toBe(flexibleAverage(snapshot, "2030-12", "2030-12-10").monthCents);
     expect(year.totalCents).toBe(year.months.reduce((s, m) => s + m.cents, 0));
+  });
+  it("agrees with the hero chart reference total", () => {
+    const snapshot = demoSnapshot();
+    const cmp = comparePeriod(
+      includedFlexible(snapshot),
+      periodOf("month", "2030-12-01"),
+      "2030-12-10",
+      "usual",
+    );
+    expect(yearMonths(snapshot, 2030, "2030-12-10").avgCents).toBe(cmp.referenceTotalCents);
+  });
+  it("uses the selected month when one is given", () => {
+    const snapshot = demoSnapshot();
+    expect(yearMonths(snapshot, 2030, "2030-12-10", undefined, "2030-09").avgCents).toBe(
+      flexibleAverage(snapshot, "2030-09", "2030-12-10").monthCents,
+    );
   });
   it("counts months that have not started as empty", () => {
     const year = yearMonths(demoSnapshot(), 2030, "2030-03-05");

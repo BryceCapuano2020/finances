@@ -14,6 +14,16 @@ import type { SyncStatus } from "./lib/syncStatus.ts";
 
 export { DEMO_TODAY, demoSnapshot };
 
+export const netInDemoSnapshot = () => {
+  const snapshot = demoSnapshot();
+  return {
+    ...snapshot,
+    transactions: snapshot.transactions.map((t) =>
+      t.id === "t-return" ? { ...t, amountCents: 90_000 } : t,
+    ),
+  };
+};
+
 const accounts = demoAccounts();
 
 const insights: Insight[] = [
@@ -67,18 +77,43 @@ const syncs: SyncStatus = {
 const LATE_ACCOUNT_CENTS = 4_000_000;
 const CONNECTED_DAYS_AGO = 200;
 
-export const demoAccountHistory = (from: IsoDate, to: IsoDate): DatedBalance[] =>
-  accounts
+const seeded = (seed: number) => {
+  let state = seed;
+  return () => {
+    state = (state * 1_664_525 + 1_013_904_223) % 4_294_967_296;
+    return state / 4_294_967_296;
+  };
+};
+
+const stepFor = (type: string, balanceCents: number, i: number, next: () => number): number => {
+  const scale = Math.abs(balanceCents);
+  if (type === "investment") return Math.round(scale * (0.0006 + (next() - 0.45) * 0.01));
+  if (type === "credit")
+    return i % 30 === 0 ? Math.round(scale * 0.8) : -Math.round(scale * next() * 0.03);
+  return i % 14 === 0 ? Math.round(scale * 0.12) : -Math.round(scale * next() * 0.012);
+};
+
+const pathFor = (a: (typeof accounts)[number], days: number, seed: number): number[] => {
+  const next = seeded(seed);
+  const path = [0];
+  for (let i = 1; i < days; i++)
+    path.push((path[i - 1] ?? 0) + stepFor(a.type, a.balanceCents, i, next));
+  const shift = a.balanceCents - (path.at(-1) ?? 0);
+  return path.map((v) => v + shift);
+};
+
+export const demoAccountHistory = (from: IsoDate, to: IsoDate): DatedBalance[] => {
+  const days = daysBetween(from, to);
+  return accounts
     .filter((a) => !a.closedOn)
     .flatMap((a, n) =>
-      Array.from({ length: daysBetween(from, to) }, (_, i) => ({
+      pathFor(a, days, 7_919 * (n + 1)).map((balanceCents, i) => ({
         accountId: a.id,
         date: addDays(from, i),
-        balanceCents: Math.round(
-          a.balanceCents * (0.9 + i / 900 + Math.sin((i + n * 7) / 8) * 0.03),
-        ),
+        balanceCents,
       })),
     );
+};
 
 export const demoNetWorth = (backfill = true): NetWorthPoint[] => {
   const assets = accounts.filter((a) => a.balanceCents > 0).reduce((s, a) => s + a.balanceCents, 0);

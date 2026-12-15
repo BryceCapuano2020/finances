@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { goTo, openDemo } from "./helpers.ts";
+import { goTo, openDemo, openNetInDemo } from "./helpers.ts";
 
 const card = (page: Page) => page.locator(".rv-card").first();
 const title = (page: Page) => card(page).locator("h2");
@@ -223,6 +223,7 @@ for (const [w, h] of [
 test("a long refund title stays on one line at 1440 and wraps at most once at 1024", async ({
   page,
 }) => {
+  await openNetInDemo(page, "/review");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.reload();
   await expect(title(page)).toContainText("Trailhead");

@@ -93,7 +93,7 @@ export const demoTransactions = (): Transaction[] => {
   list.at(-1)!.rawDescription = "VENMO PAYMENT RILEY CHEN";
   list.at(-1)!.reviewed = true;
   last("t-venmo");
-  add("2030-12-07", "card2", "Trailhead Outfitters Return", "shopping", 90_000);
+  add("2030-12-07", "card2", "Trailhead Outfitters Return", "shopping", 9_000);
   last("t-return");
   add("2030-12-02", "card1", "Lantern Cafe", "coffee", -163);
   list.at(-1)!.reviewed = true;

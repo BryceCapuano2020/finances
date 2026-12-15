@@ -49,6 +49,18 @@ for (const width of [1440, 375]) {
       expect(ring.x + ring.width).toBeLessThanOrEqual(bar.x + bar.width + 0.5);
     });
 
+    test("Avg month and the December bar match the hero chart", async ({ page }) => {
+      await openDemo(page, "/spending");
+      const chart = await page.locator(".spend-chart").innerText();
+      const hero = chart.match(/Avg month\s*\n?\s*(\$[\d,]+)/)?.[1];
+      expect(hero).toBeTruthy();
+      const figure = year(page).locator(".hero-fig", { hasText: "Avg month" }).locator(".value");
+      await expect(figure).toHaveText(hero ?? "");
+      await expect(year(page).locator(".hero-fig .label").first()).toHaveText("Flexible spent");
+      const december = await year(page).locator(".year-bar").last().getAttribute("aria-label");
+      expect(december).toMatch(/^Dec 2030 \$[1-9]/);
+    });
+
     test("twelve month bars fit the width and a click opens that month", async ({ page }) => {
       await openDemo(page, "/spending");
       await expect(bars(page)).toHaveCount(12);
