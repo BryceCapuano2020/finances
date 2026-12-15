@@ -101,6 +101,24 @@ describe("PATCH /transactions", () => {
     expect((await store.changes(null, 10)).batches.length).toBeGreaterThan(0);
   });
 
+  it("undoes the returned batch and restores the categories", async () => {
+    const { get, send } = await setup();
+    const before = (await (
+      await get("/transactions?from=2026-01-01&to=2026-03-31")
+    ).json()) as Transaction[];
+    const res = await send("PATCH", "/transactions", {
+      ids: ["t1", "t2"],
+      set: { categoryId: "c2" },
+    });
+    const { changeId } = (await res.json()) as { changeId: string };
+    expect(changeId).toBeTruthy();
+    expect((await send("POST", `/changes/${changeId}/undo`)).status).toBe(200);
+    const after = (await (
+      await get("/transactions?from=2026-01-01&to=2026-03-31")
+    ).json()) as Transaction[];
+    expect(after.map((t) => [t.id, t.categoryId])).toEqual(before.map((t) => [t.id, t.categoryId]));
+  });
+
   it("returns 404 for an unknown id and 400 for a bad body", async () => {
     const { send } = await setup();
     expect(

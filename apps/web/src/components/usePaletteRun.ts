@@ -3,6 +3,7 @@ import { patchJson, postJson } from "../api.ts";
 import { type Data, DataContext } from "../data.tsx";
 import { patchAccount } from "../lib/accountEdits.ts";
 import { saveCategory } from "../lib/edits.ts";
+import type { Transaction } from "../lib/merchant.ts";
 import type { PaletteCommand } from "../lib/paletteCommands.ts";
 import { mergeCategoryInto } from "../screens/categories/merge.ts";
 import { type ToastApi, useToast } from "./Toast.tsx";
@@ -10,27 +11,36 @@ import { type ToastApi, useToast } from "./Toast.tsx";
 const MERGE_DELAY_MS = 5200;
 
 const runner = ({ snapshot, demo, editSnapshot, refresh }: Data, toast: ToastApi) => {
-  const setCategory = (ids: string[], categoryId: string | null) =>
-    editSnapshot(
-      (s) => ({
-        ...s,
-        transactions: s.transactions.map((t) =>
-          ids.includes(t.id) ? { ...t, categoryId, categoryFromUser: true } : t,
-        ),
-      }),
-      () => patchJson("/api/transactions", { ids, set: { categoryId } }),
-    ).catch(() => {});
-
   const recategorize = (c: Extract<PaletteCommand, { type: "recategorize" }>) => {
-    const groups = new Map<string | null, string[]>();
-    for (const t of snapshot.transactions)
-      if (c.ids.includes(t.id))
-        groups.set(t.categoryId, [...(groups.get(t.categoryId) ?? []), t.id]);
-    setCategory(c.ids, c.categoryId);
+    const before = new Map(
+      snapshot.transactions.filter((t) => c.ids.includes(t.id)).map((t) => [t.id, t]),
+    );
+    const apply = (change: (t: Transaction) => Transaction) =>
+      editSnapshot(
+        (s) => ({
+          ...s,
+          transactions: s.transactions.map((t) => (before.has(t.id) ? change(t) : t)),
+        }),
+        () => Promise.resolve(),
+      );
+    let changeId: string | null = null;
+    const sent = demo
+      ? Promise.resolve()
+      : patchJson<{ changeId: string | null }>("/api/transactions", {
+          ids: c.ids,
+          set: { categoryId: c.categoryId },
+        }).then((r) => {
+          changeId = r.changeId;
+        });
+    apply((t) => ({ ...t, categoryId: c.categoryId, categoryFromUser: true }));
+    sent.catch(() => refresh());
     toast.show(`Moved ${c.merchant} to ${c.category}`, {
       label: "Undo",
-      run: () => {
-        for (const [category, ids] of groups) setCategory(ids, category);
+      run: async () => {
+        await sent;
+        if (changeId) await postJson(`/api/changes/${changeId}/undo`).catch(() => {});
+        apply((t) => before.get(t.id) ?? t);
+        if (changeId) await refresh();
       },
     });
   };

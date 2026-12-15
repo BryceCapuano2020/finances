@@ -56,7 +56,7 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
   app.patch("/transactions", async (c) => {
     const body = await c.req.json().catch(() => null);
     const outcome = await store().run(updateTransactions, body);
-    if (outcome.ok) return c.json({ ok: true });
+    if (outcome.ok) return c.json({ changeId: outcome.plan.changeId });
     return outcome.code === "invalid_input" ? bad(outcome.message) : notFound("transaction");
   });
 
