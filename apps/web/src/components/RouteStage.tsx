@@ -115,9 +115,11 @@ export const RouteStage = ({ routeKey, children }: { routeKey: string; children:
   }, []);
 
   useLayoutEffect(() => {
+    const mounting = shown.current === routeKey && !holding.current;
     shown.current = routeKey;
-    if (!holding.current && slot.current) fadeIn(slot.current);
-    else if (waiting.current === 0) release.current();
+    if (holding.current) {
+      if (waiting.current === 0) release.current();
+    } else if (mounting && slot.current) fadeIn(slot.current);
   }, [routeKey]);
 
   useLayoutEffect(() => {
