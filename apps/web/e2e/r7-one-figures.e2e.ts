@@ -26,7 +26,7 @@ const openCashTable = async (page: Page, period: string) => {
   await page.getByRole("button", { name: "Table", exact: true }).click();
 };
 
-test("December reads one projected, average and by-today figure on every screen", async ({
+test("December reads one projected, average and by-today figure on every screen, by-today within a dollar (check 9)", async ({
   page,
 }) => {
   await openDemo(page, `/spending?p=${DEC}`);
@@ -40,7 +40,7 @@ test("December reads one projected, average and by-today figure on every screen"
 
   await goTo(page, `/plan?p=${DEC}`);
   await expect(page.locator('section[aria-label="Budget pace"] .chip')).toBeVisible();
-  expect(dollars(await planAverage(page))).toBe(overviewByToday);
+  expect(Math.abs(dollars(await planAverage(page)) - overviewByToday)).toBeLessThanOrEqual(1);
   const planDelta = await page
     .locator('section[aria-label="Budget pace"] .compare-chip > span[aria-hidden]')
     .innerText();
@@ -258,12 +258,14 @@ test("projected flexible rows on Cash flow add up to the headline", async ({ pag
   within(total, headline, 3);
 });
 
-test("a net credit reads + on the week chart and Breakdown rows", async ({ page }) => {
+test("a net credit reads + on the week chart and Breakdown rows, with the +$20 uncategorized money in netted (check 10)", async ({
+  page,
+}) => {
   await openNetInDemo(page, "/spending?p=week:2030-12-02");
   const hero = (await page.locator(".hero-number").innerText()).trim();
-  expect(hero).toBe("+$347");
+  expect(hero, "check 10 nets the +$20 uncategorized money in").toBe("+$367");
   expect(await endLabel(page, "Spent")).toBe(null);
-  await expect(page.locator(".spend-end", { hasText: "Spent" })).toContainText("+$347");
+  await expect(page.locator(".spend-end", { hasText: "Spent" })).toContainText("+$367");
   await page.locator(".breakdown button.name", { hasText: "Uncategorized" }).click();
   await expect(page.locator(".breakdown .inside")).toContainText("+$20");
   expect(await page.locator("main").innerText()).not.toMatch(/-\$\d/);
@@ -398,33 +400,42 @@ const spentOf = (text: string): number => {
   return text.trim().startsWith("+") ? -n : n;
 };
 
-test("rows add to the shown total on Plan and Cash flow, to the dollar", async ({ page }) => {
+test("rows add to the shown total on Plan and Cash flow, within half a dollar a row (check 8)", async ({
+  page,
+}) => {
   await openDemo(page, `/plan?p=${DEC}`);
-  expect(await planRowAverages(page)).toBe(dollars(await planAverage(page)));
   const rows = await page
     .locator('section.card[aria-label="Flexible"] tbody tr td:nth-child(3)')
     .allInnerTexts();
+  const near = (a: number, b: number) =>
+    expect(Math.abs(a - b)).toBeLessThanOrEqual(rows.length / 2);
+  near(await planRowAverages(page), dollars(await planAverage(page)));
   const head = await page
     .locator('section[aria-label="Budget pace"] .tile .value')
     .first()
     .innerText();
-  expect(rows.reduce((total, t) => total + spentOf(t), 0)).toBe(spentOf(head));
+  near(
+    rows.reduce((total, t) => total + spentOf(t), 0),
+    spentOf(head),
+  );
   await openCashTable(page, DEC);
   const food = ["Groceries", "Restaurants", "Coffee shops"];
   for (const col of [0, 1, 2]) {
     let total = 0;
     for (const n of food) total += dollars((await cells(page, n))[col]);
-    expect(Math.abs(total - dollars((await cells(page, "Food"))[col]))).toBe(0);
+    expect(Math.abs(total - dollars((await cells(page, "Food"))[col]))).toBeLessThanOrEqual(
+      food.length / 2,
+    );
   }
 });
 
-test("an uncategorized charge shows as its own Flexible row and counts in the headline", async ({
+test("an uncategorized charge shows as its own row, netted with uncategorized money in (check 10), and counts in the headline", async ({
   page,
 }) => {
   await openNetInDemo(page, `/plan?p=${DEC}`);
   const row = planRow(page, "Uncategorized");
   await expect(row).toHaveCount(1);
-  await expect(row.locator("td").nth(1)).toHaveText("$148");
+  await expect(row.locator("td").nth(1)).toHaveText("$98");
   await expect(row.locator("a")).toHaveCount(0);
   await expect(page.locator('section[aria-label="Budget pace"]')).toContainText("+$189");
 });

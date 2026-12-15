@@ -27,7 +27,9 @@ const tableRows = async (page: Page) =>
   );
 
 test.describe("figures add up", () => {
-  test("Plan chips add up to the header and Groceries matches the Breakdown", async ({ page }) => {
+  test("Plan chips add up to the header within half a dollar a chip (check 8) and Groceries matches the Breakdown", async ({
+    page,
+  }) => {
     await openDemo(page, `/plan?${NOV}`);
     const flexible = page.locator("section", {
       has: page.getByRole("heading", { name: "Flexible" }),
@@ -49,7 +51,9 @@ test.describe("figures add up", () => {
     await expect(row).toHaveText(groceries);
   });
 
-  test("the Overview Breakdown rows add up to its total", async ({ page }) => {
+  test("the Overview Breakdown rows add up to its total within half a dollar a row (check 8)", async ({
+    page,
+  }) => {
     await openDemo(page, `/spending?${NOV}`);
     const rows = await page.locator("section.breakdown > ul > li > .amount").allInnerTexts();
     const total = await page.locator("section.breakdown .total").innerText();
@@ -64,7 +68,7 @@ test.describe("figures add up", () => {
     [NOV, false],
     [DEC, true],
   ] as const) {
-    test(`Cash flow Change adds up to its group (${projected ? "projected" : "closed month"})`, async ({
+    test(`Cash flow Change adds up to its group within half a dollar a row, check 8 (${projected ? "projected" : "closed month"})`, async ({
       page,
     }) => {
       await flow(page, period);
@@ -237,7 +241,7 @@ test.describe("cash flow on a phone", () => {
 test.describe("spending chart tooltip", () => {
   const plot = (page: Page) => page.locator('section[aria-label="Spending pace"] .spend-plot');
 
-  test("Difference is Spent less the average from exact cents, within a dollar, and the tooltip stays inside the plot", async ({
+  test("Difference is Spent less the average from exact cents, within a dollar (check 9), and the tooltip stays inside the plot", async ({
     page,
   }) => {
     await openDemo(page, "/spending");

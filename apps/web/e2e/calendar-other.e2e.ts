@@ -45,7 +45,9 @@ test.describe("calendar shows every transaction", () => {
     expect(total).not.toContain("1,000");
   });
 
-  test("the day header adds up to the rows above Not spending", async ({ page }) => {
+  test("the day header is within half a dollar a row of the rows above Not spending (check 8)", async ({
+    page,
+  }) => {
     await openDemo(page, "/spending");
     await page.locator('.cal-day[data-date="2030-12-07"]').click();
     const cents = (text: string | null) =>

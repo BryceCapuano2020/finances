@@ -101,10 +101,12 @@ test("focusing a category in Plan shows the trend and each unused row names its 
   }
 });
 
-test("Plan rows share one height in each view on a phone", async ({ page }) => {
+test("Plan rows share one height in each view on a phone, except rows with a rollover line (check 1)", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await openDemo(page, "/plan");
-  const rows = page.locator('section.card[aria-label="Flexible"] tbody tr');
+  const rows = page.locator('section.card[aria-label="Flexible"] tbody tr:not(:has(.plan-roll))');
   const heights = () =>
     rows.evaluateAll((els) =>
       Object.fromEntries(

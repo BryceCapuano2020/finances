@@ -133,16 +133,21 @@ test("switches are centered on their row", async ({ page }) => {
   }
 });
 
-test("a closed month is read only and its figures agree", async ({ page }) => {
+test("a closed month is read only and its rows agree with the tile within half a dollar a row (check 8)", async ({
+  page,
+}) => {
   await openDemo(page, NOV);
   await view(page, "Against plan");
   await expect(page.getByRole("button", { name: /plan for/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Suggest a budget" })).toHaveCount(0);
   await expect(tile(page, "Planned")).toHaveCount(1);
   await view(page, "Against avg month");
-  expect((await flexibleRowSums(page)).spent).toBe(
-    flexibleCents(await tileValue(page, "Flexible")),
-  );
+  const rows = await page.locator('section.card[aria-label="Flexible"] tbody tr').count();
+  expect(
+    Math.abs(
+      (await flexibleRowSums(page)).spent - flexibleCents(await tileValue(page, "Flexible")),
+    ),
+  ).toBeLessThanOrEqual(rows * 50);
 });
 
 test("a month with no average or no days yet shows no comparison chip", async ({ page }) => {
