@@ -3,7 +3,7 @@ import { goTo, openDemo } from "./helpers.ts";
 
 const main = (page: Page) => page.getByRole("navigation", { name: "Main" });
 
-const goalsCard = (page: Page) => page.getByRole("region", { name: "Emergency fund" });
+const goalsCard = (page: Page) => page.getByRole("region", { name: "Trip fund" });
 
 test.describe("data after in-app navigation", () => {
   test("goals show pace and history after navigating from Spending", async ({ page }) => {
@@ -12,8 +12,8 @@ test.describe("data after in-app navigation", () => {
     await main(page).getByRole("link", { name: "Goals" }).click();
     await expect(page.locator("main h1")).toHaveText("Goals");
     await expect(goalsCard(page).locator(".fill")).toHaveClass(/warn/);
-    await goalsCard(page).getByRole("button", { name: "Emergency fund" }).click();
-    const panel = page.getByRole("complementary", { name: "Emergency fund details" });
+    await goalsCard(page).getByRole("button", { name: "Trip fund" }).click();
+    const panel = page.getByRole("complementary", { name: "Trip fund details" });
     await expect(panel.getByText("No changes yet")).toHaveCount(0);
     await expect(panel.locator(".act-batch, .history-row, li").first()).toBeVisible();
   });

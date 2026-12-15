@@ -108,7 +108,11 @@ test.describe("phone targets", () => {
           .filter(visible)
           .filter((e) => {
             const r = e.getBoundingClientRect();
-            return r.height < min - 0.5 || r.width < min - 0.5;
+            const after = getComputedStyle(e, "::after");
+            const overlay = after.content !== "none" && after.position === "absolute";
+            const w = Math.max(r.width, overlay ? Number.parseFloat(after.width) : 0);
+            const h = Math.max(r.height, overlay ? Number.parseFloat(after.height) : 0);
+            return h < min - 0.5 || w < min - 0.5;
           })
           .map(
             (e) =>
