@@ -17,7 +17,7 @@ const MEAL = /\b(dinner|lunch|brunch|breakfast|drinks|pizza|food|coffee)\b/i;
 const FOOD_CATEGORY = /restaurant|dining|food|coffee/i;
 const APP_WORDS = new Set(["venmo", "zelle", "payment", "from", "cash", "app", "transfer"]);
 
-const personFor = (tx: Transaction, institution: string): string | null => {
+export const personFor = (tx: Transaction, institution: string): string | null => {
   if (PERSON_APP.test(institution) || PERSON_APP.test(tx.rawDescription)) {
     const row = venmoRow(tx, /venmo/i.test(institution) ? institution : "");
     if (row) return row.person;

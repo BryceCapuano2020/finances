@@ -105,3 +105,16 @@ describe("reviewQueue paybacks", () => {
     expect(item?.kind).toBe("review");
   });
 });
+
+describe("reviewQueue grouping", () => {
+  it("puts payments from one person together and tags them", () => {
+    const s = snap([
+      credit({ id: "a", date: "2026-12-12", amountCents: 1111 }),
+      tx({ id: "mid", date: "2026-12-11", amountCents: -777, categoryId: "food", reviewed: false }),
+      credit({ id: "b", date: "2026-12-10", amountCents: 2222 }),
+    ]);
+    const queue = reviewQueue(s);
+    expect(queue.map((i) => i.transaction.id)).toEqual(["a", "b", "mid"]);
+    expect(queue.map((i) => i.group)).toEqual(["dana brooks", "dana brooks", undefined]);
+  });
+});
