@@ -25,6 +25,7 @@ import {
   type UndoResult,
 } from "../lib/activity.ts";
 import type { SyncRunView } from "../lib/syncRuns.ts";
+import { inBackground } from "../telemetry/index.ts";
 
 interface Page {
   batches: ChangeBatch[];
@@ -97,7 +98,9 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
       ? object
         ? demoObjectPage(object)
         : demoPage(connection)
-      : fetchPage(null, connection, object)
+      : object
+        ? inBackground(() => fetchPage(null, connection, object))
+        : fetchPage(null, connection, object)
     ).then(
       (page) => {
         setBatches(page.batches ?? []);

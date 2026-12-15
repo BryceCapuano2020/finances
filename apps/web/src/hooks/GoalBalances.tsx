@@ -5,12 +5,17 @@ const YEAR_DAYS = 365;
 
 const BalancesContext = createContext<AccountHistory | null>(null);
 
-const Provider = ({ children }: { children: ReactNode }) => (
-  <BalancesContext value={useAccountHistory(YEAR_DAYS)}>{children}</BalancesContext>
+interface Props {
+  children: ReactNode;
+  background?: boolean | undefined;
+}
+
+const Provider = ({ children, background }: Props) => (
+  <BalancesContext value={useAccountHistory(YEAR_DAYS, background)}>{children}</BalancesContext>
 );
 
-export const GoalBalances = ({ children }: { children: ReactNode }) =>
-  useContext(BalancesContext) ? children : <Provider>{children}</Provider>;
+export const GoalBalances = ({ children, background }: Props) =>
+  useContext(BalancesContext) ? children : <Provider background={background}>{children}</Provider>;
 
 export const useGoalBalances = (): AccountHistory => {
   const balances = useContext(BalancesContext);
