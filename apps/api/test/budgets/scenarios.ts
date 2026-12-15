@@ -72,8 +72,6 @@ const WRITE_SCENARIOS: Scenario[] = [
   },
 ];
 
-const READ_AFTER_WRITE_SCENARIOS: Scenario[] = [
-  get("/api/changes", "/api/changes?limit=50"),
-];
+const READ_AFTER_WRITE_SCENARIOS: Scenario[] = [get("/api/changes", "/api/changes?limit=50")];
 
 export const ALL_SCENARIOS = [...READ_SCENARIOS, ...WRITE_SCENARIOS, ...READ_AFTER_WRITE_SCENARIOS];
