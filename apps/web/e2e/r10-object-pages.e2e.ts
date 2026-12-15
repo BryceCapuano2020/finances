@@ -162,7 +162,7 @@ test("a goal without a target month shows no pace chip, no shading and a gold ba
   await expect(panel.locator(".obj-axis span").first()).toHaveText("Jan 2030");
   await expect(panel.locator(".obj-history li")).toHaveCount(3);
   await panel.getByRole("button", { name: "Show all" }).click();
-  await expect(panel.locator(".obj-history li")).toHaveCount(12);
+  await expect(panel.locator(".obj-history li")).toHaveCount(13);
   await page.keyboard.press("Escape");
   await expect(
     page.locator(".goal-card", { hasText: "Emergency fund" }).locator(".fill"),

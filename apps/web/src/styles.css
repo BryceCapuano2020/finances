@@ -4073,10 +4073,6 @@ tr:focus-within .account-actions .btn.icon-only,
 .tx-link.pending > :not(.sr) {
   opacity: 0.55;
 }
-.plan-type {
-  display: inline-flex;
-  color: var(--text-3);
-}
 .plan-unused .plan-unused-toggle:not(#hit) {
   background: none;
 }

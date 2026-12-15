@@ -55,11 +55,11 @@ const sessionBatch = (id: string, at: string, tool: string, rows: ChangeRow[]): 
   rows,
 });
 
-const tripFund = {
-  id: "g2",
-  name: "Trip fund",
-  target_cents: 240_000,
-  current_cents: 90_000,
+const newLaptop = {
+  id: "g4",
+  name: "New laptop",
+  target_cents: 300_000,
+  current_cents: 0,
 };
 
 const runBatch = (
@@ -125,11 +125,11 @@ export const demoChanges = (): ChangeBatch[] => [
     rows: [
       {
         entity: "goal",
-        entityId: "g2",
+        entityId: "g4",
         field: WHOLE_RECORD,
         before: null,
-        after: tripFund,
-        label: "Trip fund",
+        after: newLaptop,
+        label: "New laptop",
       },
     ],
   },
@@ -141,11 +141,11 @@ export const demoChanges = (): ChangeBatch[] => [
     rows: [
       {
         entity: "goal",
-        entityId: "g2",
+        entityId: "g4",
         field: WHOLE_RECORD,
-        before: tripFund,
+        before: newLaptop,
         after: null,
-        label: "Trip fund",
+        label: "New laptop",
       },
     ],
   },
@@ -212,6 +212,22 @@ const AHEAD = [
   1_640_000, 1_800_000, 1_950_000,
 ];
 
+const goalCreated = (id: string, name: string, at: string, targetCents: number): ChangeBatch => ({
+  id: `created-${id}`,
+  at,
+  actor: { kind: "user" },
+  rows: [
+    {
+      entity: "goal",
+      entityId: id,
+      field: WHOLE_RECORD,
+      before: null,
+      after: { id, name, target_cents: targetCents },
+      label: name,
+    },
+  ],
+});
+
 const TRIP_MONTHS = MONTHS.slice(5, 11);
 
 const TRIP_BEHIND = [15_000, 30_000, 45_000, 60_000, 75_000, 85_000];
@@ -225,6 +241,10 @@ export const demoObjectChanges = (): ChangeBatch[] => [
   ...savedHistory("g1", "Emergency fund", MONTHS, BEHIND),
   ...savedHistory("g2", "Trip fund", TRIP_MONTHS, TRIP_BEHIND),
   ...savedHistory("g3", "Down payment", MONTHS, AHEAD),
+  goalCreated("g1", "Emergency fund", "2030-01-02T09:00:00Z", 2_400_000),
+  goalCreated("g2", "Trip fund", "2030-06-02T09:00:00Z", 400_000),
+  goalCreated("g3", "Down payment", "2030-01-03T09:00:00Z", 6_000_000),
+  goalCreated("g4", "New laptop", "2030-12-01T09:00:00Z", 300_000),
   {
     id: "market1",
     at: "2030-12-09T18:20:00Z",
