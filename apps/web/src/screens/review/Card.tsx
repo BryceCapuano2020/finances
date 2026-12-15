@@ -86,11 +86,18 @@ const ACTIONS: {
   key: string;
   label: string;
   type: Command["type"];
+  action: string;
   only?: ReviewItem["kind"][];
 }[] = [
-  { key: "E", label: "Confirm", type: "confirm" },
-  { key: "R", label: "Rule", type: "rule", only: ["review", "payback"] },
-  { key: "X", label: "Exclude", type: "exclude" },
+  { key: "E", label: "Confirm", type: "confirm", action: "review.confirm" },
+  {
+    key: "R",
+    label: "Rule",
+    type: "rule",
+    action: "review.create-rule",
+    only: ["review", "payback"],
+  },
+  { key: "X", label: "Exclude", type: "exclude", action: "review.exclude" },
 ];
 
 interface Hint {
@@ -195,6 +202,7 @@ export const Card = ({
                   <button
                     type="button"
                     className="rv-action"
+                    data-action={a.action}
                     onClick={() => onCommand({ type: a.type } as Command)}
                     {...props}
                   >
@@ -216,6 +224,7 @@ export const Card = ({
                   type="button"
                   className={c.id === tx.categoryId ? "rv-pick on" : "rv-pick"}
                   aria-pressed={c.id === tx.categoryId}
+                  data-action="review.pick-category"
                   onClick={() => onCommand({ type: "pick", index: i })}
                   {...props}
                 >

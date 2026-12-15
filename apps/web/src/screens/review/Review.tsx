@@ -117,6 +117,7 @@ export const Review = () => {
             className="rv-action"
             disabled={r.cursor === null || r.cursor === 0}
             aria-label="Previous"
+            data-action="review.previous"
             onClick={() => r.dispatch({ type: "prev" })}
           >
             <Key>←</Key>
@@ -129,6 +130,7 @@ export const Review = () => {
             className="rv-action"
             disabled={r.cursor === null || r.cursor === total - 1}
             aria-label="Next"
+            data-action="review.next"
             onClick={() => r.dispatch({ type: "next" })}
           >
             <Key>→</Key>
@@ -156,6 +158,7 @@ export const Review = () => {
             className="rv-action rv-undo"
             disabled={r.depth === 0}
             aria-label="Undo"
+            data-action="review.undo"
             onClick={() => r.dispatch({ type: "undo" })}
           >
             <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />
