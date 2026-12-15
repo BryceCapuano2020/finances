@@ -717,3 +717,46 @@ describe("upcomingBillCents", () => {
     );
   });
 });
+
+describe("a bill paid on its due date", () => {
+  const due = stream({
+    id: "s-net",
+    merchant: "Fastnet Broadband",
+    cadence: "monthly",
+    amountCents: -6000,
+    categoryId: "rent",
+    lastDate: "2026-11-03",
+    nextDate: "2026-12-03",
+  });
+  const charge = (date: string, cents: number, merchant: string, categoryId = "rent") =>
+    tx({ id: `${date}-${cents}`, date, amountCents: -cents, merchant, categoryId });
+  const owed = (...transactions: ReturnType<typeof tx>[]) =>
+    billsLeftCents(ledger({ transactions, recurring: [due] }), "2026-12", "2026-12-15");
+
+  it.each([
+    ["the stream's merchant", charge("2026-12-03", 6000, "Fastnet Broadband"), 0],
+    ["a bank merchant name", charge("2026-12-03", 6000, "FASTNET BB 800-555"), 0],
+    ["a price change", charge("2026-12-03", 7500, "FASTNET BB 800-555"), 0],
+    ["another bill in the category", charge("2026-12-01", 150000, "Landlord"), 6000],
+    ["a small fee", charge("2026-12-03", 900, "FASTNET BB"), 6000],
+    ["another category", charge("2026-12-03", 6000, "FASTNET BB", "dining"), 6000],
+  ])("with %s", (_, payment, left) => {
+    expect(owed(payment)).toBe(left);
+  });
+
+  it("counts a payment in the days before a due date early in the month", () => {
+    const first = { ...due, lastDate: "2026-11-01", nextDate: "2026-12-01" };
+    const snapshot = ledger({
+      transactions: [charge("2026-11-29", 6000, "FASTNET BB")],
+      recurring: [first],
+    });
+    expect(billsLeftCents(snapshot, "2026-12", "2026-12-15")).toBe(0);
+  });
+
+  it("counts an inferred bill paid a few days before a due date on the 1st", () => {
+    const history = ["2026-08-01", "2026-09-01", "2026-10-01", "2026-11-01", "2026-11-29"].map(
+      (date) => charge(date, 6000, "Fastnet"),
+    );
+    expect(billsLeftCents(ledger({ transactions: history }), "2026-12", "2026-12-15")).toBe(0);
+  });
+});
