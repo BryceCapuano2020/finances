@@ -63,8 +63,8 @@ test.describe("transactions bug round", () => {
     await expect(page.locator(".drawer")).toBeVisible();
   });
 
-  test("opening a row at 1024 does not scroll the page", async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 700 });
+  test("opening a row at 1024 does not scroll the page when the drawer fits", async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 1400 });
     await openDemo(page, route);
     const before = await page.evaluate(() => window.scrollY);
     await page

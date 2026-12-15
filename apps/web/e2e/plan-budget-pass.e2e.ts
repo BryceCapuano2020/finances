@@ -69,7 +69,7 @@ test("the unused row reveals categories with no plan and $0 spent", async ({ pag
   await expect(pets).toHaveCount(0);
   await page.getByRole("button", { name: /\d+ unused/ }).click();
   await expect(pets).toHaveCount(1);
-  await expect(pets.getByRole("img", { name: "Flexible" })).toHaveCount(1);
+  await expect(pets.locator("th .sr")).toHaveText(", flexible");
   await page.getByRole("button", { name: "Against plan", exact: true }).click();
   await expect(pets.locator("td").nth(1)).toHaveText("$0");
   await expect(pets.locator("td").nth(2)).toContainText("Set");

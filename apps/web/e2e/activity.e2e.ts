@@ -96,7 +96,7 @@ test.describe("activity", () => {
     await openDemo(page, "/settings/activity");
     const goal = page.locator(".act-batch.undone");
     await expect(goal).toHaveCount(1);
-    await expect(goal).toContainText("Goal Trip fund");
+    await expect(goal).toContainText("Goal New laptop");
     await expect(goal).toContainText("Undone 4:13 PM");
   });
 

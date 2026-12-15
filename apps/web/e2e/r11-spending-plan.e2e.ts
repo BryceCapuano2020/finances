@@ -81,7 +81,7 @@ test("hovering a category in the Spending breakdown shows a 12 month trend", asy
   await expect(tip).toHaveCount(0);
 });
 
-test("focusing a category in Plan shows the trend and each unused row carries a type icon", async ({
+test("focusing a category in Plan shows the trend and each unused row names its type for screen readers", async ({
   page,
 }) => {
   await openDemo(page, "/plan");
@@ -91,7 +91,10 @@ test("focusing a category in Plan shows the trend and each unused row carries a 
   const rows = page.locator('section.card[aria-label="Unused"] tbody tr');
   const n = await rows.count();
   expect(n).toBeGreaterThan(0);
-  for (let i = 0; i < n; i++) await expect(rows.nth(i).locator(".plan-type")).toHaveCount(1);
+  for (let i = 0; i < n; i++) {
+    await expect(rows.nth(i).locator("svg.lucide-activity, svg.lucide-lock")).toHaveCount(0);
+    await expect(rows.nth(i).locator("th .sr")).toHaveText(/^, (fixed|flexible|non-monthly)$/);
+  }
 });
 
 test("Plan rows keep their height when the view changes on a phone", async ({ page }) => {

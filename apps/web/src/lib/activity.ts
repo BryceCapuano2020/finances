@@ -134,7 +134,9 @@ export const dayLabel = shortDate;
 
 export const batchSummary = (batch: ChangeBatch, nameOf: NameOf): ChangeSummary => {
   const summary = changeSummary(batch, nameOf, moneyOptions());
-  return batch.undoes ? { ...summary, what: `Undo ${summary.what}` } : summary;
+  if (!batch.undoes) return summary;
+  if (summary.to === "Created") return { ...summary, to: "Restored" };
+  return { ...summary, what: `Undo ${summary.what}` };
 };
 
 const rowDate = (date: string | undefined): string => {

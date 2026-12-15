@@ -68,6 +68,16 @@ describe("activity", () => {
     expect(made.rows[0]).toMatchObject({ before: "restaurants", after: "groceries" });
   });
 
+  it("words the undo of a deletion as a restore", () => {
+    const restore = demoChanges().find((b) => b.id === "c5");
+    if (!restore) throw new Error("missing batch");
+    expect(batchSummary(restore, nameOf)).toEqual({
+      what: "Goal New laptop",
+      from: null,
+      to: "Restored",
+    });
+  });
+
   it("marks only the undone batch", () => {
     const marked: ChangeBatch[] = markUndone(demoChanges(), "c1", "u1");
     expect(marked.filter((b) => b.undoneBy === "u1").map((b) => b.id)).toEqual(["c1"]);

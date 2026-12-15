@@ -21,8 +21,12 @@ import {
 import { PlanCell } from "./PlanCell.tsx";
 import { PlanTable } from "./PlanTable.tsx";
 import { Switch } from "./Switch.tsx";
-import { VariabilityIcon } from "./VariabilityIcon.tsx";
 
+const TYPE_LABEL: Record<Variability, string> = {
+  fixed: "fixed",
+  flexible: "flexible",
+  non_monthly: "non-monthly",
+};
 const heading = (
   view: PlanComparison,
   rows: PlanRow[],
@@ -164,7 +168,9 @@ export const PlanGroup = ({
                     </a>
                   </CategoryTrend>
                 )}
-                {typeOf?.(r.id) ? <VariabilityIcon type={typeOf(r.id) as Variability} /> : null}
+                {typeOf?.(r.id) ? (
+                  <span className="sr">, {TYPE_LABEL[typeOf(r.id) as Variability]}</span>
+                ) : null}
               </th>
               <td className={avg || planned ? "" : "plan-ghost"}>
                 <ProgressBar

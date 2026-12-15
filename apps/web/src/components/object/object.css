@@ -525,8 +525,10 @@ a.obj-actor:hover {
     background: rgba(29, 27, 24, 0.08);
   }
 }
-.goal-done {
+.goal-done,
+.goal-on-time {
   display: inline-flex;
+  vertical-align: middle;
   color: var(--pos);
 }
 .obj-rule-link {

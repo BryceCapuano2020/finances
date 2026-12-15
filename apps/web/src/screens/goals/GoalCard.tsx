@@ -24,6 +24,8 @@ export const GoalCard = ({
   const status = pace.status;
   const projectedMonth = pace.projectedMonth ?? p.projectedMonth;
   const late = pace.projectedMonth ? pace.late : p.late;
+  const onTarget =
+    !p.done && !late && projectedMonth !== undefined && projectedMonth === goal.targetMonth;
   return (
     <section className="card pad goal-card" aria-label={goal.name} ref={ref}>
       <h2>
@@ -51,11 +53,19 @@ export const GoalCard = ({
       </div>
       {goal.targetMonth ? (
         <div className="row-between small">
-          <span className="muted">Target date</span>
-          <span className="num">{monthLabel(goal.targetMonth)}</span>
+          <span className="muted">Target month</span>
+          <span className="num">
+            {onTarget ? (
+              <span className="goal-on-time">
+                <Check size={14} strokeWidth={2} aria-hidden="true" />
+                <span className="sr">On track</span>
+              </span>
+            ) : null}{" "}
+            {monthLabel(goal.targetMonth)}
+          </span>
         </div>
       ) : null}
-      {!p.done && projectedMonth ? (
+      {!p.done && projectedMonth && !onTarget ? (
         <div className="row-between small">
           <span className="muted">Projected</span>
           <span className="num">
