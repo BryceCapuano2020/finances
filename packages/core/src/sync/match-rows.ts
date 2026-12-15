@@ -16,12 +16,15 @@ const text = (r: MatchableRow) => `${r.merchant} ${r.raw_description}`;
 
 const isSure = (c: Candidate) => c.gap === 0 && looselySame(text(c.plaid), text(c.monarch));
 
+const isTwin = (c: Candidate) => c.gap === 0 && c.days === 0;
+
 const isLikely = (c: Candidate) => {
   const [a, b] = [c.plaid.amount_cents, c.monarch.amount_cents];
   return (
-    Math.sign(a) === Math.sign(b) &&
-    c.gap <= NEAR * Math.max(Math.abs(a), Math.abs(b)) &&
-    sharedWords(words(c.plaid.merchant), words(c.monarch.merchant)) > 0
+    isTwin(c) ||
+    (Math.sign(a) === Math.sign(b) &&
+      c.gap <= NEAR * Math.max(Math.abs(a), Math.abs(b)) &&
+      sharedWords(words(c.plaid.merchant), words(c.monarch.merchant)) > 0)
   );
 };
 

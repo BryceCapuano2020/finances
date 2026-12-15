@@ -56,6 +56,31 @@ describe("matchRows", () => {
     expect(result.sure).toEqual([]);
   });
 
+  it("offers a same-day exact amount as likely when the names differ", () => {
+    const result = matchRows(
+      [
+        row("p1", "2030-03-02", 7_410, "Warehouse Club"),
+        row("p2", "2030-03-02", 7_410, "Warehouse Club"),
+      ],
+      [
+        row("m1", "2030-03-02", 7_410, "Sample Friend"),
+        row("m2", "2030-03-02", 7_410, "Other Friend"),
+      ],
+    );
+    expect(result.sure).toEqual([]);
+    expect(result.likely).toHaveLength(2);
+    expect(result.unmatched_plaid).toEqual([]);
+    expect(result.unmatched_monarch).toEqual([]);
+  });
+
+  it("does not pair different names a day apart", () => {
+    const result = matchRows(
+      [row("p1", "2030-03-03", 7_410, "Warehouse Club")],
+      [row("m1", "2030-03-02", 7_410, "Sample Friend")],
+    );
+    expect(result.likely).toEqual([]);
+  });
+
   it("flags a pending tip as likely", () => {
     const pending = { ...row("m1", "2030-03-02", -2_000, "Cafe Verde"), pending: true };
     const result = matchRows([row("p1", "2030-03-03", -2_400, "Cafe Verde")], [pending]);
