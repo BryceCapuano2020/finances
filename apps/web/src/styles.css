@@ -1146,6 +1146,25 @@ button.chip[aria-pressed="true"] {
   color: var(--caution);
   white-space: nowrap;
 }
+.rule-flag {
+  display: inline-flex;
+  margin-right: var(--s2);
+  color: var(--caution);
+  vertical-align: middle;
+}
+.panel-rule {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  color: inherit;
+  text-decoration: none;
+}
+.panel-rule-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--accent-text);
+}
 .rules-unused {
   margin-top: var(--s5);
 }
