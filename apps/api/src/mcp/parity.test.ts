@@ -11,7 +11,7 @@ const CONSENT = { exempt: "Connection and consent management is a security bound
 const OPERATOR = { exempt: "Operator data, never served to agents" };
 const WEBHOOK = { exempt: "Plaid calls this, not a user action" };
 
-const PENDING_TOOLS = ["mark_repaired", "resume_connection", "sync_now", "undo_sync_run"];
+const PENDING_TOOLS: string[] = [];
 
 const WRITE_ROUTES: Record<string, Coverage> = {
   "PUT /api/budget/:month/:categoryId": { tool: "set_plan" },
@@ -51,6 +51,7 @@ const WRITE_ROUTES: Record<string, Coverage> = {
   "POST /api/insights/:key/dismiss": { tool: "decide" },
   "POST /api/changes/:id/undo": { tool: "undo_change" },
   "POST /api/changes/sessions/:id/undo": { tool: "undo_change" },
+  "POST /api/plaid/sync": { tool: "sync_now" },
   "POST /api/plaid/runs/:id/undo": { tool: "undo_sync_run" },
   "POST /api/plaid/items/:id/resume": { tool: "resume_connection" },
   "POST /api/plaid/items/:id/repaired": { tool: "mark_repaired" },

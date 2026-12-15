@@ -8,11 +8,12 @@ import type { Env } from "./env.ts";
 import { authorizeRoutes } from "./mcp/authorize.ts";
 import { withMcp } from "./mcp/provider.ts";
 import { pruneMcp } from "./mcp/prune.ts";
+import { TOOLS } from "./mcp/registry.ts";
 import { connectionRoutes } from "./routes/connections.ts";
 import { ledgerRoutes } from "./routes/ledger.ts";
 import { metricsRoutes } from "./routes/metrics.ts";
 import { monarchAuthRoutes, monarchSource } from "./sources/monarch/index.ts";
-import { plaidRoutes, plaidSource, plaidWebhook } from "./sources/plaid/index.ts";
+import { plaidRoutes, plaidService, plaidSource, plaidWebhook } from "./sources/plaid/index.ts";
 import { syncPrices } from "./sources/tiingo/index.ts";
 import { runSync } from "./sync.ts";
 import { bindTelemetry } from "./telemetry/context.ts";
@@ -86,7 +87,11 @@ export const runScheduled = async (env: Env, jobs?: Record<string, () => Promise
 };
 
 export default {
-  fetch: withMcp(async (request, env, ctx) => buildApp(env).fetch(request, env, ctx)),
+  fetch: withMcp(
+    async (request, env, ctx) => buildApp(env).fetch(request, env, ctx),
+    TOOLS,
+    (env, ledger, waitUntil) => plaidService(env, {}, ledger, waitUntil),
+  ),
   scheduled: async (_event, env, ctx) => {
     ctx.waitUntil(runScheduled(env));
   },

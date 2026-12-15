@@ -10,6 +10,7 @@ import {
 } from "../../../test/plaid/fake.ts";
 import { captureEvents } from "../../../test/telemetry.ts";
 import type { Env } from "../../env.ts";
+import { tryLock } from "./locks.ts";
 import { plaidRoutes } from "./routes.ts";
 
 const setup = (overrides = {}) => {
@@ -326,4 +327,16 @@ it("logs the exchange with an opaque item ref", async () => {
       itemRef: opaqueRef("item-1"),
     },
   ]);
+});
+
+it("syncs now through POST /sync and joins a running sync", async () => {
+  const { db, routes, env } = setup();
+  await linked(routes, env);
+  const res = await routes.request("/sync", post("/sync", { itemId: "item-1" }).init, env);
+  expect(await res.json()).toMatchObject({ status: "done", ok: true });
+  await tryLock(db, new Date("2030-11-10T12:00:00Z"));
+  const joined = await routes.request("/sync", { method: "POST" }, env);
+  expect(await joined.json()).toEqual({ status: "running" });
+  const unknown = post("/sync", { itemId: "nope" });
+  expect((await routes.request(unknown.path, unknown.init, env)).status).toBe(404);
 });

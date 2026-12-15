@@ -20,6 +20,8 @@ import { syncRuns } from "./runs.ts";
 import { syncItemTransactions } from "./sync-item.ts";
 import { committed, SYNC_ACTOR, syncLedger, toBankAccounts } from "./writes.ts";
 
+type PlainResult = Awaited<ReturnType<Source["sync"]>>;
+
 const STALE_HOURS = 12;
 
 interface Counts {
@@ -237,9 +239,21 @@ export const plaidSource = (
   },
 });
 
-export const runPlaidSync = (env: Env, deps: PlaidDeps = {}) =>
-  runSync(
+export const runPlaidSync = async (env: Env, deps: PlaidDeps = {}): Promise<PlainResult | null> => {
+  const source = plaidSource(env, deps, { stale: false });
+  let result: PlainResult | null = null;
+  await runSync(
     ledgerFor(deps, env.DB),
-    [plaidSource(env, deps, { stale: false })],
+    [
+      {
+        ...source,
+        sync: async (writer, since) => {
+          result = await source.sync(writer, since);
+          return result;
+        },
+      },
+    ],
     todayIso((deps.now ?? (() => new Date()))(), env.APP_TIME_ZONE),
   );
+  return result;
+};

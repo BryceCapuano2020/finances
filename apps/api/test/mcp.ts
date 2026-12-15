@@ -1,5 +1,5 @@
 import { toolContext } from "../src/mcp/context.ts";
-import type { ConnectionInfo, Scope } from "../src/mcp/contract.ts";
+import type { AgentLedger, ConnectionInfo, PlaidPort, Scope } from "../src/mcp/contract.ts";
 import { testD1 } from "./d1.ts";
 
 const testConnection = (over: Partial<ConnectionInfo> = {}): ConnectionInfo => ({
@@ -18,6 +18,7 @@ interface TestContextOptions {
   db?: D1Database;
   now?: Date;
   sessionId?: string;
+  plaid?: (ledger: AgentLedger) => PlaidPort;
 }
 
 export const testContext = (options: TestContextOptions = {}) => {
@@ -29,6 +30,12 @@ export const testContext = (options: TestContextOptions = {}) => {
   const now = options.now ?? new Date("2026-03-15T12:00:00Z");
   const sessionId = options.sessionId ?? "session-1";
   const context = (summary: string) =>
-    toolContext({ db, connection, call: { tool: "test_tool", summary, sessionId }, now });
+    toolContext({
+      db,
+      connection,
+      call: { tool: "test_tool", summary, sessionId },
+      now,
+      plaid: options.plaid,
+    });
   return { db, ctx: context("Test call"), context };
 };

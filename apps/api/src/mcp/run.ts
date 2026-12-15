@@ -1,5 +1,6 @@
 import { validateArgs } from "@finances/core";
 import {
+  type Applied,
   fail,
   isWrite,
   type Outcome,
@@ -36,16 +37,20 @@ const resultOf = (
   changeId: string | null,
   dryRun: boolean,
   dailyRowsLeft: number,
-): WriteResult => ({
-  change_id: changeId,
-  dry_run: dryRun,
-  rows_changed: plan.rows,
-  rows: shownRows(plan.preview).slice(0, SHOWN_ROWS),
-  more_rows: Math.max(0, shownRows(plan.preview).length - SHOWN_ROWS),
-  ...(plan.report ? { report: plan.report } : {}),
-  summary: plan.summary,
-  daily_rows_left: dailyRowsLeft,
-});
+  applied: Applied = { changeId },
+): WriteResult => {
+  const shown = shownRows(applied.preview ?? plan.preview);
+  return {
+    change_id: changeId,
+    dry_run: dryRun,
+    rows_changed: plan.rows,
+    rows: shown.slice(0, SHOWN_ROWS),
+    more_rows: Math.max(0, shown.length - SHOWN_ROWS),
+    ...(plan.report ? { report: plan.report } : {}),
+    summary: applied.summary ?? plan.summary,
+    daily_rows_left: dailyRowsLeft,
+  };
+};
 
 const checkHandle = async (
   limits: LimitStore,
@@ -126,7 +131,13 @@ const runWrite = async (
   const applied = await tool.apply(plan.ops, context(plan.summary));
   if (!applied.ok) return applied;
   if (counted) await limits.addRows(plan.rows);
-  const result = resultOf(plan, applied.value.changeId, false, counted ? left - plan.rows : left);
+  const result = resultOf(
+    plan,
+    applied.value.changeId,
+    false,
+    counted ? left - plan.rows : left,
+    applied.value,
+  );
   if (key) await limits.remember(key, hash, result);
   return ok(result);
 };

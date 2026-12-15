@@ -4,7 +4,13 @@ import type { Env } from "../env.ts";
 import { emitFor } from "../telemetry/context.ts";
 import { liveConnection } from "./auth/grants.ts";
 import { toolContext } from "./context.ts";
-import { type ConnectionInfo, isWrite, type ToolDef } from "./contract.ts";
+import {
+  type AgentLedger,
+  type ConnectionInfo,
+  isWrite,
+  type PlaidPort,
+  type ToolDef,
+} from "./contract.ts";
 import { limitStore } from "./limits.ts";
 import { READ, WRITE } from "./scopes.ts";
 import { mcpServer } from "./server.ts";
@@ -36,7 +42,13 @@ const invalidToken = (env: Env) =>
 
 const newId = () => crypto.randomUUID();
 
-export const mcpApiHandler = (tools: readonly ToolDef[]) => ({
+export type PlaidFactory = (
+  env: Env,
+  ledger: AgentLedger,
+  waitUntil: (p: Promise<unknown>) => void,
+) => PlaidPort;
+
+export const mcpApiHandler = (tools: readonly ToolDef[], plaid?: PlaidFactory) => ({
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
     const { auth, props } = ctx as unknown as Authed;
     if (!auth) return invalidToken(env);
@@ -60,6 +72,7 @@ export const mcpApiHandler = (tools: readonly ToolDef[]) => ({
           call: { tool: tool.name, summary, ...(mcpSessionId && { sessionId: mcpSessionId }) },
           now,
           timeZone: env.APP_TIME_ZONE,
+          plaid: plaid && ((ledger) => plaid(env, ledger, (p) => ctx.waitUntil(p))),
         }),
       limits: limitStore(env.DB, connection.id, now, env.APP_TIME_ZONE, newId),
     });
