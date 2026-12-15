@@ -79,9 +79,19 @@ test.describe("agent sessions in Activity", () => {
     const calls: string[] = [];
     const first = undoOf("u9", "c9", "2030-12-10T08:00:00Z");
     const second = undoOf("u8", "c8", "2030-12-10T08:00:01Z");
+    let undone = false;
+    const afterUndo = () => [
+      second,
+      first,
+      ...demoChanges().map((b) =>
+        b.id === "c9" ? { ...b, undoneBy: "u9" } : b.id === "c8" ? { ...b, undoneBy: "u8" } : b,
+      ),
+    ];
     await openLive(page, "/settings/activity", {
-      "GET /api/changes": (r) => r.fulfill({ json: { batches: demoChanges(), next: null } }),
+      "GET /api/changes": (r) =>
+        r.fulfill({ json: { batches: undone ? afterUndo() : demoChanges(), next: null } }),
       "POST /api/changes/sessions/s1/undo": (r) => {
+        undone = true;
         calls.push(r.request().url());
         return r.fulfill({
           json: {
