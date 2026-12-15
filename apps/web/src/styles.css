@@ -1703,9 +1703,12 @@ button.chip[aria-pressed="true"] {
   min-width: 0;
   overflow: hidden;
 }
-.merchant-stack .merchant-name {
+.fit-text {
+  display: block;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .tx-block.unreviewed .merchant-name {
   font-weight: 600;
@@ -3624,7 +3627,17 @@ main:focus {
   color: var(--text-2);
 }
 .breakdown .inside li {
-  grid-template-columns: 28px minmax(96px, 172px) minmax(0, 1fr) auto;
+  display: block;
+  min-width: 0;
+}
+.breakdown .inside .tx-link:not(#hit) {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.breakdown .inside .tx-link .grow {
+  flex: 1;
+  min-width: 0;
 }
 .day-list .more:not(#hit) {
   width: 100%;
@@ -3766,8 +3779,7 @@ main:focus {
   font-weight: 500;
 }
 @media (max-width: 640px) {
-  .breakdown li,
-  .breakdown .inside li {
+  .breakdown li {
     grid-template-columns: 28px minmax(72px, 120px) minmax(0, 1fr) auto;
     gap: var(--s3);
   }

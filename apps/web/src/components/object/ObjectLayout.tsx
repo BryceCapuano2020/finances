@@ -12,6 +12,7 @@ import { formatDollars } from "../../lib/format.ts";
 import { type ObjectTarget, objectPath } from "../../lib/hashRoute.ts";
 import { navigate } from "../../router.ts";
 import { Drawer } from "../Drawer.tsx";
+import { FitText } from "../FitText.tsx";
 import { InPlace } from "./PropertyRow.tsx";
 import "./object.css";
 
@@ -135,7 +136,7 @@ export const ObjectLayout = ({
       <header className="obj-head">
         <span className="obj-icon">{icon}</span>
         <InPlace prop="Name" editor={nameEditor} className="obj-name">
-          <Name tabIndex={-1}>{name}</Name>
+          <FitText as={Name} text={name} tabIndex={-1} />
         </InPlace>
         <span className="obj-controls">
           {variant === "panel" ? (

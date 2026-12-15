@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback } from "react";
+import { FitText } from "../../components/FitText.tsx";
 import { useData } from "../../data.tsx";
 import type { Transaction } from "../../lib/merchant.ts";
 import { type RowTitle, rowTitle } from "../../lib/merchant.ts";
@@ -27,14 +28,17 @@ export const TxTitle = ({
   className?: string;
 }) => {
   const { title, memo } = useRowTitle(tx);
-  const Name = heading ? "h2" : "span";
   return (
     <span className={`merchant-stack ${className}`}>
-      <Name className="merchant-name">{title}</Name>
+      <FitText as={heading ? "h2" : "span"} className="merchant-name" text={title} />
       {memo ? <span className="merchant-memo muted small">{memo}</span> : null}
     </span>
   );
 };
+
+export const TxFitName = ({ tx, className }: { tx: Transaction; className: string }) => (
+  <FitText className={className} text={useRowTitle(tx).title} />
+);
 
 export const TxName = ({ tx }: { tx: Transaction }) => <>{useRowTitle(tx).title}</>;
 

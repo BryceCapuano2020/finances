@@ -365,10 +365,6 @@
     right: var(--s3);
     bottom: 2px;
   }
-  .rv-who h2 {
-    white-space: normal;
-    overflow-wrap: break-word;
-  }
   .rv-inline {
     flex-basis: 100%;
     justify-content: flex-start;

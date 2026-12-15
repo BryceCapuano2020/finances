@@ -1,7 +1,7 @@
 import type { Category } from "@finances/core";
 import { type ReactNode, useRef } from "react";
 import { Reveal } from "../../components/Reveal.tsx";
-import { TxName } from "../transactions/TxTitle.tsx";
+import { TxFitName } from "../transactions/TxTitle.tsx";
 import { Amount, Avatar, RefundChip } from "./Card.tsx";
 import type { ReviewItem, ReviewTransaction } from "./contract.ts";
 import { nextUp } from "./cursor.ts";
@@ -53,9 +53,7 @@ export const Next = ({
                     {count > 1 ? <span className="chip rv-chip num">×{count}</span> : null}
                     <Amount tx={tx} />
                   </span>
-                  <span className="rv-name">
-                    <TxName tx={tx} />
-                  </span>
+                  <TxFitName tx={tx} className="rv-name" />
                   {item.kind === "refund" ? (
                     <RefundChip />
                   ) : category ? (
