@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   addDbCost,
+  asTenantKey,
   emptyDbCost,
   formatServerTiming,
   isActionName,
   parseServerTiming,
+  SINGLE_TENANT,
   toAnalyticsRow,
 } from "./index.ts";
 
@@ -48,19 +50,22 @@ describe("metric points", () => {
 
   it("maps a request to one analytics row with a versioned schema", () => {
     expect(
-      toAnalyticsRow({
-        kind: "request",
-        route: "GET /api/snapshot",
-        method: "GET",
-        status: 200,
-        wallMs: 40,
-        queries: 3,
-        dbMs: 12,
-        rowsRead: 900,
-        rowsWritten: 0,
-      }),
+      toAnalyticsRow(
+        {
+          kind: "request",
+          route: "GET /api/snapshot",
+          method: "GET",
+          status: 200,
+          wallMs: 40,
+          queries: 3,
+          dbMs: 12,
+          rowsRead: 900,
+          rowsWritten: 0,
+        },
+        SINGLE_TENANT,
+      ),
     ).toEqual({
-      indexes: ["request:GET /api/snapshot"],
+      indexes: ["owner"],
       blobs: ["1", "request", "GET /api/snapshot", "GET", "200"],
       doubles: [40, 3, 12, 900, 0],
     });
@@ -68,17 +73,25 @@ describe("metric points", () => {
 
   it("maps an action to one analytics row", () => {
     expect(
-      toAnalyticsRow({
-        kind: "action",
-        action: "review.confirm",
-        durationMs: 120,
-        inputDelayMs: 4,
-        processingMs: 90,
-        presentationMs: 26,
-        requests: 2,
-        serverMs: 60,
-      }).doubles,
+      toAnalyticsRow(
+        {
+          kind: "action",
+          action: "review.confirm",
+          durationMs: 120,
+          inputDelayMs: 4,
+          processingMs: 90,
+          presentationMs: 26,
+          requests: 2,
+          serverMs: 60,
+        },
+        SINGLE_TENANT,
+      ).doubles,
     ).toEqual([120, 4, 90, 26, 2, 60]);
+  });
+
+  it("indexes every point by an opaque tenant key", () => {
+    expect(asTenantKey("t_9f2c")).toBe("t_9f2c");
+    expect(() => asTenantKey("person@example.com")).toThrow();
   });
 
   it("knows its action names", () => {
