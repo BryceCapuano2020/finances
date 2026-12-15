@@ -1,8 +1,10 @@
 import type { FlexibleAverage, IsoMonth, Variability } from "@finances/core";
+import { monthOf } from "@finances/core";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { CategoryTrend } from "../../components/CategoryTrend.tsx";
 import { CompareChip } from "../../components/CompareChip.tsx";
 import { Card, ProgressBar } from "../../components/ui.tsx";
+import { useData } from "../../data.tsx";
 import { breakdownHref } from "../../lib/countedList.ts";
 import { formatDollars, formatNet } from "../../lib/format.ts";
 import { heroChip } from "../../lib/hero.ts";
@@ -24,13 +26,17 @@ import { VariabilityIcon } from "./VariabilityIcon.tsx";
 const heading = (
   view: PlanComparison,
   rows: PlanRow[],
+  upcoming: boolean,
   average?: FlexibleAverage,
 ): string | null => {
   const t = planTotals(rows, average);
   if (average) return view === "plan" ? `${formatDollars(t.plannedCents)} planned` : null;
+  const reference =
+    view === "avg" ? (upcoming ? t.avgMonthCents : t.avgToDateCents) : t.plannedCents;
+  if (reference === 0) return formatNet(t.spentCents);
   return view === "avg"
-    ? `${formatNet(t.spentCents)} of avg ${formatDollars(t.avgMonthCents)}`
-    : `${formatNet(t.spentCents)} of ${formatDollars(t.plannedCents)} planned`;
+    ? `${formatNet(t.spentCents)} of avg ${formatDollars(reference)}`
+    : `${formatNet(t.spentCents)} of ${formatDollars(reference)} planned`;
 };
 
 const AvgDrift = ({ cents, reference }: { cents: number; reference: number }) => {
@@ -43,9 +49,11 @@ const Figures = ({
   view,
   readOnly,
   chipCents,
+  upcoming,
   onPlanned,
 }: {
   row: PlanRow;
+  upcoming: boolean;
   chipCents: number;
   view: PlanComparison;
   readOnly: boolean;
@@ -55,7 +63,9 @@ const Figures = ({
   if (view === "avg") {
     return (
       <>
-        <td className="num r muted">{formatDollars(row.avgMonthCents)}</td>
+        <td className="num r muted">
+          {formatDollars(upcoming ? row.avgMonthCents : row.avgToDateCents)}
+        </td>
         <td className="r">
           {row.avgToDateCents > 0 || row.id === UNCATEGORIZED_ROW ? (
             <AvgDrift cents={chipCents} reference={row.avgToDateCents} />
@@ -105,11 +115,14 @@ export const PlanGroup = ({
   onPlanned: (categoryId: string, cents: number) => void;
   onTurnOff: (categoryId: string) => void;
 }) => {
+  const { today } = useData();
+  const upcoming = month > monthOf(today);
   const aside = typeOf
     ? null
     : heading(
         view,
         rows.filter((r) => !off.includes(r.id)),
+        upcoming,
         average,
       );
   return (
@@ -123,7 +136,7 @@ export const PlanGroup = ({
         heads={[
           "Category",
           "Spent",
-          view === "avg" ? "Avg month" : "Plan",
+          view === "avg" ? (upcoming ? "Avg month" : "Avg to date") : "Plan",
           view === "avg" ? "Vs avg" : "Over",
         ]}
         editing={editing}
@@ -160,10 +173,13 @@ export const PlanGroup = ({
                   {...(avg && top > 0 ? { tick: r.avgToDateCents / top } : {})}
                 />
               </td>
-              <td className="num r">{formatNet(r.spentCents)}</td>
+              <td className={`num r ${r.spentCents < 0 ? "pos" : ""}`}>
+                {formatNet(r.spentCents)}
+              </td>
               <Figures
                 row={r}
                 chipCents={vsAvgCents(r)}
+                upcoming={upcoming}
                 view={view}
                 readOnly={readOnly}
                 onPlanned={(cents) => onPlanned(r.id, cents)}

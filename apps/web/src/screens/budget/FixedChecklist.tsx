@@ -1,4 +1,5 @@
 import type { IsoMonth } from "@finances/core";
+import { Check } from "lucide-react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { Card } from "../../components/ui.tsx";
 import { breakdownHref } from "../../lib/countedList.ts";
@@ -63,9 +64,11 @@ export const FixedChecklist = ({
               />
             </td>
             <td className="r">
-              {billStatus(r) === "paid" ? <span className="chip pos">Paid</span> : null}
-              {billStatus(r) === "left" ? (
-                <span className="num muted small">{formatDollars(r.unpaidCents)} left</span>
+              {billStatus(r) === "paid" ? (
+                <span className="bill-paid pos">
+                  <Check size={16} strokeWidth={2} aria-hidden="true" />
+                  <span className="sr">Paid</span>
+                </span>
               ) : null}
             </td>
             <td className="r">

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_TODAY, demoSnapshot } from "../fixtures.ts";
 import { brandSnapshot } from "./merchant.ts";
-import { categoryTrend, merchantId, merchantTrend } from "./trend.ts";
+import { categoryTrend, hasHistory, merchantId, merchantTrend } from "./trend.ts";
 
 describe("categoryTrend", () => {
   it("returns twelve monthly totals ending in the given month", () => {
@@ -29,5 +29,13 @@ describe("merchantTrend", () => {
   it("is flat zero for an unknown merchant", () => {
     const { transactions } = brandSnapshot(demoSnapshot());
     expect(merchantTrend(transactions, "Nowhere", DEMO_TODAY).avgMonthCents).toBe(0);
+  });
+});
+
+describe("hasHistory", () => {
+  it("is false for all-zero series and true when any month has spending", () => {
+    expect(hasHistory([0, 0, 0])).toBe(false);
+    expect(hasHistory([])).toBe(false);
+    expect(hasHistory([0, 1200, 0])).toBe(true);
   });
 });

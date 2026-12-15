@@ -19,7 +19,7 @@ test("the avg view is the default and shows spent, avg month and a chip per row"
     "Category",
     "Progress",
     "Spent",
-    "Avg month",
+    "Avg to date",
     "Vs avg",
     "On",
   ]);
@@ -84,12 +84,13 @@ test("a plan is set in place with Enter, cancelled with Escape and saved on blur
   await expect(pets.getByRole("button", { name: "Edit plan for Pets" })).toHaveText("$90");
 });
 
-test("bills list the due date, amount and a Paid chip or days until due", async ({ page }) => {
+test("bills list the due date, amount and a Paid check", async ({ page }) => {
   const bills = group(page, "Bills");
   await expect(bills).toContainText("Rent");
   await expect(bills.locator("tbody tr").first()).toContainText(/\$\d/);
-  await expect(bills.locator(".chip.pos").first()).toHaveText("Paid");
-  await expect(bills).toContainText(/\$[\d,]+ left/);
+  await expect(bills.locator(".bill-paid svg").first()).toBeVisible();
+  await expect(bills.locator(".bill-paid .sr").first()).toHaveText("Paid");
+  await expect(bills).not.toContainText(/\$[\d,]+ left/);
   await expect(bills.locator(".card-head")).toContainText(/\$[\d,]+ of \$[\d,]+ paid/);
 });
 
@@ -155,8 +156,8 @@ test("the Bills header adds what is paid to what is left", async ({ page }) => {
   const amount = (text: string) => Number(text.replace(/[^0-9.-]/g, ""));
   let left = 0;
   for (let i = 0; i < n; i++) {
-    const status = await rows.nth(i).locator("td").nth(3).innerText();
-    if (/left/.test(status)) left += amount(status);
+    const unpaid = (await rows.nth(i).locator(".bill-paid").count()) === 0;
+    if (unpaid) left += amount(await rows.nth(i).locator("td").nth(2).innerText());
   }
   const header = await bills.locator(".card-head .aside").innerText();
   const [paid, total] = header.match(/\$[\d,]+/g)?.map(amount) ?? [];

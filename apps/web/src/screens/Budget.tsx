@@ -15,8 +15,8 @@ import {
 } from "@finances/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ErrorText } from "../components/ErrorText.tsx";
-import { PeriodControls } from "../components/PeriodControls.tsx";
-import { PageHead, Segmented } from "../components/ui.tsx";
+import { MonthHead } from "../components/PeriodControls.tsx";
+import { Segmented } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { useBudgetEditors } from "../hooks/useBudgetEditors.ts";
@@ -192,17 +192,25 @@ export const Budget = () => {
 
   return (
     <div className="one-col wide" ref={root}>
-      <div className="dash-bar">
-        <PeriodControls kinds={["month"]} />
-      </div>
-      <PageHead title={periodLabel(period)}>
+      <MonthHead title={periodLabel(period)}>
+        <button
+          type="button"
+          className="btn ghost choose-categories"
+          aria-pressed={editing}
+          onClick={() => {
+            setEditing(!editing);
+            setKept([]);
+          }}
+        >
+          {editing ? "Done" : "Choose categories"}
+        </button>
         <Segmented
           label="Compare against"
           options={VIEW_LABELS}
           value={labelOf(view)}
           onChange={(label) => run(() => preferences.save({ planCompare: VIEWS[label] ?? "avg" }))}
         />
-      </PageHead>
+      </MonthHead>
       <ErrorText message={error} />
       <div className="swap" key={`${month}:${view}`}>
         <PlanTiles
@@ -221,19 +229,6 @@ export const Budget = () => {
             <strong className="num">{formatDollars(third.routeToSavingsCents)} to savings</strong>
           </p>
         ) : null}
-        <div className="budget-tools">
-          <button
-            type="button"
-            className="btn ghost"
-            aria-pressed={editing}
-            onClick={() => {
-              setEditing(!editing);
-              setKept([]);
-            }}
-          >
-            {editing ? "Done" : "Choose categories"}
-          </button>
-        </div>
         {fresh && (typed.length === 0 || drafting) ? (
           <SuggestBudget
             key={month}

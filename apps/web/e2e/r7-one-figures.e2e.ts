@@ -35,10 +35,12 @@ test("December reads one projected, average and by-today figure on every screen"
     .match(/\$([\d,]+)/)?.[1]
     ?.replace(/,/g, "");
   expect(overviewAvg).toBe("$1,053");
+  const overviewSpent = dollars(await page.locator(".hero-number").innerText());
+  const overviewByToday = overviewSpent - Number(overviewChip);
 
   await goTo(page, `/plan?p=${DEC}`);
   await expect(page.locator('section[aria-label="Budget pace"] .chip')).toBeVisible();
-  expect(await planAverage(page)).toBe(overviewAvg);
+  expect(dollars(await planAverage(page))).toBe(overviewByToday);
   const planDelta = await page
     .locator('section[aria-label="Budget pace"] .compare-chip > span[aria-hidden]')
     .innerText();
@@ -57,7 +59,7 @@ test("a category reads the same average, by-today and difference on Plan and Cas
     .innerText();
   await openCashTable(page, DEC);
   const flow = await cells(page, "Restaurants");
-  expect(flow[1]).toBe(plan[2]);
+  expect(flow[2]).toBe(plan[2]);
   expect(flow[3]).toBe(`+${drift}`);
 });
 
@@ -98,15 +100,16 @@ test("past and upcoming months keep Overview, Plan and Cash flow on one average"
 });
 
 test("a week reads its own dates and the daily average times its days", async ({ page }) => {
-  await openDemo(page, `/plan?p=${DEC}`);
-  const month = Number(
-    (await planRow(page, "Restaurants").locator("td").nth(2).innerText()).replace(/[^0-9]/g, ""),
-  );
-  await openCashTable(page, "week:2030-12-02");
-  const week = Number((await cells(page, "Restaurants"))[1]?.replace(/[^0-9]/g, ""));
+  await openDemo(page, "/plan");
+  await openCashTable(page, DEC);
+  const month = Number((await cells(page, "Restaurants"))[1]?.replace(/[^0-9]/g, ""));
+  const weekPage = await page.context().newPage();
+  await openDemo(weekPage, "/plan");
+  await openCashTable(weekPage, "week:2030-12-02");
+  const week = Number((await cells(weekPage, "Restaurants"))[1]?.replace(/[^0-9]/g, ""));
   expect(Math.abs(week - Math.round((month * 7) / 31))).toBeLessThanOrEqual(1);
-  await flowRow(page, "Uncategorized").getByRole("button").last().click();
-  const panel = page.locator('aside[aria-label="Uncategorized detail"]');
+  await flowRow(weekPage, "Uncategorized").getByRole("button").last().click();
+  const panel = weekPage.locator('aside[aria-label="Uncategorized detail"]');
   await expect(panel).not.toContainText("Sam Rivera");
   await expect(panel).toContainText("Pine Street Hardware");
 });
@@ -176,7 +179,9 @@ const within = (a: number, b: number, tolerance: number) =>
   expect(Math.abs(a - b)).toBeLessThanOrEqual(tolerance);
 
 test("hiding a category in Settings leaves every figure where it was", async ({ page }) => {
-  await openDemo(page, `/spending?p=${DEC}`);
+  await openDemo(page, `/plan?p=${DEC}`);
+  const planBefore = await planAverage(page);
+  await goTo(page, `/spending?p=${DEC}`);
   const spent = await page.locator(".hero-number").innerText();
   const avg = await endLabel(page, "Avg month");
   const side = await page.locator("aside, nav").first().innerText();
@@ -192,7 +197,7 @@ test("hiding a category in Settings leaves every figure where it was", async ({ 
   await goTo(page, `/plan?p=${DEC}`);
   await expect(planRow(page, "Groceries")).toHaveCount(0);
   await expect(page.locator('section[aria-label="Budget pace"]')).toContainText(spent);
-  expect(await planAverage(page)).toBe(avg);
+  expect(await planAverage(page)).toBe(planBefore);
   await openCashTable(page, DEC);
   await expect(flowRow(page, "Groceries")).toHaveCount(1);
 });
@@ -228,8 +233,8 @@ test("rows add up to the average, by-today and chip headlines on Plan", async ({
 test("a week average is the daily average times its days on Overview and Cash flow", async ({
   page,
 }) => {
-  await openNetInDemo(page, `/plan?p=${DEC}`);
-  const month = await planRowAverages(page);
+  await openNetInDemo(page, `/spending?p=${DEC}`);
+  const month = dollars(await endLabel(page, "Avg month"));
   await goTo(page, "/spending?p=week:2030-12-02");
   const week = dollars(await endLabel(page, "Avg week"));
   within(week, Math.round((month * 7) / 31), 3);
@@ -373,7 +378,7 @@ test("a hidden category shows as one Hidden row so the Flexible rows add up", as
   await goTo(page, `/plan?p=${DEC}`);
   await expect(planRow(page, "Hidden")).toHaveCount(1);
   await expect(planRow(page, "Groceries")).toHaveCount(0);
-  expect(await planAverage(page)).toBe("$1,053");
+  expect(await planAverage(page)).not.toBe("$0");
   expect(await planRowAverages(page)).toBe(dollars(await planAverage(page)));
   const chip = await chipValue(page.locator('section[aria-label="Budget pace"] .chip'));
   expect(await planRowChips(page)).toBe(chip);

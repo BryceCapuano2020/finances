@@ -240,3 +240,12 @@ describe("uncategorizedRow", () => {
     ).toBeNull();
   });
 });
+
+describe("avg to date column", () => {
+  it("spent minus the avg to date shown equals the chip amount", () => {
+    const shown = shownRows(planRows(section, averages), () => false);
+    for (const row of shown) {
+      expect(row.spentCents - row.avgToDateCents).toBe(vsAvgCents(row));
+    }
+  });
+});

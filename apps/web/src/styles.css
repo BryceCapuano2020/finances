@@ -789,11 +789,6 @@ button.chip[aria-pressed="true"] {
   border-top: 1px solid var(--line);
   font-weight: 600;
 }
-.budget-tools {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
 .plan-table,
 .plan-table thead,
 .plan-table tbody {
@@ -4112,13 +4107,6 @@ tr:focus-within .account-actions .btn.icon-only,
 .plan-row td .switch {
   animation: fade-in var(--dur) var(--ease) both;
 }
-.budget-tools {
-  justify-content: flex-end;
-}
-.budget-tools .btn {
-  min-width: 9em;
-  justify-content: center;
-}
 @media (max-width: 640px) {
   .plan-row > td:not(:nth-child(2)) {
     display: flex;
@@ -4183,4 +4171,32 @@ tr:focus-within .account-actions .btn.icon-only,
 .rules-editor.leaving {
   animation-name: fade-out;
   animation-duration: var(--dur-fast);
+}
+
+.fund-grid td.target .cell-input.cell-editable {
+  background: transparent;
+  border-color: transparent;
+}
+.fund-grid td.target .cell-input.cell-editable:hover,
+.fund-grid td.target .cell-input.cell-editable:focus {
+  background: var(--surface-2);
+  border-color: var(--line);
+}
+
+.bill-paid {
+  display: inline-flex;
+  align-items: center;
+}
+.month-title {
+  gap: var(--s2);
+}
+.choose-categories {
+  min-width: 9em;
+  justify-content: center;
+}
+@media (max-width: 640px) {
+  .callout.split {
+    flex-direction: column;
+    gap: var(--s1);
+  }
 }

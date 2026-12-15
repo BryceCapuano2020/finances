@@ -132,12 +132,20 @@ test.describe("command palette and shortcuts", () => {
 });
 
 test.describe("budget fixed bills", () => {
-  test("the Bills group lists planned bills as paid or left", async ({ page }) => {
+  test("the Bills group marks paid bills with a check and leaves unpaid ones bare", async ({
+    page,
+  }) => {
     await openDemo(page, "/plan");
     const bills = page.locator('section[aria-label="Bills"]');
     await expect(bills).toContainText("Rent");
-    await expect(bills).toContainText("Paid");
-    await expect(bills).toContainText(/\$[\d,]+ left/);
+    const rows = bills.locator("tbody tr");
+    const paid = rows.filter({ has: page.locator(".bill-paid") });
+    const unpaid = rows.filter({ hasNot: page.locator(".bill-paid") });
+    expect(await paid.count()).toBeGreaterThan(0);
+    expect(await unpaid.count()).toBeGreaterThan(0);
+    await expect(paid.first().locator(".bill-paid svg")).toBeVisible();
+    await expect(paid.first().locator(".bill-paid .sr")).toHaveText("Paid");
+    await expect(unpaid.first().locator("svg.lucide-check")).toHaveCount(0);
   });
 });
 
