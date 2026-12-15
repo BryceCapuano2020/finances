@@ -1,4 +1,4 @@
-import type { Insight, NetWorthPoint, SavedFilter } from "@finances/core";
+import type { DatedBalance, Insight, IsoDate, NetWorthPoint, SavedFilter } from "@finances/core";
 import {
   addDays,
   DEMO_TODAY,
@@ -66,6 +66,19 @@ const syncs: SyncStatus = {
 
 const LATE_ACCOUNT_CENTS = 4_000_000;
 const CONNECTED_DAYS_AGO = 200;
+
+export const demoAccountHistory = (from: IsoDate, to: IsoDate): DatedBalance[] =>
+  accounts
+    .filter((a) => !a.closedOn)
+    .flatMap((a, n) =>
+      Array.from({ length: daysBetween(from, to) }, (_, i) => ({
+        accountId: a.id,
+        date: addDays(from, i),
+        balanceCents: Math.round(
+          a.balanceCents * (0.9 + i / 900 + Math.sin((i + n * 7) / 8) * 0.03),
+        ),
+      })),
+    );
 
 export const demoNetWorth = (backfill = true): NetWorthPoint[] => {
   const assets = accounts.filter((a) => a.balanceCents > 0).reduce((s, a) => s + a.balanceCents, 0);

@@ -11,7 +11,7 @@ test("Wealth is the home for accounts", async ({ page }) => {
   await expect(page).toHaveURL(/#\/wealth/);
   await expect(page.locator("main h1")).toHaveText("Wealth");
   await expect(page.getByRole("link", { name: /^Accounts/ })).toHaveCount(0);
-  await expect(page.getByRole("columnheader", { name: "Source" }).first()).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Updated" }).first()).toBeVisible();
 });
 
 test("account names are clean and carry a logo", async ({ page }) => {

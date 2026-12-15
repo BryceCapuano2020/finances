@@ -95,14 +95,6 @@ test("an account name opens its transactions", async ({ page }) => {
   await expect(page).toHaveURL(/#\/spending\/transactions\?.*acct=checking/);
 });
 
-test("a stale account is marked in its row with the date it last updated", async ({ page }) => {
-  await openDemo(page, "/wealth");
-  const stale = row(page, "Auto loan 4001");
-  await expect(stale).toContainText("Stale");
-  await expect(stale).toContainText("Dec 2");
-  await expect(row(page, "Checking 1001")).not.toContainText("Stale");
-});
-
 test("group totals sit under Balance", async ({ page }) => {
   await openDemo(page, "/wealth");
   const card = page.locator("section.card", {
