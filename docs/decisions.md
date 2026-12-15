@@ -278,6 +278,10 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 
 - Statements are imported by the agent through the MCP import_statement tool. The app does not parse statement files and has no in-app import card.
 
+## Round 10 preview (2026-12-14)
+
+- The year heat strip is removed from Plan too. The year lives only in the Spending year section.
+
 ## Open
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens

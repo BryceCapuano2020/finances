@@ -1,43 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { goTo, openDemo } from "./helpers.ts";
 
-const strip = (page: Page) => page.locator('section[aria-label="Year strip"]');
 const undoButton = (page: Page) => page.locator(".toast").getByRole("button", { name: "Undo" });
-
-const settled = async (page: Page, width: number, height: number, route = "/plan") => {
-  await page.setViewportSize({ width, height });
-  await openDemo(page, route);
-  await page.locator("rect[data-cell]").first().waitFor({ state: "attached" });
-  await page.waitForTimeout(300);
-};
-
-test.describe("strip size", () => {
-  test("on a phone the strip is at most 220px with a tight grid box", async ({ page }) => {
-    await settled(page, 375, 812);
-    const box = await strip(page).boundingBox();
-    const grid = await strip(page).locator(".strip-scroll").boundingBox();
-    const cells = await strip(page).locator("svg[role='group']").boundingBox();
-    expect(box?.height ?? 999).toBeLessThanOrEqual(220);
-    expect((grid?.height ?? 999) - (cells?.height ?? 0)).toBeLessThanOrEqual(26);
-  });
-
-  test("on a phone the header is two rows", async ({ page }) => {
-    await settled(page, 375, 812);
-    const head = await strip(page).locator(".strip-head").boundingBox();
-    expect(head?.height ?? 999).toBeLessThanOrEqual(80);
-  });
-
-  for (const [width, height, expected] of [
-    [1024, 768, 164],
-    [1440, 900, 164],
-  ]) {
-    test(`at ${width} the strip keeps its approved height`, async ({ page }) => {
-      await settled(page, width, height);
-      const box = await strip(page).boundingBox();
-      expect(Math.abs((box?.height ?? 0) - expected)).toBeLessThanOrEqual(1);
-    });
-  }
-});
 
 test.describe("a week across a month end", () => {
   test("the month holding most of the week shows the spill-over days selected", async ({

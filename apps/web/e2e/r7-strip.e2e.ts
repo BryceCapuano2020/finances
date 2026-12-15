@@ -1,23 +1,23 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
 
-const strip = (page: Page) => page.locator('section[aria-label="Year strip"]');
-const cell = (page: Page, date: string) => strip(page).locator(`rect[data-cell="${date}"]`);
+const controls = (page: Page) => page.locator(".period-controls");
 const title = (page: Page) => page.locator("main h1").first();
 const top = async (page: Page) => {
   await page.waitForTimeout(300);
-  return Math.round((await strip(page).boundingBox())?.y ?? -1);
+  return Math.round((await controls(page).boundingBox())?.y ?? -1);
 };
 
-test.describe("strip placement", () => {
+test.describe("period controls placement", () => {
   for (const route of ["/plan"]) {
-    test(`${route} has the strip first and it never moves`, async ({ page }) => {
+    test(`${route} has the period controls first and they never move`, async ({ page }) => {
       await openDemo(page, route);
       const before = await top(page);
       const heading = (await title(page).boundingBox())?.y ?? 0;
       expect(before).toBeLessThan(heading);
-      await cell(page, "2030-12-05").click();
-      await expect(strip(page)).toBeVisible();
+      await controls(page).getByRole("button", { name: "Previous period" }).click();
+      await controls(page).getByRole("button", { name: "Next period" }).click();
+      await expect(controls(page)).toBeVisible();
       expect(Math.abs((await top(page)) - before)).toBeLessThan(3);
       await page.keyboard.press("Tab");
       expect(Math.abs((await top(page)) - before)).toBeLessThan(3);
@@ -28,23 +28,6 @@ test.describe("strip placement", () => {
     await openDemo(page, "/spending?view=cashflow&p=month:2030-11-01");
     await expect(title(page)).toHaveText("November 2030");
   });
-});
-
-test.describe("strip fits the width", () => {
-  for (const width of [1024, 1440, 1920]) {
-    test(`the last week column is inside the strip at ${width}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await openDemo(page, "/plan");
-      const last = await cell(page, "2030-12-31").boundingBox();
-      const first = await cell(page, "2030-01-01").boundingBox();
-      const box = await strip(page).locator(".strip-scroll").boundingBox();
-      if (!(last && first && box)) throw new Error("strip cells missing");
-      expect(first.x).toBeGreaterThanOrEqual(box.x - 1);
-      expect(last.x + last.width).toBeLessThanOrEqual(box.x + box.width + 1);
-      expect(last.x + last.width).toBeGreaterThan(box.x + box.width - 12);
-      expect(last.height).toBeLessThanOrEqual(14);
-    });
-  }
 });
 
 test.describe("period titles", () => {
@@ -62,44 +45,23 @@ test.describe("period titles", () => {
   });
 });
 
-test.describe("strip cells", () => {
-  test("the month outline wraps only its own days", async ({ page }) => {
-    await openDemo(page, "/plan");
-    await expect(strip(page).locator(".heat-cell.selected")).toHaveCount(31);
-    await expect(cell(page, "2030-11-30")).not.toHaveClass(/selected/);
-  });
-
-  test("cells carry a label and out of range cells are disabled", async ({ page }) => {
-    await openDemo(page, "/plan?p=month:2029-12-01");
-    await expect(cell(page, "2029-12-05")).toHaveAttribute("aria-label", /Wed, Dec 5, \$/);
-    await expect(cell(page, "2029-03-05")).toHaveAttribute("aria-disabled", "true");
-    await cell(page, "2029-03-05").click({ force: true });
-    await expect(page).toHaveURL(/p=month:2029-12-01/);
-    await expect(strip(page).getByRole("button", { name: "Mar", exact: true })).toBeDisabled();
-  });
-
+test.describe("period limits", () => {
   test("focus stays on Previous at the first limit", async ({ page }) => {
     await openDemo(page, "/plan?p=month:2029-12-01");
-    const prev = strip(page).getByRole("button", { name: "Previous period" });
+    const prev = controls(page).getByRole("button", { name: "Previous period" });
     await prev.focus();
     await page.keyboard.press("Enter");
     await expect(prev).toBeFocused();
     await expect(prev).toHaveAttribute("aria-disabled", "true");
-  });
-
-  test("the total is labelled and the legend has a no spend swatch", async ({ page }) => {
-    await openDemo(page, "/plan");
-    await expect(strip(page).getByText("Year total")).toBeVisible();
-    await expect(strip(page).locator(".swatch")).toHaveCount(5);
   });
 });
 
 test.describe("plan is monthly", () => {
   test("offers Month only and opens the month holding a week, day or year", async ({ page }) => {
     await openDemo(page, "/plan?p=week:2030-11-25");
-    await expect(strip(page).getByRole("group", { name: "Period" }).getByRole("button")).toHaveText(
-      ["Month"],
-    );
+    await expect(
+      controls(page).getByRole("group", { name: "Period" }).getByRole("button"),
+    ).toHaveText(["Month"]);
     await expect(title(page)).toHaveText("November 2030");
     await openDemo(page, "/plan?p=day:2030-11-20");
     await expect(title(page)).toHaveText("November 2030");

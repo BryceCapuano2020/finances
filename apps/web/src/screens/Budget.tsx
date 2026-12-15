@@ -14,8 +14,8 @@ import {
 } from "@finances/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ErrorText } from "../components/ErrorText.tsx";
+import { PeriodControls } from "../components/PeriodControls.tsx";
 import { PageHead, Segmented } from "../components/ui.tsx";
-import { YearStrip } from "../components/YearStrip.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { useBudgetEditors } from "../hooks/useBudgetEditors.ts";
@@ -168,7 +168,9 @@ export const Budget = () => {
 
   return (
     <div className="one-col wide" ref={root}>
-      <YearStrip kinds={["month"]} />
+      <div className="dash-bar">
+        <PeriodControls kinds={["month"]} />
+      </div>
       <PageHead title={periodLabel(period)}>
         <Segmented
           label="Compare against"
