@@ -8,10 +8,8 @@ const dollars = (text: string): number => Number(text.replace(/[^0-9.]/g, ""));
 const signedBy = (text: string, cents: number | null): number =>
   (cents !== null && cents < 0 ? -1 : 1) * dollars(text);
 const chipDollars = async (chip: Locator): Promise<number> => {
-  const text = await chip.innerText();
-  if (text === "Even") return 0;
-  const under = /\bpos\b/.test((await chip.getAttribute("class")) ?? "");
-  return (under ? -1 : 1) * dollars(text);
+  const under = /^Down/.test((await chip.locator(".sr").textContent()) ?? "");
+  return (under ? -1 : 1) * dollars(await chip.locator("span[aria-hidden]").innerText());
 };
 const sumOf = (values: number[]) => values.reduce((a, b) => a + b, 0);
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();

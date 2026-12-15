@@ -29,6 +29,7 @@ export const Stat = ({
   tone,
   delta,
   deltaTone = "neutral",
+  chip,
   bar,
 }: {
   label: string;
@@ -37,6 +38,7 @@ export const Stat = ({
   tone?: "pos" | "neg" | "muted";
   delta?: string | undefined;
   deltaTone?: ChipTone;
+  chip?: ReactNode;
   bar?: { pct: number; tone: Tone };
 }) => (
   <div className="tile">
@@ -44,6 +46,7 @@ export const Stat = ({
     <div className="stat-line">
       <div className="num value">{value}</div>
       {delta ? <Chip tone={deltaTone}>{delta}</Chip> : null}
+      {chip}
     </div>
     {sub ? <div className={`num sub ${tone ?? "muted"}`}>{sub}</div> : null}
     {bar ? <ProgressBar pct={bar.pct} tone={bar.tone} /> : null}

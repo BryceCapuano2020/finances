@@ -25,14 +25,17 @@ test("the avg view is the default and shows spent, avg month and a chip per row"
   ]);
   const groceries = row(page, "Flexible", "Groceries");
   await expect(groceries.locator(".bar-tick")).toHaveCount(1);
-  await expect(groceries.locator("td").nth(3).locator(".chip")).toHaveText(/\$\d|Even/);
-  await expect(tiles(page)).toHaveText([
-    "Flexible",
-    "Avg month by today",
-    "Projected flexible",
-    "Bills left",
-    "Days left",
-  ]);
+  const drift = group(page, "Flexible").locator(".plan-row .compare-chip > span[aria-hidden]");
+  expect(await drift.count()).toBeGreaterThan(0);
+  await expect(drift.first()).toHaveText(/^\$[\d,]+$/);
+  await expect(
+    group(page, "Flexible").locator(".plan-row .compare-chip svg").first(),
+  ).toBeVisible();
+  for (const text of await group(page, "Flexible")
+    .locator(".plan-row .compare-chip")
+    .allInnerTexts())
+    expect(text).not.toContain("+");
+  await expect(tiles(page)).toHaveText(["Flexible", "Bills left", "Days left"]);
 });
 
 test("nothing is red against the avg month", async ({ page }) => {
@@ -131,19 +134,16 @@ test("bills and flexible spending match the Spending screen", async ({ page }) =
   await expect(hero).toContainText("Flexible spent");
   const text = (await hero.innerText()).replace(/\s+/g, " ");
   const flexible = text.match(/Flexible spent\s*([-\u2212+]?\$[\d,]+)/)?.[1];
-  const projected = text.match(/Projected\s*(\$[\d,]+)/)?.[1];
   expect(flexible).toBeTruthy();
-  expect(projected).toBeTruthy();
+  const heroChip = await hero.locator(".compare-chip > span[aria-hidden]").innerText();
   await page.goto("/?demo#/plan");
   await page.locator("main h1").waitFor();
   await expect(page.locator('section[aria-label="Budget pace"] .tile').first()).toContainText(
     flexible ?? "",
   );
   await expect(
-    page
-      .locator('section[aria-label="Budget pace"] .tile')
-      .filter({ hasText: "Projected flexible" }),
-  ).toContainText(projected ?? "");
+    page.locator('section[aria-label="Budget pace"] .compare-chip > span[aria-hidden]'),
+  ).toHaveText(heroChip);
   await expect(group(page, "Flexible").locator(".card-head .aside")).toContainText(
     `${flexible} of avg`,
   );

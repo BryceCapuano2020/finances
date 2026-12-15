@@ -9,7 +9,6 @@ import {
   flexibleAverage,
   type IsoMonth,
   monthOf,
-  projectedFlexibleCents,
   sinkingFunds,
   thirdPaycheck,
 } from "@finances/core";
@@ -28,7 +27,6 @@ import { shortDate } from "../lib/dates.ts";
 import { needsMonthCopy } from "../lib/edits.ts";
 import { billRows } from "../lib/fixedChecklist.ts";
 import { formatDollars } from "../lib/format.ts";
-import { projectedVisible } from "../lib/hero.ts";
 import { coreSnapshot } from "../lib/merchant.ts";
 import { budgetMonth, monthOnly, periodLabel } from "../lib/periodView.ts";
 import {
@@ -187,11 +185,6 @@ export const Budget = () => {
           flexAverage,
         )}
         closed={closed}
-        projectedCents={
-          projectedVisible(today)
-            ? projectedFlexibleCents(snapshot, month, today, "usual", historyFrom)
-            : null
-        }
         billsLeftCents={billsLeftCents(snapshot, month, today)}
         days={daysLeft(month, today)}
       />

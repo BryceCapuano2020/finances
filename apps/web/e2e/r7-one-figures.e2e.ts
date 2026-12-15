@@ -36,16 +36,14 @@ test("December reads one projected, average and by-today figure on every screen"
   const overviewChip = ((await page.locator(".compare-chip").textContent()) ?? "")
     .match(/\$([\d,]+)/)?.[1]
     ?.replace(/,/g, "");
-  const overviewProjected = await endLabel(page, "Projected");
   expect(overviewAvg).toBe("$1,053");
 
   await goTo(page, `/plan?p=${DEC}`);
   await expect(page.locator('section[aria-label="Budget pace"] .chip')).toBeVisible();
   expect(await planAverage(page)).toBe(overviewAvg);
-  const planTiles = await page.locator('section[aria-label="Budget pace"]').innerText();
-  expect(planTiles.replace(/\s+/g, "")).toContain(`Projectedflexible${overviewProjected}`);
-  const planDelta =
-    (await page.locator('section[aria-label="Budget pace"] .chip').textContent()) ?? "";
+  const planDelta = await page
+    .locator('section[aria-label="Budget pace"] .compare-chip > span[aria-hidden]')
+    .innerText();
   expect(planDelta.replace(/[^0-9]/g, "")).toBe(overviewChip);
 });
 
@@ -56,11 +54,13 @@ test("a category reads the same average, by-today and difference on Plan and Cas
   const plan = (await planRow(page, "Restaurants").locator("td").allInnerTexts()).map((t) =>
     t.trim(),
   );
+  const drift = await planRow(page, "Restaurants")
+    .locator(".compare-chip > span[aria-hidden]")
+    .innerText();
   await openCashTable(page, DEC);
   const flow = await cells(page, "Restaurants");
   expect(flow[1]).toBe(plan[2]);
-  expect(flow[3]).toBe(plan[3]);
-  expect(plan[3]).toMatch(/^\+\$\d+/);
+  expect(flow[3]).toBe(`+${drift}`);
 });
 
 test("net refunds read +, with no hyphen minus, everywhere", async ({ page }) => {
@@ -143,8 +143,7 @@ test("day totals agree on the calendar, the day list and Transactions", async ({
 test("Plan tiles are label over number with no caption lines", async ({ page }) => {
   await openDemo(page, `/plan?p=${DEC}`);
   const tiles = page.locator('section[aria-label="Budget pace"]');
-  await expect(tiles.locator(".tile .label", { hasText: "Avg month by today" })).toBeVisible();
-  await expect(tiles.locator(".tile .label", { hasText: "Projected flexible" })).toBeVisible();
+  await expect(tiles.locator(".tile .label")).toHaveText(["Flexible", "Bills left", "Days left"]);
   await expect(tiles.locator(".sub")).toHaveCount(0);
 });
 
@@ -161,8 +160,8 @@ const signedDollars = (text: string, under: boolean): number => {
 };
 const chipValue = async (chip: Locator): Promise<number> =>
   signedDollars(
-    (await chip.textContent()) ?? "",
-    /\bpos\b/.test((await chip.getAttribute("class")) ?? ""),
+    await chip.locator("span[aria-hidden]").innerText(),
+    /^Down/.test((await chip.locator(".sr").textContent()) ?? ""),
   );
 const planRowAverages = async (page: Page): Promise<number> => {
   const rows = page.locator('section.card[aria-label="Flexible"] tbody tr');
@@ -172,9 +171,7 @@ const planRowAverages = async (page: Page): Promise<number> => {
 const planRowChips = async (page: Page): Promise<number> => {
   const rows = page.locator('section.card[aria-label="Flexible"] tbody tr');
   const chips = await rows.locator("td:nth-child(5) .chip").all();
-  const values = await Promise.all(
-    chips.map(async (c) => (((await c.textContent()) ?? "").match(/\d/) ? chipValue(c) : 0)),
-  );
+  const values = await Promise.all(chips.map((c) => chipValue(c)));
   return values.reduce((total, v) => total + v, 0);
 };
 const within = (a: number, b: number, tolerance: number) =>

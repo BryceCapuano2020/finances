@@ -1,8 +1,10 @@
 import type { FlexibleAverage, IsoMonth } from "@finances/core";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
+import { CompareChip } from "../../components/CompareChip.tsx";
 import { Card, ProgressBar } from "../../components/ui.tsx";
 import { breakdownHref } from "../../lib/countedList.ts";
 import { formatDollars, formatNet, formatSigned } from "../../lib/format.ts";
+import { heroChip } from "../../lib/hero.ts";
 import {
   leftCents,
   overLabel,
@@ -24,13 +26,9 @@ const heading = (view: PlanComparison, rows: PlanRow[], average?: FlexibleAverag
     : `${formatNet(t.spentCents)} of ${formatDollars(t.plannedCents)} planned`;
 };
 
-const AvgChip = ({ cents }: { cents: number }) => {
-  const even = Math.abs(cents) < 50;
-  return (
-    <span className={`chip num ${even ? "" : cents > 0 ? "accent" : "pos"}`}>
-      {even ? "Even" : formatSigned(cents)}
-    </span>
-  );
+const AvgDrift = ({ cents, reference }: { cents: number; reference: number }) => {
+  const chip = heroChip(cents, reference);
+  return chip ? <CompareChip chip={chip} versus="avg month by today" /> : null;
 };
 
 const Figures = ({
@@ -53,7 +51,7 @@ const Figures = ({
         <td className="num r muted">{formatDollars(row.avgMonthCents)}</td>
         <td className="r">
           {row.avgToDateCents > 0 || row.id === UNCATEGORIZED_ROW ? (
-            <AvgChip cents={chipCents} />
+            <AvgDrift cents={chipCents} reference={row.avgToDateCents} />
           ) : null}
         </td>
       </>

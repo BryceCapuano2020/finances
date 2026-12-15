@@ -4049,3 +4049,9 @@ tr:focus-within .account-actions .btn.icon-only,
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.plan-row .compare-chip {
+  height: 22px;
+  padding: 0 var(--s2);
+  font-size: 12px;
+}

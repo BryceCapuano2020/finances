@@ -26,8 +26,9 @@ test("Overview and Plan show the same average month and the same chip", async ({
   const overviewChip = money(await hero.locator(".compare-chip > span[aria-hidden]").innerText());
   const overviewAverage = (await hero.innerText()).match(/Avg month\s*\$([\d,]+)/)?.[1] ?? "";
   await goTo(page, "/plan");
-  await expect(flexibleTile(page).locator(".chip")).toBeVisible();
-  const planChip = money(await flexibleTile(page).locator(".chip").innerText());
+  const chip = flexibleTile(page).locator(".compare-chip > span[aria-hidden]");
+  await expect(chip).toBeVisible();
+  const planChip = money(await chip.innerText());
   const planAverage = (
     await group(page, "Flexible").locator(".card-head .aside").innerText()
   ).match(/of avg \$([\d,]+)/)?.[1];
@@ -40,11 +41,9 @@ test("the chip names the figure it compares against on both screens", async ({ p
   await openDemo(page, "/spending");
   await expect(page.locator(".compare-chip")).toContainText("versus avg month by today");
   await goTo(page, "/plan");
-  await expect(
-    page.locator('section[aria-label="Budget pace"] .tile .label', {
-      hasText: "Avg month by today",
-    }),
-  ).toBeVisible();
+  await expect(page.locator('section[aria-label="Budget pace"] .compare-chip .sr')).toContainText(
+    "versus avg month by today",
+  );
 });
 
 test("a $0 Rent plan keeps the Rent payment in Bills paid", async ({ page }) => {
