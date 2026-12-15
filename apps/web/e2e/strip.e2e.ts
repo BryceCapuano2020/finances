@@ -19,10 +19,9 @@ for (const width of [1440, 375]) {
       await openDemo(page, "/plan");
       await expect(strip(page)).toHaveCount(0);
       await expect(page.getByText("Year total")).toHaveCount(0);
-      await expect(
-        controls(page).getByRole("button", { name: "Month", exact: true }),
-      ).toHaveAttribute("aria-pressed", "true");
-      await expect(controls(page).getByRole("button", { name: "Week", exact: true })).toHaveCount(
+      await expect(controls(page).getByRole("button", { name: "Previous period" })).toBeVisible();
+      await expect(controls(page).getByRole("button", { name: "Next period" })).toBeVisible();
+      await expect(controls(page).getByRole("button", { name: "Month", exact: true })).toHaveCount(
         0,
       );
       await expect(heading(page)).toHaveText("December 2030");
@@ -38,11 +37,11 @@ for (const width of [1440, 375]) {
       }
     });
 
-    test("the period controls sit above the period title", async ({ page }) => {
+    test("the period controls sit on the period title line", async ({ page }) => {
       await openDemo(page, "/plan");
       const line = await heading(page).boundingBox();
       const top = await controls(page).boundingBox();
-      expect(top?.y ?? Infinity).toBeLessThan(line?.y ?? 0);
+      expect(top?.y ?? Infinity).toBeLessThanOrEqual(line?.y ?? 0);
     });
 
     test("the controls and a year bar set the period", async ({ page }) => {

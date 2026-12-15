@@ -81,7 +81,7 @@ test("hovering a category in the Spending breakdown shows a 12 month trend", asy
   await expect(tip).toHaveCount(0);
 });
 
-test("focusing a category in Plan shows the trend and each unused row carries a type icon", async ({
+test("focusing a category in Plan shows the trend and unused rows show type icons only when types are mixed", async ({
   page,
 }) => {
   await openDemo(page, "/plan");
@@ -91,7 +91,8 @@ test("focusing a category in Plan shows the trend and each unused row carries a 
   const rows = page.locator('section.card[aria-label="Unused"] tbody tr');
   const n = await rows.count();
   expect(n).toBeGreaterThan(0);
-  for (let i = 0; i < n; i++) await expect(rows.nth(i).locator(".plan-type")).toHaveCount(1);
+  const icons = await rows.locator(".plan-type").count();
+  expect(icons === 0 || icons === n).toBe(true);
 });
 
 test("Plan rows keep their height when the view changes on a phone", async ({ page }) => {

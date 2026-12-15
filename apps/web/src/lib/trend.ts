@@ -18,6 +18,8 @@ export const categoryTrend = (snapshot: Snapshot, categoryId: string, month: Iso
       .reduce((sum, t) => sum - t.amountCents, 0),
   );
 
+export const hasHistory = (values: number[]): boolean => values.some((v) => v > 0);
+
 export interface MerchantTrend {
   values: number[];
   avgMonthCents: Cents;

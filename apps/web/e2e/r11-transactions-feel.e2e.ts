@@ -166,7 +166,7 @@ test.describe("transactions feel", () => {
 test.describe("merchant trend tip", () => {
   test("hover opens a 12-month trend below the row after a short delay", async ({ page }) => {
     await openDemo(page, route);
-    const row = page.locator(".tx-block").first();
+    const row = page.locator(".tx-block", { hasText: "Corner Market" }).first();
     await row.locator(".merchant-stack").hover();
     const tip = page.getByRole("tooltip");
     await expect(tip).toBeVisible();
@@ -184,10 +184,10 @@ test.describe("merchant trend tip", () => {
     page,
   }) => {
     await openDemo(page, route);
-    await page.locator(".tx-main").first().focus();
+    await page.locator(".tx-main", { hasText: "Corner Market" }).first().focus();
     await expect(page.getByRole("tooltip")).toHaveCount(1);
     const first = await page.getByRole("tooltip").boundingBox();
-    await page.locator(".tx-main").nth(1).focus();
+    await page.locator(".tx-main", { hasText: "Harbor Ramen" }).first().focus();
     await expect(page.getByRole("tooltip")).toHaveCount(1);
     await expect
       .poll(async () => (await page.getByRole("tooltip").boundingBox())?.y)

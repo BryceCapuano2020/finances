@@ -10,11 +10,13 @@ const top = async (page: Page) => {
 
 test.describe("period controls placement", () => {
   for (const route of ["/plan"]) {
-    test(`${route} has the period controls first and they never move`, async ({ page }) => {
+    test(`${route} has the period controls on the title line and they never move`, async ({
+      page,
+    }) => {
       await openDemo(page, route);
       const before = await top(page);
       const heading = (await title(page).boundingBox())?.y ?? 0;
-      expect(before).toBeLessThan(heading);
+      expect(before).toBeLessThanOrEqual(heading);
       await controls(page).getByRole("button", { name: "Previous period" }).click();
       await controls(page).getByRole("button", { name: "Next period" }).click();
       await expect(controls(page)).toBeVisible();
@@ -59,9 +61,8 @@ test.describe("period limits", () => {
 test.describe("plan is monthly", () => {
   test("offers Month only and opens the month holding a week, day or year", async ({ page }) => {
     await openDemo(page, "/plan?p=week:2030-11-25");
-    await expect(
-      controls(page).getByRole("group", { name: "Period" }).getByRole("button"),
-    ).toHaveText(["Month"]);
+    await expect(controls(page).getByRole("group", { name: "Period" })).toHaveCount(0);
+    await expect(controls(page).getByRole("button")).toHaveCount(2);
     await expect(title(page)).toHaveText("November 2030");
     await openDemo(page, "/plan?p=day:2030-11-20");
     await expect(title(page)).toHaveText("November 2030");

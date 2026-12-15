@@ -1,9 +1,9 @@
 import type { Variability } from "@finances/core";
-import { CalendarClock, Pin, Waves } from "lucide-react";
+import { Activity, CalendarClock, Lock } from "lucide-react";
 
 const TYPES = {
-  fixed: { Icon: Pin, label: "Fixed" },
-  flexible: { Icon: Waves, label: "Flexible" },
+  fixed: { Icon: Lock, label: "Fixed" },
+  flexible: { Icon: Activity, label: "Flexible" },
   non_monthly: { Icon: CalendarClock, label: "Non-monthly" },
 };
 

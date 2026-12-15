@@ -16,8 +16,13 @@ const view = (page: Page, name: "Against plan" | "Against avg month") =>
 const cents = (text: string) => Math.round(Number(text.replace(/[^0-9.-]/g, "")) * 100);
 
 const leftTotal = async (page: Page) => {
-  const cells = await group(page, "Bills").locator("tbody tr td:nth-child(5)").allInnerTexts();
-  return cells.reduce((n, t) => n + (/left/.test(t) ? cents(t) : 0), 0);
+  const rows = group(page, "Bills").locator("tbody tr");
+  let total = 0;
+  for (let i = 0; i < (await rows.count()); i++) {
+    if ((await rows.nth(i).locator(".bill-paid").count()) === 0)
+      total += cents(await rows.nth(i).locator("td:nth-child(4)").innerText());
+  }
+  return total;
 };
 
 test("the Bills card unpaid total equals the Bills left tile, with no due sentence", async ({

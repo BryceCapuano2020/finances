@@ -20,7 +20,7 @@ const flip = (page: Page, category: string) =>
     .filter({ has: rowSwitch(page, category) })
     .click();
 
-test("Overview and Plan show the same average month and the same chip", async ({ page }) => {
+test("Overview and Plan show the same chip and the Plan rows add up to it", async ({ page }) => {
   await openDemo(page, "/spending");
   const hero = page.locator('section[aria-label="Spending pace"]');
   const overviewChip = money(await hero.locator(".compare-chip > span[aria-hidden]").innerText());
@@ -29,9 +29,10 @@ test("Overview and Plan show the same average month and the same chip", async ({
   const chip = flexibleTile(page).locator(".compare-chip > span[aria-hidden]");
   await expect(chip).toBeVisible();
   const planChip = money(await chip.innerText());
-  const planAverage = Math.round((await flexibleRowSums(page)).avg / 100).toLocaleString("en-US");
+  const sums = await flexibleRowSums(page);
+  const planDrift = Math.abs(Math.round((sums.spent - sums.avg) / 100)).toLocaleString("en-US");
   expect(overviewAverage).not.toBe("");
-  expect(planAverage).toBe(overviewAverage);
+  expect(planDrift).toBe(planChip);
   expect(planChip).toBe(overviewChip);
 });
 
