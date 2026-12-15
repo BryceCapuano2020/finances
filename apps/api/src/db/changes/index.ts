@@ -1,5 +1,6 @@
 import type { ChangeBatch, ChangeEntity, ChangeFilter } from "@finances/core";
 import type { ChangeLog } from "./capture.ts";
+import { type GroupUndoOutcome, undoGroup } from "./group.ts";
 import { objectChanges } from "./history.ts";
 import { type ChangePage, changePage } from "./read.ts";
 import { type SessionUndoOutcome, undoSession } from "./session.ts";
@@ -11,6 +12,7 @@ export interface LedgerChanges {
   changes(before: number | null, limit: number, filter?: ChangeFilter): Promise<ChangePage>;
   undoChange(id: string, dryRun: boolean, options?: UndoOptions): Promise<UndoOutcome>;
   undoSession(sessionId: string, options?: UndoOptions): Promise<SessionUndoOutcome>;
+  undoGroup(ids: string[]): Promise<GroupUndoOutcome>;
   objectChanges(entity: ChangeEntity, id: string, limit: number): Promise<ChangeBatch[]>;
 }
 
@@ -18,6 +20,7 @@ export const ledgerChanges = (db: D1Database, log: ChangeLog): LedgerChanges => 
   changes: (before, limit, filter) => changePage(db, before, limit, filter),
   undoChange: (id, dryRun, options) => undoChange(db, log, id, dryRun, options),
   undoSession: (sessionId, options) => undoSession(db, log, sessionId, options),
+  undoGroup: (ids) => undoGroup(db, log, ids),
   objectChanges: (entity, id, limit) => objectChanges(db, entity, id, limit),
 });
 

@@ -79,6 +79,23 @@ const runBatch = (
   counts: { added, updated, removed },
 });
 
+const wholeDollarsToggles = (): ChangeBatch[] =>
+  ["true", "false", "true", "false", "true"].map((after, i) => ({
+    id: `w${5 - i}`,
+    at: `2030-12-10T03:0${5 - i}:00Z`,
+    actor: { kind: "user" },
+    rows: [
+      {
+        entity: "setting",
+        entityId: "preference:whole_dollars",
+        field: "value_json",
+        before: after === "true" ? "false" : "true",
+        after,
+        label: "Whole dollars",
+      },
+    ],
+  }));
+
 export const demoChanges = (): ChangeBatch[] => [
   {
     id: "c1",
@@ -109,6 +126,7 @@ export const demoChanges = (): ChangeBatch[] => [
     counts: { added: 14, updated: 2, removed: 0 },
   },
   runBatch("run-b1", "2030-12-10T06:01:00Z", "item3", 3, 0, 0),
+  ...wholeDollarsToggles(),
   runBatch("run-a2", "2030-12-10T00:02:00Z", "item1", 5, 1, 0),
   {
     id: "c4",

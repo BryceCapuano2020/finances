@@ -162,6 +162,33 @@ describe("change routes", () => {
     expect((await send("POST", "/changes/sessions/nope/undo")).status).toBe(404);
   });
 
+  it("undoes a group in one batch and refuses a second press", async () => {
+    const { send, ledger } = await setup();
+    for (const cents of [100, 200, 300, 400])
+      await send("PUT", "/budget/2030-01/c1", { plannedCents: cents });
+    const before = (await send("GET", "/changes")).body.batches;
+    const ids = before.slice(0, 3).map((b: { id: string }) => b.id);
+    const res = await send("POST", "/changes/group/undo", { ids });
+    expect(res.status).toBe(200);
+    expect(res.body.rows).toEqual([
+      expect.objectContaining({ field: "planned_cents", before: 400, after: 100 }),
+    ]);
+    const after = (await send("GET", "/changes")).body.batches;
+    expect(after).toHaveLength(5);
+    expect(
+      after.slice(1).filter((b: { undoneBy?: string }) => b.undoneBy === res.body.id),
+    ).toHaveLength(3);
+    expect((await send("POST", "/changes/group/undo", { ids })).status).toBe(409);
+    expect((await ledger.changes(null, 50)).batches.filter((b) => b.undoes)).toHaveLength(1);
+  });
+
+  it("rejects a malformed or unknown group", async () => {
+    const { send } = await setup();
+    expect((await send("POST", "/changes/group/undo", { ids: "x" })).status).toBe(400);
+    expect((await send("POST", "/changes/group/undo", { ids: [] })).status).toBe(400);
+    expect((await send("POST", "/changes/group/undo", { ids: ["nope", "none"] })).status).toBe(404);
+  });
+
   it("refuses to undo a sync batch", async () => {
     const { send, ledger } = await setup();
     await ledger.removeTransactions(["t1"]);

@@ -1,13 +1,23 @@
-import { type ChangeBatch, type ChangeRow, type ObjectRef, objectRows } from "@finances/core";
+import {
+  type ChangeBatch,
+  type ChangeGroup,
+  type ChangeRow,
+  type ObjectRef,
+  objectRows,
+} from "@finances/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, errorMessage, getJson, postJson } from "../api.ts";
 import { useRouteReady } from "../components/RouteStage.tsx";
 import { useToast } from "../components/Toast.tsx";
 import { useData } from "../data.tsx";
 import {
+  applyGroupUndo,
   applyUndo,
   batchSummary,
   demoUndo,
+  groupId,
+  groupSummary,
+  groupUndoBatch,
   nameLookup,
   sessionKey,
   sessionPending,
@@ -167,6 +177,22 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
     [demo, object, demoUndone, finish, guarded, nameOf, refresh],
   );
 
+  const undoGroup = useCallback(
+    (group: ChangeGroup) =>
+      guarded(groupId(group), async () => {
+        const ids = group.batches.map((b) => b.id);
+        undone.current += 1;
+        const { skipped = [], ...made }: ChangeBatch & { skipped?: ChangeRow[] } = demo
+          ? groupUndoBatch(group, `undo-${undone.current}`, `${today}${DEMO_CLOCK}`)
+          : await postJson("/api/changes/group/undo", { ids });
+        setBatches((current) => applyGroupUndo(current, ids, made));
+        const message = `Undid ${groupSummary(group, nameOf).what}`;
+        toast.show(skipped.length > 0 ? `${message}, ${skippedLabel(skipped.length)}` : message);
+        if (object && !demo) await refresh();
+      }),
+    [demo, today, object, guarded, nameOf, refresh, toast],
+  );
+
   const undoSession = useCallback(
     (sessionId: string) =>
       guarded(sessionKey(sessionId), async () => {
@@ -231,6 +257,7 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
     nameOf,
     more,
     undo,
+    undoGroup,
     undoSession,
     undoRun,
     retry: load,

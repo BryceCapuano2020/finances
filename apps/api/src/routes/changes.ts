@@ -1,12 +1,14 @@
 import { type ChangeFilter, OBJECT_KINDS } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
-import { boundedInt, isoDate } from "../parse.ts";
+import { boundedInt, isoDate, stringList } from "../parse.ts";
 import { emitFor } from "../telemetry/context.ts";
 import { badRequest, notFound } from "./ledger-respond.ts";
 
 const parseLimit = boundedInt({ min: 1, max: 200, fallback: 50 });
 const parseCursor = boundedInt({ min: 1, max: Number.MAX_SAFE_INTEGER, fallback: 0 });
+
+const parseIds = stringList({ max: 200 });
 
 const conflict = (error: string, rows: unknown[] = []) =>
   Response.json({ error, rows }, { status: 409 });
@@ -64,6 +66,26 @@ export const changeRoutes = (store: () => OverridableLedger) => {
           rows: outcome.batches.reduce((n, b) => n + b.rows.length, 0),
         });
         return c.json({ batches: outcome.batches, skipped: outcome.skipped });
+    }
+  });
+
+  app.post("/changes/group/undo", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { ids?: unknown } | null;
+    const ids = parseIds(body?.ids);
+    if (!ids) return badRequest("ids must be a list of 1 to 200 change ids");
+    const outcome = await store().undoGroup(ids);
+    switch (outcome.kind) {
+      case "missing":
+        return notFound("change");
+      case "sync":
+        return badRequest("undo the sync run");
+      case "undone":
+        return conflict("changes were already undone");
+      case "stale":
+        return conflict("later changes edited the same fields", outcome.rows);
+      case "done":
+        emitFor(c.env, "undo.batch", { kind: "group", rows: outcome.batch.rows.length });
+        return c.json({ ...outcome.batch, skipped: outcome.skipped });
     }
   });
 
