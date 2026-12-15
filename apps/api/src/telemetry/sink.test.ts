@@ -11,6 +11,7 @@ const point = {
   presentationMs: 1,
   requests: 1,
   serverMs: 1,
+  settledMs: 1,
 } as const;
 
 it("writes an analytics row indexed by tenant", () => {
