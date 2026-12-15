@@ -2,7 +2,6 @@ import type { Category } from "@finances/core";
 import { memo } from "react";
 import { formatCents } from "../../lib/format.ts";
 import type { Transaction } from "../../lib/merchant.ts";
-import { needsCheck } from "../../lib/merchant.ts";
 import { plannedLabel } from "../../lib/moneyInput.ts";
 import type { NetCost } from "../../lib/paybacks.ts";
 import { merchantId } from "../../lib/trend.ts";
@@ -102,11 +101,6 @@ export const TxRow = memo(
             </span>
             <span className={category ? "muted" : "caution"}>
               {category?.name ?? "Uncategorized"}
-              {needsCheck(tx.categoryConfidence) ? (
-                <span className="tag check-mark" title="Category may be wrong">
-                  Check
-                </span>
-              ) : null}
             </span>
             <span className={`num r ${amount.tone}`}>
               {amount.text}

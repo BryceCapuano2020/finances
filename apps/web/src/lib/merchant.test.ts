@@ -1,13 +1,6 @@
 import type { Category } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import {
-  asMerchant,
-  displayName,
-  filterCategories,
-  initials,
-  needsCheck,
-  rowTitle,
-} from "./merchant.ts";
+import { asMerchant, displayName, filterCategories, initials, rowTitle } from "./merchant.ts";
 
 describe("initials", () => {
   it("takes up to two capitals", () => {
@@ -16,16 +9,6 @@ describe("initials", () => {
     expect(initials("Payroll")).toBe("P");
     expect(initials("  ")).toBe("?");
     expect(initials("Venmo - Personal")).toBe("VP");
-  });
-});
-
-describe("needsCheck", () => {
-  it("flags low and unknown confidence only", () => {
-    expect(needsCheck("low")).toBe(true);
-    expect(needsCheck("unknown")).toBe(true);
-    expect(needsCheck("medium")).toBe(false);
-    expect(needsCheck("very_high")).toBe(false);
-    expect(needsCheck(undefined)).toBe(false);
   });
 });
 

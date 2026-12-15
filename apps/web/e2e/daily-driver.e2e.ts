@@ -67,7 +67,7 @@ test.describe("review inbox", () => {
 });
 
 test.describe("logos and confidence", () => {
-  test("shows a 20px round logo, initials as the fallback and a Check marker", async ({ page }) => {
+  test("shows a 20px round logo, and initials as the fallback", async ({ page }) => {
     const img = row(page, "Corner Market").locator("img.logo");
     const box = (await img.boundingBox()) ?? { width: 0, height: 0 };
     expect(Math.round(box.width)).toBe(20);
@@ -75,8 +75,6 @@ test.describe("logos and confidence", () => {
     expect(await img.evaluate((el) => getComputedStyle(el).borderRadius)).toBe("50%");
     await expect(row(page, "Bluebird Coffee").locator(".logo-initials svg")).toHaveCount(1);
     await expect(row(page, "Sam Rivera").locator(".logo-initials")).toHaveText("SR");
-    await expect(row(page, "Pine Street Hardware")).toContainText("Check");
-    await expect(row(page, "Corner Market")).not.toContainText("Check");
   });
 });
 
