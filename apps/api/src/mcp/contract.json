@@ -4400,6 +4400,13 @@
             "type": "string",
             "minLength": 1
           },
+          "change_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
           "session_id": {
             "type": "string",
             "minLength": 1

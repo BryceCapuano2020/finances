@@ -3,12 +3,15 @@ import { describe, expect, it } from "vitest";
 import { demoChanges } from "./../fixtureChanges.ts";
 import {
   actorView,
+  applyGroupUndo,
   applyUndo,
   batchSummary,
   dayEntries,
   demoUndo,
   fieldLabel,
   groupBatchesByDay,
+  groupSummary,
+  groupUndoBatch,
   markUndone,
   nameLookup,
   rowView,
@@ -57,7 +60,7 @@ describe("activity", () => {
 
   it("groups consecutive batches by day", () => {
     const groups = groupBatchesByDay(demoChanges());
-    expect(groups.map((g) => g.batches.length)).toEqual([8, 5]);
+    expect(groups.map((g) => g.batches.length)).toEqual([13, 5]);
   });
 
   it("prefixes undo batches and reverses their rows", () => {
@@ -112,5 +115,25 @@ describe("activity", () => {
     const next = applyUndo(demoChanges(), { batches: [a, b], skipped: [] });
     expect(next.slice(0, 2).map((x) => x.id)).toEqual(["u2", "u1"]);
     expect(next.filter((x) => x.undoneBy).map((x) => x.id)).toEqual(["c1", "c2", "c6"]);
+  });
+
+  it("groups five setting toggles into one entry that undoes to the first value", () => {
+    const entries = dayEntries(demoChanges().filter((b) => b.id.startsWith("w")));
+    expect(entries.map((e) => e.kind)).toEqual(["group"]);
+    const group = entries[0]?.kind === "group" ? entries[0].group : null;
+    if (!group) throw new Error("missing group");
+    expect(groupSummary(group, nameOf)).toEqual({
+      what: "Setting Whole dollars",
+      from: "No",
+      to: "Yes",
+    });
+    const made = groupUndoBatch(group, "u1", "2030-12-10T08:00:00Z");
+    expect(made.rows).toEqual([expect.objectContaining({ before: "true", after: "false" })]);
+    const next = applyGroupUndo(
+      demoChanges(),
+      group.batches.map((b) => b.id),
+      made,
+    );
+    expect(next.filter((b) => b.undoneBy === "u1")).toHaveLength(5);
   });
 });

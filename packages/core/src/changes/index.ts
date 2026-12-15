@@ -1,3 +1,4 @@
+export { type ChangeEntry, type ChangeGroup, groupChanges, groupUndoRows } from "./group.ts";
 export { inverseRows } from "./inverse.ts";
 export { movedCents } from "./moved.ts";
 export { objectRows } from "./object.ts";

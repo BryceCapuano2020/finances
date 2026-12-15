@@ -1,0 +1,109 @@
+import { type ChangeBatch, type ChangeRow, isStale } from "@finances/core";
+import { byKeys, type ChangeLog } from "./capture.ts";
+import { changeBatch, parseRecord, type StoredRow, storedRows, toChangeRows } from "./read.ts";
+import { type Restore, restoreStatements } from "./restore.ts";
+import { snapshotSql, storedKeys } from "./snapshot.ts";
+import { tracked } from "./tracked.ts";
+
+export type GroupUndoOutcome =
+  | { kind: "missing" }
+  | { kind: "sync" }
+  | { kind: "undone" }
+  | { kind: "stale"; rows: ChangeRow[] }
+  | { kind: "preview"; rows: ChangeRow[]; skipped: ChangeRow[] }
+  | { kind: "done"; batch: ChangeBatch; skipped: ChangeRow[] };
+
+const ordered = async (db: D1Database, ids: string[]) =>
+  (
+    await db
+      .prepare(
+        "SELECT id, undone_by, actor_json FROM change_batches WHERE id IN (SELECT value FROM json_each(?)) ORDER BY seq",
+      )
+      .bind(JSON.stringify(ids))
+      .all<{ id: string; undone_by: string | null; actor_json: string }>()
+  ).results;
+
+const rowKey = (r: StoredRow) => `${r.tbl}${r.key_json}`;
+
+const currentJson = async (db: D1Database, batchId: string, tbl: string) => {
+  const def = tracked(tbl);
+  const found = await db
+    .prepare(
+      `SELECT key_json, ${snapshotSql(def, storedKeys(def))} AS now_json FROM change_rows WHERE batch_id = ? AND tbl = ?`,
+    )
+    .bind(batchId, tbl)
+    .all<{ key_json: string; now_json: string | null }>();
+  return found.results.map((r) => [`${tbl}${r.key_json}`, r.now_json] as const);
+};
+
+const netRows = (batchRows: StoredRow[][]) => {
+  const net = new Map<string, StoredRow>();
+  for (const rows of batchRows)
+    for (const row of rows) {
+      const start = net.get(rowKey(row));
+      net.set(rowKey(row), start ? { ...start, after_json: row.after_json } : row);
+    }
+  return [...net.values()];
+};
+
+export const undoGroup = async (
+  db: D1Database,
+  log: ChangeLog,
+  ids: string[],
+  dryRun = false,
+): Promise<GroupUndoOutcome> => {
+  const found = await ordered(db, ids);
+  if (found.length !== ids.length) return { kind: "missing" };
+  const newest = found.at(-1);
+  if (!newest) return { kind: "missing" };
+  if (found.some((b) => JSON.parse(b.actor_json).kind === "sync")) return { kind: "sync" };
+  if (found.some((b) => b.undone_by)) return { kind: "undone" };
+  const batchRows = await Promise.all(found.map((b) => storedRows(db, b.id)));
+  const current = new Map<string, string | null>();
+  for (const [i, rows] of batchRows.entries())
+    for (const tbl of new Set(rows.map((r) => r.tbl)))
+      for (const [k, v] of await currentJson(db, found[i]?.id ?? "", tbl)) current.set(k, v);
+  const changed = netRows(batchRows).filter((r) => r.before_json !== r.after_json);
+  const stale = (r: StoredRow) =>
+    isStale(
+      parseRecord(r.before_json),
+      parseRecord(r.after_json),
+      parseRecord(current.get(rowKey(r)) ?? null),
+    );
+  const fresh = changed.filter((r) => !stale(r));
+  const skipped = changed.filter(stale).flatMap(toChangeRows);
+  if (!fresh.length) return changed.length ? { kind: "stale", rows: skipped } : { kind: "undone" };
+  if (dryRun)
+    return {
+      kind: "preview",
+      rows: fresh.flatMap(toChangeRows).map((r) => ({ ...r, before: r.after, after: r.before })),
+      skipped,
+    };
+  const undoId = crypto.randomUUID();
+  const restores: Restore[] = fresh.map((r) => ({
+    table: r.tbl,
+    key: JSON.parse(r.key_json),
+    from: parseRecord(r.after_json),
+    to: parseRecord(r.before_json),
+  }));
+  const tables = [...new Set(fresh.map((r) => r.tbl))];
+  await log.write(
+    tables.map((t) =>
+      byKeys(
+        t,
+        fresh.filter((r) => r.tbl === t).map((r) => JSON.parse(r.key_json) as unknown[]),
+      ),
+    ),
+    [
+      ...restoreStatements(db, restores),
+      db
+        .prepare(
+          "UPDATE change_batches SET undone_by = ?1 WHERE id IN (SELECT value FROM json_each(?2)) AND undone_by IS NULL",
+        )
+        .bind(undoId, JSON.stringify(ids)),
+    ],
+    { undoes: newest.id, id: undoId },
+  );
+  const made = await changeBatch(db, undoId);
+  return made ? { kind: "done", batch: made, skipped } : { kind: "undone" };
+};

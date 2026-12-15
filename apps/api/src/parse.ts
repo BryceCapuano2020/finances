@@ -20,3 +20,13 @@ export const boundedNumber =
     typeof value === "number" && Number.isFinite(value) && value >= min && value <= max
       ? value
       : null;
+
+export const stringList =
+  ({ max }: { max: number }) =>
+  (value: unknown): string[] | null =>
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.length <= max &&
+    value.every((v) => typeof v === "string" && v.length > 0)
+      ? [...new Set<string>(value)]
+      : null;

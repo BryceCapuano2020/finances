@@ -120,6 +120,49 @@ describe("undo_change with session_id", () => {
   });
 });
 
+describe("undo_change with change_ids", () => {
+  const edit = (id: string, notes: string) => ({ ids: [id], set: { notes } });
+
+  it("undoes a group as one batch, replays a retry once, and the undo can be undone", async () => {
+    const f = await writeFixture();
+    const start = await f.dump();
+    await must(f, "update_transactions", edit("t1", "a"));
+    await must(f, "update_transactions", edit("t1", "b"));
+    const after = await f.dump();
+    const ids = (await f.batches()).map((b) => b.id);
+    const dry = await must(f, "undo_change", { change_ids: ids, dry_run: true });
+    expect(dry.rows_changed).toBe(1);
+    expect(await f.dump()).toEqual(after);
+    const args = { change_ids: ids, idempotency_key: "g1" };
+    const undo = await must(f, "undo_change", args);
+    expect(await f.dump()).toEqual(start);
+    expect(await must(f, "undo_change", args)).toEqual(undo);
+    expect(await f.batches()).toHaveLength(3);
+    await must(f, "undo_change", { change_id: undo.change_id });
+    expect(await f.dump()).toEqual(after);
+  });
+
+  it("needs exactly one selector and refuses an undone or unknown group", async () => {
+    const f = await writeFixture();
+    expect(await f.call("undo_change", { change_ids: ["a"], session_id: "s" })).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+    expect(await f.call("undo_change", { change_ids: ["nope", "none"] })).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+    await must(f, "update_transactions", edit("t1", "a"));
+    await must(f, "update_transactions", edit("t1", "b"));
+    const ids = (await f.batches()).map((b) => b.id);
+    await must(f, "undo_change", { change_ids: ids });
+    expect(await f.call("undo_change", { change_ids: ids })).toMatchObject({
+      ok: false,
+      error: { code: "already_undone" },
+    });
+  });
+});
+
 describe("update_account with source manual", () => {
   it("keeps an account whose feed ended, previews first, and undoes", async () => {
     const f = await writeFixture();

@@ -31,6 +31,22 @@ const preview = async (ctx: ToolContext, changeId: string): Promise<Preview> => 
   return found.ok ? ok({ rows: outcome.rows, skipped: outcome.skipped }) : found;
 };
 
+const previewGroup = async (ctx: ToolContext, ids: string[]): Promise<Preview> => {
+  const outcome = await ctx.ledger.undoGroup(ids, true);
+  if (outcome.kind === "missing") return refuse("not_found", "No change with one of those ids");
+  if (outcome.kind === "sync")
+    return refuse("sync_not_undoable", "Bank sync changes cannot be undone");
+  if (outcome.kind === "undone")
+    return refuse("already_undone", "These changes were already undone");
+  if (outcome.kind === "stale")
+    return refuse("stale", "Every row was edited since these changes", {
+      details: { entity_ids: outcome.rows.map((r) => r.entityId) },
+    });
+  if (outcome.kind !== "preview") return refuse("stale", "These changes cannot be previewed");
+  const found = await reachable(ctx, outcome.rows);
+  return found.ok ? ok({ rows: outcome.rows, skipped: outcome.skipped }) : found;
+};
+
 const previewSession = async (ctx: ToolContext, sessionId: string): Promise<Preview> => {
   const { batches } = await ctx.ledger.changes(null, SESSION_PAGE, { sessionId });
   if (!batches.length) return refuse("not_found", "No session with that id");
@@ -56,13 +72,16 @@ const previewSession = async (ctx: ToolContext, sessionId: string): Promise<Prev
 
 interface Target {
   change_id?: string;
+  change_ids?: string[];
   session_id?: string;
 }
 
 const targetOf = (args: Target) =>
   args.session_id
     ? ({ kind: "session", id: args.session_id } as const)
-    : ({ kind: "change", id: args.change_id as string } as const);
+    : args.change_ids
+      ? ({ kind: "group", ids: args.change_ids } as const)
+      : ({ kind: "change", id: args.change_id as string } as const);
 
 type UndoOps = ReturnType<typeof targetOf>;
 
@@ -70,8 +89,12 @@ export const undoChangeTool = defineWriteTool<Target, UndoOps>({
   name: "undo_change",
   title: "Undo change",
   description:
-    "Reverses one change, or every change of a session with session_id. Deleted items come back. Rows edited since are skipped and reported. An undo is itself a change. Bank sync changes are refused.",
-  input: { change_id: { kind: "id", optional: true }, session_id: { kind: "id", optional: true } },
+    "Reverses one change, every change of a session with session_id, or a list of changes as one batch with change_ids. Deleted items come back. Rows edited since are skipped and reported. An undo is itself a change. Bank sync changes are refused.",
+  input: {
+    change_id: { kind: "id", optional: true },
+    change_ids: { kind: "list", of: { kind: "id" }, optional: true },
+    session_id: { kind: "id", optional: true },
+  },
   annotations: {
     readOnlyHint: false,
     destructiveHint: false,
@@ -80,13 +103,20 @@ export const undoChangeTool = defineWriteTool<Target, UndoOps>({
   },
   limits: "exempt",
   async plan(args, ctx) {
-    if (Boolean(args.change_id) === Boolean(args.session_id))
-      return refuse("invalid_input", "Give change_id or session_id, not both");
+    const given = [
+      args.change_id,
+      args.change_ids?.length ? args.change_ids : undefined,
+      args.session_id,
+    ];
+    if (given.filter(Boolean).length !== 1)
+      return refuse("invalid_input", "Give exactly one of change_id, change_ids or session_id");
     const target = targetOf(args);
     const found =
       target.kind === "session"
         ? await previewSession(ctx, target.id)
-        : await preview(ctx, target.id);
+        : target.kind === "group"
+          ? await previewGroup(ctx, target.ids)
+          : await preview(ctx, target.id);
     if (!found.ok) return found;
     const { rows, skipped } = found.value;
     return ok({
@@ -100,6 +130,10 @@ export const undoChangeTool = defineWriteTool<Target, UndoOps>({
     const stale = refuse("stale", "Rows changed while undoing. Preview again");
     if (target.kind === "change") {
       const outcome = await ctx.ledger.undoChange(target.id, false);
+      return outcome.kind === "done" ? ok({ changeId: outcome.batch.id }) : stale;
+    }
+    if (target.kind === "group") {
+      const outcome = await ctx.ledger.undoGroup(target.ids);
       return outcome.kind === "done" ? ok({ changeId: outcome.batch.id }) : stale;
     }
     const outcome = await ctx.ledger.undoSession(target.id);

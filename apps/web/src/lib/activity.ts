@@ -2,9 +2,12 @@ import {
   type Category,
   type ChangeActor,
   type ChangeBatch,
+  type ChangeGroup,
   type ChangeRow,
   type ChangeSummary,
   changeSummary,
+  groupChanges,
+  groupUndoRows,
   inverseRows,
   movedCents,
   type NameOf,
@@ -92,6 +95,8 @@ export const nameLookup =
       if (value === null) return "Uncategorized";
       return categories.find((c) => c.id === value)?.name;
     }
+    if (field === "value_json" && (value === "true" || value === "false"))
+      return value === "true" ? "Yes" : "No";
     if (FLAG_FIELDS.has(field) && (value === 0 || value === 1 || typeof value === "boolean"))
       return value ? "Yes" : "No";
     return undefined;
@@ -165,12 +170,18 @@ export const isRunBatch = (batch: ChangeBatch): boolean =>
 
 export type DayEntry =
   | { kind: "batch"; batch: ChangeBatch }
+  | { kind: "group"; group: ChangeGroup }
   | { kind: "run"; sessionId: string; batches: ChangeBatch[] }
   | { kind: "session"; sessionId: string; batches: ChangeBatch[] };
 
 export const dayEntries = (batches: ChangeBatch[]): DayEntry[] => {
   const entries: DayEntry[] = [];
-  for (const batch of batches) {
+  for (const item of groupChanges(batches)) {
+    if (item.kind === "group") {
+      entries.push(item);
+      continue;
+    }
+    const { batch } = item;
     const last = entries.at(-1);
     const kind = isRunBatch(batch) ? "run" : "session";
     if (batch.sessionId && last?.kind === kind && last.sessionId === batch.sessionId)
@@ -196,7 +207,16 @@ export interface UndoResult {
 export const applyUndo = (current: ChangeBatch[], result: UndoResult): ChangeBatch[] => {
   const made = [...result.batches].sort((a, b) => b.at.localeCompare(a.at));
   const marked = made.reduce(
-    (list, m) => (m.undoes ? markUndone(list, m.undoes, m.id) : list),
+    (list, m) =>
+      m.undoes
+        ? markUndone(
+            list.map(({ undoneBy, ...rest }) =>
+              undoneBy === m.undoes ? rest : { ...rest, ...(undoneBy ? { undoneBy } : {}) },
+            ),
+            m.undoes,
+            m.id,
+          )
+        : list,
     current,
   );
   return [...made, ...marked];
@@ -226,3 +246,46 @@ export const undoneAt = (batch: ChangeBatch, batches: ChangeBatch[]): string | n
   const undoer = batches.find((b) => b.id === batch.undoneBy);
   return undoer ? timeLabel(undoer.at) : null;
 };
+
+export const groupId = (group: ChangeGroup): string => `group:${group.id}`;
+
+export const groupCount = (group: ChangeGroup): string => `${group.batches.length} changes`;
+
+export const groupSummary = (group: ChangeGroup, nameOf: NameOf): ChangeSummary => {
+  const newest = group.batches[0] as ChangeBatch;
+  const net = changeSummary(
+    { ...newest, rows: group.rows.length ? group.rows : newest.rows },
+    nameOf,
+    moneyOptions(),
+  );
+  if (group.noNet) return { ...net, from: null, to: "No net change" };
+  if (group.created) return { ...net, from: null, to: "Created" };
+  return net;
+};
+
+export const createdValue = (group: ChangeGroup, nameOf: NameOf): string | null => {
+  const after = group.rows[0]?.after;
+  if (!group.created || !after || typeof after !== "object" || Array.isArray(after)) return null;
+  const fields = Object.entries(after).slice(1);
+  const [field, value] = fields[0] ?? [];
+  return fields.length === 1 && field !== undefined && value !== undefined
+    ? showValue(field, value, nameOf, moneyOptions())
+    : null;
+};
+
+export const groupUndoBatch = (group: ChangeGroup, id: string, at: string): ChangeBatch => ({
+  id,
+  at,
+  actor: { kind: "user" },
+  undoes: group.id,
+  rows: groupUndoRows(group),
+});
+
+export const applyGroupUndo = (
+  current: ChangeBatch[],
+  ids: string[],
+  made: ChangeBatch,
+): ChangeBatch[] => [
+  made,
+  ...current.map((b) => (ids.includes(b.id) ? { ...b, undoneBy: made.id } : b)),
+];

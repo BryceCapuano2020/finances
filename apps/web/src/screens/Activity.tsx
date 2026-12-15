@@ -5,10 +5,11 @@ import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useActivity } from "../hooks/useActivity.ts";
 import { useResume } from "../hooks/useResume.ts";
-import { dayEntries, dayLabel, groupBatchesByDay, isRunBatch } from "../lib/activity.ts";
+import { dayEntries, dayLabel, groupBatchesByDay, groupId, isRunBatch } from "../lib/activity.ts";
 import { isRunUndo, newestRunIds, runView, type SyncRunView } from "../lib/syncRuns.ts";
 import { useLocation } from "../router.ts";
 import { BatchRow } from "./activity/BatchRow.tsx";
+import { GroupRow } from "./activity/GroupRow.tsx";
 import { PausedRow, RunRow } from "./activity/RunRow.tsx";
 import { SessionRow } from "./activity/SessionRow.tsx";
 import "./activity/activity.css";
@@ -42,6 +43,7 @@ export const Activity = () => {
     nameOf,
     more,
     undo,
+    undoGroup,
     undoSession,
     undoRun,
     retry,
@@ -115,7 +117,15 @@ export const Activity = () => {
           {index === 0 ? pausedList : null}
           <ul className="act-list">
             {dayEntries(group.batches).map((entry) =>
-              entry.kind === "run" ? (
+              entry.kind === "group" ? (
+                <GroupRow
+                  key={groupId(entry.group)}
+                  group={entry.group}
+                  nameOf={nameOf}
+                  busy={busyId === groupId(entry.group)}
+                  onUndo={undoGroup}
+                />
+              ) : entry.kind === "run" ? (
                 runs.has(entry.sessionId) ? (
                   <RunRow
                     key={entry.sessionId}
