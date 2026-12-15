@@ -6,8 +6,12 @@
   "compatibility_flags": ["global_fetch_strictly_public"],
   "minify": true,
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
   },
+  "analytics_engine_datasets": [{ "binding": "METRICS", "dataset": "ingot_metrics" }],
   "triggers": {
     "crons": ["0 */6 * * *"]
   },
