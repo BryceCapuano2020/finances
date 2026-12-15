@@ -29,6 +29,14 @@ No new features merge until the gate runs. Fixes, the Chase confirm repair and t
 7. **Taste.** Product Vision sends taste questions to the owner in batches, with screenshots. Nothing else waits on the owner.
 8. **Nightly.** Read-only checks run on production: a UX sweep, a Monarch tie-out and an observability error read. New issues become specs.
 
+## Mechanics
+- Verdict file: `<git-common-dir>/merge-logs/verdicts/<head-sha>.md`, with a line reading exactly `Verdict: PASS` or `Verdict: FAIL`.
+- Holdouts: `<git-common-dir>/holdout/<feature>/*.e2e.ts`. They run from `apps/web/e2e/holdout/<feature>/`, so imports start with `../../`, and each sets its browser and viewport with `test.use`.
+- A PR names its feature with a `feature:<name>` label or a `Feature: <name>` line in its body.
+- Every PR that touches `apps/` or `packages/` needs a verdict, fixes included. Only `--owner-approved` skips it.
+- Verifier browser runs go through `scripts/verify-slot.sh <command>`, which allows 2 at a time.
+- Only the holdout author writes holdouts, and only a verifier writes verdicts. The gate cannot tell who wrote a file, so this rule is on the agents.
+
 ## Owner touchpoints
 - taste batches
 - gate-file approvals
