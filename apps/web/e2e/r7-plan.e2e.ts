@@ -248,3 +248,17 @@ test("on a phone each sinking fund figure has its label above it", async ({ page
   const tops = await cells.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
   expect(new Set(tops).size).toBe(1);
 });
+
+for (const view of ["Against avg month", "Against plan"] as const) {
+  test(`the Bills column reads Amount ${view}, on a phone too`, async ({ page }) => {
+    await openDemo(page, "/plan");
+    await page.getByRole("button", { name: view, exact: true }).click();
+    await expect(group(page, "Bills").getByRole("columnheader", { name: "Amount" })).toHaveCount(1);
+    await expect(group(page, "Bills").getByRole("columnheader", { name: "Plan" })).toHaveCount(0);
+    await page.setViewportSize({ width: 375, height: 812 });
+    const label = await row(page, "Bills", "Rent")
+      .locator("td[data-label]")
+      .evaluate((e) => getComputedStyle(e, "::before").content);
+    expect(label).toBe('"Amount"');
+  });
+}

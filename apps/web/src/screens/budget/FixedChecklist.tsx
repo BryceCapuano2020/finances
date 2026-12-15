@@ -45,7 +45,7 @@ export const FixedChecklist = ({
       }
       flush
     >
-      <PlanTable label="Bills" heads={["Name", "Due", "Plan", "Status"]} editing={editing}>
+      <PlanTable label="Bills" heads={["Name", "Due", "Amount", "Status"]} editing={editing}>
         {rows.map((r) => (
           <tr key={r.id} className={`plan-row plan-bill ${off.includes(r.id) ? "off" : ""}`}>
             <th scope="row" className="plan-name">
@@ -58,7 +58,7 @@ export const FixedChecklist = ({
             </th>
             <td />
             <td className="num r muted">{r.date ? shortDate(r.date) : null}</td>
-            <td className="num r">
+            <td className="num r" data-label="Amount">
               <PlanCell
                 name={r.name}
                 cents={r.plannedCents}
