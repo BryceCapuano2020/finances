@@ -1,5 +1,5 @@
 import { addMonths, monthOf } from "../dates.ts";
-import type { Account, Cents, Goal, IsoDate, IsoMonth } from "../domain.ts";
+import type { Account, Cents, Goal, IsoDate, IsoMonth, Transaction } from "../domain.ts";
 
 export interface GoalProgress {
   savedCents: Cents;
@@ -16,15 +16,23 @@ export const MAX_MONEY_CENTS = 1_000_000_000;
 export const goalAccounts = (accounts: Account[]): Account[] =>
   accounts.filter((a) => !a.closedOn && a.type !== "credit" && a.type !== "loan");
 
-const savedFrom = (goal: Goal, accounts: Account[]): Cents => {
-  if (!goal.accountIds?.length) return goal.currentCents;
+export const goalContributions = (transactions: Transaction[], goalId: string): Cents =>
+  transactions.reduce((sum, t) => (t.goalId === goalId ? sum + Math.abs(t.amountCents) : sum), 0);
+
+const savedFrom = (goal: Goal, accounts: Account[], contributed: Cents): Cents => {
+  if (!goal.accountIds?.length) return goal.currentCents + contributed;
   const linked = new Set(goal.accountIds);
   const total = accounts.reduce((s, a) => (linked.has(a.id) ? s + a.balanceCents : s), 0);
   return Math.max(0, total);
 };
 
-export const goalProgress = (goal: Goal, accounts: Account[], today: IsoDate): GoalProgress => {
-  const savedCents = savedFrom(goal, accounts);
+export const goalProgress = (
+  goal: Goal,
+  accounts: Account[],
+  today: IsoDate,
+  contributed: Cents = 0,
+): GoalProgress => {
+  const savedCents = savedFrom(goal, accounts, contributed);
   const ratio = goal.targetCents > 0 ? savedCents / goal.targetCents : 0;
   const done = goal.targetCents > 0 && savedCents >= goal.targetCents;
   const months = Math.max(0, Math.ceil((goal.targetCents - savedCents) / goal.monthlyPlannedCents));

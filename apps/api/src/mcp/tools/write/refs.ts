@@ -4,7 +4,7 @@ import { refuse } from "../../plan/command-tool.ts";
 
 export type Reference = Pick<
   Snapshot,
-  "accounts" | "categories" | "tags" | "rules" | "budget" | "recurring"
+  "accounts" | "categories" | "tags" | "rules" | "budget" | "recurring" | "goals"
 >;
 
 export const reference = (ctx: ToolContext): Promise<Reference> =>

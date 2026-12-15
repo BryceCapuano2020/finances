@@ -41,6 +41,9 @@ describe("updateTransaction", () => {
               notes: null,
               reviewed: null,
               count_as_spending: null,
+              merchant: null,
+              date: null,
+              goal_id: null,
               updated_at: NOW,
             },
           },
@@ -98,6 +101,23 @@ describe("updateTransaction", () => {
     expect(planned.ok && planned.plan.preview).toEqual([
       { entity: "transaction", entityId: "t1", field: "reviewed", before: 1, after: 0 },
     ]);
+  });
+
+  it("trims a merchant name and refuses an empty one", () => {
+    expect(updateTransaction.parse({ id: "t1", set: { merchant: " Corner Cafe " } })).toEqual({
+      ok: true,
+      value: { id: "t1", set: { merchant: "Corner Cafe" } },
+    });
+    expect(updateTransaction.parse({ id: "t1", set: { merchant: "  " } }).ok).toBe(false);
+    expect(updateTransaction.parse({ id: "t1", set: { merchant: "x".repeat(101) } }).ok).toBe(
+      false,
+    );
+  });
+
+  it("refuses a goal that does not exist", () => {
+    expect(
+      updateTransaction.plan([transaction, null, null], { id: "t1", set: { goalId: "g9" } }, NOW),
+    ).toMatchObject({ ok: false, code: "not_found", message: "goal not found" });
   });
 
   it("refuses a missing transaction", () => {

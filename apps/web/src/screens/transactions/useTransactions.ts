@@ -6,7 +6,7 @@ import { useEditors } from "../../hooks/useEditors.ts";
 import { countedRows } from "../../lib/countedList.ts";
 import type { Transaction } from "../../lib/merchant.ts";
 import { queryParams } from "../../lib/transactionFilters.ts";
-import type { TxPatch } from "../../lib/transactionPatch.ts";
+import { patchRow, renameIn, sameMerchantIds, type TxPatch } from "../../lib/transactionPatch.ts";
 
 const PAGE_SIZE = 500;
 const FROM = "2000-01-01";
@@ -74,11 +74,21 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
 
   const patch = async (id: string, change: TxPatch) => {
     const before = live.find((t) => t.id === id);
-    setLive((list) => list.map((t) => (t.id === id ? ({ ...t, ...change } as Transaction) : t)));
+    setLive((list) => list.map((t) => (t.id === id ? patchRow(t, change) : t)));
     await patchTransaction(id, change).catch((e: unknown) => {
       setLive((list) => list.map((t) => (t.id === id && before ? before : t)));
       throw e;
     });
+  };
+
+  const renameAll = async (from: string, to: string, exceptId: string) => {
+    const ids = sameMerchantIds(live, from, exceptId);
+    setLive((list) => renameIn(list, ids, to));
+    const undo = await editors.renameMerchant(from, to, exceptId);
+    return async () => {
+      setLive((list) => renameIn(list, ids, from));
+      await undo();
+    };
   };
 
   const setTags = async (id: string, tagIds: string[]) => {
@@ -93,6 +103,7 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
     error,
     loadMore,
     patch,
+    renameAll,
     setTags,
   };
 };

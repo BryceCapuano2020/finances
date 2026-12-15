@@ -70,6 +70,7 @@ export interface TransactionRow {
   counterparty: string | null;
   tag_ids_json: string;
   count_as_spending: number | null;
+  goal_id: string | null;
   category_from_user: number;
   notes: string;
   pending: number;
@@ -92,6 +93,7 @@ export interface RecurringRow {
   category_id: string | null;
   last_date: string | null;
   next_date: string | null;
+  decision?: string | null;
 }
 
 export interface GoalRow {
@@ -182,6 +184,7 @@ export const toTransaction = (r: TransactionRow): Transaction => {
     ...(r.counterparty ? { counterparty: r.counterparty } : {}),
     ...(tagIds.length ? { tagIds } : {}),
     ...(r.count_as_spending === null ? {} : { countAsSpending: r.count_as_spending === 1 }),
+    ...(r.goal_id ? { goalId: r.goal_id } : {}),
     notes: r.notes,
     pending: r.pending === 1,
     reviewed: r.reviewed === 1,
@@ -204,6 +207,7 @@ export const toStream = (r: RecurringRow): RecurringStream => ({
   categoryId: r.category_id,
   lastDate: r.last_date,
   nextDate: r.next_date,
+  ...(r.decision === "rejected" ? { rejected: true } : {}),
 });
 
 const linkedAccounts = (json: string): Pick<Goal, "accountIds"> => {

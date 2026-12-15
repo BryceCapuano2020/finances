@@ -10,9 +10,16 @@ export const transactionObject = {
   properties: {
     id: { column: "id", kind: "id", editable: false },
     accountId: { column: "account_id", kind: "ref", relation: "account", editable: false },
-    date: { column: "date", kind: "date", editable: false },
+    syncedDate: { column: "date", kind: "date", editable: false },
+    date: { column: "transaction_overrides.date", kind: "date", editable: true },
     amountCents: { column: "amount_cents", kind: "cents", editable: false },
-    merchant: { column: "merchant", kind: "ref", relation: "merchant", editable: false },
+    syncedMerchant: { column: "merchant", kind: "text", editable: false },
+    merchant: {
+      column: "transaction_overrides.merchant",
+      kind: "ref",
+      relation: "merchant",
+      editable: true,
+    },
     rawDescription: { column: "raw_description", kind: "text", editable: false },
     syncedCategoryId: {
       column: "category_id",
@@ -61,6 +68,13 @@ export const transactionObject = {
     countAsSpending: {
       column: "transaction_overrides.count_as_spending",
       kind: "boolean",
+      editable: true,
+    },
+    goalId: {
+      column: "transaction_overrides.goal_id",
+      kind: "ref",
+      relation: "goal",
+      nullable: true,
       editable: true,
     },
     tagIds: { column: "transaction_tags.tag_id", kind: "refs", relation: "tag", editable: false },

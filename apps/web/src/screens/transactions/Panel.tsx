@@ -9,7 +9,7 @@ import { Select } from "../../components/Select.tsx";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
 import { useOpenObject } from "../../hooks/useOpenObject.ts";
-import { fullDate, shortDate } from "../../lib/dates.ts";
+import { shortDate } from "../../lib/dates.ts";
 import { formatCents } from "../../lib/format.ts";
 import { ruleHref } from "../../lib/hashRoute.ts";
 import { displayName, type Transaction } from "../../lib/merchant.ts";
@@ -17,9 +17,10 @@ import { merchantTarget } from "../../lib/objectData.ts";
 import type { NetCost } from "../../lib/paybacks.ts";
 import { categoryRule } from "../../lib/ruleSource.ts";
 import { whenView } from "../../lib/ruleView.ts";
-import type { TxPatch } from "../../lib/transactionPatch.ts";
+import { editableMerchant, rowStream, type TxPatch } from "../../lib/transactionPatch.ts";
 import { txAmount } from "../../lib/txAmount.ts";
-import { CheckMark } from "./CheckMark.tsx";
+import { PanelToggles } from "./PanelToggles.tsx";
+import { RenameOffer } from "./RenameOffer.tsx";
 import { RuleOffer } from "./RuleOffer.tsx";
 import { TagEditor } from "./TagEditor.tsx";
 import "./transactions.css";
@@ -36,6 +37,8 @@ export const Panel = ({
   onSetTags,
   onCreateTag,
   onSave,
+  onRenameAll,
+  onSetRecurring,
   onToggleReviewed,
   onClose,
 }: {
@@ -49,18 +52,27 @@ export const Panel = ({
   onSetTags: (tagIds: string[]) => Promise<void>;
   onCreateTag: (name: string) => Promise<Tag>;
   onSave: (patch: TxPatch) => Promise<void>;
+  onRenameAll: (from: string, to: string) => Promise<() => Promise<void>>;
+  onSetRecurring: (streamId: string, on: boolean) => Promise<void>;
   onToggleReviewed?: (reviewed: boolean) => unknown;
   onClose: (byMouse: boolean) => void;
 }) => {
   const toast = useToast();
   const { allAccounts, snapshot } = useData();
+  const merchant = editableMerchant(tx);
   const [notes, setNotes] = useState(tx.notes);
+  const [name, setName] = useState(merchant);
+  const [date, setDate] = useState(tx.date);
+  const [renamedFrom, setRenamedFrom] = useState("");
   const [picked, setPicked] = useState(false);
   const [error, setError] = useState("");
   const [shownId, setShownId] = useState(tx.id);
   if (shownId !== tx.id) {
     setShownId(tx.id);
     setNotes(tx.notes);
+    setName(merchant);
+    setDate(tx.date);
+    setRenamedFrom("");
     setPicked(false);
     setError("");
   }
@@ -69,6 +81,7 @@ export const Panel = ({
   const category = categories.find((c) => c.id === tx.categoryId);
   const source = categoryRule(snapshot.rules, tx);
   const amount = txAmount(tx, category, false);
+  const stream = rowStream(snapshot.recurring, tx);
   const canPayback =
     tx.amountCents > 0 && category?.kind !== "income" && category?.kind !== "transfer";
 
@@ -79,10 +92,36 @@ export const Panel = ({
         : "Could not save. Try again.",
     );
 
-  const saveNotes = async () => {
-    if (notes !== tx.notes) await onSave({ notes });
+  const saveDrafts = async () => {
+    const trimmed = name.trim();
+    const renamed = trimmed !== "" && trimmed !== merchant;
+    const patch: TxPatch = {
+      ...(notes === tx.notes ? {} : { notes }),
+      ...(renamed ? { merchant: trimmed } : {}),
+      ...(date && date !== tx.date ? { date } : {}),
+    };
+    if (!Object.keys(patch).length) return;
+    if (renamed) setRenamedFrom(renamedFrom || merchant);
+    await onSave(patch);
   };
-  const closeSaving = (byMouse = false) => saveNotes().then(() => onClose(byMouse), fail);
+  const saveOnBlur = () => saveDrafts().catch(fail);
+  const saveOnEnter = (e: { key: string; currentTarget: HTMLInputElement }) => {
+    if (e.key === "Enter") e.currentTarget.blur();
+  };
+  const closeSaving = (byMouse = false) => saveDrafts().then(() => onClose(byMouse), fail);
+
+  const renameAll = () => {
+    const from = renamedFrom;
+    setRenamedFrom("");
+    const undo = onRenameAll(from, merchant);
+    undo.catch(fail);
+    toast.show("Merchant renamed", {
+      label: "Undo",
+      run: () => undo.then((run) => run()).catch(fail),
+    });
+  };
+
+  const toggleSpending = (hidden: boolean) => onSave({ countAsSpending: !hidden }).catch(fail);
 
   const toggleReviewed = (reviewed: boolean) => {
     if (onToggleReviewed) return onToggleReviewed(reviewed);
@@ -140,22 +179,60 @@ export const Panel = ({
         </button>
       </div>
       <div className={`num panel-amount ${amount.tone}`}>{amount.text}</div>
-      <div className="row-between">
-        <span className="muted small">{fullDate(tx.date)}</span>
-        {tx.pending ? <span className="tag">Pending</span> : null}
+      {tx.pending ? <span className="tag">Pending</span> : null}
+      <div className="panel-fields">
+        <label className="field">
+          Merchant
+          <input
+            value={name}
+            maxLength={100}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={saveOnBlur}
+            onKeyDown={saveOnEnter}
+          />
+        </label>
+        <label className="field">
+          Date
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            onBlur={saveOnBlur}
+            onKeyDown={saveOnEnter}
+          />
+        </label>
       </div>
-      <Select
-        label="Category"
-        value={tx.categoryId ?? ""}
-        placeholder="Uncategorized"
-        options={[
-          { value: "", label: "Uncategorized" },
-          ...categories
-            .filter((c) => !c.disabled || c.id === tx.categoryId)
-            .map((c) => ({ value: c.id, label: c.name, hint: c.group })),
-        ]}
-        onChange={pickCategory}
-      />
+      <Reveal open={renamedFrom !== "" && renamedFrom !== merchant}>
+        {renamedFrom ? (
+          <RenameOffer from={renamedFrom} to={merchant} exceptId={tx.id} onRename={renameAll} />
+        ) : null}
+      </Reveal>
+      <div className="panel-fields even">
+        <Select
+          label="Category"
+          value={tx.categoryId ?? ""}
+          placeholder="Uncategorized"
+          options={[
+            { value: "", label: "Uncategorized" },
+            ...categories
+              .filter((c) => !c.disabled || c.id === tx.categoryId)
+              .map((c) => ({ value: c.id, label: c.name, hint: c.group })),
+          ]}
+          onChange={pickCategory}
+        />
+        {snapshot.goals.length ? (
+          <Select
+            label="Goal"
+            value={tx.goalId ?? ""}
+            placeholder="None"
+            options={[
+              { value: "", label: "None" },
+              ...snapshot.goals.map((g) => ({ value: g.id, label: g.name })),
+            ]}
+            onChange={(id) => onSave({ goalId: id || null }).catch(fail)}
+          />
+        ) : null}
+      </div>
       {source ? (
         <a className="panel-rule" href={ruleHref(source.id)} data-rule-source={source.id}>
           <span className="muted small">Set by rule</span>
@@ -203,18 +280,24 @@ export const Panel = ({
           rows={3}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          onBlur={() => saveNotes().catch(fail)}
+          onBlur={saveOnBlur}
         />
       </label>
-      <button
-        type="button"
-        className={`check-btn ${tx.reviewed ? "on" : ""}`}
-        aria-pressed={tx.reviewed}
-        onClick={() => toggleReviewed(!tx.reviewed)}
-      >
-        <CheckMark on={tx.reviewed} />
-        Reviewed
-      </button>
+      <PanelToggles
+        toggles={[
+          { label: "Reviewed", on: tx.reviewed, set: toggleReviewed },
+          { label: "Hide from reports", on: tx.countAsSpending === false, set: toggleSpending },
+          ...(stream
+            ? [
+                {
+                  label: "Recurring",
+                  on: !stream.rejected,
+                  set: (on: boolean) => onSetRecurring(stream.id, on).catch(fail),
+                },
+              ]
+            : []),
+        ]}
+      />
       <ErrorText message={error} />
       <Reveal open={picked && category !== undefined}>
         {category ? (

@@ -1,10 +1,13 @@
 import type { ChangeRecord } from "../changes/types.ts";
-import { transactionObject } from "../objects/transaction.ts";
-import { validatePatch } from "../objects/validate.ts";
 import { writeTombstone } from "../sync/tombstone.ts";
 import type { Command, Op, RowRef } from "./types.ts";
 import { refused } from "./types.ts";
-import { type TransactionPatch, updateTransaction } from "./update-transaction.ts";
+import {
+  goalReads,
+  parsePatch,
+  type TransactionPatch,
+  updateTransaction,
+} from "./update-transaction.ts";
 
 export const MAX_ROWS_PER_CALL = 500;
 
@@ -73,13 +76,15 @@ const rowEdit = (raw: unknown): { ok: true; value: RowEdit } | { ok: false; erro
   };
   const empty = Object.keys(record(set)).length === 0 && typeof set === "object" && set !== null;
   if (empty && Object.keys(extras).length) return { ok: true, value: { id, set: {}, ...extras } };
-  const checked = validatePatch(transactionObject, set);
+  const checked = parsePatch(set);
   return checked.ok ? { ok: true, value: { id, set: checked.value, ...extras } } : checked;
 };
 
 const destinations = (edits: RowEdit[]) => [
   ...new Set(edits.flatMap((e) => (e.account ? [e.account] : []))),
 ];
+
+const goalsOf = (edits: RowEdit[]) => goalReads(edits.map((e) => e.set.goalId));
 
 export const updateTransactions: Command<TransactionsEdit> = {
   name: "update_transactions",
@@ -123,6 +128,7 @@ export const updateTransactions: Command<TransactionsEdit> = {
         ? ids.map((id): RowRef => ({ table: "transaction_tags", key: { transaction_id: id } }))
         : []),
       ...destinations(edits).map((id): RowRef => ({ table: "accounts", key: { id } })),
+      ...goalsOf(edits),
     ];
   },
 
@@ -140,7 +146,14 @@ export const updateTransactions: Command<TransactionsEdit> = {
     if (missing.length) return missingTransactions(missing);
     const withTags = edits.some(tagged);
     const dests = destinations(edits);
-    const destRows = rows.slice((withTags ? 3 : 2) * ids.length);
+    const destStart = (withTags ? 3 : 2) * ids.length;
+    const destRows = rows.slice(destStart, destStart + dests.length);
+    const goals = goalsOf(edits);
+    const goalRows = rows.slice(destStart + dests.length);
+    const lostGoals = goals.filter((_, i) => !goalRows[i]).map((g) => g.key.id);
+    if (lostGoals.length) return refused("not_found", `goals not found: ${lostGoals.join(", ")}`);
+    const goalRow = (id: string | null | undefined) =>
+      goalRows[goals.findIndex((g) => g.key.id === id)] ?? null;
     const moving = edits.flatMap((e, i) =>
       e.account && rows[i]?.account_id !== e.account ? [{ e, from: rows[i]?.account_id }] : [],
     );
@@ -150,7 +163,7 @@ export const updateTransactions: Command<TransactionsEdit> = {
     const preview = edits.flatMap((e, i) => {
       if (!Object.keys(e.set).length) return [];
       const planned = updateTransaction.plan(
-        [rows[i] ?? null, rows[ids.length + i] ?? null],
+        [rows[i] ?? null, rows[ids.length + i] ?? null, goalRow(e.set.goalId)],
         { id: e.id, set: e.set },
         now,
       );

@@ -66,6 +66,7 @@ export {
   refused,
 } from "./types.ts";
 export {
+  MAX_MERCHANT,
   type TransactionEdit,
   type TransactionPatch,
   updateTransaction,

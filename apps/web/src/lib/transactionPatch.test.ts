@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import { asMerchant, type Snapshot, type Transaction } from "./merchant.ts";
+import {
+  applyTxPatch,
+  renameRows,
+  sameMerchantIds,
+  setStreamRejected,
+} from "./transactionPatch.ts";
+
+const tx = (id: string, merchant: string): Transaction =>
+  ({ id, merchant: asMerchant(merchant), categoryId: null }) as unknown as Transaction;
+
+const snapshot = {
+  transactions: [tx("t1", "SQ CAFE"), tx("t2", "SQ CAFE"), tx("t3", "Gym")],
+  recurring: [{ id: "s1" }, { id: "s2" }],
+} as unknown as Snapshot;
+
+describe("transaction patches", () => {
+  it("sets merchant, date, goal and the spending flag on one row", () => {
+    const next = applyTxPatch(snapshot, "t1", {
+      merchant: "Cafe",
+      date: "2030-01-02",
+      goalId: "g1",
+      countAsSpending: false,
+    });
+    expect(next.transactions[0]).toMatchObject({
+      merchant: "Cafe",
+      date: "2030-01-02",
+      goalId: "g1",
+      countAsSpending: false,
+    });
+    expect(next.transactions[1]).toBe(snapshot.transactions[1]);
+  });
+
+  it("clears a goal link with null", () => {
+    const linked = applyTxPatch(snapshot, "t1", { goalId: "g1" });
+    expect(applyTxPatch(linked, "t1", { goalId: null }).transactions[0]).not.toHaveProperty(
+      "goalId",
+    );
+  });
+
+  it("finds and renames every other row from the same merchant", () => {
+    expect(sameMerchantIds(snapshot.transactions, "SQ CAFE", "t1")).toEqual(["t2"]);
+    expect(renameRows(snapshot, ["t2"], "Cafe").transactions.map((t) => t.merchant)).toEqual([
+      "SQ CAFE",
+      "Cafe",
+      "Gym",
+    ]);
+  });
+
+  it("marks one stream rejected or back on", () => {
+    const off = setStreamRejected(snapshot, "s1", true);
+    expect(off.recurring).toEqual([{ id: "s1", rejected: true }, { id: "s2" }]);
+    expect(setStreamRejected(off, "s1", false).recurring).toEqual([{ id: "s1" }, { id: "s2" }]);
+  });
+});

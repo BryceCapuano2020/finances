@@ -4,6 +4,7 @@ import {
   deleteTransactions,
   linkTransactions,
   linkTransactionsArgs,
+  MAX_MERCHANT,
   MAX_ROWS_PER_CALL,
   type RowEdit,
   type TransactionPatch,
@@ -23,6 +24,9 @@ interface TransactionsSet {
   notes?: string;
   reviewed?: boolean;
   counts_as_spending?: boolean;
+  merchant?: string;
+  date?: string;
+  goal?: string | null;
   add_tags?: string[];
   remove_tags?: string[];
 }
@@ -77,6 +81,9 @@ const SET = {
     notes: argOf(props.notes, optional),
     reviewed: argOf(props.reviewed, optional),
     counts_as_spending: argOf(props.countAsSpending, optional),
+    merchant: { kind: "text", maxLength: MAX_MERCHANT, optional: true },
+    date: argOf(props.date, optional),
+    goal: argOf(props.goalId, optional),
     add_tags: refs("tag"),
     remove_tags: refs("tag"),
     account: { kind: "ref", relation: "account", optional: true },
@@ -104,12 +111,14 @@ const toEdit = (ref: Reference, set: TransactionsSet): Outcome<Omit<RowEdit, "id
     typeof set.category === "string"
       ? resolveMany(ref.categories, [set.category], "category")
       : ok([]);
+  const goal = typeof set.goal === "string" ? resolveMany(ref.goals, [set.goal], "goal") : ok([]);
   const add = resolveMany(ref.tags ?? [], set.add_tags ?? [], "tag");
   const remove = resolveMany(ref.tags ?? [], set.remove_tags ?? [], "tag");
   const account = set.account
     ? resolveMany(accountsOf(ref), [set.account], "account")
     : ok([] as string[]);
   if (!category.ok) return category;
+  if (!goal.ok) return goal;
   if (!add.ok) return add;
   if (!remove.ok) return remove;
   if (!account.ok) return account;
@@ -119,6 +128,9 @@ const toEdit = (ref: Reference, set: TransactionsSet): Outcome<Omit<RowEdit, "id
       notes: set.notes,
       reviewed: set.reviewed,
       countAsSpending: set.counts_as_spending,
+      merchant: set.merchant,
+      date: set.date,
+      goalId: set.goal === null ? null : goal.value[0],
     }).filter(([, v]) => v !== undefined),
   );
   return ok({
@@ -177,7 +189,7 @@ export const updateTransactionsTool = commandTool<UpdateArgs, TransactionsEdit>(
   name: "update_transactions",
   title: "Update transactions",
   description:
-    "Sets category, notes, tags, reviewed, spending flag or account on up to 500 transactions. Pick by ids, query, or updates with a set per id. A moved or deleted bank-feed row stays out after sync.",
+    "Sets category, notes, tags, reviewed, spending flag, merchant, date, goal or account on up to 500 transactions. Pick by ids, query, or updates with a set per id. Merchant and date overrides, moves and deletes stay after sync.",
   input: UPDATE,
   command: updateTransactions,
   async prepare(args, ctx) {

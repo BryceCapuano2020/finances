@@ -29,6 +29,8 @@ export const TxDrawer = ({ id, onClose }: { id: string; onClose(): void }) => {
       onSetTags={(ids) => editors.setTags(tx.id, ids)}
       onCreateTag={editors.createTag}
       onSave={(change) => patchTransaction(tx.id, change)}
+      onRenameAll={(from, to) => editors.renameMerchant(from, to, tx.id)}
+      onSetRecurring={editors.setRecurring}
       onClose={onClose}
     />
   );

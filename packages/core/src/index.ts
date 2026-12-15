@@ -23,7 +23,7 @@ export * from "./period/index.ts";
 export type * from "./ports.ts";
 export * from "./preferences/index.ts";
 export * from "./recurring/index.ts";
-export { liveStreams } from "./recurring/live.ts";
+export { liveStreams, streamFor } from "./recurring/live.ts";
 export * from "./review/index.ts";
 export * from "./statements/index.ts";
 export * from "./sync/index.ts";

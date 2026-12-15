@@ -36,7 +36,10 @@ export const getRecurring = readTool({
       (await ctx.ledger.recurringDecisions()).map((d) => [d.streamKey, d.decision]),
     );
     const detailed = input.response_format === "detailed";
-    const all = liveStreams(snapshot.recurring, ctx.today)
+    const all = liveStreams(
+      snapshot.recurring.map(({ rejected: _, ...st }) => st),
+      ctx.today,
+    )
       .filter((st) => input.include_dismissed || decisions.get(st.id) !== "rejected")
       .map((st) => {
         const previous = previousAmountCents(st, snapshot.transactions);

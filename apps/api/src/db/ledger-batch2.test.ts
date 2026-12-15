@@ -84,6 +84,30 @@ describe("recurring marks and detected streams", () => {
   });
 });
 
+describe("a rejected stream", () => {
+  it("reads as rejected so forecasts drop it and the panel can turn it back on", async () => {
+    const ledger = await setup();
+    const stream = {
+      id: "s1",
+      merchant: "Gym",
+      cadence: "monthly" as const,
+      amountCents: -3_000,
+      accountId: "a1",
+      categoryId: null,
+      lastDate: "2026-01-01",
+      nextDate: null,
+    };
+    await ledger.replaceRecurring("plaid", [stream, { ...stream, id: "s2" }]);
+    await ledger.setRecurringDecision("s1", "rejected");
+    await ledger.setRecurringDecision("s2", "confirmed");
+    const { recurring } = await ledger.snapshot("2026-01-01", "2026-12-31");
+    expect(recurring).toEqual([
+      { ...stream, rejected: true },
+      { ...stream, id: "s2" },
+    ]);
+  });
+});
+
 describe("snapshot without recurring streams", () => {
   it("returns an empty recurring list", async () => {
     const ledger = await setup();

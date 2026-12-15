@@ -1,4 +1,4 @@
-import type { BudgetLine, Holding } from "@finances/core";
+import { type BudgetLine, type Holding, redateBankRows, updateTransactions } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import {
   makeAccount as account,
@@ -115,6 +115,50 @@ describe("transactions", () => {
     await ledger.setOverride("t1", { reviewed: true });
     const [row] = await ledger.transactions({ from: "2026-01-01", to: "2026-01-31", limit: 10 });
     expect(row).toMatchObject({ categoryId: "c1", notes: "mine", reviewed: true });
+  });
+});
+
+describe("hand-set transaction fields", () => {
+  const month = { from: "2026-01-01", to: "2026-02-28", limit: 10 };
+
+  it("show the user's merchant, date and goal, and keep them through sync and redate", async () => {
+    const ledger = await setup();
+    const { id: goalId } = await ledger.createGoal(makeGoal());
+    await ledger.upsertTransactions([txn({ merchant: "SQ CORNER CAFE", date: "2026-01-15" })]);
+    await ledger.run(updateTransactions, {
+      ids: ["t1"],
+      set: { merchant: "Corner Cafe", date: "2026-02-02", goalId },
+    });
+    await ledger.upsertTransactions([txn({ merchant: "SQ *CORNER", date: "2026-01-16" })]);
+    await ledger.run(redateBankRows, { item_id: "i1", rows: [{ id: "t1", date: "2026-01-14" }] });
+    const shown = { merchant: "Corner Cafe", date: "2026-02-02", goalId };
+    expect((await ledger.transactions(month))[0]).toMatchObject(shown);
+    expect(await ledger.transactions({ ...month, to: "2026-01-31" })).toEqual([]);
+    expect(await ledger.transactions({ ...month, text: "corner cafe" })).toHaveLength(1);
+    expect((await ledger.snapshot("2026-02-01", "2026-02-28")).transactions[0]).toMatchObject(
+      shown,
+    );
+  });
+
+  it("undo restores the bank merchant", async () => {
+    const ledger = await setup();
+    await ledger.upsertTransactions([txn({ merchant: "SQ CORNER CAFE" })]);
+    const outcome = await ledger.run(updateTransactions, {
+      ids: ["t1"],
+      set: { merchant: "Corner Cafe" },
+    });
+    if (!outcome.ok) throw new Error(outcome.message);
+    await ledger.undoChange(outcome.plan.changeId ?? "", false);
+    expect((await ledger.transactions(month))[0]?.merchant).toBe("SQ CORNER CAFE");
+  });
+
+  it("drops a goal link when the goal is gone", async () => {
+    const ledger = await setup();
+    const { id: goalId } = await ledger.createGoal(makeGoal());
+    await ledger.upsertTransactions([txn()]);
+    await ledger.run(updateTransactions, { ids: ["t1"], set: { goalId } });
+    await ledger.deleteGoal(goalId);
+    expect((await ledger.transactions(month))[0]?.goalId).toBeUndefined();
   });
 });
 

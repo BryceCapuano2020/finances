@@ -1,5 +1,5 @@
 import { daysBetween } from "../dates.ts";
-import type { IsoDate, RecurringStream } from "../domain.ts";
+import type { IsoDate, RecurringStream, Transaction } from "../domain.ts";
 import { nextOccurrence } from "./cadence.ts";
 
 const GRACE_DAYS = 3;
@@ -11,4 +11,16 @@ const missedTwoCycles = (stream: RecurringStream, today: IsoDate): boolean => {
 };
 
 export const liveStreams = (streams: RecurringStream[], today: IsoDate): RecurringStream[] =>
-  streams.filter((stream) => !missedTwoCycles(stream, today));
+  streams.filter((stream) => !stream.rejected && !missedTwoCycles(stream, today));
+
+const normalized = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();
+
+export const streamFor = (
+  streams: RecurringStream[],
+  tx: Pick<Transaction, "merchant" | "categoryId">,
+): RecurringStream | undefined =>
+  streams.find(
+    (s) =>
+      normalized(s.merchant) === normalized(tx.merchant) &&
+      (s.categoryId === null || s.categoryId === tx.categoryId),
+  );
