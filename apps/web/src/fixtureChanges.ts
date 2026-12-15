@@ -228,9 +228,9 @@ const goalCreated = (id: string, name: string, at: string, targetCents: number):
   ],
 });
 
-const TRIP_MONTHS = MONTHS.slice(5, 11);
+const TRIP_MONTHS = MONTHS.slice(5);
 
-const TRIP_BEHIND = [15_000, 30_000, 45_000, 60_000, 75_000, 85_000];
+const TRIP_BEHIND = [15_000, 30_000, 45_000, 60_000, 75_000, 85_000, 110_000];
 
 const marketRows = (): ChangeRow[] =>
   ["2030-12-09", "2030-11-06"].map((date, i) => ({
