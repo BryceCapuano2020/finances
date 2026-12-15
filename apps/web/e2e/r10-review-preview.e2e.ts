@@ -10,7 +10,10 @@ test.describe("review effect preview", () => {
     await expect(page.locator(".rv-effect")).toHaveCount(0);
     await exclude.hover();
     await expect(page.locator(".rv-effect")).toHaveCount(1);
-    await expect(page.locator(".rv-effect")).toHaveAttribute("aria-label", /Spent from .*\$.* to \$/);
+    await expect(page.locator(".rv-effect")).toHaveAttribute(
+      "aria-label",
+      /Spent from .*\$.* to \$/,
+    );
     await page.mouse.move(0, 0);
     await expect(page.locator(".rv-effect")).toHaveCount(0);
     await card(page)
