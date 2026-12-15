@@ -2656,7 +2656,24 @@ h1:focus {
   box-shadow: var(--shadow-2);
   overflow: hidden;
 }
+.palette-field {
+  position: relative;
+}
+.palette-ghost {
+  position: absolute;
+  inset: 0;
+  padding: var(--s4) var(--s5);
+  font-size: 16px;
+  color: var(--text-3);
+  white-space: pre;
+  overflow: hidden;
+  pointer-events: none;
+}
+.palette-ghost-typed {
+  visibility: hidden;
+}
 .palette-input {
+  position: relative;
   width: 100%;
   border: 0;
   padding: var(--s4) var(--s5);

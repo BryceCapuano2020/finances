@@ -22,7 +22,7 @@ interface ToastState {
   action?: ToastAction;
 }
 
-interface ToastApi {
+export interface ToastApi {
   show: (message: string, action?: ToastAction) => number;
   dismiss: (id: number) => void;
 }

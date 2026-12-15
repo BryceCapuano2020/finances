@@ -81,6 +81,53 @@ describe("GET /transactions", () => {
   });
 });
 
+describe("PATCH /transactions", () => {
+  it("recategorizes several rows through the change log", async () => {
+    const { get, send, store } = await setup();
+    const res = await send("PATCH", "/transactions", {
+      ids: ["t1", "t2"],
+      set: { categoryId: "c2" },
+    });
+    expect(res.status).toBe(200);
+    const list = (await (
+      await get("/transactions?from=2026-01-01&to=2026-03-31")
+    ).json()) as Transaction[];
+    expect(
+      list
+        .filter((t) => t.categoryId === "c2")
+        .map((t) => t.id)
+        .sort(),
+    ).toEqual(["t1", "t2"]);
+    expect((await store.changes(null, 10)).batches.length).toBeGreaterThan(0);
+  });
+
+  it("undoes the returned batch and restores the categories", async () => {
+    const { get, send } = await setup();
+    const before = (await (
+      await get("/transactions?from=2026-01-01&to=2026-03-31")
+    ).json()) as Transaction[];
+    const res = await send("PATCH", "/transactions", {
+      ids: ["t1", "t2"],
+      set: { categoryId: "c2" },
+    });
+    const { changeId } = (await res.json()) as { changeId: string };
+    expect(changeId).toBeTruthy();
+    expect((await send("POST", `/changes/${changeId}/undo`)).status).toBe(200);
+    const after = (await (
+      await get("/transactions?from=2026-01-01&to=2026-03-31")
+    ).json()) as Transaction[];
+    expect(after.map((t) => [t.id, t.categoryId])).toEqual(before.map((t) => [t.id, t.categoryId]));
+  });
+
+  it("returns 404 for an unknown id and 400 for a bad body", async () => {
+    const { send } = await setup();
+    expect(
+      (await send("PATCH", "/transactions", { ids: ["nope"], set: { notes: "x" } })).status,
+    ).toBe(404);
+    expect((await send("PATCH", "/transactions", { ids: [], set: {} })).status).toBe(400);
+  });
+});
+
 describe("PATCH /transactions/:id", () => {
   it("writes an override that shows up in reads", async () => {
     const { get, send } = await setup();
