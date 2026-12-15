@@ -9,7 +9,9 @@ import { NetWorthChart } from "../components/NetWorthChart.tsx";
 import { useToast } from "../components/Toast.tsx";
 import { Card, PageHead, Scroll } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
+import { useAccountHistory } from "../hooks/useAccountHistory.ts";
 import { useAction } from "../hooks/useAction.ts";
+import { balanceSeries } from "../lib/accountData.ts";
 import { type AccountPatch, patchAccount } from "../lib/accountEdits.ts";
 import { formatCents, rowsToShow } from "../lib/format.ts";
 import { type AccountActions, AccountRow } from "./accounts/AccountRow.tsx";
@@ -26,7 +28,8 @@ const TYPES: { type: AccountType; label: string }[] = [
 ];
 
 export const Accounts = () => {
-  const { allAccounts, editSnapshot, today } = useData();
+  const { allAccounts, editSnapshot, today, nowMs } = useData();
+  const history = useAccountHistory();
   const toast = useToast();
   const [error, run] = useAction();
   const [showHidden, setShowHidden] = useState(false);
@@ -84,6 +87,7 @@ export const Accounts = () => {
       save(id, { hidden });
     },
     today,
+    nowMs,
   };
 
   return (
@@ -124,7 +128,8 @@ export const Accounts = () => {
                 <colgroup>
                   <col />
                   <col className="c-institution" />
-                  <col className="c-source" />
+                  <col className="c-age" />
+                  <col className="c-spark" />
                   <col className="c-balance" />
                   <col className="c-actions" />
                 </colgroup>
@@ -132,7 +137,10 @@ export const Accounts = () => {
                   <tr>
                     <th scope="col">Account</th>
                     <th scope="col">Institution</th>
-                    <th scope="col">Source</th>
+                    <th scope="col">Updated</th>
+                    <th scope="col">
+                      <span className="sr">Last 90 days</span>
+                    </th>
                     <th scope="col" className="r">
                       Balance
                     </th>
@@ -148,6 +156,7 @@ export const Accounts = () => {
                       account={a}
                       actions={actions}
                       shownCents={shown.get(a.id)}
+                      series={balanceSeries(history, a)}
                     />
                   ))}
                 </tbody>
@@ -155,6 +164,7 @@ export const Accounts = () => {
                   <tfoot>
                     <tr>
                       <th scope="row">Total</th>
+                      <td />
                       <td />
                       <td />
                       <td className="num r balance">

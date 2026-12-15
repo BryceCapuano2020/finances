@@ -20,6 +20,7 @@ const defaults = (path: string): unknown => {
   if (path === "/api/saved-filters") return demoSavedFilters();
   if (path === "/api/insights") return [];
   if (path === "/api/net-worth") return demoNetWorth();
+  if (path === "/api/account-history") return [];
   return {};
 };
 

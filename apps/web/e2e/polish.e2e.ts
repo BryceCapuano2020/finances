@@ -16,7 +16,6 @@ test("budget plans show as money until clicked", async ({ page }) => {
 
 test("accounts shows no raw source ids", async ({ page }) => {
   await openDemo(page, "/wealth");
-  await expect(page.locator("main")).toContainText("Plaid");
   await expect(page.locator("main")).not.toContainText(/\bmonarch\b/i);
 });
 

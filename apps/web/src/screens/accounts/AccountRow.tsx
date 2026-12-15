@@ -1,16 +1,17 @@
 import { type Account, accountRowName, type IsoDate } from "@finances/core";
 import { Eye, EyeOff, Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { shortDate } from "../../lib/dates.ts";
+import { Sparkline } from "../../charts/Sparkline.tsx";
+import { dataAge } from "../../lib/accountData.ts";
 import { formatCents } from "../../lib/format.ts";
 import { sourceLabel } from "../../lib/labels.ts";
-import { isStale } from "../../lib/networth.ts";
 import { AccountLogo } from "./AccountLogo.tsx";
 
 export interface AccountActions {
   rename(id: string, name: string | null): void;
   setHidden(id: string, hidden: boolean, name: string): void;
   today: IsoDate;
+  nowMs: number;
 }
 
 const RenameField = ({
@@ -46,16 +47,18 @@ export const AccountRow = ({
   account,
   actions,
   shownCents = account.balanceCents,
+  series = [],
 }: {
   account: Account;
   actions: AccountActions;
   shownCents?: number | undefined;
+  series?: number[];
 }) => {
   const [editing, setEditing] = useState(false);
   const pencil = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const name = accountRowName(account);
-  const stale = isStale(account, actions.today);
+  const age = dataAge(account, actions.nowMs, actions.today);
   useEffect(() => {
     if (!editing && restoreFocus.current) {
       restoreFocus.current = false;
@@ -93,14 +96,6 @@ export const AccountRow = ({
               >
                 {name}
               </a>
-              {stale ? (
-                <span className="account-stale">
-                  <span className="caution small">Stale</span>
-                  <span className="num muted small">
-                    {shortDate(account.updatedAt.slice(0, 10))}
-                  </span>
-                </span>
-              ) : null}
               <button
                 ref={pencil}
                 type="button"
@@ -115,7 +110,24 @@ export const AccountRow = ({
         </span>
       </th>
       <td className="muted institution">{account.institution}</td>
-      <td className="muted source">{sourceLabel(account.source)}</td>
+      <td
+        className="age num"
+        title={`${sourceLabel(account.source)}, ${age.stale ? "stale" : "current"}`}
+      >
+        <span className="age-figure" aria-hidden="true">
+          <span className={`age-dot${age.stale ? " stale" : ""}`} />
+          {age.figure}
+        </span>
+        <span className="sr">
+          {age.live ? "Synced" : "Imported"} {age.figure}
+          {age.stale ? ", stale" : ""}
+        </span>
+      </td>
+      <td className="spark">
+        {series.length > 1 ? (
+          <Sparkline values={series} width={64} height={16} label={`${name} balance, 90 days`} />
+        ) : null}
+      </td>
       <td className="num r balance">{formatCents(shownCents)}</td>
       <td className="r account-actions">
         <button

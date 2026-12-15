@@ -698,8 +698,37 @@ button.chip[aria-pressed="true"] {
 .accounts-grid .c-institution {
   width: 22%;
 }
-.accounts-grid .c-source {
+.accounts-grid .c-age {
   width: 12%;
+}
+.accounts-grid .c-spark {
+  width: 88px;
+}
+.accounts-grid td.age {
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.age-figure {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.age-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: var(--s2);
+  border-radius: 50%;
+  background: var(--pos);
+}
+.age-dot.stale {
+  background: var(--caution);
+}
+.accounts-grid td.spark svg {
+  display: block;
+  width: 64px;
+  height: 16px;
+  overflow: visible;
 }
 .accounts-grid .c-balance {
   width: 16%;
@@ -2415,20 +2444,39 @@ body:has(.toast) main {
     order: 6;
     margin-left: auto;
   }
+  .accounts-grid tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-areas: "n b a a" "i g s s";
+    align-items: center;
+  }
+  .accounts-grid tbody th[scope="row"] {
+    grid-area: n;
+  }
   .accounts-grid td.balance {
     order: 2;
     margin-left: auto;
   }
-  .accounts-grid td.source {
-    display: none;
+  .accounts-grid tbody td.balance {
+    grid-area: b;
   }
   .accounts-grid td.account-actions {
-    order: 2;
+    grid-area: a;
   }
   .accounts-grid td.institution {
-    order: 3;
-    flex: 1 1 100%;
+    grid-area: i;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 12px;
+  }
+  .accounts-grid td.age {
+    grid-area: g;
+    font-size: 12px;
+  }
+  .accounts-grid td.spark {
+    grid-area: s;
   }
   .tile + .tile {
     padding-top: 0;
@@ -3829,8 +3877,7 @@ main:focus {
   min-width: 0;
 }
 .account-name .logo,
-.account-name .btn,
-.account-stale {
+.account-name .btn {
   flex-shrink: 0;
 }
 .account-name .account-link {
@@ -3844,11 +3891,6 @@ main:focus {
 }
 .account-name .account-link:hover {
   text-decoration: underline;
-}
-.account-stale {
-  display: inline-flex;
-  gap: var(--s2);
-  white-space: nowrap;
 }
 .account-name .btn,
 .account-actions .btn.icon-only {
