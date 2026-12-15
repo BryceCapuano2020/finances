@@ -105,19 +105,28 @@ describe("heroFigures breakdown", () => {
     const transactions = ids.map((id, i) => spend(`t-${id}`, "2026-12-02", (i + 1) * 1000, id));
     const snapshot = ledger({ asOf: "2026-12-10", categories, transactions });
     const { breakdown, spentCents } = heroFigures(snapshot, "2026-12", "2026-12-10");
-    expect(breakdown.map((b) => b.categoryId)).toEqual(["h", "g", "f", "e", "d", null]);
-    expect(breakdown.at(-1)).toMatchObject({
+    expect(breakdown.map((b) => b.categoryId)).toEqual(["h", "g", "f", null, "e", "d"]);
+    expect(breakdown.find((b) => b.categoryId === null)).toMatchObject({
       categoryId: null,
       name: "Other",
       group: "Other",
       cents: 6000,
     });
-    expect(breakdown.at(-1)?.inside?.map((b) => [b.categoryId, b.cents])).toEqual([
+    expect(
+      breakdown.find((b) => b.categoryId === null)?.inside?.map((b) => [b.categoryId, b.cents]),
+    ).toEqual([
       ["c", 3000],
       ["b", 2000],
       ["a", 1000],
     ]);
     expect(breakdown.reduce((t, b) => t + b.cents, 0)).toBe(spentCents);
+  });
+
+  it("sorts Other by its amount like any other slice", () => {
+    const transactions = ids.map((id) => spend(`t-${id}`, "2026-12-02", 1000, id));
+    const snapshot = ledger({ asOf: "2026-12-10", categories, transactions });
+    const { breakdown } = heroFigures(snapshot, "2026-12", "2026-12-10");
+    expect(breakdown[0]).toMatchObject({ name: "Other", cents: 3000 });
   });
 
   it("lists a category whose refunds exceed its spend last inside Other, with a negative amount", () => {
@@ -127,7 +136,9 @@ describe("heroFigures breakdown", () => {
       spend("t-a", "2026-12-02", 1000, "a"),
     ];
     const snapshot = ledger({ asOf: "2026-12-10", categories, transactions });
-    const other = heroFigures(snapshot, "2026-12", "2026-12-10").breakdown.at(-1);
+    const other = heroFigures(snapshot, "2026-12", "2026-12-10").breakdown.find(
+      (b) => b.categoryId === null,
+    );
     expect(other?.inside?.at(-1)).toMatchObject({ categoryId: "a", cents: -10000 });
   });
 

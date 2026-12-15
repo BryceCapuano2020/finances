@@ -1,4 +1,5 @@
 import {
+  addDays,
   type BreakdownSlice,
   flexibleAverage,
   flexibleSpentCents,
@@ -64,4 +65,18 @@ export const categoryChanges = (now: BreakdownSlice[], before: BreakdownSlice[])
     .filter((c) => Math.round(Math.abs(c.delta) / 100) > 0)
     .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
     .slice(0, TOP_CHANGES);
+};
+
+const GRACE_DAYS = 14;
+
+export const priorYearCovered = (
+  snapshot: Snapshot,
+  year: number,
+  historyFrom?: IsoDate,
+): boolean => {
+  const first = snapshot.transactions.map((t) => t.date).sort()[0];
+  const limit = addDays(`${year - 1}-01-01`, GRACE_DAYS);
+  return (
+    first !== undefined && first <= limit && (historyFrom === undefined || historyFrom <= limit)
+  );
 };

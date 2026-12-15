@@ -4,9 +4,10 @@ import {
   flexibleAverage,
   includedFlexible,
   periodOf,
+  type Snapshot,
 } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { categoryChanges, lastYearSpan, yearMonths } from "./yearSection.ts";
+import { categoryChanges, lastYearSpan, priorYearCovered, yearMonths } from "./yearSection.ts";
 
 describe("yearMonths", () => {
   it("lists twelve months and uses the chart's average month", () => {
@@ -69,5 +70,21 @@ describe("categoryChanges", () => {
   });
   it("shows nothing when last year has no spending", () => {
     expect(categoryChanges([slice("Rent", 100000)], [])).toEqual([]);
+  });
+});
+
+describe("priorYearCovered", () => {
+  const startingOn = (date: string): Snapshot => {
+    const base = demoSnapshot();
+    return { ...base, transactions: base.transactions.map((t) => ({ ...t, date })) };
+  };
+  it("is true when data starts by the prior year's January", () => {
+    expect(priorYearCovered(startingOn("2029-01-10"), 2030)).toBe(true);
+  });
+  it("is false when data starts partway through the prior year", () => {
+    expect(priorYearCovered(startingOn("2029-06-10"), 2030)).toBe(false);
+  });
+  it("is false when the loaded window starts after the prior year's January", () => {
+    expect(priorYearCovered(startingOn("2029-01-10"), 2030, "2029-06-01")).toBe(false);
   });
 });

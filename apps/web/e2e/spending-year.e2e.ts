@@ -130,3 +130,14 @@ test.describe("year tooltip", () => {
     await expect(page.locator('section[aria-label="Year strip"]')).toHaveCount(0);
   });
 });
+
+test.describe("year comparison against the prior year", () => {
+  test("is hidden when data starts partway through the prior year", async ({ page }) => {
+    await openDemo(page, "/spending");
+    await page.getByRole("button", { name: "Year", exact: true }).click();
+    await expect(page.locator(".hero-head h1")).toHaveText("2030");
+    await expect(year(page)).toBeVisible();
+    await expect(year(page).locator("table.year-changes")).toHaveCount(0);
+    await expect(year(page).getByText("vs 2029")).toHaveCount(0);
+  });
+});
