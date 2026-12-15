@@ -117,3 +117,61 @@ test("a single merchant and a single-row day do not repeat the headline", async 
   const { panel } = await openFromBreakdown(page);
   await expect(panel.getByRole("heading", { name: /^Top merchants Dec/ })).toHaveCount(0);
 });
+
+test.describe("verifier fixes", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("a refund category hero shows plus and green", async ({ page }) => {
+    await openDemo(page, "/spending");
+    await page.locator(".breakdown li", { hasText: "Other" }).getByRole("button").click();
+    await page.locator("[data-open-category]", { hasText: "Public transit" }).click();
+    const value = page
+      .getByRole("complementary", { name: "Public transit details" })
+      .locator(".obj-figure .value");
+    await expect(value).toHaveText("+$5");
+    await expect(value).toHaveClass(/pos/);
+  });
+
+  test("an inline plan edit offers Undo that restores the plan", async ({ page }) => {
+    const { panel } = await openFromBreakdown(page);
+    const before = await panel.getByRole("button", { name: /^Edit plan for/ }).innerText();
+    await panel.getByRole("button", { name: /^Edit plan for/ }).click();
+    const input = panel.getByRole("textbox", { name: /^Plan for/ });
+    await input.fill("333");
+    await input.press("Enter");
+    await expect(panel.getByRole("button", { name: /^Edit plan for/ })).toHaveText("$333");
+    await page.locator(".toast-action").click();
+    await expect(panel.getByRole("button", { name: /^Edit plan for/ })).toHaveText(before);
+  });
+
+  test("Plan Bills rows open the category object", async ({ page }) => {
+    await openDemo(page, "/plan");
+    await page
+      .getByRole("region", { name: "Bills" })
+      .locator("[data-open-category]")
+      .first()
+      .click();
+    await expect(page.locator(".obj-panel")).toBeVisible();
+  });
+
+  test("the Categories editor wins over a category panel param", async ({ page }) => {
+    await page.goto("/?demo#/settings/categories?category=groceries&categoryPage=groceries");
+    await expect(page.locator(".drawer")).toHaveCount(1);
+    await expect(page.locator(".obj-panel")).toHaveCount(0);
+  });
+
+  test("Escape in the plan input cancels the edit and keeps the panel", async ({ page }) => {
+    const { panel } = await openFromBreakdown(page);
+    await panel.getByRole("button", { name: /^Edit plan for/ }).click();
+    await panel.getByRole("textbox", { name: /^Plan for/ }).press("Escape");
+    await expect(panel.getByRole("textbox", { name: /^Plan for/ })).toHaveCount(0);
+    await expect(panel).toBeVisible();
+  });
+
+  test("double-clicking a Breakdown name leaves the panel open", async ({ page }) => {
+    await openDemo(page, "/spending");
+    await page.locator(".breakdown li[data-category='Groceries'] [data-open-category]").dblclick();
+    await page.waitForTimeout(500);
+    await expect(page.getByRole("complementary", { name: "Groceries details" })).toBeVisible();
+  });
+});

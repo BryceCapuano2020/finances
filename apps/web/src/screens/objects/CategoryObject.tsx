@@ -150,8 +150,20 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
         return c ? <CompareChip chip={c} versus="avg to date" /> : null;
       })()
     ) : null;
-  const savePlan = (cents: number) =>
-    editors.savePlanned(month, id, cents).catch(() => toast.show("Could not save the plan"));
+  const savePlan = (cents: number) => {
+    const before = pace.plannedCents;
+    return editors
+      .savePlanned(month, id, cents)
+      .then(() => {
+        history.retry();
+        if (cents > 0)
+          toast.show("Plan saved", {
+            label: "Undo",
+            run: () => editors.savePlanned(month, id, before).then(history.retry),
+          });
+      })
+      .catch(() => toast.show("Could not save the plan"));
+  };
 
   return (
     <>
@@ -164,6 +176,7 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
         figure={{
           label: month === current ? "Spent this month" : `Spent ${monthLabel(month)}`,
           cents: pace.spentCents,
+          net: true,
           chip,
         }}
         scrub={

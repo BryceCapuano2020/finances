@@ -1,6 +1,8 @@
 import { type ReactNode, useCallback, useLayoutEffect, useRef } from "react";
 import { leaveRef } from "../lib/motion.ts";
 
+const SCRIM_GRACE_MS = 400;
+
 export const Drawer = ({
   label,
   onClose,
@@ -15,6 +17,7 @@ export const Drawer = ({
     root.current = el;
     return leaveRef(el);
   }, []);
+  const openedAt = useRef(performance.now());
   const close = useRef(onClose);
   close.current = onClose;
   useLayoutEffect(() => {
@@ -40,7 +43,9 @@ export const Drawer = ({
         ref={leaveRef}
         className="drawer-scrim"
         aria-hidden="true"
-        onClick={() => close.current(true)}
+        onClick={() => {
+          if (performance.now() - openedAt.current > SCRIM_GRACE_MS) close.current(true);
+        }}
       />
       <aside
         ref={attach}

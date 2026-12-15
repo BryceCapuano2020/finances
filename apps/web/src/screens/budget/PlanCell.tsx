@@ -86,7 +86,10 @@ export const PlanCell = ({
           onChange={() => setError(null)}
           onKeyDown={(e) => {
             if (e.key === "Enter") commit(true);
-            if (e.key === "Escape") close(true);
+            if (e.key === "Escape") {
+              e.stopPropagation();
+              close(true);
+            }
           }}
           onBlur={() => commit(false)}
         />

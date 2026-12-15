@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
-import { formatDollars } from "../../lib/format.ts";
+import { formatDollars, formatNet } from "../../lib/format.ts";
 import { type ObjectTarget, objectPath } from "../../lib/hashRoute.ts";
 import { navigate } from "../../router.ts";
 import { Drawer } from "../Drawer.tsx";
@@ -20,6 +20,7 @@ export interface ObjectFigure {
   label: string;
   cents: number;
   chip?: ReactNode;
+  net?: boolean;
 }
 
 type Editor = (close: () => void) => ReactNode;
@@ -35,7 +36,7 @@ const FRESH_MS = 450;
 
 const reduced = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const CountUp = ({ cents }: { cents: number }) => {
+const CountUp = ({ cents, net }: { cents: number; net: boolean }) => {
   const [shown, setShown] = useState(() => (reduced() ? cents : 0));
   const settled = useRef(false);
   useEffect(() => {
@@ -54,7 +55,7 @@ const CountUp = ({ cents }: { cents: number }) => {
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
   }, [cents]);
-  return <>{formatDollars(shown)}</>;
+  return <>{net ? formatNet(shown) : formatDollars(shown)}</>;
 };
 
 export const ProgressRing = ({ ratio, children }: { ratio: number; children: ReactNode }) => (
@@ -165,8 +166,12 @@ export const ObjectLayout = ({
       <div className="obj-figure">
         <span className="label">{shown.label}</span>
         <InPlace prop={figure.label} editor={figureEditor} className="obj-figure-value">
-          <span className="num value">
-            {scrub ? formatDollars(scrub.cents) : <CountUp cents={figure.cents} />}
+          <span className={`num value ${figure.net && !scrub && figure.cents < 0 ? "pos" : ""}`}>
+            {scrub ? (
+              formatDollars(scrub.cents)
+            ) : (
+              <CountUp cents={figure.cents} net={figure.net === true} />
+            )}
           </span>
           {scrub ? null : figure.chip}
         </InPlace>
