@@ -4129,12 +4129,6 @@ tr:focus-within .account-actions .btn.icon-only,
 .strip-tip {
   animation: fade-in var(--dur-fast) var(--ease) both;
 }
-.spend-tip {
-  min-height: 148px;
-}
-.spend-tip.trend-tip {
-  min-height: 0;
-}
 .spend-tip.leaving,
 .strip-tip.leaving {
   animation-name: fade-out;

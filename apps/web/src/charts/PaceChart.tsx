@@ -129,6 +129,8 @@ export const PaceChart = ({
   const refAt = hover === null ? undefined : reference[hover];
   const spentAt = hover === null || ahead ? null : (current[hover] ?? 0);
   const projectedAt = hover === null || !ahead ? null : (projection?.[hover - last] ?? null);
+  const tipReferenceName =
+    !upcoming && referenceName.startsWith("Avg ") ? "Avg to date" : referenceName;
   const tipRef = useRef<HTMLDivElement | null>(null);
   const attachTip = useCallback((el: HTMLDivElement | null) => {
     tipRef.current = el;
@@ -141,10 +143,24 @@ export const PaceChart = ({
       setTipBox({ w: el.offsetWidth, h: el.offsetHeight });
   });
   const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
-  const tipLeft = at ? clamp((at.x / W) * width - tipBox.w / 2, 0, width - tipBox.w) : 0;
-  const tipTop = at
-    ? clamp((at.y / H) * PLOT_HEIGHT - tipBox.h - TIP_LIFT, 0, PLOT_HEIGHT - tipBox.h)
-    : 0;
+  const pointX = at ? (at.x / W) * width : 0;
+  const pointY = at ? (at.y / H) * PLOT_HEIGHT : 0;
+  const fitsAbove = pointY - tipBox.h - TIP_LIFT >= 0;
+  const fitsBelow = pointY + TIP_LIFT + tipBox.h <= PLOT_HEIGHT;
+  const beside = at && !fitsAbove && !fitsBelow;
+  const flipLeft = pointX + TIP_LIFT + tipBox.w > width;
+  const tipLeft = !at
+    ? 0
+    : beside
+      ? clamp(flipLeft ? pointX - TIP_LIFT - tipBox.w : pointX + TIP_LIFT, 0, width - tipBox.w)
+      : clamp(pointX - tipBox.w / 2, 0, width - tipBox.w);
+  const tipTop = !at
+    ? 0
+    : beside
+      ? clamp(pointY - tipBox.h / 2, 0, PLOT_HEIGHT - tipBox.h)
+      : fitsAbove
+        ? pointY - tipBox.h - TIP_LIFT
+        : pointY + TIP_LIFT;
   const shownIndex = Math.min(length - 1, Math.max(first, hover ?? last));
   return (
     <div className="spend-chart" data-end={current.at(-1) ?? 0}>
@@ -201,7 +217,10 @@ export const PaceChart = ({
           <>
             <span
               className="spend-hover-dot"
-              style={{ left: `${(at.x / W) * 100}%`, top: `${(at.y / H) * 100}%` }}
+              style={{
+                left: `${(at.x / W) * 100}%`,
+                top: `${(at.y / H) * 100}%`,
+              }}
             />
             <div
               ref={attachTip}
@@ -232,7 +251,7 @@ export const PaceChart = ({
               )}
               {refAt === undefined ? null : (
                 <div className="spend-tip-row">
-                  <span>{referenceName}</span>
+                  <span>{tipReferenceName}</span>
                   <b className="num">{formatNet(refAt)}</b>
                 </div>
               )}

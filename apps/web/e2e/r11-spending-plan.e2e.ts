@@ -39,19 +39,23 @@ test("the calendar keeps six weeks so the page does not jump between months", as
   expect(heights.size).toBe(1);
 });
 
-test("chart tooltips keep one height while the pointer moves", async ({ page }) => {
+test("chart tooltips keep one height across days that show the same rows", async ({ page }) => {
   await openDemo(page, "/spending");
   const plot = page.locator(".spend-plot");
   await plot.scrollIntoViewIfNeeded();
   const box = (await plot.boundingBox())!;
   const tip = page.getByTestId("spend-tip");
-  const heights = new Set<number>();
-  for (const at of [0.1, 0.5, 0.9]) {
-    await page.mouse.move(box.x + box.width * at, box.y + box.height / 2);
-    await expect(tip).toBeVisible();
-    heights.add(Math.round((await tip.boundingBox())?.height ?? 0));
-  }
-  expect(heights.size).toBe(1);
+  const heightsAt = async (points: number[]) => {
+    const heights = new Set<number>();
+    for (const at of points) {
+      await page.mouse.move(box.x + box.width * at, box.y + box.height / 2);
+      await expect(tip).toBeVisible();
+      heights.add(Math.round((await tip.boundingBox())?.height ?? 0));
+    }
+    return heights.size;
+  };
+  expect(await heightsAt([0.05, 0.15, 0.25])).toBe(1);
+  expect(await heightsAt([0.6, 0.75, 0.9])).toBe(1);
 });
 
 test("Breakdown expanders open together and keep their rows in place", async ({ page }) => {

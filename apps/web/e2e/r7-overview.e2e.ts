@@ -64,7 +64,7 @@ test.describe("chart states", () => {
     await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2);
     const tip = page.getByTestId("spend-tip");
     await expect(tip).toContainText("Dec 2");
-    await expect(tip).toContainText("Avg month");
+    await expect(tip).toContainText("Avg to date");
     await expect(tip).not.toContainText("Spent");
   });
   test("year with only the running year has no usual", async ({ page }) => {
