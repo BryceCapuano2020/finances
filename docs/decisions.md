@@ -274,6 +274,10 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 
 - The native iOS app is the phone app, but it is deferred. No iOS work during Round 10. PRs #212 and #214 are closed with their branches kept, to reopen later.
 
+## Statement import (2026-12-14)
+
+- Statements are imported by the agent through the MCP import_statement tool. The app does not parse statement files and has no in-app import card.
+
 ## Open
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens
