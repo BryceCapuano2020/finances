@@ -4261,6 +4261,20 @@ tr:focus-within .account-actions .btn.icon-only,
   flex-wrap: wrap;
   max-width: 100%;
 }
+@media (max-width: 640px) {
+  .page-head:has(.month-title) .aside {
+    margin-left: 0;
+    width: 100%;
+  }
+  .page-head:has(.month-title) .aside .segmented {
+    flex: 1 1 100%;
+  }
+  .page-head:has(.month-title) .aside .segmented button {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-width: 0;
+  }
+}
 @media (max-width: 480px) {
   .tiles.plan {
     grid-template-columns: repeat(2, minmax(0, 1fr));

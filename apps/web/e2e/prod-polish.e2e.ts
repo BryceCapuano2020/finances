@@ -70,7 +70,7 @@ test("non-monthly rows with no spend and no plan fold into unused whatever their
 });
 
 test("plan header fits at phone width", async ({ page }) => {
-  for (const width of [375, 400]) {
+  for (const width of [375, 400, 430, 500, 520]) {
     await page.setViewportSize({ width, height: 800 });
     await openDemo(page, "/plan");
     const toggle = page.locator("fieldset.segmented").first();
@@ -85,6 +85,18 @@ test("plan header fits at phone width", async ({ page }) => {
       .locator('section[aria-label="Budget pace"] .tile')
       .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
     expect(tops.length).toBe(3);
-    expect(tops[2]).toBe(tops[1]);
+    if (width <= 480) expect(tops[2]).toBe(tops[1]);
+    if (width <= 640) {
+      const choose = await page.locator(".choose-categories").boundingBox();
+      expect(box?.y ?? 0).toBeGreaterThan((choose?.y ?? 0) + (choose?.height ?? 0) - 1);
+    }
+    const head = await page.locator("header.page-head").first().boundingBox();
+    const last = await page
+      .locator("header.page-head fieldset.segmented button")
+      .last()
+      .boundingBox();
+    expect((last?.x ?? 0) + (last?.width ?? 0)).toBeLessThanOrEqual(
+      (head?.x ?? 0) + (head?.width ?? 0) + 0.5,
+    );
   }
 });
