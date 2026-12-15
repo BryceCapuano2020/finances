@@ -38,4 +38,19 @@ test.describe("activity groups", () => {
     await expect(undo.locator(".act-pill.old")).toHaveText("Yes");
     await expect(undo.locator(".act-pill:not(.old)")).toHaveText("No");
   });
+
+  test("undoing the undo makes the group active again without a reload", async ({ page }) => {
+    await openDemo(page, "/settings/activity");
+    const group = page.locator(".act-group");
+    await group.getByRole("button", { name: "Undo Setting Whole dollars" }).click();
+    await expect(group.locator(".act-chip")).toHaveText("Undone");
+    const undo = page.locator(".act-batch", { hasText: "Undo Setting Whole dollars" });
+    await undo.getByRole("button", { name: /^Undo/ }).click();
+    await expect(page.locator(".act-group")).toHaveCount(1);
+    await expect(page.locator(".act-group .act-chip")).toHaveCount(0);
+    await expect(page.locator(".act-group .act-count")).toHaveText("5 changes");
+    await expect(
+      page.locator(".act-group").getByRole("button", { name: "Undo Setting Whole dollars" }),
+    ).toBeVisible();
+  });
 });

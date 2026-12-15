@@ -151,9 +151,21 @@ test.describe("activity", () => {
         },
       ],
     };
+    let undone = false;
     await openLive(page, "/settings/activity", {
-      "GET /api/changes": (r) => r.fulfill({ json: { batches: demoChanges(), next: null } }),
-      "POST /api/changes/c1/undo": (r) => r.fulfill({ json: made }),
+      "GET /api/changes": (r) =>
+        r.fulfill({
+          json: {
+            batches: undone
+              ? [made, ...demoChanges().map((b) => (b.id === "c1" ? { ...b, undoneBy: "u1" } : b))]
+              : demoChanges(),
+            next: null,
+          },
+        }),
+      "POST /api/changes/c1/undo": (r) => {
+        undone = true;
+        return r.fulfill({ json: made });
+      },
     });
     await undoIn(page, "Cafe Verde").click();
     await expect(page.locator(".act-batch").first()).toContainText("Undo Cafe Verde");

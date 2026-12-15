@@ -207,7 +207,16 @@ export interface UndoResult {
 export const applyUndo = (current: ChangeBatch[], result: UndoResult): ChangeBatch[] => {
   const made = [...result.batches].sort((a, b) => b.at.localeCompare(a.at));
   const marked = made.reduce(
-    (list, m) => (m.undoes ? markUndone(list, m.undoes, m.id) : list),
+    (list, m) =>
+      m.undoes
+        ? markUndone(
+            list.map(({ undoneBy, ...rest }) =>
+              undoneBy === m.undoes ? rest : { ...rest, ...(undoneBy ? { undoneBy } : {}) },
+            ),
+            m.undoes,
+            m.id,
+          )
+        : list,
     current,
   );
   return [...made, ...marked];

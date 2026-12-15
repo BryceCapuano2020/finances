@@ -125,14 +125,26 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
     }
   }, [next, connection, object, toast]);
 
+  const syncWithServer = useCallback(async () => {
+    if (demo) return;
+    try {
+      const page = await fetchPage(null, connection, object);
+      setBatches(page.batches ?? []);
+      setNext(page.next ?? null);
+    } catch {
+      return;
+    }
+  }, [demo, connection, object]);
+
   const finish = useCallback(
     (result: UndoResult, key: string, message: string) => {
       setBatches((current) => applyUndo(current, result));
+      void syncWithServer();
       const count = result.skipped.length;
       if (count > 0) setSkipped((current) => ({ ...current, [key]: count }));
       toast.show(count > 0 ? `${message}, ${skippedLabel(count)}` : message);
     },
-    [toast],
+    [toast, syncWithServer],
   );
 
   const failed = useCallback(
@@ -186,11 +198,12 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
           ? groupUndoBatch(group, `undo-${undone.current}`, `${today}${DEMO_CLOCK}`)
           : await postJson("/api/changes/group/undo", { ids });
         setBatches((current) => applyGroupUndo(current, ids, made));
+        void syncWithServer();
         const message = `Undid ${groupSummary(group, nameOf).what}`;
         toast.show(skipped.length > 0 ? `${message}, ${skippedLabel(skipped.length)}` : message);
         if (object && !demo) await refresh();
       }),
-    [demo, today, object, guarded, nameOf, refresh, toast],
+    [demo, today, object, guarded, nameOf, refresh, toast, syncWithServer],
   );
 
   const undoSession = useCallback(
