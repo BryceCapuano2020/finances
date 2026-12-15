@@ -2,7 +2,7 @@ import { isBackfillBlocked } from "@finances/core";
 import { useState } from "react";
 import { TimeSeriesChart } from "../charts/TimeSeriesChart.tsx";
 import { useData } from "../data.tsx";
-import { formatDollars, signed } from "../lib/format.ts";
+import { formatDollars } from "../lib/format.ts";
 import {
   currentNetWorth,
   netWorthSeries,
@@ -56,7 +56,13 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
               {formatDollars(currentNetWorth(points, snapshot.accounts, today))}
             </div>
             <Chip tone={change >= 0 ? "pos" : "neutral"}>
-              {signed(change)} {range}
+              <span className="sr">
+                {change >= 0 ? "Up" : "Down"} {formatDollars(Math.abs(change))} over {range}
+              </span>
+              <span aria-hidden="true">
+                {change >= 0 ? "↑" : "↓"}
+                {formatDollars(Math.abs(change))}
+              </span>
             </Chip>
           </div>
         </div>

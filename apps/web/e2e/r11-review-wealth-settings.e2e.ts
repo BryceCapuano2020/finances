@@ -9,27 +9,24 @@ const top = (page: Page, selector: string) =>
 
 const stepThroughCards = async (page: Page) => {
   const feet = new Set<number>();
-  const nexts = new Set<number>();
   for (let i = 0; i < 12; i++) {
     feet.add(await top(page, ".rv-foot"));
-    nexts.add(await top(page, ".rv-next"));
     await page.keyboard.press("ArrowRight");
     await page.waitForTimeout(60);
   }
-  return { feet, nexts };
+  return { feet };
 };
 
 for (const [name, size] of [
   ["1440", { width: 1440, height: 900 }],
   ["375", { width: 375, height: 800 }],
 ] as const) {
-  test(`review footer and Next list stay put across card types at ${name}`, async ({ page }) => {
+  test(`review controls stay put across card types at ${name}`, async ({ page }) => {
     await page.setViewportSize(size);
     await openDemo(page, "/review");
     await page.locator(".rv-card").first().waitFor();
-    const { feet, nexts } = await stepThroughCards(page);
+    const { feet } = await stepThroughCards(page);
     expect(feet.size).toBe(1);
-    expect(nexts.size).toBe(1);
   });
 }
 

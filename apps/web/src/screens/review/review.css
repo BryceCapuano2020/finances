@@ -40,8 +40,9 @@
 }
 .rv-progress {
   display: flex;
+  flex: 1;
+  min-width: 0;
   gap: 6px;
-  margin-top: calc(var(--s3) * -1);
 }
 .rv-progress span {
   flex: 1;
@@ -59,7 +60,6 @@
 .rv-stage {
   position: relative;
   display: grid;
-  min-height: 208px;
 }
 .rv-card {
   position: relative;
@@ -313,21 +313,24 @@
 }
 .rv-foot {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  align-items: center;
   gap: var(--s3);
+  margin-top: calc(var(--s3) * -1);
 }
 @media (max-width: 600px) {
   .rv {
     gap: var(--s4);
     padding-bottom: calc(96px + env(safe-area-inset-bottom));
   }
-  .rv-stage {
-    min-height: 460px;
-  }
   .rv-foot {
-    flex-wrap: nowrap;
     gap: var(--s1);
+  }
+  .rv-progress {
+    gap: 3px;
+  }
+  .rv-undo .rv-key,
+  .rv-text {
+    display: none;
   }
   .rv-card {
     padding: var(--s4);

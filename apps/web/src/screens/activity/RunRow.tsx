@@ -27,9 +27,15 @@ export const RunRow = ({
           <span className="act-name">{run.bank}</span>
         </span>
         <span className="act-what">
-          <span className="act-pill">{run.counts.added} added</span>
-          <span className="act-pill plain">{run.counts.updated} updated</span>
-          <span className="act-pill plain">{run.counts.removed} removed</span>
+          {run.counts.added > 0 || (run.counts.updated === 0 && run.counts.removed === 0) ? (
+            <span className="act-pill">{run.counts.added} added</span>
+          ) : null}
+          {run.counts.updated > 0 ? (
+            <span className="act-pill plain">{run.counts.updated} updated</span>
+          ) : null}
+          {run.counts.removed > 0 ? (
+            <span className="act-pill plain">{run.counts.removed} removed</span>
+          ) : null}
         </span>
       </span>
       <span className="act-total">{rows(run.total)}</span>
