@@ -13,7 +13,7 @@ const match = s.obj({ other_id: s.str(), confirmed: s.bool() });
 
 const row = s.obj({
   transaction_id: s.str(),
-  reason: s.oneOf(["review", "refund"]),
+  reason: s.oneOf(["review", "refund", "payback"]),
   date: s.date(),
   account_id: s.str(),
   merchant: s.str(),
@@ -21,12 +21,13 @@ const row = s.obj({
   suggestions: s.arr(s.obj({ category_id: s.str(), name: s.str() })),
   transfer_match: s.opt(match),
   payback_match: s.opt(match),
+  payback_suggestion: s.opt(s.obj({ charge_id: s.str() })),
 });
 
 export const getReviewQueue = readTool({
   name: "get_review_queue",
   title: "Review queue",
-  description: `Transactions waiting for review, newest first, with suggested categories and linked transfers or paybacks. A refund item is a large credit to decide on. Matches the Review screen. ${THIRD_PARTY_TEXT}`,
+  description: `Transactions waiting for review, newest first, with suggested categories and linked transfers or paybacks. A refund item is a large credit to decide on. A payback item is money in from a person with a suggested charge it covered (payback_suggestion.charge_id); confirm it with link_transactions. Matches the Review screen. ${THIRD_PARTY_TEXT}`,
   input: s.obj(PAGING),
   output: s.obj({ currency: s.str(), total: s.int(0), ...pageOf(row) }),
   async run(input, ctx) {
@@ -55,6 +56,7 @@ export const getReviewQueue = readTool({
               },
             }
           : {}),
+        ...(item.match ? { payback_suggestion: { charge_id: item.match.chargeId } } : {}),
         ...(payback
           ? {
               payback_match: {

@@ -14,7 +14,7 @@ for (const width of [1280, 1024]) {
       await openDemo(page, route);
       const filtersBefore = await filterBox(page);
       const listBefore = await page.locator(".with-panel, .card").first().boundingBox();
-      const row = page.locator(".tx-main").nth(3);
+      const row = page.locator('[data-tx-id="t-dinner"] .tx-main');
       const before = await row.boundingBox();
       const categories = await page.locator(".tx-main > :nth-child(2)").first().isVisible();
       await row.click();

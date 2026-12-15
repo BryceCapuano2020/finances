@@ -1,12 +1,12 @@
 import type { Category } from "@finances/core";
-import { ArrowRight, Undo2 } from "lucide-react";
+import { ArrowRight, Link2, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { longDay } from "../../lib/dates.ts";
 import { formatCents, formatNet } from "../../lib/format.ts";
 import { initials } from "../../lib/merchant.ts";
 import { plannedLabel } from "../../lib/moneyInput.ts";
-import { TxIcon, TxTitle, useRowTitle } from "../transactions/TxTitle.tsx";
+import { TxIcon, TxName, TxTitle, useRowTitle } from "../transactions/TxTitle.tsx";
 import type { ReviewItem, ReviewTransaction } from "./contract.ts";
 import type { Command } from "./keys.ts";
 import type { SpentPreview } from "./preview.ts";
@@ -58,6 +58,7 @@ export const RefundChip = () => (
 
 interface Props {
   item: ReviewItem;
+  charge: ReviewTransaction | undefined;
   paidBack: number | null;
   tx: ReviewTransaction;
   account: string;
@@ -79,12 +80,16 @@ const Effect = ({ effect }: { effect: SpentPreview }) => (
   </span>
 );
 
-const ACTIONS: { key: string; label: string; type: Command["type"]; only?: ReviewItem["kind"] }[] =
-  [
-    { key: "E", label: "Confirm", type: "confirm" },
-    { key: "R", label: "Rule", type: "rule", only: "review" },
-    { key: "X", label: "Exclude", type: "exclude" },
-  ];
+const ACTIONS: {
+  key: string;
+  label: string;
+  type: Command["type"];
+  only?: ReviewItem["kind"][];
+}[] = [
+  { key: "E", label: "Confirm", type: "confirm" },
+  { key: "R", label: "Rule", type: "rule", only: ["review", "payback"] },
+  { key: "X", label: "Exclude", type: "exclude" },
+];
 
 interface Hint {
   onPointerEnter: () => void;
@@ -109,6 +114,7 @@ const Hinted = ({
 
 export const Card = ({
   item,
+  charge,
   paidBack,
   tx,
   account,
@@ -150,9 +156,27 @@ export const Card = ({
             <span className="rv-gap" />
             <span className="rv-account">{account}</span>
           </div>
-          {item.kind === "refund" || paidBack !== null ? (
+          {item.kind === "refund" || paidBack !== null || (item.kind === "payback" && charge) ? (
             <div className="rv-chips">
               {item.kind === "refund" ? <RefundChip /> : null}
+              {item.kind === "payback" && charge ? (
+                <Hinted hint={hintFor("payback", { type: "payback" })}>
+                  {(props) => (
+                    <button
+                      type="button"
+                      className="rv-action"
+                      data-payback-match
+                      onClick={() => onCommand({ type: "payback" })}
+                      {...props}
+                    >
+                      <Key>P</Key>
+                      <Link2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                      <TxName tx={charge} />
+                      <span className="num">{formatCents(Math.abs(charge.amountCents))}</span>
+                    </button>
+                  )}
+                </Hinted>
+              ) : null}
               {paidBack !== null ? (
                 <span className="chip rv-chip">Paid back {plannedLabel(paidBack)}</span>
               ) : null}
@@ -162,7 +186,7 @@ export const Card = ({
         <Amount tx={tx} />
         <div className="rv-inline">
           {ACTIONS.map((a) =>
-            a.only && a.only !== item.kind ? (
+            a.only && !a.only.includes(item.kind) ? (
               <span key={a.type} className="rv-action vacant" aria-hidden="true">
                 <Key>{a.key}</Key>
                 {a.label}
@@ -185,7 +209,7 @@ export const Card = ({
           )}
         </div>
       </div>
-      {item.kind === "review" ? (
+      {item.kind !== "refund" ? (
         <fieldset className="rv-row" aria-label="Category">
           {suggested.map((c, i) => (
             <Hinted key={c.id} hint={hintFor(c.id, { type: "pick", index: i })}>

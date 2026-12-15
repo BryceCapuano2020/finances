@@ -254,7 +254,7 @@ test.describe("r7 transactions list", () => {
 
   test("a Venmo row shows the name and the mark without the word Venmo", async ({ page }) => {
     await openDemo(page, route);
-    const row = page.locator(".tx-block", { has: page.locator(".venmo-mark") }).first();
+    const row = page.locator('[data-tx-id="t-venmo"]');
     await expect(row).toContainText("Riley Chen");
     await expect(row).not.toContainText("Venmo");
   });

@@ -36,3 +36,16 @@ it("names the transaction a confirmed payback is linked to", async () => {
   );
   for (const r of linked) expect(r.payback_match?.other_id).toBeTruthy();
 });
+
+it("names the charge a payback item likely covered", async () => {
+  const { data } = await call(getReviewQueue, { limit: 200 });
+  const dana = (
+    data.rows as {
+      transaction_id: string;
+      reason: string;
+      payback_suggestion?: { charge_id: string };
+    }[]
+  ).find((r) => r.transaction_id === "t-dana");
+  expect(dana?.reason).toBe("payback");
+  expect(dana?.payback_suggestion?.charge_id).toBe("t-dinner");
+});

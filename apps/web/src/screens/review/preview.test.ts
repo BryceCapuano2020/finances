@@ -1,7 +1,7 @@
 import { addDays, DEMO_TODAY, demoSnapshot, headlineFigures } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { type ReviewTransaction, reviewQueue } from "./contract.ts";
-import { patchFor, spentPreview } from "./preview.ts";
+import { linkFor, patchFor, spentPreview } from "./preview.ts";
 
 const snapshot = demoSnapshot() as never;
 const historyFrom = addDays(DEMO_TODAY, -365);
@@ -44,5 +44,31 @@ describe("spentPreview", () => {
       countAsSpending: false,
     });
     expect(to).toBeLessThan(from);
+  });
+});
+
+describe("a payback item", () => {
+  const payback = queue.find((i) => i.kind === "payback")!;
+  const credit = payback.transaction as ReviewTransaction;
+
+  it("confirms with one key and marks the credit reviewed", () => {
+    expect(payback.match?.chargeId).toBe("t-dinner");
+    expect(patchFor({ type: "payback" }, payback, credit)).toEqual({ reviewed: true });
+    expect(patchFor({ type: "payback" }, item, tx)).toBeNull();
+  });
+
+  it("previews the linked charge netting against spent", () => {
+    const link = linkFor({ type: "payback" }, payback);
+    const none = spentPreview(snapshot, DEMO_TODAY, historyFrom, credit, { reviewed: true });
+    const linked = spentPreview(
+      snapshot,
+      DEMO_TODAY,
+      historyFrom,
+      credit,
+      { reviewed: true },
+      link,
+    );
+    expect(linked.from).toBe(none.from);
+    expect(linked.to).not.toBe(none.to);
   });
 });

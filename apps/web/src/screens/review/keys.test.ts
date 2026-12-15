@@ -20,6 +20,7 @@ describe("commandFor in card mode", () => {
     ["e", { type: "confirm" }],
     ["E", { type: "confirm" }],
     ["r", { type: "rule" }],
+    ["p", { type: "payback" }],
     ["x", { type: "exclude" }],
     ["j", { type: "next" }],
     ["k", { type: "prev" }],
@@ -62,12 +63,6 @@ describe("commandFor around chords and search", () => {
 
   it("leaves slash to the shell search", () => {
     expect(commandFor(key("/"), "card")).toBeNull();
-  });
-});
-
-describe("commandFor without a payback action", () => {
-  it("ignores p", () => {
-    expect(commandFor(key("p"), "card")).toBeNull();
   });
 });
 

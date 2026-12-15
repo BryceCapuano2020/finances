@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { budgetRows } from "../budget/budget-rows.ts";
 import { heroFigures } from "../budget/hero.ts";
 import { spentInRange } from "../budget/spend.ts";
 import { account, category, tx, withSnapshot } from "../insights/testkit.ts";
@@ -58,5 +59,39 @@ describe("one spent number", () => {
     expect(flow.expenseCents).toBe(spentInRange(s, "2030-12-01", "2030-12-31"));
     const out = flow.nodes.filter((n) => n.col === 2).reduce((a, n) => a + n.valueCents, 0);
     expect(out).toBe(500000 + 4000);
+  });
+});
+
+describe("a confirmed payback", () => {
+  const base = (confirmed: boolean) =>
+    withSnapshot({
+      asOf: "2030-12-15",
+      accounts: [account({ id: "a1" })],
+      categories,
+      paybackLinks: confirmed
+        ? [{ id: "l", chargeId: "dinner", paybackId: "back", confirmed: true }]
+        : [],
+      transactions: [
+        tx({ id: "dinner", categoryId: "food", amountCents: -8000, date: "2030-12-03" }),
+        tx({ id: "back", categoryId: null, amountCents: 4000, date: "2030-12-05" }),
+      ],
+    });
+
+  it("moves the hero, the Plan row and the Breakdown by the same amount", () => {
+    const figures = (confirmed: boolean) => {
+      const s = base(confirmed);
+      const row = budgetRows(s, "2030-12", "2030-12-15").find((r) => r.categoryId === "food");
+      const food = cashFlow(s, "2030-12-01", "2030-12-31").nodes.find(
+        (n) => n.categoryId === "food",
+      );
+      return {
+        hero: heroFigures(s, "2030-12", "2030-12-15").spentCents,
+        plan: row?.spentCents,
+        range: spentInRange(s, "2030-12-01", "2030-12-31"),
+        breakdown: food?.valueCents,
+      };
+    };
+    expect(figures(false).plan).toBe(8000);
+    expect(figures(true)).toEqual({ hero: 4000, plan: 4000, range: 4000, breakdown: 4000 });
   });
 });

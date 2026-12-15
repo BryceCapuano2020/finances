@@ -3,11 +3,13 @@ import { addDays, monthOf } from "../dates.ts";
 import type { Snapshot, Transaction } from "../domain.ts";
 import { findTransferPairs } from "../flows/pairs.ts";
 import { bigRefunds } from "../flows/refunds.ts";
+import { type PaybackMatch, paybackMatch } from "./payback.ts";
 
 export interface ReviewItem {
   transaction: Transaction;
-  kind: "review" | "refund";
+  kind: "review" | "refund" | "payback";
   suggestions: string[];
+  match?: PaybackMatch;
 }
 
 const WINDOW_DAYS = 60;
@@ -97,10 +99,14 @@ export const reviewQueue = (snapshot: Snapshot): ReviewItem[] => {
   const reviews = snapshot.transactions
     .filter((t) => !t.reviewed && !t.pending && !taken.has(t.id) && !skipped.has(t.id))
     .sort(newestFirst);
-  const item = (transaction: Transaction, kind: ReviewItem["kind"]): ReviewItem => ({
-    transaction,
-    kind,
-    suggestions: suggestionsFor(snapshot, transaction, popular),
-  });
+  const item = (transaction: Transaction, kind: ReviewItem["kind"]): ReviewItem => {
+    const match = kind === "review" ? paybackMatch(snapshot, transaction) : null;
+    return {
+      transaction,
+      kind: match ? "payback" : kind,
+      suggestions: suggestionsFor(snapshot, transaction, popular),
+      ...(match ? { match } : {}),
+    };
+  };
   return [...refunds.map((t) => item(t, "refund")), ...reviews.map((t) => item(t, "review"))];
 };
