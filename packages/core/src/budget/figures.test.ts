@@ -189,3 +189,9 @@ describe("vsAverageCents", () => {
     expect(vsAverageCents(100, 100)).toBe(0);
   });
 });
+
+describe("vsAverageCents rounds once", () => {
+  it("subtracts exact cents before rounding", () => {
+    expect(vsAverageCents(10551, 10049)).toBe(500);
+  });
+});

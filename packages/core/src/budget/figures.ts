@@ -1,5 +1,6 @@
 import { addMonths, daysBetween, monthEnd, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
+import { shownCents } from "../views/rounding.ts";
 import { type CategoryAverage, categoryAverages, flexibleRest } from "./averages.ts";
 import { upcomingBillCents } from "./calendar.ts";
 import { spentInRange } from "./spend.ts";
@@ -80,7 +81,5 @@ export const rangeAverages = (
   today: IsoDate,
 ): Map<string, RangeAverage> => proratedAverages(memoAverages(snapshot, today), from, to, today);
 
-const wholeDollars = (cents: number): number => Math.round(cents / 100) * 100;
-
 export const vsAverageCents = (spentCents: number, averageCents: number): number =>
-  wholeDollars(spentCents) - wholeDollars(averageCents);
+  shownCents(spentCents - averageCents);
