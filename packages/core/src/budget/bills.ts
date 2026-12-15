@@ -1,6 +1,6 @@
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import { billMatches, closestMatch } from "./bill-match.ts";
-import { billDues } from "./calendar.ts";
+import { billDues } from "./bill-schedule.ts";
 import { budgetFor } from "./for-month.ts";
 import { expenseTransactions } from "./spend.ts";
 

@@ -6,7 +6,7 @@ Rounding: each row rounds once to whole dollars. A total rounds its exact cent s
 
 | Function | Input | Feeds |
 |---|---|---|
-| `planView` | snapshot, month, `{ showUnused, keep, whole }` | Plan: sections, rows (Plan, Rollover, Spent, Left, Over), section headers and top figures |
+| `planView` | snapshot, month, `{ showUnused, keep, whole }` | Plan: sections (Fixed, Flexible, Non-monthly, Unplanned), rows (Plan, Rollover, Spent, Left, Over), section headers and top figures |
 | `planRowView` | plan, rollover, spent | One Plan row |
 | `billsView` | snapshot, month, today | Plan bills: rows, header paid, Bills left, edit value |
 | `billMatches` | plan, due date, payment | The bill match rule |

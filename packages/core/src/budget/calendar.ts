@@ -1,23 +1,13 @@
 import { addDays, monthEnd, monthOf } from "../dates.ts";
-import type {
-  Category,
-  IsoDate,
-  IsoMonth,
-  RecurringStream,
-  Snapshot,
-  Transaction,
-} from "../domain.ts";
+import type { IsoDate, IsoMonth, RecurringStream, Snapshot, Transaction } from "../domain.ts";
 import { pairedIds } from "../flows/net.ts";
 import { withoutPostedPending } from "../flows/pending.ts";
-import { cadenceOf, type DetectedCadence, nextOccurrence } from "../recurring/cadence.ts";
-import { liveStreams } from "../recurring/live.ts";
 import { parentId } from "../splits/index.ts";
-import { billMatches } from "./bill-match.ts";
+import { nextOccurrence } from "../recurring/cadence.ts";
+import { billIds, billStreams, idsOf } from "./bill-schedule.ts";
+import { type BillRow, billRows } from "./bills.ts";
 import { unplannedFixedIds } from "./fixed-plan.ts";
-import { budgetFor } from "./for-month.ts";
-import { monthlyBill } from "./monthly-bills.ts";
 import { countedIn, countedSpending, expenseTransactions, spentCents } from "./spend.ts";
-import { median } from "./stats.ts";
 
 export interface CalendarBill {
   categoryId: string;
@@ -61,81 +51,6 @@ const SHADE_FLOORS = [1, 2500, 10000, 40000];
 export const shadeOf = (cents: number): Shade =>
   SHADE_FLOORS.filter((floor) => cents >= floor).length as Shade;
 
-const idsOf = (snapshot: Snapshot, ...kinds: Array<Category["variability"]>): Set<string> =>
-  new Set(snapshot.categories.filter((c) => kinds.includes(c.variability)).map((c) => c.id));
-
-const fixedIds = (snapshot: Snapshot): Set<string> => idsOf(snapshot, "fixed");
-
-const billIds = (snapshot: Snapshot): Set<string> => {
-  const streamed = new Set(snapshot.recurring.map((s) => s.categoryId ?? ""));
-  return new Set(
-    snapshot.categories
-      .filter(
-        (c) => c.variability === "fixed" || (c.variability === "non_monthly" && streamed.has(c.id)),
-      )
-      .map((c) => c.id),
-  );
-};
-
-const HISTORY_CHARGES = 6;
-const MIN_CHARGES = 3;
-
-const inferredStreams = (snapshot: Snapshot, today: IsoDate): RecurringStream[] => {
-  const streamed = new Set(
-    [
-      ...liveStreams(snapshot.recurring, today),
-      ...snapshot.recurring.filter((s) => s.rejected),
-    ].map((s) => s.categoryId ?? ""),
-  );
-  const charges = expenseTransactions(snapshot).filter((t) => t.amountCents < 0 && t.date <= today);
-  return [...fixedIds(snapshot)]
-    .filter((id) => !streamed.has(id))
-    .flatMap((id) => {
-      const own = charges
-        .filter((t) => t.categoryId === id)
-        .sort((a, b) => a.date.localeCompare(b.date))
-        .slice(-HISTORY_CHARGES);
-      const last = own.at(-1);
-      const cadence: DetectedCadence | null =
-        own.length >= MIN_CHARGES ? cadenceOf(own.map((t) => t.date)) : null;
-      if (cadence !== "weekly" && cadence !== "biweekly") {
-        const monthly = monthlyBill(
-          charges.filter((t) => t.categoryId === id),
-          today,
-        );
-        if (monthly)
-          return [
-            {
-              id: `inferred-${id}`,
-              merchant: monthly.merchant,
-              cadence: "monthly" as const,
-              amountCents: -monthly.amountCents,
-              accountId: monthly.accountId,
-              categoryId: id,
-              lastDate: monthly.lastDate,
-              nextDate: monthly.nextDate,
-            },
-          ];
-      }
-      if (!last || !cadence) return [];
-      return [
-        {
-          id: `inferred-${id}`,
-          merchant: last.merchant,
-          cadence,
-          amountCents: median(own.map((t) => t.amountCents)),
-          accountId: last.accountId,
-          categoryId: id,
-          lastDate: last.date,
-          nextDate: nextOccurrence(last.date, cadence),
-        },
-      ];
-    });
-};
-
-const billStreams = (snapshot: Snapshot, today: IsoDate): RecurringStream[] =>
-  liveStreams([...snapshot.recurring, ...inferredStreams(snapshot, today)], today);
-
 const paidBills = (snapshot: Snapshot, month: IsoMonth): Map<IsoDate, CalendarBill[]> => {
   const unplanned = unplannedFixedIds(snapshot, month);
   const bills = new Set([...billIds(snapshot)].filter((id) => !unplanned.has(id)));
@@ -168,42 +83,46 @@ export interface DueBill extends CalendarBill {
 
 const PER_MONTH = new Set<RecurringStream["cadence"]>(["monthly", "quarterly", "annual"]);
 
-const planFor = (snapshot: Snapshot, stream: RecurringStream, month: IsoMonth): number =>
-  budgetFor(snapshot, month).find((l) => l.categoryId === stream.categoryId)?.plannedCents ||
-  -stream.amountCents;
-
-const paidAlready = (
-  snapshot: Snapshot,
-  stream: RecurringStream,
-  date: IsoDate,
-  charged: Transaction[],
-): boolean => {
-  if (!PER_MONTH.has(stream.cadence)) return false;
-  const planCents = planFor(snapshot, stream, monthOf(date));
-  const streamMerchants = [stream.merchant.toLowerCase()];
-  return charged.some((payment) =>
-    billMatches({
-      planCents,
-      dueDate: date,
-      payment,
-      sameCategory: payment.categoryId === stream.categoryId,
-      streamMerchants,
-    }),
-  );
+const rowsByMonth = (snapshot: Snapshot, today: IsoDate) => {
+  const cache = new Map<IsoMonth, Map<string, BillRow>>();
+  return (month: IsoMonth): Map<string, BillRow> => {
+    const known = cache.get(month);
+    if (known) return known;
+    const rows = new Map(billRows(snapshot, month, today).map((r) => [r.categoryId, r]));
+    cache.set(month, rows);
+    return rows;
+  };
 };
 
 export const dueBills = (snapshot: Snapshot, today: IsoDate, to: IsoDate): DueBill[] => {
   const ids = billIds(snapshot);
-  const charged = snapshot.transactions.filter((t) => t.amountCents < 0 && t.date <= today);
+  const rowsOf = rowsByMonth(snapshot, today);
+  const counted = new Set<string>();
   const due: DueBill[] = [];
   for (const stream of billStreams(snapshot, today)) {
     if (!stream.nextDate || stream.amountCents >= 0 || !ids.has(stream.categoryId ?? "")) continue;
+    const categoryId = stream.categoryId ?? "";
     for (let date = stream.nextDate; date <= to; date = nextOccurrence(date, stream.cadence)) {
-      const overdue = PER_MONTH.has(stream.cadence) && monthOf(date) === monthOf(today);
-      if ((date <= today && !overdue) || paidAlready(snapshot, stream, date, charged)) continue;
+      const perMonth = PER_MONTH.has(stream.cadence);
+      const overdue = perMonth && monthOf(date) === monthOf(today);
+      if (date <= today && !overdue) continue;
+      if (perMonth) {
+        const key = `${categoryId}:${monthOf(date)}`;
+        const row = rowsOf(monthOf(date)).get(categoryId);
+        if (!row || row.paidCents !== null || counted.has(key)) continue;
+        counted.add(key);
+        due.push({
+          date,
+          categoryId,
+          name: stream.merchant,
+          amountCents: row.planCents,
+          paid: false,
+        });
+        continue;
+      }
       due.push({
         date,
-        categoryId: stream.categoryId ?? "",
+        categoryId,
         name: stream.merchant,
         amountCents: -stream.amountCents,
         paid: false,
@@ -227,49 +146,6 @@ export const billAmountsDue = (
 
 export const billsScheduled = (snapshot: Snapshot, today: IsoDate): Set<string> =>
   new Set(billStreams(snapshot, today).map((s) => s.categoryId ?? ""));
-
-export interface BillDue {
-  date: IsoDate;
-  streamCents: number;
-  merchants: string[];
-}
-
-export const billDues = (
-  snapshot: Snapshot,
-  month: IsoMonth,
-  today: IsoDate,
-): Map<string, BillDue> => {
-  const ids = billIds(snapshot);
-  const dues = new Map<string, BillDue>();
-  for (const stream of billStreams(snapshot, today)) {
-    const id = stream.categoryId ?? "";
-    const anchor = stream.nextDate ?? stream.lastDate;
-    if (!ids.has(id) || !anchor) continue;
-    const known = dues.get(id);
-    if (known) {
-      known.merchants.push(stream.merchant.toLowerCase());
-      continue;
-    }
-    const inMonth = [stream.nextDate, stream.lastDate].find((d) => d && monthOf(d) === month);
-    const monthly = stream.cadence === "monthly";
-    const day = Math.min(Number(anchor.slice(8, 10)), Number(monthEnd(month).slice(8, 10)));
-    const date = inMonth ?? (monthly ? `${month}-${String(day).padStart(2, "0")}` : null);
-    if (date)
-      dues.set(id, {
-        date,
-        streamCents: Math.abs(stream.amountCents),
-        merchants: [stream.merchant.toLowerCase()],
-      });
-  }
-  return dues;
-};
-
-export const billDueDates = (
-  snapshot: Snapshot,
-  month: IsoMonth,
-  today: IsoDate,
-): Map<string, IsoDate> =>
-  new Map([...billDues(snapshot, month, today)].map(([id, due]) => [id, due.date]));
 
 const upcomingBills = (
   snapshot: Snapshot,

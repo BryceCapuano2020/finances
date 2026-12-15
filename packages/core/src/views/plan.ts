@@ -18,7 +18,7 @@ export interface PlanRowView {
 }
 
 export interface PlanSectionView {
-  key: Variability;
+  key: SectionKey;
   label: string;
   rows: PlanRowView[];
   plannedCents: number;
@@ -42,10 +42,13 @@ export interface PlanOptions extends ViewOptions {
   keep?: Set<string>;
 }
 
-const SECTIONS: { key: Variability; label: string }[] = [
+export type SectionKey = Variability | "unplanned";
+
+const SECTIONS: { key: SectionKey; label: string }[] = [
   { key: "fixed", label: "Fixed" },
   { key: "flexible", label: "Flexible" },
   { key: "non_monthly", label: "Non-monthly" },
+  { key: "unplanned", label: "Unplanned" },
 ];
 
 interface Exact {
@@ -119,8 +122,8 @@ export const planView = (
     c.variability === "fixed" && planned && !lines.has(c.id) && (spent.get(c.id) ?? 0) > 0
       ? "flexible"
       : (c.variability ?? "flexible");
-  const exactRows = new Map<Variability, Exact[]>();
-  const put = (key: Variability, row: Exact) =>
+  const exactRows = new Map<SectionKey, Exact[]>();
+  const put = (key: SectionKey, row: Exact) =>
     exactRows.set(key, [...(exactRows.get(key) ?? []), row]);
   for (const c of snapshot.categories.filter((cat) => isBudgeted(cat) && !off.has(cat.id))) {
     const line = lines.get(c.id);
@@ -133,10 +136,12 @@ export const planView = (
       whole,
     );
     const used = row.capCents + row.spentCents !== 0;
-    if (showUnused || keep?.has(c.id) || used) put(sectionOf(c), row);
+    const key = sectionOf(c);
+    const loose = key !== "fixed" && row.view.editPlanCents <= 0 && row.spentCents !== 0;
+    if (showUnused || keep?.has(c.id) || used) put(loose ? "unplanned" : key, row);
   }
-  const loose = spent.get(UNCATEGORIZED_ROW) ?? 0;
-  if (loose !== 0) put("flexible", exactRow(UNCATEGORIZED_ROW, UNCATEGORIZED, 0, 0, loose, whole));
+  const lost = spent.get(UNCATEGORIZED_ROW) ?? 0;
+  if (lost !== 0) put("unplanned", exactRow(UNCATEGORIZED_ROW, UNCATEGORIZED, 0, 0, lost, whole));
 
   const sections = SECTIONS.flatMap(({ key, label }): PlanSectionView[] => {
     const rows = exactRows.get(key) ?? [];

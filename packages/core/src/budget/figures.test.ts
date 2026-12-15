@@ -138,26 +138,24 @@ describe("rangeAverages for a finished month", () => {
 });
 
 describe("bills due", () => {
-  it("lists the insurance bill on the calendar, in bills left and in the projection", () => {
-    const due = calendarMonth(snapshot, month, DEMO_TODAY).find((d) => d.date === "2030-12-20");
-    expect(due?.bills).toMatchObject([{ categoryId: "insurance", amountCents: 45000 }]);
+  it("lists the unpaid bill rows on the calendar and in bills left", () => {
+    const onCalendar = calendarMonth(snapshot, month, DEMO_TODAY)
+      .filter((d) => d.inMonth)
+      .flatMap((d) => d.bills.filter((b) => !b.paid))
+      .reduce((total, b) => total + b.amountCents, 0);
+    expect(onCalendar).toBe(billsLeftCents(snapshot, month, DEMO_TODAY));
     expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBe(
       billsView(snapshot, month, DEMO_TODAY, { whole: false }).leftCents,
     );
-    const flow = cashFlow(snapshot, `${month}-01`, `${month}-31`, {
-      today: DEMO_TODAY,
-      projected: true,
-    });
-    expect(flow.nodes.find((n) => n.categoryId === "insurance")?.valueCents).toBe(45000);
   });
 
-  it("projects the bills due from their streams, while bills left follows the plan", () => {
+  it("projects the same bills that bills left shows", () => {
     const due = [...upcomingBillCents(snapshot, month, DEMO_TODAY).values()].reduce(
       (a, b) => a + b,
       0,
     );
-    expect(due).toBe(46599);
-    expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBe(16600);
+    expect(due).toBe(16600);
+    expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBe(due);
   });
 
   it("does not go up when the paid rent moves to Shopping", () => {

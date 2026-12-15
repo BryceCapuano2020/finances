@@ -1,6 +1,7 @@
 export * from "../autobudget/index.ts";
 export * from "./averages.ts";
 export * from "./bill-match.ts";
+export { type BillDue, billDueDates, billDues } from "./bill-schedule.ts";
 export * from "./bills.ts";
 export * from "./budget-rows.ts";
 export * from "./calendar.ts";

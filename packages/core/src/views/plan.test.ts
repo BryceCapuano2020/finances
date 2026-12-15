@@ -133,3 +133,38 @@ describe("plan totals", () => {
     expect(row?.spentCents).toBe(100);
   });
 });
+
+describe("unplanned section", () => {
+  const view = planView(
+    ledger({
+      asOf: "2026-12-15",
+      categories: [
+        category({ id: "a", variability: "flexible" }),
+        category({ id: "b", variability: "flexible" }),
+        category({ id: "c", variability: "non_monthly" }),
+      ],
+      budget: [line({ categoryId: "a", plannedCents: 10000 })],
+      transactions: [
+        spend("1", "2026-12-02", 4000, "a"),
+        spend("2", "2026-12-02", 2500, "b"),
+        spend("3", "2026-12-02", 1500, "c"),
+        tx({ id: "u", amountCents: -999, categoryId: null, date: "2026-12-03" }),
+      ],
+    }),
+    "2026-12",
+  );
+
+  it("holds spent rows with no plan from flexible and non monthly", () => {
+    const unplanned = view.sections.find((s) => s.key === "unplanned");
+    expect(unplanned?.rows.map((r) => r.id).sort()).toEqual(["b", "c", "uncategorized"]);
+    expect(view.sections.find((s) => s.key === "flexible")?.rows.map((r) => r.id)).toEqual(["a"]);
+  });
+
+  it("heads each section with its own rows and the top with all sections", () => {
+    for (const s of view.sections) {
+      const exact = { unplanned: 2500 + 1500 + 999, flexible: 4000 }[s.key as string];
+      expect(s.spentCents).toBe(Math.round((exact ?? 0) / 100) * 100);
+    }
+    expect(view.top.spentCents).toBe(Math.round((4000 + 2500 + 1500 + 999) / 100) * 100);
+  });
+});
