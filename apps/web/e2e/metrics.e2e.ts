@@ -15,7 +15,10 @@ const makeClicksSlow = (page: Page) =>
     );
   }, SLOW_MS);
 
-const recorded = (page: Page) => page.evaluate(() => (window.__ingotMetrics ?? []).map((p) => p));
+const recorded = async (page: Page) =>
+  (await page.evaluate(() => window.__ingotMetrics ?? [])).flatMap((p) =>
+    p.kind === "action" ? [p] : [],
+  );
 
 test("named actions record well-formed points", async ({ page }) => {
   await openDemo(page, "/spending/transactions");

@@ -65,22 +65,33 @@ const isEditable = (target: EventTarget | null): boolean =>
 
 export type InputLog = ReturnType<typeof createInputLog>;
 
-const remember = (log: InputLog, time: number, action: ActionName | null): void => {
-  if (action !== null) log.record(time, action);
+export type ActionListener = (action: ActionName, time: number) => void;
+
+const remember = (
+  log: InputLog,
+  time: number,
+  action: ActionName | null,
+  onAction?: ActionListener,
+): void => {
+  if (action === null) return;
+  log.record(time, action);
+  onAction?.(action, time);
 };
 
-export const watchInputs = (scope: Window, log: InputLog): void => {
+export const watchInputs = (scope: Window, log: InputLog, onAction?: ActionListener): void => {
   const options = { capture: true, passive: true };
   scope.addEventListener(
     "click",
-    silently((e: MouseEvent) => remember(log, e.timeStamp, actionOf(e.target as Closable | null))),
+    silently((e: MouseEvent) =>
+      remember(log, e.timeStamp, actionOf(e.target as Closable | null), onAction),
+    ),
     options,
   );
   scope.addEventListener(
     "keydown",
     silently((e: KeyboardEvent) => {
       const shortcut = isEditable(e.target) ? null : resolveShortcut(scope.document, shortcutOf(e));
-      remember(log, e.timeStamp, shortcut ?? actionOf(e.target as Closable | null));
+      remember(log, e.timeStamp, shortcut ?? actionOf(e.target as Closable | null), onAction);
     }),
     options,
   );

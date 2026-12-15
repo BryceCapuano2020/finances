@@ -1,5 +1,7 @@
 import { Component, type ReactNode, useEffect } from "react";
 import { canReloadPage } from "../lib/reload.ts";
+import { errorClassOf } from "../telemetry/errors.ts";
+import { reportError } from "../telemetry/index.ts";
 
 interface Props {
   resetKey: string;
@@ -34,6 +36,10 @@ export class ErrorBoundary extends Component<Props, State> {
 
   static getDerivedStateFromProps(props: Props, state: State): State | null {
     return props.resetKey === state.key ? null : { error: null, key: props.resetKey };
+  }
+
+  componentDidCatch(error: Error): void {
+    reportError("render", { surface: "boundary", errorClass: errorClassOf(error) });
   }
 
   render(): ReactNode {

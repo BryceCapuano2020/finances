@@ -29,6 +29,8 @@ export interface ActionPoint {
   requests: number;
   serverMs: number;
   settledMs: number;
+  sessionId?: string;
+  traceId?: string;
 }
 
 export type MetricPoint = RequestPoint | ActionPoint | ClientErrorPoint;

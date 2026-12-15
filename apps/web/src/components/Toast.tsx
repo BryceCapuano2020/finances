@@ -9,6 +9,8 @@ import {
   useState,
 } from "react";
 import { exitMs } from "../lib/motion.ts";
+import { codeFromMessage } from "../telemetry/errors.ts";
+import { reportError } from "../telemetry/index.ts";
 
 interface ToastAction {
   label: string;
@@ -72,6 +74,8 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
 
   const show = useCallback((message: string, action?: ToastAction) => {
     counter += 1;
+    const code = codeFromMessage(message);
+    if (code !== "unknown") reportError(code, { surface: "toast" });
     const next = { id: counter, message, ...(action && { action }) };
     const previous = live.current;
     live.current = next;
