@@ -49,6 +49,7 @@ const connectionOf = (batch: ChangeBatch): string | undefined =>
 const demoObjectPage = async (object: ObjectRef): Promise<Page> => {
   const fixtures = await import("../fixtureChanges.ts");
   const batches = [...fixtures.demoChanges(), ...fixtures.demoObjectChanges()]
+    .filter((b) => b.actor.kind !== "sync")
     .map((b) => ({ ...b, rows: objectRows(b, object) }))
     .filter((b) => b.rows.length > 0)
     .sort((a, b) => b.at.localeCompare(a.at));

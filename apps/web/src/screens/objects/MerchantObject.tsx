@@ -1,5 +1,6 @@
 import {
   type Category,
+  merchantAverageCents,
   merchantMonthly,
   merchantSpentCents,
   merchantTopCategoryId,
@@ -115,8 +116,9 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
     (l) => l.confirmed && (mineIds.has(l.chargeId) || mineIds.has(l.paybackId)),
   );
   const bars = rhythm ? weekdayBars(core, id, today) : monthBars(core, id, today);
-  const prior = rhythm ? bars : bars.slice(0, -1);
-  const avgCents = Math.round(prior.reduce((sum, b) => sum + b.cents, 0) / prior.length);
+  const avgCents = rhythm
+    ? Math.round(bars.reduce((sum, b) => sum + b.cents, 0) / bars.length)
+    : merchantAverageCents(core, id, today);
   const versus = merchantVersusUsual(coreSnapshot(snapshot), id, today);
   const chip = versus.complete ? heroChip(versus.gapCents, versus.usualToDateCents) : null;
   const [scrubbed, setScrubbed] = useState<string | null>(null);

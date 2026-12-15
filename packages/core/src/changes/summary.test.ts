@@ -87,6 +87,14 @@ describe("changeSummary", () => {
     expect(changeSummary(batch(rows))).toEqual({ what: "Goal B", from: null, to: "Edited" });
   });
 
+  it("leaves out zero sync counts", () => {
+    const sync = batch([], {
+      actor: { kind: "sync", source: "plaid" },
+      counts: { added: 200, updated: 0, removed: 0 },
+    });
+    expect(changeSummary(sync).to).toBe("200 added");
+  });
+
   it("gives sync counts", () => {
     const sync = batch([], {
       actor: { kind: "sync", source: "plaid" },

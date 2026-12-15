@@ -43,7 +43,11 @@ export const changeSummary = (
 ): ChangeSummary => {
   if (batch.counts) {
     const { added, updated } = batch.counts;
-    return { what: "Bank feed", from: null, to: `${added} added, ${updated} updated` };
+    const parts = [
+      added > 0 ? `${added} added` : "",
+      updated > 0 ? `${updated} updated` : "",
+    ].filter(Boolean);
+    return { what: "Bank feed", from: null, to: parts.join(", ") || "No changes" };
   }
   const { rows } = batch;
   const first = rows[0];

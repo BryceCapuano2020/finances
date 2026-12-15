@@ -517,6 +517,20 @@ button.chip[aria-pressed="true"] {
 }
 .goal-card {
   min-width: 0;
+  position: relative;
+}
+.goal-card .obj-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-lg);
+}
+.goal-card .obj-link:focus-visible {
+  outline: none;
+}
+.goal-card .obj-link:focus-visible::after {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
 }
 .goal-card h2 {
   overflow-wrap: anywhere;

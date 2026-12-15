@@ -105,10 +105,11 @@ const KNOWN = new Set([
 export const redirectFor = (path: string): string | null =>
   REDIRECTS[path] ?? (KNOWN.has(path) || objectOfPath(path) ? null : "/spending");
 
-export const pageTitle = (path: string): string => {
+export const pageTitle = (path: string, objectName?: string): string => {
   const room = roomOf(path);
   const page = room?.pages.find((p) => p.path === parentPage(path));
   if (!room || !page) return "Ingot";
+  if (objectName) return `${objectName} | ${room.label} | Ingot`;
   return hasPages(room) ? `${page.label} | ${room.label} | Ingot` : `${room.label} | Ingot`;
 };
 
