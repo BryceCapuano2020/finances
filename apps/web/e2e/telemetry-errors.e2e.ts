@@ -42,7 +42,9 @@ test("actions and errors in one tab share a session id", async ({ page }) => {
   await expect
     .poll(async () => (await points(page)).map((p) => p.kind))
     .toEqual(expect.arrayContaining(["client-error"]));
-  expect((await points(page)).find((p) => p.kind === "client-error")?.code).toBe("unhandled_rejection");
+  expect((await points(page)).find((p) => p.kind === "client-error")?.code).toBe(
+    "unhandled_rejection",
+  );
   const session = await sessionOf(page);
   expect(session).toBeTruthy();
   for (const p of await points(page)) expect(p.sessionId).toBe(session);
