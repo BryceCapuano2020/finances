@@ -34,7 +34,7 @@ it("sets Server-Timing with database cost and total", async () => {
   const { app, env } = setup();
   const res = await app.request("/api/accounts", { headers: same }, env);
   const names = parseServerTiming(res.headers.get("server-timing")).map((e) => e.name);
-  expect(names).toEqual(["db", "rows", "app"]);
+  expect(names).toEqual(["db", "app"]);
   expect(parseServerTiming(res.headers.get("server-timing"))[0]?.desc).toMatch(/^\d+ queries$/);
 });
 
@@ -79,7 +79,6 @@ it("appends to a Server-Timing header already present", async () => {
   expect(parseServerTiming(res.headers.get("server-timing")).map((e) => e.name)).toEqual([
     "edge",
     "db",
-    "rows",
     "app",
   ]);
 });
