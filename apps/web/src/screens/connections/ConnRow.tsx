@@ -1,4 +1,6 @@
 import type { ReactNode, Ref } from "react";
+import { StatusChip } from "../../components/StatusChip.tsx";
+import type { SourceStatus } from "../../lib/syncStatus.ts";
 
 export const ConnRow = ({
   name,
@@ -12,7 +14,7 @@ export const ConnRow = ({
   ref?: Ref<HTMLDivElement>;
   name: string;
   fed: { text: string; title: string };
-  status: { label: string; tone: string };
+  status: SourceStatus;
   age: string;
   actions: ReactNode;
   detail?: ReactNode;
@@ -26,7 +28,7 @@ export const ConnRow = ({
         </span>
       ) : null}
     </div>
-    <span className={`conn-status ${status.tone}`}>{status.label}</span>
+    <StatusChip icon={status.icon} label={status.label} tone={status.tone} />
     <span className="muted small conn-age">{age}</span>
     <div className="conn-actions">{actions}</div>
     {detail}
