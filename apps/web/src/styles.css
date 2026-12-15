@@ -4012,28 +4012,42 @@ tr:focus-within .account-actions .btn.icon-only,
   position: relative;
 }
 .trend-tip {
-  top: 50%;
-  left: 100%;
+  top: 100%;
+  left: var(--s7);
   display: flex;
   flex-direction: column;
   gap: var(--s1);
-  margin-left: var(--s3);
-  transform: translateY(-50%);
 }
-.breakdown .trend-tip {
-  left: 220px;
+.trend-avg {
+  display: flex;
+  flex-direction: column;
 }
 .trend-tip svg {
   display: block;
   width: 100%;
   height: 36px;
 }
-.plan-unused .card-head {
+.plan-unused .card-head,
+.plan-unused thead {
   display: none;
+}
+.plan-unused .card {
+  box-shadow: none;
+  border: 0;
+  background: none;
+}
+.tx-link.pending > :not(.sr) {
+  opacity: 0.55;
 }
 .plan-type {
   display: inline-flex;
   color: var(--text-3);
+}
+.plan-unused .plan-unused-toggle:not(#hit) {
+  background: none;
+}
+.plan-unused .plan-unused-toggle:not(#hit):hover {
+  background: var(--surface-2);
 }
 .plan-unused-toggle {
   display: flex;

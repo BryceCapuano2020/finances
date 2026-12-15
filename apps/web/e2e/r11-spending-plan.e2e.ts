@@ -74,6 +74,9 @@ test("hovering a category in the Spending breakdown shows a 12 month trend", asy
   const tip = page.getByRole("tooltip").filter({ hasText: "12 months" });
   await expect(tip).toBeVisible();
   await expect(tip.getByRole("img", { name: /spending, 12 months/ })).toBeVisible();
+  await expect(tip).toContainText("Avg month");
+  const row = (await name.locator("xpath=ancestor::li").boundingBox())!;
+  expect((await tip.boundingBox())!.y).toBeGreaterThanOrEqual(row.y + row.height - 1);
   await page.mouse.move(2, 2);
   await expect(tip).toHaveCount(0);
 });

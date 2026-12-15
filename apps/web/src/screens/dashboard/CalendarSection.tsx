@@ -180,7 +180,12 @@ const Calendar = ({ period }: { period: Period }) => {
     const amount = rowAmount(t, c, cents);
     return (
       <li key={t.id}>
-        <button type="button" className="tx-link" data-tx-open onClick={() => setOpenTx(t.id)}>
+        <button
+          type="button"
+          className={`tx-link ${t.pending ? "pending" : ""}`}
+          data-tx-open
+          onClick={() => setOpenTx(t.id)}
+        >
           <span className="mix-icon">
             <TxIcon
               tx={t}
@@ -189,7 +194,7 @@ const Calendar = ({ period }: { period: Period }) => {
             />
           </span>
           <TxTitle tx={t} className="grow" />
-          {t.pending ? <span className="tag">Pending</span> : null}
+          {t.pending ? <span className="sr">Pending</span> : null}
           <span className={`num ${amount.tone}`}>{amount.text}</span>
         </button>
       </li>
