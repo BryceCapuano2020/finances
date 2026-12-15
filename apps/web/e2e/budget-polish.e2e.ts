@@ -87,3 +87,11 @@ for (const size of [
     await expect(rows.first().getByRole("button", { name: /^Set plan for/ })).toBeVisible();
   });
 }
+
+test("the plan tiles leave no empty gap on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openDemo(page, "/plan");
+  await expect(page.locator('section[aria-label="Budget pace"] .tile.filler')).toBeHidden();
+  const box = await page.locator('section[aria-label="Budget pace"]').boundingBox();
+  expect(box?.height ?? 0).toBeLessThan(260);
+});

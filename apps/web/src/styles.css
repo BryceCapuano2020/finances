@@ -882,6 +882,11 @@ button.chip[aria-pressed="true"] {
   visibility: hidden;
   min-height: 52px;
 }
+@media (max-width: 640px) {
+  .tile.filler {
+    display: none;
+  }
+}
 .plan-edit {
   position: relative;
   display: inline-block;
