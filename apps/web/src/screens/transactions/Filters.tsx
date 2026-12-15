@@ -200,69 +200,6 @@ export const Filters = ({
         >
           More filters
         </button>
-      </div>
-      {open ? (
-        <div className="filters more">
-          <AmountInput
-            label="Min amount"
-            cents={query.minCents}
-            onChange={(c) => setCents("minCents", c)}
-          />
-          <AmountInput
-            label="Max amount"
-            cents={query.maxCents}
-            onChange={(c) => setCents("maxCents", c)}
-          />
-          <div className="chips">
-            {datePresets(today).map((p) => (
-              <button
-                key={p.name}
-                type="button"
-                className="chip"
-                aria-pressed={query.from === p.from && query.to === p.to}
-                onClick={() => {
-                  setDateReset(dateReset + 1);
-                  onChange({ ...query, from: p.from, to: p.to });
-                }}
-              >
-                {p.name}
-              </button>
-            ))}
-            <div className="field">
-              From
-              <DateField
-                key={`from-${dateReset}`}
-                clearable
-                label="From"
-                value={query.from ?? ""}
-                onChange={(v) => setDate("from", v)}
-              />
-            </div>
-            <div className="field">
-              To
-              <DateField
-                key={`to-${dateReset}`}
-                clearable
-                label="To"
-                value={query.to ?? ""}
-                onChange={(v) => setDate("to", v)}
-              />
-            </div>
-          </div>
-        </div>
-      ) : null}
-      <div className="chips">
-        {savedFilters.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            className="chip"
-            aria-pressed={sameQuery(f.query, query)}
-            onClick={() => onChange(f.query)}
-          >
-            {f.name}
-          </button>
-        ))}
         {empty ? null : (
           <>
             <button
@@ -322,6 +259,71 @@ export const Filters = ({
           </>
         )}
       </div>
+      {open ? (
+        <div className="filters more">
+          <AmountInput
+            label="Min amount"
+            cents={query.minCents}
+            onChange={(c) => setCents("minCents", c)}
+          />
+          <AmountInput
+            label="Max amount"
+            cents={query.maxCents}
+            onChange={(c) => setCents("maxCents", c)}
+          />
+          <div className="chips">
+            {datePresets(today).map((p) => (
+              <button
+                key={p.name}
+                type="button"
+                className="chip"
+                aria-pressed={query.from === p.from && query.to === p.to}
+                onClick={() => {
+                  setDateReset(dateReset + 1);
+                  onChange({ ...query, from: p.from, to: p.to });
+                }}
+              >
+                {p.name}
+              </button>
+            ))}
+            <div className="field">
+              From
+              <DateField
+                key={`from-${dateReset}`}
+                clearable
+                label="From"
+                value={query.from ?? ""}
+                onChange={(v) => setDate("from", v)}
+              />
+            </div>
+            <div className="field">
+              To
+              <DateField
+                key={`to-${dateReset}`}
+                clearable
+                label="To"
+                value={query.to ?? ""}
+                onChange={(v) => setDate("to", v)}
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
+      {savedFilters.length === 0 ? null : (
+        <div className="chips">
+          {savedFilters.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              className="chip"
+              aria-pressed={sameQuery(f.query, query)}
+              onClick={() => onChange(f.query)}
+            >
+              {f.name}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

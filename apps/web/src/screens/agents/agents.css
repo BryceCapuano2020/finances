@@ -161,10 +161,6 @@
   font-size: 17px;
   margin: 0;
 }
-.ag-hint {
-  margin: 0;
-  color: var(--text-2);
-}
 .ag-addr {
   display: flex;
   align-items: center;

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
+import { openLive } from "./liveApi.ts";
 
 const route = "/spending/transactions";
 
@@ -159,3 +160,21 @@ test("a transfer out shows no minus in the grey transfer tone and a transfer in 
   const into = page.locator(".tx-block", { hasText: "Transfer from Checking" }).first();
   await expect(into.locator(".num.r")).toHaveText(/^\+\$1,000$/);
 });
+
+for (const width of [1440, 375]) {
+  test.describe(`no saved filters at ${width}`, () => {
+    test.use({ viewport: { width, height: 800 } });
+
+    test("the list sits one section gap below the filters", async ({ page }) => {
+      await openLive(page, route, { "GET /api/saved-filters": (r) => r.fulfill({ json: [] }) });
+      await expect(page.locator(".tx-row").first()).toBeVisible();
+      const filters = await page.locator(".filters-block .filters").boundingBox();
+      const card = await page.locator("main .card").first().boundingBox();
+      const gap = (card?.y ?? 0) - ((filters?.y ?? 0) + (filters?.height ?? 0));
+      const mainGap = await page
+        .locator("main")
+        .evaluate((m) => parseFloat(getComputedStyle(m).rowGap));
+      expect(Math.round(gap)).toBe(Math.round(mainGap));
+    });
+  });
+}

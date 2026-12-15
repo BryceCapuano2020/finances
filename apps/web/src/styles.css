@@ -1403,9 +1403,6 @@ button.chip[aria-pressed="true"] {
   flex-direction: column;
   gap: var(--s3);
 }
-.filters-block > .chips {
-  min-height: 36px;
-}
 .tx-main .merchant > .tag,
 .tx-main .merchant > .chip,
 .tx-main .merchant > .logo {

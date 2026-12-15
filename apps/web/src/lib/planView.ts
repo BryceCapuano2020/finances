@@ -144,6 +144,7 @@ export const hiddenRow = (
   averages: Map<string, CategoryAverage>,
   spending: Array<{ categoryId: string | null; amountCents: number }>,
   off: string[],
+  showUnused = true,
 ): PlanRow | null => {
   const ids = new Set(
     categories
@@ -163,7 +164,7 @@ export const hiddenRow = (
   );
   const total = (pick: (a: CategoryAverage) => number) =>
     mine.reduce((sum, a) => sum + (a ? pick(a) : 0), 0);
-  return {
+  const row: PlanRow = {
     id: "hidden",
     name: "Hidden",
     group: "",
@@ -178,4 +179,6 @@ export const hiddenRow = (
     capCents: 0,
     hidden: true,
   };
+  const idle = row.spentCents === 0 && row.shownSpentCents === 0 && row.avgMonthCents === 0;
+  return idle && !showUnused ? null : row;
 };

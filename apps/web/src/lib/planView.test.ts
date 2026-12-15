@@ -186,6 +186,12 @@ describe("hiddenRow", () => {
     expect(hiddenRow([category("food")], averages, spending, [])).toBeNull();
     expect(hiddenRow([hidden], averages, spending, ["tea"])).toBeNull();
   });
+
+  it("is null with nothing spent or averaged unless unused rows are shown", () => {
+    const none = new Map<string, never>();
+    expect(hiddenRow([hidden], none, [], [], false)).toBeNull();
+    expect(hiddenRow([hidden], none, [], [], true)).toMatchObject({ id: "hidden" });
+  });
 });
 
 describe("uncategorizedRow", () => {
