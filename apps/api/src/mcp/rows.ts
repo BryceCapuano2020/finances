@@ -1,4 +1,4 @@
-import type { ChangeRow, JsonValue } from "@finances/core";
+import { type ChangeRow, displayValue, type JsonValue } from "@finances/core";
 
 const INTERNAL = new Set(["transaction_id", "category_override"]);
 
@@ -12,8 +12,8 @@ export const shownRows = (rows: readonly ChangeRow[]) =>
       entity: r.entity,
       entity_id: r.entityId,
       field: r.field,
-      before: r.before as JsonValue,
-      after: r.after as JsonValue,
+      before: displayValue(r.field, r.before as JsonValue),
+      after: displayValue(r.field, r.after as JsonValue),
       ...(r.label ? { label: r.label } : {}),
     }));
 

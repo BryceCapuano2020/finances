@@ -2,8 +2,11 @@ import {
   type ChangeRecord,
   type ChangeRow,
   fieldRows,
+  isShortTransaction,
   type JsonValue,
   type Op,
+  sameValue,
+  shortTransaction,
   WHOLE_RECORD,
 } from "@finances/core";
 import { labelSql, snapshotSql } from "../changes/snapshot.ts";
@@ -20,7 +23,7 @@ export interface Touched {
   rows: ChangeRow[];
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const same = sameValue;
 
 const pick = (def: Tracked, record: ChangeRecord): ChangeRecord =>
   Object.fromEntries(def.columns.map((c) => [c, record[c] ?? null]));
@@ -132,7 +135,10 @@ export const checkExpected = (touched: Touched[], expected: Expected): Checked =
           stale: false,
           message: `${entityId} ${field} is not part of this write`,
         };
-      if (!same(currentValue(t, field), value))
+      const current = currentValue(t, field);
+      const brief =
+        field === WHOLE_RECORD && t.def.table === "transactions" && isShortTransaction(value);
+      if (!same(brief && current ? shortTransaction(current as ChangeRecord) : current, value))
         return {
           ok: false,
           stale: true,
@@ -140,7 +146,7 @@ export const checkExpected = (touched: Touched[], expected: Expected): Checked =
         };
       const record = field === WHOLE_RECORD && value !== null ? (value as ChangeRecord) : null;
       if (record)
-        for (const column of t.def.columns)
+        for (const column of brief ? Object.keys(record) : t.def.columns)
           guards.push({ def: t.def, key: t.key, field: column, value: record[column] ?? null });
       else guards.push({ def: t.def, key: t.key, field, value });
     }

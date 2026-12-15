@@ -192,6 +192,38 @@ describe("merging a repeated bank link", () => {
 });
 
 describe("merge_transactions with a feed row", () => {
+  it("gives the kept bank row the removed row's name, category and reviewed flag", async () => {
+    const f = await writeFixture();
+    await seed(f);
+    await f.ledger.setOverride("monarch:3", { reviewed: true });
+    await f.db
+      .prepare("UPDATE transactions SET merchant = raw_description WHERE id = 'plaid:3'")
+      .run();
+    const args = { pairs: [{ keep_id: "plaid:3", remove_id: "monarch:3" }] };
+    const dry = value(await f.call("merge_transactions", { ...args, dry_run: true }));
+    const removal = dry.rows.find((r) => r.entity_id === "monarch:3" && r.field === "*");
+    expect(removal?.before).toEqual({
+      date: "2030-01-08",
+      merchant: "Pharmacy",
+      amount_cents: -1_511,
+      category_id: "c1",
+    });
+    const reviewed = dry.rows.find((r) => r.entity_id === "plaid:3" && r.field === "reviewed");
+    expect(reviewed?.after).toBe(true);
+    expect(dry.report).toEqual([
+      {
+        keep_id: "plaid:3",
+        removed_id: "monarch:3",
+        carried: ["category", "merchant", "reviewed"],
+      },
+    ]);
+    value(await f.call("merge_transactions", args));
+    const kept = value(await f.call("search_transactions", { ids: ["plaid:3"] })) as unknown as {
+      rows: { merchant: string; category_id: string; reviewed: boolean }[];
+    };
+    expect(kept.rows[0]).toMatchObject({ merchant: "Pharmacy", category_id: "c1", reviewed: true });
+  });
+
   it("keeps a removed bank row gone after sync and restores one copy on undo", async () => {
     const f = await writeFixture();
     await seed(f);
@@ -260,7 +292,7 @@ describe("merge_transactions with a feed row", () => {
       {
         keep_id: "plaid:2",
         removed_id: "monarch:2",
-        carried: [],
+        carried: ["merchant"],
         conflict: { field: "category", kept: "c1", removed: "c2" },
       },
     ]);

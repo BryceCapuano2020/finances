@@ -31,6 +31,22 @@ const handCategory = (s: RowState) =>
     ? s.override.category_id
     : null;
 
+const categoryOf = (s: RowState) =>
+  handCategory(s) ?? (typeof s.row?.category_id === "string" ? s.row.category_id : null);
+
+const unedited = (s: RowState) => {
+  const merchant = String(s.row?.merchant ?? "")
+    .trim()
+    .toLowerCase();
+  return (
+    !merchant ||
+    merchant ===
+      String(s.row?.raw_description ?? "")
+        .trim()
+        .toLowerCase()
+  );
+};
+
 const notesOf = (s: RowState) => String(s.override?.notes ?? s.row?.notes ?? "");
 
 const reviewedOf = (s: RowState) => (s.override?.reviewed ?? s.row?.reviewed ?? 0) === 1;
@@ -60,15 +76,29 @@ const carryRow = (
 ): MergeResult => {
   const carried: string[] = [];
   const override: ChangeRecord = {};
-  const [kept, removed] = [handCategory(keep), handCategory(gone)];
+  const [kept, removed, wanted] = [handCategory(keep), handCategory(gone), categoryOf(gone)];
   const result: MergeResult = { keep_id: pair.keep_id, removed_id: pair.remove_id, carried };
-  if (removed && removed !== kept) {
-    if (kept) result.conflict = { field: "category", kept, removed };
-    if (!kept || onConflict === "removed") {
+  if (kept && removed && removed !== kept) {
+    result.conflict = { field: "category", kept, removed };
+    if (onConflict === "removed") {
       override.category_id = removed;
       override.category_override = 1;
       carried.push("category");
     }
+  } else if (!kept && wanted && wanted !== categoryOf(keep)) {
+    override.category_id = wanted;
+    override.category_override = 1;
+    carried.push("category");
+  }
+  const merchant = String(gone.row?.merchant ?? "");
+  if (merchant && unedited(keep) && merchant !== keep.row?.merchant) {
+    steps.attach.push({
+      kind: "update",
+      table: "transactions",
+      key: { id: pair.keep_id },
+      values: { merchant },
+    });
+    carried.push("merchant");
   }
   const [keptNotes, removedNotes] = [notesOf(keep), notesOf(gone)];
   if (removedNotes && removedNotes !== keptNotes) {
