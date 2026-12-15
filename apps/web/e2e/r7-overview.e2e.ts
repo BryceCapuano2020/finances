@@ -153,8 +153,12 @@ test.describe("overview round 7 follow-ups", () => {
     });
     expect(blocked).toBe(true);
   });
-  test("the calendar under a year shows the month that holds today", async ({ page }) => {
+  test("a year has no month calendar or day list and shows its total once", async ({ page }) => {
     await openDemo(page, "/spending?p=year:2030-01-01");
-    await expect(page.locator('.cal-day[data-date="2030-12-09"]')).toBeVisible();
+    await expect(page.locator(".hero-number")).toBeVisible();
+    await expect(page.locator(".calendar")).toHaveCount(0);
+    await expect(page.locator(".day-list")).toHaveCount(0);
+    const total = (await page.locator(".hero-number").innerText()).trim();
+    expect((await page.locator("main").innerText()).split(total).length - 1).toBe(1);
   });
 });
