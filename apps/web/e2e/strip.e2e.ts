@@ -5,6 +5,11 @@ const strip = (page: Page) => page.locator('section[aria-label="Year strip"]');
 const heading = (page: Page) => page.locator("main h1").first();
 const controls = (page: Page) => page.locator(".period-controls");
 const novBar = (page: Page) => page.locator('section[aria-label="Year"] .year-bar').nth(10);
+const goNov = async (page: Page) => {
+  if ((page.viewportSize()?.width ?? 0) > 640) return novBar(page).click();
+  await controls(page).getByRole("button", { name: "Month", exact: true }).click();
+  await controls(page).getByRole("button", { name: "Previous period" }).click();
+};
 const day = (page: Page, label: string) => strip(page).locator(`rect[aria-label^="${label},"]`);
 
 for (const width of [1440, 375]) {
@@ -52,16 +57,18 @@ for (const width of [1440, 375]) {
       await expect(heading(page)).toHaveText("Tue, Dec 10, 2030");
       await controls(page).getByRole("button", { name: "Week", exact: true }).click();
       await expect(heading(page)).toHaveText("Dec 9 to Dec 15, 2030");
-      await novBar(page).click();
+      await goNov(page);
       await expect(page).toHaveURL(/p=month:2030-11-01/);
       await expect(heading(page)).toHaveText("November 2030");
       await page.goBack();
-      await expect(heading(page)).toHaveText("Dec 9 to Dec 15, 2030");
+      await expect(heading(page)).toHaveText(
+        width > 640 ? "Dec 9 to Dec 15, 2030" : "December 2030",
+      );
     });
 
     test("the period follows you to another room", async ({ page }) => {
       await openDemo(page, "/spending");
-      await novBar(page).click();
+      await goNov(page);
       const nav = page.getByRole("navigation", { name: width > 640 ? "Main" : "Tabs" });
       await nav.getByRole("link", { name: /^Plan/ }).click();
       await expect(page).toHaveURL(/#\/plan\?p=month:2030-11-01/);
