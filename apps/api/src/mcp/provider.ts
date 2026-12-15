@@ -1,5 +1,6 @@
 import { OAuthProvider } from "@cloudflare/workers-oauth-provider";
 import type { Env } from "../env.ts";
+import { meteredHandler } from "../telemetry/metered-handler.ts";
 import { AUTHORIZE_PATH, devAutoApprove, isDevAutoApprove } from "./authorize.ts";
 import type { ToolDef } from "./contract.ts";
 import { mcpApiHandler } from "./handler.ts";
@@ -14,7 +15,7 @@ type AppFetch = (request: Request, env: Env, ctx: ExecutionContext) => Promise<R
 const build = (origin: string, app: AppFetch, tools: readonly ToolDef[]) =>
   new OAuthProvider<Env>({
     apiRoute: MCP_PATH,
-    apiHandler: mcpApiHandler(tools),
+    apiHandler: { fetch: meteredHandler(MCP_PATH, mcpApiHandler(tools).fetch) },
     defaultHandler: {
       fetch: (request, env, ctx) =>
         isDevAutoApprove(request, env) ? devAutoApprove(request, env) : app(request, env, ctx),

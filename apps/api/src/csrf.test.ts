@@ -47,3 +47,12 @@ it("leaves the signed Plaid webhook alone", async () => {
   const res = await send("POST", { "content-type": "application/json" }, "/webhooks/plaid");
   expect(res.status).toBe(200);
 });
+
+it("lets a sendBeacon JSON blob through", async () => {
+  const res = await app.request("/api/metrics", {
+    method: "POST",
+    headers: { "sec-fetch-site": "same-origin" },
+    body: new Blob(["[]"], { type: "application/json" }),
+  });
+  expect(res.status).toBe(200);
+});

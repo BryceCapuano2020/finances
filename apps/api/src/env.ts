@@ -2,6 +2,7 @@ import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 
 export interface Env {
   DB: D1Database;
+  METRICS?: AnalyticsEngineDataset;
   APP_ORIGIN: string;
   APP_TIME_ZONE?: string;
   ACCESS_TEAM_DOMAIN?: string;

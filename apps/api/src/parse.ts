@@ -13,3 +13,10 @@ export const boundedInt =
     const n = Number(value);
     return Number.isInteger(n) && n >= min && n <= max ? n : null;
   };
+
+export const boundedNumber =
+  ({ min, max }: { min: number; max: number }) =>
+  (value: unknown): number | null =>
+    typeof value === "number" && Number.isFinite(value) && value >= min && value <= max
+      ? value
+      : null;
