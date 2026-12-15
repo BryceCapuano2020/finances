@@ -1,34 +1,33 @@
 import {
   type Account,
   accountRowName,
-  accountSavedSeries,
-  changeSavedSeries,
   type Goal,
   goalAccounts,
-  goalPace,
-  goalProgress,
-  shownSavedCents,
   takenAccounts,
 } from "@finances/core";
 import { Landmark, Target } from "lucide-react";
-import { useMemo } from "react";
-import { patchJson } from "../../api.ts";
-import { SavedChart } from "../../charts/ObjectCharts.tsx";
+import { useMemo, useState } from "react";
+import { deleteJson, patchJson, postJson } from "../../api.ts";
+import { SavedChart, type Scrub } from "../../charts/ObjectCharts.tsx";
+import { CompareChip } from "../../components/CompareChip.tsx";
 import { HistoryList } from "../../components/object/HistoryList.tsx";
-import { ObjectLayout, ObjectSection } from "../../components/object/ObjectLayout.tsx";
-import { PropertyRow } from "../../components/object/PropertyRow.tsx";
+import {
+  ObjectLayout,
+  ObjectSection,
+  ProgressRing,
+} from "../../components/object/ObjectLayout.tsx";
+import { Empty, PropertyRow } from "../../components/object/PropertyRow.tsx";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
-import { useAccountHistory } from "../../hooks/useAccountHistory.ts";
-import { useActivity } from "../../hooks/useActivity.ts";
+import { useGoalPace } from "../../hooks/useGoalPace.ts";
 import { monthLabel } from "../../lib/dates.ts";
-import { saveGoal } from "../../lib/edits.ts";
+import { deleteGoal, saveGoal } from "../../lib/edits.ts";
 import { formatDollars } from "../../lib/format.ts";
 import { plannedLabel } from "../../lib/moneyInput.ts";
+import { paceChip } from "../../lib/objectChips.ts";
+import { navigate } from "../../router.ts";
 import { AccountsEditor, MoneyEditor, MonthEditor, TextEditor } from "./goalEditors.tsx";
 import type { ObjectProps } from "./ObjectView.tsx";
-
-const YEAR_DAYS = 365;
 
 const useGoalWrite = (goal: Goal, reload: () => void) => {
   const { editSnapshot } = useData();
@@ -60,31 +59,56 @@ export const GoalObject = (props: ObjectProps) => {
 };
 
 const GoalView = ({ goal, variant, onClose }: ObjectProps & { goal: Goal }) => {
-  const { snapshot, allAccounts } = useData();
+  const { snapshot, allAccounts, editSnapshot, refresh } = useData();
+  const toast = useToast();
   const target = useMemo(() => ({ kind: "goal" as const, id: goal.id }), [goal.id]);
-  const history = useActivity(null, target);
-  const balances = useAccountHistory(YEAR_DAYS);
+  const { history, progress, saved, pace } = useGoalPace(goal);
   const change = useGoalWrite(goal, history.retry);
+  const [scrub, setScrub] = useState<Scrub | null>(null);
   const nameOf = (a: Account) => accountRowName(allAccounts.find((r) => r.id === a.id) ?? a);
-
-  const progress = goalProgress(goal, snapshot.accounts, snapshot.asOf);
-  const saved = shownSavedCents(goal, progress);
   const linked = goal.accountIds ?? [];
-  const series = linked.length
-    ? accountSavedSeries(balances, linked)
-    : changeSavedSeries(history.batches, goal.id);
-  const pace = goalPace(goal, series, saved, snapshot.asOf);
   const funding = snapshot.accounts.filter((a) => linked.includes(a.id));
   const pickable = goalAccounts(snapshot.accounts).map((a) => ({ ...a, name: nameOf(a) }));
+  const chip = paceChip(pace.gapCents);
+
+  const remove = async () => {
+    const { id, ...body } = goal;
+    await editSnapshot(
+      (s) => deleteGoal(s, id),
+      () => deleteJson(`/api/goals/${id}`),
+    );
+    if (variant === "page") navigate("#/plan/goals");
+    else onClose();
+    toast.show(`Deleted ${goal.name}`, {
+      label: "Undo",
+      run: async () => {
+        await editSnapshot(
+          (s) => saveGoal(s, goal),
+          () => postJson("/api/goals", body),
+        );
+        await refresh();
+      },
+    });
+  };
 
   return (
     <ObjectLayout
       variant={variant}
       target={target}
       label={`${goal.name} details`}
-      icon={<Target size={32} strokeWidth={1.5} aria-hidden="true" />}
+      icon={
+        <ProgressRing ratio={progress.ratio}>
+          <Target size={22} strokeWidth={1.5} aria-hidden="true" />
+        </ProgressRing>
+      }
       name={goal.name}
-      figure={{ label: "Saved", value: formatDollars(saved) }}
+      figure={{
+        label: "Saved",
+        cents: saved,
+        chip: chip ? <CompareChip chip={chip} versus="pace" /> : null,
+      }}
+      scrub={scrub}
+      onDelete={remove}
       nameEditor={(close) => (
         <TextEditor
           label="name"
@@ -138,7 +162,7 @@ const GoalView = ({ goal, variant, onClose }: ObjectProps & { goal: Goal }) => {
           {goal.monthlyPlannedCents > 0 ? (
             <span className="num">{plannedLabel(goal.monthlyPlannedCents)}</span>
           ) : (
-            <span className="muted">None</span>
+            <Empty />
           )}
         </PropertyRow>
         <PropertyRow
@@ -153,7 +177,7 @@ const GoalView = ({ goal, variant, onClose }: ObjectProps & { goal: Goal }) => {
             />
           )}
         >
-          {goal.targetMonth ? monthLabel(goal.targetMonth) : <span className="muted">None</span>}
+          {goal.targetMonth ? monthLabel(goal.targetMonth) : <Empty />}
         </PropertyRow>
         <PropertyRow
           label="Accounts"
@@ -167,14 +191,18 @@ const GoalView = ({ goal, variant, onClose }: ObjectProps & { goal: Goal }) => {
             />
           )}
         >
-          {funding.length > 0 ? (
-            funding.map(nameOf).join(", ")
-          ) : (
-            <span className="muted">None</span>
-          )}
+          {funding.length > 0 ? funding.map(nameOf).join(", ") : <Empty />}
         </PropertyRow>
       </div>
-      <SavedChart saved={pace.saved} pace={pace.pace} status={pace.status} />
+      <div className="obj-chart-wrap">
+        <SavedChart
+          saved={pace.saved}
+          pace={pace.pace}
+          status={pace.status}
+          targetMonth={goal.targetMonth}
+          onScrub={setScrub}
+        />
+      </div>
       {funding.length > 0 ? (
         <ObjectSection title="Funding accounts">
           <ul className="obj-rows">

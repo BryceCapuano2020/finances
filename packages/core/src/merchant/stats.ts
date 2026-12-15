@@ -65,3 +65,19 @@ export const merchantTopCategoryId = (transactions: Transaction[], name: string)
   for (const entry of counts) if (!best || entry[1] > best[1]) best = entry;
   return best?.[0] ?? null;
 };
+
+export interface VersusAverage {
+  averageCents: Cents;
+  deltaCents: Cents;
+}
+
+export const merchantVersusAverage = (
+  transactions: Transaction[],
+  name: string,
+  asOf: IsoDate,
+): VersusAverage => {
+  const months = merchantMonthly(transactions, name, asOf);
+  const past = months.slice(0, -1);
+  const averageCents = Math.round(past.reduce((sum, m) => sum + m.cents, 0) / past.length);
+  return { averageCents, deltaCents: (months.at(-1)?.cents ?? 0) - averageCents };
+};

@@ -1,10 +1,31 @@
 import type { ChangeBatch, NameOf } from "@finances/core";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Bot, ListFilter, RefreshCw, User } from "lucide-react";
 import { useState } from "react";
 import { useLongPress } from "../../hooks/useLongPress.ts";
 import { actorView, batchSummary } from "../../lib/activity.ts";
 import { shortDate } from "../../lib/dates.ts";
+import { ruleHref } from "../../lib/hashRoute.ts";
 import { Button } from "../Button.tsx";
+
+const ICONS = { user: User, rule: ListFilter, agent: Bot, sync: RefreshCw };
+
+const Actor = ({ batch }: { batch: ChangeBatch }) => {
+  const actor = actorView(batch.actor);
+  const Icon = ICONS[actor.kind];
+  const inner = (
+    <>
+      <Icon size={12} strokeWidth={1.75} aria-hidden="true" />
+      {actor.kind === "rule" ? "Rule" : actor.name}
+    </>
+  );
+  return batch.actor.kind === "rule" ? (
+    <a className="obj-actor muted small" href={ruleHref(batch.actor.ruleId)} data-actor="rule">
+      {inner}
+    </a>
+  ) : (
+    <span className="obj-actor muted small">{inner}</span>
+  );
+};
 
 const HistoryItem = ({
   batch,
@@ -38,7 +59,7 @@ const HistoryItem = ({
           )}
           {to}
         </span>
-        <span className="muted small">{actorView(batch.actor).name}</span>
+        <Actor batch={batch} />
       </span>
       {batch.undoneBy ? (
         <span className="muted small">Undone</span>
@@ -56,6 +77,8 @@ const HistoryItem = ({
   );
 };
 
+const SHOWN = 3;
+
 export const HistoryList = ({
   batches,
   nameOf,
@@ -66,19 +89,29 @@ export const HistoryList = ({
   nameOf: NameOf;
   busyId: string | null;
   onUndo: (batch: ChangeBatch) => void;
-}) =>
-  batches.length === 0 ? (
+}) => {
+  const [all, setAll] = useState(false);
+  const rows = all ? batches : batches.slice(0, SHOWN);
+  return batches.length === 0 ? (
     <p className="muted small">No changes yet</p>
   ) : (
-    <ul className="obj-history">
-      {batches.map((batch) => (
-        <HistoryItem
-          key={batch.id}
-          batch={batch}
-          nameOf={nameOf}
-          busy={busyId === batch.id}
-          onUndo={onUndo}
-        />
-      ))}
-    </ul>
+    <>
+      <ul className="obj-history">
+        {rows.map((batch) => (
+          <HistoryItem
+            key={batch.id}
+            batch={batch}
+            nameOf={nameOf}
+            busy={busyId === batch.id}
+            onUndo={onUndo}
+          />
+        ))}
+      </ul>
+      {batches.length > SHOWN && !all ? (
+        <button type="button" className="btn ghost obj-more" onClick={() => setAll(true)}>
+          Show all
+        </button>
+      ) : null}
+    </>
   );
+};

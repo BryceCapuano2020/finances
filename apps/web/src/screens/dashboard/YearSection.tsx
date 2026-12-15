@@ -1,10 +1,9 @@
 import { monthOf, periodBreakdown, periodOf } from "@finances/core";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { StripTip, type TipAnchor } from "../../components/StripTip.tsx";
+import { useMemo } from "react";
+import { MonthBars } from "../../charts/MonthBars.tsx";
 import { useData } from "../../data.tsx";
 import { usePeriod, usePeriodLimits } from "../../hooks/usePeriod.ts";
-import { usePhone } from "../../hooks/usePhone.ts";
 import { monthLabel, monthName } from "../../lib/dates.ts";
 import { formatDollars, formatNet } from "../../lib/format.ts";
 import { heroChip } from "../../lib/hero.ts";
@@ -20,7 +19,6 @@ const Figure = ({ label, value }: { label: string; value: string }) => (
 
 export const YearSection = () => {
   const { snapshot: webSnapshot, today, historyFrom } = useData();
-  const phone = usePhone();
   const [period, setPeriod] = usePeriod();
   const limits = usePeriodLimits();
   const snapshot = coreSnapshot(webSnapshot);
@@ -39,19 +37,6 @@ export const YearSection = () => {
       ),
     [snapshot, span.from, span.to, span.priorFrom, span.priorTo],
   );
-  const [tip, setTip] = useState<{ text: string; anchor: TipAnchor } | null>(null);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const hide = () => setTip(null);
-    window.addEventListener("scroll", hide, { capture: true, passive: true });
-    return () => window.removeEventListener("scroll", hide, { capture: true });
-  }, []);
-  const peak = Math.max(1, data.avgCents, ...data.months.map((m) => m.cents));
-  const show = (target: HTMLElement, text: string) => {
-    const r = target.getBoundingClientRect();
-    setTip({ text, anchor: { x: r.left + r.width / 2, y: r.top } });
-  };
-
   return (
     <section className="year-section" aria-label="Year">
       <h2>{year}</h2>
@@ -61,64 +46,19 @@ export const YearSection = () => {
         )}
         <Figure label="Avg month" value={formatNet(data.avgCents)} />
       </div>
-      <div className="year-bars" ref={box} onPointerLeave={() => setTip(null)}>
-        <div
-          className="year-avg"
-          style={{ bottom: `calc(var(--year-label) + var(--year-plot) * ${data.avgCents / peak})` }}
-          aria-hidden="true"
-        />
-        {data.months.map((m) => {
-          const label = `${monthLabel(m.month)} ${formatNet(m.cents)}`;
-          const off = `${m.month}-31` < limits.first || `${m.month}-01` > limits.last;
-          const selected = period.kind === "month" && period.start.startsWith(m.month);
-          const over = m.cents > data.avgCents;
-          const className = `year-bar ${selected ? "selected" : ""} ${over ? "over" : ""}`;
-          if (phone)
-            return (
-              <div key={m.month} role="img" className={className} aria-label={label}>
-                <span className="year-plot">
-                  <span className="year-fill" style={{ height: `${(m.cents / peak) * 100}%` }} />
-                </span>
-                <span className="year-month" aria-hidden="true">
-                  <span className="year-long">{monthName(m.month).slice(0, 3)}</span>
-                  <span className="year-short">{monthName(m.month).slice(0, 1)}</span>
-                </span>
-              </div>
-            );
-          return (
-            <button
-              key={m.month}
-              type="button"
-              className={className}
-              aria-label={label}
-              aria-pressed={selected}
-              disabled={off}
-              onClick={() => setPeriod(periodOf("month", `${m.month}-01`))}
-              onPointerEnter={(e) => show(e.currentTarget, label)}
-              onFocus={(e) => {
-                const target = e.currentTarget;
-                requestAnimationFrame(() => show(target, label));
-              }}
-              onBlur={() => setTip(null)}
-            >
-              <span className="year-plot">
-                <span className="year-fill" style={{ height: `${(m.cents / peak) * 100}%` }} />
-              </span>
-              <span className="year-month" aria-hidden="true">
-                <span className="year-long">{monthName(m.month).slice(0, 3)}</span>
-                <span className="year-short">{monthName(m.month).slice(0, 1)}</span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      {tip && box.current ? (
-        <StripTip
-          text={tip.text}
-          anchor={tip.anchor}
-          bounds={box.current.getBoundingClientRect()}
-        />
-      ) : null}
+      <MonthBars
+        bars={data.months.map((m) => ({
+          key: m.month,
+          label: `${monthLabel(m.month)} ${formatNet(m.cents)}`,
+          long: monthName(m.month).slice(0, 3),
+          short: monthName(m.month).slice(0, 1),
+          cents: m.cents,
+        }))}
+        avgCents={data.avgCents}
+        selected={period.kind === "month" ? monthOf(period.start) : undefined}
+        isOff={(month) => `${month}-31` < limits.first || `${month}-01` > limits.last}
+        onPick={(month) => setPeriod(periodOf("month", `${month}-01`))}
+      />
       {rows.length > 0 ? (
         <table className="year-changes">
           <caption className="sr">Biggest changes against last year</caption>

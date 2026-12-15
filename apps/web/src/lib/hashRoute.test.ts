@@ -137,6 +137,8 @@ describe("object routes", () => {
     expect(params.get("tx")).toBeNull();
     expect(params.get("q")).toBe("a");
     expect(panelObject(params)).toEqual(target);
+    expect(params.get("via")).toBeNull();
+    expect(objectParams(new URLSearchParams(), target, "tx").get("via")).toBe("tx");
     expect(panelObject(new URLSearchParams("goal=g1"))).toEqual({ kind: "goal", id: "g1" });
     expect(panelObject(new URLSearchParams())).toBeNull();
   });

@@ -88,8 +88,8 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
       : fetchPage(null, connection, object)
     ).then(
       (page) => {
-        setBatches(page.batches);
-        setNext(page.next);
+        setBatches(page.batches ?? []);
+        setNext(page.next ?? null);
         setStatus("ready");
       },
       () => setStatus("failed"),
@@ -104,7 +104,7 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
     try {
       const page = await fetchPage(next, connection, object);
       setBatches((current) => [...current, ...page.batches]);
-      setNext(page.next);
+      setNext(page.next ?? null);
     } catch (e) {
       toast.show(errorMessage(e));
     } finally {

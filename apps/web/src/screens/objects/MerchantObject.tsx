@@ -3,25 +3,30 @@ import {
   merchantMonthly,
   merchantSpentCents,
   merchantTopCategoryId,
+  merchantVersusAverage,
   merchantWeekday,
+  monthOf,
 } from "@finances/core";
 import { CalendarDays, TrendingUp } from "lucide-react";
 import { useMemo, useState } from "react";
-import { type Bar, BarsChart } from "../../charts/ObjectCharts.tsx";
+import { type BarDatum, MonthBars } from "../../charts/MonthBars.tsx";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
+import { CompareChip } from "../../components/CompareChip.tsx";
 import { HistoryList } from "../../components/object/HistoryList.tsx";
 import { ObjectLayout, ObjectSection } from "../../components/object/ObjectLayout.tsx";
-import { PropertyRow } from "../../components/object/PropertyRow.tsx";
+import { Empty, PropertyRow } from "../../components/object/PropertyRow.tsx";
 import { useData } from "../../data.tsx";
 import { useActivity } from "../../hooks/useActivity.ts";
 import { monthLabel, shortDate } from "../../lib/dates.ts";
 import { formatDollars } from "../../lib/format.ts";
 import { ruleHref, transactionHref } from "../../lib/hashRoute.ts";
+import { heroChip } from "../../lib/hero.ts";
 import { coreTransactions, displayName, type Transaction } from "../../lib/merchant.ts";
 import { merchantTransactions } from "../../lib/objectData.ts";
 import { ruleMatches } from "../../lib/rules.ts";
 import { thenView, whenView } from "../../lib/ruleView.ts";
 import { txAmount } from "../../lib/txAmount.ts";
+import { useLocation } from "../../router.ts";
 import { MerchantLogo } from "../transactions/MerchantLogo.tsx";
 import type { ObjectProps } from "./ObjectView.tsx";
 
@@ -35,11 +40,16 @@ const WEEKDAY_NAMES = [
   "Sunday",
 ];
 
-const monthBars = (core: ReturnType<typeof coreTransactions>, name: string, asOf: string): Bar[] =>
+const monthBars = (
+  core: ReturnType<typeof coreTransactions>,
+  name: string,
+  asOf: string,
+): BarDatum[] =>
   merchantMonthly(core, name, asOf).map((m) => ({
     key: m.month,
-    label: monthLabel(m.month),
-    initial: monthLabel(m.month).slice(0, 1),
+    label: `${monthLabel(m.month)} ${formatDollars(m.cents)}`,
+    long: monthLabel(m.month).slice(0, 3),
+    short: monthLabel(m.month).slice(0, 1),
     cents: m.cents,
   }));
 
@@ -47,11 +57,12 @@ const weekdayBars = (
   core: ReturnType<typeof coreTransactions>,
   name: string,
   asOf: string,
-): Bar[] =>
+): BarDatum[] =>
   merchantWeekday(core, name, asOf).map((d) => ({
     key: String(d.weekday),
-    label: WEEKDAY_NAMES[d.weekday] ?? "",
-    initial: (WEEKDAY_NAMES[d.weekday] ?? "").slice(0, 1),
+    label: `${WEEKDAY_NAMES[d.weekday] ?? ""} ${formatDollars(d.cents)}`,
+    long: (WEEKDAY_NAMES[d.weekday] ?? "").slice(0, 3),
+    short: (WEEKDAY_NAMES[d.weekday] ?? "").slice(0, 1),
     cents: d.cents,
   }));
 
@@ -99,6 +110,14 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
     (l) => l.confirmed && (mineIds.has(l.chargeId) || mineIds.has(l.paybackId)),
   );
   const bars = rhythm ? weekdayBars(core, id, today) : monthBars(core, id, today);
+  const versus = merchantVersusAverage(core, id, today);
+  const avgCents = rhythm
+    ? Math.round(bars.reduce((sum, b) => sum + b.cents, 0) / bars.length)
+    : versus.averageCents;
+  const chip = heroChip(versus.deltaCents, versus.averageCents);
+  const [scrubbed, setScrubbed] = useState<string | null>(null);
+  const hovered = bars.find((b) => b.key === scrubbed);
+  const viaTransaction = useLocation().params.get("via") === "tx";
 
   return (
     <ObjectLayout
@@ -109,8 +128,10 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
       name={id}
       figure={{
         label: "Spent this month",
-        value: formatDollars(merchantSpentCents(core, id, today)),
+        cents: merchantSpentCents(core, id, today),
+        chip: chip ? <CompareChip chip={chip} versus="its average month" /> : null,
       }}
+      scrub={hovered ? { label: hovered.label.replace(/ \$.*$/, ""), cents: hovered.cents } : null}
       onClose={onClose}
     >
       <div className="obj-props">
@@ -121,7 +142,7 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
               {top.name}
             </>
           ) : (
-            <span className="muted">None</span>
+            <Empty />
           )}
         </PropertyRow>
       </div>
@@ -149,13 +170,16 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
             </button>
           </span>
         </div>
-        <BarsChart
+        <MonthBars
           key={rhythm ? "week" : "month"}
           bars={bars}
-          label={rhythm ? "Spending by weekday" : "Spending by month"}
+          avgCents={avgCents}
+          selected={rhythm ? undefined : monthOf(today)}
+          onScrub={setScrubbed}
+          tip={false}
         />
       </div>
-      {latest ? (
+      {latest && variant === "panel" && viaTransaction ? (
         <ObjectSection title="This visit">
           <TxRowLink tx={latest} category={categories.find((c) => c.id === latest.categoryId)} />
         </ObjectSection>
@@ -171,13 +195,18 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
                   <a className="obj-row" href={ruleHref(rule.id)} data-rule-link={rule.id}>
                     <span className="obj-row-main">
                       <span>{whenView(rule, snapshot.accounts).main}</span>
-                      <span className="muted small">
-                        {[then.category?.name, ...then.notes].filter(Boolean).join(", ")}
+                      <span className="obj-chips">
+                        {then.category ? <span className="pill">{then.category.name}</span> : null}
+                        {then.notes.map((n) => (
+                          <span className="pill" key={n}>
+                            {n}
+                          </span>
+                        ))}
                       </span>
                     </span>
-                    <span className="num">
-                      {matches}
-                      <span className="sr"> matches</span>
+                    <span className="obj-stat">
+                      <span className="label">Matches</span>
+                      <span className="num">{matches}</span>
                     </span>
                   </a>
                 </li>

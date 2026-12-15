@@ -1,4 +1,4 @@
-import { Check, Pencil, X } from "lucide-react";
+import { Check, Minus, Pencil, X } from "lucide-react";
 import {
   type FormEvent,
   type KeyboardEvent,
@@ -130,4 +130,11 @@ export const PropertyRow = ({
       {children}
     </InPlace>
   </div>
+);
+
+export const Empty = () => (
+  <span className="obj-empty">
+    <Minus size={14} strokeWidth={1.75} aria-hidden="true" />
+    <span className="sr">None</span>
+  </span>
 );

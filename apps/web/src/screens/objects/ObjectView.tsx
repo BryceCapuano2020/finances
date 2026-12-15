@@ -23,6 +23,7 @@ export const ObjectPanel = () => {
   const close = () => {
     const next = new URLSearchParams(params);
     next.delete(target.kind);
+    next.delete("via");
     setParams(next, "push");
   };
   return (

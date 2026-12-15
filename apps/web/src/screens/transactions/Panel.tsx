@@ -101,7 +101,7 @@ export const Panel = ({
               type="button"
               className="obj-link"
               data-open-merchant
-              onClick={() => openObject(merchantTarget(tx))}
+              onClick={() => openObject(merchantTarget(tx), "tx")}
             >
               {title}
             </button>

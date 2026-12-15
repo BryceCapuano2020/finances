@@ -4,6 +4,7 @@ import {
   merchantMonthly,
   merchantSpentCents,
   merchantTopCategoryId,
+  merchantVersusAverage,
   merchantWeekday,
 } from "./stats.ts";
 
@@ -65,5 +66,13 @@ describe("merchantTopCategoryId", () => {
   it("returns the most common category, or null", () => {
     expect(merchantTopCategoryId(list, "Corner Market")).toBe("groceries");
     expect(merchantTopCategoryId(list, "Nobody")).toBeNull();
+  });
+});
+
+describe("merchantVersusAverage", () => {
+  it("compares the as of month with the mean of the eleven months before it", () => {
+    const { averageCents, deltaCents } = merchantVersusAverage(list, "Corner Market", "2030-12-14");
+    expect(averageCents).toBe(Math.round(900 / 11));
+    expect(deltaCents).toBe(3_000 - averageCents);
   });
 });

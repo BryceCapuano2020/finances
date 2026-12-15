@@ -1,5 +1,5 @@
 import { type ChangeBatch, WHOLE_RECORD } from "../changes/types.ts";
-import { daysBetween, monthEnd, monthOf } from "../dates.ts";
+import { addDays, daysBetween, monthEnd, monthOf } from "../dates.ts";
 import type { Cents, DatedBalance, Goal, IsoDate } from "../domain.ts";
 
 export interface SavedPoint {
@@ -13,6 +13,7 @@ export interface GoalPace {
   saved: SavedPoint[];
   pace: SavedPoint[];
   status: PaceStatus | null;
+  gapCents: Cents | null;
 }
 
 const DAYS_PER_MONTH = 30.4375;
@@ -40,15 +41,18 @@ export const goalPace = (
   const start = saved[0] as SavedPoint;
   const rate = ratePerMonth(goal, start);
   if (saved.length < 2 || rate <= 0 || monthOf(start.date) === monthOf(today))
-    return { saved, pace: [], status: null };
+    return { saved, pace: [], status: null, gapCents: null };
   const expected = Math.min(
     goal.targetCents,
     Math.round(start.cents + rate * monthsBetween(start.date, today)),
   );
+  const reach = Math.max(0, goal.targetCents - start.cents) / rate;
+  const finish = addDays(start.date, Math.round(reach * DAYS_PER_MONTH));
   return {
     saved,
-    pace: [start, { date: today, cents: expected }],
+    pace: [start, { date: finish, cents: goal.targetCents }],
     status: savedCents >= expected ? "ahead" : "behind",
+    gapCents: savedCents - expected,
   };
 };
 

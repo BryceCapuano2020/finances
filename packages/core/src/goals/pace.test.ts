@@ -24,19 +24,23 @@ describe("goalPace", () => {
     expect(pace.status).toBe("behind");
     expect(pace.saved.at(-1)).toEqual({ date: "2030-12-15", cents: 50_000 });
     expect(pace.pace[0]).toEqual({ date: "2030-06-15", cents: 0 });
-    expect(pace.pace.at(-1)?.date).toBe("2030-12-15");
-    expect(pace.pace.at(-1)?.cents).toBeGreaterThan(59_000);
-    expect(pace.pace.at(-1)?.cents).toBeLessThan(61_000);
+    expect(pace.gapCents).toBeGreaterThan(-11_000);
+    expect(pace.gapCents).toBeLessThan(-9_000);
   });
 
   it("is ahead when saved meets or beats the pace", () => {
     expect(goalPace(goal(), history, 80_000, "2030-12-15").status).toBe("ahead");
   });
 
-  it("caps the pace line at the target", () => {
+  it("runs the pace line out to the target on the planned rate", () => {
+    const pace = goalPace(goal(), history, 50_000, "2030-12-15");
+    expect(pace.pace.at(-1)).toEqual({ date: "2031-06-15", cents: 120_000 });
+  });
+
+  it("caps the expected amount at the target", () => {
     const pace = goalPace(goal({ targetCents: 30_000 }), history, 40_000, "2030-12-15");
-    expect(pace.pace.at(-1)?.cents).toBe(30_000);
     expect(pace.status).toBe("ahead");
+    expect(pace.gapCents).toBe(10_000);
   });
 
   it("derives the rate from the target month when there is no monthly plan", () => {
@@ -52,7 +56,7 @@ describe("goalPace", () => {
 
   it("has no status without a plan or a target month", () => {
     const pace = goalPace(goal({ monthlyPlannedCents: 0 }), history, 10_000, "2030-12-15");
-    expect(pace).toMatchObject({ pace: [], status: null });
+    expect(pace).toMatchObject({ pace: [], status: null, gapCents: null });
   });
 
   it("works with no history", () => {

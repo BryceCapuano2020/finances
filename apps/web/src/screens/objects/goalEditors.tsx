@@ -128,7 +128,10 @@ export const AccountsEditor = ({
                   disabled={!!owner && !picked.includes(a.id)}
                   onChange={() => toggle(a.id)}
                 />
-                <span className="goal-account-name">{a.name}</span>
+                <span className="goal-account-name">
+                  {a.name}
+                  {owner ? <span className="muted small"> {owner}</span> : null}
+                </span>
                 <span className="num">{formatDollars(a.balanceCents)}</span>
               </label>
             </li>

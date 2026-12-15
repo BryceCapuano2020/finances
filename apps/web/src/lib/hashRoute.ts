@@ -174,12 +174,17 @@ export const ruleHref = (id: string): string => `#/settings/rules?rule=${encodeU
 export const transactionHref = (id: string): string =>
   `#/spending/transactions?tx=${encodeURIComponent(id)}`;
 
-const PANEL_PARAMS = ["tx", "rule", "merchant", "goal"];
+const PANEL_PARAMS = ["tx", "rule", "merchant", "goal", "via"];
 
-export const objectParams = (current: URLSearchParams, target: ObjectTarget): URLSearchParams => {
+export const objectParams = (
+  current: URLSearchParams,
+  target: ObjectTarget,
+  via?: "tx",
+): URLSearchParams => {
   const next = new URLSearchParams(current);
   for (const key of PANEL_PARAMS) next.delete(key);
   next.set(target.kind, target.id);
+  if (via) next.set("via", via);
   return next;
 };
 
