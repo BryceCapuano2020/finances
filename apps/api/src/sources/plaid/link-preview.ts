@@ -2,6 +2,7 @@ import {
   type Account,
   type AccountMatch,
   type AccountTieOut,
+  accountTieOut,
   type BankRow,
   type MatchableAccount,
   type MatchableRow,
@@ -84,18 +85,18 @@ const tieOut = (
   monarch: MatchableAccount,
   plaidRows: BankRow[],
   kept: MatchableRow[],
-): AccountTieOut => {
-  const since =
-    kept
-      .map((r) => r.date)
-      .sort()
-      .at(-1) ?? "";
-  const after = plaidRows
-    .filter((r) => !r.pending && r.date > since)
-    .reduce((sum, r) => sum + r.amount_cents, 0);
-  const difference = account.balanceCents - after - monarch.balance_cents;
-  return { account: account.id, ties: difference === 0, difference_cents: difference };
-};
+): AccountTieOut =>
+  accountTieOut({
+    account: account.id,
+    since:
+      kept
+        .map((r) => r.date)
+        .sort()
+        .at(-1) ?? "",
+    ledger_cents: monarch.balance_cents,
+    bank_cents: account.balanceCents,
+    rows: plaidRows,
+  });
 
 export interface AccountPlan {
   account: Account;

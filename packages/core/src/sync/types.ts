@@ -103,6 +103,7 @@ export interface AccountTieOut {
   account: string;
   ties: boolean;
   difference_cents: Cents;
+  pending_cents: Cents;
 }
 
 export const UNMATCHED = "unmatched";

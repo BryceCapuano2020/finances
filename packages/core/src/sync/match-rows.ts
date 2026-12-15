@@ -70,11 +70,13 @@ export const matchRows = (plaid: MatchableRow[], monarch: MatchableRow[]): RowMa
     pool.filter((c) => !isSure(c) && isLikely(c)),
     used,
   );
-  const oldestOf = (rows: MatchableRow[]) => rows.map((r) => r.date).sort()[0];
-  const [oldestMonarch, oldestPlaid] = [oldestOf(monarch), oldestOf(plaid)];
+  const dates = (rows: MatchableRow[]) => rows.map((r) => r.date).sort();
+  const [oldestMonarch, newestMonarch] = [dates(monarch)[0], dates(monarch).at(-1)];
+  const oldestPlaid = dates(plaid)[0];
   const left = plaid.filter((p) => !used.has(`p:${p.id}`));
   const kept = monarch.filter((m) => !used.has(`m:${m.id}`));
-  const isHistory = (p: MatchableRow) => !oldestMonarch || p.date < oldestMonarch;
+  const isHistory = (p: MatchableRow) =>
+    !oldestMonarch || !newestMonarch || p.date < oldestMonarch || p.date > newestMonarch;
   const isOlder = (m: MatchableRow) => !oldestPlaid || m.date < oldestPlaid;
   return {
     sure,

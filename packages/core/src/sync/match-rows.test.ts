@@ -26,11 +26,11 @@ describe("matchRows", () => {
   it("leaves rows four days apart unmatched", () => {
     const result = matchRows(
       [row("p0", "2030-03-01", -99, "Bus Line"), row("p1", "2030-03-06", -1_250)],
-      [row("m1", "2030-03-02", -1_250)],
+      [row("m1", "2030-03-02", -1_250), row("m2", "2030-03-10", -400, "Gym")],
     );
     expect(result.sure).toEqual([]);
     expect(result.unmatched_plaid).toEqual(["p1"]);
-    expect(result.unmatched_monarch).toEqual(["m1"]);
+    expect(result.unmatched_monarch).toEqual(["m1", "m2"]);
   });
 
   it("keeps Monarch rows older than the bank's history out of unmatched", () => {
@@ -99,7 +99,7 @@ describe("matchRows", () => {
   it("matches one to one, closest date first", () => {
     const result = matchRows(
       [row("p1", "2030-03-05", -900), row("p2", "2030-03-02", -900)],
-      [row("m1", "2030-03-02", -900)],
+      [row("m1", "2030-03-02", -900), row("m2", "2030-03-09", -100, "Gym")],
     );
     expect(result.sure).toEqual([{ plaid_id: "p2", monarch_id: "m1" }]);
     expect(result.unmatched_plaid).toEqual(["p1"]);
@@ -123,6 +123,15 @@ describe("matchRows", () => {
     expect(result.history).toEqual(["p0"]);
     expect(result.unmatched_plaid).toEqual([]);
     expect(result.unmatched_monarch).toEqual(["m2"]);
+  });
+
+  it("counts bank rows newer than the newest ledger row as history", () => {
+    const result = matchRows(
+      [row("p1", "2030-03-02", -900), row("p2", "2030-03-20", -300, "Bus Line")],
+      [row("m1", "2030-03-02", -900), row("m2", "2030-02-01", -100, "Gym")],
+    );
+    expect(result.history).toEqual(["p2"]);
+    expect(result.unmatched_plaid).toEqual([]);
   });
 
   it("treats every bank row as history when the ledger has none", () => {
