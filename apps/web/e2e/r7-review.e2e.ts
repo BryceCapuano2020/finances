@@ -119,14 +119,17 @@ test("the picker keeps the active row in view", async ({ page }) => {
   await page.keyboard.press("o");
   await page.keyboard.press("ArrowDown", { delay: 0 });
   for (let i = 0; i < 25; i++) await page.keyboard.press("ArrowDown");
-  const inside = await page.evaluate(() => {
-    const list = document.querySelector(".picker-list")?.getBoundingClientRect();
-    const on = document
-      .querySelector('.picker-list [aria-current="true"]')
-      ?.getBoundingClientRect();
-    return !!list && !!on && on.top >= list.top - 1 && on.bottom <= list.bottom + 1;
-  });
-  expect(inside).toBe(true);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const list = document.querySelector(".picker-list")?.getBoundingClientRect();
+        const on = document
+          .querySelector('.picker-list [aria-current="true"]')
+          ?.getBoundingClientRect();
+        return !!list && !!on && on.top >= list.top - 1 && on.bottom <= list.bottom + 1;
+      }),
+    )
+    .toBe(true);
 });
 
 test("a covered merchant saves no new rule", async ({ page }) => {
