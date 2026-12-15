@@ -88,12 +88,7 @@ export interface VersusUsual {
   complete: boolean;
 }
 
-const median = (values: number[]): number => {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)] ?? 0;
-};
-
-const usualChargeDay = (mine: Transaction[], today: IsoDate): number | null => {
+const chargesOnceAMonth = (mine: Transaction[], today: IsoDate): boolean => {
   const thisMonth = monthOf(today);
   const byMonth = new Map<IsoMonth, number[]>();
   for (const t of mine) {
@@ -103,8 +98,7 @@ const usualChargeDay = (mine: Transaction[], today: IsoDate): number | null => {
   }
   const months = [...byMonth.values()];
   const single = months.filter((days) => days.length === 1);
-  if (months.length < 2 || single.length * 2 <= months.length) return null;
-  return median(single.flat());
+  return months.length >= 2 && single.length * 2 > months.length;
 };
 
 export const merchantVersusUsual = (
@@ -119,14 +113,13 @@ export const merchantVersusUsual = (
     today,
     "usual",
   );
-  const day = usualChargeDay(mine, today);
   const usualMonthCents = cmp.referenceTotalCents;
-  if (day !== null)
+  if (chargesOnceAMonth(mine, today))
     return {
       gapCents: vsAverageCents(cmp.spentCents, usualMonthCents),
       usualToDateCents: usualMonthCents,
       usualMonthCents,
-      complete: cmp.referenceComplete && Number(today.slice(8, 10)) >= day,
+      complete: cmp.referenceComplete && cmp.spentCents > 0,
     };
   return {
     gapCents: vsAverageCents(cmp.spentCents, cmp.referenceToDateCents),
