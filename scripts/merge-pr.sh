@@ -35,7 +35,14 @@ installed_lock=""
 attempt=0
 holding_lock=false
 
-status() { gh api -X POST "repos/{owner}/{repo}/statuses/$1" -f state="$2" -f context=local-ci -f description="$3" >/dev/null; }
+verdict_note() {
+  local i
+  for i in "${!heads[@]}"; do
+    [ "${heads[$i]}" != "$1" ] || case "${verdicts[$i]:-none}" in none) ;; *) printf 'Verdict %s. ' "${verdicts[$i]}" ;; esac
+  done
+}
+
+status() { gh api -X POST "repos/{owner}/{repo}/statuses/$1" -f state="$2" -f context=local-ci -f description="$(verdict_note "$1")$3" >/dev/null; }
 
 resolve() {
   pending="${pending// $1 / }"
@@ -82,7 +89,51 @@ gate_files() {
   done < <(git -C "$root" diff --name-only "$base" "$head")
 }
 
+budget_files='^packages/core/src/telemetry/tiers\.ts$'
+test_files=('*.test.ts' '*.test.tsx' '*.e2e.ts')
+
+test_count() { git -C "$root" grep -hcE '^[[:space:]]*(test|it)(\.each\(.*\))?\(' "$1" -- "${test_files[@]}" | paste -sd+ - | bc; }
+
+weakened_tests() {
+  local base="$1" head="$2" before after diff
+  git -C "$root" diff --name-only "$base" "$head" | grep -E "$budget_files" | sed 's/$/ changes action budgets/'
+  diff="$(git -C "$root" diff -U0 "$base" "$head" -- "${test_files[@]}")"
+  grep -E '^\+[^+].*\.(skip|only|fixme)\((["'\''`]|true|\))' <<<"$diff" | sed 's/^/adds skip or only: /'
+  awk '
+    function key(line) { line = substr(line, 2); gsub(/[0-9][0-9_.]*/, "#", line); return line }
+    function first_change(old, new,    a, b, n, i) {
+      n = split(old, a, /[^0-9_.]+/); split(new, b, /[^0-9_.]+/)
+      for (i = 1; i <= n; i++) if (a[i] != b[i]) { gsub(/_/, "", a[i]); gsub(/_/, "", b[i]); return b[i] - a[i] }
+      return 0
+    }
+    tolower($0) !~ /budget|limit|cap|tolerance|threshold|timeout|_ms|known_over|tobelessthan|tobegreaterthan|tobecloseto|"[a-z]+\.[a-z-]+": *[0-9]/ { next }
+    /^-[^-]/ && /[0-9]/ { removed[key($0)] = $0; next }
+    /^\+[^+]/ && /[0-9]/ && (key($0) in removed) {
+      delta = first_change(removed[key($0)], $0)
+      if (tolower($0) ~ /tobegreaterthan/ ? delta < 0 : delta > 0) print "loosens a budget: " removed[key($0)] " -> " $0
+    }
+  ' <<<"$diff"
+  before="$(test_count "$base")"
+  after="$(test_count "$head")"
+  [ "$after" -ge "$before" ] || echo "test count drops from $before to $after"
+}
+
+touches_product() { git -C "$root" diff --name-only "$1" "$2" | grep -qE '^(apps|packages)/'; }
+
+verdict_of() {
+  local file="$logdir/verdicts/$1.md"
+  [ -f "$file" ] || { echo none; return; }
+  sed -nE 's/^Verdict: (PASS|FAIL)$/\1/p' "$file" | head -n 1 | grep . || echo unreadable
+}
+
+feature_of() {
+  local pr="$1"
+  gh pr view "$pr" --json labels,body --jq '([.labels[].name | select(startswith("feature:")) | ltrimstr("feature:")] + [.body | scan("(?m)^Feature: *([a-z0-9-]+)") | .[0]]) | unique | .[]'
+}
+
 refs=()
+verdicts=()
+features=()
 for pr in "${prs[@]}"; do
   info=$(gh pr view "$pr" --json headRefOid,isDraft,isCrossRepository,title --jq '.headRefOid, .isDraft, .isCrossRepository, .title')
   { read -r head; read -r draft; read -r fork; read -r title; } <<<"$info"
@@ -100,11 +151,32 @@ for i in "${!prs[@]}"; do
   pr="${prs[$i]}"
   head="${heads[$i]}"
   git -C "$root" cat-file -e "$head^{commit}" 2>/dev/null || { echo "PR $pr head moved while starting. Run again." >&2; exit 1; }
-  gates="$(gate_files "$(git -C "$root" merge-base origin/main "$head")" "$head")"
+  fork_point="$(git -C "$root" merge-base origin/main "$head")"
+  gates="$(gate_files "$fork_point" "$head")"
   if [ -n "$gates" ] && ! $approved; then
     printf 'PR %s changes gate files. Rerun with --owner-approved after the owner approves:\n%s\n' "$pr" "$gates" >&2
     exit 1
   fi
+  weak="$(weakened_tests "$fork_point" "$head")"
+  if [ -n "$weak" ] && ! $approved; then
+    printf 'PR %s weakens tests. Rerun with --owner-approved after the owner approves:\n%s\n' "$pr" "$weak" >&2
+    exit 1
+  fi
+  verdict=none
+  if touches_product "$fork_point" "$head"; then
+    verdict="$(verdict_of "$head")"
+    case "$verdict" in
+      PASS) ;;
+      none) echo "PR $pr has no review verdict for $head. A verifier writes $logdir/verdicts/$head.md with the line 'Verdict: PASS'." >&2; exit 1 ;;
+      *) echo "PR $pr review verdict for $head is $verdict. Not merging it." >&2; exit 1 ;;
+    esac
+  fi
+  verdicts+=("$verdict")
+  feature="$(feature_of "$pr" | tr '\n' ' ')"
+  for name in $feature; do
+    ls "$common/holdout/$name/"*.e2e.ts >/dev/null 2>&1 || { echo "PR $pr names feature $name, but $common/holdout/$name has no .e2e.ts holdout tests." >&2; exit 1; }
+  done
+  features+=("$feature")
   if git -C "$root" merge-tree --write-tree origin/main "$head" >/dev/null 2>&1; then
     queue+=("$i")
   else
@@ -239,12 +311,24 @@ run_stage() {
   wait
 }
 
+add_holdouts() {
+  local i name
+  for i in "${kept[@]}"; do
+    for name in ${features[$i]}; do
+      mkdir -p "$work-e2e/apps/web/e2e/holdout/$name"
+      cp "$common/holdout/$name/"* "$work-e2e/apps/web/e2e/holdout/$name/"
+      echo "Running holdout tests for $name."
+    done
+  done
+}
+
 stage() {
   attempt=$((attempt + 1))
   logbase="$logmain-try$attempt"
   install
   rm -rf "$work-e2e"
   cp -cR "$work" "$work-e2e"
+  add_holdouts
   local started=$SECONDS code=0
   set -m
   run_stage &
