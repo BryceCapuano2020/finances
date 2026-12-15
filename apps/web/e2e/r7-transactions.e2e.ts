@@ -36,6 +36,7 @@ test.describe("r7 transactions list", () => {
     await page.getByRole("searchbox", { name: "Search" }).fill("rent");
     await expect(page.locator(".tx-block").first()).toContainText(/rent/i);
     const day = page.locator("section", { has: page.locator(".tx-block") }).first();
+    await expect(day.locator(".tx-row .num.r").first()).toHaveText(/\d/);
     const row = (await day.locator(".tx-row .num.r").first().innerText()).replace(/[^0-9.]/g, "");
     const total = (await day.locator(".day-head .num").innerText()).replace(/[^0-9.]/g, "");
     expect(Number(total)).toBe(Number(row));
@@ -51,7 +52,7 @@ test.describe("r7 transactions list", () => {
     const days = page.locator("section", { has: page.locator(".tx-block") });
     const cents = (text: string) => Math.round(Number(text.replace(/[^0-9.]/g, "")) * 100);
     for (const day of await days.all()) {
-      const rows = await day.locator(".tx-row .num.r").allInnerTexts();
+      const rows = await day.locator(".tx-row .num.r").allTextContents();
       const total = await day.locator(".day-head .num").allInnerTexts();
       if (total.length === 0) continue;
       expect(cents(total[0] ?? "")).toBe(rows.reduce((sum, r) => sum + cents(r), 0));
