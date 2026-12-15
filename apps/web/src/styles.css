@@ -252,7 +252,7 @@ button.chip:not([aria-pressed="true"], .accent, .pos, .neg, .caution):hover,
 }
 main {
   margin: var(--s5) var(--gutter) var(--s7) 0;
-  padding: var(--s6) var(--gutter) var(--s7);
+  padding: var(--s6) var(--gutter) calc(var(--s7) + 56px);
   max-width: 1120px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -2333,7 +2333,7 @@ div.stale {
   }
   main {
     margin: 0 var(--s3) var(--s5);
-    padding: var(--s5) var(--gutter) var(--s6);
+    padding: var(--s5) var(--gutter) calc(var(--s6) + 56px);
     gap: var(--s6);
   }
   .split {
