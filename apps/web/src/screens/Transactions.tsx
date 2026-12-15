@@ -24,8 +24,10 @@ import {
 import { setParams, useLocation } from "../router.ts";
 import { DayGroup, NO_IDS } from "./transactions/DayGroup.tsx";
 import { Filters } from "./transactions/Filters.tsx";
+import { MerchantTip } from "./transactions/MerchantTip.tsx";
 import { Panel } from "./transactions/Panel.tsx";
 import { useChargeTitle } from "./transactions/TxTitle.tsx";
+import { useMerchantTip } from "./transactions/useMerchantTip.ts";
 import { usePanelBesideRow } from "./transactions/usePanelBesideRow.ts";
 import { useTransactions } from "./transactions/useTransactions.ts";
 
@@ -47,6 +49,7 @@ export const Transactions = () => {
     [snapshot.accounts],
   );
   const toast = useToast();
+  const tip = useMerchantTip();
   const titleOf = useChargeTitle();
   const tags = snapshot.tags ?? [];
   const links = snapshot.paybackLinks ?? [];
@@ -318,7 +321,8 @@ export const Transactions = () => {
       />
       <ErrorText message={error || actionError} />
       <div ref={grid} className={opened ? "with-panel" : ""}>
-        <div className="card">
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: delegated hover and focus for the merchant trend */}
+        <div className="card" {...tip.handlers}>
           {groups.length === 0 && !loading ? <p className="muted pad">No results</p> : null}
           {groups.map((g) => (
             <DayGroup
@@ -343,6 +347,7 @@ export const Transactions = () => {
               onClosePicker={closePicker}
             />
           ))}
+          {tip.spot ? <MerchantTip spot={tip.spot} /> : null}
           {!done ? (
             <div className="pad">
               <button type="button" className="btn ghost" disabled={loading} onClick={loadMore}>
