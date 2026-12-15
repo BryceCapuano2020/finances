@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { dueBills } from "../budget/calendar.ts";
 import { countedIn } from "../budget/spend.ts";
 import { categorize, matchesRule } from "../categorize/index.ts";
-import type { Goal, RecurringStream, Transaction } from "../domain.ts";
-import { goalContributions, goalProgress } from "../goals/progress.ts";
+import { DEMO_TODAY, demoSnapshot } from "../demo/index.ts";
+import type { RecurringStream, Transaction } from "../domain.ts";
 import * as kit from "../insights/testkit.ts";
 import { sourceMerchantOf } from "../merchant/source.ts";
 import { merchantMonthly } from "../merchant/stats.ts";
@@ -20,7 +21,6 @@ const ID = "plaid:t1";
 const seeded = () =>
   memoryStore({
     transactions: [ledgerRow({ id: ID, date: "2030-03-10", merchant: "SQ CORNER CAFE" })],
-    goals: [{ id: "trip", name: "Trip" }],
   });
 
 const bankChanges = (over: object) => ({
@@ -53,13 +53,6 @@ const FIELDS = [
     stored: 0,
     totals: "leaves spending, budgets and reports",
   },
-  {
-    field: "goalId",
-    set: { goalId: "trip" },
-    column: "goal_id",
-    stored: "trip",
-    totals: "adds to the goal's saved figure",
-  },
 ] as const;
 
 describe.each(FIELDS)("transaction field $field", ({ set, column, stored }) => {
@@ -72,7 +65,7 @@ describe.each(FIELDS)("transaction field $field", ({ set, column, stored }) => {
 
   it("previews before and after, so Undo restores the old value", () => {
     const planned = updateTransactions.plan(
-      [ledgerRow({ id: ID }), null, { id: "trip" }],
+      [ledgerRow({ id: ID }), null],
       { ids: [ID], set },
       "2030-04-01T00:00:00Z",
     );
@@ -116,23 +109,6 @@ describe("transaction field totals", () => {
 
   it("a hand-set date counts in its own month", () => {
     expect(countedIn([row({ date: "2030-02-27" })], "2030-03")).toEqual([]);
-  });
-
-  it("a goal link adds the amount to a goal without accounts", () => {
-    const goal: Goal = {
-      id: "trip",
-      name: "Trip",
-      targetCents: 100_000,
-      currentCents: 10_000,
-      monthlyPlannedCents: 0,
-    };
-    const rows = [row({ goalId: "trip" }), row({ id: "x", goalId: "other" }), row({ id: "y" })];
-    const contributed = goalContributions(rows, "trip");
-    expect(contributed).toBe(5_000);
-    expect(goalProgress(goal, [], "2030-03-31", contributed).savedCents).toBe(15_000);
-    expect(
-      goalProgress({ ...goal, accountIds: ["savings"] }, [], "2030-03-31", contributed).savedCents,
-    ).toBe(0);
   });
 });
 
@@ -241,5 +217,18 @@ describe("a merchant rename changes only what is shown", () => {
     const plain = kit.tx({ id: "p1", merchant: "SQ CORNER CAFE" });
     const months = merchantMonthly([renamed, plain], "SQ CORNER CAFE", "2026-12-31");
     expect(months.at(-1)?.cents).toBe(2_000);
+  });
+});
+
+describe("recurring off leaves bill forecasts", () => {
+  it("does not infer the bill again from its charges", () => {
+    const demo = demoSnapshot();
+    const due = (s: typeof demo) => dueBills(s, DEMO_TODAY, "2030-12-31").map((b) => b.categoryId);
+    expect(due(demo)).toContain("streaming");
+    const off = {
+      ...demo,
+      recurring: demo.recurring.map((s) => (s.id === "r-streaming" ? { ...s, rejected: true } : s)),
+    };
+    expect(due(off)).not.toContain("streaming");
   });
 });

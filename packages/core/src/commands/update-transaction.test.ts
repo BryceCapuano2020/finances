@@ -43,7 +43,6 @@ describe("updateTransaction", () => {
               count_as_spending: null,
               merchant: null,
               date: null,
-              goal_id: null,
               updated_at: NOW,
             },
           },
@@ -112,12 +111,6 @@ describe("updateTransaction", () => {
     expect(updateTransaction.parse({ id: "t1", set: { merchant: "x".repeat(101) } }).ok).toBe(
       false,
     );
-  });
-
-  it("refuses a goal that does not exist", () => {
-    expect(
-      updateTransaction.plan([transaction, null, null], { id: "t1", set: { goalId: "g9" } }, NOW),
-    ).toMatchObject({ ok: false, code: "not_found", message: "goal not found" });
   });
 
   it("refuses a missing transaction", () => {

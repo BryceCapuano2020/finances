@@ -86,7 +86,7 @@ export const filterTransactions = (
       (!q.to || t.date <= q.to) &&
       (!text ||
         (amount !== null && size >= amount.min && size <= amount.max) ||
-        `${merchantKey(t.merchant)} ${extras.titleOf?.(t) ?? ""} ${t.notes} ${names.get(t.categoryId ?? "") ?? ""}`
+        `${merchantKey(t.merchant)} ${t.sourceMerchant ?? ""} ${extras.titleOf?.(t) ?? ""} ${t.notes} ${names.get(t.categoryId ?? "") ?? ""}`
           .toLowerCase()
           .includes(text))
     );

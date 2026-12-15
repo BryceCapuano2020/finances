@@ -41,6 +41,12 @@ describe("filterTransactions", () => {
     expect(ids({ text: "december" })).toEqual(["Payroll"]);
     expect(ids({ text: "grocer" })).toEqual(["Corner Market"]);
   });
+  it("finds a renamed row by its new or its source name", () => {
+    const renamed = tx("r1", { merchant: asMerchant("Cafe"), sourceMerchant: "SQ CORNER CAFE" });
+    const found = (text: string) => filterTransactions([renamed], { text }, []).length;
+    expect(found("cafe")).toBe(1);
+    expect(found("sq corner")).toBe(1);
+  });
   it("searches by amount, sign ignored", () => {
     expect(ids({ text: "64.18" })).toEqual(["Corner Market"]);
     expect(ids({ text: "$3,200" })).toEqual(["Payroll"]);

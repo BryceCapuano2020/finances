@@ -70,13 +70,6 @@ export const transactionObject = {
       kind: "boolean",
       editable: true,
     },
-    goalId: {
-      column: "transaction_overrides.goal_id",
-      kind: "ref",
-      relation: "goal",
-      nullable: true,
-      editable: true,
-    },
     tagIds: { column: "transaction_tags.tag_id", kind: "refs", relation: "tag", editable: false },
   },
   internal: [

@@ -57,7 +57,6 @@ export interface Transaction {
   notes: string;
   pending: boolean;
   countAsSpending?: boolean;
-  goalId?: string;
   sourceMerchant?: string;
   reviewed: boolean;
 }

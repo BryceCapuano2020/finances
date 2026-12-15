@@ -16,27 +16,18 @@ const snapshot = {
 } as unknown as Snapshot;
 
 describe("transaction patches", () => {
-  it("sets merchant, date, goal and the spending flag on one row", () => {
+  it("sets merchant, date and the spending flag on one row", () => {
     const next = applyTxPatch(snapshot, "t1", {
       merchant: "Cafe",
       date: "2030-01-02",
-      goalId: "g1",
       countAsSpending: false,
     });
     expect(next.transactions[0]).toMatchObject({
       merchant: "Cafe",
       date: "2030-01-02",
-      goalId: "g1",
       countAsSpending: false,
     });
     expect(next.transactions[1]).toBe(snapshot.transactions[1]);
-  });
-
-  it("clears a goal link with null", () => {
-    const linked = applyTxPatch(snapshot, "t1", { goalId: "g1" });
-    expect(applyTxPatch(linked, "t1", { goalId: null }).transactions[0]).not.toHaveProperty(
-      "goalId",
-    );
   });
 
   it("finds and renames every other row from the same merchant", () => {

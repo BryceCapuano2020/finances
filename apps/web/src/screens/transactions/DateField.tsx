@@ -3,19 +3,22 @@ import { fullDate } from "../../lib/dates.ts";
 
 export const DateField = ({
   value,
+  max,
   onChange,
   onDone,
 }: {
   value: string;
+  max: string;
   onChange: (value: string) => void;
   onDone: () => void;
 }) => {
-  const [editing, setEditing] = useState(false);
+  const [kept, setKept] = useState<string | null>(null);
   const finish = () => {
-    setEditing(false);
+    if (kept !== null && (!value || value > max)) onChange(kept);
+    setKept(null);
     onDone();
   };
-  if (!editing)
+  if (kept === null)
     return (
       <div className="field">
         <span className="label">Date</span>
@@ -23,7 +26,7 @@ export const DateField = ({
           type="button"
           className="date-shown"
           aria-label={`Date ${fullDate(value)}`}
-          onClick={() => setEditing(true)}
+          onClick={() => setKept(value)}
         >
           {fullDate(value)}
         </button>
@@ -35,6 +38,7 @@ export const DateField = ({
       <input
         type="date"
         value={value}
+        max={max}
         // biome-ignore lint/a11y/noAutofocus: the input appears because the person asked to edit it
         autoFocus
         onChange={(e) => onChange(e.target.value)}

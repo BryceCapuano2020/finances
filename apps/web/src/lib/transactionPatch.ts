@@ -13,17 +13,13 @@ export interface TxPatch {
   countAsSpending?: boolean;
   merchant?: string;
   date?: IsoDate;
-  goalId?: string | null;
 }
 
 export const patchRow = (t: Transaction, patch: TxPatch): Transaction => {
-  const { merchant, goalId, ...rest } = patch;
-  const { goalId: _, ...kept } = t;
-  const base = goalId === null ? kept : t;
+  const { merchant, ...rest } = patch;
   return {
-    ...(merchant === undefined ? base : renamedTo(base, merchant)),
+    ...(merchant === undefined ? t : renamedTo(t, merchant)),
     ...rest,
-    ...(typeof goalId === "string" ? { goalId } : {}),
     ...(patch.categoryId === undefined ? {} : { categoryFromUser: true }),
   };
 };

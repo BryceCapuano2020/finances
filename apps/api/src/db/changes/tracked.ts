@@ -185,7 +185,6 @@ export const TRACKED: Tracked[] = [
       "count_as_spending",
       "merchant",
       "date",
-      "goal_id",
     ],
     partial: true,
     fill: { updated_at: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')" },

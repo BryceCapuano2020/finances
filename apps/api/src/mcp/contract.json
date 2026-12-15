@@ -2069,17 +2069,6 @@
                 "type": "string",
                 "format": "date"
               },
-              "goal": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
               "add_tags": {
                 "type": "array",
                 "items": {
@@ -2141,17 +2130,6 @@
                     "date": {
                       "type": "string",
                       "format": "date"
-                    },
-                    "goal": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
                     },
                     "add_tags": {
                       "type": "array",

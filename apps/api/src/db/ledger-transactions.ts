@@ -22,8 +22,7 @@ export const transactionSelect = `
     (SELECT json_group_array(tag_id) FROM
       (SELECT tag_id FROM transaction_tags WHERE transaction_id = t.id ORDER BY tag_id)) AS tag_ids_json,
     o.count_as_spending AS count_as_spending,
-    (SELECT g.id FROM goals g WHERE g.id = o.goal_id) AS goal_id,
-    CASE WHEN o.merchant IS NOT t.merchant THEN t.merchant END AS source_merchant,
+    CASE WHEN o.merchant IS NOT NULL AND o.merchant != t.merchant THEN t.merchant END AS source_merchant,
     ${notesExpr} AS notes,
     t.pending,
     ${reviewedExpr} AS reviewed

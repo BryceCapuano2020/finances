@@ -59,7 +59,7 @@ export const Panel = ({
   onClose: (byMouse: boolean) => void;
 }) => {
   const toast = useToast();
-  const { allAccounts, snapshot } = useData();
+  const { allAccounts, snapshot, today } = useData();
   const merchant = editableMerchant(tx);
   const [notes, setNotes] = useState(tx.notes);
   const [name, setName] = useState(merchant);
@@ -99,7 +99,7 @@ export const Panel = ({
     const patch: TxPatch = {
       ...(notes === tx.notes ? {} : { notes }),
       ...(renamed ? { merchant: trimmed } : {}),
-      ...(date && date !== tx.date ? { date } : {}),
+      ...(date && date <= today && date !== tx.date ? { date } : {}),
     };
     if (!Object.keys(patch).length) return;
     if (renamed) setRenamedFrom(renamedFrom || merchant);
@@ -192,7 +192,7 @@ export const Panel = ({
             onKeyDown={saveOnEnter}
           />
         </label>
-        <DateField value={date} onChange={setDate} onDone={saveOnBlur} />
+        <DateField value={date} max={today} onChange={setDate} onDone={saveOnBlur} />
       </div>
       <Reveal open={renamedFrom !== "" && renamedFrom !== merchant}>
         {renamedFrom ? (
@@ -212,18 +212,6 @@ export const Panel = ({
           ]}
           onChange={pickCategory}
         />
-        {snapshot.goals.length ? (
-          <Select
-            label="Goal"
-            value={tx.goalId ?? ""}
-            placeholder="None"
-            options={[
-              { value: "", label: "None" },
-              ...snapshot.goals.map((g) => ({ value: g.id, label: g.name })),
-            ]}
-            onChange={(id) => onSave({ goalId: id || null }).catch(fail)}
-          />
-        ) : null}
       </div>
       {source ? (
         <a className="panel-rule" href={ruleHref(source.id)} data-rule-source={source.id}>

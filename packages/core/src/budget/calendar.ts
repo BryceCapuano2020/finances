@@ -78,7 +78,12 @@ const HISTORY_CHARGES = 6;
 const MIN_CHARGES = 3;
 
 const inferredStreams = (snapshot: Snapshot, today: IsoDate): RecurringStream[] => {
-  const streamed = new Set(liveStreams(snapshot.recurring, today).map((s) => s.categoryId ?? ""));
+  const streamed = new Set(
+    [
+      ...liveStreams(snapshot.recurring, today),
+      ...snapshot.recurring.filter((s) => s.rejected),
+    ].map((s) => s.categoryId ?? ""),
+  );
   const charges = expenseTransactions(snapshot).filter((t) => t.amountCents < 0 && t.date <= today);
   return [...fixedIds(snapshot)]
     .filter((id) => !streamed.has(id))

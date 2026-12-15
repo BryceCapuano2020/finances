@@ -2,7 +2,6 @@ import {
   accountRowName,
   type Goal,
   goalAccounts,
-  goalContributions,
   goalProgress,
   takenAccounts,
 } from "@finances/core";
@@ -85,12 +84,7 @@ export const Goals = () => {
           <GoalCard
             key={g.id}
             goal={g}
-            progress={goalProgress(
-              g,
-              snapshot.accounts,
-              snapshot.asOf,
-              goalContributions(snapshot.transactions, g.id),
-            )}
+            progress={goalProgress(g, snapshot.accounts, snapshot.asOf)}
             onOpen={() => openObject({ kind: "goal", id: g.id })}
           />
         ))}

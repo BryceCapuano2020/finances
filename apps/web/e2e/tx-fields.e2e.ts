@@ -1,5 +1,5 @@
 import { expect, type Page, type Request, type Route, test } from "@playwright/test";
-import { demoSnapshot } from "../src/fixtures.ts";
+import { DEMO_TODAY, demoSnapshot } from "../src/fixtures.ts";
 import { openLive } from "./liveApi.ts";
 
 test.use({ timezoneId: "UTC" });
@@ -35,6 +35,24 @@ test("renaming a merchant offers every row from it as one change", async ({ page
     .poll(() => sent.find((s) => s.method === "PATCH" && s.path === "/api/transactions")?.body)
     .toMatchObject({ set: { merchant: "Ironworks" } });
   await expect(page.locator(".tx-block", { hasText: "Ironworks Gym" })).toHaveCount(0);
+});
+
+test("a cleared or future date keeps the old date", async ({ page }) => {
+  const sent = writes(page);
+  const drawer = await openRow(page);
+  const shown = drawer.getByRole("button", { name: /^Date/ });
+  const before = await shown.innerText();
+  await shown.click();
+  const date = drawer.getByLabel("Date");
+  await expect(date).toHaveAttribute("max", DEMO_TODAY);
+  await date.fill("");
+  await date.press("Enter");
+  await expect(drawer.getByRole("button", { name: /^Date/ })).toHaveText(before);
+  await drawer.getByRole("button", { name: /^Date/ }).click();
+  await drawer.getByLabel("Date").fill("2031-06-01");
+  await drawer.getByLabel("Date").press("Enter");
+  await expect(drawer.getByRole("button", { name: /^Date/ })).toHaveText(before);
+  expect(sent.filter((s) => JSON.stringify(s.body).includes("date"))).toEqual([]);
 });
 
 test("a renamed row keeps its rule and its recurring stream", async ({ page }) => {
@@ -78,7 +96,7 @@ test("a row the server reads as renamed still shows its rule and stream", async 
   await expect(drawer.locator("[data-rule-source]")).toBeVisible();
 });
 
-test("date, goal and hide from reports save from the panel", async ({ page }) => {
+test("date and hide from reports save from the panel", async ({ page }) => {
   const sent = writes(page);
   const drawer = await openRow(page);
   const shown = drawer.getByRole("button", { name: /^Date/ });
@@ -93,9 +111,7 @@ test("date, goal and hide from reports save from the panel", async ({ page }) =>
   await hide.click();
   await expect(hide).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => sent.at(-1)?.body).toEqual({ countAsSpending: false });
-  await drawer.getByRole("button", { name: /Goal/ }).click();
-  await page.locator(".menu-option", { hasText: "Trip fund" }).click();
-  await expect.poll(() => sent.at(-1)?.body).toEqual({ goalId: "g2" });
+  await expect(drawer.getByRole("button", { name: /Goal/ })).toHaveCount(0);
 });
 
 test("recurring turns off a detected stream", async ({ page }) => {
@@ -112,4 +128,26 @@ test("recurring turns off a detected stream", async ({ page }) => {
       path: "/api/recurring/decisions/r-gym",
       body: { decision: "rejected" },
     });
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the last toggle scrolls clear of the tab bar", async ({ page }) => {
+    const drawer = await openRow(page, "Ironworks Gym");
+    const recurring = drawer.getByRole("button", { name: "Recurring" });
+    await drawer.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect
+      .poll(() =>
+        recurring.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+          return el.contains(hit);
+        }),
+      )
+      .toBe(true);
+    await recurring.click({ trial: true });
+  });
 });

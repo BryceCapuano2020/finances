@@ -2394,6 +2394,7 @@ div.stale {
     height: 85vh;
     border-left: 0;
     border-radius: var(--r-lg) var(--r-lg) 0 0;
+    padding-bottom: calc(64px + env(safe-area-inset-bottom) + var(--s5));
     animation: sheet-in 240ms var(--ease) backwards;
   }
   .drawer-grabber {
