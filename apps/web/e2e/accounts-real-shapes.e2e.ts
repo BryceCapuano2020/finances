@@ -56,6 +56,10 @@ const snapshot = () => {
         30_000,
       ),
       acct("monarch:brk", "Brokerage Account (...a1b2)", "Example Brokerage", "investment", 20_000),
+      {
+        ...acct("monarch:venmo", "Personal Profile", "Venmo - Personal", "cash", 7_000),
+        closedOn: "2030-12-10",
+      },
       acct(
         "monarch:old",
         "Old Brokerage (from Monarch)",
@@ -111,6 +115,17 @@ test.describe("messy real shapes", () => {
       ]),
     );
     expect(all.join("|")).not.toMatch(/\(\.\.\.|from Monarch|ALEX|CHECKING PLUS/);
+  });
+
+  test("a Monarch account replaced by a bank link leaves the list and the total", async ({
+    page,
+  }) => {
+    await open(page, "/wealth");
+    await page.locator("main h1").waitFor();
+    const venmo = page.getByRole("rowheader", { name: "Venmo" });
+    await expect(venmo).toHaveCount(1);
+    await expect(page.locator("tr", { has: venmo })).toContainText("$50");
+    await expect(page.locator("main")).not.toContainText("$70");
   });
 
   test("Plaid institution logos replace letters and the fallback stays", async ({ page }) => {
