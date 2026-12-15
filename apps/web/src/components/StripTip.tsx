@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
+import { leaveRef } from "../lib/motion.ts";
 
 const RISE = 8;
 
@@ -16,7 +17,11 @@ export const StripTip = ({
   anchor: TipAnchor;
   bounds: DOMRect;
 }) => {
-  const bubble = useRef<HTMLDivElement>(null);
+  const bubble = useRef<HTMLDivElement | null>(null);
+  const attach = useCallback((el: HTMLDivElement | null) => {
+    bubble.current = el;
+    return leaveRef(el);
+  }, []);
   useLayoutEffect(() => {
     const el = bubble.current;
     if (!el) return;
@@ -26,7 +31,7 @@ export const StripTip = ({
     el.style.top = `${anchor.y - RISE}px`;
   }, [anchor, bounds]);
   return (
-    <div ref={bubble} role="tooltip" className="strip-tip">
+    <div ref={attach} role="tooltip" className="strip-tip">
       {text}
     </div>
   );

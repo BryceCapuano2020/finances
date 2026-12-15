@@ -19,10 +19,13 @@ for (const size of [
       await expect(page.locator(".spend-partial")).toHaveCount(0);
     });
 
-    test("the day list tags a pending charge and counts it", async ({ page }) => {
+    test("the day list lightens a pending charge and counts it", async ({ page }) => {
       await openDemo(page, "/spending");
       const list = page.getByRole("region", { name: "Selected day" });
-      await expect(list.locator(".tag", { hasText: "Pending" }).first()).toBeVisible();
+      const pending = list.locator(".tx-link.pending").first();
+      await expect(pending).toHaveCount(1);
+      await expect(pending.locator(".sr", { hasText: "Pending" })).toHaveCount(1);
+      await expect(list.locator(".tag", { hasText: "Pending" })).toHaveCount(0);
       await expect(list.locator(".total")).not.toHaveText("$0");
     });
   });

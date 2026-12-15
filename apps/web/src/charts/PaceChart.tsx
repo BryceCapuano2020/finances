@@ -1,10 +1,18 @@
 import { type Period, vsAverageCents } from "@finances/core";
-import { type KeyboardEvent, type PointerEvent, useLayoutEffect, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useData } from "../data.tsx";
 import { indexTicks, spreadLabels } from "../lib/chartMath.ts";
 import { formatNet, formatSigned } from "../lib/format.ts";
 import { gapChart, gapSeries, type SpendingChart } from "../lib/hero.ts";
 import { hoverIndex, hoverLabel, keyStep, tickLabel } from "../lib/heroHover.ts";
+import { leaveRef } from "../lib/motion.ts";
 import { spendChart } from "../lib/spendChart.ts";
 import { EndDot } from "./EndDot.tsx";
 import { Line, ReferenceLine, TodayRule } from "./Marks.tsx";
@@ -121,7 +129,11 @@ export const PaceChart = ({
   const refAt = hover === null ? undefined : reference[hover];
   const spentAt = hover === null || ahead ? null : (current[hover] ?? 0);
   const projectedAt = hover === null || !ahead ? null : (projection?.[hover - last] ?? null);
-  const tipRef = useRef<HTMLDivElement>(null);
+  const tipRef = useRef<HTMLDivElement | null>(null);
+  const attachTip = useCallback((el: HTMLDivElement | null) => {
+    tipRef.current = el;
+    return leaveRef(el);
+  }, []);
   const [tipBox, setTipBox] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
     const el = tipRef.current;
@@ -192,7 +204,7 @@ export const PaceChart = ({
               style={{ left: `${(at.x / W) * 100}%`, top: `${(at.y / H) * 100}%` }}
             />
             <div
-              ref={tipRef}
+              ref={attachTip}
               className="spend-tip"
               data-testid="spend-tip"
               style={{ left: tipLeft, top: tipTop }}

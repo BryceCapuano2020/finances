@@ -37,6 +37,7 @@ import { TxIcon, TxTitle } from "../transactions/TxTitle.tsx";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const WEEK = 7;
+const GRID_CELLS = WEEK * 6;
 const STEPS: Record<string, number> = {
   ArrowLeft: -1,
   ArrowRight: 1,
@@ -73,7 +74,7 @@ const monthGrid = (days: CalendarDay[]): (CalendarDay | string)[] => {
     (_, i) => `lead-${i}`,
   );
   cells.push(...days);
-  for (let i = 0; cells.length % WEEK !== 0; i += 1) cells.push(`tail-${i}`);
+  for (let i = 0; cells.length < GRID_CELLS; i += 1) cells.push(`tail-${i}`);
   return cells;
 };
 
@@ -82,6 +83,8 @@ const datesOf = (period: Period, local: IsoDate): IsoDate[] => {
   if (period.kind === "month") return [local];
   return Array.from({ length: WEEK }, (_, i) => addDays(period.end, -i));
 };
+
+let restoreFocus: IsoDate | null = null;
 
 export const CalendarSection = () => {
   const [period] = usePeriod();
@@ -119,6 +122,12 @@ const Calendar = ({ period }: { period: Period }) => {
   const kinds = new Map(snapshot.categories.map((c) => [c.id, c.kind as string]));
 
   useEffect(() => {
+    if (!restoreFocus) return;
+    grid.current?.querySelector<HTMLElement>(`[data-date="${restoreFocus}"]`)?.focus();
+    restoreFocus = null;
+  }, []);
+
+  useEffect(() => {
     if (!pending.current) return;
     grid.current?.querySelector<HTMLElement>(`[data-date="${pending.current}"]`)?.focus();
     pending.current = null;
@@ -131,8 +140,9 @@ const Calendar = ({ period }: { period: Period }) => {
   const tabStop = days.some((d) => d.date === stop) ? stop : days[0]?.date;
 
   const choose = (date: IsoDate) => {
-    if (period.kind === "month") setLocal(date);
-    else setPeriod(periodOf(period.kind, date));
+    if (period.kind === "month") return setLocal(date);
+    restoreFocus = date;
+    setPeriod(periodOf(period.kind, date));
   };
 
   const onKey = (e: React.KeyboardEvent, date: IsoDate) => {
@@ -170,7 +180,12 @@ const Calendar = ({ period }: { period: Period }) => {
     const amount = rowAmount(t, c, cents);
     return (
       <li key={t.id}>
-        <button type="button" className="tx-link" data-tx-open onClick={() => setOpenTx(t.id)}>
+        <button
+          type="button"
+          className={`tx-link ${t.pending ? "pending" : ""}`}
+          data-tx-open
+          onClick={() => setOpenTx(t.id)}
+        >
           <span className="mix-icon">
             <TxIcon
               tx={t}
@@ -179,7 +194,7 @@ const Calendar = ({ period }: { period: Period }) => {
             />
           </span>
           <TxTitle tx={t} className="grow" />
-          {t.pending ? <span className="tag">Pending</span> : null}
+          {t.pending ? <span className="sr">Pending</span> : null}
           <span className={`num ${amount.tone}`}>{amount.text}</span>
         </button>
       </li>

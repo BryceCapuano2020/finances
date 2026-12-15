@@ -64,8 +64,8 @@ test("a plan is set in place with Enter, cancelled with Escape and saved on blur
   page,
 }) => {
   await against(page, "Against plan").click();
-  await page.getByRole("switch", { name: "Show unused" }).setChecked(true, { force: true });
-  const pets = row(page, "Flexible", "Pets");
+  await page.getByRole("button", { name: /\d+ unused/ }).click();
+  const pets = row(page, "Unused", "Pets");
   await expect(pets).toContainText("Avg");
   await pets.getByRole("button", { name: "Set plan for Pets" }).click();
   const input = page.getByLabel("Plan for Pets");

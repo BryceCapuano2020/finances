@@ -1,5 +1,6 @@
-import type { FlexibleAverage, IsoMonth } from "@finances/core";
+import type { FlexibleAverage, IsoMonth, Variability } from "@finances/core";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
+import { CategoryTrend } from "../../components/CategoryTrend.tsx";
 import { CompareChip } from "../../components/CompareChip.tsx";
 import { Card, ProgressBar } from "../../components/ui.tsx";
 import { breakdownHref } from "../../lib/countedList.ts";
@@ -18,6 +19,7 @@ import {
 import { PlanCell } from "./PlanCell.tsx";
 import { PlanTable } from "./PlanTable.tsx";
 import { Switch } from "./Switch.tsx";
+import { VariabilityIcon } from "./VariabilityIcon.tsx";
 
 const heading = (
   view: PlanComparison,
@@ -83,6 +85,7 @@ export const PlanGroup = ({
   rows,
   off,
   average,
+  typeOf,
   month,
   view,
   editing,
@@ -94,6 +97,7 @@ export const PlanGroup = ({
   rows: PlanRow[];
   off: string[];
   average?: FlexibleAverage;
+  typeOf?: (categoryId: string) => Variability | undefined;
   month: IsoMonth;
   view: PlanComparison;
   editing: boolean;
@@ -101,11 +105,13 @@ export const PlanGroup = ({
   onPlanned: (categoryId: string, cents: number) => void;
   onTurnOff: (categoryId: string) => void;
 }) => {
-  const aside = heading(
-    view,
-    rows.filter((r) => !off.includes(r.id)),
-    average,
-  );
+  const aside = typeOf
+    ? null
+    : heading(
+        view,
+        rows.filter((r) => !off.includes(r.id)),
+        average,
+      );
   return (
     <Card
       title={title}
@@ -134,11 +140,18 @@ export const PlanGroup = ({
                 </span>
                 {r.hidden ? (
                   <span className="plan-link">{r.name}</span>
-                ) : (
+                ) : r.id === UNCATEGORIZED_ROW ? (
                   <a className="plan-link" href={breakdownHref(month, r.id)}>
                     {r.name}
                   </a>
+                ) : (
+                  <CategoryTrend id={r.id} name={r.name} month={month}>
+                    <a className="plan-link" href={breakdownHref(month, r.id)}>
+                      {r.name}
+                    </a>
+                  </CategoryTrend>
                 )}
+                {typeOf?.(r.id) ? <VariabilityIcon type={typeOf(r.id) as Variability} /> : null}
               </th>
               <td className={avg || planned ? "" : "plan-ghost"}>
                 <ProgressBar

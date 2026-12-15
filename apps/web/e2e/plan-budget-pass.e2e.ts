@@ -63,16 +63,18 @@ test("turning a category off removes it, updates totals and can be undone", asyn
   await expect(total).toHaveText(before);
 });
 
-test("Show unused reveals categories with no plan and $0 spent", async ({ page }) => {
-  const pets = flex(page).locator("tbody tr").filter({ hasText: "Pets" });
+test("the unused row reveals categories with no plan and $0 spent", async ({ page }) => {
+  const unused = page.locator('section.card[aria-label="Unused"]');
+  const pets = unused.locator("tbody tr").filter({ hasText: "Pets" });
   await expect(pets).toHaveCount(0);
-  await page.getByRole("switch", { name: "Show unused" }).setChecked(true, { force: true });
+  await page.getByRole("button", { name: /\d+ unused/ }).click();
   await expect(pets).toHaveCount(1);
+  await expect(pets.getByRole("img", { name: "Flexible" })).toHaveCount(1);
   await page.getByRole("button", { name: "Against plan", exact: true }).click();
   await expect(pets.locator("td").nth(1)).toHaveText("$0");
   await expect(pets.locator("td").nth(2)).toContainText("Set");
   await expect(pets.locator("td").nth(2)).toContainText("Avg $0");
-  await page.getByRole("switch", { name: "Show unused" }).setChecked(false, { force: true });
+  await page.getByRole("button", { name: /\d+ unused/ }).click();
   await expect(pets).toHaveCount(0);
 });
 
