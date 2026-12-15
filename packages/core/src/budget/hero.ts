@@ -76,7 +76,7 @@ export interface PeriodBreakdown {
   totalCents: number;
 }
 
-export const periodBreakdown = (
+export const breakdownView = (
   snapshot: Snapshot,
   from: IsoDate,
   to: IsoDate,
@@ -88,6 +88,13 @@ export const periodBreakdown = (
     totalCents: shownCents(spentCents(rows), whole),
   };
 };
+
+export const periodBreakdown = (
+  snapshot: Snapshot,
+  from: IsoDate,
+  to: IsoDate,
+  options?: ViewOptions,
+): BreakdownSlice[] => breakdownView(snapshot, from, to, options).slices;
 
 export interface FlexBudget {
   leftCents: number;

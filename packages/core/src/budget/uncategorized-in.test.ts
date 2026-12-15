@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cashFlow } from "../flows/cash-flow.ts";
 import { account, category, tx } from "../insights/testkit.ts";
 import { ledger } from "./fixtures.ts";
-import { periodBreakdown } from "./hero.ts";
+import { breakdownView } from "./hero.ts";
 import { categoryAverages, flexibleSpentCents } from "./index.ts";
 
 const rows = [
@@ -20,7 +20,7 @@ const snapshot = ledger({
 
 describe("uncategorized money in nets everywhere", () => {
   it("in the period breakdown, once for every unknown category", () => {
-    const { slices } = periodBreakdown(snapshot, "2026-12-01", "2026-12-31");
+    const { slices } = breakdownView(snapshot, "2026-12-01", "2026-12-31");
     expect(slices.map((s) => [s.name, s.cents])).toEqual([["Uncategorized", 10800]]);
   });
 

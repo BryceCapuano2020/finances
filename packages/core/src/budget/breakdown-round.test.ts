@@ -2,17 +2,17 @@ import { describe, expect, it } from "vitest";
 import { category } from "../insights/testkit.ts";
 import { shownCents } from "../views/rounding.ts";
 import { ledger, spend } from "./fixtures.ts";
-import { periodBreakdown } from "./hero.ts";
+import { breakdownView } from "./hero.ts";
 
 const ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
 const categories = ids.map((id) => category({ id, group: `group-${id}` }));
 const cents = [43633, 26888, 6346, 25912, 2500, 5040, 4960, 3333];
 const transactions = ids.map((id, i) => spend(`t-${id}`, "2026-12-02", cents[i] ?? 0, id));
 const snapshot = ledger({ asOf: "2026-12-10", categories, transactions });
-const view = periodBreakdown(snapshot, "2026-12-01", "2026-12-31");
+const view = breakdownView(snapshot, "2026-12-01", "2026-12-31");
 const sorted = [...cents].sort((a, b) => b - a);
 
-describe("periodBreakdown rounding", () => {
+describe("breakdownView rounding", () => {
   it("rounds the total from the exact sum once", () => {
     expect(view.totalCents).toBe(shownCents(cents.reduce((a, b) => a + b, 0)));
   });
@@ -30,12 +30,12 @@ describe("periodBreakdown rounding", () => {
   });
 
   it("keeps exact cents when whole dollars are off", () => {
-    const exact = periodBreakdown(snapshot, "2026-12-01", "2026-12-31", { whole: false });
+    const exact = breakdownView(snapshot, "2026-12-01", "2026-12-31", { whole: false });
     expect(exact.totalCents).toBe(cents.reduce((a, b) => a + b, 0));
   });
 
   it("rows of one day round on their own, so they need not add to the total", () => {
-    const day = periodBreakdown(
+    const day = breakdownView(
       ledger({
         asOf: "2026-12-10",
         categories: ["x", "y", "z"].map((id) => category({ id })),

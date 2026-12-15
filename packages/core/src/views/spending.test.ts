@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ledger, spend } from "../budget/fixtures.ts";
-import { periodBreakdown } from "../budget/hero.ts";
+import { breakdownView } from "../budget/hero.ts";
 import { account, category, line, stream, tx } from "../insights/testkit.ts";
 import { calendarView } from "./spending.ts";
 
@@ -11,7 +11,7 @@ const rows = [
 ];
 
 const breakdown = (snapshot: ReturnType<typeof ledger>) =>
-  periodBreakdown(snapshot, "2026-12-01", "2026-12-31");
+  breakdownView(snapshot, "2026-12-01", "2026-12-31");
 
 describe("the month breakdown", () => {
   it("rounds each row once and the total from exact cents once", () => {
