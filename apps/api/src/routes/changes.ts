@@ -1,4 +1,4 @@
-import type { ChangeFilter } from "@finances/core";
+import { type ChangeFilter, OBJECT_KINDS } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
 import { boundedInt, isoDate } from "../parse.ts";
@@ -15,7 +15,12 @@ type Query = (name: string) => string | undefined;
 const parseFilter = (query: Query): ChangeFilter | null => {
   const [from, to] = [query("from"), query("to")];
   if ((from !== undefined && !isoDate(from)) || (to !== undefined && !isoDate(to))) return null;
+  const [kind, id] = [query("object"), query("id")];
+  const known = OBJECT_KINDS.find((k) => k === kind);
+  if ((kind === undefined) !== (id === undefined) || (kind !== undefined && !known)) return null;
+  const object = known && id ? { kind: known, id } : undefined;
   const filter = {
+    object,
     connection: query("connection"),
     tool: query("tool"),
     sessionId: query("session"),
@@ -34,7 +39,10 @@ export const changeRoutes = (store: () => OverridableLedger) => {
     const filter = parseFilter((name) => c.req.query(name));
     if (limit === null) return badRequest("limit must be an integer from 1 to 200");
     if (before === null) return badRequest("before must be a cursor from a previous page");
-    if (filter === null) return badRequest("from and to must be dates like 2030-01-31");
+    if (filter === null)
+      return badRequest(
+        "from and to must be dates like 2030-01-31, and object needs a known kind and an id",
+      );
     return c.json(await store().changes(before || null, limit, filter));
   });
 

@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   buildHash,
+  objectOfPath,
+  objectParams,
+  objectPath,
   pageTitle,
+  panelObject,
   paramsToQuery,
+  parentPage,
   parseHash,
   queryToParams,
   redirectFor,
@@ -96,5 +101,43 @@ describe("redirects and titles", () => {
   });
   it("links transactions into Spending", () => {
     expect(transactionHref("a b")).toBe("#/spending/transactions?tx=a%20b");
+  });
+});
+
+describe("object routes", () => {
+  it("builds and reads the full page path", () => {
+    expect(objectPath({ kind: "merchant", id: "Cafe & Co/1?" })).toBe(
+      "/spending/merchant/Cafe%20%26%20Co%2F1%3F",
+    );
+    expect(objectPath({ kind: "goal", id: "g1" })).toBe("/plan/goals/g1");
+    expect(objectOfPath("/spending/merchant/Cafe%20%26%20Co%2F1%3F")).toEqual({
+      kind: "merchant",
+      id: "Cafe & Co/1?",
+    });
+    expect(objectOfPath("/plan/goals/g1")).toEqual({ kind: "goal", id: "g1" });
+    expect(objectOfPath("/plan/goals")).toBeNull();
+    expect(objectOfPath("/spending/merchant/")).toBeNull();
+  });
+
+  it("keeps object pages instead of redirecting them", () => {
+    expect(redirectFor("/plan/goals/g1")).toBeNull();
+    expect(redirectFor("/spending/merchant/Corner%20Market")).toBeNull();
+    expect(redirectFor("/plan/nope")).toBe("/spending");
+  });
+
+  it("files an object page under its room page", () => {
+    expect(parentPage("/plan/goals/g1")).toBe("/plan/goals");
+    expect(parentPage("/spending/merchant/Corner%20Market")).toBe("/spending/transactions");
+    expect(pageTitle("/plan/goals/g1")).toBe("Goals | Plan | Ingot");
+  });
+
+  it("reads and writes the panel param, replacing the transaction panel", () => {
+    const target = { kind: "merchant", id: "Corner Market" } as const;
+    const params = objectParams(new URLSearchParams("tx=t1&q=a"), target);
+    expect(params.get("tx")).toBeNull();
+    expect(params.get("q")).toBe("a");
+    expect(panelObject(params)).toEqual(target);
+    expect(panelObject(new URLSearchParams("goal=g1"))).toEqual({ kind: "goal", id: "g1" });
+    expect(panelObject(new URLSearchParams())).toBeNull();
   });
 });

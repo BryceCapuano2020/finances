@@ -169,3 +169,67 @@ export const demoChanges = (): ChangeBatch[] => [
 ];
 
 export const changedSince = (row: ChangeRow): boolean => row.entityId.startsWith("moved");
+
+const savedRow = (id: string, name: string, before: number, after: number): ChangeRow => ({
+  entity: "goal",
+  entityId: id,
+  field: "current_cents",
+  before,
+  after,
+  label: name,
+});
+
+const savedHistory = (id: string, name: string, months: string[], saved: number[]): ChangeBatch[] =>
+  months.map((month, i) => ({
+    id: `saved-${id}-${month}`,
+    at: `${month}-05T09:00:00Z`,
+    actor: { kind: "user" },
+    rows: [savedRow(id, name, saved[i - 1] ?? 0, saved[i] ?? 0)],
+  }));
+
+const MONTHS = [
+  "2030-01",
+  "2030-02",
+  "2030-03",
+  "2030-04",
+  "2030-05",
+  "2030-06",
+  "2030-07",
+  "2030-08",
+  "2030-09",
+  "2030-10",
+  "2030-11",
+  "2030-12",
+];
+
+const BEHIND = [
+  1_240_000, 1_300_000, 1_345_000, 1_395_000, 1_430_000, 1_480_000, 1_520_000, 1_555_000, 1_600_000,
+  1_635_000, 1_660_000, 1_680_000,
+];
+
+const AHEAD = [
+  240_000, 395_000, 560_000, 690_000, 860_000, 1_020_000, 1_180_000, 1_330_000, 1_490_000,
+  1_640_000, 1_800_000, 1_950_000,
+];
+
+const marketRows = (): ChangeRow[] =>
+  ["2030-12-09", "2030-11-06"].map((date, i) => ({
+    ...categoryRow(`m${i}`, "Corner Market", date, "shopping", "groceries", -5_400),
+  }));
+
+export const demoObjectChanges = (): ChangeBatch[] => [
+  ...savedHistory("g1", "Emergency fund", MONTHS, BEHIND),
+  ...savedHistory("g3", "Down payment", MONTHS, AHEAD),
+  {
+    id: "market1",
+    at: "2030-12-09T18:20:00Z",
+    actor: { kind: "user" },
+    rows: marketRows().slice(0, 1),
+  },
+  {
+    id: "market2",
+    at: "2030-11-06T18:20:00Z",
+    actor: { kind: "rule", ruleId: "rule1", name: "Corner Market" },
+    rows: marketRows().slice(1),
+  },
+];

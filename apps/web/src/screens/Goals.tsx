@@ -14,6 +14,7 @@ import { useToast } from "../components/Toast.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
+import { useOpenObject } from "../hooks/useOpenObject.ts";
 import { useStagedRemoval } from "../hooks/useStagedRemoval.ts";
 import { deleteGoal, saveGoal } from "../lib/edits.ts";
 import { goalChanged } from "./goals/changed.ts";
@@ -33,6 +34,7 @@ export const Goals = () => {
   const toast = useToast();
   const [editing, setEditing] = useState<Goal | null>(null);
   const [error, run] = useAction({ exclusive: true });
+  const openObject = useOpenObject();
   const addButton = useRef<HTMLButtonElement>(null);
   const draftRef = useRef<Goal | null>(null);
   const creating = editing !== null && !snapshot.goals.some((g) => g.id === editing.id);
@@ -111,6 +113,7 @@ export const Goals = () => {
               progress={goalProgress(g, snapshot.accounts, snapshot.asOf)}
               locked={editing !== null}
               onEdit={() => setEditing(g)}
+              onOpen={() => openObject({ kind: "goal", id: g.id })}
               onDelete={() => remove(g)}
             />
           </StagedSlot>

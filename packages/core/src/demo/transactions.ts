@@ -95,6 +95,10 @@ export const demoTransactions = (): Transaction[] => {
   last("t-venmo");
   add("2030-12-07", "card2", "Trailhead Outfitters Return", "shopping", 9_000);
   last("t-return");
+  add("2030-09-14", "card1", "Corner Market", "groceries", -4_500);
+  last("t-market-split");
+  add("2030-09-15", "checking", "Lee Park", null, 4_500);
+  last("t-market-lee");
   add("2030-12-02", "card1", "Lantern Cafe", "coffee", -163);
   list.at(-1)!.reviewed = true;
   last("t-cafe-posted");

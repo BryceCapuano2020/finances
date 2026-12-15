@@ -10,6 +10,7 @@ export const GoalCard = ({
   goal,
   progress: p,
   onEdit,
+  onOpen,
   onDelete,
   locked,
   ref,
@@ -18,11 +19,16 @@ export const GoalCard = ({
   goal: Goal;
   progress: GoalProgress;
   onEdit: () => void;
+  onOpen: () => void;
   onDelete: () => void;
   locked: boolean;
 }) => (
   <section className="card pad goal-card" aria-label={goal.name} ref={ref}>
-    <h2>{goal.name}</h2>
+    <h2>
+      <button type="button" className="obj-link" data-open-goal={goal.id} onClick={onOpen}>
+        {goal.name}
+      </button>
+    </h2>
     <div className="num value">{formatDollars(shownSavedCents(goal, p))}</div>
     <div className="muted small num">of {formatDollars(goal.targetCents)}</div>
     <ProgressBar pct={p.ratio} tone="good" />

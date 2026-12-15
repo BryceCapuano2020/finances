@@ -35,6 +35,41 @@ describe("change routes", () => {
     expect((await send("GET", "/changes?before=x")).status).toBe(400);
   });
 
+  it("filters batches to one goal", async () => {
+    const { send } = await setup();
+    const first = (await send("POST", "/goals", { name: "Trip fund", targetCents: 240_000 })).body;
+    const second = (await send("POST", "/goals", { name: "Laptop", targetCents: 90_000 })).body;
+    await send("PATCH", `/goals/${first.id}`, { name: "Trip fund", targetCents: 250_000 });
+    const mine = await send("GET", `/changes?object=goal&id=${first.id}`);
+    expect(mine.status).toBe(200);
+    expect(mine.body.batches).toHaveLength(2);
+    for (const batch of mine.body.batches)
+      expect(batch.rows.every((r: { entityId: string }) => r.entityId === first.id)).toBe(true);
+    const other = await send("GET", `/changes?object=goal&id=${second.id}`);
+    expect(other.body.batches).toHaveLength(1);
+  });
+
+  it("filters batches to one merchant by the transactions it touched", async () => {
+    const { send } = await setup();
+    await send("PATCH", "/transactions/t1", { categoryId: "c2" });
+    await send("PATCH", "/transactions/t3", { categoryId: "c2" });
+    const market = await send("GET", "/changes?object=merchant&id=Corner%20Market");
+    expect(market.body.batches).toHaveLength(1);
+    expect(market.body.batches[0].rows[0]).toMatchObject({
+      entityId: "t1",
+      label: "Corner Market",
+    });
+    const none = await send("GET", "/changes?object=merchant&id=Nobody");
+    expect(none.body.batches).toEqual([]);
+  });
+
+  it("rejects an object filter without a known kind and an id", async () => {
+    const { send } = await setup();
+    expect((await send("GET", "/changes?object=goal")).status).toBe(400);
+    expect((await send("GET", "/changes?id=x")).status).toBe(400);
+    expect((await send("GET", "/changes?object=planet&id=x")).status).toBe(400);
+  });
+
   it("previews, undoes and refuses a second undo", async () => {
     const { send, ledger } = await setup();
     const goal = (await send("POST", "/goals", { name: "Trip fund", targetCents: 240_000 })).body;

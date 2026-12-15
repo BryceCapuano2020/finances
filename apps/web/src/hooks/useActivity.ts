@@ -1,4 +1,4 @@
-import type { ChangeBatch, ChangeRow } from "@finances/core";
+import { type ChangeBatch, type ChangeRow, type ObjectRef, objectRows } from "@finances/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, errorMessage, getJson, postJson } from "../api.ts";
 import { useToast } from "../components/Toast.tsx";
@@ -31,15 +31,28 @@ const PAGE_SIZE = 50;
 const DEMO_CLOCK = "T15:30:00Z";
 const CHANGED_SINCE = "That item changed since. Nothing was undone.";
 
-const fetchPage = (cursor: string | null, connection: string | null): Promise<Page> =>
+const fetchPage = (
+  cursor: string | null,
+  connection: string | null,
+  object: ObjectRef | null,
+): Promise<Page> =>
   getJson<Page>(
     `/api/changes?limit=${PAGE_SIZE}${cursor ? `&before=${cursor}` : ""}${
       connection ? `&connection=${encodeURIComponent(connection)}` : ""
-    }`,
+    }${object ? `&object=${object.kind}&id=${encodeURIComponent(object.id)}` : ""}`,
   );
 
 const connectionOf = (batch: ChangeBatch): string | undefined =>
   batch.connectionId ?? (batch.actor.kind === "agent" ? batch.actor.connectionId : undefined);
+
+const demoObjectPage = async (object: ObjectRef): Promise<Page> => {
+  const fixtures = await import("../fixtureChanges.ts");
+  const batches = [...fixtures.demoChanges(), ...fixtures.demoObjectChanges()]
+    .map((b) => ({ ...b, rows: objectRows(b, object) }))
+    .filter((b) => b.rows.length > 0)
+    .sort((a, b) => b.at.localeCompare(a.at));
+  return { batches, next: null };
+};
 
 const demoPage = async (connection: string | null): Promise<Page> => {
   const all = (await import("../fixtureChanges.ts")).demoChanges();
@@ -54,7 +67,7 @@ const fromResponse = ({ skipped = [], ...batch }: ChangeBatch & { skipped?: Chan
   skipped,
 });
 
-export const useActivity = (connection: string | null) => {
+export const useActivity = (connection: string | null, object: ObjectRef | null = null) => {
   const { demo, snapshot, today, edit, refresh } = useData();
   const toast = useToast();
   const [batches, setBatches] = useState<ChangeBatch[]>([]);
@@ -68,7 +81,12 @@ export const useActivity = (connection: string | null) => {
 
   const load = useCallback(() => {
     setStatus("loading");
-    (demo ? demoPage(connection) : fetchPage(null, connection)).then(
+    (demo
+      ? object
+        ? demoObjectPage(object)
+        : demoPage(connection)
+      : fetchPage(null, connection, object)
+    ).then(
       (page) => {
         setBatches(page.batches);
         setNext(page.next);
@@ -76,7 +94,7 @@ export const useActivity = (connection: string | null) => {
       },
       () => setStatus("failed"),
     );
-  }, [demo, connection]);
+  }, [demo, connection, object]);
 
   useEffect(load, [load]);
 
@@ -84,7 +102,7 @@ export const useActivity = (connection: string | null) => {
     if (!next || loadingMore.current) return;
     loadingMore.current = true;
     try {
-      const page = await fetchPage(next, connection);
+      const page = await fetchPage(next, connection, object);
       setBatches((current) => [...current, ...page.batches]);
       setNext(page.next);
     } catch (e) {
@@ -92,7 +110,7 @@ export const useActivity = (connection: string | null) => {
     } finally {
       loadingMore.current = false;
     }
-  }, [next, connection, toast]);
+  }, [next, connection, object, toast]);
 
   const finish = useCallback(
     (result: UndoResult, key: string, message: string) => {
@@ -141,8 +159,9 @@ export const useActivity = (connection: string | null) => {
           ? await demoUndone(batch).then((r) => ({ batches: [r.batch], skipped: r.skipped }))
           : fromResponse(await postJson(`/api/changes/${batch.id}/undo`));
         finish(result, batch.id, `Undid ${batchSummary(batch, nameOf).what}`);
+        if (object && !demo) await refresh();
       }),
-    [demo, demoUndone, finish, guarded, nameOf],
+    [demo, object, demoUndone, finish, guarded, nameOf, refresh],
   );
 
   const undoSession = useCallback(
