@@ -89,7 +89,7 @@ export const Activity = () => {
     ) : null;
   return (
     <>
-      <PageHead title="Activity" />
+      <PageHead stable title="Activity" />
       {connection ? (
         <div className="act-filter">
           <Chip tone="accent">{filterName}</Chip>

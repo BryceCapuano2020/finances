@@ -181,7 +181,7 @@ export const Categories = () => {
 
   return (
     <>
-      <PageHead title="Categories">
+      <PageHead stable title="Categories">
         <Button variant="primary" onClick={() => open(null)}>
           <Plus size={16} strokeWidth={1.75} />
           Add category

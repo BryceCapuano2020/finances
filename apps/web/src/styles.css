@@ -4157,14 +4157,14 @@ tr:focus-within .account-actions .btn.icon-only,
 .list-hold {
   min-height: 360px;
 }
-.page-head {
+.page-head.stable {
   min-height: 40px;
 }
-.page-head .aside .btn {
+.page-head.stable .aside .btn {
   min-height: 36px;
 }
 @media (max-width: 900px) {
-  .page-head {
+  .page-head.stable {
     align-items: center;
     min-height: 44px;
   }

@@ -32,7 +32,7 @@ export const Display = () => {
 
   return (
     <>
-      <PageHead title="Display" />
+      <PageHead stable title="Display" />
       <Card title="Money">
         <div className="pref-list">
           {displayPagePreferences().map((key) => (

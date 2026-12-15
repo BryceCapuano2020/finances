@@ -106,8 +106,16 @@ export const Segmented = <T extends string>({
   </fieldset>
 );
 
-export const PageHead = ({ title, children }: { title: string; children?: ReactNode }) => (
-  <header className="page-head">
+export const PageHead = ({
+  title,
+  stable,
+  children,
+}: {
+  title: string;
+  stable?: boolean;
+  children?: ReactNode;
+}) => (
+  <header className={stable ? "page-head stable" : "page-head"}>
     <h1 tabIndex={-1}>{title}</h1>
     {children ? <div className="aside">{children}</div> : null}
   </header>

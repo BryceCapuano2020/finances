@@ -39,7 +39,7 @@ export const Agents = () => {
 
   return (
     <>
-      <PageHead title="Agents" />
+      <PageHead stable title="Agents" />
       <div className="ag-body">
         <details className="ag-details">
           <summary>

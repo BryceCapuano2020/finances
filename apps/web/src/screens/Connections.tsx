@@ -17,7 +17,7 @@ export const Connections = () => {
   const unavailable = demo || busy;
   return (
     <>
-      <PageHead title="Connections">
+      <PageHead stable title="Connections">
         <Button
           aria-disabled={unavailable}
           title={demo ? DEMO_HINT : undefined}

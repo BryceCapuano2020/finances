@@ -54,7 +54,7 @@ export const Rules = () => {
 
   return (
     <>
-      <PageHead title="Rules">
+      <PageHead stable title="Rules">
         <Button variant="primary" data-new-rule onClick={() => choose(NEW)}>
           <Plus size={16} strokeWidth={1.75} />
           New rule
