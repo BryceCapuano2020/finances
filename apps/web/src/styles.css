@@ -4153,9 +4153,6 @@ tr:focus-within .account-actions .btn.icon-only,
 .account-actions .btn.icon-only {
   transition: opacity var(--dur-fast) var(--ease);
 }
-.account-hidden {
-  transition: opacity var(--dur-fast) var(--ease);
-}
 .list-hold {
   min-height: 360px;
 }
