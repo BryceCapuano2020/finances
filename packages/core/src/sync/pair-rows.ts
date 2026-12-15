@@ -11,6 +11,7 @@ export interface RowPairing {
   right: MatchableRow;
   days: number;
   confidence: PairConfidence;
+  tied_with: string[];
 }
 
 export interface Pairings {
@@ -135,11 +136,13 @@ export const pairRows = (
       const solved = assign(part.left, part.right, window);
       const tied = solved.ways > 1;
       const used = new Set(solved.pairs.flatMap(([l, r]) => [l.id, r.id]));
+      const everyone = [...part.left, ...part.right].map((r) => r.id);
       out.pairs.push(
         ...solved.pairs.map(([l, r, days]) => ({
           left: l,
           right: r,
           days,
+          tied_with: tied ? everyone.filter((id) => id !== l.id && id !== r.id) : [],
           confidence: tied
             ? ("tied" as const)
             : looselySame(text(l), text(r))

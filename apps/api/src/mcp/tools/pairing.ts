@@ -14,6 +14,7 @@ interface Pairing {
   remove: DuplicateRow;
   days: number;
   confidence: PairConfidence;
+  tied_with: string[];
 }
 
 export interface Pairs {
@@ -61,7 +62,13 @@ export const findPairs = async (ctx: ToolContext, scope: Scope): Promise<Pairs> 
     .map((p): Pairing => {
       const [left, right] = [get(p.left), get(p.right)];
       const keep = keeper(left, right, scope.keepAccount);
-      return { keep, remove: keep === left ? right : left, days: p.days, confidence: p.confidence };
+      return {
+        keep,
+        remove: keep === left ? right : left,
+        days: p.days,
+        confidence: p.confidence,
+        tied_with: p.tied_with,
+      };
     });
   return {
     pairs,

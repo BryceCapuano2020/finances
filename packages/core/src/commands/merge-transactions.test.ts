@@ -159,6 +159,92 @@ describe("merge_transactions", () => {
   });
 });
 
+describe("merge_transactions with an imported row", () => {
+  const seed = (keep: object = {}) =>
+    memoryStore({
+      transactions: [
+        ledgerRow({
+          id: "plaid:k",
+          account_id: "bank",
+          merchant: "CHECKCARD 1207",
+          raw_description: "CHECKCARD 1207",
+          ...keep,
+        }),
+        ledgerRow({
+          id: "monarch:r",
+          account_id: "old",
+          merchant: "Corner Market",
+          category_id: "groceries",
+          reviewed: 1,
+        }),
+      ],
+    });
+  const pairs = { pairs: [{ keep_id: "plaid:k", remove_id: "monarch:r" }] };
+
+  it("takes the removed row's plain category, merchant and reviewed", () => {
+    const store = seed();
+    const ops = store.run(mergeTransactions, pairs);
+    expect(store.get("transactions", { id: "plaid:k" })).toMatchObject({
+      category_id: "groceries",
+    });
+    expect(store.get("transaction_overrides", { transaction_id: "plaid:k" })).toMatchObject({
+      reviewed: 1,
+    });
+    expect(
+      store.get("transaction_overrides", { transaction_id: "plaid:k" })?.category_override,
+    ).not.toBe(1);
+    expect(store.get("transactions", { id: "plaid:k" })).toMatchObject({
+      merchant: "Corner Market",
+    });
+    expect(JSON.stringify(ops)).toContain("merchant");
+  });
+
+  it("hand-sets the category on the kept row when the removed one was hand-set", () => {
+    const store = memoryStore({
+      transactions: [
+        ledgerRow({ id: "plaid:k", account_id: "bank" }),
+        ledgerRow({ id: "monarch:r", account_id: "old", category_id: "dining" }),
+      ],
+      transaction_overrides: [
+        { transaction_id: "monarch:r", category_id: "groceries", category_override: 1 },
+      ],
+    });
+    store.run(mergeTransactions, pairs);
+    expect(store.get("transaction_overrides", { transaction_id: "plaid:k" })).toMatchObject({
+      category_id: "groceries",
+      category_override: 1,
+    });
+  });
+
+  it("reports category and merchant as carried", () => {
+    const store = seed();
+    const parsed = mergeTransactions.parse(pairs);
+    if (!parsed.ok) throw new Error(parsed.error);
+    const planned = mergeTransactions.plan(
+      mergeTransactions.reads(parsed.value).map((r) => store.get(r.table, r.key)),
+      parsed.value,
+      "2030-04-01T00:00:00Z",
+    );
+    expect(planned.ok && planned.plan.report).toEqual([
+      expect.objectContaining({ carried: ["category", "merchant", "reviewed"] }),
+    ]);
+  });
+
+  it("keeps a merchant that was renamed", () => {
+    const store = seed({ merchant: "My Bakery" });
+    store.run(mergeTransactions, pairs);
+    expect(store.get("transactions", { id: "plaid:k" })).toMatchObject({ merchant: "My Bakery" });
+  });
+
+  it("replaces a plain category on the kept row when none is hand-set", () => {
+    const store = seed({ category_id: "dining" });
+    store.run(mergeTransactions, pairs);
+    expect(store.get("transactions", { id: "plaid:k" })).toMatchObject({
+      category_id: "groceries",
+    });
+  });
+});
+
 describe("merge_accounts", () => {
   it("merges pairs and moves the rest, flagging moved rows that are not older", () => {
     const store = memoryStore({

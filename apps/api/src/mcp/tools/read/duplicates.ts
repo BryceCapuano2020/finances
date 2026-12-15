@@ -21,6 +21,7 @@ const pair = s.obj({
   days_apart: s.int(0, 7),
   confidence: s.oneOf(["sure", "likely", "tied"]),
   carries: s.arr(s.str()),
+  tied_with: s.opt(s.arr(s.str())),
   keep: side,
   remove: side,
 });
@@ -28,7 +29,7 @@ const pair = s.obj({
 export const findDuplicates = readTool({
   name: "find_duplicates",
   title: "Find duplicates",
-  description: `Pairs rows with the same amount within window_days, in one account or between two. Keeps the bank-feed row. Tied means more than one best pairing. ${THIRD_PARTY_TEXT}`,
+  description: `Pairs rows with the same amount within window_days, in one account or between two. Keeps the bank-feed row. sure: one best pairing and the names agree. likely: one best pairing and the names differ. tied: more than one best pairing, tied_with lists the other candidates. Without from and to, only_other counts every unpaired row in the history. ${THIRD_PARTY_TEXT}`,
   input: s.obj({
     account: s.str(),
     other_account: s.opt(s.str()),
@@ -74,6 +75,7 @@ export const findDuplicates = readTool({
       days_apart: p.days,
       confidence: p.confidence,
       carries: carriesOf(p.remove, p.keep),
+      ...(p.confidence === "tied" ? { tied_with: p.tied_with } : {}),
       keep: { date: p.keep.date, merchant: p.keep.merchant },
       remove: { date: p.remove.date, merchant: p.remove.merchant },
     }));

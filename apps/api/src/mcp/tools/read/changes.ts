@@ -55,10 +55,31 @@ const summaryOf = (rows: readonly ChangeRow[]): string => {
 
 const COUNTED_TOOLS = /^(merge|delete)_/;
 
+const LINKED_KINDS = new Set([
+  "removed",
+  "transfer_pair",
+  "payback_link",
+  "balance",
+  "statement",
+  "tag",
+  "plaid_link",
+  "saved_filter",
+]);
+
 const kindOf = (r: ChangeRow) => {
-  const prefix = r.entityId.split(":")[0] ?? r.entity;
-  return r.entityId.includes(":") && /^[a-z_]+$/.test(prefix) ? prefix : r.entity;
+  const prefix = r.entityId.split(":")[0] ?? "";
+  return r.entityId.includes(":") && LINKED_KINDS.has(prefix) ? prefix : r.entity;
 };
+
+const removedTransactions = (rows: readonly ChangeRow[]) =>
+  new Set(
+    rows
+      .filter((r) => kindOf(r) === "transaction" && r.field === "*" && r.after === null)
+      .map((r) => r.entityId),
+  ).size;
+
+const rowsCount = (b: ChangeBatch) =>
+  b.tool === "merge_transactions" ? removedTransactions(b.rows) : countRecords(b.rows);
 
 const countsByKind = (rows: readonly ChangeRow[]) => {
   const records = new Map(rows.map((r) => [`${r.entity}:${r.entityId}`, kindOf(r)]));
@@ -75,7 +96,7 @@ const toRow = (b: ChangeBatch, detailed: boolean) => ({
     ...(actorName(b.actor) ? { name: actorName(b.actor) as string } : {}),
   },
   summary: b.summary ?? summaryOf(b.rows),
-  rows_count: countRecords(b.rows),
+  rows_count: rowsCount(b),
   ...(b.tool ? { tool: b.tool } : {}),
   ...(b.tool && COUNTED_TOOLS.test(b.tool) ? { counts_by_kind: countsByKind(b.rows) } : {}),
   ...(b.sessionId ? { session: b.sessionId } : {}),

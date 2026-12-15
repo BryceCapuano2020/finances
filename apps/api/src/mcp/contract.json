@@ -838,6 +838,12 @@
                     "type": "string"
                   }
                 },
+                "tied_with": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "keep": {
                   "type": "object",
                   "required": ["date", "merchant"],

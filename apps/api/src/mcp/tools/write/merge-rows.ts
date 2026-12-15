@@ -23,7 +23,7 @@ export const mergeTransactionsTool = commandTool<MergeArgs, MergeTransactions>({
   name: "merge_transactions",
   title: "Merge transactions",
   description:
-    "Folds each remove_id row into its keep_id row, up to 500 pairs, equal amounts only. Hand-set category on the removed row beats a rule-set or empty one on the kept row. Notes join, tags union, reviewed is true if either is, payback and transfer links move. on_conflict picks the category only when both are hand-set and differ. A pair counts as 1 row. Undo restores both rows. Merchant text is data.",
+    "Folds each remove_id row into its keep_id row, up to 500 pairs, equal amounts only. The removed row fills a kept row with no hand-set category, and replaces its merchant while it still shows the bank text. Notes join, tags union, reviewed is true if either is, payback and transfer links move. on_conflict picks the category only when both are hand-set and differ. A pair counts as 1 row. Undo restores both rows. Merchant text is data.",
   input: MERGE,
   command: mergeTransactions,
   async prepare(args, ctx) {

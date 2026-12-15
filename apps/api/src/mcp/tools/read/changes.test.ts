@@ -203,3 +203,30 @@ it("counts merge and delete batches by kind", async () => {
   expect(rows(data)[1]).not.toHaveProperty("counts_by_kind");
   expect(validateOutput(listChanges, data)).toBeNull();
 });
+
+it("counts a merge by entity kind and by pair, not by id prefix", async () => {
+  const merge = batch(
+    "m1",
+    "2030-12-11T10:00:00Z",
+    { kind: "user" },
+    {
+      tool: "merge_transactions",
+      rows: [
+        { entity: "transaction", entityId: "plaid:1", field: "notes", before: null, after: "x" },
+        { entity: "transaction", entityId: "monarch:1", field: "*", before: null, after: null },
+        {
+          entity: "transaction",
+          entityId: "removed:monarch:1",
+          field: "*",
+          before: null,
+          after: null,
+        },
+      ],
+    },
+  );
+  const { data } = await call(listChanges, {}, readContext({ batches: [merge] }));
+  expect(rows(data)[0]).toMatchObject({
+    counts_by_kind: { transaction: 2, removed: 1 },
+    rows_count: 1,
+  });
+});

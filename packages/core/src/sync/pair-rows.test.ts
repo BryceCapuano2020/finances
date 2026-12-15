@@ -46,6 +46,7 @@ describe("pairRows", () => {
       [row("2030-03-01", -2000), row("2030-03-03", -2000)],
     );
     expect(out.pairs.map((p) => p.confidence)).toEqual(["tied"]);
+    expect(out.pairs[0]?.tied_with).toHaveLength(1);
     expect(out.only_right).toEqual([]);
   });
 
