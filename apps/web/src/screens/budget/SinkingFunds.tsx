@@ -1,5 +1,6 @@
 import type { BudgetSettings, Category, SinkingFundPlan } from "@finances/core";
 import { useRef, useState } from "react";
+import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { DateField } from "../../components/DateField.tsx";
 import { Select } from "../../components/Select.tsx";
 import { useToast } from "../../components/Toast.tsx";
@@ -28,7 +29,7 @@ export const SinkingFunds = ({
   latest.current = settings;
   const [adding, setAdding] = useState("");
   const [focusId, setFocusId] = useState<string | null>(null);
-  const names = new Map(categories.map((c) => [c.id, c.name]));
+  const byId = new Map(categories.map((c) => [c.id, c]));
   const candidates = categories.filter(
     (c) =>
       c.kind === "expense" &&
@@ -63,10 +64,18 @@ export const SinkingFunds = ({
           <tbody>
             {funds.map((fund) => {
               const plan = plans.find((p) => p.categoryId === fund.categoryId);
-              const name = names.get(fund.categoryId) ?? fund.categoryId;
+              const category = byId.get(fund.categoryId);
+              const name = category?.name ?? fund.categoryId;
               return (
                 <tr key={fund.categoryId}>
-                  <th scope="row">{name}</th>
+                  <th scope="row">
+                    <span className="plan-name">
+                      <span className="plan-icon">
+                        <CategoryIcon name={name} group={category?.group ?? ""} size={15} />
+                      </span>
+                      {name}
+                    </span>
+                  </th>
                   <td className="due">
                     <DateField
                       label={`Due date for ${name}`}

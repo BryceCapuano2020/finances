@@ -25,7 +25,7 @@ export const PlanTiles = ({
       : null;
   return (
     <section aria-label="Budget pace">
-      <div className="tiles">
+      <div className="tiles plan">
         <Stat
           label="Flexible"
           value={formatNet(totals.spentCents)}

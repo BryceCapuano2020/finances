@@ -182,3 +182,5 @@ export const hiddenRow = (
   const idle = row.spentCents === 0 && row.shownSpentCents === 0 && row.avgMonthCents === 0;
   return idle && !showUnused ? null : row;
 };
+
+export const unusedYearly = (r: PlanRow): boolean => r.capCents === 0 && r.spentCents === 0;
