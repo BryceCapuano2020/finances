@@ -48,7 +48,7 @@
           },
           "flexible_spent_cents": {
             "type": "integer",
-            "description": "Spending this month in flexible categories. Leaves out fixed bills and uncategorized spending, so it can be below get_spending total_cents."
+            "description": "Spending this month in flexible categories. Excludes fixed bills; includes uncategorized spending."
           },
           "usual_cents": {
             "type": "integer"
