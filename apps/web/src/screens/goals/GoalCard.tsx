@@ -1,4 +1,5 @@
 import { formatPercent, type Goal, type GoalProgress, shownSavedCents } from "@finances/core";
+import { Check } from "lucide-react";
 import type { Ref } from "react";
 import { Chip } from "../../components/Chip.tsx";
 import { ProgressBar } from "../../components/ui.tsx";
@@ -18,7 +19,10 @@ export const GoalCard = ({
   progress: GoalProgress;
   onOpen: () => void;
 }) => {
-  const status = useGoalPace(goal).pace.status;
+  const { pace } = useGoalPace(goal);
+  const status = pace.status;
+  const projectedMonth = pace.projectedMonth ?? p.projectedMonth;
+  const late = pace.projectedMonth ? pace.late : p.late;
   return (
     <section className="card pad goal-card" aria-label={goal.name} ref={ref}>
       <h2>
@@ -32,7 +36,10 @@ export const GoalCard = ({
       <div className="row-between small">
         {p.done ? (
           <span>
-            <Chip tone="pos">Done</Chip>
+            <span className="goal-done">
+              <Check size={16} strokeWidth={2} aria-hidden="true" />
+              <span className="sr">Done</span>
+            </span>
           </span>
         ) : (
           <span className="num">{formatPercent(p.ratio, 0)}</span>
@@ -47,11 +54,11 @@ export const GoalCard = ({
           <span className="num">{monthLabel(goal.targetMonth)}</span>
         </div>
       ) : null}
-      {!p.done && p.projectedMonth ? (
+      {!p.done && projectedMonth ? (
         <div className="row-between small">
           <span className="muted">Projected</span>
           <span className="num">
-            {p.late ? <Chip tone="caution">Late</Chip> : null} {monthLabel(p.projectedMonth)}
+            {late ? <Chip tone="caution">Late</Chip> : null} {monthLabel(projectedMonth)}
           </span>
         </div>
       ) : null}

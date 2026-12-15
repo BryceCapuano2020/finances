@@ -95,5 +95,6 @@ describe("merchantVersusUsual", () => {
     const early = merchantVersusUsual(snapshot, name, mid).usualToDateCents;
     const late = merchantVersusUsual(snapshot, name, "2030-12-31").usualToDateCents;
     expect(early).toBeLessThan(late);
+    expect(merchantVersusUsual(snapshot, name, mid).usualMonthCents).toBe(late);
   });
 });

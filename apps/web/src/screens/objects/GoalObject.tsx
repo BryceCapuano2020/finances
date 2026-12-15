@@ -211,6 +211,7 @@ const GoalView = ({ goal, variant, onClose }: ObjectProps & { goal: Goal }) => {
         <SavedChart
           saved={pace.saved}
           pace={pace.pace}
+          projected={pace.projected}
           status={pace.status}
           targetMonth={goal.targetMonth}
           onScrub={setScrub}

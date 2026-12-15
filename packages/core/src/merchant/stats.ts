@@ -72,6 +72,7 @@ export const merchantTopCategoryId = (transactions: Transaction[], name: string)
 export interface VersusUsual {
   gapCents: Cents;
   usualToDateCents: Cents;
+  usualMonthCents: Cents;
   complete: boolean;
 }
 
@@ -88,6 +89,7 @@ export const merchantVersusUsual = (
   return {
     gapCents: vsAverageCents(cmp.spentCents, cmp.referenceToDateCents),
     usualToDateCents: cmp.referenceToDateCents,
+    usualMonthCents: cmp.referenceTotalCents,
     complete: cmp.referenceComplete,
   };
 };

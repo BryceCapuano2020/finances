@@ -35,11 +35,14 @@ test("the merchant opens from a transaction, expands to a page and Back returns 
   const outline = await panel
     .locator(".year-bar.current .year-plot")
     .evaluate((el) => getComputedStyle(el).outlineStyle);
-  expect(outline).toBe("dashed");
+  const plot = await panel.locator(".year-bar.current .year-plot").boundingBox();
+  const proj = await panel.getByTestId("current-month-outline").boundingBox();
+  expect((proj?.y ?? 0) + (proj?.height ?? 0)).toBeCloseTo((plot?.y ?? 0) + (plot?.height ?? 0), 0);
+  expect(proj?.height ?? 0).toBeLessThanOrEqual((plot?.height ?? 0) + 0.5);
   await expect(panel.locator(".year-avg")).toHaveCount(1);
-  await expect(panel.locator("[data-rule-link]")).toHaveCount(1);
-  await expect(panel.locator("[data-rule-link]")).toContainText("Matches");
-  await expect(panel.locator("[data-rule-link] .pill")).toContainText("Groceries");
+  await expect(panel.locator("[data-prop='Category'] [data-rule-link]")).toHaveCount(1);
+  await expect(panel.getByText("Always")).toHaveCount(0);
+  await expect(panel.getByText("Matches")).toHaveCount(0);
   await expect(panel.locator("[data-payback]")).toHaveCount(1);
   await expect(panel.locator("[data-tx-link]")).toHaveCount(1);
   await expect(panel.locator(".obj-history li").first()).not.toContainText("Corner Market");
@@ -167,6 +170,17 @@ test("the goal chart colour follows the pace, the card bar agrees, and no status
   expect(await line.evaluate((el) => getComputedStyle(el).stroke)).toBe("rgb(194, 65, 12)");
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
+  await openGoal(page, "Emergency fund");
+  await expect(goalPanel(page, "Emergency fund")).toHaveCSS("outline-style", "none");
+  const story = await page
+    .locator(".goal-card", { hasText: "Emergency fund" })
+    .locator(".row-between", { hasText: "Projected" })
+    .locator(".num")
+    .innerText();
+  await expect(goalPanel(page, "Emergency fund").locator(".obj-axis span").last()).toHaveText(
+    story.trim(),
+  );
+  await page.keyboard.press("Escape");
   const card = page.locator(".goal-card", { hasText: "Emergency fund" }).locator(".fill");
   await expect(card).toHaveClass(/warn/);
   await openGoal(page, "Emergency fund");
@@ -182,6 +196,7 @@ test("the goal chart colour follows the pace, the card bar agrees, and no status
   await expect(goalPanel(page, "Down payment").locator(".obj-axis span").last()).toHaveText(
     "Mar 2033",
   );
+  await expect(goalPanel(page, "Down payment").getByTestId("goal-target")).toBeVisible();
   await expect(goalPanel(page, "Down payment").locator(".obj-figure .compare-chip")).toHaveClass(
     /pos/,
   );
@@ -189,6 +204,15 @@ test("the goal chart colour follows the pace, the card bar agrees, and no status
     "rgb(31, 122, 82)",
   );
   await page.screenshot({ path: shot("goal-ahead-1440"), animations: "disabled" });
+});
+
+test("the overlay panel dims the page and a click on the dim closes it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openGoal(page, "Emergency fund");
+  const scrim = page.locator(".drawer-scrim");
+  await expect(scrim).toBeVisible();
+  await scrim.click({ position: { x: 20, y: 400 } });
+  await expect(goalPanel(page, "Emergency fund")).toHaveCount(0);
 });
 
 test("hovering the goal line swaps the header figure and it returns on leave", async ({ page }) => {

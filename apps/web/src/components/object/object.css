@@ -258,6 +258,13 @@
   stroke-width: 1.5;
   stroke-dasharray: 5 4;
 }
+.obj-projection {
+  stroke: var(--obj-line);
+  stroke-opacity: 0.7;
+  stroke-width: 2;
+  stroke-dasharray: 1 4;
+  stroke-linecap: round;
+}
 .obj-saved-line {
   stroke: var(--obj-line);
   stroke-width: 2.5;
@@ -377,10 +384,19 @@ a.obj-row:hover {
 a.obj-actor:hover {
   color: var(--text);
 }
-.year-bar.current .year-plot {
-  outline: 1.5px dashed var(--accent-line);
-  outline-offset: -1.5px;
+.year-plot {
+  position: relative;
+}
+.year-proj {
+  position: absolute;
+  inset: auto 0 0 0;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--accent-line);
   border-radius: 4px;
+  pointer-events: none;
+}
+.year-bar.current.selected .year-plot {
+  box-shadow: none;
 }
 @media (min-width: 1100px) {
   .shell:has(.drawer:not(.leaving) .obj-panel) main {
@@ -505,4 +521,28 @@ a.obj-actor:hover {
     --year-plot: 130px;
     --saved-h: 130px;
   }
+}
+
+.drawer:has(.obj-panel):focus,
+.drawer:has(.obj-panel):focus-visible,
+.obj-name h1:focus,
+.obj-name h2:focus {
+  outline: none;
+}
+.drawer:has(.obj-panel) {
+  box-shadow: -16px 0 40px rgba(29, 27, 24, 0.12);
+}
+@media (min-width: 1100px) {
+  .drawer-scrim:has(+ .drawer .obj-panel) {
+    display: block;
+    background: rgba(29, 27, 24, 0.08);
+  }
+}
+.goal-done {
+  display: inline-flex;
+  color: var(--pos);
+}
+.obj-rule-link {
+  display: inline-flex;
+  color: var(--accent-text);
 }
