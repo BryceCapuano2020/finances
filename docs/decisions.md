@@ -270,6 +270,10 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 - The band chart option stays removed.
 - Concept mocks are intent, not pixels. Each phase gets one owner preview from the real app on demo data before deploy.
 
+## iOS deferred (2026-12-14)
+
+- The native iOS app is the phone app, but it is deferred. No iOS work during Round 10. PRs #212 and #214 are closed with their branches kept, to reopen later.
+
 ## Open
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens
