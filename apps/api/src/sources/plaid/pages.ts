@@ -56,6 +56,11 @@ const fetchPages = async (api: PlaidApi, accessToken: string, start: string | nu
   return { ...mergePages(pages), cursor: cursor ?? "", historyReady: !LOADING.has(status) };
 };
 
+export const historyDone = async (api: PlaidApi, accessToken: string) => {
+  const page = await api<SyncPage>("/transactions/sync", { access_token: accessToken, count: 1 });
+  return !LOADING.has(page.transactions_update_status ?? "");
+};
+
 export const fetchChanges = async (
   api: PlaidApi,
   accessToken: string,
