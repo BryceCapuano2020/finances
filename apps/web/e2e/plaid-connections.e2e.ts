@@ -229,3 +229,23 @@ for (const size of SIZES) {
     });
   });
 }
+
+test("Add bank failing shows one plain line and the Plaid code behind Details", async ({
+  page,
+}) => {
+  await openLive(page, "/settings/connections", {
+    "GET /api/plaid/items": (r) => r.fulfill({ json: { items: demoPlaidItems() } }),
+    "POST /api/plaid/link-token": respond(502, {
+      error: "EXAMPLE_PLAID_CODE",
+      message: "example plaid message",
+    }),
+  });
+  await page.getByRole("button", { name: "Add bank" }).click();
+  const alert = page.getByRole("alert");
+  await expect(alert).toHaveText("Plaid couldn't start. Try again in a minute.");
+  await expect(page.getByText("EXAMPLE_PLAID_CODE")).toHaveCount(0);
+  const details = page.locator(".px-details", { hasText: "example plaid message" });
+  await expect(details.getByText("example plaid message")).toBeHidden();
+  await details.getByText("Details").click();
+  await expect(details.getByText("example plaid message")).toBeVisible();
+});

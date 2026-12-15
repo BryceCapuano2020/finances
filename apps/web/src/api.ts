@@ -2,6 +2,7 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly detail?: string,
   ) {
     super(message);
   }
@@ -36,14 +37,14 @@ const request = async <T>(method: string, path: string, body?: unknown): Promise
     throw expired();
   }
   if (!res.ok) {
-    const message = (() => {
+    const body = (() => {
       try {
-        return (JSON.parse(text) as { error?: string }).error;
+        return JSON.parse(text) as { error?: string; message?: string };
       } catch {
-        return undefined;
+        return {};
       }
     })();
-    throw new ApiError(res.status, message ?? `${method} ${path} ${res.status}`);
+    throw new ApiError(res.status, body.error ?? `${method} ${path} ${res.status}`, body.message);
   }
   return (text ? JSON.parse(text) : undefined) as T;
 };
