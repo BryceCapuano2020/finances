@@ -212,11 +212,15 @@ describe("search_transactions include_closed", () => {
   const idsOf = (o: { ok: boolean; value?: unknown }) =>
     ((value(o as never) as { rows: { id: string }[] }).rows ?? []).map((r) => r.id);
 
-  it("hides rows of closed accounts unless asked or named", async () => {
+  it("includes closed accounts by default and hides them with false", async () => {
     const f = await writeFixture();
     await f.db.prepare("UPDATE accounts SET closed_on = '2030-01-20' WHERE id = 'a3'").run();
-    expect(idsOf(await f.call("search_transactions", {}))).not.toContain("t6");
+    expect(idsOf(await f.call("search_transactions", {}))).toContain("t6");
     expect(idsOf(await f.call("search_transactions", { include_closed: true }))).toContain("t6");
-    expect(idsOf(await f.call("search_transactions", { account: ["Cash Box"] }))).toContain("t6");
+    expect(idsOf(await f.call("search_transactions", { include_closed: false }))).not.toContain(
+      "t6",
+    );
+    const named = { include_closed: false, account: ["Cash Box"] };
+    expect(idsOf(await f.call("search_transactions", named))).toContain("t6");
   });
 });

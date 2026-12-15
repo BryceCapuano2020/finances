@@ -68,7 +68,7 @@ const input = s.obj({
   ),
   include_closed: s.describe(
     s.opt(s.bool()),
-    "True adds rows of closed accounts. Naming an account always includes it.",
+    "Defaults to true. False hides rows of closed accounts unless an account is named.",
   ),
   ids: s.describe(
     s.opt(s.arr(s.str(), MAX_IDS)),
@@ -167,7 +167,7 @@ export const searchTransactions = readTool({
       ...(args.from ? { from: args.from } : {}),
       ...(args.to ? { to: args.to } : {}),
       ...(args.reviewed === undefined ? {} : { reviewed: args.reviewed }),
-      ...(args.include_closed ? {} : { openOnly: true }),
+      ...(args.include_closed === false ? { openOnly: true } : {}),
       ...(args.unmatched === undefined ? {} : { unmatched: args.unmatched }),
     });
     return { currency: CURRENCY, ...paginate(fetched.map(present), { limit, offset, query }) };

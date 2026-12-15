@@ -576,7 +576,7 @@
           },
           "include_closed": {
             "type": "boolean",
-            "description": "True adds rows of closed accounts. Naming an account always includes it."
+            "description": "Defaults to true. False hides rows of closed accounts unless an account is named."
           },
           "ids": {
             "type": "array",
