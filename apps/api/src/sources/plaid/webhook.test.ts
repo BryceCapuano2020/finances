@@ -8,6 +8,7 @@ import {
   plaidError,
   seedItem,
 } from "../../../test/plaid/fake.ts";
+import { captureEvents } from "../../../test/telemetry.ts";
 import { tryLock } from "./locks.ts";
 import { plaidWebhook } from "./webhook.ts";
 
@@ -48,7 +49,7 @@ const setup = async (kid: string, overrides: Record<string, unknown> = {}) => {
     await exec.done();
     return res;
   };
-  return { db, fake, send };
+  return { db, env, fake, send };
 };
 
 const event = (extra: Record<string, unknown>) =>
@@ -162,4 +163,18 @@ it("negative-caches unknown key ids", async () => {
   expect((await send(body, token)).status).toBe(401);
   expect((await send(body, token)).status).toBe(401);
   expect(fake.seen.filter((s) => s.path === "/webhook_verification_key/get")).toHaveLength(1);
+});
+
+it("logs the webhook type and no item id", async () => {
+  const { env, send } = await setup("kid-log-0001");
+  const events = captureEvents(env);
+  const body = event({});
+  await send(body, await signed(body, "kid-log-0001"));
+  expect(events).toEqual([
+    {
+      event: "webhook.received",
+      traceId: "trace-test-0001",
+      type: "TRANSACTIONS:SYNC_UPDATES_AVAILABLE",
+    },
+  ]);
 });

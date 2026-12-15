@@ -1,4 +1,4 @@
-import { todayIso } from "@finances/core";
+import { type OutcomeLabel, todayIso } from "@finances/core";
 import { Hono } from "hono";
 import { secureHeaders } from "hono/secure-headers";
 import { type AccessConfig, accessConfig, accessGuard } from "./access.ts";
@@ -15,6 +15,8 @@ import { monarchAuthRoutes, monarchSource } from "./sources/monarch/index.ts";
 import { plaidRoutes, plaidSource, plaidWebhook } from "./sources/plaid/index.ts";
 import { syncPrices } from "./sources/tiingo/index.ts";
 import { runSync } from "./sync.ts";
+import { bindTelemetry } from "./telemetry/context.ts";
+import { createTelemetry } from "./telemetry/logger.ts";
 import { meterEnv } from "./telemetry/meter-env.ts";
 import { requestMetrics } from "./telemetry/request-metrics.ts";
 import { metricsSink } from "./telemetry/sink.ts";
@@ -56,13 +58,31 @@ const scheduledJobs = (env: Env) => {
   };
 };
 
-export const runScheduled = async (
-  env: Env,
-  jobs: Record<string, () => Promise<void>> = scheduledJobs(env),
-) => {
-  const results = await Promise.allSettled(Object.values(jobs).map((job) => job()));
-  for (const r of results)
-    if (r.status === "rejected") console.error("scheduled job failed", r.reason);
+export const runScheduled = async (env: Env, jobs?: Record<string, () => Promise<void>>) => {
+  const scoped = meterEnv(env).env;
+  const telemetry = bindTelemetry(
+    createTelemetry({ traceId: crypto.randomUUID() }),
+    scoped,
+    scoped.DB,
+  );
+  let items = 0;
+  let outcome: OutcomeLabel = "ok";
+  try {
+    const results = await Promise.allSettled(
+      Object.values(jobs ?? scheduledJobs(scoped)).map((job) => job()),
+    );
+    items = results.length;
+    for (const r of results)
+      if (r.status === "rejected") {
+        outcome = "error";
+        console.error("scheduled job failed", r.reason);
+      }
+  } catch (e) {
+    outcome = "error";
+    console.error("scheduled run failed", e);
+  } finally {
+    telemetry.emit("cron.run", { items, outcome });
+  }
 };
 
 export default {

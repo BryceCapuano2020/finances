@@ -2,6 +2,7 @@ import { type ChangeFilter, OBJECT_KINDS } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
 import { boundedInt, isoDate } from "../parse.ts";
+import { emitFor } from "../telemetry/context.ts";
 import { badRequest, notFound } from "./ledger-respond.ts";
 
 const parseLimit = boundedInt({ min: 1, max: 200, fallback: 50 });
@@ -58,6 +59,10 @@ export const changeRoutes = (store: () => OverridableLedger) => {
       case "stale":
         return conflict("later changes edited every row of the session", outcome.rows);
       case "done":
+        emitFor(c.env, "undo.batch", {
+          kind: "session",
+          rows: outcome.batches.reduce((n, b) => n + b.rows.length, 0),
+        });
         return c.json({ batches: outcome.batches, skipped: outcome.skipped });
     }
   });
@@ -76,6 +81,7 @@ export const changeRoutes = (store: () => OverridableLedger) => {
       case "preview":
         return c.json({ rows: outcome.rows, skipped: outcome.skipped });
       case "done":
+        emitFor(c.env, "undo.batch", { kind: "change", rows: outcome.batch.rows.length });
         return c.json({ ...outcome.batch, skipped: outcome.skipped });
     }
   });

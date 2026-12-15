@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dump } from "../../../test/changes/fixture.ts";
 import { linkWorld, NOW, PICKS } from "../../../test/plaid/link-world.ts";
+import { captureEvents } from "../../../test/telemetry.ts";
 import type { OverridableLedger } from "../../db/ledger.ts";
 import { startLink } from "./link-confirm.ts";
 import { driveLink } from "./link-drive.ts";
@@ -238,5 +239,35 @@ describe("an item left half linked by the old confirm", () => {
       error: "Undo the earlier link in Activity, then Confirm",
     });
     expect(await dump(world.db)).toEqual(mid);
+  });
+});
+
+describe("link confirm steps are logged", () => {
+  it("logs each step in order and ends at finish", async () => {
+    const world = await linkWorld(ROWS);
+    const item = await world.items.get("item-1");
+    if (!item) throw new Error("no item");
+    await startLink(world.deps(), item, PICKS);
+    const events = captureEvents(world.db);
+    expect(await finish(world)).toBe("live");
+    const steps = events.filter((e) => e.event === "link.confirm.step");
+    expect(steps.map((e) => e.rows)).toEqual(steps.map((_, i) => i + 1));
+    expect(new Set(steps.map((e) => e.of))).toEqual(new Set([steps.length]));
+    expect(steps.at(-1)).toMatchObject({ step: "finish", rows: steps.length, of: steps.length });
+    expect(JSON.stringify(steps)).not.toContain("item-1");
+  });
+
+  it("logs a rollback step when the ledger refuses", async () => {
+    const world = await linkWorld(ROWS);
+    const item = await world.items.get("item-1");
+    if (!item) throw new Error("no item");
+    await startLink(world.deps(), item, PICKS);
+    const events = captureEvents(world.db);
+    const refusing: OverridableLedger = {
+      ...syncLedger(world.db, () => NOW.toISOString()),
+      run: async () => ({ ok: false, code: "stale", message: "a row changed" }),
+    };
+    expect(await driveLink(world.deps({ ledger: refusing }), "item-1", Infinity)).toBe("failed");
+    expect(events.at(-1)).toMatchObject({ event: "link.confirm.step", step: "rollback" });
   });
 });

@@ -26,10 +26,13 @@ const respond = (outcome: Outcome<unknown>) => {
   };
 };
 
+export type ToolObserver = (tool: string, ok: boolean, ms: number) => void;
+
 export const mcpServer = (
   tools: readonly ToolDef[],
   connection: ConnectionInfo,
   prepare: (tool: ToolDef) => Promise<Prepared>,
+  observe: ToolObserver = () => undefined,
 ) => {
   const server = new McpServer({ name: "ingot", version: SERVER_VERSION });
   for (const tool of visibleTools(tools, connection)) {
@@ -44,8 +47,11 @@ export const mcpServer = (
         annotations: tool.annotations,
       },
       async (args) => {
+        const started = performance.now();
         const { context, limits } = await prepare(tool);
-        return respond(await runTool(tool, args, context, limits));
+        const outcome = await runTool(tool, args, context, limits);
+        observe(tool.name, outcome.ok, Math.round(performance.now() - started));
+        return respond(outcome);
       },
     );
   }

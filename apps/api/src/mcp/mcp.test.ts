@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { ORIGIN, testWorker } from "../../test/mcp-worker.ts";
 import { JOB_PROMPTS } from "./prompts/index.ts";
 import { READ_TOOLS } from "./tools/read/index.ts";
@@ -95,6 +95,25 @@ it("lists and runs write tools for a write grant, with derived schemas", async (
   expect(refused.isError).toBe(true);
   expect(refused.structuredContent).toMatchObject({ error: { code: "dry_run_required" } });
   await client.close();
+});
+
+it("logs mcp.tool with the tool name, outcome and duration", async () => {
+  const spy = vi.spyOn(console, "log").mockImplementation(() => undefined);
+  const { access_token } = await w.tokenFor("ledger:read ledger:write");
+  const client = await w.connect(access_token, { pin: "2026-07-28" });
+  await client.callTool({ name: "test_write", arguments: { rows: 2, note: "x" } });
+  await client.close();
+  const events = spy.mock.calls.map((c) => c[0] as Record<string, unknown>);
+  spy.mockRestore();
+  expect(events.filter((e) => e.event === "mcp.tool")).toEqual([
+    {
+      event: "mcp.tool",
+      traceId: expect.any(String),
+      tool: "test_write",
+      ok: true,
+      ms: expect.any(Number),
+    },
+  ]);
 });
 
 const TOOLS_LIST_CAP_BYTES = 72_000;

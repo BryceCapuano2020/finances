@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { changeFixture } from "../../test/changes/fixture.ts";
 import { fakeApply, SYNC_ACTOR } from "../../test/sync/sync-command.ts";
+import { captureEvents } from "../../test/telemetry.ts";
 import { d1Ledger } from "../db/ledger.ts";
 import { ledgerRoutes } from "./ledger.ts";
 
@@ -188,5 +189,20 @@ describe("change routes", () => {
     expect(batch.actor).toEqual({ kind: "rule", ruleId: rule.id, name: "Corner Market" });
     expect(batch.rows.filter((r: { field: string }) => r.field === "category_id")).toHaveLength(2);
     await send("POST", "/rules/apply", { today: "2026-06-01" });
+  });
+
+  it("logs undo.batch with the row count on a real undo", async () => {
+    const { send, ledger } = await setup();
+    const goal = (await send("POST", "/goals", { name: "Trip fund", targetCents: 240_000 })).body;
+    await send("DELETE", `/goals/${goal.id}`);
+    const id = (await send("GET", "/changes")).body.batches[0].id;
+    const env = {};
+    const events = captureEvents(env);
+    const app = ledgerRoutes(() => ledger);
+    await app.request(`/changes/${id}/undo?dryRun=1`, { method: "POST" }, env);
+    await app.request(`/changes/${id}/undo`, { method: "POST" }, env);
+    expect(events).toEqual([
+      { event: "undo.batch", traceId: "trace-test-0001", kind: "change", rows: expect.any(Number) },
+    ]);
   });
 });
