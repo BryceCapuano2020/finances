@@ -31,7 +31,8 @@ describe("cleanMerchant", () => {
     ["ATM WITHDRAWAL", "ATM Withdrawal"],
     ["ACH EXAMPLE PAYROLL", "Example Payroll"],
     ["SAMPLE HOLDINGS LLC", "Sample Holdings LLC"],
-    ["WITHDRAWAL TO EXAMPLE SAVINGS XXXXXXX1234", "Withdrawal To Example Savings"],
+    ["WITHDRAWAL TO EXAMPLE SAVINGS XXXXXXX1234", "Withdrawal to Example Savings"],
+    ["TO THE BANK OF EXAMPLE AT HOME", "To the Bank of Example at Home"],
     ["Box 12 Store", "Box 12 Store"],
   ])("cleans %s", (raw, expected) => {
     expect(cleanMerchant(raw)).toBe(expected);
