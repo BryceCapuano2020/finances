@@ -1,6 +1,7 @@
-import { Settings } from "lucide-react";
+import { Search, Settings } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { hasPages, parentPage, ROOMS, roomOf } from "../lib/hashRoute.ts";
+import { useLayers } from "./Layers.tsx";
 import { usePageHref } from "./nav.ts";
 
 export const RoomHeader = ({ route }: { route: string }) => {
@@ -8,6 +9,7 @@ export const RoomHeader = ({ route }: { route: string }) => {
   const pages = room && hasPages(room) ? room.pages : [];
   const pageHref = usePageHref();
   const nav = useRef<HTMLElement>(null);
+  const { openPalette } = useLayers();
   useEffect(() => {
     nav.current
       ?.querySelector<HTMLElement>(`[data-path="${route}"]`)
@@ -29,14 +31,19 @@ export const RoomHeader = ({ route }: { route: string }) => {
           ))}
         </nav>
       ) : null}
-      <a
-        className="gear"
-        href={`#${ROOMS.settings.pages[0]?.path}`}
-        aria-label="Settings"
-        aria-current={room?.id === "settings" ? "page" : undefined}
-      >
-        <Settings size={20} strokeWidth={1.75} aria-hidden="true" />
-      </a>
+      <div className="roomhead-end">
+        <button type="button" className="gear" aria-label="Find" onClick={openPalette}>
+          <Search size={20} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+        <a
+          className="gear"
+          href={`#${ROOMS.settings.pages[0]?.path}`}
+          aria-label="Settings"
+          aria-current={room?.id === "settings" ? "page" : undefined}
+        >
+          <Settings size={20} strokeWidth={1.75} aria-hidden="true" />
+        </a>
+      </div>
     </header>
   );
 };

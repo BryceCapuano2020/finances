@@ -1,4 +1,5 @@
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useCallback, useLayoutEffect, useRef } from "react";
+import { leaveRef } from "../lib/motion.ts";
 
 export const Drawer = ({
   label,
@@ -9,14 +10,22 @@ export const Drawer = ({
   onClose: () => void;
   children: ReactNode;
 }) => {
-  const root = useRef<HTMLElement>(null);
+  const root = useRef<HTMLElement | null>(null);
+  const attach = useCallback((el: HTMLElement | null) => {
+    root.current = el;
+    return leaveRef(el);
+  }, []);
   const close = useRef(onClose);
   close.current = onClose;
   useLayoutEffect(() => {
     const opener = document.activeElement;
     root.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !document.querySelector(".picker, .menu-popover")) close.current();
+      if (
+        e.key === "Escape" &&
+        !document.querySelector(".picker:not(.leaving), .menu-popover:not(.leaving)")
+      )
+        close.current();
     };
     document.addEventListener("keydown", onKey);
     return () => {
@@ -27,9 +36,14 @@ export const Drawer = ({
   }, []);
   return (
     <>
-      <div className="drawer-scrim" aria-hidden="true" onClick={() => close.current()} />
+      <div
+        ref={leaveRef}
+        className="drawer-scrim"
+        aria-hidden="true"
+        onClick={() => close.current()}
+      />
       <aside
-        ref={root}
+        ref={attach}
         className="drawer"
         data-tx-editor
         aria-label={label}

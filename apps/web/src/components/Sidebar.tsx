@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { hasPages, parentPage, ROOMS, type Room, roomOf } from "../lib/hashRoute.ts";
 import { useLayers } from "./Layers.tsx";
 import { roomIcon, SIDEBAR_ROOMS, usePageHref, useRoomHref } from "./nav.ts";
+import { Reveal } from "./Reveal.tsx";
 import { ReviewDot } from "./ReviewDot.tsx";
 
 const RoomLink = ({
@@ -75,7 +76,9 @@ export const Sidebar = ({
             active={current === room.id}
             waiting={room.id === "review" && reviewWaiting}
           />
-          {current === room.id ? <RoomPages room={room} route={route} /> : null}
+          <Reveal open={current === room.id}>
+            <RoomPages room={room} route={route} />
+          </Reveal>
         </div>
       ))}
       <div className="nav-foot">
@@ -84,7 +87,9 @@ export const Sidebar = ({
           {sync}
         </div>
         <RoomLink room={ROOMS.settings} active={current === "settings"} />
-        {current === "settings" ? <RoomPages room={ROOMS.settings} route={route} /> : null}
+        <Reveal open={current === "settings"}>
+          <RoomPages room={ROOMS.settings} route={route} />
+        </Reveal>
       </div>
     </nav>
   );

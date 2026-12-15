@@ -28,7 +28,7 @@ export const usePanelBesideRow = (grid: RefObject<HTMLElement | null>, openedId?
     place();
     const watcher = new ResizeObserver(place);
     watcher.observe(host);
-    const card = host.querySelector(".drawer");
+    const card = host.querySelector(".drawer:not(.leaving)");
     if (card) watcher.observe(card);
     return () => watcher.disconnect();
   }, [grid, openedId]);
