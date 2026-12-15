@@ -10,7 +10,10 @@ import {
   vsAverageCents,
 } from "@finances/core";
 import type { BudgetSection } from "./budget.ts";
-import { exactCents, formatDollars, rowsByKeyToShow, rowsToShow } from "./format.ts";
+import { exactCents, formatDollars, rowShown } from "./format.ts";
+const rowsToShow = (v: number[]) => v.map(rowShown);
+const rowsByKeyToShow = (m: Map<string, number>) =>
+  new Map([...m].map(([k, v]) => [k, rowShown(v)]));
 
 export type PlanComparison = "avg" | "plan";
 

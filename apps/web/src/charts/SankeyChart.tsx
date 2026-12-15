@@ -1,4 +1,4 @@
-import { type FlowFigure, type FlowFigures, formatPercent } from "@finances/core";
+import { type FlowNodeView, formatPercent } from "@finances/core";
 import {
   type FocusEvent,
   type KeyboardEvent,
@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { FlowLink, FlowNode } from "../lib/cashflow.ts";
+import type { FlowLink, FlowNode, FlowShown } from "../lib/cashflow.ts";
 import { formatDollars, formatNet, formatSigned } from "../lib/format.ts";
 import { layoutSankey, type PlacedNode } from "../lib/sankeyLayout.ts";
 import { ellipsize, linkKey, nodeTone, pathKeys } from "../lib/sankeyView.ts";
@@ -43,7 +43,7 @@ const tintOf = (tone: "over" | "under" | null, kind: FlowNode["kind"]): string =
 export interface SankeyProps {
   nodes: FlowNode[];
   links: FlowLink[];
-  figures: FlowFigures;
+  figures: FlowShown;
   projected: boolean;
   avgLabel: string;
   compare: boolean;
@@ -127,7 +127,7 @@ export const SankeyChart = ({
   });
   const H = layout.height + 12;
   const byId = new Map(layout.nodes.map((n) => [n.id, n]));
-  const figure = (id: string): FlowFigure | undefined => figures.byId.get(id);
+  const figure = (id: string): FlowNodeView | undefined => figures.byId.get(id);
   const valueFor = (n: FlowNode) => figure(n.id)?.valueCents ?? n.valueCents;
   const nodeAmount = (n: FlowNode) => amountOf(n, valueFor(n));
   const litKeys =
@@ -320,7 +320,7 @@ export const SankeyChart = ({
                 {ellipsize(nodeName(n), fits(n))}
               </DirectLabel>
               <DirectLabel x={x} y={y + 8} className="sankey-value halo">
-                {nodeAmount(n)}
+                {figure(n.id)?.showValue === false ? null : nodeAmount(n)}
                 {change !== null ? (
                   <tspan className={`sankey-chip ${tone}`} dx="6">
                     {formatSigned(change)}

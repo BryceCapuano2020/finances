@@ -131,9 +131,11 @@ test.describe("numbers agree", () => {
       const saved = signedDollars(await stat("Saved"));
       const rate = Number((await stat("Saving rate")).replace("%", ""));
       await page.getByRole("button", { name: "Table", exact: true }).click();
-      const rows = await page.locator(".flow-table tbody tr").evaluateAll((trs) =>
-        trs.map((tr) => [...tr.querySelectorAll("th, td")].map((c) => c.textContent?.trim())),
-      );
+      const rows = await page
+        .locator(".flow-table tbody tr")
+        .evaluateAll((trs) =>
+          trs.map((tr) => [...tr.querySelectorAll("th, td")].map((c) => c.textContent?.trim())),
+        );
       const value = (label: string) =>
         rows.filter((r) => r[0]?.startsWith(label)).map((r) => dollars(r[1] ?? "0"));
       expect(sum(value("Paycheck"))).toBe(income);
@@ -150,9 +152,7 @@ test.describe("numbers agree", () => {
     page,
   }) => {
     await openDemo(page, "/spending");
-    const days = await page
-      .locator(".cal-day:not(.future) .cal-amt:not(.muted)")
-      .allInnerTexts();
+    const days = await page.locator(".cal-day:not(.future) .cal-amt:not(.muted)").allInnerTexts();
     const total = await page.locator("section.breakdown .total").innerText();
     expect(sum(days.map(dollars))).toBe(dollars(total));
     await expect(page.locator('.cal-day[data-date="2030-12-22"] .cal-amt')).toHaveClass(/muted/);
@@ -168,9 +168,7 @@ test.describe("numbers agree", () => {
         tx("d3", "2030-12-04", -1_050),
       ],
     }));
-    const days = await page
-      .locator(".cal-day:not(.future) .cal-amt:not(.muted)")
-      .allInnerTexts();
+    const days = await page.locator(".cal-day:not(.future) .cal-amt:not(.muted)").allInnerTexts();
     await expect(page.locator("section.breakdown .total")).toHaveText("$32");
     expect(sum(days.map(dollars))).toBe(32);
   });
@@ -193,7 +191,9 @@ test.describe("numbers agree", () => {
     await page.keyboard.type("20");
     await page.keyboard.press("Enter");
     await expect(bill.getByRole("button", { name: "Edit plan for Streaming" })).toHaveText("$20");
-    await expect(head).toHaveText(`$${paid?.toLocaleString()} of $${((total ?? 0) + 4).toLocaleString()} paid`);
+    await expect(head).toHaveText(
+      `$${paid?.toLocaleString()} of $${((total ?? 0) + 4).toLocaleString()} paid`,
+    );
     await page.reload();
     await page.locator("main h1").waitFor();
     await expect(
@@ -220,9 +220,7 @@ test.describe("numbers agree", () => {
     await expect(gym.locator('td[data-label="Amount"]')).toHaveText("$130");
   });
 
-  test("8: each row rounds once and the day total rounds its exact sum once", async ({
-    page,
-  }) => {
+  test("8: each row rounds once and the day total rounds its exact sum once", async ({ page }) => {
     await live(page, "/spending", (s) => ({
       ...s,
       transactions: [

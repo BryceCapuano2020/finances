@@ -1,9 +1,9 @@
 import {
   addDays,
   type CalendarBill,
-  type CalendarDay,
   type Category,
-  calendarMonth,
+  type CalendarDayView,
+  calendarView,
   daySpentCents,
   type IsoDate,
   monthOf,
@@ -24,8 +24,9 @@ import {
   formatDollars,
   formatNet,
   formatSigned,
-  rowsToShow,
+  rowShown,
   signed,
+  viewOptions,
 } from "../../lib/format.ts";
 import { groupByDay, otherInRange, splitOther } from "../../lib/groupByDay.ts";
 import { brandTransactions, coreSnapshot, type Transaction } from "../../lib/merchant.ts";
@@ -57,7 +58,7 @@ const rowAmount = (
         tone: t.amountCents > 0 ? "pos" : rowTone(c),
       };
 
-const dayLabel = (d: CalendarDay): string => {
+const dayLabel = (d: CalendarDayView): string => {
   const spent =
     d.spentCents > 0
       ? `, ${formatDollars(d.spentCents)} spent`
@@ -68,8 +69,8 @@ const dayLabel = (d: CalendarDay): string => {
   return `${longDay(d.date)}${spent}${bills}`;
 };
 
-const monthGrid = (days: CalendarDay[]): (CalendarDay | string)[] => {
-  const cells: (CalendarDay | string)[] = Array.from(
+const monthGrid = (days: CalendarDayView[]): (CalendarDayView | string)[] => {
+  const cells: (CalendarDayView | string)[] = Array.from(
     { length: mondayRow(days[0]?.date ?? "") },
     (_, i) => `lead-${i}`,
   );
@@ -96,12 +97,14 @@ const Calendar = ({ period }: { period: Period }) => {
   const [, setPeriod] = usePeriod();
   const core = coreSnapshot(snapshot);
   const month = budgetMonth(period);
-  const monthDays = calendarMonth(core, month, today).filter((d) => d.inMonth);
+  const monthDays = calendarView(core, month, today, viewOptions()).days.filter((d) => d.inMonth);
   const spill = (dates: IsoDate[]) =>
     dates
       .filter((date) => periodContains(period, date))
-      .map((date) => calendarMonth(core, monthOf(date), today).find((d) => d.date === date))
-      .filter((d): d is CalendarDay => d !== undefined);
+      .map((date) =>
+        calendarView(core, monthOf(date), today, viewOptions()).days.find((d) => d.date === date),
+      )
+      .filter((d): d is CalendarDayView => d !== undefined);
   const firstDate = monthDays[0]?.date ?? `${month}-01`;
   const lastDate = monthDays.at(-1)?.date ?? `${month}-01`;
   const before = Array.from({ length: mondayRow(firstDate) }, (_, i) =>
@@ -170,7 +173,7 @@ const Calendar = ({ period }: { period: Period }) => {
   const other = otherInRange(core, from, to);
   const billDays = new Map<IsoDate, CalendarBill[]>();
   for (const m of new Set(listed.map(monthOf)))
-    for (const d of calendarMonth(core, m, today)) {
+    for (const d of calendarView(core, m, today, viewOptions()).days) {
       const due = d.bills.filter((b) => !b.paid);
       if (d.inMonth && due.length > 0) billDays.set(d.date, due);
     }
@@ -203,7 +206,6 @@ const Calendar = ({ period }: { period: Period }) => {
 
   const block = (date: IsoDate) => {
     const rows = counted.get(date) ?? [];
-    const shown = rowsToShow(rows.map((t) => -t.amountCents)).map((c) => -c);
     const split = splitOther(other.get(date) ?? [], kinds);
     const transfers = brandTransactions(split.transfers);
     const rest = brandTransactions(split.rest);
@@ -216,11 +218,11 @@ const Calendar = ({ period }: { period: Period }) => {
           <h2>{longDay(date)}</h2>
           <span className="num total">
             {formatNet(
-              rows.length > 0 ? -shown.reduce((sum, c) => sum + c, 0) : daySpentCents(core, date),
+              days.find((d) => d.date === date)?.spentCents ?? rowShown(daySpentCents(core, date)),
             )}
           </span>
         </div>
-        {rows.length > 0 ? <ul>{rows.map((t, i) => txRow(t, shown[i]))}</ul> : null}
+        {rows.length > 0 ? <ul>{rows.map((t) => txRow(t, rowShown(t.amountCents)))}</ul> : null}
         {rest.length + bills.length + transfers.length > 0 ? (
           <h3 className="label">Not spending</h3>
         ) : null}
@@ -316,9 +318,7 @@ const Calendar = ({ period }: { period: Period }) => {
                   <span className="num cal-amt pos">{formatNet(d.spentCents)}</span>
                 ) : null}
                 {future ? (
-                  <span className="num cal-amt muted">
-                    {formatDollars(d.bills.reduce((sum, b) => sum + b.amountCents, 0))}
-                  </span>
+                  <span className="num cal-amt muted">{formatDollars(d.futureBillCents)}</span>
                 ) : null}
               </button>
             );

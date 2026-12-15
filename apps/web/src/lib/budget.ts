@@ -1,5 +1,7 @@
 import type { BudgetLine, Category, IsoMonth, Transaction, Variability } from "@finances/core";
-import { rowsByKeyToShow } from "./format.ts";
+import { rowShown } from "./format.ts";
+const rowsByKeyToShow = (m: Map<string, number>) =>
+  new Map([...m].map(([k, v]) => [k, rowShown(v)]));
 
 export type Tone = "good" | "warn" | "bad" | "accent";
 

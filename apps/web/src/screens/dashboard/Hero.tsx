@@ -5,7 +5,6 @@ import {
   periodCompareAvailability,
   projectedCurve,
   projectedFlexibleCents,
-  vsAverageCents,
 } from "@finances/core";
 import { useState } from "react";
 import { PaceChart } from "../../charts/PaceChart.tsx";
@@ -15,7 +14,7 @@ import { usePeriod } from "../../hooks/usePeriod.ts";
 import { useSpendingChoice } from "../../hooks/useSpendingChoice.ts";
 import { referenceName, referencePoint, versusName } from "../../lib/compare.ts";
 import { formatDollars, formatNet, formatSigned } from "../../lib/format.ts";
-import { gapSeries, heroChip, landedAt, projectedVisible, spendingView } from "../../lib/hero.ts";
+import { heroChip, heroGap, landedAt, projectedVisible, spendingView } from "../../lib/hero.ts";
 import { firstDataIndex } from "../../lib/heroHover.ts";
 import { coreSnapshot } from "../../lib/merchant.ts";
 import { budgetMonth, periodLabel, periodThrough } from "../../lib/periodView.ts";
@@ -53,7 +52,7 @@ export const Hero = () => {
   const [hovered, setHovered] = useState<number | null>(null);
   const hover = hovered !== null && hovered < length ? hovered : null;
   const index = Math.min(hover ?? todayIndex, todayIndex);
-  const gapAt = vsAverageCents(cmp.current[index] ?? 0, cmp.reference[index] ?? 0);
+  const gapAt = heroGap(cmp.current[index] ?? 0, cmp.reference[index] ?? 0);
   const chip = hasReference
     ? heroChip(gapAt, to === "usual" ? (cmp.reference[index] ?? 0) : undefined)
     : null;
@@ -75,10 +74,7 @@ export const Hero = () => {
   const projectedCents =
     curve === null ? null : projectedFlexibleCents(snapshot, month, today, to, historyFrom);
   const projection = curve && projectedCents !== null ? landedAt(curve, projectedCents) : curve;
-  const gap = gapSeries(cmp.current, cmp.reference, false).line;
-  const shown = difference
-    ? formatSigned(gap[index] ?? 0)
-    : formatNet(cmp.current[index] ?? cmp.spentCents);
+  const shown = difference ? formatSigned(gapAt) : formatNet(cmp.current[index] ?? cmp.spentCents);
   const leadLabel = difference ? `Against ${versus}` : "Flexible spent";
   return (
     <section className="hero" aria-label="Spending pace">

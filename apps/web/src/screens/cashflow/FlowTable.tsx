@@ -1,5 +1,4 @@
-import type { FlowFigures } from "@finances/core";
-import type { FlowNode } from "../../lib/cashflow.ts";
+import type { FlowNode, FlowShown } from "../../lib/cashflow.ts";
 import { formatDollars, formatNet, formatSigned } from "../../lib/format.ts";
 import { tableOrder } from "../../lib/sankeyView.ts";
 
@@ -20,7 +19,7 @@ export const FlowTable = ({
   onNode,
 }: {
   nodes: FlowNode[];
-  figures: FlowFigures;
+  figures: FlowShown;
   avgLabel: string;
   selectedId: string | null;
   onNode(node: FlowNode): void;

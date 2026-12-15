@@ -7,7 +7,7 @@ import { CategoryTrend } from "../../components/CategoryTrend.tsx";
 import { Reveal } from "../../components/Reveal.tsx";
 import { TransactionLink } from "../../components/TransactionLink.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
-import { formatNet, formatSigned, rowsToTotal } from "../../lib/format.ts";
+import { formatNet, formatSigned, rowShown, totalShown } from "../../lib/format.ts";
 import { tintFor } from "../../lib/hero.ts";
 import { brandTransactions } from "../../lib/merchant.ts";
 import { budgetMonth } from "../../lib/periodView.ts";
@@ -17,19 +17,15 @@ const Amount = ({ cents }: { cents: number }) => (
   <span className={`num amount ${cents < 0 ? "pos" : ""}`}>{formatNet(cents)}</span>
 );
 
-const Rows = ({ rows, total }: { rows: Transaction[]; total: number }) => {
-  const spent = rowsToTotal(
-    rows.map((t) => -t.amountCents),
-    total,
-  );
+const Rows = ({ rows }: { rows: Transaction[] }) => {
   return (
     <ul className="inside">
-      {brandTransactions(rows).map((t, i) => (
+      {brandTransactions(rows).map((t) => (
         <li key={t.id}>
           <TransactionLink id={t.id}>
             <TxTitle tx={t} className="grow" />
             <span className={`num ${t.amountCents > 0 ? "pos" : ""}`}>
-              {formatSigned(-(spent[i] ?? -t.amountCents))}
+              {formatSigned(rowShown(t.amountCents))}
             </span>
           </TransactionLink>
         </li>
@@ -43,7 +39,7 @@ export const Breakdown = ({ slices }: { slices: BreakdownSlice[] }) => {
   const [openKeys, setOpenKeys] = useState<string[]>([]);
   if (slices.length === 0) return null;
   const month = budgetMonth(period);
-  const total = slices.reduce((sum, s) => sum + s.cents, 0);
+  const total = totalShown(slices.map((s) => s.cents));
   const peak = Math.max(1, ...slices.map((s) => s.cents));
   const byAmount = [...slices].sort((a, b) => b.cents - a.cents);
   return (
@@ -103,7 +99,7 @@ export const Breakdown = ({ slices }: { slices: BreakdownSlice[] }) => {
               <Amount cents={s.cents} />
               {!s.categoryId && s.rows ? (
                 <Reveal open={open}>
-                  <Rows rows={s.rows} total={s.cents} />
+                  <Rows rows={s.rows} />
                 </Reveal>
               ) : null}
               {!s.categoryId && s.inside ? (
@@ -133,7 +129,7 @@ export const Breakdown = ({ slices }: { slices: BreakdownSlice[] }) => {
                           ) : null}
                         </span>
                         <Amount cents={c.cents} />
-                        {c.rows ? <Rows rows={c.rows} total={c.cents} /> : null}
+                        {c.rows ? <Rows rows={c.rows} /> : null}
                       </li>
                     ))}
                   </ul>
