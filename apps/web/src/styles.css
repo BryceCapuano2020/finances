@@ -4127,6 +4127,8 @@ tr:focus-within .account-actions .btn.icon-only,
   }
   .plan-row > td:nth-child(3) {
     justify-content: flex-start;
+  }
+}
 
 /* wealth and settings motion */
 .swap-in {
