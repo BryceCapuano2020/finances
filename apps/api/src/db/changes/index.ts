@@ -12,7 +12,7 @@ export interface LedgerChanges {
   changes(before: number | null, limit: number, filter?: ChangeFilter): Promise<ChangePage>;
   undoChange(id: string, dryRun: boolean, options?: UndoOptions): Promise<UndoOutcome>;
   undoSession(sessionId: string, options?: UndoOptions): Promise<SessionUndoOutcome>;
-  undoGroup(ids: string[]): Promise<GroupUndoOutcome>;
+  undoGroup(ids: string[], dryRun?: boolean): Promise<GroupUndoOutcome>;
   objectChanges(entity: ChangeEntity, id: string, limit: number): Promise<ChangeBatch[]>;
 }
 
@@ -20,7 +20,7 @@ export const ledgerChanges = (db: D1Database, log: ChangeLog): LedgerChanges => 
   changes: (before, limit, filter) => changePage(db, before, limit, filter),
   undoChange: (id, dryRun, options) => undoChange(db, log, id, dryRun, options),
   undoSession: (sessionId, options) => undoSession(db, log, sessionId, options),
-  undoGroup: (ids) => undoGroup(db, log, ids),
+  undoGroup: (ids, dryRun) => undoGroup(db, log, ids, dryRun),
   objectChanges: (entity, id, limit) => objectChanges(db, entity, id, limit),
 });
 

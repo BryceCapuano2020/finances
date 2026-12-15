@@ -83,6 +83,8 @@ export const changeRoutes = (store: () => OverridableLedger) => {
         return conflict("changes were already undone");
       case "stale":
         return conflict("later changes edited the same fields", outcome.rows);
+      case "preview":
+        return badRequest("group undo has no preview here");
       case "done":
         emitFor(c.env, "undo.batch", { kind: "group", rows: outcome.batch.rows.length });
         return c.json({ ...outcome.batch, skipped: outcome.skipped });

@@ -10,6 +10,7 @@ export type GroupUndoOutcome =
   | { kind: "sync" }
   | { kind: "undone" }
   | { kind: "stale"; rows: ChangeRow[] }
+  | { kind: "preview"; rows: ChangeRow[]; skipped: ChangeRow[] }
   | { kind: "done"; batch: ChangeBatch; skipped: ChangeRow[] };
 
 const ordered = async (db: D1Database, ids: string[]) =>
@@ -49,6 +50,7 @@ export const undoGroup = async (
   db: D1Database,
   log: ChangeLog,
   ids: string[],
+  dryRun = false,
 ): Promise<GroupUndoOutcome> => {
   const found = await ordered(db, ids);
   if (found.length !== ids.length) return { kind: "missing" };
@@ -71,6 +73,12 @@ export const undoGroup = async (
   const fresh = changed.filter((r) => !stale(r));
   const skipped = changed.filter(stale).flatMap(toChangeRows);
   if (!fresh.length) return changed.length ? { kind: "stale", rows: skipped } : { kind: "undone" };
+  if (dryRun)
+    return {
+      kind: "preview",
+      rows: fresh.flatMap(toChangeRows).map((r) => ({ ...r, before: r.after, after: r.before })),
+      skipped,
+    };
   const undoId = crypto.randomUUID();
   const restores: Restore[] = fresh.map((r) => ({
     table: r.tbl,
