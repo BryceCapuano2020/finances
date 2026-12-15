@@ -147,14 +147,17 @@ export const Budget = () => {
   );
   const hiddenRows = hiddenFlexible ? [hiddenFlexible] : [];
   const idleScheduled = (r: PlanRow) =>
-    !fresh && scheduled.has(r.id) && r.plannedCents === 0 && r.spentCents === 0;
+    scheduled.has(r.id) && r.plannedCents === 0 && r.spentCents === 0;
   const shownIds = new Set([
     ...allBills.map((b) => b.id),
     ...groups.flatMap((g) => g.rows.filter((r) => !idleScheduled(r)).map((r) => r.id)),
     ...flexibleRows.map((r) => r.id),
   ]);
   const unusedRows = everyRow.filter(
-    (r) => (held?.includes(r.id) || !shownIds.has(r.id)) && !shownOff.includes(r.id),
+    (r) =>
+      (held?.includes(r.id) || !shownIds.has(r.id)) &&
+      !shownOff.includes(r.id) &&
+      !(scheduled.has(r.id) && variability.get(r.id) === "non_monthly"),
   );
   const group = (key: string) => {
     const found = groups.find((g) => g.section.key === key);
