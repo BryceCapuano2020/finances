@@ -8,7 +8,6 @@ import type {
 } from "../domain.ts";
 
 export { isBackfillBlocked } from "./backfill.ts";
-export { likeForLikeChange } from "./change.ts";
 export { groupAccounts, isDebt } from "./groups.ts";
 
 import { type BackfillPlan, isBackfillBlocked, planBackfill, switchDate } from "./backfill.ts";
