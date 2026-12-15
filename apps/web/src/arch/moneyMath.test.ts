@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { moneyMath } from "./moneyMath.ts";
+import { isScanned, moneyMath } from "./moneyMath.ts";
 
 const rules = (code: string) => [...new Set(moneyMath(code).map((h) => h.rule))];
 
@@ -11,6 +11,8 @@ describe("arithmetic on cents", () => {
     expect(rules("spent.set(day, (spent.get(day) ?? 0) - cents);")).toEqual(["arithmetic"]);
     expect(rules("const half = b.cents % 2;")).toEqual(["arithmetic"]);
     expect(rules("const x = row.amount_cents + 1;")).toEqual(["arithmetic"]);
+    expect(rules("const x = row.amountCents! + 1;")).toEqual(["arithmetic"]);
+    expect(rules("const x = (row.amountCents as number) + 1;")).toEqual(["arithmetic"]);
   });
 
   it("allows comparison, formatting, strings and comments", () => {
@@ -34,6 +36,10 @@ describe("reduce over cents", () => {
     expect(rules("rows.reduce((total, t) => total - (amounts.get(t.id) ?? 0), 0);")).toEqual([
       "reduce",
     ]);
+  });
+
+  it("flags a seed written as 0 as number", () => {
+    expect(rules("balances.reduce((sum, c) => sum + c, 0 as number);")).toEqual(["reduce"]);
   });
 
   it("allows a reduce that does not add cents", () => {
@@ -75,5 +81,19 @@ describe("reporting", () => {
     expect(moneyMath("const a = 1;\nconst b = xCents + 1;")).toEqual([
       { line: 2, rule: "arithmetic", text: "const b = xCents + 1;" },
     ]);
+  });
+});
+
+describe("which files are scanned", () => {
+  it("scans arch files that are not tests", () => {
+    expect(isScanned("arch/zzI.ts")).toBe(true);
+  });
+
+  it("skips tests, e2e, the input parser and telemetry", () => {
+    expect(isScanned("lib/budget.test.ts")).toBe(false);
+    expect(isScanned("lib/x.e2e.ts")).toBe(false);
+    expect(isScanned("lib/moneyInput.ts")).toBe(false);
+    expect(isScanned("telemetry/requests.ts")).toBe(false);
+    expect(isScanned("lib/budget.ts")).toBe(true);
   });
 });

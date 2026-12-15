@@ -1,13 +1,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { moneyMath } from "./moneyMath.ts";
+import { isScanned, moneyMath } from "./moneyMath.ts";
 
 const SRC = join(import.meta.dirname, "..");
-
-const FORMATTERS: Record<string, string> = {
-  "lib/moneyInput.ts": "input",
-};
 
 const ALLOWLIST: string[] = [
   "charts/MonthBars.tsx",
@@ -51,16 +47,13 @@ const sources = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) return sources(path);
-    return /\.tsx?$/.test(entry.name) && !/\.(test|e2e)\./.test(entry.name) ? [path] : [];
+    return /\.tsx?$/.test(entry.name) ? [path] : [];
   });
 
 const offenders = () =>
   sources(SRC)
     .map((path) => relative(SRC, path))
-    .filter(
-      (file) =>
-        !(file in FORMATTERS) && !file.startsWith("arch/") && !file.startsWith("telemetry/"),
-    )
+    .filter(isScanned)
     .map((file) => ({ file, hits: moneyMath(readFileSync(join(SRC, file), "utf8")) }))
     .filter(({ hits }) => hits.length > 0);
 

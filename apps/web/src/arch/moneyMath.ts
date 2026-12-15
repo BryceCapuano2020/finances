@@ -1,17 +1,30 @@
 export type Hit = { line: number; rule: string; text: string };
 
 const CENTS = String.raw`[\w.]*cents\b(?!\s*\()`;
+const CAST = String.raw`(?:!|\s+as\s+\w+)*`;
 const OP = String.raw`(?:[+\-*/%]=?)(?![>=])`;
 
 const RULES: { rule: string; pattern: RegExp }[] = [
-  { rule: "arithmetic", pattern: new RegExp(String.raw`${CENTS}[)\]]*\s*(?<![+\-*/%])${OP}`, "i") },
+  {
+    rule: "arithmetic",
+    pattern: new RegExp(String.raw`${CENTS}${CAST}[)\]]*\s*(?<![+\-*/%])${OP}`, "i"),
+  },
   {
     rule: "arithmetic",
     pattern: new RegExp(String.raw`[\w)\]]\s*(?<![.+\-*/%])${OP}\s*\(*${CENTS}`, "i"),
   },
 ];
 
-const SUMMING_REDUCE = /^[\s\S]*(?<![=<>])[+-](?!>)[\s\S]*,\s*0\s*,?\s*\)$/;
+const EXEMPT_FILES: Record<string, string> = { "lib/moneyInput.ts": "input" };
+const EXEMPT_DIRS: Record<string, string> = { "telemetry/": "durations" };
+
+export const isScanned = (file: string): boolean =>
+  /\.tsx?$/.test(file) &&
+  !/\.(test|e2e)\./.test(file) &&
+  !(file in EXEMPT_FILES) &&
+  !Object.keys(EXEMPT_DIRS).some((dir) => file.startsWith(dir));
+
+const SUMMING_REDUCE = /^[\s\S]*(?<![=<>])[+-](?!>)[\s\S]*,\s*0(?:\s+as\s+\w+)?\s*,?\s*\)$/;
 
 const DOLLAR_SCALE = /[/*]\s*(?:100|DOLLAR|CENTS_PER_DOLLAR)\b/;
 const MONEY_WORD = /cents|dollar/i;
