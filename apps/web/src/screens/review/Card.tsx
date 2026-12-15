@@ -124,7 +124,11 @@ export const Card = ({
   const effect = hint ? previewOf(hint.command) : null;
   const extra = category && !suggested.some((c) => c.id === category.id) ? category : undefined;
   return (
-    <section className="rv-card" aria-label="Transaction" data-tx-editor>
+    <section
+      className={item.kind === "refund" ? "rv-card compact" : "rv-card"}
+      aria-label="Transaction"
+      data-tx-editor
+    >
       <div className="rv-main">
         <span className="rv-icon big" aria-hidden="true">
           <TxIcon
@@ -175,28 +179,21 @@ export const Card = ({
         </div>
         <Amount tx={tx} />
         <div className="rv-inline">
-          {ACTIONS.map((a) =>
-            a.only && !a.only.includes(item.kind) ? (
-              <span key={a.type} className="rv-action vacant" aria-hidden="true">
-                <Key>{a.key}</Key>
-                {a.label}
-              </span>
-            ) : (
-              <Hinted key={a.type} hint={hintFor(a.type, { type: a.type } as Command)}>
-                {(props) => (
-                  <button
-                    type="button"
-                    className="rv-action"
-                    onClick={() => onCommand({ type: a.type } as Command)}
-                    {...props}
-                  >
-                    <Key>{a.key}</Key>
-                    {a.label}
-                  </button>
-                )}
-              </Hinted>
-            ),
-          )}
+          {ACTIONS.filter((a) => !a.only || a.only.includes(item.kind)).map((a) => (
+            <Hinted key={a.type} hint={hintFor(a.type, { type: a.type } as Command)}>
+              {(props) => (
+                <button
+                  type="button"
+                  className="rv-action"
+                  onClick={() => onCommand({ type: a.type } as Command)}
+                  {...props}
+                >
+                  <Key>{a.key}</Key>
+                  {a.label}
+                </button>
+              )}
+            </Hinted>
+          ))}
         </div>
       </div>
       {item.kind !== "refund" ? (
@@ -232,9 +229,7 @@ export const Card = ({
             Other
           </button>
         </fieldset>
-      ) : (
-        <div className="rv-row vacant" aria-hidden="true" />
-      )}
+      ) : null}
       <div className="rv-effect-line">{effect ? <Effect effect={effect} /> : null}</div>
     </section>
   );

@@ -16,25 +16,12 @@ const isRefund = (page: Page) =>
     .count()
     .then((n) => n > 0);
 
-const centre = async (page: Page, name: RegExp) => {
-  const box = await card(page).getByRole("button", { name }).boundingBox();
-  return box ? [Math.round(box.x), Math.round(box.y)] : [];
-};
-
 test.describe("review bug round", () => {
   test.beforeEach(async ({ page }) => openDemo(page, "/review"));
 
   test("six fast keys give six actions", async ({ page }) => {
     for (let i = 0; i < 6; i++) await page.keyboard.press("x");
     await expect(done(page)).toHaveCount(6);
-  });
-
-  test("action buttons keep their place on refund and review cards", async ({ page }) => {
-    expect(await isRefund(page)).toBe(true);
-    const onRefund = [await centre(page, /Confirm/), await centre(page, /Exclude/)];
-    await reach(page, async (p) => !(await isRefund(p)));
-    expect(await isRefund(page)).toBe(false);
-    expect([await centre(page, /Confirm/), await centre(page, /Exclude/)]).toEqual(onRefund);
   });
 
   test("two Undo clicks from the empty state stay in Review and nothing moves", async ({
