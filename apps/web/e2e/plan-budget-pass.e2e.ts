@@ -8,13 +8,7 @@ const flex = (page: import("@playwright/test").Page) =>
 
 test("the tiles read label over number", async ({ page }) => {
   const tiles = page.locator('section[aria-label="Budget pace"] .tile .label');
-  await expect(tiles).toHaveText([
-    "Flexible",
-    "Avg month by today",
-    "Projected flexible",
-    "Bills left",
-    "Days left",
-  ]);
+  await expect(tiles).toHaveText(["Flexible", "Bills left", "Days left"]);
   await expect(page.locator('section[aria-label="Savings"]')).toHaveCount(0);
 });
 
@@ -53,13 +47,8 @@ test("turning a category off removes it, updates totals and can be undone", asyn
   await page.getByRole("button", { name: "Against plan", exact: true }).click();
   const total = flex(page).locator(".card-head .aside");
   const before = await settledText(total);
-  const flexTile = page
-    .locator('section[aria-label="Budget pace"] .tile')
-    .filter({ has: page.locator(".label", { hasText: /^Planned$/ }) })
-    .locator(".value");
-  const tileBefore = await settledText(flexTile);
   await expect(flex(page).locator("tbody tr").filter({ hasText: "Restaurants" })).toHaveCount(1);
-  await page.getByRole("button", { name: "Turn off", exact: true }).click();
+  await page.getByRole("button", { name: "Choose categories", exact: true }).click();
   await page
     .getByRole("switch", { name: "Include Restaurants" })
     .setChecked(false, { force: true });
@@ -67,13 +56,11 @@ test("turning a category off removes it, updates totals and can be undone", asyn
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(flex(page).locator("tbody tr").filter({ hasText: "Restaurants" })).toHaveCount(0);
   await expect(total).not.toHaveText(before);
-  await expect(flexTile).not.toHaveText(tileBefore);
   const off = page.locator('section[aria-label="Turned off"]');
   await expect(off).toContainText("Restaurants");
   await off.getByRole("switch", { name: "Include Restaurants" }).click({ force: true });
   await expect(flex(page).locator("tbody tr").filter({ hasText: "Restaurants" })).toHaveCount(1);
   await expect(total).toHaveText(before);
-  await expect(flexTile).toHaveText(tileBefore);
 });
 
 test("Show unused reveals categories with no plan and $0 spent", async ({ page }) => {
@@ -92,7 +79,7 @@ test("Show unused reveals categories with no plan and $0 spent", async ({ page }
 test("switches stay hidden until Edit and the Rollover column is gone", async ({ page }) => {
   await expect(page.getByRole("switch", { name: /^Include / })).toHaveCount(0);
   await expect(page.getByRole("columnheader", { name: "Rollover" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Turn off", exact: true }).click();
+  await page.getByRole("button", { name: "Choose categories", exact: true }).click();
   await expect(page.getByRole("switch", { name: "Include Restaurants" })).toHaveCount(1);
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("switch", { name: /^Include / })).toHaveCount(0);

@@ -9,14 +9,13 @@ import {
   flexibleAverage,
   type IsoMonth,
   monthOf,
-  projectedFlexibleCents,
   sinkingFunds,
   thirdPaycheck,
 } from "@finances/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ErrorText } from "../components/ErrorText.tsx";
+import { PeriodControls } from "../components/PeriodControls.tsx";
 import { PageHead, Segmented } from "../components/ui.tsx";
-import { YearStrip } from "../components/YearStrip.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { useBudgetEditors } from "../hooks/useBudgetEditors.ts";
@@ -28,7 +27,6 @@ import { shortDate } from "../lib/dates.ts";
 import { needsMonthCopy } from "../lib/edits.ts";
 import { billRows } from "../lib/fixedChecklist.ts";
 import { formatDollars } from "../lib/format.ts";
-import { projectedVisible } from "../lib/hero.ts";
 import { coreSnapshot } from "../lib/merchant.ts";
 import { budgetMonth, monthOnly, periodLabel } from "../lib/periodView.ts";
 import {
@@ -170,7 +168,9 @@ export const Budget = () => {
 
   return (
     <div className="one-col wide" ref={root}>
-      <YearStrip kinds={["month"]} />
+      <div className="dash-bar">
+        <PeriodControls kinds={["month"]} />
+      </div>
       <PageHead title={periodLabel(period)}>
         <Segmented
           label="Compare against"
@@ -187,11 +187,6 @@ export const Budget = () => {
           flexAverage,
         )}
         closed={closed}
-        projectedCents={
-          projectedVisible(today)
-            ? projectedFlexibleCents(snapshot, month, today, "usual", historyFrom)
-            : null
-        }
         billsLeftCents={billsLeftCents(snapshot, month, today)}
         days={daysLeft(month, today)}
       />
@@ -217,7 +212,7 @@ export const Budget = () => {
             setKept([]);
           }}
         >
-          {editing ? "Done" : "Turn off"}
+          {editing ? "Done" : "Choose categories"}
         </button>
       </div>
       {fresh && (typed.length === 0 || drafting) ? (

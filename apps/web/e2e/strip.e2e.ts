@@ -10,15 +10,22 @@ const goNov = async (page: Page) => {
   await controls(page).getByRole("button", { name: "Month", exact: true }).click();
   await controls(page).getByRole("button", { name: "Previous period" }).click();
 };
-const day = (page: Page, label: string) => strip(page).locator(`rect[aria-label^="${label},"]`);
 
 for (const width of [1440, 375]) {
   test.describe(`year strip at ${width}px`, () => {
     test.use({ viewport: { width, height: 900 } });
 
-    test("shows in Plan only", async ({ page }) => {
+    test("Plan has month controls and no year strip", async ({ page }) => {
       await openDemo(page, "/plan");
-      await expect(strip(page)).toBeVisible();
+      await expect(strip(page)).toHaveCount(0);
+      await expect(page.getByText("Year total")).toHaveCount(0);
+      await expect(
+        controls(page).getByRole("button", { name: "Month", exact: true }),
+      ).toHaveAttribute("aria-pressed", "true");
+      await expect(controls(page).getByRole("button", { name: "Week", exact: true })).toHaveCount(
+        0,
+      );
+      await expect(heading(page)).toHaveText("December 2030");
       for (const route of [
         "/spending",
         "/spending/transactions",
@@ -31,23 +38,11 @@ for (const width of [1440, 375]) {
       }
     });
 
-    test("the strip sits above the period title", async ({ page }) => {
+    test("the period controls sit above the period title", async ({ page }) => {
       await openDemo(page, "/plan");
       const line = await heading(page).boundingBox();
-      const top = await strip(page).boundingBox();
+      const top = await controls(page).boundingBox();
       expect(top?.y ?? Infinity).toBeLessThan(line?.y ?? 0);
-    });
-
-    test("outlines the month and rings today", async ({ page }) => {
-      await openDemo(page, "/plan");
-      await expect(strip(page).locator(".heat-cell.selected")).toHaveCount(31);
-      await expect(strip(page).locator(".heat-today")).toHaveCount(1);
-      await expect(strip(page).getByRole("heading", { name: /^2030/ })).toBeVisible();
-      await expect(strip(page).getByRole("button", { name: "Month", exact: true })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
-      await expect(heading(page)).toHaveText("December 2030");
     });
 
     test("the controls and a year bar set the period", async ({ page }) => {
@@ -98,56 +93,15 @@ for (const width of [1440, 375]) {
       await expect(page.locator(".hero-stats")).not.toContainText("Flex left");
     });
 
-    test("the strip picks the budget month in Plan", async ({ page }) => {
+    test("the controls pick the budget month in Plan", async ({ page }) => {
       await openDemo(page, "/plan");
-      await strip(page)
-        .getByRole("button", { name: "Nov", exact: true })
-        .click({ position: { x: 8, y: 6 } });
+      await controls(page).getByRole("button", { name: "Previous period" }).click();
       await expect(page.getByRole("heading", { name: "November 2030" })).toBeVisible();
-      await day(page, "Mon, Dec 2").click();
+      await controls(page).getByRole("button", { name: "Next period" }).click();
       await expect(page.getByRole("heading", { name: "December 2030" })).toBeVisible();
     });
   });
 }
-
-test.describe("year strip on a phone", () => {
-  test.use({ viewport: { width: 375, height: 800 } });
-
-  test("shows the last four months and scrolls back", async ({ page }) => {
-    await openDemo(page, "/plan");
-    await strip(page).scrollIntoViewIfNeeded();
-    const box = await strip(page)
-      .locator(".strip-scroll")
-      .evaluate((el) => ({
-        scrollWidth: el.scrollWidth,
-        clientWidth: el.clientWidth,
-        scrollLeft: el.scrollLeft,
-      }));
-    expect(box.scrollWidth).toBeGreaterThan(box.clientWidth * 2);
-    expect(box.scrollLeft).toBeGreaterThan(0);
-    const visible = await strip(page)
-      .locator(".strip-month")
-      .evaluateAll((els) => {
-        const frame = (els[0]?.closest(".strip-scroll") ?? document.body).getBoundingClientRect();
-        return els
-          .filter((el) => {
-            const r = el.getBoundingClientRect();
-            return r.left >= frame.left && r.right <= frame.right;
-          })
-          .map((el) => el.textContent);
-      });
-    expect(visible).toContain("Dec");
-    expect(visible).not.toContain("Jan");
-    expect(visible.length).toBeGreaterThanOrEqual(3);
-    expect(visible.length).toBeLessThanOrEqual(5);
-    await strip(page)
-      .locator(".strip-scroll")
-      .evaluate((el) => {
-        el.scrollLeft = 0;
-      });
-    await expect(strip(page).getByRole("button", { name: "Jan", exact: true })).toBeInViewport();
-  });
-});
 
 test.describe("bad params never blank the app", () => {
   const BAD = ["m=2030-13", "p=month:2030-13-01", "p=garbage", "p=day:9999-99-99&cmp=zzz&view=zzz"];
@@ -157,7 +111,9 @@ test.describe("bad params never blank the app", () => {
         await page.goto(`/?demo#${route}?${query}`);
         await expect(heading(page)).toBeVisible();
         await expect(page.locator(".error-frame")).toHaveCount(0);
-        await expect(route === "/plan" ? strip(page) : page.locator(".year-section")).toBeVisible();
+        await expect(
+          route === "/plan" ? controls(page) : page.locator(".year-section"),
+        ).toBeVisible();
       });
     }
   }

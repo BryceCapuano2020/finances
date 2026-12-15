@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { goTo, openDemo } from "./helpers.ts";
+import { flexibleCents, flexibleRowSums, goTo, openDemo } from "./helpers.ts";
 
 const JAN = "/plan?p=month:2031-01-01";
 const NOV = "/plan?p=month:2030-11-01";
@@ -62,15 +62,17 @@ test("the Flexible tile and card come from the same rows, also when turned off",
 }) => {
   await openDemo(page, "/plan");
   const same = async () => {
-    const aside = await group(page, "Flexible").locator(".card-head .aside").innerText();
-    expect(cents(aside.split(" of ")[0] ?? "")).toBe(cents(await tileValue(page, "Flexible")));
+    expect((await flexibleRowSums(page)).spent).toBe(
+      flexibleCents(await tileValue(page, "Flexible")),
+    );
   };
   await same();
-  await page.getByRole("button", { name: "Turn off", exact: true }).click();
+  await page.getByRole("button", { name: "Choose categories", exact: true }).click();
   await page
     .locator("label.switch")
     .filter({ has: page.getByRole("switch", { name: "Include Groceries" }) })
     .click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
   await same();
 });
 
@@ -118,7 +120,7 @@ test("switches are centered on their row", async ({ page }) => {
     .filter({ has: toggle })
     .evaluate((el) => getComputedStyle(el).marginBottom);
   expect(margin).toBe("0px");
-  await page.getByRole("button", { name: "Turn off", exact: true }).click();
+  await page.getByRole("button", { name: "Choose categories", exact: true }).click();
   const mid = async (l: Locator) => {
     const b = await l.boundingBox();
     return (b?.y ?? 0) + (b?.height ?? 0) / 2;
@@ -138,9 +140,10 @@ test("a closed month is read only and its figures agree", async ({ page }) => {
   await view(page, "Against plan");
   await expect(page.getByRole("button", { name: /plan for/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Suggest a budget" })).toHaveCount(0);
-  const aside = await group(page, "Flexible").locator(".card-head .aside").innerText();
-  expect(cents(aside.split(" of ")[1] ?? "")).toBe(cents(await tileValue(page, "Planned")));
-  expect(cents(aside.split(" of ")[0] ?? "")).toBe(cents(await tileValue(page, "Flexible")));
+  await expect(tile(page, "Planned")).toHaveCount(0);
+  expect((await flexibleRowSums(page)).spent).toBe(
+    flexibleCents(await tileValue(page, "Flexible")),
+  );
 });
 
 test("a month with no average or no days yet shows no comparison chip", async ({ page }) => {

@@ -7,9 +7,9 @@ import {
   projectedFlexibleCents,
   vsAverageCents,
 } from "@finances/core";
-import { ArrowDown, ArrowUp } from "lucide-react";
 import { useState } from "react";
 import { PaceChart } from "../../charts/PaceChart.tsx";
+import { CompareChip } from "../../components/CompareChip.tsx";
 import { useData } from "../../data.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
 import { useSpendingChoice } from "../../hooks/useSpendingChoice.ts";
@@ -98,25 +98,13 @@ export const Hero = () => {
         <div className="label">{leadLabel}</div>
         <h2 className="hero-number num">{shown}</h2>
         {showChip ? (
-          <span
-            className={`chip compare-chip ${!difference && chip && chip.tone !== "neutral" ? chip.tone : ""}`}
-          >
-            {!difference && chip ? (
-              <>
-                {chip.arrow === "down" ? (
-                  <ArrowDown size={14} strokeWidth={2} aria-hidden="true" />
-                ) : (
-                  <ArrowUp size={14} strokeWidth={2} aria-hidden="true" />
-                )}
-                <span className="sr">
-                  {chip.arrow === "down" ? "Down" : "Up"} {chip.amount} versus {spokenVersus}
-                </span>
-                <span aria-hidden="true">{chip.amount}</span>
-              </>
-            ) : (
-              `Spent ${formatNet(cmp.current[index] ?? cmp.spentCents)}`
-            )}
-          </span>
+          !difference && chip ? (
+            <CompareChip chip={chip} versus={spokenVersus} />
+          ) : (
+            <span className="chip compare-chip">
+              Spent {formatNet(cmp.current[index] ?? cmp.spentCents)}
+            </span>
+          )
         ) : null}
       </div>
       <PaceChart
