@@ -12,7 +12,7 @@ describe("buildActionPoint", () => {
           processingEnd: 50,
           endTime: 90,
         },
-        { requests: 2, serverMs: 31.26, settledAt: 400 },
+        { requests: 2, backgroundRequests: 0, serverMs: 31.26, settledAt: 400 },
       ),
     ).toEqual({
       kind: "action",
@@ -36,13 +36,47 @@ describe("buildActionPoint", () => {
       endTime: 132,
     };
     expect(
-      buildActionPoint(interaction, { requests: 0, serverMs: 0, settledAt: 0 }).settledMs,
+      buildActionPoint(interaction, {
+        requests: 0,
+        backgroundRequests: 0,
+        serverMs: 0,
+        settledAt: 0,
+      }).settledMs,
     ).toBe(32);
     expect(
-      buildActionPoint(interaction, { requests: 1, serverMs: 5, settledAt: 350 }).settledMs,
+      buildActionPoint(interaction, {
+        requests: 1,
+        backgroundRequests: 0,
+        serverMs: 5,
+        settledAt: 350,
+      }).settledMs,
     ).toBe(250);
     expect(
-      buildActionPoint(interaction, { requests: 1, serverMs: 5, settledAt: 110 }).settledMs,
+      buildActionPoint(interaction, {
+        requests: 1,
+        backgroundRequests: 0,
+        serverMs: 5,
+        settledAt: 110,
+      }).settledMs,
     ).toBe(32);
+  });
+
+  it("ignores background requests when settling", () => {
+    const interaction = {
+      action: "plan.set-planned" as const,
+      startTime: 100,
+      processingStart: 101,
+      processingEnd: 110,
+      endTime: 116,
+    };
+    const point = buildActionPoint(interaction, {
+      requests: 1,
+      backgroundRequests: 1,
+      serverMs: 5,
+      settledAt: 0,
+    });
+    expect(point.settledMs).toBe(16);
+    expect(point.requests).toBe(1);
+    expect(point.backgroundRequests).toBe(1);
   });
 });

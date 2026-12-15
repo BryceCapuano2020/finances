@@ -1,5 +1,6 @@
 import type { ClientErrorCode, ClientErrorPoint, ClientErrorSurface } from "@finances/core";
 import { buildActionPoint } from "./actionPoint.ts";
+import { isBackground } from "./background.ts";
 import { beaconSink, type ClientPoint } from "./beacon.ts";
 import {
   BATCH_CAP,
@@ -68,9 +69,11 @@ export const reportError = (code: ClientErrorCode, detail: ErrorDetail): void =>
   }
 };
 
+export { inBackground } from "./background.ts";
+
 export const trackRequest = (): ((response?: Response) => void) => {
   try {
-    const finish = requestLog.begin(performance.now());
+    const finish = requestLog.begin(performance.now(), isBackground());
     return silently((response?: Response) =>
       finish(response?.headers.get("server-timing") ?? null),
     );
