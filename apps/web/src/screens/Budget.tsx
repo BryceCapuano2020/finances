@@ -39,6 +39,7 @@ import {
   planSpending,
   planTotals,
   uncategorizedRow,
+  unusedYearly,
 } from "../lib/planView.ts";
 import { FixedChecklist } from "./budget/FixedChecklist.tsx";
 import { PlanGroup } from "./budget/PlanGroup.tsx";
@@ -149,10 +150,7 @@ export const Budget = () => {
   const idleScheduled = (r: PlanRow) =>
     scheduled.has(r.id) && r.plannedCents === 0 && r.spentCents === 0;
   const neverUsedYearly = (r: PlanRow) =>
-    variability.get(r.id) === "non_monthly" &&
-    r.capCents === 0 &&
-    r.spentCents === 0 &&
-    r.avgMonthCents === 0;
+    variability.get(r.id) === "non_monthly" && unusedYearly(r);
   const idle = (r: PlanRow) => idleScheduled(r) || neverUsedYearly(r);
   const shownIds = new Set([
     ...allBills.map((b) => b.id),

@@ -95,7 +95,9 @@ export const TxRow = memo(
             <span className={category ? "muted" : "caution"}>
               {category?.name ?? "Uncategorized"}
               {needsCheck(tx.categoryConfidence) ? (
-                <span className="tag check-mark">Check</span>
+                <span className="tag check-mark" title="Category may be wrong">
+                  Check
+                </span>
               ) : null}
             </span>
             <span className={`num r ${amount.tone}`}>

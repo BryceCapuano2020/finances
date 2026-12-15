@@ -12,6 +12,7 @@ import {
   planTotals,
   shownRows,
   uncategorizedRow,
+  unusedYearly,
   vsAvgCents,
 } from "./planView.ts";
 
@@ -247,5 +248,27 @@ describe("avg to date column", () => {
     for (const row of shown) {
       expect(row.spentCents - row.avgToDateCents).toBe(vsAvgCents(row));
     }
+  });
+});
+
+describe("unusedYearly", () => {
+  const row = (over: Partial<PlanRow>): PlanRow => ({
+    id: "legal",
+    name: "Legal",
+    group: "Other",
+    spentCents: 0,
+    avgMonthCents: 0,
+    avgToDateCents: 0,
+    plannedCents: 0,
+    rolloverCents: 0,
+    capCents: 0,
+    ...over,
+  });
+  it("folds a row with no plan and no spend whatever its average", () => {
+    expect(unusedYearly(row({ avgMonthCents: 12_500, avgToDateCents: 6_000 }))).toBe(true);
+  });
+  it("keeps a row with spend or a plan", () => {
+    expect(unusedYearly(row({ spentCents: 100 }))).toBe(false);
+    expect(unusedYearly(row({ plannedCents: 5_000, capCents: 5_000 }))).toBe(false);
   });
 });

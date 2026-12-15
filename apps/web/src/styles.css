@@ -343,6 +343,13 @@ main > * {
   opacity: 0.45;
   cursor: not-allowed;
 }
+.btn.primary:disabled,
+.btn.primary[aria-disabled="true"],
+.btn.primary:disabled:hover,
+.btn.primary[aria-disabled="true"]:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
 .actions {
   display: flex;
   align-items: center;
@@ -4232,5 +4239,33 @@ tr:focus-within .account-actions .btn.icon-only,
   .callout.split {
     flex-direction: column;
     gap: var(--s1);
+  }
+}
+
+.fund-grid td.remove .btn {
+  opacity: 0;
+}
+.fund-grid tr:hover td.remove .btn,
+.fund-grid tr:focus-within td.remove .btn {
+  opacity: 1;
+}
+@media (hover: none) {
+  .fund-grid td.remove .btn {
+    opacity: 1;
+  }
+}
+.fund-grid thead th {
+  font-weight: 700;
+}
+.aside .segmented {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+@media (max-width: 480px) {
+  .tiles.plan {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tiles.plan > :first-child {
+    grid-column: 1 / -1;
   }
 }
