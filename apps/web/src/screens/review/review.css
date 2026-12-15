@@ -229,9 +229,15 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  min-height: calc(4 * 48px);
+}
+.rv-strip {
+  display: flex;
+  gap: var(--s3);
 }
 .rv-next li {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 220px;
   animation: fade-in var(--dur) var(--ease) both;
 }
 .rv-next h2,
@@ -243,17 +249,33 @@
 }
 .rv-queue-row {
   display: flex;
-  align-items: center;
-  gap: var(--s3);
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: var(--s2);
   width: 100%;
-  min-height: 48px;
-  padding: 0 var(--s3);
+  height: 112px;
+  padding: var(--s3);
   border: 0;
-  border-radius: 12px;
-  background: transparent;
+  border-radius: 16px;
+  background: var(--surface-2);
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+.rv-queue-row:hover {
+  background: var(--surface-3);
+}
+.rv-queue-top {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.rv-queue-top .rv-amount {
+  margin-left: auto;
+}
+.rv-cat {
+  min-height: 1.25em;
 }
 .rv-queue-row.on {
   background: var(--accent-soft);
@@ -318,6 +340,9 @@
   margin-top: calc(var(--s3) * -1);
 }
 @media (max-width: 600px) {
+  .rv-next li:nth-child(n + 3) {
+    display: none;
+  }
   .rv {
     gap: var(--s4);
     padding-bottom: calc(96px + env(safe-area-inset-bottom));
