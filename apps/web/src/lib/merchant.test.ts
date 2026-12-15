@@ -97,10 +97,10 @@ describe("rowTitle", () => {
 });
 
 describe("rowTitle cleaning", () => {
-  it("cleans glued processor strings", () => {
+  it("never cuts the front off a glued merchant name", () => {
     expect(
       rowTitle({ merchant: asMerchant("Visaconnectcornercafe"), rawDescription: "" }).title,
-    ).toBe("Cornercafe");
+    ).toBe("Visaconnectcornercafe");
   });
 });
 

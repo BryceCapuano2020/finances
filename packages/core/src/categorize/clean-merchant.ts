@@ -1,4 +1,4 @@
-const PREFIX = /^(visaconnect|sq\s*\*|tst\s*\*|pos\s+|ach\s+|purchase\s+)\s*/i;
+const PREFIX = /^(sq\s*\*|tst\s*\*|pos\s+|ach\s+|purchase\s+)\s*/i;
 
 const MASKED = /\s*(?:\(\.{2,3}\d+\)|\bx{2,}\d+\b)/gi;
 

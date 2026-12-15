@@ -2,8 +2,15 @@ import { describe, expect, it } from "vitest";
 import { cleanMerchant } from "./clean-merchant.ts";
 
 describe("cleanMerchant", () => {
-  it("strips the visaconnect prefix and title-cases a glued name", () => {
-    expect(cleanMerchant("Visaconnectcornercafe")).toBe("Cornercafe");
+  it.each([
+    ["Visaconnectcornercafe", "Visaconnectcornercafe"],
+    ["VISACONNECTCORNERCAFE", "Visaconnectcornercafe"],
+    ["SQ *LANTERN CAFE", "Lantern Cafe"],
+    ["POS Pine Hardware", "Pine Hardware"],
+    ["Posh Salon", "Posh Salon"],
+    ["Purchasepoint Books", "Purchasepoint Books"],
+  ])("never splits a glued word: %s shows as %s", (raw, shown) => {
+    expect(cleanMerchant(raw)).toBe(shown);
   });
 
   it("strips processor prefixes", () => {
