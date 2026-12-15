@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { goTo, openDemo } from "./helpers.ts";
+import { flexibleCents, flexibleRowSums, goTo, openDemo } from "./helpers.ts";
 
 const NOV = "/plan?p=month:2030-11-01";
 const group = (page: Page, name: string) => page.locator(`section.card[aria-label="${name}"]`);
@@ -21,7 +21,7 @@ const setPlan = async (page: Page, name: string, category: string, dollars: stri
   await page.keyboard.press("Enter");
 };
 const turnOff = async (page: Page, category: string) => {
-  await page.getByRole("button", { name: "Turn off", exact: true }).click();
+  await page.getByRole("button", { name: "Choose categories", exact: true }).click();
   await page
     .locator("label.switch")
     .filter({ has: page.getByRole("switch", { name: `Include ${category}` }) })
@@ -35,8 +35,9 @@ test("a $0 plan on a bill keeps it in Bills", async ({ page }) => {
   await setPlan(page, "Bills", "Rent", "0");
   await expect(row(page, "Bills", "Rent")).toHaveCount(1);
   await expect(row(page, "Flexible", "Rent")).toHaveCount(0);
-  const aside = await group(page, "Flexible").locator(".card-head .aside").innerText();
-  expect(cents(aside.split(" of ")[0] ?? "")).toBe(cents(await tileValue(page, "Flexible")));
+  expect((await flexibleRowSums(page)).spent).toBe(
+    flexibleCents(await tileValue(page, "Flexible")),
+  );
 });
 
 test("a $0 plan on Gym keeps the row and the focus", async ({ page }) => {
@@ -79,9 +80,8 @@ test("a closed month compares the full month and its chip equals its card", asyn
   const flexible = tile(page, "Flexible");
   await expect(flexible).not.toContainText("by today");
   const chip = cents(await flexible.locator(".compare-chip > span[aria-hidden]").innerText());
-  const aside = await group(page, "Flexible").locator(".card-head .aside").innerText();
-  const [spent, avg] = aside.split(" of avg ").map(cents);
-  expect(chip).toBe(Math.abs((spent ?? 0) - (avg ?? 0)));
+  const { spent, avg } = await flexibleRowSums(page);
+  expect(chip).toBe(Math.abs(spent - avg));
 });
 
 test("a closed month shows its Bills card read only", async ({ page }) => {

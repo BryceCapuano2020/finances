@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { goTo, openDemo } from "./helpers.ts";
+import { flexibleRowSums, goTo, openDemo } from "./helpers.ts";
 
 const JAN = "/plan?p=month:2031-01-01";
 const group = (page: Page, name: string) => page.locator(`section.card[aria-label="${name}"]`);
@@ -29,9 +29,7 @@ test("Overview and Plan show the same average month and the same chip", async ({
   const chip = flexibleTile(page).locator(".compare-chip > span[aria-hidden]");
   await expect(chip).toBeVisible();
   const planChip = money(await chip.innerText());
-  const planAverage = (
-    await group(page, "Flexible").locator(".card-head .aside").innerText()
-  ).match(/of avg \$([\d,]+)/)?.[1];
+  const planAverage = Math.round((await flexibleRowSums(page)).avg / 100).toLocaleString("en-US");
   expect(overviewAverage).not.toBe("");
   expect(planAverage).toBe(overviewAverage);
   expect(planChip).toBe(overviewChip);
@@ -64,7 +62,7 @@ test("a $0 Rent plan keeps the Rent payment in Bills paid", async ({ page }) => 
 
 test("Turn off keeps a row in place, shown off, until Done", async ({ page }) => {
   await openDemo(page, "/plan");
-  await page.getByRole("button", { name: "Turn off", exact: true }).click();
+  await page.getByRole("button", { name: "Choose categories", exact: true }).click();
   const names = async () => group(page, "Flexible").locator("tbody tr th").allInnerTexts();
   const before = await names();
   await flip(page, "Groceries");

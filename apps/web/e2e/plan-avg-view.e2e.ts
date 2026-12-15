@@ -115,7 +115,7 @@ for (const view of ["Against avg month", "Against plan"] as const) {
   test(`${view} fits a phone with Edit open`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await against(page, view).click();
-    await page.getByRole("button", { name: "Turn off", exact: true }).click();
+    await page.getByRole("button", { name: "Choose categories", exact: true }).click();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
     ).toBeLessThanOrEqual(0);
@@ -144,9 +144,7 @@ test("bills and flexible spending match the Spending screen", async ({ page }) =
   await expect(
     page.locator('section[aria-label="Budget pace"] .compare-chip > span[aria-hidden]'),
   ).toHaveText(heroChip);
-  await expect(group(page, "Flexible").locator(".card-head .aside")).toContainText(
-    `${flexible} of avg`,
-  );
+  await expect(group(page, "Flexible").locator(".card-head .aside")).toHaveCount(0);
   await expect(row(page, "Bills", "Rent")).toHaveCount(1);
 });
 

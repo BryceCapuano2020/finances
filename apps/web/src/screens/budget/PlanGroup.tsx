@@ -3,7 +3,7 @@ import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { CompareChip } from "../../components/CompareChip.tsx";
 import { Card, ProgressBar } from "../../components/ui.tsx";
 import { breakdownHref } from "../../lib/countedList.ts";
-import { formatDollars, formatNet, formatSigned } from "../../lib/format.ts";
+import { formatDollars, formatNet } from "../../lib/format.ts";
 import { heroChip } from "../../lib/hero.ts";
 import {
   leftCents,
@@ -19,8 +19,13 @@ import { PlanCell } from "./PlanCell.tsx";
 import { PlanTable } from "./PlanTable.tsx";
 import { Switch } from "./Switch.tsx";
 
-const heading = (view: PlanComparison, rows: PlanRow[], average?: FlexibleAverage): string => {
+const heading = (
+  view: PlanComparison,
+  rows: PlanRow[],
+  average?: FlexibleAverage,
+): string | null => {
   const t = planTotals(rows, average);
+  if (average) return view === "plan" ? `${formatDollars(t.plannedCents)} planned` : null;
   return view === "avg"
     ? `${formatNet(t.spentCents)} of avg ${formatDollars(t.avgMonthCents)}`
     : `${formatNet(t.spentCents)} of ${formatDollars(t.plannedCents)} planned`;
@@ -61,11 +66,6 @@ const Figures = ({
   return (
     <>
       <td className="num r">
-        {row.rolloverCents !== 0 ? (
-          <span className="plan-carry muted small" title="Carried over">
-            {formatSigned(row.rolloverCents)}
-          </span>
-        ) : null}
         {row.capCents <= 0 && !readOnly ? (
           <span className="plan-carry muted small">Avg {formatDollars(row.avgMonthCents)}</span>
         ) : null}
@@ -100,75 +100,74 @@ export const PlanGroup = ({
   readOnly: boolean;
   onPlanned: (categoryId: string, cents: number) => void;
   onTurnOff: (categoryId: string) => void;
-}) => (
-  <Card
-    title={title}
-    aside={
-      <span className="num muted small">
-        {heading(
-          view,
-          rows.filter((r) => !off.includes(r.id)),
-          average,
-        )}
-      </span>
-    }
-    flush
-  >
-    <PlanTable
-      label={title}
-      heads={[
-        "Category",
-        "Spent",
-        view === "avg" ? "Avg month" : "Plan",
-        view === "avg" ? "Vs avg" : "Over",
-      ]}
-      editing={editing}
+}) => {
+  const aside = heading(
+    view,
+    rows.filter((r) => !off.includes(r.id)),
+    average,
+  );
+  return (
+    <Card
+      title={title}
+      aside={aside ? <span className="num muted small">{aside}</span> : null}
+      flush
     >
-      {shownRows(rows, (r) => off.includes(r.id)).map((r) => {
-        const planned = view === "plan" && r.capCents > 0;
-        const avg = view === "avg";
-        const top = Math.max(avg || !planned ? r.avgMonthCents : r.capCents, r.spentCents);
-        return (
-          <tr key={r.id} className={`plan-row ${off.includes(r.id) ? "off" : ""}`}>
-            <th scope="row" className="plan-name">
-              <span className="plan-icon">
-                <CategoryIcon name={r.name} group={r.group} size={15} />
-              </span>
-              {r.hidden ? (
-                <span className="plan-link">{r.name}</span>
-              ) : (
-                <a className="plan-link" href={breakdownHref(month, r.id)}>
-                  {r.name}
-                </a>
-              )}
-            </th>
-            <td className={avg || planned ? "" : "plan-ghost"}>
-              <ProgressBar
-                pct={top > 0 ? r.spentCents / top : 0}
-                tone={planned && r.spentCents > r.capCents ? "bad" : "accent"}
-                {...(avg && top > 0 ? { tick: r.avgToDateCents / top } : {})}
-              />
-            </td>
-            <td className="num r">{formatNet(r.spentCents)}</td>
-            <Figures
-              row={r}
-              chipCents={vsAvgCents(r)}
-              view={view}
-              readOnly={readOnly}
-              onPlanned={(cents) => onPlanned(r.id, cents)}
-            />
-            <td className="r">
-              {editing && !r.hidden ? (
-                <Switch
-                  label={`Include ${r.name}`}
-                  checked={!off.includes(r.id)}
-                  onChange={() => onTurnOff(r.id)}
+      <PlanTable
+        label={title}
+        heads={[
+          "Category",
+          "Spent",
+          view === "avg" ? "Avg month" : "Plan",
+          view === "avg" ? "Vs avg" : "Over",
+        ]}
+        editing={editing}
+      >
+        {shownRows(rows, (r) => off.includes(r.id)).map((r) => {
+          const planned = view === "plan" && r.capCents > 0;
+          const avg = view === "avg";
+          const top = Math.max(avg || !planned ? r.avgMonthCents : r.capCents, r.spentCents);
+          return (
+            <tr key={r.id} className={`plan-row ${off.includes(r.id) ? "off" : ""}`}>
+              <th scope="row" className="plan-name">
+                <span className="plan-icon">
+                  <CategoryIcon name={r.name} group={r.group} size={15} />
+                </span>
+                {r.hidden ? (
+                  <span className="plan-link">{r.name}</span>
+                ) : (
+                  <a className="plan-link" href={breakdownHref(month, r.id)}>
+                    {r.name}
+                  </a>
+                )}
+              </th>
+              <td className={avg || planned ? "" : "plan-ghost"}>
+                <ProgressBar
+                  pct={top > 0 ? r.spentCents / top : 0}
+                  tone={planned && r.spentCents > r.capCents ? "bad" : "accent"}
+                  {...(avg && top > 0 ? { tick: r.avgToDateCents / top } : {})}
                 />
-              ) : null}
-            </td>
-          </tr>
-        );
-      })}
-    </PlanTable>
-  </Card>
-);
+              </td>
+              <td className="num r">{formatNet(r.spentCents)}</td>
+              <Figures
+                row={r}
+                chipCents={vsAvgCents(r)}
+                view={view}
+                readOnly={readOnly}
+                onPlanned={(cents) => onPlanned(r.id, cents)}
+              />
+              <td className="r">
+                {editing && !r.hidden ? (
+                  <Switch
+                    label={`Include ${r.name}`}
+                    checked={!off.includes(r.id)}
+                    onChange={() => onTurnOff(r.id)}
+                  />
+                ) : null}
+              </td>
+            </tr>
+          );
+        })}
+      </PlanTable>
+    </Card>
+  );
+};

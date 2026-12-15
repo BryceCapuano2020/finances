@@ -48,7 +48,7 @@ test("turning a category off removes it, updates totals and can be undone", asyn
   const total = flex(page).locator(".card-head .aside");
   const before = await settledText(total);
   await expect(flex(page).locator("tbody tr").filter({ hasText: "Restaurants" })).toHaveCount(1);
-  await page.getByRole("button", { name: "Turn off", exact: true }).click();
+  await page.getByRole("button", { name: "Choose categories", exact: true }).click();
   await page
     .getByRole("switch", { name: "Include Restaurants" })
     .setChecked(false, { force: true });
@@ -79,7 +79,7 @@ test("Show unused reveals categories with no plan and $0 spent", async ({ page }
 test("switches stay hidden until Edit and the Rollover column is gone", async ({ page }) => {
   await expect(page.getByRole("switch", { name: /^Include / })).toHaveCount(0);
   await expect(page.getByRole("columnheader", { name: "Rollover" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Turn off", exact: true }).click();
+  await page.getByRole("button", { name: "Choose categories", exact: true }).click();
   await expect(page.getByRole("switch", { name: "Include Restaurants" })).toHaveCount(1);
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("switch", { name: /^Include / })).toHaveCount(0);

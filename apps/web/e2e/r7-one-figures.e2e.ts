@@ -1,6 +1,6 @@
 import { demoSnapshot, uncategorizedFlexibleCents } from "@finances/core";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { goTo, openDemo, openNetInDemo, pick } from "./helpers.ts";
+import { flexibleRowSums, goTo, openDemo, openNetInDemo, pick } from "./helpers.ts";
 
 const DEC = "month:2030-12-01";
 const NOV = "month:2030-11-01";
@@ -9,10 +9,8 @@ const JAN = "month:2031-01-01";
 const heroText = (page: Page) => page.locator('section[aria-label="Spending pace"]').innerText();
 const endLabel = async (page: Page, name: string): Promise<string | null> =>
   (await heroText(page)).match(new RegExp(`${name}\\s*\\n?\\s*(\\$[\\d,]+)`))?.[1] ?? null;
-const planAverage = async (page: Page): Promise<string | null> =>
-  (await page.locator('section.card[aria-label="Flexible"] .card-head .aside').innerText()).match(
-    /of avg (\$[\d,]+)/,
-  )?.[1] ?? null;
+const planAverage = async (page: Page): Promise<string> =>
+  `$${Math.round((await flexibleRowSums(page)).avg / 100).toLocaleString("en-US")}`;
 const flowRow = (page: Page, name: string) =>
   page
     .locator(".flow-table tbody tr")
@@ -201,7 +199,7 @@ test("hiding a category in Settings leaves every figure where it was", async ({ 
 
 test("Turn off moves Overview and Plan together", async ({ page }) => {
   await openDemo(page, `/plan?p=${DEC}`);
-  await page.getByRole("button", { name: "Turn off", exact: true }).click();
+  await page.getByRole("button", { name: "Choose categories", exact: true }).click();
   await page
     .locator("label.switch")
     .filter({ has: page.getByRole("switch", { name: "Include Groceries" }) })
@@ -401,10 +399,10 @@ test("rows add to the shown total on Plan and Cash flow, to the dollar", async (
   const rows = await page
     .locator('section.card[aria-label="Flexible"] tbody tr td:nth-child(3)')
     .allInnerTexts();
-  const head =
-    (await page.locator('section.card[aria-label="Flexible"] .card-head .aside').innerText()).split(
-      " of ",
-    )[0] ?? "";
+  const head = await page
+    .locator('section[aria-label="Budget pace"] .tile .value')
+    .first()
+    .innerText();
   expect(rows.reduce((total, t) => total + spentOf(t), 0)).toBe(spentOf(head));
   await openCashTable(page, DEC);
   const food = ["Groceries", "Restaurants", "Coffee shops"];

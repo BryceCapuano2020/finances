@@ -210,7 +210,7 @@ export const Budget = () => {
             setKept([]);
           }}
         >
-          {editing ? "Done" : "Turn off"}
+          {editing ? "Done" : "Choose categories"}
         </button>
       </div>
       {fresh && (typed.length === 0 || drafting) ? (

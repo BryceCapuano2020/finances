@@ -25,11 +25,11 @@ test("Bills left on Plan matches Overview in every month", async ({ page }) => {
   }
 });
 
-test("a carried over amount shows next to the plan so the row adds up", async ({ page }) => {
+test("a carried over amount is not shown on the row", async ({ page }) => {
   await openDemo(page, "/plan");
   await againstPlan(page);
   const groceries = row(page, "Flexible", "Groceries");
-  await expect(groceries.locator(".plan-carry")).toHaveText("+$40");
+  await expect(groceries.locator(".plan-carry")).toHaveCount(0);
 });
 
 test("an empty month keeps its rows with history while one amount is typed", async ({ page }) => {
@@ -86,7 +86,7 @@ test("turning switches on does not move the columns", async ({ page }) => {
   await againstPlan(page);
   const spent = group(page, "Flexible").getByRole("columnheader", { name: "Spent" });
   const before = await spent.boundingBox();
-  await page.getByRole("button", { name: "Turn off", exact: true }).click();
+  await page.getByRole("button", { name: "Choose categories", exact: true }).click();
   await expect(page.getByRole("switch", { name: "Include Groceries" })).toBeVisible();
   expect(await spent.boundingBox()).toEqual(before);
 });

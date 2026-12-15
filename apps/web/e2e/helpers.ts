@@ -52,3 +52,18 @@ export const settledText = async (locator: Locator): Promise<string> => {
   await expect(locator).not.toHaveText(/^\s*[-\u2212]?\s*$/);
   return locator.innerText();
 };
+
+export const flexibleCents = (text: string): number => {
+  const n = Math.round(Number(text.replace(/[^0-9.]/g, "")) * 100);
+  return text.trim().startsWith("+") ? -n : n;
+};
+
+export const flexibleRowSums = async (page: Page): Promise<{ spent: number; avg: number }> => {
+  const rows = page.locator('section.card[aria-label="Flexible"] tbody tr');
+  const sum = async (nth: number) =>
+    (await rows.locator(`td:nth-child(${nth})`).allInnerTexts()).reduce(
+      (total, t) => total + flexibleCents(t),
+      0,
+    );
+  return { spent: await sum(3), avg: await sum(4) };
+};

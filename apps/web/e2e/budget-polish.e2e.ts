@@ -51,7 +51,7 @@ test("on a phone every plan figure is visible and nothing overflows", async ({ p
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
   ).toBeLessThanOrEqual(0);
-  await page.getByRole("button", { name: "Turn off", exact: true }).click();
+  await page.getByRole("button", { name: "Choose categories", exact: true }).click();
   const row = page.locator('section[aria-label="Flexible"] tbody tr').first();
   for (const sel of ["th", "td:nth-child(3)", "td:nth-child(4)", "td:nth-child(5)", ".switch"]) {
     const box = (await row.locator(sel).first().boundingBox()) ?? { x: -1, width: 9999 };
