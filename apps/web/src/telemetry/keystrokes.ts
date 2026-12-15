@@ -33,7 +33,7 @@ export const shortcutOf = (e: KeyLike): string =>
 
 const normalize = (token: string): string => {
   const parts = token.toLowerCase().split("+");
-  return combine(parts.slice(0, -1), parts[parts.length - 1]);
+  return combine(parts.slice(0, -1), parts.at(-1) ?? "");
 };
 
 export const declares = (attribute: string | null, shortcut: string): boolean =>
