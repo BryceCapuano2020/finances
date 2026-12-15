@@ -1,5 +1,5 @@
 import { parseServerTiming } from "@finances/core";
-import { TOTAL_TIMING } from "./constants.ts";
+import { APP_TIMING } from "./constants.ts";
 
 interface RequestSample {
   startedAt: number;
@@ -11,12 +11,17 @@ export interface ServerCost {
   serverMs: number;
 }
 
+const serverMsOf = (header: string | null): number => {
+  const entries = parseServerTiming(header);
+  const app = entries.find((e) => e.name === APP_TIMING)?.dur;
+  return app ?? Math.max(0, ...entries.map((e) => e.dur ?? 0));
+};
+
 export const createRequestLog = (retainMs: number, now: () => number = () => performance.now()) => {
   let samples: RequestSample[] = [];
   return {
     record(startedAt: number, serverTiming: string | null): void {
-      const serverMs = parseServerTiming(serverTiming).find((e) => e.name === TOTAL_TIMING)?.dur;
-      samples = [...samples, { startedAt, serverMs: serverMs ?? 0 }].filter(
+      samples = [...samples, { startedAt, serverMs: serverMsOf(serverTiming) }].filter(
         (s) => s.startedAt >= now() - retainMs,
       );
     },

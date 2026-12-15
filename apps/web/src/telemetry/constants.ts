@@ -4,4 +4,4 @@ export const SETTLE_MS = 150;
 export const REQUEST_RETENTION_MS = 30_000;
 export const BATCH_CAP = 20;
 export const RING_SIZE = 200;
-export const TOTAL_TIMING = "total";
+export const APP_TIMING = "app";
