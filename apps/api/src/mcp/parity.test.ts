@@ -51,11 +51,8 @@ const WRITE_ROUTES: Record<string, Coverage> = {
   "POST /api/insights/:key/dismiss": { tool: "decide" },
   "POST /api/changes/:id/undo": { tool: "undo_change" },
   "POST /api/changes/sessions/:id/undo": { tool: "undo_change" },
-<<<<<<< HEAD
   "POST /api/plaid/sync": { tool: "sync_now" },
-=======
   "POST /api/changes/group/undo": { tool: "undo_change" },
->>>>>>> 9997dca (feat(api): emit undo.batch for group undo and list it in MCP parity)
   "POST /api/plaid/runs/:id/undo": { tool: "undo_sync_run" },
   "POST /api/plaid/items/:id/resume": { tool: "resume_connection" },
   "POST /api/plaid/items/:id/repaired": { tool: "mark_repaired" },
