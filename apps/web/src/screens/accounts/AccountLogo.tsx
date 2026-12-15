@@ -1,4 +1,4 @@
-import { useInstitutionLogos } from "../../lib/institutionLogos.ts";
+import { logoFor, useInstitutionLogos } from "../../lib/institutionLogos.ts";
 import { MerchantLogo, VenmoMark } from "../transactions/MerchantLogo.tsx";
 
 export const AccountLogo = ({ institution }: { institution: string }) => {
@@ -6,6 +6,6 @@ export const AccountLogo = ({ institution }: { institution: string }) => {
   return /venmo/i.test(institution) ? (
     <VenmoMark size={20} />
   ) : (
-    <MerchantLogo name={institution} url={logos[institution]} />
+    <MerchantLogo name={institution} url={logoFor(logos, institution)} />
   );
 };

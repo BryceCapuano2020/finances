@@ -12,11 +12,16 @@ export interface DataAge {
   stale: boolean;
 }
 
-export const dataAge = (account: Account, nowMs: number, today: IsoDate): DataAge => {
+export const dataAge = (
+  account: Account,
+  nowMs: number,
+  today: IsoDate,
+  checkedAt: string = account.updatedAt,
+): DataAge => {
   const live = account.source === "plaid";
-  const stale = isStale(account, today);
-  const date = account.updatedAt.slice(0, 10);
-  const elapsed = Math.max(0, nowMs - Date.parse(account.updatedAt));
+  const stale = isStale({ ...account, updatedAt: checkedAt }, today);
+  const date = checkedAt.slice(0, 10);
+  const elapsed = Math.max(0, nowMs - Date.parse(checkedAt));
   const days = daysBetween(date, today);
   const figure = !live
     ? shortDate(date)
@@ -30,10 +35,25 @@ export const dataAge = (account: Account, nowMs: number, today: IsoDate): DataAg
   return { figure, live, stale };
 };
 
-export const balanceSeries = (rows: DatedBalance[], account: Account): number[] => {
-  const own = rows
-    .filter((r) => r.accountId === account.id)
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map((r) => r.balanceCents);
-  return own.length === 0 ? [] : [...own, account.balanceCents];
+const MIN_REAL_POINTS = 3;
+
+const afterPadding = (own: DatedBalance[], linkedOn: IsoDate | undefined): DatedBalance[] => {
+  if (!linkedOn) return own;
+  const before = own.filter((r) => r.date < linkedOn);
+  const flat = before.every((r) => r.balanceCents === before[0]?.balanceCents);
+  return flat ? own.filter((r) => r.date >= linkedOn) : own;
+};
+
+export const balanceSeries = (
+  rows: DatedBalance[],
+  account: Account,
+  linkedOn?: IsoDate,
+): number[] => {
+  const own = afterPadding(
+    rows.filter((r) => r.accountId === account.id).sort((a, b) => a.date.localeCompare(b.date)),
+    linkedOn,
+  );
+  return own.length < MIN_REAL_POINTS
+    ? []
+    : [...own.map((r) => r.balanceCents), account.balanceCents];
 };

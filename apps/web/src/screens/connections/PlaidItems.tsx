@@ -22,13 +22,6 @@ const NOTES = [
   "Removing a bank keeps every row already saved.",
 ];
 
-const iconFor = (accounts: Account[]) =>
-  accounts.some((a) => a.type === "investment")
-    ? "trend"
-    : accounts.some((a) => a.type === "credit")
-      ? "card"
-      : "bank";
-
 export const PlaidItems = ({
   connect,
   error,
@@ -136,7 +129,6 @@ export const PlaidItems = ({
                 expanded={open.has(item.itemId)}
                 unavailable={unavailable}
                 title={demo ? DEMO_HINT : undefined}
-                icon={iconFor(accounts)}
                 panel={
                   <AccountsPanel
                     accounts={accounts}

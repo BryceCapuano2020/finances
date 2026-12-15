@@ -13,9 +13,6 @@ export type SyncStatus = Partial<
   Record<Extract<SourceName, "plaid" | "monarch">, SyncResult | null>
 >;
 
-export const latestSyncAt = (status: SyncStatus): string | null =>
-  status.plaid?.ok ? status.plaid.finishedAt : null;
-
 export const latestSyncFailed = (status: SyncStatus): boolean => status.plaid?.ok === false;
 
 export interface SourceStatus {

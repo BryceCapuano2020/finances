@@ -17,3 +17,14 @@ export const useInstitutionLogos = (): Record<string, string> => {
   }, [demo]);
   return logos;
 };
+
+const key = (name: string): string => name.trim().toLowerCase();
+
+export const logoFor = (logos: Record<string, string>, institution: string): string | undefined => {
+  const wanted = key(institution);
+  const names = Object.keys(logos);
+  const match =
+    names.find((n) => key(n) === wanted) ??
+    names.find((n) => wanted.startsWith(`${key(n)} `) || key(n).startsWith(`${wanted} `));
+  return match === undefined ? undefined : logos[match];
+};

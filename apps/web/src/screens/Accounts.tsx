@@ -14,6 +14,7 @@ import { useAction } from "../hooks/useAction.ts";
 import { balanceSeries } from "../lib/accountData.ts";
 import { type AccountPatch, patchAccount } from "../lib/accountEdits.ts";
 import { formatCents, rowsToShow } from "../lib/format.ts";
+import { accountCheckAt, itemFor } from "../lib/lastCheck.ts";
 import { type AccountActions, AccountRow } from "./accounts/AccountRow.tsx";
 import { InvestmentSection } from "./investments/InvestmentSection.tsx";
 
@@ -28,7 +29,7 @@ const TYPES: { type: AccountType; label: string }[] = [
 ];
 
 export const Accounts = () => {
-  const { allAccounts, editSnapshot, today, nowMs } = useData();
+  const { allAccounts, editSnapshot, today, nowMs, plaidItems } = useData();
   const { rows: history } = useAccountHistory();
   const toast = useToast();
   const [error, run] = useAction();
@@ -88,6 +89,8 @@ export const Accounts = () => {
     },
     today,
     nowMs,
+    checkedAt: (a) => accountCheckAt(a, plaidItems),
+    linkedOn: (a) => itemFor(a, plaidItems)?.createdAt.slice(0, 10),
   };
 
   return (
@@ -156,7 +159,7 @@ export const Accounts = () => {
                       account={a}
                       actions={actions}
                       shownCents={shown.get(a.id)}
-                      series={balanceSeries(history, a)}
+                      series={balanceSeries(history, a, actions.linkedOn(a))}
                     />
                   ))}
                 </tbody>

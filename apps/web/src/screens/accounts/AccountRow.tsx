@@ -12,6 +12,8 @@ export interface AccountActions {
   setHidden(id: string, hidden: boolean, name: string): void;
   today: IsoDate;
   nowMs: number;
+  checkedAt(account: Account): string;
+  linkedOn(account: Account): IsoDate | undefined;
 }
 
 const RenameField = ({
@@ -58,7 +60,7 @@ export const AccountRow = ({
   const pencil = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const name = accountRowName(account);
-  const age = dataAge(account, actions.nowMs, actions.today);
+  const age = dataAge(account, actions.nowMs, actions.today, actions.checkedAt(account));
   useEffect(() => {
     if (!editing && restoreFocus.current) {
       restoreFocus.current = false;
@@ -109,7 +111,9 @@ export const AccountRow = ({
           )}
         </span>
       </th>
-      <td className="muted institution">{account.institution}</td>
+      <td className="muted institution" title={account.institution}>
+        {account.institution}
+      </td>
       <td
         className="age num"
         title={`${sourceLabel(account.source)}, ${age.stale ? "stale" : "current"}`}
