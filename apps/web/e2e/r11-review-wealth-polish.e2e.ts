@@ -64,8 +64,7 @@ test("review controls are icon only on a phone", async ({ page }) => {
 test("the Wealth change chip is an arrow and a figure", async ({ page }) => {
   await openDemo(page, "/wealth");
   const chip = page.locator('section[aria-label="Net worth"] .stat-line .chip');
-  await expect(chip.locator("svg")).toHaveCount(1);
-  await expect(chip.locator("[aria-hidden='true']:not(svg)")).toHaveText(/^\$[\d,]+$/);
+  await expect(chip.locator("[aria-hidden='true']")).toHaveText(/^↑\$[\d,]+$/);
 });
 
 test("Activity hides zero chips", async ({ page }) => {
