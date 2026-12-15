@@ -9,6 +9,7 @@ export interface BillRow {
   name: string;
   dueDate: IsoDate;
   planCents: number;
+  lineCents: number;
   paidCents: number | null;
 }
 
@@ -45,6 +46,7 @@ export const billRows = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): B
           name: names.get(categoryId) ?? categoryId,
           dueDate: due.date,
           planCents,
+          lineCents: line,
           paidCents: match ? -match.amountCents : null,
         },
       ];

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { category, line, stream, tx } from "../insights/testkit.ts";
 import { billsView } from "../views/bills.ts";
 import { cashFlowViews } from "../views/cash-flow.ts";
+import { planView } from "../views/plan.ts";
 import { calendarView } from "../views/spending.ts";
 import { billRows } from "./bills.ts";
 import { ledger } from "./fixtures.ts";
@@ -50,5 +51,33 @@ describe("a bill is never hidden for a zero plan", () => {
 
   it("keeps a plan above 0 as the amount", () => {
     expect(billRows(base(30000), "2026-12", day(15))[0]?.planCents).toBe(30000);
+  });
+});
+
+describe("the edit value is the real budget line", () => {
+  it.each([[0], [null]])("is 0 for plan %s while the amount uses the stream", (plan) => {
+    const snapshot = base(plan);
+    const row = billsView(snapshot, "2026-12", day(15)).rows[0];
+    expect(row).toMatchObject({ shownCents: 45000, editPlanCents: 0 });
+    const fixed = planView(snapshot, "2026-12", { today: day(15) }).sections.find(
+      (s) => s.key === "fixed",
+    );
+    expect(fixed?.rows[0]).toMatchObject({ planCents: 45000, editPlanCents: 0 });
+  });
+
+  it("is the line when it is above 0, even once paid", () => {
+    const paid = tx({
+      id: "p",
+      categoryId: "ins",
+      merchant: "Acme",
+      amountCents: -29000,
+      date: day(20),
+    });
+    const snapshot = base(30000, [paid]);
+    expect(billsView(snapshot, "2026-12", day(21)).rows[0]).toMatchObject({ editPlanCents: 30000 });
+    const fixed = planView(snapshot, "2026-12", { today: day(21) }).sections.find(
+      (s) => s.key === "fixed",
+    );
+    expect(fixed?.rows[0]).toMatchObject({ planCents: 29000, editPlanCents: 30000 });
   });
 });

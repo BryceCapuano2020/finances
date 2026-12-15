@@ -37,7 +37,7 @@ export const billsView = (
       planCents: shownCents(r.planCents, whole),
       paidCents: r.paidCents === null ? null : shownCents(r.paidCents, whole),
       shownCents: shownCents(r.paidCents ?? r.planCents, whole),
-      editPlanCents: r.planCents,
+      editPlanCents: r.lineCents,
     })),
     paidCents: totalShownCents(
       paid.map((r) => r.paidCents ?? 0),

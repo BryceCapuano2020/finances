@@ -197,7 +197,7 @@ export const planView = (
       whole,
       averageFor(c.id),
     );
-    if (bill) row.view.editPlanCents = bill.planCents;
+    if (bill) row.view.editPlanCents = bill.lineCents;
     const used = row.capCents + row.spentCents !== 0;
     const key = sectionOf(c);
     const loose = !averages && key !== "fixed" && row.view.editPlanCents <= 0;
