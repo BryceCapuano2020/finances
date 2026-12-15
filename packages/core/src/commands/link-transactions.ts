@@ -2,7 +2,7 @@ import type { ChangeRecord } from "../changes/types.ts";
 import { type Args, validateArgs } from "../objects/args.ts";
 import { type Command, type Op, type RowRef, refused } from "./types.ts";
 
-export interface LinkEdit {
+interface LinkEdit {
   kind: "payback" | "transfer";
   action: "link" | "unlink";
   charge_id?: string;

@@ -4,7 +4,7 @@ import { ruleActionsArgs, ruleCriteriaArgs, ruleObject, snakeKeys } from "../obj
 import { recategorizeTransactions, type TransactionState } from "./recategorize-transactions.ts";
 import { type Command, type Op, refused } from "./types.ts";
 
-export interface RuleSave {
+interface RuleSave {
   id: string;
   create: boolean;
   criteria: Rule["criteria"];

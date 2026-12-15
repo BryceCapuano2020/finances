@@ -4,7 +4,7 @@ import { preferencesObject } from "../objects/preferences.ts";
 import { type Preferences, parsePreferencePatch } from "../preferences/registry.ts";
 import { type Command, type Op, type RowRef, refused } from "./types.ts";
 
-export interface Decision {
+interface Decision {
   recurring?: { stream_key: string; decision: "confirmed" | "rejected" };
   insight?: { key: string };
 }
@@ -68,7 +68,7 @@ const DELETABLE = {
   saved_filter: "saved_filters",
 } as const;
 
-export interface Deletion {
+interface Deletion {
   kind: keyof typeof DELETABLE;
   id: string;
   tagged?: string[];
@@ -106,7 +106,7 @@ export const deleteItem: Command<Deletion> = {
   },
 };
 
-export interface PreferenceEdit {
+interface PreferenceEdit {
   values: Partial<Preferences>;
 }
 
