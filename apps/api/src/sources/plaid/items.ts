@@ -17,6 +17,7 @@ interface Row {
   sync_requested_at: string | null;
   history_ready: number;
   new_accounts: number;
+  dated_by_purchase: number;
   created_at: string;
 }
 
@@ -27,6 +28,7 @@ export interface PlaidItem {
   cursor: string | null;
   products: string[] | null;
   status: ItemStatus;
+  datedByPurchase: boolean;
 }
 
 export interface PublicItem {
@@ -80,6 +82,7 @@ export const plaidItems = (db: D1Database, vault: TokenVault) => {
     cursor: r.cursor,
     products: r.products ? (JSON.parse(r.products) as string[]) : null,
     status: r.status,
+    datedByPurchase: r.dated_by_purchase === 1,
   });
   const row = (itemId: string) =>
     db.prepare("SELECT * FROM plaid_items WHERE item_id = ?").bind(itemId).first<Row>();
@@ -162,6 +165,12 @@ export const plaidItems = (db: D1Database, vault: TokenVault) => {
       await db
         .prepare("UPDATE plaid_items SET cursor = ?, updated_at = ? WHERE item_id = ?")
         .bind(cursor, now, itemId)
+        .run();
+    },
+    async markDatedByPurchase(itemId: string) {
+      await db
+        .prepare("UPDATE plaid_items SET dated_by_purchase = 1 WHERE item_id = ?")
+        .bind(itemId)
         .run();
     },
     async markSynced(itemId: string, now: string) {

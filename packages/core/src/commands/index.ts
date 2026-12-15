@@ -27,6 +27,7 @@ export {
   recategorizeTransactions,
   type TransactionState,
 } from "./recategorize-transactions.ts";
+export { type RedateBankRows, redateBankRows, redateBankRowsArgs } from "./redate-bank-rows.ts";
 export { reorderRules, reorderRulesArgs } from "./reorder-rules.ts";
 export { saveSavedFilter, saveSavedFilterArgs } from "./save-filter.ts";
 export {

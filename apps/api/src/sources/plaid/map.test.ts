@@ -111,3 +111,12 @@ it("maps every confidence level and omits missing merchant fields", () => {
   expect(bare).not.toHaveProperty("counterparty");
   expect(bare).not.toHaveProperty("categoryConfidence");
 });
+
+it.each([
+  ["posted, bought earlier", { authorized_date: "2030-03-08", date: "2030-03-10" }, "2030-03-08"],
+  ["no purchase date", { authorized_date: null, date: "2030-03-10" }, "2030-03-10"],
+  ["pending", { authorized_date: "2030-03-10", date: "2030-03-10", pending: true }, "2030-03-10"],
+])("dates a row by when it was bought: %s", (_, over, date) => {
+  const base = transactionPages[0]?.added[0] as PlaidTransaction;
+  expect(mapTransaction({ ...base, ...over }).date).toBe(date);
+});
