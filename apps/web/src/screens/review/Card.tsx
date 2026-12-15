@@ -1,4 +1,4 @@
-import type { Category } from "@finances/core";
+import type { ActionName, Category } from "@finances/core";
 import { ArrowRight, Link2, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
@@ -7,6 +7,7 @@ import { formatCents, formatNet } from "../../lib/format.ts";
 import { initials } from "../../lib/merchant.ts";
 import { plannedLabel } from "../../lib/moneyInput.ts";
 import { leaveRef } from "../../lib/motion.ts";
+import { action } from "../../telemetry/action.ts";
 import { TxIcon, TxName, TxTitle, useRowTitle } from "../transactions/TxTitle.tsx";
 import type { ReviewItem, ReviewTransaction } from "./contract.ts";
 import type { Command } from "./keys.ts";
@@ -86,7 +87,7 @@ const ACTIONS: {
   key: string;
   label: string;
   type: Command["type"];
-  action: string;
+  action: ActionName;
   only?: ReviewItem["kind"][];
 }[] = [
   { key: "E", label: "Confirm", type: "confirm", action: "review.confirm" },
@@ -202,7 +203,7 @@ export const Card = ({
                   <button
                     type="button"
                     className="rv-action"
-                    data-action={a.action}
+                    {...action(a.action)}
                     onClick={() => onCommand({ type: a.type } as Command)}
                     {...props}
                   >
@@ -224,7 +225,7 @@ export const Card = ({
                   type="button"
                   className={c.id === tx.categoryId ? "rv-pick on" : "rv-pick"}
                   aria-pressed={c.id === tx.categoryId}
-                  data-action="review.pick-category"
+                  {...action("review.pick-category")}
                   onClick={() => onCommand({ type: "pick", index: i })}
                   {...props}
                 >
