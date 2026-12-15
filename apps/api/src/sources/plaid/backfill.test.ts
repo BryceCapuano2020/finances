@@ -116,7 +116,7 @@ it("re-dates old rows once, as one undoable run, keeping user edits", async () =
   const redate = await syncRuns(db).newest("item-1");
   expect(redate).toMatchObject({ cursorBefore: "later", cursorAfter: "later" });
   const batches = await ledger.changes(null, 10, { sessionId: redate?.id ?? "" });
-  expect(batches.batches.map((b) => b.counts)).toEqual([{ added: 0, updated: 1, removed: 0 }]);
+  expect(batches.batches.map((b) => b.counts)).toEqual([{ added: 0, updated: 2, removed: 0 }]);
 
   fetches.length = 0;
   await run(apiFor(history));
@@ -145,8 +145,9 @@ it("leaves rows the owner removed out of the ledger", async () => {
 
 it("records no run when every date is already right", async () => {
   const history = [bought("t1", "2030-03-10", "2030-03-10")];
-  const { db, items, apiFor, run, postedOnly } = await setup();
-  await postedOnly(history);
+  const { db, items, apiFor, run } = await setup();
+  await run(apiFor(history));
+  await db.prepare("UPDATE plaid_items SET dated_by_purchase = 0, cursor = 'after'").run();
   const before = await syncRuns(db).newest("item-1");
   await run(apiFor(history));
   expect((await syncRuns(db).newest("item-1"))?.id).toBe(before?.id);

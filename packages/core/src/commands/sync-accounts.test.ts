@@ -29,6 +29,22 @@ describe("sync_accounts", () => {
     });
   });
 
+  it("stores available balance, credit limit and the persistent id", () => {
+    const s = memoryStore();
+    const extra = {
+      available_cents: 58_800,
+      credit_limit_cents: 100_000,
+      persistent_account_id: "p1",
+    };
+    s.run(syncAccounts, { item_id: "item1", accounts: [bank(extra)] });
+    expect(s.get("accounts", { id: "plaid:acct" })).toMatchObject(extra);
+    s.run(syncAccounts, {
+      item_id: "item1",
+      accounts: [bank({ ...extra, available_cents: 50_000 })],
+    });
+    expect(s.get("accounts", { id: "plaid:acct" })).toMatchObject({ available_cents: 50_000 });
+  });
+
   it("updates provider fields and never user fields", () => {
     const s = memoryStore({
       accounts: [{ ...bank(), source: "plaid", user_name: "Mine", hidden: 1 }],

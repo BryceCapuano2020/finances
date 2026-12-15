@@ -13,7 +13,23 @@ export interface PlaidAccount {
   mask?: string | null;
   type: string;
   subtype?: string | null;
-  balances: { current: number | null; available?: number | null };
+  persistent_account_id?: string | null;
+  balances: { current: number | null; available?: number | null; limit?: number | null };
+}
+
+export interface PlaidLocation {
+  city?: string | null;
+  region?: string | null;
+  country?: string | null;
+  lat?: number | null;
+  lon?: number | null;
+}
+
+interface PlaidCounterparty {
+  name: string;
+  type: string;
+  logo_url?: string | null;
+  website?: string | null;
 }
 
 export interface PlaidTransaction {
@@ -22,12 +38,19 @@ export interface PlaidTransaction {
   amount: number;
   date: string;
   authorized_date?: string | null;
+  authorized_datetime?: string | null;
+  datetime?: string | null;
+  location?: PlaidLocation | null;
+  payment_channel?: string | null;
+  merchant_entity_id?: string | null;
+  website?: string | null;
+  original_description?: string | null;
   name: string;
   merchant_name?: string | null;
   pending: boolean;
   pending_transaction_id?: string | null;
   logo_url?: string | null;
-  counterparties?: { name: string; type: string }[] | null;
+  counterparties?: PlaidCounterparty[] | null;
   personal_finance_category?: {
     primary: string;
     detailed: string;
@@ -49,7 +72,7 @@ export interface PlaidSecurity {
   name?: string | null;
 }
 
-const prefixed = (id: string) => `plaid:${id}`;
+export const prefixed = (id: string) => `plaid:${id}`;
 const toCents = (dollars: number) => Math.round(dollars * 100);
 const negate = (cents: number) => 0 - cents;
 

@@ -1,3 +1,4 @@
+import { DETAIL_FIELDS } from "../sync/fields.ts";
 import type { ObjectDefinition } from "./define.ts";
 
 export const MAX_NOTES = 2_000;
@@ -65,6 +66,7 @@ export const transactionObject = {
     tagIds: { column: "transaction_tags.tag_id", kind: "refs", relation: "tag", editable: false },
   },
   internal: [
+    ...DETAIL_FIELDS.map((f) => `transactions.${f}`),
     "transaction_overrides.transaction_id",
     "transaction_overrides.updated_at",
     "transaction_tags.transaction_id",

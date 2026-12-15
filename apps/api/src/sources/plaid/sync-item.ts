@@ -1,11 +1,12 @@
 import { applyBankChanges, type BankRow, todayIso } from "@finances/core";
 import type { OverridableLedger } from "../../db/ledger.ts";
 import { chunked } from "../../db/write/chunks.ts";
+import { backfillItem } from "./backfill.ts";
 import { PLAID_PREFIX, relatedIds, toBankRow } from "./bank-rows.ts";
 import type { PlaidApi } from "./client.ts";
 import type { PlaidItem, PlaidItems } from "./items.ts";
 import { fetchChanges } from "./pages.ts";
-import { redateItem } from "./redate.ts";
+import { storeRawTransactions } from "./raw.ts";
 import type { SyncRuns } from "./runs.ts";
 import { committed, itemRun } from "./writes.ts";
 
@@ -54,6 +55,7 @@ export const syncItemTransactions = async (deps: SyncItemDeps, item: PlaidItem) 
   const rows = changes.upserts.map(toBankRow);
   const removed = changes.removed.map((id) => `${PLAID_PREFIX}${id}`);
   await deps.runs.start(runId, item.itemId, item.cursor, deps.now());
+  await storeRawTransactions(deps.db, changes.upserts, deps.now());
   let changed = 0;
   for (const chunk of chunksOf(rows, removed)) {
     const { pairIds, linkIds } = await relatedIds(deps.db, touchedIds(chunk));
@@ -78,6 +80,6 @@ export const syncItemTransactions = async (deps: SyncItemDeps, item: PlaidItem) 
   if (changed === 0) await deps.runs.discard(runId);
   else await deps.runs.finish(runId, changes.cursor, counts, deps.now());
   await deps.items.saveCursor(item.itemId, changes.cursor, deps.now());
-  if (!item.datedByPurchase) await redateItem(deps, item, changes.cursor);
+  if (!item.datedByPurchase) await backfillItem(deps, item, changes.cursor);
   return { runId: changed === 0 ? null : runId, counts };
 };

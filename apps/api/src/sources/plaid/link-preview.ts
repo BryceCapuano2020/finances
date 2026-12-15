@@ -12,6 +12,7 @@ import {
 } from "@finances/core";
 import { toBankRow } from "./bank-rows.ts";
 import type { PlaidApi } from "./client.ts";
+import { accountDetailsById } from "./details.ts";
 import type { PlaidItem } from "./items.ts";
 import { mapAccounts, type PlaidAccount } from "./map.ts";
 import { fetchChanges } from "./pages.ts";
@@ -30,6 +31,7 @@ export interface Fetched {
   rows: BankRow[];
   products: string[];
   historyReady: boolean;
+  details: ReturnType<typeof accountDetailsById>;
 }
 
 export const fetchItem = async (api: PlaidApi, item: PlaidItem, now: Date): Promise<Fetched> => {
@@ -47,6 +49,7 @@ export const fetchItem = async (api: PlaidApi, item: PlaidItem, now: Date): Prom
     rows: changes?.upserts.map(toBankRow) ?? [],
     products,
     historyReady: changes?.historyReady ?? true,
+    details: accountDetailsById(accounts),
   };
 };
 

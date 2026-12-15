@@ -1,4 +1,5 @@
 import type { BankRow } from "@finances/core";
+import { bankDetails } from "./details.ts";
 import { mapTransaction, type PlaidTransaction } from "./map.ts";
 
 export const PLAID_PREFIX = "plaid:";
@@ -20,6 +21,7 @@ export const toBankRow = (t: PlaidTransaction): BankRow => {
     pending_transaction_id: t.pending_transaction_id
       ? `${PLAID_PREFIX}${t.pending_transaction_id}`
       : null,
+    ...bankDetails(t),
   };
 };
 

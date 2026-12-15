@@ -30,4 +30,9 @@ export const accountObject = {
     userName: { column: "user_name", kind: "text", maxLength: 100, nullable: true, editable: true },
     hidden: { column: "hidden", kind: "boolean", editable: true },
   },
+  internal: [
+    "accounts.available_cents",
+    "accounts.credit_limit_cents",
+    "accounts.persistent_account_id",
+  ],
 } as const satisfies ObjectDefinition;
