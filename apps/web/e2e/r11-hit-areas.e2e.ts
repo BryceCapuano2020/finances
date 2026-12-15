@@ -1,0 +1,102 @@
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { openDemo } from "./helpers.ts";
+
+const HIT = 44;
+
+interface Case {
+  name: string;
+  route: string;
+  find: (page: Page) => Locator;
+}
+
+const cases: Case[] = [
+  {
+    name: "Month pill",
+    route: "/spending",
+    find: (page) => page.getByRole("button", { name: "Month", exact: true }),
+  },
+  {
+    name: "1Y range",
+    route: "/wealth",
+    find: (page) => page.getByRole("button", { name: "1Y", exact: true }).first(),
+  },
+  {
+    name: "Against avg month",
+    route: "/plan",
+    find: (page) => page.getByRole("button", { name: "Against avg month", exact: true }),
+  },
+  {
+    name: "Big charges chip",
+    route: "/spending/transactions",
+    find: (page) => page.getByRole("button", { name: "Big charges", exact: true }),
+  },
+  {
+    name: "Previous period",
+    route: "/spending",
+    find: (page) => page.getByRole("button", { name: "Previous period" }),
+  },
+];
+
+const visualHeight = async (page: Page, c: Case, width: number) => {
+  await page.setViewportSize({ width, height: 900 });
+  await openDemo(page, c.route);
+  const box = await c.find(page).boundingBox();
+  return box?.height ?? 0;
+};
+
+const hitsAt = (target: Locator, dx: number, dy: number) =>
+  target.evaluate(
+    (el, [x, y]) => {
+      const r = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + (x ?? 0), r.top + (y ?? 0));
+      return !!hit && el.contains(hit);
+    },
+    [dx, dy],
+  );
+
+for (const c of cases) {
+  test(`${c.name} keeps its desktop height at 375 and a 44px hit area`, async ({ page }) => {
+    const desktop = await visualHeight(page, c, 1440);
+    const phone = await visualHeight(page, c, 375);
+    expect(phone).toBe(desktop);
+    const target = c.find(page);
+    await target.scrollIntoViewIfNeeded();
+    const box = await target.boundingBox();
+    const height = box?.height ?? 0;
+    const width = box?.width ?? 0;
+    const reach = (HIT - height) / 2;
+    expect(reach).toBeGreaterThan(0);
+    const midX = width / 2;
+    expect(await hitsAt(target, midX, -(reach - 1))).toBe(true);
+    expect(await hitsAt(target, midX, height + reach - 1)).toBe(true);
+    expect(await hitsAt(target, midX, -(reach + 2))).toBe(false);
+  });
+}
+
+test("a tap just outside the visual edge still lands on the pill", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 900 });
+  await openDemo(page, "/spending");
+  const week = page.getByRole("button", { name: "Week", exact: true });
+  const box = await week.boundingBox();
+  await page.mouse.click((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) - 6);
+  await expect(week).toHaveClass(/on/);
+});
+
+test("a goal panel icon button keeps its desktop size and a 44px hit area", async ({ page }) => {
+  const size = async (width: number) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openDemo(page, "/plan/goals");
+    await page.getByRole("button", { name: "Emergency fund" }).click();
+    const close = page
+      .getByRole("complementary", { name: "Emergency fund details" })
+      .getByRole("button", { name: "Close" });
+    await expect(close).toBeVisible();
+    return { close, box: await close.boundingBox() };
+  };
+  const desktop = await size(1440);
+  const phone = await size(375);
+  expect(phone.box?.height).toBe(desktop.box?.height);
+  expect(phone.box?.width).toBe(desktop.box?.width);
+  const h = phone.box?.height ?? 0;
+  expect(await hitsAt(phone.close, h / 2, -((HIT - h) / 2 - 1))).toBe(true);
+});

@@ -7,6 +7,8 @@ import { monthLabel } from "../../lib/dates.ts";
 import { formatDollars } from "../../lib/format.ts";
 import { plannedLabel } from "../../lib/moneyInput.ts";
 
+const BAR_TONE = { ahead: "good", behind: "warn", none: "accent" } as const;
+
 export const GoalCard = ({
   goal,
   progress: p,
@@ -31,7 +33,7 @@ export const GoalCard = ({
       </h2>
       <div className="num value">{formatDollars(shownSavedCents(goal, p))}</div>
       <div className="muted small num">of {formatDollars(goal.targetCents)}</div>
-      <ProgressBar pct={p.ratio} tone={status === "behind" ? "warn" : "good"} />
+      <ProgressBar pct={p.ratio} tone={p.done ? "good" : BAR_TONE[status ?? "none"]} />
       <div className="row-between small">
         {p.done ? (
           <span>

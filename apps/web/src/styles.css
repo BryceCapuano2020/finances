@@ -2375,10 +2375,26 @@ div.stale {
     line-height: 28px;
   }
   :is(a, button, select, textarea, summary, input:not([type="checkbox"], [type="radio"])):not(
-    #hit
+    #hit,
+    .segmented button,
+    button.chip,
+    .btn.ghost,
+    .btn.icon-only
   ) {
     min-height: 44px;
     min-width: 44px;
+  }
+  :is(.segmented button, button.chip, .btn.ghost, .btn.icon-only) {
+    position: relative;
+  }
+  :is(.segmented button, button.chip, .btn.ghost, .btn.icon-only)::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
   }
   :where(a, button, summary) {
     display: inline-flex;
@@ -3723,9 +3739,6 @@ main:focus {
   font-weight: 500;
 }
 @media (max-width: 640px) {
-  .period-controls .segmented button:not(#hit) {
-    padding: 0 var(--s2);
-  }
   .breakdown li,
   .breakdown .inside li {
     grid-template-columns: 28px minmax(72px, 120px) minmax(0, 1fr) auto;
