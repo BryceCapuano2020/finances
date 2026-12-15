@@ -2,6 +2,7 @@ import {
   accountSavedSeries,
   changeSavedSeries,
   type Goal,
+  goalContributions,
   goalPace,
   goalProgress,
   shownSavedCents,
@@ -16,7 +17,12 @@ export const useGoalPace = (goal: Goal) => {
   const target = useMemo(() => ({ kind: "goal" as const, id: goal.id }), [goal.id]);
   const history = useActivity(null, target);
   const { rows: balances } = useGoalBalances();
-  const progress = goalProgress(goal, snapshot.accounts, snapshot.asOf);
+  const progress = goalProgress(
+    goal,
+    snapshot.accounts,
+    snapshot.asOf,
+    goalContributions(snapshot.transactions, goal.id),
+  );
   const saved = shownSavedCents(goal, progress);
   const linked = goal.accountIds ?? [];
   const series = linked.length

@@ -16,7 +16,10 @@ export const MAX_MONEY_CENTS = 1_000_000_000;
 export const goalAccounts = (accounts: Account[]): Account[] =>
   accounts.filter((a) => !a.closedOn && a.type !== "credit" && a.type !== "loan");
 
-export const goalContributions = (transactions: Transaction[], goalId: string): Cents =>
+export const goalContributions = (
+  transactions: Pick<Transaction, "goalId" | "amountCents">[],
+  goalId: string,
+): Cents =>
   transactions.reduce((sum, t) => (t.goalId === goalId ? sum + Math.abs(t.amountCents) : sum), 0);
 
 const savedFrom = (goal: Goal, accounts: Account[], contributed: Cents): Cents => {

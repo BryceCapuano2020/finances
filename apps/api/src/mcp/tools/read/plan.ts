@@ -2,6 +2,7 @@ import {
   type BudgetSettings,
   budgetFor,
   budgetRows,
+  goalContributions,
   goalProgress,
   monthOf,
   arg as s,
@@ -97,7 +98,12 @@ export const getPlan = readTool({
         monthly_set_aside_cents: f.monthlySetAsideCents,
       })),
       goals: snapshot.goals.map((g) => {
-        const progress = goalProgress(g, snapshot.accounts, ctx.today);
+        const progress = goalProgress(
+          g,
+          snapshot.accounts,
+          ctx.today,
+          goalContributions(snapshot.transactions, g.id),
+        );
         return {
           id: g.id,
           name: g.name,
