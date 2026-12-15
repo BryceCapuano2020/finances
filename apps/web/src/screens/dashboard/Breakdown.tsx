@@ -1,4 +1,4 @@
-import type { BreakdownSlice, Transaction } from "@finances/core";
+import type { PeriodBreakdown, Transaction } from "@finances/core";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
@@ -7,7 +7,7 @@ import { CategoryTrend } from "../../components/CategoryTrend.tsx";
 import { Reveal } from "../../components/Reveal.tsx";
 import { TransactionLink } from "../../components/TransactionLink.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
-import { formatNet, formatSigned, rowShown, totalShown } from "../../lib/format.ts";
+import { formatNet, formatSigned, rowShown } from "../../lib/format.ts";
 import { tintFor } from "../../lib/hero.ts";
 import { brandTransactions } from "../../lib/merchant.ts";
 import { budgetMonth } from "../../lib/periodView.ts";
@@ -34,12 +34,12 @@ const Rows = ({ rows }: { rows: Transaction[] }) => {
   );
 };
 
-export const Breakdown = ({ slices }: { slices: BreakdownSlice[] }) => {
+export const Breakdown = ({ view }: { view: PeriodBreakdown }) => {
+  const { slices, totalCents: total } = view;
   const [period] = usePeriod();
   const [openKeys, setOpenKeys] = useState<string[]>([]);
   if (slices.length === 0) return null;
   const month = budgetMonth(period);
-  const total = totalShown(slices.map((s) => s.cents));
   const peak = Math.max(1, ...slices.map((s) => s.cents));
   const byAmount = [...slices].sort((a, b) => b.cents - a.cents);
   return (

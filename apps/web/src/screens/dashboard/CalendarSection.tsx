@@ -1,8 +1,8 @@
 import {
   addDays,
   type CalendarBill,
-  type Category,
   type CalendarDayView,
+  type Category,
   calendarView,
   daySpentCents,
   type IsoDate,

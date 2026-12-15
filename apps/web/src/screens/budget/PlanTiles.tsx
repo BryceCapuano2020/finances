@@ -1,21 +1,21 @@
-import { type PlanSums, vsAverageCents } from "@finances/core";
+import type { FlexibleTile, PlanTop } from "@finances/core";
 import { CompareChip } from "../../components/CompareChip.tsx";
 import { Stat } from "../../components/ui.tsx";
 import { formatDollars, formatNet } from "../../lib/format.ts";
 import { heroChip } from "../../lib/hero.ts";
-import type { PlanComparison, PlanTotals } from "../../lib/planView.ts";
+import type { PlanComparison } from "../../lib/planView.ts";
 
 export const PlanTiles = ({
   view,
-  totals,
-  plan,
+  top,
+  tile,
   closed,
   billsLeftCents,
   days,
 }: {
   view: PlanComparison;
-  totals: PlanTotals;
-  plan: PlanSums;
+  top: PlanTop;
+  tile: FlexibleTile | undefined;
   closed: boolean;
   billsLeftCents: number;
   days: number;
@@ -24,29 +24,26 @@ export const PlanTiles = ({
     return (
       <section aria-label="Budget pace">
         <div className="tiles plan">
-          <Stat label="Planned" value={formatDollars(plan.plannedCents)} />
-          <Stat label="Spent" value={formatNet(plan.spentCents)} />
-          {plan.overCents > 0 ? (
+          <Stat label="Planned" value={formatDollars(top.plannedCents)} />
+          <Stat label="Spent" value={formatNet(top.spentCents)} />
+          {top.leftCents < 0 ? (
             <div className="plan-over">
-              <Stat label="Over" value={formatDollars(plan.overCents)} />
+              <Stat label="Over" value={formatDollars(-top.leftCents)} />
             </div>
           ) : (
-            <Stat label="Left" value={formatDollars(plan.leftCents)} />
+            <Stat label="Left" value={formatDollars(top.leftCents)} />
           )}
         </div>
       </section>
     );
-  const reference = closed ? totals.avgMonthCents : totals.avgToDateCents;
-  const chip =
-    view === "avg" && reference > 0
-      ? heroChip(vsAverageCents(totals.spentCents, reference), reference)
-      : null;
+  const reference = tile ? (closed ? tile.avgMonthCents : tile.avgToDateCents) : 0;
+  const chip = tile && reference > 0 ? heroChip(tile.vsAvgCents, reference) : null;
   return (
     <section aria-label="Budget pace">
       <div className="tiles plan">
         <Stat
           label="Flexible"
-          value={formatNet(totals.spentCents)}
+          value={formatNet(tile?.spentCents ?? 0)}
           chip={
             chip ? (
               <CompareChip chip={chip} versus={closed ? "avg month" : "avg month by today"} />

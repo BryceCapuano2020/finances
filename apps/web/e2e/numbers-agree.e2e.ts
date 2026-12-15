@@ -49,7 +49,7 @@ const planRow = (page: Page, card: string, name: string) =>
   page.locator(`section.card[aria-label="${card}"] tbody tr`).filter({ hasText: name });
 
 const cell = (page: Page, card: string, name: string, label: string) =>
-  planRow(page, card, name).locator(`td[data-label="${label}"]`);
+  planRow(page, card, name).locator(`[data-label="${label}"]`);
 
 const aside = (page: Page, card: string) =>
   page.locator(`section.card[aria-label="${card}"] .card-head .aside`);
@@ -60,8 +60,12 @@ test.describe("numbers agree", () => {
   }) => {
     await openDemo(page, "/plan");
     await againstPlan(page);
-    await expect(cell(page, "Flexible", "Groceries", "Plan")).toHaveText("$450");
-    await expect(cell(page, "Flexible", "Groceries", "Rollover")).toHaveText("$40");
+    await expect(
+      planRow(page, "Flexible", "Groceries").getByRole("button", {
+        name: "Edit plan for Groceries",
+      }),
+    ).toHaveText("$450");
+    await expect(cell(page, "Flexible", "Groceries", "Rollover")).toHaveText("+$40 rollover");
     await expect(cell(page, "Flexible", "Groceries", "Spent")).toHaveText("$161");
     await expect(cell(page, "Flexible", "Groceries", "Left")).toHaveText("$329");
   });
@@ -80,7 +84,7 @@ test.describe("numbers agree", () => {
         tx("big", "2030-12-02", -44_500),
       ],
     }));
-    await expect(cell(page, "Flexible", "Groceries", "Rollover")).toHaveText("-$263");
+    await expect(cell(page, "Flexible", "Groceries", "Rollover")).toHaveText("-$263 rollover");
     await expect(cell(page, "Flexible", "Groceries", "Left")).toHaveText("$508 over");
   });
 
@@ -90,12 +94,12 @@ test.describe("numbers agree", () => {
     await openDemo(page, "/plan");
     await againstPlan(page);
     const flexible = page.locator('section.card[aria-label="Flexible"] tbody tr');
-    const plans = await flexible.locator('td[data-label="Plan"]').allInnerTexts();
-    const rolls = await flexible.locator('td[data-label="Rollover"]').allInnerTexts();
+    const plans = await flexible.locator('td[data-label="Plan"] button').allInnerTexts();
+    const rolls = await flexible.locator('[data-label="Rollover"]').allInnerTexts();
     const spent = await flexible.locator('td[data-label="Spent"]').allInnerTexts();
     const header = await aside(page, "Flexible").innerText();
     const [x, y] = header.split(" of ").map(dollars);
-    expect(y).toBe(sum(plans.map(dollars)) + sum(rolls.map((t) => (t ? dollars(t) : 0))));
+    expect(y).toBe(sum(plans.map(dollars)) + sum(rolls.map(signedDollars)));
     expect(Math.abs((x ?? 0) - sum(spent.map(dollars)))).toBeLessThanOrEqual(spent.length / 2);
     await expect(aside(page, "Flexible")).toHaveText("$473 of $1,535 planned");
 

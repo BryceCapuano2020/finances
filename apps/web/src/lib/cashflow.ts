@@ -2,7 +2,7 @@ import type { CashFlowModeView, FlowNodeView, IsoDate } from "@finances/core";
 import { liveStreams } from "@finances/core";
 import type { Snapshot, Transaction } from "./merchant.ts";
 
-export type { CashFlow, FlowLink, FlowNode } from "@finances/core";
+export type { FlowLink, FlowNode } from "@finances/core";
 
 export interface FlowShown {
   byId: Map<string, FlowNodeView>;

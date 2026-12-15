@@ -1,4 +1,4 @@
-import type { BillRowView, BillsView, Category, IsoMonth } from "@finances/core";
+import type { BillRowView, IsoMonth, PlanSectionView } from "@finances/core";
 import { Check, Clock } from "lucide-react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { CategoryLink } from "../../components/CategoryLink.tsx";
@@ -6,13 +6,15 @@ import { Card } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { shortDate } from "../../lib/dates.ts";
 import { formatDollars } from "../../lib/format.ts";
+import type { PlanRow } from "../../lib/planView.ts";
 import { PlanCell } from "./PlanCell.tsx";
 import { PlanTable } from "./PlanTable.tsx";
 import { Switch } from "./Switch.tsx";
 
 export const FixedChecklist = ({
+  section,
+  rows,
   bills,
-  categories,
   month,
   readOnly,
   editing,
@@ -20,8 +22,9 @@ export const FixedChecklist = ({
   onPlanned,
   onTurnOff,
 }: {
-  bills: BillsView & { totalCents: number };
-  categories: Category[];
+  section: PlanSectionView | undefined;
+  rows: PlanRow[];
+  bills: BillRowView[];
   month: IsoMonth;
   readOnly: boolean;
   editing: boolean;
@@ -30,69 +33,69 @@ export const FixedChecklist = ({
   onTurnOff: (categoryId: string) => void;
 }) => {
   const { today } = useData();
-  const groupOf = (id: string) => categories.find((c) => c.id === id)?.group ?? "";
-  const status = (r: BillRowView) => (r.paid ? "paid" : r.dueDate < today ? "late" : null);
-  const { rows } = bills;
-  if (rows.length === 0) return null;
+  if (!section || rows.length === 0) return null;
+  const billOf = (id: string) => bills.find((b) => b.categoryId === id);
+  const status = (b: BillRowView | undefined) =>
+    !b ? null : b.paid ? "paid" : b.dueDate < today ? "late" : null;
   return (
     <Card
       title="Bills"
       aside={
         <span className="num muted small">
-          {formatDollars(bills.paidCents)} of {formatDollars(bills.totalCents)} paid
+          {formatDollars(section.spentCents)} of {formatDollars(section.plannedCents)} paid
         </span>
       }
       flush
     >
       <PlanTable label="Bills" heads={["Name", "Due", "Amount", "Status"]} editing={editing}>
-        {rows.map((r) => (
-          <tr
-            key={r.categoryId}
-            className={`plan-row plan-bill ${off.includes(r.categoryId) ? "off" : ""}`}
-          >
-            <th scope="row" className="plan-name">
-              <span className="plan-icon">
-                <CategoryIcon name={r.name} group={groupOf(r.categoryId)} size={15} />
-              </span>
-              <CategoryLink className="plan-link" id={r.categoryId} month={month}>
-                {r.name}
-              </CategoryLink>
-            </th>
-            <td />
-            <td className="num r muted">{shortDate(r.dueDate)}</td>
-            <td className="num r" data-label="Amount">
-              <PlanCell
-                name={r.name}
-                cents={r.editPlanCents}
-                shownCents={r.shownCents}
-                readOnly={readOnly}
-                onSave={(cents) => onPlanned(r.categoryId, cents)}
-              />
-            </td>
-            <td className="r">
-              {status(r) === "paid" ? (
-                <span className="bill-paid pos">
-                  <Check size={16} strokeWidth={2} aria-hidden="true" />
-                  <span className="sr">Paid</span>
+        {rows.map((r) => {
+          const bill = billOf(r.id);
+          return (
+            <tr key={r.id} className={`plan-row plan-bill ${off.includes(r.id) ? "off" : ""}`}>
+              <th scope="row" className="plan-name">
+                <span className="plan-icon">
+                  <CategoryIcon name={r.name} group={r.group} size={15} />
                 </span>
-              ) : status(r) === "late" ? (
-                <span className="bill-late">
-                  <Clock size={14} strokeWidth={2} aria-hidden="true" />
-                  Late
-                </span>
-              ) : null}
-            </td>
-            <td className="r">
-              {editing ? (
-                <Switch
-                  label={`Include ${r.name}`}
-                  checked={!off.includes(r.categoryId)}
-                  onChange={() => onTurnOff(r.categoryId)}
+                <CategoryLink className="plan-link" id={r.id} month={month}>
+                  {r.name}
+                </CategoryLink>
+              </th>
+              <td />
+              <td className="num r muted">{bill ? shortDate(bill.dueDate) : null}</td>
+              <td className="num r" data-label="Amount">
+                <PlanCell
+                  name={r.name}
+                  cents={r.editPlanCents}
+                  shownCents={bill ? bill.shownCents : r.planCents}
+                  readOnly={readOnly}
+                  onSave={(cents) => onPlanned(r.id, cents)}
                 />
-              ) : null}
-            </td>
-          </tr>
-        ))}
+              </td>
+              <td className="r">
+                {status(bill) === "paid" ? (
+                  <span className="bill-paid pos">
+                    <Check size={16} strokeWidth={2} aria-hidden="true" />
+                    <span className="sr">Paid</span>
+                  </span>
+                ) : status(bill) === "late" ? (
+                  <span className="bill-late">
+                    <Clock size={14} strokeWidth={2} aria-hidden="true" />
+                    Late
+                  </span>
+                ) : null}
+              </td>
+              <td className="r">
+                {editing ? (
+                  <Switch
+                    label={`Include ${r.name}`}
+                    checked={!off.includes(r.id)}
+                    onChange={() => onTurnOff(r.id)}
+                  />
+                ) : null}
+              </td>
+            </tr>
+          );
+        })}
       </PlanTable>
     </Card>
   );

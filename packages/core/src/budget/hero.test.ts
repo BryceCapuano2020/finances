@@ -5,7 +5,7 @@ import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
 import { HALF_YEAR, ledger, spend } from "./fixtures.ts";
 import { budgetFor } from "./for-month.ts";
-import { breakdownView, flexBudget, heroFigures, periodBreakdown } from "./hero.ts";
+import { breakdownView, flexBudget, heroFigures } from "./hero.ts";
 
 const usualPace = (snapshot: Parameters<typeof comparePeriod>[0], day: string) =>
   comparePeriod(snapshot, periodOf("month", day), day, "usual");
@@ -261,7 +261,7 @@ describe("flexBudget", () => {
   });
 });
 
-describe("periodBreakdown", () => {
+describe("breakdownView for a period", () => {
   const snapshot = ledger({
     asOf: "2026-12-10",
     transactions: [
@@ -273,7 +273,7 @@ describe("periodBreakdown", () => {
   });
 
   it("totals only the days of the period", () => {
-    const week = periodBreakdown(snapshot, "2026-12-07", "2026-12-13");
+    const week = breakdownView(snapshot, "2026-12-07", "2026-12-13").slices;
     expect(week.map((s) => [s.categoryId, s.cents])).toEqual([
       ["rent", 100000],
       ["dining", 5000],

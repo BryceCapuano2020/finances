@@ -12,9 +12,3 @@ export const roundedToDollars = (cents: number[]): number[] => {
     dollars[index] = (dollars[index] ?? 0) + 1;
   return dollars.map((d) => d * DOLLAR);
 };
-
-export const roundedByKey = (cents: Map<string, number>): Map<string, number> => {
-  const keys = [...cents.keys()].sort();
-  const dollars = roundedToDollars(keys.map((key) => cents.get(key) ?? 0));
-  return new Map(keys.map((key, i) => [key, dollars[i] ?? 0]));
-};

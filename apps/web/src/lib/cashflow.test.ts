@@ -1,7 +1,7 @@
 import type { Category, IsoDate, Snapshot, Transaction } from "@finances/core";
 import { cashFlowViews, cashFlow as coreCashFlow } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { type FlowNode, incomeActivity, upcomingBills } from "./cashflow.ts";
+import { incomeActivity, upcomingBills } from "./cashflow.ts";
 import { brandSnapshot } from "./merchant.ts";
 
 const snapshotOf = (

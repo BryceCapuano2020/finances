@@ -1,7 +1,7 @@
 import {
   billsView,
+  breakdownView,
   heroFigures,
-  periodBreakdown,
   periodCompareAvailability,
   projectedCurve,
   projectedFlexibleCents,
@@ -128,7 +128,7 @@ export const Hero = () => {
         ) : null}
       </div>
       {period.kind === "year" ? null : <CalendarSection />}
-      <Breakdown slices={periodBreakdown(snapshot, period.start, period.end)} />
+      <Breakdown view={breakdownView(snapshot, period.start, period.end, viewOptions())} />
     </section>
   );
 };
