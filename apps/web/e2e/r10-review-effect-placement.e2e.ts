@@ -9,6 +9,22 @@ const reach = async (page: Page, selector: string) => {
   await expect(card(page).locator(selector).first()).toBeVisible();
 };
 
+const hoverChange = async (page: Page, selector: string) => {
+  for (let i = 0; i < 60; i++) {
+    if (await card(page).locator(selector).count()) {
+      const actions = card(page).locator(".rv-action:not(.vacant)");
+      for (let a = 0; a < (await actions.count()); a++) {
+        await page.mouse.move(0, 0);
+        await actions.nth(a).hover();
+        if (await page.locator(".rv-effect").count()) return;
+      }
+    }
+    await page.mouse.move(0, 0);
+    await page.keyboard.press("j");
+  }
+  throw new Error(`no ${selector} card changes spending`);
+};
+
 const overlaps = async (page: Page) => {
   const effect = await page.locator(".rv-effect").boundingBox();
   expect(effect).not.toBeNull();
@@ -32,19 +48,16 @@ for (const [width, height] of [
   test.describe(`effect placement at ${width}`, () => {
     test.use({ viewport: { width, height } });
 
-    for (const [name, selector, target] of [
-      ["payback card", "[data-payback-match]", "[data-payback-match]"],
-      ["normal card", ".rv-pick", ".rv-action"],
+    for (const [name, selector] of [
+      ["payback card", "[data-payback-match]"],
+      ["normal card", ".rv-pick"],
     ] as const) {
       test(`the Spent preview covers no category button on the ${name}`, async ({ page }) => {
         await openDemo(page, "/review");
         await reach(page, selector);
+        await hoverChange(page, selector);
         const before = await card(page).boundingBox();
-        await card(page).locator(target).first().hover();
         await expect(page.locator(".rv-effect")).toHaveCount(1);
-        await overlaps(page);
-        expect(await card(page).boundingBox()).toEqual(before);
-        await card(page).locator(".rv-pick").first().hover();
         await overlaps(page);
         expect(await card(page).boundingBox()).toEqual(before);
         if (width === 1440 && name === "payback card")

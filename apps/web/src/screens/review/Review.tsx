@@ -14,6 +14,7 @@ import { Next } from "./Next.tsx";
 import { pickerOrder } from "./order.ts";
 import { paidBackCents } from "./paidBack.ts";
 import { linkFor, patchFor, spentPreview } from "./preview.ts";
+import { useFocusKeeper } from "./useFocusKeeper.ts";
 import { useReview } from "./useReview.ts";
 import "./review.css";
 
@@ -30,6 +31,8 @@ export const Review = () => {
   const wasPicker = useRef(false);
   const pickerTx = useRef<string | undefined>(undefined);
   const stage = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  useFocusKeeper(root, ".rv-stage .rv-card");
   const names = useMemo(() => new Map(snapshot.categories.map((c) => [c.id, c])), [snapshot]);
   const links = snapshot.paybackLinks ?? [];
   const byId = useMemo(
@@ -97,7 +100,7 @@ export const Review = () => {
     );
 
   return (
-    <div className="rv">
+    <div className="rv" ref={root}>
       <header className="rv-head">
         <h1 tabIndex={-1}>Review</h1>
         {r.remaining > 0 ? (
@@ -163,7 +166,7 @@ export const Review = () => {
             ) : null}
           </>
         ) : (
-          <div className="rv-card rv-done">
+          <div className="rv-card rv-done" tabIndex={-1}>
             <Check size={20} strokeWidth={1.75} aria-hidden="true" />
             <div className="rv-fig">
               <span className="label">Reviewed</span>

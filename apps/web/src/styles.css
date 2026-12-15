@@ -713,6 +713,9 @@ button.chip[aria-pressed="true"] {
   align-items: center;
   white-space: nowrap;
 }
+.age-dot.clear {
+  visibility: hidden;
+}
 .age-dot {
   display: inline-block;
   width: 6px;

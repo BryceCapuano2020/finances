@@ -119,7 +119,7 @@ export const AccountRow = ({
           role="img"
           aria-label={`${age.live ? "Synced" : "Imported"} ${age.figure}${age.stale ? ", stale" : ""}`}
         >
-          {age.stale ? <span className="age-dot" /> : null}
+          <span className={age.stale ? "age-dot" : "age-dot clear"} />
           {age.figure}
         </span>
       </td>

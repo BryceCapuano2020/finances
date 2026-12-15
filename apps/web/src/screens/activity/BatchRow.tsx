@@ -1,6 +1,6 @@
 import type { ChangeBatch, NameOf } from "@finances/core";
 import { ArrowRight, Bot, ListFilter, RefreshCw, User } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { actorView, batchMoney, batchSummary, timeLabel, undoneAt } from "../../lib/activity.ts";
 import { Amount } from "./Amount.tsx";
@@ -47,6 +47,7 @@ export const BatchRow = ({
   nameOf,
   busy,
   skipped = 0,
+  fresh = false,
   onUndo,
 }: {
   batch: ChangeBatch;
@@ -54,9 +55,11 @@ export const BatchRow = ({
   nameOf: NameOf;
   busy: boolean;
   skipped?: number;
-  onUndo: (batch: ChangeBatch) => void;
+  fresh?: boolean;
+  onUndo: (batch: ChangeBatch) => unknown;
 }) => {
   const [open, setOpen] = useState(false);
+  const row = useRef<HTMLLIElement>(null);
   const actor = actorView(batch.actor);
   const Icon = ICONS[actor.kind];
   const expandable = batch.rows.length > 0;
@@ -65,7 +68,11 @@ export const BatchRow = ({
   const { what } = batchSummary(batch, nameOf);
   const money = batch.counts ? null : batchMoney(batch);
   return (
-    <li className={`act-batch${reversed ? " undone" : ""}`}>
+    <li
+      ref={row}
+      tabIndex={-1}
+      className={`act-batch${reversed ? " undone" : ""}${fresh ? " fresh" : ""}`}
+    >
       <div className="act-row">
         <button
           type="button"
@@ -96,7 +103,11 @@ export const BatchRow = ({
               Undone{undoneTime ? <span className="act-long"> {undoneTime}</span> : null}
             </span>
           ) : batch.counts ? null : (
-            <Button disabled={busy} aria-label={`Undo ${what}`} onClick={() => onUndo(batch)}>
+            <Button
+              disabled={busy}
+              aria-label={`Undo ${what}`}
+              onClick={() => Promise.resolve(onUndo(batch)).then(() => row.current?.focus())}
+            >
               Undo
             </Button>
           )}

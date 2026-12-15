@@ -15,7 +15,7 @@ for (const [label, width, height] of [
       await openDemo(page, "/wealth");
       const checking = row(page, "Checking 1001");
       await expect(checking.locator(".age")).toContainText("1m");
-      await expect(checking.locator(".age-dot")).toHaveCount(0);
+      await expect(checking.locator(".age-dot:not(.clear)")).toHaveCount(0);
       await expect(checking.getByRole("img", { name: /^Synced/ })).toBeVisible();
       await expect(checking).not.toContainText("Stale");
     });

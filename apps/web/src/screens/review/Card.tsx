@@ -113,20 +113,22 @@ export const Card = ({
   onCommand,
   previewOf,
 }: Props) => {
-  const [hint, setHint] = useState<{ id: string; command: Command } | null>(null);
-  const hintFor = (id: string, command: Command) => ({
-    onPointerEnter: () => setHint({ id, command }),
+  const [hint, setHint] = useState<{ txId: string; command: Command } | null>(null);
+  const hintFor = (command: Command) => ({
+    onPointerEnter: () => setHint({ txId: tx.id, command }),
     onPointerLeave: () => setHint(null),
-    onFocus: () => setHint({ id, command }),
+    onFocus: () => setHint({ txId: tx.id, command }),
     onBlur: () => setHint(null),
   });
   const { title } = useRowTitle(tx);
-  const effect = hint ? previewOf(hint.command) : null;
+  const previewed = hint?.txId === tx.id ? previewOf(hint.command) : null;
+  const effect = previewed && previewed.from !== previewed.to ? previewed : null;
   const extra = category && !suggested.some((c) => c.id === category.id) ? category : undefined;
   return (
     <section
       className={item.kind === "refund" ? "rv-card compact" : "rv-card"}
       aria-label="Transaction"
+      tabIndex={-1}
       data-tx-editor
     >
       <div className="rv-main">
@@ -154,7 +156,7 @@ export const Card = ({
             <div className="rv-chips">
               {item.kind === "refund" ? <RefundChip /> : null}
               {item.kind === "payback" && charge ? (
-                <Hinted hint={hintFor("payback", { type: "payback" })}>
+                <Hinted hint={hintFor({ type: "payback" })}>
                   {(props) => (
                     <button
                       type="button"
@@ -186,7 +188,7 @@ export const Card = ({
                 {a.label}
               </span>
             ) : (
-              <Hinted key={a.type} hint={hintFor(a.type, { type: a.type } as Command)}>
+              <Hinted key={a.type} hint={hintFor({ type: a.type } as Command)}>
                 {(props) => (
                   <button
                     type="button"
@@ -206,7 +208,7 @@ export const Card = ({
       {item.kind !== "refund" ? (
         <fieldset className="rv-row" aria-label="Category">
           {suggested.map((c, i) => (
-            <Hinted key={c.id} hint={hintFor(c.id, { type: "pick", index: i })}>
+            <Hinted key={c.id} hint={hintFor({ type: "pick", index: i })}>
               {(props) => (
                 <button
                   type="button"
