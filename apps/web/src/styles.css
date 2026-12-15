@@ -4176,3 +4176,10 @@ tr:focus-within .account-actions .btn.icon-only,
     min-height: 450px;
   }
 }
+.rules-editor {
+  animation: fade-in var(--dur) var(--ease) both;
+}
+.rules-editor.leaving {
+  animation-name: fade-out;
+  animation-duration: var(--dur-fast);
+}

@@ -81,17 +81,17 @@ test("stale Details opens and closes inside a reveal", async ({ page }) => {
   await expect(page.locator(".stale .reveal")).toHaveCount(0);
 });
 
-test("the Rules editor opens in a reveal and keeps a stable height", async ({ page }) => {
+test("the Rules editor opens and keeps a stable height", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openDemo(page, "/settings/rules");
   await page.locator(".rule-open").first().click();
-  await expect(page.locator(".reveal[data-open='true'] .rules-editor")).toBeVisible();
+  await expect(page.locator(".rules-editor:not(.leaving)")).toBeVisible();
   const first = (await page.locator(".rules-editor").boundingBox())?.height ?? 0;
   expect(first).toBeGreaterThanOrEqual(450);
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.locator(".rules-editor")).toHaveCount(0);
   await page.locator("[data-new-rule]").click();
-  await expect(page.locator(".reveal[data-open='true'] .rules-editor")).toBeVisible();
+  await expect(page.locator(".rules-editor:not(.leaving)")).toBeVisible();
 });
 
 test("Connections Accounts expands inside a reveal", async ({ page }) => {

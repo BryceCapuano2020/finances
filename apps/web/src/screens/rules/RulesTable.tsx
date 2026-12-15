@@ -1,7 +1,6 @@
 import type { Account, Category, Rule, RuleStats, Tag } from "@finances/core";
 import { ChevronRight } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Reveal } from "../../components/Reveal.tsx";
 import { type DropPlace, dropIndex, groupRules, numberRules } from "../../lib/ruleView.ts";
 import { RuleRow } from "./RuleRow.tsx";
 
@@ -40,14 +39,6 @@ export const RulesTable = (p: Props) => {
   const numbers = numberRules(p.rules);
   const unusedIds = unused.map((r) => r.id).join();
   const [hold, setHold] = useState<{ id: string; height: number } | null>(null);
-  const kept = useRef<{ id: string; node: ReactNode } | null>(null);
-  if (p.openId && p.editor) kept.current = { id: p.openId, node: p.editor };
-  const slot = (id: string) =>
-    hold?.id === id && p.openId !== id ? null : (
-      <Reveal open={p.openId === id}>
-        {p.openId === id ? p.editor : kept.current?.id === id ? kept.current.node : null}
-      </Reveal>
-    );
 
   const open = (id: string) => {
     setHold(p.openId && p.openId !== id ? heldSpace(p.openId, id) : null);
@@ -119,7 +110,7 @@ export const RulesTable = (p: Props) => {
           }}
           onDragEnd={endDrag}
         />
-        {slot(rule.id)}
+        {p.openId === rule.id ? p.editor : null}
         {hold?.id === rule.id && p.openId !== rule.id ? (
           <div aria-hidden="true" style={{ height: hold.height }} />
         ) : null}
@@ -140,7 +131,7 @@ export const RulesTable = (p: Props) => {
         <span>Then</span>
         <span className="num">Matches</span>
       </div>
-      {slot("new")}
+      {p.openId === "new" ? p.editor : null}
       <div className="rules-main">{main.map((r) => row(r, main))}</div>
       {unused.length ? (
         <details
