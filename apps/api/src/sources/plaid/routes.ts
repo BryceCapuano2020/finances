@@ -6,6 +6,7 @@ import { type Ctx, handle } from "./handle.ts";
 import { plaidItems } from "./items.ts";
 import { linkReviewRoutes } from "./link-review.ts";
 import { institutionLogos } from "./logos.ts";
+import { historyDone } from "./pages.ts";
 import { runRoutes } from "./run-routes.ts";
 import { syncRuns } from "./runs.ts";
 import { runPlaidSync } from "./source.ts";
@@ -137,9 +138,17 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
     )
     .get(
       "/items",
-      handle(deps, async (c, { vault }) =>
-        c.json({ items: await plaidItems(c.env.DB, vault).list() }),
-      ),
+      handle(deps, async (c, { api, vault }) => {
+        const items = plaidItems(c.env.DB, vault);
+        const stamp = clock(deps).toISOString();
+        for (const item of await items.list()) {
+          if (item.status !== "preview" || item.historyReady) continue;
+          const token = await items.accessToken(item.itemId);
+          if (token && (await historyDone(api, token)))
+            await items.patch(item.itemId, { historyReady: true }, stamp);
+        }
+        return c.json({ items: await items.list() });
+      }),
     )
     .delete("/items/:id", removeItem(deps))
     .post("/items/:id/remove", removeItem(deps))

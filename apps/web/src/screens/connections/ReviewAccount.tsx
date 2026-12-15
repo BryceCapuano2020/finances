@@ -37,7 +37,7 @@ const Figure = ({ label, value }: { label: string; value: number }) => (
 );
 
 const Balance = ({ account }: { account: Account }) => {
-  const off = account.tieOut && !account.tieOut.ties ? account.tieOut.difference_cents : 0;
+  const off = account.tieOut?.ties === false ? account.tieOut.difference_cents : 0;
   return (
     <div className="px-fig bal">
       <div className="px-label">Balance</div>
@@ -123,7 +123,7 @@ export const ReviewAccount = ({
         <Figure label="Unmatched ledger" value={account.unmatched.monarch} />
         <Figure label="Unmatched bank" value={account.unmatched.plaid} />
         <Figure label="New history" value={account.newHistory} />
-        <Balance account={account} />
+        {account.tieOut ? <Balance account={account} /> : null}
       </div>
       {rowTotal(account) > 0 ? (
         <details className="px-details px-rows-det">

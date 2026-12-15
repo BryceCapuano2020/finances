@@ -37,6 +37,9 @@ test.describe("link review", () => {
     await expect(cash.locator(".px-fig", { hasText: "Sure matches" })).toContainText("412");
     await expect(cash).toContainText("Ties");
     await expect(account(page, "Harbor Rewards Visa")).toContainText("Off by $23");
+    const savings = account(page, "Harbor Savings");
+    await expect(savings.locator(".px-fig").getByText("Balance", { exact: true })).toHaveCount(0);
+    await expect(savings).not.toContainText("Ties");
     await expect(page.locator("main")).not.toContainText(/cost/i);
   });
 
