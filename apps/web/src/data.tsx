@@ -250,11 +250,12 @@ export const DataProvider = ({
   );
 
   const patchTransaction = useCallback(
-    async (id: string, patch: TxPatch) => {
-      if (!demo) await patchJson(`/api/transactions/${id}`, patch);
-      update((d) => ({ ...d, snapshot: applyTxPatch(d.snapshot, id, patch) }));
-    },
-    [demo, update],
+    (id: string, patch: TxPatch) =>
+      editSnapshot(
+        (s) => applyTxPatch(s, id, patch),
+        () => patchJson(`/api/transactions/${id}`, patch),
+      ),
+    [editSnapshot],
   );
 
   const setBackfill = useCallback(

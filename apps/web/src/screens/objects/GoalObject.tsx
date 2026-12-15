@@ -63,7 +63,7 @@ const useGoalWrite = (goal: Goal, reload: () => void) => {
 export const GoalObject = (props: ObjectProps) => {
   const goal = useData().snapshot.goals.find((g) => g.id === props.id);
   return goal ? (
-    <GoalBalances>
+    <GoalBalances background>
       <GoalView {...props} goal={goal} />
     </GoalBalances>
   ) : null;

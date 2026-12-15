@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getJson } from "../api.ts";
 import { useRouteReady } from "../components/RouteStage.tsx";
 import { useData } from "../data.tsx";
+import { inBackground } from "../telemetry/index.ts";
 
 const SPARK_DAYS = 90;
 
@@ -15,12 +16,13 @@ export interface AccountHistory {
   retry: () => void;
 }
 
-export const useAccountHistory = (days = SPARK_DAYS): AccountHistory => {
+export const useAccountHistory = (days = SPARK_DAYS, background = false): AccountHistory => {
   const { demo, today } = useData();
   const [rows, setRows] = useState<DatedBalance[]>([]);
   const [status, setStatus] = useState<AccountHistoryStatus>("loading");
   const [attempt, setAttempt] = useState(0);
   const from = addDays(today, -days);
+  const path = `/api/account-history?from=${from}&to=${today}`;
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt restarts the load
@@ -29,7 +31,9 @@ export const useAccountHistory = (days = SPARK_DAYS): AccountHistory => {
     setStatus("loading");
     const load = demo
       ? import("../fixtures.ts").then((f) => f.demoAccountHistory(from, today))
-      : getJson<DatedBalance[]>(`/api/account-history?from=${from}&to=${today}`);
+      : background
+        ? inBackground(() => getJson<DatedBalance[]>(path))
+        : getJson<DatedBalance[]>(path);
     load.then(
       (result) => {
         if (cancelled) return;
@@ -45,7 +49,7 @@ export const useAccountHistory = (days = SPARK_DAYS): AccountHistory => {
     return () => {
       cancelled = true;
     };
-  }, [demo, from, today, attempt]);
+  }, [demo, from, today, path, background, attempt]);
 
   useRouteReady(status !== "loading");
   return { rows, status, retry };

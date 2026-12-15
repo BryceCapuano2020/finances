@@ -27,8 +27,6 @@ const SKIPPED: Partial<Record<ActionName, string>> = {};
 
 const KNOWN_OVER_LIVE: Record<string, number> = {
   "transactions.search": 190,
-  "transactions.mark-reviewed": 208,
-  "goals.open": 205,
 };
 
 const title = (page: Page) => page.locator(".rv-card h2");
