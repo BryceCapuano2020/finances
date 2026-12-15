@@ -1,3 +1,6 @@
+import { shortDate } from "./dates.ts";
+import { formatNet } from "./format.ts";
+
 export interface BriefRow {
   id: string;
   date: string;
@@ -99,3 +102,13 @@ export const defaultAccepted = (accounts: ReviewAccount[]): Set<string> =>
   new Set(accounts.flatMap((a) => a.adopted.likely.map((p) => p.plaid_id)));
 
 export const rowName = (row: BriefRow | null | undefined): string => row?.merchant ?? "";
+
+export const newestFirst = <T>(items: T[], dateOf: (item: T) => string): T[] =>
+  [...items].sort((a, b) => dateOf(b).localeCompare(dateOf(a)));
+
+export const rowDate = (iso: string, today: string): string =>
+  iso.slice(0, 4) === today.slice(0, 4) ? shortDate(iso) : `${shortDate(iso)}, ${iso.slice(0, 4)}`;
+
+export const rowAmount = (cents: number): string => formatNet(-cents);
+
+export const likelyDate = (p: LikelyPair): string => p.bank?.date ?? p.ledger?.date ?? "";
