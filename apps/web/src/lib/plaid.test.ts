@@ -47,6 +47,15 @@ describe("itemView", () => {
       meta: "Ready",
     });
   });
+  it("shows a link that is still moving history as linking", () => {
+    expect(itemView(item({ status: "linking" }), NOW)).toMatchObject({
+      kind: "linking",
+      label: "Linking",
+      tone: "accent",
+      metaLabel: "History",
+      meta: "Moving",
+    });
+  });
   it("asks for a sign in on a login error", () => {
     expect(itemView(item({ error: "ITEM_LOGIN_REQUIRED" }), NOW)).toMatchObject({
       kind: "signin",

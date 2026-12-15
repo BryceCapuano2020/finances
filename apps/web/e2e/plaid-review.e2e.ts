@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { demoLinkPreview } from "../src/fixturePlaid.ts";
+import { demoPlaidItems } from "../src/fixtures.ts";
 import { goTo, openDemo } from "./helpers.ts";
 import { openLive, respond } from "./liveApi.ts";
 
@@ -164,6 +165,97 @@ test.describe("live", () => {
     await confirm(page).click();
     await expect(page.getByText("A sync is running")).toBeVisible();
     await expect(page.locator(".px-acct")).toHaveCount(3);
+  });
+
+  test("Confirm shows progress, survives a reload and lands linked", async ({ page }) => {
+    let state: Record<string, unknown> = {};
+    const linking = { status: "linking", done: 1, total: 4, error: null };
+    let confirms = 0;
+    await openLive(page, REVIEW, {
+      "GET /api/plaid/items/item5/preview": (r) => r.fulfill({ json: demoLinkPreview("item5") }),
+      "GET /api/plaid/items/item5/link": (r) => r.fulfill({ json: state }),
+      "POST /api/plaid/items/item5/confirm": (r) => {
+        confirms += 1;
+        state = linking;
+        return r.fulfill({ status: 202, json: linking });
+      },
+    });
+    await account(page, "Harbor Rewards Visa").getByRole("radio", { name: "New account" }).click();
+    await confirm(page).click();
+    await expect(page.getByRole("heading", { name: "Linking Harbor Card" })).toBeVisible();
+    await expect(page.getByRole("progressbar", { name: "Moving history" })).toHaveAttribute(
+      "aria-valuenow",
+      "1",
+    );
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Linking Harbor Card" })).toBeVisible();
+    await expect(confirm(page)).toHaveCount(0);
+    state = { ...linking, done: 3 };
+    await page.clock.runFor(2_000);
+    await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "3");
+    state = { status: "live", done: 0, total: 0, error: null };
+    await page.clock.runFor(2_000);
+    await expect(page.getByRole("heading", { name: "Harbor Card linked" })).toBeVisible();
+    expect(confirms).toBe(1);
+  });
+
+  test("a confirm that times out reads the real status instead of failing", async ({ page }) => {
+    let state: Record<string, unknown> = {};
+    await openLive(page, REVIEW, {
+      "GET /api/plaid/items/item5/preview": (r) => r.fulfill({ json: demoLinkPreview("item5") }),
+      "POST /api/plaid/items/item5/confirm": (r) => {
+        state = { status: "linking", done: 2, total: 4, error: null };
+        return r.fulfill({ status: 408, json: { error: "timeout" } });
+      },
+      "GET /api/plaid/items/item5/link": (r) => r.fulfill({ json: state }),
+    });
+    await account(page, "Harbor Rewards Visa").getByRole("radio", { name: "New account" }).click();
+    await confirm(page).click();
+    await expect(page.getByRole("heading", { name: "Linking Harbor Card" })).toBeVisible();
+    await expect(page.getByText("timeout")).toHaveCount(0);
+    await page.clock.runFor(2_000);
+    await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "2");
+  });
+
+  test("a stopped link says why and Finish linking resumes it", async ({ page }) => {
+    let state: Record<string, unknown> = {
+      status: "linking",
+      done: 2,
+      total: 4,
+      error: "D1 is busy",
+    };
+    await openLive(page, REVIEW, {
+      "GET /api/plaid/items/item5/link": (r) => r.fulfill({ json: state }),
+      "POST /api/plaid/items/item5/confirm": (r) => {
+        state = { status: "live", done: 0, total: 0, error: null };
+        return r.fulfill({
+          status: 202,
+          json: { status: "linking", done: 2, total: 4, error: null },
+        });
+      },
+    });
+    await expect(page.getByRole("heading", { name: "Linking stopped" })).toBeVisible();
+    await expect(page.getByText("D1 is busy")).toBeVisible();
+    await page.getByRole("button", { name: "Finish linking" }).click();
+    await expect(page.getByRole("heading", { name: "Linking Harbor Card" })).toBeVisible();
+    await page.clock.runFor(2_000);
+    await expect(page.getByRole("heading", { name: "Harbor Card linked" })).toBeVisible();
+  });
+
+  test("Connections offers Finish linking for a link that stopped", async ({ page }) => {
+    const items = demoPlaidItems().map((i) =>
+      i.itemId === "item5" ? { ...i, status: "linking" } : i,
+    );
+    await openLive(page, "/settings/connections", {
+      "GET /api/plaid/items": (r) => r.fulfill({ json: { items } }),
+      "GET /api/plaid/items/item5/link": (r) =>
+        r.fulfill({ json: { status: "linking", done: 1, total: 4, error: null } }),
+    });
+    const row = page.locator(".brow", { hasText: "Harbor Card" });
+    await expect(row.getByRole("img", { name: "Linking" })).toBeVisible();
+    await row.getByRole("button", { name: "Finish linking" }).click();
+    await expect(page).toHaveURL(/review\?item=item5/);
+    await expect(page.getByRole("heading", { name: "Linking Harbor Card" })).toBeVisible();
   });
 
   test("Discard posts to the discard route", async ({ page }) => {

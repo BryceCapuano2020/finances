@@ -79,6 +79,7 @@ It does not cover Swift, chart axes (`formatAxis`) or percentages.
 - Scopes are checked inside every command on the server. The `/mcp` edge check is a second line.
 - Every tool sets the read-only, destructive, idempotent and open-world hints.
 - Every write takes an idempotency key. A replay returns the first result. The same key with other input is refused.
+- The same holds for a person pressing a button. A long write, such as linking a bank, plans its steps once in D1, then runs them in `waitUntil`. A second press, a timeout or a cut Worker resumes the same steps. The screen reads the stored state, so a reload shows the truth. A refused step rolls the whole session back. `apps/api/src/sources/plaid/link-confirm.test.ts` cuts the run after every commit and checks the final ledger.
 - There is no version column on every table. That would need a migration per table, and every sync upsert would bump versions and raise false conflicts. A command may carry the expected before values instead, which its dry-run preview returns. The write batch starts with one guard per expected row. A guard that reads a different value raises an error, so D1 rolls back the whole batch and the tool answers 409 stale. The check is per field, so an agent editing notes never conflicts with a person changing the category.
 
 These checks land with the MCP code. `apps/api/test/arch/agent-safety.test.ts` lists them as todo tests, skipped until the MCP server PR. That PR turns each into a real test, including one read-only refusal per write tool.

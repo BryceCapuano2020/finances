@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { errorMessage, getJson, postJson } from "../api.ts";
+import { ApiError, errorMessage, getJson, postJson } from "../api.ts";
 import { useData } from "../data.tsx";
 import {
   confirmBody,
@@ -10,7 +10,17 @@ import {
   type Picks,
 } from "../lib/plaidReview.ts";
 
-export type ReviewStatus = "loading" | "ready" | "failed" | "saved" | "discarded";
+export type ReviewStatus = "loading" | "ready" | "linking" | "failed" | "saved" | "discarded";
+
+export interface LinkProgress {
+  status?: string;
+  done: number;
+  total: number;
+  error: string | null;
+}
+
+const POLL_MS = 1_500;
+const NO_PROGRESS: LinkProgress = { done: 0, total: 0, error: null };
 
 export const useLinkReview = (itemId: string) => {
   const { demo, edit, refresh, allAccounts, nowMs } = useData();
@@ -20,18 +30,35 @@ export const useLinkReview = (itemId: string) => {
   const [accepted, setAccepted] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [progress, setProgress] = useState<LinkProgress>(NO_PROGRESS);
+  const base = `/api/plaid/items/${encodeURIComponent(itemId)}`;
 
   const load = useCallback(() => {
     let current = true;
     setStatus("loading");
     setPreview(null);
     setError("");
-    const source = demo
-      ? import("../fixturePlaid.ts").then((m) => m.demoLinkPreview(itemId))
-      : getJson<LinkPreview>(`/api/plaid/items/${encodeURIComponent(itemId)}/preview`);
+    const linking: Promise<LinkProgress | null> = demo
+      ? Promise.resolve(null)
+      : getJson<LinkProgress>(`${base}/link`).catch(() => null);
+    const source = linking.then<LinkProgress | LinkPreview>((state) =>
+      state?.status === "linking"
+        ? state
+        : demo
+          ? import("../fixturePlaid.ts").then((m) => m.demoLinkPreview(itemId))
+          : getJson<LinkPreview>(`${base}/preview`).then((loaded) => {
+              if (state?.error) setError(state.error);
+              return loaded;
+            }),
+    );
     source.then(
       (loaded) => {
         if (!current) return;
+        if (!("accounts" in loaded)) {
+          setProgress(loaded);
+          setStatus("linking");
+          return;
+        }
         setPreview(loaded);
         setPicks(initialPicks(loaded.accounts));
         setAccepted(defaultAccepted(loaded.accounts));
@@ -42,9 +69,23 @@ export const useLinkReview = (itemId: string) => {
     return () => {
       current = false;
     };
-  }, [demo, itemId]);
+  }, [demo, itemId, base]);
 
   useEffect(load, [load]);
+
+  useEffect(() => {
+    if (status !== "linking" || progress.error) return;
+    const timer = setTimeout(async () => {
+      const state = await getJson<LinkProgress>(`${base}/link`).catch(() => null);
+      if (!state) return setProgress((p) => ({ ...p }));
+      if (state.status === "live") {
+        await refresh();
+        setStatus("saved");
+      } else if (state.status === "linking") setProgress(state);
+      else load();
+    }, POLL_MS);
+    return () => clearTimeout(timer);
+  }, [status, progress, base, refresh, load]);
 
   const nameOf = useMemo(
     () => (id: string) => allAccounts.find((a) => a.id === id)?.name,
@@ -60,6 +101,42 @@ export const useLinkReview = (itemId: string) => {
       if (!next.delete(plaidId)) next.add(plaidId);
       return next;
     });
+
+  const linked = (state: LinkProgress | undefined) => {
+    if (state?.status !== "linking") return false;
+    setProgress(state);
+    setStatus("linking");
+    return true;
+  };
+
+  const confirm = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      if (demo) return await settle("confirm", "saved");
+      const state = await postJson<LinkProgress>(`${base}/confirm`, confirmBody(picks, accepted));
+      if (linked(state)) return;
+      await refresh();
+      setStatus("saved");
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 408) linked({ ...NO_PROGRESS, status: "linking" });
+      else setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const finishLinking = async () => {
+    setBusy(true);
+    try {
+      const state = await postJson<LinkProgress>(`${base}/confirm`, { matches: {} });
+      if (!linked({ ...state, error: null })) load();
+    } catch (e) {
+      setProgress((p) => ({ ...p, error: errorMessage(e) }));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const settle = async (path: "confirm" | "discard", done: ReviewStatus) => {
     setBusy(true);
@@ -103,7 +180,9 @@ export const useLinkReview = (itemId: string) => {
     nameOf,
     pick,
     toggleLikely,
-    confirm: () => settle("confirm", "saved"),
+    progress,
+    confirm,
+    finishLinking,
     discard: () => settle("discard", "discarded"),
     retry: load,
   };

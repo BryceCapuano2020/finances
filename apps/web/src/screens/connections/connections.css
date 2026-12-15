@@ -471,3 +471,8 @@
     flex: 1;
   }
 }
+.px-linking .px-prog {
+  width: 240px;
+  max-width: 100%;
+  margin-top: 0;
+}

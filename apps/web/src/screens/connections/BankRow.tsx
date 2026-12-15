@@ -26,6 +26,7 @@ const STATE_ICONS: Record<ItemKind, LucideIcon> = {
   synced: CircleCheck,
   gathering: LoaderCircle,
   ready: Inbox,
+  linking: LoaderCircle,
   signin: KeyRound,
   expires: Clock,
   down: CloudOff,
@@ -93,13 +94,21 @@ export const BankRow = ({
       </div>
       <div className="brow-cell count">
         <div className="px-label">Accounts</div>
-        <div className="v">{item.status === "preview" ? "Pending" : accountCount}</div>
+        <div className="v">
+          {item.status === "preview" || item.status === "linking" ? "Pending" : accountCount}
+        </div>
       </div>
       <div className="brow-acts">
         {view.kind === "ready" ? (
           <Button variant="primary" onClick={onReview}>
             <Inbox aria-hidden="true" strokeWidth={2} />
             Review
+          </Button>
+        ) : null}
+        {view.kind === "linking" ? (
+          <Button variant="primary" onClick={onReview}>
+            <LoaderCircle aria-hidden="true" strokeWidth={2} />
+            Finish linking
           </Button>
         ) : null}
         {view.kind === "signin" ? (

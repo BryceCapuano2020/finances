@@ -4,20 +4,25 @@ const REPLAY_MINUTES = 5;
 const minutesFrom = (now: Date, minutes: number) =>
   new Date(now.getTime() + minutes * 60_000).toISOString();
 
-export const tryLock = async (db: D1Database, now: Date): Promise<boolean> => {
+export const tryLock = async (
+  db: D1Database,
+  now: Date,
+  name = "sync",
+  minutes = LOCK_MINUTES,
+): Promise<boolean> => {
   const result = await db
     .prepare(
-      `INSERT INTO plaid_locks (name, expires_at) VALUES ('sync', ?)
+      `INSERT INTO plaid_locks (name, expires_at) VALUES (?, ?)
        ON CONFLICT(name) DO UPDATE SET expires_at = excluded.expires_at
        WHERE plaid_locks.expires_at <= ?`,
     )
-    .bind(minutesFrom(now, LOCK_MINUTES), now.toISOString())
+    .bind(name, minutesFrom(now, minutes), now.toISOString())
     .run();
   return result.meta.changes === 1;
 };
 
-export const unlock = async (db: D1Database) => {
-  await db.prepare("DELETE FROM plaid_locks WHERE name = 'sync'").run();
+export const unlock = async (db: D1Database, name = "sync") => {
+  await db.prepare("DELETE FROM plaid_locks WHERE name = ?").bind(name).run();
 };
 
 export const firstSeen = async (
