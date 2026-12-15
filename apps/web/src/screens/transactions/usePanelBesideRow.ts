@@ -20,7 +20,7 @@ export const usePanelBesideRow = (grid: RefObject<HTMLElement | null>, openedId?
       const useBelow = below >= Math.min(card.scrollHeight, COMFORTABLE) || below >= above;
       const room = Math.max(MIN_HEIGHT, useBelow ? below : above);
       const height = Math.min(card.scrollHeight + 2, room);
-      const top = useBelow ? r.bottom + GAP : r.top - GAP - height;
+      const top = Math.max(EDGE, useBelow ? r.bottom + GAP : r.top - GAP - height);
       host.style.setProperty("--panel-max", `${room}px`);
       host.style.setProperty("--panel-top", `${top - g.top}px`);
     };
@@ -32,7 +32,7 @@ export const usePanelBesideRow = (grid: RefObject<HTMLElement | null>, openedId?
     if (!card) return () => watcher.disconnect();
     watcher.observe(card);
     card.scrollTop = 0;
-    let atBottom = true;
+    let atBottom = card.scrollHeight - card.clientHeight < 4;
     let pinnedAt = -1;
     const track = () => {
       if (card.scrollTop === pinnedAt) return;

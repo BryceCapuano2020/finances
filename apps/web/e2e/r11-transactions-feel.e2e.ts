@@ -207,4 +207,28 @@ test.describe("merchant trend tip", () => {
     await page.locator(".merchant-stack").first().click();
     await expect(drawer(page)).toBeVisible();
   });
+
+  test("the first rows open a drawer whose title is fully in view", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openDemo(page, route);
+    await page.locator(".tx-main").nth(2).click();
+    await expect(drawer(page)).toBeVisible();
+    await expect(drawer(page)).toHaveAttribute("data-placed", "");
+    await page.waitForTimeout(600);
+    const card = await drawer(page).boundingBox();
+    const title = await drawer(page).locator("h2").boundingBox();
+    expect(card?.y ?? 0).toBeGreaterThanOrEqual(16);
+    expect((title?.y ?? 0) - (card?.y ?? 0)).toBeGreaterThanOrEqual(20);
+    expect(await drawer(page).evaluate((el) => el.scrollTop)).toBe(0);
+  });
+
+  test("a long merchant name gets the free space on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await openDemo(page, route);
+    const name = page
+      .locator(".tx-block", { hasText: "Harbor Ramen Group" })
+      .locator(".merchant-name");
+    const clipped = await name.evaluate((el) => el.scrollWidth > el.clientWidth);
+    expect(clipped).toBe(false);
+  });
 });
