@@ -26,13 +26,9 @@ interface Scenario {
 const SKIPPED: Partial<Record<ActionName, string>> = {};
 
 const KNOWN_OVER_LIVE: Record<string, number> = {
-  "review.undo": 205,
-  "transactions.search": 215,
-  "transactions.filter": 238,
-  "transactions.mark-reviewed": 241,
-  "plan.set-planned": 303,
-  "goals.open": 194,
-  "rules.save": 182,
+  "transactions.search": 190,
+  "transactions.mark-reviewed": 208,
+  "goals.open": 205,
 };
 
 const title = (page: Page) => page.locator(".rv-card h2");

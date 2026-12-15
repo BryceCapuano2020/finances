@@ -28,6 +28,7 @@ import { presentAccounts } from "./lib/presentAccounts.ts";
 import { RELOAD_KEY, shouldReloadPage } from "./lib/reload.ts";
 import type { SyncStatus } from "./lib/syncStatus.ts";
 import { applyTxPatch, type TxPatch } from "./lib/transactionPatch.ts";
+import { inBackground } from "./telemetry/index.ts";
 
 export interface Loaded {
   snapshot: Snapshot;
@@ -241,7 +242,10 @@ export const DataProvider = ({
 
   const editSnapshot = useCallback(
     (change: (s: Snapshot) => Snapshot, send: () => Promise<unknown>) =>
-      edit((d) => ({ ...d, snapshot: change(d.snapshot) }), send),
+      edit(
+        (d) => ({ ...d, snapshot: change(d.snapshot) }),
+        () => inBackground(send),
+      ),
     [edit],
   );
 

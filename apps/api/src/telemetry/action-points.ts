@@ -20,7 +20,9 @@ const parseActionPoint = (raw: unknown): ActionPoint | null => {
   if (typeof input.action !== "string" || !isActionName(input.action)) return null;
   const numbers = NUMBER_FIELDS.map((field) => milliseconds(input[field]));
   const settled = input.settledMs === undefined ? numbers[0] : milliseconds(input.settledMs);
-  if (numbers.includes(null) || settled === null) return null;
+  const background =
+    input.backgroundRequests === undefined ? 0 : milliseconds(input.backgroundRequests);
+  if (numbers.includes(null) || settled === null || background === null) return null;
   const [durationMs, inputDelayMs, processingMs, presentationMs, requests, serverMs] =
     numbers as number[];
   return {
@@ -33,6 +35,7 @@ const parseActionPoint = (raw: unknown): ActionPoint | null => {
     requests,
     serverMs,
     settledMs: settled,
+    ...(background > 0 && { backgroundRequests: background }),
   } as ActionPoint;
 };
 

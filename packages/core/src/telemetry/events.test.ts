@@ -109,7 +109,7 @@ describe("client error", () => {
     const point = asClientError({ ...base, status: 503, traceId: "trace-abc-123" });
     const row = point && toAnalyticsRow(point, SINGLE_TENANT);
     expect(row?.blobs).toEqual([
-      "2",
+      "3",
       "client-error",
       "network",
       "fetch",

@@ -1,7 +1,7 @@
 import type { ActionName } from "./actions.ts";
 import type { ClientErrorPoint } from "./client-error.ts";
 
-export const POINT_VERSION = 2;
+export const POINT_VERSION = 3;
 
 export interface DbCost {
   queries: number;
@@ -29,6 +29,7 @@ export interface ActionPoint {
   requests: number;
   serverMs: number;
   settledMs: number;
+  backgroundRequests?: number;
   sessionId?: string;
   traceId?: string;
 }
@@ -102,5 +103,6 @@ export const toAnalyticsRow = (point: MetricPoint, tenant: TenantKey): Analytics
             point.requests,
             point.serverMs,
             point.settledMs,
+            point.backgroundRequests ?? 0,
           ],
         };

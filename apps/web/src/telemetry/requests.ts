@@ -3,6 +3,7 @@ import { APP_TIMING } from "./constants.ts";
 
 interface RequestSample {
   startedAt: number;
+  background: boolean;
   serverMs: number;
   settledAt: number;
   done: boolean;
@@ -11,6 +12,7 @@ interface RequestSample {
 
 export interface ServerCost {
   requests: number;
+  backgroundRequests: number;
   serverMs: number;
   settledAt: number;
 }
@@ -37,13 +39,15 @@ export const createRequestLog = (
   const cost = (found: RequestSample[]): ServerCost => ({
     requests: found.length,
     serverMs: found.reduce((sum, s) => sum + s.serverMs, 0),
-    settledAt: Math.max(0, ...found.map((s) => s.settledAt)),
+    backgroundRequests: found.filter((s) => s.background).length,
+    settledAt: Math.max(0, ...found.filter((s) => !s.background).map((s) => s.settledAt)),
   });
   return {
-    begin(startedAt: number): (serverTiming: string | null) => void {
+    begin(startedAt: number, background = false): (serverTiming: string | null) => void {
       let resolve = () => {};
       const sample: RequestSample = {
         startedAt,
+        background,
         serverMs: 0,
         settledAt: 0,
         done: false,

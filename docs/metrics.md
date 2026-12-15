@@ -10,12 +10,12 @@ The index is an opaque tenant key. Today every point uses one owner tenant. Anal
 
 The contract is `packages/core/src/telemetry`.
 
-Duration ms runs from the input event to the next paint. It cannot see an action that waits on the server before its visible change. Settled ms runs from the input start until every request attributed to the action has finished, plus the next animation frame. With no request it equals duration ms. Version 1 points have no double7, and the API stores their settled ms as duration ms.
+Duration ms runs from the input event to the next paint. It cannot see an action that waits on the server before its visible change. Settled ms runs from the input start until every blocking request attributed to the action has finished, plus the next animation frame. A blocking request is one the screen waits on. Optimistic edits send their write in the background after the snapshot has changed, so those requests count in requests and server ms but not in settled ms. With no blocking request settled ms equals duration ms. Background requests is the count of those writes. Version 1 points have no double7, and the API stores their settled ms as duration ms. Version 2 points have no double8.
 
 | Column | Request point | Action point |
 |---|---|---|
 | index1 | tenant | tenant |
-| blob1 | schema version, `2` | schema version, `2` |
+| blob1 | schema version, `3` | schema version, `3` |
 | blob2 | `request` | `action` |
 | blob3 | route pattern, such as `GET /api/transactions/:id` | action name, such as `review.confirm` |
 | blob4 | method | |
@@ -28,6 +28,7 @@ Duration ms runs from the input event to the next paint. It cannot see an action
 | double5 | rows written | requests |
 | double6 | | server ms |
 | double7 | | settled ms |
+| double8 | | background requests |
 
 ## Queries
 
