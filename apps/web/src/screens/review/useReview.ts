@@ -4,6 +4,7 @@ import { deleteJson, postJson } from "../../api.ts";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
 import { useAction } from "../../hooks/useAction.ts";
+import { useEditors } from "../../hooks/useEditors.ts";
 import { deleteRule, saveRule } from "../../lib/edits.ts";
 import { formatSigned } from "../../lib/format.ts";
 import { displayName } from "../../lib/merchant.ts";
@@ -44,6 +45,7 @@ interface Applied {
 export const useReview = () => {
   const { snapshot, allAccounts, demo, patchTransaction, editSnapshot } = useData();
   const toast = useToast();
+  const editors = useEditors();
   const [error, run] = useAction();
   const [start] = useState(() => {
     if (session.undos.length) return { items: session.items, cursor: session.cursor };
@@ -165,7 +167,7 @@ export const useReview = () => {
   };
 
   const rule = async () => {
-    if (cursor === null || !tx || item?.kind !== "review") return;
+    if (cursor === null || !tx || !item || item.kind === "refund") return;
     const categoryId = tx.categoryId;
     if (!categoryId) return setMode("picker");
     return run(async () => {
@@ -173,7 +175,7 @@ export const useReview = () => {
       const made = covering ? undefined : await createRule(tx, categoryId);
       const matcher = covering ?? made?.rule;
       const also = live.flatMap((t, index) =>
-        matcher && index !== cursor && !done[index] && items[index]?.kind === "review"
+        matcher && index !== cursor && !done[index] && items[index]?.kind !== "refund"
           ? ruleMatches(matcher, t)
             ? [{ index, tx: t }]
             : []
@@ -188,6 +190,24 @@ export const useReview = () => {
     });
   };
 
+  const payback = async () => {
+    const match = item?.match;
+    if (cursor === null || !tx || !match) return;
+    const charge = snapshot.transactions.find((t) => t.id === match.chargeId);
+    if (!charge) return;
+    return run(async () => {
+      const link = await editors.replacePayback(match.paybackId, match.chargeId);
+      await applyNow(
+        cursor,
+        { reviewed: true },
+        {
+          message: `${nameOf(tx)} paid back ${nameOf(charge)}`,
+          extraUndo: link ? () => editors.removePayback(link) : undefined,
+        },
+      );
+    });
+  };
+
   const execute = (command: Command) => {
     if (command.type === "undo") return undo();
     if (command.type === "close") return setMode("card");
@@ -195,6 +215,7 @@ export const useReview = () => {
     if (command.type === "prev") return move(-1);
     if (cursor === null || !item || !tx) return;
     if (command.type === "other") return setMode("picker");
+    if (command.type === "payback") return payback();
     const patch = patchFor(command, item, tx);
     if (command.type === "confirm")
       return patch

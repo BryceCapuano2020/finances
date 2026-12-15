@@ -5,6 +5,7 @@ export type Command =
   | { type: "other" }
   | { type: "confirm" }
   | { type: "rule" }
+  | { type: "payback" }
   | { type: "exclude" }
   | { type: "next" }
   | { type: "prev" }
@@ -24,6 +25,7 @@ const CARD: Record<string, Command> = {
   o: { type: "other" },
   e: { type: "confirm" },
   r: { type: "rule" },
+  p: { type: "payback" },
   x: { type: "exclude" },
   j: { type: "next" },
   k: { type: "prev" },

@@ -1576,7 +1576,7 @@
                 },
                 "reason": {
                   "type": "string",
-                  "enum": ["review", "refund"]
+                  "enum": ["review", "refund", "payback"]
                 },
                 "date": {
                   "type": "string",
@@ -1627,6 +1627,15 @@
                     },
                     "confirmed": {
                       "type": "boolean"
+                    }
+                  }
+                },
+                "payback_suggestion": {
+                  "type": "object",
+                  "required": ["charge_id"],
+                  "properties": {
+                    "charge_id": {
+                      "type": "string"
                     }
                   }
                 }

@@ -13,7 +13,7 @@ import { commandFor } from "./keys.ts";
 import { Next } from "./Next.tsx";
 import { pickerOrder } from "./order.ts";
 import { paidBackCents } from "./paidBack.ts";
-import { patchFor, spentPreview } from "./preview.ts";
+import { linkFor, patchFor, spentPreview } from "./preview.ts";
 import { useReview } from "./useReview.ts";
 import "./review.css";
 
@@ -126,6 +126,7 @@ export const Review = () => {
           <>
             <Card
               item={r.item}
+              charge={r.item.match ? byId.get(r.item.match.chargeId) : undefined}
               paidBack={paidBackCents(r.tx, links, byId)}
               tx={r.tx}
               account={accounts.get(r.tx.accountId) ?? ""}
@@ -135,7 +136,14 @@ export const Review = () => {
               previewOf={(command) => {
                 const patch = r.item && r.tx ? patchFor(command, r.item, r.tx) : null;
                 return patch && r.tx
-                  ? spentPreview(snapshot, today, historyFrom, r.tx, patch)
+                  ? spentPreview(
+                      snapshot,
+                      today,
+                      historyFrom,
+                      r.tx,
+                      patch,
+                      r.item ? linkFor(command, r.item) : undefined,
+                    )
                   : null;
               }}
             />

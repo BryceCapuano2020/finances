@@ -64,6 +64,11 @@ export const demoTransactions = (): Transaction[] => {
   list.at(-1)!.categoryConfidence = "low";
   add("2030-12-09", "card1", "Harbor Ramen Group", "restaurants", -8_000);
   last("t-dinner");
+  add("2030-12-09", "checking", "Dana Brooks", null, 4_000);
+  list.at(-1)!.rawDescription = "VENMO PAYMENT DANA BROOKS";
+  list.at(-1)!.notes = "Dinner";
+  list.at(-1)!.providerCategory = "TRANSFER_IN_OTHER_TRANSFER_IN";
+  last("t-dana");
   add("2030-11-12", "checking", "Maple Court Deposit Refund", "rent", 150_000);
   last("t-deposit");
   add("2030-12-10", "checking", "Sam Rivera", null, 3_000);

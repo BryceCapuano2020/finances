@@ -1,4 +1,4 @@
-import { headlineFigures } from "@finances/core";
+import { headlineFigures, type PaybackLink } from "@finances/core";
 import { coreSnapshot, type Snapshot } from "../../lib/merchant.ts";
 import type { ReviewItem, ReviewTransaction } from "./contract.ts";
 import type { Command } from "./keys.ts";
@@ -14,6 +14,7 @@ export const patchFor = (
     if (refund) return { countAsSpending: true, reviewed: true };
     return tx.categoryId ? { reviewed: true } : null;
   }
+  if (command.type === "payback") return item.match ? { reviewed: true } : null;
   if (command.type === "exclude") return { countAsSpending: false, reviewed: true };
   if (command.type === "rule")
     return !refund && tx.categoryId ? { categoryId: tx.categoryId, reviewed: true } : null;
@@ -23,6 +24,16 @@ export const patchFor = (
   }
   return null;
 };
+
+export const linkFor = (command: Command, item: ReviewItem): PaybackLink | undefined =>
+  command.type === "payback" && item.match
+    ? {
+        id: "preview",
+        chargeId: item.match.chargeId,
+        paybackId: item.match.paybackId,
+        confirmed: true,
+      }
+    : undefined;
 
 export interface SpentPreview {
   from: number;
@@ -35,11 +46,13 @@ export const spentPreview = (
   historyFrom: string,
   tx: ReviewTransaction,
   patch: ReviewPatch,
+  link?: PaybackLink,
 ): SpentPreview => {
   const spent = (s: Snapshot) =>
     headlineFigures(coreSnapshot(s), today as never, historyFrom as never).spentCents;
   const after = {
     ...snapshot,
+    paybackLinks: [...(snapshot.paybackLinks ?? []), ...(link ? [link] : [])],
     transactions: snapshot.transactions.map((t) => (t.id === tx.id ? { ...t, ...patch } : t)),
   } as Snapshot;
   return { from: spent(snapshot), to: spent(after) };

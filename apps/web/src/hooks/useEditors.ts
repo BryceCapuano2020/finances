@@ -7,7 +7,7 @@ const localId = (prefix: string): string => `${prefix}-${Date.now()}`;
 export const useEditors = () => {
   const { snapshot, demo, edit, editSnapshot, refresh } = useData();
 
-  const setPayback = async (paybackId: string, chargeId: string | null) => {
+  const replacePayback = async (paybackId: string, chargeId: string | null) => {
     const existing = (snapshot.paybackLinks ?? []).find((l) => l.paybackId === paybackId);
     const created =
       chargeId === null
@@ -26,7 +26,18 @@ export const useEditors = () => {
       () =>
         existing && !created ? deleteJson(`/api/payback-links/${existing.id}`) : Promise.resolve(),
     );
+    return created;
   };
+
+  const setPayback = async (paybackId: string, chargeId: string | null): Promise<void> => {
+    await replacePayback(paybackId, chargeId);
+  };
+
+  const removePayback = (link: PaybackLink) =>
+    editSnapshot(
+      (s) => ({ ...s, paybackLinks: (s.paybackLinks ?? []).filter((l) => l.id !== link.id) }),
+      () => (demo ? Promise.resolve() : deleteJson(`/api/payback-links/${link.id}`)),
+    );
 
   const setTags = (transactionId: string, tagIds: string[]) =>
     editSnapshot(
@@ -57,5 +68,5 @@ export const useEditors = () => {
     if (!demo) await refresh();
   };
 
-  return { setPayback, setTags, createTag, saveFilter };
+  return { setPayback, replacePayback, removePayback, setTags, createTag, saveFilter };
 };
