@@ -1,15 +1,17 @@
 export type Hit = { line: number; rule: string; text: string };
 
-const CENTS = String.raw`[\w.]*Cents\b(?!\s*\()`;
-const OP = String.raw`(?:[+\-*/]=?)(?![>=])`;
+const CENTS = String.raw`[\w.]*cents\b(?!\s*\()`;
+const OP = String.raw`(?:[+\-*/%]=?)(?![>=])`;
 
 const RULES: { rule: string; pattern: RegExp }[] = [
-  { rule: "arithmetic", pattern: new RegExp(String.raw`${CENTS}[)\]]*\s*(?<![+\-*/])${OP}`) },
+  { rule: "arithmetic", pattern: new RegExp(String.raw`${CENTS}[)\]]*\s*(?<![+\-*/%])${OP}`, "i") },
   {
     rule: "arithmetic",
-    pattern: new RegExp(String.raw`[\w)\]]\s*(?<![.+\-*/])${OP}\s*\(*${CENTS}`),
+    pattern: new RegExp(String.raw`[\w)\]]\s*(?<![.+\-*/%])${OP}\s*\(*${CENTS}`, "i"),
   },
 ];
+
+const SUMMING_REDUCE = /^[\s\S]*(?<![=<>])[+-](?!>)[\s\S]*,\s*0\s*,?\s*\)$/;
 
 const DOLLAR_SCALE = /[/*]\s*(?:100|DOLLAR|CENTS_PER_DOLLAR)\b/;
 const MONEY_WORD = /cents|dollar/i;
@@ -61,7 +63,7 @@ const blankStrings = (code: string): string => {
       out += blank;
     }
   }
-  return out;
+  return out.replace(/\b(data|aria)-/g, "$1_");
 };
 
 const callSpan = (code: string, open: number): string => {
@@ -91,12 +93,12 @@ export const moneyMath = (source: string): Hit[] => {
 
   for (const m of code.matchAll(/\.reduce\(/g)) {
     const span = callSpan(code, m.index + m[0].length - 1);
-    if (/\+/.test(span) && new RegExp(CENTS).test(span)) add(lineOf(code, m.index), "reduce");
+    if (SUMMING_REDUCE.test(span)) add(lineOf(code, m.index), "reduce");
   }
 
   for (const m of code.matchAll(/Math\.(?:round|floor|ceil|trunc)\(/g)) {
     const span = callSpan(code, m.index + m[0].length - 1);
-    if (new RegExp(CENTS).test(span) || DOLLAR_SCALE.test(span))
+    if (new RegExp(CENTS, "i").test(span) || DOLLAR_SCALE.test(span))
       add(lineOf(code, m.index), "rounding");
   }
 

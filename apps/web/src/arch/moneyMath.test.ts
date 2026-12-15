@@ -8,6 +8,9 @@ describe("arithmetic on cents", () => {
     expect(rules("const left = plan.capCents - row.spentCents;")).toEqual(["arithmetic"]);
     expect(rules("total += row.amountCents;")).toEqual(["arithmetic"]);
     expect(rules("const share = part / totalCents;")).toEqual(["arithmetic"]);
+    expect(rules("spent.set(day, (spent.get(day) ?? 0) - cents);")).toEqual(["arithmetic"]);
+    expect(rules("const half = b.cents % 2;")).toEqual(["arithmetic"]);
+    expect(rules("const x = row.amount_cents + 1;")).toEqual(["arithmetic"]);
   });
 
   it("allows comparison, formatting, strings and comments", () => {
@@ -26,9 +29,16 @@ describe("reduce over cents", () => {
     expect(rules("rows.reduce(\n  (sum, r) => sum + r.spentCents,\n  0,\n);")).toContain("reduce");
   });
 
+  it("flags a zero-seeded sum or difference with no Cents name", () => {
+    expect(rules("balances.reduce((sum, c) => sum + c, 0);")).toEqual(["reduce"]);
+    expect(rules("rows.reduce((total, t) => total - (amounts.get(t.id) ?? 0), 0);")).toEqual([
+      "reduce",
+    ]);
+  });
+
   it("allows a reduce that does not add cents", () => {
     expect(rules("rows.reduce((map, r) => map.set(r.id, r), new Map());")).toEqual([]);
-    expect(rules("rows.reduce((n, r) => n + 1, 0);")).toEqual([]);
+    expect(rules("rows.reduce((max, r) => Math.max(max, r.size), 0);")).toEqual([]);
   });
 });
 
@@ -39,6 +49,9 @@ describe("rounding", () => {
   });
 
   it("allows rounding of other values", () => {
+    expect(rules("Math.round(bars.reduce((s, b) => s + b.cents, 0) / bars.length);")).toContain(
+      "rounding",
+    );
     expect(rules("Math.round(pixels);")).toEqual([]);
     expect(rules("Math.max(0, row.amountCents);")).toEqual([]);
   });

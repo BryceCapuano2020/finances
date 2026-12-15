@@ -13,11 +13,14 @@ const ALLOWLIST: string[] = [
   "charts/MonthBars.tsx",
   "charts/ObjectCharts.tsx",
   "charts/SankeyChart.tsx",
+  "components/object/ObjectLayout.tsx",
   "fixturePlaid.ts",
   "fixtures.ts",
   "lib/budget.ts",
   "lib/cashflow.ts",
+  "lib/chartScale.ts",
   "lib/connections.ts",
+  "lib/countedList.ts",
   "lib/fixedChecklist.ts",
   "lib/format.ts",
   "lib/hero.ts",
@@ -28,8 +31,10 @@ const ALLOWLIST: string[] = [
   "lib/recurring.ts",
   "lib/sankeyLayout.ts",
   "lib/sankeyView.ts",
+  "lib/spendChart.ts",
   "lib/trend.ts",
   "lib/yearSection.ts",
+  "screens/Accounts.tsx",
   "screens/CashFlowScreen.tsx",
   "screens/budget/PlanGroup.tsx",
   "screens/budget/SuggestBudget.tsx",
@@ -37,7 +42,11 @@ const ALLOWLIST: string[] = [
   "screens/categories/merge.ts",
   "screens/dashboard/Breakdown.tsx",
   "screens/dashboard/CalendarSection.tsx",
+  "screens/objects/MerchantObject.tsx",
+  "telemetry/requests.ts",
 ];
+
+const MAX_ALLOWLIST = 34;
 
 const sources = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -74,6 +83,10 @@ describe("figures come from core", () => {
     const dirty = new Set(offenders().map(({ file }) => file));
     const stale = ALLOWLIST.filter((file) => !dirty.has(file));
     expect(stale, "These files no longer have money math. Remove them from ALLOWLIST.").toEqual([]);
+  });
+
+  it("only shrinks: growing the list means raising MAX_ALLOWLIST in the same diff", () => {
+    expect(ALLOWLIST.length).toBeLessThanOrEqual(MAX_ALLOWLIST);
   });
 
   it("keeps the allowlist sorted", () => {
