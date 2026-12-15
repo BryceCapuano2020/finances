@@ -5,7 +5,7 @@ import {
   type WriteFixture,
   writeFixture,
 } from "../../../../test/mcp/write-fixture.ts";
-import type { Outcome, WriteResult } from "../../contract.ts";
+import { type Outcome, TOOL_ORDER, type WriteResult } from "../../contract.ts";
 import { WRITE_TOOLS } from "./index.ts";
 
 type Case = {
@@ -51,6 +51,16 @@ const CASES: Record<string, Case> = {
       actions: { setCategoryId: "c2" },
     }),
   },
+  reorder_rules: {
+    args: async (f) => {
+      const added = await f.ledger.createRule({
+        criteria: { merchant: { op: "contains", value: "Bus" } },
+        actions: { setCategoryId: "c2" },
+      });
+      return { order: [added.id, "r0"] };
+    },
+  },
+  apply_rules: { args: () => ({ rule: "r0" }) },
   set_plan: {
     args: () => ({
       month: "2030-01",
@@ -60,13 +70,35 @@ const CASES: Record<string, Case> = {
       ],
       savings_target_cents: 50_000,
       sinking_funds: [{ category: "Household", target_cents: 60_000, due_date: "2030-12-01" }],
+      off_category_ids: ["c2"],
     }),
   },
-  save_category: { args: () => ({ name: "Pets", group: "Life", kind: "expense" }) },
+  save_category: {
+    args: () => ({
+      name: "Pets",
+      group: "Life",
+      kind: "expense",
+      variability: "fixed",
+      rollover: true,
+      emoji: "p",
+    }),
+  },
+  merge_categories: { args: () => ({ from: "Household", into: "Groceries" }) },
   save_tag: { args: () => ({ name: "Holiday" }) },
   save_goal: {
-    args: () => ({ name: "House", target_cents: 300_000, account_ids: ["Everyday Checking"] }),
+    args: () => ({
+      name: "House",
+      target_cents: 300_000,
+      current_cents: 25_000,
+      account_ids: ["Everyday Checking"],
+    }),
     outside: () => ({ id: "g0", account_ids: ["a2"] }),
+  },
+  save_saved_filter: {
+    args: () => ({
+      name: "Big spends",
+      query: { category: ["Groceries"], tag: ["Trip"], min_cents: 5_000, direction: "out" },
+    }),
   },
   update_account: {
     args: () => ({ account: "a1", name: "Bills", hidden: true }),
@@ -100,6 +132,8 @@ const CASES: Record<string, Case> = {
   },
   set_preferences: { args: () => ({ values: { showCents: true, spendingChart: "difference" } }) },
 };
+
+const PREVIEW_SUMMARIZES = new Set(["merge_categories"]);
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -140,28 +174,9 @@ const logged = async (f: WriteFixture, id: string | null) => {
 };
 
 describe("write tools", () => {
-  it("lists all 14 writes in the contract order", () => {
-    expect(WRITE_TOOLS.map((t) => t.name)).toEqual(
-      Object.keys(CASES).sort((a, b) => {
-        const order = [
-          "update_transactions",
-          "link_transactions",
-          "delete_transactions",
-          "save_rule",
-          "set_plan",
-          "save_category",
-          "save_tag",
-          "save_goal",
-          "update_account",
-          "decide",
-          "import_statement",
-          "delete_item",
-          "undo_change",
-          "set_preferences",
-        ];
-        return order.indexOf(a) - order.indexOf(b);
-      }),
-    );
+  it("covers every write tool, in the contract order", () => {
+    expect(WRITE_TOOLS.map((t) => t.name)).toEqual(TOOL_ORDER.filter((name) => name in CASES));
+    expect(Object.keys(CASES).sort()).toEqual(WRITE_TOOLS.map((t) => t.name).sort());
     expect(WRITE_TOOLS.filter((t) => t.annotations.destructiveHint).map((t) => t.name)).toEqual([
       "delete_transactions",
       "delete_item",
@@ -217,6 +232,7 @@ describe("write tools", () => {
       expect(real.rows_changed).toBe(dry.rows_changed);
       expect(plain(real.rows)).toEqual(plain(dry.rows));
       const log = await logged(f, real.change_id);
+      if (PREVIEW_SUMMARIZES.has(name)) return;
       expect(plain(log?.rows ?? [])).toEqual(plain(dry.rows));
       expect(log?.rows_count).toBe(real.rows_changed);
     });

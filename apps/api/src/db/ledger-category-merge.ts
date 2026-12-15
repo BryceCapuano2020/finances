@@ -5,6 +5,10 @@ type MergeOutcome = "merged" | "same" | "missing" | "kind";
 
 export interface LedgerCategoryMerge {
   mergeCategory(fromId: string, intoId: string): Promise<MergeOutcome>;
+  mergeCategoryLogged(
+    fromId: string,
+    intoId: string,
+  ): Promise<{ outcome: MergeOutcome; changeId: string | null }>;
 }
 
 const swap = (ids: string[], from: string, into: string) => [
@@ -92,13 +96,16 @@ export const ledgerCategoryMerge = (db: D1Database, log: ChangeLog): LedgerCateg
     ];
   };
 
-  return {
-    async mergeCategory(fromId, intoId) {
-      if (fromId === intoId) return "same";
-      const [fromKind, intoKind] = await Promise.all([kindOf(fromId), kindOf(intoId)]);
-      if (fromKind === undefined || intoKind === undefined) return "missing";
-      if (fromKind !== intoKind) return "kind";
-      await log.write(captures(fromId, intoId), [
+  const merge: LedgerCategoryMerge["mergeCategoryLogged"] = async (fromId, intoId) => {
+    if (fromId === intoId) return { outcome: "same", changeId: null };
+    const [fromKind, intoKind] = await Promise.all([kindOf(fromId), kindOf(intoId)]);
+    if (fromKind === undefined || intoKind === undefined)
+      return { outcome: "missing", changeId: null };
+    if (fromKind !== intoKind) return { outcome: "kind", changeId: null };
+    const changeId = log.callBatch ?? crypto.randomUUID();
+    await log.write(
+      captures(fromId, intoId),
+      [
         update("UPDATE transactions SET category_id = ? WHERE category_id = ?", intoId, fromId),
         update(
           "UPDATE transaction_overrides SET category_id = ? WHERE category_id = ?",
@@ -129,8 +136,14 @@ export const ledgerCategoryMerge = (db: D1Database, log: ChangeLog): LedgerCateg
           intoId,
         ),
         update("DELETE FROM categories WHERE id = ?", fromId),
-      ]);
-      return "merged";
-    },
+      ],
+      { id: changeId },
+    );
+    return { outcome: "merged", changeId };
+  };
+
+  return {
+    mergeCategory: async (fromId, intoId) => (await merge(fromId, intoId)).outcome,
+    mergeCategoryLogged: merge,
   };
 };

@@ -18,6 +18,7 @@ export interface PlanEdit {
   lines?: PlanLine[];
   savings_target_cents?: number;
   sinking_funds?: SinkingFundArg[];
+  off_category_ids?: string[];
   copy_last_month?: boolean;
 }
 
@@ -42,11 +43,20 @@ export const setPlanArgs: Args = {
     maxItems: 50,
     optional: true,
   },
+  off_category_ids: {
+    kind: "list",
+    of: { kind: "ref", relation: "category" },
+    maxItems: 200,
+    optional: true,
+    description: "Categories left out of the plan. Replaces the list",
+  },
   copy_last_month: { kind: "boolean", optional: true },
 };
 
 const touchesSettings = (input: PlanEdit) =>
-  input.savings_target_cents !== undefined || input.sinking_funds !== undefined;
+  input.savings_target_cents !== undefined ||
+  input.sinking_funds !== undefined ||
+  input.off_category_ids !== undefined;
 
 const settingsOp = (current: ChangeRecord | null, input: PlanEdit): Op => ({
   kind: "upsert",
@@ -55,7 +65,9 @@ const settingsOp = (current: ChangeRecord | null, input: PlanEdit): Op => ({
   values: {
     savings_target_cents: input.savings_target_cents ?? current?.savings_target_cents ?? 0,
     capped_category_ids_json: current?.capped_category_ids_json ?? "[]",
-    off_category_ids_json: current?.off_category_ids_json ?? "[]",
+    off_category_ids_json: input.off_category_ids
+      ? JSON.stringify(input.off_category_ids)
+      : (current?.off_category_ids_json ?? "[]"),
     sinking_funds_json: input.sinking_funds
       ? JSON.stringify(
           input.sinking_funds.map((f) => ({
@@ -81,17 +93,24 @@ export const setPlan: Command<PlanEdit> = {
       { table: "categories", key: { id: l.category } },
     ]),
     ...(input.sinking_funds ?? []).map((f) => ({ table: "categories", key: { id: f.category } })),
+    ...(input.off_category_ids ?? []).map((id) => ({ table: "categories", key: { id } })),
     { table: "budget_settings", key: { id: 1 } },
   ],
 
   plan(rows, input) {
     const lines = input.lines ?? [];
     if (!lines.length && !touchesSettings(input))
-      return refused("invalid_input", "give lines, savings_target_cents or sinking_funds");
-    const funds = rows.slice(lines.length * 2, -1);
+      return refused(
+        "invalid_input",
+        "give lines, savings_target_cents, sinking_funds or off_category_ids",
+      );
+    const fundCount = input.sinking_funds?.length ?? 0;
+    const funds = rows.slice(lines.length * 2, lines.length * 2 + fundCount);
+    const off = rows.slice(lines.length * 2 + fundCount, -1);
     const missing = [
       ...lines.filter((_, i) => !rows[i * 2 + 1]).map((l) => l.category),
       ...(input.sinking_funds ?? []).filter((_, i) => !funds[i]).map((f) => f.category),
+      ...(input.off_category_ids ?? []).filter((_, i) => !off[i]),
     ];
     if (missing.length) return refused("not_found", "category not found", { categories: missing });
     const lineOps = lines.flatMap((l, i): Op[] => {

@@ -2563,6 +2563,227 @@
       }
     },
     {
+      "name": "reorder_rules",
+      "title": "Reorder rules",
+      "scope": "ledger:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["order"],
+        "properties": {
+          "order": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 500,
+            "description": "Every rule id once, first to last"
+          },
+          "expected": {
+            "description": "{ entity_id: { field: before } } from a dry run"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Preview only, writes nothing"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "A replay returns the first result"
+          },
+          "preview_handle": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "From a dry run. Needed above 100 rows"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "required": [
+          "change_id",
+          "dry_run",
+          "rows_changed",
+          "rows",
+          "more_rows",
+          "summary",
+          "daily_rows_left"
+        ],
+        "properties": {
+          "change_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "rows_changed": {
+            "type": "integer"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["entity", "entity_id", "field", "before", "after"],
+              "properties": {
+                "entity": {
+                  "type": "string"
+                },
+                "entity_id": {
+                  "type": "string"
+                },
+                "field": {
+                  "type": "string"
+                },
+                "before": {},
+                "after": {},
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "more_rows": {
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "preview_handle": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "daily_rows_left": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "name": "apply_rules",
+      "title": "Apply rules",
+      "scope": "ledger:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "rule": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Rule id. Omit to run all rules"
+          },
+          "expected": {
+            "description": "{ entity_id: { field: before } } from a dry run"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Preview only, writes nothing"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "A replay returns the first result"
+          },
+          "preview_handle": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "From a dry run. Needed above 100 rows"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "required": [
+          "change_id",
+          "dry_run",
+          "rows_changed",
+          "rows",
+          "more_rows",
+          "summary",
+          "daily_rows_left"
+        ],
+        "properties": {
+          "change_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "rows_changed": {
+            "type": "integer"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["entity", "entity_id", "field", "before", "after"],
+              "properties": {
+                "entity": {
+                  "type": "string"
+                },
+                "entity_id": {
+                  "type": "string"
+                },
+                "field": {
+                  "type": "string"
+                },
+                "before": {},
+                "after": {},
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "more_rows": {
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "preview_handle": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "daily_rows_left": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
       "name": "set_plan",
       "title": "Set plan",
       "scope": "ledger:write",
@@ -2633,6 +2854,15 @@
               }
             },
             "maxItems": 50
+          },
+          "off_category_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 200,
+            "description": "Categories left out of the plan. Replaces the list"
           },
           "copy_last_month": {
             "type": "boolean"
@@ -2756,11 +2986,140 @@
             "type": "string",
             "enum": ["income", "expense", "transfer"]
           },
+          "variability": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["fixed", "flexible", "non_monthly"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rollover": {
+            "type": "boolean"
+          },
+          "emoji": {
+            "type": "string",
+            "maxLength": 16
+          },
           "disabled": {
             "type": "boolean"
           },
           "expected": {
             "description": "{ entity_id: { field: before } } from a dry run"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Preview only, writes nothing"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "A replay returns the first result"
+          },
+          "preview_handle": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "From a dry run. Needed above 100 rows"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "required": [
+          "change_id",
+          "dry_run",
+          "rows_changed",
+          "rows",
+          "more_rows",
+          "summary",
+          "daily_rows_left"
+        ],
+        "properties": {
+          "change_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "rows_changed": {
+            "type": "integer"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["entity", "entity_id", "field", "before", "after"],
+              "properties": {
+                "entity": {
+                  "type": "string"
+                },
+                "entity_id": {
+                  "type": "string"
+                },
+                "field": {
+                  "type": "string"
+                },
+                "before": {},
+                "after": {},
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "more_rows": {
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "preview_handle": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "daily_rows_left": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "name": "merge_categories",
+      "title": "Merge categories",
+      "scope": "ledger:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from", "into"],
+        "properties": {
+          "from": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Category id or name to remove"
+          },
+          "into": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Category id or name to keep"
           },
           "dry_run": {
             "type": "boolean",
@@ -2986,6 +3345,10 @@
             "type": "integer",
             "minimum": 0
           },
+          "current_cents": {
+            "type": "integer",
+            "minimum": 0
+          },
           "target_month": {
             "anyOf": [
               {
@@ -3006,6 +3369,176 @@
             "items": {
               "type": "string"
             }
+          },
+          "expected": {
+            "description": "{ entity_id: { field: before } } from a dry run"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Preview only, writes nothing"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "A replay returns the first result"
+          },
+          "preview_handle": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "From a dry run. Needed above 100 rows"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "required": [
+          "change_id",
+          "dry_run",
+          "rows_changed",
+          "rows",
+          "more_rows",
+          "summary",
+          "daily_rows_left"
+        ],
+        "properties": {
+          "change_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "rows_changed": {
+            "type": "integer"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["entity", "entity_id", "field", "before", "after"],
+              "properties": {
+                "entity": {
+                  "type": "string"
+                },
+                "entity_id": {
+                  "type": "string"
+                },
+                "field": {
+                  "type": "string"
+                },
+                "before": {},
+                "after": {},
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "more_rows": {
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "preview_handle": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "daily_rows_left": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "name": "save_saved_filter",
+      "title": "Save filter",
+      "scope": "ledger:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "query": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "from": {
+                "type": "string",
+                "format": "date"
+              },
+              "to": {
+                "type": "string",
+                "format": "date"
+              },
+              "min_cents": {
+                "type": "integer"
+              },
+              "max_cents": {
+                "type": "integer"
+              },
+              "reviewed": {
+                "type": "boolean"
+              },
+              "direction": {
+                "type": "string",
+                "enum": ["in", "out"]
+              },
+              "unmatched": {
+                "type": "boolean"
+              },
+              "account": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "maxItems": 50
+              },
+              "category": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "maxItems": 50
+              },
+              "tag": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "maxItems": 50
+              }
+            },
+            "description": "Replaces the whole query. Account, category and tag take ids or names"
           },
           "expected": {
             "description": "{ entity_id: { field: before } } from a dry run"
@@ -3128,6 +3661,10 @@
           },
           "hidden": {
             "type": "boolean"
+          },
+          "source": {
+            "type": "string",
+            "enum": ["manual"]
           },
           "expected": {
             "description": "{ entity_id: { field: before } } from a dry run"
@@ -3619,9 +4156,12 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["change_id"],
         "properties": {
           "change_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "session_id": {
             "type": "string",
             "minLength": 1
           },
