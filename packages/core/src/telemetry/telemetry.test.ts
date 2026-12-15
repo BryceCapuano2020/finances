@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  ACTION_TIERS,
+  ACTIONS,
+  actionLimitMs,
   addDbCost,
   asTenantKey,
   emptyDbCost,
@@ -7,6 +10,7 @@ import {
   isActionName,
   parseServerTiming,
   SINGLE_TENANT,
+  TIER_LIMIT_MS,
   toAnalyticsRow,
 } from "./index.ts";
 
@@ -97,5 +101,24 @@ describe("metric points", () => {
   it("knows its action names", () => {
     expect(isActionName("review.confirm")).toBe(true);
     expect(isActionName("review.made-up")).toBe(false);
+  });
+});
+
+describe("action tiers", () => {
+  it("gives every action a tier with a limit", () => {
+    for (const name of ACTIONS) expect(TIER_LIMIT_MS[ACTION_TIERS[name]]).toBeGreaterThan(0);
+  });
+
+  it("limits grow from in place to data swap to room change", () => {
+    expect([TIER_LIMIT_MS.inPlace, TIER_LIMIT_MS.dataSwap, TIER_LIMIT_MS.roomChange]).toEqual([
+      100, 200, 300,
+    ]);
+  });
+
+  it("looks up the limit by action name", () => {
+    expect(actionLimitMs("review.confirm")).toBe(100);
+    expect(actionLimitMs("transactions.filter")).toBe(200);
+    expect(actionLimitMs("nav.route")).toBe(300);
+    expect(actionLimitMs("review.undo")).toBe(200);
   });
 });
