@@ -9,13 +9,14 @@ import {
 } from "@finances/core";
 import type { OverridableLedger } from "../../db/ledger.ts";
 import { chunked } from "../../db/write/chunks.ts";
+import type { CommandOutcome } from "../../db/write/run.ts";
 import { relatedIds } from "./bank-rows.ts";
 import type { PlaidApi } from "./client.ts";
 import type { PlaidItem, PlaidItems } from "./items.ts";
 import { type AccountPlan, fetchItem, monarchAccounts, planAccount } from "./link-preview.ts";
 import { syncRuns } from "./runs.ts";
 import { syncItemTransactions } from "./sync-item.ts";
-import { committed, itemRun, syncLedger, toBankAccounts } from "./writes.ts";
+import { itemRun, syncLedger, toBankAccounts } from "./writes.ts";
 
 const CHUNK = 200;
 
@@ -30,6 +31,26 @@ export interface ConfirmDeps {
   items: PlaidItems;
   now: Date;
   timeZone: string | undefined;
+  ledger?: OverridableLedger;
+}
+
+type Command = "sync_accounts" | "link_account" | "adopt_history" | "finish";
+
+interface Step {
+  command: Command;
+  input: unknown;
+}
+
+interface Finish {
+  accounts: string[];
+  products: string[];
+}
+
+export interface LinkState {
+  status: string;
+  done: number;
+  total: number;
+  error: string | null;
 }
 
 interface Settled {
@@ -111,61 +132,37 @@ const adoptChunks = async (db: D1Database, plan: AccountPlan, settled: Settled) 
 const chosen = (pick: string | null | undefined, open: Map<string, unknown>) =>
   pick == null ? null : open.has(pick) ? pick : false;
 
-const linkAccounts = async (
-  deps: ConfirmDeps,
-  ledger: OverridableLedger,
-  item: PlaidItem,
-  plans: AccountPlan[],
-  body: Confirmation,
-  sessionId: string,
-) => {
-  const options = itemRun(item, sessionId);
-  const accepted = new Set(body.likelyAccepted ?? []);
-  for (const plan of plans) {
-    committed(
-      linkAccount.name,
-      await ledger.run(
-        linkAccount,
-        {
-          plaid_account: plan.account.id,
-          item_id: item.itemId,
-          monarch_account: plan.monarch?.id ?? null,
-        },
-        options,
-      ),
-    );
-    if (!plan.monarch || !plan.matches) continue;
-    for (const input of await adoptChunks(deps.db, plan, settle(plan.matches, accepted)))
-      committed(adoptHistory.name, await ledger.run(adoptHistory, input, options));
-  }
-};
+const COMMANDS = {
+  sync_accounts: syncAccounts,
+  link_account: linkAccount,
+  adopt_history: adoptHistory,
+} as const;
 
-export const confirmLink = async (deps: ConfirmDeps, item: PlaidItem, body: Confirmation) => {
-  const stamp = deps.now.toISOString();
-  const ledger = syncLedger(deps.db, () => stamp);
+export const linkSession = (itemId: string) => `link:${itemId}`;
+
+const leftover = async (db: D1Database, itemId: string) =>
+  (await db
+    .prepare(
+      "SELECT 1 FROM change_batches WHERE session_id = ? AND undone_by IS NULL AND undoes IS NULL",
+    )
+    .bind(linkSession(itemId))
+    .first()) !== null;
+
+const planSteps = async (
+  deps: ConfirmDeps,
+  item: PlaidItem,
+  body: Confirmation,
+): Promise<{ ok: false; error: string } | { ok: true; steps: Step[] }> => {
+  if (await leftover(deps.db, item.itemId))
+    return { ok: false, error: "Undo the earlier link in Activity, then Confirm" };
   const fetched = await fetchItem(deps.api, item, deps.now);
-  if (!fetched.historyReady) return { ok: false as const, error: "History is still loading" };
+  if (!fetched.historyReady) return { ok: false, error: "History is still loading" };
   const open = new Map((await monarchAccounts(deps.db)).map((m) => [m.id, m]));
   const picks = fetched.accounts.map((a) => chosen(body.matches[a.id], open));
-  if (picks.includes(false)) return { ok: false as const, error: "Unknown Monarch account" };
+  if (picks.includes(false)) return { ok: false, error: "Unknown Monarch account" };
   const taken = picks.filter((p): p is string => typeof p === "string");
   if (new Set(taken).size !== taken.length)
-    return { ok: false as const, error: "A Monarch account is matched twice" };
-
-  const sessionId = `link:${item.itemId}`;
-  committed(
-    syncAccounts.name,
-    await ledger.run(
-      syncAccounts,
-      { item_id: item.itemId, accounts: toBankAccounts(fetched.accounts) },
-      itemRun(item, sessionId),
-    ),
-  );
-  await deps.items.linkAccounts(
-    item.itemId,
-    fetched.accounts.map((a) => a.id),
-  );
-  await deps.items.setProducts(item.itemId, fetched.products);
+    return { ok: false, error: "A Monarch account is matched twice" };
   const plans = await Promise.all(
     fetched.accounts.map((account, i) => {
       const pick = picks[i] || null;
@@ -178,23 +175,160 @@ export const confirmLink = async (deps: ConfirmDeps, item: PlaidItem, body: Conf
       );
     }),
   );
-  await linkAccounts(deps, ledger, item, plans, body, sessionId);
+  const accepted = new Set(body.likelyAccepted ?? []);
+  const steps: Step[] = [
+    {
+      command: "sync_accounts",
+      input: { item_id: item.itemId, accounts: toBankAccounts(fetched.accounts) },
+    },
+  ];
+  for (const plan of plans) {
+    steps.push({
+      command: "link_account",
+      input: {
+        plaid_account: plan.account.id,
+        item_id: item.itemId,
+        monarch_account: plan.monarch?.id ?? null,
+      },
+    });
+    if (!plan.monarch || !plan.matches) continue;
+    for (const input of await adoptChunks(deps.db, plan, settle(plan.matches, accepted)))
+      steps.push({ command: "adopt_history", input });
+  }
+  const finish: Finish = {
+    accounts: fetched.accounts.map((a) => a.id),
+    products: fetched.products,
+  };
+  steps.push({ command: "finish", input: finish });
+  return { ok: true, steps };
+};
 
-  const run = fetched.products.includes("transactions")
-    ? await syncItemTransactions(
-        {
-          api: deps.api,
-          db: deps.db,
-          items: deps.items,
-          runs: syncRuns(deps.db),
-          ledger,
-          now: () => stamp,
-          timeZone: deps.timeZone,
-        },
-        { ...item, cursor: null },
+const inPreview = "EXISTS (SELECT 1 FROM plaid_items WHERE item_id = ? AND status = 'preview')";
+
+const claim = async (db: D1Database, itemId: string, steps: Step[], now: string) => {
+  const results = await db.batch([
+    db
+      .prepare(`DELETE FROM plaid_link_steps WHERE item_id = ? AND ${inPreview}`)
+      .bind(itemId, itemId),
+    ...steps.map((step, seq) =>
+      db
+        .prepare(
+          `INSERT INTO plaid_link_steps (item_id, seq, command, input_json)
+           SELECT ?, ?, ?, ? WHERE ${inPreview}`,
+        )
+        .bind(itemId, seq, step.command, JSON.stringify(step.input), itemId),
+    ),
+    db
+      .prepare(
+        "UPDATE plaid_items SET status = 'linking', link_error = NULL, updated_at = ? WHERE item_id = ? AND status = 'preview'",
       )
+      .bind(now, itemId),
+  ]);
+  return results.at(-1)?.meta.changes === 1;
+};
+
+export const startLink = async (deps: ConfirmDeps, item: PlaidItem, body: Confirmation) => {
+  if (item.status !== "preview") return { ok: true as const };
+  const planned = await planSteps(deps, item, body);
+  if (!planned.ok) return planned;
+  await claim(deps.db, item.itemId, planned.steps, deps.now.toISOString());
+  return { ok: true as const };
+};
+
+export const linkState = async (db: D1Database, itemId: string): Promise<LinkState | null> => {
+  const row = await db
+    .prepare(
+      `SELECT status, link_error,
+         (SELECT COUNT(*) FROM plaid_link_steps s WHERE s.item_id = i.item_id) AS total,
+         (SELECT COUNT(*) FROM plaid_link_steps s WHERE s.item_id = i.item_id AND done_at IS NOT NULL) AS done
+       FROM plaid_items i WHERE item_id = ?`,
+    )
+    .bind(itemId)
+    .first<{ status: string; link_error: string | null; total: number; done: number }>();
+  return row
+    ? { status: row.status, done: row.done, total: row.total, error: row.link_error }
     : null;
-  await deps.items.setStatus(item.itemId, "live", stamp);
-  await deps.items.markSynced(item.itemId, stamp);
-  return { ok: true as const, linkSession: sessionId, runId: run?.runId ?? null };
+};
+
+const nextStep = (db: D1Database, itemId: string) =>
+  db
+    .prepare(
+      "SELECT seq, command, input_json FROM plaid_link_steps WHERE item_id = ? AND done_at IS NULL ORDER BY seq LIMIT 1",
+    )
+    .bind(itemId)
+    .first<{ seq: number; command: Command; input_json: string }>();
+
+const setError = (db: D1Database, itemId: string, error: string | null) =>
+  db.prepare("UPDATE plaid_items SET link_error = ? WHERE item_id = ?").bind(error, itemId).run();
+
+const finishLink = async (
+  deps: ConfirmDeps,
+  ledger: OverridableLedger,
+  item: PlaidItem,
+  finish: Finish,
+  stamp: string,
+) => {
+  await deps.items.linkAccounts(item.itemId, finish.accounts);
+  await deps.items.setProducts(item.itemId, finish.products);
+  if (finish.products.includes("transactions"))
+    await syncItemTransactions(
+      {
+        api: deps.api,
+        db: deps.db,
+        items: deps.items,
+        runs: syncRuns(deps.db),
+        ledger,
+        now: () => stamp,
+        timeZone: deps.timeZone,
+      },
+      { ...item, cursor: null },
+    );
+  await deps.db.batch([
+    deps.db.prepare("DELETE FROM plaid_link_steps WHERE item_id = ?").bind(item.itemId),
+    deps.db
+      .prepare(
+        "UPDATE plaid_items SET status = 'live', link_error = NULL, last_synced_at = ?, updated_at = ? WHERE item_id = ?",
+      )
+      .bind(stamp, stamp, item.itemId),
+  ]);
+};
+
+const refusal = (command: string, outcome: CommandOutcome) =>
+  outcome.ok ? null : `${command} refused: ${outcome.message}`;
+
+export const advanceLink = async (
+  deps: ConfirmDeps,
+  item: PlaidItem,
+  until: number,
+  rollback: (message: string) => Promise<void>,
+) => {
+  const stamp = deps.now.toISOString();
+  const ledger = deps.ledger ?? syncLedger(deps.db, () => stamp);
+  const options = itemRun(item, linkSession(item.itemId));
+  try {
+    await setError(deps.db, item.itemId, null);
+    for (let step = await nextStep(deps.db, item.itemId); step; ) {
+      const input: unknown = JSON.parse(step.input_json);
+      if (step.command === "finish") {
+        await finishLink(deps, ledger, item, input as Finish, stamp);
+        return "live" as const;
+      }
+      const command = COMMANDS[step.command] as (typeof COMMANDS)["sync_accounts"];
+      const refused = refusal(command.name, await ledger.run(command, input, options));
+      if (refused) {
+        await rollback(refused);
+        return "failed" as const;
+      }
+      await deps.db
+        .prepare("UPDATE plaid_link_steps SET done_at = ? WHERE item_id = ? AND seq = ?")
+        .bind(stamp, item.itemId, step.seq)
+        .run();
+      if (Date.now() > until) return "linking" as const;
+      step = await nextStep(deps.db, item.itemId);
+    }
+    return "linking" as const;
+  } catch (e) {
+    await setError(deps.db, item.itemId, e instanceof Error ? e.message : String(e));
+    throw e;
+  }
 };

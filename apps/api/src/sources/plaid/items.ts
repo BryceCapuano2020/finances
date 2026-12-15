@@ -1,7 +1,7 @@
 import type { ItemPatch } from "./health.ts";
 import type { TokenVault } from "./vault.ts";
 
-export type ItemStatus = "preview" | "live" | "paused";
+export type ItemStatus = "preview" | "linking" | "live" | "paused";
 
 interface Row {
   item_id: string;
@@ -231,6 +231,7 @@ export const plaidItems = (db: D1Database, vault: TokenVault) => {
     async remove(itemId: string) {
       await db.batch([
         db.prepare("DELETE FROM plaid_item_accounts WHERE item_id = ?").bind(itemId),
+        db.prepare("DELETE FROM plaid_link_steps WHERE item_id = ?").bind(itemId),
         db.prepare("DELETE FROM plaid_items WHERE item_id = ?").bind(itemId),
       ]);
     },

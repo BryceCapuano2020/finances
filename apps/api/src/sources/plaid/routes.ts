@@ -4,7 +4,7 @@ import type { Env } from "../../env.ts";
 import { ledgerFor, type PlaidConfig, type PlaidDeps, PlaidError } from "./client.ts";
 import { type Ctx, handle } from "./handle.ts";
 import { type PlaidItems, type PublicItem, plaidItems } from "./items.ts";
-import { linkReviewRoutes } from "./link-review.ts";
+import { kickLink, linkReviewRoutes } from "./link-review.ts";
 import { institutionLogos } from "./logos.ts";
 import { historyDone } from "./pages.ts";
 import { runRoutes } from "./run-routes.ts";
@@ -154,10 +154,13 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
     )
     .get(
       "/items",
-      handle(deps, async (c, { api, vault }) => {
+      handle(deps, async (c, config) => {
+        const { api, vault } = config;
         const items = plaidItems(c.env.DB, vault);
         const listed = await items.list();
         const stamp = clock(deps).toISOString();
+        for (const item of listed)
+          if (item.status === "linking") kickLink(c, deps, config, item.itemId);
         const gathering = gatheringHistory(listed);
         if (gathering.length > 0)
           c.executionCtx.waitUntil(

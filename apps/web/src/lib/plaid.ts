@@ -1,6 +1,6 @@
 import { shortDate } from "./dates.ts";
 
-type ItemStatus = "preview" | "live" | "paused";
+type ItemStatus = "preview" | "linking" | "live" | "paused";
 
 export interface PlaidItem {
   itemId: string;
@@ -20,6 +20,7 @@ export type ItemKind =
   | "synced"
   | "gathering"
   | "ready"
+  | "linking"
   | "signin"
   | "expires"
   | "down"
@@ -67,6 +68,7 @@ const kindOf = (item: PlaidItem, nowMs: number): ItemKind => {
   if (item.error && REVOKED.has(item.error)) return "revoked";
   if (item.status === "paused") return "paused";
   if (item.status === "preview") return item.historyReady ? "ready" : "gathering";
+  if (item.status === "linking") return "linking";
   if (item.error === "INSTITUTION_DOWN") return "down";
   if (item.error) return "signin";
   if (item.consentExpiresAt && Date.parse(item.consentExpiresAt) > nowMs) return "expires";
@@ -77,6 +79,7 @@ const LABELS: Record<ItemKind, { label: string; tone: ItemTone }> = {
   synced: { label: "Synced", tone: "pos" },
   gathering: { label: "Gathering history", tone: "accent" },
   ready: { label: "Ready to review", tone: "accent" },
+  linking: { label: "Linking", tone: "accent" },
   signin: { label: "Sign in needed", tone: "caution" },
   expires: { label: "Expires", tone: "caution" },
   down: { label: "Bank down", tone: "neg" },
@@ -89,15 +92,17 @@ export const itemView = (item: PlaidItem, nowMs: number): ItemView => {
   const { label, tone } = LABELS[kind];
   const synced = { metaLabel: "Last synced", meta: syncedAgo(item.lastSyncedAt, nowMs) };
   const history =
-    kind === "gathering" || kind === "ready"
+    kind === "gathering" || kind === "ready" || kind === "linking"
       ? {
           metaLabel: "History",
           meta:
             kind === "ready"
               ? "Ready"
-              : item.historyPercent === undefined
-                ? "Gathering"
-                : `${item.historyPercent}%`,
+              : kind === "linking"
+                ? "Moving"
+                : item.historyPercent === undefined
+                  ? "Gathering"
+                  : `${item.historyPercent}%`,
         }
       : synced;
   return {

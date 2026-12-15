@@ -9,6 +9,7 @@ const INFRA_TABLES = new Set([
   "plaid_locks",
   "plaid_webhook_seen",
   "plaid_sync_runs",
+  "plaid_link_steps",
   "oauth_tokens",
   "institution_logos",
   "prices",

@@ -62,6 +62,15 @@ export const syncRuns = (db: D1Database) => ({
       .first<Row>();
     return row ? toRun(row) : null;
   },
+  async pending(itemId: string): Promise<SyncRun[]> {
+    const { results } = await db
+      .prepare(
+        "SELECT * FROM plaid_sync_runs WHERE item_id = ? AND undone_at IS NULL ORDER BY started_at DESC, rowid DESC",
+      )
+      .bind(itemId)
+      .all<Row>();
+    return results.map(toRun);
+  },
   async markUndone(id: string, now: string) {
     await db.prepare("UPDATE plaid_sync_runs SET undone_at = ? WHERE id = ?").bind(now, id).run();
   },

@@ -61,6 +61,20 @@ export const monarchAccounts = async (db: D1Database): Promise<MatchableAccount[
       .all<MatchableAccount>()
   ).results;
 
+const linkedMonarch = async (db: D1Database, plaidIds: string[]) =>
+  new Map(
+    (
+      await db
+        .prepare(
+          `SELECT l.plaid_account_id AS plaid, a.id, a.name, a.institution, a.type, a.mask, a.balance_cents
+           FROM plaid_account_links l JOIN accounts a ON a.id = l.monarch_account_id
+           WHERE l.plaid_account_id IN (SELECT value FROM json_each(?))`,
+        )
+        .bind(JSON.stringify(plaidIds))
+        .all<MatchableAccount & { plaid: string }>()
+    ).results.map(({ plaid, ...account }) => [plaid, account]),
+  );
+
 const monarchRows = async (db: D1Database, accountId: string): Promise<MatchableRow[]> =>
   (
     await db
@@ -179,12 +193,20 @@ const summary =
 
 export const reviewLink = async (api: PlaidApi, db: D1Database, item: PlaidItem, now: Date) => {
   const fetched = await fetchItem(api, item, now);
-  const candidates = await monarchAccounts(db);
+  const linked = await linkedMonarch(
+    db,
+    fetched.accounts.map((a) => a.id),
+  );
+  const open = await monarchAccounts(db);
+  const candidates = [...open, ...linked.values()];
   const byId = new Map(candidates.map((m) => [m.id, m]));
-  const matches = matchAccounts(fetched.accounts.map(matchable), candidates);
+  const matches = matchAccounts(fetched.accounts.map(matchable), open);
   const plans = await Promise.all(
     fetched.accounts.map((account, i) => {
-      const match = matches[i] as AccountMatch;
+      const kept = linked.get(account.id);
+      const match: AccountMatch = kept
+        ? { kind: "sure", plaid: account.id, monarch: kept.id }
+        : (matches[i] as AccountMatch);
       const monarch = byId.get(proposed(match) ?? "") ?? null;
       return planAccount(db, account, match, fetched.rows, monarch);
     }),

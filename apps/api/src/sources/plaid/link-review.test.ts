@@ -179,8 +179,8 @@ it("confirms: adopts Monarch state, flags unmatched rows, syncs and goes live", 
   const { db, ledger, send } = await setup();
   await ledger.upsertTransactions([lateRow]);
   const res = await send("/items/item-1/confirm", { matches: { "plaid:acc_chk": "monarch:m1" } });
-  expect(res.status).toBe(200);
-  const body = (await res.json()) as { runId: string; linkSession: string };
+  expect(res.status).toBe(202);
+  const body = (await res.json()) as { linkSession: string };
   expect(body.linkSession).toBe("link:item-1");
   const row = (sql: string) => db.prepare(sql).first();
   expect(await row("SELECT category_id FROM transactions WHERE id = 'plaid:tx1'")).toEqual({
@@ -262,13 +262,12 @@ it("refuses a confirm that names an unknown Monarch account or reuses one", asyn
 
 it("undoes runs newest first, rewinds the cursor, pauses, and resumes", async () => {
   const { db, send } = await setup();
-  const confirmed = await send("/items/item-1/confirm", { matches: {} });
-  const { runId } = (await confirmed.json()) as { runId: string };
+  await send("/items/item-1/confirm", { matches: {} });
   const runs = await db
     .prepare("SELECT id FROM plaid_sync_runs ORDER BY started_at DESC, rowid DESC")
     .all<{ id: string }>();
   const ids = runs.results.map((r) => r.id);
-  expect(ids.at(-1)).toBe(runId);
+  const runId = ids.at(-1) ?? "";
   if (ids.length > 1) expect((await send(`/runs/${runId}/undo`, {})).status).toBe(409);
   for (const id of ids) expect((await send(`/runs/${id}/undo`, {})).status).toBe(200);
   expect(await db.prepare("SELECT status, cursor FROM plaid_items").first()).toEqual({
