@@ -53,7 +53,11 @@ describe("safe agents", () => {
       expect(typeof a[hint]).toBe("boolean");
     expect(a.openWorldHint).toBe(false);
     expect(a.readOnlyHint).toBe(tool.scope === "ledger:read");
-    expect(a.destructiveHint).toBe(["delete_item", "delete_transactions"].includes(tool.name));
+    expect(a.destructiveHint).toBe(
+      ["delete_item", "delete_transactions", "merge_transactions", "merge_accounts"].includes(
+        tool.name,
+      ),
+    );
   });
 
   it("replays a call with the same idempotency key and refuses that key with other input", async () => {

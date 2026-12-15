@@ -39,6 +39,7 @@ export const WRITE_RESULT = {
     },
   },
   more_rows: { kind: "integer", min: 0 },
+  report: { kind: "list", of: { kind: "any" }, optional: true, description: "Per-pair results" },
   summary: { kind: "text" },
   preview_handle: { kind: "text", optional: true },
   expires_at: { kind: "timestamp", optional: true },

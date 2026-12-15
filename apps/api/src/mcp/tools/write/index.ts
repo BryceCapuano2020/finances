@@ -12,6 +12,7 @@ import {
   updateAccountTool,
 } from "./items.ts";
 import { mergeCategoriesTool } from "./merge.ts";
+import { mergeAccountsTool, mergeTransactionsTool } from "./merge-rows.ts";
 import { saveRuleTool } from "./rules.ts";
 import { applyRulesTool, reorderRulesTool } from "./rules-bulk.ts";
 import {
@@ -40,4 +41,6 @@ export const WRITE_TOOLS = [
   deleteItemTool,
   undoChangeTool,
   setPreferencesTool,
+  mergeTransactionsTool,
+  mergeAccountsTool,
 ] as ToolDef[];

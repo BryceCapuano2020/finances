@@ -11,6 +11,7 @@ import { feedEnded } from "./account-feed.ts";
 import { changeLog } from "./changes/capture.ts";
 import { type LedgerChanges, ledgerChanges } from "./changes/index.ts";
 import { type LedgerCategoryMerge, ledgerCategoryMerge } from "./ledger-category-merge.ts";
+import { type LedgerDuplicates, ledgerDuplicates } from "./ledger-duplicates.ts";
 import { type LedgerEdits, ledgerEdits } from "./ledger-edit.ts";
 import { type LedgerDailyEdits, ledgerDailyEdits } from "./ledger-edit-daily.ts";
 import { type LedgerFeeds, ledgerFeeds } from "./ledger-feeds.ts";
@@ -33,6 +34,7 @@ export interface OverridableLedger
     LedgerWrites,
     LedgerEdits,
     LedgerDailyEdits,
+    LedgerDuplicates,
     LedgerCategoryMerge,
     LedgerRulesApply,
     LedgerChanges,
@@ -71,6 +73,7 @@ export const d1Ledger = (
     ...ledgerWrites(db, now, log),
     ...ledgerEdits(db, newId, log),
     ...ledgerDailyEdits(db, newId, now, log),
+    ...ledgerDuplicates(db),
     ...ledgerCategoryMerge(db, log),
     ...ledgerRulesApply(reads, commands),
     ...ledgerChanges(db, log),

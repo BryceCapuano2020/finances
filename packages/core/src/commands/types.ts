@@ -15,6 +15,7 @@ export type Op =
 export interface Plan {
   ops: Op[];
   preview?: ChangeRow[];
+  report?: JsonValue[];
 }
 
 export type CommandErrorCode =
@@ -22,6 +23,7 @@ export type CommandErrorCode =
   | "invalid_input"
   | "insufficient_scope"
   | "account_not_allowed"
+  | "amount_mismatch"
   | "too_many_rows"
   | "stale"
   | "import_has_feed"

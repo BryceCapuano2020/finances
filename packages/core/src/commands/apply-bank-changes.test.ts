@@ -164,3 +164,28 @@ describe("apply_bank_changes", () => {
     expect(parsed.ok).toBe(false);
   });
 });
+
+describe("apply_bank_changes after a removal", () => {
+  const gone = { removed_bank_rows: [{ transaction_id: "t1", account_id: "plaid:acct" }] };
+
+  it("never adds a row whose id is tombstoned", () => {
+    const store = memoryStore(gone);
+    store.run(applyBankChanges, changes({ rows: [bankRow({ id: "t1" }), bankRow({ id: "t2" })] }));
+    expect(store.get("transactions", { id: "t1" })).toBeNull();
+    expect(store.get("transactions", { id: "t2" })).not.toBeNull();
+  });
+
+  it("carries the tombstone from a pending row to the posted row", () => {
+    const store = memoryStore({
+      removed_bank_rows: [{ transaction_id: "plaid:pend1", account_id: "plaid:acct" }],
+    });
+    store.run(
+      applyBankChanges,
+      changes({ rows: [bankRow({ id: "plaid:post1", pending_transaction_id: "plaid:pend1" })] }),
+    );
+    expect(store.get("transactions", { id: "plaid:post1" })).toBeNull();
+    expect(store.get("removed_bank_rows", { transaction_id: "plaid:post1" })).toMatchObject({
+      account_id: "plaid:acct",
+    });
+  });
+});

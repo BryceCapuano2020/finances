@@ -728,6 +728,159 @@
       }
     },
     {
+      "name": "find_duplicates",
+      "title": "Find duplicates",
+      "scope": "ledger:read",
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["account"],
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "other_account": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "window_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "cursor": {
+            "type": "string"
+          },
+          "response_format": {
+            "type": "string",
+            "enum": ["concise", "detailed"],
+            "description": "detailed adds raw fields"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "required": ["counts", "pairs", "next_cursor"],
+        "properties": {
+          "counts": {
+            "type": "object",
+            "required": ["sure", "likely", "tied", "only_account", "only_other"],
+            "properties": {
+              "sure": {
+                "type": "integer"
+              },
+              "likely": {
+                "type": "integer"
+              },
+              "tied": {
+                "type": "integer"
+              },
+              "only_account": {
+                "type": "integer"
+              },
+              "only_other": {
+                "type": "integer"
+              }
+            }
+          },
+          "pairs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "keep_id",
+                "remove_id",
+                "amount_cents",
+                "days_apart",
+                "confidence",
+                "carries",
+                "keep",
+                "remove"
+              ],
+              "properties": {
+                "keep_id": {
+                  "type": "string"
+                },
+                "remove_id": {
+                  "type": "string"
+                },
+                "amount_cents": {
+                  "type": "integer"
+                },
+                "days_apart": {
+                  "type": "integer"
+                },
+                "confidence": {
+                  "type": "string",
+                  "enum": ["sure", "likely", "tied"]
+                },
+                "carries": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "keep": {
+                  "type": "object",
+                  "required": ["date", "merchant"],
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "merchant": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "remove": {
+                  "type": "object",
+                  "required": ["date", "merchant"],
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "merchant": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
       "name": "get_spending",
       "title": "Spending by category",
       "scope": "ledger:read",
@@ -2051,6 +2204,11 @@
           "more_rows": {
             "type": "integer"
           },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
+          },
           "summary": {
             "type": "string"
           },
@@ -2178,6 +2336,11 @@
           },
           "more_rows": {
             "type": "integer"
+          },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
           },
           "summary": {
             "type": "string"
@@ -2545,6 +2708,11 @@
           },
           "more_rows": {
             "type": "integer"
+          },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
           },
           "summary": {
             "type": "string"
@@ -2940,6 +3108,11 @@
           "more_rows": {
             "type": "integer"
           },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
+          },
           "summary": {
             "type": "string"
           },
@@ -3079,6 +3252,11 @@
           },
           "more_rows": {
             "type": "integer"
+          },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
           },
           "summary": {
             "type": "string"
@@ -3303,6 +3481,11 @@
           "more_rows": {
             "type": "integer"
           },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
+          },
           "summary": {
             "type": "string"
           },
@@ -3442,6 +3625,11 @@
           },
           "more_rows": {
             "type": "integer"
+          },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
           },
           "summary": {
             "type": "string"
@@ -3739,6 +3927,11 @@
           "more_rows": {
             "type": "integer"
           },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
+          },
           "summary": {
             "type": "string"
           },
@@ -3867,6 +4060,11 @@
           },
           "more_rows": {
             "type": "integer"
+          },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
           },
           "summary": {
             "type": "string"
@@ -4015,6 +4213,11 @@
           "more_rows": {
             "type": "integer"
           },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
+          },
           "summary": {
             "type": "string"
           },
@@ -4127,6 +4330,11 @@
           "more_rows": {
             "type": "integer"
           },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
+          },
           "summary": {
             "type": "string"
           },
@@ -4234,6 +4442,11 @@
           },
           "more_rows": {
             "type": "integer"
+          },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
           },
           "summary": {
             "type": "string"
@@ -4359,6 +4572,267 @@
           },
           "more_rows": {
             "type": "integer"
+          },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "preview_handle": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "daily_rows_left": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "name": "merge_transactions",
+      "title": "Merge transactions",
+      "scope": "ledger:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pairs"],
+        "properties": {
+          "pairs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["keep_id", "remove_id"],
+              "properties": {
+                "keep_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "remove_id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "maxItems": 500
+          },
+          "on_conflict": {
+            "type": "string",
+            "enum": ["keep", "removed"]
+          },
+          "expected": {
+            "description": "{ entity_id: { field: before } } from a dry run"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Preview only, writes nothing"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "A replay returns the first result"
+          },
+          "preview_handle": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "From a dry run. Needed above 100 rows"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "required": [
+          "change_id",
+          "dry_run",
+          "rows_changed",
+          "rows",
+          "more_rows",
+          "summary",
+          "daily_rows_left"
+        ],
+        "properties": {
+          "change_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "rows_changed": {
+            "type": "integer"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["entity", "entity_id", "field", "before", "after"],
+              "properties": {
+                "entity": {
+                  "type": "string"
+                },
+                "entity_id": {
+                  "type": "string"
+                },
+                "field": {
+                  "type": "string"
+                },
+                "before": {},
+                "after": {},
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "more_rows": {
+            "type": "integer"
+          },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "preview_handle": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "daily_rows_left": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "name": "merge_accounts",
+      "title": "Merge accounts",
+      "scope": "ledger:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from_account", "into_account"],
+        "properties": {
+          "from_account": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "into_account": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "pairs": {
+            "type": "string",
+            "enum": ["sure", "sure_and_likely"]
+          },
+          "move_unpaired": {
+            "type": "boolean"
+          },
+          "expected": {
+            "description": "{ entity_id: { field: before } } from a dry run"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Preview only, writes nothing"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "A replay returns the first result"
+          },
+          "preview_handle": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "From a dry run. Needed above 100 rows"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "required": [
+          "change_id",
+          "dry_run",
+          "rows_changed",
+          "rows",
+          "more_rows",
+          "summary",
+          "daily_rows_left"
+        ],
+        "properties": {
+          "change_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "rows_changed": {
+            "type": "integer"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["entity", "entity_id", "field", "before", "after"],
+              "properties": {
+                "entity": {
+                  "type": "string"
+                },
+                "entity_id": {
+                  "type": "string"
+                },
+                "field": {
+                  "type": "string"
+                },
+                "before": {},
+                "after": {},
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "more_rows": {
+            "type": "integer"
+          },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
           },
           "summary": {
             "type": "string"

@@ -11,6 +11,7 @@ import { READ_TOOLS } from "./index.ts";
 import { validateOutput } from "./testing.ts";
 
 const REQUIRED: Record<string, unknown> = {
+  find_duplicates: { account: demoSnapshot().accounts[0]?.id },
   get_spending: { month: "2030-12" },
   get_cash_flow: { from_month: "2030-11", to_month: "2030-12" },
   get_net_worth: { from: "2029-12-01", to: DEMO_TODAY },
@@ -25,6 +26,7 @@ describe("the read tools", () => {
       "list_accounts",
       "get_reference",
       "search_transactions",
+      "find_duplicates",
       "get_spending",
       "get_cash_flow",
       "get_net_worth",

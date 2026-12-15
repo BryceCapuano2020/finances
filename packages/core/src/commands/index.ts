@@ -16,6 +16,13 @@ export {
 export { keepByStatement } from "./keep-by-statement.ts";
 export { linkAccount, linkAccountArgs } from "./link-account.ts";
 export { linkTransactions, linkTransactionsArgs } from "./link-transactions.ts";
+export { type MergeAccounts, mergeAccounts, mergeAccountsArgs } from "./merge-accounts.ts";
+export {
+  MAX_MERGE_PAIRS,
+  type MergeTransactions,
+  mergeTransactions,
+  mergeTransactionsArgs,
+} from "./merge-transactions.ts";
 export {
   isTransactionState,
   recategorizeTransactions,
