@@ -4,6 +4,7 @@ import {
   deleteGoal,
   deleteRule,
   moveRuleTo,
+  reinsertGoals,
   reinsertRules,
   saveCategory,
   saveGoal,
@@ -136,5 +137,20 @@ describe("budget editing helpers", () => {
     expect(needsMonthCopy(base, "2030-12")).toBe(false);
     expect(needsMonthCopy(base, "2031-01")).toBe(true);
     expect(needsMonthCopy(base, "2030-10")).toBe(false);
+  });
+});
+
+describe("reinsertGoals", () => {
+  it("puts restored goals back in their original order", () => {
+    const goal = (id: string) => ({
+      id,
+      name: id,
+      targetCents: 100,
+      currentCents: 0,
+      monthlyPlannedCents: 0,
+    });
+    const base = { goals: [goal("g2"), goal("g4")] } as unknown as Snapshot;
+    const next = reinsertGoals(base, [goal("g1"), goal("g3")], ["g1", "g2", "g3", "g4"]);
+    expect(next.goals.map((g) => g.id)).toEqual(["g1", "g2", "g3", "g4"]);
   });
 });

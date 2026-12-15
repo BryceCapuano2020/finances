@@ -21,8 +21,14 @@ import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
 import { useGoalPace } from "../../hooks/useGoalPace.ts";
 import { monthLabel } from "../../lib/dates.ts";
-import { deleteGoal, saveGoal } from "../../lib/edits.ts";
+import { deleteGoal, reinsertGoals, saveGoal } from "../../lib/edits.ts";
 import { formatDollars } from "../../lib/format.ts";
+import {
+  expireGoalRemoval,
+  stageGoalRemoval,
+  takeGoalRemoval,
+  whileMerging,
+} from "../../lib/goalRemoval.ts";
 import { plannedLabel } from "../../lib/moneyInput.ts";
 import { paceChip } from "../../lib/objectChips.ts";
 import { navigate } from "../../router.ts";
@@ -72,23 +78,30 @@ const GoalView = ({ goal, variant, onClose }: ObjectProps & { goal: Goal }) => {
   const chip = paceChip(pace.gapCents);
 
   const remove = async () => {
-    const { id, ...body } = goal;
+    const order = snapshot.goals.map((g) => g.id);
     await editSnapshot(
-      (s) => deleteGoal(s, id),
-      () => deleteJson(`/api/goals/${id}`),
+      (s) => deleteGoal(s, goal.id),
+      () => deleteJson(`/api/goals/${goal.id}`),
     );
     if (variant === "page") navigate("#/plan/goals");
     else onClose();
-    toast.show(`Deleted ${goal.name}`, {
-      label: "Undo",
-      run: async () => {
-        await editSnapshot(
-          (s) => saveGoal(s, goal),
-          () => postJson("/api/goals", body),
-        );
-        await refresh();
-      },
-    });
+    const { goals } = stageGoalRemoval(goal, order);
+    whileMerging(() =>
+      toast.show(goals.length === 1 ? `Deleted ${goal.name}` : `${goals.length} removed`, {
+        label: "Undo",
+        run: async () => {
+          const removed = takeGoalRemoval();
+          await editSnapshot(
+            (s) => reinsertGoals(s, removed.goals, removed.order),
+            async () => {
+              for (const { id: _id, ...body } of removed.goals) await postJson("/api/goals", body);
+            },
+          );
+          await refresh();
+        },
+        onExpire: expireGoalRemoval,
+      }),
+    );
   };
 
   return (

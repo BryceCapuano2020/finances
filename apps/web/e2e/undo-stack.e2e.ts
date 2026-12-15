@@ -6,8 +6,16 @@ const banks = (page: Page) => page.locator(".brow.revoked");
 const removeIn = (page: Page, index: number) =>
   banks(page).nth(index).getByRole("button", { name: "Remove" });
 const goal = (page: Page, name: string) => page.getByRole("region", { name });
-const deleteGoal = (page: Page, name: string) =>
-  goal(page, name).getByRole("button", { name: "Delete" });
+const panelDelete = (page: Page, name: string) =>
+  page
+    .getByRole("complementary", { name: `${name} details` })
+    .getByRole("button", { name: "Delete" });
+const openPanel = (page: Page, name: string) =>
+  goal(page, name).getByRole("button", { name }).click();
+const deleteGoal = async (page: Page, name: string) => {
+  await openPanel(page, name);
+  await panelDelete(page, name).click();
+};
 
 const clickTwiceInPlace = async (page: Page, target: ReturnType<Page["locator"]>, gap: number) => {
   await target.scrollIntoViewIfNeeded();
@@ -93,7 +101,13 @@ for (const size of [
       page,
     }) => {
       await openDemo(page, "/plan/goals");
-      await clickTwiceInPlace(page, deleteGoal(page, "Emergency fund"), 800);
+      await openPanel(page, "Emergency fund");
+      await clickTwiceInPlace(page, panelDelete(page, "Emergency fund"), 800);
+      await page.evaluate(() => {
+        window.location.hash = "#/plan/goals";
+      });
+      await expect(page.locator(".cards > *")).toHaveCount(3);
+      await expect(page.locator(".toast")).toContainText("Deleted Emergency fund");
       await page.getByRole("button", { name: "Undo" }).click();
       await expect(page.locator(".cards > *")).toHaveCount(4);
       await expect(goal(page, "Emergency fund")).toBeVisible();
@@ -104,9 +118,9 @@ for (const size of [
       page,
     }) => {
       await openDemo(page, "/plan/goals");
-      await deleteGoal(page, "Emergency fund").click();
+      await deleteGoal(page, "Emergency fund");
       await page.waitForTimeout(800);
-      await deleteGoal(page, "Trip fund").click();
+      await deleteGoal(page, "Trip fund");
       await expect(page.locator(".toast")).toHaveCount(1);
       await expect(page.locator(".toast")).toContainText("2 removed");
       await page.getByRole("button", { name: "Undo" }).click();
@@ -118,7 +132,7 @@ for (const size of [
 
     test("plain z never undoes and Cmd or Ctrl+Z does", async ({ page }) => {
       await openDemo(page, "/plan/goals");
-      await deleteGoal(page, "Trip fund").click();
+      await deleteGoal(page, "Trip fund");
       await page.keyboard.press("z");
       await expect(goal(page, "Trip fund")).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
@@ -130,7 +144,7 @@ for (const size of [
 
     test("typing or pressing Cmd+Z inside an input never undoes", async ({ page }) => {
       await openDemo(page, "/plan/goals");
-      await deleteGoal(page, "Trip fund").click();
+      await deleteGoal(page, "Trip fund");
       await page.getByRole("button", { name: "Add goal" }).click();
       const name = page.locator(".drawer").getByRole("textbox").first();
       await name.focus();

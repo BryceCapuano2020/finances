@@ -119,7 +119,9 @@ test("goal form errors are red and do not move the fields", async ({ page }) => 
 
 test("Saved so far shows whole dollars", async ({ page }) => {
   await openDemo(page, "/plan/goals");
-  await page.getByRole("button", { name: /^Edit/ }).first().click();
-  const saved = page.locator(".drawer").getByLabel("Saved so far");
-  if (await saved.count()) expect(await saved.inputValue()).not.toMatch(/\.\d/);
+  await page.getByRole("button", { name: "Emergency fund" }).click();
+  const row = page.locator(".obj-figure [data-prop='Saved']");
+  await expect(row.locator(".value")).not.toContainText(/\.\d/);
+  await row.getByRole("button", { name: "Edit saved" }).click();
+  expect(await row.getByRole("textbox", { name: "saved" }).inputValue()).not.toMatch(/\.\d/);
 });

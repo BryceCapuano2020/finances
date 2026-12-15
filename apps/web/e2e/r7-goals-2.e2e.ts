@@ -25,8 +25,7 @@ for (const size of [
       const before = await boxes(page);
       await card(page, "Trip fund").getByRole("button", { name: "Trip fund" }).click();
       await expect(page.getByRole("complementary", { name: "Trip fund details" })).toBeVisible();
-      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
-      expect(await boxes(page)).toEqual(before);
+      await expect.poll(() => boxes(page)).toEqual(before);
     });
 
     test("Add goal moves no card either", async ({ page }) => {

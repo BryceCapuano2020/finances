@@ -43,6 +43,14 @@ export const deleteGoal = (s: Snapshot, id: string): Snapshot => ({
   goals: s.goals.filter((g) => g.id !== id),
 });
 
+export const reinsertGoals = (s: Snapshot, restored: Goal[], order: string[]): Snapshot => {
+  const rank = (id: string) => {
+    const at = order.indexOf(id);
+    return at < 0 ? order.length : at;
+  };
+  return { ...s, goals: [...s.goals, ...restored].sort((a, b) => rank(a.id) - rank(b.id)) };
+};
+
 export const saveRule = (s: Snapshot, rule: Rule): Snapshot => ({
   ...s,
   rules: upsert(s.rules, rule),
