@@ -18,6 +18,7 @@ export const bigRefunds = (snapshot: Snapshot, month: IsoMonth): string[] => {
     .filter(
       (t) =>
         t.amountCents > 0 &&
+        !t.splitOf &&
         t.countAsSpending === undefined &&
         t.amountCents > (outflows.get(t.categoryId ?? "") ?? 0),
     )

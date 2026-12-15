@@ -75,7 +75,57 @@
   gap: var(--s3);
 }
 .panel-fields.even {
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  display: flex;
+  align-items: flex-end;
+}
+.panel-fields.even > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.panel-fields.even > .split-open {
+  flex: none;
+}
+
+.split-editor,
+.split-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.split-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px auto;
+  gap: var(--s2);
+  align-items: center;
+}
+.split-line .field.menu > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.split-amount {
+  background: var(--surface-2);
+  border: 0;
+  border-radius: var(--r-sm);
+  padding: var(--s2) var(--s3);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text);
+  text-align: right;
+  min-width: 0;
+}
+.split-rest {
+  text-align: right;
+  padding: var(--s2) var(--s3);
+}
+.split-actions {
+  display: flex;
+  gap: var(--s2);
+}
+.split-open {
+  color: var(--accent-text);
 }
 .date-shown {
   background: var(--surface-2);

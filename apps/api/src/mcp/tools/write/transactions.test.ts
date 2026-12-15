@@ -263,3 +263,28 @@ describe("search_transactions include_closed", () => {
     expect(idsOf(await f.call("search_transactions", named))).toContain("t6");
   });
 });
+
+describe("split_transaction", () => {
+  it("splits by category name, then undoes", async () => {
+    const f = await writeFixture();
+    const start = await f.dump();
+    const lines = [{ category: "Household", amount_cents: -100 }, { category: null }];
+    const done = value(await f.call("split_transaction", { id: "t1", lines }));
+    const [row] = await rowsOf(f, "SELECT lines_json FROM transaction_splits");
+    expect(JSON.parse(String(row?.lines_json))[0]).toEqual({ categoryId: "c2", amountCents: -100 });
+    value(await f.call("undo_change", { change_id: done.change_id }));
+    expect(await f.dump()).toEqual(start);
+  });
+
+  it("changes a manual row's amount and refuses a bank row's", async () => {
+    const f = await writeFixture();
+    value(await f.call("split_transaction", { id: "t6", amount_cents: -777 }));
+    expect(await rowsOf(f, "SELECT amount_cents FROM transactions WHERE id = 't6'")).toEqual([
+      { amount_cents: -777 },
+    ]);
+    expect(await f.call("split_transaction", { id: "t3", amount_cents: -1 })).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+  });
+});

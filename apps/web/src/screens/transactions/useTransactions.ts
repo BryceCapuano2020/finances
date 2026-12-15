@@ -6,7 +6,14 @@ import { useEditors } from "../../hooks/useEditors.ts";
 import { countedRows } from "../../lib/countedList.ts";
 import type { Transaction } from "../../lib/merchant.ts";
 import { queryParams } from "../../lib/transactionFilters.ts";
-import { patchRow, renameIn, sameMerchantIds, type TxPatch } from "../../lib/transactionPatch.ts";
+import {
+  type LinesEdit,
+  patchRow,
+  renameIn,
+  sameMerchantIds,
+  type TxPatch,
+  withLines,
+} from "../../lib/transactionPatch.ts";
 
 const PAGE_SIZE = 500;
 const FROM = "2000-01-01";
@@ -91,6 +98,11 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
     };
   };
 
+  const editLines = async (id: string, change: LinesEdit) => {
+    setLive((list) => list.map((t) => (t.id === id ? withLines(t, change) : t)));
+    await editors.editLines(id, change);
+  };
+
   const setTags = async (id: string, tagIds: string[]) => {
     await editors.setTags(id, tagIds);
     setLive((list) => list.map((t) => (t.id === id ? { ...t, tagIds } : t)));
@@ -104,6 +116,7 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
     loadMore,
     patch,
     renameAll,
+    editLines,
     setTags,
   };
 };

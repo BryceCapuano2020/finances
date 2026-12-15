@@ -2,7 +2,13 @@ import type { PaybackLink, SavedFilter, Tag, TransactionQuery } from "@finances/
 import { deleteJson, getJson, patchJson, postJson, putJson } from "../api.ts";
 import { useData } from "../data.tsx";
 import type { Transaction } from "../lib/merchant.ts";
-import { renameRows, sameMerchantIds, setStreamRejected } from "../lib/transactionPatch.ts";
+import {
+  type LinesEdit,
+  renameRows,
+  sameMerchantIds,
+  setStreamRejected,
+  withLines,
+} from "../lib/transactionPatch.ts";
 
 const PAGE = 500;
 
@@ -46,6 +52,15 @@ export const useEditors = () => {
         () => (changeId ? postJson(`/api/changes/${changeId}/undo`) : Promise.resolve()),
       );
   };
+
+  const editLines = (id: string, change: LinesEdit) =>
+    editSnapshot(
+      (s) => ({
+        ...s,
+        transactions: s.transactions.map((t) => (t.id === id ? withLines(t, change) : t)),
+      }),
+      () => putJson(`/api/transactions/${id}/split`, change),
+    );
 
   const setRecurring = (streamId: string, on: boolean) =>
     editSnapshot(
@@ -126,5 +141,6 @@ export const useEditors = () => {
     saveFilter,
     renameMerchant,
     setRecurring,
+    editLines,
   };
 };

@@ -1,4 +1,4 @@
-import { type IsoDate, type RecurringStream, streamFor } from "@finances/core";
+import { type IsoDate, type RecurringStream, type SplitLine, streamFor } from "@finances/core";
 import { coreTransaction, renamedTo, type Snapshot, type Transaction } from "./merchant.ts";
 
 export const editableMerchant = (tx: Transaction): string => coreTransaction(tx).merchant;
@@ -50,3 +50,18 @@ export const setStreamRejected = (snapshot: Snapshot, id: string, rejected: bool
     return rejected ? { ...rest, rejected } : rest;
   }),
 });
+
+export interface LinesEdit {
+  lines?: SplitLine[];
+  amountCents?: number;
+}
+
+export const withLines = (t: Transaction, { lines, amountCents }: LinesEdit): Transaction => {
+  const { splits, ...rest } = t;
+  const kept = lines === undefined ? splits : lines.length ? lines : undefined;
+  return {
+    ...rest,
+    ...(amountCents === undefined ? {} : { amountCents }),
+    ...(kept ? { splits: kept } : {}),
+  };
+};

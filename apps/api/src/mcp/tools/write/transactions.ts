@@ -6,7 +6,10 @@ import {
   linkTransactionsArgs,
   MAX_MERCHANT,
   MAX_ROWS_PER_CALL,
+  MAX_SPLIT_LINES,
   type RowEdit,
+  type SplitTransaction,
+  splitTransaction,
   type TransactionPatch,
   type TransactionsDeletion,
   type TransactionsEdit,
@@ -250,4 +253,54 @@ export const linkTransactionsTool = commandTool<LinkArgs, LinkArgs>({
   command: linkTransactions,
   prepare: async (args) => ok(args),
   summary: ({ kind, action }) => `${action === "link" ? "Linked" : "Unlinked"} a ${kind}`,
+});
+
+interface SplitArgs {
+  id: string;
+  amount_cents?: number;
+  lines?: { category: string | null; amount_cents?: number }[];
+}
+
+export const splitTransactionTool = commandTool<SplitArgs, SplitTransaction>({
+  name: "split_transaction",
+  title: "Split a transaction",
+  description:
+    "Splits one transaction into category lines that sum to its amount. The last line may omit amount_cents and takes the rest. lines: [] removes the split. amount_cents changes a manual row's amount.",
+  input: {
+    id: { kind: "id" },
+    amount_cents: { kind: "cents", optional: true },
+    lines: {
+      kind: "list",
+      optional: true,
+      maxItems: MAX_SPLIT_LINES,
+      of: {
+        kind: "object",
+        fields: {
+          category: { kind: "ref", relation: "category", nullable: true },
+          amount_cents: { kind: "cents", optional: true },
+        },
+      },
+    },
+  },
+  command: splitTransaction,
+  async prepare(args, ctx) {
+    const row = await ctx.ledger.transactionById(args.id);
+    const ref = await reference(ctx);
+    const lines: NonNullable<SplitTransaction["lines"]> = [];
+    for (const l of args.lines ?? []) {
+      const found = l.category ? resolveMany(ref.categories, [l.category], "category") : ok([]);
+      if (!found.ok) return found;
+      lines.push({
+        category_id: found.value[0] ?? null,
+        ...(l.amount_cents === undefined ? {} : { amount_cents: l.amount_cents }),
+      });
+    }
+    return ok({
+      id: args.id,
+      account: row?.accountId ?? "outside",
+      ...(args.amount_cents === undefined ? {} : { amount_cents: args.amount_cents }),
+      ...(args.lines ? { lines } : {}),
+    });
+  },
+  summary: (_, rows) => `Changed ${counted(rows, "transaction")}`,
 });

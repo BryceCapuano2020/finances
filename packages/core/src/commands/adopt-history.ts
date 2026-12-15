@@ -9,6 +9,7 @@ import {
   moveState,
   orderedOps,
   relink,
+  STATE_WIDTH,
   type Steps,
   stateReads,
   statesOf,
@@ -151,7 +152,10 @@ export const adoptHistory: Command<AdoptHistory> = {
     const touched = rowIds(input);
     const stateStart = 2 + nBalances + nGoals;
     const states = statesOf(rows.slice(stateStart), touched);
-    const links = linksOf(rows.slice(stateStart + 4 * touched.length), input.pair_ids.length);
+    const links = linksOf(
+      rows.slice(stateStart + STATE_WIDTH * touched.length),
+      input.pair_ids.length,
+    );
     const steps = emptySteps();
     accountSteps(plaid, monarch, input, now.slice(0, 10), steps);
     balanceSteps(rows.slice(2, 2 + nBalances), input, steps);

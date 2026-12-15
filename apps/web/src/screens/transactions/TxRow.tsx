@@ -99,8 +99,8 @@ export const TxRow = memo(
                 </span>
               ))}
             </span>
-            <span className={category ? "muted" : "caution"}>
-              {category?.name ?? "Uncategorized"}
+            <span className={category || tx.splits ? "muted" : "caution"}>
+              {tx.splits ? "Split" : (category?.name ?? "Uncategorized")}
             </span>
             <span className={`num r ${amount.tone}`}>
               {amount.text}

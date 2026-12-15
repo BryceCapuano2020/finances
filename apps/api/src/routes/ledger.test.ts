@@ -262,6 +262,41 @@ describe("PATCH /transactions/:id", () => {
   });
 });
 
+describe("PUT /transactions/:id/split", () => {
+  const lines = [{ categoryId: "c1", amountCents: -1_000 }, { categoryId: "c2" }];
+
+  it("splits a row and returns it with its lines", async () => {
+    const { send } = await setup();
+    const res = await send("PUT", "/transactions/t1/split", { lines });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Transaction;
+    expect(body.splits?.map((l) => l.categoryId)).toEqual(["c1", "c2"]);
+  });
+
+  it("refuses a bank row's amount, a short sum and an unknown row", async () => {
+    const { send } = await setup();
+    const amount = await send("PUT", "/transactions/t1/split", { amountCents: -1 });
+    expect(amount.status).toBe(400);
+    expect(await amount.json()).toMatchObject({ error: expect.stringContaining("Bank rows") });
+    const short = await send("PUT", "/transactions/t1/split", {
+      lines: [
+        { categoryId: "c1", amountCents: -1 },
+        { categoryId: "c2", amountCents: -1 },
+      ],
+    });
+    expect(await short.json()).toMatchObject({ code: "amount_mismatch" });
+    expect((await send("PUT", "/transactions/nope/split", { lines })).status).toBe(404);
+  });
+
+  it("changes a manual row's amount", async () => {
+    const { store, send } = await setup();
+    await store.upsertAccounts([makeAccount({ id: "m", source: "manual", externalId: "m" })]);
+    await store.upsertTransactions([txn({ id: "m1", accountId: "m" })]);
+    const res = await send("PUT", "/transactions/m1/split", { amountCents: -4_321 });
+    expect(((await res.json()) as Transaction).amountCents).toBe(-4_321);
+  });
+});
+
 describe("GET /snapshot", () => {
   it("returns the snapshot for the range", async () => {
     const { get } = await setup();

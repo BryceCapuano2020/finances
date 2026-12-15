@@ -1,3 +1,4 @@
+import { parentId } from "@finances/core";
 import { useData } from "../../data.tsx";
 import { useEditors } from "../../hooks/useEditors.ts";
 import { chargesBefore, paybackFor, paybackNet } from "../../lib/paybacks.ts";
@@ -8,7 +9,7 @@ export const TxDrawer = ({ id, onClose }: { id: string; onClose(): void }) => {
   const editors = useEditors();
   const links = snapshot.paybackLinks ?? [];
   const byId = new Map(snapshot.transactions.map((t) => [t.id, t]));
-  const tx = byId.get(id);
+  const tx = byId.get(parentId(id));
   if (!tx) return null;
   const kinds = new Map(snapshot.categories.map((c) => [c.id, c.kind]));
   return (
@@ -31,6 +32,7 @@ export const TxDrawer = ({ id, onClose }: { id: string; onClose(): void }) => {
       onSave={(change) => patchTransaction(tx.id, change)}
       onRenameAll={(from, to) => editors.renameMerchant(from, to, tx.id)}
       onSetRecurring={editors.setRecurring}
+      onEditLines={(change) => editors.editLines(tx.id, change)}
       onClose={onClose}
     />
   );

@@ -8,6 +8,7 @@ import {
   moveState,
   orderedOps,
   relink,
+  STATE_WIDTH,
   stateReads,
   statesOf,
 } from "../sync/carry.ts";
@@ -46,8 +47,11 @@ export const applyBankChanges: Command<ApplyBankChanges> = {
   plan(rows, input) {
     const touched = touchedIds(input);
     const states = statesOf(rows, touched);
-    const gone = tombstoned(rows.slice(4 * touched.length, 5 * touched.length), touched);
-    const links = linksOf(rows.slice(5 * touched.length), input.pair_ids.length);
+    const gone = tombstoned(
+      rows.slice(STATE_WIDTH * touched.length, (STATE_WIDTH + 1) * touched.length),
+      touched,
+    );
+    const links = linksOf(rows.slice((STATE_WIDTH + 1) * touched.length), input.pair_ids.length);
     const steps = emptySteps();
     const renamed = new Map<string, string>();
     const dropped = new Set<string>();

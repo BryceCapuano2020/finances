@@ -6,6 +6,7 @@ import {
   linkReads,
   linksOf,
   orderedOps,
+  STATE_WIDTH,
   stateReads,
   statesOf,
 } from "../sync/carry.ts";
@@ -66,7 +67,7 @@ export const mergeAccounts: Command<MergeAccounts> = {
   plan(rows, input, now) {
     if (!rows[0] || !rows[1]) return refused("not_found", "account not found");
     const ids = touched(input);
-    const states = statesOf(rows.slice(2, 2 + 4 * ids.length), ids);
+    const states = statesOf(rows.slice(2, 2 + STATE_WIDTH * ids.length), ids);
     const failed = checkPairs(input.pairs, states);
     if (failed) return refused(failed.code, failed.message);
     const wrong = [
@@ -83,7 +84,7 @@ export const mergeAccounts: Command<MergeAccounts> = {
       );
     const stray = input.moved.find((id) => states.get(id)?.row?.account_id !== input.from_account);
     if (stray) return refused("invalid_input", `${stray} is not in the from account`);
-    const links = linksOf(rows.slice(2 + 4 * ids.length), input.pair_ids.length);
+    const links = linksOf(rows.slice(2 + STATE_WIDTH * ids.length), input.pair_ids.length);
     const steps = emptySteps();
     const results = mergePairs(input.pairs, states, links, "keep", now, steps);
     const flagged = new Set(input.flagged);

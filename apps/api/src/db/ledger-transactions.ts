@@ -23,6 +23,7 @@ export const transactionSelect = `
       (SELECT tag_id FROM transaction_tags WHERE transaction_id = t.id ORDER BY tag_id)) AS tag_ids_json,
     o.count_as_spending AS count_as_spending,
     CASE WHEN o.merchant IS NOT NULL AND o.merchant != t.merchant THEN t.merchant END AS source_merchant,
+    (SELECT lines_json FROM transaction_splits WHERE transaction_id = t.id) AS splits_json,
     ${notesExpr} AS notes,
     t.pending,
     ${reviewedExpr} AS reviewed

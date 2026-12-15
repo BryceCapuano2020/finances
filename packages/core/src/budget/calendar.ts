@@ -11,6 +11,7 @@ import { pairedIds } from "../flows/net.ts";
 import { withoutPostedPending } from "../flows/pending.ts";
 import { cadenceOf, type DetectedCadence, nextOccurrence } from "../recurring/cadence.ts";
 import { liveStreams } from "../recurring/live.ts";
+import { parentId } from "../splits/index.ts";
 import { unplannedFixedIds } from "./fixed-plan.ts";
 import { inDueWindow, monthlyBill, monthPaid, paysAbout } from "./monthly-bills.ts";
 import { countedIn, countedSpending, expenseTransactions, spentCents } from "./spend.ts";
@@ -362,7 +363,7 @@ export const flexibleOnly = (snapshot: Snapshot): Snapshot => {
 };
 
 export const otherByDay = (snapshot: Snapshot, month: IsoMonth): Map<IsoDate, Transaction[]> => {
-  const counted = new Set(countedSpending(snapshot, month, true).map((t) => t.id));
+  const counted = new Set(countedSpending(snapshot, month, true).map((t) => parentId(t.id)));
   return byDay(
     withoutPostedPending(snapshot.transactions)
       .filter((t) => monthOf(t.date) === month && !counted.has(t.id))

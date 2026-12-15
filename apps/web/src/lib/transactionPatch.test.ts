@@ -5,6 +5,7 @@ import {
   renameRows,
   sameMerchantIds,
   setStreamRejected,
+  withLines,
 } from "./transactionPatch.ts";
 
 const tx = (id: string, merchant: string): Transaction =>
@@ -57,5 +58,20 @@ describe("renames keep the source merchant", () => {
     expect(renameRows(snapshot, ["t2"], "Cafe").transactions[1]).toMatchObject({
       sourceMerchant: "SQ CAFE",
     });
+  });
+});
+
+describe("split and amount edits", () => {
+  const lines = [
+    { categoryId: "food", amountCents: -60 },
+    { categoryId: null, amountCents: -40 },
+  ];
+
+  it("set lines and an amount, then clear the lines", () => {
+    const row = snapshot.transactions[0] as Transaction;
+    const split = withLines(row, { lines, amountCents: -100 });
+    expect(split).toMatchObject({ splits: lines, amountCents: -100 });
+    expect(withLines(split, { lines: [] })).not.toHaveProperty("splits");
+    expect(withLines(split, { amountCents: -5 }).splits).toBe(lines);
   });
 });

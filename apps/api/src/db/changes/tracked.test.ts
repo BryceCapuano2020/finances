@@ -11,6 +11,7 @@ const FULL = [
   "statement_imports",
   "plaid_account_links",
   "transaction_flags",
+  "transaction_splits",
 ];
 
 interface Row {
@@ -114,6 +115,12 @@ const ROWS: Record<string, Row> = {
     values: { charge_id: "t1", payback_id: "t2", confirmed: 1, dismissed: 0 },
   },
   transaction_flags: { key: { transaction_id: "t3" }, values: { reason: "unmatched" } },
+  transaction_splits: {
+    key: { transaction_id: "t1" },
+    values: {
+      lines_json: '[{"categoryId":null,"amountCents":-1},{"categoryId":null,"amountCents":-1}]',
+    },
+  },
   removed_bank_rows: { key: { transaction_id: "plaid:t9" }, values: { account_id: "a1" } },
   plaid_account_links: {
     key: { plaid_account_id: "p1" },

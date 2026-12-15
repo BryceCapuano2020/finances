@@ -179,3 +179,61 @@ test("a renamed merchant keeps its logo and page in the category object", async 
   await expect(row.locator("img.logo")).toHaveCount(1);
   await expect(panel.locator("[data-merchant-link='Corner Grocer']")).toHaveCount(0);
 });
+
+const manualGym = {
+  "GET /api/snapshot": (r: Route) =>
+    r.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        ...demoSnapshot(),
+        accounts: demoSnapshot().accounts.map((a) =>
+          a.id === "card1" ? { ...a, source: "manual" } : a,
+        ),
+      }),
+    }),
+};
+
+test("a split saves lines that sum to the amount and can be removed", async ({ page }) => {
+  const sent = writes(page);
+  const drawer = await openRow(page, "Ironworks Gym");
+  await drawer.getByRole("button", { name: "Split", exact: true }).click();
+  await drawer.getByLabel("Line 1 amount").fill("100");
+  await drawer.getByRole("button", { name: "Line 2 category" }).click();
+  await page.locator(".menu-option", { hasText: "Groceries" }).first().click();
+  await drawer.getByRole("button", { name: "Save split" }).click();
+  await expect
+    .poll(() => sent.at(-1))
+    .toMatchObject({
+      method: "PUT",
+      path: expect.stringMatching(/\/split$/),
+      body: { lines: [{ amountCents: -10_000 }, { amountCents: -2_995 }] },
+    });
+  await expect(drawer.locator("[data-split-lines]")).toContainText("Groceries");
+  await expect(page.locator(".tx-block.sel")).toContainText("Split");
+  await drawer.getByRole("button", { name: "Remove split" }).click();
+  await expect.poll(() => sent.at(-1)?.body).toEqual({ lines: [] });
+  await expect(drawer.locator("[data-split-lines]")).toHaveCount(0);
+});
+
+test("a manual row's amount is editable and a bank row's is not", async ({ page }) => {
+  const sent = writes(page);
+  await openLive(page, "/spending/transactions", manualGym);
+  await page
+    .locator(".tx-block", { hasText: "Ironworks Gym" })
+    .first()
+    .locator("[data-tx-open]")
+    .click();
+  const drawer = page.locator(".drawer");
+  const amount = drawer.getByLabel("Amount");
+  await amount.fill("140.50");
+  await amount.press("Enter");
+  await expect.poll(() => sent.at(-1)?.body).toEqual({ amountCents: -14_050 });
+  await expect(drawer.locator(".panel-amount")).toContainText("$141");
+  await page.keyboard.press("Escape");
+  await page
+    .locator(".tx-block", { hasText: "Northwind Payroll" })
+    .first()
+    .locator("[data-tx-open]")
+    .click();
+  await expect(page.locator(".drawer").getByLabel("Amount")).toHaveCount(0);
+});
