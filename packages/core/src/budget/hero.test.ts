@@ -105,7 +105,7 @@ describe("heroFigures breakdown", () => {
     const transactions = ids.map((id, i) => spend(`t-${id}`, "2026-12-02", (i + 1) * 1000, id));
     const snapshot = ledger({ asOf: "2026-12-10", categories, transactions });
     const { breakdown, spentCents } = heroFigures(snapshot, "2026-12", "2026-12-10");
-    expect(breakdown.map((b) => b.categoryId)).toEqual(["h", "g", "f", null, "e", "d"]);
+    expect(breakdown.map((b) => b.categoryId)).toEqual(["h", "g", "f", "e", "d", null]);
     expect(breakdown.find((b) => b.categoryId === null)).toMatchObject({
       categoryId: null,
       name: "Other",
@@ -122,11 +122,12 @@ describe("heroFigures breakdown", () => {
     expect(breakdown.reduce((t, b) => t + b.cents, 0)).toBe(spentCents);
   });
 
-  it("sorts Other by its amount like any other slice", () => {
+  it("keeps Other last even when it is the largest slice", () => {
     const transactions = ids.map((id) => spend(`t-${id}`, "2026-12-02", 1000, id));
     const snapshot = ledger({ asOf: "2026-12-10", categories, transactions });
     const { breakdown } = heroFigures(snapshot, "2026-12", "2026-12-10");
-    expect(breakdown[0]).toMatchObject({ name: "Other", cents: 3000 });
+    expect(breakdown.at(-1)).toMatchObject({ name: "Other", cents: 3000 });
+    expect(breakdown.slice(0, -1).every((b) => b.categoryId !== null)).toBe(true);
   });
 
   it("lists a category whose refunds exceed its spend last inside Other, with a negative amount", () => {

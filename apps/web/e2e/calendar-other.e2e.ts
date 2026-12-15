@@ -71,7 +71,7 @@ test.describe("calendar shows every transaction", () => {
 });
 
 test.describe("breakdown Other", () => {
-  test("sorts by amount and its bar follows the same scale", async ({ page }) => {
+  test("lists categories by amount with Other last, on one bar scale", async ({ page }) => {
     await openDemo(page, "/spending");
     const rows = await page.locator(".breakdown > ul > li").evaluateAll((items) =>
       items.map((li) => {
@@ -88,9 +88,10 @@ test.describe("breakdown Other", () => {
         };
       }),
     );
-    const amounts = rows.map((r) => r.amount);
-    expect(amounts).toEqual([...amounts].sort((a, b) => b - a));
-    const peak = Math.max(...amounts);
+    expect(rows.at(-1)?.name).toBe("Other");
+    const named = rows.slice(0, -1).map((r) => r.amount);
+    expect(named).toEqual([...named].sort((a, b) => b - a));
+    const peak = Math.max(...rows.map((r) => r.amount));
     for (const r of rows) expect(r.fill).toBeCloseTo(r.amount / peak, 1);
   });
 

@@ -45,6 +45,7 @@ export const Breakdown = ({ slices }: { slices: BreakdownSlice[] }) => {
   const month = budgetMonth(period);
   const total = slices.reduce((sum, s) => sum + s.cents, 0);
   const peak = Math.max(1, ...slices.map((s) => s.cents));
+  const byAmount = [...slices].sort((a, b) => b.cents - a.cents);
   return (
     <section className="breakdown" aria-label="Breakdown">
       <div className="row-between">
@@ -94,7 +95,7 @@ export const Breakdown = ({ slices }: { slices: BreakdownSlice[] }) => {
                     className="bar-fill"
                     style={{
                       width: `${(s.cents / peak) * 100}%`,
-                      background: `color-mix(in srgb, var(--accent) ${tintFor(i, slices.length)}%, var(--surface))`,
+                      background: `color-mix(in srgb, var(--accent) ${tintFor(byAmount.indexOf(s), slices.length)}%, var(--surface))`,
                     }}
                   />
                 ) : null}
