@@ -10,10 +10,14 @@ import { withMcp } from "./mcp/provider.ts";
 import { pruneMcp } from "./mcp/prune.ts";
 import { connectionRoutes } from "./routes/connections.ts";
 import { ledgerRoutes } from "./routes/ledger.ts";
+import { metricsRoutes } from "./routes/metrics.ts";
 import { monarchAuthRoutes, monarchSource } from "./sources/monarch/index.ts";
 import { plaidRoutes, plaidSource, plaidWebhook } from "./sources/plaid/index.ts";
 import { syncPrices } from "./sources/tiingo/index.ts";
 import { runSync } from "./sync.ts";
+import { meterEnv } from "./telemetry/meter-env.ts";
+import { requestMetrics } from "./telemetry/request-metrics.ts";
+import { metricsSink } from "./telemetry/sink.ts";
 
 const monarchOn = (env: Env) => env.MONARCH_ENABLED === "true";
 
@@ -23,16 +27,20 @@ export const sourcesFor = (env: Env) => [
 ];
 
 export const buildApp = (env: Env, access: (env: Env) => AccessConfig | null = accessConfig) => {
+  const meter = meterEnv(env);
+  const sink = metricsSink(env.METRICS);
   const app = new Hono<{ Bindings: Env }>()
+    .use(requestMetrics(meter, sink))
     .use(secureHeaders())
     .use(accessGuard(access))
     .use(sameOriginWrites((e: Env) => e.APP_ORIGIN))
     .get("/health", (c) => c.json({ ok: true }))
     .route("/oauth", authorizeRoutes())
     .route("/api/connections", connectionRoutes())
+    .route("/api/metrics", metricsRoutes(sink))
     .route(
       "/api",
-      ledgerRoutes(() => d1Ledger(env.DB)),
+      ledgerRoutes(() => d1Ledger(meter.env.DB)),
     )
     .route("/api/plaid", plaidRoutes())
     .route("/webhooks/plaid", plaidWebhook());
