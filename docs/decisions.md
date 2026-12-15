@@ -282,6 +282,17 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 
 - The year heat strip is removed from Plan too. The year lives only in the Spending year section.
 
+## Action speed budgets (2026-12-15)
+
+- An action is the time from the key press or click to the paint that shows the change. It is `ActionPoint.durationMs`.
+- Tiers: in place 100 ms, data swap 200 ms, room change 300 ms. The table lives in `packages/core/src/telemetry/tiers.ts`.
+- In place: review.confirm, review.next, review.previous, review.pick-category, review.exclude, review.create-rule, transactions.open, transactions.set-category, transactions.mark-reviewed, transactions.search (per keystroke), search.open, plan.set-planned, goals.open, rules.save.
+- Data swap: transactions.filter, plan.change-month, wealth.change-range, review.undo. Review undo moves to in place when it becomes optimistic.
+- Room change: nav.route.
+- Production dashboards track the real limit at p75.
+- The e2e test (`apps/web/e2e/action-budgets.e2e.ts`) takes the median of 5 runs against 1.5 times the limit, with a 150 ms network. An action that is over the ceiling goes in the known-over list with its measured median. The limit is never loosened.
+- The first cold load is excluded. nav.route covers room changes after load.
+
 ## Open
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens

@@ -1,0 +1,284 @@
+import { ACTIONS, type ActionName, type ActionPoint, actionLimitMs } from "@finances/core";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { EVENT_DURATION_THRESHOLD_MS } from "../src/telemetry/constants.ts";
+import { openLive, respond } from "./liveApi.ts";
+
+test.use({ timezoneId: "UTC" });
+test.describe.configure({ mode: "default" });
+
+const RUNS = 5;
+const NETWORK_MS = 150;
+const TOLERANCE = 1.5;
+const SETTLE_WAIT_MS = 600;
+
+type Mode = "demo" | "live";
+type Drive = (page: Page, round: number) => Promise<void>;
+
+type Setup = (page: Page) => Promise<void>;
+
+interface Scenario {
+  route: string;
+  setup?: Setup;
+  drive: Drive;
+}
+
+const SKIPPED: Partial<Record<ActionName, string>> = {};
+
+const KNOWN_OVER: Partial<Record<ActionName, number>> = {};
+
+const title = (page: Page) => page.locator(".rv-card h2");
+
+const reviewClick =
+  (name: string): Drive =>
+  async (page) => {
+    const before = await title(page).innerText();
+    await page.locator(".rv-card").getByRole("button", { name }).first().click();
+    await expect(title(page)).not.toHaveText(before);
+  };
+
+const footClick =
+  (name: string): Drive =>
+  async (page) => {
+    const before = await title(page).innerText();
+    await page.locator(".rv-foot").getByRole("button", { name }).click();
+    await expect(title(page)).not.toHaveText(before);
+  };
+
+const undo = footClick("Undo");
+
+const andBack =
+  (act: Drive): Drive =>
+  async (page, round) => {
+    await act(page, round);
+    await undo(page, round);
+  };
+
+const skipRefunds: Setup = async (page) => {
+  await footClick("Next")(page);
+  await footClick("Next")(page);
+};
+
+const nextThenBack: Drive = async (page) => {
+  await footClick("Next")(page);
+  await footClick("Previous")(page);
+};
+
+const pressedFlips = async (page: Page, button: Locator) => {
+  const before = await button.getAttribute("aria-pressed");
+  await button.click();
+  await expect(button).not.toHaveAttribute("aria-pressed", before ?? "");
+};
+
+const alternating = (round: number) => (round + 1) % 2;
+
+const reviewScenario = (drive: Drive): Scenario => ({
+  route: "/review",
+  setup: skipRefunds,
+  drive,
+});
+
+const SCENARIOS: Partial<Record<ActionName, Scenario>> = {
+  "review.confirm": reviewScenario(andBack(reviewClick("Confirm"))),
+  "review.exclude": reviewScenario(andBack(reviewClick("Exclude"))),
+  "review.create-rule": reviewScenario(andBack(reviewClick("Rule"))),
+  "review.pick-category": reviewScenario(
+    andBack(async (page) => {
+      const before = await title(page).innerText();
+      await page.locator(".rv-pick:not(.on)").first().click();
+      await expect(title(page)).not.toHaveText(before);
+    }),
+  ),
+  "review.next": reviewScenario(nextThenBack),
+  "review.previous": reviewScenario(nextThenBack),
+  "review.undo": reviewScenario(andBack(reviewClick("Confirm"))),
+  "nav.route": {
+    route: "/spending",
+    drive: async (page, round) => {
+      const next = alternating(round) ? "/plan" : "/wealth";
+      await page.evaluate((hash) => {
+        window.location.hash = hash;
+      }, next);
+      await expect(page.locator("main h1")).toBeVisible();
+      await page.waitForTimeout(50);
+    },
+  },
+  "search.open": {
+    route: "/spending",
+    drive: async (page) => {
+      await page.getByRole("button", { name: "Search" }).first().click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    },
+  },
+  "transactions.open": {
+    route: "/spending/transactions",
+    drive: async (page) => {
+      await page.locator("[data-tx-open]").first().click();
+      await expect(page.locator(".tx-block.sel")).toHaveCount(1);
+      await page.keyboard.press("Escape");
+    },
+  },
+  "transactions.search": {
+    route: "/spending/transactions",
+    drive: async (page, round) => {
+      const input = page.getByRole("searchbox", { name: "Search" });
+      if (round <= 0) await input.focus();
+      await page.keyboard.press("a");
+    },
+  },
+  "transactions.filter": {
+    route: "/spending/transactions",
+    drive: (page) => pressedFlips(page, page.locator(".chips .chip", { hasText: "Big charges" })),
+  },
+  "transactions.set-category": {
+    route: "/spending/transactions",
+    drive: async (page, round) => {
+      if (round <= 0) {
+        await page.locator(".tx-block").first().waitFor();
+        await page.keyboard.press("j");
+      }
+      await page.keyboard.press("c");
+      await expect(page.locator(".tx-picker")).toBeVisible();
+      await page
+        .locator(".picker-list button")
+        .nth(round + 2)
+        .click();
+      await expect(page.locator(".tx-picker")).toHaveCount(0);
+    },
+  },
+  "transactions.mark-reviewed": {
+    route: "/spending/transactions",
+    drive: (page) => pressedFlips(page, page.locator(".tx-block .check-btn").first()),
+  },
+  "plan.set-planned": {
+    route: "/plan",
+    drive: async (page, round) => {
+      const input = page.getByRole("textbox", { name: "Budget for Travel target" });
+      await input.fill(String(1000 + round));
+      await input.press("Enter");
+      await expect(input).not.toBeFocused();
+    },
+  },
+  "plan.change-month": {
+    route: "/plan",
+    drive: async (page, round) => {
+      const before = await page.locator("main h1").innerText();
+      const name = alternating(round) ? "Next period" : "Previous period";
+      await page.getByRole("button", { name }).first().click();
+      await expect(page.locator("main h1")).not.toHaveText(before);
+    },
+  },
+  "goals.open": {
+    route: "/plan/goals",
+    drive: async (page) => {
+      await page.locator("[data-open-goal]").first().click();
+      await page.waitForTimeout(100);
+      await page.keyboard.press("Escape");
+    },
+  },
+  "wealth.change-range": {
+    route: "/wealth",
+    drive: async (page) => {
+      const range = page.getByRole("group", { name: "Range" }).first();
+      await range.locator("button[aria-pressed=false]").first().click();
+    },
+  },
+  "rules.save": {
+    route: "/settings/rules",
+    drive: async (page) => {
+      await page.locator("[data-rule]").first().click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
+    },
+  },
+};
+
+const median = (values: number[]): number => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+};
+
+const open = async (page: Page, mode: Mode, route: string) => {
+  if (mode === "demo") await page.goto(`/?demo#${route}`);
+  else {
+    await openLive(page, route, {
+      "POST /api/rules/apply": respond(200, { before: [], after: [] }),
+    });
+    await page.route("**/api/**", async (r) => {
+      if (new URL(r.request().url()).pathname === "/api/metrics") {
+        const body = r.request().postData();
+        if (body) beacons.push(...(JSON.parse(body) as ActionPoint[]));
+        return r.fulfill({ status: 204 });
+      }
+      await new Promise((done) => setTimeout(done, NETWORK_MS));
+      return r.fallback();
+    });
+  }
+  await page.locator("main h1").waitFor();
+};
+
+let beacons: ActionPoint[] = [];
+
+const readPoints = async (page: Page, mode: Mode): Promise<ActionPoint[]> => {
+  await page.waitForTimeout(SETTLE_WAIT_MS);
+  if (mode === "demo") return page.evaluate(() => [...(window.__ingotMetrics ?? [])]);
+  await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  await page.waitForTimeout(100);
+  return [...beacons];
+};
+
+const measure = async (page: Page, mode: Mode, name: ActionName, scenario: Scenario) => {
+  beacons = [];
+  await open(page, mode, scenario.route);
+  await scenario.setup?.(page);
+  await scenario.drive(page, -1);
+  const warm = (await readPoints(page, mode)).length;
+  beacons = [];
+  for (let round = 0; round < RUNS; round++) await scenario.drive(page, round);
+  const points = (await readPoints(page, mode)).slice(mode === "demo" ? warm : 0);
+  const found = points.filter((p) => p.action === name).map((p) => p.durationMs);
+  const unrecorded = Array.from(
+    { length: Math.max(0, RUNS - found.length) },
+    () => EVENT_DURATION_THRESHOLD_MS,
+  );
+  return { median: median([...found, ...unrecorded]), recorded: found };
+};
+
+const drivenOrSkipped = (name: ActionName) => [name in SCENARIOS, name in SKIPPED];
+
+test("every action is driven or skipped with a reason", () => {
+  for (const name of ACTIONS) {
+    const [driven, skipped] = drivenOrSkipped(name);
+    expect(driven !== skipped, `${name} must be driven or skipped, not both or neither`).toBe(true);
+  }
+});
+
+for (const mode of ["demo", "live"] as const) {
+  test.describe(mode, () => {
+    for (const name of ACTIONS) {
+      const scenario = SCENARIOS[name];
+      if (!scenario) continue;
+      test(name, async ({ page }) => {
+        const { median: medianMs, recorded } = await measure(page, mode, name, scenario);
+        const limit = actionLimitMs(name);
+        const ceiling = limit * TOLERANCE;
+        console.log(
+          `MEDIAN ${mode} ${name} ${medianMs} limit ${limit} recorded ${JSON.stringify(recorded)}`,
+        );
+        const knownOver = KNOWN_OVER[name];
+        if (knownOver !== undefined) {
+          expect(medianMs, `${name} is listed as over budget at ${knownOver} ms`).toBeGreaterThan(
+            ceiling,
+          );
+          return;
+        }
+        expect(
+          medianMs,
+          `${name} median ${medianMs} ms is over the ${ceiling} ms ceiling (limit ${limit} ms)`,
+        ).toBeLessThanOrEqual(ceiling);
+      });
+    }
+  });
+}
