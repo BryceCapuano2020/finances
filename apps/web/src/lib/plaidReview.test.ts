@@ -4,8 +4,11 @@ import {
   confirmBody,
   initialPicks,
   missingPicks,
+  newestFirst,
   optionsFor,
   type ReviewAccount,
+  rowAmount,
+  rowDate,
 } from "./plaidReview.ts";
 
 const account = (match: ReviewAccount["match"], id = "p1"): ReviewAccount => ({
@@ -100,5 +103,25 @@ describe("accountTag", () => {
     expect(accountTag(sure, null)).toBe("new");
     expect(accountTag(ambiguous, "m2")).toBe("picked");
     expect(accountTag(ambiguous, undefined)).toBe("pick");
+  });
+});
+
+describe("review rows", () => {
+  const row = (id: string, date: string) => ({ id, date, merchant: id, amountCents: 100 });
+
+  it("sorts newest first without changing the input", () => {
+    const rows = [row("a", "2030-01-02"), row("c", "2030-03-01"), row("b", "2029-12-31")];
+    expect(newestFirst(rows, (r) => r.date).map((r) => r.id)).toEqual(["c", "a", "b"]);
+    expect(rows[0]?.id).toBe("a");
+  });
+
+  it("shows the year only when it is not the current year", () => {
+    expect(rowDate("2030-12-09", "2030-12-14")).toBe("Dec 9");
+    expect(rowDate("2029-12-30", "2030-12-14")).toBe("Dec 30, 2029");
+  });
+
+  it("marks money in with a plus and leaves spending unsigned", () => {
+    expect(rowAmount(190_000)).toBe("+$1,900");
+    expect(rowAmount(-4_600)).toBe("$46");
   });
 });

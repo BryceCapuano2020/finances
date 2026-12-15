@@ -73,6 +73,35 @@ test.describe("link review", () => {
     await expect(accept).not.toBeChecked();
   });
 
+  test("review rows show both names, signs, newest first and the year when it is older", async ({
+    page,
+  }) => {
+    await openDemo(page, REVIEW);
+    const cash = account(page, "Harbor Cash Card");
+    await cash.getByText("Rows").click();
+    const likely = cash.getByRole("row", { name: /LANTERN CAFE #0412/ });
+    await expect(likely).toContainText("Lantern Cafe");
+    await expect(likely).toContainText("$21");
+    await expect(likely).toContainText("$18");
+    await expect(likely).not.toContainText("-");
+    const ledgerTable = cash.locator(".px-sect", { hasText: "Only in the ledger" });
+    const deposit = ledgerTable.getByRole("row", { name: /Cash deposit/ });
+    await expect(deposit).toContainText("+$80");
+    await expect(deposit.locator(".pos")).toHaveText("+$80");
+    const transfer = ledgerTable.getByRole("row", { name: /Transfer to savings/ });
+    await expect(transfer).toContainText("$200");
+    await expect(transfer).not.toContainText(/[+-]/);
+    const likelyRows = cash.locator(".px-sect", { hasText: "Likely matches" }).locator("tbody tr");
+    await expect(likelyRows.first()).toContainText("Lantern Cafe");
+    await expect(likelyRows.last()).toContainText("Harbor Gas");
+    const bankRows = cash.locator(".px-sect", { hasText: "Only at the bank" }).locator("tbody tr");
+    await expect(bankRows).toHaveText([
+      /Dec 9.*Bike Works/,
+      /Dec 8.*Corner Deli/,
+      /Dec 30, 2029.*Gift Shop/,
+    ]);
+  });
+
   test("Discard leaves with nothing saved", async ({ page }) => {
     await openDemo(page, REVIEW);
     await page.getByRole("button", { name: "Discard" }).click();
