@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useData } from "../data.tsx";
 import { usePeriod, usePeriodLimits } from "../hooks/usePeriod.ts";
 import { monthOnly, PERIOD_KINDS, withKind } from "../lib/periodView.ts";
+import { action } from "../telemetry/action.ts";
 
 const KIND_LABELS = { day: "Day", week: "Week", month: "Month", year: "Year" };
 
@@ -44,7 +45,7 @@ export const MonthHead = ({ title, children }: { title: string; children?: React
   const { step, allowed } = usePeriodStep(["month"]);
   return (
     <header className="page-head">
-      <div className="period-controls month-title">
+      <div className="period-controls month-title" {...action("plan.change-month")}>
         <Arrow dir={-1} allowed={allowed(-1)} onStep={() => step(-1)} />
         <h1 tabIndex={-1}>{title}</h1>
         <Arrow dir={1} allowed={allowed(1)} onStep={() => step(1)} />

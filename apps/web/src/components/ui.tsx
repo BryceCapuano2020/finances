@@ -1,5 +1,7 @@
+import type { ActionName } from "@finances/core";
 import type { ReactNode } from "react";
 import type { Tone } from "../lib/budget.ts";
+import { action } from "../telemetry/action.ts";
 import { Chip, type ChipTone } from "./Chip.tsx";
 
 export const Card = ({
@@ -84,13 +86,15 @@ export const Segmented = <T extends string>({
   value,
   onChange,
   label,
+  actionName,
 }: {
   options: readonly T[];
   value: T;
   onChange: (v: T) => void;
   label: string;
+  actionName?: ActionName;
 }) => (
-  <fieldset className="segmented num">
+  <fieldset className="segmented num" {...(actionName ? action(actionName) : {})}>
     <legend className="sr">{label}</legend>
     {options.map((o) => (
       <button

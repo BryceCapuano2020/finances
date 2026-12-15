@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import { actionOf, splitInteraction, toInteractions } from "./interactions.ts";
+
+const target = (action: string | null) => ({
+  closest: () => (action === null ? null : { getAttribute: () => action }),
+});
+
+const entry = (over: Partial<Parameters<typeof toInteractions>[0][number]> = {}) => ({
+  interactionId: 1,
+  startTime: 100,
+  duration: 80,
+  processingStart: 110,
+  processingEnd: 150,
+  target: target("review.confirm"),
+  ...over,
+});
+
+describe("actionOf", () => {
+  it("reads the nearest named ancestor", () => {
+    expect(actionOf(target("plan.set-planned"))).toBe("plan.set-planned");
+  });
+
+  it("drops unnamed, unknown and missing targets", () => {
+    expect(actionOf(target(null))).toBeNull();
+    expect(actionOf(target("made.up"))).toBeNull();
+    expect(actionOf(null)).toBeNull();
+  });
+});
+
+describe("toInteractions", () => {
+  it("groups entries by interaction id and keeps the longest", () => {
+    const result = toInteractions([
+      entry({ startTime: 100, duration: 40, processingStart: 105, processingEnd: 120 }),
+      entry({ startTime: 160, duration: 96, processingStart: 170, processingEnd: 200 }),
+    ]);
+    expect(result).toEqual([
+      {
+        action: "review.confirm",
+        startTime: 160,
+        processingStart: 170,
+        processingEnd: 200,
+        endTime: 256,
+      },
+    ]);
+  });
+
+  it("keeps separate interactions apart", () => {
+    const result = toInteractions([
+      entry({ interactionId: 1, target: target("plan.change-month") }),
+      entry({ interactionId: 2, target: target("goals.open") }),
+    ]);
+    expect(result.map((i) => i.action)).toEqual(["plan.change-month", "goals.open"]);
+  });
+
+  it("ignores entries without an interaction id and unnamed interactions", () => {
+    expect(
+      toInteractions([
+        entry({ interactionId: 0 }),
+        entry({ interactionId: 3, target: target(null) }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it("takes the name from any entry of the interaction that has a target", () => {
+    const result = toInteractions([
+      entry({ duration: 200, target: null }),
+      entry({ duration: 40 }),
+    ]);
+    expect(result).toHaveLength(1);
+    expect(result[0]?.action).toBe("review.confirm");
+  });
+});
+
+describe("splitInteraction", () => {
+  it("splits duration into input delay, processing and presentation", () => {
+    const split = splitInteraction({
+      action: "review.confirm",
+      startTime: 100,
+      processingStart: 110,
+      processingEnd: 150,
+      endTime: 180,
+    });
+    expect(split).toEqual({
+      durationMs: 80,
+      inputDelayMs: 10,
+      processingMs: 40,
+      presentationMs: 30,
+    });
+    expect(split.inputDelayMs + split.processingMs + split.presentationMs).toBe(split.durationMs);
+  });
+
+  it("never goes negative", () => {
+    const split = splitInteraction({
+      action: "goals.open",
+      startTime: 100,
+      processingStart: 90,
+      processingEnd: 85,
+      endTime: 95,
+    });
+    expect(Math.min(...Object.values(split))).toBeGreaterThanOrEqual(0);
+  });
+});

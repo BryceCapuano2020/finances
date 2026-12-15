@@ -35,6 +35,7 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
         {full && (history || range !== INVESTMENT_RANGES[0]) ? (
           <Segmented
             label="Investment range"
+            actionName="wealth.change-range"
             options={INVESTMENT_RANGES}
             value={range}
             onChange={setRange}

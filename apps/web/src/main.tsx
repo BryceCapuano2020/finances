@@ -7,6 +7,7 @@ import { isOauthReturn } from "./lib/plaidLinkStash.ts";
 import { reloadOnce } from "./lib/reload.ts";
 import { Connect } from "./screens/connect/Connect.tsx";
 import { OauthReturn } from "./screens/connect/OauthReturn.tsx";
+import { initTelemetry } from "./telemetry/index.ts";
 import "@fontsource-variable/inter";
 import "./styles.css";
 
@@ -14,6 +15,7 @@ const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root");
 
 installKeyGate();
+initTelemetry();
 
 window.addEventListener("vite:preloadError", (event) => {
   event.preventDefault();

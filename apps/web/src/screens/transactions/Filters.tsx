@@ -14,6 +14,7 @@ import { useData } from "../../data.tsx";
 import { datePresets } from "../../lib/datePresets.ts";
 import { centsToInput, dollarsToCents } from "../../lib/moneyInput.ts";
 import { isEmptyQuery, sameQuery } from "../../lib/transactionFilters.ts";
+import { action } from "../../telemetry/action.ts";
 
 const withoutKey = (q: TransactionQuery, key: keyof TransactionQuery): TransactionQuery => {
   const { [key]: _removed, ...rest } = q;
@@ -132,8 +133,8 @@ export const Filters = ({
 
   return (
     <div className="filters-block">
-      <div className="filters primary">
-        <label className="field search">
+      <div className="filters primary" {...action("transactions.filter")}>
+        <label className="field search" {...action("transactions.search")}>
           <input
             type="search"
             aria-label="Search"
@@ -263,7 +264,7 @@ export const Filters = ({
         )}
       </div>
       <Reveal open={open}>
-        <div className="filters more">
+        <div className="filters more" {...action("transactions.filter")}>
           <AmountInput
             label="Min amount"
             cents={query.minCents}
@@ -313,7 +314,7 @@ export const Filters = ({
         </div>
       </Reveal>
       {savedFilters.length === 0 ? null : (
-        <div className="chips">
+        <div className="chips" {...action("transactions.filter")}>
           {savedFilters.map((f) => (
             <button
               key={f.id}

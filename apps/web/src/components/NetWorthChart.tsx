@@ -66,7 +66,13 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
             </Chip>
           </div>
         </div>
-        <Segmented label="Range" options={RANGES} value={range} onChange={setRange} />
+        <Segmented
+          label="Range"
+          options={RANGES}
+          value={range}
+          onChange={setRange}
+          actionName="wealth.change-range"
+        />
       </div>
       {isBackfillBlocked(snapshot.accounts) ? null : (
         <label className="switch">

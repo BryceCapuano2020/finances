@@ -11,6 +11,7 @@ import { CategoryPicker } from "./CategoryPicker.tsx";
 import { CheckMark } from "./CheckMark.tsx";
 import { MerchantLogo } from "./MerchantLogo.tsx";
 import "./transactions.css";
+import { action } from "../../telemetry/action.ts";
 import { TxIcon, TxTitle, useRowTitle } from "./TxTitle.tsx";
 
 export const TxRow = memo(
@@ -67,11 +68,18 @@ export const TxRow = memo(
               tx.reviewed ? `Reviewed, mark ${title} unreviewed` : `Mark ${title} reviewed`
             }
             aria-pressed={tx.reviewed}
+            {...action("transactions.mark-reviewed")}
             onClick={() => onToggleReviewed(tx)}
           >
             <CheckMark on={tx.reviewed} />
           </button>
-          <button type="button" className="tx-main" data-tx-open onClick={() => onSelect(tx.id)}>
+          <button
+            type="button"
+            className="tx-main"
+            data-tx-open
+            {...action("transactions.open")}
+            onClick={() => onSelect(tx.id)}
+          >
             <span className="merchant" title={title}>
               <TxIcon
                 tx={tx}
@@ -116,7 +124,7 @@ export const TxRow = memo(
           </button>
         </div>
         {pickerOpen ? (
-          <div className="tx-picker">
+          <div className="tx-picker" {...action("transactions.set-category")}>
             <CategoryPicker
               categories={categories}
               onPick={(c) => onPick(tx, c)}
