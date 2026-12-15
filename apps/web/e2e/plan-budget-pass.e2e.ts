@@ -17,7 +17,7 @@ test("there is no Cap button and no Versus usual column", async ({ page }) => {
   await expect(page.getByRole("columnheader", { name: "Versus usual" })).toHaveCount(0);
 });
 
-test("an over-plan bar is red and no bar is black", async ({ page }) => {
+test("an over-plan bar spills red past the plan and no bar is black", async ({ page }) => {
   await page.getByRole("button", { name: "Against plan", exact: true }).click();
   const colors = await page.evaluate(() => {
     const probe = document.createElement("i");
@@ -34,12 +34,16 @@ test("an over-plan bar is red and no bar is black", async ({ page }) => {
       .map((row) => ({
         over: row.querySelector(".chip.neg") !== null,
         color: getComputedStyle(row.querySelector(".fill") as Element).backgroundColor,
+        spill: row.querySelector(".plan-spill")
+          ? getComputedStyle(row.querySelector(".plan-spill") as Element).backgroundColor
+          : null,
       }));
     return { neg, text, fills };
   });
   const over = colors.fills.filter((f) => f.over);
   expect(over.length).toBeGreaterThan(0);
-  for (const f of over) expect(f.color).toBe(colors.neg);
+  for (const f of over) expect(f.spill).toBe(colors.neg);
+  for (const f of colors.fills.filter((x) => !x.over)) expect(f.spill).toBeNull();
   for (const f of colors.fills) expect(f.color).not.toBe(colors.text);
 });
 
@@ -73,7 +77,7 @@ test("the unused row reveals categories with no plan and $0 spent", async ({ pag
   await page.getByRole("button", { name: "Against plan", exact: true }).click();
   await expect(pets.locator("td").nth(1)).toHaveText("$0");
   await expect(pets.locator("td").nth(2)).toContainText("Set");
-  await expect(pets.locator("td").nth(2)).toContainText("Avg $0");
+  await expect(pets.locator("td").nth(2)).not.toContainText("Avg");
   await page.getByRole("button", { name: /\d+ unused/ }).click();
   await expect(pets).toHaveCount(0);
 });

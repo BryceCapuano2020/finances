@@ -35,9 +35,9 @@ test("a carried over amount is not shown on the row", async ({ page }) => {
 test("an empty month keeps its rows with history while one amount is typed", async ({ page }) => {
   await openDemo(page, JAN);
   await againstPlan(page);
-  const flexible = group(page, "Flexible");
-  const before = await flexible.locator("tbody tr").count();
-  await row(page, "Flexible", "Restaurants")
+  const all = page.locator("section.card tbody tr.plan-row");
+  const before = await all.count();
+  await row(page, "Unplanned", "Restaurants")
     .getByRole("button", { name: "Set plan for Restaurants" })
     .click();
   await page.keyboard.type("300");
@@ -45,10 +45,9 @@ test("an empty month keeps its rows with history while one amount is typed", asy
   await expect(
     row(page, "Flexible", "Restaurants").getByRole("button", { name: "Edit plan for Restaurants" }),
   ).toBeFocused();
-  await expect(flexible.locator("tbody tr")).toHaveCount(before);
-  await expect(row(page, "Flexible", "Pets")).toHaveCount(1);
-  await expect(row(page, "Flexible", "Groceries")).toContainText("Avg");
-  await expect(page.locator(".plan-row .fill.bad")).toHaveCount(0);
+  await expect(all).toHaveCount(before);
+  await expect(row(page, "Unplanned", "Pets")).toHaveCount(1);
+  await expect(page.locator(".plan-row .fill.bad, .plan-spill")).toHaveCount(0);
 });
 
 test("a closed month shows spent only, no bills left, days left or paycheck callout", async ({
@@ -119,18 +118,23 @@ test("a category name opens its transactions for the month", async ({ page }) =>
   await expect(page).toHaveURL(/transactions\?cat=.*counted=2030-12/);
 });
 
-test("Against plan has no left or per day figure", async ({ page }) => {
+test("Against plan shows what is left per row and in the header", async ({ page }) => {
   await openDemo(page, "/plan");
   await againstPlan(page);
   await expect(page.getByText(/Flexible left|a day/)).toHaveCount(0);
-  await expect(group(page, "Flexible").getByRole("columnheader", { name: "Left" })).toHaveCount(0);
-  await expect(row(page, "Flexible", "Groceries")).not.toContainText("left");
+  await expect(group(page, "Flexible").getByRole("columnheader", { name: "Left" })).toHaveCount(1);
+  await expect(row(page, "Flexible", "Groceries").locator("td").nth(3)).toHaveText(/^\$[\d,]+$/);
+  const labels = page.locator('section[aria-label="Budget pace"] .tile .label');
+  await expect(labels).toHaveText(["Planned", "Spent", "Left"]);
 });
 
-test("a row with no plan shows a muted Avg figure and no red", async ({ page }) => {
+test("a row with no plan sits in Unplanned with Set, no bar and no average", async ({ page }) => {
   await openDemo(page, JAN);
   await againstPlan(page);
-  await expect(row(page, "Flexible", "Groceries")).toContainText("Avg $");
+  const groceries = row(page, "Unplanned", "Groceries");
+  await expect(groceries.getByRole("button", { name: "Set plan for Groceries" })).toBeVisible();
+  await expect(groceries).not.toContainText("Avg");
+  await expect(groceries.locator(".bar")).toHaveCount(0);
   await expect(page.locator(".plan-row .fill.bad, .plan-row .chip.neg")).toHaveCount(0);
 });
 

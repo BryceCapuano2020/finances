@@ -102,7 +102,7 @@ test("Suggest a budget hides once any plan exists", async ({ page }) => {
   await openDemo(page, JAN);
   await view(page, "Against plan");
   await expect(page.getByRole("button", { name: "Suggest a budget" })).toBeVisible();
-  await row(page, "Flexible", "Restaurants")
+  await row(page, "Unplanned", "Restaurants")
     .getByRole("button", { name: /plan for Restaurants/ })
     .click();
   await page.keyboard.type("300");

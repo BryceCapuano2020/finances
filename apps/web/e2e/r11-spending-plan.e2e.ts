@@ -106,9 +106,16 @@ test("Plan rows keep their height when the view changes on a phone", async ({ pa
   await openDemo(page, "/plan");
   const rows = page.locator('section.card[aria-label="Flexible"] tbody tr');
   const heights = () =>
-    rows.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    rows.evaluateAll((els) =>
+      Object.fromEntries(
+        els.map((e) => [
+          e.querySelector("th")?.textContent,
+          Math.round(e.getBoundingClientRect().height),
+        ]),
+      ),
+    );
   const before = await heights();
   await page.getByRole("button", { name: "Against plan", exact: true }).click();
   await expect(page.getByRole("button", { name: /plan for/ }).first()).toBeVisible();
-  expect(await heights()).toEqual(before);
+  for (const [name, height] of Object.entries(await heights())) expect(height).toBe(before[name]);
 });

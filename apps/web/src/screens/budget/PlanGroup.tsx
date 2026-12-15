@@ -1,5 +1,5 @@
-import type { FlexibleAverage, IsoMonth, Variability } from "@finances/core";
-import { monthOf } from "@finances/core";
+import type { FlexibleAverage, IsoMonth, PlanFigure, Variability } from "@finances/core";
+import { monthOf, planFigure, planSums } from "@finances/core";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { CategoryTrend } from "../../components/CategoryTrend.tsx";
 import { CompareChip } from "../../components/CompareChip.tsx";
@@ -9,7 +9,6 @@ import { breakdownHref } from "../../lib/countedList.ts";
 import { formatDollars, formatNet } from "../../lib/format.ts";
 import { heroChip } from "../../lib/hero.ts";
 import {
-  leftCents,
   overLabel,
   type PlanComparison,
   type PlanRow,
@@ -27,23 +26,38 @@ const TYPE_LABEL: Record<Variability, string> = {
   flexible: "flexible",
   non_monthly: "non-monthly",
 };
+const figureOf = (r: PlanRow, variability: Variability): PlanFigure | null =>
+  planFigure({ ...r, variability });
+
 const heading = (
   view: PlanComparison,
   rows: PlanRow[],
   upcoming: boolean,
+  variability: Variability,
   average?: FlexibleAverage,
-  lumpy = false,
 ): string | null => {
+  if (view === "plan") {
+    const sums = planSums(rows.map((r) => ({ ...r, variability })));
+    return sums.plannedCents > 0
+      ? `${formatNet(sums.spentCents)} of ${formatDollars(sums.plannedCents)} planned`
+      : null;
+  }
   const t = planTotals(rows, average);
-  if (lumpy && view === "avg") return formatNet(t.spentCents);
-  if (average) return view === "plan" ? `${formatDollars(t.plannedCents)} planned` : null;
-  const reference =
-    view === "avg" ? (upcoming ? t.avgMonthCents : t.avgToDateCents) : t.plannedCents;
+  if (variability === "non_monthly") return formatNet(t.spentCents);
+  if (average) return null;
+  const reference = upcoming ? t.avgMonthCents : t.avgToDateCents;
   if (reference === 0) return formatNet(t.spentCents);
-  return view === "avg"
-    ? `${formatNet(t.spentCents)} of avg ${formatDollars(reference)}`
-    : `${formatNet(t.spentCents)} of ${formatDollars(reference)} planned`;
+  return `${formatNet(t.spentCents)} of avg ${formatDollars(reference)}`;
 };
+
+const PlanBar = ({ figure }: { figure: PlanFigure }) => (
+  <div className="bar plan-track" role="presentation">
+    <div className="fill accent" style={{ width: `${figure.fill * 100}%` }} />
+    {figure.spill > 0 ? (
+      <div className="plan-spill" style={{ width: `${figure.spill * 100}%` }} />
+    ) : null}
+  </div>
+);
 
 const AvgDrift = ({ cents, reference }: { cents: number; reference: number }) => {
   const chip = heroChip(cents, reference);
@@ -52,15 +66,19 @@ const AvgDrift = ({ cents, reference }: { cents: number; reference: number }) =>
 
 const Figures = ({
   row,
+  figure,
   view,
   readOnly,
   chipCents,
   upcoming,
   lumpy,
+  quiet,
   onPlanned,
 }: {
   row: PlanRow;
+  figure: PlanFigure | null;
   lumpy: boolean;
+  quiet: boolean;
   upcoming: boolean;
   chipCents: number;
   view: PlanComparison;
@@ -68,6 +86,12 @@ const Figures = ({
   onPlanned: (cents: number) => void;
 }) => {
   if (row.hidden && view === "plan") return <td className="r" colSpan={2} />;
+  if (view === "plan" && quiet)
+    return (
+      <td className="num r" colSpan={2}>
+        <PlanCell name={row.name} cents={row.plannedCents} readOnly={readOnly} onSave={onPlanned} />
+      </td>
+    );
   if (view === "avg" && lumpy) return <td className="r" colSpan={2} />;
   if (view === "avg") {
     return (
@@ -83,17 +107,17 @@ const Figures = ({
       </>
     );
   }
-  const over = -leftCents(row);
   return (
     <>
       <td className="num r">
-        {row.capCents <= 0 && !readOnly ? (
-          <span className="plan-carry muted small">Avg {formatDollars(row.avgMonthCents)}</span>
-        ) : null}
         <PlanCell name={row.name} cents={row.plannedCents} readOnly={readOnly} onSave={onPlanned} />
       </td>
       <td className="num r">
-        {over > 0 && row.capCents > 0 ? <span className="chip neg">{overLabel(over)}</span> : null}
+        {!figure ? null : figure.overCents > 0 ? (
+          <span className="chip neg">{overLabel(figure.overCents)}</span>
+        ) : (
+          formatDollars(figure.leftCents)
+        )}
       </td>
     </>
   );
@@ -105,6 +129,7 @@ export const PlanGroup = ({
   off,
   average,
   lumpy = false,
+  quiet = false,
   typeOf,
   month,
   view,
@@ -118,6 +143,7 @@ export const PlanGroup = ({
   off: string[];
   average?: FlexibleAverage;
   lumpy?: boolean;
+  quiet?: boolean;
   typeOf?: (categoryId: string) => Variability | undefined;
   month: IsoMonth;
   view: PlanComparison;
@@ -128,16 +154,19 @@ export const PlanGroup = ({
 }) => {
   const { today } = useData();
   const upcoming = month > monthOf(today);
-  const aside = typeOf
-    ? null
-    : heading(
-        view,
-        rows.filter((r) => !off.includes(r.id)),
-        upcoming,
-        average,
-        lumpy,
-      );
-  return (
+  const kind: Variability = lumpy ? "non_monthly" : "flexible";
+  const avg = view === "avg";
+  const aside =
+    typeOf || quiet
+      ? null
+      : heading(
+          view,
+          rows.filter((r) => !off.includes(r.id)),
+          upcoming,
+          kind,
+          average,
+        );
+  const card = (
     <Card
       title={title}
       aside={aside ? <span className="num muted small">{aside}</span> : null}
@@ -148,15 +177,14 @@ export const PlanGroup = ({
         heads={[
           "Category",
           "Spent",
-          view === "avg" ? (lumpy ? "" : upcoming ? "Avg month" : "Avg to date") : "Plan",
-          view === "avg" ? (lumpy ? "" : "Vs avg") : "Over",
+          avg ? (lumpy ? "" : upcoming ? "Avg month" : "Avg to date") : "Plan",
+          avg ? (lumpy ? "" : "Vs avg") : quiet ? "" : "Left",
         ]}
         editing={editing}
       >
         {shownRows(rows, (r) => off.includes(r.id)).map((r) => {
-          const planned = view === "plan" && r.capCents > 0;
-          const avg = view === "avg";
-          const top = Math.max(avg || !planned ? r.avgMonthCents : r.capCents, r.spentCents);
+          const figure = avg ? null : figureOf(r, typeOf?.(r.id) ?? kind);
+          const top = Math.max(r.avgMonthCents, r.spentCents);
           return (
             <tr key={r.id} className={`plan-row ${off.includes(r.id) ? "off" : ""}`}>
               <th scope="row" className="plan-name">
@@ -180,20 +208,24 @@ export const PlanGroup = ({
                   <span className="sr">, {TYPE_LABEL[typeOf(r.id) as Variability]}</span>
                 ) : null}
               </th>
-              <td className={avg || planned ? "" : "plan-ghost"}>
-                {avg && lumpy ? null : (
+              <td>
+                {figure ? (
+                  <PlanBar figure={figure} />
+                ) : avg && !lumpy ? (
                   <ProgressBar
                     pct={top > 0 ? r.spentCents / top : 0}
-                    tone={planned && r.spentCents > r.capCents ? "bad" : "accent"}
-                    {...(avg && top > 0 ? { tick: r.avgToDateCents / top } : {})}
+                    tone="accent"
+                    {...(top > 0 ? { tick: r.avgToDateCents / top } : {})}
                   />
-                )}
+                ) : null}
               </td>
               <td className={`num r ${r.spentCents < 0 ? "pos" : ""}`}>
                 {formatNet(r.spentCents)}
               </td>
               <Figures
                 row={r}
+                figure={figure}
+                quiet={quiet}
                 chipCents={vsAvgCents(r)}
                 upcoming={upcoming}
                 lumpy={lumpy}
@@ -216,4 +248,5 @@ export const PlanGroup = ({
       </PlanTable>
     </Card>
   );
+  return quiet ? <div className="plan-quiet">{card}</div> : card;
 };

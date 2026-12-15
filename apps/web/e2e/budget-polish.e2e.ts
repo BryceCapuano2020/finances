@@ -82,7 +82,7 @@ for (const size of [
     await expect(page.getByRole("button", { name: "Suggest a budget" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Copy last month" })).toBeVisible();
     await plan(page).click();
-    const rows = page.locator('section[aria-label="Flexible"] tbody tr');
+    const rows = page.locator('section[aria-label="Unplanned"] tbody tr');
     expect(await rows.count()).toBeGreaterThan(1);
     await expect(rows.first().getByRole("button", { name: /^Set plan for/ })).toBeVisible();
   });

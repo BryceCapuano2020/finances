@@ -874,9 +874,6 @@ button.chip[aria-pressed="true"] {
 .plan-link:hover {
   text-decoration: underline;
 }
-.plan-carry {
-  margin-right: var(--s2);
-}
 .plan-table td.r {
   white-space: nowrap;
 }
@@ -897,13 +894,31 @@ button.chip[aria-pressed="true"] {
   display: flex;
   justify-content: flex-end;
 }
-.plan-ghost .bar {
-  background: none;
-  outline: 1px dashed var(--line);
-  outline-offset: -1px;
+.plan-track {
+  width: 80%;
 }
-.plan-ghost .fill {
-  opacity: 0.35;
+.plan-spill {
+  position: absolute;
+  top: 0;
+  left: 100%;
+  height: 6px;
+  margin-left: 2px;
+  border-radius: 3px;
+  background: var(--neg);
+}
+.plan-quiet .card-head h2,
+.plan-quiet .plan-row th,
+.plan-quiet .plan-row td {
+  color: var(--text-2);
+}
+.plan-quiet .plan-row {
+  border-bottom: 0;
+}
+.plan-over {
+  display: contents;
+}
+.plan-over .value {
+  color: var(--neg);
 }
 .plan-value,
 .plan-set,

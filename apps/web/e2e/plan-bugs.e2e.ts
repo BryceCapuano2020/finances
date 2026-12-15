@@ -88,14 +88,14 @@ test("Suggest a budget keeps focus on a control and shows the error in a cell", 
   await expect(page.getByRole("button", { name: "Suggest a budget" })).toBeFocused();
 });
 
-test("the Compare against choice does not move sections and survives a reload", async ({
+test("the Compare against choice keeps the first section in place and survives a reload", async ({
   page,
 }) => {
   await openDemo(page, "/plan");
   await view(page, "Against avg month");
   const tops = () =>
     page
-      .locator("section.card")
+      .locator('section.card[aria-label="Flexible"]')
       .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
   const before = await tops();
   await view(page, "Against plan");

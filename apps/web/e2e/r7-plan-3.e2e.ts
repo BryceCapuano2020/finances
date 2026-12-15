@@ -35,6 +35,8 @@ test("a $0 plan on a bill keeps it in Bills", async ({ page }) => {
   await setPlan(page, "Bills", "Rent", "0");
   await expect(row(page, "Bills", "Rent")).toHaveCount(1);
   await expect(row(page, "Flexible", "Rent")).toHaveCount(0);
+  await expect(row(page, "Unplanned", "Rent")).toHaveCount(0);
+  await view(page, "Against avg month");
   expect((await flexibleRowSums(page)).spent).toBe(
     flexibleCents(await tileValue(page, "Flexible")),
   );
