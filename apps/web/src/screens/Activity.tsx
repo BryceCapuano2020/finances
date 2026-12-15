@@ -48,6 +48,10 @@ export const Activity = () => {
   } = useActivity(connection);
   const { plaidItems } = useData();
   const resume = useResume();
+  const seen = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (status === "ready") seen.current = new Set(batches.map((b) => b.id));
+  });
   const visible = batches.filter((b) => !isRunUndo(b, batches));
   const groups = groupBatchesByDay(visible);
   const bankOf = (id: string) => plaidItems.find((i) => i.itemId === id)?.institutionName;
@@ -140,6 +144,11 @@ export const Activity = () => {
                   nameOf={nameOf}
                   busy={busyId === entry.batch.id}
                   skipped={skipped[entry.batch.id] ?? 0}
+                  fresh={
+                    entry.batch.undoes !== undefined &&
+                    seen.current !== null &&
+                    !seen.current.has(entry.batch.id)
+                  }
                   onUndo={undo}
                 />
               ),

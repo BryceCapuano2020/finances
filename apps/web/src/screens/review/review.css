@@ -69,6 +69,9 @@
   border-radius: 24px;
   background: var(--surface-2);
 }
+.rv-card:focus {
+  outline: none;
+}
 .rv-card.compact {
   min-height: 0;
 }

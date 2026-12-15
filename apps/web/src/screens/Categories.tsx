@@ -122,10 +122,25 @@ export const Categories = () => {
       if (creating) await refresh();
     });
     if (ok) {
+      if (saved) undoSave(saved, category.name);
       drafts.current.delete(editing ?? "");
       choose(null);
       restoreFocus();
     }
+  };
+
+  const undoSave = (before: Category, name: string) => {
+    const { id, ...body } = before;
+    toast.show(`Saved ${name}`, {
+      label: "Undo",
+      run: () =>
+        run(() =>
+          editSnapshot(
+            (s) => saveCategory(s, before),
+            () => patchJson(`/api/categories/${id}`, body),
+          ),
+        ),
+    });
   };
 
   const merge = (intoId: string) => {

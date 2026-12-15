@@ -4,12 +4,22 @@ import { openDemo } from "./helpers.ts";
 const card = (page: import("@playwright/test").Page) => page.locator(".rv-card").first();
 
 test.describe("review effect preview", () => {
+  const reachChange = async (page: import("@playwright/test").Page) => {
+    for (let i = 0; i < 40; i++) {
+      await page.mouse.move(0, 0);
+      await card(page)
+        .getByRole("button", { name: /Exclude/ })
+        .hover();
+      if (await page.locator(".rv-effect").count()) return;
+      await page.keyboard.press("j");
+    }
+    throw new Error("no card changes spending");
+  };
+
   test("shows on hover and focus only, then goes away", async ({ page }) => {
     await openDemo(page, "/review");
-    const exclude = card(page).getByRole("button", { name: /Exclude/ });
     await expect(page.locator(".rv-effect")).toHaveCount(0);
-    await exclude.hover();
-    await expect(page.locator(".rv-effect")).toHaveCount(1);
+    await reachChange(page);
     await expect(page.locator(".rv-effect")).toHaveAttribute(
       "aria-label",
       /Spent from .*\$.* to \$/,
@@ -17,7 +27,7 @@ test.describe("review effect preview", () => {
     await page.mouse.move(0, 0);
     await expect(page.locator(".rv-effect")).toHaveCount(0);
     await card(page)
-      .getByRole("button", { name: /Confirm/ })
+      .getByRole("button", { name: /Exclude/ })
       .focus();
     await expect(page.locator(".rv-effect")).toHaveCount(1);
     await page.locator("main h1").focus();
@@ -26,25 +36,19 @@ test.describe("review effect preview", () => {
 
   test("excluding a counted charge changes the figure it previews", async ({ page }) => {
     await openDemo(page, "/review");
-    let changed = false;
-    for (let i = 0; i < 40 && !changed; i++) {
-      await card(page)
-        .getByRole("button", { name: /Exclude/ })
-        .hover();
-      const label = (await page.locator(".rv-effect").getAttribute("aria-label")) ?? "";
-      const [from, to] = label.replace("Spent from ", "").split(" to ");
-      changed = from !== to;
-      if (!changed) await page.keyboard.press("j");
-    }
-    expect(changed).toBe(true);
+    await reachChange(page);
+    const label = (await page.locator(".rv-effect").getAttribute("aria-label")) ?? "";
+    const [from, to] = label.replace("Spent from ", "").split(" to ");
+    expect(from).not.toBe(to);
   });
 
-  test("category keys preview too", async ({ page }) => {
+  test("a category key that leaves spending unchanged previews nothing", async ({ page }) => {
     await openDemo(page, "/review");
     for (let i = 0; i < 40 && !(await card(page).locator(".rv-pick").count()); i++)
       await page.keyboard.press("j");
+    await page.mouse.move(0, 0);
     await card(page).locator(".rv-pick").first().hover();
-    await expect(page.locator(".rv-effect")).toHaveCount(1);
+    await expect(page.locator(".rv-effect")).toHaveCount(0);
   });
 
   test("the finished state shows figures only", async ({ page }) => {

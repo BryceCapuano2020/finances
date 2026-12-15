@@ -29,7 +29,7 @@ import {
 } from "../../lib/format.ts";
 import { groupByDay, otherInRange, splitOther } from "../../lib/groupByDay.ts";
 import { brandTransactions, coreSnapshot, type Transaction } from "../../lib/merchant.ts";
-import { budgetMonth, monthOnly } from "../../lib/periodView.ts";
+import { budgetMonth } from "../../lib/periodView.ts";
 import { rowTone } from "../../lib/tone.ts";
 import { txAmount } from "../../lib/txAmount.ts";
 import { TxDrawer } from "../cashflow/TxDrawer.tsx";
@@ -85,8 +85,7 @@ const datesOf = (period: Period, local: IsoDate): IsoDate[] => {
 
 export const CalendarSection = () => {
   const [period] = usePeriod();
-  const { today } = useData();
-  return <Calendar period={period.kind === "year" ? monthOnly(period, today) : period} />;
+  return <Calendar key={period.kind === "month" ? period.start : period.kind} period={period} />;
 };
 
 const Calendar = ({ period }: { period: Period }) => {
@@ -118,10 +117,6 @@ const Calendar = ({ period }: { period: Period }) => {
   const pending = useRef<IsoDate | null>(null);
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
   const kinds = new Map(snapshot.categories.map((c) => [c.id, c.kind as string]));
-
-  useEffect(() => {
-    setLocal(initial);
-  }, [initial]);
 
   useEffect(() => {
     if (!pending.current) return;

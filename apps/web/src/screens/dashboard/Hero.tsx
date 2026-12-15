@@ -131,7 +131,7 @@ export const Hero = () => {
           </>
         ) : null}
       </div>
-      <CalendarSection />
+      {period.kind === "year" ? null : <CalendarSection />}
       <Breakdown slices={periodBreakdown(snapshot, period.start, period.end)} />
     </section>
   );

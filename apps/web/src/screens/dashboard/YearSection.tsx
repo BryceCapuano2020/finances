@@ -56,7 +56,9 @@ export const YearSection = () => {
     <section className="year-section" aria-label="Year">
       <h2>{year}</h2>
       <div className="year-figs">
-        <Figure label="Flexible spent" value={formatNet(data.totalCents)} />
+        {period.kind === "year" ? null : (
+          <Figure label="Flexible spent" value={formatNet(data.totalCents)} />
+        )}
         <Figure label="Avg month" value={formatNet(data.avgCents)} />
       </div>
       <div className="year-bars" ref={box} onPointerLeave={() => setTip(null)}>
