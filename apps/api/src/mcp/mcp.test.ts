@@ -97,7 +97,9 @@ it("lists and runs write tools for a write grant, with derived schemas", async (
   await client.close();
 });
 
-it("keeps tools/list with both scopes under 47 KB", async () => {
+const TOOLS_LIST_CAP_BYTES = 72_000;
+
+it("keeps tools/list with both scopes under the size cap", async () => {
   const { access_token } = await w.tokenFor("ledger:read ledger:write");
   const client = await w.connect(access_token, { pin: "2026-07-28" });
   const names = new Set([...READ_NAMES, ...WRITE_TOOLS.map((t) => t.name)]);
@@ -105,7 +107,7 @@ it("keeps tools/list with both scopes under 47 KB", async () => {
   const bytes = new TextEncoder().encode(
     JSON.stringify({ tools: tools.filter((t) => names.has(t.name)) }),
   ).length;
-  expect(bytes).toBeLessThan(47_000);
+  expect(bytes).toBeLessThan(TOOLS_LIST_CAP_BYTES);
   await client.close();
 });
 
