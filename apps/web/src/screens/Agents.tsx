@@ -65,7 +65,6 @@ export const Agents = () => {
               <Plug size={20} strokeWidth={1.75} aria-hidden="true" />
             </span>
             <h2>No agents connected</h2>
-            <p className="ag-hint">Paste this address into an agent to connect.</p>
             <ServerAddress />
           </div>
         ) : null}

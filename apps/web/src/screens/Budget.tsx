@@ -132,6 +132,7 @@ export const Budget = () => {
     averages,
     spending,
     settings.offCategoryIds,
+    showUnused,
   );
   const hiddenRows = hiddenFlexible ? [hiddenFlexible] : [];
   const idleScheduled = (r: PlanRow) =>

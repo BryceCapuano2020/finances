@@ -143,6 +143,7 @@ test.describe("agents page", () => {
       "GET /api/connections": (r) => r.fulfill({ json: [] }),
     });
     await expect(page.getByRole("heading", { name: "No agents connected" })).toBeVisible();
+    await expect(page.locator(".ag-empty p")).toHaveCount(0);
     const origin = new URL(page.url()).origin;
     await expect(page.locator(".ag-addr code")).toHaveText(`${origin}/mcp`);
     await page.getByRole("button", { name: "Copy" }).click();
