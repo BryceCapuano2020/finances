@@ -6,6 +6,7 @@ export interface SyncRun {
   startedAt: string;
   finishedAt: string | null;
   undoneAt: string | null;
+  counts: Record<string, number>;
 }
 
 interface Row {
@@ -16,6 +17,7 @@ interface Row {
   started_at: string;
   finished_at: string | null;
   undone_at: string | null;
+  counts_json: string | null;
 }
 
 const toRun = (r: Row): SyncRun => ({
@@ -26,6 +28,7 @@ const toRun = (r: Row): SyncRun => ({
   startedAt: r.started_at,
   finishedAt: r.finished_at,
   undoneAt: r.undone_at,
+  counts: r.counts_json ? (JSON.parse(r.counts_json) as Record<string, number>) : {},
 });
 
 export const syncRuns = (db: D1Database) => ({
@@ -68,6 +71,16 @@ export const syncRuns = (db: D1Database) => ({
         "SELECT * FROM plaid_sync_runs WHERE item_id = ? AND undone_at IS NULL ORDER BY started_at DESC, rowid DESC",
       )
       .bind(itemId)
+      .all<Row>();
+    return results.map(toRun);
+  },
+  async finishedSince(stamp: string): Promise<SyncRun[]> {
+    const { results } = await db
+      .prepare(
+        `SELECT * FROM plaid_sync_runs WHERE started_at >= ? AND finished_at IS NOT NULL
+         ORDER BY started_at, rowid`,
+      )
+      .bind(stamp)
       .all<Row>();
     return results.map(toRun);
   },

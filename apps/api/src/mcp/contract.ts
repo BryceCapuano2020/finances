@@ -37,6 +37,11 @@ export const TOOL_ORDER = [
   "set_preferences",
   "merge_transactions",
   "merge_accounts",
+  "list_connections",
+  "sync_now",
+  "undo_sync_run",
+  "resume_connection",
+  "mark_repaired",
 ] as const;
 
 interface Hints {
@@ -57,8 +62,51 @@ export interface ConnectionInfo {
 
 export type AgentLedger = OverridableLedger;
 
+export interface ConnectionView {
+  id: string;
+  institution: string;
+  status: string;
+  history_ready: boolean;
+  last_checked: string | null;
+  error: string | null;
+  newest_run_id: string | null;
+}
+
+interface SyncRunView {
+  run_id: string;
+  connection_id: string;
+  counts: Record<string, number>;
+}
+
+export type SyncOutcome =
+  | { status: "running" }
+  | { status: "done"; ok: boolean; error: string | null; runs: SyncRunView[] };
+
+export interface RunView {
+  run_id: string;
+  connection_id: string;
+  institution: string;
+  counts: Record<string, number>;
+  link: boolean;
+}
+
+interface UndoneRun {
+  skipped: number;
+  change_id: string | null;
+}
+
+export interface PlaidPort {
+  connections(): Promise<Outcome<ConnectionView[]>>;
+  sync(connectionId: string | null): Promise<Outcome<SyncOutcome>>;
+  run(runId: string): Promise<Outcome<RunView>>;
+  undoRun(runId: string): Promise<Outcome<UndoneRun>>;
+  resume(connectionId: string): Promise<Outcome<null>>;
+  markRepaired(connectionId: string): Promise<Outcome<null>>;
+}
+
 export interface ToolContext {
   ledger: AgentLedger;
+  plaid?: PlaidPort;
   connection: ConnectionInfo;
   now: string;
   today: IsoDate;
@@ -84,7 +132,9 @@ type ToolErrorCode =
   | "sync_not_undoable"
   | "import_has_feed"
   | "import_unbalanced"
-  | "linked_row";
+  | "linked_row"
+  | "plaid_not_configured"
+  | "conflict";
 
 export interface ToolError {
   code: ToolErrorCode;
@@ -125,12 +175,18 @@ export interface WritePlan<Ops> {
   summary: string;
 }
 
+export interface Applied {
+  changeId: string | null;
+  summary?: string;
+  preview?: ChangeRow[];
+}
+
 export interface WriteToolDef<I, Ops> extends ToolBase {
   scope: "ledger:write";
   limits: "counted" | "exempt";
   previewRequired?: boolean;
   plan(input: I, ctx: ToolContext): Promise<Outcome<WritePlan<Ops>>>;
-  apply(ops: Ops, ctx: ToolContext): Promise<Outcome<{ changeId: string | null }>>;
+  apply(ops: Ops, ctx: ToolContext): Promise<Outcome<Applied>>;
 }
 
 export type ToolDef = ReadToolDef<unknown, unknown> | WriteToolDef<unknown, unknown>;

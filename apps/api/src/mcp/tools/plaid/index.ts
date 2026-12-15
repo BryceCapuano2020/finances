@@ -1,0 +1,284 @@
+import { type ChangeRow, arg as s } from "@finances/core";
+import {
+  type ConnectionView,
+  defineTool,
+  defineWriteTool,
+  fail,
+  type Outcome,
+  ok,
+  type PlaidPort,
+  type ToolContext,
+  type ToolDef,
+} from "../../contract.ts";
+import { counted } from "../../rows.ts";
+
+const CONNECTION = {
+  kind: "text",
+  maxLength: 200,
+  description: "Connection id from list_connections",
+} as const;
+
+const OPTIONAL_CONNECTION = {
+  ...CONNECTION,
+  optional: true,
+  description: "Connection id from list_connections. Omit for all live connections",
+} as const;
+
+const hints = (readOnly: boolean, idempotent: boolean) => ({
+  readOnlyHint: readOnly,
+  destructiveHint: false,
+  idempotentHint: idempotent,
+  openWorldHint: false as const,
+});
+
+const port = (ctx: ToolContext): Outcome<PlaidPort> => {
+  if (ctx.connection.accountIds !== "all")
+    return fail({
+      code: "account_not_allowed",
+      message: "Bank connections span accounts, so this needs a connection with all accounts",
+      fix: "Reconnect with access to all accounts",
+    });
+  return ctx.plaid
+    ? ok(ctx.plaid)
+    : fail({
+        code: "plaid_not_configured",
+        message: "Bank sync is not set up on this server",
+        fix: "Ask the owner to configure Plaid, then retry",
+      });
+};
+
+const connectionRow = s.obj({
+  id: s.str(),
+  institution: s.str(),
+  status: s.oneOf(["preview", "linking", "live", "paused"]),
+  history_ready: s.bool(),
+  last_checked: s.nullable(s.str()),
+  error: s.nullable(s.str()),
+  newest_run_id: s.nullable(s.str()),
+});
+
+const listConnections = defineTool<Record<string, never>, { rows: ConnectionView[] }>({
+  name: "list_connections",
+  title: "List connections",
+  description:
+    "Bank connections with status, history ready, last check, error and the newest run_id for undo_sync_run. Never returns tokens.",
+  input: {},
+  output: s.obj({ rows: s.arr(connectionRow) }).fields,
+  annotations: hints(true, true),
+  async run(_input, ctx) {
+    const plaid = port(ctx);
+    if (!plaid.ok) return plaid;
+    const listed = await plaid.value.connections();
+    return listed.ok ? ok({ rows: listed.value }) : listed;
+  },
+});
+
+const connectionRows = (
+  rows: { id: string; institution: string }[],
+  field: string,
+  before: (id: string) => ChangeRow["before"],
+  after: ChangeRow["after"],
+): ChangeRow[] =>
+  rows.map((r) => ({
+    entity: "connection",
+    entityId: r.id,
+    field,
+    before: before(r.id),
+    after,
+    label: r.institution,
+  }));
+
+const find = async (plaid: PlaidPort, id: string) => {
+  const listed = await plaid.connections();
+  if (!listed.ok) return listed;
+  const found = listed.value.find((c) => c.id === id);
+  return found
+    ? ok(found)
+    : fail({
+        code: "not_found" as const,
+        message: `No connection ${id}`,
+        fix: "Pick an id from list_connections",
+      });
+};
+
+interface ConnectionArgs {
+  connection?: string;
+}
+
+const syncNowTool = defineWriteTool<ConnectionArgs, string | null>({
+  name: "sync_now",
+  title: "Sync now",
+  description:
+    "Syncs one bank or all live banks now. A second call while a sync runs joins it and returns status running. Returns run ids and counts. Uses no daily rows.",
+  input: { connection: OPTIONAL_CONNECTION },
+  annotations: hints(false, true),
+  limits: "exempt",
+  async plan(args, ctx) {
+    const plaid = port(ctx);
+    if (!plaid.ok) return plaid;
+    const listed = await plaid.value.connections();
+    if (!listed.ok) return listed;
+    const live = listed.value.filter((c) => c.status === "live");
+    if (args.connection) {
+      const one = await find(plaid.value, args.connection);
+      if (!one.ok) return one;
+      if (one.value.status !== "live")
+        return fail({
+          code: "conflict",
+          message: `This connection is ${one.value.status}, not live`,
+          fix: "Use resume_connection if it is paused",
+        });
+    }
+    const targets = args.connection ? live.filter((c) => c.id === args.connection) : live;
+    return ok({
+      ops: args.connection ?? null,
+      preview: connectionRows(targets, "sync", () => null, "synced"),
+      rows: targets.length,
+      summary: `Synced ${counted(targets.length, "connection")}`,
+    });
+  },
+  async apply(connection, ctx) {
+    const plaid = port(ctx);
+    if (!plaid.ok) return plaid;
+    const done = await plaid.value.sync(connection);
+    if (!done.ok) return done;
+    if (done.value.status === "running")
+      return ok({
+        changeId: null,
+        preview: [],
+        summary: "A sync is already running. Yours joined it. Check list_connections later",
+      });
+    const { runs, ok: clean, error } = done.value;
+    const changed = runs.reduce((n, r) => n + (r.counts.transactions ?? 0), 0);
+    return ok({
+      changeId: null,
+      summary: clean
+        ? `Synced ${counted(runs.length, "run")}, ${counted(changed, "transaction")} changed`
+        : `Sync finished with errors: ${error ?? "unknown"}`,
+      preview: runs.map((r) => ({
+        entity: "connection",
+        entityId: r.connection_id,
+        field: "sync_run",
+        before: null,
+        after: { run_id: r.run_id, ...r.counts },
+      })),
+    });
+  },
+});
+
+const undoSyncRunTool = defineWriteTool<{ run_id: string }, string>({
+  name: "undo_sync_run",
+  title: "Undo sync run",
+  description:
+    "Undoes the newest sync run of a bank, rewinds its cursor and pauses it. Accepts link:<connection id> to undo a link in progress. Dry run shows counts. Rows edited since are skipped.",
+  input: {
+    run_id: {
+      kind: "text",
+      maxLength: 220,
+      description: "run_id from sync_now or list_connections",
+    },
+  },
+  annotations: hints(false, false),
+  limits: "exempt",
+  async plan(args, ctx) {
+    const plaid = port(ctx);
+    if (!plaid.ok) return plaid;
+    const run = await plaid.value.run(args.run_id);
+    if (!run.ok) return run;
+    const { counts, institution, connection_id: id } = run.value;
+    return ok({
+      ops: args.run_id,
+      preview: connectionRows(
+        [{ id, institution }],
+        run.value.link ? "link" : "sync_run",
+        () => counts,
+        null,
+      ),
+      rows: 1,
+      summary: run.value.link
+        ? `Undid the link of ${institution}`
+        : `Undid sync of ${institution}: ${counted(counts.transactions ?? 0, "transaction")}, ${counts.removed ?? 0} removed. Connection paused`,
+    });
+  },
+  async apply(runId, ctx) {
+    const plaid = port(ctx);
+    if (!plaid.ok) return plaid;
+    const done = await plaid.value.undoRun(runId);
+    if (!done.ok) return done;
+    return ok({
+      changeId: done.value.change_id,
+      ...(done.value.skipped
+        ? { summary: `Undone, skipped ${counted(done.value.skipped, "row")} edited since` }
+        : {}),
+    });
+  },
+});
+
+const resumeConnectionTool = defineWriteTool<{ connection: string }, string>({
+  name: "resume_connection",
+  title: "Resume connection",
+  description: "Resumes a paused bank connection and syncs it. Use after undo_sync_run.",
+  input: { connection: { ...CONNECTION } },
+  annotations: hints(false, true),
+  limits: "exempt",
+  async plan(args, ctx) {
+    const plaid = port(ctx);
+    if (!plaid.ok) return plaid;
+    const found = await find(plaid.value, args.connection);
+    if (!found.ok) return found;
+    if (found.value.status !== "paused")
+      return fail({
+        code: "conflict",
+        message: `This connection is ${found.value.status}, not paused`,
+        fix: "Check status with list_connections",
+      });
+    return ok({
+      ops: args.connection,
+      preview: connectionRows([found.value], "status", () => "paused", "live"),
+      rows: 1,
+      summary: `Resumed ${found.value.institution}`,
+    });
+  },
+  async apply(connection, ctx) {
+    const plaid = port(ctx);
+    if (!plaid.ok) return plaid;
+    const done = await plaid.value.resume(connection);
+    return done.ok ? ok({ changeId: null }) : done;
+  },
+});
+
+const markRepairedTool = defineWriteTool<{ connection: string }, string>({
+  name: "mark_repaired",
+  title: "Mark repaired",
+  description:
+    "Tells Ingot a bank's reconnect is done: clears its error and syncs. The reconnect itself needs the owner in the browser. This tool cannot do it.",
+  input: { connection: { ...CONNECTION } },
+  annotations: hints(false, true),
+  limits: "exempt",
+  async plan(args, ctx) {
+    const plaid = port(ctx);
+    if (!plaid.ok) return plaid;
+    const found = await find(plaid.value, args.connection);
+    if (!found.ok) return found;
+    return ok({
+      ops: args.connection,
+      preview: connectionRows([found.value], "error", () => found.value.error, null),
+      rows: 1,
+      summary: `Marked ${found.value.institution} repaired`,
+    });
+  },
+  async apply(connection, ctx) {
+    const plaid = port(ctx);
+    if (!plaid.ok) return plaid;
+    const done = await plaid.value.markRepaired(connection);
+    return done.ok ? ok({ changeId: null }) : done;
+  },
+});
+
+export const PLAID_TOOLS = [
+  listConnections,
+  syncNowTool,
+  undoSyncRunTool,
+  resumeConnectionTool,
+  markRepairedTool,
+] as ToolDef[];

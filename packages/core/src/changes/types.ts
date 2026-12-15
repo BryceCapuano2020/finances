@@ -15,7 +15,8 @@ export type ChangeEntity =
   | "goal"
   | "budget_line"
   | "account"
-  | "setting";
+  | "setting"
+  | "connection";
 
 export type ChangeActor =
   | { kind: "user" }

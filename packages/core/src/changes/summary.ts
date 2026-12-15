@@ -17,6 +17,7 @@ const PREFIX: Record<ChangeEntity, string> = {
   budget_line: "Plan",
   account: "Account",
   setting: "Setting",
+  connection: "Connection",
 };
 
 export const showValue = (

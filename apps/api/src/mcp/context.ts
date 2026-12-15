@@ -1,6 +1,6 @@
 import { type AgentCall, type ChangeActor, todayIso } from "@finances/core";
 import { d1Ledger } from "../db/ledger.ts";
-import type { AgentLedger, ConnectionInfo, ToolContext } from "./contract.ts";
+import type { AgentLedger, ConnectionInfo, PlaidPort, ToolContext } from "./contract.ts";
 
 const agentActor = (connection: ConnectionInfo): ChangeActor => ({
   kind: "agent",
@@ -32,9 +32,17 @@ interface ContextInput {
   call: AgentCall;
   now: Date;
   timeZone?: string | undefined;
+  plaid?: ((ledger: AgentLedger) => PlaidPort) | undefined;
 }
 
-export const toolContext = ({ db, connection, call, now, timeZone }: ContextInput): ToolContext => {
+export const toolContext = ({
+  db,
+  connection,
+  call,
+  now,
+  timeZone,
+  plaid,
+}: ContextInput): ToolContext => {
   const at = now.toISOString();
   const ledger = d1Ledger(
     db,
@@ -43,8 +51,10 @@ export const toolContext = ({ db, connection, call, now, timeZone }: ContextInpu
     agentActor(connection),
     call,
   );
+  const scoped = scopedLedger(ledger, connection.accountIds);
   return {
-    ledger: scopedLedger(ledger, connection.accountIds),
+    ledger: scoped,
+    ...(plaid && { plaid: plaid(ledger) }),
     connection,
     now: at,
     today: todayIso(now, timeZone),

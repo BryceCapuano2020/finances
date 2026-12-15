@@ -10,7 +10,6 @@ import { institutionLogos } from "./logos.ts";
 import { historyDone } from "./pages.ts";
 import { runRoutes } from "./run-routes.ts";
 import { syncRuns } from "./runs.ts";
-import { runPlaidSync } from "./source.ts";
 
 const PRODUCTS = {
   banking: { products: ["transactions"], transactions: { days_requested: 730 } },
@@ -177,18 +176,5 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
     .delete("/items/:id", removeItem(deps))
     .post("/items/:id/remove", removeItem(deps))
     .post("/items/:id/discard", discardItem(deps))
-    .post(
-      "/items/:id/repaired",
-      handle(deps, async (c, { vault }) => {
-        const items = plaidItems(c.env.DB, vault);
-        const itemId = c.req.param("id") ?? "";
-        if (!(await items.accessToken(itemId))) return c.json({ error: "Unknown item" }, 404);
-        const now = clock(deps).toISOString();
-        await items.setError(itemId, null, now);
-        await items.requestSync(itemId, now);
-        c.executionCtx.waitUntil(runPlaidSync(c.env, deps));
-        return c.json({ ok: true });
-      }),
-    )
     .route("/", linkReviewRoutes(deps))
     .route("/", runRoutes(deps));
