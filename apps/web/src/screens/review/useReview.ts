@@ -1,6 +1,6 @@
 import type { Category, Rule } from "@finances/core";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { deleteJson, postJson } from "../../api.ts";
+import { deleteJson, patchJson, postJson } from "../../api.ts";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
 import { useAction } from "../../hooks/useAction.ts";
@@ -10,7 +10,7 @@ import { formatSigned } from "../../lib/format.ts";
 import { displayName } from "../../lib/merchant.ts";
 import { needsReviewCount } from "../../lib/reviewCount.ts";
 import { ruleFromTransaction, ruleMatches } from "../../lib/rules.ts";
-import type { TxPatch } from "../../lib/transactionPatch.ts";
+import { applyTxPatch, type TxPatch } from "../../lib/transactionPatch.ts";
 import { type ReviewItem, type ReviewTransaction, reviewQueue } from "./contract.ts";
 import { coveringRule } from "./covered.ts";
 import { nextCursor } from "./cursor.ts";
@@ -40,6 +40,7 @@ interface Applied {
   message: string;
   extraUndo?: (() => Promise<unknown>) | undefined;
   also?: { index: number; tx: ReviewTransaction }[];
+  pending?: Promise<unknown> | undefined;
 }
 
 export const useReview = () => {
@@ -107,12 +108,18 @@ export const useReview = () => {
     });
   session.undoEntry = undoEntry;
 
-  const applyNow = async (index: number, patch: ReviewPatch, applied: Applied) => {
+  const rollback = (entry: Undo) => {
+    session.undos = session.undos.filter((u) => u !== entry);
+    if (entry.toastId !== undefined) toast.dismiss(entry.toastId);
+    setDepth(session.undos.length);
+    go(entry.index);
+  };
+
+  const applyNow = (index: number, patch: ReviewPatch, applied: Applied) => {
     const target = live[index];
     if (!target) return;
     const targets = [{ index, tx: target }, ...(applied.also ?? [])];
     const befores = targets.map((t) => ({ id: t.tx.id, before: inverse(t.tx, patch) }));
-    for (const t of targets) await patchTransaction(t.tx.id, patch as TxPatch);
     const entry: Undo = { index, befores, extraUndo: applied.extraUndo };
     session.undos.push(entry);
     setDepth(session.undos.length);
@@ -128,25 +135,44 @@ export const useReview = () => {
         index,
       ),
     );
+    const writes = targets.map((t) =>
+      editSnapshot(
+        (s) => applyTxPatch(s, t.tx.id, patch as TxPatch),
+        () => patchJson(`/api/transactions/${t.tx.id}`, patch),
+      ),
+    );
+    Promise.all([...writes, applied.pending]).catch((e: unknown) => {
+      rollback(entry);
+      run(() => Promise.reject(e));
+    });
   };
   const apply = (index: number, patch: ReviewPatch, applied: Applied) =>
-    run(() => applyNow(index, patch, applied));
+    run(async () => applyNow(index, patch, applied));
 
-  const createRule = async (target: ReviewTransaction, categoryId: string) => {
+  const createRule = (target: ReviewTransaction, categoryId: string) => {
     const body = ruleFromTransaction(target, categoryId);
-    const rule: Rule = demo
-      ? { id: `local-${Date.now()}`, ...body }
-      : await postJson<Rule>("/api/rules", body);
-    await editSnapshot(
-      (s) => saveRule(s, rule),
-      async () => {},
+    const provisional: Rule = { id: `local-${Date.now()}`, ...body };
+    const saved: Promise<Rule> = demo
+      ? Promise.resolve(provisional)
+      : postJson<Rule>("/api/rules", body);
+    const pending = editSnapshot(
+      (s) => saveRule(s, provisional),
+      () =>
+        saved.then((rule) =>
+          editSnapshot(
+            (s) => saveRule(deleteRule(s, provisional.id), rule),
+            async () => {},
+          ),
+        ),
     );
-    const drop = () =>
-      editSnapshot(
+    const drop = async () => {
+      const rule = await saved;
+      await editSnapshot(
         (s) => deleteRule(s, rule.id),
         () => (demo ? Promise.resolve() : deleteJson(`/api/rules/${rule.id}`)),
       );
-    return { rule, drop };
+    };
+    return { rule: provisional, drop, pending };
   };
 
   const move = (step: 1 | -1) => {
@@ -172,7 +198,7 @@ export const useReview = () => {
     if (!categoryId) return setMode("picker");
     return run(async () => {
       const covering = coveringRule(snapshot.rules, tx, categoryId);
-      const made = covering ? undefined : await createRule(tx, categoryId);
+      const made = covering ? undefined : createRule(tx, categoryId);
       const matcher = covering ?? made?.rule;
       const also = live.flatMap((t, index) =>
         matcher && index !== cursor && !done[index] && items[index]?.kind !== "refund"
@@ -182,10 +208,10 @@ export const useReview = () => {
           : [],
       );
       const message = ruleMessage(nameOf(tx), Boolean(made), also.length);
-      await applyNow(
+      applyNow(
         cursor,
         { categoryId, reviewed: true },
-        { message, extraUndo: made?.drop, also },
+        { message, extraUndo: made?.drop, also, pending: made?.pending },
       );
     });
   };

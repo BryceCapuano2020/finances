@@ -6,6 +6,7 @@ import { useData } from "../../data.tsx";
 import { formatNet } from "../../lib/format.ts";
 import { coreSnapshot } from "../../lib/merchant.ts";
 import { leaveRef } from "../../lib/motion.ts";
+import { action } from "../../telemetry/action.ts";
 import { CategoryPicker } from "../transactions/CategoryPicker.tsx";
 import { Card, Key } from "./Card.tsx";
 import type { ReviewTransaction } from "./contract.ts";
@@ -117,6 +118,7 @@ export const Review = () => {
             className="rv-action"
             disabled={r.cursor === null || r.cursor === 0}
             aria-label="Previous"
+            {...action("review.previous")}
             onClick={() => r.dispatch({ type: "prev" })}
           >
             <Key>←</Key>
@@ -129,6 +131,7 @@ export const Review = () => {
             className="rv-action"
             disabled={r.cursor === null || r.cursor === total - 1}
             aria-label="Next"
+            {...action("review.next")}
             onClick={() => r.dispatch({ type: "next" })}
           >
             <Key>→</Key>
@@ -156,6 +159,7 @@ export const Review = () => {
             className="rv-action rv-undo"
             disabled={r.depth === 0}
             aria-label="Undo"
+            {...action("review.undo")}
             onClick={() => r.dispatch({ type: "undo" })}
           >
             <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />

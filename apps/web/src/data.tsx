@@ -27,7 +27,7 @@ import type { PlaidItem } from "./lib/plaid.ts";
 import { presentAccounts } from "./lib/presentAccounts.ts";
 import { RELOAD_KEY, shouldReloadPage } from "./lib/reload.ts";
 import type { SyncStatus } from "./lib/syncStatus.ts";
-import type { TxPatch } from "./lib/transactionPatch.ts";
+import { applyTxPatch, type TxPatch } from "./lib/transactionPatch.ts";
 
 export interface Loaded {
   snapshot: Snapshot;
@@ -248,21 +248,7 @@ export const DataProvider = ({
   const patchTransaction = useCallback(
     async (id: string, patch: TxPatch) => {
       if (!demo) await patchJson(`/api/transactions/${id}`, patch);
-      update((d) => ({
-        ...d,
-        snapshot: {
-          ...d.snapshot,
-          transactions: d.snapshot.transactions.map((t) =>
-            t.id === id
-              ? {
-                  ...t,
-                  ...patch,
-                  ...(patch.categoryId === undefined ? {} : { categoryFromUser: true }),
-                }
-              : t,
-          ),
-        },
-      }));
+      update((d) => ({ ...d, snapshot: applyTxPatch(d.snapshot, id, patch) }));
     },
     [demo, update],
   );
