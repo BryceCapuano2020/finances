@@ -1,5 +1,4 @@
 import type { MatchableRow } from "@finances/core";
-import { relatedIds } from "../sources/plaid/bank-rows.ts";
 
 export interface DuplicateRow extends MatchableRow {
   account_id: string;
@@ -14,7 +13,6 @@ export interface DuplicateRow extends MatchableRow {
 export interface LedgerDuplicates {
   duplicateRows(accountIds: string[], from?: string, to?: string): Promise<DuplicateRow[]>;
   oldestRowDate(accountId: string): Promise<string | null>;
-  linksOf(transactionIds: string[]): Promise<{ pairIds: string[]; linkIds: string[] }>;
 }
 
 interface Stored {
@@ -74,5 +72,4 @@ export const ledgerDuplicates = (db: D1Database): LedgerDuplicates => ({
       .prepare("SELECT MIN(date) AS oldest FROM transactions WHERE account_id = ?")
       .bind(accountId)
       .first<string | null>("oldest"),
-  linksOf: (ids) => relatedIds(db, ids),
 });

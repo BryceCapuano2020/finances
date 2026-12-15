@@ -53,6 +53,7 @@ export const applyBankChanges: Command<ApplyBankChanges> = {
     const dropped = new Set<string>();
     for (const row of input.rows) {
       const current = states.get(row.id)?.row;
+      if (gone.has(row.id)) continue;
       if (current) {
         if (bankChanged(current, row))
           steps.insert.push({
@@ -63,7 +64,6 @@ export const applyBankChanges: Command<ApplyBankChanges> = {
           });
         continue;
       }
-      if (gone.has(row.id)) continue;
       if (row.pending_transaction_id && gone.has(row.pending_transaction_id)) {
         steps.attach.push(...writeTombstone(row.id, row.account_id));
         continue;

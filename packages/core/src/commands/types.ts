@@ -28,7 +28,6 @@ export type CommandErrorCode =
   | "stale"
   | "import_has_feed"
   | "import_unbalanced"
-  | "bank_row"
   | "linked_row"
   | "already_undone"
   | "sync_not_undoable";

@@ -189,3 +189,14 @@ describe("apply_bank_changes after a removal", () => {
     });
   });
 });
+
+describe("apply_bank_changes after a move", () => {
+  it("leaves a tombstoned row where it was put", () => {
+    const store = memoryStore({
+      transactions: [ledgerRow({ id: "plaid:m", account_id: "elsewhere" })],
+      removed_bank_rows: [{ transaction_id: "plaid:m", account_id: "plaid:acct" }],
+    });
+    store.run(applyBankChanges, changes({ rows: [bankRow({ id: "plaid:m" })] }));
+    expect(store.get("transactions", { id: "plaid:m" })).toMatchObject({ account_id: "elsewhere" });
+  });
+});

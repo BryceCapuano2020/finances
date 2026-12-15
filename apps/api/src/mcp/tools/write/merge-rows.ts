@@ -27,13 +27,13 @@ export const mergeTransactionsTool = commandTool<MergeArgs, MergeTransactions>({
   input: MERGE,
   command: mergeTransactions,
   async prepare(args, ctx) {
-    const { pairIds, linkIds } = await ctx.ledger.linksOf(
+    const links = await ctx.ledger.transactionLinks(
       args.pairs.flatMap((p) => [p.keep_id, p.remove_id]),
     );
-    return ok({ ...args, pair_ids: pairIds, link_ids: linkIds });
+    return ok({ ...args, ...links });
   },
   rows: ({ pairs }) => pairs.length,
-  summary: (args, _, input) => `Merged ${counted(input.pairs.length, "pair")}`,
+  summary: (_, __, input) => `Merged ${counted(input.pairs.length, "pair")}`,
 });
 
 interface AccountsArgs {
@@ -95,7 +95,7 @@ export const mergeAccountsTool = commandTool<AccountsArgs, MergeAccounts>({
     );
     const tiedRows = tied.length + found.tied_account.length;
     const pairs = merged.map((p) => ({ keep_id: p.keep.id, remove_id: p.remove.id }));
-    const { pairIds, linkIds } = await ctx.ledger.linksOf([
+    const links = await ctx.ledger.transactionLinks([
       ...pairs.flatMap((p) => [p.keep_id, p.remove_id]),
       ...moved.map((r) => r.id),
     ]);
@@ -107,8 +107,7 @@ export const mergeAccountsTool = commandTool<AccountsArgs, MergeAccounts>({
       flagged: moved.filter((r) => !older(r.date)).map((r) => r.id),
       left_in_from: open.length - moved.length + tiedRows,
       tied: tied.length,
-      pair_ids: pairIds,
-      link_ids: linkIds,
+      ...links,
     });
   },
   rows: (input) => input.pairs.length + input.moved.length,

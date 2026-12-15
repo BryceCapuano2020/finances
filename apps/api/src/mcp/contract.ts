@@ -84,7 +84,6 @@ type ToolErrorCode =
   | "sync_not_undoable"
   | "import_has_feed"
   | "import_unbalanced"
-  | "bank_row"
   | "linked_row";
 
 export interface ToolError {

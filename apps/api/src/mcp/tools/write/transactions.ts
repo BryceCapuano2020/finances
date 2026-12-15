@@ -177,7 +177,7 @@ export const updateTransactionsTool = commandTool<UpdateArgs, TransactionsEdit>(
   name: "update_transactions",
   title: "Update transactions",
   description:
-    "Sets category, notes, tags, reviewed, spending flag or account on up to 500 transactions. Pick by ids, query, or updates with a set per id. Rows on a live bank feed cannot move.",
+    "Sets category, notes, tags, reviewed, spending flag or account on up to 500 transactions. Pick by ids, query, or updates with a set per id. A moved or deleted bank-feed row stays out after sync.",
   input: UPDATE,
   command: updateTransactions,
   async prepare(args, ctx) {
@@ -186,7 +186,6 @@ export const updateTransactionsTool = commandTool<UpdateArgs, TransactionsEdit>(
     if (!args.updates && !args.set)
       return refuse("invalid_input", "set is required with ids or query");
     const ref = await reference(ctx);
-    const feedsFor = async (moves: boolean) => (moves ? await ctx.ledger.liveFeeds() : []);
     if (args.updates) {
       const updates: RowEdit[] = [];
       for (const u of args.updates) {
@@ -194,22 +193,13 @@ export const updateTransactionsTool = commandTool<UpdateArgs, TransactionsEdit>(
         if (!edit.ok) return edit;
         updates.push({ id: u.id, ...edit.value });
       }
-      return ok({
-        ids: updates.map((u) => u.id),
-        set: {},
-        updates,
-        feeds: await feedsFor(updates.some((u) => u.account)),
-      });
+      return ok({ ids: updates.map((u) => u.id), set: {}, updates });
     }
     const edit = toEdit(ref, args.set as TransactionsSet);
     if (!edit.ok) return edit;
     const ids = await selected(ctx, ref, args);
     if (!ids.ok) return ids;
-    return ok({
-      ids: ids.value,
-      ...edit.value,
-      feeds: await feedsFor(Boolean(edit.value.account)),
-    } as TransactionsEdit);
+    return ok({ ids: ids.value, ...edit.value } as TransactionsEdit);
   },
   summary: (_, rows) => `Changed ${counted(rows, "transaction")}`,
 });
@@ -224,7 +214,7 @@ export const deleteTransactionsTool = commandTool<DeleteArgs, TransactionsDeleti
   name: "delete_transactions",
   title: "Delete transactions",
   description:
-    "Deletes up to 500 transactions by ids or query, with their notes, tags and flags. Over 100 rows needs a dry run first. Linked rows need unlink: true. Live bank feed rows are refused. Undo restores them.",
+    "Deletes up to 500 transactions by ids or query, with their notes, tags and flags. Over 100 rows needs a dry run first. Linked rows need unlink: true. Deleted bank-feed rows stay gone after sync. Undo restores them.",
   input: { ...SELECT, unlink: { kind: "boolean", optional: true } },
   command: deleteTransactions,
   async prepare(args, ctx) {
@@ -234,7 +224,6 @@ export const deleteTransactionsTool = commandTool<DeleteArgs, TransactionsDeleti
     return ok({
       ids: ids.value,
       ...(args.unlink ? { unlink: true } : {}),
-      feeds: await ctx.ledger.liveFeeds(),
       ...(await ctx.ledger.transactionLinks(ids.value)),
     });
   },

@@ -5,7 +5,6 @@ export {
   deleteTransactionsArgs,
   type TransactionsDeletion,
 } from "./delete-transactions.ts";
-export { feedRowRemovable } from "./feed-rows.ts";
 export {
   freshRows,
   importStatement,

@@ -14,8 +14,8 @@ import { type LedgerCategoryMerge, ledgerCategoryMerge } from "./ledger-category
 import { type LedgerDuplicates, ledgerDuplicates } from "./ledger-duplicates.ts";
 import { type LedgerEdits, ledgerEdits } from "./ledger-edit.ts";
 import { type LedgerDailyEdits, ledgerDailyEdits } from "./ledger-edit-daily.ts";
-import { type LedgerFeeds, ledgerFeeds } from "./ledger-feeds.ts";
 import { type LedgerImport, ledgerImport } from "./ledger-import.ts";
+import { type LedgerLinks, ledgerLinks } from "./ledger-links.ts";
 import { type LedgerPreferences, ledgerPreferences } from "./ledger-preferences.ts";
 import { type LedgerReads, ledgerReads } from "./ledger-read.ts";
 import { type LedgerRulesApply, ledgerRulesApply } from "./ledger-rules-apply.ts";
@@ -35,12 +35,12 @@ export interface OverridableLedger
     LedgerEdits,
     LedgerDailyEdits,
     LedgerDuplicates,
+    LedgerLinks,
     LedgerCategoryMerge,
     LedgerRulesApply,
     LedgerChanges,
     LedgerPreferences,
     LedgerImport,
-    LedgerFeeds,
     CommandRunner,
     ChunkRunner,
     SyncRecategorize {
@@ -74,12 +74,12 @@ export const d1Ledger = (
     ...ledgerEdits(db, newId, log),
     ...ledgerDailyEdits(db, newId, now, log),
     ...ledgerDuplicates(db),
+    ...ledgerLinks(db),
     ...ledgerCategoryMerge(db, log),
     ...ledgerRulesApply(reads, commands),
     ...ledgerChanges(db, log),
     ...ledgerPreferences(db, log),
     ...ledgerImport(db),
-    ...ledgerFeeds(db),
     ...commands,
     ...chunkRunner(commands),
     ...syncRecategorize(db, commands),

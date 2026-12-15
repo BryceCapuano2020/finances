@@ -63,19 +63,14 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
   const refusal = (outcome: { code: string; message: string }) =>
     outcome.code === "invalid_input"
       ? bad(outcome.message)
-      : outcome.code === "bank_row" || outcome.code === "linked_row"
+      : outcome.code === "linked_row"
         ? Response.json({ error: outcome.message, code: outcome.code }, { status: 409 })
         : notFound("transaction");
 
   app.patch("/transactions", async (c) => {
     const body = await c.req.json().catch(() => null);
     const input = typeof body === "object" && body !== null ? body : {};
-    const { updates } = input as { updates?: { account?: unknown }[] };
-    const moves = "account" in input || (Array.isArray(updates) && updates.some((u) => u?.account));
-    const outcome = await store().run(updateTransactions, {
-      ...input,
-      feeds: moves ? await store().liveFeeds() : [],
-    });
+    const outcome = await store().run(updateTransactions, input);
     return outcome.ok ? c.json({ changeId: outcome.plan.changeId }) : refusal(outcome);
   });
 
@@ -87,7 +82,6 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
     const outcome = await ledger.run(deleteTransactions, {
       ids,
       unlink,
-      feeds: await ledger.liveFeeds(),
       ...links,
     });
     return outcome.ok ? c.json({ changeId: outcome.plan.changeId }) : refusal(outcome);

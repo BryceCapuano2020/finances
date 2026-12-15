@@ -274,3 +274,72 @@ describe("merge_transactions with a feed row", () => {
     ).toMatchObject({ ok: false, error: { code: "amount_mismatch" } });
   });
 });
+
+describe("one account holding feed rows and moved Monarch rows", () => {
+  it("pairs twins inside the account and merges them in one batch", async () => {
+    const f = await writeFixture();
+    await f.ledger.upsertAccounts([
+      makeAccount({ id: "bank", source: "plaid", name: "Joint Card", externalId: "p-joint" }),
+    ]);
+    const day = (n: number) => new Date(Date.UTC(2030, 0, 1 + n)).toISOString().slice(0, 10);
+    const twins = Array.from({ length: 162 }, (_, i) => i);
+    const rows = [
+      ...Array.from({ length: 1_070 }, (_, i) =>
+        makeTransaction({
+          id: `plaid:f${i}`,
+          accountId: "bank",
+          date: day(i % 300),
+          amountCents: i < 162 ? -(1_000 + i * 3) : -(50_000 + i * 7),
+          merchant: `SHOP ${i} POS`,
+          rawDescription: `SHOP ${i} POS`,
+        }),
+      ),
+      ...twins.map((i) =>
+        makeTransaction({
+          id: `monarch:${i}`,
+          accountId: "bank",
+          date: day((i % 300) + (i % 6)),
+          amountCents: -(1_000 + i * 3),
+          merchant: `Store ${i}`,
+        }),
+      ),
+      ...Array.from({ length: 5 }, (_, i) =>
+        makeTransaction({
+          id: `monarch:x${i}`,
+          accountId: "bank",
+          date: day(i),
+          amountCents: -(90_000 + i),
+          merchant: "Odd",
+        }),
+      ),
+    ];
+    await f.ledger.upsertTransactions(rows);
+    const found = value(
+      await f.call("find_duplicates", { account: "Joint Card", window_days: 5, limit: 200 }),
+    ) as unknown as {
+      counts: Record<string, number>;
+      pairs: { keep_id: string; remove_id: string }[];
+    };
+    expect(
+      Object.values(found.counts)
+        .slice(0, 3)
+        .reduce((a, b) => a + b, 0),
+    ).toBe(162);
+    expect(found.counts.only_other).toBe(5);
+    expect(found.pairs.every((p) => p.keep_id.startsWith("plaid:"))).toBe(true);
+    const pairs = found.pairs.map((p) => ({ keep_id: p.keep_id, remove_id: p.remove_id }));
+    expect(await f.call("merge_transactions", { pairs })).toMatchObject({
+      ok: false,
+      error: { code: "dry_run_required" },
+    });
+    const dry = value(await f.call("merge_transactions", { pairs, dry_run: true }));
+    const done = value(
+      await f.call("merge_transactions", { pairs, preview_handle: dry.preview_handle }),
+    );
+    expect(done.rows_changed).toBe(162);
+    const left = (
+      await f.db.prepare("SELECT COUNT(*) AS n FROM transactions").first<{ n: number }>()
+    )?.n;
+    expect(left).toBe(1_070 + 5 + 6);
+  });
+});
