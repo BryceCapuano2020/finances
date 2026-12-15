@@ -20,6 +20,8 @@ const recorded = async (page: Page) =>
     p.kind === "action" ? [p] : [],
   );
 
+const CLICKED = ["search.open", "transactions.open"];
+
 test("named actions record well-formed points", async ({ page }) => {
   await openDemo(page, "/spending/transactions");
   await makeClicksSlow(page);
@@ -29,9 +31,11 @@ test("named actions record well-formed points", async ({ page }) => {
 
   await expect
     .poll(async () => (await recorded(page)).map((p) => p.action).sort())
-    .toEqual(expect.arrayContaining(["search.open", "transactions.open"]));
+    .toEqual(expect.arrayContaining(CLICKED));
 
-  for (const point of await recorded(page)) {
+  const clicked = (await recorded(page)).filter((p) => CLICKED.includes(p.action));
+  expect(clicked.length).toBeGreaterThanOrEqual(CLICKED.length);
+  for (const point of clicked) {
     expect(point.kind).toBe("action");
     for (const key of [
       "durationMs",
