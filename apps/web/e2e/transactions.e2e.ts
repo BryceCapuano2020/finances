@@ -11,6 +11,28 @@ test.describe("transactions", () => {
     await expect(open).toHaveCount(rows - 1);
   });
 
+  test("the list fills in past its first rows and refills after a filter is cleared", async ({
+    page,
+  }) => {
+    const rows = page.locator(".tx-block");
+    let all = 0;
+    await expect
+      .poll(async () => {
+        const now = await rows.count();
+        const settled = now === all;
+        all = now;
+        return settled;
+      })
+      .toBe(true);
+    const chip = page.locator(".chips .chip", { hasText: "Big charges" });
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => rows.count()).toBeLessThan(all);
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "false");
+    await expect.poll(() => rows.count()).toBe(all);
+  });
+
   test("search finds a category name and an amount", async ({ page }) => {
     const search = page.getByRole("searchbox", { name: "Search" });
     await search.fill("Groceries");

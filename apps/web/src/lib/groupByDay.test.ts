@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { demoSnapshot } from "../fixtures.ts";
-import { groupByDay, otherInRange, splitOther } from "./groupByDay.ts";
+import { groupByDay, otherInRange, splitOther, takeRows } from "./groupByDay.ts";
 import { asMerchant, type Transaction } from "./merchant.ts";
 
 const tx = (id: string, date: string, amountCents: number, reviewed = true): Transaction => ({
@@ -51,5 +51,26 @@ describe("otherInRange", () => {
     const days = otherInRange(snapshot, "2030-12-01", "2030-12-31");
     expect(days.get("2030-12-07")?.length).toBeGreaterThan(0);
     expect(otherInRange(snapshot, "2030-12-08", "2030-12-09").has("2030-12-07")).toBe(false);
+  });
+});
+
+describe("takeRows", () => {
+  const groups = groupByDay([
+    tx("a", "2026-01-03", 1),
+    tx("b", "2026-01-03", 1),
+    tx("c", "2026-01-02", 1),
+  ]);
+
+  it("cuts the last day group at the row limit", () => {
+    const taken = takeRows(groups, 1);
+    expect(taken.map((g) => g.items.map((t) => t.id))).toEqual([["a"]]);
+  });
+
+  it("keeps the same list when every row fits", () => {
+    expect(takeRows(groups, 3)).toBe(groups);
+  });
+
+  it("keeps whole groups it does not cut", () => {
+    expect(takeRows(groups, 2)[0]).toBe(groups[0]);
   });
 });

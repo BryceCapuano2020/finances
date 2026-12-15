@@ -27,6 +27,7 @@ import { Filters } from "./transactions/Filters.tsx";
 import { MerchantTip } from "./transactions/MerchantTip.tsx";
 import { Panel } from "./transactions/Panel.tsx";
 import { useChargeTitle } from "./transactions/TxTitle.tsx";
+import { useGrowingRows } from "./transactions/useGrowingRows.ts";
 import { useMerchantTip } from "./transactions/useMerchantTip.ts";
 import { usePanelBesideRow } from "./transactions/usePanelBesideRow.ts";
 import { useTransactions } from "./transactions/useTransactions.ts";
@@ -141,6 +142,7 @@ export const Transactions = () => {
   const toReview = useMemo(() => needsReviewCount(snapshot), [snapshot]);
   const groups = useMemo(() => groupByDay(filtered), [filtered]);
   const queryText = JSON.stringify(deferredQuery);
+  const shownGroups = useGrowingRows(groups, queryText);
   const firstQuery = useRef(true);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the list restarts at the top when the filter changes
   useEffect(() => {
@@ -324,7 +326,7 @@ export const Transactions = () => {
         {/* biome-ignore lint/a11y/noStaticElementInteractions: delegated hover and focus for the merchant trend */}
         <div className="card" {...tip.handlers}>
           {groups.length === 0 && !loading ? <p className="muted pad">No results</p> : null}
-          {groups.map((g) => (
+          {shownGroups.map((g) => (
             <DayGroup
               key={g.date}
               group={g}

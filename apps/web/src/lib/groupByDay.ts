@@ -22,6 +22,17 @@ export const groupByDay = (transactions: Transaction[]): DayGroup[] => {
     .map(([date, items]) => ({ date, items }));
 };
 
+export const takeRows = (groups: DayGroup[], limit: number): DayGroup[] => {
+  const taken: DayGroup[] = [];
+  let left = limit;
+  for (const group of groups) {
+    if (left <= 0) return taken;
+    taken.push(group.items.length > left ? { ...group, items: group.items.slice(0, left) } : group);
+    left -= group.items.length;
+  }
+  return groups.length === taken.length && left >= 0 ? groups : taken;
+};
+
 const monthsBetween = (from: IsoDate, to: IsoDate): IsoMonth[] => {
   const months: IsoMonth[] = [];
   for (let m = monthOf(from); m <= monthOf(to); m = addMonths(m, 1)) months.push(m);
