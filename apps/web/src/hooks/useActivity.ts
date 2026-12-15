@@ -1,6 +1,7 @@
 import { type ChangeBatch, type ChangeRow, type ObjectRef, objectRows } from "@finances/core";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, errorMessage, getJson, postJson } from "../api.ts";
+import { useRouteReady } from "../components/RouteStage.tsx";
 import { useToast } from "../components/Toast.tsx";
 import { useData } from "../data.tsx";
 import {
@@ -97,6 +98,7 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
   }, [demo, connection, object]);
 
   useEffect(load, [load]);
+  useRouteReady(status !== "loading");
 
   const more = useCallback(async () => {
     if (!next || loadingMore.current) return;

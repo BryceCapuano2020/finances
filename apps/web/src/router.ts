@@ -6,7 +6,7 @@ export interface Location {
   params: URLSearchParams;
 }
 
-const read = (): Location => {
+export const readLocation = (): Location => {
   if (typeof window === "undefined") return { path: "/spending", params: new URLSearchParams() };
   const here = parseHash(window.location.hash);
   const target = redirectFor(here.path);
@@ -22,7 +22,7 @@ const PARAMS_EVENT = "paramschange";
 const announce = () => window.dispatchEvent(new Event(PARAMS_EVENT));
 
 export const setParams = (params: URLSearchParams, mode: "push" | "replace"): void => {
-  const url = buildHash(read().path, params);
+  const url = buildHash(readLocation().path, params);
   if (url === window.location.hash) return;
   if (mode === "replace") window.history.replaceState(null, "", url);
   else window.history.pushState(null, "", url);
@@ -35,9 +35,9 @@ export const navigate = (hash: string): void => {
 };
 
 export const useLocation = (): Location => {
-  const [location, setLocation] = useState(read);
+  const [location, setLocation] = useState(readLocation);
   useEffect(() => {
-    const update = () => setLocation(read());
+    const update = () => setLocation(readLocation());
     window.addEventListener("hashchange", update);
     window.addEventListener(PARAMS_EVENT, update);
     return () => {

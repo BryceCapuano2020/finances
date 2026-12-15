@@ -264,7 +264,6 @@ main {
   flex-direction: column;
   gap: var(--s7);
   min-width: 0;
-  animation: route-in 140ms var(--ease) backwards;
 }
 main > * {
   min-width: 0;
@@ -2254,6 +2253,30 @@ div.stale {
 }
 
 /* motion */
+.route-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s7);
+}
+.route-slot.route-in {
+  animation: route-in var(--dur) var(--ease) backwards;
+}
+.route-stage {
+  display: contents;
+}
+.route-stage[data-hold] {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s7);
+  visibility: hidden;
+  pointer-events: none;
+}
+.route-ghost {
+  pointer-events: none;
+}
 @keyframes route-in {
   from {
     opacity: 0;
@@ -2700,6 +2723,13 @@ h1:focus {
 }
 .skeleton-block {
   height: 180px;
+}
+.skeleton-block.short {
+  height: 120px;
+}
+.route-slot > .skeleton.leaving {
+  position: absolute;
+  inset: 0 0 auto;
 }
 @keyframes shimmer {
   to {

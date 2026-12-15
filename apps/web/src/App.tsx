@@ -2,6 +2,7 @@ import { type ReactNode, useEffect } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { LayerOverlays, LayersProvider } from "./components/Layers.tsx";
 import { OfflineStrip } from "./components/OfflineStrip.tsx";
+import { RouteStage } from "./components/RouteStage.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
 import { Skeleton } from "./components/Skeleton.tsx";
 import { RoomHeader } from "./components/SubNav.tsx";
@@ -102,10 +103,12 @@ const Shell = () => {
       }
       top={<RoomHeader route={route} />}
     >
-      <ErrorBoundary resetKey={`${location.path}?${location.params}`} title={pageTitle(route)}>
-        <Screen />
-        <ObjectPanel />
-      </ErrorBoundary>
+      <RouteStage routeKey={route}>
+        <ErrorBoundary resetKey={`${location.path}?${location.params}`} title={pageTitle(route)}>
+          <Screen />
+          <ObjectPanel />
+        </ErrorBoundary>
+      </RouteStage>
     </Frame>
   );
 };
@@ -115,7 +118,16 @@ const demoUrl = (): boolean => new URLSearchParams(window.location.search).has("
 const Waiting = () => {
   const route = useRoute();
   return (
-    <Frame route={route} sidebar={<Sidebar route={route} demo={demoUrl()} />}>
+    <Frame
+      route={route}
+      sidebar={
+        <>
+          <Sidebar route={route} demo={demoUrl()} />
+          <TabBar route={route} reviewWaiting={false} />
+        </>
+      }
+      top={<RoomHeader route={route} />}
+    >
       <Skeleton />
     </Frame>
   );

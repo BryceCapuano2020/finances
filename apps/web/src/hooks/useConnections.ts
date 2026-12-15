@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { deleteJson, getJson, patchJson } from "../api.ts";
+import { useRouteReady } from "../components/RouteStage.tsx";
 import { useData } from "../data.tsx";
 import type { AgentConnection } from "../lib/connections.ts";
 
@@ -25,6 +26,7 @@ export const useConnections = () => {
   }, [demo]);
 
   useEffect(load, [load]);
+  useRouteReady(status !== "loading");
 
   const saveCap = async (id: string, cap: number) => {
     if (!demo) await patchJson(`/api/connections/${id}`, { daily_row_cap: cap });

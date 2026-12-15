@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getJson } from "../api.ts";
+import { useRouteReady } from "../components/RouteStage.tsx";
 import { useData } from "../data.tsx";
 import {
   type InvestmentPerformance,
@@ -44,5 +45,6 @@ export const useInvestments = (range: InvestmentRange) => {
     };
   }, [demo, today, range, historyStart, hiddenKey]);
 
+  useRouteReady(data !== null || error !== "");
   return { data, error };
 };
