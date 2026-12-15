@@ -7,6 +7,7 @@ import { dateInputLabel } from "../lib/dates.ts";
 import { lastImportDate } from "../lib/importDate.ts";
 import { PlaidItems } from "./connections/PlaidItems.tsx";
 import { SourceRow } from "./connections/SourceRow.tsx";
+import { StatementImport } from "./connections/StatementImport.tsx";
 
 const SOURCES = [{ name: "monarch", label: "Monarch" }] as const;
 const DEMO_HINT = "Not in demo";
@@ -59,6 +60,7 @@ export const Connections = () => {
           );
         })}
       </Card>
+      <StatementImport />
     </>
   );
 };

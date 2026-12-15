@@ -466,3 +466,32 @@
     flex: 1;
   }
 }
+.si {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+.si-pick,
+.si-bal,
+.si-acts,
+.si-off {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s3);
+}
+.si-file {
+  position: relative;
+  cursor: pointer;
+}
+.si-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.si-figs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s6);
+}
