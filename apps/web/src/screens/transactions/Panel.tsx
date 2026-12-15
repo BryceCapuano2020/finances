@@ -1,4 +1,4 @@
-import { type Category, categoryRuleId, type Tag } from "@finances/core";
+import type { Category, Tag } from "@finances/core";
 import { Workflow, X } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "../../api.ts";
@@ -52,9 +52,7 @@ export const Panel = ({
   const [error, setError] = useState("");
   const { title } = useRowTitle(tx);
   const category = categories.find((c) => c.id === tx.categoryId);
-  const source = snapshot.rules.find(
-    (r) => r.id === categoryRuleId(snapshot.rules, coreTransaction(tx)),
-  );
+  const source = categoryRule(snapshot.rules, tx);
   const amount = txAmount(tx, category, false);
   const canPayback =
     tx.amountCents > 0 && category?.kind !== "income" && category?.kind !== "transfer";
