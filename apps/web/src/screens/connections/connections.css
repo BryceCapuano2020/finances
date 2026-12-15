@@ -476,3 +476,16 @@
   max-width: 100%;
   margin-top: 0;
 }
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.brow-working .status-chip svg {
+  animation: spin var(--dur-spin) linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .brow-working .status-chip svg {
+    animation: none;
+  }
+}

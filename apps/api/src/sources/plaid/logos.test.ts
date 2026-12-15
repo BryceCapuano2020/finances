@@ -15,7 +15,10 @@ const setup = async () => {
     },
     "/institutions/get_by_id": { institution: { logo: "TESTLOGO" } },
     "/institutions/search": (body: Record<string, unknown>) => ({
-      institutions: body.query === "Imported Credit Union" ? [{ logo: "SEARCHLOGO" }] : [{}],
+      institutions:
+        body.query === "Imported Credit Union"
+          ? [{ name: "Imported Credit Union", logo: "SEARCHLOGO" }]
+          : [{ name: "Some Other Institution", logo: "WRONGLOGO" }],
     }),
   });
   await seedItem(db);
@@ -70,6 +73,12 @@ it("looks each institution up once, including ones with no logo", async () => {
   expect(await institutionLogos(db).checked()).toEqual(
     new Set(["Test Bank", "Imported Credit Union", "Unlisted Broker"]),
   );
+});
+
+it("ignores a search result that is a different institution", async () => {
+  const { db, ledger, source } = await setup();
+  await source.sync(ledger, "2030-10-01");
+  expect(Object.keys(await institutionLogos(db).urls())).not.toContain("Unlisted Broker");
 });
 
 it("serves the cached logos", async () => {

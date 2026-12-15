@@ -16,6 +16,21 @@ const bank = (page: Page, name: string) =>
   page.locator(".brow", { has: page.getByText(name, { exact: true }) });
 
 test.describe("states", () => {
+  const spinning = (page: Page, name: string) =>
+    bank(page, name)
+      .locator(".status-chip svg")
+      .evaluate((el) => el.getAnimations().length);
+
+  test("only the gathering icon turns, and not under reduced motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await openDemo(page, "/settings/connections");
+    expect(await spinning(page, "Cedar Credit Union")).toBe(1);
+    expect(await spinning(page, "Example Bank")).toBe(0);
+    expect(await spinning(page, "Harbor Card")).toBe(0);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(await spinning(page, "Cedar Credit Union")).toBe(0);
+  });
+
   test("each bank shows its state and the action that fits", async ({ page }) => {
     await openDemo(page, "/settings/connections");
     await expect(page.locator(".brow")).toHaveCount(10);
