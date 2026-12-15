@@ -157,7 +157,13 @@ test.describe("phone", () => {
       375,
     );
     await expect(page.locator(".obj-bar")).toHaveCount(12);
+    await expect(page.locator("button.obj-bar")).toHaveCount(0);
     const last = await page.locator(".obj-bar").last().boundingBox();
+    const fill = await page.locator(".obj-bar-fill").nth(2).boundingBox();
+    const bars = await page.locator(".obj-bars").boundingBox();
+    expect((fill?.y ?? 0) + (fill?.height ?? 0)).toBeGreaterThan(
+      (bars?.y ?? 0) + (bars?.height ?? 0) - 24,
+    );
     expect((last?.x ?? 0) + (last?.width ?? 0)).toBeLessThanOrEqual(375);
     expect((await page.locator(".obj-bar-fill").first().boundingBox())?.width).toBeGreaterThan(10);
     await page.screenshot({ path: shot("merchant-375"), animations: "disabled" });

@@ -1,6 +1,7 @@
 import type { PaceStatus, SavedPoint } from "@finances/core";
 import { useState } from "react";
 import { StripTip, type TipAnchor } from "../components/StripTip.tsx";
+import { usePhone } from "../hooks/usePhone.ts";
 import { monthLabel } from "../lib/dates.ts";
 import { formatDollars } from "../lib/format.ts";
 import { pointsPath } from "./path.ts";
@@ -14,6 +15,7 @@ export interface Bar {
 
 export const BarsChart = ({ bars, label }: { bars: Bar[]; label: string }) => {
   const [tip, setTip] = useState<{ text: string; anchor: TipAnchor } | null>(null);
+  const phone = usePhone();
   const top = Math.max(...bars.map((b) => b.cents), 1);
   const summary = bars.map((b) => `${b.label} ${formatDollars(b.cents)}`).join(", ");
   const show = (bar: Bar, el: HTMLElement) => {
@@ -32,20 +34,31 @@ export const BarsChart = ({ bars, label }: { bars: Bar[]; label: string }) => {
         aria-label={`${label}: ${summary}`}
         onPointerLeave={() => setTip(null)}
       >
-        {bars.map((b) => (
-          <button
-            type="button"
-            key={b.key}
-            className="obj-bar"
-            data-cents={b.cents}
-            onPointerEnter={(e) => show(b, e.currentTarget)}
-            onFocus={(e) => show(b, e.currentTarget)}
-            onBlur={() => setTip(null)}
-          >
-            <span className="obj-bar-fill" style={{ height: `${(b.cents / top) * 100}%` }} />
-            <span className="obj-bar-label small muted">{b.initial}</span>
-          </button>
-        ))}
+        {bars.map((b) => {
+          const inner = (
+            <>
+              <span className="obj-bar-fill" style={{ height: `${(b.cents / top) * 100}%` }} />
+              <span className="obj-bar-label small muted">{b.initial}</span>
+            </>
+          );
+          return phone ? (
+            <span key={b.key} className="obj-bar" data-cents={b.cents}>
+              {inner}
+            </span>
+          ) : (
+            <button
+              type="button"
+              key={b.key}
+              className="obj-bar"
+              data-cents={b.cents}
+              onPointerEnter={(e) => show(b, e.currentTarget)}
+              onFocus={(e) => show(b, e.currentTarget)}
+              onBlur={() => setTip(null)}
+            >
+              {inner}
+            </button>
+          );
+        })}
       </div>
       {tip ? (
         <StripTip
