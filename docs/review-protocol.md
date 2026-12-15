@@ -33,7 +33,7 @@ No new features merge until the gate runs. Fixes, the Chase confirm repair and t
 - Verdict file: `<git-common-dir>/merge-logs/verdicts/<head-sha>.md`, with a line reading exactly `Verdict: PASS` or `Verdict: FAIL`.
 - Holdouts: `<git-common-dir>/holdout/<feature>/*.e2e.ts`. They run from `apps/web/e2e/holdout/<feature>/`, so imports start with `../../`, and each sets its browser and viewport with `test.use`.
 - A PR names its feature with a `feature:<name>` label or a `Feature: <name>` line in its body.
-- Every PR that touches `apps/` or `packages/` needs a verdict, fixes included. Only `--owner-approved` skips it.
+- Every PR that touches `apps/` or `packages/` needs a verdict, fixes included. Nothing skips it. `--owner-approved` clears only gate-file changes and weakened tests.
 - Verifier browser runs go through `scripts/verify-slot.sh <command>`, which allows 2 at a time.
 - Only the holdout author writes holdouts, and only a verifier writes verdicts. The gate cannot tell who wrote a file, so this rule is on the agents.
 
