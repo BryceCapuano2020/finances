@@ -35,6 +35,7 @@ test("the merchant opens from a transaction, expands to a page and Back returns 
   const outline = await panel
     .locator(".year-bar.current .year-plot")
     .evaluate((el) => getComputedStyle(el).outlineStyle);
+  expect(outline).toBe("none");
   const plot = await panel.locator(".year-bar.current .year-plot").boundingBox();
   const proj = await panel.getByTestId("current-month-outline").boundingBox();
   expect((proj?.y ?? 0) + (proj?.height ?? 0)).toBeCloseTo((plot?.y ?? 0) + (plot?.height ?? 0), 0);
