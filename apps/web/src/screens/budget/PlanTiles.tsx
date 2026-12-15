@@ -5,8 +5,6 @@ import { formatDollars, formatNet } from "../../lib/format.ts";
 import { heroChip } from "../../lib/hero.ts";
 import type { PlanComparison, PlanTotals } from "../../lib/planView.ts";
 
-const FILLER_KEYS = ["first", "second", "third"];
-
 export const PlanTiles = ({
   view,
   totals,
@@ -25,7 +23,6 @@ export const PlanTiles = ({
     view === "avg" && reference > 0
       ? heroChip(vsAverageCents(totals.spentCents, reference), reference)
       : null;
-  const fillers = view === "avg" ? 1 : 0;
   return (
     <section aria-label="Budget pace">
       <div className="tiles">
@@ -38,18 +35,12 @@ export const PlanTiles = ({
             ) : null
           }
         />
-        {view === "plan" ? (
-          <Stat label="Planned" value={formatDollars(totals.plannedCents)} />
-        ) : null}
         {closed ? null : (
           <>
             <Stat label="Bills left" value={formatDollars(billsLeftCents)} />
             <Stat label="Days left" value={String(days)} />
           </>
         )}
-        {FILLER_KEYS.slice(0, fillers).map((key) => (
-          <div key={key} className="tile filler" aria-hidden="true" />
-        ))}
       </div>
     </section>
   );

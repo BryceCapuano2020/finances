@@ -53,7 +53,7 @@ test("Against plan shows spent, plan and over, red only when over", async ({ pag
     "Over",
     "On",
   ]);
-  await expect(tiles(page)).toHaveText(["Flexible", "Planned", "Bills left", "Days left"]);
+  await expect(tiles(page)).toHaveText(["Flexible", "Bills left", "Days left"]);
   const over = page.locator(".plan-row .chip.neg");
   expect(await over.count()).toBeGreaterThan(0);
   await expect(over.first()).toHaveText(/ over$/);
