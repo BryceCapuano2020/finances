@@ -115,16 +115,19 @@ describe("merchantVersusUsual for a once a month bill", () => {
     expect(run("2030-12-10").complete).toBe(false);
   });
 
-  it("shows no chip when the bill came early and the usual day has not passed", () => {
+  it("compares an early bill against the usual month", () => {
     expect(
-      run("2030-12-10", [tx("e", "2030-12-05", -8_000, { merchant: "Power Co" })]).complete,
-    ).toBe(false);
+      run("2030-12-10", [tx("e", "2030-12-05", -6_000, { merchant: "Power Co" })]),
+    ).toMatchObject({ complete: true, usualToDateCents: 8_000, gapCents: -2_000 });
   });
 
-  it("compares against the usual month once the usual day has passed", () => {
+  it("compares against the usual month once this month's bill posts", () => {
     const paid = run("2030-12-20", [tx("n", "2030-12-15", -9_000, { merchant: "Power Co" })]);
     expect(paid).toMatchObject({ complete: true, usualToDateCents: 8_000, gapCents: 1_000 });
-    expect(run("2030-12-20")).toMatchObject({ complete: true, gapCents: -8_000 });
+  });
+
+  it("shows no chip while this month's bill has not posted, even past its usual day", () => {
+    expect(run("2030-12-20").complete).toBe(false);
   });
 });
 
