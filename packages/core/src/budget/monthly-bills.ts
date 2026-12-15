@@ -12,6 +12,7 @@ export interface MonthlyBill {
 
 const WINDOW_MONTHS = 6;
 const MIN_PAYMENT_MONTHS = 3;
+const RECENT_MONTHS = 3;
 const FEE_SHARE = 0.2;
 const MAIN_SHARE = 0.6;
 const PAID_SHARE = 0.8;
@@ -72,7 +73,11 @@ export const monthlyBill = (charges: Transaction[], today: IsoDate): MonthlyBill
   const last = mains.at(-1);
   if (day === null || !last) return null;
   return {
-    amountCents: median(paidMonths.map(([, rows]) => rows.reduce((sum, t) => sum + cents(t), 0))),
+    amountCents: median(
+      paidMonths
+        .slice(-RECENT_MONTHS)
+        .map(([, rows]) => rows.reduce((sum, t) => sum + cents(t), 0)),
+    ),
     merchant: last.merchant,
     accountId: last.accountId,
     lastDate: last.date,
