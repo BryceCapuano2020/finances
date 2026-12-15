@@ -16,7 +16,7 @@ const get = (route: string, url: string): Scenario => ({
   url,
 });
 
-export const READ_SCENARIOS: Scenario[] = [
+const READ_SCENARIOS: Scenario[] = [
   get("/api/snapshot", `/api/snapshot?${WINDOW}`),
   get("/api/transactions", "/api/transactions?limit=100"),
   get("/api/transactions", `/api/transactions?${YEAR}&limit=100&text=merchant`),
@@ -36,7 +36,7 @@ export const READ_SCENARIOS: Scenario[] = [
   get("/api/plaid/items", "/api/plaid/items"),
 ];
 
-export const WRITE_SCENARIOS: Scenario[] = [
+const WRITE_SCENARIOS: Scenario[] = [
   {
     route: "PATCH /api/transactions/:id",
     method: "PATCH",
@@ -72,7 +72,7 @@ export const WRITE_SCENARIOS: Scenario[] = [
   },
 ];
 
-export const READ_AFTER_WRITE_SCENARIOS: Scenario[] = [
+const READ_AFTER_WRITE_SCENARIOS: Scenario[] = [
   get("/api/changes", "/api/changes?limit=50"),
 ];
 
