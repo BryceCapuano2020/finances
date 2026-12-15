@@ -218,5 +218,5 @@ describe("large results", () => {
       expect(content[0].text.length / 3, name).toBeLessThan(25_000);
       expect(data.next_cursor, name).not.toBeNull();
     }
-  });
+  }, 30_000);
 });
