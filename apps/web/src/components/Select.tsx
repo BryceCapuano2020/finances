@@ -1,4 +1,12 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { leaveRef } from "../lib/motion.ts";
 
 export interface SelectOption {
@@ -7,6 +15,10 @@ export interface SelectOption {
   hint?: string;
   disabled?: boolean;
 }
+
+const EDGE = 8;
+const GAP = 4;
+const MENU_MAX = 280;
 
 export const Select = ({
   label,
@@ -31,6 +43,11 @@ export const Select = ({
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const popover = useRef<HTMLDivElement | null>(null);
+  const attachPopover = useCallback((el: HTMLDivElement | null) => {
+    popover.current = el;
+    return leaveRef(el);
+  }, []);
   const typed = useRef({ text: "", at: 0 });
   const selected = options.find((o) => o.value === value);
 
@@ -38,6 +55,36 @@ export const Select = ({
     setOpen(false);
     if (restoreFocus) trigger.current?.focus();
   };
+
+  useLayoutEffect(() => {
+    const menu = popover.current;
+    const button = trigger.current;
+    if (!open || !menu || !button) return;
+    const place = () => {
+      const at = button.getBoundingClientRect();
+      const below = window.innerHeight - at.bottom - EDGE;
+      const above = at.top - EDGE;
+      const flip = below < Math.min(menu.scrollHeight, MENU_MAX) && above > below;
+      const room = Math.min(MENU_MAX, flip ? above : below);
+      menu.style.position = "fixed";
+      menu.style.left = `${at.left}px`;
+      menu.style.minWidth = `${at.width}px`;
+      menu.style.maxHeight = `${room}px`;
+      menu.style.top = flip
+        ? `${at.top - GAP - Math.min(menu.scrollHeight, room)}px`
+        : `${at.bottom + GAP}px`;
+    };
+    place();
+    const leave = (e: Event) => {
+      if (!menu.contains(e.target as Node)) place();
+    };
+    window.addEventListener("scroll", leave, true);
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("scroll", leave, true);
+      window.removeEventListener("resize", place);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -101,7 +148,7 @@ export const Select = ({
       </button>
       {open ? (
         // biome-ignore lint/a11y/noStaticElementInteractions: the popover routes keys to its option buttons
-        <div ref={leaveRef} className="menu-popover" data-owns-keys onKeyDown={onKeyDown}>
+        <div ref={attachPopover} className="menu-popover" data-owns-keys onKeyDown={onKeyDown}>
           {options.map((o) => (
             <button
               key={o.value}

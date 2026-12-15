@@ -143,13 +143,11 @@ test.describe("transactions bug round", () => {
     expect(await style(".tx-block.sel")).not.toBe(await style(".tx-block:hover:not(.sel)"));
   });
 
-  test("a long name keeps the Pending tag visible and shows a title", async ({ page }) => {
+  test("a long pending name shows a title", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await openDemo(page, route);
-    const merchant = page.locator(".tx-block:has(.tag:text('Pending')) .merchant").first();
+    const merchant = page.locator(".tx-block.pending .merchant").first();
     await expect(merchant).toHaveAttribute("title", /\S/);
-    const tag = merchant.locator(".tag", { hasText: "Pending" });
-    expect(await tag.evaluate((el) => getComputedStyle(el).flexShrink)).toBe("0");
   });
 
   test("the phone shows more rows above the fold", async ({ page }) => {

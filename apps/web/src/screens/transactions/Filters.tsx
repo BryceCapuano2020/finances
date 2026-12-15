@@ -8,6 +8,7 @@ import {
 } from "@finances/core";
 import { useEffect, useState } from "react";
 import { DateField } from "../../components/DateField.tsx";
+import { Reveal } from "../../components/Reveal.tsx";
 import { Select } from "../../components/Select.tsx";
 import { useData } from "../../data.tsx";
 import { datePresets } from "../../lib/datePresets.ts";
@@ -109,9 +110,11 @@ export const Filters = ({
   const [dateReset, setDateReset] = useState(0);
   const [name, setName] = useState("");
   const [duplicate, setDuplicate] = useState(false);
-  useEffect(() => {
+  const [wasActive, setWasActive] = useState(rangeActive);
+  if (wasActive !== rangeActive) {
+    setWasActive(rangeActive);
     if (rangeActive) setOpen(true);
-  }, [rangeActive]);
+  }
   const empty = isEmptyQuery(query);
   useEffect(() => {
     if (empty) {
@@ -259,7 +262,7 @@ export const Filters = ({
           </>
         )}
       </div>
-      {open ? (
+      <Reveal open={open}>
         <div className="filters more">
           <AmountInput
             label="Min amount"
@@ -308,7 +311,7 @@ export const Filters = ({
             </div>
           </div>
         </div>
-      ) : null}
+      </Reveal>
       {savedFilters.length === 0 ? null : (
         <div className="chips">
           {savedFilters.map((f) => (
@@ -317,7 +320,7 @@ export const Filters = ({
               type="button"
               className="chip"
               aria-pressed={sameQuery(f.query, query)}
-              onClick={() => onChange(f.query)}
+              onClick={() => onChange(sameQuery(f.query, query) ? {} : f.query)}
             >
               {f.name}
             </button>

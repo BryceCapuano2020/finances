@@ -1,0 +1,165 @@
+import { expect, type Page, test } from "@playwright/test";
+import { openDemo, pick } from "./helpers.ts";
+
+const route = "/spending/transactions";
+const drawer = (page: Page) => page.locator(".drawer");
+
+test.describe("transactions feel", () => {
+  test("switching rows keeps the same drawer element", async ({ page }) => {
+    await openDemo(page, route);
+    await page.locator(".tx-main").nth(2).click();
+    await expect(drawer(page)).toBeVisible();
+    await drawer(page).evaluate((el) => el.setAttribute("data-marker", "kept"));
+    await page.locator(".tx-main").nth(4).click();
+    await expect(page.locator(".tx-block.sel")).toHaveAttribute(
+      "data-tx-id",
+      (await page
+        .locator(".tx-main")
+        .nth(4)
+        .locator("xpath=..")
+        .locator("xpath=..")
+        .getAttribute("data-tx-id")) ?? "",
+    );
+    await expect(drawer(page)).toHaveAttribute("data-marker", "kept");
+  });
+
+  test("a row switch resets the notes and the tag text", async ({ page }) => {
+    await openDemo(page, route);
+    await page.locator(".tx-main").nth(2).click();
+    await drawer(page).getByLabel("Add tag").fill("draft");
+    await page.locator(".tx-main").nth(4).click();
+    await expect(drawer(page).getByLabel("Add tag")).toHaveValue("");
+  });
+
+  test("the drawer grows to hold the rule offer", async ({ page }) => {
+    await openDemo(page, route);
+    await page.locator('[data-tx-id="t-dinner"] .tx-main').click();
+    await pick(drawer(page), "Category", "Groceries");
+    const offer = drawer(page).getByRole("button", { name: /^Always categorize/ });
+    await expect(offer).toBeVisible();
+    await expect
+      .poll(async () =>
+        drawer(page).evaluate((el) => {
+          const inside = (target: Element | null) => {
+            const box = target?.getBoundingClientRect();
+            const card = el.getBoundingClientRect();
+            return !!box && box.bottom <= card.bottom + 1 && box.top >= card.top;
+          };
+          return inside(el.querySelector(".rule-offer")) && inside(el.querySelector(".check-btn"));
+        }),
+      )
+      .toBe(true);
+  });
+
+  test("the category menu is not clipped by the drawer", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 700 });
+    await openDemo(page, route);
+    await page.locator(".tx-main").nth(6).click();
+    await drawer(page)
+      .getByRole("button", { name: /^Category/ })
+      .click();
+    const menu = page.locator(".menu-popover");
+    await expect(menu).toBeVisible();
+    const box = await menu.boundingBox();
+    const card = await drawer(page).boundingBox();
+    expect(box && card).toBeTruthy();
+    expect(box!.y).toBeGreaterThanOrEqual(0);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(700);
+    const covered = await menu.evaluate((el) => {
+      const at = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2);
+      return hit === null || !el.contains(hit);
+    });
+    expect(covered).toBe(false);
+  });
+
+  test("closing with the close button clears the row highlight", async ({ page }) => {
+    await openDemo(page, route);
+    await page.locator(".tx-main").nth(2).click();
+    await expect(page.locator(".tx-block.sel")).toHaveCount(1);
+    await drawer(page).getByRole("button", { name: "Close details" }).click();
+    await expect(drawer(page)).toHaveCount(0);
+    await expect(page.locator(".tx-block.sel")).toHaveCount(0);
+  });
+
+  test("the drawer Reviewed button shows Undo and moves on in To review", async ({ page }) => {
+    await openDemo(page, `${route}?review=1`);
+    const first = page.locator(".tx-block").nth(0);
+    const second = page.locator(".tx-block").nth(1);
+    const firstId = await first.getAttribute("data-tx-id");
+    const secondId = await second.getAttribute("data-tx-id");
+    await first.locator(".tx-main").click();
+    const button = drawer(page).getByRole("button", { name: "Reviewed" });
+    await expect(button).toHaveClass(/check-btn/);
+    await button.click();
+    await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+    await expect(page.locator(`[data-tx-id="${firstId}"]`)).toHaveCount(0);
+    await expect(page.locator(".tx-block.sel")).toHaveAttribute("data-tx-id", secondId ?? "");
+    await expect(drawer(page).getByRole("button", { name: "Reviewed" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
+  test("a row leaving To review passes focus to the next check button", async ({ page }) => {
+    await openDemo(page, `${route}?review=1`);
+    const secondId = await page.locator(".tx-block").nth(1).getAttribute("data-tx-id");
+    await page.locator(".tx-block").nth(0).locator(".check-btn").click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.activeElement?.closest("[data-tx-id]")?.getAttribute("data-tx-id") ?? null,
+        ),
+      )
+      .toBe(secondId);
+    await expect(page.locator(":focus")).toHaveClass(/check-btn/);
+  });
+
+  test("a row leaving To review collapses instead of vanishing", async ({ page }) => {
+    await openDemo(page, `${route}?review=1`);
+    const rows = page.locator(".tx-block");
+    const before = await rows.count();
+    await page.evaluate(() => {
+      const w = window as unknown as { sawLeaving: boolean };
+      w.sawLeaving = false;
+      new MutationObserver(() => {
+        if (document.querySelector(".tx-block.leaving")) w.sawLeaving = true;
+      }).observe(document.body, { subtree: true, attributes: true, childList: true });
+    });
+    await rows.nth(0).locator(".check-btn").click();
+    await expect(rows).toHaveCount(before - 1);
+    expect(
+      await page.evaluate(() => (window as unknown as { sawLeaving: boolean }).sawLeaving),
+    ).toBe(true);
+  });
+
+  test("More filters opens with a height animation", async ({ page }) => {
+    await openDemo(page, route);
+    const tops = await page.evaluate(async () => {
+      const card = document.querySelector(".card") as HTMLElement;
+      const seen: number[] = [];
+      const button = [...document.querySelectorAll("button")].find(
+        (b) => b.textContent === "More filters",
+      );
+      button?.click();
+      for (let i = 0; i < 30; i++) {
+        await new Promise((r) => requestAnimationFrame(r));
+        seen.push(Math.round(card.getBoundingClientRect().top));
+      }
+      return seen;
+    });
+    const start = tops[0] ?? 0;
+    const end = tops[tops.length - 1] ?? 0;
+    expect(end).toBeGreaterThan(start);
+    expect(new Set(tops.filter((t) => t > start && t < end)).size).toBeGreaterThan(0);
+  });
+
+  test("a pressed saved filter turns off when clicked again", async ({ page }) => {
+    await openDemo(page, route);
+    const chip = page.getByRole("button", { name: "Big charges" });
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "true");
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "false");
+  });
+});

@@ -1,17 +1,18 @@
 import { type Category, isIsoMonth, reviewQueue, type TransactionQuery } from "@finances/core";
 import { X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ErrorText } from "../components/ErrorText.tsx";
 import { useToast } from "../components/Toast.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useEditors } from "../hooks/useEditors.ts";
 import { countedAmounts, dayShown, spentOf } from "../lib/countedList.ts";
-import { longDay, monthLabel } from "../lib/dates.ts";
-import { formatDollars, formatNet } from "../lib/format.ts";
+import { monthLabel } from "../lib/dates.ts";
+import { formatDollars } from "../lib/format.ts";
 import { groupByDay } from "../lib/groupByDay.ts";
 import { paramsToQuery, queryToParams } from "../lib/hashRoute.ts";
 import { coreSnapshot, displayName, type Transaction } from "../lib/merchant.ts";
+import { exitMs } from "../lib/motion.ts";
 import { chargesBefore, paybackFor, paybackNet, transferIds } from "../lib/paybacks.ts";
 import { needsReviewCount } from "../lib/reviewCount.ts";
 import {
@@ -21,10 +22,9 @@ import {
   withoutPostedTwins,
 } from "../lib/transactionFilters.ts";
 import { setParams, useLocation } from "../router.ts";
-import { CategoryPicker } from "./transactions/CategoryPicker.tsx";
+import { DayGroup, NO_IDS } from "./transactions/DayGroup.tsx";
 import { Filters } from "./transactions/Filters.tsx";
 import { Panel } from "./transactions/Panel.tsx";
-import { TxRow } from "./transactions/TxRow.tsx";
 import { useChargeTitle } from "./transactions/TxTitle.tsx";
 import { usePanelBesideRow } from "./transactions/usePanelBesideRow.ts";
 import { useTransactions } from "./transactions/useTransactions.ts";
@@ -36,8 +36,8 @@ const isTyping = (target: EventTarget | null): boolean =>
   (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
     target.closest(".menu-popover") !== null);
 
-const DaySpend = ({ cents }: { cents: number }) =>
-  cents === 0 ? null : <span className={`num ${cents < 0 ? "pos" : ""}`}>{formatNet(cents)}</span>;
+const holds = (group: { items: Transaction[] }, id: string | null): boolean =>
+  id !== null && group.items.some((t) => t.id === id);
 
 export const Transactions = () => {
   const { snapshot, savedFilters, allAccounts } = useData();
@@ -52,8 +52,10 @@ export const Transactions = () => {
   const links = snapshot.paybackLinks ?? [];
   const editors = useEditors();
   const { params } = useLocation();
-  const key = params.toString();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the query follows the URL text
+  const withoutOpen = new URLSearchParams(params);
+  withoutOpen.delete("tx");
+  const key = withoutOpen.toString();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the query follows the URL text, not the open row
   const rawQuery = useMemo(() => paramsToQuery(params), [key]);
   const query = useMemo(
     () =>
@@ -113,15 +115,35 @@ export const Transactions = () => {
     () => new Set(reviewQueue(coreSnapshot(snapshot)).map((i) => i.transaction.id)),
     [snapshot],
   );
-  const filtered = useMemo(
-    () =>
-      filterTransactions(withoutPostedTwins(transactions), query, categories, {
-        titleOf,
-        reviewQueueIds,
-      }),
-    [transactions, query, categories, titleOf, reviewQueueIds],
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
+  const deferredQuery = useDeferredValue(query);
+  const filtered = useMemo(() => {
+    const held = leaving.size > 0;
+    const source = held
+      ? transactions.map((t) => (leaving.has(t.id) ? { ...t, reviewed: false } : t))
+      : transactions;
+    const queue = held ? new Set([...reviewQueueIds, ...leaving]) : reviewQueueIds;
+    const kept = filterTransactions(withoutPostedTwins(source), deferredQuery, categories, {
+      titleOf,
+      reviewQueueIds: queue,
+    });
+    if (!held) return kept;
+    const real = new Map(transactions.map((t) => [t.id, t]));
+    return kept.map((t) => real.get(t.id) ?? t);
+  }, [transactions, deferredQuery, categories, titleOf, reviewQueueIds, leaving]);
+  const nets = useMemo(
+    () => new Map(filtered.map((t) => [t.id, paybackNet(t, links, byId)])),
+    [filtered, links, byId],
   );
+  const toReview = useMemo(() => needsReviewCount(snapshot), [snapshot]);
   const groups = useMemo(() => groupByDay(filtered), [filtered]);
+  const queryText = JSON.stringify(deferredQuery);
+  const firstQuery = useRef(true);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the list restarts at the top when the filter changes
+  useEffect(() => {
+    if (firstQuery.current) firstQuery.current = false;
+    else if (window.scrollY > 0) window.scrollTo(0, 0);
+  }, [queryText]);
   const daySpend = useMemo(() => dayShown(snapshot, filtered), [snapshot, filtered]);
   const spent = useMemo(
     () => (countedMonth ? spentOf(filtered, countedAmounts(snapshot, [countedMonth])) : 0),
@@ -146,7 +168,33 @@ export const Transactions = () => {
       () => setActionError(""),
       () => setActionError("That did not save. Try again."),
     );
+  const leaveAfterReview = (id: string) => {
+    const after = neighborId(visibleIds, id, 1);
+    const before = neighborId(visibleIds, id, -1);
+    const next = after === id ? (before === id ? null : before) : after;
+    setLeaving((held) => new Set(held).add(id));
+    setTimeout(
+      () =>
+        setLeaving((held) => {
+          const rest = new Set(held);
+          rest.delete(id);
+          return rest;
+        }),
+      exitMs(),
+    );
+    if (cursorId === id || openId === id) setCursorId(next);
+    if (openId === id) setOpenId(next);
+    const focused = document.activeElement;
+    if (focused === document.body || focused?.closest(`[data-tx-id="${id}"]`))
+      requestAnimationFrame(() => {
+        const target = next
+          ? document.querySelector<HTMLElement>(`[data-tx-id="${next}"] .check-btn`)
+          : document.querySelector<HTMLElement>("main h1");
+        target?.focus({ preventScroll: true });
+      });
+  };
   const toggleReviewed = (id: string, reviewed: boolean) => {
+    if (reviewed && query.reviewed === false && visibleIds.includes(id)) leaveAfterReview(id);
     if (reviewed)
       toast.show("Marked reviewed", {
         label: "Undo",
@@ -164,6 +212,23 @@ export const Transactions = () => {
     });
     return attempt(patch(row.id, { categoryId: category.id, reviewed: true }));
   };
+
+  const actions = { setOpenId, toggleReviewed, applyCategory };
+  const latest = useRef(actions);
+  latest.current = actions;
+  const selectRow = useCallback((id: string) => {
+    setCursorId(id);
+    latest.current.setOpenId(id);
+  }, []);
+  const toggleRow = useCallback(
+    (t: Transaction) => latest.current.toggleReviewed(t.id, !t.reviewed),
+    [],
+  );
+  const pickFor = useCallback(
+    (t: Transaction, c: Category) => latest.current.applyCategory(t, c),
+    [],
+  );
+  const closePicker = useCallback(() => setPickerId(null), []);
 
   const openedId = opened?.id;
   useEffect(() => {
@@ -201,12 +266,6 @@ export const Transactions = () => {
         if (!openId) target?.querySelector<HTMLElement>(".tx-main")?.focus({ preventScroll: true });
       } else if (e.key === "r" && id) {
         const row = byId.get(id);
-        if (query.reviewed === false) {
-          const after = neighborId(ids, id, 1);
-          const next = after === id ? neighborId(ids, id, -1) : after;
-          setCursorId(next === id ? null : next);
-          if (openId && next && next !== id) setOpenId(next);
-        }
         toggleReviewed(id, true);
         if (row && !row.reviewed)
           toast.show(`Reviewed ${displayName(row, allAccounts)}`, {
@@ -232,9 +291,7 @@ export const Transactions = () => {
   return (
     <>
       <PageHead title="Transactions">
-        {needsReviewCount(snapshot) > 0 ? (
-          <span className="muted small">{needsReviewCount(snapshot)} to review</span>
-        ) : null}
+        {toReview > 0 ? <span className="muted small">{toReview} to review</span> : null}
       </PageHead>
       {countedMonth ? (
         <div className="hero-fig">
@@ -264,42 +321,27 @@ export const Transactions = () => {
         <div className="card">
           {groups.length === 0 && !loading ? <p className="muted pad">No results</p> : null}
           {groups.map((g) => (
-            <section key={g.date} aria-label={g.date}>
-              <h3 className="day-head">
-                <span>{longDay(g.date)}</span>
-                <DaySpend cents={daySpend.totals.get(g.date) ?? 0} />
-              </h3>
-              {g.items.map((t) => {
-                return (
-                  <TxRow
-                    key={t.id}
-                    tx={t}
-                    category={t.categoryId ? names.get(t.categoryId) : undefined}
-                    tags={(t.tagIds ?? []).map((id) => tagNames.get(id) ?? id)}
-                    net={paybackNet(t, links, byId)}
-                    isTransfer={transfers.has(t.id)}
-                    shownCents={daySpend.rows.get(t.id)}
-                    shownAsNet={daySpend.partial.has(t.id)}
-                    selected={t.id === cursorId}
-                    onSelect={() => {
-                      setCursorId(t.id);
-                      setOpenId(t.id);
-                    }}
-                    onToggleReviewed={() => toggleReviewed(t.id, !t.reviewed)}
-                  >
-                    {pickerId === t.id ? (
-                      <div className="tx-picker">
-                        <CategoryPicker
-                          categories={categories}
-                          onPick={(c) => applyCategory(t, c)}
-                          onClose={() => setPickerId(null)}
-                        />
-                      </div>
-                    ) : null}
-                  </TxRow>
-                );
-              })}
-            </section>
+            <DayGroup
+              key={g.date}
+              group={g}
+              spendCents={daySpend.totals.get(g.date) ?? 0}
+              shown={daySpend.rows}
+              partial={daySpend.partial}
+              names={names}
+              tagNames={tagNames}
+              nets={nets}
+              transfers={transfers}
+              categories={categories}
+              selectedId={holds(g, cursorId) ? cursorId : null}
+              leaving={
+                leaving.size > 0 && g.items.some((t) => leaving.has(t.id)) ? leaving : NO_IDS
+              }
+              pickerId={holds(g, pickerId) ? pickerId : null}
+              onSelect={selectRow}
+              onToggleReviewed={toggleRow}
+              onPick={pickFor}
+              onClosePicker={closePicker}
+            />
           ))}
           {!done ? (
             <div className="pad">
@@ -311,7 +353,6 @@ export const Transactions = () => {
         </div>
         {opened ? (
           <Panel
-            key={opened.id}
             tx={opened}
             categories={categories}
             tags={tags}
@@ -328,7 +369,11 @@ export const Transactions = () => {
             onSetTags={(ids) => setTags(opened.id, ids)}
             onCreateTag={editors.createTag}
             onSave={(change) => patch(opened.id, change)}
-            onClose={() => setOpenId(null)}
+            onToggleReviewed={(reviewed) => toggleReviewed(opened.id, reviewed)}
+            onClose={(byMouse) => {
+              if (byMouse) setCursorId(null);
+              setOpenId(null);
+            }}
           />
         ) : null}
       </div>

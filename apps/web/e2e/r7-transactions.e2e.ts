@@ -34,6 +34,7 @@ test.describe("r7 transactions list", () => {
   test("a day total counts only the visible rows", async ({ page }) => {
     await openDemo(page, route);
     await page.getByRole("searchbox", { name: "Search" }).fill("rent");
+    await expect(page.locator(".tx-block").first()).toContainText(/rent/i);
     const day = page.locator("section", { has: page.locator(".tx-block") }).first();
     const row = (await day.locator(".tx-row .num.r").first().innerText()).replace(/[^0-9.]/g, "");
     const total = (await day.locator(".day-head .num").innerText()).replace(/[^0-9.]/g, "");
@@ -45,6 +46,8 @@ test.describe("r7 transactions list", () => {
   }) => {
     await openDemo(page, route);
     await pick(page, "Category", "Rent");
+    await expect(page.locator(".tx-block").first()).toContainText("Rent");
+    await expect(page.locator(".tx-block", { hasNotText: "Rent" })).toHaveCount(0);
     const days = page.locator("section", { has: page.locator(".tx-block") });
     const cents = (text: string) => Math.round(Number(text.replace(/[^0-9.]/g, "")) * 100);
     for (const day of await days.all()) {
@@ -239,17 +242,18 @@ test.describe("r7 transactions list", () => {
     await expect(page.getByRole("button", { name: /^Category/ })).toContainText("2 selected");
   });
 
-  test("pending chips keep their pill on a hovered row", async ({ page }) => {
+  test("a pending row is lighter and keeps the word for screen readers", async ({ page }) => {
     await openDemo(page, route);
-    const row = page
-      .locator(".tx-block", { has: page.locator(".tag", { hasText: "Pending" }) })
-      .first();
-    const tag = row.locator(".tag", { hasText: "Pending" });
-    const fill = () => tag.evaluate((el) => getComputedStyle(el).backgroundColor);
-    const rest = await fill();
-    await row.hover();
-    expect(await fill()).not.toBe(await row.evaluate((el) => getComputedStyle(el).backgroundColor));
-    expect(rest).not.toBe("");
+    const row = page.locator(".tx-block.pending").first();
+    await expect(row.locator(".tag", { hasText: "Pending" })).toHaveCount(0);
+    await expect(row.locator(".sr", { hasText: "Pending" })).toHaveCount(1);
+    const opacity = (selector: string) =>
+      page
+        .locator(selector)
+        .first()
+        .evaluate((el) => Number(getComputedStyle(el).opacity));
+    expect(await opacity(".tx-block.pending .tx-main")).toBeLessThan(1);
+    expect(await opacity(".tx-block:not(.pending) .tx-main")).toBe(1);
   });
 
   test("a Venmo row shows the name and the mark without the word Venmo", async ({ page }) => {
