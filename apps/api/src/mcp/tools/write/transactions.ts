@@ -1,10 +1,13 @@
 import {
   type Args,
   argOf,
+  deleteTransactions,
   linkTransactions,
   linkTransactionsArgs,
   MAX_ROWS_PER_CALL,
+  type RowEdit,
   type TransactionPatch,
+  type TransactionsDeletion,
   type TransactionsEdit,
   transactionObject,
   updateTransactions,
@@ -15,6 +18,7 @@ import { counted } from "../../rows.ts";
 import { accountsOf, type Reference, reference, resolveMany } from "./refs.ts";
 
 interface TransactionsSet {
+  account?: string;
   category?: string | null;
   notes?: string;
   reviewed?: boolean;
@@ -38,7 +42,8 @@ interface TransactionsQuery {
 interface UpdateArgs {
   ids?: string[];
   query?: TransactionsQuery;
-  set: TransactionsSet;
+  set?: TransactionsSet;
+  updates?: { id: string; set: TransactionsSet }[];
 }
 
 const props = transactionObject.properties;
@@ -65,32 +70,49 @@ const QUERY = {
   reviewed: { kind: "boolean", optional: true },
 } as const satisfies Args;
 
-const UPDATE = {
+const SET = {
+  kind: "object",
+  fields: {
+    category: argOf(props.categoryId, optional),
+    notes: argOf(props.notes, optional),
+    reviewed: argOf(props.reviewed, optional),
+    counts_as_spending: argOf(props.countAsSpending, optional),
+    add_tags: refs("tag"),
+    remove_tags: refs("tag"),
+    account: { kind: "ref", relation: "account", optional: true },
+  },
+} as const satisfies Args["x"];
+
+const SELECT = {
   ids: { kind: "list", of: { kind: "id" }, optional: true },
   query: { kind: "object", fields: QUERY, optional: true },
-  set: {
-    kind: "object",
-    fields: {
-      category: argOf(props.categoryId, optional),
-      notes: argOf(props.notes, optional),
-      reviewed: argOf(props.reviewed, optional),
-      counts_as_spending: argOf(props.countAsSpending, optional),
-      add_tags: refs("tag"),
-      remove_tags: refs("tag"),
-    },
+} as const satisfies Args;
+
+const UPDATE = {
+  ...SELECT,
+  set: { ...SET, optional: true },
+  updates: {
+    kind: "list",
+    of: { kind: "object", fields: { id: { kind: "id" }, set: SET } },
+    maxItems: MAX_ROWS_PER_CALL,
+    optional: true,
   },
 } as const satisfies Args;
 
-const toEdit = (ref: Reference, set: TransactionsSet) => {
+const toEdit = (ref: Reference, set: TransactionsSet): Outcome<Omit<RowEdit, "id">> => {
   const category =
     typeof set.category === "string"
       ? resolveMany(ref.categories, [set.category], "category")
       : ok([]);
   const add = resolveMany(ref.tags ?? [], set.add_tags ?? [], "tag");
   const remove = resolveMany(ref.tags ?? [], set.remove_tags ?? [], "tag");
+  const account = set.account
+    ? resolveMany(accountsOf(ref), [set.account], "account")
+    : ok([] as string[]);
   if (!category.ok) return category;
   if (!add.ok) return add;
   if (!remove.ok) return remove;
+  if (!account.ok) return account;
   const patch: TransactionPatch = Object.fromEntries(
     Object.entries({
       categoryId: set.category === null ? null : category.value[0],
@@ -103,6 +125,7 @@ const toEdit = (ref: Reference, set: TransactionsSet) => {
     set: patch,
     ...(set.add_tags ? { addTags: add.value } : {}),
     ...(set.remove_tags ? { removeTags: remove.value } : {}),
+    ...(account.value[0] ? { account: account.value[0] } : {}),
   });
 };
 
@@ -135,28 +158,87 @@ const matching = async (
   return ok(found.map((t) => t.id));
 };
 
+const selected = async (
+  ctx: ToolContext,
+  ref: Reference,
+  args: { ids?: string[]; query?: TransactionsQuery },
+): Promise<Outcome<string[]>> => {
+  const ids = args.ids ? ok(args.ids) : await matching(ctx, ref, args.query ?? {});
+  if (!ids.ok) return ids;
+  if (ids.value.length > MAX_ROWS_PER_CALL)
+    return refuse("too_many_rows", `More than ${MAX_ROWS_PER_CALL} transactions in one call`, {
+      details: { limit: MAX_ROWS_PER_CALL },
+    });
+  if (!ids.value.length) return refuse("not_found", "No transactions match");
+  return ids;
+};
+
 export const updateTransactionsTool = commandTool<UpdateArgs, TransactionsEdit>({
   name: "update_transactions",
   title: "Update transactions",
   description:
-    "Sets the category, notes, tags, reviewed flag or spending flag on up to 500 transactions, chosen by ids or a query.",
+    "Sets category, notes, tags, reviewed, spending flag or account on up to 500 transactions. Pick by ids, query, or updates with a set per id. Rows on a live bank feed cannot move.",
   input: UPDATE,
   command: updateTransactions,
   async prepare(args, ctx) {
-    if (!args.ids === !args.query) return refuse("invalid_input", "Give ids or query, not both");
+    const given = [args.ids, args.query, args.updates].filter((v) => v !== undefined).length;
+    if (given !== 1) return refuse("invalid_input", "Give exactly one of ids, query or updates");
+    if (!args.updates && !args.set)
+      return refuse("invalid_input", "set is required with ids or query");
     const ref = await reference(ctx);
-    const edit = toEdit(ref, args.set);
-    if (!edit.ok) return edit;
-    const ids = args.ids ? ok(args.ids) : await matching(ctx, ref, args.query ?? {});
-    if (!ids.ok) return ids;
-    if (ids.value.length > MAX_ROWS_PER_CALL)
-      return refuse("too_many_rows", `More than ${MAX_ROWS_PER_CALL} transactions in one call`, {
-        details: { limit: MAX_ROWS_PER_CALL },
+    const feedsFor = async (moves: boolean) => (moves ? await ctx.ledger.liveFeeds() : []);
+    if (args.updates) {
+      const updates: RowEdit[] = [];
+      for (const u of args.updates) {
+        const edit = toEdit(ref, u.set);
+        if (!edit.ok) return edit;
+        updates.push({ id: u.id, ...edit.value });
+      }
+      return ok({
+        ids: updates.map((u) => u.id),
+        set: {},
+        updates,
+        feeds: await feedsFor(updates.some((u) => u.account)),
       });
-    if (!ids.value.length) return refuse("not_found", "No transactions match");
-    return ok({ ids: ids.value, ...edit.value });
+    }
+    const edit = toEdit(ref, args.set as TransactionsSet);
+    if (!edit.ok) return edit;
+    const ids = await selected(ctx, ref, args);
+    if (!ids.ok) return ids;
+    return ok({
+      ids: ids.value,
+      ...edit.value,
+      feeds: await feedsFor(Boolean(edit.value.account)),
+    } as TransactionsEdit);
   },
   summary: (_, rows) => `Changed ${counted(rows, "transaction")}`,
+});
+
+interface DeleteArgs {
+  ids?: string[];
+  query?: TransactionsQuery;
+  unlink?: boolean;
+}
+
+export const deleteTransactionsTool = commandTool<DeleteArgs, TransactionsDeletion>({
+  name: "delete_transactions",
+  title: "Delete transactions",
+  description:
+    "Deletes up to 500 transactions by ids or query, with their notes, tags and flags. Over 100 rows needs a dry run first. Linked rows need unlink: true. Live bank feed rows are refused. Undo restores them.",
+  input: { ...SELECT, unlink: { kind: "boolean", optional: true } },
+  command: deleteTransactions,
+  async prepare(args, ctx) {
+    if (!args.ids === !args.query) return refuse("invalid_input", "Give ids or query, not both");
+    const ids = await selected(ctx, await reference(ctx), args);
+    if (!ids.ok) return ids;
+    return ok({
+      ids: ids.value,
+      ...(args.unlink ? { unlink: true } : {}),
+      feeds: await ctx.ledger.liveFeeds(),
+      ...(await ctx.ledger.transactionLinks(ids.value)),
+    });
+  },
+  summary: (_, __, input) => `Deleted ${counted(input.ids.length, "transaction")}`,
 });
 
 interface LinkArgs {

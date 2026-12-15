@@ -1,6 +1,12 @@
 export { adoptHistory, adoptHistoryArgs } from "./adopt-history.ts";
 export { applyBankChanges, applyBankChangesArgs } from "./apply-bank-changes.ts";
 export {
+  deleteTransactions,
+  deleteTransactionsArgs,
+  type TransactionsDeletion,
+} from "./delete-transactions.ts";
+export { feedRowRemovable } from "./feed-rows.ts";
+export {
   freshRows,
   importStatement,
   importStatementArgs,
@@ -53,6 +59,7 @@ export {
 } from "./update-transaction.ts";
 export {
   MAX_ROWS_PER_CALL,
+  type RowEdit,
   type TransactionsEdit,
   updateTransactions,
 } from "./update-transactions.ts";

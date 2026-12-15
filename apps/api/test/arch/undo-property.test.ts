@@ -5,6 +5,7 @@ import {
   type ChangeActor,
   decide,
   deleteItem,
+  deleteTransactions,
   importStatement,
   linkAccount,
   linkTransactions,
@@ -235,6 +236,20 @@ const WRITES: Record<string, Write> = {
       ids: (await tx(db)).filter(() => rng() < 0.5).concat("t0"),
       set: { categoryId: pick(rng, await cats(db)) },
       addTags: await ids(db, "SELECT id FROM tags"),
+    }),
+  deleteTransactions: async (l, db, rng) => {
+    const picked = (await tx(db)).filter(() => rng() < 0.5).concat("t0");
+    return l.run(deleteTransactions, {
+      ids: picked,
+      unlink: true,
+      ...(await l.transactionLinks(picked)),
+    });
+  },
+  moveTransactions: async (l, db, rng) =>
+    l.run(updateTransactions, {
+      ids: (await tx(db)).filter(() => rng() < 0.5).concat("t0"),
+      set: {},
+      account: pick(rng, ["a1", "a2"]),
     }),
   linkPayback: async (l, db, rng) => {
     const [a, b] = (await tx(db)).sort(() => rng() - 0.5);

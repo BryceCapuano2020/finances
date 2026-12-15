@@ -11,12 +11,17 @@ import {
   updateAccountTool,
 } from "./items.ts";
 import { saveRuleTool } from "./rules.ts";
-import { linkTransactionsTool, updateTransactionsTool } from "./transactions.ts";
+import {
+  deleteTransactionsTool,
+  linkTransactionsTool,
+  updateTransactionsTool,
+} from "./transactions.ts";
 import { undoChangeTool } from "./undo.ts";
 
 export const WRITE_TOOLS = [
   updateTransactionsTool,
   linkTransactionsTool,
+  deleteTransactionsTool,
   saveRuleTool,
   setPlanTool,
   saveCategoryTool,

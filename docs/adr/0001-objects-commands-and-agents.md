@@ -46,7 +46,7 @@ A seeded generator builds synthetic ledgers with accounts, categories, transacti
 
 | Check | File |
 |---|---|
-| Each of the 33 write paths the change log covers runs on 4 seeds, then its undo. Every tracked table must match the start. | `apps/api/test/arch/undo-property.test.ts` |
+| Each of the 35 write paths the change log covers runs on 4 seeds, then its undo. Every tracked table must match the start. | `apps/api/test/arch/undo-property.test.ts` |
 | 12 seeded runs of 8 random writes, undone newest first, return to the start. | same file |
 | 6 seeded agent sessions, each a run of batches by an agent actor, undone together newest first, return to the start. | same file |
 

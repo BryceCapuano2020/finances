@@ -28,6 +28,8 @@ const FIXES: Record<CommandError["code"], string> = {
   import_has_feed: "Import statements only into manual or Monarch-imported accounts",
   import_unbalanced: "Check the rows against the statement, using difference_cents and hints",
   already_undone: "Nothing to do. list_changes shows the undo",
+  bank_row: "Rows owned by a live bank feed cannot be moved or deleted. Pick other rows",
+  linked_row: "Pass unlink: true to drop the payback or transfer links, or leave those rows out",
   sync_not_undoable: "Bank sync changes come back on the next sync. Edit the rows instead",
 };
 

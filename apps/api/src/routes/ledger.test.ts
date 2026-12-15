@@ -128,6 +128,62 @@ describe("PATCH /transactions", () => {
   });
 });
 
+describe("PATCH /transactions with accounts and per-row updates", () => {
+  it("moves rows between manual accounts and refuses a live feed", async () => {
+    const { store, send } = await setup();
+    await store.upsertAccounts([
+      makeAccount({ id: "a2", source: "manual", externalId: "x2", name: "Cash" }),
+      makeAccount({ id: "a3", source: "plaid", externalId: "x3", name: "Card" }),
+    ]);
+    const moved = await send("PATCH", "/transactions", { ids: ["t1"], set: {}, account: "a2" });
+    expect(moved.status).toBe(200);
+    expect((await store.transactionById("t1"))?.accountId).toBe("a2");
+    const fed = await send("PATCH", "/transactions", { ids: ["t2"], set: {}, account: "a3" });
+    expect(fed.status).toBe(409);
+    expect(await fed.json()).toMatchObject({ code: "bank_row" });
+    const own = await send("PATCH", "/transactions", {
+      ids: ["t2"],
+      set: {},
+      account: "a3",
+      feeds: [],
+    });
+    expect(own.status).toBe(409);
+  });
+
+  it("sets a different note on each row", async () => {
+    const { store, send } = await setup();
+    const res = await send("PATCH", "/transactions", {
+      updates: [
+        { id: "t1", set: { notes: "one" } },
+        { id: "t2", set: { notes: "two" } },
+      ],
+    });
+    expect(res.status).toBe(200);
+    expect((await store.transactionById("t2"))?.notes).toBe("two");
+  });
+});
+
+describe("DELETE /transactions", () => {
+  it("deletes rows, refuses linked and feed rows, and undoes", async () => {
+    const { store, send } = await setup();
+    await store.upsertAccounts([makeAccount({ id: "a3", source: "plaid", externalId: "x3" })]);
+    await store.upsertTransactions([txn({ id: "f1", accountId: "a3" })]);
+    expect((await send("DELETE", "/transactions", { ids: ["f1"] })).status).toBe(409);
+    await store.createPaybackLink("t1", "t2");
+    const linked = await send("DELETE", "/transactions", { ids: ["t2"] });
+    expect(linked.status).toBe(409);
+    expect(await linked.json()).toMatchObject({ code: "linked_row" });
+    const res = await send("DELETE", "/transactions", { ids: ["t2"], unlink: true });
+    expect(res.status).toBe(200);
+    expect(await store.transactionById("t2")).toBeNull();
+    const { changeId } = (await res.json()) as { changeId: string };
+    expect((await send("POST", `/changes/${changeId}/undo`)).status).toBe(200);
+    expect(await store.transactionById("t2")).not.toBeNull();
+    expect((await send("DELETE", "/transactions", { ids: ["nope"] })).status).toBe(404);
+    expect((await send("DELETE", "/transactions", {})).status).toBe(400);
+  });
+});
+
 describe("PATCH /transactions/:id", () => {
   it("writes an override that shows up in reads", async () => {
     const { get, send } = await setup();

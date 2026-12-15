@@ -86,4 +86,73 @@ describe("updateTransactions", () => {
       ),
     ).toEqual({ ok: false, code: "not_found", message: "transactions not found: t9" });
   });
+
+  it("parses per-row updates, each with its own patch, tags and account", () => {
+    const parsed = updateTransactions.parse({
+      updates: [
+        { id: "t1", set: { notes: "a" } },
+        { id: "t2", set: {}, account: "a2", addTags: ["g1"] },
+      ],
+    });
+    expect(parsed).toMatchObject({ ok: true, value: { ids: ["t1", "t2"] } });
+    expect(updateTransactions.parse({ updates: [] }).ok).toBe(false);
+    expect(updateTransactions.parse({ updates: [{ id: "t1", set: {} }] }).ok).toBe(false);
+    const twice = [{ id: "t1", set: { notes: "a" } }];
+    expect(updateTransactions.parse({ updates: [...twice, ...twice] }).ok).toBe(false);
+    const many = Array.from({ length: 501 }, (_, i) => ({ id: `t${i}`, set: { notes: "a" } }));
+    expect(updateTransactions.parse({ updates: many }).ok).toBe(false);
+  });
+
+  it("plans a different value for each row", () => {
+    const parsed = updateTransactions.parse({
+      updates: [
+        { id: "t1", set: { notes: "a" } },
+        { id: "t2", set: { notes: "b" } },
+      ],
+    });
+    if (!parsed.ok) throw new Error(parsed.error);
+    const planned = updateTransactions.plan(
+      [{ id: "t1" }, { id: "t2" }, null, null],
+      parsed.value,
+      NOW,
+    );
+    if (!planned.ok) throw new Error(planned.message);
+    expect(planned.plan.ops.map((o) => o.kind === "upsert" && o.values.notes)).toEqual(["a", "b"]);
+  });
+
+  it("moves rows to another account and reads the destination", () => {
+    const edit = { ids: ["t1"], set: {}, account: "a2" };
+    expect(updateTransactions.reads(edit).at(-1)).toEqual({ table: "accounts", key: { id: "a2" } });
+    expect(
+      updateTransactions.accounts?.([{ id: "t1", account_id: "a1" }, null, { id: "a2" }], edit),
+    ).toEqual(["a1", "a2"]);
+    const rows = [{ id: "t1", account_id: "a1" }, null, { id: "a2" }];
+    const planned = updateTransactions.plan(rows, edit, NOW);
+    expect(planned.ok && planned.plan.ops).toEqual([
+      { kind: "update", table: "transactions", key: { id: "t1" }, values: { account_id: "a2" } },
+    ]);
+    expect(updateTransactions.plan([...rows.slice(0, 2), null], edit, NOW)).toMatchObject({
+      ok: false,
+      code: "not_found",
+    });
+  });
+
+  it("refuses to move rows out of or into a live bank feed", () => {
+    const rows = [{ id: "t1", account_id: "a1" }, null, { id: "a2" }];
+    const out = updateTransactions.plan(
+      rows,
+      { ids: ["t1"], set: {}, account: "a2", feeds: ["a1"] },
+      NOW,
+    );
+    expect(out).toMatchObject({ ok: false, code: "bank_row", details: { ids: ["t1"] } });
+    const into = updateTransactions.plan(
+      rows,
+      { ids: ["t1"], set: {}, account: "a2", feeds: ["a2"] },
+      NOW,
+    );
+    expect(into).toMatchObject({ ok: false, code: "bank_row" });
+    expect(
+      updateTransactions.plan(rows, { ids: ["t1"], set: {}, account: "a1", feeds: ["a1"] }, NOW).ok,
+    ).toBe(true);
+  });
 });
