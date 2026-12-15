@@ -194,7 +194,8 @@
                 "balance_cents",
                 "source",
                 "has_bank_feed",
-                "hidden"
+                "hidden",
+                "closed"
               ],
               "properties": {
                 "id": {
@@ -223,6 +224,9 @@
                   "type": "boolean"
                 },
                 "hidden": {
+                  "type": "boolean"
+                },
+                "closed": {
                   "type": "boolean"
                 },
                 "closed_on": {
@@ -569,6 +573,10 @@
           "unmatched": {
             "type": "boolean",
             "description": "True finds rows left unmatched when a bank account joined its imported history."
+          },
+          "include_closed": {
+            "type": "boolean",
+            "description": "Defaults to true. False hides rows of closed accounts unless an account is named."
           },
           "ids": {
             "type": "array",
@@ -1741,6 +1749,7 @@
                 "tool": {
                   "type": "string"
                 },
+                "counts_by_kind": {},
                 "session": {
                   "type": "string"
                 },
@@ -1805,7 +1814,6 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["set"],
         "properties": {
           "ids": {
             "type": "array",
@@ -1905,8 +1913,70 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "account": {
+                "type": "string",
+                "minLength": 1
               }
             }
+          },
+          "updates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "set"],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "set": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "category": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "notes": {
+                      "type": "string",
+                      "maxLength": 2000
+                    },
+                    "reviewed": {
+                      "type": "boolean"
+                    },
+                    "counts_as_spending": {
+                      "type": "boolean"
+                    },
+                    "add_tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "remove_tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "account": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            },
+            "maxItems": 500
           },
           "expected": {
             "description": "{ entity_id: { field: before } } from a dry run"
@@ -2035,6 +2105,174 @@
           "in_id": {
             "type": "string",
             "minLength": 1
+          },
+          "expected": {
+            "description": "{ entity_id: { field: before } } from a dry run"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Preview only, writes nothing"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "A replay returns the first result"
+          },
+          "preview_handle": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "From a dry run. Needed above 100 rows"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "required": [
+          "change_id",
+          "dry_run",
+          "rows_changed",
+          "rows",
+          "more_rows",
+          "summary",
+          "daily_rows_left"
+        ],
+        "properties": {
+          "change_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "rows_changed": {
+            "type": "integer"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["entity", "entity_id", "field", "before", "after"],
+              "properties": {
+                "entity": {
+                  "type": "string"
+                },
+                "entity_id": {
+                  "type": "string"
+                },
+                "field": {
+                  "type": "string"
+                },
+                "before": {},
+                "after": {},
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "more_rows": {
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "preview_handle": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "daily_rows_left": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "name": "delete_transactions",
+      "title": "Delete transactions",
+      "scope": "ledger:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "query": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "account": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "category": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "tag": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "amount": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "min_cents": {
+                    "type": "integer"
+                  },
+                  "max_cents": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "direction": {
+                "type": "string",
+                "enum": ["in", "out"]
+              },
+              "from": {
+                "type": "string",
+                "format": "date"
+              },
+              "to": {
+                "type": "string",
+                "format": "date"
+              },
+              "reviewed": {
+                "type": "boolean"
+              }
+            }
+          },
+          "unlink": {
+            "type": "boolean"
           },
           "expected": {
             "description": "{ entity_id: { field: before } } from a dry run"

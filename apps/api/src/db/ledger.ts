@@ -13,6 +13,7 @@ import { type LedgerChanges, ledgerChanges } from "./changes/index.ts";
 import { type LedgerCategoryMerge, ledgerCategoryMerge } from "./ledger-category-merge.ts";
 import { type LedgerEdits, ledgerEdits } from "./ledger-edit.ts";
 import { type LedgerDailyEdits, ledgerDailyEdits } from "./ledger-edit-daily.ts";
+import { type LedgerFeeds, ledgerFeeds } from "./ledger-feeds.ts";
 import { type LedgerImport, ledgerImport } from "./ledger-import.ts";
 import { type LedgerPreferences, ledgerPreferences } from "./ledger-preferences.ts";
 import { type LedgerReads, ledgerReads } from "./ledger-read.ts";
@@ -37,6 +38,7 @@ export interface OverridableLedger
     LedgerChanges,
     LedgerPreferences,
     LedgerImport,
+    LedgerFeeds,
     CommandRunner,
     ChunkRunner,
     SyncRecategorize {
@@ -73,6 +75,7 @@ export const d1Ledger = (
     ...ledgerChanges(db, log),
     ...ledgerPreferences(db, log),
     ...ledgerImport(db),
+    ...ledgerFeeds(db),
     ...commands,
     ...chunkRunner(commands),
     ...syncRecategorize(db, commands),

@@ -1,4 +1,9 @@
-import { type SourceName, updateTransaction, updateTransactions } from "@finances/core";
+import {
+  deleteTransactions,
+  type SourceName,
+  updateTransaction,
+  updateTransactions,
+} from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
 import { boundedInt } from "../parse.ts";
@@ -55,11 +60,37 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
     return c.json(await store().transactions({ ...query, limit, offset }));
   });
 
+  const refusal = (outcome: { code: string; message: string }) =>
+    outcome.code === "invalid_input"
+      ? bad(outcome.message)
+      : outcome.code === "bank_row" || outcome.code === "linked_row"
+        ? Response.json({ error: outcome.message, code: outcome.code }, { status: 409 })
+        : notFound("transaction");
+
   app.patch("/transactions", async (c) => {
     const body = await c.req.json().catch(() => null);
-    const outcome = await store().run(updateTransactions, body);
-    if (outcome.ok) return c.json({ changeId: outcome.plan.changeId });
-    return outcome.code === "invalid_input" ? bad(outcome.message) : notFound("transaction");
+    const input = typeof body === "object" && body !== null ? body : {};
+    const { updates } = input as { updates?: { account?: unknown }[] };
+    const moves = "account" in input || (Array.isArray(updates) && updates.some((u) => u?.account));
+    const outcome = await store().run(updateTransactions, {
+      ...input,
+      feeds: moves ? await store().liveFeeds() : [],
+    });
+    return outcome.ok ? c.json({ changeId: outcome.plan.changeId }) : refusal(outcome);
+  });
+
+  app.delete("/transactions", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const { ids, unlink } = (body ?? {}) as { ids?: unknown; unlink?: unknown };
+    const ledger = store();
+    const links = Array.isArray(ids) ? await ledger.transactionLinks(ids) : {};
+    const outcome = await ledger.run(deleteTransactions, {
+      ids,
+      unlink,
+      feeds: await ledger.liveFeeds(),
+      ...links,
+    });
+    return outcome.ok ? c.json({ changeId: outcome.plan.changeId }) : refusal(outcome);
   });
 
   app.patch("/transactions/:id", async (c) => {

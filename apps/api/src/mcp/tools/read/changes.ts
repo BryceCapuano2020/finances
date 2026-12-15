@@ -21,6 +21,7 @@ const row = s.obj({
   summary: s.str(),
   rows_count: s.int(0),
   tool: s.opt(s.str()),
+  counts_by_kind: s.opt(s.json()),
   session: s.opt(s.str()),
   connection_id: s.opt(s.str()),
   undone_by: s.opt(s.str()),
@@ -52,6 +53,20 @@ const summaryOf = (rows: readonly ChangeRow[]): string => {
   return `${counted(count, "row")}${entities.length > 0 ? `: ${entities.join(", ")}` : ""}`;
 };
 
+const COUNTED_TOOLS = /^(merge|delete)_/;
+
+const kindOf = (r: ChangeRow) => {
+  const prefix = r.entityId.split(":")[0] ?? r.entity;
+  return r.entityId.includes(":") && /^[a-z_]+$/.test(prefix) ? prefix : r.entity;
+};
+
+const countsByKind = (rows: readonly ChangeRow[]) => {
+  const records = new Map(rows.map((r) => [`${r.entity}:${r.entityId}`, kindOf(r)]));
+  const counts: Record<string, number> = {};
+  for (const kind of records.values()) counts[kind] = (counts[kind] ?? 0) + 1;
+  return counts;
+};
+
 const toRow = (b: ChangeBatch, detailed: boolean) => ({
   change_id: b.id,
   at: b.at,
@@ -62,6 +77,7 @@ const toRow = (b: ChangeBatch, detailed: boolean) => ({
   summary: b.summary ?? summaryOf(b.rows),
   rows_count: countRecords(b.rows),
   ...(b.tool ? { tool: b.tool } : {}),
+  ...(b.tool && COUNTED_TOOLS.test(b.tool) ? { counts_by_kind: countsByKind(b.rows) } : {}),
   ...(b.sessionId ? { session: b.sessionId } : {}),
   ...(b.connectionId ? { connection_id: b.connectionId } : {}),
   ...(b.undoneBy ? { undone_by: b.undoneBy } : {}),

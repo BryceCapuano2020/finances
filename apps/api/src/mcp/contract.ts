@@ -18,6 +18,7 @@ export const TOOL_ORDER = [
   "list_changes",
   "update_transactions",
   "link_transactions",
+  "delete_transactions",
   "save_rule",
   "set_plan",
   "save_category",
@@ -74,7 +75,9 @@ type ToolErrorCode =
   | "already_undone"
   | "sync_not_undoable"
   | "import_has_feed"
-  | "import_unbalanced";
+  | "import_unbalanced"
+  | "bank_row"
+  | "linked_row";
 
 export interface ToolError {
   code: ToolErrorCode;

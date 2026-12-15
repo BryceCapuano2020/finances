@@ -1,6 +1,11 @@
 import { searchAmountRange, type TransactionQuery, UNMATCHED } from "@finances/core";
 
-export type ListQuery = TransactionQuery & { accountId?: string; limit: number; offset?: number };
+export type ListQuery = TransactionQuery & {
+  accountId?: string;
+  limit: number;
+  offset?: number;
+  openOnly?: boolean;
+};
 
 const categoryExpr = "CASE WHEN o.category_override = 1 THEN o.category_id ELSE t.category_id END";
 const notesExpr = "COALESCE(o.notes, t.notes)";
@@ -35,6 +40,8 @@ export const transactionFilter = (q: Partial<ListQuery>) => {
   if (q.from) add("t.date >= ?", q.from);
   if (q.to) add("t.date <= ?", q.to);
   if (accountIds.length) add(`t.account_id IN (${placeholders(accountIds)})`, ...accountIds);
+  if (q.openOnly && !accountIds.length)
+    add("t.account_id NOT IN (SELECT id FROM accounts WHERE closed_on IS NOT NULL)");
   if (q.categoryIds?.length) {
     add(`${categoryExpr} IN (${placeholders(q.categoryIds)})`, ...q.categoryIds);
   }

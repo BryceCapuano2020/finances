@@ -170,3 +170,36 @@ it("keeps only rows, labels and batches in the accounts this connection may see"
   expect(first?.summary).not.toContain("Bus Line");
   expect(validateOutput(listChanges, data)).toBeNull();
 });
+
+it("counts merge and delete batches by kind", async () => {
+  const kinds = [
+    batch(
+      "d1",
+      "2030-12-11T10:00:00Z",
+      { kind: "user" },
+      {
+        tool: "delete_transactions",
+        rows: [
+          { entity: "transaction", entityId: "t1", field: "*", before: null, after: null },
+          { entity: "transaction", entityId: "t1", field: "notes", before: "a", after: null },
+          { entity: "transaction", entityId: "t2", field: "*", before: null, after: null },
+          {
+            entity: "transaction",
+            entityId: "payback_link:l1",
+            field: "*",
+            before: null,
+            after: null,
+          },
+        ],
+      },
+    ),
+    batch("u1", "2030-12-10T10:00:00Z", { kind: "user" }, { tool: "update_transactions" }),
+  ];
+  const { data } = await call(listChanges, {}, readContext({ batches: kinds }));
+  expect(rows(data)[0]).toMatchObject({
+    counts_by_kind: { transaction: 2, payback_link: 1 },
+    rows_count: 3,
+  });
+  expect(rows(data)[1]).not.toHaveProperty("counts_by_kind");
+  expect(validateOutput(listChanges, data)).toBeNull();
+});

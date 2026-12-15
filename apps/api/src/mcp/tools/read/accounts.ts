@@ -19,6 +19,7 @@ const row = s.obj({
   source: s.str(),
   has_bank_feed: s.bool(),
   hidden: s.bool(),
+  closed: s.bool(),
   closed_on: s.opt(s.str()),
   last_sync_at: s.opt(s.nullable(s.str())),
   subtype: s.opt(s.str()),
@@ -60,6 +61,7 @@ export const listAccounts = readTool({
       source: a.source,
       has_bank_feed: a.source === "plaid",
       hidden: a.hidden === true,
+      closed: Boolean(a.closedOn),
       ...(a.closedOn ? { closed_on: a.closedOn } : {}),
       last_sync_at: syncs.get(a.source)?.ok ? (syncs.get(a.source)?.finishedAt ?? null) : null,
       ...(input.response_format === "detailed"

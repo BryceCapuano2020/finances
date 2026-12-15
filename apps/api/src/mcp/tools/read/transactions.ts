@@ -66,6 +66,10 @@ const input = s.obj({
     s.opt(s.bool()),
     "True finds rows left unmatched when a bank account joined its imported history.",
   ),
+  include_closed: s.describe(
+    s.opt(s.bool()),
+    "Defaults to true. False hides rows of closed accounts unless an account is named.",
+  ),
   ids: s.describe(
     s.opt(s.arr(s.str(), MAX_IDS)),
     "Look up these transaction ids. Other filters are ignored.",
@@ -163,6 +167,7 @@ export const searchTransactions = readTool({
       ...(args.from ? { from: args.from } : {}),
       ...(args.to ? { to: args.to } : {}),
       ...(args.reviewed === undefined ? {} : { reviewed: args.reviewed }),
+      ...(args.include_closed === false ? { openOnly: true } : {}),
       ...(args.unmatched === undefined ? {} : { unmatched: args.unmatched }),
     });
     return { currency: CURRENCY, ...paginate(fetched.map(present), { limit, offset, query }) };

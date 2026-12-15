@@ -37,6 +37,9 @@ const CASES: Record<string, Case> = {
     args: () => ({ kind: "payback", action: "link", charge_id: "t1", payback_id: "t4" }),
     outside: () => ({ kind: "transfer", action: "link", out_id: "t1", in_id: "t5" }),
   },
+  delete_transactions: {
+    args: () => ({ ids: ["t1", "t2", "t6"] }),
+  },
   save_rule: {
     args: () => ({
       criteria: { merchant: { op: "contains", value: "Corner" } },
@@ -137,12 +140,13 @@ const logged = async (f: WriteFixture, id: string | null) => {
 };
 
 describe("write tools", () => {
-  it("lists all 13 writes in the contract order", () => {
+  it("lists all 14 writes in the contract order", () => {
     expect(WRITE_TOOLS.map((t) => t.name)).toEqual(
       Object.keys(CASES).sort((a, b) => {
         const order = [
           "update_transactions",
           "link_transactions",
+          "delete_transactions",
           "save_rule",
           "set_plan",
           "save_category",
@@ -159,6 +163,7 @@ describe("write tools", () => {
       }),
     );
     expect(WRITE_TOOLS.filter((t) => t.annotations.destructiveHint).map((t) => t.name)).toEqual([
+      "delete_transactions",
       "delete_item",
     ]);
   });
