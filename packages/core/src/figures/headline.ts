@@ -1,5 +1,5 @@
 import { projectedFlexibleCents } from "../budget/averages.ts";
-import { billsPaid } from "../budget/calendar.ts";
+import { billsPaid } from "../budget/bills.ts";
 import { includedFlexible } from "../budget/flexible.ts";
 import { monthOf } from "../dates.ts";
 import type { IsoDate, Snapshot } from "../domain.ts";

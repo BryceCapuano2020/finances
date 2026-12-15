@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { billMatches } from "../budget/bill-match.ts";
 import { ledger } from "../budget/fixtures.ts";
 import { category, line, stream, tx } from "../insights/testkit.ts";
-import { billMatches, billsView } from "./bills.ts";
+import { billsView } from "./bills.ts";
 
 const day = (n: number) => `2026-12-${String(n).padStart(2, "0")}`;
 
@@ -94,12 +95,12 @@ describe("billsView", () => {
 
   it("follows an edited plan on an unpaid row", () => {
     const edited = billsView(base({ insurance: 123400 }, []), "2026-12", day(15));
-    expect(edited.rows[0]).toMatchObject({
+    expect(edited.rows.find((r) => r.categoryId === "insurance")).toMatchObject({
       paid: false,
       shownCents: 123400,
       editPlanCents: 123400,
     });
-    expect(edited.leftCents).toBe(123400);
+    expect(edited.leftCents).toBe(123400 + 150000);
   });
 
   it("totals paid rows and the plans of unpaid rows", () => {

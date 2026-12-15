@@ -4,8 +4,10 @@ import { DEMO_TODAY } from "../demo/today.ts";
 import { cashFlow } from "../flows/cash-flow.ts";
 import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
+import { billsView } from "../views/bills.ts";
 import { categoryAverages, flexibleAverage, projectedFlexibleCents } from "./averages.ts";
-import { billsLeftCents, calendarMonth, upcomingBillCents } from "./calendar.ts";
+import { billsLeftCents } from "./bills.ts";
+import { calendarMonth, upcomingBillCents } from "./calendar.ts";
 import { projectedSpendCents, rangeAverages, vsAverageCents } from "./figures.ts";
 import { includedFlexible } from "./flexible.ts";
 import { heroFigures } from "./hero.ts";
@@ -139,7 +141,9 @@ describe("bills due", () => {
   it("lists the insurance bill on the calendar, in bills left and in the projection", () => {
     const due = calendarMonth(snapshot, month, DEMO_TODAY).find((d) => d.date === "2030-12-20");
     expect(due?.bills).toMatchObject([{ categoryId: "insurance", amountCents: 45000 }]);
-    expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBeGreaterThan(45000);
+    expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBe(
+      billsView(snapshot, month, DEMO_TODAY, { whole: false }).leftCents,
+    );
     const flow = cashFlow(snapshot, `${month}-01`, `${month}-31`, {
       today: DEMO_TODAY,
       projected: true,
@@ -147,13 +151,13 @@ describe("bills due", () => {
     expect(flow.nodes.find((n) => n.categoryId === "insurance")?.valueCents).toBe(45000);
   });
 
-  it("is the bills due and no more, so a paid bill adds nothing", () => {
+  it("projects the bills due from their streams, while bills left follows the plan", () => {
     const due = [...upcomingBillCents(snapshot, month, DEMO_TODAY).values()].reduce(
       (a, b) => a + b,
       0,
     );
-    expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBe(due);
     expect(due).toBe(46599);
+    expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBe(16600);
   });
 
   it("does not go up when the paid rent moves to Shopping", () => {

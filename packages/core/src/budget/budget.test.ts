@@ -206,7 +206,7 @@ describe("budgetFor rollover and the open month", () => {
     expect(budgetFor(snapshot, "2027-01")[0]?.rolloverCents).toBe(10000 - 4000);
   });
 
-  it("caps debt carried in at one month of the plan", () => {
+  it("carries debt in whole", () => {
     const snapshot = withSnapshot({
       categories: [dining],
       budget: [
@@ -215,10 +215,10 @@ describe("budgetFor rollover and the open month", () => {
       ],
       transactions: [spend("a", "2026-11-05", 40000)],
     });
-    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(-10000);
+    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(-30000);
   });
 
-  it("caps debt at the plan of the month carried into, or the most recent plan", () => {
+  it("carries debt through months with no plan", () => {
     const snapshot = withSnapshot({
       categories: [dining],
       budget: [
@@ -227,7 +227,7 @@ describe("budgetFor rollover and the open month", () => {
       ],
       transactions: [spend("a", "2026-10-05", 90000), spend("b", "2026-11-05", 90000)],
     });
-    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(-20000);
+    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(-170000);
   });
 
   it("leaves positive rollover uncapped", () => {

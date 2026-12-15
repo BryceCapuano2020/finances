@@ -47,7 +47,7 @@ const breakdownOf = (
   const byId = new Map(categories.map((c) => [c.id, c]));
   const totals = new Map<string, number>();
   for (const t of counted) {
-    const id = t.categoryId ?? "";
+    const id = byId.has(t.categoryId ?? "") ? (t.categoryId ?? "") : "";
     totals.set(id, (totals.get(id) ?? 0) + -t.amountCents);
   }
   const dollars = whole ? roundedByKey(totals) : totals;

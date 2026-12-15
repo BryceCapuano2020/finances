@@ -5,9 +5,9 @@ import { headlineFigures } from "./headline.ts";
 
 test("pins the headline figures of the demo month", () => {
   expect(headlineFigures(demoSnapshot(), DEMO_TODAY, addDays(DEMO_TODAY, -365))).toEqual({
-    spentCents: 62_065,
+    spentCents: 57_065,
     usualCents: 105_279,
-    projectedCents: 136_412,
+    projectedCents: 131_412,
     billsPaidCents: 227_206,
     netWorthCents: 16_778_500,
     savedCents: 42_700,

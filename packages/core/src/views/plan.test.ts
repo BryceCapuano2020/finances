@@ -67,6 +67,11 @@ describe("plan rollover rows", () => {
 });
 
 describe("plan rows from a month", () => {
+  it("carries a negative rollover whole", () => {
+    const row = plan([["a", 200, -263, 445]]).sections[0]?.rows[0];
+    expect(row).toMatchObject({ rolloverCents: d(-263), leftCents: 0, overCents: d(508) });
+  });
+
   it("reads rollover from the budget line", () => {
     const row = plan([["a", 450, 40, 161]]).sections[0]?.rows[0];
     expect(row).toMatchObject({ rolloverCents: d(40), leftCents: d(329) });

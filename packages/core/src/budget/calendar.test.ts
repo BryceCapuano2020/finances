@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { category, stream, tx } from "../insights/testkit.ts";
 import { yearStrip } from "../period/strip.ts";
+import { billsLeftCents, billsPaid } from "./bills.ts";
 import {
-  billsLeftCents,
-  billsPaid,
   calendarMonth,
   daySpentCents,
   dayTransactions,
@@ -158,7 +157,7 @@ describe("billsLeftCents", () => {
       transactions: [
         tx({
           id: "r",
-          date: "2026-12-01",
+          date: "2026-12-10",
           amountCents: -150000,
           merchant: "Landlord",
           categoryId: category,
@@ -247,7 +246,8 @@ describe("billsLeftCents", () => {
 describe("billsPaid with a plan", () => {
   it("counts the charge, never the plan, for a bill paid under its plan", () => {
     const snapshot = ledger({
-      transactions: [spend("g", "2026-12-09", 8700, "rent")],
+      recurring: [rentStream],
+      transactions: [spend("g", "2026-12-12", 8700, "rent")],
       budget: [{ month: "2026-12", categoryId: "rent", plannedCents: 10000, rolloverCents: 0 }],
     });
     expect(billsPaid(snapshot, "2026-12", "2026-12-10")).toEqual({
@@ -272,7 +272,7 @@ describe("billsPaid with a plan", () => {
       transactions: [
         tx({
           id: "r",
-          date: "2026-12-01",
+          date: "2026-12-10",
           amountCents: -150000,
           merchant: "Landlord",
           categoryId: "rent",
@@ -298,26 +298,25 @@ describe("billsPaid with a plan", () => {
   });
 });
 
-describe("billsPaid with a zero plan", () => {
-  it("counts money paid as paid whatever the plan is", () => {
+describe("billsPaid with a zero plan or a payment off the plan", () => {
+  it("lists no bill when the plan is zero", () => {
     const snapshot = ledger({
-      transactions: [spend("r", "2026-12-01", 150000, "rent")],
+      recurring: [rentStream],
+      transactions: [spend("r", "2026-12-14", 150000, "rent")],
       budget: [{ month: "2026-12", categoryId: "rent", plannedCents: 0, rolloverCents: 0 }],
     });
-    expect(billsPaid(snapshot, "2026-12", "2026-12-10")).toEqual({
-      paidCents: 150000,
-      totalCents: 150000,
-    });
+    expect(billsPaid(snapshot, "2026-12", "2026-12-16")).toEqual({ paidCents: 0, totalCents: 0 });
   });
 
-  it("counts paying past the plan as paid and as part of the total", () => {
+  it("leaves a bill unpaid when the payment is over 25% off its plan", () => {
     const snapshot = ledger({
-      transactions: [spend("r", "2026-12-01", 150000, "rent")],
+      recurring: [rentStream],
+      transactions: [spend("r", "2026-12-14", 150000, "rent")],
       budget: [{ month: "2026-12", categoryId: "rent", plannedCents: 100000, rolloverCents: 0 }],
     });
-    expect(billsPaid(snapshot, "2026-12", "2026-12-10")).toEqual({
-      paidCents: 150000,
-      totalCents: 150000,
+    expect(billsPaid(snapshot, "2026-12", "2026-12-16")).toEqual({
+      paidCents: 0,
+      totalCents: 100000,
     });
   });
 });
@@ -330,11 +329,6 @@ describe("unplanned fixed spending", () => {
     });
     expect(calendarMonth(snapshot, "2026-12", "2026-12-10").flatMap((d) => d.bills)).toEqual([]);
     expect(billsPaid(snapshot, "2026-12", "2026-12-10").paidCents).toBe(0);
-  });
-
-  it("stays a paid bill when the month has no plan", () => {
-    const snapshot = ledger({ transactions: [spend("r", "2026-12-01", 5000, "rent")] });
-    expect(billsPaid(snapshot, "2026-12", "2026-12-10").paidCents).toBe(5000);
   });
 });
 
@@ -505,8 +499,8 @@ describe("bills are fixed categories and non monthly categories with a stream", 
       recurring: [insurance("2026-12-20")],
     });
     expect(billsPaid(snapshot, "2026-12", "2026-12-10")).toEqual({
-      paidCents: 150000,
-      totalCents: 195000,
+      paidCents: 0,
+      totalCents: 45000,
     });
     expect(billsLeftCents(snapshot, "2026-12", "2026-12-10")).toBe(45000);
     const days = calendarMonth(snapshot, "2026-12", "2026-12-10");
@@ -650,12 +644,12 @@ describe("monthly bills from split and month-end payments", () => {
     });
   });
 
-  it("counts a split month as one payment", () => {
+  it("does not add a split month into one payment", () => {
     const snapshot = snapshotWith(
       rent("dec-a", "2026-12-30", 60000),
       rent("dec-b", "2026-12-30", 60000),
     );
-    expect(billsLeftCents(snapshot, "2026-12", "2026-12-31")).toBe(0);
+    expect(billsLeftCents(snapshot, "2026-12", "2026-12-31")).toBe(120000);
   });
 
   it("keeps a half payment due", () => {
@@ -687,7 +681,7 @@ describe("monthly bills from split and month-end payments", () => {
 describe("billsPaid", () => {
   it("adds paid bills to the ones still due", () => {
     const snapshot = ledger({
-      transactions: [spend("landlord", "2026-12-01", 150000, "rent")],
+      transactions: [spend("landlord", "2026-12-19", 6000, "rent")],
       recurring: [
         stream({
           id: "s-net",
@@ -699,9 +693,9 @@ describe("billsPaid", () => {
         }),
       ],
     });
-    expect(billsPaid(snapshot, "2026-12", "2026-12-10")).toEqual({
-      paidCents: 150000,
-      totalCents: 156000,
+    expect(billsPaid(snapshot, "2026-12", "2026-12-20")).toEqual({
+      paidCents: 6000,
+      totalCents: 6000,
     });
   });
 

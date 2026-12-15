@@ -1,5 +1,7 @@
 export * from "../autobudget/index.ts";
 export * from "./averages.ts";
+export * from "./bill-match.ts";
+export * from "./bills.ts";
 export * from "./budget-rows.ts";
 export * from "./calendar.ts";
 export * from "./category-view.ts";
