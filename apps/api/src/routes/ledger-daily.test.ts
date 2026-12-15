@@ -8,7 +8,10 @@ import { ledgerRoutes } from "./ledger.ts";
 const setup = async () => {
   let n = 0;
   const store = d1Ledger(testD1(), undefined, () => `id${++n}`);
-  await store.upsertAccounts([makeAccount(), makeAccount({ id: "a2", externalId: "e2", name: "Savings" })]);
+  await store.upsertAccounts([
+    makeAccount(),
+    makeAccount({ id: "a2", externalId: "e2", name: "Savings" }),
+  ]);
   await store.upsertCategories([makeCategory(), makeCategory({ id: "c2", name: "Rent" })]);
   await store.upsertTransactions([
     makeTransaction({ id: "t1", date: "2026-01-01", merchant: "Blue Bottle" }),
@@ -165,8 +168,20 @@ describe("transaction search", () => {
   it("matches every account id behind a merged account entry", async () => {
     const { store, send } = await setup();
     await store.upsertAccounts([
-      makeAccount({ id: "m1", externalId: "xm", source: "monarch", name: "Checking (...1234)", mask: "1234" }),
-      makeAccount({ id: "p1", externalId: "xp", source: "plaid", name: "CHECKING 1234", mask: "1234" }),
+      makeAccount({
+        id: "m1",
+        externalId: "xm",
+        source: "monarch",
+        name: "Checking (...1234)",
+        mask: "1234",
+      }),
+      makeAccount({
+        id: "p1",
+        externalId: "xp",
+        source: "plaid",
+        name: "CHECKING 1234",
+        mask: "1234",
+      }),
     ]);
     await store.upsertTransactions([
       makeTransaction({ id: "tm", accountId: "m1", date: "2026-02-01" }),

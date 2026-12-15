@@ -1,30 +1,37 @@
-import {
-  addMonths,
-  invalidInput,
-  landedCents,
-  landedFigures,
-  monthEnd,
-  arg as s,
-} from "@finances/core";
+import { addMonths, cashFlowViews, invalidInput, monthEnd, arg as s } from "@finances/core";
 import { loadSnapshot } from "./load.ts";
 import { CURRENCY, readTool } from "./tool.ts";
 
 const MAX_MONTHS = 60;
-const RATE_DIGITS = 10_000;
+const PERCENT = 100;
+const EXACT = { whole: false };
 
-const month = s.obj({
-  month: s.month(),
+const figures = {
   income_cents: s.cents(),
   spending_cents: s.cents(),
   saved_cents: s.cents(),
   savings_rate: s.nullable(s.num()),
+};
+
+const month = s.obj({ month: s.month(), ...figures, projected: s.obj(figures) });
+
+const headlineOf = (h: {
+  incomeCents: number;
+  spentCents: number;
+  savedCents: number;
+  ratePercent: number | null;
+}) => ({
+  income_cents: h.incomeCents,
+  spending_cents: h.spentCents,
+  saved_cents: h.savedCents,
+  savings_rate: h.ratePercent === null ? null : h.ratePercent / PERCENT,
 });
 
 export const getCashFlow = readTool({
   name: "get_cash_flow",
   title: "Cash flow by month",
   description:
-    "Income, spending and saved by month, as the Cash flow screen shows them. Only income that has landed counts. Savings rate is saved divided by income, and null when income is zero. Amounts are whole dollars unless the Show cents preference is on.",
+    "Income, spending and saved by month, as the Cash flow screen shows them, in exact cents. The month's own figures count only income that has landed. The projected figures add income still due. Savings rate is saved divided by income, rounded to a whole percent, and null when income is zero or has not landed.",
   input: s.obj({ from_month: s.month(), to_month: s.month() }),
   output: s.obj({ currency: s.str(), months: s.arr(month) }),
   async run(input, ctx) {
@@ -37,24 +44,15 @@ export const getCashFlow = readTool({
         { from_month: "2030-01", to_month: "2030-12" },
       );
     const snapshot = await loadSnapshot(ctx, `${first}-01`);
-    const { showCents } = await ctx.ledger.preferences();
-    const figures = showCents ? landedCents : landedFigures;
     return {
       currency: CURRENCY,
       months: Array.from({ length: count + 1 }, (_, i) => {
         const m = addMonths(first, i);
-        const landed = figures(snapshot, `${m}-01`, monthEnd(m), ctx.today);
-        const saved = landed.incomeCents - landed.spentCents;
+        const views = cashFlowViews(snapshot, `${m}-01`, monthEnd(m), ctx.today, EXACT);
         return {
           month: m,
-          income_cents: landed.incomeCents,
-          spending_cents: landed.spentCents,
-          saved_cents: saved,
-          savings_rate:
-            landed.incomeCents > 0
-              ? Math.round(Math.max(-1, Math.min(1, saved / landed.incomeCents)) * RATE_DIGITS) /
-                RATE_DIGITS
-              : null,
+          ...headlineOf(views.soFar.headline),
+          projected: headlineOf(views.projected.headline),
         };
       }),
     };

@@ -75,7 +75,11 @@ it("matches every account id behind a merged account entry", async () => {
   const ctx = readContext({}, { ledger: fakeLedger({ snapshot }) });
   for (const account of ["m1", "p1"]) {
     const { data } = await call(searchTransactions, { account: [account] }, ctx);
-    expect(rows(data).map((r) => r.id).sort()).toEqual(["tm", "tp"]);
+    expect(
+      rows(data)
+        .map((r) => r.id)
+        .sort(),
+    ).toEqual(["tm", "tp"]);
   }
 });
 

@@ -1,9 +1,10 @@
 import {
   type BudgetSettings,
-  budgetFor,
+  billsView,
   budgetRows,
   goalProgress,
   monthOf,
+  planView,
   arg as s,
   savingsProgress,
   shownSavedCents,
@@ -21,19 +22,44 @@ const line = s.obj({
   spent_cents: s.cents(),
   rollover_cents: s.cents(),
   left_cents: s.nullable(s.cents()),
+  over_cents: s.cents(),
+  section: s.str(),
   drift_cents: s.opt(s.nullable(s.cents())),
 });
+
+const section = s.obj({
+  key: s.str(),
+  label: s.str(),
+  planned_cents: s.cents(),
+  spent_cents: s.cents(),
+  left_cents: s.cents(),
+  category_ids: s.arr(s.str()),
+});
+
+const bill = s.obj({
+  category_id: s.str(),
+  name: s.str(),
+  due_date: s.date(),
+  paid: s.bool(),
+  plan_cents: s.cents(),
+  paid_cents: s.nullable(s.cents()),
+});
+
+const EXACT = { whole: false };
 
 export const getPlan = readTool({
   name: "get_plan",
   title: "Plan for a month",
   description:
-    "Planned and spent amounts by category with rollover, the savings target against what was saved, sinking funds and goal progress. Figures match the Plan and Goals screens. Month defaults to the current month.",
+    "Planned, rollover, spent and left by category, section and plan totals, bills paid and left, the savings target against what was saved, sinking funds and goal progress. Figures are exact cents and come from the same views as the Plan and Goals screens. Month defaults to the current month.",
   input: s.obj({ month: s.opt(s.month()), response_format: FORMAT }),
   output: s.obj({
     currency: s.str(),
     month: s.month(),
     lines: s.arr(line),
+    sections: s.arr(section),
+    top: s.obj({ planned_cents: s.cents(), spent_cents: s.cents(), left_cents: s.cents() }),
+    bills: s.obj({ paid_cents: s.cents(), left_cents: s.cents(), rows: s.arr(bill) }),
     savings: s.obj({
       target_cents: s.cents(),
       saved_cents: s.cents(),
@@ -66,23 +92,54 @@ export const getPlan = readTool({
     const month = input.month ?? monthOf(ctx.today);
     const snapshot = await loadSnapshot(ctx);
     const settings = snapshot.budgetSettings ?? NO_SETTINGS;
-    const rollovers = new Map(
-      budgetFor(snapshot, month).map((l) => [l.categoryId, l.rolloverCents]),
+    const plan = planView(snapshot, month, { ...EXACT, showUnused: false });
+    const bills = billsView(snapshot, month, ctx.today, EXACT);
+    const drifts = new Map(
+      budgetRows(snapshot, month, ctx.today).map((r) => [r.categoryId, r.driftCents]),
     );
     const detailed = input.response_format === "detailed";
     const saving = savingsProgress(snapshot, month, settings);
     return {
       currency: CURRENCY,
       month,
-      lines: budgetRows(snapshot, month, ctx.today).map((r) => ({
-        category_id: r.categoryId,
-        name: r.name,
-        planned_cents: r.plannedCents,
-        spent_cents: r.spentCents,
-        rollover_cents: rollovers.get(r.categoryId) ?? 0,
-        left_cents: r.leftCents,
-        ...(detailed ? { drift_cents: r.driftCents } : {}),
+      lines: plan.sections.flatMap((sec) =>
+        sec.rows.map((r) => ({
+          category_id: r.id,
+          name: r.name,
+          planned_cents: r.planCents,
+          spent_cents: r.spentCents,
+          rollover_cents: r.rolloverCents,
+          left_cents: r.leftCents,
+          over_cents: r.overCents,
+          section: sec.key,
+          ...(detailed ? { drift_cents: drifts.get(r.id) ?? null } : {}),
+        })),
+      ),
+      sections: plan.sections.map((sec) => ({
+        key: sec.key,
+        label: sec.label,
+        planned_cents: sec.plannedCents,
+        spent_cents: sec.spentCents,
+        left_cents: sec.leftCents,
+        category_ids: sec.rows.map((r) => r.id),
       })),
+      top: {
+        planned_cents: plan.top.plannedCents,
+        spent_cents: plan.top.spentCents,
+        left_cents: plan.top.leftCents,
+      },
+      bills: {
+        paid_cents: bills.paidCents,
+        left_cents: bills.leftCents,
+        rows: bills.rows.map((b) => ({
+          category_id: b.categoryId,
+          name: b.name,
+          due_date: b.dueDate,
+          paid: b.paid,
+          plan_cents: b.planCents,
+          paid_cents: b.paidCents,
+        })),
+      },
       savings: {
         target_cents: saving.targetCents,
         saved_cents: saving.savedCents,
