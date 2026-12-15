@@ -1011,12 +1011,12 @@
           },
           "breakdown": {
             "type": "object",
-            "required": ["total_cents", "rows"],
+            "required": ["total_cents", "slices"],
             "properties": {
               "total_cents": {
                 "type": "integer"
               },
-              "rows": {
+              "slices": {
                 "type": "array",
                 "items": {
                   "type": "object",
@@ -1037,6 +1037,31 @@
                     },
                     "spent_cents": {
                       "type": "integer"
+                    },
+                    "inside": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["category_id", "name", "spent_cents"],
+                        "properties": {
+                          "category_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "spent_cents": {
+                            "type": "integer"
+                          }
+                        }
+                      }
                     }
                   }
                 }

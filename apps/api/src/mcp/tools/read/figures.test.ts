@@ -1,11 +1,11 @@
 import {
   accountFilterOptions,
   billsView,
+  breakdownView,
   calendarView,
   cashFlowViews,
   DEMO_TODAY,
   demoSnapshot,
-  monthBreakdown,
   monthEnd,
   planView,
 } from "@finances/core";
@@ -70,14 +70,16 @@ it("get_plan bills equal billsView in exact cents", async () => {
 
 it("get_spending for a month returns the breakdown and calendar day totals", async () => {
   const { data } = await call(getSpending, { month: MONTH });
-  const breakdown = monthBreakdown(snapshot, MONTH, exact);
+  const breakdown = breakdownView(snapshot, `${MONTH}-01`, monthEnd(MONTH), exact);
+  const slice = (x: (typeof breakdown.slices)[number]): Record<string, unknown> => ({
+    category_id: x.categoryId,
+    name: x.name,
+    spent_cents: x.cents,
+    ...(x.inside ? { inside: x.inside.map(slice) } : {}),
+  });
   expect(data.breakdown).toEqual({
     total_cents: breakdown.totalCents,
-    rows: breakdown.rows.map((r) => ({
-      category_id: r.categoryId,
-      name: r.name,
-      spent_cents: r.spentCents,
-    })),
+    slices: breakdown.slices.map(slice),
   });
   const calendar = calendarView(snapshot, MONTH, DEMO_TODAY, exact);
   expect(data.calendar).toEqual({

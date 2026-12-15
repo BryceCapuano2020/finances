@@ -21,16 +21,6 @@ const netWorthCents = (snapshot: Snapshot) =>
     .filter((a) => !a.closedOn && !a.hidden)
     .reduce((sum, a) => sum + a.balanceCents, 0);
 
-export const landedFigures = (snapshot: Snapshot, start: IsoDate, end: IsoDate, today: IsoDate) => {
-  const { incomeCents, spentCents } = landedHeadline(snapshot, start, end, today);
-  return { incomeCents, spentCents };
-};
-
-export const landedCents = (snapshot: Snapshot, start: IsoDate, end: IsoDate, today: IsoDate) => {
-  const { incomeCents, spentCents } = landedHeadline(snapshot, start, end, today, false);
-  return { incomeCents, spentCents };
-};
-
 export const headlineFigures = (
   snapshot: Snapshot,
   today: IsoDate,

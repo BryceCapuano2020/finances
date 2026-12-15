@@ -5,31 +5,6 @@ import { monthEnd } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import { shownCents, sumCents, totalShownCents, type ViewOptions } from "./rounding.ts";
 
-export interface BreakdownRowView {
-  categoryId: string | null;
-  name: string;
-  spentCents: number;
-}
-
-export const monthBreakdown = (
-  snapshot: Snapshot,
-  month: IsoMonth,
-  { whole = true }: ViewOptions = {},
-): { rows: BreakdownRowView[]; totalCents: number } => {
-  const { slices, totalCents } = breakdownView(snapshot, `${month}-01`, monthEnd(month), {
-    whole,
-  });
-  const rows = slices.flatMap((s) => (s.inside ? s.inside : [s]));
-  return {
-    rows: rows.map((s) => ({
-      categoryId: s.categoryId === "" ? null : s.categoryId,
-      name: s.name,
-      spentCents: s.cents,
-    })),
-    totalCents,
-  };
-};
-
 export interface CalendarDayView extends CalendarDay {
   futureBillCents: number;
 }

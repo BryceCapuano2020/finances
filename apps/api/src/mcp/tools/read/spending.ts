@@ -1,8 +1,9 @@
 import {
+  type BreakdownSlice,
+  breakdownView,
   calendarView,
   daysBetween,
   invalidInput,
-  monthBreakdown,
   monthEnd,
   pageLimit,
   paginate,
@@ -34,9 +35,21 @@ const row = s.obj({
   tone: s.opt(s.nullable(s.oneOf(["over", "under"]))),
 });
 
+const slice = s.obj({
+  category_id: s.nullable(s.str()),
+  name: s.str(),
+  spent_cents: s.cents(),
+});
+
 const breakdown = s.obj({
   total_cents: s.cents(),
-  rows: s.arr(s.obj({ category_id: s.nullable(s.str()), name: s.str(), spent_cents: s.cents() })),
+  slices: s.arr(s.obj({ ...slice.fields, inside: s.opt(s.arr(slice)) })),
+});
+
+const sliceOf = (x: BreakdownSlice) => ({
+  category_id: x.categoryId,
+  name: x.name,
+  spent_cents: x.cents,
 });
 
 const calendar = s.obj({
@@ -101,7 +114,7 @@ export const getSpending = readTool({
     const month = input.month;
     const monthly = month
       ? {
-          breakdown: monthBreakdown(snapshot, month, EXACT),
+          breakdown: breakdownView(snapshot, `${month}-01`, monthEnd(month), EXACT),
           calendar: calendarView(snapshot, month, ctx.today, EXACT),
         }
       : null;
@@ -117,10 +130,9 @@ export const getSpending = readTool({
         ? {
             breakdown: {
               total_cents: monthly.breakdown.totalCents,
-              rows: monthly.breakdown.rows.map((r) => ({
-                category_id: r.categoryId,
-                name: r.name,
-                spent_cents: r.spentCents,
+              slices: monthly.breakdown.slices.map((x) => ({
+                ...sliceOf(x),
+                ...(x.inside ? { inside: x.inside.map(sliceOf) } : {}),
               })),
             },
             calendar: {
