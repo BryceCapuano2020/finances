@@ -85,3 +85,35 @@ test("a Plan category name opens the panel, and the page URL works at 375", asyn
   await page.screenshot({ path: shot("page-375"), fullPage: true, animations: "disabled" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
+
+test("each bar reads out month and amount on hover at 1440", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { panel } = await openFromBreakdown(page);
+  await expect(panel.locator(".obj-swatch.plan")).toHaveCount(1);
+  await expect(panel.locator(".obj-swatch.avg")).toHaveCount(1);
+  await panel.locator(".year-bar").nth(3).hover();
+  await expect(panel.locator(".obj-figure .label")).toHaveText(/^\w{3} \d{4}$/);
+  await expect(panel.locator(".obj-figure .value")).toHaveText(/^\$[\d,]+$/);
+});
+
+test("each bar reads out month and amount on tap at 390", async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    reducedMotion: "reduce",
+  });
+  const page = await context.newPage();
+  const { panel } = await openFromBreakdown(page);
+  const before = await panel.locator(".obj-figure .label").innerText();
+  await panel.locator(".year-bar").nth(3).tap();
+  await expect(panel.locator(".obj-figure .label")).not.toHaveText(before);
+  await expect(panel.locator(".obj-figure .label")).toHaveText(/^\w{3} \d{4}$/);
+  await expect(panel.locator(".obj-figure .value")).toHaveText(/^\$[\d,]+$/);
+  await context.close();
+});
+
+test("a single merchant and a single-row day do not repeat the headline", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { panel } = await openFromBreakdown(page);
+  await expect(panel.getByRole("heading", { name: /^Top merchants Dec/ })).toHaveCount(0);
+});

@@ -2421,6 +2421,7 @@ div.stale {
   }
   :is(a, button, select, textarea, summary, input:not([type="checkbox"], [type="radio"])):not(
     #hit,
+    .year-bar,
     .segmented button,
     button.chip,
     .btn.ghost,

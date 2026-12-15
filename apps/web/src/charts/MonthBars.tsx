@@ -21,6 +21,7 @@ export const MonthBars = ({
   onPick,
   onScrub,
   tip = true,
+  tapReadout = false,
 }: {
   bars: BarDatum[];
   avgCents: number;
@@ -32,6 +33,7 @@ export const MonthBars = ({
   onPick?: (key: string) => void;
   onScrub?: (key: string | null) => void;
   tip?: boolean;
+  tapReadout?: boolean;
 }) => {
   const phone = usePhone();
   const box = useRef<HTMLDivElement>(null);
@@ -100,6 +102,22 @@ export const MonthBars = ({
               </span>
             </>
           );
+          if (phone && tapReadout)
+            return (
+              <button
+                key={b.key}
+                type="button"
+                className={className}
+                aria-label={b.label}
+                aria-pressed={selected === b.key}
+                onClick={() => {
+                  onScrub?.(b.key);
+                  onPick?.(b.key);
+                }}
+              >
+                {inner}
+              </button>
+            );
           if (phone)
             return (
               <div key={b.key} role="img" className={className} aria-label={b.label}>

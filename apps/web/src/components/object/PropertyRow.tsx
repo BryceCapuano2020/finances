@@ -117,15 +117,20 @@ export const InPlace = ({
 
 export const PropertyRow = ({
   label,
+  mark,
   editor,
   children,
 }: {
   label: string;
+  mark?: ReactNode;
   editor?: (close: () => void) => ReactNode;
   children: ReactNode;
 }) => (
   <div className="obj-prop">
-    <span className="label">{label}</span>
+    <span className="label obj-label">
+      {mark}
+      {label}
+    </span>
     <InPlace prop={label} editor={editor}>
       {children}
     </InPlace>

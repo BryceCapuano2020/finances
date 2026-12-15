@@ -172,7 +172,7 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
         onClose={onClose}
       >
         <div className="obj-props">
-          <PropertyRow label="Plan">
+          <PropertyRow label="Plan" mark={<span className="obj-swatch plan" aria-hidden="true" />}>
             <PlanCell
               name={category.name}
               cents={pace.plannedCents}
@@ -180,7 +180,10 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
               onSave={savePlan}
             />
           </PropertyRow>
-          <PropertyRow label="Average month">
+          <PropertyRow
+            label="Average month"
+            mark={<span className="obj-swatch avg" aria-hidden="true" />}
+          >
             <span className="num">{formatDollars(avgMonthCents)}</span>
           </PropertyRow>
         </div>
@@ -197,9 +200,14 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
             onPick={setPicked}
             onScrub={setScrubbed}
             tip={false}
+            tapReadout
           />
         </div>
-        <Merchants title={`Top merchants ${monthLabel(month)}`} rows={top.month} logos={logos} />
+        <Merchants
+          title={`Top merchants ${monthLabel(month)}`}
+          rows={top.month.length > 1 ? top.month : []}
+          logos={logos}
+        />
         <Merchants title="Top merchants 12 months" rows={top.year} logos={logos} />
         <ObjectSection title="Transactions">
           <div className="obj-tx" data-category-transactions>
@@ -208,7 +216,7 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
               <DayGroup
                 key={g.date}
                 group={g}
-                spendCents={shown.totals.get(g.date) ?? 0}
+                spendCents={g.items.length > 1 ? (shown.totals.get(g.date) ?? 0) : 0}
                 shown={shown.rows}
                 partial={shown.partial}
                 names={names}
