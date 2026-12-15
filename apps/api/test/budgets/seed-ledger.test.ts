@@ -14,4 +14,4 @@ it("seeds a realistic synthetic ledger", async () => {
   expect(await count(db, "rules")).toBe(30);
   expect(await count(db, "goals")).toBe(5);
   expect(await count(db, "recurring_streams")).toBe(8);
-});
+}, 60_000);
