@@ -6,7 +6,7 @@ const noOverflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 test.describe("dashboard order and switch", () => {
-  test("switch, hero, chart, figures, breakdown, calendar and day list in order", async ({
+  test("switch, hero, chart, figures, calendar, day list, breakdown and year in order", async ({
     page,
   }) => {
     await openDemo(page, "/spending");
@@ -17,9 +17,10 @@ test.describe("dashboard order and switch", () => {
       ".hero-number",
       ".spend-chart",
       ".hero-stats",
-      ".breakdown",
       ".calendar",
       ".day-list",
+      ".breakdown",
+      ".year-section",
     ];
     const ys = await Promise.all(order.map(top));
     expect(ys).toEqual([...ys].sort((a, b) => a - b));

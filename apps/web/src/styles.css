@@ -3023,7 +3023,6 @@ main:focus {
   display: flex;
   flex-direction: column;
   gap: var(--s4);
-  border-top: 1px solid var(--line);
   padding-top: var(--s6);
   --year-plot: 96px;
   --year-label: 22px;
@@ -3046,7 +3045,8 @@ main:focus {
   position: absolute;
   left: 0;
   right: 0;
-  border-top: 1.5px dashed var(--text-3);
+  height: 1.5px;
+  background: repeating-linear-gradient(90deg, var(--text-3) 0 5px, transparent 5px 9px);
   pointer-events: none;
 }
 .year-bar {
@@ -4048,9 +4048,4 @@ tr:focus-within .account-actions .btn.icon-only,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.year-bar.year-bar:not(#hit) {
-  min-width: 0;
-  align-items: stretch;
-  justify-content: flex-start;
 }

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { StripTip, type TipAnchor } from "../../components/StripTip.tsx";
 import { useData } from "../../data.tsx";
 import { usePeriod, usePeriodLimits } from "../../hooks/usePeriod.ts";
+import { usePhone } from "../../hooks/usePhone.ts";
 import { monthLabel, monthName } from "../../lib/dates.ts";
 import { formatDollars, formatNet } from "../../lib/format.ts";
 import { heroChip } from "../../lib/hero.ts";
@@ -19,6 +20,7 @@ const Figure = ({ label, value }: { label: string; value: string }) => (
 
 export const YearSection = () => {
   const { snapshot: webSnapshot, today } = useData();
+  const phone = usePhone();
   const [period, setPeriod] = usePeriod();
   const limits = usePeriodLimits();
   const snapshot = coreSnapshot(webSnapshot);
@@ -64,11 +66,24 @@ export const YearSection = () => {
           const off = `${m.month}-31` < limits.first || `${m.month}-01` > limits.last;
           const selected = period.kind === "month" && period.start.startsWith(m.month);
           const over = m.cents > data.avgCents;
+          const className = `year-bar ${selected ? "selected" : ""} ${over ? "over" : ""}`;
+          if (phone)
+            return (
+              <div key={m.month} role="img" className={className} aria-label={label}>
+                <span className="year-plot">
+                  <span className="year-fill" style={{ height: `${(m.cents / peak) * 100}%` }} />
+                </span>
+                <span className="year-month" aria-hidden="true">
+                  <span className="year-long">{monthName(m.month).slice(0, 3)}</span>
+                  <span className="year-short">{monthName(m.month).slice(0, 1)}</span>
+                </span>
+              </div>
+            );
           return (
             <button
               key={m.month}
               type="button"
-              className={`year-bar ${selected ? "selected" : ""} ${over ? "over" : ""}`}
+              className={className}
               aria-label={label}
               aria-pressed={selected}
               disabled={off}

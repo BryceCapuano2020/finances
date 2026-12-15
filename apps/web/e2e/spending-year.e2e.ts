@@ -59,6 +59,11 @@ for (const width of [1440, 375]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,
       );
+      if (width < 641) {
+        await expect(year(page).locator("button")).toHaveCount(0);
+        await expect(bars(page).first()).toHaveAttribute("role", "img");
+        return;
+      }
       await bars(page).nth(10).click();
       await expect(page.locator(".hero-head h1")).toHaveText("November 2030");
       await expect(page).toHaveURL(/p=month:2030-11-01/);
