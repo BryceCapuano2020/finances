@@ -20,27 +20,37 @@ test.describe("states", () => {
     await openDemo(page, "/settings/connections");
     await expect(page.locator(".brow")).toHaveCount(10);
     const synced = bank(page, "Example Bank");
-    await expect(synced).toContainText("Synced");
+    await expect(synced.getByRole("img", { name: "Synced" })).toBeVisible();
     await expect(synced).toContainText("Last synced");
     await expect(synced).toContainText("12 minutes ago");
-    await expect(bank(page, "Cedar Credit Union")).toContainText("Gathering history");
+    await expect(
+      bank(page, "Cedar Credit Union").getByRole("img", { name: "Gathering history" }),
+    ).toBeVisible();
     await expect(bank(page, "Cedar Credit Union")).toContainText("42%");
     await expect(bank(page, "Cedar Credit Union").locator(".px-prog i")).toHaveCSS("width", /px/);
-    await expect(bank(page, "Harbor Card")).toContainText("Ready to review");
+    await expect(
+      bank(page, "Harbor Card").getByRole("img", { name: "Ready to review" }),
+    ).toBeVisible();
     await expect(bank(page, "Harbor Card").getByRole("button", { name: "Review" })).toBeVisible();
-    await expect(bank(page, "Example Card Co")).toContainText("Sign in needed");
+    await expect(
+      bank(page, "Example Card Co").getByRole("img", { name: "Sign in needed" }),
+    ).toBeVisible();
     await expect(
       bank(page, "Example Card Co").getByRole("button", { name: "Sign in" }),
     ).toBeVisible();
-    await expect(bank(page, "Lakeview Bank")).toContainText("Expires Dec 21");
+    await expect(
+      bank(page, "Lakeview Bank").getByRole("img", { name: "Expires Dec 21" }),
+    ).toBeVisible();
     await expect(
       bank(page, "Lakeview Bank").getByRole("button", { name: "Reconnect" }),
     ).toBeVisible();
-    await expect(bank(page, "Maple Savings")).toContainText("Bank down");
+    await expect(bank(page, "Maple Savings").getByRole("img", { name: "Bank down" })).toBeVisible();
     await expect(bank(page, "Maple Savings")).toContainText("Yesterday, 6:02 AM");
-    await expect(bank(page, "Orchard IRA")).toContainText("Paused");
+    await expect(bank(page, "Orchard IRA").getByRole("img", { name: "Paused" })).toBeVisible();
     await expect(bank(page, "Orchard IRA").getByRole("button", { name: "Resume" })).toBeVisible();
-    await expect(bank(page, "Pinecrest Mortgage")).toContainText("Revoked");
+    await expect(
+      bank(page, "Pinecrest Mortgage").getByRole("img", { name: "Revoked" }),
+    ).toBeVisible();
     await expect(
       bank(page, "Pinecrest Mortgage").getByRole("button", { name: "Remove" }),
     ).toBeVisible();
@@ -154,7 +164,7 @@ test.describe("live actions", () => {
       },
     });
     await bank(page, "Orchard IRA").getByRole("button", { name: "Resume" }).click();
-    await expect(bank(page, "Orchard IRA")).toContainText("Synced");
+    await expect(bank(page, "Orchard IRA").getByRole("img", { name: "Synced" })).toBeVisible();
     await expect(bank(page, "Orchard IRA").getByRole("button", { name: "Resume" })).toHaveCount(0);
   });
 
@@ -248,4 +258,14 @@ test("Add bank failing shows one plain line and the Plaid code behind Details", 
   await expect(details.getByText("example plaid message")).toBeHidden();
   await details.getByText("Details").click();
   await expect(details.getByText("example plaid message")).toBeVisible();
+});
+
+test("status shows as an icon with the word kept for screen readers", async ({ page }) => {
+  await openDemo(page, "/settings/connections");
+  const row = page.locator(".brow", { has: page.getByText("Example Bank", { exact: true }) });
+  const chip = row.getByRole("img", { name: "Synced" });
+  await expect(chip).toHaveAttribute("title", "Synced");
+  await expect(chip.locator("svg")).toBeVisible();
+  await expect(chip).toHaveText("");
+  await expect(page.locator(".conn-row").first().getByRole("img")).toHaveAttribute("title", /.+/);
 });

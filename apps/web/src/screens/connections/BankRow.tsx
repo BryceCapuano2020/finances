@@ -20,6 +20,7 @@ import {
 import type { Ref } from "react";
 import { Button } from "../../components/Button.tsx";
 import { Chip } from "../../components/Chip.tsx";
+import { StatusChip } from "../../components/StatusChip.tsx";
 import { type ItemKind, itemView, type PlaidItem } from "../../lib/plaid.ts";
 
 const STATE_ICONS: Record<ItemKind, LucideIcon> = {
@@ -77,10 +78,7 @@ export const BankRow = ({
         <div>
           <b>{item.institutionName}</b>
           <div className="brow-chips">
-            <Chip tone={view.tone}>
-              <StateIcon aria-hidden="true" strokeWidth={2} />
-              {view.label}
-            </Chip>
+            <StatusChip icon={StateIcon} label={view.label} tone={view.tone} />
             {item.newAccounts ? (
               <Chip tone="accent">
                 <CirclePlus aria-hidden="true" strokeWidth={2} />

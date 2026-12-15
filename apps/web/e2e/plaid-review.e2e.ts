@@ -117,7 +117,9 @@ test.describe("link review", () => {
     await confirm(page).click();
     await expect(page.getByRole("heading", { name: "Harbor Card linked" })).toBeVisible();
     await page.getByRole("link", { name: "Back to Connections" }).click();
-    await expect(page.locator(".brow", { hasText: "Harbor Card" })).toContainText("Synced");
+    await expect(
+      page.locator(".brow", { hasText: "Harbor Card" }).getByRole("img", { name: "Synced" }),
+    ).toBeVisible();
   });
 });
 

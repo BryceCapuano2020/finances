@@ -32,7 +32,9 @@ test("the page shows one state per bank", async ({ page }) => {
   await expect(banks(page)).toHaveCount(10);
   for (const row of await banks(page).all())
     await expect(row.locator(".chip").first()).toBeVisible();
-  await expect(rowOf(page, "Example Card Co")).toContainText("Sign in needed");
+  await expect(
+    rowOf(page, "Example Card Co").getByRole("img", { name: "Sign in needed" }),
+  ).toBeVisible();
 });
 
 test("rows count the accounts they feed", async ({ page }) => {

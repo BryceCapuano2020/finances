@@ -1,4 +1,13 @@
 import type { SourceName, SyncResult } from "@finances/core";
+import {
+  CircleCheck,
+  CircleSlash,
+  CircleX,
+  Download,
+  Lock,
+  type LucideIcon,
+  Minus,
+} from "lucide-react";
 
 export type SyncStatus = Partial<
   Record<Extract<SourceName, "plaid" | "monarch">, SyncResult | null>
@@ -11,7 +20,8 @@ export const latestSyncFailed = (status: SyncStatus): boolean => status.plaid?.o
 
 export interface SourceStatus {
   label: string;
-  tone: "pos" | "neg" | "muted";
+  icon: LucideIcon;
+  tone: "pos" | "neg" | "neutral";
 }
 
 export const sourceStatus = (
@@ -21,9 +31,11 @@ export const sourceStatus = (
   closedOnly: boolean,
 ): SourceStatus => {
   if (name === "monarch" || !sync)
-    return { label: total === 0 ? "None" : "Imported", tone: "muted" };
-  if (!sync.ok) return { label: "Failed", tone: "neg" };
-  if (total === 0) return { label: "No accounts", tone: "muted" };
-  if (closedOnly) return { label: "All closed", tone: "muted" };
-  return { label: "Healthy", tone: "pos" };
+    return total === 0
+      ? { label: "None", icon: Minus, tone: "neutral" }
+      : { label: "Imported", icon: Download, tone: "neutral" };
+  if (!sync.ok) return { label: "Failed", icon: CircleX, tone: "neg" };
+  if (total === 0) return { label: "No accounts", icon: CircleSlash, tone: "neutral" };
+  if (closedOnly) return { label: "All closed", icon: Lock, tone: "neutral" };
+  return { label: "Healthy", icon: CircleCheck, tone: "pos" };
 };
