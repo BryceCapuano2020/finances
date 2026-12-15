@@ -86,8 +86,16 @@ const carryRow = (
       carried.push("category");
     }
   } else if (!kept && wanted && wanted !== categoryOf(keep)) {
-    override.category_id = wanted;
-    override.category_override = 1;
+    if (removed) {
+      override.category_id = removed;
+      override.category_override = 1;
+    } else
+      steps.attach.push({
+        kind: "update",
+        table: "transactions",
+        key: { id: pair.keep_id },
+        values: { category_id: wanted },
+      });
     carried.push("category");
   }
   const merchant = String(gone.row?.merchant ?? "");

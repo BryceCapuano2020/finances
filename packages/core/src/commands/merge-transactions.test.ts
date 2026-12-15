@@ -184,15 +184,36 @@ describe("merge_transactions with an imported row", () => {
   it("takes the removed row's plain category, merchant and reviewed", () => {
     const store = seed();
     const ops = store.run(mergeTransactions, pairs);
-    expect(store.get("transaction_overrides", { transaction_id: "plaid:k" })).toMatchObject({
+    expect(store.get("transactions", { id: "plaid:k" })).toMatchObject({
       category_id: "groceries",
-      category_override: 1,
+    });
+    expect(store.get("transaction_overrides", { transaction_id: "plaid:k" })).toMatchObject({
       reviewed: 1,
     });
+    expect(
+      store.get("transaction_overrides", { transaction_id: "plaid:k" })?.category_override,
+    ).not.toBe(1);
     expect(store.get("transactions", { id: "plaid:k" })).toMatchObject({
       merchant: "Corner Market",
     });
     expect(JSON.stringify(ops)).toContain("merchant");
+  });
+
+  it("hand-sets the category on the kept row when the removed one was hand-set", () => {
+    const store = memoryStore({
+      transactions: [
+        ledgerRow({ id: "plaid:k", account_id: "bank" }),
+        ledgerRow({ id: "monarch:r", account_id: "old", category_id: "dining" }),
+      ],
+      transaction_overrides: [
+        { transaction_id: "monarch:r", category_id: "groceries", category_override: 1 },
+      ],
+    });
+    store.run(mergeTransactions, pairs);
+    expect(store.get("transaction_overrides", { transaction_id: "plaid:k" })).toMatchObject({
+      category_id: "groceries",
+      category_override: 1,
+    });
   });
 
   it("reports category and merchant as carried", () => {
@@ -218,7 +239,7 @@ describe("merge_transactions with an imported row", () => {
   it("replaces a plain category on the kept row when none is hand-set", () => {
     const store = seed({ category_id: "dining" });
     store.run(mergeTransactions, pairs);
-    expect(store.get("transaction_overrides", { transaction_id: "plaid:k" })).toMatchObject({
+    expect(store.get("transactions", { id: "plaid:k" })).toMatchObject({
       category_id: "groceries",
     });
   });
