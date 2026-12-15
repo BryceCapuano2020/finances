@@ -104,14 +104,14 @@ describe("splitInteraction", () => {
 describe("shortcut interactions", () => {
   it("names a key press through its shortcut when the target is unnamed", () => {
     const result = toInteractions([
-      entry({ target: target(null), shortcutAction: "review.exclude" }),
-      entry({ target: target(null), shortcutAction: null }),
+      entry({ target: target(null), inputAction: "review.exclude" }),
+      entry({ target: target(null), inputAction: null }),
     ]);
     expect(result.map((i) => i.action)).toEqual(["review.exclude"]);
   });
 
-  it("prefers the named target over the shortcut", () => {
-    const result = toInteractions([entry({ shortcutAction: "review.exclude" })]);
-    expect(result.map((i) => i.action)).toEqual(["review.confirm"]);
+  it("prefers the shortcut over the focused target", () => {
+    const result = toInteractions([entry({ inputAction: "review.exclude" })]);
+    expect(result.map((i) => i.action)).toEqual(["review.exclude"]);
   });
 });

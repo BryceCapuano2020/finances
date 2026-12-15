@@ -3,15 +3,15 @@ import { buildActionPoint } from "./actionPoint.ts";
 import { beaconSink } from "./beacon.ts";
 import {
   BATCH_CAP,
-  KEYSTROKE_MEMORY,
+  INPUT_MEMORY,
   MAX_REQUEST_WAIT_MS,
   METRICS_URL,
   REQUEST_RETENTION_MS,
   RING_SIZE,
   SETTLE_MS,
 } from "./constants.ts";
+import { createInputLog, watchInputs } from "./inputs.ts";
 import type { Interaction } from "./interactions.ts";
-import { createKeystrokeLog, watchKeystrokes } from "./keystrokes.ts";
 import { observeInteractions } from "./observe.ts";
 import { createBatchQueue } from "./queue.ts";
 import { createRequestLog } from "./requests.ts";
@@ -61,9 +61,9 @@ export const initTelemetry = silently(() => {
       SETTLE_MS,
     );
   };
-  const keystrokes = createKeystrokeLog(KEYSTROKE_MEMORY);
-  watchKeystrokes(document, keystrokes);
-  observeInteractions(settle, keystrokes);
+  const inputs = createInputLog(INPUT_MEMORY);
+  watchInputs(window, inputs);
+  observeInteractions(settle, inputs);
   watchRoutes((route) => settle([route]));
   window.addEventListener("pagehide", queue.flush);
   document.addEventListener("visibilitychange", () => {

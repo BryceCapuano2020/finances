@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createKeystrokeLog, declares, resolveShortcut, shortcutOf } from "./keystrokes.ts";
+import { createInputLog, declares, resolveShortcut, shortcutOf } from "./inputs.ts";
 
 const press = (key: string, extra: Partial<Parameters<typeof shortcutOf>[0]> = {}) => ({
   key,
@@ -50,9 +50,9 @@ describe("resolveShortcut", () => {
   });
 });
 
-describe("keystroke log", () => {
+describe("input log", () => {
   it("finds an action by event time and forgets old ones", () => {
-    const log = createKeystrokeLog(2);
+    const log = createInputLog(2);
     log.record(100, "review.confirm");
     log.record(200, "review.exclude");
     expect(log.actionAt(100.4)).toBe("review.confirm");

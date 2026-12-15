@@ -37,11 +37,13 @@ test("named actions record well-formed points", async ({ page }) => {
       "presentationMs",
       "requests",
       "serverMs",
+      "settledMs",
     ] as const) {
       expect(Number.isFinite(point[key])).toBe(true);
       expect(point[key]).toBeGreaterThanOrEqual(0);
     }
     expect(point.durationMs).toBeGreaterThanOrEqual(SLOW_MS - 8);
+    expect(point.settledMs).toBeGreaterThanOrEqual(point.durationMs);
   }
 });
 

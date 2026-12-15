@@ -11,7 +11,7 @@ export interface EventSample {
   processingStart: number;
   processingEnd: number;
   target: Closable | null;
-  shortcutAction?: ActionName | null;
+  inputAction?: ActionName | null;
 }
 
 export interface Interaction {
@@ -39,7 +39,7 @@ const longest = (entries: EventSample[]): EventSample =>
 
 const toInteraction = (entries: EventSample[]): Interaction | null => {
   const action = entries
-    .map((e) => actionOf(e.target) ?? e.shortcutAction ?? null)
+    .map((e) => e.inputAction ?? actionOf(e.target))
     .find((name) => name !== null);
   if (action === undefined) return null;
   const main = longest(entries);

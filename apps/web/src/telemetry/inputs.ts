@@ -1,4 +1,5 @@
 import { type ActionName, isActionName } from "@finances/core";
+import { actionOf, type Closable } from "./interactions.ts";
 import { createRingBuffer } from "./ringBuffer.ts";
 import { silently } from "./safe.ts";
 
@@ -49,7 +50,7 @@ export const resolveShortcut = (scope: ShortcutScope, shortcut: string): ActionN
   return null;
 };
 
-export const createKeystrokeLog = (size: number) => {
+export const createInputLog = (size: number) => {
   const ring = createRingBuffer<{ time: number; action: ActionName }>(size);
   return {
     record: (time: number, action: ActionName): void => ring.push({ time, action }),
@@ -58,14 +59,29 @@ export const createKeystrokeLog = (size: number) => {
   };
 };
 
-export type Keystrokes = ReturnType<typeof createKeystrokeLog>;
+const isEditable = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || target.matches("input, textarea, select"));
 
-export const watchKeystrokes = (scope: Document, log: Keystrokes): void =>
+export type InputLog = ReturnType<typeof createInputLog>;
+
+const remember = (log: InputLog, time: number, action: ActionName | null): void => {
+  if (action !== null) log.record(time, action);
+};
+
+export const watchInputs = (scope: Window, log: InputLog): void => {
+  const options = { capture: true, passive: true };
+  scope.addEventListener(
+    "click",
+    silently((e: MouseEvent) => remember(log, e.timeStamp, actionOf(e.target as Closable | null))),
+    options,
+  );
   scope.addEventListener(
     "keydown",
     silently((e: KeyboardEvent) => {
-      const action = resolveShortcut(scope, shortcutOf(e));
-      if (action !== null) log.record(e.timeStamp, action);
+      const shortcut = isEditable(e.target) ? null : resolveShortcut(scope.document, shortcutOf(e));
+      remember(log, e.timeStamp, shortcut ?? actionOf(e.target as Closable | null));
     }),
-    { capture: true, passive: true },
+    options,
   );
+};
