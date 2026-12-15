@@ -223,6 +223,8 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
           batches={history.batches}
           nameOf={history.nameOf}
           busyId={history.busyId}
+          status={history.status}
+          onRetry={history.retry}
           onUndo={history.undo}
         />
       </ObjectSection>

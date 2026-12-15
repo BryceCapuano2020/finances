@@ -29,7 +29,7 @@ const TYPES: { type: AccountType; label: string }[] = [
 
 export const Accounts = () => {
   const { allAccounts, editSnapshot, today, nowMs } = useData();
-  const history = useAccountHistory();
+  const { rows: history } = useAccountHistory();
   const toast = useToast();
   const [error, run] = useAction();
   const [showHidden, setShowHidden] = useState(false);
