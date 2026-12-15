@@ -3788,6 +3788,10 @@ main:focus {
 .nav-foot > .reveal {
   order: 2;
 }
+.nav-foot .nav-pages {
+  margin-top: var(--s1);
+  border-top: 1px solid var(--line);
+}
 .nav-foot > .room-link {
   order: 3;
 }

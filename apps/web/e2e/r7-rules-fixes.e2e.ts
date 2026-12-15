@@ -15,7 +15,7 @@ const toast = (page: Page) => page.locator(".toast");
 
 test("Always categorize from the editor puts the rule first and applies it", async ({ page }) => {
   await openDemo(page, "/spending/transactions");
-  await page.getByLabel("Search").fill("Metro");
+  await page.getByRole("searchbox", { name: "Search" }).fill("Metro");
   await page.locator(".tx-main").first().click();
   await pick(page.locator(".drawer"), "Category", "Restaurants");
   await page.getByRole("button", { name: /Always categorize Metro Transit/ }).click();

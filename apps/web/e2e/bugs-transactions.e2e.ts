@@ -79,7 +79,7 @@ test.describe("transactions bug round", () => {
   test("typing the first search letter does not move the list", async ({ page }) => {
     await openDemo(page, route);
     const top = (await box(page, ".tx-block")).y;
-    await page.getByLabel("Search").fill("a");
+    await page.getByRole("searchbox", { name: "Search" }).fill("a");
     await expect(page.getByRole("button", { name: "Clear" })).toBeVisible();
     expect((await box(page, ".tx-block")).y).toBe(top);
   });
@@ -90,7 +90,7 @@ test.describe("transactions bug round", () => {
     await openLive(page, route, { "GET /api/saved-filters": (r) => r.fulfill({ json: [] }) });
     await expect(page.locator(".tx-block").first()).toBeVisible();
     const top = (await box(page, ".tx-block")).y;
-    await page.getByLabel("Search").fill("a");
+    await page.getByRole("searchbox", { name: "Search" }).fill("a");
     await expect(page.getByRole("button", { name: "Clear" })).toBeVisible();
     expect((await box(page, ".tx-block")).y).toBe(top);
   });

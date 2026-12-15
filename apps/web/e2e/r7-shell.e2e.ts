@@ -327,7 +327,7 @@ test.describe("a broken screen", () => {
 test.describe("toasts", () => {
   test("a toast keeps Undo at the right edge and stays across navigation", async ({ page }) => {
     await openDemo(page, "/spending/transactions");
-    await page.getByLabel("Search").fill("Metro");
+    await page.getByRole("searchbox", { name: "Search" }).fill("Metro");
     await page.locator(".tx-main").first().click();
     await pick(page.locator(".drawer"), "Category", "Public transit");
     await page.getByRole("button", { name: /Always categorize Metro Transit/ }).click();

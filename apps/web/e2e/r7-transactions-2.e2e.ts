@@ -88,7 +88,7 @@ test.describe("history", () => {
 test.describe("date fields", () => {
   test("Clear resets a bad entry in an empty From", async ({ page }) => {
     await openDemo(page, route);
-    await page.getByLabel("Search").fill("market");
+    await page.getByRole("searchbox", { name: "Search" }).fill("market");
     await page.getByRole("button", { name: "More filters" }).click();
     const from = page.getByLabel("From", { exact: true });
     await from.fill("2030-02-30");

@@ -32,7 +32,7 @@ export const RoomHeader = ({ route }: { route: string }) => {
         </nav>
       ) : null}
       <div className="roomhead-end">
-        <button type="button" className="gear" aria-label="Find" onClick={openPalette}>
+        <button type="button" className="gear" aria-label="Search" onClick={openPalette}>
           <Search size={20} strokeWidth={1.75} aria-hidden="true" />
         </button>
         <a

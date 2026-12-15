@@ -12,7 +12,7 @@ test.describe("transactions", () => {
   });
 
   test("search finds a category name and an amount", async ({ page }) => {
-    const search = page.getByLabel("Search");
+    const search = page.getByRole("searchbox", { name: "Search" });
     await search.fill("Groceries");
     await expect(page.locator(".tx-block").first()).toBeVisible();
     await expect(page.locator(".tx-block:not(:has-text('Corner Market'))")).toHaveCount(0);

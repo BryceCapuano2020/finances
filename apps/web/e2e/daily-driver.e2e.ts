@@ -106,7 +106,7 @@ test.describe("tags", () => {
 
 test.describe("search and saved filters", () => {
   test("text search narrows the list and a filter can be saved and reapplied", async ({ page }) => {
-    await page.getByLabel("Search").fill("Metro");
+    await page.getByRole("searchbox", { name: "Search" }).fill("Metro");
     await expect(row(page, "Corner Market")).toHaveCount(0);
     await expect(row(page, "Metro Transit")).toBeVisible();
     await page.getByRole("button", { name: "Save filter" }).click();
@@ -115,9 +115,9 @@ test.describe("search and saved filters", () => {
     const chip = page.getByRole("button", { name: "Transit only" });
     await expect(chip).toBeVisible();
     await page.getByRole("button", { name: "Clear" }).click();
-    await expect(page.getByLabel("Search")).toHaveValue("");
+    await expect(page.getByRole("searchbox", { name: "Search" })).toHaveValue("");
     await chip.click();
-    await expect(page.getByLabel("Search")).toHaveValue("Metro");
+    await expect(page.getByRole("searchbox", { name: "Search" })).toHaveValue("Metro");
     await expect(row(page, "Corner Market")).toHaveCount(0);
   });
 

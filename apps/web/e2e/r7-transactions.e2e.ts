@@ -33,7 +33,7 @@ test.describe("r7 transactions list", () => {
 
   test("a day total counts only the visible rows", async ({ page }) => {
     await openDemo(page, route);
-    await page.getByLabel("Search").fill("rent");
+    await page.getByRole("searchbox", { name: "Search" }).fill("rent");
     const day = page.locator("section", { has: page.locator(".tx-block") }).first();
     const row = (await day.locator(".tx-row .num.r").first().innerText()).replace(/[^0-9.]/g, "");
     const total = (await day.locator(".day-head .num").innerText()).replace(/[^0-9.]/g, "");
@@ -68,7 +68,7 @@ test.describe("r7 transactions list", () => {
     page,
   }) => {
     await openDemo(page, `${route}?cat=shopping&counted=2030-12`);
-    await page.getByLabel("Search").fill("gear");
+    await page.getByRole("searchbox", { name: "Search" }).fill("gear");
     await expect(page).toHaveURL(/counted=2030-12/);
     await page.getByRole("button", { name: /Dec 2030/ }).click();
     await expect(page).not.toHaveURL(/counted=/);
@@ -76,7 +76,7 @@ test.describe("r7 transactions list", () => {
 
   test("search finds a Venmo row by the shown name", async ({ page }) => {
     await openDemo(page, route);
-    await page.getByLabel("Search").fill("riley");
+    await page.getByRole("searchbox", { name: "Search" }).fill("riley");
     await expect(page.locator(".tx-block", { hasText: "Riley Chen" })).not.toHaveCount(0);
     const titles = await page.locator(".tx-block .merchant-name").allInnerTexts();
     expect(titles.length).toBeGreaterThan(1);
@@ -136,7 +136,7 @@ test.describe("r7 transactions list", () => {
     page,
   }) => {
     await openDemo(page, route);
-    await page.getByLabel("Search").fill("cafe");
+    await page.getByRole("searchbox", { name: "Search" }).fill("cafe");
     await page.getByRole("button", { name: "Save filter" }).click();
     const name = page.getByLabel("Filter name");
     await name.press("Escape");
@@ -149,7 +149,7 @@ test.describe("r7 transactions list", () => {
     await name.press("Enter");
     await expect(page.locator(".chips button.chip", { hasText: "Coffee runs" })).toHaveCount(1);
     await page.getByRole("button", { name: "Clear" }).click();
-    await page.getByLabel("Search").fill("market");
+    await page.getByRole("searchbox", { name: "Search" }).fill("market");
     await expect(page.getByLabel("Filter name")).toHaveCount(0);
   });
 

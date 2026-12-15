@@ -113,7 +113,7 @@ test.describe("phone shell", () => {
 
   test("a search button opens the palette by touch", async ({ page }) => {
     await openDemo(page, "/spending");
-    await page.getByRole("button", { name: "Find" }).click();
+    await page.getByRole("button", { name: "Search" }).click();
     await expect(page.locator(".palette")).toBeVisible();
   });
 
