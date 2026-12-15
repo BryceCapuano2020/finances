@@ -44,6 +44,7 @@ describe("read tools on the real ledger", () => {
   it("answer every tool without error and match their schemas", async () => {
     const { ctx } = await setup();
     const inputs: Record<string, unknown> = {
+      find_duplicates: { account: "a1", other_account: "a2" },
       get_spending: { month: "2026-01" },
       get_cash_flow: { from_month: "2025-11", to_month: "2026-01" },
       get_net_worth: { from: "2025-01-01", to: "2026-01-31" },

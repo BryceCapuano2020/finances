@@ -11,13 +11,7 @@ const CONSENT = { exempt: "Connection and consent management is a security bound
 const OPERATOR = { exempt: "Operator data, never served to agents" };
 const WEBHOOK = { exempt: "Plaid calls this, not a user action" };
 
-const PENDING_TOOLS = [
-  "mark_repaired",
-  "merge_transactions",
-  "resume_connection",
-  "sync_now",
-  "undo_sync_run",
-];
+const PENDING_TOOLS = ["mark_repaired", "resume_connection", "sync_now", "undo_sync_run"];
 
 const WRITE_ROUTES: Record<string, Coverage> = {
   "PUT /api/budget/:month/:categoryId": { tool: "set_plan" },

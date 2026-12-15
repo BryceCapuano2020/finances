@@ -15,6 +15,7 @@ export type Op =
 export interface Plan {
   ops: Op[];
   preview?: ChangeRow[];
+  report?: JsonValue[];
 }
 
 export type CommandErrorCode =
@@ -22,11 +23,11 @@ export type CommandErrorCode =
   | "invalid_input"
   | "insufficient_scope"
   | "account_not_allowed"
+  | "amount_mismatch"
   | "too_many_rows"
   | "stale"
   | "import_has_feed"
   | "import_unbalanced"
-  | "bank_row"
   | "linked_row"
   | "already_undone"
   | "sync_not_undoable";

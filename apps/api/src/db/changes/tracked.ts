@@ -210,6 +210,14 @@ export const TRACKED: Tracked[] = [
     amount: transactionAmount,
   },
   {
+    table: "removed_bank_rows",
+    entity: "transaction",
+    prefix: "removed:",
+    keys: ["transaction_id"],
+    columns: ["transaction_id", "account_id"],
+    label: () => "'Bank row removed'",
+  },
+  {
     table: "transfer_pairs",
     entity: "transaction",
     prefix: "transfer_pair:",

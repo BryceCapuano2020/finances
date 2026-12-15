@@ -2,6 +2,7 @@ import type { ReadToolDef } from "../../contract.ts";
 import { listAccounts } from "./accounts.ts";
 import { getCashFlow } from "./cashflow.ts";
 import { listChanges } from "./changes.ts";
+import { findDuplicates } from "./duplicates.ts";
 import { getInvestments } from "./investments.ts";
 import { getNetWorth } from "./networth.ts";
 import { getOverview } from "./overview.ts";
@@ -17,6 +18,7 @@ export const READ_TOOLS: readonly ReadToolDef<never, unknown>[] = [
   listAccounts,
   getReference,
   searchTransactions,
+  findDuplicates,
   getSpending,
   getCashFlow,
   getNetWorth,

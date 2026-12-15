@@ -41,13 +41,19 @@ describe("deleteTransactions", () => {
     });
   });
 
-  it("refuses live bank feed rows", () => {
+  it("tombstones bank rows so a sync cannot bring them back", () => {
     const planned = deleteTransactions.plan(
-      rowsFor(["t1", "t2"], ["a1", "a2"]),
-      { ids: ["t1", "t2"], feeds: ["a2"] },
+      rowsFor(["plaid:1", "t2"], ["a1", "a2"]),
+      { ids: ["plaid:1", "t2"] },
       "now",
     );
-    expect(planned).toMatchObject({ ok: false, code: "bank_row", details: { ids: ["t2"] } });
+    expect(planned.ok && planned.plan.ops).toContainEqual({
+      kind: "upsert",
+      table: "removed_bank_rows",
+      key: { transaction_id: "plaid:1" },
+      values: { account_id: "a1" },
+    });
+    expect(JSON.stringify(planned)).not.toContain('"transaction_id":"t2"},"values"');
   });
 
   it("refuses linked rows unless unlink is set, then deletes the links first", () => {

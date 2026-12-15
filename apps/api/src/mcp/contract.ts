@@ -8,6 +8,7 @@ export const TOOL_ORDER = [
   "list_accounts",
   "get_reference",
   "search_transactions",
+  "find_duplicates",
   "get_spending",
   "get_cash_flow",
   "get_net_worth",
@@ -34,6 +35,8 @@ export const TOOL_ORDER = [
   "delete_item",
   "undo_change",
   "set_preferences",
+  "merge_transactions",
+  "merge_accounts",
 ] as const;
 
 interface Hints {
@@ -67,6 +70,7 @@ type ToolErrorCode =
   | "not_found"
   | "ambiguous_name"
   | "account_not_allowed"
+  | "amount_mismatch"
   | "insufficient_scope"
   | "dry_run_required"
   | "preview_mismatch"
@@ -80,7 +84,6 @@ type ToolErrorCode =
   | "sync_not_undoable"
   | "import_has_feed"
   | "import_unbalanced"
-  | "bank_row"
   | "linked_row";
 
 export interface ToolError {
@@ -117,6 +120,7 @@ export interface ReadToolDef<I, O> extends ToolBase {
 export interface WritePlan<Ops> {
   ops: Ops;
   preview: ChangeRow[];
+  report?: unknown[];
   rows: number;
   summary: string;
 }
@@ -124,6 +128,7 @@ export interface WritePlan<Ops> {
 export interface WriteToolDef<I, Ops> extends ToolBase {
   scope: "ledger:write";
   limits: "counted" | "exempt";
+  previewRequired?: boolean;
   plan(input: I, ctx: ToolContext): Promise<Outcome<WritePlan<Ops>>>;
   apply(ops: Ops, ctx: ToolContext): Promise<Outcome<{ changeId: string | null }>>;
 }
@@ -155,6 +160,7 @@ export interface WriteResult {
     label?: string;
   }[];
   more_rows: number;
+  report?: unknown[];
   summary: string;
   preview_handle?: string;
   expires_at?: string;

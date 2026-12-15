@@ -12,6 +12,7 @@ import {
   statesOf,
 } from "../sync/carry.ts";
 import { bankChanged, bankValues, insertValues } from "../sync/fields.ts";
+import { tombstoned, tombstoneReads, writeTombstone } from "../sync/tombstone.ts";
 import type { ApplyBankChanges } from "../sync/types.ts";
 import type { Command } from "./types.ts";
 
@@ -38,18 +39,21 @@ export const applyBankChanges: Command<ApplyBankChanges> = {
   parse: (raw) => validateArgs<ApplyBankChanges>(applyBankChangesArgs, raw),
   reads: (input) => [
     ...stateReads(touchedIds(input)),
+    ...tombstoneReads(touchedIds(input)),
     ...linkReads(input.pair_ids, input.link_ids),
   ],
 
   plan(rows, input) {
     const touched = touchedIds(input);
     const states = statesOf(rows, touched);
-    const links = linksOf(rows.slice(4 * touched.length), input.pair_ids.length);
+    const gone = tombstoned(rows.slice(4 * touched.length, 5 * touched.length), touched);
+    const links = linksOf(rows.slice(5 * touched.length), input.pair_ids.length);
     const steps = emptySteps();
     const renamed = new Map<string, string>();
     const dropped = new Set<string>();
     for (const row of input.rows) {
       const current = states.get(row.id)?.row;
+      if (gone.has(row.id)) continue;
       if (current) {
         if (bankChanged(current, row))
           steps.insert.push({
@@ -58,6 +62,10 @@ export const applyBankChanges: Command<ApplyBankChanges> = {
             key: { id: row.id },
             values: bankValues(row),
           });
+        continue;
+      }
+      if (row.pending_transaction_id && gone.has(row.pending_transaction_id)) {
+        steps.attach.push(...writeTombstone(row.id, row.account_id));
         continue;
       }
       const pending = row.pending_transaction_id

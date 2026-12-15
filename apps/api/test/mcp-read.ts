@@ -136,6 +136,24 @@ export const fakeLedger = (parts: Partial<DemoParts> = {}): AgentLedger => {
         .filter((t) => matches(t, query))
         .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
         .slice(offset, offset + limit),
+    duplicateRows: async (accountIds) =>
+      all.snapshot.transactions
+        .filter((t) => accountIds.includes(t.accountId))
+        .map((t) => ({
+          id: t.id,
+          account_id: t.accountId,
+          date: t.date,
+          amount_cents: t.amountCents,
+          merchant: t.merchant,
+          raw_description: t.rawDescription,
+          pending: t.pending,
+          hand_category: t.categoryFromUser === true,
+          notes: t.notes !== "",
+          tags: (t.tagIds ?? []).length > 0,
+          reviewed: t.reviewed,
+          payback: false,
+          transfer: false,
+        })),
     transactionById: async (id) => all.snapshot.transactions.find((t) => t.id === id) ?? null,
   } satisfies Partial<AgentLedger> as unknown as AgentLedger;
 };

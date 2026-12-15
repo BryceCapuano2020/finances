@@ -111,3 +111,5 @@ export type ReviewReason = typeof UNMATCHED;
 
 export const LINKS_TABLE = "plaid_account_links";
 export const FLAGS_TABLE = "transaction_flags";
+export const TOMBSTONES_TABLE = "removed_bank_rows";
+export const BANK_ID_PREFIX = "plaid:";

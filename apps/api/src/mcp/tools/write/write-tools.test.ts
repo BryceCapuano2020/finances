@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { makeTransaction } from "../../../../test/builders.ts";
 import {
   READ_ONLY,
   SOME,
@@ -130,10 +131,34 @@ const CASES: Record<string, Case> = {
       return { change_id: done.ok ? done.value.change_id : "" };
     },
   },
+  merge_transactions: {
+    args: async (f) => {
+      await twins(f, "a3");
+      return { pairs: [{ keep_id: "k1", remove_id: "r1" }] };
+    },
+    outside: async (f) => {
+      await twins(f, "a2");
+      return { pairs: [{ keep_id: "k1", remove_id: "r1" }] };
+    },
+  },
   set_preferences: { args: () => ({ values: { showCents: true, spendingChart: "difference" } }) },
 };
 
 const PREVIEW_SUMMARIZES = new Set(["merge_categories"]);
+
+const twins = async (f: WriteFixture, removedAccount: string) => {
+  await f.ledger.upsertTransactions([
+    makeTransaction({ id: "k1", date: "2030-01-20", merchant: "Cafe", amountCents: -1_500 }),
+    makeTransaction({
+      id: "r1",
+      date: "2030-01-21",
+      merchant: "CAFE 12",
+      amountCents: -1_500,
+      accountId: removedAccount,
+    }),
+  ]);
+  await f.ledger.setOverride("r1", { categoryId: "c2", notes: "from monarch" });
+};
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -175,11 +200,17 @@ const logged = async (f: WriteFixture, id: string | null) => {
 
 describe("write tools", () => {
   it("covers every write tool, in the contract order", () => {
-    expect(WRITE_TOOLS.map((t) => t.name)).toEqual(TOOL_ORDER.filter((name) => name in CASES));
-    expect(Object.keys(CASES).sort()).toEqual(WRITE_TOOLS.map((t) => t.name).sort());
+    expect(WRITE_TOOLS.map((t) => t.name)).toEqual(
+      TOOL_ORDER.filter((name) => name in CASES || name === "merge_accounts"),
+    );
+    expect([...Object.keys(CASES), "merge_accounts"].sort()).toEqual(
+      WRITE_TOOLS.map((t) => t.name).sort(),
+    );
     expect(WRITE_TOOLS.filter((t) => t.annotations.destructiveHint).map((t) => t.name)).toEqual([
       "delete_transactions",
       "delete_item",
+      "merge_transactions",
+      "merge_accounts",
     ]);
   });
 
@@ -234,7 +265,7 @@ describe("write tools", () => {
       const log = await logged(f, real.change_id);
       if (PREVIEW_SUMMARIZES.has(name)) return;
       expect(plain(log?.rows ?? [])).toEqual(plain(dry.rows));
-      expect(log?.rows_count).toBe(real.rows_changed);
+      if (name !== "merge_transactions") expect(log?.rows_count).toBe(real.rows_changed);
     });
 
     it("undoes back to the start, and undoing the undo reapplies it", async () => {

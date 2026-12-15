@@ -3,6 +3,7 @@ import {
   type ChangeRow,
   type Command,
   type CommandError,
+  type JsonValue,
   type Op,
   refused,
   type SyncCounts,
@@ -26,6 +27,7 @@ interface Applied {
   ops: Op[];
   preview: ChangeRow[];
   count: number;
+  report?: JsonValue[];
   changeId: string | null;
 }
 
@@ -82,7 +84,12 @@ export const commandRunner = (
     if (!checked.ok) return refused(checked.stale ? "stale" : "invalid_input", checked.message);
     const preview = touched.flatMap((t) => t.rows);
     const records = new Set(touched.map((t) => `${t.def.entity}:${t.entityId}`));
-    const result = { ops, preview, count: records.size };
+    const result = {
+      ops,
+      preview,
+      count: records.size,
+      ...(planned.plan.report ? { report: planned.plan.report } : {}),
+    };
     if (dryRun || !touched.length) return { ok: true, plan: { ...result, changeId: null } };
     const changeId = log.callBatch ?? crypto.randomUUID();
     try {

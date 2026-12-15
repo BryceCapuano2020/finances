@@ -1,7 +1,7 @@
 import type { ChangeRecord } from "../changes/types.ts";
 import { transactionObject } from "../objects/transaction.ts";
 import { validatePatch } from "../objects/validate.ts";
-import { feedRowRemovable } from "./feed-rows.ts";
+import { writeTombstone } from "../sync/tombstone.ts";
 import type { Command, Op, RowRef } from "./types.ts";
 import { refused } from "./types.ts";
 import { type TransactionPatch, updateTransaction } from "./update-transaction.ts";
@@ -28,7 +28,6 @@ export interface TransactionsEdit {
   addTags?: string[];
   removeTags?: string[];
   account?: string;
-  feeds?: string[];
   updates?: RowEdit[];
 }
 
@@ -88,9 +87,7 @@ export const updateTransactions: Command<TransactionsEdit> = {
   destructive: false,
 
   parse(raw) {
-    const { ids, set, addTags, removeTags, account, feeds, updates } = record(raw);
-    if (!isTags(feeds)) return { ok: false, error: "feeds must list account ids" };
-    const live = feeds ? { feeds } : {};
+    const { ids, set, addTags, removeTags, account, updates } = record(raw);
     if (updates !== undefined) {
       if (!Array.isArray(updates) || !updates.length)
         return { ok: false, error: "updates must list at least one row" };
@@ -104,7 +101,7 @@ export const updateTransactions: Command<TransactionsEdit> = {
       }
       const seen = new Set(edits.map((e) => e.id));
       if (seen.size !== edits.length) return { ok: false, error: "each id may appear once" };
-      return { ok: true, value: { ids: edits.map((e) => e.id), set: {}, updates: edits, ...live } };
+      return { ok: true, value: { ids: edits.map((e) => e.id), set: {}, updates: edits } };
     }
     if (!isIds(ids)) return { ok: false, error: "ids must list transaction ids" };
     const unique = [...new Set(ids)];
@@ -113,7 +110,7 @@ export const updateTransactions: Command<TransactionsEdit> = {
     const one = rowEdit({ id: unique[0], set, addTags, removeTags, account });
     if (!one.ok) return one;
     const { id: _, set: patch, ...extras } = one.value;
-    return { ok: true, value: { ids: unique, set: patch, ...extras, ...live } };
+    return { ok: true, value: { ids: unique, set: patch, ...extras } };
   },
 
   reads(edit) {
@@ -149,14 +146,6 @@ export const updateTransactions: Command<TransactionsEdit> = {
     );
     const unknown = dests.filter((_, i) => !destRows[i]);
     if (unknown.length) return refused("not_found", `accounts not found: ${unknown.join(", ")}`);
-    const feeds = edit.feeds ?? [];
-    const fed = moving.filter(
-      ({ e, from }) => !feedRowRemovable(from, feeds) || !feedRowRemovable(e.account, feeds),
-    );
-    if (fed.length)
-      return refused("bank_row", `${fed.length} transactions belong to a live bank feed`, {
-        ids: fed.map(({ e }) => e.id),
-      });
     const ops: Op[] = [];
     const preview = edits.flatMap((e, i) => {
       if (!Object.keys(e.set).length) return [];
@@ -179,13 +168,15 @@ export const updateTransactions: Command<TransactionsEdit> = {
         values,
       });
     });
-    for (const { e } of moving)
+    for (const { e, from } of moving) {
+      ops.push(...writeTombstone(e.id, String(from)));
       ops.push({
         kind: "update",
         table: "transactions",
         key: { id: e.id },
         values: { account_id: e.account as string },
       });
+    }
     return { ok: true, plan: { ops, preview } };
   },
 };

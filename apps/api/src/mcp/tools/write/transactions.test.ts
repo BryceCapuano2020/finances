@@ -78,13 +78,17 @@ describe("update_transactions set.account", () => {
     expect(await f.dump()).toEqual(start);
   });
 
-  it("refuses rows of a live bank feed and moves into one", async () => {
+  it("moves a feed row, tombstones it, and undoes the tombstone", async () => {
     const f = await writeFixture();
+    await f.db.prepare("UPDATE transactions SET id = 'plaid:t3' WHERE id = 't3'").run();
     const start = await f.dump();
-    const out = await f.call("update_transactions", { ids: ["t3"], set: { account: "a3" } });
-    expect(out).toMatchObject({ ok: false, error: { code: "bank_row" } });
-    const into = await f.call("update_transactions", { ids: ["t6"], set: { account: "Card" } });
-    expect(into).toMatchObject({ ok: false, error: { code: "bank_row" } });
+    const done = value(
+      await f.call("update_transactions", { ids: ["plaid:t3"], set: { account: "a3" } }),
+    );
+    expect(await accountOf(f, "plaid:t3")).toBe("a3");
+    const tomb = await f.db.prepare("SELECT * FROM removed_bank_rows").all();
+    expect(tomb.results).toEqual([{ transaction_id: "plaid:t3", account_id: "a2" }]);
+    value(await f.call("undo_change", { change_id: done.change_id }));
     expect(await f.dump()).toEqual(start);
   });
 
@@ -151,13 +155,15 @@ describe("delete_transactions", () => {
     expect(await f.dump()).toEqual(start);
   });
 
-  it("refuses live bank feed rows and missing rows", async () => {
+  it("tombstones bank feed rows, refuses missing rows", async () => {
     const f = await writeFixture();
+    await f.db.prepare("UPDATE transactions SET id = 'plaid:t3' WHERE id = 't3'").run();
     const start = await f.dump();
-    expect(await f.call("delete_transactions", { ids: ["t3"] })).toMatchObject({
-      ok: false,
-      error: { code: "bank_row" },
-    });
+    const done = value(await f.call("delete_transactions", { ids: ["plaid:t3"] }));
+    const tomb = await f.db.prepare("SELECT * FROM removed_bank_rows").all();
+    expect(tomb.results).toEqual([{ transaction_id: "plaid:t3", account_id: "a2" }]);
+    value(await f.call("undo_change", { change_id: done.change_id }));
+    expect(await f.dump()).toEqual(start);
     expect(await f.call("delete_transactions", { ids: ["nope"] })).toMatchObject({
       ok: false,
       error: { code: "not_found" },

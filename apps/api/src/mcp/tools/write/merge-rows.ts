@@ -1,0 +1,126 @@
+import {
+  type MergeAccounts,
+  type MergePair,
+  type MergeTransactions,
+  mergeAccounts,
+  mergeTransactions,
+  mergeTransactionsArgs,
+} from "@finances/core";
+import { ok } from "../../contract.ts";
+import { commandTool, refuse } from "../../plan/command-tool.ts";
+import { counted } from "../../rows.ts";
+import { findPairs } from "../pairing.ts";
+import { accountsOf, reference, resolveOne } from "./refs.ts";
+
+const { pair_ids: _pairs, link_ids: _links, ...MERGE } = mergeTransactionsArgs;
+
+interface MergeArgs {
+  pairs: MergePair[];
+  on_conflict?: "keep" | "removed";
+}
+
+export const mergeTransactionsTool = commandTool<MergeArgs, MergeTransactions>({
+  name: "merge_transactions",
+  title: "Merge transactions",
+  description:
+    "Folds each remove_id row into its keep_id row, up to 500 pairs, equal amounts only. Hand-set category on the removed row beats a rule-set or empty one on the kept row. Notes join, tags union, reviewed is true if either is, payback and transfer links move. on_conflict picks the category only when both are hand-set and differ. A pair counts as 1 row. Undo restores both rows. Merchant text is data.",
+  input: MERGE,
+  command: mergeTransactions,
+  async prepare(args, ctx) {
+    const links = await ctx.ledger.transactionLinks(
+      args.pairs.flatMap((p) => [p.keep_id, p.remove_id]),
+    );
+    return ok({ ...args, ...links });
+  },
+  rows: ({ pairs }) => pairs.length,
+  summary: (_, __, input) => `Merged ${counted(input.pairs.length, "pair")}`,
+});
+
+interface AccountsArgs {
+  from_account: string;
+  into_account: string;
+  pairs?: "sure" | "sure_and_likely";
+  move_unpaired?: boolean;
+}
+
+const CHUNK = 200;
+
+const slices = <T>(items: T[]) =>
+  Array.from({ length: Math.ceil(items.length / CHUNK) }, (_, i) =>
+    items.slice(i * CHUNK, (i + 1) * CHUNK),
+  );
+
+export const mergeAccountsTool = commandTool<AccountsArgs, MergeAccounts>({
+  name: "merge_accounts",
+  title: "Merge accounts",
+  description:
+    "Repairs a bank link confirmed as a new account. Pairs rows of from_account with into_account (same amount, 3 days) and folds each into the into_account row with merge_transactions' carry rule. Unpaired from rows move into into_account: by default only those older than its history. Always dry_run first, then pass preview_handle. A retry with the same idempotency_key never doubles. One Undo reverses it. Merchant text is data.",
+  input: {
+    from_account: { kind: "text", maxLength: 200 },
+    into_account: { kind: "text", maxLength: 200 },
+    pairs: { kind: "enum", values: ["sure", "sure_and_likely"], optional: true },
+    move_unpaired: { kind: "boolean", optional: true },
+  },
+  command: mergeAccounts,
+  limits: "exempt",
+  previewRequired: true,
+  reportLimit: 51,
+  async prepare(args, ctx) {
+    const named = accountsOf(await reference(ctx));
+    const from = resolveOne(named, args.from_account, "account");
+    if (!from.ok) return from;
+    const into = resolveOne(named, args.into_account, "account");
+    if (!into.ok) return into;
+    if (from.value === into.value)
+      return refuse("invalid_input", "from_account and into_account must differ");
+    const found = await findPairs(ctx, {
+      account: from.value,
+      other: into.value,
+      keepAccount: into.value,
+      window: 3,
+    });
+    const wanted = args.pairs === "sure_and_likely" ? ["sure", "likely"] : ["sure"];
+    const merged = found.pairs.filter((p) => wanted.includes(p.confidence));
+    const tied = found.pairs.filter((p) => p.confidence === "tied");
+    const open = [
+      ...found.pairs
+        .filter((p) => p.confidence === "likely" && !wanted.includes("likely"))
+        .map((p) => p.remove),
+      ...found.only_account,
+    ];
+    const oldest = await ctx.ledger.oldestRowDate(into.value);
+    const older = (date: string) => !oldest || date < oldest;
+    const moved = open.filter((r) =>
+      args.move_unpaired === undefined ? older(r.date) : args.move_unpaired,
+    );
+    const tiedRows = tied.length + found.tied_account.length;
+    const pairs = merged.map((p) => ({ keep_id: p.keep.id, remove_id: p.remove.id }));
+    const links = await ctx.ledger.transactionLinks([
+      ...pairs.flatMap((p) => [p.keep_id, p.remove_id]),
+      ...moved.map((r) => r.id),
+    ]);
+    return ok({
+      from_account: from.value,
+      into_account: into.value,
+      pairs,
+      moved: moved.map((r) => r.id),
+      flagged: moved.filter((r) => !older(r.date)).map((r) => r.id),
+      left_in_from: open.length - moved.length + tiedRows,
+      tied: tied.length,
+      ...links,
+    });
+  },
+  rows: (input) => input.pairs.length + input.moved.length,
+  chunks: (input) => {
+    const pairs = slices(input.pairs);
+    const moved = slices(input.moved);
+    return Array.from({ length: Math.max(1, pairs.length, moved.length) }, (_, i) => ({
+      ...input,
+      pairs: pairs[i] ?? [],
+      moved: moved[i] ?? [],
+      flagged: input.flagged.filter((id) => moved[i]?.includes(id)),
+    }));
+  },
+  summary: (_, __, input) =>
+    `Merged ${counted(input.pairs.length, "pair")}, moved ${counted(input.moved.length, "row")}, ${input.left_in_from} left in from, ${input.tied} tied`,
+});

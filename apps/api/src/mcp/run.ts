@@ -42,6 +42,7 @@ const resultOf = (
   rows_changed: plan.rows,
   rows: shownRows(plan.preview).slice(0, SHOWN_ROWS),
   more_rows: Math.max(0, shownRows(plan.preview).length - SHOWN_ROWS),
+  ...(plan.report ? { report: plan.report } : {}),
   summary: plan.summary,
   daily_rows_left: dailyRowsLeft,
 });
@@ -100,7 +101,7 @@ const runWrite = async (
   const plan = planned.value;
   const counted = tool.limits === "counted";
   const left = Math.max(0, ctx.connection.dailyRowCap - (await limits.rowsUsedToday()));
-  const large = counted && plan.rows > LIMITS.previewAboveRows;
+  const large = (counted && plan.rows > LIMITS.previewAboveRows) || tool.previewRequired === true;
   if (dryRun) {
     const result = resultOf(plan, null, true, left);
     if (!large) return ok(result);

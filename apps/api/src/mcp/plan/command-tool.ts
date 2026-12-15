@@ -22,13 +22,13 @@ const FIXES: Record<CommandError["code"], string> = {
   not_found: "Check the id or name with get_reference or search_transactions",
   invalid_input: "Fix the arguments named in the message and retry",
   insufficient_scope: "Reconnect and grant ledger:write",
+  amount_mismatch: "Pair rows with the same amount. find_duplicates lists them",
   account_not_allowed: "Pick rows in accounts this connection may change",
   too_many_rows: "Split the change into calls of at most 500 rows",
   stale: "Run the call again with dry_run: true and use the new before values",
   import_has_feed: "Import statements only into manual or Monarch-imported accounts",
   import_unbalanced: "Check the rows against the statement, using difference_cents and hints",
   already_undone: "Nothing to do. list_changes shows the undo",
-  bank_row: "Rows owned by a live bank feed cannot be moved or deleted. Pick other rows",
   linked_row: "Pass unlink: true to drop the payback or transfer links, or leave those rows out",
   sync_not_undoable: "Bank sync changes come back on the next sync. Edit the rows instead",
 };
@@ -61,6 +61,11 @@ interface CommandToolSpec<A, Input> {
   command: Command<Input>;
   prepare(args: A, ctx: ToolContext): Promise<Outcome<Input>>;
   summary(args: A, rows: number, input: Input): string;
+  limits?: "counted" | "exempt";
+  previewRequired?: boolean;
+  rows?(input: Input, changed: number): number;
+  reportLimit?: number;
+  chunks?(input: Input): Input[];
 }
 
 interface Call<Input> {
@@ -97,7 +102,8 @@ export const commandTool = <A, Input>(
       idempotentHint: false,
       openWorldHint: false,
     },
-    limits: "counted",
+    limits: spec.limits ?? "counted",
+    ...(spec.previewRequired ? { previewRequired: true } : {}),
     async plan(raw, ctx) {
       if (!ctx.connection.scopes.includes("ledger:write"))
         return refuse("insufficient_scope", `${spec.name} needs the ledger:write scope`);
@@ -110,17 +116,23 @@ export const commandTool = <A, Input>(
       const call = { input: prepared.value, ...(expected ? { expected } : {}) };
       const outcome = await run(call, ctx, true);
       if (!outcome.ok) return fail(toolError(outcome));
-      const { preview, count } = outcome.plan;
+      const { preview, count, report } = outcome.plan;
       return ok({
         ops: call,
         preview,
-        rows: count,
+        ...(report ? { report: report.slice(0, spec.reportLimit ?? report.length) } : {}),
+        rows: spec.rows ? spec.rows(prepared.value, count) : count,
         summary: spec.summary(args as A, count, prepared.value),
       });
     },
     async apply(call, ctx) {
-      const outcome = await run(call, ctx, false);
-      return outcome.ok ? ok({ changeId: outcome.plan.changeId }) : fail(toolError(outcome));
+      let changeId: string | null = null;
+      for (const input of spec.chunks ? spec.chunks(call.input) : [call.input]) {
+        const outcome = await run({ ...call, input }, ctx, false);
+        if (!outcome.ok) return fail(toolError(outcome));
+        changeId ??= outcome.plan.changeId;
+      }
+      return ok({ changeId });
     },
   }) as WriteToolDef<unknown, unknown>;
 };

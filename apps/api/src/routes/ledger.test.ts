@@ -129,7 +129,7 @@ describe("PATCH /transactions", () => {
 });
 
 describe("PATCH /transactions with accounts and per-row updates", () => {
-  it("moves rows between manual accounts and refuses a live feed", async () => {
+  it("moves rows between accounts", async () => {
     const { store, send } = await setup();
     await store.upsertAccounts([
       makeAccount({ id: "a2", source: "manual", externalId: "x2", name: "Cash" }),
@@ -139,15 +139,7 @@ describe("PATCH /transactions with accounts and per-row updates", () => {
     expect(moved.status).toBe(200);
     expect((await store.transactionById("t1"))?.accountId).toBe("a2");
     const fed = await send("PATCH", "/transactions", { ids: ["t2"], set: {}, account: "a3" });
-    expect(fed.status).toBe(409);
-    expect(await fed.json()).toMatchObject({ code: "bank_row" });
-    const own = await send("PATCH", "/transactions", {
-      ids: ["t2"],
-      set: {},
-      account: "a3",
-      feeds: [],
-    });
-    expect(own.status).toBe(409);
+    expect(fed.status).toBe(200);
   });
 
   it("sets a different note on each row", async () => {
@@ -164,11 +156,8 @@ describe("PATCH /transactions with accounts and per-row updates", () => {
 });
 
 describe("DELETE /transactions", () => {
-  it("deletes rows, refuses linked and feed rows, and undoes", async () => {
+  it("deletes rows, refuses linked rows, and undoes", async () => {
     const { store, send } = await setup();
-    await store.upsertAccounts([makeAccount({ id: "a3", source: "plaid", externalId: "x3" })]);
-    await store.upsertTransactions([txn({ id: "f1", accountId: "a3" })]);
-    expect((await send("DELETE", "/transactions", { ids: ["f1"] })).status).toBe(409);
     await store.createPaybackLink("t1", "t2");
     const linked = await send("DELETE", "/transactions", { ids: ["t2"] });
     expect(linked.status).toBe(409);

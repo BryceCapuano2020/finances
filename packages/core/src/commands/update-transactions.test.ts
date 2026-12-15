@@ -137,22 +137,14 @@ describe("updateTransactions", () => {
     });
   });
 
-  it("refuses to move rows out of or into a live bank feed", () => {
-    const rows = [{ id: "t1", account_id: "a1" }, null, { id: "a2" }];
-    const out = updateTransactions.plan(
-      rows,
-      { ids: ["t1"], set: {}, account: "a2", feeds: ["a1"] },
-      NOW,
-    );
-    expect(out).toMatchObject({ ok: false, code: "bank_row", details: { ids: ["t1"] } });
-    const into = updateTransactions.plan(
-      rows,
-      { ids: ["t1"], set: {}, account: "a2", feeds: ["a2"] },
-      NOW,
-    );
-    expect(into).toMatchObject({ ok: false, code: "bank_row" });
-    expect(
-      updateTransactions.plan(rows, { ids: ["t1"], set: {}, account: "a1", feeds: ["a1"] }, NOW).ok,
-    ).toBe(true);
+  it("moves a bank row and tombstones it so a sync leaves it there", () => {
+    const rows = [{ id: "plaid:1", account_id: "a1" }, null, { id: "a2" }];
+    const out = updateTransactions.plan(rows, { ids: ["plaid:1"], set: {}, account: "a2" }, NOW);
+    expect(out.ok && out.plan.ops).toContainEqual({
+      kind: "upsert",
+      table: "removed_bank_rows",
+      key: { transaction_id: "plaid:1" },
+      values: { account_id: "a1" },
+    });
   });
 });
