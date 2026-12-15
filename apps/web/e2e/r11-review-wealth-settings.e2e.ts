@@ -81,20 +81,6 @@ test("stale Details opens and closes inside a reveal", async ({ page }) => {
   await expect(page.locator(".stale .reveal")).toHaveCount(0);
 });
 
-test("hiding an account fades the row out", async ({ page }) => {
-  await openDemo(page, "/wealth");
-  await page.evaluate(() => {
-    const w = window as unknown as { __left: boolean };
-    w.__left = false;
-    new MutationObserver(() => {
-      if (document.querySelector("tr.leaving")) w.__left = true;
-    }).observe(document.body, { subtree: true, childList: true });
-  });
-  await page.locator('main button[aria-label^="Hide "]').first().click({ force: true });
-  await expect(page.locator(".toast")).toContainText("hidden");
-  expect(await page.evaluate(() => (window as unknown as { __left: boolean }).__left)).toBe(true);
-});
-
 test("the Rules editor opens in a reveal and keeps a stable height", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openDemo(page, "/settings/rules");

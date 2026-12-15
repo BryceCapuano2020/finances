@@ -86,7 +86,6 @@ export const Accounts = () => {
       }
       save(id, { hidden });
     },
-    showHidden,
     today,
     nowMs,
   };
