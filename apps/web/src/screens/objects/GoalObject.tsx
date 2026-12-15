@@ -19,6 +19,7 @@ import {
 import { Empty, PropertyRow } from "../../components/object/PropertyRow.tsx";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
+import { GoalBalances } from "../../hooks/GoalBalances.tsx";
 import { useGoalPace } from "../../hooks/useGoalPace.ts";
 import { monthLabel } from "../../lib/dates.ts";
 import { deleteGoal, reinsertGoals, saveGoal } from "../../lib/edits.ts";
@@ -61,7 +62,11 @@ const useGoalWrite = (goal: Goal, reload: () => void) => {
 
 export const GoalObject = (props: ObjectProps) => {
   const goal = useData().snapshot.goals.find((g) => g.id === props.id);
-  return goal ? <GoalView {...props} goal={goal} /> : null;
+  return goal ? (
+    <GoalBalances>
+      <GoalView {...props} goal={goal} />
+    </GoalBalances>
+  ) : null;
 };
 
 const GoalView = ({ goal, variant, onClose }: ObjectProps & { goal: Goal }) => {
@@ -237,6 +242,8 @@ const GoalView = ({ goal, variant, onClose }: ObjectProps & { goal: Goal }) => {
           batches={history.batches}
           nameOf={history.nameOf}
           busyId={history.busyId}
+          status={history.status}
+          onRetry={history.retry}
           onUndo={history.undo}
         />
       </ObjectSection>

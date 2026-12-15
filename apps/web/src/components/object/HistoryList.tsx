@@ -1,6 +1,7 @@
 import type { ChangeBatch, NameOf } from "@finances/core";
 import { ArrowRight, Bot, ListFilter, RefreshCw, User } from "lucide-react";
 import { useState } from "react";
+import type { ActivityStatus } from "../../hooks/useActivity.ts";
 import { useLongPress } from "../../hooks/useLongPress.ts";
 import { actorView, batchSummary } from "../../lib/activity.ts";
 import { shortDate } from "../../lib/dates.ts";
@@ -83,15 +84,26 @@ export const HistoryList = ({
   batches,
   nameOf,
   busyId,
+  status,
+  onRetry,
   onUndo,
 }: {
   batches: ChangeBatch[];
   nameOf: NameOf;
   busyId: string | null;
+  status: ActivityStatus;
+  onRetry: () => void;
   onUndo: (batch: ChangeBatch) => void;
 }) => {
   const [all, setAll] = useState(false);
   const rows = all ? batches : batches.slice(0, SHOWN);
+  if (status === "loading") return <div className="obj-history-hold" aria-hidden="true" />;
+  if (status === "failed")
+    return (
+      <p className="muted small obj-history-failed" role="alert">
+        Can't load <Button onClick={onRetry}>Retry</Button>
+      </p>
+    );
   return batches.length === 0 ? (
     <p className="muted small">No changes yet</p>
   ) : (

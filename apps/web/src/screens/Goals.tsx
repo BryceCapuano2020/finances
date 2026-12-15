@@ -12,6 +12,7 @@ import { ErrorText } from "../components/ErrorText.tsx";
 import { useToast } from "../components/Toast.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
+import { GoalBalances } from "../hooks/GoalBalances.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { useOpenObject } from "../hooks/useOpenObject.ts";
 import { saveGoal } from "../lib/edits.ts";
@@ -64,7 +65,7 @@ export const Goals = () => {
   };
 
   return (
-    <>
+    <GoalBalances>
       <PageHead title="Goals">
         <button
           ref={addButton}
@@ -105,6 +106,6 @@ export const Goals = () => {
           />
         </Drawer>
       ) : null}
-    </>
+    </GoalBalances>
   );
 };

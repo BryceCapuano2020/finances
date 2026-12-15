@@ -4156,6 +4156,9 @@ tr:focus-within .account-actions .btn.icon-only,
 .list-hold {
   min-height: 360px;
 }
+.obj-history-hold {
+  min-height: 120px;
+}
 .page-head.stable {
   min-height: 40px;
 }
