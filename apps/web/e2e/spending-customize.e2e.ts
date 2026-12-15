@@ -76,7 +76,7 @@ test("difference only draws one line around zero with side labels", async ({ pag
   const tip = card(page).getByTestId("spend-tip");
   await expect(tip).toContainText("Difference");
   await expect(tip).toContainText("Spent");
-  await expect(tip).toContainText("Avg month");
+  await expect(tip).toContainText("Avg to date");
 });
 
 test("the compare choice renames the chip and labels", async ({ page }) => {

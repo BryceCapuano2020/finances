@@ -251,7 +251,7 @@ test.describe("spending chart tooltip", () => {
       const read = (label: string) =>
         text.match(new RegExp(`${label}\\s*([+\\u2212-]?\\$[\\d,]+)`))?.[1];
       const spent = read("Spent");
-      const avg = read("Avg month");
+      const avg = read("Avg to date");
       const difference = read("Difference");
       const marked = tip.locator("[data-cents]").first();
       const differenceCents = (await marked.count())
