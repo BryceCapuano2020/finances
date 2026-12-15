@@ -67,7 +67,8 @@ const Figures = ({
   readOnly: boolean;
   onPlanned: (cents: number) => void;
 }) => {
-  if (row.hidden && view === "plan") return <td className="r" colSpan={2} />;
+  if ((row.hidden || row.id === UNCATEGORIZED_ROW) && view === "plan")
+    return <td className="r" colSpan={2} />;
   const plan = (
     <td className="num r" data-label="Plan">
       <PlanCell

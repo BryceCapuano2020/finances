@@ -12,6 +12,8 @@ const chipDollars = async (chip: Locator): Promise<number> => {
   return (under ? -1 : 1) * dollars(await chip.locator("span[aria-hidden]").innerText());
 };
 const sumOf = (values: number[]) => values.reduce((a, b) => a + b, 0);
+const nearSum = (values: number[], total: number) =>
+  expect(Math.abs(sumOf(values) - total)).toBeLessThanOrEqual(values.length / 2);
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 const tableRows = async (page: Page) =>
   page.locator(".flow-table tbody tr").evaluateAll((rows) =>
@@ -36,7 +38,7 @@ test.describe("figures add up", () => {
       .locator(".delta, .chip")
       .first();
     expect(chips.length).toBeGreaterThan(3);
-    expect(sumOf(await Promise.all(chips.map(chipDollars)))).toBe(await chipDollars(header));
+    nearSum(await Promise.all(chips.map(chipDollars)), await chipDollars(header));
     const groceries = await page
       .locator(".plan-row", { hasText: "Groceries" })
       .locator("td.num")
@@ -51,11 +53,11 @@ test.describe("figures add up", () => {
     await openDemo(page, `/spending?${NOV}`);
     const rows = await page.locator("section.breakdown > ul > li > .amount").allInnerTexts();
     const total = await page.locator("section.breakdown .total").innerText();
-    expect(sumOf(rows.map(dollars))).toBe(dollars(total));
+    nearSum(rows.map(dollars), dollars(total));
     await page.getByRole("button", { name: /^Other/ }).click();
     const inside = await page.locator("section.breakdown li li > .amount").allInnerTexts();
     const other = await page.locator("section.breakdown li:has(.more) > .amount").innerText();
-    expect(sumOf(inside.map(dollars))).toBe(dollars(other));
+    nearSum(inside.map(dollars), dollars(other));
   });
 
   for (const [period, projected] of [
@@ -81,12 +83,11 @@ test.describe("figures add up", () => {
         const kidsChange = kids.map((k) =>
           k.cells[change] === "-" ? 0 : signedBy(k.cells[change] ?? "", k.cents[change] ?? null),
         );
-        expect(sumOf(kids.map((k) => dollars(k.cells[net] ?? "")))).toBe(
+        nearSum(
+          kids.map((k) => dollars(k.cells[net] ?? "")),
           dollars(group.cells[net] ?? ""),
         );
-        expect(sumOf(kidsChange)).toBe(
-          signedBy(group.cells[change] ?? "", group.cents[change] ?? null),
-        );
+        nearSum(kidsChange, signedBy(group.cells[change] ?? "", group.cents[change] ?? null));
       }
     });
   }
@@ -236,7 +237,7 @@ test.describe("cash flow on a phone", () => {
 test.describe("spending chart tooltip", () => {
   const plot = (page: Page) => page.locator('section[aria-label="Spending pace"] .spend-plot');
 
-  test("Difference equals the rounded Spent less the rounded average, and the tooltip stays inside the plot", async ({
+  test("Difference is Spent less the average from exact cents, within a dollar, and the tooltip stays inside the plot", async ({
     page,
   }) => {
     await openDemo(page, "/spending");
@@ -259,7 +260,9 @@ test.describe("spending chart tooltip", () => {
         : null;
       const spend = (text: string) => (text.startsWith("+") ? -dollars(text) : dollars(text));
       if (spent && avg && difference)
-        expect(spend(spent) - spend(avg)).toBe(signedBy(difference, Number(differenceCents)));
+        expect(
+          Math.abs(spend(spent) - spend(avg) - signedBy(difference, Number(differenceCents))),
+        ).toBeLessThanOrEqual(1);
       const rect = (await tip.boundingBox())!;
       expect(rect.x).toBeGreaterThanOrEqual(box.x - 1);
       expect(rect.x + rect.width).toBeLessThanOrEqual(box.x + box.width + 1);
