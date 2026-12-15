@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { centsToInput, parsePlanned, plannedLabel } from "../../lib/moneyInput.ts";
+import { action } from "../../telemetry/action.ts";
 
 export const PlannedCell = ({
   name,
@@ -42,6 +43,7 @@ export const PlannedCell = ({
         ref={input}
         className={`cell-input cell-editable num r ${error ? "invalid" : ""}`}
         aria-invalid={error !== null}
+        {...action("plan.set-planned")}
         inputMode="decimal"
         aria-label={`Budget for ${name}`}
         value={text ?? (blank ? "" : plannedLabel(cents))}

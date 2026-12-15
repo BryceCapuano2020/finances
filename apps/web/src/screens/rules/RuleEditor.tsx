@@ -23,6 +23,7 @@ import {
   type RuleDraft,
   ruleFromDraft,
 } from "../../lib/ruleDraft.ts";
+import { action } from "../../telemetry/action.ts";
 import { TxName, useRowTitle } from "../transactions/TxTitle.tsx";
 import { RuleTags } from "./RuleTags.tsx";
 
@@ -409,7 +410,7 @@ export const RuleEditor = ({
           {adder("Add action", ACTIONS)}
         </div>
         <div className="actions">
-          <Button variant="primary" disabled={!valid} onClick={save}>
+          <Button variant="primary" disabled={!valid} {...action("rules.save")} onClick={save}>
             Save
           </Button>
           <Button variant="ghost" onClick={onClose}>

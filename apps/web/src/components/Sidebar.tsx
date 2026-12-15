@@ -1,6 +1,7 @@
 import { Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { hasPages, parentPage, type Room, roomOf } from "../lib/hashRoute.ts";
+import { action } from "../telemetry/action.ts";
 import { useLayers } from "./Layers.tsx";
 import { roomIcon, SIDEBAR_ROOMS, usePageHref, useRoomHref } from "./nav.ts";
 import { Reveal } from "./Reveal.tsx";
@@ -64,7 +65,7 @@ export const Sidebar = ({
   const { openPalette } = useLayers();
   return (
     <nav className="nav" aria-label="Main">
-      <button type="button" className="nav-search" onClick={openPalette}>
+      <button type="button" className="nav-search" {...action("search.open")} onClick={openPalette}>
         <Search size={16} strokeWidth={1.75} aria-hidden="true" />
         <span>Search</span>
         <kbd>⌘K</kbd>

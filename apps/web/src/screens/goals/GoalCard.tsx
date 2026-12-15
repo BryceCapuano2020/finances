@@ -6,6 +6,7 @@ import { useGoalPace } from "../../hooks/useGoalPace.ts";
 import { monthLabel } from "../../lib/dates.ts";
 import { formatDollars } from "../../lib/format.ts";
 import { plannedLabel } from "../../lib/moneyInput.ts";
+import { action } from "../../telemetry/action.ts";
 
 const BAR_TONE = { ahead: "good", behind: "warn", none: "accent" } as const;
 
@@ -29,7 +30,13 @@ export const GoalCard = ({
   return (
     <section className="card pad goal-card" aria-label={goal.name} ref={ref}>
       <h2>
-        <button type="button" className="obj-link" data-open-goal={goal.id} onClick={onOpen}>
+        <button
+          type="button"
+          className="obj-link"
+          data-open-goal={goal.id}
+          {...action("goals.open")}
+          onClick={onOpen}
+        >
           {goal.name}
         </button>
       </h2>

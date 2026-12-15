@@ -17,7 +17,7 @@ export const readLocation = (): Location => {
   return here;
 };
 
-const PARAMS_EVENT = "paramschange";
+export const PARAMS_EVENT = "paramschange";
 
 const announce = () => window.dispatchEvent(new Event(PARAMS_EVENT));
 
