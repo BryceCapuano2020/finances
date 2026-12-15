@@ -39,7 +39,7 @@ export const Agents = () => {
 
   return (
     <>
-      <PageHead title="Agents" />
+      <PageHead stable title="Agents" />
       <div className="ag-body">
         <details className="ag-details">
           <summary>
@@ -68,6 +68,7 @@ export const Agents = () => {
             <ServerAddress />
           </div>
         ) : null}
+        {status === "loading" ? <div className="list-hold" aria-hidden="true" /> : null}
         <div className="ag-list">
           {items.map((c) => (
             <AgentRow

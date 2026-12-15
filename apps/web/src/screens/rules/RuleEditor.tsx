@@ -15,6 +15,7 @@ import { TransactionLink } from "../../components/TransactionLink.tsx";
 import { shortDate } from "../../lib/dates.ts";
 import { formatSigned } from "../../lib/format.ts";
 import { coreTransactions, type Transaction } from "../../lib/merchant.ts";
+import { leaveRef } from "../../lib/motion.ts";
 import {
   type AmountOp,
   criteriaFromDraft,
@@ -266,7 +267,10 @@ export const RuleEditor = ({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape closes the editor from any field
     <aside
-      ref={root}
+      ref={(el) => {
+        root.current = el;
+        return leaveRef(el);
+      }}
       className="rules-editor"
       aria-label={title}
       onKeyDown={(e) => {

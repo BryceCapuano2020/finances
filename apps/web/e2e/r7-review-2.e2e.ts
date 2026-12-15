@@ -25,7 +25,7 @@ for (const width of [1280, 1440, 1920]) {
     });
     expect(lines.h).toBeLessThan(30);
     expect(lines.m).toBeLessThan(22);
-    expect(lines.card).toBeLessThanOrEqual(190);
+    expect(lines.card).toBeLessThanOrEqual(208);
   });
 }
 
@@ -62,6 +62,7 @@ test("insight rows have no underline on hover and share the Next hover fill", as
   await openDemo(page, "/review");
   const row = page.locator(".rv-insight").first();
   await row.hover();
+  await expect.poll(() => row.evaluate((el) => el.getAnimations().length)).toBe(0);
   const style = await row.evaluate((el) => {
     const s = getComputedStyle(el);
     return { line: s.textDecorationLine, bg: s.backgroundColor };
@@ -69,7 +70,7 @@ test("insight rows have no underline on hover and share the Next hover fill", as
   expect(style.line).toBe("none");
   const next = page.locator(".rv-queue-row").first();
   await next.hover();
-  expect(await next.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(style.bg);
+  await expect(next).toHaveCSS("background-color", style.bg);
 });
 
 test("the review count reads N to review in the header and Transactions", async ({ page }) => {

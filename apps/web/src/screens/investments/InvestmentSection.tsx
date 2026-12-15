@@ -23,6 +23,8 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
   const value = data ? portfolioValue(snapshot.accounts) : undefined;
   const history = hasHistory(data?.series);
   const c = data?.contributions;
+  if (full && !data && !error && portfolioValue(snapshot.accounts) > 0)
+    return <section className="investments held" aria-hidden="true" />;
   if (!performanceVisible(portfolioValue(snapshot.accounts), data?.series)) return null;
   const tileCount = 2 + (history ? 1 : 0) + (history && data?.benchmark ? 1 : 0);
 
@@ -69,7 +71,7 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
         <Stat label="Net contributions" value={c ? signed(c.netCents) : "-"} />
       </div>
       {history ? (
-        <>
+        <div key={range} className="swap-in">
           <TimeSeriesChart
             series={portfolio}
             reference={benchmark}
@@ -84,7 +86,7 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
               <span className="legend-grey">SPY with the same contributions</span>
             ) : null}
           </div>
-        </>
+        </div>
       ) : null}
     </section>
   );
