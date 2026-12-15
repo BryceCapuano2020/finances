@@ -533,3 +533,8 @@ a.obj-actor:hover {
   display: inline-flex;
   color: var(--accent-text);
 }
+.goal-late {
+  display: inline-flex;
+  vertical-align: middle;
+  color: var(--caution);
+}

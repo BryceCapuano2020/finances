@@ -164,6 +164,9 @@ test("the goal chart colour follows the pace, the card bar agrees, and no status
   await expect(panel.locator("[data-testid='goal-target']")).toBeVisible();
   await expect(panel.locator(".obj-shade")).toHaveCount(1);
   await expect(panel.locator("[data-prop='Target month'] .obj-empty")).toBeVisible();
+  const paceBox = await panel.locator(".obj-pace").boundingBox();
+  const dotBox = await panel.getByTestId("goal-target").boundingBox();
+  expect((paceBox?.x ?? 0) + (paceBox?.width ?? 0)).toBeGreaterThan((dotBox?.x ?? 0) - 6);
   await expect(panel.locator(".obj-history li")).toHaveCount(3);
   await panel.getByRole("button", { name: "Show all" }).click();
   await expect(panel.locator(".obj-history li")).toHaveCount(12);

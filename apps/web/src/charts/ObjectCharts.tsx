@@ -69,10 +69,10 @@ export const SavedChart = ({
   const savedPts = saved.map((p) => pt(p.date, p.cents));
   const paceStop =
     finish && finish.date <= endDate ? finish : { date: endDate, cents: paceEnd ?? 0 };
+  const paceStart = pt(pace[0]?.date ?? today, pace[0]?.cents ?? 0);
+  const paceClamped = finish && finish.date < endDate ? [pt(endDate, finish.cents)] : [];
   const pacePts =
-    paceEnd === null
-      ? []
-      : [pt(pace[0]?.date ?? today, pace[0]?.cents ?? 0), pt(paceStop.date, paceStop.cents)];
+    paceEnd === null ? [] : [paceStart, pt(paceStop.date, paceStop.cents), ...paceClamped];
   const shade =
     paceEnd === null || saved.length < 2
       ? ""
