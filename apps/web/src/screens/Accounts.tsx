@@ -32,7 +32,7 @@ export const Accounts = () => {
   const [showHidden, setShowHidden] = useState(false);
   const refocus = useRef<number | null>(null);
   const restored = useRef<string | null>(null);
-  const real = allAccounts.filter((a) => !a.id.startsWith(HISTORY_PREFIX));
+  const real = allAccounts.filter((a) => !a.id.startsWith(HISTORY_PREFIX) && !a.closedOn);
   const hiddenCount = real.filter((a) => a.hidden).length;
 
   useEffect(() => {
