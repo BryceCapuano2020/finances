@@ -128,7 +128,7 @@ it("tags every event of a request with the browser trace and session ids", async
       body: JSON.stringify([
         {
           kind: "client-error",
-          errorClass: "TypeError",
+          surface: "toast",
           code: "network",
           action: "none",
           route: "/x",
