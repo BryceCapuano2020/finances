@@ -67,7 +67,10 @@ export const BankRow = ({
   const StateIcon = STATE_ICONS[view.kind];
   const disabled = { "aria-disabled": unavailable, title } as const;
   return (
-    <div className={`brow${view.kind === "revoked" ? " revoked" : ""}`} ref={ref}>
+    <div
+      className={`brow${view.kind === "revoked" ? " revoked" : ""}${view.kind === "gathering" || view.kind === "linking" ? " brow-working" : ""}`}
+      ref={ref}
+    >
       <div className="brow-who">
         <AccountLogo institution={item.institutionName} />
         <div>

@@ -2,6 +2,7 @@ import type { PlaidApi } from "./client.ts";
 import type { PlaidItem } from "./items.ts";
 
 interface PlaidInstitution {
+  name?: string;
   logo?: string | null;
 }
 
@@ -69,7 +70,9 @@ const byName = async (api: PlaidApi, name: string): Promise<string | null> => {
     country_codes: COUNTRIES,
     options: OPTIONS,
   });
-  return institutions.find((i) => i.logo)?.logo ?? null;
+  return (
+    institutions.find((i) => i.logo && i.name?.toLowerCase() === name.toLowerCase())?.logo ?? null
+  );
 };
 
 export const fetchMissingLogos = async (

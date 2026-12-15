@@ -50,6 +50,7 @@
   --dur-fast: 120ms;
   --dur: 180ms;
   --dur-slow: 280ms;
+  --dur-spin: 1200ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
 
