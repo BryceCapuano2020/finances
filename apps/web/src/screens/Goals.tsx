@@ -6,16 +6,15 @@ import {
   takenAccounts,
 } from "@finances/core";
 import { useRef, useState } from "react";
-import { deleteJson, patchJson, postJson } from "../api.ts";
+import { postJson } from "../api.ts";
 import { Drawer } from "../components/Drawer.tsx";
 import { ErrorText } from "../components/ErrorText.tsx";
-import { StagedSlot } from "../components/StagedSlot.tsx";
 import { useToast } from "../components/Toast.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
-import { useStagedRemoval } from "../hooks/useStagedRemoval.ts";
-import { deleteGoal, saveGoal } from "../lib/edits.ts";
+import { useOpenObject } from "../hooks/useOpenObject.ts";
+import { saveGoal } from "../lib/edits.ts";
 import { goalChanged } from "./goals/changed.ts";
 import { GoalCard } from "./goals/GoalCard.tsx";
 import { GoalForm } from "./goals/GoalForm.tsx";
@@ -31,59 +30,37 @@ const blank = (): Goal => ({
 export const Goals = () => {
   const { snapshot, allAccounts, editSnapshot, refresh } = useData();
   const toast = useToast();
-  const [editing, setEditing] = useState<Goal | null>(null);
+  const [creating, setCreating] = useState<Goal | null>(null);
   const [error, run] = useAction({ exclusive: true });
+  const openObject = useOpenObject();
   const addButton = useRef<HTMLButtonElement>(null);
   const draftRef = useRef<Goal | null>(null);
-  const creating = editing !== null && !snapshot.goals.some((g) => g.id === editing.id);
+
+  const finish = () => {
+    setCreating(null);
+    requestAnimationFrame(() => addButton.current?.focus());
+  };
 
   const save = async (goal: Goal) => {
-    const { id, ...body } = goal;
+    const { id: _id, ...body } = goal;
     const ok = await run(async () => {
       await editSnapshot(
         (s) => saveGoal(s, goal),
-        () => (creating ? postJson("/api/goals", body) : patchJson(`/api/goals/${id}`, body)),
+        () => postJson("/api/goals", body),
       );
-      if (creating) await refresh();
+      await refresh();
     });
-    if (ok) finish(goal.id);
+    if (ok) finish();
   };
 
-  const close = (id: string) => {
+  const close = () => {
     const kept = draftRef.current;
-    if (editing && kept && goalChanged(editing, kept))
-      toast.show(`Discarded changes to ${editing.name || "new goal"}`, {
+    if (creating && kept && goalChanged(creating, kept))
+      toast.show(`Discarded changes to ${creating.name || "new goal"}`, {
         label: "Undo",
-        run: () => setEditing(kept),
+        run: () => setCreating(kept),
       });
-    finish(id);
-  };
-
-  const finish = (id: string) => {
-    setEditing(null);
-    requestAnimationFrame(() =>
-      (
-        document.querySelector<HTMLElement>(`[data-edit="${CSS.escape(id)}"]`) ?? addButton.current
-      )?.focus(),
-    );
-  };
-
-  const removal = useStagedRemoval<Goal>({
-    keyOf: (g) => g.id,
-    single: (g) => `Deleted ${g.name}`,
-    commit: (goals) =>
-      run(async () => {
-        for (const { id } of goals)
-          await editSnapshot(
-            (s) => deleteGoal(s, id),
-            () => deleteJson(`/api/goals/${id}`),
-          );
-      }),
-  });
-
-  const remove = (goal: Goal) => {
-    addButton.current?.focus();
-    removal.stage(goal);
+    finish();
   };
 
   return (
@@ -93,46 +70,38 @@ export const Goals = () => {
           ref={addButton}
           type="button"
           className="btn primary"
-          disabled={editing !== null}
-          onClick={() => setEditing(blank())}
+          disabled={creating !== null}
+          onClick={() => setCreating(blank())}
         >
           Add goal
         </button>
       </PageHead>
       <ErrorText message={error} />
-      {snapshot.goals.every(removal.isStaged) && !creating ? (
-        <p className="muted">No goals yet.</p>
-      ) : null}
-      <div className="cards" {...removal.listProps}>
+      {snapshot.goals.length === 0 && !creating ? <p className="muted">No goals yet.</p> : null}
+      <div className="cards">
         {snapshot.goals.map((g) => (
-          <StagedSlot key={g.id} staged={removal.isStaged(g)} holdSpace={removal.holdSpace}>
-            <GoalCard
-              goal={g}
-              progress={goalProgress(g, snapshot.accounts, snapshot.asOf)}
-              locked={editing !== null}
-              onEdit={() => setEditing(g)}
-              onDelete={() => remove(g)}
-            />
-          </StagedSlot>
+          <GoalCard
+            key={g.id}
+            goal={g}
+            progress={goalProgress(g, snapshot.accounts, snapshot.asOf)}
+            onOpen={() => openObject({ kind: "goal", id: g.id })}
+          />
         ))}
       </div>
-      {editing ? (
-        <Drawer
-          label={creating ? "New goal" : `Edit ${editing.name}`}
-          onClose={() => close(editing.id)}
-        >
+      {creating ? (
+        <Drawer label="New goal" onClose={close}>
           <GoalForm
-            key={editing.id}
-            initial={editing}
+            key={creating.id}
+            initial={creating}
             accounts={goalAccounts(snapshot.accounts).map((a) => ({
               ...a,
               name: accountRowName(allAccounts.find((r) => r.id === a.id) ?? a),
             }))}
             today={snapshot.asOf}
-            taken={takenAccounts(snapshot.goals, editing.id)}
+            taken={takenAccounts(snapshot.goals, creating.id)}
             draftRef={draftRef}
             onSave={save}
-            onCancel={() => close(editing.id)}
+            onCancel={close}
           />
         </Drawer>
       ) : null}

@@ -2,7 +2,13 @@ import { expect, type Page, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
 
 const card = (page: Page, name: string) => page.getByRole("region", { name });
-const edit = (page: Page, name: string) => card(page, name).getByRole("button", { name: "Edit" });
+const open = (page: Page, name: string) => card(page, name).getByRole("button", { name });
+const panelOf = (page: Page, name: string) =>
+  page.getByRole("complementary", { name: `${name} details` });
+const removeFromPanel = async (page: Page, name: string) => {
+  await open(page, name).click();
+  await panelOf(page, name).getByRole("button", { name: "Delete" }).click();
+};
 const names = (page: Page) =>
   page.locator(".cards > *").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
 
@@ -23,23 +29,18 @@ for (const size of [
       await openDemo(page, "/plan/goals");
     });
 
-    test("double-clicking Delete removes one goal", async ({ page }) => {
-      await card(page, "Emergency fund").getByRole("button", { name: "Delete" }).dblclick();
+    test("deleting from the panel removes one goal", async ({ page }) => {
+      await removeFromPanel(page, "Emergency fund");
       await expect(card(page, "Emergency fund")).toHaveCount(0);
       await page.mouse.move(0, 0);
       expect(await names(page)).toHaveLength(3);
     });
 
-    test("undo returns a deleted goal to its place", async ({ page }) => {
-      await card(page, "Trip fund").getByRole("button", { name: "Delete" }).click();
+    test("undo returns a deleted goal", async ({ page }) => {
+      await removeFromPanel(page, "Trip fund");
       await page.getByRole("button", { name: "Undo" }).click();
       await expect(card(page, "Trip fund")).toBeVisible();
-      expect(await names(page)).toEqual([
-        "Emergency fund",
-        "Trip fund",
-        "Down payment",
-        "New laptop",
-      ]);
+      expect(await names(page)).toHaveLength(4);
     });
 
     test("the caret stays where the user typed", async ({ page }) => {
@@ -96,28 +97,28 @@ for (const size of [
       await expect(saved.getByText("Projected")).toHaveCount(0);
     });
 
-    test("a trailing dot is accepted and a linked account ignores the manual value", async ({
-      page,
-    }) => {
-      await edit(page, "Down payment").click();
-      const form = page.locator(".drawer");
-      await form.getByLabel("Saved so far").fill("");
-      await form.getByLabel("Saved so far").pressSequentially("12.");
-      await form.getByRole("checkbox", { name: "Checking 1001" }).check();
-      await form.getByRole("button", { name: "Save" }).click();
-      const trip = card(page, "Down payment");
-      await expect(trip.getByRole("button", { name: "Edit" })).toBeVisible();
-      await expect(trip).toContainText("$14,800");
+    test("linking an account sets saved from its balance", async ({ page }) => {
+      await open(page, "Down payment").click();
+      const row = page.locator("[data-prop='Accounts']");
+      await row.getByRole("button", { name: "Edit accounts" }).click();
+      await row.getByRole("checkbox", { name: "Checking 1001" }).check();
+      await row.getByRole("button", { name: "Save accounts" }).click();
+      await page.keyboard.press("Escape");
+      await expect(card(page, "Down payment")).toContainText("$14,800");
     });
 
     test("an account backs one goal", async ({ page }) => {
-      await edit(page, "Emergency fund").click();
-      await page.locator(".drawer").getByRole("checkbox", { name: "Checking 1001" }).check();
-      await page.locator(".drawer").getByRole("button", { name: "Save" }).click();
-      await edit(page, "Trip fund").click();
-      const box = page.locator(".drawer").getByRole("checkbox", { name: "Checking 1001" });
-      await expect(box).toBeDisabled();
-      await expect(page.locator(".drawer")).toContainText("Emergency fund");
+      await open(page, "Emergency fund").click();
+      const first = page.locator("[data-prop='Accounts']");
+      await first.getByRole("button", { name: "Edit accounts" }).click();
+      await first.getByRole("checkbox", { name: "Checking 1001" }).check();
+      await first.getByRole("button", { name: "Save accounts" }).click();
+      await page.keyboard.press("Escape");
+      await open(page, "Trip fund").click();
+      const row = page.locator("[data-prop='Accounts']");
+      await row.getByRole("button", { name: "Edit accounts" }).click();
+      await expect(row.getByRole("checkbox", { name: "Checking 1001" })).toBeDisabled();
+      await expect(row).toContainText("Emergency fund");
     });
 
     test("a goal past its target shows the target as saved", async ({ page }) => {
@@ -126,29 +127,19 @@ for (const size of [
       await expect(laptop).not.toContainText("$42,000");
     });
 
-    test("opening an editor leaves neighbours at their own height", async ({ page }) => {
+    test("opening a goal panel leaves neighbours at their own height", async ({ page }) => {
       const before = await card(page, "Down payment").boundingBox();
-      await edit(page, "Trip fund").click();
+      await open(page, "Trip fund").click();
       const after = await card(page, "Down payment").boundingBox();
       expect(after?.height ?? 0).toBeLessThanOrEqual((before?.height ?? 0) + 1);
-      const buttons = await card(page, "Down payment")
-        .getByRole("button", { name: "Delete" })
-        .boundingBox();
-      expect((buttons?.y ?? 0) - (after?.y ?? 0)).toBeLessThan(400);
     });
 
-    test("another Edit and Add goal are off while a form is open", async ({ page }) => {
-      await edit(page, "Trip fund").click();
-      await expect(edit(page, "Down payment")).toBeDisabled();
-      await expect(page.getByRole("button", { name: "Add goal" })).toBeDisabled();
-    });
-
-    test("Escape closes the editor and returns focus to Edit", async ({ page }) => {
-      await edit(page, "Trip fund").click();
-      await expect(page.locator(".drawer").getByLabel("Name")).toBeFocused();
+    test("Escape closes the panel and returns focus to the goal name", async ({ page }) => {
+      await open(page, "Trip fund").click();
+      await expect(panelOf(page, "Trip fund")).toBeVisible();
       await page.keyboard.press("Escape");
-      await expect(page.locator(".drawer")).toHaveCount(0);
-      await expect(edit(page, "Trip fund")).toBeFocused();
+      await expect(panelOf(page, "Trip fund")).toHaveCount(0);
+      await expect(open(page, "Trip fund")).toBeFocused();
     });
 
     test("Add goal puts focus in Name, in view, and Cancel returns focus", async ({ page }) => {
@@ -157,12 +148,6 @@ for (const size of [
       await expect(form.getByLabel("Name")).toBeInViewport();
       await page.keyboard.press("Escape");
       await expect(page.getByRole("button", { name: "Add goal" })).toBeFocused();
-    });
-
-    test("Save returns focus to the card Edit button", async ({ page }) => {
-      await edit(page, "Trip fund").click();
-      await page.locator(".drawer").getByRole("button", { name: "Save" }).click();
-      await expect(edit(page, "Trip fund")).toBeFocused();
     });
 
     test("target date is one control with a No date choice", async ({ page }) => {
@@ -189,12 +174,14 @@ for (const size of [
       );
     });
 
-    test("Late is not red and Edit lines up with the card text", async ({ page }) => {
-      await edit(page, "Trip fund").click();
-      await page.locator(".drawer").getByLabel("Target date").selectOption("2031-01");
-      await page.locator(".drawer").getByRole("button", { name: "Save" }).click();
-      const trip = card(page, "Trip fund");
-      const chip = trip.getByText("Late");
+    test("Late is not red", async ({ page }) => {
+      await open(page, "Trip fund").click();
+      const row = page.locator("[data-prop='Target month']");
+      await row.getByRole("button", { name: "Edit target month" }).click();
+      await row.getByLabel("target month", { exact: true }).selectOption("2031-01");
+      await row.getByRole("button", { name: "Save target month" }).click();
+      await page.keyboard.press("Escape");
+      const chip = card(page, "Trip fund").getByText("Late");
       await expect(chip).toBeVisible();
       const neg = await page.evaluate(() =>
         getComputedStyle(document.documentElement).getPropertyValue("--neg").trim(),
@@ -210,13 +197,6 @@ for (const size of [
         return out;
       }, neg);
       expect(color).not.toBe(probe);
-      const heading = await trip.locator("h2").boundingBox();
-      const label = await trip.getByRole("button", { name: "Edit" }).evaluate((el) => {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        return range.getBoundingClientRect().x;
-      });
-      expect(Math.abs(label - (heading?.x ?? 0))).toBeLessThan(14);
     });
   });
 }

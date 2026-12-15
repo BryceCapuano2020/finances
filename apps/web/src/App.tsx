@@ -10,7 +10,7 @@ import { TabBar } from "./components/TabBar.tsx";
 import { ToastProvider } from "./components/Toast.tsx";
 import { DataProvider, useData } from "./data.tsx";
 import { useFocusParam } from "./hooks/useFocusParam.ts";
-import { pageTitle } from "./lib/hashRoute.ts";
+import { objectOfPath, pageTitle } from "./lib/hashRoute.ts";
 import { needsReviewCount } from "./lib/reviewCount.ts";
 import { useLocation, useRoute, useRouteEffects } from "./router.ts";
 import { Accounts } from "./screens/Accounts.tsx";
@@ -23,6 +23,7 @@ import { LinkReview } from "./screens/connections/LinkReview.tsx";
 import { Dashboard } from "./screens/Dashboard.tsx";
 import { Display } from "./screens/Display.tsx";
 import { Goals } from "./screens/Goals.tsx";
+import { ObjectPage, ObjectPanel } from "./screens/objects/ObjectView.tsx";
 import { Rules } from "./screens/Rules.tsx";
 import { Review } from "./screens/review/Review.tsx";
 import { Transactions } from "./screens/Transactions.tsx";
@@ -87,7 +88,7 @@ const Shell = () => {
   const { snapshot, demo, refreshing } = useData();
   useRouteEffects(pageTitle(route));
   useFocusParam();
-  const Screen = SCREENS[route] ?? Dashboard;
+  const Screen = objectOfPath(route) ? ObjectPage : (SCREENS[route] ?? Dashboard);
   const reviewWaiting = needsReviewCount(snapshot) > 0;
   return (
     <Frame
@@ -103,6 +104,7 @@ const Shell = () => {
     >
       <ErrorBoundary resetKey={`${location.path}?${location.params}`} title={pageTitle(route)}>
         <Screen />
+        <ObjectPanel />
       </ErrorBoundary>
     </Frame>
   );

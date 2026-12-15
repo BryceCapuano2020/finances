@@ -1,7 +1,9 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
-import type { heroChip } from "../lib/hero.ts";
-
-export type CompareChipFigure = NonNullable<ReturnType<typeof heroChip>>;
+export interface CompareChipFigure {
+  arrow: "down" | "up";
+  amount: string;
+  tone: "pos" | "neutral" | "caution";
+}
 
 export const CompareChip = ({ chip, versus }: { chip: CompareChipFigure; versus: string }) => (
   <span className={`chip compare-chip ${chip.tone !== "neutral" ? chip.tone : ""}`}>

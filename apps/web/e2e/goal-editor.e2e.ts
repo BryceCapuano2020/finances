@@ -81,14 +81,11 @@ for (const size of [
   test.describe(`goal editor at ${size.width}`, () => {
     test.use({ viewport: size });
 
-    test("edit opens the goal in a drawer and keeps the cards in place", async ({ page }) => {
+    test("add opens a blank goal in a drawer and keeps the cards in place", async ({ page }) => {
       await open(page);
-      await page
-        .getByRole("region", { name: "Trip" })
-        .getByRole("button", { name: "Edit" })
-        .click();
+      await page.getByRole("button", { name: "Add goal" }).click();
       const card = page.locator(".drawer");
-      await expect(card.getByLabel("Name")).toHaveValue("Trip");
+      await expect(card.getByLabel("Name")).toHaveValue("");
       await expect(page.getByRole("button", { name: "Save" })).toHaveCount(1);
       const names = await page
         .locator(".cards > *")
@@ -125,10 +122,7 @@ for (const size of [
 
     test("accounts list asset accounts with clean names and balances", async ({ page }) => {
       await open(page);
-      await page
-        .getByRole("region", { name: "Trip" })
-        .getByRole("button", { name: "Edit" })
-        .click();
+      await page.getByRole("button", { name: "Add goal" }).click();
       const card = page.locator(".drawer");
       await expect(card.getByRole("checkbox")).toHaveCount(3);
       await expect(card.getByRole("checkbox", { name: "Checking Plus 1234" })).toBeVisible();
@@ -148,10 +142,7 @@ for (const size of [
 
     test("account checkboxes use the accent", async ({ page }) => {
       await open(page);
-      await page
-        .getByRole("region", { name: "Trip" })
-        .getByRole("button", { name: "Edit" })
-        .click();
+      await page.getByRole("button", { name: "Add goal" }).click();
       const box = page.locator(".drawer").getByRole("checkbox").first();
       const [accent, expected] = await box.evaluate((el) => [
         getComputedStyle(el).accentColor,
@@ -163,17 +154,15 @@ for (const size of [
 
     test("saved so far stays and follows the ticks", async ({ page }) => {
       await open(page);
-      await page
-        .getByRole("region", { name: "Rainy Day" })
-        .getByRole("button", { name: "Edit" })
-        .click();
+      await page.getByRole("button", { name: "Add goal" }).click();
       const card = page.locator(".drawer");
       const total = card.locator(".goal-saved");
       await expect(total).toContainText("Saved so far");
-      await expect(total).toContainText("$12,345");
+      await card.getByRole("checkbox", { name: "Roth IRA 5678" }).check();
+      await expect(total).toContainText("$45,000");
       await card.getByRole("checkbox", { name: "Venmo" }).check();
-      await expect(total).toContainText("$12,465");
-      await card.getByRole("checkbox", { name: "Checking Plus 1234" }).uncheck();
+      await expect(total).toContainText("$45,120");
+      await card.getByRole("checkbox", { name: "Roth IRA 5678" }).uncheck();
       await card.getByRole("checkbox", { name: "Venmo" }).uncheck();
       await expect(total).toContainText("Saved so far");
     });
@@ -187,17 +176,9 @@ for (const size of [
       await expect(target).toHaveValue("$100,000");
       await card.getByLabel("Monthly").pressSequentially("1250.5");
       await expect(card.getByLabel("Monthly")).toHaveValue("$1,250.5");
-      await page.keyboard.press("Escape");
-      await page
-        .getByRole("region", { name: "Trip" })
-        .getByRole("button", { name: "Edit" })
-        .click();
-      await expect(page.locator(".drawer").getByLabel("Target", { exact: true })).toHaveValue(
-        "$4,000",
-      );
     });
 
-    test("target date saves and flags a late projection", async ({ page }) => {
+    test("target month saves from the panel and flags a late projection", async ({ page }) => {
       const patches = requests(page, "PATCH", "/api/goals");
       await open(page, { "PATCH /api/goals/g2": respond(200, {}) });
       const rainy = page.getByRole("region", { name: "Rainy Day" });
@@ -205,10 +186,14 @@ for (const size of [
       await expect(rainy.getByText("Late")).toBeVisible();
       const trip = page.getByRole("region", { name: "Trip" });
       await expect(trip.getByText("Late")).toHaveCount(0);
-      await trip.getByRole("button", { name: "Edit" }).click();
-      const drawer = page.locator(".drawer");
-      await drawer.getByLabel("Target date").selectOption("2031-01");
-      await drawer.getByRole("button", { name: "Save" }).click();
+      await trip.getByRole("button", { name: "Trip" }).click();
+      const row = page
+        .getByRole("complementary", { name: "Trip details" })
+        .locator("[data-prop='Target month']");
+      await row.getByRole("button", { name: "Edit target month" }).click();
+      await row.getByLabel("target month", { exact: true }).selectOption("2031-01");
+      await row.getByRole("button", { name: "Save target month" }).click();
+      await page.keyboard.press("Escape");
       await expect(trip).toContainText("Jan 2031");
       await expect(trip.getByText("Late")).toBeVisible();
       expect(patches[0]?.body).toMatchObject({ targetMonth: "2031-01" });
@@ -228,15 +213,18 @@ for (const size of [
       });
       await page
         .getByRole("region", { name: "Trip" })
+        .getByRole("button", { name: "Trip" })
+        .click();
+      await page
+        .getByRole("complementary", { name: "Trip details" })
         .getByRole("button", { name: "Delete" })
         .click();
       await expect(page.getByRole("region", { name: "Trip" })).toHaveCount(0);
       expect(dialogs).toBe(0);
-      expect(deletes).toHaveLength(0);
+      expect(deletes).toHaveLength(1);
       await page.getByRole("button", { name: "Undo" }).click();
       await expect(page.getByRole("region", { name: "Trip" })).toBeVisible();
-      expect(deletes).toHaveLength(0);
-      expect(posts).toHaveLength(0);
+      expect(posts).toHaveLength(1);
     });
 
     test("cards in a row share top and height at rest", async ({ page }) => {

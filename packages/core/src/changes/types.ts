@@ -29,7 +29,24 @@ export interface AgentCall {
   sessionId?: string;
 }
 
+export const OBJECT_KINDS = [
+  "transaction",
+  "merchant",
+  "category",
+  "account",
+  "goal",
+  "rule",
+] as const;
+
+export type ObjectKind = (typeof OBJECT_KINDS)[number];
+
+export interface ObjectRef {
+  kind: ObjectKind;
+  id: string;
+}
+
 export interface ChangeFilter {
+  object?: ObjectRef;
   connection?: string;
   tool?: string;
   sessionId?: string;

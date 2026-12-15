@@ -1,0 +1,49 @@
+import { type ObjectTarget, objectOfPath, panelObject } from "../../lib/hashRoute.ts";
+import { setParams, useLocation } from "../../router.ts";
+import { GoalObject } from "./GoalObject.tsx";
+import { MerchantObject } from "./MerchantObject.tsx";
+
+export interface ObjectProps {
+  id: string;
+  variant: "panel" | "page";
+  onClose: () => void;
+}
+
+const OBJECTS = { merchant: MerchantObject, goal: GoalObject };
+
+const ObjectBody = ({ target, ...rest }: Omit<ObjectProps, "id"> & { target: ObjectTarget }) => {
+  const Body = OBJECTS[target.kind];
+  return <Body id={target.id} {...rest} />;
+};
+
+export const ObjectPanel = () => {
+  const { path, params } = useLocation();
+  const target = panelObject(params);
+  if (!target || objectOfPath(path)) return null;
+  const close = () => {
+    const next = new URLSearchParams(params);
+    next.delete(target.kind);
+    next.delete("via");
+    setParams(next, "push");
+  };
+  return (
+    <ObjectBody
+      key={`${target.kind}:${target.id}`}
+      target={target}
+      variant="panel"
+      onClose={close}
+    />
+  );
+};
+
+export const ObjectPage = () => {
+  const target = objectOfPath(useLocation().path);
+  return target ? (
+    <ObjectBody
+      key={`${target.kind}:${target.id}`}
+      target={target}
+      variant="page"
+      onClose={() => window.history.back()}
+    />
+  ) : null;
+};

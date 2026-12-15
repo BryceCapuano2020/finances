@@ -7,36 +7,43 @@ const card = (page: Page, name: string) => page.getByRole("region", { name });
 test.describe("goals third pass", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("drawer Saved so far matches the card for a goal at target", async ({ page }) => {
+  test("the panel Saved matches the card for a goal at target", async ({ page }) => {
     await openDemo(page, "/plan/goals");
     await expect(card(page, "New laptop").locator(".value")).toHaveText("$3,000");
-    await card(page, "New laptop").getByRole("button", { name: "Edit" }).click();
-    await expect(editor(page).locator(".goal-saved .num")).toHaveText("$3,000");
+    await card(page, "New laptop").getByRole("button", { name: "New laptop" }).click();
+    await expect(page.locator(".obj-figure .value")).toHaveText("$3,000");
   });
 
-  test("drawer account list uses the row names", async ({ page }) => {
+  test("the panel account list uses the row names", async ({ page }) => {
     await openDemo(page, "/plan/goals");
-    await card(page, "Trip fund").getByRole("button", { name: "Edit" }).click();
-    await expect(editor(page).getByRole("checkbox", { name: "Checking 1001" })).toBeVisible();
-    await expect(editor(page).getByRole("checkbox", { name: /Example Bank/ })).toHaveCount(0);
+    await card(page, "Trip fund").getByRole("button", { name: "Trip fund" }).click();
+    const row = page.locator("[data-prop='Accounts']");
+    await row.getByRole("button", { name: "Edit accounts" }).click();
+    await expect(row.getByRole("checkbox", { name: "Checking 1001" })).toBeVisible();
+    await expect(row.getByRole("checkbox", { name: /Example Bank/ })).toHaveCount(0);
   });
 
-  test("Escape on an edited goal shows Discarded changes with Undo", async ({ page }) => {
+  test("Escape on an in-place edit cancels it without a toast and keeps the panel open", async ({
+    page,
+  }) => {
     await openDemo(page, "/plan/goals");
-    await card(page, "Trip fund").getByRole("button", { name: "Edit" }).click();
-    await editor(page).getByLabel("Name").fill("Trip fund 2");
+    await card(page, "Trip fund").getByRole("button", { name: "Trip fund" }).click();
+    const name = page.locator(".obj-head [data-prop='Name']");
+    await name.getByRole("button", { name: "Edit name" }).click();
+    await name.getByRole("textbox", { name: "name" }).fill("Trip fund 2");
     await page.keyboard.press("Escape");
-    await expect(editor(page)).toHaveCount(0);
-    await expect(page.locator(".toast")).toContainText("Discarded changes to Trip fund");
-    await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
-    await expect(editor(page).getByLabel("Name")).toHaveValue("Trip fund 2");
+    await expect(name.getByRole("textbox")).toHaveCount(0);
+    await expect(name).toContainText("Trip fund");
+    await expect(name).not.toContainText("Trip fund 2");
+    await expect(page.getByRole("complementary", { name: "Trip fund details" })).toBeVisible();
+    await expect(page.locator(".toast")).toHaveCount(0);
   });
 
-  test("Escape on an unchanged goal shows no toast", async ({ page }) => {
+  test("Escape on an unchanged goal closes the panel with no toast", async ({ page }) => {
     await openDemo(page, "/plan/goals");
-    await card(page, "Trip fund").getByRole("button", { name: "Edit" }).click();
+    await card(page, "Trip fund").getByRole("button", { name: "Trip fund" }).click();
     await page.keyboard.press("Escape");
-    await expect(editor(page)).toHaveCount(0);
+    await expect(page.getByRole("complementary", { name: "Trip fund details" })).toHaveCount(0);
     await expect(page.locator(".toast")).toHaveCount(0);
   });
 });

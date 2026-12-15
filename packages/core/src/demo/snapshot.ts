@@ -21,7 +21,10 @@ export const demoSnapshot = (): Snapshot => {
       offCategoryIds: [],
       sinkingFunds: [{ categoryId: "travel", targetCents: 90_000, dueDate: "2031-07-12" }],
     },
-    paybackLinks: [{ id: "pl2", chargeId: "t-gear", paybackId: "t-lee", confirmed: true }],
+    paybackLinks: [
+      { id: "pl2", chargeId: "t-gear", paybackId: "t-lee", confirmed: true },
+      { id: "pl3", chargeId: "t-market-split", paybackId: "t-market-lee", confirmed: true },
+    ],
     tags: [
       { id: "trip", name: "trip" },
       { id: "work", name: "work" },

@@ -7,10 +7,12 @@ import { ErrorText } from "../../components/ErrorText.tsx";
 import { Select } from "../../components/Select.tsx";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
+import { useOpenObject } from "../../hooks/useOpenObject.ts";
 import { fullDate, shortDate } from "../../lib/dates.ts";
 import { formatCents } from "../../lib/format.ts";
 import { ruleHref } from "../../lib/hashRoute.ts";
 import { displayName, type Transaction } from "../../lib/merchant.ts";
+import { merchantTarget } from "../../lib/objectData.ts";
 import type { NetCost } from "../../lib/paybacks.ts";
 import { categoryRule } from "../../lib/ruleSource.ts";
 import { whenView } from "../../lib/ruleView.ts";
@@ -50,7 +52,8 @@ export const Panel = ({
   const [notes, setNotes] = useState(tx.notes);
   const [picked, setPicked] = useState(false);
   const [error, setError] = useState("");
-  const { title } = useRowTitle(tx);
+  const { title, venmo } = useRowTitle(tx);
+  const openObject = useOpenObject();
   const category = categories.find((c) => c.id === tx.categoryId);
   const source = categoryRule(snapshot.rules, tx);
   const amount = txAmount(tx, category, false);
@@ -90,7 +93,20 @@ export const Panel = ({
   return (
     <Drawer label="Transaction details" onClose={closeSaving}>
       <div className="row-between">
-        <h2>{title}</h2>
+        <h2>
+          {venmo ? (
+            title
+          ) : (
+            <button
+              type="button"
+              className="obj-link"
+              data-open-merchant
+              onClick={() => openObject(merchantTarget(tx), "tx")}
+            >
+              {title}
+            </button>
+          )}
+        </h2>
         <button
           type="button"
           className="btn ghost icon-only"

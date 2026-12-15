@@ -21,19 +21,11 @@ for (const size of [
       await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
     });
 
-    test("opening an editor moves no card and no button", async ({ page }) => {
+    test("opening a goal panel moves no card", async ({ page }) => {
       const before = await boxes(page);
-      const buttons = await page
-        .locator(".goal-actions button")
-        .evaluateAll((els) => els.map((e) => JSON.stringify(e.getBoundingClientRect().toJSON())));
-      await card(page, "Trip fund").getByRole("button", { name: "Edit" }).click();
-      await expect(editor(page)).toBeVisible();
-      expect(await boxes(page)).toEqual(before);
-      expect(
-        await page
-          .locator(".goal-actions button")
-          .evaluateAll((els) => els.map((e) => JSON.stringify(e.getBoundingClientRect().toJSON()))),
-      ).toEqual(buttons);
+      await card(page, "Trip fund").getByRole("button", { name: "Trip fund" }).click();
+      await expect(page.getByRole("complementary", { name: "Trip fund details" })).toBeVisible();
+      await expect.poll(() => boxes(page)).toEqual(before);
     });
 
     test("Add goal moves no card either", async ({ page }) => {
@@ -41,12 +33,6 @@ for (const size of [
       await page.getByRole("button", { name: "Add goal" }).click();
       await expect(editor(page)).toBeVisible();
       expect(await boxes(page)).toEqual(before);
-    });
-
-    test("Delete is off on every goal while a form is open", async ({ page }) => {
-      await card(page, "Trip fund").getByRole("button", { name: "Edit" }).click();
-      for (const name of ["Emergency fund", "Trip fund", "Down payment", "New laptop"])
-        await expect(card(page, name).getByRole("button", { name: "Delete" })).toBeDisabled();
     });
 
     test("an invalid Save keeps Save in view and focuses the first invalid field", async ({
@@ -68,9 +54,10 @@ for (const size of [
       await editor(page).getByLabel("Name").fill("Bike");
       await editor(page).getByLabel("Target", { exact: true }).fill("500");
       await editor(page).getByRole("button", { name: "Save" }).click();
-      await card(page, "Bike").getByRole("button", { name: "Edit" }).click();
-      await expect(editor(page).getByLabel("Monthly")).toHaveValue("");
-      await expect(editor(page).getByLabel("Saved so far")).toHaveValue("");
+      await card(page, "Bike").getByRole("button", { name: "Bike" }).click();
+      const panel = page.getByRole("complementary", { name: "Bike details" });
+      await expect(panel.locator("[data-prop='Monthly plan'] .obj-empty")).toBeVisible();
+      await expect(panel.locator("[data-prop='Target month'] .obj-empty")).toBeVisible();
     });
   });
 }

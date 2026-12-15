@@ -12,10 +12,13 @@ for (const size of [
       await openDemo(page, "/plan/goals");
       const card = page.getByRole("region", { name: "Emergency fund" });
       await expect(card).toContainText("$16,800");
-      await card.getByRole("button", { name: "Edit" }).click();
-      await page.getByRole("checkbox", { name: "Checking 1001" }).check();
-      await expect(page.getByRole("checkbox", { name: "Monarch history" })).toHaveCount(0);
-      await page.getByRole("button", { name: "Save" }).click();
+      await card.getByRole("button", { name: "Emergency fund" }).click();
+      const row = page.locator("[data-prop='Accounts']");
+      await row.getByRole("button", { name: "Edit accounts" }).click();
+      await row.getByRole("checkbox", { name: "Checking 1001" }).check();
+      await expect(row.getByRole("checkbox", { name: "Monarch history" })).toHaveCount(0);
+      await row.getByRole("button", { name: "Save accounts" }).click();
+      await page.keyboard.press("Escape");
       await expect(card).toContainText("$14,800");
       await expect(card.getByText("Projected")).toBeVisible();
     });

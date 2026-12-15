@@ -1,4 +1,4 @@
-import type { ChangeBatch, ChangeEntity } from "@finances/core";
+import type { ChangeBatch, ChangeEntity, ObjectRef } from "@finances/core";
 import { changeBatch } from "./read.ts";
 import { TRACKED } from "./tracked.ts";
 
@@ -28,3 +28,14 @@ export const objectChanges = async (
     b ? [{ ...b, rows: b.rows.filter((r) => r.entity === entity && r.entityId === id) }] : [],
   );
 };
+
+export interface ObjectScope {
+  tables: string;
+  key: string | null;
+  label: string | null;
+}
+
+export const objectScope = ({ kind, id }: ObjectRef): ObjectScope =>
+  kind === "merchant"
+    ? { tables: JSON.stringify(tablesOf("transaction")), key: null, label: id }
+    : { tables: JSON.stringify(tablesOf(kind)), key: JSON.stringify([id]), label: null };

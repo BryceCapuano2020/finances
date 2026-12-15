@@ -29,6 +29,11 @@ export const setParams = (params: URLSearchParams, mode: "push" | "replace"): vo
   announce();
 };
 
+export const navigate = (hash: string): void => {
+  window.history.pushState(null, "", hash);
+  announce();
+};
+
 export const useLocation = (): Location => {
   const [location, setLocation] = useState(read);
   useEffect(() => {

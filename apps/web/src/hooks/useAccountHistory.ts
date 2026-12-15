@@ -6,10 +6,10 @@ import { useData } from "../data.tsx";
 
 const SPARK_DAYS = 90;
 
-export const useAccountHistory = (): DatedBalance[] => {
+export const useAccountHistory = (days = SPARK_DAYS): DatedBalance[] => {
   const { demo, today } = useData();
   const [rows, setRows] = useState<DatedBalance[]>([]);
-  const from = addDays(today, -SPARK_DAYS);
+  const from = addDays(today, -days);
 
   useEffect(() => {
     let cancelled = false;
