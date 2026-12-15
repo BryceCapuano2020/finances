@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billShownCents, planFigure, planSums, sectionSums } from "./plan-figures.ts";
+import { planFigure, planSums, sectionSums } from "./plan-figures.ts";
 
 const row = (plannedCents: number, spentCents: number) => ({ plannedCents, spentCents });
 
@@ -58,32 +58,5 @@ describe("sectionSums", () => {
     ],
   ])("%s", (_, sections, expected) => {
     expect(sectionSums(sections)).toEqual(expected);
-  });
-});
-
-describe("billShownCents", () => {
-  it.each([
-    [
-      "a paid bill shows what was paid",
-      { plannedCents: 10000, spentCents: 8700, unpaidCents: 0 },
-      8700,
-    ],
-    [
-      "an unpaid bill shows its plan",
-      { plannedCents: 45000, spentCents: 0, unpaidCents: 45000 },
-      45000,
-    ],
-    [
-      "a part paid bill shows its plan",
-      { plannedCents: 12000, spentCents: 6000, unpaidCents: 6000 },
-      12000,
-    ],
-    [
-      "a bill with nothing paid or due shows its plan",
-      { plannedCents: 1600, spentCents: 0, unpaidCents: 0 },
-      1600,
-    ],
-  ])("%s", (_, bill, shown) => {
-    expect(billShownCents(bill)).toBe(shown);
   });
 });
