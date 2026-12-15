@@ -71,6 +71,29 @@ test.describe("calendar shows every transaction", () => {
 });
 
 test.describe("breakdown Other", () => {
+  test("sorts by amount and its bar follows the same scale", async ({ page }) => {
+    await openDemo(page, "/spending");
+    const rows = await page.locator(".breakdown > ul > li").evaluateAll((items) =>
+      items.map((li) => {
+        const fill = li.querySelector(":scope > .bar-track .bar-fill");
+        const track = li.querySelector(":scope > .bar-track");
+        const amount = li.querySelector(":scope > .amount")?.textContent ?? "";
+        return {
+          name: li.getAttribute("data-category"),
+          amount: Number(amount.replace(/[^0-9.]/g, "")),
+          fill:
+            fill && track
+              ? fill.getBoundingClientRect().width / track.getBoundingClientRect().width
+              : 0,
+        };
+      }),
+    );
+    const amounts = rows.map((r) => r.amount);
+    expect(amounts).toEqual([...amounts].sort((a, b) => b - a));
+    const peak = Math.max(...amounts);
+    for (const r of rows) expect(r.fill).toBeCloseTo(r.amount / peak, 1);
+  });
+
   test("clicking Other opens the categories inside it", async ({ page }) => {
     await openDemo(page, "/spending");
     const other = page.getByRole("button", { name: /Other/ });

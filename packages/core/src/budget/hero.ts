@@ -65,7 +65,7 @@ const breakdownOf = (
   const inside = ranked.slice(BREAKDOWN_SIZE).map(slice);
   const rest = inside.reduce((total, s) => total + s.cents, 0);
   const other = { categoryId: null, name: "Other", group: "Other", cents: rest, inside };
-  return ranked.length > BREAKDOWN_SIZE ? [...top, other] : top;
+  return ranked.length > BREAKDOWN_SIZE ? [...top, other].sort((a, b) => b.cents - a.cents) : top;
 };
 
 export const periodBreakdown = (snapshot: Snapshot, from: IsoDate, to: IsoDate): BreakdownSlice[] =>

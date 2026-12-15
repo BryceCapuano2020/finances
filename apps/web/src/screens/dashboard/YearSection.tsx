@@ -8,7 +8,12 @@ import { monthLabel, monthName } from "../../lib/dates.ts";
 import { formatDollars, formatNet } from "../../lib/format.ts";
 import { heroChip } from "../../lib/hero.ts";
 import { coreSnapshot } from "../../lib/merchant.ts";
-import { categoryChanges, lastYearSpan, yearMonths } from "../../lib/yearSection.ts";
+import {
+  categoryChanges,
+  lastYearSpan,
+  priorYearCovered,
+  yearMonths,
+} from "../../lib/yearSection.ts";
 
 const Figure = ({ label, value }: { label: string; value: string }) => (
   <div className="hero-fig">
@@ -29,13 +34,16 @@ export const YearSection = () => {
     [snapshot, year, today, historyFrom, selected],
   );
   const span = lastYearSpan(year, today);
+  const covered = priorYearCovered(snapshot, year, historyFrom);
   const rows = useMemo(
     () =>
-      categoryChanges(
-        periodBreakdown(snapshot, span.from, span.to),
-        periodBreakdown(snapshot, span.priorFrom, span.priorTo),
-      ),
-    [snapshot, span.from, span.to, span.priorFrom, span.priorTo],
+      covered
+        ? categoryChanges(
+            periodBreakdown(snapshot, span.from, span.to),
+            periodBreakdown(snapshot, span.priorFrom, span.priorTo),
+          )
+        : [],
+    [snapshot, covered, span.from, span.to, span.priorFrom, span.priorTo],
   );
   return (
     <section className="year-section" aria-label="Year">

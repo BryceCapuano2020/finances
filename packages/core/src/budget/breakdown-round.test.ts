@@ -18,7 +18,7 @@ describe("periodBreakdown rounding", () => {
   });
 
   it("adds the rows inside Other up to Other", () => {
-    const other = slices.at(-1);
+    const other = slices.find((s) => s.categoryId === null);
     expect(other?.inside?.reduce((t, s) => t + s.cents, 0)).toBe(other?.cents);
   });
 
