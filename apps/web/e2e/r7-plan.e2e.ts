@@ -159,3 +159,46 @@ test("at 1024 the page does not scroll sideways and the sinking fund lines up", 
   });
   expect(gap).toBeLessThan(2);
 });
+
+test("Set on an unplanned category opens the plan editor and moves the row back", async ({
+  page,
+}) => {
+  await openDemo(page, "/plan");
+  await againstPlan(page);
+  await expect(row(page, "Unplanned", "Uncategorized").getByRole("button")).toHaveCount(0);
+  await row(page, "Flexible", "Groceries")
+    .getByRole("button", { name: "Edit plan for Groceries" })
+    .click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Enter");
+  const set = row(page, "Unplanned", "Groceries").getByRole("button", {
+    name: "Set plan for Groceries",
+  });
+  await expect(set).toBeFocused();
+  await expect(row(page, "Unplanned", "Groceries").locator(".bar")).toHaveCount(0);
+  await set.click();
+  await expect(page.getByLabel("Plan for Groceries")).toBeFocused();
+  await page.keyboard.type("450");
+  await page.keyboard.press("Enter");
+  await expect(
+    row(page, "Flexible", "Groceries").getByRole("button", { name: "Edit plan for Groceries" }),
+  ).toBeFocused();
+  await expect(row(page, "Unplanned", "Groceries")).toHaveCount(0);
+});
+
+test("on a phone each plan figure has its label above it", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openDemo(page, "/plan");
+  await againstPlan(page);
+  const cells = row(page, "Flexible", "Groceries").locator("td[data-label]");
+  await expect(cells).toHaveCount(3);
+  const labels = await cells.evaluateAll((els) =>
+    els.map((e) => getComputedStyle(e, "::before").content),
+  );
+  expect(labels).toEqual(['"Spent"', '"Plan"', '"Left"']);
+  const stacked = await cells.evaluateAll((els) =>
+    els.map((e) => getComputedStyle(e).flexDirection),
+  );
+  expect(stacked).toEqual(["column", "column", "column"]);
+});

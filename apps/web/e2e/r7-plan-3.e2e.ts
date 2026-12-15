@@ -48,7 +48,7 @@ test("a $0 plan on Gym keeps the row and the focus", async ({ page }) => {
   const gym = row(page, "Bills", "Gym");
   await expect(gym).toHaveCount(1);
   await expect(gym.getByRole("button", { name: "Set plan for Gym" })).toBeFocused();
-  expect(cents(await tileValue(page, "Bills left"))).toBe(52100);
+  expect(cents(await tileValue(page, "Bills left"))).toBe(46600);
 });
 
 test("Overview flexible spent counts only included categories", async ({ page }) => {

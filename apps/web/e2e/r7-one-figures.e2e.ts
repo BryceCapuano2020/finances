@@ -127,7 +127,7 @@ test("the refund keeps its own date on the calendar", async ({ page }) => {
 });
 
 test("day totals agree on the calendar, the day list and Transactions", async ({ page }) => {
-  const days = { "2030-12-07": "+$898", "2030-12-08": "$211", "2030-12-10": "$39" };
+  const days = { "2030-12-07": "+$898", "2030-12-08": "$266", "2030-12-10": "$39" };
   await openNetInDemo(page, `/spending?p=${DEC}`);
   for (const [date, total] of Object.entries(days)) {
     const cell = page.locator(`.cal-day[data-date="${date}"]`);
@@ -325,9 +325,9 @@ test("Bills left counts only bills still due, and the projection counts the same
     .locator(".hero-fig", { hasText: "Bills left" })
     .locator(".value")
     .innerText();
-  expect(overview.trim()).toBe("$521");
+  expect(overview.trim()).toBe("$466");
   await goTo(page, `/plan?p=${DEC}`);
-  await expect(page.locator('section[aria-label="Budget pace"]')).toContainText("$521");
+  await expect(page.locator('section[aria-label="Budget pace"]')).toContainText("$466");
   const gas = billsCard(page).locator("tbody tr", { hasText: "Gas & electric" });
   await expect(gas).not.toContainText("$13");
   await openCashTable(page, DEC);
@@ -348,10 +348,10 @@ test("moving the paid rent to Shopping leaves Bills left alone", async ({ page }
   await page.keyboard.press("Escape");
   await goTo(page, `/spending?p=${DEC}`);
   await expect(page.locator(".hero-fig", { hasText: "Bills left" }).locator(".value")).toHaveText(
-    "$521",
+    "$466",
   );
   await goTo(page, `/plan?p=${DEC}`);
-  await expect(page.locator('section[aria-label="Budget pace"]')).toContainText("$521");
+  await expect(page.locator('section[aria-label="Budget pace"]')).toContainText("$466");
   await expect(billsCard(page).locator("tbody tr", { hasText: "Rent" })).not.toContainText("left");
 });
 

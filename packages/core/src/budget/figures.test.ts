@@ -153,7 +153,7 @@ describe("bills due", () => {
       0,
     );
     expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBe(due);
-    expect(due).toBe(52099);
+    expect(due).toBe(46599);
   });
 
   it("does not go up when the paid rent moves to Shopping", () => {

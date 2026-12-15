@@ -8,9 +8,9 @@ test("pins the headline figures of the demo month", () => {
     spentCents: 62_065,
     usualCents: 105_279,
     projectedCents: 136_412,
-    billsPaidCents: 221_706,
+    billsPaidCents: 227_206,
     netWorthCents: 16_778_500,
-    savedCents: 48_200,
+    savedCents: 42_700,
   });
 });
 

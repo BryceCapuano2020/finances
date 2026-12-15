@@ -88,7 +88,7 @@ const Figures = ({
   if (row.hidden && view === "plan") return <td className="r" colSpan={2} />;
   if (view === "plan" && quiet)
     return (
-      <td className="num r" colSpan={2}>
+      <td className="num r" colSpan={2} data-label="Plan">
         <PlanCell name={row.name} cents={row.plannedCents} readOnly={readOnly} onSave={onPlanned} />
       </td>
     );
@@ -109,10 +109,10 @@ const Figures = ({
   }
   return (
     <>
-      <td className="num r">
+      <td className="num r" data-label="Plan">
         <PlanCell name={row.name} cents={row.plannedCents} readOnly={readOnly} onSave={onPlanned} />
       </td>
-      <td className="num r">
+      <td className="num r" data-label={figure ? "Left" : undefined}>
         {!figure ? null : figure.overCents > 0 ? (
           <span className="chip neg">{overLabel(figure.overCents)}</span>
         ) : (
@@ -219,7 +219,10 @@ export const PlanGroup = ({
                   />
                 ) : null}
               </td>
-              <td className={`num r ${r.spentCents < 0 ? "pos" : ""}`}>
+              <td
+                className={`num r ${r.spentCents < 0 ? "pos" : ""}`}
+                data-label={avg ? undefined : "Spent"}
+              >
                 {formatNet(r.spentCents)}
               </td>
               <Figures

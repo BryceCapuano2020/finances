@@ -4175,6 +4175,27 @@ tr:focus-within .account-actions .btn.icon-only,
     justify-content: flex-start;
   }
 }
+@media (max-width: 640px) {
+  .plan-row > td[data-label] {
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: flex-start;
+  }
+  .plan-row > td[data-label] .plan-value,
+  .plan-row > td[data-label] .plan-set {
+    margin-block: -12px;
+    padding-right: 0;
+  }
+  .plan-row > td[data-label]:nth-child(3) {
+    align-items: flex-start;
+  }
+  .plan-row > td[data-label]::before {
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--text-2);
+  }
+}
 
 /* wealth and settings motion */
 .swap-in {
