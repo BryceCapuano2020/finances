@@ -18,6 +18,11 @@ export const openDemo = async (page: Page, route: string) => {
   await page.locator("main h1").waitFor();
 };
 
+export const openNetInDemo = async (page: Page, route: string) => {
+  await page.goto(`/?demo=net-in#${route}`);
+  await page.locator("main h1").waitFor();
+};
+
 export const goTo = (page: Page, route: string) =>
   page.evaluate((hash) => {
     window.location.hash = hash;

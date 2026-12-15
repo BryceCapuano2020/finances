@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openDemo } from "./helpers.ts";
+import { openDemo, openNetInDemo } from "./helpers.ts";
 
 test.describe("calendar shows every transaction", () => {
   test("a transfer day has one grouped marker and a collapsed Transfers group", async ({
@@ -120,7 +120,7 @@ test.describe("spending list fixes", () => {
   });
 
   test("a refunded category inside Other has no bar and shows a credit", async ({ page }) => {
-    await openDemo(page, "/spending");
+    await openNetInDemo(page, "/spending");
     await page.getByRole("button", { name: /Other/ }).click();
     const rows = page.locator(".breakdown .inside li");
     const last = rows.last();

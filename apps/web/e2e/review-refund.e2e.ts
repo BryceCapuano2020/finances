@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openDemo } from "./helpers.ts";
+import { openNetInDemo } from "./helpers.ts";
 
 const card = (page: Page) => page.locator(".rv-card").first();
 
@@ -17,7 +17,7 @@ for (const [name, size] of [
     test.use({ viewport: size });
 
     test("shows as a review item and confirming clears it", async ({ page }) => {
-      await openDemo(page, "/review");
+      await openNetInDemo(page, "/review");
       await gotoRefund(page);
       await expect(card(page).getByRole("button", { name: /Confirm/ })).toBeVisible();
       await expect(card(page).getByRole("button", { name: /Exclude/ })).toBeVisible();

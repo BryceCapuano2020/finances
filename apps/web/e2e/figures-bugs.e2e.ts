@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { openDemo } from "./helpers.ts";
+import { openDemo, openNetInDemo } from "./helpers.ts";
 
 const NOV = "p=month:2030-11-01";
 const DEC = "p=month:2030-12-01";
@@ -114,7 +114,7 @@ test.describe("figures add up", () => {
   });
 
   test("a net-in node keeps one sign in the amount and the chip", async ({ page }) => {
-    await flow(page, DEC);
+    await openNetInDemo(page, `/spending?view=cashflow&${DEC}`);
     await press(page, "Compare to avg month");
     const value = page.locator('.sankey-node[data-id="in:shopping"] .sankey-value');
     await expect(value).toContainText("+$");

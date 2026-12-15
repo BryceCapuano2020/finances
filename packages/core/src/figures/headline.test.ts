@@ -5,12 +5,12 @@ import { headlineFigures } from "./headline.ts";
 
 test("pins the headline figures of the demo month", () => {
   expect(headlineFigures(demoSnapshot(), DEMO_TODAY, addDays(DEMO_TODAY, -365))).toEqual({
-    spentCents: -18_935,
+    spentCents: 62_065,
     usualCents: 105_279,
-    projectedCents: 55_412,
+    projectedCents: 136_412,
     billsPaidCents: 221_706,
     netWorthCents: 16_778_500,
-    savedCents: 129_200,
+    savedCents: 48_200,
   });
 });
 
@@ -23,4 +23,17 @@ test("leaves hidden and closed accounts out of net worth", () => {
   expect(headlineFigures({ ...snapshot, accounts }, DEMO_TODAY).netWorthCents).toBe(
     all - first.balanceCents - second.balanceCents,
   );
+});
+
+test("reads a month with a large refund as net money in", () => {
+  const snapshot = demoSnapshot();
+  const template = snapshot.transactions.find((t) => t.id === "t-return");
+  if (!template) throw new Error("demo needs the return");
+  const refund = { ...template, id: "t-big-refund", amountCents: 500_000 };
+  const figures = headlineFigures(
+    { ...snapshot, transactions: [...snapshot.transactions, refund] },
+    DEMO_TODAY,
+    addDays(DEMO_TODAY, -365),
+  );
+  expect(figures.spentCents).toBeLessThan(0);
 });

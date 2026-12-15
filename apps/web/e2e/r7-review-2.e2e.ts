@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { goTo, openDemo } from "./helpers.ts";
+import { goTo, openDemo, openNetInDemo } from "./helpers.ts";
 
 const card = (page: Page) => page.locator(".rv-card").first();
 const title = (page: Page) => card(page).locator("h2");
@@ -41,7 +41,7 @@ test("a double click on Confirm confirms two cards in order", async ({ page }) =
 });
 
 test("a refund card says Confirm and its toast names the effect", async ({ page }) => {
-  await openDemo(page, "/review");
+  await openNetInDemo(page, "/review");
   await reach(page, "Trailhead Outfitters Return");
   await expect(card(page).locator(".chip", { hasText: "Refund" })).toBeVisible();
   await expect(card(page).getByRole("button", { name: /Subtract/ })).toHaveCount(0);

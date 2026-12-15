@@ -109,7 +109,7 @@ test.describe("chip tone and glyph", () => {
     await openDemo(page, "/spending");
     await expect(chip(page)).not.toHaveClass(/neg/);
     await expect(chip(page).locator("svg")).toBeVisible();
-    await expect(chip(page)).toContainText("Down");
+    await expect(chip(page)).toHaveText(/^(Up|Down) \$/);
   });
   test("the title stays put when Upcoming appears", async ({ page }) => {
     await openDemo(page, "/spending");

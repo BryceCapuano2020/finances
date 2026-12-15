@@ -1,5 +1,6 @@
 import {
   type BreakdownSlice,
+  flexibleAverage,
   flexibleSpentCents,
   type IsoDate,
   type IsoMonth,
@@ -18,17 +19,28 @@ export interface YearMonths {
   totalCents: number;
 }
 
-export const yearMonths = (snapshot: Snapshot, year: number, today: IsoDate): YearMonths => {
+const averageMonthOf = (year: number, today: IsoDate, selected?: IsoMonth): IsoMonth =>
+  selected?.startsWith(String(year))
+    ? selected
+    : monthOf(today).startsWith(String(year))
+      ? monthOf(today)
+      : `${year}-12`;
+
+export const yearMonths = (
+  snapshot: Snapshot,
+  year: number,
+  today: IsoDate,
+  historyFrom?: IsoDate,
+  selected?: IsoMonth,
+): YearMonths => {
   const now = monthOf(today);
   const months = Array.from({ length: 12 }, (_, i) => {
     const month = `${year}-${String(i + 1).padStart(2, "0")}`;
     return { month, cents: month > now ? 0 : flexibleSpentCents(snapshot, month) };
   });
-  const counted = months.filter((m) => m.month < now && m.cents > 0);
-  const basis = counted.length > 0 ? counted : months.filter((m) => m.cents > 0);
   const totalCents = months.reduce((sum, m) => sum + m.cents, 0);
-  const avgCents =
-    basis.length > 0 ? Math.round(basis.reduce((sum, m) => sum + m.cents, 0) / basis.length) : 0;
+  const avgMonth = averageMonthOf(year, today, selected);
+  const avgCents = flexibleAverage(snapshot, avgMonth, today, historyFrom).monthCents;
   return { months, avgCents, totalCents };
 };
 
