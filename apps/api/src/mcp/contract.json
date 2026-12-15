@@ -5046,6 +5046,11 @@
           "more_rows": {
             "type": "integer"
           },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
+          },
           "summary": {
             "type": "string"
           },
@@ -5151,6 +5156,11 @@
           },
           "more_rows": {
             "type": "integer"
+          },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
           },
           "summary": {
             "type": "string"
@@ -5258,6 +5268,11 @@
           "more_rows": {
             "type": "integer"
           },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
+          },
           "summary": {
             "type": "string"
           },
@@ -5363,6 +5378,11 @@
           },
           "more_rows": {
             "type": "integer"
+          },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
           },
           "summary": {
             "type": "string"
