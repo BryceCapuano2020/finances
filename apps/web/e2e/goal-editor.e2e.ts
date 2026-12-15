@@ -196,6 +196,7 @@ for (const size of [
       await page.keyboard.press("Escape");
       await expect(trip).toContainText("Jan 2031");
       await expect(trip.getByText("Late")).toBeVisible();
+      await expect(trip.locator(".goal-late svg")).toBeVisible();
       expect(patches[0]?.body).toMatchObject({ targetMonth: "2031-01" });
     });
 

@@ -26,11 +26,12 @@ for (const size of [
     test("a goal at its target shows Done", async ({ page }) => {
       await openDemo(page, "/plan/goals");
       const card = page.getByRole("region", { name: "New laptop" });
-      await expect(card.getByText("Done")).toBeVisible();
+      await expect(card.locator(".goal-done")).toBeVisible();
+      await expect(card.getByText("Done")).toHaveCount(1);
       await expect(card.getByText("Projected")).toHaveCount(0);
       await expect(card).not.toContainText("%");
       await expect(card).not.toContainText("a month");
-      const chip = await card.getByText("Done").boundingBox();
+      const chip = await card.locator(".goal-done").boundingBox();
       expect(chip?.width ?? 999).toBeLessThan(120);
     });
 

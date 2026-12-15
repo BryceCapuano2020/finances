@@ -7,7 +7,7 @@ import {
   merchantWeekday,
   monthOf,
 } from "@finances/core";
-import { CalendarDays, TrendingUp } from "lucide-react";
+import { CalendarDays, TrendingUp, Workflow } from "lucide-react";
 import { useMemo, useState } from "react";
 import { type BarDatum, MonthBars } from "../../charts/MonthBars.tsx";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
@@ -29,8 +29,7 @@ import {
 } from "../../lib/merchant.ts";
 
 import { merchantTransactions } from "../../lib/objectData.ts";
-import { ruleMatches } from "../../lib/rules.ts";
-import { thenView, whenView } from "../../lib/ruleView.ts";
+import { categoryRule } from "../../lib/ruleSource.ts";
 import { txAmount } from "../../lib/txAmount.ts";
 import { useLocation } from "../../router.ts";
 import { MerchantLogo } from "../transactions/MerchantLogo.tsx";
@@ -109,7 +108,7 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
   const top = categories.find((c) => c.id === topId);
   const latest = [...mine].sort((a, b) => b.date.localeCompare(a.date))[0];
   const logo = mine.find((t) => t.logoUrl)?.logoUrl;
-  const rules = snapshot.rules.filter((r) => mine.some((t) => ruleMatches(r, t)));
+  const setBy = latest ? categoryRule(snapshot.rules, latest) : undefined;
   const mineIds = new Set(mine.map((t) => t.id));
   const byId = new Map(snapshot.transactions.map((t) => [t.id, t]));
   const links = (snapshot.paybackLinks ?? []).filter(
@@ -145,6 +144,17 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
             <>
               <CategoryIcon name={top.name} group={top.group} size={14} />
               {top.name}
+              {setBy ? (
+                <a
+                  className="obj-rule-link"
+                  href={ruleHref(setBy.id)}
+                  data-rule-link={setBy.id}
+                  aria-label="Set by rule"
+                  title="Set by rule"
+                >
+                  <Workflow size={14} strokeWidth={1.75} aria-hidden="true" />
+                </a>
+              ) : null}
             </>
           ) : (
             <Empty />
@@ -180,6 +190,7 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
           bars={bars}
           avgCents={avgCents}
           current={rhythm ? undefined : monthOf(today)}
+          projectedCents={rhythm ? undefined : versus.usualMonthCents}
           onScrub={setScrubbed}
           tip={false}
         />
@@ -187,37 +198,6 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
       {latest && variant === "panel" && viaTransaction ? (
         <ObjectSection title="This visit">
           <TxRowLink tx={latest} category={categories.find((c) => c.id === latest.categoryId)} />
-        </ObjectSection>
-      ) : null}
-      {rules.length > 0 ? (
-        <ObjectSection title="Always">
-          <ul className="obj-rows">
-            {rules.map((rule) => {
-              const then = thenView(rule, categories, snapshot.tags ?? []);
-              const matches = mine.filter((t) => ruleMatches(rule, t)).length;
-              return (
-                <li key={rule.id}>
-                  <a className="obj-row" href={ruleHref(rule.id)} data-rule-link={rule.id}>
-                    <span className="obj-row-main">
-                      <span>{whenView(rule, snapshot.accounts).main}</span>
-                      <span className="obj-chips">
-                        {then.category ? <span className="pill">{then.category.name}</span> : null}
-                        {then.notes.map((n) => (
-                          <span className="pill" key={n}>
-                            {n}
-                          </span>
-                        ))}
-                      </span>
-                    </span>
-                    <span className="obj-stat">
-                      <span className="label">Matches</span>
-                      <span className="num">{matches}</span>
-                    </span>
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
         </ObjectSection>
       ) : null}
       {links.length > 0 ? (

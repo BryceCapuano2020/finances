@@ -6,7 +6,7 @@ import { pointsPath } from "./path.ts";
 const W = 600;
 const H = 120;
 const PAD = 8;
-const MAX_RANGE_DAYS = 1096;
+const MAX_RANGE_DAYS = 1826;
 const STATUS_LABEL = {
   ahead: "ahead of the planned pace",
   behind: "behind the planned pace",
@@ -30,12 +30,14 @@ const along = (line: SavedPoint[], at: number): number => {
 export const SavedChart = ({
   saved,
   pace,
+  projected,
   status,
   targetMonth,
   onScrub,
 }: {
   saved: SavedPoint[];
   pace: SavedPoint[];
+  projected: SavedPoint | null;
   status: PaceStatus | null;
   targetMonth: string | undefined;
   onScrub: (scrub: Scrub | null) => void;
@@ -46,9 +48,10 @@ export const SavedChart = ({
   const start = saved[0]?.date ?? today;
   const cap = addDays(start, MAX_RANGE_DAYS);
   const target = targetMonth ? monthEnd(targetMonth) : "";
-  let endDate = today;
-  if (finish && finish.date > endDate) endDate = finish.date < cap ? finish.date : cap;
-  if (target > endDate) endDate = target < cap ? target : cap;
+  const farthest = [today, projected?.date ?? "", finish?.date ?? "", target].reduce((m, d) =>
+    d > m ? d : m,
+  );
+  const endDate = farthest < cap ? farthest : cap;
   const first = day(start);
   const span = Math.max(day(endDate) - first, 1);
   const paceAt = (date: string) => along(pace, day(date));
@@ -56,6 +59,7 @@ export const SavedChart = ({
   const values = [
     ...saved.map((p) => p.cents),
     ...(paceEnd === null ? [] : [paceEnd, paceAt(today)]),
+    ...(projected ? [projected.cents] : []),
   ];
   const low = Math.min(...values);
   const top = Math.max(...values, low + 1);
@@ -63,14 +67,24 @@ export const SavedChart = ({
   const y = (cents: number) => H - 4 - ((cents - low) / (top - low)) * (H - 8);
   const pt = (date: string, cents: number) => ({ x: x(date), y: y(cents) });
   const savedPts = saved.map((p) => pt(p.date, p.cents));
+  const paceStop =
+    finish && finish.date <= endDate ? finish : { date: endDate, cents: paceEnd ?? 0 };
+  const paceStart = pt(pace[0]?.date ?? today, pace[0]?.cents ?? 0);
+  const paceClamped = finish && finish.date < endDate ? [pt(endDate, finish.cents)] : [];
   const pacePts =
-    paceEnd === null ? [] : [pt(pace[0]?.date ?? today, pace[0]?.cents ?? 0), pt(endDate, paceEnd)];
+    paceEnd === null ? [] : [paceStart, pt(paceStop.date, paceStop.cents), ...paceClamped];
   const shade =
     paceEnd === null || saved.length < 2
       ? ""
       : `${pointsPath([...savedPts, ...saved.toReversed().map((p) => pt(p.date, paceAt(p.date)))])}Z`;
   const end = saved.at(-1);
-  const landed = finish && finish.date <= endDate ? finish : null;
+  const lands = projected ?? finish;
+  const landed = lands && lands.date <= endDate ? lands : null;
+  const todayPoint = saved.at(-1);
+  const projectionPts =
+    projected && todayPoint && projected.date <= endDate
+      ? [pt(todayPoint.date, todayPoint.cents), pt(projected.date, projected.cents)]
+      : [];
   const label = `Saved over time${status ? `, ${STATUS_LABEL[status]}` : ""}`;
   const pick = (i: number | null) => {
     setIndex(i);
@@ -95,7 +109,7 @@ export const SavedChart = ({
     pick(Math.min(saved.length - 1, Math.max(0, (index ?? saved.length - 1) + step)));
   };
   const marker = index === null ? end : saved[index];
-  const dates = [saved[0]?.date ?? today, finish && finish.date > endDate ? finish.date : endDate];
+  const dates = [saved[0]?.date ?? today, endDate];
   return (
     <div className="obj-chart" data-status={status ?? "none"}>
       <div
@@ -117,6 +131,9 @@ export const SavedChart = ({
           {shade ? <path className="obj-shade" d={shade} /> : null}
           {pacePts.length > 1 ? (
             <path className="obj-pace" d={pointsPath(pacePts)} fill="none" />
+          ) : null}
+          {projectionPts.length > 1 ? (
+            <path className="obj-projection" d={pointsPath(projectionPts)} fill="none" />
           ) : null}
           {saved.length > 1 ? (
             <path className="obj-saved-line" d={pointsPath(savedPts)} fill="none" />

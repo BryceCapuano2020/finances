@@ -15,6 +15,7 @@ export const MonthBars = ({
   avgCents,
   selected,
   current,
+  projectedCents,
   isOff,
   onPick,
   onScrub,
@@ -24,6 +25,7 @@ export const MonthBars = ({
   avgCents: number;
   selected?: string | undefined;
   current?: string | undefined;
+  projectedCents?: number | undefined;
   isOff?: (key: string) => boolean;
   onPick?: (key: string) => void;
   onScrub?: (key: string | null) => void;
@@ -37,7 +39,7 @@ export const MonthBars = ({
     window.addEventListener("scroll", hide, { capture: true, passive: true });
     return () => window.removeEventListener("scroll", hide, { capture: true });
   }, []);
-  const peak = Math.max(1, avgCents, ...bars.map((b) => b.cents));
+  const peak = Math.max(1, avgCents, projectedCents ?? 0, ...bars.map((b) => b.cents));
   const show = (target: HTMLElement, bar: BarDatum) => {
     onScrub?.(bar.key);
     if (!tip) return;
@@ -68,6 +70,13 @@ export const MonthBars = ({
             <>
               <span className="year-plot">
                 <span className="year-fill" style={{ height: `${(b.cents / peak) * 100}%` }} />
+                {current === b.key ? (
+                  <span
+                    className="year-proj"
+                    data-testid="current-month-outline"
+                    style={{ height: `${(Math.max(projectedCents ?? 0, b.cents) / peak) * 100}%` }}
+                  />
+                ) : null}
               </span>
               <span className="year-month" aria-hidden="true">
                 <span className="year-long">{b.long}</span>

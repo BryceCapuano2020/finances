@@ -52,11 +52,49 @@ describe("goalPace", () => {
     );
     expect(pace.pace.length).toBe(2);
     expect(pace.status).toBe("behind");
+    expect(pace.projected).not.toBeNull();
   });
 
-  it("has no status without a plan or a target month", () => {
+  it("has no pace, status or projection without a plan or a target month", () => {
     const pace = goalPace(goal({ monthlyPlannedCents: 0 }), history, 10_000, "2030-12-15");
-    expect(pace).toMatchObject({ pace: [], status: null, gapCents: null });
+    expect(pace).toMatchObject({
+      pace: [],
+      status: null,
+      gapCents: null,
+      projected: null,
+      projectedMonth: null,
+      late: false,
+    });
+  });
+
+  it("projects the finish from the saved amount at the same rate as the pace", () => {
+    const pace = goalPace(goal(), history, 50_000, "2030-12-15");
+    expect(pace.projected?.cents).toBe(120_000);
+    expect(pace.projectedMonth).toBe("2031-07");
+    expect(pace.projected?.date).toBe("2031-07-15");
+  });
+
+  it("projects from a single point when a monthly plan exists", () => {
+    const pace = goalPace(goal(), [], 20_000, "2030-12-15");
+    expect(pace.pace).toEqual([]);
+    expect(pace.projectedMonth).toBe("2031-10");
+  });
+
+  it("flags a projection past the target month as late", () => {
+    const pace = goalPace(goal({ targetMonth: "2031-03" }), history, 50_000, "2030-12-15");
+    expect(pace.late).toBe(true);
+    expect(goalPace(goal({ targetMonth: "2031-12" }), history, 50_000, "2030-12-15").late).toBe(
+      false,
+    );
+  });
+
+  it("has no projection past a hundred years", () => {
+    const slow = goal({ monthlyPlannedCents: 1 });
+    expect(goalPace(slow, history, 50_000, "2030-12-15").projected).toBeNull();
+  });
+
+  it("has no projection once the target is reached", () => {
+    expect(goalPace(goal(), history, 130_000, "2030-12-15").projected).toBeNull();
   });
 
   it("works with no history", () => {

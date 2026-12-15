@@ -9,7 +9,7 @@ export interface GoalProgress {
   late: boolean;
 }
 
-const MAX_PROJECTED_MONTHS = 1200;
+export const MAX_PROJECTED_MONTHS = 1200;
 
 export const MAX_MONEY_CENTS = 1_000_000_000;
 

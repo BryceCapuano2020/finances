@@ -55,6 +55,8 @@ export const YearSection = () => {
           cents: m.cents,
         }))}
         avgCents={data.avgCents}
+        current={monthOf(today).startsWith(String(year)) ? monthOf(today) : undefined}
+        projectedCents={data.avgCents}
         selected={period.kind === "month" ? monthOf(period.start) : undefined}
         isOff={(month) => `${month}-31` < limits.first || `${month}-01` > limits.last}
         onPick={(month) => setPeriod(periodOf("month", `${month}-01`))}
