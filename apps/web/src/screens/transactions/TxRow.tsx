@@ -5,6 +5,7 @@ import type { Transaction } from "../../lib/merchant.ts";
 import { needsCheck } from "../../lib/merchant.ts";
 import { plannedLabel } from "../../lib/moneyInput.ts";
 import type { NetCost } from "../../lib/paybacks.ts";
+import { merchantId } from "../../lib/trend.ts";
 import { txAmount } from "../../lib/txAmount.ts";
 import { CategoryPicker } from "./CategoryPicker.tsx";
 import { CheckMark } from "./CheckMark.tsx";
@@ -55,6 +56,7 @@ export const TxRow = memo(
       <div
         className={`tx-block ${selected ? "sel" : ""} ${tx.reviewed ? "" : "unreviewed"} ${tx.pending ? "pending" : ""} ${leaving ? "leaving" : ""}`}
         data-tx-id={tx.id}
+        data-merchant={merchantId(tx)}
         data-counted={counted}
       >
         <div className="tx-row">

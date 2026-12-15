@@ -162,3 +162,49 @@ test.describe("transactions feel", () => {
     await expect(chip).toHaveAttribute("aria-pressed", "false");
   });
 });
+
+test.describe("merchant trend tip", () => {
+  test("hover opens a 12-month trend below the row after a short delay", async ({ page }) => {
+    await openDemo(page, route);
+    const row = page.locator(".tx-block").first();
+    await row.locator(".merchant-stack").hover();
+    const tip = page.getByRole("tooltip");
+    await expect(tip).toBeVisible();
+    await expect(tip.getByText("Avg month")).toBeVisible();
+    await expect(tip.locator("svg")).toBeVisible();
+    const rowBox = await row.boundingBox();
+    const tipBox = await tip.boundingBox();
+    expect((tipBox?.y ?? 0) >= (rowBox?.y ?? 0) + (rowBox?.height ?? 0)).toBe(true);
+    await expect(row.locator(".num.r")).toBeVisible();
+    await page.mouse.move(5, 5);
+    await expect(tip).toHaveCount(0);
+  });
+
+  test("keyboard focus opens it and moving to another row moves the single tip", async ({
+    page,
+  }) => {
+    await openDemo(page, route);
+    await page.locator(".tx-main").first().focus();
+    await expect(page.getByRole("tooltip")).toHaveCount(1);
+    const first = await page.getByRole("tooltip").boundingBox();
+    await page.locator(".tx-main").nth(1).focus();
+    await expect(page.getByRole("tooltip")).toHaveCount(1);
+    await expect
+      .poll(async () => (await page.getByRole("tooltip").boundingBox())?.y)
+      .not.toBe(first?.y);
+  });
+
+  test("no tip on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await openDemo(page, route);
+    await page.locator(".tx-main").first().focus();
+    await page.locator(".merchant-stack").first().hover();
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+  });
+
+  test("clicking the name still opens the row", async ({ page }) => {
+    await openDemo(page, route);
+    await page.locator(".merchant-stack").first().click();
+    await expect(drawer(page)).toBeVisible();
+  });
+});
