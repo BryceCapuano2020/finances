@@ -407,6 +407,17 @@ a.obj-actor:hover {
 .obj-link:hover {
   text-decoration: underline;
 }
+.obj-link-arrow {
+  margin-left: var(--s2);
+  vertical-align: -1px;
+  color: var(--accent-text);
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease);
+}
+.obj-link:hover .obj-link-arrow,
+.obj-link:focus-visible .obj-link-arrow {
+  opacity: 1;
+}
 .obj-link:focus-visible {
   outline: 2px solid var(--accent-line);
   outline-offset: 2px;

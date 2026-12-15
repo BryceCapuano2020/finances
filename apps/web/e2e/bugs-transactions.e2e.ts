@@ -76,6 +76,32 @@ test.describe("transactions bug round", () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(before);
   });
 
+  test("the drawer merchant link shows an arrow and underline on hover and focus", async ({
+    page,
+  }) => {
+    await openDemo(page, route);
+    const rows = page.locator(".tx-block");
+    for (let i = 0; i < 12; i++) {
+      await rows
+        .nth(i)
+        .locator(".tx-main")
+        .click({ position: { x: 30, y: 20 } });
+      if ((await page.locator("[data-open-merchant]").count()) > 0) break;
+    }
+    const link = page.locator("[data-open-merchant]");
+    const arrow = link.locator(".obj-link-arrow");
+    await expect(arrow).toHaveCSS("opacity", "0");
+    await expect(link).toHaveCSS("text-decoration-line", "none");
+    await link.hover();
+    await expect(arrow).toHaveCSS("opacity", "1");
+    await expect(link).toHaveCSS("text-decoration-line", "underline");
+    await page.mouse.move(0, 0);
+    await link.focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    await expect(arrow).toHaveCSS("opacity", "1");
+  });
+
   test("typing the first search letter does not move the list", async ({ page }) => {
     await openDemo(page, route);
     const top = (await box(page, ".tx-block")).y;

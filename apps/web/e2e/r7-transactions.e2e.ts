@@ -35,11 +35,17 @@ test.describe("r7 transactions list", () => {
     await openDemo(page, route);
     await page.getByRole("searchbox", { name: "Search" }).fill("rent");
     await expect(page.locator(".tx-block").first()).toContainText(/rent/i);
+    await expect(page.locator(".tx-block", { hasNotText: /rent/i })).toHaveCount(0);
     const day = page.locator("section", { has: page.locator(".tx-block") }).first();
-    await expect(day.locator(".tx-row .num.r").first()).toHaveText(/\d/);
-    const row = (await day.locator(".tx-row .num.r").first().innerText()).replace(/[^0-9.]/g, "");
-    const total = (await day.locator(".day-head .num").innerText()).replace(/[^0-9.]/g, "");
-    expect(Number(total)).toBe(Number(row));
+    await expect(day.locator(".tx-row")).toHaveCount(1);
+    const digits = (text: string) => Number(text.replace(/[^0-9.]/g, ""));
+    await expect
+      .poll(async () => {
+        const row = digits(await day.locator(".tx-row .num.r").first().innerText());
+        const total = digits(await day.locator(".day-head .num").innerText());
+        return row > 0 && row === total;
+      })
+      .toBe(true);
   });
 
   test("under the Rent category a day total equals the sum of its visible rows", async ({
