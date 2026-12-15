@@ -58,6 +58,18 @@ describe("venmoRow", () => {
     ).toEqual({ person: "Riley Chen", memo: null });
   });
 
+  it("splits a merchant that holds the name and a quoted note", () => {
+    expect(
+      venmoRow({ merchant: 'Friend A "Dinner"', rawDescription: "" }, "Venmo - Personal"),
+    ).toEqual({ person: "Friend A", memo: "Dinner" });
+  });
+
+  it("drops the repeated name and quotes from an older description", () => {
+    expect(
+      venmoRow({ merchant: "Friend A", rawDescription: 'Friend A "Dinner"' }, "Venmo - Personal"),
+    ).toEqual({ person: "Friend A", memo: "Dinner" });
+  });
+
   it("ignores other rows", () => {
     expect(
       venmoRow({ merchant: "Corner Cafe", rawDescription: "CORNER CAFE" }, "Example Bank"),

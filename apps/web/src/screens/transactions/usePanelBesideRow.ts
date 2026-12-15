@@ -17,11 +17,13 @@ export const usePanelBesideRow = (grid: RefObject<HTMLElement | null>, openedId?
       const full = card.scrollHeight + 2;
       const above = r.top - GAP - EDGE;
       let below = window.innerHeight - r.bottom - GAP - EDGE;
-      const useBelow = full > above;
-      if (useBelow && full > below) {
+      const useBelow = full > above && below > above;
+      if (useBelow && Math.min(full, MIN_HEIGHT) > below) {
         const scrollable =
           document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
-        const shift = Math.floor(Math.min(full - below, scrollable, Math.max(0, r.top - EDGE)));
+        const shift = Math.floor(
+          Math.min(Math.min(full, MIN_HEIGHT) - below, scrollable, Math.max(0, r.top - EDGE)),
+        );
         if (shift > 0) {
           window.scrollBy({ top: shift, behavior: "instant" });
           below += shift;

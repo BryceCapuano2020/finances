@@ -1,5 +1,5 @@
 import type { Category, Tag } from "@finances/core";
-import { Workflow, X } from "lucide-react";
+import { ArrowUpRight, Workflow, X } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "../../api.ts";
 import { Drawer } from "../../components/Drawer.tsx";
@@ -126,6 +126,7 @@ export const Panel = ({
               onClick={() => openObject(merchantTarget(tx), "tx")}
             >
               {title}
+              <ArrowUpRight className="obj-link-arrow" size={16} aria-hidden="true" />
             </button>
           )}
         </h2>

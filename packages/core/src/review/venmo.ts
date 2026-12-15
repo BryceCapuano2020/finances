@@ -34,15 +34,30 @@ interface VenmoInput {
   notes?: string;
 }
 
+const QUOTED = /^(.*?)\s*"(.*)"$/s;
+
+const stripPerson = (text: string, person: string): string => {
+  const trimmed = text.trim();
+  const lead = trimmed.slice(0, person.length);
+  const rest = lead.toLowerCase() === person.toLowerCase() ? trimmed.slice(person.length) : trimmed;
+  return rest
+    .trim()
+    .replace(/^"(.*)"$/s, "$1")
+    .trim();
+};
+
 const memoFor = (tx: VenmoInput, person: string): string | null =>
   [tx.rawDescription, tx.notes ?? ""]
-    .map((text) => text.trim())
+    .map((text) => stripPerson(text, person))
     .find((text) => text !== "" && text.toLowerCase() !== person.toLowerCase()) ?? null;
 
 export const venmoRow = (tx: VenmoInput, institution = ""): VenmoRow | null => {
   if (VENMO_INSTITUTION.test(institution)) {
-    const person = tx.merchant.trim() || venmoPerson(tx.rawDescription);
-    return person ? { person, memo: memoFor(tx, person) } : null;
+    const quoted = QUOTED.exec(tx.merchant.trim());
+    const person = quoted?.[1] || tx.merchant.trim() || venmoPerson(tx.rawDescription);
+    if (!person) return null;
+    const memo = quoted?.[2]?.trim() || memoFor(tx, person);
+    return { person, memo };
   }
   const person = venmoPerson(tx.rawDescription);
   if (!person) return null;

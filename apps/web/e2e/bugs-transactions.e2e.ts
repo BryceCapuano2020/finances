@@ -76,6 +76,55 @@ test.describe("transactions bug round", () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(before);
   });
 
+  test("opening a row in the middle of the viewport at 1440x900 does not scroll the page", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openDemo(page, route);
+    const rows = page.locator(".tx-block");
+    const count = await rows.count();
+    for (let i = 3; i < Math.min(count, 12); i++) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const row = rows.nth(i);
+      await row.scrollIntoViewIfNeeded();
+      const top = (await row.boundingBox())?.y ?? 0;
+      await page.evaluate((y) => window.scrollBy(0, y - 450), top);
+      const before = await page.evaluate(() => window.scrollY);
+      await row.locator(".tx-main").click({ position: { x: 30, y: 20 } });
+      await expect(page.locator(".drawer")).toBeVisible();
+      await page.waitForTimeout(150);
+      expect(await page.evaluate(() => window.scrollY)).toBe(before);
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".drawer")).toHaveCount(0);
+    }
+  });
+
+  test("the drawer merchant link shows an arrow and underline on hover and focus", async ({
+    page,
+  }) => {
+    await openDemo(page, route);
+    const rows = page.locator(".tx-block");
+    for (let i = 0; i < 12; i++) {
+      await rows
+        .nth(i)
+        .locator(".tx-main")
+        .click({ position: { x: 30, y: 20 } });
+      if ((await page.locator("[data-open-merchant]").count()) > 0) break;
+    }
+    const link = page.locator("[data-open-merchant]");
+    const arrow = link.locator(".obj-link-arrow");
+    await expect(arrow).toHaveCSS("opacity", "0");
+    await expect(link).toHaveCSS("text-decoration-line", "none");
+    await link.hover();
+    await expect(arrow).toHaveCSS("opacity", "1");
+    await expect(link).toHaveCSS("text-decoration-line", "underline");
+    await page.mouse.move(0, 0);
+    await link.focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    await expect(arrow).toHaveCSS("opacity", "1");
+  });
+
   test("typing the first search letter does not move the list", async ({ page }) => {
     await openDemo(page, route);
     const top = (await box(page, ".tx-block")).y;
