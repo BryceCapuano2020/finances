@@ -58,12 +58,12 @@ test.describe("navigation behavior", () => {
 test.describe("url state", () => {
   test("filters and the open transaction live in the hash", async ({ page }) => {
     await openDemo(page, "/spending/transactions");
-    await page.getByLabel("Search").fill("Metro");
+    await page.getByRole("searchbox", { name: "Search" }).fill("Metro");
     await expect.poll(() => hash(page)).toContain("q=Metro");
     await page.locator(".tx-main").first().click();
     await expect.poll(() => hash(page)).toContain("tx=");
     await page.reload();
-    await expect(page.getByLabel("Search")).toHaveValue("Metro");
+    await expect(page.getByRole("searchbox", { name: "Search" })).toHaveValue("Metro");
     await expect(page.locator(".drawer")).toBeVisible();
     await page.goBack();
     await expect(page.locator(".drawer")).toHaveCount(0);
@@ -124,7 +124,7 @@ test.describe("command palette and shortcuts", () => {
     expect(await hash(page)).toBe("#/spending/transactions");
     await page.getByRole("heading", { level: 1 }).click();
     await page.keyboard.press("/");
-    await expect(page.getByLabel("Search")).toBeFocused();
+    await expect(page.getByRole("searchbox", { name: "Search" })).toBeFocused();
     await page.getByRole("heading", { level: 1 }).click();
     await page.keyboard.press("?");
     await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();

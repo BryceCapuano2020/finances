@@ -72,7 +72,7 @@ test.describe("focus after Undo", () => {
 
   test("Transactions: a category change gets focus back on its row", async ({ page }) => {
     await openDemo(page, "/spending/transactions");
-    await page.getByLabel("Search").fill("Metro");
+    await page.getByRole("searchbox", { name: "Search" }).fill("Metro");
     await page.locator(".tx-main").first().click();
     const id = await page
       .locator(".drawer")
@@ -86,7 +86,7 @@ test.describe("focus after Undo", () => {
     await openDemo(page, "/spending/transactions");
     await page.keyboard.press("j");
     await page.keyboard.press("r");
-    await page.getByLabel("Search").fill("zzzz-no-match");
+    await page.getByRole("searchbox", { name: "Search" }).fill("zzzz-no-match");
     await undo(page);
     await expect(page.locator("main h1")).toBeFocused();
   });

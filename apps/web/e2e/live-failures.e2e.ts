@@ -99,7 +99,7 @@ test("double-clicking Always categorize creates one rule", async ({ page }) => {
     "POST /api/rules": respond(200, { id: "r1", criteria: {}, actions: {} }),
     "POST /api/rules/apply": respond(200, { before: [], after: [] }),
   });
-  await page.getByLabel("Search").fill("Metro");
+  await page.getByRole("searchbox", { name: "Search" }).fill("Metro");
   await page.locator(".tx-main").first().click();
   await pick(page.locator(".drawer"), "Category", "Public transit");
   await page.getByRole("button", { name: /Always categorize Metro Transit/ }).dblclick();

@@ -99,7 +99,7 @@ test("Display sits after Activity and before Agents in the Settings sub-nav with
   await openDemo(page, "/settings/display");
   await expect(page.locator("main h1")).toHaveText("Display");
   const nav = page.getByRole("navigation", { name: "Main" });
-  const links = nav.locator('a[href*="#/settings/"]');
+  const links = nav.locator('.nav-pages a[href*="#/settings/"]');
   const labels = await links.allInnerTexts();
   expect(labels.slice(-3).map((t) => t.trim())).toEqual(["Activity", "Display", "Agents"]);
   await expect(nav.getByRole("link", { name: "Display", exact: true })).toHaveAttribute(

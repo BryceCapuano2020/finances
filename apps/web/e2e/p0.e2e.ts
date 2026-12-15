@@ -37,7 +37,7 @@ test("budget inline edit flags bad input and amounts over the limit", async ({ p
 
 test("making a rule shows a toast with Undo", async ({ page }) => {
   await openDemo(page, "/spending/transactions");
-  await page.getByLabel("Search").fill("Metro");
+  await page.getByRole("searchbox", { name: "Search" }).fill("Metro");
   await page.locator(".tx-main").first().click();
   await pick(page.locator(".drawer"), "Category", "Public transit");
   await page.getByRole("button", { name: /Always categorize Metro Transit/ }).click();
