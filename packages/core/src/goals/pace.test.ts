@@ -10,8 +10,14 @@ const goal = (over: Partial<Goal> = {}): Goal => ({
   targetCents: 120_000,
   currentCents: 0,
   monthlyPlannedCents: 10_000,
+  targetMonth: "2031-06",
   ...over,
 });
+
+const undated = (over: Partial<Goal> = {}): Goal => {
+  const { targetMonth, ...rest } = goal(over);
+  return rest;
+};
 
 const history = [
   { date: "2030-06-15", cents: 0 },
@@ -55,8 +61,14 @@ describe("goalPace", () => {
     expect(pace.projected).not.toBeNull();
   });
 
+  it("has no status, gap or pace line without a target month, but still projects", () => {
+    const pace = goalPace(undated(), history, 50_000, "2030-12-15");
+    expect(pace).toMatchObject({ pace: [], status: null, gapCents: null, late: false });
+    expect(pace.projectedMonth).toBe("2031-07");
+  });
+
   it("has no pace, status or projection without a plan or a target month", () => {
-    const pace = goalPace(goal({ monthlyPlannedCents: 0 }), history, 10_000, "2030-12-15");
+    const pace = goalPace(undated({ monthlyPlannedCents: 0 }), history, 10_000, "2030-12-15");
     expect(pace).toMatchObject({
       pace: [],
       status: null,

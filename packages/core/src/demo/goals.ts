@@ -14,6 +14,7 @@ export const demoGoals = (): Goal[] => [
     targetCents: 400_000,
     currentCents: 110_000,
     monthlyPlannedCents: 30_000,
+    targetMonth: "2031-10",
   },
   {
     id: "g3",
@@ -21,6 +22,7 @@ export const demoGoals = (): Goal[] => [
     targetCents: 6_000_000,
     currentCents: 1_950_000,
     monthlyPlannedCents: 150_000,
+    targetMonth: "2033-03",
   },
   {
     id: "g4",

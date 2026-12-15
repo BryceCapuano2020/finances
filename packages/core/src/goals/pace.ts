@@ -55,7 +55,8 @@ export const goalPace = (
     : null;
   const late = !!projectedMonth && !!goal.targetMonth && projectedMonth > goal.targetMonth;
   const none = { saved, pace: [], status: null, gapCents: null, projected, projectedMonth, late };
-  if (saved.length < 2 || rate <= 0 || monthOf(start.date) === monthOf(today)) return none;
+  if (!goal.targetMonth || saved.length < 2 || rate <= 0 || monthOf(start.date) === monthOf(today))
+    return none;
   const expected = Math.min(
     goal.targetCents,
     Math.round(start.cents + rate * monthsBetween(start.date, today)),

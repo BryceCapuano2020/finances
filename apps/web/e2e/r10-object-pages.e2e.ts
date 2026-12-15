@@ -149,45 +149,60 @@ test("escape cancels an inline edit without closing the panel", async ({ page })
   await expect(panel).toBeVisible();
 });
 
-test("the goal chart colour follows the pace, the card bar agrees, and no status word shows", async ({
+test("a goal without a target month shows no pace chip, no shading and a plain bar", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openGoal(page, "Emergency fund");
   const panel = goalPanel(page, "Emergency fund");
+  await expect(panel.locator(".obj-chart")).toHaveAttribute("data-status", "none");
+  await expect(panel.locator(".obj-figure .compare-chip")).toHaveCount(0);
+  await expect(panel.locator(".obj-shade")).toHaveCount(0);
+  await expect(panel.locator("[data-prop='Target month'] .obj-empty")).toBeVisible();
+  await expect(panel.locator(".obj-axis span").first()).toHaveText("Jan 2030");
+  await expect(panel.locator(".obj-history li")).toHaveCount(3);
+  await panel.getByRole("button", { name: "Show all" }).click();
+  await expect(panel.locator(".obj-history li")).toHaveCount(12);
+  await page.keyboard.press("Escape");
+  await expect(
+    page.locator(".goal-card", { hasText: "Emergency fund" }).locator(".fill"),
+  ).toHaveClass(/plain/);
+});
+
+test("the goal chart colour follows the pace, the card bar agrees, and no status word shows", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openGoal(page, "Trip fund");
+  const panel = goalPanel(page, "Trip fund");
   const behind = panel.locator(".obj-chart");
   await expect(behind).toHaveAttribute("data-status", "behind");
   await expect(behind.getByRole("slider", { name: /behind the planned pace/ })).toBeVisible();
   await expect(panel).not.toContainText(/behind|ahead|late/i);
   await expect(panel.locator(".obj-figure .compare-chip")).toHaveClass(/caution/);
-  await expect(behind.locator(".obj-axis span").first()).toHaveText("Jan 2030");
   await expect(panel.locator("[data-testid='goal-target']")).toBeVisible();
   await expect(panel.locator(".obj-shade")).toHaveCount(1);
-  await expect(panel.locator("[data-prop='Target month'] .obj-empty")).toBeVisible();
   const paceBox = await panel.locator(".obj-pace").boundingBox();
   const dotBox = await panel.getByTestId("goal-target").boundingBox();
   expect((paceBox?.x ?? 0) + (paceBox?.width ?? 0)).toBeGreaterThan((dotBox?.x ?? 0) - 6);
-  await expect(panel.locator(".obj-history li")).toHaveCount(3);
-  await panel.getByRole("button", { name: "Show all" }).click();
-  await expect(panel.locator(".obj-history li")).toHaveCount(12);
   const line = behind.locator(".obj-saved-line");
   expect(await line.evaluate((el) => getComputedStyle(el).stroke)).toBe("rgb(194, 65, 12)");
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
-  await openGoal(page, "Emergency fund");
-  await expect(goalPanel(page, "Emergency fund")).toHaveCSS("outline-style", "none");
+  await openGoal(page, "Trip fund");
+  await expect(goalPanel(page, "Trip fund")).toHaveCSS("outline-style", "none");
   const story = await page
-    .locator(".goal-card", { hasText: "Emergency fund" })
+    .locator(".goal-card", { hasText: "Trip fund" })
     .locator(".row-between", { hasText: "Projected" })
     .locator(".num")
     .innerText();
-  await expect(goalPanel(page, "Emergency fund").locator(".obj-axis span").last()).toHaveText(
+  await expect(goalPanel(page, "Trip fund").locator(".obj-axis span").last()).toHaveText(
     story.trim(),
   );
   await page.keyboard.press("Escape");
-  const card = page.locator(".goal-card", { hasText: "Emergency fund" }).locator(".fill");
+  const card = page.locator(".goal-card", { hasText: "Trip fund" }).locator(".fill");
   await expect(card).toHaveClass(/warn/);
-  await openGoal(page, "Emergency fund");
+  await openGoal(page, "Trip fund");
   await page.screenshot({ path: shot("goal-behind-1440"), animations: "disabled" });
   await page.keyboard.press("Escape");
   await expect(

@@ -212,6 +212,10 @@ const AHEAD = [
   1_640_000, 1_800_000, 1_950_000,
 ];
 
+const TRIP_MONTHS = MONTHS.slice(5, 11);
+
+const TRIP_BEHIND = [15_000, 30_000, 45_000, 60_000, 75_000, 85_000];
+
 const marketRows = (): ChangeRow[] =>
   ["2030-12-09", "2030-11-06"].map((date, i) => ({
     ...categoryRow(`m${i}`, "Corner Market", date, "shopping", "groceries", -5_400),
@@ -219,6 +223,7 @@ const marketRows = (): ChangeRow[] =>
 
 export const demoObjectChanges = (): ChangeBatch[] => [
   ...savedHistory("g1", "Emergency fund", MONTHS, BEHIND),
+  ...savedHistory("g2", "Trip fund", TRIP_MONTHS, TRIP_BEHIND),
   ...savedHistory("g3", "Down payment", MONTHS, AHEAD),
   {
     id: "market1",
