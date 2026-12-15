@@ -33,3 +33,23 @@ it("returns the response when the sink throws", async () => {
   const res = await call(async () => new Response("body", { status: 202 }), dataset);
   expect([res.status, await res.text()]).toEqual([202, "body"]);
 });
+
+it("logs request.done with the caller's trace id", async () => {
+  const spy = vi.spyOn(console, "log").mockImplementation(() => undefined);
+  await meteredHandler("/mcp", async () => new Response("ok", { status: 500 }))(
+    new Request("https://app.test/mcp", {
+      method: "POST",
+      headers: { "x-ingot-trace": "trace-mcp-123" },
+    }),
+    { DB: testD1() } as unknown as Env,
+    {} as ExecutionContext,
+  );
+  expect(spy.mock.calls[0]?.[0]).toMatchObject({
+    event: "request.done",
+    traceId: "trace-mcp-123",
+    route: "POST /mcp",
+    status: 500,
+    outcome: "error",
+  });
+  spy.mockRestore();
+});

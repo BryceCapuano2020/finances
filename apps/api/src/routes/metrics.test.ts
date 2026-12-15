@@ -44,3 +44,23 @@ it("accepts a sendBeacon style Blob body", async () => {
   );
   expect([r.status, write.mock.calls.length]).toEqual([204, 1]);
 });
+
+const clientError = {
+  kind: "client-error",
+  code: "network",
+  surface: "fetch",
+  route: "/review/:id",
+  action: "review.confirm",
+  status: 503,
+  sessionId: "sess-abc-123",
+  traceId: "trace-abc-123",
+};
+
+it("writes a decoded client error point and drops free text", async () => {
+  const { r, write } = await send(
+    JSON.stringify([clientError, { ...clientError, code: "Could not load Cafe Luna" }]),
+  );
+  expect(r.status).toBe(204);
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(write.mock.calls[0]?.[0]).toEqual(clientError);
+});

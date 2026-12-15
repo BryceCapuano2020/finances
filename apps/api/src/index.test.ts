@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import "../test/cloudflare-workers.ts";
 import type { Env } from "./env.ts";
 import { buildApp, runScheduled, sourcesFor } from "./index.ts";
@@ -51,4 +51,40 @@ it("runs the bank sync and the price sync independently on the schedule", async 
     prices: async () => void ran2.push("prices"),
   });
   expect(ran2).toEqual(["prices"]);
+});
+
+const cronEvents = async (jobs: Record<string, () => Promise<void>>) => {
+  const spy = vi.spyOn(console, "log").mockImplementation(() => undefined);
+  const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  await runScheduled({} as Env, jobs);
+  const events = spy.mock.calls.map((c) => c[0] as Record<string, unknown>);
+  spy.mockRestore();
+  error.mockRestore();
+  return events;
+};
+
+it("logs cron.run with an ok outcome when every job succeeds", async () => {
+  const events = await cronEvents({ sync: async () => undefined });
+  expect(events).toEqual([
+    { event: "cron.run", traceId: expect.any(String), items: 1, outcome: "ok" },
+  ]);
+});
+
+it("logs cron.run with an error outcome when a sync throws", async () => {
+  const events = await cronEvents({
+    sync: async () => {
+      throw new Error("plaid down");
+    },
+    prices: async () => undefined,
+  });
+  expect(events).toMatchObject([{ event: "cron.run", items: 2, outcome: "error" }]);
+});
+
+it("logs cron.run even when a job throws before returning a promise", async () => {
+  const events = await cronEvents({
+    sync: () => {
+      throw new Error("sync threw synchronously");
+    },
+  });
+  expect(events).toMatchObject([{ event: "cron.run", outcome: "error" }]);
 });

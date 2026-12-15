@@ -1,3 +1,4 @@
+import { opaqueRef } from "@finances/core";
 import { expect, it } from "vitest";
 import { testD1 } from "../../../test/d1.ts";
 import {
@@ -8,6 +9,7 @@ import {
   seedItem,
 } from "../../../test/plaid/fake.ts";
 import { transactionPages } from "../../../test/plaid/fixtures.ts";
+import { captureEvents } from "../../../test/telemetry.ts";
 import { d1Ledger } from "../../db/ledger.ts";
 import { investmentFlows } from "./flows.ts";
 import { tryLock } from "./locks.ts";
@@ -369,4 +371,20 @@ it("keeps an earlier item error when a later failure is transient", async () => 
   await items.setError("item-1", "ITEM_LOGIN_REQUIRED", NOW.toISOString());
   await source.sync(ledger, "2030-10-01");
   expect((await items.list())[0]?.error).toBe("ITEM_LOGIN_REQUIRED");
+});
+
+it("logs one sync.run per item with counts and an opaque ref", async () => {
+  const { db, ledger, source } = await setup();
+  const events = captureEvents(db);
+  await source.sync(ledger, "2030-10-01");
+  expect(events).toEqual([
+    {
+      event: "sync.run",
+      traceId: "trace-test-0001",
+      itemRef: opaqueRef("item-1"),
+      added: 3,
+      removed: 2,
+      outcome: "ok",
+    },
+  ]);
 });

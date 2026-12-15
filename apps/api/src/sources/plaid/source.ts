@@ -1,7 +1,8 @@
-import { type LedgerWriter, type Source, syncAccounts, todayIso } from "@finances/core";
+import { type LedgerWriter, opaqueRef, type Source, syncAccounts, todayIso } from "@finances/core";
 import type { OverridableLedger } from "../../db/ledger.ts";
 import type { Env } from "../../env.ts";
 import { runSync, SKIPPED } from "../../sync.ts";
+import { emitFor } from "../../telemetry/context.ts";
 import { ledgerFor, type PlaidApi, type PlaidDeps, PlaidError, plaidConfig } from "./client.ts";
 import { drainRequested } from "./drain.ts";
 import { syncFlows } from "./flows.ts";
@@ -162,10 +163,22 @@ const syncItem = async (ctx: Context, itemId: string): Promise<ItemResult> => {
     }
     await ctx.items.setError(item.itemId, null, stamp);
     await ctx.items.markSynced(item.itemId, stamp);
+    emitFor(ctx.db, "sync.run", {
+      itemRef: opaqueRef(itemId),
+      added: counts.transactions,
+      removed: counts.removed,
+      outcome: "ok",
+    });
     return { counts, notes, failed: false };
   } catch (e) {
     const code = itemErrorCode(e);
     if (code) await ctx.items.setError(item.itemId, code, stamp);
+    emitFor(ctx.db, "sync.run", {
+      itemRef: opaqueRef(itemId),
+      added: counts.transactions,
+      removed: counts.removed,
+      outcome: code ?? "error",
+    });
     return { counts, notes: [`${item.institutionName}: ${reason(e)}`], failed: true };
   }
 };

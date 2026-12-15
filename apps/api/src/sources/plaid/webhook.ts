@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { decodeProtectedHeader, importJWK, type JWK, jwtVerify } from "jose";
 import type { Env } from "../../env.ts";
+import { emitFor } from "../../telemetry/context.ts";
 import { type PlaidApi, type PlaidDeps, plaidConfig } from "./client.ts";
 import { type WebhookEvent, webhookEffect } from "./health.ts";
 import { plaidItems } from "./items.ts";
@@ -71,6 +72,7 @@ export const plaidWebhook = (deps: PlaidDeps = {}) =>
     if (!(await firstSeen(c.env.DB, await sha256Hex(token), now))) return c.json({ ok: true });
 
     const event = JSON.parse(body) as WebhookEvent;
+    emitFor(c.env, "webhook.received", { type: `${event.webhook_type}:${event.webhook_code}` });
     const effect = webhookEffect(event, now);
     const itemId = event.item_id;
     if (!effect || !itemId) return c.json({ ok: true });

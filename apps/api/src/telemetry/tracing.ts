@@ -2,6 +2,7 @@ import type { Context } from "hono";
 
 interface Span {
   updateName(name: string): unknown;
+  setAttribute?(key: string, value: string): unknown;
 }
 
 interface Tracing {
@@ -28,7 +29,25 @@ const renamer =
     }
   };
 
-export const inSpan = (c: Context, name: string, run: (rename: Rename) => Promise<void>) => {
+const annotate = (span: Span, attributes: Record<string, string>) => {
+  try {
+    for (const [key, value] of Object.entries(attributes)) span.setAttribute?.(key, value);
+  } catch {
+    return;
+  }
+};
+
+export const inSpan = (
+  c: Context,
+  name: string,
+  run: (rename: Rename) => Promise<void>,
+  attributes: Record<string, string> = {},
+) => {
   const tracing = tracingOf(c);
-  return tracing ? tracing.enterSpan(name, (span) => run(renamer(span))) : run(() => undefined);
+  return tracing
+    ? tracing.enterSpan(name, (span) => {
+        annotate(span, attributes);
+        return run(renamer(span));
+      })
+    : run(() => undefined);
 };

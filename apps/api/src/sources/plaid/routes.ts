@@ -1,6 +1,7 @@
-import { todayIso } from "@finances/core";
+import { opaqueRef, todayIso } from "@finances/core";
 import { Hono } from "hono";
 import type { Env } from "../../env.ts";
+import { emitFor } from "../../telemetry/context.ts";
 import { ledgerFor, type PlaidConfig, type PlaidDeps, PlaidError } from "./client.ts";
 import { type Ctx, handle } from "./handle.ts";
 import { type PlaidItems, type PublicItem, plaidItems } from "./items.ts";
@@ -131,11 +132,15 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
         const existing = body.institution_id
           ? await plaidItems(c.env.DB, config.vault).byInstitution(body.institution_id)
           : null;
-        if (existing) return c.json({ error: "Use Reconnect", itemId: existing }, 409);
+        if (existing) {
+          emitFor(c.env, "plaid.exchange", { outcome: "reconnect", itemRef: opaqueRef(existing) });
+          return c.json({ error: "Use Reconnect", itemId: existing }, 409);
+        }
         const itemId = await linkItem(c, config, deps, body.public_token, {
           name: body.institution_name,
           id: body.institution_id,
         });
+        emitFor(c.env, "plaid.exchange", { outcome: "ok", itemRef: opaqueRef(itemId) });
         return c.json({ itemId });
       }),
     )

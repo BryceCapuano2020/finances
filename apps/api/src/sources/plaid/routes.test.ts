@@ -1,3 +1,4 @@
+import { opaqueRef } from "@finances/core";
 import { expect, it } from "vitest";
 import { testD1 } from "../../../test/d1.ts";
 import {
@@ -7,6 +8,7 @@ import {
   plaidError,
   plaidLedger,
 } from "../../../test/plaid/fake.ts";
+import { captureEvents } from "../../../test/telemetry.ts";
 import type { Env } from "../../env.ts";
 import { plaidRoutes } from "./routes.ts";
 
@@ -306,4 +308,22 @@ it("keeps history and investment flows when an item is removed, and closes its a
   expect(open?.n).toBe(0);
   const items = await (await routes.request("/items", {}, env)).json();
   expect(items).toEqual({ items: [] });
+});
+
+it("logs the exchange with an opaque item ref", async () => {
+  const { routes, env, exec } = setup();
+  const events = captureEvents(env);
+  const { path, init } = post("/exchange", {
+    public_token: "public-1",
+    institution_name: "Test Bank",
+  });
+  await routes.request(path, init, env, exec.ctx);
+  expect(events).toEqual([
+    {
+      event: "plaid.exchange",
+      traceId: "trace-test-0001",
+      outcome: "ok",
+      itemRef: opaqueRef("item-1"),
+    },
+  ]);
 });

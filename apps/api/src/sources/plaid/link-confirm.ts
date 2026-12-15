@@ -10,6 +10,7 @@ import {
 import type { OverridableLedger } from "../../db/ledger.ts";
 import { chunked } from "../../db/write/chunks.ts";
 import type { CommandOutcome } from "../../db/write/run.ts";
+import { emitFor } from "../../telemetry/context.ts";
 import { relatedIds } from "./bank-rows.ts";
 import type { PlaidApi } from "./client.ts";
 import type { PlaidItem, PlaidItems } from "./items.ts";
@@ -253,10 +254,10 @@ export const linkState = async (db: D1Database, itemId: string): Promise<LinkSta
 const nextStep = (db: D1Database, itemId: string) =>
   db
     .prepare(
-      "SELECT seq, command, input_json FROM plaid_link_steps WHERE item_id = ? AND done_at IS NULL ORDER BY seq LIMIT 1",
+      "SELECT seq, command, input_json, (SELECT COUNT(*) FROM plaid_link_steps t WHERE t.item_id = plaid_link_steps.item_id) AS total FROM plaid_link_steps WHERE item_id = ? AND done_at IS NULL ORDER BY seq LIMIT 1",
     )
     .bind(itemId)
-    .first<{ seq: number; command: Command; input_json: string }>();
+    .first<{ seq: number; command: Command; input_json: string; total: number }>();
 
 const setError = (db: D1Database, itemId: string, error: string | null) =>
   db.prepare("UPDATE plaid_items SET link_error = ? WHERE item_id = ?").bind(error, itemId).run();
@@ -311,11 +312,17 @@ export const advanceLink = async (
       const input: unknown = JSON.parse(step.input_json);
       if (step.command === "finish") {
         await finishLink(deps, ledger, item, input as Finish, stamp);
+        emitFor(deps.db, "link.confirm.step", {
+          step: "finish",
+          rows: step.seq + 1,
+          of: step.total,
+        });
         return "live" as const;
       }
       const command = COMMANDS[step.command] as (typeof COMMANDS)["sync_accounts"];
       const refused = refusal(command.name, await ledger.run(command, input, options));
       if (refused) {
+        emitFor(deps.db, "link.confirm.step", { step: "rollback", rows: step.seq, of: step.total });
         await rollback(refused);
         return "failed" as const;
       }
@@ -323,6 +330,11 @@ export const advanceLink = async (
         .prepare("UPDATE plaid_link_steps SET done_at = ? WHERE item_id = ? AND seq = ?")
         .bind(stamp, item.itemId, step.seq)
         .run();
+      emitFor(deps.db, "link.confirm.step", {
+        step: step.command,
+        rows: step.seq + 1,
+        of: step.total,
+      });
       if (Date.now() > until) return "linking" as const;
       step = await nextStep(deps.db, item.itemId);
     }

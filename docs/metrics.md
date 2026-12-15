@@ -20,6 +20,7 @@ Duration ms runs from the input event to the next paint. It cannot see an action
 | blob3 | route pattern, such as `GET /api/transactions/:id` | action name, such as `review.confirm` |
 | blob4 | method | |
 | blob5 | status | |
+| blob6 | trace id | |
 | double1 | wall ms | duration ms |
 | double2 | queries | input delay ms |
 | double3 | database ms | processing ms |
@@ -89,3 +90,116 @@ Every API response carries a `Server-Timing` header: `db;desc="N queries";dur=<m
 An action is named by its `data-action` attribute. A key press has no such attribute on the page body, so the telemetry layer remembers each keydown and resolves it through the element that declares the shortcut in `aria-keyshortcuts`, next to its `data-action`. Disabled elements are skipped.
 
 Events under 16 ms are not reported by the browser, so fast actions record no point. The test in `apps/web/e2e/metrics.e2e.ts` adds a 40 ms listener to each event so attribution is proven for every action.
+
+## Events in Workers Logs
+
+Every event is one object per `console.log`, so Workers Logs indexes each field. The shape is `{event, traceId, sessionId?, ...fields}`. The event names and their fields are the typed schema in `packages/core/src/telemetry/events.ts`. A test rejects any field outside it, so ids, amounts, merchants, notes and emails cannot ride along. Item ids appear only as `itemRef`, an 8 character hash.
+
+The browser sets `x-ingot-trace` (one id per user action) and `x-ingot-session` (one id per tab session). Both are opaque, 8 to 64 characters of `A-Za-z0-9_-`. A missing or malformed trace id is replaced by a generated one. The response echoes `x-ingot-trace`. The trace id is also a span attribute and blob6 of the request point.
+
+| Event | Fields | Logged from |
+|---|---|---|
+| `request.done` | route, status, wallMs, queries, outcome | the request middleware, and the MCP handler wrapper |
+| `plaid.exchange` | outcome (`ok`, `reconnect`), itemRef | the exchange route |
+| `link.confirm.step` | step, rows, of | each bank link step. `rows` is the step number, `of` the step count. `finish` is the last step. `rollback` means the ledger refused a step |
+| `sync.run` | itemRef, added, removed, outcome | each Plaid item sync. `outcome` is `ok`, `error` or the Plaid item error code |
+| `webhook.received` | type (`TRANSACTIONS:SYNC_UPDATES_AVAILABLE`) | the Plaid webhook, after verification |
+| `cron.run` | items (jobs run), outcome | the scheduled handler, always, even when a job throws |
+| `mcp.tool` | tool, ok, ms | each MCP tool call |
+| `undo.batch` | kind (`change`, `session`), rows | the undo routes, on success |
+| `client.error` | code, surface, route, action, errorClass?, status? | decoded from `POST /api/metrics`. Carries the body `sessionId` and `traceId` |
+
+`outcome` on `request.done` is `error` for a status of 500 or more, otherwise `ok`. A 4xx is `ok` here, so read `status` for refusals.
+
+`client.error` is also written to Analytics Engine as a `client-error` point: blob3 code, blob4 surface, blob5 route pattern, blob6 action (`none` when no action is active), blob7 error class (empty when absent), blob8 trace id, blob9 session id, double1 status (0 when absent). The browser sends `{kind: "client-error", code, surface, route, action, errorClass?, status?, sessionId?, traceId?}` in the same array as action points. The contract is `packages/core/src/telemetry/client-error.ts`.
+
+- `code` is one of `network`, `timeout`, `aborted`, `http_4xx`, `http_5xx`, `parse`, `render`, `js_error`, `unhandled_rejection`, `access_expired`, `changed_since`, `unknown`, or an 8 character hex hash of the message.
+- `surface` is `window`, `boundary`, `fetch`, `alert` or `toast`. `status` (100 to 599) is allowed only on `fetch`.
+- `sessionId` and `traceId` ride in the body because `sendBeacon` cannot set headers. When present they replace the request headers on that point's `client.error` event and its row. Request-level events keep the header ids.
+- Any other value drops the point.
+
+### Outcomes the platform reports
+
+Every log line is inside an invocation, and Workers Logs stamps the invocation with `$workers.outcome`. The app cannot log after the platform cancels or kills an invocation, so these appear only on the platform's own invocation line, with no `event` field:
+
+| `$workers.outcome` | Meaning |
+|---|---|
+| `ok` | the handler returned |
+| `exception` | the handler threw past the app |
+| `exceededCpu` | the invocation hit the CPU limit |
+| `exceededMemory` | the invocation hit the memory limit |
+| `canceled` | the client went away, or the invocation was cut off. A request that never reaches `request.done` is `canceled` or `exceededCpu` until proven otherwise |
+
+To find requests that died without a `request.done`, list invocations with an outcome other than `ok` and join on `traceId` when the line has one.
+
+## Queries
+
+These are the filters and calculations the Cloudflare observability MCP runs against Workers Logs (`query_worker_observability`, view `events`, with the fields below), and the SQL for Analytics Engine. Field names are the event fields. Replace the time range as needed.
+
+### What errors did users see in the last day
+
+Workers Logs: filter `event = request.done` and `outcome = error`, calculation `count`, group by `route` and `status`, time range 24 hours. Add a second query with `event = client.error`, group by `code`, `surface`, `action`, `route`.
+
+Analytics Engine:
+
+```sql
+SELECT blob3 AS route, blob5 AS status, SUM(_sample_interval) AS count
+FROM ingot_metrics
+WHERE blob2 = 'request' AND intDiv(toUInt32OrZero(blob5), 100) = 5 AND timestamp > NOW() - INTERVAL '1' DAY
+GROUP BY route, status
+ORDER BY count DESC
+```
+
+```sql
+SELECT blob3 AS code, blob4 AS surface, blob6 AS action, blob5 AS route, SUM(_sample_interval) AS count
+FROM ingot_metrics
+WHERE blob2 = 'client-error' AND timestamp > NOW() - INTERVAL '1' DAY
+GROUP BY code, surface, action, route
+ORDER BY count DESC
+```
+
+### What happened in trace X
+
+Workers Logs: filter `traceId = <id>`, view `events`, order by timestamp ascending. The result is every event the user's action caused: `request.done` per request, plus `link.confirm.step`, `sync.run`, `mcp.tool`, `undo.batch` and `client.error`. The same id is a span attribute in Workers traces and blob6 in Analytics Engine:
+
+```sql
+SELECT timestamp, blob3 AS route, blob5 AS status, double1 AS wall_ms, double2 AS queries
+FROM ingot_metrics
+WHERE blob2 = 'request' AND blob6 = '<trace id>'
+ORDER BY timestamp
+```
+
+### How did the last cron sync go
+
+Workers Logs: filter `event = cron.run`, order by timestamp descending, limit 1. Its `traceId` ties to that run's `sync.run` events: filter `traceId = <that id>`. Each `sync.run` gives `itemRef`, `added`, `removed` and `outcome`. `cron.run` outcome `error` means a job threw, and the invocation's `console.error` line says which.
+
+### Which actions broke the speed limits
+
+Analytics Engine. Limits per action tier are in `packages/core/src/telemetry/tiers.ts`. This lists the slowest actions by settled time, then compare each row with its tier limit:
+
+```sql
+SELECT blob3 AS action,
+  SUM(_sample_interval) AS count,
+  quantileWeighted(0.95)(double7, _sample_interval) AS p95_settled_ms
+FROM ingot_metrics
+WHERE blob1 = '2' AND blob2 = 'action' AND timestamp > NOW() - INTERVAL '1' DAY
+GROUP BY action
+ORDER BY p95_settled_ms DESC
+```
+
+For the slow requests behind an action, filter `event = request.done` in Workers Logs, calculation `p95` of `wallMs` grouped by `route`.
+
+### Replay session Y
+
+Workers Logs: filter `sessionId = <id>`, order by timestamp ascending. Each line carries `traceId`, so group by it to see one user action at a time. `client.error` lines carry the session id from the beacon body, so browser errors appear in the same replay. Action timing is not in the logs and action points carry no session id. In Analytics Engine, client errors for a session are `blob2 = 'client-error' AND blob9 = '<id>'`.
+
+### Reconstruct a bank link confirm from its steps
+
+Workers Logs: filter `event = link.confirm.step`, order by timestamp ascending, then group by `traceId`. Each resume of the link is one trace. Steps run `rows` 1 to `of`, ending at `finish`. A trace that ends at `rollback` was refused by the ledger. A trace that stops short with no `rollback` was cut off, and the next trace picks up from the next step. Add the `plaid.exchange` event (the start of the link) and the `request.done` lines of the same traces for status and wall time.
+
+## Known gaps in the observability MCP
+
+- An event without `$workers.outcome` drops the whole response. Every event here is logged inside a request or scheduled invocation, so it always has one.
+- Cron invocations cannot be queried through the MCP. The `cron.run` event is logged with its own `traceId`, so a query on `event = cron.run` finds it, but the invocation record itself does not appear. The dashboard is the fallback: Workers, finances, Logs, filtered to the scheduled trigger.
+- Analytics Engine data is sampled per index. Counts are `SUM(_sample_interval)`, never `count()`.
+- The `cron.run` count in `items` is the number of jobs, not Plaid items. Use `sync.run` for items.

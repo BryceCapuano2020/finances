@@ -1,4 +1,5 @@
 import type { ActionName } from "./actions.ts";
+import type { ClientErrorPoint } from "./client-error.ts";
 
 export const POINT_VERSION = 2;
 
@@ -15,6 +16,7 @@ export interface RequestPoint extends DbCost {
   method: string;
   status: number;
   wallMs: number;
+  traceId?: string;
 }
 
 export interface ActionPoint {
@@ -29,7 +31,7 @@ export interface ActionPoint {
   settledMs: number;
 }
 
-export type MetricPoint = RequestPoint | ActionPoint;
+export type MetricPoint = RequestPoint | ActionPoint | ClientErrorPoint;
 
 declare const tenantBrand: unique symbol;
 
@@ -58,22 +60,45 @@ export const addDbCost = (total: DbCost, add: DbCost): DbCost => ({
 });
 
 export const toAnalyticsRow = (point: MetricPoint, tenant: TenantKey): AnalyticsRow =>
-  point.kind === "request"
+  point.kind === "client-error"
     ? {
         indexes: [tenant],
-        blobs: [String(POINT_VERSION), point.kind, point.route, point.method, String(point.status)],
-        doubles: [point.wallMs, point.queries, point.dbMs, point.rowsRead, point.rowsWritten],
-      }
-    : {
-        indexes: [tenant],
-        blobs: [String(POINT_VERSION), point.kind, point.action],
-        doubles: [
-          point.durationMs,
-          point.inputDelayMs,
-          point.processingMs,
-          point.presentationMs,
-          point.requests,
-          point.serverMs,
-          point.settledMs,
+        blobs: [
+          String(POINT_VERSION),
+          point.kind,
+          point.code,
+          point.surface,
+          point.route,
+          point.action,
+          point.errorClass ?? "",
+          point.traceId ?? "",
+          point.sessionId ?? "",
         ],
-      };
+        doubles: [point.status ?? 0],
+      }
+    : point.kind === "request"
+      ? {
+          indexes: [tenant],
+          blobs: [
+            String(POINT_VERSION),
+            point.kind,
+            point.route,
+            point.method,
+            String(point.status),
+            ...(point.traceId ? [point.traceId] : []),
+          ],
+          doubles: [point.wallMs, point.queries, point.dbMs, point.rowsRead, point.rowsWritten],
+        }
+      : {
+          indexes: [tenant],
+          blobs: [String(POINT_VERSION), point.kind, point.action],
+          doubles: [
+            point.durationMs,
+            point.inputDelayMs,
+            point.processingMs,
+            point.presentationMs,
+            point.requests,
+            point.serverMs,
+            point.settledMs,
+          ],
+        };

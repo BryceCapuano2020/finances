@@ -103,3 +103,129 @@ it("measures refused requests too", async () => {
   const res = await app.request("/api/accounts", {}, env);
   expect([res.status, writeDataPoint.mock.calls[0]?.[0].blobs[4]]).toEqual([401, "401"]);
 });
+
+const lines = () => {
+  const spy = vi.spyOn(console, "log").mockImplementation(() => undefined);
+  return {
+    spy,
+    events: () => spy.mock.calls.map((c) => c[0] as Record<string, unknown>),
+  };
+};
+
+it("tags every event of a request with the browser trace and session ids", async () => {
+  const log = lines();
+  const { app, env } = setup();
+  const res = await app.request(
+    "/api/metrics",
+    {
+      method: "POST",
+      headers: {
+        ...same,
+        "content-type": "application/json",
+        "x-ingot-trace": "trace-abc-123",
+        "x-ingot-session": "sess-abc-123",
+      },
+      body: JSON.stringify([
+        {
+          kind: "client-error",
+          surface: "toast",
+          code: "network",
+          action: "none",
+          route: "/x",
+        },
+      ]),
+    },
+    env,
+  );
+  const events = log.events();
+  expect(events.map((e) => e.event)).toEqual(["client.error", "request.done"]);
+  for (const e of events)
+    expect(e).toMatchObject({ traceId: "trace-abc-123", sessionId: "sess-abc-123" });
+  expect(res.headers.get("x-ingot-trace")).toBe("trace-abc-123");
+  log.spy.mockRestore();
+});
+
+it("logs request.done once with route, status, queries and outcome", async () => {
+  const log = lines();
+  const { app, env } = setup();
+  await app.request("/api/accounts", { headers: same }, env);
+  const done = log.events().filter((e) => e.event === "request.done");
+  expect(done).toHaveLength(1);
+  expect(done[0]).toMatchObject({ route: "GET /api/accounts", status: 200, outcome: "ok" });
+  expect(done[0]?.traceId).toEqual(expect.any(String));
+  log.spy.mockRestore();
+});
+
+it("records the trace id as a blob on the request point", async () => {
+  const log = lines();
+  const { dataset, writeDataPoint } = recorder();
+  const { app, env } = setup(dataset);
+  await app.request(
+    "/api/accounts",
+    { headers: { ...same, "x-ingot-trace": "trace-abc-123" } },
+    env,
+  );
+  expect(writeDataPoint.mock.calls[0]?.[0].blobs[5]).toBe("trace-abc-123");
+  log.spy.mockRestore();
+});
+
+it("never changes a response when logging fails", async () => {
+  const spy = vi.spyOn(console, "log").mockImplementation(() => {
+    throw new Error("log down");
+  });
+  const { app, env } = setup();
+  const res = await app.request("/api/accounts", { headers: same }, env);
+  expect(res.status).toBe(200);
+  spy.mockRestore();
+});
+
+it("never changes a response when the analytics dataset throws", async () => {
+  const { app, env } = setup({
+    writeDataPoint: () => {
+      throw new Error("analytics down");
+    },
+  });
+  const res = await app.request("/api/accounts", { headers: same }, env);
+  expect(res.status).toBe(200);
+});
+
+it("prefers the ids in a client error body over the request headers", async () => {
+  const log = lines();
+  const { app, env } = setup();
+  await app.request(
+    "/api/metrics",
+    {
+      method: "POST",
+      headers: {
+        ...same,
+        "content-type": "application/json",
+        "x-ingot-trace": "trace-header-1",
+        "x-ingot-session": "sess-header-1",
+      },
+      body: JSON.stringify([
+        {
+          kind: "client-error",
+          code: "render",
+          surface: "boundary",
+          action: "none",
+          route: "/x",
+          traceId: "trace-body-001",
+          sessionId: "sess-body-001",
+        },
+      ]),
+    },
+    env,
+  );
+  const events = log.events();
+  expect(events[0]).toMatchObject({
+    event: "client.error",
+    traceId: "trace-body-001",
+    sessionId: "sess-body-001",
+  });
+  expect(events[1]).toMatchObject({
+    event: "request.done",
+    traceId: "trace-header-1",
+    sessionId: "sess-header-1",
+  });
+  log.spy.mockRestore();
+});
