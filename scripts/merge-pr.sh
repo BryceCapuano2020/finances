@@ -1,21 +1,30 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: scripts/merge-pr.sh [--dry-run] [--owner-approved] <pr-number>..."
+usage="usage: scripts/merge-pr.sh [--dry-run] [--owner-approved] <pr-number>... | [--dry-run] --ready"
 dry=false
 approved=false
+ready=false
 prs=()
 for arg in "$@"; do
   case "$arg" in
     --dry-run) dry=true ;;
     --owner-approved) approved=true ;;
+    --ready) ready=true ;;
     -*) echo "$usage" >&2; exit 2 ;;
     *) prs+=("$arg") ;;
   esac
 done
+if $ready; then
+  [ ${#prs[@]} -eq 0 ] && ! $approved || { echo "--ready takes no PR numbers and never --owner-approved." >&2; exit 2; }
+  open_prs="$(gh pr list --state open --base main --limit 200 --json number,isDraft --jq '[.[] | select(.isDraft | not) | .number] | sort | map(tostring) | join(" ")')"
+  read -ra prs <<<"$open_prs"
+  [ ${#prs[@]} -gt 0 ] || { echo "No open PRs are ready."; exit 0; }
+fi
 [ ${#prs[@]} -gt 0 ] || { echo "$usage" >&2; exit 2; }
 
 stage_limit=1200
+load_wait_limit=900
 root="$(git rev-parse --show-toplevel)"
 common="$(git rev-parse --path-format=absolute --git-common-dir)"
 main_checkout="$(dirname "$common")"
@@ -23,7 +32,8 @@ lock="$common/merge-pr.lock"
 logdir="$common/merge-logs"
 verify_repo=BryceCapuano2020/finances-verify
 verify_dir="$common/finances-verify"
-logmain="$logdir/pr-$(IFS=-; echo "${prs[*]}")-$(date +%Y%m%d-%H%M%S)"
+if $ready; then logname=ready; else logname="$(IFS=-; echo "${prs[*]}")"; fi
+logmain="$logdir/pr-$logname-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$logdir"
 exec > >(tee -a "$logmain.log") 2>&1
 
@@ -141,53 +151,61 @@ feature_of() {
   gh pr view "$pr" --json labels,body --jq '([.labels[].name | select(startswith("feature:")) | ltrimstr("feature:")] + [.body | scan("(?m)^Feature: *([a-z0-9-]+)") | .[0]]) | unique | .[]'
 }
 
+skip() { echo "$2" >&2; failed_prs="$failed_prs $1"; }
+
 sync_verify
 refs=()
 verdicts=()
 features=()
+checked=()
 for pr in "${prs[@]}"; do
   info=$(gh pr view "$pr" --json headRefOid,isDraft,isCrossRepository,title --jq '.headRefOid, .isDraft, .isCrossRepository, .title')
   { read -r head; read -r draft; read -r fork; read -r title; } <<<"$info"
-  [ "$draft" = "false" ] || { echo "PR $pr is a draft. Mark it ready first." >&2; exit 1; }
-  [ "$fork" = "false" ] || { echo "PR $pr comes from a fork. Fork PRs are never merged here." >&2; exit 1; }
+  [ "$draft" = "false" ] || { skip "$pr" "PR $pr is a draft. Mark it ready first."; continue; }
+  [ "$fork" = "false" ] || { skip "$pr" "PR $pr comes from a fork. Fork PRs are never merged here."; continue; }
   [[ "$title" =~ ^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9-]+\))?!?:\ .+ ]] ||
-    { echo "PR $pr title is not a conventional commit: $title" >&2; exit 1; }
+    { skip "$pr" "PR $pr title is not a conventional commit: $title"; continue; }
+  checked+=("$pr")
   heads+=("$head")
   refs+=("pull/$pr/head")
 done
+[ ${#checked[@]} -gt 0 ] || { echo "Not merged:$failed_prs" >&2; exit 1; }
+prs=("${checked[@]}")
 
 git -C "$root" fetch -q origin main "${refs[@]}"
 queue=()
 for i in "${!prs[@]}"; do
   pr="${prs[$i]}"
   head="${heads[$i]}"
-  git -C "$root" cat-file -e "$head^{commit}" 2>/dev/null || { echo "PR $pr head moved while starting. Run again." >&2; exit 1; }
+  git -C "$root" cat-file -e "$head^{commit}" 2>/dev/null || { skip "$pr" "PR $pr head moved while starting. Run again."; continue; }
   fork_point="$(git -C "$root" merge-base origin/main "$head")"
   gates="$(gate_files "$fork_point" "$head")"
   if [ -n "$gates" ] && ! $approved; then
-    printf 'PR %s changes gate files. Rerun with --owner-approved after the owner approves:\n%s\n' "$pr" "$gates" >&2
-    exit 1
+    skip "$pr" "$(printf 'PR %s changes gate files. Rerun with --owner-approved after the owner approves:\n%s' "$pr" "$gates")"
+    continue
   fi
   weak="$(weakened_tests "$fork_point" "$head")"
   if [ -n "$weak" ] && ! $approved; then
-    printf 'PR %s weakens tests. Rerun with --owner-approved after the owner approves:\n%s\n' "$pr" "$weak" >&2
-    exit 1
+    skip "$pr" "$(printf 'PR %s weakens tests. Rerun with --owner-approved after the owner approves:\n%s' "$pr" "$weak")"
+    continue
   fi
   verdict=none
   if touches_product "$fork_point" "$head"; then
     verdict="$(verdict_of "$head")"
     case "$verdict" in
       PASS) ;;
-      none) echo "PR $pr has no review verdict for $head. A verifier writes $logdir/verdicts/$head.md or verdicts/$head.md in $verify_repo with the line 'Verdict: PASS'." >&2; exit 1 ;;
-      *) echo "PR $pr review verdict for $head is $verdict. Not merging it." >&2; exit 1 ;;
+      none) skip "$pr" "PR $pr has no review verdict for $head. A verifier writes $logdir/verdicts/$head.md or verdicts/$head.md in $verify_repo with the line 'Verdict: PASS'."; continue ;;
+      *) skip "$pr" "PR $pr review verdict for $head is $verdict. Not merging it."; continue ;;
     esac
   fi
-  verdicts+=("$verdict")
+  verdicts[i]="$verdict"
   feature="$(feature_of "$pr" | tr '\n' ' ')"
+  missing=""
   for name in $feature; do
-    ls "$(holdout_dir "$name")/"*.e2e.ts >/dev/null 2>&1 || { echo "PR $pr names feature $name, but $(holdout_dir "$name") has no .e2e.ts holdout tests." >&2; exit 1; }
+    ls "$(holdout_dir "$name")/"*.e2e.ts >/dev/null 2>&1 || missing="$name"
   done
-  features+=("$feature")
+  [ -z "$missing" ] || { skip "$pr" "PR $pr names feature $missing, but $(holdout_dir "$missing") has no .e2e.ts holdout tests."; continue; }
+  features[i]="$feature"
   if git -C "$root" merge-tree --write-tree origin/main "$head" >/dev/null 2>&1; then
     queue+=("$i")
   else
@@ -294,6 +312,12 @@ needs_ios() {
 
 check_part() { cd "$work" && npm run check; }
 e2e_part() { cd "$work-e2e/apps/web" && E2E_PORT="$1" npx playwright test --reporter=line --retries=1 --max-failures=10 --trace retain-on-failure --output "$logbase.results"; }
+unit_holdout_part() {
+  local dir
+  for dir in packages/core apps/api; do
+    [ ! -d "$work-e2e/$dir/src/holdout" ] || (cd "$work-e2e/$dir" && npx vitest run src/holdout) || return 1
+  done
+}
 ios_part() { cd "$work" && npm run build:bridge -w @finances/bridge && UPDATE_GOLDEN=1 npm test -w @finances/bridge && cd apps/ios/FinancesKit && swift test; }
 
 failed_files() { awk '/^ +[0-9]+ failed/ { on = 1; next } on && /^ +[0-9]+ / { on = 0 } on && /›/' "$1" | grep -oE 'e2e/[^:]+\.e2e\.ts' | sort -u; }
@@ -318,8 +342,17 @@ run_stage() {
   set +m
   part check check_part &
   part e2e e2e_part $((20000 + RANDOM % 20000)) &
+  part holdout unit_holdout_part &
   ! needs_ios || part ios ios_part &
   wait
+}
+
+place_unit() {
+  local from
+  from="$(holdout_dir "$1")/$2"
+  [ -d "$from" ] || return 0
+  mkdir -p "$work-e2e/$3/src/holdout"
+  cp "$from/"* "$work-e2e/$3/src/holdout/"
 }
 
 add_holdouts() {
@@ -328,14 +361,29 @@ add_holdouts() {
     for name in ${features[$i]}; do
       mkdir -p "$work-e2e/apps/web/e2e/holdout/$name"
       cp "$(holdout_dir "$name")/"*.ts "$work-e2e/apps/web/e2e/holdout/$name/"
+      place_unit "$name" core packages/core
+      place_unit "$name" api apps/api
       echo "Running holdout tests for $name."
     done
+  done
+}
+
+load_now() { uptime | sed -E 's/.*load averages?: *([0-9]+).*/\1/'; }
+
+wait_for_load() {
+  local limit waited=0
+  limit=$(($(getconf _NPROCESSORS_ONLN) * 2))
+  while [ "$(load_now)" -ge "$limit" ] && [ "$waited" -lt "$load_wait_limit" ]; do
+    [ "$waited" -gt 0 ] || echo "Load is $(load_now), at or over $limit. Waiting up to ${load_wait_limit}s so tests do not flake."
+    sleep 30
+    waited=$((waited + 30))
   done
 }
 
 stage() {
   attempt=$((attempt + 1))
   logbase="$logmain-try$attempt"
+  [ "$attempt" -gt 1 ] || wait_for_load
   install
   rm -rf "$work-e2e"
   cp -cR "$work" "$work-e2e"
@@ -361,7 +409,7 @@ stage() {
     return 0
   fi
   local name
-  for name in check e2e ios; do
+  for name in check e2e holdout ios; do
     [ -f "$logbase.$name.log" ] || continue
     echo "--- $name (last lines) ---" >&2
     tail -n 25 "$logbase.$name.log" >&2
