@@ -32,7 +32,7 @@ test.describe("categories list", () => {
   }) => {
     await openDemo(page, "/settings/categories");
     const gym = row(page, "Gym");
-    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
     const top = (await gym.boundingBox())?.y;
     await row(page, "Pets").click();
     await expect(editor(page)).toBeVisible();

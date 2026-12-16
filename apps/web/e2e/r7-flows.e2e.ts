@@ -46,7 +46,9 @@ test.describe("one net rule", () => {
     await expect(
       page.locator(".hero-fig").filter({ hasText: "Spent in" }).locator(".value"),
     ).toHaveText(breakdown);
-    await expect(page.locator('[data-tx-id="t-gear"]')).toContainText("Paid back $45");
+    await expect(
+      page.locator('[data-tx-id="t-gear"]:not(.leaving *, .route-ghost *)'),
+    ).toContainText("Paid back $45");
   });
 
   test("a charge with a payback shows its net under a label", async ({ page }) => {

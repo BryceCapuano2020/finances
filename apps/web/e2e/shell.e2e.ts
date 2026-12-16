@@ -70,6 +70,26 @@ test.describe("url state", () => {
     await expect(page.locator(".drawer")).toHaveCount(0);
   });
 
+  test("a drawer reopened inside its exit window leaves one drawer", async ({ page }) => {
+    await openDemo(page, "/spending/transactions");
+    await page.locator(".tx-main").first().click();
+    await expect(page.locator(".drawer")).toBeVisible();
+    const drawers = await page.evaluate(async () => {
+      document.documentElement.style.setProperty("--dur-fast", "400ms");
+      const frame = () => new Promise((done) => requestAnimationFrame(done));
+      const drawer = document.querySelector<HTMLElement>(".drawer");
+      drawer?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await frame();
+      await frame();
+      const leaving = document.querySelectorAll(".drawer.leaving").length;
+      document.querySelector<HTMLElement>(".tx-main")?.click();
+      await frame();
+      await frame();
+      return { leaving, total: document.querySelectorAll(".drawer").length };
+    });
+    expect(drawers).toEqual({ leaving: 1, total: 1 });
+  });
+
   test("the review filter is a link", async ({ page }) => {
     await page.goto("/?demo#/spending/transactions?review=1");
     await expect(page.getByRole("button", { name: "To review" })).toHaveAttribute(
@@ -116,6 +136,31 @@ test.describe("command palette and shortcuts", () => {
     await expect(dialog).toBeVisible();
     await input.press("Escape");
     await expect(dialog).toHaveCount(0);
+  });
+
+  test("closing and reopening fast never leaves two palettes", async ({ page }) => {
+    await openDemo(page, "/spending");
+    const inputs = page.getByLabel("Search pages, merchants and actions");
+    await page.keyboard.press("Control+k");
+    await expect(inputs).toHaveCount(1);
+    const during = await page.evaluate(async () => {
+      document.documentElement.style.setProperty("--dur-fast", "400ms");
+      const frame = () => new Promise((done) => requestAnimationFrame(done));
+      const press = (key: string, ctrlKey = false) =>
+        document.activeElement?.dispatchEvent(
+          new KeyboardEvent("keydown", { key, ctrlKey, bubbles: true }),
+        );
+      press("Escape");
+      await frame();
+      await frame();
+      press("k", true);
+      await frame();
+      await frame();
+      return document.querySelectorAll('input[aria-label="Search pages, merchants and actions"]')
+        .length;
+    });
+    expect(during).toBe(1);
+    await expect(inputs).toHaveCount(1);
   });
 
   test("g chords, slash and question mark", async ({ page }) => {
