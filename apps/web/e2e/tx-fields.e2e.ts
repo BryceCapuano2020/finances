@@ -35,6 +35,10 @@ test("renaming a merchant offers every row from it as one change", async ({ page
     .poll(() => sent.find((s) => s.method === "PATCH" && s.path === "/api/transactions")?.body)
     .toMatchObject({ set: { merchant: "Ironworks" } });
   await expect(page.locator(".tx-block", { hasText: "Ironworks Gym" })).toHaveCount(0);
+  await page.evaluate(() => {
+    window.location.hash = "#/spending/merchant/Ironworks%20Gym";
+  });
+  await expect(page.locator("main h1")).toHaveText("Ironworks");
 });
 
 test("a cleared or future date keeps the old date", async ({ page }) => {
