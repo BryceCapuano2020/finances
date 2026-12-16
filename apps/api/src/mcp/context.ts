@@ -18,7 +18,15 @@ const scopedLedger = (ledger: AgentLedger, ids: ConnectionInfo["accountIds"]): A
   return {
     ...ledger,
     accounts: async () => (await ledger.accounts()).filter((a) => allows(a.id)),
-    transactions: async (q) => (await ledger.transactions(q)).filter((t) => allows(t.accountId)),
+    transactions: async (q) => {
+      const asked = [...(q.accountIds ?? []), ...(q.accountId ? [q.accountId] : [])];
+      const open = async () =>
+        (await ledger.accounts()).filter((a) => !a.closedOn && allows(a.id)).map((a) => a.id);
+      const inScope = asked.length ? asked.filter(allows) : q.openOnly ? await open() : ids;
+      if (!inScope.length) return [];
+      const { accountId: _one, ...rest } = q;
+      return ledger.transactions({ ...rest, accountIds: inScope });
+    },
     transactionById: async (id) => {
       const t = await ledger.transactionById(id);
       return t && allows(t.accountId) ? t : null;

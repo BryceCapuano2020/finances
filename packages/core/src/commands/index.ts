@@ -19,6 +19,7 @@ export {
 } from "./import-statement.ts";
 export { keepByStatement } from "./keep-by-statement.ts";
 export { linkAccount, linkAccountArgs } from "./link-account.ts";
+export { paybackProblem, sameRowProblem } from "./link-rules.ts";
 export { linkTransactions, linkTransactionsArgs } from "./link-transactions.ts";
 export { type MergeAccounts, mergeAccounts, mergeAccountsArgs } from "./merge-accounts.ts";
 export {

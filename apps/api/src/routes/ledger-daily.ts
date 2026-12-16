@@ -1,3 +1,4 @@
+import { paybackProblem } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
 import { parseMonth } from "./ledger-input.ts";
@@ -39,10 +40,8 @@ export const ledgerDailyRoutes = (store: () => OverridableLedger) => {
     ]);
     if (!charge || !payback) return notFound("transaction");
     const kind = charge.categoryId ? await ledger.categoryKind(charge.categoryId) : null;
-    if (charge.amountCents >= 0 || kind !== "expense") {
-      return badRequest("chargeId must be an expense in an expense category");
-    }
-    if (payback.amountCents <= 0) return badRequest("paybackId must be a credit");
+    const problem = paybackProblem(charge, payback, kind);
+    if (problem) return badRequest(problem);
     return Response.json(await ledger.createPaybackLink(ids.chargeId, ids.paybackId), {
       status: 201,
     });
