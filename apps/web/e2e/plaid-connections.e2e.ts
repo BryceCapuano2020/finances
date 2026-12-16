@@ -33,18 +33,18 @@ test.describe("states", () => {
 
   test("each bank shows its state and the action that fits", async ({ page }) => {
     await openDemo(page, "/settings/connections");
-    await expect(page.locator(".brow")).toHaveCount(10);
+    await expect(page.locator(".brow")).toHaveCount(11);
     const synced = bank(page, "Example Bank");
     await expect(synced.getByRole("img", { name: "Synced" })).toBeVisible();
     await expect(synced).toContainText("Last synced");
     await expect(synced).toContainText("12 minutes ago");
     await expect(
-      bank(page, "Cedar Credit Union").getByRole("img", { name: "Gathering history" }),
+      bank(page, "Cedar Credit Union").getByRole("img", { name: "Loading history" }),
     ).toBeVisible();
     await expect(bank(page, "Cedar Credit Union")).toContainText("42%");
     await expect(bank(page, "Cedar Credit Union").locator(".px-prog i")).toHaveCSS("width", /px/);
     await expect(
-      bank(page, "Harbor Card").getByRole("img", { name: "Ready to review" }),
+      bank(page, "Harbor Card").getByRole("img", { name: "Needs review" }),
     ).toBeVisible();
     await expect(bank(page, "Harbor Card").getByRole("button", { name: "Review" })).toBeVisible();
     await expect(

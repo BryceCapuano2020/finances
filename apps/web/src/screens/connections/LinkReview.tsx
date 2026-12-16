@@ -13,18 +13,27 @@ import { ErrorText } from "../../components/ErrorText.tsx";
 import { PageHead } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { type LinkProgress, useLinkReview } from "../../hooks/useLinkReview.ts";
+import { footerText } from "../../lib/plaidReview.ts";
 import { useLocation } from "../../router.ts";
 import "./connections.css";
 import { ReviewAccount } from "./ReviewAccount.tsx";
 
 const NOTES = [
   "Nothing is saved until Confirm.",
-  "Matched rows keep the category, notes and tags already on the ledger row.",
+  "Matched rows keep the category, notes and tags already on the Ingot row.",
   "Unmatched rows stay and are flagged for review.",
   "Discard removes the link and saves nothing.",
 ];
 
-const Done = ({ saved, name }: { saved: boolean; name: string }) => (
+const Done = ({
+  saved,
+  name,
+  fromReview,
+}: {
+  saved: boolean;
+  name: string;
+  fromReview: boolean;
+}) => (
   <div className="px-done">
     <span className="px-ico">
       {saved ? (
@@ -34,8 +43,8 @@ const Done = ({ saved, name }: { saved: boolean; name: string }) => (
       )}
     </span>
     <h2>{saved ? `${name} linked` : "Link discarded"}</h2>
-    <a className="btn" href="#/settings/connections">
-      Back to Connections
+    <a className="btn" href={fromReview ? "#/review" : "#/settings/connections"}>
+      {fromReview ? "Back to Review" : "Back to Connections"}
     </a>
   </div>
 );
@@ -84,24 +93,16 @@ const Linking = ({
 );
 
 export const LinkReview = () => {
-  const itemId = useLocation().params.get("item") ?? "";
+  const params = useLocation().params;
+  const itemId = params.get("item") ?? "";
+  const fromReview = params.get("from") === "review";
   const { plaidItems } = useData();
   const name = plaidItems.find((i) => i.itemId === itemId)?.institutionName ?? "Review link";
   const review = useLinkReview(itemId);
   const { preview, status, missing } = review;
   return (
     <>
-      <PageHead title={name}>
-        {preview ? (
-          <span className="px-found">
-            <Chip tone="accent">
-              <RefreshCw size={12} aria-hidden="true" strokeWidth={2} />
-              {preview.accounts.length} {preview.accounts.length === 1 ? "account" : "accounts"}{" "}
-              found
-            </Chip>
-          </span>
-        ) : null}
-      </PageHead>
+      <PageHead title={name} />
       <div className="px">
         <details className="px-details">
           <summary>
@@ -131,7 +132,7 @@ export const LinkReview = () => {
           />
         ) : null}
         {status === "saved" || status === "discarded" ? (
-          <Done saved={status === "saved"} name={name} />
+          <Done saved={status === "saved"} name={name} fromReview={fromReview} />
         ) : null}
         {status === "ready" && preview ? (
           <>
@@ -151,12 +152,12 @@ export const LinkReview = () => {
               {missing > 0 ? (
                 <Chip tone="caution">
                   <TriangleAlert size={12} aria-hidden="true" strokeWidth={2} />
-                  {missing} {missing === 1 ? "needs" : "need"} a match
+                  {footerText(missing)}
                 </Chip>
               ) : (
                 <Chip tone="pos">
                   <Check size={12} aria-hidden="true" strokeWidth={2} />
-                  Ready
+                  {footerText(0)}
                 </Chip>
               )}
               <div className="acts">

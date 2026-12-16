@@ -33,14 +33,14 @@ export const LikelyTable = ({
   const { today } = useData();
   return pairs.length === 0 ? null : (
     <div className="px-sect">
-      <h3>Likely matches</h3>
+      <h3>Likely</h3>
       <div className="px-tbl">
         <table>
           <thead>
             <tr>
-              <th>Accept</th>
+              <th>Same</th>
               <th>Date</th>
-              <th>Ledger</th>
+              <th>Ingot</th>
               <th>Bank</th>
             </tr>
           </thead>

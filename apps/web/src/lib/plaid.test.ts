@@ -44,7 +44,7 @@ describe("itemView", () => {
     expect(itemView(item({ status: "preview" }), NOW)).toMatchObject({
       kind: "ready",
       metaLabel: "History",
-      meta: "Ready",
+      meta: "Loaded",
     });
   });
   it("shows a link that is still moving history as linking", () => {

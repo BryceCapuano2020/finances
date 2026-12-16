@@ -62,3 +62,6 @@ export const matchAccounts = (
       : { kind: "new", plaid: p.id };
   });
 };
+
+export const nothingToMatch = (plaid: MatchableAccount[], monarch: MatchableAccount[]): boolean =>
+  matchAccounts(plaid, monarch).every((m) => m.kind === "new");

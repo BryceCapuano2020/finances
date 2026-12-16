@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   accountTag,
   confirmBody,
+  FIGURE_LABELS,
+  footerText,
   initialPicks,
   missingPicks,
   newestFirst,
@@ -9,6 +11,7 @@ import {
   type ReviewAccount,
   rowAmount,
   rowDate,
+  TAG_LABELS,
 } from "./plaidReview.ts";
 
 const account = (match: ReviewAccount["match"], id = "p1"): ReviewAccount => ({
@@ -20,7 +23,7 @@ const account = (match: ReviewAccount["match"], id = "p1"): ReviewAccount => ({
   monarchAccount: null,
   adopted: { sure: 0, likely: [] },
   unmatched: { plaid: 0, monarch: 0, plaidRows: [], monarchRows: [] },
-  newHistory: 0,
+  figures: [],
   tieOut: null,
 });
 
@@ -123,5 +126,28 @@ describe("review rows", () => {
   it("marks money in with a plus and leaves spending unsigned", () => {
     expect(rowAmount(190_000)).toBe("+$1,900");
     expect(rowAmount(-4_600)).toBe("$46");
+  });
+});
+
+describe("review words", () => {
+  it("uses the table E labels", () => {
+    expect(TAG_LABELS).toEqual({
+      sure: "Matched",
+      picked: "Matched",
+      new: "New",
+      pick: "Pick one",
+    });
+    expect(FIGURE_LABELS).toEqual({
+      sure: "Matched",
+      likely: "Likely",
+      onlyIngot: "Only in Ingot",
+      onlyBank: "Only at bank",
+      added: "Added",
+    });
+  });
+  it("says how many accounts still need a pick", () => {
+    expect(footerText(0)).toBe("Ready");
+    expect(footerText(1)).toBe("1 to pick");
+    expect(footerText(3)).toBe("3 to pick");
   });
 });

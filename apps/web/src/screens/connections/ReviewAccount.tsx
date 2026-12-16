@@ -13,6 +13,7 @@ import {
   type ReviewAccount as Account,
   type AccountTag,
   accountTag,
+  FIGURE_LABELS,
   optionsFor,
   rowTotal,
   TAG_LABELS,
@@ -45,7 +46,7 @@ const Balance = ({ account }: { account: Account }) => {
         {off === 0 ? (
           <Chip tone="pos">
             <Check aria-hidden="true" strokeWidth={2} />
-            Ties
+            Agrees
           </Chip>
         ) : (
           <Chip tone="caution">
@@ -118,11 +119,9 @@ export const ReviewAccount = ({
         </div>
       </div>
       <div className="px-figs">
-        <Figure label="Sure matches" value={account.adopted.sure} />
-        <Figure label="Likely matches" value={account.adopted.likely.length} />
-        <Figure label="Unmatched ledger" value={account.unmatched.monarch} />
-        <Figure label="Unmatched bank" value={account.unmatched.plaid} />
-        <Figure label="New history" value={account.newHistory} />
+        {account.figures.map((f) => (
+          <Figure key={f.key} label={FIGURE_LABELS[f.key]} value={f.count} />
+        ))}
         {account.tieOut ? <Balance account={account} /> : null}
       </div>
       {rowTotal(account) > 0 ? (
@@ -135,8 +134,8 @@ export const ReviewAccount = ({
             accepted={accepted}
             onToggle={onToggleLikely}
           />
-          <UnmatchedTable title="Only in the ledger" rows={account.unmatched.monarchRows} />
-          <UnmatchedTable title="Only at the bank" rows={account.unmatched.plaidRows} />
+          <UnmatchedTable title="Only in Ingot" rows={account.unmatched.monarchRows} />
+          <UnmatchedTable title="Only at bank" rows={account.unmatched.plaidRows} />
         </details>
       ) : null}
     </section>

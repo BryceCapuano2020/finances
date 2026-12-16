@@ -77,8 +77,8 @@ const kindOf = (item: PlaidItem, nowMs: number): ItemKind => {
 
 const LABELS: Record<ItemKind, { label: string; tone: ItemTone }> = {
   synced: { label: "Synced", tone: "pos" },
-  gathering: { label: "Gathering history", tone: "accent" },
-  ready: { label: "Ready to review", tone: "accent" },
+  gathering: { label: "Loading history", tone: "accent" },
+  ready: { label: "Needs review", tone: "accent" },
   linking: { label: "Linking", tone: "accent" },
   signin: { label: "Sign in needed", tone: "caution" },
   expires: { label: "Expires", tone: "caution" },
@@ -97,7 +97,7 @@ export const itemView = (item: PlaidItem, nowMs: number): ItemView => {
           metaLabel: "History",
           meta:
             kind === "ready"
-              ? "Ready"
+              ? "Loaded"
               : kind === "linking"
                 ? "Moving"
                 : item.historyPercent === undefined

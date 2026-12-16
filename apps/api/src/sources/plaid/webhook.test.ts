@@ -8,6 +8,7 @@ import {
   plaidError,
   seedItem,
 } from "../../../test/plaid/fake.ts";
+import { transactionPages } from "../../../test/plaid/fixtures.ts";
 import { captureEvents } from "../../../test/telemetry.ts";
 import { tryLock } from "./locks.ts";
 import { plaidWebhook } from "./webhook.ts";
@@ -177,4 +178,25 @@ it("logs the webhook type and no item id", async () => {
       type: "TRANSACTIONS:SYNC_UPDATES_AVAILABLE",
     },
   ]);
+});
+
+it("links a new item with nothing to match when its history completes", async () => {
+  const { db, send } = await setup("kid-skip-0001", {
+    "/item/get": { item: { item_id: "item-1", products: ["transactions"] } },
+    "/transactions/sync": (body: Record<string, unknown>) => ({
+      ...(body.cursor === "cursor-1" ? transactionPages[1] : transactionPages[0]),
+      transactions_update_status: "HISTORICAL_UPDATE_COMPLETE",
+    }),
+  });
+  await db.prepare("UPDATE plaid_items SET status = 'preview'").run();
+  const body = event({ historical_update_complete: true });
+  await send(body, await signed(body, "kid-skip-0001"));
+  expect(await db.prepare("SELECT status, history_ready FROM plaid_items").first()).toEqual({
+    status: "live",
+    history_ready: 1,
+  });
+  const again = event({ historical_update_complete: true, extra: 1 });
+  await db.prepare("UPDATE plaid_items SET status = 'preview'").run();
+  await send(again, await signed(again, "kid-skip-0001"));
+  expect(await db.prepare("SELECT status FROM plaid_items").first()).toEqual({ status: "preview" });
 });

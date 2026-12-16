@@ -1,3 +1,4 @@
+import { waitingBanks } from "@finances/core";
 import { type ReactNode, useEffect } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { LayerOverlays, LayersProvider } from "./components/Layers.tsx";
@@ -85,13 +86,13 @@ const Frame = ({
 const Shell = () => {
   const location = useLocation();
   const route = location.path;
-  const { snapshot, demo, refreshing, allAccounts } = useData();
+  const { snapshot, demo, refreshing, allAccounts, plaidItems } = useData();
   const object = objectOfPath(route);
   const title = pageTitle(route, objectName(object, { ...snapshot, accounts: allAccounts }));
   useRouteEffects(title);
   useFocusParam();
   const Screen = object ? ObjectPage : (SCREENS[route] ?? Dashboard);
-  const reviewWaiting = needsReviewCount(snapshot) > 0;
+  const reviewWaiting = needsReviewCount(snapshot) > 0 || waitingBanks(plaidItems).length > 0;
   return (
     <Frame
       route={route}

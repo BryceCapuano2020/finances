@@ -20,6 +20,8 @@ type AccountMatch =
   | { kind: "ambiguous"; plaid: string; candidates: { id: string; name: string }[] }
   | { kind: "new"; plaid: string };
 
+export type FigureKey = "sure" | "likely" | "onlyIngot" | "onlyBank" | "added";
+
 export interface ReviewAccount {
   plaidAccount: string;
   name: string;
@@ -29,7 +31,7 @@ export interface ReviewAccount {
   monarchAccount: string | null;
   adopted: { sure: number; likely: LikelyPair[] };
   unmatched: { plaid: number; monarch: number; plaidRows: BriefRow[]; monarchRows: BriefRow[] };
-  newHistory: number;
+  figures: { key: FigureKey; count: number }[];
   tieOut: { account: string; ties: boolean; difference_cents: number } | null;
 }
 
@@ -89,11 +91,22 @@ export const accountTag = (account: ReviewAccount, pick: string | null | undefin
 };
 
 export const TAG_LABELS: Record<AccountTag, string> = {
-  sure: "Sure",
+  sure: "Matched",
   new: "New",
-  picked: "Picked",
+  picked: "Matched",
   pick: "Pick one",
 };
+
+export const FIGURE_LABELS: Record<FigureKey, string> = {
+  sure: "Matched",
+  likely: "Likely",
+  onlyIngot: "Only in Ingot",
+  onlyBank: "Only at bank",
+  added: "Added",
+};
+
+export const footerText = (missing: number): string =>
+  missing > 0 ? `${missing} to pick` : "Ready";
 
 export const rowTotal = (a: ReviewAccount): number =>
   a.adopted.sure + a.adopted.likely.length + a.unmatched.plaid + a.unmatched.monarch;

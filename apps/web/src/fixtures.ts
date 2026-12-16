@@ -192,6 +192,12 @@ export const demoPlaidItems = (): PlaidItem[] => [
     status: "preview",
   }),
   plaidItem({
+    itemId: "item11",
+    institutionName: "Summit Credit Union",
+    createdAt: "2030-12-09T02:00:00Z",
+    status: "linking",
+  }),
+  plaidItem({
     itemId: "item6",
     institutionName: "Lakeview Bank",
     createdAt: "2030-09-01T00:00:00Z",

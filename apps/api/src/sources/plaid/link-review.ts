@@ -6,6 +6,7 @@ import { plaidItems } from "./items.ts";
 import { type Confirmation, linkSession, linkState, startLink } from "./link-confirm.ts";
 import { driveLink } from "./link-drive.ts";
 import { reviewLink } from "./link-preview.ts";
+import { startIfNothingToMatch } from "./skip-review.ts";
 import { runPlaidSync } from "./source.ts";
 
 const clock = (deps: PlaidDeps) => (deps.now ?? (() => new Date()))();
@@ -21,23 +22,34 @@ const isConfirmation = (body: unknown): body is Confirmation => {
   );
 };
 
-const confirmDeps = (c: Ctx, deps: PlaidDeps, { api, vault }: PlaidConfig) => ({
+const confirmDeps = (env: Env, deps: PlaidDeps, { api, vault }: PlaidConfig) => ({
   api,
-  db: c.env.DB,
-  items: plaidItems(c.env.DB, vault),
+  db: env.DB,
+  items: plaidItems(env.DB, vault),
   now: clock(deps),
-  timeZone: c.env.APP_TIME_ZONE,
+  timeZone: env.APP_TIME_ZONE,
 });
 
+const runLink = async (env: Env, deps: PlaidDeps, config: PlaidConfig, itemId: string) => {
+  const linkDeps = confirmDeps(env, deps, config);
+  if ((await driveLink(linkDeps, itemId)) !== "live") return;
+  await linkDeps.items.requestSync(itemId, linkDeps.now.toISOString());
+  await runPlaidSync(env, deps);
+};
+
 export const kickLink = (c: Ctx, deps: PlaidDeps, config: PlaidConfig, itemId: string) => {
-  const linkDeps = confirmDeps(c, deps, config);
-  c.executionCtx.waitUntil(
-    driveLink(linkDeps, itemId).then(async (status) => {
-      if (status !== "live") return;
-      await linkDeps.items.requestSync(itemId, linkDeps.now.toISOString());
-      await runPlaidSync(c.env, deps);
-    }),
-  );
+  c.executionCtx.waitUntil(runLink(c.env, deps, config, itemId));
+};
+
+export const skipReview = async (
+  env: Env,
+  deps: PlaidDeps,
+  config: PlaidConfig,
+  itemId: string,
+) => {
+  const item = await plaidItems(env.DB, config.vault).get(itemId);
+  if (item && (await startIfNothingToMatch(confirmDeps(env, deps, config), item)))
+    await runLink(env, deps, config, itemId);
 };
 
 const stateOf = async (c: Ctx, itemId: string) => ({
@@ -68,7 +80,7 @@ export const linkReviewRoutes = (deps: PlaidDeps = {}) =>
     .post(
       "/items/:id/confirm",
       handle(deps, async (c, config) => {
-        const linkDeps = confirmDeps(c, deps, config);
+        const linkDeps = confirmDeps(c.env, deps, config);
         const item = await linkDeps.items.get(c.req.param("id") ?? "");
         if (!item) return c.json({ error: "Unknown item" }, 404);
         if (item.status !== "preview" && item.status !== "linking")

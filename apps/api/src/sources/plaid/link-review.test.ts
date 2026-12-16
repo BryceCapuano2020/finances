@@ -123,7 +123,11 @@ it("previews a sure match with adopted rows, new history and a tie-out", async (
         ],
       },
       olderMonarch: 1,
-      newHistory: 1,
+      figures: [
+        { key: "sure", count: 1 },
+        { key: "onlyIngot", count: 1 },
+        { key: "added", count: 1 },
+      ],
       tieOut: { account: "plaid:acc_chk", ties: true, difference_cents: 0, pending_cents: 200_000 },
     },
   ]);
@@ -133,10 +137,13 @@ it("lists a bank row inside the ledger's date range as unmatched", async () => {
   const { ledger, send } = await setup(onlyChecking);
   await ledger.upsertTransactions([lateRow]);
   const preview = (await (await send("/items/item-1/preview")).json()) as {
-    accounts: { unmatched: { plaidRows: { id: string }[] }; newHistory: number }[];
+    accounts: {
+      unmatched: { plaidRows: { id: string }[] };
+      figures: { key: string; count: number }[];
+    }[];
   };
   expect(preview.accounts[0]?.unmatched.plaidRows.map((r) => r.id)).toEqual(["plaid:tx2"]);
-  expect(preview.accounts[0]?.newHistory).toBe(0);
+  expect(preview.accounts[0]?.figures.map((f) => f.key)).not.toContain("added");
 });
 
 it("shows both sides of a likely match", async () => {

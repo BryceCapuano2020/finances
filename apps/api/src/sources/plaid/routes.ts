@@ -5,7 +5,7 @@ import { emitFor } from "../../telemetry/context.ts";
 import { ledgerFor, type PlaidConfig, type PlaidDeps, PlaidError } from "./client.ts";
 import { type Ctx, handle } from "./handle.ts";
 import { type PlaidItems, type PublicItem, plaidItems } from "./items.ts";
-import { kickLink, linkReviewRoutes } from "./link-review.ts";
+import { kickLink, linkReviewRoutes, skipReview } from "./link-review.ts";
 import { institutionLogos } from "./logos.ts";
 import { historyDone } from "./pages.ts";
 import { runRoutes } from "./run-routes.ts";
@@ -55,11 +55,14 @@ const markHistoryReady = async (
   api: PlaidConfig["api"],
   gathering: PublicItem[],
   stamp: string,
+  onReady: (itemId: string) => Promise<void>,
 ) => {
   for (const item of gathering) {
     const token = await items.accessToken(item.itemId);
-    if (token && (await historyDone(api, token)))
+    if (token && (await historyDone(api, token))) {
       await items.patch(item.itemId, { historyReady: true }, stamp);
+      await onReady(item.itemId);
+    }
   }
 };
 
@@ -168,7 +171,9 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
         const gathering = gatheringHistory(listed);
         if (gathering.length > 0)
           c.executionCtx.waitUntil(
-            markHistoryReady(items, api, gathering, stamp).catch(() => undefined),
+            markHistoryReady(items, api, gathering, stamp, (id) =>
+              skipReview(c.env, deps, config, id),
+            ).catch(() => undefined),
           );
         return c.json({ items: listed });
       }),
