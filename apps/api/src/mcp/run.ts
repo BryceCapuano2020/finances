@@ -19,7 +19,8 @@ const SHOWN_ROWS = 50;
 
 export type CallContext = (
   summary: string,
-  idempotency?: { key: string; hash: string; rows?: number },
+  idempotency?: { key: string; hash: string },
+  usage?: { bucket: string; rows: number },
 ) => ToolContext;
 
 interface WriteControls {
@@ -80,17 +81,16 @@ const checkHandle = async (
   });
 };
 
-const placeholderOf = (result: unknown): { id: string; rows: number } | null => {
-  if (!result || typeof result !== "object" || "dry_run" in result || !("change_id" in result))
-    return null;
-  const { change_id, rows } = result as { change_id: unknown; rows?: unknown };
-  return { id: String(change_id), rows: typeof rows === "number" ? rows : 0 };
+const placeholderId = (result: unknown): string | null => {
+  const keys = result && typeof result === "object" ? Object.keys(result) : [];
+  return keys.length === 1 && keys[0] === "change_id"
+    ? String((result as { change_id: unknown }).change_id)
+    : null;
 };
 
 const settled = async (
   prior: { hash: string; result: unknown },
   hash: string,
-  key: string,
   limits: LimitStore,
   ctx: ToolContext,
 ): Promise<Outcome<WriteResult>> => {
@@ -100,21 +100,19 @@ const settled = async (
       message: "This idempotency_key was used with other arguments",
       fix: "Use a new idempotency_key for a different call",
     });
-  const placeholder = placeholderOf(prior.result);
-  if (placeholder === null) return ok(prior.result as WriteResult);
-  const change = await limits.changeOf(placeholder.id);
-  const used = (await limits.rowsUsedToday()) + placeholder.rows;
-  const result = {
-    change_id: change ? placeholder.id : null,
+  const id = placeholderId(prior.result);
+  if (id === null) return ok(prior.result as WriteResult);
+  const change = await limits.changeOf(id);
+  const used = await limits.rowsUsedToday();
+  return ok({
+    change_id: change ? id : null,
     dry_run: false,
     rows_changed: change?.rows ?? 0,
     rows: [],
     more_rows: 0,
     summary: change?.summary ?? "",
     daily_rows_left: Math.max(0, ctx.connection.dailyRowCap - used),
-  };
-  await limits.remember(key, hash, result, placeholder.rows);
-  return ok(result);
+  });
 };
 
 const runWrite = async (
@@ -133,7 +131,7 @@ const runWrite = async (
   const hash = await argsHash(tool.name, input);
   if (key && !dryRun) {
     const prior = await limits.replay(key);
-    if (prior) return settled(prior, hash, key, limits, ctx);
+    if (prior) return settled(prior, hash, limits, ctx);
   }
   const planned = await tool.plan(input, ctx);
   if (!planned.ok) return planned;
@@ -163,17 +161,19 @@ const runWrite = async (
       details: { daily_rows_left: left, resets_on: limits.resetsOn() },
     });
   const rows = counted ? plan.rows : 0;
-  const keyed = key ? { key, hash, rows } : undefined;
-  const applied = await tool.apply(plan.ops, context(plan.summary, keyed)).catch(async (e) => {
+  const keyed = key ? { key, hash } : undefined;
+  const usage = rows ? { bucket: limits.usageBucket(), rows } : undefined;
+  const call = context(plan.summary, keyed, usage);
+  const applied = await tool.apply(plan.ops, call).catch(async (e) => {
     const prior = key ? await limits.replay(key) : null;
     if (!prior) throw e;
     return prior;
   });
-  if ("hash" in applied) return settled(applied, hash, key as string, limits, ctx);
+  if ("hash" in applied) return settled(applied, hash, limits, ctx);
   if (!applied.ok) return applied;
+  if (rows && !call.usageCounted()) await limits.addRows(rows);
   const result = resultOf(plan, applied.value.changeId, false, left - rows, applied.value);
-  if (key) await limits.remember(key, hash, result, rows);
-  else if (rows) await limits.addRows(rows);
+  if (key) await limits.remember(key, hash, result);
   return ok(result);
 };
 

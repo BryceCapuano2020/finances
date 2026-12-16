@@ -111,6 +111,7 @@ export interface ToolContext {
   now: string;
   today: IsoDate;
   allows(accountId: string): boolean;
+  usageCounted(): boolean;
 }
 
 type ToolErrorCode =

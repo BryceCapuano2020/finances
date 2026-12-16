@@ -1,4 +1,5 @@
 import { addDays, todayIso } from "@finances/core";
+import { bumpUsage } from "../db/usage.ts";
 
 export const LIMITS = {
   previewAboveRows: 100,
@@ -34,6 +35,7 @@ export interface LimitStore {
   countCall(): Promise<{ ok: boolean; retryAfterSeconds: number }>;
   rowsUsedToday(): Promise<number>;
   addRows(rows: number): Promise<void>;
+  usageBucket(): string;
   resetsOn(): string;
   savePreview(
     tool: string,
@@ -43,7 +45,7 @@ export interface LimitStore {
   checkPreview(handle: string, tool: string, hash: string): Promise<PreviewCheck>;
   replay(key: string): Promise<{ hash: string; result: unknown } | null>;
   changeOf(changeId: string): Promise<{ rows: number; summary: string } | null>;
-  remember(key: string, hash: string, result: unknown, rows?: number): Promise<void>;
+  remember(key: string, hash: string, result: unknown): Promise<void>;
 }
 
 export const limitStore = (
@@ -58,14 +60,7 @@ export const limitStore = (
   const dayBucket = `d:${today}`;
   const minuteBucket = `m:${at.slice(0, 16)}`;
   const bump = (bucket: string, rows: number, calls: number) =>
-    db
-      .prepare(
-        `INSERT INTO mcp_usage (connection_id, bucket, rows, calls) VALUES (?, ?, ?, ?)
-         ON CONFLICT (connection_id, bucket) DO UPDATE SET rows = rows + excluded.rows, calls = calls + excluded.calls
-         RETURNING rows, calls`,
-      )
-      .bind(connectionId, bucket, rows, calls)
-      .first<{ rows: number; calls: number }>();
+    bumpUsage(db, connectionId, bucket, rows, calls).first<{ rows: number; calls: number }>();
 
   return {
     async countCall() {
@@ -85,6 +80,7 @@ export const limitStore = (
     async addRows(rows) {
       await bump(dayBucket, rows, 0);
     },
+    usageBucket: () => dayBucket,
     resetsOn: () => addDays(today, 1),
     async savePreview(tool, hash, rows) {
       const handle = newId();
@@ -128,24 +124,14 @@ export const limitStore = (
         .first<{ n: number }>();
       return { rows: count?.n ?? 0, summary: batch.summary ?? "" };
     },
-    async remember(key, hash, result, rows = 0) {
-      await db.batch([
-        db
-          .prepare(
-            `INSERT INTO mcp_usage (connection_id, bucket, rows, calls)
-             SELECT ?1, ?2, ?3, 0 WHERE ?3 > 0 AND NOT EXISTS (
-               SELECT 1 FROM mcp_idempotency WHERE connection_id = ?1 AND key = ?4
-                 AND json_extract(result_json, '$.dry_run') IS NOT NULL)
-             ON CONFLICT (connection_id, bucket) DO UPDATE SET rows = rows + excluded.rows`,
-          )
-          .bind(connectionId, dayBucket, rows, key),
-        db
-          .prepare(
-            `INSERT INTO mcp_idempotency (connection_id, key, args_hash, result_json, created_at) VALUES (?, ?, ?, ?, ?)
-             ON CONFLICT (connection_id, key) DO UPDATE SET result_json = excluded.result_json`,
-          )
-          .bind(connectionId, key, hash, JSON.stringify(result), at),
-      ]);
+    async remember(key, hash, result) {
+      await db
+        .prepare(
+          `INSERT INTO mcp_idempotency (connection_id, key, args_hash, result_json, created_at) VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT (connection_id, key) DO UPDATE SET result_json = excluded.result_json`,
+        )
+        .bind(connectionId, key, hash, JSON.stringify(result), at)
+        .run();
     },
   };
 };
