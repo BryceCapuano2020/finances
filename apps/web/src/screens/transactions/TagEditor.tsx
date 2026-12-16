@@ -108,7 +108,10 @@ export const TagEditor = ({
           setRefused(null);
         }}
         onKeyDown={(e) => {
-          if (e.key === "Enter") {
+          if (e.key === "Escape" && options.length) {
+            e.stopPropagation();
+            setText("");
+          } else if (e.key === "Enter") {
             e.preventDefault();
             pick(options[index]);
           } else if (e.key === "ArrowDown" && options.length) {
@@ -135,6 +138,7 @@ export const TagEditor = ({
               key={o.kind === "tag" ? o.id : "create"}
               id={`${listId}-${i}`}
               role="option"
+              aria-label={o.kind === "create" ? `Create #${o.name}` : `#${o.name}`}
               aria-selected={i === index}
               className={i === index ? "on" : ""}
               onMouseDown={(e) => e.preventDefault()}

@@ -22,6 +22,10 @@ test.describe("tag suggestions", () => {
     await input.fill("tr");
     const options = drawer(page).getByRole("option");
     await expect(options).toHaveText(["#trip", "Create #tr"]);
+    await expect(drawer(page).getByRole("option", { name: "#trip", exact: true })).toBeVisible();
+    await expect(
+      drawer(page).getByRole("option", { name: "Create #tr", exact: true }),
+    ).toBeVisible();
     await expect(options.first()).toHaveAttribute("aria-selected", "true");
     await input.press("ArrowDown");
     await expect(options.nth(1)).toHaveAttribute("aria-selected", "true");
@@ -29,6 +33,17 @@ test.describe("tag suggestions", () => {
     await input.press("Enter");
     await expect(drawer(page).locator(".tag-item")).toHaveText(/#trip/);
     await expect(toast(page)).toContainText("Tagged #trip");
+  });
+
+  test("Escape closes only the suggestion list", async ({ page }) => {
+    await openRow(page, "t-sam");
+    const input = drawer(page).getByLabel("Add tag");
+    await input.fill("tr");
+    await input.press("Escape");
+    await expect(drawer(page).getByRole("option")).toHaveCount(0);
+    await expect(drawer(page)).toBeVisible();
+    await input.press("Escape");
+    await expect(drawer(page)).toHaveCount(0);
   });
 
   test("a near miss picks the existing tag and creates none", async ({ page }) => {
@@ -140,6 +155,48 @@ test.describe("saved filter delete", () => {
     const del = page.getByRole("button", { name: "Delete filter Big charges" });
     await expect(del).toBeVisible();
     await expect(del).toHaveCSS("opacity", "1");
+    await context.close();
+  });
+
+  test("on a touch screen the label toggles, the x deletes, and they do not overlap", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      hasTouch: true,
+      viewport: { width: 390, height: 844 },
+    });
+    const page = await context.newPage();
+    await openDemo(page, "/spending/transactions");
+    const chip = page.getByRole("button", { name: "Big charges", exact: true });
+    const del = page.getByRole("button", { name: "Delete filter Big charges" });
+    const a = (await chip.boundingBox())!;
+    const hit = async (el: typeof chip) =>
+      el.evaluate((node) => {
+        const r = node.getBoundingClientRect();
+        const after = getComputedStyle(node, "::after");
+        const w = Number.parseFloat(after.width) || r.width;
+        const h = Number.parseFloat(after.height) || r.height;
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        return { left: cx - w / 2, right: cx + w / 2, top: cy - h / 2, bottom: cy + h / 2 };
+      });
+    const x = await del.boundingBox();
+    expect(x!.y + x!.height).toBeLessThanOrEqual(a.y + a.height + 1);
+    expect(x!.x).toBeGreaterThanOrEqual(a.x + a.width / 2);
+    await chip.tap({ position: { x: 10, y: a.height / 2 } });
+    await expect(chip).toHaveAttribute("aria-pressed", "true");
+    await expect(del).toBeVisible();
+    const target = page.locator(".chip-group .chip");
+    const label = { x: a.x + 12, y: a.y + a.height / 2 };
+    const topmost = await page.evaluate(
+      ([px, py]) => document.elementFromPoint(px as number, py as number)?.className,
+      [label.x, label.y],
+    );
+    expect(topmost).not.toContain("chip-delete");
+    await expect(target).toHaveCount(1);
+    void hit;
+    await del.tap();
+    await expect(chip).toHaveCount(0);
     await context.close();
   });
 });
