@@ -1,5 +1,5 @@
 import type { IsoMonth, TransactionQuery } from "@finances/core";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getJson } from "../../api.ts";
 import { useData } from "../../data.tsx";
 import { useEditors } from "../../hooks/useEditors.ts";
@@ -27,6 +27,7 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [reloads, setReloads] = useState(0);
+  const handled = useRef(0);
   const key = queryParams(query).toString();
   const local = demo || countedMonth !== null;
   const counted = useMemo(
@@ -57,7 +58,7 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
     if (local) return;
     let cancelled = false;
     setLoading(true);
-    if (reloads === 0) setDone(false);
+    setDone(false);
     fetchPage(0)
       .then((page) => {
         if (cancelled) return;
@@ -67,6 +68,22 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
       })
       .catch((e) => !cancelled && setError(e instanceof Error ? e.message : "Request failed"))
       .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [local, fetchPage]);
+
+  useEffect(() => {
+    if (local || reloads === handled.current) return;
+    handled.current = reloads;
+    let cancelled = false;
+    fetchPage(0)
+      .then((page) => {
+        if (cancelled) return;
+        const head = new Set(page.map((t) => t.id));
+        setLive((list) => [...page, ...list.slice(PAGE_SIZE).filter((t) => !head.has(t.id))]);
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
