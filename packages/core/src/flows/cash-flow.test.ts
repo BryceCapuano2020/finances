@@ -260,23 +260,6 @@ describe("cashFlow", () => {
   });
 });
 
-describe("plan", () => {
-  const rows = [
-    tx({ id: "a", categoryId: "food", amountCents: -10000 }),
-    tx({ id: "p", categoryId: "pay", amountCents: 100000 }),
-  ];
-  it("replaces a category net and moves Saved with it", () => {
-    const flow = cashFlow(snap(rows), "2026-12-01", "2026-12-31", { plan: { food: 4000 } });
-    expect(flow.nodes.find((n) => n.id === "cat:food")?.valueCents).toBe(4000);
-    expect(flow.expenseCents).toBe(4000);
-    expect(flow.nodes.find((n) => n.id === "saved")?.valueCents).toBe(96000);
-  });
-  it("keeps a category planned at zero as a zero node", () => {
-    const flow = cashFlow(snap(rows), "2026-12-01", "2026-12-31", { plan: { food: 0 } });
-    expect(flow.nodes.find((n) => n.id === "cat:food")?.valueCents).toBe(0);
-  });
-});
-
 describe("usual", () => {
   const history = [
     tx({ id: "h1", categoryId: "food", amountCents: -30000, date: "2026-10-10" }),

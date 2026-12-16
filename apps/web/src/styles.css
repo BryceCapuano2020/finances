@@ -1980,14 +1980,6 @@ div.stale {
 .sankey.narrow :is(.sankey-label, .sankey-value) {
   font-size: 11px;
 }
-.flow-plan-tag {
-  padding: var(--s1) var(--s3);
-  border-radius: var(--r-pill);
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-  font-size: 12px;
-  font-weight: 600;
-}
 .flow-row-open {
   padding: 0;
   border: 0;
@@ -2016,17 +2008,6 @@ div.stale {
   padding-top: var(--s4);
   border-top: 1px solid var(--line);
 }
-.flow-panel-body {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: var(--s5);
-}
-.flow-panel-col {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s3);
-  min-width: 0;
-}
 .flow-panel h3:focus {
   outline: none;
 }
@@ -2040,12 +2021,17 @@ div.stale {
   align-items: flex-start;
 }
 .flow-trio {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s3);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s5);
 }
-.flow-tx-head,
-.flow-plan {
+.flow-trio .value {
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.flow-tx-head {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -2089,11 +2075,6 @@ div.stale {
 .flow-tx small {
   display: block;
   color: var(--text-2);
-}
-.flow-panel input[type="range"] {
-  width: 100%;
-  min-height: 36px;
-  accent-color: var(--accent);
 }
 .flow-table {
   width: 100%;

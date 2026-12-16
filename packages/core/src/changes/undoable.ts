@@ -8,6 +8,8 @@ const LIVE: ChangeEntity[] = [
   "account",
   "setting",
   "connection",
+  "payback_link",
+  "transfer_link",
 ];
 
 export const isUndoable = (batch: ChangeBatch): boolean =>

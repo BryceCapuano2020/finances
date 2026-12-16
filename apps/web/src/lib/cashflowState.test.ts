@@ -17,10 +17,11 @@ describe("cash flow state", () => {
     expect(loadFlowState("month2030-12-01", store)).toEqual(state);
     expect(loadFlowState("month2030-11-01", store)).toEqual(initialFlowState);
   });
-  it("never restores a what-if plan", () => {
-    const store = memory();
-    saveFlowState("k", { ...initialFlowState, plan: { food: 0 } }, store);
-    expect(loadFlowState("k", store).plan).toEqual({});
+  it("ignores a stored plan key", () => {
+    const store = { getItem: () => JSON.stringify({ selected: "cat:food", plan: { food: 0 } }) };
+    const loaded = loadFlowState("k", store);
+    expect(loaded).toEqual({ ...initialFlowState, selected: "cat:food" });
+    expect("plan" in loaded).toBe(false);
   });
   it("falls back to the defaults on garbage", () => {
     const store = { getItem: () => "{nope" };

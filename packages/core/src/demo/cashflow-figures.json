@@ -1,0 +1,1302 @@
+{
+  "2030-12": {
+    "soFar": {
+      "headline": {
+        "incomeCents": 320000,
+        "spentCents": 277300,
+        "savedCents": 42700,
+        "ratePercent": 13
+      },
+      "expectedIncomeCents": 640000,
+      "nodes": [
+        {
+          "id": "inc:paycheck",
+          "valueCents": 960000,
+          "projectedCents": 640000,
+          "landedCents": 320000,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": null
+        },
+        {
+          "id": "in:travel",
+          "valueCents": 7000,
+          "projectedCents": 0,
+          "landedCents": 7000,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": 7000
+        },
+        {
+          "id": "in:transit",
+          "valueCents": 500,
+          "projectedCents": 0,
+          "landedCents": 500,
+          "usualCents": 900,
+          "avgCents": 2500,
+          "compareCents": 900,
+          "changeCents": 1400
+        },
+        {
+          "id": "hub",
+          "valueCents": 967500,
+          "projectedCents": 0,
+          "landedCents": 327500,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": null
+        },
+        {
+          "id": "group:Housing",
+          "valueCents": 214200,
+          "projectedCents": 0,
+          "landedCents": 214200,
+          "usualCents": 215200,
+          "avgCents": 215200,
+          "compareCents": 215200,
+          "changeCents": -1000
+        },
+        {
+          "id": "group:Food",
+          "valueCents": 39300,
+          "projectedCents": 0,
+          "landedCents": 39300,
+          "usualCents": 21900,
+          "avgCents": 76900,
+          "compareCents": 21900,
+          "changeCents": 17400
+        },
+        {
+          "id": "group:Health",
+          "valueCents": 13000,
+          "projectedCents": 0,
+          "landedCents": 13000,
+          "usualCents": 13000,
+          "avgCents": 13000,
+          "compareCents": 13000,
+          "changeCents": 0
+        },
+        {
+          "id": "group:Uncategorized",
+          "valueCents": 9800,
+          "projectedCents": 0,
+          "landedCents": 9800,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": 9800
+        },
+        {
+          "id": "group:Lifestyle",
+          "valueCents": 8500,
+          "projectedCents": 0,
+          "landedCents": 8500,
+          "usualCents": 8200,
+          "avgCents": 25900,
+          "compareCents": 8200,
+          "changeCents": 300
+        },
+        {
+          "id": "saved",
+          "valueCents": 682700,
+          "projectedCents": 0,
+          "landedCents": 42700,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": null
+        },
+        {
+          "id": "cat:rent",
+          "valueCents": 200000,
+          "projectedCents": 0,
+          "landedCents": 200000,
+          "usualCents": 200000,
+          "avgCents": 200000,
+          "compareCents": 200000,
+          "changeCents": 0
+        },
+        {
+          "id": "cat:utilities",
+          "valueCents": 8700,
+          "projectedCents": 0,
+          "landedCents": 8700,
+          "usualCents": 9700,
+          "avgCents": 9700,
+          "compareCents": 9700,
+          "changeCents": -1000
+        },
+        {
+          "id": "cat:internet",
+          "valueCents": 5500,
+          "projectedCents": 0,
+          "landedCents": 5500,
+          "usualCents": 5500,
+          "avgCents": 5500,
+          "compareCents": 5500,
+          "changeCents": 0
+        },
+        {
+          "id": "cat:restaurants",
+          "valueCents": 21000,
+          "projectedCents": 0,
+          "landedCents": 21000,
+          "usualCents": 7100,
+          "avgCents": 26900,
+          "compareCents": 7100,
+          "changeCents": 13900
+        },
+        {
+          "id": "cat:groceries",
+          "valueCents": 16100,
+          "projectedCents": 0,
+          "landedCents": 16100,
+          "usualCents": 12700,
+          "avgCents": 43600,
+          "compareCents": 12700,
+          "changeCents": 3400
+        },
+        {
+          "id": "cat:coffee",
+          "valueCents": 2200,
+          "projectedCents": 0,
+          "landedCents": 2200,
+          "usualCents": 2000,
+          "avgCents": 6300,
+          "compareCents": 2000,
+          "changeCents": 100
+        },
+        {
+          "id": "cat:gym",
+          "valueCents": 13000,
+          "projectedCents": 0,
+          "landedCents": 13000,
+          "usualCents": 13000,
+          "avgCents": 13000,
+          "compareCents": 13000,
+          "changeCents": 0
+        },
+        {
+          "id": "cat:Uncategorized",
+          "valueCents": 9800,
+          "projectedCents": 0,
+          "landedCents": 9800,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": 9800
+        },
+        {
+          "id": "cat:shopping",
+          "valueCents": 8500,
+          "projectedCents": 0,
+          "landedCents": 8500,
+          "usualCents": 8200,
+          "avgCents": 25900,
+          "compareCents": 8200,
+          "changeCents": 300
+        }
+      ],
+      "links": [
+        {
+          "source": "inc:paycheck",
+          "target": "hub",
+          "shownCents": 320000,
+          "sharePercent": 100
+        },
+        {
+          "source": "in:travel",
+          "target": "hub",
+          "shownCents": 7000,
+          "sharePercent": 2
+        },
+        {
+          "source": "in:transit",
+          "target": "hub",
+          "shownCents": 500,
+          "sharePercent": 0
+        },
+        {
+          "source": "hub",
+          "target": "group:Housing",
+          "shownCents": 214200,
+          "sharePercent": 67
+        },
+        {
+          "source": "hub",
+          "target": "group:Food",
+          "shownCents": 39300,
+          "sharePercent": 12
+        },
+        {
+          "source": "hub",
+          "target": "group:Health",
+          "shownCents": 13000,
+          "sharePercent": 4
+        },
+        {
+          "source": "hub",
+          "target": "group:Uncategorized",
+          "shownCents": 9800,
+          "sharePercent": 3
+        },
+        {
+          "source": "hub",
+          "target": "group:Lifestyle",
+          "shownCents": 8500,
+          "sharePercent": 3
+        },
+        {
+          "source": "hub",
+          "target": "saved",
+          "shownCents": 42700,
+          "sharePercent": 13
+        },
+        {
+          "source": "group:Housing",
+          "target": "cat:rent",
+          "shownCents": 200000,
+          "sharePercent": 63
+        },
+        {
+          "source": "group:Housing",
+          "target": "cat:utilities",
+          "shownCents": 8700,
+          "sharePercent": 3
+        },
+        {
+          "source": "group:Housing",
+          "target": "cat:internet",
+          "shownCents": 5500,
+          "sharePercent": 2
+        },
+        {
+          "source": "group:Food",
+          "target": "cat:restaurants",
+          "shownCents": 21000,
+          "sharePercent": 7
+        },
+        {
+          "source": "group:Food",
+          "target": "cat:groceries",
+          "shownCents": 16100,
+          "sharePercent": 5
+        },
+        {
+          "source": "group:Food",
+          "target": "cat:coffee",
+          "shownCents": 2200,
+          "sharePercent": 1
+        },
+        {
+          "source": "group:Health",
+          "target": "cat:gym",
+          "shownCents": 13000,
+          "sharePercent": 4
+        },
+        {
+          "source": "group:Uncategorized",
+          "target": "cat:Uncategorized",
+          "shownCents": 9800,
+          "sharePercent": 3
+        },
+        {
+          "source": "group:Lifestyle",
+          "target": "cat:shopping",
+          "shownCents": 8500,
+          "sharePercent": 3
+        }
+      ]
+    },
+    "projected": {
+      "headline": {
+        "incomeCents": 960000,
+        "spentCents": 368200,
+        "savedCents": 591800,
+        "ratePercent": 62
+      },
+      "expectedIncomeCents": 640000,
+      "nodes": [
+        {
+          "id": "inc:paycheck",
+          "valueCents": 960000,
+          "projectedCents": 640000,
+          "landedCents": 960000,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": null
+        },
+        {
+          "id": "in:travel",
+          "valueCents": 7000,
+          "projectedCents": 0,
+          "landedCents": 7000,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": 7000
+        },
+        {
+          "id": "hub",
+          "valueCents": 967000,
+          "projectedCents": 0,
+          "landedCents": 967000,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": null
+        },
+        {
+          "id": "group:Housing",
+          "valueCents": 214200,
+          "projectedCents": 0,
+          "landedCents": 214200,
+          "usualCents": 215200,
+          "avgCents": 215200,
+          "compareCents": 215200,
+          "changeCents": -1000
+        },
+        {
+          "id": "group:Food",
+          "valueCents": 94300,
+          "projectedCents": 55000,
+          "landedCents": 94300,
+          "usualCents": 21900,
+          "avgCents": 76900,
+          "compareCents": 76900,
+          "changeCents": 17400
+        },
+        {
+          "id": "group:Lifestyle",
+          "valueCents": 26200,
+          "projectedCents": 17700,
+          "landedCents": 26200,
+          "usualCents": 8200,
+          "avgCents": 25900,
+          "compareCents": 25900,
+          "changeCents": 300
+        },
+        {
+          "id": "group:Transport",
+          "valueCents": 16100,
+          "projectedCents": 16600,
+          "landedCents": 16100,
+          "usualCents": 900,
+          "avgCents": 2500,
+          "compareCents": 2500,
+          "changeCents": 13600
+        },
+        {
+          "id": "group:Health",
+          "valueCents": 13000,
+          "projectedCents": 0,
+          "landedCents": 13000,
+          "usualCents": 13000,
+          "avgCents": 13000,
+          "compareCents": 13000,
+          "changeCents": 0
+        },
+        {
+          "id": "group:Uncategorized",
+          "valueCents": 9800,
+          "projectedCents": 0,
+          "landedCents": 9800,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": 9800
+        },
+        {
+          "id": "group:Entertainment",
+          "valueCents": 1600,
+          "projectedCents": 1600,
+          "landedCents": 1600,
+          "usualCents": null,
+          "avgCents": 1600,
+          "compareCents": 1600,
+          "changeCents": 0
+        },
+        {
+          "id": "saved",
+          "valueCents": 591800,
+          "projectedCents": 0,
+          "landedCents": 591800,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": null
+        },
+        {
+          "id": "cat:rent",
+          "valueCents": 200000,
+          "projectedCents": 0,
+          "landedCents": 200000,
+          "usualCents": 200000,
+          "avgCents": 200000,
+          "compareCents": 200000,
+          "changeCents": 0
+        },
+        {
+          "id": "cat:utilities",
+          "valueCents": 8700,
+          "projectedCents": 0,
+          "landedCents": 8700,
+          "usualCents": 9700,
+          "avgCents": 9700,
+          "compareCents": 9700,
+          "changeCents": -1000
+        },
+        {
+          "id": "cat:internet",
+          "valueCents": 5500,
+          "projectedCents": 0,
+          "landedCents": 5500,
+          "usualCents": 5500,
+          "avgCents": 5500,
+          "compareCents": 5500,
+          "changeCents": 0
+        },
+        {
+          "id": "cat:groceries",
+          "valueCents": 47000,
+          "projectedCents": 30900,
+          "landedCents": 47000,
+          "usualCents": 12700,
+          "avgCents": 43600,
+          "compareCents": 43600,
+          "changeCents": 3400
+        },
+        {
+          "id": "cat:restaurants",
+          "valueCents": 40700,
+          "projectedCents": 19800,
+          "landedCents": 40700,
+          "usualCents": 7100,
+          "avgCents": 26900,
+          "compareCents": 26900,
+          "changeCents": 13900
+        },
+        {
+          "id": "cat:coffee",
+          "valueCents": 6500,
+          "projectedCents": 4300,
+          "landedCents": 6500,
+          "usualCents": 2000,
+          "avgCents": 6300,
+          "compareCents": 6300,
+          "changeCents": 100
+        },
+        {
+          "id": "cat:shopping",
+          "valueCents": 26200,
+          "projectedCents": 17700,
+          "landedCents": 26200,
+          "usualCents": 8200,
+          "avgCents": 25900,
+          "compareCents": 25900,
+          "changeCents": 300
+        },
+        {
+          "id": "cat:insurance",
+          "valueCents": 15000,
+          "projectedCents": 15000,
+          "landedCents": 15000,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": 15000
+        },
+        {
+          "id": "cat:transit",
+          "valueCents": 1100,
+          "projectedCents": 1600,
+          "landedCents": 1100,
+          "usualCents": 900,
+          "avgCents": 2500,
+          "compareCents": 2500,
+          "changeCents": -1400
+        },
+        {
+          "id": "cat:gym",
+          "valueCents": 13000,
+          "projectedCents": 0,
+          "landedCents": 13000,
+          "usualCents": 13000,
+          "avgCents": 13000,
+          "compareCents": 13000,
+          "changeCents": 0
+        },
+        {
+          "id": "cat:Uncategorized",
+          "valueCents": 9800,
+          "projectedCents": 0,
+          "landedCents": 9800,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": 9800
+        },
+        {
+          "id": "cat:streaming",
+          "valueCents": 1600,
+          "projectedCents": 1600,
+          "landedCents": 1600,
+          "usualCents": null,
+          "avgCents": 1600,
+          "compareCents": 1600,
+          "changeCents": 0
+        }
+      ],
+      "links": [
+        {
+          "source": "inc:paycheck",
+          "target": "hub",
+          "shownCents": 960000,
+          "sharePercent": 100
+        },
+        {
+          "source": "in:travel",
+          "target": "hub",
+          "shownCents": 7000,
+          "sharePercent": 1
+        },
+        {
+          "source": "hub",
+          "target": "group:Housing",
+          "shownCents": 214200,
+          "sharePercent": 22
+        },
+        {
+          "source": "hub",
+          "target": "group:Food",
+          "shownCents": 94300,
+          "sharePercent": 10
+        },
+        {
+          "source": "hub",
+          "target": "group:Lifestyle",
+          "shownCents": 26200,
+          "sharePercent": 3
+        },
+        {
+          "source": "hub",
+          "target": "group:Transport",
+          "shownCents": 16100,
+          "sharePercent": 2
+        },
+        {
+          "source": "hub",
+          "target": "group:Health",
+          "shownCents": 13000,
+          "sharePercent": 1
+        },
+        {
+          "source": "hub",
+          "target": "group:Uncategorized",
+          "shownCents": 9800,
+          "sharePercent": 1
+        },
+        {
+          "source": "hub",
+          "target": "group:Entertainment",
+          "shownCents": 1600,
+          "sharePercent": 0
+        },
+        {
+          "source": "hub",
+          "target": "saved",
+          "shownCents": 591800,
+          "sharePercent": 62
+        },
+        {
+          "source": "group:Housing",
+          "target": "cat:rent",
+          "shownCents": 200000,
+          "sharePercent": 21
+        },
+        {
+          "source": "group:Housing",
+          "target": "cat:utilities",
+          "shownCents": 8700,
+          "sharePercent": 1
+        },
+        {
+          "source": "group:Housing",
+          "target": "cat:internet",
+          "shownCents": 5500,
+          "sharePercent": 1
+        },
+        {
+          "source": "group:Food",
+          "target": "cat:groceries",
+          "shownCents": 47000,
+          "sharePercent": 5
+        },
+        {
+          "source": "group:Food",
+          "target": "cat:restaurants",
+          "shownCents": 40700,
+          "sharePercent": 4
+        },
+        {
+          "source": "group:Food",
+          "target": "cat:coffee",
+          "shownCents": 6500,
+          "sharePercent": 1
+        },
+        {
+          "source": "group:Lifestyle",
+          "target": "cat:shopping",
+          "shownCents": 26200,
+          "sharePercent": 3
+        },
+        {
+          "source": "group:Transport",
+          "target": "cat:insurance",
+          "shownCents": 15000,
+          "sharePercent": 2
+        },
+        {
+          "source": "group:Transport",
+          "target": "cat:transit",
+          "shownCents": 1100,
+          "sharePercent": 0
+        },
+        {
+          "source": "group:Health",
+          "target": "cat:gym",
+          "shownCents": 13000,
+          "sharePercent": 1
+        },
+        {
+          "source": "group:Uncategorized",
+          "target": "cat:Uncategorized",
+          "shownCents": 9800,
+          "sharePercent": 1
+        },
+        {
+          "source": "group:Entertainment",
+          "target": "cat:streaming",
+          "shownCents": 1600,
+          "sharePercent": 0
+        }
+      ]
+    }
+  },
+  "2030-11": {
+    "soFar": {
+      "headline": {
+        "incomeCents": 640000,
+        "spentCents": 196300,
+        "savedCents": 443700,
+        "ratePercent": 69
+      },
+      "expectedIncomeCents": 0,
+      "nodes": [
+        {
+          "id": "inc:paycheck",
+          "valueCents": 640000,
+          "projectedCents": 0,
+          "landedCents": 640000,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": null
+        },
+        {
+          "id": "hub",
+          "valueCents": 640000,
+          "projectedCents": 0,
+          "landedCents": 640000,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": null
+        },
+        {
+          "id": "group:Food",
+          "valueCents": 79400,
+          "projectedCents": 0,
+          "landedCents": 79400,
+          "usualCents": 78400,
+          "avgCents": 78400,
+          "compareCents": 78400,
+          "changeCents": 1000
+        },
+        {
+          "id": "group:Housing",
+          "valueCents": 65300,
+          "projectedCents": 0,
+          "landedCents": 65300,
+          "usualCents": 214200,
+          "avgCents": 214200,
+          "compareCents": 214200,
+          "changeCents": -148900
+        },
+        {
+          "id": "group:Lifestyle",
+          "valueCents": 34500,
+          "projectedCents": 0,
+          "landedCents": 34500,
+          "usualCents": 24500,
+          "avgCents": 24500,
+          "compareCents": 24500,
+          "changeCents": 10000
+        },
+        {
+          "id": "group:Health",
+          "valueCents": 13000,
+          "projectedCents": 0,
+          "landedCents": 13000,
+          "usualCents": 13000,
+          "avgCents": 13000,
+          "compareCents": 13000,
+          "changeCents": 0
+        },
+        {
+          "id": "group:Transport",
+          "valueCents": 2500,
+          "projectedCents": 0,
+          "landedCents": 2500,
+          "usualCents": 2500,
+          "avgCents": 2500,
+          "compareCents": 2500,
+          "changeCents": 0
+        },
+        {
+          "id": "group:Entertainment",
+          "valueCents": 1600,
+          "projectedCents": 0,
+          "landedCents": 1600,
+          "usualCents": 1600,
+          "avgCents": 1600,
+          "compareCents": 1600,
+          "changeCents": 0
+        },
+        {
+          "id": "saved",
+          "valueCents": 443700,
+          "projectedCents": 0,
+          "landedCents": 443700,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": null
+        },
+        {
+          "id": "cat:groceries",
+          "valueCents": 40600,
+          "projectedCents": 0,
+          "landedCents": 40600,
+          "usualCents": 45100,
+          "avgCents": 45100,
+          "compareCents": 45100,
+          "changeCents": -4500
+        },
+        {
+          "id": "cat:restaurants",
+          "valueCents": 32000,
+          "projectedCents": 0,
+          "landedCents": 32000,
+          "usualCents": 26900,
+          "avgCents": 26900,
+          "compareCents": 26900,
+          "changeCents": 5100
+        },
+        {
+          "id": "cat:coffee",
+          "valueCents": 6800,
+          "projectedCents": 0,
+          "landedCents": 6800,
+          "usualCents": 6400,
+          "avgCents": 6400,
+          "compareCents": 6400,
+          "changeCents": 300
+        },
+        {
+          "id": "cat:rent",
+          "valueCents": 50000,
+          "projectedCents": 0,
+          "landedCents": 50000,
+          "usualCents": 200000,
+          "avgCents": 200000,
+          "compareCents": 200000,
+          "changeCents": -150000
+        },
+        {
+          "id": "cat:utilities",
+          "valueCents": 9800,
+          "projectedCents": 0,
+          "landedCents": 9800,
+          "usualCents": 8700,
+          "avgCents": 8700,
+          "compareCents": 8700,
+          "changeCents": 1100
+        },
+        {
+          "id": "cat:internet",
+          "valueCents": 5500,
+          "projectedCents": 0,
+          "landedCents": 5500,
+          "usualCents": 5500,
+          "avgCents": 5500,
+          "compareCents": 5500,
+          "changeCents": 0
+        },
+        {
+          "id": "cat:shopping",
+          "valueCents": 34500,
+          "projectedCents": 0,
+          "landedCents": 34500,
+          "usualCents": 24500,
+          "avgCents": 24500,
+          "compareCents": 24500,
+          "changeCents": 10000
+        },
+        {
+          "id": "cat:gym",
+          "valueCents": 13000,
+          "projectedCents": 0,
+          "landedCents": 13000,
+          "usualCents": 13000,
+          "avgCents": 13000,
+          "compareCents": 13000,
+          "changeCents": 0
+        },
+        {
+          "id": "cat:transit",
+          "valueCents": 2500,
+          "projectedCents": 0,
+          "landedCents": 2500,
+          "usualCents": 2500,
+          "avgCents": 2500,
+          "compareCents": 2500,
+          "changeCents": 0
+        },
+        {
+          "id": "cat:streaming",
+          "valueCents": 1600,
+          "projectedCents": 0,
+          "landedCents": 1600,
+          "usualCents": 1600,
+          "avgCents": 1600,
+          "compareCents": 1600,
+          "changeCents": 0
+        }
+      ],
+      "links": [
+        {
+          "source": "inc:paycheck",
+          "target": "group:Food",
+          "shownCents": 79400,
+          "sharePercent": 12
+        },
+        {
+          "source": "inc:paycheck",
+          "target": "group:Housing",
+          "shownCents": 65300,
+          "sharePercent": 10
+        },
+        {
+          "source": "inc:paycheck",
+          "target": "group:Lifestyle",
+          "shownCents": 34500,
+          "sharePercent": 5
+        },
+        {
+          "source": "inc:paycheck",
+          "target": "group:Health",
+          "shownCents": 13000,
+          "sharePercent": 2
+        },
+        {
+          "source": "inc:paycheck",
+          "target": "group:Transport",
+          "shownCents": 2500,
+          "sharePercent": 0
+        },
+        {
+          "source": "inc:paycheck",
+          "target": "group:Entertainment",
+          "shownCents": 1600,
+          "sharePercent": 0
+        },
+        {
+          "source": "inc:paycheck",
+          "target": "saved",
+          "shownCents": 443700,
+          "sharePercent": 69
+        },
+        {
+          "source": "group:Food",
+          "target": "cat:groceries",
+          "shownCents": 40600,
+          "sharePercent": 6
+        },
+        {
+          "source": "group:Food",
+          "target": "cat:restaurants",
+          "shownCents": 32000,
+          "sharePercent": 5
+        },
+        {
+          "source": "group:Food",
+          "target": "cat:coffee",
+          "shownCents": 6800,
+          "sharePercent": 1
+        },
+        {
+          "source": "group:Housing",
+          "target": "cat:rent",
+          "shownCents": 50000,
+          "sharePercent": 8
+        },
+        {
+          "source": "group:Housing",
+          "target": "cat:utilities",
+          "shownCents": 9800,
+          "sharePercent": 2
+        },
+        {
+          "source": "group:Housing",
+          "target": "cat:internet",
+          "shownCents": 5500,
+          "sharePercent": 1
+        },
+        {
+          "source": "group:Lifestyle",
+          "target": "cat:shopping",
+          "shownCents": 34500,
+          "sharePercent": 5
+        },
+        {
+          "source": "group:Health",
+          "target": "cat:gym",
+          "shownCents": 13000,
+          "sharePercent": 2
+        },
+        {
+          "source": "group:Transport",
+          "target": "cat:transit",
+          "shownCents": 2500,
+          "sharePercent": 0
+        },
+        {
+          "source": "group:Entertainment",
+          "target": "cat:streaming",
+          "shownCents": 1600,
+          "sharePercent": 0
+        }
+      ]
+    },
+    "projected": {
+      "headline": {
+        "incomeCents": 640000,
+        "spentCents": 196300,
+        "savedCents": 443700,
+        "ratePercent": 69
+      },
+      "expectedIncomeCents": 0,
+      "nodes": [
+        {
+          "id": "inc:paycheck",
+          "valueCents": 640000,
+          "projectedCents": 0,
+          "landedCents": 640000,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": null
+        },
+        {
+          "id": "hub",
+          "valueCents": 640000,
+          "projectedCents": 0,
+          "landedCents": 640000,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": null
+        },
+        {
+          "id": "group:Food",
+          "valueCents": 79400,
+          "projectedCents": 0,
+          "landedCents": 79400,
+          "usualCents": 78400,
+          "avgCents": 78400,
+          "compareCents": 78400,
+          "changeCents": 1000
+        },
+        {
+          "id": "group:Housing",
+          "valueCents": 65300,
+          "projectedCents": 0,
+          "landedCents": 65300,
+          "usualCents": 214200,
+          "avgCents": 214200,
+          "compareCents": 214200,
+          "changeCents": -148900
+        },
+        {
+          "id": "group:Lifestyle",
+          "valueCents": 34500,
+          "projectedCents": 0,
+          "landedCents": 34500,
+          "usualCents": 24500,
+          "avgCents": 24500,
+          "compareCents": 24500,
+          "changeCents": 10000
+        },
+        {
+          "id": "group:Health",
+          "valueCents": 13000,
+          "projectedCents": 0,
+          "landedCents": 13000,
+          "usualCents": 13000,
+          "avgCents": 13000,
+          "compareCents": 13000,
+          "changeCents": 0
+        },
+        {
+          "id": "group:Transport",
+          "valueCents": 2500,
+          "projectedCents": 0,
+          "landedCents": 2500,
+          "usualCents": 2500,
+          "avgCents": 2500,
+          "compareCents": 2500,
+          "changeCents": 0
+        },
+        {
+          "id": "group:Entertainment",
+          "valueCents": 1600,
+          "projectedCents": 0,
+          "landedCents": 1600,
+          "usualCents": 1600,
+          "avgCents": 1600,
+          "compareCents": 1600,
+          "changeCents": 0
+        },
+        {
+          "id": "saved",
+          "valueCents": 443700,
+          "projectedCents": 0,
+          "landedCents": 443700,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": null
+        },
+        {
+          "id": "cat:groceries",
+          "valueCents": 40600,
+          "projectedCents": 0,
+          "landedCents": 40600,
+          "usualCents": 45100,
+          "avgCents": 45100,
+          "compareCents": 45100,
+          "changeCents": -4500
+        },
+        {
+          "id": "cat:restaurants",
+          "valueCents": 32000,
+          "projectedCents": 0,
+          "landedCents": 32000,
+          "usualCents": 26900,
+          "avgCents": 26900,
+          "compareCents": 26900,
+          "changeCents": 5100
+        },
+        {
+          "id": "cat:coffee",
+          "valueCents": 6800,
+          "projectedCents": 0,
+          "landedCents": 6800,
+          "usualCents": 6400,
+          "avgCents": 6400,
+          "compareCents": 6400,
+          "changeCents": 300
+        },
+        {
+          "id": "cat:rent",
+          "valueCents": 50000,
+          "projectedCents": 0,
+          "landedCents": 50000,
+          "usualCents": 200000,
+          "avgCents": 200000,
+          "compareCents": 200000,
+          "changeCents": -150000
+        },
+        {
+          "id": "cat:utilities",
+          "valueCents": 9800,
+          "projectedCents": 0,
+          "landedCents": 9800,
+          "usualCents": 8700,
+          "avgCents": 8700,
+          "compareCents": 8700,
+          "changeCents": 1100
+        },
+        {
+          "id": "cat:internet",
+          "valueCents": 5500,
+          "projectedCents": 0,
+          "landedCents": 5500,
+          "usualCents": 5500,
+          "avgCents": 5500,
+          "compareCents": 5500,
+          "changeCents": 0
+        },
+        {
+          "id": "cat:shopping",
+          "valueCents": 34500,
+          "projectedCents": 0,
+          "landedCents": 34500,
+          "usualCents": 24500,
+          "avgCents": 24500,
+          "compareCents": 24500,
+          "changeCents": 10000
+        },
+        {
+          "id": "cat:gym",
+          "valueCents": 13000,
+          "projectedCents": 0,
+          "landedCents": 13000,
+          "usualCents": 13000,
+          "avgCents": 13000,
+          "compareCents": 13000,
+          "changeCents": 0
+        },
+        {
+          "id": "cat:transit",
+          "valueCents": 2500,
+          "projectedCents": 0,
+          "landedCents": 2500,
+          "usualCents": 2500,
+          "avgCents": 2500,
+          "compareCents": 2500,
+          "changeCents": 0
+        },
+        {
+          "id": "cat:streaming",
+          "valueCents": 1600,
+          "projectedCents": 0,
+          "landedCents": 1600,
+          "usualCents": 1600,
+          "avgCents": 1600,
+          "compareCents": 1600,
+          "changeCents": 0
+        }
+      ],
+      "links": [
+        {
+          "source": "inc:paycheck",
+          "target": "group:Food",
+          "shownCents": 79400,
+          "sharePercent": 12
+        },
+        {
+          "source": "inc:paycheck",
+          "target": "group:Housing",
+          "shownCents": 65300,
+          "sharePercent": 10
+        },
+        {
+          "source": "inc:paycheck",
+          "target": "group:Lifestyle",
+          "shownCents": 34500,
+          "sharePercent": 5
+        },
+        {
+          "source": "inc:paycheck",
+          "target": "group:Health",
+          "shownCents": 13000,
+          "sharePercent": 2
+        },
+        {
+          "source": "inc:paycheck",
+          "target": "group:Transport",
+          "shownCents": 2500,
+          "sharePercent": 0
+        },
+        {
+          "source": "inc:paycheck",
+          "target": "group:Entertainment",
+          "shownCents": 1600,
+          "sharePercent": 0
+        },
+        {
+          "source": "inc:paycheck",
+          "target": "saved",
+          "shownCents": 443700,
+          "sharePercent": 69
+        },
+        {
+          "source": "group:Food",
+          "target": "cat:groceries",
+          "shownCents": 40600,
+          "sharePercent": 6
+        },
+        {
+          "source": "group:Food",
+          "target": "cat:restaurants",
+          "shownCents": 32000,
+          "sharePercent": 5
+        },
+        {
+          "source": "group:Food",
+          "target": "cat:coffee",
+          "shownCents": 6800,
+          "sharePercent": 1
+        },
+        {
+          "source": "group:Housing",
+          "target": "cat:rent",
+          "shownCents": 50000,
+          "sharePercent": 8
+        },
+        {
+          "source": "group:Housing",
+          "target": "cat:utilities",
+          "shownCents": 9800,
+          "sharePercent": 2
+        },
+        {
+          "source": "group:Housing",
+          "target": "cat:internet",
+          "shownCents": 5500,
+          "sharePercent": 1
+        },
+        {
+          "source": "group:Lifestyle",
+          "target": "cat:shopping",
+          "shownCents": 34500,
+          "sharePercent": 5
+        },
+        {
+          "source": "group:Health",
+          "target": "cat:gym",
+          "shownCents": 13000,
+          "sharePercent": 2
+        },
+        {
+          "source": "group:Transport",
+          "target": "cat:transit",
+          "shownCents": 2500,
+          "sharePercent": 0
+        },
+        {
+          "source": "group:Entertainment",
+          "target": "cat:streaming",
+          "shownCents": 1600,
+          "sharePercent": 0
+        }
+      ]
+    }
+  }
+}

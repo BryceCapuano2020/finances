@@ -1,14 +1,14 @@
 import type { ChangeBatch, NameOf } from "@finances/core";
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
-import { PREVIEW_ROWS, rowView } from "../../lib/activity.ts";
+import { detailViews, PREVIEW_ROWS } from "../../lib/activity.ts";
 import { Amount } from "./Amount.tsx";
 
 export const BatchDetail = ({ batch, nameOf }: { batch: ChangeBatch; nameOf: NameOf }) => {
   const [all, setAll] = useState(false);
-  const shown = all ? batch.rows : batch.rows.slice(0, PREVIEW_ROWS);
-  const hidden = batch.rows.length - shown.length;
-  const views = shown.map((row, i) => rowView(row, nameOf, i));
+  const everything = detailViews(batch.rows, nameOf);
+  const views = all ? everything : everything.slice(0, PREVIEW_ROWS);
+  const hidden = everything.length - views.length;
   return (
     <div className="act-detail">
       <table className="act-table">

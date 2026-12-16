@@ -16,36 +16,21 @@ test.describe("cash flow round 7", () => {
     await expect(page.locator(".breakdown .total")).toContainText(spent);
   });
 
-  test("the plan slider range stays put while it moves", async ({ page }) => {
+  test("no node's panel has a slider, Apply to budget or Reset", async ({ page }) => {
     await open(page);
     await page.getByRole("button", { name: "Categories" }).click();
-    await node(page, "cat:groceries").click();
-    const slider = page.getByRole("slider", { name: "Plan for Groceries" });
-    const max = await slider.getAttribute("max");
-    await slider.focus();
-    for (let i = 0; i < 4; i += 1) await slider.press("ArrowRight");
-    await slider.press("End");
-    expect(await slider.getAttribute("max")).toBe(max);
-  });
-
-  test("a net-in node has no plan and no apply", async ({ page }) => {
-    await open(page);
-    await node(page, "in:transit").click();
-    const panel = page.getByRole("complementary", { name: /detail/ });
-    await expect(panel).toBeVisible();
-    await expect(panel.getByRole("slider")).toHaveCount(0);
-    await expect(panel.getByRole("button", { name: "Apply to budget" })).toHaveCount(0);
-  });
-
-  test("a plan is marked and clears when the panel closes", async ({ page }) => {
-    await open(page);
-    await page.getByRole("button", { name: "Categories" }).click();
-    await node(page, "cat:groceries").click();
-    const panel = page.getByRole("complementary", { name: "Groceries detail" });
-    await panel.getByRole("slider").press("ArrowRight");
-    await expect(page.locator(".flow-plan-tag")).toHaveText("Plan");
-    await panel.getByRole("button", { name: "Close" }).click();
-    await expect(page.locator(".flow-plan-tag")).toHaveCount(0);
+    for (const id of ["in:transit", "cat:groceries", "inc:paycheck"]) {
+      const target = node(page, id);
+      await expect(target).toBeVisible();
+      await target.click();
+      const panel = page.getByRole("complementary", { name: /detail/ });
+      await expect(panel).toBeVisible();
+      await expect(panel.getByRole("slider")).toHaveCount(0);
+      await expect(panel.getByRole("button", { name: /Apply to budget|Reset/ })).toHaveCount(0);
+      await expect(panel.getByRole("heading", { name: "Plan" })).toHaveCount(0);
+      await expect(page.locator(".flow-plan-tag")).toHaveCount(0);
+      await panel.getByRole("button", { name: "Close" }).click();
+    }
   });
 
   test("the panel takes focus, Escape closes it and focus returns to the node", async ({

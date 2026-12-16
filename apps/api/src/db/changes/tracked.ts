@@ -27,6 +27,23 @@ const nameOf =
 const accountName: Sql = ([id]) =>
   `(SELECT COALESCE(user_name, name) FROM accounts WHERE id = ${id})`;
 
+const paybackLabel: Sql = ([id]) =>
+  `(SELECT c.merchant || ' ← ' || p.merchant FROM payback_links l
+    JOIN transactions c ON c.id = l.charge_id JOIN transactions p ON p.id = l.payback_id WHERE l.id = ${id})`;
+const paybackOf =
+  (column: string): Sql =>
+  ([id]) =>
+    `(SELECT p.${column} FROM payback_links l JOIN transactions p ON p.id = l.payback_id WHERE l.id = ${id})`;
+
+const transferLabel: Sql = ([id]) =>
+  `(SELECT COALESCE(ao.user_name, ao.name) || ' → ' || COALESCE(ai.user_name, ai.name) FROM transfer_pairs l
+    JOIN transactions o ON o.id = l.out_id JOIN accounts ao ON ao.id = o.account_id
+    JOIN transactions i ON i.id = l.in_id JOIN accounts ai ON ai.id = i.account_id WHERE l.id = ${id})`;
+const transferOf =
+  (column: string): Sql =>
+  ([id]) =>
+    `(SELECT o.${column} FROM transfer_pairs l JOIN transactions o ON o.id = l.out_id WHERE l.id = ${id})`;
+
 const preferenceLabel: Sql = ([key]) =>
   `CASE ${key} ${Object.entries(PREFERENCES)
     .map(([k, spec]) => `WHEN '${k}' THEN '${spec.label}'`)
@@ -266,17 +283,23 @@ export const TRACKED: Tracked[] = [
   },
   {
     table: "transfer_pairs",
-    entity: "transaction",
+    entity: "transfer_link",
     prefix: "transfer_pair:",
     keys: ["id"],
     columns: ["id", "out_id", "in_id", "confirmed", "dismissed"],
+    label: transferLabel,
+    date: transferOf("date"),
+    amount: transferOf("amount_cents"),
   },
   {
     table: "payback_links",
-    entity: "transaction",
+    entity: "payback_link",
     prefix: "payback_link:",
     keys: ["id"],
     columns: ["id", "charge_id", "payback_id", "confirmed", "dismissed"],
+    label: paybackLabel,
+    date: paybackOf("date"),
+    amount: paybackOf("amount_cents"),
   },
   {
     table: "plaid_account_links",

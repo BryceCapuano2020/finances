@@ -15,8 +15,9 @@ import { UndoneAction } from "./UndoneAction.tsx";
 
 const ICONS = { user: User, agent: Bot };
 
-const Change = ({ from, to }: { from: string | null; to: string }) => (
+const Change = ({ field, from, to }: { field: string | null; from: string | null; to: string }) => (
   <>
+    {field ? <span className="act-field">{field}</span> : null}
     {from === null ? null : (
       <>
         <span className="act-pill old">{from}</span>
@@ -46,7 +47,7 @@ export const GroupRow = ({
   if (!newest) return null;
   const actor = actorView(newest.actor);
   const Icon = actor.kind === "agent" ? ICONS.agent : ICONS.user;
-  const { what, from, to } = groupSummary(group, nameOf);
+  const { what, field, from, to } = groupSummary(group, nameOf);
   const value = createdValue(group, nameOf);
   return (
     <li
@@ -66,7 +67,11 @@ export const GroupRow = ({
           </span>
           <span className="act-what">
             <span className="act-obj">{what}</span>
-            {group.noNet ? <span className="act-chip">{to}</span> : <Change from={from} to={to} />}
+            {group.noNet ? (
+              <span className="act-chip">{to}</span>
+            ) : (
+              <Change field={field} from={from} to={to} />
+            )}
             {value ? <span className="act-pill">{value}</span> : null}
             <span className="act-count">{groupCount(group)}</span>
           </span>
@@ -110,7 +115,7 @@ export const GroupRow = ({
             return (
               <li key={batch.id}>
                 <span className="act-time">{timeLabel(batch.at)}</span>
-                <Change from={entry.from} to={entry.to} />
+                <Change field={entry.field} from={entry.from} to={entry.to} />
               </li>
             );
           })}

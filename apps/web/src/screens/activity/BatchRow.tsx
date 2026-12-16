@@ -22,7 +22,7 @@ const Outcome = ({ batch, nameOf }: { batch: ChangeBatch; nameOf: NameOf }) => {
         {counts.removed > 0 ? <span className="act-pill">{counts.removed} removed</span> : null}
       </>
     );
-  const { what, from, to } = batchSummary(batch, nameOf);
+  const { what, field, from, to } = batchSummary(batch, nameOf);
   return (
     <>
       <span className="act-obj">{what}</span>
@@ -31,6 +31,7 @@ const Outcome = ({ batch, nameOf }: { batch: ChangeBatch; nameOf: NameOf }) => {
           <Amount money={money} />
         </span>
       ) : null}
+      {field ? <span className="act-field">{field}</span> : null}
       {from === null ? null : (
         <>
           <span className="act-pill old">{from}</span>

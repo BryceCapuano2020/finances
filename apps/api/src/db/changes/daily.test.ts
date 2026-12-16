@@ -53,4 +53,21 @@ describe("change log for daily edits", () => {
     await ledger.setBudgetLine("2030-01", "c1", 40_000);
     await expectUndoRestores(() => ledger.copyPreviousBudget("2030-02"));
   });
+
+  it("labels link rows with their merchants, accounts and amounts", async () => {
+    const { ledger, latest } = await changeFixture();
+    await ledger.createPaybackLink("t1", "t3");
+    const payback = (await latest())?.rows[0];
+    expect(payback).toMatchObject({
+      entity: "payback_link",
+      label: "Corner Market ← Bus Line",
+      date: "2026-01-12",
+    });
+    expect(payback?.amountCents).toBeTypeOf("number");
+    await ledger.confirmTransferPair("t1", "t2");
+    const transfer = (await latest())?.rows[0];
+    expect(transfer).toMatchObject({ entity: "transfer_link", date: "2026-01-10" });
+    expect(transfer?.label).toMatch(/ → /);
+    expect(transfer?.amountCents).toBeTypeOf("number");
+  });
 });

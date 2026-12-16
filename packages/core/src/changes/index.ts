@@ -1,6 +1,8 @@
+export { fieldLabel } from "./field-label.ts";
 export { type ChangeEntry, type ChangeGroup, groupChanges, groupUndoRows } from "./group.ts";
 export { inverseRows } from "./inverse.ts";
-export { movedCents } from "./moved.ts";
+export { isLinkRow, linkItem, linkStates } from "./link.ts";
+export { type AmountTone, movedCents, movedTone, rowAmountCents, rowTone } from "./moved.ts";
 export { netOutSession } from "./netout.ts";
 export { objectRows } from "./object.ts";
 export { changedFields, fieldRows, isStale } from "./rows.ts";

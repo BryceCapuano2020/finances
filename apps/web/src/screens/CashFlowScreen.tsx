@@ -1,28 +1,19 @@
-import {
-  type CashFlowViews,
-  cashFlowViews,
-  categoryActivity,
-  periodContains,
-} from "@finances/core";
+import { cashFlowViews, categoryActivity, periodContains } from "@finances/core";
 import { useEffect, useRef, useState } from "react";
 import { SankeyChart } from "../charts/SankeyChart.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
-import { useBudgetEditors } from "../hooks/useBudgetEditors.ts";
 import { usePeriod } from "../hooks/usePeriod.ts";
 import { type FlowNode, flowShown, incomeActivity, upcomingBills } from "../lib/cashflow.ts";
 import { type FlowState, loadFlowState, saveFlowState } from "../lib/cashflowState.ts";
 import { formatDollars, formatNet, signed, viewOptions } from "../lib/format.ts";
 import { brandTransactions, coreSnapshot } from "../lib/merchant.ts";
-import { budgetMonth, periodLabel } from "../lib/periodView.ts";
-import { avgLabel as avgLabelOf, sliderMaxDollars, visibleFlow } from "../lib/sankeyView.ts";
+import { periodLabel } from "../lib/periodView.ts";
+import { avgLabel as avgLabelOf, visibleFlow } from "../lib/sankeyView.ts";
 import { CategoryPanel } from "./cashflow/CategoryPanel.tsx";
 import { FlowTable } from "./cashflow/FlowTable.tsx";
 import { TxDrawer } from "./cashflow/TxDrawer.tsx";
 import { Strip, StripFigure } from "./dashboard/Strip.tsx";
-
-const omit = (plan: Record<string, number>, id: string | undefined) =>
-  Object.fromEntries(Object.entries(plan).filter(([k]) => k !== id));
 
 const focusNode = (id: string) =>
   requestAnimationFrame(() =>
@@ -31,27 +22,24 @@ const focusNode = (id: string) =>
 
 const CashFlow = ({ stateKey }: { stateKey: string }) => {
   const { snapshot, today } = useData();
-  const { savePlanned } = useBudgetEditors();
   const [period] = usePeriod();
   const [state, setState] = useState(() => loadFlowState(stateKey));
-  const [applied, setApplied] = useState(false);
   const [openTx, setOpenTx] = useState<string | null>(null);
   const focusPanel = useRef(false);
   useEffect(() => saveFlowState(stateKey, state), [stateKey, state]);
   const patch = (next: Partial<FlowState>) => setState((prev) => ({ ...prev, ...next }));
-  const { compare, table, selected, sort, plan } = state;
+  const { compare, table, selected, sort } = state;
 
   const canProject = periodContains(period, today) && today < period.end;
   const isProjected = state.projected && canProject;
-  const views = (draft: Record<string, number>): CashFlowViews =>
-    cashFlowViews(coreSnapshot(snapshot), period.start, period.end, today, {
-      ...viewOptions(),
-      plan: draft,
-    });
-  const all = views(plan);
-  const mode = isProjected ? all.projected : all.soFar;
-  const base = Object.keys(plan).length > 0 ? views({}) : all;
-  const baseMode = isProjected ? base.projected : base.soFar;
+  const views = cashFlowViews(
+    coreSnapshot(snapshot),
+    period.start,
+    period.end,
+    today,
+    viewOptions(),
+  );
+  const mode = isProjected ? views.projected : views.soFar;
   const flow = { nodes: mode.nodes, links: mode.links };
   const figures = flowShown(mode);
   const { headline } = mode;
@@ -62,7 +50,7 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
   const opened = new Set(state.all ? groupIds : state.opened);
   const allOpen = state.all && groupIds.length > 0;
   const shown = visibleFlow(mode.chart, opened);
-  const picked = baseMode.nodes.find((n) => n.id === selected);
+  const picked = mode.nodes.find((n) => n.id === selected);
   const onScreen = picked !== undefined && shown.nodes.some((n) => n.id === picked.id);
   const categoryId = picked?.categoryId;
 
@@ -77,14 +65,13 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
       return;
     }
     focusPanel.current = true;
-    setApplied(false);
     patch({ selected: selected === node.id ? null : node.id });
   };
   const escapeClose = useRef<() => void>(() => undefined);
   const close = () => {
     const id = selected;
     focusPanel.current = false;
-    patch({ selected: null, plan: omit(plan, categoryId) });
+    patch({ selected: null });
     if (id) focusNode(id);
   };
   escapeClose.current = onScreen ? close : () => undefined;
@@ -114,7 +101,6 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
     isProjected && picked?.kind === "category" && categoryId
       ? upcomingBills(snapshot, categoryId, today, period.end)
       : [];
-  const planned = picked?.kind === "category" && categoryId !== undefined;
 
   return (
     <>
@@ -178,7 +164,6 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
               Table
             </button>
           </fieldset>
-          {Object.keys(plan).length > 0 ? <span className="flow-plan-tag">Plan</span> : null}
           {canProject ? (
             <fieldset className="segmented" aria-label="Projection">
               <button
@@ -237,10 +222,10 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
               name={picked.label}
               figure={picked.kind === "income" ? "Received" : "Net"}
               period={`${periodLabel(period)}${isProjected ? ", projected" : ""}`}
-              amountCents={picked.kind === "netIn" ? -picked.valueCents : picked.valueCents}
+              amountCents={picked.panelCents}
               avgLabel={avgLabel}
               avgCents={picked.avgCents}
-              usualCents={picked.usualCents}
+              usualCents={picked.panelUsualCents}
               rows={rows}
               upcoming={upcoming}
               sort={sort}
@@ -248,30 +233,6 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
               onSort={(next) => patch({ sort: next })}
               onOpenTx={setOpenTx}
               onClose={close}
-              plan={
-                planned && categoryId
-                  ? {
-                      planCents: plan[categoryId] ?? picked.valueCents,
-                      savedCents: headline.savedCents,
-                      maxDollars: sliderMaxDollars(picked.usualCents, picked.valueCents),
-                      canApply: period.kind === "month" && picked.kind === "category",
-                      applied,
-                      onPlan: (cents) => {
-                        setApplied(false);
-                        patch({ plan: { ...plan, [categoryId]: cents } });
-                      },
-                      onReset: () => patch({ plan: omit(plan, categoryId) }),
-                      onApply: () => {
-                        setApplied(true);
-                        void savePlanned(
-                          budgetMonth(period),
-                          categoryId,
-                          plan[categoryId] ?? picked.valueCents,
-                        );
-                      },
-                    }
-                  : null
-              }
             />
           ) : null}
         </div>

@@ -230,6 +230,10 @@ a.obj-row:hover {
   align-items: center;
   gap: var(--s1);
 }
+.obj-history-change .act-field {
+  margin-right: var(--s1);
+  color: var(--text-2);
+}
 .obj-actor {
   display: inline-flex;
   align-items: center;

@@ -3,7 +3,7 @@ import type { ToolContext } from "./contract.ts";
 
 const OUTSIDE = "outside";
 const LINKED = ["out_id", "in_id", "charge_id", "payback_id"];
-const LINK_PREFIX = /^(transfer_pair|payback_link):/;
+const LINK_ENTITIES = ["transfer_link", "payback_link"];
 
 const isRecord = (v: JsonValue): v is Record<string, JsonValue> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -29,8 +29,9 @@ export const accountScope = (ctx: ToolContext) => {
     if (direct.length) return direct;
     if (row.entity === "account")
       return [row.entityId.replace(/^(balance|statement|plaid_link):/, "").split("|")[0] as string];
-    if (row.entity !== "transaction") return [];
-    const ids = LINK_PREFIX.test(row.entityId) ? values(row, LINKED) : [row.entityId];
+    const link = LINK_ENTITIES.includes(row.entity);
+    if (row.entity !== "transaction" && !link) return [];
+    const ids = link ? values(row, LINKED) : [row.entityId];
     return ids.length ? Promise.all(ids.map(accountOfTransaction)) : [OUTSIDE];
   };
   return {

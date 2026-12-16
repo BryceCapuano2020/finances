@@ -41,7 +41,7 @@ const HistoryItem = ({
 }) => {
   const [armed, setArmed] = useState(false);
   const press = useLongPress(() => setArmed(true));
-  const { what, from, to } = batchSummary(batch, nameOf);
+  const { what, field, from, to } = batchSummary(batch, nameOf);
   return (
     <li
       className={batch.undoneBy ? "undone" : ""}
@@ -52,6 +52,7 @@ const HistoryItem = ({
       <span className="muted small num">{shortDate(batch.at.slice(0, 10))}</span>
       <span className="obj-history-what">
         <span className="obj-history-change">
+          {field ? <span className="act-field">{field}</span> : null}
           {from === null ? null : (
             <>
               {from}
