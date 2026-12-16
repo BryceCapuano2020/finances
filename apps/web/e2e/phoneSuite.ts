@@ -290,6 +290,82 @@ export const definePhoneTests = (engine: "chromium" | "webkit") => {
         await expect.poll(lowest).toBe(1);
       });
 
+      test("Against avg month labels each row's numbers", async ({ page }) => {
+        await openDemo(page, "/budget");
+        await page.getByRole("button", { name: "Against avg month", exact: true }).click();
+        const rows = page.locator(".plan-row").filter({ has: page.locator("td[data-label]") });
+        await expect(rows.first()).toBeVisible();
+        const labels = await rows
+          .first()
+          .locator("td[data-label]")
+          .evaluateAll((tds) => tds.map((td) => td.getAttribute("data-label")));
+        expect(labels).toContain("Spent");
+        expect(labels.some((l) => l === "Avg to date" || l === "Avg month")).toBe(true);
+        const shown = await rows
+          .first()
+          .locator("td[data-label]")
+          .first()
+          .evaluate((td) => getComputedStyle(td, "::before").content);
+        expect(shown).not.toBe("none");
+      });
+
+      test("Budget headline figures are 17 px and weight 600", async ({ page }) => {
+        await openDemo(page, "/budget");
+        for (const mode of ["Against plan", "Against avg month"]) {
+          await page.getByRole("button", { name: mode, exact: true }).click();
+          const values = page.locator(".tiles.plan .value");
+          await expect(values.first()).toBeVisible();
+          const styles = await values.evaluateAll((els) =>
+            els.map((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).fontWeight]),
+          );
+          for (const s of styles) expect(s).toEqual(["17px", "600"]);
+        }
+      });
+
+      test("the filter row's menus pass the 44 px cross test", async ({ page }) => {
+        await openDemo(page, "/spending/transactions");
+        const bad = await page.evaluate(() => {
+          const out: string[] = [];
+          for (const el of document.querySelectorAll<HTMLElement>(
+            ".filters-block .menu-trigger, .filters-block .btn, .filters-block button.chip",
+          )) {
+            const r = el.getBoundingClientRect();
+            if (r.width === 0) continue;
+            const cx = r.left + r.width / 2;
+            const cy = r.top + r.height / 2;
+            for (const [x, y] of [
+              [cx, cy - 21],
+              [cx, cy + 21],
+              [cx - 21, cy],
+              [cx + 21, cy],
+            ]) {
+              const hit = document.elementFromPoint(x as number, y as number);
+              if (!hit || !(el === hit || el.contains(hit)))
+                out.push(`${el.textContent?.trim()} ${x},${y}`);
+            }
+          }
+          return out;
+        });
+        expect(bad).toEqual([]);
+      });
+
+      test("the category keeps its full name when a row has three tags", async ({ page }) => {
+        await openDemo(page, "/spending/transactions");
+        await page
+          .locator(".tx-block", { hasText: "Harbor Ramen Group" })
+          .first()
+          .locator("[data-tx-open]")
+          .click();
+        await addTags(page, HARBOR_TAGS);
+        await page.locator(".drawer").getByRole("button", { name: "Close details" }).click();
+        const category = page
+          .locator(".tx-block", { hasText: "Harbor Ramen Group" })
+          .first()
+          .locator(".tx-main > :nth-child(2)");
+        const dims = await category.evaluate((el) => ({ c: el.clientWidth, s: el.scrollWidth }));
+        expect(dims.c).toBe(dims.s);
+      });
+
       test("every Settings tab fits without scrolling", async ({ page }) => {
         await openDemo(page, "/settings/categories");
         const tabs = page.locator("nav.segmented a");

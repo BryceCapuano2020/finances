@@ -1427,6 +1427,9 @@ button.chip[aria-pressed="true"] {
   .filters-block .filters {
     gap: var(--s2);
   }
+  .filters-block {
+    gap: var(--s3);
+  }
   .filters-block .filters {
     row-gap: var(--s2);
   }
@@ -2345,6 +2348,7 @@ div.stale {
   }
   .tx-main > :nth-child(2) {
     order: 5;
+    flex: 0 1 auto;
     margin-left: calc(20px + var(--s2));
   }
   .tx-main .merchant > .tag:not(.quiet) {
@@ -4585,4 +4589,10 @@ tr:focus-within .account-actions .btn.icon-only,
   .choose-categories {
     min-height: 44px;
   }
+}
+
+.tiles.plan .value {
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
 }

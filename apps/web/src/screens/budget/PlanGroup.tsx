@@ -56,9 +56,11 @@ const Figures = ({
   upcoming,
   lumpy,
   quiet,
+  avgLabel,
   onPlanned,
 }: {
   row: PlanRow;
+  avgLabel: string;
   lumpy: boolean;
   quiet: boolean;
   upcoming: boolean;
@@ -95,7 +97,7 @@ const Figures = ({
   if (view === "avg") {
     return (
       <>
-        <td className="num r muted">
+        <td className="num r muted" data-label={avgLabel || undefined}>
           {formatDollars((upcoming ? row.avgMonthCents : row.avgToDateCents) ?? 0)}
         </td>
         <td className="r">
@@ -148,6 +150,12 @@ export const PlanGroup = ({
   const { today } = useData();
   const upcoming = month > monthOf(today);
   const avg = view === "avg";
+  const heads = [
+    "Category",
+    "Spent",
+    avg ? (lumpy ? "" : upcoming ? "Avg month" : "Avg to date") : "Plan",
+    avg ? (lumpy ? "" : "Vs avg") : quiet ? "" : "Left",
+  ];
   const card = (
     <Card
       title={title}
@@ -156,12 +164,7 @@ export const PlanGroup = ({
     >
       <PlanTable
         label={title}
-        heads={[
-          "Category",
-          "Spent",
-          avg ? (lumpy ? "" : upcoming ? "Avg month" : "Avg to date") : "Plan",
-          avg ? (lumpy ? "" : "Vs avg") : quiet ? "" : "Left",
-        ]}
+        heads={heads}
         editing={editing}
         wide={!avg && rows.some((r) => r.rolloverCents !== 0)}
       >
@@ -198,10 +201,7 @@ export const PlanGroup = ({
                   />
                 ) : null}
               </td>
-              <td
-                className={`num r ${r.spentCents < 0 ? "pos" : ""}`}
-                data-label={avg ? undefined : "Spent"}
-              >
+              <td className={`num r ${r.spentCents < 0 ? "pos" : ""}`} data-label={heads[1]}>
                 {formatNet(r.spentCents)}
               </td>
               <Figures
@@ -209,6 +209,7 @@ export const PlanGroup = ({
                 quiet={quiet}
                 upcoming={upcoming}
                 lumpy={lumpy}
+                avgLabel={heads[2] ?? ""}
                 view={view}
                 readOnly={readOnly}
                 onPlanned={(cents) => onPlanned(r.id, cents)}
