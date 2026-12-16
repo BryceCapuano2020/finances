@@ -96,7 +96,7 @@ test.describe("activity", () => {
     await openDemo(page, "/settings/activity");
     const restored = page.locator(".act-batch.undone");
     await expect(restored).toHaveCount(1);
-    await expect(restored).toContainText("Rule Cafe Verde");
+    await expect(restored).toContainText("Rule Gym Row");
     await expect(restored).toContainText("Undone 4:13 PM");
   });
 

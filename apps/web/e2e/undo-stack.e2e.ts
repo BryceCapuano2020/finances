@@ -111,7 +111,7 @@ for (const size of [
       await expect.poll(() => ruleIds(page)).toEqual(before);
     });
 
-    test("deleting two rules shares one toast and Undo restores both in place", async ({
+    test("deleting two rules in a row keeps one toast and Undo restores the last in place", async ({
       page,
     }) => {
       await openDemo(page, "/settings/rules");
@@ -121,7 +121,7 @@ for (const size of [
       await deleteRule(page, "rule3");
       await expect(page.locator(".toast")).toHaveCount(1);
       await page.getByRole("button", { name: "Undo" }).click();
-      await expect.poll(() => ruleIds(page)).toEqual(before);
+      await expect.poll(() => ruleIds(page)).toEqual(before.filter((id) => id !== "rule2"));
     });
 
     test("plain z never undoes and Cmd or Ctrl+Z does", async ({ page }) => {

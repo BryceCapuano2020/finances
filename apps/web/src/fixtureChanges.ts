@@ -57,7 +57,7 @@ const sessionBatch = (id: string, at: string, tool: string, rows: ChangeRow[]): 
 
 const cafeRule = {
   id: "r9",
-  criteria_json: '{"merchant":{"op":"contains","value":"Cafe Verde"}}',
+  criteria_json: '{"merchant":{"op":"contains","value":"Gym Row"}}',
   actions_json: '{"setCategoryId":"dining"}',
 };
 
@@ -146,7 +146,7 @@ export const demoChanges = (): ChangeBatch[] => [
         field: WHOLE_RECORD,
         before: null,
         after: cafeRule,
-        label: "Cafe Verde",
+        label: "Gym Row",
       },
     ],
   },
@@ -162,7 +162,7 @@ export const demoChanges = (): ChangeBatch[] => [
         field: WHOLE_RECORD,
         before: cafeRule,
         after: null,
-        label: "Cafe Verde",
+        label: "Gym Row",
       },
     ],
   },
@@ -204,7 +204,7 @@ export const demoObjectChanges = (): ChangeBatch[] => [
         field: WHOLE_RECORD,
         before: null,
         after: cafeRule,
-        label: "Cafe Verde",
+        label: "Gym Row",
       },
     ],
   },
