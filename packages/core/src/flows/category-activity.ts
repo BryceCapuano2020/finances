@@ -18,6 +18,7 @@ export const categoryActivity = (
     t.categoryId !== null && known.has(t.categoryId) ? t.categoryId : UNCATEGORIZED;
   return spendingRowsIn(snapshot, from, to)
     .filter((t) => keyOf(t) === categoryId)
-    .flatMap((t) => [t.id, ...(folded.get(t.id) ?? [])])
-    .flatMap((id) => byId.get(id) ?? []);
+    .flatMap((t) =>
+      t.splitOf ? [t] : [t.id, ...(folded.get(t.id) ?? [])].flatMap((id) => byId.get(id) ?? []),
+    );
 };

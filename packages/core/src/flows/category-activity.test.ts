@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { breakdownView } from "../budget/hero.ts";
 import { account, category, tx, withSnapshot } from "../insights/testkit.ts";
 import { categoryActivity } from "./category-activity.ts";
 
@@ -75,5 +76,41 @@ describe("categoryActivity", () => {
     });
     const rows = categoryActivity(s, "Uncategorized", "2030-12-02", "2030-12-08");
     expect(rows.map((t) => t.id)).toEqual(["u"]);
+  });
+});
+
+describe("categoryActivity splits", () => {
+  const s = withSnapshot({
+    categories: [category({ id: "shop" }), category({ id: "pets" })],
+    transactions: [
+      tx({
+        id: "s",
+        categoryId: "shop",
+        amountCents: -6000,
+        date: "2030-12-05",
+        merchant: "Big Store",
+        splits: [
+          { categoryId: "shop", amountCents: -4000 },
+          { categoryId: "pets", amountCents: -2000 },
+        ],
+      }),
+    ],
+  });
+  it("lists each line in its own category with the parent's date and merchant", () => {
+    const rowsOf = (id: string) =>
+      categoryActivity(s, id, "2030-12-01", "2030-12-31").map((t) => [
+        t.amountCents,
+        t.date,
+        t.merchant,
+      ]);
+    expect(rowsOf("shop")).toEqual([[-4000, "2030-12-05", "Big Store"]]);
+    expect(rowsOf("pets")).toEqual([[-2000, "2030-12-05", "Big Store"]]);
+  });
+  it("matches breakdownView totals", () => {
+    const slices = breakdownView(s, "2030-12-01", "2030-12-31").slices;
+    for (const slice of slices) {
+      const rows = categoryActivity(s, slice.categoryId ?? "", "2030-12-01", "2030-12-31");
+      expect(0 - rows.reduce((total, t) => total + t.amountCents, 0)).toBe(slice.cents);
+    }
   });
 });
