@@ -1,6 +1,7 @@
 import { splitTransaction } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { makeAccount, makeCategory, makeTransaction } from "../../test/builders.ts";
+import { dump } from "../../test/changes/fixture.ts";
 import { testD1 } from "../../test/d1.ts";
 import { d1Ledger } from "./ledger.ts";
 
@@ -103,5 +104,35 @@ describe("legacy carryOverrides and removeTransactions", () => {
     ])
       expect(JSON.stringify(await rows(db, table))).not.toContain('"t1"');
     expect((await ledger.transactionById("t2"))?.id).toBe("t2");
+  });
+
+  it("logs the carry and the removal so undoing both restores every row", async () => {
+    const { db, ledger, tag } = await setup();
+    await ledger.upsertTransactions([
+      makeTransaction({ id: "pend", amountCents: -5_000, pending: true }),
+      makeTransaction({ id: "posted", amountCents: -6_000 }),
+      makeTransaction({ id: "back", amountCents: 2_500 }),
+    ]);
+    await ledger.run(splitTransaction, { id: "pend", account: "a1", lines });
+    await ledger.setOverride("pend", { notes: "x" });
+    await ledger.setTransactionTags("pend", [tag.id]);
+    await db.batch([
+      db.prepare(
+        "INSERT INTO transaction_flags (transaction_id, reason) VALUES ('pend', 'unmatched')",
+      ),
+      db.prepare(
+        "INSERT INTO payback_links (id, charge_id, payback_id, confirmed) VALUES ('l1', 'pend', 'back', 1)",
+      ),
+    ]);
+    const before = await dump(db);
+    await ledger.carryOverrides([{ from: "pend", to: "posted" }]);
+    await ledger.removeTransactions(["pend"]);
+    expect(await rows(db, "payback_links")).toEqual([
+      expect.objectContaining({ id: "l1", charge_id: "posted" }),
+    ]);
+    const [removed, carried] = (await ledger.changes(null, 2)).batches;
+    expect((await ledger.undoChange(removed?.id ?? "", false)).kind).toBe("done");
+    expect((await ledger.undoChange(carried?.id ?? "", false)).kind).toBe("done");
+    expect(await dump(db)).toEqual(before);
   });
 });

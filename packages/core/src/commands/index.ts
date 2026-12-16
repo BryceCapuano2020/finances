@@ -5,6 +5,7 @@ export {
   backfillBankRows,
   backfillBankRowsArgs,
 } from "./backfill-bank-rows.ts";
+export { carryOverrides } from "./carry-overrides.ts";
 export {
   deleteTransactions,
   deleteTransactionsArgs,
@@ -33,6 +34,7 @@ export {
   recategorizeTransactions,
   type TransactionState,
 } from "./recategorize-transactions.ts";
+export { removeTransactions } from "./remove-transactions.ts";
 export { reorderRules, reorderRulesArgs } from "./reorder-rules.ts";
 export { saveSavedFilter, saveSavedFilterArgs } from "./save-filter.ts";
 export {

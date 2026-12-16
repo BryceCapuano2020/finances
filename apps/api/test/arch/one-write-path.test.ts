@@ -29,12 +29,12 @@ const BURN_DOWN: Record<string, number> = {
   "apps/api/src/db/ledger-edit.ts": 9,
   "apps/api/src/db/ledger-preferences.ts": 1,
   "apps/api/src/db/ledger-sync-state.ts": 2,
-  "apps/api/src/db/ledger-write.ts": 23,
+  "apps/api/src/db/ledger-write.ts": 19,
   "apps/api/src/sources/plaid/flows.ts": 1,
 };
 
 const MUTATION =
-  /\b(?:INSERT\s+(?:OR\s+[A-Z]+\s+)?INTO|REPLACE\s+INTO|UPDATE|DELETE\s+FROM)\s+([a-z_]+|\$\{)/g;
+  /\b(?:INSERT\s+(?:OR\s+[A-Z]+\s+)?INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+[A-Z]+)?|DELETE\s+FROM)\s+([a-z_]+|\$\{)/g;
 
 const ledgerWriteCount = (text: string) =>
   [...text.matchAll(MUTATION)].filter(([, table]) => !INFRA_TABLES.has(table ?? "")).length;
@@ -51,6 +51,7 @@ describe("one write path", () => {
   it("finds ledger writes and skips infra tables and upsert clauses", () => {
     expect(ledgerWriteCount("INSERT OR IGNORE INTO transaction_tags (a) VALUES (1)")).toBe(1);
     expect(ledgerWriteCount("UPDATE transactions SET x = 1")).toBe(1);
+    expect(ledgerWriteCount(`UPDATE OR IGNORE ${"$"}{table} SET x = 1`)).toBe(1);
     expect(ledgerWriteCount(`DELETE FROM ${"$"}{table} WHERE id = ?`)).toBe(1);
     expect(
       ledgerWriteCount("INSERT INTO prices (a) VALUES (1) ON CONFLICT DO UPDATE SET a = 1"),
