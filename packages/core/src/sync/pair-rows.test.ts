@@ -4,7 +4,7 @@ import type { MatchableRow } from "./types.ts";
 
 let n = 0;
 const row = (date: string, amount_cents: number, merchant = "Shop"): MatchableRow => ({
-  id: `r${++n}`,
+  id: `r${String(++n).padStart(4, "0")}`,
   date,
   amount_cents,
   merchant,
