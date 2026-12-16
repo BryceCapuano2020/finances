@@ -2,13 +2,12 @@ import { useContext } from "react";
 import { patchJson, postJson } from "../api.ts";
 import { type Data, DataContext } from "../data.tsx";
 import { patchAccount } from "../lib/accountEdits.ts";
+import { delayedCommit } from "../lib/delayedCommit.ts";
 import { saveCategory } from "../lib/edits.ts";
 import type { Transaction } from "../lib/merchant.ts";
 import type { PaletteCommand } from "../lib/paletteCommands.ts";
 import { mergeCategoryInto } from "../screens/categories/merge.ts";
 import { type ToastApi, useToast } from "./Toast.tsx";
-
-const MERGE_DELAY_MS = 5200;
 
 const runner = ({ snapshot, demo, editSnapshot, refresh }: Data, toast: ToastApi) => {
   const recategorize = (c: Extract<PaletteCommand, { type: "recategorize" }>) => {
@@ -73,14 +72,15 @@ const runner = ({ snapshot, demo, editSnapshot, refresh }: Data, toast: ToastApi
       (s) => mergeCategoryInto(s, c.fromId, c.intoId),
       () => Promise.resolve(),
     );
-    const timer = setTimeout(() => {
+    const pending = delayedCommit(() => {
       if (!demo)
         postJson(`/api/categories/${c.fromId}/merge`, { intoId: c.intoId }).catch(() => refresh());
-    }, MERGE_DELAY_MS);
+    });
     toast.show(`Merged ${c.from} into ${c.into}`, {
       label: "Undo",
+      onExpire: pending.settle,
       run: () => {
-        clearTimeout(timer);
+        pending.cancel();
         editSnapshot(
           () => before,
           () => Promise.resolve(),

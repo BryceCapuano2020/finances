@@ -1,4 +1,4 @@
-import type { Rule, RuleCriteria } from "@finances/core";
+import { chargesOnly, type Rule, type RuleCriteria } from "@finances/core";
 import { dollarsToCents, plannedLabel } from "./moneyInput.ts";
 
 export type AmountOp = "any" | "eq" | "gt" | "lt" | "between";
@@ -59,21 +59,23 @@ const amountCriteria = (d: RuleDraft): RuleCriteria["amount"] | null | undefined
   return toCents === null || toCents < cents ? null : { op: "between", cents, toCents };
 };
 
-export const criteriaFromDraft = (d: RuleDraft): RuleCriteria | null => {
+export const criteriaFromDraft = (d: RuleDraft, creating = false): RuleCriteria | null => {
   const amount = amountCriteria(d);
   if (amount === null) return null;
   const merchant = d.merchant.trim();
   const criteria: RuleCriteria = {
     ...(merchant ? { merchant: { op: d.merchantOp, value: merchant } } : {}),
-    ...(d.kept.statementContains ? { statementContains: d.kept.statementContains } : {}),
+    ...(d.kept.statementContains?.trim()
+      ? { statementContains: d.kept.statementContains.trim() }
+      : {}),
     ...(amount ? { amount } : {}),
     ...(d.accountIds.length ? { accountIds: d.accountIds } : {}),
   };
-  return Object.keys(criteria).length ? criteria : null;
+  return Object.keys(criteria).length ? chargesOnly(criteria, creating) : null;
 };
 
-export const ruleFromDraft = (d: RuleDraft): Omit<Rule, "id"> | null => {
-  const criteria = criteriaFromDraft(d);
+export const ruleFromDraft = (d: RuleDraft, creating = false): Omit<Rule, "id"> | null => {
+  const criteria = criteriaFromDraft(d, creating);
   const rename = d.rename.trim();
   const actions: Rule["actions"] = {
     ...(d.categoryId ? { setCategoryId: d.categoryId } : {}),

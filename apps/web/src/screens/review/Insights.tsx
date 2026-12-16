@@ -1,29 +1,25 @@
 import { X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
+import { delayedCommit } from "../../lib/delayedCommit.ts";
 import { formatDollars } from "../../lib/format.ts";
-
-const UNDO_MS = 5000;
 
 export const Insights = () => {
   const { insights, dismissInsight } = useData();
   const toast = useToast();
   const [hidden, setHidden] = useState<string[]>([]);
-  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const shown = insights.filter((i) => !hidden.includes(i.key));
   if (shown.length === 0) return null;
 
   const dismiss = (key: string, label: string) => {
     setHidden((keys) => [...keys, key]);
-    timers.current.set(
-      key,
-      setTimeout(() => dismissInsight(key), UNDO_MS),
-    );
+    const pending = delayedCommit(() => dismissInsight(key));
     toast.show(`Dismissed ${label}`, {
       label: "Undo",
+      onExpire: pending.settle,
       run: () => {
-        clearTimeout(timers.current.get(key));
+        pending.cancel();
         setHidden((keys) => keys.filter((k) => k !== key));
       },
     });

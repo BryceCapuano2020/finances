@@ -39,6 +39,25 @@ describe("ruleDraft", () => {
     });
   });
 
+  it("refuses a rule whose only text is blank", () => {
+    const draft = {
+      ...emptyDraft(),
+      categoryId: "c",
+      merchant: " ",
+      kept: { statementContains: " " },
+    };
+    expect(ruleFromDraft(draft)).toBeNull();
+  });
+
+  it("limits a new person rule to money out", () => {
+    const draft = { ...emptyDraft(), categoryId: "c", kept: { statementContains: "Riley Chen" } };
+    expect(ruleFromDraft(draft, true)?.criteria).toEqual({
+      statementContains: "Riley Chen",
+      amount: { op: "gt", cents: 0 },
+    });
+    expect(ruleFromDraft(draft)?.criteria).toEqual({ statementContains: "Riley Chen" });
+  });
+
   it("writes over, under and exactly amounts in cents", () => {
     const base = { ...emptyDraft(), categoryId: "c", from: "$1,250.5" };
     expect(ruleFromDraft({ ...base, amountOp: "gt" })?.criteria.amount).toEqual({

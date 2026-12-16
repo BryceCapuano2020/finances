@@ -173,8 +173,8 @@ export const RuleEditor = ({
   });
   useEffect(() => merchant.current?.focus({ preventScroll: true }), []);
   const set = (patch: Partial<RuleDraft>) => onDraft({ ...draft, ...patch });
-  const body = ruleFromDraft(draft);
-  const criteria = criteriaFromDraft(draft);
+  const body = ruleFromDraft(draft, !rule);
+  const criteria = criteriaFromDraft(draft, !rule);
   const matched = useMemo(() => {
     if (!criteria) return [];
     const self = { id: rule?.id ?? "draft", criteria, actions: body?.actions ?? {} };

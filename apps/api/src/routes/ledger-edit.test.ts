@@ -171,8 +171,13 @@ describe("rules", () => {
     const unknown = { ...rule, actions: { setCategoryId: "nope" } };
     expect((await send("POST", "/rules", unknown)).status).toBe(400);
     expect((await send("POST", "/rules", { ...rule, criteria: {} })).status).toBe(400);
+    const blank = { merchant: { op: "contains", value: "" } };
+    expect((await send("POST", "/rules", { ...rule, criteria: blank })).status).toBe(400);
+    const statement = { ...rule, criteria: { statementContains: " " } };
+    expect((await send("POST", "/rules", statement)).status).toBe(400);
     await send("POST", "/rules", rule);
     expect((await send("PATCH", "/rules/manual:id1", { criteria: {} })).status).toBe(400);
+    expect((await send("PATCH", "/rules/manual:id1", { criteria: blank })).status).toBe(400);
     expect(
       (await send("PATCH", "/rules/manual:id1", { actions: { setCategoryId: "nope" } })).status,
     ).toBe(400);

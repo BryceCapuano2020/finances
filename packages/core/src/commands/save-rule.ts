@@ -1,3 +1,4 @@
+import { ruleCriteriaIssue } from "../categorize/rule-criteria.ts";
 import type { ChangeRecord } from "../changes/types.ts";
 import type { Rule } from "../domain.ts";
 import { type Args, argOf, validateArgs } from "../objects/args.ts";
@@ -90,6 +91,8 @@ export const saveRule: Command<RuleSave> = {
     if (!input.create && !current) return refused("not_found", "rule not found");
     if (!known(input.criteria, CRITERIA))
       return refused("invalid_input", `criteria takes ${CRITERIA.join(", ")}`);
+    const issue = ruleCriteriaIssue(input.criteria);
+    if (issue) return refused("invalid_input", issue);
     if (!known(input.actions, ACTIONS))
       return refused("invalid_input", `actions takes ${ACTIONS.join(", ")}`);
     const positions = rows.slice(1, 1 + input.order.length);
