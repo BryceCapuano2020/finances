@@ -123,7 +123,7 @@ test.describe("transactions bug round", () => {
 
   test("Undo of a category change offers no rule", async ({ page }) => {
     await openDemo(page, route);
-    await page.locator(".tx-main").nth(3).click();
+    await page.locator(".tx-main", { hasText: "Gear Depot" }).first().click();
     await pick(page.locator(".drawer"), "Category", "Groceries");
     await expect(page.locator(".rule-offer")).toBeVisible();
     await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
