@@ -353,7 +353,7 @@
   .rv-progress {
     gap: 3px;
   }
-  .rv-undo .rv-key,
+  .rv-foot .rv-key,
   .rv-text {
     display: none;
   }

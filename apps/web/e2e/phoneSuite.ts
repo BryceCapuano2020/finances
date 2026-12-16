@@ -95,7 +95,7 @@ const scanRoute = async (page: Page) => {
     record(await scanOnce(page, null));
   }
   await page.evaluate(() => window.scrollTo(0, 0));
-  return [...stat].filter(([, v]) => v.failed === v.scanned).map(([k]) => k);
+  return [...stat].filter(([, v]) => v.failed > 0).map(([k]) => k);
 };
 
 const scanLayer = async (page: Page, selector: string) => {
@@ -118,7 +118,7 @@ const scanLayer = async (page: Page, selector: string) => {
     );
     if (!more) break;
   }
-  return [...stat].filter(([, v]) => v.failed === v.scanned).map(([k]) => k);
+  return [...stat].filter(([, v]) => v.failed > 0).map(([k]) => k);
 };
 
 const smallFonts = (page: Page) =>
@@ -438,7 +438,8 @@ export const definePhoneTests = (engine: "chromium" | "webkit") => {
         await page.goto("about:blank");
         await openDemo(page, "/spending/transactions");
         await page.getByRole("button", { name: /More filters/ }).click();
-        for (const f of await scanLayer(page, "main")) failures.push(`filters ${f}`);
+        await page.waitForTimeout(500);
+        for (const f of await scanRoute(page)) failures.push(`filters ${f}`);
         await page.locator(".filters-block .menu-trigger").first().click();
         await page.locator(".menu-popover").waitFor();
         for (const f of await scanLayer(page, ".menu-popover")) failures.push(`select ${f}`);

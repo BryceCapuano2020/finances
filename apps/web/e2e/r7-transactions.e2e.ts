@@ -268,6 +268,13 @@ test.describe("r7 transactions list", () => {
     expect(await opacity(".tx-block.pending .tx-main")).toBe(1);
   });
 
+  test("a Venmo row shows the name and the mark without the word Venmo", async ({ page }) => {
+    await openDemo(page, route);
+    const row = page.locator('[data-tx-id="t-venmo"]');
+    await expect(row).toContainText("Riley Chen");
+    await expect(row).not.toContainText("Venmo");
+  });
+
   test("a pending charge with a posted twin is listed once", async ({ page }) => {
     await openDemo(page, `${route}?from=2030-12-02&to=2030-12-02&q=lantern`);
     await expect(page.locator(".tx-block")).toHaveCount(1);

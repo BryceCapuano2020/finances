@@ -1433,6 +1433,10 @@ button.chip[aria-pressed="true"] {
   .filters-block .filters {
     row-gap: var(--s2);
   }
+  .filters-block .chips {
+    margin-top: var(--s2);
+    gap: var(--s3);
+  }
 }
 .field.narrow {
   width: 112px;
@@ -2296,43 +2300,38 @@ div.stale {
     grid-template-columns: minmax(0, 1fr);
   }
   .tx-main {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-start;
-    column-gap: var(--s2);
+    grid-template-columns: 28px auto repeat(5, minmax(0, auto)) minmax(0, 1fr) auto;
+    grid-auto-columns: 0;
+    column-gap: 0;
     row-gap: 2px;
+    align-items: center;
   }
-  .tx-main::after {
+  .tx-main::before {
     content: "";
-    order: 4;
-    flex-basis: 100%;
-    height: 0;
+    grid-area: 2 / 1;
   }
   .tx-main .merchant,
   .tx-main .merchant-stack {
     display: contents;
   }
   .tx-main .merchant > :first-child {
-    order: 1;
-    flex: none;
+    grid-area: 1 / 1;
   }
   .tx-main .merchant-name {
-    order: 2;
-    flex: 1 1 0;
+    grid-area: 1 / 2 / 2 / 9;
+    min-width: 0;
   }
   .tx-main > :last-child {
-    order: 3;
-    flex: none;
-    margin-left: auto;
+    grid-area: 1 / 9;
+    margin-left: var(--s2);
   }
   .tx-main > :nth-child(2),
   .tx-main .merchant > .tag,
   .tx-main .merchant > .chip,
   .tx-main .merchant-memo {
-    flex: 1 1 0;
+    grid-row: 2;
     min-width: 0;
-    max-width: max-content;
+    margin-right: var(--s2);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -2343,13 +2342,11 @@ div.stale {
   .tx-main .merchant > .chip {
     display: block;
     min-height: 0;
-    flex: 1 1 0;
     padding-block: 0;
   }
   .tx-main > :nth-child(2) {
+    min-width: max-content;
     order: 5;
-    flex: 0 1 auto;
-    margin-left: calc(20px + var(--s2));
   }
   .tx-main .merchant > .tag:not(.quiet) {
     order: 6;
@@ -4591,6 +4588,9 @@ tr:focus-within .account-actions .btn.icon-only,
   }
 }
 
+.tiles.plan .stat-line {
+  min-height: 28px;
+}
 .tiles.plan .value {
   font-size: 17px;
   line-height: 24px;
