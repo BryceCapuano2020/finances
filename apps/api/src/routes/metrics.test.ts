@@ -1,5 +1,7 @@
 import { SINGLE_TENANT } from "@finances/core";
 import { expect, it, vi } from "vitest";
+import { bindTelemetry } from "../telemetry/context.ts";
+import { createTelemetry } from "../telemetry/logger.ts";
 import { metricsRoutes } from "./metrics.ts";
 
 const point = {
@@ -63,4 +65,35 @@ it("writes a decoded client error point and drops free text", async () => {
   expect(r.status).toBe(204);
   expect(write).toHaveBeenCalledTimes(1);
   expect(write.mock.calls[0]?.[0]).toEqual(clientError);
+});
+
+const sendLogged = async (body: string) => {
+  const lines: object[] = [];
+  const env = {};
+  bindTelemetry(
+    createTelemetry({ traceId: "trace-1" }, (l) => void lines.push(l)),
+    env,
+  );
+  await metricsRoutes({ write: vi.fn() }).request("/", { method: "POST", body }, env);
+  return lines;
+};
+
+it("logs one action.done per valid action point with only its timing fields", async () => {
+  const lines = await sendLogged(JSON.stringify([{ ...point, settledMs: 90 }]));
+  expect(lines).toEqual([
+    {
+      event: "action.done",
+      traceId: "trace-1",
+      action: "review.next",
+      durationMs: 50,
+      settledMs: 90,
+      requests: 1,
+      serverMs: 20,
+      backgroundRequests: 0,
+    },
+  ]);
+});
+
+it("logs no action.done for an invalid point", async () => {
+  expect(await sendLogged(JSON.stringify([{ ...point, action: "bad" }]))).toEqual([]);
 });

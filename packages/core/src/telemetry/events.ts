@@ -15,6 +15,14 @@ export const EVENT_FIELDS = {
   "cron.run": { items: "number", outcome: "string" },
   "mcp.tool": { tool: "string", ok: "boolean", ms: "number" },
   "undo.batch": { kind: "string", rows: "number" },
+  "action.done": {
+    action: "string",
+    durationMs: "number",
+    settledMs: "number",
+    requests: "number",
+    serverMs: "number",
+    backgroundRequests: "number",
+  },
   "client.error": {
     code: "string",
     surface: "string",
