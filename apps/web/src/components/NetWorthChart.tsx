@@ -1,18 +1,10 @@
-import { isBackfillBlocked, staleAccounts } from "@finances/core";
+import { isBackfillBlocked, netWorthView, staleAccounts } from "@finances/core";
 import { useState } from "react";
 import { TimeSeriesChart } from "../charts/TimeSeriesChart.tsx";
 import { useData } from "../data.tsx";
 import { formatDollars } from "../lib/format.ts";
 import { accountCheckAt } from "../lib/lastCheck.ts";
-import {
-  currentNetWorth,
-  netWorthSeries,
-  parseRange,
-  periodChange,
-  RANGES,
-  type Range,
-  rangeSeries,
-} from "../lib/networth.ts";
+import { parseRange, RANGES, type Range } from "../lib/networth.ts";
 import { setParams, useLocation } from "../router.ts";
 import { Chip } from "./Chip.tsx";
 import { Reveal } from "./Reveal.tsx";
@@ -53,17 +45,15 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
     else merged.set("range", next);
     setParams(merged, "replace");
   };
-  const shown = rangeSeries(netWorthSeries(points, snapshot.accounts, today), range, today);
-  const change = periodChange(shown);
+  const view = netWorthView(points, snapshot.accounts, today, range);
+  const change = view.changeCents;
   return (
     <section className="card networth" aria-label={title}>
       <div className="networth-head">
         <div className="tile">
           <div className="label">{title}</div>
           <div className="stat-line">
-            <div className="num value">
-              {formatDollars(currentNetWorth(points, snapshot.accounts, today))}
-            </div>
+            <div className="num value">{formatDollars(view.currentCents)}</div>
             <Chip tone={change >= 0 ? "pos" : "neutral"}>
               <span className="sr">
                 {change >= 0 ? "Up" : "Down"} {formatDollars(Math.abs(change))} over {range}
@@ -97,7 +87,7 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
         </label>
       )}
       <div key={range} className="swap-in">
-        <TimeSeriesChart series={shown} name={title} label={`${title} over ${range}`} />
+        <TimeSeriesChart series={view.series} name={title} label={`${title} over ${range}`} />
       </div>
       <StaleMarker />
     </section>

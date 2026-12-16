@@ -10,6 +10,12 @@ import type {
 export { isBackfillBlocked } from "./backfill.ts";
 export { groupAccounts, isDebt } from "./groups.ts";
 export { staleAccounts } from "./stale.ts";
+export {
+  type NetWorthRange,
+  type NetWorthSeriesPoint,
+  type NetWorthView,
+  netWorthView,
+} from "./view.ts";
 
 import { type BackfillPlan, isBackfillBlocked, planBackfill, switchDate } from "./backfill.ts";
 import { upperBound } from "./bisect.ts";
