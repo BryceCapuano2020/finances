@@ -1,12 +1,19 @@
 import {
+  camelKeys,
   categoryObject,
   describePreferences,
   type PreferenceInfo,
+  ruleActionsArgs,
   arg as s,
   snakeKeys,
 } from "@finances/core";
 import { loadReference } from "./load.ts";
 import { CURRENCY, FORMAT, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
+
+const KNOWN_ACTIONS = Object.keys(camelKeys(ruleActionsArgs));
+
+const known = (actions: object) =>
+  Object.fromEntries(Object.entries(actions).filter(([key]) => KNOWN_ACTIONS.includes(key)));
 
 const SECTIONS = ["categories", "tags", "rules", "saved_filters", "preferences"] as const;
 
@@ -104,7 +111,7 @@ export const getReference = readTool({
               id: r.id,
               position,
               criteria: snakeKeys(r.criteria) as never,
-              actions: snakeKeys(r.actions) as never,
+              actions: snakeKeys(known(r.actions)) as never,
             })),
           }
         : {}),
