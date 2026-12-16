@@ -6,7 +6,7 @@ const LAYER_SELECTOR = "[data-layer]";
 
 const CHORD_MS = 1000;
 
-let chordAt = 0;
+let chordAt = Number.NEGATIVE_INFINITY;
 
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
@@ -33,11 +33,11 @@ const layerKey = (e: KeyboardEvent, layer: HTMLElement) => {
 const chordKey = (e: KeyboardEvent) => {
   if (isTyping(e.target) || ownsKeys(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === "g") {
-    chordAt = Date.now();
+    chordAt = e.timeStamp;
     return;
   }
-  const armed = Date.now() - chordAt < CHORD_MS;
-  chordAt = 0;
+  const armed = e.timeStamp - chordAt < CHORD_MS;
+  chordAt = Number.NEGATIVE_INFINITY;
   const target = armed ? chordHash(e.key, window.location.hash) : null;
   if (!target) return;
   swallow(e);

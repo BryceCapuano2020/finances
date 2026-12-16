@@ -10,6 +10,35 @@ const hash = (page: Page) => page.evaluate(() => window.location.hash);
 const nav = (page: Page, width: number) =>
   page.getByRole("navigation", { name: width > 640 ? "Main" : "Tabs" });
 
+const CHORD_GAP_MS = 100;
+const BUSY_MS = 1200;
+
+const busyAfter = (page: Page, key: string) =>
+  page.evaluate(
+    ([key, busy]) =>
+      window.addEventListener("keydown", (e) => {
+        if (e.key !== key) return;
+        const until = performance.now() + busy;
+        while (performance.now() < until);
+      }),
+    [key, BUSY_MS] as const,
+  );
+
+const keysAt = async (page: Page, keys: string[]) => {
+  const cdp = await page.context().newCDPSession(page);
+  const startMs = await page.evaluate(() => performance.timeOrigin + performance.now());
+  for (const [i, key] of keys.entries())
+    for (const type of ["keyDown", "keyUp"] as const)
+      await cdp.send("Input.dispatchKeyEvent", {
+        type,
+        key,
+        code: `Key${key.toUpperCase()}`,
+        windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0),
+        text: type === "keyDown" ? key : undefined,
+        timestamp: (startMs + i * CHORD_GAP_MS + (type === "keyUp" ? 10 : 0)) / 1000,
+      });
+};
+
 const SIZES = [
   { width: 1440, height: 900 },
   { width: 390, height: 844 },
@@ -110,8 +139,8 @@ test.describe("shortcuts", () => {
     await page.keyboard.press("g");
     await page.keyboard.press("o");
     expect(await hash(page)).toBe("#/spending");
-    await page.keyboard.press("g");
-    await page.keyboard.press("b");
+    await busyAfter(page, "g");
+    await keysAt(page, ["g", "b"]);
     await expect.poll(() => hash(page)).toBe("#/budget");
     await expect(page.getByRole("link", { name: "Budget" })).toHaveAttribute("aria-current", /./);
     await page.keyboard.press("?");

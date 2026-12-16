@@ -32,7 +32,7 @@ const isTyping = (target: EventTarget | null): boolean =>
 export const Review = () => {
   const { snapshot, today, historyFrom } = useData();
   const r = useReview();
-  const lastG = useRef(0);
+  const lastG = useRef(Number.NEGATIVE_INFINITY);
   const lastClick = useRef({ x: 0, y: 0, at: -RETAP_MS });
   const downId = useRef<string | undefined>(undefined);
   const repeating = useRef(false);
@@ -106,8 +106,8 @@ export const Review = () => {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const chord = Date.now() - lastG.current < CHORD_MS;
-      lastG.current = e.key === "g" && !isTyping(e.target) ? Date.now() : 0;
+      const chord = e.timeStamp - lastG.current < CHORD_MS;
+      lastG.current = e.key === "g" && !isTyping(e.target) ? e.timeStamp : Number.NEGATIVE_INFINITY;
       const command = commandFor(
         {
           key: e.key,
