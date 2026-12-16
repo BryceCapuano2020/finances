@@ -17,7 +17,8 @@ for arg in "$@"; do
 done
 if $ready; then
   [ ${#prs[@]} -eq 0 ] && ! $approved || { echo "--ready takes no PR numbers and never --owner-approved." >&2; exit 2; }
-  read -ra prs <<<"$(gh pr list --state open --limit 100 --json number,isDraft --jq '[.[] | select(.isDraft | not) | .number] | sort | map(tostring) | join(" ")')"
+  open_prs="$(gh pr list --state open --base main --limit 200 --json number,isDraft --jq '[.[] | select(.isDraft | not) | .number] | sort | map(tostring) | join(" ")')"
+  read -ra prs <<<"$open_prs"
   [ ${#prs[@]} -gt 0 ] || { echo "No open PRs are ready."; exit 0; }
 fi
 [ ${#prs[@]} -gt 0 ] || { echo "$usage" >&2; exit 2; }
@@ -31,7 +32,8 @@ lock="$common/merge-pr.lock"
 logdir="$common/merge-logs"
 verify_repo=BryceCapuano2020/finances-verify
 verify_dir="$common/finances-verify"
-logmain="$logdir/pr-$(IFS=-; echo "${prs[*]}")-$(date +%Y%m%d-%H%M%S)"
+if $ready; then logname=ready; else logname="$(IFS=-; echo "${prs[*]}")"; fi
+logmain="$logdir/pr-$logname-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$logdir"
 exec > >(tee -a "$logmain.log") 2>&1
 
@@ -364,7 +366,7 @@ wait_for_load() {
 stage() {
   attempt=$((attempt + 1))
   logbase="$logmain-try$attempt"
-  wait_for_load
+  [ "$attempt" -gt 1 ] || wait_for_load
   install
   rm -rf "$work-e2e"
   cp -cR "$work" "$work-e2e"
