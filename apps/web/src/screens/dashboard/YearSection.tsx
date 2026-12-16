@@ -1,19 +1,12 @@
-import { breakdownView, monthOf, periodOf } from "@finances/core";
+import { monthOf, periodOf, yearView } from "@finances/core";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useMemo } from "react";
 import { MonthBars } from "../../charts/MonthBars.tsx";
 import { useData } from "../../data.tsx";
 import { usePeriod, usePeriodLimits } from "../../hooks/usePeriod.ts";
-import { monthLabel, monthName } from "../../lib/dates.ts";
-import { formatDollars, formatNet } from "../../lib/format.ts";
-import { heroChip } from "../../lib/hero.ts";
+import { formatNet } from "../../lib/format.ts";
 import { coreSnapshot } from "../../lib/merchant.ts";
-import {
-  categoryChanges,
-  lastYearSpan,
-  priorYearCovered,
-  yearMonths,
-} from "../../lib/yearSection.ts";
+import { changeRows, yearBars } from "../../lib/yearSection.ts";
 
 const Figure = ({ label, value }: { label: string; value: string }) => (
   <div className="hero-fig">
@@ -22,8 +15,6 @@ const Figure = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
-const EXACT = { whole: false };
-
 export const YearSection = () => {
   const { snapshot: webSnapshot, today, historyFrom } = useData();
   const [period, setPeriod] = usePeriod();
@@ -31,42 +22,25 @@ export const YearSection = () => {
   const snapshot = coreSnapshot(webSnapshot);
   const year = Number(period.start.slice(0, 4));
   const selected = period.kind === "month" ? monthOf(period.start) : undefined;
-  const data = useMemo(
-    () => yearMonths(snapshot, year, today, historyFrom, selected),
+  const view = useMemo(
+    () => yearView(snapshot, year, today, historyFrom, selected),
     [snapshot, year, today, historyFrom, selected],
   );
-  const span = lastYearSpan(year, today);
-  const covered = priorYearCovered(snapshot, year, historyFrom);
-  const rows = useMemo(
-    () =>
-      covered
-        ? categoryChanges(
-            breakdownView(snapshot, span.from, span.to, EXACT).slices,
-            breakdownView(snapshot, span.priorFrom, span.priorTo, EXACT).slices,
-          )
-        : [],
-    [snapshot, covered, span.from, span.to, span.priorFrom, span.priorTo],
-  );
+  const rows = changeRows(view.changes);
   return (
     <section className="year-section" aria-label="Year">
       <h2>{year}</h2>
       <div className="year-figs">
         {period.kind === "year" ? null : (
-          <Figure label="Flexible spent" value={formatNet(data.totalCents)} />
+          <Figure label="Flexible spent" value={formatNet(view.totalCents)} />
         )}
-        <Figure label="Avg month" value={formatNet(data.avgCents)} />
+        <Figure label="Avg month" value={formatNet(view.avgCents)} />
       </div>
       <MonthBars
-        bars={data.months.map((m) => ({
-          key: m.month,
-          label: `${monthLabel(m.month)} ${formatNet(m.cents)}`,
-          long: monthName(m.month).slice(0, 3),
-          short: monthName(m.month).slice(0, 1),
-          cents: m.cents,
-        }))}
-        avgCents={data.avgCents}
+        bars={yearBars(view.months)}
+        avgCents={view.avgCents}
         current={monthOf(today).startsWith(String(year)) ? monthOf(today) : undefined}
-        projectedCents={data.avgCents}
+        projectedCents={view.avgCents}
         selected={period.kind === "month" ? monthOf(period.start) : undefined}
         isOff={(month) => `${month}-31` < limits.first || `${month}-01` > limits.last}
         onPick={(month) => setPeriod(periodOf("month", `${month}-01`))}
@@ -82,28 +56,23 @@ export const YearSection = () => {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => {
-              const chip = heroChip(r.delta);
-              return (
-                <tr key={r.name}>
-                  <th scope="row">{r.name}</th>
-                  <td className="num">{formatDollars(r.cents)}</td>
-                  <td>
-                    {chip ? (
-                      <span className="chip compare-chip">
-                        {chip.arrow === "down" ? (
-                          <ArrowDown size={14} strokeWidth={2} aria-hidden="true" />
-                        ) : (
-                          <ArrowUp size={14} strokeWidth={2} aria-hidden="true" />
-                        )}
-                        <span className="sr">{chip.arrow === "down" ? "Down" : "Up"} </span>
-                        {chip.amount}
-                      </span>
-                    ) : null}
-                  </td>
-                </tr>
-              );
-            })}
+            {rows.map((r) => (
+              <tr key={r.name}>
+                <th scope="row">{r.name}</th>
+                <td className="num">{r.value}</td>
+                <td>
+                  <span className="chip compare-chip">
+                    {r.arrow === "down" ? (
+                      <ArrowDown size={14} strokeWidth={2} aria-hidden="true" />
+                    ) : (
+                      <ArrowUp size={14} strokeWidth={2} aria-hidden="true" />
+                    )}
+                    <span className="sr">{r.arrow === "down" ? "Down" : "Up"} </span>
+                    {r.chip}
+                  </span>
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       ) : null}

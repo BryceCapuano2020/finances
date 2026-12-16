@@ -86,6 +86,3 @@ export const upcoming = (
     )
     .sort((a, b) => a.date.localeCompare(b.date));
 };
-
-export const dueTotal = (items: Upcoming[]): number =>
-  items.filter((u) => !u.income).reduce((sum, u) => sum + Math.abs(u.stream.amountCents), 0);

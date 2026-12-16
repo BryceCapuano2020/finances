@@ -1,3 +1,3 @@
-export const FILES: string[] = ["lib/recurring.ts", "lib/yearSection.ts"];
+export const FILES: string[] = [];
 
-export const MAX = 2;
+export const MAX = 0;

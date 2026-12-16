@@ -1,0 +1,111 @@
+import { addDays, monthOf } from "../dates.ts";
+import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
+import { flexibleAverage, flexibleSpentCents } from "./averages.ts";
+import { type BreakdownSlice, breakdownView } from "./hero.ts";
+
+const TOP_CHANGES = 5;
+const GRACE_DAYS = 14;
+const EXACT = { whole: false };
+
+export interface YearMonth {
+  month: IsoMonth;
+  cents: number;
+}
+
+export interface YearChange {
+  name: string;
+  cents: number;
+  deltaCents: number;
+  arrow: "up" | "down";
+  chipCents: number;
+}
+
+export interface YearView {
+  months: YearMonth[];
+  totalCents: number;
+  avgCents: number;
+  changes: YearChange[];
+}
+
+const averageMonthOf = (year: number, today: IsoDate, selected?: IsoMonth): IsoMonth =>
+  selected?.startsWith(String(year))
+    ? selected
+    : monthOf(today).startsWith(String(year))
+      ? monthOf(today)
+      : `${year}-12`;
+
+const monthsOf = (snapshot: Snapshot, year: number, today: IsoDate): YearMonth[] => {
+  const now = monthOf(today);
+  return Array.from({ length: 12 }, (_, i) => {
+    const month = `${year}-${String(i + 1).padStart(2, "0")}`;
+    return { month, cents: month > now ? 0 : flexibleSpentCents(snapshot, month) };
+  });
+};
+
+const priorYear = (date: IsoDate): IsoDate =>
+  date.slice(5) === "02-29"
+    ? `${Number(date.slice(0, 4)) - 1}-02-28`
+    : `${Number(date.slice(0, 4)) - 1}${date.slice(4)}`;
+
+const lastYearSpan = (year: number, today: IsoDate) => {
+  const to = today < `${year}-12-31` && today.startsWith(String(year)) ? today : `${year}-12-31`;
+  return { from: `${year}-01-01`, to, priorFrom: `${year - 1}-01-01`, priorTo: priorYear(to) };
+};
+
+const priorYearCovered = (snapshot: Snapshot, year: number, historyFrom?: IsoDate): boolean => {
+  const first = snapshot.transactions.map((t) => t.date).sort()[0];
+  const limit = addDays(`${year - 1}-01-01`, GRACE_DAYS);
+  return (
+    first !== undefined && first <= limit && (historyFrom === undefined || historyFrom <= limit)
+  );
+};
+
+const changesOf = (now: BreakdownSlice[], before: BreakdownSlice[]): YearChange[] => {
+  if (before.length === 0) return [];
+  const prior = new Map(before.map((s) => [s.name, s.cents]));
+  return now
+    .map((s) => {
+      const deltaCents = s.cents - (prior.get(s.name) ?? 0);
+      return {
+        name: s.name,
+        cents: s.cents,
+        deltaCents,
+        arrow: deltaCents < 0 ? ("down" as const) : ("up" as const),
+        chipCents: Math.abs(deltaCents),
+      };
+    })
+    .filter((c) => Math.round(c.chipCents / 100) > 0)
+    .sort((a, b) => b.chipCents - a.chipCents)
+    .slice(0, TOP_CHANGES);
+};
+
+const yearChanges = (
+  snapshot: Snapshot,
+  year: number,
+  today: IsoDate,
+  historyFrom?: IsoDate,
+): YearChange[] => {
+  if (!priorYearCovered(snapshot, year, historyFrom)) return [];
+  const span = lastYearSpan(year, today);
+  return changesOf(
+    breakdownView(snapshot, span.from, span.to, EXACT).slices,
+    breakdownView(snapshot, span.priorFrom, span.priorTo, EXACT).slices,
+  );
+};
+
+export const yearView = (
+  snapshot: Snapshot,
+  year: number,
+  today: IsoDate,
+  historyFrom?: IsoDate,
+  selected?: IsoMonth,
+): YearView => {
+  const months = monthsOf(snapshot, year, today);
+  const avgMonth = averageMonthOf(year, today, selected);
+  return {
+    months,
+    totalCents: months.reduce((sum, m) => sum + m.cents, 0),
+    avgCents: flexibleAverage(snapshot, avgMonth, today, historyFrom).monthCents,
+    changes: yearChanges(snapshot, year, today, historyFrom),
+  };
+};
