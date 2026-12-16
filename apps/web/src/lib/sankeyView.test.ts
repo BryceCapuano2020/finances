@@ -169,12 +169,35 @@ describe("columnSpans", () => {
     expect(columnSpans([60, 60], 60, 100)).toEqual([30, 30]);
   });
 
-  it("caps a long word so the other columns keep their room", () => {
-    const spans = columnSpans([50, 40, 5000], 200, 60);
-    expect(spans[2]).toBeCloseTo(60 + (200 - 150) / 3);
-    expect(spans[0]).toBeGreaterThanOrEqual(50);
-    expect(spans[1]).toBeGreaterThanOrEqual(40);
-    for (const span of columnSpans([50, 40, 5000], 120, 60)) expect(span).toBeGreaterThan(0);
+  const normal = [70, 51, 90, 90];
+  const cases = [
+    { width: 390, available: 324 },
+    { width: 375, available: 309 },
+  ];
+  for (const { width, available } of cases) {
+    for (const [name, at] of [
+      ["first", 0],
+      ["middle", 2],
+      ["last", 3],
+    ] as const) {
+      for (const word of [34, 76]) {
+        it(`keeps the other columns whole with a ${word} character word in the ${name} column at ${width}`, () => {
+          const needs = normal.map((n, i) => (i === at ? word * 6 + 14 : n));
+          const spans = columnSpans(needs, available, available * 0.28 + 14);
+          spans.forEach((span, i) => {
+            if (i === at) expect(span).toBeGreaterThan(0);
+            else expect(span).toBeGreaterThanOrEqual(normal[i] ?? 0);
+          });
+          expect(spans.reduce((sum, n) => sum + n, 0)).toBeCloseTo(available);
+        });
+      }
+    }
+  }
+
+  it("falls back to a shared split when normal words do not fit", () => {
+    const spans = columnSpans([100, 100, 100, 500], 200, 150);
+    expect(spans.reduce((sum, n) => sum + n, 0)).toBeCloseTo(200);
+    for (const span of spans) expect(span).toBeGreaterThan(0);
   });
 });
 

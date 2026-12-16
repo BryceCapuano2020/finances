@@ -106,12 +106,24 @@ export const wrapName = (name: string, room: number, measure: Measure, maxLines:
 export const widestWord = (text: string, measure: Measure): number =>
   Math.max(0, ...text.split(" ").map(measure));
 
-export const columnSpans = (needs: number[], available: number, cap: number): number[] => {
-  const wanted = needs.map((n) => Math.min(n, cap));
+const shareOut = (wanted: number[], available: number): number[] => {
   const total = wanted.reduce((sum, n) => sum + n, 0);
   if (total >= available) return wanted.map((n) => (n / total) * available);
   const extra = (available - total) / wanted.length;
   return wanted.map((n) => n + extra);
+};
+
+export const columnSpans = (needs: number[], available: number, cap: number): number[] => {
+  const long = needs.map((n) => n > cap);
+  const normalTotal = needs.reduce((sum, n, i) => sum + (long[i] ? 0 : n), 0);
+  const longCount = long.filter(Boolean).length;
+  if (longCount === 0 || normalTotal >= available)
+    return shareOut(
+      needs.map((n) => Math.min(n, cap)),
+      available,
+    );
+  const left = (available - normalTotal) / longCount;
+  return needs.map((n, i) => (long[i] ? left : n));
 };
 
 export const signedCents = (cents: number): string => formatSigned(cents);

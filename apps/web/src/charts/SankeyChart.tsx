@@ -153,16 +153,16 @@ export const SankeyChart = ({
           Math.max(widestWord(nodeName(n, true), label), value(amountOf(n, n.valueCents))),
         ),
     );
-  const labelRoom = narrow
-    ? Math.ceil(Math.min(needOf(lastColumn), cap)) + LABEL_GAP + LABEL_PAD
-    : LABEL_ROOM;
-  const spans = narrow
+  const overhead = NODE + LABEL_GAP + LABEL_PAD;
+  const allSpans = narrow
     ? columnSpans(
-        shownCols.slice(0, -1).map((c) => needOf(c) + NODE + LABEL_GAP + LABEL_PAD),
-        W - labelRoom - NODE,
-        cap + NODE + LABEL_GAP + LABEL_PAD,
+        shownCols.map((col) => needOf(col) + overhead),
+        W,
+        cap + overhead,
       )
     : undefined;
+  const labelRoom = allSpans ? (allSpans.at(-1) ?? 0) - NODE : LABEL_ROOM;
+  const spans = allSpans?.slice(0, -1);
   const layout = layoutSankey(nodes, links, {
     width: W - labelRoom,
     height: BASE_HEIGHT,

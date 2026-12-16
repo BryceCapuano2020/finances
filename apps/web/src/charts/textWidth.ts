@@ -15,7 +15,7 @@ export const measureWith = (size: number, weight: number): Measure => {
     if (known !== undefined) return known;
     if (canvas) canvas.font = font;
     const width = canvas ? canvas.measureText(text).width : text.length * size * 0.55;
-    if (document.fonts.status === "loaded") widths.set(key, width);
+    if (live && document.fonts.status === "loaded") widths.set(key, width);
     return width;
   };
 };
