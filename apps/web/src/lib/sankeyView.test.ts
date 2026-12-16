@@ -11,6 +11,7 @@ import {
   sliderMaxDollars,
   tableOrder,
   visibleFlow,
+  wrapName,
 } from "./sankeyView.ts";
 
 const node = (
@@ -143,5 +144,17 @@ describe("signedCents", () => {
     expect(signedCents(-6624)).toBe("$66.24");
     expect(signedCents(1500)).toBe("+$15.00");
     setShowCents(false);
+  });
+});
+
+describe("wrapName", () => {
+  it("wraps on spaces and leaves short names alone", () => {
+    expect(wrapName("Coffee shops", 12, 2)).toEqual(["Coffee shops"]);
+    expect(wrapName("Public transit", 8, 2)).toEqual(["Public", "transit"]);
+  });
+
+  it("breaks a word that is longer than the room instead of clipping it", () => {
+    expect(wrapName("Uncategorized", 8, 2)).toEqual(["Uncateg-", "orized"]);
+    for (const line of wrapName("Uncategorized", 7, 2)) expect(line.length).toBeLessThanOrEqual(7);
   });
 });

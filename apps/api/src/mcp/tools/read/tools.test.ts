@@ -153,17 +153,14 @@ const strayPaths = (value: unknown, path: string[] = []): string[] => {
 };
 
 describe("hostile merchant names and notes", () => {
-  it("stay inside data fields in every tool", async () => {
-    const ctx = readContext({ snapshot: hostile() });
-    for (const tool of READ_TOOLS) {
-      const result = await call(
-        tool,
-        { ...(input(tool.name) as object), ...(tool.name === "list_accounts" ? {} : {}) },
-        ctx,
-      );
+  const hostileCtx = readContext({ snapshot: hostile() });
+  it.each(READ_TOOLS.map((t) => [t.name, t] as const))(
+    "stay inside data fields in %s",
+    async (_name, tool) => {
+      const result = await call(tool, input(tool.name), hostileCtx);
       expect(strayPaths(result.structuredContent), tool.name).toEqual([]);
-    }
-  });
+    },
+  );
 
   it("stay out of error messages and guidance", async () => {
     const ctx = readContext({ snapshot: hostile() });

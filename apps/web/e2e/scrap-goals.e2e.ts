@@ -113,6 +113,7 @@ test.describe("shortcuts", () => {
     await page.keyboard.press("g");
     await page.keyboard.press("b");
     await expect.poll(() => hash(page)).toBe("#/budget");
+    await expect(page.getByRole("link", { name: "Budget" })).toHaveAttribute("aria-current", /./);
     await page.keyboard.press("?");
     const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" });
     await expect(sheet).toBeVisible();

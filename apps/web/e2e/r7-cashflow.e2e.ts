@@ -231,3 +231,47 @@ test.describe("cash flow round 7", () => {
     expect(fill).not.toBe("rgb(196, 53, 43)");
   });
 });
+
+for (const width of [390, 375]) {
+  test.describe(`sankey labels at ${width}px`, () => {
+    test.use({ viewport: { width, height: 844 } });
+
+    test("Categories labels are whole, inside the chart and never overlap", async ({ page }) => {
+      await open(page);
+      await page.getByRole("button", { name: "Categories" }).click();
+      await expect(node(page, "cat:groceries")).toBeVisible();
+      const report = await page.evaluate(() => {
+        const wrap = document.querySelector(".sankey-wrap")?.getBoundingClientRect();
+        const boxes = [...document.querySelectorAll(".sankey-label, .sankey-value")].map((el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            text: el.textContent ?? "",
+            left: r.left,
+            right: r.right,
+            top: r.top,
+            bottom: r.bottom,
+          };
+        });
+        const overlaps = boxes.flatMap((a, i) =>
+          boxes
+            .slice(i + 1)
+            .filter(
+              (b) =>
+                a.left < b.right - 1 &&
+                b.left < a.right - 1 &&
+                a.top < b.bottom - 1 &&
+                b.top < a.bottom - 1,
+            )
+            .map((b) => `${a.text} / ${b.text}`),
+        );
+        const outside = boxes.filter((b) => b.right > (wrap?.right ?? 0)).map((b) => b.text);
+        return {
+          overlaps,
+          outside,
+          clipped: boxes.filter((b) => b.text.includes("…")).map((b) => b.text),
+        };
+      });
+      expect(report).toEqual({ overlaps: [], outside: [], clipped: [] });
+    });
+  });
+}

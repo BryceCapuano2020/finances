@@ -11,14 +11,14 @@ import {
 import type { FlowNode, FlowShown } from "../lib/cashflow.ts";
 import { formatDollars, formatNet, formatSigned } from "../lib/format.ts";
 import { layoutSankey, type PlacedNode } from "../lib/sankeyLayout.ts";
-import { ellipsize, linkKey, nodeTone, pathKeys } from "../lib/sankeyView.ts";
+import { ellipsize, linkKey, nodeTone, pathKeys, wrapName } from "../lib/sankeyView.ts";
 import { DirectLabel } from "./Axes.tsx";
 import { PlotFrame } from "./PlotFrame.tsx";
 import { useWidth } from "./useWidth.ts";
 
 const NARROW = 560;
 const LABEL_ROOM = 176;
-const NARROW_LABEL_ROOM = 112;
+const NARROW_LABEL_ROOM = 96;
 const MIN_WIDTH = 240;
 const LINK_HIT = 8;
 const NODE = 12;
@@ -27,7 +27,7 @@ const SLOT = 36;
 const LINE = 15;
 const LABEL_HIT = 100;
 const CHAR_PX = 6.6;
-const NARROW_CHAR_PX = 6;
+const NARROW_CHAR_PX = 5.6;
 const MAX_NAME_LINES = 2;
 
 const FILL: Record<FlowNode["kind"], string> = {
@@ -72,16 +72,6 @@ interface Point {
 const nodeName = (n: FlowNode, narrow = false) =>
   n.kind === "netIn" && !narrow ? `${n.label} net in` : n.label;
 
-const wrapName = (name: string, fit: number): string[] => {
-  const lines: string[] = [];
-  for (const word of name.split(" ")) {
-    const last = lines.at(-1);
-    if (last !== undefined && last.length + 1 + word.length <= fit)
-      lines[lines.length - 1] = `${last} ${word}`;
-    else lines.push(word);
-  }
-  return lines.slice(0, MAX_NAME_LINES);
-};
 const amountOf = (n: FlowNode, cents: number) =>
   n.kind === "netIn"
     ? formatNet(-cents)
@@ -228,7 +218,7 @@ export const SankeyChart = ({
       ? Math.min(LABEL_HIT, Math.max(...nameLines(n).map((l) => l.length), 6) * charPx + 8)
       : LABEL_HIT;
   const nameLines = (n: FlowNode): string[] =>
-    narrow ? wrapName(nodeName(n, true), fits(n)) : [nodeName(n)];
+    narrow ? wrapName(nodeName(n, true), fits(n), MAX_NAME_LINES) : [nodeName(n)];
 
   if (layout.nodes.length === 0) return <p className="muted pad">No cash flow</p>;
   return (

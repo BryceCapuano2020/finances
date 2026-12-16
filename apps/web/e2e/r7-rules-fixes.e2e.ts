@@ -87,3 +87,28 @@ test("a new rule draft survives switching rows", async ({ page }) => {
     "Draft Shop",
   );
 });
+
+test("adding a condition keeps exactly one editor mounted on every frame", async ({ page }) => {
+  await openDemo(page, "/settings/rules");
+  const editor = await startRule(page, "Corner Cafe");
+  await page.evaluate(() => {
+    const counts: number[] = [];
+    const w = window as unknown as { editorCounts: number[]; stopCounting: boolean };
+    w.editorCounts = counts;
+    w.stopCounting = false;
+    const tick = () => {
+      counts.push(document.querySelectorAll(".rules-editor").length);
+      if (!w.stopCounting) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await pick(editor, "Add condition", "Amount out");
+  await page.waitForTimeout(500);
+  const counts = await page.evaluate(() => {
+    const w = window as unknown as { editorCounts: number[]; stopCounting: boolean };
+    w.stopCounting = true;
+    return w.editorCounts;
+  });
+  expect(counts.length).toBeGreaterThan(10);
+  expect(new Set(counts)).toEqual(new Set([1]));
+});

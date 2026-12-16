@@ -78,4 +78,20 @@ export const sliderMaxDollars = (usualCents: number | null, baseNetCents: number
 export const ellipsize = (text: string, maxChars: number): string =>
   text.length <= maxChars ? text : `${text.slice(0, maxChars - 1).trimEnd()}\u2026`;
 
+const breakWord = (word: string, fit: number): string[] =>
+  word.length <= fit
+    ? [word]
+    : [`${word.slice(0, fit - 1)}-`, ...breakWord(word.slice(fit - 1), fit)];
+
+export const wrapName = (name: string, fit: number, maxLines: number): string[] => {
+  const lines: string[] = [];
+  for (const word of name.split(" ")) {
+    const last = lines.at(-1);
+    if (last !== undefined && last.length + 1 + word.length <= fit)
+      lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(...breakWord(word, Math.max(fit, 3)));
+  }
+  return lines.slice(0, maxLines);
+};
+
 export const signedCents = (cents: number): string => formatSigned(cents);
