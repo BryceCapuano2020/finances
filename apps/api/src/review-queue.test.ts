@@ -62,24 +62,4 @@ describe("review queue on the ledger", () => {
       expect(await queued(ledger)).toEqual(["t2"]);
     },
   );
-
-  it("keeps one queue entry when a pending row posts under a new id", async () => {
-    const ledger = await setup();
-    await ledger.upsertTransactions([bankRow({ id: "pend", pending: true })]);
-    expect(await queued(ledger)).toEqual([]);
-    await ledger.upsertTransactions([bankRow({ id: "posted" })]);
-    await ledger.carryOverrides([{ from: "pend", to: "posted" }]);
-    await ledger.removeTransactions(["pend"]);
-    expect(await queued(ledger)).toEqual(["posted"]);
-  });
-
-  it("keeps a reviewed pending row out after it posts", async () => {
-    const ledger = await setup();
-    await ledger.upsertTransactions([bankRow({ id: "pend", pending: true })]);
-    await ledger.setOverride("pend", { reviewed: true });
-    await ledger.upsertTransactions([bankRow({ id: "posted" })]);
-    await ledger.carryOverrides([{ from: "pend", to: "posted" }]);
-    await ledger.removeTransactions(["pend"]);
-    expect(await queued(ledger)).toEqual([]);
-  });
 });

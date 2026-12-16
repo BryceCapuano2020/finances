@@ -2,8 +2,6 @@ import type { LedgerStore, LedgerWriter, TransferPair } from "@finances/core";
 import { byKey, type ChangeLog, pruneChanges } from "./changes/index.ts";
 import { flag } from "./ledger-rows.ts";
 import { type SyncStateWrites, syncStateWrites } from "./ledger-sync-state.ts";
-import { carryMoves, removeRows } from "./write/carry.ts";
-import type { CommandRunner } from "./write/run.ts";
 
 export type LedgerWrites = LedgerWriter &
   SyncStateWrites &
@@ -35,12 +33,7 @@ const changedOnUpsert = UPSERT_COLUMNS.map((c) => `transactions.${c} IS NOT excl
   " OR ",
 );
 
-export const ledgerWrites = (
-  db: D1Database,
-  now: () => string,
-  log: ChangeLog,
-  commands: CommandRunner,
-): LedgerWrites => {
+export const ledgerWrites = (db: D1Database, now: () => string, log: ChangeLog): LedgerWrites => {
   const counts = { added: 0, updated: 0, removed: 0 };
   const replace = (
     table: string,
@@ -186,12 +179,6 @@ export const ledgerWrites = (
       await db.batch(
         ids.map((id) => db.prepare("UPDATE accounts SET closed_on = ? WHERE id = ?").bind(on, id)),
       );
-    },
-
-    carryOverrides: (moves) => carryMoves(db, commands, moves),
-
-    async removeTransactions(ids) {
-      counts.removed += await removeRows(db, commands, ids);
     },
 
     async replaceBudget(month, lines) {

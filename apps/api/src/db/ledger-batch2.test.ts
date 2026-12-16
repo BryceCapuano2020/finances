@@ -27,13 +27,6 @@ describe("countAsSpending", () => {
     expect(snapshot.transactions.find((t) => t.id === "t1")?.countAsSpending).toBe(true);
     expect(snapshot.transactions.find((t) => t.id === "t2")).not.toHaveProperty("countAsSpending");
   });
-
-  it("moves with the override when a pending row posts", async () => {
-    const ledger = await setup();
-    await ledger.setOverride("t1", { countAsSpending: false });
-    await ledger.carryOverrides([{ from: "t1", to: "t2" }]);
-    expect((await ledger.transactionById("t2"))?.countAsSpending).toBe(false);
-  });
 });
 
 describe("recurring decisions", () => {

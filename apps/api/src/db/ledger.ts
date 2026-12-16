@@ -70,7 +70,7 @@ export const d1Ledger = (
   const reads = ledgerReads(db);
   return {
     ...reads,
-    ...ledgerWrites(db, now, log, commands),
+    ...ledgerWrites(db, now, log),
     ...ledgerEdits(db, newId, log),
     ...ledgerDailyEdits(db, newId, now, log),
     ...ledgerDuplicates(db),
