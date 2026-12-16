@@ -120,6 +120,7 @@ describe("paletteResults", () => {
       href: "#/settings/categories?category=c1&focus=hide",
     });
     expect(paletteResults("hide grocer", data)[0]?.command).toBeUndefined();
+    expect(paletteResults("hide grocer", data)[0]?.label).toBe("Open Groceries in Categories");
     expect(paletteResults("merge grocer", data)[0]).toMatchObject({
       href: "#/settings/categories?category=c1&focus=merge",
     });

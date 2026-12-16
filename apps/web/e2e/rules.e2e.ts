@@ -223,6 +223,8 @@ test("conditions and actions are added on demand and saved", async ({ page }) =>
   const editor = editorOf(page);
   await pick(editor, "Merchant match", "is");
   await editor.getByLabel("Merchant", { exact: true }).fill("Bluebird Coffee");
+  await pick(editor, "Add condition", "Statement");
+  await editor.getByRole("textbox", { name: "Statement text" }).fill("BLUEBIRD");
   await pick(editor, "Add condition", "Amount out");
   await pick(editor, "Amount", "Between");
   await editor.getByLabel("From", { exact: true }).fill("4");
@@ -243,7 +245,7 @@ test("conditions and actions are added on demand and saved", async ({ page }) =>
   await editor.getByRole("button", { name: "Save" }).click();
   const row = rule(page, "rule2");
   await expect(row.locator(".rule-when")).toHaveText(
-    "Bluebird Coffee and $4 to $9 and Example Card Co 2001",
+    "Bluebird Coffee and statement BLUEBIRD and $4 to $9 and Example Card Co 2001",
   );
   await expect(row.locator(".rule-then")).toContainText("Rename to Bluebird");
   await expect(row.locator(".rule-then")).toContainText("Tag trip");

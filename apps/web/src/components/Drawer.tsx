@@ -1,6 +1,15 @@
 import { type ReactNode, useCallback, useLayoutEffect, useRef } from "react";
 import { leaveRef } from "../lib/motion.ts";
 
+const ROW_KEYS = ["j", "k", "ArrowUp", "ArrowDown"];
+
+const movesRows = (e: React.KeyboardEvent): boolean =>
+  ROW_KEYS.includes(e.key) &&
+  e.target instanceof HTMLElement &&
+  !["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) &&
+  !e.target.isContentEditable &&
+  !e.target.closest(".menu-popover, .picker");
+
 export const Drawer = ({
   label,
   onClose,
@@ -54,7 +63,13 @@ export const Drawer = ({
           if (e.key === "Escape") {
             e.stopPropagation();
             onClose();
-          } else if (e.target !== e.currentTarget && !e.metaKey && !e.ctrlKey && !e.altKey)
+          } else if (
+            e.target !== e.currentTarget &&
+            !e.metaKey &&
+            !e.ctrlKey &&
+            !e.altKey &&
+            !movesRows(e)
+          )
             e.stopPropagation();
         }}
       >

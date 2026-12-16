@@ -183,8 +183,8 @@ export const RuleEditor = ({
   });
   useEffect(() => merchant.current?.focus({ preventScroll: true }), []);
   const set = (patch: Partial<RuleDraft>) => onDraft({ ...draft, ...patch });
-  const body = ruleFromDraft(draft, !rule);
-  const criteria = criteriaFromDraft(draft, !rule);
+  const body = ruleFromDraft(draft);
+  const criteria = criteriaFromDraft(draft);
   const matched = useMemo(() => {
     if (!criteria) return [];
     const self = { id: rule?.id ?? "draft", criteria, actions: body?.actions ?? {} };
@@ -220,6 +220,10 @@ export const RuleEditor = ({
         field === "amount" ? ".rule-field-body input" : FIRST_CONTROL,
       );
     if (field === "amount") set({ amountOp: "gt" });
+    if (field === "statement" && !rule && !draft.merchant.trim() && draft.amountOp === "any") {
+      setShown((s) => new Set(s).add("amount"));
+      set({ amountOp: "gt", from: "0" });
+    }
     if (field === "hide") set({ hide: true });
   };
   const remove = (field: Field) => {

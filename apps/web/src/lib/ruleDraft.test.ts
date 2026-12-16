@@ -44,13 +44,13 @@ describe("ruleDraft", () => {
       ...emptyDraft(),
       categoryId: "c",
       merchant: " ",
-      kept: { statementContains: " " },
+      statement: " ",
     };
     expect(ruleFromDraft(draft)).toBeNull();
   });
 
   it("limits a new person rule to money out", () => {
-    const draft = { ...emptyDraft(), categoryId: "c", kept: { statementContains: "Riley Chen" } };
+    const draft = { ...emptyDraft(), categoryId: "c", statement: "Riley Chen" };
     expect(ruleFromDraft(draft, true)?.criteria).toEqual({
       statementContains: "Riley Chen",
       amount: { op: "gt", cents: 0 },

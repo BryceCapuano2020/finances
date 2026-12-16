@@ -137,9 +137,40 @@ for (const size of SIZES) {
       await expect(reopened.locator('[data-field="statement"]').getByRole("textbox")).toHaveValue(
         "Riley Chen",
       );
+      await expect(reopened.locator('[data-field="amount"]')).toBeVisible();
+      await reopened.getByRole("button", { name: "Remove amount out" }).click();
       await reopened.getByRole("button", { name: "Remove statement" }).click();
       await expect(reopened.getByText("Add a condition")).toBeVisible();
       await expect(reopened.getByRole("button", { name: "Save" })).toBeDisabled();
+    });
+
+    test("a new statement-only rule shows its Amount over $0 line", async ({ page }) => {
+      await openDemo(page, "/settings/rules");
+      await page.getByRole("button", { name: "New rule" }).click();
+      const editor = page.getByRole("complementary", { name: "New rule" });
+      await pick(editor, "Add condition", "Statement");
+      await editor.getByRole("textbox", { name: "Statement text" }).fill("Riley Chen");
+      const amount = editor.locator('[data-field="amount"]');
+      await expect(amount).toBeVisible();
+      await expect(amount.getByLabel("Value")).toHaveValue(/^\$?0$/);
+      await amount.getByRole("button", { name: "Remove amount out" }).click();
+      await expect(amount).toHaveCount(0);
+      await expect(editor.locator('[data-field="amount"]')).toHaveCount(0);
+    });
+
+    test("j and k move rows after clicking Reviewed in the drawer", async ({ page }) => {
+      await openDemo(page, "/spending/transactions");
+      const rows = page.locator(".tx-block");
+      const second = (await rows.nth(1).getAttribute("data-tx-id")) ?? "";
+      await rows.nth(0).locator(".tx-main").click();
+      await drawer(page).getByRole("button", { name: "Reviewed" }).click();
+      await page.keyboard.press("j");
+      await expect(page).toHaveURL(new RegExp(`tx=${second}`));
+      await page.keyboard.press("k");
+      await expect(page).not.toHaveURL(new RegExp(`tx=${second}`));
+      await drawer(page).getByLabel("Add tag").fill("jk");
+      await expect(drawer(page).getByLabel("Add tag")).toHaveValue("jk");
+      await page.keyboard.press("Escape");
     });
 
     test("the drawer stays on the row after Reviewed, and Undo keeps it", async ({ page }) => {
