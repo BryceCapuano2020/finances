@@ -1,4 +1,4 @@
-import type { Rule, RuleCriteria } from "@finances/core";
+import { amountBetween, type Rule, type RuleCriteria } from "@finances/core";
 import { dollarsToCents, plannedLabel } from "./moneyInput.ts";
 
 export type AmountOp = "any" | "eq" | "gt" | "lt" | "between";
@@ -54,7 +54,7 @@ const amountCriteria = (d: RuleDraft): RuleCriteria["amount"] | null | undefined
   if (cents === null) return null;
   if (d.amountOp !== "between") return { op: d.amountOp, cents };
   const toCents = dollarsToCents(d.to);
-  return toCents === null || toCents < cents ? null : { op: "between", cents, toCents };
+  return toCents === null ? null : amountBetween(cents, toCents);
 };
 
 export const criteriaFromDraft = (d: RuleDraft): RuleCriteria | null => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Transaction } from "../domain.ts";
 import { matchesRule } from "./match.ts";
-import { ruleCriteriaFor, ruleCriteriaIssue } from "./rule-criteria.ts";
+import { amountBetween, ruleCriteriaFor, ruleCriteriaIssue } from "./rule-criteria.ts";
 
 const row = (amountCents: number) =>
   ({
@@ -68,5 +68,15 @@ describe("ruleCriteriaIssue", () => {
     [{ accountIds: ["checking"] }],
   ])("accepts %j", (criteria) => {
     expect(ruleCriteriaIssue(criteria)).toBeNull();
+  });
+});
+
+describe("amountBetween", () => {
+  it("keeps a range whose end is at or above its start", () => {
+    expect(amountBetween(1_000, 2_500)).toEqual({ op: "between", cents: 1_000, toCents: 2_500 });
+    expect(amountBetween(1_000, 1_000)).toEqual({ op: "between", cents: 1_000, toCents: 1_000 });
+  });
+  it("refuses a range whose end is below its start", () => {
+    expect(amountBetween(5_000, 1_000)).toBeNull();
   });
 });

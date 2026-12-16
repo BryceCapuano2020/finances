@@ -16,6 +16,13 @@ const RULES: { rule: string; pattern: RegExp }[] = [
       "i",
     ),
   },
+  {
+    rule: "comparison",
+    pattern: new RegExp(
+      String.raw`${CENTS}${CAST}[)\]]*\s*(?<![=>])[<>]=?(?!>)\s*\(*${CENTS}`,
+      "i",
+    ),
+  },
 ];
 
 const BRACKET_NAME = /\[\s*["'`](\w+)["'`]\s*\]/g;
