@@ -1,6 +1,7 @@
+import { merchantAverageCents } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { DEMO_TODAY, demoSnapshot } from "../fixtures.ts";
-import { brandSnapshot } from "./merchant.ts";
+import { brandSnapshot, coreTransactions } from "./merchant.ts";
 import { categoryTrend, hasHistory, merchantId, merchantTrend } from "./trend.ts";
 
 describe("categoryTrend", () => {
@@ -24,11 +25,19 @@ describe("merchantTrend", () => {
     const trend = merchantTrend(transactions, spent ? merchantId(spent) : "", DEMO_TODAY);
     expect(trend.values).toHaveLength(12);
     expect(Math.max(...trend.values)).toBeGreaterThan(0);
-    expect(trend.avgMonthCents).toBe(Math.round(trend.values.reduce((a, b) => a + b, 0) / 12));
+  });
+  it("reads the same average as the merchant page for every demo merchant", () => {
+    const { transactions } = brandSnapshot(demoSnapshot());
+    const ids = new Set(transactions.map(merchantId));
+    expect(ids.size).toBeGreaterThan(20);
+    for (const id of ids) {
+      const core = merchantAverageCents(coreTransactions(transactions), id, DEMO_TODAY);
+      expect(merchantTrend(transactions, id, DEMO_TODAY).avgMonthCents, id).toBe(core || undefined);
+    }
   });
   it("is flat zero for an unknown merchant", () => {
     const { transactions } = brandSnapshot(demoSnapshot());
-    expect(merchantTrend(transactions, "Nowhere", DEMO_TODAY).avgMonthCents).toBe(0);
+    expect(merchantTrend(transactions, "Nowhere", DEMO_TODAY).avgMonthCents).toBeUndefined();
   });
 });
 

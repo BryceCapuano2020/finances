@@ -4,6 +4,7 @@ import {
   countedSpending,
   type IsoDate,
   type IsoMonth,
+  merchantAverageCents,
   merchantMonthly,
   type Snapshot,
 } from "@finances/core";
@@ -22,7 +23,7 @@ export const hasHistory = (values: number[]): boolean => values.some((v) => v > 
 
 export interface MerchantTrend {
   values: number[];
-  avgMonthCents: Cents;
+  avgMonthCents: Cents | undefined;
 }
 
 export const merchantId = (tx: Transaction): string => sourceKey(tx);
@@ -32,9 +33,7 @@ export const merchantTrend = (
   merchantId: string,
   asOf: IsoDate,
 ): MerchantTrend => {
-  const values = merchantMonthly(coreTransactions(transactions), merchantId, asOf).map(
-    (m) => m.cents,
-  );
-  const total = values.reduce((sum, v) => sum + v, 0);
-  return { values, avgMonthCents: Math.round(total / values.length) };
+  const core = coreTransactions(transactions);
+  const values = merchantMonthly(core, merchantId, asOf).map((m) => m.cents);
+  return { values, avgMonthCents: merchantAverageCents(core, merchantId, asOf) || undefined };
 };
