@@ -1,39 +1,30 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import * as budget from "./allowlist/budget.ts";
+import { FILES as cashFlowFiles, MAX as cashFlowMax } from "./allowlist/cash-flow.ts";
+import * as objects from "./allowlist/objects.ts";
+import * as settings from "./allowlist/settings.ts";
+import { FILES as spendingHeroFiles, MAX as spendingHeroMax } from "./allowlist/spending-hero.ts";
+import * as transactions from "./allowlist/transactions.ts";
+import * as wealth from "./allowlist/wealth.ts";
+import * as year from "./allowlist/year.ts";
 import { isScanned, moneyMath } from "./moneyMath.ts";
 
 const SRC = join(import.meta.dirname, "..");
 
-const ALLOWLIST: string[] = [
-  "charts/MonthBars.tsx",
-  "charts/SankeyChart.tsx",
-  "components/object/ObjectLayout.tsx",
-  "fixturePlaid.ts",
-  "fixtures.ts",
-  "lib/budget.ts",
-  "lib/chartScale.ts",
-  "lib/connections.ts",
-  "lib/countedList.ts",
-  "lib/hero.ts",
-  "lib/networth.ts",
-  "lib/objectChips.ts",
-  "lib/paybacks.ts",
-  "lib/recurring.ts",
-  "lib/sankeyLayout.ts",
-  "lib/sankeyView.ts",
-  "lib/spendChart.ts",
-  "lib/trend.ts",
-  "lib/yearSection.ts",
-  "screens/budget/PlanGroup.tsx",
-  "screens/budget/SuggestBudget.tsx",
-  "screens/cashflow/CategoryPanel.tsx",
-  "screens/categories/merge.ts",
-  "screens/dashboard/Breakdown.tsx",
-  "screens/objects/MerchantObject.tsx",
-];
+const LANES = {
+  budget: budget,
+  transactions: transactions,
+  objects: objects,
+  wealth: wealth,
+  year: year,
+  settings: settings,
+  "spending-hero": { FILES: spendingHeroFiles, MAX: spendingHeroMax },
+  "cash-flow": { FILES: cashFlowFiles, MAX: cashFlowMax },
+};
 
-const MAX_ALLOWLIST = 26;
+const ALLOWLIST: string[] = Object.values(LANES).flatMap((lane) => lane.FILES);
 
 const sources = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -72,11 +63,28 @@ describe("figures come from core", () => {
     expect(stale, "These files no longer have money math. Remove them from ALLOWLIST.").toEqual([]);
   });
 
-  it("only shrinks: growing the list means raising MAX_ALLOWLIST in the same diff", () => {
-    expect(ALLOWLIST.length).toBeLessThanOrEqual(MAX_ALLOWLIST);
+  it("only shrinks: growing a lane means raising its MAX in the same diff", () => {
+    for (const [name, lane] of Object.entries(LANES)) {
+      expect(lane.FILES.length, name).toBeLessThanOrEqual(lane.MAX);
+    }
   });
 
   it("keeps the allowlist sorted", () => {
-    expect(ALLOWLIST).toEqual([...ALLOWLIST].sort());
+    for (const [name, lane] of Object.entries(LANES)) {
+      expect(lane.FILES, name).toEqual([...lane.FILES].sort());
+    }
+  });
+
+  it("lists no file in two lanes", () => {
+    expect(ALLOWLIST).toEqual([...new Set(ALLOWLIST)]);
+  });
+
+  it("holds exactly the lane files", () => {
+    const found = readdirSync(join(SRC, "arch", "allowlist")).sort();
+    expect(found).toEqual(
+      Object.keys(LANES)
+        .map((name) => `${name}.ts`)
+        .sort(),
+    );
   });
 });
