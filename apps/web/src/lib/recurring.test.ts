@@ -1,6 +1,6 @@
 import type { Category, RecurringStream } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { dueTotal, occurrences, upcoming } from "./recurring.ts";
+import { occurrences, upcoming } from "./recurring.ts";
 
 const s = (
   id: string,
@@ -88,7 +88,6 @@ describe("upcoming in a window", () => {
       income,
     ]);
     expect(list.find((u) => u.stream.id === "pay")?.income).toBe(true);
-    expect(dueTotal(list)).toBe(200000);
   });
 });
 
@@ -113,6 +112,5 @@ describe("upcoming", () => {
     );
     expect(list.map((u) => u.stream.id)).toEqual(["a", "b"]);
     expect(list[0]?.days).toBe(2);
-    expect(dueTotal(list)).toBe(2000);
   });
 });

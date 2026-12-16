@@ -22,3 +22,4 @@ export * from "./savings.ts";
 export * from "./sinking-funds.ts";
 export { countedSpending, spendingRowsIn, spentInRange } from "./spend.ts";
 export * from "./third-paycheck.ts";
+export * from "./year.ts";
