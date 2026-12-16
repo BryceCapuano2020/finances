@@ -301,7 +301,6 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 ## Transaction fields (2026-12-15)
 
 - Recurring shows in the transaction panel only for a row that matches an existing stream. Turning it off rejects the stream.
-- A goal link counts toward a goal only when the goal has no linked accounts. Goals tied to accounts count their balances.
 - The split button in the transaction panel is an icon only.
 - A merchant rename changes only the displayed name. Rules, streams, merchant pages and duplicate matching use the original name.
 
