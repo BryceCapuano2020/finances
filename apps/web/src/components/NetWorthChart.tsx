@@ -7,11 +7,13 @@ import { accountCheckAt } from "../lib/lastCheck.ts";
 import {
   currentNetWorth,
   netWorthSeries,
+  parseRange,
   periodChange,
   RANGES,
   type Range,
   rangeSeries,
 } from "../lib/networth.ts";
+import { setParams, useLocation } from "../router.ts";
 import { Chip } from "./Chip.tsx";
 import { Reveal } from "./Reveal.tsx";
 import { Segmented } from "./ui.tsx";
@@ -43,7 +45,14 @@ const StaleMarker = () => {
 
 export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
   const { snapshot, netWorth: points, today, backfill, setBackfill } = useData();
-  const [range, setRange] = useState<Range>("1Y");
+  const { params } = useLocation();
+  const range = parseRange(params.get("range"));
+  const setRange = (next: Range) => {
+    const merged = new URLSearchParams(params);
+    if (next === "1Y") merged.delete("range");
+    else merged.set("range", next);
+    setParams(merged, "replace");
+  };
   const shown = rangeSeries(netWorthSeries(points, snapshot.accounts, today), range, today);
   const change = periodChange(shown);
   return (

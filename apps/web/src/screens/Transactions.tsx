@@ -249,12 +249,11 @@ export const Transactions = () => {
       else leaveAfterReview(id);
     }
     if (!reviewed && heldOpen === id) setHeldOpen(null);
-    if (reviewed)
-      toast.show("Marked reviewed", {
-        label: "Undo",
-        run: () => patch(id, { reviewed: false }),
-        focus: `[data-tx-id="${id}"] .check-btn`,
-      });
+    toast.show(reviewed ? "Marked reviewed" : "Marked unreviewed", {
+      label: "Undo",
+      run: () => patch(id, { reviewed: !reviewed }),
+      focus: `[data-tx-id="${id}"] .check-btn`,
+    });
     return attempt(patch(id, { reviewed }));
   };
   const applyCategory = (row: Transaction, category: Category) => {
@@ -349,7 +348,7 @@ export const Transactions = () => {
           toggleReviewed(id, true);
           toast.show(`Reviewed ${displayName(row, allAccounts)}`, {
             label: "Undo",
-            run: () => toggleReviewed(id, false),
+            run: () => patch(id, { reviewed: false }),
             focus: `[data-tx-id="${id}"] .check-btn`,
           });
         }
@@ -395,6 +394,16 @@ export const Transactions = () => {
         savedFilters={savedFilters}
         onChange={setQuery}
         onSave={(name) => attempt(editors.saveFilter(name, query))}
+        onDelete={(filter) =>
+          editors.deleteFilter(filter.id).then(
+            () =>
+              toast.show(`Deleted ${filter.name}`, {
+                label: "Undo",
+                run: () => attempt(editors.saveFilter(filter.name, filter.query)),
+              }),
+            () => setActionError("That did not save. Try again."),
+          )
+        }
       />
       <ErrorText message={error || actionError} />
       <div ref={grid} className={opened ? "with-panel" : ""}>
@@ -443,7 +452,7 @@ export const Transactions = () => {
             charges={openedCharges}
             paybackChargeId={paybackFor(opened, links)?.chargeId ?? ""}
             onSetPayback={(chargeId) => editors.setPayback(opened.id, chargeId)}
-            onSetTags={(ids) => setTags(opened.id, ids)}
+            onSetTags={setTags}
             onCreateTag={editors.createTag}
             onSave={(change) => patch(opened.id, change)}
             onRenameAll={(from, to) => renameAll(from, to, opened.id)}

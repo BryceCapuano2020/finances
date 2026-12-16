@@ -2321,6 +2321,7 @@ div.stale {
   :is(a, button, select, textarea, summary, input:not([type="checkbox"], [type="radio"])):not(
     #hit,
     .year-bar,
+    .chip-delete,
     .segmented button,
     button.chip,
     .btn.ghost,
@@ -3098,6 +3099,12 @@ main:focus {
 .year-figs {
   display: flex;
   gap: var(--s7);
+}
+.year-figs .hero-fig .value {
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 .year-bars {
   position: relative;
@@ -4412,4 +4419,59 @@ tr:focus-within .account-actions .btn.icon-only,
 }
 .plan-value[data-length="longer"] {
   font-size: 11px;
+}
+
+.chip-group {
+  position: relative;
+  display: inline-flex;
+}
+.chip-group > .chip {
+  padding-right: calc(var(--s2) + 16px);
+}
+.chip-delete {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  opacity: 0;
+}
+.chip-group:hover .chip-delete,
+.chip-group:focus-within .chip-delete,
+.chip-delete:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .chip-delete {
+    opacity: 1;
+  }
+}
+
+@media (hover: none) {
+  .chip-group .chip-delete {
+    min-width: 0;
+    min-height: 0;
+    width: 20px;
+  }
+  .chip-group .chip-delete::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 32px;
+    height: 28px;
+    transform: translateY(-50%);
+  }
+  .chip-group > .chip::after {
+    width: 100%;
+    height: 28px;
+  }
 }

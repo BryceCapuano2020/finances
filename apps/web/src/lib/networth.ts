@@ -12,6 +12,8 @@ export const endTagMargin = (labels: string[], base: number): number =>
 
 export const RANGES: Range[] = ["1M", "3M", "6M", "YTD", "1Y", "ALL"];
 
+export const parseRange = (raw: string | null): Range => RANGES.find((r) => r === raw) ?? "1Y";
+
 export interface SeriesPoint {
   date: IsoDate;
   cents: number;

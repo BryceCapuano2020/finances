@@ -60,7 +60,7 @@ export const Panel = ({
   charges: Transaction[];
   paybackChargeId: string;
   onSetPayback: (chargeId: string | null) => Promise<void>;
-  onSetTags: (tagIds: string[]) => Promise<void>;
+  onSetTags: (txId: string, tagIds: string[]) => Promise<void>;
   onCreateTag: (name: string) => Promise<Tag>;
   onSave: (patch: TxPatch) => Promise<void>;
   onRenameAll: (from: string, to: string) => Promise<() => Promise<void>>;
