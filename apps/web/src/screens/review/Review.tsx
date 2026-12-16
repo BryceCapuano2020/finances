@@ -8,7 +8,6 @@ import { coreSnapshot } from "../../lib/merchant.ts";
 import { leaveRef } from "../../lib/motion.ts";
 import { action } from "../../telemetry/action.ts";
 import { CategoryPicker } from "../transactions/CategoryPicker.tsx";
-import { Banks } from "./Banks.tsx";
 import { Card, Key } from "./Card.tsx";
 import type { ReviewTransaction } from "./contract.ts";
 import { Insights } from "./Insights.tsx";
@@ -153,7 +152,6 @@ export const Review = () => {
           </span>
         ) : null}
       </header>
-      <Banks />
       {total > 0 ? (
         <div className="rv-foot">
           <button

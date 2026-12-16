@@ -318,6 +318,10 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 - One Undo on a bank sync undoes the whole run, every batch, in one atomic write, and the run shows as undone.
 - An undone change shows once in Activity, marked Undone. The undo itself gets no entry of its own. A Redo button on the undone entry reverses the undo. Options offered: Redo button, drop redo, keep the separate undo entries. Passed over: Drop redo, and Keep undo rows.
 
+## New bank connections stay out of Review (2026-12-16)
+
+- New bank connections never appear in Review; they wait in Settings, Connections. The Review dot reflects the review queue only. Reviewing many new connections at once is overwhelming.
+
 ## Open
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens

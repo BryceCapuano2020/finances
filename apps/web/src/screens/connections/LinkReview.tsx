@@ -25,15 +25,7 @@ const NOTES = [
   "Discard removes the link and saves nothing.",
 ];
 
-const Done = ({
-  saved,
-  name,
-  fromReview,
-}: {
-  saved: boolean;
-  name: string;
-  fromReview: boolean;
-}) => (
+const Done = ({ saved, name }: { saved: boolean; name: string }) => (
   <div className="px-done">
     <span className="px-ico">
       {saved ? (
@@ -43,8 +35,8 @@ const Done = ({
       )}
     </span>
     <h2>{saved ? `${name} linked` : "Link discarded"}</h2>
-    <a className="btn" href={fromReview ? "#/review" : "#/settings/connections"}>
-      {fromReview ? "Back to Review" : "Back to Connections"}
+    <a className="btn" href="#/settings/connections">
+      Back to Connections
     </a>
   </div>
 );
@@ -93,9 +85,7 @@ const Linking = ({
 );
 
 export const LinkReview = () => {
-  const params = useLocation().params;
-  const itemId = params.get("item") ?? "";
-  const fromReview = params.get("from") === "review";
+  const itemId = useLocation().params.get("item") ?? "";
   const { plaidItems } = useData();
   const name = plaidItems.find((i) => i.itemId === itemId)?.institutionName ?? "Review link";
   const review = useLinkReview(itemId);
@@ -132,7 +122,7 @@ export const LinkReview = () => {
           />
         ) : null}
         {status === "saved" || status === "discarded" ? (
-          <Done saved={status === "saved"} name={name} fromReview={fromReview} />
+          <Done saved={status === "saved"} name={name} />
         ) : null}
         {status === "ready" && preview ? (
           <>
