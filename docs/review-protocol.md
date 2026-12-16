@@ -9,6 +9,8 @@ No new features merge until the gate runs. Fixes, the Chase confirm repair and t
 Every number shown is computed in `packages/core`, including sums, differences, rounding and which rows count. Web and iOS only lay out and format what core returns. A boundary test fails on money math in `apps/web`. Its allowlist of old files only shrinks.
 
 ## Per feature
+Every subagent runs on Sonnet.
+
 1. **Spec.** Product Vision writes `private/specs/<feature>.md`:
    - checks written as "when X, then Y", each one visible in a browser
    - a definition table per figure, with every place the figure must match
@@ -24,6 +26,12 @@ Every number shown is computed in `packages/core`, including sums, differences, 
    - a capped break-it pass
 
    It writes `<git-common-dir>/merge-logs/verdicts/<sha>.md`, with PASS or FAIL per check, screenshots, and the SHA.
+4b. **UX review.** On every major change (a new screen, a room layout, a flow, or a data-changing control), Product Vision runs a fresh Sonnet UX reviewer on a preview of the PR.
+   - The preview is a local `vite preview` with demo data. A Cloudflare preview version shares production data.
+   - The reviewer walks the common paths at 1440 and 390, in Chromium and WebKit.
+   - It checks against the spec, any mocks and the owner's rules.
+   - It runs again on main after the merge.
+   - Bugs go back as fix items. Taste goes to the owner's queue and does not block.
 5. **Fix.** Each FAIL goes back as a specific item. A new SHA needs a new verifier. After 3 rounds it goes to Product Vision.
 6. **Gate.** `scripts/merge-pr.sh` merges only when:
    - the verdict is PASS for the head SHA
