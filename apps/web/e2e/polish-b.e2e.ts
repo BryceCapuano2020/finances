@@ -268,27 +268,6 @@ test.describe("saved filter delete", () => {
   });
 });
 
-test.describe("opening the first rows never scrolls the page", () => {
-  for (const size of [
-    { width: 1440, height: 900 },
-    { width: 1280, height: 720 },
-  ]) {
-    test(`at ${size.width}x${size.height}`, async ({ page }) => {
-      await page.setViewportSize(size);
-      await openDemo(page, "/spending/transactions");
-      const rows = page.locator(".tx-block .tx-main");
-      for (let i = 0; i < 5; i += 1) {
-        await rows.nth(i).click();
-        await expect(drawer(page)).toBeVisible();
-        await page.waitForTimeout(150);
-        expect(await page.evaluate(() => window.scrollY)).toBe(0);
-        await page.keyboard.press("Escape");
-        await expect(drawer(page)).toHaveCount(0);
-      }
-    });
-  }
-});
-
 test.describe("state in the URL", () => {
   test("an empty calendar day stays with No transactions, and the day survives reload", async ({
     page,

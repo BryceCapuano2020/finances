@@ -1,6 +1,5 @@
 import { type RefObject, useLayoutEffect } from "react";
 
-const DOCKED = "(min-width: 1280px) and (min-height: 900px)";
 const GAP = 12;
 const EDGE = 16;
 const MIN_HEIGHT = 240;
@@ -16,17 +15,18 @@ export const usePanelBesideRow = (grid: RefObject<HTMLElement | null>, openedId?
       const r = row.getBoundingClientRect();
       const g = host.getBoundingClientRect();
       const full = card.scrollHeight + 2;
-      if (window.matchMedia(DOCKED).matches) {
-        const room = window.innerHeight - 2 * EDGE;
-        const height = Math.min(full, room);
-        const top = Math.max(EDGE, Math.min(r.top, window.innerHeight - EDGE - height));
-        host.style.setProperty("--panel-max", `${room}px`);
-        host.style.setProperty("--panel-top", `${top - g.top}px`);
-        return;
-      }
       const above = r.top - GAP - EDGE;
-      const below = window.innerHeight - r.bottom - GAP - EDGE;
-      const useBelow = full > above && !(full > below && above > below);
+      let below = window.innerHeight - r.bottom - GAP - EDGE;
+      const useBelow = full > above;
+      if (useBelow && full > below) {
+        const scrollable =
+          document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+        const shift = Math.floor(Math.min(full - below, scrollable, Math.max(0, r.top - EDGE)));
+        if (shift > 0) {
+          window.scrollBy({ top: shift, behavior: "instant" });
+          below += shift;
+        }
+      }
       const room = Math.max(MIN_HEIGHT, useBelow ? below : above);
       const height = Math.min(full, room);
       const top = Math.max(EDGE, useBelow ? r.bottom + GAP : r.top - GAP - height);
