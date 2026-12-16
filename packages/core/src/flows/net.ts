@@ -1,11 +1,12 @@
 import { isTransfer } from "../categorize/category-kind.ts";
 import type { Snapshot, Transaction } from "../domain.ts";
 import { expandSplits } from "../splits/index.ts";
+import { perSnapshot } from "./memo.ts";
 import { findTransferPairs, pairGapDays } from "./pairs.ts";
 
 const AUTO_PAIR_DAYS = 3;
 
-export const pairedIds = (snapshot: Snapshot): Set<string> => {
+export const pairedIds = perSnapshot((snapshot: Snapshot): Set<string> => {
   const byId = new Map(snapshot.transactions.map((t) => [t.id, t]));
   const ids = new Set<string>();
   for (const pair of findTransferPairs(snapshot)) {
@@ -18,7 +19,7 @@ export const pairedIds = (snapshot: Snapshot): Set<string> => {
     }
   }
   return ids;
-};
+});
 
 const foldPaybacks = (snapshot: Snapshot, transactions: Transaction[]): Transaction[] => {
   const byId = new Map(transactions.map((t) => [t.id, t]));
@@ -41,7 +42,7 @@ const foldPaybacks = (snapshot: Snapshot, transactions: Transaction[]): Transact
     );
 };
 
-export const netTransactions = (snapshot: Snapshot): Transaction[] => {
+export const netTransactions = perSnapshot((snapshot: Snapshot): Transaction[] => {
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
   const paired = pairedIds(snapshot);
   const transfer = (t: Transaction) => isTransfer(categories.get(t.categoryId ?? ""));
@@ -49,4 +50,4 @@ export const netTransactions = (snapshot: Snapshot): Transaction[] => {
     (t) => !paired.has(t.id) && t.countAsSpending !== false && (t.splits?.length || !transfer(t)),
   );
   return expandSplits(foldPaybacks(snapshot, kept)).filter((t) => !transfer(t));
-};
+});

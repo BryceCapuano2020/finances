@@ -1,6 +1,7 @@
 import { isTransfer } from "../categorize/category-kind.ts";
 import { daysBetween } from "../dates.ts";
 import type { Account, Category, Snapshot, Transaction, TransferPair } from "../domain.ts";
+import { perSnapshot } from "./memo.ts";
 
 const MAX_GAP_DAYS = 5;
 const CLOSE_GAP_DAYS = 2;
@@ -81,7 +82,7 @@ const pairId = (out: Transaction, into: Transaction): string => `pair:${out.id}:
 const byScoreThenIds = (a: Candidate, b: Candidate): number =>
   a.score - b.score || compare(a.out.id, b.out.id) || compare(a.into.id, b.into.id);
 
-export const findTransferPairs = (snapshot: Snapshot): TransferPair[] => {
+export const findTransferPairs = perSnapshot((snapshot: Snapshot): TransferPair[] => {
   const confirmed = (snapshot.transferPairs ?? []).filter((p) => p.confirmed);
   const taken = new Set(confirmed.flatMap((p) => [p.outId, p.inId]));
   const free = snapshot.transactions.filter((t) => !t.pending && !taken.has(t.id));
@@ -93,4 +94,4 @@ export const findTransferPairs = (snapshot: Snapshot): TransferPair[] => {
     auto.push({ id: pairId(out, into), outId: out.id, inId: into.id, confirmed: false });
   }
   return [...confirmed, ...auto];
-};
+});
