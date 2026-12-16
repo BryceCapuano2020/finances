@@ -65,7 +65,7 @@ export const mcpApiHandler = (tools: readonly ToolDef[], plaid?: PlaidFactory) =
       return insufficientScope(auth, [READ, WRITE]);
     const mcpSessionId = request.headers.get("mcp-session-id");
     const prepare = async (tool: ToolDef) => ({
-      context: (summary: string, idempotency?: { key: string; hash: string }) =>
+      context: (summary: string, idempotency?: { key: string; hash: string; rows?: number }) =>
         toolContext({
           db: env.DB,
           connection,
