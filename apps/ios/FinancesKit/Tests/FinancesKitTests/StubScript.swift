@@ -90,15 +90,6 @@ let stubScript = #"""
         nextDate: null,
       },
     ],
-    goals: [
-      {
-        id: "g1",
-        name: "Trip",
-        targetCents: 100000,
-        currentCents: 20000,
-        monthlyPlannedCents: 5000,
-      },
-    ],
     rules: [
       {
         id: "u1",
