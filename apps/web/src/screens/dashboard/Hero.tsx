@@ -55,7 +55,6 @@ export const Hero = () => {
   const versus = versusName(name);
   const hasReference = cmp.referenceComplete;
   const upcoming = period.start > today;
-  const past = period.end < today;
   const chart = hasReference ? picked : picked === "difference" ? "flexible" : picked;
   const difference = chart === "difference";
   const through = periodThrough(period, today);

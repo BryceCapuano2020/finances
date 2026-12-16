@@ -13,12 +13,6 @@ import { goTo, openDemo } from "./helpers.ts";
 const MONTH = "month:2030-12-01";
 const core = headlineFigures(demoSnapshot(), DEMO_TODAY, addDays(DEMO_TODAY, -365));
 
-const figure = (page: Page, box: string, label: string) =>
-  page
-    .locator(box)
-    .filter({ has: page.locator(".label", { hasText: label }) })
-    .locator(".value");
-
 test("Spending shows the core headline figures", async ({ page }) => {
   await openDemo(page, `/spending?p=${MONTH}`);
   const hero = page.locator('section[aria-label="Spending pace"]');
