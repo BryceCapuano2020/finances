@@ -34,6 +34,7 @@ const LABEL_GAP = 5;
 const LABEL_PAD = 1;
 const MIN_WIDTH = 240;
 const LINK_HIT = 8;
+const NARROW_LINK_HIT = 24;
 const WIDE_NODE = 12;
 const NARROW_NODE = 8;
 const BASE_HEIGHT = 420;
@@ -301,8 +302,9 @@ export const SankeyChart = ({
               fill={tintOf(tone, target.col >= 2 ? target.kind : source.kind)}
               fillOpacity={tracing ? (on ? 0.42 : 0.06) : base}
               stroke="transparent"
-              strokeWidth={LINK_HIT}
+              strokeWidth={narrow ? NARROW_LINK_HIT : LINK_HIT}
               onPointerMove={(e) => show(linkKey(l), e, linkKey(l))}
+              onPointerDown={(e) => show(linkKey(l), e, linkKey(l))}
             />
           );
         })}
