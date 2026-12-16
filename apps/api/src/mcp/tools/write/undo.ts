@@ -76,7 +76,7 @@ interface Target {
 const targetOf = (args: Target) =>
   args.session_id
     ? ({ kind: "session", id: args.session_id } as const)
-    : args.change_ids
+    : args.change_ids?.length
       ? ({ kind: "group", ids: args.change_ids } as const)
       : ({ kind: "change", id: args.change_id as string } as const);
 

@@ -317,6 +317,13 @@ describe("PUT /transactions/:id/split", () => {
     expect((await send("PUT", "/transactions/nope/split", { lines })).status).toBe(404);
   });
 
+  it("refuses lines that are not objects with 400", async () => {
+    const { send } = await setup();
+    for (const bad of [[null], [1], ["x"], [[]]]) {
+      expect((await send("PUT", "/transactions/t1/split", { lines: bad })).status).toBe(400);
+    }
+  });
+
   it("refuses a wrong-sign or off-total split with difference_cents", async () => {
     const { send } = await setup();
     const res = await send("PUT", "/transactions/t1/split", {

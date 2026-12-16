@@ -118,17 +118,20 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
     const ledger = store();
     const body = ((await c.req.json().catch(() => null)) ?? {}) as {
       amountCents?: unknown;
-      lines?: { categoryId?: unknown; amountCents?: unknown }[];
+      lines?: unknown;
     };
     const row = await ledger.transactionById(id);
     if (!row) return notFound("transaction");
+    const lines = Array.isArray(body.lines) ? body.lines : undefined;
+    if (lines?.some((l) => typeof l !== "object" || l === null || Array.isArray(l)))
+      return bad("Each split line must be an object");
     const outcome = await ledger.run(splitTransaction, {
       id,
       account: row.accountId,
       ...(body.amountCents === undefined ? {} : { amount_cents: body.amountCents }),
-      ...(Array.isArray(body.lines)
+      ...(lines
         ? {
-            lines: body.lines.map((l) => ({
+            lines: (lines as { categoryId?: unknown; amountCents?: unknown }[]).map((l) => ({
               category_id: l.categoryId ?? null,
               ...(l.amountCents === undefined ? {} : { amount_cents: l.amountCents }),
             })),

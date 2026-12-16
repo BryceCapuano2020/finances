@@ -106,6 +106,18 @@ describe("undo_change with session_id", () => {
     });
   });
 
+  it("treats an empty change_ids as absent and restores the data exactly", async () => {
+    const f = await writeFixture();
+    const start = await f.dump();
+    const done = await must(f, "update_transactions", edit("t1", "a"));
+    await must(f, "undo_change", { change_id: done.change_id, change_ids: [] });
+    expect(await f.dump()).toEqual(start);
+    expect(await f.call("undo_change", { change_ids: [] })).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+  });
+
   it("refuses a bank sync session", async () => {
     const f = await writeFixture();
     await f.db

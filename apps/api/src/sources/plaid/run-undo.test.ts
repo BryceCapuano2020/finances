@@ -124,3 +124,19 @@ it("changes nothing when the undo write fails, so one retry undoes the whole run
   expect((await undoOnce(db)).status).toBe(200);
   expect(await dump(db)).toEqual(before);
 });
+
+it("leaves the cursor and the run alone when every row was edited since", async () => {
+  const { db } = await syncedRun();
+  await db.prepare("UPDATE transactions SET amount_cents = amount_cents - 7").run();
+  const edited = await dump(db);
+  const res = await undoOnce(db);
+  expect(res.status).toBe(409);
+  expect(await res.json()).toMatchObject({
+    error: expect.stringContaining("Nothing was restored"),
+  });
+  expect(await dump(db)).toEqual(edited);
+  const [run, item, pending] = await runState(db);
+  expect(run).toEqual({ undone_at: null });
+  expect(item).toEqual({ status: "live", cursor: "after" });
+  expect(pending?.n).toBe(3);
+});

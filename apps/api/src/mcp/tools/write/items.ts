@@ -31,16 +31,42 @@ const created = <A extends { id?: string }>(args: A) => ({
   create: !args.id,
 });
 
-const withLastMonth = (lines: PlanLine[], budget: BudgetLine[], month: string) => {
-  if (budget.some((b) => b.month === month)) return lines;
-  const given = new Set(lines.map((l) => l.category));
-  const copied = budget
-    .filter((b) => b.month === addMonths(month, -1) && !given.has(b.categoryId))
-    .map((b) => ({ category: b.categoryId, planned_cents: b.plannedCents }));
-  return [...lines, ...copied];
+interface CopyReport {
+  copied: string[];
+  skipped: string[];
+}
+
+const withLastMonth = (
+  lines: PlanLine[],
+  budget: BudgetLine[],
+  month: string,
+  nameOf: (categoryId: string) => string,
+) => {
+  const planned = new Set([
+    ...lines.map((l) => l.category),
+    ...budget.filter((b) => b.month === month).map((b) => b.categoryId),
+  ]);
+  const last = budget.filter((b) => b.month === addMonths(month, -1));
+  const fresh = last.filter((b) => !planned.has(b.categoryId));
+  const report: CopyReport = {
+    copied: fresh.map((b) => nameOf(b.categoryId)),
+    skipped: last.filter((b) => planned.has(b.categoryId)).map((b) => nameOf(b.categoryId)),
+  };
+  const copied = fresh.map((b) => ({ category: b.categoryId, planned_cents: b.plannedCents }));
+  return { lines: [...lines, ...copied], report };
 };
 
+const copyNote = (report?: CopyReport) =>
+  report
+    ? `. Copied ${counted(report.copied.length, "line")} from last month${
+        report.copied.length ? ` (${report.copied.join(", ")})` : ""
+      }, skipped ${report.skipped.length} already planned${
+        report.skipped.length ? ` (${report.skipped.join(", ")})` : ""
+      }`
+    : "";
+
 type PlanArgs = Input<typeof setPlan>;
+const copyReports = new WeakMap<PlanArgs, CopyReport>();
 
 export const setPlanTool = commandTool<PlanArgs, PlanArgs>({
   name: "set_plan",
@@ -67,11 +93,18 @@ export const setPlanTool = commandTool<PlanArgs, PlanArgs>({
     if (!off.ok) return off;
     const named = (args.lines ?? []).map((l, i) => ({ ...l, category: lines.value[i] as string }));
     const { copy_last_month: copy, ...rest } = args;
-    return ok({
+    const nameOf = (id: string) => ref.categories.find((c) => c.id === id)?.name ?? id;
+    const copied = copy ? withLastMonth(named, ref.budget, args.month, nameOf) : null;
+    if (copied && !copied.report.copied.length && !copied.lines.length)
+      return refuse(
+        "invalid_input",
+        copied.report.skipped.length
+          ? `Nothing to copy: last month's lines are already planned in ${args.month}`
+          : `Nothing to copy: no plan lines in ${addMonths(args.month, -1)}`,
+      );
+    const input: PlanArgs = {
       ...rest,
-      ...(args.lines || copy
-        ? { lines: copy ? withLastMonth(named, ref.budget, args.month) : named }
-        : {}),
+      ...(args.lines || copy ? { lines: copied?.lines ?? named } : {}),
       ...(args.off_category_ids ? { off_category_ids: off.value } : {}),
       ...(args.sinking_funds
         ? {
@@ -81,9 +114,12 @@ export const setPlanTool = commandTool<PlanArgs, PlanArgs>({
             })),
           }
         : {}),
-    });
+    };
+    if (copied) copyReports.set(input, copied.report);
+    return ok(input);
   },
-  summary: ({ month }, rows) => `Changed ${counted(rows, "plan row")} for ${month}`,
+  summary: ({ month }, rows, input) =>
+    `Changed ${counted(rows, "plan row")} for ${month}${copyNote(copyReports.get(input))}`,
 });
 
 export const saveCategoryTool = commandTool({

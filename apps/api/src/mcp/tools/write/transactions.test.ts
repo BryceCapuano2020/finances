@@ -1,3 +1,4 @@
+import { splitTransaction } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { type WriteFixture, writeFixture } from "../../../../test/mcp/write-fixture.ts";
 
@@ -377,5 +378,106 @@ describe("link_transactions validation", () => {
     expect(await f.dump()).toEqual(start);
     value(await link(f, { ...again, replace: true }));
     expect(await rowsOf(f, "SELECT charge_id FROM payback_links")).toEqual([{ charge_id: "t3" }]);
+  });
+});
+
+describe("update and delete by query on split rows", () => {
+  const splitT3 = async (f: WriteFixture) => {
+    const outcome = await f.ledger.run(splitTransaction, {
+      id: "t3",
+      account: "a2",
+      lines: [{ category_id: "c2", amount_cents: -1_000 }, { category_id: "c2" }],
+    });
+    expect(outcome.ok).toBe(true);
+    await f.db.batch([
+      f.db.prepare("DELETE FROM change_rows"),
+      f.db.prepare("DELETE FROM change_batches"),
+    ]);
+  };
+  const notes = async (f: WriteFixture) =>
+    (
+      await rowsOf(f, "SELECT transaction_id AS id, notes FROM transaction_overrides ORDER BY 1")
+    ).map((r) => r.id);
+
+  it("updates by a line's category, not the parent's, and undoes exactly", async () => {
+    const f = await writeFixture();
+    await splitT3(f);
+    const start = await f.dump();
+    const parent = value(
+      await f.call("update_transactions", {
+        query: { category: ["Groceries"] },
+        set: { notes: "p" },
+      }),
+    );
+    expect(await notes(f)).not.toContain("t3");
+    value(await f.call("undo_change", { change_id: parent.change_id }));
+    expect(await f.dump()).toEqual(start);
+    const line = value(
+      await f.call("update_transactions", {
+        query: { category: ["Household"] },
+        set: { notes: "l" },
+      }),
+    );
+    expect(await notes(f)).toEqual(["t3"]);
+    value(await f.call("undo_change", { change_id: line.change_id }));
+    expect(await f.dump()).toEqual(start);
+  });
+
+  it("deletes by a line's amount and undoes exactly", async () => {
+    const f = await writeFixture();
+    await splitT3(f);
+    const start = await f.dump();
+    const gone = await f.call("delete_transactions", {
+      query: { amount: { min_cents: 4_000, max_cents: 4_000 } },
+    });
+    expect(gone.ok).toBe(true);
+    expect(await exists(f, "t3")).toBe(false);
+    const redo = value(gone);
+    value(await f.call("undo_change", { change_id: redo.change_id }));
+    expect(await f.dump()).toEqual(start);
+    const big = await f.call("delete_transactions", {
+      query: { category: ["Groceries"], amount: { min_cents: 4_000 } },
+    });
+    expect(await exists(f, "t3")).toBe(true);
+    expect(big).toMatchObject({ ok: false, error: { code: "not_found" } });
+  });
+});
+
+describe("set_plan copy_last_month", () => {
+  it("copies only the missing lines, reports both lists, and undoes exactly", async () => {
+    const f = await writeFixture();
+    await f.ledger.setBudgetLine("2030-01", "c2", 5_000);
+    await f.ledger.setBudgetLine("2030-02", "c1", 7_000);
+    await f.db.batch([
+      f.db.prepare("DELETE FROM change_rows"),
+      f.db.prepare("DELETE FROM change_batches"),
+    ]);
+    const start = await f.dump();
+    const done = value(await f.call("set_plan", { month: "2030-02", copy_last_month: true }));
+    expect(done.summary).toContain("Copied 1 line from last month (Household)");
+    expect(done.summary).toContain("skipped 1 already planned (Groceries)");
+    expect(
+      await rowsOf(
+        f,
+        "SELECT category_id, planned_cents FROM budget_lines WHERE month = '2030-02' ORDER BY 1",
+      ),
+    ).toEqual([
+      { category_id: "c1", planned_cents: 7_000 },
+      { category_id: "c2", planned_cents: 5_000 },
+    ]);
+    value(await f.call("undo_change", { change_id: done.change_id }));
+    expect(await f.dump()).toEqual(start);
+  });
+
+  it("says why when every line is already planned", async () => {
+    const f = await writeFixture();
+    await f.ledger.setBudgetLine("2030-02", "c1", 7_000);
+    const start = await f.dump();
+    const out = await f.call("set_plan", { month: "2030-02", copy_last_month: true });
+    expect(out).toMatchObject({
+      ok: false,
+      error: { message: expect.stringContaining("already planned") },
+    });
+    expect(await f.dump()).toEqual(start);
   });
 });

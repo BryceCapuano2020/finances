@@ -9,6 +9,7 @@ const LINK_PREFIX = "link:";
 
 export type UndoResult =
   | { kind: "done"; skipped: ChangeRow[]; batchId: string | null }
+  | { kind: "nothing_restored"; skipped: ChangeRow[] }
   | { kind: "unknown_item" | "unknown_run" | "undone" | "not_newest" | "sync_running" | "linking" };
 
 const undoLinkSession = async (db: D1Database, itemId: string, now: Date) => {
@@ -50,8 +51,8 @@ export const undoRun = async (
       allowSync: true,
       also: [items.rewound(run.itemId, run.cursorBefore, stamp), runs.undone(run.id, stamp)],
     });
-    const skipped =
-      outcome.kind === "done" ? outcome.skipped : outcome.kind === "stale" ? outcome.rows : [];
+    if (outcome.kind === "stale") return { kind: "nothing_restored", skipped: outcome.rows };
+    const skipped = outcome.kind === "done" ? outcome.skipped : [];
     return {
       kind: "done",
       skipped,

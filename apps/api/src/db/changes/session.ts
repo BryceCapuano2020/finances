@@ -77,9 +77,10 @@ export const undoSession = async (
     };
   }
   const undoIds = plans.map(() => crypto.randomUUID());
+  const nothingRestored = !plans.length && skipped.length > 0;
   const statements = [
     ...plans.flatMap((plan, i) => undoStatements(db, log, plan, undoIds[i] ?? "")),
-    ...also,
+    ...(nothingRestored ? [] : also),
   ];
   if (statements.length) await db.batch(statements);
   if (!all.length) return { kind: "missing" };
