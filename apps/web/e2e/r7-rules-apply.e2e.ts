@@ -71,3 +71,24 @@ test("live mode sends the saved rule id and restores only what changed", async (
   const restored = JSON.parse(calls.find((c) => c.label === "restore")?.body ?? "{}");
   expect(restored.rows.map((r: { id: string }) => r.id)).toEqual([pine?.id]);
 });
+
+test("the editor closes before applying a saved rule to old transactions finishes", async ({
+  page,
+}) => {
+  let release = () => {};
+  const applyHeld = new Promise<void>((done) => {
+    release = done;
+  });
+  await openLive(page, "/settings/rules", {
+    "POST /api/rules/apply": async (r) => {
+      await applyHeld;
+      await respond(200, { before: [], after: [] })(r);
+    },
+  });
+  await page.locator("[data-rule]").first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
+  await expect(page.locator(".toast")).toHaveCount(0);
+  release();
+  await expect(page.locator(".toast")).toContainText("Rule saved");
+});

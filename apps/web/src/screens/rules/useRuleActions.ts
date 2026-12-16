@@ -7,6 +7,7 @@ import { useAction } from "../../hooks/useAction.ts";
 import { moveRuleTo, reinsertRules, saveRule, setRules } from "../../lib/edits.ts";
 import { applyStates, ruleChanges, type TxState } from "../../lib/rules.ts";
 import { restoreBody } from "../../lib/ruleView.ts";
+import { inBackground } from "../../telemetry/index.ts";
 
 type Body = Omit<Rule, "id">;
 
@@ -96,10 +97,12 @@ export const useRuleActions = () => {
 
   const applyToExisting = async (rules: Rule[], rule: Rule) => {
     if (demo) return ruleChanges(latestSnapshot.current, rules, rule);
-    return postJson<{ before: TxState[]; after: TxState[] }>("/api/rules/apply", {
-      today,
-      ruleId: rule.id,
-    });
+    return inBackground(() =>
+      postJson<{ before: TxState[]; after: TxState[] }>("/api/rules/apply", {
+        today,
+        ruleId: rule.id,
+      }),
+    );
   };
 
   const saved = async (rules: Rule[], rule: Rule, undoRule: () => Promise<unknown>) => {
@@ -138,14 +141,16 @@ export const useRuleActions = () => {
         () => sendOrder(order),
       );
       onMade(made.id);
-      await saved([made, ...latest.current], made, () =>
-        editSnapshot(
-          (s) =>
-            setRules(
-              s,
-              s.rules.filter((r) => r.id !== made.id),
-            ),
-          () => deleteJson(`/api/rules/${made.id}`),
+      run(() =>
+        saved([made, ...latest.current], made, () =>
+          editSnapshot(
+            (s) =>
+              setRules(
+                s,
+                s.rules.filter((r) => r.id !== made.id),
+              ),
+            () => deleteJson(`/api/rules/${made.id}`),
+          ),
         ),
       );
     });
@@ -158,16 +163,16 @@ export const useRuleActions = () => {
         () => patchJson(`/api/rules/${id}`, body),
       );
       const updated = { id, ...body };
-      await saved(
-        latest.current.map((r) => (r.id === id ? updated : r)),
-        updated,
-        () =>
+      const rules = latest.current.map((r) => (r.id === id ? updated : r));
+      run(() =>
+        saved(rules, updated, () =>
           old
             ? editSnapshot(
                 (s) => saveRule(s, old),
                 () => patchJson(`/api/rules/${id}`, restoreBody(old)),
               )
             : Promise.resolve(),
+        ),
       );
     });
 
