@@ -84,3 +84,21 @@ for (const size of sizes) {
     });
   });
 }
+
+test.describe("touch at 390", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  for (const taps of [2, 3]) {
+    test(`${taps} quick taps on Confirm confirm one card`, async ({ page }) => {
+      await openDemo(page, "/review");
+      const box = await confirm(page).boundingBox();
+      if (!box) throw new Error("no Confirm box");
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      for (let i = 0; i < taps; i++) await page.touchscreen.tap(x, y);
+      await expect(page.locator(".rv-progress .done")).toHaveCount(1);
+      await page.waitForTimeout(300);
+      await expect(page.locator(".rv-progress .done")).toHaveCount(1);
+    });
+  }
+});

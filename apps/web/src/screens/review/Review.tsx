@@ -1,6 +1,6 @@
 import { headlineFigures } from "@finances/core";
 import { Check, Undo2 } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { type MouseEvent, useEffect, useMemo, useRef } from "react";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { useData } from "../../data.tsx";
 import { formatNet } from "../../lib/format.ts";
@@ -21,7 +21,8 @@ import { useReview } from "./useReview.ts";
 import "./review.css";
 
 const CHORD_MS = 1000;
-const SETTLE_MS = 500;
+const RETAP_MS = 120;
+const RETAP_PX = 12;
 
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
@@ -31,16 +32,20 @@ export const Review = () => {
   const { snapshot, today, historyFrom } = useData();
   const r = useReview();
   const lastG = useRef(0);
-  const shown = useRef({ id: r.tx?.id, at: -SETTLE_MS });
-  const acted = useRef(-SETTLE_MS);
-  const touched = useRef(false);
-  if (shown.current.id !== r.tx?.id)
-    shown.current = { id: r.tx?.id, at: touched.current ? performance.now() : -SETTLE_MS };
-  const press = (command: Command) => {
-    const now = performance.now();
-    if (now - Math.max(shown.current.at, acted.current) < SETTLE_MS) return;
-    acted.current = now;
-    touched.current = true;
+  const lastClick = useRef({ x: 0, y: 0, at: -RETAP_MS });
+  const downId = useRef<string | undefined>(undefined);
+  const repeating = useRef(false);
+  const press = (command: Command, event?: MouseEvent<HTMLElement>) => {
+    if (event) {
+      if (event.detail > 1) return;
+      if (event.detail === 0 && repeating.current) return;
+      if (downId.current !== undefined && downId.current !== r.tx?.id) return;
+      const now = performance.now();
+      const last = lastClick.current;
+      const same = Math.hypot(event.clientX - last.x, event.clientY - last.y) < RETAP_PX;
+      if (same && now - last.at < RETAP_MS) return;
+      lastClick.current = { x: event.clientX, y: event.clientY, at: now };
+    }
     r.dispatch(command);
   };
   const wasPicker = useRef(false);
@@ -48,6 +53,24 @@ export const Review = () => {
   const stage = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   useFocusKeeper(root, ".rv-stage .rv-card");
+  const currentId = useRef(r.tx?.id);
+  currentId.current = r.tx?.id;
+  useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const down = () => {
+      downId.current = currentId.current;
+    };
+    const key = (e: KeyboardEvent) => {
+      repeating.current = e.repeat;
+    };
+    el.addEventListener("pointerdown", down, true);
+    el.addEventListener("keydown", key, true);
+    return () => {
+      el.removeEventListener("pointerdown", down, true);
+      el.removeEventListener("keydown", key, true);
+    };
+  });
   const names = useMemo(() => new Map(snapshot.categories.map((c) => [c.id, c])), [snapshot]);
   const links = snapshot.paybackLinks ?? [];
   const byId = useMemo(
@@ -96,7 +119,6 @@ export const Review = () => {
       if (!command) return;
       e.preventDefault();
       e.stopPropagation();
-      touched.current = true;
       r.dispatch(command);
     };
     window.addEventListener("keydown", onKey, true);
