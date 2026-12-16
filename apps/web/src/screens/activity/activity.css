@@ -276,6 +276,9 @@
     display: inline-block;
     margin-top: var(--s2);
   }
+  .act-undone:has(.act-redo) .act-undone-label {
+    display: none;
+  }
   .act-skipnote {
     padding-left: 72px;
   }
@@ -437,7 +440,13 @@
 }
 .act-undone {
   display: inline-flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--s1);
+  align-items: center;
+  gap: var(--s2);
+  font-size: 13px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.act-undone .btn.act-redo {
+  color: var(--accent-ink);
+  font-weight: 600;
 }

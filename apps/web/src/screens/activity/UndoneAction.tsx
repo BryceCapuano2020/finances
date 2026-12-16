@@ -12,11 +12,23 @@ export const UndoneAction = ({
   onRedo: (() => unknown) | undefined;
 }) => (
   <span className="act-undone">
-    <span className="act-chip">
-      Undone{time ? <span className="act-long"> {time}</span> : null}
-    </span>
     {onRedo ? (
-      <Button disabled={busy} aria-label={`Redo ${label}`} onClick={onRedo}>
+      <span className="act-undone-label" title={time ? `Undone ${time}` : undefined}>
+        Undone
+      </span>
+    ) : (
+      <span className="act-undone-label">
+        Undone{time ? <span className="act-long"> {time}</span> : null}
+      </span>
+    )}
+    {onRedo ? (
+      <Button
+        variant="ghost"
+        className="act-redo"
+        disabled={busy}
+        aria-label={`Redo ${label}`}
+        onClick={onRedo}
+      >
         Redo
       </Button>
     ) : null}

@@ -225,8 +225,9 @@ test.describe("nested session rows on a phone", () => {
       const what = await nested.locator(".act-obj").boundingBox();
       expect(what?.width).toBeGreaterThan(60);
       const time = await nested.locator(".act-time").boundingBox();
-      const chip = await nested.locator(".act-action .act-chip").boundingBox();
-      expect(Math.abs((chip?.y ?? 0) - (time?.y ?? 99))).toBeLessThan(12);
+      const chip = await nested.locator(".act-action .act-undone").boundingBox();
+      const middle = (box: typeof time) => (box?.y ?? 0) + (box?.height ?? 0) / 2;
+      expect(Math.abs(middle(chip) - middle(time))).toBeLessThan(12);
       expect(chip?.x ?? 0).toBeGreaterThan((time?.x ?? 0) + (time?.width ?? 0));
     }
     const status = await session(page).locator(".act-session-status").boundingBox();

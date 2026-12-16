@@ -2,6 +2,7 @@ import { Pause, Play, RefreshCw, Undo2 } from "lucide-react";
 import { Button } from "../../components/Button.tsx";
 import { timeLabel } from "../../lib/activity.ts";
 import type { SyncRunView } from "../../lib/syncRuns.ts";
+import { UndoneAction } from "./UndoneAction.tsx";
 
 const rows = (n: number): string => `${n} ${n === 1 ? "row" : "rows"}`;
 
@@ -41,9 +42,7 @@ export const RunRow = ({
       <span className="act-total">{rows(run.total)}</span>
       <span className="act-action">
         {run.undone ? (
-          <span className="act-chip">
-            Undone{run.undoneTime ? <span className="act-long"> {run.undoneTime}</span> : null}
-          </span>
+          <UndoneAction time={run.undoneTime} label={run.bank} busy={busy} onRedo={undefined} />
         ) : canUndo ? (
           <Button
             disabled={busy}

@@ -52,7 +52,7 @@ export const SessionRow = ({
         ) : null}
         {pending.length === 0 || skippedCount > 0 ? (
           <span className="act-session-status">
-            {pending.length === 0 ? <span className="act-chip">Undone</span> : null}
+            {pending.length === 0 ? <span className="act-undone">Undone</span> : null}
             {skippedCount > 0 ? <SkippedChip count={skippedCount} /> : null}
           </span>
         ) : null}

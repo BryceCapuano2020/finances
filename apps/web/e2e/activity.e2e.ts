@@ -86,7 +86,7 @@ test.describe("activity", () => {
     await expect(page.getByText("Undo Cafe Verde")).toHaveCount(0);
     const original = batch(page, "Cafe Verde");
     await expect(original).toHaveClass(/undone/);
-    await expect(original).toContainText("Undone 3:30 PM");
+    await expect(original.locator(".act-undone-label")).toHaveAttribute("title", "Undone 3:30 PM");
     await expect(original.getByRole("button", { name: /^Undo/ })).toHaveCount(0);
   });
 
@@ -148,7 +148,7 @@ test.describe("activity", () => {
     const restored = page.locator(".act-batch.undone");
     await expect(restored).toHaveCount(1);
     await expect(restored).toContainText("Rule Gym Row");
-    await expect(restored).toContainText("Undone 4:13 PM");
+    await expect(restored.locator(".act-undone-label")).toHaveAttribute("title", "Undone 4:13 PM");
   });
 
   test("batch summaries show the money they moved", async ({ page }) => {

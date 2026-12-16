@@ -31,7 +31,7 @@ test.describe("activity groups", () => {
     await openDemo(page, "/settings/activity");
     const group = page.locator(".act-group");
     await group.getByRole("button", { name: "Undo Setting Whole dollars" }).click();
-    await expect(group.locator(".act-chip")).toHaveText("Undone");
+    await expect(group.locator(".act-undone-label")).toHaveText("Undone");
     await expect(group.getByRole("button", { name: /^Undo/ })).toHaveCount(0);
     await expect(page.locator(".act-batch", { hasText: "Setting Whole dollars" })).toHaveCount(0);
     await expect(page.locator(".act-group")).toHaveCount(1);
@@ -41,10 +41,10 @@ test.describe("activity groups", () => {
     await openDemo(page, "/settings/activity");
     const group = page.locator(".act-group");
     await group.getByRole("button", { name: "Undo Setting Whole dollars" }).click();
-    await expect(group.locator(".act-chip")).toHaveText("Undone");
+    await expect(group.locator(".act-undone-label")).toHaveText("Undone");
     await group.getByRole("button", { name: "Redo Setting Whole dollars" }).click();
     await expect(page.locator(".act-group")).toHaveCount(1);
-    await expect(page.locator(".act-group .act-chip")).toHaveCount(0);
+    await expect(page.locator(".act-group .act-undone")).toHaveCount(0);
     await expect(page.locator(".act-group .act-count")).toHaveText("5 changes");
     await expect(page.locator(".act-batch", { hasText: "Setting Whole dollars" })).toHaveCount(0);
     await expect(
