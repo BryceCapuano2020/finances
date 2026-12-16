@@ -56,6 +56,13 @@ describe("heroFigures", () => {
     expect(heroFigures(over, "2026-12", "2026-12-10").flexLeftCents).toBe(-5000);
   });
 
+  it("reports the flexible plan including rollover, so Plan left is plan minus spent", () => {
+    const hero = heroFigures(snapshot, "2026-12", "2026-12-10");
+    expect(hero.flexPlanCents).toBe(40000);
+    expect(hero.flexPlanCents - hero.spentCents).toBe(hero.flexLeftCents);
+    expect(heroFigures(ledger({}), "2026-12", "2026-12-10").flexPlanCents).toBe(0);
+  });
+
   it("projects spent plus the usual curve still to come, not a straight line", () => {
     const early = heroFigures(snapshot, "2026-12", "2026-12-08");
     expect(early.usualToDateCents).toBe(100000);

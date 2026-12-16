@@ -290,3 +290,29 @@ describe("usual", () => {
     expect(flow.nodes.find((n) => n.id === "cat:food")?.usualCents).toBeNull();
   });
 });
+
+describe("cashFlow group order", () => {
+  it("puts a group named Other last among groups and Saved after it", () => {
+    const flow = cashFlow(
+      withSnapshot({
+        categories: [
+          ...categories,
+          category({ id: "misc", name: "Misc", group: "Other" }),
+          category({ id: "fun", name: "Fun", group: "Fun" }),
+        ],
+        transactions: [
+          tx({ id: "a", categoryId: "pay", amountCents: 500000 }),
+          tx({ id: "b", categoryId: "misc", amountCents: -90000 }),
+          tx({ id: "c", categoryId: "food", amountCents: -1000 }),
+          tx({ id: "d", categoryId: "fun", amountCents: -2000 }),
+        ],
+      }),
+      "2026-12-01",
+      "2026-12-31",
+    );
+    const second = flow.nodes.filter((n) => n.col === 2).map((n) => n.id);
+    expect(second).toEqual(["group:Fun", "group:Living", "group:Other", "saved"]);
+    const cats = flow.nodes.filter((n) => n.col === 3).map((n) => n.id);
+    expect(cats.at(-1)).toBe("cat:misc");
+  });
+});
