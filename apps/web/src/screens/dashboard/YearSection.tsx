@@ -1,4 +1,4 @@
-import { monthOf, periodBreakdown, periodOf } from "@finances/core";
+import { breakdownView, monthOf, periodOf } from "@finances/core";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useMemo } from "react";
 import { MonthBars } from "../../charts/MonthBars.tsx";
@@ -22,6 +22,8 @@ const Figure = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
+const EXACT = { whole: false };
+
 export const YearSection = () => {
   const { snapshot: webSnapshot, today, historyFrom } = useData();
   const [period, setPeriod] = usePeriod();
@@ -39,8 +41,8 @@ export const YearSection = () => {
     () =>
       covered
         ? categoryChanges(
-            periodBreakdown(snapshot, span.from, span.to),
-            periodBreakdown(snapshot, span.priorFrom, span.priorTo),
+            breakdownView(snapshot, span.from, span.to, EXACT).slices,
+            breakdownView(snapshot, span.priorFrom, span.priorTo, EXACT).slices,
           )
         : [],
     [snapshot, covered, span.from, span.to, span.priorFrom, span.priorTo],

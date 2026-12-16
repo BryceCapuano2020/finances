@@ -86,7 +86,7 @@ for (const size of [
       }
     });
 
-    test("before income lands the shortfall is From savings and Spent matches the groups", async ({
+    test("before income lands the shortfall is From savings, Spent matches the groups, and the hub shows no second figure (check 12)", async ({
       page,
     }) => {
       await open(page, "/spending?view=cashflow");
@@ -105,7 +105,9 @@ for (const size of [
       await expect(tile("Saved")).toHaveText("-");
       await expect(tile("Saving rate")).toHaveText("-");
       const spent = (await tile("Spent").innerText()).trim();
-      await expect(chart.locator(".sankey-node[data-id='hub']")).toContainText(spent);
+      const hub = chart.locator(".sankey-node[data-id='hub']");
+      await expect(hub).toHaveAttribute("aria-label", new RegExp(spent.replace(/[$]/g, "\\$")));
+      await expect(hub.locator(".sankey-value")).not.toContainText("$");
     });
 
     test("investments with late history, a partial last day and early SPY prices render clean", async ({

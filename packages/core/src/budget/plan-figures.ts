@@ -21,12 +21,6 @@ export interface PlanSums {
   overCents: number;
 }
 
-export interface BillInput {
-  plannedCents: number;
-  spentCents: number;
-  unpaidCents: number;
-}
-
 const clamp = (value: number, top: number): number => Math.min(top, Math.max(0, value));
 
 export const planFigure = ({ plannedCents, spentCents }: PlanInput): PlanFigure | null => {
@@ -58,6 +52,3 @@ export const sectionSums = (sections: PlanInput[]): PlanSums =>
     sections.reduce((sum, s) => sum + s.plannedCents, 0),
     sections.reduce((sum, s) => sum + s.spentCents, 0),
   );
-
-export const billShownCents = (bill: BillInput): number =>
-  bill.unpaidCents === 0 && bill.spentCents > 0 ? bill.spentCents : bill.plannedCents;

@@ -73,8 +73,8 @@ describe("uncategorized spending is flexible", () => {
     expect(flexibleSpentCents(month(transfer), "2026-12")).toBe(1500);
   });
 
-  it("leaves uncategorized money in out of flexible spent", () => {
+  it("nets uncategorized money in against flexible spent", () => {
     const deposit = [tx({ id: "dep", date: "2026-12-09", amountCents: 9000, categoryId: null })];
-    expect(flexibleSpentCents(month(deposit), "2026-12")).toBe(1500);
+    expect(flexibleSpentCents(month(deposit), "2026-12")).toBe(1500 - 9000);
   });
 });

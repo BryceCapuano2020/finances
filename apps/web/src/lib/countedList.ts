@@ -1,5 +1,5 @@
 import { countedSpending, type IsoDate, type IsoMonth, monthOf, parentId } from "@finances/core";
-import { rowsToShow } from "./format.ts";
+import { rowShown, totalShown } from "./format.ts";
 import { coreSnapshot, type Snapshot, type Transaction } from "./merchant.ts";
 
 export const countedAmounts = (
@@ -47,15 +47,12 @@ export const dayShown = (snapshot: Snapshot, rows: Transaction[]): DayShown => {
   const days = new Map<IsoDate, Transaction[]>();
   for (const t of rows) if (amounts.has(t.id)) days.set(t.date, [...(days.get(t.date) ?? []), t]);
   for (const [date, counted] of days) {
-    const spent = rowsToShow(counted.map((t) => -(amounts.get(t.id) ?? 0)));
-    counted.forEach((t, i) => {
-      shown.rows.set(t.id, -(spent[i] ?? 0));
+    const spent = counted.map((t) => -(amounts.get(t.id) ?? 0));
+    for (const t of counted) {
+      shown.rows.set(t.id, rowShown(amounts.get(t.id) ?? 0));
       if (amounts.get(t.id) !== t.amountCents) shown.partial.add(t.id);
-    });
-    shown.totals.set(
-      date,
-      spent.reduce((sum, c) => sum + c, 0),
-    );
+    }
+    shown.totals.set(date, totalShown(spent));
   }
   return shown;
 };

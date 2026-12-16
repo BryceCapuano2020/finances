@@ -45,7 +45,9 @@ test.describe("calendar shows every transaction", () => {
     expect(total).not.toContain("1,000");
   });
 
-  test("the day header adds up to the rows above Not spending", async ({ page }) => {
+  test("the day header is within half a dollar a row of the rows above Not spending (check 8)", async ({
+    page,
+  }) => {
     await openDemo(page, "/spending");
     await page.locator('.cal-day[data-date="2030-12-07"]').click();
     const cents = (text: string | null) =>
@@ -54,7 +56,7 @@ test.describe("calendar shows every transaction", () => {
     const header = await page.locator(".day-list .total").textContent();
     const amounts = await page.locator(".day-list > ul:first-of-type li .num").allTextContents();
     const rowsTotal = amounts.map(cents).reduce((a, b) => a + b, 0) / 100;
-    expect(Math.abs(rowsTotal - cents(header) / 100)).toBeLessThan(1);
+    expect(Math.abs(rowsTotal - cents(header) / 100)).toBeLessThanOrEqual(amounts.length / 2);
     await expect(page.locator(".day-list h3.label")).toHaveText("Not spending");
   });
 

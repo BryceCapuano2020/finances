@@ -1,4 +1,4 @@
-export interface SeriesPoint {
+interface SeriesPoint {
   date: string;
   cents: number;
 }

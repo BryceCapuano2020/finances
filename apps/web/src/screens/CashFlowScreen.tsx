@@ -1,13 +1,18 @@
-import { categoryActivity, flowFigures, formatPercent, periodContains } from "@finances/core";
+import {
+  type CashFlowViews,
+  cashFlowViews,
+  categoryActivity,
+  periodContains,
+} from "@finances/core";
 import { useEffect, useRef, useState } from "react";
 import { SankeyChart } from "../charts/SankeyChart.tsx";
 import { Card, PageHead, Stat } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useBudgetEditors } from "../hooks/useBudgetEditors.ts";
 import { usePeriod } from "../hooks/usePeriod.ts";
-import { cashFlowView, type FlowNode, incomeActivity, upcomingBills } from "../lib/cashflow.ts";
+import { type FlowNode, flowShown, incomeActivity, upcomingBills } from "../lib/cashflow.ts";
 import { type FlowState, loadFlowState, saveFlowState } from "../lib/cashflowState.ts";
-import { formatDollars, formatNet, signed } from "../lib/format.ts";
+import { formatDollars, formatNet, signed, viewOptions } from "../lib/format.ts";
 import { brandTransactions, coreSnapshot } from "../lib/merchant.ts";
 import { budgetMonth, periodLabel } from "../lib/periodView.ts";
 import { avgLabel as avgLabelOf, sliderMaxDollars, visibleFlow } from "../lib/sankeyView.ts";
@@ -37,40 +42,28 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
 
   const canProject = periodContains(period, today) && today < period.end;
   const isProjected = state.projected && canProject;
-  const view = cashFlowView(snapshot, period.start, period.end, today, {
-    projected: isProjected,
-    plan,
-  });
-  const base =
-    Object.keys(plan).length > 0
-      ? cashFlowView(snapshot, period.start, period.end, today, {
-          projected: isProjected,
-          plan: {},
-        })
-      : view;
-  const { flow, incomeLanded, savingsRate } = view;
-  const figures = flowFigures(flow.nodes, isProjected);
-  const baseFigures = base === view ? figures : flowFigures(base.flow.nodes, isProjected);
+  const views = (draft: Record<string, number>): CashFlowViews =>
+    cashFlowViews(coreSnapshot(snapshot), period.start, period.end, today, {
+      ...viewOptions(),
+      plan: draft,
+    });
+  const all = views(plan);
+  const mode = isProjected ? all.projected : all.soFar;
+  const base = Object.keys(plan).length > 0 ? views({}) : all;
+  const baseMode = isProjected ? base.projected : base.soFar;
+  const flow = { nodes: mode.nodes, links: mode.links };
+  const figures = flowShown(mode);
+  const { headline } = mode;
+  const landed = headline.ratePercent !== null;
   const avgLabel = avgLabelOf(period.kind);
-  const landedNodes = isProjected
-    ? flow.nodes
-    : flow.nodes.map((n) =>
-        n.kind === "income" ? { ...n, valueCents: n.valueCents - n.projectedCents } : n,
-      );
-  const landedFigures = isProjected ? figures : flowFigures(landedNodes, false);
-  const totals = {
-    incomeCents: landedFigures.incomeCents,
-    spentCents: landedFigures.spentCents,
-  };
   const empty = flow.nodes.length === 0;
   const groupIds = flow.nodes.filter((n) => n.kind === "group").map((n) => n.id);
   const opened = new Set(state.all ? groupIds : state.opened);
   const allOpen = state.all && groupIds.length > 0;
   const shown = visibleFlow(flow, opened);
-  const picked = base.flow.nodes.find((n) => n.id === selected);
+  const picked = baseMode.nodes.find((n) => n.id === selected);
   const onScreen = picked !== undefined && shown.nodes.some((n) => n.id === picked.id);
   const categoryId = picked?.categoryId;
-  const pickedFigure = picked ? baseFigures.byId.get(picked.id) : undefined;
 
   const onNode = (node: FlowNode) => {
     if (node.kind === "group") {
@@ -125,14 +118,17 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
   return (
     <>
       <section className="tiles four" aria-label="Cash flow figures">
-        <Stat label="Income" value={formatDollars(totals.incomeCents)} />
-        <Stat label="Spent" value={formatNet(totals.spentCents)} />
+        <Stat label="Income" value={formatDollars(headline.incomeCents)} />
+        <Stat label="Spent" value={formatNet(headline.spentCents)} />
         <Stat
           label="Saved"
-          value={incomeLanded ? signed(totals.incomeCents - totals.spentCents) : "-"}
-          tone={incomeLanded ? (totals.incomeCents >= totals.spentCents ? "pos" : "neg") : "muted"}
+          value={landed ? signed(headline.savedCents) : "-"}
+          tone={landed ? (headline.savedCents >= 0 ? "pos" : "neg") : "muted"}
         />
-        <Stat label="Saving rate" value={savingsRate === null ? "-" : formatPercent(savingsRate)} />
+        <Stat
+          label="Saving rate"
+          value={headline.ratePercent === null ? "-" : `${headline.ratePercent}%`}
+        />
       </section>
       <Card title="Income to categories">
         <div className="flow-bar">
@@ -201,6 +197,7 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
                 nodes={shown.nodes}
                 figures={figures}
                 avgLabel={avgLabel}
+                projected={isProjected}
                 selectedId={picked?.id ?? null}
                 onNode={onNode}
               />
@@ -223,16 +220,10 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
               name={picked.label}
               figure={picked.kind === "income" ? "Received" : "Net"}
               period={`${periodLabel(period)}${isProjected ? ", projected" : ""}`}
-              amountCents={
-                pickedFigure === undefined
-                  ? picked.valueCents
-                  : picked.kind === "netIn"
-                    ? -pickedFigure.valueCents
-                    : pickedFigure.valueCents
-              }
+              amountCents={picked.kind === "netIn" ? -picked.valueCents : picked.valueCents}
               avgLabel={avgLabel}
-              avgCents={pickedFigure ? pickedFigure.avgCents : picked.avgCents}
-              usualCents={pickedFigure ? pickedFigure.usualCents : picked.usualCents}
+              avgCents={picked.avgCents}
+              usualCents={picked.usualCents}
               rows={rows}
               upcoming={upcoming}
               sort={sort}
@@ -244,7 +235,7 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
                 planned && categoryId
                   ? {
                       planCents: plan[categoryId] ?? picked.valueCents,
-                      savedCents: totals.incomeCents - totals.spentCents,
+                      savedCents: headline.savedCents,
                       maxDollars: sliderMaxDollars(picked.usualCents, picked.valueCents),
                       canApply: period.kind === "month" && picked.kind === "category",
                       applied,

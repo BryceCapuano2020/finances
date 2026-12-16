@@ -1,17 +1,14 @@
 import {
   addDays,
   autoBudget,
-  billsLeftCents,
-  billsPaid,
+  billsView,
   budgetFor,
   categoryAverages,
-  countedSpending,
-  flexibleAverage,
   type IsoMonth,
   monthOf,
-  planFigure,
-  planSums,
-  sectionSums,
+  type PlanSectionView,
+  planView,
+  type SectionKey,
   sinkingFunds,
   thirdPaycheck,
   type Variability,
@@ -25,25 +22,14 @@ import { useAction } from "../hooks/useAction.ts";
 import { useBudgetEditors } from "../hooks/useBudgetEditors.ts";
 import { usePeriod } from "../hooks/usePeriod.ts";
 import { usePreferences } from "../hooks/usePreferences.ts";
-import { budgetSections, fillEmpty, turnedOff } from "../lib/budget.ts";
+import { fillEmpty, turnedOff } from "../lib/budget.ts";
 import { EMPTY_SETTINGS, toggleOff } from "../lib/budgetView.ts";
 import { shortDate } from "../lib/dates.ts";
 import { needsMonthCopy } from "../lib/edits.ts";
-import { billRows } from "../lib/fixedChecklist.ts";
-import { formatDollars } from "../lib/format.ts";
+import { formatDollars, formatNet, viewOptions } from "../lib/format.ts";
 import { coreSnapshot } from "../lib/merchant.ts";
 import { budgetMonth, monthOnly, periodLabel } from "../lib/periodView.ts";
-import {
-  planTotals as avgTotals,
-  daysLeft,
-  hiddenRow,
-  type PlanComparison,
-  type PlanRow,
-  planRows,
-  planSpending,
-  uncategorizedRow,
-  unusedYearly,
-} from "../lib/planView.ts";
+import { daysLeft, type PlanComparison, type PlanRow, unusedYearly } from "../lib/planView.ts";
 import { FixedChecklist } from "./budget/FixedChecklist.tsx";
 import { PlanGroup } from "./budget/PlanGroup.tsx";
 import { PlanTiles } from "./budget/PlanTiles.tsx";
@@ -94,26 +80,39 @@ export const Budget = () => {
   const fresh = (empty || opened?.month === month) && month >= monthOf(today);
   const drafting = fresh && draftMonth === month;
 
-  const averages = useMemo(
-    () => new Map(categoryAverages(snapshot, month, today).map((a) => [a.categoryId, a])),
-    [snapshot, month, today],
-  );
-  const spending = planSpending(snapshot.categories, countedSpending(snapshot, month, true));
   const withHistory = useMemo(
-    () => new Set([...averages].filter(([, a]) => a.avgMonthCents > 0).map(([id]) => id)),
-    [averages],
+    () =>
+      new Set(
+        categoryAverages(snapshot, month, today)
+          .filter((a) => a.avgMonthCents > 0)
+          .map((a) => a.categoryId),
+      ),
+    [snapshot, month, today],
   );
   const keep = new Set([
     ...withHistory,
     ...touched.filter((k) => k.startsWith(month)).map((k) => k.slice(month.length + 1)),
   ]);
-  const sectionsFor = (showUnused: boolean) =>
-    budgetSections(month, snapshot.categories, lines, spending, {
-      off: shownOff,
+  const byPlan = view === "plan";
+  const groupOf = new Map(snapshot.categories.map((c) => [c.id, c.group]));
+  const shownSnapshot = { ...snapshot, budgetSettings: { ...settings, offCategoryIds: shownOff } };
+  const viewFor = (showUnused: boolean) =>
+    planView(shownSnapshot, month, {
+      ...viewOptions(),
       showUnused,
       keep,
+      averages: !byPlan,
+      today,
+      ...(historyFrom ? { historyFrom } : {}),
     });
-  const sections = sectionsFor(fresh);
+  const plan = viewFor(fresh);
+  const everything = viewFor(true);
+  const withGroup = (r: PlanSectionView["rows"][number]): PlanRow => ({
+    ...r,
+    group: groupOf.get(r.id) ?? "",
+  });
+  const sectionOf = (key: SectionKey) => plan.sections.find((s) => s.key === key);
+  const rowsOf = (key: SectionKey) => (sectionOf(key)?.rows ?? []).map(withGroup);
   const typed = snapshot.budget.filter((l) => l.month === month);
   const suggested = fillEmpty(typed, autoBudget(snapshot, month));
   const closed = month < monthOf(today);
@@ -123,61 +122,34 @@ export const Budget = () => {
   };
   const third = closed ? null : thirdPaycheck(snapshot, month);
   const variability = new Map<string, Variability>();
-  const everyRow = sectionsFor(true).flatMap((s) =>
-    planRows(s, averages).map((row) => {
-      variability.set(row.id, s.key);
-      return row;
-    }),
-  );
-  const groups = sections
-    .filter((s) => s.key !== "fixed")
-    .map((s) => ({ section: s, rows: planRows(s, averages) }));
-  const lostRow = uncategorizedRow(snapshot.categories, averages, spending);
-  const flexibleRows = [
-    ...(groups.find((g) => g.section.key === "flexible")?.rows ?? []),
-    ...(lostRow ? [lostRow] : []),
-  ];
-  const flexAverage = flexibleAverage(snapshot, month, today, historyFrom);
-  const allBills = billRows(snapshot, month, today, shownOff, spending, fresh);
-  const bills = allBills.filter(notHeld);
-  const billed = new Set(allBills.map((b) => b.id));
+  for (const s of everything.sections)
+    for (const r of s.rows) if (s.key !== "unplanned") variability.set(r.id, s.key);
+  const everyRow = everything.sections.flatMap((s) => s.rows.map(withGroup));
+  const bills = billsView(snapshot, month, today, viewOptions());
   const scheduled = new Set(snapshot.recurring.map((s) => s.categoryId ?? ""));
-  const hiddenFlexible = hiddenRow(
-    snapshot.categories,
-    averages,
-    spending,
-    settings.offCategoryIds,
-    fresh,
-  );
-  const hiddenRows = hiddenFlexible ? [hiddenFlexible] : [];
   const idleScheduled = (r: PlanRow) =>
-    scheduled.has(r.id) && r.plannedCents === 0 && r.spentCents === 0;
+    scheduled.has(r.id) && r.planCents === 0 && r.spentCents === 0;
   const neverUsedYearly = (r: PlanRow) =>
     variability.get(r.id) === "non_monthly" && unusedYearly(r);
   const idle = (r: PlanRow) => idleScheduled(r) || neverUsedYearly(r);
-  const shownIds = new Set([
-    ...allBills.map((b) => b.id),
-    ...groups.flatMap((g) => g.rows.filter((r) => !idle(r)).map((r) => r.id)),
-    ...flexibleRows.map((r) => r.id),
-  ]);
+  const groupRows = (key: SectionKey) =>
+    rowsOf(key).filter(
+      (r) => notHeld(r) && (key === "flexible" || key === "unplanned" || !idle(r)),
+    );
+  const fixedRows = rowsOf("fixed").filter(notHeld);
+  const shownIds = new Set(
+    (["fixed", "flexible", "non_monthly", "unplanned"] as const).flatMap((k) =>
+      rowsOf(k)
+        .filter((r) => k === "flexible" || k === "unplanned" || k === "fixed" || !idle(r))
+        .map((r) => r.id),
+    ),
+  );
   const unusedRows = everyRow.filter(
     (r) =>
+      !r.hidden &&
       (held?.includes(r.id) || !shownIds.has(r.id)) &&
-      !shownOff.includes(r.id) &&
       !(scheduled.has(r.id) && variability.get(r.id) === "non_monthly"),
   );
-  const groupRows = (key: Variability) => {
-    const found = groups.find((g) => g.section.key === key);
-    if (!found) return [];
-    return key === "flexible"
-      ? [...found.rows.filter(notHeld), ...(lostRow ? [lostRow] : []), ...hiddenRows]
-      : found.rows.filter((r) => !billed.has(r.id) && !idle(r) && notHeld(r));
-  };
-  const byPlan = view === "plan";
-  const planned = (r: PlanRow) => settings.offCategoryIds.includes(r.id) || planFigure(r) !== null;
-  const unplanned = byPlan
-    ? [...groupRows("flexible"), ...groupRows("non_monthly")].filter((r) => !planned(r))
-    : [];
   const shared = {
     off: settings.offCategoryIds,
     month,
@@ -187,28 +159,27 @@ export const Budget = () => {
     onPlanned: savePlanned,
     onTurnOff: toggle,
   };
-  const group = (key: Variability) => {
-    const found = groups.find((g) => g.section.key === key);
-    const rows = groupRows(key);
+  const aside = (key: SectionKey): string | null => {
+    const section = sectionOf(key);
+    if (!section) return null;
+    if (byPlan)
+      return key === "unplanned"
+        ? formatNet(section.spentCents)
+        : `${formatNet(section.spentCents)} of ${formatDollars(section.plannedCents)} planned`;
+    return key === "non_monthly" ? formatNet(section.spentCents) : null;
+  };
+  const group = (key: "flexible" | "non_monthly") => {
+    const found = sectionOf(key);
     return found && !drafting ? (
       <PlanGroup
-        title={found.section.label}
-        rows={byPlan ? rows.filter(planned) : rows}
-        {...(key === "flexible" ? { average: flexAverage } : {})}
+        title={found.label}
+        rows={groupRows(key)}
+        aside={aside(key)}
         lumpy={key === "non_monthly"}
         {...shared}
       />
     ) : null;
   };
-  const counted = (r: { id: string }) => !settings.offCategoryIds.includes(r.id);
-  const sums = billsPaid(snapshot, month, today);
-  const shownSums = (rows: PlanRow[]) => planSums(rows.filter(counted));
-  const planTotals = sectionSums([
-    shownSums(groupRows("flexible").filter(planned)),
-    shownSums(groupRows("non_monthly").filter(planned)),
-    shownSums(unplanned),
-    ...(bills.length > 0 ? [{ plannedCents: sums.totalCents, spentCents: sums.paidCents }] : []),
-  ]);
   useEffect(() => {
     if (!refocus || drafting) return;
     const cell = root.current?.querySelector<HTMLElement>(
@@ -243,10 +214,10 @@ export const Budget = () => {
       <div className="swap" key={`${month}:${view}`}>
         <PlanTiles
           view={view}
-          totals={avgTotals(flexibleRows.filter(counted), flexAverage)}
-          plan={planTotals}
+          top={plan.top}
+          tile={plan.flexibleTile}
           closed={closed}
-          billsLeftCents={billsLeftCents(snapshot, month, today)}
+          billsLeftCents={bills.leftCents}
           days={daysLeft(month, today)}
         />
         {third ? (
@@ -272,19 +243,25 @@ export const Budget = () => {
         ) : null}
         {group("flexible")}
         <FixedChecklist
-          rows={bills}
+          section={sectionOf("fixed")}
+          rows={fixedRows}
+          bills={bills.rows}
           month={month}
           readOnly={closed}
           editing={editing}
           off={settings.offCategoryIds}
-          paidCents={sums.paidCents}
-          totalCents={sums.totalCents}
           onPlanned={savePlanned}
           onTurnOff={toggle}
         />
         {group("non_monthly")}
-        {unplanned.length > 0 && !drafting ? (
-          <PlanGroup title="Unplanned" rows={unplanned} quiet {...shared} />
+        {byPlan && sectionOf("unplanned") && !drafting ? (
+          <PlanGroup
+            title="Unplanned"
+            rows={groupRows("unplanned")}
+            aside={aside("unplanned")}
+            quiet
+            {...shared}
+          />
         ) : null}
         <Unused
           count={unusedRows.length}

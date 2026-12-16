@@ -1,75 +1,18 @@
-import type { CashFlow, IsoDate } from "@finances/core";
-import { addDays, cashFlow, liveStreams } from "@finances/core";
-import { coreSnapshot, type Snapshot, type Transaction } from "./merchant.ts";
+import type { CashFlowModeView, FlowNodeView, IsoDate } from "@finances/core";
+import { liveStreams } from "@finances/core";
+import type { Snapshot, Transaction } from "./merchant.ts";
 
-export type { CashFlow, FlowLink, FlowNode } from "@finances/core";
+export type { FlowLink, FlowNode } from "@finances/core";
 
-const MIN_INCOME_SHARE = 0.1;
-const DAYS_PER_MONTH = 30;
-const TRAILING_DAYS = 90;
-
-const clampRate = (rate: number): number => Math.max(-1, Math.min(1, rate));
-
-export const displayedSavingsRate = (
-  month: Pick<CashFlow, "incomeCents" | "savingsRate">,
-  trailing: Pick<CashFlow, "incomeCents">,
-  trailingDays: number,
-): number | null => {
-  const monthlyAverage = trailing.incomeCents / (trailingDays / DAYS_PER_MONTH);
-  return month.incomeCents < monthlyAverage * MIN_INCOME_SHARE
-    ? null
-    : clampRate(month.savingsRate);
-};
-
-export interface FlowTotals {
+export interface FlowShown {
+  byId: Map<string, FlowNodeView>;
   incomeCents: number;
-  spentCents: number;
 }
 
-const sumOf = (flow: CashFlow, kind: string): number =>
-  flow.nodes.filter((n) => n.kind === kind).reduce((sum, n) => sum + n.valueCents, 0);
-
-export const flowTotals = (flow: CashFlow): FlowTotals => ({
-  incomeCents: sumOf(flow, "income"),
-  spentCents: sumOf(flow, "group") - sumOf(flow, "netIn"),
+export const flowShown = (mode: CashFlowModeView): FlowShown => ({
+  byId: new Map(mode.nodes.map((n) => [n.id, n])),
+  incomeCents: mode.headline.incomeCents,
 });
-
-export interface CashFlowView {
-  flow: CashFlow;
-  totals: FlowTotals;
-  incomeLanded: boolean;
-  savingsRate: number | null;
-}
-
-export interface FlowChoices {
-  projected: boolean;
-  plan: Record<string, number>;
-}
-
-export const cashFlowView = (
-  snapshot: Snapshot,
-  from: IsoDate,
-  to: IsoDate,
-  today: IsoDate,
-  { projected, plan }: FlowChoices = { projected: false, plan: {} },
-): CashFlowView => {
-  const flow = cashFlow(coreSnapshot(snapshot), from, to, { today, projected, plan });
-  const trailing = cashFlow(coreSnapshot(snapshot), addDays(to, 1 - TRAILING_DAYS), to);
-  const landed = cashFlow(coreSnapshot(snapshot), from, to);
-  const totals = flowTotals(flow);
-  const incomeLanded =
-    totals.incomeCents > 0 && displayedSavingsRate(landed, trailing, TRAILING_DAYS) !== null;
-  const rate =
-    totals.incomeCents > 0 ? (totals.incomeCents - totals.spentCents) / totals.incomeCents : 0;
-  const savingsRate = incomeLanded
-    ? displayedSavingsRate(
-        { incomeCents: totals.incomeCents, savingsRate: rate },
-        trailing,
-        TRAILING_DAYS,
-      )
-    : null;
-  return { flow, totals, incomeLanded, savingsRate };
-};
 
 export interface UpcomingBill {
   id: string;

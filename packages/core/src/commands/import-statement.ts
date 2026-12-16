@@ -7,7 +7,7 @@ import { type Command, type Op, refused } from "./types.ts";
 export const MAX_STATEMENT_ROWS = 1_000;
 const FED_BY_HAND = ["manual", "monarch"];
 
-export interface StatementRow {
+interface StatementRow {
   date: string;
   amount_cents: number;
   description: string;
@@ -17,7 +17,7 @@ export interface LedgerRow extends StatementRow {
   id: string;
 }
 
-export interface StatementImport {
+interface StatementImport {
   account: string;
   start: string;
   end: string;

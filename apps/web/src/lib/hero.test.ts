@@ -4,10 +4,19 @@ import {
   gapChart,
   gapSeries,
   heroChip,
+  heroGap,
   landedAt,
   spendingView,
   tintFor,
 } from "./hero.ts";
+
+describe("heroGap", () => {
+  it("subtracts exact cents and rounds once, so the chip and Difference agree", () => {
+    expect(heroGap(1_050, 949)).toBe(100);
+    expect(heroChip(heroGap(1_050, 949))?.amount).toBe("$1");
+    expect(heroGap(949, 1_050)).toBe(-100);
+  });
+});
 
 describe("heroChip", () => {
   it("points down in green when under usual and up in plain ink when over", () => {

@@ -1,6 +1,6 @@
 import {
-  type Account,
-  accountRowName,
+  type AccountFilterOption,
+  accountFilterIds,
   type Category,
   type SavedFilter,
   type Tag,
@@ -56,6 +56,9 @@ const AmountInput = ({
   );
 };
 
+const sameIds = (a: string[], b: string[] | undefined): boolean =>
+  b !== undefined && a.length === b.length && a.every((id) => b.includes(id));
+
 const MANY = "\u0000many";
 
 const FilterSelect = ({
@@ -95,15 +98,15 @@ export const Filters = ({
   onSave,
 }: {
   query: TransactionQuery;
-  accounts: Account[];
+  accounts: AccountFilterOption[];
   categories: Category[];
   tags: Tag[];
   savedFilters: SavedFilter[];
   onChange: (next: TransactionQuery) => void;
   onSave: (name: string) => void;
 }) => {
-  const { today, allAccounts } = useData();
-  const named = new Map(allAccounts.map((a) => [a.id, accountRowName(a)]));
+  const { today } = useData();
+  const shownAccount = accounts.find((a) => sameIds(a.accountIds, query.accountIds));
   const [naming, setNaming] = useState(false);
   const rangeActive =
     query.minCents !== undefined || query.maxCents !== undefined || Boolean(query.from || query.to);
@@ -149,9 +152,15 @@ export const Filters = ({
         </label>
         <FilterSelect
           label="Account"
-          ids={query.accountIds}
-          options={accounts.map((a) => ({ id: a.id, name: named.get(a.id) ?? a.name }))}
-          onChange={(id) => setList("accountIds", id)}
+          ids={shownAccount ? [shownAccount.id] : query.accountIds}
+          options={accounts}
+          onChange={(id) =>
+            onChange(
+              id
+                ? { ...query, accountIds: accountFilterIds(accounts, id) }
+                : withoutKey(query, "accountIds"),
+            )
+          }
         />
         <FilterSelect
           label="Category"

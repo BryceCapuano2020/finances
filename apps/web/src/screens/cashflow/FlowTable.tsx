@@ -1,5 +1,4 @@
-import type { FlowFigures } from "@finances/core";
-import type { FlowNode } from "../../lib/cashflow.ts";
+import type { FlowNode, FlowShown } from "../../lib/cashflow.ts";
 import { formatDollars, formatNet, formatSigned } from "../../lib/format.ts";
 import { tableOrder } from "../../lib/sankeyView.ts";
 
@@ -16,12 +15,14 @@ export const FlowTable = ({
   nodes,
   figures,
   avgLabel,
+  projected,
   selectedId,
   onNode,
 }: {
   nodes: FlowNode[];
-  figures: FlowFigures;
+  figures: FlowShown;
   avgLabel: string;
+  projected: boolean;
   selectedId: string | null;
   onNode(node: FlowNode): void;
 }) => {
@@ -40,7 +41,7 @@ export const FlowTable = ({
         <tbody>
           {tableOrder(nodes).map((n) => {
             const shown = figures.byId.get(n.id);
-            const value = shown?.valueCents ?? n.valueCents;
+            const value = (projected ? shown?.valueCents : shown?.landedCents) ?? n.valueCents;
             const usual = shown?.usualCents ?? null;
             const avg = shown?.avgCents ?? null;
             const change = shown?.changeCents ?? null;

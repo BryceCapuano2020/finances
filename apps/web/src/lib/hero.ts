@@ -1,6 +1,7 @@
 import {
   type CompareTo,
   comparePeriod,
+  differenceCents,
   type IsoDate,
   type IsoMonth,
   includedFlexible,
@@ -10,7 +11,10 @@ import {
   type Period,
   type Snapshot,
 } from "@finances/core";
-import { formatDollars } from "./format.ts";
+import { formatDollars, viewOptions } from "./format.ts";
+
+export const heroGap = (current: number, reference: number): number =>
+  differenceCents(current, reference, viewOptions().whole);
 
 export type SpendingChart = NonNullable<Snapshot["viewSettings"]>["spendingChart"];
 

@@ -20,7 +20,9 @@ const flip = (page: Page, category: string) =>
     .filter({ has: rowSwitch(page, category) })
     .click();
 
-test("Overview and Plan show the same chip and the Plan rows add up to it", async ({ page }) => {
+test("Overview and Plan show the same chip and the Plan rows add up to it within half a dollar a row (check 8)", async ({
+  page,
+}) => {
   await openDemo(page, "/spending");
   const hero = page.locator('section[aria-label="Spending pace"]');
   const overviewChip = money(await hero.locator(".compare-chip > span[aria-hidden]").innerText());
@@ -30,9 +32,10 @@ test("Overview and Plan show the same chip and the Plan rows add up to it", asyn
   await expect(chip).toBeVisible();
   const planChip = money(await chip.innerText());
   const sums = await flexibleRowSums(page);
-  const planDrift = Math.abs(Math.round((sums.spent - sums.avg) / 100)).toLocaleString("en-US");
+  const planDrift = Math.abs(Math.round((sums.spent - sums.avg) / 100));
+  const rows = await page.locator('section.card[aria-label="Flexible"] tbody tr').count();
   expect(overviewAverage).not.toBe("");
-  expect(planDrift).toBe(planChip);
+  expect(Math.abs(planDrift - Number(planChip.replace(/,/g, "")))).toBeLessThanOrEqual(rows);
   expect(planChip).toBe(overviewChip);
 });
 

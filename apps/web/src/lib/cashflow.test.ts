@@ -1,14 +1,7 @@
 import type { Category, IsoDate, Snapshot, Transaction } from "@finances/core";
-import { cashFlow as coreCashFlow } from "@finances/core";
+import { cashFlowViews, cashFlow as coreCashFlow } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import {
-  cashFlowView,
-  displayedSavingsRate,
-  type FlowNode,
-  flowTotals,
-  incomeActivity,
-  upcomingBills,
-} from "./cashflow.ts";
+import { incomeActivity, upcomingBills } from "./cashflow.ts";
 import { brandSnapshot } from "./merchant.ts";
 
 const snapshotOf = (
@@ -179,24 +172,6 @@ describe("transfers and refunds", () => {
   });
 });
 
-describe("displayedSavingsRate", () => {
-  const flow = (incomeCents: number, savingsRate: number) =>
-    ({ incomeCents, savingsRate }) as never;
-  it("is null when month income is under 10% of the trailing monthly average", () => {
-    expect(displayedSavingsRate(flow(10000, 0.5), flow(900000, 0.3), 90)).toBeNull();
-  });
-  it("shows the rate otherwise", () => {
-    expect(displayedSavingsRate(flow(100000, 0.4), flow(900000, 0.3), 90)).toBe(0.4);
-  });
-  it("is clamped to plus or minus 100%", () => {
-    expect(displayedSavingsRate(flow(100000, -3), flow(900000, 0.3), 90)).toBe(-1);
-    expect(displayedSavingsRate(flow(100000, 2), flow(900000, 0.3), 90)).toBe(1);
-  });
-  it("shows the rate when there is no trailing income to compare", () => {
-    expect(displayedSavingsRate(flow(0, 0), flow(0, 0), 90)).toBe(0);
-  });
-});
-
 describe("totals net refunds against spending", () => {
   it("nets a refund that exceeds its category spending", () => {
     const r = cashFlow(
@@ -248,116 +223,52 @@ describe("totals net refunds against spending", () => {
   });
 });
 
-describe("cashFlowView before income lands", () => {
+describe("cash flow views before income lands", () => {
   const history = [tx("pay", 900000, "2030-10-05"), tx("pay", 900000, "2030-11-05")];
   const midMonth = [
     ...history,
     tx("rent", -120000, "2030-12-03"),
     tx("food", -30000, "2030-12-04"),
   ];
-  const view = (txs: Transaction[], projected = false) =>
-    cashFlowView(
-      brandSnapshot(snapshotOf(categories, txs, "2030-12-10")),
-      "2030-12-01",
-      "2030-12-31",
-      "2030-12-10",
-      { projected, plan: {} },
-    );
+  const stream = {
+    id: "s",
+    merchant: "Employer",
+    cadence: "monthly" as const,
+    amountCents: 900000,
+    accountId: null,
+    categoryId: "pay",
+    lastDate: "2030-11-15",
+    nextDate: "2030-12-15",
+  };
+  const views = (snapshot: Snapshot) =>
+    cashFlowViews(snapshot, "2030-12-01", "2030-12-31", "2030-12-10");
 
   it("draws the shortfall as From savings and drops the savings rate", () => {
-    const v = view(midMonth);
-    expect(v.incomeLanded).toBe(false);
-    expect(v.savingsRate).toBeNull();
-    expect(v.flow.nodes.some((n) => n.label === "Expected income")).toBe(false);
-    expect(v.flow.nodes.find((n) => n.id === "fromSavings")?.valueCents).toBe(150000);
-    expect(v.flow.nodes.find((n) => n.id === "hub")?.label).toBe("Money in");
-    expect(v.flow.expenseCents).toBe(150000);
+    const { soFar } = views(snapshotOf(categories, midMonth, "2030-12-10"));
+    expect(soFar.headline.ratePercent).toBeNull();
+    expect(soFar.nodes.some((n) => n.label === "Expected income")).toBe(false);
+    expect(soFar.nodes.find((n) => n.id === "fromSavings")?.valueCents).toBe(150000);
+    expect(soFar.headline.spentCents).toBe(150000);
   });
 
-  it("draws the shortfall as From savings even once some income landed", () => {
-    const v = view([...midMonth, tx("pay", 100000, "2030-12-05")]);
-    expect(v.incomeLanded).toBe(true);
-    expect(v.flow.nodes.some((n) => n.id === "fromSavings")).toBe(true);
-  });
-
-  it("draws the paycheck still due in the open month without counting it as landed", () => {
-    const v = cashFlowView(
-      brandSnapshot({
-        ...snapshotOf(categories, midMonth, "2030-12-10"),
-        recurring: [
-          {
-            id: "s",
-            merchant: "Employer",
-            cadence: "monthly",
-            amountCents: 900000,
-            accountId: null,
-            categoryId: "pay",
-            lastDate: "2030-11-15",
-            nextDate: "2030-12-15",
-          },
-        ],
-      }),
-      "2030-12-01",
-      "2030-12-31",
-      "2030-12-10",
-    );
-    expect(v.incomeLanded).toBe(false);
-    expect(v.flow.nodes.find((n) => n.id === "inc:pay")?.projectedCents).toBe(900000);
-    expect(v.flow.nodes.some((n) => n.id === "fromSavings")).toBe(false);
-  });
-
-  it("does not count projected income as landed", () => {
-    const v = cashFlowView(
-      brandSnapshot({
-        ...snapshotOf(categories, midMonth, "2030-12-10"),
-        recurring: [
-          {
-            id: "s",
-            merchant: "Employer",
-            cadence: "monthly",
-            amountCents: 900000,
-            accountId: null,
-            categoryId: "pay",
-            lastDate: "2030-11-15",
-            nextDate: "2030-12-15",
-          },
-        ],
-      }),
-      "2030-12-01",
-      "2030-12-31",
-      "2030-12-10",
-      { projected: true, plan: {} },
-    );
-    expect(v.incomeLanded).toBe(false);
-    expect(v.flow.incomeCents).toBe(900000);
-  });
-});
-
-describe("cashFlowView totals", () => {
-  const cats = [...categories, cat("transit", "Living", "expense")];
-  const view = (txs: Transaction[], from: IsoDate, to: IsoDate) =>
-    cashFlowView(brandSnapshot(snapshotOf(cats, txs, to)), from, to, "2031-06-01");
-  it("counts income without net-in nodes and nets them out of spending", () => {
-    const n = (kind: FlowNode["kind"], valueCents: number): FlowNode => ({
-      id: kind,
-      label: kind,
-      col: 0,
-      kind,
-      valueCents,
-      projectedCents: 0,
-      usualCents: null,
-      avgCents: null,
+  it("keeps a paycheck that does not cover spending out of So far and puts it in Projected", () => {
+    const { soFar, projected } = views({
+      ...snapshotOf(categories, midMonth, "2030-12-10"),
+      recurring: [stream],
     });
-    const flow = {
-      ...view([], "2030-12-01", "2030-12-31").flow,
-      nodes: [n("income", 320000), n("netIn", 500), n("fromSavings", 900), n("group", 200000)],
-    };
-    expect(flowTotals(flow)).toEqual({ incomeCents: 320000, spentCents: 199500 });
+    expect(soFar.headline.incomeCents).toBe(0);
+    expect(soFar.nodes.find((n) => n.id === "inc:pay")).toBeUndefined();
+    expect(projected.headline.incomeCents).toBe(900000);
   });
-  it("shows no saving figures for a period with no income", () => {
-    const v = view([], "2031-01-01", "2031-12-31");
-    expect(v.incomeLanded).toBe(false);
-    expect(v.savingsRate).toBeNull();
+
+  it("shows no rate for a period with no income", () => {
+    const v = cashFlowViews(
+      snapshotOf(categories, [], "2031-12-31"),
+      "2031-01-01",
+      "2031-12-31",
+      "2031-06-01",
+    );
+    expect(v.soFar.headline.ratePercent).toBeNull();
   });
 });
 

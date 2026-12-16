@@ -176,10 +176,31 @@
       },
       "output": {
         "type": "object",
-        "required": ["currency", "rows", "next_cursor"],
+        "required": ["currency", "filter_entries", "rows", "next_cursor"],
         "properties": {
           "currency": {
             "type": "string"
+          },
+          "filter_entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "name", "account_ids"],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "account_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
           },
           "rows": {
             "type": "array",
@@ -988,6 +1009,96 @@
           "usual_total_cents": {
             "type": "integer"
           },
+          "breakdown": {
+            "type": "object",
+            "required": ["total_cents", "slices"],
+            "properties": {
+              "total_cents": {
+                "type": "integer"
+              },
+              "slices": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["category_id", "name", "spent_cents"],
+                  "properties": {
+                    "category_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "spent_cents": {
+                      "type": "integer"
+                    },
+                    "inside": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["category_id", "name", "spent_cents"],
+                        "properties": {
+                          "category_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "spent_cents": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "calendar": {
+            "type": "object",
+            "required": ["total_cents", "future_bill_cents", "days"],
+            "properties": {
+              "total_cents": {
+                "type": "integer"
+              },
+              "future_bill_cents": {
+                "type": "integer"
+              },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["date", "spent_cents", "future_bill_cents"],
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "spent_cents": {
+                      "type": "integer"
+                    },
+                    "future_bill_cents": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
           "rows": {
             "type": "array",
             "items": {
@@ -1094,7 +1205,8 @@
                 "income_cents",
                 "spending_cents",
                 "saved_cents",
-                "savings_rate"
+                "savings_rate",
+                "projected"
               ],
               "properties": {
                 "month": {
@@ -1119,6 +1231,31 @@
                       "type": "null"
                     }
                   ]
+                },
+                "projected": {
+                  "type": "object",
+                  "required": ["income_cents", "spending_cents", "saved_cents", "savings_rate"],
+                  "properties": {
+                    "income_cents": {
+                      "type": "integer"
+                    },
+                    "spending_cents": {
+                      "type": "integer"
+                    },
+                    "saved_cents": {
+                      "type": "integer"
+                    },
+                    "savings_rate": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -1538,7 +1675,17 @@
       },
       "output": {
         "type": "object",
-        "required": ["currency", "month", "lines", "savings", "sinking_funds", "goals"],
+        "required": [
+          "currency",
+          "month",
+          "lines",
+          "sections",
+          "top",
+          "bills",
+          "savings",
+          "sinking_funds",
+          "goals"
+        ],
         "properties": {
           "currency": {
             "type": "string"
@@ -1557,7 +1704,9 @@
                 "planned_cents",
                 "spent_cents",
                 "rollover_cents",
-                "left_cents"
+                "left_cents",
+                "over_cents",
+                "section"
               ],
               "properties": {
                 "category_id": {
@@ -1592,6 +1741,12 @@
                     }
                   ]
                 },
+                "over_cents": {
+                  "type": "integer"
+                },
+                "section": {
+                  "type": "string"
+                },
                 "drift_cents": {
                   "anyOf": [
                     {
@@ -1601,6 +1756,112 @@
                       "type": "null"
                     }
                   ]
+                }
+              }
+            }
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "key",
+                "label",
+                "planned_cents",
+                "spent_cents",
+                "left_cents",
+                "category_ids"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "planned_cents": {
+                  "type": "integer"
+                },
+                "spent_cents": {
+                  "type": "integer"
+                },
+                "left_cents": {
+                  "type": "integer"
+                },
+                "category_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "top": {
+            "type": "object",
+            "required": ["planned_cents", "spent_cents", "left_cents"],
+            "properties": {
+              "planned_cents": {
+                "type": "integer"
+              },
+              "spent_cents": {
+                "type": "integer"
+              },
+              "left_cents": {
+                "type": "integer"
+              }
+            }
+          },
+          "bills": {
+            "type": "object",
+            "required": ["paid_cents", "left_cents", "rows"],
+            "properties": {
+              "paid_cents": {
+                "type": "integer"
+              },
+              "left_cents": {
+                "type": "integer"
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "category_id",
+                    "name",
+                    "due_date",
+                    "paid",
+                    "plan_cents",
+                    "paid_cents"
+                  ],
+                  "properties": {
+                    "category_id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "due_date": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "paid": {
+                      "type": "boolean"
+                    },
+                    "plan_cents": {
+                      "type": "integer"
+                    },
+                    "paid_cents": {
+                      "anyOf": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }

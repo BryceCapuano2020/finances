@@ -1,4 +1,10 @@
-import { type Category, isIsoMonth, reviewQueue, type TransactionQuery } from "@finances/core";
+import {
+  accountFilterOptions,
+  type Category,
+  isIsoMonth,
+  reviewQueue,
+  type TransactionQuery,
+} from "@finances/core";
 import { X } from "lucide-react";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ErrorText } from "../components/ErrorText.tsx";
@@ -31,8 +37,6 @@ import { useMerchantTip } from "./transactions/useMerchantTip.ts";
 import { usePanelBesideRow } from "./transactions/usePanelBesideRow.ts";
 import { useTransactions } from "./transactions/useTransactions.ts";
 
-const HISTORY_PREFIX = "monarch:history-";
-
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
@@ -45,8 +49,8 @@ export const Transactions = () => {
   const { snapshot, savedFilters, allAccounts } = useData();
   const { categories } = snapshot;
   const accounts = useMemo(
-    () => snapshot.accounts.filter((a) => !a.id.startsWith(HISTORY_PREFIX)),
-    [snapshot.accounts],
+    () => accountFilterOptions({ accounts: allAccounts, transactions: snapshot.transactions }),
+    [allAccounts, snapshot.transactions],
   );
   const toast = useToast();
   const tip = useMerchantTip();
@@ -63,7 +67,7 @@ export const Transactions = () => {
   const query = useMemo(
     () =>
       knownIdsOnly(rawQuery, {
-        accountIds: new Set(accounts.map((a) => a.id)),
+        accountIds: new Set(accounts.flatMap((a) => a.accountIds)),
         categoryIds: new Set(categories.map((c) => c.id)),
         tagIds: new Set(tags.map((t) => t.id)),
       }),

@@ -43,6 +43,7 @@ export interface FlowOptions {
   today?: IsoDate;
   projected?: boolean;
   plan?: Record<string, number>;
+  upcomingIncome?: boolean;
 }
 
 interface Entry {
@@ -146,7 +147,7 @@ export const cashFlow = (
   snapshot: Snapshot,
   from: IsoDate,
   to: IsoDate,
-  { today, projected = false, plan = {} }: FlowOptions = {},
+  { today, projected = false, plan = {}, upcomingIncome = true }: FlowOptions = {},
 ): CashFlow => {
   const byId = new Map(snapshot.categories.map((c) => [c.id, c]));
   const incomeMap = new Map<string, Entry>();
@@ -158,7 +159,7 @@ export const cashFlow = (
     add(incomeMap, byId.get(t.categoryId ?? ""), t.amountCents);
   }
   const open = today !== undefined && today >= from && today < to;
-  if (open) addUpcomingIncome(snapshot, today, to, incomeMap);
+  if (open && upcomingIncome) addUpcomingIncome(snapshot, today, to, incomeMap);
   if (projected && open) {
     addUpcomingBills(snapshot, today, to, expenseMap);
     addRest(snapshot, from, to, today, byId, expenseMap);

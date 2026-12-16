@@ -1,4 +1,7 @@
 import {
+  type BreakdownSlice,
+  breakdownView,
+  calendarView,
   daysBetween,
   invalidInput,
   monthEnd,
@@ -32,11 +35,36 @@ const row = s.obj({
   tone: s.opt(s.nullable(s.oneOf(["over", "under"]))),
 });
 
+const slice = s.obj({
+  category_id: s.nullable(s.str()),
+  name: s.str(),
+  spent_cents: s.cents(),
+});
+
+const breakdown = s.obj({
+  total_cents: s.cents(),
+  slices: s.arr(s.obj({ ...slice.fields, inside: s.opt(s.arr(slice)) })),
+});
+
+const sliceOf = (x: BreakdownSlice) => ({
+  category_id: x.categoryId,
+  name: x.name,
+  spent_cents: x.cents,
+});
+
+const calendar = s.obj({
+  total_cents: s.cents(),
+  future_bill_cents: s.cents(),
+  days: s.arr(s.obj({ date: s.date(), spent_cents: s.cents(), future_bill_cents: s.cents() })),
+});
+
+const EXACT = { whole: false };
+
 export const getSpending = readTool({
   name: "get_spending",
   title: "Spending by category",
   description:
-    "Spending by category for a month or a date range, with each category's usual so far and drift (spent minus usual) in cents. Matches the Cash flow screen.",
+    "Spending by category for a month or a date range, with each category's usual so far and drift (spent minus usual) in cents. With a month, also the month's Breakdown and calendar day totals, in exact cents from the same views as the Spending screen.",
   input: s.obj({
     month: s.describe(s.opt(s.month()), "A month like 2030-12. Give this, or from and to."),
     from: s.describe(s.opt(s.date()), "First day of a range at most two years long."),
@@ -50,6 +78,8 @@ export const getSpending = readTool({
     to: s.str(),
     total_cents: s.cents(),
     usual_total_cents: s.cents(),
+    breakdown: s.opt(breakdown),
+    calendar: s.opt(calendar),
     ...pageOf(row),
   }),
   async run(input, ctx) {
@@ -81,12 +111,43 @@ export const getSpending = readTool({
       drift_cents: f.driftCents,
       ...(detailed ? { group: names.get(f.categoryId)?.group ?? f.categoryId, tone: f.tone } : {}),
     }));
+    const month = input.month;
+    const monthly = month
+      ? {
+          breakdown: breakdownView(snapshot, `${month}-01`, monthEnd(month), EXACT),
+          calendar: calendarView(snapshot, month, ctx.today, EXACT),
+        }
+      : null;
     return {
       currency: CURRENCY,
       from,
       to,
-      total_cents: figures.reduce((sum, f) => sum + f.spentCents, 0),
+      total_cents: monthly
+        ? monthly.breakdown.totalCents
+        : figures.reduce((sum, f) => sum + f.spentCents, 0),
       usual_total_cents: figures.reduce((sum, f) => sum + (f.usualCents ?? 0), 0),
+      ...(monthly
+        ? {
+            breakdown: {
+              total_cents: monthly.breakdown.totalCents,
+              slices: monthly.breakdown.slices.map((x) => ({
+                ...sliceOf(x),
+                ...(x.inside ? { inside: x.inside.map(sliceOf) } : {}),
+              })),
+            },
+            calendar: {
+              total_cents: monthly.calendar.totalCents,
+              future_bill_cents: monthly.calendar.futureBillCents,
+              days: monthly.calendar.days
+                .filter((d) => d.inMonth)
+                .map((d) => ({
+                  date: d.date,
+                  spent_cents: d.spentCents,
+                  future_bill_cents: d.futureBillCents,
+                })),
+            },
+          }
+        : {}),
       ...paginate(rows, { limit, offset, query }),
     };
   },

@@ -1,4 +1,4 @@
-import { addDays, addMonths, monthEnd, monthOf } from "../dates.ts";
+import { addMonths, monthEnd, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Transaction } from "../domain.ts";
 import { median } from "./stats.ts";
 
@@ -14,9 +14,6 @@ const WINDOW_MONTHS = 6;
 const MIN_PAYMENT_MONTHS = 3;
 const RECENT_MONTHS = 3;
 const FEE_SHARE = 0.2;
-const MAIN_SHARE = 0.6;
-const PAID_SHARE = 0.8;
-const NEAR_SHARE = 0.5;
 const DAY_SPREAD = 5;
 const END_SPREAD = 2;
 
@@ -85,17 +82,3 @@ export const monthlyBill = (charges: Transaction[], today: IsoDate): MonthlyBill
     nextDate: dueDateIn(addMonths(monthOf(last.date), 1), day),
   };
 };
-
-export const monthPaid = (monthCharges: Transaction[], expectedCents: number): boolean => {
-  const counted = withoutFees(monthCharges, expectedCents);
-  const total = counted.reduce((sum, t) => sum + cents(t), 0);
-  const main = counted.length > 0 ? cents(mainCharge(counted)) : 0;
-  return total >= expectedCents * PAID_SHARE || main >= expectedCents * MAIN_SHARE;
-};
-
-export const paysAbout = (charge: Transaction, expectedCents: number): boolean =>
-  Math.abs(cents(charge) - expectedCents) <= expectedCents * NEAR_SHARE;
-
-export const inDueWindow = (charge: Transaction, due: IsoDate): boolean =>
-  monthOf(charge.date) === monthOf(due) ||
-  (charge.date < due && charge.date >= addDays(due, -DAY_SPREAD));

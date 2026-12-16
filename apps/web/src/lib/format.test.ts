@@ -5,10 +5,10 @@ import {
   formatDollars,
   formatNet,
   formatSigned,
-  rowsToShow,
-  rowsToTotal,
+  rowShown,
   setShowCents,
   signed,
+  totalShown,
 } from "./format.ts";
 
 afterEach(() => setShowCents(false));
@@ -43,28 +43,11 @@ describe("show cents", () => {
     expect(signed(-12_345)).toBe("$123.45");
   });
 
-  it("rounds rows to whole dollars that add up, and keeps exact cents when shown", () => {
-    const rows = [3_340, 3_330, 3_330];
-    expect(rowsToShow(rows)).toEqual([3_400, 3_300, 3_300]);
-    expect(rowsToShow([-89_750])).toEqual([-89_800]);
+  it("rounds each row once and each total from its exact sum once", () => {
+    expect([-250, -149, -150, 2_499].map(rowShown)).toEqual([-300, -100, -200, 2_500]);
+    expect(totalShown([-250, -149, -150])).toBe(-500);
     setShowCents(true);
-    expect(rowsToShow(rows)).toEqual(rows);
-  });
-});
-
-describe("rowsToTotal", () => {
-  it("rounds rows so they add up to a whole-dollar total", () => {
-    expect(rowsToTotal([3_340, 3_340, 3_340], 10_000)).toEqual([3_400, 3_300, 3_300]);
-    expect(rowsToTotal([3_360, 3_360, 3_360], 10_000)).toEqual([3_400, 3_300, 3_300]);
-    expect(rowsToTotal([-2_550, 12_550], 10_000)).toEqual([-2_500, 12_500]);
-  });
-
-  it("rounds on their own when the total is not their sum", () => {
-    expect(rowsToTotal([1_040, 2_060], 9_900)).toEqual([1_000, 2_100]);
-  });
-
-  it("keeps exact cents when shown", () => {
-    setShowCents(true);
-    expect(rowsToTotal([3_340, 3_340], 6_700)).toEqual([3_340, 3_340]);
+    expect(rowShown(-149)).toBe(-149);
+    expect(totalShown([-250, -149])).toBe(-399);
   });
 });

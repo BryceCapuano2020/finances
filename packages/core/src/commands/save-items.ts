@@ -24,7 +24,7 @@ export const existence = (current: ChangeRecord | null, input: Created, what: st
 const defined = <T extends object>(value: T) =>
   Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined));
 
-export interface CategorySave extends Created {
+interface CategorySave extends Created {
   name?: string;
   group?: string;
   kind?: "income" | "expense" | "transfer";
@@ -71,7 +71,7 @@ export const saveCategory: Command<CategorySave> = {
   },
 };
 
-export interface TagSave extends Created {
+interface TagSave extends Created {
   name: string;
 }
 
@@ -97,7 +97,7 @@ export const saveTag: Command<TagSave> = {
   },
 };
 
-export interface GoalSave extends Created {
+interface GoalSave extends Created {
   name?: string;
   target_cents?: number;
   current_cents?: number;

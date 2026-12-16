@@ -9,6 +9,7 @@ import {
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
 import type { Env } from "../env.ts";
+import { withMergedAccounts } from "../merged-accounts.ts";
 import { boundedInt } from "../parse.ts";
 import { changeRoutes } from "./changes.ts";
 import { ledgerAccountHistoryRoutes } from "./ledger-account-history.ts";
@@ -63,7 +64,18 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
     if (limit === null) return bad("limit must be an integer from 1 to 500");
     const offset = parseOffset(c.req.query("offset"));
     if (offset === null) return bad("offset must be an integer from 0 to 1000000");
-    return c.json(await store().transactions({ ...query, limit, offset }));
+    const ledger = store();
+    const accountIds = query.accountIds?.length
+      ? withMergedAccounts(await ledger.accounts(), query.accountIds)
+      : query.accountIds;
+    return c.json(
+      await ledger.transactions({
+        ...query,
+        ...(accountIds ? { accountIds } : {}),
+        limit,
+        offset,
+      }),
+    );
   });
 
   const refusal = (outcome: { code: string; message: string }) =>

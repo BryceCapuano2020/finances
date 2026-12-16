@@ -4,8 +4,10 @@ import { DEMO_TODAY } from "../demo/today.ts";
 import { cashFlow } from "../flows/cash-flow.ts";
 import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
+import { billsView } from "../views/bills.ts";
 import { categoryAverages, flexibleAverage, projectedFlexibleCents } from "./averages.ts";
-import { billsLeftCents, calendarMonth, upcomingBillCents } from "./calendar.ts";
+import { billsLeftCents } from "./bills.ts";
+import { calendarMonth, upcomingBillCents } from "./calendar.ts";
 import { projectedSpendCents, rangeAverages, vsAverageCents } from "./figures.ts";
 import { includedFlexible } from "./flexible.ts";
 import { heroFigures } from "./hero.ts";
@@ -136,24 +138,25 @@ describe("rangeAverages for a finished month", () => {
 });
 
 describe("bills due", () => {
-  it("lists the insurance bill on the calendar, in bills left and in the projection", () => {
-    const due = calendarMonth(snapshot, month, DEMO_TODAY).find((d) => d.date === "2030-12-20");
-    expect(due?.bills).toMatchObject([{ categoryId: "insurance", amountCents: 45000 }]);
-    expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBeGreaterThan(45000);
-    const flow = cashFlow(snapshot, `${month}-01`, `${month}-31`, {
-      today: DEMO_TODAY,
-      projected: true,
-    });
-    expect(flow.nodes.find((n) => n.categoryId === "insurance")?.valueCents).toBe(45000);
+  it("keeps Bills left to the Bills card while the calendar lists every unpaid bill (owner decision 2026-12-15)", () => {
+    const onCalendar = calendarMonth(snapshot, month, DEMO_TODAY)
+      .filter((d) => d.inMonth)
+      .flatMap((d) => d.bills.filter((b) => !b.paid))
+      .reduce((total, b) => total + b.amountCents, 0);
+    expect(onCalendar).toBe(16600);
+    expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBe(1600);
+    expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBe(
+      billsView(snapshot, month, DEMO_TODAY, { whole: false }).leftCents,
+    );
   });
 
-  it("is the bills due and no more, so a paid bill adds nothing", () => {
+  it("projects every bill due, fixed or not, beyond Bills left (owner decision 2026-12-15)", () => {
     const due = [...upcomingBillCents(snapshot, month, DEMO_TODAY).values()].reduce(
       (a, b) => a + b,
       0,
     );
-    expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBe(due);
-    expect(due).toBe(46599);
+    expect(due).toBe(16600);
+    expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBeLessThan(due);
   });
 
   it("does not go up when the paid rent moves to Shopping", () => {
@@ -185,5 +188,11 @@ describe("vsAverageCents", () => {
     expect(vsAverageCents(21040, 7130)).toBe(13900);
     expect(vsAverageCents(-72500, 25900)).toBe(-98400);
     expect(vsAverageCents(100, 100)).toBe(0);
+  });
+});
+
+describe("vsAverageCents rounds once", () => {
+  it("subtracts exact cents before rounding", () => {
+    expect(vsAverageCents(10551, 10049)).toBe(500);
   });
 });

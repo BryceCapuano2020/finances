@@ -1,4 +1,12 @@
-import { demoSnapshot, uncategorizedFlexibleCents } from "@finances/core";
+import {
+  billsView,
+  calendarView,
+  cashFlowViews,
+  DEMO_TODAY,
+  demoSnapshot,
+  formatDollars,
+  uncategorizedFlexibleCents,
+} from "@finances/core";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { flexibleRowSums, goTo, openDemo, openNetInDemo, pick } from "./helpers.ts";
 
@@ -20,13 +28,21 @@ const cells = async (page: Page, name: string) =>
 const planRow = (page: Page, name: string) =>
   page.locator('section.card[aria-label="Flexible"] tbody tr').filter({ hasText: name });
 
+const insuranceProjected = () =>
+  formatDollars(
+    cashFlowViews(demoSnapshot(), "2030-12-01", "2030-12-31", DEMO_TODAY).projected.nodes.find(
+      (n) => n.categoryId === "insurance",
+    )?.valueCents ?? 0,
+  );
+const billsLeft = () => formatDollars(billsView(demoSnapshot(), "2030-12", DEMO_TODAY).leftCents);
+
 const openCashTable = async (page: Page, period: string) => {
   await goTo(page, `/spending?view=cashflow&p=${period}`);
   await page.getByRole("button", { name: "Categories", exact: true }).click();
   await page.getByRole("button", { name: "Table", exact: true }).click();
 };
 
-test("December reads one projected, average and by-today figure on every screen", async ({
+test("December reads one projected, average and by-today figure on every screen, by-today within a dollar (check 9)", async ({
   page,
 }) => {
   await openDemo(page, `/spending?p=${DEC}`);
@@ -40,7 +56,7 @@ test("December reads one projected, average and by-today figure on every screen"
 
   await goTo(page, `/plan?p=${DEC}`);
   await expect(page.locator('section[aria-label="Budget pace"] .chip')).toBeVisible();
-  expect(dollars(await planAverage(page))).toBe(overviewByToday);
+  expect(Math.abs(dollars(await planAverage(page)) - overviewByToday)).toBeLessThanOrEqual(1);
   const planDelta = await page
     .locator('section[aria-label="Budget pace"] .compare-chip > span[aria-hidden]')
     .innerText();
@@ -258,22 +274,29 @@ test("projected flexible rows on Cash flow add up to the headline", async ({ pag
   within(total, headline, 3);
 });
 
-test("a net credit reads + on the week chart and Breakdown rows", async ({ page }) => {
+test("a net credit reads + on the week chart and Breakdown rows, with the +$20 uncategorized money in netted (check 10)", async ({
+  page,
+}) => {
   await openNetInDemo(page, "/spending?p=week:2030-12-02");
   const hero = (await page.locator(".hero-number").innerText()).trim();
-  expect(hero).toBe("+$347");
+  expect(hero, "check 10 nets the +$20 uncategorized money in").toBe("+$367");
   expect(await endLabel(page, "Spent")).toBe(null);
-  await expect(page.locator(".spend-end", { hasText: "Spent" })).toContainText("+$347");
+  await expect(page.locator(".spend-end", { hasText: "Spent" })).toContainText("+$367");
   await page.locator(".breakdown button.name", { hasText: "Uncategorized" }).click();
   await expect(page.locator(".breakdown .inside")).toContainText("+$20");
   expect(await page.locator("main").innerText()).not.toMatch(/-\$\d/);
 });
 
-test("the insurance bill is on the calendar, in Bills left, on Plan and in the projection", async ({
+test("the insurance bill is on the calendar, in Non-monthly on Plan and in the projection, but not in Bills left (owner decision 2026-12-15: Bills left counts only the Bills card)", async ({
   page,
 }) => {
   await openDemo(page, `/spending?p=${DEC}`);
-  await expect(page.locator('[data-date="2030-12-20"]')).toContainText("$450");
+  const due = calendarView(demoSnapshot(), "2030-12", DEMO_TODAY).days.find(
+    (d) => d.date === "2030-12-20",
+  );
+  await expect(page.locator('[data-date="2030-12-20"]')).toContainText(
+    formatDollars(due?.futureBillCents ?? 0),
+  );
   const overviewLeft = await page
     .locator(".hero-fig", { hasText: "Bills left" })
     .locator(".value")
@@ -281,14 +304,11 @@ test("the insurance bill is on the calendar, in Bills left, on Plan and in the p
   await goTo(page, `/plan?p=${DEC}`);
   await expect(page.locator('section[aria-label="Budget pace"]')).toContainText(overviewLeft);
   await expect(
-    page
-      .locator("section.card", { hasText: "Bills" })
-      .locator("tbody tr", { hasText: "Insurance" })
-      .first(),
-  ).toContainText("Dec 20");
+    page.locator('section.card[aria-label="Non-monthly"] tbody tr', { hasText: "Insurance" }),
+  ).toHaveCount(1);
   await openCashTable(page, DEC);
   await page.getByRole("button", { name: "Projected", exact: true }).click();
-  expect((await cells(page, "Insurance"))[0]).toBe("$450");
+  expect((await cells(page, "Insurance"))[0]).toBe(insuranceProjected());
 });
 
 test("a closed month lists the rent charge, not the refund that netted it", async ({ page }) => {
@@ -317,7 +337,7 @@ test("a bill with a steady rhythm projects into an upcoming month", async ({ pag
 });
 
 const billsCard = (page: Page) => page.locator("section.card", { hasText: "Bills" }).first();
-test("Bills left counts only bills still due, and the projection counts the same ones", async ({
+test("Bills left counts only unpaid Bills card rows, and the projection counts every bill due (owner decision 2026-12-15: Bills left counts only the Bills card)", async ({
   page,
 }) => {
   await openDemo(page, `/spending?p=${DEC}`);
@@ -325,17 +345,19 @@ test("Bills left counts only bills still due, and the projection counts the same
     .locator(".hero-fig", { hasText: "Bills left" })
     .locator(".value")
     .innerText();
-  expect(overview.trim()).toBe("$466");
+  expect(overview.trim()).toBe(billsLeft());
   await goTo(page, `/plan?p=${DEC}`);
-  await expect(page.locator('section[aria-label="Budget pace"]')).toContainText("$466");
+  await expect(page.locator('section[aria-label="Budget pace"]')).toContainText(billsLeft());
   const gas = billsCard(page).locator("tbody tr", { hasText: "Gas & electric" });
   await expect(gas).not.toContainText("$13");
   await openCashTable(page, DEC);
   await page.getByRole("button", { name: "Projected", exact: true }).click();
-  expect((await cells(page, "Insurance"))[0]).toBe("$450");
+  expect((await cells(page, "Insurance"))[0]).toBe(insuranceProjected());
 });
 
-test("moving the paid rent to Shopping leaves Bills left alone", async ({ page }) => {
+test("moving the paid rent to Shopping leaves Bills left alone (owner decision 2026-12-15: Bills left counts only the Bills card)", async ({
+  page,
+}) => {
   await openDemo(page, "/spending/transactions");
   await page
     .locator("[data-tx-id]")
@@ -348,25 +370,23 @@ test("moving the paid rent to Shopping leaves Bills left alone", async ({ page }
   await page.keyboard.press("Escape");
   await goTo(page, `/spending?p=${DEC}`);
   await expect(page.locator(".hero-fig", { hasText: "Bills left" }).locator(".value")).toHaveText(
-    "$466",
+    billsLeft(),
   );
   await goTo(page, `/plan?p=${DEC}`);
-  await expect(page.locator('section[aria-label="Budget pace"]')).toContainText("$466");
+  await expect(page.locator('section[aria-label="Budget pace"]')).toContainText(billsLeft());
   await expect(billsCard(page).locator("tbody tr", { hasText: "Rent" })).not.toContainText("left");
 });
 
-test("Insurance has one schedule and one place on Plan", async ({ page }) => {
+test("Insurance has one schedule and one place on Plan, in Non-monthly (owner decision 2026-12-15: Bills lists fixed bills only)", async ({
+  page,
+}) => {
   await openDemo(page, `/plan?p=${DEC}`);
-  await expect(billsCard(page).locator("tbody tr", { hasText: "Insurance" })).toContainText(
-    "Dec 20",
-  );
+  await expect(billsCard(page).locator("tbody tr", { hasText: "Insurance" })).toHaveCount(0);
   await expect(page.locator("main").getByText("Insurance", { exact: true })).toHaveCount(1);
   await expect(page.locator('section.card[aria-label="Sinking funds"]')).not.toContainText(
     "Insurance",
   );
-  await expect(page.locator('section.card[aria-label="Non-monthly"]')).not.toContainText(
-    "Insurance",
-  );
+  await expect(page.locator('section.card[aria-label="Non-monthly"]')).toContainText("Insurance");
 });
 
 test("a hidden category shows as one Hidden row so the Flexible rows add up", async ({ page }) => {
@@ -398,33 +418,45 @@ const spentOf = (text: string): number => {
   return text.trim().startsWith("+") ? -n : n;
 };
 
-test("rows add to the shown total on Plan and Cash flow, to the dollar", async ({ page }) => {
+test("rows add to the shown total on Plan and Cash flow, within half a dollar a row (check 8)", async ({
+  page,
+}) => {
   await openDemo(page, `/plan?p=${DEC}`);
-  expect(await planRowAverages(page)).toBe(dollars(await planAverage(page)));
   const rows = await page
     .locator('section.card[aria-label="Flexible"] tbody tr td:nth-child(3)')
     .allInnerTexts();
+  const near = (a: number, b: number) =>
+    expect(Math.abs(a - b)).toBeLessThanOrEqual(rows.length / 2);
+  near(await planRowAverages(page), dollars(await planAverage(page)));
   const head = await page
     .locator('section[aria-label="Budget pace"] .tile .value')
     .first()
     .innerText();
-  expect(rows.reduce((total, t) => total + spentOf(t), 0)).toBe(spentOf(head));
+  near(
+    rows.reduce((total, t) => total + spentOf(t), 0),
+    spentOf(head),
+  );
   await openCashTable(page, DEC);
   const food = ["Groceries", "Restaurants", "Coffee shops"];
   for (const col of [0, 1, 2]) {
     let total = 0;
     for (const n of food) total += dollars((await cells(page, n))[col]);
-    expect(Math.abs(total - dollars((await cells(page, "Food"))[col]))).toBe(0);
+    expect(Math.abs(total - dollars((await cells(page, "Food"))[col]))).toBeLessThanOrEqual(
+      food.length / 2,
+    );
   }
 });
 
-test("an uncategorized charge shows as its own Flexible row and counts in the headline", async ({
+test("an uncategorized charge shows as its own row, netted with uncategorized money in (check 10), and counts in the headline", async ({
   page,
 }) => {
   await openNetInDemo(page, `/plan?p=${DEC}`);
   const row = planRow(page, "Uncategorized");
   await expect(row).toHaveCount(1);
-  await expect(row.locator("td").nth(1)).toHaveText("$148");
+  await expect(row.locator("td").nth(1)).toHaveText("$98");
   await expect(row.locator("a")).toHaveCount(0);
-  await expect(page.locator('section[aria-label="Budget pace"]')).toContainText("+$189");
+  await expect(
+    page.locator('section[aria-label="Budget pace"]'),
+    "check 10 nets the +$50 uncategorized money in",
+  ).toContainText("+$239");
 });

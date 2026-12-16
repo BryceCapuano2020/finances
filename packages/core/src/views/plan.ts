@@ -1,0 +1,281 @@
+import { type CategoryAverage, categoryAverages, flexibleAverage } from "../budget/averages.ts";
+import { billRows } from "../budget/bills.ts";
+import { budgetFor } from "../budget/for-month.ts";
+import { countedSpending, UNCATEGORIZED } from "../budget/spend.ts";
+import type { Category, IsoDate, IsoMonth, Snapshot, Variability } from "../domain.ts";
+import { differenceCents, shownCents, type ViewOptions } from "./rounding.ts";
+
+export const UNCATEGORIZED_ROW = "uncategorized";
+
+export interface PlanRowView {
+  id: string;
+  name: string;
+  planCents: number;
+  rolloverCents: number;
+  spentCents: number;
+  leftCents: number;
+  overCents: number;
+  unplanned: boolean;
+  editPlanCents: number;
+  hidden?: true;
+  avgMonthCents?: number;
+  avgToDateCents?: number;
+  vsAvgCents?: number;
+}
+
+export interface SectionAverages {
+  spentCents: number;
+  avgMonthCents: number;
+  avgToDateCents: number;
+}
+
+export interface FlexibleTile extends SectionAverages {
+  vsAvgCents: number;
+}
+
+export interface PlanSectionView {
+  key: SectionKey;
+  label: string;
+  rows: PlanRowView[];
+  plannedCents: number;
+  spentCents: number;
+  leftCents: number;
+  avg?: SectionAverages;
+}
+
+export interface PlanTop {
+  plannedCents: number;
+  spentCents: number;
+  leftCents: number;
+}
+
+export interface PlanView {
+  sections: PlanSectionView[];
+  top: PlanTop;
+  flexibleTile?: FlexibleTile;
+}
+
+export interface PlanOptions extends ViewOptions {
+  showUnused?: boolean;
+  keep?: Set<string>;
+  averages?: boolean;
+  today?: IsoDate;
+  historyFrom?: IsoDate;
+}
+
+export type SectionKey = Variability | "unplanned";
+
+const SECTIONS: { key: SectionKey; label: string }[] = [
+  { key: "fixed", label: "Fixed" },
+  { key: "flexible", label: "Flexible" },
+  { key: "non_monthly", label: "Non-monthly" },
+  { key: "unplanned", label: "Unplanned" },
+];
+
+interface Exact {
+  avgMonthCents: number;
+  avgToDateCents: number;
+  view: PlanRowView;
+  capCents: number;
+  spentCents: number;
+}
+
+const isBudgeted = (c: Category): boolean => !c.disabled && c.kind === "expense";
+
+export interface PlanRowInput {
+  id: string;
+  name: string;
+  planCents: number;
+  rolloverCents: number;
+  spentCents: number;
+  whole?: boolean;
+}
+
+export const planRowView = ({
+  id,
+  name,
+  planCents,
+  rolloverCents,
+  spentCents,
+  whole = true,
+}: PlanRowInput): PlanRowView => {
+  const cap = planCents + rolloverCents;
+  return {
+    id,
+    name,
+    planCents: shownCents(planCents, whole),
+    rolloverCents: shownCents(rolloverCents, whole),
+    spentCents: shownCents(spentCents, whole),
+    leftCents: Math.max(0, differenceCents(cap, spentCents, whole)),
+    overCents: Math.max(0, differenceCents(spentCents, cap, whole)),
+    unplanned: cap <= 0 && planCents <= 0,
+    editPlanCents: planCents,
+  };
+};
+
+const sum = (cents: number[]): number => cents.reduce((a, b) => a + b, 0);
+
+interface Average {
+  avgMonthCents: number;
+  avgToDateCents: number;
+}
+
+const NO_AVERAGE: Average = { avgMonthCents: 0, avgToDateCents: 0 };
+
+const exactRow = (
+  id: string,
+  name: string,
+  planCents: number,
+  rolloverCents: number,
+  spentCents: number,
+  whole: boolean,
+  average?: Average,
+  hidden = false,
+): Exact => {
+  const avg = average ?? NO_AVERAGE;
+  const view = planRowView({ id, name, planCents, rolloverCents, spentCents, whole });
+  return {
+    capCents: planCents + rolloverCents,
+    spentCents,
+    ...avg,
+    view: {
+      ...view,
+      ...(hidden ? { hidden: true as const } : {}),
+      ...(average
+        ? {
+            avgMonthCents: shownCents(avg.avgMonthCents, whole),
+            avgToDateCents: shownCents(avg.avgToDateCents, whole),
+            vsAvgCents: differenceCents(spentCents, avg.avgToDateCents, whole),
+          }
+        : {}),
+    },
+  };
+};
+
+const HIDDEN_ROW = "hidden";
+
+export const planView = (
+  snapshot: Snapshot,
+  month: IsoMonth,
+  {
+    whole = true,
+    showUnused = true,
+    keep,
+    averages = false,
+    today = snapshot.asOf,
+    historyFrom,
+  }: PlanOptions = {},
+): PlanView => {
+  const counted = countedSpending(snapshot, month, true);
+  const known = new Set(snapshot.categories.map((c) => c.id));
+  const spent = new Map<string, number>();
+  for (const t of counted) {
+    const id = known.has(t.categoryId ?? "") ? (t.categoryId ?? "") : UNCATEGORIZED_ROW;
+    spent.set(id, (spent.get(id) ?? 0) - t.amountCents);
+  }
+  const lines = new Map(budgetFor(snapshot, month).map((l) => [l.categoryId, l]));
+  const off = new Set(snapshot.budgetSettings?.offCategoryIds);
+  const avgOf = new Map<string, CategoryAverage>(
+    averages ? categoryAverages(snapshot, month, today).map((a) => [a.categoryId, a]) : [],
+  );
+  const averageFor = (id: string, key = id): Average | undefined =>
+    averages ? { ...NO_AVERAGE, ...avgOf.get(key) } : undefined;
+  const bills = new Map(billRows(snapshot, month, today).map((b) => [b.categoryId, b]));
+  const sectionOf = (c: Category): Variability => c.variability ?? "flexible";
+  const exactRows = new Map<SectionKey, Exact[]>();
+  const put = (key: SectionKey, row: Exact) =>
+    exactRows.set(key, [...(exactRows.get(key) ?? []), row]);
+  for (const c of snapshot.categories.filter((cat) => isBudgeted(cat) && !off.has(cat.id))) {
+    const line = lines.get(c.id);
+    const bill = c.variability === "fixed" ? bills.get(c.id) : undefined;
+    const row = exactRow(
+      c.id,
+      c.name,
+      bill ? (bill.paidCents ?? bill.planCents) : (line?.plannedCents ?? 0),
+      bill ? 0 : (line?.rolloverCents ?? 0),
+      bill ? (bill.paidCents ?? 0) : (spent.get(c.id) ?? 0),
+      whole,
+      averageFor(c.id),
+    );
+    if (bill) row.view.editPlanCents = bill.lineCents;
+    const used = row.capCents + row.spentCents !== 0;
+    const key = sectionOf(c);
+    const idle = key === "non_monthly" && !used && !keep?.has(c.id);
+    const loose = !averages && key !== "fixed" && row.view.editPlanCents <= 0 && !idle;
+    if (showUnused || keep?.has(c.id) || used) put(loose ? "unplanned" : key, row);
+  }
+  const lost = spent.get(UNCATEGORIZED_ROW) ?? 0;
+  const lostAverage = averageFor(UNCATEGORIZED_ROW, UNCATEGORIZED);
+  if (lost !== 0 || (lostAverage?.avgMonthCents ?? 0) > 0)
+    put(
+      averages ? "flexible" : "unplanned",
+      exactRow(UNCATEGORIZED_ROW, UNCATEGORIZED, 0, 0, lost, whole, lostAverage),
+    );
+  const hiddenIds = snapshot.categories
+    .filter(
+      (c) => c.disabled && c.kind === "expense" && c.variability === "flexible" && !off.has(c.id),
+    )
+    .map((c) => c.id);
+  if (hiddenIds.length > 0) {
+    const hiddenSpent = sum(hiddenIds.map((id) => spent.get(id) ?? 0));
+    const mine = hiddenIds.map((id) => averageFor(id) ?? NO_AVERAGE);
+    const hiddenAverage = averages
+      ? {
+          avgMonthCents: sum(mine.map((a) => a.avgMonthCents)),
+          avgToDateCents: sum(mine.map((a) => a.avgToDateCents)),
+        }
+      : undefined;
+    const row = exactRow(HIDDEN_ROW, "Hidden", 0, 0, hiddenSpent, whole, hiddenAverage, true);
+    const idle = hiddenSpent === 0 && (hiddenAverage?.avgMonthCents ?? 0) === 0;
+    if (averages ? !idle || showUnused : hiddenSpent !== 0)
+      put(averages ? "flexible" : "unplanned", row);
+  }
+
+  const sections = SECTIONS.flatMap(({ key, label }): PlanSectionView[] => {
+    const rows = exactRows.get(key) ?? [];
+    if (rows.length === 0) return [];
+    const cap = sum(rows.map((r) => r.capCents));
+    const out = sum(rows.map((r) => r.spentCents));
+    return [
+      {
+        key,
+        label,
+        rows: rows.map((r) => r.view),
+        plannedCents: shownCents(cap, whole),
+        spentCents: shownCents(out, whole),
+        leftCents: differenceCents(cap, out, whole),
+        ...(averages
+          ? {
+              avg: {
+                spentCents: shownCents(out, whole),
+                avgMonthCents: shownCents(sum(rows.map((r) => r.avgMonthCents)), whole),
+                avgToDateCents: shownCents(sum(rows.map((r) => r.avgToDateCents)), whole),
+              },
+            }
+          : {}),
+      },
+    ];
+  });
+  const all = [...exactRows.values()].flat();
+  const planned$ = sum(all.map((r) => r.capCents));
+  const spent$ = sum(all.map((r) => r.spentCents));
+  const flexible = averages ? flexibleAverage(snapshot, month, today, historyFrom) : null;
+  return {
+    sections,
+    top: {
+      plannedCents: shownCents(planned$, whole),
+      spentCents: shownCents(spent$, whole),
+      leftCents: differenceCents(planned$, spent$, whole),
+    },
+    ...(flexible
+      ? {
+          flexibleTile: {
+            spentCents: shownCents(flexible.spentCents, whole),
+            avgMonthCents: shownCents(flexible.monthCents, whole),
+            avgToDateCents: shownCents(flexible.toDateCents, whole),
+            vsAvgCents: differenceCents(flexible.spentCents, flexible.toDateCents, whole),
+          },
+        }
+      : {}),
+  };
+};

@@ -1,5 +1,6 @@
 import {
   accountDisplayName,
+  accountFilterOptions,
   groupAccounts,
   isDebt,
   pageLimit,
@@ -7,6 +8,7 @@ import {
   readCursor,
   arg as s,
 } from "@finances/core";
+import { loadSnapshot } from "./load.ts";
 import { CURRENCY, FORMAT, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
 const row = s.obj({
@@ -28,16 +30,22 @@ const row = s.obj({
   updated_at: s.opt(s.str()),
 });
 
+const filterEntry = s.obj({ id: s.str(), name: s.str(), account_ids: s.arr(s.str()) });
+
 export const listAccounts = readTool({
   name: "list_accounts",
   title: "List accounts",
-  description: `Accounts with type, balance, source and sync state. Hidden and closed accounts appear only with include_hidden. ${THIRD_PARTY_TEXT}`,
+  description: `Accounts with type, balance, source and sync state, plus filter_entries: the account names the Transactions filter lists, each with every account id behind it. Hidden and closed accounts appear only with include_hidden. ${THIRD_PARTY_TEXT}`,
   input: s.obj({
     include_hidden: s.opt(s.bool()),
     ...PAGING,
     response_format: FORMAT,
   }),
-  output: s.obj({ currency: s.str(), ...pageOf(row) }),
+  output: s.obj({
+    currency: s.str(),
+    filter_entries: s.arr(filterEntry),
+    ...pageOf(row),
+  }),
   async run(input, ctx) {
     const all = await ctx.ledger.accounts();
     const shown = input.include_hidden ? all : all.filter((a) => !a.closedOn && !a.hidden);
@@ -73,8 +81,14 @@ export const listAccounts = readTool({
           }
         : {}),
     }));
+    const filterEntries = accountFilterOptions(await loadSnapshot(ctx));
     return {
       currency: CURRENCY,
+      filter_entries: filterEntries.map((o) => ({
+        id: o.id,
+        name: o.name,
+        account_ids: o.accountIds,
+      })),
       ...paginate(rows.slice(0, limit + 1), {
         limit,
         offset,

@@ -1,4 +1,4 @@
-import { type Period, vsAverageCents } from "@finances/core";
+import type { Period } from "@finances/core";
 import {
   type KeyboardEvent,
   type PointerEvent,
@@ -10,7 +10,7 @@ import {
 import { useData } from "../data.tsx";
 import { indexTicks, spreadLabels } from "../lib/chartMath.ts";
 import { formatNet, formatSigned } from "../lib/format.ts";
-import { gapChart, gapSeries, type SpendingChart } from "../lib/hero.ts";
+import { gapChart, gapSeries, heroGap, type SpendingChart } from "../lib/hero.ts";
 import { hoverIndex, hoverLabel, keyStep, tickLabel } from "../lib/heroHover.ts";
 import { leaveRef } from "../lib/motion.ts";
 import { spendChart } from "../lib/spendChart.ts";
@@ -232,8 +232,8 @@ export const PaceChart = ({
               {refAt !== undefined && difference && spentAt !== null ? (
                 <div className="spend-tip-row">
                   <span>Difference</span>
-                  <b className="num" data-cents={vsAverageCents(spentAt, refAt)}>
-                    {formatSigned(vsAverageCents(spentAt, refAt))}
+                  <b className="num" data-cents={heroGap(spentAt, refAt)}>
+                    {formatSigned(heroGap(spentAt, refAt))}
                   </b>
                 </div>
               ) : null}
@@ -258,8 +258,8 @@ export const PaceChart = ({
               {refAt !== undefined && !difference && spentAt !== null ? (
                 <div className="spend-tip-row">
                   <span>Difference</span>
-                  <b className="num" data-cents={vsAverageCents(spentAt, refAt)}>
-                    {formatSigned(vsAverageCents(spentAt, refAt))}
+                  <b className="num" data-cents={heroGap(spentAt, refAt)}>
+                    {formatSigned(heroGap(spentAt, refAt))}
                   </b>
                 </div>
               ) : null}

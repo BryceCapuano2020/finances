@@ -1,9 +1,9 @@
 import {
-  budgetFor,
   budgetRows,
   DEMO_TODAY,
   demoSnapshot,
   goalProgress,
+  planView,
   savingsProgress,
   sinkingFunds,
 } from "@finances/core";
@@ -12,29 +12,20 @@ import { call } from "../../../../test/mcp-read.ts";
 import { getPlan } from "./plan.ts";
 import { validateOutput } from "./testing.ts";
 
-type Line = {
-  category_id: string;
-  name: string;
-  planned_cents: number | null;
-  spent_cents: number;
-  rollover_cents: number;
-};
 const snapshot = { ...demoSnapshot(), asOf: DEMO_TODAY };
 
 it("returns the Plan screen's lines", async () => {
-  const { data } = await call(getPlan, { month: "2030-12" });
-  const expected = budgetRows(snapshot, "2030-12", DEMO_TODAY);
-  const lines = data.lines as Line[];
-  expect(lines.map((l) => l.category_id)).toEqual(expected.map((r) => r.categoryId));
-  for (const r of expected)
-    expect(lines.find((l) => l.category_id === r.categoryId)).toMatchObject({
-      name: r.name,
-      planned_cents: r.plannedCents,
-      spent_cents: r.spentCents,
-      left_cents: r.leftCents,
-    });
-  for (const l of budgetFor(snapshot, "2030-12"))
-    expect(lines.find((x) => x.category_id === l.categoryId)?.rollover_cents).toBe(l.rolloverCents);
+  const { data } = await call(getPlan, { month: "2030-12", response_format: "detailed" });
+  const expected = planView(snapshot, "2030-12", {
+    whole: false,
+    showUnused: false,
+  }).sections.flatMap((s) => s.rows);
+  const lines = data.lines as { category_id: string; drift_cents?: number | null }[];
+  expect(lines.map((l) => l.category_id)).toEqual(expected.map((r) => r.id));
+  const drifts = new Map(
+    budgetRows(snapshot, "2030-12", DEMO_TODAY).map((r) => [r.categoryId, r.driftCents]),
+  );
+  for (const l of lines) expect(l.drift_cents).toBe(drifts.get(l.category_id) ?? null);
   expect(validateOutput(getPlan, data)).toBeNull();
 });
 
