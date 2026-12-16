@@ -34,9 +34,9 @@ describe("the read tools", () => {
       "get_investments",
       "get_plan",
       "get_review_queue",
+      "get_paybacks",
       "list_changes",
       "get_run",
-      "get_paybacks",
     ]);
   });
 

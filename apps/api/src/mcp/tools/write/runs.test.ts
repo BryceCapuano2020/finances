@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { type WriteFixture, writeFixture } from "../../../../test/mcp/write-fixture.ts";
 import type { Outcome } from "../../contract.ts";
+import { getRun as getRunTool } from "../read/run.ts";
+import { validateOutput } from "../read/testing.ts";
 
 const RUN = "close-the-month-2030-12-02";
 const NAME = "Close the month";
@@ -231,5 +233,28 @@ describe("writes in a run", () => {
     const [newest] = await f.batches();
     expect(newest?.sessionId).not.toBe(run.session_id);
     expect(run.change_count).toBe(1);
+  });
+
+  it("refuses a write to an undone run with conflict and leaves it undone", async () => {
+    const f = await writeFixture();
+    value(await start(f));
+    value(await update(f, "t1", { run_id: RUN }));
+    const run = await runOk(f);
+    value(await f.call("undo_change", { session_id: run.session_id }));
+    const before = await f.dump();
+    const refused = await update(f, "t2", { run_id: RUN });
+    expect(!refused.ok && refused.error).toMatchObject({
+      code: "conflict",
+      fix: "Use a new run_id",
+    });
+    expect(await f.dump()).toEqual(before);
+    expect((await runOk(f)).undone).toBe(true);
+  });
+
+  it("returns get_run output that matches its schema", async () => {
+    const f = await writeFixture();
+    value(await start(f));
+    value(await update(f, "t1", { run_id: RUN }));
+    expect(validateOutput(getRunTool, await runOk(f))).toBeNull();
   });
 });

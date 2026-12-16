@@ -1,12 +1,12 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { ORIGIN, testWorker } from "../../test/mcp-worker.ts";
 import { JOB_PROMPTS } from "./prompts/index.ts";
+import { ordered, TOOLS } from "./registry.ts";
 import { PLAID_TOOLS } from "./tools/plaid/index.ts";
 import { READ_TOOLS } from "./tools/read/index.ts";
 import { WRITE_TOOLS } from "./tools/write/index.ts";
 
 const READ_NAMES = READ_TOOLS.map((t) => t.name);
-const AFTER_SYNC = ["get_run", "get_paybacks"];
 const PLAID_NAMES = PLAID_TOOLS.map((t) => t.name);
 
 let w: Awaited<ReturnType<typeof testWorker>>;
@@ -44,12 +44,7 @@ it.each([
   expect(scope).toBe("ledger:read");
   const client = await w.connect(access_token, mode);
   const { tools } = await client.listTools();
-  expect(tools.map((t) => t.name)).toEqual([
-    ...READ_NAMES.filter((n) => !AFTER_SYNC.includes(n)),
-    "list_connections",
-    ...AFTER_SYNC,
-    "ping",
-  ]);
+  expect(tools.map((t) => t.name)).toEqual([...READ_NAMES, "list_connections", "ping"]);
   const result = await client.callTool({ name: "ping", arguments: {} });
   expect(result.structuredContent).toEqual({ accounts: 2 });
   await client.close();
@@ -84,11 +79,7 @@ it("lists and runs write tools for a write grant, with derived schemas", async (
   const client = await w.connect(access_token, { pin: "2026-07-28" });
   const { tools } = await client.listTools();
   expect(tools.map((t) => t.name)).toEqual([
-    ...READ_NAMES.filter((n) => !AFTER_SYNC.includes(n)),
-    ...WRITE_TOOLS.map((t) => t.name).filter((n) => n !== "start_run"),
-    ...PLAID_NAMES,
-    "start_run",
-    ...AFTER_SYNC,
+    ...ordered(TOOLS).map((t) => t.name),
     "ping",
     "test_write",
     "test_undo",

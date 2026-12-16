@@ -16,7 +16,10 @@ export const TOOL_ORDER = [
   "get_investments",
   "get_plan",
   "get_review_queue",
+  "get_paybacks",
   "list_changes",
+  "start_run",
+  "get_run",
   "update_transactions",
   "split_transaction",
   "link_transactions",
@@ -42,9 +45,6 @@ export const TOOL_ORDER = [
   "undo_sync_run",
   "resume_connection",
   "mark_repaired",
-  "start_run",
-  "get_run",
-  "get_paybacks",
 ] as const;
 
 interface Hints {

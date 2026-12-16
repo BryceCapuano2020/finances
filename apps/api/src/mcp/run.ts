@@ -142,6 +142,12 @@ const runWrite = async (
       fix: "Call start_run with this run_id first",
       example: { run_id: runId, name: "Close the month" },
     });
+  if (run?.undone)
+    return fail({
+      code: "conflict",
+      message: `Run ${runId} was undone`,
+      fix: "Use a new run_id",
+    });
   const hash = await argsHash(
     tool.name,
     !ownRun && runId !== undefined ? { ...input, run_id: runId } : input,

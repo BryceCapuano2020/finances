@@ -24,6 +24,7 @@ import {
 import { undoChangeTool } from "./undo.ts";
 
 export const WRITE_TOOLS = [
+  startRunTool,
   updateTransactionsTool,
   splitTransactionTool,
   linkTransactionsTool,
@@ -44,5 +45,4 @@ export const WRITE_TOOLS = [
   setPreferencesTool,
   mergeTransactionsTool,
   mergeAccountsTool,
-  startRunTool,
 ] as ToolDef[];

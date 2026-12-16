@@ -28,7 +28,7 @@ export const READ_TOOLS: readonly ReadToolDef<never, unknown>[] = [
   getInvestments,
   getPlan,
   getReviewQueue,
+  getPaybacks,
   listChanges,
   getRun,
-  getPaybacks,
 ];

@@ -36,4 +36,29 @@ describe("breakingChanges", () => {
     const now = tool({}, { properties: { a: { type: "integer" } } });
     expect(breakingChanges([was], [now])).toEqual(["t changed an input"]);
   });
+
+  const nested = (required: string[], fields: Record<string, unknown>) =>
+    tool({
+      properties: {
+        rows: { type: "array", items: { type: "object", required, properties: fields } },
+      },
+    });
+
+  it("flags a nested output field that stops being required", () => {
+    const was = nested(["id", "n"], { id: { type: "string" }, n: { type: "string" } });
+    const now = nested(["id"], { id: { type: "string" }, n: { type: "string" } });
+    expect(breakingChanges([was], [now])).toEqual(["t changed an output"]);
+  });
+
+  it("lets a nested output field become required", () => {
+    const was = nested(["id"], { id: { type: "string" }, n: { type: "string" } });
+    const now = nested(["id", "n"], { id: { type: "string" }, n: { type: "string" } });
+    expect(breakingChanges([was], [now])).toEqual([]);
+  });
+
+  it("flags a nested output field that is renamed", () => {
+    const was = nested(["id"], { id: { type: "string" } });
+    const now = nested(["key"], { key: { type: "string" } });
+    expect(breakingChanges([was], [now])).toEqual(["t changed an output"]);
+  });
 });

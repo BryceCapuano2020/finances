@@ -37,6 +37,9 @@ const keeps = (was: Schema, now: Schema) =>
 
 const NESTED = ["properties", "required", "items"];
 
+const requiredKept = (a: Record<string, unknown>, b: Record<string, unknown>) =>
+  ((a.required ?? []) as string[]).every((r) => ((b.required ?? []) as string[]).includes(r));
+
 const grows = (was: unknown, now: unknown): boolean => {
   if (same(was, now)) return true;
   const [a, b] = [was, now] as Record<string, unknown>[];
@@ -46,6 +49,7 @@ const grows = (was: unknown, now: unknown): boolean => {
   const [oldFields, newFields] = [a.properties, b.properties] as Record<string, unknown>[];
   return (
     same(rest(a), rest(b)) &&
+    requiredKept(a, b) &&
     Object.entries(oldFields ?? {}).every(([k, v]) => grows(v, newFields?.[k])) &&
     grows(a.items, b.items)
   );
