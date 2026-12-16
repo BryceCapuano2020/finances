@@ -122,3 +122,22 @@ test("Tab with an invalid plan value keeps the input open", async ({ page }) => 
   await expect(page.getByLabel("Plan for Rent")).toBeFocused();
   await expect(page.getByRole("alert")).toBeVisible();
 });
+
+test("an invalid value keeps focus on Tab in the last cell and Shift+Tab in the first", async ({
+  page,
+}) => {
+  const cells = page.locator(
+    'button[aria-label^="Edit plan for "], button[aria-label^="Set plan for "]',
+  );
+  await cells.last().click();
+  await page.locator("input.plan-input").fill("xx");
+  await page.keyboard.press("Tab");
+  await expect(page.locator("input.plan-input")).toBeFocused();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await cells.first().click();
+  await page.locator("input.plan-input").fill("xx");
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator("input.plan-input")).toBeFocused();
+  await expect(page.getByRole("alert")).toBeVisible();
+});

@@ -95,10 +95,9 @@ export const PlanCell = ({
           onKeyDown={(e) => {
             if (e.key === "Tab") {
               const next = neighbourCell(e.currentTarget, e.shiftKey ? -1 : 1);
-              if (!next) return;
-              e.preventDefault();
               commit(false);
-              if (finished.current) next.click();
+              if (!finished.current || next) e.preventDefault();
+              if (finished.current) next?.click();
             }
             if (e.key === "Enter") commit(true);
             if (e.key === "Escape") {
