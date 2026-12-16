@@ -1,8 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
 
-const JAN = "/plan?p=month:2031-01-01";
-const NOV = "/plan?p=month:2030-11-01";
+const JAN = "/budget?p=month:2031-01-01";
+const NOV = "/budget?p=month:2030-11-01";
 const group = (page: Page, name: string) => page.locator(`section.card[aria-label="${name}"]`);
 const row = (page: Page, name: string, category: string) =>
   group(page, name).locator("tbody tr").filter({ hasText: category });
@@ -13,7 +13,7 @@ const tile = (page: Page, label: string) =>
 
 test("Bills left on Plan matches Overview in every month", async ({ page }) => {
   for (const [plan, spending] of [
-    ["/plan", "/spending"],
+    ["/budget", "/spending"],
     [JAN, "/spending?p=month:2031-01-01"],
   ] as const) {
     await openDemo(page, plan);
@@ -26,7 +26,7 @@ test("Bills left on Plan matches Overview in every month", async ({ page }) => {
 });
 
 test("a carried over amount is not shown on the row", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await againstPlan(page);
   const groceries = row(page, "Flexible", "Groceries");
   await expect(groceries.locator(".plan-carry")).toHaveCount(0);
@@ -81,7 +81,7 @@ test("an open budget draft hides the tables that edit the same month", async ({ 
 });
 
 test("turning switches on does not move the columns", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await againstPlan(page);
   const spent = group(page, "Flexible").getByRole("columnheader", { name: "Spent" });
   const before = await spent.boundingBox();
@@ -91,7 +91,7 @@ test("turning switches on does not move the columns", async ({ page }) => {
 });
 
 test("an amount over the limit is flagged and not saved", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await againstPlan(page);
   const groceries = row(page, "Flexible", "Groceries");
   await groceries.getByRole("button", { name: "Edit plan for Groceries" }).click();
@@ -105,7 +105,7 @@ test("an amount over the limit is flagged and not saved", async ({ page }) => {
 });
 
 test("removing a fund offers Undo and an empty card has no table", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await page.getByRole("button", { name: "Remove fund Travel" }).click();
   await expect(group(page, "Sinking funds").locator("table")).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).click();
@@ -115,14 +115,14 @@ test("removing a fund offers Undo and an empty card has no table", async ({ page
 test("a category name opens the category object, which links to its transactions for the month (specs/category-object.md)", async ({
   page,
 }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await row(page, "Flexible", "Groceries").getByRole("link", { name: "Groceries" }).click();
   await page.locator(".obj-panel [data-all-transactions]").click();
   await expect(page).toHaveURL(/transactions\?cat=.*counted=2030-12/);
 });
 
 test("Against plan shows what is left per row and in the header", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await againstPlan(page);
   await expect(page.getByText(/Flexible left|a day/)).toHaveCount(0);
   await expect(group(page, "Flexible").getByRole("columnheader", { name: "Left" })).toHaveCount(1);
@@ -145,7 +145,7 @@ test("at 1024 the page does not scroll sideways and the sinking fund lines up", 
   page,
 }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await againstPlan(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1024);
   const gap = await page.evaluate(() => {
@@ -166,7 +166,7 @@ test("at 1024 the page does not scroll sideways and the sinking fund lines up", 
 test("Set on an unplanned category opens the plan editor and moves the row back", async ({
   page,
 }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await againstPlan(page);
   await expect(row(page, "Unplanned", "Uncategorized").getByRole("button")).toHaveCount(0);
   await row(page, "Flexible", "Groceries")
@@ -192,7 +192,7 @@ test("Set on an unplanned category opens the plan editor and moves the row back"
 
 test("on a phone each plan figure has its label above it", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await againstPlan(page);
   const cells = row(page, "Flexible", "Groceries").locator("td[data-label]");
   await expect(cells).toHaveCount(3);
@@ -209,7 +209,7 @@ test("on a phone each plan figure has its label above it", async ({ page }) => {
 test("the header is the sum of the section headings, and paid bills show what was paid", async ({
   page,
 }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await againstPlan(page);
   const cents = (text: string) => Math.round(Number(text.replace(/[^0-9.-]/g, "")) * 100);
   const aside = (name: string) => group(page, name).locator(".card-head .aside").innerText();
@@ -242,7 +242,7 @@ test("the header is the sum of the section headings, and paid bills show what wa
 
 test("on a phone each sinking fund figure has its label above it", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   const cells = group(page, "Sinking funds").locator("tbody tr").first().locator("td[data-label]");
   const labels = await cells.evaluateAll((els) =>
     els.map((e) => getComputedStyle(e, "::before").content),
@@ -254,7 +254,7 @@ test("on a phone each sinking fund figure has its label above it", async ({ page
 
 for (const view of ["Against avg month", "Against plan"] as const) {
   test(`the Bills column reads Amount ${view}, on a phone too`, async ({ page }) => {
-    await openDemo(page, "/plan");
+    await openDemo(page, "/budget");
     await page.getByRole("button", { name: view, exact: true }).click();
     await expect(group(page, "Bills").getByRole("columnheader", { name: "Amount" })).toHaveCount(1);
     await expect(group(page, "Bills").getByRole("columnheader", { name: "Plan" })).toHaveCount(0);

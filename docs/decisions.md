@@ -286,8 +286,8 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 
 - An action is the time from the key press or click to the paint that shows the change. It is `ActionPoint.durationMs`.
 - Tiers: in place 100 ms, data swap 200 ms, room change 300 ms. The table lives in `packages/core/src/telemetry/tiers.ts`.
-- In place: review.confirm, review.next, review.previous, review.pick-category, review.exclude, review.create-rule, transactions.open, transactions.set-category, transactions.mark-reviewed, transactions.search (per keystroke), search.open, plan.set-planned, goals.open, rules.save.
-- Data swap: transactions.filter, plan.change-month, wealth.change-range, review.undo. Review undo moves to in place when it becomes optimistic.
+- In place: review.confirm, review.next, review.previous, review.pick-category, review.exclude, review.create-rule, transactions.open, transactions.set-category, transactions.mark-reviewed, transactions.search (per keystroke), search.open, budget.set-planned, rules.save.
+- Data swap: transactions.filter, budget.change-month, wealth.change-range, review.undo. Review undo moves to in place when it becomes optimistic.
 - Room change: nav.route.
 - Production dashboards track the real limit at p75.
 - The e2e test (`apps/web/e2e/action-budgets.e2e.ts`) takes the median of 5 runs against 1.5 times the limit, with a 150 ms network. An action that is over the ceiling goes in the known-over list with its measured median. The limit is never loosened.
@@ -308,6 +308,10 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 
 - Rollover shows on a Plan row as a muted line beside the plan figure. On a phone it wraps under the plan, so that row is taller than the others.
 - The Bills card lists fixed bills only, and Bills left counts only that card: it equals the sum of the unpaid rows in it. A quarterly or other non-fixed bill shows its planned amount in its own section and is not in Bills left. The calendar and the projected cash flow still include every bill due, fixed or not.
+
+## Goals scrapped, Plan renamed to Budget (2026-12-15)
+
+- Goals add no value, so they are gone and the Plan room is now Budget. Savings show through Saved and Saving rate in Cash flow and the "to savings" line under Third paycheck. Sinking funds stay. Old goal rows stay frozen in D1 and old Activity entries render as text.
 
 ## Open
 

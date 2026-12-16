@@ -57,7 +57,7 @@ for (const route of ROUTES) {
 }
 
 test("the plan view against plan keeps its copy to labels and numbers", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await page.getByRole("button", { name: "Against plan" }).click();
   expect(await flaggedCopy(page)).toEqual([]);
 });

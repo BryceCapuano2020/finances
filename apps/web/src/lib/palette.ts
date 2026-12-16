@@ -31,15 +31,14 @@ export const CHORDS: Chord[] = [
   { key: "t", label: "Transactions", target: "/spending/transactions" },
   { key: "c", label: "Cash flow", target: "/spending?view=cashflow" },
   { key: "i", label: "Review", target: "/review" },
-  { key: "b", label: "Budget", target: "/plan" },
-  { key: "o", label: "Goals", target: "/plan/goals" },
+  { key: "b", label: "Budget", target: "/budget" },
   { key: "w", label: "Wealth", target: "/wealth" },
   { key: "k", label: "Categories", target: "/settings/categories" },
   { key: "r", label: "Rules", target: "/settings/rules" },
   { key: "n", label: "Connections", target: "/settings/connections" },
 ];
 
-const PERIOD_PATHS = ["/spending", "/plan", "/review", "/wealth"];
+const PERIOD_PATHS = ["/spending", "/budget", "/review", "/wealth"];
 
 export const chordHash = (key: string, current: string): string | null => {
   const chord = CHORDS.find((c) => c.key === key);
@@ -59,8 +58,7 @@ const KEYWORDS: Record<string, string> = {
   "/spending": "dashboard home insights",
   "/spending/transactions": "activity",
   "/review": "inbox queue",
-  "/plan": "budget recurring bills",
-  "/plan/goals": "savings",
+  "/budget": "recurring bills savings",
   "/wealth": "net worth accounts balances",
   "/settings/categories": "category",
   "/settings/rules": "rule",

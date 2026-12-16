@@ -41,7 +41,7 @@ test.describe("layers", () => {
     expect(text ?? "").toContain("Save rule");
     expect(text ?? "").toContain("Exclude");
     await page.evaluate(() => {
-      window.location.hash = "#/plan";
+      window.location.hash = "#/budget";
     });
     await expect(sheet(page)).toHaveCount(0);
     await openDemo(page, "/spending/transactions");
@@ -86,7 +86,7 @@ test.describe("layers", () => {
   test("the palette closes on Back", async ({ page }) => {
     await openDemo(page, "/spending");
     await page.evaluate(() => {
-      window.location.hash = "#/plan";
+      window.location.hash = "#/budget";
     });
     await page.keyboard.press("Control+k");
     await page.goBack();
@@ -128,7 +128,7 @@ test.describe("layers", () => {
   });
 
   test("g c opens the cash flow view and keeps the period", async ({ page }) => {
-    await openDemo(page, "/plan?p=month:2030-10-01");
+    await openDemo(page, "/budget?p=month:2030-10-01");
     await page.keyboard.press("g");
     await page.keyboard.press("c");
     await expect.poll(() => hash(page)).toBe("#/spending?view=cashflow&p=month:2030-10-01");
@@ -176,7 +176,7 @@ test.describe("search", () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    await openLive(page, "/plan/goals", {
+    await openLive(page, "/budget", {
       "GET /api/snapshot": async (r) => {
         await gate;
         await serve(r);
@@ -194,7 +194,7 @@ test.describe("routes and titles", () => {
   test("Plan cash flow is gone and its route lands on the Spending view with the period", async ({
     page,
   }) => {
-    await openDemo(page, "/plan?p=month:2030-10-01");
+    await openDemo(page, "/budget?p=month:2030-10-01");
     await expect(nav(page).getByRole("link", { name: "Cash flow" })).toHaveCount(0);
     await page.goto("/?demo#/plan/cash-flow?p=month:2030-10-01");
     await expect.poll(() => hash(page)).toBe("#/spending?view=cashflow&p=month:2030-10-01");
@@ -210,8 +210,8 @@ test.describe("routes and titles", () => {
     await page.reload();
     await expect.poll(() => hash(page)).toBe("#/settings/categories");
     await expect(page).toHaveTitle("Categories | Settings | Ingot");
-    await openDemo(page, "/plan");
-    await expect(page).toHaveTitle("Budget | Plan | Ingot");
+    await openDemo(page, "/budget");
+    await expect(page).toHaveTitle("Budget | Ingot");
   });
 
   test("sidebar page links keep the period", async ({ page }) => {
@@ -225,7 +225,7 @@ test.describe("routes and titles", () => {
   test("skip to content lands on main so the controls above the heading are reachable", async ({
     page,
   }) => {
-    await openDemo(page, "/plan");
+    await openDemo(page, "/budget");
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
@@ -271,7 +271,7 @@ test.describe("sidebar", () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    await openLive(page, "/plan/goals", {
+    await openLive(page, "/budget", {
       "GET /api/snapshot": async (r) => {
         await gate;
         await serve(r);
@@ -307,11 +307,11 @@ test.describe("states and copy", () => {
 
 test.describe("a broken screen", () => {
   test("keeps the sidebar, offers Retry and recovers on another page", async ({ page }) => {
-    await openLive(page, "/plan/goals", {
+    await openLive(page, "/settings/rules", {
       "GET /api/snapshot": (r) =>
         r.fulfill({
           contentType: "application/json",
-          body: JSON.stringify({ ...demoSnapshot(), goals: null }),
+          body: JSON.stringify({ ...demoSnapshot(), rules: null }),
         }),
     });
     await expect(page.getByRole("heading", { name: "Something broke" })).toBeVisible();
@@ -340,7 +340,7 @@ test.describe("toasts", () => {
     expect(gap).toBeGreaterThanOrEqual(0);
     expect(gap).toBeLessThanOrEqual(20);
     await page.evaluate(() => {
-      window.location.hash = "#/plan";
+      window.location.hash = "#/budget";
     });
     await expect(toast).toHaveCount(1);
   });

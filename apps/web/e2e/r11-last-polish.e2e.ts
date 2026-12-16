@@ -3,22 +3,6 @@ import { openDemo } from "./helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-test("a goal on its target month shows one Target month row with a check", async ({ page }) => {
-  await openDemo(page, "/plan/goals");
-  const card = page.getByRole("region", { name: "Down payment" });
-  await expect(card.getByText("Target date")).toHaveCount(0);
-  await expect(card.getByText("Target month")).toHaveCount(1);
-  await expect(card.getByText("Projected")).toHaveCount(0);
-  await expect(card.locator(".goal-on-time")).toBeVisible();
-});
-
-test("a goal off its target month keeps both rows", async ({ page }) => {
-  await openDemo(page, "/plan/goals");
-  const card = page.getByRole("region", { name: "Trip fund" });
-  await expect(card.getByText("Target month")).toHaveCount(1);
-  await expect(card.getByText("Projected")).toHaveCount(1);
-});
-
 for (const index of [0, 2, 5]) {
   test(`the transaction drawer fits whole beside row ${index + 1}`, async ({ page }) => {
     await openDemo(page, "/spending/transactions");

@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openDemo, pick } from "./helpers.ts";
 
-test.beforeEach(async ({ page }) => openDemo(page, "/plan"));
+test.beforeEach(async ({ page }) => openDemo(page, "/budget"));
 
 const plan = (page: Page) => page.getByRole("button", { name: "Against plan", exact: true });
 
@@ -46,7 +46,7 @@ test("investment tiles drop the in and out sub-line", async ({ page }: { page: P
 
 test("on a phone every plan figure is visible and nothing overflows", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await plan(page).click();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
@@ -90,7 +90,7 @@ for (const size of [
 
 test("the plan tiles leave no empty gap on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   const box = await page.locator('section[aria-label="Budget pace"]').boundingBox();
   expect(box?.height ?? 0).toBeLessThan(260);
 });

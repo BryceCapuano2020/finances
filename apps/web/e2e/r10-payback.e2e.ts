@@ -15,7 +15,7 @@ const figures = async (page: Page) => {
   const hero = await page.locator('section[aria-label="Spending pace"] .hero-number').innerText();
   const row = page.locator(".breakdown li").filter({ hasText: "Restaurants" });
   const breakdown = await row.locator(".amount").innerText();
-  await goTo(page, "/plan");
+  await goTo(page, "/budget");
   await page.getByRole("button", { name: "Against plan", exact: true }).click();
   const plan = page
     .locator('section.card[aria-label="Flexible"] tbody tr')

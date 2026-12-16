@@ -54,7 +54,7 @@ test.describe("review flow", () => {
   test("the editor does not reopen after navigating away and back", async ({ page }) => {
     await page.locator(".tx-main").first().click();
     await expect(page.locator(".drawer")).toBeVisible();
-    await goTo(page, "/plan");
+    await goTo(page, "/budget");
     await goTo(page, "/spending/transactions");
     await expect(page.locator(".drawer")).toHaveCount(0);
   });

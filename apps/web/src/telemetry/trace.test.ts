@@ -35,9 +35,9 @@ describe("trace log", () => {
 
   it("remembers the action for errors for longer", () => {
     const { log, at } = setup();
-    log.begin("plan.set-planned", 1000);
+    log.begin("budget.set-planned", 1000);
     at(1000 + ERROR_WINDOW_MS);
-    expect(log.current()?.action).toBe("plan.set-planned");
+    expect(log.current()?.action).toBe("budget.set-planned");
     at(1000 + ERROR_WINDOW_MS + 1);
     expect(log.current()).toBeNull();
   });
@@ -45,7 +45,7 @@ describe("trace log", () => {
   it("finds the trace of an interaction by action and time", () => {
     const { log } = setup();
     const id = log.begin("search.open", 500);
-    log.begin("goals.open", 900);
+    log.begin("category.open", 900);
     expect(log.traceOf("search.open", 510)).toBe(id);
     expect(log.traceOf("search.open", 700)).toBeUndefined();
   });

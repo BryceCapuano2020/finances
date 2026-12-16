@@ -9,7 +9,7 @@ const top = async (page: Page) => {
 };
 
 test.describe("period controls placement", () => {
-  for (const route of ["/plan"]) {
+  for (const route of ["/budget"]) {
     test(`${route} has the period controls on the title line and they never move`, async ({
       page,
     }) => {
@@ -42,14 +42,14 @@ test.describe("period titles", () => {
     await expect(title(page)).toHaveText("Mon, Dec 9, 2030");
     await openDemo(page, "/spending?p=year:2030-01-01");
     await expect(title(page)).toHaveText("2030");
-    await openDemo(page, "/plan?p=month:2029-12-01");
+    await openDemo(page, "/budget?p=month:2029-12-01");
     await expect(title(page)).toHaveText("December 2029");
   });
 });
 
 test.describe("period limits", () => {
   test("focus stays on Previous at the first limit", async ({ page }) => {
-    await openDemo(page, "/plan?p=month:2029-12-01");
+    await openDemo(page, "/budget?p=month:2029-12-01");
     const prev = controls(page).getByRole("button", { name: "Previous period" });
     await prev.focus();
     await page.keyboard.press("Enter");
@@ -60,15 +60,15 @@ test.describe("period limits", () => {
 
 test.describe("plan is monthly", () => {
   test("offers Month only and opens the month holding a week, day or year", async ({ page }) => {
-    await openDemo(page, "/plan?p=week:2030-11-25");
+    await openDemo(page, "/budget?p=week:2030-11-25");
     await expect(controls(page).getByRole("group", { name: "Period" })).toHaveCount(0);
     await expect(controls(page).getByRole("button")).toHaveCount(2);
     await expect(title(page)).toHaveText("November 2030");
-    await openDemo(page, "/plan?p=day:2030-11-20");
+    await openDemo(page, "/budget?p=day:2030-11-20");
     await expect(title(page)).toHaveText("November 2030");
-    await openDemo(page, "/plan?p=year:2030-01-01");
+    await openDemo(page, "/budget?p=year:2030-01-01");
     await expect(title(page)).toHaveText("December 2030");
-    await openDemo(page, "/plan?p=year:2029-01-01");
+    await openDemo(page, "/budget?p=year:2029-01-01");
     await expect(title(page)).toHaveText("December 2029");
   });
 });

@@ -8,7 +8,7 @@ const against = (page: Page, name: "Against avg month" | "Against plan") =>
   page.getByRole("button", { name, exact: true });
 const tiles = (page: Page) => page.locator('section[aria-label="Budget pace"] .tile .label');
 
-test.beforeEach(async ({ page }) => openDemo(page, "/plan"));
+test.beforeEach(async ({ page }) => openDemo(page, "/budget"));
 
 test("the avg view is the default and shows spent, avg month and a chip per row", async ({
   page,
@@ -137,7 +137,7 @@ test("bills and flexible spending match the Spending screen", async ({ page }) =
   const flexible = text.match(/Flexible spent\s*([-\u2212+]?\$[\d,]+)/)?.[1];
   expect(flexible).toBeTruthy();
   const heroChip = await hero.locator(".compare-chip > span[aria-hidden]").innerText();
-  await page.goto("/?demo#/plan");
+  await page.goto("/?demo#/budget");
   await page.locator("main h1").waitFor();
   await expect(page.locator('section[aria-label="Budget pace"] .tile').first()).toContainText(
     flexible ?? "",

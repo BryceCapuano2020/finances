@@ -19,7 +19,7 @@ const expectWhole = async (page: Page) => {
   await goTo(page, "/spending/transactions");
   await expect(txAmounts(page).first()).toBeVisible();
   for (const text of await txAmounts(page).allInnerTexts()) expect(text).not.toMatch(CENTS);
-  await goTo(page, "/plan");
+  await goTo(page, "/budget");
   await expect(planAmounts(page).first()).toBeVisible();
   for (const text of await planAmounts(page).allInnerTexts()) expect(text).not.toMatch(CENTS);
 };
@@ -29,7 +29,7 @@ const expectCents = async (page: Page) => {
   await expect(planChange(page)).toContainText("$400.00");
   await goTo(page, "/spending/transactions");
   await expect(txAmounts(page).first()).toHaveText(CENTS);
-  await goTo(page, "/plan");
+  await goTo(page, "/budget");
   await expect(planAmounts(page).filter({ hasText: CENTS }).first()).toBeVisible();
 };
 
@@ -82,7 +82,7 @@ test("Show cents saves through the preferences endpoint", async ({ page }) => {
 });
 
 test("the Plan comparison is a saved preference", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await page.getByRole("button", { name: "Against plan", exact: true }).click();
   await page.reload();
   await page.locator("main h1").waitFor();

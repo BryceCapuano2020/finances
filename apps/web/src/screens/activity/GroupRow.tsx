@@ -1,4 +1,4 @@
-import type { ChangeGroup, NameOf } from "@finances/core";
+import { type ChangeGroup, isUndoable, type NameOf } from "@finances/core";
 import { ArrowRight, Bot, User } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "../../components/Button.tsx";
@@ -72,7 +72,7 @@ export const GroupRow = ({
         <span className="act-action">
           {group.undoneBy ? (
             <span className="act-chip">Undone</span>
-          ) : group.noNet ? null : (
+          ) : group.noNet || !group.batches.every(isUndoable) ? null : (
             <Button
               disabled={busy}
               aria-label={`Undo ${what}`}

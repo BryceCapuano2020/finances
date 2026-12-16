@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { openDemo, settledText } from "./helpers.ts";
 
 test.describe("budget v2", () => {
-  test.beforeEach(async ({ page }) => openDemo(page, "/plan"));
+  test.beforeEach(async ({ page }) => openDemo(page, "/budget"));
 
   test("shows the third paycheck callout", async ({ page }) => {
     await expect(page.getByText(/Third paycheck/)).toBeVisible();

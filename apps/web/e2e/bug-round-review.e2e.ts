@@ -58,7 +58,7 @@ test.describe("review bug round", () => {
     await page.keyboard.press("x");
     await page.keyboard.press("x");
     await expect(done(page)).toHaveCount(2);
-    await goTo(page, "/plan");
+    await goTo(page, "/budget");
     await goTo(page, "/review");
     await expect(page.locator("main h1")).toHaveText("Review");
     await expect(segments(page)).toHaveCount(total);

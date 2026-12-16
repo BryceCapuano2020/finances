@@ -105,6 +105,7 @@ export const RuleRow = (p: RuleRowProps) => {
             {n}
           </span>
         ))}
+        {then.none ? <span className="rule-note muted">No actions</span> : null}
       </div>
       <div className="rule-matches num">
         {stats.unused ? (

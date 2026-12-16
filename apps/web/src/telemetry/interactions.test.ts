@@ -17,7 +17,7 @@ const entry = (over: Partial<Parameters<typeof toInteractions>[0][number]> = {})
 
 describe("actionOf", () => {
   it("reads the nearest named ancestor", () => {
-    expect(actionOf(target("plan.set-planned"))).toBe("plan.set-planned");
+    expect(actionOf(target("budget.set-planned"))).toBe("budget.set-planned");
   });
 
   it("drops unnamed, unknown and missing targets", () => {
@@ -46,10 +46,10 @@ describe("toInteractions", () => {
 
   it("keeps separate interactions apart", () => {
     const result = toInteractions([
-      entry({ interactionId: 1, target: target("plan.change-month") }),
-      entry({ interactionId: 2, target: target("goals.open") }),
+      entry({ interactionId: 1, target: target("budget.change-month") }),
+      entry({ interactionId: 2, target: target("category.open") }),
     ]);
-    expect(result.map((i) => i.action)).toEqual(["plan.change-month", "goals.open"]);
+    expect(result.map((i) => i.action)).toEqual(["budget.change-month", "category.open"]);
   });
 
   it("ignores entries without an interaction id and unnamed interactions", () => {
@@ -91,7 +91,7 @@ describe("splitInteraction", () => {
 
   it("never goes negative", () => {
     const split = splitInteraction({
-      action: "goals.open",
+      action: "category.open",
       startTime: 100,
       processingStart: 90,
       processingEnd: 85,

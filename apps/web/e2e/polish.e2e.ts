@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
 
 test("budget plans show as money until clicked", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await page.getByRole("button", { name: "Against plan", exact: true }).click();
   const value = page.getByRole("button", { name: "Edit plan for Restaurants" });
   await expect(value).toHaveText(/^\$[\d,]+$/);
@@ -32,7 +32,7 @@ test("on a phone the sidebar becomes a 56px tab bar", async ({ page }) => {
 
 test.describe("planned amount editing", () => {
   test.beforeEach(async ({ page }) => {
-    await openDemo(page, "/plan");
+    await openDemo(page, "/budget");
     await page.getByRole("button", { name: "Against plan", exact: true }).click();
   });
 

@@ -100,7 +100,7 @@ const Consent = ({ request }: { request: ConsentRequest }) => {
             Write {request.write_requested ? <Chip tone="accent">Asked for</Chip> : null}
           </div>
           <div className="cx-sub">
-            Edit transactions, rules, plans and goals. Every change is logged and can be undone.
+            Edit transactions, rules and budgets. Every change is logged and can be undone.
           </div>
         </div>
         <input

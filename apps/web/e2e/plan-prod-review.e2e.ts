@@ -3,7 +3,7 @@ import { openDemo } from "./helpers.ts";
 
 const group = (page: Page, name: string) => page.locator(`section.card[aria-label="${name}"]`);
 
-test.beforeEach(async ({ page }) => openDemo(page, "/plan"));
+test.beforeEach(async ({ page }) => openDemo(page, "/budget"));
 
 test("a bill paid by its due date shows no Late, and a bill not yet due shows nothing", async ({
   page,
@@ -29,7 +29,7 @@ test("Non-monthly compares nothing against a zero average", async ({ page }) => 
 });
 
 test("Non-monthly rows with no spend, plan or average sit under unused", async ({ page }) => {
-  await openDemo(page, "/plan?p=month:2031-01-01");
+  await openDemo(page, "/budget?p=month:2031-01-01");
   const yearly = group(page, "Non-monthly");
   for (const row of await yearly.locator("tbody tr").all()) {
     const text = await row.innerText();

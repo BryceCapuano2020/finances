@@ -3,7 +3,7 @@ import { beaconSink } from "./beacon.ts";
 
 const point = {
   kind: "action" as const,
-  action: "goals.open" as const,
+  action: "category.open" as const,
   durationMs: 40,
   inputDelayMs: 4,
   processingMs: 20,

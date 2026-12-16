@@ -20,8 +20,8 @@ test.describe("toast", () => {
     await page.keyboard.press("j");
     await page.keyboard.press("r");
     await expect(toast(page)).toContainText(/^Reviewed \S/);
-    await go(page, "#/plan");
-    await expect(page).toHaveTitle("Budget | Plan | Ingot");
+    await go(page, "#/budget");
+    await expect(page).toHaveTitle("Budget | Ingot");
     await expect(toast(page)).toHaveCount(1);
     await page.keyboard.press("ControlOrMeta+z");
     await expect(toast(page)).toHaveCount(0);

@@ -21,7 +21,7 @@ test.describe("shell bugs at 1440", () => {
   test("the sidebar has no dead gap between rows", async ({ page }) => {
     await openDemo(page, "/spending");
     const nav = page.getByRole("navigation", { name: "Main" });
-    const first = await nav.getByRole("link", { name: /^Plan/ }).boundingBox();
+    const first = await nav.getByRole("link", { name: /^Budget/ }).boundingBox();
     const second = await nav.getByRole("link", { name: /^Wealth/ }).boundingBox();
     const gap = ((first?.y ?? 0) + (first?.height ?? 0) + (second?.y ?? 0)) / 2;
     const x = (first?.x ?? 0) + 40;

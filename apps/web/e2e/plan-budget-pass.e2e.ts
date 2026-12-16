@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { openDemo, settledText } from "./helpers.ts";
 
-test.beforeEach(async ({ page }) => openDemo(page, "/plan"));
+test.beforeEach(async ({ page }) => openDemo(page, "/budget"));
 
 const flex = (page: import("@playwright/test").Page) =>
   page.locator('section.card[aria-label="Flexible"]');

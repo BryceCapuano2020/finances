@@ -54,7 +54,7 @@ test("December reads one projected, average and by-today figure on every screen,
   const overviewSpent = dollars(await page.locator(".hero-number").innerText());
   const overviewByToday = overviewSpent - Number(overviewChip);
 
-  await goTo(page, `/plan?p=${DEC}`);
+  await goTo(page, `/budget?p=${DEC}`);
   await expect(page.locator('section[aria-label="Budget pace"] .chip')).toBeVisible();
   expect(Math.abs(dollars(await planAverage(page)) - overviewByToday)).toBeLessThanOrEqual(1);
   const planDelta = await page
@@ -66,7 +66,7 @@ test("December reads one projected, average and by-today figure on every screen,
 test("a category reads the same average, by-today and difference on Plan and Cash flow", async ({
   page,
 }) => {
-  await openDemo(page, `/plan?p=${DEC}`);
+  await openDemo(page, `/budget?p=${DEC}`);
   const plan = (await planRow(page, "Restaurants").locator("td").allInnerTexts()).map((t) =>
     t.trim(),
   );
@@ -80,7 +80,7 @@ test("a category reads the same average, by-today and difference on Plan and Cas
 });
 
 test("net refunds read +, with no hyphen minus, everywhere", async ({ page }) => {
-  await openNetInDemo(page, `/plan?p=${DEC}`);
+  await openNetInDemo(page, `/budget?p=${DEC}`);
   const planShopping = (await planRow(page, "Shopping").locator("td").allInnerTexts()).map((t) =>
     t.trim(),
   );
@@ -109,18 +109,18 @@ test("past and upcoming months keep Overview, Plan and Cash flow on one average"
   for (const period of [NOV, JAN]) {
     await openDemo(page, `/spending?p=${period}`);
     const overview = await endLabel(page, "Avg month");
-    await goTo(page, `/plan?p=${period}`);
+    await goTo(page, `/budget?p=${period}`);
     await expect(page.locator('section.card[aria-label="Flexible"]')).toBeVisible();
     expect(await planAverage(page)).toBe(overview);
   }
 });
 
 test("a week reads its own dates and the daily average times its days", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await openCashTable(page, DEC);
   const month = Number((await cells(page, "Restaurants"))[1]?.replace(/[^0-9]/g, ""));
   const weekPage = await page.context().newPage();
-  await openDemo(weekPage, "/plan");
+  await openDemo(weekPage, "/budget");
   await openCashTable(weekPage, "week:2030-12-02");
   const week = Number((await cells(weekPage, "Restaurants"))[1]?.replace(/[^0-9]/g, ""));
   expect(Math.abs(week - Math.round((month * 7) / 31))).toBeLessThanOrEqual(1);
@@ -158,7 +158,7 @@ test("day totals agree on the calendar, the day list and Transactions", async ({
 });
 
 test("Plan tiles are label over number with no caption lines", async ({ page }) => {
-  await openDemo(page, `/plan?p=${DEC}`);
+  await openDemo(page, `/budget?p=${DEC}`);
   const tiles = page.locator('section[aria-label="Budget pace"]');
   await expect(tiles.locator(".tile .label")).toHaveText(["Flexible", "Bills left", "Days left"]);
   await expect(tiles.locator(".sub")).toHaveCount(0);
@@ -195,7 +195,7 @@ const within = (a: number, b: number, tolerance: number) =>
   expect(Math.abs(a - b)).toBeLessThanOrEqual(tolerance);
 
 test("hiding a category in Settings leaves every figure where it was", async ({ page }) => {
-  await openDemo(page, `/plan?p=${DEC}`);
+  await openDemo(page, `/budget?p=${DEC}`);
   const planBefore = await planAverage(page);
   await goTo(page, `/spending?p=${DEC}`);
   const spent = await page.locator(".hero-number").innerText();
@@ -210,7 +210,7 @@ test("hiding a category in Settings leaves every figure where it was", async ({ 
   await expect(page.locator(".hero-number")).toHaveText(spent);
   expect(await endLabel(page, "Avg month")).toBe(avg);
   expect(await page.locator("aside, nav").first().innerText()).toBe(side);
-  await goTo(page, `/plan?p=${DEC}`);
+  await goTo(page, `/budget?p=${DEC}`);
   await expect(planRow(page, "Groceries")).toHaveCount(0);
   await expect(page.locator('section[aria-label="Budget pace"]')).toContainText(spent);
   expect(await planAverage(page)).toBe(planBefore);
@@ -219,7 +219,7 @@ test("hiding a category in Settings leaves every figure where it was", async ({ 
 });
 
 test("Turn off moves Overview and Plan together", async ({ page }) => {
-  await openDemo(page, `/plan?p=${DEC}`);
+  await openDemo(page, `/budget?p=${DEC}`);
   await page.getByRole("button", { name: "Choose categories", exact: true }).click();
   await page
     .locator("label.switch")
@@ -238,10 +238,10 @@ test("Turn off moves Overview and Plan together", async ({ page }) => {
 
 test("rows add up to the average, by-today and chip headlines on Plan", async ({ page }) => {
   for (const period of [DEC, NOV]) {
-    await openDemo(page, `/plan?p=${period}`);
+    await openDemo(page, `/budget?p=${period}`);
     within(await planRowAverages(page), dollars(await planAverage(page)), 2);
   }
-  await openDemo(page, `/plan?p=${DEC}`);
+  await openDemo(page, `/budget?p=${DEC}`);
   const chip = await chipValue(page.locator('section[aria-label="Budget pace"] .chip'));
   within(await planRowChips(page), chip, 3);
 });
@@ -301,7 +301,7 @@ test("the insurance bill is on the calendar, in Non-monthly on Plan and in the p
     .locator(".hero-fig", { hasText: "Bills left" })
     .locator(".value")
     .innerText();
-  await goTo(page, `/plan?p=${DEC}`);
+  await goTo(page, `/budget?p=${DEC}`);
   await expect(page.locator('section[aria-label="Budget pace"]')).toContainText(overviewLeft);
   await expect(
     page.locator('section.card[aria-label="Non-monthly"] tbody tr', { hasText: "Insurance" }),
@@ -312,7 +312,7 @@ test("the insurance bill is on the calendar, in Non-monthly on Plan and in the p
 });
 
 test("a closed month lists the rent charge, not the refund that netted it", async ({ page }) => {
-  await openDemo(page, `/plan?p=${NOV}`);
+  await openDemo(page, `/budget?p=${NOV}`);
   const rent = page
     .locator("section.card", { hasText: "Bills" })
     .locator("tbody tr", { hasText: "Rent" });
@@ -322,7 +322,7 @@ test("a closed month lists the rent charge, not the refund that netted it", asyn
 });
 
 test("a bill with a steady rhythm projects into an upcoming month", async ({ page }) => {
-  await openDemo(page, `/plan?p=${JAN}`);
+  await openDemo(page, `/budget?p=${JAN}`);
   const gas = page
     .locator("section.card", { hasText: "Bills" })
     .locator("tbody tr", { hasText: "Gas & electric" });
@@ -346,7 +346,7 @@ test("Bills left counts only unpaid Bills card rows, and the projection counts e
     .locator(".value")
     .innerText();
   expect(overview.trim()).toBe(billsLeft());
-  await goTo(page, `/plan?p=${DEC}`);
+  await goTo(page, `/budget?p=${DEC}`);
   await expect(page.locator('section[aria-label="Budget pace"]')).toContainText(billsLeft());
   const gas = billsCard(page).locator("tbody tr", { hasText: "Gas & electric" });
   await expect(gas).not.toContainText("$13");
@@ -372,15 +372,15 @@ test("moving the paid rent to Shopping leaves Bills left alone (owner decision 2
   await expect(page.locator(".hero-fig", { hasText: "Bills left" }).locator(".value")).toHaveText(
     billsLeft(),
   );
-  await goTo(page, `/plan?p=${DEC}`);
+  await goTo(page, `/budget?p=${DEC}`);
   await expect(page.locator('section[aria-label="Budget pace"]')).toContainText(billsLeft());
   await expect(billsCard(page).locator("tbody tr", { hasText: "Rent" })).not.toContainText("left");
 });
 
-test("Insurance has one schedule and one place on Plan, in Non-monthly (owner decision 2026-12-15: Bills lists fixed bills only)", async ({
+test("Insurance has one schedule and one place on Budget, in Non-monthly (owner decision 2026-12-15: Bills lists fixed bills only)", async ({
   page,
 }) => {
-  await openDemo(page, `/plan?p=${DEC}`);
+  await openDemo(page, `/budget?p=${DEC}`);
   await expect(billsCard(page).locator("tbody tr", { hasText: "Insurance" })).toHaveCount(0);
   await expect(page.locator("main").getByText("Insurance", { exact: true })).toHaveCount(1);
   await expect(page.locator('section.card[aria-label="Sinking funds"]')).not.toContainText(
@@ -395,7 +395,7 @@ test("a hidden category shows as one Hidden row so the Flexible rows add up", as
   await page.getByText("Hide", { exact: true }).click();
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.locator("tr", { hasText: "Groceries" })).toContainText("Hidden");
-  await goTo(page, `/plan?p=${DEC}`);
+  await goTo(page, `/budget?p=${DEC}`);
   await expect(planRow(page, "Hidden")).toHaveCount(1);
   await expect(planRow(page, "Groceries")).toHaveCount(0);
   expect(await planAverage(page)).not.toBe("$0");
@@ -405,7 +405,7 @@ test("a hidden category shows as one Hidden row so the Flexible rows add up", as
 });
 
 test("a finished month reads the same Avg by today as Avg month", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await openCashTable(page, NOV);
   const groceries = await cells(page, "Groceries");
   expect(groceries[2]).toBe(groceries[1]);
@@ -418,10 +418,10 @@ const spentOf = (text: string): number => {
   return text.trim().startsWith("+") ? -n : n;
 };
 
-test("rows add to the shown total on Plan and Cash flow, within half a dollar a row (check 8)", async ({
+test("rows add to the shown total on Budget and Cash flow, within half a dollar a row (check 8)", async ({
   page,
 }) => {
-  await openDemo(page, `/plan?p=${DEC}`);
+  await openDemo(page, `/budget?p=${DEC}`);
   const rows = await page
     .locator('section.card[aria-label="Flexible"] tbody tr td:nth-child(3)')
     .allInnerTexts();
@@ -450,7 +450,7 @@ test("rows add to the shown total on Plan and Cash flow, within half a dollar a 
 test("an uncategorized charge shows as its own row, netted with uncategorized money in (check 10), and counts in the headline", async ({
   page,
 }) => {
-  await openNetInDemo(page, `/plan?p=${DEC}`);
+  await openNetInDemo(page, `/budget?p=${DEC}`);
   const row = planRow(page, "Uncategorized");
   await expect(row).toHaveCount(1);
   await expect(row.locator("td").nth(1)).toHaveText("$98");

@@ -48,7 +48,7 @@ const frames = (page: Page) =>
   );
 
 const MOVES: [string, string, string][] = [
-  ["/plan", "/wealth", "Wealth"],
+  ["/budget", "/wealth", "Wealth"],
   ["/settings/display", "/settings/agents", "Agents"],
   ["/settings/connections", "/settings/activity", "Activity"],
 ];
@@ -73,7 +73,7 @@ test.describe("route frames", () => {
   }
 
   test("every route change fades the new screen in", async ({ page }) => {
-    await openDemo(page, "/plan");
+    await openDemo(page, "/budget");
     await page.evaluate(() => {
       const w = window as unknown as { __faded: number };
       w.__faded = 0;
@@ -88,7 +88,7 @@ test.describe("route frames", () => {
     });
     await goTo(page, "/wealth");
     await expect(page.locator("main h1", { hasText: "Wealth" })).toBeVisible();
-    await goTo(page, "/plan");
+    await goTo(page, "/budget");
     await expect(page.locator("main h1")).not.toHaveText("Wealth");
     await page.waitForTimeout(300);
     expect(

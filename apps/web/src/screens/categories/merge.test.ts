@@ -21,7 +21,6 @@ const base = (): Snapshot =>
       { month: "2031-01", categoryId: "a", plannedCents: 50, rolloverCents: 0 },
     ],
     recurring: [{ id: "r", categoryId: "a" }],
-    goals: [],
     rules: [{ id: "u", criteria: {}, actions: { setCategoryId: "a", paybackCategoryId: "b" } }],
     holdings: [],
     budgetSettings: {

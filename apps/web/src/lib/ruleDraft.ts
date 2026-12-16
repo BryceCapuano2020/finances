@@ -15,7 +15,7 @@ export interface RuleDraft {
   paybackCategoryId: string;
   tagIds: string[];
   hide: boolean;
-  kept: { statementContains?: string; linkGoalId?: string };
+  kept: { statementContains?: string };
 }
 
 export const emptyDraft = (): RuleDraft => ({
@@ -47,7 +47,6 @@ export const draftFromRule = ({ criteria, actions }: Rule): RuleDraft => ({
   hide: actions.hide ?? false,
   kept: {
     ...(criteria.statementContains ? { statementContains: criteria.statementContains } : {}),
-    ...(actions.linkGoalId ? { linkGoalId: actions.linkGoalId } : {}),
   },
 });
 
@@ -81,7 +80,6 @@ export const ruleFromDraft = (d: RuleDraft): Omit<Rule, "id"> | null => {
     ...(rename ? { setMerchant: rename } : {}),
     ...(d.paybackCategoryId ? { paybackCategoryId: d.paybackCategoryId } : {}),
     ...(d.tagIds.length ? { addTags: d.tagIds } : {}),
-    ...(d.kept.linkGoalId ? { linkGoalId: d.kept.linkGoalId } : {}),
     ...(d.hide ? { hide: true } : {}),
   };
   return criteria && Object.keys(actions).length ? { criteria, actions } : null;

@@ -16,7 +16,7 @@ for (const width of [1440, 375]) {
     test.use({ viewport: { width, height: 900 } });
 
     test("Plan has month controls and no year strip", async ({ page }) => {
-      await openDemo(page, "/plan");
+      await openDemo(page, "/budget");
       await expect(strip(page)).toHaveCount(0);
       await expect(page.getByText("Year total")).toHaveCount(0);
       await expect(controls(page).getByRole("button", { name: "Previous period" })).toBeVisible();
@@ -25,20 +25,14 @@ for (const width of [1440, 375]) {
         0,
       );
       await expect(heading(page)).toHaveText("December 2030");
-      for (const route of [
-        "/spending",
-        "/spending/transactions",
-        "/plan/goals",
-        "/wealth",
-        "/review",
-      ]) {
+      for (const route of ["/spending", "/spending/transactions", "/wealth", "/review"]) {
         await openDemo(page, route);
         await expect(strip(page)).toHaveCount(0);
       }
     });
 
     test("the period controls sit on the period title line", async ({ page }) => {
-      await openDemo(page, "/plan");
+      await openDemo(page, "/budget");
       const line = await heading(page).boundingBox();
       const top = await controls(page).boundingBox();
       expect(top?.y ?? Infinity).toBeLessThanOrEqual(line?.y ?? 0);
@@ -64,8 +58,8 @@ for (const width of [1440, 375]) {
       await openDemo(page, "/spending");
       await goNov(page);
       const nav = page.getByRole("navigation", { name: width > 640 ? "Main" : "Tabs" });
-      await nav.getByRole("link", { name: /^Plan/ }).click();
-      await expect(page).toHaveURL(/#\/plan\?p=month:2030-11-01/);
+      await nav.getByRole("link", { name: /^Budget/ }).click();
+      await expect(page).toHaveURL(/#\/budget\?p=month:2030-11-01/);
       await nav.getByRole("link", { name: /^Spending/ }).click();
       await expect(heading(page)).toHaveText("November 2030");
     });
@@ -93,7 +87,7 @@ for (const width of [1440, 375]) {
     });
 
     test("the controls pick the budget month in Plan", async ({ page }) => {
-      await openDemo(page, "/plan");
+      await openDemo(page, "/budget");
       await controls(page).getByRole("button", { name: "Previous period" }).click();
       await expect(page.getByRole("heading", { name: "November 2030" })).toBeVisible();
       await controls(page).getByRole("button", { name: "Next period" }).click();
@@ -104,14 +98,14 @@ for (const width of [1440, 375]) {
 
 test.describe("bad params never blank the app", () => {
   const BAD = ["m=2030-13", "p=month:2030-13-01", "p=garbage", "p=day:9999-99-99&cmp=zzz&view=zzz"];
-  for (const route of ["/spending", "/plan"]) {
+  for (const route of ["/spending", "/budget"]) {
     for (const query of BAD) {
       test(`${route}?${query}`, async ({ page }) => {
         await page.goto(`/?demo#${route}?${query}`);
         await expect(heading(page)).toBeVisible();
         await expect(page.locator(".error-frame")).toHaveCount(0);
         await expect(
-          route === "/plan" ? controls(page) : page.locator(".year-section"),
+          route === "/budget" ? controls(page) : page.locator(".year-section"),
         ).toBeVisible();
       });
     }

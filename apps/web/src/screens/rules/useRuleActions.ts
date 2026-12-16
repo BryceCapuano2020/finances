@@ -6,10 +6,10 @@ import { useData } from "../../data.tsx";
 import { useAction } from "../../hooks/useAction.ts";
 import { moveRuleTo, reinsertRules, saveRule, setRules } from "../../lib/edits.ts";
 import { applyStates, ruleChanges, type TxState } from "../../lib/rules.ts";
+import { restoreBody } from "../../lib/ruleView.ts";
 
 type Body = Omit<Rule, "id">;
 
-const bodyOf = ({ id: _id, ...body }: Rule): Body => body;
 const handle = (id: string) => `[data-rule="${id}"] .rule-handle`;
 const CLEAN_UP = ".rules-unused summary .btn";
 const plural = (n: number) => `${n} unused ${n === 1 ? "rule" : "rules"}`;
@@ -49,7 +49,7 @@ export const useRuleActions = () => {
       const renamed = new Map<string, string>();
       const restored: Rule[] = [];
       for (const rule of removed) {
-        const made = demo ? rule : await postJson<Rule>("/api/rules", bodyOf(rule));
+        const made = demo ? rule : await postJson<Rule>("/api/rules", restoreBody(rule));
         renamed.set(rule.id, made.id);
         restored.push(made);
       }
@@ -165,7 +165,7 @@ export const useRuleActions = () => {
           old
             ? editSnapshot(
                 (s) => saveRule(s, old),
-                () => patchJson(`/api/rules/${id}`, bodyOf(old)),
+                () => patchJson(`/api/rules/${id}`, restoreBody(old)),
               )
             : Promise.resolve(),
       );

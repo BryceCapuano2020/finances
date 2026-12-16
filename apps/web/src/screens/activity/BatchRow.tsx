@@ -1,4 +1,4 @@
-import type { ChangeBatch, NameOf } from "@finances/core";
+import { type ChangeBatch, isUndoable, type NameOf } from "@finances/core";
 import { ArrowRight, Bot, ListFilter, RefreshCw, User } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button } from "../../components/Button.tsx";
@@ -102,7 +102,7 @@ export const BatchRow = ({
             <span className="act-chip">
               Undone{undoneTime ? <span className="act-long"> {undoneTime}</span> : null}
             </span>
-          ) : batch.counts ? null : (
+          ) : !isUndoable(batch) ? null : (
             <Button
               disabled={busy}
               aria-label={`Undo ${what}`}

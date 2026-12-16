@@ -130,7 +130,7 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
   "nav.route": {
     route: "/spending",
     drive: async (page, round) => {
-      const next = alternating(round) ? "/plan" : "/wealth";
+      const next = alternating(round) ? "/budget" : "/wealth";
       await page.evaluate((hash) => {
         window.location.hash = hash;
       }, next);
@@ -199,9 +199,9 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
         page.locator(".panel-toggles .check-btn", { hasText: "Hide from reports" }),
       ),
   },
-  "plan.set-planned": [
+  "budget.set-planned": [
     {
-      route: "/plan",
+      route: "/budget",
       drive: async (page, round) => {
         const input = page.getByRole("textbox", { name: "Budget for Travel target" });
         await input.fill(String(1000 + round));
@@ -211,7 +211,7 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
     },
     {
       label: "plan cell",
-      route: "/plan",
+      route: "/budget",
       drive: async (page, round) => {
         await page
           .getByRole("button", { name: /^(Edit|Set) plan for/ })
@@ -224,21 +224,13 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
       },
     },
   ],
-  "plan.change-month": {
-    route: "/plan",
+  "budget.change-month": {
+    route: "/budget",
     drive: async (page, round) => {
       const before = await page.locator("main h1").innerText();
       const name = alternating(round) ? "Next period" : "Previous period";
       await page.getByRole("button", { name }).first().click();
       await expect(page.locator("main h1")).not.toHaveText(before);
-    },
-  },
-  "goals.open": {
-    route: "/plan/goals",
-    drive: async (page) => {
-      await page.locator("[data-open-goal]").first().click();
-      await page.waitForTimeout(100);
-      await page.keyboard.press("Escape");
     },
   },
   "category.open": {

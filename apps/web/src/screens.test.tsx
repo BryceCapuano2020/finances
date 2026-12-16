@@ -16,7 +16,6 @@ import { CashFlowScreen } from "./screens/CashFlowScreen.tsx";
 import { Categories } from "./screens/Categories.tsx";
 import { Connections } from "./screens/Connections.tsx";
 import { Dashboard } from "./screens/Dashboard.tsx";
-import { Goals } from "./screens/Goals.tsx";
 import { Rules } from "./screens/Rules.tsx";
 import { Transactions } from "./screens/Transactions.tsx";
 
@@ -46,7 +45,6 @@ const screens = {
   Transactions,
   CashFlowScreen,
   Budget,
-  Goals,
   Connections,
   Categories,
   Rules,
@@ -62,6 +60,7 @@ describe("every screen renders with demo data", () => {
       );
       expect(html.length).toBeGreaterThan(200);
       expect(html).not.toMatch(/NaN|undefined|\$-|em dash/);
+      expect(html).not.toMatch(/goal/i);
     });
   }
 });

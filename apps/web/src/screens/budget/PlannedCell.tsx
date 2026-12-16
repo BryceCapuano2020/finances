@@ -43,7 +43,7 @@ export const PlannedCell = ({
         ref={input}
         className={`cell-input cell-editable num r ${error ? "invalid" : ""}`}
         aria-invalid={error !== null}
-        {...action("plan.set-planned")}
+        {...action("budget.set-planned")}
         inputMode="decimal"
         aria-label={`Budget for ${name}`}
         value={text ?? (blank ? "" : plannedLabel(cents))}

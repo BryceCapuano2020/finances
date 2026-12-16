@@ -57,7 +57,7 @@ test("named actions record well-formed points", async ({ page }) => {
 test("a route change records nav.route", async ({ page }) => {
   await openDemo(page, "/spending");
   await page.evaluate(() => {
-    window.location.hash = "/plan";
+    window.location.hash = "/budget";
   });
   await expect.poll(async () => (await recorded(page)).map((p) => p.action)).toContain("nav.route");
 });

@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
 
-const JAN = "/plan?p=month:2031-01-01";
+const JAN = "/budget?p=month:2031-01-01";
 const group = (page: Page, name: string) => page.locator(`section.card[aria-label="${name}"]`);
 const view = (page: Page, name: "Against plan" | "Against avg month") =>
   page.getByRole("button", { name, exact: true }).click();
@@ -31,7 +31,7 @@ test("Non-monthly hides Insurance in a month it is not due", async ({ page }) =>
 });
 
 test("the plan editor keeps the number and the rows in place", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await view(page, "Against plan");
   const cell = planCell(page, "Groceries");
   const rowBelow = group(page, "Flexible").locator("tbody tr").nth(1);
@@ -47,7 +47,7 @@ test("the plan editor keeps the number and the rows in place", async ({ page }) 
 });
 
 test("a bad plan amount names the problem and keeps editing", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await view(page, "Against plan");
   await planCell(page, "Groceries").click();
   await page.keyboard.type("abc");
@@ -62,7 +62,7 @@ test("a bad plan amount names the problem and keeps editing", async ({ page }) =
 });
 
 test("clearing a plan offers Undo", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await view(page, "Against plan");
   const cell = planCell(page, "Groceries");
   const label = await cell.innerText();
@@ -91,7 +91,7 @@ test("Suggest a budget keeps focus on a control and shows the error in a cell", 
 test("the Compare against choice keeps the first section in place and survives a reload", async ({
   page,
 }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await view(page, "Against avg month");
   const tops = () =>
     page
@@ -102,26 +102,4 @@ test("the Compare against choice keeps the first section in place and survives a
   expect(await tops()).toEqual(before);
   await page.reload();
   await expect(page.getByRole("button", { name: "Against plan", exact: true })).toHaveClass(/on/);
-});
-
-test("goal form errors are red and do not move the fields", async ({ page }) => {
-  await openDemo(page, "/plan/goals");
-  await page.getByRole("button", { name: "Add goal" }).click();
-  const form = page.locator(".drawer");
-  const target = form.getByLabel("Target", { exact: true });
-  const before = (await target.boundingBox())?.y;
-  await form.getByRole("button", { name: "Save" }).click();
-  const error = form.getByText("Above $0");
-  await expect(error).toBeVisible();
-  await expect(error).toHaveCSS("color", "rgb(196, 53, 43)");
-  expect((await target.boundingBox())?.y).toBe(before);
-});
-
-test("Saved so far shows whole dollars", async ({ page }) => {
-  await openDemo(page, "/plan/goals");
-  await page.getByRole("button", { name: "Emergency fund" }).click();
-  const row = page.locator(".obj-figure [data-prop='Saved']");
-  await expect(row.locator(".value")).not.toContainText(/\.\d/);
-  await row.getByRole("button", { name: "Edit saved" }).click();
-  expect(await row.getByRole("textbox", { name: "saved" }).inputValue()).not.toMatch(/\.\d/);
 });

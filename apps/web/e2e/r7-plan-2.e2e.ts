@@ -1,8 +1,8 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { flexibleCents, flexibleRowSums, goTo, openDemo } from "./helpers.ts";
 
-const JAN = "/plan?p=month:2031-01-01";
-const NOV = "/plan?p=month:2030-11-01";
+const JAN = "/budget?p=month:2031-01-01";
+const NOV = "/budget?p=month:2030-11-01";
 const group = (page: Page, name: string) => page.locator(`section.card[aria-label="${name}"]`);
 const row = (page: Page, name: string, category: string) =>
   group(page, name).locator("tbody tr").filter({ hasText: category });
@@ -28,7 +28,7 @@ const leftTotal = async (page: Page) => {
 test("the Bills card unpaid total equals the Bills left tile, with no due sentence (owner decision 2026-12-15: Bills left counts only the Bills card)", async ({
   page,
 }) => {
-  for (const route of ["/plan", JAN]) {
+  for (const route of ["/budget", JAN]) {
     await openDemo(page, route);
     expect(await leftTotal(page)).toBe(cents(await tileValue(page, "Bills left")));
     await expect(page.getByText(/\d+ due this month/)).toHaveCount(0);
@@ -38,7 +38,7 @@ test("the Bills card unpaid total equals the Bills left tile, with no due senten
 test("a planned fixed category with no recurring stream still has a Bills row", async ({
   page,
 }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await expect(row(page, "Bills", "Gym")).toHaveCount(1);
 });
 
@@ -64,7 +64,7 @@ test("typing one plan into an empty month hides nothing", async ({ page }) => {
 test("the Flexible tile and card come from the same rows, also when turned off", async ({
   page,
 }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   const same = async () => {
     expect((await flexibleRowSums(page)).spent).toBe(
       flexibleCents(await tileValue(page, "Flexible")),
@@ -100,7 +100,7 @@ test("a $0 plan on a row with no spend keeps the row and the focus", async ({ pa
 });
 
 test("every bill row links to its transactions", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   const rows = group(page, "Bills").locator("tbody tr");
   const n = await rows.count();
   expect(n).toBeGreaterThan(0);
@@ -117,7 +117,7 @@ test("an unplanned row keeps one line and the common row height", async ({ page 
 });
 
 test("switches are centered on their row", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await page.getByRole("button", { name: "Choose categories", exact: true }).click();
   const mid = async (l: Locator) => {
     const b = await l.boundingBox();
@@ -167,14 +167,14 @@ test("the suggested budget draft shows whole dollars", async ({ page }) => {
 });
 
 test("a hidden category leaves the Plan rows and keeps the Plan tiles", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await view(page, "Against plan");
   const before = await tile(page, "Spent").innerText();
   await goTo(page, "/settings/categories");
   await page.getByRole("row", { name: /Groceries/ }).click();
   await page.getByText("Hide", { exact: true }).click();
   await page.getByRole("button", { name: "Save" }).click();
-  await goTo(page, "/plan");
+  await goTo(page, "/budget");
   await view(page, "Against plan");
   expect(await tile(page, "Spent").innerText()).toBe(before);
   await expect(row(page, "Flexible", "Groceries")).toHaveCount(0);

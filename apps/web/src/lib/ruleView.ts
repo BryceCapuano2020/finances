@@ -2,9 +2,11 @@ import {
   type Account,
   accountDisplayName,
   type Category,
+  camelKeys,
   cleanMerchant,
   type Rule,
   type RuleStats,
+  ruleActionsArgs,
   type Tag,
 } from "@finances/core";
 import { plannedLabel } from "./moneyInput.ts";
@@ -18,6 +20,7 @@ export interface WhenView {
 export interface ThenView {
   category: { id: string; name: string } | null;
   notes: string[];
+  none: boolean;
 }
 
 const amountText = ({ op, cents, toCents }: NonNullable<Rule["criteria"]["amount"]>): string => {
@@ -54,21 +57,31 @@ export const whenView = ({ criteria }: Rule, accounts: Account[]): WhenView => {
 
 export const thenView = ({ actions }: Rule, categories: Category[], tags: Tag[]): ThenView => {
   const name = (id: string) => categories.find((c) => c.id === id)?.name ?? "Unknown";
-  return {
-    category: actions.setCategoryId
-      ? { id: actions.setCategoryId, name: name(actions.setCategoryId) }
-      : null,
-    notes: [
-      ...(actions.paybackCategoryId ? [`Payback for ${name(actions.paybackCategoryId)}`] : []),
-      ...(actions.setMerchant ? [`Rename to ${actions.setMerchant}`] : []),
-      ...(actions.addTags ?? []).flatMap((id) => {
-        const tag = tags.find((t) => t.id === id);
-        return tag ? [`Tag ${tag.name}`] : [];
-      }),
-      ...(actions.hide ? ["Hide from spending"] : []),
-    ],
-  };
+  const category = actions.setCategoryId
+    ? { id: actions.setCategoryId, name: name(actions.setCategoryId) }
+    : null;
+  const notes = [
+    ...(actions.paybackCategoryId ? [`Payback for ${name(actions.paybackCategoryId)}`] : []),
+    ...(actions.setMerchant ? [`Rename to ${actions.setMerchant}`] : []),
+    ...(actions.addTags ?? []).flatMap((id) => {
+      const tag = tags.find((t) => t.id === id);
+      return tag ? [`Tag ${tag.name}`] : [];
+    }),
+    ...(actions.hide ? ["Hide from spending"] : []),
+  ];
+  return { category, notes, none: !category && notes.length === 0 };
 };
+
+const KNOWN_ACTIONS = Object.keys(camelKeys(ruleActionsArgs));
+
+// The body that puts a deleted rule back. Actions an older version stored and
+// this one does not know are left out: the server refuses them.
+export const restoreBody = ({ id: _id, criteria, actions }: Rule): Omit<Rule, "id"> => ({
+  criteria,
+  actions: Object.fromEntries(
+    Object.entries(actions).filter(([key]) => KNOWN_ACTIONS.includes(key)),
+  ),
+});
 
 export interface RuleGroups {
   main: Rule[];

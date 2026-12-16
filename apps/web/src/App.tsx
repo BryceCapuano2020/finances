@@ -23,7 +23,6 @@ import { Connections } from "./screens/Connections.tsx";
 import { LinkReview } from "./screens/connections/LinkReview.tsx";
 import { Dashboard } from "./screens/Dashboard.tsx";
 import { Display } from "./screens/Display.tsx";
-import { Goals } from "./screens/Goals.tsx";
 import { ObjectPage, ObjectPanel } from "./screens/objects/ObjectView.tsx";
 import { Rules } from "./screens/Rules.tsx";
 import { Review } from "./screens/review/Review.tsx";
@@ -33,8 +32,7 @@ const SCREENS: Record<string, () => React.JSX.Element> = {
   "/spending": Dashboard,
   "/spending/transactions": Transactions,
   "/review": Review,
-  "/plan": Budget,
-  "/plan/goals": Goals,
+  "/budget": Budget,
   "/wealth": Accounts,
   "/settings/categories": Categories,
   "/settings/rules": Rules,
@@ -88,9 +86,7 @@ const Shell = () => {
   const route = location.path;
   const { snapshot, demo, refreshing } = useData();
   const object = objectOfPath(route);
-  const objectName =
-    object?.kind === "goal" ? snapshot.goals.find((g) => g.id === object.id)?.name : object?.id;
-  const title = pageTitle(route, objectName);
+  const title = pageTitle(route, object?.id);
   useRouteEffects(title);
   useFocusParam();
   const Screen = object ? ObjectPage : (SCREENS[route] ?? Dashboard);

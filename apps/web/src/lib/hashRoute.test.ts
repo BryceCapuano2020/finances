@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildHash,
+  hasPages,
   objectOfPath,
   objectParams,
   objectPath,
@@ -11,8 +12,10 @@ import {
   parentPage,
   parseHash,
   queryToParams,
+  ROOMS,
   redirectFor,
   redirectHash,
+  roomOf,
   transactionHref,
 } from "./hashRoute.ts";
 
@@ -29,8 +32,8 @@ describe("parseHash and buildHash", () => {
   });
   it("round trips", () => {
     expect(buildHash("/budget", new URLSearchParams({ m: "2030-11" }))).toBe("#/budget?m=2030-11");
-    expect(buildHash("/plan", new URLSearchParams({ p: "month:2030-11-01" }))).toBe(
-      "#/plan?p=month:2030-11-01",
+    expect(buildHash("/budget", new URLSearchParams({ p: "month:2030-11-01" }))).toBe(
+      "#/budget?p=month:2030-11-01",
     );
     expect(buildHash("/budget", new URLSearchParams())).toBe("#/budget");
   });
@@ -68,15 +71,52 @@ describe("transaction query in the hash", () => {
   });
 });
 
+describe("rooms", () => {
+  it("names the room Budget, with one page and no sub-items", () => {
+    expect(ROOMS.budget).toEqual({
+      id: "budget",
+      label: "Budget",
+      pages: [{ path: "/budget", label: "Budget" }],
+    });
+    expect(hasPages(ROOMS.budget)).toBe(false);
+    expect(Object.keys(ROOMS)).not.toContain("plan");
+    expect(roomOf("/budget")?.id).toBe("budget");
+  });
+});
+
 describe("redirects and titles", () => {
   it("folds old paths into their room", () => {
     expect(redirectFor("/")).toBe("/spending");
     expect(redirectFor("/insights")).toBe("/spending");
     expect(redirectFor("/transactions")).toBe("/spending/transactions");
-    expect(redirectFor("/recurring")).toBe("/plan");
     expect(redirectFor("/accounts")).toBe("/wealth");
     expect(redirectFor("/rules")).toBe("/settings/rules");
-    expect(redirectFor("/plan")).toBeNull();
+    expect(redirectFor("/budget")).toBeNull();
+  });
+  it("lands every old Plan and Goals path on Budget in one hop", () => {
+    for (const path of [
+      "/plan",
+      "/plan/budget",
+      "/plan/goals",
+      "/plan/goals/g1",
+      "/plan/goals/Trip%20fund",
+      "/goals",
+      "/recurring",
+    ])
+      expect(redirectFor(path), path).toBe("/budget");
+  });
+  it("sends a goal param to Budget and drops it", () => {
+    const params = new URLSearchParams("goal=g1&p=month:2030-10-01");
+    expect(redirectFor("/spending/transactions", params)).toBe("/budget");
+    expect(redirectFor("/budget", params)).toBe("/budget");
+    expect(redirectFor("/budget", new URLSearchParams("p=month:2030-10-01"))).toBeNull();
+    expect(redirectHash("/budget", params)).toBe("#/budget?p=month:2030-10-01");
+  });
+  it("lands a bookmarked goal page with a goal param on Budget", () => {
+    const here = parseHash("#/plan/goals/g1?goal=x&p=month:2030-10-01");
+    const target = redirectFor(here.path, here.params) ?? "";
+    expect(redirectHash(target, here.params)).toBe("#/budget?p=month:2030-10-01");
+    expect(redirectFor("/budget")).toBeNull();
   });
   it("sends cash flow and settings to their new homes and unknown paths to Spending", () => {
     expect(redirectFor("/plan/cash-flow")).toBe("/spending?view=cashflow");
@@ -90,12 +130,11 @@ describe("redirects and titles", () => {
     );
   });
   it("titles each page after its room", () => {
-    expect(pageTitle("/plan")).toBe("Budget | Plan | Ingot");
+    expect(pageTitle("/budget")).toBe("Budget | Ingot");
     expect(pageTitle("/spending")).toBe("Overview | Spending | Ingot");
     expect(pageTitle("/settings/categories")).toBe("Categories | Settings | Ingot");
     expect(pageTitle("/review")).toBe("Review | Ingot");
     expect(pageTitle("/wealth")).toBe("Wealth | Ingot");
-    expect(pageTitle("/plan/goals")).toBe("Goals | Plan | Ingot");
     expect(pageTitle("/settings/rules")).toBe("Rules | Settings | Ingot");
     expect(pageTitle("/nope")).toBe("Ingot");
     expect(pageTitle("/settings/connections/review")).toBe("Connections | Settings | Ingot");
@@ -110,27 +149,21 @@ describe("object routes", () => {
     expect(objectPath({ kind: "merchant", id: "Cafe & Co/1?" })).toBe(
       "/spending/merchant/Cafe%20%26%20Co%2F1%3F",
     );
-    expect(objectPath({ kind: "goal", id: "g1" })).toBe("/plan/goals/g1");
     expect(objectOfPath("/spending/merchant/Cafe%20%26%20Co%2F1%3F")).toEqual({
       kind: "merchant",
       id: "Cafe & Co/1?",
     });
-    expect(objectOfPath("/plan/goals/g1")).toEqual({ kind: "goal", id: "g1" });
-    expect(objectOfPath("/plan/goals")).toBeNull();
+    expect(objectOfPath("/plan/goals/g1")).toBeNull();
     expect(objectOfPath("/spending/merchant/")).toBeNull();
   });
 
   it("keeps object pages instead of redirecting them", () => {
-    expect(redirectFor("/plan/goals/g1")).toBeNull();
     expect(redirectFor("/spending/merchant/Corner%20Market")).toBeNull();
-    expect(redirectFor("/plan/nope")).toBe("/spending");
+    expect(redirectFor("/budget/nope")).toBe("/spending");
   });
 
   it("files an object page under its room page", () => {
-    expect(parentPage("/plan/goals/g1")).toBe("/plan/goals");
     expect(parentPage("/spending/merchant/Corner%20Market")).toBe("/spending/transactions");
-    expect(pageTitle("/plan/goals/g1")).toBe("Goals | Plan | Ingot");
-    expect(pageTitle("/plan/goals/g1", "Trip fund")).toBe("Trip fund | Plan | Ingot");
     expect(pageTitle("/spending/merchant/Power%20Co", "Power Co")).toBe(
       "Power Co | Spending | Ingot",
     );
@@ -144,7 +177,7 @@ describe("object routes", () => {
     expect(panelObject(params)).toEqual(target);
     expect(params.get("via")).toBeNull();
     expect(objectParams(new URLSearchParams(), target, "tx").get("via")).toBe("tx");
-    expect(panelObject(new URLSearchParams("goal=g1"))).toEqual({ kind: "goal", id: "g1" });
+    expect(panelObject(new URLSearchParams("goal=g1"))).toBeNull();
     expect(panelObject(new URLSearchParams())).toBeNull();
   });
 

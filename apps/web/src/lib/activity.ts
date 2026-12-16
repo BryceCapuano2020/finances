@@ -9,6 +9,7 @@ import {
   groupChanges,
   groupUndoRows,
   inverseRows,
+  isUndoable,
   movedCents,
   type NameOf,
   showValue,
@@ -193,7 +194,7 @@ export const dayEntries = (batches: ChangeBatch[]): DayEntry[] => {
 };
 
 export const sessionPending = (batches: ChangeBatch[]): ChangeBatch[] =>
-  batches.filter((b) => !b.undoes && b.undoneBy === undefined);
+  batches.filter((b) => !b.undoes && b.undoneBy === undefined && isUndoable(b));
 
 export const sessionKey = (id: string): string => `session:${id}`;
 

@@ -7,7 +7,6 @@ const SRC = join(import.meta.dirname, "..");
 
 const ALLOWLIST: string[] = [
   "charts/MonthBars.tsx",
-  "charts/ObjectCharts.tsx",
   "charts/SankeyChart.tsx",
   "components/object/ObjectLayout.tsx",
   "fixturePlaid.ts",

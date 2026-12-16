@@ -6,6 +6,7 @@ import {
   formatNet,
   formatPercent,
   formatSigned,
+  MAX_MONEY_CENTS,
   niceTicks,
   searchAmountRange,
 } from "./money.ts";
@@ -140,5 +141,12 @@ describe("formatNet", () => {
     expect(formatNet(-20)).toBe("$0");
     expect(formatNet(-20, CENTS)).toBe("+$0.20");
     expect(formatNet(72550, CENTS)).toBe("$725.50");
+  });
+});
+
+describe("MAX_MONEY_CENTS", () => {
+  it("is ten million dollars, the largest amount a field takes", () => {
+    expect(MAX_MONEY_CENTS).toBe(1_000_000_000);
+    expect(formatCents(MAX_MONEY_CENTS)).toBe("$10,000,000");
   });
 });

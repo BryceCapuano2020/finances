@@ -1,6 +1,6 @@
 import type { Account, Category, Rule, Tag } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { dropIndex, groupRules, numberRules, thenView, whenView } from "./ruleView.ts";
+import { dropIndex, groupRules, numberRules, restoreBody, thenView, whenView } from "./ruleView.ts";
 
 const accounts = [
   { id: "a1", name: "Everyday Checking", institution: "Bank", type: "cash" },
@@ -81,11 +81,27 @@ describe("thenView", () => {
     expect(view).toEqual({
       category: { id: "coffee", name: "Coffee" },
       notes: ["Payback for Coffee", "Rename to Cafe", "Tag trip", "Hide from spending"],
+      none: false,
     });
   });
 
   it("has no category chip when the rule sets none", () => {
     expect(thenView(rule({}, { hide: true }), categories, tags).category).toBeNull();
+  });
+});
+
+describe("a rule with only an action this version does not know", () => {
+  const retired = rule({}, { retiredAction: "x1" } as Rule["actions"]);
+
+  it("shows no actions", () => {
+    const view = thenView(retired, categories, tags);
+    expect(view).toEqual({ category: null, notes: [], none: true });
+    expect(thenView(rule({}, { hide: true }), categories, tags).none).toBe(false);
+  });
+
+  it("sends only known actions when a deleted rule is restored", () => {
+    const body = restoreBody({ ...retired, actions: { ...retired.actions, hide: true } });
+    expect(body.actions).toEqual({ hide: true });
   });
 });
 
