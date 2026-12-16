@@ -1,14 +1,8 @@
-import type { BudgetLine, Category, IsoMonth } from "@finances/core";
+import { type BudgetLine, type Category, type IsoMonth, plannedTotalCents } from "@finances/core";
 import { useEffect, useRef, useState } from "react";
 import { Card } from "../../components/ui.tsx";
-import { plannedTotalCents } from "../../lib/budget.ts";
 import { formatDollars } from "../../lib/format.ts";
 import { PlannedCell } from "./PlannedCell.tsx";
-
-const wholeDollars = (line: BudgetLine): BudgetLine => ({
-  ...line,
-  plannedCents: Math.round(line.plannedCents / 100) * 100,
-});
 
 export const SuggestBudget = ({
   month,
@@ -52,7 +46,7 @@ export const SuggestBudget = ({
           className="btn primary"
           disabled={suggested.length === 0}
           onClick={() => {
-            setDraft(suggested.map(wholeDollars));
+            setDraft(suggested);
             setOpen(true);
           }}
         >

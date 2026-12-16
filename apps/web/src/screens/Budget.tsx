@@ -10,6 +10,7 @@ import {
   planView,
   type SectionKey,
   sinkingFunds,
+  suggestBudget,
   thirdPaycheck,
   type Variability,
 } from "@finances/core";
@@ -22,7 +23,7 @@ import { useAction } from "../hooks/useAction.ts";
 import { useBudgetEditors } from "../hooks/useBudgetEditors.ts";
 import { usePeriod } from "../hooks/usePeriod.ts";
 import { usePreferences } from "../hooks/usePreferences.ts";
-import { fillEmpty, turnedOff } from "../lib/budget.ts";
+import { turnedOff } from "../lib/budget.ts";
 import { EMPTY_SETTINGS, toggleOff } from "../lib/budgetView.ts";
 import { shortDate } from "../lib/dates.ts";
 import { needsMonthCopy } from "../lib/edits.ts";
@@ -114,7 +115,7 @@ export const Budget = () => {
   const sectionOf = (key: SectionKey) => plan.sections.find((s) => s.key === key);
   const rowsOf = (key: SectionKey) => (sectionOf(key)?.rows ?? []).map(withGroup);
   const typed = snapshot.budget.filter((l) => l.month === month);
-  const suggested = fillEmpty(typed, autoBudget(snapshot, month));
+  const suggested = suggestBudget(typed, autoBudget(snapshot, month));
   const closed = month < monthOf(today);
   const savePlanned = (id: string, cents: number) => {
     setTouched([...touched, `${month}/${id}`]);

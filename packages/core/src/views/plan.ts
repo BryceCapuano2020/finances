@@ -1,7 +1,9 @@
 import { type CategoryAverage, categoryAverages, flexibleAverage } from "../budget/averages.ts";
 import { billRows } from "../budget/bills.ts";
 import { budgetFor } from "../budget/for-month.ts";
+import { type PlanFigure, planFigure } from "../budget/plan-figures.ts";
 import { countedSpending, UNCATEGORIZED } from "../budget/spend.ts";
+import { fraction } from "../chart.ts";
 import type { Category, IsoDate, IsoMonth, Snapshot, Variability } from "../domain.ts";
 import { differenceCents, shownCents, type ViewOptions } from "./rounding.ts";
 
@@ -17,10 +19,17 @@ export interface PlanRowView {
   overCents: number;
   unplanned: boolean;
   editPlanCents: number;
+  bar: PlanFigure | null;
+  avgBar: AvgBar | null;
   hidden?: true;
   avgMonthCents?: number;
   avgToDateCents?: number;
   vsAvgCents?: number;
+}
+
+export interface AvgBar {
+  fill: number;
+  tick: number;
 }
 
 export interface SectionAverages {
@@ -82,6 +91,13 @@ interface Exact {
 
 const isBudgeted = (c: Category): boolean => !c.disabled && c.kind === "expense";
 
+interface Average {
+  avgMonthCents: number;
+  avgToDateCents: number;
+}
+
+const NO_AVERAGE: Average = { avgMonthCents: 0, avgToDateCents: 0 };
+
 export interface PlanRowInput {
   id: string;
   name: string;
@@ -89,7 +105,25 @@ export interface PlanRowInput {
   rolloverCents: number;
   spentCents: number;
   whole?: boolean;
+  average?: Average;
 }
+
+const avgBarOf = (spentCents: number, avg: Average): AvgBar | null => {
+  const top = Math.max(avg.avgMonthCents, spentCents);
+  if (top <= 0) return null;
+  return { fill: fraction(spentCents, top), tick: fraction(avg.avgToDateCents, top) };
+};
+
+const averageFields = (spentCents: number, average: Average, whole: boolean) => {
+  const shown = {
+    avgMonthCents: shownCents(average.avgMonthCents, whole),
+    avgToDateCents: shownCents(average.avgToDateCents, whole),
+  };
+  return {
+    fields: { ...shown, vsAvgCents: differenceCents(spentCents, average.avgToDateCents, whole) },
+    avgBar: avgBarOf(shownCents(spentCents, whole), shown),
+  };
+};
 
 export const planRowView = ({
   id,
@@ -98,29 +132,33 @@ export const planRowView = ({
   rolloverCents,
   spentCents,
   whole = true,
+  average,
 }: PlanRowInput): PlanRowView => {
   const cap = planCents + rolloverCents;
-  return {
-    id,
-    name,
+  const shown = {
     planCents: shownCents(planCents, whole),
     rolloverCents: shownCents(rolloverCents, whole),
     spentCents: shownCents(spentCents, whole),
+  };
+  const averaged = average ? averageFields(spentCents, average, whole) : null;
+  return {
+    id,
+    name,
+    ...shown,
     leftCents: Math.max(0, differenceCents(cap, spentCents, whole)),
     overCents: Math.max(0, differenceCents(spentCents, cap, whole)),
     unplanned: cap <= 0 && planCents <= 0,
     editPlanCents: planCents,
+    bar: planFigure({
+      plannedCents: shown.planCents + shown.rolloverCents,
+      spentCents: shown.spentCents,
+    }),
+    avgBar: averaged?.avgBar ?? null,
+    ...averaged?.fields,
   };
 };
 
 const sum = (cents: number[]): number => cents.reduce((a, b) => a + b, 0);
-
-interface Average {
-  avgMonthCents: number;
-  avgToDateCents: number;
-}
-
-const NO_AVERAGE: Average = { avgMonthCents: 0, avgToDateCents: 0 };
 
 const exactRow = (
   id: string,
@@ -133,22 +171,20 @@ const exactRow = (
   hidden = false,
 ): Exact => {
   const avg = average ?? NO_AVERAGE;
-  const view = planRowView({ id, name, planCents, rolloverCents, spentCents, whole });
+  const view = planRowView({
+    id,
+    name,
+    planCents,
+    rolloverCents,
+    spentCents,
+    whole,
+    ...(average ? { average } : {}),
+  });
   return {
     capCents: planCents + rolloverCents,
     spentCents,
     ...avg,
-    view: {
-      ...view,
-      ...(hidden ? { hidden: true as const } : {}),
-      ...(average
-        ? {
-            avgMonthCents: shownCents(avg.avgMonthCents, whole),
-            avgToDateCents: shownCents(avg.avgToDateCents, whole),
-            vsAvgCents: differenceCents(spentCents, avg.avgToDateCents, whole),
-          }
-        : {}),
-    },
+    view: hidden ? { ...view, hidden: true as const } : view,
   };
 };
 
