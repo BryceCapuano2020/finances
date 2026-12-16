@@ -2,7 +2,6 @@ import type { Category, NetCost } from "@finances/core";
 import { memo } from "react";
 import { formatCents } from "../../lib/format.ts";
 import type { Transaction } from "../../lib/merchant.ts";
-import { plannedLabel } from "../../lib/moneyInput.ts";
 import { merchantId } from "../../lib/trend.ts";
 import { txAmount } from "../../lib/txAmount.ts";
 import { CategoryPicker } from "./CategoryPicker.tsx";
@@ -89,9 +88,7 @@ export const TxRow = memo(
               {isTransfer && category?.kind !== "transfer" ? (
                 <span className="tag quiet">Transfer</span>
               ) : null}
-              {net ? (
-                <span className="chip">Paid back {plannedLabel(net.paybackCents)}</span>
-              ) : null}
+              {net ? <span className="chip">Paid back {formatCents(net.paybackCents)}</span> : null}
               {(tagIds ?? []).map((id) => (
                 <span key={id} className="tag quiet">
                   #{tagNames.get(id) ?? id}
