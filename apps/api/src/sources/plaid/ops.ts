@@ -46,10 +46,10 @@ export const undoRun = async (
   if (!(await tryLock(db, now))) return { kind: "sync_running" };
   try {
     const stamp = now.toISOString();
-    const outcome = await ledger.undoSession(run.id, { allowSync: true });
-    await items.saveCursor(run.itemId, run.cursorBefore, stamp);
-    await items.setStatus(run.itemId, "paused", stamp);
-    await runs.markUndone(run.id, stamp);
+    const outcome = await ledger.undoSession(run.id, {
+      allowSync: true,
+      also: [items.rewound(run.itemId, run.cursorBefore, stamp), runs.undone(run.id, stamp)],
+    });
     const skipped =
       outcome.kind === "done" ? outcome.skipped : outcome.kind === "stale" ? outcome.rows : [];
     return {

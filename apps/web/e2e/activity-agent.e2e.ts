@@ -40,7 +40,7 @@ test.describe("agent sessions in Activity", () => {
     await expect(session(page)).toContainText("2 changes");
     await expect(session(page).locator(".act-batch")).toHaveCount(2);
     await expect(undoSessionButton(page)).toHaveCount(1);
-    await expect(page.locator(".act-list > .act-batch")).toHaveCount(7);
+    await expect(page.locator(".act-list > .act-batch")).toHaveCount(6);
   });
 
   test("each batch in a session keeps its own Undo", async ({ page }) => {
@@ -163,7 +163,7 @@ test.describe("connection filter", () => {
     await expect(page.locator(".act-batch")).toHaveCount(3);
     await expect(page.locator(".act-batch", { hasText: "Cafe Verde" })).toHaveCount(0);
     await page.getByRole("link", { name: "Clear" }).click();
-    await expect(page.locator(".act-batch")).toHaveCount(9);
+    await expect(page.locator(".act-batch")).toHaveCount(8);
     await expect(page.locator(".act-filter")).toHaveCount(0);
   });
 
@@ -181,7 +181,7 @@ test.describe("connection filter", () => {
 
   test("the filter changes with the link, without a reload", async ({ page }) => {
     await openDemo(page, "/settings/activity");
-    await expect(page.locator(".act-batch")).toHaveCount(9);
+    await expect(page.locator(".act-batch")).toHaveCount(8);
     await page.evaluate(() => {
       window.location.hash = "/settings/activity?connection=conn1";
     });

@@ -153,7 +153,7 @@ test.describe("activity", () => {
     await openDemo(page, "/settings/activity");
     const row = page.locator(".act-batch", { hasText: "Cafe Verde" });
     await row.getByRole("button", { name: /^Undo/ }).click();
-    await expect(page.locator(".act-batch").first()).toContainText("Undo Cafe Verde");
+    await expect(row).toContainText("Undone");
     expect(await active(page)).not.toBe("body");
   });
 });

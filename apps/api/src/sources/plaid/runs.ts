@@ -31,6 +31,9 @@ const toRun = (r: Row): SyncRun => ({
   counts: r.counts_json ? (JSON.parse(r.counts_json) as Record<string, number>) : {},
 });
 
+const undoneAt = (db: D1Database, id: string, now: string) =>
+  db.prepare("UPDATE plaid_sync_runs SET undone_at = ? WHERE id = ?").bind(now, id);
+
 export const syncRuns = (db: D1Database) => ({
   async start(id: string, itemId: string, cursorBefore: string | null, now: string) {
     await db
@@ -84,8 +87,9 @@ export const syncRuns = (db: D1Database) => ({
       .all<Row>();
     return results.map(toRun);
   },
+  undone: (id: string, now: string) => undoneAt(db, id, now),
   async markUndone(id: string, now: string) {
-    await db.prepare("UPDATE plaid_sync_runs SET undone_at = ? WHERE id = ?").bind(now, id).run();
+    await undoneAt(db, id, now).run();
   },
   async discard(id: string) {
     await db.prepare("DELETE FROM plaid_sync_runs WHERE id = ?").bind(id).run();

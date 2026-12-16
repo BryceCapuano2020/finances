@@ -185,6 +185,12 @@ export const plaidItems = (db: D1Database, vault: TokenVault) => {
         .bind(error, now, itemId)
         .run();
     },
+    rewound: (itemId: string, cursor: string | null, now: string) =>
+      db
+        .prepare(
+          "UPDATE plaid_items SET cursor = ?, status = 'paused', updated_at = ? WHERE item_id = ?",
+        )
+        .bind(cursor, now, itemId),
     async setStatus(itemId: string, status: ItemStatus, now: string) {
       await db
         .prepare("UPDATE plaid_items SET status = ?, updated_at = ? WHERE item_id = ?")

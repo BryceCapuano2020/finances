@@ -1,5 +1,5 @@
 import { type ChangeBatch, type ChangeRow, type SyncCounts, WHOLE_RECORD } from "@finances/core";
-import { isRunBatch, timeLabel } from "./activity.ts";
+import { timeLabel } from "./activity.ts";
 
 export interface SyncRunView {
   id: string;
@@ -13,12 +13,6 @@ export interface SyncRunView {
 }
 
 const FALLBACK_BANK = "Bank feed";
-
-export const isRunUndo = (batch: ChangeBatch, all: ChangeBatch[]): boolean => {
-  if (!batch.undoes) return false;
-  const target = all.find((b) => b.id === batch.undoes);
-  return target !== undefined && isRunBatch(target);
-};
 
 const rowCounts = (rows: ChangeRow[]): SyncCounts => {
   const transactions = rows.filter((r) => r.entity === "transaction");
@@ -61,7 +55,8 @@ export const runView = (
   const first = batches[0];
   const itemId = first?.connectionId ?? null;
   const counts = runCounts(batches);
-  const undoer = all.find((b) => b.id === first?.undoneBy);
+  const undoneBy = batches.find((b) => b.undoneBy !== undefined)?.undoneBy;
+  const undoer = all.find((b) => b.id === undoneBy);
   return {
     id: sessionId,
     itemId,
@@ -69,7 +64,7 @@ export const runView = (
     at: batches.reduce((latest, b) => (b.at > latest ? b.at : latest), first?.at ?? ""),
     counts,
     total: counts.added + counts.updated + counts.removed,
-    undone: batches.length > 0 && batches.every((b) => b.undoneBy !== undefined),
+    undone: undoneBy !== undefined,
     undoneTime: undoer ? timeLabel(undoer.at) : null,
   };
 };

@@ -193,6 +193,11 @@ export const dayEntries = (batches: ChangeBatch[]): DayEntry[] => {
   return entries;
 };
 
+export const shownBatches = (batches: ChangeBatch[]): ChangeBatch[] => {
+  const listed = new Set(batches.map((b) => b.id));
+  return batches.filter((b) => !b.undoes || !listed.has(b.undoes));
+};
+
 export const sessionPending = (batches: ChangeBatch[]): ChangeBatch[] =>
   batches.filter((b) => !b.undoes && b.undoneBy === undefined && isUndoable(b));
 

@@ -435,3 +435,9 @@
     display: none;
   }
 }
+.act-undone {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s1);
+}

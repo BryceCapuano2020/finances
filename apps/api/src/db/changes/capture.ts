@@ -70,6 +70,11 @@ export interface ChangeLog {
     statements: D1PreparedStatement[],
     options?: WriteOptions,
   ): Promise<D1Result[]>;
+  logged(
+    captures: Capture[],
+    statements: D1PreparedStatement[],
+    options?: WriteOptions,
+  ): D1PreparedStatement[];
   syncBatch(source: string, counts: SyncCounts): D1PreparedStatement;
   callBatch: string | null;
 }
@@ -118,27 +123,36 @@ export const changeLog = (
       );
   };
 
+  const logged = (
+    captures: Capture[],
+    statements: D1PreparedStatement[],
+    options: WriteOptions = {},
+  ) => {
+    const id = options.id ?? callBatch ?? crypto.randomUUID();
+    const who = call ? actor : (options.actor ?? actor);
+    const tables = [...new Set(captures.map((c) => c.table))];
+    return [
+      open(id, who, options),
+      ...captures.map((c) => before(db, id, c)),
+      ...statements,
+      ...tables.map((t) => after(db, id, t)),
+      db
+        .prepare("DELETE FROM change_rows WHERE batch_id = ? AND before_json IS after_json")
+        .bind(id),
+      db
+        .prepare(
+          "DELETE FROM change_batches WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM change_rows WHERE batch_id = ?1)",
+        )
+        .bind(id),
+    ];
+  };
+
   return {
     async write(captures, statements, options = {}) {
-      const id = options.id ?? callBatch ?? crypto.randomUUID();
-      const who = call ? actor : (options.actor ?? actor);
-      const tables = [...new Set(captures.map((c) => c.table))];
-      const results = await db.batch([
-        open(id, who, options),
-        ...captures.map((c) => before(db, id, c)),
-        ...statements,
-        ...tables.map((t) => after(db, id, t)),
-        db
-          .prepare("DELETE FROM change_rows WHERE batch_id = ? AND before_json IS after_json")
-          .bind(id),
-        db
-          .prepare(
-            "DELETE FROM change_batches WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM change_rows WHERE batch_id = ?1)",
-          )
-          .bind(id),
-      ]);
+      const results = await db.batch(logged(captures, statements, options));
       return results.slice(1 + captures.length, 1 + captures.length + statements.length);
     },
+    logged,
 
     syncBatch: (source, counts) => open(crypto.randomUUID(), { kind: "sync", source }, { counts }),
     callBatch,

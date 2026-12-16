@@ -42,7 +42,7 @@ test.describe("activity", () => {
       "aria-current",
       "page",
     );
-    await expect(page.locator(".act-batch")).toHaveCount(9);
+    await expect(page.locator(".act-batch")).toHaveCount(8);
     await expect(page.locator(".act-day h2")).toHaveText(["Dec 10", "Dec 9"]);
     await expect(page.locator(".act-day").first().locator(".act-batch")).toHaveCount(5);
     const first = batch(page, "Cafe Verde");
@@ -77,19 +77,70 @@ test.describe("activity", () => {
     await expect(venmo.locator("table")).toHaveCount(0);
   });
 
-  test("Undo marks the batch undone and puts the undo batch on top", async ({ page }) => {
+  test("Undo marks the batch undone in place and adds no second entry", async ({ page }) => {
     await openDemo(page, "/settings/activity");
     await undoIn(page, "Cafe Verde").click();
     await expect(page.locator(".toast")).toContainText("Undid Cafe Verde");
-    await expect(page.locator(".act-batch")).toHaveCount(10);
-    const top = page.locator(".act-batch").first();
-    await expect(top).toContainText("Undo Cafe Verde");
-    await expect(top).toContainText("3:30 PM");
-    await expect(top.locator(".act-pill.old")).toHaveText("Restaurants");
-    await expect(top.locator(".act-pill:not(.old)")).toHaveText("Groceries");
-    const original = page.locator(".act-batch.undone", { hasText: "Cafe Verde" }).last();
+    await expect(page.locator(".act-batch")).toHaveCount(8);
+    await expect(batch(page, "Cafe Verde")).toHaveCount(1);
+    await expect(page.getByText("Undo Cafe Verde")).toHaveCount(0);
+    const original = batch(page, "Cafe Verde");
+    await expect(original).toHaveClass(/undone/);
     await expect(original).toContainText("Undone 3:30 PM");
     await expect(original.getByRole("button", { name: /^Undo/ })).toHaveCount(0);
+  });
+
+  test("Redo reapplies an undone change in the same entry", async ({ page }) => {
+    await openDemo(page, "/settings/activity");
+    await undoIn(page, "Cafe Verde").click();
+    const entry = batch(page, "Cafe Verde");
+    await entry.getByRole("button", { name: "Redo Cafe Verde" }).click();
+    await expect(page.locator(".toast")).toContainText("Redid Cafe Verde");
+    await expect(batch(page, "Cafe Verde")).toHaveCount(1);
+    await expect(entry).not.toHaveClass(/undone/);
+    await expect(undoIn(page, "Cafe Verde")).toBeVisible();
+    await expect(page.locator(".act-batch")).toHaveCount(8);
+  });
+
+  test("a live Redo undoes the undo and keeps one entry", async ({ page }) => {
+    const undoOf = (id: string, undoes: string, at: string): ChangeBatch => ({
+      id,
+      at,
+      actor: { kind: "user" },
+      undoes,
+      rows: [],
+    });
+    let state: "undone" | "redone" = "undone";
+    const posts: string[] = [];
+    await openLive(page, "/settings/activity", {
+      "GET /api/changes": (r) =>
+        r.fulfill({
+          json: {
+            batches:
+              state === "undone"
+                ? [
+                    undoOf("u1", "c1", "2030-12-10T08:00:00Z"),
+                    ...demoChanges().map((b) => (b.id === "c1" ? { ...b, undoneBy: "u1" } : b)),
+                  ]
+                : [
+                    undoOf("r1", "u1", "2030-12-10T08:05:00Z"),
+                    { ...undoOf("u1", "c1", "2030-12-10T08:00:00Z"), undoneBy: "r1" },
+                    ...demoChanges(),
+                  ],
+            next: null,
+          },
+        }),
+      "POST /api/changes/u1/undo": (r) => {
+        posts.push("u1");
+        state = "redone";
+        return r.fulfill({ json: undoOf("r1", "u1", "2030-12-10T08:05:00Z") });
+      },
+    });
+    await expect(batch(page, "Cafe Verde")).toHaveCount(1);
+    await batch(page, "Cafe Verde").getByRole("button", { name: "Redo Cafe Verde" }).click();
+    await expect(undoIn(page, "Cafe Verde")).toBeVisible();
+    await expect(batch(page, "Cafe Verde")).toHaveCount(1);
+    expect(posts).toEqual(["u1"]);
   });
 
   test("an already undone batch reads as undone", async ({ page }) => {
@@ -130,7 +181,7 @@ test.describe("activity", () => {
     });
     await undoIn(page, "Cafe Verde").click();
     await expect(page.locator(".toast")).toContainText("Nothing was undone");
-    await expect(page.locator(".act-batch")).toHaveCount(9);
+    await expect(page.locator(".act-batch")).toHaveCount(8);
     await expect(undoIn(page, "Cafe Verde")).toBeVisible();
   });
 
@@ -168,8 +219,9 @@ test.describe("activity", () => {
       },
     });
     await undoIn(page, "Cafe Verde").click();
-    await expect(page.locator(".act-batch").first()).toContainText("Undo Cafe Verde");
     await expect(page.locator(".act-batch.undone", { hasText: "Cafe Verde" })).toHaveCount(1);
+    await expect(batch(page, "Cafe Verde")).toHaveCount(1);
+    await expect(page.getByText("Undo Cafe Verde")).toHaveCount(0);
   });
 
   test("more batches load on click and as the list scrolls", async ({ page }) => {
@@ -199,7 +251,7 @@ for (const size of SIZES) {
 
     test("rows and the open detail fit the screen", async ({ page }) => {
       await openDemo(page, "/settings/activity");
-      await expect(page.locator(".act-batch")).toHaveCount(9);
+      await expect(page.locator(".act-batch")).toHaveCount(8);
       await batch(page, "Venmo dinner").getByRole("button", { expanded: false }).click();
       const fits = await page.evaluate(
         () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,

@@ -20,7 +20,7 @@ test.describe("data after in-app navigation", () => {
     await openDemo(page, "/settings/categories");
     await page.getByRole("link", { name: "Activity", exact: true }).click();
     await expect(page.locator("main h1")).toHaveText("Activity");
-    await expect(page.locator(".act-batch")).toHaveCount(9);
+    await expect(page.locator(".act-batch")).toHaveCount(8);
     await expect(page.getByRole("heading", { name: "Can't load" })).toHaveCount(0);
   });
 
