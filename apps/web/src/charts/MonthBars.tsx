@@ -1,4 +1,4 @@
-import { fraction, peakCents } from "@finances/core";
+import { monthBarFigures } from "@finances/core";
 import { useEffect, useRef, useState } from "react";
 import { StripTip, type TipAnchor } from "../components/StripTip.tsx";
 import { usePhone } from "../hooks/usePhone.ts";
@@ -46,12 +46,12 @@ export const MonthBars = ({
     window.addEventListener("scroll", hide, { capture: true, passive: true });
     return () => window.removeEventListener("scroll", hide, { capture: true });
   }, []);
-  const peak = peakCents([
+  const figures = monthBarFigures({
+    cents: bars.map((b) => b.cents),
     avgCents,
-    projectedCents ?? 0,
-    planCents ?? 0,
-    ...bars.map((b) => b.cents),
-  ]);
+    projectedCents,
+    planCents,
+  });
   const show = (target: HTMLElement, bar: BarDatum) => {
     onScrub?.(bar.key);
     if (!tip) return;
@@ -73,7 +73,7 @@ export const MonthBars = ({
         <div
           className="year-avg"
           style={{
-            bottom: `calc(var(--year-label) + var(--year-plot) * ${fraction(avgCents, peak)})`,
+            bottom: `calc(var(--year-label) + var(--year-plot) * ${figures.avg})`,
           }}
           aria-hidden="true"
         />
@@ -82,12 +82,12 @@ export const MonthBars = ({
             className="year-plan"
             data-testid="plan-line"
             style={{
-              bottom: `calc(var(--year-label) + var(--year-plot) * ${fraction(planCents, peak)})`,
+              bottom: `calc(var(--year-label) + var(--year-plot) * ${figures.plan})`,
             }}
             aria-hidden="true"
           />
         ) : null}
-        {bars.map((b) => {
+        {bars.map((b, index) => {
           const isSelected = selected === b.key;
           const className = `year-bar ${isSelected ? "selected" : ""} ${current === b.key ? "current" : ""} ${b.cents > avgCents ? "over" : ""}`;
           const inner = (
@@ -95,14 +95,14 @@ export const MonthBars = ({
               <span className="year-plot">
                 <span
                   className="year-fill"
-                  style={{ height: percentOf(fraction(b.cents, peak)) }}
+                  style={{ height: percentOf(figures.bars[index] ?? 0) }}
                 />
                 {current === b.key ? (
                   <span
                     className="year-proj"
                     data-testid="current-month-outline"
                     style={{
-                      height: percentOf(fraction(Math.max(projectedCents ?? 0, b.cents), peak)),
+                      height: percentOf(figures.outlines[index] ?? 0),
                     }}
                   />
                 ) : null}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countUpCents, fraction, peakCents, valueAxis } from "./chart.ts";
+import { countUpCents, fraction, monthBarFigures, peakCents, valueAxis } from "./chart.ts";
 
 describe("peakCents", () => {
   it("is 1 for no values", () => expect(peakCents([])).toBe(1));
@@ -54,5 +54,26 @@ describe("valueAxis", () => {
     expect(axis.position(axis.lo)).toBe(0);
     expect(axis.position(axis.hi)).toBe(1);
     expect(axis.position(150_000)).toBeCloseTo(0.5);
+  });
+});
+
+describe("monthBarFigures", () => {
+  it("scales bars, average and plan by the shared peak", () => {
+    const f = monthBarFigures({ cents: [10_000, 40_000], avgCents: 20_000, planCents: 30_000 });
+    expect(f.bars).toEqual([0.25, 1]);
+    expect(f.avg).toBe(0.5);
+    expect(f.plan).toBe(0.75);
+  });
+  it("lifts the outline to the projection when it is above the bar", () => {
+    const f = monthBarFigures({ cents: [10_000, 40_000], avgCents: 0, projectedCents: 50_000 });
+    expect(f.outlines).toEqual([1, 1]);
+    expect(f.bars).toEqual([0.2, 0.8]);
+  });
+  it("keeps the outline at the bar when it is above the projection", () => {
+    const f = monthBarFigures({ cents: [40_000], avgCents: 0, projectedCents: 10_000 });
+    expect(f.outlines).toEqual([1]);
+  });
+  it("has no outline lift without a projection", () => {
+    expect(monthBarFigures({ cents: [5_000], avgCents: 0 }).outlines).toEqual([1]);
   });
 });

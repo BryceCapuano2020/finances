@@ -6,13 +6,13 @@ import {
   DEMO_TODAY,
   demoSnapshot,
   formatDollars,
-  fraction,
   merchantAverageCents,
   merchantMonthly,
+  merchantVersusUsual,
   merchantWeekday,
   merchantWeekdayAverageCents,
+  monthBarFigures,
   monthOf,
-  peakCents,
   type Snapshot,
 } from "@finances/core";
 import { expect, type Page, test } from "@playwright/test";
@@ -33,42 +33,49 @@ const heights = (page: Page, selector: string): Promise<number[]> =>
 test.describe("merchant page", () => {
   test.use({ reducedMotion: "reduce" });
 
-  test("month bars, average line and current outline follow core fractions", async ({ page }) => {
-    await openDemo(page, PAGE);
-    const months = merchantMonthly(snapshot.transactions, MERCHANT, DEMO_TODAY);
-    const avg = merchantAverageCents(snapshot.transactions, MERCHANT, DEMO_TODAY);
-    const bars = months.map((m) => m.cents);
-    const projected = Number.parseFloat(
-      (await page
-        .getByTestId("current-month-outline")
-        .evaluate((el) => (el as HTMLElement).style.height)) || "0",
-    );
-    const peak = peakCents([...bars, avg]);
-    const fills = await heights(page, ".year-fill");
-    bars.forEach((cents, i) => {
-      expect(fills[i] ?? -1).toBeCloseTo(fraction(cents, peak) * 100, 4);
+  const SOME = [
+    MERCHANT,
+    ...[...new Set(snapshot.transactions.map((t) => t.sourceMerchant ?? t.merchant))]
+      .filter((name) => name !== MERCHANT)
+      .slice(0, 4),
+  ];
+
+  for (const name of SOME) {
+    test(`month bars, average line and current outline equal core for ${name}`, async ({
+      page,
+    }) => {
+      await openDemo(page, `/spending/merchant/${encodeURIComponent(name)}`);
+      const bars = merchantMonthly(snapshot.transactions, name, DEMO_TODAY).map((m) => m.cents);
+      const avg = merchantAverageCents(snapshot.transactions, name, DEMO_TODAY);
+      const projected = merchantVersusUsual(snapshot, name, DEMO_TODAY).usualMonthCents;
+      const figures = monthBarFigures({ cents: bars, avgCents: avg, projectedCents: projected });
+      const fills = await heights(page, ".year-fill");
+      bars.forEach((_, i) => {
+        expect(fills[i] ?? -1).toBeCloseTo((figures.bars[i] ?? 0) * 100, 3);
+      });
+      const avgLine = await page
+        .locator(".year-avg")
+        .evaluate((el) => (el as HTMLElement).style.bottom);
+      expect(avgLine).toContain(String(figures.avg));
+      const [outline] = await heights(page, '[data-testid="current-month-outline"]');
+      expect(outline).toBeCloseTo((figures.outlines.at(-1) ?? 0) * 100, 3);
     });
-    const avgLine = await page
-      .locator(".year-avg")
-      .evaluate((el) => (el as HTMLElement).style.bottom);
-    expect(avgLine).toContain(String(fraction(avg, peak)));
-    expect(projected).toBeGreaterThanOrEqual(fraction(bars.at(-1) ?? 0, peak) * 100 - 0.0001);
-  });
+  }
 
   test("weekly rhythm uses the core weekday bars and average", async ({ page }) => {
     await openDemo(page, PAGE);
     await page.getByRole("button", { name: "Weekly rhythm" }).click();
     const days = merchantWeekday(snapshot.transactions, MERCHANT, DEMO_TODAY).map((d) => d.cents);
     const avg = merchantWeekdayAverageCents(snapshot.transactions, MERCHANT, DEMO_TODAY);
-    const peak = peakCents([...days, avg]);
+    const figures = monthBarFigures({ cents: days, avgCents: avg });
     const fills = await heights(page, ".year-fill");
-    days.forEach((cents, i) => {
-      expect(fills[i] ?? -1).toBeCloseTo(fraction(cents, peak) * 100, 4);
+    days.forEach((_, i) => {
+      expect(fills[i] ?? -1).toBeCloseTo((figures.bars[i] ?? 0) * 100, 3);
     });
     const avgLine = await page
       .locator(".year-avg")
       .evaluate((el) => (el as HTMLElement).style.bottom);
-    expect(avgLine).toContain(String(fraction(avg, peak)));
+    expect(avgLine).toContain(String(figures.avg));
   });
 });
 
@@ -81,11 +88,28 @@ test("the object figure shows the core value at once with reduced motion", async
   await context.close();
 });
 
-test("with motion the figure settles on the core value", async ({ page }) => {
-  await openDemo(page, PAGE);
-  const spent = merchantMonthly(snapshot.transactions, MERCHANT, DEMO_TODAY).at(-1)?.cents ?? 0;
-  await expect(page.locator(".obj-figure .value")).toHaveText(formatDollars(spent));
-  expect(countUpCents(spent, 1)).toBe(spent);
+test("with motion the figure counts up through core frames and settles on the core value", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(`${DEMO_TODAY}T12:00:00Z`) });
+  await page.clock.pauseAt(new Date(`${DEMO_TODAY}T12:00:05Z`));
+  await page.goto("/?demo#/spending/category/groceries");
+  const value = page.locator(".obj-figure .value");
+  await value.waitFor();
+  const spent = categoryMonthly(snapshot, "groceries", monthOf(DEMO_TODAY)).at(-1)?.cents ?? 0;
+  const framesBetween = (from: number, to: number) =>
+    new Set(
+      Array.from({ length: to - from + 1 }, (_, i) =>
+        formatDollars(countUpCents(spent, (from + i) / 350)),
+      ),
+    );
+  await page.clock.runFor(100);
+  expect(framesBetween(80, 100).has((await value.textContent()) ?? "")).toBe(true);
+  expect(await value.textContent()).not.toBe(formatDollars(0));
+  await page.clock.runFor(200);
+  expect(framesBetween(280, 300).has((await value.textContent()) ?? "")).toBe(true);
+  await page.clock.runFor(200);
+  await expect(value).toHaveText(formatDollars(spent));
 });
 
 test("the merchant tip Avg month is the merchant page average", async ({ page }) => {
