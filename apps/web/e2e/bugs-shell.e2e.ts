@@ -4,7 +4,7 @@ import { openDemo, pick } from "./helpers.ts";
 const palette = (page: Page) => page.getByRole("dialog", { name: "Search" });
 const search = async (page: Page, text: string) => {
   await page.keyboard.press("Control+k");
-  await palette(page).getByRole("textbox").fill(text);
+  await palette(page).getByRole("combobox").fill(text);
 };
 const rule = (page: Page, id: string) => page.locator(`[data-rule='${id}']`);
 const editor = (page: Page) => page.getByRole("complementary", { name: "Edit rule" });
@@ -64,10 +64,10 @@ test.describe("shell bugs at 1440", () => {
     await search(page, "card");
     const accountRows = palette(page).locator(".menu-option", { hasText: "Account" });
     expect(await accountRows.count()).toBeGreaterThan(0);
-    await palette(page).getByRole("textbox").fill("cardzz");
+    await palette(page).getByRole("combobox").fill("cardzz");
     await expect(palette(page).getByText("No results")).toBeVisible();
     await expect(palette(page).locator(".menu-option")).toHaveCount(0);
-    await palette(page).getByRole("textbox").fill("card");
+    await palette(page).getByRole("combobox").fill("card");
     await accountRows.first().click();
     await expect(page).toHaveURL(/#\/spending\/transactions\?.*acct=/);
   });
