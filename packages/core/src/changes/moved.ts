@@ -1,5 +1,10 @@
 import { createdLinkRows, isLinkRow } from "./link.ts";
-import type { ChangeBatch } from "./types.ts";
+import type { ChangeBatch, ChangeRow } from "./types.ts";
+
+export const rowAmountCents = (row: ChangeRow): number | undefined =>
+  row.entity === "transfer_link" && row.amountCents !== undefined
+    ? -Math.abs(row.amountCents)
+    : row.amountCents;
 
 export const movedCents = (batch: ChangeBatch): number | null => {
   const amounts = new Map<string, number>();
@@ -7,7 +12,7 @@ export const movedCents = (batch: ChangeBatch): number | null => {
   const counted =
     created.size > 0 ? batch.rows.filter((r) => !isLinkRow(r) || created.has(r)) : batch.rows;
   for (const row of counted)
-    if (row.amountCents !== undefined) amounts.set(row.entityId, row.amountCents);
+    if (rowAmountCents(row) !== undefined) amounts.set(row.entityId, rowAmountCents(row) as number);
   const values = [...amounts.values()];
   if (values.length === 0) return null;
   if (values.length === 1) return values[0] ?? null;

@@ -69,6 +69,18 @@ const SEEDED: ChangeBatch[] = [
       amountCents: -50000,
     },
   ]),
+  made("b8", 8, [
+    {
+      entity: "transfer_link",
+      entityId: "manual:t2",
+      field: "*",
+      before: null,
+      after: on,
+      label: "Rainy Day Savings ← Everyday Checking",
+      date: "2030-12-05",
+      amountCents: 50000,
+    },
+  ]),
   made("b7", 7, [
     { entity: "payback_link", entityId: "manual:p9", field: "*", before: null, after: on },
   ]),
@@ -101,7 +113,7 @@ for (const size of [
 
     test("say what changed", async ({ page }) => {
       await openSeeded(page);
-      await expect(page.locator(".act-batch")).toHaveCount(7);
+      await expect(page.locator(".act-batch")).toHaveCount(8);
       expect(await read(page, "0")).toMatchObject({
         obj: "Corner Market",
         field: ["Reviewed"],
@@ -128,10 +140,40 @@ for (const size of [
         field: [],
         pills: ["Linked"],
       });
-      expect(await read(page, "6")).toMatchObject({ obj: "Payback", pills: ["Linked"] });
+      expect(await read(page, "7")).toMatchObject({ obj: "Payback", pills: ["Linked"] });
       const html = await page.content();
       expect(html).not.toContain("payback_link:");
       expect(html).not.toContain("transfer_pair:");
+    });
+
+    test("a transfer amount is unsigned and neutral whichever side it carries", async ({
+      page,
+    }) => {
+      await openSeeded(page);
+      const rows = page.locator(".act-batch", { hasText: "Transfer" });
+      await expect(rows).toHaveCount(2);
+      for (const amt of await rows
+        .locator(".act-total .act-amt:visible, .act-line-total .act-amt:visible")
+        .all()) {
+        await expect(amt).toHaveText("$500");
+        await expect(amt).not.toHaveClass(/pos/);
+      }
+    });
+
+    test("pills never clip", async ({ page }) => {
+      test.skip(size.width > 640);
+      await openSeeded(page);
+      await expect(page.locator(".act-batch")).toHaveCount(8);
+      const clipped = () =>
+        page
+          .locator(".act-pill")
+          .evaluateAll((els) =>
+            els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent),
+          );
+      expect(await clipped()).toEqual([]);
+      await openDemo(page, "/settings/activity");
+      await expect(page.locator(".act-batch").first()).toBeVisible();
+      expect(await clipped()).toEqual([]);
     });
 
     test("a replaced link shows both rows in Details", async ({ page }) => {
@@ -151,7 +193,7 @@ for (const size of [
       test.skip(size.width > 640);
       await openSeeded(page);
       const rows = page.locator(".act-batch");
-      await expect(rows).toHaveCount(7);
+      await expect(rows).toHaveCount(8);
       const heights = await rows.evaluateAll((els) =>
         els.map((e) => e.getBoundingClientRect().height),
       );

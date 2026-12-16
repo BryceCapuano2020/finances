@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { movedCents } from "./moved.ts";
+import { movedCents, rowAmountCents } from "./moved.ts";
 import { changeSummary } from "./summary.ts";
 import type { ChangeBatch, ChangeRow } from "./types.ts";
 import { isUndoable } from "./undoable.ts";
@@ -111,5 +111,23 @@ describe("link summaries", () => {
 
   it("link rows can be undone", () => {
     expect(isUndoable(batch([bistro("p1", "Sam Poe", 4000)]))).toBe(true);
+  });
+
+  it.each([50000, -50000])("a transfer of %i reads as money out, never signed", (cents) => {
+    const row: ChangeRow = {
+      entity: "transfer_link",
+      entityId: "manual:t1",
+      field: "*",
+      before: null,
+      after: on,
+      label: "Everyday Checking → Rainy Day Savings",
+      amountCents: cents,
+    };
+    expect(movedCents(batch([row]))).toBe(-50000);
+    expect(rowAmountCents(row)).toBe(-50000);
+  });
+
+  it("leaves a payback amount signed", () => {
+    expect(rowAmountCents(bistro("p1", "Sam Poe", 4000))).toBe(4000);
   });
 });

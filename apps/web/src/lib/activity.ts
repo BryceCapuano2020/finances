@@ -16,6 +16,7 @@ import {
   linkStates,
   movedCents,
   type NameOf,
+  rowAmountCents,
   showValue,
   WHOLE_RECORD,
 } from "@finances/core";
@@ -152,7 +153,7 @@ export const rowView = (
         : fieldLabel(row.field),
     before: whole ? "" : showValue(row.field, row.before, nameOf, moneyOptions()),
     after: whole ? "" : showValue(row.field, row.after, nameOf, moneyOptions()),
-    amount: moneyView(row.amountCents),
+    amount: moneyView(rowAmountCents(row)),
   };
 };
 

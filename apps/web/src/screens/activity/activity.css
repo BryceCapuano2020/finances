@@ -304,14 +304,8 @@
     flex: none;
   }
   .act-what > .act-obj {
-    flex: 0 1 auto;
+    flex: 1 1 64px;
     min-width: 64px;
-  }
-  .act-batch .act-what > .act-pill {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .act-what > .act-field {
     flex: none;
@@ -339,10 +333,6 @@
   .act-cells {
     grid-template-columns: 64px minmax(0, 1fr);
     row-gap: var(--s1);
-  }
-  .act-batch .act-what {
-    grid-column: 1 / -1;
-    flex-wrap: nowrap;
   }
   .act-what {
     grid-column: 1 / -1;
