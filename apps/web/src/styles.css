@@ -1236,6 +1236,9 @@ button.chip[aria-pressed="true"] {
 .rule-field-body .menu-trigger {
   border: 1px solid var(--line);
 }
+.rule-word {
+  align-self: center;
+}
 .rule-issue {
   grid-column: 2 / 3;
   font-size: 12px;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { asMerchant } from "../../lib/merchant.ts";
 import type { ReviewTransaction } from "./contract.ts";
-import { inverse } from "./undo.ts";
+import { inverse, isNoop } from "./undo.ts";
 
 const tx: ReviewTransaction = {
   id: "t1",
@@ -32,5 +32,22 @@ describe("inverse", () => {
     expect(inverse({ ...tx, countAsSpending: false }, { countAsSpending: true })).toEqual({
       countAsSpending: false,
     });
+  });
+});
+
+describe("isNoop", () => {
+  it("is true when every key already holds the patched value", () => {
+    expect(isNoop({ ...tx, reviewed: true }, { reviewed: true })).toBe(true);
+    expect(isNoop({ ...tx, reviewed: true }, { categoryId: "groceries", reviewed: true })).toBe(
+      true,
+    );
+  });
+
+  it("is false when any key differs", () => {
+    expect(isNoop(tx, { reviewed: true })).toBe(false);
+    expect(isNoop({ ...tx, reviewed: true }, { categoryId: "coffee", reviewed: true })).toBe(false);
+    expect(isNoop({ ...tx, reviewed: true }, { countAsSpending: false, reviewed: true })).toBe(
+      false,
+    );
   });
 });

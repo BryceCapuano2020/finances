@@ -36,9 +36,18 @@ const AMOUNT_OPS: { value: AmountOp; label: string }[] = [
   { value: "eq", label: "Exactly" },
 ];
 
-type Field = "amount" | "account" | "category" | "rename" | "payback" | "tags" | "hide";
+type Field =
+  | "statement"
+  | "amount"
+  | "account"
+  | "category"
+  | "rename"
+  | "payback"
+  | "tags"
+  | "hide";
 
 const CONDITIONS: { value: Field; label: string }[] = [
+  { value: "statement", label: "Statement" },
   { value: "amount", label: "Amount out" },
   { value: "account", label: "Account" },
 ];
@@ -56,6 +65,7 @@ const isTextField = (target: EventTarget): boolean =>
 
 const usedFields = (d: RuleDraft): Set<Field> =>
   new Set<Field>([
+    ...(d.statement.trim() ? (["statement"] as const) : []),
     ...(d.amountOp !== "any" ? (["amount"] as const) : []),
     ...(d.accountIds.length ? (["account"] as const) : []),
     ...(d.categoryId ? (["category"] as const) : []),
@@ -223,6 +233,7 @@ export const RuleEditor = ({
       return next;
     });
     const cleared: Record<Field, Partial<RuleDraft>> = {
+      statement: { statement: "" },
       amount: { amountOp: "any", from: "", to: "" },
       account: { accountIds: [] },
       category: { categoryId: "" },
@@ -250,6 +261,7 @@ export const RuleEditor = ({
   const drafted = draftIssues(draft);
   const issues: Partial<Record<Field, string>> = {
     ...(drafted.amount ? { amount: drafted.amount } : {}),
+    ...(shown.has("statement") && !draft.statement.trim() ? { statement: "Enter text" } : {}),
     ...(shown.has("account") && !draft.accountIds.length ? { account: "Choose an account" } : {}),
     ...(shown.has("category") && !draft.categoryId ? { category: "Choose a category" } : {}),
     ...(shown.has("rename") && !draft.rename.trim() ? { rename: "Enter a name" } : {}),
@@ -311,6 +323,22 @@ export const RuleEditor = ({
               onChange={(e) => set({ merchant: e.target.value })}
             />
           </Line>
+          {shown.has("statement") ? (
+            <Line
+              field="statement"
+              label="Statement"
+              issue={issues.statement}
+              onRemove={() => remove("statement")}
+            >
+              <span className="muted rule-word">contains</span>
+              <input
+                aria-label="Statement text"
+                maxLength={200}
+                value={draft.statement}
+                onChange={(e) => set({ statement: e.target.value })}
+              />
+            </Line>
+          ) : null}
           {shown.has("amount") ? (
             <Line
               field="amount"

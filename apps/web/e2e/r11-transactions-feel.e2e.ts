@@ -82,23 +82,22 @@ test.describe("transactions feel", () => {
     await expect(page.locator(".tx-block.sel")).toHaveCount(0);
   });
 
-  test("the drawer Reviewed button shows Undo and moves on in To review", async ({ page }) => {
+  test("the drawer Reviewed button shows Undo and stays on the row in To review", async ({
+    page,
+  }) => {
     await openDemo(page, `${route}?review=1`);
     const first = page.locator(".tx-block").nth(0);
-    const second = page.locator(".tx-block").nth(1);
     const firstId = await first.getAttribute("data-tx-id");
-    const secondId = await second.getAttribute("data-tx-id");
     await first.locator(".tx-main").click();
     const button = drawer(page).getByRole("button", { name: "Reviewed" });
     await expect(button).toHaveClass(/check-btn/);
     await button.click();
     await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+    await expect(page.locator(`[data-tx-id="${firstId}"]`)).toHaveCount(1);
+    await expect(page.locator(".tx-block.sel")).toHaveAttribute("data-tx-id", firstId ?? "");
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
     await expect(page.locator(`[data-tx-id="${firstId}"]`)).toHaveCount(0);
-    await expect(page.locator(".tx-block.sel")).toHaveAttribute("data-tx-id", secondId ?? "");
-    await expect(drawer(page).getByRole("button", { name: "Reviewed" })).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
   });
 
   test("a row leaving To review passes focus to the next check button", async ({ page }) => {

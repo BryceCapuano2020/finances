@@ -73,10 +73,24 @@ describe("ruleDraft", () => {
     expect(ruleFromDraft({ ...base, from: "10", to: "5" })).toBeNull();
   });
 
-  it("keeps conditions the editor does not show", () => {
+  it("round trips a statement condition and drops a blank one", () => {
     const rule: Rule = {
       id: "r",
-      criteria: { statementContains: "ACH", accountIds: ["a", "b"] },
+      criteria: { statementContains: "ACH" },
+      actions: { hide: true },
+    };
+    const draft = draftFromRule(rule);
+    expect(draft.statement).toBe("ACH");
+    const { id: _id, ...body } = rule;
+    expect(ruleFromDraft(draft)).toEqual(body);
+    expect(ruleFromDraft({ ...draft, statement: "   " })).toBeNull();
+    expect(ruleFromDraft({ ...draft, statement: " ACH " })?.criteria.statementContains).toBe("ACH");
+  });
+
+  it("keeps an account list the editor cannot show", () => {
+    const rule: Rule = {
+      id: "r",
+      criteria: { accountIds: ["a", "b"] },
       actions: { hide: true },
     };
     const { id: _id, ...body } = rule;

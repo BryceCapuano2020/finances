@@ -121,13 +121,15 @@ export const Transactions = () => {
     [snapshot],
   );
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
+  const [heldOpen, setHeldOpen] = useState<string | null>(null);
   const deferredQuery = useDeferredValue(query);
   const filtered = useMemo(() => {
-    const held = leaving.size > 0;
+    const keep = heldOpen ? new Set([...leaving, heldOpen]) : leaving;
+    const held = keep.size > 0;
     const source = held
-      ? transactions.map((t) => (leaving.has(t.id) ? { ...t, reviewed: false } : t))
+      ? transactions.map((t) => (keep.has(t.id) ? { ...t, reviewed: false } : t))
       : transactions;
-    const queue = held ? new Set([...reviewQueueIds, ...leaving]) : reviewQueueIds;
+    const queue = held ? new Set([...reviewQueueIds, ...keep]) : reviewQueueIds;
     const kept = filterTransactions(withoutPostedTwins(source), deferredQuery, categories, {
       titleOf,
       reviewQueueIds: queue,
@@ -135,7 +137,7 @@ export const Transactions = () => {
     if (!held) return kept;
     const real = new Map(transactions.map((t) => [t.id, t]));
     return kept.map((t) => real.get(t.id) ?? t);
-  }, [transactions, deferredQuery, categories, titleOf, reviewQueueIds, leaving]);
+  }, [transactions, deferredQuery, categories, titleOf, reviewQueueIds, leaving, heldOpen]);
   const nets = useMemo(
     () => new Map(filtered.map((t) => [t.id, paybackNet(t, links, byId)])),
     [filtered, links, byId],
@@ -173,10 +175,7 @@ export const Transactions = () => {
       () => setActionError(""),
       () => setActionError("That did not save. Try again."),
     );
-  const leaveAfterReview = (id: string) => {
-    const after = neighborId(visibleIds, id, 1);
-    const before = neighborId(visibleIds, id, -1);
-    const next = after === id ? (before === id ? null : before) : after;
+  const collapse = (id: string) => {
     setLeaving((held) => new Set(held).add(id));
     setTimeout(
       () =>
@@ -187,6 +186,12 @@ export const Transactions = () => {
         }),
       exitMs(),
     );
+  };
+  const leaveAfterReview = (id: string) => {
+    const after = neighborId(visibleIds, id, 1);
+    const before = neighborId(visibleIds, id, -1);
+    const next = after === id ? (before === id ? null : before) : after;
+    collapse(id);
     if (cursorId === id || openId === id) setCursorId(next);
     if (openId === id) setOpenId(next);
     const focused = document.activeElement;
@@ -198,8 +203,17 @@ export const Transactions = () => {
         target?.focus({ preventScroll: true });
       });
   };
+  useEffect(() => {
+    if (!heldOpen || openId === heldOpen) return;
+    if (byId.get(heldOpen)?.reviewed) collapse(heldOpen);
+    setHeldOpen(null);
+  });
   const toggleReviewed = (id: string, reviewed: boolean) => {
-    if (reviewed && query.reviewed === false && visibleIds.includes(id)) leaveAfterReview(id);
+    if (reviewed && query.reviewed === false && visibleIds.includes(id)) {
+      if (openId === id) setHeldOpen(id);
+      else leaveAfterReview(id);
+    }
+    if (!reviewed && heldOpen === id) setHeldOpen(null);
     if (reviewed)
       toast.show("Marked reviewed", {
         label: "Undo",

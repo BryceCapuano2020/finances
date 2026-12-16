@@ -15,7 +15,7 @@ export interface RuleDraft {
   paybackCategoryId: string;
   tagIds: string[];
   hide: boolean;
-  kept: { statementContains?: string };
+  statement: string;
 }
 
 export const emptyDraft = (): RuleDraft => ({
@@ -30,7 +30,7 @@ export const emptyDraft = (): RuleDraft => ({
   paybackCategoryId: "",
   tagIds: [],
   hide: false,
-  kept: {},
+  statement: "",
 });
 
 export const draftFromRule = ({ criteria, actions }: Rule): RuleDraft => ({
@@ -45,9 +45,7 @@ export const draftFromRule = ({ criteria, actions }: Rule): RuleDraft => ({
   paybackCategoryId: actions.paybackCategoryId ?? "",
   tagIds: actions.addTags ?? [],
   hide: actions.hide ?? false,
-  kept: {
-    ...(criteria.statementContains ? { statementContains: criteria.statementContains } : {}),
-  },
+  statement: criteria.statementContains ?? "",
 });
 
 const amountCriteria = (d: RuleDraft): RuleCriteria["amount"] | null | undefined => {
@@ -63,11 +61,10 @@ export const criteriaFromDraft = (d: RuleDraft, creating = false): RuleCriteria 
   const amount = amountCriteria(d);
   if (amount === null) return null;
   const merchant = d.merchant.trim();
+  const statement = d.statement.trim();
   const criteria: RuleCriteria = {
     ...(merchant ? { merchant: { op: d.merchantOp, value: merchant } } : {}),
-    ...(d.kept.statementContains?.trim()
-      ? { statementContains: d.kept.statementContains.trim() }
-      : {}),
+    ...(statement ? { statementContains: statement } : {}),
     ...(amount ? { amount } : {}),
     ...(d.accountIds.length ? { accountIds: d.accountIds } : {}),
   };

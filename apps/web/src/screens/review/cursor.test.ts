@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextCursor, nextUp, upcoming } from "./cursor.ts";
+import { nextCursor, nextUp, restoreCursor, upcoming } from "./cursor.ts";
 
 describe("nextCursor", () => {
   it("moves to the next open item", () => {
@@ -58,5 +58,27 @@ describe("nextUp", () => {
       expect(nextUp(done, from)).toHaveLength(4);
       from = nextCursor(done, from) ?? from;
     }
+  });
+});
+
+describe("restoreCursor", () => {
+  const ids = ["a", "b", "c"];
+
+  it("returns to the saved row by id", () => {
+    expect(restoreCursor(ids, [false, false, false], { id: "c", index: 2, done: false })).toBe(2);
+    expect(restoreCursor(ids, [true, true, false], { id: "a", index: 0, done: true })).toBe(0);
+  });
+
+  it("skips a row that was reviewed while away", () => {
+    expect(restoreCursor(ids, [false, true, false], { id: "b", index: 1, done: false })).toBe(2);
+  });
+
+  it("moves on from the old index when the row left", () => {
+    expect(restoreCursor(["a", "c"], [false, false], { id: "b", index: 1, done: false })).toBe(1);
+  });
+
+  it("starts at the first open row when nothing was saved", () => {
+    expect(restoreCursor(ids, [true, false, false], null)).toBe(1);
+    expect(restoreCursor(ids, [true, true, true], null)).toBeNull();
   });
 });
