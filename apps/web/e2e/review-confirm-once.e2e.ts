@@ -88,17 +88,51 @@ for (const size of sizes) {
 test.describe("touch at 390", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  for (const taps of [2, 3]) {
-    test(`${taps} quick taps on Confirm confirm one card`, async ({ page }) => {
+  const tapsAt = async (page: Page, gaps: number[]) => {
+    const box = await confirm(page).boundingBox();
+    if (!box) throw new Error("no Confirm box");
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.evaluate(() => {
+      const w = window as unknown as { __at: number[] };
+      w.__at = [];
+      document.addEventListener("click", () => w.__at.push(performance.now()), true);
+    });
+    await page.touchscreen.tap(x, y);
+    for (const gap of gaps) {
+      await page.waitForTimeout(gap);
+      await page.touchscreen.tap(x, y);
+    }
+    const at = await page.evaluate(() => (window as unknown as { __at: number[] }).__at);
+    for (const [i, t] of at.slice(1).entries()) expect(t - (at[i] ?? 0)).toBeLessThan(300);
+    await expect(page.locator(".rv-progress .done")).toHaveCount(1);
+    await page.waitForTimeout(500);
+    await expect(page.locator(".rv-progress .done")).toHaveCount(1);
+  };
+
+  const bursts: [string, number[]][] = [
+    ["2 instant taps", [0]],
+    ["a double tap 150 ms apart", [150]],
+    ["a double tap 200 ms apart, about 260 between clicks", [200]],
+    ["3 instant taps", [0, 0]],
+    ["a triple tap at 0, 90 and 123 ms", [90, 33]],
+    ["a 4 tap burst", [0, 0, 0]],
+  ];
+  for (const [name, gaps] of bursts) {
+    test(`${name} on Confirm confirm one card`, async ({ page }) => {
       await openDemo(page, "/review");
-      const box = await confirm(page).boundingBox();
-      if (!box) throw new Error("no Confirm box");
-      const x = box.x + box.width / 2;
-      const y = box.y + box.height / 2;
-      for (let i = 0; i < taps; i++) await page.touchscreen.tap(x, y);
-      await expect(page.locator(".rv-progress .done")).toHaveCount(1);
-      await page.waitForTimeout(300);
-      await expect(page.locator(".rv-progress .done")).toHaveCount(1);
+      await tapsAt(page, gaps);
     });
   }
+
+  test("Next then Confirm 100 ms apart by touch applies both", async ({ page }) => {
+    await openDemo(page, "/review");
+    const before = await card(page).locator("h2").innerText();
+    await page.getByRole("button", { name: "Next" }).tap();
+    await page.waitForTimeout(100);
+    const second = await card(page).locator("h2").innerText();
+    expect(second).not.toBe(before);
+    await confirm(page).tap();
+    await expect(page.locator(".rv-progress .done")).toHaveCount(1);
+  });
 });

@@ -22,6 +22,7 @@ import "./review.css";
 
 const CHORD_MS = 1000;
 const RETAP_MS = 120;
+const RETAP_TOUCH_MS = 300;
 const RETAP_PX = 12;
 
 const isTyping = (target: EventTarget | null): boolean =>
@@ -35,16 +36,18 @@ export const Review = () => {
   const lastClick = useRef({ x: 0, y: 0, at: -RETAP_MS });
   const downId = useRef<string | undefined>(undefined);
   const repeating = useRef(false);
+  const pointerType = useRef("mouse");
   const press = (command: Command, event?: MouseEvent<HTMLElement>) => {
     if (event) {
+      const now = performance.now();
+      const last = lastClick.current;
+      lastClick.current = { x: event.clientX, y: event.clientY, at: now };
+      const window = pointerType.current === "touch" ? RETAP_TOUCH_MS : RETAP_MS;
+      const same = Math.hypot(event.clientX - last.x, event.clientY - last.y) < RETAP_PX;
       if (event.detail > 1) return;
       if (event.detail === 0 && repeating.current) return;
       if (downId.current !== undefined && downId.current !== r.tx?.id) return;
-      const now = performance.now();
-      const last = lastClick.current;
-      const same = Math.hypot(event.clientX - last.x, event.clientY - last.y) < RETAP_PX;
-      if (same && now - last.at < RETAP_MS) return;
-      lastClick.current = { x: event.clientX, y: event.clientY, at: now };
+      if (same && now - last.at < window) return;
     }
     r.dispatch(command);
   };
@@ -58,7 +61,8 @@ export const Review = () => {
   useEffect(() => {
     const el = stage.current;
     if (!el) return;
-    const down = () => {
+    const down = (e: PointerEvent) => {
+      pointerType.current = e.pointerType;
       downId.current = currentId.current;
     };
     const key = (e: KeyboardEvent) => {
