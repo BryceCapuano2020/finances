@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addDays } from "../dates.ts";
 import type { Account, NetWorthBandPoint } from "../domain.ts";
 import { alignBands, wealthAxis, wealthBand, wealthTableRows, wealthTimeline } from "./timeline.ts";
-import type { NetWorthRange } from "./view.ts";
+import { type NetWorthRange, netWorthView } from "./view.ts";
 
 const TODAY = "2030-12-10";
 
@@ -242,5 +242,29 @@ describe("wealthTableRows", () => {
       "2030-10-31",
       "2030-09-30",
     ]);
+  });
+});
+
+describe("chip and chart agree on sparse data", () => {
+  const sparse = (cash: boolean) => [
+    band("2030-01-01", cash ? 10_000 : 4_000, cash ? 0 : 6_000, 0),
+    band("2030-06-01", cash ? 15_000 : 6_000, cash ? 0 : 9_000, 0),
+    band(TODAY, cash ? 20_000 : 8_000, cash ? 0 : 12_000, 0),
+  ];
+  const accounts = (cash: boolean) => (cash ? open(20_000, 0, 0) : open(8_000, 12_000, 0));
+
+  it.each([true, false])("matches last minus first day, cash only %s", (cash) => {
+    for (const range of ["1M", "3M", "6M", "YTD", "1Y", "ALL"] as const) {
+      const days = wealthTimeline(sparse(cash), accounts(cash), TODAY, range).days;
+      const view = netWorthView(sparse(cash), accounts(cash), TODAY, range);
+      const first = days[0]?.netWorthCents ?? 0;
+      const last = days.at(-1)?.netWorthCents ?? 0;
+      expect(view.changeCents, range).toBe(days.length > 1 ? last - first : 0);
+    }
+  });
+
+  it("holds the value before the range start", () => {
+    const view = netWorthView(sparse(true), accounts(true), TODAY, "3M");
+    expect(view.changeCents).toBe(5_000);
   });
 });
