@@ -70,6 +70,26 @@ test.describe("url state", () => {
     await expect(page.locator(".drawer")).toHaveCount(0);
   });
 
+  test("a drawer reopened inside its exit window leaves one drawer", async ({ page }) => {
+    await openDemo(page, "/spending/transactions");
+    await page.locator(".tx-main").first().click();
+    await expect(page.locator(".drawer")).toBeVisible();
+    const drawers = await page.evaluate(async () => {
+      document.documentElement.style.setProperty("--dur-fast", "400ms");
+      const frame = () => new Promise((done) => requestAnimationFrame(done));
+      const drawer = document.querySelector<HTMLElement>(".drawer");
+      drawer?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await frame();
+      await frame();
+      const leaving = document.querySelectorAll(".drawer.leaving").length;
+      document.querySelector<HTMLElement>(".tx-main")?.click();
+      await frame();
+      await frame();
+      return { leaving, total: document.querySelectorAll(".drawer").length };
+    });
+    expect(drawers).toEqual({ leaving: 1, total: 1 });
+  });
+
   test("the review filter is a link", async ({ page }) => {
     await page.goto("/?demo#/spending/transactions?review=1");
     await expect(page.getByRole("button", { name: "To review" })).toHaveAttribute(

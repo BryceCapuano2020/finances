@@ -25,10 +25,7 @@ export const LayersProvider = ({ children }: { children: ReactNode }) => {
     setLayer(null);
   }
   const openPalette = useCallback(() => {
-    if (document.querySelector('[data-layer="palette"]')) return;
-    for (const ghost of document.querySelectorAll(".palette.leaving, .scrim.leaving"))
-      ghost.remove();
-    setLayer("palette");
+    if (!document.querySelector('[data-layer="palette"]')) setLayer("palette");
   }, []);
   const toggleHelp = useCallback(() => setLayer((l) => (l === "help" ? null : "help")), []);
   const close = useCallback(() => setLayer(null), []);

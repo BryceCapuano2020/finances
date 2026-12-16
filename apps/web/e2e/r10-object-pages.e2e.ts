@@ -119,7 +119,9 @@ test.describe("with motion", () => {
     await panel.getByRole("link", { name: "Open as page" }).click();
     await expect(page).toHaveURL(/#\/spending\/merchant\/Corner%20Market$/);
     await expect(page.locator("main h1")).toHaveText("Corner Market");
-    await expect(page.locator(".obj-figure .value")).toHaveText(/^\$\d/);
+    await expect(page.locator(".obj-figure:not(.leaving *, .route-ghost *) .value")).toHaveText(
+      /^\$\d/,
+    );
   });
 });
 

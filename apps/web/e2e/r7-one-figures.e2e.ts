@@ -209,6 +209,7 @@ test("hiding a category in Settings leaves every figure where it was", async ({ 
   await goTo(page, `/spending?p=${DEC}`);
   await expect(page.locator(".hero-number")).toHaveText(spent);
   expect(await endLabel(page, "Avg month")).toBe(avg);
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
   expect(await page.locator("aside, nav").first().innerText()).toBe(side);
   await goTo(page, `/budget?p=${DEC}`);
   await expect(planRow(page, "Groceries")).toHaveCount(0);
