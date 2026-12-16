@@ -78,20 +78,39 @@ export const sliderMaxDollars = (usualCents: number | null, baseNetCents: number
 export const ellipsize = (text: string, maxChars: number): string =>
   text.length <= maxChars ? text : `${text.slice(0, maxChars - 1).trimEnd()}\u2026`;
 
-const breakWord = (word: string, fit: number): string[] =>
-  word.length <= fit
-    ? [word]
-    : [`${word.slice(0, fit - 1)}-`, ...breakWord(word.slice(fit - 1), fit)];
+export type Measure = (text: string) => number;
 
-export const wrapName = (name: string, fit: number, maxLines: number): string[] => {
+const fitPx = (text: string, room: number, measure: Measure): string => {
+  let out = text;
+  while (out.length > 1 && measure(`${out}\u2026`) > room) out = out.slice(0, -1).trimEnd();
+  return measure(text) <= room ? text : `${out}\u2026`;
+};
+
+export const wrapName = (name: string, room: number, measure: Measure, maxLines: number) => {
   const lines: string[] = [];
   for (const word of name.split(" ")) {
     const last = lines.at(-1);
-    if (last !== undefined && last.length + 1 + word.length <= fit)
+    if (last !== undefined && measure(`${last} ${word}`) <= room)
       lines[lines.length - 1] = `${last} ${word}`;
-    else lines.push(...breakWord(word, Math.max(fit, 3)));
+    else lines.push(word);
   }
-  return lines.slice(0, maxLines);
+  const shown = lines.slice(0, maxLines);
+  const clipped = lines.length > maxLines;
+  return shown.map((line, i) =>
+    i === shown.length - 1 && clipped
+      ? fitPx(`${line}\u2026`, room, measure)
+      : fitPx(line, room, measure),
+  );
+};
+
+export const widestWord = (text: string, measure: Measure): number =>
+  Math.max(0, ...text.split(" ").map(measure));
+
+export const columnSpans = (needs: number[], available: number): number[] => {
+  const total = needs.reduce((sum, n) => sum + n, 0);
+  if (total >= available) return needs.map((n) => (n / total) * available);
+  const extra = (available - total) / needs.length;
+  return needs.map((n) => n + extra);
 };
 
 export const signedCents = (cents: number): string => formatSigned(cents);

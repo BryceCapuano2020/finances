@@ -113,3 +113,12 @@ describe("layoutSankey without a hub", () => {
     expect(layoutSankey([], [], options).nodes).toEqual([]);
   });
 });
+
+describe("layoutSankey spans", () => {
+  it("places each column by its own span", () => {
+    const spanned = layoutSankey(nodes, links, { ...options, spans: [10, 20, 30] });
+    expect(spanned.nodes.find((n) => n.id === "hub")?.x).toBe(10);
+    expect(spanned.nodes.find((n) => n.id === "g1")?.x).toBe(30);
+    expect(spanned.nodes.find((n) => n.id === "c1")?.x).toBe(60);
+  });
+});

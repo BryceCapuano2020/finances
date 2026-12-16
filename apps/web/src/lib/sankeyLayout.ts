@@ -6,6 +6,7 @@ export interface LayoutOptions {
   nodeWidth: number;
   gap: number;
   slot: number;
+  spans?: number[];
 }
 
 export interface PlacedNode extends FlowNode {
@@ -28,7 +29,7 @@ const CHILD_GAP = 6;
 export const layoutSankey = (
   nodes: FlowNode[],
   links: FlowLink[],
-  { width, height, nodeWidth, gap, slot }: LayoutOptions,
+  { width, height, nodeWidth, gap, slot, spans }: LayoutOptions,
 ): { nodes: PlacedNode[]; links: PlacedLink[]; height: number } => {
   const hubNode = nodes.find((n) => n.kind === "hub");
   const whole =
@@ -37,13 +38,16 @@ export const layoutSankey = (
   if (whole <= 0) return { nodes: [], links: [], height: 0 };
   const cols = [0, 1, 2, 3].filter((c) => nodes.some((n) => n.col === c));
   const step = (width - nodeWidth) / (cols.length - 1);
+  const starts = cols.map((_, i) =>
+    spans ? spans.slice(0, i).reduce((sum, w) => sum + w, 0) : i * step,
+  );
   const scale = height / whole;
   const placed = new Map<string, PlacedNode>(
     nodes.map((n) => [
       n.id,
       {
         ...n,
-        x: cols.indexOf(n.col) * step,
+        x: starts[cols.indexOf(n.col)] ?? 0,
         y: 0,
         h: Math.max(MIN_BAR, n.valueCents * scale),
       },

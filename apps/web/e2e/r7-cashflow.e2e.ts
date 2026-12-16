@@ -241,6 +241,9 @@ for (const width of [390, 375]) {
       await page.getByRole("button", { name: "Categories" }).click();
       await expect(node(page, "cat:groceries")).toBeVisible();
       const report = await page.evaluate(() => {
+        const names = [...document.querySelectorAll(".sankey-node")]
+          .map((el) => el.getAttribute("aria-label") ?? "")
+          .join("|");
         const wrap = document.querySelector(".sankey-wrap")?.getBoundingClientRect();
         const boxes = [...document.querySelectorAll(".sankey-label, .sankey-value")].map((el) => {
           const r = el.getBoundingClientRect();
@@ -269,9 +272,18 @@ for (const width of [390, 375]) {
           overlaps,
           outside,
           clipped: boxes.filter((b) => b.text.includes("…")).map((b) => b.text),
+          addedHyphens: boxes
+            .filter((b) => b.text.includes("-") && !names.includes(b.text))
+            .map((b) => b.text),
+          texts: boxes.map((b) => b.text),
         };
       });
-      expect(report).toEqual({ overlaps: [], outside: [], clipped: [] });
+      expect(report.overlaps).toEqual([]);
+      expect(report.outside).toEqual([]);
+      expect(report.clipped).toEqual([]);
+      expect(report.addedHyphens).toEqual([]);
+      for (const whole of ["Paychecks", "Uncategorized", "Lifestyle"])
+        expect(report.texts).toContain(whole);
     });
   });
 }

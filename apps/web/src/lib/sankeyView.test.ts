@@ -3,6 +3,7 @@ import type { FlowLink, FlowNode } from "./cashflow.ts";
 import { setShowCents } from "./format.ts";
 import {
   activitySorts,
+  columnSpans,
   ellipsize,
   linkKey,
   nodeTone,
@@ -11,6 +12,7 @@ import {
   sliderMaxDollars,
   tableOrder,
   visibleFlow,
+  widestWord,
   wrapName,
 } from "./sankeyView.ts";
 
@@ -147,14 +149,29 @@ describe("signedCents", () => {
   });
 });
 
+const px = (text: string) => text.length * 6;
+
 describe("wrapName", () => {
   it("wraps on spaces and leaves short names alone", () => {
-    expect(wrapName("Coffee shops", 12, 2)).toEqual(["Coffee shops"]);
-    expect(wrapName("Public transit", 8, 2)).toEqual(["Public", "transit"]);
+    expect(wrapName("Coffee shops", 80, px, 2)).toEqual(["Coffee shops"]);
+    expect(wrapName("Gas & electric", 60, px, 2)).toEqual(["Gas &", "electric"]);
   });
 
-  it("breaks a word that is longer than the room instead of clipping it", () => {
-    expect(wrapName("Uncategorized", 8, 2)).toEqual(["Uncateg-", "orized"]);
-    for (const line of wrapName("Uncategorized", 7, 2)) expect(line.length).toBeLessThanOrEqual(7);
+  it("never breaks inside a word", () => {
+    expect(wrapName("Uncategorized", 100, px, 2)).toEqual(["Uncategorized"]);
+    expect(wrapName("Uncategorized", 40, px, 2)).toEqual(["Uncat\u2026"]);
+  });
+});
+
+describe("columnSpans", () => {
+  it("shares spare room equally and scales down when short", () => {
+    expect(columnSpans([40, 60], 120)).toEqual([50, 70]);
+    expect(columnSpans([60, 60], 60)).toEqual([30, 30]);
+  });
+});
+
+describe("widestWord", () => {
+  it("measures the longest word", () => {
+    expect(widestWord("Gas & electric", px)).toBe(48);
   });
 });
