@@ -42,7 +42,6 @@ export interface CashFlow {
 export interface FlowOptions {
   today?: IsoDate;
   projected?: boolean;
-  plan?: Record<string, number>;
   upcomingIncome?: boolean;
 }
 
@@ -150,7 +149,7 @@ export const cashFlow = (
   snapshot: Snapshot,
   from: IsoDate,
   to: IsoDate,
-  { today, projected = false, plan = {}, upcomingIncome = true }: FlowOptions = {},
+  { today, projected = false, upcomingIncome = true }: FlowOptions = {},
 ): CashFlow => {
   const byId = new Map(snapshot.categories.map((c) => [c.id, c]));
   const incomeMap = new Map<string, Entry>();
@@ -166,11 +165,6 @@ export const cashFlow = (
   if (projected && open) {
     addUpcomingBills(snapshot, today, to, expenseMap);
     addRest(snapshot, from, to, today, byId, expenseMap);
-  }
-  for (const [id, cents] of Object.entries(plan)) {
-    const entry = expenseMap.get(id);
-    if (entry) entry.cents = cents;
-    else add(expenseMap, byId.get(id), cents);
   }
   const averages = rangeAverages(snapshot, from, to, open ? today : to);
   const usual = new Map(
@@ -188,7 +182,7 @@ export const cashFlow = (
   const netCents = incomeCents - expenseCents;
   const savingsRate = incomeCents > 0 ? clampRate(netCents / incomeCents) : 0;
 
-  const spending = expense.filter((e) => e.cents > 0 || (e.cents === 0 && e.id in plan));
+  const spending = expense.filter((e) => e.cents > 0);
   const netIn = expense.filter((e) => e.cents < 0).sort((a, b) => a.cents - b.cents);
   const moneyIn = sum(income) + netIn.reduce((s, e) => s - e.cents, 0);
   const spendingCents = sum(spending);

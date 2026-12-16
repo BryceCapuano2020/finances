@@ -6,10 +6,14 @@ import {
   type ChangeRow,
   type ChangeSummary,
   changeSummary,
+  fieldLabel,
   groupChanges,
   groupUndoRows,
   inverseRows,
+  isLinkRow,
   isUndoable,
+  linkItem,
+  linkStates,
   movedCents,
   type NameOf,
   showValue,
@@ -64,30 +68,7 @@ const FLAG_FIELDS = new Set([
   "category_override",
   "kind_from_user",
 ]);
-const FIELD_LABELS: Record<string, string> = {
-  category_id: "Category",
-  into_id: "Merged into",
-  from_id: "Merged from",
-  grp: "Group",
-  user_name: "Name",
-  planned_cents: "Planned",
-  rollover_cents: "Rollover",
-  count_as_spending: "Counts as spending",
-  tag_ids: "Tags",
-  criteria_json: "Match",
-  actions_json: "Actions",
-};
-
 const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
-
-export const fieldLabel = (field: string): string =>
-  FIELD_LABELS[field] ??
-  sentence(
-    field
-      .replace(/_json$/, "")
-      .replace(/_cents$/, "")
-      .replaceAll("_", " "),
-  );
 
 export const nameLookup =
   (categories: Category[]): NameOf =>
@@ -150,17 +131,42 @@ const rowDate = (date: string | undefined): string => {
   return date.length === 7 ? monthLabel(date) : shortDate(date);
 };
 
-export const rowView = (row: ChangeRow, nameOf: NameOf, index: number): RowView => {
-  const whole = row.field === WHOLE_RECORD;
+export const rowView = (
+  row: ChangeRow,
+  nameOf: NameOf,
+  index: number,
+  linkState?: string,
+): RowView => {
+  const whole = row.field === WHOLE_RECORD || linkState !== undefined;
+  const link = linkState !== undefined;
   return {
     key: `${row.entityId}:${row.field}:${index}`,
     date: rowDate(row.date),
-    item: row.label ?? row.entityId,
-    field: whole ? (row.after === null ? "Deleted" : "Created") : fieldLabel(row.field),
+    item: link ? linkItem(row) : (row.label ?? row.entityId),
+    field: link
+      ? linkState
+      : whole
+        ? row.after === null
+          ? "Deleted"
+          : "Created"
+        : fieldLabel(row.field),
     before: whole ? "" : showValue(row.field, row.before, nameOf, moneyOptions()),
     after: whole ? "" : showValue(row.field, row.after, nameOf, moneyOptions()),
     amount: moneyView(row.amountCents),
   };
+};
+
+export const detailViews = (rows: ChangeRow[], nameOf: NameOf): RowView[] => {
+  const states = linkStates(rows);
+  const seen = new Set<string>();
+  return rows
+    .filter((row) => {
+      if (!isLinkRow(row)) return true;
+      if (seen.has(row.entityId)) return false;
+      seen.add(row.entityId);
+      return true;
+    })
+    .map((row, i) => rowView(row, nameOf, i, states.get(row.entityId)));
 };
 
 export const markUndone = (batches: ChangeBatch[], id: string, undoneBy: string): ChangeBatch[] =>

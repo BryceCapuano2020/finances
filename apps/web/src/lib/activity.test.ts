@@ -1,4 +1,4 @@
-import type { Category, ChangeBatch } from "@finances/core";
+import type { Category, ChangeBatch, ChangeRow } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { demoChanges } from "./../fixtureChanges.ts";
 import {
@@ -8,7 +8,7 @@ import {
   batchSummary,
   dayEntries,
   demoUndo,
-  fieldLabel,
+  detailViews,
   groupBatchesByDay,
   groupSummary,
   groupUndoBatch,
@@ -53,12 +53,6 @@ describe("activity", () => {
     expect(timeLabel("2030-12-10T12:00:00Z")).toBe("12:00 PM");
   });
 
-  it("labels fields", () => {
-    expect(fieldLabel("target_cents")).toBe("Target");
-    expect(fieldLabel("criteria_json")).toBe("Match");
-    expect(fieldLabel("sinking_funds_json")).toBe("Sinking funds");
-  });
-
   it("groups consecutive batches by day", () => {
     const groups = groupBatchesByDay(demoChanges());
     expect(groups.map((g) => g.batches.length)).toEqual([13, 5]);
@@ -77,6 +71,7 @@ describe("activity", () => {
     if (!restore) throw new Error("missing batch");
     expect(batchSummary(restore, nameOf)).toEqual({
       what: "Rule Gym Row",
+      field: null,
       from: null,
       to: "Restored",
     });
@@ -125,6 +120,7 @@ describe("activity", () => {
     if (!group) throw new Error("missing group");
     expect(groupSummary(group, nameOf)).toEqual({
       what: "Setting Whole dollars",
+      field: null,
       from: "No",
       to: "Yes",
     });
@@ -160,5 +156,26 @@ describe("activity", () => {
       rows: [],
     };
     expect(shownBatches([made as ChangeBatch])).toHaveLength(1);
+  });
+
+  it("shows link rows by label and state, never the raw id", () => {
+    const on = { confirmed: 1, dismissed: 0 };
+    const link = (id: string, label: string | undefined, before: unknown, after: unknown) =>
+      ({
+        entity: "payback_link",
+        entityId: `payback_link:manual:${id}`,
+        field: "*",
+        before,
+        after,
+        ...(label ? { label } : {}),
+      }) as ChangeRow;
+    const views = detailViews(
+      [link("p0", "Bistro ← Alex Lee", on, null), link("p1", undefined, null, on)],
+      nameOf,
+    );
+    expect(views.map((v) => [v.item, v.field])).toEqual([
+      ["Bistro ← Alex Lee", "Unlinked"],
+      ["Payback", "Linked"],
+    ]);
   });
 });

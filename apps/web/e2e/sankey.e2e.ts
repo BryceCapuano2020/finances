@@ -188,7 +188,7 @@ for (const size of [
       await expect(node(page, "cat:gym")).toHaveCount(0);
     });
 
-    test("a category opens a panel with sorted transactions that open the editor and a plan that moves Saved", async ({
+    test("a category opens a panel with sorted transactions that open the editor", async ({
       page,
     }) => {
       await open(page);
@@ -211,17 +211,6 @@ for (const size of [
       await expect.poll(merchants).toEqual(["Market Hall", "Green Grocer"]);
       await panel.getByRole("button", { name: "Smallest" }).click();
       await expect.poll(merchants).toEqual(["Green Grocer", "Market Hall"]);
-
-      const saved = panel.getByTestId("plan-saved");
-      const before = await saved.innerText();
-      const slider = panel.getByRole("slider", { name: "Plan for Groceries" });
-      await slider.focus();
-      await slider.press("ArrowRight");
-      await slider.press("ArrowRight");
-      await expect(saved).not.toHaveText(before);
-      await expect(node(page, "cat:groceries")).toContainText("$");
-      await panel.getByRole("button", { name: "Reset" }).click();
-      await expect(saved).toHaveText(before);
 
       await panel.locator(".flow-tx li").first().locator("[data-tx-open]").click();
       await expect(page.locator(".drawer")).toBeVisible();

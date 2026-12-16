@@ -22,7 +22,7 @@ const edit = (entityId: string): ChangeRow => ({
 });
 
 const link = (kind: string, out: string, into: string): ChangeRow => ({
-  entity: "transaction",
+  entity: kind === "payback_link" ? "payback_link" : "transfer_link",
   entityId: `${kind}:l1`,
   field: "*",
   before: null,

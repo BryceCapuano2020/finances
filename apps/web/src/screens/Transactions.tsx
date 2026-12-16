@@ -25,6 +25,7 @@ import {
   filterTransactions,
   knownIdsOnly,
   neighborId,
+  sameQuery,
   withoutPostedTwins,
 } from "../lib/transactionFilters.ts";
 import { categoryUndo } from "../lib/transactionPatch.ts";
@@ -81,6 +82,16 @@ export const Transactions = () => {
     [rawQuery, accounts, categories, tags],
   );
   const openId = params.get("tx");
+  const loaded = categories.length > 0 && accounts.length > 0;
+  useEffect(() => {
+    if (!loaded || sameQuery(rawQuery, query)) return;
+    const p = queryToParams(query);
+    for (const keep of ["tx", "counted"]) {
+      const value = params.get(keep);
+      if (value) p.set(keep, value);
+    }
+    setParams(p, "replace");
+  }, [loaded, rawQuery, query, params]);
   const countedParam = params.get("counted");
   const countedMonth = countedParam && isIsoMonth(countedParam) ? countedParam : null;
   const setQuery = (next: TransactionQuery) => {

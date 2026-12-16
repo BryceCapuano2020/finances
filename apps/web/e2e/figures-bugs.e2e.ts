@@ -203,22 +203,22 @@ test.describe("cash flow chart pointer", () => {
     await expect(page.getByRole("tooltip")).toBeVisible();
   });
 
-  test("clicking a node does not scroll the page far and keeps the panel in view", async ({
-    page,
-  }) => {
+  test("clicking a node puts the whole panel in view", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await flow(page, DEC);
     await press(page, "Categories");
     const node = page.locator('.sankey-node[data-id="cat:groceries"]');
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const before = await page.evaluate(() => window.scrollY);
     await node.click();
     const panel = page.getByRole("complementary", { name: "Groceries detail" });
     await expect(panel).toBeVisible();
-    const after = await page.evaluate(() => window.scrollY);
-    expect(after - before).toBeLessThan(300);
-    const top = (await panel.boundingBox())!.y;
-    expect(top).toBeLessThan(900);
+    await expect(panel.getByRole("heading", { name: "Groceries" })).toBeFocused();
+    await expect
+      .poll(async () => {
+        const box = await panel.boundingBox();
+        return box !== null && box.y >= 0 && box.y + box.height <= 900;
+      })
+      .toBe(true);
   });
 });
 

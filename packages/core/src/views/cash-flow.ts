@@ -34,6 +34,8 @@ export interface FlowNodeView {
   landedCents: number;
   usualCents: number | null;
   avgCents: number | null;
+  panelCents: number;
+  panelUsualCents: number | null;
   compareCents: number | null;
   changeCents: number | null;
   showValue: boolean;
@@ -62,9 +64,7 @@ export interface CashFlowViews {
   projected: CashFlowModeView;
 }
 
-export interface CashFlowViewOptions extends ViewOptions {
-  plan?: Record<string, number>;
-}
+export type CashFlowViewOptions = ViewOptions;
 
 const sumKind = (flow: CashFlow, kind: FlowKind): number =>
   sumCents(flow.nodes.filter((n) => n.kind === kind).map((n) => n.valueCents));
@@ -91,6 +91,8 @@ const modeView = (
   const nodes = flow.nodes.map((n): FlowNodeView => {
     const compare = compareOf(n);
     const spendValue = n.kind === "netIn" ? -n.valueCents : n.valueCents;
+    const usual = n.usualCents === null ? null : shownCents(n.usualCents, whole);
+    const avg = n.avgCents === null ? null : shownCents(n.avgCents, whole);
     const change =
       spendsOf(n.kind) && anyHistory ? differenceCents(spendValue, compare ?? 0, whole) : null;
     return {
@@ -101,8 +103,10 @@ const modeView = (
         n.kind === "saved"
           ? shownCents(saved, whole)
           : shownCents(landedValue.get(n.id) ?? 0, whole),
-      usualCents: n.usualCents === null ? null : shownCents(n.usualCents, whole),
-      avgCents: n.avgCents === null ? null : shownCents(n.avgCents, whole),
+      usualCents: usual,
+      avgCents: avg,
+      panelCents: shownCents(spendValue, whole),
+      panelUsualCents: usual === avg ? null : usual,
       compareCents: compare === null ? null : shownCents(compare, whole),
       changeCents: change === null ? null : n.kind === "netIn" ? -change : change,
       showValue: n.kind !== "hub",
@@ -161,12 +165,12 @@ export const cashFlowViews = (
   from: IsoDate,
   to: IsoDate,
   today: IsoDate,
-  { whole = true, plan = {} }: CashFlowViewOptions = {},
+  { whole = true }: CashFlowViewOptions = {},
 ): CashFlowViews => {
-  const landed = cashFlow(snapshot, from, to, { today, plan, upcomingIncome: false });
+  const landed = cashFlow(snapshot, from, to, { today, upcomingIncome: false });
   const covered = !landed.nodes.some((n) => n.kind === "fromSavings");
-  const drawn = covered ? cashFlow(snapshot, from, to, { today, plan }) : landed;
-  const ahead = cashFlow(snapshot, from, to, { today, plan, projected: true });
+  const drawn = covered ? cashFlow(snapshot, from, to, { today }) : landed;
+  const ahead = cashFlow(snapshot, from, to, { today, projected: true });
   const trailing = cashFlow(snapshot, addDays(to, 1 - TRAILING_DAYS), to);
   const floor = (trailing.incomeCents / (TRAILING_DAYS / DAYS_PER_MONTH)) * MIN_INCOME_SHARE;
   const landedIncome = sumKind(landed, "income");

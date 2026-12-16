@@ -167,6 +167,12 @@ test.describe("connection filter", () => {
     await expect(page.locator(".act-filter")).toHaveCount(0);
   });
 
+  test("names a connection that has no changes yet", async ({ page }) => {
+    await openDemo(page, "/settings/activity?connection=conn2");
+    await expect(page.locator(".act-filter")).toContainText("Atlas");
+    await expect(page.getByText("Nothing yet")).toBeVisible();
+  });
+
   test("sends connection to the change log", async ({ page }) => {
     const urls: string[] = [];
     await openLive(page, "/settings/activity?connection=conn1", {

@@ -9,7 +9,6 @@ import {
   nodeTone,
   pathKeys,
   signedCents,
-  sliderMaxDollars,
   tableOrder,
   visibleFlow,
   widestWord,
@@ -121,13 +120,6 @@ describe("tableOrder", () => {
       node("c2", 3, 30, { parent: "g2" }),
     ]);
     expect(rows.map((n) => n.id)).toEqual(["inc", "g1", "c1", "g2", "c2", "saved"]);
-  });
-});
-
-describe("sliderMaxDollars", () => {
-  it("depends on the base figures, never on the plan", () => {
-    expect(sliderMaxDollars(43600, 16100)).toBe(880);
-    expect(sliderMaxDollars(null, 1000)).toBe(100);
   });
 });
 

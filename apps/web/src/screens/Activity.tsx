@@ -4,6 +4,7 @@ import { Chip } from "../components/Chip.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useActivity } from "../hooks/useActivity.ts";
+import { useConnectionName } from "../hooks/useConnectionName.ts";
 import { useResume } from "../hooks/useResume.ts";
 import {
   dayEntries,
@@ -83,7 +84,9 @@ export const Activity = () => {
   const pausedTime = (itemId: string) =>
     [...runs.values()].find((r) => r.itemId === itemId && r.undoneTime)?.undoneTime ?? null;
   const agent = batches.find((b) => b.actor.kind === "agent")?.actor;
-  const filterName = connection === "app" ? "App" : agent && "name" in agent ? agent.name : "Agent";
+  const named = agent && "name" in agent ? agent.name : null;
+  const listed = useConnectionName(connection, named !== null);
+  const filterName = connection === "app" ? "App" : (named ?? listed ?? "Agent");
   const pausedList =
     paused.length > 0 ? (
       <ul className="act-list act-paused-list">

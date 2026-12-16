@@ -8,7 +8,6 @@ export interface FlowState {
   table: boolean;
   selected: string | null;
   sort: FlowSort;
-  plan: Record<string, number>;
 }
 
 export const initialFlowState: FlowState = {
@@ -19,7 +18,6 @@ export const initialFlowState: FlowState = {
   table: false,
   selected: null,
   sort: "newest",
-  plan: {},
 };
 
 const PREFIX = "cashflow:";
@@ -36,7 +34,6 @@ const parse = (raw: unknown): FlowState => {
     table: r.table === true,
     selected: typeof r.selected === "string" ? r.selected : null,
     sort: SORTS.includes(r.sort as FlowSort) ? (r.sort as FlowSort) : "newest",
-    plan: {},
   };
 };
 

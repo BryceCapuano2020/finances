@@ -90,6 +90,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.act-field {
+  font-size: 13px;
+  color: var(--text-2);
+  min-width: 0;
+}
 .act-pill {
   font-size: 12px;
   padding: 2px var(--s2);

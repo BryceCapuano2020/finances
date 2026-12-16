@@ -83,21 +83,6 @@ test.describe("cash flow projection", () => {
     expect(dollars(projected)).toBeGreaterThan(dollars(so));
   });
 
-  test("a plan of zero keeps the node with Reset, and no plan survives a reload", async ({
-    page,
-  }) => {
-    await open(page);
-    await page.getByRole("button", { name: "Categories" }).click();
-    await node(page, "cat:groceries").click();
-    const panel = page.getByRole("complementary", { name: "Groceries detail" });
-    await panel.getByRole("slider").press("Home");
-    await expect(node(page, "cat:groceries")).toBeVisible();
-    await expect(panel.getByRole("button", { name: "Reset" })).toBeVisible();
-    await page.reload();
-    await page.locator("main h1").waitFor();
-    await expect(page.locator(".flow-plan-tag")).toHaveCount(0);
-  });
-
   test("a panel row opens the editor over Cash flow and Close returns to the panel", async ({
     page,
   }) => {

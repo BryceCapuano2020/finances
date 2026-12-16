@@ -16,7 +16,9 @@ export type ChangeEntity =
   | "budget_line"
   | "account"
   | "setting"
-  | "connection";
+  | "connection"
+  | "payback_link"
+  | "transfer_link";
 
 export type ChangeActor =
   | { kind: "user" }
@@ -84,6 +86,7 @@ export interface ChangeBatch {
 
 export interface ChangeSummary {
   what: string;
+  field: string | null;
   from: string | null;
   to: string;
 }

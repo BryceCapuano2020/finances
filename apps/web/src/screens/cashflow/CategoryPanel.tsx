@@ -1,27 +1,21 @@
 import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { Button } from "../../components/Button.tsx";
 import type { UpcomingBill } from "../../lib/cashflow.ts";
 import type { FlowSort } from "../../lib/cashflowState.ts";
 import { shortDate } from "../../lib/dates.ts";
-import { formatCents, formatDollars, formatNet, formatSigned, rowShown } from "../../lib/format.ts";
+import { formatCents, formatDollars, formatNet, rowShown } from "../../lib/format.ts";
 import type { Transaction } from "../../lib/merchant.ts";
+import { panelScrollBy } from "../../lib/panelScroll.ts";
 import { activitySorts, SORT_LABELS, signedCents } from "../../lib/sankeyView.ts";
 import { TxIcon, TxTitle } from "../transactions/TxTitle.tsx";
 
 const SORTS = Object.keys(SORT_LABELS) as FlowSort[];
-const PANEL_PEEK = 160;
 
-interface PlanProps {
-  planCents: number;
-  savedCents: number;
-  maxDollars: number;
-  canApply: boolean;
-  applied: boolean;
-  onPlan(cents: number): void;
-  onReset(): void;
-  onApply(): void;
-}
+const visibleBottom = (): number => {
+  const bar = document.querySelector<HTMLElement>(".tabbar");
+  const barShown = bar !== null && getComputedStyle(bar).display !== "none";
+  return Math.min(window.innerHeight, barShown ? bar.getBoundingClientRect().top : Infinity);
+};
 
 export interface PanelProps {
   name: string;
@@ -35,7 +29,6 @@ export interface PanelProps {
   upcoming: UpcomingBill[];
   sort: FlowSort;
   focusOnMount: boolean;
-  plan: PlanProps | null;
   onSort(sort: FlowSort): void;
   onOpenTx(id: string): void;
   onClose(): void;
@@ -53,7 +46,6 @@ export const CategoryPanel = ({
   upcoming,
   sort,
   focusOnMount,
-  plan,
   onSort,
   onOpenTx,
   onClose,
@@ -63,9 +55,9 @@ export const CategoryPanel = ({
   useEffect(() => {
     if (!focusOnMount) return;
     heading.current?.focus({ preventScroll: true });
-    const top = panel.current?.getBoundingClientRect().top ?? 0;
-    const peek = window.innerHeight - PANEL_PEEK;
-    if (top > peek) window.scrollBy({ top: top - peek });
+    const rect = panel.current?.getBoundingClientRect();
+    const by = rect ? panelScrollBy(rect, visibleBottom()) : 0;
+    if (by !== 0) window.scrollBy({ top: by, behavior: "instant" });
   }, [focusOnMount]);
   const ordered = [...rows].sort(activitySorts[sort]);
   const shown = new Map(rows.map((t) => [t.id, rowShown(t.amountCents)]));
@@ -83,127 +75,89 @@ export const CategoryPanel = ({
           <X size={16} aria-hidden="true" />
         </button>
       </div>
-      <div className="flow-panel-body">
-        <div className="flow-panel-col">
-          <div className="flow-trio">
-            <div>
-              <div className="label">{figure}</div>
-              <div className="num value">{formatNet(amountCents)}</div>
-            </div>
-            <div>
-              <div className="label">{avgLabel}</div>
-              <div className="num value">{avgCents === null ? "-" : formatDollars(avgCents)}</div>
-            </div>
-            {usualCents !== null && usualCents !== avgCents ? (
-              <div>
-                <div className="label">Avg by today</div>
-                <div className="num value">{formatDollars(usualCents)}</div>
-              </div>
-            ) : null}
-          </div>
-          {listed ? (
-            <>
-              <div className="flow-tx-head">
-                <h4>Transactions</h4>
-                <span className="num" data-testid="tx-count">
-                  {rows.length}
-                </span>
-              </div>
-              <fieldset className="segmented" aria-label="Sort transactions">
-                {SORTS.map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className={key === sort ? "on" : ""}
-                    aria-pressed={key === sort}
-                    onClick={() => onSort(key)}
-                  >
-                    {SORT_LABELS[key]}
-                  </button>
-                ))}
-              </fieldset>
-              <ul className="flow-tx">
-                {ordered.map((t) => (
-                  <li key={t.id}>
-                    <button
-                      type="button"
-                      className="tx-link"
-                      data-tx-open
-                      onClick={() => onOpenTx(t.id)}
-                    >
-                      <TxIcon tx={t} size={20} fallback={null} />
-                      <span className="grow">
-                        <TxTitle tx={t} />
-                        <small>{shortDate(t.date)}</small>
-                      </span>
-                      <span className={`num ${t.amountCents > 0 ? "pos" : ""}`}>
-                        {signedCents(shown.get(t.id) ?? t.amountCents)}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-          {upcoming.length > 0 ? (
-            <>
-              <div className="flow-tx-head">
-                <h4>Upcoming</h4>
-                <span className="num" data-testid="upcoming-count">
-                  {upcoming.length}
-                </span>
-              </div>
-              <ul className="flow-tx">
-                {upcoming.map(({ id, merchant: billName, date, amountCents }) => (
-                  <li key={id}>
-                    <div className="flow-upcoming">
-                      <span className="grow">
-                        {billName}
-                        <small>{shortDate(date)}</small>
-                      </span>
-                      <span className="num">{formatCents(Math.abs(amountCents))}</span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
+      <div className="flow-trio">
+        <div>
+          <div className="label">{figure}</div>
+          <div className="num value">{formatNet(amountCents)}</div>
         </div>
-        {plan ? (
-          <div className="flow-panel-col">
-            <h4>Plan</h4>
-            <div className="flow-plan">
-              <span>Net</span>
-              <b className="num">{formatDollars(plan.planCents)}</b>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={plan.maxDollars}
-              step={10}
-              value={Math.round(plan.planCents / 100)}
-              aria-label={`Plan for ${name}`}
-              onChange={(e) => plan.onPlan(Number(e.target.value) * 100)}
-            />
-            <div className="flow-plan">
-              <span>Saved</span>
-              <b className="num" data-testid="plan-saved">
-                {formatSigned(plan.savedCents)}
-              </b>
-            </div>
-            <div className="actions pad">
-              {plan.canApply ? (
-                <Button variant="primary" onClick={plan.onApply}>
-                  {plan.applied ? "Applied" : "Apply to budget"}
-                </Button>
-              ) : null}
-              <Button variant="ghost" onClick={plan.onReset}>
-                Reset
-              </Button>
-            </div>
+        <div>
+          <div className="label">{avgLabel}</div>
+          <div className="num value">{avgCents === null ? "-" : formatDollars(avgCents)}</div>
+        </div>
+        {usualCents !== null ? (
+          <div>
+            <div className="label">Avg by today</div>
+            <div className="num value">{formatDollars(usualCents)}</div>
           </div>
         ) : null}
       </div>
+      {listed ? (
+        <>
+          <div className="flow-tx-head">
+            <h4>Transactions</h4>
+            <span className="num" data-testid="tx-count">
+              {rows.length}
+            </span>
+          </div>
+          <fieldset className="segmented" aria-label="Sort transactions">
+            {SORTS.map((key) => (
+              <button
+                key={key}
+                type="button"
+                className={key === sort ? "on" : ""}
+                aria-pressed={key === sort}
+                onClick={() => onSort(key)}
+              >
+                {SORT_LABELS[key]}
+              </button>
+            ))}
+          </fieldset>
+          <ul className="flow-tx">
+            {ordered.map((t) => (
+              <li key={t.id}>
+                <button
+                  type="button"
+                  className="tx-link"
+                  data-tx-open
+                  onClick={() => onOpenTx(t.id)}
+                >
+                  <TxIcon tx={t} size={20} fallback={null} />
+                  <span className="grow">
+                    <TxTitle tx={t} />
+                    <small>{shortDate(t.date)}</small>
+                  </span>
+                  <span className={`num ${t.amountCents > 0 ? "pos" : ""}`}>
+                    {signedCents(shown.get(t.id) ?? t.amountCents)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {upcoming.length > 0 ? (
+        <>
+          <div className="flow-tx-head">
+            <h4>Upcoming</h4>
+            <span className="num" data-testid="upcoming-count">
+              {upcoming.length}
+            </span>
+          </div>
+          <ul className="flow-tx">
+            {upcoming.map(({ id, merchant: billName, date, amountCents }) => (
+              <li key={id}>
+                <div className="flow-upcoming">
+                  <span className="grow">
+                    {billName}
+                    <small>{shortDate(date)}</small>
+                  </span>
+                  <span className="num">{formatCents(Math.abs(amountCents))}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
     </aside>
   );
 };

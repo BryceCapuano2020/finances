@@ -183,4 +183,30 @@ describe("cashFlowViews So far labels", () => {
     expect(view.nodes.find((n) => n.kind === "saved")).toBeUndefined();
     expect(view.nodes.find((n) => n.kind === "income")?.projectedCents).toBe(0);
   });
+
+  it("gives each node the figures its panel shows", () => {
+    const { nodes } = cashFlowViews(snapshot, "2026-12-01", "2026-12-31", "2026-12-15").soFar;
+    const dining = nodes.find((n) => n.id === "cat:dining");
+    expect(dining?.panelCents).toBe(dining?.valueCents);
+    expect(dining?.panelUsualCents).toBeNull();
+  });
+
+  it("negates a net-in node for its panel and hides a usual equal to the average", () => {
+    const refund = ledger({
+      asOf: "2026-12-15",
+      categories: [
+        category({ id: "dining", group: "Food", variability: "flexible" }),
+        category({ id: "pay", kind: "income", group: "Income" }),
+      ],
+      transactions: [
+        tx({ id: "p1", amountCents: 500000, categoryId: "pay", date: "2026-12-01" }),
+        tx({ id: "r1", amountCents: 8000, categoryId: "dining", date: "2026-12-02" }),
+      ],
+    });
+    const net = cashFlowViews(refund, "2026-12-01", "2026-12-31", "2026-12-15").soFar.nodes.find(
+      (n) => n.kind === "netIn",
+    );
+    expect(net?.valueCents).toBe(8000);
+    expect(net?.panelCents).toBe(-8000);
+  });
 });

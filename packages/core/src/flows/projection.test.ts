@@ -105,18 +105,6 @@ describe("projected cash flow", () => {
   });
 });
 
-describe("plan", () => {
-  it("keeps a category planned at zero as a zero node", () => {
-    const rows = [tx({ id: "w", categoryId: "food", amountCents: -9000, date: "2030-12-04" })];
-    const flow = cashFlow(snap(rows), "2030-12-01", "2030-12-31", {
-      ...options,
-      plan: { food: 0 },
-    });
-    expect(flow.nodes.find((n) => n.id === "cat:food")?.valueCents).toBe(0);
-    expect(flow.expenseCents).toBe(0);
-  });
-});
-
 describe("usual in a projected view", () => {
   const history = [
     tx({ id: "h1", categoryId: "food", amountCents: -30000, date: "2030-10-10" }),

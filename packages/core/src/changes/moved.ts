@@ -1,8 +1,12 @@
+import { createdLinkRows, isLinkRow } from "./link.ts";
 import type { ChangeBatch } from "./types.ts";
 
 export const movedCents = (batch: ChangeBatch): number | null => {
   const amounts = new Map<string, number>();
-  for (const row of batch.rows)
+  const created = new Set(createdLinkRows(batch.rows));
+  const counted =
+    created.size > 0 ? batch.rows.filter((r) => !isLinkRow(r) || created.has(r)) : batch.rows;
+  for (const row of counted)
     if (row.amountCents !== undefined) amounts.set(row.entityId, row.amountCents);
   const values = [...amounts.values()];
   if (values.length === 0) return null;

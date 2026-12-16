@@ -64,17 +64,6 @@ export const tableOrder = (nodes: FlowNode[]): FlowNode[] => {
   ];
 };
 
-const SLIDER_STEP_DOLLARS = 10;
-const SLIDER_MIN_DOLLARS = 100;
-
-export const sliderMaxDollars = (usualCents: number | null, baseNetCents: number): number =>
-  Math.max(
-    SLIDER_MIN_DOLLARS,
-    Math.ceil(
-      Math.max((usualCents ?? 0) * 2, Math.abs(baseNetCents) * 1.5) / 100 / SLIDER_STEP_DOLLARS,
-    ) * SLIDER_STEP_DOLLARS,
-  );
-
 export const ellipsize = (text: string, maxChars: number): string =>
   text.length <= maxChars ? text : `${text.slice(0, maxChars - 1).trimEnd()}\u2026`;
 

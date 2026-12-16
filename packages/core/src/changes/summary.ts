@@ -1,4 +1,6 @@
 import { formatCents, type MoneyOptions } from "../money.ts";
+import { fieldLabel } from "./field-label.ts";
+import { linkSummary } from "./link.ts";
 import {
   type ChangeBatch,
   type ChangeEntity,
@@ -14,10 +16,12 @@ const PREFIX: Record<ChangeEntity, string> = {
   category: "Category",
   rule: "Rule",
   goal: "Goal",
-  budget_line: "Plan",
+  budget_line: "Budget",
   account: "Account",
   setting: "Setting",
   connection: "Connection",
+  payback_link: "Payback",
+  transfer_link: "Transfer",
 };
 
 export const showValue = (
@@ -35,6 +39,22 @@ export const showValue = (
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 };
 
+const SETTING_FIELD = "value_json";
+const MAX_FIELDS = 3;
+
+const fieldList = (rows: { field: string }[]): string | null => {
+  const labels = [
+    ...new Set(
+      rows
+        .filter((r) => r.field !== WHOLE_RECORD && r.field !== SETTING_FIELD)
+        .map((r) => fieldLabel(r.field)),
+    ),
+  ];
+  if (labels.length === 0) return null;
+  const rest = labels.length - MAX_FIELDS;
+  return `${labels.slice(0, MAX_FIELDS).join(", ")}${rest > 0 ? ` +${rest}` : ""}`;
+};
+
 const unique = (values: unknown[]) => new Set(values.map((v) => JSON.stringify(v))).size === 1;
 
 export const changeSummary = (
@@ -48,9 +68,11 @@ export const changeSummary = (
       added > 0 ? `${added} added` : "",
       updated > 0 ? `${updated} updated` : "",
     ].filter(Boolean);
-    return { what: "Bank feed", from: null, to: parts.join(", ") || "No changes" };
+    return { what: "Bank feed", field: null, from: null, to: parts.join(", ") || "No changes" };
   }
   const { rows } = batch;
+  const link = linkSummary(rows);
+  if (link) return link;
   const first = rows[0];
   const entities = new Set(rows.map((r) => `${r.entity}:${r.entityId}`)).size;
   const label = first?.label ?? first?.entityId ?? "";
@@ -59,9 +81,9 @@ export const changeSummary = (
       ? [PREFIX[first.entity], label].filter(Boolean).join(" ")
       : `${entities} rows`;
   if (rows.every((r) => r.field === WHOLE_RECORD && r.after === null))
-    return { what, from: null, to: "Deleted" };
+    return { what, field: null, from: null, to: "Deleted" };
   if (rows.every((r) => r.field === WHOLE_RECORD && r.before === null))
-    return { what, from: null, to: "Created" };
+    return { what, field: null, from: null, to: "Created" };
   const field = first?.field ?? "";
   const shared =
     first &&
@@ -69,11 +91,12 @@ export const changeSummary = (
     unique(rows.map((r) => r.field)) &&
     unique(rows.map((r) => r.before)) &&
     unique(rows.map((r) => r.after));
-  return shared
-    ? {
-        what,
-        from: showValue(field, first.before, nameOf, money),
-        to: showValue(field, first.after, nameOf, money),
-      }
-    : { what, from: null, to: "Edited" };
+  if (shared)
+    return {
+      what,
+      field: field === SETTING_FIELD ? null : fieldLabel(field),
+      from: showValue(field, first.before, nameOf, money),
+      to: showValue(field, first.after, nameOf, money),
+    };
+  return { what, field: fieldList(rows), from: null, to: "Edited" };
 };
