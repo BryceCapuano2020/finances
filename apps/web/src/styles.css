@@ -3057,7 +3057,7 @@ main:focus {
   .dash-bar {
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
-    gap: var(--s1);
+    gap: var(--s4);
   }
   .dash-bar .view-switch,
   .dash-bar .period-kinds {
