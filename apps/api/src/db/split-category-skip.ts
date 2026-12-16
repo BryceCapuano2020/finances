@@ -19,11 +19,14 @@ export interface SplitSkip {
   merchant: string;
 }
 
-const extrasOf = (r: { addTags?: unknown; removeTags?: unknown; account?: unknown }) => ({
-  ...(Array.isArray(r.addTags) && r.addTags.length ? { addTags: r.addTags } : {}),
-  ...(Array.isArray(r.removeTags) && r.removeTags.length ? { removeTags: r.removeTags } : {}),
-  ...(r.account ? { account: r.account } : {}),
-});
+const extrasOf = (row: object) => {
+  const r = row as { addTags?: unknown; removeTags?: unknown; account?: unknown };
+  return {
+    ...(Array.isArray(r.addTags) && r.addTags.length ? { addTags: r.addTags } : {}),
+    ...(Array.isArray(r.removeTags) && r.removeTags.length ? { removeTags: r.removeTags } : {}),
+    ...(r.account ? { account: r.account } : {}),
+  };
+};
 
 const hasCategory = (set?: Record<string, unknown>) => set !== undefined && "categoryId" in set;
 
@@ -41,7 +44,9 @@ export const skipSplitCategories = async <E extends object>(
   const wanted = rows.filter((r) => hasCategory(r.set));
   if (!wanted.length) return { edit: given, skipped: [] };
   const found = await Promise.all(wanted.map((r) => ledger.transactionById(r.id)));
-  const skipped = found.flatMap((t) => (t && isSplit(t) ? [{ id: t.id, merchant: t.merchant }] : []));
+  const skipped = found.flatMap((t) =>
+    t && isSplit(t) ? [{ id: t.id, merchant: t.merchant }] : [],
+  );
   if (!skipped.length) return { edit: given, skipped };
   const skippedIds = new Set(skipped.map((s) => s.id));
   const { ids: _ids, set: _set, addTags, removeTags, account, ...rest } = edit;
