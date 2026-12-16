@@ -63,7 +63,9 @@ test.describe("category merge commits when its Undo expires", () => {
     await page.keyboard.press("Control+k");
     const input = page.getByLabel("Search pages, merchants and actions");
     await input.fill("hide groceries");
-    await expect(page.locator(".palette-list .menu-option").first()).toContainText("Hide Groceries");
+    await expect(page.locator(".palette-list .menu-option").first()).toContainText(
+      "Hide Groceries",
+    );
     await input.press("Enter");
     await expect.poll(() => posts.length).toBe(1);
     await page.clock.runFor(30_000);
