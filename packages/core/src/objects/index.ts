@@ -1,7 +1,6 @@
 import { accountObject } from "./account.ts";
 import { categoryObject } from "./category.ts";
 import type { ObjectDefinition, ObjectName } from "./define.ts";
-import { goalObject } from "./goal.ts";
 import { merchantObject } from "./merchant.ts";
 import { preferencesObject } from "./preferences.ts";
 import { ruleObject } from "./rule.ts";
@@ -34,7 +33,6 @@ export { propertyError, type Validated, validatePatch } from "./validate.ts";
 export {
   accountObject,
   categoryObject,
-  goalObject,
   merchantObject,
   preferencesObject,
   ruleObject,
@@ -46,7 +44,6 @@ export const OBJECTS: Record<ObjectName, ObjectDefinition> = {
   merchant: merchantObject,
   category: categoryObject,
   account: accountObject,
-  goal: goalObject,
   rule: ruleObject,
   preferences: preferencesObject,
 };

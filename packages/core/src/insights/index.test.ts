@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Insight, Snapshot } from "../domain.ts";
 import { runDetectors } from "./index.ts";
-import { account, category, emptySnapshot, goal, line, rule, stream, tx } from "./testkit.ts";
+import { account, category, emptySnapshot, line, rule, stream, tx } from "./testkit.ts";
 
 const BANNED = [
   "quietly",
@@ -88,7 +88,6 @@ const richSnapshot = (): Snapshot => {
     recurring: [
       stream({ id: "gym", merchant: "Gym", lastDate: "2026-08-01", nextDate: "2027-01-01" }),
     ],
-    goals: [goal({ id: "g1", name: "Trip", targetCents: 60000, monthlyPlannedCents: 10000 })],
     rules: [
       rule({
         id: "r1",
@@ -99,11 +98,6 @@ const richSnapshot = (): Snapshot => {
         id: "r2",
         criteria: { merchant: { op: "eq", value: "vault" } },
         actions: { setCategoryId: "x" },
-      }),
-      rule({
-        id: "r3",
-        criteria: { merchant: { op: "contains", value: "vault" } },
-        actions: { linkGoalId: "g1" },
       }),
     ],
   };

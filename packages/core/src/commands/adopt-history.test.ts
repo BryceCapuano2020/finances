@@ -23,7 +23,6 @@ const ledger = () =>
       { account_id: MONARCH, date: "2030-03-02", balance_cents: -41_250 },
       { account_id: PLAID, date: "2030-03-02", balance_cents: -41_200 },
     ],
-    goals: [{ id: "g1", account_ids_json: JSON.stringify([MONARCH, "cash"]) }],
     transactions: [
       ledgerRow({
         id: "monarch:t1",
@@ -56,7 +55,6 @@ const input = {
   plaid_account: PLAID,
   monarch_account: MONARCH,
   balance_dates: ["2030-03-01", "2030-03-02"],
-  goal_ids: ["g1"],
   plaid_rows: [
     bankRow({ id: "plaid:t1", date: "2030-03-03", merchant: "CORNER MARKET" }),
     bankRow({ id: "plaid:t3", date: "2030-03-05", amount_cents: -700, merchant: "Bus Line" }),
@@ -82,10 +80,6 @@ describe("adopt_history", () => {
     expect(store.rows("account_balances")).toEqual([
       { account_id: PLAID, date: "2030-03-02", balance_cents: -41_200 },
       { account_id: PLAID, date: "2030-03-01", balance_cents: -40_000 },
-    ]);
-    expect(JSON.parse(String(store.get("goals", { id: "g1" })?.account_ids_json))).toEqual([
-      PLAID,
-      "cash",
     ]);
   });
 

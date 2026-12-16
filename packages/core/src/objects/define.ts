@@ -3,7 +3,6 @@ export type ObjectName =
   | "merchant"
   | "category"
   | "account"
-  | "goal"
   | "rule"
   | "preferences";
 

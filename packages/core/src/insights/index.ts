@@ -2,7 +2,6 @@ import type { Detector, Insight, Severity, Snapshot } from "../domain.ts";
 import { fixedLineDrift } from "./budget-fixed.ts";
 import { paydayMonths } from "./budget-paydays.ts";
 import { compoundingRollover } from "./budget-rollover.ts";
-import { goalPace } from "./goal-pace.ts";
 import { idleCash } from "./idle-cash.ts";
 import { misfiledPayments } from "./misfiled-payments.ts";
 import { staleStreams } from "./stale-streams.ts";
@@ -12,7 +11,6 @@ const DETECTORS: Detector[] = [
   compoundingRollover,
   paydayMonths,
   idleCash,
-  goalPace,
   staleStreams,
   misfiledPayments,
 ];

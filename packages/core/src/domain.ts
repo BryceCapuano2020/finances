@@ -142,16 +142,6 @@ export interface RecurringStream {
   rejected?: boolean;
 }
 
-export interface Goal {
-  id: string;
-  name: string;
-  targetCents: Cents;
-  currentCents: Cents;
-  monthlyPlannedCents: Cents;
-  accountIds?: string[];
-  targetMonth?: IsoMonth;
-}
-
 export interface RuleCriteria {
   merchant?: { op: "eq" | "contains"; value: string };
   statementContains?: string;
@@ -163,7 +153,6 @@ export interface RuleActions {
   setCategoryId?: string;
   setMerchant?: string;
   addTags?: string[];
-  linkGoalId?: string;
   paybackCategoryId?: string;
   hide?: boolean;
 }
@@ -216,7 +205,6 @@ export interface Snapshot {
   transactions: Transaction[];
   budget: BudgetLine[];
   recurring: RecurringStream[];
-  goals: Goal[];
   rules: Rule[];
   holdings: Holding[];
   transferPairs?: TransferPair[];

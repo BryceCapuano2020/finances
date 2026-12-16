@@ -11,8 +11,6 @@ export * from "./domain.ts";
 export * from "./figures/index.ts";
 export * from "./flows/index.ts";
 export { withoutPostedPending } from "./flows/pending.ts";
-export * from "./goals/pace.ts";
-export * from "./goals/progress.ts";
 export * from "./insights/index.ts";
 export * from "./investments/index.ts";
 export * from "./merchant/index.ts";

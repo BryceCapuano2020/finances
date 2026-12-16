@@ -30,14 +30,7 @@ export interface AgentCall {
   sessionId?: string;
 }
 
-export const OBJECT_KINDS = [
-  "transaction",
-  "merchant",
-  "category",
-  "account",
-  "goal",
-  "rule",
-] as const;
+export const OBJECT_KINDS = ["transaction", "merchant", "category", "account", "rule"] as const;
 
 export type ObjectKind = (typeof OBJECT_KINDS)[number];
 

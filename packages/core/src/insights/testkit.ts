@@ -2,7 +2,6 @@ import type {
   Account,
   BudgetLine,
   Category,
-  Goal,
   RecurringStream,
   Rule,
   Snapshot,
@@ -16,7 +15,6 @@ export const emptySnapshot = (asOf = "2026-12-15"): Snapshot => ({
   transactions: [],
   budget: [],
   recurring: [],
-  goals: [],
   rules: [],
   holdings: [],
 });
@@ -72,14 +70,6 @@ export const stream = (over: Partial<RecurringStream> & { id: string }): Recurri
   categoryId: null,
   lastDate: null,
   nextDate: null,
-  ...over,
-});
-
-export const goal = (over: Partial<Goal> & { id: string }): Goal => ({
-  name: over.id,
-  targetCents: 0,
-  currentCents: 0,
-  monthlyPlannedCents: 0,
   ...over,
 });
 

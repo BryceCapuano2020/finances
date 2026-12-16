@@ -1,7 +1,6 @@
 import type { ChangeRecord } from "../changes/types.ts";
 import { type Args, argOf, validateArgs } from "../objects/args.ts";
 import { categoryObject } from "../objects/category.ts";
-import { goalObject } from "../objects/goal.ts";
 import { keepByStatement } from "./keep-by-statement.ts";
 import { type Command, type Planned, refused } from "./types.ts";
 
@@ -94,61 +93,6 @@ export const saveTag: Command<TagSave> = {
     if (named && named.id !== input.id)
       return refused("invalid_input", `a tag named ${input.name} exists`);
     return upsert("tags", input.id, { name: input.name.trim() });
-  },
-};
-
-interface GoalSave extends Created {
-  name?: string;
-  target_cents?: number;
-  current_cents?: number;
-  target_month?: string | null;
-  monthly_planned_cents?: number;
-  account_ids?: string[];
-}
-
-const goalArgs: Args = {
-  name: argOf(goalObject.properties.name, { optional: true }),
-  target_cents: argOf(goalObject.properties.targetCents, { optional: true }),
-  current_cents: argOf(goalObject.properties.currentCents, { optional: true }),
-  target_month: argOf(goalObject.properties.targetMonth, { optional: true }),
-  monthly_planned_cents: argOf(goalObject.properties.monthlyPlannedCents, { optional: true }),
-  account_ids: argOf(goalObject.properties.accountIds, { optional: true }),
-};
-
-export const saveGoalArgs: Args = { ...optionalId, ...goalArgs };
-
-export const saveGoal: Command<GoalSave> = {
-  name: "save_goal",
-  object: "goal",
-  destructive: false,
-  parse: (raw) => validateArgs<GoalSave>({ ...created, ...goalArgs }, raw),
-  reads: ({ id }) => [{ table: "goals", key: { id } }],
-  accounts: ([current = null], input) =>
-    input.account_ids ?? (current ? JSON.parse(String(current.account_ids_json)) : []),
-  plan([current = null], input) {
-    const refusal = existence(current, input, "goal");
-    if (refusal) return refusal;
-    if (!current && (!input.name || input.target_cents === undefined))
-      return refused("invalid_input", "name and target_cents are required");
-    const set = defined({
-      name: input.name,
-      target_cents: input.target_cents,
-      current_cents: input.current_cents,
-      monthly_planned_cents: input.monthly_planned_cents,
-      account_ids_json: input.account_ids && JSON.stringify(input.account_ids),
-      target_month: input.target_month === undefined ? undefined : (input.target_month ?? ""),
-    });
-    return upsert("goals", input.id, {
-      source: current?.source ?? "manual",
-      name: "",
-      target_cents: 0,
-      current_cents: 0,
-      monthly_planned_cents: 0,
-      account_ids_json: "[]",
-      target_month: "",
-      ...current,
-      ...set,
-    });
   },
 };
 
