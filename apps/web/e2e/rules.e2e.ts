@@ -121,6 +121,29 @@ test("Alt with the arrow keys moves a rule and shows a toast", async ({ page }) 
   expect(await ids(page)).toEqual(before);
 });
 
+test("plain arrow keys on the grip move a rule and keep focus", async ({ page }) => {
+  await openDemo(page, "/settings/rules");
+  const before = await ids(page);
+  const grip = rule(page, "rule2").locator(".rule-handle");
+  await expect(grip).toHaveAttribute("aria-keyshortcuts", "ArrowUp ArrowDown");
+  await expect(grip).toHaveAttribute("title", "Drag or use arrow keys");
+  await grip.focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByText("Moved to 2")).toBeVisible();
+  expect((await ids(page)).indexOf("rule2")).toBe(before.indexOf("rule2") - 1);
+  await expect(grip).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  expect(await ids(page)).toEqual(before);
+});
+
+test("the shortcut sheet lists the rule arrows on the Rules page", async ({ page }) => {
+  await openDemo(page, "/settings/rules");
+  await page.keyboard.press("?");
+  const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(sheet.getByRole("heading", { name: "Rules" })).toBeVisible();
+  await expect(sheet).toContainText("Move rule");
+});
+
 test("dragging a row reorders the rules", async ({ page }) => {
   await openDemo(page, "/settings/rules");
   const before = await ids(page);

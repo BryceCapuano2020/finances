@@ -1,4 +1,5 @@
-import { latestCheckAt } from "./lastCheck.ts";
+import { type Account, type IsoDate, staleAccounts } from "@finances/core";
+import { accountCheckAt, latestCheckAt } from "./lastCheck.ts";
 import type { PlaidItem } from "./plaid.ts";
 import { latestSyncFailed, type SyncStatus } from "./syncStatus.ts";
 
@@ -28,15 +29,27 @@ export interface PillView {
   alert: boolean;
 }
 
-export const pillView = (syncs: SyncStatus, items: PlaidItem[], nowMs: number): PillView => {
+const staleNote = (count: number): string =>
+  count === 0 ? "" : `, ${count} ${count === 1 ? "account" : "accounts"} stale`;
+
+export const pillView = (
+  syncs: SyncStatus,
+  items: PlaidItem[],
+  nowMs: number,
+  accounts: Account[],
+  today: IsoDate,
+): PillView => {
   if (items.length === 0) return { text: "none", aria: "No linked sources", alert: false };
-  if (latestSyncFailed(syncs)) return { text: "failed", aria: "Last sync failed", alert: true };
+  const staleCount = staleAccounts(accounts, today, (a) => accountCheckAt(a, items)).length;
+  const note = staleNote(staleCount);
+  if (latestSyncFailed(syncs))
+    return { text: "failed", aria: `Last sync failed${note}`, alert: true };
   const { label, stale } = syncPill(latestCheckAt(items), nowMs);
   const reconnect = items.some((i) => i.error);
   const base = label === "never" ? "Never synced" : `Last sync ${label}`;
   return {
     text: label,
-    aria: reconnect ? `${base}, reconnect needed` : base,
-    alert: stale || reconnect,
+    aria: `${base}${reconnect ? ", reconnect needed" : ""}${note}`,
+    alert: stale || reconnect || staleCount > 0,
   };
 };

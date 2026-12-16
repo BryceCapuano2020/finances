@@ -1,5 +1,6 @@
 import { expect, type Page, type Request, type Route, test } from "@playwright/test";
 import { DEMO_TODAY, demoSnapshot } from "../src/fixtures.ts";
+import { openDemo, pick } from "./helpers.ts";
 import { openLive } from "./liveApi.ts";
 
 test.use({ timezoneId: "UTC" });
@@ -116,6 +117,16 @@ test("date and hide from reports save from the panel", async ({ page }) => {
   await expect(hide).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => sent.at(-1)?.body).toEqual({ countAsSpending: false });
   await expect(drawer.getByRole("button", { name: /Goal/ })).toHaveCount(0);
+});
+
+test("hiding from reports toasts with Undo", async ({ page }) => {
+  const sent = writes(page);
+  const drawer = await openRow(page);
+  await drawer.getByRole("button", { name: "Hide from reports" }).click();
+  const toast = page.locator(".toast");
+  await expect(toast).toContainText(/^Excluded /);
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => sent.at(-1)?.body).toEqual({ countAsSpending: true });
 });
 
 test("recurring turns off a detected stream", async ({ page }) => {
@@ -316,4 +327,27 @@ test("a zero amount is not sent and keeps the split", async ({ page }) => {
   await amount.press("Enter");
   await expect(drawer.locator("[data-split-lines]")).toBeVisible();
   expect(sent.length).toBe(before);
+});
+
+test("linking and removing a payback each toast with Undo", async ({ page }) => {
+  await openDemo(page, "/spending/transactions");
+  await page
+    .locator(".tx-block", { hasText: "Dana Brooks" })
+    .first()
+    .locator("[data-tx-open]")
+    .click();
+  const drawer = page.locator(".drawer");
+  await pick(drawer, "Payback", "Harbor Ramen Group");
+  const toast = page.locator(".toast");
+  await expect(toast).toContainText("Payback linked");
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect(drawer.getByRole("button", { name: /^Payback/ })).toContainText("None");
+  await pick(drawer, "Payback", "Harbor Ramen Group");
+  await expect(toast).toContainText("Payback linked");
+  await pick(drawer, "Payback", "None");
+  await expect(toast).toContainText("Payback removed");
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect(drawer.getByRole("button", { name: /^Payback/ })).toContainText(
+    "Harbor Ramen Group",
+  );
 });

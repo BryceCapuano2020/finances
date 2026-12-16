@@ -11,6 +11,14 @@ const planButton = (name: string, own: HTMLButtonElement | null) =>
         `button[aria-label="Edit plan for ${CSS.escape(name)}"], button[aria-label="Set plan for ${CSS.escape(name)}"]`,
       );
 
+const PLAN_CELLS =
+  'button[aria-label^="Edit plan for "], button[aria-label^="Set plan for "], input.plan-input';
+
+const neighbourCell = (from: HTMLInputElement, step: 1 | -1): HTMLElement | null => {
+  const cells = [...document.querySelectorAll<HTMLElement>(PLAN_CELLS)];
+  return cells[cells.indexOf(from) + step] ?? null;
+};
+
 export const PlanCell = ({
   name,
   cents,
@@ -85,6 +93,12 @@ export const PlanCell = ({
           defaultValue={cents > 0 ? centsToInput(cents) : ""}
           onChange={() => setError(null)}
           onKeyDown={(e) => {
+            if (e.key === "Tab") {
+              const next = neighbourCell(e.currentTarget, e.shiftKey ? -1 : 1);
+              commit(false);
+              if (!finished.current || next) e.preventDefault();
+              if (finished.current) next?.click();
+            }
             if (e.key === "Enter") commit(true);
             if (e.key === "Escape") {
               e.stopPropagation();

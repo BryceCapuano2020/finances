@@ -1,4 +1,4 @@
-import type { Tag } from "@finances/core";
+import { normalizeTagName, type Tag } from "@finances/core";
 import { X } from "lucide-react";
 import { useState } from "react";
 import { useEditors } from "../../hooks/useEditors.ts";
@@ -15,7 +15,7 @@ export const RuleTags = ({
   const { createTag } = useEditors();
   const [text, setText] = useState("");
   const add = async () => {
-    const name = text.trim();
+    const name = normalizeTagName(text);
     if (!name) return;
     const tag =
       tags.find((t) => t.name.toLowerCase() === name.toLowerCase()) ?? (await createTag(name));

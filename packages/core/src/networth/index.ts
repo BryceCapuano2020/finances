@@ -9,6 +9,7 @@ import type {
 
 export { isBackfillBlocked } from "./backfill.ts";
 export { groupAccounts, isDebt } from "./groups.ts";
+export { staleAccounts } from "./stale.ts";
 
 import { type BackfillPlan, isBackfillBlocked, planBackfill, switchDate } from "./backfill.ts";
 import { upperBound } from "./bisect.ts";

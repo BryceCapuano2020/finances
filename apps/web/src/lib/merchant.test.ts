@@ -37,6 +37,11 @@ describe("filterCategories", () => {
     expect(filterCategories(all, "zzz")).toEqual([]);
   });
 
+  it("sorts by group, then name, ignoring case", () => {
+    const list = [c("r", "rent", "Housing"), c("g", "Groceries", "food"), c("b", "Bar", "Food")];
+    expect(filterCategories(list, "").map((x) => x.id)).toEqual(["b", "g", "r"]);
+  });
+
   it("ranks a name that starts with the text above one that contains it", () => {
     const list = [c("x", "Coffee shops", "Food"), c("y", "Shopping", "Lifestyle")];
     expect(filterCategories(list, "shop").map((x) => x.id)).toEqual(["y", "x"]);

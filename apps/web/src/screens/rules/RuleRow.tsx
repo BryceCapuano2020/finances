@@ -41,7 +41,7 @@ export const RuleRow = (p: RuleRowProps) => {
     .join(" ");
   const thenTitle = [then.category?.name, ...then.notes].filter(Boolean).join(", ");
   const nudge = (e: KeyboardEvent) => {
-    if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
     e.preventDefault();
     p.onNudge(e.key === "ArrowUp" ? -1 : 1);
   };
@@ -71,6 +71,8 @@ export const RuleRow = (p: RuleRowProps) => {
           type="button"
           className="rule-handle"
           aria-label={`Reorder rule ${p.number}`}
+          aria-keyshortcuts="ArrowUp ArrowDown"
+          title="Drag or use arrow keys"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={nudge}
         >

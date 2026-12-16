@@ -5,6 +5,7 @@ import {
   cleanMerchant,
   venmoRow,
 } from "@finances/core";
+import { sortCategories } from "../screens/categories/model.ts";
 
 declare const merchantBrand: unique symbol;
 
@@ -58,7 +59,7 @@ export const initials = (name: string): string => {
 
 export const filterCategories = (categories: Category[], text: string): Category[] => {
   const q = text.trim().toLowerCase();
-  const matches = categories.filter(
+  const matches = sortCategories(categories).filter(
     (c) => !c.disabled && (!q || `${c.name} ${c.group}`.toLowerCase().includes(q)),
   );
   const starts = (c: Category) => (c.name.toLowerCase().startsWith(q) ? 0 : 1);

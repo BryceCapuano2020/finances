@@ -1,8 +1,9 @@
-import { isBackfillBlocked } from "@finances/core";
+import { isBackfillBlocked, staleAccounts } from "@finances/core";
 import { useState } from "react";
 import { TimeSeriesChart } from "../charts/TimeSeriesChart.tsx";
 import { useData } from "../data.tsx";
 import { formatDollars } from "../lib/format.ts";
+import { accountCheckAt } from "../lib/lastCheck.ts";
 import {
   currentNetWorth,
   netWorthSeries,
@@ -10,16 +11,15 @@ import {
   RANGES,
   type Range,
   rangeSeries,
-  staleAccounts,
 } from "../lib/networth.ts";
 import { Chip } from "./Chip.tsx";
 import { Reveal } from "./Reveal.tsx";
 import { Segmented } from "./ui.tsx";
 
 const StaleMarker = () => {
-  const { snapshot, today } = useData();
+  const { snapshot, today, plaidItems } = useData();
   const [open, setOpen] = useState(false);
-  const stale = staleAccounts(snapshot.accounts, today);
+  const stale = staleAccounts(snapshot.accounts, today, (a) => accountCheckAt(a, plaidItems));
   if (stale.length === 0) return null;
   return (
     <div className="stale">

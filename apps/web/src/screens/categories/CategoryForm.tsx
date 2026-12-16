@@ -82,20 +82,22 @@ export const CategoryForm = ({
             ref={name}
             value={draft.name}
             maxLength={MAX_NAME}
+            aria-invalid={taken !== null}
+            aria-describedby={taken === null ? undefined : "category-taken"}
             onChange={(e) => set("name", e.target.value)}
           />
         </label>
+        {taken === null ? null : (
+          <p id="category-taken" className="small muted" role="alert">
+            Already in {taken}
+          </p>
+        )}
         <GroupField
           value={draft.group}
           groups={groups}
           maxLength={MAX_NAME}
           onChange={(group) => set("group", group)}
         />
-        {taken === null ? null : (
-          <p className="small muted" role="alert">
-            Already in {taken}
-          </p>
-        )}
         <Select
           label="Type"
           value={draft.kind}

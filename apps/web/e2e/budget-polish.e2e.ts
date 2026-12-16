@@ -94,3 +94,50 @@ test("the plan tiles leave no empty gap on a phone", async ({ page }) => {
   const box = await page.locator('section[aria-label="Budget pace"]').boundingBox();
   expect(box?.height ?? 0).toBeLessThan(260);
 });
+
+test("Tab commits a plan cell and opens the next one with its text selected", async ({ page }) => {
+  await page.getByRole("button", { name: "Edit plan for Rent" }).click();
+  const rent = page.getByLabel("Plan for Rent");
+  await rent.fill("123");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Edit plan for Rent" })).toContainText("123");
+  const next = page.locator("input.plan-input");
+  await expect(next).toHaveCount(1);
+  await expect(next).toBeFocused();
+  const selection = await next.evaluate((el: HTMLInputElement) => [
+    el.selectionStart,
+    el.selectionEnd,
+    el.value.length,
+  ]);
+  expect(selection[0]).toBe(0);
+  expect(selection[1]).toBe(selection[2]);
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByLabel("Plan for Rent")).toBeFocused();
+});
+
+test("Tab with an invalid plan value keeps the input open", async ({ page }) => {
+  await page.getByRole("button", { name: "Edit plan for Rent" }).click();
+  await page.getByLabel("Plan for Rent").fill("abc");
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Plan for Rent")).toBeFocused();
+  await expect(page.getByRole("alert")).toBeVisible();
+});
+
+test("an invalid value keeps focus on Tab in the last cell and Shift+Tab in the first", async ({
+  page,
+}) => {
+  const cells = page.locator(
+    'button[aria-label^="Edit plan for "], button[aria-label^="Set plan for "]',
+  );
+  await cells.last().click();
+  await page.locator("input.plan-input").fill("xx");
+  await page.keyboard.press("Tab");
+  await expect(page.locator("input.plan-input")).toBeFocused();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await cells.first().click();
+  await page.locator("input.plan-input").fill("xx");
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator("input.plan-input")).toBeFocused();
+  await expect(page.getByRole("alert")).toBeVisible();
+});

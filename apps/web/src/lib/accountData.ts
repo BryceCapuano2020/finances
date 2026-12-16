@@ -1,7 +1,6 @@
 import type { Account, DatedBalance, IsoDate } from "@finances/core";
-import { daysBetween } from "@finances/core";
+import { daysBetween, staleAccounts } from "@finances/core";
 import { shortDate } from "./dates.ts";
-import { isStale } from "./networth.ts";
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -19,7 +18,7 @@ export const dataAge = (
   checkedAt: string = account.updatedAt,
 ): DataAge => {
   const live = account.source === "plaid";
-  const stale = isStale({ ...account, updatedAt: checkedAt }, today);
+  const stale = staleAccounts([account], today, () => checkedAt).length > 0;
   const date = checkedAt.slice(0, 10);
   const elapsed = Math.max(0, nowMs - Date.parse(checkedAt));
   const days = daysBetween(date, today);

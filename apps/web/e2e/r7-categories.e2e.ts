@@ -130,6 +130,9 @@ test.describe("category rules", () => {
     await page.getByLabel("Name").fill("  groceries ");
     await page.getByLabel("Group").fill("food");
     await expect(editor(page)).toContainText("Already in Food");
+    await expect(page.getByLabel("Name")).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByLabel("Name")).toHaveAttribute("aria-describedby", "category-taken");
+    await expect(page.locator("#category-taken")).toHaveText("Already in Food");
     await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
     await page.getByLabel("Group").fill("Home");
     await expect(page.getByRole("button", { name: "Save" })).toBeEnabled();

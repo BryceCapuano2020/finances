@@ -36,6 +36,10 @@ const PAGE_GROUPS: Record<string, Group> = {
       [["/"], "Filter"],
     ],
   },
+  "/settings/rules": {
+    title: "Rules",
+    rows: [[["↑", "↓"], "Move rule"]],
+  },
   "/review": {
     title: "Review",
     rows: [
