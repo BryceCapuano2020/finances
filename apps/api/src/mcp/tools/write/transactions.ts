@@ -17,6 +17,7 @@ import {
   transactionObject,
   updateTransactions,
 } from "@finances/core";
+import { skippedNote, skipSplitCategories } from "../../../db/split-category-skip.ts";
 import { withMergedAccounts } from "../../../merged-accounts.ts";
 import { type Outcome, ok, type ToolContext } from "../../contract.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
@@ -187,6 +188,18 @@ const selected = async (
   return ids;
 };
 
+const skipNotes = new WeakMap<TransactionsEdit, string>();
+
+const withoutSplitCategories = async (
+  ctx: ToolContext,
+  edit: TransactionsEdit,
+): Promise<Outcome<TransactionsEdit>> => {
+  const { edit: kept, skipped } = await skipSplitCategories(ctx.ledger, edit);
+  if (!kept) return refuse("invalid_input", skippedNote(skipped));
+  if (skipped.length) skipNotes.set(kept, skippedNote(skipped));
+  return ok(kept);
+};
+
 export const updateTransactionsTool = commandTool<UpdateArgs, TransactionsEdit>({
   name: "update_transactions",
   title: "Update transactions",
@@ -207,15 +220,25 @@ export const updateTransactionsTool = commandTool<UpdateArgs, TransactionsEdit>(
         if (!edit.ok) return edit;
         updates.push({ id: u.id, ...edit.value });
       }
-      return ok({ ids: updates.map((u) => u.id), set: {}, updates, today: ctx.today });
+      return withoutSplitCategories(ctx, {
+        ids: updates.map((u) => u.id),
+        set: {},
+        updates,
+        today: ctx.today,
+      });
     }
     const edit = toEdit(ref, args.set as TransactionsSet);
     if (!edit.ok) return edit;
     const ids = await selected(ctx, ref, args);
     if (!ids.ok) return ids;
-    return ok({ ids: ids.value, ...edit.value, today: ctx.today } as TransactionsEdit);
+    return withoutSplitCategories(ctx, {
+      ids: ids.value,
+      ...edit.value,
+      today: ctx.today,
+    } as TransactionsEdit);
   },
-  summary: (_, rows) => `Changed ${counted(rows, "transaction")}`,
+  summary: (_, rows, input) =>
+    `Changed ${counted(rows, "transaction")}${skipNotes.has(input) ? `. ${skipNotes.get(input)}` : ""}`,
 });
 
 interface DeleteArgs {

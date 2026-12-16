@@ -481,3 +481,49 @@ describe("set_plan copy_last_month", () => {
     expect(await f.dump()).toEqual(start);
   });
 });
+
+describe("category set on split rows", () => {
+  const split = async (f: WriteFixture) => {
+    await f.ledger.run(splitTransaction, {
+      id: "t3",
+      account: "a2",
+      lines: [{ category_id: "c2", amount_cents: -1_000 }, { category_id: "c2" }],
+    });
+    await f.db.batch([
+      f.db.prepare("DELETE FROM change_rows"),
+      f.db.prepare("DELETE FROM change_batches"),
+    ]);
+  };
+
+  it("refuses a query that only matches split rows, leaving data unchanged", async () => {
+    const f = await writeFixture();
+    await split(f);
+    const start = await f.dump();
+    const out = await f.call("update_transactions", {
+      query: { category: ["Household"] },
+      set: { category: "Groceries" },
+    });
+    expect(out).toMatchObject({
+      ok: false,
+      error: { message: expect.stringContaining("Skipped 1 split transaction (Bus Line)") },
+    });
+    expect(await f.dump()).toEqual(start);
+  });
+
+  it("skips split rows and still applies other fields and other rows", async () => {
+    const f = await writeFixture();
+    await split(f);
+    const start = await f.dump();
+    const out = value(
+      await f.call("update_transactions", {
+        ids: ["t3", "t1"],
+        set: { category: "Household", notes: "n" },
+      }),
+    );
+    expect(out.summary).toContain("Skipped 1 split transaction (Bus Line)");
+    const t3 = await rowsOf(f, "SELECT * FROM transaction_overrides WHERE transaction_id = 't3'");
+    expect(t3[0]).toMatchObject({ notes: "n", category_override: 0 });
+    value(await f.call("undo_change", { change_id: out.change_id }));
+    expect(await f.dump()).toEqual(start);
+  });
+});

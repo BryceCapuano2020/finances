@@ -30,3 +30,13 @@ export const stringList =
     value.every((v) => typeof v === "string" && v.length > 0)
       ? [...new Set<string>(value)]
       : null;
+
+export const plainObject = (value: unknown): Record<string, unknown> | null =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+
+export const objectList = (value: unknown): Record<string, unknown>[] | null =>
+  Array.isArray(value) && value.every((v) => plainObject(v) !== null)
+    ? (value as Record<string, unknown>[])
+    : null;
