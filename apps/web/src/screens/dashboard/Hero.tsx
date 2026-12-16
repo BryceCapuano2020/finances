@@ -9,6 +9,7 @@ import {
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useState } from "react";
 import { PaceChart } from "../../charts/PaceChart.tsx";
+import { AfterFirstPaint } from "../../components/AfterFirstPaint.tsx";
 import { CompareChip } from "../../components/CompareChip.tsx";
 import { useData } from "../../data.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
@@ -160,11 +161,13 @@ export const Hero = () => {
         first={firstDataIndex(period, historyFrom)}
         planCents={planned ? figures.flexPlanCents : null}
       />
-      {period.kind === "year" ? (
-        <div className="spend-lower solo">{breakdown}</div>
-      ) : (
-        <CalendarSection lower={breakdown} />
-      )}
+      <AfterFirstPaint>
+        {period.kind === "year" ? (
+          <div className="spend-lower solo">{breakdown}</div>
+        ) : (
+          <CalendarSection lower={breakdown} />
+        )}
+      </AfterFirstPaint>
     </section>
   );
 };

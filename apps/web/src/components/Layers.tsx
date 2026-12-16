@@ -1,8 +1,20 @@
-import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from "react";
 import { readLocation, useRoute } from "../router.ts";
-import { CommandPalette } from "./CommandPalette.tsx";
-import { ShortcutSheet } from "./ShortcutSheet.tsx";
+import { Lazy, lazyPart } from "./lazyPart.tsx";
 import { Shortcuts } from "./Shortcuts.tsx";
+
+const palette = lazyPart(() => import("./CommandPalette.tsx").then((m) => m.CommandPalette));
+const sheet = lazyPart(() => import("./ShortcutSheet.tsx").then((m) => m.ShortcutSheet));
+
+export const preloadLayers = [palette.preload, sheet.preload];
 
 type Layer = "palette" | "help" | null;
 
@@ -52,7 +64,17 @@ export const LayersProvider = ({ children }: { children: ReactNode }) => {
 export const LayerOverlays = () => {
   const { layer, close } = useLayers();
   const route = useRoute();
-  if (layer === "palette") return <CommandPalette onClose={close} />;
-  if (layer === "help") return <ShortcutSheet route={route} onClose={close} />;
+  if (layer === "palette")
+    return (
+      <Suspense fallback={null}>
+        <Lazy part={palette} props={{ onClose: close }} />
+      </Suspense>
+    );
+  if (layer === "help")
+    return (
+      <Suspense fallback={null}>
+        <Lazy part={sheet} props={{ route, onClose: close }} />
+      </Suspense>
+    );
   return null;
 };
