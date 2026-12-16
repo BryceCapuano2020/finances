@@ -1,3 +1,3 @@
-export const FILES: string[] = ["fixtures.ts", "lib/chartScale.ts", "lib/networth.ts"];
+export const FILES: string[] = [];
 
-export const MAX = 3;
+export const MAX = 0;

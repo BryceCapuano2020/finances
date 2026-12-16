@@ -1,0 +1,155 @@
+import { addDays, daysBetween } from "../dates.ts";
+import type { DatedBalance, IsoDate, NetWorthPoint } from "../domain.ts";
+import type { ValuePoint } from "../investments/benchmark.ts";
+import type { InvestmentPerformance } from "../investments/performance.ts";
+import { timeWeightedReturn } from "../investments/twr.ts";
+import { demoAccounts } from "./accounts.ts";
+import { DEMO_TODAY } from "./today.ts";
+
+const HISTORY_DAYS = 365;
+const accounts = demoAccounts();
+
+const LATE_ACCOUNT_CENTS = 4_000_000;
+const CONNECTED_DAYS_AGO = 200;
+
+const seeded = (seed: number) => {
+  let state = seed;
+  return () => {
+    state = (state * 1_664_525 + 1_013_904_223) % 4_294_967_296;
+    return state / 4_294_967_296;
+  };
+};
+
+const stepFor = (type: string, balanceCents: number, i: number, next: () => number): number => {
+  const scale = Math.abs(balanceCents);
+  if (type === "investment") return Math.round(scale * (0.0006 + (next() - 0.45) * 0.01));
+  if (type === "credit")
+    return i % 30 === 0 ? Math.round(scale * 0.8) : -Math.round(scale * next() * 0.03);
+  return i % 14 === 0 ? Math.round(scale * 0.12) : -Math.round(scale * next() * 0.012);
+};
+
+const pathFor = (a: (typeof accounts)[number], days: number, seed: number): number[] => {
+  const next = seeded(seed);
+  const path = [0];
+  for (let i = 1; i < days; i++)
+    path.push((path[i - 1] ?? 0) + stepFor(a.type, a.balanceCents, i, next));
+  const shift = a.balanceCents - (path.at(-1) ?? 0);
+  return path.map((v) => v + shift);
+};
+
+export const demoAccountHistory = (from: IsoDate, to: IsoDate): DatedBalance[] => {
+  const days = daysBetween(from, to);
+  return accounts
+    .filter((a) => !a.closedOn)
+    .flatMap((a, n) =>
+      pathFor(a, days, 7_919 * (n + 1)).map((balanceCents, i) => ({
+        accountId: a.id,
+        date: addDays(from, i),
+        balanceCents,
+      })),
+    );
+};
+
+export const demoNetWorth = (backfill = true): NetWorthPoint[] => {
+  const assets = accounts.filter((a) => a.balanceCents > 0).reduce((s, a) => s + a.balanceCents, 0);
+  const liabilities = accounts
+    .filter((a) => a.balanceCents < 0)
+    .reduce((s, a) => s + a.balanceCents, 0);
+  return Array.from({ length: HISTORY_DAYS * 3 + 1 }, (_, i) => {
+    const back = HISTORY_DAYS * 3 - i;
+    const wiggle = Math.round(Math.sin(i / 9) * 150_000);
+    return {
+      date: addDays(DEMO_TODAY, -back),
+      assetsCents:
+        assets -
+        back * 9_000 +
+        (back === 0 ? 0 : wiggle) -
+        (!backfill && back > CONNECTED_DAYS_AGO ? LATE_ACCOUNT_CENTS : 0),
+      liabilitiesCents: liabilities - back * 1_000,
+    };
+  });
+};
+
+const INVESTMENT_START_CENTS = 9_000_000;
+const BENCHMARK_GAIN_RATIO = 1.05;
+const MONTHLY_DEPOSIT_CENTS = 100_000;
+
+const seriesReturn = (points: ValuePoint[], from: string, to: string) => {
+  const balances = points.map((p) => ({
+    accountId: "demo",
+    date: p.date,
+    balanceCents: p.valueCents,
+  }));
+  const flows = points
+    .filter((_, i) => i > 0 && i % 30 === 0)
+    .map((p) => ({ accountId: "demo", date: p.date, amountCents: MONTHLY_DEPOSIT_CENTS }));
+  return timeWeightedReturn(balances, flows, from, to);
+};
+
+export const demoInvestments = (
+  from: string,
+  to: string,
+  scenario: string | null = null,
+  hiddenIds: readonly string[] = [],
+): InvestmentPerformance => {
+  const total = accounts
+    .filter((a) => a.type === "investment" && !hiddenIds.includes(a.id))
+    .reduce((sum, a) => sum + a.balanceCents, 0);
+  if (scenario === "single-point") {
+    const only = { date: to, valueCents: total };
+    return {
+      from,
+      to,
+      series: [only],
+      portfolioValueCents: total,
+      twr: { total: 0, annualized: null },
+      benchmark: { symbol: "SPY", series: [only], twr: { total: 0, annualized: null } },
+      contributions: { inCents: 0, outCents: 0, netCents: 0 },
+      availability: { balances: true, flows: false, prices: true },
+    };
+  }
+  const days = daysBetween(from, to);
+  const dayPoint = (i: number, growth: number, bias: number): ValuePoint => {
+    const deposits = Math.floor(i / 30) * MONTHLY_DEPOSIT_CENTS;
+    const wiggle = Math.sin(i / 11 + bias) * 80_000;
+    return {
+      date: addDays(from, i),
+      valueCents: Math.round(
+        INVESTMENT_START_CENTS * (1 + growth * (i / Math.max(days, 1))) + deposits + wiggle,
+      ),
+    };
+  };
+  const indices = Array.from({ length: days + 1 }, (_, i) => i);
+  const endOn = (points: ValuePoint[], end = total): ValuePoint[] => {
+    const last = points.at(-1)?.valueCents || 1;
+    return points.map((p) => ({ ...p, valueCents: Math.round((p.valueCents * end) / last) }));
+  };
+  const deposited = Math.floor(days / 30) * MONTHLY_DEPOSIT_CENTS;
+  const series = endOn(indices.map((i) => dayPoint(i, 0.09, 0)));
+  const raw = indices.map((i) => dayPoint(i, 0.11, 2));
+  const rawFirst = raw[0]?.valueCents ?? 0;
+  const startCents = series[0]?.valueCents ?? 0;
+  const rawGain = (raw.at(-1)?.valueCents ?? 0) - rawFirst || 1;
+  const gainScale = ((total - startCents) * BENCHMARK_GAIN_RATIO) / rawGain;
+  const benchmarkSeries = raw.map((p) => ({
+    ...p,
+    valueCents: Math.round(startCents + (p.valueCents - rawFirst) * gainScale),
+  }));
+  return {
+    from,
+    to,
+    series,
+    portfolioValueCents: total,
+    twr: seriesReturn(series, from, to),
+    benchmark:
+      scenario === "no-prices"
+        ? null
+        : {
+            symbol: "SPY",
+            series: benchmarkSeries,
+            twr: seriesReturn(benchmarkSeries, from, to),
+          },
+    contributions: { inCents: deposited, outCents: 0, netCents: deposited },
+    availability: { balances: true, flows: true, prices: scenario !== "no-prices" },
+  };
+};
