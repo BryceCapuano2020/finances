@@ -24,6 +24,7 @@ const RUN_ID_ARG = {
   kind: "text",
   maxLength: 100,
   optional: true,
+  description: "A run from start_run",
 } as const satisfies Args[string];
 
 export const WRITE_RESULT = {

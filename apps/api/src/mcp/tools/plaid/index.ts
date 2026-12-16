@@ -170,7 +170,7 @@ const undoSyncRunTool = defineWriteTool<{ run_id: string }, string>({
   name: "undo_sync_run",
   title: "Undo sync run",
   description:
-    "Undoes a bank's newest sync run, rewinds its cursor and pauses it. Accepts link:<connection id> to undo a link in progress. Rows edited since are skipped.",
+    "Undoes a bank's newest sync run, rewinds its cursor and pauses it. Accepts link:<connection id> to undo a link in progress. Dry run shows counts. Rows edited since are skipped.",
   input: {
     run_id: {
       kind: "text",

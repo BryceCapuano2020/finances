@@ -15,7 +15,7 @@ export const mergeCategoriesTool = defineWriteTool<Merge, Merge>({
   name: "merge_categories",
   title: "Merge categories",
   description:
-    "Moves every transaction, plan line, rule and saved filter from one category into another of the same kind, then removes the first. One row per category and transaction.",
+    "Moves every transaction, plan line, rule and saved filter from one category into another of the same kind, then removes the first. One row per category and transaction. Undo restores both.",
   input: {
     from: { kind: "text", maxLength: 200, description: "Category id or name to remove" },
     into: { kind: "text", maxLength: 200, description: "Category id or name to keep" },

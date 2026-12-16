@@ -13,7 +13,7 @@ export const startRunTool = defineWriteTool<RunInput, RunInput>({
   name: "start_run",
   title: "Start a run",
   description:
-    "Opens a named run. Pass its run_id on each write of the job. undo_change with its session_id reverts it all.",
+    "Opens a named run. You pick the run_id, 1 to 100 letters, digits, . : - _, like close-the-month-2030-12-02. Pass it on each write of the job. undo_change with its session_id reverts it all. Safe to repeat.",
   input: {
     run_id: {
       kind: "text",

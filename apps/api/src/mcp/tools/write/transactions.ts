@@ -251,7 +251,7 @@ export const deleteTransactionsTool = commandTool<DeleteArgs, TransactionsDeleti
   name: "delete_transactions",
   title: "Delete transactions",
   description:
-    "Deletes up to 500 transactions by ids or query, with notes, tags and flags. Over 100 rows needs a dry run. Linked rows need unlink: true. Deleted bank-feed rows stay gone after sync.",
+    "Deletes up to 500 transactions by ids or query, with notes, tags and flags. Over 100 rows needs a dry run. Linked rows need unlink: true. Deleted bank-feed rows stay gone after sync. Undo restores them.",
   input: { ...SELECT, unlink: { kind: "boolean", optional: true } },
   command: deleteTransactions,
   async prepare(args, ctx) {
