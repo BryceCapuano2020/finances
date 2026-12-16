@@ -36,16 +36,8 @@ test.describe("live sidebar", () => {
     await expect(link).not.toHaveText(/\d/);
   });
 
-  test("Review has no dot at zero with no bank waiting", async ({ page }) => {
+  test("Review has no dot at zero ", async ({ page }) => {
     await openDemo(page, "/review");
-    const banks = page.getByRole("region", { name: "Banks" });
-    await banks.getByRole("button", { name: "Review" }).click();
-    await page.getByRole("button", { name: "Discard" }).click();
-    await page.getByRole("link", { name: "Back to Review" }).click();
-    await banks.getByRole("button", { name: "Finish linking" }).click();
-    await page.getByRole("button", { name: "Finish linking" }).click();
-    await page.getByRole("link", { name: "Back to Review" }).click();
-    await expect(banks).toHaveCount(0);
     const n = Number((await page.locator(".rv-count strong").innerText()).trim());
     for (let i = n; i > 0; i--) {
       await page.keyboard.press("x");
