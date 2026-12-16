@@ -21,6 +21,7 @@ for (const size of [
 
     test("the day list lightens a pending charge and counts it", async ({ page }) => {
       await openDemo(page, "/spending");
+      await page.locator(".cal-day.today").click();
       const list = page.getByRole("region", { name: "Selected day" });
       const pending = list.locator(".tx-link.pending").first();
       await expect(pending).toHaveCount(1);

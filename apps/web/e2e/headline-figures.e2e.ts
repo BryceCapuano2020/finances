@@ -40,7 +40,5 @@ test("Wealth shows the core net worth", async ({ page }) => {
 test("Cash flow shows the core saved figure", async ({ page }) => {
   await openDemo(page, "/spending");
   await goTo(page, `/spending?view=cashflow&p=${MONTH}`);
-  await expect(figure(page, '[aria-label="Cash flow figures"] .tile', "Saved")).toHaveText(
-    formatSigned(core.savedCents),
-  );
+  await expect(page.locator(".hero-lead .hero-number")).toHaveText(formatSigned(core.savedCents));
 });

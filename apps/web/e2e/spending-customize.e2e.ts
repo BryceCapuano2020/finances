@@ -47,19 +47,23 @@ test("the chip shows only an arrow and an amount, with the comparison for screen
   await expect(card(page).locator(".hero-lead .label")).toHaveText("Flexible spent");
 });
 
-test("the hero has no side column, legend, fills or gridlines", async ({ page }) => {
+test("the hero has no side column, legend or fills, and draws ticks with gridlines", async ({
+  page,
+}) => {
   await openDemo(page, "/spending");
-  await expect(card(page).locator(".spend-end")).toHaveCount(2);
+  await expect(card(page).locator(".spend-end")).toHaveCount(3);
   await expect(card(page).locator(".spend-side-stats")).toHaveCount(0);
   await expect(card(page).getByText("Bills paid")).toHaveCount(0);
   await expect(card(page).getByRole("list", { name: "Chart key" })).toHaveCount(0);
   await expect(card(page).locator(".spend-plot path[fill]:not([fill='none'])")).toHaveCount(0);
-  await expect(card(page).locator(".spend-grid, .spend-ytick, .spend-spent")).toHaveCount(0);
+  await expect(card(page).locator(".spend-spent")).toHaveCount(0);
+  expect(await card(page).locator(".spend-grid").count()).toBeGreaterThanOrEqual(3);
+  expect(await card(page).locator(".spend-ytick").count()).toBeGreaterThanOrEqual(3);
   const figures = card(page).locator(".hero-stats .hero-fig");
-  await expect(figures.nth(0).locator(".label")).toHaveText("Bills left");
-  await expect(figures.nth(0).locator(".value")).toHaveText(/^\$[\d,]+$/);
-  await expect(figures.nth(1).locator(".label")).toHaveText("Days left");
-  await expect(figures.nth(1).locator(".value")).toHaveText(/^\d+$/);
+  await expect(figures.nth(1).locator(".label")).toHaveText("Bills left");
+  await expect(figures.nth(1).locator(".value")).toHaveText(/^\$[\d,]+$/);
+  await expect(figures.nth(2).locator(".label")).toHaveText("Days left");
+  await expect(figures.nth(2).locator(".value")).toHaveText(/^\d+$/);
 });
 
 test("difference only draws one line around zero with side labels", async ({ page }) => {

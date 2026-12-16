@@ -4,7 +4,9 @@ import { openDemo } from "./helpers.ts";
 const open = (page: Page) => openDemo(page, "/spending?view=cashflow");
 const node = (page: Page, id: string) => page.locator(`.sankey-node[data-id="${id}"]`);
 const tile = (page: Page, label: string) =>
-  page.locator(".tile").filter({ hasText: label }).locator(".value");
+  label === "Saved"
+    ? page.locator(".hero-lead .hero-number")
+    : page.locator(".hero-stats .hero-fig").filter({ hasText: label }).locator(".value");
 
 test.describe("cash flow round 7", () => {
   test("Spent matches the Overview total", async ({ page }) => {
@@ -67,11 +69,11 @@ test.describe("cash flow round 7", () => {
       return [box?.width, box?.height];
     };
     const before = await size();
-    const hub = (await node(page, "hub").boundingBox())?.x;
+    const hub = (await node(page, "inc:paycheck").boundingBox())?.x;
     await node(page, "cat:groceries").click();
     await expect(page.getByRole("complementary", { name: "Groceries detail" })).toBeVisible();
     expect(await size()).toEqual(before);
-    expect((await node(page, "hub").boundingBox())?.x).toBe(hub);
+    expect((await node(page, "inc:paycheck").boundingBox())?.x).toBe(hub);
   });
 
   test("opening a group keeps the columns and the chart in place", async ({ page }) => {
@@ -84,11 +86,11 @@ test.describe("cash flow round 7", () => {
       topBefore = await top();
       expect(topBefore).toBe(last);
     }).toPass();
-    const before = (await node(page, "hub").boundingBox())?.x;
+    const before = (await node(page, "inc:paycheck").boundingBox())?.x;
     await node(page, "group:Food").click();
     await expect(node(page, "cat:groceries")).toBeVisible();
     expect(
-      Math.abs(((await node(page, "hub").boundingBox())?.x ?? 0) - (before ?? 0)),
+      Math.abs(((await node(page, "inc:paycheck").boundingBox())?.x ?? 0) - (before ?? 0)),
     ).toBeLessThan(4);
     expect(Math.abs((await top()) - topBefore)).toBeLessThan(4);
     await expect(page.getByRole("navigation", { name: "Open groups" })).toHaveCount(0);
@@ -121,7 +123,7 @@ test.describe("cash flow round 7", () => {
   test("only openable nodes are tab stops and the chart has no tree roles", async ({ page }) => {
     await open(page);
     await expect(page.locator("[role=tree], [role=treeitem]")).toHaveCount(0);
-    await expect(node(page, "hub")).not.toHaveAttribute("tabindex", /.*/);
+    await expect(node(page, "saved")).not.toHaveAttribute("tabindex", /.*/);
     await expect(node(page, "group:Food")).toHaveAttribute("tabindex", "0");
   });
 
@@ -196,13 +198,15 @@ test.describe("cash flow round 7", () => {
   }) => {
     await open(page);
     await page.getByRole("button", { name: "Categories" }).click();
-    const link = page.locator(".sankey-link[data-source='inc:paycheck']");
+    const link = page.locator(
+      ".sankey-link[data-source='inc:paycheck'][data-target='group:Housing']",
+    );
     await link.scrollIntoViewIfNeeded();
     const box = await link.boundingBox();
     if (!box) throw new Error("no ribbon");
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
     const tip = page.getByRole("tooltip");
-    await expect(tip).toContainText("Paychecks to Money in");
+    await expect(tip).toContainText("Paychecks to Housing");
     const t = await tip.boundingBox();
     expect(t && t.x + t.width <= (page.viewportSize()?.width ?? 0)).toBe(true);
   });

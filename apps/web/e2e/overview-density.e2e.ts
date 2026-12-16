@@ -97,9 +97,9 @@ test.describe("Overview at 1440x900", () => {
   test("type sizes and calendar cells", async ({ page }) => {
     await openDemo(page, "/spending");
     const size = (l: Locator) => l.evaluate((e) => getComputedStyle(e).fontSize);
-    expect(await size(page.locator(".hero-number"))).toBe("30px");
+    expect(await size(page.locator(".hero-number"))).toBe("17px");
     expect(await page.locator(".hero-number").evaluate((e) => getComputedStyle(e).fontWeight)).toBe(
-      "700",
+      "600",
     );
     for (const v of await page.locator(".hero-stats .hero-fig .value").all())
       expect(await size(v)).toBe("17px");
@@ -220,7 +220,7 @@ test.describe("Cash flow", () => {
     await openDemo(page, "/spending?view=cashflow");
     const size = (l: Locator) => l.evaluate((e) => getComputedStyle(e).fontSize);
     await expect(page.locator(".hero-lead .label")).toHaveText("Saved");
-    expect(await size(page.locator(".hero-number"))).toBe("30px");
+    expect(await size(page.locator(".hero-number"))).toBe("17px");
     await expect(page.locator(".hero-stats .hero-fig .label")).toHaveText([
       "Income",
       "Spent",

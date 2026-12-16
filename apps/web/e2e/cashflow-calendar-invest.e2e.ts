@@ -41,7 +41,10 @@ for (const size of [
 
     test("cash flow follows the period in the hash", async ({ page }) => {
       await openDemo(page, "/plan/cash-flow");
-      const expenses = page.locator(".tile").filter({ hasText: "Spent" }).locator(".value");
+      const expenses = page
+        .locator(".hero-stats .hero-fig")
+        .filter({ hasText: "Spent" })
+        .locator(".value");
       const december = await expenses.innerText();
       await page.goto("/?demo#/plan/cash-flow?p=month:2030-11-01");
       await expect(expenses).not.toHaveText(december);

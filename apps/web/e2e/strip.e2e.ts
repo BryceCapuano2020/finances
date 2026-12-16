@@ -3,7 +3,7 @@ import { goTo, openDemo } from "./helpers.ts";
 
 const strip = (page: Page) => page.locator('section[aria-label="Year strip"]');
 const heading = (page: Page) => page.locator("main h1").first();
-const controls = (page: Page) => page.locator(".period-controls");
+const controls = (page: Page) => page.locator(".period-controls, .period-kinds");
 const novBar = (page: Page) => page.locator('section[aria-label="Year"] .year-bar').nth(10);
 const goNov = async (page: Page) => {
   if ((page.viewportSize()?.width ?? 0) > 640) return novBar(page).click();
