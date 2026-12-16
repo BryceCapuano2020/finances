@@ -177,6 +177,7 @@ export const definePhoneTests = (engine: "chromium" | "webkit") => {
       test("the sheet covers the tab bar and its last control is reachable", async ({ page }) => {
         await openSheet(page);
         await addTags(page, ["a1", "a2", "a3", "a4"]);
+        await expect(page.locator(".toast")).toHaveCount(0, { timeout: 15_000 });
         const covered = await page.evaluate(() => {
           const el = document.elementFromPoint(innerWidth / 2, innerHeight - 32);
           return !!el?.closest(".drawer");
