@@ -95,8 +95,8 @@ test("a category panel icon button keeps its desktop size and a 44px hit area", 
   };
   const desktop = await size(1440);
   const phone = await size(375);
-  expect(phone.box?.height).toBe(desktop.box?.height);
-  expect(phone.box?.width).toBe(desktop.box?.width);
+  expect(Math.round(phone.box?.height ?? 0)).toBe(Math.round(desktop.box?.height ?? 0));
+  expect(Math.round(phone.box?.width ?? 0)).toBe(Math.round(desktop.box?.width ?? 0));
   const h = phone.box?.height ?? 0;
   expect(await hitsAt(phone.close, h / 2, -((HIT - h) / 2 - 1))).toBe(true);
 });

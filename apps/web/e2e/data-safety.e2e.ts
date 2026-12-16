@@ -21,6 +21,7 @@ const mergeFromPalette = async (page: Page) => {
   await input.press("Enter");
   await expect(page.getByText("Merged Restaurants into Groceries")).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Search" })).toHaveCount(0);
+  await expect(page.getByLabel("Search pages, merchants and actions")).toHaveCount(0);
 };
 
 test.describe("category merge commits when its Undo expires", () => {
@@ -98,6 +99,7 @@ test("a rule from a Venmo charge matches only money out", async ({ page }) => {
 test("a received Venmo row gets no rule offer", async ({ page }) => {
   await openDemo(page, "/spending/transactions");
   await page.getByRole("searchbox", { name: "Search" }).fill("Dana");
+  await expect(page.locator(".tx-main")).toHaveCount(2);
   await page.locator(".tx-main", { hasText: "$40" }).click();
   await pick(page.locator(".drawer"), "Category", "Groceries");
   await expect(page.locator(".toast")).toBeVisible();

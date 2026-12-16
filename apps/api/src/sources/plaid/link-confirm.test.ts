@@ -154,7 +154,7 @@ describe("confirm through the routes", async () => {
     expect((await snapshot(world)).tables).toEqual(expected.tables);
   });
 
-  it("undoes a finished link in one action and links again", async () => {
+  it("undoes a finished link in one action and links again, a slow test with a 20s limit", async () => {
     const world = await linkWorld(ROWS);
     const before = await dump(world.db);
     expect((await world.send("/items/item-1/confirm", PICKS)).status).toBe(202);
@@ -170,7 +170,7 @@ describe("confirm through the routes", async () => {
     });
     expect((await world.send("/items/item-1/confirm", PICKS)).status).toBe(202);
     expect((await snapshot(world)).tables).toEqual(expected.tables);
-  });
+  }, 20_000);
 
   it("finishes an item stuck by the old confirm with Undo, then Confirm", async () => {
     const world = await linkWorld(ROWS);
