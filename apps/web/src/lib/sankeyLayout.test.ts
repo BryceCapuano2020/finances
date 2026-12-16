@@ -88,3 +88,29 @@ describe("layoutSankey", () => {
     expect(layoutSankey([], [], options)).toEqual({ nodes: [], links: [], height: 0 });
   });
 });
+
+describe("layoutSankey without a hub", () => {
+  const bare = nodes.filter((n) => n.kind !== "hub");
+  const direct: FlowLink[] = [
+    { source: "a", target: "g1", valueCents: 60000 },
+    { source: "a", target: "g2", valueCents: 40000 },
+    { source: "g1", target: "c1", valueCents: 60000 },
+  ];
+  const result = layoutSankey(bare, direct, options);
+  const find = (id: string) => result.nodes.find((n) => n.id === id);
+
+  it("sizes nodes on the scale of what the groups add up to", () => {
+    expect(find("g1")?.h).toBe(240);
+    expect(find("a")?.h).toBe(400);
+  });
+
+  it("centers the sources on the groups and draws every link", () => {
+    const bottom = Math.max(...result.nodes.filter((n) => n.col >= 2).map((n) => n.y + n.h));
+    expect((find("a")?.y ?? 0) + (find("a")?.h ?? 0) / 2).toBeCloseTo(bottom / 2, 0);
+    expect(result.links).toHaveLength(3);
+  });
+
+  it("is empty with nothing to size against", () => {
+    expect(layoutSankey([], [], options).nodes).toEqual([]);
+  });
+});

@@ -1,4 +1,4 @@
-import type { Period } from "@finances/core";
+import { type Period, paceAxis } from "@finances/core";
 import {
   type KeyboardEvent,
   type PointerEvent,
@@ -16,7 +16,7 @@ import { leaveRef } from "../lib/motion.ts";
 import { spendChart } from "../lib/spendChart.ts";
 import { EndDot } from "./EndDot.tsx";
 import { Line, ReferenceLine, TodayRule } from "./Marks.tsx";
-import { type EndLabel, EndLabels, PLOT_HEIGHT, XTicks } from "./PaceAxes.tsx";
+import { type EndLabel, EndLabels, PLOT_HEIGHT, XTicks, YTicks } from "./PaceAxes.tsx";
 import { PlotFrame } from "./PlotFrame.tsx";
 import type { Pt } from "./path.ts";
 import { useWidth } from "./useWidth.ts";
@@ -42,6 +42,7 @@ export const PaceChart = ({
   label,
   chart: mode,
   first,
+  planCents,
 }: {
   current: number[];
   reference: number[];
@@ -54,6 +55,7 @@ export const PaceChart = ({
   label: string;
   chart: SpendingChart;
   first: number;
+  planCents: number | null;
 }) => {
   const { today } = useData();
   const [plotRef, width] = useWidth();
@@ -67,7 +69,8 @@ export const PaceChart = ({
   const difference = mode === "difference" && reference.length > 0;
   const gap = gapSeries(current, reference, projection !== null);
   const flat = gapChart(gap.line, gap.projection, length);
-  const chart = spendChart({ current, reference, projection });
+  const axis = paceAxis([...current, ...reference, ...(projection ?? [])], planCents);
+  const chart = spendChart({ current, reference, projection, axis, planCents });
   const referenceTotal = reference.at(-1) ?? 0;
   const fullLine = scaled(difference ? flat.line : chart.line);
   const line = fullLine.slice(from);
@@ -85,6 +88,7 @@ export const PaceChart = ({
   }));
   const ends: Omit<EndLabel, "y">[] = [];
   const endYs: number[] = [];
+  const plans = new Set<string>();
   const addEnd = (name: string, cents: number, y: number) => {
     ends.push({ name, cents });
     endYs.push(y * PLOT_HEIGHT);
@@ -97,10 +101,15 @@ export const PaceChart = ({
       addEnd("Projected", projectedCents, chart.projection.at(-1)?.y ?? 1);
     }
     if (!partial && !upcoming) addEnd("Spent", current.at(-1) ?? 0, chart.end.y);
+    if (planCents !== null && chart.planY !== null) {
+      addEnd("Plan", planCents, chart.planY);
+      plans.add("Plan");
+    }
   }
   const half = END_LABEL_GAP / 2;
   const endLabels = spreadLabels(endYs, END_LABEL_GAP, half, PLOT_HEIGHT - half).map((y, i) => ({
     ...(ends[i] as Omit<EndLabel, "y">),
+    ...(plans.has(ends[i]?.name ?? "") ? { plan: true } : {}),
     y,
   }));
   const move = (e: PointerEvent<HTMLDivElement>) => {
@@ -187,6 +196,27 @@ export const PaceChart = ({
             </clipPath>
           </defs>
           <g clipPath="url(#spend-clip)">
+            {difference
+              ? null
+              : chart.ticks.map((t) => (
+                  <line
+                    key={t.cents}
+                    className="spend-grid"
+                    x1="0"
+                    x2={W}
+                    y1={t.y * H}
+                    y2={t.y * H}
+                  />
+                ))}
+            {chart.planY !== null && !difference ? (
+              <line
+                className="spend-plan-line"
+                x1="0"
+                x2={W}
+                y1={chart.planY * H}
+                y2={chart.planY * H}
+              />
+            ) : null}
             <line className="spend-base" x1="0" x2={W} y1={zeroY * H} y2={zeroY * H} />
             {referenceLine.length > 0 ? (
               <ReferenceLine points={referenceLine} className="spend-ref" />
@@ -199,6 +229,7 @@ export const PaceChart = ({
             <Line points={line} className="spend-line" />
           </g>
         </PlotFrame>
+        {difference ? null : <YTicks ticks={chart.ticks} />}
         <XTicks ticks={xTicks} />
         {partial ? (
           <span className="spend-partial" style={{ left: `${end.x * 100}%` }}>

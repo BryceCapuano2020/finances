@@ -3,10 +3,11 @@ import {
   cashFlowViews,
   categoryActivity,
   periodContains,
+  withoutSingleHub,
 } from "@finances/core";
 import { useEffect, useRef, useState } from "react";
 import { SankeyChart } from "../charts/SankeyChart.tsx";
-import { Card, PageHead, Stat } from "../components/ui.tsx";
+import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useBudgetEditors } from "../hooks/useBudgetEditors.ts";
 import { usePeriod } from "../hooks/usePeriod.ts";
@@ -19,6 +20,7 @@ import { avgLabel as avgLabelOf, sliderMaxDollars, visibleFlow } from "../lib/sa
 import { CategoryPanel } from "./cashflow/CategoryPanel.tsx";
 import { FlowTable } from "./cashflow/FlowTable.tsx";
 import { TxDrawer } from "./cashflow/TxDrawer.tsx";
+import { Strip, StripFigure } from "./dashboard/Strip.tsx";
 
 const omit = (plan: Record<string, number>, id: string | undefined) =>
   Object.fromEntries(Object.entries(plan).filter(([k]) => k !== id));
@@ -60,7 +62,7 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
   const groupIds = flow.nodes.filter((n) => n.kind === "group").map((n) => n.id);
   const opened = new Set(state.all ? groupIds : state.opened);
   const allOpen = state.all && groupIds.length > 0;
-  const shown = visibleFlow(flow, opened);
+  const shown = visibleFlow(withoutSingleHub(flow), opened);
   const picked = baseMode.nodes.find((n) => n.id === selected);
   const onScreen = picked !== undefined && shown.nodes.some((n) => n.id === picked.id);
   const categoryId = picked?.categoryId;
@@ -117,21 +119,30 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
 
   return (
     <>
-      <section className="tiles four" aria-label="Cash flow figures">
-        <Stat label="Income" value={formatDollars(headline.incomeCents)} />
-        <Stat label="Spent" value={formatNet(headline.spentCents)} />
-        <Stat
-          label="Saved"
-          value={landed ? signed(headline.savedCents) : "-"}
-          tone={landed ? (headline.savedCents >= 0 ? "pos" : "neg") : "muted"}
-        />
-        <Stat
+      <Strip
+        lead={
+          <>
+            <div className="label">Saved</div>
+            <div className="hero-line">
+              <h2
+                className={`hero-number num ${landed ? (headline.savedCents >= 0 ? "pos" : "neg") : "muted"}`}
+              >
+                {landed ? signed(headline.savedCents) : "-"}
+              </h2>
+            </div>
+          </>
+        }
+      >
+        <StripFigure label="Income" value={formatDollars(headline.incomeCents)} />
+        <StripFigure label="Spent" value={formatNet(headline.spentCents)} />
+        <StripFigure
           label="Saving rate"
           value={headline.ratePercent === null ? "-" : `${headline.ratePercent}%`}
         />
-      </section>
-      <Card title="Income to categories">
+      </Strip>
+      <section className="flow" aria-label="Income to categories">
         <div className="flow-bar">
+          <h2>Income to categories</h2>
           <fieldset className="segmented" aria-label="Level" disabled={empty}>
             <button
               type="button"
@@ -258,7 +269,7 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
             />
           ) : null}
         </div>
-      </Card>
+      </section>
       {openTx ? <TxDrawer id={openTx} onClose={() => setOpenTx(null)} /> : null}
     </>
   );

@@ -55,26 +55,34 @@ export const MonthHead = ({ title, children }: { title: string; children?: React
   );
 };
 
-export const PeriodControls = ({ kinds = PERIOD_KINDS }: { kinds?: readonly PeriodKind[] }) => {
-  const { today, period, setPeriod, step, allowed } = usePeriodStep(kinds);
+/** Previous and next around the period title. The title slot has a fixed width. */
+export const PeriodStepper = ({ title }: { title: string }) => {
+  const { step, allowed } = usePeriodStep(PERIOD_KINDS);
   return (
-    <div className="period-controls">
+    <div className="period-controls period-stepper">
       <Arrow dir={-1} allowed={allowed(-1)} onStep={() => step(-1)} />
-      <fieldset className="segmented">
-        <legend className="sr">Period</legend>
-        {kinds.map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            className={kind === period.kind ? "on" : ""}
-            aria-pressed={kind === period.kind}
-            onClick={() => setPeriod(withKind(period, kind, today))}
-          >
-            {KIND_LABELS[kind]}
-          </button>
-        ))}
-      </fieldset>
+      <h1 tabIndex={-1}>{title}</h1>
       <Arrow dir={1} allowed={allowed(1)} onStep={() => step(1)} />
     </div>
+  );
+};
+
+export const PeriodKinds = ({ kinds = PERIOD_KINDS }: { kinds?: readonly PeriodKind[] }) => {
+  const { today, period, setPeriod } = usePeriodStep(kinds);
+  return (
+    <fieldset className="segmented period-kinds">
+      <legend className="sr">Period</legend>
+      {kinds.map((kind) => (
+        <button
+          key={kind}
+          type="button"
+          className={kind === period.kind ? "on" : ""}
+          aria-pressed={kind === period.kind}
+          onClick={() => setPeriod(withKind(period, kind, today))}
+        >
+          {KIND_LABELS[kind]}
+        </button>
+      ))}
+    </fieldset>
   );
 };

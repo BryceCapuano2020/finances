@@ -245,7 +245,7 @@ export const SankeyChart = ({
               data-source={l.source}
               data-target={l.target}
               d={l.path}
-              fill={tintOf(tone, source.kind === "hub" ? target.kind : source.kind)}
+              fill={tintOf(tone, target.col >= 2 ? target.kind : source.kind)}
               fillOpacity={tracing ? (on ? 0.42 : 0.06) : base}
               stroke="transparent"
               strokeWidth={LINK_HIT}
