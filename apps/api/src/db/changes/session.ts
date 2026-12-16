@@ -14,6 +14,8 @@ export type SessionUndoOutcome =
 export interface SessionUndoOptions extends UndoOptions {
   /** Written in the same D1 batch as the undo, so both land or neither does. */
   also?: D1PreparedStatement[];
+  /** Writes `also` even when every row of the session was stale. */
+  alsoWhenStale?: boolean;
   /** Plans the whole session as one undo would, writes nothing and returns the rows it would restore. */
   dryRun?: boolean;
   /** Checked against every batch of the session, inside the write. A refusal reads as missing. */
@@ -40,20 +42,27 @@ export const sessionBatches = async (db: D1Database, sessionId: string) =>
     ...(b.undone_by ? { undoneBy: b.undone_by } : {}),
   }));
 
-/** Undoes every batch of a session, newest first, in one atomic D1 batch. */
+/** Undoes every batch of the sessions, in the order given and newest first within each, in one atomic D1 batch. */
 export const undoSession = async (
   db: D1Database,
   log: ChangeLog,
-  sessionId: string,
-  { also = [], allowBatch, dryRun = false, ...options }: SessionUndoOptions = {},
+  sessionId: string | string[],
+  {
+    also = [],
+    alsoWhenStale = false,
+    allowBatch,
+    dryRun = false,
+    ...options
+  }: SessionUndoOptions = {},
 ): Promise<SessionUndoOutcome> => {
-  const all = await sessionBatches(db, sessionId);
+  const sessions = await Promise.all([sessionId].flat().map((id) => sessionBatches(db, id)));
+  const all = sessions.flat();
   if (allowBatch) {
     const batches = await Promise.all(all.map((b) => changeBatch(db, b.id)));
     const allowed = await Promise.all(batches.map((b) => (b ? allowBatch(b) : true)));
     if (allowed.includes(false)) return { kind: "missing" };
   }
-  const ids = netOutSession(all).map((b) => b.id);
+  const ids = sessions.flatMap((batches) => netOutSession(batches).map((b) => b.id));
   const overlay: Overlay = new Map();
   const plans: UndoPlan[] = [];
   const skipped: ChangeRow[] = [];
@@ -80,7 +89,7 @@ export const undoSession = async (
   const nothingRestored = !plans.length && skipped.length > 0;
   const statements = [
     ...plans.flatMap((plan, i) => undoStatements(db, log, plan, undoIds[i] ?? "")),
-    ...(nothingRestored ? [] : also),
+    ...(nothingRestored && !alsoWhenStale ? [] : also),
   ];
   if (statements.length) await db.batch(statements);
   if (!all.length) return { kind: "missing" };

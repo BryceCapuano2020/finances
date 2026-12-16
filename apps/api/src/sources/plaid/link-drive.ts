@@ -17,27 +17,27 @@ export const undoLink = async (
   error: string | null = null,
 ) => {
   const runs = syncRuns(db);
-  const ledger = d1Ledger(db, () => stamp);
+  const pending = await runs.pending(itemId);
+  const outcome = await d1Ledger(db, () => stamp).undoSession(
+    [...pending.map((run) => run.id), linkSession(itemId)],
+    {
+      allowSync: true,
+      alsoWhenStale: true,
+      also: [
+        ...pending.map((run) => runs.undone(run.id, stamp)),
+        db.prepare("DELETE FROM plaid_link_steps WHERE item_id = ?").bind(itemId),
+        db.prepare("DELETE FROM plaid_item_accounts WHERE item_id = ?").bind(itemId),
+        db
+          .prepare(
+            "UPDATE plaid_items SET status = 'preview', cursor = NULL, link_error = ?, updated_at = ? WHERE item_id = ?",
+          )
+          .bind(error, stamp, itemId),
+      ],
+    },
+  );
   const skipped: ChangeRow[] = [];
-  const undo = async (sessionId: string) => {
-    const outcome = await ledger.undoSession(sessionId, { allowSync: true });
-    if (outcome.kind === "done") skipped.push(...outcome.skipped);
-    if (outcome.kind === "stale") skipped.push(...outcome.rows);
-  };
-  for (const run of await runs.pending(itemId)) {
-    await undo(run.id);
-    await runs.markUndone(run.id, stamp);
-  }
-  await undo(linkSession(itemId));
-  await db.batch([
-    db.prepare("DELETE FROM plaid_link_steps WHERE item_id = ?").bind(itemId),
-    db.prepare("DELETE FROM plaid_item_accounts WHERE item_id = ?").bind(itemId),
-    db
-      .prepare(
-        "UPDATE plaid_items SET status = 'preview', cursor = NULL, link_error = ?, updated_at = ? WHERE item_id = ?",
-      )
-      .bind(error, stamp, itemId),
-  ]);
+  if (outcome.kind === "done") skipped.push(...outcome.skipped);
+  if (outcome.kind === "stale") skipped.push(...outcome.rows);
   return skipped;
 };
 

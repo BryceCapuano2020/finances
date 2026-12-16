@@ -18,7 +18,10 @@ export interface LedgerChanges {
   changeBatches(ids: string[]): Promise<ChangeBatch[]>;
   sessionBatches(sessionId: string): Promise<ChangeBatch[]>;
   undoChange(id: string, dryRun: boolean, options?: UndoOptions): Promise<UndoOutcome>;
-  undoSession(sessionId: string, options?: SessionUndoOptions): Promise<SessionUndoOutcome>;
+  undoSession(
+    sessionId: string | string[],
+    options?: SessionUndoOptions,
+  ): Promise<SessionUndoOutcome>;
   undoGroup(ids: string[], dryRun?: boolean): Promise<GroupUndoOutcome>;
   objectChanges(entity: ChangeEntity, id: string, limit: number): Promise<ChangeBatch[]>;
 }

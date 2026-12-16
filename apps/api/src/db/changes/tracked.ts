@@ -55,6 +55,7 @@ export const TRACKED: Tracked[] = [
       "credit_limit_cents",
       "persistent_account_id",
     ],
+    fill: { updated_at: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')" },
     label: nameOf("accounts", "COALESCE(user_name, name)"),
   },
   {
@@ -86,6 +87,26 @@ export const TRACKED: Tracked[] = [
       `(SELECT COALESCE(a.user_name, a.name) FROM statement_imports s JOIN accounts a ON a.id = s.account_id WHERE s.id = ${id})`,
     date: ([id]) => `(SELECT end_date FROM statement_imports WHERE id = ${id})`,
     amount: ([id]) => `(SELECT closing_cents FROM statement_imports WHERE id = ${id})`,
+  },
+  {
+    table: "holdings",
+    entity: "account",
+    prefix: "holding:",
+    keys: ["account_id", "symbol"],
+    columns: ["account_id", "symbol", "quantity", "value_cents", "cost_basis_cents"],
+    label: ([account]) =>
+      `(SELECT COALESCE(a.user_name, a.name) FROM accounts a WHERE a.id = ${account})`,
+  },
+  {
+    table: "investment_flows",
+    entity: "account",
+    prefix: "flow:",
+    keys: ["plaid_id"],
+    columns: ["plaid_id", "account_id", "date", "amount_cents"],
+    label: ([id]) =>
+      `(SELECT COALESCE(a.user_name, a.name) FROM investment_flows f JOIN accounts a ON a.id = f.account_id WHERE f.plaid_id = ${id})`,
+    date: ([id]) => `(SELECT date FROM investment_flows WHERE plaid_id = ${id})`,
+    amount: ([id]) => `(SELECT amount_cents FROM investment_flows WHERE plaid_id = ${id})`,
   },
   {
     table: "categories",
