@@ -6,9 +6,42 @@ export interface Location {
   params: URLSearchParams;
 }
 
+type HistoryState = Record<string, unknown> | null;
+
+const REPLACE_GAP_MS = 200;
+
+let pending: { from: string; to: string; state: HistoryState } | null = null;
+let pendingTimer: ReturnType<typeof setTimeout> | undefined;
+let lastReplaceAt = Number.NEGATIVE_INFINITY;
+
+const currentHash = (): string =>
+  pending && pending.from === window.location.hash ? pending.to : window.location.hash;
+
+const flushParams = (): void => {
+  clearTimeout(pendingTimer);
+  const write = pending;
+  pending = null;
+  if (!write || write.from !== window.location.hash) return;
+  lastReplaceAt = performance.now();
+  window.history.replaceState(write.state, "", write.to);
+};
+
+const replaceSoon = (url: string, state: HistoryState): void => {
+  const from = pending && pending.from === window.location.hash ? pending.from : null;
+  const wait = lastReplaceAt + REPLACE_GAP_MS - performance.now();
+  if (from === null && wait <= 0) {
+    lastReplaceAt = performance.now();
+    window.history.replaceState(state, "", url);
+    return;
+  }
+  pending = { from: from ?? window.location.hash, to: url, state };
+  clearTimeout(pendingTimer);
+  pendingTimer = setTimeout(flushParams, Math.max(wait, 0));
+};
+
 export const readLocation = (): Location => {
   if (typeof window === "undefined") return { path: "/spending", params: new URLSearchParams() };
-  const here = parseHash(window.location.hash);
+  const here = parseHash(currentHash());
   const target = redirectFor(here.path, here.params);
   if (target) {
     window.history.replaceState(null, "", redirectHash(target, here.params));
@@ -21,20 +54,34 @@ export const PARAMS_EVENT = "paramschange";
 
 const announce = () => window.dispatchEvent(new Event(PARAMS_EVENT));
 
-export const setParams = (params: URLSearchParams, mode: "push" | "replace"): void => {
+export const setParams = (
+  params: URLSearchParams,
+  mode: "push" | "replace",
+  state: HistoryState = null,
+): void => {
   const url = buildHash(readLocation().path, params);
-  if (url === window.location.hash) return;
-  if (mode === "replace") window.history.replaceState(null, "", url);
-  else window.history.pushState(null, "", url);
+  if (url === currentHash()) return;
+  if (mode === "replace") replaceSoon(url, state);
+  else {
+    flushParams();
+    window.history.pushState(state, "", url);
+  }
   announce();
 };
 
+export const back = (): void => {
+  flushParams();
+  window.history.back();
+};
+
 export const navigate = (hash: string): void => {
+  flushParams();
   window.history.pushState(null, "", hash);
   announce();
 };
 
 export const replace = (hash: string): void => {
+  flushParams();
   window.history.replaceState(null, "", hash);
   announce();
 };

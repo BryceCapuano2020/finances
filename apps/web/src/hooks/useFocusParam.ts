@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { setParams, useLocation } from "../router.ts";
+import { readLocation, setParams, useLocation } from "../router.ts";
 
 const MAX_FRAMES = 40;
 
@@ -30,7 +30,7 @@ export const useFocusParam = (): void => {
         return;
       }
       (target ?? document.querySelector<HTMLElement>("main h1"))?.focus();
-      const rest = new URLSearchParams(window.location.hash.split("?")[1] ?? "");
+      const rest = new URLSearchParams(readLocation().params);
       rest.delete("focus");
       setParams(rest, "replace");
     };
