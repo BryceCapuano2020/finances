@@ -405,6 +405,13 @@ button.chip[aria-pressed="true"] {
   background: var(--accent-soft);
   color: var(--accent-ink);
 }
+:is(button.chip, .chip button, .chip-delete, .rv-pick) {
+  -webkit-tap-highlight-color: transparent;
+}
+:is(button.chip, .chip button, .chip-delete, .rv-pick):active {
+  background: var(--surface-3);
+  transform: scale(0.96);
+}
 .tag.quiet {
   background: transparent;
   padding: 0;
