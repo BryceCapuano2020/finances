@@ -354,3 +354,26 @@ test.describe("strip rules", () => {
     await expect(chip).not.toHaveClass(/pos|neg|caution|accent/);
   });
 });
+
+for (const width of [390, 375]) {
+  test(`a day with two bills shows two icons inside its cell at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openDemo(page, "/spending");
+    const day = page.locator(".cal-day:not(.out)", { has: page.locator(".cal-bill") }).first();
+    await day.evaluate((el) => {
+      const first = el.querySelector(".cal-bill");
+      first?.after(first.cloneNode(true));
+      el.querySelector(".cal-other")?.remove();
+    });
+    const cell = await box(day);
+    const icons = day.locator(".cal-bill");
+    expect(await icons.count()).toBe(2);
+    for (const i of [0, 1]) {
+      await expect(icons.nth(i)).toBeVisible();
+      const b = await box(icons.nth(i));
+      expect(b.width).toBeGreaterThan(0);
+      expect(b.x).toBeGreaterThanOrEqual(cell.x);
+      expect(b.x + b.width).toBeLessThanOrEqual(cell.x + cell.width);
+    }
+  });
+}

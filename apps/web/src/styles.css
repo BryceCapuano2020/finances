@@ -3185,7 +3185,7 @@ main:focus {
 .hero-top {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: var(--s6);
 }
 .hero-lead {
@@ -3431,7 +3431,8 @@ main:focus {
   position: absolute;
   left: 0;
   transform: translateY(-100%);
-  padding-bottom: 2px;
+  padding: 0 4px 2px 0;
+  background: var(--surface);
   font-size: 11px;
   line-height: 12px;
   color: var(--text-3);
@@ -3500,7 +3501,7 @@ main:focus {
 .hero-stats {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: flex-start;
   align-items: flex-start;
   gap: var(--s2) var(--s6);
   min-width: 0;
@@ -3562,6 +3563,11 @@ main:focus {
 }
 .recent-day:first-of-type .day-head {
   padding-top: 0;
+}
+.breakdown .head-end {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s4);
 }
 .more-link {
   font-size: 13px;
@@ -3804,8 +3810,14 @@ main:focus {
   .cal-day {
     padding: 4px var(--s1);
   }
-  .cal-bill + .cal-bill {
-    display: none;
+  .cal-top {
+    gap: 2px;
+    justify-content: flex-start;
+  }
+  .cal-bill svg,
+  .cal-other svg {
+    width: 11px;
+    height: 11px;
   }
   .cal-amt {
     font-size: 11px;
