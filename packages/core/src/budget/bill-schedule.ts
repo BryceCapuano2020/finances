@@ -98,21 +98,17 @@ export const billDues = (
     const id = stream.categoryId ?? "";
     const anchor = stream.nextDate ?? stream.lastDate;
     if (!ids.has(id) || !anchor) continue;
-    const known = dues.get(id);
-    if (known) {
-      known.merchants.push(stream.merchant.toLowerCase());
-      continue;
-    }
     const inMonth = [stream.nextDate, stream.lastDate].find((d) => d && monthOf(d) === month);
     const monthly = stream.cadence === "monthly";
     const day = Math.min(Number(anchor.slice(8, 10)), Number(monthEnd(month).slice(8, 10)));
     const date = inMonth ?? (monthly ? `${month}-${String(day).padStart(2, "0")}` : null);
-    if (date)
-      dues.set(id, {
-        date,
-        streamCents: Math.abs(stream.amountCents),
-        merchants: [stream.merchant.toLowerCase()],
-      });
+    if (!date) continue;
+    const known = dues.get(id);
+    dues.set(id, {
+      date: known && known.date < date ? known.date : date,
+      streamCents: (known?.streamCents ?? 0) + Math.abs(stream.amountCents),
+      merchants: [...(known?.merchants ?? []), stream.merchant.toLowerCase()],
+    });
   }
   return dues;
 };

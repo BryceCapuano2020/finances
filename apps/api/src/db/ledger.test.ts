@@ -270,7 +270,10 @@ describe("replace operations", () => {
     await ledger.replaceRules("monarch", [rule("u2")]);
     const snap = await ledger.snapshot("2026-01-01", "2026-12-31");
     expect(snap.recurring.map((r) => r.id).sort()).toEqual(["r3", "r4"]);
-    expect(snap.recurring.find((r) => r.id === "r4")).toEqual(stream("r4"));
+    expect(snap.recurring.find((r) => r.id === "r4")).toEqual({
+      ...stream("r4"),
+      source: "monarch",
+    });
     expect(snap.rules).toEqual([rule("u2")]);
   });
 });

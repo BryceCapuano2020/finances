@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { headlineFigures } from "../figures/headline.ts";
 import { category, line, stream, tx } from "../insights/testkit.ts";
 import { billsView } from "../views/bills.ts";
+import { billDues } from "./bill-schedule.ts";
 import { billsLeftCents, billsPaid, extraBills } from "./bills.ts";
 import { dueBills } from "./calendar.ts";
 import { ledger } from "./fixtures.ts";
@@ -80,5 +81,53 @@ describe("old bill helpers follow the bill view", () => {
       );
       expect(due.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("two streams in one category", () => {
+  const subscriptions = (second: Partial<ReturnType<typeof stream>>) =>
+    ledger({
+      asOf: "2030-03-01",
+      categories: [category({ id: "subs", variability: "fixed" })],
+      recurring: [
+        stream({
+          id: "o1",
+          categoryId: "subs",
+          merchant: "Orbit Cloud",
+          amountCents: -799,
+          lastDate: "2030-02-04",
+          nextDate: "2030-03-04",
+        }),
+        stream({
+          id: "o2",
+          categoryId: "subs",
+          merchant: "Orbit Cloud Plus",
+          amountCents: -1499,
+          lastDate: "2030-02-20",
+          nextDate: "2030-03-20",
+          ...second,
+        }),
+      ],
+    });
+
+  it("sums both amounts, uses the earliest date and lists both merchants", () => {
+    expect(billDues(subscriptions({}), "2030-03", "2030-03-01").get("subs")).toEqual({
+      date: "2030-03-04",
+      streamCents: 2298,
+      merchants: ["orbit cloud", "orbit cloud plus"],
+    });
+  });
+
+  it("skips a stream that is not due in the month", () => {
+    const second = {
+      cadence: "quarterly" as const,
+      lastDate: "2030-02-20",
+      nextDate: "2030-05-20",
+    };
+    expect(billDues(subscriptions(second), "2030-03", "2030-03-01").get("subs")).toEqual({
+      date: "2030-03-04",
+      streamCents: 799,
+      merchants: ["orbit cloud"],
+    });
   });
 });
