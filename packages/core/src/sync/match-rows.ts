@@ -1,9 +1,11 @@
 import { addDays } from "../dates.ts";
+import { pairRows } from "./pair-rows.ts";
 import type { MatchableRow, RowMatches, RowPair } from "./types.ts";
 import { looselySame, sharedWords, words } from "./words.ts";
 
 const DAYS = 3;
 const NEAR = 0.2;
+const POSTED_DAYS = 5;
 
 interface Candidate {
   plaid: MatchableRow;
@@ -70,6 +72,13 @@ export const matchRows = (plaid: MatchableRow[], monarch: MatchableRow[]): RowMa
     pool.filter((c) => !isSure(c) && isLikely(c)),
     used,
   );
+  const unpaired = (rows: MatchableRow[], side: "p" | "m") =>
+    rows.filter((r) => !used.has(`${side}:${r.id}`));
+  const posted = pairRows(unpaired(plaid, "p"), unpaired(monarch, "m"), POSTED_DAYS).pairs.map(
+    (p) => ({ plaid_id: p.left.id, monarch_id: p.right.id }),
+  );
+  for (const p of posted) used.add(`p:${p.plaid_id}`).add(`m:${p.monarch_id}`);
+  likely.push(...posted);
   const dates = (rows: MatchableRow[]) => rows.map((r) => r.date).sort();
   const [oldestMonarch, newestMonarch] = [dates(monarch)[0], dates(monarch).at(-1)];
   const oldestPlaid = dates(plaid)[0];

@@ -1,6 +1,7 @@
 import type { ChangeRecord, JsonValue } from "../changes/types.ts";
-import { dropState, type RowState, type Steps } from "./carry.ts";
+import { dropState, type RowState, type Steps, without } from "./carry.ts";
 import { writeTombstone } from "./tombstone.ts";
+import { FLAGS_TABLE, UNMATCHED } from "./types.ts";
 
 export interface MergePair {
   keep_id: string;
@@ -133,6 +134,23 @@ const carryRow = (
       values: { tag_ids: tags as JsonValue },
     });
     carried.push("tags");
+  }
+  if (keep.flag?.reason === UNMATCHED)
+    steps.detach.push({
+      kind: "delete",
+      table: FLAGS_TABLE,
+      key: { transaction_id: pair.keep_id },
+    });
+  if (gone.split && keep.split)
+    result.conflict ??= { field: "split", kept: pair.keep_id, removed: pair.remove_id };
+  else if (gone.split) {
+    steps.attach.push({
+      kind: "upsert",
+      table: "transaction_splits",
+      key: { transaction_id: pair.keep_id },
+      values: without(gone.split, "transaction_id"),
+    });
+    carried.push("split");
   }
   return result;
 };
