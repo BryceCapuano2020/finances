@@ -11,6 +11,7 @@ export const countedAmounts = (
     for (const t of countedSpending(coreSnapshot(snapshot), month, true)) {
       const id = parentId(t.id);
       amounts.set(id, (amounts.get(id) ?? 0) + t.amountCents);
+      if (t.id !== id) amounts.set(t.id, t.amountCents);
     }
   }
   return amounts;

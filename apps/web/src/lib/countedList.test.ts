@@ -180,6 +180,7 @@ describe("split rows", () => {
     });
     const snap = snapshot([split]);
     expect(countedAmounts(snap, ["2030-12"]).get("s")).toBe(-7_000);
+    expect(countedAmounts(snap, ["2030-12"]).get("s#0")).toBe(-7_000);
     expect(countedRows(snap, "2030-12").map((t) => t.id)).toEqual(["s"]);
   });
 });

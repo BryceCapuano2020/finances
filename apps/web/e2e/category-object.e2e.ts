@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openDemo } from "./helpers.ts";
+import { goTo, openDemo } from "./helpers.ts";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -174,4 +174,31 @@ test.describe("verifier fixes", () => {
     await page.waitForTimeout(500);
     await expect(page.getByRole("complementary", { name: "Groceries details" })).toBeVisible();
   });
+});
+
+test("a split transaction shows each line on its own category page", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openDemo(page, "/spending/transactions");
+  const row = page.locator(".tx-block").filter({ hasText: "Ironworks Gym" }).first();
+  await row.locator("[data-tx-open]").click();
+  const drawer = page.locator(".drawer");
+  await drawer.getByRole("button", { name: "Split", exact: true }).click();
+  await drawer.getByLabel("Line 1 amount").fill("10");
+  await drawer.getByRole("button", { name: "Line 2 category" }).click();
+  await page.locator(".menu-option", { hasText: "Groceries" }).first().click();
+  await drawer.getByRole("button", { name: "Save split" }).click();
+  await expect(drawer.locator("[data-split-lines]")).toContainText("Groceries");
+  await page.keyboard.press("Escape");
+  for (const [id, name, amount] of [
+    ["groceries", "Groceries", "$120"],
+    ["gym", "Gym", "$10"],
+  ]) {
+    await goTo(page, `/spending/category/${id}`);
+    await expect(page.locator("main h1")).toHaveText(name);
+    const line = page.locator("[data-category-transactions] [data-tx-id]", {
+      hasText: "Ironworks Gym",
+    });
+    await expect(line).toHaveCount(1);
+    await expect(line).toContainText(amount);
+  }
 });
