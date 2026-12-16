@@ -87,7 +87,7 @@ export const undoChangeTool = defineWriteTool<Target, UndoOps>({
   name: "undo_change",
   title: "Undo change",
   description:
-    "Reverses one change, every change of a session with session_id, or a list of changes as one batch with change_ids. Deleted items come back. Rows edited since are skipped and reported. An undo is itself a change. Bank sync changes are refused.",
+    "Reverses one change, a whole session or run with session_id, or a list with change_ids as one batch. Deleted items come back. Rows edited since are skipped and reported. An undo is itself a change. Bank sync changes are refused.",
   input: {
     change_id: { kind: "id", optional: true },
     change_ids: { kind: "list", of: { kind: "id" }, optional: true },

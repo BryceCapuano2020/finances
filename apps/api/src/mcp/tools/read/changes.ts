@@ -121,7 +121,7 @@ export const scopedBatch =
 export const listChanges = readTool({
   name: "list_changes",
   title: "Change log",
-  description: `The change log, newest first. connection is app (the app, rules and sync), this, or a connection id. Undo a change with undo_change and its change_id. ${THIRD_PARTY_TEXT}`,
+  description: `Change log, newest first. connection is app (app, rules, sync), this, or a connection id. Undo with undo_change. ${THIRD_PARTY_TEXT}`,
   input: s.obj({
     from: s.opt(s.date()),
     to: s.opt(s.date()),

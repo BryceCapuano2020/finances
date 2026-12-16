@@ -50,7 +50,7 @@ export const getPlan = readTool({
   name: "get_plan",
   title: "Plan for a month",
   description:
-    "Planned, rollover, spent and left by category, section and budget totals, bills paid and left, the savings target against what was saved, and sinking funds. Figures are exact cents and come from the same views as the Budget screen. Month defaults to the current month.",
+    "Planned, rollover, spent, left and drift by category, section and budget totals, bills paid and left, savings target against saved, and sinking funds. Exact cents. Month defaults to now.",
   input: s.obj({ month: s.opt(s.month()), response_format: FORMAT }),
   output: s.obj({
     currency: s.str(),

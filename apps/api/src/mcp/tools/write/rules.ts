@@ -63,7 +63,7 @@ export const saveRuleTool = commandTool<RuleArgs, RuleInput>({
   name: "save_rule",
   title: "Save rule",
   description:
-    "Creates or edits a rule and sets its place in the order. It reruns over past transactions unless apply_to_existing is false. A dry run gives the match count.",
+    "Creates or edits a rule and its place in the order. Reruns over past transactions unless apply_to_existing is false. A dry run gives the match count.",
   input: saveRuleArgs,
   example: EXAMPLE,
   normalize: (args) => ({

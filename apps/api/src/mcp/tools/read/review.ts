@@ -27,7 +27,7 @@ const row = s.obj({
 export const getReviewQueue = readTool({
   name: "get_review_queue",
   title: "Review queue",
-  description: `Transactions waiting for review, newest first, with suggested categories and linked transfers or paybacks. A refund item is a large credit to decide on. A payback item is money in from a person with a suggested charge it covered (payback_suggestion.charge_id); confirm it with link_transactions. Matches the Review screen. ${THIRD_PARTY_TEXT}`,
+  description: `Transactions awaiting review, newest first, with suggested categories and linked transfers or paybacks. A refund item is a large credit to decide on. A payback item is money in from a person, with the charge it likely covered in payback_suggestion.charge_id; confirm with link_transactions. ${THIRD_PARTY_TEXT}`,
   input: s.obj({
     month: s.describe(s.opt(s.month()), "Only items dated in this month, like 2030-11."),
     ...PAGING,

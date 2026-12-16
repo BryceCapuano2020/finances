@@ -65,7 +65,7 @@ export const getSpending = readTool({
   name: "get_spending",
   title: "Spending by category",
   description:
-    "Spending by category for a month or a date range, with each category's usual so far and drift (spent minus usual) in cents. With a month, also the month's Breakdown and calendar day totals, in exact cents from the same views as the Spending screen.",
+    "Spending by category for a month or a date range, with usual so far and drift (spent minus usual) in exact cents. With a month, adds Breakdown and calendar day totals.",
   input: s.obj({
     month: s.describe(s.opt(s.month()), "A month like 2030-12. Give this, or from and to."),
     from: s.describe(s.opt(s.date()), "First day of a range at most two years long."),

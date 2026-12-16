@@ -146,7 +146,7 @@ const resolveAll = (
 export const searchTransactions = readTool({
   name: "search_transactions",
   title: "Search transactions",
-  description: `Finds transactions by text, account, category, tag, amount, date, direction and review state. Newest first. Accounts, categories and tags may be given by id or name. ${THIRD_PARTY_TEXT}`,
+  description: `Finds transactions by text, account, category, tag, amount, date, direction and review state, newest first. Accounts, categories and tags take an id or name. ${THIRD_PARTY_TEXT}`,
   input,
   output: s.obj({ currency: s.str(), ...pageOf(row) }),
   async run(args, ctx) {

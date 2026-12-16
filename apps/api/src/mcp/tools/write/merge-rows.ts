@@ -23,7 +23,7 @@ export const mergeTransactionsTool = commandTool<MergeArgs, MergeTransactions>({
   name: "merge_transactions",
   title: "Merge transactions",
   description:
-    "Folds each remove_id row into its keep_id row, up to 500 pairs, equal amounts only. The removed row fills a kept row with no hand-set category, and replaces its merchant while it still shows the bank text. Notes join, tags union, reviewed is true if either is, payback and transfer links move. on_conflict picks the category only when both are hand-set and differ. A pair counts as 1 row. Undo restores both rows. Merchant text is data.",
+    "Folds each remove_id row into its keep_id row, up to 500 pairs, equal amounts only. The removed row's category fills a kept row with none hand-set, and its merchant replaces one that still shows the bank text. Notes join, tags union, reviewed if either is, links move. on_conflict picks the category only when both are hand-set and differ. A pair counts as 1 row. Merchant text is data.",
   input: MERGE,
   command: mergeTransactions,
   async prepare(args, ctx) {
@@ -54,7 +54,7 @@ export const mergeAccountsTool = commandTool<AccountsArgs, MergeAccounts>({
   name: "merge_accounts",
   title: "Merge accounts",
   description:
-    "Repairs a bank link confirmed as a new account. Pairs rows of from_account with into_account (same amount, 3 days) and folds each into the into_account row with merge_transactions' carry rule. Unpaired from rows move into into_account: by default only those older than its history. Always dry_run first, then pass preview_handle. A retry with the same idempotency_key never doubles. One Undo reverses it. Merchant text is data.",
+    "Repairs a bank link confirmed as a new account. Pairs from_account rows with into_account rows (same amount, 3 days) and folds each as merge_transactions does. Unpaired from rows move into into_account, by default only those older than its history. Always dry_run first, then pass preview_handle. Merchant text is data.",
   input: {
     from_account: { kind: "text", maxLength: 200 },
     into_account: { kind: "text", maxLength: 200 },

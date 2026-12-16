@@ -24,7 +24,7 @@ const row = s.obj({
 export const getPaybacks = readTool({
   name: "get_paybacks",
   title: "Unpaired paybacks",
-  description: `Money in from a person with no charge linked, newest first, with the suggested charge. Pair with link_transactions kind payback. Month defaults to now. ${THIRD_PARTY_TEXT}`,
+  description: `Money in from a person with no charge linked, newest first, with the suggested charge. Pair with link_transactions. Month defaults to now. ${THIRD_PARTY_TEXT}`,
   input: s.obj({ month: s.opt(s.month()), ...PAGING }),
   output: s.obj({ currency: s.str(), month: s.month(), total: s.int(0), ...pageOf(row) }),
   async run(input, ctx) {

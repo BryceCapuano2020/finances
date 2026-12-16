@@ -204,7 +204,7 @@ export const updateTransactionsTool = commandTool<UpdateArgs, TransactionsEdit>(
   name: "update_transactions",
   title: "Update transactions",
   description:
-    "Sets category, notes, tags, reviewed, spending flag, merchant, date or account on up to 500 transactions. Pick by ids, query, or updates with a set per id. Merchant and date overrides, moves and deletes stay after sync.",
+    "Sets category, notes, tags, reviewed, spending flag, merchant, date or account on up to 500 transactions, by ids, query, or updates with a set per id. Overrides and moves survive sync.",
   input: UPDATE,
   command: updateTransactions,
   async prepare(args, ctx) {
@@ -251,7 +251,7 @@ export const deleteTransactionsTool = commandTool<DeleteArgs, TransactionsDeleti
   name: "delete_transactions",
   title: "Delete transactions",
   description:
-    "Deletes up to 500 transactions by ids or query, with their notes, tags and flags. Over 100 rows needs a dry run first. Linked rows need unlink: true. Deleted bank-feed rows stay gone after sync. Undo restores them.",
+    "Deletes up to 500 transactions by ids or query, with notes, tags and flags. Over 100 rows needs a dry run. Linked rows need unlink: true. Deleted bank-feed rows stay gone after sync.",
   input: { ...SELECT, unlink: { kind: "boolean", optional: true } },
   command: deleteTransactions,
   async prepare(args, ctx) {

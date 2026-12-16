@@ -7927,13 +7927,11 @@
         "properties": {
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "Letters, digits, . : - _ . Use the job and date"
+            "maxLength": 100
           },
           "name": {
             "type": "string",
-            "maxLength": 60,
-            "description": "Up to 60 characters"
+            "maxLength": 60
           },
           "dry_run": {
             "type": "boolean",
@@ -8411,8 +8409,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },
@@ -8557,8 +8554,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },
@@ -8699,8 +8695,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },
@@ -8877,8 +8872,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },
@@ -9082,8 +9076,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },
@@ -9205,8 +9198,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },
@@ -9323,8 +9315,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },
@@ -9506,8 +9497,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },
@@ -9656,8 +9646,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },
@@ -9777,8 +9766,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },
@@ -9899,8 +9887,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },
@@ -10079,8 +10066,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },
@@ -10215,8 +10201,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },
@@ -10354,8 +10339,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },
@@ -10511,8 +10495,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },
@@ -10633,8 +10616,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },
@@ -10758,8 +10740,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },
@@ -10893,8 +10874,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },
@@ -11030,8 +11010,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },
@@ -11159,8 +11138,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },
@@ -11356,8 +11334,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },
@@ -11583,8 +11560,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },
@@ -11699,8 +11675,7 @@
           },
           "run_id": {
             "type": "string",
-            "maxLength": 100,
-            "description": "A run from start_run"
+            "maxLength": 100
           }
         }
       },

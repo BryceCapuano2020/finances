@@ -13,14 +13,13 @@ export const startRunTool = defineWriteTool<RunInput, RunInput>({
   name: "start_run",
   title: "Start a run",
   description:
-    "Opens a named run. Pass its run_id on every write of a job. undo_change with the run's session_id reverts it all. Safe to repeat.",
+    "Opens a named run. Pass its run_id on each write of the job. undo_change with its session_id reverts it all.",
   input: {
     run_id: {
       kind: "text",
       maxLength: 100,
-      description: "Letters, digits, . : - _ . Use the job and date",
     },
-    name: { kind: "text", maxLength: MAX_NAME, description: "Up to 60 characters" },
+    name: { kind: "text", maxLength: MAX_NAME },
   },
   example: { run_id: "close-the-month-2030-12-02", name: "Close the month" },
   annotations: {
