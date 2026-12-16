@@ -71,3 +71,70 @@ test("live mode sends the saved rule id and restores only what changed", async (
   const restored = JSON.parse(calls.find((c) => c.label === "restore")?.body ?? "{}");
   expect(restored.rows.map((r: { id: string }) => r.id)).toEqual([pine?.id]);
 });
+
+test("the editor closes before applying a saved rule to old transactions finishes", async ({
+  page,
+}) => {
+  let release = () => {};
+  const applyHeld = new Promise<void>((done) => {
+    release = done;
+  });
+  await openLive(page, "/settings/rules", {
+    "POST /api/rules/apply": async (r) => {
+      await applyHeld;
+      await respond(200, { before: [], after: [] })(r);
+    },
+  });
+  await page.locator("[data-rule]").first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
+  await expect(page.locator(".toast")).toHaveCount(0);
+  release();
+  await expect(page.locator(".toast")).toContainText("Rule saved");
+});
+
+const saveFirstRule = async (page: Page) => {
+  await page.locator("[data-rule]").first().click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+};
+
+test("a failed apply says the rule is saved and Retry applies it", async ({ page }) => {
+  let calls = 0;
+  await openLive(page, "/settings/rules", {
+    "POST /api/rules/apply": async (r) => {
+      calls += 1;
+      if (calls === 1) await respond(500, { error: "boom" })(r);
+      else await respond(200, { before: [], after: [] })(r);
+    },
+  });
+  await saveFirstRule(page);
+  const toast = page.locator(".toast");
+  await expect(toast).toContainText("Rule saved. Past transactions not updated");
+  await expect(toast).not.toContainText("/api/rules/apply");
+  await expect(page.getByText("POST /api/rules/apply")).toHaveCount(0);
+  await toast.getByRole("button", { name: "Retry" }).click();
+  await expect(toast).toContainText("Rule saved");
+  await expect(toast).not.toContainText("not updated");
+  await expect(toast.getByRole("button", { name: "Undo" })).toBeVisible();
+  expect(calls).toBe(2);
+});
+
+test("a failed apply still shows its toast after leaving Rules", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await openLive(page, "/settings/rules", {
+    "POST /api/rules/apply": async (r) => {
+      await held;
+      await respond(500, {})(r);
+    },
+  });
+  await saveFirstRule(page);
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
+  await goTo(page, "/budget");
+  await expect(page.locator("main h1")).not.toHaveText("Rules");
+  release();
+  await expect(page.locator(".toast")).toContainText("Rule saved. Past transactions not updated");
+  await expect(page.locator(".toast").getByRole("button", { name: "Retry" })).toBeVisible();
+});
