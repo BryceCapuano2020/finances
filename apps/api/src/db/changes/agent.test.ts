@@ -157,4 +157,18 @@ describe("change log for agent calls", () => {
     const rows = await db.prepare("SELECT COUNT(*) AS n FROM change_rows").first<number>("n");
     expect(rows).toBe(0);
   });
+  it("undoing a session leaves a write undone inside it undone", async () => {
+    const { call, ledger, db, latest } = await agentSetup();
+    await call("set_budget").setBudgetLine("2030-01", "c1", 40_000);
+    const written = await latest();
+    await call("undo_change").undoChange(written?.id ?? "", false);
+    await call("set_budget").setBudgetLine("2030-01", "c2", 25_000);
+    const sessionId = (await latest())?.sessionId ?? "";
+    const outcome = await ledger.undoSession(sessionId);
+    if (outcome.kind !== "done") throw new Error(outcome.kind);
+    expect(outcome.batches).toHaveLength(1);
+    const lines = (await db.prepare("SELECT category_id, planned_cents FROM budget_lines").all())
+      .results;
+    expect(lines.filter((l) => l.planned_cents)).toEqual([]);
+  });
 });
