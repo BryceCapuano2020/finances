@@ -178,7 +178,7 @@ export const ObjectLayout = ({
 
 export const ObjectSection = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="obj-section" aria-label={title}>
-    <h3 className="label">{title}</h3>
+    <h2 className="label">{title}</h2>
     {children}
   </section>
 );

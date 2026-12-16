@@ -1485,11 +1485,11 @@ button.chip[aria-pressed="true"] {
 }
 .menu-option:hover,
 .menu-option:focus-visible,
-.menu-option[aria-pressed="true"] {
+.menu-popover .menu-option[aria-selected="true"] {
   background: var(--surface-2);
   outline: 0;
 }
-.menu-option[aria-pressed="true"] {
+.menu-popover .menu-option[aria-selected="true"] {
   font-weight: 600;
 }
 
@@ -4397,4 +4397,19 @@ tr:focus-within .account-actions .btn.icon-only,
   .tiles.plan > :first-child {
     grid-column: 1 / -1;
   }
+}
+
+.tag-error {
+  display: block;
+  margin-top: var(--s1);
+  font-size: 12px;
+  color: var(--neg);
+}
+
+.plan-value[data-length] {
+  padding-inline: var(--s1);
+  font-size: 12px;
+}
+.plan-value[data-length="longer"] {
+  font-size: 11px;
 }

@@ -18,7 +18,7 @@ export * from "./merchant/source.ts";
 export * from "./money.ts";
 export * from "./networth/index.ts";
 export * from "./objects/index.ts";
-export { normalizeTagName } from "./objects/tag.ts";
+export { MAX_TAG_NAME, normalizeTagName, tagNameProblem } from "./objects/tag.ts";
 export * from "./period/index.ts";
 export type * from "./ports.ts";
 export * from "./preferences/index.ts";

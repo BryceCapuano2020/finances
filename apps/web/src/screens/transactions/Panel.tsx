@@ -116,6 +116,7 @@ export const Panel = ({
       ...(renamed ? { merchant: trimmed } : {}),
       ...(date && date <= today && date !== tx.date ? { date } : {}),
     };
+    if (trimmed === "") setName(merchant);
     if (!Object.keys(patch).length) return;
     if (renamed) setRenamedFrom(renamedFrom || merchant);
     await onSave(patch);

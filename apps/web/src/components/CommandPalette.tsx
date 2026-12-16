@@ -1,4 +1,4 @@
-import { useContext, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import { DataContext } from "../data.tsx";
 import { leaveRef } from "../lib/motion.ts";
 import { ghostCompletion, type PaletteItem, paletteKey, paletteResults } from "../lib/palette.ts";
@@ -10,6 +10,7 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
   const [text, setText] = useState("");
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  const listId = useId();
   const dismiss = useLayer(onClose);
   const results = paletteResults(text, {
     transactions: snapshot?.transactions ?? [],
@@ -58,6 +59,11 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
           <input
             ref={input}
             className="palette-input"
+            role="combobox"
+            aria-expanded={results.length > 0}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={results.length > 0 ? `${listId}-${index}` : undefined}
             aria-label="Search pages, merchants and actions"
             placeholder="Search"
             value={text}
@@ -83,13 +89,16 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
             }}
           />
         </div>
-        <div className="palette-list">
+        <div className="palette-list" id={listId} role="listbox" aria-label="Results">
           {results.map((r, i) => (
             <button
               key={paletteKey(r)}
               type="button"
+              id={`${listId}-${i}`}
               className={`menu-option ${i === index ? "on" : ""}`}
-              aria-current={i === index}
+              role="option"
+              tabIndex={-1}
+              aria-selected={i === index}
               ref={i === index ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
               onMouseMove={() => setActive(i)}
               onClick={() => go(r)}

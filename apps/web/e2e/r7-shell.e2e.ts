@@ -101,16 +101,16 @@ test.describe("layers", () => {
     for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowDown");
     const inView = await page.evaluate(() => {
       const list = document.querySelector(".palette-list") as HTMLElement;
-      const row = list.querySelector("[aria-current=true]") as HTMLElement;
+      const row = list.querySelector("[aria-selected=true]") as HTMLElement;
       const a = list.getBoundingClientRect();
       const b = row.getBoundingClientRect();
       return b.top >= a.top - 1 && b.bottom <= a.bottom + 1;
     });
     expect(inView).toBe(true);
     await page.locator(".palette-list .menu-option").nth(1).hover();
-    await expect(page.locator(".palette-list [aria-current=true]")).toHaveCount(1);
+    await expect(page.locator(".palette-list [aria-selected=true]")).toHaveCount(1);
     await expect(page.locator(".palette-list .menu-option").nth(1)).toHaveAttribute(
-      "aria-current",
+      "aria-selected",
       "true",
     );
   });
