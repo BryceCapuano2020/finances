@@ -75,6 +75,12 @@ export const Customize = ({
     let pointer = false;
     const onKey = (e: KeyboardEvent) => {
       pointer = false;
+      if (e.key === "Tab" && root.current?.contains(e.target as Node)) {
+        e.preventDefault();
+        setOpen(false);
+        button.current?.focus();
+        return;
+      }
       if (e.key !== "Escape") return;
       e.stopPropagation();
       setOpen(false);

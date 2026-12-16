@@ -357,6 +357,9 @@
   .rv-text {
     display: none;
   }
+  .rv-foot .rv-chevron {
+    display: block;
+  }
   .rv-card {
     padding: var(--s4);
     padding-bottom: var(--s5);
@@ -486,4 +489,27 @@
 .rv .rv-bank .btn {
   flex: none;
   min-height: 44px;
+}
+
+.rv-chevron {
+  display: none;
+  flex: none;
+  color: var(--text-2);
+}
+
+@media (hover: none), (max-width: 600px) {
+  .rv-inline button.rv-action {
+    background: var(--surface);
+    color: var(--text);
+  }
+  .rv-inline > .rv-hinted:first-child > button.rv-action {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .rv-inline button.rv-action:hover:not(:disabled) {
+    background: var(--surface-3);
+  }
+  .rv-inline > .rv-hinted:first-child > button.rv-action:hover:not(:disabled) {
+    background: var(--accent);
+  }
 }

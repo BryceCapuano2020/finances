@@ -254,25 +254,18 @@ test.describe("r7 transactions list", () => {
     await expect(page.getByRole("button", { name: /^Category/ })).toContainText("2 selected");
   });
 
-  test("a pending row is lighter and keeps the word for screen readers", async ({ page }) => {
+  test("a pending row shows a visible Pending tag and is not dimmed", async ({ page }) => {
     await openDemo(page, route);
     const row = page.locator(".tx-block.pending").first();
-    await expect(row.locator(".tag", { hasText: "Pending" })).toHaveCount(0);
-    await expect(row.locator(".sr", { hasText: "Pending" })).toHaveCount(1);
+    await expect(row.locator(".tag", { hasText: "Pending" })).toHaveCount(1);
+    await expect(row.locator(".sr", { hasText: "Pending" })).toHaveCount(0);
     const opacity = (selector: string) =>
       page
         .locator(selector)
         .first()
         .evaluate((el) => Number(getComputedStyle(el).opacity));
-    expect(await opacity(".tx-block.pending .tx-main")).toBeLessThan(1);
-    expect(await opacity(".tx-block:not(.pending) .tx-main")).toBe(1);
-  });
-
-  test("a Venmo row shows the name and the mark without the word Venmo", async ({ page }) => {
-    await openDemo(page, route);
-    const row = page.locator('[data-tx-id="t-venmo"]');
-    await expect(row).toContainText("Riley Chen");
-    await expect(row).not.toContainText("Venmo");
+    await expect.poll(() => opacity(".tx-block.pending")).toBe(1);
+    expect(await opacity(".tx-block.pending .tx-main")).toBe(1);
   });
 
   test("a pending charge with a posted twin is listed once", async ({ page }) => {

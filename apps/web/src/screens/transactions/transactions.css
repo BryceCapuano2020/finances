@@ -32,9 +32,6 @@
   transition: margin-top var(--dur) var(--ease);
 }
 
-.tx-block.pending .tx-main {
-  opacity: 0.6;
-}
 .tx-block.leaving {
   overflow: hidden;
   animation: row-collapse var(--dur-fast) var(--ease) forwards;

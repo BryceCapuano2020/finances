@@ -105,6 +105,11 @@ export const Select = ({
       close(true);
       return;
     }
+    if (e.key === "Tab") {
+      e.preventDefault();
+      close(true);
+      return;
+    }
     const buttons = [
       ...(root.current?.querySelectorAll<HTMLElement>(".menu-option:not(:disabled)") ?? []),
     ];

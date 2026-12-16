@@ -1402,10 +1402,19 @@ button.chip[aria-pressed="true"] {
   flex-direction: column;
   gap: var(--s3);
 }
-.tx-main .merchant > .tag,
-.tx-main .merchant > .chip,
 .tx-main .merchant > .logo {
   flex-shrink: 0;
+}
+.tx-main .merchant > .tag,
+.tx-main .merchant > .chip {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tx-main .merchant > .merchant-stack {
+  flex: 0 1 auto;
+  min-width: min(120px, 100%);
 }
 @media (max-width: 640px) {
   main:has(.filters-block) {
@@ -1419,7 +1428,7 @@ button.chip[aria-pressed="true"] {
     gap: var(--s2);
   }
   .filters-block .filters {
-    row-gap: var(--s1);
+    row-gap: var(--s2);
   }
 }
 .field.narrow {
@@ -2284,20 +2293,83 @@ div.stale {
     grid-template-columns: minmax(0, 1fr);
   }
   .tx-main {
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    column-gap: var(--s2);
+    row-gap: 2px;
+  }
+  .tx-main::after {
+    content: "";
+    order: 4;
+    flex-basis: 100%;
+    height: 0;
+  }
+  .tx-main .merchant,
+  .tx-main .merchant-stack {
+    display: contents;
+  }
+  .tx-main .merchant > :first-child {
+    order: 1;
+    flex: none;
+  }
+  .tx-main .merchant-name {
+    order: 2;
+    flex: 1 1 0;
+  }
+  .tx-main > :last-child {
+    order: 3;
+    flex: none;
+    margin-left: auto;
+  }
+  .tx-main > :nth-child(2),
+  .tx-main .merchant > .tag,
+  .tx-main .merchant > .chip,
+  .tx-main .merchant-memo {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: max-content;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .tx-main .merchant > .tag,
+  .tx-main .merchant > .chip {
+    display: block;
+    min-height: 0;
+    flex: 1 1 0;
+    padding-block: 0;
   }
   .tx-main > :nth-child(2) {
-    display: none;
+    order: 5;
+    margin-left: calc(20px + var(--s2));
+  }
+  .tx-main .merchant > .tag:not(.quiet) {
+    order: 6;
+  }
+  .tx-main .merchant-memo {
+    order: 7;
+  }
+  .tx-main .merchant > .tag.quiet,
+  .tx-main .merchant > .chip {
+    order: 8;
   }
   .drawer {
     top: auto;
     left: 0;
     width: 100%;
     height: 85vh;
+    z-index: 25;
     border-left: 0;
     border-radius: var(--r-lg) var(--r-lg) 0 0;
-    padding-bottom: calc(64px + env(safe-area-inset-bottom) + var(--s5));
+    padding-bottom: calc(env(safe-area-inset-bottom) + var(--s5));
     animation: sheet-in 240ms var(--ease) backwards;
+  }
+  .drawer-scrim {
+    z-index: 24;
   }
   .drawer-grabber {
     display: block;
@@ -2425,7 +2497,7 @@ div.stale {
   .fund-grid tbody tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto auto;
-    grid-template-areas: "n n n x" "d t s m";
+    grid-template-areas: "n n n x" "d d d d" ". t s m";
     align-items: start;
     gap: var(--s2) var(--s3);
   }
@@ -2455,6 +2527,7 @@ div.stale {
   }
   .fund-grid td.due {
     align-self: end;
+    align-items: flex-start;
   }
   .fund-grid td.target .cell-input {
     margin-block: -12px;
@@ -4006,6 +4079,10 @@ main:focus {
   .gear {
     display: inline-flex;
   }
+  .roomhead {
+    position: relative;
+    z-index: 1;
+  }
   .roomhead .segmented {
     min-width: 0;
     overflow-x: auto;
@@ -4202,9 +4279,6 @@ tr:focus-within .account-actions .btn.icon-only,
   box-shadow: none;
   border: 0;
   background: none;
-}
-.tx-link.pending > :not(.sr) {
-  opacity: 0.55;
 }
 .plan-unused .plan-unused-toggle:not(#hit) {
   background: none;
@@ -4473,5 +4547,42 @@ tr:focus-within .account-actions .btn.icon-only,
   .chip-group > .chip::after {
     width: 100%;
     height: 28px;
+  }
+}
+@media (max-width: 640px) {
+  .roomhead:has(.segmented a:nth-child(3)) {
+    flex-wrap: wrap;
+  }
+  .roomhead:has(.segmented a:nth-child(3)) .roomhead-end {
+    order: -1;
+  }
+  .roomhead:has(.segmented a:nth-child(3)) .segmented {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]),
+    select,
+    textarea,
+    [contenteditable="true"],
+    .menu-trigger,
+    .cell-input
+  ) {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 900px) {
+  .account-name .btn,
+  .account-actions .btn.icon-only {
+    width: 44px;
+    min-height: 44px;
+  }
+  .choose-categories {
+    min-height: 44px;
   }
 }
