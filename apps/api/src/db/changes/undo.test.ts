@@ -88,7 +88,7 @@ describe("undo", () => {
   it("lets an agent undo and records the agent", async () => {
     const agent = { kind: "agent" as const, clientId: "client-1", name: "Helper" };
     const { ledger, latest, undoLatest } = await changeFixture(agent);
-    await ledger.updateGoal("missing", { name: "x" });
+    await ledger.updateCategory("missing", { name: "x" });
     await ledger.createTag("Trip");
     expect((await latest())?.actor).toEqual(agent);
     await undoLatest();

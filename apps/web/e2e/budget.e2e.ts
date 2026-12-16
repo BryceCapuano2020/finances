@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { openDemo, settledText } from "./helpers.ts";
 
 test("editing a planned amount updates the row and the totals", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await page.getByRole("button", { name: "Against plan", exact: true }).click();
   const card = page.locator('section.card[aria-label="Flexible"]');
   const total = card.locator(".card-head .aside");

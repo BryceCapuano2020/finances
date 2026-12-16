@@ -64,6 +64,7 @@ interface CommandToolSpec<A, Input> {
   input: Args;
   example?: Record<string, unknown>;
   normalize?(args: Record<string, unknown>): Record<string, unknown>;
+  removed?(args: Record<string, unknown>): string | null;
   command: Command<Input>;
   prepare(args: A, ctx: ToolContext): Promise<Outcome<Input>>;
   summary(args: A, rows: number, input: Input): string;
@@ -102,6 +103,7 @@ export const commandTool = <A, Input>(
     input,
     ...(spec.example ? { example: spec.example } : {}),
     ...(spec.normalize ? { normalize: spec.normalize } : {}),
+    ...(spec.removed ? { removed: spec.removed } : {}),
     annotations: {
       readOnlyHint: false,
       destructiveHint: spec.command.destructive,

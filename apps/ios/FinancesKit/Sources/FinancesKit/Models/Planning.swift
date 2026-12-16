@@ -31,13 +31,3 @@ public struct RecurringStream: Codable, Sendable, Equatable {
     @Nullable public var lastDate: String?
     @Nullable public var nextDate: String?
 }
-
-public struct Goal: Codable, Sendable, Equatable {
-    public var id: String
-    public var name: String
-    public var targetCents: Cents
-    public var currentCents: Cents
-    public var monthlyPlannedCents: Cents
-    public var accountIds: [String]?
-    public var targetMonth: String?
-}

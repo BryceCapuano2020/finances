@@ -1,3 +1,4 @@
+import type { ChangeRecord } from "../changes/types.ts";
 import type { Rule } from "../domain.ts";
 import { type Args, argOf, validateArgs } from "../objects/args.ts";
 import { ruleActionsArgs, ruleCriteriaArgs, ruleObject, snakeKeys } from "../objects/rule.ts";
@@ -42,6 +43,16 @@ const args: Args = {
 
 const CRITERIA = Object.keys(ruleCriteriaArgs);
 const ACTIONS = Object.keys(ruleActionsArgs);
+
+const retiredActions = (current: ChangeRecord | null | undefined): Record<string, unknown> => {
+  if (!current) return {};
+  const stored = JSON.parse(String(current.actions_json ?? "{}")) as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.entries(stored).filter(
+      ([key]) => !ACTIONS.includes(Object.keys(snakeKeys({ [key]: 0 }))[0] ?? key),
+    ),
+  );
+};
 
 const known = (value: object, keys: string[]) => {
   const given = Object.keys(snakeKeys(value));
@@ -103,7 +114,7 @@ export const saveRule: Command<RuleSave> = {
       values: {
         source: (current?.source as string | undefined) ?? "manual",
         criteria_json: JSON.stringify(input.criteria),
-        actions_json: JSON.stringify(input.actions),
+        actions_json: JSON.stringify({ ...retiredActions(current), ...input.actions }),
         position: at,
       },
     };

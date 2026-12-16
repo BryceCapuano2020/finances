@@ -12,7 +12,6 @@ public struct Snapshot: Codable, Sendable, Equatable {
     public var transactions: [Transaction]
     public var budget: [BudgetLine]
     public var recurring: [RecurringStream]
-    public var goals: [Goal]
     public var rules: [Rule]
     public var holdings: [Holding]
     public var transferPairs: [TransferPair]?
@@ -25,6 +24,6 @@ public struct Snapshot: Codable, Sendable, Equatable {
 
     public static let empty = Snapshot(
         asOf: "", accounts: [], categories: [], transactions: [], budget: [],
-        recurring: [], goals: [], rules: [], holdings: []
+        recurring: [], rules: [], holdings: []
     )
 }

@@ -27,10 +27,10 @@ const tableRows = async (page: Page) =>
   );
 
 test.describe("figures add up", () => {
-  test("Plan chips add up to the header within half a dollar a chip (check 8) and Groceries matches the Breakdown", async ({
+  test("Budget chips add up to the header within half a dollar a chip (check 8) and Groceries matches the Breakdown", async ({
     page,
   }) => {
-    await openDemo(page, `/plan?${NOV}`);
+    await openDemo(page, `/budget?${NOV}`);
     const flexible = page.locator("section", {
       has: page.getByRole("heading", { name: "Flexible" }),
     });

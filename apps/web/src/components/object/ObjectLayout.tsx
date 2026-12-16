@@ -27,7 +27,6 @@ type Editor = (close: () => void) => ReactNode;
 
 const BACK = {
   merchant: { href: "#/spending/transactions", label: "Transactions" },
-  goal: { href: "#/plan/goals", label: "Goals" },
   category: { href: "#/spending", label: "Spending" },
 };
 
@@ -57,23 +56,6 @@ const CountUp = ({ cents, net }: { cents: number; net: boolean }) => {
   }, [cents]);
   return <>{net ? formatNet(shown) : formatDollars(shown)}</>;
 };
-
-export const ProgressRing = ({ ratio, children }: { ratio: number; children: ReactNode }) => (
-  <span className="obj-ring">
-    <svg viewBox="0 0 48 48" aria-hidden="true">
-      <circle className="obj-ring-track" cx="24" cy="24" r="22" />
-      <circle
-        className="obj-ring-fill"
-        cx="24"
-        cy="24"
-        r="22"
-        pathLength="100"
-        strokeDasharray={`${Math.min(100, Math.max(0, ratio * 100))} 100`}
-      />
-    </svg>
-    {children}
-  </span>
-);
 
 const expand = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;

@@ -5,7 +5,6 @@ import {
   mapAccounts,
   mapBudget,
   mapCategories,
-  mapGoals,
   mapNetWorth,
   mapRecurring,
   mapRules,
@@ -105,9 +104,6 @@ export const syncMonarch = async (
   );
   await writer.replaceRecurring("monarch", recurring);
 
-  const goals = mapGoals(await call("GetGoals", { intent: "savings_goals" }));
-  await writer.replaceGoals("monarch", goals);
-
   const rules = mapRules(await call("ListRules", { intent: "organizing_finances" }));
   await writer.replaceRules("monarch", rules);
 
@@ -121,7 +117,6 @@ export const syncMonarch = async (
       transactions: transactionCount,
       budget: budgetCount,
       recurring: recurring.length,
-      goals: goals.length,
       rules: rules.length,
     },
   };

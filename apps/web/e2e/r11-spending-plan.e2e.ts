@@ -10,7 +10,7 @@ const mark = (page: import("@playwright/test").Page) =>
 test("Plan month arrows replace the content so bars start at their final width", async ({
   page,
 }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await mark(page);
   await page.getByRole("button", { name: "Previous period" }).click();
   await expect(page.getByRole("heading", { name: /November 2030/ })).toBeVisible();
@@ -88,7 +88,7 @@ test("hovering a category in the Spending breakdown shows a 12 month trend", asy
 test("focusing a category in Plan shows the trend and each unused row names its type for screen readers", async ({
   page,
 }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await page.locator("a.plan-link").first().focus();
   await expect(page.getByRole("tooltip").filter({ hasText: "12 months" })).toBeVisible();
   await page.getByRole("button", { name: /\d+ unused/ }).click();
@@ -105,7 +105,7 @@ test("Plan rows share one height in each view on a phone, except rows with a rol
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 800 });
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   const rows = page.locator('section.card[aria-label="Flexible"] tbody tr:not(:has(.plan-roll))');
   const heights = () =>
     rows.evaluateAll((els) =>

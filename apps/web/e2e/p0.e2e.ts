@@ -21,7 +21,7 @@ test("a payback keeps the gross row amount with a chip and the day header shows 
 });
 
 test("budget inline edit flags bad input and amounts over the limit", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await page.getByRole("button", { name: "Against plan", exact: true }).click();
   await page.getByRole("button", { name: "Edit plan for Restaurants" }).click();
   const input = page.getByLabel("Plan for Restaurants");

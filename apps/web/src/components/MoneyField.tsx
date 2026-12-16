@@ -1,5 +1,5 @@
-import { useId, useLayoutEffect, useRef } from "react";
-import { caretFor, groupMoney, plannedLabel } from "../lib/moneyInput.ts";
+import { useLayoutEffect, useRef } from "react";
+import { caretFor, groupMoney } from "../lib/moneyInput.ts";
 
 export const MoneyInput = ({
   value,
@@ -42,31 +42,3 @@ export const MoneyInput = ({
     />
   );
 };
-
-export const MoneyField = ({
-  label,
-  value,
-  onChange,
-  error,
-}: {
-  label: string;
-  value: string;
-  onChange: (text: string) => void;
-  error?: string | undefined;
-}) => {
-  const id = useId();
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <MoneyInput
-        id={id}
-        value={value}
-        onChange={onChange}
-        aria-invalid={error ? true : undefined}
-      />
-      {error ? <span className="field-error">{error}</span> : null}
-    </div>
-  );
-};
-
-export const initialMoney = (cents: number): string => (cents === 0 ? "" : plannedLabel(cents));

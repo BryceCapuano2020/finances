@@ -34,7 +34,7 @@ const insights: Insight[] = [
     title: "Rent budget is $500 below what you pay",
     detail: "The rent line has been $2,000 for three months. Raise the budget to match.",
     label: "Rent",
-    link: "/plan",
+    link: "/budget",
     figures: [
       { label: "Budget", cents: 150_000 },
       { label: "Avg month", cents: 200_000 },

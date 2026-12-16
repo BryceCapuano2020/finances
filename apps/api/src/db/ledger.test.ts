@@ -10,7 +10,6 @@ import {
   makeAccount as account,
   makeCategory as category,
   makeInsight as insight,
-  makeGoal,
   makeRule,
   makeStream,
   makeNetWorthPoint as point,
@@ -260,22 +259,18 @@ describe("replace operations", () => {
     expect(holdings.map((x) => x.symbol).sort()).toEqual(["CCC", "DDD"]);
   });
 
-  it("replaceRecurring, replaceGoals and replaceRules replace by source", async () => {
+  it("replaceRecurring and replaceRules replace by source", async () => {
     const ledger = await setup();
     const stream = (id: string) => makeStream({ id });
-    const goal = (id: string) => makeGoal({ id });
     const rule = (id: string) => makeRule({ id });
     await ledger.replaceRecurring("monarch", [stream("r1"), stream("r2")]);
     await ledger.replaceRecurring("plaid", [stream("r3")]);
     await ledger.replaceRecurring("monarch", [stream("r4")]);
-    await ledger.replaceGoals("monarch", [goal("g1")]);
-    await ledger.replaceGoals("monarch", [goal("g2")]);
     await ledger.replaceRules("monarch", [rule("u1")]);
     await ledger.replaceRules("monarch", [rule("u2")]);
     const snap = await ledger.snapshot("2026-01-01", "2026-12-31");
     expect(snap.recurring.map((r) => r.id).sort()).toEqual(["r3", "r4"]);
     expect(snap.recurring.find((r) => r.id === "r4")).toEqual(stream("r4"));
-    expect(snap.goals).toEqual([goal("g2")]);
     expect(snap.rules).toEqual([rule("u2")]);
   });
 });

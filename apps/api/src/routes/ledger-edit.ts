@@ -6,10 +6,8 @@ import {
   hasCriteria,
   parseAccountPatch,
   parseCategoryPatch,
-  parseGoalPatch,
   parseMonth,
   parseNewCategory,
-  parseNewGoal,
   parseNewRule,
   parsePlannedCents,
   parseRuleOrder,
@@ -63,22 +61,6 @@ export const ledgerEditRoutes = (store: () => OverridableLedger) => {
     if (!patch) return badRequest("body must set at least one category field");
     return found(await store().updateCategory(c.req.param("id"), patch), "category");
   });
-
-  app.post("/goals", async (c) => {
-    const input = parseNewGoal(await readBody(c));
-    if (!input) return badRequest("body needs name and targetCents, plus optional goal fields");
-    return Response.json(await store().createGoal(input), { status: 201 });
-  });
-
-  app.patch("/goals/:id", async (c) => {
-    const patch = parseGoalPatch(await readBody(c));
-    if (!patch) return badRequest("body must set at least one goal field");
-    return found(await store().updateGoal(c.req.param("id"), patch), "goal");
-  });
-
-  app.delete("/goals/:id", async (c) =>
-    removed(await store().deleteGoal(c.req.param("id")), "goal"),
-  );
 
   app.get("/rules", async (c) => c.json(await store().rules()));
 

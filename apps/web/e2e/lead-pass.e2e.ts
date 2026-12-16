@@ -5,7 +5,7 @@ const vertices = (d: string): number[][] =>
   [...d.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
 
 test("labels with hyphens are not set in tabular figures", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   const features = await page
     .locator('section[aria-label="Non-monthly"] h2')
     .evaluate((el) => getComputedStyle(el).fontFeatureSettings);
@@ -14,7 +14,7 @@ test("labels with hyphens are not set in tabular figures", async ({ page }) => {
 });
 
 test("sinking funds show a readable due date aligned with the row", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   const due = page.getByLabel("Due date for Travel");
   await expect(due).toHaveValue(/^[A-Z][a-z]{2} \d{1,2}, \d{4}$/);
   const row = page.locator('section[aria-label="Sinking funds"] tbody tr').first();

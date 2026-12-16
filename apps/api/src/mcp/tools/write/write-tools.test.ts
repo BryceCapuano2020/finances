@@ -96,15 +96,6 @@ const CASES: Record<string, Case> = {
   },
   merge_categories: { args: () => ({ from: "Household", into: "Groceries" }) },
   save_tag: { args: () => ({ name: "Holiday" }) },
-  save_goal: {
-    args: () => ({
-      name: "House",
-      target_cents: 300_000,
-      current_cents: 25_000,
-      account_ids: ["Everyday Checking"],
-    }),
-    outside: () => ({ id: "g0", account_ids: ["a2"] }),
-  },
   save_saved_filter: {
     args: () => ({
       name: "Big spends",

@@ -28,7 +28,6 @@ export const TOOL_ORDER = [
   "save_category",
   "merge_categories",
   "save_tag",
-  "save_goal",
   "save_saved_filter",
   "update_account",
   "decide",
@@ -160,6 +159,7 @@ interface ToolBase {
   annotations: Hints;
   example?: Record<string, unknown>;
   normalize?(args: Record<string, unknown>): Record<string, unknown>;
+  removed?(args: Record<string, unknown>): string | null;
 }
 
 export interface ReadToolDef<I, O> extends ToolBase {

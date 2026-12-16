@@ -3,7 +3,6 @@ import {
   type BudgetLine,
   type BudgetSettings,
   type Category,
-  type Goal,
   type IsoMonth,
   type Rule,
 } from "@finances/core";
@@ -32,24 +31,6 @@ export const saveCategory = (s: Snapshot, category: Category): Snapshot => ({
   ...s,
   categories: upsert(s.categories, category),
 });
-
-export const saveGoal = (s: Snapshot, goal: Goal): Snapshot => ({
-  ...s,
-  goals: upsert(s.goals, goal),
-});
-
-export const deleteGoal = (s: Snapshot, id: string): Snapshot => ({
-  ...s,
-  goals: s.goals.filter((g) => g.id !== id),
-});
-
-export const reinsertGoals = (s: Snapshot, restored: Goal[], order: string[]): Snapshot => {
-  const rank = (id: string) => {
-    const at = order.indexOf(id);
-    return at < 0 ? order.length : at;
-  };
-  return { ...s, goals: [...s.goals, ...restored].sort((a, b) => rank(a.id) - rank(b.id)) };
-};
 
 export const saveRule = (s: Snapshot, rule: Rule): Snapshot => ({
   ...s,

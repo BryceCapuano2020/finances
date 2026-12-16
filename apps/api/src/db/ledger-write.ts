@@ -271,22 +271,6 @@ export const ledgerWrites = (db: D1Database, now: () => string, log: ChangeLog):
       );
     },
 
-    async replaceGoals(source, goals) {
-      await replace(
-        "goals",
-        "source",
-        source,
-        goals.map((g) =>
-          db
-            .prepare(
-              `INSERT INTO goals (id, source, name, target_cents, current_cents, monthly_planned_cents)
-               VALUES (?, ?, ?, ?, ?, ?)`,
-            )
-            .bind(g.id, source, g.name, g.targetCents, g.currentCents, g.monthlyPlannedCents),
-        ),
-      );
-    },
-
     async replaceRules(source, rules) {
       await replace(
         "rules",

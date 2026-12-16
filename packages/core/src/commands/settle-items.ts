@@ -63,7 +63,6 @@ export const decide: Command<Decision> = {
 
 const DELETABLE = {
   rule: "rules",
-  goal: "goals",
   tag: "tags",
   saved_filter: "saved_filters",
 } as const;

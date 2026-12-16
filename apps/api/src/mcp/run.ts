@@ -159,6 +159,8 @@ export const runTool = async (
   const ctx = context(tool.title);
   if (!ctx.connection.scopes.includes(tool.scope)) return refuseScope(tool);
   const args = tool.normalize ? tool.normalize(raw ?? {}) : raw;
+  const removed = tool.removed?.(args ?? {});
+  if (removed) return invalidInput(tool, removed);
   const checked = validateArgs(isWrite(tool) ? writeInput(tool.input) : tool.input, args ?? {});
   if (!checked.ok) return invalidInput(tool, checked.error);
   const call = await limits.countCall();

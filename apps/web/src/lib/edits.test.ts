@@ -1,13 +1,10 @@
-import type { Category, Goal, Rule } from "@finances/core";
+import type { Category, Rule } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import {
-  deleteGoal,
   deleteRule,
   moveRuleTo,
-  reinsertGoals,
   reinsertRules,
   saveCategory,
-  saveGoal,
   saveRule,
   setPlanned,
   setRules,
@@ -24,19 +21,11 @@ const category = (id: string): Category => ({
   emoji: "",
   disabled: false,
 });
-const goal = (id: string): Goal => ({
-  id,
-  name: id,
-  targetCents: 100,
-  currentCents: 10,
-  monthlyPlannedCents: 5,
-});
 const rule = (id: string): Rule => ({ id, criteria: {}, actions: {} });
 
 const snapshot = {
   budget: [{ month: "2030-12", categoryId: "a", plannedCents: 100, rolloverCents: 7 }],
   categories: [category("a")],
-  goals: [goal("g1")],
   rules: [rule("r1"), rule("r2"), rule("r3")],
 } as unknown as Snapshot;
 
@@ -58,17 +47,12 @@ describe("setPlanned", () => {
   });
 });
 
-describe("saveCategory and saveGoal", () => {
+describe("saveCategory", () => {
   it("replace by id or append", () => {
     expect(
       saveCategory(snapshot, { ...category("a"), name: "A2" }).categories.map((c) => c.name),
     ).toEqual(["A2"]);
     expect(saveCategory(snapshot, category("b")).categories.length).toBe(2);
-    expect(saveGoal(snapshot, { ...goal("g1"), name: "X" }).goals[0]?.name).toBe("X");
-    expect(saveGoal(snapshot, goal("g2")).goals.length).toBe(2);
-  });
-  it("deletes a goal", () => {
-    expect(deleteGoal(snapshot, "g1").goals).toEqual([]);
   });
 });
 
@@ -137,20 +121,5 @@ describe("budget editing helpers", () => {
     expect(needsMonthCopy(base, "2030-12")).toBe(false);
     expect(needsMonthCopy(base, "2031-01")).toBe(true);
     expect(needsMonthCopy(base, "2030-10")).toBe(false);
-  });
-});
-
-describe("reinsertGoals", () => {
-  it("puts restored goals back in their original order", () => {
-    const goal = (id: string) => ({
-      id,
-      name: id,
-      targetCents: 100,
-      currentCents: 0,
-      monthlyPlannedCents: 0,
-    });
-    const base = { goals: [goal("g2"), goal("g4")] } as unknown as Snapshot;
-    const next = reinsertGoals(base, [goal("g1"), goal("g3")], ["g1", "g2", "g3", "g4"]);
-    expect(next.goals.map((g) => g.id)).toEqual(["g1", "g2", "g3", "g4"]);
   });
 });

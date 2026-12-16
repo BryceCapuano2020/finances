@@ -3,9 +3,9 @@ import { objectRows } from "./object.ts";
 import type { ChangeBatch, ChangeRow } from "./types.ts";
 
 const row = (over: Partial<ChangeRow>): ChangeRow => ({
-  entity: "goal",
+  entity: "account",
   entityId: "g1",
-  field: "target_cents",
+  field: "hidden",
   before: 1,
   after: 2,
   ...over,
@@ -19,9 +19,9 @@ const batch = (rows: ChangeRow[]): ChangeBatch => ({
 });
 
 describe("objectRows", () => {
-  it("keeps the rows of one goal", () => {
-    const b = batch([row({}), row({ entityId: "g2" }), row({ entity: "account", entityId: "g1" })]);
-    expect(objectRows(b, { kind: "goal", id: "g1" })).toEqual([row({})]);
+  it("keeps the rows of one account", () => {
+    const b = batch([row({}), row({ entityId: "g2" }), row({ entity: "rule", entityId: "g1" })]);
+    expect(objectRows(b, { kind: "account", id: "g1" })).toEqual([row({})]);
   });
 
   it("keeps the transaction rows labelled with the merchant", () => {

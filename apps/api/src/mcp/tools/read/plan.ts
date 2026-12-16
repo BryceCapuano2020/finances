@@ -2,12 +2,10 @@ import {
   type BudgetSettings,
   billsView,
   budgetRows,
-  goalProgress,
   monthOf,
   planView,
   arg as s,
   savingsProgress,
-  shownSavedCents,
   sinkingFunds,
 } from "@finances/core";
 import { loadSnapshot } from "./load.ts";
@@ -51,7 +49,7 @@ export const getPlan = readTool({
   name: "get_plan",
   title: "Plan for a month",
   description:
-    "Planned, rollover, spent and left by category, section and plan totals, bills paid and left, the savings target against what was saved, sinking funds and goal progress. Figures are exact cents and come from the same views as the Plan and Goals screens. Month defaults to the current month.",
+    "Planned, rollover, spent and left by category, section and budget totals, bills paid and left, the savings target against what was saved, and sinking funds. Figures are exact cents and come from the same views as the Budget screen. Month defaults to the current month.",
   input: s.obj({ month: s.opt(s.month()), response_format: FORMAT }),
   output: s.obj({
     currency: s.str(),
@@ -73,18 +71,6 @@ export const getPlan = readTool({
         saved_cents: s.cents(),
         next_due_date: s.date(),
         monthly_set_aside_cents: s.cents(),
-      }),
-    ),
-    goals: s.arr(
-      s.obj({
-        id: s.str(),
-        name: s.str(),
-        target_cents: s.cents(),
-        saved_cents: s.cents(),
-        done: s.bool(),
-        projected_month: s.nullable(s.month()),
-        late: s.bool(),
-        target_month: s.nullable(s.month()),
       }),
     ),
   }),
@@ -153,19 +139,6 @@ export const getPlan = readTool({
         next_due_date: f.nextDueDate,
         monthly_set_aside_cents: f.monthlySetAsideCents,
       })),
-      goals: snapshot.goals.map((g) => {
-        const progress = goalProgress(g, snapshot.accounts, ctx.today);
-        return {
-          id: g.id,
-          name: g.name,
-          target_cents: g.targetCents,
-          saved_cents: shownSavedCents(g, progress),
-          done: progress.done,
-          projected_month: progress.projectedMonth,
-          late: progress.late,
-          target_month: g.targetMonth ?? null,
-        };
-      }),
     };
   },
 });

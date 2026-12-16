@@ -1,7 +1,7 @@
 import type { Account, Category } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { asMerchant, type Transaction } from "./merchant.ts";
-import { chordHash, ghostCompletion, paletteKey, paletteResults } from "./palette.ts";
+import { CHORDS, chordHash, ghostCompletion, paletteKey, paletteResults } from "./palette.ts";
 
 const tx = (id: string, merchant: string, date = "2030-12-01", amountCents = -500): Transaction =>
   ({
@@ -33,7 +33,7 @@ describe("paletteResults", () => {
     ]);
   });
   it("matches pages by words", () => {
-    expect(paletteResults("budg", data)[0]).toMatchObject({ kind: "page", href: "#/plan" });
+    expect(paletteResults("budg", data)[0]).toMatchObject({ kind: "page", href: "#/budget" });
     expect(paletteResults("review", data)[0]).toMatchObject({ kind: "page", href: "#/review" });
   });
   it("matches page names without spaces and by old names", () => {
@@ -134,17 +134,26 @@ describe("paletteResults", () => {
   });
 });
 
+describe("go-to keys", () => {
+  it("has no key for a retired page", () => {
+    expect(CHORDS.map((c) => c.key)).not.toContain("o");
+    expect(CHORDS.map((c) => c.target)).not.toContain("/plan");
+    expect(CHORDS.find((c) => c.key === "b")).toMatchObject({ label: "Budget", target: "/budget" });
+  });
+});
+
 describe("chordHash", () => {
   it("maps go-to keys and keeps the period where it applies", () => {
-    expect(chordHash("d", "#/plan")).toBe("#/spending");
-    expect(chordHash("c", "#/plan?p=month:2030-10-01")).toBe(
+    expect(chordHash("d", "#/budget")).toBe("#/spending");
+    expect(chordHash("c", "#/budget?p=month:2030-10-01")).toBe(
       "#/spending?view=cashflow&p=month:2030-10-01",
     );
-    expect(chordHash("b", "#/spending?p=week:2030-12-02")).toBe("#/plan?p=week:2030-12-02");
+    expect(chordHash("b", "#/spending?p=week:2030-12-02")).toBe("#/budget?p=week:2030-12-02");
     expect(chordHash("t", "#/spending?p=week:2030-12-02")).toBe("#/spending/transactions");
     expect(chordHash("i", "#/spending")).toBe("#/review");
     expect(chordHash("w", "#/spending")).toBe("#/wealth");
     expect(chordHash("q", "#/spending")).toBeNull();
+    expect(chordHash("o", "#/spending")).toBeNull();
   });
 });
 

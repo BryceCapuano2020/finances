@@ -22,11 +22,14 @@ test("Transactions sits under Spending in the sidebar", async ({ page }) => {
   await expect(nav.getByRole("link", { name: "Overview" })).not.toHaveAttribute("aria-current");
 });
 
-test("Plan and Settings open their pages in the sidebar", async ({ page }) => {
+test("Budget has no sub-items and Settings opens its pages in the sidebar", async ({ page }) => {
   const nav = page.getByRole("navigation", { name: "Main" });
-  await openDemo(page, "/plan");
-  for (const label of ["Budget", "Goals"])
-    await expect(nav.getByRole("link", { name: label })).toBeVisible();
+  await openDemo(page, "/budget");
+  await expect(nav.getByRole("link", { name: "Budget" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Goals" })).toHaveCount(0);
+  await expect(
+    nav.locator(".nav-room").filter({ hasText: "Budget" }).getByRole("link"),
+  ).toHaveCount(1);
   await openDemo(page, "/settings/rules");
   for (const label of ["Categories", "Rules", "Connections"])
     await expect(nav.getByRole("link", { name: new RegExp(`^${label}`) })).toBeVisible();
@@ -38,7 +41,8 @@ test("old routes redirect instead of 404", async ({ page }) => {
   for (const [from, to] of [
     ["/accounts", "#/wealth"],
     ["/transactions", "#/spending/transactions"],
-    ["/goals", "#/plan/goals"],
+    ["/goals", "#/budget"],
+    ["/plan/goals", "#/budget"],
   ] as const) {
     await goTo(page, from);
     await expect.poll(() => page.evaluate(() => window.location.hash)).toBe(to);

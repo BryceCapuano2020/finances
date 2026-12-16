@@ -6,7 +6,7 @@ test.use({ timezoneId: "UTC" });
 const NEW_PLAN = "1234";
 
 const openPlan = async (page: Page, onPut: (route: Route) => unknown) => {
-  await openLive(page, "/plan");
+  await openLive(page, "/budget");
   await page.locator("main h1").waitFor();
   await page.route(
     (url) => url.pathname.startsWith("/api/budget/"),

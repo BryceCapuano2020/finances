@@ -57,18 +57,6 @@ const ROWS: Record<string, Row> = {
     },
   },
   tags: { key: { id: "g9" }, values: { name: "Trip" } },
-  goals: {
-    key: { id: "goal9" },
-    values: {
-      source: "manual",
-      name: "Bike",
-      target_cents: 90_000,
-      current_cents: 0,
-      monthly_planned_cents: 5_000,
-      account_ids_json: "[]",
-      target_month: "2030-09",
-    },
-  },
   rules: {
     key: { id: "r9" },
     values: {
@@ -146,6 +134,9 @@ const ROWS: Record<string, Row> = {
   insights: { key: { key: "k1" }, values: {}, owned: (l) => l.dismissInsight("k1") },
 };
 
+// Goals stay tracked so old change rows render. Nothing writes or undoes them.
+const LIVE = TRACKED.map((t) => t.table).filter((table) => table !== "goals");
+
 const write = (op: Op): Command<null> => ({
   name: `test_${op.kind}`,
   object: "transaction",
@@ -192,11 +183,11 @@ describe("tracked tables", () => {
     expect(await dump(db)).toEqual(before);
   });
 
-  it("has a round trip row for every tracked table", () => {
-    expect(Object.keys(ROWS).sort()).toEqual(TRACKED.map((t) => t.table).sort());
+  it("has a round trip row for every tracked table but the retired one", () => {
+    expect(Object.keys(ROWS).sort()).toEqual(LIVE.sort());
   });
 
-  it.each(TRACKED.map((t) => t.table))("undo and its undo round-trip on %s", async (table) => {
+  it.each(LIVE)("undo and its undo round-trip on %s", async (table) => {
     const { db, ledger, undoLatest } = await seeded();
     const row = ROWS[table] as Row;
     const { owned } = row;

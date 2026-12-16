@@ -7,7 +7,7 @@ test.describe("sidebar and page head", () => {
   test("the sidebar lists four rooms with icons and Settings", async ({ page }) => {
     await openDemo(page, "/spending");
     const nav = page.getByRole("navigation", { name: "Main" });
-    for (const name of ["Spending", "Review", "Plan", "Wealth", "Settings"]) {
+    for (const name of ["Spending", "Review", "Budget", "Wealth", "Settings"]) {
       await expect(nav.getByRole("link", { name: new RegExp(`^${name}`) })).toBeVisible();
     }
     await expect(
@@ -33,8 +33,8 @@ test.describe("navigation behavior", () => {
   test("sets the title, moves focus to the heading and resets scroll", async ({ page }) => {
     await openDemo(page, "/spending");
     await page.evaluate(() => window.scrollTo(0, 600));
-    await page.getByRole("link", { name: /^Plan/ }).click();
-    await expect(page).toHaveTitle("Budget | Plan | Ingot");
+    await page.getByRole("link", { name: /^Budget/ }).click();
+    await expect(page).toHaveTitle("Budget | Ingot");
     await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe("H1");
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
@@ -42,7 +42,7 @@ test.describe("navigation behavior", () => {
   test("restores scroll on Back", async ({ page }) => {
     await openDemo(page, "/spending");
     await page.evaluate(() => window.scrollTo(0, 500));
-    await page.getByRole("link", { name: /^Plan/ }).click();
+    await page.getByRole("link", { name: /^Budget/ }).click();
     await page.goBack();
     await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBeGreaterThan(300);
   });
@@ -79,13 +79,13 @@ test.describe("url state", () => {
   });
 
   test("the budget month is in the hash and Back steps through months", async ({ page }) => {
-    await openDemo(page, "/plan");
+    await openDemo(page, "/budget");
     await page.getByRole("button", { name: "Previous period" }).click();
-    expect(await hash(page)).toBe("#/plan?p=month:2030-11-01");
+    expect(await hash(page)).toBe("#/budget?p=month:2030-11-01");
     await page.getByRole("button", { name: "Previous period" }).click();
     await page.goBack();
     await expect(page.getByRole("heading", { name: "November 2030" })).toBeVisible();
-    await page.goto("/?demo#/plan?p=month:2030-10-01");
+    await page.goto("/?demo#/budget?p=month:2030-10-01");
     await expect(page.getByRole("heading", { name: "October 2030" })).toBeVisible();
   });
 });
@@ -99,7 +99,7 @@ test.describe("command palette and shortcuts", () => {
     await expect(dialog).toBeVisible();
     await input.fill("budg");
     await input.press("Enter");
-    await expect.poll(() => hash(page)).toBe("#/plan");
+    await expect.poll(() => hash(page)).toBe("#/budget");
     await expect(async () => {
       await page.keyboard.press("Control+k");
       await expect(dialog).toBeVisible({ timeout: 1000 });
@@ -135,7 +135,7 @@ test.describe("budget fixed bills", () => {
   test("the Bills group marks paid bills with a check and leaves unpaid ones bare", async ({
     page,
   }) => {
-    await openDemo(page, "/plan");
+    await openDemo(page, "/budget");
     const bills = page.locator('section[aria-label="Bills"]');
     await expect(bills).toContainText("Rent");
     const rows = bills.locator("tbody tr");
@@ -171,6 +171,6 @@ test("palette results are clickable above the scrim", async ({ page }) => {
   await page.keyboard.press("Control+k");
   await page.getByLabel("Search pages, merchants and actions").fill("budg");
   await page.getByRole("dialog", { name: "Search" }).getByRole("button").first().click();
-  await expect.poll(() => hash(page)).toBe("#/plan");
+  await expect.poll(() => hash(page)).toBe("#/budget");
   await expect(page.getByRole("dialog", { name: "Search" })).toHaveCount(0);
 });

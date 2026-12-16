@@ -64,7 +64,6 @@ export interface AdoptHistory {
   plaid_account: string;
   monarch_account: string;
   balance_dates: IsoDate[];
-  goal_ids: string[];
   plaid_rows: BankRow[];
   pairs: RowPair[];
   unmatched_monarch: string[];

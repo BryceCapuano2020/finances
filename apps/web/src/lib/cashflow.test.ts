@@ -15,7 +15,6 @@ const snapshotOf = (
   transactions,
   budget: [],
   recurring: [],
-  goals: [],
   rules: [],
   holdings: [],
 });

@@ -27,7 +27,6 @@ export const adoptHistoryArgs: Args = {
   plaid_account: { kind: "ref", relation: "account" },
   monarch_account: { kind: "ref", relation: "account" },
   balance_dates: { kind: "list", of: { kind: "date" } },
-  goal_ids: ids,
   plaid_rows: bankRows,
   pairs: { kind: "list", of: pair },
   unmatched_monarch: ids,
@@ -105,23 +104,6 @@ const balanceSteps = (rows: (ChangeRecord | null)[], input: AdoptHistory, steps:
   });
 };
 
-const goalSteps = (goals: (ChangeRecord | null)[], input: AdoptHistory, steps: Steps) => {
-  for (const goal of goals) {
-    if (!goal) continue;
-    const current = JSON.parse(String(goal.account_ids_json ?? "[]")) as string[];
-    if (!current.includes(input.monarch_account)) continue;
-    const next = [
-      ...new Set(current.map((id) => (id === input.monarch_account ? input.plaid_account : id))),
-    ];
-    steps.attach.push({
-      kind: "update",
-      table: "goals",
-      key: { id: String(goal.id) },
-      values: { account_ids_json: JSON.stringify(next) },
-    });
-  }
-};
-
 export const adoptHistory: Command<AdoptHistory> = {
   name: "adopt_history",
   object: "account",
@@ -131,7 +113,6 @@ export const adoptHistory: Command<AdoptHistory> = {
     { table: "accounts", key: { id: input.plaid_account } },
     { table: "accounts", key: { id: input.monarch_account } },
     ...balanceReads(input),
-    ...input.goal_ids.map((id) => ({ table: "goals", key: { id } })),
     ...stateReads(rowIds(input)),
     ...linkReads(input.pair_ids, input.link_ids),
   ],
@@ -148,9 +129,8 @@ export const adoptHistory: Command<AdoptHistory> = {
     );
     if (missing) return refused("invalid_input", `${missing} is not in plaid_rows`);
     const nBalances = 2 * input.balance_dates.length;
-    const nGoals = input.goal_ids.length;
     const touched = rowIds(input);
-    const stateStart = 2 + nBalances + nGoals;
+    const stateStart = 2 + nBalances;
     const states = statesOf(rows.slice(stateStart), touched);
     const links = linksOf(
       rows.slice(stateStart + STATE_WIDTH * touched.length),
@@ -159,7 +139,6 @@ export const adoptHistory: Command<AdoptHistory> = {
     const steps = emptySteps();
     accountSteps(plaid, monarch, input, now.slice(0, 10), steps);
     balanceSteps(rows.slice(2, 2 + nBalances), input, steps);
-    goalSteps(rows.slice(2 + nBalances, stateStart), input, steps);
     const sources = new Map(input.pairs.map((p) => [p.plaid_id, states.get(p.monarch_id)]));
     const renamed = new Map<string, string>();
     for (const row of input.plaid_rows) {

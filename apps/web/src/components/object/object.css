@@ -34,35 +34,6 @@
   height: 48px;
   font-size: 17px;
 }
-.obj-ring {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-}
-.obj-ring svg {
-  position: absolute;
-  inset: 0;
-  transform: rotate(-90deg);
-}
-.obj-ring-track {
-  fill: none;
-  stroke: var(--line);
-  stroke-width: 2;
-}
-.obj-ring-fill {
-  fill: none;
-  stroke: var(--accent-line);
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-.obj-ring > svg:last-child {
-  position: static;
-  transform: none;
-  color: var(--accent-text);
-}
 .obj-name {
   flex: 1;
   min-width: 0;
@@ -180,44 +151,12 @@
 .obj-history li[data-armed] .obj-reveal {
   opacity: 1;
 }
-.obj-editor {
-  flex: 1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s1);
-}
-.obj-editor-field {
-  flex: 1;
-  min-width: 0;
-}
-.obj-editor-field input,
-.obj-editor-field select {
-  width: 100%;
-}
-.obj-editor .field-error {
-  flex-basis: 100%;
-}
-.obj-accounts {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
-}
 .obj-chart-wrap {
   display: flex;
   flex-direction: column;
   gap: var(--s3);
   --year-plot: 150px;
   --year-label: 22px;
-  --saved-h: 150px;
-}
-.obj-chart {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
 }
 .obj-chart-head {
   display: flex;
@@ -230,77 +169,6 @@
 .obj-toggle {
   display: inline-flex;
   gap: var(--s1);
-}
-.obj-saved {
-  position: relative;
-  height: var(--saved-h);
-  touch-action: pan-y;
-}
-.obj-saved:focus-visible {
-  outline: 2px solid var(--accent-line);
-  outline-offset: 4px;
-  border-radius: 8px;
-}
-.obj-saved svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.obj-saved path {
-  vector-effect: non-scaling-stroke;
-}
-.obj-axis {
-  display: flex;
-  justify-content: space-between;
-}
-.obj-pace {
-  stroke: var(--chart-ref);
-  stroke-width: 1.5;
-  stroke-dasharray: 5 4;
-}
-.obj-projection {
-  stroke: var(--obj-line);
-  stroke-opacity: 0.7;
-  stroke-width: 2;
-  stroke-dasharray: 1 4;
-  stroke-linecap: round;
-}
-.obj-saved-line {
-  stroke: var(--obj-line);
-  stroke-width: 2.5;
-  stroke-linejoin: round;
-}
-.obj-shade {
-  stroke: none;
-  fill: color-mix(in srgb, var(--obj-line) 16%, transparent);
-}
-.obj-dot,
-.obj-target {
-  position: absolute;
-  border-radius: 50%;
-  pointer-events: none;
-}
-.obj-dot {
-  width: 10px;
-  height: 10px;
-  margin: -5px 0 0 -5px;
-  background: var(--obj-line);
-  border: 2px solid var(--surface);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--obj-line) 22%, transparent);
-}
-.obj-target {
-  width: 10px;
-  height: 10px;
-  margin: -5px 0 0 -5px;
-  background: var(--surface);
-  border: 2px solid var(--text-2);
-}
-[data-status="ahead"] {
-  --obj-line: var(--pos);
-}
-[data-status="behind"] {
-  --obj-line: var(--caution);
 }
 .obj-rows {
   list-style: none;
@@ -444,7 +312,6 @@ a.obj-actor:hover {
     grid-column: 1;
     grid-row: 4 / span 20;
     --year-plot: 300px;
-    --saved-h: 300px;
   }
   .obj-page .obj-name h1 {
     font-size: 36px;
@@ -459,31 +326,9 @@ a.obj-actor:hover {
   transform-origin: bottom;
   animation: obj-grow 320ms var(--ease) both;
 }
-.obj-fresh .obj-saved {
-  animation: obj-draw 400ms var(--ease) both;
-}
-.obj-fresh .obj-ring-fill {
-  animation: obj-ring 400ms var(--ease) both;
-}
 @keyframes obj-grow {
   from {
     transform: scaleY(0);
-  }
-}
-@keyframes obj-draw {
-  from {
-    clip-path: inset(-12px 100% -12px -12px);
-  }
-  to {
-    clip-path: inset(-12px -12px -12px -12px);
-  }
-}
-@keyframes obj-ring {
-  from {
-    stroke-dashoffset: 100;
-  }
-  to {
-    stroke-dashoffset: 0;
   }
 }
 ::view-transition-group(obj-head) {
@@ -496,8 +341,7 @@ a.obj-actor:hover {
     height: 100%;
     border-radius: 0;
   }
-  .obj-icon .logo,
-  .obj-ring {
+  .obj-icon .logo {
     width: 40px;
     height: 40px;
   }
@@ -518,7 +362,6 @@ a.obj-actor:hover {
   }
   .obj-chart-wrap {
     --year-plot: 130px;
-    --saved-h: 130px;
   }
 }
 
@@ -537,20 +380,9 @@ a.obj-actor:hover {
     background: rgba(29, 27, 24, 0.08);
   }
 }
-.goal-done,
-.goal-on-time {
-  display: inline-flex;
-  vertical-align: middle;
-  color: var(--pos);
-}
 .obj-rule-link {
   display: inline-flex;
   color: var(--accent-text);
-}
-.goal-late {
-  display: inline-flex;
-  vertical-align: middle;
-  color: var(--caution);
 }
 .obj-tx .tx-main {
   grid-template-columns: minmax(0, 1fr) auto;

@@ -1,6 +1,6 @@
 import type { TransactionQuery } from "@finances/core";
 
-export type RoomId = "spending" | "review" | "plan" | "wealth" | "settings";
+export type RoomId = "spending" | "review" | "budget" | "wealth" | "settings";
 
 interface RoutePage {
   path: string;
@@ -23,14 +23,7 @@ export const ROOMS: Record<RoomId, Room> = {
     ],
   },
   review: { id: "review", label: "Review", pages: [{ path: "/review", label: "Review" }] },
-  plan: {
-    id: "plan",
-    label: "Plan",
-    pages: [
-      { path: "/plan", label: "Budget" },
-      { path: "/plan/goals", label: "Goals" },
-    ],
-  },
+  budget: { id: "budget", label: "Budget", pages: [{ path: "/budget", label: "Budget" }] },
   wealth: { id: "wealth", label: "Wealth", pages: [{ path: "/wealth", label: "Wealth" }] },
   settings: {
     id: "settings",
@@ -52,11 +45,10 @@ const CHILDREN: Record<string, string> = {
   "/settings/connections/review": "/settings/connections",
 };
 
-export type ObjectTarget = { kind: "merchant" | "goal" | "category"; id: string };
+export type ObjectTarget = { kind: "merchant" | "category"; id: string };
 
 const OBJECT_ROOTS: Record<ObjectTarget["kind"], { root: string; parent: string }> = {
   merchant: { root: "/spending/merchant/", parent: "/spending/transactions" },
-  goal: { root: "/plan/goals/", parent: "/plan/goals" },
   category: { root: "/spending/category/", parent: "/spending" },
 };
 
@@ -64,7 +56,7 @@ export const objectPath = ({ kind, id }: ObjectTarget): string =>
   `${OBJECT_ROOTS[kind].root}${encodeURIComponent(id)}`;
 
 export const objectOfPath = (path: string): ObjectTarget | null => {
-  for (const kind of ["merchant", "goal", "category"] as const) {
+  for (const kind of ["merchant", "category"] as const) {
     const { root } = OBJECT_ROOTS[kind];
     if (path.startsWith(root) && path.length > root.length)
       return { kind, id: decodeURIComponent(path.slice(root.length)) };
@@ -81,14 +73,21 @@ export const roomOf = (path: string): Room | undefined =>
   Object.values(ROOMS).find((room) => room.pages.some((page) => page.path === parentPage(path)));
 
 const CASH_FLOW = "/spending?view=cashflow";
+const BUDGET = "/budget";
+
+// Goals were scrapped on 2026-12-15. Their old addresses land on Budget.
+const GOAL_PAGE = "/plan/goals/";
+const GOAL_PARAM = "goal";
 
 const REDIRECTS: Record<string, string> = {
   "/": "/spending",
   "/insights": "/spending",
   "/transactions": "/spending/transactions",
-  "/budget": "/plan",
-  "/recurring": "/plan",
-  "/goals": "/plan/goals",
+  "/plan": BUDGET,
+  "/plan/budget": BUDGET,
+  "/plan/goals": BUDGET,
+  "/recurring": BUDGET,
+  "/goals": BUDGET,
   "/cash-flow": CASH_FLOW,
   "/plan/cash-flow": CASH_FLOW,
   "/settings": "/settings/categories",
@@ -103,8 +102,17 @@ const KNOWN = new Set([
   ...Object.keys(CHILDREN),
 ]);
 
-export const redirectFor = (path: string): string | null =>
-  REDIRECTS[path] ?? (KNOWN.has(path) || objectOfPath(path) ? null : "/spending");
+export const redirectFor = (path: string, params?: URLSearchParams): string | null => {
+  return params?.has(GOAL_PARAM) ? BUDGET : redirectOf(path);
+};
+
+const redirectOf = (path: string): string | null =>
+  REDIRECTS[path] ??
+  (path.startsWith(GOAL_PAGE) && path.length > GOAL_PAGE.length
+    ? BUDGET
+    : KNOWN.has(path) || objectOfPath(path)
+      ? null
+      : "/spending");
 
 export const pageTitle = (path: string, objectName?: string): string => {
   const room = roomOf(path);
@@ -123,6 +131,7 @@ export const redirectHash = (target: string, params: URLSearchParams): string =>
   const [path = "/", query = ""] = target.split("?");
   const merged = new URLSearchParams(query);
   for (const [key, value] of params) merged.set(key, value);
+  merged.delete(GOAL_PARAM);
   return buildHash(path, merged);
 };
 
@@ -178,7 +187,6 @@ export const transactionHref = (id: string): string =>
 
 const PANEL_KEYS: Record<ObjectTarget["kind"], string> = {
   merchant: "merchant",
-  goal: "goal",
   category: "categoryPage",
 };
 
@@ -199,7 +207,7 @@ export const objectParams = (
 };
 
 export const panelObject = (params: URLSearchParams): ObjectTarget | null => {
-  for (const kind of ["merchant", "goal", "category"] as const) {
+  for (const kind of ["merchant", "category"] as const) {
     const id = params.get(PANEL_KEYS[kind]);
     if (id) return { kind, id };
   }

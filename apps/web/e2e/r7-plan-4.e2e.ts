@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { flexibleRowSums, goTo, openDemo } from "./helpers.ts";
 
-const JAN = "/plan?p=month:2031-01-01";
+const JAN = "/budget?p=month:2031-01-01";
 const group = (page: Page, name: string) => page.locator(`section.card[aria-label="${name}"]`);
 const row = (page: Page, name: string, category: string) =>
   group(page, name).locator("tbody tr").filter({ hasText: category });
@@ -27,7 +27,7 @@ test("Overview and Plan show the same chip and the Plan rows add up to it within
   const hero = page.locator('section[aria-label="Spending pace"]');
   const overviewChip = money(await hero.locator(".compare-chip > span[aria-hidden]").innerText());
   const overviewAverage = (await hero.innerText()).match(/Avg month\s*\$([\d,]+)/)?.[1] ?? "";
-  await goTo(page, "/plan");
+  await goTo(page, "/budget");
   const chip = flexibleTile(page).locator(".compare-chip > span[aria-hidden]");
   await expect(chip).toBeVisible();
   const planChip = money(await chip.innerText());
@@ -42,14 +42,14 @@ test("Overview and Plan show the same chip and the Plan rows add up to it within
 test("the chip names the figure it compares against on both screens", async ({ page }) => {
   await openDemo(page, "/spending");
   await expect(page.locator(".compare-chip")).toContainText("versus avg month by today");
-  await goTo(page, "/plan");
+  await goTo(page, "/budget");
   await expect(page.locator('section[aria-label="Budget pace"] .compare-chip .sr')).toContainText(
     "versus avg month by today",
   );
 });
 
 test("a $0 Rent plan keeps the Rent payment in Bills paid", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await view(page, "Against plan");
   const aside = group(page, "Bills").locator(".card-head .aside");
   const before = await aside.innerText();
@@ -65,7 +65,7 @@ test("a $0 Rent plan keeps the Rent payment in Bills paid", async ({ page }) => 
 });
 
 test("Turn off keeps a row in place, shown off, until Done", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await page.getByRole("button", { name: "Choose categories", exact: true }).click();
   const names = async () => group(page, "Flexible").locator("tbody tr th").allInnerTexts();
   const before = await names();
@@ -117,7 +117,7 @@ test("Suggest a budget hides once any plan exists", async ({ page }) => {
 });
 
 test("the Gym charge date matches its stream", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await expect(row(page, "Bills", "Gym").locator("td").nth(1)).toHaveText("Dec 3");
 });
 

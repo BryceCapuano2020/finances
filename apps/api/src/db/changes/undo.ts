@@ -15,9 +15,12 @@ export type UndoOutcome =
 
 const tablesOf = (rows: StoredRow[]) => [...new Set(rows.map((r) => r.tbl))];
 
+// Goals were scrapped: their change rows stay readable, and nothing restores or reads the table.
+const RETIRED_TABLE = "goals";
+
 const currentRecords = async (db: D1Database, batchId: string, rows: StoredRow[]) => {
   const current = new Map<string, string | null>();
-  for (const table of tablesOf(rows)) {
+  for (const table of tablesOf(rows).filter((t) => t !== RETIRED_TABLE)) {
     const def = tracked(table);
     const found = await db
       .prepare(
@@ -49,6 +52,7 @@ const splitStale = async (db: D1Database, id: string) => {
   const rows = await storedRows(db, id);
   const current = await currentRecords(db, id, rows);
   const stale = (r: StoredRow) =>
+    r.tbl === RETIRED_TABLE ||
     isStale(
       parseRecord(r.before_json),
       parseRecord(r.after_json),

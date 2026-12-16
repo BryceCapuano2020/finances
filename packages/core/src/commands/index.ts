@@ -37,8 +37,6 @@ export { saveSavedFilter, saveSavedFilterArgs } from "./save-filter.ts";
 export {
   saveCategory,
   saveCategoryArgs,
-  saveGoal,
-  saveGoalArgs,
   saveTag,
   saveTagArgs,
   updateAccount,

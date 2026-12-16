@@ -94,10 +94,10 @@ test.describe("activity", () => {
 
   test("an already undone batch reads as undone", async ({ page }) => {
     await openDemo(page, "/settings/activity");
-    const goal = page.locator(".act-batch.undone");
-    await expect(goal).toHaveCount(1);
-    await expect(goal).toContainText("Goal New laptop");
-    await expect(goal).toContainText("Undone 4:13 PM");
+    const restored = page.locator(".act-batch.undone");
+    await expect(restored).toHaveCount(1);
+    await expect(restored).toContainText("Rule Gym Row");
+    await expect(restored).toContainText("Undone 4:13 PM");
   });
 
   test("batch summaries show the money they moved", async ({ page }) => {

@@ -3,7 +3,6 @@ import {
   accountsResult,
   budgetResult,
   categoriesResult,
-  goalsResult,
   netWorthResult,
   recurringResult,
   rulesResult,
@@ -18,7 +17,6 @@ import {
   mapAccounts,
   mapBudget,
   mapCategories,
-  mapGoals,
   mapNetWorth,
   mapRecurring,
   mapRules,
@@ -214,20 +212,8 @@ describe("recurring", () => {
   });
 });
 
-describe("goals and rules", () => {
-  it("maps goals", () => {
-    expect(mapGoals(goalsResult)).toEqual([
-      {
-        id: "monarch:gl1",
-        name: "Trip",
-        targetCents: 100000,
-        currentCents: 10025,
-        monthlyPlannedCents: 0,
-      },
-    ]);
-  });
-
-  it("maps rules", () => {
+describe("rules", () => {
+  it("maps rules and drops the goal link the fixture carries", () => {
     expect(mapRules(rulesResult)).toEqual([
       {
         id: "monarch:r1",
@@ -241,7 +227,6 @@ describe("goals and rules", () => {
           setCategoryId: "monarch:c1",
           setMerchant: "Cafe",
           addTags: ["fun"],
-          linkGoalId: "monarch:gl1",
         },
       },
       { id: "monarch:r2", criteria: { amount: { op: "gt", cents: 500 } }, actions: {} },

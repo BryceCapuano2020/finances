@@ -7,9 +7,13 @@ const REDIRECTS: [string, string][] = [
   ["/", "#/spending"],
   ["/insights", "#/spending"],
   ["/transactions", "#/spending/transactions"],
-  ["/budget", "#/plan"],
-  ["/recurring", "#/plan"],
-  ["/goals", "#/plan/goals"],
+  ["/budget", "#/budget"],
+  ["/recurring", "#/budget"],
+  ["/plan", "#/budget"],
+  ["/plan/budget", "#/budget"],
+  ["/plan/goals", "#/budget"],
+  ["/plan/goals/g1", "#/budget"],
+  ["/goals", "#/budget"],
   ["/cash-flow", "#/spending?view=cashflow"],
   ["/accounts", "#/wealth"],
   ["/categories", "#/settings/categories"],
@@ -30,7 +34,7 @@ test.describe("old paths redirect and keep their query", () => {
   test("a bare old path redirects without a query", async ({ page }) => {
     await page.goto("/?demo#/budget");
     await page.locator("main h1").first().waitFor();
-    expect(await hash(page)).toBe("#/plan");
+    expect(await hash(page)).toBe("#/budget");
   });
 });
 
@@ -44,11 +48,8 @@ const ROOM_PAGES: { room: string; pages: [string, string][] }[] = [
   },
   { room: "Review", pages: [["Review", "#/review"]] },
   {
-    room: "Plan",
-    pages: [
-      ["Budget", "#/plan"],
-      ["Goals", "#/plan/goals"],
-    ],
+    room: "Budget",
+    pages: [["Budget", "#/budget"]],
   },
   { room: "Wealth", pages: [["Wealth", "#/wealth"]] },
 ];
@@ -118,7 +119,7 @@ test.describe("tab bar at 375px", () => {
   test("four room tabs and no More sheet", async ({ page }) => {
     await openDemo(page, "/spending");
     const bar = page.getByRole("navigation", { name: "Tabs" });
-    await expect(bar.getByRole("link")).toHaveText([/Spending/, /Plan/, /Wealth/, /Review/]);
+    await expect(bar.getByRole("link")).toHaveText([/Spending/, /Budget/, /Wealth/, /Review/]);
     await expect(page.getByRole("button", { name: "More" })).toHaveCount(0);
   });
 
@@ -145,7 +146,7 @@ test.describe("tab bar at 375px", () => {
   });
 
   test("the gear is on every room", async ({ page }) => {
-    for (const route of ["/review", "/plan", "/wealth", "/spending/transactions"]) {
+    for (const route of ["/review", "/budget", "/wealth", "/spending/transactions"]) {
       await openDemo(page, route);
       await expect(page.locator("main").getByRole("link", { name: "Settings" })).toBeVisible();
     }
@@ -153,10 +154,8 @@ test.describe("tab bar at 375px", () => {
 });
 
 test("page titles follow the room", async ({ page }) => {
-  await openDemo(page, "/plan");
-  await expect(page).toHaveTitle("Budget | Plan | Ingot");
-  await openDemo(page, "/plan/goals");
-  await expect(page).toHaveTitle("Goals | Plan | Ingot");
+  await openDemo(page, "/budget");
+  await expect(page).toHaveTitle("Budget | Ingot");
   await openDemo(page, "/settings/rules");
   await expect(page).toHaveTitle("Rules | Settings | Ingot");
 });

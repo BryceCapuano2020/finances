@@ -82,23 +82,12 @@ const balanceDates = async (db: D1Database, accountId: string) =>
       .all<{ date: string }>()
   ).results.map((r) => r.date);
 
-const goalIds = async (db: D1Database, accountId: string) =>
-  (
-    await db
-      .prepare(
-        "SELECT id FROM goals WHERE EXISTS (SELECT 1 FROM json_each(goals.account_ids_json) WHERE value = ?)",
-      )
-      .bind(accountId)
-      .all<{ id: string }>()
-  ).results.map((r) => r.id);
-
 const adoptChunks = async (db: D1Database, plan: AccountPlan, settled: Settled) => {
   const monarch = plan.monarch?.id ?? "";
   const base = {
     plaid_account: plan.account.id,
     monarch_account: monarch,
     balance_dates: await balanceDates(db, monarch),
-    goal_ids: await goalIds(db, monarch),
   };
   const rowChunks: BankRow[][] = chunked(plan.rows, CHUNK);
   const monarchChunks = chunked([...settled.unmatchedMonarch, ...settled.olderMonarch], CHUNK);
@@ -117,7 +106,7 @@ const adoptChunks = async (db: D1Database, plan: AccountPlan, settled: Settled) 
     );
     inputs.push({
       ...base,
-      ...(i > 0 && { balance_dates: [], goal_ids: [] }),
+      ...(i > 0 && { balance_dates: [] }),
       plaid_rows: rows,
       pairs,
       unmatched_plaid: rows.filter((r) => unmatchedPlaid.has(r.id)).map((r) => r.id),

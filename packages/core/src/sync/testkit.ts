@@ -7,7 +7,7 @@ type Table = Map<string, ChangeRecord>;
 const KEYS: Record<string, string[]> = {
   accounts: ["id"],
   account_balances: ["account_id", "date"],
-  goals: ["id"],
+  rules: ["id"],
   transactions: ["id"],
   transaction_overrides: ["transaction_id"],
   transaction_tags: ["transaction_id"],

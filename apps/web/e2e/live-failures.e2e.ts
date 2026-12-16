@@ -62,20 +62,6 @@ test("an HTML login page reports expired access, not a parse error", async ({ pa
   await expect(page.getByText("Access expired")).toBeVisible();
 });
 
-test("double-clicking Save on a new goal posts once and never patches a local id", async ({
-  page,
-}) => {
-  const posts = requestsTo(page, "POST", "/api/goals");
-  const patches = requestsTo(page, "PATCH", "/api/goals");
-  await openLive(page, "/plan/goals", { "POST /api/goals": respond(200, { id: "g1" }) });
-  await page.getByRole("button", { name: "Add goal" }).click();
-  await page.getByLabel("Name").fill("Trip");
-  await page.getByLabel("Target", { exact: true }).fill("1000");
-  await page.getByRole("button", { name: "Save" }).dblclick();
-  await expect.poll(() => posts.length).toBe(1);
-  expect(patches).toHaveLength(0);
-});
-
 test("double-clicking Save on a new category posts once and never patches a local id", async ({
   page,
 }) => {

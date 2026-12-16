@@ -10,7 +10,7 @@ test.use({ timezoneId: "UTC" });
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
 
 test("plan cell paints the new value before the write ends", async ({ page }) => {
-  await openLive(page, "/plan");
+  await openLive(page, "/budget");
   await page.route("**/api/budget/**", async (route) => {
     await new Promise((r) => setTimeout(r, NETWORK_MS));
     return route.fulfill({ contentType: "application/json", body: "{}" });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeAccount, makeCategory, makeGoal, makeRule } from "../../test/builders.ts";
+import { makeAccount, makeCategory, makeRule } from "../../test/builders.ts";
 import { testD1 } from "../../test/d1.ts";
 import { d1Ledger } from "../db/ledger.ts";
 import { ledgerRoutes } from "./ledger.ts";
@@ -99,50 +99,11 @@ describe("categories", () => {
 });
 
 describe("goals", () => {
-  it("creates, patches and deletes", async () => {
+  it("has no goal routes", async () => {
     const { send } = await setup();
-    const { id: _id, ...goal } = makeGoal();
-    const created = await send("POST", "/goals", {
-      name: goal.name,
-      targetCents: goal.targetCents,
-    });
-    expect(created).toEqual({
-      status: 201,
-      body: {
-        id: "manual:id1",
-        name: "Trip",
-        targetCents: 100_000,
-        currentCents: 0,
-        monthlyPlannedCents: 0,
-      },
-    });
-    expect((await send("PATCH", "/goals/manual:id1", { currentCents: 500 })).body).toMatchObject({
-      currentCents: 500,
-    });
-    expect(
-      (await send("PATCH", "/goals/manual:id1", { accountIds: ["a", "b"] })).body,
-    ).toMatchObject({
-      accountIds: ["a", "b"],
-    });
-    expect((await send("PATCH", "/goals/manual:id1", { accountIds: [3] })).status).toBe(400);
-    expect(
-      (await send("PATCH", "/goals/manual:id1", { targetMonth: "2031-06" })).body,
-    ).toMatchObject({ targetMonth: "2031-06" });
-    expect((await send("PATCH", "/goals/manual:id1", { targetMonth: "June" })).status).toBe(400);
-    expect((await send("DELETE", "/goals/manual:id1")).status).toBe(200);
-    expect((await send("DELETE", "/goals/manual:id1")).status).toBe(404);
-    expect((await send("PATCH", "/goals/nope", { name: "x" })).status).toBe(404);
-  });
-
-  it.each([
-    ["POST", "/goals", { name: "x" }],
-    ["POST", "/goals", { name: "x", targetCents: 1.5 }],
-    ["POST", "/goals", { name: "", targetCents: 1 }],
-    ["PATCH", "/goals/g1", {}],
-    ["PATCH", "/goals/g1", { targetCents: -1 }],
-  ])("rejects %s %s %j with 400", async (method, path, body) => {
-    const { send } = await setup();
-    expect((await send(method, path, body)).status).toBe(400);
+    expect((await send("POST", "/goals", { name: "Trip", targetCents: 1 })).status).toBe(404);
+    expect((await send("PATCH", "/goals/g1", { name: "Trip" })).status).toBe(404);
+    expect((await send("DELETE", "/goals/g1")).status).toBe(404);
   });
 });
 

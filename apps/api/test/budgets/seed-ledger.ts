@@ -2,7 +2,6 @@ import type {
   Account,
   BudgetLine,
   Category,
-  Goal,
   Holding,
   NetWorthPoint,
   RecurringStream,
@@ -137,16 +136,6 @@ const recurring = (): RecurringStream[] =>
     nextDate: "2030-12-15",
   }));
 
-const goals = (): Goal[] =>
-  Array.from({ length: 5 }, (_, i) => ({
-    id: `goal-${i}`,
-    name: `Sample Goal ${i}`,
-    targetCents: 500_000 * (i + 1),
-    currentCents: 120_000 * (i + 1),
-    monthlyPlannedCents: 25_000,
-    accountIds: [`acct-${i % 3}`],
-  }));
-
 const months = () => Array.from({ length: 24 }, (_, i) => isoDay(i * 30).slice(0, 7));
 
 const budgetLines = (month: string): BudgetLine[] =>
@@ -190,7 +179,6 @@ export const seedLedger = async (db: D1Database) => {
   await ledger.upsertTransactions(transactions());
   for (const month of months()) await ledger.replaceBudget(month, budgetLines(month));
   await ledger.replaceRecurring("plaid", recurring());
-  await ledger.replaceGoals("plaid", goals());
   await ledger.replaceRules("plaid", rules());
   for (const a of all.filter((x) => x.type === "investment"))
     await ledger.replaceHoldings(a.id, holdings(a.id));

@@ -126,7 +126,7 @@ test.describe("year tooltip", () => {
   });
 
   test("Plan has no year strip", async ({ page }) => {
-    await openDemo(page, "/plan");
+    await openDemo(page, "/budget");
     await expect(page.locator('section[aria-label="Year strip"]')).toHaveCount(0);
   });
 });

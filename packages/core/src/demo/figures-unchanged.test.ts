@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import { budgetRows } from "../budget/budget-rows.ts";
+import { planSums } from "../budget/plan-figures.ts";
+import { sinkingFunds } from "../budget/sinking-funds.ts";
+import { thirdPaycheck } from "../budget/third-paycheck.ts";
+import { monthOf } from "../dates.ts";
+import { headlineFigures } from "../figures/headline.ts";
+import { cashFlow } from "../flows/cash-flow.ts";
+import { DEMO_TODAY, demoSnapshot } from "./index.ts";
+
+// Pins the demo figures that Cash flow and Budget show, so removing Goals
+// cannot move a number: Saved, Saving rate, net worth, Budget sums, sinking
+// funds and the Third paycheck "to savings" line.
+describe("demo figures the Goals removal must not change", () => {
+  const snapshot = demoSnapshot();
+  const month = monthOf(DEMO_TODAY);
+
+  it("keeps Saved, Saving rate and net worth", () => {
+    const flow = cashFlow(snapshot, `${month}-01`, `${month}-31`, { today: DEMO_TODAY });
+    const headline = headlineFigures(snapshot, DEMO_TODAY);
+    expect({
+      income: flow.incomeCents,
+      expense: flow.expenseCents,
+      net: flow.netCents,
+      rate: flow.savingsRate,
+      saved: headline.savedCents,
+      netWorth: headline.netWorthCents,
+    }).toMatchInlineSnapshot(`
+      {
+        "expense": 277271,
+        "income": 960000,
+        "net": 682729,
+        "netWorth": 16778500,
+        "rate": 0.7111760416666667,
+        "saved": 42700,
+      }
+    `);
+  });
+
+  it("keeps the Budget sums", () => {
+    const rows = budgetRows(snapshot, month, DEMO_TODAY);
+    expect(
+      planSums(rows.map((r) => ({ plannedCents: r.plannedCents ?? 0, spentCents: r.spentCents }))),
+    ).toMatchInlineSnapshot(`
+      {
+        "leftCents": 152503,
+        "overCents": 0,
+        "plannedCents": 414600,
+        "spentCents": 262097,
+      }
+    `);
+  });
+
+  it("keeps sinking funds and the Third paycheck line", () => {
+    const settings = snapshot.budgetSettings;
+    expect(settings && sinkingFunds(snapshot, DEMO_TODAY, settings)).toMatchInlineSnapshot(`
+      [
+        {
+          "categoryId": "travel",
+          "monthlySetAsideCents": 11858,
+          "nextDueDate": "2031-07-12",
+          "savedCents": 7000,
+          "targetCents": 90000,
+        },
+      ]
+    `);
+    expect(
+      ["2030-01", "2030-05", "2030-10", month].map((m) => thirdPaycheck(snapshot, m)),
+    ).toMatchInlineSnapshot(`
+      [
+        null,
+        null,
+        null,
+        {
+          "paydays": [
+            "2030-12-02",
+            "2030-12-16",
+            "2030-12-30",
+          ],
+          "routeToSavingsCents": 320000,
+        },
+      ]
+    `);
+  });
+});

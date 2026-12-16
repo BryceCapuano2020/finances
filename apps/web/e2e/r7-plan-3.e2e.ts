@@ -2,7 +2,7 @@ import { billsView, DEMO_TODAY, demoSnapshot } from "@finances/core";
 import { expect, type Page, test } from "@playwright/test";
 import { flexibleCents, flexibleRowSums, goTo, openDemo } from "./helpers.ts";
 
-const NOV = "/plan?p=month:2030-11-01";
+const NOV = "/budget?p=month:2030-11-01";
 const group = (page: Page, name: string) => page.locator(`section.card[aria-label="${name}"]`);
 const row = (page: Page, name: string, category: string) =>
   group(page, name).locator("tbody tr").filter({ hasText: category });
@@ -31,7 +31,7 @@ const turnOff = async (page: Page, category: string) => {
 };
 
 test("a $0 plan on a bill keeps it in Bills", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await view(page, "Against plan");
   await setPlan(page, "Bills", "Rent", "0");
   await expect(row(page, "Bills", "Rent")).toHaveCount(1);
@@ -46,7 +46,7 @@ test("a $0 plan on a bill keeps it in Bills", async ({ page }) => {
 test("a $0 plan on Gym keeps the row and the focus, and Bills left leaves quarterly Insurance out (owner decision 2026-12-15: Bills left counts only the Bills card)", async ({
   page,
 }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await setPlan(page, "Bills", "Gym", "0");
   const gym = row(page, "Bills", "Gym");
   await expect(gym).toHaveCount(1);
@@ -57,7 +57,7 @@ test("a $0 plan on Gym keeps the row and the focus, and Bills left leaves quarte
 });
 
 test("Overview flexible spent counts only included categories", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await turnOff(page, "Groceries");
   const plan = await tileValue(page, "Flexible");
   await goTo(page, "/spending");
@@ -69,7 +69,7 @@ test("Overview flexible spent counts only included categories", async ({ page })
 test("the flexible tile and its chip leave out turned off categories on Plan and Overview", async ({
   page,
 }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   const chip = () =>
     tile(page, "Flexible").locator(".compare-chip > span[aria-hidden]").innerText();
   const before = await tileValue(page, "Flexible");
@@ -99,6 +99,6 @@ test("a closed month shows its Bills card read only", async ({ page }) => {
 });
 
 test("a paid bill shows the date of its charge", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   await expect(row(page, "Bills", "Gym").locator("td").nth(1)).toHaveText("Dec 3");
 });

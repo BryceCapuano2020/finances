@@ -5,16 +5,17 @@ import { openLive } from "./liveApi.ts";
 const banks = (page: Page) => page.locator(".brow.revoked");
 const removeIn = (page: Page, index: number) =>
   banks(page).nth(index).getByRole("button", { name: "Remove" });
-const goal = (page: Page, name: string) => page.getByRole("region", { name });
-const panelDelete = (page: Page, name: string) =>
+const rule = (page: Page, id: string) => page.locator(`[data-rule='${id}']`);
+const ruleIds = (page: Page) =>
+  page.locator("[data-rule]").evaluateAll((els) => els.map((e) => e.getAttribute("data-rule")));
+const editorDelete = (page: Page) =>
   page
-    .getByRole("complementary", { name: `${name} details` })
-    .getByRole("button", { name: "Delete" });
-const openPanel = (page: Page, name: string) =>
-  goal(page, name).getByRole("button", { name }).click();
-const deleteGoal = async (page: Page, name: string) => {
-  await openPanel(page, name);
-  await panelDelete(page, name).click();
+    .getByRole("complementary", { name: "Edit rule" })
+    .getByRole("button", { name: "Delete rule" });
+const openRule = (page: Page, id: string) => rule(page, id).locator(".rule-when").click();
+const deleteRule = async (page: Page, id: string) => {
+  await openRule(page, id);
+  await editorDelete(page).click();
 };
 
 const clickTwiceInPlace = async (page: Page, target: ReturnType<Page["locator"]>, gap: number) => {
@@ -97,61 +98,54 @@ for (const size of [
       await expect(banks(page)).toHaveCount(0);
     });
 
-    test("two slow clicks on the same Delete spot remove one goal and Undo restores it", async ({
+    test("two slow clicks on the same Delete spot remove one rule and Undo restores it", async ({
       page,
     }) => {
-      await openDemo(page, "/plan/goals");
-      await openPanel(page, "Emergency fund");
-      await clickTwiceInPlace(page, panelDelete(page, "Emergency fund"), 800);
-      await page.evaluate(() => {
-        window.location.hash = "#/plan/goals";
-      });
-      await expect(page.locator(".cards > *")).toHaveCount(3);
-      await expect(page.locator(".toast")).toContainText("Deleted Emergency fund");
+      await openDemo(page, "/settings/rules");
+      const before = await ruleIds(page);
+      await openRule(page, "rule2");
+      await clickTwiceInPlace(page, editorDelete(page), 800);
+      await expect.poll(() => ruleIds(page)).toEqual(before.filter((id) => id !== "rule2"));
+      await expect(page.locator(".toast")).toContainText("Rule deleted");
       await page.getByRole("button", { name: "Undo" }).click();
-      await expect(page.locator(".cards > *")).toHaveCount(4);
-      await expect(goal(page, "Emergency fund")).toBeVisible();
-      await expect(goal(page, "Trip fund")).toBeVisible();
+      await expect.poll(() => ruleIds(page)).toEqual(before);
     });
 
-    test("deleting two goals shares one toast and Undo restores both in place", async ({
+    test("deleting two rules in a row keeps one toast and Undo restores the last in place", async ({
       page,
     }) => {
-      await openDemo(page, "/plan/goals");
-      await deleteGoal(page, "Emergency fund");
+      await openDemo(page, "/settings/rules");
+      const before = await ruleIds(page);
+      await deleteRule(page, "rule2");
       await page.waitForTimeout(800);
-      await deleteGoal(page, "Trip fund");
+      await deleteRule(page, "rule3");
       await expect(page.locator(".toast")).toHaveCount(1);
-      await expect(page.locator(".toast")).toContainText("2 removed");
       await page.getByRole("button", { name: "Undo" }).click();
-      const names = await page
-        .locator(".cards > *")
-        .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
-      expect(names).toEqual(["Emergency fund", "Trip fund", "Down payment", "New laptop"]);
+      await expect.poll(() => ruleIds(page)).toEqual(before.filter((id) => id !== "rule2"));
     });
 
     test("plain z never undoes and Cmd or Ctrl+Z does", async ({ page }) => {
-      await openDemo(page, "/plan/goals");
-      await deleteGoal(page, "Trip fund");
+      await openDemo(page, "/settings/rules");
+      await deleteRule(page, "rule2");
       await page.keyboard.press("z");
-      await expect(goal(page, "Trip fund")).toHaveCount(0);
+      await expect(rule(page, "rule2")).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
       await page.keyboard.press("Shift+z");
-      await expect(goal(page, "Trip fund")).toHaveCount(0);
+      await expect(rule(page, "rule2")).toHaveCount(0);
       await page.keyboard.press("ControlOrMeta+z");
-      await expect(goal(page, "Trip fund")).toBeVisible();
+      await expect(rule(page, "rule2")).toBeVisible();
     });
 
     test("typing or pressing Cmd+Z inside an input never undoes", async ({ page }) => {
-      await openDemo(page, "/plan/goals");
-      await deleteGoal(page, "Trip fund");
-      await page.getByRole("button", { name: "Add goal" }).click();
-      const name = page.locator(".drawer").getByRole("textbox").first();
-      await name.focus();
+      await openDemo(page, "/settings/rules");
+      await deleteRule(page, "rule2");
+      await page.getByRole("button", { name: "New rule" }).click();
+      const field = page.getByRole("complementary").getByRole("textbox").first();
+      await field.focus();
       await page.keyboard.type("zz");
       await page.keyboard.press("ControlOrMeta+z");
       await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
-      await expect(goal(page, "Trip fund")).toHaveCount(0);
+      await expect(rule(page, "rule2")).toHaveCount(0);
     });
   });
 }

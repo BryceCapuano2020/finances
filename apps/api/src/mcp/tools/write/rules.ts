@@ -17,6 +17,8 @@ import { resolveMany } from "./refs.ts";
 
 const HISTORY_DAYS = 730;
 
+const REMOVED_LINK = "link_goal_id was removed. Goals no longer exist, so a rule cannot link one";
+
 const EXAMPLE = {
   criteria: { merchant: { op: "contains", value: "Corner Market" } },
   actions: { set_category_id: "Groceries", add_tags: ["Weekly"] },
@@ -69,6 +71,8 @@ export const saveRuleTool = commandTool<RuleArgs, RuleInput>({
     ...(args.criteria === undefined ? {} : { criteria: snakeKeys(args.criteria) }),
     ...(args.actions === undefined ? {} : { actions: snakeKeys(args.actions) }),
   }),
+  removed: (args) =>
+    Object.keys(snakeKeys(args.actions ?? {})).includes("link_goal_id") ? REMOVED_LINK : null,
   command: saveRule,
   async prepare(args, ctx) {
     const snapshot = await ctx.ledger.snapshot(addDays(ctx.today, -HISTORY_DAYS), ctx.today);

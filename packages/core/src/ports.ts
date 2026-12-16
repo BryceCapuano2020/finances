@@ -3,7 +3,6 @@ import type {
   BudgetLine,
   Category,
   DatedBalance,
-  Goal,
   Holding,
   Insight,
   IsoDate,
@@ -25,7 +24,6 @@ export interface LedgerWriter {
   removeTransactions(ids: string[]): Promise<void>;
   replaceBudget(month: IsoMonth, lines: BudgetLine[]): Promise<void>;
   replaceRecurring(source: SourceName, streams: RecurringStream[]): Promise<void>;
-  replaceGoals(source: SourceName, goals: Goal[]): Promise<void>;
   replaceRules(source: SourceName, rules: Rule[]): Promise<void>;
   replaceHoldings(accountId: string, holdings: Holding[]): Promise<void>;
   replaceNetWorth(source: SourceName, points: NetWorthPoint[]): Promise<void>;

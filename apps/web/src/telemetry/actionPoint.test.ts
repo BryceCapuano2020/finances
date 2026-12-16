@@ -6,7 +6,7 @@ describe("buildActionPoint", () => {
     expect(
       buildActionPoint(
         {
-          action: "plan.set-planned",
+          action: "budget.set-planned",
           startTime: 0,
           processingStart: 12.34,
           processingEnd: 50,
@@ -16,7 +16,7 @@ describe("buildActionPoint", () => {
       ),
     ).toEqual({
       kind: "action",
-      action: "plan.set-planned",
+      action: "budget.set-planned",
       durationMs: 90,
       inputDelayMs: 12.3,
       processingMs: 37.7,
@@ -63,7 +63,7 @@ describe("buildActionPoint", () => {
 
   it("ignores background requests when settling", () => {
     const interaction = {
-      action: "plan.set-planned" as const,
+      action: "budget.set-planned" as const,
       startTime: 100,
       processingStart: 101,
       processingEnd: 110,

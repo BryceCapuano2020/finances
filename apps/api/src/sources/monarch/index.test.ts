@@ -20,7 +20,6 @@ const recorder = () => {
     upsertTransactions: record("transactions"),
     replaceBudget: record("budget"),
     replaceRecurring: record("recurring"),
-    replaceGoals: record("goals"),
     replaceRules: record("rules"),
     replaceHoldings: record("holdings"),
     replaceNetWorth: record("netWorth"),
@@ -91,7 +90,6 @@ it("syncs every entity in FK order and reports counts", async () => {
       transactions: 3,
       budget: 2,
       recurring: 1,
-      goals: 1,
       rules: 2,
     },
   });
@@ -104,7 +102,6 @@ it("syncs every entity in FK order and reports counts", async () => {
     "budget",
     "budget",
     "recurring",
-    "goals",
     "rules",
   ]);
   expect(calls.filter(([n]) => n === "budget").map(([, a]) => a[0])).toEqual([
@@ -112,6 +109,7 @@ it("syncs every entity in FK order and reports counts", async () => {
     "2030-11",
     "2030-12",
   ]);
+  expect(fake.toolCalls.map((c) => c.name)).not.toContain("GetGoals");
   const tx = fake.toolCalls.find((c) => c.name === "GetTransactions");
   expect(tx?.args).toMatchObject({
     start_date: "2030-10-01",

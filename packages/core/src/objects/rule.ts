@@ -43,7 +43,6 @@ export const ruleActionsArgs = {
   set_category_id: { kind: "ref", relation: "category", ...opt },
   set_merchant: { kind: "text", maxLength: 200, ...opt },
   add_tags: { kind: "refs", relation: "tag", ...opt },
-  link_goal_id: { kind: "ref", relation: "goal", ...opt },
   payback_category_id: { kind: "ref", relation: "category", ...opt },
   hide: { kind: "boolean", ...opt },
 } as const satisfies Args;

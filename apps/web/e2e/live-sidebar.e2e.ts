@@ -3,7 +3,7 @@ import { openDemo } from "./helpers.ts";
 
 const ROOMS = [
   { label: "Spending", hash: "#/spending" },
-  { label: "Plan", hash: "#/plan" },
+  { label: "Budget", hash: "#/budget" },
   { label: "Wealth", hash: "#/wealth" },
   { label: "Review", hash: "#/review" },
 ];

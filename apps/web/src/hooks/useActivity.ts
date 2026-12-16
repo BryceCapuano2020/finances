@@ -230,7 +230,9 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
       guarded(sessionKey(run.id), async () => {
         try {
           if (demo) {
-            const pending = sessionPending(batches.filter((b) => b.sessionId === run.id));
+            const pending = batches.filter(
+              (b) => b.sessionId === run.id && !b.undoes && b.undoneBy === undefined,
+            );
             const all = await Promise.all(pending.map(demoUndone));
             setBatches((current) =>
               applyUndo(current, { batches: all.map((r) => r.batch), skipped: [] }),

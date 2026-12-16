@@ -58,7 +58,7 @@ describe("ruleDraft", () => {
     const rule: Rule = {
       id: "r",
       criteria: { statementContains: "ACH", accountIds: ["a", "b"] },
-      actions: { linkGoalId: "g", hide: true },
+      actions: { hide: true },
     };
     const { id: _id, ...body } = rule;
     expect(ruleFromDraft(draftFromRule(rule))).toEqual(body);

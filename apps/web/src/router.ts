@@ -9,7 +9,7 @@ export interface Location {
 export const readLocation = (): Location => {
   if (typeof window === "undefined") return { path: "/spending", params: new URLSearchParams() };
   const here = parseHash(window.location.hash);
-  const target = redirectFor(here.path);
+  const target = redirectFor(here.path, here.params);
   if (target) {
     window.history.replaceState(null, "", redirectHash(target, here.params));
     return parseHash(window.location.hash);

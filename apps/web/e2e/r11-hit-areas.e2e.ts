@@ -22,7 +22,7 @@ const cases: Case[] = [
   },
   {
     name: "Against avg month",
-    route: "/plan",
+    route: "/budget",
     find: (page) => page.getByRole("button", { name: "Against avg month", exact: true }),
   },
   {
@@ -82,14 +82,14 @@ test("a tap just outside the visual edge still lands on the pill", async ({ page
   await expect(week).toHaveClass(/on/);
 });
 
-test("a goal panel icon button keeps its desktop size and a 44px hit area", async ({ page }) => {
+test("a category panel icon button keeps its desktop size and a 44px hit area", async ({
+  page,
+}) => {
   const size = async (width: number) => {
     await page.setViewportSize({ width, height: 900 });
-    await openDemo(page, "/plan/goals");
-    await page.getByRole("button", { name: "Emergency fund" }).click();
-    const close = page
-      .getByRole("complementary", { name: "Emergency fund details" })
-      .getByRole("button", { name: "Close" });
+    await openDemo(page, "/budget");
+    await page.locator("a.plan-link").first().click();
+    const close = page.getByRole("complementary").getByRole("button", { name: "Close" });
     await expect(close).toBeVisible();
     return { close, box: await close.boundingBox() };
   };

@@ -45,7 +45,7 @@ export const MonthHead = ({ title, children }: { title: string; children?: React
   const { step, allowed } = usePeriodStep(["month"]);
   return (
     <header className="page-head">
-      <div className="period-controls month-title" {...action("plan.change-month")}>
+      <div className="period-controls month-title" {...action("budget.change-month")}>
         <Arrow dir={-1} allowed={allowed(-1)} onStep={() => step(-1)} />
         <h1 tabIndex={-1}>{title}</h1>
         <Arrow dir={1} allowed={allowed(1)} onStep={() => step(1)} />

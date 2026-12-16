@@ -20,7 +20,7 @@ test("disabled connection buttons share one grey style", async ({ page }) => {
 
 test("bill names start at the same x at phone width", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   const xs = await group(page, "Bills")
     .locator("tbody .plan-link")
     .evaluateAll((links) => links.map((l) => Math.round(l.getBoundingClientRect().x)));
@@ -29,7 +29,7 @@ test("bill names start at the same x at phone width", async ({ page }) => {
 });
 
 test("sinking funds match the other plan tables", async ({ page }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   const funds = group(page, "Sinking funds");
   const rows = funds.locator("tbody tr");
   expect(await rows.count()).toBeGreaterThan(0);
@@ -55,7 +55,7 @@ test("sinking funds match the other plan tables", async ({ page }) => {
 test("non-monthly rows with no spend and no plan fold into unused whatever their average", async ({
   page,
 }) => {
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   const rows = group(page, "Non-monthly").locator("tbody tr");
   for (const row of await rows.all()) {
     const name = await row.locator("th").first().innerText();
@@ -67,7 +67,7 @@ test("non-monthly rows with no spend and no plan fold into unused whatever their
 test("plan header fits at phone width", async ({ page }) => {
   for (const width of [375, 400, 430, 500, 520]) {
     await page.setViewportSize({ width, height: 800 });
-    await openDemo(page, "/plan");
+    await openDemo(page, "/budget");
     const toggle = page.locator("fieldset.segmented").first();
     const box = await toggle.boundingBox();
     expect((box?.x ?? -1) + (box?.width ?? 0)).toBeLessThanOrEqual(width);

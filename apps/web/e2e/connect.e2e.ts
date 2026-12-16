@@ -57,7 +57,7 @@ test.describe("consent page", () => {
 
   test("Allow with write ticked posts the choice and follows the redirect", async ({ page }) => {
     const posted = await open(page, true);
-    await page.getByText("Edit transactions, rules, plans and goals.").click();
+    await page.getByText("Edit transactions, rules and budgets.").click();
     await expect(page.getByRole("checkbox", { name: "Allow write" })).toBeChecked();
     await page.getByRole("button", { name: "Allow" }).click();
     await expect(page.getByText("Back in the agent")).toBeVisible();
@@ -74,7 +74,7 @@ test.describe("consent page", () => {
 
   test("Deny never grants write, even when ticked", async ({ page }) => {
     const posted = await open(page, true);
-    await page.getByText("Edit transactions, rules, plans and goals.").click();
+    await page.getByText("Edit transactions, rules and budgets.").click();
     await page.getByRole("button", { name: "Deny" }).click();
     await expect(page.getByText("Back in the agent")).toBeVisible();
     expect(posted).toEqual([{ allow: false, write: false, redirect_uri: RETURN }]);

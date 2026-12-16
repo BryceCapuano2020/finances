@@ -75,7 +75,7 @@ describe("activity", () => {
     const restore = demoChanges().find((b) => b.id === "c5");
     if (!restore) throw new Error("missing batch");
     expect(batchSummary(restore, nameOf)).toEqual({
-      what: "Goal New laptop",
+      what: "Rule Gym Row",
       from: null,
       to: "Restored",
     });

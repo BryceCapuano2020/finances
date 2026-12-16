@@ -1,14 +1,12 @@
 import type {
   Category,
   CategoryKind,
-  Goal,
   IsoMonth,
   Rule,
   RuleActions,
   RuleCriteria,
   Variability,
 } from "@finances/core";
-import { isIsoMonth } from "@finances/core";
 import type { AccountPatch } from "../db/ledger-edit.ts";
 import { isoDate } from "../parse.ts";
 import {
@@ -50,7 +48,6 @@ const actionFields: Fields<RuleActions> = {
   setCategoryId: optional(isString),
   setMerchant: optional(isString),
   addTags: optional(listOf(isString)),
-  linkGoalId: optional(isString),
   paybackCategoryId: optional(isString),
   hide: optional(isBoolean),
 };
@@ -66,15 +63,6 @@ const categoryFields: Fields<Omit<Category, "id">> = {
 };
 
 const MAX_ACCOUNT_NAME = 80;
-
-const goalFields: Fields<Omit<Goal, "id">> = {
-  name: isName,
-  targetCents: isCents,
-  currentCents: isCents,
-  monthlyPlannedCents: isCents,
-  accountIds: optional(listOf(isString)),
-  targetMonth: optional((v): v is string => v === "" || (typeof v === "string" && isIsoMonth(v))),
-};
 
 const ruleFields: Fields<Omit<Rule, "id">> = {
   criteria: shaped(criteriaFields),
@@ -104,10 +92,6 @@ export const parseNewCategory = (body: unknown) => {
 export const parseCategoryPatch = (body: unknown) =>
   nonEmpty(parseFields(body, categoryFields, []));
 
-export const parseNewGoal = (body: unknown) => {
-  const fields = parseFields(body, goalFields, ["name", "targetCents"]);
-  return fields && ({ currentCents: 0, monthlyPlannedCents: 0, ...fields } as Omit<Goal, "id">);
-};
 export const parseAccountPatch = (body: unknown) =>
   nonEmpty(
     parseFields<AccountPatch>(
@@ -116,8 +100,6 @@ export const parseAccountPatch = (body: unknown) =>
       [],
     ),
   );
-
-export const parseGoalPatch = (body: unknown) => nonEmpty(parseFields(body, goalFields, []));
 
 export const parseNewRule = (body: unknown) =>
   parseFields(body, ruleFields, ["criteria", "actions"]) as Omit<Rule, "id"> | null;

@@ -58,7 +58,7 @@ test.describe("numbers agree", () => {
   test("1: a rollover row shows Plan, Rollover, Spent and Left = plan + rollover - spent", async ({
     page,
   }) => {
-    await openDemo(page, "/plan");
+    await openDemo(page, "/budget");
     await againstPlan(page);
     await expect(
       planRow(page, "Flexible", "Groceries").getByRole("button", {
@@ -71,7 +71,7 @@ test.describe("numbers agree", () => {
   });
 
   test("1: a negative rollover goes over", async ({ page }) => {
-    await live(page, "/plan", (s) => ({
+    await live(page, "/budget", (s) => ({
       ...s,
       preferences: { ...s.preferences, planCompare: "plan" } as Snapshot["preferences"],
       budget: s.budget.map((l) =>
@@ -91,7 +91,7 @@ test.describe("numbers agree", () => {
   test("2 and 3: section headers and top figures are the sums of what is shown", async ({
     page,
   }) => {
-    await openDemo(page, "/plan");
+    await openDemo(page, "/budget");
     await againstPlan(page);
     const flexible = page.locator('section.card[aria-label="Flexible"] tbody tr');
     const plans = await flexible.locator('td[data-label="Plan"] button').allInnerTexts();
@@ -187,7 +187,7 @@ test.describe("numbers agree", () => {
   test("6: editing a bill plan moves the row and the header at once, and persists", async ({
     page,
   }) => {
-    await openDemo(page, "/plan");
+    await openDemo(page, "/budget");
     await againstPlan(page);
     const head = aside(page, "Bills");
     const [paid, total] = (await head.innerText()).split(" of ").map(dollars);
@@ -219,7 +219,7 @@ test.describe("numbers agree", () => {
   test("7: a payment far over the plan leaves the bill unpaid and counts as spending", async ({
     page,
   }) => {
-    await live(page, "/plan", (s) => ({
+    await live(page, "/budget", (s) => ({
       ...s,
       preferences: { ...s.preferences, planCompare: "plan" } as Snapshot["preferences"],
       transactions: s.transactions.map((t) =>
@@ -256,7 +256,7 @@ test.describe("numbers agree", () => {
     const breakdown = await page
       .locator('section.breakdown li[data-category="Uncategorized"] > .amount')
       .innerText();
-    await openDemo(page, "/plan");
+    await openDemo(page, "/budget");
     await againstPlan(page);
     await expect(cell(page, "Unplanned", "Uncategorized", "Spent")).toHaveText(breakdown);
   });
@@ -294,7 +294,7 @@ test.describe("numbers agree", () => {
   });
 
   test("1: an unplanned category with spending shows Set and its amount over", async ({ page }) => {
-    await live(page, "/plan", (s) => ({
+    await live(page, "/budget", (s) => ({
       ...s,
       preferences: { ...s.preferences, planCompare: "plan" } as Snapshot["preferences"],
       budget: s.budget.map((l) =>
@@ -318,7 +318,7 @@ test.describe("numbers agree", () => {
         page,
       }) => {
         await page.setViewportSize({ width, height: 900 });
-        await live(page, "/plan", (s) => ({
+        await live(page, "/budget", (s) => ({
           ...s,
           preferences: { ...s.preferences, planCompare: "plan" } as Snapshot["preferences"],
           budget: s.budget.map((l) =>

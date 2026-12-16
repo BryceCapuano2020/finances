@@ -71,7 +71,7 @@ test("hover on a Breakdown name still shows the sparkline", async ({ page }) => 
 
 test("a Plan category name opens the panel, and the page URL works at 375", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await openDemo(page, "/plan");
+  await openDemo(page, "/budget");
   const link = page.locator("[data-open-category]").first();
   const id = (await link.getAttribute("data-open-category")) ?? "";
   await link.click();
@@ -145,7 +145,7 @@ test.describe("verifier fixes", () => {
   });
 
   test("Plan Bills rows open the category object", async ({ page }) => {
-    await openDemo(page, "/plan");
+    await openDemo(page, "/budget");
     await page
       .getByRole("region", { name: "Bills" })
       .locator("[data-open-category]")

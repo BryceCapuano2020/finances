@@ -34,7 +34,6 @@ const snapshot = (transactions: Transaction[]): Snapshot =>
     transactions,
     budget: [],
     recurring: [],
-    goals: [],
     rules: [],
     holdings: [],
   }) as Snapshot;
