@@ -1,0 +1,106 @@
+import { addMonths } from "../dates.ts";
+import type { Cents, IsoDate, IsoMonth, Snapshot } from "../domain.ts";
+import { categoryAverages } from "./averages.ts";
+import { vsAverageCents } from "./figures.ts";
+import { budgetFor } from "./for-month.ts";
+import { countedSpending, spentCents } from "./spend.ts";
+
+export const CATEGORY_MONTHS = 12;
+const TOP_MERCHANTS = 5;
+
+export interface CategoryMonth {
+  month: IsoMonth;
+  cents: Cents;
+  plannedCents: Cents;
+}
+
+export interface CategoryPace {
+  spentCents: Cents;
+  plannedCents: Cents;
+  capCents: Cents;
+  avgMonthCents: Cents;
+  avgToDateCents: Cents;
+  against: "plan" | "avg" | null;
+  gapCents: Cents;
+}
+
+export interface MerchantSpend {
+  name: string;
+  cents: Cents;
+}
+
+const ofCategory = (snapshot: Snapshot, categoryId: string, month: IsoMonth) =>
+  countedSpending(snapshot, month, true).filter((t) => t.categoryId === categoryId);
+
+export const categoryMonthly = (
+  snapshot: Snapshot,
+  categoryId: string,
+  month: IsoMonth,
+): CategoryMonth[] =>
+  Array.from({ length: CATEGORY_MONTHS }, (_, i) => {
+    const m = addMonths(month, i + 1 - CATEGORY_MONTHS);
+    return {
+      month: m,
+      cents: spentCents(ofCategory(snapshot, categoryId, m)),
+      plannedCents: snapshot.budget
+        .filter((l) => l.month === m && l.categoryId === categoryId)
+        .reduce((sum, l) => sum + l.plannedCents, 0),
+    };
+  });
+
+export const categoryPace = (
+  snapshot: Snapshot,
+  categoryId: string,
+  month: IsoMonth,
+  today: IsoDate,
+): CategoryPace => {
+  const spent = spentCents(ofCategory(snapshot, categoryId, month));
+  const line = budgetFor(snapshot, month).find((l) => l.categoryId === categoryId);
+  const plannedCents = line?.plannedCents ?? 0;
+  const capCents = plannedCents + (line?.rolloverCents ?? 0);
+  const average = categoryAverages(snapshot, month, today).find((a) => a.categoryId === categoryId);
+  const avgMonthCents = average?.avgMonthCents ?? 0;
+  const avgToDateCents = average?.avgToDateCents ?? 0;
+  if (capCents > 0)
+    return {
+      spentCents: spent,
+      plannedCents,
+      capCents,
+      avgMonthCents,
+      avgToDateCents,
+      against: "plan",
+      gapCents: spent - capCents,
+    };
+  return {
+    spentCents: spent,
+    plannedCents,
+    capCents,
+    avgMonthCents,
+    avgToDateCents,
+    against: avgToDateCents > 0 ? "avg" : null,
+    gapCents: avgToDateCents > 0 ? vsAverageCents(spent, avgToDateCents) : 0,
+  };
+};
+
+const rank = (rows: { merchant: string; amountCents: number }[]): MerchantSpend[] => {
+  const totals = new Map<string, Cents>();
+  for (const r of rows) totals.set(r.merchant, (totals.get(r.merchant) ?? 0) - r.amountCents);
+  return [...totals]
+    .map(([name, cents]) => ({ name, cents }))
+    .filter((m) => m.cents > 0)
+    .sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name))
+    .slice(0, TOP_MERCHANTS);
+};
+
+export const categoryTopMerchants = (
+  snapshot: Snapshot,
+  categoryId: string,
+  month: IsoMonth,
+): { month: MerchantSpend[]; year: MerchantSpend[] } => ({
+  month: rank(ofCategory(snapshot, categoryId, month)),
+  year: rank(
+    Array.from({ length: CATEGORY_MONTHS }, (_, i) =>
+      ofCategory(snapshot, categoryId, addMonths(month, i + 1 - CATEGORY_MONTHS)),
+    ).flat(),
+  ),
+});

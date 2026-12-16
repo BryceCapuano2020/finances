@@ -1,5 +1,6 @@
-import { type ObjectTarget, objectOfPath, panelObject } from "../../lib/hashRoute.ts";
+import { type ObjectTarget, objectOfPath, panelKey, panelObject } from "../../lib/hashRoute.ts";
 import { setParams, useLocation } from "../../router.ts";
+import { CategoryObject } from "./CategoryObject.tsx";
 import { GoalObject } from "./GoalObject.tsx";
 import { MerchantObject } from "./MerchantObject.tsx";
 
@@ -9,7 +10,9 @@ export interface ObjectProps {
   onClose: () => void;
 }
 
-const OBJECTS = { merchant: MerchantObject, goal: GoalObject };
+const CATEGORY_EDITOR = "/settings/categories";
+
+const OBJECTS = { merchant: MerchantObject, goal: GoalObject, category: CategoryObject };
 
 const ObjectBody = ({ target, ...rest }: Omit<ObjectProps, "id"> & { target: ObjectTarget }) => {
   const Body = OBJECTS[target.kind];
@@ -19,11 +22,12 @@ const ObjectBody = ({ target, ...rest }: Omit<ObjectProps, "id"> & { target: Obj
 export const ObjectPanel = () => {
   const { path, params } = useLocation();
   const target = panelObject(params);
-  if (!target || objectOfPath(path)) return null;
+  if (!target || objectOfPath(path) || path === CATEGORY_EDITOR) return null;
   const close = () => {
     const next = new URLSearchParams(params);
-    next.delete(target.kind);
+    next.delete(panelKey(target));
     next.delete("via");
+    next.delete("month");
     setParams(next, "push");
   };
   return (

@@ -56,12 +56,17 @@ for (const width of [1440, 375]) {
       expect(texts.some((t) => t.startsWith("$"))).toBe(true);
     });
 
-    test("a breakdown row opens a list that totals the row", async ({ page }) => {
+    test("a breakdown row opens the category object, whose transactions link totals the row (specs/category-object.md)", async ({
+      page,
+    }) => {
       await openDemo(page, "/spending");
       const row = page.locator(".breakdown li[data-category]:has(a.name)").first();
       const amount = (await row.locator(".amount").innerText()).trim();
       await row.evaluate((el) => el.scrollIntoView({ block: "center" }));
       await row.locator("a.name").click();
+      await page
+        .locator(".obj-panel [data-all-transactions], .obj-page [data-all-transactions]")
+        .click();
       await expect(page).toHaveURL(/spending\/transactions\?.*counted=/);
       await expect(page.locator('.hero-fig:has-text("Spent in") .value')).toHaveText(amount);
       await expect(page.locator(".tx-block").first()).toBeVisible();

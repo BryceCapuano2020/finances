@@ -15,3 +15,4 @@ coverage/
 *.key
 .dev.vars*
 !.dev.vars.example
+test-results/

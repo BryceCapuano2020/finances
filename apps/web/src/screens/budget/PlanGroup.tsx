@@ -1,6 +1,7 @@
 import type { FlexibleAverage, IsoMonth, PlanFigure, Variability } from "@finances/core";
 import { monthOf, planFigure, planSums } from "@finances/core";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
+import { CategoryLink } from "../../components/CategoryLink.tsx";
 import { CategoryTrend } from "../../components/CategoryTrend.tsx";
 import { CompareChip } from "../../components/CompareChip.tsx";
 import { Card, ProgressBar } from "../../components/ui.tsx";
@@ -205,9 +206,9 @@ export const PlanGroup = ({
                   </a>
                 ) : (
                   <CategoryTrend id={r.id} name={r.name} month={month}>
-                    <a className="plan-link" href={breakdownHref(month, r.id)}>
+                    <CategoryLink className="plan-link" id={r.id} month={month}>
                       {r.name}
-                    </a>
+                    </CategoryLink>
                   </CategoryTrend>
                 )}
                 {typeOf?.(r.id) ? (

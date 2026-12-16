@@ -40,7 +40,9 @@ export const Drawer = ({
         ref={leaveRef}
         className="drawer-scrim"
         aria-hidden="true"
-        onClick={() => close.current(true)}
+        onClick={(e) => {
+          if (e.detail < 2) close.current(true);
+        }}
       />
       <aside
         ref={attach}

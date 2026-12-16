@@ -51,6 +51,17 @@ describe("change routes", () => {
     expect(other.body.batches).toHaveLength(1);
   });
 
+  it("filters batches to one category by its plan edits", async () => {
+    const { send } = await setup();
+    await send("PUT", "/budget/2030-01/c1", { plannedCents: 100 });
+    await send("PUT", "/budget/2030-01/c2", { plannedCents: 300 });
+    const mine = await send("GET", "/changes?object=category&id=c1");
+    expect(mine.body.batches).toHaveLength(1);
+    expect(mine.body.batches[0].rows).toHaveLength(1);
+    expect(mine.body.batches[0].rows[0]).toMatchObject({ entity: "budget_line" });
+    expect((await send("GET", "/changes?object=category&id=none")).body.batches).toHaveLength(0);
+  });
+
   it("filters batches to one merchant by the transactions it touched", async () => {
     const { send } = await setup();
     await send("PATCH", "/transactions/t1", { categoryId: "c2" });

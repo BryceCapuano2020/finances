@@ -1,9 +1,9 @@
 import { billShownCents, type IsoMonth } from "@finances/core";
 import { Check, Clock } from "lucide-react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
+import { CategoryLink } from "../../components/CategoryLink.tsx";
 import { Card } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
-import { breakdownHref } from "../../lib/countedList.ts";
 import { shortDate } from "../../lib/dates.ts";
 import { billStatus, type ChecklistRow } from "../../lib/fixedChecklist.ts";
 import { formatDollars } from "../../lib/format.ts";
@@ -52,9 +52,9 @@ export const FixedChecklist = ({
               <span className="plan-icon">
                 <CategoryIcon name={r.name} group={r.group} size={15} />
               </span>
-              <a className="plan-link" href={breakdownHref(month, r.id)}>
+              <CategoryLink className="plan-link" id={r.id} month={month}>
                 {r.name}
-              </a>
+              </CategoryLink>
             </th>
             <td />
             <td className="num r muted">{r.date ? shortDate(r.date) : null}</td>

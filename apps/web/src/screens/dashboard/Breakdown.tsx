@@ -2,11 +2,11 @@ import type { BreakdownSlice, Transaction } from "@finances/core";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
+import { CategoryLink } from "../../components/CategoryLink.tsx";
 import { CategoryTrend } from "../../components/CategoryTrend.tsx";
 import { Reveal } from "../../components/Reveal.tsx";
 import { TransactionLink } from "../../components/TransactionLink.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
-import { breakdownHref } from "../../lib/countedList.ts";
 import { formatNet, formatSigned, rowsToTotal } from "../../lib/format.ts";
 import { tintFor } from "../../lib/hero.ts";
 import { brandTransactions } from "../../lib/merchant.ts";
@@ -67,10 +67,10 @@ export const Breakdown = ({ slices }: { slices: BreakdownSlice[] }) => {
               </span>
               {s.categoryId ? (
                 <CategoryTrend id={s.categoryId} name={s.name} month={month}>
-                  <a className="name" href={breakdownHref(month, s.categoryId)}>
+                  <CategoryLink className="name" id={s.categoryId} month={month}>
                     {s.name}
                     <span aria-hidden="true" style={{ position: "absolute", inset: 0 }} />
-                  </a>
+                  </CategoryLink>
                 </CategoryTrend>
               ) : (
                 <button
@@ -117,9 +117,9 @@ export const Breakdown = ({ slices }: { slices: BreakdownSlice[] }) => {
                         {c.rows ? (
                           <span className="name">{c.name}</span>
                         ) : (
-                          <a className="name" href={breakdownHref(month, c.categoryId ?? "")}>
+                          <CategoryLink className="name" id={c.categoryId ?? ""} month={month}>
                             {c.name}
-                          </a>
+                          </CategoryLink>
                         )}
                         <span className="bar-track" aria-hidden="true">
                           {c.cents > 0 ? (

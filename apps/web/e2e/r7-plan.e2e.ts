@@ -112,9 +112,12 @@ test("removing a fund offers Undo and an empty card has no table", async ({ page
   await expect(page.getByRole("button", { name: "Remove fund Travel" })).toBeVisible();
 });
 
-test("a category name opens its transactions for the month", async ({ page }) => {
+test("a category name opens the category object, which links to its transactions for the month (specs/category-object.md)", async ({
+  page,
+}) => {
   await openDemo(page, "/plan");
   await row(page, "Flexible", "Groceries").getByRole("link", { name: "Groceries" }).click();
+  await page.locator(".obj-panel [data-all-transactions]").click();
   await expect(page).toHaveURL(/transactions\?cat=.*counted=2030-12/);
 });
 

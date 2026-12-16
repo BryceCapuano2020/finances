@@ -33,9 +33,18 @@ export interface ObjectScope {
   tables: string;
   key: string | null;
   label: string | null;
+  planCategory: string | null;
 }
 
 export const objectScope = ({ kind, id }: ObjectRef): ObjectScope =>
   kind === "merchant"
-    ? { tables: JSON.stringify(tablesOf("transaction")), key: null, label: id }
-    : { tables: JSON.stringify(tablesOf(kind)), key: JSON.stringify([id]), label: null };
+    ? { tables: JSON.stringify(tablesOf("transaction")), key: null, label: id, planCategory: null }
+    : {
+        tables: JSON.stringify([
+          ...tablesOf(kind),
+          ...(kind === "category" ? ["budget_lines"] : []),
+        ]),
+        key: JSON.stringify([id]),
+        label: null,
+        planCategory: kind === "category" ? id : null,
+      };

@@ -2417,6 +2417,7 @@ div.stale {
   }
   :is(a, button, select, textarea, summary, input:not([type="checkbox"], [type="radio"])):not(
     #hit,
+    .year-bar,
     .segmented button,
     button.chip,
     .btn.ghost,
@@ -3180,6 +3181,14 @@ main:focus {
   right: 0;
   height: 1.5px;
   background: repeating-linear-gradient(90deg, var(--text-3) 0 5px, transparent 5px 9px);
+  pointer-events: none;
+}
+.year-plan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  background: var(--accent);
   pointer-events: none;
 }
 .year-bar {

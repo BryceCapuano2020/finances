@@ -39,6 +39,7 @@ test.describe("one net rule", () => {
     expect(breakdown).not.toBe("");
     const row = slice.getByRole("link", { name: "Shopping" });
     await row.click();
+    await page.locator(".obj-panel [data-all-transactions]").click();
     await expect(page).toHaveURL(/counted=/);
     await expect(
       page.locator(".hero-fig").filter({ hasText: "Spent in" }).locator(".value"),

@@ -16,20 +16,24 @@ export const MonthBars = ({
   selected,
   current,
   projectedCents,
+  planCents,
   isOff,
   onPick,
   onScrub,
   tip = true,
+  tapReadout = false,
 }: {
   bars: BarDatum[];
   avgCents: number;
   selected?: string | undefined;
   current?: string | undefined;
   projectedCents?: number | undefined;
+  planCents?: number | undefined;
   isOff?: (key: string) => boolean;
   onPick?: (key: string) => void;
   onScrub?: (key: string | null) => void;
   tip?: boolean;
+  tapReadout?: boolean;
 }) => {
   const phone = usePhone();
   const box = useRef<HTMLDivElement>(null);
@@ -39,7 +43,13 @@ export const MonthBars = ({
     window.addEventListener("scroll", hide, { capture: true, passive: true });
     return () => window.removeEventListener("scroll", hide, { capture: true });
   }, []);
-  const peak = Math.max(1, avgCents, projectedCents ?? 0, ...bars.map((b) => b.cents));
+  const peak = Math.max(
+    1,
+    avgCents,
+    projectedCents ?? 0,
+    planCents ?? 0,
+    ...bars.map((b) => b.cents),
+  );
   const show = (target: HTMLElement, bar: BarDatum) => {
     onScrub?.(bar.key);
     if (!tip) return;
@@ -63,6 +73,14 @@ export const MonthBars = ({
           style={{ bottom: `calc(var(--year-label) + var(--year-plot) * ${avgCents / peak})` }}
           aria-hidden="true"
         />
+        {planCents ? (
+          <div
+            className="year-plan"
+            data-testid="plan-line"
+            style={{ bottom: `calc(var(--year-label) + var(--year-plot) * ${planCents / peak})` }}
+            aria-hidden="true"
+          />
+        ) : null}
         {bars.map((b) => {
           const isSelected = selected === b.key;
           const className = `year-bar ${isSelected ? "selected" : ""} ${current === b.key ? "current" : ""} ${b.cents > avgCents ? "over" : ""}`;
@@ -84,6 +102,22 @@ export const MonthBars = ({
               </span>
             </>
           );
+          if (phone && tapReadout)
+            return (
+              <button
+                key={b.key}
+                type="button"
+                className={className}
+                aria-label={b.label}
+                aria-pressed={selected === b.key}
+                onClick={() => {
+                  onScrub?.(b.key);
+                  onPick?.(b.key);
+                }}
+              >
+                {inner}
+              </button>
+            );
           if (phone)
             return (
               <div key={b.key} role="img" className={className} aria-label={b.label}>

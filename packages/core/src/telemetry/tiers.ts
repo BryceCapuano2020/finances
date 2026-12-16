@@ -25,6 +25,7 @@ export const ACTION_TIERS: Record<ActionName, Tier> = {
   "plan.set-planned": "inPlace",
   "plan.change-month": "dataSwap",
   "goals.open": "inPlace",
+  "category.open": "inPlace",
   "wealth.change-range": "dataSwap",
   "rules.save": "inPlace",
   "search.open": "inPlace",
