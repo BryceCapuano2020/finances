@@ -193,6 +193,13 @@ describe("wealthAxis", () => {
     expect(axis.ticks.find((t) => t.cents === 0)?.label).toBe("$0");
   });
 
+  it("stops one tick below the debt minimum", () => {
+    const axis = wealthAxis(-861_500, 17_640_000);
+    expect(axis.lo).toBe(-2_500_000);
+    expect(axis.ticks[0]?.cents).toBe(-2_500_000);
+    expect(axis.ticks[1]?.cents).toBe(0);
+  });
+
   it("stops at zero without debt", () => {
     const axis = wealthAxis(0, 5_000_000);
     expect(Math.min(...axis.ticks.map((t) => t.cents))).toBe(0);

@@ -5,7 +5,7 @@ import { formatAxis } from "../money.ts";
 import { isDebt } from "./groups.ts";
 import { type NetWorthRange, rangeStart } from "./view.ts";
 
-const AXIS_TICKS = 5;
+const AXIS_TICKS = 8;
 
 export type WealthBand = "cash" | "investments" | "other" | "debt";
 

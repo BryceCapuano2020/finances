@@ -3142,12 +3142,17 @@ main:focus {
 .wealth-table thead th:not(:first-child) {
   text-align: right;
 }
+.wealth-year {
+  display: block;
+  font-size: 11px;
+  color: var(--text-3);
+}
 @media (max-width: 520px) {
   .wealth-table {
     font-size: 12px;
   }
   .wealth-table :is(th, td) {
-    padding: var(--s1) 3px;
+    padding: var(--s1) 2px;
   }
 }
 

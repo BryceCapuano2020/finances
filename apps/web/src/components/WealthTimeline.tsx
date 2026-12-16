@@ -10,7 +10,8 @@ import { SERIES_COLOR, StackedAreaChart } from "../charts/StackedAreaChart.tsx";
 import { shortDate } from "../lib/dates.ts";
 import { formatDollars } from "../lib/format.ts";
 
-const chartName = (range: NetWorthRange) => `Net worth by cash, investments and debt over ${range}`;
+const chartName = (range: NetWorthRange) =>
+  `Net worth by cash, investments and debt over ${range === "ALL" ? "all time" : range}`;
 
 const Legend = ({ timeline }: { timeline: Timeline }) => {
   const day = timeline.days.at(-1);
@@ -43,10 +44,11 @@ const WealthTable = ({ timeline, range }: { timeline: Timeline; range: NetWorthR
     },
     timeline,
   );
+  const rows = wealthTableRows(timeline.days, range);
   return (
     <div className="wealth-table-wrap">
       <table className="wealth-table num">
-        <caption>{chartName(range)}</caption>
+        <caption className="sr">{chartName(range)}</caption>
         <thead>
           <tr>
             <th scope="col">Date</th>
@@ -58,10 +60,13 @@ const WealthTable = ({ timeline, range }: { timeline: Timeline; range: NetWorthR
           </tr>
         </thead>
         <tbody>
-          {wealthTableRows(timeline.days, range).map((day) => (
+          {rows.map((day, i) => (
             <tr key={day.date} data-date={day.date}>
               <th scope="row">
-                {shortDate(day.date)} {day.date.slice(0, 4)}
+                {shortDate(day.date)}
+                {day.date.slice(0, 4) !== rows[i - 1]?.date.slice(0, 4) ? (
+                  <span className="wealth-year">{day.date.slice(0, 4)}</span>
+                ) : null}
               </th>
               {wealthRows(day, timeline).map((r) => (
                 <td key={r.key}>{formatDollars(r.cents)}</td>

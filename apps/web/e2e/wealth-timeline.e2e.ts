@@ -184,6 +184,7 @@ test.describe("wealth timeline at 1440", () => {
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await expect(card(page).locator(".hchart")).toHaveCount(0);
+    await expect(card(page).locator("caption")).toHaveClass("sr");
     await expect(card(page).locator("caption")).toHaveText(
       "Net worth by cash, investments and debt over 1Y",
     );
@@ -261,6 +262,33 @@ for (const width of [390, 375]) {
       for (const range of RANGES) {
         await pickRange(page, range);
         await expectEndLabelsClear(page);
+      }
+    });
+
+    test("the table fits without clipping or page scroll", async ({ page }) => {
+      await openDemo(page, "/wealth");
+      await card(page).getByRole("button", { name: "Table" }).click();
+      for (const range of ["1M", "ALL"]) {
+        await card(page)
+          .getByRole("group", { name: "Range" })
+          .getByRole("button", { name: range, exact: true })
+          .click();
+        const clipped = await card(page)
+          .locator("th, td")
+          .evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).length);
+        expect(clipped).toBe(0);
+        const wrap = await card(page)
+          .locator(".wealth-table-wrap")
+          .evaluate((e) => ({
+            scroll: e.scrollWidth,
+            client: e.clientWidth,
+          }));
+        expect(wrap.scroll).toBeLessThanOrEqual(wrap.client);
+        const page_ = await page.evaluate(() => ({
+          scroll: document.documentElement.scrollWidth,
+          width: window.innerWidth,
+        }));
+        expect(page_.scroll).toBe(page_.width);
       }
     });
 
