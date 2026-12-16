@@ -1,28 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ledger, spend } from "../budget/fixtures.ts";
-import type { NetWorthPoint } from "../domain.ts";
-import { account, category, line, tx } from "../insights/testkit.ts";
+import { ledger } from "../budget/fixtures.ts";
+import { tx } from "../insights/testkit.ts";
 import { OVERVIEW_RECENT, recentTransactions } from "./overview.ts";
 import { periodOf } from "./period.ts";
 
 const TODAY = "2026-12-12";
 const month = periodOf("month", TODAY);
-
-const snapshot = ledger({
-  accounts: [
-    account({ id: "a1", balanceCents: 50_000 }),
-    account({ id: "a2", balanceCents: 20_000 }),
-    account({ id: "old", balanceCents: 99_000, closedOn: "2026-06-01" }),
-  ],
-  categories: [category({ id: "dining", variability: "flexible" })],
-  transactions: [spend("s1", "2026-12-02", 3000)],
-  budget: [line({ categoryId: "dining", plannedCents: 10_000 })],
-});
-const points: NetWorthPoint[] = [
-  { date: "2026-11-29", assetsCents: 60_000, liabilitiesCents: 0 },
-  { date: "2026-11-30", assetsCents: 80_000, liabilitiesCents: -20_000 },
-  { date: "2026-12-05", assetsCents: 75_000, liabilitiesCents: 0 },
-];
 
 describe("recentTransactions", () => {
   const rows = (n: number) =>

@@ -217,9 +217,7 @@ const Calendar = ({ period, lower }: { period: Period; lower: ReactNode }) => {
                   <span className="num cal-amt pos">{formatNet(d.spentCents)}</span>
                 ) : null}
                 {future ? (
-                  <span className="num cal-amt muted">
-                    {formatDollars(d.futureBillCents)}
-                  </span>
+                  <span className="num cal-amt muted">{formatDollars(d.futureBillCents)}</span>
                 ) : null}
               </button>
             );

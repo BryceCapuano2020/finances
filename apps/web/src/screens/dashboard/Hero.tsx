@@ -88,7 +88,9 @@ export const Hero = () => {
   const projection = curve && projectedCents !== null ? landedAt(curve, projectedCents) : curve;
   const shown = difference ? formatSigned(gapAt) : formatNet(cmp.current[index] ?? cmp.spentCents);
   const leadLabel = difference ? `Against ${versus}` : "Flexible spent";
-  const breakdown = <Breakdown view={breakdownView(snapshot, period.start, period.end, viewOptions())} />;
+  const breakdown = (
+    <Breakdown view={breakdownView(snapshot, period.start, period.end, viewOptions())} />
+  );
   const planLeft = strip.planLeftCents;
   const planned = monthly && figures.flexPlanCents > 0;
   return (

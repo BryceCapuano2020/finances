@@ -1,9 +1,9 @@
 import { heroFigures } from "../budget/hero.ts";
 import { addMonths, monthEnd, monthOf } from "../dates.ts";
 import type { Cents, IsoDate, NetWorthPoint, Snapshot } from "../domain.ts";
-import { reviewQueue } from "../review/queue.ts";
-import { type Period } from "../period/period.ts";
+import type { Period } from "../period/period.ts";
 import { roomFigures } from "../period/rooms.ts";
+import { reviewQueue } from "../review/queue.ts";
 import { billsView } from "./bills.ts";
 import { shownCents, type ViewOptions } from "./rounding.ts";
 
@@ -48,9 +48,9 @@ export const overviewStrip = (
   const netWorthCents = roomFigures(snapshot, today).wealth.netWorthCents;
   const count = reviewQueue(snapshot).length;
   return {
-    planLeftCents:
-      hero && hero.flexPlanCents > 0 ? shownCents(hero.flexLeftCents, whole) : null,
-    billsLeftCents: monthly && !past ? billsView(snapshot, month, today, { whole }).leftCents : null,
+    planLeftCents: hero && hero.flexPlanCents > 0 ? shownCents(hero.flexLeftCents, whole) : null,
+    billsLeftCents:
+      monthly && !past ? billsView(snapshot, month, today, { whole }).leftCents : null,
     daysLeft: hero && !past && !upcoming ? hero.daysLeft : null,
     netWorthCents: shownCents(netWorthCents, whole),
     netWorthChangeCents: shownChange(changeSinceLastMonth(history, netWorthCents, today), whole),
