@@ -873,11 +873,6 @@ button.chip[aria-pressed="true"] {
 .plan-table td.r {
   white-space: nowrap;
 }
-.plan-roll {
-  display: block;
-  font-size: 12px;
-  line-height: 16px;
-}
 .plan-static {
   font-size: 14px;
 }

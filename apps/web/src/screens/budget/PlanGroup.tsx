@@ -174,12 +174,8 @@ export const PlanGroup = ({
                 <span className="plan-icon">
                   <CategoryIcon name={r.name} group={r.group} size={15} />
                 </span>
-                {r.hidden ? (
+                {r.hidden || r.id === UNCATEGORIZED_ROW ? (
                   <span className="plan-link">{r.name}</span>
-                ) : r.id === UNCATEGORIZED_ROW ? (
-                  <a className="plan-link" href={breakdownHref(month, r.id)}>
-                    {r.name}
-                  </a>
                 ) : (
                   <CategoryTrend id={r.id} name={r.name} month={month}>
                     <CategoryLink className="plan-link" id={r.id} month={month}>
@@ -218,7 +214,7 @@ export const PlanGroup = ({
                 onPlanned={(cents) => onPlanned(r.id, cents)}
               />
               <td className="r">
-                {editing && !r.hidden ? (
+                {editing && !r.hidden && r.id !== UNCATEGORIZED_ROW ? (
                   <Switch
                     label={`Include ${r.name}`}
                     checked={!off.includes(r.id)}

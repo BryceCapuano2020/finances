@@ -437,5 +437,8 @@ test("an uncategorized charge shows as its own row, netted with uncategorized mo
   await expect(row).toHaveCount(1);
   await expect(row.locator("td").nth(1)).toHaveText("$98");
   await expect(row.locator("a")).toHaveCount(0);
-  await expect(page.locator('section[aria-label="Budget pace"]')).toContainText("+$189");
+  await expect(
+    page.locator('section[aria-label="Budget pace"]'),
+    "check 10 nets the +$50 uncategorized money in",
+  ).toContainText("+$239");
 });
