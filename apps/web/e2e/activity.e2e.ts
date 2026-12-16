@@ -65,11 +65,10 @@ test.describe("activity", () => {
     const reach = await venmo.evaluate((li) => {
       const row = li.querySelector(".act-row")?.getBoundingClientRect();
       const undo = li.querySelector(".act-action button")?.getBoundingClientRect();
-      const color = getComputedStyle(li.querySelector(".act-row") as Element).backgroundColor;
-      return { covers: (row?.right ?? 0) >= (undo?.right ?? 1), color };
+      return (row?.right ?? 0) >= (undo?.right ?? 1);
     });
-    expect(reach.covers).toBe(true);
-    expect(reach.color).not.toBe("rgba(0, 0, 0, 0)");
+    expect(reach).toBe(true);
+    await expect(venmo.locator(".act-row")).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await venmo.getByRole("button", { name: "3 more" }).click();
     await expect(venmo.locator("tbody tr")).toHaveCount(8);
     await expect(venmo.getByRole("button", { name: /more/ })).toHaveCount(0);

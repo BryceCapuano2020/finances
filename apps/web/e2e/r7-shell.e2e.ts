@@ -345,3 +345,13 @@ test.describe("toasts", () => {
     await expect(toast).toHaveCount(1);
   });
 });
+
+test("the sheet opened in the same task as a navigation stays open", async ({ page }) => {
+  await openDemo(page, "/review");
+  await page.evaluate(() => {
+    window.location.hash = "#/spending";
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "?", bubbles: true }));
+  });
+  await expect(sheet(page)).toBeVisible();
+  expect(await hash(page)).toBe("#/spending");
+});

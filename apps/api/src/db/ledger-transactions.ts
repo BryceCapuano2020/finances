@@ -4,6 +4,7 @@ export type ListQuery = TransactionQuery & {
   accountId?: string;
   limit: number;
   offset?: number;
+  before?: { date: string; id: string };
   openOnly?: boolean;
 };
 

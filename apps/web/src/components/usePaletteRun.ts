@@ -5,9 +5,11 @@ import { type Data, DataContext } from "../data.tsx";
 import { patchAccount } from "../lib/accountEdits.ts";
 import { delayedCommit } from "../lib/delayedCommit.ts";
 import { saveCategory } from "../lib/edits.ts";
+import { announceListEdits } from "../lib/listEdits.ts";
 import type { Transaction } from "../lib/merchant.ts";
 import { forgetMerge, recordMerge } from "../lib/mergedCategories.ts";
 import type { PaletteCommand } from "../lib/paletteCommands.ts";
+import { categoryUndo } from "../lib/transactionPatch.ts";
 import { mergeCategoryInto } from "../screens/categories/merge.ts";
 import { type ToastApi, useToast } from "./Toast.tsx";
 
@@ -18,6 +20,12 @@ const runner = ({ snapshot, demo, editSnapshot, refresh }: Data, toast: ToastApi
     );
     const splitIds = new Set([...before.values()].filter(isSplit).map((t) => t.id));
     const movable = (t: Transaction) => before.has(t.id) && !splitIds.has(t.id);
+    const moved = c.ids.filter((id) => before.has(id) && !splitIds.has(id));
+    const restore = () =>
+      moved.flatMap((id) => {
+        const t = before.get(id);
+        return t ? [{ id, patch: categoryUndo(t) }] : [];
+      });
     const patch = (change: (t: Transaction) => Transaction) =>
       editSnapshot(
         (s) => ({ ...s, transactions: s.transactions.map((t) => (movable(t) ? change(t) : t)) }),
@@ -32,20 +40,25 @@ const runner = ({ snapshot, demo, editSnapshot, refresh }: Data, toast: ToastApi
         run: async () => {
           if (changeId) await postJson(`/api/changes/${changeId}/undo`).catch(() => {});
           patch((t) => before.get(t.id) ?? t);
+          announceListEdits(restore());
           if (changeId) await refresh();
         },
       });
     };
     patch((t) => ({ ...t, categoryId: c.categoryId, categoryFromUser: true }));
+    announceListEdits(
+      moved.map((id) => ({ id, patch: { categoryId: c.categoryId, categoryFromUser: true } })),
+    );
     if (demo) return done(null, splitIds.size);
     patchJson<{ changeId: string | null; skipped?: unknown[] }>("/api/transactions", {
       ids: c.ids,
       set: { categoryId: c.categoryId },
     })
       .then((r) => done(r.changeId, r.skipped?.length ?? 0))
-      .catch((e) => {
+      .catch(async (e) => {
         toast.show(errorMessage(e));
-        return refresh();
+        announceListEdits(restore());
+        await refresh();
       });
   };
 

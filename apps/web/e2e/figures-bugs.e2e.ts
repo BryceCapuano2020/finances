@@ -59,7 +59,8 @@ test.describe("figures add up", () => {
     const total = await page.locator("section.breakdown .total").innerText();
     nearSum(rows.map(dollars), dollars(total));
     await page.getByRole("button", { name: /^Other/ }).click();
-    const inside = await page.locator("section.breakdown li li > .amount").allInnerTexts();
+    await expect(page.locator("section.breakdown .reveal")).toHaveAttribute("data-open", "true");
+    const inside = await page.locator("section.breakdown li li > .amount").allTextContents();
     const other = await page.locator("section.breakdown li:has(.more) > .amount").innerText();
     nearSum(inside.map(dollars), dollars(other));
   });
