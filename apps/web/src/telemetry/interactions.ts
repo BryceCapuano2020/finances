@@ -72,3 +72,9 @@ export const splitInteraction = (i: Interaction): Split => {
     presentationMs: endTime - processingEnd,
   };
 };
+
+export const requestWindowEnd = (
+  i: Interaction,
+  starts: readonly number[],
+  settleMs: number,
+): number => Math.min(i.endTime + settleMs, ...starts.filter((t) => t > i.startTime));

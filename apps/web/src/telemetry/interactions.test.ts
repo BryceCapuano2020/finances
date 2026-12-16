@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionOf, splitInteraction, toInteractions } from "./interactions.ts";
+import { actionOf, requestWindowEnd, splitInteraction, toInteractions } from "./interactions.ts";
 
 const target = (action: string | null) => ({
   closest: () => (action === null ? null : { getAttribute: () => action }),
@@ -113,5 +113,27 @@ describe("shortcut interactions", () => {
   it("prefers the shortcut over the focused target", () => {
     const result = toInteractions([entry({ inputAction: "review.exclude" })]);
     expect(result.map((i) => i.action)).toEqual(["review.exclude"]);
+  });
+});
+
+describe("requestWindowEnd", () => {
+  const filter = {
+    action: "transactions.filter" as const,
+    startTime: 100,
+    processingStart: 102,
+    processingEnd: 110,
+    endTime: 130,
+  };
+
+  it("waits the settle time after the interaction when nothing follows", () => {
+    expect(requestWindowEnd(filter, [100], 150)).toBe(280);
+  });
+
+  it("stops at the next interaction so its requests are not counted here", () => {
+    expect(requestWindowEnd(filter, [40, 100, 190, 260], 150)).toBe(190);
+  });
+
+  it("keeps the settle time when the next interaction starts after it", () => {
+    expect(requestWindowEnd(filter, [100, 400], 150)).toBe(280);
   });
 });
