@@ -76,4 +76,8 @@ describe("monthBarFigures", () => {
   it("has no outline lift without a projection", () => {
     expect(monthBarFigures({ cents: [5_000], avgCents: 0 }).outlines).toEqual([1]);
   });
+  it("marks only the months above the average as over", () => {
+    const f = monthBarFigures({ cents: [19_999, 20_000, 20_001], avgCents: 20_000 });
+    expect(f.over).toEqual([false, false, true]);
+  });
 });

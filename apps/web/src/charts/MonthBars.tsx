@@ -89,7 +89,7 @@ export const MonthBars = ({
         ) : null}
         {bars.map((b, index) => {
           const isSelected = selected === b.key;
-          const className = `year-bar ${isSelected ? "selected" : ""} ${current === b.key ? "current" : ""} ${b.cents > avgCents ? "over" : ""}`;
+          const className = `year-bar ${isSelected ? "selected" : ""} ${current === b.key ? "current" : ""} ${figures.over[index] ? "over" : ""}`;
           const inner = (
             <>
               <span className="year-plot">

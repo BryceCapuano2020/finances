@@ -30,6 +30,35 @@ describe("arithmetic on cents", () => {
   });
 });
 
+describe("comparison of cents", () => {
+  it("flags one cents value ordered against another", () => {
+    expect(rules("const over = b.cents > avgCents;")).toEqual(["comparison"]);
+    expect(rules('const c = `bar \x24{b.cents > avgCents ? "over" : ""}`;')).toEqual([
+      "comparison",
+    ]);
+    expect(rules("if (toCents < cents) return null;")).toEqual(["comparison"]);
+    expect(rules("if (row.spentCents >= plan.capCents) warn();")).toEqual(["comparison"]);
+    expect(rules("if ((a.cents as number) <= b.limitCents) ok();")).toEqual(["comparison"]);
+  });
+
+  it("flags one cents value checked for equality against another", () => {
+    expect(rules("if (parsed.cents !== cents) save();")).toEqual(["comparison"]);
+    expect(rules("const done = cmp.referenceToDateCents === cmp.referenceTotalCents;")).toEqual([
+      "comparison",
+    ]);
+    expect(rules("if (a.cents == b.planCents) same();")).toEqual(["comparison"]);
+    expect(rules("if (a.cents != b.planCents) differ();")).toEqual(["comparison"]);
+  });
+
+  it("allows a cents value checked against a constant", () => {
+    expect(rules("if (parsed.cents === 0) clear();")).toEqual([]);
+    expect(rules("if (row.amountCents !== undefined) show(row.amountCents);")).toEqual([]);
+    expect(rules("if (row.amountCents > 0) show(row.amountCents);")).toEqual([]);
+    expect(rules("if (row.amountCents < LIMIT) show(row.amountCents);")).toEqual([]);
+    expect(rules("const arrow = (amountCents) => amountCents;")).toEqual([]);
+  });
+});
+
 describe("reduce over cents", () => {
   it("flags a callback that adds a Cents value", () => {
     expect(rules("rows.reduce(\n  (sum, r) => sum + r.spentCents,\n  0,\n);")).toContain("reduce");

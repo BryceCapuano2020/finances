@@ -1,3 +1,4 @@
+import { planChange } from "@finances/core";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { centsToInput, parsePlanned, plannedLabel } from "../../lib/moneyInput.ts";
 import { action } from "../../telemetry/action.ts";
@@ -74,7 +75,7 @@ export const PlannedCell = ({
             setError(parsed.error);
             return;
           }
-          if (parsed.cents !== cents) onSave(parsed.cents);
+          if (planChange(cents, parsed.cents) !== "none") onSave(parsed.cents);
           setText(null);
         }}
       />

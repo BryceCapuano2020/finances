@@ -63,6 +63,7 @@ export interface MonthBarFigures {
   plan: number;
   bars: number[];
   outlines: number[];
+  over: boolean[];
 }
 
 export const monthBarFigures = (input: {
@@ -78,5 +79,6 @@ export const monthBarFigures = (input: {
     plan: fraction(planCents, peak),
     bars: cents.map((c) => fraction(c, peak)),
     outlines: cents.map((c) => fraction(Math.max(projectedCents, c), peak)),
+    over: cents.map((c) => c > avgCents),
   };
 };

@@ -1,3 +1,4 @@
+import { planChange } from "@finances/core";
 import { useEffect, useRef, useState } from "react";
 import { useToast } from "../../components/Toast.tsx";
 import { formatDollars } from "../../lib/format.ts";
@@ -61,12 +62,13 @@ export const PlanCell = ({
       setError(parsed.error);
       return;
     }
-    if (parsed.cents !== cents) {
+    const change = planChange(cents, parsed.cents);
+    if (change !== "none") {
       onSave(parsed.cents);
-      toast.show(parsed.cents === 0 ? `${name} plan cleared` : "Plan saved", {
+      toast.show(change === "cleared" ? `${name} plan cleared` : "Plan saved", {
         label: "Undo",
         run: () => onSave(cents),
-        ...(parsed.cents === 0
+        ...(change === "cleared"
           ? { focus: `button[aria-label="Set plan for ${CSS.escape(name)}"]` }
           : {}),
       });

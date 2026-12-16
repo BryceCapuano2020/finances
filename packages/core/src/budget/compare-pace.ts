@@ -17,6 +17,7 @@ export interface PaceComparison {
   xLabels: "weekday" | "dayOfMonth" | "month";
   referenceLabel: ReferenceLabel;
   referenceComplete: boolean;
+  referenceToDateIsTotal: boolean;
 }
 
 export const curveOf = (buckets: Cents[]): Cents[] => {
@@ -80,16 +81,18 @@ export const finish = (
 ): PaceComparison => {
   const spentCents = current.at(-1) ?? 0;
   const referenceToDateCents = reference[current.length - 1] ?? 0;
+  const referenceTotalCents = reference.at(-1) ?? 0;
   return {
     current,
     reference,
     spentCents,
     referenceToDateCents,
-    referenceTotalCents: reference.at(-1) ?? 0,
+    referenceTotalCents,
     deltaCents: spentCents - referenceToDateCents,
     xLabels,
     referenceLabel,
     referenceComplete,
+    referenceToDateIsTotal: referenceToDateCents === referenceTotalCents,
   };
 };
 

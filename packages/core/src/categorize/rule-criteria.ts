@@ -8,6 +8,9 @@ export const ruleCriteriaFor = (
   return person ? { statementContains: person, amount: { op: "gt", cents: 0 } } : null;
 };
 
+export const amountBetween = (cents: number, toCents: number): RuleCriteria["amount"] | null =>
+  toCents < cents ? null : { op: "between", cents, toCents };
+
 const blank = (value: string | undefined) => value !== undefined && value.trim() === "";
 
 export const ruleCriteriaIssue = (criteria: RuleCriteria): string | null => {
