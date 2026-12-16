@@ -1,3 +1,4 @@
+import { countUpCents } from "@finances/core";
 import { ArrowLeft, Maximize2, Trash2, X } from "lucide-react";
 import {
   type MouseEvent,
@@ -48,7 +49,7 @@ const CountUp = ({ cents, net }: { cents: number; net: boolean }) => {
     let frame = 0;
     const step = (now: number) => {
       const t = Math.min(1, (now - start) / COUNT_MS);
-      setShown(Math.round(cents * (1 - (1 - t) ** 3)));
+      setShown(countUpCents(cents, t));
       if (t < 1) frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);

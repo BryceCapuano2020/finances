@@ -73,6 +73,15 @@ export const merchantWeekday = (
   return totals.map((cents, weekday) => ({ weekday, cents }));
 };
 
+export const merchantWeekdayAverageCents = (
+  transactions: Transaction[],
+  name: string,
+  asOf: IsoDate,
+): Cents => {
+  const days = merchantWeekday(transactions, name, asOf);
+  return Math.round(days.reduce((sum, d) => sum + d.cents, 0) / days.length);
+};
+
 export const merchantTopCategoryId = (transactions: Transaction[], name: string): string | null => {
   const counts = new Map<string, number>();
   for (const t of ofMerchant(transactions, name))

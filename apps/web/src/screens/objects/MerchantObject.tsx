@@ -6,6 +6,7 @@ import {
   merchantTopCategoryId,
   merchantVersusUsual,
   merchantWeekday,
+  merchantWeekdayAverageCents,
   monthOf,
 } from "@finances/core";
 import { CalendarDays, TrendingUp, Workflow } from "lucide-react";
@@ -118,7 +119,7 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
   );
   const bars = rhythm ? weekdayBars(core, id, today) : monthBars(core, id, today);
   const avgCents = rhythm
-    ? Math.round(bars.reduce((sum, b) => sum + b.cents, 0) / bars.length)
+    ? merchantWeekdayAverageCents(core, id, today)
     : merchantAverageCents(core, id, today);
   const versus = merchantVersusUsual(coreSnapshot(snapshot), id, today);
   const chip = versus.complete ? heroChip(versus.gapCents, versus.usualToDateCents) : null;

@@ -11,6 +11,7 @@ import {
   merchantTopCategoryId,
   merchantVersusUsual,
   merchantWeekday,
+  merchantWeekdayAverageCents,
 } from "./stats.ts";
 
 const tx = (
@@ -144,5 +145,22 @@ describe("merchantAverageCents", () => {
 
   it("is zero without charges", () => {
     expect(merchantAverageCents([], "Gym", "2030-12-14")).toBe(0);
+  });
+});
+
+describe("merchantWeekdayAverageCents", () => {
+  it("averages the seven weekday bars", () => {
+    const week = [tx("w", "2030-12-02", -7_000)];
+    expect(merchantWeekdayAverageCents(week, "Corner Market", "2030-12-15")).toBe(1_000);
+  });
+  it("is zero with no spending", () => {
+    expect(merchantWeekdayAverageCents([], "Corner Market", "2030-12-15")).toBe(0);
+  });
+  it("matches the mean of merchantWeekday for the demo", () => {
+    const { transactions } = demoSnapshot();
+    const days = merchantWeekday(transactions, "Corner Market", "2030-12-15");
+    expect(merchantWeekdayAverageCents(transactions, "Corner Market", "2030-12-15")).toBe(
+      Math.round(days.reduce((s, d) => s + d.cents, 0) / 7),
+    );
   });
 });
