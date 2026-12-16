@@ -1,0 +1,54 @@
+import { expect, type Page, test } from "@playwright/test";
+import { demoSnapshot } from "../src/fixtures.ts";
+import { openLive, respond } from "./liveApi.ts";
+
+test.setTimeout(90_000);
+
+const PAGE = 500;
+
+const rowsFrom = (start: number, count: number) => {
+  const template = demoSnapshot().transactions[0];
+  if (!template) throw new Error("fixture changed");
+  return Array.from({ length: count }, (_, k) => {
+    const i = start + k;
+    const date = new Date(Date.UTC(2030, 10, 30) - i * 3_600_000 * 6).toISOString().slice(0, 10);
+    return { ...template, id: `row-${String(i).padStart(4, "0")}`, date, merchant: `Shop ${i}` };
+  });
+};
+
+const showAll = async (page: Page) => {
+  const button = page.getByRole("button", { name: "Load older transactions" });
+  await expect(async () => {
+    await page.locator(".tx-block").last().scrollIntoViewIfNeeded();
+    await expect(button).toBeVisible({ timeout: 500 });
+  }).toPass();
+  return button;
+};
+
+test("a date edit on the last loaded row does not move the next page cursor", async ({ page }) => {
+  const first = rowsFrom(0, PAGE);
+  const last = first.at(-1);
+  if (!last) throw new Error("no rows");
+  const cursors: string[] = [];
+  await openLive(page, `/spending/transactions?tx=${last.id}`, {
+    "GET /api/transactions": (r) => {
+      const before = new URL(r.request().url()).searchParams.get("before");
+      if (!before) return r.fulfill({ json: first });
+      cursors.push(before);
+      return r.fulfill({ json: rowsFrom(PAGE, 20) });
+    },
+    [`PATCH /api/transactions/${last.id}`]: respond(200, {}),
+  });
+  const drawer = page.locator(".drawer");
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole("button", { name: /^Date / }).click();
+  await drawer.locator('input[type="date"]').fill("2030-12-10");
+  await drawer.locator('input[type="date"]').press("Enter");
+  await expect(page.locator(`[data-tx-id="${last.id}"]`)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  await (await showAll(page)).click();
+  await expect.poll(() => cursors).toEqual([`${last.date}|${last.id}`]);
+  await expect(page.locator('[data-tx-id="row-0519"]')).toHaveCount(1);
+  await expect(page.locator(`[data-tx-id="${last.id}"]`)).toHaveCount(1);
+});

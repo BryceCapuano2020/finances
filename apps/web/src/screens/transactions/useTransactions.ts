@@ -1,5 +1,5 @@
 import type { IsoMonth, TransactionQuery } from "@finances/core";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getJson } from "../../api.ts";
 import { useData } from "../../data.tsx";
 import { useEditors } from "../../hooks/useEditors.ts";
@@ -26,6 +26,7 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
   const [done, setDone] = useState(demo);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const cursor = useRef<Transaction | undefined>(undefined);
   const key = queryParams(query).toString();
   const local = demo || countedMonth !== null;
   const counted = useMemo(
@@ -64,6 +65,7 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
     fetchPage()
       .then((page) => {
         if (cancelled) return;
+        cursor.current = page.at(-1);
         setLive(page);
         setDone(page.length < PAGE_SIZE);
         setError("");
@@ -78,7 +80,8 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
   const loadMore = async () => {
     setLoading(true);
     try {
-      const page = await fetchPage(live.at(-1));
+      const page = await fetchPage(cursor.current);
+      cursor.current = page.at(-1) ?? cursor.current;
       const known = new Set(live.map((t) => t.id));
       const fresh = page.filter((t) => !known.has(t.id));
       setLive([...live, ...fresh]);
