@@ -41,7 +41,7 @@ SELECT blob3 AS action,
   quantileWeighted(0.95)(double1, _sample_interval) AS p95_ms,
   quantileWeighted(0.95)(double6, _sample_interval) AS p95_server_ms
 FROM ingot_metrics
-WHERE blob1 IN ('1', '2') AND blob2 = 'action' AND timestamp > NOW() - INTERVAL '7' DAY
+WHERE blob1 = '3' AND blob2 = 'action' AND timestamp > NOW() - INTERVAL '7' DAY
 GROUP BY action
 ORDER BY p95_ms DESC
 LIMIT 25
@@ -56,7 +56,7 @@ SELECT blob3 AS action,
   quantileWeighted(0.95)(double7, _sample_interval) AS p95_settled_ms,
   quantileWeighted(0.95)(double1, _sample_interval) AS p95_duration_ms
 FROM ingot_metrics
-WHERE blob1 = '2' AND blob2 = 'action' AND timestamp > NOW() - INTERVAL '7' DAY
+WHERE blob1 = '3' AND blob2 = 'action' AND timestamp > NOW() - INTERVAL '7' DAY
 GROUP BY action
 ORDER BY p95_settled_ms DESC
 LIMIT 25
@@ -74,13 +74,22 @@ SELECT blob3 AS route,
   SUM(_sample_interval * double4) / SUM(_sample_interval) AS avg_rows_read,
   SUM(_sample_interval * double2) / SUM(_sample_interval) AS avg_queries
 FROM ingot_metrics
-WHERE blob1 IN ('1', '2') AND blob2 = 'request' AND timestamp > NOW() - INTERVAL '7' DAY
+WHERE blob1 IN ('1', '2', '3') AND blob2 = 'request' AND timestamp > NOW() - INTERVAL '7' DAY
 GROUP BY route
 ORDER BY p95_ms DESC
 LIMIT 25
 ```
 
 Add `AND index1 = '<tenant>'` to look at one tenant.
+
+## Speed in the Cloudflare dashboard
+
+No token or Grafana is needed. Every speed metric is a Workers Logs event.
+
+1. Open Workers & Pages, then `finances`, then Observability.
+2. Filter `event = action.done`. Set the calculation to p95 of `settledMs` and group by `action`.
+3. For routes, filter `event = request.done`, calculation p95 of `wallMs`, group by `route`.
+4. For MCP tools, filter `event = mcp.tool`, calculation p95 of `ms`, group by `tool`.
 
 ## Reading a single request
 
@@ -108,6 +117,7 @@ The browser sets `x-ingot-trace` (one id per user action) and `x-ingot-session` 
 | `cron.run` | items (jobs run), outcome | the scheduled handler, always, even when a job throws |
 | `mcp.tool` | tool, ok, ms | each MCP tool call |
 | `undo.batch` | kind (`change`, `session`), rows | the undo routes, on success |
+| `action.done` | action, durationMs, settledMs, requests, serverMs, backgroundRequests | decoded from `POST /api/metrics`, once per valid action point. Operator data, never exposed through MCP or a user route |
 | `client.error` | code, surface, route, action, errorClass?, status? | decoded from `POST /api/metrics`. Carries the body `sessionId` and `traceId` |
 
 `outcome` on `request.done` is `error` for a status of 500 or more, otherwise `ok`. A 4xx is `ok` here, so read `status` for refusals.
@@ -183,7 +193,7 @@ SELECT blob3 AS action,
   SUM(_sample_interval) AS count,
   quantileWeighted(0.95)(double7, _sample_interval) AS p95_settled_ms
 FROM ingot_metrics
-WHERE blob1 = '2' AND blob2 = 'action' AND timestamp > NOW() - INTERVAL '1' DAY
+WHERE blob1 = '3' AND blob2 = 'action' AND timestamp > NOW() - INTERVAL '1' DAY
 GROUP BY action
 ORDER BY p95_settled_ms DESC
 ```
@@ -192,7 +202,7 @@ For the slow requests behind an action, filter `event = request.done` in Workers
 
 ### Replay session Y
 
-Workers Logs: filter `sessionId = <id>`, order by timestamp ascending. Each line carries `traceId`, so group by it to see one user action at a time. `client.error` lines carry the session id from the beacon body, so browser errors appear in the same replay. Action timing is not in the logs and action points carry no session id. In Analytics Engine, client errors for a session are `blob2 = 'client-error' AND blob9 = '<id>'`.
+Workers Logs: filter `sessionId = <id>`, order by timestamp ascending. Each line carries `traceId`, so group by it to see one user action at a time. `client.error` lines carry the session id from the beacon body, so browser errors appear in the same replay. `action.done` carries the trace id of the beacon request, not a session id. In Analytics Engine, client errors for a session are `blob2 = 'client-error' AND blob9 = '<id>'`.
 
 ### Reconstruct a bank link confirm from its steps
 

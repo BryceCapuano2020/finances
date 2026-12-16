@@ -28,7 +28,17 @@ export const metricsRoutes = (sink: MetricsSink) =>
   new Hono().post("/", async (c) => {
     const tenant = tenantFor(c);
     const body = await readJsonQuietly(c.req.raw);
-    for (const point of parseActionPoints(body)) sink.write(point, tenant);
+    for (const point of parseActionPoints(body)) {
+      emitFor(c.env, "action.done", {
+        action: point.action,
+        durationMs: point.durationMs,
+        settledMs: point.settledMs,
+        requests: point.requests,
+        serverMs: point.serverMs,
+        backgroundRequests: point.backgroundRequests ?? 0,
+      });
+      sink.write(point, tenant);
+    }
     for (const point of clientErrors(body)) {
       const { kind: _kind, sessionId, traceId, ...fields } = point;
       emitFor(c.env, "client.error", fields, {

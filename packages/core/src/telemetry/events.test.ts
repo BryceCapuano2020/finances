@@ -42,6 +42,20 @@ describe("event schema", () => {
     ).not.toBeNull();
   });
 
+  it("accepts action.done and rejects ids or notes on it", () => {
+    const done = {
+      action: "review.confirm",
+      durationMs: 40,
+      settledMs: 120,
+      requests: 2,
+      serverMs: 30,
+      backgroundRequests: 1,
+    };
+    expect(parseEventFields("action.done", done)).toEqual(done);
+    expect(parseEventFields("action.done", { ...done, note: "x" })).toBeNull();
+    expect(parseEventFields("action.done", { ...done, settledMs: "120" })).toBeNull();
+  });
+
   it("rejects a missing field or a wrong type", () => {
     expect(parseEventFields("undo.batch", { kind: "session" })).toBeNull();
     expect(parseEventFields("undo.batch", { kind: "session", rows: "3" })).toBeNull();
