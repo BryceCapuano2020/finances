@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { demoSnapshot } from "../fixtures.ts";
-import { groupByDay, otherInRange, splitOther, takeRows } from "./groupByDay.ts";
+import { groupByDay, otherInRange, shouldGrow, splitOther, takeRows } from "./groupByDay.ts";
 import { asMerchant, type Transaction } from "./merchant.ts";
 
 const tx = (id: string, date: string, amountCents: number, reviewed = true): Transaction => ({
@@ -72,5 +72,19 @@ describe("takeRows", () => {
 
   it("keeps whole groups it does not cut", () => {
     expect(takeRows(groups, 2)[0]).toBe(groups[0]);
+  });
+});
+
+describe("shouldGrow", () => {
+  it("waits while a query is loading, even with rows left", () => {
+    expect(shouldGrow(30, 500, true)).toBe(false);
+  });
+
+  it("grows once loaded while rows are left", () => {
+    expect(shouldGrow(30, 500, false)).toBe(true);
+  });
+
+  it("stops when every row shows", () => {
+    expect(shouldGrow(500, 500, false)).toBe(false);
   });
 });

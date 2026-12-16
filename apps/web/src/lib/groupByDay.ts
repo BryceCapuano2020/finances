@@ -33,6 +33,9 @@ export const takeRows = (groups: DayGroup[], limit: number): DayGroup[] => {
   return groups.length === taken.length && left >= 0 ? groups : taken;
 };
 
+export const shouldGrow = (limit: number, total: number, loading: boolean): boolean =>
+  !loading && limit < total;
+
 const monthsBetween = (from: IsoDate, to: IsoDate): IsoMonth[] => {
   const months: IsoMonth[] = [];
   for (let m = monthOf(from); m <= monthOf(to); m = addMonths(m, 1)) months.push(m);

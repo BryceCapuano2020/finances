@@ -142,7 +142,7 @@ export const Transactions = () => {
   const toReview = useMemo(() => needsReviewCount(snapshot), [snapshot]);
   const groups = useMemo(() => groupByDay(filtered), [filtered]);
   const queryText = JSON.stringify(deferredQuery);
-  const shownGroups = useGrowingRows(groups, queryText);
+  const shownGroups = useGrowingRows(groups, queryText, loading);
   const firstQuery = useRef(true);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the list restarts at the top when the filter changes
   useEffect(() => {
