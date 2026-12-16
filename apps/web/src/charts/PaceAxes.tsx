@@ -1,5 +1,4 @@
-import { formatDollars } from "@finances/core";
-import { formatNet } from "../lib/format.ts";
+import { formatDollars, formatNet } from "../lib/format.ts";
 
 export interface EndLabel {
   name: string;

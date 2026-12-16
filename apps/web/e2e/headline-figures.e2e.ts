@@ -7,7 +7,7 @@ import {
   formatSigned,
   headlineFigures,
 } from "@finances/core";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { goTo, openDemo } from "./helpers.ts";
 
 const MONTH = "month:2030-12-01";
