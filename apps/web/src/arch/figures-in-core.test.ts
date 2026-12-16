@@ -13,35 +13,28 @@ const ALLOWLIST: string[] = [
   "fixturePlaid.ts",
   "fixtures.ts",
   "lib/budget.ts",
-  "lib/cashflow.ts",
   "lib/chartScale.ts",
   "lib/connections.ts",
   "lib/countedList.ts",
-  "lib/fixedChecklist.ts",
-  "lib/format.ts",
   "lib/hero.ts",
   "lib/networth.ts",
   "lib/objectChips.ts",
   "lib/paybacks.ts",
-  "lib/planView.ts",
   "lib/recurring.ts",
   "lib/sankeyLayout.ts",
   "lib/sankeyView.ts",
   "lib/spendChart.ts",
   "lib/trend.ts",
   "lib/yearSection.ts",
-  "screens/Accounts.tsx",
-  "screens/CashFlowScreen.tsx",
   "screens/budget/PlanGroup.tsx",
   "screens/budget/SuggestBudget.tsx",
   "screens/cashflow/CategoryPanel.tsx",
   "screens/categories/merge.ts",
   "screens/dashboard/Breakdown.tsx",
-  "screens/dashboard/CalendarSection.tsx",
   "screens/objects/MerchantObject.tsx",
 ];
 
-const MAX_ALLOWLIST = 33;
+const MAX_ALLOWLIST = 26;
 
 const sources = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
