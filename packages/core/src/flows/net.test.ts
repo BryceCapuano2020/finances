@@ -116,6 +116,49 @@ describe("netTransactions", () => {
     expect(result.map((t) => [t.id, t.amountCents])).toEqual([["c", 0]]);
   });
 
+  it("folds a payback into a split charge from the last line back", () => {
+    const transactions = [
+      tx({
+        id: "c",
+        accountId: "chk",
+        amountCents: -51,
+        categoryId: "food",
+        splits: [
+          { categoryId: "food", amountCents: -1 },
+          { categoryId: null, amountCents: -50 },
+        ],
+      }),
+      tx({ id: "p", accountId: "venmo", amountCents: 50 }),
+    ];
+    const paybackLinks = [{ id: "l", chargeId: "c", paybackId: "p", confirmed: true }];
+    const result = netTransactions(
+      withSnapshot({ accounts, categories, transactions, paybackLinks }),
+    );
+    expect(result.map((t) => [t.id, t.amountCents])).toEqual([
+      ["c#0", -1],
+      ["c#1", 0],
+    ]);
+  });
+
+  it("shares one payback across the charges it is linked to", () => {
+    const transactions = [
+      tx({ id: "c1", accountId: "chk", amountCents: -1, categoryId: "food" }),
+      tx({ id: "p", accountId: "venmo", amountCents: 1 }),
+      tx({ id: "c2", accountId: "chk", amountCents: -1, categoryId: "food" }),
+    ];
+    const paybackLinks = [
+      { id: "l1", chargeId: "c1", paybackId: "p", confirmed: true },
+      { id: "l2", chargeId: "c2", paybackId: "p", confirmed: true },
+    ];
+    const result = netTransactions(
+      withSnapshot({ accounts, categories, transactions, paybackLinks }),
+    );
+    expect(result.map((t) => [t.id, t.amountCents])).toEqual([
+      ["c1", 0],
+      ["c2", -1],
+    ]);
+  });
+
   it("ignores unconfirmed paybacks", () => {
     const transactions = [
       tx({ id: "c", accountId: "chk", amountCents: -10000, categoryId: "food" }),
