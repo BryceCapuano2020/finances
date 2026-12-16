@@ -6,7 +6,6 @@ import { CategoryTrend } from "../../components/CategoryTrend.tsx";
 import { CompareChip } from "../../components/CompareChip.tsx";
 import { Card, ProgressBar } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
-import { breakdownHref } from "../../lib/countedList.ts";
 import { formatDollars, formatNet } from "../../lib/format.ts";
 import { heroChip } from "../../lib/hero.ts";
 import {
