@@ -103,3 +103,10 @@ export const expandSplits = (transactions: Transaction[]): Transaction[] =>
   });
 
 export const parentId = (id: string): string => id.replace(/#\d+$/, "");
+
+export const isSplit = ({ splits }: Pick<Transaction, "splits">) => (splits?.length ?? 0) > 0;
+
+export const movedCopy = (total: number, skipped: number) =>
+  skipped
+    ? `Moved ${total - skipped}, skipped ${skipped} split transaction${skipped === 1 ? "" : "s"}`
+    : `Moved ${total}`;

@@ -1,5 +1,6 @@
+import { isSplit, movedCopy } from "@finances/core";
 import { useContext } from "react";
-import { patchJson, postJson } from "../api.ts";
+import { errorMessage, patchJson, postJson } from "../api.ts";
 import { type Data, DataContext } from "../data.tsx";
 import { patchAccount } from "../lib/accountEdits.ts";
 import { delayedCommit } from "../lib/delayedCommit.ts";
@@ -15,34 +16,37 @@ const runner = ({ snapshot, demo, editSnapshot, refresh }: Data, toast: ToastApi
     const before = new Map(
       snapshot.transactions.filter((t) => c.ids.includes(t.id)).map((t) => [t.id, t]),
     );
-    const apply = (change: (t: Transaction) => Transaction) =>
+    const splitIds = new Set([...before.values()].filter(isSplit).map((t) => t.id));
+    const movable = (t: Transaction) => before.has(t.id) && !splitIds.has(t.id);
+    const patch = (change: (t: Transaction) => Transaction) =>
       editSnapshot(
-        (s) => ({
-          ...s,
-          transactions: s.transactions.map((t) => (before.has(t.id) ? change(t) : t)),
-        }),
+        (s) => ({ ...s, transactions: s.transactions.map((t) => (movable(t) ? change(t) : t)) }),
         () => Promise.resolve(),
       );
-    let changeId: string | null = null;
-    const sent = demo
-      ? Promise.resolve()
-      : patchJson<{ changeId: string | null }>("/api/transactions", {
-          ids: c.ids,
-          set: { categoryId: c.categoryId },
-        }).then((r) => {
-          changeId = r.changeId;
-        });
-    apply((t) => ({ ...t, categoryId: c.categoryId, categoryFromUser: true }));
-    sent.catch(() => refresh());
-    toast.show(`Moved ${c.merchant} to ${c.category}`, {
-      label: "Undo",
-      run: async () => {
-        await sent;
-        if (changeId) await postJson(`/api/changes/${changeId}/undo`).catch(() => {});
-        apply((t) => before.get(t.id) ?? t);
-        if (changeId) await refresh();
-      },
-    });
+    const done = (changeId: string | null, skipped: number) => {
+      const message = skipped
+        ? movedCopy(c.ids.length, skipped)
+        : `Moved ${c.merchant} to ${c.category}`;
+      toast.show(message, {
+        label: "Undo",
+        run: async () => {
+          if (changeId) await postJson(`/api/changes/${changeId}/undo`).catch(() => {});
+          patch((t) => before.get(t.id) ?? t);
+          if (changeId) await refresh();
+        },
+      });
+    };
+    patch((t) => ({ ...t, categoryId: c.categoryId, categoryFromUser: true }));
+    if (demo) return done(null, splitIds.size);
+    patchJson<{ changeId: string | null; skipped?: unknown[] }>("/api/transactions", {
+      ids: c.ids,
+      set: { categoryId: c.categoryId },
+    })
+      .then((r) => done(r.changeId, r.skipped?.length ?? 0))
+      .catch((e) => {
+        toast.show(errorMessage(e));
+        return refresh();
+      });
   };
 
   const hideCategory = (c: Extract<PaletteCommand, { type: "hide-category" }>) => {

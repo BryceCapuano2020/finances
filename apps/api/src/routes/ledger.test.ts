@@ -531,6 +531,14 @@ describe("bulk category set on split rows", () => {
     const only = await send("PATCH", "/transactions", { ids: ["t1"], set: { categoryId: "c2" } });
     expect(only.status).toBe(400);
     expect(await only.json()).toMatchObject({ error: expect.stringContaining("split") });
+    const emptyTags = await send("PATCH", "/transactions", {
+      ids: ["t1"],
+      set: { categoryId: "c2" },
+      addTags: [],
+      removeTags: [],
+    });
+    expect(emptyTags.status).toBe(400);
+    expect(await emptyTags.json()).not.toHaveProperty("changeId");
     const mixed = await send("PATCH", "/transactions", {
       ids: ["t1", "t2"],
       set: { categoryId: "c2", notes: "n" },

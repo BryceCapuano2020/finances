@@ -3,6 +3,8 @@ import type { Transaction } from "../domain.ts";
 import {
   evenSplit,
   expandSplits,
+  isSplit,
+  movedCopy,
   parentId,
   rescaleLines,
   settleDraftRows,
@@ -198,5 +200,19 @@ describe("split rules", () => {
   ])("rescales when the amount %s", (_, oldCents, newCents, from, to) => {
     const result = rescaleLines(oldCents, newCents, from.map(line));
     expect(result?.map((l) => l.amountCents) ?? null).toEqual(to);
+  });
+});
+
+describe("category skips", () => {
+  it("counts only rows with lines as split", () => {
+    expect(isSplit({ splits: [{ categoryId: "c1", amountCents: -1 }] })).toBe(true);
+    expect(isSplit({})).toBe(false);
+    expect(isSplit({ splits: [] })).toBe(false);
+  });
+
+  it("words the result of a bulk category set", () => {
+    expect(movedCopy(3, 0)).toBe("Moved 3");
+    expect(movedCopy(3, 1)).toBe("Moved 2, skipped 1 split transaction");
+    expect(movedCopy(2, 2)).toBe("Moved 0, skipped 2 split transactions");
   });
 });
