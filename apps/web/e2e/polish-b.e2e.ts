@@ -158,6 +158,73 @@ test.describe("saved filter delete", () => {
     await context.close();
   });
 
+  for (const width of [390, 375]) {
+    test(`at ${width} with 7 wrapped filters every point hits its own chip`, async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({
+        hasTouch: true,
+        viewport: { width, height: 844 },
+      });
+      const page = await context.newPage();
+      await openDemo(page, "/spending/transactions");
+      for (let i = 1; i <= 6; i += 1) {
+        await page.getByRole("searchbox", { name: "Search" }).fill(`Metro ${i}`);
+        await page.getByRole("button", { name: "Save filter" }).click();
+        await page.getByLabel("Filter name").fill(`Saved filter number ${i}`);
+        await page.getByRole("button", { name: "Save", exact: true }).click();
+      }
+      await page.getByRole("button", { name: "Clear" }).click();
+      const groups = page.locator(".chip-group");
+      await expect(groups).toHaveCount(7);
+      const bad = await page.evaluate(() => {
+        const failures: string[] = [];
+        const groupEls = [...document.querySelectorAll<HTMLElement>(".chip-group")];
+        groupEls.forEach((group, index) => {
+          const chip = group.querySelector<HTMLElement>(".chip");
+          const del = group.querySelector<HTMLElement>(".chip-delete");
+          if (!chip || !del) return;
+          const c = chip.getBoundingClientRect();
+          const d = del.getBoundingClientRect();
+          const hitOf = (x: number, y: number) => document.elementFromPoint(x, y);
+          for (let x = c.left + 1; x < d.left - 1; x += 3)
+            for (let y = c.top + 1; y < c.bottom - 1; y += 2)
+              if (hitOf(x, y) !== chip) failures.push(`label ${index} at ${x},${y}`);
+          const reach = 4;
+          const center = d.top + d.height / 2;
+          for (let x = d.left + 1; x < d.right - 1; x += 3)
+            for (let y = center - 14 + 1; y < center + 14 - 1; y += 2) {
+              const hit = hitOf(x, y);
+              if (
+                hit &&
+                hit.closest(".chip-group") !== group &&
+                y > c.top - reach &&
+                y < c.bottom + reach
+              )
+                failures.push(`x ${index} at ${x},${y}`);
+              if (
+                y >= c.top &&
+                y <= c.bottom &&
+                hit?.closest(".chip-delete") !== del &&
+                x >= d.left &&
+                x <= d.right - 1 &&
+                y > c.top + 1 &&
+                y < c.bottom - 1
+              )
+                failures.push(`xown ${index} at ${x},${y}`);
+            }
+        });
+        return failures;
+      });
+      expect(bad).toEqual([]);
+      const rows = await groups.evaluateAll(
+        (els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))).size,
+      );
+      expect(rows).toBeGreaterThanOrEqual(2);
+      await context.close();
+    });
+  }
+
   test("on a touch screen the label toggles, the x deletes, and they do not overlap", async ({
     browser,
   }) => {
