@@ -68,6 +68,9 @@ const plaidRows = async (db: D1Database) => ({
     .results,
   rawAccounts: (await db.prepare("SELECT * FROM plaid_raw_accounts ORDER BY account_id").all())
     .results,
+  rawTransactions: (
+    await db.prepare("SELECT * FROM plaid_raw_transactions ORDER BY transaction_id").all()
+  ).results,
 });
 
 const itemState = (db: D1Database) =>
@@ -123,18 +126,20 @@ it("finishes an item the old undo left half undone", async () => {
   expect((await everything(db)).holdings).toHaveLength(2);
 });
 
-it("removes raw accounts on undo, and redo restores the item, its accounts and raw rows", async () => {
+it("removes raw rows on undo, and redo restores the item, its accounts and raw rows", async () => {
   const db = testD1();
   const { send } = await worldOn(db);
   const linked = await plaidRows(db);
   expect(linked.item).toMatchObject({ status: "live" });
   expect(linked.itemAccounts.length).toBeGreaterThan(0);
   expect(linked.rawAccounts.length).toBeGreaterThan(0);
+  expect(linked.rawTransactions.length).toBeGreaterThan(0);
   expect((await send("/runs/link:item-1/undo", {})).status).toBe(200);
   expect(await plaidRows(db)).toEqual({
     item: { status: "preview", cursor: null, link_error: null },
     itemAccounts: [],
     rawAccounts: [],
+    rawTransactions: [],
   });
   const ledger = d1Ledger(db, () => NOW.toISOString());
   const undoBatches = await db
