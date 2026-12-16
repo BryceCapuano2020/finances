@@ -8,5 +8,8 @@
   "scripts": {
     "typecheck": "tsc -p .",
     "test": "vitest run --isolate=false"
+  },
+  "devDependencies": {
+    "fast-check": "4.11.0"
   }
 }
