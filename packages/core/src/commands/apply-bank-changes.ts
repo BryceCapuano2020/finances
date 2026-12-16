@@ -76,6 +76,7 @@ export const applyBankChanges: Command<ApplyBankChanges> = {
               adjustSplit(
                 state.split,
                 state.override,
+                current,
                 Number(current.amount_cents),
                 row.amount_cents,
                 now,

@@ -99,6 +99,7 @@ export const moveState = (
       ? adjustSplit(
           from.split,
           from.override,
+          from.row,
           Number(from.row.amount_cents),
           amount.cents,
           amount.now,

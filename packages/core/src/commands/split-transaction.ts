@@ -87,7 +87,7 @@ export const splitTransaction: Command<SplitTransaction> = {
       after.amount_cents = amount;
     }
     if (!lines && amount !== oldAmount && split) {
-      const adjusted = adjustSplit(split, override ?? null, oldAmount, amount, now);
+      const adjusted = adjustSplit(split, override ?? null, row, oldAmount, amount, now);
       ops.push(...adjustOps(id, split, adjusted));
       before.lines_json = split.lines_json ?? null;
       after.lines_json = adjusted.split?.lines_json ?? null;

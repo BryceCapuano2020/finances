@@ -259,4 +259,33 @@ describe("split_transaction", () => {
     expect(posted.get("transaction_splits", { transaction_id: "plaid:t9" })).toBeNull();
     noOverride(posted, "plaid:t9");
   });
+
+  it("sends a reviewed row with no override back to Review without changing anything else", () => {
+    const store = memoryStore({
+      accounts: [{ id: "cash", source: "manual" }],
+      categories: [{ id: "groceries" }, { id: "home" }],
+      transactions: [
+        ledgerRow({
+          id: "m1",
+          account_id: "cash",
+          amount_cents: -2_000,
+          category_id: "home",
+          reviewed: 1,
+        }),
+      ],
+    });
+    store.run(splitTransaction, {
+      id: "m1",
+      account: "cash",
+      lines: [{ category_id: "groceries", amount_cents: -1_500 }, { category_id: "home" }],
+    });
+    store.run(splitTransaction, { id: "m1", account: "cash", amount_cents: 500 });
+    expect(store.get("transaction_splits", { transaction_id: "m1" })).toBeNull();
+    expect(store.get("transaction_overrides", { transaction_id: "m1" })).toMatchObject({
+      reviewed: 0,
+      category_id: "home",
+      category_override: 0,
+      notes: null,
+    });
+  });
 });
