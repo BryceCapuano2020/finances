@@ -35,9 +35,21 @@ describe("split_transaction", () => {
   it("previews before and after, so Undo restores the unsplit row", () => {
     const store = seeded();
     const [read] = [splitTransaction.reads({ id: "plaid:t1", account: "plaid:acct", lines: [] })];
-    expect(read?.map((r) => r.table)).toEqual(["transactions", "transaction_splits", "accounts"]);
+    expect(read?.map((r) => r.table)).toEqual([
+      "transactions",
+      "transaction_splits",
+      "transaction_overrides",
+      "accounts",
+    ]);
     const planned = splitTransaction.plan(
-      [ledgerRow({ id: "plaid:t1", amount_cents: -10_000 }), null, { id: "plaid:acct" }, {}, {}],
+      [
+        ledgerRow({ id: "plaid:t1", amount_cents: -10_000 }),
+        null,
+        null,
+        { id: "plaid:acct" },
+        {},
+        {},
+      ],
       { id: "plaid:t1", account: "plaid:acct", lines },
       "now",
     );
@@ -117,5 +129,97 @@ describe("split_transaction", () => {
     );
     expect(splitOf(store, "plaid:t9")).toHaveLength(2);
     expect(store.get("transaction_splits", { transaction_id: "plaid:t1" })).toBeNull();
+  });
+
+  it("refuses opposite-sign and zero lines with the difference", () => {
+    const store = seeded();
+    const refuse = (input: object) =>
+      splitTransaction.plan(
+        splitTransaction
+          .reads({ id: "m1", account: "cash", ...input } as never)
+          .map((r) => store.get(r.table, r.key)),
+        { id: "m1", account: "cash", ...input } as never,
+        "now",
+      );
+    expect(
+      refuse({ lines: [{ category_id: "home", amount_cents: 500 }, { category_id: null }] }),
+    ).toMatchObject({ ok: false, code: "amount_mismatch", details: { difference_cents: 2_500 } });
+    expect(
+      refuse({ lines: [{ category_id: "home", amount_cents: 0 }, { category_id: null }] }),
+    ).toMatchObject({ ok: false, code: "amount_mismatch" });
+  });
+
+  it("rescales the lines when a manual amount changes", () => {
+    const store = seeded();
+    store.run(splitTransaction, {
+      id: "m1",
+      account: "cash",
+      lines: [{ category_id: "groceries", amount_cents: -1_500 }, { category_id: "home" }],
+    });
+    store.run(splitTransaction, { id: "m1", account: "cash", amount_cents: -1_000 });
+    expect(splitOf(store, "m1")).toEqual([
+      { categoryId: "groceries", amountCents: -750 },
+      { categoryId: "home", amountCents: -250 },
+    ]);
+  });
+
+  it("drops the split and sends the row to Review when the sign flips or a line vanishes", () => {
+    for (const amount of [500, -10]) {
+      const store = memoryStore({
+        accounts: [{ id: "cash", source: "manual" }],
+        categories: [{ id: "groceries" }, { id: "home" }],
+        transactions: [
+          ledgerRow({ id: "m1", account_id: "cash", amount_cents: -2_000, reviewed: 1 }),
+        ],
+        transaction_overrides: [{ transaction_id: "m1", reviewed: 1, notes: "kept" }],
+      });
+      store.run(splitTransaction, {
+        id: "m1",
+        account: "cash",
+        lines: [{ category_id: "groceries", amount_cents: -1_990 }, { category_id: "home" }],
+      });
+      store.run(splitTransaction, { id: "m1", account: "cash", amount_cents: amount });
+      expect(store.get("transaction_splits", { transaction_id: "m1" })).toBeNull();
+      expect(store.get("transaction_overrides", { transaction_id: "m1" })).toMatchObject({
+        reviewed: 0,
+        notes: "kept",
+      });
+    }
+  });
+
+  it("rescales or drops a split when the bank changes the amount", () => {
+    const sync = (amount: number) => ({
+      item_id: "i1",
+      rows: [bankRow({ id: "plaid:t1", amount_cents: amount })],
+      removed: [],
+      pair_ids: [],
+      link_ids: [],
+    });
+    const store = seeded();
+    store.run(splitTransaction, { id: "plaid:t1", account: "plaid:acct", lines });
+    store.run(applyBankChanges, sync(-5_000));
+    expect(splitOf(store, "plaid:t1").map((l: { amountCents: number }) => l.amountCents)).toEqual([
+      -3_000, -2_000,
+    ]);
+    store.run(applyBankChanges, sync(5_000));
+    expect(store.get("transaction_splits", { transaction_id: "plaid:t1" })).toBeNull();
+    expect(store.get("transaction_overrides", { transaction_id: "plaid:t1" })).toMatchObject({
+      reviewed: 0,
+    });
+  });
+
+  it("rescales a split that moves to the posted row at a new amount", () => {
+    const store = seeded();
+    store.run(splitTransaction, { id: "plaid:t1", account: "plaid:acct", lines });
+    store.run(applyBankChanges, {
+      item_id: "i1",
+      rows: [bankRow({ id: "plaid:t9", amount_cents: -5_000, pending_transaction_id: "plaid:t1" })],
+      removed: [],
+      pair_ids: [],
+      link_ids: [],
+    });
+    expect(splitOf(store, "plaid:t9").map((l: { amountCents: number }) => l.amountCents)).toEqual([
+      -3_000, -2_000,
+    ]);
   });
 });

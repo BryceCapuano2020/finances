@@ -710,6 +710,38 @@
                 },
                 "count_as_spending": {
                   "type": "boolean"
+                },
+                "splits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["category_id", "category_name", "amount_cents"],
+                    "properties": {
+                      "category_id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "category_name": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "amount_cents": {
+                        "type": "integer"
+                      }
+                    }
+                  }
                 }
               }
             }

@@ -11,16 +11,45 @@ export type Settled =
   | { ok: true; lines: SplitLine[] }
   | { ok: false; differenceCents: Cents | null };
 
+const fits = (amountCents: Cents, lines: SplitLine[]) =>
+  lines.every((l) => l.amountCents !== 0 && Math.sign(l.amountCents) === Math.sign(amountCents));
+
 export const settleLines = (amountCents: Cents, drafts: DraftLine[]): Settled => {
   const head = drafts.slice(0, -1);
   const last = drafts.at(-1);
   if (!last || head.some((d) => d.amountCents === undefined))
     return { ok: false, differenceCents: null };
   const lines = head.map((d) => ({ categoryId: d.categoryId, amountCents: d.amountCents ?? 0 }));
-  const rest = amountCents - lines.reduce((sum, l) => sum + l.amountCents, 0);
+  const given = lines.reduce((sum, l) => sum + l.amountCents, 0);
+  const rest = amountCents - given;
   if (last.amountCents !== undefined && last.amountCents !== rest)
     return { ok: false, differenceCents: last.amountCents - rest };
-  return { ok: true, lines: [...lines, { categoryId: last.categoryId, amountCents: rest }] };
+  const all = [...lines, { categoryId: last.categoryId, amountCents: rest }];
+  if (!fits(amountCents, all)) return { ok: false, differenceCents: given - amountCents };
+  return { ok: true, lines: all };
+};
+
+export const rescaleLines = (
+  oldCents: Cents,
+  newCents: Cents,
+  lines: SplitLine[],
+): SplitLine[] | null => {
+  if (oldCents === 0 || Math.sign(oldCents) !== Math.sign(newCents)) return null;
+  const scaled = lines.map((l) => ({
+    ...l,
+    amountCents:
+      Math.sign(newCents) *
+      Math.round((Math.abs(l.amountCents) * Math.abs(newCents)) / Math.abs(oldCents)),
+  }));
+  const largest = scaled.reduce(
+    (best, l, i) => (Math.abs(l.amountCents) > Math.abs(scaled[best]?.amountCents ?? 0) ? i : best),
+    0,
+  );
+  const remainder = newCents - scaled.reduce((sum, l) => sum + l.amountCents, 0);
+  const target = scaled[largest];
+  if (!target) return null;
+  target.amountCents += remainder;
+  return fits(newCents, scaled) ? scaled : null;
 };
 
 export interface DraftRow {
@@ -38,6 +67,7 @@ export const settleDraftRows = (amountCents: Cents, rows: DraftRow[]) => {
   const cents = [...head.map((r) => r.cents ?? 0), lastCents];
   return {
     lastCents,
+    overCents: Math.max(0, -lastCents),
     lines: valid
       ? rows.map((r, i) => ({
           categoryId: r.categoryId,

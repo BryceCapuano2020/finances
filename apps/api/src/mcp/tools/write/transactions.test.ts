@@ -287,4 +287,38 @@ describe("split_transaction", () => {
       error: { code: "invalid_input" },
     });
   });
+
+  it("refuses an opposite-sign line with difference_cents and a split hint", async () => {
+    const f = await writeFixture();
+    const refused = await f.call("split_transaction", {
+      id: "t6",
+      lines: [{ category: "Household", amount_cents: 500 }, { category: null }],
+    });
+    expect(refused).toMatchObject({
+      ok: false,
+      error: {
+        code: "amount_mismatch",
+        details: { difference_cents: expect.any(Number) },
+        fix: expect.stringContaining("difference_cents"),
+      },
+    });
+    expect(JSON.stringify(refused)).not.toContain("find_duplicates");
+  });
+
+  it("shows the lines and their categories in search_transactions detailed", async () => {
+    const f = await writeFixture();
+    value(
+      await f.call("split_transaction", {
+        id: "t1",
+        lines: [{ category: "Household", amount_cents: -100 }, { category: null }],
+      }),
+    );
+    const found = value(
+      await f.call("search_transactions", { ids: ["t1"], response_format: "detailed" }),
+    ) as { rows: { splits?: { category_name: string | null; amount_cents: number }[] }[] };
+    expect(found.rows[0]?.splits?.[0]).toMatchObject({
+      category_name: "Household",
+      amount_cents: -100,
+    });
+  });
 });

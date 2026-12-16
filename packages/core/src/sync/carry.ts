@@ -1,5 +1,6 @@
 import type { ChangeRecord } from "../changes/types.ts";
 import type { Op, RowRef } from "../commands/types.ts";
+import { adjustSplit } from "../splits/amount-change.ts";
 import { FLAGS_TABLE, UNMATCHED } from "./types.ts";
 
 const STATE_TABLES = [
@@ -87,9 +88,25 @@ const without = (record: ChangeRecord, column: string) => {
   return rest;
 };
 
-export const moveState = (from: RowState, to: string, steps: Steps) => {
-  if (from.override) {
-    const values = without(from.override, "transaction_id");
+export const moveState = (
+  from: RowState,
+  to: string,
+  steps: Steps,
+  amount?: { cents: number; now: string },
+) => {
+  const adjusted =
+    amount && from.row
+      ? adjustSplit(
+          from.split,
+          from.override,
+          Number(from.row.amount_cents),
+          amount.cents,
+          amount.now,
+        )
+      : { split: from.split, override: null };
+  const override = adjusted.override ?? from.override;
+  if (override) {
+    const values = without(override, "transaction_id");
     steps.attach.push({
       kind: "upsert",
       table: "transaction_overrides",
@@ -111,12 +128,12 @@ export const moveState = (from: RowState, to: string, steps: Steps) => {
       key: { transaction_id: to },
       values: without(from.flag, "transaction_id"),
     });
-  if (from.split)
+  if (adjusted.split)
     steps.attach.push({
       kind: "upsert",
       table: "transaction_splits",
       key: { transaction_id: to },
-      values: without(from.split, "transaction_id"),
+      values: without(adjusted.split, "transaction_id"),
     });
   dropState(from, steps);
 };

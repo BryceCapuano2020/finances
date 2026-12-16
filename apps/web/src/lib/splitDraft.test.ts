@@ -27,6 +27,7 @@ describe("split drafts", () => {
     ];
     expect(settleDraft(-10_000, draft)).toEqual({
       lastCents: 3_999,
+      overCents: 0,
       lines: [
         { categoryId: "food", amountCents: -6_001 },
         { categoryId: "home", amountCents: -3_999 },
@@ -48,7 +49,16 @@ describe("split drafts", () => {
       ]),
     ).toEqual({
       lastCents: -100,
+      overCents: 100,
       lines: null,
     });
+  });
+
+  it("reports an overshoot as an amount over", () => {
+    const draft = [
+      { categoryId: null, text: "90" },
+      { categoryId: null, text: "" },
+    ];
+    expect(settleDraft(-8_000, draft)).toMatchObject({ overCents: 1_000, lines: null });
   });
 });

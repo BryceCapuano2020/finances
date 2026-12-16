@@ -1,4 +1,5 @@
 import { type Args, validateArgs } from "../objects/args.ts";
+import { adjustOps, adjustSplit } from "../splits/amount-change.ts";
 import { bankRows, ids } from "../sync/args.ts";
 import {
   dropState,
@@ -44,7 +45,7 @@ export const applyBankChanges: Command<ApplyBankChanges> = {
     ...linkReads(input.pair_ids, input.link_ids),
   ],
 
-  plan(rows, input) {
+  plan(rows, input, now) {
     const touched = touchedIds(input);
     const states = statesOf(rows, touched);
     const gone = tombstoned(
@@ -66,6 +67,21 @@ export const applyBankChanges: Command<ApplyBankChanges> = {
             key: { id: row.id },
             values: bankValues(row),
           });
+        const state = states.get(row.id);
+        if (state)
+          steps.insert.push(
+            ...adjustOps(
+              row.id,
+              state.split,
+              adjustSplit(
+                state.split,
+                state.override,
+                Number(current.amount_cents),
+                row.amount_cents,
+                now,
+              ),
+            ),
+          );
         continue;
       }
       if (row.pending_transaction_id && gone.has(row.pending_transaction_id)) {
@@ -83,7 +99,7 @@ export const applyBankChanges: Command<ApplyBankChanges> = {
         values: insertValues(row, source?.row ?? null),
       });
       if (!source) continue;
-      moveState(source, row.id, steps);
+      moveState(source, row.id, steps, { cents: row.amount_cents, now });
       renamed.set(source.id, row.id);
     }
     for (const id of input.removed) {

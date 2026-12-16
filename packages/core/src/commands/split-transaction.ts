@@ -2,6 +2,7 @@ import { fieldRows } from "../changes/rows.ts";
 import type { ChangeRecord } from "../changes/types.ts";
 import type { Cents } from "../domain.ts";
 import { type Args, validateArgs } from "../objects/args.ts";
+import { adjustOps, adjustSplit } from "../splits/amount-change.ts";
 import { MAX_SPLIT_LINES, settleLines } from "../splits/index.ts";
 import { type Command, type Op, refused } from "./types.ts";
 
@@ -52,12 +53,13 @@ export const splitTransaction: Command<SplitTransaction> = {
   reads: (input) => [
     { table: "transactions", key: { id: input.id } },
     { table: "transaction_splits", key: { transaction_id: input.id } },
+    { table: "transaction_overrides", key: { transaction_id: input.id } },
     { table: "accounts", key: { id: input.account } },
     ...categoriesOf(input).map((id) => ({ table: "categories", key: { id } })),
   ],
   accounts: ([row]) => (typeof row?.account_id === "string" ? [row.account_id] : []),
 
-  plan([row, split, account, ...categories], input) {
+  plan([row, split, override, account, ...categories], input, now) {
     const { id, lines } = input;
     if (!row) return refused("not_found", "transaction not found");
     const missing = categoriesOf(input).filter((_, i) => !categories[i]);
@@ -84,6 +86,16 @@ export const splitTransaction: Command<SplitTransaction> = {
       before.amount_cents = oldAmount;
       after.amount_cents = amount;
     }
+    if (!lines && amount !== oldAmount && split) {
+      const adjusted = adjustSplit(split, override ?? null, oldAmount, amount, now);
+      ops.push(...adjustOps(id, split, adjusted));
+      before.lines_json = split.lines_json ?? null;
+      after.lines_json = adjusted.split?.lines_json ?? null;
+      if (adjusted.override) {
+        before.reviewed = override?.reviewed ?? row.reviewed ?? 0;
+        after.reviewed = 0;
+      }
+    }
     if (lines) {
       if (lines.length === 1) return refused("invalid_input", "a split needs at least two lines");
       const settled = settleLines(
@@ -98,7 +110,7 @@ export const splitTransaction: Command<SplitTransaction> = {
           "amount_mismatch",
           settled.differenceCents === null
             ? "every line but the last needs an amount"
-            : "lines do not add up to the amount",
+            : "lines must be nonzero, have the sign of the amount and add up to it",
           { difference_cents: settled.differenceCents },
         );
       const json = lines.length && settled.ok ? JSON.stringify(settled.lines) : null;

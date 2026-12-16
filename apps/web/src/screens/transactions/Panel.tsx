@@ -1,4 +1,4 @@
-import { type Category, type Tag, withSignOf } from "@finances/core";
+import { type Category, type SplitLine, type Tag, withSignOf } from "@finances/core";
 import { ArrowUpRight, Split, Workflow, X } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "../../api.ts";
@@ -145,6 +145,19 @@ export const Panel = ({
     editLines({ amountCents: signed });
   };
 
+  const saveLines = (next: SplitLine[]) => {
+    const before = lines;
+    onEditLines({ lines: next }).then(
+      () =>
+        toast.show(next.length ? "Split saved" : "Split removed", {
+          label: "Undo",
+          run: () => onEditLines({ lines: before }).catch(fail),
+          focus: `[data-tx-id="${tx.id}"] .tx-main`,
+        }),
+      fail,
+    );
+  };
+
   const toggleSpending = (hidden: boolean) => onSave({ countAsSpending: !hidden }).catch(fail);
 
   const toggleReviewed = (reviewed: boolean) => {
@@ -250,13 +263,14 @@ export const Panel = ({
             onChange={pickCategory}
           />
         )}
-        {lines.length || splitting ? null : (
+        {lines.length ? null : (
           <button
             type="button"
             className="btn ghost icon-only split-open"
             aria-label="Split"
+            aria-expanded={splitting}
             title="Split"
-            onClick={() => setSplitting(true)}
+            onClick={() => setSplitting(!splitting)}
           >
             <Split size={16} aria-hidden="true" />
           </button>
@@ -269,7 +283,7 @@ export const Panel = ({
         categories={categories}
         editing={splitting}
         onEdit={setSplitting}
-        onSave={(next) => editLines({ lines: next })}
+        onSave={saveLines}
       />
       {source && !lines.length ? (
         <a className="panel-rule" href={ruleHref(source.id)} data-rule-source={source.id}>

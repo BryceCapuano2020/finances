@@ -237,3 +237,58 @@ test("a manual row's amount is editable and a bank row's is not", async ({ page 
     .click();
   await expect(page.locator(".drawer").getByLabel("Amount")).toHaveCount(0);
 });
+
+const refundGym = () => {
+  const refunded = demoSnapshot();
+  refunded.transactions = refunded.transactions.map((t) =>
+    t.merchant === "Ironworks Gym" ? { ...t, amountCents: 9_000 } : t,
+  );
+  const body = (r: Route, value: unknown) =>
+    r.fulfill({ contentType: "application/json", body: JSON.stringify(value) });
+  return {
+    "GET /api/snapshot": (r: Route) => body(r, refunded),
+    "GET /api/transactions": (r: Route) => body(r, refunded.transactions),
+  };
+};
+
+test("split lines keep cents and the refund sign, and an overshoot reads as over", async ({
+  page,
+}) => {
+  await openLive(page, "/spending/transactions", refundGym());
+  await page
+    .locator(".tx-block", { hasText: "Ironworks Gym" })
+    .first()
+    .locator("[data-tx-open]")
+    .click();
+  const drawer = page.locator(".drawer");
+  await drawer.getByRole("button", { name: "Split", exact: true }).click();
+  await drawer.getByLabel("Line 1 amount").fill("90.01");
+  await expect(drawer.locator(".split-rest")).toHaveText("$0.01 over");
+  await drawer.getByLabel("Line 1 amount").fill("89.99");
+  await expect(drawer.locator(".split-rest")).toHaveText("$0.01");
+  await drawer.getByRole("button", { name: "Save split" }).click();
+  const lines = drawer.locator("[data-split-lines]");
+  await expect(lines).toContainText("+$89.99");
+  await expect(lines).toContainText("+$0.01");
+});
+
+test("the Split control keeps focus when the editor opens", async ({ page }) => {
+  const drawer = await openRow(page, "Ironworks Gym");
+  const split = drawer.getByRole("button", { name: "Split", exact: true });
+  await split.focus();
+  await page.keyboard.press("Enter");
+  await expect(drawer.locator("[data-split-editor]")).toBeVisible();
+  await expect(split).toBeFocused();
+});
+
+test("saving and removing a split offer Undo", async ({ page }) => {
+  const sent = writes(page);
+  const drawer = await openRow(page, "Ironworks Gym");
+  await drawer.getByRole("button", { name: "Split", exact: true }).click();
+  await drawer.getByLabel("Line 1 amount").fill("100");
+  await drawer.getByRole("button", { name: "Save split" }).click();
+  await expect(drawer.locator("[data-split-lines]")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => sent.at(-1)?.body).toEqual({ lines: [] });
+  await expect(drawer.locator("[data-split-lines]")).toHaveCount(0);
+});

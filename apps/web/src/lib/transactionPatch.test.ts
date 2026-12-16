@@ -72,6 +72,15 @@ describe("split and amount edits", () => {
     const split = withLines(row, { lines, amountCents: -100 });
     expect(split).toMatchObject({ splits: lines, amountCents: -100 });
     expect(withLines(split, { lines: [] })).not.toHaveProperty("splits");
-    expect(withLines(split, { amountCents: -5 }).splits).toBe(lines);
+    expect(withLines(split, { amountCents: -50 }).splits?.map((l) => l.amountCents)).toEqual([
+      -30, -20,
+    ]);
+  });
+
+  it("drops the split and unreviews the row when the amount flips sign", () => {
+    const row = { ...(snapshot.transactions[0] as Transaction), amountCents: -100, reviewed: true };
+    const flipped = withLines({ ...row, splits: lines }, { amountCents: 100 });
+    expect(flipped).not.toHaveProperty("splits");
+    expect(flipped.reviewed).toBe(false);
   });
 });

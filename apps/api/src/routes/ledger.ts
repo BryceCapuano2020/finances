@@ -125,7 +125,16 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
     });
     if (outcome.ok) return c.json(await ledger.transactionById(id));
     const status = outcome.code === "not_found" ? 404 : 400;
-    return Response.json({ error: outcome.message, code: outcome.code }, { status });
+    return Response.json(
+      {
+        error: outcome.message,
+        code: outcome.code,
+        ...(outcome.details && "difference_cents" in outcome.details
+          ? { difference_cents: outcome.details.difference_cents }
+          : {}),
+      },
+      { status },
+    );
   });
 
   app.get("/snapshot", async (c) => {

@@ -288,6 +288,31 @@ describe("PUT /transactions/:id/split", () => {
     expect((await send("PUT", "/transactions/nope/split", { lines })).status).toBe(404);
   });
 
+  it("refuses a wrong-sign or off-total split with difference_cents", async () => {
+    const { send } = await setup();
+    const res = await send("PUT", "/transactions/t1/split", {
+      lines: [{ categoryId: "c1", amountCents: 500 }, { categoryId: "c2" }],
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({
+      code: "amount_mismatch",
+      difference_cents: expect.any(Number),
+    });
+  });
+
+  it("rescales the lines when a manual amount changes", async () => {
+    const { store, send } = await setup();
+    await store.upsertAccounts([makeAccount({ id: "m", source: "manual", externalId: "m" })]);
+    await store.upsertTransactions([txn({ id: "m1", accountId: "m", amountCents: -2_000 })]);
+    await send("PUT", "/transactions/m1/split", {
+      lines: [{ categoryId: "c1", amountCents: -1_500 }, { categoryId: "c2" }],
+    });
+    const res = await send("PUT", "/transactions/m1/split", { amountCents: -1_000 });
+    expect(((await res.json()) as Transaction).splits?.map((l) => l.amountCents)).toEqual([
+      -750, -250,
+    ]);
+  });
+
   it("changes a manual row's amount", async () => {
     const { store, send } = await setup();
     await store.upsertAccounts([makeAccount({ id: "m", source: "manual", externalId: "m" })]);

@@ -44,6 +44,15 @@ const row = s.obj({
   category_confidence: s.opt(s.str()),
   category_from_user: s.opt(s.bool()),
   count_as_spending: s.opt(s.bool()),
+  splits: s.opt(
+    s.arr(
+      s.obj({
+        category_id: s.nullable(s.str()),
+        category_name: s.nullable(s.str()),
+        amount_cents: s.cents(),
+      }),
+    ),
+  ),
 });
 
 const input = s.obj({
@@ -113,6 +122,15 @@ const toRow = (snapshot: Snapshot, detailed: boolean) => {
           ...(t.categoryConfidence ? { category_confidence: t.categoryConfidence } : {}),
           category_from_user: t.categoryFromUser === true,
           ...(t.countAsSpending === undefined ? {} : { count_as_spending: t.countAsSpending }),
+          ...(t.splits
+            ? {
+                splits: t.splits.map((l) => ({
+                  category_id: l.categoryId,
+                  category_name: l.categoryId ? (names.get(l.categoryId) ?? null) : null,
+                  amount_cents: l.amountCents,
+                })),
+              }
+            : {}),
         }
       : {}),
   });

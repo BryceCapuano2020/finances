@@ -4,6 +4,7 @@ import {
   evenSplit,
   expandSplits,
   parentId,
+  rescaleLines,
   settleDraftRows,
   settleLines,
   withSignOf,
@@ -108,6 +109,7 @@ describe("settleDraftRows", () => {
       ]),
     ).toEqual({
       lastCents: 3_999,
+      overCents: 0,
       lines: [
         { categoryId: "a", amountCents: -6_001 },
         { categoryId: "b", amountCents: -3_999 },
@@ -134,4 +136,67 @@ describe("settleDraftRows", () => {
 it("withSignOf follows the row", () => {
   expect(withSignOf(500, 7)).toBe(7);
   expect(withSignOf(-500, 7)).toBe(-7);
+});
+
+describe("split rules", () => {
+  const line = (amountCents: number) => ({ categoryId: null, amountCents });
+  it.each([
+    [
+      "opposite sign",
+      -2_000,
+      [{ categoryId: null, amountCents: 500 }, { categoryId: null }],
+      2_500,
+    ],
+    [
+      "zero first line",
+      -2_000,
+      [{ categoryId: null, amountCents: 0 }, { categoryId: null }],
+      2_000,
+    ],
+    [
+      "zero last line",
+      -2_000,
+      [{ categoryId: null, amountCents: -2_000 }, { categoryId: null }],
+      0,
+    ],
+    [
+      "overshoot",
+      -8_000,
+      [{ categoryId: null, amountCents: -9_000 }, { categoryId: null }],
+      -1_000,
+    ],
+    [
+      "wrong total",
+      -10_000,
+      [
+        { categoryId: null, amountCents: -6_000 },
+        { categoryId: null, amountCents: -3_000 },
+      ],
+      1_000,
+    ],
+  ])("refuses %s with the difference", (_, amount, drafts, difference) => {
+    expect(settleLines(amount, drafts)).toEqual({ ok: false, differenceCents: difference });
+  });
+
+  it("accepts a refund split with positive lines", () => {
+    expect(
+      settleLines(9_000, [{ categoryId: null, amountCents: 6_000 }, { categoryId: null }]),
+    ).toEqual({
+      ok: true,
+      lines: [line(6_000), line(3_000)],
+    });
+  });
+
+  it.each([
+    ["halves", -10_000, -5_000, [-6_001, -3_999], [-3_000, -2_000]],
+    ["grows", -1_000, -3_000, [-700, -300], [-2_100, -900]],
+    ["remainder to the largest", -300, -100, [-100, -100, -100], [-34, -33, -33]],
+    ["refund", 9_000, 4_500, [6_000, 3_000], [3_000, 1_500]],
+    ["sign flips", -2_000, 500, [-1_500, -500], null],
+    ["a line rounds to zero", -10_000, -100, [-9_990, -10], null],
+    ["amount goes to zero", -2_000, 0, [-1_500, -500], null],
+  ])("rescales when the amount %s", (_, oldCents, newCents, from, to) => {
+    const result = rescaleLines(oldCents, newCents, from.map(line));
+    expect(result?.map((l) => l.amountCents) ?? null).toEqual(to);
+  });
 });

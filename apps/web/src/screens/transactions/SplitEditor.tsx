@@ -23,7 +23,7 @@ export const SplitEditor = ({
   onCancel: () => void;
 }) => {
   const [draft, setDraft] = useState<DraftLine[]>(() => draftFrom(amountCents, categoryId, saved));
-  const { lastCents, lines } = settleDraft(amountCents, draft);
+  const { lastCents, overCents, lines } = settleDraft(amountCents, draft);
   const options = [
     { value: "", label: "Uncategorized" },
     ...categories
@@ -51,7 +51,7 @@ export const SplitEditor = ({
             />
             {last ? (
               <span className={`num split-rest ${lastCents > 0 ? "" : "caution"}`}>
-                {exactCents(lastCents)}
+                {overCents ? `${exactCents(overCents)} over` : exactCents(lastCents)}
               </span>
             ) : (
               <input
