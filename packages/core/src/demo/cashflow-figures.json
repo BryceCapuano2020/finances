@@ -54,7 +54,7 @@
           "valueCents": 214200,
           "projectedCents": 0,
           "landedCents": 214200,
-          "usualCents": 215200,
+          "usualCents": null,
           "avgCents": 215200,
           "compareCents": 215200,
           "changeCents": -1000
@@ -74,7 +74,7 @@
           "valueCents": 13000,
           "projectedCents": 0,
           "landedCents": 13000,
-          "usualCents": 13000,
+          "usualCents": null,
           "avgCents": 13000,
           "compareCents": 13000,
           "changeCents": 0
@@ -114,7 +114,7 @@
           "valueCents": 200000,
           "projectedCents": 0,
           "landedCents": 200000,
-          "usualCents": 200000,
+          "usualCents": null,
           "avgCents": 200000,
           "compareCents": 200000,
           "changeCents": 0
@@ -124,7 +124,7 @@
           "valueCents": 8700,
           "projectedCents": 0,
           "landedCents": 8700,
-          "usualCents": 9700,
+          "usualCents": null,
           "avgCents": 9700,
           "compareCents": 9700,
           "changeCents": -1000
@@ -134,7 +134,7 @@
           "valueCents": 5500,
           "projectedCents": 0,
           "landedCents": 5500,
-          "usualCents": 5500,
+          "usualCents": null,
           "avgCents": 5500,
           "compareCents": 5500,
           "changeCents": 0
@@ -174,7 +174,7 @@
           "valueCents": 13000,
           "projectedCents": 0,
           "landedCents": 13000,
-          "usualCents": 13000,
+          "usualCents": null,
           "avgCents": 13000,
           "compareCents": 13000,
           "changeCents": 0
@@ -355,7 +355,7 @@
           "valueCents": 214200,
           "projectedCents": 0,
           "landedCents": 214200,
-          "usualCents": 215200,
+          "usualCents": null,
           "avgCents": 215200,
           "compareCents": 215200,
           "changeCents": -1000
@@ -395,7 +395,7 @@
           "valueCents": 13000,
           "projectedCents": 0,
           "landedCents": 13000,
-          "usualCents": 13000,
+          "usualCents": null,
           "avgCents": 13000,
           "compareCents": 13000,
           "changeCents": 0
@@ -435,7 +435,7 @@
           "valueCents": 200000,
           "projectedCents": 0,
           "landedCents": 200000,
-          "usualCents": 200000,
+          "usualCents": null,
           "avgCents": 200000,
           "compareCents": 200000,
           "changeCents": 0
@@ -445,7 +445,7 @@
           "valueCents": 8700,
           "projectedCents": 0,
           "landedCents": 8700,
-          "usualCents": 9700,
+          "usualCents": null,
           "avgCents": 9700,
           "compareCents": 9700,
           "changeCents": -1000
@@ -455,7 +455,7 @@
           "valueCents": 5500,
           "projectedCents": 0,
           "landedCents": 5500,
-          "usualCents": 5500,
+          "usualCents": null,
           "avgCents": 5500,
           "compareCents": 5500,
           "changeCents": 0
@@ -525,7 +525,7 @@
           "valueCents": 13000,
           "projectedCents": 0,
           "landedCents": 13000,
-          "usualCents": 13000,
+          "usualCents": null,
           "avgCents": 13000,
           "compareCents": 13000,
           "changeCents": 0
@@ -722,7 +722,7 @@
           "valueCents": 79400,
           "projectedCents": 0,
           "landedCents": 79400,
-          "usualCents": 78400,
+          "usualCents": null,
           "avgCents": 78400,
           "compareCents": 78400,
           "changeCents": 1000
@@ -732,7 +732,7 @@
           "valueCents": 65300,
           "projectedCents": 0,
           "landedCents": 65300,
-          "usualCents": 214200,
+          "usualCents": null,
           "avgCents": 214200,
           "compareCents": 214200,
           "changeCents": -148900
@@ -742,7 +742,7 @@
           "valueCents": 34500,
           "projectedCents": 0,
           "landedCents": 34500,
-          "usualCents": 24500,
+          "usualCents": null,
           "avgCents": 24500,
           "compareCents": 24500,
           "changeCents": 10000
@@ -752,7 +752,7 @@
           "valueCents": 13000,
           "projectedCents": 0,
           "landedCents": 13000,
-          "usualCents": 13000,
+          "usualCents": null,
           "avgCents": 13000,
           "compareCents": 13000,
           "changeCents": 0
@@ -762,7 +762,7 @@
           "valueCents": 2500,
           "projectedCents": 0,
           "landedCents": 2500,
-          "usualCents": 2500,
+          "usualCents": null,
           "avgCents": 2500,
           "compareCents": 2500,
           "changeCents": 0
@@ -772,7 +772,7 @@
           "valueCents": 1600,
           "projectedCents": 0,
           "landedCents": 1600,
-          "usualCents": 1600,
+          "usualCents": null,
           "avgCents": 1600,
           "compareCents": 1600,
           "changeCents": 0
@@ -792,7 +792,7 @@
           "valueCents": 40600,
           "projectedCents": 0,
           "landedCents": 40600,
-          "usualCents": 45100,
+          "usualCents": null,
           "avgCents": 45100,
           "compareCents": 45100,
           "changeCents": -4500
@@ -802,7 +802,7 @@
           "valueCents": 32000,
           "projectedCents": 0,
           "landedCents": 32000,
-          "usualCents": 26900,
+          "usualCents": null,
           "avgCents": 26900,
           "compareCents": 26900,
           "changeCents": 5100
@@ -812,7 +812,7 @@
           "valueCents": 6800,
           "projectedCents": 0,
           "landedCents": 6800,
-          "usualCents": 6400,
+          "usualCents": null,
           "avgCents": 6400,
           "compareCents": 6400,
           "changeCents": 300
@@ -822,7 +822,7 @@
           "valueCents": 50000,
           "projectedCents": 0,
           "landedCents": 50000,
-          "usualCents": 200000,
+          "usualCents": null,
           "avgCents": 200000,
           "compareCents": 200000,
           "changeCents": -150000
@@ -832,7 +832,7 @@
           "valueCents": 9800,
           "projectedCents": 0,
           "landedCents": 9800,
-          "usualCents": 8700,
+          "usualCents": null,
           "avgCents": 8700,
           "compareCents": 8700,
           "changeCents": 1100
@@ -842,7 +842,7 @@
           "valueCents": 5500,
           "projectedCents": 0,
           "landedCents": 5500,
-          "usualCents": 5500,
+          "usualCents": null,
           "avgCents": 5500,
           "compareCents": 5500,
           "changeCents": 0
@@ -852,7 +852,7 @@
           "valueCents": 34500,
           "projectedCents": 0,
           "landedCents": 34500,
-          "usualCents": 24500,
+          "usualCents": null,
           "avgCents": 24500,
           "compareCents": 24500,
           "changeCents": 10000
@@ -862,7 +862,7 @@
           "valueCents": 13000,
           "projectedCents": 0,
           "landedCents": 13000,
-          "usualCents": 13000,
+          "usualCents": null,
           "avgCents": 13000,
           "compareCents": 13000,
           "changeCents": 0
@@ -872,7 +872,7 @@
           "valueCents": 2500,
           "projectedCents": 0,
           "landedCents": 2500,
-          "usualCents": 2500,
+          "usualCents": null,
           "avgCents": 2500,
           "compareCents": 2500,
           "changeCents": 0
@@ -882,7 +882,7 @@
           "valueCents": 1600,
           "projectedCents": 0,
           "landedCents": 1600,
-          "usualCents": 1600,
+          "usualCents": null,
           "avgCents": 1600,
           "compareCents": 1600,
           "changeCents": 0
@@ -1027,7 +1027,7 @@
           "valueCents": 79400,
           "projectedCents": 0,
           "landedCents": 79400,
-          "usualCents": 78400,
+          "usualCents": null,
           "avgCents": 78400,
           "compareCents": 78400,
           "changeCents": 1000
@@ -1037,7 +1037,7 @@
           "valueCents": 65300,
           "projectedCents": 0,
           "landedCents": 65300,
-          "usualCents": 214200,
+          "usualCents": null,
           "avgCents": 214200,
           "compareCents": 214200,
           "changeCents": -148900
@@ -1047,7 +1047,7 @@
           "valueCents": 34500,
           "projectedCents": 0,
           "landedCents": 34500,
-          "usualCents": 24500,
+          "usualCents": null,
           "avgCents": 24500,
           "compareCents": 24500,
           "changeCents": 10000
@@ -1057,7 +1057,7 @@
           "valueCents": 13000,
           "projectedCents": 0,
           "landedCents": 13000,
-          "usualCents": 13000,
+          "usualCents": null,
           "avgCents": 13000,
           "compareCents": 13000,
           "changeCents": 0
@@ -1067,7 +1067,7 @@
           "valueCents": 2500,
           "projectedCents": 0,
           "landedCents": 2500,
-          "usualCents": 2500,
+          "usualCents": null,
           "avgCents": 2500,
           "compareCents": 2500,
           "changeCents": 0
@@ -1077,7 +1077,7 @@
           "valueCents": 1600,
           "projectedCents": 0,
           "landedCents": 1600,
-          "usualCents": 1600,
+          "usualCents": null,
           "avgCents": 1600,
           "compareCents": 1600,
           "changeCents": 0
@@ -1097,7 +1097,7 @@
           "valueCents": 40600,
           "projectedCents": 0,
           "landedCents": 40600,
-          "usualCents": 45100,
+          "usualCents": null,
           "avgCents": 45100,
           "compareCents": 45100,
           "changeCents": -4500
@@ -1107,7 +1107,7 @@
           "valueCents": 32000,
           "projectedCents": 0,
           "landedCents": 32000,
-          "usualCents": 26900,
+          "usualCents": null,
           "avgCents": 26900,
           "compareCents": 26900,
           "changeCents": 5100
@@ -1117,7 +1117,7 @@
           "valueCents": 6800,
           "projectedCents": 0,
           "landedCents": 6800,
-          "usualCents": 6400,
+          "usualCents": null,
           "avgCents": 6400,
           "compareCents": 6400,
           "changeCents": 300
@@ -1127,7 +1127,7 @@
           "valueCents": 50000,
           "projectedCents": 0,
           "landedCents": 50000,
-          "usualCents": 200000,
+          "usualCents": null,
           "avgCents": 200000,
           "compareCents": 200000,
           "changeCents": -150000
@@ -1137,7 +1137,7 @@
           "valueCents": 9800,
           "projectedCents": 0,
           "landedCents": 9800,
-          "usualCents": 8700,
+          "usualCents": null,
           "avgCents": 8700,
           "compareCents": 8700,
           "changeCents": 1100
@@ -1147,7 +1147,7 @@
           "valueCents": 5500,
           "projectedCents": 0,
           "landedCents": 5500,
-          "usualCents": 5500,
+          "usualCents": null,
           "avgCents": 5500,
           "compareCents": 5500,
           "changeCents": 0
@@ -1157,7 +1157,7 @@
           "valueCents": 34500,
           "projectedCents": 0,
           "landedCents": 34500,
-          "usualCents": 24500,
+          "usualCents": null,
           "avgCents": 24500,
           "compareCents": 24500,
           "changeCents": 10000
@@ -1167,7 +1167,7 @@
           "valueCents": 13000,
           "projectedCents": 0,
           "landedCents": 13000,
-          "usualCents": 13000,
+          "usualCents": null,
           "avgCents": 13000,
           "compareCents": 13000,
           "changeCents": 0
@@ -1177,7 +1177,7 @@
           "valueCents": 2500,
           "projectedCents": 0,
           "landedCents": 2500,
-          "usualCents": 2500,
+          "usualCents": null,
           "avgCents": 2500,
           "compareCents": 2500,
           "changeCents": 0
@@ -1187,7 +1187,7 @@
           "valueCents": 1600,
           "projectedCents": 0,
           "landedCents": 1600,
-          "usualCents": 1600,
+          "usualCents": null,
           "avgCents": 1600,
           "compareCents": 1600,
           "changeCents": 0

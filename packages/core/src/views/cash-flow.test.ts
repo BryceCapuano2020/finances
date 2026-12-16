@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ledger, spend } from "../budget/fixtures.ts";
+import { DEMO_TODAY, demoSnapshot } from "../demo/index.ts";
 import { category, stream, tx } from "../insights/testkit.ts";
-import { cashFlowViews } from "./cash-flow.ts";
+import { formatPercent } from "../money.ts";
+import { cashFlowViews, incomeSharePercent } from "./cash-flow.ts";
 
 const snapshot = ledger({
   asOf: "2026-12-15",
@@ -188,7 +190,7 @@ describe("cashFlowViews So far labels", () => {
     const { nodes } = cashFlowViews(snapshot, "2026-12-01", "2026-12-31", "2026-12-15").soFar;
     const dining = nodes.find((n) => n.id === "cat:dining");
     expect(dining?.panelCents).toBe(dining?.valueCents);
-    expect(dining?.panelUsualCents).toBeNull();
+    expect(dining?.usualCents).toBeNull();
   });
 
   it("negates a net-in node for its panel and hides a usual equal to the average", () => {
@@ -208,5 +210,150 @@ describe("cashFlowViews So far labels", () => {
     );
     expect(net?.valueCents).toBe(8000);
     expect(net?.panelCents).toBe(-8000);
+  });
+});
+
+describe("incomeSharePercent", () => {
+  it.each([
+    [250, 10000, 3],
+    [-250, 10000, -3],
+    [240, 10000, 2],
+    [-260, 10000, -3],
+    [0, 10000, 0],
+    [37100, 500100, 7],
+    [500, 0, null],
+    [500, -100, null],
+  ])("%i of %i income is %s", (cents, income, percent) => {
+    expect(incomeSharePercent(cents, income)).toBe(percent);
+  });
+
+  it("rounds half away from zero as formatPercent does", () => {
+    for (let cents = -1000; cents <= 1000; cents += 25) {
+      if (cents > -100 && cents < 0) continue;
+      expect(`${incomeSharePercent(cents, 20000)}%`).toBe(formatPercent(cents / 20000, 0));
+    }
+  });
+});
+
+describe("cashFlowViews chart sizes", () => {
+  const refund = ledger({
+    asOf: "2026-12-15",
+    categories: [
+      category({ id: "dining", group: "Food", variability: "flexible" }),
+      category({ id: "rent", group: "Home", variability: "fixed" }),
+      category({ id: "pay", kind: "income", group: "Income" }),
+      category({ id: "side", kind: "income", group: "Income" }),
+    ],
+    transactions: [
+      tx({ id: "p1", amountCents: 600000, categoryId: "pay", date: "2026-12-01" }),
+      tx({ id: "p2", amountCents: 200000, categoryId: "side", date: "2026-12-01" }),
+      tx({ id: "r1", amountCents: 20000, categoryId: "dining", date: "2026-12-02" }),
+      spend("h1", "2026-12-03", 400000, "rent"),
+    ],
+  });
+  const { soFar } = cashFlowViews(refund, "2026-12-01", "2026-12-31", "2026-12-15");
+  const chartNode = (id: string) => soFar.chart.nodes.find((n) => n.id === id);
+  const node = (id: string) => soFar.nodes.find((n) => n.id === id);
+
+  it("sizes each node as a share of the hub", () => {
+    expect(chartNode("hub")?.share).toBe(1);
+    expect(chartNode("group:Home")?.share).toBeCloseTo(400000 / 820000, 12);
+    expect(chartNode("in:dining")?.share).toBeCloseTo(20000 / 820000, 12);
+  });
+
+  it("sizes each link as a share of the hub", () => {
+    const home = soFar.chart.links.find((l) => l.target === "group:Home");
+    expect(home?.share).toBeCloseTo(400000 / 820000, 12);
+  });
+
+  it("gives a net-in node its share of income from the money that came in", () => {
+    expect(node("in:dining")?.sharePercent).toBe(3);
+    expect(node("group:Home")?.sharePercent).toBe(50);
+  });
+
+  it("sizes nodes on what the groups add up to without a hub", () => {
+    const { chart } = cashFlowViews(snapshot, "2026-12-01", "2026-12-31", "2026-12-15").soFar;
+    const groups = chart.nodes.filter((n) => n.col === 2);
+    const total = groups.reduce((t, n) => t + n.share, 0);
+    expect(total).toBeCloseTo(1, 12);
+    expect(chart.nodes.find((n) => n.id === "group:Food")?.share).toBeCloseTo(37100 / 500100, 12);
+  });
+
+  it("gives every node a zero share when there is nothing to size against", () => {
+    const none = cashFlowViews(
+      ledger({ asOf: "2026-12-15" }),
+      "2026-12-01",
+      "2026-12-31",
+      "2026-12-15",
+    );
+    expect(none.soFar.chart.nodes.every((n) => n.share === 0)).toBe(true);
+  });
+
+  it("has no share of income without income", () => {
+    const spendOnly = ledger({
+      asOf: "2026-12-15",
+      categories: [category({ id: "dining", group: "Food", variability: "flexible" })],
+      transactions: [spend("d1", "2026-12-02", 5000, "dining")],
+    });
+    const view = cashFlowViews(spendOnly, "2026-12-01", "2026-12-31", "2026-12-15").soFar;
+    expect(view.nodes.every((n) => n.sharePercent === null)).toBe(true);
+  });
+});
+
+describe("cashFlowViews projected fill", () => {
+  const due = ledger({
+    ...snapshot,
+    recurring: [
+      stream({
+        id: "s-pay",
+        categoryId: "pay",
+        merchant: "Employer",
+        amountCents: 500050,
+        lastDate: "2026-12-01",
+        nextDate: "2026-12-20",
+      }),
+    ],
+  });
+  const { soFar } = cashFlowViews(due, "2026-12-01", "2026-12-31", "2026-12-15");
+
+  it("fills the expected part of the income node", () => {
+    const income = soFar.nodes.find((n) => n.kind === "income");
+    expect(income?.projectedFill).toBeCloseTo(500100 / 1000100, 12);
+  });
+
+  it("fills nothing on a node with nothing expected", () => {
+    expect(soFar.nodes.find((n) => n.id === "group:Food")?.projectedFill).toBe(0);
+  });
+
+  it("shares income by the landed figure so far and the drawn figure projected", () => {
+    const views = cashFlowViews(due, "2026-12-01", "2026-12-31", "2026-12-15");
+    const income = (mode: "soFar" | "projected") =>
+      views[mode].nodes.find((n) => n.kind === "income")?.sharePercent;
+    expect(income("soFar")).toBe(100);
+    expect(income("projected")).toBe(100);
+    expect(views.soFar.nodes.find((n) => n.kind === "saved")?.sharePercent).toBe(93);
+  });
+});
+
+describe("cashFlowViews usual by today", () => {
+  const demo = demoSnapshot();
+  for (const month of ["2030-12", "2030-11"]) {
+    const views = cashFlowViews(demo, `${month}-01`, `${month}-31`, DEMO_TODAY);
+    for (const mode of ["soFar", "projected"] as const) {
+      it(`is null when it equals the average, ${month} ${mode}`, () => {
+        for (const n of views[mode].nodes.filter((x) => x.kind !== "hub")) {
+          if (n.usualCents !== null) expect(n.usualCents, n.id).not.toBe(n.avgCents);
+        }
+      });
+    }
+  }
+
+  it("keeps the change on the usual even when the usual is hidden", () => {
+    const views = cashFlowViews(demo, "2030-11-01", "2030-11-30", DEMO_TODAY);
+    const housing = views.soFar.nodes.find((n) => n.id === "group:Housing");
+    expect(housing?.usualCents).toBeNull();
+    expect(housing?.hasUsual).toBe(true);
+    expect(housing?.compareCents).toBe(housing?.avgCents);
+    expect(housing?.changeCents).not.toBeNull();
   });
 });

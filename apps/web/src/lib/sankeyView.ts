@@ -1,4 +1,4 @@
-import { changeTone, type PeriodKind } from "@finances/core";
+import { type ActivitySort, changeTone, type FlowNodeView, type PeriodKind } from "@finances/core";
 import type { FlowLink, FlowNode } from "./cashflow.ts";
 import { formatSigned } from "./format.ts";
 
@@ -12,7 +12,8 @@ export const visibleFlow = <N extends FlowNode, L extends FlowLink>(
   return { nodes, links: flow.links.filter((l) => ids.has(l.source) && ids.has(l.target)) };
 };
 
-export const linkKey = (l: FlowLink): string => `${l.source}>${l.target}`;
+export const linkKey = (l: Pick<FlowLink, "source" | "target">): string =>
+  `${l.source}>${l.target}`;
 
 export const pathKeys = (nodes: FlowNode[], links: FlowLink[], id: string): Set<string> => {
   const parent = nodes.find((n) => n.id === id)?.parent;
@@ -25,33 +26,15 @@ export const pathKeys = (nodes: FlowNode[], links: FlowLink[], id: string): Set<
 
 export const avgLabel = (kind: PeriodKind): string => `Avg ${kind}`;
 
-interface Dated {
-  date: string;
-  amountCents: number;
-}
-
-const newest = (a: Dated, b: Dated) => b.date.localeCompare(a.date);
-
-export const activitySorts = {
-  newest,
-  oldest: (a: Dated, b: Dated) => a.date.localeCompare(b.date),
-  biggest: (a: Dated, b: Dated) =>
-    Math.abs(b.amountCents) - Math.abs(a.amountCents) || newest(a, b),
-  smallest: (a: Dated, b: Dated) =>
-    Math.abs(a.amountCents) - Math.abs(b.amountCents) || newest(a, b),
-};
-
-export const SORT_LABELS: Record<keyof typeof activitySorts, string> = {
+export const SORT_LABELS: Record<ActivitySort, string> = {
   newest: "Newest",
   oldest: "Oldest",
   biggest: "Biggest",
   smallest: "Smallest",
 };
 
-export const nodeTone = (n: FlowNode, projected: boolean): "over" | "under" | null => {
-  const basis = projected ? n.avgCents : n.usualCents;
-  return changeTone(n.kind === "netIn" ? -n.valueCents : n.valueCents, basis);
-};
+export const nodeTone = (n: FlowNodeView): "over" | "under" | null =>
+  changeTone(n.kind === "netIn" ? -n.valueCents : n.valueCents, n.compareCents);
 
 export const tableOrder = (nodes: FlowNode[]): FlowNode[] => {
   const left = nodes.filter((n) => n.col === 0);
@@ -95,8 +78,14 @@ export const wrapName = (name: string, room: number, measure: Measure, maxLines:
 export const widestWord = (text: string, measure: Measure): number =>
   Math.max(0, ...text.split(" ").map(measure));
 
+const sumPx = (widths: number[]): number => {
+  let total = 0;
+  for (const w of widths) total += w;
+  return total;
+};
+
 const shareOut = (wanted: number[], available: number): number[] => {
-  const total = wanted.reduce((sum, n) => sum + n, 0);
+  const total = sumPx(wanted);
   if (total >= available) return wanted.map((n) => (n / total) * available);
   const extra = (available - total) / wanted.length;
   return wanted.map((n) => n + extra);
@@ -104,7 +93,7 @@ const shareOut = (wanted: number[], available: number): number[] => {
 
 export const columnSpans = (needs: number[], available: number, cap: number): number[] => {
   const long = needs.map((n) => n > cap);
-  const normalTotal = needs.reduce((sum, n, i) => sum + (long[i] ? 0 : n), 0);
+  const normalTotal = sumPx(needs.map((n, i) => (long[i] ? 0 : n)));
   const longCount = long.filter(Boolean).length;
   if (longCount === 0 || normalTotal >= available)
     return shareOut(

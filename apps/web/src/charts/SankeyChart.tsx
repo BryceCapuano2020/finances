@@ -1,4 +1,4 @@
-import { type FlowLinkView, type FlowNodeView, formatPercent } from "@finances/core";
+import type { FlowChartNode, FlowLinkView, FlowNodeView } from "@finances/core";
 import {
   type FocusEvent,
   type KeyboardEvent,
@@ -57,7 +57,7 @@ const tintOf = (tone: "over" | "under" | null, kind: FlowNode["kind"]): string =
   tone === "under" ? "var(--pos)" : FILL[kind];
 
 interface Chart {
-  nodes: FlowNodeView[];
+  nodes: FlowChartNode[];
   links: FlowLinkView[];
 }
 
@@ -91,6 +91,7 @@ const amountOf = (n: FlowNode, cents: number) =>
     : n.kind === "saved"
       ? formatSigned(cents)
       : formatDollars(cents);
+const drawnAmount = (n: FlowNode) => amountOf(n, n.valueCents);
 const gapTo = (from: number, low: number, high: number) =>
   from < low ? low - from : from > high ? from - high : 0;
 const clickable = (n: FlowNode) =>
@@ -150,9 +151,7 @@ export const SankeyChart = ({
       0,
       ...nodes
         .filter((n) => n.col === col)
-        .map((n) =>
-          Math.max(widestWord(nodeName(n, true), label), value(amountOf(n, n.valueCents))),
-        ),
+        .map((n) => Math.max(widestWord(nodeName(n, true), label), value(drawnAmount(n)))),
     );
   const overhead = NODE + LABEL_GAP + LABEL_PAD;
   const allSpans = narrow
@@ -185,7 +184,7 @@ export const SankeyChart = ({
       ? new Set([hover])
       : pathKeys(nodes, links, hover ?? selectedId ?? "");
   const tracing = (hover ?? selectedId) !== null && litKeys.size > 0;
-  const toneOf = (n: FlowNode) => (compare ? nodeTone(n, projected) : null);
+  const toneOf = (n: FlowNodeView) => (compare ? nodeTone(n) : null);
 
   const show = (id: string, e: Point, lit?: string) => {
     setHover(lit ?? id);
@@ -240,9 +239,9 @@ export const SankeyChart = ({
     if (!touched.current) hide();
     onNode(n);
   };
-  const share = (cents: number) =>
-    figures.incomeCents > 0 ? formatPercent(cents / figures.incomeCents, 0) : "-";
+  const percent = (value: number | null | undefined) => (value == null ? "-" : `${value}%`);
   const tipNode = tip && !tip.link ? byId.get(tip.id) : undefined;
+  const tipFigure = tipNode ? figure(tipNode.id) : undefined;
   const tipLink = tip?.link ? links.find((l) => linkKey(l) === tip.id) : undefined;
   const opened = new Set(nodes.map((n) => n.parent));
   const roomOf = (n: FlowNode): number => {
@@ -311,7 +310,7 @@ export const SankeyChart = ({
         {layout.nodes.map((n) => {
           const tone = toneOf(n);
           const fill = tintOf(tone, n.kind);
-          const ratio = Math.min(1, n.projectedCents / Math.max(1, n.valueCents));
+          const ratio = n.projectedFill;
           const x = n.x + NODE + (narrow ? LABEL_GAP : 8);
           const y = n.h >= SLOT + 8 ? n.y + n.h / 2 : n.y + SLOT / 2;
           const change = tone ? (figure(n.id)?.changeCents ?? null) : null;
@@ -399,18 +398,17 @@ export const SankeyChart = ({
       {tip && tipNode ? (
         <Tooltip at={tip} title={nodeName(tipNode)}>
           <Row label="Amount" value={nodeAmount(tipNode)} />
-          <Row label="Share of income" value={share(Math.abs(valueFor(tipNode)))} />
+          <Row label="Share of income" value={percent(tipFigure?.sharePercent)} />
           {tipNode.projectedCents > 0 ? (
             <Row label="Expected" value={formatDollars(tipNode.projectedCents)} />
           ) : null}
-          {figure(tipNode.id)?.usualCents != null ? (
+          {tipFigure?.hasUsual ? (
             <>
-              <Row label={avgLabel} value={formatDollars(figure(tipNode.id)?.avgCents ?? 0)} />
-              <Row
-                label="Avg by today"
-                value={formatDollars(figure(tipNode.id)?.usualCents ?? 0)}
-              />
-              <Row label="Change" value={formatSigned(figure(tipNode.id)?.changeCents ?? 0)} />
+              <Row label={avgLabel} value={formatDollars(tipFigure.avgCents ?? 0)} />
+              {tipFigure.usualCents !== null ? (
+                <Row label="Avg by today" value={formatDollars(tipFigure.usualCents)} />
+              ) : null}
+              <Row label="Change" value={formatSigned(tipFigure.changeCents ?? 0)} />
             </>
           ) : null}
         </Tooltip>
@@ -421,10 +419,7 @@ export const SankeyChart = ({
           title={`${nodeName(byId.get(tipLink.source) as PlacedNode)} to ${nodeName(byId.get(tipLink.target) as PlacedNode)}`}
         >
           <Row label="Amount" value={formatDollars(tipLink.shownCents)} />
-          <Row
-            label="Share of income"
-            value={tipLink.sharePercent === null ? "-" : `${tipLink.sharePercent}%`}
-          />
+          <Row label="Share of income" value={percent(tipLink.sharePercent)} />
         </Tooltip>
       ) : null}
     </div>

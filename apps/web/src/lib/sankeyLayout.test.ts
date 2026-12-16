@@ -1,35 +1,58 @@
+import type { FlowChartNode, FlowLinkView } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import type { FlowLink, FlowNode } from "./cashflow.ts";
 import { layoutSankey } from "./sankeyLayout.ts";
 
-const node = (id: string, col: FlowNode["col"], valueCents: number, parent?: string): FlowNode => ({
+const node = (
+  id: string,
+  col: FlowChartNode["col"],
+  share: number,
+  parent?: string,
+): FlowChartNode => ({
   id,
   label: id,
   col,
-  kind: ["income", "hub", "group", "category"][col] as FlowNode["kind"],
-  valueCents,
+  kind: ["income", "hub", "group", "category"][col] as FlowChartNode["kind"],
+  valueCents: 0,
   projectedCents: 0,
+  landedCents: 0,
   usualCents: null,
   avgCents: null,
+  hasUsual: false,
+  panelCents: 0,
+  compareCents: null,
+  changeCents: null,
+  sharePercent: null,
+  projectedFill: 0,
+  showValue: true,
+  share,
   ...(parent ? { parent } : {}),
 });
 
+const link = (source: string, target: string, share: number): FlowLinkView => ({
+  source,
+  target,
+  valueCents: 0,
+  shownCents: 0,
+  sharePercent: null,
+  share,
+});
+
 const nodes = [
-  node("a", 0, 100000),
-  node("hub", 1, 100000),
-  node("g1", 2, 60000),
-  node("g2", 2, 40000),
-  node("c1", 3, 60000, "g1"),
-  node("c2", 3, 1000, "g2"),
-  node("c3", 3, 39000, "g2"),
+  node("a", 0, 1),
+  node("hub", 1, 1),
+  node("g1", 2, 0.6),
+  node("g2", 2, 0.4),
+  node("c1", 3, 0.6, "g1"),
+  node("c2", 3, 0.01, "g2"),
+  node("c3", 3, 0.39, "g2"),
 ];
-const links: FlowLink[] = [
-  { source: "a", target: "hub", valueCents: 100000 },
-  { source: "hub", target: "g1", valueCents: 60000 },
-  { source: "hub", target: "g2", valueCents: 40000 },
-  { source: "g1", target: "c1", valueCents: 60000 },
-  { source: "g2", target: "c2", valueCents: 1000 },
-  { source: "g2", target: "c3", valueCents: 39000 },
+const links = [
+  link("a", "hub", 1),
+  link("hub", "g1", 0.6),
+  link("hub", "g2", 0.4),
+  link("g1", "c1", 0.6),
+  link("g2", "c2", 0.01),
+  link("g2", "c3", 0.39),
 ];
 const options = { width: 800, height: 400, nodeWidth: 12, gap: 10, slot: 34 };
 const out = layoutSankey(nodes, links, options);
@@ -52,7 +75,7 @@ describe("layoutSankey", () => {
     expect((last?.x ?? 0) + options.nodeWidth).toBe(options.width);
   });
 
-  it("sizes every node on the hub scale", () => {
+  it("sizes every node by its core share of the height", () => {
     expect(at("hub")?.h).toBe(400);
     expect(at("g1")?.h).toBeCloseTo(240);
   });
@@ -90,15 +113,11 @@ describe("layoutSankey", () => {
 
 describe("layoutSankey without a hub", () => {
   const bare = nodes.filter((n) => n.kind !== "hub");
-  const direct: FlowLink[] = [
-    { source: "a", target: "g1", valueCents: 60000 },
-    { source: "a", target: "g2", valueCents: 40000 },
-    { source: "g1", target: "c1", valueCents: 60000 },
-  ];
+  const direct = [link("a", "g1", 0.6), link("a", "g2", 0.4), link("g1", "c1", 0.6)];
   const result = layoutSankey(bare, direct, options);
   const find = (id: string) => result.nodes.find((n) => n.id === id);
 
-  it("sizes nodes on the scale of what the groups add up to", () => {
+  it("sizes nodes by share without a hub", () => {
     expect(find("g1")?.h).toBe(240);
     expect(find("a")?.h).toBe(400);
   });
@@ -111,6 +130,11 @@ describe("layoutSankey without a hub", () => {
 
   it("is empty with nothing to size against", () => {
     expect(layoutSankey([], [], options).nodes).toEqual([]);
+  });
+
+  it("is empty when core gives every node a zero share", () => {
+    const flat = bare.map((n) => ({ ...n, share: 0 }));
+    expect(layoutSankey(flat, direct, options)).toEqual({ nodes: [], links: [], height: 0 });
   });
 });
 

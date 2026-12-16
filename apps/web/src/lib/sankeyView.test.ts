@@ -1,8 +1,8 @@
+import type { FlowNodeView } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import type { FlowLink, FlowNode } from "./cashflow.ts";
 import { setShowCents } from "./format.ts";
 import {
-  activitySorts,
   columnSpans,
   ellipsize,
   linkKey,
@@ -80,31 +80,30 @@ describe("pathKeys", () => {
   });
 });
 
-describe("activitySorts", () => {
-  const rows = [
-    { date: "2030-12-02", amountCents: -500 },
-    { date: "2030-12-09", amountCents: 9000 },
-    { date: "2030-12-05", amountCents: -2000 },
-  ];
-  const order = (key: keyof typeof activitySorts) =>
-    [...rows].sort(activitySorts[key]).map((r) => r.amountCents);
-  it("sorts newest, oldest, biggest and smallest", () => {
-    expect(order("newest")).toEqual([9000, -2000, -500]);
-    expect(order("oldest")).toEqual([-500, -2000, 9000]);
-    expect(order("biggest")).toEqual([9000, -2000, -500]);
-    expect(order("smallest")).toEqual([-500, -2000, 9000]);
-  });
+const viewNode = (valueCents: number, extra: Partial<FlowNodeView>): FlowNodeView => ({
+  ...node("v", 3, valueCents),
+  landedCents: valueCents,
+  hasUsual: false,
+  panelCents: valueCents,
+  compareCents: null,
+  changeCents: null,
+  sharePercent: null,
+  projectedFill: 0,
+  showValue: true,
+  ...extra,
 });
 
 describe("nodeTone", () => {
   it("reads a net-in node as under when money came in", () => {
-    const refunded = node("r", 0, 50000, { kind: "netIn", usualCents: 8000, avgCents: 8000 });
-    expect(nodeTone(refunded, false)).toBe("under");
+    expect(nodeTone(viewNode(50000, { kind: "netIn", compareCents: 8000 }))).toBe("under");
   });
-  it("compares a projected node with the average month, not by today", () => {
-    const n = node("a", 3, 45000, { usualCents: 12700, avgCents: 43600 });
-    expect(nodeTone(n, false)).toBe("over");
-    expect(nodeTone(n, true)).toBeNull();
+  it("compares a node with the basis core gives its mode", () => {
+    expect(nodeTone(viewNode(45000, { compareCents: 12700 }))).toBe("over");
+    expect(nodeTone(viewNode(45000, { compareCents: 43600 }))).toBeNull();
+  });
+  it("keeps the tone when the usual by today is hidden", () => {
+    const n = viewNode(45000, { usualCents: null, avgCents: 12700, compareCents: 12700 });
+    expect(nodeTone(n)).toBe("over");
   });
 });
 

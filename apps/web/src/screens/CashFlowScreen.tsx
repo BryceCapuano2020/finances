@@ -225,7 +225,7 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
               amountCents={picked.panelCents}
               avgLabel={avgLabel}
               avgCents={picked.avgCents}
-              usualCents={picked.panelUsualCents}
+              usualCents={picked.usualCents}
               rows={rows}
               upcoming={upcoming}
               sort={sort}
