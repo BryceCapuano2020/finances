@@ -288,6 +288,21 @@ describe("split_transaction", () => {
     });
   });
 
+  it("drops the split when a manual amount flips sign, and undoes", async () => {
+    const f = await writeFixture();
+    value(
+      await f.call("split_transaction", {
+        id: "t6",
+        lines: [{ category: "Household", amount_cents: -100 }, { category: null }],
+      }),
+    );
+    const start = await f.dump();
+    const done = value(await f.call("split_transaction", { id: "t6", amount_cents: 500 }));
+    expect(await rowsOf(f, "SELECT * FROM transaction_splits")).toEqual([]);
+    value(await f.call("undo_change", { change_id: done.change_id }));
+    expect(await f.dump()).toEqual(start);
+  });
+
   it("refuses an opposite-sign line with difference_cents and a split hint", async () => {
     const f = await writeFixture();
     const refused = await f.call("split_transaction", {

@@ -3,26 +3,13 @@ import type { Op } from "../commands/types.ts";
 import type { Cents, SplitLine } from "../domain.ts";
 import { rescaleLines } from "./index.ts";
 
-const OVERRIDE_COLUMNS = [
-  "category_id",
-  "category_override",
-  "notes",
-  "reviewed",
-  "count_as_spending",
-  "merchant",
-  "date",
-];
-
 export interface AdjustedSplit {
   split: ChangeRecord | null;
   override: ChangeRecord | null;
 }
 
-const backToReview = (override: ChangeRecord | null, now: string): ChangeRecord => ({
-  ...Object.fromEntries(OVERRIDE_COLUMNS.map((c) => [c, override?.[c] ?? null])),
-  reviewed: 0,
-  updated_at: now,
-});
+const backToReview = (override: ChangeRecord | null, now: string): ChangeRecord | null =>
+  override ? { ...override, reviewed: 0, updated_at: now } : null;
 
 export const adjustSplit = (
   split: ChangeRecord | null,
@@ -60,7 +47,9 @@ export const adjustOps = (
           }
         : { kind: "delete", table: "transaction_splits", key },
     );
-  if (adjusted.override)
-    ops.push({ kind: "upsert", table: "transaction_overrides", key, values: adjusted.override });
+  if (adjusted.override) {
+    const { transaction_id: _, ...values } = adjusted.override;
+    ops.push({ kind: "upsert", table: "transaction_overrides", key, values });
+  }
   return ops;
 };

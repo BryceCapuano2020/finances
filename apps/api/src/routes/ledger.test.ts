@@ -313,6 +313,20 @@ describe("PUT /transactions/:id/split", () => {
     ]);
   });
 
+  it.each([500, 0])("drops a split cleanly when the amount becomes %i", async (amount) => {
+    const { store, send } = await setup();
+    await store.upsertAccounts([makeAccount({ id: "m", source: "manual", externalId: "m" })]);
+    await store.upsertTransactions([txn({ id: "m1", accountId: "m", amountCents: -2_000 })]);
+    await send("PUT", "/transactions/m1/split", {
+      lines: [{ categoryId: "c1", amountCents: -1_500 }, { categoryId: "c2" }],
+    });
+    const res = await send("PUT", "/transactions/m1/split", { amountCents: amount });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Transaction;
+    expect(body.amountCents).toBe(amount);
+    expect(body.splits).toBeUndefined();
+  });
+
   it("changes a manual row's amount", async () => {
     const { store, send } = await setup();
     await store.upsertAccounts([makeAccount({ id: "m", source: "manual", externalId: "m" })]);

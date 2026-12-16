@@ -292,3 +292,24 @@ test("saving and removing a split offer Undo", async ({ page }) => {
   await expect.poll(() => sent.at(-1)?.body).toEqual({ lines: [] });
   await expect(drawer.locator("[data-split-lines]")).toHaveCount(0);
 });
+
+test("a zero amount is not sent and keeps the split", async ({ page }) => {
+  const sent = writes(page);
+  await openLive(page, "/spending/transactions", manualGym);
+  await page
+    .locator(".tx-block", { hasText: "Ironworks Gym" })
+    .first()
+    .locator("[data-tx-open]")
+    .click();
+  const drawer = page.locator(".drawer");
+  await drawer.getByRole("button", { name: "Split", exact: true }).click();
+  await drawer.getByLabel("Line 1 amount").fill("100");
+  await drawer.getByRole("button", { name: "Save split" }).click();
+  await expect(drawer.locator("[data-split-lines]")).toBeVisible();
+  const before = sent.length;
+  const amount = drawer.getByLabel("Amount");
+  await amount.fill("0");
+  await amount.press("Enter");
+  await expect(drawer.locator("[data-split-lines]")).toBeVisible();
+  expect(sent.length).toBe(before);
+});

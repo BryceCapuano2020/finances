@@ -140,7 +140,7 @@ export const Panel = ({
   const editLines = (change: LinesEdit) => onEditLines(change).catch(fail);
   const saveAmount = () => {
     const cents = dollarsToCents(amountText);
-    const signed = cents === null ? null : withSignOf(tx.amountCents, cents);
+    const signed = cents ? withSignOf(tx.amountCents, cents) : null;
     if (signed === null || signed === tx.amountCents) return;
     editLines({ amountCents: signed });
   };

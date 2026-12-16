@@ -203,9 +203,6 @@ describe("split_transaction", () => {
     ]);
     store.run(applyBankChanges, sync(5_000));
     expect(store.get("transaction_splits", { transaction_id: "plaid:t1" })).toBeNull();
-    expect(store.get("transaction_overrides", { transaction_id: "plaid:t1" })).toMatchObject({
-      reviewed: 0,
-    });
   });
 
   it("rescales a split that moves to the posted row at a new amount", () => {
@@ -221,5 +218,45 @@ describe("split_transaction", () => {
     expect(splitOf(store, "plaid:t9").map((l: { amountCents: number }) => l.amountCents)).toEqual([
       -3_000, -2_000,
     ]);
+  });
+
+  it("drops a split without writing an override when the row has none", () => {
+    const sync = (id: string, amount: number, pending?: string) => ({
+      item_id: "i1",
+      rows: [
+        bankRow({
+          id,
+          amount_cents: amount,
+          ...(pending ? { pending_transaction_id: pending } : {}),
+        }),
+      ],
+      removed: [],
+      pair_ids: [],
+      link_ids: [],
+    });
+    const noOverride = (store: ReturnType<typeof seeded>, id: string) =>
+      expect(store.get("transaction_overrides", { transaction_id: id })).toBeNull();
+
+    const manual = seeded();
+    manual.run(splitTransaction, {
+      id: "m1",
+      account: "cash",
+      lines: [{ category_id: "groceries", amount_cents: -1_500 }, { category_id: "home" }],
+    });
+    manual.run(splitTransaction, { id: "m1", account: "cash", amount_cents: 500 });
+    expect(manual.get("transaction_splits", { transaction_id: "m1" })).toBeNull();
+    noOverride(manual, "m1");
+
+    const bank = seeded();
+    bank.run(splitTransaction, { id: "plaid:t1", account: "plaid:acct", lines });
+    bank.run(applyBankChanges, sync("plaid:t1", 5_000));
+    expect(bank.get("transaction_splits", { transaction_id: "plaid:t1" })).toBeNull();
+    noOverride(bank, "plaid:t1");
+
+    const posted = seeded();
+    posted.run(splitTransaction, { id: "plaid:t1", account: "plaid:acct", lines });
+    posted.run(applyBankChanges, sync("plaid:t9", 5_000, "plaid:t1"));
+    expect(posted.get("transaction_splits", { transaction_id: "plaid:t9" })).toBeNull();
+    noOverride(posted, "plaid:t9");
   });
 });

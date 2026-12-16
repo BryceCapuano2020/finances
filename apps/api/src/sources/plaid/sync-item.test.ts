@@ -1,3 +1,4 @@
+import { splitTransaction } from "@finances/core";
 import { expect, it } from "vitest";
 import { makeAccount } from "../../../test/builders.ts";
 import { testD1 } from "../../../test/d1.ts";
@@ -174,4 +175,30 @@ it("restarts the fetch on a mutation during pagination", async () => {
     }),
   );
   expect(await count()).toBe(2);
+});
+
+it("drops a split when the bank flips the sign, and still advances the cursor", async () => {
+  const { db, ledger, run, cursor } = await setup();
+  await run(apiFor({ "/transactions/sync": page({ added: [plaidTx("t1", { amount: 100 })] }) }));
+  const row = await ledger.transactionById("plaid:t1");
+  const split = await ledger.run(splitTransaction, {
+    id: "plaid:t1",
+    account: row?.accountId ?? "",
+    lines: [{ category_id: null, amount_cents: -6_000 }, { category_id: null }],
+  });
+  expect(split.ok).toBe(true);
+  await run(
+    apiFor({
+      "/transactions/sync": page({
+        modified: [plaidTx("t1", { amount: -50 })],
+        next_cursor: "flipped",
+      }),
+    }),
+  );
+  expect(await cursor()).toBe("flipped");
+  expect((await ledger.transactionById("plaid:t1"))?.splits).toBeUndefined();
+  const overrides = await db
+    .prepare("SELECT COUNT(*) AS n FROM transaction_overrides")
+    .first<{ n: number }>();
+  expect(overrides?.n).toBe(0);
 });
