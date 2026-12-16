@@ -78,7 +78,11 @@ export const GroupRow = ({
               time={null}
               label={what}
               busy={busy}
-              onRedo={() => Promise.resolve(onRedo(group)).then(() => row.current?.focus())}
+              onRedo={
+                group.batches.every(isUndoable)
+                  ? () => Promise.resolve(onRedo(group)).then(() => row.current?.focus())
+                  : undefined
+              }
             />
           ) : group.noNet || !group.batches.every(isUndoable) ? null : (
             <Button

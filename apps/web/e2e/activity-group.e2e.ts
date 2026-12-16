@@ -1,5 +1,7 @@
+import type { ChangeBatch } from "@finances/core";
 import { expect, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
+import { openLive } from "./liveApi.ts";
 
 test.use({ timezoneId: "UTC" });
 
@@ -35,6 +37,39 @@ test.describe("activity groups", () => {
     await expect(group.getByRole("button", { name: /^Undo/ })).toHaveCount(0);
     await expect(page.locator(".act-batch", { hasText: "Setting Whole dollars" })).toHaveCount(0);
     await expect(page.locator(".act-group")).toHaveCount(1);
+  });
+
+  test("an undone goal group shows Undone with no Redo or Undo", async ({ page }) => {
+    const goalEdit = (id: string, at: string, before: string, after: string): ChangeBatch => ({
+      id,
+      at,
+      actor: { kind: "user" },
+      undoneBy: "u1",
+      rows: [{ entity: "goal", entityId: "g1", field: "name", before, after, label: after }],
+    });
+    await openLive(page, "/settings/activity", {
+      "GET /api/changes": (r) =>
+        r.fulfill({
+          json: {
+            batches: [
+              {
+                id: "u1",
+                at: "2030-12-10T08:00:00Z",
+                actor: { kind: "user" },
+                undoes: "c2",
+                rows: [],
+              },
+              goalEdit("c2", "2030-12-09T08:00:00Z", "Trip 2", "Trip 3"),
+              goalEdit("c1", "2030-12-09T07:00:00Z", "Trip", "Trip 2"),
+            ],
+            next: null,
+          },
+        }),
+    });
+    const group = page.locator(".act-group");
+    await expect(group).toHaveCount(1);
+    await expect(group.locator(".act-undone-label")).toHaveText("Undone");
+    await expect(group.getByRole("button", { name: /^(Redo|Undo)/ })).toHaveCount(0);
   });
 
   test("Redo makes the group active again without a reload", async ({ page }) => {
