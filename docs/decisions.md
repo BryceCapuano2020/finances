@@ -322,6 +322,10 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 
 - New bank connections never appear in Review; they wait in Settings, Connections. The Review dot reflects the review queue only. Reviewing many new connections at once is overwhelming.
 
+## Panel never scrolls the page (2026-12-16)
+
+- Opening a transaction never scrolls the page; the panel floats inside the screen and may cover rows.
+
 ## Open
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens

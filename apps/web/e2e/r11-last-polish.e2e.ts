@@ -14,19 +14,13 @@ for (const index of [0, 2, 5]) {
       page.evaluate(() => {
         const rect = (selector: string) =>
           document.querySelector(selector)?.getBoundingClientRect();
-        const row = rect(".tx-block.sel");
         const card = rect(".drawer");
         const control = [...document.querySelectorAll(".drawer button")]
           .find((b) => b.textContent?.trim() === "Reviewed")
           ?.getBoundingClientRect();
         const el = document.querySelector(".drawer") as HTMLElement;
-        if (!row || !card || !control) return null;
+        if (!card || !control) return null;
         return {
-          overlaps:
-            row.left < card.right &&
-            card.left < row.right &&
-            row.top < card.bottom &&
-            card.top < row.bottom,
           cardBottom: card.bottom,
           controlBottom: control.bottom,
           controlTop: control.top,
@@ -39,7 +33,6 @@ for (const index of [0, 2, 5]) {
         const m = await measure();
         return (
           m !== null &&
-          !m.overlaps &&
           !m.clipped &&
           m.cardBottom <= m.viewport &&
           m.controlTop >= 0 &&
