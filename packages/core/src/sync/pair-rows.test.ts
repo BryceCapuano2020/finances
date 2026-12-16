@@ -68,4 +68,11 @@ describe("pairRows", () => {
     expect(out.pairs.every((p) => p.confidence !== "tied")).toBe(true);
     expect(out.only_right).toHaveLength(1);
   });
+
+  it("pairs identical charges on nearby days in sequence, whatever the input order", () => {
+    const l = ["03", "01", "02"].map((d) => row(`2030-03-${d}`, -550, `m${d}`));
+    const r = ["06", "03", "03"].map((d, i) => row(`2030-03-${d}`, -550, `p${d}${i}`));
+    const out = pairRows(l, r, 5);
+    expect(names(out)).toEqual(["m01>p031", "m02>p032", "m03>p060"].map((x) => x).sort());
+  });
 });

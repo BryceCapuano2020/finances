@@ -298,6 +298,63 @@ describe("merge_transactions with a feed row", () => {
     ]);
   });
 
+  it("clears the unmatched flag on the kept row", async () => {
+    const f = await writeFixture();
+    await seed(f);
+    await f.db
+      .prepare(
+        "INSERT INTO transaction_flags (transaction_id, reason) VALUES ('plaid:3', 'unmatched')",
+      )
+      .run();
+    const flagged = () =>
+      f
+        .call("search_transactions", { unmatched: true })
+        .then((o) => (value(o) as unknown as { rows: { id: string }[] }).rows);
+    expect(await flagged()).toHaveLength(1);
+    value(
+      await f.call("merge_transactions", {
+        pairs: [{ keep_id: "plaid:3", remove_id: "monarch:3" }],
+      }),
+    );
+    expect(await flagged()).toEqual([]);
+  });
+
+  it("carries a split on the removed row and keeps the category totals", async () => {
+    const f = await writeFixture();
+    await f.ledger.upsertCategories([
+      makeCategory(),
+      makeCategory({ id: "c2", name: "Household" }),
+    ]);
+    await seed(f);
+    const lines = JSON.stringify([
+      { category_id: "c1", amount_cents: -1_000 },
+      { category_id: "c2", amount_cents: -511 },
+    ]);
+    await f.db
+      .prepare(
+        "INSERT INTO transaction_splits (transaction_id, lines_json) VALUES ('monarch:3', ?)",
+      )
+      .bind(lines)
+      .run();
+    const breakdown = async () =>
+      (
+        value(await f.call("get_spending", { month: "2030-01" })) as unknown as {
+          breakdown: unknown;
+        }
+      ).breakdown;
+    const before = await breakdown();
+    value(
+      await f.call("merge_transactions", {
+        pairs: [{ keep_id: "plaid:3", remove_id: "monarch:3" }],
+      }),
+    );
+    const kept = await f.db
+      .prepare("SELECT lines_json FROM transaction_splits WHERE transaction_id = 'plaid:3'")
+      .first<{ lines_json: string }>();
+    expect(kept?.lines_json).toBe(lines);
+    expect(await breakdown()).toEqual(before);
+  });
+
   it("refuses unequal amounts", async () => {
     const f = await writeFixture();
     await seed(f);

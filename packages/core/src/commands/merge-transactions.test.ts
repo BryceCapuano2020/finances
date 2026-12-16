@@ -245,6 +245,68 @@ describe("merge_transactions with an imported row", () => {
   });
 });
 
+describe("merge_transactions flag and split", () => {
+  const SPLIT = (id: string) => ({
+    transaction_id: id,
+    lines_json: JSON.stringify([
+      { category_id: "groceries", amount_cents: -750 },
+      { category_id: "dining", amount_cents: -500 },
+    ]),
+  });
+  const pairs = { pairs: [{ keep_id: "plaid:k", remove_id: "monarch:r" }] };
+  const plannedReport = (store: ReturnType<typeof memoryStore>) => {
+    const parsed = mergeTransactions.parse(pairs);
+    if (!parsed.ok) throw new Error(parsed.error);
+    const planned = mergeTransactions.plan(
+      mergeTransactions.reads(parsed.value).map((r) => store.get(r.table, r.key)),
+      parsed.value,
+      "2030-04-01T00:00:00Z",
+    );
+    return planned.ok ? JSON.stringify(planned.plan.report) : "";
+  };
+  const rows = () => [
+    ledgerRow({ id: "plaid:k", account_id: "bank" }),
+    ledgerRow({ id: "monarch:r", account_id: "old" }),
+  ];
+
+  it("clears the unmatched flag on the kept row", () => {
+    const store = memoryStore({
+      transactions: rows(),
+      transaction_flags: [{ transaction_id: "plaid:k", reason: "unmatched" }],
+    });
+    store.run(mergeTransactions, pairs);
+    expect(store.get("transaction_flags", { transaction_id: "plaid:k" })).toBeNull();
+  });
+
+  it("moves a split on the removed row to the kept row", () => {
+    const store = memoryStore({
+      transactions: rows(),
+      transaction_splits: [SPLIT("monarch:r")],
+    });
+    const report = plannedReport(store);
+    store.run(mergeTransactions, pairs);
+    expect(store.get("transaction_splits", { transaction_id: "plaid:k" })).toMatchObject({
+      lines_json: SPLIT("monarch:r").lines_json,
+    });
+    expect(store.get("transaction_splits", { transaction_id: "monarch:r" })).toBeNull();
+    expect(report).toContain("split");
+  });
+
+  it("keeps the kept row's split and reports the clash", () => {
+    const kept = { ...SPLIT("plaid:k"), lines_json: "[]" };
+    const store = memoryStore({
+      transactions: rows(),
+      transaction_splits: [kept, SPLIT("monarch:r")],
+    });
+    const report = plannedReport(store);
+    store.run(mergeTransactions, pairs);
+    expect(store.get("transaction_splits", { transaction_id: "plaid:k" })).toMatchObject({
+      lines_json: "[]",
+    });
+    expect(report).toContain('"conflict":{"field":"split","kept":"plaid:k","removed":"monarch:r"}');
+  });
+});
+
 describe("merge_accounts", () => {
   it("merges pairs and moves the rest, flagging moved rows that are not older", () => {
     const store = memoryStore({

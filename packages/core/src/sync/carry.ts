@@ -83,7 +83,7 @@ export const linksOf = (rows: (ChangeRecord | null)[], pairCount: number) =>
     row ? [{ table: i < pairCount ? "transfer_pairs" : "payback_links", row }] : [],
   );
 
-const without = (record: ChangeRecord, column: string) => {
+export const without = (record: ChangeRecord, column: string) => {
   const { [column]: _, ...rest } = record;
   return rest;
 };
