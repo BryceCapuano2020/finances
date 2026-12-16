@@ -78,6 +78,9 @@ export const parsePatch = (set: unknown) => {
   const undo = entries?.filter(isUndoField) ?? [];
   const bad = undo.find(([key, value]) => key === "categoryFromUser" && typeof value !== "boolean");
   if (bad) return { ok: false as const, error: "categoryFromUser must be a valid boolean" };
+  const flagged = undo.some(([key]) => key === "categoryFromUser");
+  if (flagged && !entries?.some(([key]) => key === "categoryId"))
+    return { ok: false as const, error: "categoryFromUser needs categoryId in the same patch" };
   const rest = entries?.filter((entry) => !isUndoField(entry)) ?? [];
   const checked =
     undo.length && rest.length === 0

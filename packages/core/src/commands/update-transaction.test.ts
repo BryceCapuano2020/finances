@@ -26,12 +26,44 @@ describe("updateTransaction undo shapes", () => {
 
   it("accepts the undo-only body shapes and still refuses other fields", () => {
     expect(updateTransaction.parse({ id: "t1", set: { countAsSpending: null } }).ok).toBe(true);
-    expect(updateTransaction.parse({ id: "t1", set: { categoryFromUser: false } }).ok).toBe(true);
-    expect(updateTransaction.parse({ id: "t1", set: { categoryFromUser: "no" } }).ok).toBe(false);
+    expect(
+      updateTransaction.parse({ id: "t1", set: { categoryId: "c1", categoryFromUser: false } }).ok,
+    ).toBe(true);
+    expect(
+      updateTransaction.parse({ id: "t1", set: { categoryId: "c1", categoryFromUser: "no" } }).ok,
+    ).toBe(false);
     expect(updateTransaction.parse({ id: "t1", set: { notes: null } }).ok).toBe(false);
     expect(
       updateTransaction.parse({ id: "t1", set: { amountCents: 1, countAsSpending: null } }).ok,
     ).toBe(false);
+  });
+
+  it("refuses categoryFromUser without categoryId, single and bulk", () => {
+    for (const set of [
+      { categoryFromUser: true },
+      { categoryFromUser: false },
+      { categoryFromUser: true, notes: "x" },
+    ]) {
+      expect(updateTransaction.parse({ id: "t1", set }).ok).toBe(false);
+      expect(updateTransactions.parse({ ids: ["t1"], set }).ok).toBe(false);
+    }
+    expect(
+      updateTransactions.parse({ ids: ["t1"], set: { categoryId: "c1", categoryFromUser: false } })
+        .ok,
+    ).toBe(true);
+  });
+
+  it("lets null reset only countAsSpending", () => {
+    expect(
+      values(
+        { category_id: "c2", category_override: 1, count_as_spending: 1 },
+        { countAsSpending: null },
+      ),
+    ).toMatchObject({ category_id: "c2", category_override: 1, count_as_spending: null });
+    expect(updateTransaction.parse({ id: "t1", set: { reviewed: null } }).ok).toBe(false);
+    expect(
+      updateTransaction.parse({ id: "t1", set: { categoryId: null, countAsSpending: null } }).ok,
+    ).toBe(true);
   });
 
   it("keeps the user flag when a patch only recategorizes", () => {
