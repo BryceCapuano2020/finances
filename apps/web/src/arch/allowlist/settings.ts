@@ -1,3 +1,3 @@
-export const FILES: string[] = ["fixturePlaid.ts", "lib/connections.ts"];
+export const FILES: string[] = [];
 
-export const MAX = 2;
+export const MAX = 0;

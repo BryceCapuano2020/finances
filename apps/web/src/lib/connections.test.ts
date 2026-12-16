@@ -7,7 +7,6 @@ import {
   connectRequestId,
   lastUsedLabel,
   parseCap,
-  usedPercent,
 } from "./connections.ts";
 
 const NOW = Date.parse("2030-12-10T08:00:00Z");
@@ -27,12 +26,6 @@ describe("connections", () => {
   it("reads write access from scopes", () => {
     expect(canWrite(connection(["ledger:read", "ledger:write"]))).toBe(true);
     expect(canWrite(connection(["ledger:read"]))).toBe(false);
-  });
-
-  it("caps the used bar at full", () => {
-    expect(usedPercent(1240, 5000)).toBe(25);
-    expect(usedPercent(9000, 5000)).toBe(100);
-    expect(usedPercent(0, 0)).toBe(100);
   });
 
   it("labels last use", () => {

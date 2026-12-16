@@ -1,10 +1,10 @@
 import type { BriefRow, LinkPreview } from "./lib/plaidReview.ts";
 
-const row = (id: string, date: string, merchant: string, dollars: number): BriefRow => ({
+const row = (id: string, date: string, merchant: string, amountCents: number): BriefRow => ({
   id,
   date,
   merchant,
-  amountCents: dollars * 100,
+  amountCents,
 });
 
 export const demoLinkPreview = (itemId: string): LinkPreview => ({
@@ -24,14 +24,14 @@ export const demoLinkPreview = (itemId: string): LinkPreview => ({
           {
             plaid_id: "pl2",
             monarch_id: "ml2",
-            bank: row("b2", "2030-12-03", "Harbor Gas", -46),
-            ledger: row("l2", "2030-12-03", "Harbor Gas", -46),
+            bank: row("b2", "2030-12-03", "Harbor Gas", -4_600),
+            ledger: row("l2", "2030-12-03", "Harbor Gas", -4_600),
           },
           {
             plaid_id: "pl1",
             monarch_id: "ml1",
-            bank: row("b1", "2030-12-09", "LANTERN CAFE #0412", -18),
-            ledger: row("l1", "2030-12-09", "Lantern Cafe", -21),
+            bank: row("b1", "2030-12-09", "LANTERN CAFE #0412", -1_800),
+            ledger: row("l1", "2030-12-09", "Lantern Cafe", -2_100),
           },
         ],
       },
@@ -39,13 +39,13 @@ export const demoLinkPreview = (itemId: string): LinkPreview => ({
         plaid: 2,
         monarch: 2,
         plaidRows: [
-          row("b4", "2030-12-08", "Corner Deli", -11),
-          row("b5", "2029-12-30", "Gift Shop", -25),
-          row("b3", "2030-12-09", "Bike Works", -37),
+          row("b4", "2030-12-08", "Corner Deli", -1_100),
+          row("b5", "2029-12-30", "Gift Shop", -2_500),
+          row("b3", "2030-12-09", "Bike Works", -3_700),
         ],
         monarchRows: [
-          row("l4", "2030-11-30", "Cash deposit", 80),
-          row("l3", "2030-12-09", "Transfer to savings", -200),
+          row("l4", "2030-11-30", "Cash deposit", 8_000),
+          row("l3", "2030-12-09", "Transfer to savings", -20_000),
         ],
       },
       figures: [
