@@ -111,7 +111,7 @@ test.describe("search and saved filters", () => {
     await page.getByRole("button", { name: "Save filter" }).click();
     await page.getByLabel("Filter name").fill("Transit only");
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    const chip = page.getByRole("button", { name: "Transit only" });
+    const chip = page.getByRole("button", { name: "Transit only", exact: true });
     await expect(chip).toBeVisible();
     await page.getByRole("button", { name: "Clear" }).click();
     await expect(page.getByRole("searchbox", { name: "Search" })).toHaveValue("");
@@ -129,7 +129,7 @@ test.describe("search and saved filters", () => {
   });
 
   test("the seeded saved filter applies amount and review filters", async ({ page }) => {
-    await page.getByRole("button", { name: "Big charges" }).click();
+    await page.getByRole("button", { name: "Big charges", exact: true }).click();
     const rows = page.locator(".tx-block");
     expect(await rows.count()).toBeGreaterThan(0);
     await scrollListToEnd(page);

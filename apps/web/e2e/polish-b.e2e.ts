@@ -1,0 +1,238 @@
+import { expect, type Page, test } from "@playwright/test";
+import { openDemo } from "./helpers.ts";
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+const drawer = (page: Page) => page.locator(".drawer");
+const netWorth = (page: Page) => page.getByRole("region", { name: "Net worth" });
+const toast = (page: Page) => page.locator(".toast");
+
+const openRow = async (page: Page, id: string) => {
+  await openDemo(page, "/spending/transactions");
+  await page.locator(`[data-tx-id="${id}"] .tx-main`).click();
+  await expect(drawer(page)).toBeVisible();
+};
+
+test.describe("tag suggestions", () => {
+  test("typing lists matching tags and a Create option, Enter adds the highlight", async ({
+    page,
+  }) => {
+    await openRow(page, "t-sam");
+    const input = drawer(page).getByLabel("Add tag");
+    await input.fill("tr");
+    const options = drawer(page).getByRole("option");
+    await expect(options).toHaveText(["#trip", "Create #tr"]);
+    await expect(options.first()).toHaveAttribute("aria-selected", "true");
+    await input.press("ArrowDown");
+    await expect(options.nth(1)).toHaveAttribute("aria-selected", "true");
+    await input.press("ArrowUp");
+    await input.press("Enter");
+    await expect(drawer(page).locator(".tag-item")).toHaveText(/#trip/);
+    await expect(toast(page)).toContainText("Tagged #trip");
+  });
+
+  test("a near miss picks the existing tag and creates none", async ({ page }) => {
+    await openRow(page, "t-sam");
+    const input = drawer(page).getByLabel("Add tag");
+    await input.fill("tirp");
+    await expect(drawer(page).getByRole("option").first()).toHaveText("#trip");
+    await input.press("Enter");
+    await expect(drawer(page).locator(".tag-item")).toHaveText(/#trip/);
+    await expect(drawer(page).locator(".tag-item")).toHaveCount(1);
+  });
+
+  test("another case of an existing tag offers no Create", async ({ page }) => {
+    await openRow(page, "t-sam");
+    await drawer(page).getByLabel("Add tag").fill("TRIP");
+    await expect(drawer(page).getByRole("option")).toHaveText(["#trip"]);
+  });
+
+  test("a new name is the only option, normalized, and Enter creates it", async ({ page }) => {
+    await openRow(page, "t-sam");
+    const input = drawer(page).getByLabel("Add tag");
+    await input.fill(" #hash");
+    await expect(drawer(page).getByRole("option")).toHaveText(["Create #hash"]);
+    await input.press("Enter");
+    await expect(drawer(page).locator(".tag-item")).toHaveText(/^#hash/);
+    await expect(toast(page)).toContainText("Tagged #hash");
+  });
+
+  test("adding and removing show a toast whose Undo restores the tags", async ({ page }) => {
+    await openRow(page, "t-sam");
+    const input = drawer(page).getByLabel("Add tag");
+    await input.fill("trip");
+    await input.press("Enter");
+    await toast(page).getByRole("button", { name: "Undo" }).click();
+    await expect(drawer(page).locator(".tag-item")).toHaveCount(0);
+    await input.fill("trip");
+    await input.press("Enter");
+    await drawer(page).getByRole("button", { name: "Remove tag trip" }).click();
+    await expect(toast(page)).toContainText("Removed #trip");
+    await toast(page).getByRole("button", { name: "Undo" }).click();
+    await expect(drawer(page).locator(".tag-item")).toHaveText(/#trip/);
+  });
+
+  test("a tag already on the row is not suggested", async ({ page }) => {
+    await openRow(page, "t-sam");
+    const input = drawer(page).getByLabel("Add tag");
+    await input.fill("trip");
+    await input.press("Enter");
+    await input.fill("tri");
+    await expect(drawer(page).getByRole("option")).toHaveText(["Create #tri"]);
+  });
+});
+
+test.describe("Marked unreviewed", () => {
+  test("the list check shows the toast and Undo marks it reviewed", async ({ page }) => {
+    await openRow(page, "t-dinner");
+    const check = page.locator('[data-tx-id="t-dinner"] .check-btn');
+    await check.click();
+    await expect(toast(page)).toContainText("Marked reviewed");
+    await check.click();
+    await expect(toast(page)).toContainText("Marked unreviewed");
+    await toast(page).getByRole("button", { name: "Undo" }).click();
+    await expect(drawer(page).getByRole("button", { name: "Reviewed" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  test("the drawer toggle shows the toast too", async ({ page }) => {
+    await openRow(page, "t-dinner");
+    const box = drawer(page).getByRole("button", { name: "Reviewed" });
+    await box.click();
+    await box.click();
+    await expect(toast(page)).toContainText("Marked unreviewed");
+    await expect(box).toHaveAttribute("aria-pressed", "false");
+  });
+});
+
+test.describe("saved filter delete", () => {
+  test("the control deletes the chip and Undo saves it again", async ({ page }) => {
+    await openDemo(page, "/spending/transactions");
+    const chip = page.getByRole("button", { name: "Big charges", exact: true });
+    await chip.hover();
+    await page.getByRole("button", { name: "Delete filter Big charges" }).click();
+    await expect(chip).toHaveCount(0);
+    await expect(toast(page)).toContainText("Deleted Big charges");
+    await toast(page).getByRole("button", { name: "Undo" }).click();
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("deleting a pressed filter keeps the query applied", async ({ page }) => {
+    await openDemo(page, "/spending/transactions");
+    await page.getByRole("button", { name: "Big charges", exact: true }).click();
+    const url = page.url();
+    await page.getByRole("button", { name: "Delete filter Big charges" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: "Big charges", exact: true })).toHaveCount(0);
+    expect(page.url()).toBe(url);
+  });
+
+  test("on a touch screen the control is visible", async ({ browser }) => {
+    const context = await browser.newContext({
+      hasTouch: true,
+      viewport: { width: 390, height: 844 },
+    });
+    const page = await context.newPage();
+    await openDemo(page, "/spending/transactions");
+    const del = page.getByRole("button", { name: "Delete filter Big charges" });
+    await expect(del).toBeVisible();
+    await expect(del).toHaveCSS("opacity", "1");
+    await context.close();
+  });
+});
+
+test.describe("opening the first rows never scrolls the page", () => {
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 1280, height: 720 },
+  ]) {
+    test(`at ${size.width}x${size.height}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await openDemo(page, "/spending/transactions");
+      const rows = page.locator(".tx-block .tx-main");
+      for (let i = 0; i < 5; i += 1) {
+        await rows.nth(i).click();
+        await expect(drawer(page)).toBeVisible();
+        await page.waitForTimeout(150);
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+        await page.keyboard.press("Escape");
+        await expect(drawer(page)).toHaveCount(0);
+      }
+    });
+  }
+});
+
+test.describe("state in the URL", () => {
+  test("an empty calendar day stays with No transactions, and the day survives reload", async ({
+    page,
+  }) => {
+    await openDemo(page, "/spending");
+    await page.locator('.cal-day[data-date="2030-12-11"]').click();
+    await expect(page.locator(".day-list")).toHaveCount(1);
+    await expect(page.locator(".day-list")).toContainText("No transactions");
+    await expect(page.locator(".day-list .total")).toHaveCount(0);
+    await page.locator('.cal-day[data-date="2030-12-04"]').click();
+    await expect(page).toHaveURL(/day=2030-12-04/);
+    await page.reload();
+    await expect(page.locator('.cal-day[data-date="2030-12-04"]')).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  test("a day outside the displayed month is dropped", async ({ page }) => {
+    await page.goto("/?demo#/spending?day=2030-11-04");
+    await page.locator("main h1").waitFor();
+    await expect(page).not.toHaveURL(/day=/);
+  });
+
+  test("the Wealth range lives in the URL", async ({ page }) => {
+    await page.goto("/?demo#/wealth?range=3M");
+    await page.locator("main h1").waitFor();
+    await expect(netWorth(page).getByRole("button", { name: "3M", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await netWorth(page).getByRole("button", { name: "1Y", exact: true }).click();
+    await expect(page).not.toHaveURL(/range=/);
+    await netWorth(page).getByRole("button", { name: "6M", exact: true }).click();
+    await expect(page).toHaveURL(/range=6M/);
+  });
+
+  test("an unknown range falls back to 1Y", async ({ page }) => {
+    await page.goto("/?demo#/wealth?range=abc");
+    await page.locator("main h1").waitFor();
+    await expect(netWorth(page).getByRole("button", { name: "1Y", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+});
+
+test.describe("year strip figures", () => {
+  for (const size of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`stay at 17px and 600 at ${size.width}`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await openDemo(page, "/spending");
+      const values = page.locator(".year-figs .value");
+      await expect(values.first()).toBeVisible();
+      const styles = await values.evaluateAll((els) =>
+        els.map((el) => {
+          const s = getComputedStyle(el);
+          return { size: Number.parseFloat(s.fontSize), weight: Number(s.fontWeight) };
+        }),
+      );
+      expect(styles.length).toBeGreaterThan(0);
+      for (const s of styles) {
+        expect(s.size).toBeLessThanOrEqual(17);
+        expect(s.weight).toBeLessThanOrEqual(600);
+      }
+    });
+  }
+});

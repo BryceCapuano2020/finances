@@ -154,7 +154,7 @@ test.describe("transactions feel", () => {
 
   test("a pressed saved filter turns off when clicked again", async ({ page }) => {
     await openDemo(page, route);
-    const chip = page.getByRole("button", { name: "Big charges" });
+    const chip = page.getByRole("button", { name: "Big charges", exact: true });
     await chip.click();
     await expect(chip).toHaveAttribute("aria-pressed", "true");
     await chip.click();

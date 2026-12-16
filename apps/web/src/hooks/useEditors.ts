@@ -132,6 +132,12 @@ export const useEditors = () => {
     if (!demo) await refresh();
   };
 
+  const deleteFilter = (id: string): Promise<void> =>
+    edit(
+      (d) => ({ ...d, savedFilters: d.savedFilters.filter((f) => f.id !== id) }),
+      () => deleteJson(`/api/saved-filters/${id}`),
+    );
+
   return {
     setPayback,
     replacePayback,
@@ -139,6 +145,7 @@ export const useEditors = () => {
     setTags,
     createTag,
     saveFilter,
+    deleteFilter,
     renameMerchant,
     setRecurring,
     editLines,

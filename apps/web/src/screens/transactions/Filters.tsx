@@ -6,6 +6,7 @@ import {
   type Tag,
   type TransactionQuery,
 } from "@finances/core";
+import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { DateField } from "../../components/DateField.tsx";
 import { Reveal } from "../../components/Reveal.tsx";
@@ -96,6 +97,7 @@ export const Filters = ({
   savedFilters,
   onChange,
   onSave,
+  onDelete,
 }: {
   query: TransactionQuery;
   accounts: AccountFilterOption[];
@@ -104,6 +106,7 @@ export const Filters = ({
   savedFilters: SavedFilter[];
   onChange: (next: TransactionQuery) => void;
   onSave: (name: string) => void;
+  onDelete: (filter: SavedFilter) => void;
 }) => {
   const { today } = useData();
   const shownAccount = accounts.find((a) => sameIds(a.accountIds, query.accountIds));
@@ -325,15 +328,24 @@ export const Filters = ({
       {savedFilters.length === 0 ? null : (
         <div className="chips" {...action("transactions.filter")}>
           {savedFilters.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              className="chip"
-              aria-pressed={sameQuery(f.query, query)}
-              onClick={() => onChange(sameQuery(f.query, query) ? {} : f.query)}
-            >
-              {f.name}
-            </button>
+            <span key={f.id} className="chip-group">
+              <button
+                type="button"
+                className="chip"
+                aria-pressed={sameQuery(f.query, query)}
+                onClick={() => onChange(sameQuery(f.query, query) ? {} : f.query)}
+              >
+                {f.name}
+              </button>
+              <button
+                type="button"
+                className="chip-delete"
+                aria-label={`Delete filter ${f.name}`}
+                onClick={() => onDelete(f)}
+              >
+                <X size={12} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </span>
           ))}
         </div>
       )}

@@ -27,7 +27,7 @@ export const TxDrawer = ({ id, onClose }: { id: string; onClose(): void }) => {
       }
       paybackChargeId={paybackFor(tx, links)?.chargeId ?? ""}
       onSetPayback={(chargeId) => editors.setPayback(tx.id, chargeId)}
-      onSetTags={(ids) => editors.setTags(tx.id, ids)}
+      onSetTags={editors.setTags}
       onCreateTag={editors.createTag}
       onSave={(change) => patchTransaction(tx.id, change)}
       onRenameAll={(from, to) => editors.renameMerchant(from, to, tx.id)}

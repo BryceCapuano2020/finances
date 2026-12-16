@@ -7,6 +7,7 @@ import {
   lastDays,
   netWorth,
   netWorthSeries,
+  parseRange,
   periodChange,
   rangeSeries,
 } from "./networth.ts";
@@ -169,5 +170,16 @@ describe("endTagMargin", () => {
 
   it("falls back to the base with no labels", () => {
     expect(endTagMargin([], 96)).toBe(96);
+  });
+});
+
+describe("parseRange", () => {
+  it("accepts known ranges", () => {
+    expect(parseRange("3M")).toBe("3M");
+    expect(parseRange("ALL")).toBe("ALL");
+  });
+  it("falls back to 1Y", () => {
+    expect(parseRange("abc")).toBe("1Y");
+    expect(parseRange(null)).toBe("1Y");
   });
 });

@@ -142,3 +142,33 @@
 .date-shown:hover {
   background: var(--surface-3);
 }
+
+.tag-options {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--s1);
+  padding: var(--s1);
+  background: var(--surface-2);
+  border-radius: var(--r-sm);
+}
+.tag-options button {
+  display: flex;
+  justify-content: flex-start;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  font-size: 14px;
+  color: inherit;
+}
+.tag-options button.on,
+.tag-options button:hover {
+  background: var(--surface);
+}
+.tag-options mark {
+  background: none;
+  color: var(--accent-text);
+  font-weight: 600;
+}

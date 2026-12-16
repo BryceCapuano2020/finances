@@ -54,6 +54,7 @@ export const DayList = ({
   const transfers = brandTransactions(split.transfers);
   const rest = brandTransactions(split.rest);
   const bills = data.bills.get(date) ?? [];
+  const empty = !dayHolds(data, date);
   const category = (id: string | null) => (id ? data.categories.get(id) : undefined);
   const row = (t: Transaction, cents?: number) => (
     <DayRow key={t.id} tx={t} category={category(t.categoryId)} cents={cents} onOpen={onOpenTx} />
@@ -67,10 +68,13 @@ export const DayList = ({
             Recent
           </button>
         ) : null}
-        <span className="num total">
-          {formatNet(data.daySpent.get(date) ?? rowShown(daySpentCents(data.core, date)))}
-        </span>
+        {empty ? null : (
+          <span className="num total">
+            {formatNet(data.daySpent.get(date) ?? rowShown(daySpentCents(data.core, date)))}
+          </span>
+        )}
       </div>
+      {empty ? <p className="muted small">No transactions</p> : null}
       {rows.length > 0 ? <ul>{rows.map((t) => row(t, rowShown(t.amountCents)))}</ul> : null}
       {rest.length + bills.length + transfers.length > 0 ? (
         <h3 className="label">Not spending</h3>
