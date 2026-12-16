@@ -1,4 +1,10 @@
-import type { LedgerStore, LedgerWriter, TransferPair } from "@finances/core";
+import {
+  type LedgerStore,
+  type LedgerWriter,
+  rescaleLines,
+  type SplitLine,
+  type TransferPair,
+} from "@finances/core";
 import { byKey, type ChangeLog, pruneChanges } from "./changes/index.ts";
 import { flag } from "./ledger-rows.ts";
 import { type SyncStateWrites, syncStateWrites } from "./ledger-sync-state.ts";
@@ -19,6 +25,57 @@ const LINK_COLUMNS = [
   ["payback_links", "charge_id"],
   ["payback_links", "payback_id"],
 ] as const;
+
+const CARRIED_TABLES = [
+  ["transaction_tags", "tag_id"],
+  ["transaction_flags", "reason"],
+  ["transaction_splits", "lines_json"],
+] as const;
+
+const DETAIL_TABLES = [
+  "transaction_overrides",
+  "transaction_tags",
+  "transaction_flags",
+  "transaction_splits",
+] as const;
+
+const splitsToCarry = async (db: D1Database, moves: { from: string; to: string }[]) => {
+  const ids = [...new Set(moves.flatMap((m) => [m.from, m.to]))];
+  const found = JSON.stringify(ids);
+  const amounts = new Map(
+    (
+      await db
+        .prepare(
+          "SELECT id, amount_cents FROM transactions WHERE id IN (SELECT value FROM json_each(?))",
+        )
+        .bind(found)
+        .all<{ id: string; amount_cents: number }>()
+    ).results.map((r) => [r.id, r.amount_cents]),
+  );
+  const splits = new Map(
+    (
+      await db
+        .prepare(
+          "SELECT transaction_id, lines_json FROM transaction_splits WHERE transaction_id IN (SELECT value FROM json_each(?))",
+        )
+        .bind(found)
+        .all<{ transaction_id: string; lines_json: string }>()
+    ).results.map((r) => [r.transaction_id, r.lines_json]),
+  );
+  const carried = new Map<string, string>();
+  for (const { from, to } of moves) {
+    const json = splits.get(from);
+    const oldCents = amounts.get(from);
+    const newCents = amounts.get(to);
+    if (!json || splits.has(to) || oldCents === undefined || newCents === undefined) continue;
+    const lines =
+      oldCents === newCents
+        ? (JSON.parse(json) as SplitLine[])
+        : rescaleLines(oldCents, newCents, JSON.parse(json) as SplitLine[]);
+    if (lines) carried.set(`${from}\0${to}`, JSON.stringify(lines));
+  }
+  return carried;
+};
 
 const UPSERT_COLUMNS = [
   "account_id",
@@ -190,6 +247,7 @@ export const ledgerWrites = (db: D1Database, now: () => string, log: ChangeLog):
 
     async carryOverrides(moves) {
       if (!moves.length) return;
+      const carriedSplits = await splitsToCarry(db, moves);
       await db.batch(
         moves.flatMap(({ from, to }) => [
           db
@@ -199,13 +257,21 @@ export const ledgerWrites = (db: D1Database, now: () => string, log: ChangeLog):
                  AND NOT EXISTS (SELECT 1 FROM transaction_overrides WHERE transaction_id = ?)`,
             )
             .bind(to, from, to),
-          db
-            .prepare(
-              `INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id)
-               SELECT ?, tag_id FROM transaction_tags
-               WHERE transaction_id = ? AND EXISTS (SELECT 1 FROM transactions WHERE id = ?)`,
-            )
-            .bind(to, from, to),
+          ...CARRIED_TABLES.flatMap(([table, column]) => {
+            const lines =
+              table === "transaction_splits" ? carriedSplits.get(`${from}\0${to}`) : null;
+            return lines === undefined
+              ? []
+              : [
+                  db
+                    .prepare(
+                      `INSERT OR IGNORE INTO ${table} (transaction_id, ${column})
+                       SELECT ?, COALESCE(?, ${column}) FROM ${table}
+                       WHERE transaction_id = ? AND EXISTS (SELECT 1 FROM transactions WHERE id = ?)`,
+                    )
+                    .bind(to, lines, from, to),
+                ];
+          }),
           ...LINK_COLUMNS.map(([table, column]) =>
             db
               .prepare(
@@ -222,12 +288,14 @@ export const ledgerWrites = (db: D1Database, now: () => string, log: ChangeLog):
       if (!ids.length) return;
       const results = await db.batch(
         ids.flatMap((id) => [
-          db.prepare("DELETE FROM transaction_overrides WHERE transaction_id = ?").bind(id),
+          ...DETAIL_TABLES.map((table) =>
+            db.prepare(`DELETE FROM ${table} WHERE transaction_id = ?`).bind(id),
+          ),
           db.prepare("DELETE FROM transactions WHERE id = ?").bind(id),
         ]),
       );
       counts.removed += results
-        .filter((_, i) => i % 2 === 1)
+        .filter((_, i) => i % (DETAIL_TABLES.length + 1) === DETAIL_TABLES.length)
         .reduce((n, r) => n + r.meta.changes, 0);
     },
 

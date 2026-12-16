@@ -30,6 +30,16 @@ export const transactionSelect = `
   FROM transactions t
   LEFT JOIN transaction_overrides o ON o.transaction_id = t.id`;
 
+const isSplit = "EXISTS (SELECT 1 FROM transaction_splits s WHERE s.transaction_id = t.id)";
+const lineAmount = "ABS(json_extract(l.value, '$.amountCents'))";
+const lineCategory = "json_extract(l.value, '$.categoryId')";
+
+const anyLine = (condition: string) =>
+  `EXISTS (SELECT 1 FROM transaction_splits s, json_each(s.lines_json) l WHERE s.transaction_id = t.id AND ${condition})`;
+
+const parentOrLine = (parent: string, line: string) =>
+  `((NOT ${isSplit} AND ${parent}) OR ${anyLine(line)})`;
+
 const placeholders = (values: unknown[]) => values.map(() => "?").join(", ");
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
 
@@ -48,7 +58,12 @@ export const transactionFilter = (q: Partial<ListQuery>) => {
   if (q.openOnly && !accountIds.length)
     add("t.account_id NOT IN (SELECT id FROM accounts WHERE closed_on IS NOT NULL)");
   if (q.categoryIds?.length) {
-    add(`${categoryExpr} IN (${placeholders(q.categoryIds)})`, ...q.categoryIds);
+    const marks = placeholders(q.categoryIds);
+    add(
+      parentOrLine(`${categoryExpr} IN (${marks})`, `${lineCategory} IN (${marks})`),
+      ...q.categoryIds,
+      ...q.categoryIds,
+    );
   }
   if (q.tagIds?.length) {
     add(
@@ -56,8 +71,19 @@ export const transactionFilter = (q: Partial<ListQuery>) => {
       ...q.tagIds,
     );
   }
-  if (q.minCents !== undefined) add("ABS(t.amount_cents) >= ?", q.minCents);
-  if (q.maxCents !== undefined) add("ABS(t.amount_cents) <= ?", q.maxCents);
+  const bounds = [
+    ...(q.minCents === undefined ? [] : [{ op: ">=", cents: q.minCents }]),
+    ...(q.maxCents === undefined ? [] : [{ op: "<=", cents: q.maxCents }]),
+  ];
+  if (bounds.length)
+    add(
+      parentOrLine(
+        bounds.map((b) => `ABS(t.amount_cents) ${b.op} ?`).join(" AND "),
+        bounds.map((b) => `${lineAmount} ${b.op} ?`).join(" AND "),
+      ),
+      ...bounds.map((b) => b.cents),
+      ...bounds.map((b) => b.cents),
+    );
   if (q.direction === "in") add("t.amount_cents > 0");
   if (q.direction === "out") add("t.amount_cents < 0");
   if (q.reviewed !== undefined) add(`${reviewedExpr} = ?`, q.reviewed ? 1 : 0);
@@ -74,12 +100,17 @@ export const transactionFilter = (q: Partial<ListQuery>) => {
       "t.merchant LIKE ? ESCAPE '\\'",
       `${notesExpr} LIKE ? ESCAPE '\\'`,
       "t.counterparty LIKE ? ESCAPE '\\'",
-      `EXISTS (SELECT 1 FROM categories c WHERE c.id = ${categoryExpr} AND c.name LIKE ? ESCAPE '\\')`,
+      parentOrLine(
+        `EXISTS (SELECT 1 FROM categories c WHERE c.id = ${categoryExpr} AND c.name LIKE ? ESCAPE '\\')`,
+        `EXISTS (SELECT 1 FROM categories c WHERE c.id = ${lineCategory} AND c.name LIKE ? ESCAPE '\\')`,
+      ),
     ];
-    const values: unknown[] = [like, like, like, like, like];
+    const values: unknown[] = [like, like, like, like, like, like];
     if (amount !== null) {
-      clauses.push("ABS(t.amount_cents) BETWEEN ? AND ?");
-      values.push(amount.min, amount.max);
+      clauses.push(
+        parentOrLine("ABS(t.amount_cents) BETWEEN ? AND ?", `${lineAmount} BETWEEN ? AND ?`),
+      );
+      values.push(amount.min, amount.max, amount.min, amount.max);
     }
     add(`(${clauses.join(" OR ")})`, ...values);
   }

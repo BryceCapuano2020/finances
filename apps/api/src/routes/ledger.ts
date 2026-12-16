@@ -8,9 +8,10 @@ import {
 } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
+import { skippedNote, skipSplitCategories } from "../db/split-category-skip.ts";
 import type { Env } from "../env.ts";
 import { withMergedAccounts } from "../merged-accounts.ts";
-import { boundedInt } from "../parse.ts";
+import { boundedInt, objectList, plainObject } from "../parse.ts";
 import { changeRoutes } from "./changes.ts";
 import { ledgerAccountHistoryRoutes } from "./ledger-account-history.ts";
 import { ledgerCategoryMergeRoutes } from "./ledger-category-merge.ts";
@@ -88,8 +89,10 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
   app.patch("/transactions", async (c) => {
     const body = await c.req.json().catch(() => null);
     const input = typeof body === "object" && body !== null ? body : {};
-    const outcome = await store().run(updateTransactions, { ...input, today: appToday(c) });
-    return outcome.ok ? c.json({ changeId: outcome.plan.changeId }) : refusal(outcome);
+    const { edit, skipped } = await skipSplitCategories(store(), input as Record<string, unknown>);
+    if (!edit) return Response.json({ error: skippedNote(skipped), skipped }, { status: 400 });
+    const outcome = await store().run(updateTransactions, { ...edit, today: appToday(c) });
+    return outcome.ok ? c.json({ changeId: outcome.plan.changeId, skipped }) : refusal(outcome);
   });
 
   app.delete("/transactions", async (c) => {
@@ -116,19 +119,19 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
   app.put("/transactions/:id/split", async (c) => {
     const id = c.req.param("id");
     const ledger = store();
-    const body = ((await c.req.json().catch(() => null)) ?? {}) as {
-      amountCents?: unknown;
-      lines?: { categoryId?: unknown; amountCents?: unknown }[];
-    };
+    const body = plainObject(await c.req.json().catch(() => null));
+    if (!body) return bad("Body must be a JSON object");
+    const lines = body.lines === undefined ? undefined : objectList(body.lines);
+    if (lines === null) return bad("lines must be a list of objects");
     const row = await ledger.transactionById(id);
     if (!row) return notFound("transaction");
     const outcome = await ledger.run(splitTransaction, {
       id,
       account: row.accountId,
       ...(body.amountCents === undefined ? {} : { amount_cents: body.amountCents }),
-      ...(Array.isArray(body.lines)
+      ...(lines
         ? {
-            lines: body.lines.map((l) => ({
+            lines: lines.map((l) => ({
               category_id: l.categoryId ?? null,
               ...(l.amountCents === undefined ? {} : { amount_cents: l.amountCents }),
             })),

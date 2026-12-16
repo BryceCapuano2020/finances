@@ -16,7 +16,7 @@ export type UndoOutcome =
 const tablesOf = (rows: StoredRow[]) => [...new Set(rows.map((r) => r.tbl))];
 
 // Goals were scrapped: their change rows stay readable, and nothing restores or reads the table.
-const RETIRED_TABLE = "goals";
+export const RETIRED_TABLE = "goals";
 
 const currentRecords = async (db: D1Database, batchId: string, rows: StoredRow[]) => {
   const current = new Map<string, string | null>();

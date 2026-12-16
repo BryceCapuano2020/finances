@@ -4,6 +4,7 @@ import { changeBatch, parseRecord, type StoredRow, storedRows, toChangeRows } fr
 import { type Restore, restoreStatements } from "./restore.ts";
 import { snapshotSql, storedKeys } from "./snapshot.ts";
 import { tracked } from "./tracked.ts";
+import { RETIRED_TABLE } from "./undo.ts";
 
 export type GroupUndoOutcome =
   | { kind: "missing" }
@@ -49,9 +50,10 @@ const netRows = (batchRows: StoredRow[][]) => {
 export const undoGroup = async (
   db: D1Database,
   log: ChangeLog,
-  ids: string[],
+  requested: string[],
   dryRun = false,
 ): Promise<GroupUndoOutcome> => {
+  const ids = [...new Set(requested)];
   const found = await ordered(db, ids);
   if (found.length !== ids.length) return { kind: "missing" };
   const newest = found.at(-1);
@@ -65,6 +67,7 @@ export const undoGroup = async (
       for (const [k, v] of await currentJson(db, found[i]?.id ?? "", tbl)) current.set(k, v);
   const changed = netRows(batchRows).filter((r) => r.before_json !== r.after_json);
   const stale = (r: StoredRow) =>
+    r.tbl === RETIRED_TABLE ||
     isStale(
       parseRecord(r.before_json),
       parseRecord(r.after_json),

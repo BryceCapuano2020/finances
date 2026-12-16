@@ -121,6 +121,12 @@ export const plaidService = (
     undoRun: (runId) =>
       use(async ({ vault }) => {
         const result = await undoRun(env.DB, plaidItems(env.DB, vault), ledger, runId, clock());
+        if (result.kind === "nothing_restored")
+          return fail({
+            code: "stale",
+            message: `Nothing was restored: every row was edited since (${result.skipped.length} skipped)`,
+            fix: "The run and cursor were left as they were",
+          });
         return result.kind === "done"
           ? ok({ skipped: result.skipped.length, change_id: result.batchId })
           : REFUSALS[result.kind]();

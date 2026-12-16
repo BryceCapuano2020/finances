@@ -317,6 +317,13 @@ describe("PUT /transactions/:id/split", () => {
     expect((await send("PUT", "/transactions/nope/split", { lines })).status).toBe(404);
   });
 
+  it("refuses lines that are not objects with 400", async () => {
+    const { send } = await setup();
+    for (const bad of [[null], [1], ["x"], [[]]]) {
+      expect((await send("PUT", "/transactions/t1/split", { lines: bad })).status).toBe(400);
+    }
+  });
+
   it("refuses a wrong-sign or off-total split with difference_cents", async () => {
     const { send } = await setup();
     const res = await send("PUT", "/transactions/t1/split", {
@@ -503,4 +510,46 @@ describe("count as spending and recurring decisions", () => {
       expect((await send("PUT", "/recurring/decisions/k", body)).status).toBe(400);
     },
   );
+});
+
+describe("PUT /transactions/:id/split body checks", () => {
+  it("refuses a body or lines of the wrong shape", async () => {
+    const { store } = await setup();
+    const put = (body: string) =>
+      ledgerRoutes(() => store).request("/transactions/t1/split", { method: "PUT", body });
+    for (const body of ['{"lines":"x"}', '{"lines":{}}', '{"lines":null}', "[]", "null", "{"])
+      expect((await put(body)).status).toBe(400);
+  });
+});
+
+describe("bulk category set on split rows", () => {
+  it("skips split rows, reports them, and applies the rest", async () => {
+    const { get, send } = await setup();
+    await send("PUT", "/transactions/t1/split", {
+      lines: [{ categoryId: "c1", amountCents: -1_000 }, { categoryId: "c2" }],
+    });
+    const only = await send("PATCH", "/transactions", { ids: ["t1"], set: { categoryId: "c2" } });
+    expect(only.status).toBe(400);
+    expect(await only.json()).toMatchObject({ error: expect.stringContaining("split") });
+    const emptyTags = await send("PATCH", "/transactions", {
+      ids: ["t1"],
+      set: { categoryId: "c2" },
+      addTags: [],
+      removeTags: [],
+    });
+    expect(emptyTags.status).toBe(400);
+    expect(await emptyTags.json()).not.toHaveProperty("changeId");
+    const mixed = await send("PATCH", "/transactions", {
+      ids: ["t1", "t2"],
+      set: { categoryId: "c2", notes: "n" },
+    });
+    expect(mixed.status).toBe(200);
+    expect(await mixed.json()).toMatchObject({ skipped: [{ id: "t1" }] });
+    const rows = (await (
+      await get("/transactions?from=2026-01-01&to=2026-03-31")
+    ).json()) as Transaction[];
+    expect(rows.find((t) => t.id === "t1")).toMatchObject({ notes: "n" });
+    expect(rows.find((t) => t.id === "t1")?.splits?.[0]?.categoryId).toBe("c1");
+    expect(rows.find((t) => t.id === "t2")).toMatchObject({ categoryId: "c2", notes: "n" });
+  });
 });
