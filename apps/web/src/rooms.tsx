@@ -1,0 +1,56 @@
+import { useEffect } from "react";
+import { Lazy, type LazyPart, lazyPart } from "./components/lazyPart.tsx";
+import { objectOfPath } from "./lib/hashRoute.ts";
+
+const objectView = () => import("./screens/objects/ObjectView.tsx");
+
+const ROOMS: Record<string, LazyPart<object>> = {
+  "/spending": lazyPart(() => import("./screens/Dashboard.tsx").then((m) => m.Dashboard)),
+  "/spending/transactions": lazyPart(() =>
+    import("./screens/Transactions.tsx").then((m) => m.Transactions),
+  ),
+  "/review": lazyPart(() => import("./screens/review/Review.tsx").then((m) => m.Review)),
+  "/budget": lazyPart(() => import("./screens/Budget.tsx").then((m) => m.Budget)),
+  "/wealth": lazyPart(() => import("./screens/Accounts.tsx").then((m) => m.Accounts)),
+  "/settings/categories": lazyPart(() =>
+    import("./screens/Categories.tsx").then((m) => m.Categories),
+  ),
+  "/settings/rules": lazyPart(() => import("./screens/Rules.tsx").then((m) => m.Rules)),
+  "/settings/connections": lazyPart(() =>
+    import("./screens/Connections.tsx").then((m) => m.Connections),
+  ),
+  "/settings/connections/review": lazyPart(() =>
+    import("./screens/connections/LinkReview.tsx").then((m) => m.LinkReview),
+  ),
+  "/settings/activity": lazyPart(() => import("./screens/Activity.tsx").then((m) => m.Activity)),
+  "/settings/display": lazyPart(() => import("./screens/Display.tsx").then((m) => m.Display)),
+  "/settings/agents": lazyPart(() => import("./screens/Agents.tsx").then((m) => m.Agents)),
+  object: lazyPart(() => objectView().then((m) => m.ObjectPage)),
+  panel: lazyPart(() => objectView().then((m) => m.ObjectPanel)),
+};
+
+const FALLBACK_ROOM = "/spending";
+
+const part = (room: string) => ROOMS[room] ?? (ROOMS[FALLBACK_ROOM] as LazyPart<object>);
+
+export const roomOf = (path: string): string => {
+  if (objectOfPath(path)) return "object";
+  return path in ROOMS ? path : FALLBACK_ROOM;
+};
+
+export const loadRoom = (room: string) => part(room).preload();
+
+const prefetchParts = (more: (() => Promise<unknown>)[]): void => {
+  for (const loader of [...Object.values(ROOMS).map((r) => r.preload), ...more])
+    loader().catch(() => undefined);
+};
+
+export const PrefetchAfterPaint = ({ more }: { more: (() => Promise<unknown>)[] }) => {
+  useEffect(() => {
+    const timer = setTimeout(() => prefetchParts(more));
+    return () => clearTimeout(timer);
+  }, [more]);
+  return null;
+};
+
+export const Room = ({ room }: { room: string }) => <Lazy part={part(room)} props={{}} />;

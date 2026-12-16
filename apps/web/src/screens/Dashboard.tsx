@@ -1,3 +1,4 @@
+import { AfterFirstPaint } from "../components/AfterFirstPaint.tsx";
 import { PeriodKinds, PeriodStepper } from "../components/PeriodControls.tsx";
 import { usePeriod } from "../hooks/usePeriod.ts";
 import { parseView } from "../lib/dashboardView.ts";
@@ -23,7 +24,9 @@ export const Dashboard = () => {
         {view === "spending" ? (
           <>
             <Hero />
-            <YearSection />
+            <AfterFirstPaint>
+              <YearSection />
+            </AfterFirstPaint>
           </>
         ) : null}
         {view === "cashflow" ? <CashFlowSection /> : null}

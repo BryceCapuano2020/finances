@@ -2,9 +2,34 @@ import type { IsoDate, IsoMonth } from "./domain.ts";
 
 const DAY_MS = 86_400_000;
 
-const toMs = (date: IsoDate): number => Date.parse(`${date.slice(0, 10)}T00:00:00Z`);
-const fromMs = (ms: number): IsoDate =>
+const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})/;
+const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const FAST_YEARS = { from: 1000, to: 9999 };
+
+const isLeapYear = (year: number) => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+
+const parseMs = (date: IsoDate): number => Date.parse(`${date.slice(0, 10)}T00:00:00Z`);
+const formatMs = (ms: number): IsoDate =>
   Number.isNaN(ms) ? "" : new Date(ms).toISOString().slice(0, 10);
+
+const toMs = (date: IsoDate): number => {
+  const parts = ISO_DAY.exec(date);
+  if (!parts) return parseMs(date);
+  const [year, month, day] = [Number(parts[1]), Number(parts[2]), Number(parts[3])];
+  const last = month === 2 && isLeapYear(year) ? 29 : (MONTH_DAYS[month - 1] ?? 0);
+  return year >= FAST_YEARS.from && day >= 1 && day <= last
+    ? Date.UTC(year, month - 1, day)
+    : parseMs(date);
+};
+
+const twoDigits = (n: number) => (n < 10 ? `0${n}` : String(n));
+
+const fromMs = (ms: number): IsoDate => {
+  const at = new Date(ms);
+  const year = at.getUTCFullYear();
+  if (!(year >= FAST_YEARS.from && year <= FAST_YEARS.to)) return formatMs(ms);
+  return `${year}-${twoDigits(at.getUTCMonth() + 1)}-${twoDigits(at.getUTCDate())}`;
+};
 
 const ISO_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
