@@ -230,3 +230,21 @@ it("counts a merge by entity kind and by pair, not by id prefix", async () => {
     rows_count: 1,
   });
 });
+
+it("counts holdings and investment flows apart from the account they belong to", async () => {
+  const removal = batch(
+    "d2",
+    "2030-12-12T10:00:00Z",
+    { kind: "user" },
+    {
+      tool: "delete_items",
+      rows: [
+        { entity: "account", entityId: "a1", field: "*", before: null, after: null },
+        { entity: "account", entityId: "holding:a1|FUND", field: "*", before: null, after: null },
+        { entity: "account", entityId: "flow:f1", field: "*", before: null, after: null },
+      ],
+    },
+  );
+  const { data } = await call(listChanges, {}, readContext({ batches: [removal] }));
+  expect(rows(data)[0]).toMatchObject({ counts_by_kind: { account: 1, holding: 1, flow: 1 } });
+});
