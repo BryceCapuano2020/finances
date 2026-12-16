@@ -1,4 +1,4 @@
-import { applyRule, matchesRule, type Rule, venmoPerson } from "@finances/core";
+import { applyRule, matchesRule, type Rule, ruleCriteriaFor, venmoPerson } from "@finances/core";
 import {
   asMerchant,
   coreSnapshot,
@@ -14,9 +14,10 @@ const venmoPersonFor = (tx: Transaction): string | null =>
 export const ruleFromTransaction = (tx: Transaction, categoryId: string): Omit<Rule, "id"> => {
   const person = venmoPersonFor(tx);
   return {
-    criteria: person
-      ? { statementContains: person }
-      : { merchant: { op: "eq", value: sourceKey(tx) } },
+    criteria: ruleCriteriaFor(
+      person ? { statementContains: person } : { merchant: { op: "eq", value: sourceKey(tx) } },
+      tx.amountCents < 0,
+    ),
     actions: { setCategoryId: categoryId },
   };
 };

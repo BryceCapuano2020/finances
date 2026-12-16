@@ -27,9 +27,9 @@ describe("ruleFromTransaction", () => {
     });
   });
 
-  it("keys a Venmo payment on the person, not on Venmo", () => {
-    expect(ruleFromTransaction(venmo, "dining")).toEqual({
-      criteria: { statementContains: "Riley Chen" },
+  it("keys a Venmo charge on the person and only matches money out", () => {
+    expect(ruleFromTransaction({ ...venmo, amountCents: -2500 }, "dining")).toEqual({
+      criteria: { statementContains: "Riley Chen", amount: { op: "gt", cents: 0 } },
       actions: { setCategoryId: "dining" },
     });
   });

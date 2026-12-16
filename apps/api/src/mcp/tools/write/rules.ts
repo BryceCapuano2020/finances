@@ -3,6 +3,7 @@ import {
   applyRule,
   camelKeys,
   type Rule,
+  ruleCriteriaFor,
   type Snapshot,
   saveRule,
   saveRuleArgs,
@@ -76,7 +77,7 @@ export const saveRuleTool = commandTool<RuleArgs, RuleInput>({
   command: saveRule,
   async prepare(args, ctx) {
     const snapshot = await ctx.ledger.snapshot(addDays(ctx.today, -HISTORY_DAYS), ctx.today);
-    const criteria = camelKeys(args.criteria) as Rule["criteria"];
+    const criteria = ruleCriteriaFor(camelKeys(args.criteria) as Rule["criteria"], !args.id);
     const actions = resolveActions(snapshot, camelKeys(args.actions) as Rule["actions"]);
     if (!actions.ok) return actions;
     const id = args.id ?? `manual:${crypto.randomUUID()}`;

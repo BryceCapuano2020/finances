@@ -1,9 +1,8 @@
-import type { RuleActions } from "@finances/core";
+import { type RuleActions, ruleCriteriaIssue } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
 import { isSourceChange, keepByStatement } from "./account-source.ts";
 import {
-  hasCriteria,
   parseAccountPatch,
   parseCategoryPatch,
   parseMonth,
@@ -66,8 +65,9 @@ export const ledgerEditRoutes = (store: () => OverridableLedger) => {
 
   app.post("/rules", async (c) => {
     const input = parseNewRule(await readBody(c));
-    if (!input || !hasCriteria(input.criteria))
-      return badRequest("body needs valid criteria and actions");
+    if (!input) return badRequest("body needs valid criteria and actions");
+    const issue = ruleCriteriaIssue(input.criteria);
+    if (issue) return badRequest(issue);
     if (!(await knownActions(input.actions)))
       return badRequest("category must be an existing category");
     return Response.json(await store().createRule(input), { status: 201 });
@@ -82,9 +82,9 @@ export const ledgerEditRoutes = (store: () => OverridableLedger) => {
 
   app.patch("/rules/:id", async (c) => {
     const patch = parseRulePatch(await readBody(c));
-    if (!patch || (patch.criteria && !hasCriteria(patch.criteria))) {
-      return badRequest("body must set non-empty criteria or actions");
-    }
+    if (!patch) return badRequest("body must set non-empty criteria or actions");
+    const issue = patch.criteria && ruleCriteriaIssue(patch.criteria);
+    if (issue) return badRequest(issue);
     if (patch.actions && !(await knownActions(patch.actions))) {
       return badRequest("category must be an existing category");
     }

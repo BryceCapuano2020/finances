@@ -112,8 +112,6 @@ export const parseRuleOrder = (body: unknown) => {
   return fields?.ids ?? null;
 };
 
-export const hasCriteria = (criteria: RuleCriteria) => Object.keys(criteria).length > 0;
-
 const DAY_MS = 86_400_000;
 
 export const parseRange = (from: string | undefined, to: string | undefined, maxDays?: number) => {

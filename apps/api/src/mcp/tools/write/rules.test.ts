@@ -41,6 +41,31 @@ it("saves a rule given snake_case or camelCase keys", async () => {
   );
 });
 
+it("limits a new statement rule to money out", async () => {
+  const f = await writeFixture();
+  const outcome = await f.call("save_rule", {
+    criteria: { statement_contains: "RILEY CHEN" },
+    actions: { set_category_id: "Household" },
+  });
+  expect(outcome.ok).toBe(true);
+  const rule = (await f.ledger.rules()).find((r) => r.criteria.statementContains === "RILEY CHEN");
+  expect(rule?.criteria.amount).toEqual({ op: "gt", cents: 0 });
+});
+
+it.each([
+  ["a blank statement", { statement_contains: "" }],
+  ["a blank merchant", { merchant: { op: "contains", value: " " } }],
+])("refuses %s and saves nothing", async (_, criteria) => {
+  const f = await writeFixture();
+  const before = await f.ledger.rules();
+  const outcome = await f.call("save_rule", {
+    criteria,
+    actions: { set_category_id: "Household" },
+  });
+  expect(outcome).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+  expect(await f.ledger.rules()).toEqual(before);
+});
+
 it("answers a wrong shape with invalid_input, a fix and an example", async () => {
   const f = await writeFixture();
   const outcome = await f.call("save_rule", {

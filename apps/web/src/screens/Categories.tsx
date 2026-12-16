@@ -10,6 +10,7 @@ import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { useEditorParam } from "../hooks/useEditorParam.ts";
+import { delayedCommit } from "../lib/delayedCommit.ts";
 import { saveCategory } from "../lib/edits.ts";
 import { CategoryForm } from "./categories/CategoryForm.tsx";
 import { CategoryTable } from "./categories/CategoryTable.tsx";
@@ -22,7 +23,6 @@ import {
   sortCategories,
 } from "./categories/model.ts";
 
-const MERGE_DELAY_MS = 5200;
 const NEW = "new";
 
 const blank = (): Category => ({
@@ -156,27 +156,21 @@ export const Categories = () => {
       (s) => mergeCategoryInto(s, from.id, intoId),
       () => Promise.resolve(),
     );
-    const commit = () => {
-      pendingMerge.current = null;
-      if (demo) return;
-      postJson(`/api/categories/${from.id}/merge`, { intoId }).catch(() => refresh());
-    };
-    const timer = setTimeout(commit, MERGE_DELAY_MS);
-    pendingMerge.current = () => {
-      clearTimeout(timer);
-      commit();
-    };
-    toast.show(`Merged ${from.name} into ${into.name}`, {
+    const pending = delayedCommit(() => {
+      if (!demo) postJson(`/api/categories/${from.id}/merge`, { intoId }).catch(() => refresh());
+    });
+    const id = toast.show(`Merged ${from.name} into ${into.name}`, {
       label: "Undo",
+      onExpire: pending.settle,
       run: () => {
-        clearTimeout(timer);
-        pendingMerge.current = null;
+        pending.cancel();
         editSnapshot(
           () => before,
           () => Promise.resolve(),
         );
       },
     });
+    pendingMerge.current = () => toast.dismiss(id);
   };
 
   return (
