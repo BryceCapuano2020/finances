@@ -73,7 +73,9 @@ export const parseTagName = (body: unknown) => {
   const name = normalizeTagName(
     parseFields<{ name: string }>(body, { name: isName }, ["name"])?.name ?? "",
   );
-  return name && !tagNameProblem(name) ? name : null;
+  if (!name) return { error: "body needs a name" };
+  const problem = tagNameProblem(name);
+  return problem ? { error: problem } : { name };
 };
 
 export const parseTagIds = (body: unknown) =>

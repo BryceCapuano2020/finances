@@ -80,5 +80,16 @@ for (const width of [1440, 390]) {
     await page.screenshot({
       path: `/private/tmp/claude-501/s/004903207650/scratchpad/shots/webn-a3-category-${width}.png`,
     });
+    for (const path of ["/spending/category/groceries", "/spending/merchant/Corner%20Market"]) {
+      await openDemo(page, path);
+      const look = await page
+        .locator(".obj-section h2.label")
+        .first()
+        .evaluate((el) => {
+          const s = getComputedStyle(el);
+          return [s.color, s.fontWeight, s.fontSize, s.letterSpacing];
+        });
+      expect(look).toEqual(["rgb(138, 132, 122)", "500", "12px", "normal"]);
+    }
   });
 }

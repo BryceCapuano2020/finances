@@ -56,15 +56,17 @@ export const ledgerDailyRoutes = (store: () => OverridableLedger) => {
   app.get("/tags", async (c) => c.json(await store().tags()));
 
   app.post("/tags", async (c) => {
-    const name = parseTagName(await readBody(c));
-    if (!name) return badRequest("body needs a name");
+    const parsed = parseTagName(await readBody(c));
+    if ("error" in parsed) return badRequest(parsed.error);
+    const { name } = parsed;
     if (await nameTaken(name)) return badRequest("tag name already exists");
     return Response.json(await store().createTag(name), { status: 201 });
   });
 
   app.patch("/tags/:id", async (c) => {
-    const name = parseTagName(await readBody(c));
-    if (!name) return badRequest("body needs a name");
+    const parsed = parseTagName(await readBody(c));
+    if ("error" in parsed) return badRequest(parsed.error);
+    const { name } = parsed;
     if (await nameTaken(name)) return badRequest("tag name already exists");
     return found(await store().updateTag(c.req.param("id"), name), "tag");
   });
