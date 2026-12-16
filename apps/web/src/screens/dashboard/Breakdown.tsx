@@ -49,7 +49,7 @@ export const Breakdown = ({ view }: { view: PeriodBreakdown }) => {
         <span className="num total">{formatNet(total)}</span>
       </div>
       <ul>
-        {slices.map((s, i) => {
+        {slices.map((s) => {
           const key = s.categoryId ?? "other";
           const open = openKeys.includes(key);
           return (
