@@ -312,6 +312,12 @@ needs_ios() {
 
 check_part() { cd "$work" && npm run check; }
 e2e_part() { cd "$work-e2e/apps/web" && E2E_PORT="$1" npx playwright test --reporter=line --retries=1 --max-failures=10 --trace retain-on-failure --output "$logbase.results"; }
+unit_holdout_part() {
+  local dir
+  for dir in packages/core apps/api; do
+    [ ! -d "$work-e2e/$dir/src/holdout" ] || (cd "$work-e2e/$dir" && npx vitest run src/holdout) || return 1
+  done
+}
 ios_part() { cd "$work" && npm run build:bridge -w @finances/bridge && UPDATE_GOLDEN=1 npm test -w @finances/bridge && cd apps/ios/FinancesKit && swift test; }
 
 failed_files() { awk '/^ +[0-9]+ failed/ { on = 1; next } on && /^ +[0-9]+ / { on = 0 } on && /›/' "$1" | grep -oE 'e2e/[^:]+\.e2e\.ts' | sort -u; }
@@ -336,8 +342,17 @@ run_stage() {
   set +m
   part check check_part &
   part e2e e2e_part $((20000 + RANDOM % 20000)) &
+  part holdout unit_holdout_part &
   ! needs_ios || part ios ios_part &
   wait
+}
+
+place_unit() {
+  local from
+  from="$(holdout_dir "$1")/$2"
+  [ -d "$from" ] || return 0
+  mkdir -p "$work-e2e/$3/src/holdout"
+  cp "$from/"* "$work-e2e/$3/src/holdout/"
 }
 
 add_holdouts() {
@@ -346,6 +361,8 @@ add_holdouts() {
     for name in ${features[$i]}; do
       mkdir -p "$work-e2e/apps/web/e2e/holdout/$name"
       cp "$(holdout_dir "$name")/"*.ts "$work-e2e/apps/web/e2e/holdout/$name/"
+      place_unit "$name" core packages/core
+      place_unit "$name" api apps/api
       echo "Running holdout tests for $name."
     done
   done
@@ -392,7 +409,7 @@ stage() {
     return 0
   fi
   local name
-  for name in check e2e ios; do
+  for name in check e2e holdout ios; do
     [ -f "$logbase.$name.log" ] || continue
     echo "--- $name (last lines) ---" >&2
     tail -n 25 "$logbase.$name.log" >&2
