@@ -2,13 +2,27 @@ import { countedSpending, type IsoDate, type IsoMonth, monthOf, parentId } from 
 import { rowShown, totalShown } from "./format.ts";
 import { coreSnapshot, type Snapshot, type Transaction } from "./merchant.ts";
 
+type Counted = ReturnType<typeof countedSpending>;
+
+const countedByMonth = new WeakMap<Snapshot, Map<IsoMonth, Counted>>();
+
+const countedIn = (snapshot: Snapshot, month: IsoMonth): Counted => {
+  const months = countedByMonth.get(snapshot) ?? new Map<IsoMonth, Counted>();
+  countedByMonth.set(snapshot, months);
+  const known = months.get(month);
+  if (known) return known;
+  const counted = countedSpending(coreSnapshot(snapshot), month, true);
+  months.set(month, counted);
+  return counted;
+};
+
 export const countedAmounts = (
   snapshot: Snapshot,
   months: Iterable<IsoMonth>,
 ): Map<string, number> => {
   const amounts = new Map<string, number>();
   for (const month of new Set(months)) {
-    for (const t of countedSpending(coreSnapshot(snapshot), month, true)) {
+    for (const t of countedIn(snapshot, month)) {
       const id = parentId(t.id);
       amounts.set(id, (amounts.get(id) ?? 0) + t.amountCents);
       if (t.id !== id) amounts.set(t.id, t.amountCents);
@@ -39,6 +53,12 @@ export interface DayShown {
   partial: Set<string>;
 }
 
+const pushTo = <K, V>(map: Map<K, V[]>, key: K, value: V) => {
+  const list = map.get(key);
+  if (list) list.push(value);
+  else map.set(key, [value]);
+};
+
 export const dayShown = (snapshot: Snapshot, rows: Transaction[]): DayShown => {
   const amounts = countedAmounts(
     snapshot,
@@ -46,7 +66,7 @@ export const dayShown = (snapshot: Snapshot, rows: Transaction[]): DayShown => {
   );
   const shown: DayShown = { totals: new Map(), rows: new Map(), partial: new Set() };
   const days = new Map<IsoDate, Transaction[]>();
-  for (const t of rows) if (amounts.has(t.id)) days.set(t.date, [...(days.get(t.date) ?? []), t]);
+  for (const t of rows) if (amounts.has(t.id)) pushTo(days, t.date, t);
   for (const [date, counted] of days) {
     const spent = counted.map((t) => -(amounts.get(t.id) ?? 0));
     for (const t of counted) {

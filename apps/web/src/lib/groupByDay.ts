@@ -16,7 +16,11 @@ export interface DayGroup {
 
 export const groupByDay = (transactions: Transaction[]): DayGroup[] => {
   const byDate = new Map<IsoDate, Transaction[]>();
-  for (const t of transactions) byDate.set(t.date, [...(byDate.get(t.date) ?? []), t]);
+  for (const t of transactions) {
+    const day = byDate.get(t.date);
+    if (day) day.push(t);
+    else byDate.set(t.date, [t]);
+  }
   return [...byDate.entries()]
     .sort(([a], [b]) => b.localeCompare(a))
     .map(([date, items]) => ({ date, items }));

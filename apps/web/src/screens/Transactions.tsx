@@ -2,7 +2,6 @@ import {
   accountFilterOptions,
   type Category,
   isIsoMonth,
-  reviewQueue,
   type TransactionQuery,
 } from "@finances/core";
 import { X } from "lucide-react";
@@ -17,10 +16,10 @@ import { monthLabel } from "../lib/dates.ts";
 import { formatNet } from "../lib/format.ts";
 import { groupByDay } from "../lib/groupByDay.ts";
 import { paramsToQuery, queryToParams } from "../lib/hashRoute.ts";
-import { coreSnapshot, displayName, type Transaction } from "../lib/merchant.ts";
+import { displayName, type Transaction } from "../lib/merchant.ts";
 import { exitMs } from "../lib/motion.ts";
 import { chargesBefore, paybackFor, paybackNet, transferIds } from "../lib/paybacks.ts";
-import { needsReviewCount } from "../lib/reviewCount.ts";
+import { needsReviewCount, reviewQueueOf } from "../lib/reviewCount.ts";
 import {
   filterTransactions,
   knownIdsOnly,
@@ -135,7 +134,7 @@ export const Transactions = () => {
   const tagNames = useMemo(() => new Map(tags.map((t) => [t.id, t.name])), [tags]);
   const transfers = useMemo(() => transferIds(snapshot.transferPairs), [snapshot.transferPairs]);
   const reviewQueueIds = useMemo(
-    () => new Set(reviewQueue(coreSnapshot(snapshot)).map((i) => i.transaction.id)),
+    () => new Set(reviewQueueOf(snapshot).map((i) => i.transaction.id)),
     [snapshot],
   );
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());

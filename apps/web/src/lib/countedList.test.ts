@@ -184,3 +184,13 @@ describe("split rows", () => {
     expect(countedRows(snap, "2030-12").map((t) => t.id)).toEqual(["s"]);
   });
 });
+
+describe("countedAmounts", () => {
+  it("gives the same amounts for a repeated call and follows a changed snapshot", () => {
+    const s = snapshot(list);
+    expect(countedAmounts(s, ["2030-12"])).toEqual(countedAmounts(s, ["2030-12"]));
+    const without = snapshot(list.filter((t) => t.id !== "Corner Cafe"));
+    expect(countedAmounts(without, ["2030-12"]).has("Corner Cafe")).toBe(false);
+    expect(countedAmounts(s, ["2030-12"]).has("Corner Cafe")).toBe(true);
+  });
+});
