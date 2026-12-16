@@ -22,7 +22,6 @@ export interface LedgerWriter {
   upsertAccounts(accounts: Account[]): Promise<void>;
   upsertCategories(categories: Category[]): Promise<void>;
   upsertTransactions(transactions: Transaction[]): Promise<void>;
-  removeTransactions(ids: string[]): Promise<void>;
   replaceBudget(month: IsoMonth, lines: BudgetLine[]): Promise<void>;
   replaceRecurring(source: SourceName, streams: RecurringStream[]): Promise<void>;
   replaceRules(source: SourceName, rules: Rule[]): Promise<void>;
@@ -30,7 +29,6 @@ export interface LedgerWriter {
   replaceNetWorth(source: SourceName, points: NetWorthPoint[]): Promise<void>;
   recordBalances(balances: DatedBalance[]): Promise<void>;
   closeAccounts(ids: string[], on: IsoDate): Promise<void>;
-  carryOverrides(moves: { from: string; to: string }[]): Promise<void>;
   replaceAutoTransferPairs(pairs: TransferPair[]): Promise<void>;
 }
 

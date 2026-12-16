@@ -113,34 +113,6 @@ describe("account lifecycle", () => {
   });
 });
 
-describe("carryOverrides", () => {
-  it("moves an override to the posted id only when it has none", async () => {
-    const { ledger } = await setup();
-    await ledger.upsertTransactions(
-      ["p1", "s1", "p2", "s2"].map((id) => makeTransaction({ id, notes: "synced" })),
-    );
-    await ledger.setOverride("p1", { notes: "from pending" });
-    await ledger.setOverride("p2", { notes: "old pending" });
-    await ledger.setOverride("s2", { notes: "posted edit" });
-    await ledger.carryOverrides([
-      { from: "p1", to: "s1" },
-      { from: "p2", to: "s2" },
-    ]);
-    const notes = Object.fromEntries(
-      (await ledger.transactions({ from: "2026-01-01", to: "2026-12-31", limit: 10 })).map((t) => [
-        t.id,
-        t.notes,
-      ]),
-    );
-    expect(notes).toEqual({
-      p1: "synced",
-      s1: "from pending",
-      p2: "old pending",
-      s2: "posted edit",
-    });
-  });
-});
-
 describe("category overrides", () => {
   it("flags rows whose category came from an override", async () => {
     const { ledger } = await setup();

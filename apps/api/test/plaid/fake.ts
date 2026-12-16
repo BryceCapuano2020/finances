@@ -95,14 +95,6 @@ export const plaidLedger = (db: D1Database) => {
       log.push(`upsert ${rows.map((r) => r.id).join(",")}`);
       await base.upsertTransactions(rows);
     },
-    carryOverrides: async (moves) => {
-      log.push(`carry ${moves.map((m) => `${m.from}>${m.to}`).join(",")}`);
-      await base.carryOverrides(moves);
-    },
-    removeTransactions: async (ids) => {
-      log.push(`remove ${ids.join(",")}`);
-      await base.removeTransactions(ids);
-    },
     closeAccounts: async (ids, on) => {
       log.push(`closeAccounts ${ids.join(",")}`);
       await base.closeAccounts(ids, on);

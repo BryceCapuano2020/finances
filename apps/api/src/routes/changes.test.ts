@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { makeTransaction } from "../../test/builders.ts";
 import { changeFixture } from "../../test/changes/fixture.ts";
 import { fakeApply, SYNC_ACTOR } from "../../test/sync/sync-command.ts";
 import { captureEvents } from "../../test/telemetry.ts";
@@ -212,7 +213,7 @@ describe("change routes", () => {
 
   it("refuses to undo a sync batch", async () => {
     const { send, ledger } = await setup();
-    await ledger.removeTransactions(["t1"]);
+    await ledger.upsertTransactions([makeTransaction({ id: "t9" })]);
     await ledger.recordSync({
       source: "plaid",
       ok: true,

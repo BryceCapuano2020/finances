@@ -102,7 +102,6 @@ describe("undo", () => {
       makeTransaction({ id: "t3", merchant: "Bus Line", categoryId: "c1", date: "2026-01-12" }),
       makeTransaction({ id: "t9", merchant: "New Place" }),
     ]);
-    await ledger.removeTransactions(["t2"]);
     await ledger.recordSync({
       source: "plaid",
       ok: true,
@@ -113,7 +112,7 @@ describe("undo", () => {
     const batch = await latest();
     expect(batch).toMatchObject({
       actor: { kind: "sync", source: "plaid" },
-      counts: { added: 1, updated: 1, removed: 1 },
+      counts: { added: 1, updated: 1, removed: 0 },
       rows: [],
     });
     expect((await ledger.undoChange(batch?.id ?? "", false)).kind).toBe("sync");

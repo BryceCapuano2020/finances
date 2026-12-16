@@ -1,4 +1,4 @@
-import { UNMATCHED } from "@finances/core";
+import { deleteTransactions, UNMATCHED } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { makeAccount, makeCategory, makeTransaction } from "../../test/builders.ts";
 import { testD1 } from "../../test/d1.ts";
@@ -115,7 +115,7 @@ describe("transfer pairs", () => {
   it("deletes a pair and drops it when a transaction is removed", async () => {
     const ledger = await setup();
     const pair = await ledger.confirmTransferPair("t1", "t2");
-    await ledger.removeTransactions(["t2"]);
+    await ledger.run(deleteTransactions, { ids: ["t2"], unlink: true, pair_ids: [pair?.id ?? ""] });
     expect((await snapshot(ledger)).transferPairs).toEqual([]);
     expect(await ledger.deleteTransferPair(pair?.id ?? "")).toBe(false);
     const again = await ledger.confirmTransferPair("t1", "t3");
