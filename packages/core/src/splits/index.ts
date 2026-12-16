@@ -23,6 +23,30 @@ export const settleLines = (amountCents: Cents, drafts: DraftLine[]): Settled =>
   return { ok: true, lines: [...lines, { categoryId: last.categoryId, amountCents: rest }] };
 };
 
+export interface DraftRow {
+  categoryId: string | null;
+  cents: Cents | null;
+}
+
+export const withSignOf = (amountCents: Cents, cents: Cents): Cents =>
+  (amountCents > 0 ? 1 : -1) * cents;
+
+export const settleDraftRows = (amountCents: Cents, rows: DraftRow[]) => {
+  const head = rows.slice(0, -1);
+  const lastCents = Math.abs(amountCents) - head.reduce((sum, r) => sum + (r.cents ?? 0), 0);
+  const valid = head.every((r) => r.cents !== null && r.cents > 0) && lastCents > 0;
+  const cents = [...head.map((r) => r.cents ?? 0), lastCents];
+  return {
+    lastCents,
+    lines: valid
+      ? rows.map((r, i) => ({
+          categoryId: r.categoryId,
+          amountCents: withSignOf(amountCents, cents[i] ?? 0),
+        }))
+      : null,
+  };
+};
+
 export const evenSplit = (amountCents: Cents, count: number): Cents[] => {
   const share = Math.trunc(amountCents / count);
   return Array.from({ length: count }, (_, i) =>

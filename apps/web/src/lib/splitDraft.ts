@@ -1,4 +1,4 @@
-import { evenSplit, type SplitLine } from "@finances/core";
+import { evenSplit, type SplitLine, settleDraftRows } from "@finances/core";
 import { centsToInput, dollarsToCents } from "./moneyInput.ts";
 
 export interface DraftLine {
@@ -23,16 +23,11 @@ export const draftFrom = (
   }));
 };
 
-export const settleDraft = (amountCents: number, draft: DraftLine[]) => {
-  const sign = amountCents < 0 ? -1 : 1;
-  const head = draft.slice(0, -1).map((d) => dollarsToCents(d.text));
-  const lastCents = Math.abs(amountCents) - head.reduce<number>((sum, c) => sum + (c ?? 0), 0);
-  const valid = head.every((c) => c !== null && c > 0) && lastCents > 0;
-  const cents = [...head, lastCents];
-  return {
-    lastCents,
-    lines: valid
-      ? draft.map((d, i) => ({ categoryId: d.categoryId, amountCents: sign * (cents[i] ?? 0) }))
-      : null,
-  };
-};
+export const settleDraft = (amountCents: number, draft: DraftLine[]) =>
+  settleDraftRows(
+    amountCents,
+    draft.map((d, i) => ({
+      categoryId: d.categoryId,
+      cents: i === draft.length - 1 ? null : dollarsToCents(d.text),
+    })),
+  );

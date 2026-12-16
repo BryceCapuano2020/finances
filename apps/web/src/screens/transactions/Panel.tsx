@@ -1,4 +1,4 @@
-import type { Category, Tag } from "@finances/core";
+import { type Category, type Tag, withSignOf } from "@finances/core";
 import { ArrowUpRight, Split, Workflow, X } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "../../api.ts";
@@ -13,7 +13,7 @@ import { shortDate } from "../../lib/dates.ts";
 import { formatCents } from "../../lib/format.ts";
 import { ruleHref } from "../../lib/hashRoute.ts";
 import { displayName, type Transaction } from "../../lib/merchant.ts";
-import { dollarsToCents } from "../../lib/moneyInput.ts";
+import { centsToInput, dollarsToCents } from "../../lib/moneyInput.ts";
 import { merchantTarget } from "../../lib/objectData.ts";
 import type { NetCost } from "../../lib/paybacks.ts";
 import { categoryRule } from "../../lib/ruleSource.ts";
@@ -74,7 +74,7 @@ export const Panel = ({
   const [name, setName] = useState(merchant);
   const [date, setDate] = useState(tx.date);
   const [renamedFrom, setRenamedFrom] = useState("");
-  const [amountText, setAmountText] = useState(String(Math.abs(tx.amountCents) / 100));
+  const [amountText, setAmountText] = useState(centsToInput(Math.abs(tx.amountCents)));
   const [splitting, setSplitting] = useState(false);
   const [picked, setPicked] = useState(false);
   const [error, setError] = useState("");
@@ -85,7 +85,7 @@ export const Panel = ({
     setName(merchant);
     setDate(tx.date);
     setRenamedFrom("");
-    setAmountText(String(Math.abs(tx.amountCents) / 100));
+    setAmountText(centsToInput(Math.abs(tx.amountCents)));
     setSplitting(false);
     setPicked(false);
     setError("");
@@ -140,7 +140,7 @@ export const Panel = ({
   const editLines = (change: LinesEdit) => onEditLines(change).catch(fail);
   const saveAmount = () => {
     const cents = dollarsToCents(amountText);
-    const signed = cents === null ? null : (tx.amountCents > 0 ? 1 : -1) * cents;
+    const signed = cents === null ? null : withSignOf(tx.amountCents, cents);
     if (signed === null || signed === tx.amountCents) return;
     editLines({ amountCents: signed });
   };

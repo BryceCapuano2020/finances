@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Transaction } from "../domain.ts";
-import { evenSplit, expandSplits, parentId, settleLines } from "./index.ts";
+import {
+  evenSplit,
+  expandSplits,
+  parentId,
+  settleDraftRows,
+  settleLines,
+  withSignOf,
+} from "./index.ts";
 
 const tx = (over: Partial<Transaction> = {}): Transaction => ({
   id: "t1",
@@ -90,4 +97,41 @@ describe("parentId", () => {
     expect(parentId("plaid:t1#2")).toBe("plaid:t1");
     expect(parentId("imp:3")).toBe("imp:3");
   });
+});
+
+describe("settleDraftRows", () => {
+  it("gives the last line the remainder, signed like the row", () => {
+    expect(
+      settleDraftRows(-10_000, [
+        { categoryId: "a", cents: 6_001 },
+        { categoryId: "b", cents: null },
+      ]),
+    ).toEqual({
+      lastCents: 3_999,
+      lines: [
+        { categoryId: "a", amountCents: -6_001 },
+        { categoryId: "b", amountCents: -3_999 },
+      ],
+    });
+  });
+
+  it("refuses a bad head or a head that takes it all", () => {
+    expect(
+      settleDraftRows(-100, [
+        { categoryId: null, cents: null },
+        { categoryId: null, cents: null },
+      ]).lines,
+    ).toBeNull();
+    expect(
+      settleDraftRows(-100, [
+        { categoryId: null, cents: 100 },
+        { categoryId: null, cents: null },
+      ]).lines,
+    ).toBeNull();
+  });
+});
+
+it("withSignOf follows the row", () => {
+  expect(withSignOf(500, 7)).toBe(7);
+  expect(withSignOf(-500, 7)).toBe(-7);
 });
