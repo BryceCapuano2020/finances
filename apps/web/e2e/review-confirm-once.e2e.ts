@@ -35,9 +35,11 @@ for (const size of sizes) {
     });
 
     test("a triple click on Exclude acts once", async ({ page }) => {
-      const before = await count(page);
       const exclude = card(page).getByRole("button", { name: /Exclude/ });
-      if ((await exclude.count()) === 0) test.skip();
+      for (let i = 0; i < 40 && (await exclude.count()) === 0; i++) await page.keyboard.press("j");
+      await expect(exclude).toHaveCount(1);
+      await page.waitForTimeout(600);
+      const before = await count(page);
       await exclude.click({ clickCount: 3 });
       await expect(page.locator(".rv-progress .done")).toHaveCount(1);
       expect(await count(page)).toBe(before - 1);
