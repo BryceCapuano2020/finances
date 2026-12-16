@@ -95,12 +95,27 @@ describe("categoryTopMerchants", () => {
       "2026-12",
     );
     expect(top.month).toEqual([
-      { name: "Diner", cents: 5000 },
-      { name: "Cafe", cents: 4000 },
+      { id: "Diner", name: "Diner", cents: 5000 },
+      { id: "Cafe", name: "Cafe", cents: 4000 },
     ]);
     expect(top.year).toEqual([
-      { name: "Cafe", cents: 13000 },
-      { name: "Diner", cents: 5000 },
+      { id: "Cafe", name: "Cafe", cents: 13000 },
+      { id: "Diner", name: "Diner", cents: 5000 },
     ]);
+  });
+
+  it("groups a renamed merchant under its source name and shows the newest name", () => {
+    const row = (id: string, date: string, over = {}) =>
+      tx({ id, date, amountCents: -1000, categoryId: "dining", merchant: "SQ CAFE", ...over });
+    const rows = [
+      row("a", "2026-12-02"),
+      row("b", "2026-12-04", { merchant: "Corner Cafe", sourceMerchant: "SQ CAFE" }),
+    ];
+    const top = categoryTopMerchants(
+      ledger({ asOf: "2026-12-15", transactions: rows }),
+      "dining",
+      "2026-12",
+    );
+    expect(top.month).toEqual([{ id: "SQ CAFE", name: "Corner Cafe", cents: 2000 }]);
   });
 });

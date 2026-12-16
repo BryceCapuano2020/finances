@@ -151,3 +151,27 @@ test.describe("on a phone", () => {
     await recurring.click({ trial: true });
   });
 });
+
+test("a renamed merchant keeps its logo and page in the category object", async ({ page }) => {
+  const renamed = demoSnapshot();
+  renamed.transactions = renamed.transactions.map((t) =>
+    t.merchant === "Corner Market"
+      ? { ...t, merchant: "Corner Grocer", sourceMerchant: t.merchant }
+      : t,
+  );
+  const body = (r: Route, value: unknown) =>
+    r.fulfill({ contentType: "application/json", body: JSON.stringify(value) });
+  await openLive(page, "/spending", {
+    "GET /api/snapshot": (r) => body(r, renamed),
+    "GET /api/transactions": (r) => body(r, renamed.transactions),
+  });
+  await page
+    .locator('.breakdown li[data-category="Groceries"] [data-open-category]')
+    .first()
+    .click();
+  const panel = page.getByRole("complementary", { name: "Groceries details" });
+  const row = panel.locator('[data-merchant-link="Corner Market"]').first();
+  await expect(row).toContainText("Corner Grocer");
+  await expect(row.locator("img.logo")).toHaveCount(1);
+  await expect(panel.locator("[data-merchant-link='Corner Grocer']")).toHaveCount(0);
+});

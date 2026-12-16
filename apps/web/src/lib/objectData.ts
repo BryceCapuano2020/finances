@@ -1,5 +1,5 @@
 import type { ObjectTarget } from "./hashRoute.ts";
-import { merchantKey, sourceKey, type Transaction } from "./merchant.ts";
+import { sourceKey, type Transaction } from "./merchant.ts";
 
 export const merchantTarget = (tx: Transaction): ObjectTarget => ({
   kind: "merchant",
@@ -15,7 +15,7 @@ export const merchantLogos = (
 ): Map<string, string> => {
   const found = new Map<string, string>();
   for (const t of transactions) {
-    const id = merchantKey(t.merchant);
+    const id = sourceKey(t);
     if (t.categoryId === categoryId && t.logoUrl && !found.has(id)) found.set(id, t.logoUrl);
   }
   return found;

@@ -1,5 +1,6 @@
 import { addMonths } from "../dates.ts";
-import type { Cents, IsoDate, IsoMonth, Snapshot } from "../domain.ts";
+import type { Cents, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
+import { sourceMerchantOf } from "../merchant/source.ts";
 import { categoryAverages } from "./averages.ts";
 import { vsAverageCents } from "./figures.ts";
 import { budgetFor } from "./for-month.ts";
@@ -25,6 +26,7 @@ export interface CategoryPace {
 }
 
 export interface MerchantSpend {
+  id: string;
   name: string;
   cents: Cents;
 }
@@ -82,11 +84,20 @@ export const categoryPace = (
   };
 };
 
-const rank = (rows: { merchant: string; amountCents: number }[]): MerchantSpend[] => {
-  const totals = new Map<string, Cents>();
-  for (const r of rows) totals.set(r.merchant, (totals.get(r.merchant) ?? 0) - r.amountCents);
+const rank = (rows: Transaction[]): MerchantSpend[] => {
+  const totals = new Map<string, { name: string; date: string; cents: Cents }>();
+  for (const r of rows) {
+    const id = sourceMerchantOf(r);
+    const seen = totals.get(id);
+    const newest = !seen || r.date >= seen.date;
+    totals.set(id, {
+      name: newest ? r.merchant : (seen?.name ?? r.merchant),
+      date: newest ? r.date : (seen?.date ?? r.date),
+      cents: (seen?.cents ?? 0) - r.amountCents,
+    });
+  }
   return [...totals]
-    .map(([name, cents]) => ({ name, cents }))
+    .map(([id, { name, cents }]) => ({ id, name, cents }))
     .filter((m) => m.cents > 0)
     .sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name))
     .slice(0, TOP_MERCHANTS);
