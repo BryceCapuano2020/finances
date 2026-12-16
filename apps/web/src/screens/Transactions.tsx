@@ -31,11 +31,13 @@ import { categoryUndo } from "../lib/transactionPatch.ts";
 import { setParams, useLocation } from "../router.ts";
 import { DayGroup, NO_IDS } from "./transactions/DayGroup.tsx";
 import { Filters } from "./transactions/Filters.tsx";
+import { GrowSentinel } from "./transactions/GrowSentinel.tsx";
 import { MerchantTip } from "./transactions/MerchantTip.tsx";
 import { Panel } from "./transactions/Panel.tsx";
 import { useChargeTitle } from "./transactions/TxTitle.tsx";
 import { useMerchantTip } from "./transactions/useMerchantTip.ts";
 import { usePanelBesideRow } from "./transactions/usePanelBesideRow.ts";
+import { useRenderedCount } from "./transactions/useRenderedCount.ts";
 import { useTransactions } from "./transactions/useTransactions.ts";
 
 const isTyping = (target: EventTarget | null): boolean =>
@@ -146,6 +148,13 @@ export const Transactions = () => {
   const toReview = useMemo(() => needsReviewCount(snapshot), [snapshot]);
   const groups = useMemo(() => groupByDay(filtered), [filtered]);
   const queryText = JSON.stringify(deferredQuery);
+  const entries = useMemo(
+    () =>
+      groups.flatMap((g) =>
+        g.items.map((t, i) => ({ key: t.id, row: true, cutAfter: i === g.items.length - 1 })),
+      ),
+    [groups],
+  );
   const firstQuery = useRef(true);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the list restarts at the top when the filter changes
   useEffect(() => {
@@ -160,7 +169,18 @@ export const Transactions = () => {
   const opened = transactions.find((t) => t.id === openId);
   const grid = useRef<HTMLDivElement>(null);
   usePanelBesideRow(grid, opened?.id);
-  const visibleIds = useMemo(() => groups.flatMap((g) => g.items.map((t) => t.id)), [groups]);
+  const visibleIds = useMemo(() => entries.map((e) => e.key), [entries]);
+  const rendered = useRenderedCount(entries, [openId, cursorId], `${queryText}|${countedMonth}`);
+  const shownGroups = useMemo(() => {
+    const out: typeof groups = [];
+    let left = rendered.rows;
+    for (const g of groups) {
+      if (left <= 0) break;
+      out.push(g);
+      left -= g.items.length;
+    }
+    return out;
+  }, [groups, rendered.rows]);
 
   useEffect(() => {
     if (!pickerId) return;
@@ -250,6 +270,17 @@ export const Transactions = () => {
   );
   const closePicker = useCallback(() => setPickerId(null), []);
 
+  const pendingNav = useRef<{ id: string; focus: boolean } | null>(null);
+  const finishNav = () => {
+    const pending = pendingNav.current;
+    const target = pending && document.querySelector(`[data-tx-id="${pending.id}"]`);
+    if (!pending || !target) return;
+    pendingNav.current = null;
+    target.scrollIntoView({ block: "nearest" });
+    if (pending.focus)
+      target.querySelector<HTMLElement>(".tx-main")?.focus({ preventScroll: true });
+  };
+
   const openedId = opened?.id;
   useEffect(() => {
     if (!openedId) return;
@@ -263,6 +294,8 @@ export const Transactions = () => {
       setOpenId(null);
     }
   });
+
+  useEffect(finishNav);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -281,9 +314,8 @@ export const Transactions = () => {
         setCursorId(next);
         if (openId && next) setOpenId(next);
         setPickerId(null);
-        const target = document.querySelector(`[data-tx-id="${next}"]`);
-        target?.scrollIntoView({ block: "nearest" });
-        if (!openId) target?.querySelector<HTMLElement>(".tx-main")?.focus({ preventScroll: true });
+        pendingNav.current = next ? { id: next, focus: !openId } : null;
+        finishNav();
       } else if (e.key === "r" && id) {
         const row = byId.get(id);
         toggleReviewed(id, true);
@@ -341,7 +373,7 @@ export const Transactions = () => {
         {/* biome-ignore lint/a11y/noStaticElementInteractions: delegated hover and focus for the merchant trend */}
         <div className="card" {...tip.handlers}>
           {groups.length === 0 && !loading ? <p className="muted pad">No results</p> : null}
-          {groups.map((g) => (
+          {shownGroups.map((g) => (
             <DayGroup
               key={g.date}
               group={g}
@@ -365,7 +397,8 @@ export const Transactions = () => {
             />
           ))}
           {tip.spot ? <MerchantTip spot={tip.spot} /> : null}
-          {!done ? (
+          {rendered.all ? null : <GrowSentinel key={rendered.rows} onNear={rendered.grow} />}
+          {!done && rendered.all ? (
             <div className="pad">
               <button type="button" className="btn ghost" disabled={loading} onClick={loadMore}>
                 {loading ? "Loading" : "Load older transactions"}

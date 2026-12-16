@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
+import { scrollListToEnd } from "./scrollListToEnd.ts";
 
 const hash = (page: Page) => page.evaluate(() => window.location.hash);
 
@@ -75,6 +76,7 @@ test.describe("url state", () => {
       "aria-pressed",
       "true",
     );
+    await scrollListToEnd(page);
     await expect(page.locator(".tx-block:not(.unreviewed)")).toHaveCount(0);
   });
 
