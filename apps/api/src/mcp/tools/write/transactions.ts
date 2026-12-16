@@ -200,13 +200,13 @@ export const updateTransactionsTool = commandTool<UpdateArgs, TransactionsEdit>(
         if (!edit.ok) return edit;
         updates.push({ id: u.id, ...edit.value });
       }
-      return ok({ ids: updates.map((u) => u.id), set: {}, updates });
+      return ok({ ids: updates.map((u) => u.id), set: {}, updates, today: ctx.today });
     }
     const edit = toEdit(ref, args.set as TransactionsSet);
     if (!edit.ok) return edit;
     const ids = await selected(ctx, ref, args);
     if (!ids.ok) return ids;
-    return ok({ ids: ids.value, ...edit.value } as TransactionsEdit);
+    return ok({ ids: ids.value, ...edit.value, today: ctx.today } as TransactionsEdit);
   },
   summary: (_, rows) => `Changed ${counted(rows, "transaction")}`,
 });

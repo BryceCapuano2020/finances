@@ -1,8 +1,14 @@
 import type { ChangeRecord } from "../changes/types.ts";
+import type { IsoDate } from "../domain.ts";
 import { writeTombstone } from "../sync/tombstone.ts";
 import type { Command, Op, RowRef } from "./types.ts";
 import { refused } from "./types.ts";
-import { parsePatch, type TransactionPatch, updateTransaction } from "./update-transaction.ts";
+import {
+  parsePatch,
+  parseToday,
+  type TransactionPatch,
+  updateTransaction,
+} from "./update-transaction.ts";
 
 export const MAX_ROWS_PER_CALL = 500;
 
@@ -27,6 +33,7 @@ export interface TransactionsEdit {
   removeTags?: string[];
   account?: string;
   updates?: RowEdit[];
+  today?: IsoDate;
 }
 
 const isIds = (v: unknown): v is string[] =>
@@ -85,7 +92,9 @@ export const updateTransactions: Command<TransactionsEdit> = {
   destructive: false,
 
   parse(raw) {
-    const { ids, set, addTags, removeTags, account, updates } = record(raw);
+    const { ids, set, addTags, removeTags, account, updates, today } = record(raw);
+    const day = parseToday(today);
+    if (!day.ok) return day;
     if (updates !== undefined) {
       if (!Array.isArray(updates) || !updates.length)
         return { ok: false, error: "updates must list at least one row" };
@@ -99,7 +108,10 @@ export const updateTransactions: Command<TransactionsEdit> = {
       }
       const seen = new Set(edits.map((e) => e.id));
       if (seen.size !== edits.length) return { ok: false, error: "each id may appear once" };
-      return { ok: true, value: { ids: edits.map((e) => e.id), set: {}, updates: edits } };
+      return {
+        ok: true,
+        value: { ids: edits.map((e) => e.id), set: {}, updates: edits, ...day.value },
+      };
     }
     if (!isIds(ids)) return { ok: false, error: "ids must list transaction ids" };
     const unique = [...new Set(ids)];
@@ -108,7 +120,7 @@ export const updateTransactions: Command<TransactionsEdit> = {
     const one = rowEdit({ id: unique[0], set, addTags, removeTags, account });
     if (!one.ok) return one;
     const { id: _, set: patch, ...extras } = one.value;
-    return { ok: true, value: { ids: unique, set: patch, ...extras } };
+    return { ok: true, value: { ids: unique, set: patch, ...extras, ...day.value } };
   },
 
   reads(edit) {
@@ -150,7 +162,7 @@ export const updateTransactions: Command<TransactionsEdit> = {
       Object.keys(e.set).length
         ? updateTransaction.plan(
             [rows[i] ?? null, rows[ids.length + i] ?? null],
-            { id: e.id, set: e.set },
+            { id: e.id, set: e.set, ...(edit.today ? { today: edit.today } : {}) },
             now,
           )
         : null,

@@ -17,7 +17,15 @@ export interface TransactionPatch {
 export interface TransactionEdit {
   id: string;
   set: TransactionPatch;
+  today?: IsoDate;
 }
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+export const parseToday = (today: unknown) =>
+  today === undefined || (typeof today === "string" && DAY.test(today))
+    ? { ok: true as const, value: today === undefined ? {} : { today: today as IsoDate } }
+    : { ok: false as const, error: "today must be YYYY-MM-DD" };
 
 const OVERRIDE_FIELDS = [
   "transaction_id",
@@ -74,13 +82,16 @@ export const updateTransaction: Command<TransactionEdit> = {
   destructive: false,
 
   parse(raw) {
-    const { id, set } = (typeof raw === "object" && raw !== null ? raw : {}) as {
+    const { id, set, today } = (typeof raw === "object" && raw !== null ? raw : {}) as {
       id?: unknown;
       set?: unknown;
+      today?: unknown;
     };
     if (typeof id !== "string" || id === "") return { ok: false, error: "id is required" };
+    const day = parseToday(today);
+    if (!day.ok) return day;
     const checked = parsePatch(set);
-    return checked.ok ? { ok: true, value: { id, set: checked.value } } : checked;
+    return checked.ok ? { ok: true, value: { id, set: checked.value, ...day.value } } : checked;
   },
 
   reads: ({ id }) => [
@@ -88,9 +99,9 @@ export const updateTransaction: Command<TransactionEdit> = {
     { table: "transaction_overrides", key: { transaction_id: id } },
   ],
 
-  plan([transaction, current], { id, set }, now) {
+  plan([transaction, current], { id, set, today }, now) {
     if (!transaction) return { ok: false, code: "not_found", message: "transaction not found" };
-    if (set.date !== undefined && set.date > now.slice(0, 10))
+    if (set.date !== undefined && set.date > (today ?? now.slice(0, 10)))
       return { ok: false, code: "invalid_input", message: "date cannot be after today" };
     const values = { ...nextOverride(current ?? null, set), updated_at: now };
     const before = current ? overrideRecord(current) : {};

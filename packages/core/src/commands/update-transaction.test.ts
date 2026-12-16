@@ -138,6 +138,28 @@ describe("updateTransaction", () => {
     ).toMatchObject({ ok: false, code: "invalid_input" });
   });
 
+  it("uses the caller's day, so the boundary hour follows the owner's time zone", () => {
+    const lateEvening = "2030-01-02T03:00:00Z";
+    const plan = (date: string) =>
+      updateTransaction.plan(
+        [transaction, null],
+        { id: "t1", set: { date }, today: "2030-01-01" },
+        lateEvening,
+      );
+    expect(plan("2030-01-02")).toMatchObject({ ok: false, code: "invalid_input" });
+    expect(plan("2030-01-01").ok).toBe(true);
+    expect(
+      updateTransactions.plan(
+        [transaction, null],
+        { ids: ["t1"], set: { date: "2030-01-02" }, today: "2030-01-01" },
+        lateEvening,
+      ),
+    ).toMatchObject({ ok: false, code: "invalid_input" });
+    expect(updateTransactions.parse({ ids: ["t1"], set: { notes: "x" }, today: "x" }).ok).toBe(
+      false,
+    );
+  });
+
   it("refuses a missing transaction", () => {
     expect(updateTransaction.plan([null, null], { id: "t9", set: { notes: "x" } }, NOW)).toEqual({
       ok: false,
