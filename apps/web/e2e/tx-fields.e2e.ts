@@ -118,6 +118,16 @@ test("date and hide from reports save from the panel", async ({ page }) => {
   await expect(drawer.getByRole("button", { name: /Goal/ })).toHaveCount(0);
 });
 
+test("hiding from reports toasts with Undo", async ({ page }) => {
+  const sent = writes(page);
+  const drawer = await openRow(page);
+  await drawer.getByRole("button", { name: "Hide from reports" }).click();
+  const toast = page.locator(".toast");
+  await expect(toast).toContainText(/^Excluded /);
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => sent.at(-1)?.body).toEqual({ countAsSpending: true });
+});
+
 test("recurring turns off a detected stream", async ({ page }) => {
   const sent = writes(page);
   const drawer = await openRow(page, "Ironworks Gym");

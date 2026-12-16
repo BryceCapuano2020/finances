@@ -18,7 +18,6 @@ export interface SeriesPoint {
 }
 
 const RANGE_DAYS: Partial<Record<Range, number>> = { "1M": 30, "3M": 90, "6M": 182, "1Y": 365 };
-const STALE_DAYS = 3;
 
 const rangeStart = (range: Range, today: IsoDate): IsoDate | null => {
   if (range === "ALL") return null;
@@ -36,12 +35,6 @@ export const periodChange = (series: SeriesPoint[]): number => {
   const last = series.at(-1);
   return first && last && series.length > 1 ? last.cents - first.cents : 0;
 };
-
-export const isStale = (account: Account, today: IsoDate): boolean =>
-  !account.closedOn && account.updatedAt.slice(0, 10) < addDays(today, -STALE_DAYS);
-
-export const staleAccounts = (accounts: Account[], today: IsoDate): Account[] =>
-  accounts.filter((a) => isStale(a, today));
 
 export const netWorth = (accounts: Account[]): number =>
   accounts.reduce((sum, a) => sum + a.balanceCents, 0);

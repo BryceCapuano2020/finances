@@ -1,4 +1,4 @@
-import type { Tag } from "@finances/core";
+import { normalizeTagName, type Tag } from "@finances/core";
 import { X } from "lucide-react";
 import { useState } from "react";
 import { Reveal } from "../../components/Reveal.tsx";
@@ -18,7 +18,7 @@ export const TagEditor = ({
   const [text, setText] = useState("");
   const current = tx.tagIds ?? [];
   const byId = new Map(tags.map((t) => [t.id, t]));
-  const name = text.trim();
+  const name = normalizeTagName(text);
 
   const add = async () => {
     if (!name) return;

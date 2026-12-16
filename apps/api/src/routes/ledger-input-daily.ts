@@ -1,4 +1,9 @@
-import type { SavedFilter, SinkingFund, TransactionQuery } from "@finances/core";
+import {
+  normalizeTagName,
+  type SavedFilter,
+  type SinkingFund,
+  type TransactionQuery,
+} from "@finances/core";
 import type { BudgetSettingsInput, ViewSettings } from "../db/ledger-rows.ts";
 import {
   type Fields,
@@ -64,7 +69,8 @@ export const parseTransferPair = (body: unknown) => {
 };
 
 export const parseTagName = (body: unknown) =>
-  parseFields<{ name: string }>(body, { name: isName }, ["name"])?.name ?? null;
+  normalizeTagName(parseFields<{ name: string }>(body, { name: isName }, ["name"])?.name ?? "") ||
+  null;
 
 export const parseTagIds = (body: unknown) =>
   parseFields<{ tagIds: string[] }>(body, { tagIds: listOf(isString) }, ["tagIds"])?.tagIds ?? null;

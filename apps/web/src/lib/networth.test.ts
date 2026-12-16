@@ -4,13 +4,11 @@ import {
   changeOver,
   currentNetWorth,
   endTagMargin,
-  isStale,
   lastDays,
   netWorth,
   netWorthSeries,
   periodChange,
   rangeSeries,
-  staleAccounts,
 } from "./networth.ts";
 
 const acct = (id: string, balanceCents: number): Account => ({
@@ -125,32 +123,6 @@ describe("netWorthSeries alignment", () => {
       { date: "2030-12-08", cents: 400 },
       { date: "2030-12-09", cents: 500 },
     ]);
-  });
-});
-
-describe("isStale", () => {
-  it("is true for an open account untouched for more than 3 days", () => {
-    const old = { ...acct("a", 0), updatedAt: "2030-12-01T10:00:00Z" };
-    expect(isStale(old, "2030-12-10")).toBe(true);
-    expect(isStale({ ...old, closedOn: "2030-12-02" }, "2030-12-10")).toBe(false);
-    expect(isStale({ ...old, updatedAt: "2030-12-09T10:00:00Z" }, "2030-12-10")).toBe(false);
-  });
-});
-
-describe("staleAccounts", () => {
-  const at = (id: string, updatedAt: string, closedOn?: string): Account => ({
-    ...acct(id, 0),
-    updatedAt,
-    ...(closedOn && { closedOn }),
-  });
-  it("lists open accounts last updated more than 3 days ago", () => {
-    const list = [
-      at("fresh", "2030-12-09T10:00:00Z"),
-      at("edge", "2030-12-07T10:00:00Z"),
-      at("old", "2030-12-01T10:00:00Z"),
-      at("closed", "2030-11-01T10:00:00Z", "2030-11-02"),
-    ];
-    expect(staleAccounts(list, "2030-12-10").map((a) => a.id)).toEqual(["old"]);
   });
 });
 

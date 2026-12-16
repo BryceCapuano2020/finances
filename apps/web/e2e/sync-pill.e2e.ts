@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { DEMO_TODAY } from "../src/fixtures.ts";
+import { DEMO_TODAY, demoPlaidItems } from "../src/fixtures.ts";
 import { openLive, respond } from "./liveApi.ts";
 
 const sync = (source: string, finishedAt: string, counts: Record<string, number>) => ({
@@ -38,4 +38,17 @@ test("the pill shows no age when no bank is linked", async ({ page }) => {
   const pill = page.getByRole("link", { name: "No linked sources" });
   await expect(pill).toHaveText("none");
   await expect(pill).not.toHaveClass(/stale/);
+});
+
+test("the pill turns stale and counts accounts whose bank has no fresh item", async ({ page }) => {
+  const items = demoPlaidItems().filter((i) => i.institutionName !== "Quarry Savings");
+  await openLive(page, "/spending", {
+    "GET /api/plaid/items": respond(200, { items }),
+    "GET /api/sync-status": respond(200, {
+      plaid: sync("plaid", `${DEMO_TODAY}T07:00:00Z`, { transactions: 5 }),
+    }),
+  });
+  const pill = page.getByRole("link", { name: /1 account stale$/ });
+  await expect(pill).toHaveClass(/stale/);
+  await expect(pill).toHaveAttribute("title", /1 account stale$/);
 });

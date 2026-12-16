@@ -25,6 +25,7 @@ import {
   type TxPatch,
 } from "../../lib/transactionPatch.ts";
 import { txAmount } from "../../lib/txAmount.ts";
+import { sortCategories } from "../categories/model.ts";
 import { DateField } from "./DateField.tsx";
 import { PanelToggles } from "./PanelToggles.tsx";
 import { RenameOffer } from "./RenameOffer.tsx";
@@ -158,7 +159,15 @@ export const Panel = ({
     );
   };
 
-  const toggleSpending = (hidden: boolean) => onSave({ countAsSpending: !hidden }).catch(fail);
+  const toggleSpending = (hidden: boolean) =>
+    onSave({ countAsSpending: !hidden }).then(
+      () =>
+        toast.show(`${hidden ? "Excluded" : "Included"} ${title}`, {
+          label: "Undo",
+          run: () => onSave({ countAsSpending: hidden }).catch(fail),
+        }),
+      fail,
+    );
 
   const toggleReviewed = (reviewed: boolean) => {
     if (onToggleReviewed) return onToggleReviewed(reviewed);
@@ -256,7 +265,7 @@ export const Panel = ({
             placeholder="Uncategorized"
             options={[
               { value: "", label: "Uncategorized" },
-              ...categories
+              ...sortCategories(categories)
                 .filter((c) => !c.disabled || c.id === tx.categoryId)
                 .map((c) => ({ value: c.id, label: c.name, hint: c.group })),
             ]}
@@ -309,9 +318,17 @@ export const Panel = ({
                 hint: `${shortDate(c.date)} ${formatCents(Math.abs(c.amountCents))}`,
               })),
           ]}
-          onChange={(id) =>
-            onSetPayback(id || null).catch(() => setError("Could not link. Try again."))
-          }
+          onChange={(id) => {
+            const before = paybackChargeId || null;
+            onSetPayback(id || null).then(
+              () =>
+                toast.show(id ? "Payback linked" : "Payback removed", {
+                  label: "Undo",
+                  run: () => onSetPayback(before).catch(fail),
+                }),
+              () => setError("Could not link. Try again."),
+            );
+          }}
         />
       ) : null}
       <TagEditor key={tx.id} tx={tx} tags={tags} onSet={onSetTags} onCreate={onCreateTag} />

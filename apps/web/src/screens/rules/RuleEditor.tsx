@@ -24,6 +24,7 @@ import {
   ruleFromDraft,
 } from "../../lib/ruleDraft.ts";
 import { action } from "../../telemetry/action.ts";
+import { sortCategories } from "../categories/model.ts";
 import { TxName, useRowTitle } from "../transactions/TxTitle.tsx";
 import { RuleTags } from "./RuleTags.tsx";
 
@@ -199,9 +200,9 @@ export const RuleEditor = ({
     return account ? accountDisplayName(account) : id;
   };
   const categoryOptions = (current: string) =>
-    categories
+    sortCategories(categories)
       .filter((c) => !c.disabled || c.id === current)
-      .map((c) => ({ value: c.id, label: c.name }));
+      .map((c) => ({ value: c.id, label: c.name, hint: c.group }));
   const accountOptions = [
     ...(draft.accountIds.length > 1
       ? [{ value: "many", label: `${draft.accountIds.length} accounts` }]
