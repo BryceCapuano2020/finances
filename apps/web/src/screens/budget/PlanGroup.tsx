@@ -150,7 +150,7 @@ export const PlanGroup = ({
   const { today } = useData();
   const upcoming = month > monthOf(today);
   const avg = view === "avg";
-  const heads = [
+  const heads: [string, string, string, string] = [
     "Category",
     "Spent",
     avg ? (lumpy ? "" : upcoming ? "Avg month" : "Avg to date") : "Plan",
