@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openDemo, pick, reviewCount } from "./helpers.ts";
+import { scrollListToEnd } from "./scrollListToEnd.ts";
 
 const row = (page: Page, merchant: string) =>
   page.locator(".tx-block").filter({ hasText: merchant }).first();
@@ -131,6 +132,7 @@ test.describe("search and saved filters", () => {
     await page.getByRole("button", { name: "Big charges" }).click();
     const rows = page.locator(".tx-block");
     expect(await rows.count()).toBeGreaterThan(0);
+    await scrollListToEnd(page);
     await expect(page.locator(".tx-block:not(.unreviewed)")).toHaveCount(0);
     await expect(row(page, "Metro Transit")).toHaveCount(0);
   });

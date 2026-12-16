@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { goTo, openDemo, pick } from "./helpers.ts";
+import { scrollListToEnd } from "./scrollListToEnd.ts";
 
 const route = "/spending/transactions";
 
@@ -28,6 +29,7 @@ test.describe("r7 transactions list", () => {
       ).match(/\d+/)?.[0],
     );
     await page.getByRole("button", { name: "To review" }).click();
+    await scrollListToEnd(page);
     await expect(page.locator(".tx-block")).toHaveCount(count);
   });
 
@@ -35,6 +37,7 @@ test.describe("r7 transactions list", () => {
     await openDemo(page, route);
     await page.getByRole("searchbox", { name: "Search" }).fill("rent");
     await expect(page.locator(".tx-block").first()).toContainText(/rent/i);
+    await scrollListToEnd(page);
     await expect(page.locator(".tx-block", { hasNotText: /rent/i })).toHaveCount(0);
     const day = page.locator("section", { has: page.locator(".tx-block") }).first();
     await expect(day.locator(".tx-row")).toHaveCount(1);
@@ -54,6 +57,7 @@ test.describe("r7 transactions list", () => {
     await openDemo(page, route);
     await pick(page, "Category", "Rent");
     await expect(page.locator(".tx-block").first()).toContainText("Rent");
+    await scrollListToEnd(page);
     await expect(page.locator(".tx-block", { hasNotText: "Rent" })).toHaveCount(0);
     const days = page.locator("section", { has: page.locator(".tx-block") });
     const cents = (text: string) => Math.round(Number(text.replace(/[^0-9.]/g, "")) * 100);
@@ -233,6 +237,7 @@ test.describe("r7 transactions list", () => {
     const row = page.locator(".tx-block", { hasText: "Transfer from" }).first();
     await expect(row.getByText("Transfer", { exact: true })).toHaveCount(1);
     await pick(page, "Direction", "Out");
+    await scrollListToEnd(page);
     await expect(page.locator(".tx-block", { hasText: "Transfer to" })).toHaveCount(0);
   });
 

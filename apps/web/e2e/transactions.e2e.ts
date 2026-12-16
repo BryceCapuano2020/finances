@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { openDemo, pick, reviewCount } from "./helpers.ts";
+import { scrollListToEnd } from "./scrollListToEnd.ts";
 
 test.describe("transactions", () => {
   test.beforeEach(async ({ page }) => openDemo(page, "/spending/transactions"));
@@ -15,8 +16,12 @@ test.describe("transactions", () => {
     const search = page.getByRole("searchbox", { name: "Search" });
     await search.fill("Groceries");
     await expect(page.locator(".tx-block").first()).toBeVisible();
+    await scrollListToEnd(page);
     await expect(page.locator(".tx-block:not(:has-text('Corner Market'))")).toHaveCount(0);
-    const amount = (await page.locator(".tx-block .num.r").first().innerText()).replace("-", "");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const figure = page.locator(".tx-block .num.r").first();
+    await expect.poll(() => figure.innerText()).not.toBe("");
+    const amount = (await figure.innerText()).replace("-", "");
     await search.fill(`-${amount}`);
     await expect(page.locator(".tx-block").first()).toContainText(amount);
   });

@@ -2,6 +2,7 @@ import { expect, type Page, type Request, type Route, test } from "@playwright/t
 import { DEMO_TODAY, demoSnapshot } from "../src/fixtures.ts";
 import { openDemo, pick } from "./helpers.ts";
 import { openLive } from "./liveApi.ts";
+import { scrollListToEnd } from "./scrollListToEnd.ts";
 
 test.use({ timezoneId: "UTC" });
 
@@ -35,6 +36,7 @@ test("renaming a merchant offers every row from it as one change", async ({ page
   await expect
     .poll(() => sent.find((s) => s.method === "PATCH" && s.path === "/api/transactions")?.body)
     .toMatchObject({ set: { merchant: "Ironworks" } });
+  await scrollListToEnd(page);
   await expect(page.locator(".tx-block", { hasText: "Ironworks Gym" })).toHaveCount(0);
   await page.evaluate(() => {
     window.location.hash = "#/spending/merchant/Ironworks%20Gym";
@@ -87,6 +89,7 @@ test("a row the server reads as renamed still shows its rule and stream", async 
     "GET /api/snapshot": (r) => body(r, renamed),
     "GET /api/transactions": (r) => body(r, renamed.transactions),
   });
+  await scrollListToEnd(page);
   await expect(page.locator(".tx-block", { hasText: "Ironworks Gym" })).toHaveCount(0);
   await page
     .locator(".tx-block", { hasText: "Ironworks" })
