@@ -19,10 +19,9 @@ export const RuleOffer = ({
   const actions = useRuleActions();
   const [error, run] = useAction({ exclusive: true });
   const body = ruleFromTransaction(tx, categoryId);
+  if (!body || ruleExists(snapshot.rules, tx, categoryId)) return null;
   const preview = { id: "preview", ...body };
   const matches = snapshot.transactions.filter((t) => ruleMatches(preview, t)).length;
-  const exists = ruleExists(snapshot.rules, tx, categoryId);
-  if (exists) return null;
 
   return (
     <div className="rule-offer">

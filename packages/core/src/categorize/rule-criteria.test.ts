@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Transaction } from "../domain.ts";
 import { matchesRule } from "./match.ts";
-import { ruleCriteriaFor, ruleCriteriaIssue } from "./rule-criteria.ts";
+import { chargesOnly, ruleCriteriaFor, ruleCriteriaIssue } from "./rule-criteria.ts";
 
 const row = (amountCents: number) =>
   ({
@@ -13,30 +13,49 @@ const row = (amountCents: number) =>
   }) as unknown as Transaction;
 
 describe("ruleCriteriaFor", () => {
-  const rule = (charge: boolean) => ({
-    id: "r",
-    criteria: ruleCriteriaFor({ statementContains: "Riley Chen" }, charge),
-    actions: { setCategoryId: "dining" },
+  const tx = (merchant: string, rawDescription: string, amountCents: number) =>
+    ({ merchant, rawDescription, amountCents }) as Pick<
+      Transaction,
+      "merchant" | "rawDescription" | "amountCents"
+    >;
+
+  it("keys a peer charge on the person and money out", () => {
+    const criteria = ruleCriteriaFor(tx("Venmo", "VENMO PAYMENT RILEY CHEN", -2500));
+    expect(criteria).toEqual({ statementContains: "Riley Chen", amount: { op: "gt", cents: 0 } });
+    const rule = { id: "r", criteria: criteria ?? {}, actions: { setCategoryId: "dining" } };
+    expect(matchesRule(rule, row(-2500))).toBe(true);
+    expect(matchesRule(rule, row(5000))).toBe(false);
   });
 
-  it("limits a person rule from a charge to money out", () => {
-    expect(rule(true).criteria).toEqual({
+  it("gives nothing for a received peer row", () => {
+    expect(ruleCriteriaFor(tx("Venmo", "VENMO PAYMENT RILEY CHEN", 5000))).toBeNull();
+  });
+
+  it("gives nothing for a peer row with no person", () => {
+    expect(ruleCriteriaFor(tx("Venmo", "VENMO PAYMENT", -2500))).toBeNull();
+  });
+
+  it("gives nothing for a non-peer row", () => {
+    expect(ruleCriteriaFor(tx("Corner Market", "CORNER MARKET 0042", -2500))).toBeNull();
+  });
+});
+
+describe("chargesOnly", () => {
+  it("limits a new statement-only rule to money out", () => {
+    expect(chargesOnly({ statementContains: "Riley Chen" }, true)).toEqual({
       statementContains: "Riley Chen",
       amount: { op: "gt", cents: 0 },
     });
-    expect(matchesRule(rule(true), row(-2500))).toBe(true);
-    expect(matchesRule(rule(true), row(5000))).toBe(false);
   });
 
-  it("leaves a merchant rule and a given amount unchanged", () => {
+  it("leaves other rules and edits unchanged", () => {
     const merchant = { merchant: { op: "eq" as const, value: "Corner Market" } };
-    expect(ruleCriteriaFor(merchant, true)).toEqual(merchant);
+    expect(chargesOnly(merchant, true)).toEqual(merchant);
     const amount = { statementContains: "Riley Chen", amount: { op: "lt" as const, cents: 900 } };
-    expect(ruleCriteriaFor(amount, true)).toEqual(amount);
-  });
-
-  it("leaves a person rule alone when it is not from a charge", () => {
-    expect(rule(false).criteria).toEqual({ statementContains: "Riley Chen" });
+    expect(chargesOnly(amount, true)).toEqual(amount);
+    expect(chargesOnly({ statementContains: "Riley Chen" }, false)).toEqual({
+      statementContains: "Riley Chen",
+    });
   });
 });
 

@@ -1,4 +1,4 @@
-import { applyRule, matchesRule, type Rule, ruleCriteriaFor, venmoPerson } from "@finances/core";
+import { applyRule, isVenmo, matchesRule, type Rule, ruleCriteriaFor } from "@finances/core";
 import {
   asMerchant,
   coreSnapshot,
@@ -8,16 +8,16 @@ import {
   type Transaction,
 } from "./merchant.ts";
 
-const venmoPersonFor = (tx: Transaction): string | null =>
-  /^venmo$/i.test(sourceKey(tx)) ? venmoPerson(tx.rawDescription ?? "") : null;
-
-export const ruleFromTransaction = (tx: Transaction, categoryId: string): Omit<Rule, "id"> => {
-  const person = venmoPersonFor(tx);
+export const ruleFromTransaction = (
+  tx: Transaction,
+  categoryId: string,
+): Omit<Rule, "id"> | null => {
+  const raw = tx.rawDescription ?? "";
+  if (isVenmo(raw) && tx.amountCents >= 0) return null;
   return {
-    criteria: ruleCriteriaFor(
-      person ? { statementContains: person } : { merchant: { op: "eq", value: sourceKey(tx) } },
-      tx.amountCents < 0,
-    ),
+    criteria: ruleCriteriaFor(coreTransaction(tx)) ?? {
+      merchant: { op: "eq", value: sourceKey(tx) },
+    },
     actions: { setCategoryId: categoryId },
   };
 };

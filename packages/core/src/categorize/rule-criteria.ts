@@ -1,9 +1,17 @@
-import type { RuleCriteria } from "../domain.ts";
+import type { RuleCriteria, Transaction } from "../domain.ts";
+import { venmoPerson } from "../review/venmo.ts";
 
-export const ruleCriteriaFor = (criteria: RuleCriteria, charge: boolean): RuleCriteria =>
+export const chargesOnly = (criteria: RuleCriteria, charge: boolean): RuleCriteria =>
   charge && criteria.statementContains && !criteria.merchant && !criteria.amount
     ? { ...criteria, amount: { op: "gt", cents: 0 } }
     : criteria;
+
+export const ruleCriteriaFor = (
+  tx: Pick<Transaction, "rawDescription" | "amountCents">,
+): RuleCriteria | null => {
+  const person = tx.amountCents < 0 ? venmoPerson(tx.rawDescription ?? "") : null;
+  return person ? { statementContains: person, amount: { op: "gt", cents: 0 } } : null;
+};
 
 const blank = (value: string | undefined) => value !== undefined && value.trim() === "";
 

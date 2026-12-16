@@ -1,4 +1,4 @@
-import { type Rule, type RuleCriteria, ruleCriteriaFor } from "@finances/core";
+import { chargesOnly, type Rule, type RuleCriteria } from "@finances/core";
 import { dollarsToCents, plannedLabel } from "./moneyInput.ts";
 
 export type AmountOp = "any" | "eq" | "gt" | "lt" | "between";
@@ -71,7 +71,7 @@ export const criteriaFromDraft = (d: RuleDraft, creating = false): RuleCriteria 
     ...(amount ? { amount } : {}),
     ...(d.accountIds.length ? { accountIds: d.accountIds } : {}),
   };
-  return Object.keys(criteria).length ? ruleCriteriaFor(criteria, creating) : null;
+  return Object.keys(criteria).length ? chargesOnly(criteria, creating) : null;
 };
 
 export const ruleFromDraft = (d: RuleDraft, creating = false): Omit<Rule, "id"> | null => {

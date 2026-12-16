@@ -94,3 +94,12 @@ test("a rule from a Venmo charge matches only money out", async ({ page }) => {
   const receipt = page.locator(".tx-main", { hasText: "$50" });
   await expect(receipt).not.toContainText("Groceries");
 });
+
+test("a received Venmo row gets no rule offer", async ({ page }) => {
+  await openDemo(page, "/spending/transactions");
+  await page.getByRole("searchbox", { name: "Search" }).fill("Dana");
+  await page.locator(".tx-main", { hasText: "$40" }).click();
+  await pick(page.locator(".drawer"), "Category", "Groceries");
+  await expect(page.locator(".toast")).toBeVisible();
+  await expect(page.locator(".rule-offer")).toHaveCount(0);
+});

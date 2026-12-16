@@ -151,6 +151,7 @@ export const useReview = () => {
 
   const createRule = (target: ReviewTransaction, categoryId: string) => {
     const body = ruleFromTransaction(target, categoryId);
+    if (!body) return undefined;
     const provisional: Rule = { id: `local-${Date.now()}`, ...body };
     const saved: Promise<Rule> = demo
       ? Promise.resolve(provisional)

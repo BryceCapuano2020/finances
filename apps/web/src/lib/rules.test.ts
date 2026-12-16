@@ -22,7 +22,7 @@ describe("ruleFromTransaction", () => {
       merchant: asMerchant("Corner"),
       sourceMerchant: "Corner Market",
     } as Transaction;
-    expect(ruleFromTransaction(renamed, "groceries").criteria).toEqual({
+    expect(ruleFromTransaction(renamed, "groceries")?.criteria).toEqual({
       merchant: { op: "eq", value: "Corner Market" },
     });
   });
@@ -32,6 +32,12 @@ describe("ruleFromTransaction", () => {
       criteria: { statementContains: "Riley Chen", amount: { op: "gt", cents: 0 } },
       actions: { setCategoryId: "dining" },
     });
+  });
+});
+
+describe("a received peer row", () => {
+  it("offers no rule", () => {
+    expect(ruleFromTransaction({ ...venmo, amountCents: 5000 }, "dining")).toBeNull();
   });
 });
 
