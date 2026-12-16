@@ -296,8 +296,13 @@ export const Transactions = () => {
   useEffect(() => {
     if (!openedId) return;
     setCursorId(openedId);
-    const reveal = () =>
-      document.querySelector(`[data-tx-id="${openedId}"]`)?.scrollIntoView({ block: "nearest" });
+    const reveal = () => {
+      const row = document.querySelector(`[data-tx-id="${openedId}"]`);
+      if (!row) return;
+      const { top, bottom } = row.getBoundingClientRect();
+      const inside = top >= 0 && bottom <= window.innerHeight;
+      row.scrollIntoView({ block: inside ? "nearest" : "center" });
+    };
     reveal();
     const frame = requestAnimationFrame(() => {
       cancelScrollRestore();

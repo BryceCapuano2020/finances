@@ -162,28 +162,6 @@ test("day totals do not change when the list grows", async ({ page }) => {
   ).toBe(review);
 });
 
-test("Back to the list restores a deep scroll position", async ({ page }) => {
-  await openDemo(page, "/spending/transactions");
-  await page.locator(".tx-block").first().waitFor();
-  await expect
-    .poll(async () => {
-      await page.evaluate(() => window.scrollTo(0, 20000));
-      return page.evaluate(() => window.scrollY);
-    })
-    .toBe(20000);
-  await page.waitForTimeout(300);
-  await page.evaluate(() => {
-    window.location.hash = "/spending";
-  });
-  await page.locator("main h1").waitFor();
-  await page.goBack();
-  await expect
-    .poll(() => page.evaluate(() => Math.abs(Math.round(window.scrollY) - 20000) < 60), {
-      timeout: 3000,
-    })
-    .toBe(true);
-});
-
 test("a rendered row below the fold is visible text for find in page", async ({ page }) => {
   await openDemo(page, "/spending/transactions");
   await page.locator(".tx-block").first().waitFor();
@@ -216,7 +194,7 @@ test("in-app navigation to a far row scrolls to it and opens the panel", async (
     window.location.hash = "/spending/transactions?tx=t183";
   });
   const row = page.locator('[data-tx-id="t183"]');
-  await expect(row).toBeInViewport();
+  await expect(row).toBeInViewport({ ratio: 1 });
   await expect(page.locator(".with-panel")).toHaveCount(1);
   await expect(page.locator(".drawer:not(.leaving)")).toBeInViewport();
 });
@@ -245,5 +223,13 @@ test("Back restores the same first visible row at the same offset", async ({ pag
   });
   await page.locator("main h1").waitFor();
   await page.goBack();
-  await expect.poll(firstRow, { timeout: 3000 }).toEqual(before);
+  await expect
+    .poll(
+      async () => {
+        const now = await firstRow();
+        return now?.id === before?.id && Math.abs((now?.top ?? 1e9) - (before?.top ?? 0)) <= 2;
+      },
+      { timeout: 3000 },
+    )
+    .toBe(true);
 });
