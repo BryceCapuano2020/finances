@@ -43,6 +43,31 @@ for (const viewport of sizes) {
   });
 }
 
+for (const viewport of sizes) {
+  test.describe(`rows at the fold ${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport });
+
+    test("clicking any row never scrolls the page", async ({ page }) => {
+      await openDemo(page, "/spending/transactions");
+      const count = await page.locator(".tx-main").count();
+      for (let index = 0; index < Math.min(count, 30); index++) {
+        const inView = await page
+          .locator(".tx-main")
+          .nth(index)
+          .evaluate((el) => el.getBoundingClientRect().top < window.innerHeight);
+        if (!inView) break;
+        await page
+          .locator(".tx-main")
+          .nth(index)
+          .evaluate((el) => (el as HTMLElement).click());
+        await page.waitForTimeout(150);
+        expect(await page.evaluate(() => window.scrollY), `row ${index + 1}`).toBe(0);
+        await page.keyboard.press("Escape");
+      }
+    });
+  });
+}
+
 test.describe("the panel stays in the viewport", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -60,8 +85,29 @@ test.describe("the panel stays in the viewport", () => {
       window.location.hash = `/spending/transactions?tx=${id}`;
     }, lastId);
     await expect(page.locator(".drawer")).toBeVisible();
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(1000);
     await inViewport(page);
+    const row = await page.locator(`[data-tx-id="${lastId}"]`).boundingBox();
+    expect(row?.y ?? -1).toBeGreaterThanOrEqual(0);
+  });
+
+  test("the panel keeps its top when the list grows", async ({ page }) => {
+    await openDemo(page, "/spending/transactions");
+    await page
+      .locator(".tx-main")
+      .nth(1)
+      .evaluate((el) => (el as HTMLElement).click());
+    await expect(page.locator(".drawer")).toBeVisible();
+    await page.waitForTimeout(300);
+    const before = (await page.locator(".drawer").boundingBox())?.y;
+    await page.evaluate(() => {
+      const list = document.querySelector(".with-panel");
+      const filler = document.createElement("div");
+      filler.style.height = "2000px";
+      list?.appendChild(filler);
+    });
+    await page.waitForTimeout(300);
+    expect((await page.locator(".drawer").boundingBox())?.y).toBe(before);
   });
 
   test("a resize while open", async ({ page }) => {

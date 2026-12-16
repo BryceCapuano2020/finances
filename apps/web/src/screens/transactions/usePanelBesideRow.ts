@@ -6,9 +6,12 @@ export const usePanelBesideRow = (grid: RefObject<HTMLElement | null>, openedId?
   useLayoutEffect(() => {
     const host = grid.current;
     if (!host || !openedId) return;
+    const filters = document.querySelector(".filters-block")?.getBoundingClientRect().top ?? 0;
+    let top = Math.max(EDGE, filters);
     const place = () => {
-      const filters = document.querySelector(".filters-block")?.getBoundingClientRect().top ?? 0;
-      const top = Math.max(EDGE, filters);
+      const card = host.querySelector<HTMLElement>(".drawer:not(.leaving)");
+      const height = Math.min(card ? card.scrollHeight + 2 : 0, window.innerHeight - 2 * EDGE);
+      top = Math.max(EDGE, Math.min(top, window.innerHeight - EDGE - height));
       host.style.setProperty("--panel-max", `${window.innerHeight - top - EDGE}px`);
       host.style.setProperty("--panel-top", `${top}px`);
       host.style.setProperty(

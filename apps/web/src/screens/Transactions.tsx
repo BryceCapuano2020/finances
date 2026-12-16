@@ -280,7 +280,9 @@ export const Transactions = () => {
   const actions = { setOpenId, toggleReviewed, applyCategory };
   const latest = useRef(actions);
   latest.current = actions;
+  const clickedId = useRef<string | null>(null);
   const selectRow = useCallback((id: string) => {
+    clickedId.current = id;
     setCursorId(id);
     latest.current.setOpenId(id);
   }, []);
@@ -309,6 +311,8 @@ export const Transactions = () => {
   useEffect(() => {
     if (!openedId) return;
     setCursorId(openedId);
+    const fromClick = clickedId.current === openedId;
+    clickedId.current = null;
     const reveal = () => {
       const row = document.querySelector(`[data-tx-id="${openedId}"]`);
       if (!row) return;
@@ -316,10 +320,10 @@ export const Transactions = () => {
       const inside = top >= 0 && bottom <= window.innerHeight;
       row.scrollIntoView({ block: inside ? "nearest" : "center" });
     };
-    reveal();
+    if (!fromClick) reveal();
     const frame = requestAnimationFrame(() => {
       cancelScrollRestore();
-      reveal();
+      if (!fromClick) reveal();
     });
     return () => cancelAnimationFrame(frame);
   }, [openedId]);
