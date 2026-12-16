@@ -1,6 +1,5 @@
 import {
   type Category,
-  type CategoryConfidence,
   type Snapshot as CoreSnapshot,
   type Transaction as CoreTransaction,
   cleanMerchant,
@@ -44,9 +43,6 @@ export const initials = (name: string): string => {
     .map((w) => w[0]?.toUpperCase() ?? "");
   return letters.join("") || "?";
 };
-
-export const needsCheck = (confidence: CategoryConfidence | undefined): boolean =>
-  confidence === "low" || confidence === "unknown";
 
 export const filterCategories = (categories: Category[], text: string): Category[] => {
   const q = text.trim().toLowerCase();

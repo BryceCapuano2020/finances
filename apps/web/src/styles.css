@@ -388,8 +388,7 @@ main > * {
   background: var(--neg-soft);
   color: var(--neg);
 }
-.chip.caution,
-.tag.check-mark {
+.chip.caution {
   background: var(--caution-soft);
   color: var(--caution);
 }
@@ -410,9 +409,6 @@ button.chip[aria-pressed="true"] {
   background: transparent;
   padding: 0;
   color: var(--text-3);
-}
-.tag.check-mark {
-  margin-left: var(--s2);
 }
 
 /* stat */

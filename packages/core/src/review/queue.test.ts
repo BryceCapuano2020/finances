@@ -201,3 +201,20 @@ describe("reviewQueue scope", () => {
     expect(ids(reviewQueue(ledger({ transactions: rows })))).toEqual(["ruled"]);
   });
 });
+
+describe("reviewQueue low confidence rows", () => {
+  it("keeps a low confidence row queued whoever set its category", () => {
+    const rule = {
+      id: "r1",
+      criteria: { merchant: { op: "contains" as const, value: "Beans" } },
+      actions: { setCategoryId: "food" },
+    };
+    const low = { categoryId: "food", categoryConfidence: "low" as const, reviewed: false };
+    const rows = [
+      tx({ id: "p", date: "2026-12-03", merchant: "Corner", ...low }),
+      tx({ id: "r", date: "2026-12-02", merchant: "Beans", ...low }),
+      tx({ id: "u", date: "2026-12-01", merchant: "Shop", categoryFromUser: true, ...low }),
+    ];
+    expect(ids(reviewQueue({ ...snap(rows), rules: [rule] }))).toEqual(["p", "r", "u"]);
+  });
+});

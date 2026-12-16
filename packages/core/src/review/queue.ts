@@ -3,6 +3,7 @@ import { addDays, monthOf } from "../dates.ts";
 import type { Snapshot, Transaction } from "../domain.ts";
 import { findTransferPairs } from "../flows/pairs.ts";
 import { bigRefunds } from "../flows/refunds.ts";
+import { inReviewQueue } from "./membership.ts";
 import { type PaybackMatch, paybackMatch, personFor } from "./payback.ts";
 
 export interface ReviewItem {
@@ -125,7 +126,7 @@ export const reviewQueue = (snapshot: Snapshot): ReviewItem[] => {
   const skipped = outOfScope(snapshot);
   const popular = popularCategories(snapshot);
   const reviews = snapshot.transactions
-    .filter((t) => !t.reviewed && !t.pending && !taken.has(t.id) && !skipped.has(t.id))
+    .filter((t) => !taken.has(t.id) && !skipped.has(t.id) && inReviewQueue(t))
     .sort(newestFirst);
   const item = (transaction: Transaction, kind: ReviewItem["kind"]): ReviewItem => {
     const match = kind === "review" ? paybackMatch(snapshot, transaction) : null;

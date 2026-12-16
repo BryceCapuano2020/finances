@@ -28,12 +28,6 @@ test("bill names start at the same x at phone width", async ({ page }) => {
   expect(new Set(xs).size).toBe(1);
 });
 
-test("the Check chip explains itself", async ({ page }) => {
-  await openDemo(page, "/spending/transactions");
-  const chip = page.locator(".check-mark").first();
-  await expect(chip).toHaveAttribute("title", "Category may be wrong");
-});
-
 test("sinking funds match the other plan tables", async ({ page }) => {
   await openDemo(page, "/plan");
   const funds = group(page, "Sinking funds");
