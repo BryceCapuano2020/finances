@@ -1413,8 +1413,12 @@ button.chip[aria-pressed="true"] {
   text-overflow: ellipsis;
 }
 .tx-main .merchant > .merchant-stack {
-  flex: 0 1 auto;
-  min-width: min(120px, 100%);
+  flex: 0 0.01 auto;
+}
+@media (min-width: 901px) and (max-width: 1279px) {
+  .tx-main .merchant > .merchant-stack {
+    min-width: min(120px, 100%);
+  }
 }
 @media (max-width: 640px) {
   main:has(.filters-block) {
@@ -2350,6 +2354,7 @@ div.stale {
   }
   .tx-main .merchant > .tag:not(.quiet) {
     order: 6;
+    min-width: max-content;
   }
   .tx-main .merchant-memo {
     order: 7;

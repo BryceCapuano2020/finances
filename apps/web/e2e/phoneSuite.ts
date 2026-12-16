@@ -366,6 +366,17 @@ export const definePhoneTests = (engine: "chromium" | "webkit") => {
         expect(dims.c).toBe(dims.s);
       });
 
+      test("the Pending tag never shrinks when tags share line 2", async ({ page }) => {
+        await openSheet(page, "t-transit-refund");
+        await addTags(page, HARBOR_TAGS);
+        await page.locator(".drawer").getByRole("button", { name: "Close details" }).click();
+        const tag = page
+          .locator('[data-tx-id="t-transit-refund"]')
+          .locator(".tag", { hasText: "Pending" });
+        const dims = await tag.evaluate((el) => ({ c: el.clientWidth, s: el.scrollWidth }));
+        expect(dims.c).toBe(dims.s);
+      });
+
       test("every Settings tab fits without scrolling", async ({ page }) => {
         await openDemo(page, "/settings/categories");
         const tabs = page.locator("nav.segmented a");
