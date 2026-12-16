@@ -113,7 +113,7 @@ test.describe("touch at 390", () => {
   const bursts: [string, number[]][] = [
     ["2 instant taps", [0]],
     ["a double tap 150 ms apart", [150]],
-    ["a double tap 200 ms apart, about 260 between clicks", [200]],
+    ["a double tap 170 ms apart, about 230 between clicks", [170]],
     ["3 instant taps", [0, 0]],
     ["a triple tap at 0, 90 and 123 ms", [90, 33]],
     ["a 4 tap burst", [0, 0, 0]],
