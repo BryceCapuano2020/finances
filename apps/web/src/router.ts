@@ -78,6 +78,13 @@ const restoreScroll = (y: number): void => {
   step();
 };
 
+export const pendingRestoreY = (): number | null => (settling ? lastY : null);
+
+export const cancelScrollRestore = (): void => {
+  restoring += 1;
+  settling = false;
+};
+
 export const useRouteEffects = (title: string): void => {
   const positions = useRef(new Map<number, number>());
   const counter = useRef(0);

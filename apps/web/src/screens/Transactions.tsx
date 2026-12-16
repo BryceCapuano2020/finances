@@ -28,7 +28,7 @@ import {
   withoutPostedTwins,
 } from "../lib/transactionFilters.ts";
 import { categoryUndo } from "../lib/transactionPatch.ts";
-import { setParams, useLocation } from "../router.ts";
+import { cancelScrollRestore, setParams, useLocation } from "../router.ts";
 import { DayGroup, NO_IDS } from "./transactions/DayGroup.tsx";
 import { Filters } from "./transactions/Filters.tsx";
 import { GrowSentinel } from "./transactions/GrowSentinel.tsx";
@@ -38,6 +38,7 @@ import { useChargeTitle } from "./transactions/TxTitle.tsx";
 import { useMerchantTip } from "./transactions/useMerchantTip.ts";
 import { usePanelBesideRow } from "./transactions/usePanelBesideRow.ts";
 import { useRenderedCount } from "./transactions/useRenderedCount.ts";
+import { useScrollAnchor } from "./transactions/useScrollAnchor.ts";
 import { useTransactions } from "./transactions/useTransactions.ts";
 
 const isTyping = (target: EventTarget | null): boolean =>
@@ -167,8 +168,18 @@ export const Transactions = () => {
     [filtered, snapshot, countedMonth],
   );
   const opened = transactions.find((t) => t.id === openId);
+  const openedCharges = useMemo(
+    () =>
+      opened && opened.amountCents > 0
+        ? chargesBefore(snapshot.transactions, opened).filter(
+            (c) => names.get(c.categoryId ?? "")?.kind !== "income",
+          )
+        : [],
+    [opened, snapshot.transactions, names],
+  );
   const grid = useRef<HTMLDivElement>(null);
   usePanelBesideRow(grid, opened?.id);
+  useScrollAnchor();
   const visibleIds = useMemo(() => entries.map((e) => e.key), [entries]);
   const rendered = useRenderedCount(entries, [openId, cursorId], `${queryText}|${countedMonth}`);
   const shownGroups = useMemo(() => {
@@ -285,7 +296,14 @@ export const Transactions = () => {
   useEffect(() => {
     if (!openedId) return;
     setCursorId(openedId);
-    document.querySelector(`[data-tx-id="${openedId}"]`)?.scrollIntoView({ block: "nearest" });
+    const reveal = () =>
+      document.querySelector(`[data-tx-id="${openedId}"]`)?.scrollIntoView({ block: "nearest" });
+    reveal();
+    const frame = requestAnimationFrame(() => {
+      cancelScrollRestore();
+      reveal();
+    });
+    return () => cancelAnimationFrame(frame);
   }, [openedId]);
 
   useEffect(() => {
@@ -412,13 +430,7 @@ export const Transactions = () => {
             categories={categories}
             tags={tags}
             net={paybackNet(opened, links, byId)}
-            charges={
-              opened.amountCents > 0
-                ? chargesBefore(snapshot.transactions, opened).filter(
-                    (c) => names.get(c.categoryId ?? "")?.kind !== "income",
-                  )
-                : []
-            }
+            charges={openedCharges}
             paybackChargeId={paybackFor(opened, links)?.chargeId ?? ""}
             onSetPayback={(chargeId) => editors.setPayback(opened.id, chargeId)}
             onSetTags={(ids) => setTags(opened.id, ids)}

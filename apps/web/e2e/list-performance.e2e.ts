@@ -178,8 +178,10 @@ test("Back to the list restores a deep scroll position", async ({ page }) => {
   await page.locator("main h1").waitFor();
   await page.goBack();
   await expect
-    .poll(() => page.evaluate(() => Math.round(window.scrollY)), { timeout: 3000 })
-    .toBe(20000);
+    .poll(() => page.evaluate(() => Math.abs(Math.round(window.scrollY) - 20000) < 60), {
+      timeout: 3000,
+    })
+    .toBe(true);
 });
 
 test("a rendered row below the fold is visible text for find in page", async ({ page }) => {
@@ -205,4 +207,43 @@ test("live first page stays inside the node budget", async ({ page }) => {
   await page.locator(".tx-block").first().waitFor();
   await page.waitForTimeout(500);
   expect(await nodes(page)).toBeLessThanOrEqual(NODE_BUDGET);
+});
+
+test("in-app navigation to a far row scrolls to it and opens the panel", async ({ page }) => {
+  await openDemo(page, "/spending");
+  await page.waitForTimeout(800);
+  await page.evaluate(() => {
+    window.location.hash = "/spending/transactions?tx=t183";
+  });
+  const row = page.locator('[data-tx-id="t183"]');
+  await expect(row).toBeInViewport();
+  await expect(page.locator(".with-panel")).toHaveCount(1);
+  await expect(page.locator(".drawer:not(.leaving)")).toBeInViewport();
+});
+
+test("Back restores the same first visible row at the same offset", async ({ page }) => {
+  await openDemo(page, "/spending/transactions");
+  await page.locator(".tx-block").first().waitFor();
+  await expect
+    .poll(async () => {
+      await page.evaluate(() => window.scrollTo(0, 19437));
+      return page.evaluate(() => window.scrollY);
+    })
+    .toBe(19437);
+  await page.waitForTimeout(300);
+  const firstRow = () =>
+    page.evaluate(() => {
+      for (const row of document.querySelectorAll<HTMLElement>(".tx-block")) {
+        const { top, bottom } = row.getBoundingClientRect();
+        if (bottom > 0) return { id: row.dataset.txId, top: Math.round(top) };
+      }
+      return null;
+    });
+  const before = await firstRow();
+  await page.evaluate(() => {
+    window.location.hash = "/spending";
+  });
+  await page.locator("main h1").waitFor();
+  await page.goBack();
+  await expect.poll(firstRow, { timeout: 3000 }).toEqual(before);
 });
