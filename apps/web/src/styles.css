@@ -3080,6 +3080,11 @@ main:focus {
   align-items: center;
   gap: var(--s1);
 }
+@media (max-width: 900px) {
+  .networth-ranges {
+    row-gap: var(--s4);
+  }
+}
 .wealth-legend {
   display: flex;
   flex-wrap: wrap;
