@@ -24,7 +24,7 @@ for (const viewport of sizes) {
       );
       const indexes = [...Array.from({ length: 10 }, (_, i) => i), visible];
       for (const index of new Set(indexes)) {
-        await rows.nth(index).scrollIntoViewIfNeeded();
+        await rows.nth(index).evaluate((el) => el.scrollIntoView({ block: "nearest" }));
         const before = await page.evaluate(() => window.scrollY);
         await rows.nth(index).click();
         const drawer = page.locator(".drawer");
@@ -100,6 +100,13 @@ test.describe("the panel stays in the viewport", () => {
     await expect(page.locator(".drawer")).toBeVisible();
     await page.waitForTimeout(300);
     const before = (await page.locator(".drawer").boundingBox())?.y;
+    const rows = await page.locator(".tx-block").count();
+    await page.mouse.move(400, 400);
+    await expect(async () => {
+      await page.mouse.wheel(0, 1500);
+      expect(await page.locator(".tx-block").count()).toBeGreaterThan(rows);
+    }).toPass();
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     await page.evaluate(() => {
       const list = document.querySelector(".with-panel");
       const filler = document.createElement("div");
