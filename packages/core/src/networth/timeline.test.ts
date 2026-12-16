@@ -268,3 +268,14 @@ describe("chip and chart agree on sparse data", () => {
     expect(view.changeCents).toBe(5_000);
   });
 });
+
+describe("wealthTimeline hidden accounts", () => {
+  it("leaves a hidden account out of every band", () => {
+    const hidden = { ...account("h", "cash", -1), hidden: true };
+    expect(dayRow(only([], [hidden]).days.at(-1))).toEqual([0, 0, 0, 0, 0]);
+    const points = [band(TODAY, 100, 200, -50)];
+    expect(dayRow(only(points, [...open(100, 200, -50), hidden]).days.at(-1))).toEqual([
+      100, 200, 0, -50, 250,
+    ]);
+  });
+});

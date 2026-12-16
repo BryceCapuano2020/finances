@@ -23,7 +23,7 @@ export const wealthBand = (account: Account | undefined, cents: Cents): WealthBa
 const openByBand = (accounts: Account[]): Record<WealthBand, Cents> => {
   const totals = { cash: 0, investments: 0, other: 0, debt: 0 };
   for (const a of accounts)
-    if (!a.closedOn) totals[wealthBand(a, a.balanceCents)] += a.balanceCents;
+    if (!a.closedOn && !a.hidden) totals[wealthBand(a, a.balanceCents)] += a.balanceCents;
   return totals;
 };
 

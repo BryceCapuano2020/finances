@@ -115,3 +115,11 @@ describe("netWorthView series", () => {
     });
   });
 });
+
+describe("netWorthView hidden accounts", () => {
+  it("leaves a hidden account out of the current figure", () => {
+    const hidden = { ...account("h", -1), hidden: true };
+    expect(view([], [hidden]).currentCents).toBe(0);
+    expect(view([point(TODAY, 500)], [account("a", 500), hidden]).currentCents).toBe(500);
+  });
+});

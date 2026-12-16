@@ -29,7 +29,7 @@ export const rangeStart = (range: NetWorthRange, today: IsoDate): IsoDate | null
 };
 
 const openTotal = (accounts: Account[]): Cents =>
-  accounts.filter((a) => !a.closedOn).reduce((sum, a) => sum + a.balanceCents, 0);
+  accounts.filter((a) => !a.closedOn && !a.hidden).reduce((sum, a) => sum + a.balanceCents, 0);
 
 const alignedSeries = (
   points: NetWorthPoint[],
