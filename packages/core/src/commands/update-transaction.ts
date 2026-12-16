@@ -9,7 +9,8 @@ export interface TransactionPatch {
   categoryId?: string | null;
   notes?: string;
   reviewed?: boolean;
-  countAsSpending?: boolean;
+  countAsSpending?: boolean | null;
+  categoryFromUser?: boolean;
   merchant?: string;
   date?: IsoDate;
 }
@@ -40,14 +41,21 @@ const OVERRIDE_FIELDS = [
 
 export const MAX_MERCHANT = 100;
 
-const flag = (value: boolean | undefined, kept: JsonValue | undefined): JsonValue =>
-  value === undefined ? (kept ?? null) : value ? 1 : 0;
+const flag = (value: boolean | null | undefined, kept: JsonValue | undefined): JsonValue =>
+  value === undefined ? (kept ?? null) : value === null ? null : value ? 1 : 0;
 
 const nextOverride = (current: ChangeRecord | null, set: TransactionPatch): ChangeRecord => {
   const recategorized = set.categoryId !== undefined;
   return {
     category_id: recategorized ? (set.categoryId ?? null) : (current?.category_id ?? null),
-    category_override: recategorized ? 1 : (current?.category_override ?? 0),
+    category_override:
+      set.categoryFromUser === undefined
+        ? recategorized
+          ? 1
+          : (current?.category_override ?? 0)
+        : set.categoryFromUser
+          ? 1
+          : 0,
     notes: set.notes ?? current?.notes ?? null,
     reviewed: flag(set.reviewed, current?.reviewed),
     count_as_spending: flag(set.countAsSpending, current?.count_as_spending),
@@ -61,10 +69,22 @@ const merchantError = (set: TransactionPatch) =>
     ? `merchant must be 1 to ${MAX_MERCHANT} characters`
     : null;
 
+const isUndoField = ([key, value]: [string, unknown]) =>
+  key === "categoryFromUser" || (key === "countAsSpending" && value === null);
+
 export const parsePatch = (set: unknown) => {
-  const checked = validatePatch(transactionObject, set);
+  const entries =
+    typeof set === "object" && set !== null && !Array.isArray(set) ? Object.entries(set) : null;
+  const undo = entries?.filter(isUndoField) ?? [];
+  const bad = undo.find(([key, value]) => key === "categoryFromUser" && typeof value !== "boolean");
+  if (bad) return { ok: false as const, error: "categoryFromUser must be a valid boolean" };
+  const rest = entries?.filter((entry) => !isUndoField(entry)) ?? [];
+  const checked =
+    undo.length && rest.length === 0
+      ? { ok: true as const, value: {} }
+      : validatePatch(transactionObject, undo.length ? Object.fromEntries(rest) : set);
   if (!checked.ok) return checked;
-  const patch = checked.value as TransactionPatch;
+  const patch = { ...checked.value, ...Object.fromEntries(undo) } as TransactionPatch;
   const error = merchantError(patch);
   if (error) return { ok: false as const, error };
   return {

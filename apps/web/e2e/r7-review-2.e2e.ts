@@ -29,15 +29,15 @@ for (const width of [1280, 1440, 1920]) {
   });
 }
 
-test("a double click on Confirm confirms two cards in order", async ({ page }) => {
+test("a double click on Confirm confirms one card", async ({ page }) => {
   await openDemo(page, "/review");
   const before = await count(page);
   await card(page)
     .getByRole("button", { name: /Confirm/ })
     .dblclick();
   await expect(page.locator(".toast")).toHaveCount(1);
-  await expect(page.locator(".rv-progress .done")).toHaveCount(2);
-  expect(await count(page)).toBe(before - 2);
+  await expect(page.locator(".rv-progress .done")).toHaveCount(1);
+  expect(await count(page)).toBe(before - 1);
 });
 
 test("a refund card says Confirm and its toast names the effect", async ({ page }) => {

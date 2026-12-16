@@ -1,0 +1,84 @@
+import { expect, type Page, test } from "@playwright/test";
+import { openDemo } from "./helpers.ts";
+
+const card = (page: Page) => page.locator(".rv-card").first();
+const confirm = (page: Page) => card(page).getByRole("button", { name: /Confirm/ });
+const count = async (page: Page) =>
+  Number((await page.locator(".rv-count strong").innerText()).trim());
+
+const sizes = [
+  { name: "1440", width: 1440, height: 900 },
+  { name: "390", width: 390, height: 844 },
+];
+
+for (const size of sizes) {
+  test.describe(`Review acts once per press at ${size.name}`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await openDemo(page, "/review");
+    });
+
+    test("a double click on Confirm confirms one card", async ({ page }) => {
+      const before = await count(page);
+      await confirm(page).dblclick();
+      await expect(page.locator(".toast")).toHaveCount(1);
+      await expect(page.locator(".rv-progress .done")).toHaveCount(1);
+      expect(await count(page)).toBe(before - 1);
+    });
+
+    test("a triple click on Confirm confirms one card", async ({ page }) => {
+      const before = await count(page);
+      await confirm(page).click({ clickCount: 3 });
+      await expect(page.locator(".toast")).toHaveCount(1);
+      await expect(page.locator(".rv-progress .done")).toHaveCount(1);
+      expect(await count(page)).toBe(before - 1);
+    });
+
+    test("a triple click on Exclude acts once", async ({ page }) => {
+      const before = await count(page);
+      const exclude = card(page).getByRole("button", { name: /Exclude/ });
+      if ((await exclude.count()) === 0) test.skip();
+      await exclude.click({ clickCount: 3 });
+      await expect(page.locator(".rv-progress .done")).toHaveCount(1);
+      expect(await count(page)).toBe(before - 1);
+    });
+
+    test("a double click on a category pick acts once", async ({ page }) => {
+      const pick = card(page).locator('button[aria-keyshortcuts="1"]');
+      for (let i = 0; i < 40 && (await pick.count()) === 0; i++) await page.keyboard.press("j");
+      await page.waitForTimeout(600);
+      const before = await count(page);
+      await pick.dblclick();
+      await expect(page.locator(".rv-progress .done")).toHaveCount(1);
+      expect(await count(page)).toBe(before - 1);
+    });
+
+    test("a click after the next card settles confirms it", async ({ page }) => {
+      const before = await count(page);
+      await confirm(page).click();
+      await expect(page.locator(".rv-progress .done")).toHaveCount(1);
+      await page.waitForTimeout(600);
+      await confirm(page).click();
+      await expect(page.locator(".rv-progress .done")).toHaveCount(2);
+      expect(await count(page)).toBe(before - 2);
+    });
+
+    test("a held E confirms one card", async ({ page }) => {
+      const before = await count(page);
+      await page.keyboard.down("e");
+      for (let i = 0; i < 4; i++) await page.keyboard.down("e");
+      await page.keyboard.up("e");
+      await expect(page.locator(".rv-progress .done")).toHaveCount(1);
+      await page.waitForTimeout(300);
+      await expect(page.locator(".rv-progress .done")).toHaveCount(1);
+      expect(await count(page)).toBe(before - 1);
+    });
+
+    test("three separate E presses confirm three cards", async ({ page }) => {
+      const before = await count(page);
+      for (let i = 0; i < 3; i++) await page.keyboard.press("e");
+      await expect(page.locator(".rv-progress .done")).toHaveCount(3);
+      expect(await count(page)).toBe(before - 3);
+    });
+  });
+}

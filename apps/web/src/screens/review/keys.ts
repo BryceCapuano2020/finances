@@ -19,6 +19,7 @@ export interface KeyLike {
   altKey: boolean;
   typing: boolean;
   chord: boolean;
+  repeat?: boolean;
 }
 
 const CARD: Record<string, Command> = {
@@ -35,6 +36,8 @@ const CARD: Record<string, Command> = {
   arrowleft: { type: "prev" },
 };
 
+const REPEATABLE = new Set<Command["type"]>(["next", "prev"]);
+
 const digit = (key: string): number | null => (/^[1-9]$/.test(key) ? Number(key) - 1 : null);
 
 export const commandFor = (e: KeyLike, mode: Mode): Command | null => {
@@ -45,6 +48,7 @@ export const commandFor = (e: KeyLike, mode: Mode): Command | null => {
   if (key === "escape") return mode === "card" ? null : { type: "close" };
   const index = digit(key);
   if (mode === "picker") return null;
-  if (index !== null && index < 3) return { type: "pick", index };
-  return CARD[key] ?? null;
+  if (index !== null && index < 3) return e.repeat ? null : { type: "pick", index };
+  const command = CARD[key] ?? null;
+  return e.repeat && command && !REPEATABLE.has(command.type) ? null : command;
 };

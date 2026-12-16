@@ -16,17 +16,29 @@ export interface TxPatch {
   categoryId?: string | null;
   notes?: string;
   reviewed?: boolean;
-  countAsSpending?: boolean;
+  countAsSpending?: boolean | null;
+  categoryFromUser?: boolean;
   merchant?: string;
   date?: IsoDate;
 }
 
+export const categoryUndo = (t: Transaction): TxPatch => ({
+  categoryId: t.categoryId ?? null,
+  categoryFromUser: t.categoryFromUser ?? false,
+});
+
 export const patchRow = (t: Transaction, patch: TxPatch): Transaction => {
-  const { merchant, ...rest } = patch;
+  const { merchant, countAsSpending, ...rest } = patch;
+  const { countAsSpending: _kept, ...without } =
+    merchant === undefined ? t : renamedTo(t, merchant);
+  const count = countAsSpending === undefined ? t.countAsSpending : countAsSpending;
   return {
-    ...(merchant === undefined ? t : renamedTo(t, merchant)),
+    ...without,
+    ...(count == null ? {} : { countAsSpending: count }),
     ...rest,
-    ...(patch.categoryId === undefined ? {} : { categoryFromUser: true }),
+    ...(patch.categoryId === undefined || patch.categoryFromUser !== undefined
+      ? {}
+      : { categoryFromUser: true }),
   };
 };
 

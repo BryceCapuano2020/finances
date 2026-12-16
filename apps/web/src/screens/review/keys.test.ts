@@ -72,3 +72,13 @@ describe("commandFor in picker mode", () => {
     expect(commandFor(key("e"), "picker")).toBeNull();
   });
 });
+
+describe("key auto-repeat", () => {
+  it.each(["e", "r", "x", "p", "o", "1", "2", "3"])("ignores a repeated %s", (k) => {
+    expect(commandFor(key(k, { repeat: true }), "card")).toBeNull();
+    expect(commandFor(key(k, { repeat: false }), "card")).not.toBeNull();
+  });
+  it.each(["j", "k", "ArrowDown", "ArrowUp"])("still repeats %s", (k) => {
+    expect(commandFor(key(k, { repeat: true }), "card")).not.toBeNull();
+  });
+});

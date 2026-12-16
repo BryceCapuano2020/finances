@@ -20,12 +20,31 @@ describe("inverse", () => {
   it("restores only the fields the patch changed", () => {
     expect(inverse(tx, { categoryId: "coffee", reviewed: true })).toEqual({
       categoryId: "groceries",
+      categoryFromUser: false,
       reviewed: false,
     });
   });
 
   it("clears a decision that was never made", () => {
-    expect(inverse(tx, { countAsSpending: false })).toEqual({ countAsSpending: undefined });
+    expect(inverse(tx, { countAsSpending: false })).toEqual({ countAsSpending: null });
+  });
+
+  it("survives JSON with the unset state explicit", () => {
+    const body = JSON.parse(
+      JSON.stringify(inverse(tx, { countAsSpending: false, reviewed: true })),
+    );
+    expect(body).toEqual({ countAsSpending: null, reviewed: false });
+  });
+
+  it("restores whether the category came from the user", () => {
+    expect(inverse(tx, { categoryId: "coffee" })).toEqual({
+      categoryId: "groceries",
+      categoryFromUser: false,
+    });
+    expect(inverse({ ...tx, categoryFromUser: true }, { categoryId: "coffee" })).toEqual({
+      categoryId: "groceries",
+      categoryFromUser: true,
+    });
   });
 
   it("restores a decision that was made", () => {

@@ -11,7 +11,7 @@ import { CategoryPicker } from "../transactions/CategoryPicker.tsx";
 import { Card, Key } from "./Card.tsx";
 import type { ReviewTransaction } from "./contract.ts";
 import { Insights } from "./Insights.tsx";
-import { commandFor } from "./keys.ts";
+import { type Command, commandFor } from "./keys.ts";
 import { Next } from "./Next.tsx";
 import { pickerOrder } from "./order.ts";
 import { paidBackCents } from "./paidBack.ts";
@@ -21,6 +21,7 @@ import { useReview } from "./useReview.ts";
 import "./review.css";
 
 const CHORD_MS = 1000;
+const SETTLE_MS = 500;
 
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
@@ -30,6 +31,18 @@ export const Review = () => {
   const { snapshot, today, historyFrom } = useData();
   const r = useReview();
   const lastG = useRef(0);
+  const shown = useRef({ id: r.tx?.id, at: -SETTLE_MS });
+  const acted = useRef(-SETTLE_MS);
+  const touched = useRef(false);
+  if (shown.current.id !== r.tx?.id)
+    shown.current = { id: r.tx?.id, at: touched.current ? performance.now() : -SETTLE_MS };
+  const press = (command: Command) => {
+    const now = performance.now();
+    if (now - Math.max(shown.current.at, acted.current) < SETTLE_MS) return;
+    acted.current = now;
+    touched.current = true;
+    r.dispatch(command);
+  };
   const wasPicker = useRef(false);
   const pickerTx = useRef<string | undefined>(undefined);
   const stage = useRef<HTMLDivElement>(null);
@@ -76,12 +89,14 @@ export const Review = () => {
           altKey: e.altKey,
           typing: isTyping(e.target),
           chord,
+          repeat: e.repeat,
         },
         r.mode,
       );
       if (!command) return;
       e.preventDefault();
       e.stopPropagation();
+      touched.current = true;
       r.dispatch(command);
     };
     window.addEventListener("keydown", onKey, true);
@@ -186,7 +201,7 @@ export const Review = () => {
               account={accounts.get(r.tx.accountId) ?? ""}
               category={r.tx.categoryId ? names.get(r.tx.categoryId) : undefined}
               suggested={suggested}
-              onCommand={r.dispatch}
+              onCommand={press}
               previewOf={(command) => {
                 const patch = r.item && r.tx ? patchFor(command, r.item, r.tx) : null;
                 return patch && r.tx
