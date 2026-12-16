@@ -45,7 +45,7 @@ const CASES: Record<string, Case> = {
     }),
   },
   link_transactions: {
-    args: () => ({ kind: "payback", action: "link", charge_id: "t1", payback_id: "t4" }),
+    args: () => ({ kind: "payback", action: "link", charge_id: "t6", payback_id: "t4" }),
     outside: () => ({ kind: "transfer", action: "link", out_id: "t1", in_id: "t5" }),
   },
   delete_transactions: {

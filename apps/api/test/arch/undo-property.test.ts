@@ -246,13 +246,13 @@ const WRITES: Record<string, Write> = {
       set: {},
       account: pick(rng, ["a1", "a2"]),
     }),
-  linkPayback: async (l, db, rng) => {
+  linkTransfer: async (l, db, rng) => {
     const [a, b] = (await tx(db)).sort(() => rng() - 0.5);
     return l.run(linkTransactions, {
-      kind: "payback",
+      kind: "transfer",
       action: "link",
-      charge_id: a,
-      payback_id: b,
+      out_id: a,
+      in_id: b,
     });
   },
   saveRule: async (l, db, rng) =>

@@ -1,6 +1,7 @@
 import {
   type Args,
   argOf,
+  type CategoryKind,
   deleteTransactions,
   linkTransactions,
   linkTransactionsArgs,
@@ -243,15 +244,27 @@ export const deleteTransactionsTool = commandTool<DeleteArgs, TransactionsDeleti
 interface LinkArgs {
   kind: "payback" | "transfer";
   action: "link" | "unlink";
+  charge_id?: string;
+  replace?: boolean;
 }
 
-export const linkTransactionsTool = commandTool<LinkArgs, LinkArgs>({
+export const linkTransactionsTool = commandTool<
+  LinkArgs,
+  LinkArgs & { charge_kind?: CategoryKind }
+>({
   name: "link_transactions",
   title: "Link transactions",
   description: "Links or unlinks a payback to its charge, or the two sides of a transfer.",
   input: linkTransactionsArgs,
   command: linkTransactions,
-  prepare: async (args) => ok(args),
+  prepare: async (args, ctx) => {
+    const charge =
+      args.kind === "payback" && args.charge_id
+        ? await ctx.ledger.transactionById(args.charge_id)
+        : null;
+    const kind = charge?.categoryId ? await ctx.ledger.categoryKind(charge.categoryId) : null;
+    return ok({ ...args, ...(kind && { charge_kind: kind }) });
+  },
   summary: ({ kind, action }) => `${action === "link" ? "Linked" : "Unlinked"} a ${kind}`,
 });
 

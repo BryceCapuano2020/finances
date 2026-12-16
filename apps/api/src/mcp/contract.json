@@ -8217,6 +8217,10 @@
             "type": "string",
             "minLength": 1
           },
+          "replace": {
+            "type": "boolean",
+            "description": "Payback links only. Set true to replace the payback's existing link to another charge."
+          },
           "expected": {
             "description": "{ entity_id: { field: before } } from a dry run"
           },

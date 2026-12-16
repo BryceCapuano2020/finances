@@ -174,7 +174,7 @@ describe("delete_transactions", () => {
       await f.call("link_transactions", {
         kind: "payback",
         action: "link",
-        charge_id: "t1",
+        charge_id: "t6",
         payback_id: "t4",
       }),
     );
@@ -237,7 +237,7 @@ describe("delete_transactions", () => {
       await f.call("link_transactions", {
         kind: "payback",
         action: "link",
-        charge_id: "t1",
+        charge_id: "t6",
         payback_id: "t4",
       }),
     );
@@ -335,5 +335,35 @@ describe("split_transaction", () => {
       category_name: "Household",
       amount_cents: -100,
     });
+  });
+});
+
+describe("link_transactions validation", () => {
+  const link = (f: WriteFixture, args: Record<string, unknown>) =>
+    f.call("link_transactions", { action: "link", ...args });
+  const refusedInput = { ok: false, error: { code: "invalid_input" } };
+
+  it.each([
+    ["a payback to itself", { kind: "payback", charge_id: "t6", payback_id: "t6" }],
+    ["a transfer to itself", { kind: "transfer", out_id: "t1", in_id: "t1" }],
+    ["a credit as the charge", { kind: "payback", charge_id: "t4", payback_id: "t5" }],
+    ["a debit as the payback", { kind: "payback", charge_id: "t6", payback_id: "t3" }],
+    ["an uncategorised charge", { kind: "payback", charge_id: "t1", payback_id: "t4" }],
+  ])("refuses %s and writes nothing", async (_, args) => {
+    const f = await writeFixture();
+    const start = await f.dump();
+    expect(await link(f, args)).toMatchObject(refusedInput);
+    expect(await f.dump()).toEqual(start);
+  });
+
+  it("refuses a second link on the same payback unless replace is true", async () => {
+    const f = await writeFixture();
+    value(await link(f, { kind: "payback", charge_id: "t6", payback_id: "t4" }));
+    const start = await f.dump();
+    const again = { kind: "payback", charge_id: "t3", payback_id: "t4" };
+    expect(await link(f, again)).toMatchObject(refusedInput);
+    expect(await f.dump()).toEqual(start);
+    value(await link(f, { ...again, replace: true }));
+    expect(await rowsOf(f, "SELECT charge_id FROM payback_links")).toEqual([{ charge_id: "t3" }]);
   });
 });
