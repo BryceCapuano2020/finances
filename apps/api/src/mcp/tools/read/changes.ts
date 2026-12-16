@@ -7,6 +7,7 @@ import {
   readCursor,
   arg as s,
 } from "@finances/core";
+import { TRACKED } from "../../../db/changes/tracked.ts";
 import { accountScope } from "../../account-scope.ts";
 import { counted, countRecords, shownRows } from "../../rows.ts";
 import { FORMAT, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
@@ -55,16 +56,9 @@ const summaryOf = (rows: readonly ChangeRow[]): string => {
 
 const COUNTED_TOOLS = /^(merge|delete)_/;
 
-const LINKED_KINDS = new Set([
-  "removed",
-  "transfer_pair",
-  "payback_link",
-  "balance",
-  "statement",
-  "tag",
-  "plaid_link",
-  "saved_filter",
-]);
+const LINKED_KINDS = new Set(
+  TRACKED.flatMap((t) => (t.prefix ? [t.prefix.replace(/:$/, "")] : [])),
+);
 
 const kindOf = (r: ChangeRow) => {
   const prefix = r.entityId.split(":")[0] ?? "";
