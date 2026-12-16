@@ -1,4 +1,4 @@
-import { billRows } from "../budget/bills.ts";
+import { billCardRows } from "../budget/bills.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import { shownCents, totalShownCents, type ViewOptions } from "./rounding.ts";
 
@@ -26,7 +26,7 @@ export const billsView = (
   today: IsoDate,
   { whole = true }: ViewOptions = {},
 ): BillsView => {
-  const rows = billRows(snapshot, month, today);
+  const rows = billCardRows(snapshot, month, today);
   const paid = rows.filter((r) => r.paidCents !== null);
   return {
     rows: rows.map((r) => ({

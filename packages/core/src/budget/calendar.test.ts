@@ -267,7 +267,7 @@ describe("billsPaid with a plan", () => {
     expect(totalCents).toBeGreaterThanOrEqual(paidCents);
   });
 
-  it("adds the bills due to the bills paid", () => {
+  it("leaves a non monthly bill out of the bills total (owner decision 2026-12-15)", () => {
     const snapshot = ledger({
       transactions: [
         tx({
@@ -291,7 +291,7 @@ describe("billsPaid with a plan", () => {
       budget: [{ month: "2026-12", categoryId: "rent", plannedCents: 150000, rolloverCents: 0 }],
     });
     const paid = billsPaid(snapshot, "2026-12", "2026-12-10");
-    expect(paid).toEqual({ paidCents: 150000, totalCents: 195000 });
+    expect(paid).toEqual({ paidCents: 150000, totalCents: 150000 });
     expect(paid.totalCents - paid.paidCents).toBe(
       billsLeftCents(snapshot, "2026-12", "2026-12-10"),
     );
@@ -493,7 +493,7 @@ describe("bills are fixed categories and non monthly categories with a stream", 
       nextDate,
     });
 
-  it("counts a non monthly bill that is due as paid, left and on the calendar", () => {
+  it("keeps a due non monthly bill on the calendar and out of Bills left (owner decision 2026-12-15)", () => {
     const snapshot = ledger({
       transactions: [
         spend("landlord", "2026-12-01", 150000, "rent"),
@@ -501,11 +501,8 @@ describe("bills are fixed categories and non monthly categories with a stream", 
       ],
       recurring: [insurance("2026-12-20")],
     });
-    expect(billsPaid(snapshot, "2026-12", "2026-12-10")).toEqual({
-      paidCents: 0,
-      totalCents: 45000,
-    });
-    expect(billsLeftCents(snapshot, "2026-12", "2026-12-10")).toBe(45000);
+    expect(billsPaid(snapshot, "2026-12", "2026-12-10")).toEqual({ paidCents: 0, totalCents: 0 });
+    expect(billsLeftCents(snapshot, "2026-12", "2026-12-10")).toBe(0);
     const days = calendarMonth(snapshot, "2026-12", "2026-12-10");
     expect(day(days, "2026-12-20")?.bills).toMatchObject([{ categoryId: "insurance" }]);
     expect(upcomingBillCents(snapshot, "2026-12", "2026-12-10").get("2026-12-20")).toBe(45000);

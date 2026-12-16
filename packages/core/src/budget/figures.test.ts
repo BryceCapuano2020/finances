@@ -138,24 +138,25 @@ describe("rangeAverages for a finished month", () => {
 });
 
 describe("bills due", () => {
-  it("lists the unpaid bill rows on the calendar and in bills left", () => {
+  it("keeps Bills left to the Bills card while the calendar lists every unpaid bill (owner decision 2026-12-15)", () => {
     const onCalendar = calendarMonth(snapshot, month, DEMO_TODAY)
       .filter((d) => d.inMonth)
       .flatMap((d) => d.bills.filter((b) => !b.paid))
       .reduce((total, b) => total + b.amountCents, 0);
-    expect(onCalendar).toBe(billsLeftCents(snapshot, month, DEMO_TODAY));
+    expect(onCalendar).toBe(16600);
+    expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBe(1600);
     expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBe(
       billsView(snapshot, month, DEMO_TODAY, { whole: false }).leftCents,
     );
   });
 
-  it("projects the same bills that bills left shows", () => {
+  it("projects every bill due, fixed or not, beyond Bills left (owner decision 2026-12-15)", () => {
     const due = [...upcomingBillCents(snapshot, month, DEMO_TODAY).values()].reduce(
       (a, b) => a + b,
       0,
     );
     expect(due).toBe(16600);
-    expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBe(due);
+    expect(billsLeftCents(snapshot, month, DEMO_TODAY)).toBeLessThan(due);
   });
 
   it("does not go up when the paid rent moves to Shopping", () => {

@@ -61,8 +61,8 @@ describe("old bill helpers follow the bill view", () => {
     expect(headlineFigures(snapshot, day(15)).billsPaidCents).toBe(view.paidCents);
   });
 
-  it("takes Left from the plan, not the stream amount", () => {
-    expect(billsLeftCents(snapshotWith([]), "2026-12", day(15))).toBe(150000 + 45000);
+  it("takes Left from the plan and counts only the Bills card (owner decision 2026-12-15)", () => {
+    expect(billsLeftCents(snapshotWith([]), "2026-12", day(15))).toBe(150000);
   });
 
   it("extra bills split paid and due the same way", () => {

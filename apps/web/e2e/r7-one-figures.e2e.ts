@@ -287,7 +287,7 @@ test("a net credit reads + on the week chart and Breakdown rows, with the +$20 u
   expect(await page.locator("main").innerText()).not.toMatch(/-\$\d/);
 });
 
-test("the insurance bill is on the calendar, in Bills left, in Non-monthly on Plan and in the projection (owner decision 2026-12-15: Bills lists fixed bills only)", async ({
+test("the insurance bill is on the calendar, in Non-monthly on Plan and in the projection, but not in Bills left (owner decision 2026-12-15: Bills left counts only the Bills card)", async ({
   page,
 }) => {
   await openDemo(page, `/spending?p=${DEC}`);
@@ -337,7 +337,7 @@ test("a bill with a steady rhythm projects into an upcoming month", async ({ pag
 });
 
 const billsCard = (page: Page) => page.locator("section.card", { hasText: "Bills" }).first();
-test("Bills left counts only bills still due, and the projection counts the same ones (owner decision 2026-12-15: Bills lists fixed bills only)", async ({
+test("Bills left counts only unpaid Bills card rows, and the projection counts every bill due (owner decision 2026-12-15: Bills left counts only the Bills card)", async ({
   page,
 }) => {
   await openDemo(page, `/spending?p=${DEC}`);
@@ -355,7 +355,7 @@ test("Bills left counts only bills still due, and the projection counts the same
   expect((await cells(page, "Insurance"))[0]).toBe(insuranceProjected());
 });
 
-test("moving the paid rent to Shopping leaves Bills left alone (owner decision 2026-12-15: Bills lists fixed bills only)", async ({
+test("moving the paid rent to Shopping leaves Bills left alone (owner decision 2026-12-15: Bills left counts only the Bills card)", async ({
   page,
 }) => {
   await openDemo(page, "/spending/transactions");

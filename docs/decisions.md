@@ -307,7 +307,7 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 ## Numbers agree (2026-12-15)
 
 - Rollover shows on a Plan row as a muted line beside the plan figure. On a phone it wraps under the plan, so that row is taller than the others.
-- The Bills card lists fixed bills only. A quarterly or other non-fixed bill stays in its own section at its plan and still counts in Bills left.
+- The Bills card lists fixed bills only, and Bills left counts only that card: it equals the sum of the unpaid rows in it. A quarterly or other non-fixed bill shows its planned amount in its own section and is not in Bills left. The calendar and the projected cash flow still include every bill due, fixed or not.
 
 ## Open
 

@@ -1,4 +1,3 @@
-import { billsView, DEMO_TODAY, demoSnapshot } from "@finances/core";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { flexibleCents, flexibleRowSums, goTo, openDemo } from "./helpers.ts";
 
@@ -26,28 +25,12 @@ const leftTotal = async (page: Page) => {
   return total;
 };
 
-const nonFixedDue = (month: string) => {
-  const fixed = new Set(
-    demoSnapshot()
-      .categories.filter((c) => c.variability === "fixed")
-      .map((c) => c.id),
-  );
-  return billsView(demoSnapshot(), month, DEMO_TODAY)
-    .rows.filter((r) => !r.paid && !fixed.has(r.categoryId))
-    .reduce((sum, r) => sum + r.planCents, 0);
-};
-
-test("the Bills card unpaid total plus non-fixed bills due equals the Bills left tile, with no due sentence (owner decision 2026-12-15: Bills lists fixed bills only)", async ({
+test("the Bills card unpaid total equals the Bills left tile, with no due sentence (owner decision 2026-12-15: Bills left counts only the Bills card)", async ({
   page,
 }) => {
-  for (const [route, month] of [
-    ["/plan", "2030-12"],
-    [JAN, "2031-01"],
-  ] as const) {
+  for (const route of ["/plan", JAN]) {
     await openDemo(page, route);
-    expect((await leftTotal(page)) + nonFixedDue(month)).toBe(
-      cents(await tileValue(page, "Bills left")),
-    );
+    expect(await leftTotal(page)).toBe(cents(await tileValue(page, "Bills left")));
     await expect(page.getByText(/\d+ due this month/)).toHaveCount(0);
   }
 });

@@ -68,6 +68,14 @@ it("get_plan bills equal billsView in exact cents", async () => {
   });
 });
 
+it("get_plan bills left counts only the unpaid Bills card rows (owner decision 2026-12-15)", async () => {
+  const { data } = await call(getPlan, { month: MONTH });
+  const bills = data.bills as { left_cents: number; rows: { paid: boolean; plan_cents: number }[] };
+  const unpaid = bills.rows.filter((r) => !r.paid).reduce((sum, r) => sum + r.plan_cents, 0);
+  expect(bills.left_cents).toBe(unpaid);
+  expect(bills.left_cents).toBe(1600);
+});
+
 it("get_spending for a month returns the breakdown and calendar day totals", async () => {
   const { data } = await call(getSpending, { month: MONTH });
   const breakdown = breakdownView(snapshot, `${MONTH}-01`, monthEnd(MONTH), exact);

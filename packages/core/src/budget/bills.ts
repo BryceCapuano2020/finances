@@ -54,6 +54,13 @@ export const billRows = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): B
     .sort((x, y) => x.dueDate.localeCompare(y.dueDate));
 };
 
+export const billCardRows = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): BillRow[] => {
+  const fixed = new Set(
+    snapshot.categories.filter((c) => c.variability === "fixed").map((c) => c.id),
+  );
+  return billRows(snapshot, month, today).filter((r) => fixed.has(r.categoryId));
+};
+
 const sum = (cents: number[]): number => cents.reduce((total, c) => total + c, 0);
 
 export const billsPaid = (
@@ -61,7 +68,7 @@ export const billsPaid = (
   month: IsoMonth,
   today: IsoDate,
 ): { paidCents: number; totalCents: number } => {
-  const rows = billRows(snapshot, month, today);
+  const rows = billCardRows(snapshot, month, today);
   const paidCents = sum(rows.map((r) => r.paidCents ?? 0));
   const leftCents = sum(rows.filter((r) => r.paidCents === null).map((r) => r.planCents));
   return { paidCents, totalCents: paidCents + leftCents };
