@@ -1,6 +1,6 @@
 import type { Account, Category } from "@finances/core";
 import { longDay } from "./dates.ts";
-import { formatCents } from "./format.ts";
+import { formatNet } from "./format.ts";
 import { nearText } from "./fuzzy.ts";
 import { buildHash, parseHash, ROOMS, transactionHref } from "./hashRoute.ts";
 import { merchantKey, rowTitle, type Transaction } from "./merchant.ts";
@@ -214,7 +214,7 @@ export const paletteResults = (query: string, data: PaletteData): PaletteItem[] 
       ({ t, row }): PaletteItem => ({
         kind: "transaction",
         label: row.title,
-        hint: `${longDay(t.date)} ${formatCents(t.amountCents)}`,
+        hint: `${longDay(t.date)} ${formatNet(-t.amountCents)}`,
         href: transactionHref(t.id),
       }),
     );

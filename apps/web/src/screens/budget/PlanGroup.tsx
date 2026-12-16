@@ -81,11 +81,15 @@ const Figures = ({
       <Rollover cents={row.rolloverCents} />
     </td>
   );
+  const over =
+    row.overCents > 0 ? <span className="chip neg">{overLabel(row.overCents)}</span> : null;
   if (view === "plan" && quiet)
     return (
       <>
         {plan}
-        <td />
+        <td className="num r" data-label={over ? "Left" : undefined}>
+          {over}
+        </td>
       </>
     );
   if (view === "avg" && lumpy) return <td className="r" colSpan={2} />;
@@ -106,12 +110,8 @@ const Figures = ({
   return (
     <>
       {plan}
-      <td className="num r" data-label={row.unplanned ? undefined : "Left"}>
-        {row.unplanned ? null : row.overCents > 0 ? (
-          <span className="chip neg">{overLabel(row.overCents)}</span>
-        ) : (
-          formatDollars(row.leftCents)
-        )}
+      <td className="num r" data-label={row.unplanned && !over ? undefined : "Left"}>
+        {over ?? (row.unplanned ? null : formatDollars(row.leftCents))}
       </td>
     </>
   );
@@ -164,6 +164,7 @@ export const PlanGroup = ({
           avg ? (lumpy ? "" : "Vs avg") : quiet ? "" : "Left",
         ]}
         editing={editing}
+        wide={!avg && rows.some((r) => r.rolloverCents !== 0)}
       >
         {rows.map((r) => {
           const figure = avg ? null : barOf(r);

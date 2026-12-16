@@ -4,14 +4,16 @@ export const PlanTable = ({
   label,
   heads,
   editing,
+  wide = false,
   children,
 }: {
   label: string;
   heads: [string, string, string, string];
   editing: boolean;
+  wide?: boolean;
   children: ReactNode;
 }) => (
-  <table className="plan-table" aria-label={label}>
+  <table className={`plan-table ${wide ? "has-roll" : ""}`} aria-label={label}>
     <thead>
       <tr className={`plan-row plan-head ${editing ? "editing" : ""}`}>
         <th scope="col">{heads[0]}</th>

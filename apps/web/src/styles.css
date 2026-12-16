@@ -873,6 +873,24 @@ button.chip[aria-pressed="true"] {
 .plan-table td.r {
   white-space: nowrap;
 }
+.plan-roll {
+  display: inline-block;
+  margin-left: var(--s2);
+  white-space: nowrap;
+}
+.plan-table.has-roll td[data-label="Plan"] {
+  white-space: normal;
+}
+@media (min-width: 821px) {
+  .plan-table.has-roll .plan-row {
+    grid-template-columns: 170px minmax(0, 1fr) 84px 200px 96px 56px;
+  }
+}
+@media (min-width: 641px) and (max-width: 820px) {
+  .plan-table.has-roll .plan-row {
+    grid-template-columns: 120px minmax(0, 1fr) 70px 150px 76px 44px;
+  }
+}
 .plan-static {
   font-size: 14px;
 }

@@ -15,5 +15,5 @@ Rounding: each row rounds once to whole dollars. A total rounds its exact cent s
 | `cashFlowViews` | snapshot, from, to, today, `{ plan }` | Cash flow So far and Projected: headline, chart nodes, table |
 | `accountFilterOptions` | snapshot | Transactions account filter list |
 | `accountFilterIds` | options, account id | The account ids a listed account covers |
-| `breakdownView` | snapshot, from, to, `{ whole }` | Breakdown card: slices (Other last, rows inside), total rounded once. `monthBreakdown` is its flat rows |
+| `breakdownView` | snapshot, from, to, `{ whole }` | Breakdown card: slices (Other last, rows inside), total rounded once. `periodBreakdown` is its slices |
 | `shownCents`, `totalShownCents`, `differenceCents`, `ratePercent` | cents | Row, total, difference and rate rounding |

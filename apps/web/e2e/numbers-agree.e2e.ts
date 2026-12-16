@@ -172,9 +172,16 @@ test.describe("numbers agree", () => {
         tx("d3", "2030-12-04", -1_050),
       ],
     }));
-    const days = await page.locator(".cal-day:not(.future) .cal-amt:not(.muted)").allInnerTexts();
     await expect(page.locator("section.breakdown .total")).toHaveText("$32");
-    expect(sum(days.map(dollars))).toBe(32);
+    await expect
+      .poll(async () =>
+        sum(
+          (await page.locator(".cal-day:not(.future) .cal-amt:not(.muted)").allInnerTexts()).map(
+            dollars,
+          ),
+        ),
+      )
+      .toBe(32);
   });
 
   test("6: editing a bill plan moves the row and the header at once, and persists", async ({
@@ -284,5 +291,73 @@ test.describe("numbers agree", () => {
     await options.filter({ hasText: /2001/ }).click();
     await expect(page.getByText("Moved Row").first()).toBeVisible();
     await expect(page.getByText("Corner Market").first()).toBeVisible();
+  });
+
+  test("1: an unplanned category with spending shows Set and its amount over", async ({ page }) => {
+    await live(page, "/plan", (s) => ({
+      ...s,
+      preferences: { ...s.preferences, planCompare: "plan" } as Snapshot["preferences"],
+      budget: s.budget.map((l) =>
+        l.month === "2030-12" && l.categoryId === "groceries"
+          ? { ...l, plannedCents: 0, rolloverCents: 0 }
+          : l,
+      ),
+      transactions: [
+        ...s.transactions.filter((t) => !(t.categoryId === "groceries" && t.date >= "2030-12")),
+        tx("small", "2030-12-02", -2_500),
+      ],
+    }));
+    const row = planRow(page, "Unplanned", "Groceries");
+    await expect(row.getByRole("button", { name: "Set plan for Groceries" })).toBeVisible();
+    await expect(row.locator(".chip.neg")).toHaveText("$25 over");
+  });
+
+  for (const width of [1440, 390])
+    for (const rollover of [-26_300, 193_800])
+      test(`1: a ${rollover} cent rollover never overlaps the Left figure at ${width}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await live(page, "/plan", (s) => ({
+          ...s,
+          preferences: { ...s.preferences, planCompare: "plan" } as Snapshot["preferences"],
+          budget: s.budget.map((l) =>
+            l.month === "2030-12" && l.categoryId === "groceries"
+              ? { ...l, plannedCents: 20_000, rolloverCents: rollover }
+              : l,
+          ),
+          transactions: [
+            ...s.transactions.filter((t) => !(t.categoryId === "groceries" && t.date >= "2030-12")),
+            tx("big", "2030-12-02", -44_500),
+          ],
+        }));
+        const roll = await cell(page, "Flexible", "Groceries", "Rollover").boundingBox();
+        const left = await planRow(page, "Flexible", "Groceries").evaluate((tr) => {
+          const range = document.createRange();
+          range.selectNodeContents(tr.querySelector('td[data-label="Left"]') as Node);
+          const r = range.getBoundingClientRect();
+          return { x: r.x, y: r.y, width: r.width, height: r.height };
+        });
+        expect(roll).toBeTruthy();
+        if (!roll) return;
+        const apart =
+          roll.x + roll.width <= left.x ||
+          left.x + left.width <= roll.x ||
+          roll.y + roll.height <= left.y ||
+          left.y + left.height <= roll.y;
+        expect(apart, "the rollover overlaps Left").toBe(true);
+        await page.screenshot({
+          path: `/private/tmp/claude-501/s/004903207650/scratchpad/numbers-agree/after/rollover-${rollover}-${width}.png`,
+          fullPage: true,
+        });
+      });
+
+  test("8: search shows money in with its plus, like every other view", async ({ page }) => {
+    await openDemo(page, "/spending");
+    await page.keyboard.press("Control+k");
+    await page.getByLabel("Search pages, merchants and actions").fill("Sam Rivera");
+    await expect(
+      page.locator(".palette-list .menu-option", { hasText: /Sam Rivera.*\$30/ }).first(),
+    ).toContainText("+$30");
   });
 });
