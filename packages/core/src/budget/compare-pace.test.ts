@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { projectedCurve } from "./compare-pace.ts";
+import { finish, projectedCurve } from "./compare-pace.ts";
 import { isMeaningfulGap } from "./gap-band.ts";
 
 describe("isMeaningfulGap", () => {
@@ -24,5 +24,19 @@ describe("projectedCurve", () => {
   it("is null without a reference or days left", () => {
     expect(projectedCurve(current, [])).toBeNull();
     expect(projectedCurve([0, 1, 2], [0, 1, 2])).toBeNull();
+  });
+});
+
+describe("referenceToDateIsTotal", () => {
+  const label = { kind: "month", period: null } as const;
+  it("is true when the reference adds nothing after today", () => {
+    expect(finish([0, 500], [0, 800, 800], "dayOfMonth", label, true).referenceToDateIsTotal).toBe(
+      true,
+    );
+  });
+  it("is false when the reference still grows after today", () => {
+    expect(finish([0, 500], [0, 800, 900], "dayOfMonth", label, true).referenceToDateIsTotal).toBe(
+      false,
+    );
   });
 });

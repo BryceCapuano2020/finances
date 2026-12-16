@@ -70,7 +70,7 @@ export const Hero = () => {
     : null;
   const pointKind = period.kind === "week" || period.kind === "year" ? period.kind : null;
   const referenceLabel =
-    !hasReference || upcoming || cmp.referenceToDateCents === cmp.referenceTotalCents
+    !hasReference || upcoming || cmp.referenceToDateIsTotal
       ? null
       : pointKind
         ? `${name} by ${referencePoint(pointKind, through)}`

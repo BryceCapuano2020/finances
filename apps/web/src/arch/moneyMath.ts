@@ -19,7 +19,7 @@ const RULES: { rule: string; pattern: RegExp }[] = [
   {
     rule: "comparison",
     pattern: new RegExp(
-      String.raw`${CENTS}${CAST}[)\]]*\s*(?<![=>])[<>]=?(?!>)\s*\(*${CENTS}`,
+      String.raw`${CENTS}${CAST}[)\]]*\s*(?:(?<![=>])[<>]=?(?!>)|[!=]==?)\s*\(*${CENTS}`,
       "i",
     ),
   },

@@ -41,7 +41,18 @@ describe("comparison of cents", () => {
     expect(rules("if ((a.cents as number) <= b.limitCents) ok();")).toEqual(["comparison"]);
   });
 
+  it("flags one cents value checked for equality against another", () => {
+    expect(rules("if (parsed.cents !== cents) save();")).toEqual(["comparison"]);
+    expect(rules("const done = cmp.referenceToDateCents === cmp.referenceTotalCents;")).toEqual([
+      "comparison",
+    ]);
+    expect(rules("if (a.cents == b.planCents) same();")).toEqual(["comparison"]);
+    expect(rules("if (a.cents != b.planCents) differ();")).toEqual(["comparison"]);
+  });
+
   it("allows a cents value checked against a constant", () => {
+    expect(rules("if (parsed.cents === 0) clear();")).toEqual([]);
+    expect(rules("if (row.amountCents !== undefined) show(row.amountCents);")).toEqual([]);
     expect(rules("if (row.amountCents > 0) show(row.amountCents);")).toEqual([]);
     expect(rules("if (row.amountCents < LIMIT) show(row.amountCents);")).toEqual([]);
     expect(rules("const arrow = (amountCents) => amountCents;")).toEqual([]);
