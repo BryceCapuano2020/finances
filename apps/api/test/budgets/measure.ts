@@ -17,26 +17,21 @@ export interface Measured {
 const ROUTE_BLOB = 2;
 const QUERIES = 1;
 
-export const measureApp = async () => {
-  const db = testD1();
-  await seedLedger(db);
-  const stats: RowStats = { rowsRead: 0, rowsWritten: 0 };
-  const points: { blobs: string[]; doubles: number[] }[] = [];
+type Point = { blobs: string[]; doubles: number[] };
+
+export const budgetApp = (db: D1Database, points: Point[] = []) => {
   const env = {
-    DB: rowStatsD1(db, stats),
+    DB: db,
     APP_ORIGIN: "https://app.test",
     PLAID_CLIENT_ID: "client-id",
     PLAID_SECRET: "secret",
     PLAID_ENV: "sandbox",
     PLAID_TOKEN_KEY: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))),
-    METRICS: { writeDataPoint: (p: (typeof points)[number]) => void points.push(p) },
+    METRICS: { writeDataPoint: (p: Point) => void points.push(p) },
   } as unknown as Env;
   const app = buildApp(env, () => ({ verify: async () => true }));
-  return async (scenario: Scenario): Promise<Measured> => {
-    stats.rowsRead = 0;
-    stats.rowsWritten = 0;
-    points.length = 0;
-    const res = await app.request(
+  return (scenario: Omit<Scenario, "route">) =>
+    app.request(
       scenario.url,
       {
         method: scenario.method,
@@ -49,6 +44,19 @@ export const measureApp = async () => {
       },
       env,
     );
+};
+
+export const measureApp = async () => {
+  const db = testD1();
+  await seedLedger(db);
+  const stats: RowStats = { rowsRead: 0, rowsWritten: 0 };
+  const points: Point[] = [];
+  const send = budgetApp(rowStatsD1(db, stats), points);
+  return async (scenario: Scenario): Promise<Measured> => {
+    stats.rowsRead = 0;
+    stats.rowsWritten = 0;
+    points.length = 0;
+    const res = await send(scenario);
     await res.arrayBuffer();
     const point = points[0];
     return {
