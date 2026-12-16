@@ -220,10 +220,6 @@ export const RuleEditor = ({
         field === "amount" ? ".rule-field-body input" : FIRST_CONTROL,
       );
     if (field === "amount") set({ amountOp: "gt" });
-    if (field === "statement" && !rule && !draft.merchant.trim() && draft.amountOp === "any") {
-      setShown((s) => new Set(s).add("amount"));
-      set({ amountOp: "gt", from: "0" });
-    }
     if (field === "hide") set({ hide: true });
   };
   const remove = (field: Field) => {

@@ -41,7 +41,7 @@ it("saves a rule given snake_case or camelCase keys", async () => {
   );
 });
 
-it("limits a new statement rule to money out", async () => {
+it("saves a new statement rule exactly as asked, without an amount", async () => {
   const f = await writeFixture();
   const outcome = await f.call("save_rule", {
     criteria: { statement_contains: "RILEY CHEN" },
@@ -49,7 +49,7 @@ it("limits a new statement rule to money out", async () => {
   });
   expect(outcome.ok).toBe(true);
   const rule = (await f.ledger.rules()).find((r) => r.criteria.statementContains === "RILEY CHEN");
-  expect(rule?.criteria.amount).toEqual({ op: "gt", cents: 0 });
+  expect(rule?.criteria).toEqual({ statementContains: "RILEY CHEN" });
 });
 
 it.each([

@@ -2,7 +2,6 @@ import {
   addDays,
   applyRule,
   camelKeys,
-  chargesOnly,
   type Rule,
   type Snapshot,
   saveRule,
@@ -64,7 +63,7 @@ export const saveRuleTool = commandTool<RuleArgs, RuleInput>({
   name: "save_rule",
   title: "Save rule",
   description:
-    "Creates or edits a rule and sets its place in the order. It reruns over past transactions unless apply_to_existing is false. A dry run gives the match count. A new rule with only a statement_contains condition matches money out unless an amount condition says otherwise.",
+    "Creates or edits a rule and sets its place in the order. It reruns over past transactions unless apply_to_existing is false. A dry run gives the match count.",
   input: saveRuleArgs,
   example: EXAMPLE,
   normalize: (args) => ({
@@ -77,7 +76,7 @@ export const saveRuleTool = commandTool<RuleArgs, RuleInput>({
   command: saveRule,
   async prepare(args, ctx) {
     const snapshot = await ctx.ledger.snapshot(addDays(ctx.today, -HISTORY_DAYS), ctx.today);
-    const criteria = chargesOnly(camelKeys(args.criteria) as Rule["criteria"], !args.id);
+    const criteria = camelKeys(args.criteria) as Rule["criteria"];
     const actions = resolveActions(snapshot, camelKeys(args.actions) as Rule["actions"]);
     if (!actions.ok) return actions;
     const id = args.id ?? `manual:${crypto.randomUUID()}`;

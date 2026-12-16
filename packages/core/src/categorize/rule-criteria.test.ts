@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Transaction } from "../domain.ts";
 import { matchesRule } from "./match.ts";
-import { chargesOnly, ruleCriteriaFor, ruleCriteriaIssue } from "./rule-criteria.ts";
+import { ruleCriteriaFor, ruleCriteriaIssue } from "./rule-criteria.ts";
 
 const row = (amountCents: number) =>
   ({
@@ -40,22 +40,11 @@ describe("ruleCriteriaFor", () => {
   });
 });
 
-describe("chargesOnly", () => {
-  it("limits a new statement-only rule to money out", () => {
-    expect(chargesOnly({ statementContains: "Riley Chen" }, true)).toEqual({
-      statementContains: "Riley Chen",
-      amount: { op: "gt", cents: 0 },
-    });
-  });
-
-  it("leaves other rules and edits unchanged", () => {
-    const merchant = { merchant: { op: "eq" as const, value: "Corner Market" } };
-    expect(chargesOnly(merchant, true)).toEqual(merchant);
-    const amount = { statementContains: "Riley Chen", amount: { op: "lt" as const, cents: 900 } };
-    expect(chargesOnly(amount, true)).toEqual(amount);
-    expect(chargesOnly({ statementContains: "Riley Chen" }, false)).toEqual({
-      statementContains: "Riley Chen",
-    });
+describe("a manual statement rule", () => {
+  it("matches money in and money out", () => {
+    const rule = { id: "r", criteria: { statementContains: "Riley Chen" }, actions: {} };
+    expect(matchesRule(rule, row(-2500))).toBe(true);
+    expect(matchesRule(rule, row(5000))).toBe(true);
   });
 });
 

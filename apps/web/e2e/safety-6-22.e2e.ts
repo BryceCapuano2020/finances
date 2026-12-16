@@ -137,25 +137,20 @@ for (const size of SIZES) {
       await expect(reopened.locator('[data-field="statement"]').getByRole("textbox")).toHaveValue(
         "Riley Chen",
       );
-      await expect(reopened.locator('[data-field="amount"]')).toBeVisible();
-      await reopened.getByRole("button", { name: "Remove amount out" }).click();
+      await expect(reopened.locator('[data-field="amount"]')).toHaveCount(0);
       await reopened.getByRole("button", { name: "Remove statement" }).click();
       await expect(reopened.getByText("Add a condition")).toBeVisible();
       await expect(reopened.getByRole("button", { name: "Save" })).toBeDisabled();
     });
 
-    test("a new statement-only rule shows its Amount over $0 line", async ({ page }) => {
+    test("a manual statement rule adds no Amount line", async ({ page }) => {
       await openDemo(page, "/settings/rules");
       await page.getByRole("button", { name: "New rule" }).click();
       const editor = page.getByRole("complementary", { name: "New rule" });
       await pick(editor, "Add condition", "Statement");
       await editor.getByRole("textbox", { name: "Statement text" }).fill("Riley Chen");
-      const amount = editor.locator('[data-field="amount"]');
-      await expect(amount).toBeVisible();
-      await expect(amount.getByLabel("Value")).toHaveValue(/^\$?0$/);
-      await amount.getByRole("button", { name: "Remove amount out" }).click();
-      await expect(amount).toHaveCount(0);
       await expect(editor.locator('[data-field="amount"]')).toHaveCount(0);
+      await expect(editor.locator(".rule-preview")).toContainText("+$");
     });
 
     test("j and k move rows after clicking Reviewed in the drawer", async ({ page }) => {

@@ -1,11 +1,6 @@
 import type { RuleCriteria, Transaction } from "../domain.ts";
 import { venmoPerson } from "../review/venmo.ts";
 
-export const chargesOnly = (criteria: RuleCriteria, charge: boolean): RuleCriteria =>
-  charge && criteria.statementContains && !criteria.merchant && !criteria.amount
-    ? { ...criteria, amount: { op: "gt", cents: 0 } }
-    : criteria;
-
 export const ruleCriteriaFor = (
   tx: Pick<Transaction, "rawDescription" | "amountCents">,
 ): RuleCriteria | null => {
