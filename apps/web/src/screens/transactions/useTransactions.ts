@@ -1,10 +1,10 @@
 import type { IsoMonth, TransactionQuery } from "@finances/core";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { getJson } from "../../api.ts";
 import { useData } from "../../data.tsx";
 import { useEditors } from "../../hooks/useEditors.ts";
 import { countedRows } from "../../lib/countedList.ts";
-import { useListEdits } from "../../lib/listEdits.ts";
+import { type ListEdit, useListEdits } from "../../lib/listEdits.ts";
 import type { Transaction } from "../../lib/merchant.ts";
 import { queryParams } from "../../lib/transactionFilters.ts";
 import {
@@ -26,8 +26,6 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
   const [done, setDone] = useState(demo);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [reloads, setReloads] = useState(0);
-  const handled = useRef(0);
   const key = queryParams(query).toString();
   const local = demo || countedMonth !== null;
   const counted = useMemo(
@@ -47,12 +45,16 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
     [key, today],
   );
 
-  const onListEdit = useCallback((edit?: { ids: string[]; patch: TxPatch }) => {
-    if (!edit) return setReloads((n) => n + 1);
-    const picked = new Set(edit.ids);
-    setLive((list) => list.map((t) => (picked.has(t.id) ? patchRow(t, edit.patch) : t)));
+  const onListEdits = useCallback((edits: ListEdit[]) => {
+    const byId = new Map(edits.map((e) => [e.id, e.patch]));
+    setLive((list) =>
+      list.map((t) => {
+        const change = byId.get(t.id);
+        return change ? patchRow(t, change) : t;
+      }),
+    );
   }, []);
-  useListEdits(onListEdit);
+  useListEdits(onListEdits);
 
   useEffect(() => {
     if (local) return;
@@ -72,22 +74,6 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
       cancelled = true;
     };
   }, [local, fetchPage]);
-
-  useEffect(() => {
-    if (local || reloads === handled.current) return;
-    handled.current = reloads;
-    let cancelled = false;
-    fetchPage(0)
-      .then((page) => {
-        if (cancelled) return;
-        const head = new Set(page.map((t) => t.id));
-        setLive((list) => [...page, ...list.slice(PAGE_SIZE).filter((t) => !head.has(t.id))]);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [local, fetchPage, reloads]);
 
   const loadMore = async () => {
     setLoading(true);

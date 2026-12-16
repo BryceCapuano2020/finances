@@ -3,19 +3,19 @@ import type { TxPatch } from "./transactionPatch.ts";
 
 const EVENT = "transactions-edited";
 
-interface ListEdit {
-  ids: string[];
+export interface ListEdit {
+  id: string;
   patch: TxPatch;
 }
 
-export const announceListEdit = (edit?: ListEdit): void => {
-  window.dispatchEvent(new CustomEvent<ListEdit | undefined>(EVENT, { detail: edit }));
+export const announceListEdits = (edits: ListEdit[]): void => {
+  window.dispatchEvent(new CustomEvent<ListEdit[]>(EVENT, { detail: edits }));
 };
 
-export const useListEdits = (onEdit: (edit?: ListEdit) => void): void => {
+export const useListEdits = (onEdits: (edits: ListEdit[]) => void): void => {
   useEffect(() => {
-    const handle = (e: Event) => onEdit((e as CustomEvent<ListEdit | undefined>).detail);
+    const handle = (e: Event) => onEdits((e as CustomEvent<ListEdit[]>).detail);
     window.addEventListener(EVENT, handle);
     return () => window.removeEventListener(EVENT, handle);
-  }, [onEdit]);
+  }, [onEdits]);
 };

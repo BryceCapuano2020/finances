@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { demoSnapshot } from "../src/fixtures.ts";
 import { openLive, respond } from "./liveApi.ts";
 
@@ -35,59 +35,115 @@ test("a palette recategorize updates the live Transactions list at once", async 
   await expect(market.first()).toContainText("Restaurants");
 });
 
-test("a palette recategorize keeps the older pages and the scroll position", async ({ page }) => {
+const bigList = async (
+  page: Page,
+  options: { route: string; marketAt: number; sameCategory?: boolean },
+) => {
   const snap = demoSnapshot();
   const restaurants = snap.categories.find((c) => c.name === "Restaurants");
   const isMarket = (t: { merchant: unknown }) => t.merchant === "Corner Market";
+  const market = snap.transactions.filter(isMarket);
   const template = snap.transactions.find((t) => !isMarket(t));
-  if (!template || !restaurants) throw new Error("fixture changed");
-  const head = snap.transactions.slice(0, 40);
-  const filler = Array.from({ length: 1500 - head.length }, (_, i) => {
+  if (!template || !restaurants || !market[0]) throw new Error("fixture changed");
+  const kind = options.sameCategory ? market[0].categoryId : template.categoryId;
+  const filler = Array.from({ length: 1500 - market.length }, (_, i) => {
     const day = new Date(Date.UTC(2020, 0, 1) - i * 86_400_000).toISOString().slice(0, 10);
-    return { ...template, id: `filler-${i}`, date: day, merchant: `Filler ${i}` };
+    return { ...template, id: `filler-${i}`, date: day, merchant: `Filler ${i}`, categoryId: kind };
   });
-  const all = [...head, ...filler];
-  let patched = false;
-  let served = 0;
-  const rows = () =>
-    all.map((t) => (patched && isMarket(t) ? { ...t, categoryId: restaurants.id } : t));
-  await openLive(page, "/spending/transactions", {
+  const all = [...filler.slice(0, options.marketAt), ...market, ...filler.slice(options.marketAt)];
+  const state = { patched: false, served: 0, zero: 0, top: false };
+  const rows = () => {
+    const base = all.map((t) =>
+      state.patched && isMarket(t) ? { ...t, categoryId: restaurants.id } : t,
+    );
+    const fresh = { ...template, id: "fresh-top", date: "2020-02-01", merchant: "Fresh arrival" };
+    return state.top ? [fresh, ...base] : base;
+  };
+  await openLive(page, options.route.replace("{cat}", market[0].categoryId ?? ""), {
     "GET /api/transactions": (r) => {
       const q = new URL(r.request().url()).searchParams;
       const offset = Number(q.get("offset") ?? 0);
-      served += 1;
-      return r.fulfill({ json: rows().slice(offset, offset + Number(q.get("limit") ?? 500)) });
+      const cats = q.getAll("categoryId");
+      if (offset === 0) state.zero += 1;
+      else state.served += 1;
+      const list = rows().filter((t) => !cats.length || cats.includes(t.categoryId ?? ""));
+      return r.fulfill({ json: list.slice(offset, offset + Number(q.get("limit") ?? 500)) });
     },
     "PATCH /api/transactions": async (r) => {
-      patched = true;
+      state.patched = true;
       await respond(200, { changeId: "c-8", skipped: [] })(r);
     },
   });
-  const rowsLoaded = () => page.locator("[data-tx-id]").count();
+  return state;
+};
+
+const loadOlder = async (page: Page, state: { served: number }) => {
   const older = page.getByRole("button", { name: "Load older transactions" });
   for (let i = 0; i < 2; i += 1) {
     await expect(async () => {
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await older.click({ timeout: 500 });
     }).toPass();
-    await expect.poll(() => served).toBe(i + 2);
+    await expect.poll(() => state.served).toBe(i + 1);
   }
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
-  await page.waitForTimeout(300);
-  const before = await rowsLoaded();
-  const requestsBefore = served;
-  const y = await page.evaluate(() => window.scrollY);
+};
+
+const recategorize = async (page: Page) => {
   await page.keyboard.press("Control+k");
   const input = page.getByLabel("Search pages, merchants and actions");
   await input.fill("recategorize corner market to restaurants");
   await input.press("Enter");
   await expect(page.getByText("Moved Corner Market to Restaurants")).toBeVisible();
+};
+
+const rowsLoaded = (page: Page) => page.locator("[data-tx-id]").count();
+const scrollY = (page: Page) => page.evaluate(() => window.scrollY);
+
+test("a palette recategorize keeps the older pages and the scroll position", async ({ page }) => {
+  const state = await bigList(page, { route: "/spending/transactions", marketAt: 3 });
+  await loadOlder(page, state);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
+  await page.waitForTimeout(300);
+  const before = await rowsLoaded(page);
+  const y = await scrollY(page);
+  const requests = state.zero;
+  await recategorize(page);
   await page.waitForTimeout(500);
-  await expect.poll(() => served).toBe(requestsBefore + 1);
-  expect(await rowsLoaded()).toBe(before);
-  expect(Math.abs((await page.evaluate(() => window.scrollY)) - y)).toBeLessThan(5);
+  expect(state.zero).toBe(requests);
+  expect(await rowsLoaded(page)).toBe(before);
+  expect(Math.abs((await scrollY(page)) - y)).toBeLessThan(5);
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.locator("[data-tx-id]", { hasText: "Corner Market" }).first()).toContainText(
     "Restaurants",
   );
+});
+
+test("a new arrival at the top does not cost the list an older row", async ({ page }) => {
+  const state = await bigList(page, { route: "/spending/transactions", marketAt: 3 });
+  await loadOlder(page, state);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
+  await page.waitForTimeout(300);
+  const before = await rowsLoaded(page);
+  const requests = state.zero;
+  state.top = true;
+  await recategorize(page);
+  await page.waitForTimeout(500);
+  expect(state.zero).toBe(requests);
+  expect(await rowsLoaded(page)).toBe(before);
+});
+
+test("rows past the first page that leave the filter disappear", async ({ page }) => {
+  const state = await bigList(page, {
+    route: "/spending/transactions?cat={cat}",
+    marketAt: 700,
+    sameCategory: true,
+  });
+  await loadOlder(page, state);
+  const market = page.locator("[data-tx-id]", { hasText: "Corner Market" });
+  await expect(async () => {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    expect(await market.count()).toBeGreaterThan(0);
+  }).toPass();
+  await recategorize(page);
+  await expect(market).toHaveCount(0);
 });
