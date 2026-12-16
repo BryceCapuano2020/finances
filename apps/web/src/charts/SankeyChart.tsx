@@ -128,7 +128,10 @@ export const SankeyChart = ({
   const H = layout.height + 12;
   const byId = new Map(layout.nodes.map((n) => [n.id, n]));
   const figure = (id: string): FlowNodeView | undefined => figures.byId.get(id);
-  const valueFor = (n: FlowNode) => figure(n.id)?.valueCents ?? n.valueCents;
+  const valueFor = (n: FlowNode) => {
+    const view = figure(n.id);
+    return (projected ? view?.valueCents : view?.landedCents) ?? n.valueCents;
+  };
   const nodeAmount = (n: FlowNode) => amountOf(n, valueFor(n));
   const litKeys =
     hover !== null && links.some((l) => linkKey(l) === hover)

@@ -97,3 +97,47 @@ describe("cashFlowViews expected income", () => {
     expect(views.soFar.headline.incomeCents).toBe(500100);
   });
 });
+
+describe("cashFlowViews So far labels", () => {
+  const due = ledger({
+    ...snapshot,
+    recurring: [
+      stream({
+        id: "s-pay",
+        categoryId: "pay",
+        merchant: "Employer",
+        amountCents: 500050,
+        lastDate: "2026-12-01",
+        nextDate: "2026-12-20",
+      }),
+    ],
+  });
+  const { soFar } = cashFlowViews(due, "2026-12-01", "2026-12-31", "2026-12-15");
+  const shown = (kind: string) =>
+    soFar.nodes.filter((n) => n.kind === kind).map((n) => n.landedCents);
+
+  it("every labelled figure equals the headline", () => {
+    expect(shown("income")).toEqual([soFar.headline.incomeCents]);
+    expect(shown("saved")).toEqual([soFar.headline.savedCents]);
+    expect(shown("hub")).toEqual([soFar.headline.incomeCents]);
+  });
+
+  it("keeps the expected part drawn and named", () => {
+    const income = soFar.nodes.find((n) => n.kind === "income");
+    expect(income?.projectedCents).toBe(500100);
+  });
+
+  it("does not hide From savings when only the expected paycheck covers spending", () => {
+    const short = ledger({
+      ...due,
+      transactions: [
+        tx({ id: "p1", amountCents: 10000, categoryId: "pay", date: "2026-12-01" }),
+        spend("d1", "2026-12-02", 50000, "dining"),
+      ],
+    });
+    const view = cashFlowViews(short, "2026-12-01", "2026-12-31", "2026-12-15").soFar;
+    expect(view.nodes.find((n) => n.kind === "fromSavings")?.landedCents).toBe(40000);
+    expect(view.nodes.find((n) => n.kind === "saved")).toBeUndefined();
+    expect(view.nodes.find((n) => n.kind === "income")?.projectedCents).toBe(0);
+  });
+});

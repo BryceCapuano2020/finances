@@ -63,7 +63,9 @@ const modeView = (
   projected: boolean,
   incomeFloorCents: number,
   whole: boolean,
+  landedFlow: CashFlow = flow,
 ): CashFlowModeView => {
+  const landedValue = new Map(landedFlow.nodes.map((n) => [n.id, n.valueCents]));
   const income = sumCents(
     flow.nodes
       .filter((n) => n.kind === "income")
@@ -85,7 +87,7 @@ const modeView = (
       landedCents:
         n.kind === "saved"
           ? shownCents(saved, whole)
-          : shownCents(n.valueCents - n.projectedCents, whole),
+          : shownCents(landedValue.get(n.id) ?? 0, whole),
       usualCents: n.usualCents === null ? null : shownCents(n.usualCents, whole),
       avgCents: n.avgCents === null ? null : shownCents(n.avgCents, whole),
       compareCents: compare === null ? null : shownCents(compare, whole),
@@ -123,14 +125,15 @@ export const cashFlowViews = (
   { whole = true, plan = {} }: CashFlowViewOptions = {},
 ): CashFlowViews => {
   const landed = cashFlow(snapshot, from, to, { today, plan, upcomingIncome: false });
-  const drawn = cashFlow(snapshot, from, to, { today, plan });
+  const covered = !landed.nodes.some((n) => n.kind === "fromSavings");
+  const drawn = covered ? cashFlow(snapshot, from, to, { today, plan }) : landed;
   const ahead = cashFlow(snapshot, from, to, { today, plan, projected: true });
   const trailing = cashFlow(snapshot, addDays(to, 1 - TRAILING_DAYS), to);
   const floor = (trailing.incomeCents / (TRAILING_DAYS / DAYS_PER_MONTH)) * MIN_INCOME_SHARE;
   const landedIncome = sumKind(landed, "income");
   const gate = landedIncome >= floor ? 0 : Number.POSITIVE_INFINITY;
   return {
-    soFar: modeView(drawn, false, gate, whole),
+    soFar: modeView(drawn, false, gate, whole, landed),
     projected: modeView(ahead, true, gate, whole),
   };
 };
