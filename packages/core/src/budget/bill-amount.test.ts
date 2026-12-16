@@ -55,8 +55,8 @@ describe("a bill is never hidden for a zero plan", () => {
 });
 
 describe("the edit value is the real budget line", () => {
-  it.each([[0], [null]])("is 0 for plan %s while the amount uses the stream", (plan) => {
-    const snapshot = base(plan);
+  it("is 0 for a line of 0 while the amount uses the stream", () => {
+    const snapshot = base(0);
     const row = billsView(snapshot, "2026-12", day(15)).rows[0];
     expect(row).toMatchObject({ shownCents: 45000, editPlanCents: 0 });
     const fixed = planView(snapshot, "2026-12", { today: day(15) }).sections.find(
@@ -79,5 +79,18 @@ describe("the edit value is the real budget line", () => {
       (s) => s.key === "fixed",
     );
     expect(fixed?.rows[0]).toMatchObject({ planCents: 29000, editPlanCents: 30000 });
+  });
+});
+
+describe("a month with no budget lines", () => {
+  it("edits each bill at its stream amount, and the total equals Bills left", () => {
+    const snapshot = base(null);
+    const view = billsView(snapshot, "2027-01", day(15));
+    expect(view.rows[0]).toMatchObject({ shownCents: 45000, editPlanCents: 45000 });
+    const fixed = planView(snapshot, "2027-01", { today: day(15) }).sections.find(
+      (s) => s.key === "fixed",
+    );
+    expect(fixed?.rows[0]).toMatchObject({ planCents: 45000, editPlanCents: 45000 });
+    expect(view.totalCents).toBe(view.leftCents);
   });
 });
