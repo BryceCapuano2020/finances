@@ -1,4 +1,4 @@
-import { type Period, paceAxis } from "@finances/core";
+import { gapChart, gapSeries, type Period, paceAxis, paceChart } from "@finances/core";
 import {
   type KeyboardEvent,
   type PointerEvent,
@@ -11,10 +11,9 @@ import {
 import { useData } from "../data.tsx";
 import { indexTicks, spreadLabels } from "../lib/chartMath.ts";
 import { formatNet, formatSigned } from "../lib/format.ts";
-import { gapChart, gapSeries, heroGap, type SpendingChart } from "../lib/hero.ts";
+import { heroGap, type SpendingChart } from "../lib/hero.ts";
 import { hoverIndex, hoverLabel, keyStep, tickLabel } from "../lib/heroHover.ts";
 import { leaveRef } from "../lib/motion.ts";
-import { spendChart } from "../lib/spendChart.ts";
 import { EndDot } from "./EndDot.tsx";
 import { Line, ReferenceLine, TodayRule } from "./Marks.tsx";
 import { type EndLabel, EndLabels, PLOT_HEIGHT, XTicks, YTicks } from "./PaceAxes.tsx";
@@ -71,7 +70,7 @@ export const PaceChart = ({
   const gap = gapSeries(current, reference, projection !== null);
   const flat = gapChart(gap.line, gap.projection, length);
   const axis = paceAxis([...current, ...reference, ...(projection ?? [])], planCents);
-  const chart = spendChart({ current, reference, projection, axis, planCents });
+  const chart = paceChart({ current, reference, projection, axis, planCents });
   const referenceTotal = reference.at(-1) ?? 0;
   const fullLine = scaled(difference ? flat.line : chart.line);
   const line = fullLine.slice(from);

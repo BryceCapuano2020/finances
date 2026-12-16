@@ -41,8 +41,6 @@ export const Breakdown = ({ view }: { view: PeriodBreakdown }) => {
   const [openKeys, setOpenKeys] = useState<string[]>([]);
   if (slices.length === 0) return null;
   const month = budgetMonth(period);
-  const peak = Math.max(1, ...slices.map((s) => s.cents));
-  const byAmount = [...slices].sort((a, b) => b.cents - a.cents);
   return (
     <section className="breakdown" aria-label="Breakdown">
       <div className="row-between">
@@ -92,12 +90,12 @@ export const Breakdown = ({ view }: { view: PeriodBreakdown }) => {
                 </button>
               )}
               <span className="bar-track" aria-hidden="true">
-                {s.cents > 0 ? (
+                {s.fill > 0 ? (
                   <span
                     className="bar-fill"
                     style={{
-                      width: `${(s.cents / peak) * 100}%`,
-                      background: `color-mix(in srgb, var(--accent) ${tintFor(byAmount.indexOf(s), slices.length)}%, var(--surface))`,
+                      width: `${s.fill * 100}%`,
+                      background: `color-mix(in srgb, var(--accent) ${tintFor(s.rank, slices.length)}%, var(--surface))`,
                     }}
                   />
                 ) : null}
@@ -124,11 +122,11 @@ export const Breakdown = ({ view }: { view: PeriodBreakdown }) => {
                           </CategoryLink>
                         )}
                         <span className="bar-track" aria-hidden="true">
-                          {c.cents > 0 ? (
+                          {c.fill > 0 ? (
                             <span
                               className="bar-fill"
                               style={{
-                                width: `${(c.cents / peak) * 100}%`,
+                                width: `${c.fill * 100}%`,
                                 background: "color-mix(in srgb, var(--accent) 30%, var(--surface))",
                               }}
                             />

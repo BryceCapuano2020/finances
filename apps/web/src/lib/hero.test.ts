@@ -1,14 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  calendarMonthOf,
-  gapChart,
-  gapSeries,
-  heroChip,
-  heroGap,
-  landedAt,
-  spendingView,
-  tintFor,
-} from "./hero.ts";
+import { calendarMonthOf, heroChip, heroGap, spendingView, tintFor } from "./hero.ts";
 
 describe("heroGap", () => {
   it("subtracts exact cents and rounds once, so the chip and Difference agree", () => {
@@ -96,60 +87,6 @@ describe("spendingView", () => {
     const all = comparePeriod(snapshot, month, snapshot.asOf, "usual", undefined);
     expect(flexible.spentCents).toBeLessThan(all.spentCents);
     expect(flexible.referenceTotalCents).toBeLessThan(all.referenceTotalCents);
-  });
-});
-
-describe("landedAt", () => {
-  it("moves the end of a projection to the headline and keeps the start", () => {
-    expect(landedAt([100, 150, 200], 300)).toEqual([100, 200, 300]);
-    expect(landedAt([100, 150, 200], 200)).toEqual([100, 150, 200]);
-  });
-});
-
-describe("gapSeries", () => {
-  it("is this period minus the comparison, with a flat projection", () => {
-    const { line, projection } = gapSeries([0, 100, 250], [0, 150, 200, 400, 500], true);
-    expect(line).toEqual([0, -50, 50]);
-    expect(projection).toEqual([50, 50, 50]);
-  });
-
-  it("has no projection when it is not shown", () => {
-    expect(gapSeries([0, 100], [0, 80, 90], false).projection).toBeNull();
-  });
-});
-
-describe("gapChart", () => {
-  it("centres zero and mirrors the ticks", () => {
-    const chart = gapChart([0, 5000, -3000], [-3000, -3000], 5);
-    expect(chart.line.map((p) => p.y)).toEqual([0.5, expect.any(Number), expect.any(Number)]);
-    expect(chart.line[1]?.y).toBeLessThan(0.5);
-    expect(chart.line[2]?.y).toBeGreaterThan(0.5);
-    expect(chart.end).toEqual(chart.line[2]);
-    expect(chart.projection?.[0]?.x).toBe(0.5);
-    const cents = chart.ticks.map((t) => t.cents);
-    expect(cents).toContain(0);
-    expect(
-      cents
-        .filter((c) => c > 0)
-        .map((c) => -c)
-        .sort((a, b) => a - b),
-    ).toEqual(cents.filter((c) => c < 0).sort((a, b) => a - b));
-  });
-});
-
-describe("gapChart range", () => {
-  it("covers the projection and rounds up to a symmetric nice range", () => {
-    const chart = gapChart([0, 24600], [24600, 24600], 5);
-    expect(chart.ticks.map((t) => t.cents)).toEqual([-40000, -20000, 0, 20000, 40000]);
-    expect(chart.projection?.every((p) => p.y > 0 && p.y < 0.5)).toBe(true);
-  });
-});
-
-describe("gapChart floor", () => {
-  it("keeps whole dollar ticks when there is no gap", () => {
-    const chart = gapChart([0], null, 2);
-    expect(chart.ticks.every((t) => t.cents % 100 === 0)).toBe(true);
-    expect(new Set(chart.ticks.map((t) => t.cents)).size).toBe(5);
   });
 });
 

@@ -1,9 +1,11 @@
+import { fraction, peakCents } from "../chart.ts";
 import { monthEnd, monthOf } from "../dates.ts";
 import type { Category, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
 import { shownCents, type ViewOptions } from "../views/rounding.ts";
 import { budgetFor } from "./for-month.ts";
+import { isMeaningfulGap } from "./gap-band.ts";
 import { countedIn, expenseTransactions, spendingRowsIn, spentCents } from "./spend.ts";
 
 const BREAKDOWN_SIZE = 5;
@@ -15,6 +17,12 @@ export interface BreakdownSlice {
   cents: number;
   inside?: BreakdownSlice[];
   rows?: Transaction[];
+}
+
+export interface BarSlice extends BreakdownSlice {
+  fill: number;
+  rank: number;
+  inside?: BarSlice[];
 }
 
 export interface HeroFigures {
@@ -39,6 +47,19 @@ const clampToMonth = (today: IsoDate, month: IsoMonth): IsoDate => {
 
 const spentIn = (counted: Transaction[], categoryId: string): number =>
   spentCents(counted.filter((t) => t.categoryId === categoryId));
+
+const withBars = (slices: BreakdownSlice[], peak: number): BarSlice[] => {
+  const bySize = [...slices].sort((a, b) => b.cents - a.cents);
+  return slices.map((slice) => {
+    const { inside, ...rest } = slice;
+    return {
+      ...rest,
+      fill: fraction(slice.cents, peak),
+      rank: bySize.indexOf(slice),
+      ...(inside ? { inside: withBars(inside, peak) } : {}),
+    };
+  });
+};
 
 const breakdownOf = (
   counted: Transaction[],
@@ -73,7 +94,7 @@ const breakdownOf = (
 };
 
 export interface PeriodBreakdown {
-  slices: BreakdownSlice[];
+  slices: BarSlice[];
   totalCents: number;
 }
 
@@ -84,8 +105,9 @@ export const breakdownView = (
   { whole = true }: ViewOptions = {},
 ): PeriodBreakdown => {
   const rows = spendingRowsIn(snapshot, from, to);
+  const slices = breakdownOf(rows, snapshot.categories, whole);
   return {
-    slices: breakdownOf(rows, snapshot.categories, whole),
+    slices: withBars(slices, peakCents(slices.map((s) => s.cents))),
     totalCents: shownCents(spentCents(rows), whole),
   };
 };
@@ -141,4 +163,30 @@ export const heroFigures = (snapshot: Snapshot, month: IsoMonth, today: IsoDate)
     projectedCents: past ? spent : spent + ahead,
     breakdown: breakdownOf(counted, snapshot.categories),
   };
+};
+
+export interface ChangeChip {
+  arrow: "down" | "up";
+  cents: number;
+  tone: "pos" | "neutral";
+}
+
+export const changeChip = (deltaCents: number, usualCents?: number): ChangeChip | null =>
+  shownCents(deltaCents) === 0
+    ? null
+    : {
+        arrow: deltaCents < 0 ? "down" : "up",
+        cents: Math.abs(deltaCents),
+        tone:
+          usualCents !== undefined && !isMeaningfulGap(deltaCents, usualCents)
+            ? "neutral"
+            : deltaCents < 0
+              ? "pos"
+              : "neutral",
+      };
+
+export const landedCurve = (curve: number[], endCents: number): number[] => {
+  const steps = Math.max(1, curve.length - 1);
+  const off = endCents - (curve.at(-1) ?? 0);
+  return curve.map((cents, i) => cents + Math.round((off * i) / steps));
 };
