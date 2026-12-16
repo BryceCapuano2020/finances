@@ -5,9 +5,11 @@ import { d1Ledger, type OverridableLedger } from "../../src/db/ledger.ts";
 import { makeAccount, makeCategory, makeTransaction } from "../builders.ts";
 import { testD1 } from "../d1.ts";
 
-export const dump = async (db: D1Database) => {
+const LEDGER = TRACKED.filter((t) => t.entity !== "connection").map((t) => t.table);
+
+export const dump = async (db: D1Database, tables = LEDGER) => {
   const out: Record<string, unknown[]> = {};
-  for (const { table } of TRACKED) {
+  for (const table of tables) {
     const rows = (await db.prepare(`SELECT * FROM ${table}`).all<Record<string, unknown>>())
       .results;
     out[table] = rows

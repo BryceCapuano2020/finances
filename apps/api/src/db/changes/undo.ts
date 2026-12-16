@@ -1,5 +1,5 @@
 import { type ChangeBatch, type ChangeRow, inverseRows, isStale } from "@finances/core";
-import { byKeys, type ChangeLog, capture } from "./capture.ts";
+import { byKeys, type Capture, type ChangeLog, capture } from "./capture.ts";
 import { changeBatch, parseRecord, type StoredRow, storedRows, toChangeRows } from "./read.ts";
 import { type Restore, restoreStatements } from "./restore.ts";
 import { snapshotSql, storedKeys } from "./snapshot.ts";
@@ -132,18 +132,25 @@ const dependentsOf = (db: D1Database, fresh: StoredRow[]) => {
   };
 };
 
+export interface LoggedWrites {
+  captures: Capture[];
+  statements: D1PreparedStatement[];
+}
+
 export const undoStatements = (
   db: D1Database,
   log: ChangeLog,
   { batch, fresh }: UndoPlan,
   undoId: string,
+  extra: LoggedWrites = { captures: [], statements: [] },
 ) => {
   const dependents = dependentsOf(db, fresh);
   return log.logged(
-    [...keysOf(fresh), ...dependents.captures],
+    [...keysOf(fresh), ...dependents.captures, ...extra.captures],
     [
       ...dependents.deletes,
       ...restoreStatements(db, fresh.map(toRestore)),
+      ...extra.statements,
       db.prepare("UPDATE change_batches SET undone_by = ? WHERE id = ?").bind(undoId, batch.id),
       db.prepare("UPDATE change_batches SET undone_by = NULL WHERE undone_by = ?").bind(batch.id),
     ],
