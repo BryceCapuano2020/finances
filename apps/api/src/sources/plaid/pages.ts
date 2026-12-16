@@ -3,6 +3,7 @@ import type { PlaidTransaction } from "./map.ts";
 
 const PAGE_SIZE = 500;
 const ATTEMPTS = 3;
+const MAX_PAGES = 200;
 const MUTATED = "TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION";
 
 export interface SyncPage {
@@ -50,6 +51,10 @@ const fetchPages = async (api: PlaidApi, accessToken: string, start: string | nu
       options: { include_original_description: true },
     });
     pages.push(page);
+    if (page.has_more && page.next_cursor === cursor)
+      throw new PlaidError("SYNC_CURSOR_STUCK", "Plaid returned the same cursor again", 502);
+    if (page.has_more && pages.length >= MAX_PAGES)
+      throw new PlaidError("SYNC_TOO_MANY_PAGES", `More than ${MAX_PAGES} pages of changes`, 502);
     cursor = page.next_cursor;
     more = page.has_more;
   }

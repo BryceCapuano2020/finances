@@ -35,6 +35,13 @@ export interface Fetched {
   details: ReturnType<typeof accountDetailsById>;
 }
 
+export const fetchAccounts = async (api: PlaidApi, item: PlaidItem, now: Date) => {
+  const { accounts } = await api<{ accounts: PlaidAccount[] }>("/accounts/get", {
+    access_token: item.accessToken,
+  });
+  return mapAccounts(accounts, item.institutionName, now.toISOString());
+};
+
 export const fetchItem = async (api: PlaidApi, item: PlaidItem, now: Date): Promise<Fetched> => {
   const body = { access_token: item.accessToken };
   const [{ accounts }, { item: info }] = await Promise.all([
