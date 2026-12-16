@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { movedCents, rowAmountCents } from "./moved.ts";
+import { movedCents, movedTone, rowAmountCents, rowTone } from "./moved.ts";
 import { changeSummary } from "./summary.ts";
 import type { ChangeBatch, ChangeRow } from "./types.ts";
 import { isUndoable } from "./undoable.ts";
@@ -113,7 +113,7 @@ describe("link summaries", () => {
     expect(isUndoable(batch([bistro("p1", "Sam Poe", 4000)]))).toBe(true);
   });
 
-  it.each([50000, -50000])("a transfer of %i reads as money out, never signed", (cents) => {
+  it.each([50000, -50000])("a transfer of %i is 50000 and neutral", (cents) => {
     const row: ChangeRow = {
       entity: "transfer_link",
       entityId: "manual:t1",
@@ -123,11 +123,15 @@ describe("link summaries", () => {
       label: "Everyday Checking → Rainy Day Savings",
       amountCents: cents,
     };
-    expect(movedCents(batch([row]))).toBe(-50000);
-    expect(rowAmountCents(row)).toBe(-50000);
+    expect(movedCents(batch([row]))).toBe(50000);
+    expect(rowAmountCents(row)).toBe(50000);
+    expect(movedTone(batch([row]))).toBe("neutral");
+    expect(rowTone(row)).toBe("neutral");
   });
 
   it("leaves a payback amount signed", () => {
     expect(rowAmountCents(bistro("p1", "Sam Poe", 4000))).toBe(4000);
+    expect(movedTone(batch([bistro("p1", "Sam Poe", 4000)]))).toBe("in");
+    expect(movedTone(batch([bistro("p1", "Sam Poe", -4000)]))).toBe("out");
   });
 });

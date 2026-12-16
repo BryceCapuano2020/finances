@@ -1,4 +1,5 @@
 import {
+  type AmountTone,
   type Category,
   type ChangeActor,
   type ChangeBatch,
@@ -15,13 +16,15 @@ import {
   linkItem,
   linkStates,
   movedCents,
+  movedTone,
   type NameOf,
   rowAmountCents,
+  rowTone,
   showValue,
   WHOLE_RECORD,
 } from "@finances/core";
 import { monthLabel, shortDate } from "./dates.ts";
-import { moneyOptions, signed } from "./format.ts";
+import { formatCents, moneyOptions, signed } from "./format.ts";
 
 type ActorKind = ChangeActor["kind"];
 
@@ -40,10 +43,16 @@ export interface Money {
   inflow: boolean;
 }
 
-const moneyView = (cents: number | null | undefined): Money | null =>
-  cents === null || cents === undefined ? null : { text: signed(cents), inflow: cents > 0 };
+const moneyView = (cents: number | null | undefined, tone: AmountTone | null): Money | null =>
+  cents === null || cents === undefined || tone === null
+    ? null
+    : {
+        text: tone === "neutral" ? formatCents(cents) : signed(cents),
+        inflow: tone === "in",
+      };
 
-export const batchMoney = (batch: ChangeBatch): Money | null => moneyView(movedCents(batch));
+export const batchMoney = (batch: ChangeBatch): Money | null =>
+  moneyView(movedCents(batch), movedTone(batch));
 
 export interface RowView {
   key: string;
@@ -153,7 +162,7 @@ export const rowView = (
         : fieldLabel(row.field),
     before: whole ? "" : showValue(row.field, row.before, nameOf, moneyOptions()),
     after: whole ? "" : showValue(row.field, row.after, nameOf, moneyOptions()),
-    amount: moneyView(rowAmountCents(row)),
+    amount: moneyView(rowAmountCents(row), rowTone(row)),
   };
 };
 
