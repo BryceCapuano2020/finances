@@ -24,7 +24,7 @@ const LINK_HIT = 8;
 const NODE = 12;
 const BASE_HEIGHT = 420;
 const SLOT = 36;
-const LINE = 13;
+const LINE = 15;
 const LABEL_HIT = 100;
 const CHAR_PX = 6.6;
 const NARROW_CHAR_PX = 6;
@@ -49,7 +49,6 @@ interface Chart {
 }
 
 export interface SankeyProps extends Chart {
-  direct: Chart;
   figures: FlowShown;
   projected: boolean;
   avgLabel: string;
@@ -121,9 +120,8 @@ const Tooltip = ({ at, title, children }: { at: Tip; title: string; children: Re
 );
 
 export const SankeyChart = ({
-  nodes: wideNodes,
-  links: wideLinks,
-  direct,
+  nodes,
+  links,
   figures,
   projected,
   avgLabel,
@@ -137,8 +135,6 @@ export const SankeyChart = ({
   const touched = useRef(false);
   const W = Math.max(MIN_WIDTH, measured);
   const narrow = W < NARROW;
-  const nodes = narrow ? direct.nodes : wideNodes;
-  const links = narrow ? direct.links : wideLinks;
   const labelRoom = narrow ? NARROW_LABEL_ROOM : LABEL_ROOM;
   const layout = layoutSankey(nodes, links, {
     width: W - labelRoom,
@@ -187,7 +183,7 @@ export const SankeyChart = ({
     const py = (e.clientY - box.top) * scale;
     const cost = (n: PlacedNode) =>
       Math.hypot(
-        gapTo(px, n.x - 6, n.x + NODE + 14 + LABEL_HIT),
+        gapTo(px, n.x - 6, n.x + NODE + 14 + hitOf(n)),
         gapTo(py, n.y, n.y + Math.max(n.h, SLOT)),
       ) *
         1000 +
@@ -221,11 +217,16 @@ export const SankeyChart = ({
   const tipLink = tip?.link ? links.find((l) => linkKey(l) === tip.id) : undefined;
   const opened = new Set(nodes.map((n) => n.parent));
   const columns = new Set(nodes.map((n) => n.col)).size;
+  const lastColumn = Math.max(...nodes.map((n) => n.col));
   const step = (W - labelRoom - NODE) / Math.max(1, columns - 1);
   const charPx = narrow ? NARROW_CHAR_PX : CHAR_PX;
   const fits = (n: FlowNode) =>
-    Math.floor((n.col === 3 ? labelRoom - 24 : step - NODE - 12) / charPx);
+    Math.floor((n.col === lastColumn ? labelRoom - 24 : step - NODE - 12) / charPx);
 
+  const hitOf = (n: FlowNode): number =>
+    narrow
+      ? Math.min(LABEL_HIT, Math.max(...nameLines(n).map((l) => l.length), 6) * charPx + 8)
+      : LABEL_HIT;
   const nameLines = (n: FlowNode): string[] =>
     narrow ? wrapName(nodeName(n, true), fits(n)) : [nodeName(n)];
 
@@ -337,9 +338,9 @@ export const SankeyChart = ({
               ) : null}
               <rect
                 x={n.x - 6}
-                y={n.y}
-                width={NODE + 14 + LABEL_HIT}
-                height={Math.max(n.h, SLOT)}
+                y={narrow && n.h > SLOT ? y - SLOT / 2 : n.y}
+                width={NODE + 14 + hitOf(n)}
+                height={narrow && n.h > SLOT ? SLOT : Math.max(n.h, SLOT)}
                 fill="transparent"
               />
               {nameLines(n).map((line, i, all) => (

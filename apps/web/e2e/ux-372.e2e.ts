@@ -167,3 +167,34 @@ test.describe("phone", () => {
       .toBe(true);
   });
 });
+
+test("a day click at 1440 does not scroll the page", async ({ page }) => {
+  await sizeTo(page, 1440);
+  await openDemo(page, "/spending");
+  await page.locator('.cal-day[data-date="2030-12-09"]').click();
+  await page.waitForTimeout(700);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test.describe("phone Cash flow", () => {
+  test.beforeEach(async ({ page }) => {
+    await sizeTo(page, 390);
+    await openDemo(page, "/spending?view=cashflow");
+  });
+
+  test("Money in shows with several income nodes", async ({ page }) => {
+    await expect(page.locator('.sankey-node[data-kind="hub"]')).toHaveCount(1);
+  });
+
+  test("a link tooltip on a phone shows the link's own amount and share", async ({ page }) => {
+    const link = page.locator('.sankey-link[data-target="group:Housing"]');
+    await link.scrollIntoViewIfNeeded();
+    const b = await box(link);
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 3 });
+    const tip = page.locator(".sankey-tip");
+    await expect(tip).toContainText("Money in to Housing");
+    await expect(tip).toContainText("$2,142");
+    await expect(tip).toContainText("67%");
+    await expect(tip).not.toContainText("Expected");
+  });
+});

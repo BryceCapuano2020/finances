@@ -64,9 +64,8 @@ describe("cashFlowViews", () => {
     expect(fromPay.reduce((t, l) => t + l.shownCents, 0)).toBe(300000);
   });
 
-  it("draws no hub for one income node and keeps the straight chart for phones", () => {
+  it("draws no hub for one income node", () => {
     expect(views.soFar.chart.nodes.some((n) => n.kind === "hub")).toBe(false);
-    expect(views.soFar.chartDirect.nodes.some((n) => n.kind === "hub")).toBe(false);
   });
 
   it("rounds the headline once from exact cents", () => {

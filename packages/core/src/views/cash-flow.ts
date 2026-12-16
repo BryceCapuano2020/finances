@@ -1,7 +1,7 @@
 import { addDays } from "../dates.ts";
 import type { IsoDate, Snapshot } from "../domain.ts";
 import { type CashFlow, cashFlow, type FlowKind, type FlowLink } from "../flows/cash-flow.ts";
-import { withoutHub, withoutSingleHub } from "../flows/hub.ts";
+import { withoutSingleHub } from "../flows/hub.ts";
 import {
   differenceCents,
   ratePercent,
@@ -55,7 +55,6 @@ export interface CashFlowModeView {
   nodes: FlowNodeView[];
   links: FlowLink[];
   chart: FlowChartView;
-  chartDirect: FlowChartView;
 }
 
 export interface CashFlowViews {
@@ -109,7 +108,7 @@ const modeView = (
       showValue: n.kind !== "hub",
     };
   });
-  const chartOf = (pick: typeof withoutHub): FlowChartView => {
+  const chartOf = (pick: typeof withoutSingleHub): FlowChartView => {
     const view = pick({ nodes: flow.nodes, links: flow.links });
     const ids = new Set(view.nodes.map((n) => n.id));
     const landedLinks = new Map(
@@ -136,7 +135,6 @@ const modeView = (
       whole,
     ),
     chart: chartOf(withoutSingleHub),
-    chartDirect: chartOf(withoutHub),
     headline: {
       incomeCents: shownCents(income, whole),
       spentCents: shownCents(spent, whole),

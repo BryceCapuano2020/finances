@@ -27,6 +27,7 @@ import { Recent } from "./Recent.tsx";
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const WEEK = 7;
 const HEADROOM = 120;
+const STACKED = "(max-width: 1099px)";
 const GRID_CELLS = WEEK * 6;
 const STEPS: Record<string, number> = {
   ArrowLeft: -1,
@@ -128,7 +129,7 @@ const Calendar = ({ period, lower }: { period: Period; lower: ReactNode }) => {
   const tabStop = days.some((d) => d.date === stop) ? stop : days[0]?.date;
 
   useEffect(() => {
-    if (!selected) return;
+    if (!selected || !window.matchMedia(STACKED).matches) return;
     const list = document.querySelector<HTMLElement>(".day-list");
     const box = list?.getBoundingClientRect();
     if (box && (box.top < 0 || box.top > window.innerHeight - HEADROOM))

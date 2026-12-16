@@ -83,8 +83,7 @@ for (const size of [
       page,
     }) => {
       await open(page);
-      if (size.width < 560) await expect(node(page, "hub")).toHaveCount(0);
-      else await expect(node(page, "hub")).toHaveAttribute("aria-label", /Money in/);
+      await expect(node(page, "hub")).toHaveAttribute("aria-label", /Money in/);
       const netIn = node(page, "in:restaurants");
       await expect(netIn).toHaveAttribute("aria-label", /Restaurants net in \+\$40/);
       await expect(page.locator('.sankey-node[data-id="inc:paycheck"]')).toHaveAttribute(
@@ -134,7 +133,7 @@ for (const size of [
       await open(page);
       await page.getByRole("button", { name: "Categories" }).click();
       await node(page, "cat:groceries").hover();
-      const through = size.width < 560 ? "inc:paycheck" : "hub";
+      const through = "hub";
       const opacity = async (source: string, target: string) =>
         Number(
           await page
