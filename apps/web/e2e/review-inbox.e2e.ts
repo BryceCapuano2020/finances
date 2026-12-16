@@ -83,7 +83,7 @@ test.describe("review inbox keys", () => {
 
   test("keys are ignored while the search input has focus", async ({ page }) => {
     await page.keyboard.press("Meta+k");
-    await page.getByRole("dialog", { name: "Search" }).getByRole("textbox").fill("e");
+    await page.getByRole("dialog", { name: "Search" }).getByRole("combobox").fill("e");
     await page.keyboard.press("e");
     await expect(done(page)).toHaveCount(0);
   });

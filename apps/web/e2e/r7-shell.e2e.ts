@@ -55,7 +55,7 @@ test.describe("layers", () => {
     await page.keyboard.press("Control+k");
     await expect(sheet(page)).toHaveCount(0);
     await expect(palette(page)).toHaveCount(1);
-    await expect(page.getByRole("textbox", { name: /Search pages/ })).toBeFocused();
+    await expect(page.getByRole("combobox", { name: /Search pages/ })).toBeFocused();
     await page.keyboard.press("Control+k");
     await expect(palette(page)).toHaveCount(1);
   });
@@ -101,16 +101,16 @@ test.describe("layers", () => {
     for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowDown");
     const inView = await page.evaluate(() => {
       const list = document.querySelector(".palette-list") as HTMLElement;
-      const row = list.querySelector("[aria-current=true]") as HTMLElement;
+      const row = list.querySelector("[aria-selected=true]") as HTMLElement;
       const a = list.getBoundingClientRect();
       const b = row.getBoundingClientRect();
       return b.top >= a.top - 1 && b.bottom <= a.bottom + 1;
     });
     expect(inView).toBe(true);
     await page.locator(".palette-list .menu-option").nth(1).hover();
-    await expect(page.locator(".palette-list [aria-current=true]")).toHaveCount(1);
+    await expect(page.locator(".palette-list [aria-selected=true]")).toHaveCount(1);
     await expect(page.locator(".palette-list .menu-option").nth(1)).toHaveAttribute(
-      "aria-current",
+      "aria-selected",
       "true",
     );
   });
@@ -141,17 +141,17 @@ test.describe("layers", () => {
 test.describe("search", () => {
   const search = async (page: Page, text: string) => {
     await page.keyboard.press("Control+k");
-    await page.getByRole("textbox", { name: /Search pages/ }).fill(text);
+    await page.getByRole("combobox", { name: /Search pages/ }).fill(text);
   };
 
   test("finds pages without spaces, net worth, categories and accounts", async ({ page }) => {
     await openDemo(page, "/spending");
     await search(page, "cashflow");
-    await expect(palette(page).getByRole("button", { name: /Spending Cash flow/ })).toBeVisible();
-    await page.getByRole("textbox", { name: /Search pages/ }).fill("net worth");
-    await expect(palette(page).getByRole("button", { name: /^Wealth/ })).toBeVisible();
-    await page.getByRole("textbox", { name: /Search pages/ }).fill("groceries");
-    await expect(palette(page).getByRole("button", { name: /Groceries\s*Category/ })).toBeVisible();
+    await expect(palette(page).getByRole("option", { name: /Spending Cash flow/ })).toBeVisible();
+    await page.getByRole("combobox", { name: /Search pages/ }).fill("net worth");
+    await expect(palette(page).getByRole("option", { name: /^Wealth/ })).toBeVisible();
+    await page.getByRole("combobox", { name: /Search pages/ }).fill("groceries");
+    await expect(palette(page).getByRole("option", { name: /Groceries\s*Category/ })).toBeVisible();
   });
 
   test("names the person for a Venmo row, with a readable date and amount", async ({ page }) => {
@@ -166,9 +166,9 @@ test.describe("search", () => {
   test("offers no budget or review actions that go elsewhere", async ({ page }) => {
     await openDemo(page, "/spending");
     await search(page, "review");
-    await expect(palette(page).getByRole("button", { name: /Review transactions/ })).toHaveCount(0);
-    await page.getByRole("textbox", { name: /Search pages/ }).fill("suggest");
-    await expect(palette(page).getByRole("button", { name: /Suggest a budget/ })).toHaveCount(0);
+    await expect(palette(page).getByRole("option", { name: /Review transactions/ })).toHaveCount(0);
+    await page.getByRole("combobox", { name: /Search pages/ }).fill("suggest");
+    await expect(palette(page).getByRole("option", { name: /Suggest a budget/ })).toHaveCount(0);
   });
 
   test("opens while the data loads", async ({ page }) => {

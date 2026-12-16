@@ -1,7 +1,7 @@
 import type { ChangeRecord } from "../changes/types.ts";
 import { type Args, argOf, validateArgs } from "../objects/args.ts";
 import { categoryObject } from "../objects/category.ts";
-import { normalizeTagName } from "../objects/tag.ts";
+import { normalizeTagName, tagNameProblem } from "../objects/tag.ts";
 import { keepByStatement } from "./keep-by-statement.ts";
 import { type Command, type Planned, refused } from "./types.ts";
 
@@ -92,6 +92,8 @@ export const saveTag: Command<TagSave> = {
     if (refusal) return refusal;
     const name = normalizeTagName(input.name);
     if (!name) return refused("invalid_input", "name is required");
+    const problem = tagNameProblem(name);
+    if (problem) return refused("invalid_input", problem);
     if (named && named.id !== input.id)
       return refused("invalid_input", `a tag named ${name} exists`);
     return upsert("tags", input.id, { name });

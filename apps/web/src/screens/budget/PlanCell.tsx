@@ -63,17 +63,19 @@ export const PlanCell = ({
     }
     if (parsed.cents !== cents) {
       onSave(parsed.cents);
-      if (parsed.cents === 0)
-        toast.show(`${name} plan cleared`, {
-          label: "Undo",
-          run: () => onSave(cents),
-          focus: `button[aria-label="Set plan for ${CSS.escape(name)}"]`,
-        });
+      toast.show(parsed.cents === 0 ? `${name} plan cleared` : "Plan saved", {
+        label: "Undo",
+        run: () => onSave(cents),
+        ...(parsed.cents === 0
+          ? { focus: `button[aria-label="Set plan for ${CSS.escape(name)}"]` }
+          : {}),
+      });
     }
     close(focusAfter);
   };
 
-  if (readOnly) return <span className="plan-static num">{formatDollars(shownCents)}</span>;
+  const shown = formatDollars(shownCents);
+  if (readOnly) return <span className="plan-static num">{shown}</span>;
 
   if (open) {
     return (
@@ -116,11 +118,12 @@ export const PlanCell = ({
       ref={trigger}
       type="button"
       className={cents > 0 ? "plan-value num" : "plan-set"}
+      data-length={shown.length > 9 ? "longer" : shown.length > 7 ? "long" : undefined}
       {...action("budget.set-planned")}
       aria-label={cents > 0 ? `Edit plan for ${name}` : `Set plan for ${name}`}
       onClick={() => setOpen(true)}
     >
-      {cents > 0 ? formatDollars(shownCents) : "Set"}
+      {cents > 0 ? shown : "Set"}
     </button>
   );
 };

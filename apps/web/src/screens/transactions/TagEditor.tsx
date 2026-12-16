@@ -1,4 +1,4 @@
-import { normalizeTagName, type Tag } from "@finances/core";
+import { normalizeTagName, type Tag, tagNameProblem } from "@finances/core";
 import { X } from "lucide-react";
 import { useState } from "react";
 import { Reveal } from "../../components/Reveal.tsx";
@@ -19,9 +19,15 @@ export const TagEditor = ({
   const current = tx.tagIds ?? [];
   const byId = new Map(tags.map((t) => [t.id, t]));
   const name = normalizeTagName(text);
+  const [refused, setRefused] = useState<string | null>(null);
 
   const add = async () => {
     if (!name) return;
+    const problem = tagNameProblem(name);
+    if (problem) {
+      setRefused(problem);
+      return;
+    }
     const existing = tags.find((t) => t.name.toLowerCase() === name.toLowerCase());
     const tag = existing ?? (await onCreate(name));
     if (!current.includes(tag.id)) await onSet([...current, tag.id]);
@@ -51,7 +57,11 @@ export const TagEditor = ({
         aria-label="Add tag"
         placeholder="Tag"
         value={text}
-        onChange={(e) => setText(e.target.value.replace(/^#+/, ""))}
+        aria-invalid={refused !== null}
+        onChange={(e) => {
+          setText(e.target.value.replace(/^#+/, ""));
+          setRefused(null);
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
@@ -59,6 +69,11 @@ export const TagEditor = ({
           }
         }}
       />
+      {refused ? (
+        <span className="tag-error" role="alert">
+          {refused}
+        </span>
+      ) : null}
     </div>
   );
 };

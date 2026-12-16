@@ -46,6 +46,9 @@ const isTyping = (target: EventTarget | null): boolean =>
   (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
     target.closest(".menu-popover") !== null);
 
+const focusedRowId = (): string | null =>
+  document.activeElement?.closest("[data-tx-id]")?.getAttribute("data-tx-id") ?? null;
+
 const holds = (group: { items: Transaction[] }, id: string | null): boolean =>
   id !== null && group.items.some((t) => t.id === id);
 
@@ -329,11 +332,12 @@ export const Transactions = () => {
       }
       if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
       const ids = visibleIds;
-      const id = cursorId ?? openId;
+      const focused = focusedRowId();
+      const id = focused ?? cursorId ?? openId;
       const step = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 }[e.key];
       if (step) {
         e.preventDefault();
-        const next = neighborId(ids, openId ?? cursorId, step === 1 ? 1 : -1);
+        const next = neighborId(ids, focused ?? openId ?? cursorId, step === 1 ? 1 : -1);
         setCursorId(next);
         if (openId && next) setOpenId(next);
         setPickerId(null);
@@ -341,13 +345,14 @@ export const Transactions = () => {
         finishNav();
       } else if (e.key === "r" && id) {
         const row = byId.get(id);
-        toggleReviewed(id, true);
-        if (row && !row.reviewed)
+        if (row && !row.reviewed) {
+          toggleReviewed(id, true);
           toast.show(`Reviewed ${displayName(row, allAccounts)}`, {
             label: "Undo",
             run: () => toggleReviewed(id, false),
             focus: `[data-tx-id="${id}"] .check-btn`,
           });
+        }
       } else if (e.key === "c" && cursorId) {
         e.preventDefault();
         setPickerId(cursorId);

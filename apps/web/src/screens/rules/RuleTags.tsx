@@ -1,4 +1,4 @@
-import { normalizeTagName, type Tag } from "@finances/core";
+import { normalizeTagName, type Tag, tagNameProblem } from "@finances/core";
 import { X } from "lucide-react";
 import { useState } from "react";
 import { useEditors } from "../../hooks/useEditors.ts";
@@ -14,9 +14,15 @@ export const RuleTags = ({
 }) => {
   const { createTag } = useEditors();
   const [text, setText] = useState("");
+  const [refused, setRefused] = useState<string | null>(null);
   const add = async () => {
     const name = normalizeTagName(text);
     if (!name) return;
+    const problem = tagNameProblem(name);
+    if (problem) {
+      setRefused(problem);
+      return;
+    }
     const tag =
       tags.find((t) => t.name.toLowerCase() === name.toLowerCase()) ?? (await createTag(name));
     if (!value.includes(tag.id)) onChange([...value, tag.id]);
@@ -56,13 +62,22 @@ export const RuleTags = ({
         aria-label="New tag"
         placeholder="New tag"
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        aria-invalid={refused !== null}
+        onChange={(e) => {
+          setText(e.target.value);
+          setRefused(null);
+        }}
         onKeyDown={(e) => {
           if (e.key !== "Enter") return;
           e.preventDefault();
           add();
         }}
       />
+      {refused ? (
+        <span className="tag-error" role="alert">
+          {refused}
+        </span>
+      ) : null}
     </div>
   );
 };

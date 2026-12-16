@@ -217,7 +217,7 @@ test("palette results are clickable above the scrim", async ({ page }) => {
   await openDemo(page, "/spending");
   await page.keyboard.press("Control+k");
   await page.getByLabel("Search pages, merchants and actions").fill("budg");
-  await page.getByRole("dialog", { name: "Search" }).getByRole("button").first().click();
+  await page.getByRole("dialog", { name: "Search" }).getByRole("option").first().click();
   await expect.poll(() => hash(page)).toBe("#/budget");
   await expect(page.getByRole("dialog", { name: "Search" })).toHaveCount(0);
 });

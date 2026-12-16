@@ -284,7 +284,7 @@ test.describe("numbers agree", () => {
     }));
     const select = page.getByRole("button", { name: /^Account/ }).first();
     await select.click();
-    const options = page.locator(".menu-popover").getByRole("button");
+    const options = page.locator(".menu-popover").getByRole("option");
     await expect(options.filter({ hasText: /2001/ })).toHaveCount(1);
     await expect(options.filter({ hasText: /9999/ })).toHaveCount(0);
     await options.filter({ hasText: /2001/ }).click();

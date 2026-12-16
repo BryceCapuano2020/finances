@@ -128,6 +128,16 @@ describe("tags", () => {
     },
   );
 
+  it("names the problem for a tag name over 30 characters", async () => {
+    const { send } = await setup();
+    await send("POST", "/tags", { name: "Trip" });
+    const long = { name: "x".repeat(31) };
+    for (const res of [send("POST", "/tags", long), send("PATCH", "/tags/manual:id1", long)]) {
+      const { body } = await res;
+      expect(body).toEqual({ error: "Use 30 characters or fewer" });
+    }
+  });
+
   it("rejects a duplicate name", async () => {
     const { send } = await setup();
     await send("POST", "/tags", { name: "Trip" });

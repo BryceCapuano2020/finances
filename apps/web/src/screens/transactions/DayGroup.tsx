@@ -49,10 +49,10 @@ export const DayGroup = memo(
     onClosePicker: () => void;
   }) => (
     <section aria-label={group.date}>
-      <h3 className="day-head">
+      <h2 className="day-head">
         <span>{longDay(group.date)}</span>
         <DaySpend cents={spendCents} />
-      </h3>
+      </h2>
       {group.items.map((t) => (
         <TxRow
           key={t.id}

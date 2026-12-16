@@ -3,6 +3,7 @@ import {
   type SavedFilter,
   type SinkingFund,
   type TransactionQuery,
+  tagNameProblem,
 } from "@finances/core";
 import type { BudgetSettingsInput, ViewSettings } from "../db/ledger-rows.ts";
 import {
@@ -68,9 +69,14 @@ export const parseTransferPair = (body: unknown) => {
     : null;
 };
 
-export const parseTagName = (body: unknown) =>
-  normalizeTagName(parseFields<{ name: string }>(body, { name: isName }, ["name"])?.name ?? "") ||
-  null;
+export const parseTagName = (body: unknown) => {
+  const name = normalizeTagName(
+    parseFields<{ name: string }>(body, { name: isName }, ["name"])?.name ?? "",
+  );
+  if (!name) return { error: "body needs a name" };
+  const problem = tagNameProblem(name);
+  return problem ? { error: problem } : { name };
+};
 
 export const parseTagIds = (body: unknown) =>
   parseFields<{ tagIds: string[] }>(body, { tagIds: listOf(isString) }, ["tagIds"])?.tagIds ?? null;

@@ -12,6 +12,7 @@ import { ToastProvider } from "./components/Toast.tsx";
 import { DataProvider, useData } from "./data.tsx";
 import { useFocusParam } from "./hooks/useFocusParam.ts";
 import { objectOfPath, pageTitle } from "./lib/hashRoute.ts";
+import { objectName } from "./lib/objectName.ts";
 import { needsReviewCount } from "./lib/reviewCount.ts";
 import { useLocation, useRoute, useRouteEffects } from "./router.ts";
 import { Accounts } from "./screens/Accounts.tsx";
@@ -84,9 +85,9 @@ const Frame = ({
 const Shell = () => {
   const location = useLocation();
   const route = location.path;
-  const { snapshot, demo, refreshing } = useData();
+  const { snapshot, demo, refreshing, allAccounts } = useData();
   const object = objectOfPath(route);
-  const title = pageTitle(route, object?.id);
+  const title = pageTitle(route, objectName(object, { ...snapshot, accounts: allAccounts }));
   useRouteEffects(title);
   useFocusParam();
   const Screen = object ? ObjectPage : (SCREENS[route] ?? Dashboard);

@@ -93,7 +93,7 @@ export const Select = ({
     };
     document.addEventListener("pointerdown", away);
     const target =
-      root.current?.querySelector<HTMLElement>('[aria-pressed="true"]') ??
+      root.current?.querySelector<HTMLElement>('[aria-selected="true"]') ??
       root.current?.querySelector<HTMLElement>(".menu-option");
     target?.focus();
     return () => document.removeEventListener("pointerdown", away);
@@ -137,6 +137,7 @@ export const Select = ({
         className="menu-trigger"
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-controls={open ? `${id}-list` : undefined}
         disabled={disabled}
         aria-labelledby={`${id}-label ${id}-value`}
         onClick={() => setOpen(!open)}
@@ -148,13 +149,22 @@ export const Select = ({
       </button>
       {open ? (
         // biome-ignore lint/a11y/noStaticElementInteractions: the popover routes keys to its option buttons
-        <div ref={attachPopover} className="menu-popover" data-owns-keys onKeyDown={onKeyDown}>
+        <div
+          ref={attachPopover}
+          id={`${id}-list`}
+          className="menu-popover"
+          role="listbox"
+          aria-labelledby={`${id}-label`}
+          data-owns-keys
+          onKeyDown={onKeyDown}
+        >
           {options.map((o) => (
             <button
               key={o.value}
               type="button"
               className="menu-option"
-              aria-pressed={o.value === value}
+              role="option"
+              aria-selected={o.value === value}
               disabled={o.disabled ?? false}
               onClick={() => {
                 onChange(o.value);
