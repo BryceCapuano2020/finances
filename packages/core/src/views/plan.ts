@@ -200,7 +200,8 @@ export const planView = (
     if (bill) row.view.editPlanCents = bill.lineCents;
     const used = row.capCents + row.spentCents !== 0;
     const key = sectionOf(c);
-    const loose = !averages && key !== "fixed" && row.view.editPlanCents <= 0;
+    const idle = key === "non_monthly" && !used && !keep?.has(c.id);
+    const loose = !averages && key !== "fixed" && row.view.editPlanCents <= 0 && !idle;
     if (showUnused || keep?.has(c.id) || used) put(loose ? "unplanned" : key, row);
   }
   const lost = spent.get(UNCATEGORIZED_ROW) ?? 0;

@@ -197,6 +197,7 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
                 nodes={shown.nodes}
                 figures={figures}
                 avgLabel={avgLabel}
+                projected={isProjected}
                 selectedId={picked?.id ?? null}
                 onNode={onNode}
               />

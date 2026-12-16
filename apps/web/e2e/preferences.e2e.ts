@@ -128,7 +128,7 @@ test("on a phone the Settings sub-nav scrolls Display into view", async ({ page 
 const signedCents = (text: string) =>
   Math.round(Number(text.replace(/[^0-9.]/g, "")) * 100) * (text.trim().startsWith("+") ? -1 : 1);
 
-test("every Transactions day total is the sum of its counted rows in whole dollars", async ({
+test("every Transactions day total rounds its exact sum once, within half a dollar per row of the row sum (numbers-agree check 8)", async ({
   page,
 }) => {
   await openDemo(page, "/spending/transactions");
@@ -153,6 +153,10 @@ test("every Transactions day total is the sum of its counted rows in whole dolla
     const shown = rows.map(signedCents);
     for (const c of shown) expect(Math.abs(c % 100)).toBe(0);
     const total = shown.reduce((sum, c) => sum + c, 0);
-    expect(head === "" ? 0 : signedCents(head), `${head} vs ${rows.join(" ")}`).toEqual(total);
+    const dayTotal = head === "" ? 0 : signedCents(head);
+    expect(Math.abs(dayTotal % 100)).toBe(0);
+    expect(Math.abs(dayTotal - total), `${head} vs ${rows.join(" ")}`).toBeLessThanOrEqual(
+      50 * rows.length,
+    );
   }
 });

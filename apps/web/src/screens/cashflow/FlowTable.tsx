@@ -15,12 +15,14 @@ export const FlowTable = ({
   nodes,
   figures,
   avgLabel,
+  projected,
   selectedId,
   onNode,
 }: {
   nodes: FlowNode[];
   figures: FlowShown;
   avgLabel: string;
+  projected: boolean;
   selectedId: string | null;
   onNode(node: FlowNode): void;
 }) => {
@@ -39,7 +41,9 @@ export const FlowTable = ({
         <tbody>
           {tableOrder(nodes).map((n) => {
             const shown = figures.byId.get(n.id);
-            const value = shown?.valueCents ?? n.valueCents;
+            const value =
+              (n.kind === "income" && !projected ? shown?.landedCents : shown?.valueCents) ??
+              n.valueCents;
             const usual = shown?.usualCents ?? null;
             const avg = shown?.avgCents ?? null;
             const change = shown?.changeCents ?? null;

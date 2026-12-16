@@ -30,6 +30,7 @@ export interface FlowNodeView {
   categoryId?: string;
   valueCents: number;
   projectedCents: number;
+  landedCents: number;
   usualCents: number | null;
   avgCents: number | null;
   compareCents: number | null;
@@ -63,7 +64,11 @@ const modeView = (
   incomeFloorCents: number,
   whole: boolean,
 ): CashFlowModeView => {
-  const income = sumKind(flow, "income");
+  const income = sumCents(
+    flow.nodes
+      .filter((n) => n.kind === "income")
+      .map((n) => n.valueCents - (projected ? 0 : n.projectedCents)),
+  );
   const spent = sumKind(flow, "group") - sumKind(flow, "netIn");
   const saved = income - spent;
   const compareOf = (n: CashFlow["nodes"][number]) => (projected ? n.avgCents : n.usualCents);
@@ -77,6 +82,7 @@ const modeView = (
       ...n,
       valueCents: shownCents(n.valueCents, whole),
       projectedCents: shownCents(n.projectedCents, whole),
+      landedCents: shownCents(n.valueCents - n.projectedCents, whole),
       usualCents: n.usualCents === null ? null : shownCents(n.usualCents, whole),
       avgCents: n.avgCents === null ? null : shownCents(n.avgCents, whole),
       compareCents: compare === null ? null : shownCents(compare, whole),
@@ -114,13 +120,14 @@ export const cashFlowViews = (
   { whole = true, plan = {} }: CashFlowViewOptions = {},
 ): CashFlowViews => {
   const landed = cashFlow(snapshot, from, to, { today, plan, upcomingIncome: false });
+  const drawn = cashFlow(snapshot, from, to, { today, plan });
   const ahead = cashFlow(snapshot, from, to, { today, plan, projected: true });
   const trailing = cashFlow(snapshot, addDays(to, 1 - TRAILING_DAYS), to);
   const floor = (trailing.incomeCents / (TRAILING_DAYS / DAYS_PER_MONTH)) * MIN_INCOME_SHARE;
   const landedIncome = sumKind(landed, "income");
   const gate = landedIncome >= floor ? 0 : Number.POSITIVE_INFINITY;
   return {
-    soFar: modeView(landed, false, gate, whole),
+    soFar: modeView(drawn, false, gate, whole),
     projected: modeView(ahead, true, gate, whole),
   };
 };

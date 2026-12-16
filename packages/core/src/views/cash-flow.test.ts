@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ledger, spend } from "../budget/fixtures.ts";
-import { category, tx } from "../insights/testkit.ts";
+import { category, stream, tx } from "../insights/testkit.ts";
 import { cashFlowViews } from "./cash-flow.ts";
 
 const snapshot = ledger({
@@ -61,5 +61,37 @@ describe("cashFlowViews", () => {
       "2026-12-15",
     );
     expect(none.soFar.headline.ratePercent).toBeNull();
+  });
+});
+
+describe("cashFlowViews expected income", () => {
+  const due = ledger({
+    ...snapshot,
+    recurring: [
+      stream({
+        id: "s-pay",
+        categoryId: "pay",
+        merchant: "Employer",
+        amountCents: 500050,
+        lastDate: "2026-12-01",
+        nextDate: "2026-12-20",
+      }),
+    ],
+  });
+  const views = cashFlowViews(due, "2026-12-01", "2026-12-31", "2026-12-15");
+
+  it("so far keeps the paycheck still due on the income node", () => {
+    const node = views.soFar.nodes.find((n) => n.kind === "income");
+    expect(node?.projectedCents).toBe(500100);
+    expect(node?.valueCents).toBe(1000100);
+  });
+
+  it("so far gives the landed part of the income node", () => {
+    const node = views.soFar.nodes.find((n) => n.kind === "income");
+    expect(node?.landedCents).toBe(500100);
+  });
+
+  it("so far headline counts only income that landed", () => {
+    expect(views.soFar.headline.incomeCents).toBe(500100);
   });
 });

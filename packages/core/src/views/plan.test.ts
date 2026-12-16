@@ -315,3 +315,23 @@ describe("Hidden row in plan mode", () => {
     expect(row).toMatchObject({ hidden: true, spentCents: 2500 });
   });
 });
+
+describe("idle non-monthly rows", () => {
+  const view = planView(
+    ledger({
+      asOf: "2026-12-15",
+      categories: [
+        category({ id: "idle", variability: "non_monthly" }),
+        category({ id: "paid", variability: "non_monthly" }),
+      ],
+      transactions: [spend("1", "2026-12-02", 4000, "paid")],
+    }),
+    "2026-12",
+  );
+  const rows = (key: string) => view.sections.find((s) => s.key === key)?.rows.map((r) => r.id);
+
+  it("keeps a row with no plan and no spend out of Unplanned", () => {
+    expect(rows("unplanned")).toEqual(["paid"]);
+    expect(rows("non_monthly")).toEqual(["idle"]);
+  });
+});
