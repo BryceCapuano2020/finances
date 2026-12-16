@@ -52,3 +52,37 @@ test("a date edit on the last loaded row does not move the next page cursor", as
   await expect(page.locator('[data-tx-id="row-0519"]')).toHaveCount(1);
   await expect(page.locator(`[data-tx-id="${last.id}"]`)).toHaveCount(1);
 });
+
+test("an edit made while an older page loads survives the page", async ({ page }) => {
+  const first = rowsFrom(0, PAGE);
+  const edited = first.at(-2);
+  if (!edited) throw new Error("no rows");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await openLive(page, "/spending/transactions", {
+    "GET /api/transactions": async (r) => {
+      const before = new URL(r.request().url()).searchParams.get("before");
+      if (!before) return r.fulfill({ json: first });
+      await held;
+      return r.fulfill({ json: rowsFrom(PAGE, 20) });
+    },
+    [`PATCH /api/transactions/${edited.id}`]: respond(200, {}),
+  });
+  await (await showAll(page)).click();
+  await expect(page.getByRole("button", { name: "Loading" })).toBeVisible();
+  const row = page.locator(`[data-tx-id="${edited.id}"]`);
+  await row.scrollIntoViewIfNeeded();
+  await row.locator("[data-tx-open]").click();
+  const drawer = page.locator(".drawer");
+  await drawer.getByRole("button", { name: /^Date / }).click();
+  await drawer.locator('input[type="date"]').fill("2030-12-10");
+  await drawer.locator('input[type="date"]').press("Enter");
+  const moved = page.locator(`section[aria-label="2030-12-10"] [data-tx-id="${edited.id}"]`);
+  await expect(moved).toHaveCount(1);
+  release();
+  await expect(page.locator('[data-tx-id="row-0519"]')).toHaveCount(1);
+  await expect(moved).toHaveCount(1);
+  await expect(row).toHaveCount(1);
+});

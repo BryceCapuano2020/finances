@@ -83,9 +83,11 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
       const page = await fetchPage(cursor.current);
       cursor.current = page.at(-1) ?? cursor.current;
       const known = new Set(live.map((t) => t.id));
-      const fresh = page.filter((t) => !known.has(t.id));
-      setLive([...live, ...fresh]);
-      setDone(page.length < PAGE_SIZE || fresh.length === 0);
+      setLive((list) => {
+        const shown = new Set(list.map((t) => t.id));
+        return [...list, ...page.filter((t) => !shown.has(t.id))];
+      });
+      setDone(page.length < PAGE_SIZE || page.every((t) => known.has(t.id)));
       setError("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Request failed");
