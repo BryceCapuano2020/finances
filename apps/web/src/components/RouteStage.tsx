@@ -7,7 +7,7 @@ import {
   useRef,
 } from "react";
 import { exitMs } from "../lib/motion.ts";
-import { readLocation } from "../router.ts";
+import { readLocation, subscribeLocation } from "../router.ts";
 
 const HOLD_LIMIT_MS = 1200;
 
@@ -105,9 +105,11 @@ export const RouteStage = ({ routeKey, children }: { routeKey: string; children:
       el.setAttribute("data-hold", "");
       limit.current = setTimeout(() => release.current(), HOLD_LIMIT_MS);
     };
-    window.addEventListener("hashchange", hold);
+    const stop = subscribeLocation((event) => {
+      if (event.type === "hashchange") hold();
+    });
     return () => {
-      window.removeEventListener("hashchange", hold);
+      stop();
       clearTimeout(limit.current);
     };
   }, []);

@@ -371,6 +371,37 @@ for (const mode of ["demo", "live"] as const) {
   });
 }
 
+const COLD_REVIEW_LIMIT_MS = 200;
+
+const routeTimes = (page: Page) =>
+  page.evaluate(() =>
+    (window.__ingotMetrics ?? []).filter((p) => p.action === "nav.route").map((p) => p.durationMs),
+  );
+
+test("nav.route (cold into Review)", async ({ browser }) => {
+  const runs: number[] = [];
+  for (let round = 0; round < RUNS; round++) {
+    const context = await browser.newContext({
+      baseURL: test.info().project.use.baseURL,
+      viewport: { width: 1280, height: 800 },
+      timezoneId: "UTC",
+    });
+    const page = await context.newPage();
+    await open(page, "demo", "/spending");
+    await page.waitForTimeout(SETTLE_WAIT_MS);
+    await page.evaluate(() => {
+      window.location.hash = "/review";
+    });
+    await expect.poll(async () => (await routeTimes(page)).length).toBeGreaterThan(0);
+    runs.push((await routeTimes(page))[0]);
+    await context.close();
+  }
+  console.log(
+    `MEDIAN demo nav.route (cold into Review) ${median(runs)} runs ${JSON.stringify(runs)}`,
+  );
+  expect(median(runs)).toBeLessThanOrEqual(COLD_REVIEW_LIMIT_MS);
+});
+
 const SLOW_EVENT_MS = 40;
 
 test.describe("attribution", () => {

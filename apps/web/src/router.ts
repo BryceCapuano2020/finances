@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { buildHash, parseHash, redirectFor, redirectHash } from "./lib/hashRoute.ts";
 
 export interface Location {
@@ -39,19 +39,41 @@ export const replace = (hash: string): void => {
   announce();
 };
 
-export const useLocation = (): Location => {
-  const [location, setLocation] = useState(readLocation);
-  useEffect(() => {
-    const update = () => setLocation(readLocation());
-    window.addEventListener("hashchange", update);
-    window.addEventListener(PARAMS_EVENT, update);
-    return () => {
-      window.removeEventListener("hashchange", update);
-      window.removeEventListener(PARAMS_EVENT, update);
-    };
-  }, []);
+type Listener = (event: Event) => void;
+
+const listeners = new Set<Listener>();
+
+const notify = (event: Event) => {
+  for (const listener of [...listeners]) listener(event);
+};
+
+export const subscribeLocation = (listener: Listener): (() => void) => {
+  if (listeners.size === 0) {
+    window.addEventListener("hashchange", notify);
+    window.addEventListener(PARAMS_EVENT, notify);
+  }
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size > 0) return;
+    window.removeEventListener("hashchange", notify);
+    window.removeEventListener(PARAMS_EVENT, notify);
+  };
+};
+
+let cached: { hash: string; location: Location } | null = null;
+
+const snapshot = (): Location => {
+  if (cached?.hash === window.location.hash) return cached.location;
+  const location = readLocation();
+  cached = { hash: window.location.hash, location };
   return location;
 };
+
+const serverSnapshot = (): Location => readLocation();
+
+export const useLocation = (): Location =>
+  useSyncExternalStore(subscribeLocation, snapshot, serverSnapshot);
 
 export const useRoute = (): string => useLocation().path;
 
