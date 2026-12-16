@@ -161,11 +161,14 @@ export const Panel = ({
   };
 
   const toggleSpending = (hidden: boolean) => {
-    toast.show(`${hidden ? "Excluded" : "Included"} ${title}`, {
+    const id = toast.show(`${hidden ? "Excluded" : "Included"} ${title}`, {
       label: "Undo",
       run: () => onSave({ countAsSpending: hidden }).catch(fail),
     });
-    return onSave({ countAsSpending: !hidden }).catch(fail);
+    return onSave({ countAsSpending: !hidden }).catch((e) => {
+      toast.dismiss(id);
+      fail(e);
+    });
   };
 
   const toggleReviewed = (reviewed: boolean) => {

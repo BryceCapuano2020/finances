@@ -3,6 +3,7 @@ import type { FlowLink, FlowNode } from "./cashflow.ts";
 import { setShowCents } from "./format.ts";
 import {
   activitySorts,
+  columnSpans,
   ellipsize,
   linkKey,
   nodeTone,
@@ -11,6 +12,8 @@ import {
   sliderMaxDollars,
   tableOrder,
   visibleFlow,
+  widestWord,
+  wrapName,
 } from "./sankeyView.ts";
 
 const node = (
@@ -143,5 +146,63 @@ describe("signedCents", () => {
     expect(signedCents(-6624)).toBe("$66.24");
     expect(signedCents(1500)).toBe("+$15.00");
     setShowCents(false);
+  });
+});
+
+const px = (text: string) => text.length * 6;
+
+describe("wrapName", () => {
+  it("wraps on spaces and leaves short names alone", () => {
+    expect(wrapName("Coffee shops", 80, px, 2)).toEqual(["Coffee shops"]);
+    expect(wrapName("Gas & electric", 60, px, 2)).toEqual(["Gas &", "electric"]);
+  });
+
+  it("never breaks inside a word", () => {
+    expect(wrapName("Uncategorized", 100, px, 2)).toEqual(["Uncategorized"]);
+    expect(wrapName("Uncategorized", 40, px, 2)).toEqual(["Uncat\u2026"]);
+  });
+});
+
+describe("columnSpans", () => {
+  it("shares spare room equally and scales down when short", () => {
+    expect(columnSpans([40, 60], 120, 100)).toEqual([50, 70]);
+    expect(columnSpans([60, 60], 60, 100)).toEqual([30, 30]);
+  });
+
+  const normal = [70, 51, 90, 90];
+  const cases = [
+    { width: 390, available: 324 },
+    { width: 375, available: 309 },
+  ];
+  for (const { width, available } of cases) {
+    for (const [name, at] of [
+      ["first", 0],
+      ["middle", 2],
+      ["last", 3],
+    ] as const) {
+      for (const word of [34, 76]) {
+        it(`keeps the other columns whole with a ${word} character word in the ${name} column at ${width}`, () => {
+          const needs = normal.map((n, i) => (i === at ? word * 6 + 14 : n));
+          const spans = columnSpans(needs, available, available * 0.28 + 14);
+          spans.forEach((span, i) => {
+            if (i === at) expect(span).toBeGreaterThan(0);
+            else expect(span).toBeGreaterThanOrEqual(normal[i] ?? 0);
+          });
+          expect(spans.reduce((sum, n) => sum + n, 0)).toBeCloseTo(available);
+        });
+      }
+    }
+  }
+
+  it("falls back to a shared split when normal words do not fit", () => {
+    const spans = columnSpans([100, 100, 100, 500], 200, 150);
+    expect(spans.reduce((sum, n) => sum + n, 0)).toBeCloseTo(200);
+    for (const span of spans) expect(span).toBeGreaterThan(0);
+  });
+});
+
+describe("widestWord", () => {
+  it("measures the longest word", () => {
+    expect(widestWord("Gas & electric", px)).toBe(48);
   });
 });

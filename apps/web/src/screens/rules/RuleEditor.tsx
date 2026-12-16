@@ -7,7 +7,7 @@ import {
   type Tag,
 } from "@finances/core";
 import { X } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { MoneyInput } from "../../components/MoneyField.tsx";
 import { Select, type SelectOption } from "../../components/Select.tsx";
@@ -176,7 +176,11 @@ export const RuleEditor = ({
   const [shown, setShown] = useState<Set<Field>>(() => usedFields(draft));
   const [all, setAll] = useState(false);
   const merchant = useRef<HTMLInputElement>(null);
-  const root = useRef<HTMLElement>(null);
+  const root = useRef<HTMLElement | null>(null);
+  const attachRoot = useCallback((el: HTMLElement | null) => {
+    root.current = el;
+    return leaveRef(el);
+  }, []);
   const afterRender = useRef<(() => void) | null>(null);
   useEffect(() => {
     afterRender.current?.();
@@ -281,10 +285,7 @@ export const RuleEditor = ({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape closes the editor from any field
     <aside
-      ref={(el) => {
-        root.current = el;
-        return leaveRef(el);
-      }}
+      ref={attachRoot}
       className="rules-editor"
       aria-label={title}
       onKeyDown={(e) => {

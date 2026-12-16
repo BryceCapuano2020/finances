@@ -132,6 +132,46 @@ test("hiding from reports toasts with Undo", async ({ page }) => {
   await expect.poll(() => sent.at(-1)?.body).toEqual({ countAsSpending: true });
 });
 
+test("a failed hide drops the Excluded toast and shows the error", async ({ page }) => {
+  const drawer = await openRow(page);
+  await page.route(
+    (url) => url.pathname.startsWith("/api/transactions/"),
+    (route) =>
+      route.request().method() === "PATCH"
+        ? route.fulfill({ status: 500, body: '{"error":"boom"}' })
+        : route.fallback(),
+  );
+  const hide = drawer.getByRole("button", { name: "Hide from reports" });
+  await hide.click();
+  await expect(drawer.getByRole("alert")).toContainText("Could not save");
+  await expect(page.locator(".toast")).toHaveCount(0);
+  await expect(hide).toHaveAttribute("aria-pressed", "false");
+});
+
+test("Undo while the hide is still saving ends included, also after a reload", async ({ page }) => {
+  const drawer = await openRow(page);
+  await page.route(
+    (url) => url.pathname.startsWith("/api/transactions/"),
+    async (route) => {
+      if (route.request().method() !== "PATCH") return route.fallback();
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      return route.fallback();
+    },
+  );
+  const id = await page.locator(".tx-block").first().getAttribute("data-tx-id");
+  const hide = drawer.getByRole("button", { name: "Hide from reports" });
+  await hide.click();
+  await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
+  await expect(hide).toHaveAttribute("aria-pressed", "false");
+  await page.waitForTimeout(2500);
+  await page.reload();
+  await page.locator(".tx-block", { has: page.locator(`[data-tx-id="${id}"]`) }).count();
+  await page.locator(`[data-tx-id="${id}"] [data-tx-open]`).click();
+  await expect(
+    page.locator(".drawer").getByRole("button", { name: "Hide from reports" }),
+  ).toHaveAttribute("aria-pressed", "false");
+});
+
 test("recurring turns off a detected stream", async ({ page }) => {
   const sent = writes(page);
   const drawer = await openRow(page, "Ironworks Gym");

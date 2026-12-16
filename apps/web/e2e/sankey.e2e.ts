@@ -257,3 +257,100 @@ test("the demo cash flow opens and draws every column", async ({ page }) => {
   await expect(page.locator(".sankey-node[data-kind='group']").first()).toBeVisible();
   await expect(page.locator(".sankey-node[data-kind='saved']")).toBeVisible();
 });
+
+const LONG = "Home and garden improvement supplies";
+
+test.describe("a very long category name", () => {
+  const longSnapshot = (name = LONG) => {
+    const snapshot = messySnapshot();
+    return {
+      ...snapshot,
+      categories: snapshot.categories.map((c) => (c.id === "groceries" ? { ...c, name } : c)),
+    };
+  };
+  const labelsFor = (page: Page) =>
+    page.locator(".sankey-label").evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        const wrap = document.querySelector(".sankey-wrap")?.getBoundingClientRect();
+        return { text: el.textContent ?? "", inside: r.right <= (wrap?.right ?? 0) + 0.5 };
+      }),
+    );
+  const openLong = async (page: Page, name = LONG) => {
+    await openLive(page, "/plan/cash-flow", {
+      "GET /api/snapshot": (r) =>
+        r.fulfill({ contentType: "application/json", body: JSON.stringify(longSnapshot(name)) }),
+    });
+    await page.getByRole("button", { name: "Categories" }).click();
+    await expect(node(page, "cat:groceries")).toBeVisible();
+  };
+
+  test.describe("at 1440px", () => {
+    test.use({ viewport: { width: 1440, height: 900 } });
+    test("is cut with an ellipsis inside the chart", async ({ page }) => {
+      await openLong(page);
+      const long = (await labelsFor(page)).filter((l) => LONG.startsWith(l.text.replace("…", "")));
+      expect(long.length).toBeGreaterThan(0);
+      expect(long.every((l) => l.inside)).toBe(true);
+      expect(long.some((l) => l.text.endsWith("…"))).toBe(true);
+    });
+  });
+
+  const wordIn = (column: "first" | "middle" | "last", word: string) => {
+    const snapshot = demoSnapshot();
+    return {
+      ...snapshot,
+      categories: snapshot.categories.map((cat) =>
+        column === "first" && cat.id === "paycheck"
+          ? { ...cat, name: word }
+          : column === "middle" && cat.group === "Food"
+            ? { ...cat, group: word }
+            : column === "last" && cat.id === "groceries"
+              ? { ...cat, name: word }
+              : cat,
+      ),
+    };
+  };
+
+  for (const width of [390, 375]) {
+    test.describe(`at ${width}px`, () => {
+      test.use({ viewport: { width, height: 844 } });
+
+      for (const column of ["first", "middle", "last"] as const) {
+        for (const length of [34, 76]) {
+          test(`a ${length} character word in the ${column} column ellipsizes alone`, async ({
+            page,
+          }) => {
+            const word = `Q${"x".repeat(length - 1)}`;
+            await openLive(page, "/plan/cash-flow", {
+              "GET /api/snapshot": (r) =>
+                r.fulfill({
+                  contentType: "application/json",
+                  body: JSON.stringify(wordIn(column, word)),
+                }),
+            });
+            await page.getByRole("button", { name: "Categories" }).click();
+            await expect(node(page, "cat:groceries")).toBeVisible();
+            const texts = (await labelsFor(page)).map((l) => l.text);
+            const others = texts.filter((t) => !t.startsWith("Q"));
+            expect(others.filter((t) => t.includes("\u2026"))).toEqual([]);
+            const whole = ["Housing", "Saved", "Rent", "Lifestyle", "Uncategorized"];
+            if (column !== "first") whole.push("Paychecks");
+            for (const text of whole) expect(texts).toContain(text);
+            expect(texts.some((t) => t.startsWith("Q") && t.endsWith("\u2026"))).toBe(true);
+            const lefts = await page
+              .locator(".sankey-node rect:first-child")
+              .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left));
+            expect(Math.min(...lefts)).toBeGreaterThanOrEqual(0);
+          });
+        }
+      }
+
+      test("a long multi-word name keeps the other labels whole", async ({ page }) => {
+        await openLong(page);
+        const texts = (await labelsFor(page)).map((l) => l.text);
+        for (const whole of ["Paychecks", "Food", "Rent"]) expect(texts).toContain(whole);
+      });
+    });
+  }
+});

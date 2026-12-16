@@ -11,23 +11,36 @@ import {
 import type { FlowNode, FlowShown } from "../lib/cashflow.ts";
 import { formatDollars, formatNet, formatSigned } from "../lib/format.ts";
 import { layoutSankey, type PlacedNode } from "../lib/sankeyLayout.ts";
-import { ellipsize, linkKey, nodeTone, pathKeys } from "../lib/sankeyView.ts";
+import {
+  columnSpans,
+  ellipsize,
+  linkKey,
+  nodeTone,
+  pathKeys,
+  widestWord,
+  wrapName,
+} from "../lib/sankeyView.ts";
 import { DirectLabel } from "./Axes.tsx";
 import { PlotFrame } from "./PlotFrame.tsx";
+import { measureWith, useFontsReady } from "./textWidth.ts";
 import { useWidth } from "./useWidth.ts";
 
 const NARROW = 560;
 const LABEL_ROOM = 176;
-const NARROW_LABEL_ROOM = 112;
+const CHAR_PX = 6.6;
+const CAP_SHARE = 0.28;
+const NARROW_FONT = 11;
+const LABEL_GAP = 5;
+const LABEL_PAD = 1;
 const MIN_WIDTH = 240;
 const LINK_HIT = 8;
-const NODE = 12;
+const NARROW_LINK_HIT = 24;
+const WIDE_NODE = 12;
+const NARROW_NODE = 8;
 const BASE_HEIGHT = 420;
 const SLOT = 36;
 const LINE = 15;
 const LABEL_HIT = 100;
-const CHAR_PX = 6.6;
-const NARROW_CHAR_PX = 6;
 const MAX_NAME_LINES = 2;
 
 const FILL: Record<FlowNode["kind"], string> = {
@@ -72,16 +85,6 @@ interface Point {
 const nodeName = (n: FlowNode, narrow = false) =>
   n.kind === "netIn" && !narrow ? `${n.label} net in` : n.label;
 
-const wrapName = (name: string, fit: number): string[] => {
-  const lines: string[] = [];
-  for (const word of name.split(" ")) {
-    const last = lines.at(-1);
-    if (last !== undefined && last.length + 1 + word.length <= fit)
-      lines[lines.length - 1] = `${last} ${word}`;
-    else lines.push(word);
-  }
-  return lines.slice(0, MAX_NAME_LINES);
-};
 const amountOf = (n: FlowNode, cents: number) =>
   n.kind === "netIn"
     ? formatNet(-cents)
@@ -130,18 +133,44 @@ export const SankeyChart = ({
   onNode,
 }: SankeyProps) => {
   const [ref, measured] = useWidth();
+  useFontsReady();
   const [hover, setHover] = useState<string | null>(null);
   const [tip, setTip] = useState<Tip | null>(null);
   const touched = useRef(false);
   const W = Math.max(MIN_WIDTH, measured);
   const narrow = W < NARROW;
-  const labelRoom = narrow ? NARROW_LABEL_ROOM : LABEL_ROOM;
+  const NODE = narrow ? NARROW_NODE : WIDE_NODE;
+  const label = measureWith(NARROW_FONT, 400);
+  const value = measureWith(NARROW_FONT, 600);
+  const shownCols = [...new Set(nodes.map((n) => n.col))].sort((a, b) => a - b);
+  const lastColumn = shownCols.at(-1) ?? 0;
+  const cap = W * CAP_SHARE;
+  const needOf = (col: number): number =>
+    Math.max(
+      0,
+      ...nodes
+        .filter((n) => n.col === col)
+        .map((n) =>
+          Math.max(widestWord(nodeName(n, true), label), value(amountOf(n, n.valueCents))),
+        ),
+    );
+  const overhead = NODE + LABEL_GAP + LABEL_PAD;
+  const allSpans = narrow
+    ? columnSpans(
+        shownCols.map((col) => needOf(col) + overhead),
+        W,
+        cap + overhead,
+      )
+    : undefined;
+  const labelRoom = allSpans ? (allSpans.at(-1) ?? 0) - NODE : LABEL_ROOM;
+  const spans = allSpans?.slice(0, -1);
   const layout = layoutSankey(nodes, links, {
     width: W - labelRoom,
     height: BASE_HEIGHT,
     nodeWidth: NODE,
     gap: 14,
     slot: SLOT,
+    ...(spans && { spans }),
   });
   const H = layout.height + 12;
   const byId = new Map(layout.nodes.map((n) => [n.id, n]));
@@ -216,19 +245,20 @@ export const SankeyChart = ({
   const tipNode = tip && !tip.link ? byId.get(tip.id) : undefined;
   const tipLink = tip?.link ? links.find((l) => linkKey(l) === tip.id) : undefined;
   const opened = new Set(nodes.map((n) => n.parent));
-  const columns = new Set(nodes.map((n) => n.col)).size;
-  const lastColumn = Math.max(...nodes.map((n) => n.col));
-  const step = (W - labelRoom - NODE) / Math.max(1, columns - 1);
-  const charPx = narrow ? NARROW_CHAR_PX : CHAR_PX;
-  const fits = (n: FlowNode) =>
-    Math.floor((n.col === lastColumn ? labelRoom - 24 : step - NODE - 12) / charPx);
-
+  const roomOf = (n: FlowNode): number => {
+    const index = shownCols.indexOf(n.col);
+    return n.col === lastColumn
+      ? labelRoom - LABEL_GAP - LABEL_PAD
+      : (spans?.[index] ?? 0) - NODE - LABEL_GAP - LABEL_PAD;
+  };
+  const wideColumns = shownCols.length;
+  const wideStep = (W - labelRoom - NODE) / Math.max(1, wideColumns - 1);
+  const wideFits = (n: FlowNode) =>
+    Math.floor((n.col === lastColumn ? labelRoom - 24 : wideStep - NODE - 12) / CHAR_PX);
   const hitOf = (n: FlowNode): number =>
-    narrow
-      ? Math.min(LABEL_HIT, Math.max(...nameLines(n).map((l) => l.length), 6) * charPx + 8)
-      : LABEL_HIT;
+    narrow ? Math.min(LABEL_HIT, Math.max(...nameLines(n).map(label), 24) + 8) : LABEL_HIT;
   const nameLines = (n: FlowNode): string[] =>
-    narrow ? wrapName(nodeName(n, true), fits(n)) : [nodeName(n)];
+    narrow ? wrapName(nodeName(n, true), roomOf(n), label, MAX_NAME_LINES) : [nodeName(n)];
 
   if (layout.nodes.length === 0) return <p className="muted pad">No cash flow</p>;
   return (
@@ -272,8 +302,9 @@ export const SankeyChart = ({
               fill={tintOf(tone, target.col >= 2 ? target.kind : source.kind)}
               fillOpacity={tracing ? (on ? 0.42 : 0.06) : base}
               stroke="transparent"
-              strokeWidth={LINK_HIT}
+              strokeWidth={narrow ? NARROW_LINK_HIT : LINK_HIT}
               onPointerMove={(e) => show(linkKey(l), e, linkKey(l))}
+              onPointerDown={(e) => show(linkKey(l), e, linkKey(l))}
             />
           );
         })}
@@ -281,7 +312,7 @@ export const SankeyChart = ({
           const tone = toneOf(n);
           const fill = tintOf(tone, n.kind);
           const ratio = Math.min(1, n.projectedCents / Math.max(1, n.valueCents));
-          const x = n.x + NODE + 8;
+          const x = n.x + NODE + (narrow ? LABEL_GAP : 8);
           const y = n.h >= SLOT + 8 ? n.y + n.h / 2 : n.y + SLOT / 2;
           const change = tone ? (figure(n.id)?.changeCents ?? null) : null;
           const semantics = (node: FlowNode) =>
@@ -350,7 +381,7 @@ export const SankeyChart = ({
                   y={y - 8 - (all.length - 1 - i) * LINE}
                   className="sankey-label halo"
                 >
-                  {i === all.length - 1 ? ellipsize(line, fits(n)) : line}
+                  {narrow || i < all.length - 1 ? line : ellipsize(line, wideFits(n))}
                 </DirectLabel>
               ))}
               <DirectLabel x={x} y={y + 8} className="sankey-value halo">
