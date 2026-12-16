@@ -78,3 +78,17 @@ test("with Show cents on, the Paid back chip and split lines show cents", async 
     .click();
   await expect(page.locator(".drawer [data-split-lines]")).toContainText("$30.00");
 });
+
+for (const width of [1440, 390]) {
+  test(`an unknown category in the panel sits in the drawer at the top at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openLive(page, "/spending/transactions?categoryPage=bogus");
+    const panel = page.getByRole("complementary", { name: "Category not found" });
+    await expect(panel.getByRole("heading", { name: "Category not found" })).toBeInViewport();
+    await expect(panel.getByRole("button", { name: "Close" })).toBeInViewport();
+    await panel.getByRole("button", { name: "Close" }).click();
+    await expect(page).not.toHaveURL(/categoryPage/);
+  });
+}
