@@ -304,6 +304,11 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 - The split button in the transaction panel is an icon only.
 - A merchant rename changes only the displayed name. Rules, streams, merchant pages and duplicate matching use the original name.
 
+## Numbers agree (2026-12-15)
+
+- Rollover shows on a Plan row as a muted line beside the plan figure. On a phone it wraps under the plan, so that row is taller than the others.
+- The Bills card lists fixed bills only. A quarterly or other non-fixed bill stays in its own section at its plan and still counts in Bills left.
+
 ## Open
 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens

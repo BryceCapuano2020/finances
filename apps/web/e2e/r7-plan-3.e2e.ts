@@ -1,3 +1,4 @@
+import { billsView, DEMO_TODAY, demoSnapshot } from "@finances/core";
 import { expect, type Page, test } from "@playwright/test";
 import { flexibleCents, flexibleRowSums, goTo, openDemo } from "./helpers.ts";
 
@@ -42,13 +43,17 @@ test("a $0 plan on a bill keeps it in Bills", async ({ page }) => {
   );
 });
 
-test("a $0 plan on Gym keeps the row and the focus", async ({ page }) => {
+test("a $0 plan on Gym keeps the row and the focus, and Bills left counts quarterly Insurance at its plan (owner decision 2026-12-15: Bills lists fixed bills only)", async ({
+  page,
+}) => {
   await openDemo(page, "/plan");
   await setPlan(page, "Bills", "Gym", "0");
   const gym = row(page, "Bills", "Gym");
   await expect(gym).toHaveCount(1);
   await expect(gym.getByRole("button", { name: "Set plan for Gym" })).toBeFocused();
-  expect(cents(await tileValue(page, "Bills left"))).toBe(46600);
+  expect(cents(await tileValue(page, "Bills left"))).toBe(
+    billsView(demoSnapshot(), "2030-12", DEMO_TODAY).leftCents,
+  );
 });
 
 test("Overview flexible spent counts only included categories", async ({ page }) => {

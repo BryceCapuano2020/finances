@@ -48,7 +48,10 @@ const holds = (group: { items: Transaction[] }, id: string | null): boolean =>
 export const Transactions = () => {
   const { snapshot, savedFilters, allAccounts } = useData();
   const { categories } = snapshot;
-  const accounts = useMemo(() => accountFilterOptions(snapshot), [snapshot]);
+  const accounts = useMemo(
+    () => accountFilterOptions({ accounts: allAccounts, transactions: snapshot.transactions }),
+    [allAccounts, snapshot.transactions],
+  );
   const toast = useToast();
   const tip = useMerchantTip();
   const titleOf = useChargeTitle();

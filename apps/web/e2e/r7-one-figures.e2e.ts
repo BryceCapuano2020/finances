@@ -1,4 +1,12 @@
-import { demoSnapshot, uncategorizedFlexibleCents } from "@finances/core";
+import {
+  billsView,
+  calendarView,
+  cashFlowViews,
+  DEMO_TODAY,
+  demoSnapshot,
+  formatDollars,
+  uncategorizedFlexibleCents,
+} from "@finances/core";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { flexibleRowSums, goTo, openDemo, openNetInDemo, pick } from "./helpers.ts";
 
@@ -19,6 +27,14 @@ const cells = async (page: Page, name: string) =>
   (await flowRow(page, name).locator("td").allInnerTexts()).map((t) => t.trim());
 const planRow = (page: Page, name: string) =>
   page.locator('section.card[aria-label="Flexible"] tbody tr').filter({ hasText: name });
+
+const insuranceProjected = () =>
+  formatDollars(
+    cashFlowViews(demoSnapshot(), "2030-12-01", "2030-12-31", DEMO_TODAY).projected.nodes.find(
+      (n) => n.categoryId === "insurance",
+    )?.valueCents ?? 0,
+  );
+const billsLeft = () => formatDollars(billsView(demoSnapshot(), "2030-12", DEMO_TODAY).leftCents);
 
 const openCashTable = async (page: Page, period: string) => {
   await goTo(page, `/spending?view=cashflow&p=${period}`);
@@ -271,11 +287,16 @@ test("a net credit reads + on the week chart and Breakdown rows, with the +$20 u
   expect(await page.locator("main").innerText()).not.toMatch(/-\$\d/);
 });
 
-test("the insurance bill is on the calendar, in Bills left, on Plan and in the projection", async ({
+test("the insurance bill is on the calendar, in Bills left, in Non-monthly on Plan and in the projection (owner decision 2026-12-15: Bills lists fixed bills only)", async ({
   page,
 }) => {
   await openDemo(page, `/spending?p=${DEC}`);
-  await expect(page.locator('[data-date="2030-12-20"]')).toContainText("$450");
+  const due = calendarView(demoSnapshot(), "2030-12", DEMO_TODAY).days.find(
+    (d) => d.date === "2030-12-20",
+  );
+  await expect(page.locator('[data-date="2030-12-20"]')).toContainText(
+    formatDollars(due?.futureBillCents ?? 0),
+  );
   const overviewLeft = await page
     .locator(".hero-fig", { hasText: "Bills left" })
     .locator(".value")
@@ -283,14 +304,11 @@ test("the insurance bill is on the calendar, in Bills left, on Plan and in the p
   await goTo(page, `/plan?p=${DEC}`);
   await expect(page.locator('section[aria-label="Budget pace"]')).toContainText(overviewLeft);
   await expect(
-    page
-      .locator("section.card", { hasText: "Bills" })
-      .locator("tbody tr", { hasText: "Insurance" })
-      .first(),
-  ).toContainText("Dec 20");
+    page.locator('section.card[aria-label="Non-monthly"] tbody tr', { hasText: "Insurance" }),
+  ).toHaveCount(1);
   await openCashTable(page, DEC);
   await page.getByRole("button", { name: "Projected", exact: true }).click();
-  expect((await cells(page, "Insurance"))[0]).toBe("$450");
+  expect((await cells(page, "Insurance"))[0]).toBe(insuranceProjected());
 });
 
 test("a closed month lists the rent charge, not the refund that netted it", async ({ page }) => {
@@ -319,7 +337,7 @@ test("a bill with a steady rhythm projects into an upcoming month", async ({ pag
 });
 
 const billsCard = (page: Page) => page.locator("section.card", { hasText: "Bills" }).first();
-test("Bills left counts only bills still due, and the projection counts the same ones", async ({
+test("Bills left counts only bills still due, and the projection counts the same ones (owner decision 2026-12-15: Bills lists fixed bills only)", async ({
   page,
 }) => {
   await openDemo(page, `/spending?p=${DEC}`);
@@ -327,17 +345,19 @@ test("Bills left counts only bills still due, and the projection counts the same
     .locator(".hero-fig", { hasText: "Bills left" })
     .locator(".value")
     .innerText();
-  expect(overview.trim()).toBe("$466");
+  expect(overview.trim()).toBe(billsLeft());
   await goTo(page, `/plan?p=${DEC}`);
-  await expect(page.locator('section[aria-label="Budget pace"]')).toContainText("$466");
+  await expect(page.locator('section[aria-label="Budget pace"]')).toContainText(billsLeft());
   const gas = billsCard(page).locator("tbody tr", { hasText: "Gas & electric" });
   await expect(gas).not.toContainText("$13");
   await openCashTable(page, DEC);
   await page.getByRole("button", { name: "Projected", exact: true }).click();
-  expect((await cells(page, "Insurance"))[0]).toBe("$450");
+  expect((await cells(page, "Insurance"))[0]).toBe(insuranceProjected());
 });
 
-test("moving the paid rent to Shopping leaves Bills left alone", async ({ page }) => {
+test("moving the paid rent to Shopping leaves Bills left alone (owner decision 2026-12-15: Bills lists fixed bills only)", async ({
+  page,
+}) => {
   await openDemo(page, "/spending/transactions");
   await page
     .locator("[data-tx-id]")
@@ -350,25 +370,23 @@ test("moving the paid rent to Shopping leaves Bills left alone", async ({ page }
   await page.keyboard.press("Escape");
   await goTo(page, `/spending?p=${DEC}`);
   await expect(page.locator(".hero-fig", { hasText: "Bills left" }).locator(".value")).toHaveText(
-    "$466",
+    billsLeft(),
   );
   await goTo(page, `/plan?p=${DEC}`);
-  await expect(page.locator('section[aria-label="Budget pace"]')).toContainText("$466");
+  await expect(page.locator('section[aria-label="Budget pace"]')).toContainText(billsLeft());
   await expect(billsCard(page).locator("tbody tr", { hasText: "Rent" })).not.toContainText("left");
 });
 
-test("Insurance has one schedule and one place on Plan", async ({ page }) => {
+test("Insurance has one schedule and one place on Plan, in Non-monthly (owner decision 2026-12-15: Bills lists fixed bills only)", async ({
+  page,
+}) => {
   await openDemo(page, `/plan?p=${DEC}`);
-  await expect(billsCard(page).locator("tbody tr", { hasText: "Insurance" })).toContainText(
-    "Dec 20",
-  );
+  await expect(billsCard(page).locator("tbody tr", { hasText: "Insurance" })).toHaveCount(0);
   await expect(page.locator("main").getByText("Insurance", { exact: true })).toHaveCount(1);
   await expect(page.locator('section.card[aria-label="Sinking funds"]')).not.toContainText(
     "Insurance",
   );
-  await expect(page.locator('section.card[aria-label="Non-monthly"]')).not.toContainText(
-    "Insurance",
-  );
+  await expect(page.locator('section.card[aria-label="Non-monthly"]')).toContainText("Insurance");
 });
 
 test("a hidden category shows as one Hidden row so the Flexible rows add up", async ({ page }) => {
