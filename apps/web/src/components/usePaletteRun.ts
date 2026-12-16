@@ -5,6 +5,7 @@ import { type Data, DataContext } from "../data.tsx";
 import { patchAccount } from "../lib/accountEdits.ts";
 import { delayedCommit } from "../lib/delayedCommit.ts";
 import { saveCategory } from "../lib/edits.ts";
+import { announceListEdit } from "../lib/listEdits.ts";
 import type { Transaction } from "../lib/merchant.ts";
 import { forgetMerge, recordMerge } from "../lib/mergedCategories.ts";
 import type { PaletteCommand } from "../lib/paletteCommands.ts";
@@ -33,19 +34,28 @@ const runner = ({ snapshot, demo, editSnapshot, refresh }: Data, toast: ToastApi
           if (changeId) await postJson(`/api/changes/${changeId}/undo`).catch(() => {});
           patch((t) => before.get(t.id) ?? t);
           if (changeId) await refresh();
+          announceListEdit();
         },
       });
     };
     patch((t) => ({ ...t, categoryId: c.categoryId, categoryFromUser: true }));
+    announceListEdit({
+      ids: c.ids.filter((id) => !splitIds.has(id)),
+      patch: { categoryId: c.categoryId, categoryFromUser: true },
+    });
     if (demo) return done(null, splitIds.size);
     patchJson<{ changeId: string | null; skipped?: unknown[] }>("/api/transactions", {
       ids: c.ids,
       set: { categoryId: c.categoryId },
     })
-      .then((r) => done(r.changeId, r.skipped?.length ?? 0))
-      .catch((e) => {
+      .then((r) => {
+        done(r.changeId, r.skipped?.length ?? 0);
+        announceListEdit();
+      })
+      .catch(async (e) => {
         toast.show(errorMessage(e));
-        return refresh();
+        await refresh();
+        announceListEdit();
       });
   };
 

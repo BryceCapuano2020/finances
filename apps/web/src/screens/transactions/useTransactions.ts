@@ -4,6 +4,7 @@ import { getJson } from "../../api.ts";
 import { useData } from "../../data.tsx";
 import { useEditors } from "../../hooks/useEditors.ts";
 import { countedRows } from "../../lib/countedList.ts";
+import { useListEdits } from "../../lib/listEdits.ts";
 import type { Transaction } from "../../lib/merchant.ts";
 import { queryParams } from "../../lib/transactionFilters.ts";
 import {
@@ -25,6 +26,7 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
   const [done, setDone] = useState(demo);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [reloads, setReloads] = useState(0);
   const key = queryParams(query).toString();
   const local = demo || countedMonth !== null;
   const counted = useMemo(
@@ -44,11 +46,18 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
     [key, today],
   );
 
+  const onListEdit = useCallback((edit?: { ids: string[]; patch: TxPatch }) => {
+    if (!edit) return setReloads((n) => n + 1);
+    const picked = new Set(edit.ids);
+    setLive((list) => list.map((t) => (picked.has(t.id) ? patchRow(t, edit.patch) : t)));
+  }, []);
+  useListEdits(onListEdit);
+
   useEffect(() => {
     if (local) return;
     let cancelled = false;
     setLoading(true);
-    setDone(false);
+    if (reloads === 0) setDone(false);
     fetchPage(0)
       .then((page) => {
         if (cancelled) return;
@@ -61,7 +70,7 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
     return () => {
       cancelled = true;
     };
-  }, [local, fetchPage]);
+  }, [local, fetchPage, reloads]);
 
   const loadMore = async () => {
     setLoading(true);
