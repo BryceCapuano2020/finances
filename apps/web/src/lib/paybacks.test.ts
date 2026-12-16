@@ -1,7 +1,7 @@
 import type { PaybackLink, TransferPair } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { asMerchant, type Transaction } from "./merchant.ts";
-import { chargesBefore, paybackFor, paybackNet, transferIds } from "./paybacks.ts";
+import { chargesBefore, paybackFor, transferIds } from "./paybacks.ts";
 
 const tx = (id: string, amountCents: number, over: Partial<Transaction> = {}): Transaction => ({
   id,
@@ -28,36 +28,8 @@ const link = (
   confirmed,
 });
 
-const byId = (list: Transaction[]) => new Map(list.map((t) => [t.id, t]));
-const dinner = tx("Dinner", -8000);
 const sam = tx("Sam", 3000, { date: "2030-12-10" });
 const lee = tx("Lee", 1500, { date: "2030-12-11" });
-
-describe("paybackNet", () => {
-  it("caps a payback larger than the charge", () => {
-    const small = tx("Small", -614);
-    const big = tx("Big", 3000);
-    expect(paybackNet(small, [link("l1", "Small", "Big", true)], byId([small, big]))).toEqual({
-      grossCents: 614,
-      paybackCents: 614,
-      netCents: 0,
-    });
-  });
-
-  it("is null without confirmed links", () => {
-    expect(
-      paybackNet(dinner, [link("l1", "Dinner", "Sam", false)], byId([dinner, sam])),
-    ).toBeNull();
-  });
-  it("subtracts confirmed paybacks from the charge", () => {
-    const links = [link("l1", "Dinner", "Sam", true), link("l2", "Dinner", "Lee", true)];
-    expect(paybackNet(dinner, links, byId([dinner, sam, lee]))).toEqual({
-      grossCents: 8000,
-      paybackCents: 4500,
-      netCents: 3500,
-    });
-  });
-});
 
 describe("transferIds", () => {
   it("collects both sides of every pair", () => {

@@ -1,13 +1,7 @@
-import { type Category, calendarMonth } from "@finances/core";
-import { describe, expect, it } from "vitest";
-import {
-  breakdownHref,
-  countedAmounts,
-  countedRows,
-  dayShown,
-  daySpent,
-  spentOf,
-} from "./countedList.ts";
+import { type Category, countedSpentCents } from "@finances/core";
+import { afterEach, describe, expect, it } from "vitest";
+import { breakdownHref, countedRows, dayShown } from "./countedList.ts";
+import { setShowCents } from "./format.ts";
 import { asMerchant, coreSnapshot, type Snapshot, type Transaction } from "./merchant.ts";
 import { filterTransactions } from "./transactionFilters.ts";
 
@@ -48,33 +42,8 @@ const list = [
   tx("Last Month", { amountCents: -1100, date: "2030-11-28" }),
 ];
 
-describe("daySpent", () => {
-  it("counts spending per day with pending, without income or held rows", () => {
-    const spent = daySpent(snapshot(list), list);
-    expect(spent.get("2030-12-05")).toBe(2500 + 700);
-    expect(spent.get("2030-12-06")).toBe(4000 - 500);
-    expect(spent.get("2030-12-09")).toBeUndefined();
-  });
-  it("matches the calendar cell for every day", () => {
-    const s = snapshot(list);
-    const spent = daySpent(s, list);
-    for (const day of calendarMonth(coreSnapshot(s), "2030-12", "2030-12-20")) {
-      if (day.inMonth) expect(spent.get(day.date) ?? 0).toBe(day.spentCents);
-    }
-  });
-  it("totals only the rows that are shown", () => {
-    const shown = list.filter((t) => t.id === "Corner Market");
-    const spent = daySpent(snapshot(list), shown);
-    expect(spent.get("2030-12-06")).toBe(4000);
-    expect(spent.get("2030-12-05")).toBeUndefined();
-  });
-  it("leaves a day out when only income is shown", () => {
-    const shown = list.filter((t) => t.id === "Payroll");
-    expect(daySpent(snapshot(list), shown).size).toBe(0);
-  });
-});
-
 describe("dayShown", () => {
+  afterEach(() => setShowCents(false));
   const day = "2030-12-07";
   const rows = [
     tx("Cafe A", { amountCents: -1040, date: day }),
@@ -97,11 +66,11 @@ describe("dayShown", () => {
     expect(dayShown(snapshot(half), half).totals.get(day)).toBe(1300);
   });
 
-  it("matches daySpent within a dollar on every day", () => {
-    const s = snapshot(list);
-    const shown = dayShown(s, list);
-    for (const [date, cents] of daySpent(s, list))
-      expect(Math.abs((shown.totals.get(date) ?? 0) - cents)).toBeLessThan(100);
+  it("shows exact cents when cents are on", () => {
+    setShowCents(true);
+    const shown = dayShown(snapshot(rows), rows);
+    expect(shown.totals.get(day)).toBe(3120);
+    expect(shown.rows.get("Cafe A")).toBe(-1040);
   });
 
   it("rounds a netted charge by its counted part and marks it partial", () => {
@@ -120,20 +89,6 @@ describe("dayShown", () => {
   });
 });
 
-describe("countedAmounts", () => {
-  it("nets a confirmed payback against its charge", () => {
-    const charge = tx("Gear Depot", { amountCents: -10000 });
-    const payback = tx("Friend", { amountCents: 4500, categoryId: null });
-    const s = {
-      ...snapshot([charge, payback]),
-      paybackLinks: [{ id: "l1", chargeId: charge.id, paybackId: payback.id, confirmed: true }],
-    } as Snapshot;
-    const amounts = countedAmounts(s, ["2030-12"]);
-    expect(spentOf([charge], amounts)).toBe(5500);
-    expect(spentOf([charge])).toBe(10000);
-  });
-});
-
 describe("countedRows", () => {
   it("keeps only rows that count in the month", () => {
     const ids = countedRows(snapshot(list), "2030-12").map((t) => t.id);
@@ -142,7 +97,8 @@ describe("countedRows", () => {
   it("sums to the category amount the breakdown shows", () => {
     const s = snapshot(list);
     const rows = filterTransactions(countedRows(s, "2030-12"), { categoryIds: ["food"] }, []);
-    expect(spentOf(rows, countedAmounts(s, ["2030-12"]))).toBe(2500 + 4000 - 500 + 700);
+    const ids = rows.map((t) => t.id);
+    expect(countedSpentCents(coreSnapshot(s), ids, "2030-12")).toBe(2500 + 4000 - 500 + 700);
   });
 });
 
@@ -163,9 +119,9 @@ describe("net of a confirmed payback", () => {
       ]),
       paybackLinks: [{ id: "l", chargeId: "Gear", paybackId: "Friend", confirmed: true }],
     } as Snapshot;
-    const rows = countedRows(s, "2030-12");
-    expect(spentOf(rows)).toBe(12000);
-    expect(spentOf(rows, countedAmounts(s, ["2030-12"]))).toBe(7500);
+    const ids = countedRows(s, "2030-12").map((t) => t.id);
+    expect(ids).toEqual(["Gear"]);
+    expect(countedSpentCents(coreSnapshot(s), ids, "2030-12")).toBe(7500);
   });
 });
 
@@ -179,18 +135,16 @@ describe("split rows", () => {
       ],
     });
     const snap = snapshot([split]);
-    expect(countedAmounts(snap, ["2030-12"]).get("s")).toBe(-7_000);
-    expect(countedAmounts(snap, ["2030-12"]).get("s#0")).toBe(-7_000);
+    expect(dayShown(snap, [split]).rows.get("s")).toBe(-7_000);
     expect(countedRows(snap, "2030-12").map((t) => t.id)).toEqual(["s"]);
   });
 });
 
-describe("countedAmounts", () => {
-  it("gives the same amounts for a repeated call and follows a changed snapshot", () => {
+describe("countedRows after a change", () => {
+  it("follows a changed snapshot", () => {
     const s = snapshot(list);
-    expect(countedAmounts(s, ["2030-12"])).toEqual(countedAmounts(s, ["2030-12"]));
     const without = snapshot(list.filter((t) => t.id !== "Corner Cafe"));
-    expect(countedAmounts(without, ["2030-12"]).has("Corner Cafe")).toBe(false);
-    expect(countedAmounts(s, ["2030-12"]).has("Corner Cafe")).toBe(true);
+    expect(countedRows(without, "2030-12").some((t) => t.id === "Corner Cafe")).toBe(false);
+    expect(countedRows(s, "2030-12").some((t) => t.id === "Corner Cafe")).toBe(true);
   });
 });

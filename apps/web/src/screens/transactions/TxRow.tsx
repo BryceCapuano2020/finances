@@ -1,9 +1,8 @@
-import type { Category } from "@finances/core";
+import type { Category, NetCost } from "@finances/core";
 import { memo } from "react";
 import { formatCents } from "../../lib/format.ts";
 import type { Transaction } from "../../lib/merchant.ts";
 import { plannedLabel } from "../../lib/moneyInput.ts";
-import type { NetCost } from "../../lib/paybacks.ts";
 import { merchantId } from "../../lib/trend.ts";
 import { txAmount } from "../../lib/txAmount.ts";
 import { CategoryPicker } from "./CategoryPicker.tsx";

@@ -1,4 +1,4 @@
-import { type Category, type SplitLine, type Tag, withSignOf } from "@finances/core";
+import { type Category, type NetCost, type SplitLine, type Tag, withSignOf } from "@finances/core";
 import { ArrowUpRight, Split, Workflow, X } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "../../api.ts";
@@ -15,7 +15,6 @@ import { ruleHref } from "../../lib/hashRoute.ts";
 import { displayName, type Transaction } from "../../lib/merchant.ts";
 import { centsToInput, dollarsToCents } from "../../lib/moneyInput.ts";
 import { merchantTarget } from "../../lib/objectData.ts";
-import type { NetCost } from "../../lib/paybacks.ts";
 import { categoryRule } from "../../lib/ruleSource.ts";
 import { whenView } from "../../lib/ruleView.ts";
 import {

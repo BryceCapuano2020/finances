@@ -1,5 +1,5 @@
 import { addDays, daysBetween } from "../dates.ts";
-import type { Account, Snapshot, Transaction } from "../domain.ts";
+import type { Account, PaybackLink, Snapshot, Transaction } from "../domain.ts";
 import { venmoRow } from "./venmo.ts";
 
 export interface PaybackMatch {
@@ -7,6 +7,27 @@ export interface PaybackMatch {
   paybackId: string;
   memo: boolean;
 }
+
+export interface NetCost {
+  grossCents: number;
+  paybackCents: number;
+  netCents: number;
+}
+
+export const paybackNet = (
+  charge: Pick<Transaction, "id" | "amountCents">,
+  links: readonly PaybackLink[],
+  byId: ReadonlyMap<string, Pick<Transaction, "amountCents">>,
+): NetCost | null => {
+  const confirmed = links.filter((l) => l.confirmed && l.chargeId === charge.id);
+  if (confirmed.length === 0) return null;
+  const grossCents = Math.abs(charge.amountCents);
+  const paybackCents = Math.min(
+    grossCents,
+    confirmed.reduce((sum, l) => sum + (byId.get(l.paybackId)?.amountCents ?? 0), 0),
+  );
+  return { grossCents, paybackCents, netCents: grossCents - paybackCents };
+};
 
 const WINDOW_DAYS = 14;
 const MEMO_WINDOW_DAYS = 30;

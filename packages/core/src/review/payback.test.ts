@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { dining, ledger } from "../budget/fixtures.ts";
+import { netTransactions } from "../flows/net.ts";
 import { account, category, tx } from "../insights/testkit.ts";
-import { paybackMatch } from "./payback.ts";
+import { paybackMatch, paybackNet } from "./payback.ts";
 import { reviewQueue } from "./queue.ts";
 
 const venmo = account({ id: "v", institution: "Venmo" });
@@ -116,5 +117,51 @@ describe("reviewQueue grouping", () => {
     const queue = reviewQueue(s);
     expect(queue.map((i) => i.transaction.id)).toEqual(["a", "b", "mid"]);
     expect(queue.map((i) => i.group)).toEqual(["dana brooks", "dana brooks", undefined]);
+  });
+});
+
+describe("paybackNet", () => {
+  const links = (...paybackIds: string[]) =>
+    paybackIds.map((paybackId) => ({ id: paybackId, chargeId: "c", paybackId, confirmed: true }));
+  const rows = (...list: ReturnType<typeof tx>[]) => new Map(list.map((t) => [t.id, t]));
+  const charge = (cents: number) => tx({ id: "c", amountCents: -cents });
+  const back = (id: string, cents: number) => tx({ id, amountCents: cents });
+
+  it("nets one payback against its charge", () => {
+    expect(paybackNet(charge(12_000), links("p"), rows(back("p", 4_500)))).toEqual({
+      grossCents: 12_000,
+      paybackCents: 4_500,
+      netCents: 7_500,
+    });
+  });
+
+  it("caps two paybacks that add up past the charge", () => {
+    const by = rows(back("p1", 3_000), back("p2", 4_000));
+    expect(paybackNet(charge(5_000), links("p1", "p2"), by)).toEqual({
+      grossCents: 5_000,
+      paybackCents: 5_000,
+      netCents: 0,
+    });
+  });
+
+  it("is null with only an unconfirmed link", () => {
+    const unconfirmed = links("p").map((l) => ({ ...l, confirmed: false }));
+    expect(paybackNet(charge(12_000), unconfirmed, rows(back("p", 4_500)))).toBeNull();
+  });
+
+  it("ignores links of other charges", () => {
+    const other = [{ id: "o", chargeId: "x", paybackId: "p", confirmed: true }];
+    expect(paybackNet(charge(12_000), other, rows(back("p", 4_500)))).toBeNull();
+  });
+
+  it("agrees with the folded charge in net spending", () => {
+    const list = [
+      tx({ id: "c", amountCents: -12_000, categoryId: "food" }),
+      tx({ id: "p", amountCents: 4_500, categoryId: "food" }),
+    ];
+    const s = snap(list, { paybackLinks: links("p") });
+    const net = paybackNet(list[0] as ReturnType<typeof tx>, links("p"), rows(...list));
+    const folded = netTransactions(s).find((t) => t.id === "c");
+    expect(folded?.amountCents).toBe(-(net?.netCents ?? 0));
   });
 });

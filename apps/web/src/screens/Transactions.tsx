@@ -1,7 +1,9 @@
 import {
   accountFilterOptions,
   type Category,
+  countedSpentCents,
   isIsoMonth,
+  paybackNet,
   type TransactionQuery,
 } from "@finances/core";
 import { X } from "lucide-react";
@@ -11,14 +13,14 @@ import { useToast } from "../components/Toast.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useEditors } from "../hooks/useEditors.ts";
-import { countedAmounts, dayShown, spentOf } from "../lib/countedList.ts";
+import { dayShown } from "../lib/countedList.ts";
 import { monthLabel } from "../lib/dates.ts";
 import { formatNet } from "../lib/format.ts";
 import { groupByDay } from "../lib/groupByDay.ts";
 import { paramsToQuery, queryToParams } from "../lib/hashRoute.ts";
-import { displayName, type Transaction } from "../lib/merchant.ts";
+import { coreSnapshot, displayName, type Transaction } from "../lib/merchant.ts";
 import { exitMs } from "../lib/motion.ts";
-import { chargesBefore, paybackFor, paybackNet, transferIds } from "../lib/paybacks.ts";
+import { chargesBefore, paybackFor, transferIds } from "../lib/paybacks.ts";
 import { needsReviewCount, reviewQueueOf } from "../lib/reviewCount.ts";
 import {
   filterTransactions,
@@ -177,7 +179,14 @@ export const Transactions = () => {
   }, [queryText]);
   const daySpend = useMemo(() => dayShown(snapshot, filtered), [snapshot, filtered]);
   const spent = useMemo(
-    () => (countedMonth ? spentOf(filtered, countedAmounts(snapshot, [countedMonth])) : 0),
+    () =>
+      countedMonth
+        ? countedSpentCents(
+            coreSnapshot(snapshot),
+            filtered.map((t) => t.id),
+            countedMonth,
+          )
+        : 0,
     [filtered, snapshot, countedMonth],
   );
   const opened = transactions.find((t) => t.id === openId);
