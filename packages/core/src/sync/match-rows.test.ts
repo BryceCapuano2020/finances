@@ -182,6 +182,21 @@ describe("matchRows", () => {
       expect(bankOnly.likely).toEqual([]);
     });
 
+    it("pairs a chain of equal charges when the bank lags by different days", () => {
+      const l = [
+        row("m1", "2030-05-01", -5_500, "Harbor Fuel"),
+        row("m2", "2030-05-02", -5_500, "Harbor Fuel"),
+      ];
+      const b = [
+        row("p1", "2030-05-02", -5_500, "Quay Pump 8"),
+        row("p2", "2030-05-07", -5_500, "Quay Pump 9"),
+      ];
+      const r = matchRows(b, l);
+      expect(pairs(r)).toEqual(["m1:p1", "m2:p2"]);
+      expect(r.unmatched_plaid).toEqual([]);
+      expect(r.unmatched_monarch).toEqual([]);
+    });
+
     it("s5 leaves rows six days apart unmatched", () => {
       const r = matchRows(bank("2030-05-08"), [ingot[0] as ReturnType<typeof row>]);
       expect(r.likely).toEqual([]);
