@@ -45,6 +45,7 @@ const scopedContext = (batches: ChangeBatch[]) => {
         ...ledger,
         transactionById: async (id: string) =>
           ACCOUNT_OF[id] === "A" ? ({ id, accountId: "A" } as never) : null,
+        changeBatches: async (ids: string[]) => batches.filter((b) => ids.includes(b.id)),
         undoChange: async (changeId: string) => ({
           kind: "preview",
           rows: batches.find((b) => b.id === changeId)?.rows ?? [],
@@ -83,10 +84,10 @@ describe("a connection scoped to account A", () => {
       expect(data.rows).toEqual([]);
     });
 
-    it("refuses to preview an undo", async () => {
+    it("hides the change from an undo preview", async () => {
       const ctx = scopedContext([batchOf("b1", rows)]);
       const outcome = await undoChangeTool.plan({ change_id: "b1" }, ctx);
-      expect(outcome).toMatchObject({ ok: false, error: { code: "account_not_allowed" } });
+      expect(outcome).toMatchObject({ ok: false, error: { code: "not_found" } });
     });
   });
 });
