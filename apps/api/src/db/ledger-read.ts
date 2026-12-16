@@ -7,7 +7,7 @@ import {
   type LedgerReader,
   type LedgerStore,
   mergeStreams,
-  type NetWorthPoint,
+  type NetWorthBandPoint,
   netWorthSeries,
   type PricePoint,
   type Rule,
@@ -51,7 +51,11 @@ export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
     accounts(): Promise<Account[]>;
     rules(): Promise<Rule[]>;
     transactions(query: ListQuery): Promise<Transaction[]>;
-    netWorth(from: IsoDate, to: IsoDate, opts?: { backfill?: boolean }): Promise<NetWorthPoint[]>;
+    netWorth(
+      from: IsoDate,
+      to: IsoDate,
+      opts?: { backfill?: boolean },
+    ): Promise<NetWorthBandPoint[]>;
     accountBalances(): Promise<DatedBalance[]>;
     investmentFlows(from: IsoDate, to: IsoDate): Promise<InvestmentFlow[]>;
     prices(symbol: string, from: IsoDate, to: IsoDate): Promise<PricePoint[]>;

@@ -2,6 +2,7 @@ import type {
   Account,
   Category,
   Insight,
+  NetWorthBandPoint,
   NetWorthPoint,
   RecurringStream,
   Rule,
@@ -82,3 +83,16 @@ export const makeNetWorthPoint = (
   assetsCents: number,
   liabilitiesCents = 0,
 ): NetWorthPoint => ({ date, assetsCents, liabilitiesCents });
+
+export const makeBandPoint = (
+  date: string,
+  assetsCents: number,
+  liabilitiesCents = 0,
+): NetWorthBandPoint => ({
+  date,
+  cashCents: assetsCents,
+  investmentsCents: 0,
+  otherCents: 0,
+  assetsCents,
+  liabilitiesCents,
+});

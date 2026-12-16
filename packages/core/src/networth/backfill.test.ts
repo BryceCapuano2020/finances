@@ -15,10 +15,38 @@ describe("backfill for joined accounts", () => {
   it("walks back through the full year when the tombstone holds no balances", () => {
     const input = { accounts: [joined, tombstone], balances, transactions: history };
     expect(netWorthSeries(input, "2026-01-01", "2026-12-10", filled)).toEqual([
-      { date: "2026-01-01", assetsCents: 2_000, liabilitiesCents: 0 },
-      { date: "2026-02-01", assetsCents: 3_000, liabilitiesCents: 0 },
-      { date: "2026-06-01", assetsCents: 5_000, liabilitiesCents: 0 },
-      { date: "2026-12-10", assetsCents: 5_000, liabilitiesCents: 0 },
+      {
+        date: "2026-01-01",
+        cashCents: 2_000,
+        investmentsCents: 0,
+        otherCents: 0,
+        assetsCents: 2_000,
+        liabilitiesCents: 0,
+      },
+      {
+        date: "2026-02-01",
+        cashCents: 3_000,
+        investmentsCents: 0,
+        otherCents: 0,
+        assetsCents: 3_000,
+        liabilitiesCents: 0,
+      },
+      {
+        date: "2026-06-01",
+        cashCents: 5_000,
+        investmentsCents: 0,
+        otherCents: 0,
+        assetsCents: 5_000,
+        liabilitiesCents: 0,
+      },
+      {
+        date: "2026-12-10",
+        cashCents: 5_000,
+        investmentsCents: 0,
+        otherCents: 0,
+        assetsCents: 5_000,
+        liabilitiesCents: 0,
+      },
     ]);
   });
 

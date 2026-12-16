@@ -1,10 +1,12 @@
 import {
   accountDisplayName,
+  alignBands,
   alignEnd,
   daysBetween,
   groupAccounts,
   headlineFigures,
   invalidInput,
+  openBandPoint,
   pageLimit,
   paginate,
   readCursor,
@@ -36,6 +38,17 @@ export const getNetWorth = readTool({
   output: s.obj({
     currency: s.str(),
     series: s.arr(s.obj({ date: s.date(), net_worth_cents: s.cents() })),
+    series_bands: s.opt(
+      s.arr(
+        s.obj({
+          date: s.date(),
+          cash_cents: s.cents(),
+          investments_cents: s.cents(),
+          other_cents: s.cents(),
+          debt_cents: s.cents(),
+        }),
+      ),
+    ),
     next_cursor: s.nullable(s.str()),
     groups: s.arr(group),
   }),
@@ -67,26 +80,37 @@ export const getNetWorth = readTool({
     }));
     const aligned =
       points.length > 0 ? alignEnd(points, current) : [{ date: ctx.today, cents: current }];
+    const bands = alignBands(history, open);
+    const bandRows = bands.length > 0 ? bands : [openBandPoint(open, ctx.today)];
+    const rows = aligned.map((p, i) => ({ p, band: bandRows[i] }));
     const kept =
       interval === "day"
-        ? aligned
-        : aligned.filter(
-            (p, i) =>
-              i === aligned.length - 1 || aligned[i + 1]?.date.slice(0, 7) !== p.date.slice(0, 7),
+        ? rows
+        : rows.filter(
+            (r, i) =>
+              i === rows.length - 1 || rows[i + 1]?.p.date.slice(0, 7) !== r.p.date.slice(0, 7),
           );
     const query = JSON.stringify({ from, to, interval });
     const offset = readCursor(input.cursor, query);
     const limit = pageLimit(input.limit, 100);
-    const page = paginate(
-      kept
-        .slice(offset, offset + limit + 1)
-        .map((p) => ({ date: p.date, net_worth_cents: p.cents })),
-      { limit, offset, query },
-    );
+    const page = paginate(kept.slice(offset, offset + limit + 1), { limit, offset, query });
     const detailed = input.response_format === "detailed";
     return {
       currency: CURRENCY,
-      series: page.rows,
+      series: page.rows.map(({ p }) => ({ date: p.date, net_worth_cents: p.cents })),
+      series_bands: page.rows.flatMap(({ p, band }) =>
+        band
+          ? [
+              {
+                date: p.date,
+                cash_cents: band.cashCents,
+                investments_cents: band.investmentsCents,
+                other_cents: band.otherCents,
+                debt_cents: band.liabilitiesCents,
+              },
+            ]
+          : [],
+      ),
       next_cursor: page.next_cursor,
       groups: TYPES.flatMap((type) => {
         const ofType = open.filter((a) => a.type === type);

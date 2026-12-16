@@ -35,15 +35,15 @@ test("the Transactions account filter names accounts like Wealth", async ({ page
   await expect(menu.getByRole("option", { name: /Example Bank/ })).toHaveCount(0);
 });
 
-test("the Net worth axis does not start at $0", async ({ page }) => {
+test("the Net worth axis includes $0", async ({ page }) => {
   await openDemo(page, "/wealth");
-  const labels = await page.locator(`${worth} .hchart-text`).allInnerTexts();
-  expect(labels).not.toContain("$0");
+  const labels = await page.locator(`${worth} .hchart-text`).allTextContents();
+  expect(labels).toContain("$0");
 });
 
 test("arrow keys scrub the chart and announce the value", async ({ page }) => {
   await openDemo(page, "/wealth");
-  const chart = page.getByRole("slider", { name: /^Net worth over/ });
+  const chart = page.getByRole("slider", { name: /^Net worth by cash/ });
   await chart.focus();
   await page.keyboard.press("ArrowLeft");
   const first = await chart.getAttribute("aria-valuetext");

@@ -73,7 +73,7 @@ test.describe("investments", () => {
     }
     await s.getByRole("button", { name: "ALL", exact: true }).click();
     await page.getByRole("button", { name: "ALL", exact: true }).first().click();
-    const start = (await page.locator(".networth svg").getAttribute("data-from")) ?? "";
+    const start = (await page.locator(".networth .hchart svg").getAttribute("data-from")) ?? "";
     await expect(s.locator("svg")).toHaveAttribute("data-from", start);
   });
 

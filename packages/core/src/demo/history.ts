@@ -1,5 +1,5 @@
 import { addDays, daysBetween } from "../dates.ts";
-import type { DatedBalance, IsoDate, NetWorthPoint } from "../domain.ts";
+import type { DatedBalance, IsoDate, NetWorthBandPoint } from "../domain.ts";
 import type { ValuePoint } from "../investments/benchmark.ts";
 import type { InvestmentPerformance } from "../investments/performance.ts";
 import { timeWeightedReturn } from "../investments/twr.ts";
@@ -11,6 +11,8 @@ const accounts = demoAccounts();
 
 const LATE_ACCOUNT_CENTS = 4_000_000;
 const CONNECTED_DAYS_AGO = 200;
+const CASH_DRIFT_CENTS = 3_000;
+const INVESTMENT_DRIFT_CENTS = 6_000;
 
 const seeded = (seed: number) => {
   let state = seed;
@@ -50,21 +52,29 @@ export const demoAccountHistory = (from: IsoDate, to: IsoDate): DatedBalance[] =
     );
 };
 
-export const demoNetWorth = (backfill = true): NetWorthPoint[] => {
-  const assets = accounts.filter((a) => a.balanceCents > 0).reduce((s, a) => s + a.balanceCents, 0);
+const rawBand = (...types: string[]): number =>
+  accounts
+    .filter((a) => types.includes(a.type) && (a.type !== "credit" || a.balanceCents > 0))
+    .reduce((s, a) => s + a.balanceCents, 0);
+
+export const demoNetWorth = (backfill = true): NetWorthBandPoint[] => {
+  const cash = rawBand("cash", "credit");
+  const investments = rawBand("investment");
   const liabilities = accounts
     .filter((a) => a.balanceCents < 0)
     .reduce((s, a) => s + a.balanceCents, 0);
   return Array.from({ length: HISTORY_DAYS * 3 + 1 }, (_, i) => {
     const back = HISTORY_DAYS * 3 - i;
-    const wiggle = Math.round(Math.sin(i / 9) * 150_000);
+    const wiggle = back === 0 ? 0 : Math.round(Math.sin(i / 9) * 150_000);
+    const late = !backfill && back > CONNECTED_DAYS_AGO ? LATE_ACCOUNT_CENTS : 0;
+    const cashCents = cash - back * CASH_DRIFT_CENTS - late;
+    const investmentsCents = investments - back * INVESTMENT_DRIFT_CENTS + wiggle;
     return {
       date: addDays(DEMO_TODAY, -back),
-      assetsCents:
-        assets -
-        back * 9_000 +
-        (back === 0 ? 0 : wiggle) -
-        (!backfill && back > CONNECTED_DAYS_AGO ? LATE_ACCOUNT_CENTS : 0),
+      cashCents,
+      investmentsCents,
+      otherCents: 0,
+      assetsCents: cashCents + investmentsCents,
       liabilitiesCents: liabilities - back * 1_000,
     };
   });

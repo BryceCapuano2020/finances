@@ -4,7 +4,7 @@ import {
   type Snapshot as CoreSnapshot,
   historyStart,
   type Insight,
-  type NetWorthPoint,
+  type NetWorthBandPoint,
   type SavedFilter,
   todayIso,
 } from "@finances/core";
@@ -36,7 +36,7 @@ export interface Loaded {
   syncs: SyncStatus;
   plaidItems: PlaidItem[];
   savedFilters: SavedFilter[];
-  netWorth: NetWorthPoint[];
+  netWorth: NetWorthBandPoint[];
   backfill: boolean;
   demo: boolean;
   today: string;
@@ -138,7 +138,7 @@ const loadLive = async (backfill: boolean): Promise<Loaded> => {
     getJson<CoreSnapshot>(`/api/snapshot?${range}`).then(brandSnapshot),
     getJson<Insight[]>("/api/insights"),
     getJson<SyncStatus>("/api/sync-status"),
-    getJson<NetWorthPoint[]>(netWorthPath(ALL_HISTORY_FROM, today, backfill)),
+    getJson<NetWorthBandPoint[]>(netWorthPath(ALL_HISTORY_FROM, today, backfill)),
     optional(
       getJson<{ items: PlaidItem[] }>("/api/plaid/items").then((r) => r.items),
       [],
@@ -264,7 +264,7 @@ export const DataProvider = ({
       update((d) => ({ ...d, backfill: on }));
       const netWorth = demo
         ? (await import("./fixtures.ts")).demoNetWorth(on)
-        : await getJson<NetWorthPoint[]>(
+        : await getJson<NetWorthBandPoint[]>(
             netWorthPath(ALL_HISTORY_FROM, todayIso(new Date(), TIME_ZONE), on),
           );
       update((d) => ({ ...d, netWorth }));

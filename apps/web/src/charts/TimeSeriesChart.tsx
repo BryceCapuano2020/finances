@@ -20,7 +20,7 @@ const AXIS_PAD = 12;
 const TIP_HEIGHT = 72;
 const TIP_GAP = 12;
 
-const axisMargin = (labels: string[]): number =>
+export const axisMargin = (labels: string[]): number =>
   Math.max(
     BASE_MARGIN.left,
     AXIS_PAD + Math.ceil(Math.max(0, ...labels.map((l) => l.length)) * AXIS_CHAR_PX),

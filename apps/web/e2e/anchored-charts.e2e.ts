@@ -38,15 +38,16 @@ for (const width of [1440, 375]) {
     test("net worth chart names its end labels", async ({ page }) => {
       await openDemo(page, "/wealth");
       const tags = page.locator('[aria-label="Net worth"] .hchart-end');
-      await expect(tags.first()).toContainText("Net worth");
-      await expect(tags.first()).toContainText("$");
-      await expect(page.locator('[aria-label="Net worth"] .hchart-fill')).toHaveCount(1);
+      await expect(tags).toHaveCount(4);
+      for (const name of ["Cash", "Investments", "Debt", "Net worth"])
+        await expect(tags.filter({ hasText: name })).toContainText("$");
+      await expect(page.locator('[aria-label="Net worth"] .wealth-net')).toHaveCount(1);
     });
 
     test("charts fit the data and each end tag shows its own series", async ({ page }) => {
       await openDemo(page, "/wealth");
       const nw = page.locator('[aria-label="Net worth"] .hchart');
-      await expect(nw.locator(".hchart-text").filter({ hasText: /^\$0$/ })).toHaveCount(0);
+      await expect(nw.locator(".hchart-text").filter({ hasText: /^\$0$/ })).toHaveCount(1);
       const inv = page.locator('[aria-label="Investment performance"] .hchart');
       await expect(inv.locator(".hchart-text").filter({ hasText: /^\$0$/ })).toHaveCount(0);
       const values = await inv.locator(".hchart-end-value").allTextContents();
