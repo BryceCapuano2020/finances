@@ -110,15 +110,24 @@ const modeView = (
     };
   });
   const chartOf = (pick: typeof withoutHub): FlowChartView => {
-    const view = pick({ nodes, links: flow.links });
+    const view = pick({ nodes: flow.nodes, links: flow.links });
     const ids = new Set(view.nodes.map((n) => n.id));
+    const landedLinks = new Map(
+      pick({ nodes: landedFlow.nodes, links: landedFlow.links }).links.map((l) => [
+        `${l.source}>${l.target}`,
+        l.valueCents,
+      ]),
+    );
     return {
       nodes: nodes.filter((n) => ids.has(n.id)),
-      links: view.links.map((l) => ({
-        ...l,
-        shownCents: shownCents(l.valueCents, whole),
-        sharePercent: income > 0 ? ratePercent(l.valueCents, income) : null,
-      })),
+      links: view.links.map((l) => {
+        const landed = projected ? l.valueCents : (landedLinks.get(`${l.source}>${l.target}`) ?? 0);
+        return {
+          ...l,
+          shownCents: shownCents(landed, whole),
+          sharePercent: income > 0 ? ratePercent(landed, income) : null,
+        };
+      }),
     };
   };
   return {

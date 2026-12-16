@@ -33,6 +33,25 @@ test.describe("Cash flow at 1440", () => {
     await expect(tip).not.toContainText("$3,200");
   });
 
+  test("So far link tooltips use landed figures, not the expected paycheck", async ({ page }) => {
+    const link = page.locator('.sankey-link[data-source="inc:paycheck"]');
+    await link.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      el.dispatchEvent(
+        new PointerEvent("pointermove", {
+          bubbles: true,
+          clientX: r.left + r.width / 2,
+          clientY: r.top + r.height / 2,
+        }),
+      );
+    });
+    const tip = page.locator(".sankey-tip");
+    await expect(tip).toContainText("Paychecks to Money in");
+    await expect(tip).toContainText("$3,200");
+    await expect(tip).toContainText("100%");
+    await expect(tip).not.toContainText("$9,600");
+  });
+
   test("the Money in hub stays with Paychecks and net-in rows, and Expected has a key", async ({
     page,
   }) => {

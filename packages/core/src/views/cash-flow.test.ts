@@ -35,6 +35,35 @@ describe("cashFlowViews", () => {
     expect(saved?.sharePercent).toBe(93);
   });
 
+  it("shows landed figures on So far links while an expected paycheck is still ahead", () => {
+    const ahead = ledger({
+      asOf: "2026-12-15",
+      categories: [
+        category({ id: "dining", group: "Food", variability: "flexible" }),
+        category({ id: "pay", kind: "income", group: "Income" }),
+      ],
+      transactions: [
+        tx({ id: "p1", amountCents: 300000, categoryId: "pay", date: "2026-12-01" }),
+        spend("d1", "2026-12-02", 50000, "dining"),
+      ],
+      recurring: [
+        stream({
+          id: "s1",
+          merchant: "Employer",
+          amountCents: 300000,
+          categoryId: "pay",
+          nextDate: "2026-12-20",
+        }),
+      ],
+    });
+    const { soFar } = cashFlowViews(ahead, "2026-12-01", "2026-12-31", "2026-12-15");
+    const into = soFar.chart.links.filter((l) => l.target === "group:Food" || l.target === "saved");
+    expect(soFar.headline.incomeCents).toBe(300000);
+    expect(into.reduce((t, l) => t + l.shownCents, 0)).toBe(300000);
+    const fromPay = soFar.chart.links.filter((l) => l.source === "inc:pay");
+    expect(fromPay.reduce((t, l) => t + l.shownCents, 0)).toBe(300000);
+  });
+
   it("draws no hub for one income node and keeps the straight chart for phones", () => {
     expect(views.soFar.chart.nodes.some((n) => n.kind === "hub")).toBe(false);
     expect(views.soFar.chartDirect.nodes.some((n) => n.kind === "hub")).toBe(false);
