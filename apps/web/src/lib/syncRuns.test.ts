@@ -1,6 +1,6 @@
 import { type ChangeBatch, WHOLE_RECORD } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { isRunUndo, newestRunIds, runCounts, runView, type SyncRunView } from "./syncRuns.ts";
+import { newestRunIds, runCounts, runView, type SyncRunView } from "./syncRuns.ts";
 
 const tx = (id: string, field: string, before: unknown, after: unknown) => ({
   entity: "transaction" as const,
@@ -53,6 +53,12 @@ describe("runView", () => {
     const { connectionId: _unused, ...b } = batch({});
     expect(runView("run1", [b], [b], bankOf).bank).toBe("Bank feed");
   });
+  it("reads a run as undone once one Undo reverted it, even if a batch had nothing left", () => {
+    const undoneBatch = batch({ undoneBy: "u1" });
+    const keptBatch = batch({ id: "b2" });
+    const both = [undoneBatch, keptBatch];
+    expect(runView("run1", both, both, bankOf).undone).toBe(true);
+  });
   it("reads an undone run", () => {
     const b = batch({ undoneBy: "u1" });
     const undo: ChangeBatch = {
@@ -91,20 +97,5 @@ describe("newestRunIds", () => {
       run("b", "i1", "2030-12-10T00:00:00Z"),
     ]);
     expect([...ids]).toEqual(["b"]);
-  });
-});
-
-describe("isRunUndo", () => {
-  it("spots the batch that reverses a run", () => {
-    const run = batch({});
-    const undo: ChangeBatch = {
-      id: "u1",
-      at: "x",
-      actor: { kind: "user" },
-      undoes: "b1",
-      rows: [],
-    };
-    expect(isRunUndo(undo, [run, undo])).toBe(true);
-    expect(isRunUndo(run, [run, undo])).toBe(false);
   });
 });

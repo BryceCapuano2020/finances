@@ -48,16 +48,18 @@ const toRestore = (r: StoredRow): Restore => ({
   to: parseRecord(r.before_json),
 });
 
-const splitStale = async (db: D1Database, id: string) => {
+export type Overlay = Map<string, string | null>;
+
+const rowKey = (r: StoredRow) => `${r.tbl}${r.key_json}`;
+
+const splitStale = async (db: D1Database, id: string, overlay: Overlay) => {
   const rows = await storedRows(db, id);
   const current = await currentRecords(db, id, rows);
+  const now = (r: StoredRow) =>
+    overlay.has(rowKey(r)) ? overlay.get(rowKey(r)) : current.get(rowKey(r));
   const stale = (r: StoredRow) =>
     r.tbl === RETIRED_TABLE ||
-    isStale(
-      parseRecord(r.before_json),
-      parseRecord(r.after_json),
-      parseRecord(current.get(`${r.tbl}${r.key_json}`) ?? null),
-    );
+    isStale(parseRecord(r.before_json), parseRecord(r.after_json), parseRecord(now(r) ?? null));
   return { fresh: rows.filter((r) => !stale(r)), skipped: rows.filter(stale) };
 };
 
@@ -71,6 +73,54 @@ const refusesSync = (batch: ChangeBatch, options: UndoOptions) =>
   batch.actor.kind === "sync" &&
   !(options.allowSync && batch.actor.source === UNDOABLE_SYNC_SOURCE);
 
+export interface UndoPlan {
+  batch: ChangeBatch;
+  fresh: StoredRow[];
+  skipped: ChangeRow[];
+}
+
+export type Planned =
+  | { kind: "missing" | "sync" | "undone" }
+  | { kind: "stale"; rows: ChangeRow[] }
+  | { kind: "plan"; plan: UndoPlan };
+
+/**
+ * Reads what undoing one batch would restore. `overlay` holds rows that undos
+ * planned earlier in the same write will restore, so they count as current.
+ */
+export const planUndo = async (
+  db: D1Database,
+  id: string,
+  options: UndoOptions = {},
+  overlay: Overlay = new Map(),
+): Promise<Planned> => {
+  const batch = await changeBatch(db, id);
+  if (!batch) return { kind: "missing" };
+  if (refusesSync(batch, options)) return { kind: "sync" };
+  if (batch.undoneBy) return { kind: "undone" };
+  const { fresh, skipped } = await splitStale(db, id, overlay);
+  const skippedRows = skipped.flatMap(toChangeRows);
+  if (!fresh.length) return { kind: "stale", rows: skippedRows };
+  for (const r of fresh) overlay.set(rowKey(r), r.before_json);
+  return { kind: "plan", plan: { batch, fresh, skipped: skippedRows } };
+};
+
+export const undoStatements = (
+  db: D1Database,
+  log: ChangeLog,
+  { batch, fresh }: UndoPlan,
+  undoId: string,
+) =>
+  log.logged(
+    keysOf(fresh),
+    [
+      ...restoreStatements(db, fresh.map(toRestore)),
+      db.prepare("UPDATE change_batches SET undone_by = ? WHERE id = ?").bind(undoId, batch.id),
+      db.prepare("UPDATE change_batches SET undone_by = NULL WHERE undone_by = ?").bind(batch.id),
+    ],
+    { undoes: batch.id, id: undoId },
+  );
+
 export const undoChange = async (
   db: D1Database,
   log: ChangeLog,
@@ -78,29 +128,17 @@ export const undoChange = async (
   dryRun: boolean,
   options: UndoOptions = {},
 ): Promise<UndoOutcome> => {
-  const batch = await changeBatch(db, id);
-  if (!batch) return { kind: "missing" };
-  if (refusesSync(batch, options)) return { kind: "sync" };
-  if (batch.undoneBy) return { kind: "undone" };
-  const { fresh, skipped } = await splitStale(db, id);
-  const skippedRows = skipped.flatMap(toChangeRows);
-  if (!fresh.length) return { kind: "stale", rows: skippedRows };
+  const planned = await planUndo(db, id, options);
+  if (planned.kind !== "plan") return planned;
+  const { plan } = planned;
   if (dryRun)
     return {
       kind: "preview",
-      rows: inverseRows({ ...batch, rows: fresh.flatMap(toChangeRows) }),
-      skipped: skippedRows,
+      rows: inverseRows({ ...plan.batch, rows: plan.fresh.flatMap(toChangeRows) }),
+      skipped: plan.skipped,
     };
   const undoId = crypto.randomUUID();
-  await log.write(
-    keysOf(fresh),
-    [
-      ...restoreStatements(db, fresh.map(toRestore)),
-      db.prepare("UPDATE change_batches SET undone_by = ? WHERE id = ?").bind(undoId, id),
-      db.prepare("UPDATE change_batches SET undone_by = NULL WHERE undone_by = ?").bind(id),
-    ],
-    { undoes: id, id: undoId },
-  );
+  await db.batch(undoStatements(db, log, plan, undoId));
   const undone = await changeBatch(db, undoId);
-  return undone ? { kind: "done", batch: undone, skipped: skippedRows } : { kind: "undone" };
+  return undone ? { kind: "done", batch: undone, skipped: plan.skipped } : { kind: "undone" };
 };

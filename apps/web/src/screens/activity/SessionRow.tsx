@@ -14,6 +14,7 @@ export const SessionRow = ({
   busyId,
   skipped,
   onUndo,
+  onRedo,
   onUndoSession,
 }: {
   sessionId: string;
@@ -23,6 +24,7 @@ export const SessionRow = ({
   busyId: string | null;
   skipped: Record<string, number>;
   onUndo: (batch: ChangeBatch) => void;
+  onRedo: (batch: ChangeBatch) => void;
   onUndoSession: (sessionId: string) => void;
 }) => {
   const first = batches[0];
@@ -50,7 +52,7 @@ export const SessionRow = ({
         ) : null}
         {pending.length === 0 || skippedCount > 0 ? (
           <span className="act-session-status">
-            {pending.length === 0 ? <span className="act-chip">Undone</span> : null}
+            {pending.length === 0 ? <span className="act-undone">Undone</span> : null}
             {skippedCount > 0 ? <SkippedChip count={skippedCount} /> : null}
           </span>
         ) : null}
@@ -65,6 +67,7 @@ export const SessionRow = ({
             busy={busyId === batch.id}
             skipped={skipped[batch.id] ?? 0}
             onUndo={onUndo}
+            onRedo={onRedo}
           />
         ))}
       </ul>

@@ -15,6 +15,7 @@ import {
   markUndone,
   nameLookup,
   rowView,
+  shownBatches,
   timeLabel,
 } from "./activity.ts";
 
@@ -135,5 +136,29 @@ describe("activity", () => {
       made,
     );
     expect(next.filter((b) => b.undoneBy === "u1")).toHaveLength(5);
+  });
+
+  it("shows an undone change once, marked undone, with no second entry for its undo", () => {
+    const all = demoChanges();
+    const cafe = all.find((b) => b.id === "c1");
+    if (!cafe) throw new Error("missing c1");
+    const made = demoUndo(cafe, "u1", "2030-12-10T15:30:00Z").batch;
+    const shown = shownBatches(applyUndo(all, { batches: [made], skipped: [] }));
+    const entries = shown.filter((b) => b.rows.some((r) => r.label === "Cafe Verde"));
+    expect(entries.map((b) => b.id)).toEqual(["c1"]);
+    expect(entries[0]?.undoneBy).toBe("u1");
+    expect(shown.some((b) => b.id === "c5")).toBe(false);
+    expect(shown.find((b) => b.id === "c6")?.undoneBy).toBe("c5");
+  });
+
+  it("keeps an undo whose change is not in the list", () => {
+    const made = {
+      id: "u1",
+      at: "2030-12-10T15:30:00Z",
+      actor: { kind: "user" },
+      undoes: "gone",
+      rows: [],
+    };
+    expect(shownBatches([made as ChangeBatch])).toHaveLength(1);
   });
 });

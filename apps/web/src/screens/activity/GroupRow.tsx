@@ -11,6 +11,7 @@ import {
   groupSummary,
   timeLabel,
 } from "../../lib/activity.ts";
+import { UndoneAction } from "./UndoneAction.tsx";
 
 const ICONS = { user: User, agent: Bot };
 
@@ -31,11 +32,13 @@ export const GroupRow = ({
   nameOf,
   busy,
   onUndo,
+  onRedo,
 }: {
   group: ChangeGroup;
   nameOf: NameOf;
   busy: boolean;
   onUndo: (group: ChangeGroup) => unknown;
+  onRedo: (group: ChangeGroup) => unknown;
 }) => {
   const [open, setOpen] = useState(false);
   const row = useRef<HTMLLIElement>(null);
@@ -71,7 +74,16 @@ export const GroupRow = ({
         <span className="act-total" />
         <span className="act-action">
           {group.undoneBy ? (
-            <span className="act-chip">Undone</span>
+            <UndoneAction
+              time={null}
+              label={what}
+              busy={busy}
+              onRedo={
+                group.batches.every(isUndoable)
+                  ? () => Promise.resolve(onRedo(group)).then(() => row.current?.focus())
+                  : undefined
+              }
+            />
           ) : group.noNet || !group.batches.every(isUndoable) ? null : (
             <Button
               disabled={busy}

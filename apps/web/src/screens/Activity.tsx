@@ -5,8 +5,15 @@ import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useActivity } from "../hooks/useActivity.ts";
 import { useResume } from "../hooks/useResume.ts";
-import { dayEntries, dayLabel, groupBatchesByDay, groupId, isRunBatch } from "../lib/activity.ts";
-import { isRunUndo, newestRunIds, runView, type SyncRunView } from "../lib/syncRuns.ts";
+import {
+  dayEntries,
+  dayLabel,
+  groupBatchesByDay,
+  groupId,
+  isRunBatch,
+  shownBatches,
+} from "../lib/activity.ts";
+import { newestRunIds, runView, type SyncRunView } from "../lib/syncRuns.ts";
 import { useLocation } from "../router.ts";
 import { BatchRow } from "./activity/BatchRow.tsx";
 import { GroupRow } from "./activity/GroupRow.tsx";
@@ -46,6 +53,8 @@ export const Activity = () => {
     undoGroup,
     undoSession,
     undoRun,
+    redo,
+    redoGroup,
     retry,
   } = useActivity(connection);
   const { plaidItems } = useData();
@@ -54,7 +63,7 @@ export const Activity = () => {
   useEffect(() => {
     if (status === "ready") seen.current = new Set(batches.map((b) => b.id));
   });
-  const visible = batches.filter((b) => !isRunUndo(b, batches));
+  const visible = shownBatches(batches);
   const groups = groupBatchesByDay(visible);
   const bankOf = (id: string) => plaidItems.find((i) => i.itemId === id)?.institutionName;
   const runs = new Map<string, SyncRunView>();
@@ -124,6 +133,7 @@ export const Activity = () => {
                   nameOf={nameOf}
                   busy={busyId === groupId(entry.group)}
                   onUndo={undoGroup}
+                  onRedo={redoGroup}
                 />
               ) : entry.kind === "run" ? (
                 runs.has(entry.sessionId) ? (
@@ -145,6 +155,7 @@ export const Activity = () => {
                   busyId={busyId}
                   skipped={skipped}
                   onUndo={undo}
+                  onRedo={redo}
                   onUndoSession={undoSession}
                 />
               ) : (
@@ -161,6 +172,7 @@ export const Activity = () => {
                     !seen.current.has(entry.batch.id)
                   }
                   onUndo={undo}
+                  onRedo={redo}
                 />
               ),
             )}

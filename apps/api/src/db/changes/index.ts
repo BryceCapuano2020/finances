@@ -3,7 +3,7 @@ import type { ChangeLog } from "./capture.ts";
 import { type GroupUndoOutcome, undoGroup } from "./group.ts";
 import { objectChanges } from "./history.ts";
 import { type ChangePage, changePage } from "./read.ts";
-import { type SessionUndoOutcome, undoSession } from "./session.ts";
+import { type SessionUndoOptions, type SessionUndoOutcome, undoSession } from "./session.ts";
 import { type UndoOptions, type UndoOutcome, undoChange } from "./undo.ts";
 
 export { byIds, byKey, type Capture, type ChangeLog, capture } from "./capture.ts";
@@ -11,7 +11,7 @@ export { byIds, byKey, type Capture, type ChangeLog, capture } from "./capture.t
 export interface LedgerChanges {
   changes(before: number | null, limit: number, filter?: ChangeFilter): Promise<ChangePage>;
   undoChange(id: string, dryRun: boolean, options?: UndoOptions): Promise<UndoOutcome>;
-  undoSession(sessionId: string, options?: UndoOptions): Promise<SessionUndoOutcome>;
+  undoSession(sessionId: string, options?: SessionUndoOptions): Promise<SessionUndoOutcome>;
   undoGroup(ids: string[], dryRun?: boolean): Promise<GroupUndoOutcome>;
   objectChanges(entity: ChangeEntity, id: string, limit: number): Promise<ChangeBatch[]>;
 }

@@ -192,6 +192,37 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
     [demo, object, demoUndone, finish, guarded, nameOf, refresh],
   );
 
+  const redoWith = useCallback(
+    (undoneBy: string, key: string, what: string) =>
+      guarded(key, async () => {
+        const undoer = batches.find((b) => b.id === undoneBy);
+        const result = demo
+          ? undoer
+            ? await demoUndone(undoer).then((r) => ({ batches: [r.batch], skipped: r.skipped }))
+            : { batches: [], skipped: [] }
+          : fromResponse(await postJson(`/api/changes/${undoneBy}/undo`));
+        finish(result, key, `Redid ${what}`);
+        if (object && !demo) await refresh();
+      }),
+    [demo, batches, object, demoUndone, finish, guarded, refresh],
+  );
+
+  const redo = useCallback(
+    (batch: ChangeBatch) =>
+      batch.undoneBy
+        ? redoWith(batch.undoneBy, batch.id, batchSummary(batch, nameOf).what)
+        : Promise.resolve(),
+    [redoWith, nameOf],
+  );
+
+  const redoGroup = useCallback(
+    (group: ChangeGroup) =>
+      group.undoneBy
+        ? redoWith(group.undoneBy, groupId(group), groupSummary(group, nameOf).what)
+        : Promise.resolve(),
+    [redoWith, nameOf],
+  );
+
   const undoGroup = useCallback(
     (group: ChangeGroup) =>
       guarded(groupId(group), async () => {
@@ -278,6 +309,8 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
     undoGroup,
     undoSession,
     undoRun,
+    redo,
+    redoGroup,
     retry: load,
   };
 };

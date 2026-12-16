@@ -104,6 +104,22 @@ describe("sync sessions", () => {
     );
   });
 
+  it("undoes a row two batches touched, in one write", async () => {
+    const { db, ledger } = await changeFixture();
+    const start = await dump(db);
+    const twice: FakeChunk[] = [
+      { rows: [{ id: "n1", amount: -500 }] },
+      { rows: [{ id: "n1", amount: -900 }] },
+    ];
+    for (const chunk of twice)
+      expect((await ledger.run(fakeApply, chunk, { actor: SYNC_ACTOR, sessionId: RUN })).ok).toBe(
+        true,
+      );
+    const outcome = await ledger.undoSession(RUN, { allowSync: true });
+    expect(outcome).toMatchObject({ kind: "done", skipped: [] });
+    expect(await dump(db)).toEqual(start);
+  });
+
   it("reports a second undo as already undone", async () => {
     const { ledger } = await changeFixture();
     await runSync(ledger);

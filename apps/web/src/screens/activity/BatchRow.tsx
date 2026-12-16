@@ -6,6 +6,7 @@ import { actorView, batchMoney, batchSummary, timeLabel, undoneAt } from "../../
 import { Amount } from "./Amount.tsx";
 import { BatchDetail } from "./BatchDetail.tsx";
 import { SkippedChip } from "./SkippedChip.tsx";
+import { UndoneAction } from "./UndoneAction.tsx";
 
 const ICONS = { user: User, rule: ListFilter, agent: Bot, sync: RefreshCw };
 
@@ -49,6 +50,7 @@ export const BatchRow = ({
   skipped = 0,
   fresh = false,
   onUndo,
+  onRedo,
 }: {
   batch: ChangeBatch;
   batches: ChangeBatch[];
@@ -57,6 +59,7 @@ export const BatchRow = ({
   skipped?: number;
   fresh?: boolean;
   onUndo: (batch: ChangeBatch) => unknown;
+  onRedo?: (batch: ChangeBatch) => unknown;
 }) => {
   const [open, setOpen] = useState(false);
   const row = useRef<HTMLLIElement>(null);
@@ -99,10 +102,17 @@ export const BatchRow = ({
         </span>
         <span className="act-action">
           {reversed ? (
-            <span className="act-chip">
-              Undone{undoneTime ? <span className="act-long"> {undoneTime}</span> : null}
-            </span>
-          ) : !isUndoable(batch) ? null : (
+            <UndoneAction
+              time={undoneTime}
+              label={what}
+              busy={busy}
+              onRedo={
+                onRedo && !batch.counts && isUndoable(batch) && batch.actor.kind !== "sync"
+                  ? () => Promise.resolve(onRedo(batch)).then(() => row.current?.focus())
+                  : undefined
+              }
+            />
+          ) : batch.counts || !isUndoable(batch) ? null : (
             <Button
               disabled={busy}
               aria-label={`Undo ${what}`}
