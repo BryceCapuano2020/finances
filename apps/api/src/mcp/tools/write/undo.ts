@@ -10,6 +10,7 @@ const skippedNote = (skipped: ChangeRow[]) =>
 type Preview = Outcome<{ rows: ChangeRow[]; skipped: ChangeRow[] }>;
 
 const batchInScope = async (ctx: ToolContext, batch: ChangeBatch) =>
+  (!batch.run || batch.connectionId === ctx.connection.id) &&
   (await accountScope(ctx).visible(batch.rows)).length === batch.rows.length;
 
 const allInScope = async (ctx: ToolContext, batches: ChangeBatch[]) =>

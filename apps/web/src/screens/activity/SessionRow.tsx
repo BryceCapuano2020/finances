@@ -1,4 +1,4 @@
-import type { ChangeBatch, NameOf } from "@finances/core";
+import { type ChangeBatch, type NameOf, runSummary } from "@finances/core";
 import { Bot } from "lucide-react";
 import { Button } from "../../components/Button.tsx";
 import { Chip } from "../../components/Chip.tsx";
@@ -29,7 +29,8 @@ export const SessionRow = ({
 }) => {
   const first = batches[0];
   const name = first ? actorView(first.actor).name : "Agent";
-  const changes = batches.filter((b) => !b.undoes);
+  const { changeCount } = runSummary(batches);
+  const runName = batches.find((b) => b.run)?.run?.name;
   const pending = sessionPending(batches);
   const skippedCount = skipped[sessionKey(sessionId)] ?? 0;
   return (
@@ -39,7 +40,8 @@ export const SessionRow = ({
           <Bot size={15} strokeWidth={1.75} aria-hidden="true" />
         </span>
         <h3>{name}</h3>
-        <Chip tone="accent">{changes.length === 1 ? "1 change" : `${changes.length} changes`}</Chip>
+        {runName ? <span className="act-run-name">{runName}</span> : null}
+        <Chip tone="accent">{changeCount === 1 ? "1 change" : `${changeCount} changes`}</Chip>
         {pending.length > 0 ? (
           <Button
             className="act-session-undo"

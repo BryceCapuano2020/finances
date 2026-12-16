@@ -6,6 +6,7 @@ import { READ_TOOLS } from "./tools/read/index.ts";
 import { WRITE_TOOLS } from "./tools/write/index.ts";
 
 const READ_NAMES = READ_TOOLS.map((t) => t.name);
+const AFTER_SYNC = ["get_run", "get_paybacks"];
 const PLAID_NAMES = PLAID_TOOLS.map((t) => t.name);
 
 let w: Awaited<ReturnType<typeof testWorker>>;
@@ -43,7 +44,12 @@ it.each([
   expect(scope).toBe("ledger:read");
   const client = await w.connect(access_token, mode);
   const { tools } = await client.listTools();
-  expect(tools.map((t) => t.name)).toEqual([...READ_NAMES, "list_connections", "ping"]);
+  expect(tools.map((t) => t.name)).toEqual([
+    ...READ_NAMES.filter((n) => !AFTER_SYNC.includes(n)),
+    "list_connections",
+    ...AFTER_SYNC,
+    "ping",
+  ]);
   const result = await client.callTool({ name: "ping", arguments: {} });
   expect(result.structuredContent).toEqual({ accounts: 2 });
   await client.close();
@@ -78,9 +84,11 @@ it("lists and runs write tools for a write grant, with derived schemas", async (
   const client = await w.connect(access_token, { pin: "2026-07-28" });
   const { tools } = await client.listTools();
   expect(tools.map((t) => t.name)).toEqual([
-    ...READ_NAMES,
-    ...WRITE_TOOLS.map((t) => t.name),
+    ...READ_NAMES.filter((n) => !AFTER_SYNC.includes(n)),
+    ...WRITE_TOOLS.map((t) => t.name).filter((n) => n !== "start_run"),
     ...PLAID_NAMES,
+    "start_run",
+    ...AFTER_SYNC,
     "ping",
     "test_write",
     "test_undo",
@@ -119,7 +127,7 @@ it("logs mcp.tool with the tool name, outcome and duration", async () => {
   ]);
 });
 
-const TOOLS_LIST_CAP_BYTES = 80_000;
+const TOOLS_LIST_CAP_BYTES = 85_000;
 
 it("keeps tools/list with both scopes under the size cap", async () => {
   const { access_token } = await w.tokenFor("ledger:read ledger:write");

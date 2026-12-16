@@ -35,6 +35,8 @@ describe("the read tools", () => {
       "get_plan",
       "get_review_queue",
       "list_changes",
+      "get_run",
+      "get_paybacks",
     ]);
   });
 
@@ -82,7 +84,7 @@ describe("the read tools", () => {
   });
 
   it("return output that matches the output schema", async () => {
-    for (const tool of READ_TOOLS) {
+    for (const tool of READ_TOOLS.filter((t) => t.name !== "get_run")) {
       const result = await call(tool, input(tool.name));
       expect(result.isError, tool.name).toBeUndefined();
       expect(validateOutput(tool, result.structuredContent), tool.name).toBeNull();

@@ -10,6 +10,7 @@ import { landedHeadline } from "../views/cash-flow.ts";
 export interface HeadlineFigures {
   spentCents: number;
   usualCents: number;
+  driftCents: number;
   projectedCents: number | null;
   billsPaidCents: number;
   netWorthCents: number;
@@ -32,6 +33,7 @@ export const headlineFigures = (
   return {
     spentCents: flexible.spentCents,
     usualCents: flexible.referenceTotalCents,
+    driftCents: flexible.spentCents - flexible.referenceTotalCents,
     projectedCents: projectedFlexibleCents(snapshot, month, today, "usual", historyFrom),
     billsPaidCents: billsPaid(snapshot, month, today).paidCents,
     netWorthCents: netWorthCents(snapshot),

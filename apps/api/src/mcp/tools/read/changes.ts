@@ -9,13 +9,14 @@ import {
 } from "@finances/core";
 import { TRACKED } from "../../../db/changes/tracked.ts";
 import { accountScope } from "../../account-scope.ts";
+import type { ToolContext } from "../../contract.ts";
 import { counted, countRecords, shownRows } from "../../rows.ts";
 import { FORMAT, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
 const SCAN_PAGE = 100;
 const MAX_DETAIL_ROWS = 50;
 
-const row = s.obj({
+export const changeRow = s.obj({
   change_id: s.str(),
   at: s.timestamp(),
   actor: s.obj({ kind: s.oneOf(["user", "rule", "sync", "agent"]), name: s.opt(s.str()) }),
@@ -24,6 +25,8 @@ const row = s.obj({
   tool: s.opt(s.str()),
   counts_by_kind: s.opt(s.json()),
   session: s.opt(s.str()),
+  run_id: s.opt(s.str()),
+  run_name: s.opt(s.str()),
   connection_id: s.opt(s.str()),
   undone_by: s.opt(s.str()),
   undoes: s.opt(s.str()),
@@ -82,7 +85,7 @@ const countsByKind = (rows: readonly ChangeRow[]) => {
   return counts;
 };
 
-const toRow = (b: ChangeBatch, detailed: boolean) => ({
+export const toRow = (b: ChangeBatch, detailed: boolean, connectionId: string) => ({
   change_id: b.id,
   at: b.at,
   actor: {
@@ -94,6 +97,7 @@ const toRow = (b: ChangeBatch, detailed: boolean) => ({
   ...(b.tool ? { tool: b.tool } : {}),
   ...(b.tool && COUNTED_TOOLS.test(b.tool) ? { counts_by_kind: countsByKind(b.rows) } : {}),
   ...(b.sessionId ? { session: b.sessionId } : {}),
+  ...(b.run && b.connectionId === connectionId ? { run_id: b.run.id, run_name: b.run.name } : {}),
   ...(b.connectionId ? { connection_id: b.connectionId } : {}),
   ...(b.undoneBy ? { undone_by: b.undoneBy } : {}),
   ...(b.undoes ? { undoes: b.undoes } : {}),
@@ -103,6 +107,16 @@ const toRow = (b: ChangeBatch, detailed: boolean) => ({
       }
     : {}),
 });
+
+export const scopedBatch =
+  (ctx: ToolContext) =>
+  async (b: ChangeBatch): Promise<ChangeBatch | null> => {
+    const rows = await accountScope(ctx).visible(b.rows);
+    if (rows.length === b.rows.length) return b;
+    if (!rows.length) return null;
+    const { summary: _, ...rest } = b;
+    return { ...rest, rows };
+  };
 
 export const listChanges = readTool({
   name: "list_changes",
@@ -117,7 +131,7 @@ export const listChanges = readTool({
     ...PAGING,
     response_format: FORMAT,
   }),
-  output: s.obj({ ...pageOf(row) }),
+  output: s.obj({ ...pageOf(changeRow) }),
   async run(input, ctx) {
     const { cursor, limit: asked, response_format: format, ...filters } = input;
     const query = JSON.stringify(filters);
@@ -133,14 +147,7 @@ export const listChanges = readTool({
         ? { connection: filters.connection === "this" ? ctx.connection.id : filters.connection }
         : {}),
     };
-    const scope = accountScope(ctx);
-    const scoped = async (b: ChangeBatch): Promise<ChangeBatch | null> => {
-      const rows = await scope.visible(b.rows);
-      if (rows.length === b.rows.length) return b;
-      if (!rows.length) return null;
-      const { summary: _, ...rest } = b;
-      return { ...rest, rows };
-    };
+    const scoped = scopedBatch(ctx);
     const kept: ChangeBatch[] = [];
     let before: number | null = null;
     while (kept.length < wanted) {
@@ -156,7 +163,7 @@ export const listChanges = readTool({
     }
     const detailed = format === "detailed";
     return paginate(
-      kept.slice(offset, wanted).map((b) => toRow(b, detailed)),
+      kept.slice(offset, wanted).map((b) => toRow(b, detailed, ctx.connection.id)),
       { limit, offset, query },
     );
   },

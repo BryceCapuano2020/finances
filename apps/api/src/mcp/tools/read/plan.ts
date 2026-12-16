@@ -1,12 +1,13 @@
 import {
   type BudgetSettings,
   billsView,
-  budgetRows,
+  monthEnd,
   monthOf,
   planView,
   arg as s,
   savingsProgress,
   sinkingFunds,
+  usualByCategory,
 } from "@finances/core";
 import { loadSnapshot } from "./load.ts";
 import { CURRENCY, FORMAT, readTool } from "./tool.ts";
@@ -81,9 +82,11 @@ export const getPlan = readTool({
     const plan = planView(snapshot, month, { ...EXACT, showUnused: false });
     const bills = billsView(snapshot, month, ctx.today, EXACT);
     const drifts = new Map(
-      budgetRows(snapshot, month, ctx.today).map((r) => [r.categoryId, r.driftCents]),
+      usualByCategory(snapshot, `${month}-01`, monthEnd(month), ctx.today).map((r) => [
+        r.categoryId,
+        r.driftCents,
+      ]),
     );
-    const detailed = input.response_format === "detailed";
     const saving = savingsProgress(snapshot, month, settings);
     return {
       currency: CURRENCY,
@@ -98,7 +101,7 @@ export const getPlan = readTool({
           left_cents: r.leftCents,
           over_cents: r.overCents,
           section: sec.key,
-          ...(detailed ? { drift_cents: drifts.get(r.id) ?? null } : {}),
+          drift_cents: drifts.get(r.id) ?? null,
         })),
       ),
       sections: plan.sections.map((sec) => ({

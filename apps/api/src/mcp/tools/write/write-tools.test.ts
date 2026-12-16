@@ -202,9 +202,11 @@ const logged = async (f: WriteFixture, id: string | null) => {
 describe("write tools", () => {
   it("covers every write tool, in the contract order", () => {
     expect(WRITE_TOOLS.map((t) => t.name)).toEqual(
-      TOOL_ORDER.filter((name) => name in CASES || name === "merge_accounts"),
+      TOOL_ORDER.filter(
+        (name) => name in CASES || name === "merge_accounts" || name === "start_run",
+      ),
     );
-    expect([...Object.keys(CASES), "merge_accounts"].sort()).toEqual(
+    expect([...Object.keys(CASES), "merge_accounts", "start_run"].sort()).toEqual(
       WRITE_TOOLS.map((t) => t.name).sort(),
     );
     expect(WRITE_TOOLS.filter((t) => t.annotations.destructiveHint).map((t) => t.name)).toEqual([

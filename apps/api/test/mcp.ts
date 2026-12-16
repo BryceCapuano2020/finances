@@ -18,6 +18,8 @@ interface TestContextOptions {
   db?: D1Database;
   now?: Date;
   sessionId?: string;
+  connectionId?: string;
+  dailyRowCap?: number;
   plaid?: (ledger: AgentLedger) => PlaidPort;
 }
 
@@ -26,6 +28,8 @@ export const testContext = (options: TestContextOptions = {}) => {
   const connection = testConnection({
     ...(options.scopes && { scopes: options.scopes }),
     ...(options.accountIds && { accountIds: options.accountIds }),
+    ...(options.connectionId && { id: options.connectionId }),
+    ...(options.dailyRowCap !== undefined && { dailyRowCap: options.dailyRowCap }),
   });
   const now = options.now ?? new Date("2026-03-15T12:00:00Z");
   const sessionId = options.sessionId ?? "session-1";
@@ -33,6 +37,7 @@ export const testContext = (options: TestContextOptions = {}) => {
     summary: string,
     idempotency?: { key: string; hash: string },
     usage?: { bucket: string; rows: number },
+    runSessionId?: string,
   ) =>
     toolContext({
       db,
@@ -43,6 +48,7 @@ export const testContext = (options: TestContextOptions = {}) => {
         sessionId,
         ...(idempotency && { idempotency }),
         ...(usage && { usage }),
+        ...(runSessionId && { runSessionId }),
       },
       now,
       plaid: options.plaid,

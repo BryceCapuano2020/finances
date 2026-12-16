@@ -42,6 +42,9 @@ export const TOOL_ORDER = [
   "undo_sync_run",
   "resume_connection",
   "mark_repaired",
+  "start_run",
+  "get_run",
+  "get_paybacks",
 ] as const;
 
 interface Hints {

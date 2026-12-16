@@ -10,6 +10,7 @@ import {
   readCursor,
   arg as s,
   usualByCategory,
+  usualTotals,
 } from "@finances/core";
 import { loadSnapshot } from "./load.ts";
 import { CURRENCY, FORMAT, PAGING, pageOf, readTool } from "./tool.ts";
@@ -99,6 +100,7 @@ export const getSpending = readTool({
     const figures = usualByCategory(snapshot, from, to, ctx.today).filter(
       (f) => f.spentCents !== 0 || f.usualCents !== null,
     );
+    const totals = usualTotals(figures);
     const query = JSON.stringify({ from, to });
     const offset = readCursor(input.cursor, query);
     const limit = pageLimit(input.limit);
@@ -122,10 +124,8 @@ export const getSpending = readTool({
       currency: CURRENCY,
       from,
       to,
-      total_cents: monthly
-        ? monthly.breakdown.totalCents
-        : figures.reduce((sum, f) => sum + f.spentCents, 0),
-      usual_total_cents: figures.reduce((sum, f) => sum + (f.usualCents ?? 0), 0),
+      total_cents: monthly ? monthly.breakdown.totalCents : totals.spentCents,
+      usual_total_cents: totals.usualCents,
       ...(monthly
         ? {
             breakdown: {

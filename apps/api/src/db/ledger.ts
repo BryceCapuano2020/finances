@@ -78,7 +78,7 @@ export const d1Ledger = (
     ...ledgerLinks(db),
     ...ledgerCategoryMerge(db, log),
     ...ledgerRulesApply(reads, commands),
-    ...ledgerChanges(db, log),
+    ...ledgerChanges(db, log, actor.kind === "agent" ? (actor.connectionId ?? null) : null, now),
     ...ledgerPreferences(db, log),
     ...ledgerImport(db),
     ...commands,

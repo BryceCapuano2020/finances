@@ -54,7 +54,7 @@ export const getOverview = readTool({
       month: monthOf(ctx.today),
       flexible_spent_cents: figures.spentCents,
       usual_cents: figures.usualCents,
-      drift_cents: figures.spentCents - figures.usualCents,
+      drift_cents: figures.driftCents,
       projected_month_end_cents: figures.projectedCents,
       bills_paid_cents: figures.billsPaidCents,
       saved_cents: figures.savedCents,

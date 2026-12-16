@@ -139,3 +139,19 @@ it("list_accounts returns the account filter entries", async () => {
     })),
   );
 });
+
+it("get_plan and get_spending give every shared category the same drift", async () => {
+  const plan = await call(getPlan, { month: MONTH });
+  const spending = await call(getSpending, { month: MONTH, limit: 200 });
+  const drifts = new Map(
+    (spending.data.rows as { category_id: string; drift_cents: number | null }[]).map((r) => [
+      r.category_id,
+      r.drift_cents,
+    ]),
+  );
+  const lines = plan.data.lines as { category_id: string; drift_cents?: number | null }[];
+  const shared = lines.filter((l) => drifts.has(l.category_id));
+  expect(shared.length).toBeGreaterThan(0);
+  for (const l of lines) expect(l).toHaveProperty("drift_cents");
+  for (const l of shared) expect(l.drift_cents).toBe(drifts.get(l.category_id));
+});
