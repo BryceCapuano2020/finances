@@ -2,7 +2,6 @@ import {
   categoryObject,
   describePreferences,
   type PreferenceInfo,
-  type Snapshot,
   arg as s,
   snakeKeys,
 } from "@finances/core";

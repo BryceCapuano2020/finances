@@ -1,12 +1,5 @@
-import { Check, Minus, Pencil, X } from "lucide-react";
-import {
-  type FormEvent,
-  type KeyboardEvent,
-  type ReactNode,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { Minus, Pencil } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { useLongPress } from "../../hooks/useLongPress.ts";
 
 export const InPlace = ({

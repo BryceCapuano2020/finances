@@ -1,5 +1,5 @@
-import { useId, useLayoutEffect, useRef } from "react";
-import { caretFor, groupMoney, plannedLabel } from "../lib/moneyInput.ts";
+import { useLayoutEffect, useRef } from "react";
+import { caretFor, groupMoney } from "../lib/moneyInput.ts";
 
 export const MoneyInput = ({
   value,
