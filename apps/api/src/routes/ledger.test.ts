@@ -463,6 +463,55 @@ describe("paging, caps and errors", () => {
     expect((await get("/transactions?from=2026-01-01&to=2026-12-31&offset=-1")).status).toBe(400);
   });
 
+  describe("keyset paging with before", () => {
+    const range = "from=2026-01-01&to=2026-12-31";
+    const seed = async () => {
+      const ctx = await setup();
+      await ctx.store.upsertTransactions(
+        Array.from({ length: 12 }, (_, i) =>
+          txn({
+            id: `p${String(i).padStart(2, "0")}`,
+            date: `2026-05-${String((i >> 1) + 1).padStart(2, "0")}`,
+          }),
+        ),
+      );
+      const ids = async (path: string) =>
+        ((await (await ctx.get(path)).json()) as Transaction[]).map((t) => t.id);
+      const cursor = (t: Transaction) => encodeURIComponent(`${t.date}|${t.id}`);
+      const page = async (before?: Transaction) =>
+        (await (
+          await ctx.get(
+            `/transactions?${range}&limit=5${before ? `&before=${cursor(before)}` : ""}`,
+          )
+        ).json()) as Transaction[];
+      return { ...ctx, ids, page };
+    };
+
+    it("pages the same rows as offset on a static set", async () => {
+      const { ids, page } = await seed();
+      const byOffset = await ids(`/transactions?${range}&limit=500`);
+      const rows: Transaction[] = [];
+      for (let next = await page(); next.length; next = await page(rows.at(-1))) rows.push(...next);
+      expect(rows.map((t) => t.id)).toEqual(byOffset);
+    });
+
+    it("stays correct when rows are inserted or deleted between pages", async () => {
+      const { store, ids, page, send } = await seed();
+      const everything = await ids(`/transactions?${range}&limit=500`);
+      const first = await page();
+      await store.upsertTransactions([txn({ id: "new-top", date: "2026-12-01" })]);
+      const gone = first[1];
+      await send("DELETE", "/transactions", { ids: [gone?.id] });
+      const second = await page(first.at(-1));
+      expect(second.map((t) => t.id)).toEqual(everything.slice(5, 10));
+    });
+
+    it("rejects a malformed cursor", async () => {
+      const { get } = await seed();
+      expect((await get(`/transactions?${range}&before=nope`)).status).toBe(400);
+    });
+  });
+
   it("caps snapshot ranges at 731 days", async () => {
     const { get } = await setup();
     expect((await get("/snapshot?from=2024-01-01&to=2025-12-31")).status).toBe(200);

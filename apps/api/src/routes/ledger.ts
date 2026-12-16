@@ -11,7 +11,7 @@ import type { OverridableLedger } from "../db/ledger.ts";
 import { skippedNote, skipSplitCategories } from "../db/split-category-skip.ts";
 import type { Env } from "../env.ts";
 import { withMergedAccounts } from "../merged-accounts.ts";
-import { boundedInt, objectList, plainObject } from "../parse.ts";
+import { boundedInt, objectList, plainObject, transactionCursor } from "../parse.ts";
 import { changeRoutes } from "./changes.ts";
 import { ledgerAccountHistoryRoutes } from "./ledger-account-history.ts";
 import { ledgerCategoryMergeRoutes } from "./ledger-category-merge.ts";
@@ -65,6 +65,8 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
     if (limit === null) return bad("limit must be an integer from 1 to 500");
     const offset = parseOffset(c.req.query("offset"));
     if (offset === null) return bad("offset must be an integer from 0 to 1000000");
+    const before = transactionCursor(c.req.query("before"));
+    if (before === null) return bad("before must be a date and an id joined by |");
     const ledger = store();
     const accountIds = query.accountIds?.length
       ? withMergedAccounts(await ledger.accounts(), query.accountIds)
@@ -75,6 +77,7 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
         ...(accountIds ? { accountIds } : {}),
         limit,
         offset,
+        ...(before ? { before } : {}),
       }),
     );
   });

@@ -40,3 +40,18 @@ export const objectList = (value: unknown): Record<string, unknown>[] | null =>
   Array.isArray(value) && value.every((v) => plainObject(v) !== null)
     ? (value as Record<string, unknown>[])
     : null;
+
+export interface TransactionCursor {
+  date: IsoDate;
+  id: string;
+}
+
+export const transactionCursor = (
+  value: string | undefined,
+): TransactionCursor | null | undefined => {
+  if (value === undefined) return undefined;
+  const at = value.indexOf("|");
+  const date = isoDate(value.slice(0, at));
+  const id = value.slice(at + 1);
+  return at > 0 && date && id ? { date, id } : null;
+};

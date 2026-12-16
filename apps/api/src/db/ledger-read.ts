@@ -110,11 +110,14 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
     accounts,
     rules: allRules,
 
-    transactions: ({ limit, offset = 0, ...query }) => {
-      const { where, params } = transactionFilter(query);
+    transactions: ({ limit, offset = 0, before, ...query }) => {
+      const filter = transactionFilter(query);
+      const after = before ? `(${dateExpr}, t.id) < (?, ?)` : "";
+      const where = [filter.where.replace(/^WHERE /, ""), after].filter(Boolean).join(" AND ");
+      const params = [...filter.params, ...(before ? [before.date, before.id] : [])];
       return all(
         toTransaction,
-        `${transactionSelect} ${where} ORDER BY ${dateExpr} DESC, t.id DESC LIMIT ? OFFSET ?`,
+        `${transactionSelect} ${where ? `WHERE ${where}` : ""} ORDER BY ${dateExpr} DESC, t.id DESC LIMIT ? OFFSET ?`,
         ...params,
         limit,
         offset,

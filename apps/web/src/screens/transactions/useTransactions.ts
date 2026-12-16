@@ -34,12 +34,12 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
   );
 
   const fetchPage = useCallback(
-    (offset: number) => {
+    (after?: Transaction) => {
       const p = new URLSearchParams(key);
       if (!p.has("from")) p.set("from", FROM);
       if (!p.has("to")) p.set("to", today);
       p.set("limit", String(PAGE_SIZE));
-      p.set("offset", String(offset));
+      if (after) p.set("before", `${after.date}|${after.id}`);
       return getJson<Transaction[]>(`/api/transactions?${p}`);
     },
     [key, today],
@@ -61,7 +61,7 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
     let cancelled = false;
     setLoading(true);
     setDone(false);
-    fetchPage(0)
+    fetchPage()
       .then((page) => {
         if (cancelled) return;
         setLive(page);
@@ -78,7 +78,7 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
   const loadMore = async () => {
     setLoading(true);
     try {
-      const page = await fetchPage(live.length);
+      const page = await fetchPage(live.at(-1));
       const known = new Set(live.map((t) => t.id));
       const fresh = page.filter((t) => !known.has(t.id));
       setLive([...live, ...fresh]);

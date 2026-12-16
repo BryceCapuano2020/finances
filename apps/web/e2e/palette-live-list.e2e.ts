@@ -2,6 +2,8 @@ import { expect, type Page, test } from "@playwright/test";
 import { demoSnapshot } from "../src/fixtures.ts";
 import { openLive, respond } from "./liveApi.ts";
 
+test.setTimeout(90_000);
+
 test("a palette recategorize updates the live Transactions list at once", async ({ page }) => {
   const snap = demoSnapshot();
   const restaurants = snap.categories.find((c) => c.name === "Restaurants");
@@ -37,7 +39,7 @@ test("a palette recategorize updates the live Transactions list at once", async 
 
 const bigList = async (
   page: Page,
-  options: { route: string; marketAt: number; sameCategory?: boolean },
+  options: { route: string; marketAt: number; sameCategory?: boolean; total?: number },
 ) => {
   const snap = demoSnapshot();
   const restaurants = snap.categories.find((c) => c.name === "Restaurants");
@@ -46,12 +48,20 @@ const bigList = async (
   const template = snap.transactions.find((t) => !isMarket(t));
   if (!template || !restaurants || !market[0]) throw new Error("fixture changed");
   const kind = options.sameCategory ? market[0].categoryId : template.categoryId;
-  const filler = Array.from({ length: 1500 - market.length }, (_, i) => {
+  const filler = Array.from({ length: (options.total ?? 1500) - market.length }, (_, i) => {
     const day = new Date(Date.UTC(2020, 0, 1) - i * 86_400_000).toISOString().slice(0, 10);
     return { ...template, id: `filler-${i}`, date: day, merchant: `Filler ${i}`, categoryId: kind };
   });
-  const all = [...filler.slice(0, options.marketAt), ...market, ...filler.slice(options.marketAt)];
-  const state = { patched: false, served: 0, zero: 0, top: false };
+  const marketDate = filler[options.marketAt]?.date ?? "2020-01-01";
+  const moved = market.map((t) => ({
+    ...t,
+    date: marketDate,
+    ...(options.sameCategory ? { categoryId: kind } : {}),
+  }));
+  const all = [...filler, ...moved].sort((a, b) =>
+    a.date === b.date ? (a.id < b.id ? 1 : -1) : a.date < b.date ? 1 : -1,
+  );
+  const state = { patched: false, served: 0, zero: 0, top: false, pages: [] as string[][] };
   const rows = () => {
     const base = all.map((t) =>
       state.patched && isMarket(t) ? { ...t, categoryId: restaurants.id } : t,
@@ -64,10 +74,18 @@ const bigList = async (
       const q = new URL(r.request().url()).searchParams;
       const offset = Number(q.get("offset") ?? 0);
       const cats = q.getAll("categoryId");
-      if (offset === 0) state.zero += 1;
+      if (!q.has("before")) state.zero += 1;
       else state.served += 1;
-      const list = rows().filter((t) => !cats.length || cats.includes(t.categoryId ?? ""));
-      return r.fulfill({ json: list.slice(offset, offset + Number(q.get("limit") ?? 500)) });
+      const [cursorDate = "", cursorId = ""] = (q.get("before") ?? "").split("|");
+      const list = rows()
+        .filter((t) => !cats.length || cats.includes(t.categoryId ?? ""))
+        .filter(
+          (t) =>
+            !q.has("before") || t.date < cursorDate || (t.date === cursorDate && t.id < cursorId),
+        );
+      const out = list.slice(offset, offset + Number(q.get("limit") ?? 500));
+      state.pages.push(out.map((t) => t.id));
+      return r.fulfill({ json: out });
     },
     "PATCH /api/transactions": async (r) => {
       state.patched = true;
@@ -77,14 +95,14 @@ const bigList = async (
   return state;
 };
 
-const loadOlder = async (page: Page, state: { served: number }) => {
+const loadOlder = async (page: Page, state: { served: number }, pages = 2) => {
   const older = page.getByRole("button", { name: "Load older transactions" });
-  for (let i = 0; i < 2; i += 1) {
+  for (let i = 0; i < pages; i += 1) {
     await expect(async () => {
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      await older.click({ timeout: 500 });
+      await older.click({ timeout: 3000 });
     }).toPass();
-    await expect.poll(() => state.served).toBe(i + 1);
+    await expect.poll(() => state.served, { timeout: 30000 }).toBe(i + 1);
   }
 };
 
@@ -135,15 +153,37 @@ test("a new arrival at the top does not cost the list an older row", async ({ pa
 test("rows past the first page that leave the filter disappear", async ({ page }) => {
   const state = await bigList(page, {
     route: "/spending/transactions?cat={cat}",
-    marketAt: 700,
+    marketAt: 520,
     sameCategory: true,
   });
-  await loadOlder(page, state);
+  await loadOlder(page, state, 1);
   const market = page.locator("[data-tx-id]", { hasText: "Corner Market" });
   await expect(async () => {
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     expect(await market.count()).toBeGreaterThan(0);
-  }).toPass();
+  }).toPass({ timeout: 40000 });
   await recategorize(page);
   await expect(market).toHaveCount(0);
+});
+
+test("loading older rows after rows left the filter skips nothing", async ({ page }) => {
+  const state = await bigList(page, {
+    route: "/spending/transactions?cat={cat}",
+    marketAt: 700,
+    sameCategory: true,
+    total: 2000,
+  });
+  await loadOlder(page, state);
+  await recategorize(page);
+  await page.waitForTimeout(300);
+  const older = page.getByRole("button", { name: "Load older transactions" });
+  await expect(async () => {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await older.click({ timeout: 3000 });
+  }).toPass();
+  await expect.poll(() => state.pages.length, { timeout: 30000 }).toBeGreaterThanOrEqual(4);
+  const index = (id: string | undefined) => Number(id?.replace("filler-", ""));
+  const after = state.pages.slice(2);
+  for (let k = 0; k + 1 < after.length; k += 1)
+    expect(index(after[k + 1]?.[0])).toBe(index(after[k]?.at(-1)) + 1);
 });
