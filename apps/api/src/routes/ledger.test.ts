@@ -222,6 +222,13 @@ describe("PATCH /transactions/:id", () => {
     expect((await send("PATCH", "/transactions/t1", body)).status).toBe(400);
   });
 
+  it("rejects a date after today with 400", async () => {
+    const { send } = await setup();
+    const res = await send("PATCH", "/transactions/t1", { date: "2099-01-01" });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: "date cannot be after today" });
+  });
+
   it("rejects invalid json with 400", async () => {
     const { store } = await setup();
     const res = await ledgerRoutes(() => store).request("/transactions/t1", {

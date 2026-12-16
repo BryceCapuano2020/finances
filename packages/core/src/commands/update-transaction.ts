@@ -90,6 +90,8 @@ export const updateTransaction: Command<TransactionEdit> = {
 
   plan([transaction, current], { id, set }, now) {
     if (!transaction) return { ok: false, code: "not_found", message: "transaction not found" };
+    if (set.date !== undefined && set.date > now.slice(0, 10))
+      return { ok: false, code: "invalid_input", message: "date cannot be after today" };
     const values = { ...nextOverride(current ?? null, set), updated_at: now };
     const before = current ? overrideRecord(current) : {};
     const after = overrideRecord({ ...values, transaction_id: id });

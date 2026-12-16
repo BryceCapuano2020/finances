@@ -66,12 +66,21 @@ describe("update_transactions merchant and date", () => {
   it("renames and re-dates, then undoes", async () => {
     const f = await writeFixture();
     const start = await f.dump();
-    const set = { merchant: "Corner Cafe", date: "2030-01-20" };
+    const set = { merchant: "Corner Cafe", date: "2026-01-20" };
     const done = value(await f.call("update_transactions", { ids: ["t1"], set }));
     expect(await rowsOf(f, "SELECT merchant, date FROM transaction_overrides")).toEqual([
-      { merchant: "Corner Cafe", date: "2030-01-20" },
+      { merchant: "Corner Cafe", date: "2026-01-20" },
     ]);
     value(await f.call("undo_change", { change_id: done.change_id }));
+    expect(await f.dump()).toEqual(start);
+  });
+
+  it("refuses a date after today and changes nothing", async () => {
+    const f = await writeFixture();
+    const start = await f.dump();
+    expect(
+      await f.call("update_transactions", { ids: ["t1"], set: { date: "2099-01-01" } }),
+    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
     expect(await f.dump()).toEqual(start);
   });
 

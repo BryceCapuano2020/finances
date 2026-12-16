@@ -146,16 +146,21 @@ export const updateTransactions: Command<TransactionsEdit> = {
     const unknown = dests.filter((_, i) => !destRows[i]);
     if (unknown.length) return refused("not_found", `accounts not found: ${unknown.join(", ")}`);
     const ops: Op[] = [];
-    const preview = edits.flatMap((e, i) => {
-      if (!Object.keys(e.set).length) return [];
-      const planned = updateTransaction.plan(
-        [rows[i] ?? null, rows[ids.length + i] ?? null],
-        { id: e.id, set: e.set },
-        now,
-      );
-      if (!planned.ok) return [];
-      ops.push(...planned.plan.ops);
-      return planned.plan.preview ?? [];
+    const planned = edits.map((e, i) =>
+      Object.keys(e.set).length
+        ? updateTransaction.plan(
+            [rows[i] ?? null, rows[ids.length + i] ?? null],
+            { id: e.id, set: e.set },
+            now,
+          )
+        : null,
+    );
+    const refusal = planned.find((p) => p && !p.ok);
+    if (refusal && !refusal.ok) return refusal;
+    const preview = planned.flatMap((p) => {
+      if (!p?.ok) return [];
+      ops.push(...p.plan.ops);
+      return p.plan.preview ?? [];
     });
     edits.forEach((e, i) => {
       if (!tagged(e)) return;

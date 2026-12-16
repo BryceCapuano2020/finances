@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { updateTransaction } from "./update-transaction.ts";
+import { updateTransactions } from "./update-transactions.ts";
 
 const NOW = "2030-01-01T00:00:00Z";
 const transaction = { id: "t1", category_id: "c1" };
@@ -111,6 +112,30 @@ describe("updateTransaction", () => {
     expect(updateTransaction.parse({ id: "t1", set: { merchant: "x".repeat(101) } }).ok).toBe(
       false,
     );
+  });
+
+  it("refuses a date after today", () => {
+    const later = updateTransaction.plan(
+      [transaction, null],
+      { id: "t1", set: { date: "2030-01-02" } },
+      NOW,
+    );
+    expect(later).toMatchObject({
+      ok: false,
+      code: "invalid_input",
+      message: "date cannot be after today",
+    });
+    expect(
+      updateTransaction.plan([transaction, null], { id: "t1", set: { date: "2030-01-01" } }, NOW)
+        .ok,
+    ).toBe(true);
+    expect(
+      updateTransactions.plan(
+        [transaction, null],
+        { ids: ["t1"], set: { date: "2099-01-01" } },
+        NOW,
+      ),
+    ).toMatchObject({ ok: false, code: "invalid_input" });
   });
 
   it("refuses a missing transaction", () => {
