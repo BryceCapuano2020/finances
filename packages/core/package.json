@@ -7,6 +7,6 @@
   },
   "scripts": {
     "typecheck": "tsc -p .",
-    "test": "vitest run"
+    "test": "vitest run --isolate=false"
   }
 }

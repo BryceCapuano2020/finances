@@ -6,7 +6,7 @@
     "dev": "vite",
     "typecheck": "tsc -p .",
     "build": "vite build",
-    "test": "vitest run",
+    "test": "vitest run --isolate=false",
     "e2e": "playwright test"
   },
   "dependencies": {
