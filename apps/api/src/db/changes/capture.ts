@@ -91,6 +91,25 @@ export const changeLog = (
 ): ChangeLog => {
   const callBatch = call ? crypto.randomUUID() : null;
   const connectionId = actor.kind === "agent" ? (actor.connectionId ?? null) : null;
+  let keyed = false;
+
+  const claimKey = (batchId: string) => {
+    if (keyed || !call?.idempotency || !connectionId) return [];
+    keyed = true;
+    return [
+      db
+        .prepare(
+          "INSERT INTO mcp_idempotency (connection_id, key, args_hash, result_json, created_at) VALUES (?, ?, ?, ?, ?)",
+        )
+        .bind(
+          connectionId,
+          call.idempotency.key,
+          call.idempotency.hash,
+          JSON.stringify({ change_id: batchId }),
+          now(),
+        ),
+    ];
+  };
 
   const open = (
     id: string,
@@ -132,6 +151,7 @@ export const changeLog = (
     const who = call ? actor : (options.actor ?? actor);
     const tables = [...new Set(captures.map((c) => c.table))];
     return [
+      ...claimKey(id),
       open(id, who, options),
       ...captures.map((c) => before(db, id, c)),
       ...statements,

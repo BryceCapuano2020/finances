@@ -28,6 +28,7 @@ export interface AgentCall {
   tool: string;
   summary: string;
   sessionId?: string;
+  idempotency?: { key: string; hash: string };
 }
 
 export const OBJECT_KINDS = ["transaction", "merchant", "category", "account", "rule"] as const;
