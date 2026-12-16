@@ -81,6 +81,35 @@ describe("GET /transactions", () => {
   });
 });
 
+describe("categoryFromUser on PATCH", () => {
+  it("is refused without categoryId, single and bulk, and changes nothing", async () => {
+    const { get, send } = await setup();
+    const before = await (await get("/transactions?from=2026-01-01&to=2026-03-31")).json();
+    const single = await send("PATCH", "/transactions/t1", { categoryFromUser: true });
+    const bulk = await send("PATCH", "/transactions", {
+      ids: ["t1"],
+      set: { categoryFromUser: true },
+    });
+    expect([single.status, bulk.status]).toEqual([400, 400]);
+    expect(await (await get("/transactions?from=2026-01-01&to=2026-03-31")).json()).toEqual(before);
+  });
+
+  it("restores a rule category with the flag cleared when sent with categoryId", async () => {
+    const { get, send } = await setup();
+    await send("PATCH", "/transactions/t1", { categoryId: "c2" });
+    const res = await send("PATCH", "/transactions/t1", {
+      categoryId: "c1",
+      categoryFromUser: false,
+    });
+    expect(res.status).toBe(200);
+    const row = (
+      (await (await get("/transactions?from=2026-01-01&to=2026-03-31")).json()) as Transaction[]
+    ).find((t) => t.id === "t1");
+    expect(row).toMatchObject({ categoryId: "c1" });
+    expect(row?.categoryFromUser).toBeUndefined();
+  });
+});
+
 describe("PATCH /transactions", () => {
   it("recategorizes several rows through the change log", async () => {
     const { get, send, store } = await setup();

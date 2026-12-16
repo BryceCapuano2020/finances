@@ -1,6 +1,6 @@
 import type { ActionName, Category } from "@finances/core";
 import { ArrowRight, Check, Link2, Undo2 } from "lucide-react";
-import { useState } from "react";
+import { type MouseEvent, useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { longDay } from "../../lib/dates.ts";
 import { formatCents, formatNet } from "../../lib/format.ts";
@@ -66,7 +66,7 @@ interface Props {
   account: string;
   category: Category | undefined;
   suggested: Category[];
-  onCommand: (command: Command) => void;
+  onCommand: (command: Command, event?: MouseEvent<HTMLElement>) => void;
   previewOf: (command: Command) => SpentPreview | null;
 }
 
@@ -182,7 +182,7 @@ export const Card = ({
                       type="button"
                       className="rv-action"
                       data-payback-match
-                      onClick={() => onCommand({ type: "payback" })}
+                      onClick={(e) => onCommand({ type: "payback" }, e)}
                       {...props}
                     >
                       <Key>P</Key>
@@ -215,7 +215,7 @@ export const Card = ({
                     className="rv-action"
                     {...action(a.action)}
                     aria-keyshortcuts={a.key}
-                    onClick={() => onCommand({ type: a.type } as Command)}
+                    onClick={(e) => onCommand({ type: a.type } as Command, e)}
                     {...props}
                   >
                     <Key>{a.key}</Key>
@@ -238,7 +238,7 @@ export const Card = ({
                   aria-pressed={c.id === tx.categoryId}
                   {...action("review.pick-category")}
                   aria-keyshortcuts={String(i + 1)}
-                  onClick={() => onCommand({ type: "pick", index: i })}
+                  onClick={(e) => onCommand({ type: "pick", index: i }, e)}
                   {...props}
                 >
                   <Key>{String(i + 1)}</Key>
@@ -256,7 +256,7 @@ export const Card = ({
             type="button"
             className="rv-pick"
             data-other
-            onClick={() => onCommand({ type: "other" })}
+            onClick={(e) => onCommand({ type: "other" }, e)}
           >
             <Key>O</Key>
             Other

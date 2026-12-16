@@ -18,6 +18,18 @@ const value = <T>(o: { ok: boolean; value?: T; error?: unknown }): T => {
   return o.value as T;
 };
 
+describe("update_transactions refuses undo-only fields", () => {
+  it("does not apply categoryFromUser through MCP", async () => {
+    const f = await writeFixture();
+    const start = await f.dump();
+    const out = await f.call("update_transactions", {
+      updates: [{ id: "t1", set: { categoryFromUser: true } }],
+    });
+    expect(out.ok).toBe(false);
+    expect(await f.dump()).toEqual(start);
+  });
+});
+
 describe("update_transactions with updates", () => {
   const args = {
     updates: [

@@ -27,6 +27,7 @@ import {
   neighborId,
   withoutPostedTwins,
 } from "../lib/transactionFilters.ts";
+import { categoryUndo } from "../lib/transactionPatch.ts";
 import { setParams, useLocation } from "../router.ts";
 import { DayGroup, NO_IDS } from "./transactions/DayGroup.tsx";
 import { Filters } from "./transactions/Filters.tsx";
@@ -224,10 +225,10 @@ export const Transactions = () => {
   };
   const applyCategory = (row: Transaction, category: Category) => {
     setPickerId(null);
-    const { categoryId = null, reviewed } = row;
+    const { reviewed } = row;
     toast.show(`${displayName(row, allAccounts)} set to ${category.name}`, {
       label: "Undo",
-      run: () => void attempt(patch(row.id, { categoryId, reviewed })),
+      run: () => void attempt(patch(row.id, { ...categoryUndo(row), reviewed })),
     });
     return attempt(patch(row.id, { categoryId: category.id, reviewed: true }));
   };

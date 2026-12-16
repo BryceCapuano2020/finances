@@ -19,6 +19,7 @@ import type { NetCost } from "../../lib/paybacks.ts";
 import { categoryRule } from "../../lib/ruleSource.ts";
 import { whenView } from "../../lib/ruleView.ts";
 import {
+  categoryUndo,
   editableMerchant,
   type LinesEdit,
   rowStream,
@@ -178,7 +179,7 @@ export const Panel = ({
   };
 
   const pickCategory = (value: string) => {
-    const before = tx.categoryId;
+    const before = categoryUndo(tx);
     setError("");
     setPicked(true);
     onSave({ categoryId: value || null }).then(
@@ -187,7 +188,7 @@ export const Panel = ({
           label: "Undo",
           run: () => {
             setPicked(false);
-            return onSave({ categoryId: before }).catch(fail);
+            return onSave(before).catch(fail);
           },
           focus: `[data-tx-id="${tx.id}"] .tx-main`,
         }),

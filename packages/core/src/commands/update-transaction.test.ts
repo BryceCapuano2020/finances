@@ -1,9 +1,81 @@
 import { describe, expect, it } from "vitest";
+import type { ChangeRecord } from "../changes/types.ts";
 import { updateTransaction } from "./update-transaction.ts";
 import { updateTransactions } from "./update-transactions.ts";
 
 const NOW = "2030-01-01T00:00:00Z";
 const transaction = { id: "t1", category_id: "c1" };
+
+describe("updateTransaction undo shapes", () => {
+  const values = (current: ChangeRecord | null, set: Record<string, unknown>) => {
+    const parsed = updateTransaction.parse({ id: "t1", set });
+    if (!parsed.ok) return parsed;
+    const planned = updateTransaction.plan([transaction, current], parsed.value, NOW);
+    const op = planned.ok ? planned.plan.ops[0] : undefined;
+    return op && "values" in op ? op.values : planned;
+  };
+
+  it("restores a rule-set category by clearing the user flag", () => {
+    expect(
+      values(
+        { category_id: "c2", category_override: 1 },
+        { categoryId: "c1", categoryFromUser: false },
+      ),
+    ).toMatchObject({ category_id: "c1", category_override: 0 });
+  });
+
+  it("accepts the undo-only body shapes and still refuses other fields", () => {
+    expect(updateTransaction.parse({ id: "t1", set: { countAsSpending: null } }).ok).toBe(true);
+    expect(
+      updateTransaction.parse({ id: "t1", set: { categoryId: "c1", categoryFromUser: false } }).ok,
+    ).toBe(true);
+    expect(
+      updateTransaction.parse({ id: "t1", set: { categoryId: "c1", categoryFromUser: "no" } }).ok,
+    ).toBe(false);
+    expect(updateTransaction.parse({ id: "t1", set: { notes: null } }).ok).toBe(false);
+    expect(
+      updateTransaction.parse({ id: "t1", set: { amountCents: 1, countAsSpending: null } }).ok,
+    ).toBe(false);
+  });
+
+  it("refuses categoryFromUser without categoryId, single and bulk", () => {
+    for (const set of [
+      { categoryFromUser: true },
+      { categoryFromUser: false },
+      { categoryFromUser: true, notes: "x" },
+    ]) {
+      expect(updateTransaction.parse({ id: "t1", set }).ok).toBe(false);
+      expect(updateTransactions.parse({ ids: ["t1"], set }).ok).toBe(false);
+    }
+    expect(
+      updateTransactions.parse({ ids: ["t1"], set: { categoryId: "c1", categoryFromUser: false } })
+        .ok,
+    ).toBe(true);
+  });
+
+  it("lets null reset only countAsSpending", () => {
+    expect(
+      values(
+        { category_id: "c2", category_override: 1, count_as_spending: 1 },
+        { countAsSpending: null },
+      ),
+    ).toMatchObject({ category_id: "c2", category_override: 1, count_as_spending: null });
+    expect(updateTransaction.parse({ id: "t1", set: { reviewed: null } }).ok).toBe(false);
+    expect(
+      updateTransaction.parse({ id: "t1", set: { categoryId: null, countAsSpending: null } }).ok,
+    ).toBe(true);
+  });
+
+  it("keeps the user flag when a patch only recategorizes", () => {
+    expect(values(null, { categoryId: "c2" })).toMatchObject({ category_override: 1 });
+  });
+
+  it("resets countAsSpending to unset with null", () => {
+    expect(
+      values({ count_as_spending: 1, reviewed: 1 }, { countAsSpending: null, reviewed: false }),
+    ).toMatchObject({ count_as_spending: null, reviewed: 0 });
+  });
+});
 
 describe("updateTransaction", () => {
   it("parses through the transaction definition", () => {

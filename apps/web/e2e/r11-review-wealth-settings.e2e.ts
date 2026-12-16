@@ -45,6 +45,7 @@ test("the review picker leaves with an exit", async ({ page }) => {
   await openDemo(page, "/review");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
+  await page.waitForTimeout(600);
   await page.locator("[data-other]").click();
   await expect(page.locator(".rv-pop")).toBeVisible();
   await page.evaluate(() => {

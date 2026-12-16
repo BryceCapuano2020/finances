@@ -1,6 +1,6 @@
 import { headlineFigures } from "@finances/core";
 import { Check, Undo2 } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { type MouseEvent, useEffect, useMemo, useRef } from "react";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { useData } from "../../data.tsx";
 import { formatNet } from "../../lib/format.ts";
@@ -11,7 +11,7 @@ import { CategoryPicker } from "../transactions/CategoryPicker.tsx";
 import { Card, Key } from "./Card.tsx";
 import type { ReviewTransaction } from "./contract.ts";
 import { Insights } from "./Insights.tsx";
-import { commandFor } from "./keys.ts";
+import { type Command, commandFor } from "./keys.ts";
 import { Next } from "./Next.tsx";
 import { pickerOrder } from "./order.ts";
 import { paidBackCents } from "./paidBack.ts";
@@ -21,6 +21,9 @@ import { useReview } from "./useReview.ts";
 import "./review.css";
 
 const CHORD_MS = 1000;
+const RETAP_MS = 120;
+const RETAP_TOUCH_MS = 300;
+const RETAP_PX = 12;
 
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
@@ -30,11 +33,48 @@ export const Review = () => {
   const { snapshot, today, historyFrom } = useData();
   const r = useReview();
   const lastG = useRef(0);
+  const lastClick = useRef({ x: 0, y: 0, at: -RETAP_MS });
+  const downId = useRef<string | undefined>(undefined);
+  const repeating = useRef(false);
+  const pointerType = useRef("mouse");
+  const press = (command: Command, event?: MouseEvent<HTMLElement>) => {
+    if (event) {
+      const now = performance.now();
+      const last = lastClick.current;
+      lastClick.current = { x: event.clientX, y: event.clientY, at: now };
+      const window = pointerType.current === "touch" ? RETAP_TOUCH_MS : RETAP_MS;
+      const same = Math.hypot(event.clientX - last.x, event.clientY - last.y) < RETAP_PX;
+      if (event.detail > 1) return;
+      if (event.detail === 0 && repeating.current) return;
+      if (downId.current !== undefined && downId.current !== r.tx?.id) return;
+      if (same && now - last.at < window) return;
+    }
+    r.dispatch(command);
+  };
   const wasPicker = useRef(false);
   const pickerTx = useRef<string | undefined>(undefined);
   const stage = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   useFocusKeeper(root, ".rv-stage .rv-card");
+  const currentId = useRef(r.tx?.id);
+  currentId.current = r.tx?.id;
+  useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const down = (e: PointerEvent) => {
+      pointerType.current = e.pointerType;
+      downId.current = currentId.current;
+    };
+    const key = (e: KeyboardEvent) => {
+      repeating.current = e.repeat;
+    };
+    el.addEventListener("pointerdown", down, true);
+    el.addEventListener("keydown", key, true);
+    return () => {
+      el.removeEventListener("pointerdown", down, true);
+      el.removeEventListener("keydown", key, true);
+    };
+  });
   const names = useMemo(() => new Map(snapshot.categories.map((c) => [c.id, c])), [snapshot]);
   const links = snapshot.paybackLinks ?? [];
   const byId = useMemo(
@@ -76,6 +116,7 @@ export const Review = () => {
           altKey: e.altKey,
           typing: isTyping(e.target),
           chord,
+          repeat: e.repeat,
         },
         r.mode,
       );
@@ -186,7 +227,7 @@ export const Review = () => {
               account={accounts.get(r.tx.accountId) ?? ""}
               category={r.tx.categoryId ? names.get(r.tx.categoryId) : undefined}
               suggested={suggested}
-              onCommand={r.dispatch}
+              onCommand={press}
               previewOf={(command) => {
                 const patch = r.item && r.tx ? patchFor(command, r.item, r.tx) : null;
                 return patch && r.tx
