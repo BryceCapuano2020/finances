@@ -114,3 +114,33 @@ describe("categoryActivity splits", () => {
     }
   });
 });
+
+describe("categoryActivity split lines by id", () => {
+  const s = withSnapshot({
+    categories: [category({ id: "food" }), category({ id: "fun" })],
+    transactions: [
+      tx({
+        id: "s",
+        categoryId: "food",
+        amountCents: -9000,
+        date: "2030-12-10",
+        splits: [
+          { categoryId: "food", amountCents: -6000 },
+          { categoryId: "fun", amountCents: -3000 },
+        ],
+      }),
+      tx({ id: "d", categoryId: "food", amountCents: -2000, date: "2030-12-12" }),
+    ],
+  });
+  const rowsOf = (id: string) => categoryActivity(s, id, "2030-12-01", "2030-12-31");
+  it("lists each split line under its own category", () => {
+    expect(rowsOf("food").map((t) => [t.id, t.amountCents])).toEqual([
+      ["s#0", -6000],
+      ["d", -2000],
+    ]);
+    expect(rowsOf("fun").map((t) => [t.id, t.amountCents])).toEqual([["s#1", -3000]]);
+  });
+  it("sums to the category figure", () => {
+    expect(rowsOf("food").reduce((total, t) => total + t.amountCents, 0)).toBe(-8000);
+  });
+});

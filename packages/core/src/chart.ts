@@ -54,3 +54,26 @@ export const valueAxis = (values: number[], options: { zero?: boolean } = {}): V
     position: (cents) => (cents - lo) / (hi - lo),
   };
 };
+
+export interface MonthBarFigures {
+  avg: number;
+  plan: number;
+  bars: number[];
+  outlines: number[];
+}
+
+export const monthBarFigures = (input: {
+  cents: number[];
+  avgCents: number;
+  projectedCents?: number | undefined;
+  planCents?: number | undefined;
+}): MonthBarFigures => {
+  const { cents, avgCents, projectedCents = 0, planCents = 0 } = input;
+  const peak = peakCents([avgCents, projectedCents, planCents, ...cents]);
+  return {
+    avg: fraction(avgCents, peak),
+    plan: fraction(planCents, peak),
+    bars: cents.map((c) => fraction(c, peak)),
+    outlines: cents.map((c) => fraction(Math.max(projectedCents, c), peak)),
+  };
+};
