@@ -1,6 +1,7 @@
 import {
   breakdownView,
   heroFigures,
+  landedCurve,
   overviewStrip,
   periodCompareAvailability,
   projectedCurve,
@@ -15,7 +16,7 @@ import { usePeriod } from "../../hooks/usePeriod.ts";
 import { useSpendingChoice } from "../../hooks/useSpendingChoice.ts";
 import { referenceName, referencePoint, versusName } from "../../lib/compare.ts";
 import { formatDollars, formatNet, formatSigned, viewOptions } from "../../lib/format.ts";
-import { heroChip, heroGap, landedAt, projectedVisible, spendingView } from "../../lib/hero.ts";
+import { heroChip, heroGap, projectedVisible, spendingView } from "../../lib/hero.ts";
 import { firstDataIndex } from "../../lib/heroHover.ts";
 import { coreSnapshot } from "../../lib/merchant.ts";
 import { budgetMonth, periodThrough } from "../../lib/periodView.ts";
@@ -85,7 +86,7 @@ export const Hero = () => {
       : null;
   const projectedCents =
     curve === null ? null : projectedFlexibleCents(snapshot, month, today, to, historyFrom);
-  const projection = curve && projectedCents !== null ? landedAt(curve, projectedCents) : curve;
+  const projection = curve && projectedCents !== null ? landedCurve(curve, projectedCents) : curve;
   const shown = difference ? formatSigned(gapAt) : formatNet(cmp.current[index] ?? cmp.spentCents);
   const leadLabel = difference ? `Against ${versus}` : "Flexible spent";
   const breakdown = (
