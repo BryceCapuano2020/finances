@@ -31,6 +31,8 @@ describe("unusedYearly", () => {
     overCents: 0,
     unplanned: true,
     editPlanCents: 0,
+    bar: null,
+    avgBar: null,
     avgMonthCents: 0,
     avgToDateCents: 0,
     ...over,

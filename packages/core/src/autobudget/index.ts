@@ -3,6 +3,7 @@ import { completeMonthsBefore, expenseTransactions, inMonth, spentCents } from "
 import { median, roundTo, sum } from "../budget/stats.ts";
 import type { BudgetLine, Category, IsoMonth, RecurringStream, Snapshot } from "../domain.ts";
 import { liveStreams } from "../recurring/live.ts";
+import { shownCents, sumCents } from "../views/rounding.ts";
 
 const FLEX_MONTHS = 6;
 const YEAR_MONTHS = 12;
@@ -55,3 +56,13 @@ export const autoBudget = (snapshot: Snapshot, month: IsoMonth): BudgetLine[] =>
     .map((c) => ({ month, categoryId: c.id, plannedCents: planFor(c), rolloverCents: 0 }))
     .filter((l) => l.plannedCents > 0);
 };
+
+export const suggestBudget = (typed: BudgetLine[], suggested: BudgetLine[]): BudgetLine[] => {
+  const planned = new Set(typed.map((l) => l.categoryId));
+  return suggested
+    .filter((l) => !planned.has(l.categoryId))
+    .map((l) => ({ ...l, plannedCents: shownCents(l.plannedCents) }));
+};
+
+export const plannedTotalCents = (...lists: BudgetLine[][]): number =>
+  sumCents(lists.flat().map((l) => l.plannedCents));

@@ -1,8 +1,3 @@
-export const FILES: string[] = [
-  "lib/budget.ts",
-  "screens/budget/PlanGroup.tsx",
-  "screens/budget/SuggestBudget.tsx",
-  "screens/categories/merge.ts",
-];
+export const FILES: string[] = [];
 
-export const MAX = 4;
+export const MAX = 0;

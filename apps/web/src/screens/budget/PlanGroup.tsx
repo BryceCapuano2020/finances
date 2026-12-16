@@ -1,5 +1,5 @@
 import type { IsoMonth, PlanFigure, Variability } from "@finances/core";
-import { monthOf, planFigure } from "@finances/core";
+import { monthOf } from "@finances/core";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { CategoryLink } from "../../components/CategoryLink.tsx";
 import { CategoryTrend } from "../../components/CategoryTrend.tsx";
@@ -23,9 +23,6 @@ const TYPE_LABEL: Record<Variability, string> = {
   flexible: "flexible",
   non_monthly: "non-monthly",
 };
-
-const barOf = (r: PlanRow): PlanFigure | null =>
-  planFigure({ plannedCents: r.planCents + r.rolloverCents, spentCents: r.spentCents });
 
 const PlanBar = ({ figure }: { figure: PlanFigure }) => (
   <div className="bar plan-track" role="presentation">
@@ -169,8 +166,7 @@ export const PlanGroup = ({
         wide={!avg && rows.some((r) => r.rolloverCents !== 0)}
       >
         {rows.map((r) => {
-          const figure = avg ? null : barOf(r);
-          const top = Math.max(r.avgMonthCents ?? 0, r.spentCents);
+          const figure = avg ? null : r.bar;
           return (
             <tr key={r.id} className={`plan-row ${off.includes(r.id) ? "off" : ""}`}>
               <th scope="row" className="plan-name">
@@ -195,9 +191,9 @@ export const PlanGroup = ({
                   <PlanBar figure={figure} />
                 ) : avg && !lumpy ? (
                   <ProgressBar
-                    pct={top > 0 ? r.spentCents / top : 0}
+                    pct={r.avgBar?.fill ?? 0}
                     tone="accent"
-                    {...(top > 0 ? { tick: (r.avgToDateCents ?? 0) / top } : {})}
+                    {...(r.avgBar ? { tick: r.avgBar.tick } : {})}
                   />
                 ) : null}
               </td>
