@@ -89,6 +89,8 @@ describe("cashFlowViews expected income", () => {
   it("so far gives the landed part of the income node", () => {
     const node = views.soFar.nodes.find((n) => n.kind === "income");
     expect(node?.landedCents).toBe(500100);
+    const saved = views.soFar.nodes.find((n) => n.kind === "saved");
+    expect(saved?.landedCents).toBe(views.soFar.headline.savedCents);
   });
 
   it("so far headline counts only income that landed", () => {

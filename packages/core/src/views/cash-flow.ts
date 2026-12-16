@@ -82,7 +82,10 @@ const modeView = (
       ...n,
       valueCents: shownCents(n.valueCents, whole),
       projectedCents: shownCents(n.projectedCents, whole),
-      landedCents: shownCents(n.valueCents - n.projectedCents, whole),
+      landedCents:
+        n.kind === "saved"
+          ? shownCents(saved, whole)
+          : shownCents(n.valueCents - n.projectedCents, whole),
       usualCents: n.usualCents === null ? null : shownCents(n.usualCents, whole),
       avgCents: n.avgCents === null ? null : shownCents(n.avgCents, whole),
       compareCents: compare === null ? null : shownCents(compare, whole),

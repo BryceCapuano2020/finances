@@ -7,7 +7,7 @@ test("non-monthly money in is green and the header has no avg of zero", async ({
   const group = page.locator("section", {
     has: page.getByRole("heading", { name: "Non-monthly" }),
   });
-  const spent = group.locator("tbody tr").first().locator("td.num").first();
+  const spent = group.locator("tbody tr", { hasText: "Travel" }).locator("td.num").first();
   await expect(spent).toHaveText(/^\+\$/);
   await expect(spent).toHaveClass(/\bpos\b/);
   await expect(group).not.toContainText("of avg $0");

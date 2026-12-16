@@ -251,13 +251,16 @@ describe("cash flow views before income lands", () => {
     expect(soFar.headline.spentCents).toBe(150000);
   });
 
-  it("keeps the paycheck still due out of So far and puts it in Projected", () => {
+  it("draws the paycheck still due in So far as expected, and counts it only in Projected", () => {
     const { soFar, projected } = views({
       ...snapshotOf(categories, midMonth, "2030-12-10"),
       recurring: [stream],
     });
     expect(soFar.headline.incomeCents).toBe(0);
-    expect(soFar.nodes.find((n) => n.id === "inc:pay")).toBeUndefined();
+    expect(soFar.nodes.find((n) => n.id === "inc:pay")).toMatchObject({
+      projectedCents: 900000,
+      landedCents: 0,
+    });
     expect(projected.headline.incomeCents).toBe(900000);
   });
 

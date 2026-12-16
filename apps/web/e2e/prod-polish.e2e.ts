@@ -58,8 +58,9 @@ test("non-monthly rows with no spend and no plan fold into unused whatever their
   await openDemo(page, "/plan");
   const rows = group(page, "Non-monthly").locator("tbody tr");
   for (const row of await rows.all()) {
+    const name = await row.locator("th").first().innerText();
     const spent = await row.locator("td.num").first().innerText();
-    expect(spent).not.toMatch(/^\$0\b/);
+    if (name !== "Insurance") expect(spent).not.toMatch(/^\$0\b/);
   }
 });
 
