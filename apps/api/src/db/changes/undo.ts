@@ -1,5 +1,5 @@
 import { type ChangeBatch, type ChangeRow, inverseRows, isStale } from "@finances/core";
-import { byKeys, type ChangeLog } from "./capture.ts";
+import { byKeys, type ChangeLog, capture } from "./capture.ts";
 import { changeBatch, parseRecord, type StoredRow, storedRows, toChangeRows } from "./read.ts";
 import { type Restore, restoreStatements } from "./restore.ts";
 import { snapshotSql, storedKeys } from "./snapshot.ts";
@@ -105,21 +105,51 @@ export const planUndo = async (
   return { kind: "plan", plan: { batch, fresh, skipped: skippedRows } };
 };
 
+const DEPENDENTS = [
+  { table: "holdings", keys: "account_id AS k0, symbol AS k1" },
+  { table: "account_balances", keys: "account_id AS k0, date AS k1" },
+  { table: "investment_flows", keys: "plaid_id AS k0" },
+  { table: "statement_imports", keys: "id AS k0" },
+] as const;
+
+const removedAccounts = (fresh: StoredRow[]) =>
+  fresh
+    .filter((r) => r.tbl === "accounts" && r.before_json === null)
+    .map((r) => (JSON.parse(r.key_json) as string[])[0]);
+
+const dependentsOf = (db: D1Database, fresh: StoredRow[]) => {
+  const removed = removedAccounts(fresh);
+  if (!removed.length) return { captures: [], deletes: [] };
+  const ids = JSON.stringify(removed);
+  const owned = "account_id IN (SELECT value FROM json_each(?))";
+  return {
+    captures: DEPENDENTS.map(({ table, keys }) =>
+      capture(table, `SELECT ${keys} FROM ${table} WHERE ${owned}`, ids),
+    ),
+    deletes: DEPENDENTS.map(({ table }) =>
+      db.prepare(`DELETE FROM ${table} WHERE ${owned}`).bind(ids),
+    ),
+  };
+};
+
 export const undoStatements = (
   db: D1Database,
   log: ChangeLog,
   { batch, fresh }: UndoPlan,
   undoId: string,
-) =>
-  log.logged(
-    keysOf(fresh),
+) => {
+  const dependents = dependentsOf(db, fresh);
+  return log.logged(
+    [...keysOf(fresh), ...dependents.captures],
     [
+      ...dependents.deletes,
       ...restoreStatements(db, fresh.map(toRestore)),
       db.prepare("UPDATE change_batches SET undone_by = ? WHERE id = ?").bind(undoId, batch.id),
       db.prepare("UPDATE change_batches SET undone_by = NULL WHERE undone_by = ?").bind(batch.id),
     ],
     { undoes: batch.id, id: undoId },
   );
+};
 
 export const undoChange = async (
   db: D1Database,

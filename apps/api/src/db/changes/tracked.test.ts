@@ -43,6 +43,14 @@ const ROWS: Record<string, Row> = {
       created_at: STAMP,
     },
   },
+  holdings: {
+    key: { account_id: "a1", symbol: "FUND" },
+    values: { quantity: 2.5, value_cents: 12_345, cost_basis_cents: 10_000 },
+  },
+  investment_flows: {
+    key: { plaid_id: "f1" },
+    values: { account_id: "a1", date: "2030-01-31", amount_cents: 5_000 },
+  },
   categories: {
     key: { id: "c9" },
     values: {
