@@ -17,7 +17,10 @@
         "properties": {
           "response_format": {
             "type": "string",
-            "enum": ["concise", "detailed"],
+            "enum": [
+              "concise",
+              "detailed"
+            ],
             "description": "detailed adds raw fields"
           }
         }
@@ -81,7 +84,10 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["key", "title"],
+              "required": [
+                "key",
+                "title"
+              ],
               "properties": {
                 "key": {
                   "type": "string"
@@ -94,11 +100,19 @@
                 },
                 "severity": {
                   "type": "string",
-                  "enum": ["info", "warn", "act"]
+                  "enum": [
+                    "info",
+                    "warn",
+                    "act"
+                  ]
                 },
                 "kind": {
                   "type": "string",
-                  "enum": ["budget_drift", "cash_savings", "data_hygiene"]
+                  "enum": [
+                    "budget_drift",
+                    "cash_savings",
+                    "data_hygiene"
+                  ]
                 }
               }
             }
@@ -107,7 +121,12 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["source", "ok", "last_ok_at", "age_hours"],
+              "required": [
+                "source",
+                "ok",
+                "last_ok_at",
+                "age_hours"
+              ],
               "properties": {
                 "source": {
                   "type": "string"
@@ -168,17 +187,50 @@
           },
           "response_format": {
             "type": "string",
-            "enum": ["concise", "detailed"],
+            "enum": [
+              "concise",
+              "detailed"
+            ],
             "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "required": ["currency", "rows", "next_cursor"],
+        "required": [
+          "currency",
+          "filter_entries",
+          "rows",
+          "next_cursor"
+        ],
         "properties": {
           "currency": {
             "type": "string"
+          },
+          "filter_entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "account_ids"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "account_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
           },
           "rows": {
             "type": "array",
@@ -211,7 +263,10 @@
                 },
                 "group": {
                   "type": "string",
-                  "enum": ["assets", "debts"]
+                  "enum": [
+                    "assets",
+                    "debts"
+                  ]
                 },
                 "balance_cents": {
                   "type": "integer"
@@ -301,19 +356,30 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": ["categories", "tags", "rules", "saved_filters", "preferences"]
+              "enum": [
+                "categories",
+                "tags",
+                "rules",
+                "saved_filters",
+                "preferences"
+              ]
             }
           },
           "response_format": {
             "type": "string",
-            "enum": ["concise", "detailed"],
+            "enum": [
+              "concise",
+              "detailed"
+            ],
             "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "required": ["currency"],
+        "required": [
+          "currency"
+        ],
         "properties": {
           "currency": {
             "type": "string"
@@ -322,7 +388,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["id", "name", "group", "kind", "disabled"],
+              "required": [
+                "id",
+                "name",
+                "group",
+                "kind",
+                "disabled"
+              ],
               "properties": {
                 "id": {
                   "type": "string"
@@ -335,7 +407,11 @@
                 },
                 "kind": {
                   "type": "string",
-                  "enum": ["income", "expense", "transfer"]
+                  "enum": [
+                    "income",
+                    "expense",
+                    "transfer"
+                  ]
                 },
                 "disabled": {
                   "type": "boolean"
@@ -363,7 +439,10 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["id", "name"],
+              "required": [
+                "id",
+                "name"
+              ],
               "properties": {
                 "id": {
                   "type": "string"
@@ -378,7 +457,12 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["id", "position", "criteria", "actions"],
+              "required": [
+                "id",
+                "position",
+                "criteria",
+                "actions"
+              ],
               "properties": {
                 "id": {
                   "type": "string"
@@ -399,7 +483,11 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["id", "name", "query"],
+              "required": [
+                "id",
+                "name",
+                "query"
+              ],
               "properties": {
                 "id": {
                   "type": "string"
@@ -415,7 +503,14 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["key", "value", "label", "description", "type", "default"],
+              "required": [
+                "key",
+                "value",
+                "label",
+                "description",
+                "type",
+                "default"
+              ],
               "properties": {
                 "key": {
                   "type": "string"
@@ -429,7 +524,11 @@
                 },
                 "type": {
                   "type": "string",
-                  "enum": ["boolean", "enum", "number"]
+                  "enum": [
+                    "boolean",
+                    "enum",
+                    "number"
+                  ]
                 },
                 "default": {},
                 "values": {
@@ -507,7 +606,10 @@
           },
           "direction": {
             "type": "string",
-            "enum": ["in", "out"]
+            "enum": [
+              "in",
+              "out"
+            ]
           },
           "from": {
             "type": "string",
@@ -546,14 +648,21 @@
           },
           "response_format": {
             "type": "string",
-            "enum": ["concise", "detailed"],
+            "enum": [
+              "concise",
+              "detailed"
+            ],
             "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "required": ["currency", "rows", "next_cursor"],
+        "required": [
+          "currency",
+          "rows",
+          "next_cursor"
+        ],
         "properties": {
           "currency": {
             "type": "string"
@@ -665,7 +774,11 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "required": ["category_id", "category_name", "amount_cents"],
+                    "required": [
+                      "category_id",
+                      "category_name",
+                      "amount_cents"
+                    ],
                     "properties": {
                       "category_id": {
                         "anyOf": [
@@ -722,7 +835,9 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["account"],
+        "required": [
+          "account"
+        ],
         "properties": {
           "account": {
             "type": "string"
@@ -753,18 +868,31 @@
           },
           "response_format": {
             "type": "string",
-            "enum": ["concise", "detailed"],
+            "enum": [
+              "concise",
+              "detailed"
+            ],
             "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "required": ["counts", "pairs", "next_cursor"],
+        "required": [
+          "counts",
+          "pairs",
+          "next_cursor"
+        ],
         "properties": {
           "counts": {
             "type": "object",
-            "required": ["sure", "likely", "tied", "only_account", "only_other"],
+            "required": [
+              "sure",
+              "likely",
+              "tied",
+              "only_account",
+              "only_other"
+            ],
             "properties": {
               "sure": {
                 "type": "integer"
@@ -812,7 +940,11 @@
                 },
                 "confidence": {
                   "type": "string",
-                  "enum": ["sure", "likely", "tied"]
+                  "enum": [
+                    "sure",
+                    "likely",
+                    "tied"
+                  ]
                 },
                 "carries": {
                   "type": "array",
@@ -828,7 +960,10 @@
                 },
                 "keep": {
                   "type": "object",
-                  "required": ["date", "merchant"],
+                  "required": [
+                    "date",
+                    "merchant"
+                  ],
                   "properties": {
                     "date": {
                       "type": "string",
@@ -841,7 +976,10 @@
                 },
                 "remove": {
                   "type": "object",
-                  "required": ["date", "merchant"],
+                  "required": [
+                    "date",
+                    "merchant"
+                  ],
                   "properties": {
                     "date": {
                       "type": "string",
@@ -906,7 +1044,10 @@
           },
           "response_format": {
             "type": "string",
-            "enum": ["concise", "detailed"],
+            "enum": [
+              "concise",
+              "detailed"
+            ],
             "description": "detailed adds raw fields"
           }
         }
@@ -938,11 +1079,126 @@
           "usual_total_cents": {
             "type": "integer"
           },
+          "breakdown": {
+            "type": "object",
+            "required": [
+              "total_cents",
+              "slices"
+            ],
+            "properties": {
+              "total_cents": {
+                "type": "integer"
+              },
+              "slices": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "category_id",
+                    "name",
+                    "spent_cents"
+                  ],
+                  "properties": {
+                    "category_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "spent_cents": {
+                      "type": "integer"
+                    },
+                    "inside": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "category_id",
+                          "name",
+                          "spent_cents"
+                        ],
+                        "properties": {
+                          "category_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "spent_cents": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "calendar": {
+            "type": "object",
+            "required": [
+              "total_cents",
+              "future_bill_cents",
+              "days"
+            ],
+            "properties": {
+              "total_cents": {
+                "type": "integer"
+              },
+              "future_bill_cents": {
+                "type": "integer"
+              },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "date",
+                    "spent_cents",
+                    "future_bill_cents"
+                  ],
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "spent_cents": {
+                      "type": "integer"
+                    },
+                    "future_bill_cents": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
           "rows": {
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["category_id", "name", "spent_cents", "usual_cents", "drift_cents"],
+              "required": [
+                "category_id",
+                "name",
+                "spent_cents",
+                "usual_cents",
+                "drift_cents"
+              ],
               "properties": {
                 "category_id": {
                   "type": "string"
@@ -980,7 +1236,10 @@
                   "anyOf": [
                     {
                       "type": "string",
-                      "enum": ["over", "under"]
+                      "enum": [
+                        "over",
+                        "under"
+                      ]
                     },
                     {
                       "type": "null"
@@ -1016,7 +1275,10 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["from_month", "to_month"],
+        "required": [
+          "from_month",
+          "to_month"
+        ],
         "properties": {
           "from_month": {
             "type": "string",
@@ -1030,7 +1292,10 @@
       },
       "output": {
         "type": "object",
-        "required": ["currency", "months"],
+        "required": [
+          "currency",
+          "months"
+        ],
         "properties": {
           "currency": {
             "type": "string"
@@ -1044,7 +1309,8 @@
                 "income_cents",
                 "spending_cents",
                 "saved_cents",
-                "savings_rate"
+                "savings_rate",
+                "projected"
               ],
               "properties": {
                 "month": {
@@ -1069,6 +1335,36 @@
                       "type": "null"
                     }
                   ]
+                },
+                "projected": {
+                  "type": "object",
+                  "required": [
+                    "income_cents",
+                    "spending_cents",
+                    "saved_cents",
+                    "savings_rate"
+                  ],
+                  "properties": {
+                    "income_cents": {
+                      "type": "integer"
+                    },
+                    "spending_cents": {
+                      "type": "integer"
+                    },
+                    "saved_cents": {
+                      "type": "integer"
+                    },
+                    "savings_rate": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -1102,7 +1398,10 @@
           },
           "interval": {
             "type": "string",
-            "enum": ["day", "month"]
+            "enum": [
+              "day",
+              "month"
+            ]
           },
           "limit": {
             "type": "integer",
@@ -1114,14 +1413,22 @@
           },
           "response_format": {
             "type": "string",
-            "enum": ["concise", "detailed"],
+            "enum": [
+              "concise",
+              "detailed"
+            ],
             "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "required": ["currency", "series", "next_cursor", "groups"],
+        "required": [
+          "currency",
+          "series",
+          "next_cursor",
+          "groups"
+        ],
         "properties": {
           "currency": {
             "type": "string"
@@ -1130,7 +1437,10 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["date", "net_worth_cents"],
+              "required": [
+                "date",
+                "net_worth_cents"
+              ],
               "properties": {
                 "date": {
                   "type": "string",
@@ -1156,11 +1466,20 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["group", "total_cents"],
+              "required": [
+                "group",
+                "total_cents"
+              ],
               "properties": {
                 "group": {
                   "type": "string",
-                  "enum": ["cash", "investment", "other", "credit", "loan"]
+                  "enum": [
+                    "cash",
+                    "investment",
+                    "other",
+                    "credit",
+                    "loan"
+                  ]
                 },
                 "total_cents": {
                   "type": "integer"
@@ -1169,7 +1488,11 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "required": ["id", "name", "balance_cents"],
+                    "required": [
+                      "id",
+                      "name",
+                      "balance_cents"
+                    ],
                     "properties": {
                       "id": {
                         "type": "string"
@@ -1216,14 +1539,21 @@
           },
           "response_format": {
             "type": "string",
-            "enum": ["concise", "detailed"],
+            "enum": [
+              "concise",
+              "detailed"
+            ],
             "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "required": ["currency", "rows", "next_cursor"],
+        "required": [
+          "currency",
+          "rows",
+          "next_cursor"
+        ],
         "properties": {
           "currency": {
             "type": "string"
@@ -1249,7 +1579,14 @@
                 },
                 "cadence": {
                   "type": "string",
-                  "enum": ["weekly", "biweekly", "semimonthly", "monthly", "quarterly", "annual"]
+                  "enum": [
+                    "weekly",
+                    "biweekly",
+                    "semimonthly",
+                    "monthly",
+                    "quarterly",
+                    "annual"
+                  ]
                 },
                 "amount_cents": {
                   "type": "integer"
@@ -1273,7 +1610,10 @@
                 },
                 "decision": {
                   "type": "string",
-                  "enum": ["confirmed", "rejected"]
+                  "enum": [
+                    "confirmed",
+                    "rejected"
+                  ]
                 },
                 "last_date": {
                   "anyOf": [
@@ -1399,7 +1739,10 @@
             "anyOf": [
               {
                 "type": "object",
-                "required": ["symbol", "twr_pct"],
+                "required": [
+                  "symbol",
+                  "twr_pct"
+                ],
                 "properties": {
                   "symbol": {
                     "type": "string"
@@ -1421,7 +1764,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["account_id", "symbol", "quantity", "value_cents", "cost_basis_cents"],
+              "required": [
+                "account_id",
+                "symbol",
+                "quantity",
+                "value_cents",
+                "cost_basis_cents"
+              ],
               "properties": {
                 "account_id": {
                   "type": "string"
@@ -1481,14 +1830,26 @@
           },
           "response_format": {
             "type": "string",
-            "enum": ["concise", "detailed"],
+            "enum": [
+              "concise",
+              "detailed"
+            ],
             "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "required": ["currency", "month", "lines", "savings", "sinking_funds"],
+        "required": [
+          "currency",
+          "month",
+          "lines",
+          "sections",
+          "top",
+          "bills",
+          "savings",
+          "sinking_funds"
+        ],
         "properties": {
           "currency": {
             "type": "string"
@@ -1507,7 +1868,9 @@
                 "planned_cents",
                 "spent_cents",
                 "rollover_cents",
-                "left_cents"
+                "left_cents",
+                "over_cents",
+                "section"
               ],
               "properties": {
                 "category_id": {
@@ -1542,6 +1905,12 @@
                     }
                   ]
                 },
+                "over_cents": {
+                  "type": "integer"
+                },
+                "section": {
+                  "type": "string"
+                },
                 "drift_cents": {
                   "anyOf": [
                     {
@@ -1555,9 +1924,128 @@
               }
             }
           },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "key",
+                "label",
+                "planned_cents",
+                "spent_cents",
+                "left_cents",
+                "category_ids"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "planned_cents": {
+                  "type": "integer"
+                },
+                "spent_cents": {
+                  "type": "integer"
+                },
+                "left_cents": {
+                  "type": "integer"
+                },
+                "category_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "top": {
+            "type": "object",
+            "required": [
+              "planned_cents",
+              "spent_cents",
+              "left_cents"
+            ],
+            "properties": {
+              "planned_cents": {
+                "type": "integer"
+              },
+              "spent_cents": {
+                "type": "integer"
+              },
+              "left_cents": {
+                "type": "integer"
+              }
+            }
+          },
+          "bills": {
+            "type": "object",
+            "required": [
+              "paid_cents",
+              "left_cents",
+              "rows"
+            ],
+            "properties": {
+              "paid_cents": {
+                "type": "integer"
+              },
+              "left_cents": {
+                "type": "integer"
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "category_id",
+                    "name",
+                    "due_date",
+                    "paid",
+                    "plan_cents",
+                    "paid_cents"
+                  ],
+                  "properties": {
+                    "category_id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "due_date": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "paid": {
+                      "type": "boolean"
+                    },
+                    "plan_cents": {
+                      "type": "integer"
+                    },
+                    "paid_cents": {
+                      "anyOf": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
           "savings": {
             "type": "object",
-            "required": ["target_cents", "saved_cents", "income_cents", "rate"],
+            "required": [
+              "target_cents",
+              "saved_cents",
+              "income_cents",
+              "rate"
+            ],
             "properties": {
               "target_cents": {
                 "type": "integer"
@@ -1640,7 +2128,12 @@
       },
       "output": {
         "type": "object",
-        "required": ["currency", "total", "rows", "next_cursor"],
+        "required": [
+          "currency",
+          "total",
+          "rows",
+          "next_cursor"
+        ],
         "properties": {
           "currency": {
             "type": "string"
@@ -1667,7 +2160,11 @@
                 },
                 "reason": {
                   "type": "string",
-                  "enum": ["review", "refund", "payback"]
+                  "enum": [
+                    "review",
+                    "refund",
+                    "payback"
+                  ]
                 },
                 "date": {
                   "type": "string",
@@ -1686,7 +2183,10 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "required": ["category_id", "name"],
+                    "required": [
+                      "category_id",
+                      "name"
+                    ],
                     "properties": {
                       "category_id": {
                         "type": "string"
@@ -1699,7 +2199,10 @@
                 },
                 "transfer_match": {
                   "type": "object",
-                  "required": ["other_id", "confirmed"],
+                  "required": [
+                    "other_id",
+                    "confirmed"
+                  ],
                   "properties": {
                     "other_id": {
                       "type": "string"
@@ -1711,7 +2214,10 @@
                 },
                 "payback_match": {
                   "type": "object",
-                  "required": ["other_id", "confirmed"],
+                  "required": [
+                    "other_id",
+                    "confirmed"
+                  ],
                   "properties": {
                     "other_id": {
                       "type": "string"
@@ -1723,7 +2229,9 @@
                 },
                 "payback_suggestion": {
                   "type": "object",
-                  "required": ["charge_id"],
+                  "required": [
+                    "charge_id"
+                  ],
                   "properties": {
                     "charge_id": {
                       "type": "string"
@@ -1788,20 +2296,32 @@
           },
           "response_format": {
             "type": "string",
-            "enum": ["concise", "detailed"],
+            "enum": [
+              "concise",
+              "detailed"
+            ],
             "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "required": ["rows", "next_cursor"],
+        "required": [
+          "rows",
+          "next_cursor"
+        ],
         "properties": {
           "rows": {
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["change_id", "at", "actor", "summary", "rows_count"],
+              "required": [
+                "change_id",
+                "at",
+                "actor",
+                "summary",
+                "rows_count"
+              ],
               "properties": {
                 "change_id": {
                   "type": "string"
@@ -1812,11 +2332,18 @@
                 },
                 "actor": {
                   "type": "object",
-                  "required": ["kind"],
+                  "required": [
+                    "kind"
+                  ],
                   "properties": {
                     "kind": {
                       "type": "string",
-                      "enum": ["user", "rule", "sync", "agent"]
+                      "enum": [
+                        "user",
+                        "rule",
+                        "sync",
+                        "agent"
+                      ]
                     },
                     "name": {
                       "type": "string"
@@ -1849,7 +2376,13 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "required": ["entity", "entity_id", "field", "before", "after"],
+                    "required": [
+                      "entity",
+                      "entity_id",
+                      "field",
+                      "before",
+                      "after"
+                    ],
                     "properties": {
                       "entity": {
                         "type": "string"
@@ -1945,7 +2478,10 @@
               },
               "direction": {
                 "type": "string",
-                "enum": ["in", "out"]
+                "enum": [
+                  "in",
+                  "out"
+                ]
               },
               "from": {
                 "type": "string",
@@ -2016,7 +2552,10 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["id", "set"],
+              "required": [
+                "id",
+                "set"
+              ],
               "properties": {
                 "id": {
                   "type": "string",
@@ -2128,7 +2667,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -2184,7 +2729,9 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id"],
+        "required": [
+          "id"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -2198,7 +2745,9 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["category"],
+              "required": [
+                "category"
+              ],
               "properties": {
                 "category": {
                   "anyOf": [
@@ -2269,7 +2818,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -2325,15 +2880,24 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["kind", "action"],
+        "required": [
+          "kind",
+          "action"
+        ],
         "properties": {
           "kind": {
             "type": "string",
-            "enum": ["payback", "transfer"]
+            "enum": [
+              "payback",
+              "transfer"
+            ]
           },
           "action": {
             "type": "string",
-            "enum": ["link", "unlink"]
+            "enum": [
+              "link",
+              "unlink"
+            ]
           },
           "charge_id": {
             "type": "string",
@@ -2402,7 +2966,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -2506,7 +3076,10 @@
               },
               "direction": {
                 "type": "string",
-                "enum": ["in", "out"]
+                "enum": [
+                  "in",
+                  "out"
+                ]
               },
               "from": {
                 "type": "string",
@@ -2575,7 +3148,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -2631,7 +3210,10 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["criteria", "actions"],
+        "required": [
+          "criteria",
+          "actions"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -2644,11 +3226,17 @@
               "merchant": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["op", "value"],
+                "required": [
+                  "op",
+                  "value"
+                ],
                 "properties": {
                   "op": {
                     "type": "string",
-                    "enum": ["eq", "contains"]
+                    "enum": [
+                      "eq",
+                      "contains"
+                    ]
                   },
                   "value": {
                     "type": "string",
@@ -2663,11 +3251,19 @@
               "amount": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["op", "cents"],
+                "required": [
+                  "op",
+                  "cents"
+                ],
                 "properties": {
                   "op": {
                     "type": "string",
-                    "enum": ["eq", "gt", "lt", "between"]
+                    "enum": [
+                      "eq",
+                      "gt",
+                      "lt",
+                      "between"
+                    ]
                   },
                   "cents": {
                     "type": "integer",
@@ -2775,7 +3371,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -2831,7 +3433,9 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["order"],
+        "required": [
+          "order"
+        ],
         "properties": {
           "order": {
             "type": "array",
@@ -2893,7 +3497,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -3006,7 +3616,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -3062,7 +3678,9 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["month"],
+        "required": [
+          "month"
+        ],
         "properties": {
           "month": {
             "type": "string",
@@ -3073,7 +3691,10 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["category", "planned_cents"],
+              "required": [
+                "category",
+                "planned_cents"
+              ],
               "properties": {
                 "category": {
                   "type": "string",
@@ -3103,7 +3724,11 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["category", "target_cents", "due_date"],
+              "required": [
+                "category",
+                "target_cents",
+                "due_date"
+              ],
               "properties": {
                 "category": {
                   "type": "string",
@@ -3184,7 +3809,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -3255,13 +3886,21 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["income", "expense", "transfer"]
+            "enum": [
+              "income",
+              "expense",
+              "transfer"
+            ]
           },
           "variability": {
             "anyOf": [
               {
                 "type": "string",
-                "enum": ["fixed", "flexible", "non_monthly"]
+                "enum": [
+                  "fixed",
+                  "flexible",
+                  "non_monthly"
+                ]
               },
               {
                 "type": "null"
@@ -3329,7 +3968,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -3385,7 +4030,10 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["from", "into"],
+        "required": [
+          "from",
+          "into"
+        ],
         "properties": {
           "from": {
             "type": "string",
@@ -3445,7 +4093,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -3501,7 +4155,9 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["name"],
+        "required": [
+          "name"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -3562,7 +4218,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -3654,7 +4316,10 @@
               },
               "direction": {
                 "type": "string",
-                "enum": ["in", "out"]
+                "enum": [
+                  "in",
+                  "out"
+                ]
               },
               "unmatched": {
                 "type": "boolean"
@@ -3737,7 +4402,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -3793,7 +4464,9 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["account"],
+        "required": [
+          "account"
+        ],
         "properties": {
           "account": {
             "type": "string",
@@ -3815,7 +4488,9 @@
           },
           "source": {
             "type": "string",
-            "enum": ["manual"]
+            "enum": [
+              "manual"
+            ]
           },
           "expected": {
             "description": "{ entity_id: { field: before } } from a dry run"
@@ -3868,7 +4543,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -3928,7 +4609,10 @@
           "recurring": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["stream_key", "decision"],
+            "required": [
+              "stream_key",
+              "decision"
+            ],
             "properties": {
               "stream_key": {
                 "type": "string",
@@ -3936,14 +4620,19 @@
               },
               "decision": {
                 "type": "string",
-                "enum": ["confirmed", "rejected"]
+                "enum": [
+                  "confirmed",
+                  "rejected"
+                ]
               }
             }
           },
           "insight": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["key"],
+            "required": [
+              "key"
+            ],
             "properties": {
               "key": {
                 "type": "string",
@@ -4002,7 +4691,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -4058,7 +4753,14 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["account", "start", "end", "opening_cents", "closing_cents", "rows"],
+        "required": [
+          "account",
+          "start",
+          "end",
+          "opening_cents",
+          "closing_cents",
+          "rows"
+        ],
         "properties": {
           "account": {
             "type": "string",
@@ -4086,7 +4788,11 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["date", "amount_cents", "description"],
+              "required": [
+                "date",
+                "amount_cents",
+                "description"
+              ],
               "properties": {
                 "date": {
                   "type": "string",
@@ -4154,7 +4860,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -4210,11 +4922,18 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["kind", "id"],
+        "required": [
+          "kind",
+          "id"
+        ],
         "properties": {
           "kind": {
             "type": "string",
-            "enum": ["rule", "tag", "saved_filter"]
+            "enum": [
+              "rule",
+              "tag",
+              "saved_filter"
+            ]
           },
           "id": {
             "type": "string",
@@ -4271,7 +4990,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -4391,7 +5116,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -4447,7 +5178,9 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["values"],
+        "required": [
+          "values"
+        ],
         "properties": {
           "values": {
             "type": "object",
@@ -4458,15 +5191,25 @@
               },
               "spendingChart": {
                 "type": "string",
-                "enum": ["flexible", "difference"]
+                "enum": [
+                  "flexible",
+                  "difference"
+                ]
               },
               "compareTo": {
                 "type": "string",
-                "enum": ["usual", "previous", "lastYear"]
+                "enum": [
+                  "usual",
+                  "previous",
+                  "lastYear"
+                ]
               },
               "planCompare": {
                 "type": "string",
-                "enum": ["avg", "plan"]
+                "enum": [
+                  "avg",
+                  "plan"
+                ]
               }
             }
           },
@@ -4521,7 +5264,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -4577,14 +5326,19 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["pairs"],
+        "required": [
+          "pairs"
+        ],
         "properties": {
           "pairs": {
             "type": "array",
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["keep_id", "remove_id"],
+              "required": [
+                "keep_id",
+                "remove_id"
+              ],
               "properties": {
                 "keep_id": {
                   "type": "string",
@@ -4600,7 +5354,10 @@
           },
           "on_conflict": {
             "type": "string",
-            "enum": ["keep", "removed"]
+            "enum": [
+              "keep",
+              "removed"
+            ]
           },
           "expected": {
             "description": "{ entity_id: { field: before } } from a dry run"
@@ -4653,7 +5410,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -4709,7 +5472,10 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["from_account", "into_account"],
+        "required": [
+          "from_account",
+          "into_account"
+        ],
         "properties": {
           "from_account": {
             "type": "string",
@@ -4721,7 +5487,10 @@
           },
           "pairs": {
             "type": "string",
-            "enum": ["sure", "sure_and_likely"]
+            "enum": [
+              "sure",
+              "sure_and_likely"
+            ]
           },
           "move_unpaired": {
             "type": "boolean"
@@ -4777,7 +5546,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -4837,7 +5612,9 @@
       },
       "output": {
         "type": "object",
-        "required": ["rows"],
+        "required": [
+          "rows"
+        ],
         "properties": {
           "rows": {
             "type": "array",
@@ -4861,7 +5638,12 @@
                 },
                 "status": {
                   "type": "string",
-                  "enum": ["preview", "linking", "live", "paused"]
+                  "enum": [
+                    "preview",
+                    "linking",
+                    "live",
+                    "paused"
+                  ]
                 },
                 "history_ready": {
                   "type": "boolean"
@@ -4969,7 +5751,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -5025,7 +5813,9 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["run_id"],
+        "required": [
+          "run_id"
+        ],
         "properties": {
           "run_id": {
             "type": "string",
@@ -5080,7 +5870,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -5136,7 +5932,9 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["connection"],
+        "required": [
+          "connection"
+        ],
         "properties": {
           "connection": {
             "type": "string",
@@ -5191,7 +5989,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -5247,7 +6051,9 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["connection"],
+        "required": [
+          "connection"
+        ],
         "properties": {
           "connection": {
             "type": "string",
@@ -5302,7 +6108,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -5363,7 +6175,10 @@
         "properties": {
           "response_format": {
             "type": "string",
-            "enum": ["concise", "detailed"],
+            "enum": [
+              "concise",
+              "detailed"
+            ],
             "description": "detailed adds raw fields"
           }
         }
@@ -5427,7 +6242,10 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["key", "title"],
+              "required": [
+                "key",
+                "title"
+              ],
               "properties": {
                 "key": {
                   "type": "string"
@@ -5440,11 +6258,19 @@
                 },
                 "severity": {
                   "type": "string",
-                  "enum": ["info", "warn", "act"]
+                  "enum": [
+                    "info",
+                    "warn",
+                    "act"
+                  ]
                 },
                 "kind": {
                   "type": "string",
-                  "enum": ["budget_drift", "cash_savings", "data_hygiene"]
+                  "enum": [
+                    "budget_drift",
+                    "cash_savings",
+                    "data_hygiene"
+                  ]
                 }
               }
             }
@@ -5453,7 +6279,12 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["source", "ok", "last_ok_at", "age_hours"],
+              "required": [
+                "source",
+                "ok",
+                "last_ok_at",
+                "age_hours"
+              ],
               "properties": {
                 "source": {
                   "type": "string"
@@ -5514,17 +6345,50 @@
           },
           "response_format": {
             "type": "string",
-            "enum": ["concise", "detailed"],
+            "enum": [
+              "concise",
+              "detailed"
+            ],
             "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "required": ["currency", "rows", "next_cursor"],
+        "required": [
+          "currency",
+          "filter_entries",
+          "rows",
+          "next_cursor"
+        ],
         "properties": {
           "currency": {
             "type": "string"
+          },
+          "filter_entries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "account_ids"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "account_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
           },
           "rows": {
             "type": "array",
@@ -5557,7 +6421,10 @@
                 },
                 "group": {
                   "type": "string",
-                  "enum": ["assets", "debts"]
+                  "enum": [
+                    "assets",
+                    "debts"
+                  ]
                 },
                 "balance_cents": {
                   "type": "integer"
@@ -5647,19 +6514,30 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": ["categories", "tags", "rules", "saved_filters", "preferences"]
+              "enum": [
+                "categories",
+                "tags",
+                "rules",
+                "saved_filters",
+                "preferences"
+              ]
             }
           },
           "response_format": {
             "type": "string",
-            "enum": ["concise", "detailed"],
+            "enum": [
+              "concise",
+              "detailed"
+            ],
             "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "required": ["currency"],
+        "required": [
+          "currency"
+        ],
         "properties": {
           "currency": {
             "type": "string"
@@ -5668,7 +6546,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["id", "name", "group", "kind", "disabled"],
+              "required": [
+                "id",
+                "name",
+                "group",
+                "kind",
+                "disabled"
+              ],
               "properties": {
                 "id": {
                   "type": "string"
@@ -5681,7 +6565,11 @@
                 },
                 "kind": {
                   "type": "string",
-                  "enum": ["income", "expense", "transfer"]
+                  "enum": [
+                    "income",
+                    "expense",
+                    "transfer"
+                  ]
                 },
                 "disabled": {
                   "type": "boolean"
@@ -5709,7 +6597,10 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["id", "name"],
+              "required": [
+                "id",
+                "name"
+              ],
               "properties": {
                 "id": {
                   "type": "string"
@@ -5724,7 +6615,12 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["id", "position", "criteria", "actions"],
+              "required": [
+                "id",
+                "position",
+                "criteria",
+                "actions"
+              ],
               "properties": {
                 "id": {
                   "type": "string"
@@ -5745,7 +6641,11 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["id", "name", "query"],
+              "required": [
+                "id",
+                "name",
+                "query"
+              ],
               "properties": {
                 "id": {
                   "type": "string"
@@ -5761,7 +6661,14 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["key", "value", "label", "description", "type", "default"],
+              "required": [
+                "key",
+                "value",
+                "label",
+                "description",
+                "type",
+                "default"
+              ],
               "properties": {
                 "key": {
                   "type": "string"
@@ -5775,7 +6682,11 @@
                 },
                 "type": {
                   "type": "string",
-                  "enum": ["boolean", "enum", "number"]
+                  "enum": [
+                    "boolean",
+                    "enum",
+                    "number"
+                  ]
                 },
                 "default": {},
                 "values": {
@@ -5853,7 +6764,10 @@
           },
           "direction": {
             "type": "string",
-            "enum": ["in", "out"]
+            "enum": [
+              "in",
+              "out"
+            ]
           },
           "from": {
             "type": "string",
@@ -5892,14 +6806,21 @@
           },
           "response_format": {
             "type": "string",
-            "enum": ["concise", "detailed"],
+            "enum": [
+              "concise",
+              "detailed"
+            ],
             "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "required": ["currency", "rows", "next_cursor"],
+        "required": [
+          "currency",
+          "rows",
+          "next_cursor"
+        ],
         "properties": {
           "currency": {
             "type": "string"
@@ -6011,7 +6932,11 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "required": ["category_id", "category_name", "amount_cents"],
+                    "required": [
+                      "category_id",
+                      "category_name",
+                      "amount_cents"
+                    ],
                     "properties": {
                       "category_id": {
                         "anyOf": [
@@ -6068,7 +6993,9 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["account"],
+        "required": [
+          "account"
+        ],
         "properties": {
           "account": {
             "type": "string"
@@ -6099,18 +7026,31 @@
           },
           "response_format": {
             "type": "string",
-            "enum": ["concise", "detailed"],
+            "enum": [
+              "concise",
+              "detailed"
+            ],
             "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "required": ["counts", "pairs", "next_cursor"],
+        "required": [
+          "counts",
+          "pairs",
+          "next_cursor"
+        ],
         "properties": {
           "counts": {
             "type": "object",
-            "required": ["sure", "likely", "tied", "only_account", "only_other"],
+            "required": [
+              "sure",
+              "likely",
+              "tied",
+              "only_account",
+              "only_other"
+            ],
             "properties": {
               "sure": {
                 "type": "integer"
@@ -6158,7 +7098,11 @@
                 },
                 "confidence": {
                   "type": "string",
-                  "enum": ["sure", "likely", "tied"]
+                  "enum": [
+                    "sure",
+                    "likely",
+                    "tied"
+                  ]
                 },
                 "carries": {
                   "type": "array",
@@ -6174,7 +7118,10 @@
                 },
                 "keep": {
                   "type": "object",
-                  "required": ["date", "merchant"],
+                  "required": [
+                    "date",
+                    "merchant"
+                  ],
                   "properties": {
                     "date": {
                       "type": "string",
@@ -6187,7 +7134,10 @@
                 },
                 "remove": {
                   "type": "object",
-                  "required": ["date", "merchant"],
+                  "required": [
+                    "date",
+                    "merchant"
+                  ],
                   "properties": {
                     "date": {
                       "type": "string",
@@ -6252,7 +7202,10 @@
           },
           "response_format": {
             "type": "string",
-            "enum": ["concise", "detailed"],
+            "enum": [
+              "concise",
+              "detailed"
+            ],
             "description": "detailed adds raw fields"
           }
         }
@@ -6284,11 +7237,126 @@
           "usual_total_cents": {
             "type": "integer"
           },
+          "breakdown": {
+            "type": "object",
+            "required": [
+              "total_cents",
+              "slices"
+            ],
+            "properties": {
+              "total_cents": {
+                "type": "integer"
+              },
+              "slices": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "category_id",
+                    "name",
+                    "spent_cents"
+                  ],
+                  "properties": {
+                    "category_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "spent_cents": {
+                      "type": "integer"
+                    },
+                    "inside": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "category_id",
+                          "name",
+                          "spent_cents"
+                        ],
+                        "properties": {
+                          "category_id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "spent_cents": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "calendar": {
+            "type": "object",
+            "required": [
+              "total_cents",
+              "future_bill_cents",
+              "days"
+            ],
+            "properties": {
+              "total_cents": {
+                "type": "integer"
+              },
+              "future_bill_cents": {
+                "type": "integer"
+              },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "date",
+                    "spent_cents",
+                    "future_bill_cents"
+                  ],
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "spent_cents": {
+                      "type": "integer"
+                    },
+                    "future_bill_cents": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
           "rows": {
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["category_id", "name", "spent_cents", "usual_cents", "drift_cents"],
+              "required": [
+                "category_id",
+                "name",
+                "spent_cents",
+                "usual_cents",
+                "drift_cents"
+              ],
               "properties": {
                 "category_id": {
                   "type": "string"
@@ -6326,7 +7394,10 @@
                   "anyOf": [
                     {
                       "type": "string",
-                      "enum": ["over", "under"]
+                      "enum": [
+                        "over",
+                        "under"
+                      ]
                     },
                     {
                       "type": "null"
@@ -6362,7 +7433,10 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["from_month", "to_month"],
+        "required": [
+          "from_month",
+          "to_month"
+        ],
         "properties": {
           "from_month": {
             "type": "string",
@@ -6376,7 +7450,10 @@
       },
       "output": {
         "type": "object",
-        "required": ["currency", "months"],
+        "required": [
+          "currency",
+          "months"
+        ],
         "properties": {
           "currency": {
             "type": "string"
@@ -6390,7 +7467,8 @@
                 "income_cents",
                 "spending_cents",
                 "saved_cents",
-                "savings_rate"
+                "savings_rate",
+                "projected"
               ],
               "properties": {
                 "month": {
@@ -6415,6 +7493,36 @@
                       "type": "null"
                     }
                   ]
+                },
+                "projected": {
+                  "type": "object",
+                  "required": [
+                    "income_cents",
+                    "spending_cents",
+                    "saved_cents",
+                    "savings_rate"
+                  ],
+                  "properties": {
+                    "income_cents": {
+                      "type": "integer"
+                    },
+                    "spending_cents": {
+                      "type": "integer"
+                    },
+                    "saved_cents": {
+                      "type": "integer"
+                    },
+                    "savings_rate": {
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -6448,7 +7556,10 @@
           },
           "interval": {
             "type": "string",
-            "enum": ["day", "month"]
+            "enum": [
+              "day",
+              "month"
+            ]
           },
           "limit": {
             "type": "integer",
@@ -6460,14 +7571,22 @@
           },
           "response_format": {
             "type": "string",
-            "enum": ["concise", "detailed"],
+            "enum": [
+              "concise",
+              "detailed"
+            ],
             "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "required": ["currency", "series", "next_cursor", "groups"],
+        "required": [
+          "currency",
+          "series",
+          "next_cursor",
+          "groups"
+        ],
         "properties": {
           "currency": {
             "type": "string"
@@ -6476,7 +7595,10 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["date", "net_worth_cents"],
+              "required": [
+                "date",
+                "net_worth_cents"
+              ],
               "properties": {
                 "date": {
                   "type": "string",
@@ -6502,11 +7624,20 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["group", "total_cents"],
+              "required": [
+                "group",
+                "total_cents"
+              ],
               "properties": {
                 "group": {
                   "type": "string",
-                  "enum": ["cash", "investment", "other", "credit", "loan"]
+                  "enum": [
+                    "cash",
+                    "investment",
+                    "other",
+                    "credit",
+                    "loan"
+                  ]
                 },
                 "total_cents": {
                   "type": "integer"
@@ -6515,7 +7646,11 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "required": ["id", "name", "balance_cents"],
+                    "required": [
+                      "id",
+                      "name",
+                      "balance_cents"
+                    ],
                     "properties": {
                       "id": {
                         "type": "string"
@@ -6562,14 +7697,21 @@
           },
           "response_format": {
             "type": "string",
-            "enum": ["concise", "detailed"],
+            "enum": [
+              "concise",
+              "detailed"
+            ],
             "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "required": ["currency", "rows", "next_cursor"],
+        "required": [
+          "currency",
+          "rows",
+          "next_cursor"
+        ],
         "properties": {
           "currency": {
             "type": "string"
@@ -6595,7 +7737,14 @@
                 },
                 "cadence": {
                   "type": "string",
-                  "enum": ["weekly", "biweekly", "semimonthly", "monthly", "quarterly", "annual"]
+                  "enum": [
+                    "weekly",
+                    "biweekly",
+                    "semimonthly",
+                    "monthly",
+                    "quarterly",
+                    "annual"
+                  ]
                 },
                 "amount_cents": {
                   "type": "integer"
@@ -6619,7 +7768,10 @@
                 },
                 "decision": {
                   "type": "string",
-                  "enum": ["confirmed", "rejected"]
+                  "enum": [
+                    "confirmed",
+                    "rejected"
+                  ]
                 },
                 "last_date": {
                   "anyOf": [
@@ -6745,7 +7897,10 @@
             "anyOf": [
               {
                 "type": "object",
-                "required": ["symbol", "twr_pct"],
+                "required": [
+                  "symbol",
+                  "twr_pct"
+                ],
                 "properties": {
                   "symbol": {
                     "type": "string"
@@ -6767,7 +7922,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["account_id", "symbol", "quantity", "value_cents", "cost_basis_cents"],
+              "required": [
+                "account_id",
+                "symbol",
+                "quantity",
+                "value_cents",
+                "cost_basis_cents"
+              ],
               "properties": {
                 "account_id": {
                   "type": "string"
@@ -6827,14 +7988,26 @@
           },
           "response_format": {
             "type": "string",
-            "enum": ["concise", "detailed"],
+            "enum": [
+              "concise",
+              "detailed"
+            ],
             "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "required": ["currency", "month", "lines", "savings", "sinking_funds"],
+        "required": [
+          "currency",
+          "month",
+          "lines",
+          "sections",
+          "top",
+          "bills",
+          "savings",
+          "sinking_funds"
+        ],
         "properties": {
           "currency": {
             "type": "string"
@@ -6853,7 +8026,9 @@
                 "planned_cents",
                 "spent_cents",
                 "rollover_cents",
-                "left_cents"
+                "left_cents",
+                "over_cents",
+                "section"
               ],
               "properties": {
                 "category_id": {
@@ -6888,6 +8063,12 @@
                     }
                   ]
                 },
+                "over_cents": {
+                  "type": "integer"
+                },
+                "section": {
+                  "type": "string"
+                },
                 "drift_cents": {
                   "anyOf": [
                     {
@@ -6901,9 +8082,128 @@
               }
             }
           },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "key",
+                "label",
+                "planned_cents",
+                "spent_cents",
+                "left_cents",
+                "category_ids"
+              ],
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "planned_cents": {
+                  "type": "integer"
+                },
+                "spent_cents": {
+                  "type": "integer"
+                },
+                "left_cents": {
+                  "type": "integer"
+                },
+                "category_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "top": {
+            "type": "object",
+            "required": [
+              "planned_cents",
+              "spent_cents",
+              "left_cents"
+            ],
+            "properties": {
+              "planned_cents": {
+                "type": "integer"
+              },
+              "spent_cents": {
+                "type": "integer"
+              },
+              "left_cents": {
+                "type": "integer"
+              }
+            }
+          },
+          "bills": {
+            "type": "object",
+            "required": [
+              "paid_cents",
+              "left_cents",
+              "rows"
+            ],
+            "properties": {
+              "paid_cents": {
+                "type": "integer"
+              },
+              "left_cents": {
+                "type": "integer"
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "category_id",
+                    "name",
+                    "due_date",
+                    "paid",
+                    "plan_cents",
+                    "paid_cents"
+                  ],
+                  "properties": {
+                    "category_id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "due_date": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "paid": {
+                      "type": "boolean"
+                    },
+                    "plan_cents": {
+                      "type": "integer"
+                    },
+                    "paid_cents": {
+                      "anyOf": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
           "savings": {
             "type": "object",
-            "required": ["target_cents", "saved_cents", "income_cents", "rate"],
+            "required": [
+              "target_cents",
+              "saved_cents",
+              "income_cents",
+              "rate"
+            ],
             "properties": {
               "target_cents": {
                 "type": "integer"
@@ -6986,7 +8286,12 @@
       },
       "output": {
         "type": "object",
-        "required": ["currency", "total", "rows", "next_cursor"],
+        "required": [
+          "currency",
+          "total",
+          "rows",
+          "next_cursor"
+        ],
         "properties": {
           "currency": {
             "type": "string"
@@ -7013,7 +8318,11 @@
                 },
                 "reason": {
                   "type": "string",
-                  "enum": ["review", "refund", "payback"]
+                  "enum": [
+                    "review",
+                    "refund",
+                    "payback"
+                  ]
                 },
                 "date": {
                   "type": "string",
@@ -7032,7 +8341,10 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "required": ["category_id", "name"],
+                    "required": [
+                      "category_id",
+                      "name"
+                    ],
                     "properties": {
                       "category_id": {
                         "type": "string"
@@ -7045,7 +8357,10 @@
                 },
                 "transfer_match": {
                   "type": "object",
-                  "required": ["other_id", "confirmed"],
+                  "required": [
+                    "other_id",
+                    "confirmed"
+                  ],
                   "properties": {
                     "other_id": {
                       "type": "string"
@@ -7057,7 +8372,10 @@
                 },
                 "payback_match": {
                   "type": "object",
-                  "required": ["other_id", "confirmed"],
+                  "required": [
+                    "other_id",
+                    "confirmed"
+                  ],
                   "properties": {
                     "other_id": {
                       "type": "string"
@@ -7069,7 +8387,9 @@
                 },
                 "payback_suggestion": {
                   "type": "object",
-                  "required": ["charge_id"],
+                  "required": [
+                    "charge_id"
+                  ],
                   "properties": {
                     "charge_id": {
                       "type": "string"
@@ -7134,20 +8454,32 @@
           },
           "response_format": {
             "type": "string",
-            "enum": ["concise", "detailed"],
+            "enum": [
+              "concise",
+              "detailed"
+            ],
             "description": "detailed adds raw fields"
           }
         }
       },
       "output": {
         "type": "object",
-        "required": ["rows", "next_cursor"],
+        "required": [
+          "rows",
+          "next_cursor"
+        ],
         "properties": {
           "rows": {
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["change_id", "at", "actor", "summary", "rows_count"],
+              "required": [
+                "change_id",
+                "at",
+                "actor",
+                "summary",
+                "rows_count"
+              ],
               "properties": {
                 "change_id": {
                   "type": "string"
@@ -7158,11 +8490,18 @@
                 },
                 "actor": {
                   "type": "object",
-                  "required": ["kind"],
+                  "required": [
+                    "kind"
+                  ],
                   "properties": {
                     "kind": {
                       "type": "string",
-                      "enum": ["user", "rule", "sync", "agent"]
+                      "enum": [
+                        "user",
+                        "rule",
+                        "sync",
+                        "agent"
+                      ]
                     },
                     "name": {
                       "type": "string"
@@ -7195,7 +8534,13 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "required": ["entity", "entity_id", "field", "before", "after"],
+                    "required": [
+                      "entity",
+                      "entity_id",
+                      "field",
+                      "before",
+                      "after"
+                    ],
                     "properties": {
                       "entity": {
                         "type": "string"
@@ -7291,7 +8636,10 @@
               },
               "direction": {
                 "type": "string",
-                "enum": ["in", "out"]
+                "enum": [
+                  "in",
+                  "out"
+                ]
               },
               "from": {
                 "type": "string",
@@ -7362,7 +8710,10 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["id", "set"],
+              "required": [
+                "id",
+                "set"
+              ],
               "properties": {
                 "id": {
                   "type": "string",
@@ -7474,7 +8825,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -7530,7 +8887,9 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id"],
+        "required": [
+          "id"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -7544,7 +8903,9 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["category"],
+              "required": [
+                "category"
+              ],
               "properties": {
                 "category": {
                   "anyOf": [
@@ -7615,7 +8976,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -7671,15 +9038,24 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["kind", "action"],
+        "required": [
+          "kind",
+          "action"
+        ],
         "properties": {
           "kind": {
             "type": "string",
-            "enum": ["payback", "transfer"]
+            "enum": [
+              "payback",
+              "transfer"
+            ]
           },
           "action": {
             "type": "string",
-            "enum": ["link", "unlink"]
+            "enum": [
+              "link",
+              "unlink"
+            ]
           },
           "charge_id": {
             "type": "string",
@@ -7748,7 +9124,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -7852,7 +9234,10 @@
               },
               "direction": {
                 "type": "string",
-                "enum": ["in", "out"]
+                "enum": [
+                  "in",
+                  "out"
+                ]
               },
               "from": {
                 "type": "string",
@@ -7921,7 +9306,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -7977,7 +9368,10 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["criteria", "actions"],
+        "required": [
+          "criteria",
+          "actions"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -7990,11 +9384,17 @@
               "merchant": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["op", "value"],
+                "required": [
+                  "op",
+                  "value"
+                ],
                 "properties": {
                   "op": {
                     "type": "string",
-                    "enum": ["eq", "contains"]
+                    "enum": [
+                      "eq",
+                      "contains"
+                    ]
                   },
                   "value": {
                     "type": "string",
@@ -8009,11 +9409,19 @@
               "amount": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["op", "cents"],
+                "required": [
+                  "op",
+                  "cents"
+                ],
                 "properties": {
                   "op": {
                     "type": "string",
-                    "enum": ["eq", "gt", "lt", "between"]
+                    "enum": [
+                      "eq",
+                      "gt",
+                      "lt",
+                      "between"
+                    ]
                   },
                   "cents": {
                     "type": "integer",
@@ -8121,7 +9529,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -8177,7 +9591,9 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["order"],
+        "required": [
+          "order"
+        ],
         "properties": {
           "order": {
             "type": "array",
@@ -8239,7 +9655,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -8352,7 +9774,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -8408,7 +9836,9 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["month"],
+        "required": [
+          "month"
+        ],
         "properties": {
           "month": {
             "type": "string",
@@ -8419,7 +9849,10 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["category", "planned_cents"],
+              "required": [
+                "category",
+                "planned_cents"
+              ],
               "properties": {
                 "category": {
                   "type": "string",
@@ -8449,7 +9882,11 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["category", "target_cents", "due_date"],
+              "required": [
+                "category",
+                "target_cents",
+                "due_date"
+              ],
               "properties": {
                 "category": {
                   "type": "string",
@@ -8530,7 +9967,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -8601,13 +10044,21 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["income", "expense", "transfer"]
+            "enum": [
+              "income",
+              "expense",
+              "transfer"
+            ]
           },
           "variability": {
             "anyOf": [
               {
                 "type": "string",
-                "enum": ["fixed", "flexible", "non_monthly"]
+                "enum": [
+                  "fixed",
+                  "flexible",
+                  "non_monthly"
+                ]
               },
               {
                 "type": "null"
@@ -8675,7 +10126,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -8731,7 +10188,10 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["from", "into"],
+        "required": [
+          "from",
+          "into"
+        ],
         "properties": {
           "from": {
             "type": "string",
@@ -8791,7 +10251,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -8847,7 +10313,9 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["name"],
+        "required": [
+          "name"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -8908,7 +10376,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -9000,7 +10474,10 @@
               },
               "direction": {
                 "type": "string",
-                "enum": ["in", "out"]
+                "enum": [
+                  "in",
+                  "out"
+                ]
               },
               "unmatched": {
                 "type": "boolean"
@@ -9083,7 +10560,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -9139,7 +10622,9 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["account"],
+        "required": [
+          "account"
+        ],
         "properties": {
           "account": {
             "type": "string",
@@ -9161,7 +10646,9 @@
           },
           "source": {
             "type": "string",
-            "enum": ["manual"]
+            "enum": [
+              "manual"
+            ]
           },
           "expected": {
             "description": "{ entity_id: { field: before } } from a dry run"
@@ -9214,7 +10701,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -9274,7 +10767,10 @@
           "recurring": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["stream_key", "decision"],
+            "required": [
+              "stream_key",
+              "decision"
+            ],
             "properties": {
               "stream_key": {
                 "type": "string",
@@ -9282,14 +10778,19 @@
               },
               "decision": {
                 "type": "string",
-                "enum": ["confirmed", "rejected"]
+                "enum": [
+                  "confirmed",
+                  "rejected"
+                ]
               }
             }
           },
           "insight": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["key"],
+            "required": [
+              "key"
+            ],
             "properties": {
               "key": {
                 "type": "string",
@@ -9348,7 +10849,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -9404,7 +10911,14 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["account", "start", "end", "opening_cents", "closing_cents", "rows"],
+        "required": [
+          "account",
+          "start",
+          "end",
+          "opening_cents",
+          "closing_cents",
+          "rows"
+        ],
         "properties": {
           "account": {
             "type": "string",
@@ -9432,7 +10946,11 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["date", "amount_cents", "description"],
+              "required": [
+                "date",
+                "amount_cents",
+                "description"
+              ],
               "properties": {
                 "date": {
                   "type": "string",
@@ -9500,7 +11018,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -9556,11 +11080,18 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["kind", "id"],
+        "required": [
+          "kind",
+          "id"
+        ],
         "properties": {
           "kind": {
             "type": "string",
-            "enum": ["rule", "tag", "saved_filter"]
+            "enum": [
+              "rule",
+              "tag",
+              "saved_filter"
+            ]
           },
           "id": {
             "type": "string",
@@ -9617,7 +11148,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -9737,7 +11274,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -9793,7 +11336,9 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["values"],
+        "required": [
+          "values"
+        ],
         "properties": {
           "values": {
             "type": "object",
@@ -9804,15 +11349,25 @@
               },
               "spendingChart": {
                 "type": "string",
-                "enum": ["flexible", "difference"]
+                "enum": [
+                  "flexible",
+                  "difference"
+                ]
               },
               "compareTo": {
                 "type": "string",
-                "enum": ["usual", "previous", "lastYear"]
+                "enum": [
+                  "usual",
+                  "previous",
+                  "lastYear"
+                ]
               },
               "planCompare": {
                 "type": "string",
-                "enum": ["avg", "plan"]
+                "enum": [
+                  "avg",
+                  "plan"
+                ]
               }
             }
           },
@@ -9867,7 +11422,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -9923,14 +11484,19 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["pairs"],
+        "required": [
+          "pairs"
+        ],
         "properties": {
           "pairs": {
             "type": "array",
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["keep_id", "remove_id"],
+              "required": [
+                "keep_id",
+                "remove_id"
+              ],
               "properties": {
                 "keep_id": {
                   "type": "string",
@@ -9946,7 +11512,10 @@
           },
           "on_conflict": {
             "type": "string",
-            "enum": ["keep", "removed"]
+            "enum": [
+              "keep",
+              "removed"
+            ]
           },
           "expected": {
             "description": "{ entity_id: { field: before } } from a dry run"
@@ -9999,7 +11568,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -10055,7 +11630,10 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["from_account", "into_account"],
+        "required": [
+          "from_account",
+          "into_account"
+        ],
         "properties": {
           "from_account": {
             "type": "string",
@@ -10067,7 +11645,10 @@
           },
           "pairs": {
             "type": "string",
-            "enum": ["sure", "sure_and_likely"]
+            "enum": [
+              "sure",
+              "sure_and_likely"
+            ]
           },
           "move_unpaired": {
             "type": "boolean"
@@ -10123,7 +11704,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -10183,7 +11770,9 @@
       },
       "output": {
         "type": "object",
-        "required": ["rows"],
+        "required": [
+          "rows"
+        ],
         "properties": {
           "rows": {
             "type": "array",
@@ -10207,7 +11796,12 @@
                 },
                 "status": {
                   "type": "string",
-                  "enum": ["preview", "linking", "live", "paused"]
+                  "enum": [
+                    "preview",
+                    "linking",
+                    "live",
+                    "paused"
+                  ]
                 },
                 "history_ready": {
                   "type": "boolean"
@@ -10315,7 +11909,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -10371,7 +11971,9 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["run_id"],
+        "required": [
+          "run_id"
+        ],
         "properties": {
           "run_id": {
             "type": "string",
@@ -10426,7 +12028,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -10482,7 +12090,9 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["connection"],
+        "required": [
+          "connection"
+        ],
         "properties": {
           "connection": {
             "type": "string",
@@ -10537,7 +12147,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
@@ -10593,7 +12209,9 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["connection"],
+        "required": [
+          "connection"
+        ],
         "properties": {
           "connection": {
             "type": "string",
@@ -10648,7 +12266,13 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["entity", "entity_id", "field", "before", "after"],
+              "required": [
+                "entity",
+                "entity_id",
+                "field",
+                "before",
+                "after"
+              ],
               "properties": {
                 "entity": {
                   "type": "string"
