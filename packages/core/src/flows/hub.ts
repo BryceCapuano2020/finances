@@ -34,13 +34,9 @@ const fill = (
   return links;
 };
 
-/**
- * Money in is a hub only when it joins two or more income nodes. With a single income node the
- * hub says nothing, so links run from the left-hand nodes straight to the groups and Saved.
- */
-export const withoutSingleHub = ({ nodes, links }: View): View => {
-  const incomes = nodes.filter((n) => n.kind === "income");
-  if (incomes.length !== 1 || !nodes.some((n) => n.kind === "hub")) return { nodes, links };
+/** Links run from the left-hand nodes straight to the groups and Saved. */
+export const withoutHub = ({ nodes, links }: View): View => {
+  if (!nodes.some((n) => n.kind === "hub")) return { nodes, links };
   const sources = nodes.filter(isSource).map((n) => ({ id: n.id, cents: n.valueCents }));
   const targets = nodes.filter(isTarget).map((n) => ({ id: n.id, cents: n.valueCents }));
   const rest = links.filter((l) => l.source !== "hub" && l.target !== "hub");
@@ -49,3 +45,11 @@ export const withoutSingleHub = ({ nodes, links }: View): View => {
     links: [...fill(sources, targets), ...rest],
   };
 };
+
+/**
+ * Money in is a hub only when it joins two or more income nodes: paychecks or net-in rows. With exactly one the hub says nothing, so it goes.
+ */
+export const withoutSingleHub = ({ nodes, links }: View): View =>
+  nodes.filter((n) => n.kind === "income" || n.kind === "netIn").length === 1
+    ? withoutHub({ nodes, links })
+    : { nodes, links };

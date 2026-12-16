@@ -198,15 +198,13 @@ test.describe("cash flow round 7", () => {
   }) => {
     await open(page);
     await page.getByRole("button", { name: "Categories" }).click();
-    const link = page.locator(
-      ".sankey-link[data-source='inc:paycheck'][data-target='group:Housing']",
-    );
+    const link = page.locator(".sankey-link[data-source='hub'][data-target='group:Housing']");
     await link.scrollIntoViewIfNeeded();
     const box = await link.boundingBox();
     if (!box) throw new Error("no ribbon");
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
     const tip = page.getByRole("tooltip");
-    await expect(tip).toContainText("Paychecks to Housing");
+    await expect(tip).toContainText("Money in to Housing");
     const t = await tip.boundingBox();
     expect(t && t.x + t.width <= (page.viewportSize()?.width ?? 0)).toBe(true);
   });

@@ -56,10 +56,7 @@ for (const size of [
     test("a net credit stays inside its category and never reads as income", async ({ page }) => {
       await serveSnapshot(page, "/plan/cash-flow");
       const chart = page.locator("svg.sankey");
-      await expect(chart.locator(".sankey-node[data-id='hub']")).toHaveAttribute(
-        "aria-label",
-        /Money in/,
-      );
+      await expect(chart.locator(".sankey-node[data-id='hub']")).toHaveCount(0);
       await expect(chart).toContainText("Food");
       await expect(chart.locator(".sankey-node[data-kind='income']")).toHaveCount(0);
       await expect(chart.locator(".sankey-node[data-id='in:restaurants']")).toHaveAttribute(

@@ -2,10 +2,10 @@ import { changeTone, type PeriodKind } from "@finances/core";
 import type { FlowLink, FlowNode } from "./cashflow.ts";
 import { formatSigned } from "./format.ts";
 
-export const visibleFlow = (
-  flow: { nodes: FlowNode[]; links: FlowLink[] },
+export const visibleFlow = <N extends FlowNode, L extends FlowLink>(
+  flow: { nodes: N[]; links: L[] },
   open: ReadonlySet<string>,
-): { nodes: FlowNode[]; links: FlowLink[] } => {
+): { nodes: N[]; links: L[] } => {
   const shown = (n: FlowNode) => n.col < 3 || open.has(n.parent ?? "");
   const nodes = flow.nodes.filter(shown);
   const ids = new Set(nodes.map((n) => n.id));

@@ -35,7 +35,7 @@ export const layoutSankey = (
     hubNode?.valueCents ??
     nodes.filter((n) => n.col === 2).reduce((sum, n) => sum + n.valueCents, 0);
   if (whole <= 0) return { nodes: [], links: [], height: 0 };
-  const cols = [0, 1, 2, 3];
+  const cols = [0, 1, 2, 3].filter((c) => nodes.some((n) => n.col === c));
   const step = (width - nodeWidth) / (cols.length - 1);
   const scale = height / whole;
   const placed = new Map<string, PlacedNode>(

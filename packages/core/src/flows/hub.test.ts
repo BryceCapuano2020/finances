@@ -8,6 +8,7 @@ const categories = [
   category({ id: "side", name: "Side gigs", group: "Income", kind: "income" }),
   category({ id: "food", name: "Dining", group: "Food & Dining" }),
   category({ id: "home", name: "Rent", group: "Housing" }),
+  category({ id: "trip", name: "Travel", group: "Travel" }),
 ];
 
 const flowOf = (rows: ReturnType<typeof tx>[]) =>
@@ -43,6 +44,12 @@ describe("withoutSingleHub", () => {
   it("keeps the hub for 2 or more income nodes", () => {
     const flow = flowOf([...one, tx({ id: "s", categoryId: "side", amountCents: 10_000 })]);
     expect(withoutSingleHub(flow)).toEqual({ nodes: flow.nodes, links: flow.links });
+  });
+
+  it("keeps the hub when a net-in row joins the one income node", () => {
+    const flow = flowOf([...one, tx({ id: "r", categoryId: "trip", amountCents: 7_000 })]);
+    expect(flow.nodes.some((n) => n.kind === "netIn")).toBe(true);
+    expect(withoutSingleHub(flow).nodes.some((n) => n.kind === "hub")).toBe(true);
   });
 
   it("keeps the hub when there is no income node", () => {

@@ -83,7 +83,8 @@ for (const size of [
       page,
     }) => {
       await open(page);
-      await expect(node(page, "hub")).toHaveCount(0);
+      if (size.width < 560) await expect(node(page, "hub")).toHaveCount(0);
+      else await expect(node(page, "hub")).toHaveAttribute("aria-label", /Money in/);
       const netIn = node(page, "in:restaurants");
       await expect(netIn).toHaveAttribute("aria-label", /Restaurants net in \+\$40/);
       await expect(page.locator('.sankey-node[data-id="inc:paycheck"]')).toHaveAttribute(
@@ -133,6 +134,7 @@ for (const size of [
       await open(page);
       await page.getByRole("button", { name: "Categories" }).click();
       await node(page, "cat:groceries").hover();
+      const through = size.width < 560 ? "inc:paycheck" : "hub";
       const opacity = async (source: string, target: string) =>
         Number(
           await page
@@ -140,8 +142,8 @@ for (const size of [
             .getAttribute("fill-opacity"),
         );
       await expect.poll(() => opacity("group:Food", "cat:groceries")).toBeGreaterThan(0.3);
-      expect(await opacity("inc:paycheck", "group:Food")).toBeGreaterThan(0.3);
-      expect(await opacity("inc:paycheck", "group:Housing")).toBeLessThan(0.1);
+      expect(await opacity(through, "group:Food")).toBeGreaterThan(0.3);
+      expect(await opacity(through, "group:Housing")).toBeLessThan(0.1);
       await expect(page.getByRole("tooltip")).toContainText("Share of income");
       await expect(page.getByRole("tooltip")).toContainText("Amount");
     });
@@ -251,7 +253,7 @@ for (const size of [
 
 test("the demo cash flow opens and draws every column", async ({ page }) => {
   await openDemo(page, "/plan/cash-flow");
-  await expect(node(page, "hub")).toHaveCount(0);
+  await expect(node(page, "hub")).toHaveCount(1);
   await expect(node(page, "inc:paycheck")).toContainText("Paychecks");
   await expect(page.locator(".sankey-node[data-kind='group']").first()).toBeVisible();
   await expect(page.locator(".sankey-node[data-kind='saved']")).toBeVisible();

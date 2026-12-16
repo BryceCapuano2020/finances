@@ -26,6 +26,7 @@ import { Recent } from "./Recent.tsx";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const WEEK = 7;
+const HEADROOM = 120;
 const GRID_CELLS = WEEK * 6;
 const STEPS: Record<string, number> = {
   ArrowLeft: -1,
@@ -126,6 +127,14 @@ const Calendar = ({ period, lower }: { period: Period; lower: ReactNode }) => {
   const stop = cursor && days.some((d) => d.date === cursor) ? cursor : first;
   const tabStop = days.some((d) => d.date === stop) ? stop : days[0]?.date;
 
+  useEffect(() => {
+    if (!selected) return;
+    const list = document.querySelector<HTMLElement>(".day-list");
+    const box = list?.getBoundingClientRect();
+    if (box && (box.top < 0 || box.top > window.innerHeight - HEADROOM))
+      list?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [selected]);
+
   const choose = (date: IsoDate) => {
     if (monthly) return setSelected(selected === date ? null : date);
     restoreFocus = date;
@@ -186,7 +195,7 @@ const Calendar = ({ period, lower }: { period: Period; lower: ReactNode }) => {
               <button
                 key={d.date}
                 type="button"
-                className={`cal-day shade-${d.shade} ${d.isToday ? "today" : ""} ${d.isFuture ? "future" : ""}`}
+                className={`cal-day shade-${d.shade} ${d.isToday ? "today" : ""} ${d.isFuture ? "future" : ""} ${monthly ? "" : "ranged"}`}
                 data-date={d.date}
                 aria-pressed={selectedIn(d.date)}
                 aria-label={dayLabel(d)}

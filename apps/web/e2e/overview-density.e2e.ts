@@ -232,16 +232,18 @@ test.describe("Cash flow", () => {
     expect((await box(page.locator(".hero-stats"))).height).toBeLessThanOrEqual(56);
   });
 
-  test("one income node hides Money in and links run income to groups", async ({ page }) => {
+  test("Money in stays while net-in rows join the paycheck, and links run through it", async ({
+    page,
+  }) => {
     await openDemo(page, "/spending?view=cashflow");
     await expect(page.locator(".flow-chart svg")).toBeVisible();
-    await expect(page.locator('.sankey-node[data-kind="hub"]')).toHaveCount(0);
+    await expect(page.locator('.sankey-node[data-kind="hub"]')).toHaveCount(1);
     await expect(page.locator('.sankey-link[data-target="group:Housing"]')).toHaveAttribute(
       "data-source",
-      "inc:paycheck",
+      "hub",
     );
     await page.locator('.sankey-link[data-target="group:Housing"]').hover({ force: true });
-    await expect(page.getByRole("tooltip")).toContainText("Paychecks to Housing");
+    await expect(page.getByRole("tooltip")).toContainText("Money in to Housing");
   });
 
   test("Saved comes after the last group", async ({ page }) => {

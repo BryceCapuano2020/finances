@@ -3,7 +3,6 @@ import {
   cashFlowViews,
   categoryActivity,
   periodContains,
-  withoutSingleHub,
 } from "@finances/core";
 import { useEffect, useRef, useState } from "react";
 import { SankeyChart } from "../charts/SankeyChart.tsx";
@@ -62,7 +61,8 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
   const groupIds = flow.nodes.filter((n) => n.kind === "group").map((n) => n.id);
   const opened = new Set(state.all ? groupIds : state.opened);
   const allOpen = state.all && groupIds.length > 0;
-  const shown = visibleFlow(withoutSingleHub(flow), opened);
+  const shown = visibleFlow(mode.chart, opened);
+  const shownDirect = visibleFlow(mode.chartDirect, opened);
   const picked = baseMode.nodes.find((n) => n.id === selected);
   const onScreen = picked !== undefined && shown.nodes.some((n) => n.id === picked.id);
   const categoryId = picked?.categoryId;
@@ -200,6 +200,13 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
               </button>
             </fieldset>
           ) : null}
+          {!isProjected && mode.expectedIncomeCents > 0 ? (
+            <span className="flow-legend">
+              <span className="flow-hatch" aria-hidden="true" />
+              <span className="label">Expected</span>
+              <span className="num">{formatDollars(mode.expectedIncomeCents)}</span>
+            </span>
+          ) : null}
         </div>
         <div className="flow-stage">
           <div className="flow-chart">
@@ -216,6 +223,7 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
               <SankeyChart
                 nodes={shown.nodes}
                 links={shown.links}
+                direct={shownDirect}
                 figures={figures}
                 projected={isProjected}
                 avgLabel={avgLabel}

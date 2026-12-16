@@ -25,6 +25,21 @@ const snapshot = ledger({
 describe("cashFlowViews", () => {
   const views = cashFlowViews(snapshot, "2026-12-01", "2026-12-31", "2026-12-15");
 
+  it("gives every chart link its own amount and share of income", () => {
+    const { chart } = views.soFar;
+    const food = chart.links.find((l) => l.target === "group:Food");
+    expect(food?.shownCents).toBe(37100);
+    expect(food?.sharePercent).toBe(7);
+    const saved = chart.links.find((l) => l.target === "saved");
+    expect(saved?.shownCents).toBe(463000);
+    expect(saved?.sharePercent).toBe(93);
+  });
+
+  it("draws no hub for one income node and keeps the straight chart for phones", () => {
+    expect(views.soFar.chart.nodes.some((n) => n.kind === "hub")).toBe(false);
+    expect(views.soFar.chartDirect.nodes.some((n) => n.kind === "hub")).toBe(false);
+  });
+
   it("rounds the headline once from exact cents", () => {
     const { headline } = views.soFar;
     expect(headline.incomeCents).toBe(500100);

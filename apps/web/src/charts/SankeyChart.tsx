@@ -1,4 +1,4 @@
-import { type FlowNodeView, formatPercent } from "@finances/core";
+import { type FlowLinkView, type FlowNodeView, formatPercent } from "@finances/core";
 import {
   type FocusEvent,
   type KeyboardEvent,
@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { FlowLink, FlowNode, FlowShown } from "../lib/cashflow.ts";
+import type { FlowNode, FlowShown } from "../lib/cashflow.ts";
 import { formatDollars, formatNet, formatSigned } from "../lib/format.ts";
 import { layoutSankey, type PlacedNode } from "../lib/sankeyLayout.ts";
 import { ellipsize, linkKey, nodeTone, pathKeys } from "../lib/sankeyView.ts";
@@ -18,14 +18,17 @@ import { useWidth } from "./useWidth.ts";
 
 const NARROW = 560;
 const LABEL_ROOM = 176;
-const NARROW_LABEL_ROOM = 92;
+const NARROW_LABEL_ROOM = 112;
 const MIN_WIDTH = 240;
 const LINK_HIT = 8;
 const NODE = 12;
 const BASE_HEIGHT = 420;
 const SLOT = 36;
+const LINE = 13;
 const LABEL_HIT = 100;
 const CHAR_PX = 6.6;
+const NARROW_CHAR_PX = 6;
+const MAX_NAME_LINES = 2;
 
 const FILL: Record<FlowNode["kind"], string> = {
   income: "var(--pos)",
@@ -40,9 +43,13 @@ const FILL: Record<FlowNode["kind"], string> = {
 const tintOf = (tone: "over" | "under" | null, kind: FlowNode["kind"]): string =>
   tone === "under" ? "var(--pos)" : FILL[kind];
 
-export interface SankeyProps {
-  nodes: FlowNode[];
-  links: FlowLink[];
+interface Chart {
+  nodes: FlowNodeView[];
+  links: FlowLinkView[];
+}
+
+export interface SankeyProps extends Chart {
+  direct: Chart;
   figures: FlowShown;
   projected: boolean;
   avgLabel: string;
@@ -63,14 +70,25 @@ interface Point {
   clientY: number;
 }
 
-const nodeName = (n: FlowNode) => (n.kind === "netIn" ? `${n.label} net in` : n.label);
+const nodeName = (n: FlowNode, narrow = false) =>
+  n.kind === "netIn" && !narrow ? `${n.label} net in` : n.label;
+
+const wrapName = (name: string, fit: number): string[] => {
+  const lines: string[] = [];
+  for (const word of name.split(" ")) {
+    const last = lines.at(-1);
+    if (last !== undefined && last.length + 1 + word.length <= fit)
+      lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
+  }
+  return lines.slice(0, MAX_NAME_LINES);
+};
 const amountOf = (n: FlowNode, cents: number) =>
   n.kind === "netIn"
     ? formatNet(-cents)
     : n.kind === "saved"
       ? formatSigned(cents)
       : formatDollars(cents);
-const leftKinds = new Set<FlowNode["kind"]>(["income", "netIn", "fromSavings"]);
 const gapTo = (from: number, low: number, high: number) =>
   from < low ? low - from : from > high ? from - high : 0;
 const clickable = (n: FlowNode) =>
@@ -103,8 +121,9 @@ const Tooltip = ({ at, title, children }: { at: Tip; title: string; children: Re
 );
 
 export const SankeyChart = ({
-  nodes,
-  links,
+  nodes: wideNodes,
+  links: wideLinks,
+  direct,
   figures,
   projected,
   avgLabel,
@@ -117,7 +136,10 @@ export const SankeyChart = ({
   const [tip, setTip] = useState<Tip | null>(null);
   const touched = useRef(false);
   const W = Math.max(MIN_WIDTH, measured);
-  const labelRoom = W < NARROW ? NARROW_LABEL_ROOM : LABEL_ROOM;
+  const narrow = W < NARROW;
+  const nodes = narrow ? direct.nodes : wideNodes;
+  const links = narrow ? direct.links : wideLinks;
+  const labelRoom = narrow ? NARROW_LABEL_ROOM : LABEL_ROOM;
   const layout = layoutSankey(nodes, links, {
     width: W - labelRoom,
     height: BASE_HEIGHT,
@@ -196,15 +218,16 @@ export const SankeyChart = ({
   const share = (cents: number) =>
     figures.incomeCents > 0 ? formatPercent(cents / figures.incomeCents, 0) : "-";
   const tipNode = tip && !tip.link ? byId.get(tip.id) : undefined;
-  const tipLink = tip?.link ? layout.links.find((l) => linkKey(l) === tip.id) : undefined;
-  const linkEnd = (l: { source: string; target: string }) => {
-    const source = byId.get(l.source) as PlacedNode;
-    return leftKinds.has(source.kind) ? source : (byId.get(l.target) as PlacedNode);
-  };
+  const tipLink = tip?.link ? links.find((l) => linkKey(l) === tip.id) : undefined;
   const opened = new Set(nodes.map((n) => n.parent));
-  const step = (W - labelRoom - NODE) / 3;
+  const columns = new Set(nodes.map((n) => n.col)).size;
+  const step = (W - labelRoom - NODE) / Math.max(1, columns - 1);
+  const charPx = narrow ? NARROW_CHAR_PX : CHAR_PX;
   const fits = (n: FlowNode) =>
-    Math.floor((n.col === 3 ? labelRoom - 24 : step - NODE - 16) / CHAR_PX);
+    Math.floor((n.col === 3 ? labelRoom - 24 : step - NODE - 12) / charPx);
+
+  const nameLines = (n: FlowNode): string[] =>
+    narrow ? wrapName(nodeName(n, true), fits(n)) : [nodeName(n)];
 
   if (layout.nodes.length === 0) return <p className="muted pad">No cash flow</p>;
   return (
@@ -213,7 +236,7 @@ export const SankeyChart = ({
         width={W}
         height={H}
         label="Cash flow from income to spending and savings"
-        className="sankey"
+        className={narrow ? "sankey narrow" : "sankey"}
         role="group"
         style={{ width: W, height: H }}
         onPointerMove={follow}
@@ -319,9 +342,16 @@ export const SankeyChart = ({
                 height={Math.max(n.h, SLOT)}
                 fill="transparent"
               />
-              <DirectLabel x={x} y={y - 8} className="sankey-label halo">
-                {ellipsize(nodeName(n), fits(n))}
-              </DirectLabel>
+              {nameLines(n).map((line, i, all) => (
+                <DirectLabel
+                  key={line}
+                  x={x}
+                  y={y - 8 - (all.length - 1 - i) * LINE}
+                  className="sankey-label halo"
+                >
+                  {i === all.length - 1 ? ellipsize(line, fits(n)) : line}
+                </DirectLabel>
+              ))}
               <DirectLabel x={x} y={y + 8} className="sankey-value halo">
                 {figure(n.id)?.showValue === false ? null : nodeAmount(n)}
                 {change !== null ? (
@@ -358,8 +388,11 @@ export const SankeyChart = ({
           at={tip}
           title={`${nodeName(byId.get(tipLink.source) as PlacedNode)} to ${nodeName(byId.get(tipLink.target) as PlacedNode)}`}
         >
-          <Row label="Amount" value={formatDollars(Math.abs(valueFor(linkEnd(tipLink))))} />
-          <Row label="Share of income" value={share(Math.abs(valueFor(linkEnd(tipLink))))} />
+          <Row label="Amount" value={formatDollars(tipLink.shownCents)} />
+          <Row
+            label="Share of income"
+            value={tipLink.sharePercent === null ? "-" : `${tipLink.sharePercent}%`}
+          />
         </Tooltip>
       ) : null}
     </div>
