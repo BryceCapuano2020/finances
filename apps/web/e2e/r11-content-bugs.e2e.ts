@@ -13,7 +13,7 @@ test.describe("spending year view", () => {
   test("drops the calendar and day list and shows the year total once", async ({ page }) => {
     await openDemo(page, "/spending");
     await page.getByRole("button", { name: "Year", exact: true }).click();
-    await expect(page.locator(".hero-head h1")).toHaveText("2030");
+    await expect(page.locator(".dash-bar h1")).toHaveText("2030");
     await expect(page.locator(".calendar")).toHaveCount(0);
     await expect(page.locator(".day-list")).toHaveCount(0);
     const total = (await page.locator(".hero-number").innerText()).trim();
@@ -27,17 +27,17 @@ test.describe("spending year view", () => {
       const w = window as unknown as { seen: string[] };
       w.seen = [];
       new MutationObserver(() => {
-        const text = document.querySelector(".hero-head h1")?.textContent ?? "";
+        const text = document.querySelector(".dash-bar h1")?.textContent ?? "";
         const list = document.querySelector(".day-list h2")?.textContent ?? "";
         w.seen.push(`${text}|${list}`);
       }).observe(document.body, { childList: true, subtree: true, characterData: true });
     });
     await page.getByRole("button", { name: "Previous period" }).click();
-    await expect(page.locator(".hero-head h1")).toHaveText("November 2030");
+    await expect(page.locator(".dash-bar h1")).toHaveText("November 2030");
     const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
     for (const entry of seen) {
       const [heading, list] = entry.split("|");
-      if (heading === "November 2030" && list) expect(list).toMatch(/Nov/);
+      if (heading === "November 2030" && list && list !== "Recent") expect(list).toMatch(/Nov/);
     }
   });
 });

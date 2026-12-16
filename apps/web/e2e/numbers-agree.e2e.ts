@@ -126,10 +126,9 @@ test.describe("numbers agree", () => {
       await openDemo(page, "/spending?view=cashflow");
       await page.getByRole("button", { name: mode, exact: true }).click();
       const stat = async (label: string) =>
-        page
-          .locator('section[aria-label="Cash flow figures"] .tile', { hasText: label })
-          .locator(".num")
-          .innerText();
+        label === "Saved"
+          ? page.locator(".hero-top .hero-lead .hero-number").innerText()
+          : page.locator(".hero-top .hero-fig", { hasText: label }).locator(".value").innerText();
       const income = dollars(await stat("Income"));
       const spent = dollars(await stat("Spent"));
       const saved = signedDollars(await stat("Saved"));

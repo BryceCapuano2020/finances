@@ -8,6 +8,7 @@ import { Reveal } from "../../components/Reveal.tsx";
 import { TransactionLink } from "../../components/TransactionLink.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
 import { formatNet, formatSigned, rowShown } from "../../lib/format.ts";
+import { periodTransactionsHref } from "../../lib/hashRoute.ts";
 import { tintFor } from "../../lib/hero.ts";
 import { brandTransactions } from "../../lib/merchant.ts";
 import { budgetMonth } from "../../lib/periodView.ts";
@@ -46,7 +47,12 @@ export const Breakdown = ({ view }: { view: PeriodBreakdown }) => {
     <section className="breakdown" aria-label="Breakdown">
       <div className="row-between">
         <h2>Breakdown</h2>
-        <span className="num total">{formatNet(total)}</span>
+        <span className="head-end">
+          <a className="more-link" href={periodTransactionsHref(period)}>
+            All categories
+          </a>
+          <span className="num total">{formatNet(total)}</span>
+        </span>
       </div>
       <ul>
         {slices.map((s) => {

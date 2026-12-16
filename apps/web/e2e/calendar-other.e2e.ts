@@ -68,7 +68,8 @@ test.describe("calendar shows every transaction", () => {
       .first();
     await empty.click();
     await expect(empty).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator(".day-list .row-between")).toHaveCount(0);
+    await expect(page.locator(".day-list li")).toHaveCount(0);
+    await expect(page.locator(".day-list h3.label")).toHaveCount(0);
   });
 });
 

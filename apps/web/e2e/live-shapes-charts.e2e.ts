@@ -101,7 +101,9 @@ for (const size of [
       );
       await expect(chart).not.toContainText("Expected income");
       const tile = (name: string) =>
-        page.locator(".tile").filter({ hasText: name }).locator(".value");
+        name === "Saved"
+          ? page.locator(".hero-lead .hero-number")
+          : page.locator(".hero-stats .hero-fig").filter({ hasText: name }).locator(".value");
       await expect(tile("Saved")).toHaveText("-");
       await expect(tile("Saving rate")).toHaveText("-");
       const spent = (await tile("Spent").innerText()).trim();

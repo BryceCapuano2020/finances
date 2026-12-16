@@ -22,6 +22,7 @@ export interface HeroFigures {
   usualToDateCents: number;
   usualTotalCents: number;
   deltaCents: number;
+  flexPlanCents: number;
   flexLeftCents: number;
   daysLeft: number;
   projectedCents: number;
@@ -97,6 +98,7 @@ export const periodBreakdown = (
 ): BreakdownSlice[] => breakdownView(snapshot, from, to, options).slices;
 
 export interface FlexBudget {
+  planCents: number;
   leftCents: number;
   usedFraction: number;
 }
@@ -110,6 +112,7 @@ export const flexBudget = (snapshot: Snapshot, month: IsoMonth): FlexBudget => {
   const budget = lines.reduce((sum, l) => sum + l.plannedCents + l.rolloverCents, 0);
   const spent = lines.reduce((sum, l) => sum + spentIn(counted, l.categoryId), 0);
   return {
+    planCents: budget,
     leftCents: budget - spent,
     usedFraction: budget <= 0 ? 0 : Math.min(1, Math.max(0, spent / budget)),
   };
@@ -123,6 +126,7 @@ export const heroFigures = (snapshot: Snapshot, month: IsoMonth, today: IsoDate)
   const spent = spentCents(counted);
   const usualTotalCents = usual.referenceTotalCents;
   const usualToDate = past ? usualTotalCents : usual.referenceToDateCents;
+  const flex = flexBudget(snapshot, month);
   const length = dayOf(monthEnd(month));
   const daysLeft = past ? 0 : length - (monthOf(today) < month ? 0 : dayOf(today));
   const ahead = Math.max(0, usualTotalCents - usualToDate);
@@ -131,7 +135,8 @@ export const heroFigures = (snapshot: Snapshot, month: IsoMonth, today: IsoDate)
     usualToDateCents: usualToDate,
     usualTotalCents,
     deltaCents: spent - usualToDate,
-    flexLeftCents: flexBudget(snapshot, month).leftCents,
+    flexPlanCents: flex.planCents,
+    flexLeftCents: flex.leftCents,
     daysLeft,
     projectedCents: past ? spent : spent + ahead,
     breakdown: breakdownOf(counted, snapshot.categories),

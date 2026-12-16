@@ -25,19 +25,26 @@ test.describe("chart states", () => {
   test("upcoming month shows bills left only, no empty chip, no today rule", async ({ page }) => {
     await openDemo(page, "/spending?p=month:2031-01-01");
     await expect(chip(page)).toHaveCount(0);
-    await expect(hero(page).locator(".hero-fig")).toHaveCount(1);
-    await expect(hero(page).getByText("Bills left")).toBeVisible();
+    await expect(hero(page).locator(".hero-stats .hero-fig .label")).toHaveText([
+      "Bills left",
+      "Net worth",
+      "To review",
+    ]);
+    await expect(hero(page).getByText("Days left")).toHaveCount(0);
     await expect(hero(page).locator(".spend-today")).toHaveCount(0);
     await expect(hero(page).locator(".spend-dot")).toHaveCount(0);
   });
   test("the current month has no Flex left tile", async ({ page }) => {
     await openDemo(page, "/spending");
-    await expect(hero(page).locator(".hero-fig")).toHaveCount(2);
+    await expect(hero(page).locator(".hero-stats .hero-fig")).toHaveCount(5);
     await expect(hero(page)).not.toContainText("Flex left");
   });
   test("past month shows no left or days tiles", async ({ page }) => {
     await openDemo(page, "/spending?p=month:2030-10-01");
-    await expect(hero(page).locator(".hero-fig")).toHaveCount(0);
+    await expect(hero(page).locator(".hero-stats .hero-fig .label")).toHaveText([
+      "Net worth",
+      "To review",
+    ]);
     await expect(chip(page)).toBeVisible();
   });
   test("an empty week has x ticks", async ({ page }) => {
@@ -113,9 +120,9 @@ test.describe("chip tone and glyph", () => {
   });
   test("the title stays put when Upcoming appears", async ({ page }) => {
     await openDemo(page, "/spending");
-    const now = (await hero(page).locator("h1").boundingBox())!;
+    const now = (await page.locator(".dash-bar h1").boundingBox())!;
     await openDemo(page, "/spending?p=month:2031-01-01");
-    const later = (await hero(page).locator("h1").boundingBox())!;
+    const later = (await page.locator(".dash-bar h1").boundingBox())!;
     expect(Math.abs(now.x + now.width / 2 - (later.x + later.width / 2))).toBeLessThan(2);
   });
 });
@@ -133,7 +140,10 @@ test.describe("first month of history", () => {
 test.describe("overview round 7 follow-ups", () => {
   test("an upcoming month with no plan shows the bills due, not $0", async ({ page }) => {
     await openDemo(page, "/spending?p=month:2031-01-01");
-    const left = await hero(page).locator(".hero-fig .value").innerText();
+    const left = await hero(page)
+      .locator(".hero-stats .hero-fig", { hasText: "Bills left" })
+      .locator(".value")
+      .innerText();
     expect(left).toMatch(/^\$[1-9][\d,]{3,}$/);
     const due = await page.locator(".cal-bill").count();
     expect(due).toBeGreaterThan(0);

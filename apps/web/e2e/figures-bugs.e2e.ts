@@ -166,7 +166,8 @@ test.describe("cash flow chart pointer", () => {
   test("a left band lights only its own link", async ({ page }) => {
     await flow(page, DEC);
     await page.locator('.sankey-node[data-id="inc:paycheck"] rect').first().hover();
-    expect(await lit(page)).toBe(1);
+    const own = await page.locator('.sankey-link[data-source="inc:paycheck"]').count();
+    expect(await lit(page)).toBe(own);
   });
 
   test("the tooltip follows the nearest band and clears only when leaving the chart", async ({

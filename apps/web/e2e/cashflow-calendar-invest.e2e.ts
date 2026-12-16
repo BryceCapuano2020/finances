@@ -41,7 +41,10 @@ for (const size of [
 
     test("cash flow follows the period in the hash", async ({ page }) => {
       await openDemo(page, "/plan/cash-flow");
-      const expenses = page.locator(".tile").filter({ hasText: "Spent" }).locator(".value");
+      const expenses = page
+        .locator(".hero-stats .hero-fig")
+        .filter({ hasText: "Spent" })
+        .locator(".value");
       const december = await expenses.innerText();
       await page.goto("/?demo#/plan/cash-flow?p=month:2030-11-01");
       await expect(expenses).not.toHaveText(december);
@@ -53,10 +56,7 @@ for (const size of [
     test("a net credit stays inside its category and never reads as income", async ({ page }) => {
       await serveSnapshot(page, "/plan/cash-flow");
       const chart = page.locator("svg.sankey");
-      await expect(chart.locator(".sankey-node[data-id='hub']")).toHaveAttribute(
-        "aria-label",
-        /Money in/,
-      );
+      await expect(chart.locator(".sankey-node[data-id='hub']")).toHaveCount(0);
       await expect(chart).toContainText("Food");
       await expect(chart.locator(".sankey-node[data-kind='income']")).toHaveCount(0);
       await expect(chart.locator(".sankey-node[data-id='in:restaurants']")).toHaveAttribute(

@@ -12,7 +12,9 @@ const overviewSpending = async (page: Page) => {
 
 const node = (page: Page, id: string) => page.locator(`.sankey-node[data-id="${id}"]`);
 const tile = (page: Page, label: string) =>
-  page.locator(".tile").filter({ hasText: label }).locator(".value");
+  label === "Saved"
+    ? page.locator(".hero-lead .hero-number")
+    : page.locator(".hero-stats .hero-fig").filter({ hasText: label }).locator(".value");
 
 test.describe("one net rule", () => {
   test("moving rent to Shopping leaves spending alone and every view agrees", async ({ page }) => {

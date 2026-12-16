@@ -42,15 +42,14 @@ describe("layoutSankey", () => {
     expect(at("g1")?.x).toBeLessThan(at("c1")?.x ?? 0);
   });
 
-  it("keeps every column in place when categories are hidden", () => {
+  it("spreads the shown columns over the full width when categories are hidden", () => {
     const flat = layoutSankey(
       nodes.filter((n) => n.col < 3),
       links.slice(0, 3),
       options,
     );
-    for (const id of ["a", "hub", "g1"]) {
-      expect(flat.nodes.find((n) => n.id === id)?.x).toBe(at(id)?.x);
-    }
+    const last = flat.nodes.find((n) => n.id === "g1");
+    expect((last?.x ?? 0) + options.nodeWidth).toBe(options.width);
   });
 
   it("sizes every node on the hub scale", () => {
@@ -86,5 +85,31 @@ describe("layoutSankey", () => {
 
   it("is empty without nodes", () => {
     expect(layoutSankey([], [], options)).toEqual({ nodes: [], links: [], height: 0 });
+  });
+});
+
+describe("layoutSankey without a hub", () => {
+  const bare = nodes.filter((n) => n.kind !== "hub");
+  const direct: FlowLink[] = [
+    { source: "a", target: "g1", valueCents: 60000 },
+    { source: "a", target: "g2", valueCents: 40000 },
+    { source: "g1", target: "c1", valueCents: 60000 },
+  ];
+  const result = layoutSankey(bare, direct, options);
+  const find = (id: string) => result.nodes.find((n) => n.id === id);
+
+  it("sizes nodes on the scale of what the groups add up to", () => {
+    expect(find("g1")?.h).toBe(240);
+    expect(find("a")?.h).toBe(400);
+  });
+
+  it("centers the sources on the groups and draws every link", () => {
+    const bottom = Math.max(...result.nodes.filter((n) => n.col >= 2).map((n) => n.y + n.h));
+    expect((find("a")?.y ?? 0) + (find("a")?.h ?? 0) / 2).toBeCloseTo(bottom / 2, 0);
+    expect(result.links).toHaveLength(3);
+  });
+
+  it("is empty with nothing to size against", () => {
+    expect(layoutSankey([], [], options).nodes).toEqual([]);
   });
 });

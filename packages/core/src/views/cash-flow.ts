@@ -1,6 +1,7 @@
 import { addDays } from "../dates.ts";
 import type { IsoDate, Snapshot } from "../domain.ts";
 import { type CashFlow, cashFlow, type FlowKind, type FlowLink } from "../flows/cash-flow.ts";
+import { withoutSingleHub } from "../flows/hub.ts";
 import {
   differenceCents,
   ratePercent,
@@ -38,10 +39,22 @@ export interface FlowNodeView {
   showValue: boolean;
 }
 
+export interface FlowLinkView extends FlowLink {
+  shownCents: number;
+  sharePercent: number | null;
+}
+
+export interface FlowChartView {
+  nodes: FlowNodeView[];
+  links: FlowLinkView[];
+}
+
 export interface CashFlowModeView {
   headline: FlowHeadline;
+  expectedIncomeCents: number;
   nodes: FlowNodeView[];
   links: FlowLink[];
+  chart: FlowChartView;
 }
 
 export interface CashFlowViews {
@@ -95,7 +108,33 @@ const modeView = (
       showValue: n.kind !== "hub",
     };
   });
+  const chartOf = (pick: typeof withoutSingleHub): FlowChartView => {
+    const view = pick({ nodes: flow.nodes, links: flow.links });
+    const ids = new Set(view.nodes.map((n) => n.id));
+    const landedLinks = new Map(
+      pick({ nodes: landedFlow.nodes, links: landedFlow.links }).links.map((l) => [
+        `${l.source}>${l.target}`,
+        l.valueCents,
+      ]),
+    );
+    return {
+      nodes: nodes.filter((n) => ids.has(n.id)),
+      links: view.links.map((l) => {
+        const landed = projected ? l.valueCents : (landedLinks.get(`${l.source}>${l.target}`) ?? 0);
+        return {
+          ...l,
+          shownCents: shownCents(landed, whole),
+          sharePercent: income > 0 ? ratePercent(landed, income) : null,
+        };
+      }),
+    };
+  };
   return {
+    expectedIncomeCents: shownCents(
+      sumCents(flow.nodes.filter((n) => n.kind === "income").map((n) => n.projectedCents)),
+      whole,
+    ),
+    chart: chartOf(withoutSingleHub),
     headline: {
       incomeCents: shownCents(income, whole),
       spentCents: shownCents(spent, whole),

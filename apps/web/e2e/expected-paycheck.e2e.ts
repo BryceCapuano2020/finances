@@ -3,7 +3,9 @@ import { openDemo } from "./helpers.ts";
 
 const paycheck = (page: Page) => page.locator('.sankey-node[data-id="inc:paycheck"]');
 const tile = (page: Page, label: string) =>
-  page.locator(".tile").filter({ hasText: label }).locator(".value");
+  label === "Saved"
+    ? page.locator(".hero-lead .hero-number")
+    : page.locator(".hero-stats .hero-fig").filter({ hasText: label }).locator(".value");
 const dollars = (text: string | null) => Number((text ?? "").replace(/[^\d]/g, ""));
 
 for (const width of [1440, 375]) {

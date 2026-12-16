@@ -1,6 +1,14 @@
+import { paceAxis } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { axisTicks } from "./chartScale.ts";
-import { spendChart } from "./spendChart.ts";
+import { spendChart as chartOf } from "./spendChart.ts";
+
+type Input = Omit<Parameters<typeof chartOf>[0], "axis" | "planCents">;
+const spendChart = (input: Input, plan: number | null = null) =>
+  chartOf({
+    ...input,
+    planCents: plan,
+    axis: paceAxis([...input.current, ...input.reference, ...(input.projection ?? [])], plan),
+  });
 
 describe("spendChart", () => {
   const chart = spendChart({
@@ -42,11 +50,24 @@ describe("spendChart", () => {
     expect(high.referenceLine.at(-1)?.y).toBeCloseTo(1 - 900 / high.top);
   });
 
-  it("keeps a floor under the axis so an empty chart has distinct whole dollar ticks", () => {
+  it("keeps a floor under the axis so an empty chart has whole dollar ticks", () => {
     const empty = spendChart({ current: [0], reference: [], projection: null });
-    expect(axisTicks(empty.top)).toEqual([0, 500, 1000]);
+    expect(empty.top).toBe(10_000);
     const small = spendChart({ current: [0, 560], reference: [], projection: null });
-    expect(axisTicks(small.top).every((c) => c % 100 === 0)).toBe(true);
+    expect(small.top % 100).toBe(0);
+  });
+
+  it("grows the axis to fit a plan above every line", () => {
+    const plan = spendChart({ current: [0, 500], reference: [], projection: null }, 400_000);
+    expect(plan.top).toBeGreaterThanOrEqual(400_000);
+    expect(plan.planY).toBeGreaterThanOrEqual(0);
+    expect(plan.planY).toBeLessThan(1);
+  });
+
+  it("draws ticks from the axis with zero on the baseline and none without a plan", () => {
+    expect(chart.ticks[0]).toEqual({ cents: 0, y: 1 });
+    expect(chart.ticks.at(-1)?.y).toBeCloseTo(0);
+    expect(chart.planY).toBeNull();
   });
 
   it("keeps negative values inside the plot", () => {

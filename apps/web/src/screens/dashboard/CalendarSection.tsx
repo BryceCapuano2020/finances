@@ -2,42 +2,32 @@ import {
   addDays,
   type CalendarBill,
   type CalendarDayView,
-  type Category,
   calendarView,
-  daySpentCents,
   type IsoDate,
   monthOf,
-  netCents,
   type Period,
   periodContains,
   periodOf,
   spendingRowsIn,
 } from "@finances/core";
-import { ArrowLeftRight, ChevronDown, ChevronUp } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ArrowLeftRight } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { useData } from "../../data.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
 import { longDay, mondayRow } from "../../lib/dates.ts";
-import {
-  formatCents,
-  formatDollars,
-  formatNet,
-  formatSigned,
-  rowShown,
-  signed,
-  viewOptions,
-} from "../../lib/format.ts";
+import { formatDollars, formatNet, viewOptions } from "../../lib/format.ts";
 import { groupByDay, otherInRange, splitOther } from "../../lib/groupByDay.ts";
-import { brandTransactions, coreSnapshot, type Transaction } from "../../lib/merchant.ts";
+import { brandTransactions, coreSnapshot } from "../../lib/merchant.ts";
 import { budgetMonth } from "../../lib/periodView.ts";
-import { rowTone } from "../../lib/tone.ts";
-import { txAmount } from "../../lib/txAmount.ts";
 import { TxDrawer } from "../cashflow/TxDrawer.tsx";
-import { TxIcon, TxTitle } from "../transactions/TxTitle.tsx";
+import { type DayData, DayList, dayHolds } from "./DayList.tsx";
+import { Recent } from "./Recent.tsx";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const WEEK = 7;
+const HEADROOM = 120;
+const STACKED = "(max-width: 1099px)";
 const GRID_CELLS = WEEK * 6;
 const STEPS: Record<string, number> = {
   ArrowLeft: -1,
@@ -45,18 +35,6 @@ const STEPS: Record<string, number> = {
   ArrowUp: -WEEK,
   ArrowDown: WEEK,
 };
-
-const rowAmount = (
-  t: Transaction,
-  c: Category | undefined,
-  cents = t.amountCents,
-): { text: string; tone: string } =>
-  c?.kind === "transfer"
-    ? txAmount(t, c, true)
-    : {
-        text: formatSigned(cents),
-        tone: t.amountCents > 0 ? "pos" : rowTone(c),
-      };
 
 const dayLabel = (d: CalendarDayView): string => {
   const spent =
@@ -79,24 +57,32 @@ const monthGrid = (days: CalendarDayView[]): (CalendarDayView | string)[] => {
   return cells;
 };
 
-const datesOf = (period: Period, local: IsoDate): IsoDate[] => {
-  if (period.kind === "day") return [period.start];
-  if (period.kind === "month") return [local];
-  return Array.from({ length: WEEK }, (_, i) => addDays(period.end, -i));
-};
+const datesOf = (period: Period): IsoDate[] =>
+  period.kind === "day"
+    ? [period.start]
+    : Array.from({ length: WEEK }, (_, i) => addDays(period.end, -i));
 
 let restoreFocus: IsoDate | null = null;
 
-export const CalendarSection = () => {
+const MAX_BILL_ICONS = 2;
+
+export const CalendarSection = ({ lower }: { lower: ReactNode }) => {
   const [period] = usePeriod();
-  return <Calendar key={period.kind === "month" ? period.start : period.kind} period={period} />;
+  return (
+    <Calendar
+      key={period.kind === "month" ? period.start : period.kind}
+      period={period}
+      lower={lower}
+    />
+  );
 };
 
-const Calendar = ({ period }: { period: Period }) => {
+const Calendar = ({ period, lower }: { period: Period; lower: ReactNode }) => {
   const { snapshot, today } = useData();
   const [, setPeriod] = usePeriod();
   const core = coreSnapshot(snapshot);
   const month = budgetMonth(period);
+  const monthly = period.kind === "month";
   const monthDays = calendarView(core, month, today, viewOptions()).days.filter((d) => d.inMonth);
   const spill = (dates: IsoDate[]) =>
     dates
@@ -114,10 +100,8 @@ const Calendar = ({ period }: { period: Period }) => {
     addDays(lastDate, i + 1),
   );
   const days = [...spill(before), ...monthDays, ...spill(after)];
-  const initial: IsoDate = days.find((d) => d.isToday)?.date ?? `${month}-01`;
-  const [local, setLocal] = useState<IsoDate>(initial);
+  const [selected, setSelected] = useState<IsoDate | null>(null);
   const [cursor, setCursor] = useState<IsoDate | null>(null);
-  const [openDay, setOpenDay] = useState<IsoDate | null>(null);
   const [openTx, setOpenTx] = useState<string | null>(null);
   const grid = useRef<HTMLDivElement>(null);
   const pending = useRef<IsoDate | null>(null);
@@ -137,13 +121,23 @@ const Calendar = ({ period }: { period: Period }) => {
   });
 
   const selectedIn = (date: IsoDate): boolean =>
-    period.kind === "month" ? date === local : periodContains(period, date);
-  const first = period.kind === "month" ? local : period.start;
+    monthly ? date === selected : periodContains(period, date);
+  const first = monthly
+    ? (selected ?? days.find((d) => d.isToday)?.date ?? firstDate)
+    : period.start;
   const stop = cursor && days.some((d) => d.date === cursor) ? cursor : first;
   const tabStop = days.some((d) => d.date === stop) ? stop : days[0]?.date;
 
+  useEffect(() => {
+    if (!selected || !window.matchMedia(STACKED).matches) return;
+    const list = document.querySelector<HTMLElement>(".day-list");
+    const box = list?.getBoundingClientRect();
+    if (box && (box.top < 0 || box.top > window.innerHeight - HEADROOM))
+      list?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [selected]);
+
   const choose = (date: IsoDate) => {
-    if (period.kind === "month") return setLocal(date);
+    if (monthly) return setSelected(selected === date ? null : date);
     restoreFocus = date;
     setPeriod(periodOf(period.kind, date));
   };
@@ -157,117 +151,32 @@ const Calendar = ({ period }: { period: Period }) => {
     if (!next) return;
     pending.current = next;
     setCursor(next);
-    if (period.kind === "month") setLocal(next);
+    if (monthly) setSelected(next);
   };
 
   const monthRows = otherInRange(core, days[0]?.date ?? firstDate, days.at(-1)?.date ?? lastDate);
   const hasTransfers = (date: IsoDate): boolean =>
     splitOther(monthRows.get(date) ?? [], kinds).transfers.length > 0;
 
-  const listed = datesOf(period, local);
-  const from = listed.reduce((a, b) => (a < b ? a : b));
-  const to = listed.reduce((a, b) => (a > b ? a : b));
-  const counted = new Map(
-    groupByDay(brandTransactions(spendingRowsIn(core, from, to))).map((g) => [g.date, g.items]),
-  );
-  const other = otherInRange(core, from, to);
+  const listed = monthly ? (selected ? [selected] : []) : datesOf(period);
+  const from = listed.reduce((a, b) => (a < b ? a : b), listed[0] ?? firstDate);
+  const to = listed.reduce((a, b) => (a > b ? a : b), listed[0] ?? firstDate);
   const billDays = new Map<IsoDate, CalendarBill[]>();
   for (const m of new Set(listed.map(monthOf)))
     for (const d of calendarView(core, m, today, viewOptions()).days) {
       const due = d.bills.filter((b) => !b.paid);
       if (d.inMonth && due.length > 0) billDays.set(d.date, due);
     }
-
-  const txRow = (t: Transaction, cents?: number) => {
-    const c = t.categoryId ? categories.get(t.categoryId) : undefined;
-    const amount = rowAmount(t, c, cents);
-    return (
-      <li key={t.id}>
-        <button
-          type="button"
-          className={`tx-link ${t.pending ? "pending" : ""}`}
-          data-tx-open
-          onClick={() => setOpenTx(t.id)}
-        >
-          <span className="mix-icon">
-            <TxIcon
-              tx={t}
-              size={20}
-              fallback={<CategoryIcon name={c?.name ?? ""} group={c?.group ?? ""} />}
-            />
-          </span>
-          <TxTitle tx={t} className="grow" />
-          {t.pending ? <span className="sr">Pending</span> : null}
-          <span className={`num ${amount.tone}`}>{amount.text}</span>
-        </button>
-      </li>
-    );
-  };
-
-  const block = (date: IsoDate) => {
-    const rows = counted.get(date) ?? [];
-    const split = splitOther(other.get(date) ?? [], kinds);
-    const transfers = brandTransactions(split.transfers);
-    const rest = brandTransactions(split.rest);
-    const bills = billDays.get(date) ?? [];
-    if (rows.length + rest.length + transfers.length + bills.length === 0) return null;
-    const open = openDay === date;
-    return (
-      <section key={date} className="day-list" aria-label="Selected day">
-        <div className="row-between">
-          <h2>{longDay(date)}</h2>
-          <span className="num total">
-            {formatNet(
-              days.find((d) => d.date === date)?.spentCents ?? rowShown(daySpentCents(core, date)),
-            )}
-          </span>
-        </div>
-        {rows.length > 0 ? <ul>{rows.map((t) => txRow(t, rowShown(t.amountCents)))}</ul> : null}
-        {rest.length + bills.length + transfers.length > 0 ? (
-          <h3 className="label">Not spending</h3>
-        ) : null}
-        <ul>
-          {rest.map((t) => txRow(t))}
-          {bills.map((b) => (
-            <li key={`${b.name}-${b.amountCents}`}>
-              <div className="tx-link">
-                <span className="mix-icon">
-                  <CategoryIcon
-                    name={categories.get(b.categoryId)?.name ?? b.name}
-                    group={categories.get(b.categoryId)?.group ?? ""}
-                  />
-                </span>
-                <span className="grow">{b.name}</span>
-                <span className="tag">Due</span>
-                <span className="num">{formatCents(b.amountCents)}</span>
-              </div>
-            </li>
-          ))}
-          {transfers.length > 0 ? (
-            <li className="group">
-              <button
-                type="button"
-                className="more"
-                aria-expanded={open}
-                onClick={() => setOpenDay(open ? null : date)}
-              >
-                <span className="grow">Transfers</span>
-                <span className="num muted">{transfers.length}</span>
-                <span className="num muted">
-                  {signed(netCents(split.transfers), formatDollars)}
-                </span>
-                {open ? (
-                  <ChevronUp size={16} strokeWidth={1.75} aria-hidden="true" />
-                ) : (
-                  <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />
-                )}
-              </button>
-              {open ? <ul className="inside">{transfers.map((t) => txRow(t))}</ul> : null}
-            </li>
-          ) : null}
-        </ul>
-      </section>
-    );
+  const data: DayData = {
+    core,
+    categories,
+    kinds,
+    counted: new Map(
+      groupByDay(brandTransactions(spendingRowsIn(core, from, to))).map((g) => [g.date, g.items]),
+    ),
+    other: otherInRange(core, from, to),
+    bills: billDays,
+    daySpent: new Map(days.map((d) => [d.date, d.spentCents])),
   };
 
   return (
@@ -287,7 +196,7 @@ const Calendar = ({ period }: { period: Period }) => {
               <button
                 key={d.date}
                 type="button"
-                className={`cal-day shade-${d.shade} ${d.isToday ? "today" : ""} ${d.isFuture ? "future" : ""}`}
+                className={`cal-day shade-${d.shade} ${d.isToday ? "today" : ""} ${d.isFuture ? "future" : ""} ${monthly ? "" : "ranged"}`}
                 data-date={d.date}
                 aria-pressed={selectedIn(d.date)}
                 aria-label={dayLabel(d)}
@@ -297,7 +206,7 @@ const Calendar = ({ period }: { period: Period }) => {
               >
                 <span className="cal-top">
                   <span className="cal-num">{Number(d.date.slice(8))}</span>
-                  {d.bills.map((b) => {
+                  {d.bills.slice(0, MAX_BILL_ICONS).map((b) => {
                     const c = b.categoryId ? categories.get(b.categoryId) : undefined;
                     return (
                       <span key={`${b.name}-${b.amountCents}`} className="cal-bill">
@@ -325,7 +234,25 @@ const Calendar = ({ period }: { period: Period }) => {
           })}
         </div>
       </section>
-      {listed.map(block)}
+      <div className="spend-lower">
+        {lower}
+        <div className="spend-side-panel">
+          {monthly && !selected ? <Recent data={data} onOpenTx={setOpenTx} /> : null}
+          {monthly && selected ? (
+            <DayList
+              date={selected}
+              data={data}
+              onOpenTx={setOpenTx}
+              back={() => setSelected(null)}
+            />
+          ) : null}
+          {monthly
+            ? null
+            : listed
+                .filter((date) => dayHolds(data, date))
+                .map((date) => <DayList key={date} date={date} data={data} onOpenTx={setOpenTx} />)}
+        </div>
+      </div>
       {openTx ? <TxDrawer id={openTx} onClose={() => setOpenTx(null)} /> : null}
     </>
   );

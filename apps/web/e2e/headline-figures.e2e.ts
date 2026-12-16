@@ -7,17 +7,11 @@ import {
   formatSigned,
   headlineFigures,
 } from "@finances/core";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { goTo, openDemo } from "./helpers.ts";
 
 const MONTH = "month:2030-12-01";
 const core = headlineFigures(demoSnapshot(), DEMO_TODAY, addDays(DEMO_TODAY, -365));
-
-const figure = (page: Page, box: string, label: string) =>
-  page
-    .locator(box)
-    .filter({ has: page.locator(".label", { hasText: label }) })
-    .locator(".value");
 
 test("Spending shows the core headline figures", async ({ page }) => {
   await openDemo(page, `/spending?p=${MONTH}`);
@@ -40,7 +34,5 @@ test("Wealth shows the core net worth", async ({ page }) => {
 test("Cash flow shows the core saved figure", async ({ page }) => {
   await openDemo(page, "/spending");
   await goTo(page, `/spending?view=cashflow&p=${MONTH}`);
-  await expect(figure(page, '[aria-label="Cash flow figures"] .tile', "Saved")).toHaveText(
-    formatSigned(core.savedCents),
-  );
+  await expect(page.locator(".hero-lead .hero-number")).toHaveText(formatSigned(core.savedCents));
 });

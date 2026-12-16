@@ -16,15 +16,18 @@ test.describe("dashboard order and switch", () => {
       ".view-switch",
       ".hero-number",
       ".spend-chart",
-      ".hero-stats",
       ".calendar",
-      ".day-list",
       ".breakdown",
       ".year-section",
     ];
     const ys = await Promise.all(order.map(top));
     expect(ys).toEqual([...ys].sort((a, b) => a - b));
     expect(new Set(ys).size).toBe(order.length);
+    const calendar = await page.locator(".calendar").boundingBox();
+    const recent = await top(".day-list");
+    expect(recent).toBeGreaterThan((calendar?.y ?? 0) + (calendar?.height ?? 0));
+    expect(recent).toBeLessThan(await top(".year-section"));
+    expect(await top(".hero-stats")).toBeLessThan(await top(".spend-chart"));
     await expect(page.locator("aside")).toHaveCount(0);
   });
 
@@ -47,7 +50,7 @@ test.describe("dashboard order and switch", () => {
 });
 
 test.describe("hero", () => {
-  test("shows a 56px 800 weight figure and the chart is anchored", async ({ page }) => {
+  test("shows a 17px 600 weight figure and the chart is anchored", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openDemo(page, "/spending");
     const style = await hero(page)
@@ -56,21 +59,22 @@ test.describe("hero", () => {
         const cs = getComputedStyle(e);
         return { size: cs.fontSize, weight: cs.fontWeight };
       });
-    expect(style).toEqual({ size: "56px", weight: "800" });
+    expect(style).toEqual({ size: "17px", weight: "600" });
     await expect(hero(page).locator(".spend-end")).toContainText(["Avg month", "Projected"]);
     await expect(hero(page).locator(".spend-halo")).toHaveCount(1);
   });
 
-  test("keeps both figures in one row on a phone", async ({ page }) => {
+  test("keeps the first two figures in one row on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await openDemo(page, "/spending");
-    const figs = hero(page).locator(".hero-fig");
-    await expect(figs).toHaveCount(2);
+    const figs = hero(page).locator(".hero-stats .hero-fig");
+    await expect(figs).toHaveCount(5);
     const tops = await figs.evaluateAll((els) =>
-      els.map((e) => Math.round(e.getBoundingClientRect().top)),
+      els.slice(0, 2).map((e) => Math.round(e.getBoundingClientRect().top)),
     );
     expect(new Set(tops).size).toBe(1);
-    await expect(figs.nth(0)).toContainText("Bills left");
+    await expect(figs.nth(0)).toContainText("Plan left");
+    await expect(figs.nth(1)).toContainText("Bills left");
     expect(await noOverflow(page)).toBe(true);
   });
 

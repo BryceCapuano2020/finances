@@ -31,10 +31,13 @@ export const layoutSankey = (
   { width, height, nodeWidth, gap, slot }: LayoutOptions,
 ): { nodes: PlacedNode[]; links: PlacedLink[]; height: number } => {
   const hubNode = nodes.find((n) => n.kind === "hub");
-  if (!hubNode) return { nodes: [], links: [], height: 0 };
-  const cols = [0, 1, 2, 3];
+  const whole =
+    hubNode?.valueCents ??
+    nodes.filter((n) => n.col === 2).reduce((sum, n) => sum + n.valueCents, 0);
+  if (whole <= 0) return { nodes: [], links: [], height: 0 };
+  const cols = [0, 1, 2, 3].filter((c) => nodes.some((n) => n.col === c));
   const step = (width - nodeWidth) / (cols.length - 1);
-  const scale = height / hubNode.valueCents;
+  const scale = height / whole;
   const placed = new Map<string, PlacedNode>(
     nodes.map((n) => [
       n.id,
@@ -59,12 +62,13 @@ export const layoutSankey = (
     y += Math.max(group.h, slot, cy - y) + gap;
   }
   const bottom = Math.max(0, ...[...inCol(2), ...inCol(3)].map((n) => n.y + n.h));
-  const hub = placed.get(hubNode.id) as PlacedNode;
-  hub.y = Math.max(0, (bottom - hub.h) / 2);
+  const hub = hubNode ? (placed.get(hubNode.id) as PlacedNode) : null;
+  if (hub) hub.y = Math.max(0, (bottom - hub.h) / 2);
+  const middle = hub ? hub.y + hub.h / 2 : bottom / 2;
 
   const sources = inCol(0);
   const stack = sources.reduce((t, n) => t + Math.max(n.h, slot), 0) + (sources.length - 1) * gap;
-  let sy = hub.y + (hub.h - stack) / 2;
+  let sy = middle - stack / 2;
   for (const n of sources) {
     n.y = sy;
     sy += Math.max(n.h, slot) + gap;

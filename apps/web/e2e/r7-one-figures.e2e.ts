@@ -100,7 +100,7 @@ test("Cash flow spend matches Overview", async ({ page }) => {
   await openDemo(page, `/spending?p=${DEC}`);
   const total = (await page.locator(".breakdown .total").innerText()).trim();
   await openCashTable(page, DEC);
-  await expect(page.locator('section[aria-label="Cash flow figures"]')).toContainText(total);
+  await expect(page.locator(".hero-stats")).toContainText(total);
 });
 
 test("past and upcoming months keep Overview, Plan and Cash flow on one average", async ({

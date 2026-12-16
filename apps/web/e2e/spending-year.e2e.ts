@@ -77,7 +77,7 @@ for (const width of [1440, 375]) {
         return;
       }
       await bars(page).nth(10).click();
-      await expect(page.locator(".hero-head h1")).toHaveText("November 2030");
+      await expect(page.locator(".dash-bar h1")).toHaveText("November 2030");
       await expect(page).toHaveURL(/p=month:2030-11-01/);
       await expect(bars(page).nth(10)).toHaveAttribute("aria-pressed", "true");
     });
@@ -87,10 +87,10 @@ for (const width of [1440, 375]) {
       const prev = page.getByRole("button", { name: "Previous period" });
       await prev.focus();
       await page.keyboard.press("Enter");
-      await expect(page.locator(".hero-head h1")).toHaveText("November 2030");
+      await expect(page.locator(".dash-bar h1")).toHaveText("November 2030");
       await page.getByRole("button", { name: "Year", exact: true }).click();
-      await expect(page.locator(".hero-head h1")).toHaveText("2030");
-      expect(await top(page, ".period-controls")).toBeLessThan(await top(page, ".hero-head"));
+      await expect(page.locator(".dash-bar h1")).toHaveText("2030");
+      expect(await top(page, ".period-controls")).toBeLessThan(await top(page, ".hero-top"));
     });
   });
 }
@@ -135,7 +135,7 @@ test.describe("year comparison against the prior year", () => {
   test("is hidden when data starts partway through the prior year", async ({ page }) => {
     await openDemo(page, "/spending");
     await page.getByRole("button", { name: "Year", exact: true }).click();
-    await expect(page.locator(".hero-head h1")).toHaveText("2030");
+    await expect(page.locator(".dash-bar h1")).toHaveText("2030");
     await expect(year(page)).toBeVisible();
     await expect(year(page).locator("table.year-changes")).toHaveCount(0);
     await expect(year(page).getByText("vs 2029")).toHaveCount(0);

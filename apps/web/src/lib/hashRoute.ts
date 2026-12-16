@@ -180,6 +180,15 @@ export const paramsToQuery = (p: URLSearchParams): TransactionQuery => {
   return query;
 };
 
+export const periodTransactionsHref = (
+  period: { start: string; end: string },
+  extra: Record<string, string> = {},
+): string => {
+  const params = queryToParams({ from: period.start, to: period.end });
+  for (const [key, value] of Object.entries(extra)) params.set(key, value);
+  return buildHash("/spending/transactions", params);
+};
+
 export const ruleHref = (id: string): string => `#/settings/rules?rule=${encodeURIComponent(id)}`;
 
 export const transactionHref = (id: string): string =>

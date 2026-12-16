@@ -1,4 +1,4 @@
-import { PeriodControls } from "../components/PeriodControls.tsx";
+import { PeriodKinds, PeriodStepper } from "../components/PeriodControls.tsx";
 import { usePeriod } from "../hooks/usePeriod.ts";
 import { parseView } from "../lib/dashboardView.ts";
 import { periodLabel } from "../lib/periodView.ts";
@@ -16,7 +16,8 @@ export const Dashboard = () => {
     <div className="dash">
       <div className="dash-bar">
         <ViewSwitch view={view} />
-        <PeriodControls />
+        <PeriodStepper title={periodLabel(period)} />
+        <PeriodKinds />
       </div>
       <div className="dash-body swap" key={`${view}:${period.kind}:${period.start}`}>
         {view === "spending" ? (
@@ -25,14 +26,7 @@ export const Dashboard = () => {
             <YearSection />
           </>
         ) : null}
-        {view === "cashflow" ? (
-          <>
-            <header className="hero-head">
-              <h1 tabIndex={-1}>{periodLabel(period)}</h1>
-            </header>
-            <CashFlowSection />
-          </>
-        ) : null}
+        {view === "cashflow" ? <CashFlowSection /> : null}
       </div>
     </div>
   );

@@ -56,6 +56,9 @@ interface Entry {
 
 export { UNCATEGORIZED };
 
+const OTHER_GROUP = "Other";
+const lastOther = (group: string): number => (group === OTHER_GROUP ? 1 : 0);
+
 const clampRate = (rate: number): number => Math.max(-1, Math.min(1, rate));
 
 const incomeRows = (snapshot: Snapshot, from: IsoDate, to: IsoDate): Transaction[] => {
@@ -246,7 +249,7 @@ export const cashFlow = (
   for (const e of spending) groups.set(e.group, [...(groups.get(e.group) ?? []), e]);
   const groupList = [...groups.entries()]
     .map(([name, entries]) => ({ name, entries, cents: sum(entries) }))
-    .sort((a, b) => b.cents - a.cents);
+    .sort((a, b) => lastOther(a.name) - lastOther(b.name) || b.cents - a.cents);
   const memberSum = (entries: Entry[], figures: Map<string, number>): number | null => {
     const members = entries.filter((e) => figures.has(e.id));
     return members.length > 0 ? members.reduce((s, e) => s + (figures.get(e.id) ?? 0), 0) : null;
