@@ -1,4 +1,10 @@
-import { type IsoDate, type RecurringStream, streamFor } from "@finances/core";
+import {
+  type IsoDate,
+  type RecurringStream,
+  rescaleLines,
+  type SplitLine,
+  streamFor,
+} from "@finances/core";
 import { coreTransaction, renamedTo, type Snapshot, type Transaction } from "./merchant.ts";
 
 export const editableMerchant = (tx: Transaction): string => coreTransaction(tx).merchant;
@@ -50,3 +56,24 @@ export const setStreamRejected = (snapshot: Snapshot, id: string, rejected: bool
     return rejected ? { ...rest, rejected } : rest;
   }),
 });
+
+export interface LinesEdit {
+  lines?: SplitLine[];
+  amountCents?: number;
+}
+
+export const withLines = (t: Transaction, { lines, amountCents }: LinesEdit): Transaction => {
+  const { splits, ...rest } = t;
+  const rescaled =
+    lines === undefined && amountCents !== undefined && splits
+      ? rescaleLines(t.amountCents, amountCents, splits)
+      : splits;
+  const kept = lines === undefined ? (rescaled ?? undefined) : lines.length ? lines : undefined;
+  const dropped = lines === undefined && splits && !kept;
+  return {
+    ...rest,
+    ...(amountCents === undefined ? {} : { amountCents }),
+    ...(dropped ? { reviewed: false } : {}),
+    ...(kept ? { splits: kept } : {}),
+  };
+};

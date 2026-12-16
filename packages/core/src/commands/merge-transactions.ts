@@ -1,7 +1,15 @@
 import type { ChangeRecord, JsonValue } from "../changes/types.ts";
 import { type Args, validateArgs } from "../objects/args.ts";
 import { ids } from "../sync/args.ts";
-import { emptySteps, linkReads, linksOf, orderedOps, stateReads, statesOf } from "../sync/carry.ts";
+import {
+  emptySteps,
+  linkReads,
+  linksOf,
+  orderedOps,
+  STATE_WIDTH,
+  stateReads,
+  statesOf,
+} from "../sync/carry.ts";
 import {
   checkPairs,
   type MergePair,
@@ -90,7 +98,7 @@ export const mergeTransactions: Command<MergeTransactions> = {
     const states = statesOf(rows, touched);
     const failed = checkPairs(input.pairs, states);
     if (failed) return refused(failed.code, failed.message);
-    const links = linksOf(rows.slice(4 * touched.length), input.pair_ids.length);
+    const links = linksOf(rows.slice(STATE_WIDTH * touched.length), input.pair_ids.length);
     const steps = emptySteps();
     const results = mergePairs(input.pairs, states, links, input.on_conflict ?? "keep", now, steps);
     return { ok: true, plan: { ops: orderedOps(steps), report: reportRows(results) } };

@@ -22,6 +22,37 @@ describe("netTransactions", () => {
     expect(ids(netTransactions(withSnapshot({ categories, transactions })))).toEqual(["b"]);
   });
 
+  it("counts a split row as its lines and drops a transfer line", () => {
+    const split = tx({
+      id: "s",
+      categoryId: "food",
+      amountCents: -10_000,
+      splits: [
+        { categoryId: "food", amountCents: -7_000 },
+        { categoryId: "xfer", amountCents: -3_000 },
+      ],
+    });
+    const rows = netTransactions(withSnapshot({ categories, transactions: [split] }));
+    expect(rows.map((t) => [t.id, t.splitOf, t.categoryId, t.amountCents])).toEqual([
+      ["s#0", "s", "food", -7_000],
+    ]);
+  });
+
+  it("keeps a split row whose parent category is a transfer", () => {
+    const split = tx({
+      id: "s",
+      categoryId: "xfer",
+      amountCents: -10_000,
+      splits: [
+        { categoryId: "food", amountCents: -4_000 },
+        { categoryId: "xfer", amountCents: -6_000 },
+      ],
+    });
+    expect(ids(netTransactions(withSnapshot({ categories, transactions: [split] })))).toEqual([
+      "s#0",
+    ]);
+  });
+
   it("drops both legs of a confirmed pair", () => {
     const transactions = [
       tx({ id: "o", accountId: "chk", amountCents: -9000, date: "2026-12-01" }),

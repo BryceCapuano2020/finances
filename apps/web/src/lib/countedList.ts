@@ -1,4 +1,4 @@
-import { countedSpending, type IsoDate, type IsoMonth, monthOf } from "@finances/core";
+import { countedSpending, type IsoDate, type IsoMonth, monthOf, parentId } from "@finances/core";
 import { rowsToShow } from "./format.ts";
 import { coreSnapshot, type Snapshot, type Transaction } from "./merchant.ts";
 
@@ -9,7 +9,8 @@ export const countedAmounts = (
   const amounts = new Map<string, number>();
   for (const month of new Set(months)) {
     for (const t of countedSpending(coreSnapshot(snapshot), month, true)) {
-      amounts.set(t.id, t.amountCents);
+      const id = parentId(t.id);
+      amounts.set(id, (amounts.get(id) ?? 0) + t.amountCents);
     }
   }
   return amounts;
@@ -60,7 +61,9 @@ export const dayShown = (snapshot: Snapshot, rows: Transaction[]): DayShown => {
 };
 
 export const countedRows = (snapshot: Snapshot, month: IsoMonth): Transaction[] => {
-  const ids = new Set(countedSpending(coreSnapshot(snapshot), month, true).map((t) => t.id));
+  const ids = new Set(
+    countedSpending(coreSnapshot(snapshot), month, true).map((t) => parentId(t.id)),
+  );
   return snapshot.transactions.filter((t) => ids.has(t.id));
 };
 

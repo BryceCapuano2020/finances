@@ -1,5 +1,6 @@
 import type { ChangeRecord } from "../changes/types.ts";
 import type { Op, RowRef } from "../commands/types.ts";
+import { adjustSplit } from "../splits/amount-change.ts";
 import { FLAGS_TABLE, UNMATCHED } from "./types.ts";
 
 const STATE_TABLES = [
@@ -7,7 +8,10 @@ const STATE_TABLES = [
   "transaction_overrides",
   "transaction_tags",
   FLAGS_TABLE,
+  "transaction_splits",
 ] as const;
+
+export const STATE_WIDTH = STATE_TABLES.length;
 const KEY = { transactions: "id" } as Record<string, string>;
 const LINKS = {
   transfer_pairs: ["out_id", "in_id"],
@@ -20,6 +24,7 @@ export interface RowState {
   override: ChangeRecord | null;
   tags: string[];
   flag: ChangeRecord | null;
+  split: ChangeRecord | null;
 }
 
 export interface Steps {
@@ -67,6 +72,7 @@ export const statesOf = (rows: (ChangeRecord | null)[], ids: string[]) => {
         override: rows[n + i] ?? null,
         tags: ((rows[2 * n + i]?.tag_ids as string[] | undefined) ?? []).filter(Boolean),
         flag: rows[3 * n + i] ?? null,
+        split: rows[4 * n + i] ?? null,
       },
     ]),
   );
@@ -82,9 +88,26 @@ const without = (record: ChangeRecord, column: string) => {
   return rest;
 };
 
-export const moveState = (from: RowState, to: string, steps: Steps) => {
-  if (from.override) {
-    const values = without(from.override, "transaction_id");
+export const moveState = (
+  from: RowState,
+  to: string,
+  steps: Steps,
+  amount?: { cents: number; now: string },
+) => {
+  const adjusted =
+    amount && from.row
+      ? adjustSplit(
+          from.split,
+          from.override,
+          from.row,
+          Number(from.row.amount_cents),
+          amount.cents,
+          amount.now,
+        )
+      : { split: from.split, override: null };
+  const override = adjusted.override ?? from.override;
+  if (override) {
+    const values = without(override, "transaction_id");
     steps.attach.push({
       kind: "upsert",
       table: "transaction_overrides",
@@ -106,6 +129,13 @@ export const moveState = (from: RowState, to: string, steps: Steps) => {
       key: { transaction_id: to },
       values: without(from.flag, "transaction_id"),
     });
+  if (adjusted.split)
+    steps.attach.push({
+      kind: "upsert",
+      table: "transaction_splits",
+      key: { transaction_id: to },
+      values: without(adjusted.split, "transaction_id"),
+    });
   dropState(from, steps);
 };
 
@@ -114,6 +144,7 @@ export const dropState = (state: RowState, steps: Steps) => {
   if (state.override) steps.detach.push({ kind: "delete", table: "transaction_overrides", key });
   if (state.tags.length) steps.detach.push({ kind: "delete", table: "transaction_tags", key });
   if (state.flag) steps.detach.push({ kind: "delete", table: FLAGS_TABLE, key });
+  if (state.split) steps.detach.push({ kind: "delete", table: "transaction_splits", key });
   if (state.row) steps.drop.push({ kind: "delete", table: "transactions", key: { id: state.id } });
 };
 

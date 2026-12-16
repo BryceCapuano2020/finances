@@ -263,3 +263,77 @@ describe("search_transactions include_closed", () => {
     expect(idsOf(await f.call("search_transactions", named))).toContain("t6");
   });
 });
+
+describe("split_transaction", () => {
+  it("splits by category name, then undoes", async () => {
+    const f = await writeFixture();
+    const start = await f.dump();
+    const lines = [{ category: "Household", amount_cents: -100 }, { category: null }];
+    const done = value(await f.call("split_transaction", { id: "t1", lines }));
+    const [row] = await rowsOf(f, "SELECT lines_json FROM transaction_splits");
+    expect(JSON.parse(String(row?.lines_json))[0]).toEqual({ categoryId: "c2", amountCents: -100 });
+    value(await f.call("undo_change", { change_id: done.change_id }));
+    expect(await f.dump()).toEqual(start);
+  });
+
+  it("changes a manual row's amount and refuses a bank row's", async () => {
+    const f = await writeFixture();
+    value(await f.call("split_transaction", { id: "t6", amount_cents: -777 }));
+    expect(await rowsOf(f, "SELECT amount_cents FROM transactions WHERE id = 't6'")).toEqual([
+      { amount_cents: -777 },
+    ]);
+    expect(await f.call("split_transaction", { id: "t3", amount_cents: -1 })).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+  });
+
+  it("drops the split when a manual amount flips sign, and undoes", async () => {
+    const f = await writeFixture();
+    value(
+      await f.call("split_transaction", {
+        id: "t6",
+        lines: [{ category: "Household", amount_cents: -100 }, { category: null }],
+      }),
+    );
+    const start = await f.dump();
+    const done = value(await f.call("split_transaction", { id: "t6", amount_cents: 500 }));
+    expect(await rowsOf(f, "SELECT * FROM transaction_splits")).toEqual([]);
+    value(await f.call("undo_change", { change_id: done.change_id }));
+    expect(await f.dump()).toEqual(start);
+  });
+
+  it("refuses an opposite-sign line with difference_cents and a split hint", async () => {
+    const f = await writeFixture();
+    const refused = await f.call("split_transaction", {
+      id: "t6",
+      lines: [{ category: "Household", amount_cents: 500 }, { category: null }],
+    });
+    expect(refused).toMatchObject({
+      ok: false,
+      error: {
+        code: "amount_mismatch",
+        details: { difference_cents: expect.any(Number) },
+        fix: expect.stringContaining("difference_cents"),
+      },
+    });
+    expect(JSON.stringify(refused)).not.toContain("find_duplicates");
+  });
+
+  it("shows the lines and their categories in search_transactions detailed", async () => {
+    const f = await writeFixture();
+    value(
+      await f.call("split_transaction", {
+        id: "t1",
+        lines: [{ category: "Household", amount_cents: -100 }, { category: null }],
+      }),
+    );
+    const found = value(
+      await f.call("search_transactions", { ids: ["t1"], response_format: "detailed" }),
+    ) as { rows: { splits?: { category_name: string | null; amount_cents: number }[] }[] };
+    expect(found.rows[0]?.splits?.[0]).toMatchObject({
+      category_name: "Household",
+      amount_cents: -100,
+    });
+  });
+});

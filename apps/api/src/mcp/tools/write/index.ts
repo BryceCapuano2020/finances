@@ -18,12 +18,14 @@ import { applyRulesTool, reorderRulesTool } from "./rules-bulk.ts";
 import {
   deleteTransactionsTool,
   linkTransactionsTool,
+  splitTransactionTool,
   updateTransactionsTool,
 } from "./transactions.ts";
 import { undoChangeTool } from "./undo.ts";
 
 export const WRITE_TOOLS = [
   updateTransactionsTool,
+  splitTransactionTool,
   linkTransactionsTool,
   deleteTransactionsTool,
   saveRuleTool,

@@ -3,7 +3,7 @@ import { deleteTransactions } from "./delete-transactions.ts";
 
 const rowsFor = (ids: string[], accounts: string[] = []) => {
   const txs = ids.map((id, i) => ({ id, account_id: accounts[i] ?? "a1" }));
-  return [...txs, ...ids.map(() => null), ...ids.map(() => null), ...ids.map(() => null)];
+  return [...txs, ...[1, 2, 3, 4].flatMap(() => ids.map(() => null))];
 };
 
 describe("deleteTransactions", () => {

@@ -18,6 +18,7 @@ export const TOOL_ORDER = [
   "get_review_queue",
   "list_changes",
   "update_transactions",
+  "split_transaction",
   "link_transactions",
   "delete_transactions",
   "save_rule",

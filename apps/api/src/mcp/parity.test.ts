@@ -42,6 +42,7 @@ const WRITE_ROUTES: Record<string, Coverage> = {
   "PATCH /api/transactions": { tool: "update_transactions" },
   "DELETE /api/transactions": { tool: "delete_transactions" },
   "PATCH /api/transactions/:id": { tool: "update_transactions" },
+  "PUT /api/transactions/:id/split": { tool: "split_transaction" },
   "POST /api/saved-filters": { tool: "save_saved_filter" },
   "PATCH /api/saved-filters/:id": { tool: "save_saved_filter" },
   "DELETE /api/saved-filters/:id": { tool: "delete_item" },

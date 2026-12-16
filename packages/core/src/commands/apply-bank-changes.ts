@@ -1,4 +1,5 @@
 import { type Args, validateArgs } from "../objects/args.ts";
+import { adjustOps, adjustSplit } from "../splits/amount-change.ts";
 import { bankRows, ids } from "../sync/args.ts";
 import {
   dropState,
@@ -8,6 +9,7 @@ import {
   moveState,
   orderedOps,
   relink,
+  STATE_WIDTH,
   stateReads,
   statesOf,
 } from "../sync/carry.ts";
@@ -43,11 +45,14 @@ export const applyBankChanges: Command<ApplyBankChanges> = {
     ...linkReads(input.pair_ids, input.link_ids),
   ],
 
-  plan(rows, input) {
+  plan(rows, input, now) {
     const touched = touchedIds(input);
     const states = statesOf(rows, touched);
-    const gone = tombstoned(rows.slice(4 * touched.length, 5 * touched.length), touched);
-    const links = linksOf(rows.slice(5 * touched.length), input.pair_ids.length);
+    const gone = tombstoned(
+      rows.slice(STATE_WIDTH * touched.length, (STATE_WIDTH + 1) * touched.length),
+      touched,
+    );
+    const links = linksOf(rows.slice((STATE_WIDTH + 1) * touched.length), input.pair_ids.length);
     const steps = emptySteps();
     const renamed = new Map<string, string>();
     const dropped = new Set<string>();
@@ -62,6 +67,22 @@ export const applyBankChanges: Command<ApplyBankChanges> = {
             key: { id: row.id },
             values: bankValues(row),
           });
+        const state = states.get(row.id);
+        if (state)
+          steps.insert.push(
+            ...adjustOps(
+              row.id,
+              state.split,
+              adjustSplit(
+                state.split,
+                state.override,
+                current,
+                Number(current.amount_cents),
+                row.amount_cents,
+                now,
+              ),
+            ),
+          );
         continue;
       }
       if (row.pending_transaction_id && gone.has(row.pending_transaction_id)) {
@@ -79,7 +100,7 @@ export const applyBankChanges: Command<ApplyBankChanges> = {
         values: insertValues(row, source?.row ?? null),
       });
       if (!source) continue;
-      moveState(source, row.id, steps);
+      moveState(source, row.id, steps, { cents: row.amount_cents, now });
       renamed.set(source.id, row.id);
     }
     for (const id of input.removed) {

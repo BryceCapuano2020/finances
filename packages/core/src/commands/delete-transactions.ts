@@ -1,5 +1,5 @@
 import { type Args, validateArgs } from "../objects/args.ts";
-import { linkReads, linksOf, stateReads, statesOf } from "../sync/carry.ts";
+import { linkReads, linksOf, STATE_WIDTH, stateReads, statesOf } from "../sync/carry.ts";
 import { writeTombstone } from "../sync/tombstone.ts";
 import { type Command, type Op, refused } from "./types.ts";
 import { MAX_ROWS_PER_CALL, missingTransactions } from "./update-transactions.ts";
@@ -44,7 +44,7 @@ export const deleteTransactions: Command<TransactionsDeletion> = {
     const states = statesOf(rows, ids);
     const missing = ids.filter((id) => !states.get(id)?.row);
     if (missing.length) return missingTransactions(missing);
-    const links = linksOf(rows.slice(4 * ids.length), pair_ids.length);
+    const links = linksOf(rows.slice(STATE_WIDTH * ids.length), pair_ids.length);
     const live = links.filter(({ row }) => row.dismissed !== 1);
     if (live.length && !input.unlink)
       return refused("linked_row", `${live.length} links tie these transactions to others`, {
@@ -59,6 +59,7 @@ export const deleteTransactions: Command<TransactionsDeletion> = {
       ...dropping("transaction_overrides", (id) => !!states.get(id)?.override),
       ...dropping("transaction_tags", (id) => !!states.get(id)?.tags.length),
       ...dropping("transaction_flags", (id) => !!states.get(id)?.flag),
+      ...dropping("transaction_splits", (id) => !!states.get(id)?.split),
       ...ids.flatMap((id) => writeTombstone(id, String(states.get(id)?.row?.account_id))),
       ...ids.map((id): Op => ({ kind: "delete", table: "transactions", key: { id } })),
     ];

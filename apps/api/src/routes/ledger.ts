@@ -1,6 +1,7 @@
 import {
   deleteTransactions,
   type SourceName,
+  splitTransaction,
   todayIso,
   updateTransaction,
   updateTransactions,
@@ -98,6 +99,42 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
     const outcome = await store().run(updateTransaction, { id, set, today: appToday(c) });
     if (!outcome.ok && outcome.code === "invalid_input") return bad(outcome.message);
     return found(outcome.ok ? await store().transactionById(id) : null, "transaction");
+  });
+
+  app.put("/transactions/:id/split", async (c) => {
+    const id = c.req.param("id");
+    const ledger = store();
+    const body = ((await c.req.json().catch(() => null)) ?? {}) as {
+      amountCents?: unknown;
+      lines?: { categoryId?: unknown; amountCents?: unknown }[];
+    };
+    const row = await ledger.transactionById(id);
+    if (!row) return notFound("transaction");
+    const outcome = await ledger.run(splitTransaction, {
+      id,
+      account: row.accountId,
+      ...(body.amountCents === undefined ? {} : { amount_cents: body.amountCents }),
+      ...(Array.isArray(body.lines)
+        ? {
+            lines: body.lines.map((l) => ({
+              category_id: l.categoryId ?? null,
+              ...(l.amountCents === undefined ? {} : { amount_cents: l.amountCents }),
+            })),
+          }
+        : {}),
+    });
+    if (outcome.ok) return c.json(await ledger.transactionById(id));
+    const status = outcome.code === "not_found" ? 404 : 400;
+    return Response.json(
+      {
+        error: outcome.message,
+        code: outcome.code,
+        ...(outcome.details && "difference_cents" in outcome.details
+          ? { difference_cents: outcome.details.difference_cents }
+          : {}),
+      },
+      { status },
+    );
   });
 
   app.get("/snapshot", async (c) => {

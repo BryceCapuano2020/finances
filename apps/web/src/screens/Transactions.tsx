@@ -100,7 +100,7 @@ export const Transactions = () => {
     setParams(p, openId ? "replace" : "push");
     if (!openId || pushed) window.history.replaceState({ ...state, txOpen: true }, "");
   };
-  const { transactions, done, loading, error, loadMore, patch, renameAll, setTags } =
+  const { transactions, done, loading, error, loadMore, patch, renameAll, editLines, setTags } =
     useTransactions(query, countedMonth);
   const [cursorId, setCursorId] = useState<string | null>(null);
   const [pickerId, setPickerId] = useState<string | null>(null);
@@ -374,6 +374,7 @@ export const Transactions = () => {
             onSave={(change) => patch(opened.id, change)}
             onRenameAll={(from, to) => renameAll(from, to, opened.id)}
             onSetRecurring={editors.setRecurring}
+            onEditLines={(change) => editLines(opened.id, change)}
             onToggleReviewed={(reviewed) => toggleReviewed(opened.id, reviewed)}
             onClose={(byMouse) => {
               if (byMouse) setCursorId(null);

@@ -1,5 +1,6 @@
 import { isTransfer } from "../categorize/category-kind.ts";
 import type { Snapshot, Transaction } from "../domain.ts";
+import { expandSplits } from "../splits/index.ts";
 import { findTransferPairs, pairGapDays } from "./pairs.ts";
 
 const AUTO_PAIR_DAYS = 3;
@@ -43,11 +44,9 @@ const foldPaybacks = (snapshot: Snapshot, transactions: Transaction[]): Transact
 export const netTransactions = (snapshot: Snapshot): Transaction[] => {
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
   const paired = pairedIds(snapshot);
+  const transfer = (t: Transaction) => isTransfer(categories.get(t.categoryId ?? ""));
   const kept = snapshot.transactions.filter(
-    (t) =>
-      !paired.has(t.id) &&
-      t.countAsSpending !== false &&
-      !isTransfer(categories.get(t.categoryId ?? "")),
+    (t) => !paired.has(t.id) && t.countAsSpending !== false && (t.splits?.length || !transfer(t)),
   );
-  return foldPaybacks(snapshot, kept);
+  return expandSplits(foldPaybacks(snapshot, kept)).filter((t) => !transfer(t));
 };

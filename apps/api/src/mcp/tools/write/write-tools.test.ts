@@ -34,6 +34,16 @@ const CASES: Record<string, Case> = {
     }),
     outside: () => ({ ids: ["t1", "t3"], set: { reviewed: true } }),
   },
+  split_transaction: {
+    args: () => ({
+      id: "t1",
+      lines: [{ category: "Household", amount_cents: -1 }, { category: null }],
+    }),
+    outside: () => ({
+      id: "t3",
+      lines: [{ category: "c2", amount_cents: -1 }, { category: null }],
+    }),
+  },
   link_transactions: {
     args: () => ({ kind: "payback", action: "link", charge_id: "t1", payback_id: "t4" }),
     outside: () => ({ kind: "transfer", action: "link", out_id: "t1", in_id: "t5" }),

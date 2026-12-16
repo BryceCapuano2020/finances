@@ -54,6 +54,11 @@ export {
   setPreferences,
   setPreferencesArgs,
 } from "./settle-items.ts";
+export {
+  type SplitTransaction,
+  splitTransaction,
+  splitTransactionArgs,
+} from "./split-transaction.ts";
 export { syncAccounts, syncAccountsArgs } from "./sync-accounts.ts";
 export {
   type Command,

@@ -2,6 +2,7 @@ import {
   type BudgetLine,
   backfillBankRows,
   type Holding,
+  splitTransaction,
   updateTransactions,
 } from "@finances/core";
 import { describe, expect, it } from "vitest";
@@ -181,6 +182,25 @@ describe("hand-set transaction fields", () => {
     if (!outcome.ok) throw new Error(outcome.message);
     await ledger.undoChange(outcome.plan.changeId ?? "", false);
     expect((await ledger.transactions(month))[0]?.merchant).toBe("SQ CORNER CAFE");
+  });
+});
+
+describe("split transactions", () => {
+  const month = { from: "2026-01-01", to: "2026-01-31", limit: 10 };
+  const lines = [{ category_id: "c1", amount_cents: -1_000 }, { category_id: "c2" }];
+
+  it("read with their lines", async () => {
+    const ledger = await setup();
+    await ledger.upsertTransactions([txn({ amountCents: -5_000 })]);
+    await ledger.run(splitTransaction, { id: "t1", account: "a1", lines });
+    const shown = [
+      { categoryId: "c1", amountCents: -1_000 },
+      { categoryId: "c2", amountCents: -4_000 },
+    ];
+    expect((await ledger.transactions(month))[0]?.splits).toEqual(shown);
+    expect((await ledger.snapshot("2026-01-01", "2026-01-31")).transactions[0]?.splits).toEqual(
+      shown,
+    );
   });
 });
 

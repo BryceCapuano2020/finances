@@ -169,3 +169,18 @@ describe("net of a confirmed payback", () => {
     expect(spentOf(rows, countedAmounts(s, ["2030-12"]))).toBe(7500);
   });
 });
+
+describe("split rows", () => {
+  it("count each line and show under the original row", () => {
+    const split = tx("s", {
+      amountCents: -10_000,
+      splits: [
+        { categoryId: "food", amountCents: -7_000 },
+        { categoryId: "pay", amountCents: -3_000 },
+      ],
+    });
+    const snap = snapshot([split]);
+    expect(countedAmounts(snap, ["2030-12"]).get("s")).toBe(-7_000);
+    expect(countedRows(snap, "2030-12").map((t) => t.id)).toEqual(["s"]);
+  });
+});

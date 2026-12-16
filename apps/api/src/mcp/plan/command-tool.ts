@@ -33,10 +33,16 @@ const FIXES: Record<CommandError["code"], string> = {
   sync_not_undoable: "Bank sync changes come back on the next sync. Edit the rows instead",
 };
 
+const SPLIT_FIX =
+  "Give every line a nonzero amount with the row's sign, adding up to the amount. difference_cents is how far off they are";
+
+const fixFor = ({ code, details }: CommandError) =>
+  code === "amount_mismatch" && details && "difference_cents" in details ? SPLIT_FIX : FIXES[code];
+
 const toolError = ({ code, message, details }: CommandError): ToolError => ({
   code,
   message,
-  fix: FIXES[code],
+  fix: fixFor({ code, message, ...(details ? { details } : {}) }),
   ...(details ? { details } : {}),
 });
 

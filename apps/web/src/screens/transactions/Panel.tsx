@@ -1,5 +1,5 @@
-import type { Category, Tag } from "@finances/core";
-import { ArrowUpRight, Workflow, X } from "lucide-react";
+import { type Category, type SplitLine, type Tag, withSignOf } from "@finances/core";
+import { ArrowUpRight, Split, Workflow, X } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "../../api.ts";
 import { Drawer } from "../../components/Drawer.tsx";
@@ -13,16 +13,23 @@ import { shortDate } from "../../lib/dates.ts";
 import { formatCents } from "../../lib/format.ts";
 import { ruleHref } from "../../lib/hashRoute.ts";
 import { displayName, type Transaction } from "../../lib/merchant.ts";
+import { centsToInput, dollarsToCents } from "../../lib/moneyInput.ts";
 import { merchantTarget } from "../../lib/objectData.ts";
 import type { NetCost } from "../../lib/paybacks.ts";
 import { categoryRule } from "../../lib/ruleSource.ts";
 import { whenView } from "../../lib/ruleView.ts";
-import { editableMerchant, rowStream, type TxPatch } from "../../lib/transactionPatch.ts";
+import {
+  editableMerchant,
+  type LinesEdit,
+  rowStream,
+  type TxPatch,
+} from "../../lib/transactionPatch.ts";
 import { txAmount } from "../../lib/txAmount.ts";
 import { DateField } from "./DateField.tsx";
 import { PanelToggles } from "./PanelToggles.tsx";
 import { RenameOffer } from "./RenameOffer.tsx";
 import { RuleOffer } from "./RuleOffer.tsx";
+import { SplitSection } from "./SplitSection.tsx";
 import { TagEditor } from "./TagEditor.tsx";
 import "./transactions.css";
 import { useRowTitle } from "./TxTitle.tsx";
@@ -40,6 +47,7 @@ export const Panel = ({
   onSave,
   onRenameAll,
   onSetRecurring,
+  onEditLines,
   onToggleReviewed,
   onClose,
 }: {
@@ -55,6 +63,7 @@ export const Panel = ({
   onSave: (patch: TxPatch) => Promise<void>;
   onRenameAll: (from: string, to: string) => Promise<() => Promise<void>>;
   onSetRecurring: (streamId: string, on: boolean) => Promise<void>;
+  onEditLines: (change: LinesEdit) => Promise<void>;
   onToggleReviewed?: (reviewed: boolean) => unknown;
   onClose: (byMouse: boolean) => void;
 }) => {
@@ -65,6 +74,8 @@ export const Panel = ({
   const [name, setName] = useState(merchant);
   const [date, setDate] = useState(tx.date);
   const [renamedFrom, setRenamedFrom] = useState("");
+  const [amountText, setAmountText] = useState(centsToInput(Math.abs(tx.amountCents)));
+  const [splitting, setSplitting] = useState(false);
   const [picked, setPicked] = useState(false);
   const [error, setError] = useState("");
   const [shownId, setShownId] = useState(tx.id);
@@ -74,6 +85,8 @@ export const Panel = ({
     setName(merchant);
     setDate(tx.date);
     setRenamedFrom("");
+    setAmountText(centsToInput(Math.abs(tx.amountCents)));
+    setSplitting(false);
     setPicked(false);
     setError("");
   }
@@ -120,6 +133,29 @@ export const Panel = ({
       label: "Undo",
       run: () => undo.then((run) => run()).catch(fail),
     });
+  };
+
+  const manual = allAccounts.find((a) => a.id === tx.accountId)?.source === "manual";
+  const lines = tx.splits ?? [];
+  const editLines = (change: LinesEdit) => onEditLines(change).catch(fail);
+  const saveAmount = () => {
+    const cents = dollarsToCents(amountText);
+    const signed = cents ? withSignOf(tx.amountCents, cents) : null;
+    if (signed === null || signed === tx.amountCents) return;
+    editLines({ amountCents: signed });
+  };
+
+  const saveLines = (next: SplitLine[]) => {
+    const before = lines;
+    onEditLines({ lines: next }).then(
+      () =>
+        toast.show(next.length ? "Split saved" : "Split removed", {
+          label: "Undo",
+          run: () => onEditLines({ lines: before }).catch(fail),
+          focus: `[data-tx-id="${tx.id}"] .tx-main`,
+        }),
+      fail,
+    );
   };
 
   const toggleSpending = (hidden: boolean) => onSave({ countAsSpending: !hidden }).catch(fail);
@@ -194,26 +230,62 @@ export const Panel = ({
         </label>
         <DateField value={date} max={today} onChange={setDate} onDone={saveOnBlur} />
       </div>
+      {manual ? (
+        <label className="field">
+          Amount
+          <input
+            className="num"
+            inputMode="decimal"
+            value={amountText}
+            onChange={(e) => setAmountText(e.target.value)}
+            onBlur={saveAmount}
+            onKeyDown={saveOnEnter}
+          />
+        </label>
+      ) : null}
       <Reveal open={renamedFrom !== "" && renamedFrom !== merchant}>
         {renamedFrom ? (
           <RenameOffer from={renamedFrom} to={merchant} exceptId={tx.id} onRename={renameAll} />
         ) : null}
       </Reveal>
       <div className="panel-fields even">
-        <Select
-          label="Category"
-          value={tx.categoryId ?? ""}
-          placeholder="Uncategorized"
-          options={[
-            { value: "", label: "Uncategorized" },
-            ...categories
-              .filter((c) => !c.disabled || c.id === tx.categoryId)
-              .map((c) => ({ value: c.id, label: c.name, hint: c.group })),
-          ]}
-          onChange={pickCategory}
-        />
+        {lines.length || splitting ? null : (
+          <Select
+            label="Category"
+            value={tx.categoryId ?? ""}
+            placeholder="Uncategorized"
+            options={[
+              { value: "", label: "Uncategorized" },
+              ...categories
+                .filter((c) => !c.disabled || c.id === tx.categoryId)
+                .map((c) => ({ value: c.id, label: c.name, hint: c.group })),
+            ]}
+            onChange={pickCategory}
+          />
+        )}
+        {lines.length ? null : (
+          <button
+            type="button"
+            className="btn ghost icon-only split-open"
+            aria-label="Split"
+            aria-expanded={splitting}
+            title="Split"
+            onClick={() => setSplitting(!splitting)}
+          >
+            <Split size={16} aria-hidden="true" />
+          </button>
+        )}
       </div>
-      {source ? (
+      <SplitSection
+        amountCents={tx.amountCents}
+        categoryId={tx.categoryId}
+        lines={lines}
+        categories={categories}
+        editing={splitting}
+        onEdit={setSplitting}
+        onSave={saveLines}
+      />
+      {source && !lines.length ? (
         <a className="panel-rule" href={ruleHref(source.id)} data-rule-source={source.id}>
           <span className="muted small">Set by rule</span>
           <span className="panel-rule-name">

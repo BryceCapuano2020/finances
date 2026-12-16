@@ -58,7 +58,14 @@ export interface Transaction {
   pending: boolean;
   countAsSpending?: boolean;
   sourceMerchant?: string;
+  splits?: SplitLine[];
+  splitOf?: string;
   reviewed: boolean;
+}
+
+export interface SplitLine {
+  categoryId: string | null;
+  amountCents: Cents;
 }
 
 export type CategoryConfidence = "very_high" | "high" | "medium" | "low" | "unknown";
