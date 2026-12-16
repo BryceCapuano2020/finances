@@ -106,7 +106,18 @@ export const useRuleActions = () => {
   };
 
   const saved = async (rules: Rule[], rule: Rule, undoRule: () => Promise<unknown>) => {
-    const { before, after } = await applyToExisting(rules, rule);
+    let applied: { before: TxState[]; after: TxState[] };
+    try {
+      applied = await applyToExisting(rules, rule);
+    } catch {
+      toast.show("Rule saved. Past transactions not updated", {
+        label: "Retry",
+        run: () => run(() => saved(rules, rule, undoRule)),
+        focus: handle(rule.id),
+      });
+      return;
+    }
+    const { before, after } = applied;
     if (!after.length) {
       toast.show("Rule saved", {
         label: "Undo",
