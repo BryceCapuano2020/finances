@@ -1,3 +1,4 @@
+import { rowCapUse } from "@finances/core";
 import { Bot, ExternalLink, Unplug } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "../../components/Button.tsx";
@@ -11,7 +12,6 @@ import {
   connectedLabel,
   lastUsedLabel,
   parseCap,
-  usedPercent,
 } from "../../lib/connections.ts";
 
 const CapField = ({
@@ -31,7 +31,7 @@ const CapField = ({
     if (next === null || next === cap) setDraft(capText(cap));
     else onSave(next).then((saved) => saved || setDraft(capText(cap)));
   };
-  const percent = usedPercent(connection.rows_today, cap);
+  const use = rowCapUse(connection.rows_today, cap);
   return (
     <>
       <div className="ag-cap">
@@ -47,8 +47,8 @@ const CapField = ({
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
         />
       </div>
-      <div className={`ag-bar${percent >= 90 ? " hot" : ""}`} role="presentation">
-        <i style={{ width: `${percent}%` }} />
+      <div className={`ag-bar${use.hot ? " hot" : ""}`} role="presentation">
+        <i style={{ width: `${use.percent}%` }} />
       </div>
     </>
   );

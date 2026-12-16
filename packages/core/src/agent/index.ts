@@ -21,6 +21,7 @@ export {
   requireRef,
   resolveRef,
 } from "./refs.ts";
+export { rowCapUse } from "./row-cap.ts";
 export { scopeSnapshot } from "./scope.ts";
 export {
   type CategoryUsual,

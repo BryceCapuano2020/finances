@@ -24,9 +24,6 @@ export interface ConsentRequest {
 
 export const canWrite = (c: AgentConnection): boolean => c.scopes.includes(WRITE_SCOPE);
 
-export const usedPercent = (rows: number, cap: number): number =>
-  cap <= 0 ? 100 : Math.min(100, Math.round((rows / cap) * 100));
-
 export const lastUsedLabel = (iso: string | null, nowMs: number): string => {
   if (!iso) return "Never";
   return nowMs - Date.parse(iso) < SAME_DAY_MS ? agoLabel(iso, nowMs) : shortDate(iso.slice(0, 10));
