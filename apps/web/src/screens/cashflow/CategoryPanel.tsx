@@ -1,3 +1,4 @@
+import { activityOrder } from "@finances/core";
 import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { UpcomingBill } from "../../lib/cashflow.ts";
@@ -6,7 +7,7 @@ import { shortDate } from "../../lib/dates.ts";
 import { formatCents, formatDollars, formatNet, rowShown } from "../../lib/format.ts";
 import type { Transaction } from "../../lib/merchant.ts";
 import { panelScrollBy } from "../../lib/panelScroll.ts";
-import { activitySorts, SORT_LABELS, signedCents } from "../../lib/sankeyView.ts";
+import { SORT_LABELS, signedCents } from "../../lib/sankeyView.ts";
 import { MerchantLogo } from "../transactions/MerchantLogo.tsx";
 import { TxIcon, TxTitle, useRowTitle } from "../transactions/TxTitle.tsx";
 
@@ -68,7 +69,7 @@ export const CategoryPanel = ({
     const by = rect ? panelScrollBy(rect, visibleBottom()) : 0;
     if (by !== 0) window.scrollBy({ top: by, behavior: "instant" });
   }, [focusOnMount]);
-  const ordered = [...rows].sort(activitySorts[sort]);
+  const ordered = activityOrder(rows, sort);
   const shown = new Map(rows.map((t) => [t.id, rowShown(t.amountCents)]));
   const listed = rows.length > 0;
   return (

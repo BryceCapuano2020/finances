@@ -1,7 +1,3 @@
-export const FILES: string[] = [
-  "charts/SankeyChart.tsx",
-  "lib/sankeyLayout.ts",
-  "lib/sankeyView.ts",
-];
+export const FILES: string[] = [];
 
-export const MAX = 3;
+export const MAX = 0;

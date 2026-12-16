@@ -14,6 +14,7 @@ import {
 const TRAILING_DAYS = 90;
 const DAYS_PER_MONTH = 30;
 const MIN_INCOME_SHARE = 0.1;
+const PERCENT = 100;
 
 export interface FlowHeadline {
   incomeCents: number;
@@ -34,20 +35,27 @@ export interface FlowNodeView {
   landedCents: number;
   usualCents: number | null;
   avgCents: number | null;
+  hasUsual: boolean;
   panelCents: number;
-  panelUsualCents: number | null;
   compareCents: number | null;
   changeCents: number | null;
+  sharePercent: number | null;
+  projectedFill: number;
   showValue: boolean;
+}
+
+export interface FlowChartNode extends FlowNodeView {
+  share: number;
 }
 
 export interface FlowLinkView extends FlowLink {
   shownCents: number;
   sharePercent: number | null;
+  share: number;
 }
 
 export interface FlowChartView {
-  nodes: FlowNodeView[];
+  nodes: FlowChartNode[];
   links: FlowLinkView[];
 }
 
@@ -69,6 +77,18 @@ export type CashFlowViewOptions = ViewOptions;
 const sumKind = (flow: CashFlow, kind: FlowKind): number =>
   sumCents(flow.nodes.filter((n) => n.kind === kind).map((n) => n.valueCents));
 
+export const incomeSharePercent = (cents: number, incomeCents: number): number | null => {
+  if (incomeCents <= 0) return null;
+  const percent = (cents / incomeCents) * PERCENT;
+  return percent < 0 ? -Math.round(-percent) : Math.round(percent);
+};
+
+const chartWhole = (nodes: FlowNodeView[]): number =>
+  nodes.find((n) => n.kind === "hub")?.valueCents ??
+  sumCents(nodes.filter((n) => n.col === 2).map((n) => n.valueCents));
+
+const shareOf = (cents: number, whole: number): number => (whole > 0 ? cents / whole : 0);
+
 const spendsOf = (kind: FlowKind) => kind === "category" || kind === "netIn" || kind === "group";
 
 const modeView = (
@@ -86,6 +106,7 @@ const modeView = (
   );
   const spent = sumKind(flow, "group") - sumKind(flow, "netIn");
   const saved = income - spent;
+  const shownIncome = shownCents(income, whole);
   const compareOf = (n: CashFlow["nodes"][number]) => (projected ? n.avgCents : n.usualCents);
   const anyHistory = flow.nodes.some((n) => spendsOf(n.kind) && compareOf(n) !== null);
   const nodes = flow.nodes.map((n): FlowNodeView => {
@@ -95,26 +116,31 @@ const modeView = (
     const avg = n.avgCents === null ? null : shownCents(n.avgCents, whole);
     const change =
       spendsOf(n.kind) && anyHistory ? differenceCents(spendValue, compare ?? 0, whole) : null;
+    const value = shownCents(n.valueCents, whole);
+    const expected = shownCents(n.projectedCents, whole);
+    const landed =
+      n.kind === "saved" ? shownCents(saved, whole) : shownCents(landedValue.get(n.id) ?? 0, whole);
     return {
       ...n,
-      valueCents: shownCents(n.valueCents, whole),
-      projectedCents: shownCents(n.projectedCents, whole),
-      landedCents:
-        n.kind === "saved"
-          ? shownCents(saved, whole)
-          : shownCents(landedValue.get(n.id) ?? 0, whole),
-      usualCents: usual,
+      valueCents: value,
+      projectedCents: expected,
+      landedCents: landed,
+      usualCents: usual === avg ? null : usual,
+      hasUsual: usual !== null,
       avgCents: avg,
       panelCents: shownCents(spendValue, whole),
-      panelUsualCents: usual === avg ? null : usual,
       compareCents: compare === null ? null : shownCents(compare, whole),
       changeCents: change === null ? null : n.kind === "netIn" ? -change : change,
+      sharePercent: incomeSharePercent(Math.abs(projected ? value : landed), shownIncome),
+      projectedFill: Math.min(1, expected / Math.max(1, value)),
       showValue: n.kind !== "hub",
     };
   });
   const chartOf = (pick: typeof withoutSingleHub): FlowChartView => {
     const view = pick({ nodes: flow.nodes, links: flow.links });
     const ids = new Set(view.nodes.map((n) => n.id));
+    const drawn = nodes.filter((n) => ids.has(n.id));
+    const chartCents = chartWhole(drawn);
     const landedLinks = new Map(
       pick({ nodes: landedFlow.nodes, links: landedFlow.links }).links.map((l) => [
         `${l.source}>${l.target}`,
@@ -122,13 +148,14 @@ const modeView = (
       ]),
     );
     return {
-      nodes: nodes.filter((n) => ids.has(n.id)),
+      nodes: drawn.map((n) => ({ ...n, share: shareOf(n.valueCents, chartCents) })),
       links: view.links.map((l) => {
         const landed = projected ? l.valueCents : (landedLinks.get(`${l.source}>${l.target}`) ?? 0);
         return {
           ...l,
           shownCents: shownCents(landed, whole),
           sharePercent: income > 0 ? ratePercent(landed, income) : null,
+          share: shareOf(l.valueCents, chartCents),
         };
       }),
     };
@@ -140,7 +167,7 @@ const modeView = (
     ),
     chart: chartOf(withoutSingleHub),
     headline: {
-      incomeCents: shownCents(income, whole),
+      incomeCents: shownIncome,
       spentCents: shownCents(spent, whole),
       savedCents: shownCents(saved, whole),
       ratePercent: income > 0 && income >= incomeFloorCents ? ratePercent(saved, income) : null,

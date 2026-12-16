@@ -1,4 +1,4 @@
-import type { FlowLink, FlowNode } from "./cashflow.ts";
+import type { FlowChartNode, FlowLinkView } from "@finances/core";
 
 export interface LayoutOptions {
   width: number;
@@ -9,7 +9,7 @@ export interface LayoutOptions {
   spans?: number[];
 }
 
-export interface PlacedNode extends FlowNode {
+export interface PlacedNode extends FlowChartNode {
   x: number;
   y: number;
   h: number;
@@ -18,7 +18,6 @@ export interface PlacedNode extends FlowNode {
 export interface PlacedLink {
   source: string;
   target: string;
-  valueCents: number;
   width: number;
   path: string;
 }
@@ -26,22 +25,26 @@ export interface PlacedLink {
 const MIN_BAR = 3;
 const CHILD_GAP = 6;
 
+const runningStarts = (spans: number[], count: number): number[] => {
+  const starts: number[] = [];
+  let at = 0;
+  for (let i = 0; i < count; i++) {
+    starts.push(at);
+    at += spans[i] ?? 0;
+  }
+  return starts;
+};
+
 export const layoutSankey = (
-  nodes: FlowNode[],
-  links: FlowLink[],
+  nodes: FlowChartNode[],
+  links: FlowLinkView[],
   { width, height, nodeWidth, gap, slot, spans }: LayoutOptions,
 ): { nodes: PlacedNode[]; links: PlacedLink[]; height: number } => {
+  if (!nodes.some((n) => n.share > 0)) return { nodes: [], links: [], height: 0 };
   const hubNode = nodes.find((n) => n.kind === "hub");
-  const whole =
-    hubNode?.valueCents ??
-    nodes.filter((n) => n.col === 2).reduce((sum, n) => sum + n.valueCents, 0);
-  if (whole <= 0) return { nodes: [], links: [], height: 0 };
   const cols = [0, 1, 2, 3].filter((c) => nodes.some((n) => n.col === c));
   const step = (width - nodeWidth) / (cols.length - 1);
-  const starts = cols.map((_, i) =>
-    spans ? spans.slice(0, i).reduce((sum, w) => sum + w, 0) : i * step,
-  );
-  const scale = height / whole;
+  const starts = spans ? runningStarts(spans, cols.length) : cols.map((_, i) => i * step);
   const placed = new Map<string, PlacedNode>(
     nodes.map((n) => [
       n.id,
@@ -49,7 +52,7 @@ export const layoutSankey = (
         ...n,
         x: starts[cols.indexOf(n.col)] ?? 0,
         y: 0,
-        h: Math.max(MIN_BAR, n.valueCents * scale),
+        h: Math.max(MIN_BAR, n.share * height),
       },
     ]),
   );
@@ -71,7 +74,9 @@ export const layoutSankey = (
   const middle = hub ? hub.y + hub.h / 2 : bottom / 2;
 
   const sources = inCol(0);
-  const stack = sources.reduce((t, n) => t + Math.max(n.h, slot), 0) + (sources.length - 1) * gap;
+  let stack = 0;
+  for (const n of sources) stack += Math.max(n.h, slot);
+  stack += (sources.length - 1) * gap;
   let sy = middle - stack / 2;
   for (const n of sources) {
     n.y = sy;
@@ -87,7 +92,7 @@ export const layoutSankey = (
     const s = placed.get(l.source);
     const t = placed.get(l.target);
     if (!s || !t) continue;
-    const w = l.valueCents * scale;
+    const w = l.share * height;
     const y0 = s.y + (out.get(s.id) ?? 0);
     const y1 = t.y + (into.get(t.id) ?? 0);
     out.set(s.id, (out.get(s.id) ?? 0) + w);
@@ -97,7 +102,6 @@ export const layoutSankey = (
     ribbons.push({
       source: l.source,
       target: l.target,
-      valueCents: l.valueCents,
       width: w,
       path: `M${x0} ${y0}C${mid} ${y0} ${mid} ${y1} ${t.x} ${y1}L${t.x} ${y1 + w}C${mid} ${y1 + w} ${mid} ${y0 + w} ${x0} ${y0 + w}Z`,
     });

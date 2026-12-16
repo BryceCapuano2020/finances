@@ -409,13 +409,13 @@ test("a hidden category shows as one Hidden row so the Flexible rows add up", as
   expect(await planRowChips(page)).toBe(chip);
 });
 
-test("a finished month reads the same Avg by today as Avg month", async ({ page }) => {
+test("a finished month shows Avg month once and no separate Avg by today", async ({ page }) => {
   await openDemo(page, "/budget");
   await openCashTable(page, NOV);
-  const groceries = await cells(page, "Groceries");
-  expect(groceries[2]).toBe(groceries[1]);
-  for (const name of ["Restaurants", "Coffee shops", "Shopping net in"])
-    expect((await cells(page, name))[2]).toBe((await cells(page, name))[1]);
+  for (const name of ["Groceries", "Restaurants", "Coffee shops", "Shopping"]) {
+    await expect.poll(async () => (await cells(page, name))[1], name).toMatch(/\$\d/);
+    expect((await cells(page, name))[2], name).toBe("-");
+  }
 });
 
 const spentOf = (text: string): number => {
