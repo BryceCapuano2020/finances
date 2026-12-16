@@ -94,6 +94,7 @@ const read = async (page: Page, id: string) => {
 for (const size of [
   { width: 1440, height: 900 },
   { width: 390, height: 844 },
+  { width: 375, height: 812 },
 ]) {
   test.describe(`Activity rows at ${size.width}`, () => {
     test.use({ viewport: size });
@@ -144,6 +145,35 @@ for (const size of [
       expect(text).toContain("Alex Lee");
       expect(text).toContain("Unlinked");
       expect(text).toContain("Linked");
+    });
+
+    test("rows stay about two lines high with the pair on one line", async ({ page }) => {
+      test.skip(size.width > 640);
+      await openSeeded(page);
+      const rows = page.locator(".act-batch");
+      await expect(rows).toHaveCount(7);
+      const heights = await rows.evaluateAll((els) =>
+        els.map((e) => e.getBoundingClientRect().height),
+      );
+      for (const h of heights) expect(h).toBeLessThanOrEqual(90);
+      const objs = await page.locator(".act-batch .act-obj").evaluateAll((els) =>
+        els.map((e) => ({
+          h: e.getBoundingClientRect().height,
+          clip: e.scrollWidth > e.clientWidth,
+        })),
+      );
+      for (const o of objs) expect(o.h).toBeLessThanOrEqual(24);
+      expect(objs.some((o) => o.clip)).toBe(true);
+    });
+
+    test("amount, field and pills run left to right", async ({ page }) => {
+      test.skip(size.width > 640);
+      await openSeeded(page);
+      const row = page.locator(".act-batch").first();
+      const amount = await row.locator(".act-line-total").boundingBox();
+      const field = await row.locator(".act-field").boundingBox();
+      const pill = await row.locator(".act-pill").first().boundingBox();
+      expect(amount && field && pill && amount.x < field.x && field.x < pill.x).toBe(true);
     });
 
     test("the field sits before the pills", async ({ page }) => {
@@ -239,6 +269,11 @@ for (const size of PANEL_SIZES) {
           .toBe(true);
       });
     }
+
+    test("transaction rows show a logo like the Transactions list", async ({ page }) => {
+      const panel = await openGroceries(page);
+      await expect(panel.locator(".flow-tx li").first().locator(".logo")).toBeVisible();
+    });
 
     test("a panel restored on reload does not scroll the page", async ({ page }) => {
       const panel = await openGroceries(page);

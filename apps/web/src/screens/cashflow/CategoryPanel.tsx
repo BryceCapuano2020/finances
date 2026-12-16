@@ -7,7 +7,8 @@ import { formatCents, formatDollars, formatNet, rowShown } from "../../lib/forma
 import type { Transaction } from "../../lib/merchant.ts";
 import { panelScrollBy } from "../../lib/panelScroll.ts";
 import { activitySorts, SORT_LABELS, signedCents } from "../../lib/sankeyView.ts";
-import { TxIcon, TxTitle } from "../transactions/TxTitle.tsx";
+import { MerchantLogo } from "../transactions/MerchantLogo.tsx";
+import { TxIcon, TxTitle, useRowTitle } from "../transactions/TxTitle.tsx";
 
 const SORTS = Object.keys(SORT_LABELS) as FlowSort[];
 
@@ -16,6 +17,14 @@ const visibleBottom = (): number => {
   const barShown = bar !== null && getComputedStyle(bar).display !== "none";
   return Math.min(window.innerHeight, barShown ? bar.getBoundingClientRect().top : Infinity);
 };
+
+const PanelIcon = ({ tx }: { tx: Transaction }) => (
+  <TxIcon
+    tx={tx}
+    size={20}
+    fallback={<MerchantLogo name={useRowTitle(tx).title} url={tx.logoUrl} />}
+  />
+);
 
 export interface PanelProps {
   name: string;
@@ -121,7 +130,7 @@ export const CategoryPanel = ({
                   data-tx-open
                   onClick={() => onOpenTx(t.id)}
                 >
-                  <TxIcon tx={t} size={20} fallback={null} />
+                  <PanelIcon tx={t} />
                   <span className="grow">
                     <TxTitle tx={t} />
                     <small>{shortDate(t.date)}</small>

@@ -296,20 +296,39 @@
   }
   .act-line-total {
     display: block;
-    flex: 0 0 44px;
-    order: 1;
-    margin-left: auto;
+    flex: none;
     text-align: right;
     color: var(--text);
   }
-  .act-obj:has(+ .act-line-total) {
-    flex-basis: calc(100% - 52px);
+  .act-what > * {
+    flex: none;
   }
-  .act-what > :not(.act-obj, .act-line-total) {
-    order: 2;
+  .act-what > .act-obj {
+    flex: 0 1 auto;
+    min-width: 64px;
   }
-  .act-action {
-    padding-top: var(--s1);
+  .act-batch .act-what > .act-pill {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .act-what > .act-field {
+    flex: none;
+    max-width: 8em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .act-batch > .act-row {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .act-batch > .act-row > .act-action {
+    position: absolute;
+    top: var(--s2);
+    right: var(--s2);
+    padding: 0;
   }
   .act-action .btn {
     border: 0;
@@ -321,13 +340,13 @@
     grid-template-columns: 64px minmax(0, 1fr);
     row-gap: var(--s1);
   }
-  .act-what {
-    grid-column: 2;
-    flex-wrap: wrap;
+  .act-batch .act-what {
+    grid-column: 1 / -1;
+    flex-wrap: nowrap;
   }
-  .act-obj {
-    flex-basis: 100%;
-    white-space: normal;
+  .act-what {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
   }
   .act-detail {
     margin-left: var(--s2);
