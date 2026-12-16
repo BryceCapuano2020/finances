@@ -8,7 +8,6 @@ import type {
   CategoryConfidence,
   CategoryKind,
   Cents,
-  Goal,
   Holding,
   Insight,
   InsightKind,
@@ -95,16 +94,6 @@ export interface RecurringRow {
   last_date: string | null;
   next_date: string | null;
   decision?: string | null;
-}
-
-export interface GoalRow {
-  id: string;
-  name: string;
-  target_cents: number;
-  current_cents: number;
-  monthly_planned_cents: number;
-  account_ids_json: string;
-  target_month: string;
 }
 
 export interface RuleRow {
@@ -210,21 +199,6 @@ export const toStream = (r: RecurringRow): RecurringStream => ({
   lastDate: r.last_date,
   nextDate: r.next_date,
   ...(r.decision === "rejected" ? { rejected: true } : {}),
-});
-
-const linkedAccounts = (json: string): Pick<Goal, "accountIds"> => {
-  const accountIds: string[] = JSON.parse(json);
-  return accountIds.length ? { accountIds } : {};
-};
-
-export const toGoal = (r: GoalRow): Goal => ({
-  id: r.id,
-  name: r.name,
-  targetCents: r.target_cents,
-  currentCents: r.current_cents,
-  monthlyPlannedCents: r.monthly_planned_cents,
-  ...linkedAccounts(r.account_ids_json),
-  ...(r.target_month ? { targetMonth: r.target_month } : {}),
 });
 
 export const toRule = (r: RuleRow): Rule => ({

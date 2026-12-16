@@ -59,3 +59,15 @@ it("answers a wrong shape with invalid_input, a fix and an example", async () =>
   expect(empty).toMatchObject({ ok: false, error: { code: "invalid_input" } });
   if (!empty.ok) expect(empty.error.message).toContain("statement_contains");
 });
+
+it.each([
+  ["link_goal_id", { link_goal_id: "g1" }],
+  ["linkGoalId", { linkGoalId: "g1" }],
+])("rejects a rule action %s with a clear error and saves nothing", async (_, actions) => {
+  const f = await writeFixture();
+  const before = await f.ledger.rules();
+  const outcome = await f.call("save_rule", { criteria: { statement_contains: "CAFE" }, actions });
+  expect(outcome).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+  if (!outcome.ok) expect(outcome.error.message).toContain("link_goal_id was removed");
+  expect(await f.ledger.rules()).toEqual(before);
+});

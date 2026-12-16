@@ -5,7 +5,6 @@ import type {
   Cadence,
   Category,
   CategoryKind,
-  Goal,
   NetWorthPoint,
   RecurringStream,
   Rule,
@@ -193,18 +192,6 @@ export const mapRecurring = (
   return streams;
 };
 
-export const mapGoals = (raw: unknown): Goal[] =>
-  findArray(raw, "goals")
-    .map(rec)
-    .filter((g) => str(g.id) !== "")
-    .map((g) => ({
-      id: prefixed(g.id),
-      name: str(g.name),
-      targetCents: cents(g.target_amount),
-      currentCents: cents(g.current_amount),
-      monthlyPlannedCents: cents(g.monthly_contribution ?? g.planned_monthly_contribution),
-    }));
-
 const amountOps = ["eq", "gt", "lt", "between"] as const;
 
 const ruleCriteria = (c: Record<string, unknown>): RuleCriteria => {
@@ -246,7 +233,6 @@ export const mapRules = (raw: unknown): Rule[] =>
           ...(str(a.set_category_id) && { setCategoryId: prefixed(a.set_category_id) }),
           ...(str(a.set_merchant_name) && { setMerchant: str(a.set_merchant_name) }),
           ...(tags.length > 0 && { addTags: tags }),
-          ...(str(a.link_goal_id) && { linkGoalId: prefixed(a.link_goal_id) }),
         },
       };
     });

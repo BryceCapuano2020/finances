@@ -9,8 +9,6 @@ import {
   type PlanLine,
   saveCategory,
   saveCategoryArgs,
-  saveGoal,
-  saveGoalArgs,
   saveTag,
   saveTagArgs,
   setPlan,
@@ -116,20 +114,6 @@ export const saveTagTool = commandTool({
   summary: (args) => (args.id ? "Renamed a tag" : "Created a tag"),
 });
 
-export const saveGoalTool = commandTool({
-  name: "save_goal",
-  title: "Save goal",
-  description: "Creates or edits a savings goal and the accounts that fund it.",
-  input: saveGoalArgs,
-  command: saveGoal,
-  async prepare(args: { id?: string; account_ids?: string[] }, ctx) {
-    if (!args.account_ids) return ok(created(args));
-    const accounts = resolveMany(accountsOf(await reference(ctx)), args.account_ids, "account");
-    return accounts.ok ? ok(created({ ...args, account_ids: accounts.value })) : accounts;
-  },
-  summary: (args) => (args.id ? "Edited a goal" : "Created a goal"),
-});
-
 export const updateAccountTool = commandTool({
   name: "update_account",
   title: "Update account",
@@ -193,7 +177,7 @@ export const decideTool = commandTool({
 export const deleteItemTool = commandTool({
   name: "delete_item",
   title: "Delete item",
-  description: "Deletes a rule, goal, tag or saved filter. Undo restores it.",
+  description: "Deletes a rule, tag or saved filter. Undo restores it.",
   input: deleteItemArgs,
   command: deleteItem,
   async prepare(args: Input<typeof deleteItem>, ctx) {

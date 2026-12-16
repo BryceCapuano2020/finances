@@ -11,7 +11,6 @@ import {
   linkAccount,
   linkTransactions,
   saveCategory,
-  saveGoal,
   saveRule,
   saveTag,
   setPlan,
@@ -26,7 +25,6 @@ import { d1Ledger, type OverridableLedger } from "../../src/db/ledger.ts";
 import {
   makeAccount,
   makeCategory,
-  makeGoal,
   makeInsight,
   makeRule,
   makeStream,
@@ -86,7 +84,6 @@ const syntheticLedger = async (rng: Rng, actor?: ChangeActor) => {
       }),
     ),
   );
-  await ledger.replaceGoals("manual", [makeGoal({ id: "g0" })]);
   await ledger.replaceRules("manual", [makeRule({ id: "r0", actions: { setCategoryId: "c0" } })]);
   await ledger.replaceRecurring("monarch", [makeStream({ id: "s0" })]);
   await ledger.saveInsights([makeInsight({ key: "i0" })]);
@@ -156,9 +153,6 @@ const WRITES: Record<string, Write> = {
     const [from, into] = (await cats(db)).sort(() => rng() - 0.5);
     return from && into ? l.mergeCategory(from, into) : null;
   },
-  createGoal: (l, _, rng) => l.createGoal({ ...makeGoal(), name: `Goal ${int(rng, 1, 99)}` }),
-  updateGoal: (l, _, rng) => l.updateGoal("g0", { targetCents: int(rng, 1, 500_000) }),
-  deleteGoal: (l) => l.deleteGoal("g0"),
   createRule: (l, db, rng) =>
     cats(db).then((c) =>
       l.createRule({
@@ -292,13 +286,6 @@ const WRITES: Record<string, Write> = {
       create: true,
       name: `Tag ${int(rng, 1, 99)}`,
     }),
-  saveGoal: (l, _, rng) =>
-    l.run(saveGoal, {
-      id: "g0",
-      create: false,
-      target_cents: int(rng, 1, 500_000),
-      account_ids: ["a2"],
-    }),
   updateAccountCommand: (l, _, rng) =>
     l.run(updateAccount, {
       account: pick(rng, ["a1", "a2"]),
@@ -401,7 +388,6 @@ const WRITES: Record<string, Write> = {
       plaid_account: "a2",
       monarch_account: "a1",
       balance_dates: [],
-      goal_ids: ["g0"],
       plaid_rows: [...plaidRows, ...unmatched],
       pairs: matched ? [{ plaid_id: "bank:p1", monarch_id: matched }] : [],
       unmatched_monarch: rest.filter((_, i) => i % 2 === 0),

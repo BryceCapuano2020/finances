@@ -37,20 +37,6 @@ describe("change routes", () => {
     expect((await send("GET", "/changes?before=x")).status).toBe(400);
   });
 
-  it("filters batches to one goal", async () => {
-    const { send } = await setup();
-    const first = (await send("POST", "/goals", { name: "Trip fund", targetCents: 240_000 })).body;
-    const second = (await send("POST", "/goals", { name: "Laptop", targetCents: 90_000 })).body;
-    await send("PATCH", `/goals/${first.id}`, { name: "Trip fund", targetCents: 250_000 });
-    const mine = await send("GET", `/changes?object=goal&id=${first.id}`);
-    expect(mine.status).toBe(200);
-    expect(mine.body.batches).toHaveLength(2);
-    for (const batch of mine.body.batches)
-      expect(batch.rows.every((r: { entityId: string }) => r.entityId === first.id)).toBe(true);
-    const other = await send("GET", `/changes?object=goal&id=${second.id}`);
-    expect(other.body.batches).toHaveLength(1);
-  });
-
   it("filters batches to one category by its plan edits", async () => {
     const { send } = await setup();
     await send("PUT", "/budget/2030-01/c1", { plannedCents: 100 });
@@ -100,16 +86,21 @@ describe("change routes", () => {
 
   it("previews, undoes and refuses a second undo", async () => {
     const { send, ledger } = await setup();
-    const goal = (await send("POST", "/goals", { name: "Trip fund", targetCents: 240_000 })).body;
-    await send("DELETE", `/goals/${goal.id}`);
+    const rule = (
+      await send("POST", "/rules", {
+        criteria: { statementContains: "CAFE" },
+        actions: { setMerchant: "Cafe" },
+      })
+    ).body;
+    await send("DELETE", `/rules/${rule.id}`);
     const id = (await send("GET", "/changes")).body.batches[0].id;
     const preview = await send("POST", `/changes/${id}/undo?dryRun=1`);
     expect(preview.body.rows[0]).toMatchObject({ field: "*", before: null });
-    expect((await ledger.snapshot("2030-01-01", "2030-01-31")).goals).toEqual([]);
+    expect(await ledger.rules()).toEqual([]);
     const undone = await send("POST", `/changes/${id}/undo`);
     expect(undone.status).toBe(200);
     expect(undone.body.undoes).toBe(id);
-    expect((await ledger.snapshot("2030-01-01", "2030-01-31")).goals[0]?.id).toBe(goal.id);
+    expect((await ledger.rules())[0]?.id).toBe(rule.id);
     expect((await send("POST", `/changes/${id}/undo`)).status).toBe(409);
     expect((await send("POST", "/changes/nope/undo")).status).toBe(404);
   });
@@ -250,8 +241,13 @@ describe("change routes", () => {
 
   it("logs undo.batch with the row count on a real undo", async () => {
     const { send, ledger } = await setup();
-    const goal = (await send("POST", "/goals", { name: "Trip fund", targetCents: 240_000 })).body;
-    await send("DELETE", `/goals/${goal.id}`);
+    const rule = (
+      await send("POST", "/rules", {
+        criteria: { statementContains: "CAFE" },
+        actions: { setMerchant: "Cafe" },
+      })
+    ).body;
+    await send("DELETE", `/rules/${rule.id}`);
     const id = (await send("GET", "/changes")).body.batches[0].id;
     const env = {};
     const events = captureEvents(env);

@@ -12,7 +12,6 @@ const WRITE_TOOLS = [
   "save_rule",
   "save_category",
   "save_tag",
-  "save_goal",
   "set_plan",
   "update_account",
   "decide",

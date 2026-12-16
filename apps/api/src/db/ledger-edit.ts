@@ -1,16 +1,15 @@
-import type { Account, BudgetLine, Category, Goal, IsoMonth, Rule } from "@finances/core";
+import type { Account, BudgetLine, Category, IsoMonth, Rule } from "@finances/core";
+import { camelKeys, ruleActionsArgs } from "@finances/core";
 import { byIds, byKey, type ChangeLog } from "./changes/index.ts";
 import {
   type AccountRow,
   type BudgetLineRow,
   type CategoryRow,
   flag,
-  type GoalRow,
   type RuleRow,
   toAccount,
   toBudgetLine,
   toCategory,
-  toGoal,
   toRule,
 } from "./ledger-rows.ts";
 
@@ -29,14 +28,17 @@ export interface LedgerEdits {
   deleteBudgetLine(month: IsoMonth, categoryId: string): Promise<boolean>;
   createCategory(input: Omit<Category, "id">): Promise<Category>;
   updateCategory(id: string, patch: Partial<Omit<Category, "id">>): Promise<Category | null>;
-  createGoal(input: Omit<Goal, "id">): Promise<Goal>;
-  updateGoal(id: string, patch: Partial<Omit<Goal, "id">>): Promise<Goal | null>;
-  deleteGoal(id: string): Promise<boolean>;
   createRule(input: Omit<Rule, "id">): Promise<Rule>;
   updateRule(id: string, patch: Partial<Omit<Rule, "id">>): Promise<Rule | null>;
   deleteRule(id: string): Promise<boolean>;
   reorderRules(ids: string[]): Promise<boolean>;
 }
+
+const KNOWN_ACTIONS = Object.keys(camelKeys(ruleActionsArgs));
+
+// Actions an older version stored and this one no longer knows stay as they are.
+const retiredActions = (stored: object) =>
+  Object.fromEntries(Object.entries(stored).filter(([key]) => !KNOWN_ACTIONS.includes(key)));
 
 export const ledgerEdits = (db: D1Database, newId: () => string, log: ChangeLog): LedgerEdits => {
   const statement = (sql: string, ...params: unknown[]) => db.prepare(sql).bind(...params);
@@ -56,10 +58,6 @@ export const ledgerEdits = (db: D1Database, newId: () => string, log: ChangeLog)
   const categoryById = async (id: string) => {
     const row = await first<CategoryRow>("SELECT * FROM categories WHERE id = ?", id);
     return row && toCategory(row);
-  };
-  const goalById = async (id: string) => {
-    const row = await first<GoalRow>("SELECT * FROM goals WHERE id = ?", id);
-    return row && toGoal(row);
   };
   const ruleById = async (id: string) => {
     const row = await first<RuleRow>("SELECT * FROM rules WHERE id = ?", id);
@@ -169,45 +167,6 @@ export const ledgerEdits = (db: D1Database, newId: () => string, log: ChangeLog)
       return next;
     },
 
-    async createGoal(input) {
-      const goal = { ...input, id: manualId() };
-      await logged(
-        "goals",
-        [goal.id],
-        `INSERT INTO goals (id, source, name, target_cents, current_cents, monthly_planned_cents, account_ids_json, target_month)
-         VALUES (?, 'manual', ?, ?, ?, ?, ?, ?)`,
-        goal.id,
-        goal.name,
-        goal.targetCents,
-        goal.currentCents,
-        goal.monthlyPlannedCents,
-        JSON.stringify(goal.accountIds ?? []),
-        goal.targetMonth ?? "",
-      );
-      return goal;
-    },
-
-    async updateGoal(id, patch) {
-      const current = await goalById(id);
-      if (!current) return null;
-      const next = { ...current, ...patch };
-      await logged(
-        "goals",
-        [id],
-        "UPDATE goals SET name = ?, target_cents = ?, current_cents = ?, monthly_planned_cents = ?, account_ids_json = ?, target_month = ? WHERE id = ?",
-        next.name,
-        next.targetCents,
-        next.currentCents,
-        next.monthlyPlannedCents,
-        JSON.stringify(next.accountIds ?? []),
-        next.targetMonth ?? "",
-        id,
-      );
-      return goalById(id);
-    },
-
-    deleteGoal: (id) => removed("goals", "DELETE FROM goals WHERE id = ?", id),
-
     async createRule(input) {
       const rule = { ...input, id: manualId() };
       await insertRule(rule.id, input);
@@ -217,7 +176,11 @@ export const ledgerEdits = (db: D1Database, newId: () => string, log: ChangeLog)
     async updateRule(id, patch) {
       const current = await ruleById(id);
       if (!current) return null;
-      const next = { ...current, ...patch };
+      const next = {
+        ...current,
+        ...patch,
+        ...(patch.actions && { actions: { ...retiredActions(current.actions), ...patch.actions } }),
+      };
       await logged(
         "rules",
         [id],

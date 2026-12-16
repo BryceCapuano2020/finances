@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeAccount, makeCategory, makeGoal, makeRule } from "../../test/builders.ts";
+import { makeAccount, makeCategory, makeRule } from "../../test/builders.ts";
 import { testD1 } from "../../test/d1.ts";
 import { d1Ledger } from "./ledger.ts";
 
@@ -76,51 +76,6 @@ describe("categories", () => {
     const ledger = await setup();
     await ledger.upsertCategories([makeCategory({ kind: "income" })]);
     expect((await snapshot(ledger)).categories.find((c) => c.id === "c1")?.kind).toBe("income");
-  });
-});
-
-describe("goals", () => {
-  const input = { name: "Trip", targetCents: 100_000, currentCents: 0, monthlyPlannedCents: 5_000 };
-
-  it("creates, updates and deletes", async () => {
-    const ledger = await setup();
-    const created = await ledger.createGoal(input);
-    expect(created).toEqual({ ...input, id: "manual:fixed" });
-    expect(await ledger.updateGoal(created.id, { currentCents: 7_000 })).toEqual({
-      ...created,
-      currentCents: 7_000,
-    });
-    expect((await snapshot(ledger)).goals).toEqual([{ ...created, currentCents: 7_000 }]);
-    expect(await ledger.deleteGoal(created.id)).toBe(true);
-    expect(await ledger.deleteGoal(created.id)).toBe(false);
-    expect(await ledger.updateGoal("nope", { name: "x" })).toBeNull();
-  });
-
-  it("saves and reads linked accounts", async () => {
-    const ledger = await setup();
-    const created = await ledger.createGoal({ ...input, accountIds: ["a", "b"] });
-    expect((await snapshot(ledger)).goals).toEqual([created]);
-    expect(await ledger.updateGoal(created.id, { accountIds: ["b"] })).toMatchObject({
-      accountIds: ["b"],
-    });
-    await ledger.updateGoal(created.id, { accountIds: [] });
-    expect((await snapshot(ledger)).goals[0]?.accountIds).toBeUndefined();
-  });
-
-  it("saves, reads and clears a target month", async () => {
-    const ledger = await setup();
-    const created = await ledger.createGoal({ ...input, targetMonth: "2031-06" });
-    expect((await snapshot(ledger)).goals).toEqual([created]);
-    expect(await ledger.updateGoal(created.id, { targetMonth: "" })).not.toHaveProperty(
-      "targetMonth",
-    );
-    expect((await snapshot(ledger)).goals[0]?.targetMonth).toBeUndefined();
-  });
-
-  it("keeps imported goals", async () => {
-    const ledger = await setup();
-    await ledger.replaceGoals("monarch", [makeGoal()]);
-    expect(await ledger.updateGoal("g1", { name: "Renamed" })).toMatchObject({ name: "Renamed" });
   });
 });
 

@@ -2,7 +2,6 @@ import {
   budgetRows,
   DEMO_TODAY,
   demoSnapshot,
-  goalProgress,
   planView,
   savingsProgress,
   sinkingFunds,
@@ -44,7 +43,7 @@ it("returns the savings target and progress", async () => {
   });
 });
 
-it("returns sinking funds and goal progress", async () => {
+it("returns sinking funds", async () => {
   const { data } = await call(getPlan, {});
   const funds = sinkingFunds(
     snapshot,
@@ -60,13 +59,9 @@ it("returns sinking funds and goal progress", async () => {
       monthly_set_aside_cents: f.monthlySetAsideCents,
     })),
   );
-  const goal = snapshot.goals[0];
-  if (!goal) throw new Error("demo has goals");
-  const progress = goalProgress(goal, snapshot.accounts, DEMO_TODAY);
-  expect((data.goals as { id: string }[]).find((g) => g.id === goal.id)).toMatchObject({
-    target_cents: goal.targetCents,
-    saved_cents: progress.savedCents,
-    projected_month: progress.projectedMonth,
-    late: progress.late,
-  });
+});
+
+it("returns no goals", async () => {
+  const { data } = await call(getPlan, {});
+  expect(data).not.toHaveProperty("goals");
 });

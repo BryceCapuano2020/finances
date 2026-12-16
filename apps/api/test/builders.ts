@@ -1,7 +1,6 @@
 import type {
   Account,
   Category,
-  Goal,
   Insight,
   NetWorthPoint,
   RecurringStream,
@@ -68,15 +67,6 @@ export const makeStream = (over: Partial<RecurringStream> = {}): RecurringStream
   categoryId: null,
   lastDate: "2026-01-01",
   nextDate: null,
-  ...over,
-});
-
-export const makeGoal = (over: Partial<Goal> = {}): Goal => ({
-  id: "g1",
-  name: "Trip",
-  targetCents: 100_000,
-  currentCents: 10_000,
-  monthlyPlannedCents: 5_000,
   ...over,
 });
 

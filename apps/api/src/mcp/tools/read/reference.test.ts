@@ -24,7 +24,7 @@ it("returns every section with ids by default", async () => {
     { id: "rule1", position: 0 },
     { id: "rule1b", position: 1 },
   ]);
-  expect((data.goals as { id: string }[]).map((g) => g.id)).toContain("g1");
+  expect(data).not.toHaveProperty("goals");
   expect(data.saved_filters).toEqual([{ id: "sf1", name: "Big", query: { minCents: 10000 } }]);
   expect(validateOutput(getReference, data)).toBeNull();
 });

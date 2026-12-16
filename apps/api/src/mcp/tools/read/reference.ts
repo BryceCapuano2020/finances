@@ -1,7 +1,6 @@
 import {
   categoryObject,
   describePreferences,
-  goalObject,
   type PreferenceInfo,
   type Snapshot,
   arg as s,
@@ -10,7 +9,7 @@ import {
 import { loadReference } from "./load.ts";
 import { CURRENCY, FORMAT, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
-const SECTIONS = ["categories", "tags", "rules", "goals", "saved_filters", "preferences"] as const;
+const SECTIONS = ["categories", "tags", "rules", "saved_filters", "preferences"] as const;
 
 const category = s.obj({
   ...s.pick(categoryObject, {
@@ -24,18 +23,6 @@ const category = s.obj({
   rollover: s.opt(s.bool()),
   emoji: s.opt(s.str()),
 });
-
-const goal = s.obj(
-  s.pick(goalObject, {
-    id: "id",
-    name: "name",
-    target_cents: "targetCents",
-    current_cents: "currentCents",
-    monthly_planned_cents: "monthlyPlannedCents",
-    account_ids: "accountIds",
-    target_month: "targetMonth",
-  }),
-);
 
 const preference = s.obj({
   key: s.str(),
@@ -63,7 +50,6 @@ const output = s.obj({
       }),
     ),
   ),
-  goals: s.opt(s.arr(goal)),
   saved_filters: s.opt(s.arr(s.obj({ id: s.str(), name: s.str(), query: s.json() }))),
   preferences: s.opt(s.arr(preference)),
 });
@@ -79,20 +65,10 @@ const describedPreference = (p: PreferenceInfo) => ({
   ...(p.type === "number" ? { min: p.min, max: p.max } : {}),
 });
 
-const goalRow = (g: Snapshot["goals"][number]) => ({
-  id: g.id,
-  name: g.name,
-  target_cents: g.targetCents,
-  current_cents: g.currentCents,
-  monthly_planned_cents: g.monthlyPlannedCents,
-  account_ids: g.accountIds ?? [],
-  target_month: g.targetMonth ?? null,
-});
-
 export const getReference = readTool({
   name: "get_reference",
-  title: "Categories, tags, rules, goals, filters and preferences",
-  description: `Lists categories, tags, rules, goals, saved filters and preferences with their ids. Pass the ids to other tools, or pass names and they are matched loosely. ${THIRD_PARTY_TEXT}`,
+  title: "Categories, tags, rules, filters and preferences",
+  description: `Lists categories, tags, rules, saved filters and preferences with their ids. Pass the ids to other tools, or pass names and they are matched loosely. ${THIRD_PARTY_TEXT}`,
   input: s.obj({ sections: s.opt(s.arr(s.oneOf(SECTIONS))), response_format: FORMAT }),
   output,
   async run(input, ctx) {
@@ -133,7 +109,6 @@ export const getReference = readTool({
             })),
           }
         : {}),
-      ...(wanted.has("goals") ? { goals: snapshot.goals.map(goalRow) } : {}),
       ...(wanted.has("saved_filters")
         ? {
             saved_filters: filters.map((f) => ({

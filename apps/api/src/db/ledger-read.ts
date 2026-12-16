@@ -27,7 +27,6 @@ import {
   toBudgetLine,
   toBudgetSettings,
   toCategory,
-  toGoal,
   toHolding,
   toInsight,
   toPaybackLink,
@@ -168,7 +167,6 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         transactions,
         budget,
         recurring,
-        goals,
         rules,
         holdings,
         transferPairs,
@@ -191,7 +189,6 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
           `SELECT s.*, d.decision FROM recurring_streams s
            LEFT JOIN recurring_decisions d ON d.stream_key = s.id ORDER BY s.id`,
         ),
-        all(toGoal, "SELECT * FROM goals ORDER BY id"),
         allRules(),
         all(
           toHolding,
@@ -214,7 +211,6 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         transactions,
         budget,
         recurring,
-        goals,
         rules,
         holdings,
         transferPairs,

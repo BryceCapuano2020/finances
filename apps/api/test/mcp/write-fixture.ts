@@ -6,7 +6,6 @@ import { runTool } from "../../src/mcp/run.ts";
 import {
   makeAccount,
   makeCategory,
-  makeGoal,
   makeInsight,
   makeRule,
   makeStream,
@@ -62,7 +61,6 @@ export const writeFixture = async () => {
       amountCents: -2_000,
     }),
   ]);
-  await ledger.replaceGoals("manual", [makeGoal({ id: "g0" })]);
   await ledger.replaceRules("manual", [makeRule({ id: "r0", actions: { setCategoryId: "c1" } })]);
   await ledger.saveInsights([makeInsight({ key: "i0" })]);
   await ledger.replaceRecurring("detected", [makeStream({ id: "gym|" })]);
