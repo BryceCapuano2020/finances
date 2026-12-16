@@ -19,7 +19,7 @@ import { useData } from "../../data.tsx";
 import { useActivity } from "../../hooks/useActivity.ts";
 import { useBudgetEditors } from "../../hooks/useBudgetEditors.ts";
 import { useOpenObject } from "../../hooks/useOpenObject.ts";
-import { dayShown } from "../../lib/countedList.ts";
+import { breakdownHref, dayShown } from "../../lib/countedList.ts";
 import { monthLabel } from "../../lib/dates.ts";
 import { formatDollars } from "../../lib/format.ts";
 import { groupByDay } from "../../lib/groupByDay.ts";
@@ -223,6 +223,9 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
         />
         <Merchants title="Top merchants 12 months" rows={top.year} logos={logos} />
         <ObjectSection title="Transactions">
+          <a className="obj-more" href={breakdownHref(month, id)} data-all-transactions>
+            All transactions
+          </a>
           <div className="obj-tx" data-category-transactions>
             {groups.length === 0 ? <span className="muted small">None this month</span> : null}
             {groups.map((g) => (
