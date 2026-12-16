@@ -93,6 +93,7 @@ export interface RecurringRow {
   category_id: string | null;
   last_date: string | null;
   next_date: string | null;
+  source?: string;
   decision?: string | null;
 }
 
@@ -198,6 +199,7 @@ export const toStream = (r: RecurringRow): RecurringStream => ({
   categoryId: r.category_id,
   lastDate: r.last_date,
   nextDate: r.next_date,
+  ...(r.source ? { source: r.source } : {}),
   ...(r.decision === "rejected" ? { rejected: true } : {}),
 });
 

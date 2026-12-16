@@ -140,6 +140,7 @@ export interface RecurringStream {
   lastDate: IsoDate | null;
   nextDate: IsoDate | null;
   rejected?: boolean;
+  source?: string;
 }
 
 export interface RuleCriteria {
