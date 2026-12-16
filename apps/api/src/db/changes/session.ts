@@ -13,6 +13,8 @@ export type SessionUndoOutcome =
 export interface SessionUndoOptions extends UndoOptions {
   /** Written in the same D1 batch as the undo, so both land or neither does. */
   also?: D1PreparedStatement[];
+  /** Checked against every batch of the session, inside the write. A refusal reads as missing. */
+  allowBatch?: (batch: ChangeBatch) => Promise<boolean>;
 }
 
 interface SessionRow {
@@ -21,7 +23,7 @@ interface SessionRow {
   undone_by: string | null;
 }
 
-const sessionBatches = async (db: D1Database, sessionId: string) =>
+export const sessionBatches = async (db: D1Database, sessionId: string) =>
   (
     await db
       .prepare(
@@ -40,9 +42,14 @@ export const undoSession = async (
   db: D1Database,
   log: ChangeLog,
   sessionId: string,
-  { also = [], ...options }: SessionUndoOptions = {},
+  { also = [], allowBatch, ...options }: SessionUndoOptions = {},
 ): Promise<SessionUndoOutcome> => {
   const all = await sessionBatches(db, sessionId);
+  if (allowBatch) {
+    const batches = await Promise.all(all.map((b) => changeBatch(db, b.id)));
+    const allowed = await Promise.all(batches.map((b) => (b ? allowBatch(b) : true)));
+    if (allowed.includes(false)) return { kind: "missing" };
+  }
   const ids = netOutSession(all).map((b) => b.id);
   const overlay: Overlay = new Map();
   const plans: UndoPlan[] = [];

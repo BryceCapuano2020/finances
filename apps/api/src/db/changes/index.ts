@@ -2,14 +2,21 @@ import type { ChangeBatch, ChangeEntity, ChangeFilter } from "@finances/core";
 import type { ChangeLog } from "./capture.ts";
 import { type GroupUndoOutcome, undoGroup } from "./group.ts";
 import { objectChanges } from "./history.ts";
-import { type ChangePage, changePage } from "./read.ts";
-import { type SessionUndoOptions, type SessionUndoOutcome, undoSession } from "./session.ts";
+import { type ChangePage, changeBatch, changePage } from "./read.ts";
+import {
+  type SessionUndoOptions,
+  type SessionUndoOutcome,
+  sessionBatches,
+  undoSession,
+} from "./session.ts";
 import { type UndoOptions, type UndoOutcome, undoChange } from "./undo.ts";
 
 export { byIds, byKey, type Capture, type ChangeLog, capture } from "./capture.ts";
 
 export interface LedgerChanges {
   changes(before: number | null, limit: number, filter?: ChangeFilter): Promise<ChangePage>;
+  changeBatches(ids: string[]): Promise<ChangeBatch[]>;
+  sessionBatches(sessionId: string): Promise<ChangeBatch[]>;
   undoChange(id: string, dryRun: boolean, options?: UndoOptions): Promise<UndoOutcome>;
   undoSession(sessionId: string, options?: SessionUndoOptions): Promise<SessionUndoOutcome>;
   undoGroup(ids: string[], dryRun?: boolean): Promise<GroupUndoOutcome>;
@@ -18,6 +25,14 @@ export interface LedgerChanges {
 
 export const ledgerChanges = (db: D1Database, log: ChangeLog): LedgerChanges => ({
   changes: (before, limit, filter) => changePage(db, before, limit, filter),
+  changeBatches: async (ids) =>
+    (await Promise.all(ids.map((id) => changeBatch(db, id)))).filter(
+      (b): b is ChangeBatch => b !== null,
+    ),
+  sessionBatches: async (sessionId) =>
+    (
+      await Promise.all((await sessionBatches(db, sessionId)).map((b) => changeBatch(db, b.id)))
+    ).filter((b): b is ChangeBatch => b !== null),
   undoChange: (id, dryRun, options) => undoChange(db, log, id, dryRun, options),
   undoSession: (sessionId, options) => undoSession(db, log, sessionId, options),
   undoGroup: (ids, dryRun) => undoGroup(db, log, ids, dryRun),

@@ -1,4 +1,4 @@
-import type { ChangeRow } from "@finances/core";
+import type { ChangeBatch, ChangeRow } from "@finances/core";
 import { accountScope } from "../../account-scope.ts";
 import { defineWriteTool, type Outcome, ok, type ToolContext } from "../../contract.ts";
 import { refuse } from "../../plan/command-tool.ts";
@@ -9,14 +9,20 @@ const skippedNote = (skipped: ChangeRow[]) =>
 
 type Preview = Outcome<{ rows: ChangeRow[]; skipped: ChangeRow[] }>;
 
-const SESSION_PAGE = 200;
+const batchInScope = async (ctx: ToolContext, batch: ChangeBatch) =>
+  (await accountScope(ctx).visible(batch.rows)).length === batch.rows.length;
 
-const reachable = async (ctx: ToolContext, rows: ChangeRow[]): Promise<Preview> =>
-  (await accountScope(ctx).visible(rows)).length < rows.length
-    ? refuse("account_not_allowed", "This change touches an account outside this connection")
-    : ok({ rows, skipped: [] });
+const allInScope = async (ctx: ToolContext, batches: ChangeBatch[]) =>
+  (await Promise.all(batches.map((b) => batchInScope(ctx, b)))).every(Boolean);
+
+const changesInScope = async (ctx: ToolContext, ids: string[]) => {
+  const found = await ctx.ledger.changeBatches(ids);
+  return found.length === new Set(ids).size && (await allInScope(ctx, found));
+};
 
 const preview = async (ctx: ToolContext, changeId: string): Promise<Preview> => {
+  if (!(await changesInScope(ctx, [changeId])))
+    return refuse("not_found", "No change with that id");
   const outcome = await ctx.ledger.undoChange(changeId, true);
   if (outcome.kind === "missing") return refuse("not_found", "No change with that id");
   if (outcome.kind === "sync")
@@ -27,11 +33,12 @@ const preview = async (ctx: ToolContext, changeId: string): Promise<Preview> => 
       details: { entity_ids: outcome.rows.map((r) => r.entityId) },
     });
   if (outcome.kind !== "preview") return refuse("stale", "This change cannot be previewed");
-  const found = await reachable(ctx, outcome.rows);
-  return found.ok ? ok({ rows: outcome.rows, skipped: outcome.skipped }) : found;
+  return ok({ rows: outcome.rows, skipped: outcome.skipped });
 };
 
 const previewGroup = async (ctx: ToolContext, ids: string[]): Promise<Preview> => {
+  if (!(await changesInScope(ctx, ids)))
+    return refuse("not_found", "No change with one of those ids");
   const outcome = await ctx.ledger.undoGroup(ids, true);
   if (outcome.kind === "missing") return refuse("not_found", "No change with one of those ids");
   if (outcome.kind === "sync")
@@ -43,13 +50,13 @@ const previewGroup = async (ctx: ToolContext, ids: string[]): Promise<Preview> =
       details: { entity_ids: outcome.rows.map((r) => r.entityId) },
     });
   if (outcome.kind !== "preview") return refuse("stale", "These changes cannot be previewed");
-  const found = await reachable(ctx, outcome.rows);
-  return found.ok ? ok({ rows: outcome.rows, skipped: outcome.skipped }) : found;
+  return ok({ rows: outcome.rows, skipped: outcome.skipped });
 };
 
 const previewSession = async (ctx: ToolContext, sessionId: string): Promise<Preview> => {
-  const { batches } = await ctx.ledger.changes(null, SESSION_PAGE, { sessionId });
-  if (!batches.length) return refuse("not_found", "No session with that id");
+  const batches = await ctx.ledger.sessionBatches(sessionId);
+  if (!batches.length || !(await allInScope(ctx, batches)))
+    return refuse("not_found", "No session with that id");
   const rows: ChangeRow[] = [];
   const skipped: ChangeRow[] = [];
   for (const batch of batches) {
@@ -66,8 +73,7 @@ const previewSession = async (ctx: ToolContext, sessionId: string): Promise<Prev
     return skipped.length
       ? refuse("stale", "Every row was edited since this session")
       : refuse("already_undone", "This session was already undone");
-  const found = await reachable(ctx, rows);
-  return found.ok ? ok({ rows, skipped }) : found;
+  return ok({ rows, skipped });
 };
 
 interface Target {
@@ -128,15 +134,21 @@ export const undoChangeTool = defineWriteTool<Target, UndoOps>({
   },
   async apply(target, ctx) {
     const stale = refuse("stale", "Rows changed while undoing. Preview again");
+    const missing = refuse("not_found", "No change with that id");
     if (target.kind === "change") {
+      if (!(await changesInScope(ctx, [target.id]))) return missing;
       const outcome = await ctx.ledger.undoChange(target.id, false);
       return outcome.kind === "done" ? ok({ changeId: outcome.batch.id }) : stale;
     }
     if (target.kind === "group") {
+      if (!(await changesInScope(ctx, target.ids))) return missing;
       const outcome = await ctx.ledger.undoGroup(target.ids);
       return outcome.kind === "done" ? ok({ changeId: outcome.batch.id }) : stale;
     }
-    const outcome = await ctx.ledger.undoSession(target.id);
+    const outcome = await ctx.ledger.undoSession(target.id, {
+      allowBatch: (batch) => batchInScope(ctx, batch),
+    });
+    if (outcome.kind === "missing") return missing;
     return outcome.kind === "done" ? ok({ changeId: outcome.batches[0]?.id ?? null }) : stale;
   },
 });
