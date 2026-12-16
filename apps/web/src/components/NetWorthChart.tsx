@@ -1,6 +1,6 @@
-import { isBackfillBlocked, netWorthView, staleAccounts } from "@finances/core";
-import { useState } from "react";
-import { TimeSeriesChart } from "../charts/TimeSeriesChart.tsx";
+import { isBackfillBlocked, netWorthView, staleAccounts, wealthTimeline } from "@finances/core";
+import { Table2 } from "lucide-react";
+import { useMemo, useState } from "react";
 import { useData } from "../data.tsx";
 import { formatDollars } from "../lib/format.ts";
 import { accountCheckAt } from "../lib/lastCheck.ts";
@@ -9,6 +9,7 @@ import { setParams, useLocation } from "../router.ts";
 import { Chip } from "./Chip.tsx";
 import { Reveal } from "./Reveal.tsx";
 import { Segmented } from "./ui.tsx";
+import { WealthTimeline } from "./WealthTimeline.tsx";
 
 const StaleMarker = () => {
   const { snapshot, today, plaidItems } = useData();
@@ -45,7 +46,12 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
     else merged.set("range", next);
     setParams(merged, "replace");
   };
+  const [table, setTable] = useState(false);
   const view = netWorthView(points, snapshot.accounts, today, range);
+  const timeline = useMemo(
+    () => wealthTimeline(points, snapshot.accounts, today, range),
+    [points, snapshot.accounts, today, range],
+  );
   const change = view.changeCents;
   return (
     <section className="card networth" aria-label={title}>
@@ -65,13 +71,24 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
             </Chip>
           </div>
         </div>
-        <Segmented
-          label="Range"
-          options={RANGES}
-          value={range}
-          onChange={setRange}
-          actionName="wealth.change-range"
-        />
+        <div className="networth-ranges">
+          <Segmented
+            label="Range"
+            options={RANGES}
+            value={range}
+            onChange={setRange}
+            actionName="wealth.change-range"
+          />
+          <button
+            type="button"
+            className="btn ghost"
+            aria-pressed={table}
+            onClick={() => setTable(!table)}
+          >
+            <Table2 size={16} aria-hidden="true" />
+            Table
+          </button>
+        </div>
       </div>
       {isBackfillBlocked(snapshot.accounts) ? null : (
         <label className="switch">
@@ -87,7 +104,7 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
         </label>
       )}
       <div key={range} className="swap-in">
-        <TimeSeriesChart series={view.series} name={title} label={`${title} over ${range}`} />
+        <WealthTimeline timeline={timeline} range={range} table={table} />
       </div>
       <StaleMarker />
     </section>

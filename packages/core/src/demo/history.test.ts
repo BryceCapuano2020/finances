@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "../dates.ts";
+import { alignBands, wealthTimeline } from "../networth/index.ts";
+import { demoAccounts } from "./accounts.ts";
 import { demoAccountHistory, demoInvestments, demoNetWorth } from "./history.ts";
 import { DEMO_TODAY } from "./today.ts";
 
@@ -10,12 +12,24 @@ describe("demoNetWorth", () => {
   it.each([
     {
       backfill: true,
-      first: { assetsCents: 8_289_500, liabilitiesCents: -1_961_000 },
+      first: {
+        cashCents: 2_899_500,
+        investmentsCents: 5_390_000,
+        otherCents: 0,
+        assetsCents: 8_289_500,
+        liabilitiesCents: -1_961_000,
+      },
       assets: 14_488_008_515,
     },
     {
       backfill: false,
-      first: { assetsCents: 4_289_500, liabilitiesCents: -1_961_000 },
+      first: {
+        cashCents: -1_100_500,
+        investmentsCents: 5_390_000,
+        otherCents: 0,
+        assetsCents: 4_289_500,
+        liabilitiesCents: -1_961_000,
+      },
       assets: 10_908_008_515,
     },
   ])("keeps its series with backfill $backfill", ({ backfill, first, assets }) => {
@@ -24,11 +38,16 @@ describe("demoNetWorth", () => {
     expect(series[0]).toEqual({ date: "2027-12-11", ...first });
     expect(series.at(-1)).toEqual({
       date: DEMO_TODAY,
+      cashCents: 6_184_500,
+      investmentsCents: 11_960_000,
+      otherCents: 0,
       assetsCents: 18_144_500,
       liabilitiesCents: -866_000,
     });
     expect(total(series.map((p) => p.assetsCents))).toBe(assets);
     expect(total(series.map((p) => p.liabilitiesCents))).toBe(-1_549_196_000);
+    for (const p of series)
+      expect(p.cashCents + p.investmentsCents + p.otherCents).toBe(p.assetsCents);
   });
 });
 
@@ -89,5 +108,26 @@ describe("demoInvestments", () => {
     expect(series.at(-1)).toEqual(point(DEMO_TODAY, 5_820_000));
     expect(total(series.map((p) => p.valueCents))).toBe(1_914_994_414);
     expect(total(benchmark?.series.map((p) => p.valueCents) ?? [])).toBe(1_929_101_610);
+  });
+});
+
+describe("demo wealth bands", () => {
+  it("aligns to the open accounts by type", () => {
+    const last = alignBands(demoNetWorth(true), demoAccounts()).at(-1);
+    expect(last).toMatchObject({
+      cashCents: 5_680_000,
+      investmentsCents: 11_960_000,
+      otherCents: 0,
+      liabilitiesCents: -861_500,
+    });
+  });
+
+  it("reads $167,785 on the last day and keeps the bands whole", () => {
+    const t = wealthTimeline(demoNetWorth(true), demoAccounts(), DEMO_TODAY, "1Y");
+    expect(t.days.at(-1)?.netWorthCents).toBe(16_778_500);
+    expect(t.days).toHaveLength(366);
+    expect(t.hasOther).toBe(false);
+    for (const d of t.days)
+      expect(d.cashCents + d.investmentsCents + d.otherCents + d.debtCents).toBe(d.netWorthCents);
   });
 });

@@ -10,6 +10,7 @@ import {
   type NetWorthRange,
   netWorthView,
   valueAxis,
+  wealthTimeline,
 } from "@finances/core";
 import { expect, type Locator, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
@@ -62,10 +63,15 @@ test("every range shows the core change and gridlines", async ({ page }) => {
       `${arrow}${formatDollars(Math.abs(view.changeCents))}`,
     );
     await expect(section.locator(".stat-line .value")).toHaveText(formatDollars(view.currentCents));
-    await expectGridlines(
-      section,
-      view.series.map((p) => p.cents),
-    );
+    const { axis } = wealthTimeline(demoNetWorth(true), snapshot.accounts, DEMO_TODAY, range);
+    const { plotHeight, lines } = await gridlinesOf(section.locator(".hchart"));
+    const ticks = axis.ticks.toReversed();
+    expect(lines.map((l) => l.label)).toEqual(ticks.map((t) => t.label));
+    lines.forEach((line, i) => {
+      expect(Math.abs(line.y - (plotHeight - (ticks[i]?.position ?? 0) * plotHeight))).toBeLessThan(
+        0.5,
+      );
+    });
   }
 });
 

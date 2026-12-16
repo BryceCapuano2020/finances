@@ -22,7 +22,7 @@ const RANGE_DAYS: Partial<Record<NetWorthRange, number>> = {
   "1Y": 365,
 };
 
-const rangeStart = (range: NetWorthRange, today: IsoDate): IsoDate | null => {
+export const rangeStart = (range: NetWorthRange, today: IsoDate): IsoDate | null => {
   if (range === "ALL") return null;
   if (range === "YTD") return `${today.slice(0, 4)}-01-01`;
   return addDays(today, -(RANGE_DAYS[range] ?? 0));

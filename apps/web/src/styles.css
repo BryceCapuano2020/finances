@@ -3065,10 +3065,90 @@ main:focus {
   margin-bottom: var(--s4);
 }
 .networth-head .value {
-  font-size: 32px;
-  line-height: 36px;
+  font-size: 17px;
+  line-height: 24px;
   font-weight: 600;
-  letter-spacing: -0.03em;
+}
+.networth-ranges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.networth-ranges .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.wealth-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
+  margin: 0 0 var(--s2);
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.wealth-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex: none;
+}
+.swatch-line {
+  height: 2px;
+  width: 14px;
+  border-radius: 0;
+}
+.hchart-zero {
+  stroke: var(--chart-ref);
+  pointer-events: none;
+}
+.wealth-tip-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.wealth-table-wrap {
+  overflow-x: auto;
+}
+.wealth-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.wealth-table caption {
+  text-align: left;
+  font-size: 12px;
+  color: var(--text-2);
+  padding-bottom: var(--s2);
+}
+.wealth-table :is(th, td) {
+  padding: var(--s1) var(--s2);
+  text-align: right;
+  white-space: nowrap;
+}
+.wealth-table :is(thead th, tbody th) {
+  text-align: left;
+  font-weight: 500;
+}
+.wealth-table thead th:not(:first-child) {
+  text-align: right;
+}
+@media (max-width: 520px) {
+  .wealth-table {
+    font-size: 12px;
+  }
+  .wealth-table :is(th, td) {
+    padding: var(--s1) 3px;
+  }
 }
 
 .compare-chip {

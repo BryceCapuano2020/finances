@@ -89,6 +89,30 @@ describe("the read tools", () => {
     }
   });
 
+  it("return series_bands next to series, one row each, summing to net worth", async () => {
+    const tool = READ_TOOLS.find((t) => t.name === "get_net_worth");
+    const result = await call(tool as (typeof READ_TOOLS)[number], {
+      from: "2030-06-01",
+      to: DEMO_TODAY,
+      interval: "day",
+    });
+    const out = result.structuredContent as {
+      series: { date: string; net_worth_cents: number }[];
+      series_bands: Record<string, number | string>[];
+    };
+    expect(out.series_bands).toHaveLength(out.series.length);
+    out.series.forEach((row, i) => {
+      const band = out.series_bands[i] as Record<string, number | string>;
+      expect(band.date).toBe(row.date);
+      const sum =
+        Number(band.cash_cents) +
+        Number(band.investments_cents) +
+        Number(band.other_cents) +
+        Number(band.debt_cents);
+      expect(sum).toBe(row.net_worth_cents);
+    });
+  });
+
   it("refuse unknown arguments", async () => {
     for (const tool of READ_TOOLS) {
       const result = await call(tool, { nonsense: true });

@@ -7,6 +7,7 @@ import type {
   Insight,
   IsoDate,
   IsoMonth,
+  NetWorthBandPoint,
   NetWorthPoint,
   RecurringStream,
   Rule,
@@ -35,7 +36,7 @@ export interface LedgerWriter {
 
 export interface LedgerReader {
   snapshot(from: IsoDate, to: IsoDate): Promise<Snapshot>;
-  netWorth(from: IsoDate, to: IsoDate): Promise<NetWorthPoint[]>;
+  netWorth(from: IsoDate, to: IsoDate): Promise<NetWorthBandPoint[]>;
   recurringMarks(): Promise<{ confirmed: string[]; rejected: string[] }>;
   transactions(query: {
     from: IsoDate;

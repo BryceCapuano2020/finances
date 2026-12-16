@@ -9,8 +9,11 @@ const bal = (accountId: string, date: string, balanceCents: number): DatedBalanc
   balanceCents,
 });
 
-const point = (date: string, assetsCents: number, liabilitiesCents = 0) => ({
+const point = (date: string, assetsCents: number, liabilitiesCents = 0, investmentsCents = 0) => ({
   date,
+  cashCents: assetsCents - investmentsCents,
+  investmentsCents,
+  otherCents: 0,
   assetsCents,
   liabilitiesCents,
 });
@@ -177,9 +180,9 @@ describe("netWorthSeries backfill", () => {
       transactions: [tx({ id: "x", accountId: "inv", date: "2026-12-05", amountCents: -999 })],
     };
     expect(netWorthSeries(input, "2026-12-01", "2026-12-12", filled)).toEqual([
-      point("2026-12-01", 8000),
-      point("2026-12-10", 8000),
-      point("2026-12-12", 8000),
+      point("2026-12-01", 8000, 0, 8000),
+      point("2026-12-10", 8000, 0, 8000),
+      point("2026-12-12", 8000, 0, 8000),
     ]);
   });
 
@@ -280,12 +283,12 @@ describe("netWorthSeries grouping by type", () => {
 
   it("puts a credit-balance card in liabilities and an overdrawn checking in assets", () => {
     expect(netWorthSeries(input, "2026-01-05", "2026-01-05", raw)).toEqual([
-      point("2026-01-05", 1700, 500),
+      point("2026-01-05", 1700, 500, 2000),
     ]);
   });
 
   it("groups the live end point by type and keeps the total", () => {
     const series = netWorthSeries(input, "2026-01-01", "2026-01-05", { ...raw, liveEnd: true });
-    expect(series.at(-1)).toEqual(point("2026-01-05", 1700, 500));
+    expect(series.at(-1)).toEqual(point("2026-01-05", 1700, 500, 2000));
   });
 });

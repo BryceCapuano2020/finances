@@ -74,7 +74,7 @@ test.describe("phone", () => {
   test("a tap shows the tooltip, it stays, and tapping elsewhere clears it", async ({ page }) => {
     await openDemo(page, "/wealth");
     const worth = page.locator('section[aria-label="Net worth"]');
-    const svg = worth.locator("svg").first();
+    const svg = worth.locator(".hchart svg");
     await svg.scrollIntoViewIfNeeded();
     const box = (await svg.boundingBox())!;
     const tip = worth.locator(".hchart-tip");
@@ -94,7 +94,7 @@ test.describe("phone", () => {
   test("the tooltip glides across the midpoint without a jump", async ({ page }) => {
     await openDemo(page, "/wealth");
     const worth = page.locator('section[aria-label="Net worth"]');
-    const svg = worth.locator("svg").first();
+    const svg = worth.locator(".hchart svg");
     await svg.scrollIntoViewIfNeeded();
     const box = (await svg.boundingBox())!;
     const tip = worth.locator(".hchart-tip");

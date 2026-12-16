@@ -10,7 +10,9 @@ const chartEnd = async (page: Page): Promise<string> => {
   await page.locator('[aria-label="Net worth"] .hchart svg').scrollIntoViewIfNeeded();
   const box = (await page.locator('[aria-label="Net worth"] .hchart svg').boundingBox())!;
   await page.mouse.move(box.x + box.width - 8, box.y + 60);
-  const text = await settledText(page.locator('[aria-label="Net worth"] .hchart-tip strong'));
+  const text = await settledText(
+    page.locator('[aria-label="Net worth"] .hchart-tip strong').first(),
+  );
   await page.mouse.move(0, 0);
   return text;
 };

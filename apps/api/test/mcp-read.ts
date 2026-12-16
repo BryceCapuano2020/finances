@@ -8,7 +8,7 @@ import {
   type Insight,
   type InvestmentFlow,
   type IsoDate,
-  type NetWorthPoint,
+  type NetWorthBandPoint,
   type PricePoint,
   type Snapshot,
   type SyncResult,
@@ -77,15 +77,25 @@ const addDemoParts = (snapshot: Snapshot): DemoParts => ({
   batches: [],
 });
 
-const netWorthPoints = (accounts: Account[]): NetWorthPoint[] => {
+const netWorthPoints = (accounts: Account[]): NetWorthBandPoint[] => {
   const open = accounts.filter((a) => !a.closedOn && !a.hidden);
-  const assets = open.filter((a) => a.balanceCents > 0).reduce((s, a) => s + a.balanceCents, 0);
-  const debts = open.filter((a) => a.balanceCents < 0).reduce((s, a) => s + a.balanceCents, 0);
-  return Array.from({ length: 13 }, (_, i) => ({
-    date: i === 12 ? DEMO_TODAY : `${addMonths("2029-12", i)}-01`,
-    assetsCents: assets - (12 - i) * 100_000 - (i === 12 ? 100 : 0),
-    liabilitiesCents: debts,
-  }));
+  const sum = (type: Account["type"][]) =>
+    open.filter((a) => type.includes(a.type)).reduce((s, a) => s + a.balanceCents, 0);
+  const cash = sum(["cash"]);
+  const investments = sum(["investment"]);
+  const other = sum(["other"]);
+  const debts = sum(["credit", "loan"]);
+  return Array.from({ length: 13 }, (_, i) => {
+    const back = (12 - i) * 100_000 + (i === 12 ? 100 : 0);
+    return {
+      date: i === 12 ? DEMO_TODAY : `${addMonths("2029-12", i)}-01`,
+      cashCents: cash - back,
+      investmentsCents: investments,
+      otherCents: other,
+      assetsCents: cash + investments + other - back,
+      liabilitiesCents: debts,
+    };
+  });
 };
 
 export const fakeLedger = (parts: Partial<DemoParts> = {}): AgentLedger => {

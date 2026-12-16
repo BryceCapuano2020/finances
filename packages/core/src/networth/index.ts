@@ -3,13 +3,31 @@ import type {
   Cents,
   DatedBalance,
   IsoDate,
-  NetWorthPoint,
+  NetWorthBandPoint,
   Transaction,
 } from "../domain.ts";
 
 export { isBackfillBlocked } from "./backfill.ts";
 export { groupAccounts, isDebt } from "./groups.ts";
 export { staleAccounts } from "./stale.ts";
+export {
+  alignBands,
+  openBandPoint,
+  type WealthAxis,
+  type WealthBand,
+  type WealthDay,
+  type WealthLayer,
+  type WealthLayers,
+  type WealthRow,
+  type WealthTick,
+  type WealthTimeline,
+  wealthAxis,
+  wealthBand,
+  wealthLayers,
+  wealthRows,
+  wealthTableRows,
+  wealthTimeline,
+} from "./timeline.ts";
 export {
   type NetWorthRange,
   type NetWorthSeriesPoint,
@@ -19,8 +37,8 @@ export {
 
 import { type BackfillPlan, isBackfillBlocked, planBackfill, switchDate } from "./backfill.ts";
 import { upperBound } from "./bisect.ts";
-import { isDebt } from "./groups.ts";
 import { smoothDips } from "./smooth.ts";
+import { type WealthBand, wealthBand } from "./timeline.ts";
 
 export interface NetWorthInput {
   accounts: Account[];
@@ -29,7 +47,7 @@ export interface NetWorthInput {
 }
 
 interface Timeline {
-  debt: (cents: Cents) => boolean;
+  band: (cents: Cents) => WealthBand;
   start: IsoDate;
   changeDates: IsoDate[];
   valueAt: (date: IsoDate) => Cents | null;
@@ -64,7 +82,7 @@ const buildTimeline = (
     return backfill && date >= backfill.start ? backfill.valueAt(date) : null;
   };
   return {
-    debt: (cents) => (account ? isDebt(account) : cents < 0),
+    band: (cents) => wealthBand(account, cents),
     start: backfill?.start ?? first.date,
     changeDates: [
       ...known.map((b) => b.date),
@@ -89,15 +107,27 @@ const buildTimelines = (input: NetWorthInput, from: IsoDate, backfill: boolean):
   });
 };
 
-const liveTotals = (
-  accounts: Account[],
-): Pick<NetWorthPoint, "assetsCents" | "liabilitiesCents"> => {
-  const open = accounts.filter((a) => !a.closedOn);
-  const total = (list: Account[]) => list.reduce((sum, a) => sum + a.balanceCents, 0);
-  return {
-    assetsCents: total(open.filter((a) => !isDebt(a))),
-    liabilitiesCents: total(open.filter(isDebt)),
-  };
+const bandPoint = (date: IsoDate, totals: Record<WealthBand, Cents>): NetWorthBandPoint => ({
+  date,
+  cashCents: totals.cash,
+  investmentsCents: totals.investments,
+  otherCents: totals.other,
+  assetsCents: totals.cash + totals.investments + totals.other,
+  liabilitiesCents: totals.debt,
+});
+
+const emptyTotals = (): Record<WealthBand, Cents> => ({
+  cash: 0,
+  investments: 0,
+  other: 0,
+  debt: 0,
+});
+
+const liveTotals = (accounts: Account[]): Record<WealthBand, Cents> => {
+  const totals = emptyTotals();
+  for (const a of accounts)
+    if (!a.closedOn) totals[wealthBand(a, a.balanceCents)] += a.balanceCents;
+  return totals;
 };
 
 const reachesLatestBalance = (balances: DatedBalance[], to: IsoDate): boolean =>
@@ -108,7 +138,7 @@ export const netWorthSeries = (
   from: IsoDate,
   to: IsoDate,
   opts: { backfill: boolean; liveEnd?: boolean },
-): NetWorthPoint[] => {
+): NetWorthBandPoint[] => {
   const timelines = buildTimelines(input, from, opts.backfill);
   const earliest = timelines.map((t) => t.start).sort()[0];
   if (!earliest) return [];
@@ -117,15 +147,12 @@ export const netWorthSeries = (
     .sort();
   const live = opts.liveEnd && reachesLatestBalance(input.balances, to);
   return dates.map((date) => {
-    if (live && date === to) return { date, ...liveTotals(input.accounts) };
-    let assetsCents = 0;
-    let liabilitiesCents = 0;
+    if (live && date === to) return bandPoint(date, liveTotals(input.accounts));
+    const totals = emptyTotals();
     for (const timeline of timelines) {
       const cents = timeline.valueAt(date);
-      if (cents === null) continue;
-      if (timeline.debt(cents)) liabilitiesCents += cents;
-      else assetsCents += cents;
+      if (cents !== null) totals[timeline.band(cents)] += cents;
     }
-    return { date, assetsCents, liabilitiesCents };
+    return bandPoint(date, totals);
   });
 };

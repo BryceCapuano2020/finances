@@ -431,10 +431,17 @@ describe("GET /net-worth", () => {
       { accountId: "a2", date: "2026-01-01", balanceCents: -10 },
       { accountId: "a1", date: "2026-05-01", balanceCents: 200 },
     ]);
+    const bands = {
+      cashCents: 100,
+      investmentsCents: 0,
+      otherCents: 0,
+      assetsCents: 100,
+      liabilitiesCents: -10,
+    };
     const res = await get("/net-worth?from=2026-01-01&to=2026-02-01");
     expect(await res.json()).toEqual([
-      { date: "2026-01-01", assetsCents: 100, liabilitiesCents: -10 },
-      { date: "2026-02-01", assetsCents: 100, liabilitiesCents: -10 },
+      { ...bands, date: "2026-01-01" },
+      { ...bands, date: "2026-02-01" },
     ]);
   });
 

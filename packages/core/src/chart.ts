@@ -20,12 +20,12 @@ export interface ValueAxis {
   position: (cents: number) => number;
 }
 
-const stepFor = (span: number): number => niceTicks(span, ZERO_TICKS)[1] ?? span;
+const stepFor = (span: number, count = ZERO_TICKS): number => niceTicks(span, count)[1] ?? span;
 
-const zeroDomain = (values: number[]): [number, number, number] => {
+const zeroDomain = (values: number[], count?: number): [number, number, number] => {
   const min = Math.min(0, ...values);
   const max = Math.max(1, ...values);
-  const step = stepFor(max - min);
+  const step = stepFor(max - min, count);
   return [Math.floor(min / step) * step, Math.ceil(max / step) * step, step];
 };
 
@@ -44,8 +44,11 @@ const ticksIn = (lo: number, hi: number, step: number): number[] => {
   return out;
 };
 
-export const valueAxis = (values: number[], options: { zero?: boolean } = {}): ValueAxis => {
-  const [lo, hi, step] = options.zero ? zeroDomain(values) : paddedDomain(values);
+export const valueAxis = (
+  values: number[],
+  options: { zero?: boolean; count?: number } = {},
+): ValueAxis => {
+  const [lo, hi, step] = options.zero ? zeroDomain(values, options.count) : paddedDomain(values);
   return {
     lo,
     hi,

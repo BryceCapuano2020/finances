@@ -6885,6 +6885,31 @@
               }
             }
           },
+          "series_bands": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["date", "cash_cents", "investments_cents", "other_cents", "debt_cents"],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "cash_cents": {
+                  "type": "integer"
+                },
+                "investments_cents": {
+                  "type": "integer"
+                },
+                "other_cents": {
+                  "type": "integer"
+                },
+                "debt_cents": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
           "next_cursor": {
             "anyOf": [
               {

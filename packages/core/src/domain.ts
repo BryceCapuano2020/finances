@@ -199,6 +199,12 @@ export interface NetWorthPoint {
   liabilitiesCents: Cents;
 }
 
+export interface NetWorthBandPoint extends NetWorthPoint {
+  cashCents: Cents;
+  investmentsCents: Cents;
+  otherCents: Cents;
+}
+
 export interface Snapshot {
   asOf: IsoDate;
   accounts: Account[];

@@ -3,7 +3,7 @@ import {
   makeAccount,
   makeCategory,
   makeTransaction,
-  makeNetWorthPoint as point,
+  makeBandPoint as point,
 } from "../../test/builders.ts";
 import { testD1 } from "../../test/d1.ts";
 import { d1Ledger } from "./ledger.ts";

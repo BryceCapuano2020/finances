@@ -166,7 +166,7 @@ test("Investments ALL starts where Net worth ALL starts", async ({ page }) => {
   await page.getByRole("button", { name: "ALL", exact: true }).first().click();
   const section = page.locator('section[aria-label="Investment performance"]');
   await section.getByRole("button", { name: "ALL", exact: true }).click();
-  const net = await page.locator(".networth svg").getAttribute("data-from");
+  const net = await page.locator(".networth .hchart svg").getAttribute("data-from");
   await expect(section.locator("svg")).toHaveAttribute("data-from", net ?? "");
 });
 
