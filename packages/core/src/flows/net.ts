@@ -1,5 +1,6 @@
 import { isTransfer } from "../categorize/category-kind.ts";
 import type { Snapshot, Transaction } from "../domain.ts";
+import { paybackNet } from "../review/payback.ts";
 import { expandSplits } from "../splits/index.ts";
 import { findTransferPairs, pairGapDays } from "./pairs.ts";
 
@@ -22,23 +23,17 @@ export const pairedIds = (snapshot: Snapshot): Set<string> => {
 
 const foldPaybacks = (snapshot: Snapshot, transactions: Transaction[]): Transaction[] => {
   const byId = new Map(transactions.map((t) => [t.id, t]));
-  const returned = new Map<string, number>();
-  const folded = new Set<string>();
-  for (const link of (snapshot.paybackLinks ?? []).filter((l) => l.confirmed)) {
-    const charge = byId.get(link.chargeId);
-    const payback = byId.get(link.paybackId);
-    if (!charge || !payback) continue;
-    returned.set(
-      charge.id,
-      Math.min(Math.abs(charge.amountCents), (returned.get(charge.id) ?? 0) + payback.amountCents),
-    );
-    folded.add(payback.id);
-  }
+  const links = (snapshot.paybackLinks ?? []).filter(
+    (l) => l.confirmed && byId.has(l.chargeId) && byId.has(l.paybackId),
+  );
+  const folded = new Set(links.map((l) => l.paybackId));
+  const charges = new Set(links.map((l) => l.chargeId));
   return transactions
     .filter((t) => !folded.has(t.id))
-    .map((t) =>
-      returned.has(t.id) ? { ...t, amountCents: t.amountCents + (returned.get(t.id) ?? 0) } : t,
-    );
+    .map((t) => {
+      const net = charges.has(t.id) ? paybackNet(t, links, byId) : null;
+      return net ? { ...t, amountCents: t.amountCents + net.paybackCents } : t;
+    });
 };
 
 export const netTransactions = (snapshot: Snapshot): Transaction[] => {

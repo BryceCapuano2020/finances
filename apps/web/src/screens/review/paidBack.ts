@@ -1,5 +1,5 @@
-import type { PaybackLink } from "@finances/core";
-import { paybackFor, paybackNet } from "../../lib/paybacks.ts";
+import { type PaybackLink, paybackNet } from "@finances/core";
+import { paybackFor } from "../../lib/paybacks.ts";
 import type { ReviewTransaction } from "./contract.ts";
 
 export const paidBackCents = (

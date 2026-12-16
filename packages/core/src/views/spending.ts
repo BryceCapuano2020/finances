@@ -1,8 +1,10 @@
 import { type CalendarDay, calendarMonth } from "../budget/calendar.ts";
 import { breakdownView } from "../budget/hero.ts";
 import { roundedToDollars } from "../budget/round.ts";
-import { monthEnd } from "../dates.ts";
-import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
+import { countedSpending } from "../budget/spend.ts";
+import { monthEnd, monthOf } from "../dates.ts";
+import type { IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
+import { parentId } from "../splits/index.ts";
 import { shownCents, sumCents, totalShownCents, type ViewOptions } from "./rounding.ts";
 
 export interface CalendarDayView extends CalendarDay {
@@ -49,4 +51,79 @@ export const calendarView = (
     totalCents: breakdownView(snapshot, `${month}-01`, monthEnd(month), { whole }).totalCents,
     futureBillCents: totalShownCents(future, whole),
   };
+};
+
+const countedCache = new WeakMap<Snapshot, Map<IsoMonth, Transaction[]>>();
+
+const countedIn = (snapshot: Snapshot, month: IsoMonth): Transaction[] => {
+  const months = countedCache.get(snapshot) ?? new Map<IsoMonth, Transaction[]>();
+  countedCache.set(snapshot, months);
+  const known = months.get(month);
+  if (known) return known;
+  const counted = countedSpending(snapshot, month, true);
+  months.set(month, counted);
+  return counted;
+};
+
+export const countedByParent = (
+  snapshot: Snapshot,
+  months: Iterable<IsoMonth>,
+): Map<string, number> => {
+  const amounts = new Map<string, number>();
+  for (const month of new Set(months)) {
+    for (const t of countedIn(snapshot, month)) {
+      const id = parentId(t.id);
+      amounts.set(id, (amounts.get(id) ?? 0) + t.amountCents);
+      if (t.id !== id) amounts.set(t.id, t.amountCents);
+    }
+  }
+  return amounts;
+};
+
+export const countedSpentCents = (
+  snapshot: Snapshot,
+  rowIds: Iterable<string>,
+  month: IsoMonth,
+): number => {
+  const amounts = countedByParent(snapshot, [month]);
+  let spent = 0;
+  for (const id of rowIds) spent -= amounts.get(id) ?? 0;
+  return spent;
+};
+
+type ListedRow = Pick<Transaction, "id" | "date" | "amountCents">;
+
+export interface DayTotals {
+  totals: Map<IsoDate, number>;
+  rows: Map<string, number>;
+  partial: Set<string>;
+}
+
+export const dayTotals = (
+  snapshot: Snapshot,
+  rows: readonly ListedRow[],
+  { whole = true }: ViewOptions = {},
+): DayTotals => {
+  const amounts = countedByParent(
+    snapshot,
+    rows.map((t) => monthOf(t.date)),
+  );
+  const shown: DayTotals = { totals: new Map(), rows: new Map(), partial: new Set() };
+  const days = new Map<IsoDate, ListedRow[]>();
+  for (const t of rows) if (amounts.has(t.id)) days.set(t.date, [...(days.get(t.date) ?? []), t]);
+  for (const [date, counted] of days) {
+    for (const t of counted) {
+      const cents = amounts.get(t.id) ?? 0;
+      shown.rows.set(t.id, shownCents(cents, whole));
+      if (cents !== t.amountCents) shown.partial.add(t.id);
+    }
+    shown.totals.set(
+      date,
+      totalShownCents(
+        counted.map((t) => -(amounts.get(t.id) ?? 0)),
+        whole,
+      ),
+    );
+  }
+  return shown;
 };

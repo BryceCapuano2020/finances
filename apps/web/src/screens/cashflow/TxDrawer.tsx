@@ -1,7 +1,7 @@
-import { parentId } from "@finances/core";
+import { parentId, paybackNet } from "@finances/core";
 import { useData } from "../../data.tsx";
 import { useEditors } from "../../hooks/useEditors.ts";
-import { chargesBefore, paybackFor, paybackNet } from "../../lib/paybacks.ts";
+import { chargesBefore, paybackFor } from "../../lib/paybacks.ts";
 import { Panel } from "../transactions/Panel.tsx";
 
 export const TxDrawer = ({ id, onClose }: { id: string; onClose(): void }) => {
