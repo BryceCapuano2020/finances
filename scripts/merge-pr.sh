@@ -21,6 +21,8 @@ common="$(git rev-parse --path-format=absolute --git-common-dir)"
 main_checkout="$(dirname "$common")"
 lock="$common/merge-pr.lock"
 logdir="$common/merge-logs"
+verify_repo=BryceCapuano2020/finances-verify
+verify_dir="$common/finances-verify"
 logmain="$logdir/pr-$(IFS=-; echo "${prs[*]}")-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$logdir"
 exec > >(tee -a "$logmain.log") 2>&1
@@ -120,8 +122,16 @@ weakened_tests() {
 
 touches_product() { git -C "$root" diff --name-only "$1" "$2" | grep -qE '^(apps|packages)/'; }
 
+sync_verify() {
+  if [ -d "$verify_dir/.git" ]; then git -C "$verify_dir" pull -q --ff-only; else gh repo clone "$verify_repo" "$verify_dir" -- -q; fi >/dev/null 2>&1 ||
+    echo "Could not sync $verify_repo. Using local verdicts and holdouts only." >&2
+}
+
+holdout_dir() { if [ -d "$verify_dir/holdout/$1" ]; then echo "$verify_dir/holdout/$1"; else echo "$common/holdout/$1"; fi; }
+
 verdict_of() {
   local file="$logdir/verdicts/$1.md"
+  [ -f "$file" ] || file="$verify_dir/verdicts/$1.md"
   [ -f "$file" ] || { echo none; return; }
   sed -nE 's/^Verdict: (PASS|FAIL)$/\1/p' "$file" | head -n 1 | grep . || echo unreadable
 }
@@ -131,6 +141,7 @@ feature_of() {
   gh pr view "$pr" --json labels,body --jq '([.labels[].name | select(startswith("feature:")) | ltrimstr("feature:")] + [.body | scan("(?m)^Feature: *([a-z0-9-]+)") | .[0]]) | unique | .[]'
 }
 
+sync_verify
 refs=()
 verdicts=()
 features=()
@@ -167,14 +178,14 @@ for i in "${!prs[@]}"; do
     verdict="$(verdict_of "$head")"
     case "$verdict" in
       PASS) ;;
-      none) echo "PR $pr has no review verdict for $head. A verifier writes $logdir/verdicts/$head.md with the line 'Verdict: PASS'." >&2; exit 1 ;;
+      none) echo "PR $pr has no review verdict for $head. A verifier writes $logdir/verdicts/$head.md or verdicts/$head.md in $verify_repo with the line 'Verdict: PASS'." >&2; exit 1 ;;
       *) echo "PR $pr review verdict for $head is $verdict. Not merging it." >&2; exit 1 ;;
     esac
   fi
   verdicts+=("$verdict")
   feature="$(feature_of "$pr" | tr '\n' ' ')"
   for name in $feature; do
-    ls "$common/holdout/$name/"*.e2e.ts >/dev/null 2>&1 || { echo "PR $pr names feature $name, but $common/holdout/$name has no .e2e.ts holdout tests." >&2; exit 1; }
+    ls "$(holdout_dir "$name")/"*.e2e.ts >/dev/null 2>&1 || { echo "PR $pr names feature $name, but $(holdout_dir "$name") has no .e2e.ts holdout tests." >&2; exit 1; }
   done
   features+=("$feature")
   if git -C "$root" merge-tree --write-tree origin/main "$head" >/dev/null 2>&1; then
@@ -316,7 +327,7 @@ add_holdouts() {
   for i in "${kept[@]}"; do
     for name in ${features[$i]}; do
       mkdir -p "$work-e2e/apps/web/e2e/holdout/$name"
-      cp "$common/holdout/$name/"* "$work-e2e/apps/web/e2e/holdout/$name/"
+      cp "$(holdout_dir "$name")/"*.ts "$work-e2e/apps/web/e2e/holdout/$name/"
       echo "Running holdout tests for $name."
     done
   done
