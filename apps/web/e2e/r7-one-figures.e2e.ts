@@ -194,12 +194,16 @@ const planRowChips = async (page: Page): Promise<number> => {
 const within = (a: number, b: number, tolerance: number) =>
   expect(Math.abs(a - b)).toBeLessThanOrEqual(tolerance);
 
+const settled = (page: Page) =>
+  page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
+
 test("hiding a category in Settings leaves every figure where it was", async ({ page }) => {
   await openDemo(page, `/budget?p=${DEC}`);
   const planBefore = await planAverage(page);
   await goTo(page, `/spending?p=${DEC}`);
   const spent = await page.locator(".hero-number").innerText();
   const avg = await endLabel(page, "Avg month");
+  await settled(page);
   const side = await page.locator("aside, nav").first().innerText();
   await goTo(page, "/settings/categories");
   await page.getByRole("button", { name: "Groceries", exact: true }).click();
@@ -209,7 +213,7 @@ test("hiding a category in Settings leaves every figure where it was", async ({ 
   await goTo(page, `/spending?p=${DEC}`);
   await expect(page.locator(".hero-number")).toHaveText(spent);
   expect(await endLabel(page, "Avg month")).toBe(avg);
-  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
+  await settled(page);
   expect(await page.locator("aside, nav").first().innerText()).toBe(side);
   await goTo(page, `/budget?p=${DEC}`);
   await expect(planRow(page, "Groceries")).toHaveCount(0);
