@@ -14,7 +14,7 @@ import { useData } from "../data.tsx";
 import { useEditors } from "../hooks/useEditors.ts";
 import { countedAmounts, dayShown, spentOf } from "../lib/countedList.ts";
 import { monthLabel } from "../lib/dates.ts";
-import { formatDollars } from "../lib/format.ts";
+import { formatNet } from "../lib/format.ts";
 import { groupByDay } from "../lib/groupByDay.ts";
 import { paramsToQuery, queryToParams } from "../lib/hashRoute.ts";
 import { coreSnapshot, displayName, type Transaction } from "../lib/merchant.ts";
@@ -301,7 +301,7 @@ export const Transactions = () => {
       {countedMonth ? (
         <div className="hero-fig">
           <div className="label">Spent in {monthLabel(countedMonth)}</div>
-          <div className="num value">{formatDollars(spent)}</div>
+          <div className={`num value ${spent < 0 ? "pos" : ""}`}>{formatNet(spent)}</div>
         </div>
       ) : null}
       {countedMonth ? (
