@@ -35,6 +35,9 @@ export const FixedChecklist = ({
   const { today } = useData();
   if (!section || rows.length === 0) return null;
   const billOf = (id: string) => bills.find((b) => b.categoryId === id);
+  const dueOf = (r: PlanRow) => billOf(r.id)?.dueDate ?? "9";
+  const byDue = (a: PlanRow, b: PlanRow) =>
+    dueOf(a).localeCompare(dueOf(b)) || a.name.localeCompare(b.name);
   const status = (b: BillRowView | undefined) =>
     !b ? null : b.paid ? "paid" : b.dueDate < today ? "late" : null;
   return (
@@ -48,7 +51,7 @@ export const FixedChecklist = ({
       flush
     >
       <PlanTable label="Bills" heads={["Name", "Due", "Amount", "Status"]} editing={editing}>
-        {rows.map((r) => {
+        {[...rows].sort(byDue).map((r) => {
           const bill = billOf(r.id);
           return (
             <tr key={r.id} className={`plan-row plan-bill ${off.includes(r.id) ? "off" : ""}`}>
