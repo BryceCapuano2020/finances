@@ -1,18 +1,21 @@
-import { type ChangeBatch, type ChangeRow, netOutSession } from "@finances/core";
+import { type ChangeBatch, type ChangeRow, inverseRows, netOutSession } from "@finances/core";
 import type { ChangeLog } from "./capture.ts";
-import { changeBatch } from "./read.ts";
+import { changeBatch, toChangeRows } from "./read.ts";
 import { type Overlay, planUndo, type UndoOptions, type UndoPlan, undoStatements } from "./undo.ts";
 
 export type SessionUndoOutcome =
   | { kind: "missing" }
   | { kind: "sync" }
   | { kind: "undone" }
+  | { kind: "preview"; rows: ChangeRow[]; skipped: ChangeRow[] }
   | { kind: "stale"; rows: ChangeRow[] }
   | { kind: "done"; batches: ChangeBatch[]; skipped: ChangeRow[] };
 
 export interface SessionUndoOptions extends UndoOptions {
   /** Written in the same D1 batch as the undo, so both land or neither does. */
   also?: D1PreparedStatement[];
+  /** Plans the whole session as one undo would, writes nothing and returns the rows it would restore. */
+  dryRun?: boolean;
   /** Checked against every batch of the session, inside the write. A refusal reads as missing. */
   allowBatch?: (batch: ChangeBatch) => Promise<boolean>;
 }
@@ -42,7 +45,7 @@ export const undoSession = async (
   db: D1Database,
   log: ChangeLog,
   sessionId: string,
-  { also = [], allowBatch, ...options }: SessionUndoOptions = {},
+  { also = [], allowBatch, dryRun = false, ...options }: SessionUndoOptions = {},
 ): Promise<SessionUndoOutcome> => {
   const all = await sessionBatches(db, sessionId);
   if (allowBatch) {
@@ -62,6 +65,16 @@ export const undoSession = async (
       plans.push(planned.plan);
       skipped.push(...planned.plan.skipped);
     }
+  }
+  if (dryRun) {
+    if (!all.length) return { kind: "missing" };
+    if (!plans.length)
+      return skipped.length ? { kind: "stale", rows: skipped } : { kind: "undone" };
+    return {
+      kind: "preview",
+      rows: plans.flatMap((p) => inverseRows({ ...p.batch, rows: p.fresh.flatMap(toChangeRows) })),
+      skipped,
+    };
   }
   const undoIds = plans.map(() => crypto.randomUUID());
   const statements = [

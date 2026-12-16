@@ -1,6 +1,5 @@
 import type { Category, SplitLine } from "@finances/core";
-import { signed } from "../../lib/format.ts";
-import { plannedLabel } from "../../lib/moneyInput.ts";
+import { formatCents, signed } from "../../lib/format.ts";
 import { SplitEditor } from "./SplitEditor.tsx";
 
 export const SplitSection = ({
@@ -45,7 +44,7 @@ export const SplitSection = ({
           <span>
             {l.categoryId ? (names.get(l.categoryId) ?? "Uncategorized") : "Uncategorized"}
           </span>
-          <span className="num">{signed(l.amountCents, plannedLabel)}</span>
+          <span className="num">{signed(l.amountCents, formatCents)}</span>
         </div>
       ))}
       <span className="split-actions">

@@ -12,6 +12,7 @@ import { useAction } from "../hooks/useAction.ts";
 import { useEditorParam } from "../hooks/useEditorParam.ts";
 import { delayedCommit } from "../lib/delayedCommit.ts";
 import { saveCategory } from "../lib/edits.ts";
+import { forgetMerge, recordMerge } from "../lib/mergedCategories.ts";
 import { CategoryForm } from "./categories/CategoryForm.tsx";
 import { CategoryTable } from "./categories/CategoryTable.tsx";
 import { mergeCategoryInto } from "./categories/merge.ts";
@@ -152,6 +153,7 @@ export const Categories = () => {
     drafts.current.delete(editing ?? "");
     choose(null);
     focusRow(intoId);
+    recordMerge(from.id, intoId);
     editSnapshot(
       (s) => mergeCategoryInto(s, from.id, intoId),
       () => Promise.resolve(),
@@ -164,6 +166,7 @@ export const Categories = () => {
       onExpire: pending.settle,
       run: () => {
         pending.cancel();
+        forgetMerge(from.id);
         editSnapshot(
           () => before,
           () => Promise.resolve(),

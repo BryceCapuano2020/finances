@@ -5,6 +5,7 @@ import { nearText } from "./fuzzy.ts";
 import { buildHash, parseHash, ROOMS, transactionHref } from "./hashRoute.ts";
 import { merchantKey, rowTitle, type Transaction } from "./merchant.ts";
 import { commandItems, type PaletteCommand } from "./paletteCommands.ts";
+import { withoutPostedTwins } from "./transactionFilters.ts";
 
 export interface PaletteItem {
   kind: "page" | "action" | "setting" | "category" | "account" | "merchant" | "transaction";
@@ -167,7 +168,7 @@ export const paletteResults = (query: string, data: PaletteData): PaletteItem[] 
   if (!q) return PAGES;
   const has = (text: string) => squash(text).includes(q) || nearText(q, text);
   const institutions = new Map((data.accounts ?? []).map((a) => [a.id, a.institution]));
-  const titled = data.transactions.map((t) => ({
+  const titled = withoutPostedTwins(data.transactions).map((t) => ({
     t,
     row: rowTitle(t, institutions.get(t.accountId) ?? ""),
   }));

@@ -30,6 +30,12 @@ const captures = (from: string, into: string) => [
     into,
     from,
   ),
+  capture(
+    "transaction_splits",
+    `SELECT transaction_id AS k0 FROM transaction_splits
+     WHERE EXISTS (SELECT 1 FROM json_each(lines_json) WHERE json_extract(value, '$.categoryId') = ?)`,
+    from,
+  ),
   capture("rules", "SELECT id AS k0 FROM rules"),
   capture("budget_settings", "SELECT id AS k0 FROM budget_settings"),
   capture("saved_filters", "SELECT id AS k0 FROM saved_filters"),
@@ -111,6 +117,16 @@ export const ledgerCategoryMerge = (db: D1Database, log: ChangeLog): LedgerCateg
           "UPDATE transaction_overrides SET category_id = ? WHERE category_id = ?",
           intoId,
           fromId,
+        ),
+        update(
+          `UPDATE transaction_splits SET lines_json = (
+             SELECT json_group_array(
+               CASE WHEN json_extract(value, '$.categoryId') = ?1
+                 THEN json_set(value, '$.categoryId', ?2) ELSE json(value) END)
+             FROM json_each(lines_json))
+           WHERE EXISTS (SELECT 1 FROM json_each(lines_json) WHERE json_extract(value, '$.categoryId') = ?1)`,
+          fromId,
+          intoId,
         ),
         update(
           "UPDATE recurring_streams SET category_id = ? WHERE category_id = ?",

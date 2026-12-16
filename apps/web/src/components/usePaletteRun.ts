@@ -5,6 +5,7 @@ import { patchAccount } from "../lib/accountEdits.ts";
 import { delayedCommit } from "../lib/delayedCommit.ts";
 import { saveCategory } from "../lib/edits.ts";
 import type { Transaction } from "../lib/merchant.ts";
+import { forgetMerge, recordMerge } from "../lib/mergedCategories.ts";
 import type { PaletteCommand } from "../lib/paletteCommands.ts";
 import { mergeCategoryInto } from "../screens/categories/merge.ts";
 import { type ToastApi, useToast } from "./Toast.tsx";
@@ -68,6 +69,7 @@ const runner = ({ snapshot, demo, editSnapshot, refresh }: Data, toast: ToastApi
 
   const mergeCategory = (c: Extract<PaletteCommand, { type: "merge-category" }>) => {
     const before = snapshot;
+    recordMerge(c.fromId, c.intoId);
     editSnapshot(
       (s) => mergeCategoryInto(s, c.fromId, c.intoId),
       () => Promise.resolve(),
@@ -81,6 +83,7 @@ const runner = ({ snapshot, demo, editSnapshot, refresh }: Data, toast: ToastApi
       onExpire: pending.settle,
       run: () => {
         pending.cancel();
+        forgetMerge(c.fromId);
         editSnapshot(
           () => before,
           () => Promise.resolve(),

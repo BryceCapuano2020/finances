@@ -61,6 +61,7 @@ export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
     savedFilters(): Promise<SavedFilter[]>;
     budgetSettings(): Promise<StoredBudgetSettings>;
     transactionById(id: string): Promise<Transaction | null>;
+    splitTransactionsIn(categoryId: string): Promise<Transaction[]>;
     categoryExists(id: string): Promise<boolean>;
     categoryKind(id: string): Promise<CategoryKind | null>;
   };
@@ -100,6 +101,11 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
   const accounts = () =>
     all(toAccount, "SELECT * FROM accounts WHERE source <> 'snaptrade' ORDER BY id");
 
+  const transactionById = async (id: string) => {
+    const [row] = await all(toTransaction, `${transactionSelect} WHERE t.id = ?`, id);
+    return row ?? null;
+  };
+
   return {
     accounts,
     rules: allRules,
@@ -115,10 +121,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
       );
     },
 
-    async transactionById(id) {
-      const [row] = await all(toTransaction, `${transactionSelect} WHERE t.id = ?`, id);
-      return row ?? null;
-    },
+    transactionById,
 
     accountBalances: () => all(toDatedBalance, balancesSql),
     investmentFlows: (from, to) => investmentFlows(db, from, to),
@@ -133,6 +136,18 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
     tags,
     savedFilters: () => all(toSavedFilter, "SELECT * FROM saved_filters ORDER BY name, id"),
     budgetSettings: readBudgetSettings,
+
+    async splitTransactionsIn(categoryId) {
+      const { results } = await db
+        .prepare(
+          `SELECT transaction_id AS id FROM transaction_splits
+           WHERE EXISTS (SELECT 1 FROM json_each(lines_json) WHERE json_extract(value, '$.categoryId') = ?)`,
+        )
+        .bind(categoryId)
+        .all<{ id: string }>();
+      const found = await Promise.all(results.map((r) => transactionById(r.id)));
+      return found.filter((t): t is Transaction => t !== null);
+    },
 
     async categoryKind(id) {
       const row = await db

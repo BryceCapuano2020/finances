@@ -13,7 +13,7 @@ import {
 import { ok } from "../../contract.ts";
 import { commandTool } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
-import { resolveMany } from "./refs.ts";
+import { accountsOf, resolveMany } from "./refs.ts";
 
 const HISTORY_DAYS = 730;
 
@@ -76,7 +76,10 @@ export const saveRuleTool = commandTool<RuleArgs, RuleInput>({
   command: saveRule,
   async prepare(args, ctx) {
     const snapshot = await ctx.ledger.snapshot(addDays(ctx.today, -HISTORY_DAYS), ctx.today);
-    const criteria = camelKeys(args.criteria) as Rule["criteria"];
+    const given = camelKeys(args.criteria) as Rule["criteria"];
+    const accounts = resolveMany(accountsOf(snapshot), given.accountIds ?? [], "account");
+    if (!accounts.ok) return accounts;
+    const criteria = given.accountIds ? { ...given, accountIds: accounts.value } : given;
     const actions = resolveActions(snapshot, camelKeys(args.actions) as Rule["actions"]);
     if (!actions.ok) return actions;
     const id = args.id ?? `manual:${crypto.randomUUID()}`;
