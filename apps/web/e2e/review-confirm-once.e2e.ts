@@ -88,7 +88,10 @@ for (const size of sizes) {
 test.describe("touch at 390", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  const tapsAt = async (page: Page, gaps: number[]) => {
+  const MAX_GAP_MS = 300;
+  const ATTEMPTS = 5;
+
+  const tapBurst = async (page: Page, gaps: number[]) => {
     const box = await confirm(page).boundingBox();
     if (!box) throw new Error("no Confirm box");
     const x = box.x + box.width / 2;
@@ -104,10 +107,29 @@ test.describe("touch at 390", () => {
       await page.touchscreen.tap(x, y);
     }
     const at = await page.evaluate(() => (window as unknown as { __at: number[] }).__at);
-    for (const [i, t] of at.slice(1).entries()) expect(t - (at[i] ?? 0)).toBeLessThan(300);
-    await expect(page.locator(".rv-progress .done")).toHaveCount(1);
-    await page.waitForTimeout(500);
-    await expect(page.locator(".rv-progress .done")).toHaveCount(1);
+    return at.slice(1).map((t, i) => Math.round(t - (at[i] ?? 0)));
+  };
+
+  const tapsAt = async (page: Page, gaps: number[]) => {
+    const tried: number[][] = [];
+    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+      if (attempt > 0) {
+        await page.reload();
+        await page.locator("main h1").waitFor();
+      }
+      const measured = await tapBurst(page, gaps);
+      if (measured.some((gap) => gap >= MAX_GAP_MS)) {
+        tried.push(measured);
+        continue;
+      }
+      await expect(page.locator(".rv-progress .done")).toHaveCount(1);
+      await page.waitForTimeout(500);
+      await expect(page.locator(".rv-progress .done")).toHaveCount(1);
+      return;
+    }
+    throw new Error(
+      `machine too slow to tap in time: all ${ATTEMPTS} attempts had a click gap of ${MAX_GAP_MS} ms or more. Measured gaps (ms) per attempt: ${tried.map((g) => `[${g.join(", ")}]`).join(" ")}`,
+    );
   };
 
   const bursts: [string, number[]][] = [
