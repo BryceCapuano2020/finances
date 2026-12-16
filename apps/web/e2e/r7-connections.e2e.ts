@@ -29,7 +29,7 @@ test("demo connect and sign in controls are inert and never leave the app", asyn
 test("the page shows one state per bank", async ({ page }) => {
   await openDemo(page, "/settings/connections");
   await expect(page.getByRole("heading", { name: "Plaid" })).toHaveCount(0);
-  await expect(banks(page)).toHaveCount(10);
+  await expect(banks(page)).toHaveCount(11);
   for (const row of await banks(page).all())
     await expect(row.locator(".chip").first()).toBeVisible();
   await expect(
@@ -78,9 +78,9 @@ test("removing a bank offers Undo instead of a dialog", async ({ page }) => {
   await openDemo(page, "/settings/connections");
   const rows = banks(page);
   await rowOf(page, "Pinecrest Mortgage").getByRole("button", { name: "Remove" }).click();
-  await expect(rows).toHaveCount(9);
-  await page.getByRole("button", { name: "Undo" }).click();
   await expect(rows).toHaveCount(10);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(rows).toHaveCount(11);
   expect(dialogs).toBe(0);
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maskOf, matchAccounts } from "./match-accounts.ts";
+import { maskOf, matchAccounts, nothingToMatch } from "./match-accounts.ts";
 import type { MatchableAccount } from "./types.ts";
 
 const account = (over: Partial<MatchableAccount>): MatchableAccount => ({
@@ -96,5 +96,41 @@ describe("matchAccounts", () => {
     expect(matchAccounts(plaid, monarch)).toEqual([
       { kind: "ambiguous", plaid: "p1", candidates: ["m2", "m1"] },
     ]);
+  });
+});
+
+describe("nothingToMatch", () => {
+  const card = account({ id: "p1", name: "Rewards Card", type: "credit", mask: "4821" });
+
+  it("is true with no Monarch account at all", () => {
+    expect(nothingToMatch([card], [])).toBe(true);
+  });
+
+  it("is true when every Monarch account is at another bank or type", () => {
+    const other = [
+      account({ id: "m1", institution: "Other Credit Union", type: "credit" }),
+      account({ id: "m2", type: "cash" }),
+    ];
+    expect(nothingToMatch([card], other)).toBe(true);
+  });
+
+  it("is false when any Monarch account fits, open, closed or already linked alike", () => {
+    expect(nothingToMatch([card], [account({ id: "m1", type: "credit", mask: "4821" })])).toBe(
+      false,
+    );
+    expect(nothingToMatch([card], [account({ id: "m1", type: "credit", mask: "9999" })])).toBe(
+      true,
+    );
+    expect(nothingToMatch([card], [account({ id: "m1", type: "credit", mask: null })])).toBe(false);
+  });
+
+  it("is false when one of several accounts fits", () => {
+    const plaid = [card, account({ id: "p2", name: "Checking", type: "cash", mask: "7310" })];
+    const monarch = [account({ id: "m1", type: "cash", mask: "7310" })];
+    expect(nothingToMatch(plaid, monarch)).toBe(false);
+  });
+
+  it("is true for an empty item", () => {
+    expect(nothingToMatch([], [account({ id: "m1" })])).toBe(true);
   });
 });

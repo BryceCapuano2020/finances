@@ -48,7 +48,13 @@ export const demoLinkPreview = (itemId: string): LinkPreview => ({
           row("l3", "2030-12-09", "Transfer to savings", -200),
         ],
       },
-      newHistory: 118,
+      figures: [
+        { key: "sure", count: 412 },
+        { key: "likely", count: 2 },
+        { key: "onlyIngot", count: 2 },
+        { key: "onlyBank", count: 3 },
+        { key: "added", count: 118 },
+      ],
       tieOut: { account: "plaid-cash", ties: true, difference_cents: 0 },
     },
     {
@@ -67,7 +73,10 @@ export const demoLinkPreview = (itemId: string): LinkPreview => ({
       monarchAccount: null,
       adopted: { sure: 640, likely: [] },
       unmatched: { plaid: 0, monarch: 0, plaidRows: [], monarchRows: [] },
-      newHistory: 203,
+      figures: [
+        { key: "sure", count: 640 },
+        { key: "added", count: 203 },
+      ],
       tieOut: { account: "plaid-rewards", ties: false, difference_cents: 2300 },
     },
     {
@@ -79,7 +88,7 @@ export const demoLinkPreview = (itemId: string): LinkPreview => ({
       monarchAccount: null,
       adopted: { sure: 0, likely: [] },
       unmatched: { plaid: 0, monarch: 0, plaidRows: [], monarchRows: [] },
-      newHistory: 96,
+      figures: [{ key: "added", count: 96 }],
       tieOut: null,
     },
   ],

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, errorMessage, getJson, postJson } from "../api.ts";
 import { useData } from "../data.tsx";
 import {
@@ -21,9 +21,17 @@ export interface LinkProgress {
 
 const POLL_MS = 1_500;
 const NO_PROGRESS: LinkProgress = { done: 0, total: 0, error: null };
+const DEMO_STOPPED: LinkProgress = {
+  status: "linking",
+  done: 3,
+  total: 8,
+  error: "The bank took too long to answer",
+};
 
 export const useLinkReview = (itemId: string) => {
-  const { demo, edit, refresh, allAccounts, nowMs } = useData();
+  const { demo, edit, refresh, allAccounts, nowMs, plaidItems } = useData();
+  const items = useRef(plaidItems);
+  items.current = plaidItems;
   const [status, setStatus] = useState<ReviewStatus>("loading");
   const [preview, setPreview] = useState<LinkPreview | null>(null);
   const [picks, setPicks] = useState<Picks>({});
@@ -38,8 +46,10 @@ export const useLinkReview = (itemId: string) => {
     setStatus("loading");
     setPreview(null);
     setError("");
+    const demoLinking =
+      demo && items.current.some((i) => i.itemId === itemId && i.status === "linking");
     const linking: Promise<LinkProgress | null> = demo
-      ? Promise.resolve(null)
+      ? Promise.resolve(demoLinking ? DEMO_STOPPED : null)
       : getJson<LinkProgress>(`${base}/link`).catch(() => null);
     const source = linking.then<LinkProgress | LinkPreview>((state) =>
       state?.status === "linking"
@@ -129,6 +139,7 @@ export const useLinkReview = (itemId: string) => {
   const finishLinking = async () => {
     setBusy(true);
     try {
+      if (demo) return await settle("confirm", "saved");
       const state = await postJson<LinkProgress>(`${base}/confirm`, { matches: {} });
       if (!linked({ ...state, error: null })) load();
     } catch (e) {

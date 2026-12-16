@@ -1,10 +1,12 @@
 export { MAX_SYNC_ROWS } from "./args.ts";
 export * from "./fields.ts";
-export { maskOf, matchAccounts } from "./match-accounts.ts";
+export * from "./link-figures.ts";
+export { maskOf, matchAccounts, nothingToMatch } from "./match-accounts.ts";
 export { matchRows } from "./match-rows.ts";
 export type { MergePair, MergeResult, OnConflict } from "./merge.ts";
 export * from "./pair-rows.ts";
 export { accountTieOut, type TieOutInput } from "./tie-out.ts";
 export { clearTombstone, isBankId, writeTombstone } from "./tombstone.ts";
 export * from "./types.ts";
+export * from "./waiting.ts";
 export { looselySame } from "./words.ts";

@@ -23,31 +23,24 @@ test.describe("link review", () => {
   test("shows the bank, each account, its figures and the tie out", async ({ page }) => {
     await openDemo(page, REVIEW);
     await expect(page.locator("main h1")).toHaveText("Harbor Card");
-    await expect(page.getByText("3 accounts found")).toBeVisible();
+    await expect(page.getByText(/accounts? found/)).toHaveCount(0);
     await expect(page.locator(".px-acct")).toHaveCount(3);
     const cash = account(page, "Harbor Cash Card");
-    for (const label of [
-      "Sure matches",
-      "Likely matches",
-      "Unmatched ledger",
-      "Unmatched bank",
-      "New history",
-      "Balance",
-    ])
+    for (const label of ["Matched", "Likely", "Only in Ingot", "Only at bank", "Added", "Balance"])
       await expect(cash.locator(".px-fig").getByText(label, { exact: true })).toBeVisible();
-    await expect(cash.locator(".px-fig", { hasText: "Sure matches" })).toContainText("412");
-    await expect(cash).toContainText("Ties");
+    await expect(cash.locator(".px-fig", { hasText: "Matched" })).toContainText("412");
+    await expect(cash).toContainText("Agrees");
     await expect(account(page, "Harbor Rewards Visa")).toContainText("Off by $23");
     const savings = account(page, "Harbor Savings");
     await expect(savings.locator(".px-fig").getByText("Balance", { exact: true })).toHaveCount(0);
-    await expect(savings).not.toContainText("Ties");
+    await expect(savings).not.toContainText("Agrees");
     await expect(page.locator("main")).not.toContainText(/cost/i);
   });
 
   test("Confirm waits until every account has a match", async ({ page }) => {
     await openDemo(page, REVIEW);
     await expect(confirm(page)).toBeDisabled();
-    await expect(page.getByText("1 needs a match")).toBeVisible();
+    await expect(page.getByText("1 to pick")).toBeVisible();
     const cash = account(page, "Harbor Cash Card");
     await expect(cash.getByRole("radio", { name: "Harbor Cash Card" })).toBeChecked();
     const rewards = account(page, "Harbor Rewards Visa");
@@ -64,9 +57,9 @@ test.describe("link review", () => {
     await openDemo(page, REVIEW);
     const cash = account(page, "Harbor Cash Card");
     await cash.getByText("Rows").click();
-    await expect(cash.getByRole("heading", { name: "Likely matches" })).toBeVisible();
-    await expect(cash.getByRole("heading", { name: "Only in the ledger" })).toBeVisible();
-    await expect(cash.getByRole("heading", { name: "Only at the bank" })).toBeVisible();
+    await expect(cash.getByRole("heading", { name: "Likely" })).toBeVisible();
+    await expect(cash.getByRole("heading", { name: "Only in Ingot" })).toBeVisible();
+    await expect(cash.getByRole("heading", { name: "Only at bank" })).toBeVisible();
     await expect(cash.getByRole("row", { name: /Lantern Cafe/ }).first()).toContainText("$21");
     const accept = cash.getByRole("checkbox", { name: /Lantern Cafe/ });
     await expect(accept).toBeChecked();
@@ -85,17 +78,17 @@ test.describe("link review", () => {
     await expect(likely).toContainText("$21");
     await expect(likely).toContainText("$18");
     await expect(likely).not.toContainText("-");
-    const ledgerTable = cash.locator(".px-sect", { hasText: "Only in the ledger" });
+    const ledgerTable = cash.locator(".px-sect", { hasText: "Only in Ingot" });
     const deposit = ledgerTable.getByRole("row", { name: /Cash deposit/ });
     await expect(deposit).toContainText("+$80");
     await expect(deposit.locator(".pos")).toHaveText("+$80");
     const transfer = ledgerTable.getByRole("row", { name: /Transfer to savings/ });
     await expect(transfer).toContainText("$200");
     await expect(transfer).not.toContainText(/[+-]/);
-    const likelyRows = cash.locator(".px-sect", { hasText: "Likely matches" }).locator("tbody tr");
+    const likelyRows = cash.locator(".px-sect", { hasText: "Likely" }).locator("tbody tr");
     await expect(likelyRows.first()).toContainText("Lantern Cafe");
     await expect(likelyRows.last()).toContainText("Harbor Gas");
-    const bankRows = cash.locator(".px-sect", { hasText: "Only at the bank" }).locator("tbody tr");
+    const bankRows = cash.locator(".px-sect", { hasText: "Only at bank" }).locator("tbody tr");
     await expect(bankRows).toHaveText([
       /Dec 9.*Bike Works/,
       /Dec 8.*Corner Deli/,

@@ -4,6 +4,7 @@ import {
   type AccountTieOut,
   accountTieOut,
   type BankRow,
+  linkFigures,
   type MatchableAccount,
   type MatchableRow,
   matchAccounts,
@@ -33,6 +34,13 @@ export interface Fetched {
   historyReady: boolean;
   details: ReturnType<typeof accountDetailsById>;
 }
+
+export const fetchAccounts = async (api: PlaidApi, item: PlaidItem, now: Date) => {
+  const { accounts } = await api<{ accounts: PlaidAccount[] }>("/accounts/get", {
+    access_token: item.accessToken,
+  });
+  return mapAccounts(accounts, item.institutionName, now.toISOString());
+};
 
 export const fetchItem = async (api: PlaidApi, item: PlaidItem, now: Date): Promise<Fetched> => {
   const body = { access_token: item.accessToken };
@@ -64,6 +72,15 @@ export const monarchAccounts = async (db: D1Database): Promise<MatchableAccount[
       .all<MatchableAccount>()
   ).results;
 
+export const allMonarchAccounts = async (db: D1Database): Promise<MatchableAccount[]> =>
+  (
+    await db
+      .prepare(
+        "SELECT id, name, institution, type, mask, balance_cents FROM accounts WHERE source = 'monarch'",
+      )
+      .all<MatchableAccount>()
+  ).results;
+
 const linkedMonarch = async (db: D1Database, plaidIds: string[]) =>
   new Map(
     (
@@ -88,7 +105,7 @@ const monarchRows = async (db: D1Database, accountId: string): Promise<Matchable
       .all<MonarchRow>()
   ).results.map((r) => ({ ...r, pending: r.pending === 1 }));
 
-const matchable = (a: Account): MatchableAccount => ({
+export const matchable = (a: Account): MatchableAccount => ({
   id: a.id,
   name: a.name,
   institution: a.institution,
@@ -190,7 +207,7 @@ const summary =
       monarchRows: briefs(kept, matches?.unmatched_monarch ?? []),
     },
     olderMonarch: matches?.older_monarch.length ?? 0,
-    newHistory: matches ? matches.history.length : rows.length,
+    figures: linkFigures(matches, rows.length),
     tieOut,
   });
 

@@ -5,6 +5,7 @@ import { emitFor } from "../../telemetry/context.ts";
 import { type PlaidApi, type PlaidDeps, plaidConfig } from "./client.ts";
 import { type WebhookEvent, webhookEffect } from "./health.ts";
 import { plaidItems } from "./items.ts";
+import { skipReview } from "./link-review.ts";
 import { firstSeen } from "./locks.ts";
 import { runPlaidSync } from "./source.ts";
 
@@ -80,7 +81,10 @@ export const plaidWebhook = (deps: PlaidDeps = {}) =>
     const items = plaidItems(c.env.DB, config.vault);
     const apply = async () => {
       const stamp = now.toISOString();
+      const wasReady = (await items.list()).find((i) => i.itemId === itemId)?.historyReady;
       await items.patch(itemId, effect.patch, stamp);
+      if (effect.patch.historyReady && wasReady === false)
+        await skipReview(c.env, deps, config, itemId).catch(() => undefined);
       if (!effect.sync) return;
       await items.requestSync(itemId, stamp);
       await runPlaidSync(c.env, deps);

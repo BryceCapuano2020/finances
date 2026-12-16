@@ -92,3 +92,24 @@ it("gives up after repeated mutations", async () => {
   );
   await expect(fetchChanges(api, "access", null)).rejects.toThrow(PlaidError);
 });
+
+it("stops with a clear error when the cursor does not advance", async () => {
+  let calls = 0;
+  const api: PlaidApi = async () => {
+    calls++;
+    return page({ next_cursor: "p1", has_more: true }) as never;
+  };
+  await expect(fetchChanges(api, "access", "p1")).rejects.toMatchObject({
+    code: "SYNC_CURSOR_STUCK",
+  });
+  expect(calls).toBe(1);
+});
+
+it("stops with a clear error past the page cap", async () => {
+  let n = 0;
+  const api: PlaidApi = async () => page({ next_cursor: `c${n++}`, has_more: true }) as never;
+  await expect(fetchChanges(api, "access", null)).rejects.toMatchObject({
+    code: "SYNC_TOO_MANY_PAGES",
+  });
+  expect(n).toBe(200);
+});
