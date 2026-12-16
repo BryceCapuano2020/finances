@@ -29,11 +29,11 @@ export const testContext = (options: TestContextOptions = {}) => {
   });
   const now = options.now ?? new Date("2026-03-15T12:00:00Z");
   const sessionId = options.sessionId ?? "session-1";
-  const context = (summary: string) =>
+  const context = (summary: string, idempotency?: { key: string; hash: string }) =>
     toolContext({
       db,
       connection,
-      call: { tool: "test_tool", summary, sessionId },
+      call: { tool: "test_tool", summary, sessionId, ...(idempotency && { idempotency }) },
       now,
       plaid: options.plaid,
     });

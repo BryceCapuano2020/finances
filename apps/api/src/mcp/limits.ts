@@ -42,6 +42,7 @@ export interface LimitStore {
   ): Promise<{ handle: string; expiresAt: string }>;
   checkPreview(handle: string, tool: string, hash: string): Promise<PreviewCheck>;
   replay(key: string): Promise<{ hash: string; result: unknown } | null>;
+  changeOf(changeId: string): Promise<{ rows: number; summary: string } | null>;
   remember(key: string, hash: string, result: unknown): Promise<void>;
 }
 
@@ -115,10 +116,23 @@ export const limitStore = (
         .first<Stored>();
       return row ? { hash: row.args_hash, result: JSON.parse(row.result_json) } : null;
     },
+    async changeOf(changeId) {
+      const batch = await db
+        .prepare("SELECT summary FROM change_batches WHERE id = ?")
+        .bind(changeId)
+        .first<{ summary: string | null }>();
+      if (!batch) return null;
+      const count = await db
+        .prepare("SELECT COUNT(*) AS n FROM change_rows WHERE batch_id = ?")
+        .bind(changeId)
+        .first<{ n: number }>();
+      return { rows: count?.n ?? 0, summary: batch.summary ?? "" };
+    },
     async remember(key, hash, result) {
       await db
         .prepare(
-          "INSERT INTO mcp_idempotency (connection_id, key, args_hash, result_json, created_at) VALUES (?, ?, ?, ?, ?)",
+          `INSERT INTO mcp_idempotency (connection_id, key, args_hash, result_json, created_at) VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT (connection_id, key) DO UPDATE SET result_json = excluded.result_json`,
         )
         .bind(connectionId, key, hash, JSON.stringify(result), at)
         .run();

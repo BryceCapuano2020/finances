@@ -17,7 +17,10 @@ import { writeInput } from "./shapes.ts";
 
 const SHOWN_ROWS = 50;
 
-export type CallContext = (summary: string) => ToolContext;
+export type CallContext = (
+  summary: string,
+  idempotency?: { key: string; hash: string },
+) => ToolContext;
 
 interface WriteControls {
   dry_run?: boolean;
@@ -77,6 +80,40 @@ const checkHandle = async (
   });
 };
 
+const placeholderId = (result: unknown): string | null => {
+  const keys = result && typeof result === "object" ? Object.keys(result) : [];
+  return keys.length === 1 && keys[0] === "change_id"
+    ? String((result as { change_id: unknown }).change_id)
+    : null;
+};
+
+const settled = async (
+  prior: { hash: string; result: unknown },
+  hash: string,
+  limits: LimitStore,
+  ctx: ToolContext,
+): Promise<Outcome<WriteResult>> => {
+  if (prior.hash !== hash)
+    return fail({
+      code: "idempotency_conflict",
+      message: "This idempotency_key was used with other arguments",
+      fix: "Use a new idempotency_key for a different call",
+    });
+  const id = placeholderId(prior.result);
+  if (id === null) return ok(prior.result as WriteResult);
+  const change = await limits.changeOf(id);
+  const used = await limits.rowsUsedToday();
+  return ok({
+    change_id: change ? id : null,
+    dry_run: false,
+    rows_changed: change?.rows ?? 0,
+    rows: [],
+    more_rows: 0,
+    summary: change?.summary ?? "",
+    daily_rows_left: Math.max(0, ctx.connection.dailyRowCap - used),
+  });
+};
+
 const runWrite = async (
   tool: WriteToolDef<unknown, unknown>,
   args: Record<string, unknown>,
@@ -93,13 +130,7 @@ const runWrite = async (
   const hash = await argsHash(tool.name, input);
   if (key && !dryRun) {
     const prior = await limits.replay(key);
-    if (prior && prior.hash !== hash)
-      return fail({
-        code: "idempotency_conflict",
-        message: "This idempotency_key was used with other arguments",
-        fix: "Use a new idempotency_key for a different call",
-      });
-    if (prior) return ok(prior.result as WriteResult);
+    if (prior) return settled(prior, hash, limits, ctx);
   }
   const planned = await tool.plan(input, ctx);
   if (!planned.ok) return planned;
@@ -128,7 +159,13 @@ const runWrite = async (
       fix: "Try again after the reset, or ask the owner to raise the daily cap in Settings",
       details: { daily_rows_left: left, resets_on: limits.resetsOn() },
     });
-  const applied = await tool.apply(plan.ops, context(plan.summary));
+  const keyed = key ? { key, hash } : undefined;
+  const applied = await tool.apply(plan.ops, context(plan.summary, keyed)).catch(async (e) => {
+    const prior = key ? await limits.replay(key) : null;
+    if (!prior) throw e;
+    return prior;
+  });
+  if ("hash" in applied) return settled(applied, hash, limits, ctx);
   if (!applied.ok) return applied;
   if (counted) await limits.addRows(plan.rows);
   const result = resultOf(

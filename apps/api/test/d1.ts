@@ -43,19 +43,25 @@ export const testD1 = (): D1Database => {
   db.exec("PRAGMA foreign_keys = ON");
   for (const file of readdirSync(migrations).sort())
     db.exec(readFileSync(join(migrations, file), "utf8"));
+  let queue: Promise<unknown> = Promise.resolve();
+  const runBatch = async (statements: Statement[]) => {
+    db.exec("BEGIN");
+    try {
+      const out = [];
+      for (const s of statements) out.push(await s.run());
+      db.exec("COMMIT");
+      return out;
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw e;
+    }
+  };
   return {
     prepare: (sql: string) => new Statement(db, sql),
-    batch: async (statements: Statement[]) => {
-      db.exec("BEGIN");
-      try {
-        const out = [];
-        for (const s of statements) out.push(await s.run());
-        db.exec("COMMIT");
-        return out;
-      } catch (e) {
-        db.exec("ROLLBACK");
-        throw e;
-      }
+    batch: (statements: Statement[]) => {
+      const turn = queue.then(() => runBatch(statements));
+      queue = turn.catch(() => undefined);
+      return turn;
     },
     exec: async (sql: string) => {
       db.exec(sql);
