@@ -71,7 +71,7 @@ const counts = (rows: MatchableRow[]) => {
 
 it("bank rows dated by posting pair twins posted 4 or 5 days after purchase as likely", () => {
   expect(counts(bank(false))).toEqual({
-    link: { sure: 11, likely: 9, unmatched: 0, wrong: 2 },
+    link: { sure: 12, likely: 8, unmatched: 0, wrong: 0 },
     duplicates: { sure: 12, likely: 1, tied: 0, unpaired: 7, wrong: 0 },
   });
 });

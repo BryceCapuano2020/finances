@@ -196,5 +196,18 @@ describe("matchRows", () => {
       );
       expect(pairs(r)).toEqual(["m1:p1"]);
     });
+
+    it("pairs three identical charges in sequence instead of crossing", () => {
+      const l = ["01", "02", "03"].map((d) => row(`m${d}`, `2030-03-${d}`, -550, "Blue Bottle"));
+      const b = ["03", "03", "06"].map((d, i) =>
+        row(`p${i}`, `2030-03-${d}`, -550, "SQ BLUE BOTTLE"),
+      );
+      const r = matchRows(b, l);
+      expect([...r.sure, ...r.likely].map((p) => `${p.monarch_id}:${p.plaid_id}`).sort()).toEqual([
+        "m01:p0",
+        "m02:p1",
+        "m03:p2",
+      ]);
+    });
   });
 });

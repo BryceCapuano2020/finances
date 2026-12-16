@@ -2,6 +2,7 @@ import { d1Ledger, type OverridableLedger } from "../../src/db/ledger.ts";
 import { plaidConfig } from "../../src/sources/plaid/client.ts";
 import { plaidItems } from "../../src/sources/plaid/items.ts";
 import { plaidRoutes } from "../../src/sources/plaid/routes.ts";
+import { syncNow } from "../../src/sources/plaid/sync-now.ts";
 import { makeAccount, makeCategory, makeTransaction } from "../builders.ts";
 import { testD1 } from "../d1.ts";
 import { executionCtx, fakePlaid, plaidEnv } from "./fake.ts";
@@ -103,6 +104,8 @@ export const expectedRowSumCents = monthSum([
   ...OLDER,
   ...NEWER,
 ]);
+
+export const expectedNetWorthCents = 100_000 - 50_000;
 
 export const overlapWorld = async () => {
   const db = testD1();
@@ -283,5 +286,18 @@ export const overlapWorld = async () => {
     };
   };
   const confirm = async () => send("/items/item-1/confirm", await confirmBody());
-  return { db, send, deps, items, confirm, confirmBody, bankId: bank, ingotId: ingot };
+  const syncOnce = () => syncNow(env, { fetch: fake.fetchFn, now: () => NOW }, items, "item-1");
+  const snapshot = () => ledger.snapshot("2030-01-01", "2030-05-20");
+  return {
+    db,
+    send,
+    deps,
+    items,
+    syncOnce,
+    snapshot,
+    confirm,
+    confirmBody,
+    bankId: bank,
+    ingotId: ingot,
+  };
 };

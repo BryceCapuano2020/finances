@@ -1,9 +1,10 @@
-import { pairRows } from "@finances/core";
+import { headlineFigures, pairRows } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { dump } from "../../../test/changes/fixture.ts";
 import {
   BANK_ONLY,
   CARD,
+  expectedNetWorthCents,
   expectedRowSumCents,
   INGOT_ONLY,
   NOW,
@@ -71,6 +72,18 @@ describe("Confirm on a card whose twins differ in name and posted date", async (
         .all<{ month: string; cents: number }>()
     ).results;
     expect(Object.fromEntries(sums.map((s) => [s.month, s.cents]))).toEqual(expectedRowSumCents);
+  });
+
+  it("counts the closed Monarch card and the bank card once in net worth", async () => {
+    const figures = headlineFigures(await world.snapshot(), "2030-05-20");
+    expect(figures.netWorthCents).toBe(expectedNetWorthCents);
+  });
+
+  it("changes nothing when the first sync and a second sync run after the link", async () => {
+    const before = await dump(world.db);
+    expect((await world.syncOnce()).kind).toBe("done");
+    expect((await world.syncOnce()).kind).toBe("done");
+    expect(await dump(world.db)).toEqual(before);
   });
 
   it("moves every user state onto the bank twin", async () => {

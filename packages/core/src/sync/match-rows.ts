@@ -18,6 +18,21 @@ const text = (r: MatchableRow) => `${r.merchant} ${r.raw_description}`;
 
 const isSure = (c: Candidate) => c.gap === 0 && looselySame(text(c.plaid), text(c.monarch));
 
+const isSureBetween = (
+  bank: Map<string, MatchableRow>,
+  ledger: Map<string, MatchableRow>,
+  pair: RowPair,
+) => {
+  const [a, b] = [bank.get(pair.plaid_id), ledger.get(pair.monarch_id)];
+  return (
+    !!a &&
+    !!b &&
+    a.amount_cents === b.amount_cents &&
+    Math.abs(Date.parse(a.date) - Date.parse(b.date)) <= DAYS * 86_400_000 &&
+    looselySame(text(a), text(b))
+  );
+};
+
 const isTwin = (c: Candidate) => c.gap === 0 && c.days === 0;
 
 const isLikely = (c: Candidate) => {
@@ -64,6 +79,36 @@ const take = (pool: Candidate[], used: Set<string>) => {
   return pairs;
 };
 
+const inSequence = (plaid: MatchableRow[], monarch: MatchableRow[], pairs: RowPair[]) => {
+  const [bank, ledger] = [
+    new Map(plaid.map((r) => [r.id, r])),
+    new Map(monarch.map((r) => [r.id, r])),
+  ];
+  const sure = new Set(pairs.filter((p) => isSureBetween(bank, ledger, p)).map((p) => p.plaid_id));
+  const groups = new Map<number, RowPair[]>();
+  for (const p of pairs) {
+    const [a, b] = [bank.get(p.plaid_id), ledger.get(p.monarch_id)];
+    if (a && b && a.amount_cents === b.amount_cents)
+      groups.set(a.amount_cents, [...(groups.get(a.amount_cents) ?? []), p]);
+  }
+  const swapped = new Map<string, RowPair>();
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const again = pairRows(
+      group.map((p) => bank.get(p.plaid_id) as MatchableRow),
+      group.map((p) => ledger.get(p.monarch_id) as MatchableRow),
+      POSTED_DAYS,
+    ).pairs.map((p) => ({ plaid_id: p.left.id, monarch_id: p.right.id }));
+    if (again.length !== group.length) continue;
+    for (const p of group) sure.delete(p.plaid_id);
+    for (const p of again) {
+      swapped.set(p.plaid_id, p);
+      if (isSureBetween(bank, ledger, p)) sure.add(p.plaid_id);
+    }
+  }
+  return { pairs: pairs.map((p) => swapped.get(p.plaid_id) ?? p), sure };
+};
+
 export const matchRows = (plaid: MatchableRow[], monarch: MatchableRow[]): RowMatches => {
   const pool = candidates(plaid, monarch).sort(byCloseness);
   const used = new Set<string>();
@@ -79,6 +124,8 @@ export const matchRows = (plaid: MatchableRow[], monarch: MatchableRow[]): RowMa
   );
   for (const p of posted) used.add(`p:${p.plaid_id}`).add(`m:${p.monarch_id}`);
   likely.push(...posted);
+  const resequenced = inSequence(plaid, monarch, [...sure, ...likely]);
+  const asSure = (p: RowPair) => resequenced.sure.has(p.plaid_id);
   const dates = (rows: MatchableRow[]) => rows.map((r) => r.date).sort();
   const [oldestMonarch, newestMonarch] = [dates(monarch)[0], dates(monarch).at(-1)];
   const oldestPlaid = dates(plaid)[0];
@@ -88,8 +135,8 @@ export const matchRows = (plaid: MatchableRow[], monarch: MatchableRow[]): RowMa
     !oldestMonarch || !newestMonarch || p.date < oldestMonarch || p.date > newestMonarch;
   const isOlder = (m: MatchableRow) => !oldestPlaid || m.date < oldestPlaid;
   return {
-    sure,
-    likely,
+    sure: resequenced.pairs.filter(asSure),
+    likely: resequenced.pairs.filter((p) => !asSure(p)),
     unmatched_plaid: left.filter((p) => !isHistory(p)).map((p) => p.id),
     unmatched_monarch: kept.filter((m) => !isOlder(m)).map((m) => m.id),
     older_monarch: kept.filter(isOlder).map((m) => m.id),
