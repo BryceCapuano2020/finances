@@ -1,5 +1,5 @@
 import { headlineFigures } from "@finances/core";
-import { Check, Undo2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
 import { type MouseEvent, useEffect, useMemo, useRef } from "react";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { useData } from "../../data.tsx";
@@ -166,6 +166,7 @@ export const Review = () => {
             onClick={() => r.dispatch({ type: "prev" })}
           >
             <Key>←</Key>
+            <ChevronLeft className="rv-chevron" size={20} strokeWidth={1.75} aria-hidden="true" />
             <span className="rv-text" aria-hidden="true">
               Previous
             </span>
@@ -180,6 +181,7 @@ export const Review = () => {
             onClick={() => r.dispatch({ type: "next" })}
           >
             <Key>→</Key>
+            <ChevronRight className="rv-chevron" size={20} strokeWidth={1.75} aria-hidden="true" />
             <span className="rv-text" aria-hidden="true">
               Next
             </span>

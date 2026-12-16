@@ -49,7 +49,7 @@ export const DayRow = ({
           />
         </span>
         <TxTitle tx={tx} className="grow" />
-        {tx.pending ? <span className="sr">Pending</span> : null}
+        {tx.pending ? <span className="tag">Pending</span> : null}
         <span className={`num ${muted ? "muted" : amount.tone}`}>{amount.text}</span>
       </button>
     </li>

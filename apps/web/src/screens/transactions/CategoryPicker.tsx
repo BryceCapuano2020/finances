@@ -1,5 +1,5 @@
 import type { Category } from "@finances/core";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { filterCategories } from "../../lib/merchant.ts";
 import { leaveRef } from "../../lib/motion.ts";
 
@@ -12,6 +12,7 @@ export const CategoryPicker = ({
   onPick: (category: Category) => void;
   onClose: () => void;
 }) => {
+  const opener = useRef(document.activeElement);
   const [text, setText] = useState("");
   const [active, setActive] = useState(0);
   const matches = filterCategories(categories, text);
@@ -30,7 +31,11 @@ export const CategoryPicker = ({
           setActive(0);
         }}
         onKeyDown={(e) => {
-          if (e.key === "Escape") {
+          if (e.key === "Tab") {
+            e.preventDefault();
+            onClose();
+            if (opener.current instanceof HTMLElement) opener.current.focus();
+          } else if (e.key === "Escape") {
             e.stopPropagation();
             onClose();
           } else if (e.key === "Enter") {

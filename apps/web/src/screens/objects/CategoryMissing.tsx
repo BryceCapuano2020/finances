@@ -11,7 +11,7 @@ export const CategoryMissing = ({ variant, onClose }: Pick<ObjectProps, "variant
       </a>
     </div>
   ) : (
-    <Drawer label="Category not found" onClose={onClose}>
+    <Drawer label="Category not found" landmark onClose={onClose}>
       <div className="obj obj-panel">
         <header className="obj-head">
           <h2>Category not found</h2>

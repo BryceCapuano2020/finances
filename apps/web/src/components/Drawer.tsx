@@ -1,4 +1,5 @@
-import { type ReactNode, useCallback, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
+import { trapTab } from "../lib/focusTrap.ts";
 import { leaveRef } from "../lib/motion.ts";
 
 const ROW_KEYS = ["j", "k", "ArrowUp", "ArrowDown"];
@@ -12,10 +13,12 @@ const movesRows = (e: React.KeyboardEvent): boolean =>
 
 export const Drawer = ({
   label,
+  landmark = false,
   onClose,
   children,
 }: {
   label: string;
+  landmark?: boolean;
   onClose: (byMouse?: boolean) => void;
   children: ReactNode;
 }) => {
@@ -24,6 +27,7 @@ export const Drawer = ({
     root.current = el;
     return leaveRef(el);
   }, []);
+  const [modal, setModal] = useState(false);
   const close = useRef(onClose);
   close.current = onClose;
   useLayoutEffect(() => {
@@ -36,9 +40,25 @@ export const Drawer = ({
       )
         close.current();
     };
+    const isModal = () => {
+      const scrim = document.querySelector(".drawer-scrim");
+      return !!scrim && getComputedStyle(scrim).display !== "none";
+    };
+    const onTab = (e: KeyboardEvent) => {
+      if (e.key !== "Tab" || !root.current || !isModal()) return;
+      if (document.querySelector("[data-layer]")) return;
+      if (e.target instanceof Element && e.target.closest(".picker, .menu-popover")) return;
+      trapTab(e, root.current);
+    };
+    const measure = () => setModal(isModal());
+    measure();
     document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onTab, true);
+    window.addEventListener("resize", measure);
     return () => {
       document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onTab, true);
+      window.removeEventListener("resize", measure);
       if (opener instanceof HTMLElement && opener.isConnected)
         opener.focus({ preventScroll: true });
     };
@@ -57,6 +77,7 @@ export const Drawer = ({
         ref={attach}
         className="drawer"
         data-tx-editor
+        {...(modal && !landmark ? { role: "dialog", "aria-modal": true } : {})}
         aria-label={label}
         tabIndex={-1}
         onKeyDown={(e) => {

@@ -3,6 +3,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -118,6 +119,22 @@ export const PaceChart = ({
       onHover(hoverIndex((e.clientX - box.left) / box.width, length, first));
     }
   };
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const tapped = hoverIndex((e.clientX - box.left) / box.width, length, first);
+    if (e.pointerType !== "mouse" && tapped === hover) onHover(null);
+    else move(e);
+  };
+  const pinned = hover !== null;
+  useEffect(() => {
+    const plot = plotRef.current;
+    if (!pinned || !plot) return;
+    const away = (e: globalThis.PointerEvent) => {
+      if (e.pointerType !== "mouse" && !plot.contains(e.target as Node)) onHover(null);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [pinned, onHover, plotRef]);
   const key = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Escape") return onHover(null);
     if (!steppable) return;
@@ -184,8 +201,8 @@ export const PaceChart = ({
         tabIndex={steppable ? 0 : -1}
         aria-label="Spending by day. Arrow keys step through days"
         onPointerMove={move}
-        onPointerDown={move}
-        onPointerLeave={() => onHover(null)}
+        onPointerDown={down}
+        onPointerLeave={(e) => e.pointerType === "mouse" && onHover(null)}
         onKeyDown={key}
         onBlur={() => onHover(null)}
       >

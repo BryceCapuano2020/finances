@@ -86,12 +86,12 @@ export const TxRow = memo(
                 fallback={<MerchantLogo name={title} url={tx.logoUrl} category={category} />}
               />
               <TxTitle tx={tx} />
-              {tx.pending ? <span className="sr">Pending</span> : null}
-              {net ? (
-                <span className="chip">Paid back {plannedLabel(net.paybackCents)}</span>
-              ) : null}
+              {tx.pending ? <span className="tag">Pending</span> : null}
               {isTransfer && category?.kind !== "transfer" ? (
                 <span className="tag quiet">Transfer</span>
+              ) : null}
+              {net ? (
+                <span className="chip">Paid back {plannedLabel(net.paybackCents)}</span>
               ) : null}
               {(tagIds ?? []).map((id) => (
                 <span key={id} className="tag quiet">

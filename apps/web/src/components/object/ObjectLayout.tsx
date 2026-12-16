@@ -169,7 +169,7 @@ export const ObjectLayout = ({
     </div>
   );
   return variant === "panel" ? (
-    <Drawer label={label} onClose={onClose}>
+    <Drawer label={label} landmark onClose={onClose}>
       {body}
     </Drawer>
   ) : (
