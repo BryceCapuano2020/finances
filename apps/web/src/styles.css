@@ -1721,11 +1721,11 @@ button.chip[aria-pressed="true"] {
     display: none;
   }
   .with-panel .drawer {
-    position: relative;
+    position: fixed;
+    top: var(--panel-top, 16px);
+    right: var(--panel-right, 16px);
+    bottom: auto;
     z-index: 15;
-    justify-self: end;
-    align-self: start;
-    margin-top: var(--panel-top, 0);
     width: 360px;
     max-height: var(--panel-max, calc(100vh - 2 * var(--s5)));
     border: 1px solid var(--line);
