@@ -117,8 +117,10 @@ describe("paletteResults", () => {
     });
     expect(paletteResults("hide grocer", data)[0]).toMatchObject({
       kind: "setting",
-      command: { type: "hide-category", id: "c1" },
+      href: "#/settings/categories?category=c1&focus=hide",
     });
+    expect(paletteResults("hide grocer", data)[0]?.command).toBeUndefined();
+    expect(paletteResults("hide grocer", data)[0]?.label).toBe("Open Groceries in Categories");
     expect(paletteResults("merge grocer", data)[0]).toMatchObject({
       href: "#/settings/categories?category=c1&focus=merge",
     });
@@ -193,8 +195,8 @@ describe("in place commands", () => {
       { id: "c2", name: "Coffee" } as Category,
     ],
   };
-  it("hides an account and a category in place", () => {
-    expect(paletteResults("hide account everyday", rich)[0]).toMatchObject({
+  it("hides an account and a category in place by exact name", () => {
+    expect(paletteResults("hide account everyday checking 0000", rich)[0]).toMatchObject({
       label: "Hide account Everyday Checking 0000",
       command: { type: "hide-account", id: "a1" },
     });
@@ -202,6 +204,41 @@ describe("in place commands", () => {
       label: "Hide Groceries",
       command: { type: "hide-category", id: "c1" },
     });
+  });
+  it("ignores case and punctuation in an exact name", () => {
+    expect(paletteResults("HIDE everyday-checking, 0000", rich).some((r) => r.command)).toBe(false);
+    expect(paletteResults("hide account Everyday, Checking 0000", rich)[0]?.command).toMatchObject({
+      type: "hide-account",
+    });
+  });
+  it("offers no data command for a partial name", () => {
+    expect(paletteResults("hide account everyday", rich).some((r) => r.command)).toBe(false);
+    expect(paletteResults("hide grocer", rich).some((r) => r.command)).toBe(false);
+    expect(paletteResults("hide grocer", rich)[0]).toMatchObject({
+      href: "#/settings/categories?category=c1&focus=hide",
+    });
+    expect(paletteResults("move corner to groceries", rich).some((r) => r.command)).toBe(false);
+    expect(paletteResults("merge coff into groceries", rich).some((r) => r.command)).toBe(false);
+  });
+  it("does not pick Coffee shops or Shopping for hide shop", () => {
+    const shops = {
+      ...rich,
+      categories: [
+        { id: "c5", name: "Coffee shops" } as Category,
+        { id: "c6", name: "Shopping" } as Category,
+      ],
+    };
+    expect(paletteResults("hide shop", shops).some((r) => r.command)).toBe(false);
+  });
+  it("offers no command when two names squash the same", () => {
+    const twins = {
+      ...rich,
+      categories: [
+        { id: "c7", name: "Bars, Drugs" } as Category,
+        { id: "c8", name: "Bars Drugs" } as Category,
+      ],
+    };
+    expect(paletteResults("hide bars drugs", twins).some((r) => r.command)).toBe(false);
   });
   it("merges one category into another", () => {
     expect(paletteResults("merge coffee into groceries", rich)[0]).toMatchObject({

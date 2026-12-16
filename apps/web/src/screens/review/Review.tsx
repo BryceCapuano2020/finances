@@ -179,6 +179,7 @@ export const Review = () => {
             <Card
               key={r.tx.id}
               item={r.item}
+              reviewed={r.cursor !== null && r.done[r.cursor] === true}
               charge={r.item.match ? byId.get(r.item.match.chargeId) : undefined}
               paidBack={paidBackCents(r.tx, links, byId)}
               tx={r.tx}

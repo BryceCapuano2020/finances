@@ -1,5 +1,4 @@
 import type { Account, Category } from "@finances/core";
-import { nearText } from "./fuzzy.ts";
 import { rowTitle, type Transaction } from "./merchant.ts";
 import type { PaletteData, PaletteItem } from "./palette.ts";
 
@@ -21,12 +20,8 @@ const squash = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g
 
 const pick = <T>(items: T[], name: (item: T) => string, text: string): T | undefined => {
   const q = squash(text);
-  if (!q) return undefined;
-  return (
-    items.find((i) => squash(name(i)) === q) ??
-    items.find((i) => squash(name(i)).includes(q)) ??
-    items.find((i) => nearText(q, name(i)))
-  );
+  const exact = q ? items.filter((i) => squash(name(i)) === q) : [];
+  return exact.length === 1 ? exact[0] : undefined;
 };
 
 const item = (label: string, hint: string, command: PaletteCommand): PaletteItem => ({

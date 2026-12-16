@@ -14,3 +14,8 @@ export const inverse = (tx: ReviewTransaction, patch: ReviewPatch): ReviewPatch 
   };
   return Object.fromEntries(Object.entries(before).filter(([key]) => key in patch));
 };
+
+export const isNoop = (tx: ReviewTransaction, patch: ReviewPatch): boolean =>
+  Object.entries(inverse(tx, patch)).every(
+    ([key, value]) => patch[key as keyof ReviewPatch] === value,
+  );

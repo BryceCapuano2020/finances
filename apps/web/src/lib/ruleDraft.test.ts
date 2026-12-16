@@ -44,17 +44,13 @@ describe("ruleDraft", () => {
       ...emptyDraft(),
       categoryId: "c",
       merchant: " ",
-      kept: { statementContains: " " },
+      statement: " ",
     };
     expect(ruleFromDraft(draft)).toBeNull();
   });
 
-  it("limits a new person rule to money out", () => {
-    const draft = { ...emptyDraft(), categoryId: "c", kept: { statementContains: "Riley Chen" } };
-    expect(ruleFromDraft(draft, true)?.criteria).toEqual({
-      statementContains: "Riley Chen",
-      amount: { op: "gt", cents: 0 },
-    });
+  it("keeps a manual statement rule free of an amount", () => {
+    const draft = { ...emptyDraft(), categoryId: "c", statement: "Riley Chen" };
     expect(ruleFromDraft(draft)?.criteria).toEqual({ statementContains: "Riley Chen" });
   });
 
@@ -73,10 +69,24 @@ describe("ruleDraft", () => {
     expect(ruleFromDraft({ ...base, from: "10", to: "5" })).toBeNull();
   });
 
-  it("keeps conditions the editor does not show", () => {
+  it("round trips a statement condition and drops a blank one", () => {
     const rule: Rule = {
       id: "r",
-      criteria: { statementContains: "ACH", accountIds: ["a", "b"] },
+      criteria: { statementContains: "ACH" },
+      actions: { hide: true },
+    };
+    const draft = draftFromRule(rule);
+    expect(draft.statement).toBe("ACH");
+    const { id: _id, ...body } = rule;
+    expect(ruleFromDraft(draft)).toEqual(body);
+    expect(ruleFromDraft({ ...draft, statement: "   " })).toBeNull();
+    expect(ruleFromDraft({ ...draft, statement: " ACH " })?.criteria.statementContains).toBe("ACH");
+  });
+
+  it("keeps an account list the editor cannot show", () => {
+    const rule: Rule = {
+      id: "r",
+      criteria: { accountIds: ["a", "b"] },
       actions: { hide: true },
     };
     const { id: _id, ...body } = rule;

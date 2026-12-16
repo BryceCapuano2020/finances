@@ -142,12 +142,15 @@ const SETTINGS: Entry[] = [
 const categorySettings = (categories: Category[]): Entry[] =>
   categories.flatMap((c) =>
     (["hide", "merge"] as const).map((control) =>
-      entry({
-        kind: "setting",
-        label: `${control === "hide" ? "Hide" : "Merge"} ${c.name}`,
-        hint: "Setting",
-        href: `#/settings/categories?category=${encodeURIComponent(c.id)}&focus=${control}`,
-      }),
+      entry(
+        {
+          kind: "setting",
+          label: `Open ${c.name} in Categories`,
+          hint: "Setting",
+          href: `#/settings/categories?category=${encodeURIComponent(c.id)}&focus=${control}`,
+        },
+        `${control} ${c.name}`,
+      ),
     ),
   );
 
@@ -217,16 +220,13 @@ export const paletteResults = (query: string, data: PaletteData): PaletteItem[] 
       }),
     );
   const commands = commandItems(query, data);
-  const taken = new Set(commands.map((c) => c.label));
   return [
     ...commands,
     ...PAGES.filter((p) => matches(p, q)),
     ...ACTIONS.filter((a) => matches(a, q)),
     ...categories,
     ...accounts,
-    ...[...SETTINGS, ...categorySettings(data.categories ?? [])].filter(
-      (e) => matches(e, q) && !taken.has(e.label),
-    ),
+    ...[...SETTINGS, ...categorySettings(data.categories ?? [])].filter((e) => matches(e, q)),
     ...merchants,
     ...found,
   ].slice(0, MAX_RESULTS);

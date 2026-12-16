@@ -1,5 +1,5 @@
 import type { ActionName, Category } from "@finances/core";
-import { ArrowRight, Link2, Undo2 } from "lucide-react";
+import { ArrowRight, Check, Link2, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { longDay } from "../../lib/dates.ts";
@@ -60,6 +60,7 @@ export const RefundChip = () => (
 
 interface Props {
   item: ReviewItem;
+  reviewed: boolean;
   charge: ReviewTransaction | undefined;
   paidBack: number | null;
   tx: ReviewTransaction;
@@ -114,6 +115,7 @@ const Hinted = ({ hint, children }: { hint: Hint; children: (props: Hint) => Rea
 
 export const Card = ({
   item,
+  reviewed,
   charge,
   paidBack,
   tx,
@@ -162,8 +164,17 @@ export const Card = ({
             <span className="rv-gap" />
             <span className="rv-account">{account}</span>
           </div>
-          {item.kind === "refund" || paidBack !== null || (item.kind === "payback" && charge) ? (
+          {reviewed ||
+          item.kind === "refund" ||
+          paidBack !== null ||
+          (item.kind === "payback" && charge) ? (
             <div className="rv-chips">
+              {reviewed ? (
+                <span className="chip rv-chip">
+                  <Check size={12} strokeWidth={1.75} aria-hidden="true" />
+                  Reviewed
+                </span>
+              ) : null}
               {item.kind === "refund" ? <RefundChip /> : null}
               {item.kind === "payback" && charge ? (
                 <Hinted hint={hintFor({ type: "payback" })}>

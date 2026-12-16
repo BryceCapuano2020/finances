@@ -21,7 +21,7 @@ test.describe("search palette", () => {
 
   test("hides an account in place with an Undo toast", async ({ page }) => {
     const input = await open(page, "/wealth");
-    await input.fill("hide account a");
+    await input.fill("hide account example bank 1001");
     const first = page.locator(".palette-list .menu-option").first();
     await expect(first).toContainText("Hide account");
     const label = (await first.locator("span").first().innerText()).replace("Hide account ", "");

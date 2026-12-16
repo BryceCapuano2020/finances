@@ -42,7 +42,7 @@ const PAGE_GROUPS: Record<string, Group> = {
       [["E"], "Confirm"],
       [["X"], "Exclude"],
       [["R"], "Save rule"],
-      [["/"], "Category"],
+      [["O"], "Category"],
       [["1", "2", "3"], "Pick a suggestion"],
       [["←", "→"], "Previous, next"],
     ],

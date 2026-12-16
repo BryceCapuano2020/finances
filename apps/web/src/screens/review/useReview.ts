@@ -13,11 +13,11 @@ import { ruleFromTransaction, ruleMatches } from "../../lib/rules.ts";
 import { applyTxPatch, type TxPatch } from "../../lib/transactionPatch.ts";
 import { type ReviewItem, type ReviewTransaction, reviewQueue } from "./contract.ts";
 import { coveringRule } from "./covered.ts";
-import { nextCursor } from "./cursor.ts";
+import { nextCursor, restoreCursor, type SavedCursor } from "./cursor.ts";
 import type { Command, Mode } from "./keys.ts";
 import { patchFor } from "./preview.ts";
 import { returned, withReturned } from "./returned.ts";
-import { inverse, type ReviewPatch } from "./undo.ts";
+import { inverse, isNoop, type ReviewPatch } from "./undo.ts";
 
 interface Undo {
   toastId?: number;
@@ -30,8 +30,9 @@ const session: {
   undos: Undo[];
   items: ReviewItem[];
   cursor: number | null;
+  saved: SavedCursor | null;
   undoEntry?: (entry: Undo) => Promise<unknown>;
-} = { undos: [], items: [], cursor: null };
+} = { undos: [], items: [], cursor: null, saved: null };
 
 const ruleMessage = (name: string, made: boolean, updated: number) =>
   `${made ? `Rule saved for ${name}` : `Confirmed ${name}`}${updated ? `. ${updated} updated` : ""}`;
@@ -41,7 +42,11 @@ interface Applied {
   extraUndo?: (() => Promise<unknown>) | undefined;
   also?: { index: number; tx: ReviewTransaction }[];
   pending?: Promise<unknown> | undefined;
+  changes?: boolean;
 }
+
+const isDone = (item: ReviewItem | undefined, tx: ReviewTransaction): boolean =>
+  item?.kind === "refund" ? tx.countAsSpending !== undefined : tx.reviewed;
 
 export const useReview = () => {
   const { snapshot, allAccounts, demo, patchTransaction, editSnapshot } = useData();
@@ -49,7 +54,12 @@ export const useReview = () => {
   const editors = useEditors();
   const [error, run] = useAction();
   const [start] = useState(() => {
-    if (session.undos.length) return { items: session.items, cursor: session.cursor };
+    if (session.items.length) {
+      const byId = new Map(snapshot.transactions.map((t) => [t.id, t as ReviewTransaction]));
+      const done = session.items.map((i) => isDone(i, byId.get(i.transaction.id) ?? i.transaction));
+      const ids = session.items.map((i) => i.transaction.id);
+      return { items: session.items, cursor: restoreCursor(ids, done, session.saved) };
+    }
     const queue = reviewQueue(snapshot);
     return { items: queue, cursor: queue.length ? 0 : null };
   });
@@ -66,6 +76,8 @@ export const useReview = () => {
   useEffect(() => {
     session.items = items;
     session.cursor = cursor;
+    session.saved =
+      tx && cursor !== null ? { id: tx.id, index: cursor, done: done[cursor] === true } : null;
     committed.current?.();
     committed.current = null;
   });
@@ -85,9 +97,7 @@ export const useReview = () => {
     const byId = new Map(snapshot.transactions.map((t) => [t.id, t as ReviewTransaction]));
     return items.map((item) => byId.get(item.transaction.id) ?? item.transaction);
   }, [items, snapshot.transactions]);
-  const done = live.map((t, i) =>
-    items[i]?.kind === "refund" ? t.countAsSpending !== undefined : t.reviewed,
-  );
+  const done = live.map((t, i) => isDone(items[i], t));
   const item = cursor === null ? null : (items[cursor] ?? null);
   const tx = cursor === null ? null : (live[cursor] ?? null);
 
@@ -118,6 +128,11 @@ export const useReview = () => {
   const applyNow = (index: number, patch: ReviewPatch, applied: Applied) => {
     const target = live[index];
     if (!target) return;
+    if (!applied.changes && !applied.also?.length && isNoop(target, patch)) {
+      setMode("card");
+      setCursor(nextCursor(done, index));
+      return;
+    }
     const targets = [{ index, tx: target }, ...(applied.also ?? [])];
     const befores = targets.map((t) => ({ id: t.tx.id, before: inverse(t.tx, patch) }));
     const entry: Undo = { index, befores, extraUndo: applied.extraUndo };
@@ -212,7 +227,7 @@ export const useReview = () => {
       applyNow(
         cursor,
         { categoryId, reviewed: true },
-        { message, extraUndo: made?.drop, also, pending: made?.pending },
+        { message, extraUndo: made?.drop, also, pending: made?.pending, changes: Boolean(made) },
       );
     });
   };
@@ -230,6 +245,7 @@ export const useReview = () => {
         {
           message: `${nameOf(tx)} paid back ${nameOf(charge)}`,
           extraUndo: link ? () => editors.removePayback(link) : undefined,
+          changes: true,
         },
       );
     });
