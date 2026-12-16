@@ -7,6 +7,7 @@ import {
   categorize,
   type Rule,
   recategorizeTransactions,
+  sourceMerchantOf,
   type Transaction,
   type TransactionState,
 } from "@finances/core";
@@ -32,7 +33,7 @@ export interface LedgerRulesApply {
 const stateOf = (t: Transaction): TransactionState => ({
   id: t.id,
   categoryId: t.categoryId,
-  merchant: t.merchant,
+  merchant: sourceMerchantOf(t),
   ...(t.tagIds ? { tagIds: t.tagIds } : {}),
   ...(t.countAsSpending === undefined ? {} : { countAsSpending: t.countAsSpending }),
 });

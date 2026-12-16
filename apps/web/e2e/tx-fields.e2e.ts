@@ -1,0 +1,181 @@
+import { expect, type Page, type Request, type Route, test } from "@playwright/test";
+import { DEMO_TODAY, demoSnapshot } from "../src/fixtures.ts";
+import { openLive } from "./liveApi.ts";
+
+test.use({ timezoneId: "UTC" });
+
+const writes = (page: Page) => {
+  const sent: { method: string; path: string; body: unknown }[] = [];
+  page.on("request", (r: Request) => {
+    if (r.method() === "GET" || !r.url().includes("/api/")) return;
+    sent.push({ method: r.method(), path: new URL(r.url()).pathname, body: r.postDataJSON() });
+  });
+  return sent;
+};
+
+const openRow = async (page: Page, text?: string) => {
+  await openLive(page, "/spending/transactions");
+  const rows = page.locator(".tx-block");
+  const row = text ? rows.filter({ hasText: text }).first() : rows.first();
+  await row.locator("[data-tx-open]").click();
+  await page.locator(".drawer").waitFor();
+  return page.locator(".drawer");
+};
+
+test("renaming a merchant offers every row from it as one change", async ({ page }) => {
+  const sent = writes(page);
+  const drawer = await openRow(page, "Ironworks Gym");
+  const merchant = drawer.getByLabel("Merchant");
+  await expect(merchant).toHaveValue("Ironworks Gym");
+  await merchant.fill("Ironworks");
+  await merchant.press("Enter");
+  await expect.poll(() => sent.at(-1)?.body).toEqual({ merchant: "Ironworks" });
+  await drawer.locator("[data-rename-all]").click();
+  await expect
+    .poll(() => sent.find((s) => s.method === "PATCH" && s.path === "/api/transactions")?.body)
+    .toMatchObject({ set: { merchant: "Ironworks" } });
+  await expect(page.locator(".tx-block", { hasText: "Ironworks Gym" })).toHaveCount(0);
+  await page.evaluate(() => {
+    window.location.hash = "#/spending/merchant/Ironworks%20Gym";
+  });
+  await expect(page.locator("main h1")).toHaveText("Ironworks");
+});
+
+test("a cleared or future date keeps the old date", async ({ page }) => {
+  const sent = writes(page);
+  const drawer = await openRow(page);
+  const shown = drawer.getByRole("button", { name: /^Date/ });
+  const before = await shown.innerText();
+  await shown.click();
+  const date = drawer.getByLabel("Date");
+  await expect(date).toHaveAttribute("max", DEMO_TODAY);
+  await date.fill("");
+  await date.press("Enter");
+  await expect(drawer.getByRole("button", { name: /^Date/ })).toHaveText(before);
+  await drawer.getByRole("button", { name: /^Date/ }).click();
+  await drawer.getByLabel("Date").fill("2031-06-01");
+  await drawer.getByLabel("Date").press("Enter");
+  await expect(drawer.getByRole("button", { name: /^Date/ })).toHaveText(before);
+  expect(sent.filter((s) => JSON.stringify(s.body).includes("date"))).toEqual([]);
+});
+
+test("a renamed row keeps its rule and its recurring stream", async ({ page }) => {
+  const drawer = await openRow(page, "Ironworks Gym");
+  await expect(drawer.locator("[data-rule-source]")).toBeVisible();
+  const merchant = drawer.getByLabel("Merchant");
+  await merchant.fill("Ironworks");
+  await merchant.press("Enter");
+  await expect(drawer.locator("h2")).toContainText("Ironworks");
+  await expect(drawer.getByRole("button", { name: "Recurring" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(drawer.locator("[data-rule-source]")).toBeVisible();
+});
+
+test("a row the server reads as renamed still shows its rule and stream", async ({ page }) => {
+  const renamed = demoSnapshot();
+  renamed.transactions = renamed.transactions.map((t) =>
+    t.merchant === "Ironworks Gym"
+      ? { ...t, merchant: "Ironworks", sourceMerchant: t.merchant }
+      : t,
+  );
+  const body = (r: Route, value: unknown) =>
+    r.fulfill({ contentType: "application/json", body: JSON.stringify(value) });
+  await openLive(page, "/spending/transactions", {
+    "GET /api/snapshot": (r) => body(r, renamed),
+    "GET /api/transactions": (r) => body(r, renamed.transactions),
+  });
+  await expect(page.locator(".tx-block", { hasText: "Ironworks Gym" })).toHaveCount(0);
+  await page
+    .locator(".tx-block", { hasText: "Ironworks" })
+    .first()
+    .locator("[data-tx-open]")
+    .click();
+  const drawer = page.locator(".drawer");
+  await expect(drawer.getByRole("button", { name: "Recurring" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(drawer.locator("[data-rule-source]")).toBeVisible();
+});
+
+test("date and hide from reports save from the panel", async ({ page }) => {
+  const sent = writes(page);
+  const drawer = await openRow(page);
+  const shown = drawer.getByRole("button", { name: /^Date/ });
+  await expect(shown).toHaveText(/\w{3}, \w{3} \d{1,2}, \d{4}/);
+  await shown.click();
+  const date = drawer.getByLabel("Date");
+  await date.fill("2030-11-02");
+  await date.press("Enter");
+  await expect.poll(() => sent.at(-1)?.body).toEqual({ date: "2030-11-02" });
+  await expect(drawer.getByRole("button", { name: /^Date/ })).toHaveText("Sat, Nov 2, 2030");
+  const hide = drawer.getByRole("button", { name: "Hide from reports" });
+  await hide.click();
+  await expect(hide).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => sent.at(-1)?.body).toEqual({ countAsSpending: false });
+  await expect(drawer.getByRole("button", { name: /Goal/ })).toHaveCount(0);
+});
+
+test("recurring turns off a detected stream", async ({ page }) => {
+  const sent = writes(page);
+  const drawer = await openRow(page, "Ironworks Gym");
+  const recurring = drawer.getByRole("button", { name: "Recurring" });
+  await expect(recurring).toHaveAttribute("aria-pressed", "true");
+  await recurring.click();
+  await expect(recurring).toHaveAttribute("aria-pressed", "false");
+  await expect
+    .poll(() => sent.at(-1))
+    .toEqual({
+      method: "PUT",
+      path: "/api/recurring/decisions/r-gym",
+      body: { decision: "rejected" },
+    });
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the last toggle scrolls clear of the tab bar", async ({ page }) => {
+    const drawer = await openRow(page, "Ironworks Gym");
+    const recurring = drawer.getByRole("button", { name: "Recurring" });
+    await drawer.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    await expect
+      .poll(() =>
+        recurring.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+          return el.contains(hit);
+        }),
+      )
+      .toBe(true);
+    await recurring.click({ trial: true });
+  });
+});
+
+test("a renamed merchant keeps its logo and page in the category object", async ({ page }) => {
+  const renamed = demoSnapshot();
+  renamed.transactions = renamed.transactions.map((t) =>
+    t.merchant === "Corner Market"
+      ? { ...t, merchant: "Corner Grocer", sourceMerchant: t.merchant }
+      : t,
+  );
+  const body = (r: Route, value: unknown) =>
+    r.fulfill({ contentType: "application/json", body: JSON.stringify(value) });
+  await openLive(page, "/spending", {
+    "GET /api/snapshot": (r) => body(r, renamed),
+    "GET /api/transactions": (r) => body(r, renamed.transactions),
+  });
+  await page
+    .locator('.breakdown li[data-category="Groceries"] [data-open-category]')
+    .first()
+    .click();
+  const panel = page.getByRole("complementary", { name: "Groceries details" });
+  const row = panel.locator('[data-merchant-link="Corner Market"]').first();
+  await expect(row).toContainText("Corner Grocer");
+  await expect(row.locator("img.logo")).toHaveCount(1);
+  await expect(panel.locator("[data-merchant-link='Corner Grocer']")).toHaveCount(0);
+});

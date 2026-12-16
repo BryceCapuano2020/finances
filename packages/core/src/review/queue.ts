@@ -3,6 +3,7 @@ import { addDays, monthOf } from "../dates.ts";
 import type { Snapshot, Transaction } from "../domain.ts";
 import { findTransferPairs } from "../flows/pairs.ts";
 import { bigRefunds } from "../flows/refunds.ts";
+import { sourceMerchantOf } from "../merchant/source.ts";
 import { inReviewQueue } from "./membership.ts";
 import { type PaybackMatch, paybackMatch, personFor } from "./payback.ts";
 
@@ -49,10 +50,11 @@ const spreadAcrossGroups = (snapshot: Snapshot, popular: string[]): string[] => 
 };
 
 const suggestionsFor = (snapshot: Snapshot, t: Transaction, popular: string[]): string[] => {
-  const merchant = normalize(t.merchant);
+  const merchant = normalize(sourceMerchantOf(t));
   const counts = new Map<string, number>();
   for (const other of snapshot.transactions) {
-    if (other.id === t.id || !other.categoryId || normalize(other.merchant) !== merchant) continue;
+    if (other.id === t.id || !other.categoryId || normalize(sourceMerchantOf(other)) !== merchant)
+      continue;
     counts.set(other.categoryId, (counts.get(other.categoryId) ?? 0) + 1);
   }
   const fallback =

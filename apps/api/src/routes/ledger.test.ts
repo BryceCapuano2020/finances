@@ -1,5 +1,5 @@
 import type { Transaction } from "@finances/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   makeAccount,
   makeCategory,
@@ -220,6 +220,36 @@ describe("PATCH /transactions/:id", () => {
   ])("rejects body #%# with 400", async (body) => {
     const { send } = await setup();
     expect((await send("PATCH", "/transactions/t1", body)).status).toBe(400);
+  });
+
+  it("rejects a date after today with 400", async () => {
+    const { send } = await setup();
+    const res = await send("PATCH", "/transactions/t1", { date: "2099-01-01" });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: "date cannot be after today" });
+  });
+
+  it("counts today in the app time zone at the boundary hour", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-11T03:00:00Z"));
+    try {
+      const { store } = await setup();
+      const app = ledgerRoutes(() => store);
+      const patch = (date: string) =>
+        app.request(
+          "/transactions/t1",
+          {
+            method: "PATCH",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ date }),
+          },
+          { APP_TIME_ZONE: "America/Los_Angeles" },
+        );
+      expect((await patch("2026-01-11")).status).toBe(400);
+      expect((await patch("2026-01-10")).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("rejects invalid json with 400", async () => {

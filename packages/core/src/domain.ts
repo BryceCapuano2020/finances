@@ -57,6 +57,7 @@ export interface Transaction {
   notes: string;
   pending: boolean;
   countAsSpending?: boolean;
+  sourceMerchant?: string;
   reviewed: boolean;
 }
 
@@ -131,6 +132,7 @@ export interface RecurringStream {
   categoryId: string | null;
   lastDate: IsoDate | null;
   nextDate: IsoDate | null;
+  rejected?: boolean;
 }
 
 export interface Goal {

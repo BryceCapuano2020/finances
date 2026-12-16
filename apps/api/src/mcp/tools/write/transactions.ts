@@ -4,6 +4,7 @@ import {
   deleteTransactions,
   linkTransactions,
   linkTransactionsArgs,
+  MAX_MERCHANT,
   MAX_ROWS_PER_CALL,
   type RowEdit,
   type TransactionPatch,
@@ -23,6 +24,8 @@ interface TransactionsSet {
   notes?: string;
   reviewed?: boolean;
   counts_as_spending?: boolean;
+  merchant?: string;
+  date?: string;
   add_tags?: string[];
   remove_tags?: string[];
 }
@@ -77,6 +80,8 @@ const SET = {
     notes: argOf(props.notes, optional),
     reviewed: argOf(props.reviewed, optional),
     counts_as_spending: argOf(props.countAsSpending, optional),
+    merchant: { kind: "text", maxLength: MAX_MERCHANT, optional: true },
+    date: argOf(props.date, optional),
     add_tags: refs("tag"),
     remove_tags: refs("tag"),
     account: { kind: "ref", relation: "account", optional: true },
@@ -119,6 +124,8 @@ const toEdit = (ref: Reference, set: TransactionsSet): Outcome<Omit<RowEdit, "id
       notes: set.notes,
       reviewed: set.reviewed,
       countAsSpending: set.counts_as_spending,
+      merchant: set.merchant,
+      date: set.date,
     }).filter(([, v]) => v !== undefined),
   );
   return ok({
@@ -177,7 +184,7 @@ export const updateTransactionsTool = commandTool<UpdateArgs, TransactionsEdit>(
   name: "update_transactions",
   title: "Update transactions",
   description:
-    "Sets category, notes, tags, reviewed, spending flag or account on up to 500 transactions. Pick by ids, query, or updates with a set per id. A moved or deleted bank-feed row stays out after sync.",
+    "Sets category, notes, tags, reviewed, spending flag, merchant, date or account on up to 500 transactions. Pick by ids, query, or updates with a set per id. Merchant and date overrides, moves and deletes stay after sync.",
   input: UPDATE,
   command: updateTransactions,
   async prepare(args, ctx) {
@@ -193,13 +200,13 @@ export const updateTransactionsTool = commandTool<UpdateArgs, TransactionsEdit>(
         if (!edit.ok) return edit;
         updates.push({ id: u.id, ...edit.value });
       }
-      return ok({ ids: updates.map((u) => u.id), set: {}, updates });
+      return ok({ ids: updates.map((u) => u.id), set: {}, updates, today: ctx.today });
     }
     const edit = toEdit(ref, args.set as TransactionsSet);
     if (!edit.ok) return edit;
     const ids = await selected(ctx, ref, args);
     if (!ids.ok) return ids;
-    return ok({ ids: ids.value, ...edit.value } as TransactionsEdit);
+    return ok({ ids: ids.value, ...edit.value, today: ctx.today } as TransactionsEdit);
   },
   summary: (_, rows) => `Changed ${counted(rows, "transaction")}`,
 });

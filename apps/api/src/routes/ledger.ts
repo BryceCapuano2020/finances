@@ -1,11 +1,13 @@
 import {
   deleteTransactions,
   type SourceName,
+  todayIso,
   updateTransaction,
   updateTransactions,
 } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
+import type { Env } from "../env.ts";
 import { boundedInt } from "../parse.ts";
 import { changeRoutes } from "./changes.ts";
 import { ledgerAccountHistoryRoutes } from "./ledger-account-history.ts";
@@ -27,6 +29,9 @@ const parseOffset = boundedInt({ min: 0, max: 1_000_000, fallback: 0 });
 const MAX_SNAPSHOT_DAYS = 731;
 
 const syncSources: SourceName[] = ["plaid"];
+
+const appToday = (c: { env: unknown }) =>
+  todayIso(new Date(), (c.env as Partial<Env> | undefined)?.APP_TIME_ZONE);
 
 export const ledgerRoutes = (store: () => OverridableLedger) => {
   const app = new Hono();
@@ -70,7 +75,7 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
   app.patch("/transactions", async (c) => {
     const body = await c.req.json().catch(() => null);
     const input = typeof body === "object" && body !== null ? body : {};
-    const outcome = await store().run(updateTransactions, input);
+    const outcome = await store().run(updateTransactions, { ...input, today: appToday(c) });
     return outcome.ok ? c.json({ changeId: outcome.plan.changeId }) : refusal(outcome);
   });
 
@@ -90,7 +95,7 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
   app.patch("/transactions/:id", async (c) => {
     const set = await c.req.json().catch(() => null);
     const id = c.req.param("id");
-    const outcome = await store().run(updateTransaction, { id, set });
+    const outcome = await store().run(updateTransaction, { id, set, today: appToday(c) });
     if (!outcome.ok && outcome.code === "invalid_input") return bad(outcome.message);
     return found(outcome.ok ? await store().transactionById(id) : null, "transaction");
   });

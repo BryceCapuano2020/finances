@@ -2061,6 +2061,14 @@
               "counts_as_spending": {
                 "type": "boolean"
               },
+              "merchant": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
               "add_tags": {
                 "type": "array",
                 "items": {
@@ -2114,6 +2122,14 @@
                     },
                     "counts_as_spending": {
                       "type": "boolean"
+                    },
+                    "merchant": {
+                      "type": "string",
+                      "maxLength": 100
+                    },
+                    "date": {
+                      "type": "string",
+                      "format": "date"
                     },
                     "add_tags": {
                       "type": "array",

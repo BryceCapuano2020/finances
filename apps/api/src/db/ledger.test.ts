@@ -1,4 +1,9 @@
-import type { BudgetLine, Holding } from "@finances/core";
+import {
+  type BudgetLine,
+  backfillBankRows,
+  type Holding,
+  updateTransactions,
+} from "@finances/core";
 import { describe, expect, it } from "vitest";
 import {
   makeAccount as account,
@@ -115,6 +120,67 @@ describe("transactions", () => {
     await ledger.setOverride("t1", { reviewed: true });
     const [row] = await ledger.transactions({ from: "2026-01-01", to: "2026-01-31", limit: 10 });
     expect(row).toMatchObject({ categoryId: "c1", notes: "mine", reviewed: true });
+  });
+});
+
+describe("hand-set transaction fields", () => {
+  const month = { from: "2026-01-01", to: "2026-02-28", limit: 10 };
+
+  it("show the user's merchant and date, and keep them through sync and redate", async () => {
+    const ledger = await setup();
+    await ledger.upsertTransactions([txn({ merchant: "SQ CORNER CAFE", date: "2026-01-15" })]);
+    await ledger.run(updateTransactions, {
+      ids: ["t1"],
+      set: { merchant: "Corner Cafe", date: "2026-02-02" },
+    });
+    await ledger.upsertTransactions([txn({ merchant: "SQ *CORNER", date: "2026-01-16" })]);
+    await ledger.run(backfillBankRows, { item_id: "i1", rows: [{ id: "t1", date: "2026-01-14" }] });
+    const shown = { merchant: "Corner Cafe", date: "2026-02-02" };
+    expect((await ledger.transactions(month))[0]).toMatchObject(shown);
+    expect(await ledger.transactions({ ...month, to: "2026-01-31" })).toEqual([]);
+    expect(await ledger.transactions({ ...month, text: "corner cafe" })).toHaveLength(1);
+    expect((await ledger.snapshot("2026-02-01", "2026-02-28")).transactions[0]).toMatchObject(
+      shown,
+    );
+  });
+
+  it("keep rules on the bank merchant after a rename", async () => {
+    const ledger = await setup();
+    await ledger.upsertTransactions([txn({ merchant: "SQ CORNER CAFE", categoryId: null })]);
+    await ledger.run(updateTransactions, { ids: ["t1"], set: { merchant: "Corner Cafe" } });
+    await ledger.createRule(
+      makeRule({
+        criteria: { merchant: { op: "eq", value: "SQ CORNER CAFE" } },
+        actions: { setCategoryId: "c2" },
+      }),
+    );
+    await ledger.applyRuleToExisting(null, "2026-02-28");
+    expect((await ledger.transactions(month))[0]).toMatchObject({
+      merchant: "Corner Cafe",
+      sourceMerchant: "SQ CORNER CAFE",
+      categoryId: "c2",
+    });
+    expect(await ledger.transactions({ ...month, text: "sq corner" })).toHaveLength(1);
+  });
+
+  it("send the source merchant only for a renamed row", async () => {
+    const ledger = await setup();
+    await ledger.upsertTransactions([txn(), txn({ id: "t2" })]);
+    await ledger.run(updateTransactions, { ids: ["t2"], set: { notes: "x" } });
+    const rows = await ledger.transactions(month);
+    expect(rows.every((t) => !("sourceMerchant" in t))).toBe(true);
+  });
+
+  it("undo restores the bank merchant", async () => {
+    const ledger = await setup();
+    await ledger.upsertTransactions([txn({ merchant: "SQ CORNER CAFE" })]);
+    const outcome = await ledger.run(updateTransactions, {
+      ids: ["t1"],
+      set: { merchant: "Corner Cafe" },
+    });
+    if (!outcome.ok) throw new Error(outcome.message);
+    await ledger.undoChange(outcome.plan.changeId ?? "", false);
+    expect((await ledger.transactions(month))[0]?.merchant).toBe("SQ CORNER CAFE");
   });
 });
 

@@ -12,6 +12,7 @@ export const ACTIONS = [
   "transactions.filter",
   "transactions.set-category",
   "transactions.mark-reviewed",
+  "transactions.edit-field",
   "plan.set-planned",
   "plan.change-month",
   "goals.open",

@@ -13,6 +13,14 @@ describe("merchant object data", () => {
     });
   });
 
+  it("keeps a renamed row under its source merchant", () => {
+    const renamed = { ...tx("4", "Corner"), sourceMerchant: "Corner Market" } as Transaction;
+    expect(merchantTarget(renamed).id).toBe("Corner Market");
+    expect(merchantTransactions([renamed, tx("1", "Corner Market")], "Corner Market")).toHaveLength(
+      2,
+    );
+  });
+
   it("lists only that merchant's transactions", () => {
     const list = [tx("1", "Corner Market"), tx("2", "Bus Line"), tx("3", "Corner Market")];
     expect(merchantTransactions(list, "Corner Market").map((t) => t.id)).toEqual(["1", "3"]);

@@ -1,11 +1,60 @@
 import type { PaybackLink, SavedFilter, Tag, TransactionQuery } from "@finances/core";
-import { deleteJson, postJson, putJson } from "../api.ts";
+import { deleteJson, getJson, patchJson, postJson, putJson } from "../api.ts";
 import { useData } from "../data.tsx";
+import type { Transaction } from "../lib/merchant.ts";
+import { renameRows, sameMerchantIds, setStreamRejected } from "../lib/transactionPatch.ts";
+
+const PAGE = 500;
 
 const localId = (prefix: string): string => `${prefix}-${Date.now()}`;
 
 export const useEditors = () => {
-  const { snapshot, demo, edit, editSnapshot, refresh } = useData();
+  const { snapshot, demo, today, edit, editSnapshot, refresh } = useData();
+
+  const merchantIds = async (merchant: string, exceptId: string) => {
+    const q = new URLSearchParams({ text: merchant, from: "2000-01-01", to: today });
+    const found = new Map<string, Transaction>();
+    for (let offset = 0; ; offset += PAGE) {
+      const page = await getJson<Transaction[]>(
+        `/api/transactions?${q}&limit=${PAGE}&offset=${offset}`,
+      );
+      const fresh = page.filter((t) => !found.has(t.id));
+      for (const t of fresh) found.set(t.id, t);
+      if (page.length < PAGE || !fresh.length) break;
+    }
+    return sameMerchantIds([...found.values()], merchant, exceptId);
+  };
+
+  const renameMerchant = async (from: string, to: string, exceptId: string) => {
+    const local = sameMerchantIds(snapshot.transactions, from, exceptId);
+    let changeId: string | null = null;
+    await editSnapshot(
+      (s) => renameRows(s, local, to),
+      async () => {
+        const ids = await merchantIds(from, exceptId);
+        if (!ids.length) return;
+        const sent = await patchJson<{ changeId: string | null }>("/api/transactions", {
+          ids,
+          set: { merchant: to },
+        });
+        changeId = sent.changeId;
+      },
+    );
+    return () =>
+      editSnapshot(
+        (s) => renameRows(s, local, from),
+        () => (changeId ? postJson(`/api/changes/${changeId}/undo`) : Promise.resolve()),
+      );
+  };
+
+  const setRecurring = (streamId: string, on: boolean) =>
+    editSnapshot(
+      (s) => setStreamRejected(s, streamId, !on),
+      () =>
+        putJson(`/api/recurring/decisions/${encodeURIComponent(streamId)}`, {
+          decision: on ? "confirmed" : "rejected",
+        }),
+    );
 
   const replacePayback = async (paybackId: string, chargeId: string | null) => {
     const existing = (snapshot.paybackLinks ?? []).find((l) => l.paybackId === paybackId);
@@ -68,5 +117,14 @@ export const useEditors = () => {
     if (!demo) await refresh();
   };
 
-  return { setPayback, replacePayback, removePayback, setTags, createTag, saveFilter };
+  return {
+    setPayback,
+    replacePayback,
+    removePayback,
+    setTags,
+    createTag,
+    saveFilter,
+    renameMerchant,
+    setRecurring,
+  };
 };

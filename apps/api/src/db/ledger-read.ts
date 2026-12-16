@@ -39,7 +39,12 @@ import {
   toTransaction,
   toTransferPair,
 } from "./ledger-rows.ts";
-import { type ListQuery, transactionFilter, transactionSelect } from "./ledger-transactions.ts";
+import {
+  dateExpr,
+  type ListQuery,
+  transactionFilter,
+  transactionSelect,
+} from "./ledger-transactions.ts";
 
 export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
   Pick<LedgerStore, "lastSync" | "insights"> & {
@@ -103,7 +108,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
       const { where, params } = transactionFilter(query);
       return all(
         toTransaction,
-        `${transactionSelect} ${where} ORDER BY t.date DESC, t.id DESC LIMIT ? OFFSET ?`,
+        `${transactionSelect} ${where} ORDER BY ${dateExpr} DESC, t.id DESC LIMIT ? OFFSET ?`,
         ...params,
         limit,
         offset,
@@ -176,12 +181,16 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         all(toCategory, "SELECT * FROM categories ORDER BY id"),
         all(
           toTransaction,
-          `${transactionSelect} WHERE t.date >= ? AND t.date <= ? ORDER BY t.date DESC, t.id DESC`,
+          `${transactionSelect} WHERE ${dateExpr} >= ? AND ${dateExpr} <= ? ORDER BY ${dateExpr} DESC, t.id DESC`,
           from,
           to,
         ),
         all(toBudgetLine, "SELECT * FROM budget_lines ORDER BY month, category_id"),
-        all(toStream, "SELECT * FROM recurring_streams ORDER BY id"),
+        all(
+          toStream,
+          `SELECT s.*, d.decision FROM recurring_streams s
+           LEFT JOIN recurring_decisions d ON d.stream_key = s.id ORDER BY s.id`,
+        ),
         all(toGoal, "SELECT * FROM goals ORDER BY id"),
         allRules(),
         all(

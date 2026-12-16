@@ -95,7 +95,7 @@ const TxRowLink = ({
 };
 
 export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
-  const { snapshot, today } = useData();
+  const { snapshot, today, allAccounts } = useData();
   const [rhythm, setRhythm] = useState(false);
   const target = useMemo(() => ({ kind: "merchant" as const, id }), [id]);
   const history = useActivity(null, target);
@@ -108,6 +108,7 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
   const topId = merchantTopCategoryId(core, id);
   const top = categories.find((c) => c.id === topId);
   const latest = [...mine].sort((a, b) => b.date.localeCompare(a.date))[0];
+  const shownName = latest ? displayName(latest, allAccounts) : id;
   const logo = mine.find((t) => t.logoUrl)?.logoUrl;
   const setBy = latest ? categoryRule(snapshot.rules, latest) : undefined;
   const mineIds = new Set(mine.map((t) => t.id));
@@ -129,9 +130,9 @@ export const MerchantObject = ({ id, variant, onClose }: ObjectProps) => {
     <ObjectLayout
       variant={variant}
       target={target}
-      label={`${id} details`}
+      label={`${shownName} details`}
       icon={<MerchantLogo name={id} url={logo} />}
-      name={id}
+      name={shownName}
       figure={{
         label: "Spent this month",
         cents: merchantSpentCents(core, id, today),

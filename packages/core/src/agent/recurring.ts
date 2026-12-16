@@ -1,4 +1,5 @@
 import type { Cadence, Cents, RecurringStream, Transaction } from "../domain.ts";
+import { sourceMerchantOf } from "../merchant/source.ts";
 
 const PER_YEAR: Record<Cadence, number> = {
   weekly: 52,
@@ -22,7 +23,7 @@ export const previousAmountCents = (
   const charges = transactions
     .filter(
       (t) =>
-        plain(t.merchant) === merchant &&
+        plain(sourceMerchantOf(t)) === merchant &&
         (stream.accountId === null || t.accountId === stream.accountId) &&
         Math.sign(t.amountCents) === Math.sign(stream.amountCents),
     )

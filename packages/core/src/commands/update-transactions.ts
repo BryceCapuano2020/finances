@@ -1,10 +1,14 @@
 import type { ChangeRecord } from "../changes/types.ts";
-import { transactionObject } from "../objects/transaction.ts";
-import { validatePatch } from "../objects/validate.ts";
+import type { IsoDate } from "../domain.ts";
 import { writeTombstone } from "../sync/tombstone.ts";
 import type { Command, Op, RowRef } from "./types.ts";
 import { refused } from "./types.ts";
-import { type TransactionPatch, updateTransaction } from "./update-transaction.ts";
+import {
+  parsePatch,
+  parseToday,
+  type TransactionPatch,
+  updateTransaction,
+} from "./update-transaction.ts";
 
 export const MAX_ROWS_PER_CALL = 500;
 
@@ -29,6 +33,7 @@ export interface TransactionsEdit {
   removeTags?: string[];
   account?: string;
   updates?: RowEdit[];
+  today?: IsoDate;
 }
 
 const isIds = (v: unknown): v is string[] =>
@@ -73,7 +78,7 @@ const rowEdit = (raw: unknown): { ok: true; value: RowEdit } | { ok: false; erro
   };
   const empty = Object.keys(record(set)).length === 0 && typeof set === "object" && set !== null;
   if (empty && Object.keys(extras).length) return { ok: true, value: { id, set: {}, ...extras } };
-  const checked = validatePatch(transactionObject, set);
+  const checked = parsePatch(set);
   return checked.ok ? { ok: true, value: { id, set: checked.value, ...extras } } : checked;
 };
 
@@ -87,7 +92,9 @@ export const updateTransactions: Command<TransactionsEdit> = {
   destructive: false,
 
   parse(raw) {
-    const { ids, set, addTags, removeTags, account, updates } = record(raw);
+    const { ids, set, addTags, removeTags, account, updates, today } = record(raw);
+    const day = parseToday(today);
+    if (!day.ok) return day;
     if (updates !== undefined) {
       if (!Array.isArray(updates) || !updates.length)
         return { ok: false, error: "updates must list at least one row" };
@@ -101,7 +108,10 @@ export const updateTransactions: Command<TransactionsEdit> = {
       }
       const seen = new Set(edits.map((e) => e.id));
       if (seen.size !== edits.length) return { ok: false, error: "each id may appear once" };
-      return { ok: true, value: { ids: edits.map((e) => e.id), set: {}, updates: edits } };
+      return {
+        ok: true,
+        value: { ids: edits.map((e) => e.id), set: {}, updates: edits, ...day.value },
+      };
     }
     if (!isIds(ids)) return { ok: false, error: "ids must list transaction ids" };
     const unique = [...new Set(ids)];
@@ -110,7 +120,7 @@ export const updateTransactions: Command<TransactionsEdit> = {
     const one = rowEdit({ id: unique[0], set, addTags, removeTags, account });
     if (!one.ok) return one;
     const { id: _, set: patch, ...extras } = one.value;
-    return { ok: true, value: { ids: unique, set: patch, ...extras } };
+    return { ok: true, value: { ids: unique, set: patch, ...extras, ...day.value } };
   },
 
   reads(edit) {
@@ -140,23 +150,29 @@ export const updateTransactions: Command<TransactionsEdit> = {
     if (missing.length) return missingTransactions(missing);
     const withTags = edits.some(tagged);
     const dests = destinations(edits);
-    const destRows = rows.slice((withTags ? 3 : 2) * ids.length);
+    const destStart = (withTags ? 3 : 2) * ids.length;
+    const destRows = rows.slice(destStart, destStart + dests.length);
     const moving = edits.flatMap((e, i) =>
       e.account && rows[i]?.account_id !== e.account ? [{ e, from: rows[i]?.account_id }] : [],
     );
     const unknown = dests.filter((_, i) => !destRows[i]);
     if (unknown.length) return refused("not_found", `accounts not found: ${unknown.join(", ")}`);
     const ops: Op[] = [];
-    const preview = edits.flatMap((e, i) => {
-      if (!Object.keys(e.set).length) return [];
-      const planned = updateTransaction.plan(
-        [rows[i] ?? null, rows[ids.length + i] ?? null],
-        { id: e.id, set: e.set },
-        now,
-      );
-      if (!planned.ok) return [];
-      ops.push(...planned.plan.ops);
-      return planned.plan.preview ?? [];
+    const planned = edits.map((e, i) =>
+      Object.keys(e.set).length
+        ? updateTransaction.plan(
+            [rows[i] ?? null, rows[ids.length + i] ?? null],
+            { id: e.id, set: e.set, ...(edit.today ? { today: edit.today } : {}) },
+            now,
+          )
+        : null,
+    );
+    const refusal = planned.find((p) => p && !p.ok);
+    if (refusal && !refusal.ok) return refusal;
+    const preview = planned.flatMap((p) => {
+      if (!p?.ok) return [];
+      ops.push(...p.plan.ops);
+      return p.plan.preview ?? [];
     });
     edits.forEach((e, i) => {
       if (!tagged(e)) return;

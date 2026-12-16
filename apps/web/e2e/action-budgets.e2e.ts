@@ -187,6 +187,18 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
     route: "/spending/transactions",
     drive: (page) => pressedFlips(page, page.locator(".tx-block .check-btn").first()),
   },
+  "transactions.edit-field": {
+    route: "/spending/transactions",
+    setup: async (page) => {
+      await page.locator("[data-tx-open]").first().click();
+      await page.locator(".drawer").waitFor();
+    },
+    drive: (page) =>
+      pressedFlips(
+        page,
+        page.locator(".panel-toggles .check-btn", { hasText: "Hide from reports" }),
+      ),
+  },
   "plan.set-planned": [
     {
       route: "/plan",

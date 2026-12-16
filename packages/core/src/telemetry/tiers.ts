@@ -22,6 +22,7 @@ export const ACTION_TIERS: Record<ActionName, Tier> = {
   "transactions.filter": "dataSwap",
   "transactions.set-category": "inPlace",
   "transactions.mark-reviewed": "inPlace",
+  "transactions.edit-field": "inPlace",
   "plan.set-planned": "inPlace",
   "plan.change-month": "dataSwap",
   "goals.open": "inPlace",

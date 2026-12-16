@@ -2,6 +2,7 @@ import { daysBetween } from "../dates.ts";
 import type { Cents, IsoDate, RecurringStream, Snapshot, Transaction } from "../domain.ts";
 import { netTransactions } from "../flows/net.ts";
 import { median } from "../insights/format.ts";
+import { sourceMerchantOf } from "../merchant/source.ts";
 import { cadenceOf, type DetectedCadence, nextOccurrence, periodStart } from "./cadence.ts";
 import { canBeConfirmed, isBillCategory } from "./categories.ts";
 
@@ -82,7 +83,7 @@ const buildStream = (
   if (!cadence || amounts.slice(0, -1).some((cents) => offBy(cents, typical))) return null;
   const nextDue = nextOccurrence(last.date, cadence);
   return {
-    key: streamKey(last.merchant, categoryId),
+    key: streamKey(sourceMerchantOf(last), categoryId),
     merchant: last.merchant,
     categoryId,
     accountId: last.accountId,
@@ -107,7 +108,7 @@ export const detectRecurring = (
   const groups = new Map<string, Transaction[]>();
   for (const t of netTransactions(snapshot)) {
     if (t.pending || t.amountCents >= 0 || !t.categoryId) continue;
-    const key = streamKey(t.merchant, t.categoryId);
+    const key = streamKey(sourceMerchantOf(t), t.categoryId);
     groups.set(key, [...(groups.get(key) ?? []), t]);
   }
   const streams: DetectedStream[] = [];

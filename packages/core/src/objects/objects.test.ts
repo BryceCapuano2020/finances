@@ -49,7 +49,7 @@ describe("patchSchema", () => {
   it("lists exactly the editable fields", () => {
     const schema = patchSchema(transactionObject);
     expect(Object.keys(schema.properties as object).sort()).toEqual(
-      ["categoryId", "countAsSpending", "notes", "reviewed"].sort(),
+      ["categoryId", "countAsSpending", "date", "merchant", "notes", "reviewed"].sort(),
     );
     expect(schema.additionalProperties).toBe(false);
   });

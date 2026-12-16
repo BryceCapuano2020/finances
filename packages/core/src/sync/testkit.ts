@@ -16,6 +16,7 @@ const KEYS: Record<string, string[]> = {
   payback_links: ["id"],
   plaid_account_links: ["plaid_account_id"],
   removed_bank_rows: ["transaction_id"],
+  recurring_decisions: ["stream_key"],
 };
 
 const keyOf = (table: string, record: ChangeRecord) =>

@@ -183,6 +183,8 @@ export const TRACKED: Tracked[] = [
       "notes",
       "reviewed",
       "count_as_spending",
+      "merchant",
+      "date",
     ],
     partial: true,
     fill: { updated_at: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')" },

@@ -10,15 +10,19 @@ export type ListQuery = TransactionQuery & {
 const categoryExpr = "CASE WHEN o.category_override = 1 THEN o.category_id ELSE t.category_id END";
 const notesExpr = "COALESCE(o.notes, t.notes)";
 const reviewedExpr = "COALESCE(o.reviewed, t.reviewed)";
+const merchantExpr = "COALESCE(o.merchant, t.merchant)";
+export const dateExpr = "COALESCE(o.date, t.date)";
 
 export const transactionSelect = `
-  SELECT t.id, t.account_id, t.date, t.amount_cents, t.merchant, t.raw_description,
+  SELECT t.id, t.account_id, ${dateExpr} AS date, t.amount_cents, ${merchantExpr} AS merchant,
+    t.raw_description,
     ${categoryExpr} AS category_id,
     COALESCE(o.category_override, 0) AS category_from_user,
     t.provider_category, t.category_confidence, t.logo_url, t.counterparty,
     (SELECT json_group_array(tag_id) FROM
       (SELECT tag_id FROM transaction_tags WHERE transaction_id = t.id ORDER BY tag_id)) AS tag_ids_json,
     o.count_as_spending AS count_as_spending,
+    CASE WHEN o.merchant IS NOT NULL AND o.merchant != t.merchant THEN t.merchant END AS source_merchant,
     ${notesExpr} AS notes,
     t.pending,
     ${reviewedExpr} AS reviewed
@@ -37,8 +41,8 @@ export const transactionFilter = (q: Partial<ListQuery>) => {
   };
   const accountIds = [...(q.accountIds ?? []), ...(q.accountId ? [q.accountId] : [])];
 
-  if (q.from) add("t.date >= ?", q.from);
-  if (q.to) add("t.date <= ?", q.to);
+  if (q.from) add(`${dateExpr} >= ?`, q.from);
+  if (q.to) add(`${dateExpr} <= ?`, q.to);
   if (accountIds.length) add(`t.account_id IN (${placeholders(accountIds)})`, ...accountIds);
   if (q.openOnly && !accountIds.length)
     add("t.account_id NOT IN (SELECT id FROM accounts WHERE closed_on IS NOT NULL)");
@@ -65,12 +69,13 @@ export const transactionFilter = (q: Partial<ListQuery>) => {
     const like = `%${escapeLike(q.text)}%`;
     const amount = searchAmountRange(q.text);
     const clauses = [
+      `${merchantExpr} LIKE ? ESCAPE '\\'`,
       "t.merchant LIKE ? ESCAPE '\\'",
       `${notesExpr} LIKE ? ESCAPE '\\'`,
       "t.counterparty LIKE ? ESCAPE '\\'",
       `EXISTS (SELECT 1 FROM categories c WHERE c.id = ${categoryExpr} AND c.name LIKE ? ESCAPE '\\')`,
     ];
-    const values: unknown[] = [like, like, like, like];
+    const values: unknown[] = [like, like, like, like, like];
     if (amount !== null) {
       clauses.push("ABS(t.amount_cents) BETWEEN ? AND ?");
       values.push(amount.min, amount.max);

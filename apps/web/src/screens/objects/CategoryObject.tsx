@@ -4,6 +4,7 @@ import {
   categoryPace,
   categoryTopMerchants,
   type IsoMonth,
+  type MerchantSpend,
   monthEnd,
   monthOf,
 } from "@finances/core";
@@ -51,7 +52,7 @@ const Merchants = ({
   logos,
 }: {
   title: string;
-  rows: { name: string; cents: number }[];
+  rows: MerchantSpend[];
   logos: Map<string, string>;
 }) => {
   const open = useOpenObject();
@@ -60,18 +61,18 @@ const Merchants = ({
     <ObjectSection title={title}>
       <ul className="obj-rows">
         {rows.map((r) => (
-          <li key={r.name}>
+          <li key={r.id}>
             <a
               className="obj-row"
-              href={`#${objectPath({ kind: "merchant", id: r.name })}`}
-              data-merchant-link={r.name}
+              href={`#${objectPath({ kind: "merchant", id: r.id })}`}
+              data-merchant-link={r.id}
               onClick={(e) => {
                 if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
                 e.preventDefault();
-                open({ kind: "merchant", id: r.name });
+                open({ kind: "merchant", id: r.id });
               }}
             >
-              <MerchantLogo name={r.name} url={logos.get(r.name)} />
+              <MerchantLogo name={r.name} url={logos.get(r.id)} />
               <span className="obj-row-main">{r.name}</span>
               <span className="num">{formatDollars(r.cents)}</span>
             </a>

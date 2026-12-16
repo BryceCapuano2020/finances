@@ -10,9 +10,16 @@ export const transactionObject = {
   properties: {
     id: { column: "id", kind: "id", editable: false },
     accountId: { column: "account_id", kind: "ref", relation: "account", editable: false },
-    date: { column: "date", kind: "date", editable: false },
+    syncedDate: { column: "date", kind: "date", editable: false },
+    date: { column: "transaction_overrides.date", kind: "date", editable: true },
     amountCents: { column: "amount_cents", kind: "cents", editable: false },
-    merchant: { column: "merchant", kind: "ref", relation: "merchant", editable: false },
+    syncedMerchant: { column: "merchant", kind: "text", editable: false },
+    merchant: {
+      column: "transaction_overrides.merchant",
+      kind: "ref",
+      relation: "merchant",
+      editable: true,
+    },
     rawDescription: { column: "raw_description", kind: "text", editable: false },
     syncedCategoryId: {
       column: "category_id",
