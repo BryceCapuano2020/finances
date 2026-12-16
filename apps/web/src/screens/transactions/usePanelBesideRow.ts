@@ -7,20 +7,25 @@ export const usePanelBesideRow = (grid: RefObject<HTMLElement | null>, openedId?
     const host = grid.current;
     if (!host || !openedId) return;
     const place = () => {
-      const card = host.querySelector<HTMLElement>(".drawer:not(.leaving)");
-      if (!card) return;
-      const g = host.getBoundingClientRect();
-      const room = window.innerHeight - 2 * EDGE;
-      const height = Math.min(card.scrollHeight + 2, room);
-      const top = Math.max(EDGE, Math.min(g.top, window.innerHeight - EDGE - height));
-      host.style.setProperty("--panel-max", `${room}px`);
-      host.style.setProperty("--panel-top", `${top - g.top}px`);
+      const filters = document.querySelector(".filters-block")?.getBoundingClientRect().top ?? 0;
+      const top = Math.max(EDGE, filters);
+      host.style.setProperty("--panel-max", `${window.innerHeight - top - EDGE}px`);
+      host.style.setProperty("--panel-top", `${top}px`);
+      host.style.setProperty(
+        "--panel-right",
+        `${document.documentElement.clientWidth - host.getBoundingClientRect().right}px`,
+      );
     };
     place();
     const card = host.querySelector<HTMLElement>(".drawer:not(.leaving)");
     const watcher = new ResizeObserver(place);
     watcher.observe(host);
-    if (!card) return () => watcher.disconnect();
+    window.addEventListener("resize", place);
+    if (!card)
+      return () => {
+        watcher.disconnect();
+        window.removeEventListener("resize", place);
+      };
     watcher.observe(card);
     card.scrollTop = 0;
     let atBottom = card.scrollHeight - card.clientHeight < 4;
@@ -47,6 +52,7 @@ export const usePanelBesideRow = (grid: RefObject<HTMLElement | null>, openedId?
       requestAnimationFrame(() => card.setAttribute("data-placed", ""));
     return () => {
       watcher.disconnect();
+      window.removeEventListener("resize", place);
       grew.disconnect();
       changes.disconnect();
       card.removeEventListener("scroll", track);
