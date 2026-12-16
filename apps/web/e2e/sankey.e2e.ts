@@ -257,3 +257,64 @@ test("the demo cash flow opens and draws every column", async ({ page }) => {
   await expect(page.locator(".sankey-node[data-kind='group']").first()).toBeVisible();
   await expect(page.locator(".sankey-node[data-kind='saved']")).toBeVisible();
 });
+
+const LONG = "Home and garden improvement supplies";
+const LONG_WORD = "H".repeat(76);
+
+test.describe("a very long category name", () => {
+  const longSnapshot = (name = LONG) => {
+    const snapshot = messySnapshot();
+    return {
+      ...snapshot,
+      categories: snapshot.categories.map((c) => (c.id === "groceries" ? { ...c, name } : c)),
+    };
+  };
+  const labelsFor = (page: Page) =>
+    page.locator(".sankey-label").evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        const wrap = document.querySelector(".sankey-wrap")?.getBoundingClientRect();
+        return { text: el.textContent ?? "", inside: r.right <= (wrap?.right ?? 0) + 0.5 };
+      }),
+    );
+  const openLong = async (page: Page, name = LONG) => {
+    await openLive(page, "/plan/cash-flow", {
+      "GET /api/snapshot": (r) =>
+        r.fulfill({ contentType: "application/json", body: JSON.stringify(longSnapshot(name)) }),
+    });
+    await page.getByRole("button", { name: "Categories" }).click();
+    await expect(node(page, "cat:groceries")).toBeVisible();
+  };
+
+  test.describe("at 1440px", () => {
+    test.use({ viewport: { width: 1440, height: 900 } });
+    test("is cut with an ellipsis inside the chart", async ({ page }) => {
+      await openLong(page);
+      const long = (await labelsFor(page)).filter((l) => LONG.startsWith(l.text.replace("…", "")));
+      expect(long.length).toBeGreaterThan(0);
+      expect(long.every((l) => l.inside)).toBe(true);
+      expect(long.some((l) => l.text.endsWith("…"))).toBe(true);
+    });
+  });
+
+  test.describe("at 390px", () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+    test("keeps the other labels whole", async ({ page }) => {
+      await openLong(page);
+      const texts = (await labelsFor(page)).map((l) => l.text);
+      for (const whole of ["Paychecks", "Food", "Rent"]) expect(texts).toContain(whole);
+    });
+
+    test("a 76 character word ellipsizes alone and keeps every node on screen", async ({
+      page,
+    }) => {
+      await openLong(page, LONG_WORD);
+      const texts = (await labelsFor(page)).map((l) => l.text);
+      for (const whole of ["Paychecks", "Food", "Rent", "Money in"]) expect(texts).toContain(whole);
+      const lefts = await page
+        .locator(".sankey-node rect:first-child")
+        .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left));
+      expect(Math.min(...lefts)).toBeGreaterThanOrEqual(0);
+    });
+  });
+});

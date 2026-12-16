@@ -13,6 +13,7 @@ import { formatDollars, formatNet, formatSigned } from "../lib/format.ts";
 import { layoutSankey, type PlacedNode } from "../lib/sankeyLayout.ts";
 import {
   columnSpans,
+  ellipsize,
   linkKey,
   nodeTone,
   pathKeys,
@@ -21,11 +22,13 @@ import {
 } from "../lib/sankeyView.ts";
 import { DirectLabel } from "./Axes.tsx";
 import { PlotFrame } from "./PlotFrame.tsx";
-import { measureWith } from "./textWidth.ts";
+import { measureWith, useFontsReady } from "./textWidth.ts";
 import { useWidth } from "./useWidth.ts";
 
 const NARROW = 560;
 const LABEL_ROOM = 176;
+const CHAR_PX = 6.6;
+const CAP_SHARE = 0.28;
 const NARROW_FONT = 11;
 const LABEL_GAP = 5;
 const LABEL_PAD = 1;
@@ -129,6 +132,7 @@ export const SankeyChart = ({
   onNode,
 }: SankeyProps) => {
   const [ref, measured] = useWidth();
+  useFontsReady();
   const [hover, setHover] = useState<string | null>(null);
   const [tip, setTip] = useState<Tip | null>(null);
   const touched = useRef(false);
@@ -139,6 +143,7 @@ export const SankeyChart = ({
   const value = measureWith(NARROW_FONT, 600);
   const shownCols = [...new Set(nodes.map((n) => n.col))].sort((a, b) => a - b);
   const lastColumn = shownCols.at(-1) ?? 0;
+  const cap = W * CAP_SHARE;
   const needOf = (col: number): number =>
     Math.max(
       0,
@@ -148,11 +153,14 @@ export const SankeyChart = ({
           Math.max(widestWord(nodeName(n, true), label), value(amountOf(n, n.valueCents))),
         ),
     );
-  const labelRoom = narrow ? Math.ceil(needOf(lastColumn)) + LABEL_GAP + LABEL_PAD : LABEL_ROOM;
+  const labelRoom = narrow
+    ? Math.ceil(Math.min(needOf(lastColumn), cap)) + LABEL_GAP + LABEL_PAD
+    : LABEL_ROOM;
   const spans = narrow
     ? columnSpans(
         shownCols.slice(0, -1).map((c) => needOf(c) + NODE + LABEL_GAP + LABEL_PAD),
         W - labelRoom - NODE,
+        cap + NODE + LABEL_GAP + LABEL_PAD,
       )
     : undefined;
   const layout = layoutSankey(nodes, links, {
@@ -242,6 +250,10 @@ export const SankeyChart = ({
       ? labelRoom - LABEL_GAP - LABEL_PAD
       : (spans?.[index] ?? 0) - NODE - LABEL_GAP - LABEL_PAD;
   };
+  const wideColumns = shownCols.length;
+  const wideStep = (W - labelRoom - NODE) / Math.max(1, wideColumns - 1);
+  const wideFits = (n: FlowNode) =>
+    Math.floor((n.col === lastColumn ? labelRoom - 24 : wideStep - NODE - 12) / CHAR_PX);
   const hitOf = (n: FlowNode): number =>
     narrow ? Math.min(LABEL_HIT, Math.max(...nameLines(n).map(label), 24) + 8) : LABEL_HIT;
   const nameLines = (n: FlowNode): string[] =>
@@ -367,7 +379,7 @@ export const SankeyChart = ({
                   y={y - 8 - (all.length - 1 - i) * LINE}
                   className="sankey-label halo"
                 >
-                  {line}
+                  {narrow || i < all.length - 1 ? line : ellipsize(line, wideFits(n))}
                 </DirectLabel>
               ))}
               <DirectLabel x={x} y={y + 8} className="sankey-value halo">

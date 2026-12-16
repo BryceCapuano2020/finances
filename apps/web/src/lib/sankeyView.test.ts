@@ -165,8 +165,16 @@ describe("wrapName", () => {
 
 describe("columnSpans", () => {
   it("shares spare room equally and scales down when short", () => {
-    expect(columnSpans([40, 60], 120)).toEqual([50, 70]);
-    expect(columnSpans([60, 60], 60)).toEqual([30, 30]);
+    expect(columnSpans([40, 60], 120, 100)).toEqual([50, 70]);
+    expect(columnSpans([60, 60], 60, 100)).toEqual([30, 30]);
+  });
+
+  it("caps a long word so the other columns keep their room", () => {
+    const spans = columnSpans([50, 40, 5000], 200, 60);
+    expect(spans[2]).toBeCloseTo(60 + (200 - 150) / 3);
+    expect(spans[0]).toBeGreaterThanOrEqual(50);
+    expect(spans[1]).toBeGreaterThanOrEqual(40);
+    for (const span of columnSpans([50, 40, 5000], 120, 60)) expect(span).toBeGreaterThan(0);
   });
 });
 
