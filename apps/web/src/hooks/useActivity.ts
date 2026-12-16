@@ -187,9 +187,9 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
           ? await demoUndone(batch).then((r) => ({ batches: [r.batch], skipped: r.skipped }))
           : fromResponse(await postJson(`/api/changes/${batch.id}/undo`));
         finish(result, batch.id, `Undid ${batchSummary(batch, nameOf).what}`);
-        if (object && !demo) await refresh();
+        await refresh();
       }),
-    [demo, object, demoUndone, finish, guarded, nameOf, refresh],
+    [demo, demoUndone, finish, guarded, nameOf, refresh],
   );
 
   const redoWith = useCallback(
@@ -202,9 +202,9 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
             : { batches: [], skipped: [] }
           : fromResponse(await postJson(`/api/changes/${undoneBy}/undo`));
         finish(result, key, `Redid ${what}`);
-        if (object && !demo) await refresh();
+        await refresh();
       }),
-    [demo, batches, object, demoUndone, finish, guarded, refresh],
+    [demo, batches, demoUndone, finish, guarded, refresh],
   );
 
   const redo = useCallback(
@@ -235,9 +235,9 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
         void syncWithServer();
         const message = `Undid ${groupSummary(group, nameOf).what}`;
         toast.show(skipped.length > 0 ? `${message}, ${skippedLabel(skipped.length)}` : message);
-        if (object && !demo) await refresh();
+        await refresh();
       }),
-    [demo, today, object, guarded, nameOf, refresh, toast, syncWithServer],
+    [demo, today, guarded, nameOf, refresh, toast, syncWithServer],
   );
 
   const undoSession = useCallback(
@@ -252,8 +252,9 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
             }))
           : await postJson<UndoResult>(`/api/changes/sessions/${sessionId}/undo`);
         finish(result, sessionKey(sessionId), "Undid session");
+        await refresh();
       }),
-    [demo, batches, demoUndone, finish, guarded],
+    [demo, batches, demoUndone, finish, guarded, refresh],
   );
 
   const undoRun = useCallback(

@@ -1,4 +1,4 @@
-import type { ChangeBatch, ChangeRow } from "@finances/core";
+import { type ChangeBatch, type ChangeRow, netOutSession } from "@finances/core";
 import type { ChangeLog } from "./capture.ts";
 import { changeBatch } from "./read.ts";
 import { type Overlay, planUndo, type UndoOptions, type UndoPlan, undoStatements } from "./undo.ts";
@@ -15,13 +15,25 @@ export interface SessionUndoOptions extends UndoOptions {
   also?: D1PreparedStatement[];
 }
 
+interface SessionRow {
+  id: string;
+  undoes: string | null;
+  undone_by: string | null;
+}
+
 const sessionBatches = async (db: D1Database, sessionId: string) =>
   (
     await db
-      .prepare("SELECT id FROM change_batches WHERE session_id = ? ORDER BY seq DESC")
+      .prepare(
+        "SELECT id, undoes, undone_by FROM change_batches WHERE session_id = ? ORDER BY seq DESC",
+      )
       .bind(sessionId)
-      .all<{ id: string }>()
-  ).results.map((b) => b.id);
+      .all<SessionRow>()
+  ).results.map((b) => ({
+    id: b.id,
+    ...(b.undoes ? { undoes: b.undoes } : {}),
+    ...(b.undone_by ? { undoneBy: b.undone_by } : {}),
+  }));
 
 /** Undoes every batch of a session, newest first, in one atomic D1 batch. */
 export const undoSession = async (
@@ -30,7 +42,8 @@ export const undoSession = async (
   sessionId: string,
   { also = [], ...options }: SessionUndoOptions = {},
 ): Promise<SessionUndoOutcome> => {
-  const ids = await sessionBatches(db, sessionId);
+  const all = await sessionBatches(db, sessionId);
+  const ids = netOutSession(all).map((b) => b.id);
   const overlay: Overlay = new Map();
   const plans: UndoPlan[] = [];
   const skipped: ChangeRow[] = [];
@@ -49,7 +62,7 @@ export const undoSession = async (
     ...also,
   ];
   if (statements.length) await db.batch(statements);
-  if (!ids.length) return { kind: "missing" };
+  if (!all.length) return { kind: "missing" };
   const batches = (await Promise.all(undoIds.map((id) => changeBatch(db, id)))).filter(
     (b): b is ChangeBatch => b !== null,
   );
