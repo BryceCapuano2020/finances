@@ -34,6 +34,11 @@ export const navigate = (hash: string): void => {
   announce();
 };
 
+export const replace = (hash: string): void => {
+  window.history.replaceState(null, "", hash);
+  announce();
+};
+
 export const useLocation = (): Location => {
   const [location, setLocation] = useState(readLocation);
   useEffect(() => {

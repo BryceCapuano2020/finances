@@ -5,7 +5,6 @@ import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { longDay } from "../../lib/dates.ts";
 import { formatCents, formatNet } from "../../lib/format.ts";
 import { initials } from "../../lib/merchant.ts";
-import { plannedLabel } from "../../lib/moneyInput.ts";
 import { leaveRef } from "../../lib/motion.ts";
 import { action } from "../../telemetry/action.ts";
 import { TxIcon, TxName, TxTitle, useRowTitle } from "../transactions/TxTitle.tsx";
@@ -195,7 +194,7 @@ export const Card = ({
                 </Hinted>
               ) : null}
               {paidBack !== null ? (
-                <span className="chip rv-chip">Paid back {plannedLabel(paidBack)}</span>
+                <span className="chip rv-chip">Paid back {formatCents(paidBack)}</span>
               ) : null}
             </div>
           ) : null}

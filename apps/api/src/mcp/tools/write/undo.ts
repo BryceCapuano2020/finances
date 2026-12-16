@@ -57,23 +57,14 @@ const previewSession = async (ctx: ToolContext, sessionId: string): Promise<Prev
   const batches = await ctx.ledger.sessionBatches(sessionId);
   if (!batches.length || !(await allInScope(ctx, batches)))
     return refuse("not_found", "No session with that id");
-  const rows: ChangeRow[] = [];
-  const skipped: ChangeRow[] = [];
-  for (const batch of batches) {
-    const outcome = await ctx.ledger.undoChange(batch.id, true);
-    if (outcome.kind === "sync")
-      return refuse("sync_not_undoable", "Bank sync sessions cannot be undone here");
-    if (outcome.kind === "preview") {
-      rows.push(...outcome.rows);
-      skipped.push(...outcome.skipped);
-    }
-    if (outcome.kind === "stale") skipped.push(...outcome.rows);
-  }
-  if (!rows.length)
-    return skipped.length
-      ? refuse("stale", "Every row was edited since this session")
-      : refuse("already_undone", "This session was already undone");
-  return ok({ rows, skipped });
+  const outcome = await ctx.ledger.undoSession(sessionId, { dryRun: true });
+  if (outcome.kind === "missing") return refuse("not_found", "No session with that id");
+  if (outcome.kind === "sync")
+    return refuse("sync_not_undoable", "Bank sync sessions cannot be undone here");
+  if (outcome.kind === "undone") return refuse("already_undone", "This session was already undone");
+  if (outcome.kind === "stale") return refuse("stale", "Every row was edited since this session");
+  if (outcome.kind !== "preview") return refuse("stale", "This session cannot be previewed");
+  return ok({ rows: outcome.rows, skipped: outcome.skipped });
 };
 
 interface Target {

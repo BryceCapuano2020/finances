@@ -17,6 +17,7 @@ import {
   transactionObject,
   updateTransactions,
 } from "@finances/core";
+import { withMergedAccounts } from "../../../merged-accounts.ts";
 import { type Outcome, ok, type ToolContext } from "../../contract.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
@@ -151,7 +152,9 @@ const matching = async (
   if (!accounts.ok) return accounts;
   if (!categories.ok) return categories;
   if (!tags.ok) return tags;
-  const accountIds = accounts.value.filter((id) => ctx.allows(id));
+  const accountIds = withMergedAccounts(ref.accounts, accounts.value).filter((id) =>
+    ctx.allows(id),
+  );
   if (accounts.value.length && !accountIds.length) return ok([]);
   const found = await ctx.ledger.transactions({
     limit: MAX_ROWS_PER_CALL + 1,

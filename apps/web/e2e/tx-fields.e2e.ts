@@ -240,6 +240,10 @@ test("a manual row's amount is editable and a bank row's is not", async ({ page 
 
 const refundGym = () => {
   const refunded = demoSnapshot();
+  refunded.preferences = {
+    ...refunded.preferences,
+    showCents: true,
+  } as typeof refunded.preferences;
   refunded.transactions = refunded.transactions.map((t) =>
     t.merchant === "Ironworks Gym" ? { ...t, amountCents: 9_000 } : t,
   );

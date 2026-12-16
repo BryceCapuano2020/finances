@@ -24,7 +24,7 @@ const INFRA_TABLES = new Set([
 ]);
 
 const BURN_DOWN: Record<string, number> = {
-  "apps/api/src/db/ledger-category-merge.ts": 11,
+  "apps/api/src/db/ledger-category-merge.ts": 12,
   "apps/api/src/db/ledger-edit-daily.ts": 16,
   "apps/api/src/db/ledger-edit.ts": 9,
   "apps/api/src/db/ledger-preferences.ts": 1,

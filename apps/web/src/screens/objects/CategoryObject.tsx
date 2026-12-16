@@ -8,7 +8,7 @@ import {
   monthEnd,
   monthOf,
 } from "@finances/core";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { type BarDatum, MonthBars } from "../../charts/MonthBars.tsx";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { CompareChip } from "../../components/CompareChip.tsx";
@@ -24,16 +24,18 @@ import { breakdownHref, dayShown } from "../../lib/countedList.ts";
 import { monthLabel } from "../../lib/dates.ts";
 import { formatDollars } from "../../lib/format.ts";
 import { groupByDay } from "../../lib/groupByDay.ts";
-import { objectPath } from "../../lib/hashRoute.ts";
+import { categoryHref, objectPath, panelKey } from "../../lib/hashRoute.ts";
 import { heroChip } from "../../lib/hero.ts";
 import { brandTransactions, coreSnapshot, type Transaction } from "../../lib/merchant.ts";
+import { mergedInto } from "../../lib/mergedCategories.ts";
 import { merchantLogos } from "../../lib/objectData.ts";
 import { overLabel } from "../../lib/planView.ts";
-import { useLocation } from "../../router.ts";
+import { replace, setParams, useLocation } from "../../router.ts";
 import { PlanCell } from "../budget/PlanCell.tsx";
 import { TxDrawer } from "../cashflow/TxDrawer.tsx";
 import { DayGroup, NO_IDS } from "../transactions/DayGroup.tsx";
 import { MerchantLogo } from "../transactions/MerchantLogo.tsx";
+import { CategoryMissing } from "./CategoryMissing.tsx";
 import type { ObjectProps } from "./ObjectView.tsx";
 
 const NO_NETS: ReadonlyMap<string, null> = new Map();
@@ -135,8 +137,21 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
     [patchTransaction, toast],
   );
   const noPick = useCallback(() => {}, []);
+  const into = category ? undefined : mergedInto(id);
+  const intoExists = into !== undefined && snapshot.categories.some((c) => c.id === into);
+  useEffect(() => {
+    if (!intoExists || !into) return;
+    queueMicrotask(() => {
+      if (variant === "page") replace(categoryHref(into));
+      else {
+        const next = new URLSearchParams(window.location.hash.split("?")[1] ?? "");
+        next.set(panelKey({ kind: "category" }), into);
+        setParams(next, "replace");
+      }
+    });
+  }, [intoExists, into, variant]);
 
-  if (!category) return null;
+  if (!category) return <CategoryMissing variant={variant} onClose={onClose} />;
 
   const bars = months.map(barOf);
   const hovered = bars.find((b) => b.key === scrubbed);

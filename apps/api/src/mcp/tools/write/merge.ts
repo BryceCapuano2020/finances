@@ -33,7 +33,7 @@ export const mergeCategoriesTool = defineWriteTool<Merge, Merge>({
         "account_not_allowed",
         "Merging recategorizes transactions in every account, so it needs a connection with all accounts",
       );
-    const { categories } = await reference(ctx);
+    const { categories, budget, rules } = await reference(ctx);
     const from = resolveOne(categories, args.from, "category");
     const into = resolveOne(categories, args.into, "category");
     if (!from.ok) return from;
@@ -46,6 +46,18 @@ export const mergeCategoriesTool = defineWriteTool<Merge, Merge>({
     if (source?.kind !== target?.kind)
       return refuse("invalid_input", "Categories must be the same kind to merge");
     const moved = await ctx.ledger.transactions({ categoryIds: [from.value], limit: MOVED_LIMIT });
+    const split = (await ctx.ledger.splitTransactionsIn(from.value)).filter((t) =>
+      ctx.allows(t.accountId),
+    );
+    const filters = (await ctx.ledger.savedFilters()).filter((f) =>
+      f.query.categoryIds?.includes(from.value),
+    );
+    const move = (
+      entity: ChangeRow["entity"],
+      entityId: string,
+      field: string,
+      label: string,
+    ): ChangeRow => ({ entity, entityId, field, before: from.value, after: into.value, label });
     const rows: ChangeRow[] = [
       {
         entity: "category",
@@ -64,6 +76,28 @@ export const mergeCategoriesTool = defineWriteTool<Merge, Merge>({
         label: t.merchant,
       })),
     ];
+    rows.push(
+      ...split.map((t) => move("transaction", t.id, "split_category_id", t.merchant)),
+      ...budget
+        .filter((b) => b.categoryId === from.value)
+        .map((b) =>
+          move(
+            "budget_line",
+            `${b.month}|${b.categoryId}`,
+            "category_id",
+            source?.name ?? from.value,
+          ),
+        ),
+      ...rules.flatMap((r) => [
+        ...(r.actions.setCategoryId === from.value
+          ? [move("rule", r.id, "set_category_id", r.id)]
+          : []),
+        ...(r.actions.paybackCategoryId === from.value
+          ? [move("rule", r.id, "payback_category_id", r.id)]
+          : []),
+      ]),
+      ...filters.map((f) => move("setting", `saved_filter:${f.id}`, "category_ids", f.name)),
+    );
     return ok({
       ops: { from: from.value, into: into.value },
       preview: rows,
