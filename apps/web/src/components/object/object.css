@@ -221,10 +221,17 @@ a.obj-row:hover {
 }
 .obj-history-change {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s1);
+  min-width: 0;
+  max-width: 100%;
+}
+.obj-history-change svg {
+  flex-shrink: 0;
 }
 .obj-history-change .act-field {
+  flex-shrink: 0;
   margin-right: var(--s1);
   color: var(--text-2);
 }
