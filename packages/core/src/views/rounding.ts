@@ -15,6 +15,18 @@ export const sumCents = (cents: number[]): number => cents.reduce((total, c) => 
 export const totalShownCents = (cents: number[], whole = true): number =>
   shownCents(sumCents(cents), whole);
 
+export const apportionShown = (cents: number[], whole = true): number[] => {
+  if (!whole) return cents;
+  const floors = cents.map((c) => Math.floor(c / DOLLAR));
+  const extra = Math.round(totalShownCents(cents) / DOLLAR) - sumCents(floors);
+  const byRemainder = cents
+    .map((c, index) => ({ index, remainder: c - Math.floor(c / DOLLAR) * DOLLAR }))
+    .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+  const dollars = [...floors];
+  for (const { index } of byRemainder.slice(0, extra)) dollars[index] = (dollars[index] ?? 0) + 1;
+  return dollars.map((d) => d * DOLLAR);
+};
+
 export const differenceCents = (a: number, b: number, whole = true): number =>
   shownCents(a - b, whole);
 

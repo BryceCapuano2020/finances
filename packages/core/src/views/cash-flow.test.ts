@@ -357,3 +357,26 @@ describe("cashFlowViews usual by today", () => {
     expect(housing?.changeCents).not.toBeNull();
   });
 });
+
+describe("cashFlowViews whole dollars add up", () => {
+  const two = ledger({
+    asOf: "2026-12-15",
+    categories: [
+      category({ id: "dining", group: "Food", variability: "flexible" }),
+      category({ id: "fun", group: "Fun", variability: "flexible" }),
+      category({ id: "pay", kind: "income", group: "Income" }),
+    ],
+    transactions: [
+      tx({ id: "p1", amountCents: 500000, categoryId: "pay", date: "2026-12-01" }),
+      spend("d1", "2026-12-02", 1250, "dining"),
+      spend("f1", "2026-12-03", 1250, "fun"),
+    ],
+  });
+
+  it("makes the group rows add up to the Spent headline", () => {
+    const { headline, nodes } = cashFlowViews(two, "2026-12-01", "2026-12-31", "2026-12-15").soFar;
+    const groups = nodes.filter((n) => n.kind === "group");
+    expect(groups.reduce((t, n) => t + n.valueCents, 0)).toBe(headline.spentCents);
+    expect(groups.reduce((t, n) => t + n.landedCents, 0)).toBe(headline.spentCents);
+  });
+});

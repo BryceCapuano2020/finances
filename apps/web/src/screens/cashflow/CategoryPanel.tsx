@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import type { UpcomingBill } from "../../lib/cashflow.ts";
 import type { FlowSort } from "../../lib/cashflowState.ts";
 import { shortDate } from "../../lib/dates.ts";
-import { formatCents, formatDollars, formatNet, rowShown } from "../../lib/format.ts";
+import { formatCents, formatDollars, formatNet, rowsShown } from "../../lib/format.ts";
 import type { Transaction } from "../../lib/merchant.ts";
 import { panelScrollBy } from "../../lib/panelScroll.ts";
 import { SORT_LABELS, signedCents } from "../../lib/sankeyView.ts";
@@ -70,7 +70,8 @@ export const CategoryPanel = ({
     if (by !== 0) window.scrollBy({ top: by, behavior: "instant" });
   }, [focusOnMount]);
   const ordered = activityOrder(rows, sort);
-  const shown = new Map(rows.map((t) => [t.id, rowShown(t.amountCents)]));
+  const dollars = rowsShown(rows.map((t) => t.amountCents));
+  const shown = new Map(rows.map((t, i) => [t.id, dollars[i] ?? t.amountCents]));
   const listed = rows.length > 0;
   return (
     <aside ref={panel} className="flow-panel" aria-label={`${name} detail`}>

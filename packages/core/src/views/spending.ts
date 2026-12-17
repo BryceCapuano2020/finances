@@ -5,7 +5,13 @@ import { countedSpending } from "../budget/spend.ts";
 import { monthEnd, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { parentId } from "../splits/index.ts";
-import { shownCents, sumCents, totalShownCents, type ViewOptions } from "./rounding.ts";
+import {
+  apportionShown,
+  shownCents,
+  sumCents,
+  totalShownCents,
+  type ViewOptions,
+} from "./rounding.ts";
 
 export interface CalendarDayView extends CalendarDay {
   futureBillCents: number;
@@ -112,10 +118,11 @@ export const dayTotals = (
   const days = new Map<IsoDate, ListedRow[]>();
   for (const t of rows) if (amounts.has(t.id)) days.set(t.date, [...(days.get(t.date) ?? []), t]);
   for (const [date, counted] of days) {
-    for (const t of counted) {
-      const cents = amounts.get(t.id) ?? 0;
-      shown.rows.set(t.id, shownCents(cents, whole));
-      if (cents !== t.amountCents) shown.partial.add(t.id);
+    const exact = counted.map((t) => amounts.get(t.id) ?? 0);
+    const dollars = apportionShown(exact, whole);
+    for (const [i, t] of counted.entries()) {
+      shown.rows.set(t.id, dollars[i] ?? 0);
+      if (exact[i] !== t.amountCents) shown.partial.add(t.id);
     }
     shown.totals.set(
       date,
