@@ -13,6 +13,7 @@ import {
   lastUsedLabel,
   parseCap,
 } from "../../lib/connections.ts";
+import { useFocusReplacement } from "../../lib/useFocusReplacement.ts";
 
 const CapField = ({
   connection,
@@ -67,6 +68,7 @@ export const AgentRow = ({
 }) => {
   const { nowMs } = useData();
   const write = canWrite(connection);
+  const chip = useFocusReplacement();
   return (
     <div className={`ag-row${revoked ? " revoked" : ""}`} data-connection={connection.id}>
       <div className="ag-who">
@@ -102,9 +104,15 @@ export const AgentRow = ({
       </div>
       <div className="ag-acts">
         {revoked ? (
-          <Chip>Revoked</Chip>
+          <Chip focusRef={chip.ref(true)}>Revoked</Chip>
         ) : (
-          <Button className="ag-revoke" onClick={onRevoke}>
+          <Button
+            className="ag-revoke"
+            onClick={() => {
+              chip.arm(true);
+              onRevoke();
+            }}
+          >
             <Unplug size={14} strokeWidth={1.75} aria-hidden="true" />
             Revoke
           </Button>

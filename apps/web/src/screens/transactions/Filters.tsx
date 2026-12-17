@@ -7,7 +7,7 @@ import {
   type TransactionQuery,
 } from "@finances/core";
 import { X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DateField } from "../../components/DateField.tsx";
 import { Reveal } from "../../components/Reveal.tsx";
 import { Select } from "../../components/Select.tsx";
@@ -123,6 +123,16 @@ export const Filters = ({
     if (rangeActive) setOpen(true);
   }
   const empty = isEmptyQuery(query);
+  // The control that has focus can unmount (Clear, the name form, a deleted chip).
+  // Name the control that still exists and focus it after the next render.
+  const search = useRef<HTMLInputElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const refocus = useRef<"search" | "save" | null>(null);
+  useEffect(() => {
+    if (!refocus.current) return;
+    (refocus.current === "save" ? saveButton : search).current?.focus();
+    refocus.current = null;
+  });
   useEffect(() => {
     if (empty) {
       setNaming(false);
@@ -142,6 +152,7 @@ export const Filters = ({
       <div className="filters primary" {...action("transactions.filter")}>
         <label className="field search" {...action("transactions.search")}>
           <input
+            ref={search}
             type="search"
             aria-label="Search"
             value={query.text ?? ""}
@@ -222,6 +233,7 @@ export const Filters = ({
               type="button"
               className="btn ghost"
               onClick={() => {
+                refocus.current = "search";
                 setDateReset(dateReset + 1);
                 onChange({});
               }}
@@ -239,6 +251,7 @@ export const Filters = ({
                     setDuplicate(true);
                     return;
                   }
+                  refocus.current = "save";
                   onSave(entered);
                   setName("");
                   setNaming(false);
@@ -258,6 +271,7 @@ export const Filters = ({
                   onKeyDown={(e) => {
                     if (e.key !== "Escape") return;
                     e.stopPropagation();
+                    refocus.current = "save";
                     setNaming(false);
                     setName("");
                     setDuplicate(false);
@@ -268,7 +282,12 @@ export const Filters = ({
                 </button>
               </form>
             ) : (
-              <button type="button" className="btn ghost" onClick={() => setNaming(true)}>
+              <button
+                ref={saveButton}
+                type="button"
+                className="btn ghost"
+                onClick={() => setNaming(true)}
+              >
                 Save filter
               </button>
             )}
@@ -341,7 +360,10 @@ export const Filters = ({
                 type="button"
                 className="chip-delete"
                 aria-label={`Delete filter ${f.name}`}
-                onClick={() => onDelete(f)}
+                onClick={() => {
+                  refocus.current = "search";
+                  onDelete(f);
+                }}
               >
                 <X size={12} strokeWidth={2} aria-hidden="true" />
               </button>
