@@ -42,6 +42,7 @@ const SLOT = 36;
 const LINE = 15;
 const LABEL_HIT = 100;
 const MAX_NAME_LINES = 2;
+const GAP_STEP = 0.25;
 
 const FILL: Record<FlowNode["kind"], string> = {
   income: "var(--pos)",
@@ -138,9 +139,11 @@ export const SankeyChart = ({
   const [hover, setHover] = useState<string | null>(null);
   const [tip, setTip] = useState<Tip | null>(null);
   const touched = useRef(false);
+  const downOn = useRef<string | null>(null);
   const W = Math.max(MIN_WIDTH, measured);
   const narrow = W < NARROW;
   const NODE = narrow ? NARROW_NODE : WIDE_NODE;
+  const linkHit = narrow ? NARROW_LINK_HIT : LINK_HIT;
   const label = measureWith(NARROW_FONT, 400);
   const value = measureWith(NARROW_FONT, 600);
   const shownCols = [...new Set(nodes.map((n) => n.col))].sort((a, b) => a - b);
@@ -204,38 +207,102 @@ export const SankeyChart = ({
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, [tip, ref]);
-  const nearest = (e: PointerEvent<SVGSVGElement>): PlacedNode | undefined => {
+  const pointIn = (e: PointerEvent<SVGSVGElement>): DOMPoint => {
     const box = e.currentTarget.getBoundingClientRect();
     const scale = box.width > 0 ? W / box.width : 1;
-    const px = (e.clientX - box.left) * scale;
-    const py = (e.clientY - box.top) * scale;
+    return new DOMPoint((e.clientX - box.left) * scale, (e.clientY - box.top) * scale);
+  };
+  const hitBox = (n: PlacedNode) => {
+    const mid = n.h >= SLOT + 8 ? n.y + n.h / 2 : n.y + SLOT / 2;
+    const tall = narrow && n.h > SLOT;
+    return {
+      left: n.x - 6,
+      right: n.x + NODE + 14 + hitOf(n),
+      top: tall ? mid - SLOT / 2 : n.y,
+      bottom: tall ? mid + SLOT / 2 : n.y + Math.max(n.h, SLOT),
+    };
+  };
+  const drawnAt = (svg: SVGSVGElement, p: DOMPoint): PlacedNode | undefined =>
+    [...svg.querySelectorAll<SVGGElement>(".sankey-node")]
+      .filter((g) =>
+        [...g.querySelectorAll<SVGGraphicsElement>("text, rect:not([fill='transparent'])")].some(
+          (el) => {
+            const b = el.getBBox();
+            return gapTo(p.x, b.x, b.x + b.width) === 0 && gapTo(p.y, b.y, b.y + b.height) === 0;
+          },
+        ),
+      )
+      .map((g) => byId.get(g.dataset.id ?? ""))
+      .find((n) => n !== undefined);
+  const boxedAt = (p: DOMPoint): PlacedNode | undefined =>
+    layout.nodes.find((n) => {
+      const b = hitBox(n);
+      return gapTo(p.x, b.left, b.right) === 0 && gapTo(p.y, b.top, b.bottom) === 0;
+    });
+  const fillGap = (path: SVGPathElement, p: DOMPoint): number => {
+    for (let d = 0; d <= linkHit / 2; d += GAP_STEP)
+      if (
+        path.isPointInFill(new DOMPoint(p.x, p.y - d)) ||
+        path.isPointInFill(new DOMPoint(p.x, p.y + d))
+      )
+        return d;
+    return Number.POSITIVE_INFINITY;
+  };
+  const bandAt = (svg: SVGSVGElement, p: DOMPoint) => {
+    const best = [...svg.querySelectorAll<SVGPathElement>(".sankey-link")]
+      .map((path, at) => ({
+        at,
+        gap:
+          path.isPointInFill(p) || path.isPointInStroke(p)
+            ? Math.min(fillGap(path, p), linkHit)
+            : Number.POSITIVE_INFINITY,
+      }))
+      .reduceRight<{ at: number; gap: number } | null>(
+        (found, next) => (next.gap < (found?.gap ?? Number.POSITIVE_INFINITY) ? next : found),
+        null,
+      );
+    return best ? layout.links[best.at] : undefined;
+  };
+  const nearest = (p: DOMPoint): PlacedNode | undefined => {
     const cost = (n: PlacedNode) =>
       Math.hypot(
-        gapTo(px, n.x - 6, n.x + NODE + 14 + hitOf(n)),
-        gapTo(py, n.y, n.y + Math.max(n.h, SLOT)),
+        gapTo(p.x, n.x - 6, n.x + NODE + 14 + hitOf(n)),
+        gapTo(p.y, n.y, n.y + Math.max(n.h, SLOT)),
       ) *
         1000 +
-      Math.abs(px - (n.x + NODE / 2));
+      Math.abs(p.x - (n.x + NODE / 2));
     return layout.nodes.reduce<PlacedNode | undefined>(
       (best, n) => (best === undefined || cost(n) < cost(best) ? n : best),
       undefined,
     );
   };
-  const follow = (e: PointerEvent<SVGSVGElement>) => {
+  const follow = (e: PointerEvent<SVGSVGElement>): string | null => {
     touched.current = e.pointerType === "touch";
-    if ((e.target as Element).closest(".sankey-link")) return;
-    const found = nearest(e);
+    const p = pointIn(e);
+    const node = narrow ? drawnAt(e.currentTarget, p) : boxedAt(p);
+    const link = node ? undefined : bandAt(e.currentTarget, p);
+    if (link) {
+      show(linkKey(link), e, linkKey(link));
+      return linkKey(link);
+    }
+    const found = node ?? nearest(p);
     if (found) show(found.id, e);
+    return found?.id ?? null;
+  };
+  const press = (e: PointerEvent<SVGSVGElement>) => {
+    downOn.current = follow(e);
   };
   const leave = (e: PointerEvent) => {
     if (e.pointerType !== "touch") hide();
   };
   const onKey = (e: KeyboardEvent, n: FlowNode) => {
+    touched.current = false;
     if (e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
     if (clickable(n)) pick(n);
   };
   const pick = (n: FlowNode) => {
+    if (touched.current && downOn.current !== n.id) return;
     if (!touched.current) hide();
     onNode(n);
   };
@@ -270,7 +337,7 @@ export const SankeyChart = ({
         role="group"
         style={{ width: W, height: H }}
         onPointerMove={follow}
-        onPointerDown={follow}
+        onPointerDown={press}
         onPointerLeave={leave}
       >
         <defs>
@@ -301,9 +368,7 @@ export const SankeyChart = ({
               fill={tintOf(tone, target.col >= 2 ? target.kind : source.kind)}
               fillOpacity={tracing ? (on ? 0.42 : 0.06) : base}
               stroke="transparent"
-              strokeWidth={narrow ? NARROW_LINK_HIT : LINK_HIT}
-              onPointerMove={(e) => show(linkKey(l), e, linkKey(l))}
-              onPointerDown={(e) => show(linkKey(l), e, linkKey(l))}
+              strokeWidth={linkHit}
             />
           );
         })}
@@ -314,6 +379,7 @@ export const SankeyChart = ({
           const x = n.x + NODE + (narrow ? LABEL_GAP : 8);
           const y = n.h >= SLOT + 8 ? n.y + n.h / 2 : n.y + SLOT / 2;
           const change = tone ? (figure(n.id)?.changeCents ?? null) : null;
+          const hit = hitBox(n);
           const semantics = (node: FlowNode) =>
             clickable(node)
               ? {
@@ -325,6 +391,7 @@ export const SankeyChart = ({
                   onClick: () => pick(node),
                   onKeyDown: (e: KeyboardEvent) => onKey(e, node),
                   onFocus: (e: FocusEvent<SVGGElement>) => {
+                    if (touched.current && !e.currentTarget.matches(":focus-visible")) return;
                     const r = e.currentTarget.getBoundingClientRect();
                     show(node.id, { clientX: r.right, clientY: r.top });
                   },
@@ -367,10 +434,10 @@ export const SankeyChart = ({
                 />
               ) : null}
               <rect
-                x={n.x - 6}
-                y={narrow && n.h > SLOT ? y - SLOT / 2 : n.y}
-                width={NODE + 14 + hitOf(n)}
-                height={narrow && n.h > SLOT ? SLOT : Math.max(n.h, SLOT)}
+                x={hit.left}
+                y={hit.top}
+                width={hit.right - hit.left}
+                height={hit.bottom - hit.top}
                 fill="transparent"
               />
               {nameLines(n).map((line, i, all) => (
