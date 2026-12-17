@@ -16,12 +16,12 @@ test("Ctrl+Shift+Z does not undo a Review confirm", async ({ page }) => {
 test("shortcut hints follow the platform", async ({ page }) => {
   await openDemo(page, "/spending");
   const mac = await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform));
-  const mod = mac ? "⌘" : "Ctrl";
-  await expect(page.locator(".nav-search kbd")).toContainText(`${mod}`);
+  const search = mac ? "⌘K" : "Ctrl+K";
+  await expect(page.locator(".nav-search kbd")).toHaveText(search);
   if (!mac) await expect(page.locator(".nav-search kbd")).not.toContainText("⌘");
   await page.keyboard.press("?");
   const sheet = page.locator('[role="dialog"][aria-label="Keyboard shortcuts"]');
-  await expect(sheet).toContainText(mod);
+  await expect(sheet).toContainText(search);
   if (!mac) await expect(sheet).not.toContainText("⌘");
 });
 
