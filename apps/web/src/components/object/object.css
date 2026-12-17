@@ -231,6 +231,7 @@ a.obj-row:hover {
   gap: var(--s1);
 }
 .obj-history-change .act-field {
+  flex-shrink: 0;
   margin-right: var(--s1);
   color: var(--text-2);
 }
