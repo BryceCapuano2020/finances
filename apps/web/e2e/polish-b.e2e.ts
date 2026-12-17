@@ -135,6 +135,27 @@ test.describe("saved filter delete", () => {
     await expect(chip).toHaveAttribute("aria-pressed", "true");
   });
 
+  test("Undo puts the filter back where it was", async ({ page }) => {
+    await openDemo(page, "/spending/transactions");
+    const save = page.getByRole("button", { name: "Save filter", exact: true });
+    for (const name of ["Alpha", "Beta"]) {
+      await page.getByRole("searchbox", { name: "Search" }).fill(name.toLowerCase());
+      await save.click();
+      await page.getByRole("textbox", { name: "Filter name" }).fill(name);
+      await page.keyboard.press("Enter");
+      await page.getByRole("searchbox", { name: "Search" }).fill("");
+    }
+    const names = () =>
+      page
+        .locator(".chip-group > button.chip")
+        .evaluateAll((els) => els.map((e) => e.textContent?.trim()));
+    await expect.poll(names).toEqual(["Big charges", "Alpha", "Beta"]);
+    await page.getByRole("button", { name: "Big charges", exact: true }).hover();
+    await page.getByRole("button", { name: "Delete filter Big charges" }).click();
+    await toast(page).getByRole("button", { name: "Undo" }).click();
+    await expect.poll(names).toEqual(["Big charges", "Alpha", "Beta"]);
+  });
+
   test("deleting a pressed filter keeps the query applied", async ({ page }) => {
     await openDemo(page, "/spending/transactions");
     await page.getByRole("button", { name: "Big charges", exact: true }).click();

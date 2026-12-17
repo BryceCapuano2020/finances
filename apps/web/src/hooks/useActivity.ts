@@ -42,6 +42,7 @@ export type ActivityStatus = "loading" | "ready" | "failed";
 const PAGE_SIZE = 50;
 const DEMO_CLOCK = "T15:30:00Z";
 const CHANGED_SINCE = "That item changed since. Nothing was undone.";
+const ALREADY_UNDONE = "Already undone";
 
 const fetchPage = (
   cursor: string | null,
@@ -53,6 +54,21 @@ const fetchPage = (
       connection ? `&connection=${encodeURIComponent(connection)}` : ""
     }${object ? `&object=${object.kind}&id=${encodeURIComponent(object.id)}` : ""}`,
   );
+
+// Re-reads from the top until as many rows are loaded as before, so a refresh keeps the list.
+const rereadPages = async (
+  count: number,
+  connection: string | null,
+  object: ObjectRef | null,
+): Promise<Page> => {
+  let page = await fetchPage(null, connection, object);
+  let batches = page.batches ?? [];
+  while (page.next && batches.length < count) {
+    page = await fetchPage(page.next, connection, object);
+    batches = [...batches, ...(page.batches ?? [])];
+  }
+  return { batches, next: page.next ?? null };
+};
 
 const connectionOf = (batch: ChangeBatch): string | undefined =>
   batch.connectionId ?? (batch.actor.kind === "agent" ? batch.actor.connectionId : undefined);
@@ -89,10 +105,15 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [skipped, setSkipped] = useState<Record<string, number>>({});
   const loadingMore = useRef(false);
+  const requestId = useRef(0);
+  const loaded = useRef(0);
   const undone = useRef(0);
   const nameOf = useMemo(() => nameLookup(snapshot.categories), [snapshot.categories]);
 
+  loaded.current = batches.length;
+
   const load = useCallback(() => {
+    const id = ++requestId.current;
     setStatus("loading");
     (demo
       ? object
@@ -103,11 +124,14 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
         : fetchPage(null, connection, object)
     ).then(
       (page) => {
+        if (id !== requestId.current) return;
         setBatches(page.batches ?? []);
         setNext(page.next ?? null);
         setStatus("ready");
       },
-      () => setStatus("failed"),
+      () => {
+        if (id === requestId.current) setStatus("failed");
+      },
     );
   }, [demo, connection, object]);
 
@@ -117,8 +141,10 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
   const more = useCallback(async () => {
     if (!next || loadingMore.current) return;
     loadingMore.current = true;
+    const id = requestId.current;
     try {
       const page = await fetchPage(next, connection, object);
+      if (id !== requestId.current) return;
       setBatches((current) => [...current, ...page.batches]);
       setNext(page.next ?? null);
     } catch (e) {
@@ -130,10 +156,12 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
 
   const syncWithServer = useCallback(async () => {
     if (demo) return;
+    const id = requestId.current;
     try {
-      const page = await fetchPage(null, connection, object);
-      setBatches(page.batches ?? []);
-      setNext(page.next ?? null);
+      const page = await rereadPages(loaded.current, connection, object);
+      if (id !== requestId.current) return;
+      setBatches(page.batches);
+      setNext(page.next);
     } catch {
       return;
     }
@@ -151,9 +179,18 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
   );
 
   const failed = useCallback(
-    (e: unknown) =>
-      toast.show(e instanceof ApiError && e.status === 409 ? CHANGED_SINCE : errorMessage(e)),
-    [toast],
+    (e: unknown) => {
+      const conflict = e instanceof ApiError && e.status === 409;
+      toast.show(
+        conflict
+          ? /already undone/i.test(e.message)
+            ? ALREADY_UNDONE
+            : CHANGED_SINCE
+          : errorMessage(e),
+      );
+      void syncWithServer();
+    },
+    [toast, syncWithServer],
   );
 
   const demoUndone = useCallback(

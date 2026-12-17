@@ -121,12 +121,15 @@ export const useEditors = () => {
     return tag;
   };
 
-  const saveFilter = async (name: string, query: TransactionQuery): Promise<void> => {
+  const saveFilter = async (name: string, query: TransactionQuery, at?: number): Promise<void> => {
     const saved = demo
       ? ({ id: localId("filter"), name, query } satisfies SavedFilter)
       : await postJson<SavedFilter>("/api/saved-filters", { name, query });
     await edit(
-      (d) => ({ ...d, savedFilters: [...d.savedFilters, saved] }),
+      (d) => ({
+        ...d,
+        savedFilters: d.savedFilters.toSpliced(at ?? d.savedFilters.length, 0, saved),
+      }),
       async () => {},
     );
     if (!demo) await refresh();
