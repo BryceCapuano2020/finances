@@ -49,20 +49,35 @@ const spreadAcrossGroups = (snapshot: Snapshot, popular: string[]): string[] => 
   return [...new Set([...popular.slice(0, 1), ...leaders.values(), ...popular])];
 };
 
-const suggestionsFor = (snapshot: Snapshot, t: Transaction, popular: string[]): string[] => {
-  const merchant = normalize(sourceMerchantOf(t));
-  const counts = new Map<string, number>();
-  for (const other of snapshot.transactions) {
-    if (other.id === t.id || !other.categoryId || normalize(sourceMerchantOf(other)) !== merchant)
-      continue;
-    counts.set(other.categoryId, (counts.get(other.categoryId) ?? 0) + 1);
+type Suggester = (t: Transaction) => string[];
+
+const merchantCounts = (snapshot: Snapshot): Map<string, Map<string, number>> => {
+  const byMerchant = new Map<string, Map<string, number>>();
+  for (const t of snapshot.transactions) {
+    if (!t.categoryId) continue;
+    const key = normalize(sourceMerchantOf(t));
+    const counts = byMerchant.get(key) ?? new Map<string, number>();
+    counts.set(t.categoryId, (counts.get(t.categoryId) ?? 0) + 1);
+    byMerchant.set(key, counts);
   }
-  const fallback =
-    t.amountCents > 0
-      ? [...incomeCategories(snapshot), ...popular]
-      : spreadAcrossGroups(snapshot, popular);
-  const picks = [...(t.categoryId ? [t.categoryId] : []), ...ranked(counts), ...fallback];
-  return [...new Set(picks)].slice(0, MAX_SUGGESTIONS);
+  return byMerchant;
+};
+
+const suggesterFor = (snapshot: Snapshot, popular: string[]): Suggester => {
+  const byMerchant = merchantCounts(snapshot);
+  const creditFallback = [...incomeCategories(snapshot), ...popular];
+  const debitFallback = spreadAcrossGroups(snapshot, popular);
+  return (t) => {
+    const counts = new Map(byMerchant.get(normalize(sourceMerchantOf(t))));
+    if (t.categoryId) {
+      const left = (counts.get(t.categoryId) ?? 0) - 1;
+      if (left > 0) counts.set(t.categoryId, left);
+      else counts.delete(t.categoryId);
+    }
+    const fallback = t.amountCents > 0 ? creditFallback : debitFallback;
+    const picks = [...(t.categoryId ? [t.categoryId] : []), ...ranked(counts), ...fallback];
+    return [...new Set(picks)].slice(0, MAX_SUGGESTIONS);
+  };
 };
 
 const windowStart = (snapshot: Snapshot): string => addDays(snapshot.asOf, -WINDOW_DAYS);
@@ -109,15 +124,16 @@ const groupPeople = (
     .map((x) => x.t);
 };
 
-const groupOf = (
-  person: string | null,
+const personCounts = (
   rows: Transaction[],
   people: (t: Transaction) => string | null,
-): { group?: string } => {
-  const key = person?.toLowerCase();
-  return key && rows.filter((t) => people(t)?.toLowerCase() === key).length > 1
-    ? { group: key }
-    : {};
+): Map<string, number> => {
+  const counts = new Map<string, number>();
+  for (const t of rows) {
+    const key = people(t)?.toLowerCase();
+    if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
 };
 
 export const reviewQueue = (snapshot: Snapshot): ReviewItem[] => {
@@ -126,7 +142,7 @@ export const reviewQueue = (snapshot: Snapshot): ReviewItem[] => {
     .sort(newestFirst);
   const taken = new Set(refunds.map((t) => t.id));
   const skipped = outOfScope(snapshot);
-  const popular = popularCategories(snapshot);
+  const suggestionsFor = suggesterFor(snapshot, popularCategories(snapshot));
   const reviews = snapshot.transactions
     .filter((t) => !taken.has(t.id) && !skipped.has(t.id) && inReviewQueue(t))
     .sort(newestFirst);
@@ -135,7 +151,7 @@ export const reviewQueue = (snapshot: Snapshot): ReviewItem[] => {
     return {
       transaction,
       kind: match ? "payback" : kind,
-      suggestions: suggestionsFor(snapshot, transaction, popular),
+      suggestions: suggestionsFor(transaction),
       ...(match ? { match } : {}),
     };
   };
@@ -143,8 +159,13 @@ export const reviewQueue = (snapshot: Snapshot): ReviewItem[] => {
   const people = (t: Transaction): string | null =>
     t.amountCents > 0 ? personFor(t, institutions.get(t.accountId) ?? "") : null;
   const grouped = groupPeople(reviews, people);
+  const counts = personCounts(grouped, people);
+  const groupOf = (t: Transaction): { group?: string } => {
+    const key = people(t)?.toLowerCase();
+    return key && (counts.get(key) ?? 0) > 1 ? { group: key } : {};
+  };
   return [
     ...refunds.map((t) => item(t, "refund")),
-    ...grouped.map((t) => ({ ...item(t, "review"), ...groupOf(people(t), grouped, people) })),
+    ...grouped.map((t) => ({ ...item(t, "review"), ...groupOf(t) })),
   ];
 };
