@@ -5,6 +5,7 @@ import {
   renameRows,
   sameMerchantIds,
   setStreamRejected,
+  withChargeStream,
   withLines,
 } from "./transactionPatch.ts";
 
@@ -82,5 +83,37 @@ describe("split and amount edits", () => {
     const flipped = withLines({ ...row, splits: lines }, { amountCents: 100 });
     expect(flipped).not.toHaveProperty("splits");
     expect(flipped.reviewed).toBe(false);
+  });
+});
+
+describe("add bill from a charge", () => {
+  const charge = {
+    id: "c1",
+    merchant: asMerchant("Fiber Co"),
+    categoryId: "net",
+    accountId: "a1",
+    amountCents: -5550,
+    date: "2030-03-10",
+    pending: false,
+  } as unknown as Transaction;
+
+  it("adds the charge's monthly stream", () => {
+    const next = withChargeStream(snapshot, charge, "2030-03-20");
+    expect(next.recurring.at(-1)).toMatchObject({
+      id: "fiber co|net",
+      cadence: "monthly",
+      amountCents: -5550,
+      nextDate: "2030-04-10",
+    });
+  });
+
+  it("revives a dismissed stream instead of adding a second", () => {
+    const dismissed = {
+      ...snapshot,
+      recurring: [{ id: "fiber co|net", rejected: true }],
+    } as unknown as Snapshot;
+    expect(withChargeStream(dismissed, charge, "2030-03-20").recurring).toEqual([
+      { id: "fiber co|net" },
+    ]);
   });
 });

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { goTo, openDemo } from "./helpers.ts";
+import { goTo, openDemo, pick } from "./helpers.ts";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -144,14 +144,11 @@ test.describe("verifier fixes", () => {
     await expect(panel.getByRole("button", { name: /^Edit plan for/ })).toHaveText(before);
   });
 
-  test("Plan Bills rows open the category object", async ({ page }) => {
+  test("Plan Bills rows open the bill, which links to the category object", async ({ page }) => {
     await openDemo(page, "/budget");
-    await page
-      .getByRole("region", { name: "Bills" })
-      .locator("[data-open-category]")
-      .first()
-      .click();
-    await expect(page.locator(".obj-panel")).toBeVisible();
+    await page.getByRole("region", { name: "Bills" }).locator("[data-open-bill]").first().click();
+    await page.locator(".obj-panel [data-open-category]").click();
+    await expect(page.locator(".obj-panel [data-category-transactions]")).toBeVisible();
   });
 
   test("the Categories editor wins over a category panel param", async ({ page }) => {
@@ -201,4 +198,78 @@ test("a split transaction shows each line on its own category page", async ({ pa
     await expect(line).toHaveCount(1);
     await expect(line).toContainText(amount);
   }
+});
+
+test.describe("category panel edit and delete", () => {
+  test("Edit opens the category form and saves a rename", async ({ page }) => {
+    const { panel } = await openFromBreakdown(page);
+    await panel.getByRole("button", { name: "Edit", exact: true }).click();
+    const form = page.locator('aside[aria-label="Edit Groceries"]');
+    await form.getByLabel("Name", { exact: true }).fill("Food at home");
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(form).toHaveCount(0);
+    await expect(page.getByRole("complementary", { name: "Food at home details" })).toBeVisible();
+    await expect(page.locator(".toast")).toContainText("Saved Food at home");
+  });
+
+  test("on a phone the form sits above the full-screen panel", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { panel } = await openFromBreakdown(page);
+    await panel.getByRole("button", { name: "Edit", exact: true }).click();
+    const form = page.locator('aside[aria-label="Edit Groceries"]');
+    await form.getByRole("button", { name: "Cancel" }).click();
+    await expect(form).toHaveCount(0);
+    await expect(panel).toBeVisible();
+  });
+
+  test("Delete asks where the transactions go, then moves them and removes the category", async ({
+    page,
+  }) => {
+    const { panel } = await openFromBreakdown(page);
+    await panel.getByRole("button", { name: "Delete", exact: true }).click();
+    const step = panel.getByRole("region", { name: "Delete Groceries" });
+    const confirm = step.getByRole("button", { name: "Delete" });
+    await expect(confirm).toBeDisabled();
+    await pick(page, "Move transactions to", "Restaurants");
+    await confirm.click();
+    await expect(page.locator(".obj-panel")).toHaveCount(0);
+    await expect(page.locator(".toast")).toContainText("Deleted Groceries");
+    await expect(page.locator('.breakdown li[data-category="Groceries"]')).toHaveCount(0);
+    await page.locator(".toast-action").click();
+    await expect(page.locator('.breakdown li[data-category="Groceries"]')).toHaveCount(1);
+  });
+
+  test("Cancel leaves the category as it was", async ({ page }) => {
+    const { panel } = await openFromBreakdown(page);
+    await panel.getByRole("button", { name: "Delete", exact: true }).click();
+    await panel
+      .getByRole("region", { name: "Delete Groceries" })
+      .getByRole("button", {
+        name: "Cancel",
+      })
+      .click();
+    await expect(panel.getByRole("region", { name: "Delete Groceries" })).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: "Delete", exact: true })).toBeVisible();
+  });
+
+  test("the headline is 17px semibold and All transactions sits on the section heading line", async ({
+    page,
+  }) => {
+    const { panel } = await openFromBreakdown(page);
+    const value = panel.locator(".obj-figure .value");
+    await expect(value).toHaveCSS("font-size", "17px");
+    await expect(value).toHaveCSS("font-weight", "600");
+    const link = panel.locator("[data-all-transactions]");
+    await expect(link).toHaveCSS("font-size", "14px");
+    const section = panel.getByRole("region", { name: "Transactions" });
+    const head = await section.locator(".obj-section-head h2").boundingBox();
+    const box = await link.boundingBox();
+    const edge = await section.boundingBox();
+    expect(
+      Math.abs((box?.y ?? 0) + (box?.height ?? 0) - (head?.y ?? 0) - (head?.height ?? 0)),
+    ).toBeLessThan(8);
+    expect(
+      Math.abs((box?.x ?? 0) + (box?.width ?? 0) - (edge?.x ?? 0) - (edge?.width ?? 0)),
+    ).toBeLessThan(2);
+  });
 });

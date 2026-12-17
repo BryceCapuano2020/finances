@@ -4613,6 +4613,17 @@ tr:focus-within .account-actions .btn.icon-only,
   gap: var(--s1);
   color: var(--caution);
 }
+.bill-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.bill-state.paid {
+  color: var(--pos);
+}
+.bill-state.late {
+  color: var(--caution);
+}
 .month-title {
   gap: var(--s2);
 }

@@ -1,4 +1,5 @@
 import {
+  chargeStream,
   type IsoDate,
   type RecurringStream,
   rescaleLines,
@@ -68,6 +69,14 @@ export const setStreamRejected = (snapshot: Snapshot, id: string, rejected: bool
     return rejected ? { ...rest, rejected } : rest;
   }),
 });
+
+export const withChargeStream = (snapshot: Snapshot, tx: Transaction, today: IsoDate): Snapshot => {
+  const stream = chargeStream(coreTransaction(tx), today);
+  if (!stream) return snapshot;
+  return snapshot.recurring.some((s) => s.id === stream.id)
+    ? setStreamRejected(snapshot, stream.id, false)
+    : { ...snapshot, recurring: [...snapshot.recurring, stream] };
+};
 
 export interface LinesEdit {
   lines?: SplitLine[];

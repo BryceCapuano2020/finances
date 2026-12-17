@@ -1,5 +1,6 @@
 import type { BillRowView, IsoMonth, PlanSectionView } from "@finances/core";
 import { Check, Clock } from "lucide-react";
+import { BillLink } from "../../components/BillLink.tsx";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { CategoryLink } from "../../components/CategoryLink.tsx";
 import { Card } from "../../components/ui.tsx";
@@ -59,9 +60,15 @@ export const FixedChecklist = ({
                 <span className="plan-icon">
                   <CategoryIcon name={r.name} group={r.group} size={15} />
                 </span>
-                <CategoryLink className="plan-link" id={r.id} month={month}>
-                  {r.name}
-                </CategoryLink>
+                {bill ? (
+                  <BillLink className="plan-link" id={r.id} month={month}>
+                    {r.name}
+                  </BillLink>
+                ) : (
+                  <CategoryLink className="plan-link" id={r.id} month={month}>
+                    {r.name}
+                  </CategoryLink>
+                )}
               </th>
               <td />
               <td className="num r muted">{bill ? shortDate(bill.dueDate) : null}</td>
