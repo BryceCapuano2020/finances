@@ -3172,17 +3172,6 @@ main:focus {
     padding: var(--s1) 2px;
   }
 }
-@media (max-width: 360px) {
-  .wealth-table {
-    font-size: 11px;
-  }
-  .wealth-table :is(th, td) {
-    padding-inline: 1px;
-  }
-  .wealth-table thead th {
-    font-size: 10px;
-  }
-}
 
 .compare-chip {
   height: 28px;

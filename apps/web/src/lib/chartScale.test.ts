@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { pointsPath } from "../charts/path.ts";
 import {
   axisTicks,
+  fitTickCount,
   gridlines,
   makeScale,
   nearestByTime,
@@ -147,5 +148,18 @@ describe("axisTicks", () => {
   });
   it("gives only the baseline for an empty chart", () => {
     expect(axisTicks(0)).toEqual([0]);
+  });
+});
+
+describe("fitTickCount", () => {
+  it("keeps the max on a wide plot", () => {
+    expect(fitTickCount(5, 700, "Dec 2030")).toBe(5);
+  });
+  it("drops ticks until the labels stop colliding", () => {
+    expect(fitTickCount(5, 220, "Dec 2030")).toBe(3);
+    expect(fitTickCount(3, 122, "Dec 2030")).toBe(2);
+  });
+  it("falls back to one tick when even two do not fit", () => {
+    expect(fitTickCount(3, 80, "Dec 2030")).toBe(1);
   });
 });

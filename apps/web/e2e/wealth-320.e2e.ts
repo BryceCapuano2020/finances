@@ -61,17 +61,23 @@ test("range buttons and Table stay inside the net worth card and keep 44px hit a
   }
 });
 
-test("Table view fits the card at 320px or scrolls in a focusable named region", async ({
+test("Table view scrolls inside a focusable, named region that reaches Net worth", async ({
   page,
 }) => {
   await openDemo(page, "/wealth?range=1Y");
   await page.getByRole("button", { name: "Table", exact: true }).tap();
-  const card = await boxOf(page.locator(".networth"));
-  const heads = await page
-    .locator(".wealth-table thead th")
-    .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().right));
-  for (const right of heads) expect(right).toBeLessThanOrEqual(card.x + card.width + 0.5);
-  const wrap = page.locator(".wealth-table-wrap");
+  const wrap = page.getByRole("region", { name: /^Net worth by cash/ });
   await expect(wrap).toHaveAttribute("tabindex", "0");
-  await expect(page.getByRole("region", { name: /^Net worth by cash/ })).toBeVisible();
+  const card = await boxOf(page.locator(".networth"));
+  const box = await boxOf(wrap);
+  expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width + 0.5);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await wrap.focus();
+  await expect(wrap).toBeFocused();
+  for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight");
+  await page.waitForTimeout(300);
+  const wrapBox = await boxOf(wrap);
+  const head = await boxOf(page.locator(".wealth-table thead th", { hasText: "Net worth" }));
+  expect(head.x + head.width).toBeLessThanOrEqual(wrapBox.x + wrapBox.width + 0.5);
+  expect(head.x).toBeGreaterThanOrEqual(wrapBox.x - 0.5);
 });
