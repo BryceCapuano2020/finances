@@ -10,6 +10,7 @@ import { formatSigned } from "../../lib/format.ts";
 import { displayName } from "../../lib/merchant.ts";
 import { needsReviewCount } from "../../lib/reviewCount.ts";
 import { ruleFromTransaction, ruleMatches } from "../../lib/rules.ts";
+import { createKeyedQueue } from "../../lib/serialQueue.ts";
 import { applyTxPatch, type TxPatch } from "../../lib/transactionPatch.ts";
 import { type ReviewItem, type ReviewTransaction, reviewQueue } from "./contract.ts";
 import { coveringRule } from "./covered.ts";
@@ -25,6 +26,11 @@ interface Undo {
   befores: { id: string; before: ReviewPatch }[];
   extraUndo?: (() => Promise<unknown>) | undefined;
 }
+
+// Writes to one transaction go out in order, so an Undo never lands before the write it undoes.
+const writes = createKeyedQueue();
+const writeTransaction = (id: string, patch: ReviewPatch) =>
+  writes(id, () => patchJson(`/api/transactions/${id}`, patch));
 
 const session: {
   undos: Undo[];
@@ -49,7 +55,7 @@ const isDone = (item: ReviewItem | undefined, tx: ReviewTransaction): boolean =>
   item?.kind === "refund" ? tx.countAsSpending !== undefined : tx.reviewed;
 
 export const useReview = () => {
-  const { snapshot, allAccounts, demo, patchTransaction, editSnapshot } = useData();
+  const { snapshot, allAccounts, demo, editSnapshot } = useData();
   const toast = useToast();
   const editors = useEditors();
   const [error, run] = useAction();
@@ -112,7 +118,11 @@ export const useReview = () => {
       session.undos = session.undos.filter((u) => u !== entry);
       if (entry.toastId !== undefined) toast.dismiss(entry.toastId);
       setDepth(session.undos.length);
-      for (const b of entry.befores) await patchTransaction(b.id, b.before as TxPatch);
+      for (const b of entry.befores)
+        await editSnapshot(
+          (s) => applyTxPatch(s, b.id, b.before as TxPatch),
+          () => writeTransaction(b.id, b.before),
+        );
       await entry.extraUndo?.();
       go(entry.index);
     });
@@ -153,7 +163,7 @@ export const useReview = () => {
     const writes = targets.map((t) =>
       editSnapshot(
         (s) => applyTxPatch(s, t.tx.id, patch as TxPatch),
-        () => patchJson(`/api/transactions/${t.tx.id}`, patch),
+        () => writeTransaction(t.tx.id, patch),
       ),
     );
     Promise.all([...writes, applied.pending]).catch((e: unknown) => {

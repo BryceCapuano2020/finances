@@ -11,6 +11,7 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import { useState } from "react";
 import { PaceChart } from "../../charts/PaceChart.tsx";
 import { CompareChip } from "../../components/CompareChip.tsx";
+import { ErrorText } from "../../components/ErrorText.tsx";
 import { useData } from "../../data.tsx";
 import { usePeriod } from "../../hooks/usePeriod.ts";
 import { useSpendingChoice } from "../../hooks/useSpendingChoice.ts";
@@ -50,7 +51,7 @@ export const Hero = () => {
   const figures = heroFigures(snapshot, month, today);
   const strip = overviewStrip(snapshot, period, today, netWorth, viewOptions());
   const available = periodCompareAvailability(snapshot, period, today, historyFrom);
-  const { chart: picked, to, setChart, setTo } = useSpendingChoice(available);
+  const { chart: picked, to, setChart, setTo, error } = useSpendingChoice(available);
   const cmp = spendingView(snapshot, period, today, to, historyFrom);
   const name = referenceName(to, cmp.referenceLabel, period.kind);
   const versus = versusName(name);
@@ -147,6 +148,7 @@ export const Hero = () => {
           onTo={setTo}
         />
       </Strip>
+      <ErrorText message={error} />
       <PaceChart
         current={cmp.current}
         reference={hasReference ? cmp.reference : []}
