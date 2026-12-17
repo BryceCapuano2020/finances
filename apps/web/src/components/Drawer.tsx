@@ -1,8 +1,17 @@
 import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { trapTab } from "../lib/focusTrap.ts";
 import { leaveRef } from "../lib/motion.ts";
+import { restoreFocus } from "../lib/restoreFocus.ts";
 
 const ROW_KEYS = ["j", "k", "ArrowUp", "ArrowDown"];
+
+// Keys the app listens for on window (see Shortcuts.tsx); the panel lets them through
+// unless the user is typing.
+const GLOBAL_KEYS = ["?", "/"];
+
+const isTyping = (e: React.KeyboardEvent): boolean =>
+  e.target instanceof HTMLElement &&
+  (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) || e.target.isContentEditable);
 
 const movesRows = (e: React.KeyboardEvent): boolean =>
   ROW_KEYS.includes(e.key) &&
@@ -59,8 +68,13 @@ export const Drawer = ({
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("keydown", onTab, true);
       window.removeEventListener("resize", measure);
-      if (opener instanceof HTMLElement && opener.isConnected)
-        opener.focus({ preventScroll: true });
+      restoreFocus(opener);
+      // React puts focus back on whatever held it before the commit (the page after a
+      // scrim click), so settle on the opener once the commit is done.
+      requestAnimationFrame(() => {
+        const now = document.activeElement;
+        if (!now || now === document.body || now.tagName === "MAIN") restoreFocus(opener);
+      });
     };
   }, []);
   return (
@@ -89,7 +103,8 @@ export const Drawer = ({
             !e.metaKey &&
             !e.ctrlKey &&
             !e.altKey &&
-            !movesRows(e)
+            !movesRows(e) &&
+            !(GLOBAL_KEYS.includes(e.key) && !isTyping(e))
           )
             e.stopPropagation();
         }}
