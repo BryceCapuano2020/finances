@@ -255,7 +255,10 @@ const Calendar = ({ period, lower }: { period: Period; lower: ReactNode }) => {
               date={selected}
               data={data}
               onOpenTx={setOpenTx}
-              back={() => setSelected(null)}
+              back={() => {
+                pending.current = selected;
+                setSelected(null);
+              }}
             />
           ) : null}
           {monthly
