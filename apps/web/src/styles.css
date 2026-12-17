@@ -4798,3 +4798,9 @@ tr:focus-within .account-actions .btn.icon-only,
 .tiles.plan .stat-line {
   min-height: 28px;
 }
+
+/* A field focused inside a rule editor stays clear of the fixed tab bar. */
+.rule-field-body input,
+.rule-field-body button {
+  scroll-margin-bottom: calc(64px + env(safe-area-inset-bottom) + var(--s4));
+}

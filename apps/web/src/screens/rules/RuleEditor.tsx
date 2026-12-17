@@ -187,7 +187,7 @@ export const RuleEditor = ({
     afterRender.current?.();
     afterRender.current = null;
   });
-  useEffect(() => merchant.current?.focus({ preventScroll: true }), []);
+  useEffect(() => merchant.current?.focus(), []);
   const set = (patch: Partial<RuleDraft>) => onDraft({ ...draft, ...patch });
   const body = ruleFromDraft(draft);
   const criteria = criteriaFromDraft(draft);
