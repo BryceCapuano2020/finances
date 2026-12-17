@@ -14,8 +14,6 @@ export type PaletteCommand =
       category: string;
     };
 
-const MAX_ROWS = 500;
-
 const squash = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 const pick = <T>(items: T[], name: (item: T) => string, text: string): T | undefined => {
@@ -92,10 +90,7 @@ const recategorize = (target: string, category: string, data: PaletteData): Pale
   }));
   const merchant = pick([...new Set(titled.map((x) => x.title))], (title) => title, target);
   if (!merchant) return [];
-  const ids = titled
-    .filter((x) => x.title === merchant)
-    .map((x) => x.t.id)
-    .slice(0, MAX_ROWS);
+  const ids = titled.filter((x) => x.title === merchant).map((x) => x.t.id);
   return [
     item(
       `Recategorize ${merchant} to ${to.name}`,

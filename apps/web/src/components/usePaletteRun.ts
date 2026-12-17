@@ -3,17 +3,42 @@ import { useContext } from "react";
 import { errorMessage, patchJson, postJson } from "../api.ts";
 import { type Data, DataContext } from "../data.tsx";
 import { patchAccount } from "../lib/accountEdits.ts";
-import { delayedCommit } from "../lib/delayedCommit.ts";
 import { saveCategory } from "../lib/edits.ts";
 import { announceListEdits } from "../lib/listEdits.ts";
 import type { Transaction } from "../lib/merchant.ts";
-import { forgetMerge, recordMerge } from "../lib/mergedCategories.ts";
+import { mergeWithUndo } from "../lib/mergeWithUndo.ts";
 import type { PaletteCommand } from "../lib/paletteCommands.ts";
 import { categoryUndo } from "../lib/transactionPatch.ts";
-import { mergeCategoryInto } from "../screens/categories/merge.ts";
 import { type ToastApi, useToast } from "./Toast.tsx";
 
-const runner = ({ snapshot, demo, editSnapshot, refresh }: Data, toast: ToastApi) => {
+// The API takes at most this many ids per request.
+const IDS_PER_REQUEST = 500;
+
+const undoAll = (changeIds: string[]) =>
+  Promise.all(changeIds.map((id) => postJson(`/api/changes/${id}/undo`)));
+
+/** Send the move in API-sized chunks. If one fails, undo the chunks already applied. */
+const moveInChunks = async (ids: string[], categoryId: string) => {
+  const changeIds: string[] = [];
+  let skipped = 0;
+  try {
+    for (let i = 0; i < ids.length; i += IDS_PER_REQUEST) {
+      const r = await patchJson<{ changeId: string | null; skipped?: unknown[] }>(
+        "/api/transactions",
+        { ids: ids.slice(i, i + IDS_PER_REQUEST), set: { categoryId } },
+      );
+      if (r.changeId) changeIds.push(r.changeId);
+      skipped += r.skipped?.length ?? 0;
+    }
+  } catch (e) {
+    await undoAll(changeIds).catch(() => {});
+    throw e;
+  }
+  return { changeIds, skipped };
+};
+
+const runner = (data: Data, toast: ToastApi) => {
+  const { snapshot, demo, editSnapshot, refresh } = data;
   const recategorize = (c: Extract<PaletteCommand, { type: "recategorize" }>) => {
     const before = new Map(
       snapshot.transactions.filter((t) => c.ids.includes(t.id)).map((t) => [t.id, t]),
@@ -31,17 +56,17 @@ const runner = ({ snapshot, demo, editSnapshot, refresh }: Data, toast: ToastApi
         (s) => ({ ...s, transactions: s.transactions.map((t) => (movable(t) ? change(t) : t)) }),
         () => Promise.resolve(),
       );
-    const done = (changeId: string | null, skipped: number) => {
+    const done = (changeIds: string[], skipped: number) => {
       const message = skipped
         ? movedCopy(c.ids.length, skipped)
         : `Moved ${c.merchant} to ${c.category}`;
       toast.show(message, {
         label: "Undo",
         run: async () => {
-          if (changeId) await postJson(`/api/changes/${changeId}/undo`).catch(() => {});
+          await undoAll(changeIds).catch(() => {});
           patch((t) => before.get(t.id) ?? t);
           announceListEdits(restore());
-          if (changeId) await refresh();
+          if (changeIds.length) await refresh();
         },
       });
     };
@@ -49,17 +74,23 @@ const runner = ({ snapshot, demo, editSnapshot, refresh }: Data, toast: ToastApi
     announceListEdits(
       moved.map((id) => ({ id, patch: { categoryId: c.categoryId, categoryFromUser: true } })),
     );
-    if (demo) return done(null, splitIds.size);
-    patchJson<{ changeId: string | null; skipped?: unknown[] }>("/api/transactions", {
-      ids: c.ids,
-      set: { categoryId: c.categoryId },
-    })
-      .then((r) => done(r.changeId, r.skipped?.length ?? 0))
+    if (demo) return done([], splitIds.size);
+    moveInChunks(c.ids, c.categoryId)
+      .then((r) => done(r.changeIds, r.skipped))
       .catch(async (e) => {
         toast.show(errorMessage(e));
         announceListEdits(restore());
         await refresh();
       });
+  };
+
+  // Toast success only once the server has said yes; otherwise report the error.
+  const saved = (save: Promise<unknown>, message: string, undo: () => Promise<unknown>) => {
+    const failed = (e: unknown) => toast.show(errorMessage(e));
+    save.then(
+      () => toast.show(message, { label: "Undo", run: () => undo().catch(failed) }),
+      failed,
+    );
   };
 
   const hideCategory = (c: Extract<PaletteCommand, { type: "hide-category" }>) => {
@@ -69,9 +100,8 @@ const runner = ({ snapshot, demo, editSnapshot, refresh }: Data, toast: ToastApi
       editSnapshot(
         (s) => saveCategory(s, { ...category, disabled }),
         () => patchJson(`/api/categories/${c.id}`, { disabled }),
-      ).catch(() => {});
-    set(true);
-    toast.show(`${c.name} hidden`, { label: "Undo", run: () => set(false) });
+      );
+    saved(set(true), `${c.name} hidden`, () => set(false));
   };
 
   const hideAccount = (c: Extract<PaletteCommand, { type: "hide-account" }>) => {
@@ -79,34 +109,12 @@ const runner = ({ snapshot, demo, editSnapshot, refresh }: Data, toast: ToastApi
       editSnapshot(
         (s) => ({ ...s, accounts: patchAccount(s.accounts, c.id, { hidden }) }),
         () => patchJson(`/api/accounts/${c.id}`, { hidden }),
-      ).catch(() => {});
-    set(true);
-    toast.show(`${c.name} hidden`, { label: "Undo", run: () => set(false) });
+      );
+    saved(set(true), `${c.name} hidden`, () => set(false));
   };
 
   const mergeCategory = (c: Extract<PaletteCommand, { type: "merge-category" }>) => {
-    const before = snapshot;
-    recordMerge(c.fromId, c.intoId);
-    editSnapshot(
-      (s) => mergeCategoryInto(s, c.fromId, c.intoId),
-      () => Promise.resolve(),
-    );
-    const pending = delayedCommit(() => {
-      if (!demo)
-        postJson(`/api/categories/${c.fromId}/merge`, { intoId: c.intoId }).catch(() => refresh());
-    });
-    toast.show(`Merged ${c.from} into ${c.into}`, {
-      label: "Undo",
-      onExpire: pending.settle,
-      run: () => {
-        pending.cancel();
-        forgetMerge(c.fromId);
-        editSnapshot(
-          () => before,
-          () => Promise.resolve(),
-        );
-      },
-    });
+    mergeWithUndo(data, toast, { id: c.fromId, name: c.from }, { id: c.intoId, name: c.into });
   };
 
   return (command: PaletteCommand) => {
