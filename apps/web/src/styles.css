@@ -2935,6 +2935,9 @@ main:focus {
   .tabbar {
     display: flex;
   }
+  [data-tx-id] {
+    scroll-margin-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
   .toast-region {
     right: var(--s3);
     left: var(--s3);
