@@ -89,7 +89,9 @@ interface Exact {
   spentCents: number;
 }
 
-const isBudgeted = (c: Category): boolean => !c.disabled && c.kind === "expense";
+// A hidden fixed category stays a bill, so Bills and Spending agree.
+const isBudgeted = (c: Category): boolean =>
+  c.kind === "expense" && (!c.disabled || c.variability === "fixed");
 
 interface Average {
   avgMonthCents: number;
@@ -249,7 +251,7 @@ export const planView = (
     );
   const hiddenIds = snapshot.categories
     .filter(
-      (c) => c.disabled && c.kind === "expense" && c.variability === "flexible" && !off.has(c.id),
+      (c) => c.disabled && c.kind === "expense" && c.variability !== "fixed" && !off.has(c.id),
     )
     .map((c) => c.id);
   if (hiddenIds.length > 0) {

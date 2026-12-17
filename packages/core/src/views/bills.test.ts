@@ -160,3 +160,33 @@ describe("billsView total", () => {
     expect(view.totalCents).toBe(18800);
   });
 });
+
+describe("billsView with a fixed category that has no due date", () => {
+  const snapshot = ledger({
+    asOf: "2026-12-10",
+    categories: [
+      category({ id: "rent", variability: "fixed" }),
+      category({ id: "power", variability: "fixed" }),
+    ],
+    budget: [
+      line({ categoryId: "rent", plannedCents: 150000 }),
+      line({ categoryId: "power", plannedCents: 10000 }),
+    ],
+    recurring: [
+      stream({
+        id: "s1",
+        categoryId: "rent",
+        merchant: "Landlord",
+        amountCents: -150000,
+        lastDate: "2026-11-01",
+        nextDate: "2026-12-01",
+      }),
+    ],
+  });
+
+  it("counts its unpaid plan in Bills left and the total", () => {
+    const view = billsView(snapshot, "2026-12", "2026-12-10");
+    expect(view.leftCents).toBe(160000);
+    expect(view.totalCents).toBe(view.paidCents + view.leftCents);
+  });
+});

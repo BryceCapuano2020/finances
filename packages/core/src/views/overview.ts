@@ -1,6 +1,7 @@
 import { heroFigures } from "../budget/hero.ts";
 import { addMonths, monthEnd, monthOf } from "../dates.ts";
-import type { Cents, IsoDate, NetWorthPoint, Snapshot } from "../domain.ts";
+import type { Cents, IsoDate, NetWorthBandPoint, NetWorthPoint, Snapshot } from "../domain.ts";
+import { alignBands } from "../networth/timeline.ts";
 import type { Period } from "../period/period.ts";
 import { roomFigures } from "../period/rooms.ts";
 import { reviewQueue } from "../review/queue.ts";
@@ -19,15 +20,15 @@ export interface OverviewStrip {
   reviewLabel: string | null;
 }
 
-const changeSinceLastMonth = (
-  points: NetWorthPoint[],
-  nowCents: Cents,
-  today: IsoDate,
-): Cents | null => {
+const netOf = (p: NetWorthPoint): Cents => p.assetsCents + p.liabilitiesCents;
+
+// History is shifted so its last point equals live balances, as on Wealth.
+const changeSinceLastMonth = (points: NetWorthBandPoint[], today: IsoDate): Cents | null => {
   const base = monthEnd(addMonths(monthOf(today), -1));
   const before = points.filter((p) => p.date <= base).sort((a, b) => a.date.localeCompare(b.date));
   const last = before.at(-1);
-  return last ? nowCents - (last.assetsCents + last.liabilitiesCents) : null;
+  const now = points.at(-1);
+  return last && now ? netOf(now) - netOf(last) : null;
 };
 
 const shownChange = (cents: Cents | null, whole: boolean): Cents | null =>
@@ -37,7 +38,7 @@ export const overviewStrip = (
   snapshot: Snapshot,
   period: Period,
   today: IsoDate,
-  history: NetWorthPoint[],
+  history: NetWorthBandPoint[],
   { whole = true }: ViewOptions = {},
 ): OverviewStrip => {
   const monthly = period.kind === "month";
@@ -53,7 +54,10 @@ export const overviewStrip = (
       monthly && !past ? billsView(snapshot, month, today, { whole }).leftCents : null,
     daysLeft: hero && !past && !upcoming ? hero.daysLeft : null,
     netWorthCents: shownCents(netWorthCents, whole),
-    netWorthChangeCents: shownChange(changeSinceLastMonth(history, netWorthCents, today), whole),
+    netWorthChangeCents: shownChange(
+      changeSinceLastMonth(alignBands(history, snapshot.accounts), today),
+      whole,
+    ),
     reviewCount: count,
     reviewLabel: count === 0 ? null : count > REVIEW_CAP ? `${REVIEW_CAP}+` : String(count),
   };

@@ -111,6 +111,7 @@ const modeView = (
   const anyHistory = flow.nodes.some((n) => spendsOf(n.kind) && compareOf(n) !== null);
   const nodes = flow.nodes.map((n): FlowNodeView => {
     const compare = compareOf(n);
+    const received = n.valueCents - (projected ? 0 : n.projectedCents);
     const spendValue = n.kind === "netIn" ? -n.valueCents : n.valueCents;
     const usual = n.usualCents === null ? null : shownCents(n.usualCents, whole);
     const avg = n.avgCents === null ? null : shownCents(n.avgCents, whole);
@@ -128,7 +129,7 @@ const modeView = (
       usualCents: usual === avg ? null : usual,
       hasUsual: usual !== null,
       avgCents: avg,
-      panelCents: shownCents(spendValue, whole),
+      panelCents: shownCents(n.kind === "income" ? received : spendValue, whole),
       compareCents: compare === null ? null : shownCents(compare, whole),
       changeCents: change === null ? null : n.kind === "netIn" ? -change : change,
       sharePercent: incomeSharePercent(Math.abs(projected ? value : landed), shownIncome),

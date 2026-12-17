@@ -1,6 +1,9 @@
 import { billCardRows } from "../budget/bills.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
+import { planView } from "./plan.ts";
 import { shownCents, totalShownCents, type ViewOptions } from "./rounding.ts";
+
+const sum = (cents: number[]): number => cents.reduce((total, c) => total + c, 0);
 
 export interface BillRowView {
   categoryId: string;
@@ -28,6 +31,20 @@ export const billsView = (
 ): BillsView => {
   const rows = billCardRows(snapshot, month, today);
   const paid = rows.filter((r) => r.paidCents !== null);
+  const dated = new Set(rows.map((r) => r.categoryId));
+  // Planned fixed categories with no due date still count, as on the Bills card header.
+  const undatedLeft = sum(
+    (
+      planView(snapshot, month, { whole, today }).sections.find((s) => s.key === "fixed")?.rows ??
+      []
+    )
+      .filter((r) => !dated.has(r.id))
+      .map((r) => r.leftCents),
+  );
+  const left = totalShownCents(
+    rows.filter((r) => r.paidCents === null).map((r) => r.planCents),
+    whole,
+  );
   return {
     rows: rows.map((r) => ({
       categoryId: r.categoryId,
@@ -43,13 +60,11 @@ export const billsView = (
       paid.map((r) => r.paidCents ?? 0),
       whole,
     ),
-    leftCents: totalShownCents(
-      rows.filter((r) => r.paidCents === null).map((r) => r.planCents),
-      whole,
-    ),
-    totalCents: totalShownCents(
-      rows.map((r) => r.paidCents ?? r.planCents),
-      whole,
-    ),
+    leftCents: left + undatedLeft,
+    totalCents:
+      totalShownCents(
+        rows.map((r) => r.paidCents ?? r.planCents),
+        whole,
+      ) + undatedLeft,
   };
 };

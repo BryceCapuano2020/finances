@@ -131,6 +131,12 @@ describe("cashFlowViews expected income", () => {
     expect(node?.valueCents).toBe(1000100);
   });
 
+  it("so far panel Received counts only the landed income", () => {
+    const node = views.soFar.nodes.find((n) => n.kind === "income");
+    expect(node?.panelCents).toBe(node?.landedCents);
+    expect(views.projected.nodes.find((n) => n.kind === "income")?.panelCents).toBe(1000100);
+  });
+
   it("so far gives the landed part of the income node", () => {
     const node = views.soFar.nodes.find((n) => n.kind === "income");
     expect(node?.landedCents).toBe(500100);

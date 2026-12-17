@@ -316,6 +316,47 @@ describe("Hidden row in plan mode", () => {
   });
 });
 
+describe("hidden fixed and non-monthly categories", () => {
+  const make = (disabled: boolean) =>
+    planView(
+      ledger({
+        asOf: "2026-12-15",
+        categories: [
+          category({ id: "rent", variability: "fixed" }),
+          category({ id: "gym", variability: "fixed", disabled }),
+          category({ id: "ins", variability: "non_monthly", disabled }),
+        ],
+        recurring: [
+          stream({
+            id: "s1",
+            categoryId: "gym",
+            merchant: "Gym Co",
+            amountCents: -d(30),
+            lastDate: "2026-11-05",
+            nextDate: "2026-12-05",
+          }),
+        ],
+        transactions: [
+          spend("1", "2026-12-05", d(30), "gym"),
+          spend("2", "2026-12-06", d(80), "ins"),
+          spend("3", "2026-12-02", d(100), "rent"),
+        ],
+      }),
+      "2026-12",
+      { today: "2026-12-15" },
+    );
+
+  it("keeps the budget top the same when they are hidden", () => {
+    expect(make(true).top.spentCents).toBe(make(false).top.spentCents);
+  });
+
+  it("keeps a hidden bill in the fixed section", () => {
+    const fixed = (v: ReturnType<typeof make>) => v.sections.find((s) => s.key === "fixed");
+    expect(fixed(make(true))?.spentCents).toBe(fixed(make(false))?.spentCents);
+    expect(fixed(make(true))?.plannedCents).toBe(fixed(make(false))?.plannedCents);
+  });
+});
+
 describe("idle non-monthly rows", () => {
   const view = planView(
     ledger({
