@@ -21,6 +21,7 @@ import {
 import { ApiError, getJson, patchJson, postJson } from "./api.ts";
 import { HISTORY_DAYS } from "./lib/constants.ts";
 import { setShowCents } from "./lib/format.ts";
+import { createLatest } from "./lib/latest.ts";
 import { brandSnapshot, type Snapshot } from "./lib/merchant.ts";
 import { netWorthPath, readBackfill, writeBackfill } from "./lib/netWorthQuery.ts";
 import type { PlaidItem } from "./lib/plaid.ts";
@@ -28,6 +29,7 @@ import { presentAccounts } from "./lib/presentAccounts.ts";
 import { RELOAD_KEY, shouldReloadPage } from "./lib/reload.ts";
 import type { SyncStatus } from "./lib/syncStatus.ts";
 import { applyTxPatch, type TxPatch } from "./lib/transactionPatch.ts";
+import { createWriteTracker } from "./lib/writeTracker.ts";
 import { inBackground } from "./telemetry/index.ts";
 
 export interface Loaded {
@@ -35,6 +37,8 @@ export interface Loaded {
   insights: Insight[];
   syncs: SyncStatus;
   plaidItems: PlaidItem[];
+  /** True when the bank list could not be read, so an empty list does not mean no banks. */
+  plaidItemsFailed?: boolean;
   savedFilters: SavedFilter[];
   netWorth: NetWorthBandPoint[];
   backfill: boolean;
@@ -134,14 +138,17 @@ const loadLive = async (backfill: boolean): Promise<Loaded> => {
   const today = todayIso(new Date(), TIME_ZONE);
   const historyFrom = historyStart(today);
   const range = `from=${historyFrom}&to=${today}`;
-  const [snapshot, insights, syncs, netWorth, plaidItems, savedFilters] = await Promise.all([
+  const [snapshot, insights, syncs, netWorth, banks, savedFilters] = await Promise.all([
     getJson<CoreSnapshot>(`/api/snapshot?${range}`).then(brandSnapshot),
     getJson<Insight[]>("/api/insights"),
     getJson<SyncStatus>("/api/sync-status"),
     getJson<NetWorthBandPoint[]>(netWorthPath(ALL_HISTORY_FROM, today, backfill)),
-    optional(
-      getJson<{ items: PlaidItem[] }>("/api/plaid/items").then((r) => r.items),
-      [],
+    getJson<{ items: PlaidItem[] }>("/api/plaid/items").then(
+      (r) => ({ items: r.items, failed: false }),
+      (e: unknown) => {
+        if (shouldReloadPage(e, false)) throw e;
+        return { items: [] as PlaidItem[], failed: true };
+      },
     ),
     optional(getJson<SavedFilter[]>("/api/saved-filters"), []),
   ]);
@@ -151,7 +158,8 @@ const loadLive = async (backfill: boolean): Promise<Loaded> => {
     syncs,
     netWorth,
     backfill,
-    plaidItems,
+    plaidItems: banks.items,
+    plaidItemsFailed: banks.failed,
     savedFilters,
     demo: false,
     today,
@@ -179,14 +187,26 @@ export const DataProvider = ({
   const [state, setState] = useState<State>({ status: "loading" });
   const [refreshing, setRefreshing] = useState(false);
   const pristine = useRef<Loaded | null>(null);
+  const current = useRef<Loaded | null>(null);
+  const shownBackfill = useRef(true);
+  const tracker = useRef(createWriteTracker()).current;
+  const refreshes = useRef(createLatest()).current;
+  const netWorthRequests = useRef(createLatest()).current;
+
+  const commit = useCallback((data: Loaded) => {
+    current.current = data;
+    setState({ status: "ready", data });
+  }, []);
 
   const reload = useCallback(() => {
+    current.current = null;
     setState({ status: "loading" });
     load().then(
       (data) => {
         sessionStorage.removeItem(RELOAD_KEY);
         pristine.current = data;
-        setState({ status: "ready", data });
+        shownBackfill.current = data.backfill;
+        commit(data);
       },
       (e: unknown) => {
         if (!recover(e)) {
@@ -194,13 +214,16 @@ export const DataProvider = ({
         }
       },
     );
-  }, []);
+  }, [commit]);
 
   useEffect(reload, [reload]);
 
-  const update = useCallback((change: (d: Loaded) => Loaded) => {
-    setState((s) => (s.status === "ready" ? { status: "ready", data: change(s.data) } : s));
-  }, []);
+  const update = useCallback(
+    (change: (d: Loaded) => Loaded) => {
+      if (current.current) commit(change(current.current));
+    },
+    [commit],
+  );
 
   const demo = state.status === "ready" && state.data.demo;
   const demoData = demo ? state.data : null;
@@ -215,29 +238,68 @@ export const DataProvider = ({
     return () => clearInterval(id);
   }, [live, update]);
 
+  /** Reads everything again. Returns null when a newer read has started, so the caller drops it. */
+  const fetchFresh = useCallback(async (): Promise<Loaded | null> => {
+    const token = refreshes.next();
+    const fresh = await loadLive(readBackfill(localStorage));
+    return refreshes.isLatest(token) ? fresh : null;
+  }, [refreshes]);
+
   const refresh = useCallback(async () => {
     if (demo) return;
     setRefreshing(true);
     try {
-      const fresh = await loadLive(readBackfill(localStorage));
-      update(() => fresh);
+      const fresh = await fetchFresh();
+      if (fresh) {
+        shownBackfill.current = fresh.backfill;
+        commit(fresh);
+      }
     } catch (e) {
       if (!recover(e)) throw e;
     } finally {
       setRefreshing(false);
     }
-  }, [demo, update]);
+  }, [demo, fetchFresh, commit]);
+
+  // After a failed save: read the server once no save is in flight. If that read fails too
+  // (for example offline), undo the failed changes instead. Never reload the page from here.
+  const resync = useCallback(
+    async (rollbacks: Array<() => void>) => {
+      try {
+        const fresh = await fetchFresh();
+        if (tracker.busy()) for (const undo of rollbacks) undo();
+        else if (fresh) {
+          shownBackfill.current = fresh.backfill;
+          commit(fresh);
+        }
+      } catch {
+        for (const undo of rollbacks) undo();
+      }
+    },
+    [fetchFresh, tracker, commit],
+  );
 
   const edit = useCallback(
     async (change: (d: Loaded) => Loaded, send: () => Promise<unknown>) => {
+      const before = current.current;
       update(change);
+      const after = current.current;
       if (demo) return;
-      await send().catch(async (e: unknown) => {
-        await refresh();
-        throw e;
-      });
+      tracker.start();
+      let failure: { error: unknown } | null = null;
+      try {
+        await send();
+      } catch (error) {
+        failure = { error };
+      }
+      const undo = () => {
+        if (before && current.current === after) commit(before);
+      };
+      const due = tracker.finish(failure ? undo : undefined);
+      if (due) await resync(due);
+      if (failure) throw failure.error;
     },
-    [demo, update, refresh],
+    [demo, update, commit, tracker, resync],
   );
 
   const editSnapshot = useCallback(
@@ -260,16 +322,27 @@ export const DataProvider = ({
 
   const setBackfill = useCallback(
     async (on: boolean) => {
+      const token = netWorthRequests.next();
       writeBackfill(localStorage, on);
       update((d) => ({ ...d, backfill: on }));
-      const netWorth = demo
-        ? (await import("./fixtures.ts")).demoNetWorth(on)
-        : await getJson<NetWorthBandPoint[]>(
-            netWorthPath(ALL_HISTORY_FROM, todayIso(new Date(), TIME_ZONE), on),
-          );
-      update((d) => ({ ...d, netWorth }));
+      try {
+        const netWorth = demo
+          ? (await import("./fixtures.ts")).demoNetWorth(on)
+          : await getJson<NetWorthBandPoint[]>(
+              netWorthPath(ALL_HISTORY_FROM, todayIso(new Date(), TIME_ZONE), on),
+            );
+        if (!netWorthRequests.isLatest(token)) return;
+        shownBackfill.current = on;
+        update((d) => ({ ...d, netWorth }));
+      } catch (e) {
+        if (!netWorthRequests.isLatest(token)) return;
+        const shown = shownBackfill.current;
+        writeBackfill(localStorage, shown);
+        update((d) => ({ ...d, backfill: shown }));
+        throw e;
+      }
     },
-    [demo, update],
+    [demo, update, netWorthRequests],
   );
 
   const dismissInsight = useCallback(

@@ -2,11 +2,13 @@ import { isBackfillBlocked, netWorthView, staleAccounts, wealthTimeline } from "
 import { Table2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useData } from "../data.tsx";
+import { useAction } from "../hooks/useAction.ts";
 import { formatDollars } from "../lib/format.ts";
 import { accountCheckAt } from "../lib/lastCheck.ts";
 import { parseRange, RANGES, type Range } from "../lib/networth.ts";
 import { setParams, useLocation } from "../router.ts";
 import { Chip } from "./Chip.tsx";
+import { ErrorText } from "./ErrorText.tsx";
 import { Reveal } from "./Reveal.tsx";
 import { Segmented } from "./ui.tsx";
 import { WealthTimeline } from "./WealthTimeline.tsx";
@@ -47,6 +49,7 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
     setParams(merged, "replace");
   };
   const [table, setTable] = useState(false);
+  const [error, run] = useAction();
   const view = netWorthView(points, snapshot.accounts, today, range);
   const timeline = useMemo(
     () => wealthTimeline(points, snapshot.accounts, today, range),
@@ -97,12 +100,13 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
             role="switch"
             aria-checked={backfill}
             checked={backfill}
-            onChange={(e) => setBackfill(e.target.checked)}
+            onChange={(e) => void run(() => setBackfill(e.target.checked))}
           />
           <span className="switch-track" aria-hidden="true" />
           Include accounts before they connected
         </label>
       )}
+      <ErrorText message={error} />
       <div key={range} className="swap-in">
         <WealthTimeline timeline={timeline} range={range} table={table} />
       </div>
