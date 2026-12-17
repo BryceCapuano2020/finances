@@ -61,6 +61,24 @@ export interface AmountRange {
   max: number;
 }
 
+export type MoneyParse =
+  | { ok: true; cents: number }
+  | { ok: false; error: "Invalid" | "Too large" };
+
+const MONEY_TEXT = /^\$?(\d{1,3}(?:,\d{3})+|\d*)(?:\.(\d{0,2}))?$/;
+
+/** Reads typed dollars into whole cents. Commas are only thousands grouping. */
+export const parseMoneyInput = (text: string): MoneyParse => {
+  const match = MONEY_TEXT.exec(text.trim());
+  const whole = (match?.[1] ?? "").replace(/,/g, "");
+  const fraction = match?.[2] ?? "";
+  if (!match || (!whole && !fraction)) return { ok: false, error: "Invalid" };
+  const wholeDigits = whole.replace(/^0+/, "");
+  if (wholeDigits.length > 10) return { ok: false, error: "Too large" };
+  const cents = Number(wholeDigits || "0") * 100 + Number(fraction.padEnd(2, "0"));
+  return cents > MAX_MONEY_CENTS ? { ok: false, error: "Too large" } : { ok: true, cents };
+};
+
 export const searchAmountRange = (text: string): AmountRange | null => {
   const clean = text.replace(/[$,\s]/g, "").replace(/^-/, "");
   if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null;

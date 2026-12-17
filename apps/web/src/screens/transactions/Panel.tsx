@@ -14,7 +14,7 @@ import { shortDate } from "../../lib/dates.ts";
 import { formatCents } from "../../lib/format.ts";
 import { ruleHref } from "../../lib/hashRoute.ts";
 import { displayName, type Transaction } from "../../lib/merchant.ts";
-import { centsToInput, dollarsToCents } from "../../lib/moneyInput.ts";
+import { centsToInput, parsePlanned } from "../../lib/moneyInput.ts";
 import { merchantTarget } from "../../lib/objectData.ts";
 import { transferIds } from "../../lib/paybacks.ts";
 import { categoryRule } from "../../lib/ruleSource.ts";
@@ -79,6 +79,7 @@ export const Panel = ({
   const [date, setDate] = useState(tx.date);
   const [renamedFrom, setRenamedFrom] = useState("");
   const [amountText, setAmountText] = useState(centsToInput(Math.abs(tx.amountCents)));
+  const [amountError, setAmountError] = useState<string | null>(null);
   const [splitting, setSplitting] = useState(false);
   const [picked, setPicked] = useState(false);
   const [error, setError] = useState("");
@@ -90,6 +91,7 @@ export const Panel = ({
     setDate(tx.date);
     setRenamedFrom("");
     setAmountText(centsToInput(Math.abs(tx.amountCents)));
+    setAmountError(null);
     setSplitting(false);
     setPicked(false);
     setError("");
@@ -144,8 +146,10 @@ export const Panel = ({
   const lines = tx.splits ?? [];
   const editLines = (change: LinesEdit) => onEditLines(change).catch(fail);
   const saveAmount = () => {
-    const cents = dollarsToCents(amountText);
-    const signed = cents ? withSignOf(tx.amountCents, cents) : null;
+    const parsed = parsePlanned(amountText);
+    if (!parsed.ok) return setAmountError(parsed.error);
+    setAmountError(null);
+    const signed = parsed.cents ? withSignOf(tx.amountCents, parsed.cents) : null;
     if (signed === null || signed === tx.amountCents) return;
     editLines({ amountCents: signed });
   };
@@ -248,11 +252,20 @@ export const Panel = ({
       {manual ? (
         <label className="field">
           Amount
+          {amountError ? (
+            <span className="field-error" role="alert">
+              {amountError}
+            </span>
+          ) : null}
           <input
             className="num"
             inputMode="decimal"
             value={amountText}
-            onChange={(e) => setAmountText(e.target.value)}
+            aria-invalid={amountError !== null}
+            onChange={(e) => {
+              setAmountError(null);
+              setAmountText(e.target.value);
+            }}
             onBlur={saveAmount}
             onKeyDown={saveOnEnter}
           />

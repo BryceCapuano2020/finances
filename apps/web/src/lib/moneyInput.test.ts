@@ -46,9 +46,14 @@ describe("money typing", () => {
   it("accepts a trailing dot", () => {
     expect(dollarsToCents("12.")).toBe(1200);
   });
-  it("limits the whole part to nine digits", async () => {
+  it("keeps every typed digit", async () => {
     const { groupMoney } = await import("./moneyInput.ts");
-    expect(groupMoney("99999999999999999")).toBe("$999,999,999");
+    expect(groupMoney("1000000000")).toBe("$1,000,000,000");
+  });
+  it("reads grouped commas only", () => {
+    expect(dollarsToCents("1,5")).toBeNull();
+    expect(dollarsToCents("$1,000.005")).toBeNull();
+    expect(dollarsToCents("12,345.67")).toBe(1234567);
   });
   it("places the caret after the same digits", async () => {
     const { caretFor } = await import("./moneyInput.ts");

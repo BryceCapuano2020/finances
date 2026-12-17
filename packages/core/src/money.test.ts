@@ -9,6 +9,7 @@ import {
   formatSigned,
   MAX_MONEY_CENTS,
   niceTicks,
+  parseMoneyInput,
   searchAmountRange,
 } from "./money.ts";
 
@@ -160,5 +161,41 @@ describe("MAX_MONEY_CENTS", () => {
   it("is ten million dollars, the largest amount a field takes", () => {
     expect(MAX_MONEY_CENTS).toBe(1_000_000_000);
     expect(formatCents(MAX_MONEY_CENTS)).toBe("$10,000,000");
+  });
+});
+
+describe("parseMoneyInput", () => {
+  const cents = (t: string) => parseMoneyInput(t);
+  it("reads plain, grouped and decorated amounts", () => {
+    expect(cents("12.34")).toEqual({ ok: true, cents: 1234 });
+    expect(cents(" $1,000 ")).toEqual({ ok: true, cents: 100000 });
+    expect(cents("12,345.67")).toEqual({ ok: true, cents: 1234567 });
+    expect(cents("0.1")).toEqual({ ok: true, cents: 10 });
+    expect(cents("12.")).toEqual({ ok: true, cents: 1200 });
+    expect(cents(".5")).toEqual({ ok: true, cents: 50 });
+    expect(cents("0")).toEqual({ ok: true, cents: 0 });
+    expect(cents("1.15")).toEqual({ ok: true, cents: 115 });
+  });
+  it("rejects misplaced commas, extra decimals and junk", () => {
+    for (const t of [
+      "1,5",
+      "1,00",
+      ",5",
+      "1,0000",
+      "$1,000.005",
+      "abc",
+      "",
+      "-3",
+      "$",
+      ".",
+      "1.2.3",
+    ])
+      expect(cents(t)).toEqual({ ok: false, error: "Invalid" });
+  });
+  it("refuses amounts above the cap", () => {
+    expect(cents("10,000,000")).toEqual({ ok: true, cents: MAX_MONEY_CENTS });
+    expect(cents("10000000.01")).toEqual({ ok: false, error: "Too large" });
+    expect(cents("99999999999")).toEqual({ ok: false, error: "Too large" });
+    expect(cents("99999999999999999999")).toEqual({ ok: false, error: "Too large" });
   });
 });

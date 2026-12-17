@@ -48,6 +48,7 @@ const AmountInput = ({
         inputMode="decimal"
         placeholder="Any"
         value={text}
+        aria-invalid={text.trim() !== "" && dollarsToCents(text) === null}
         onChange={(e) => {
           setText(e.target.value);
           onChange(dollarsToCents(e.target.value));
