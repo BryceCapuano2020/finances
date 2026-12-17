@@ -17,19 +17,39 @@ test.describe("sinking funds fit (#533)", () => {
 });
 
 test.describe("category names (#534)", () => {
-  test.use({ viewport: { width: 768, height: 1000 } });
-  test("names do not break mid-word at 768", async ({ page }) => {
-    await openDemo(page, "/budget");
-    const name = page.getByText("Uncategorized", { exact: true }).first();
-    await expect(name).toBeVisible();
-    const lines = await name.evaluate((el) => {
-      const node = Array.from(el.childNodes).find((n) => n.nodeType === Node.TEXT_NODE) ?? el;
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      return new Set(Array.from(range.getClientRects()).map((r) => Math.round(r.top))).size;
+  for (const [width, height] of [
+    [768, 1000],
+    [390, 844],
+  ]) {
+    test(`names stay whole and clear of the bar at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await openDemo(page, "/budget");
+      const name = page.getByText("Uncategorized", { exact: true }).first();
+      await expect(name).toBeVisible();
+      const m = await name.evaluate((el) => {
+        const node = Array.from(el.childNodes).find((n) => n.nodeType === Node.TEXT_NODE) ?? el;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const rects = Array.from(range.getClientRects());
+        const text = rects.reduce((r, x) => Math.max(r, x.right), 0);
+        const textBottom = rects.reduce((r, x) => Math.max(r, x.bottom), 0);
+        const cell = el.closest("th,td");
+        const bar = cell?.parentElement?.querySelector(".bar, [role=progressbar]");
+        return {
+          lines: new Set(rects.map((r) => Math.round(r.top))).size,
+          textRight: text,
+          cellRight: cell?.getBoundingClientRect().right ?? 0,
+          barLeft: bar?.getBoundingClientRect().left ?? Number.POSITIVE_INFINITY,
+          barTop: bar?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY,
+          textBottom,
+        };
+      });
+      expect(m.lines).toBe(1);
+      expect(m.textRight).toBeLessThanOrEqual(m.cellRight + 0.5);
+      // clear of the bar horizontally, or the bar sits below the text
+      expect(m.textRight <= m.barLeft + 0.5 || m.textBottom <= m.barTop + 0.5).toBe(true);
     });
-    expect(lines).toBe(1);
-  });
+  }
 });
 
 test.describe("sankey panel and labels (#535 #536)", () => {
