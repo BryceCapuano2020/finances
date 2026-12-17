@@ -28,9 +28,9 @@ interface Undo {
 }
 
 // Writes to one transaction go out in order, so an Undo never lands before the write it undoes.
-const writes = createKeyedQueue();
+const transactionQueue = createKeyedQueue();
 const writeTransaction = (id: string, patch: ReviewPatch) =>
-  writes(id, () => patchJson(`/api/transactions/${id}`, patch));
+  transactionQueue(id, () => patchJson(`/api/transactions/${id}`, patch));
 
 const session: {
   undos: Undo[];
