@@ -29,7 +29,7 @@ export const FixedChecklist = ({
   readOnly: boolean;
   editing: boolean;
   off: string[];
-  onPlanned: (categoryId: string, cents: number) => void;
+  onPlanned: (categoryId: string, cents: number) => unknown;
   onTurnOff: (categoryId: string) => void;
 }) => {
   const { today } = useData();

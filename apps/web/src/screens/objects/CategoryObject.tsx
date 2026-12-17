@@ -166,20 +166,17 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
         return c ? <CompareChip chip={c} versus="avg to date" /> : null;
       })()
     ) : null;
-  const savePlan = (cents: number) => {
-    const before = pace.plannedCents;
-    return editors
+  const savePlan = (cents: number) =>
+    editors
       .savePlanned(month, id, cents)
       .then(() => {
         history.retry();
-        if (cents > 0)
-          toast.show("Plan saved", {
-            label: "Undo",
-            run: () => editors.savePlanned(month, id, before).then(history.retry),
-          });
+        return true;
       })
-      .catch(() => toast.show("Could not save the plan"));
-  };
+      .catch(() => {
+        toast.show("Could not save the plan");
+        return false;
+      });
 
   return (
     <>

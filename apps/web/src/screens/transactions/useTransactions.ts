@@ -114,8 +114,12 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
   };
 
   const editLines = async (id: string, change: LinesEdit) => {
+    const before = live.find((t) => t.id === id);
     setLive((list) => list.map((t) => (t.id === id ? withLines(t, change) : t)));
-    await editors.editLines(id, change);
+    await editors.editLines(id, change).catch((e: unknown) => {
+      setLive((list) => list.map((t) => (t.id === id && before ? before : t)));
+      throw e;
+    });
   };
 
   const setTags = async (id: string, tagIds: string[]) => {

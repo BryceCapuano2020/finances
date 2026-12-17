@@ -9,6 +9,7 @@ import { Select } from "../../components/Select.tsx";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
 import { useOpenObject } from "../../hooks/useOpenObject.ts";
+import { useToastAfterSave } from "../../hooks/useToastAfterSave.ts";
 import { shortDate } from "../../lib/dates.ts";
 import { formatCents } from "../../lib/format.ts";
 import { ruleHref } from "../../lib/hashRoute.ts";
@@ -69,6 +70,7 @@ export const Panel = ({
   onClose: (byMouse: boolean) => void;
 }) => {
   const toast = useToast();
+  const announce = useToastAfterSave();
   const { allAccounts, snapshot, today } = useData();
   const merchant = editableMerchant(tx);
   const [notes, setNotes] = useState(tx.notes);
@@ -173,12 +175,13 @@ export const Panel = ({
 
   const toggleReviewed = (reviewed: boolean) => {
     if (onToggleReviewed) return onToggleReviewed(reviewed);
-    if (reviewed)
-      toast.show("Marked reviewed", {
-        label: "Undo",
-        run: () => onSave({ reviewed: false }),
-      });
-    return onSave({ reviewed }).catch(fail);
+    if (!reviewed) return onSave({ reviewed }).catch(fail);
+    return announce(
+      () => onSave({ reviewed }),
+      "Marked reviewed",
+      { label: "Undo", run: () => onSave({ reviewed: false }).catch(fail) },
+      fail,
+    );
   };
 
   const pickCategory = (value: string) => {
