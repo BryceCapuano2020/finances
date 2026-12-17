@@ -97,15 +97,6 @@ export const undoSession = async (
   }
   const undoIds = plans.map(() => crypto.randomUUID());
   const nothingRestored = !plans.length && skipped.length > 0;
-  const markRuns = [sessionId]
-    .flat()
-    .map((id) =>
-      db
-        .prepare(
-          "UPDATE agent_runs SET undone_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ? AND undone_at IS NULL",
-        )
-        .bind(id),
-    );
   const last = plans.length - 1;
   const unlogged = [...also, ...(plans.length ? [] : (logged?.statements ?? []))];
   const statements = [
@@ -113,7 +104,6 @@ export const undoSession = async (
       undoStatements(db, log, plan, undoIds[i] ?? "", i === last ? logged : undefined),
     ),
     ...(nothingRestored && !alsoWhenStale ? [] : unlogged),
-    ...(nothingRestored || !all.length ? [] : markRuns),
   ];
   if (statements.length) await db.batch(statements);
   if (!all.length) return { kind: "missing" };

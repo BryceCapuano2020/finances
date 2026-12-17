@@ -251,6 +251,25 @@ describe("writes in a run", () => {
     expect((await runOk(f)).undone).toBe(true);
   });
 
+  it("accepts writes again when the undo of a run is itself undone", async () => {
+    const f = await writeFixture();
+    const id = "ok.run:1_2-3";
+    value(await start(f, id));
+    value(await update(f, "t1", { run_id: id, idempotency_key: "k1" }));
+    value(
+      await f.call("update_transactions", { ids: ["t2", "t3"], set: { notes: "b" }, run_id: id }),
+    );
+    const run = await runOk(f, id);
+    value(await f.call("undo_change", { session_id: run.session_id }));
+    expect((await runOk(f, id)).undone).toBe(true);
+    const undos = (await f.batches()).filter((b) => b.undoes);
+    expect(undos).toHaveLength(2);
+    for (const u of undos) value(await f.call("undo_change", { change_id: u.id }));
+    expect((await runOk(f, id)).undone).toBe(false);
+    value(await update(f, "t5", { run_id: id }));
+    expect(await start(f, id)).toMatchObject({ ok: true });
+  });
+
   it("returns get_run output that matches its schema", async () => {
     const f = await writeFixture();
     value(await start(f));

@@ -142,7 +142,8 @@ const runWrite = async (
       fix: "Call start_run with this run_id first",
       example: { run_id: runId, name: "Close the month" },
     });
-  if (run?.undone)
+  // Undoing and redoing is how an undone run reopens, so undo_change may still name it.
+  if (run?.undone && tool.name !== "undo_change")
     return fail({
       code: "conflict",
       message: `Run ${runId} was undone`,

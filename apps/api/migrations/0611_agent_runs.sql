@@ -4,6 +4,5 @@ CREATE TABLE agent_runs (
   run_id TEXT NOT NULL,
   name TEXT NOT NULL,
   started_at TEXT NOT NULL,
-  undone_at TEXT,
   UNIQUE (connection_id, run_id)
 );

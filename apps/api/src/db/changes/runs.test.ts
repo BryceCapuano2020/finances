@@ -41,16 +41,15 @@ describe("agent runs in the change log", () => {
     expect(c?.run).toBeUndefined();
   });
 
-  it("marks the run undone in the same write as the undo", async () => {
-    const { call, ledger, db } = await setup();
+  it("reads the run as undone from its batches once the undo lands", async () => {
+    const { call, ledger } = await setup();
     const started = await call("c1").startRun("r1", "Close");
     const sessionId = started.kind === "created" ? started.run.sessionId : "";
     await call("c1", { runSessionId: sessionId }).setOverrides(["t1"], { notes: "a" });
     expect(await ledger.runOf("r1")).toBeNull();
     expect((await call("c1").runOf("r1"))?.undone).toBe(false);
     await ledger.undoSession(sessionId);
-    const row = await db.prepare("SELECT undone_at FROM agent_runs").first<{ undone_at: string }>();
-    expect(row?.undone_at).toEqual(expect.any(String));
+    expect((await call("c1").runOf("r1"))?.undone).toBe(true);
     expect(await call("c1").startRun("r1", "Close")).toEqual({ kind: "conflict" });
   });
 
