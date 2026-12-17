@@ -13,6 +13,7 @@ import { MoneyInput } from "../../components/MoneyField.tsx";
 import { Select, type SelectOption } from "../../components/Select.tsx";
 import { TransactionLink } from "../../components/TransactionLink.tsx";
 import { shortDate } from "../../lib/dates.ts";
+import { createGate } from "../../lib/exclusive.ts";
 import { formatSigned } from "../../lib/format.ts";
 import { coreTransactions, type Transaction } from "../../lib/merchant.ts";
 import { leaveRef } from "../../lib/motion.ts";
@@ -279,7 +280,18 @@ export const RuleEditor = ({
   };
   const valid = body !== null && Object.keys(issues).length === 0;
   const title = rule ? "Edit rule" : "New rule";
-  const save = async () => body && (await onSave(body)) && onClose();
+  const [saving, setSaving] = useState(false);
+  const gate = useRef(createGate()).current;
+  const save = () =>
+    body &&
+    gate(async () => {
+      setSaving(true);
+      try {
+        if (await onSave(body)) onClose();
+      } finally {
+        setSaving(false);
+      }
+    });
   const visible = all ? matched : matched.slice(0, PREVIEW_LIMIT);
 
   return (
@@ -440,7 +452,12 @@ export const RuleEditor = ({
           {adder("Add action", ACTIONS)}
         </div>
         <div className="actions">
-          <Button variant="primary" disabled={!valid} {...action("rules.save")} onClick={save}>
+          <Button
+            variant="primary"
+            disabled={!valid || saving}
+            {...action("rules.save")}
+            onClick={save}
+          >
             Save
           </Button>
           <Button variant="ghost" onClick={onClose}>
