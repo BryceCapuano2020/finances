@@ -97,7 +97,7 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
   const patch = async (id: string, change: TxPatch) => {
     const before = live.find((t) => t.id === id);
     setLive((list) => list.map((t) => (t.id === id ? patchRow(t, change) : t)));
-    await patchTransaction(id, change).catch((e: unknown) => {
+    await patchTransaction(id, change, true).catch((e: unknown) => {
       setLive((list) => list.map((t) => (t.id === id && before ? before : t)));
       throw e;
     });

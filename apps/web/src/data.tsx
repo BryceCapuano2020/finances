@@ -11,6 +11,7 @@ import {
 import {
   createContext,
   type ReactNode,
+  startTransition,
   useCallback,
   useContext,
   useEffect,
@@ -54,7 +55,7 @@ interface Loading {
 
 export interface Data extends Loaded, Loading {
   allAccounts: Account[];
-  patchTransaction(id: string, patch: TxPatch): Promise<void>;
+  patchTransaction(id: string, patch: TxPatch, deferred?: boolean): Promise<void>;
   dismissInsight(key: string): Promise<void>;
   edit(change: (d: Loaded) => Loaded, send: () => Promise<unknown>): Promise<void>;
   editSnapshot(change: (s: Snapshot) => Snapshot, send: () => Promise<unknown>): Promise<void>;
@@ -312,12 +313,22 @@ export const DataProvider = ({
   );
 
   const patchTransaction = useCallback(
-    (id: string, patch: TxPatch) =>
-      editSnapshot(
-        (s) => applyTxPatch(s, id, patch),
-        () => patchJson(`/api/transactions/${id}`, patch),
-      ),
-    [editSnapshot],
+    (id: string, patch: TxPatch, deferred = false) => {
+      const send = () =>
+        editSnapshot(
+          (s) => applyTxPatch(s, id, patch),
+          () => patchJson(`/api/transactions/${id}`, patch),
+        );
+      if (demo || !deferred) return send();
+      // The Transactions list updates its row at once. Counts and queues catch up in a transition,
+      // so the click paints without waiting for every snapshot figure to be recomputed.
+      let sent: Promise<void> = Promise.resolve();
+      startTransition(() => {
+        sent = send();
+      });
+      return sent;
+    },
+    [demo, editSnapshot],
   );
 
   const setBackfill = useCallback(
