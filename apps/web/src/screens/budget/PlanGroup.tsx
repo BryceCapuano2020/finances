@@ -63,7 +63,7 @@ const Figures = ({
   upcoming: boolean;
   view: PlanComparison;
   readOnly: boolean;
-  onPlanned: (cents: number) => void;
+  onPlanned: (cents: number) => unknown;
 }) => {
   if ((row.hidden || row.id === UNCATEGORIZED_ROW) && view === "plan")
     return <td className="r" colSpan={2} />;
@@ -141,7 +141,7 @@ export const PlanGroup = ({
   view: PlanComparison;
   editing: boolean;
   readOnly: boolean;
-  onPlanned: (categoryId: string, cents: number) => void;
+  onPlanned: (categoryId: string, cents: number) => unknown;
   onTurnOff: (categoryId: string) => void;
 }) => {
   const { today } = useData();
