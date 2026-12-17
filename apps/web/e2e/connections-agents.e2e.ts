@@ -73,7 +73,7 @@ test.describe("agents page", () => {
     await expect(cap).toHaveValue("6,000");
   });
 
-  test("a cap that is not a number is put back and sends nothing", async ({ page }) => {
+  test("a cap that is not a number is kept, flagged and sends nothing", async ({ page }) => {
     const bodies: unknown[] = [];
     await live(page, {
       "PATCH /api/connections/conn1": (r) => {
@@ -84,7 +84,7 @@ test.describe("agents page", () => {
     const cap = row(page, "Claude").getByLabel("Daily cap for Claude");
     await cap.fill("many");
     await cap.press("Enter");
-    await expect(cap).toHaveValue("5,000");
+    await expect(cap).toHaveValue("many");
     expect(bodies).toEqual([]);
   });
 
@@ -97,6 +97,70 @@ test.describe("agents page", () => {
     await cap.press("Enter");
     await expect(page.locator(".toast")).toContainText("daily_row_cap must be an integer");
     await expect(cap).toHaveValue("5,000");
+  });
+
+  test("a daily cap that is refused says why and keeps the draft", async ({ page }) => {
+    const bodies: unknown[] = [];
+    await live(page, {
+      "PATCH /api/connections/conn1": (r) => {
+        bodies.push(r.request().postDataJSON());
+        return r.fulfill({ json: {} });
+      },
+    });
+    const cap = row(page, "Claude").getByLabel("Daily cap for Claude");
+    await cap.fill("100001");
+    await cap.press("Enter");
+    await expect(cap).toHaveValue("100001");
+    await expect(cap).toHaveAttribute("aria-invalid", "true");
+    await expect(row(page, "Claude").getByRole("alert")).toHaveText("Max 100,000");
+    await cap.fill("many");
+    await cap.press("Enter");
+    await expect(row(page, "Claude").getByRole("alert")).toHaveText("Whole number");
+    await cap.fill("7000");
+    await expect(row(page, "Claude").getByRole("alert")).toHaveCount(0);
+    expect(bodies).toEqual([]);
+  });
+
+  test("a network failure on a cap save reads as offline", async ({ page }) => {
+    await live(page, { "PATCH /api/connections/conn1": (r) => r.abort("internetdisconnected") });
+    const cap = row(page, "Claude").getByLabel("Daily cap for Claude");
+    await cap.fill("7000");
+    await cap.press("Enter");
+    await expect(page.locator(".toast")).toHaveText(/Offline\. Not saved\./);
+    await expect(page.locator(".toast")).not.toContainText("Failed to fetch");
+  });
+
+  test("a failed revoke tells the user", async ({ page }) => {
+    await live(page, { "DELETE /api/connections/conn2": respond(500, { error: "down" }) });
+    await row(page, "Atlas").getByRole("button", { name: "Revoke" }).click();
+    await page.clock.runFor(15_000);
+    await expect(page.locator(".toast")).toContainText("Revoke failed");
+    await expect(row(page, "Atlas")).toHaveCount(1);
+    await expect(row(page, "Atlas")).not.toHaveClass(/revoked/);
+  });
+
+  test("buttons and links name their agent", async ({ page }) => {
+    await openDemo(page, "/settings/agents");
+    const claude = row(page, "Claude");
+    await expect(claude.getByRole("button", { name: "Revoke, Claude" })).toBeVisible();
+    await expect(claude.getByRole("link", { name: "Activity, Claude" })).toBeVisible();
+    await expect(claude).toContainText("Revoke");
+  });
+
+  test("a copy that the browser refuses does not say Copied", async ({ page }) => {
+    await openLive(page, "/settings/agents", {
+      "GET /api/connections": (r) => r.fulfill({ json: [] }),
+    });
+    await page.locator(".ag-addr").waitFor();
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText: () => Promise.reject(new Error("denied")) },
+        configurable: true,
+      });
+    });
+    await page.getByRole("button", { name: "Copy" }).click();
+    await expect(page.getByRole("button", { name: "Not copied" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copied", exact: true })).toHaveCount(0);
   });
 
   test("Revoke greys the row, and Undo cancels the request", async ({ page }) => {
@@ -186,3 +250,25 @@ for (const size of SIZES) {
     });
   });
 }
+
+test.describe("agent dates use the local day", () => {
+  test.use({ timezoneId: "Pacific/Honolulu" });
+  test("Connected shows the local calendar day", async ({ page }) => {
+    await openLive(page, "/settings/agents", {
+      "GET /api/connections": (r) =>
+        r.fulfill({
+          json: [{ ...demoConnections()[0], created_at: "2030-12-08T05:00:00.000Z" }],
+        }),
+    });
+    await expect(page.locator(".ag-row .ag-cell").nth(1)).toContainText("Dec 7");
+  });
+});
+
+test("each Accounts disclosure names its bank", async ({ page }) => {
+  await openDemo(page, "/settings/connections");
+  const first = page.locator(".brow").first();
+  const bank = (await first.locator("b").first().textContent())?.trim() ?? "";
+  const toggle = first.locator("button[aria-expanded]");
+  await expect(toggle).toHaveAccessibleName(`Accounts, ${bank}`);
+  await expect(toggle).toContainText("Accounts");
+});

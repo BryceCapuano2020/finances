@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, getJson, postJson, REQUEST_TIMEOUT_MS } from "./api.ts";
+import { ApiError, errorMessage, getJson, postJson, REQUEST_TIMEOUT_MS } from "./api.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -48,5 +48,14 @@ describe("api expiry and timeout", () => {
     const err = (await pending) as ApiError;
     expect(err).toBeInstanceOf(ApiError);
     expect(err.status).toBe(408);
+  });
+});
+
+describe("errorMessage", () => {
+  it("reads a network failure as offline", () => {
+    expect(errorMessage(new TypeError("Failed to fetch"))).toBe("Offline. Not saved.");
+    expect(errorMessage(new TypeError("Load failed"))).toBe("Offline. Not saved.");
+    expect(errorMessage(new ApiError(400, "bad cap"))).toBe("bad cap");
+    expect(errorMessage("x")).toBe("Request failed");
   });
 });

@@ -71,5 +71,9 @@ export const putJson = <T>(path: string, body: unknown): Promise<T> =>
   request<T>("PUT", path, body);
 export const deleteJson = <T>(path: string): Promise<T> => request<T>("DELETE", path);
 
-export const errorMessage = (e: unknown): string =>
-  e instanceof Error ? e.message : "Request failed";
+const OFFLINE_MESSAGE = "Offline. Not saved.";
+
+export const errorMessage = (e: unknown): string => {
+  if (e instanceof TypeError) return OFFLINE_MESSAGE;
+  return e instanceof Error ? e.message : "Request failed";
+};

@@ -8,6 +8,13 @@ const parts = (iso: string): [number, number, number] => {
   return [y, m, d];
 };
 
+const pad2 = (n: number): string => String(n).padStart(2, "0");
+
+export const localDay = (iso: string): string => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+};
+
 export const weekday = (iso: string): number => new Date(`${iso}T00:00:00Z`).getUTCDay();
 
 export const mondayRow = (iso: string): number => (weekday(iso) + 6) % 7;

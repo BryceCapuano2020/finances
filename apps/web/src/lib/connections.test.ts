@@ -4,6 +4,7 @@ import {
   activityHref,
   canWrite,
   capText,
+  connectedLabel,
   connectRequestId,
   lastUsedLabel,
   parseCap,
@@ -32,6 +33,18 @@ describe("connections", () => {
     expect(lastUsedLabel(null, NOW)).toBe("Never");
     expect(lastUsedLabel("2030-12-10T07:58:00Z", NOW)).toBe("2 min ago");
     expect(lastUsedLabel("2030-12-05T07:58:00Z", NOW)).toBe("Dec 5");
+  });
+
+  it("shows the local calendar day", () => {
+    const zone = process.env.TZ;
+    process.env.TZ = "Pacific/Honolulu";
+    try {
+      expect(connectedLabel("2030-12-08T05:00:00.000Z")).toBe("Dec 7");
+      expect(lastUsedLabel("2030-12-08T05:00:00.000Z", NOW)).toBe("Dec 7");
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
   });
 
   it("parses a typed cap", () => {

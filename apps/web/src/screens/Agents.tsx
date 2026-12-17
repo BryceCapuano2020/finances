@@ -23,7 +23,9 @@ export const Agents = () => {
   const removal = useStagedRemoval<AgentConnection>({
     keyOf: (c) => c.id,
     single: (c) => `Revoked ${c.client_name}`,
-    commit: (gone) => revoke(gone),
+    commit: async (gone) => {
+      if (!(await revoke(gone))) toast.show("Revoke failed");
+    },
   });
 
   const save = async (connection: AgentConnection, cap: number): Promise<boolean> => {
