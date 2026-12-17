@@ -65,16 +65,28 @@ const DAY_MS = 86_400_000;
 const parsed = (date: string) => Date.parse(`${date.slice(0, 10)}T00:00:00Z`);
 const printed = (ms: number) => (Number.isNaN(ms) ? "" : new Date(ms).toISOString().slice(0, 10));
 
-it("steps and counts days exactly like the Date parser for every day from 1000 to 2400", () => {
-  const misses: string[] = [];
-  for (let ms = Date.UTC(1000, 0, 1); ms < Date.UTC(2400, 0, 1); ms += DAY_MS) {
-    const day = printed(ms);
-    if (addDays(day, 1) !== printed(ms + DAY_MS)) misses.push(`add ${day}`);
-    if (daysBetween("2000-01-01", day) !== Math.round((ms - parsed("2000-01-01")) / DAY_MS))
-      misses.push(`between ${day}`);
-  }
-  expect(misses).toEqual([]);
-});
+const BASE = "2000-01-01";
+const CENTURIES = Array.from({ length: 14 }, (_, i) => 1000 + i * 100);
+
+it.each(CENTURIES)(
+  "steps and counts days exactly like the Date parser for every day of the century from %i",
+  (from) => {
+    const base = parsed(BASE);
+    const end = Date.UTC(from + 100, 0, 1);
+    const misses: string[] = [];
+    let ms = Date.UTC(from, 0, 1);
+    let day = printed(ms);
+    while (ms < end) {
+      const next = printed(ms + DAY_MS);
+      if (addDays(day, 1) !== next) misses.push(`add ${day}`);
+      if (daysBetween(BASE, day) !== Math.round((ms - base) / DAY_MS))
+        misses.push(`between ${day}`);
+      ms += DAY_MS;
+      day = next;
+    }
+    expect(misses).toEqual([]);
+  },
+);
 
 it("treats odd dates exactly like the Date parser", () => {
   const odd = [
