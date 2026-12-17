@@ -1757,6 +1757,7 @@ button.chip[aria-pressed="true"] {
   width: 400px;
   max-width: 100%;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--surface);
   border-left: 1px solid var(--line);
   box-shadow: var(--shadow-2);
@@ -1772,6 +1773,27 @@ button.chip[aria-pressed="true"] {
 .drawer h2 {
   font-size: 24px;
   line-height: 30px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.panel-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.drawer h2 .obj-link {
+  display: flex;
+  align-items: flex-start;
+}
+.drawer h2 .obj-link-arrow {
+  flex-shrink: 0;
+  margin-top: 7px;
+}
+.drawer-grabber + .row-between {
+  align-items: flex-start;
 }
 .panel-amount {
   font-size: 32px;
@@ -2174,9 +2196,15 @@ div.stale {
 }
 .toast {
   min-width: 260px;
+  max-width: 100%;
   justify-content: space-between;
 }
+.toast > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .toast-action {
+  flex-shrink: 0;
   margin-left: auto;
   background: none;
   border: 0;
