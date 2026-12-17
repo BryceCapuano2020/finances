@@ -2564,7 +2564,7 @@ div.stale {
 }
 
 .cell-input.date-field {
-  width: 128px;
+  width: 144px;
   text-align: left;
 }
 
@@ -3250,12 +3250,6 @@ main:focus {
   display: flex;
   gap: var(--s7);
 }
-.year-figs .hero-fig .value {
-  font-size: 17px;
-  line-height: 24px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
 .year-bars {
   position: relative;
   display: grid;
@@ -3687,9 +3681,10 @@ main:focus {
   color: var(--text-3);
 }
 .hero-fig .value {
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   white-space: nowrap;
 }
 .hero-stats .hero-fig {
@@ -4011,12 +4006,6 @@ main:focus {
   }
   .cal-amt {
     font-size: 11px;
-  }
-  .hero-fig .value {
-    font-size: 22px;
-  }
-  .hero-stats .hero-fig .value {
-    font-size: 17px;
   }
   .hero-top {
     flex-direction: column;
