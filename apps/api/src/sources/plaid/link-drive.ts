@@ -20,14 +20,14 @@ export const undoLink = async (
   error: string | null = null,
 ) => {
   const runs = syncRuns(db);
-  const pending = await runs.pending(itemId);
+  const known = await runs.all(itemId);
   const outcome = await d1Ledger(db, () => stamp).undoSession(
-    [...pending.map((run) => run.id), linkSession(itemId)],
+    [...known.map((run) => run.id), linkSession(itemId)],
     {
       allowSync: true,
       alsoWhenStale: true,
       also: [
-        ...pending.map((run) => runs.undone(run.id, stamp)),
+        ...known.map((run) => runs.undone(run.id, stamp)),
         db.prepare("DELETE FROM plaid_link_steps WHERE item_id = ?").bind(itemId),
       ],
       logged: {
