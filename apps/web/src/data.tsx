@@ -11,6 +11,7 @@ import {
 import {
   createContext,
   type ReactNode,
+  startTransition,
   useCallback,
   useContext,
   useEffect,
@@ -250,12 +251,22 @@ export const DataProvider = ({
   );
 
   const patchTransaction = useCallback(
-    (id: string, patch: TxPatch) =>
-      editSnapshot(
-        (s) => applyTxPatch(s, id, patch),
-        () => patchJson(`/api/transactions/${id}`, patch),
-      ),
-    [editSnapshot],
+    (id: string, patch: TxPatch) => {
+      const send = () =>
+        editSnapshot(
+          (s) => applyTxPatch(s, id, patch),
+          () => patchJson(`/api/transactions/${id}`, patch),
+        );
+      if (demo) return send();
+      // The live list updates its row at once. Counts and queues catch up in a transition,
+      // so the click paints without waiting for every snapshot figure to be recomputed.
+      let sent: Promise<void> = Promise.resolve();
+      startTransition(() => {
+        sent = send();
+      });
+      return sent;
+    },
+    [demo, editSnapshot],
   );
 
   const setBackfill = useCallback(
