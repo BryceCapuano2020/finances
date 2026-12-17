@@ -224,27 +224,30 @@ test.describe("activity", () => {
       id: "u1",
       at: "2030-12-11T08:00:00Z",
       actor: { kind: "user" },
-      undoes: "m95",
+      undoes: "m195",
       rows: [],
     };
-    const history = manyBatches(0, 100);
+    const history = manyBatches(0, 200).map((b, i) => ({
+      ...b,
+      at: new Date(Date.UTC(2030, 10, 28, 23) - i * 3_600_000).toISOString(),
+    }));
     await openLive(page, "/settings/activity", {
       "GET /api/changes": (r) => {
         const from = Number(new URL(r.request().url()).searchParams.get("before") ?? 0);
         const all = [...(undone ? [made] : []), ...history].map((b) =>
-          undone && b.id === "m95" ? { ...b, undoneBy: "u1" } : b,
+          undone && b.id === "m195" ? { ...b, undoneBy: "u1" } : b,
         );
-        const rows = all.slice(from, from + 30);
-        const end = from + 30 < all.length;
-        return r.fulfill({ json: { batches: rows, next: end ? String(from + 30) : null } });
+        const rows = all.slice(from, from + 50);
+        const end = from + 50 < all.length;
+        return r.fulfill({ json: { batches: rows, next: end ? String(from + 50) : null } });
       },
-      "POST /api/changes/m95/undo": (r) => {
+      "POST /api/changes/m195/undo": (r) => {
         undone = true;
         return r.fulfill({ json: made });
       },
     });
-    await expect(page.locator(".act-batch")).toHaveCount(30);
-    for (const total of [60, 90, 100]) {
+    await expect(page.locator(".act-batch")).toHaveCount(50);
+    for (const total of [100, 150, 200]) {
       await page.getByRole("button", { name: "More" }).dispatchEvent("click");
       await expect(page.locator(".act-batch")).toHaveCount(total);
     }
@@ -258,11 +261,12 @@ test.describe("activity", () => {
         ),
       ).observe(document.body, { childList: true, subtree: true });
     });
-    await undoIn(page, "Shop 95").click();
-    await expect(page.locator(".act-batch.undone", { hasText: "Shop 95" })).toHaveCount(1);
+    await undoIn(page, "Shop 195").click();
+    await expect(page.locator(".act-batch.undone", { hasText: "Shop 195" })).toHaveCount(1);
     await page.waitForTimeout(500);
-    expect(Math.min(...counts)).toBe(100);
-    await expect(page.locator(".act-batch")).toHaveCount(100);
+    expect(Math.min(...counts)).toBe(200);
+    await expect(page.locator(".act-batch", { hasText: "Shop 199" })).toHaveCount(1);
+    await expect(page.locator(".act-batch")).toHaveCount(200);
   });
 
   test("a slow unfiltered response does not replace the filtered list", async ({ page }) => {

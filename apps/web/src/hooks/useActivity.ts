@@ -55,15 +55,15 @@ const fetchPage = (
     }${object ? `&object=${object.kind}&id=${encodeURIComponent(object.id)}` : ""}`,
   );
 
-// Re-reads from the top until as many rows are loaded as before, so a refresh keeps the list.
+// Re-reads from the top until the oldest row loaded before is back, so a refresh keeps the list.
 const rereadPages = async (
-  count: number,
+  oldestId: string | undefined,
   connection: string | null,
   object: ObjectRef | null,
 ): Promise<Page> => {
   let page = await fetchPage(null, connection, object);
   let batches = page.batches ?? [];
-  while (page.next && batches.length < count) {
+  while (page.next && oldestId && !batches.some((b) => b.id === oldestId)) {
     page = await fetchPage(page.next, connection, object);
     batches = [...batches, ...(page.batches ?? [])];
   }
@@ -106,11 +106,11 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
   const [skipped, setSkipped] = useState<Record<string, number>>({});
   const loadingMore = useRef(false);
   const requestId = useRef(0);
-  const loaded = useRef(0);
+  const oldest = useRef<string | undefined>(undefined);
   const undone = useRef(0);
   const nameOf = useMemo(() => nameLookup(snapshot.categories), [snapshot.categories]);
 
-  loaded.current = batches.length;
+  oldest.current = batches.at(-1)?.id;
 
   const load = useCallback(() => {
     const id = ++requestId.current;
@@ -158,7 +158,7 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
     if (demo) return;
     const id = requestId.current;
     try {
-      const page = await rereadPages(loaded.current, connection, object);
+      const page = await rereadPages(oldest.current, connection, object);
       if (id !== requestId.current) return;
       setBatches(page.batches);
       setNext(page.next);
