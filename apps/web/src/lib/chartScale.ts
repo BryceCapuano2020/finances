@@ -54,6 +54,17 @@ export const timeTicks = (
   });
 };
 
+const TICK_CHAR_PX = 6.6;
+const TICK_GAP = 8;
+
+/** How many date labels fit: end labels are edge-anchored, so a middle label needs 1.5 label widths. */
+export const fitTickCount = (max: number, plotWidth: number, label: string): number => {
+  const labelPx = label.length * TICK_CHAR_PX;
+  let count = max;
+  while (count > 2 && plotWidth / (count - 1) < 1.5 * labelPx + TICK_GAP) count--;
+  return count === 2 && plotWidth < 2 * labelPx + TICK_GAP ? 1 : count;
+};
+
 export const gridlines = (s: Scale): { cents: number; y: number }[] =>
   s.ticks.map((cents) => ({ cents, y: s.y(cents) })).reverse();
 
