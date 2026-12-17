@@ -10,12 +10,10 @@ import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { useEditorParam } from "../hooks/useEditorParam.ts";
-import { delayedCommit } from "../lib/delayedCommit.ts";
 import { saveCategory } from "../lib/edits.ts";
-import { forgetMerge, recordMerge } from "../lib/mergedCategories.ts";
+import { mergeWithUndo } from "../lib/mergeWithUndo.ts";
 import { CategoryForm } from "./categories/CategoryForm.tsx";
 import { CategoryTable } from "./categories/CategoryTable.tsx";
-import { mergeCategoryInto } from "./categories/merge.ts";
 import {
   countTransactions,
   fitKind,
@@ -38,7 +36,8 @@ const blank = (): Category => ({
 });
 
 export const Categories = () => {
-  const { snapshot, editSnapshot, refresh, demo } = useData();
+  const data = useData();
+  const { snapshot, editSnapshot, refresh } = data;
   const toast = useToast();
   const { editing, edit, leave } = useEditorParam("category");
   const drafts = useRef(new Map<string, Category>());
@@ -149,30 +148,10 @@ export const Categories = () => {
     const from = draft;
     const into = snapshot.categories.find((c) => c.id === intoId);
     if (!into) return;
-    const before = snapshot;
     drafts.current.delete(editing ?? "");
     choose(null);
     focusRow(intoId);
-    recordMerge(from.id, intoId);
-    editSnapshot(
-      (s) => mergeCategoryInto(s, from.id, intoId),
-      () => Promise.resolve(),
-    );
-    const pending = delayedCommit(() => {
-      if (!demo) postJson(`/api/categories/${from.id}/merge`, { intoId }).catch(() => refresh());
-    });
-    const id = toast.show(`Merged ${from.name} into ${into.name}`, {
-      label: "Undo",
-      onExpire: pending.settle,
-      run: () => {
-        pending.cancel();
-        forgetMerge(from.id);
-        editSnapshot(
-          () => before,
-          () => Promise.resolve(),
-        );
-      },
-    });
+    const id = mergeWithUndo(data, toast, from, into);
     pendingMerge.current = () => toast.dismiss(id);
   };
 
