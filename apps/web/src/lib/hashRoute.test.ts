@@ -192,3 +192,29 @@ describe("object routes", () => {
     });
   });
 });
+
+describe("tolerant paths", () => {
+  it("ignores trailing slashes and route name case", () => {
+    expect(redirectFor("/budget/")).toBe("/budget");
+    expect(redirectFor("/Budget")).toBe("/budget");
+    expect(redirectFor("/settings/")).toBe("/settings/categories");
+    expect(redirectFor("/Settings/Rules/")).toBe("/settings/rules");
+    expect(redirectFor("/spending/transactions/")).toBe("/spending/transactions");
+    expect(redirectFor("/wealth/")).toBe("/wealth");
+    expect(redirectFor("/nope/")).toBe("/spending");
+  });
+
+  it("keeps object id case and fixes the root", () => {
+    expect(redirectFor("/spending/merchant/AbC")).toBeNull();
+    expect(redirectFor("/Spending/Merchant/AbC")).toBe("/spending/merchant/AbC");
+  });
+
+  it("survives malformed escapes in object ids", () => {
+    expect(objectOfPath("/spending/category/%")).toEqual({ kind: "category", id: "%" });
+    expect(objectOfPath("/spending/merchant/%E0%A4%A")).toEqual({
+      kind: "merchant",
+      id: "%E0%A4%A",
+    });
+    expect(redirectFor("/spending/category/%")).toBeNull();
+  });
+});
