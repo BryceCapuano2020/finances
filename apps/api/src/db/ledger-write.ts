@@ -35,13 +35,8 @@ const changedOnUpsert = UPSERT_COLUMNS.map((c) => `transactions.${c} IS NOT excl
 
 export const ledgerWrites = (db: D1Database, now: () => string, log: ChangeLog): LedgerWrites => {
   const counts = { added: 0, updated: 0, removed: 0 };
-  const replace = (
-    table: string,
-    scope: string,
-    scopeValue: string,
-    inserts: D1PreparedStatement[],
-  ) =>
-    db.batch([db.prepare(`DELETE FROM ${table} WHERE ${scope} = ?`).bind(scopeValue), ...inserts]);
+  const replace = (cleared: D1PreparedStatement, inserts: D1PreparedStatement[]) =>
+    db.batch([cleared, ...inserts]);
 
   return {
     ...syncStateWrites(db),
@@ -197,9 +192,7 @@ export const ledgerWrites = (db: D1Database, now: () => string, log: ChangeLog):
 
     async replaceRecurring(source, streams) {
       await replace(
-        "recurring_streams",
-        "source",
-        source,
+        db.prepare("DELETE FROM recurring_streams WHERE source = ?").bind(source),
         streams.map((s) =>
           db
             .prepare(
@@ -223,9 +216,7 @@ export const ledgerWrites = (db: D1Database, now: () => string, log: ChangeLog):
 
     async replaceRules(source, rules) {
       await replace(
-        "rules",
-        "source",
-        source,
+        db.prepare("DELETE FROM rules WHERE source = ?").bind(source),
         rules.map((r, position) =>
           db
             .prepare(
@@ -238,9 +229,7 @@ export const ledgerWrites = (db: D1Database, now: () => string, log: ChangeLog):
 
     async replaceHoldings(accountId, holdings) {
       await replace(
-        "holdings",
-        "account_id",
-        accountId,
+        db.prepare("DELETE FROM holdings WHERE account_id = ?").bind(accountId),
         holdings.map((h) =>
           db
             .prepare(

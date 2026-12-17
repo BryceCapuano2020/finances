@@ -29,7 +29,7 @@ const BURN_DOWN: Record<string, number> = {
   "apps/api/src/db/ledger-edit.ts": 9,
   "apps/api/src/db/ledger-preferences.ts": 1,
   "apps/api/src/db/ledger-sync-state.ts": 2,
-  "apps/api/src/db/ledger-write.ts": 19,
+  "apps/api/src/db/ledger-write.ts": 21,
   "apps/api/src/sources/plaid/flows.ts": 1,
 };
 
@@ -38,6 +38,9 @@ const MUTATION =
 
 const ledgerWriteCount = (text: string) =>
   [...text.matchAll(MUTATION)].filter(([, table]) => !INFRA_TABLES.has(table ?? "")).length;
+
+const templatedTables = (text: string) =>
+  [...text.matchAll(MUTATION)].filter(([, table]) => table === "${").length;
 
 const outsideWriteModule = () =>
   Object.fromEntries(
@@ -64,5 +67,12 @@ describe("one write path", () => {
       outsideWriteModule(),
       "Ledger SQL outside apps/api/src/db/write. Write a command in packages/core/src/commands instead. If you removed writes from a listed file, lower or delete its BURN_DOWN entry.",
     ).toEqual(BURN_DOWN);
+  });
+
+  it("names every table it writes outside the write module, so each write counts once", () => {
+    const templated = sourceFiles("apps/api/src", "packages")
+      .filter((f) => !WRITE_MODULE.some((dir) => f.startsWith(dir)))
+      .filter((f) => templatedTables(read(f)) > 0);
+    expect(templated).toEqual([]);
   });
 });
