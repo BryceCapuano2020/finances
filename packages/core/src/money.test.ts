@@ -165,7 +165,19 @@ describe("parseMoneyInput", () => {
     expect(cents("1.15")).toEqual({ ok: true, cents: 115 });
   });
   it("rejects misplaced commas, extra decimals and junk", () => {
-    for (const t of ["1,5", "1,00", ",5", "1,0000", "$1,000.005", "abc", "", "-3", "$", ".", "1.2.3"])
+    for (const t of [
+      "1,5",
+      "1,00",
+      ",5",
+      "1,0000",
+      "$1,000.005",
+      "abc",
+      "",
+      "-3",
+      "$",
+      ".",
+      "1.2.3",
+    ])
       expect(cents(t)).toEqual({ ok: false, error: "Invalid" });
   });
   it("refuses amounts above the cap", () => {

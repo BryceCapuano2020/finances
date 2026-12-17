@@ -1,4 +1,4 @@
-import { formatCents, type MoneyParse, parseMoneyInput } from "@finances/core";
+import { formatCents, parseMoneyInput } from "@finances/core";
 
 export const dollarsToCents = (text: string): number | null => {
   const parsed = parseMoneyInput(text);
@@ -9,8 +9,6 @@ export const centsToInput = (cents: number): string => String(cents / 100);
 
 export const plannedLabel = (cents: number): string =>
   formatCents(cents, { cents: cents % 100 !== 0 });
-
-export type PlannedParse = MoneyParse;
 
 export const parsePlanned = parseMoneyInput;
 
