@@ -738,7 +738,7 @@ button.chip[aria-pressed="true"] {
   gap: var(--s3);
   min-width: 0;
   font-weight: 500;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .plan-link {
   color: inherit;
@@ -2569,7 +2569,7 @@ div.stale {
     grid-template-columns: minmax(0, 1fr) auto auto auto;
     grid-template-areas: "n n n x" "d d d d" ". t s m";
     align-items: start;
-    gap: var(--s2) var(--s3);
+    gap: var(--s2);
   }
   .fund-grid tbody th[scope="row"] {
     grid-area: n;
@@ -4641,6 +4641,9 @@ tr:focus-within .account-actions .btn.icon-only,
 }
 .fund-grid thead th {
   font-weight: 700;
+}
+.flow-panel .segmented :is(button, a) {
+  padding-inline: var(--s2);
 }
 .aside .segmented {
   flex-wrap: wrap;
