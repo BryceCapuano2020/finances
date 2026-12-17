@@ -1746,6 +1746,7 @@ button.chip[aria-pressed="true"] {
   width: 400px;
   max-width: 100%;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--surface);
   border-left: 1px solid var(--line);
   box-shadow: var(--shadow-2);
@@ -1761,6 +1762,8 @@ button.chip[aria-pressed="true"] {
 .drawer h2 {
   font-size: 24px;
   line-height: 30px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .panel-amount {
   font-size: 32px;
@@ -2169,9 +2172,15 @@ div.stale {
 }
 .toast {
   min-width: 260px;
+  max-width: 100%;
   justify-content: space-between;
 }
+.toast > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .toast-action {
+  flex-shrink: 0;
   margin-left: auto;
   background: none;
   border: 0;
