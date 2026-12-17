@@ -8,6 +8,7 @@ import {
 } from "@finances/core";
 import { type KeyboardEvent, type PointerEvent, useEffect, useState } from "react";
 import { spreadLabels } from "../lib/chartMath.ts";
+import { fitTickCount } from "../lib/chartScale.ts";
 import { monthLabel, shortDate } from "../lib/dates.ts";
 import { formatDollars } from "../lib/format.ts";
 import { endTagMargin } from "../lib/networth.ts";
@@ -144,9 +145,9 @@ export const StackedAreaChart = ({
   const span = count - 1;
   const dateText = (date: string) =>
     span > LONG_SPAN_DAYS ? monthLabel(date.slice(0, 7)) : shortDate(date);
-  const xTicks = phone ? 3 : 5;
+  const xTicks = fitTickCount(phone ? 3 : 5, PLOT.width, dateText(days[0]?.date ?? ""));
   const dateTicks =
-    count === 1
+    count === 1 || xTicks < 2
       ? [0]
       : Array.from({ length: xTicks }, (_, i) => Math.round((i * span) / (xTicks - 1)));
   const tipRows = rows(point ?? last).toSorted(

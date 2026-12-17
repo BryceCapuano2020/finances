@@ -46,7 +46,8 @@ const WealthTable = ({ timeline, range }: { timeline: Timeline; range: NetWorthR
   );
   const rows = wealthTableRows(timeline.days, range);
   return (
-    <div className="wealth-table-wrap">
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must be reachable by keyboard
+    <section className="wealth-table-wrap" aria-label={chartName(range)} tabIndex={0}>
       <table className="wealth-table num">
         <caption className="sr">{chartName(range)}</caption>
         <thead>
@@ -75,7 +76,7 @@ const WealthTable = ({ timeline, range }: { timeline: Timeline; range: NetWorthR
           ))}
         </tbody>
       </table>
-    </div>
+    </section>
   );
 };
 

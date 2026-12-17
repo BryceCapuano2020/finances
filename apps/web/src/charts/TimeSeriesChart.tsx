@@ -1,7 +1,14 @@
 import { formatAxis } from "@finances/core";
 import { type KeyboardEvent, type PointerEvent, useEffect, useState } from "react";
 import { spreadLabels } from "../lib/chartMath.ts";
-import { gridlines, makeScale, nearestByTime, project, timeTicks } from "../lib/chartScale.ts";
+import {
+  fitTickCount,
+  gridlines,
+  makeScale,
+  nearestByTime,
+  project,
+  timeTicks,
+} from "../lib/chartScale.ts";
 import { monthLabel, shortDate } from "../lib/dates.ts";
 import { formatDollars } from "../lib/format.ts";
 import { endTagMargin, type SeriesPoint } from "../lib/networth.ts";
@@ -68,7 +75,7 @@ export const TimeSeriesChart = ({
     right,
   };
   const PLOT = { width: W - MARGIN.left - MARGIN.right, height: H - MARGIN.top - MARGIN.bottom };
-  const xTicks = W < PHONE_WIDTH ? 3 : 5;
+  const maxTicks = W < PHONE_WIDTH ? 3 : 5;
   if (series.length === 0) return <p className="muted pad">No data yet.</p>;
   const scale = makeScale(
     [...series, ...reference].sort((a, b) => a.date.localeCompare(b.date)),
@@ -77,6 +84,7 @@ export const TimeSeriesChart = ({
   const referenceAt = (date: string) => reference.findLast((p) => p.date === date);
   const dateText = (date: string) =>
     scale.span > LONG_SPAN_DAYS ? monthLabel(date.slice(0, 7)) : shortDate(date);
+  const xTicks = fitTickCount(maxTicks, PLOT.width, dateText(series[0]?.date ?? ""));
   const point = hover === null ? null : series[hover];
   const textFor = (p: SeriesPoint) =>
     `${name} ${shortDate(p.date)} ${p.date.slice(0, 4)} ${formatDollars(p.cents)}`;
