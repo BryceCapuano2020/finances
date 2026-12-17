@@ -1,5 +1,6 @@
 import { addDays, daysBetween } from "../dates.ts";
-import type { Account, PaybackLink, Snapshot, Transaction } from "../domain.ts";
+import type { Account, Category, PaybackLink, Snapshot, Transaction } from "../domain.ts";
+import { perSnapshot } from "../flows/memo.ts";
 import { venmoRow } from "./venmo.ts";
 
 export interface PaybackMatch {
@@ -76,34 +77,50 @@ const shares = (chargeCents: number, creditCents: number): number | null => {
   return null;
 };
 
-const roomLeft = (snapshot: Snapshot, charge: Transaction): number => {
+interface PaybackIndex {
+  categories: Map<string, Category>;
+  paid: Map<string, number>;
+  chargesByDate: Map<string, Transaction[]>;
+}
+
+const indexOf = perSnapshot((snapshot: Snapshot): PaybackIndex => {
+  const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
   const byId = new Map(snapshot.transactions.map((t) => [t.id, t]));
-  const paid = (snapshot.paybackLinks ?? [])
-    .filter((l) => l.chargeId === charge.id)
-    .reduce((sum, l) => sum + (byId.get(l.paybackId)?.amountCents ?? 0), 0);
-  return Math.abs(charge.amountCents) - paid;
+  const paid = new Map<string, number>();
+  for (const l of snapshot.paybackLinks ?? [])
+    paid.set(l.chargeId, (paid.get(l.chargeId) ?? 0) + (byId.get(l.paybackId)?.amountCents ?? 0));
+  const chargesByDate = new Map<string, Transaction[]>();
+  for (const t of snapshot.transactions) {
+    if (t.amountCents >= 0 || t.pending || t.countAsSpending === false) continue;
+    if (categories.get(t.categoryId ?? "")?.kind !== "expense") continue;
+    const sameDay = chargesByDate.get(t.date) ?? [];
+    sameDay.push(t);
+    chargesByDate.set(t.date, sameDay);
+  }
+  return { categories, paid, chargesByDate };
+});
+
+const roomLeft = (index: PaybackIndex, charge: Transaction): number =>
+  Math.abs(charge.amountCents) - (index.paid.get(charge.id) ?? 0);
+
+const chargesInWindow = (index: PaybackIndex, credit: Transaction): Transaction[] => {
+  const found: Transaction[] = [];
+  for (let back = 0; back <= MEMO_WINDOW_DAYS; back += 1)
+    found.push(...(index.chargesByDate.get(addDays(credit.date, -back)) ?? []));
+  return found;
 };
 
 export const paybackMatch = (snapshot: Snapshot, credit: Transaction): PaybackMatch | null => {
   if (!isPersonPayment(credit, snapshot.accounts)) return null;
-  const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
-  const nearest = addDays(credit.date, -MEMO_WINDOW_DAYS);
-  const scored = snapshot.transactions.flatMap((charge) => {
-    const category = categories.get(charge.categoryId ?? "");
-    if (
-      charge.amountCents >= 0 ||
-      charge.pending ||
-      charge.countAsSpending === false ||
-      category?.kind !== "expense" ||
-      charge.date > credit.date ||
-      charge.date < nearest ||
-      roomLeft(snapshot, charge) < credit.amountCents - 1
-    )
-      return [];
+  const index = indexOf(snapshot);
+  const scored = chargesInWindow(index, credit).flatMap((charge) => {
+    const category = index.categories.get(charge.categoryId ?? "");
+    if (category === undefined || roomLeft(index, charge) < credit.amountCents - 1) return [];
     const n = shares(Math.abs(charge.amountCents), credit.amountCents);
+    if (n === null) return [];
     const memo = memoFits(credit, charge, category.name);
     const days = daysBetween(charge.date, credit.date);
-    if (n === null || (days > WINDOW_DAYS && !memo)) return [];
+    if (days > WINDOW_DAYS && !memo) return [];
     return [{ charge, memo, score: (memo ? 100 : 0) - n * 10 - days }];
   });
   const best = scored.sort(

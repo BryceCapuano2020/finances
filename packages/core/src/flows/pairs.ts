@@ -63,8 +63,14 @@ const candidates = (snapshot: Snapshot, free: Transaction[]): Candidate[] => {
   const rejected = new Set(snapshot.rejectedPairIds ?? []);
   const outflows = free.filter((t) => t.amountCents < 0);
   const inflows = free.filter((t) => t.amountCents > 0);
+  const inflowsByCents = new Map<number, Transaction[]>();
+  for (const into of inflows) {
+    const same = inflowsByCents.get(into.amountCents) ?? [];
+    same.push(into);
+    inflowsByCents.set(into.amountCents, same);
+  }
   return outflows.flatMap((out) =>
-    inflows
+    (inflowsByCents.get(-out.amountCents) ?? [])
       .filter(
         (into) =>
           into.amountCents === -out.amountCents &&
