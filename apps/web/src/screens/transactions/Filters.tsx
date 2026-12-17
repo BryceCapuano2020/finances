@@ -2,6 +2,7 @@ import {
   type AccountFilterOption,
   accountFilterIds,
   type Category,
+  isRangeInOrder,
   type SavedFilter,
   type Tag,
   type TransactionQuery,
@@ -329,6 +330,7 @@ export const Filters = ({
                 clearable
                 label="From"
                 value={query.from ?? ""}
+                accepts={(v) => isRangeInOrder(v, query.to)}
                 onChange={(v) => setDate("from", v)}
               />
             </div>
@@ -339,6 +341,7 @@ export const Filters = ({
                 clearable
                 label="To"
                 value={query.to ?? ""}
+                accepts={(v) => isRangeInOrder(query.from, v)}
                 onChange={(v) => setDate("to", v)}
               />
             </div>
