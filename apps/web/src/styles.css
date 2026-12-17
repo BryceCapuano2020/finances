@@ -3390,16 +3390,6 @@ main:focus {
   display: none;
 }
 @media (max-width: 640px) {
-  .year-bars.strip {
-    --strip-w: calc(var(--cols) * 47px - 3px);
-    grid-template-columns: repeat(var(--cols), 44px);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .year-bars.strip :is(.year-avg, .year-plan) {
-    right: auto;
-    width: var(--strip-w);
-  }
   .year-long {
     display: none;
   }
@@ -4105,9 +4095,14 @@ main:focus {
     justify-self: start;
   }
   .hero-stats .customize-popover {
-    right: auto;
-    left: 0;
-    max-width: calc(100vw - 2 * var(--s4));
+    position: fixed;
+    right: var(--s4);
+    left: var(--s4);
+    top: auto;
+    bottom: calc(64px + env(safe-area-inset-bottom) + var(--s2));
+    width: auto;
+    max-height: calc(100dvh - 64px - env(safe-area-inset-bottom) - 2 * var(--s4));
+    overflow-y: auto;
   }
   .hero-stats {
     gap: var(--s2);

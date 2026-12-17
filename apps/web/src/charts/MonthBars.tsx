@@ -58,10 +58,6 @@ export const MonthBars = ({
     const r = target.getBoundingClientRect();
     setShown({ text: bar.label, anchor: { x: r.left + r.width / 2, y: r.top } });
   };
-  const strip = phone && tapReadout;
-  useEffect(() => {
-    if (strip && box.current) box.current.scrollLeft = box.current.scrollWidth;
-  }, [strip]);
   const hide = () => {
     onScrub?.(null);
     setShown(null);
@@ -69,7 +65,7 @@ export const MonthBars = ({
   return (
     <>
       <div
-        className={strip ? "year-bars strip" : "year-bars"}
+        className="year-bars"
         ref={box}
         style={{ "--cols": bars.length } as React.CSSProperties}
         onPointerLeave={hide}

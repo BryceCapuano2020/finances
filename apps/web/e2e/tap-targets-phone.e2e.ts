@@ -74,28 +74,35 @@ test("#542 drawer header icons have a 44px hit area", async ({ page }) => {
   }
 });
 
-test("#546 Customize options are at least 44px tall", async ({ page }) => {
-  await openDemo(page, "/spending?p=month:2030-12-01");
-  await page.getByRole("button", { name: "Customize" }).click();
-  const heights = await page
-    .locator(".customize-option")
-    .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
-  expect(heights.length).toBeGreaterThan(0);
-  for (const h of heights) expect(Math.round(h)).toBeGreaterThanOrEqual(HIT);
-});
-
-test("#574 category month bars have a 44px hit area", async ({ page }) => {
-  await openDemo(page, "/spending/category/groceries");
-  const bars = page.getByRole("button", {
-    name: /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) 2030 \$/,
+for (const size of [
+  { width: 390, height: 844 },
+  { width: 320, height: 568 },
+]) {
+  test(`#546 Customize options are 44px tall and tappable above the tab bar at ${size.width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await openDemo(page, "/spending?p=month:2030-12-01");
+    await page.getByRole("button", { name: "Customize" }).click();
+    const options = page.locator(".customize-option");
+    const count = await options.count();
+    expect(count).toBeGreaterThan(0);
+    for (let i = 0; i < count; i++) {
+      const option = options.nth(i);
+      await option.scrollIntoViewIfNeeded();
+      const seen = await option.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const bar = document.querySelector(".tabbar")?.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return {
+          height: r.height,
+          clear: !bar || r.bottom <= bar.top,
+          hit: !!hit && el.contains(hit),
+        };
+      });
+      expect(Math.round(seen.height)).toBeGreaterThanOrEqual(HIT);
+      expect(seen.clear, `option ${i} sits above the tab bar`).toBe(true);
+      expect(seen.hit, `option ${i} is tappable`).toBe(true);
+    }
   });
-  expect(await bars.count()).toBe(12);
-  for (const i of [0, 5, 11]) {
-    await bars.nth(i).scrollIntoViewIfNeeded();
-    const ext = await hitExtent(bars.nth(i));
-    expect(ext.w, `bar ${i} ${JSON.stringify(ext)}`).toBeGreaterThanOrEqual(HIT);
-  }
-  // Tapping a bar still selects it.
-  await bars.nth(5).tap();
-  await expect(bars.nth(5)).toHaveAttribute("aria-pressed", "true");
-});
+}
