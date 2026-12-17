@@ -8,6 +8,7 @@ import {
   type JsonValue,
   WHOLE_RECORD,
 } from "./types.ts";
+import { visibleRows } from "./visible.ts";
 
 export type NameOf = (field: string, value: JsonValue) => string | undefined;
 
@@ -70,9 +71,10 @@ export const changeSummary = (
     ].filter(Boolean);
     return { what: "Bank feed", field: null, from: null, to: parts.join(", ") || "No changes" };
   }
-  const { rows } = batch;
-  const link = linkSummary(rows);
+  const link = linkSummary(batch.rows);
   if (link) return link;
+  const shown = visibleRows(batch.rows);
+  const rows = shown.length > 0 ? shown : batch.rows;
   const first = rows[0];
   const entities = new Set(rows.map((r) => `${r.entity}:${r.entityId}`)).size;
   const label = first?.label ?? first?.entityId ?? "";

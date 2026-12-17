@@ -9,3 +9,4 @@ export { changedFields, fieldRows, isStale } from "./rows.ts";
 export { changeSummary, type NameOf, showValue } from "./summary.ts";
 export * from "./types.ts";
 export { isUndoable } from "./undoable.ts";
+export { visibleRows } from "./visible.ts";
