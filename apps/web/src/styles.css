@@ -3390,6 +3390,16 @@ main:focus {
   display: none;
 }
 @media (max-width: 640px) {
+  .year-bars.strip {
+    --strip-w: calc(var(--cols) * 47px - 3px);
+    grid-template-columns: repeat(var(--cols), 44px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .year-bars.strip :is(.year-avg, .year-plan) {
+    right: auto;
+    width: var(--strip-w);
+  }
   .year-long {
     display: none;
   }
@@ -3507,6 +3517,11 @@ main:focus {
   border-radius: var(--r-sm);
   font-size: 14px;
   cursor: pointer;
+}
+@media (max-width: 640px) {
+  .customize-option {
+    min-height: 44px;
+  }
 }
 .customize-option:hover {
   background: var(--surface-2);
