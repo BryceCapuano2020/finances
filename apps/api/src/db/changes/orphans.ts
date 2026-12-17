@@ -1,9 +1,14 @@
+import { PLAID_PREFIX } from "../../sources/plaid/bank-rows.ts";
 import { parseRecord, type StoredRow } from "./read.ts";
 
-/** Connection rows keyed by the Plaid account they belong to. They only make sense while the item exists. */
-const OF_ACCOUNT = ["plaid_raw_accounts"];
+const keyOf = (r: StoredRow) => String((JSON.parse(r.key_json) as string[])[0]);
 
-const accountOf = (r: StoredRow) => (JSON.parse(r.key_json) as string[])[0];
+/** Connection rows that only make sense while the item of their account exists, and the account each one belongs to. */
+const OF_ACCOUNT: Record<string, (r: StoredRow) => string> = {
+  plaid_raw_accounts: keyOf,
+  plaid_raw_transactions: (r) =>
+    `${PLAID_PREFIX}${JSON.parse(String(parseRecord(r.before_json)?.json)).account_id}`,
+};
 
 /**
  * Rows a redo would insert for a Plaid item that has since been deleted (Discard).
@@ -20,11 +25,9 @@ export const orphanedRows = async (db: D1Database, rows: StoredRow[]): Promise<S
     .all<{ item_id: string }>();
   const alive = new Set(found.results.map((r) => r.item_id));
   const accounts = inserted.filter((r) => !alive.has(itemOf(r)));
-  const gone = new Set(accounts.map(accountOf));
+  const gone = new Set(accounts.map(keyOf));
   return [
     ...accounts,
-    ...rows.filter(
-      (r) => OF_ACCOUNT.includes(r.tbl) && r.before_json !== null && gone.has(accountOf(r)),
-    ),
+    ...rows.filter((r) => r.before_json !== null && gone.has(OF_ACCOUNT[r.tbl]?.(r) ?? "")),
   ];
 };

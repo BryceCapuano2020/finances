@@ -165,7 +165,12 @@ it("does not bring back connection rows of a discarded item on redo", async () =
   expect((await send("/runs/link:item-1/undo", {})).status).toBe(200);
   expect((await send("/items/item-1/discard", {})).status).toBe(200);
   await redoAll(db);
-  expect(await plaidRows(db)).toEqual({ item: null, itemAccounts: [], rawAccounts: [] });
+  expect(await plaidRows(db)).toEqual({
+    item: null,
+    itemAccounts: [],
+    rawAccounts: [],
+    rawTransactions: [],
+  });
 });
 
 it("undoes a link again after a redo", async () => {
