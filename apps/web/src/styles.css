@@ -1487,11 +1487,18 @@ button.chip[aria-pressed="true"] {
 }
 .save-form {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--s2);
   max-width: 100%;
 }
 .save-form input {
   min-width: 0;
+}
+
+.save-form .tag-error {
+  margin-top: 0;
+  align-self: center;
+  white-space: nowrap;
 }
 
 /* menu and select popover */

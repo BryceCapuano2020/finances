@@ -426,7 +426,18 @@ export const Transactions = () => {
         tags={tags}
         savedFilters={savedFilters}
         onChange={setQuery}
-        onSave={(name) => attempt(editors.saveFilter(name, query))}
+        onSave={(name) =>
+          editors.saveFilter(name, query).then(
+            () => {
+              setActionError("");
+              return true;
+            },
+            () => {
+              setActionError("That did not save. Try again.");
+              return false;
+            },
+          )
+        }
         onDelete={(filter) => {
           const at = savedFilters.findIndex((f) => f.id === filter.id);
           return editors.deleteFilter(filter.id).then(
