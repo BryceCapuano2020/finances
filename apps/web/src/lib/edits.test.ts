@@ -4,6 +4,7 @@ import {
   deleteRule,
   moveRuleTo,
   reinsertRules,
+  removePlanned,
   saveCategory,
   saveRule,
   setPlanned,
@@ -44,6 +45,15 @@ describe("setPlanned", () => {
       plannedCents: 50,
       rolloverCents: 0,
     });
+  });
+});
+
+describe("removePlanned", () => {
+  it("drops the line instead of writing zero", () => {
+    expect(removePlanned(snapshot, "2030-12", "a").budget).toEqual([]);
+  });
+  it("leaves other months alone", () => {
+    expect(removePlanned(snapshot, "2031-01", "a").budget).toEqual(snapshot.budget);
   });
 });
 

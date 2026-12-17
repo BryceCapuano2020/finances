@@ -94,6 +94,7 @@ test("the count hides at zero", async ({ page }) => {
 
 test("typing shop in the picker puts Shopping above Coffee shops", async ({ page }) => {
   await openDemo(page, "/review");
+  await reach(page, "Pine Street Hardware");
   await page.keyboard.press("o");
   await page.getByRole("textbox", { name: "Category" }).fill("shop");
   await expect(page.locator(".picker-list button").first()).toContainText("Shopping");

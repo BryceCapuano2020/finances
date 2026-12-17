@@ -1,26 +1,41 @@
 import { X } from "lucide-react";
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
 import { delayedCommit } from "../../lib/delayedCommit.ts";
 import { formatDollars } from "../../lib/format.ts";
 
+// Keys dismissed but not yet committed. Lives outside the component so a remount
+// within the Undo window keeps them hidden.
+let dismissing: readonly string[] = [];
+const listeners = new Set<() => void>();
+const setDismissing = (next: readonly string[]) => {
+  dismissing = next;
+  for (const listener of listeners) listener();
+};
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+const getDismissing = () => dismissing;
+
 export const Insights = () => {
   const { insights, dismissInsight } = useData();
   const toast = useToast();
-  const [hidden, setHidden] = useState<string[]>([]);
+  const hidden = useSyncExternalStore(subscribe, getDismissing);
   const shown = insights.filter((i) => !hidden.includes(i.key));
   if (shown.length === 0) return null;
 
   const dismiss = (key: string, label: string) => {
-    setHidden((keys) => [...keys, key]);
-    const pending = delayedCommit(() => dismissInsight(key));
+    setDismissing([...dismissing, key]);
+    const release = () => setDismissing(dismissing.filter((k) => k !== key));
+    const pending = delayedCommit(() => dismissInsight(key).finally(release));
     toast.show(`Dismissed ${label}`, {
       label: "Undo",
       onExpire: pending.settle,
       run: () => {
         pending.cancel();
-        setHidden((keys) => keys.filter((k) => k !== key));
+        release();
       },
     });
   };

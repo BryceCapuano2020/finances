@@ -5,9 +5,9 @@ import {
   copyForward,
   type IsoMonth,
 } from "@finances/core";
-import { postJson, putJson } from "../api.ts";
+import { ApiError, deleteJson, postJson, putJson } from "../api.ts";
 import { useData } from "../data.tsx";
-import { setBudgetSettings, setMonthLines, setPlanned } from "../lib/edits.ts";
+import { removePlanned, setBudgetSettings, setMonthLines, setPlanned } from "../lib/edits.ts";
 
 export const useBudgetEditors = () => {
   const { demo, editSnapshot } = useData();
@@ -24,12 +24,38 @@ export const useBudgetEditors = () => {
       () => putJson(`/api/budget/${month}/${categoryId}`, { plannedCents: cents }),
     );
 
+  const removeLine = (month: IsoMonth, categoryId: string) =>
+    editSnapshot(
+      (s) => removePlanned(s, month, categoryId),
+      () =>
+        deleteJson(`/api/budget/${month}/${categoryId}`).catch((e) => {
+          if (!(e instanceof ApiError && e.status === 404)) throw e;
+        }),
+    );
+
   const saveLines = (month: IsoMonth, lines: BudgetLine[]) =>
     editSnapshot(
       (s) => setMonthLines(s, month, lines),
       async () => {
         for (const l of lines) {
           await putJson(`/api/budget/${month}/${l.categoryId}`, { plannedCents: l.plannedCents });
+        }
+      },
+    );
+
+  const restoreLines = (month: IsoMonth, previous: BudgetLine[], written: BudgetLine[]) =>
+    editSnapshot(
+      (s) => setMonthLines(s, month, previous),
+      async () => {
+        const kept = new Set(previous.map((l) => l.categoryId));
+        for (const l of previous) {
+          await putJson(`/api/budget/${month}/${l.categoryId}`, { plannedCents: l.plannedCents });
+        }
+        for (const l of written) {
+          if (kept.has(l.categoryId)) continue;
+          await deleteJson(`/api/budget/${month}/${l.categoryId}`).catch((e) => {
+            if (!(e instanceof ApiError && e.status === 404)) throw e;
+          });
         }
       },
     );
@@ -49,5 +75,5 @@ export const useBudgetEditors = () => {
     );
   };
 
-  return { saveSettings, savePlanned, saveLines, copyPrevious };
+  return { saveSettings, savePlanned, removeLine, saveLines, restoreLines, copyPrevious };
 };

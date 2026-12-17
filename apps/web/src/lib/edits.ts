@@ -27,6 +27,11 @@ export const setPlanned = (
   };
 };
 
+export const removePlanned = (s: Snapshot, month: IsoMonth, categoryId: string): Snapshot => ({
+  ...s,
+  budget: s.budget.filter((l) => !(l.month === month && l.categoryId === categoryId)),
+});
+
 export const saveCategory = (s: Snapshot, category: Category): Snapshot => ({
   ...s,
   categories: upsert(s.categories, category),
