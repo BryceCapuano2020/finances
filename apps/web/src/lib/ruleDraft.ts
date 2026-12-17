@@ -1,5 +1,5 @@
 import { amountBetween, type Rule, type RuleCriteria } from "@finances/core";
-import { dollarsToCents, plannedLabel } from "./moneyInput.ts";
+import { dollarsToCents, parsePlanned, plannedLabel } from "./moneyInput.ts";
 
 export type AmountOp = "any" | "eq" | "gt" | "lt" | "between";
 
@@ -84,6 +84,12 @@ export const ruleFromDraft = (d: RuleDraft): Omit<Rule, "id"> | null => {
   return criteria && Object.keys(actions).length ? { criteria, actions } : null;
 };
 
+const tooLarge = (d: RuleDraft): boolean =>
+  [d.from, ...(d.amountOp === "between" ? [d.to] : [])].some((t) => {
+    const parsed = parsePlanned(t);
+    return !parsed.ok && parsed.error === "Too large";
+  });
+
 export type DraftField = "amount" | "payback";
 
 export const draftIssues = (d: RuleDraft): Partial<Record<DraftField, string>> => {
@@ -93,7 +99,9 @@ export const draftIssues = (d: RuleDraft): Partial<Record<DraftField, string>> =
     issues.amount =
       d.amountOp === "between" && dollarsToCents(d.from) !== null
         ? "To must be at least From"
-        : "Enter an amount";
+        : tooLarge(d)
+          ? "Too large"
+          : "Enter an amount";
   if (d.paybackCategoryId && d.amountOp !== "any")
     issues.payback = "Needs money in, Amount is money out";
   else if (d.paybackCategoryId && d.categoryId) issues.payback = "Category takes priority";

@@ -961,6 +961,13 @@ button.chip[aria-pressed="true"] {
 .menu-trigger:hover {
   background: var(--surface-3);
 }
+.field input[aria-invalid="true"] {
+  outline: 2px solid var(--neg);
+}
+.field-error {
+  color: var(--neg);
+  font-weight: 400;
+}
 .field.search {
   max-width: 420px;
 }
