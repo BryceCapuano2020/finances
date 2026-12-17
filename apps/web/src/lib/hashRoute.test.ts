@@ -63,6 +63,12 @@ describe("transaction query in the hash", () => {
     expect([...queryToParams({}).keys()]).toEqual([]);
     expect(paramsToQuery(new URLSearchParams())).toEqual({});
   });
+  it("ignores invalid dates and drops To when the range is inverted", () => {
+    expect(paramsToQuery(new URLSearchParams("from=garbage&to=2030-02-31"))).toEqual({});
+    expect(paramsToQuery(new URLSearchParams("from=2030-12-01&to=2030-01-01"))).toEqual({
+      from: "2030-12-01",
+    });
+  });
   it("ignores a junk direction", () => {
     expect(paramsToQuery(new URLSearchParams("dir=sideways"))).toEqual({});
   });

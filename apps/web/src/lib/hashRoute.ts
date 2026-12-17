@@ -1,4 +1,4 @@
-import type { TransactionQuery } from "@finances/core";
+import { isRangeInOrder, type TransactionQuery } from "@finances/core";
 import { isRealIsoDate } from "./datePresets.ts";
 
 export type RoomId = "spending" | "review" | "budget" | "wealth" | "settings";
@@ -176,7 +176,7 @@ export const paramsToQuery = (p: URLSearchParams): TransactionQuery => {
   const from = p.get("from");
   const to = p.get("to");
   if (from && isRealIsoDate(from)) query.from = from;
-  if (to && isRealIsoDate(to)) query.to = to;
+  if (to && isRealIsoDate(to) && isRangeInOrder(query.from, to)) query.to = to;
   if (p.get("review") === "1") query.reviewed = false;
   const dir = p.get("dir");
   if (dir === "in" || dir === "out") query.direction = dir;
