@@ -105,7 +105,7 @@ export const changeLog = (
           connectionId,
           call.idempotency.key,
           call.idempotency.hash,
-          JSON.stringify({ change_id: batchId }),
+          JSON.stringify({ change_id: batchId, rows: call.idempotency.rows ?? 0 }),
           now(),
         ),
     ];

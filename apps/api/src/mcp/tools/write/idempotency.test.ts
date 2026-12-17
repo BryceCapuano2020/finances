@@ -35,6 +35,35 @@ const withLostReply = (f: WriteFixture, body: Record<string, unknown>) => {
   return runTool(tool, body, context, lost);
 };
 
+const withBrokenUsage = (f: WriteFixture, body: Record<string, unknown>) => {
+  const { ctx, context } = testContext({ db: f.db, now: NOW });
+  const tool = TOOLS.find((t) => t.name === "update_transactions");
+  if (!tool) throw new Error("no tool");
+  const broken = new Proxy(f.db, {
+    get(target, prop) {
+      if (prop === "prepare")
+        return (sql: string) => {
+          const statement = target.prepare(sql);
+          if (!sql.includes("INSERT INTO mcp_usage")) return statement;
+          return {
+            bind: (...values: unknown[]) => {
+              if (String(values[1]).startsWith("d:")) throw new Error("usage down");
+              return statement.bind(...values);
+            },
+          };
+        };
+      const v = Reflect.get(target, prop);
+      return typeof v === "function" ? v.bind(target) : v;
+    },
+  });
+  return runTool(
+    tool,
+    body,
+    context,
+    limitStore(broken, ctx.connection.id, NOW, "UTC", () => "h"),
+  );
+};
+
 const race = async (
   f: WriteFixture,
   bodies: [Record<string, unknown>, Record<string, unknown>],
@@ -101,6 +130,17 @@ describe("idempotency keys on logged writes", () => {
     const batches = await f.batches();
     expect(batches.length).toBe(1);
     expect(retry).toMatchObject({ change_id: batches[0]?.id, dry_run: false, rows_changed: 1 });
+  });
+
+  it("counts the rows once when saving usage fails after the write and the call is retried", async () => {
+    const f = await writeFixture();
+    await expect(withBrokenUsage(f, args("one"))).rejects.toThrow("usage down");
+    value(await f.call("update_transactions", args("one")));
+    const again = value(await f.call("update_transactions", args("one")));
+    const used = await f.db.prepare("SELECT rows FROM mcp_usage WHERE bucket LIKE 'd:%'").first();
+    expect(used).toEqual({ rows: 1 });
+    expect(again.daily_rows_left).toBe(4999);
+    expect((await f.batches()).length).toBe(1);
   });
 
   it("refuses the same key with different arguments", async () => {

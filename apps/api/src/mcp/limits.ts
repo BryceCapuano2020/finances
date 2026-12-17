@@ -43,7 +43,7 @@ export interface LimitStore {
   checkPreview(handle: string, tool: string, hash: string): Promise<PreviewCheck>;
   replay(key: string): Promise<{ hash: string; result: unknown } | null>;
   changeOf(changeId: string): Promise<{ rows: number; summary: string } | null>;
-  remember(key: string, hash: string, result: unknown): Promise<void>;
+  remember(key: string, hash: string, result: unknown, rows?: number): Promise<void>;
 }
 
 export const limitStore = (
@@ -128,14 +128,24 @@ export const limitStore = (
         .first<{ n: number }>();
       return { rows: count?.n ?? 0, summary: batch.summary ?? "" };
     },
-    async remember(key, hash, result) {
-      await db
-        .prepare(
-          `INSERT INTO mcp_idempotency (connection_id, key, args_hash, result_json, created_at) VALUES (?, ?, ?, ?, ?)
-           ON CONFLICT (connection_id, key) DO UPDATE SET result_json = excluded.result_json`,
-        )
-        .bind(connectionId, key, hash, JSON.stringify(result), at)
-        .run();
+    async remember(key, hash, result, rows = 0) {
+      await db.batch([
+        db
+          .prepare(
+            `INSERT INTO mcp_usage (connection_id, bucket, rows, calls)
+             SELECT ?1, ?2, ?3, 0 WHERE ?3 > 0 AND NOT EXISTS (
+               SELECT 1 FROM mcp_idempotency WHERE connection_id = ?1 AND key = ?4
+                 AND json_extract(result_json, '$.dry_run') IS NOT NULL)
+             ON CONFLICT (connection_id, bucket) DO UPDATE SET rows = rows + excluded.rows`,
+          )
+          .bind(connectionId, dayBucket, rows, key),
+        db
+          .prepare(
+            `INSERT INTO mcp_idempotency (connection_id, key, args_hash, result_json, created_at) VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT (connection_id, key) DO UPDATE SET result_json = excluded.result_json`,
+          )
+          .bind(connectionId, key, hash, JSON.stringify(result), at),
+      ]);
     },
   };
 };

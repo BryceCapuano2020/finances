@@ -30,7 +30,7 @@ export interface AgentCall {
   tool: string;
   summary: string;
   sessionId?: string;
-  idempotency?: { key: string; hash: string };
+  idempotency?: { key: string; hash: string; rows?: number };
 }
 
 export const OBJECT_KINDS = ["transaction", "merchant", "category", "account", "rule"] as const;
