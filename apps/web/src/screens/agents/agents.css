@@ -95,7 +95,7 @@
 .ag-cap input {
   font: inherit;
   font-variant-numeric: tabular-nums;
-  width: 76px;
+  width: 96px;
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
   padding: 3px var(--s2);

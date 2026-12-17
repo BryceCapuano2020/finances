@@ -82,12 +82,6 @@
 .obj-figure-value .obj-value {
   gap: var(--s3);
 }
-.obj-figure .value {
-  font-size: 44px;
-  line-height: 1;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-}
 .obj-section {
   display: flex;
   flex-direction: column;
@@ -321,9 +315,6 @@ a.obj-actor:hover {
     font-size: 36px;
     line-height: 42px;
   }
-  .obj-page .obj-figure .value {
-    font-size: 64px;
-  }
 }
 
 .obj-fresh .year-fill {
@@ -357,9 +348,6 @@ a.obj-actor:hover {
   }
   .obj-head {
     gap: var(--s3);
-  }
-  .obj-figure .value {
-    font-size: 40px;
   }
   .obj-prop {
     grid-template-columns: 96px minmax(0, 1fr);
