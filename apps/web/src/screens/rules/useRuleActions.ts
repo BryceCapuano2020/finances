@@ -4,6 +4,7 @@ import { deleteJson, patchJson, postJson, putJson } from "../../api.ts";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
 import { useAction } from "../../hooks/useAction.ts";
+import { useToastAfterSave } from "../../hooks/useToastAfterSave.ts";
 import { moveRuleTo, reinsertRules, saveRule, setRules } from "../../lib/edits.ts";
 import { applyStates, ruleChanges, type TxState } from "../../lib/rules.ts";
 import { restoreBody } from "../../lib/ruleView.ts";
@@ -18,6 +19,7 @@ const plural = (n: number) => `${n} unused ${n === 1 ? "rule" : "rules"}`;
 export const useRuleActions = () => {
   const { snapshot, demo, editSnapshot, today } = useData();
   const toast = useToast();
+  const announce = useToastAfterSave();
   const [error, run] = useAction();
   const latest = useRef(snapshot.rules);
   latest.current = snapshot.rules;
@@ -67,21 +69,21 @@ export const useRuleActions = () => {
     restoredFirst.current = null;
     const order = latest.current.map((r) => r.id);
     const gone = new Set(removed.map((r) => r.id));
-    run(() =>
-      editSnapshot(
-        (s) =>
-          setRules(
-            s,
-            s.rules.filter((r) => !gone.has(r.id)),
+    announce(
+      () =>
+        run(() =>
+          editSnapshot(
+            (s) =>
+              setRules(
+                s,
+                s.rules.filter((r) => !gone.has(r.id)),
+              ),
+            () => Promise.all(removed.map((r) => deleteJson(`/api/rules/${r.id}`))),
           ),
-        () => Promise.all(removed.map((r) => deleteJson(`/api/rules/${r.id}`))),
-      ),
+        ),
+      message,
+      { label: "Undo", run: () => restore(removed, order), focus },
     );
-    toast.show(message, {
-      label: "Undo",
-      run: () => restore(removed, order),
-      focus,
-    });
   };
 
   const removeOne = (rule: Rule) =>

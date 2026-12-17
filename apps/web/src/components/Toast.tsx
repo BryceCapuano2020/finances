@@ -12,7 +12,7 @@ import { exitMs } from "../lib/motion.ts";
 import { codeFromMessage } from "../telemetry/errors.ts";
 import { reportError } from "../telemetry/index.ts";
 
-interface ToastAction {
+export interface ToastAction {
   label: string;
   run: () => unknown;
   focus?: string | (() => string);

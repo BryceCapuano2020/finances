@@ -1,6 +1,6 @@
 import { planChange } from "@finances/core";
 import { useEffect, useRef, useState } from "react";
-import { useToast } from "../../components/Toast.tsx";
+import { useToastAfterSave } from "../../hooks/useToastAfterSave.ts";
 import { formatDollars } from "../../lib/format.ts";
 import { centsToInput, parsePlanned } from "../../lib/moneyInput.ts";
 import { action } from "../../telemetry/action.ts";
@@ -31,11 +31,11 @@ export const PlanCell = ({
   cents: number;
   shownCents?: number;
   readOnly?: boolean;
-  onSave: (cents: number) => void;
+  onSave: (cents: number) => unknown;
 }) => {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const toast = useToast();
+  const announce = useToastAfterSave();
   const input = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const finished = useRef(false);
@@ -64,14 +64,17 @@ export const PlanCell = ({
     }
     const change = planChange(cents, parsed.cents);
     if (change !== "none") {
-      onSave(parsed.cents);
-      toast.show(change === "cleared" ? `${name} plan cleared` : "Plan saved", {
-        label: "Undo",
-        run: () => onSave(cents),
-        ...(change === "cleared"
-          ? { focus: `button[aria-label="Set plan for ${CSS.escape(name)}"]` }
-          : {}),
-      });
+      announce(
+        () => onSave(parsed.cents),
+        change === "cleared" ? `${name} plan cleared` : "Plan saved",
+        {
+          label: "Undo",
+          run: () => onSave(cents),
+          ...(change === "cleared"
+            ? { focus: `button[aria-label="Set plan for ${CSS.escape(name)}"]` }
+            : {}),
+        },
+      );
     }
     close(focusAfter);
   };

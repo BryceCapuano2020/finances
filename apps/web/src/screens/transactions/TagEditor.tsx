@@ -2,7 +2,7 @@ import { type Tag, tagNameProblem } from "@finances/core";
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Reveal } from "../../components/Reveal.tsx";
-import { useToast } from "../../components/Toast.tsx";
+import { useToastAfterSave } from "../../hooks/useToastAfterSave.ts";
 import type { Transaction } from "../../lib/merchant.ts";
 import { type TagOption, tagOptions } from "../../lib/tagSuggestions.ts";
 
@@ -30,7 +30,7 @@ export const TagEditor = ({
   onSet: (txId: string, tagIds: string[]) => Promise<void>;
   onCreate: (name: string) => Promise<Tag>;
 }) => {
-  const toast = useToast();
+  const announce = useToastAfterSave();
   const [text, setText] = useState("");
   const [active, setActive] = useState(0);
   const [refused, setRefused] = useState<string | null>(null);
@@ -47,8 +47,11 @@ export const TagEditor = ({
   const change = (next: string[], message: string) => {
     const before = current;
     const txId = tx.id;
-    onSet(txId, next).then(() =>
-      toast.show(message, { label: "Undo", run: () => onSet(txId, before) }),
+    announce(
+      () => onSet(txId, next),
+      message,
+      { label: "Undo", run: () => onSet(txId, before) },
+      () => setRefused("Could not save. Try again."),
     );
   };
 
