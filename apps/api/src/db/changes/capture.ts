@@ -1,4 +1,5 @@
 import type { AgentCall, ChangeActor, SyncCounts } from "@finances/core";
+import { bumpUsage } from "../usage.ts";
 import { capturedKeys, labelSql, snapshotSql, storedKeys } from "./snapshot.ts";
 import { tracked } from "./tracked.ts";
 
@@ -77,6 +78,7 @@ export interface ChangeLog {
   ): D1PreparedStatement[];
   syncBatch(source: string, counts: SyncCounts): D1PreparedStatement;
   callBatch: string | null;
+  claimed(): boolean;
 }
 
 const SESSION_GAP_MS = 30 * 60 * 1000;
@@ -91,23 +93,29 @@ export const changeLog = (
 ): ChangeLog => {
   const callBatch = call ? crypto.randomUUID() : null;
   const connectionId = actor.kind === "agent" ? (actor.connectionId ?? null) : null;
-  let keyed = false;
+  let claimed = false;
 
-  const claimKey = (batchId: string) => {
-    if (keyed || !call?.idempotency || !connectionId) return [];
-    keyed = true;
+  const claimCall = (batchId: string) => {
+    if (claimed || !connectionId) return [];
+    claimed = true;
+    const { idempotency, usage } = call ?? {};
     return [
-      db
-        .prepare(
-          "INSERT INTO mcp_idempotency (connection_id, key, args_hash, result_json, created_at) VALUES (?, ?, ?, ?, ?)",
-        )
-        .bind(
-          connectionId,
-          call.idempotency.key,
-          call.idempotency.hash,
-          JSON.stringify({ change_id: batchId, rows: call.idempotency.rows ?? 0 }),
-          now(),
-        ),
+      ...(idempotency
+        ? [
+            db
+              .prepare(
+                "INSERT INTO mcp_idempotency (connection_id, key, args_hash, result_json, created_at) VALUES (?, ?, ?, ?, ?)",
+              )
+              .bind(
+                connectionId,
+                idempotency.key,
+                idempotency.hash,
+                JSON.stringify({ change_id: batchId }),
+                now(),
+              ),
+          ]
+        : []),
+      ...(usage?.rows ? [bumpUsage(db, connectionId, usage.bucket, usage.rows, 0)] : []),
     ];
   };
 
@@ -151,7 +159,7 @@ export const changeLog = (
     const who = call ? actor : (options.actor ?? actor);
     const tables = [...new Set(captures.map((c) => c.table))];
     return [
-      ...claimKey(id),
+      ...claimCall(id),
       open(id, who, options),
       ...captures.map((c) => before(db, id, c)),
       ...statements,
@@ -176,5 +184,6 @@ export const changeLog = (
 
     syncBatch: (source, counts) => open(crypto.randomUUID(), { kind: "sync", source }, { counts }),
     callBatch,
+    claimed: () => claimed,
   };
 };

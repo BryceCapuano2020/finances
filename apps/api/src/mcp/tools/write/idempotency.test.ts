@@ -134,13 +134,22 @@ describe("idempotency keys on logged writes", () => {
 
   it("counts the rows once when saving usage fails after the write and the call is retried", async () => {
     const f = await writeFixture();
-    await expect(withBrokenUsage(f, args("one"))).rejects.toThrow("usage down");
+    await withBrokenUsage(f, args("one")).catch(() => undefined);
     value(await f.call("update_transactions", args("one")));
     const again = value(await f.call("update_transactions", args("one")));
     const used = await f.db.prepare("SELECT rows FROM mcp_usage WHERE bucket LIKE 'd:%'").first();
     expect(used).toEqual({ rows: 1 });
     expect(again.daily_rows_left).toBe(4999);
     expect((await f.batches()).length).toBe(1);
+  });
+
+  it("counts the rows of a write without a key when saving usage fails after it", async () => {
+    const f = await writeFixture();
+    const { idempotency_key: _, ...body } = args("one");
+    await withBrokenUsage(f, body).catch(() => undefined);
+    expect((await f.batches()).length).toBe(1);
+    const used = await f.db.prepare("SELECT rows FROM mcp_usage WHERE bucket LIKE 'd:%'").first();
+    expect(used).toEqual({ rows: 1 });
   });
 
   it("refuses the same key with different arguments", async () => {
