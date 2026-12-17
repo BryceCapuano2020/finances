@@ -10,14 +10,6 @@ export interface RuleStats {
   duplicateOf: string | null;
 }
 
-const twinKey = (t: Transaction): string =>
-  [t.accountId, t.date, t.amountCents, t.merchant.toLowerCase()].join("|");
-
-const withoutPendingTwins = (transactions: Transaction[]): Transaction[] => {
-  const posted = new Set(transactions.filter((t) => !t.pending).map(twinKey));
-  return transactions.filter((t) => !t.pending || !posted.has(twinKey(t)));
-};
-
 const contributors = (hits: Rule[], t: Transaction): Set<string> => {
   const claimed = new Set<string>();
   const taken = new Set<string>();
@@ -40,14 +32,18 @@ const contributors = (hits: Rule[], t: Transaction): Set<string> => {
 };
 
 export const analyzeRules = (rules: Rule[], all: Transaction[]): RuleStats[] => {
-  const transactions = withoutPendingTwins(all);
   const won = new Map<string, Transaction[]>();
   const blocker = new Map<string, string>();
   const matchedAny = new Set<string>();
-  for (const t of transactions) {
+  for (const t of all) {
     const hits = rules.filter((r) => matchesRule(r, t));
     const [first] = hits;
     if (!first) continue;
+    if (t.categoryFromUser) {
+      // Saving a rule never changes a hand-categorized row, so it wins nothing.
+      for (const r of hits) matchedAny.add(r.id);
+      continue;
+    }
     const claimed = contributors(hits, t);
     for (const r of hits) {
       matchedAny.add(r.id);

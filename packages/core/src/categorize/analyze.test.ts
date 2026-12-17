@@ -82,7 +82,7 @@ describe("analyzeRules", () => {
     expect(only([byMerchant("a", "x"), byMerchant("b", "y")]).map((s) => s.id)).toEqual(["a", "b"]);
   });
 
-  it("counts a pending charge and its posted copy once", () => {
+  it("counts a pending charge and its posted copy, as saving the rule updates both", () => {
     const base = { merchant: "Corner Cafe", date: "2030-03-02", amountCents: -500 };
     const twins = [
       tx({ id: "pending", pending: true, ...base }),
@@ -90,7 +90,16 @@ describe("analyzeRules", () => {
       tx({ id: "other", pending: true, ...base, amountCents: -600 }),
     ];
     const [stats] = analyzeRules([byMerchant("r1", "Corner Cafe")], twins);
-    expect(stats?.matchIds.sort()).toEqual(["other", "posted"]);
+    expect(stats?.matchIds.sort()).toEqual(["other", "pending", "posted"]);
+  });
+
+  it("does not count a transaction the user categorized by hand", () => {
+    const hand = [
+      tx({ id: "auto", merchant: "Corner Cafe" }),
+      tx({ id: "hand", merchant: "Corner Cafe", categoryFromUser: true }),
+    ];
+    const [stats] = analyzeRules([byMerchant("r1", "Corner Cafe")], hand);
+    expect(stats?.matchIds).toEqual(["auto"]);
   });
 
   it("lets a later rule win the actions an earlier rule leaves alone", () => {
