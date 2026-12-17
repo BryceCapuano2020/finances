@@ -2,6 +2,7 @@ import type { CompareTo, PeriodKind } from "@finances/core";
 import { SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { compareOptions } from "../../lib/compare.ts";
+import { trapTab } from "../../lib/focusTrap.ts";
 import type { SpendingChart } from "../../lib/hero.ts";
 
 const CHARTS: { value: SpendingChart; label: string }[] = [
@@ -75,12 +76,8 @@ export const Customize = ({
     let pointer = false;
     const onKey = (e: KeyboardEvent) => {
       pointer = false;
-      if (e.key === "Tab" && root.current?.contains(e.target as Node)) {
-        e.preventDefault();
-        setOpen(false);
-        button.current?.focus();
-        return;
-      }
+      const popover = root.current?.querySelector<HTMLElement>(".customize-popover");
+      if (popover && root.current?.contains(e.target as Node)) trapTab(e, popover);
       if (e.key !== "Escape") return;
       e.stopPropagation();
       setOpen(false);
