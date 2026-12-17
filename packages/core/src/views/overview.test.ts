@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ledger, spend } from "../budget/fixtures.ts";
-import type { NetWorthPoint } from "../domain.ts";
+import type { NetWorthBandPoint } from "../domain.ts";
 import { account, category, line, tx } from "../insights/testkit.ts";
 import { periodOf } from "../period/period.ts";
 import { overviewStrip } from "./overview.ts";
@@ -18,10 +18,18 @@ const snapshot = ledger({
   transactions: [spend("s1", "2026-12-02", 3000)],
   budget: [line({ categoryId: "dining", plannedCents: 10_000 })],
 });
-const points: NetWorthPoint[] = [
-  { date: "2026-11-29", assetsCents: 60_000, liabilitiesCents: 0 },
-  { date: "2026-11-30", assetsCents: 80_000, liabilitiesCents: -20_000 },
-  { date: "2026-12-05", assetsCents: 75_000, liabilitiesCents: 0 },
+const band = (date: string, assets: number, liabilities: number): NetWorthBandPoint => ({
+  date,
+  assetsCents: assets,
+  liabilitiesCents: liabilities,
+  cashCents: assets,
+  investmentsCents: 0,
+  otherCents: 0,
+});
+const points: NetWorthBandPoint[] = [
+  band("2026-11-29", 60_000, 0),
+  band("2026-11-30", 80_000, -20_000),
+  band("2026-12-05", 70_000, 0),
 ];
 
 describe("overviewStrip", () => {
@@ -37,6 +45,11 @@ describe("overviewStrip", () => {
     expect(overviewStrip(snapshot, month, TODAY, points).netWorthChangeCents).toBe(10_000);
   });
 
+  it("shifts history so its last point equals live balances, like Wealth", () => {
+    const stale = [band("2026-11-30", 60_000, 0), band("2026-12-05", 75_000, 0)];
+    expect(overviewStrip(snapshot, month, TODAY, stale).netWorthChangeCents).toBe(15_000);
+  });
+
   it("has no change when history starts after the month began", () => {
     const late = points.slice(2);
     expect(overviewStrip(snapshot, month, TODAY, late).netWorthChangeCents).toBeNull();
@@ -44,7 +57,7 @@ describe("overviewStrip", () => {
   });
 
   it("uses the last point on or before the month end when the day itself is missing", () => {
-    const gap = [{ date: "2026-11-20", assetsCents: 50_000, liabilitiesCents: 0 }];
+    const gap = [band("2026-11-20", 50_000, 0), band("2026-12-05", 70_000, 0)];
     expect(overviewStrip(snapshot, month, TODAY, gap).netWorthChangeCents).toBe(20_000);
   });
 
