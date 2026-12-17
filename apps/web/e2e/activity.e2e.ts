@@ -1,6 +1,7 @@
 import type { ChangeBatch } from "@finances/core";
 import { expect, type Page, test } from "@playwright/test";
 import { demoChanges } from "../src/fixtureChanges.ts";
+import { demoSnapshot } from "../src/fixtures.ts";
 import { openDemo } from "./helpers.ts";
 import { openLive, respond } from "./liveApi.ts";
 
@@ -168,6 +169,47 @@ test.describe("activity", () => {
     await expect(sync).toContainText("14 added");
     await expect(sync).toContainText("2 updated");
     await expect(sync.getByRole("button", { name: /Undo/ })).toHaveCount(0);
+  });
+
+  test("rows show tag names, no internal ids, and only changed fields", async ({ page }) => {
+    const edit = (id: string, label: string, rows: Partial<ChangeBatch["rows"][number]>[]) =>
+      ({
+        id,
+        at: "2030-12-10T10:00:00Z",
+        actor: { kind: "user" },
+        rows: rows.map((r) => ({
+          entity: "transaction",
+          entityId: id,
+          label,
+          field: "",
+          before: null,
+          after: null,
+          ...r,
+        })),
+      }) as ChangeBatch;
+    const batches = [
+      edit("g1", "Tagged Shop", [{ field: "tag_ids", before: [], after: ["manual:t9"] }]),
+      edit("g2", "First Edit", [
+        { field: "transaction_id", before: null, after: "g2" },
+        { field: "category_override", before: null, after: 0 },
+        { field: "notes", before: null, after: "weekly shop" },
+      ]),
+      edit("g3", "Old Shop", [
+        { field: "category_id", before: "cat_7f3c9a1e-deleted", after: "groceries" },
+      ]),
+    ];
+    await openLive(page, "/settings/activity", {
+      "GET /api/changes": (r) => r.fulfill({ json: { batches, next: null } }),
+      "GET /api/snapshot": (r) =>
+        r.fulfill({ json: { ...demoSnapshot(), tags: [{ id: "manual:t9", name: "trip" }] } }),
+    });
+    await expect(batch(page, "Tagged Shop")).toContainText("trip");
+    await expect(batch(page, "Tagged Shop")).not.toContainText("manual:");
+    await expect(batch(page, "First Edit")).toContainText("Notes");
+    await expect(batch(page, "First Edit")).not.toContainText("Transaction id");
+    await expect(batch(page, "First Edit")).not.toContainText("Category override");
+    await expect(batch(page, "Old Shop")).toContainText("Deleted category");
+    await expect(batch(page, "Old Shop")).not.toContainText("cat_7f3c9a1e");
   });
 
   test("a 409 shows that nothing was undone", async ({ page }) => {

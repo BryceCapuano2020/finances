@@ -21,6 +21,8 @@ import {
   rowAmountCents,
   rowTone,
   showValue,
+  type Tag,
+  visibleRows,
   WHOLE_RECORD,
 } from "@finances/core";
 import { monthLabel, shortDate } from "./dates.ts";
@@ -81,11 +83,15 @@ const FLAG_FIELDS = new Set([
 const sentence = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 export const nameLookup =
-  (categories: Category[]): NameOf =>
+  (categories: Category[], tags: Tag[] = []): NameOf =>
   (field, value) => {
     if (CATEGORY_FIELDS.has(field)) {
       if (value === null) return "Uncategorized";
-      return categories.find((c) => c.id === value)?.name;
+      return categories.find((c) => c.id === value)?.name ?? "Deleted category";
+    }
+    if (field === "tag_ids") {
+      if (Array.isArray(value)) return value.length === 0 ? "None" : undefined;
+      return tags.find((t) => t.id === value)?.name ?? "Deleted tag";
     }
     if (field === "value_json" && (value === "true" || value === "false"))
       return value === "true" ? "Yes" : "No";
@@ -169,7 +175,7 @@ export const rowView = (
 export const detailViews = (rows: ChangeRow[], nameOf: NameOf): RowView[] => {
   const states = linkStates(rows);
   const seen = new Set<string>();
-  return rows
+  return visibleRows(rows)
     .filter((row) => {
       if (!isLinkRow(row)) return true;
       if (seen.has(row.entityId)) return false;

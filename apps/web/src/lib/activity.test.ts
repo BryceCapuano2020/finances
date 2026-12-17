@@ -1,4 +1,4 @@
-import type { Category, ChangeBatch, ChangeRow } from "@finances/core";
+import type { Category, ChangeBatch, ChangeRow, Tag } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { demoChanges } from "./../fixtureChanges.ts";
 import {
@@ -22,7 +22,8 @@ import {
 process.env.TZ = "UTC";
 
 const categories = [{ id: "groceries", name: "Groceries" }] as Category[];
-const nameOf = nameLookup(categories);
+const tags = [{ id: "manual:t9", name: "trip" }] as Tag[];
+const nameOf = nameLookup(categories, tags);
 
 describe("activity", () => {
   it("names actors", () => {
@@ -45,6 +46,34 @@ describe("activity", () => {
       "$450",
       "Dec 2030",
     ]);
+  });
+
+  it("names tags and hides ids of deleted categories and tags", () => {
+    const row = (
+      field: string,
+      before: ChangeRow["before"],
+      after: ChangeRow["after"],
+    ): ChangeRow => ({
+      entity: "transaction",
+      entityId: "t1",
+      field,
+      before,
+      after,
+      label: "Corner Market",
+    });
+    const tagView = rowView(row("tag_ids", [], ["manual:t9", "manual:gone"]), nameOf, 0);
+    expect(tagView.after).toBe("trip, Deleted tag");
+    const gone = rowView(row("category_id", "cat_7f3c9a1e-deleted", "groceries"), nameOf, 0);
+    expect([gone.before, gone.after]).toEqual(["Deleted category", "Groceries"]);
+  });
+
+  it("lists only fields the user changed on a first edit", () => {
+    const rows: ChangeRow[] = [
+      { entity: "transaction", entityId: "t1", field: "transaction_id", before: null, after: "t1" },
+      { entity: "transaction", entityId: "t1", field: "category_override", before: null, after: 0 },
+      { entity: "transaction", entityId: "t1", field: "notes", before: null, after: "shop" },
+    ];
+    expect(detailViews(rows, nameOf).map((v) => v.field)).toEqual(["Notes"]);
   });
 
   it("shows 12-hour times", () => {

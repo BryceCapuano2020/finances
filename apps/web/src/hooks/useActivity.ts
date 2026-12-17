@@ -90,7 +90,10 @@ export const useActivity = (connection: string | null, object: ObjectRef | null 
   const [skipped, setSkipped] = useState<Record<string, number>>({});
   const loadingMore = useRef(false);
   const undone = useRef(0);
-  const nameOf = useMemo(() => nameLookup(snapshot.categories), [snapshot.categories]);
+  const nameOf = useMemo(
+    () => nameLookup(snapshot.categories, snapshot.tags),
+    [snapshot.categories, snapshot.tags],
+  );
 
   const load = useCallback(() => {
     setStatus("loading");
