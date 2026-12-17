@@ -2436,6 +2436,7 @@ div.stale {
   :is(a, button, select, textarea, summary, input:not([type="checkbox"], [type="radio"])):not(
     #hit,
     .year-bar,
+    .cal-day,
     .chip-delete,
     .segmented button,
     button.chip,
@@ -3286,7 +3287,7 @@ main:focus {
   justify-self: end;
 }
 .period-stepper h1 {
-  width: 168px;
+  min-width: 168px;
   font-size: 17px;
   font-weight: 600;
   text-align: center;
@@ -3296,7 +3297,7 @@ main:focus {
 .dash-body {
   gap: var(--s5);
 }
-@media (max-width: 900px) {
+@media (max-width: 1180px) {
   .dash-bar {
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
@@ -3768,6 +3769,7 @@ main:focus {
 .hero-stats .hero-fig .value {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--s2);
   font-size: 17px;
   line-height: 24px;
@@ -4226,6 +4228,17 @@ main:focus {
   }
   .roomhead .segmented a {
     flex: none;
+  }
+}
+@media (max-width: 360px) {
+  .roomhead {
+    flex-wrap: wrap;
+  }
+  .roomhead-end {
+    order: -1;
+  }
+  .roomhead .segmented {
+    flex: 1 1 100%;
   }
 }
 
