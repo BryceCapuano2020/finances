@@ -52,10 +52,12 @@ const Merchants = ({
   title,
   rows,
   logos,
+  variant,
 }: {
   title: string;
   rows: MerchantSpend[];
   logos: Map<string, string>;
+  variant: ObjectProps["variant"];
 }) => {
   const open = useOpenObject();
   if (rows.length === 0) return null;
@@ -69,6 +71,7 @@ const Merchants = ({
               href={`#${objectPath({ kind: "merchant", id: r.id })}`}
               data-merchant-link={r.id}
               onClick={(e) => {
+                if (variant === "page") return;
                 if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
                 e.preventDefault();
                 open({ kind: "merchant", id: r.id });
@@ -236,8 +239,14 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
           title={`Top merchants ${monthLabel(month)}`}
           rows={top.month.length > 1 ? top.month : []}
           logos={logos}
+          variant={variant}
         />
-        <Merchants title="Top merchants 12 months" rows={top.year} logos={logos} />
+        <Merchants
+          title="Top merchants 12 months"
+          rows={top.year}
+          logos={logos}
+          variant={variant}
+        />
         <ObjectSection title="Transactions">
           <a className="obj-more" href={breakdownHref(month, id)} data-all-transactions>
             All transactions

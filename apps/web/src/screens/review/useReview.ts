@@ -257,7 +257,7 @@ export const useReview = () => {
     if (command.type === "next") return move(1);
     if (command.type === "prev") return move(-1);
     if (cursor === null || !item || !tx) return;
-    if (command.type === "other") return setMode("picker");
+    if (command.type === "other") return item.kind === "refund" ? undefined : setMode("picker");
     if (command.type === "payback") return payback();
     const patch = patchFor(command, item, tx);
     if (command.type === "confirm")

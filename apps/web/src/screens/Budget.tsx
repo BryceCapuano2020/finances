@@ -17,6 +17,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ErrorText } from "../components/ErrorText.tsx";
 import { MonthHead } from "../components/PeriodControls.tsx";
+import { useToast } from "../components/Toast.tsx";
 import { Segmented } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
@@ -53,6 +54,7 @@ export const Budget = () => {
   const snapshot = coreSnapshot(webSnapshot);
   const editors = useBudgetEditors();
   const [error, run] = useAction();
+  const toast = useToast();
   const [picked] = usePeriod();
   const period = monthOnly(picked, today);
   const [editing, setEditing] = useState(false);
@@ -60,6 +62,7 @@ export const Budget = () => {
   const [opened, setOpened] = useState<{ month: IsoMonth; copy: boolean } | null>(null);
   const [refocus, setRefocus] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const created = useRef(new Set<string>());
   const [pinned, setPinned] = useState<{ month: IsoMonth; ids: string[] } | null>(null);
   const [kept, setKept] = useState<string[]>([]);
   const [touched, setTouched] = useState<string[]>([]);
@@ -118,7 +121,10 @@ export const Budget = () => {
   const suggested = suggestBudget(typed, autoBudget(snapshot, month));
   const closed = month < monthOf(today);
   const savePlanned = (id: string, cents: number) => {
-    setTouched([...touched, `${month}/${id}`]);
+    const key = `${month}/${id}`;
+    setTouched([...touched, key]);
+    if (cents === 0 && created.current.delete(key)) return run(() => editors.removeLine(month, id));
+    if (!typed.some((l) => l.categoryId === id)) created.current.add(key);
     return run(() => editors.savePlanned(month, id, cents));
   };
   const third = closed ? null : thirdPaycheck(snapshot, month);
@@ -237,7 +243,12 @@ export const Budget = () => {
             onOpenChange={(open) => setDraftMonth(open ? month : null)}
             onSave={(next) => {
               setRefocus(true);
-              return run(() => editors.saveLines(month, [...typed, ...next]));
+              const lines = [...typed, ...next];
+              toast.show("Budget saved", {
+                label: "Undo",
+                run: () => run(() => editors.restoreLines(month, typed, lines)),
+              });
+              return run(() => editors.saveLines(month, lines));
             }}
             onCopy={opened?.copy ? () => run(() => editors.copyPrevious(month)) : undefined}
           />
