@@ -73,8 +73,16 @@ export const splitInteraction = (i: Interaction): Split => {
   };
 };
 
+// Event timing reports an interaction only after it ends, so a next action that began inside
+// the window may not be in `starts` yet. `presses` are input times logged as they happen.
 export const requestWindowEnd = (
   i: Interaction,
   starts: readonly number[],
+  presses: readonly number[],
   settleMs: number,
-): number => Math.min(i.endTime + settleMs, ...starts.filter((t) => t > i.startTime));
+): number =>
+  Math.min(
+    i.endTime + settleMs,
+    ...starts.filter((t) => t > i.startTime),
+    ...presses.filter((t) => t > i.endTime),
+  );

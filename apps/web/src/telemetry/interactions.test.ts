@@ -126,14 +126,22 @@ describe("requestWindowEnd", () => {
   };
 
   it("waits the settle time after the interaction when nothing follows", () => {
-    expect(requestWindowEnd(filter, [100], 150)).toBe(280);
+    expect(requestWindowEnd(filter, [100], [], 150)).toBe(280);
   });
 
   it("stops at the next interaction so its requests are not counted here", () => {
-    expect(requestWindowEnd(filter, [40, 100, 190, 260], 150)).toBe(190);
+    expect(requestWindowEnd(filter, [40, 100, 190, 260], [], 150)).toBe(190);
   });
 
   it("keeps the settle time when the next interaction starts after it", () => {
-    expect(requestWindowEnd(filter, [100, 400], 150)).toBe(280);
+    expect(requestWindowEnd(filter, [100, 400], [], 150)).toBe(280);
+  });
+
+  it("stops at a press that no interaction has reported yet", () => {
+    expect(requestWindowEnd(filter, [100], [210], 150)).toBe(210);
+  });
+
+  it("ignores presses that belong to the interaction itself", () => {
+    expect(requestWindowEnd(filter, [100], [100, 125, 130], 150)).toBe(280);
   });
 });

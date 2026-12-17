@@ -96,13 +96,18 @@ export const initTelemetry = silently(() => {
   emitError = emit;
   const id = sessionId();
   const begun = createRingBuffer<number>(INPUT_MEMORY);
+  const inputs = createInputLog(INPUT_MEMORY);
   const settle = (found: Interaction[]): void => {
     if (found.length === 0) return;
     setTimeout(
       silently(() => {
         for (const i of found)
           requestLog
-            .settled(i.startTime, requestWindowEnd(i, begun.items, SETTLE_MS), MAX_REQUEST_WAIT_MS)
+            .settled(
+              i.startTime,
+              requestWindowEnd(i, begun.items, inputs.times(), SETTLE_MS),
+              MAX_REQUEST_WAIT_MS,
+            )
             .then(
               silently((cost) => {
                 const traceId = trace.traceOf(i.action, i.startTime);
@@ -117,7 +122,6 @@ export const initTelemetry = silently(() => {
       SETTLE_MS,
     );
   };
-  const inputs = createInputLog(INPUT_MEMORY);
   watchInputs(
     window,
     inputs,
