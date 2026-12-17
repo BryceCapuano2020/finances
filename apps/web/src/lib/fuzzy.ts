@@ -23,8 +23,7 @@ const nearWord = (query: string, word: string): boolean => {
 };
 
 /** Lowercase, drop accents, keep letters and digits of any script. */
-const fold = (text: string): string =>
-  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const fold = (text: string): string => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 export const squash = (text: string): string => fold(text).replace(/[^\p{L}\p{N}]/gu, "");
 

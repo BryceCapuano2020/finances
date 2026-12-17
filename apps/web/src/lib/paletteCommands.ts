@@ -15,8 +15,6 @@ export type PaletteCommand =
       category: string;
     };
 
-const MAX_ROWS = 500;
-
 const pick = <T>(items: T[], name: (item: T) => string, text: string): T | undefined => {
   const q = squash(text);
   const exact = q ? items.filter((i) => squash(name(i)) === q) : [];
