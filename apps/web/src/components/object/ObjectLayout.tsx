@@ -149,9 +149,13 @@ export const ObjectLayout = ({
       <div className="obj-figure">
         <span className="label">{shown.label}</span>
         <InPlace prop={figure.label} editor={figureEditor} className="obj-figure-value">
-          <span className={`num value ${figure.net && !scrub && figure.cents < 0 ? "pos" : ""}`}>
+          <span className={`num value ${figure.net && shown.cents < 0 ? "pos" : ""}`}>
             {scrub ? (
-              formatDollars(scrub.cents)
+              figure.net ? (
+                formatNet(scrub.cents)
+              ) : (
+                formatDollars(scrub.cents)
+              )
             ) : (
               <CountUp cents={figure.cents} net={figure.net === true} />
             )}

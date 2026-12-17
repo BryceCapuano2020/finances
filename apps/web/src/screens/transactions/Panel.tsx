@@ -15,6 +15,7 @@ import { ruleHref } from "../../lib/hashRoute.ts";
 import { displayName, type Transaction } from "../../lib/merchant.ts";
 import { centsToInput, dollarsToCents } from "../../lib/moneyInput.ts";
 import { merchantTarget } from "../../lib/objectData.ts";
+import { transferIds } from "../../lib/paybacks.ts";
 import { categoryRule } from "../../lib/ruleSource.ts";
 import { whenView } from "../../lib/ruleView.ts";
 import {
@@ -95,7 +96,7 @@ export const Panel = ({
   const openObject = useOpenObject();
   const category = categories.find((c) => c.id === tx.categoryId);
   const source = categoryRule(snapshot.rules, tx);
-  const amount = txAmount(tx, category, false);
+  const amount = txAmount(tx, category, transferIds(snapshot.transferPairs).has(tx.id));
   const stream = rowStream(snapshot.recurring, tx);
   const canPayback =
     tx.amountCents > 0 && category?.kind !== "income" && category?.kind !== "transfer";

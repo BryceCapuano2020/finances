@@ -87,6 +87,7 @@ export const Hero = () => {
   const projectedCents =
     curve === null ? null : projectedFlexibleCents(snapshot, month, today, to, historyFrom);
   const projection = curve && projectedCents !== null ? landedCurve(curve, projectedCents) : curve;
+  const moneyIn = !difference && (cmp.current[index] ?? cmp.spentCents) < 0;
   const shown = difference ? formatSigned(gapAt) : formatNet(cmp.current[index] ?? cmp.spentCents);
   const leadLabel = difference ? `Against ${versus}` : "Flexible spent";
   const breakdown = (
@@ -104,7 +105,7 @@ export const Hero = () => {
               {upcoming ? <span className="tag quiet">Upcoming</span> : null}
             </div>
             <div className="hero-line">
-              <h2 className="hero-number num">{shown}</h2>
+              <h2 className={`hero-number num ${moneyIn ? "pos" : ""}`}>{shown}</h2>
               {showChip ? (
                 !difference && chip ? (
                   <CompareChip chip={chip} versus={spokenVersus} />

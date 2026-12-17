@@ -1,5 +1,5 @@
 import type { AccountType } from "@finances/core";
-import { groupAccounts } from "@finances/core";
+import { groupAccounts, isDebt } from "@finances/core";
 import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { patchJson } from "../api.ts";
@@ -13,7 +13,7 @@ import { useAccountHistory } from "../hooks/useAccountHistory.ts";
 import { useAction } from "../hooks/useAction.ts";
 import { balanceSeries } from "../lib/accountData.ts";
 import { type AccountPatch, patchAccount } from "../lib/accountEdits.ts";
-import { formatCents, rowShown, totalShown } from "../lib/format.ts";
+import { formatBalance, formatCents, rowShown, totalShown } from "../lib/format.ts";
 import { accountCheckAt, itemFor } from "../lib/lastCheck.ts";
 import { type AccountActions, AccountRow } from "./accounts/AccountRow.tsx";
 import { InvestmentSection } from "./investments/InvestmentSection.tsx";
@@ -170,7 +170,9 @@ export const Accounts = () => {
                       <td />
                       <td />
                       <td className="num r balance">
-                        {formatCents(totalShown(counted.map((a) => a.balanceCents)))}
+                        {(isDebt({ type }) ? formatCents : formatBalance)(
+                          totalShown(counted.map((a) => a.balanceCents)),
+                        )}
                       </td>
                       <td />
                     </tr>

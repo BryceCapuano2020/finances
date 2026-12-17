@@ -11,6 +11,7 @@ export interface PaletteItem {
   kind: "page" | "action" | "setting" | "category" | "account" | "merchant" | "transaction";
   label: string;
   hint: string;
+  amount?: { text: string; tone: "pos" | "" };
   href: string;
   command?: PaletteCommand;
 }
@@ -216,7 +217,8 @@ export const paletteResults = (query: string, data: PaletteData): PaletteItem[] 
       ({ t, row }): PaletteItem => ({
         kind: "transaction",
         label: row.title,
-        hint: `${longDay(t.date)} ${formatNet(-t.amountCents)}`,
+        hint: longDay(t.date),
+        amount: { text: formatNet(-t.amountCents), tone: t.amountCents > 0 ? "pos" : "" },
         href: transactionHref(t.id),
       }),
     );

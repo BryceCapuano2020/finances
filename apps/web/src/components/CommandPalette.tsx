@@ -104,7 +104,15 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
               onClick={() => go(r)}
             >
               <span>{r.label}</span>
-              <span className="muted small">{r.hint}</span>
+              <span className="muted small">
+                {r.hint}
+                {r.amount ? (
+                  <>
+                    {" "}
+                    <span className={r.amount.tone}>{r.amount.text}</span>
+                  </>
+                ) : null}
+              </span>
             </button>
           ))}
           {results.length === 0 ? <p className="muted pad">No results</p> : null}

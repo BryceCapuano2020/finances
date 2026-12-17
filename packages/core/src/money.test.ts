@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatAxis,
+  formatBalance,
   formatCents,
   formatDollars,
   formatNet,
@@ -90,6 +91,17 @@ describe("formatAxis", () => {
     expect(formatAxis(15000000)).toBe("$150K");
     expect(formatAxis(120000000)).toBe("$1.2M");
     expect(formatAxis(-250000)).toBe("$2.5K");
+  });
+});
+
+describe("formatBalance", () => {
+  it("keeps the minus on an overdrawn balance", () => {
+    expect(formatBalance(-148_000)).toBe("-$1,480");
+    expect(formatBalance(-148_050, { cents: true })).toBe("-$1,480.50");
+  });
+  it("shows no sign on a positive balance or a shown zero", () => {
+    expect(formatBalance(148_000)).toBe("$1,480");
+    expect(formatBalance(-20)).toBe("$0");
   });
 });
 

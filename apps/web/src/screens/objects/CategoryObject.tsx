@@ -22,7 +22,7 @@ import { useBudgetEditors } from "../../hooks/useBudgetEditors.ts";
 import { useOpenObject } from "../../hooks/useOpenObject.ts";
 import { breakdownHref, dayShown } from "../../lib/countedList.ts";
 import { monthLabel } from "../../lib/dates.ts";
-import { formatDollars } from "../../lib/format.ts";
+import { formatDollars, formatNet } from "../../lib/format.ts";
 import { groupByDay } from "../../lib/groupByDay.ts";
 import { categoryHref, objectPath, panelKey } from "../../lib/hashRoute.ts";
 import { heroChip } from "../../lib/hero.ts";
@@ -42,7 +42,7 @@ const NO_NETS: ReadonlyMap<string, null> = new Map();
 
 const barOf = (m: { month: IsoMonth; cents: number }): BarDatum => ({
   key: m.month,
-  label: `${monthLabel(m.month)} ${formatDollars(m.cents)}`,
+  label: `${monthLabel(m.month)} ${formatNet(m.cents)}`,
   long: monthLabel(m.month).slice(0, 3),
   short: monthLabel(m.month).slice(0, 1),
   cents: m.cents,
@@ -196,7 +196,7 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
           chip,
         }}
         scrub={
-          hovered ? { label: hovered.label.replace(/ \$.*$/, ""), cents: hovered.cents } : null
+          hovered ? { label: hovered.label.replace(/ \+?\$.*$/, ""), cents: hovered.cents } : null
         }
         onClose={onClose}
       >

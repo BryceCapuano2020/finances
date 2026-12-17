@@ -61,7 +61,10 @@ describe("paletteResults", () => {
     expect(merchants.length).toBe(1);
     expect(merchants[0]?.href).toBe("#/spending/transactions?q=Corner%20Market");
     const found = out.filter((r) => r.kind === "transaction");
-    expect(found.map((r) => r.hint)).toEqual(["Mon, Dec 9 $13", "Sun, Dec 1 $5"]);
+    expect(found.map((r) => `${r.hint} ${r.amount?.text}`)).toEqual([
+      "Mon, Dec 9 $13",
+      "Sun, Dec 1 $5",
+    ]);
     expect(found[0]?.href).toContain("tx=");
   });
   it("titles a Venmo payment by the person and finds it by name", () => {

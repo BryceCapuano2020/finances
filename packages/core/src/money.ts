@@ -51,6 +51,11 @@ export const formatSigned = (cents: number, options: MoneyOptions = {}): string 
   return cents < 0 ? text : `+${text}`;
 };
 
+export const formatBalance = (cents: number, options: MoneyOptions = {}): string => {
+  const text = formatDollars(cents, options);
+  return cents < 0 && shown(cents, options.cents ?? false) !== 0 ? `-${text}` : text;
+};
+
 export interface AmountRange {
   min: number;
   max: number;

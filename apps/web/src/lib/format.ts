@@ -11,6 +11,7 @@ export const moneyOptions = (): core.MoneyOptions => ({ cents });
 export const formatCents = (value: number): string => core.formatCents(value, { cents });
 export const formatDollars = (value: number): string => core.formatDollars(value, { cents });
 export const formatSigned = (value: number): string => core.formatSigned(value, { cents });
+export const formatBalance = (value: number): string => core.formatBalance(value, { cents });
 export const exactCents = (value: number): string => core.formatCents(value, { cents: true });
 export const formatNet = (value: number): string => core.formatNet(value, { cents });
 
