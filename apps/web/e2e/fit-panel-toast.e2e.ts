@@ -78,6 +78,11 @@ for (const [width, height] of [
     const close = await boxOf(page.locator("button[aria-label='Close details']"));
     expect(close.x).toBeGreaterThanOrEqual(0);
     expect(close.x + close.width).toBeLessThanOrEqual(width);
+    const title = await page.locator(".drawer .panel-title").evaluate((h) => ({
+      height: h.getBoundingClientRect().height,
+      line: Number.parseFloat(getComputedStyle(h).lineHeight),
+    }));
+    expect(title.height).toBeLessThanOrEqual(2 * title.line + 1);
     const overflow = await drawer.evaluate((d) => d.scrollWidth - d.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     expect(await noSideScroll(page)).toBeLessThanOrEqual(0);

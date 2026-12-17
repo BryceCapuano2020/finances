@@ -204,7 +204,7 @@ export const Panel = ({
       <div className="row-between">
         <h2>
           {venmo ? (
-            title
+            <span className="panel-title">{title}</span>
           ) : (
             <button
               type="button"
@@ -212,7 +212,7 @@ export const Panel = ({
               data-open-merchant
               onClick={() => openObject(merchantTarget(tx), "tx")}
             >
-              {title}
+              <span className="panel-title">{title}</span>
               <ArrowUpRight className="obj-link-arrow" size={16} aria-hidden="true" />
             </button>
           )}
