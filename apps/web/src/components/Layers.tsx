@@ -8,13 +8,14 @@ import {
   useState,
 } from "react";
 import { readLocation, useRoute } from "../router.ts";
+import { CommandPalette } from "./CommandPalette.tsx";
 import { Lazy, lazyPart } from "./lazyPart.tsx";
 import { Shortcuts } from "./Shortcuts.tsx";
 
-const palette = lazyPart(() => import("./CommandPalette.tsx").then((m) => m.CommandPalette));
+// The palette is imported eagerly: keys typed right after its shortcut must reach a mounted input.
 const sheet = lazyPart(() => import("./ShortcutSheet.tsx").then((m) => m.ShortcutSheet));
 
-export const preloadLayers = [palette.preload, sheet.preload];
+export const preloadLayers = [sheet.preload];
 
 type Layer = "palette" | "help" | null;
 
@@ -64,12 +65,7 @@ export const LayersProvider = ({ children }: { children: ReactNode }) => {
 export const LayerOverlays = () => {
   const { layer, close } = useLayers();
   const route = useRoute();
-  if (layer === "palette")
-    return (
-      <Suspense fallback={null}>
-        <Lazy part={palette} props={{ onClose: close }} />
-      </Suspense>
-    );
+  if (layer === "palette") return <CommandPalette onClose={close} />;
   if (layer === "help")
     return (
       <Suspense fallback={null}>
