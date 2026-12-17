@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { exitMs } from "../lib/motion.ts";
+import { restoreFocus } from "../lib/restoreFocus.ts";
 import { codeFromMessage } from "../telemetry/errors.ts";
 import { reportError } from "../telemetry/index.ts";
 
@@ -37,14 +38,15 @@ const Context = createContext<ToastApi>({ show: () => 0, dismiss: () => {} });
 export const useToast = (): ToastApi => useContext(Context);
 
 const focusTarget = (focus: ToastAction["focus"]) => {
-  if (!focus) return;
   requestAnimationFrame(() => {
-    const target = document.querySelector<HTMLElement>(
-      typeof focus === "function" ? focus() : focus,
-    );
+    const selector = typeof focus === "function" ? focus() : focus;
+    const target = selector ? document.querySelector<HTMLElement>(selector) : null;
+    const active = document.activeElement;
+    const lost = !active || active === document.body || !!active.closest(".toast-region");
+    if (!target && !lost) return;
     target?.focus({ preventScroll: true });
     if (target && document.activeElement === target) return;
-    document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true });
+    restoreFocus(null);
   });
 };
 

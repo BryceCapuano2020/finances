@@ -2,6 +2,7 @@ import type { Category } from "@finances/core";
 import { useRef, useState } from "react";
 import { filterCategories } from "../../lib/merchant.ts";
 import { leaveRef } from "../../lib/motion.ts";
+import { restoreFocus } from "../../lib/restoreFocus.ts";
 
 export const CategoryPicker = ({
   categories,
@@ -34,10 +35,11 @@ export const CategoryPicker = ({
           if (e.key === "Tab") {
             e.preventDefault();
             onClose();
-            if (opener.current instanceof HTMLElement) opener.current.focus();
+            restoreFocus(opener.current);
           } else if (e.key === "Escape") {
             e.stopPropagation();
             onClose();
+            restoreFocus(opener.current);
           } else if (e.key === "Enter") {
             e.preventDefault();
             const pick = matches[index];

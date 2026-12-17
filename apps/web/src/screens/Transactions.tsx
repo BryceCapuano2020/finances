@@ -109,14 +109,24 @@ export const Transactions = () => {
     p.delete("counted");
     setParams(p, "push");
   };
+  // A second close before the first history.back() lands must not go back again (#470).
+  const backPending = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: openId changing means the back landed
+  useEffect(() => {
+    backPending.current = false;
+  }, [openId]);
   const setOpenId = (id: string | null) => {
     const p = new URLSearchParams(params);
     const state = window.history.state as { txOpen?: boolean } | null;
     const pushed = state?.txOpen === true;
     if (!id) {
       p.delete("tx");
-      if (openId && pushed) window.history.back();
-      else setParams(p, "replace");
+      if (openId && pushed) {
+        if (!backPending.current) {
+          backPending.current = true;
+          window.history.back();
+        }
+      } else setParams(p, "replace");
       return;
     }
     p.set("tx", id);
