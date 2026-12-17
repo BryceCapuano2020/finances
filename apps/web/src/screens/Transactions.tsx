@@ -427,16 +427,17 @@ export const Transactions = () => {
         savedFilters={savedFilters}
         onChange={setQuery}
         onSave={(name) => attempt(editors.saveFilter(name, query))}
-        onDelete={(filter) =>
-          editors.deleteFilter(filter.id).then(
+        onDelete={(filter) => {
+          const at = savedFilters.findIndex((f) => f.id === filter.id);
+          return editors.deleteFilter(filter.id).then(
             () =>
               toast.show(`Deleted ${filter.name}`, {
                 label: "Undo",
-                run: () => attempt(editors.saveFilter(filter.name, filter.query)),
+                run: () => attempt(editors.saveFilter(filter.name, filter.query, at)),
               }),
             () => setActionError("That did not save. Try again."),
-          )
-        }
+          );
+        }}
       />
       <ErrorText message={error || actionError} />
       <div ref={grid} className={opened ? "with-panel" : ""}>

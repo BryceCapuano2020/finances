@@ -226,6 +226,112 @@ test.describe("activity", () => {
     await expect(undoIn(page, "Cafe Verde")).toBeVisible();
   });
 
+  test("a 409 for an already undone change says so and re-reads the server", async ({ page }) => {
+    let undone = false;
+    const undoer: ChangeBatch = {
+      id: "u1",
+      at: "2030-12-10T08:00:00Z",
+      actor: { kind: "user" },
+      undoes: "c1",
+      rows: [],
+    };
+    await openLive(page, "/settings/activity", {
+      "GET /api/changes": (r) =>
+        r.fulfill({
+          json: {
+            batches: undone
+              ? [
+                  undoer,
+                  ...demoChanges().map((b) => (b.id === "c1" ? { ...b, undoneBy: "u1" } : b)),
+                ]
+              : demoChanges(),
+            next: null,
+          },
+        }),
+      "POST /api/changes/c1/undo": (r) => {
+        undone = true;
+        return respond(409, { error: "change was already undone" })(r);
+      },
+    });
+    await undoIn(page, "Cafe Verde").click();
+    await expect(page.locator(".toast")).toContainText("Already undone");
+    await expect(page.locator(".toast")).not.toContainText("changed since");
+    await expect(batch(page, "Cafe Verde").getByRole("button", { name: /^Redo/ })).toBeVisible();
+    await expect(undoIn(page, "Cafe Verde")).toHaveCount(0);
+  });
+
+  test("undo deep in a long history keeps the loaded rows", async ({ page }) => {
+    let undone = false;
+    const made: ChangeBatch = {
+      id: "u1",
+      at: "2030-12-11T08:00:00Z",
+      actor: { kind: "user" },
+      undoes: "m195",
+      rows: [],
+    };
+    const history = manyBatches(0, 200).map((b, i) => ({
+      ...b,
+      at: new Date(Date.UTC(2030, 10, 28, 23) - i * 3_600_000).toISOString(),
+    }));
+    await openLive(page, "/settings/activity", {
+      "GET /api/changes": (r) => {
+        const from = Number(new URL(r.request().url()).searchParams.get("before") ?? 0);
+        const all = [...(undone ? [made] : []), ...history].map((b) =>
+          undone && b.id === "m195" ? { ...b, undoneBy: "u1" } : b,
+        );
+        const rows = all.slice(from, from + 50);
+        const end = from + 50 < all.length;
+        return r.fulfill({ json: { batches: rows, next: end ? String(from + 50) : null } });
+      },
+      "POST /api/changes/m195/undo": (r) => {
+        undone = true;
+        return r.fulfill({ json: made });
+      },
+    });
+    await expect(page.locator(".act-batch")).toHaveCount(50);
+    for (const total of [100, 150, 200]) {
+      await page.getByRole("button", { name: "More" }).dispatchEvent("click");
+      await expect(page.locator(".act-batch")).toHaveCount(total);
+    }
+    // the list may refill on its own, so watch that it never shrinks
+    const counts: number[] = [];
+    await page.exposeFunction("note", (n: number) => counts.push(n));
+    await page.evaluate(() => {
+      new MutationObserver(() =>
+        (window as unknown as { note(n: number): void }).note(
+          document.querySelectorAll(".act-batch").length,
+        ),
+      ).observe(document.body, { childList: true, subtree: true });
+    });
+    await undoIn(page, "Shop 195").click();
+    await expect(page.locator(".act-batch.undone", { hasText: "Shop 195" })).toHaveCount(1);
+    await page.waitForTimeout(500);
+    expect(Math.min(...counts)).toBe(200);
+    await expect(page.locator(".act-batch", { hasText: "Shop 199" })).toHaveCount(1);
+    await expect(page.locator(".act-batch")).toHaveCount(200);
+  });
+
+  test("a slow unfiltered response does not replace the filtered list", async ({ page }) => {
+    const all = demoChanges();
+    const agent = all.filter((b) => b.actor.kind === "agent");
+    let asked = 0;
+    await openLive(page, "/settings/activity", {
+      "GET /api/changes": async (r) => {
+        asked += 1;
+        const connection = new URL(r.request().url()).searchParams.get("connection");
+        if (!connection) await new Promise((done) => setTimeout(done, 1500));
+        await r.fulfill({ json: { batches: connection ? agent : all, next: null } });
+      },
+    });
+    await expect.poll(() => asked).toBeGreaterThan(0);
+    await page.evaluate(() => {
+      location.hash = "#/settings/activity?connection=conn1";
+    });
+    await expect(page.locator(".act-batch")).toHaveCount(agent.length);
+    await page.waitForTimeout(2000);
+    await expect(page.locator(".act-batch")).toHaveCount(agent.length);
+  });
+
   test("a live undo sends the request and shows the returned batch", async ({ page }) => {
     const made: ChangeBatch = {
       id: "u1",
