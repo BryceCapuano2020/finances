@@ -25,7 +25,8 @@ export const InvestmentSection = ({ full = false }: { full?: boolean }) => {
   const c = data?.contributions;
   if (full && !data && !error && portfolioValue(snapshot.accounts) > 0)
     return <section className="investments held" aria-hidden="true" />;
-  if (!performanceVisible(portfolioValue(snapshot.accounts), data?.series)) return null;
+  const held = portfolioValue(snapshot.accounts);
+  if (!(error && held > 0) && !performanceVisible(held, data?.series)) return null;
   const tileCount = 2 + (history ? 1 : 0) + (history && data?.benchmark ? 1 : 0);
 
   return (

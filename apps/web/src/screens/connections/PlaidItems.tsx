@@ -2,6 +2,7 @@ import type { Account } from "@finances/core";
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { deleteJson, errorMessage, patchJson } from "../../api.ts";
+import { Button } from "../../components/Button.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { StagedSlot } from "../../components/StagedSlot.tsx";
 import { useToast } from "../../components/Toast.tsx";
@@ -33,7 +34,8 @@ export const PlaidItems = ({
   detail: string;
   busy: boolean;
 }) => {
-  const { plaidItems, snapshot, demo, edit, editSnapshot, refresh, nowMs } = useData();
+  const { plaidItems, plaidItemsFailed, snapshot, demo, edit, editSnapshot, refresh, nowMs } =
+    useData();
   const toast = useToast();
   const resume = useResume();
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
@@ -107,7 +109,13 @@ export const PlaidItems = ({
           ))}
         </ul>
       </details>
-      {plaidItems.every(removal.isStaged) ? <p className="muted pad">No banks</p> : null}
+      {plaidItemsFailed ? (
+        <p className="muted pad" role="alert">
+          Can't load banks <Button onClick={() => void refresh().catch(() => {})}>Retry</Button>
+        </p>
+      ) : plaidItems.every(removal.isStaged) ? (
+        <p className="muted pad">No banks</p>
+      ) : null}
       <div {...removal.listProps}>
         {plaidItems.map((item) => {
           const accounts = snapshot.accounts.filter(
