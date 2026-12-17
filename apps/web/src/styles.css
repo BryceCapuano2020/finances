@@ -425,10 +425,10 @@ button.chip[aria-pressed="true"] {
 }
 .tile .value,
 .value {
-  font-size: 28px;
-  line-height: 32px;
+  font-size: 17px;
+  line-height: 24px;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
 }
 .tile .stat-line {
   display: flex;
@@ -1302,7 +1302,9 @@ button.chip[aria-pressed="true"] {
   cursor: pointer;
 }
 .rule-preview-count {
-  font-size: 20px;
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
 }
 .rule-preview-row {
   display: flex;
@@ -2025,12 +2027,6 @@ div.stale {
   align-items: flex-start;
   gap: var(--s5);
 }
-.flow-trio .value {
-  font-size: 17px;
-  line-height: 24px;
-  font-weight: 600;
-  letter-spacing: 0;
-}
 .flow-tx-head {
   display: flex;
   justify-content: space-between;
@@ -2371,11 +2367,6 @@ div.stale {
   h1 {
     font-size: 24px;
     line-height: 30px;
-  }
-  .tile .value,
-  .value {
-    font-size: 24px;
-    line-height: 28px;
   }
   :is(a, button, select, textarea, summary, input:not([type="checkbox"], [type="radio"])):not(
     #hit,
@@ -3064,11 +3055,6 @@ main:focus {
   gap: var(--s3);
   margin-bottom: var(--s4);
 }
-.networth-head .value {
-  font-size: 17px;
-  line-height: 24px;
-  font-weight: 600;
-}
 .networth-ranges {
   display: flex;
   align-items: center;
@@ -3681,10 +3667,6 @@ main:focus {
   color: var(--text-3);
 }
 .hero-fig .value {
-  font-size: 17px;
-  line-height: 24px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
   white-space: nowrap;
 }
 .hero-stats .hero-fig {
@@ -4658,9 +4640,4 @@ tr:focus-within .account-actions .btn.icon-only,
 
 .tiles.plan .stat-line {
   min-height: 28px;
-}
-.tiles.plan .value {
-  font-size: 17px;
-  line-height: 24px;
-  font-weight: 600;
 }

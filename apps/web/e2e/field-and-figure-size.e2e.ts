@@ -80,3 +80,73 @@ for (const size of [
     });
   });
 }
+
+for (const size of [
+  { width: 1280, height: 800 },
+  { width: 390, height: 844 },
+]) {
+  test.describe(`object and rule figures at ${size.width}px`, () => {
+    test.use({ viewport: size });
+    test("object page figure is 17px / 600", async ({ page }) => {
+      await openDemo(page, "/spending/merchant/Corner%20Market");
+      const value = page.locator(".obj-figure .value").first();
+      await expect(value).toHaveText(/^\$\d/);
+      expect(await style(value)).toEqual(HEADLINE);
+    });
+    test("rule editor Matches figure is 17px / 600", async ({ page }) => {
+      await openDemo(page, "/settings/rules");
+      await page.getByRole("button", { name: "Edit rule 5" }).click();
+      const count = page
+        .getByRole("complementary", { name: "Edit rule" })
+        .locator(".rule-preview-count");
+      await expect(count).toBeVisible();
+      expect(await style(count)).toEqual(HEADLINE);
+    });
+  });
+}
+
+const FIGURE_ROUTES = [
+  "/spending",
+  "/spending?view=cashflow",
+  "/spending/transactions?counted=2030-12",
+  "/spending/merchant/Corner%20Market",
+  "/spending/category/groceries",
+  "/budget",
+  "/wealth",
+  "/review",
+  "/settings/rules",
+  "/settings/connections",
+  "/settings/agents",
+  "/settings/categories",
+];
+
+for (const size of [
+  { width: 1280, height: 800 },
+  { width: 390, height: 844 },
+]) {
+  test.describe(`no figure above 17px / 600 at ${size.width}px`, () => {
+    test.use({ viewport: size });
+    test("every visible figure follows the headline rule", async ({ page }) => {
+      for (const route of FIGURE_ROUTES) {
+        await openDemo(page, route);
+        await page.waitForTimeout(300);
+        const bad = await page
+          .locator(".value, .hero-number, .obj-figure .value")
+          .evaluateAll((els) =>
+            els
+              .filter((el) => (el as HTMLElement).getClientRects().length > 0)
+              .map((el) => {
+                const cs = getComputedStyle(el);
+                return {
+                  text: (el.textContent ?? "").slice(0, 20),
+                  size: Number.parseFloat(cs.fontSize),
+                  weight: Number(cs.fontWeight),
+                };
+              })
+              .filter((f) => f.size > 17 || f.weight > 600),
+          );
+        expect(bad, route).toEqual([]);
+      }
+    });
+  });
+}

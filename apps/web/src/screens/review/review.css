@@ -303,11 +303,6 @@
   display: flex;
   flex-direction: column;
 }
-.rv-done .rv-fig .value {
-  font-size: 17px;
-  line-height: 24px;
-  font-weight: 600;
-}
 .rv-hinted {
   position: relative;
   display: inline-flex;
