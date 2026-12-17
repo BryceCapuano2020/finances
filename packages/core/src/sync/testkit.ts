@@ -17,6 +17,7 @@ const KEYS: Record<string, string[]> = {
   plaid_account_links: ["plaid_account_id"],
   removed_bank_rows: ["transaction_id"],
   recurring_decisions: ["stream_key"],
+  recurring_streams: ["id"],
   transaction_splits: ["transaction_id"],
   categories: ["id"],
 };

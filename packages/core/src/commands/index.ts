@@ -1,3 +1,4 @@
+export { addBill, addBillArgs } from "./add-bill.ts";
 export { adoptHistory, adoptHistoryArgs } from "./adopt-history.ts";
 export { applyBankChanges, applyBankChangesArgs } from "./apply-bank-changes.ts";
 export {
