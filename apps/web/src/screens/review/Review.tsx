@@ -39,7 +39,7 @@ export const Review = () => {
   const pointerType = useRef("mouse");
   const press = (command: Command, event?: MouseEvent<HTMLElement>) => {
     if (event) {
-      const now = performance.now();
+      const now = event.timeStamp;
       const last = lastClick.current;
       lastClick.current = { x: event.clientX, y: event.clientY, at: now };
       const window = pointerType.current === "touch" ? RETAP_TOUCH_MS : RETAP_MS;

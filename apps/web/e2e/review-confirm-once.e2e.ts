@@ -88,62 +88,68 @@ for (const size of sizes) {
 test.describe("touch at 390", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  const MAX_GAP_MS = 300;
-  const ATTEMPTS = 5;
+  const TOUCH_MS = 10;
+  const BUSY_MS = 600;
 
-  const tapBurst = async (page: Page, gaps: number[]) => {
+  const tapAt = async (page: Page, gaps: number[]) => {
     const box = await confirm(page).boundingBox();
     if (!box) throw new Error("no Confirm box");
-    const x = box.x + box.width / 2;
-    const y = box.y + box.height / 2;
-    await page.evaluate(() => {
-      const w = window as unknown as { __at: number[] };
-      w.__at = [];
-      document.addEventListener("click", () => w.__at.push(performance.now()), true);
-    });
-    await page.touchscreen.tap(x, y);
-    for (const gap of gaps) {
-      await page.waitForTimeout(gap);
-      await page.touchscreen.tap(x, y);
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const cdp = await page.context().newCDPSession(page);
+    const startMs = await page.evaluate((busy) => {
+      const w = window as unknown as { __clicks: { at: number; detail: number }[] };
+      w.__clicks = [];
+      document.addEventListener(
+        "click",
+        (e) => w.__clicks.push({ at: e.timeStamp, detail: e.detail }),
+        true,
+      );
+      window.addEventListener("click", () => {
+        const until = performance.now() + busy;
+        while (performance.now() < until);
+      });
+      return performance.timeOrigin + performance.now();
+    }, BUSY_MS);
+    const starts = gaps.reduce((at, gap) => [...at, (at.at(-1) ?? 0) + gap], [0]);
+    for (const start of starts) {
+      for (const [type, ms] of [
+        ["touchStart", start],
+        ["touchEnd", start + TOUCH_MS],
+      ] as const)
+        await cdp.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: type === "touchStart" ? [point] : [],
+          timestamp: (startMs + ms) / 1000,
+        });
     }
-    const at = await page.evaluate(() => (window as unknown as { __at: number[] }).__at);
-    return at.slice(1).map((t, i) => Math.round(t - (at[i] ?? 0)));
-  };
-
-  const tapsAt = async (page: Page, gaps: number[]) => {
-    const tried: number[][] = [];
-    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-      if (attempt > 0) {
-        await page.reload();
-        await page.locator("main h1").waitFor();
-      }
-      const measured = await tapBurst(page, gaps);
-      if (measured.some((gap) => gap >= MAX_GAP_MS)) {
-        tried.push(measured);
-        continue;
-      }
-      await expect(page.locator(".rv-progress .done")).toHaveCount(1);
-      await page.waitForTimeout(500);
-      await expect(page.locator(".rv-progress .done")).toHaveCount(1);
-      return;
-    }
-    throw new Error(
-      `machine too slow to tap in time: all ${ATTEMPTS} attempts had a click gap of ${MAX_GAP_MS} ms or more. Measured gaps (ms) per attempt: ${tried.map((g) => `[${g.join(", ")}]`).join(" ")}`,
-    );
+    const clicks = () =>
+      page.evaluate(
+        () => (window as unknown as { __clicks: { at: number; detail: number }[] }).__clicks,
+      );
+    await expect.poll(async () => (await clicks()).length).toBe(starts.length);
+    const at = (await clicks()).map((c) => c.at);
+    const measured = at.slice(1).map((t, i) => t - (at[i] ?? 0));
+    for (const [i, gap] of measured.entries())
+      expect(Math.abs(gap - (gaps[i] ?? 0))).toBeLessThan(2);
   };
 
   const bursts: [string, number[]][] = [
-    ["2 instant taps", [0]],
+    ["2 instant taps", [TOUCH_MS]],
     ["a double tap 150 ms apart", [150]],
-    ["a double tap 170 ms apart, about 230 between clicks", [170]],
-    ["3 instant taps", [0, 0]],
+    ["a double tap 170 ms apart", [170]],
+    ["a double tap 230 ms apart", [230]],
+    ["a double tap 290 ms apart", [290]],
+    ["3 instant taps", [TOUCH_MS, TOUCH_MS]],
     ["a triple tap at 0, 90 and 123 ms", [90, 33]],
-    ["a 4 tap burst", [0, 0, 0]],
+    ["a 4 tap burst", [TOUCH_MS, TOUCH_MS, TOUCH_MS]],
   ];
   for (const [name, gaps] of bursts) {
-    test(`${name} on Confirm confirm one card`, async ({ page }) => {
+    test(`${name} on Confirm confirm one card, even on a busy page`, async ({ page }) => {
       await openDemo(page, "/review");
-      await tapsAt(page, gaps);
+      await tapAt(page, gaps);
+      await expect(page.locator(".rv-progress .done")).toHaveCount(1);
+      await page.waitForTimeout(500);
+      await expect(page.locator(".rv-progress .done")).toHaveCount(1);
     });
   }
 
