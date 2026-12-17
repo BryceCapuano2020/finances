@@ -56,11 +56,19 @@ const OBJECT_ROOTS: Record<ObjectTarget["kind"], { root: string; parent: string 
 export const objectPath = ({ kind, id }: ObjectTarget): string =>
   `${OBJECT_ROOTS[kind].root}${encodeURIComponent(id)}`;
 
+const safeDecode = (segment: string): string => {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+};
+
 export const objectOfPath = (path: string): ObjectTarget | null => {
   for (const kind of ["merchant", "category"] as const) {
     const { root } = OBJECT_ROOTS[kind];
     if (path.startsWith(root) && path.length > root.length)
-      return { kind, id: decodeURIComponent(path.slice(root.length)) };
+      return { kind, id: safeDecode(path.slice(root.length)) };
   }
   return null;
 };
@@ -107,13 +115,31 @@ export const redirectFor = (path: string, params?: URLSearchParams): string | nu
   return params?.has(GOAL_PARAM) ? BUDGET : redirectOf(path);
 };
 
-const redirectOf = (path: string): string | null =>
-  REDIRECTS[path] ??
-  (path.startsWith(GOAL_PAGE) && path.length > GOAL_PAGE.length
-    ? BUDGET
-    : KNOWN.has(path) || objectOfPath(path)
-      ? null
-      : "/spending");
+const FIXED_ROUTES = new Map(
+  [...KNOWN, ...Object.keys(REDIRECTS), ...Object.keys(CHILDREN)].map((p) => [p.toLowerCase(), p]),
+);
+
+// Trailing slashes and route name case are ignored. Object ids keep their case.
+const canonicalPath = (path: string): string => {
+  const trimmed = path.length > 1 ? path.replace(/\/+$/, "") || "/" : path;
+  for (const { root } of Object.values(OBJECT_ROOTS)) {
+    if (trimmed.slice(0, root.length).toLowerCase() === root && trimmed.length > root.length)
+      return root + trimmed.slice(root.length);
+  }
+  return FIXED_ROUTES.get(trimmed.toLowerCase()) ?? trimmed;
+};
+
+const redirectOf = (raw: string): string | null => {
+  const path = canonicalPath(raw);
+  const target =
+    REDIRECTS[path] ??
+    (path.startsWith(GOAL_PAGE) && path.length > GOAL_PAGE.length
+      ? BUDGET
+      : KNOWN.has(path) || objectOfPath(path)
+        ? null
+        : "/spending");
+  return target ?? (path === raw ? null : path);
+};
 
 export const pageTitle = (path: string, objectName?: string): string => {
   const room = roomOf(path);

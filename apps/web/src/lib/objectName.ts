@@ -12,7 +12,7 @@ export const objectName = (
 ): string | undefined => {
   if (!object) return undefined;
   if (object.kind === "category")
-    return data.categories.find((c) => c.id === object.id)?.name ?? object.id;
+    return data.categories.find((c) => c.id === object.id)?.name ?? "Category not found";
   const latest = merchantTransactions(data.transactions, object.id).sort((a, b) =>
     b.date.localeCompare(a.date),
   )[0];
