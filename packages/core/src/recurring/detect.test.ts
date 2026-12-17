@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { Category, Transaction } from "../domain.ts";
 import { category, emptySnapshot, tx, withSnapshot } from "../insights/testkit.ts";
-import { detectRecurring, streamKey, toRecurringStream } from "./index.ts";
+import {
+  chargeStream,
+  chargeStreamKey,
+  detectRecurring,
+  streamKey,
+  toRecurringStream,
+} from "./index.ts";
 
 const rent = category({ id: "rent", name: "Rent", variability: "fixed" });
 
@@ -176,8 +182,30 @@ describe("detectRecurring", () => {
       expect(streamKey("X", null)).toBe("x|");
     });
 
-    it("drops rejected streams", () => {
-      expect(run(monthly(), "2026-11-20", [rent], { rejected: ["rent co|rent"] })).toEqual([]);
+    it("keeps rejected streams flagged, so a dismissal outlasts the next sync", () => {
+      const [stream] = run(monthly(), "2026-11-20", [rent], { rejected: ["rent co|rent"] });
+      expect(stream?.rejected).toBe(true);
+      expect(run(monthly())[0]?.rejected).toBeUndefined();
+    });
+
+    it("builds a confirmed stream from a single charge, monthly", () => {
+      const misc = category({ id: "rent", name: "Misc" });
+      const one = [bill("b0", "2026-11-03", 1299)];
+      expect(run(one, "2026-11-20", [misc])).toEqual([]);
+      const [stream] = run(one, "2026-11-20", [misc], { confirmed: ["rent co|rent"] });
+      expect(stream).toMatchObject({
+        cadence: "monthly",
+        typicalAmountCents: 1299,
+        lastDate: "2026-11-03",
+        nextDue: "2026-12-03",
+        confirmed: true,
+      });
+    });
+
+    it("builds a confirmed stream from two charges", () => {
+      const two = monthly(["2026-10-01", "2026-11-01"]);
+      const [stream] = run(two, "2026-11-20", [rent], { confirmed: ["rent co|rent"] });
+      expect(stream).toMatchObject({ cadence: "monthly", nextDue: "2026-12-01" });
     });
 
     it("flags confirmed streams and lets them skip the category test", () => {
@@ -191,6 +219,23 @@ describe("detectRecurring", () => {
       const transfer = category({ id: "rent", name: "Rent", kind: "transfer" });
       expect(run(monthly(), "2026-11-20", [transfer], { confirmed: ["rent co|rent"] })).toEqual([]);
     });
+  });
+
+  it("makes a monthly stream from one charge, keyed as detection keys it", () => {
+    const charge = bill("c", "2026-11-03", 1299);
+    expect(chargeStream(charge, "2026-11-20")).toEqual({
+      id: chargeStreamKey(charge),
+      merchant: "Rent Co",
+      cadence: "monthly",
+      amountCents: -1299,
+      accountId: "a1",
+      categoryId: "rent",
+      lastDate: "2026-11-03",
+      nextDate: "2026-12-03",
+    });
+    expect(chargeStreamKey(charge)).toBe("rent co|rent");
+    expect(chargeStream({ ...charge, amountCents: 1299 }, "2026-11-20")).toBeNull();
+    expect(chargeStream({ ...charge, categoryId: null }, "2026-11-20")).toBeNull();
   });
 
   it("maps a stream onto the domain RecurringStream", () => {
