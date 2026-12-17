@@ -17,6 +17,7 @@ export const mergeWithUndo = (
   toast: ToastApi,
   from: Named,
   into: Named,
+  label = `Merged ${from.name} into ${into.name}`,
 ): number => {
   const before = snapshot;
   recordMerge(from.id, into.id);
@@ -31,7 +32,7 @@ export const mergeWithUndo = (
       await refresh().catch(() => {});
     });
   });
-  return toast.show(`Merged ${from.name} into ${into.name}`, {
+  return toast.show(label, {
     label: "Undo",
     onExpire: pending.settle,
     run: () => {

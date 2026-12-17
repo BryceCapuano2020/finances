@@ -7,6 +7,7 @@ import {
   renameRows,
   sameMerchantIds,
   setStreamRejected,
+  withChargeStream,
   withLines,
 } from "../lib/transactionPatch.ts";
 
@@ -72,6 +73,12 @@ export const useEditors = () => {
         putJson(`/api/recurring/decisions/${encodeURIComponent(streamId)}`, {
           decision: on ? "confirmed" : "rejected",
         }),
+    );
+
+  const addBill = (tx: Transaction) =>
+    editSnapshot(
+      (s) => withChargeStream(s, tx, today),
+      () => postJson("/api/recurring/bills", { transactionId: tx.id }),
     );
 
   const replacePayback = async (paybackId: string, chargeId: string | null) => {
@@ -162,6 +169,7 @@ export const useEditors = () => {
     deleteFilter,
     renameMerchant,
     setRecurring,
+    addBill,
     editLines,
   };
 };

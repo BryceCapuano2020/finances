@@ -1,7 +1,6 @@
 import type { Category } from "@finances/core";
 import { Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { patchJson, postJson } from "../api.ts";
 import { Button } from "../components/Button.tsx";
 import { Drawer } from "../components/Drawer.tsx";
 import { ErrorText } from "../components/ErrorText.tsx";
@@ -9,19 +8,12 @@ import { useToast } from "../components/Toast.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
+import { useCategoryEdits } from "../hooks/useCategoryEdits.ts";
 import { useEditorParam } from "../hooks/useEditorParam.ts";
-import { saveCategory } from "../lib/edits.ts";
-import { mergeWithUndo } from "../lib/mergeWithUndo.ts";
 import { navigate } from "../router.ts";
 import { CategoryForm } from "./categories/CategoryForm.tsx";
 import { CategoryTable } from "./categories/CategoryTable.tsx";
-import {
-  countTransactions,
-  fitKind,
-  isDirty,
-  settleDraft,
-  sortCategories,
-} from "./categories/model.ts";
+import { countTransactions, isDirty, sortCategories } from "./categories/model.ts";
 
 const NEW = "new";
 
@@ -39,8 +31,8 @@ const blank = (): Category => ({
 });
 
 export const Categories = () => {
-  const data = useData();
-  const { snapshot, editSnapshot, refresh } = data;
+  const { snapshot } = useData();
+  const edits = useCategoryEdits();
   const toast = useToast();
   const { editing, edit, leave } = useEditorParam("category");
   const fresh = useRef(blank());
@@ -122,48 +114,21 @@ export const Categories = () => {
 
   const save = async () => {
     if (!draft) return;
-    const category = settleDraft(fitKind(draft), snapshot.categories);
-    const { id, ...body } = category;
-    const ok = await run(async () => {
-      await editSnapshot(
-        (s) => saveCategory(s, category),
-        () =>
-          creating ? postJson("/api/categories", body) : patchJson(`/api/categories/${id}`, body),
-      );
-      if (creating) await refresh();
-    });
+    const ok = await run(() => edits.save(draft, creating));
     if (ok) {
-      if (saved) undoSave(saved, category.name);
       drafts.delete(editing ?? "");
       choose(null);
       restoreFocus();
     }
   };
 
-  const undoSave = (before: Category, name: string) => {
-    const { id, ...body } = before;
-    toast.show(`Saved ${name}`, {
-      label: "Undo",
-      run: () =>
-        run(() =>
-          editSnapshot(
-            (s) => saveCategory(s, before),
-            () => patchJson(`/api/categories/${id}`, body),
-          ),
-        ),
-    });
-  };
-
   const merge = (intoId: string) => {
     if (!draft) return;
     const from = draft;
-    const into = snapshot.categories.find((c) => c.id === intoId);
-    if (!into) return;
     drafts.delete(editing ?? "");
     choose(null);
     focusRow(intoId);
-    const id = mergeWithUndo(data, toast, from, into);
-    pendingMerge.current = () => toast.dismiss(id);
+    pendingMerge.current = edits.merge(from, intoId);
   };
 
   return (

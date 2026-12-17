@@ -32,6 +32,7 @@ export const TxDrawer = ({ id, onClose }: { id: string; onClose(): void }) => {
       onSave={(change) => patchTransaction(tx.id, change)}
       onRenameAll={(from, to) => editors.renameMerchant(from, to, tx.id)}
       onSetRecurring={editors.setRecurring}
+      onAddBill={editors.addBill}
       onEditLines={(change) => editors.editLines(tx.id, change)}
       onClose={onClose}
     />

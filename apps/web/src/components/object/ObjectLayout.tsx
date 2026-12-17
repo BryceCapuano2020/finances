@@ -1,5 +1,5 @@
 import { countUpCents } from "@finances/core";
-import { ArrowLeft, Maximize2, Trash2, X } from "lucide-react";
+import { ArrowLeft, Maximize2, Pencil, Trash2, X } from "lucide-react";
 import {
   type MouseEvent,
   type ReactNode,
@@ -29,6 +29,7 @@ type Editor = (close: () => void) => ReactNode;
 const BACK = {
   merchant: { href: "#/spending/transactions", label: "Transactions" },
   category: { href: "#/spending", label: "Spending" },
+  bill: { href: "#/budget", label: "Budget" },
 };
 
 const COUNT_MS = 350;
@@ -83,6 +84,7 @@ export const ObjectLayout = ({
   nameEditor,
   figureEditor,
   onClose,
+  onEdit,
   onDelete,
   children,
 }: {
@@ -96,6 +98,7 @@ export const ObjectLayout = ({
   nameEditor?: Editor;
   figureEditor?: Editor | undefined;
   onClose: () => void;
+  onEdit?: () => void;
   onDelete?: () => void;
   children?: ReactNode;
 }) => {
@@ -130,6 +133,17 @@ export const ObjectLayout = ({
           <FitText as={Name} text={name} tabIndex={-1} />
         </InPlace>
         <span className="obj-controls">
+          {onEdit ? (
+            <button
+              type="button"
+              className="btn ghost icon-only"
+              aria-label="Edit"
+              data-obj-edit
+              onClick={onEdit}
+            >
+              <Pencil size={16} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          ) : null}
           {variant === "panel" ? (
             <>
               <a
@@ -187,9 +201,24 @@ export const ObjectLayout = ({
   );
 };
 
-export const ObjectSection = ({ title, children }: { title: string; children: ReactNode }) => (
+export const ObjectSection = ({
+  title,
+  aside,
+  children,
+}: {
+  title: string;
+  aside?: ReactNode;
+  children: ReactNode;
+}) => (
   <section className="obj-section" aria-label={title}>
-    <h2 className="label">{title}</h2>
+    {aside ? (
+      <div className="obj-section-head">
+        <h2 className="label">{title}</h2>
+        {aside}
+      </div>
+    ) : (
+      <h2 className="label">{title}</h2>
+    )}
     {children}
   </section>
 );

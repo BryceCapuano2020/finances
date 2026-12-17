@@ -1,5 +1,5 @@
 import { type Category, type NetCost, type SplitLine, type Tag, withSignOf } from "@finances/core";
-import { ArrowUpRight, Split, Workflow, X } from "lucide-react";
+import { ArrowUpRight, CalendarPlus, Split, Workflow, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ApiError } from "../../api.ts";
@@ -51,6 +51,7 @@ export const Panel = ({
   onSave,
   onRenameAll,
   onSetRecurring,
+  onAddBill,
   onEditLines,
   onToggleReviewed,
   onClose,
@@ -67,6 +68,7 @@ export const Panel = ({
   onSave: (patch: TxPatch) => Promise<void>;
   onRenameAll: (from: string, to: string) => Promise<() => Promise<void>>;
   onSetRecurring: (streamId: string, on: boolean) => Promise<void>;
+  onAddBill: (tx: Transaction) => Promise<void>;
   onEditLines: (change: LinesEdit) => Promise<void>;
   onToggleReviewed?: (reviewed: boolean) => unknown;
   onClose: (byMouse: boolean) => void;
@@ -107,6 +109,8 @@ export const Panel = ({
   const source = categoryRule(snapshot.rules, tx);
   const amount = txAmount(tx, category, transferIds(snapshot.transferPairs).has(tx.id));
   const stream = rowStream(snapshot.recurring, tx);
+  const canAddBill =
+    tx.amountCents < 0 && category?.kind === "expense" && (!stream || stream.rejected === true);
   const canPayback =
     tx.amountCents > 0 && category?.kind !== "income" && category?.kind !== "transfer";
 
@@ -421,6 +425,17 @@ export const Panel = ({
             : []),
         ]}
       />
+      {canAddBill ? (
+        <button
+          type="button"
+          className="btn ghost panel-add-bill"
+          data-add-bill
+          onClick={() => onAddBill(tx).then(() => toast.show("Bill added"), fail)}
+        >
+          <CalendarPlus size={16} strokeWidth={1.75} aria-hidden="true" />
+          Add bill
+        </button>
+      ) : null}
       <ErrorText message={error} />
       <Reveal open={picked && category !== undefined}>
         {category ? (
