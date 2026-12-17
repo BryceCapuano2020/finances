@@ -432,7 +432,9 @@ export const Transactions = () => {
       <div ref={grid} className={opened ? "with-panel" : ""}>
         {/* biome-ignore lint/a11y/noStaticElementInteractions: delegated hover and focus for the merchant trend */}
         <div className="card" {...tip.handlers}>
-          {groups.length === 0 && !loading ? <p className="muted pad">No results</p> : null}
+          {groups.length === 0 && !loading && !error ? (
+            <p className="muted pad">No results</p>
+          ) : null}
           {shownGroups.map((g) => (
             <DayGroup
               key={g.date}

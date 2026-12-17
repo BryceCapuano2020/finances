@@ -4,6 +4,7 @@ import {
   addMonths,
   daysBetween,
   isIsoMonth,
+  isRangeInOrder,
   monthEnd,
   monthOf,
   todayIso,
@@ -51,4 +52,11 @@ it("accepts only real months", () => {
 
 it("does not throw on an impossible date", () => {
   expect(() => addDays("2030-13-01", 1)).not.toThrow();
+});
+
+it("checks a date range is in order", () => {
+  expect(isRangeInOrder("2030-01-01", "2030-01-01")).toBe(true);
+  expect(isRangeInOrder("2030-01-02", "2030-01-01")).toBe(false);
+  expect(isRangeInOrder(undefined, "2030-01-01")).toBe(true);
+  expect(isRangeInOrder("2030-01-01", "")).toBe(true);
 });

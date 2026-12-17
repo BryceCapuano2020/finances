@@ -7,11 +7,13 @@ export const DateField = ({
   value,
   onChange,
   clearable = false,
+  accepts = () => true,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   clearable?: boolean;
+  accepts?: (value: string) => boolean;
 }) => {
   const [text, setText] = useState(value);
   const [invalid, setInvalid] = useState(false);
@@ -25,7 +27,7 @@ export const DateField = ({
     if (clearable && entered === "") {
       setInvalid(false);
       if (value !== "") onChange("");
-    } else if (isRealIsoDate(entered)) {
+    } else if (isRealIsoDate(entered) && accepts(entered)) {
       setInvalid(false);
       if (entered !== value) onChange(entered);
     } else if (entered !== value) {

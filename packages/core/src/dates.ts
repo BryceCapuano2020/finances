@@ -31,3 +31,6 @@ export const addMonths = (month: IsoMonth, count: number): IsoMonth => {
 };
 
 export const monthEnd = (month: IsoMonth): IsoDate => addDays(`${addMonths(month, 1)}-01`, -1);
+
+export const isRangeInOrder = (from: IsoDate | undefined, to: IsoDate | undefined): boolean =>
+  !from || !to || from <= to;

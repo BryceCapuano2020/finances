@@ -1,4 +1,5 @@
 import type { TransactionQuery } from "@finances/core";
+import { isRealIsoDate } from "./datePresets.ts";
 
 export type RoomId = "spending" | "review" | "budget" | "wealth" | "settings";
 
@@ -172,8 +173,10 @@ export const paramsToQuery = (p: URLSearchParams): TransactionQuery => {
   const max = number(p.get("max"));
   if (min !== undefined) query.minCents = min;
   if (max !== undefined) query.maxCents = max;
-  if (p.get("from")) query.from = p.get("from") ?? "";
-  if (p.get("to")) query.to = p.get("to") ?? "";
+  const from = p.get("from");
+  const to = p.get("to");
+  if (from && isRealIsoDate(from)) query.from = from;
+  if (to && isRealIsoDate(to)) query.to = to;
   if (p.get("review") === "1") query.reviewed = false;
   const dir = p.get("dir");
   if (dir === "in" || dir === "out") query.direction = dir;
