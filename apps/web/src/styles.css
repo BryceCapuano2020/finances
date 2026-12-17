@@ -555,6 +555,8 @@ button.chip[aria-pressed="true"] {
 }
 .conn-detail {
   grid-column: 1 / -1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 @media (max-width: 600px) {
   .conn-row {
@@ -1454,6 +1456,10 @@ button.chip[aria-pressed="true"] {
 .save-form {
   display: flex;
   gap: var(--s2);
+  max-width: 100%;
+}
+.save-form input {
+  min-width: 0;
 }
 
 /* menu and select popover */
