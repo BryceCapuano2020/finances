@@ -202,6 +202,14 @@ describe("detectRecurring", () => {
       });
     });
 
+    it("keeps a confirmed stream whose only charge is still pending", () => {
+      const pending = [bill("b0", "2026-11-03", 1299, { pending: true })];
+      const misc = category({ id: "rent", name: "Misc" });
+      expect(run(pending, "2026-11-20", [misc])).toEqual([]);
+      const [stream] = run(pending, "2026-11-20", [misc], { confirmed: ["rent co|rent"] });
+      expect(stream).toMatchObject({ lastDate: "2026-11-03", confirmed: true });
+    });
+
     it("builds a confirmed stream from two charges", () => {
       const two = monthly(["2026-10-01", "2026-11-01"]);
       const [stream] = run(two, "2026-11-20", [rent], { confirmed: ["rent co|rent"] });

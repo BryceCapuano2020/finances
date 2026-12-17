@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { type Browser, chromium, expect, type Page, test, webkit } from "@playwright/test";
 import { goTo, openDemo, pick } from "./helpers.ts";
 
 test.use({ reducedMotion: "reduce" });
@@ -273,3 +273,90 @@ test.describe("category panel edit and delete", () => {
     ).toBeLessThan(2);
   });
 });
+
+const LABEL_PX = 12;
+
+const layouts = [
+  { name: "chromium 1280x800", browserName: "chromium", width: 1280, height: 800 },
+  { name: "webkit 390x844", browserName: "webkit", width: 390, height: 844 },
+] as const;
+
+for (const layout of layouts) {
+  test.describe(`category panel type and rows at ${layout.name}`, () => {
+    let browser: Browser;
+    let page: Page;
+    test.beforeAll(async ({ baseURL }) => {
+      browser = await (layout.browserName === "webkit" ? webkit : chromium).launch();
+      const context = await browser.newContext({
+        baseURL: baseURL ?? "",
+        viewport: { width: layout.width, height: layout.height },
+        reducedMotion: "reduce",
+      });
+      page = await context.newPage();
+    });
+    test.afterAll(async () => {
+      await browser.close();
+    });
+
+    test("section titles and day headers use the small label size", async () => {
+      const { panel } = await openFromBreakdown(page);
+      await expect(
+        panel.locator("[data-category-transactions] [data-tx-id]").first(),
+      ).toBeVisible();
+      const sizes = await panel
+        .locator(".obj-section h2, [data-category-transactions] .day-head")
+        .evaluateAll((els) =>
+          els.map((el) => ({
+            text: el.textContent?.trim() ?? "",
+            size: Number.parseFloat(getComputedStyle(el).fontSize),
+          })),
+        );
+      expect(sizes.length).toBeGreaterThan(3);
+      for (const s of sizes) {
+        expect(s.size, `${s.text} font-size`).toBeLessThanOrEqual(17);
+        expect(s.size, `${s.text} font-size`).toBe(LABEL_PX);
+      }
+      const nameSize = await panel
+        .locator(".obj-name h2")
+        .evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
+      expect(nameSize).toBe(layout.width > 640 ? 24 : 20);
+    });
+
+    test("transaction rows show name left and amount right, nothing clipped", async () => {
+      const { panel } = await openFromBreakdown(page);
+      const rows = panel.locator("[data-category-transactions] [data-tx-id]");
+      await expect(rows.first()).toBeVisible();
+      const result = await panel.evaluate((el) => {
+        const drawer = el.closest(".drawer") as HTMLElement;
+        const view = drawer.getBoundingClientRect();
+        const out: string[] = [];
+        const rows = el.querySelectorAll<HTMLElement>("[data-category-transactions] [data-tx-id]");
+        for (const row of rows) {
+          const r = row.getBoundingClientRect();
+          const name = row.querySelector<HTMLElement>(".merchant-name")?.getBoundingClientRect();
+          const amount = row.querySelector<HTMLElement>(".num.r")?.getBoundingClientRect();
+          const id = row.dataset.txId;
+          if (!name || !amount) {
+            out.push(`${id}: missing name or amount`);
+            continue;
+          }
+          const inside = (b: DOMRect) =>
+            b.left >= r.left - 1 &&
+            b.right <= r.right + 1 &&
+            b.left >= view.left - 1 &&
+            b.right <= view.right + 1;
+          if (!inside(name)) out.push(`${id}: name outside row/panel`);
+          if (!inside(amount)) out.push(`${id}: amount outside row/panel`);
+          if (amount.left < name.left) out.push(`${id}: amount not right of name`);
+          if (name.left - r.left > 80) out.push(`${id}: name starts at ${name.left - r.left}`);
+          if (r.right - amount.right > 40)
+            out.push(`${id}: amount ${r.right - amount.right} from edge`);
+        }
+        return { out, scroll: drawer.scrollWidth - drawer.clientWidth, n: rows.length };
+      });
+      expect(result.n).toBeGreaterThan(0);
+      expect(result.out).toEqual([]);
+      expect(result.scroll).toBeLessThanOrEqual(0);
+    });
+  });
+}

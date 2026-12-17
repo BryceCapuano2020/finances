@@ -331,3 +331,14 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens
 - SnapTrade setup for the accounts Finicity hides
 - The live sleeve size and guardrail numbers, decided after the paper period
+
+## Bills, owner answers on PR 353 (2026-12-17, relayed by the lead)
+
+Match Monarch for now.
+
+- A merchant marked as a bill (Add bill, or a confirmed recurring stream) shows on the Bills card whatever its category type, and counts in Bills left and the card's paid figures.
+- Every bill offers Not a bill. For a bill inferred from a Fixed category's charges, the rejection is recorded so it stops being inferred.
+- Delete on a category asks where its transactions go and moves them; plan lines, rules and saved filters move with them.
+- Panel section titles use the small label style.
+- A pending charge added as a bill stays a bill through the sync.
+

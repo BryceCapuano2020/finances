@@ -1,9 +1,6 @@
 import {
-  addBill,
-  addBillArgs,
   addMonths,
   type BudgetLine,
-  chargeStream,
   closestNames,
   decide,
   decideArgs,
@@ -14,16 +11,20 @@ import {
   saveCategoryArgs,
   saveTag,
   saveTagArgs,
+  setBill,
+  setBillArgs,
   setPlan,
   setPlanArgs,
   setPreferences,
   setPreferencesArgs,
+  streamsToMark,
   updateAccount,
   updateAccountArgs,
 } from "@finances/core";
 import { ok } from "../../contract.ts";
 import { commandTool, refuse } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
+import { loadSnapshot } from "../read/load.ts";
 import { accountsOf, nameTaken, reference, resolveMany, resolveOne } from "./refs.ts";
 
 type Input<C> = C extends { plan(rows: never, input: infer I, now: string): unknown } ? I : never;
@@ -213,27 +214,40 @@ export const decideTool = commandTool({
       : "Dismissed an insight",
 });
 
-export const addBillTool = commandTool({
-  name: "add_bill",
-  title: "Add bill",
+export const setBillTool = commandTool({
+  name: "set_bill",
+  title: "Set bill",
   description:
-    "Makes a charge's merchant a bill now, as a confirmed monthly recurring charge, without waiting for three charges.",
-  input: addBillArgs,
-  command: addBill,
-  async prepare(args: { transaction_id: string }, ctx) {
-    const charge = await ctx.ledger.transactionById(args.transaction_id);
-    if (!charge) return refuse("not_found", `No transaction with id ${args.transaction_id}`);
-    if (!ctx.allows(charge.accountId))
+    "Marks a charge's merchant as a bill (is_bill true, from transaction_id), or stops tracking a bill (is_bill false, from bill_id or transaction_id). A marked bill shows on the Bills card whatever its category type.",
+  input: setBillArgs,
+  command: setBill,
+  async prepare(args: { transaction_id?: string; bill_id?: string; is_bill: boolean }, ctx) {
+    if (!args.transaction_id && !args.bill_id)
+      return refuse("invalid_input", "Give transaction_id or bill_id");
+    const charge = args.transaction_id
+      ? await ctx.ledger.transactionById(args.transaction_id)
+      : null;
+    if (args.transaction_id && !charge)
+      return refuse("not_found", `No transaction with id ${args.transaction_id}`);
+    if (charge && !ctx.allows(charge.accountId))
       return refuse(
         "account_not_allowed",
         "The charge is in an account this connection cannot change",
       );
-    const stream = chargeStream(charge, ctx.today);
-    return stream
-      ? ok({ ...args, stream })
-      : refuse("invalid_input", "The charge must be an expense with a category");
+    const snapshot = await loadSnapshot(ctx);
+    const streams = streamsToMark(
+      snapshot,
+      ctx.today,
+      { ...(charge ? { charge } : {}), ...(args.bill_id ? { billId: args.bill_id } : {}) },
+      args.is_bill,
+    );
+    return streams.length > 0
+      ? ok({ ...args, streams })
+      : refuse("not_found", "No bill or recurring charge matches", {
+          fix: "Use a charge in an expense category, a bill_id from get_plan or a stream_key from get_recurring",
+        });
   },
-  summary: () => "Added a bill",
+  summary: (args) => (args.is_bill ? "Marked a bill" : "Stopped tracking a bill"),
 });
 
 export const deleteItemTool = commandTool({

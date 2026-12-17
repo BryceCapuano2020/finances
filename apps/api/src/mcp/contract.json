@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "baseline": [
     {
       "name": "get_overview",
@@ -4343,8 +4343,8 @@
       }
     },
     {
-      "name": "add_bill",
-      "title": "Add bill",
+      "name": "set_bill",
+      "title": "Set bill",
       "scope": "ledger:write",
       "annotations": {
         "readOnlyHint": false,
@@ -4355,12 +4355,20 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["transaction_id"],
+        "required": ["is_bill"],
         "properties": {
           "transaction_id": {
             "type": "string",
             "minLength": 1,
-            "description": "The charge whose merchant becomes a bill"
+            "description": "A charge whose merchant becomes a bill, or stops being one"
+          },
+          "bill_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A bill from get_plan (category id) or get_recurring (stream_key)"
+          },
+          "is_bill": {
+            "type": "boolean"
           },
           "expected": {
             "description": "{ entity_id: { field: before } } from a dry run"
@@ -10100,8 +10108,8 @@
       }
     },
     {
-      "name": "add_bill",
-      "title": "Add bill",
+      "name": "set_bill",
+      "title": "Set bill",
       "scope": "ledger:write",
       "annotations": {
         "readOnlyHint": false,
@@ -10112,12 +10120,20 @@
       "input": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["transaction_id"],
+        "required": ["is_bill"],
         "properties": {
           "transaction_id": {
             "type": "string",
             "minLength": 1,
-            "description": "The charge whose merchant becomes a bill"
+            "description": "A charge whose merchant becomes a bill, or stops being one"
+          },
+          "bill_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A bill from get_plan (category id) or get_recurring (stream_key)"
+          },
+          "is_bill": {
+            "type": "boolean"
           },
           "expected": {
             "description": "{ entity_id: { field: before } } from a dry run"

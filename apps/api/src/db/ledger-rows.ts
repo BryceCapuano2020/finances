@@ -201,6 +201,7 @@ export const toStream = (r: RecurringRow): RecurringStream => ({
   nextDate: r.next_date,
   ...(r.source ? { source: r.source } : {}),
   ...(r.decision === "rejected" ? { rejected: true } : {}),
+  ...(r.decision === "confirmed" ? { confirmed: true as const } : {}),
 });
 
 export const toRule = (r: RuleRow): Rule => ({

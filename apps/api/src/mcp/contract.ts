@@ -31,7 +31,7 @@ export const TOOL_ORDER = [
   "save_saved_filter",
   "update_account",
   "decide",
-  "add_bill",
+  "set_bill",
   "import_statement",
   "delete_item",
   "undo_change",

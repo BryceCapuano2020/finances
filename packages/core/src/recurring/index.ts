@@ -110,12 +110,15 @@ export const detectRecurring = (
   const rejected = new Set(marks.rejected ?? []);
   const groups = new Map<string, Transaction[]>();
   for (const t of netTransactions(snapshot)) {
-    if (t.pending || t.amountCents >= 0 || !t.categoryId) continue;
+    if (t.amountCents >= 0 || !t.categoryId) continue;
     const key = streamKey(sourceMerchantOf(t), t.categoryId);
     groups.set(key, [...(groups.get(key) ?? []), t]);
   }
   const streams: DetectedStream[] = [];
-  for (const [key, group] of groups) {
+  for (const [key, all] of groups) {
+    const posted = all.filter((t) => !t.pending);
+    const group = posted.length > 0 || !confirmed.has(key) ? posted : all;
+    if (group.length === 0) continue;
     const categoryId = group[0]?.categoryId ?? "";
     const category = categories.get(categoryId);
     const isConfirmed = confirmed.has(key);
