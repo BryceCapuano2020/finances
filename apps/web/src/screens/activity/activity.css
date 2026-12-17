@@ -303,7 +303,7 @@
     flex: none;
   }
   .act-what > .act-obj {
-    flex: 1 1 64px;
+    flex: 0 1 auto;
     min-width: 64px;
   }
   .act-what > .act-field {
@@ -333,11 +333,20 @@
     font-weight: 600;
   }
   .act-cells {
-    grid-template-columns: 64px minmax(0, 1fr);
-    row-gap: var(--s1);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s1) var(--s3);
+  }
+  .act-cells > .act-time {
+    flex: none;
+    width: 64px;
+  }
+  .act-cells > .act-who {
+    flex: 1 1 auto;
   }
   .act-what {
-    grid-column: 1 / -1;
+    flex: 1 1 100%;
     flex-wrap: wrap;
   }
   .act-detail {
@@ -447,8 +456,30 @@
     grid-area: action;
     padding: 0;
   }
+  .act-run .act-name {
+    white-space: normal;
+  }
+  .act-paused .act-time {
+    display: none;
+  }
   .act-run .act-total {
     display: none;
+  }
+}
+@media (max-width: 400px) {
+  .act-run:not(.act-paused) .act-row {
+    grid-template-areas:
+      "who who who"
+      "time what what"
+      "action action action";
+  }
+  .act-run:not(.act-paused) .act-action {
+    justify-self: end;
+  }
+  .act-paused .act-row {
+    grid-template-areas:
+      "who who who"
+      "time what action";
   }
 }
 .act-undone {
