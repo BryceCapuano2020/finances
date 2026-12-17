@@ -1,7 +1,6 @@
 import {
   type ActivitySort,
   activityOrder,
-  apportionShown,
   type CashFlowModeView,
   cashFlowViews,
   categoryActivity,
@@ -106,10 +105,8 @@ for (const { name, snapshot } of DEMOS) {
           const label = sort === "biggest" ? "Biggest" : "Smallest";
           await panel.getByRole("button", { name: label, exact: true }).click();
           const shown = await panel.locator(".flow-tx").first().locator("li .num").allInnerTexts();
-          const dollars = apportionShown(busiest.rows.map((t) => t.amountCents));
-          const byId = new Map(busiest.rows.map((t, i) => [t.id, dollars[i] ?? 0]));
           const expected = activityOrder(busiest.rows, sort).map((t) =>
-            formatDollars(Math.abs(byId.get(t.id) ?? 0)),
+            formatDollars(Math.abs(t.amountCents)),
           );
           expect(shown.map((s) => s.replace("+", ""))).toEqual(expected);
         }

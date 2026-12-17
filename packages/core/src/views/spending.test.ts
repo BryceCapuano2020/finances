@@ -4,7 +4,6 @@ import { breakdownView } from "../budget/hero.ts";
 import type { Snapshot, Transaction } from "../domain.ts";
 import { account, category, line, stream, tx } from "../insights/testkit.ts";
 import { formatNet } from "../money.ts";
-import { sumCents } from "./rounding.ts";
 import { calendarView, countedByParent, countedSpentCents, dayTotals } from "./spending.ts";
 
 const rows = [
@@ -130,14 +129,18 @@ describe("countedSpentCents", () => {
 describe("dayTotals", () => {
   const rows = [at("a", -250), at("b", -149), at("c", -150)];
 
-  it("rounds the day from its exact sum and shares it out to the rows", () => {
+  it("rounds the day from its exact sum and each row on its own", () => {
     const shown = dayTotals(snap(rows), rows);
     expect(shown.totals.get(DAY)).toBe(500);
-    expect(ids(rows).map((id) => shown.rows.get(id))).toEqual([-200, -100, -200]);
-    expect(sumCents(ids(rows).map((id) => shown.rows.get(id) ?? 0))).toBe(
-      -(shown.totals.get(DAY) ?? 0),
-    );
+    expect(ids(rows).map((id) => shown.rows.get(id))).toEqual([-300, -100, -200]);
     expect(shown.partial.size).toBe(0);
+  });
+
+  it("rounds each row on its own, so a $1.63 charge shows $2 beside other rows", () => {
+    const tea = [at("tea", -163), at("cafe", -163), at("bus", -163)];
+    const shown = dayTotals(snap(tea), tea);
+    expect(ids(tea).map((id) => shown.rows.get(id))).toEqual([-200, -200, -200]);
+    expect(shown.totals.get(DAY)).toBe(500);
   });
 
   it("keeps exact cents when cents are shown", () => {

@@ -16,7 +16,6 @@ export const formatNet = (value: number): string => core.formatNet(value, { cent
 
 export const viewOptions = (): { whole: boolean } => ({ whole: !cents });
 export const rowShown = (value: number): number => core.shownCents(value, !cents);
-export const rowsShown = (values: number[]): number[] => core.apportionShown(values, !cents);
 export const totalShown = (values: number[]): number => core.totalShownCents(values, !cents);
 
 export const signed = (value: number, format?: (v: number) => string): string =>

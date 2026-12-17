@@ -13,7 +13,7 @@ import { useAccountHistory } from "../hooks/useAccountHistory.ts";
 import { useAction } from "../hooks/useAction.ts";
 import { balanceSeries } from "../lib/accountData.ts";
 import { type AccountPatch, patchAccount } from "../lib/accountEdits.ts";
-import { formatCents, rowsShown, totalShown } from "../lib/format.ts";
+import { formatCents, rowShown, totalShown } from "../lib/format.ts";
 import { accountCheckAt, itemFor } from "../lib/lastCheck.ts";
 import { type AccountActions, AccountRow } from "./accounts/AccountRow.tsx";
 import { InvestmentSection } from "./investments/InvestmentSection.tsx";
@@ -121,8 +121,7 @@ export const Accounts = () => {
         const grouped = groupAccounts(showHidden ? ofType : ofType.filter((a) => !a.hidden));
         const list = [...grouped.assets, ...grouped.debts];
         const counted = list.filter((a) => !a.hidden);
-        const rows = rowsShown(counted.map((a) => a.balanceCents));
-        const shown = new Map(counted.map((a, i) => [a.id, rows[i] ?? a.balanceCents]));
+        const shown = new Map(counted.map((a) => [a.id, rowShown(a.balanceCents)]));
         if (list.length === 0) return null;
         return (
           <Card key={type} title={label} flush>
