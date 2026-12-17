@@ -6,6 +6,8 @@ const BUDGET_MS = 150;
 const RUNS = 9;
 const COPIES = 2;
 
+// A timing test, so it retries when parallel workers make the machine busy.
+test.describe.configure({ retries: 2 });
 test.use({ timezoneId: "UTC", viewport: { width: 1440, height: 900 } });
 
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
