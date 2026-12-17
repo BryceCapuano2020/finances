@@ -20,7 +20,7 @@ import { groupByDay } from "../lib/groupByDay.ts";
 import { paramsToQuery, queryToParams } from "../lib/hashRoute.ts";
 import { coreSnapshot, displayName, type Transaction } from "../lib/merchant.ts";
 import { exitMs } from "../lib/motion.ts";
-import { chargesBefore, paybackFor, transferIds } from "../lib/paybacks.ts";
+import { chargesFor, paybackFor, transferIds } from "../lib/paybacks.ts";
 import { needsReviewCount, reviewQueueOf } from "../lib/reviewCount.ts";
 import {
   filterTransactions,
@@ -193,11 +193,11 @@ export const Transactions = () => {
   const openedCharges = useMemo(
     () =>
       opened && opened.amountCents > 0
-        ? chargesBefore(snapshot.transactions, opened).filter(
+        ? chargesFor(snapshot.transactions, opened, links).filter(
             (c) => names.get(c.categoryId ?? "")?.kind !== "income",
           )
         : [],
-    [opened, snapshot.transactions, names],
+    [opened, snapshot.transactions, links, names],
   );
   const grid = useRef<HTMLDivElement>(null);
   usePanelBesideRow(grid, opened?.id);
