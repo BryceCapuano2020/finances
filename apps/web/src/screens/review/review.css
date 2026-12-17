@@ -60,6 +60,7 @@
 .rv-stage {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 .rv-card {
   position: relative;

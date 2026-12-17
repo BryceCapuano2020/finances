@@ -71,6 +71,7 @@
   font-size: 15px;
   font-weight: 600;
   margin-bottom: var(--s1);
+  overflow-wrap: anywhere;
 }
 .ag-label {
   font-size: 12px;
@@ -188,7 +189,7 @@
 }
 @media (max-width: 760px) {
   .ag-row {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: var(--s3) var(--s4);
     padding: var(--s4) 0;
   }
