@@ -1,9 +1,9 @@
-import { type Account, accountRowName, type IsoDate } from "@finances/core";
+import { type Account, accountRowName, type IsoDate, isDebt } from "@finances/core";
 import { Eye, EyeOff, Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Sparkline } from "../../charts/Sparkline.tsx";
 import { dataAge } from "../../lib/accountData.ts";
-import { formatCents } from "../../lib/format.ts";
+import { formatBalance, formatCents } from "../../lib/format.ts";
 import { sourceLabel } from "../../lib/labels.ts";
 import { AccountLogo } from "./AccountLogo.tsx";
 
@@ -132,7 +132,9 @@ export const AccountRow = ({
           <Sparkline values={series} width={64} height={16} label={`${name} balance, 90 days`} />
         ) : null}
       </td>
-      <td className="num r balance">{formatCents(shownCents)}</td>
+      <td className="num r balance">
+        {(isDebt(account) ? formatCents : formatBalance)(shownCents)}
+      </td>
       <td className="r account-actions">
         <button
           type="button"

@@ -3,7 +3,7 @@ import { ArrowRight, Check, Link2, Undo2 } from "lucide-react";
 import { type MouseEvent, useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { longDay } from "../../lib/dates.ts";
-import { formatCents, formatNet } from "../../lib/format.ts";
+import { formatCents, formatNet, formatSigned } from "../../lib/format.ts";
 import { initials } from "../../lib/merchant.ts";
 import { leaveRef } from "../../lib/motion.ts";
 import { action } from "../../telemetry/action.ts";
@@ -20,7 +20,7 @@ export const Key = ({ children }: { children: string }) => (
 
 export const Amount = ({ tx }: { tx: ReviewTransaction }) =>
   tx.amountCents > 0 ? (
-    <span className="num rv-amount pos">+{formatCents(tx.amountCents)}</span>
+    <span className="num rv-amount pos">{formatSigned(tx.amountCents)}</span>
   ) : (
     <span className="num rv-amount">{formatCents(Math.abs(tx.amountCents))}</span>
   );
