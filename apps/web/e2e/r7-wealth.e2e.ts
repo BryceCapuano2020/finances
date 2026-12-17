@@ -207,9 +207,12 @@ test("the Show hidden button does not push the page down", async ({ page }) => {
 test("the backfill switch off track is visible against white", async ({ page }) => {
   await openDemo(page, "/wealth");
   await page.getByText("Include accounts before").click();
-  const color = await page
-    .locator(".networth .switch-track")
-    .evaluate((el) => getComputedStyle(el).backgroundColor);
+  await expect(page.locator(".networth .switch input")).not.toBeChecked();
+  const color = await page.locator(".networth .switch-track").evaluate(async (el) => {
+    getComputedStyle(el).backgroundColor;
+    await Promise.all(el.getAnimations().map((a) => a.finished));
+    return getComputedStyle(el).backgroundColor;
+  });
   const [r, g, b] = (color.match(/\d+/g) ?? []).map(Number);
   const lin = (c: number) => (c / 255) ** 2.2;
   const lum = 0.2126 * lin(r ?? 255) + 0.7152 * lin(g ?? 255) + 0.0722 * lin(b ?? 255);

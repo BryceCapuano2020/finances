@@ -43,8 +43,12 @@ test("review footer keeps Undo on the same row on a phone", async ({ page }) => 
 test("the review picker leaves with an exit", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openDemo(page, "/review");
+  const card = page.getByRole("region", { name: "Transaction" }).getByRole("heading", { level: 2 });
+  await expect(card).toHaveText("Riley Chen");
   await page.keyboard.press("ArrowRight");
+  await expect(card).toHaveText("Casey Lin");
   await page.keyboard.press("ArrowRight");
+  await expect(card).toHaveText("Bluebird Coffee");
   await page.waitForTimeout(600);
   await page.locator("[data-other]").click();
   await expect(page.locator(".rv-pop")).toBeVisible();
@@ -104,9 +108,14 @@ test("Connections Accounts expands inside a reveal", async ({ page }) => {
 test("settings page heads share one height", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const heights = new Set<number>();
-  for (const room of ["categories", "rules", "display", "connections", "agents", "activity"]) {
-    await openDemo(page, `/settings/${room}`);
-    heights.add((await page.locator(".page-head").boundingBox())?.height ?? 0);
+  for (const room of ["Categories", "Rules", "Display", "Connections", "Agents", "Activity"]) {
+    await openDemo(page, `/settings/${room.toLowerCase()}`);
+    const head = page.locator(".page-head");
+    await expect(head).toHaveCount(1);
+    await expect(head.getByRole("heading", { level: 1 })).toHaveText(room);
+    const box = await head.boundingBox();
+    expect(box).not.toBeNull();
+    heights.add(box?.height ?? 0);
   }
   expect(heights.size).toBe(1);
 });
