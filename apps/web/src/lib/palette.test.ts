@@ -23,6 +23,25 @@ const data = {
   categories: [{ id: "c1", name: "Groceries" } as Category],
 };
 
+describe("paletteResults search folding", () => {
+  const withNames = (names: string[]) => ({
+    ...data,
+    transactions: names.map((n, i) => tx(`n${i}`, n)),
+  });
+  it("finds non-Latin merchant names", () => {
+    const out = paletteResults("日本料理店", withNames(["日本料理店 東京駅前本店"]));
+    expect(out.some((r) => r.label.includes("日本料理店"))).toBe(true);
+  });
+  it("folds accents", () => {
+    const out = paletteResults("zurich", withNames(["Zürich Café"]));
+    expect(out.some((r) => r.label === "Zürich Café")).toBe(true);
+  });
+  it("gives each result a distinct label", () => {
+    const labels = paletteResults("Groceries", data).map((r) => r.label);
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+});
+
 describe("paletteResults", () => {
   it("lists pages for an empty query", () => {
     const out = paletteResults("", data);
@@ -123,7 +142,7 @@ describe("paletteResults", () => {
       href: "#/settings/categories?category=c1&focus=hide",
     });
     expect(paletteResults("hide grocer", data)[0]?.command).toBeUndefined();
-    expect(paletteResults("hide grocer", data)[0]?.label).toBe("Open Groceries in Categories");
+    expect(paletteResults("hide grocer", data)[0]?.label).toBe("Hide Groceries in Categories");
     expect(paletteResults("merge grocer", data)[0]).toMatchObject({
       href: "#/settings/categories?category=c1&focus=merge",
     });
