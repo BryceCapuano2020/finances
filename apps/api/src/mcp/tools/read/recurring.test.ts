@@ -40,3 +40,11 @@ it("orders by yearly cost, largest first", async () => {
   const costs = streams(data).map((s) => Math.abs(s.yearly_cents));
   expect(costs).toEqual([...costs].sort((a, b) => b - a));
 });
+
+it("gives a bill's status and due date, as the bill detail does", async () => {
+  const { data } = await call(getRecurring, {});
+  const rent = streams(data).find((s) => s.stream_key === "r-rent") as Record<string, unknown>;
+  expect(rent.bill_status).toMatch(/^(paid|late|upcoming)$/);
+  expect(rent.bill_due_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(validateOutput(getRecurring, data)).toBeNull();
+});

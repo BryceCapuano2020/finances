@@ -568,6 +568,36 @@ describe("count as spending and recurring decisions", () => {
   );
 });
 
+describe("POST /recurring/bills", () => {
+  it("makes a charge's merchant a confirmed bill stream at once", async () => {
+    const { store, send } = await setup();
+    const res = await send("POST", "/recurring/bills", { transactionId: "t1" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ changeId: expect.any(String) });
+    const { recurring } = await store.snapshot("2026-01-01", "2026-03-31");
+    expect(recurring).toMatchObject([
+      {
+        id: "corner market|c1",
+        merchant: "Corner Market",
+        cadence: "monthly",
+        amountCents: -5_000,
+        categoryId: "c1",
+        lastDate: "2026-01-10",
+        nextDate: "2026-02-10",
+      },
+    ]);
+    expect(await store.recurringMarks()).toEqual({
+      confirmed: ["corner market|c1"],
+      rejected: [],
+    });
+  });
+
+  it.each([[{}], [{ transactionId: "missing" }]])("refuses %j", async (body) => {
+    const { send } = await setup();
+    expect((await send("POST", "/recurring/bills", body)).status).toBeGreaterThanOrEqual(400);
+  });
+});
+
 describe("PUT /transactions/:id/split body checks", () => {
   it("refuses a body or lines of the wrong shape", async () => {
     const { store } = await setup();
