@@ -1,6 +1,9 @@
 import {
+  addBill,
+  addBillArgs,
   addMonths,
   type BudgetLine,
+  chargeStream,
   closestNames,
   decide,
   decideArgs,
@@ -208,6 +211,29 @@ export const decideTool = commandTool({
     args.recurring
       ? `Marked a recurring charge ${args.recurring.decision}`
       : "Dismissed an insight",
+});
+
+export const addBillTool = commandTool({
+  name: "add_bill",
+  title: "Add bill",
+  description:
+    "Makes a charge's merchant a bill now, as a confirmed monthly recurring charge, without waiting for three charges.",
+  input: addBillArgs,
+  command: addBill,
+  async prepare(args: { transaction_id: string }, ctx) {
+    const charge = await ctx.ledger.transactionById(args.transaction_id);
+    if (!charge) return refuse("not_found", `No transaction with id ${args.transaction_id}`);
+    if (!ctx.allows(charge.accountId))
+      return refuse(
+        "account_not_allowed",
+        "The charge is in an account this connection cannot change",
+      );
+    const stream = chargeStream(charge, ctx.today);
+    return stream
+      ? ok({ ...args, stream })
+      : refuse("invalid_input", "The charge must be an expense with a category");
+  },
+  summary: () => "Added a bill",
 });
 
 export const deleteItemTool = commandTool({

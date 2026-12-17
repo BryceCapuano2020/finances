@@ -50,7 +50,7 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
   app.route("/", ledgerCategoryMergeRoutes(store));
   app.route("/", ledgerDailyRoutes(store));
   app.route("/", ledgerInvestmentRoutes(store));
-  app.route("/", ledgerRecurringRoutes(store));
+  app.route("/", ledgerRecurringRoutes(store, appToday));
   app.route("/", ledgerRulesApplyRoutes(store));
   app.route("/", changeRoutes(store));
   app.route("/", ledgerPreferenceRoutes(store));

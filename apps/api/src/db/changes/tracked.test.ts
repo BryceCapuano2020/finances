@@ -162,6 +162,19 @@ const ROWS: Record<string, Row> = {
     key: { stream_key: "s0" },
     values: { decision: "confirmed", decided_at: STAMP },
   },
+  recurring_streams: {
+    key: { id: "s0" },
+    values: {
+      source: "detected",
+      merchant: "Fiber Co",
+      cadence: "monthly",
+      amount_cents: -5_500,
+      account_id: null,
+      category_id: null,
+      last_date: "2030-01-05",
+      next_date: "2030-02-05",
+    },
+  },
   insights: { key: { key: "k1" }, values: {}, owned: (l) => l.dismissInsight("k1") },
 };
 
