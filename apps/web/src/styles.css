@@ -134,7 +134,8 @@ textarea {
     box-shadow var(--dur-fast) var(--ease);
 }
 .nav-search:hover,
-button.chip:not([aria-pressed="true"], .accent, .pos, .neg, .caution):hover,
+button.chip:not([aria-pressed="true"], .accent, .pos, .neg, .caution, .chip-group > *):hover,
+.chip-group:not(:has(> .chip[aria-pressed="true"])):hover,
 .view-switch button[aria-pressed="false"]:hover,
 .customize-button:not([aria-expanded="true"]):hover,
 .cal-day:not(.shade-1, .shade-2, .shade-3, .shade-4):hover {
@@ -404,6 +405,13 @@ button.chip {
 button.chip[aria-pressed="true"] {
   background: var(--accent-soft);
   color: var(--accent-ink);
+}
+:is(button.chip, .chip button, .chip-delete, .rv-pick) {
+  -webkit-tap-highlight-color: transparent;
+}
+:is(button.chip, .chip button, .chip-delete, .rv-pick):active {
+  background: var(--surface-3);
+  transform: scale(0.96);
 }
 .tag.quiet {
   background: transparent;
@@ -4572,9 +4580,31 @@ tr:focus-within .account-actions .btn.icon-only,
   font-size: 11px;
 }
 
+/* A saved filter is one pill: the group carries the fill, radius and
+   pressed look, and its two buttons (name and delete ×) stay clear. */
 .chip-group {
   position: relative;
   display: inline-flex;
+  align-items: center;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
+}
+.chip-group:has(> .chip[aria-pressed="true"]) {
+  background: var(--accent-soft);
+}
+.chip-group:has(> button:active) {
+  background: var(--surface-3);
+  transform: scale(0.96);
+}
+/* Same specificity as the chip pressed and held rules above, so it wins by
+   coming later. */
+.chip-group > button:is(.chip, .chip-delete) {
+  background: none;
+  transform: none;
 }
 .chip-group > .chip {
   padding-right: calc(var(--s2) + 16px);
@@ -4608,17 +4638,11 @@ tr:focus-within .account-actions .btn.icon-only,
 
 @media (hover: none) {
   .chip-group {
-    align-items: center;
     min-height: 44px;
-    border-radius: var(--r-pill);
-    background: var(--surface-2);
-  }
-  .chip-group:has(> .chip[aria-pressed="true"]) {
-    background: var(--accent-soft);
   }
   .chip-group > .chip {
-    background: none;
     min-height: 44px;
+    padding-left: var(--s4);
     padding-right: var(--s1);
   }
   .chip-group .chip-delete {
