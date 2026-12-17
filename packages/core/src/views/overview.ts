@@ -1,9 +1,9 @@
 import { heroFigures } from "../budget/hero.ts";
 import { addMonths, monthEnd, monthOf } from "../dates.ts";
 import type { Cents, IsoDate, NetWorthBandPoint, NetWorthPoint, Snapshot } from "../domain.ts";
+import { alignBands } from "../networth/timeline.ts";
 import type { Period } from "../period/period.ts";
 import { roomFigures } from "../period/rooms.ts";
-import { alignBands } from "../networth/timeline.ts";
 import { reviewQueue } from "../review/queue.ts";
 import { billsView } from "./bills.ts";
 import { shownCents, type ViewOptions } from "./rounding.ts";
@@ -54,7 +54,10 @@ export const overviewStrip = (
       monthly && !past ? billsView(snapshot, month, today, { whole }).leftCents : null,
     daysLeft: hero && !past && !upcoming ? hero.daysLeft : null,
     netWorthCents: shownCents(netWorthCents, whole),
-    netWorthChangeCents: shownChange(changeSinceLastMonth(alignBands(history, snapshot.accounts), today), whole),
+    netWorthChangeCents: shownChange(
+      changeSinceLastMonth(alignBands(history, snapshot.accounts), today),
+      whole,
+    ),
     reviewCount: count,
     reviewLabel: count === 0 ? null : count > REVIEW_CAP ? `${REVIEW_CAP}+` : String(count),
   };
