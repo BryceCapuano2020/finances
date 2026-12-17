@@ -136,6 +136,13 @@ describe("dayTotals", () => {
     expect(shown.partial.size).toBe(0);
   });
 
+  it("rounds each row on its own, so a $1.63 charge shows $2 beside other rows", () => {
+    const tea = [at("tea", -163), at("cafe", -163), at("bus", -163)];
+    const shown = dayTotals(snap(tea), tea);
+    expect(ids(tea).map((id) => shown.rows.get(id))).toEqual([-200, -200, -200]);
+    expect(shown.totals.get(DAY)).toBe(500);
+  });
+
   it("keeps exact cents when cents are shown", () => {
     const shown = dayTotals(snap(rows), rows, { whole: false });
     expect(shown.totals.get(DAY)).toBe(549);

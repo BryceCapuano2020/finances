@@ -26,7 +26,14 @@ for (const width of [1440, 390]) {
     test.use({ viewport: { width, height: 900 } });
 
     test("Flexible spent, Avg month and month bars equal core yearView", async ({ page }) => {
-      const view = yearView(demoSnapshot(), 2030, DEMO_TODAY, addDays(DEMO_TODAY, -365), "2030-12");
+      const view = yearView(
+        demoSnapshot(),
+        2030,
+        DEMO_TODAY,
+        addDays(DEMO_TODAY, -365),
+        "2030-12",
+        { whole: true },
+      );
       expect(formatNet(view.totalCents)).toBe("$11,920");
       expect(formatNet(view.avgCents)).toBe("$1,053");
       await openDemo(page, "/spending?p=month:2030-12-01");

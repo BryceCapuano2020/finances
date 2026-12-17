@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { MonthBars } from "../../charts/MonthBars.tsx";
 import { useData } from "../../data.tsx";
 import { usePeriod, usePeriodLimits } from "../../hooks/usePeriod.ts";
-import { formatNet } from "../../lib/format.ts";
+import { formatNet, viewOptions } from "../../lib/format.ts";
 import { coreSnapshot } from "../../lib/merchant.ts";
 import { changeRows, yearBars } from "../../lib/yearSection.ts";
 
@@ -19,12 +19,13 @@ export const YearSection = () => {
   const { snapshot: webSnapshot, today, historyFrom } = useData();
   const [period, setPeriod] = usePeriod();
   const limits = usePeriodLimits();
+  const { whole } = viewOptions();
   const snapshot = coreSnapshot(webSnapshot);
   const year = Number(period.start.slice(0, 4));
   const selected = period.kind === "month" ? monthOf(period.start) : undefined;
   const view = useMemo(
-    () => yearView(snapshot, year, today, historyFrom, selected),
-    [snapshot, year, today, historyFrom, selected],
+    () => yearView(snapshot, year, today, historyFrom, selected, { whole }),
+    [snapshot, year, today, historyFrom, selected, whole],
   );
   const rows = changeRows(view.changes);
   return (

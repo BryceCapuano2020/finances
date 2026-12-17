@@ -24,3 +24,14 @@ export const chargesBefore = (transactions: Transaction[], credit: Transaction):
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
     .slice(0, MAX_CHARGES);
 };
+
+export const chargesFor = (
+  transactions: Transaction[],
+  credit: Transaction,
+  links: PaybackLink[],
+): Transaction[] => {
+  const listed = chargesBefore(transactions, credit);
+  const linkedId = paybackFor(credit, links)?.chargeId;
+  const linked = linkedId ? transactions.find((t) => t.id === linkedId) : undefined;
+  return linked && !listed.some((t) => t.id === linked.id) ? [...listed, linked] : listed;
+};

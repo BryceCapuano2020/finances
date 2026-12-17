@@ -1,7 +1,7 @@
 import { parentId, paybackNet } from "@finances/core";
 import { useData } from "../../data.tsx";
 import { useEditors } from "../../hooks/useEditors.ts";
-import { chargesBefore, paybackFor } from "../../lib/paybacks.ts";
+import { chargesFor, paybackFor } from "../../lib/paybacks.ts";
 import { Panel } from "../transactions/Panel.tsx";
 
 export const TxDrawer = ({ id, onClose }: { id: string; onClose(): void }) => {
@@ -20,7 +20,7 @@ export const TxDrawer = ({ id, onClose }: { id: string; onClose(): void }) => {
       net={paybackNet(tx, links, byId)}
       charges={
         tx.amountCents > 0
-          ? chargesBefore(snapshot.transactions, tx).filter(
+          ? chargesFor(snapshot.transactions, tx, links).filter(
               (c) => kinds.get(c.categoryId ?? "") !== "income",
             )
           : []

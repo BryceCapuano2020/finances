@@ -3,6 +3,7 @@ import type { IsoDate, Snapshot } from "../domain.ts";
 import { type CashFlow, cashFlow, type FlowKind, type FlowLink } from "../flows/cash-flow.ts";
 import { withoutSingleHub } from "../flows/hub.ts";
 import {
+  apportionShown,
   differenceCents,
   ratePercent,
   shownCents,
@@ -109,6 +110,18 @@ const modeView = (
   const shownIncome = shownCents(income, whole);
   const compareOf = (n: CashFlow["nodes"][number]) => (projected ? n.avgCents : n.usualCents);
   const anyHistory = flow.nodes.some((n) => spendsOf(n.kind) && compareOf(n) !== null);
+  const spendValueOf = (n: CashFlow["nodes"][number], cents: number) =>
+    n.kind === "netIn" ? -cents : cents;
+  const rowNodes = flow.nodes.filter((n) => n.kind === "group" || n.kind === "netIn");
+  const apportioned = (pick: (n: CashFlow["nodes"][number]) => number) => {
+    const dollars = apportionShown(
+      rowNodes.map((n) => spendValueOf(n, pick(n))),
+      whole,
+    );
+    return new Map(rowNodes.map((n, i) => [n.id, spendValueOf(n, dollars[i] ?? 0)]));
+  };
+  const valueRows = apportioned((n) => n.valueCents);
+  const landedRows = apportioned((n) => landedValue.get(n.id) ?? 0);
   const nodes = flow.nodes.map((n): FlowNodeView => {
     const compare = compareOf(n);
     const received = n.valueCents - (projected ? 0 : n.projectedCents);
@@ -117,10 +130,12 @@ const modeView = (
     const avg = n.avgCents === null ? null : shownCents(n.avgCents, whole);
     const change =
       spendsOf(n.kind) && anyHistory ? differenceCents(spendValue, compare ?? 0, whole) : null;
-    const value = shownCents(n.valueCents, whole);
+    const value = valueRows.get(n.id) ?? shownCents(n.valueCents, whole);
     const expected = shownCents(n.projectedCents, whole);
     const landed =
-      n.kind === "saved" ? shownCents(saved, whole) : shownCents(landedValue.get(n.id) ?? 0, whole);
+      n.kind === "saved"
+        ? shownCents(saved, whole)
+        : (landedRows.get(n.id) ?? shownCents(landedValue.get(n.id) ?? 0, whole));
     return {
       ...n,
       valueCents: value,

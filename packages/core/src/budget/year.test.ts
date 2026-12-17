@@ -154,6 +154,15 @@ describe("yearView months", () => {
     expect(view.totalCents).toBe(view.months.reduce((sum, m) => sum + m.cents, 0));
   });
 
+  it("shows whole-dollar month rows that add up to the once-rounded total", () => {
+    const view = yearView(snapshot, 2030, DEMO_TODAY, undefined, undefined, { whole: true });
+    const exact = yearView(snapshot, 2030, DEMO_TODAY);
+    expect(view.months.every((m) => m.cents % 100 === 0)).toBe(true);
+    expect(view.months.reduce((sum, m) => sum + m.cents, 0)).toBe(
+      Math.round(exact.totalCents / 100) * 100,
+    );
+  });
+
   it("shows the demo year as $11,920 and $1,053", () => {
     const view = yearView(snapshot, 2030, DEMO_TODAY, addDays(DEMO_TODAY, -365), "2030-12");
     expect(formatDollars(view.totalCents)).toBe("$11,920");

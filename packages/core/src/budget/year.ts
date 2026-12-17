@@ -1,5 +1,6 @@
 import { addDays, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
+import { apportionShown } from "../views/rounding.ts";
 import { flexibleAverage, flexibleSpentCents } from "./averages.ts";
 import { type BreakdownSlice, breakdownView } from "./hero.ts";
 
@@ -99,12 +100,18 @@ export const yearView = (
   today: IsoDate,
   historyFrom?: IsoDate,
   selected?: IsoMonth,
+  { whole = false }: { whole?: boolean } = {},
 ): YearView => {
-  const months = monthsOf(snapshot, year, today);
+  const exact = monthsOf(snapshot, year, today);
+  const shown = apportionShown(
+    exact.map((m) => m.cents),
+    whole,
+  );
+  const months = exact.map((m, i) => ({ month: m.month, cents: shown[i] ?? m.cents }));
   const avgMonth = averageMonthOf(year, today, selected);
   return {
     months,
-    totalCents: months.reduce((sum, m) => sum + m.cents, 0),
+    totalCents: exact.reduce((sum, m) => sum + m.cents, 0),
     avgCents: flexibleAverage(snapshot, avgMonth, today, historyFrom).monthCents,
     changes: yearChanges(snapshot, year, today, historyFrom),
   };
