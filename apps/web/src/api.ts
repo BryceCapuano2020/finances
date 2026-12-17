@@ -11,6 +11,12 @@ export class ApiError extends Error {
   }
 }
 
+export class NetworkError extends TypeError {
+  constructor() {
+    super("Offline");
+  }
+}
+
 export const REQUEST_TIMEOUT_MS = 20_000;
 
 const send = async (method: string, path: string, body?: unknown) => {
@@ -27,13 +33,13 @@ const send = async (method: string, path: string, body?: unknown) => {
     const text = await res.text();
     finishRequest(res);
     return { res, text };
-  } catch (e) {
+  } catch {
     if (controller.signal.aborted) {
       reportError("timeout", { surface: "fetch", status: 408 });
       throw new ApiError(408, "The request timed out");
     }
     reportError("network", { surface: "fetch" });
-    throw e;
+    throw new NetworkError();
   } finally {
     finishRequest();
     clearTimeout(timer);
@@ -71,9 +77,5 @@ export const putJson = <T>(path: string, body: unknown): Promise<T> =>
   request<T>("PUT", path, body);
 export const deleteJson = <T>(path: string): Promise<T> => request<T>("DELETE", path);
 
-const OFFLINE_MESSAGE = "Offline. Not saved.";
-
-export const errorMessage = (e: unknown): string => {
-  if (e instanceof TypeError) return OFFLINE_MESSAGE;
-  return e instanceof Error ? e.message : "Request failed";
-};
+export const errorMessage = (e: unknown): string =>
+  e instanceof Error ? e.message : "Request failed";

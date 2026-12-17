@@ -126,7 +126,7 @@ test.describe("agents page", () => {
     const cap = row(page, "Claude").getByLabel("Daily cap for Claude");
     await cap.fill("7000");
     await cap.press("Enter");
-    await expect(page.locator(".toast")).toHaveText(/Offline\. Not saved\./);
+    await expect(page.locator(".toast")).toHaveText("Offline");
     await expect(page.locator(".toast")).not.toContainText("Failed to fetch");
   });
 
