@@ -4,6 +4,8 @@ Every figure a screen shows is computed here, in integer cents. Web lays out and
 
 Rounding: each row rounds once to whole dollars. A total rounds its exact cent sum once. A difference subtracts exact cents, then rounds once. Pass `{ whole: false }` to keep exact cents.
 
+So each shown figure is within 50 cents of its exact value, with halves rounding away from zero. Shown parts can miss their shown total by at most $1 for every two parts: `100 × floor((n + 1) / 2)` cents for n parts. Income minus spent minus saved, once rounded, is off by at most $1. Calendar day totals are the exception: they split the rounded total by largest remainder, so they add up to it exactly. With `{ whole: false }` every part adds up exactly. The `*.property.test.ts` files check these rules.
+
 | Function | Input | Feeds |
 |---|---|---|
 | `planView` | snapshot, month, `{ showUnused, keep, whole, averages, today, historyFrom }` | Plan: sections (Fixed, Flexible, Non-monthly, Unplanned), rows (Plan, Rollover, Spent, Left, Over), section headers and top figures |
