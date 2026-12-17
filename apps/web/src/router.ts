@@ -111,9 +111,10 @@ export const subscribeLocation = (listener: Listener): (() => void) => {
 let cached: { hash: string; location: Location } | null = null;
 
 const snapshot = (): Location => {
-  if (cached?.hash === window.location.hash) return cached.location;
+  const hash = currentHash();
+  if (cached?.hash === hash) return cached.location;
   const location = readLocation();
-  cached = { hash: window.location.hash, location };
+  cached = { hash: currentHash(), location };
   return location;
 };
 
