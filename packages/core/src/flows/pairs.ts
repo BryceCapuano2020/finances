@@ -40,6 +40,10 @@ const score = (
   );
 };
 
+const ownName = (a: Account): string => (a.sourceName ?? a.name).toLowerCase();
+
+const optionalName = (a: Account | undefined): string | undefined => a && ownName(a);
+
 const hasTransferSignal = (
   out: Transaction,
   into: Transaction,
@@ -53,13 +57,13 @@ const hasTransferSignal = (
       TRANSFER_PROVIDER.test(t.providerCategory ?? "") ||
       (t.counterparty !== undefined &&
         ownNames.has(t.counterparty.toLowerCase()) &&
-        t.counterparty.toLowerCase() !== accounts.get(t.accountId)?.name.toLowerCase()),
+        t.counterparty.toLowerCase() !== optionalName(accounts.get(t.accountId))),
   );
 
 const candidates = (snapshot: Snapshot, free: Transaction[]): Candidate[] => {
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
   const accounts = new Map(snapshot.accounts.map((a) => [a.id, a]));
-  const ownNames = new Set(snapshot.accounts.map((a) => a.name.toLowerCase()));
+  const ownNames = new Set(snapshot.accounts.map(ownName));
   const rejected = new Set(snapshot.rejectedPairIds ?? []);
   const outflows = free.filter((t) => t.amountCents < 0);
   const inflows = free.filter((t) => t.amountCents > 0);

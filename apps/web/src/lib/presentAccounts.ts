@@ -5,5 +5,5 @@ export const presentAccounts = (snapshot: Snapshot): Snapshot => ({
   ...snapshot,
   accounts: snapshot.accounts
     .filter((a) => !a.hidden)
-    .map((a) => ({ ...a, name: accountDisplayName(a) })),
+    .map((a) => ({ ...a, sourceName: a.name, name: accountDisplayName(a) })),
 });

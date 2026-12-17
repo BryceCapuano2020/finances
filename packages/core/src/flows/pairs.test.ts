@@ -50,6 +50,18 @@ describe("findTransferPairs", () => {
     ).toHaveLength(1);
   });
 
+  it("matches the counterparty to the stored name when the view shows a display name", () => {
+    const named = out("o", "2026-12-01", { providerCategory: undefined, counterparty: "Savings" });
+    const shown = [
+      account({ id: "chk", name: "Bank 1001", sourceName: "Checking" }),
+      account({ id: "sav", name: "Bank 1002", sourceName: "Savings" }),
+    ];
+    const rows = [named, inn("i", "2026-12-02", { accountId: "sav" })];
+    expect(findTransferPairs(withSnapshot({ accounts: shown, transactions: rows }))).toHaveLength(
+      1,
+    );
+  });
+
   it("skips rejected pairs", () => {
     const rows = [out("o", "2026-12-01"), inn("i", "2026-12-02")];
     expect(findTransferPairs(snap(rows, { rejectedPairIds: ["pair:o:i"] }))).toEqual([]);
