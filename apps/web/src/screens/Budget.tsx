@@ -1,6 +1,7 @@
 import {
   addDays,
   autoBudget,
+  billsCardFigures,
   billsView,
   budgetFor,
   categoryAverages,
@@ -252,7 +253,7 @@ export const Budget = () => {
         ) : null}
         {group("flexible")}
         <FixedChecklist
-          section={sectionOf("fixed")}
+          figures={billsCardFigures(sectionOf("fixed"), bills)}
           rows={fixedRows}
           bills={bills.rows}
           month={month}

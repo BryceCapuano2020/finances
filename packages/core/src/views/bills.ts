@@ -6,7 +6,9 @@ import { shownCents, totalShownCents, type ViewOptions } from "./rounding.ts";
 const sum = (cents: number[]): number => cents.reduce((total, c) => total + c, 0);
 
 export interface BillRowView {
+  id: string;
   categoryId: string;
+  marked: boolean;
   name: string;
   dueDate: IsoDate;
   paid: boolean;
@@ -18,6 +20,8 @@ export interface BillRowView {
 
 export interface BillsView {
   rows: BillRowView[];
+  markedPaidCents: number;
+  markedCents: number;
   paidCents: number;
   leftCents: number;
   totalCents: number;
@@ -31,6 +35,7 @@ export const billsView = (
 ): BillsView => {
   const rows = billCardRows(snapshot, month, today);
   const paid = rows.filter((r) => r.paidCents !== null);
+  const marked = rows.filter((r) => r.marked);
   const dated = new Set(rows.map((r) => r.categoryId));
   // Planned fixed categories with no due date still count, as on the Bills card header.
   const undatedLeft = sum(
@@ -46,8 +51,18 @@ export const billsView = (
     whole,
   );
   return {
+    markedPaidCents: totalShownCents(
+      marked.map((r) => r.paidCents ?? 0),
+      whole,
+    ),
+    markedCents: totalShownCents(
+      marked.map((r) => r.paidCents ?? r.planCents),
+      whole,
+    ),
     rows: rows.map((r) => ({
+      id: r.id,
       categoryId: r.categoryId,
+      marked: r.marked === true,
       name: r.name,
       dueDate: r.dueDate,
       paid: r.paidCents !== null,
@@ -68,3 +83,11 @@ export const billsView = (
       ) + undatedLeft,
   };
 };
+
+export const billsCardFigures = (
+  fixed: { spentCents: number; plannedCents: number } | undefined,
+  view: BillsView,
+): { paidCents: number; totalCents: number } => ({
+  paidCents: (fixed?.spentCents ?? 0) + view.markedPaidCents,
+  totalCents: (fixed?.plannedCents ?? 0) + view.markedCents,
+});

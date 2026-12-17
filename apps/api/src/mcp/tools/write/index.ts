@@ -2,11 +2,11 @@ import type { ToolDef } from "../../contract.ts";
 import { saveSavedFilterTool } from "./filters.ts";
 import { importStatementTool } from "./import.ts";
 import {
-  addBillTool,
   decideTool,
   deleteItemTool,
   saveCategoryTool,
   saveTagTool,
+  setBillTool,
   setPlanTool,
   setPreferencesTool,
   updateAccountTool,
@@ -40,7 +40,7 @@ export const WRITE_TOOLS = [
   saveSavedFilterTool,
   updateAccountTool,
   decideTool,
-  addBillTool,
+  setBillTool,
   importStatementTool,
   deleteItemTool,
   undoChangeTool,

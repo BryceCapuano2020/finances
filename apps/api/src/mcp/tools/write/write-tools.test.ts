@@ -113,8 +113,8 @@ const CASES: Record<string, Case> = {
       insight: { key: "i0" },
     }),
   },
-  add_bill: {
-    args: () => ({ transaction_id: "t6" }),
+  set_bill: {
+    args: () => ({ transaction_id: "t6", is_bill: true }),
   },
   import_statement: {
     args: () => STATEMENT,
@@ -203,9 +203,9 @@ const logged = async (f: WriteFixture, id: string | null) => {
   return (listed.value as unknown as { rows: Logged[] }).rows.find((b) => b.change_id === id);
 };
 
-it("add_bill finds no charge outside the grant", async () => {
+it("set_bill finds no charge outside the grant", async () => {
   const f = await writeFixture();
-  const outcome = await f.call("add_bill", { transaction_id: "t3" }, SOME);
+  const outcome = await f.call("set_bill", { transaction_id: "t3", is_bill: true }, SOME);
   expect(outcome).toMatchObject({ ok: false, error: { code: "not_found" } });
 });
 

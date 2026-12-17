@@ -30,28 +30,26 @@ export const BillObject = ({ id, variant, onClose }: ObjectProps) => {
   const { snapshot, today } = useData();
   const toast = useToast();
   const editors = useBudgetEditors();
-  const { setRecurring } = useEditors();
+  const { setBill } = useEditors();
   const current = monthOf(today);
   const month = useLocation().params.get("month") ?? current;
   const target = useMemo(() => ({ kind: "bill" as const, id }), [id]);
-  const category = snapshot.categories.find((c) => c.id === id);
   const bill = useMemo(
     () => billView(coreSnapshot(snapshot), month, today, id, viewOptions()),
     [snapshot, month, today, id],
   );
-  if (!bill || !category)
-    return <CategoryMissing variant={variant} onClose={onClose} what={MISSING} />;
+  if (!bill) return <CategoryMissing variant={variant} onClose={onClose} what={MISSING} />;
+  const category = snapshot.categories.find((c) => c.id === bill.categoryId);
   const status = STATUS[bill.status];
   const StatusIcon = status.icon;
 
   const notABill = () => {
-    const streams = bill.streamIds;
     onClose();
-    Promise.all(streams.map((s) => setRecurring(s, false))).then(
+    setBill({ billId: id }, false).then(
       () =>
         toast.show(`${bill.name} is not a bill`, {
           label: "Undo",
-          run: () => Promise.all(streams.map((s) => setRecurring(s, true))),
+          run: () => setBill({ billId: id }, true),
         }),
       () => toast.show("Could not save. Try again."),
     );
@@ -62,7 +60,9 @@ export const BillObject = ({ id, variant, onClose }: ObjectProps) => {
       variant={variant}
       target={target}
       label={`${bill.name} bill`}
-      icon={<CategoryIcon name={category.name} group={category.group} size={22} />}
+      icon={
+        <CategoryIcon name={category?.name ?? bill.name} group={category?.group ?? ""} size={22} />
+      }
       name={bill.name}
       figure={{ label: bill.status === "paid" ? "Paid" : "Expected", cents: bill.shownCents }}
       onClose={onClose}
@@ -78,29 +78,36 @@ export const BillObject = ({ id, variant, onClose }: ObjectProps) => {
             {status.label}
           </span>
         </PropertyRow>
-        <PropertyRow label="Plan">
-          <PlanCell
-            name={bill.name}
-            cents={bill.editPlanCents}
-            readOnly={month < current}
-            onSave={(cents) => {
-              editors
-                .savePlanned(month, id, cents)
-                .catch(() => toast.show("Could not save the plan"));
-            }}
-          />
-        </PropertyRow>
-        <PropertyRow label="Category">
-          {variant === "page" ? (
-            <a href={`${categoryHref(id)}?month=${month}`} data-open-category={id}>
-              {category.name}
-            </a>
-          ) : (
-            <CategoryLink id={id} month={month}>
-              {category.name}
-            </CategoryLink>
-          )}
-        </PropertyRow>
+        {bill.marked ? null : (
+          <PropertyRow label="Plan">
+            <PlanCell
+              name={bill.name}
+              cents={bill.editPlanCents}
+              readOnly={month < current}
+              onSave={(cents) => {
+                editors
+                  .savePlanned(month, bill.categoryId, cents)
+                  .catch(() => toast.show("Could not save the plan"));
+              }}
+            />
+          </PropertyRow>
+        )}
+        {category ? (
+          <PropertyRow label="Category">
+            {variant === "page" ? (
+              <a
+                href={`${categoryHref(category.id)}?month=${month}`}
+                data-open-category={category.id}
+              >
+                {category.name}
+              </a>
+            ) : (
+              <CategoryLink id={category.id} month={month}>
+                {category.name}
+              </CategoryLink>
+            )}
+          </PropertyRow>
+        ) : null}
       </div>
       <ObjectSection title="Last payments">
         {bill.payments.length > 0 ? (

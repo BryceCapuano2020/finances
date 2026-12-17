@@ -78,7 +78,7 @@ describe("recurring marks and detected streams", () => {
 });
 
 describe("a rejected stream", () => {
-  it("reads as rejected so forecasts drop it and the panel can turn it back on", async () => {
+  it("reads as rejected so forecasts drop it , and a confirmed one reads as confirmed", async () => {
     const ledger = await setup();
     const stream = {
       id: "s1",
@@ -96,7 +96,7 @@ describe("a rejected stream", () => {
     const { recurring } = await ledger.snapshot("2026-01-01", "2026-12-31");
     expect(recurring).toEqual([
       { ...stream, source: "plaid", rejected: true },
-      { ...stream, source: "plaid", id: "s2" },
+      { ...stream, source: "plaid", id: "s2", confirmed: true },
     ]);
   });
 });
