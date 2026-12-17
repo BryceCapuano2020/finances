@@ -187,7 +187,13 @@ export const RuleEditor = ({
     afterRender.current?.();
     afterRender.current = null;
   });
-  useEffect(() => merchant.current?.focus(), []);
+  useEffect(() => {
+    const input = merchant.current;
+    if (!input) return;
+    input.focus({ preventScroll: true });
+    // WebKit does not always scroll on focus. scroll-margin keeps it above the tab bar.
+    input.scrollIntoView({ block: "nearest" });
+  }, []);
   const set = (patch: Partial<RuleDraft>) => onDraft({ ...draft, ...patch });
   const body = ruleFromDraft(draft);
   const criteria = criteriaFromDraft(draft);
