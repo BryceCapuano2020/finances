@@ -92,7 +92,7 @@ test.describe("link review", () => {
     await expect(bankRows).toHaveText([
       /Dec 9.*Bike Works/,
       /Dec 8.*Corner Deli/,
-      /Dec 30, 2029.*Gift Shop/,
+      /Dec 30, 2025.*Gift Shop/,
     ]);
   });
 

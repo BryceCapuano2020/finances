@@ -156,7 +156,7 @@ test.describe("phone", () => {
 
   test("tapping a day brings its list into view", async ({ page }) => {
     await openDemo(page, "/spending");
-    await page.locator('.cal-day[data-date="2030-12-04"]').click();
+    await page.locator('.cal-day[data-date="2026-12-04"]').click();
     const list = page.locator(".day-list", { hasText: "Dec 4" });
     await expect(list).toBeVisible();
     await expect
@@ -171,7 +171,7 @@ test.describe("phone", () => {
 test("a day click at 1440 does not scroll the page", async ({ page }) => {
   await sizeTo(page, 1440);
   await openDemo(page, "/spending");
-  await page.locator('.cal-day[data-date="2030-12-09"]').click();
+  await page.locator('.cal-day[data-date="2026-12-09"]').click();
   await page.waitForTimeout(700);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });

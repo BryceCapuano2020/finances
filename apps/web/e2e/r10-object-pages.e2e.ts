@@ -49,11 +49,11 @@ test("the merchant opens from a transaction, expands to a page and Back returns 
   await expect(panel.locator(".obj-history li").first()).not.toContainText("Corner Market");
   await expect(panel.locator("[data-actor='rule']")).toHaveCount(1);
   await panel.locator(".year-bar").nth(2).hover();
-  await expect(panel.locator(".obj-figure .label")).toHaveText("Mar 2030");
+  await expect(panel.locator(".obj-figure .label")).toHaveText("Mar 2026");
   await expect(page.getByRole("tooltip")).toHaveCount(0);
   await panel.locator(".obj-head").hover();
   await panel.locator(".year-bar").nth(4).focus();
-  await expect(panel.locator(".obj-figure .label")).toHaveText("May 2030");
+  await expect(panel.locator(".obj-figure .label")).toHaveText("May 2026");
   await panel.locator(".year-bar").nth(4).blur();
   await expect(panel.locator(".obj-figure .label")).toHaveText("Spent this month");
   await panel.getByRole("button", { name: "Weekly rhythm" }).click();

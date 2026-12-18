@@ -14,7 +14,7 @@ const heavySnapshot = () => {
   const template = demo.transactions[0];
   const spendCategories = demo.categories.filter((c) => c.kind === "expense").map((c) => c.id);
   if (!template || spendCategories.length === 0) throw new Error("fixture changed");
-  const end = Date.UTC(2030, 11, 10);
+  const end = Date.UTC(2026, 11, 10);
   const row = (id: string, i: number, over: object) => ({
     ...template,
     id,

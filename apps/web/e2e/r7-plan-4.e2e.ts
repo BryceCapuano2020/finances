@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { flexibleRowSums, goTo, openDemo } from "./helpers.ts";
 
-const JAN = "/budget?p=month:2031-01-01";
+const JAN = "/budget?p=month:2027-01-01";
 const group = (page: Page, name: string) => page.locator(`section.card[aria-label="${name}"]`);
 const row = (page: Page, name: string, category: string) =>
   group(page, name).locator("tbody tr").filter({ hasText: category });

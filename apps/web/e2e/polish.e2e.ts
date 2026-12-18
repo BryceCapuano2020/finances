@@ -64,7 +64,7 @@ test.describe("planned amount editing", () => {
     await expect(value).toHaveText(original);
     await value.click();
     await page.keyboard.type("1,500");
-    await page.getByRole("heading", { name: /December 2030/ }).click();
+    await page.getByRole("heading", { name: /December 2026/ }).click();
     await expect(value).toHaveText("$1,500");
   });
 });

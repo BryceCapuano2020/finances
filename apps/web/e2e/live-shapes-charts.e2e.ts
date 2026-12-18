@@ -42,16 +42,16 @@ const midMonthSnapshot = () => {
     ...base,
     categories: [...base.categories, ...smallCategories],
     transactions: [
-      tx("i1", "paycheck", 600000, "2030-09-05"),
-      tx("i2", "paycheck", 600000, "2030-10-05"),
-      tx("i3", "paycheck", 600000, "2030-11-05"),
-      tx("rent", "rent", -120000, "2030-12-01"),
-      tx("food", "groceries", -30000, "2030-12-03"),
-      tx("pend", "groceries", -2550, "2030-12-04", { pending: true }),
-      tx("refund", "groceries", 1500, "2030-12-05"),
-      tx("move", "transfer", -50000, "2030-12-06"),
-      tx("skip", "shopping", -9900, "2030-12-07", { countAsSpending: false }),
-      ...smallCategories.map((c, i) => tx(`s${i}`, c.id, -(300 + i * 40), "2030-12-08")),
+      tx("i1", "paycheck", 600000, "2026-09-05"),
+      tx("i2", "paycheck", 600000, "2026-10-05"),
+      tx("i3", "paycheck", 600000, "2026-11-05"),
+      tx("rent", "rent", -120000, "2026-12-01"),
+      tx("food", "groceries", -30000, "2026-12-03"),
+      tx("pend", "groceries", -2550, "2026-12-04", { pending: true }),
+      tx("refund", "groceries", 1500, "2026-12-05"),
+      tx("move", "transfer", -50000, "2026-12-06"),
+      tx("skip", "shopping", -9900, "2026-12-07", { countAsSpending: false }),
+      ...smallCategories.map((c, i) => tx(`s${i}`, c.id, -(300 + i * 40), "2026-12-08")),
     ],
   };
 };
@@ -124,7 +124,7 @@ for (const size of [
         type: "investment" as const,
         subtype: "brokerage",
         balanceCents,
-        updatedAt: "2030-12-10T00:00:00Z",
+        updatedAt: "2026-12-10T00:00:00Z",
       });
       const bal = (accountId: string, date: string, balanceCents: number) => ({
         accountId,
@@ -135,19 +135,19 @@ for (const size of [
         {
           accounts: [account("a1b2", 1_100_000), account("c3d4", 400_000)],
           balances: [
-            bal("a1b2", "2030-03-01", 1_000_000),
-            bal("a1b2", "2030-06-01", 1_040_000),
-            bal("a1b2", "2030-12-08", 1_050_000),
+            bal("a1b2", "2026-03-01", 1_000_000),
+            bal("a1b2", "2026-06-01", 1_040_000),
+            bal("a1b2", "2026-12-08", 1_050_000),
           ],
           flows: [],
           prices: [
-            { symbol: "SPY", date: "2029-12-28", closeCents: 40_000 },
-            { symbol: "SPY", date: "2030-06-03", closeCents: 44_000 },
-            { symbol: "SPY", date: "2030-12-01", closeCents: 46_000 },
+            { symbol: "SPY", date: "2025-12-28", closeCents: 40_000 },
+            { symbol: "SPY", date: "2026-06-03", closeCents: 44_000 },
+            { symbol: "SPY", date: "2026-12-01", closeCents: 46_000 },
           ],
         },
-        "2029-12-10",
-        "2030-12-10",
+        "2025-12-10",
+        "2026-12-10",
       );
       await openLive(page, "/wealth", {
         "GET /api/investments/performance": (r) => r.fulfill(json(payload)),

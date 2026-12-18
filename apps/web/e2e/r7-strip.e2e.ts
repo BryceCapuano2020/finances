@@ -27,29 +27,29 @@ test.describe("period controls placement", () => {
   }
 
   test("cash flow names its period", async ({ page }) => {
-    await openDemo(page, "/spending?view=cashflow&p=month:2030-11-01");
-    await expect(title(page)).toHaveText("November 2030");
+    await openDemo(page, "/spending?view=cashflow&p=month:2026-11-01");
+    await expect(title(page)).toHaveText("November 2026");
   });
 });
 
 test.describe("period titles", () => {
   test("every kind names the year", async ({ page }) => {
-    await openDemo(page, "/spending?p=month:2030-12-01");
-    await expect(title(page)).toHaveText("December 2030");
-    await openDemo(page, "/spending?p=week:2030-12-02");
-    await expect(title(page)).toHaveText("Dec 2 to Dec 8, 2030");
-    await openDemo(page, "/spending?p=day:2030-12-09");
-    await expect(title(page)).toHaveText("Mon, Dec 9, 2030");
-    await openDemo(page, "/spending?p=year:2030-01-01");
-    await expect(title(page)).toHaveText("2030");
-    await openDemo(page, "/budget?p=month:2029-12-01");
-    await expect(title(page)).toHaveText("December 2029");
+    await openDemo(page, "/spending?p=month:2026-12-01");
+    await expect(title(page)).toHaveText("December 2026");
+    await openDemo(page, "/spending?p=week:2026-12-07");
+    await expect(title(page)).toHaveText("Dec 7 to Dec 13, 2026");
+    await openDemo(page, "/spending?p=day:2026-12-09");
+    await expect(title(page)).toHaveText("Wed, Dec 9, 2026");
+    await openDemo(page, "/spending?p=year:2026-01-01");
+    await expect(title(page)).toHaveText("2026");
+    await openDemo(page, "/budget?p=month:2025-12-01");
+    await expect(title(page)).toHaveText("December 2025");
   });
 });
 
 test.describe("period limits", () => {
   test("focus stays on Previous at the first limit", async ({ page }) => {
-    await openDemo(page, "/budget?p=month:2029-12-01");
+    await openDemo(page, "/budget?p=month:2025-12-01");
     const prev = controls(page).getByRole("button", { name: "Previous period" });
     await prev.focus();
     await page.keyboard.press("Enter");
@@ -60,16 +60,16 @@ test.describe("period limits", () => {
 
 test.describe("plan is monthly", () => {
   test("offers Month only and opens the month holding a week, day or year", async ({ page }) => {
-    await openDemo(page, "/budget?p=week:2030-11-25");
+    await openDemo(page, "/budget?p=week:2026-11-25");
     await expect(controls(page).getByRole("group", { name: "Period" })).toHaveCount(0);
     await expect(controls(page).getByRole("button")).toHaveCount(2);
-    await expect(title(page)).toHaveText("November 2030");
-    await openDemo(page, "/budget?p=day:2030-11-20");
-    await expect(title(page)).toHaveText("November 2030");
-    await openDemo(page, "/budget?p=year:2030-01-01");
-    await expect(title(page)).toHaveText("December 2030");
-    await openDemo(page, "/budget?p=year:2029-01-01");
-    await expect(title(page)).toHaveText("December 2029");
+    await expect(title(page)).toHaveText("November 2026");
+    await openDemo(page, "/budget?p=day:2026-11-20");
+    await expect(title(page)).toHaveText("November 2026");
+    await openDemo(page, "/budget?p=year:2026-01-01");
+    await expect(title(page)).toHaveText("December 2026");
+    await openDemo(page, "/budget?p=year:2025-01-01");
+    await expect(title(page)).toHaveText("December 2025");
   });
 });
 
@@ -79,29 +79,29 @@ test.describe("calendar and day list", () => {
     await expect(page.locator(".cal-head span").first()).toHaveText("Mon");
     const first = page.locator(".cal-grid > *").first();
     await expect(first).toHaveClass(/cal-blank/);
-    await expect(page.locator('.cal-day[data-date="2030-12-01"]')).toBeVisible();
-    const sun = await page.locator('.cal-day[data-date="2030-12-01"]').boundingBox();
-    const mon = await page.locator('.cal-day[data-date="2030-12-02"]').boundingBox();
+    await expect(page.locator('.cal-day[data-date="2026-12-01"]')).toBeVisible();
+    const sun = await page.locator('.cal-day[data-date="2026-12-06"]').boundingBox();
+    const mon = await page.locator('.cal-day[data-date="2026-12-07"]').boundingBox();
     expect(sun?.x ?? 0).toBeGreaterThan(mon?.x ?? 0);
   });
 
   test("a calendar pick in Day mode moves the period and the list agrees", async ({ page }) => {
-    await openDemo(page, "/spending?p=day:2030-12-05");
-    await page.locator('.cal-day[data-date="2030-12-08"]').click();
-    await expect(page).toHaveURL(/p=day:2030-12-08/);
-    await expect(title(page)).toHaveText("Sun, Dec 8, 2030");
-    await expect(page.locator(".day-list h2")).toHaveText("Sun, Dec 8");
+    await openDemo(page, "/spending?p=day:2026-12-05");
+    await page.locator('.cal-day[data-date="2026-12-08"]').click();
+    await expect(page).toHaveURL(/p=day:2026-12-08/);
+    await expect(title(page)).toHaveText("Tue, Dec 8, 2026");
+    await expect(page.locator(".day-list h2")).toHaveText("Tue, Dec 8");
   });
 
   test("a week lists every day of the week and marks it", async ({ page }) => {
-    await openDemo(page, "/spending?p=week:2030-12-02");
+    await openDemo(page, "/spending?p=week:2026-11-30");
     await expect(page.locator('.cal-day[aria-pressed="true"]')).toHaveCount(7);
-    await expect(page.locator(".day-list h2").first()).toHaveText("Sun, Dec 8");
-    await expect(page.locator(".day-list h2").last()).toHaveText("Mon, Dec 2");
+    await expect(page.locator(".day-list h2").first()).toHaveText("Sun, Dec 6");
+    await expect(page.locator(".day-list h2").last()).toHaveText("Mon, Nov 30");
   });
 
   test("a year has no month calendar or day list and shows its total once", async ({ page }) => {
-    await openDemo(page, "/spending?p=year:2030-01-01");
+    await openDemo(page, "/spending?p=year:2026-01-01");
     await expect(page.locator(".hero-number")).toBeVisible();
     await expect(page.locator(".calendar")).toHaveCount(0);
     await expect(page.locator(".day-list")).toHaveCount(0);
@@ -110,11 +110,11 @@ test.describe("calendar and day list", () => {
   });
 
   test("pay stays out of the Transfers group", async ({ page }) => {
-    await openDemo(page, "/spending?p=day:2030-12-02");
+    await openDemo(page, "/spending?p=day:2026-12-02");
     const list = page.locator(".day-list");
     await expect(list).toContainText("Northwind Payroll");
     await expect(list.getByRole("button", { name: /Transfers/ })).toHaveCount(0);
-    await openDemo(page, "/spending?p=day:2030-12-07");
+    await openDemo(page, "/spending?p=day:2026-12-07");
     const group = page.locator(".day-list").getByRole("button", { name: /Transfers/ });
     await group.click();
     const amount = await group.locator(".num").last().boundingBox();
@@ -137,7 +137,7 @@ test.describe("calendar and day list", () => {
   test("future days are outlined, not filled", async ({ page }) => {
     await openDemo(page, "/spending");
     const bg = await page
-      .locator('.cal-day[data-date="2030-12-12"]')
+      .locator('.cal-day[data-date="2026-12-12"]')
       .evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(bg).toBe("rgba(0, 0, 0, 0)");
   });

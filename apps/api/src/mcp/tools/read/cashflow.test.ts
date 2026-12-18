@@ -28,12 +28,12 @@ type Month = {
 const months = (data: Record<string, unknown>) => data.months as Month[];
 
 it("lists each month with exact cents from the cash flow views", async () => {
-  const { data } = await call(getCashFlow, { from_month: "2030-10", to_month: "2030-12" });
-  expect(months(data).map((m) => m.month)).toEqual(["2030-10", "2030-11", "2030-12"]);
+  const { data } = await call(getCashFlow, { from_month: "2026-10", to_month: "2026-12" });
+  expect(months(data).map((m) => m.month)).toEqual(["2026-10", "2026-11", "2026-12"]);
   expect(validateOutput(getCashFlow, data)).toBe(null);
   const exact = await call(
     getCashFlow,
-    { from_month: "2030-10", to_month: "2030-12" },
+    { from_month: "2026-10", to_month: "2026-12" },
     withCents(false, oddCents),
   );
   expect(
@@ -43,10 +43,10 @@ it("lists each month with exact cents from the cash flow views", async () => {
 });
 
 it("refuses a backwards or oversized range", async () => {
-  expect((await call(getCashFlow, { from_month: "2030-12", to_month: "2030-10" })).isError).toBe(
+  expect((await call(getCashFlow, { from_month: "2026-12", to_month: "2026-10" })).isError).toBe(
     true,
   );
-  expect((await call(getCashFlow, { from_month: "2020-01", to_month: "2030-12" })).isError).toBe(
+  expect((await call(getCashFlow, { from_month: "2020-01", to_month: "2026-12" })).isError).toBe(
     true,
   );
 });

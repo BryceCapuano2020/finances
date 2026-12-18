@@ -23,14 +23,14 @@ const link = (over: Partial<ChangeRow>): ChangeRow =>
     before: null,
     after: on,
     label: "Corner Bistro ← Sam Poe",
-    date: "2030-12-04",
+    date: "2026-12-04",
     amountCents: 4000,
     ...over,
   }) as ChangeRow;
 
 const made = (id: string, minute: number, rows: ChangeRow[]): ChangeBatch => ({
   id,
-  at: `2030-12-10T10:${String(59 - minute).padStart(2, "0")}:00Z`,
+  at: `2026-12-10T10:${String(59 - minute).padStart(2, "0")}:00Z`,
   actor: { kind: "user" },
   rows,
 });
@@ -65,7 +65,7 @@ const SEEDED: ChangeBatch[] = [
       before: null,
       after: on,
       label: "Everyday Checking → Rainy Day Savings",
-      date: "2030-12-05",
+      date: "2026-12-05",
       amountCents: -50000,
     },
   ]),
@@ -77,7 +77,7 @@ const SEEDED: ChangeBatch[] = [
       before: null,
       after: on,
       label: "Rainy Day Savings ← Everyday Checking",
-      date: "2030-12-05",
+      date: "2026-12-05",
       amountCents: 50000,
     },
   ]),

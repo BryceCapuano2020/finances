@@ -23,8 +23,8 @@ describe("projectedSpendCents", () => {
     expect(projected ?? 0).toBeGreaterThan(spent);
   });
   it("is null for a past or an upcoming month", () => {
-    expect(projectedSpendCents(snapshot, "2030-11", DEMO_TODAY)).toBeNull();
-    expect(projectedSpendCents(snapshot, "2031-01", DEMO_TODAY)).toBeNull();
+    expect(projectedSpendCents(snapshot, "2026-11", DEMO_TODAY)).toBeNull();
+    expect(projectedSpendCents(snapshot, "2027-01", DEMO_TODAY)).toBeNull();
   });
   it("is what projected cash flow spends", () => {
     const flow = cashFlow(snapshot, `${month}-01`, `${month}-31`, {
@@ -47,9 +47,9 @@ describe("rangeAverages", () => {
     }
   });
   it("prorates a week by days, never adds whole months", () => {
-    const week = rangeAverages(snapshot, "2030-11-25", "2030-12-01", DEMO_TODAY);
-    const nov = categoryAverages(snapshot, "2030-11", DEMO_TODAY);
-    const dec = categoryAverages(snapshot, "2030-12", DEMO_TODAY);
+    const week = rangeAverages(snapshot, "2026-11-25", "2026-12-01", DEMO_TODAY);
+    const nov = categoryAverages(snapshot, "2026-11", DEMO_TODAY);
+    const dec = categoryAverages(snapshot, "2026-12", DEMO_TODAY);
     for (const [id, a] of week) {
       const n = nov.find((x) => x.categoryId === id)?.avgMonthCents ?? 0;
       const d = dec.find((x) => x.categoryId === id)?.avgMonthCents ?? 0;
@@ -78,7 +78,7 @@ describe("the average is the sum of the category averages", () => {
     pick: "avgMonthCents" | "avgToDateCents",
   ) => rows.reduce((total, a) => total + a[pick], 0);
 
-  it.each(["2030-11", "2030-12", "2031-01"])("for flexible spending in %s", (m) => {
+  it.each(["2026-11", "2026-12", "2027-01"])("for flexible spending in %s", (m) => {
     const flexible = includedFlexible(snapshot);
     const cmp = comparePeriod(flexible, periodOf("month", `${m}-01`), DEMO_TODAY, "usual");
     const rows = categoryAverages(flexible, m, DEMO_TODAY);
@@ -130,7 +130,7 @@ describe("projected flexible", () => {
 
 describe("rangeAverages for a finished month", () => {
   it("reads by-today as the whole average for every category", () => {
-    const averages = rangeAverages(snapshot, "2030-11-01", "2030-11-30", "2030-11-30");
+    const averages = rangeAverages(snapshot, "2026-11-01", "2026-11-30", "2026-11-30");
     const groceries = averages.get("groceries");
     expect(groceries?.avgCents).toBeGreaterThan(0);
     for (const a of averages.values()) expect(a.toDateCents).toBe(a.avgCents);
@@ -172,13 +172,13 @@ describe("bills due", () => {
   });
 
   it("projects the gas and electric bill into January from its history", () => {
-    const due = calendarMonth(snapshot, "2031-01", DEMO_TODAY).find((d) => d.date === "2031-01-09");
+    const due = calendarMonth(snapshot, "2027-01", DEMO_TODAY).find((d) => d.date === "2027-01-09");
     expect(due?.bills).toMatchObject([{ categoryId: "utilities" }]);
-    const total = [...upcomingBillCents(snapshot, "2031-01", DEMO_TODAY).values()].reduce(
+    const total = [...upcomingBillCents(snapshot, "2027-01", DEMO_TODAY).values()].reduce(
       (a, b) => a + b,
       0,
     );
-    expect(billsLeftCents(snapshot, "2031-01", DEMO_TODAY)).toBe(total);
+    expect(billsLeftCents(snapshot, "2027-01", DEMO_TODAY)).toBe(total);
     expect(total).toBeGreaterThan(220100);
   });
 });

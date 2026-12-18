@@ -11,7 +11,7 @@ test.describe("data after in-app navigation", () => {
     await main(page)
       .getByRole("link", { name: /^Budget/ })
       .click();
-    await expect(page.locator("main h1")).toHaveText("December 2030");
+    await expect(page.locator("main h1")).toHaveText("December 2026");
     await expect(page.locator(".plan-row").first()).toBeVisible();
     await expect(page.getByRole("region", { name: "Sinking funds" })).toBeVisible();
   });
@@ -36,7 +36,7 @@ test.describe("data after in-app navigation", () => {
     await main(page)
       .getByRole("link", { name: /^Budget/ })
       .click();
-    await expect(page.locator("main h1")).toHaveText("December 2030");
+    await expect(page.locator("main h1")).toHaveText("December 2026");
     await expect(page.locator(".plan-row").first()).toBeVisible();
   });
 

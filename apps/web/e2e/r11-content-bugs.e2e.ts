@@ -13,7 +13,7 @@ test.describe("spending year view", () => {
   test("drops the calendar and day list and shows the year total once", async ({ page }) => {
     await openDemo(page, "/spending");
     await page.getByRole("button", { name: "Year", exact: true }).click();
-    await expect(page.locator(".dash-bar h1")).toHaveText("2030");
+    await expect(page.locator(".dash-bar h1")).toHaveText("2026");
     await expect(page.locator(".calendar")).toHaveCount(0);
     await expect(page.locator(".day-list")).toHaveCount(0);
     const total = (await page.locator(".hero-number").innerText()).trim();
@@ -33,11 +33,11 @@ test.describe("spending year view", () => {
       }).observe(document.body, { childList: true, subtree: true, characterData: true });
     });
     await page.getByRole("button", { name: "Previous period" }).click();
-    await expect(page.locator(".dash-bar h1")).toHaveText("November 2030");
+    await expect(page.locator(".dash-bar h1")).toHaveText("November 2026");
     const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
     for (const entry of seen) {
       const [heading, list] = entry.split("|");
-      if (heading === "November 2030" && list && list !== "Recent") expect(list).toMatch(/Nov/);
+      if (heading === "November 2026" && list && list !== "Recent") expect(list).toMatch(/Nov/);
     }
   });
 });

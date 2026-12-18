@@ -91,7 +91,7 @@ test.describe("date fields", () => {
     await page.getByRole("searchbox", { name: "Search" }).fill("market");
     await page.getByRole("button", { name: "More filters" }).click();
     const from = page.getByLabel("From", { exact: true });
-    await from.fill("2030-02-30");
+    await from.fill("2026-02-30");
     await from.blur();
     await expect(from).toHaveAttribute("aria-invalid", "true");
     await page.getByRole("button", { name: "Clear", exact: true }).click();
@@ -102,23 +102,23 @@ test.describe("date fields", () => {
     await openDemo(page, route);
     await page.getByRole("button", { name: "More filters" }).click();
     const from = page.getByLabel("From", { exact: true });
-    await from.fill("2030-12-02");
+    await from.fill("2026-12-02");
     await from.press("Enter");
-    await expect(page).toHaveURL(/from=2030-12-02/);
+    await expect(page).toHaveURL(/from=2026-12-02/);
     await expect(from).toBeFocused();
-    await from.fill("2030-11-01");
+    await from.fill("2026-11-01");
     await from.press("Escape");
     await expect(from).toBeFocused();
-    await expect(page).toHaveURL(/from=2030-12-02/);
+    await expect(page).toHaveURL(/from=2026-12-02/);
   });
 
   test("Enter and Escape keep focus in the sinking fund date", async ({ page }) => {
     await openDemo(page, "/budget");
     const date = page.getByLabel("Due date for Travel");
-    await date.fill("2031-03-04");
+    await date.fill("2027-03-04");
     await date.press("Enter");
     await expect(date).toBeFocused();
-    await date.fill("2031-05-06");
+    await date.fill("2027-05-06");
     await date.press("Escape");
     await expect(date).toBeFocused();
   });

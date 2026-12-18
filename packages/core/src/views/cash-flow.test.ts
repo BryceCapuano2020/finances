@@ -343,7 +343,7 @@ describe("cashFlowViews projected fill", () => {
 
 describe("cashFlowViews usual by today", () => {
   const demo = demoSnapshot();
-  for (const month of ["2030-12", "2030-11"]) {
+  for (const month of ["2026-12", "2026-11"]) {
     const views = cashFlowViews(demo, `${month}-01`, `${month}-31`, DEMO_TODAY);
     for (const mode of ["soFar", "projected"] as const) {
       it(`is null when it equals the average, ${month} ${mode}`, () => {
@@ -355,7 +355,7 @@ describe("cashFlowViews usual by today", () => {
   }
 
   it("keeps the change on the usual even when the usual is hidden", () => {
-    const views = cashFlowViews(demo, "2030-11-01", "2030-11-30", DEMO_TODAY);
+    const views = cashFlowViews(demo, "2026-11-01", "2026-11-30", DEMO_TODAY);
     const housing = views.soFar.nodes.find((n) => n.id === "group:Housing");
     expect(housing?.usualCents).toBeNull();
     expect(housing?.hasUsual).toBe(true);

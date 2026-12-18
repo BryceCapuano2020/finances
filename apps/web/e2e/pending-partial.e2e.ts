@@ -14,7 +14,7 @@ for (const size of [
     });
 
     test("a past period has no partial label", async ({ page }) => {
-      await openDemo(page, "/spending?p=month:2030-11-01");
+      await openDemo(page, "/spending?p=month:2026-11-01");
       await expect(page.locator(".spend-chart")).toBeVisible();
       await expect(page.locator(".spend-partial")).toHaveCount(0);
     });

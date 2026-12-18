@@ -2,7 +2,7 @@ import { billsView, DEMO_TODAY, demoSnapshot } from "@finances/core";
 import { expect, type Page, test } from "@playwright/test";
 import { flexibleCents, flexibleRowSums, goTo, openDemo } from "./helpers.ts";
 
-const NOV = "/budget?p=month:2030-11-01";
+const NOV = "/budget?p=month:2026-11-01";
 const group = (page: Page, name: string) => page.locator(`section.card[aria-label="${name}"]`);
 const row = (page: Page, name: string, category: string) =>
   group(page, name).locator("tbody tr").filter({ hasText: category });
@@ -52,7 +52,7 @@ test("a $0 plan on Gym keeps the row and the focus, and Bills left leaves quarte
   await expect(gym).toHaveCount(1);
   await expect(gym.getByRole("button", { name: "Set plan for Gym" })).toBeFocused();
   expect(cents(await tileValue(page, "Bills left"))).toBe(
-    billsView(demoSnapshot(), "2030-12", DEMO_TODAY).leftCents,
+    billsView(demoSnapshot(), "2026-12", DEMO_TODAY).leftCents,
   );
 });
 

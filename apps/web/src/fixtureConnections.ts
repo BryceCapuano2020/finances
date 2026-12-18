@@ -8,8 +8,8 @@ export const demoConnections = (): AgentConnection[] => [
     scopes: ["ledger:read", "ledger:write"],
     daily_row_cap: 5000,
     rows_today: 1240,
-    created_at: "2030-12-02T10:00:00Z",
-    last_used_at: "2030-12-10T07:58:00Z",
+    created_at: "2026-12-02T10:00:00Z",
+    last_used_at: "2026-12-10T07:58:00Z",
   },
   {
     id: "conn2",
@@ -18,7 +18,7 @@ export const demoConnections = (): AgentConnection[] => [
     scopes: ["ledger:read"],
     daily_row_cap: 5000,
     rows_today: 0,
-    created_at: "2030-12-04T10:00:00Z",
-    last_used_at: "2030-12-06T15:30:00Z",
+    created_at: "2026-12-04T10:00:00Z",
+    last_used_at: "2026-12-06T15:30:00Z",
   },
 ];

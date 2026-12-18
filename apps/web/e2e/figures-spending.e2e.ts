@@ -27,7 +27,7 @@ import { openDemo, openNetInDemo } from "./helpers.ts";
 
 test.use({ timezoneId: "UTC", viewport: { width: 1440, height: 900 } });
 
-const MONTH = "2030-12";
+const MONTH = "2026-12";
 const period = periodOf("month", `${MONTH}-01`);
 const historyFrom = addDays(DEMO_TODAY, -365);
 const snapshot = demoSnapshot() as unknown as Snapshot;

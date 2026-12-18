@@ -54,13 +54,13 @@ test.describe("activity groups", () => {
             batches: [
               {
                 id: "u1",
-                at: "2030-12-10T08:00:00Z",
+                at: "2026-12-10T08:00:00Z",
                 actor: { kind: "user" },
                 undoes: "c2",
                 rows: [],
               },
-              goalEdit("c2", "2030-12-09T08:00:00Z", "Trip 2", "Trip 3"),
-              goalEdit("c1", "2030-12-09T07:00:00Z", "Trip", "Trip 2"),
+              goalEdit("c2", "2026-12-09T08:00:00Z", "Trip 2", "Trip 3"),
+              goalEdit("c1", "2026-12-09T07:00:00Z", "Trip", "Trip 2"),
             ],
             next: null,
           },
