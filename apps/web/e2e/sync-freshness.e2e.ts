@@ -17,7 +17,7 @@ const account = (id: string, institution: string, source: Account["source"]): Ac
   type: "cash",
   subtype: "",
   balanceCents: 500_000,
-  updatedAt: "2030-12-09T22:00:00Z",
+  updatedAt: "2026-12-09T22:00:00Z",
 });
 
 const item = (institutionName: string, lastSyncedAt: string) => ({
@@ -30,7 +30,7 @@ const item = (institutionName: string, lastSyncedAt: string) => ({
 const history = (accountId: string, count: number) =>
   Array.from({ length: count }, (_, i) => ({
     accountId,
-    date: `2030-12-0${i + 1}`,
+    date: `2026-12-0${i + 1}`,
     balanceCents: 400_000 + i * 10_000,
   }));
 
@@ -42,15 +42,15 @@ const open = (page: Page, route: string, accounts: Account[], rows = history("no
     "GET /api/sync-status": respond(200, {
       plaid: {
         ...demoSyncs().plaid,
-        finishedAt: "2030-12-10T11:55:00Z",
+        finishedAt: "2026-12-10T11:55:00Z",
         ok: true,
       },
     }),
     "GET /api/plaid/items": respond(200, {
       items: [
-        item("Example Bank", "2030-12-10T10:00:00Z"),
-        item("Venmo", "2030-12-10T09:00:00Z"),
-        item("Sample Card", "2030-12-10T09:00:00Z"),
+        item("Example Bank", "2026-12-10T10:00:00Z"),
+        item("Venmo", "2026-12-10T09:00:00Z"),
+        item("Sample Card", "2026-12-10T09:00:00Z"),
       ],
     }),
     "GET /api/plaid/logos": respond(200, { "Sample Card": `data:image/png;base64,${PIXEL}` }),

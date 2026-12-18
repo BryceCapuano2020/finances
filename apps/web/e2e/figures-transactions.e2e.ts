@@ -18,7 +18,7 @@ import { openLive } from "./liveApi.ts";
 
 test.use({ timezoneId: "UTC", viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
 
-const MONTH = "2030-12";
+const MONTH = "2026-12";
 const snapshot = demoSnapshot();
 
 const spentValue = (page: Page) => page.locator('.hero-fig:has-text("Spent in") .value');
@@ -45,7 +45,7 @@ const breakdownAmount = async (page: Page, demo: string, name: string) => {
   return row.locator(":scope > .amount");
 };
 
-test("check 8: Spent in Dec 2030 for Groceries equals core and the Breakdown row", async ({
+test("check 8: Spent in Dec 2026 for Groceries equals core and the Breakdown row", async ({
   page,
 }) => {
   await openDemo(page, `/spending/transactions?cat=groceries&counted=${MONTH}`);

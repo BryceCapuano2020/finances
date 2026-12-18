@@ -10,7 +10,7 @@ import {
 import { expect, test } from "@playwright/test";
 import { goTo, openDemo } from "./helpers.ts";
 
-const MONTH = "month:2030-12-01";
+const MONTH = "month:2026-12-01";
 const core = headlineFigures(demoSnapshot(), DEMO_TODAY, addDays(DEMO_TODAY, -365));
 
 test("Spending shows the core headline figures", async ({ page }) => {

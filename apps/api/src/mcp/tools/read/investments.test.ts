@@ -5,7 +5,7 @@ import { investmentInput } from "../../../db/investment-input.ts";
 import { getInvestments } from "./investments.ts";
 import { validateOutput } from "./testing.ts";
 
-const FROM = "2030-06-01";
+const FROM = "2026-06-01";
 
 it("returns the performance the Wealth screen shows", async () => {
   const { data } = await call(getInvestments, { from: FROM, to: DEMO_TODAY });

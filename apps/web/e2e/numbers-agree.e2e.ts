@@ -75,13 +75,13 @@ test.describe("numbers agree", () => {
       ...s,
       preferences: { ...s.preferences, planCompare: "plan" } as Snapshot["preferences"],
       budget: s.budget.map((l) =>
-        l.month === "2030-12" && l.categoryId === "groceries"
+        l.month === "2026-12" && l.categoryId === "groceries"
           ? { ...l, plannedCents: 20_000, rolloverCents: -26_300 }
           : l,
       ),
       transactions: [
-        ...s.transactions.filter((t) => !(t.categoryId === "groceries" && t.date >= "2030-12")),
-        tx("big", "2030-12-02", -44_500),
+        ...s.transactions.filter((t) => !(t.categoryId === "groceries" && t.date >= "2026-12")),
+        tx("big", "2026-12-02", -44_500),
       ],
     }));
     await expect(cell(page, "Flexible", "Groceries", "Rollover")).toHaveText("-$263 rollover");
@@ -153,7 +153,7 @@ test.describe("numbers agree", () => {
 
   test("5: future bills stay muted and apart from day spending", async ({ page }) => {
     await openDemo(page, "/spending");
-    await expect(page.locator('.cal-day[data-date="2030-12-22"] .cal-amt')).toHaveClass(/muted/);
+    await expect(page.locator('.cal-day[data-date="2026-12-22"] .cal-amt')).toHaveClass(/muted/);
   });
 
   test("5: a calendar day is the sum of its rows, so days may differ from the Breakdown total", async ({
@@ -162,10 +162,10 @@ test.describe("numbers agree", () => {
     await live(page, "/spending", (s) => ({
       ...s,
       transactions: [
-        ...s.transactions.filter((t) => t.date < "2030-12" || t.date > "2030-12-31"),
-        tx("d1", "2030-12-02", -1_050),
-        tx("d2", "2030-12-03", -1_050),
-        tx("d3", "2030-12-04", -1_050),
+        ...s.transactions.filter((t) => t.date < "2026-12" || t.date > "2026-12-31"),
+        tx("d1", "2026-12-02", -1_050),
+        tx("d2", "2026-12-03", -1_050),
+        tx("d3", "2026-12-04", -1_050),
       ],
     }));
     await expect(page.locator("section.breakdown .total")).toHaveText("$32");
@@ -219,7 +219,7 @@ test.describe("numbers agree", () => {
       ...s,
       preferences: { ...s.preferences, planCompare: "plan" } as Snapshot["preferences"],
       transactions: s.transactions.map((t) =>
-        t.categoryId === "gym" && t.date === "2030-12-03" ? { ...t, amountCents: -44_950 } : t,
+        t.categoryId === "gym" && t.date === "2026-12-03" ? { ...t, amountCents: -44_950 } : t,
       ),
     }));
     const gym = planRow(page, "Bills", "Gym");
@@ -233,16 +233,16 @@ test.describe("numbers agree", () => {
     await live(page, "/spending", (s) => ({
       ...s,
       transactions: [
-        ...s.transactions.filter((t) => t.date !== "2030-12-04"),
-        tx("a", "2030-12-04", -250),
-        tx("b", "2030-12-04", -149),
-        tx("c", "2030-12-04", -150),
+        ...s.transactions.filter((t) => t.date !== "2026-12-04"),
+        tx("a", "2026-12-04", -250),
+        tx("b", "2026-12-04", -149),
+        tx("c", "2026-12-04", -150),
       ],
     }));
-    await page.locator('.cal-day[data-date="2030-12-04"]').click();
+    await page.locator('.cal-day[data-date="2026-12-04"]').click();
     const list = page.locator('section.day-list[aria-label="Selected day"]');
     await expect(list.locator(".total")).toHaveText("$6");
-    await expect(page.locator('.cal-day[data-date="2030-12-04"] .cal-amt')).toHaveText("$6");
+    await expect(page.locator('.cal-day[data-date="2026-12-04"] .cal-amt')).toHaveText("$6");
     await expect(list.locator("li", { hasText: "Synth a" }).locator(".num")).toHaveText("$3");
     await expect(list.locator("li", { hasText: "Synth b" }).locator(".num")).toHaveText("$1");
     await expect(list.locator("li", { hasText: "Synth c" }).locator(".num")).toHaveText("$2");
@@ -256,13 +256,13 @@ test.describe("numbers agree", () => {
     await live(page, "/transactions", (s) => ({
       ...s,
       transactions: [
-        ...s.transactions.filter((t) => t.date !== "2030-12-04"),
-        tx("a", "2030-12-04", -163),
-        tx("b", "2030-12-04", -163),
-        tx("c", "2030-12-04", -163),
+        ...s.transactions.filter((t) => t.date !== "2026-12-04"),
+        tx("a", "2026-12-04", -163),
+        tx("b", "2026-12-04", -163),
+        tx("c", "2026-12-04", -163),
       ],
     }));
-    const day = page.locator('section[aria-label="2030-12-04"]');
+    const day = page.locator('section[aria-label="2026-12-04"]');
     await expect(day.locator(".day-head .num")).toHaveText("$6");
     await expect(day.locator("button .num.r")).toHaveText(["$2", "$2", "$2"]);
     const rows = await day.locator("button .num.r").allTextContents();
@@ -293,7 +293,7 @@ test.describe("numbers agree", () => {
       type: "credit",
       subtype: "",
       balanceCents: 0,
-      updatedAt: "2030-12-10T08:00:00Z",
+      updatedAt: "2026-12-10T08:00:00Z",
     };
     const idle: Account = { ...copy, id: "idle", name: "Idle Card", mask: "9999" };
     await live(page, "/spending/transactions", (s) => ({
@@ -301,7 +301,7 @@ test.describe("numbers agree", () => {
       accounts: [...s.accounts, copy, idle],
       transactions: [
         ...s.transactions,
-        tx("moved", "2030-12-02", -1_200, { accountId: "monarch:card1", merchant: "Moved Row" }),
+        tx("moved", "2026-12-02", -1_200, { accountId: "monarch:card1", merchant: "Moved Row" }),
       ],
     }));
     const select = page.getByRole("button", { name: /^Account/ }).first();
@@ -319,13 +319,13 @@ test.describe("numbers agree", () => {
       ...s,
       preferences: { ...s.preferences, planCompare: "plan" } as Snapshot["preferences"],
       budget: s.budget.map((l) =>
-        l.month === "2030-12" && l.categoryId === "groceries"
+        l.month === "2026-12" && l.categoryId === "groceries"
           ? { ...l, plannedCents: 0, rolloverCents: 0 }
           : l,
       ),
       transactions: [
-        ...s.transactions.filter((t) => !(t.categoryId === "groceries" && t.date >= "2030-12")),
-        tx("small", "2030-12-02", -2_500),
+        ...s.transactions.filter((t) => !(t.categoryId === "groceries" && t.date >= "2026-12")),
+        tx("small", "2026-12-02", -2_500),
       ],
     }));
     const row = planRow(page, "Unplanned", "Groceries");
@@ -343,13 +343,13 @@ test.describe("numbers agree", () => {
           ...s,
           preferences: { ...s.preferences, planCompare: "plan" } as Snapshot["preferences"],
           budget: s.budget.map((l) =>
-            l.month === "2030-12" && l.categoryId === "groceries"
+            l.month === "2026-12" && l.categoryId === "groceries"
               ? { ...l, plannedCents: 20_000, rolloverCents: rollover }
               : l,
           ),
           transactions: [
-            ...s.transactions.filter((t) => !(t.categoryId === "groceries" && t.date >= "2030-12")),
-            tx("big", "2030-12-02", -44_500),
+            ...s.transactions.filter((t) => !(t.categoryId === "groceries" && t.date >= "2026-12")),
+            tx("big", "2026-12-02", -44_500),
           ],
         }));
         const roll = await cell(page, "Flexible", "Groceries", "Rollover").boundingBox();

@@ -19,10 +19,10 @@ const tx = (id: string, categoryId: string, amountCents: number, date: string) =
 const creditSnapshot = () => ({
   ...demoSnapshot(),
   transactions: [
-    tx("c1", "restaurants", -10000, "2030-12-02"),
-    tx("c2", "restaurants", 6000, "2030-12-06"),
-    tx("c3", "restaurants", 6000, "2030-12-07"),
-    tx("c4", "groceries", -3000, "2030-12-03"),
+    tx("c1", "restaurants", -10000, "2026-12-02"),
+    tx("c2", "restaurants", 6000, "2026-12-06"),
+    tx("c3", "restaurants", 6000, "2026-12-07"),
+    tx("c4", "groceries", -3000, "2026-12-03"),
   ],
 });
 
@@ -46,11 +46,11 @@ for (const size of [
         .filter({ hasText: "Spent" })
         .locator(".value");
       const december = await expenses.innerText();
-      await page.goto("/?demo#/plan/cash-flow?p=month:2030-11-01");
+      await page.goto("/?demo#/plan/cash-flow?p=month:2026-11-01");
       await expect(expenses).not.toHaveText(december);
-      await expect(page).toHaveURL(/#\/spending\?view=cashflow&p=month:2030-11-01/);
-      await page.goto("/?demo#/plan/cash-flow?p=year:2030-01-01");
-      await expect(page).toHaveURL(/p=year:2030-01-01/);
+      await expect(page).toHaveURL(/#\/spending\?view=cashflow&p=month:2026-11-01/);
+      await page.goto("/?demo#/plan/cash-flow?p=year:2026-01-01");
+      await expect(page).toHaveURL(/p=year:2026-01-01/);
     });
 
     test("a net credit stays inside its category and never reads as income", async ({ page }) => {
@@ -67,7 +67,7 @@ for (const size of [
 
     test("the day list signs credits and a net-credit day shows its amount", async ({ page }) => {
       await serveSnapshot(page, "/spending");
-      const creditDay = page.locator('.cal-day[data-date="2030-12-07"]');
+      const creditDay = page.locator('.cal-day[data-date="2026-12-07"]');
       await expect(creditDay).toContainText("+$60");
       await expect(creditDay).toHaveAttribute("aria-label", /credited/);
       await creditDay.click();
@@ -75,7 +75,7 @@ for (const size of [
     });
 
     test("Performance stays hidden until there are 30 days of history", async ({ page }) => {
-      const short = demoInvestments("2030-12-01", "2030-12-10");
+      const short = demoInvestments("2026-12-01", "2026-12-10");
       await openLive(page, "/wealth", {
         "GET /api/investments/performance": (r) =>
           r.fulfill({ contentType: "application/json", body: JSON.stringify(short) }),

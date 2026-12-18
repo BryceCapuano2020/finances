@@ -24,10 +24,10 @@ const REDIRECTS: [string, string][] = [
 test.describe("old paths redirect and keep their query", () => {
   for (const [old, target] of REDIRECTS) {
     test(`${old} goes to ${target}`, async ({ page }) => {
-      await page.goto(`/?demo#${old}?q=cafe&p=month:2030-10-01`);
+      await page.goto(`/?demo#${old}?q=cafe&p=month:2026-10-01`);
       await page.locator("main h1").first().waitFor();
       expect(await hash(page)).toBe(
-        `${target}${target.includes("?") ? "&" : "?"}q=cafe&p=month:2030-10-01`,
+        `${target}${target.includes("?") ? "&" : "?"}q=cafe&p=month:2026-10-01`,
       );
     });
   }

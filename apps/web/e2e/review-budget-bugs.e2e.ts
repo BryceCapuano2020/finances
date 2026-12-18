@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
 
-const JAN = "/budget?p=month:2031-01-01";
+const JAN = "/budget?p=month:2027-01-01";
 
 test.describe("budget undo", () => {
   test("Undo of the first plan in an empty month restores the Suggest offer", async ({ page }) => {

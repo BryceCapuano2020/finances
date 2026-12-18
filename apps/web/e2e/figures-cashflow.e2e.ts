@@ -16,8 +16,8 @@ import { netInDemoSnapshot } from "../src/fixtures.ts";
 
 test.use({ timezoneId: "UTC" });
 
-const FROM = "2030-12-01";
-const TO = "2030-12-31";
+const FROM = "2026-12-01";
+const TO = "2026-12-31";
 const BASE_HEIGHT = 420;
 const MIN_BAR = 3;
 

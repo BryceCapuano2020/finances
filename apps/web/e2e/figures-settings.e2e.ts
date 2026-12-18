@@ -95,7 +95,7 @@ const BEFORE = [
   "Nov 30\tCash deposit\t+$80",
   "Dec 9\tBike Works\t$37",
   "Dec 8\tCorner Deli\t$11",
-  "Dec 30, 2029\tGift Shop\t$25",
+  "Dec 30, 2025\tGift Shop\t$25",
 ];
 
 test.describe("plaid link review rows", () => {

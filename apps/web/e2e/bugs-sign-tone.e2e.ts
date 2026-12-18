@@ -29,9 +29,9 @@ test("an overdrawn cash account keeps its minus so rows add up to the Total", as
 test("a net-refund month on a category page reads +$ and green on the bar and readout", async ({
   page,
 }) => {
-  await openDemo(page, "/spending/category/travel?month=2030-12");
-  const bar = page.locator(".obj-chart-wrap [aria-label^='Dec 2030']").first();
-  await expect(bar).toHaveAttribute("aria-label", "Dec 2030 +$70");
+  await openDemo(page, "/spending/category/travel?month=2026-12");
+  const bar = page.locator(".obj-chart-wrap [aria-label^='Dec 2026']").first();
+  await expect(bar).toHaveAttribute("aria-label", "Dec 2026 +$70");
   await bar.hover();
   const value = page.locator(".obj-figure .value");
   await expect(value).toHaveText("+$70");
@@ -39,7 +39,7 @@ test("a net-refund month on a category page reads +$ and green on the bar and re
 });
 
 test("the net money-in hero figure is green", async ({ page }) => {
-  await openNetInDemo(page, "/spending?p=month:2030-12-01");
+  await openNetInDemo(page, "/spending?p=month:2026-12-01");
   const hero = page.locator(".hero-number").first();
   await expect(hero).toHaveText(/^\+/);
   expect(await colorOf(hero)).toBe(GREEN);
@@ -63,7 +63,7 @@ test("a one-cent inflow reads $0 on Review like on Transactions", async ({ page 
   snap.transactions.push({
     id: "tiny-in",
     accountId: "checking",
-    date: "2030-12-09",
+    date: "2026-12-09",
     amountCents: 1,
     merchant: "Cashback Penny",
     rawDescription: "CASHBACK PENNY",

@@ -1,8 +1,8 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { openDemo, openNetInDemo } from "./helpers.ts";
 
-const NOV = "p=month:2030-11-01";
-const DEC = "p=month:2030-12-01";
+const NOV = "p=month:2026-11-01";
+const DEC = "p=month:2026-12-01";
 const flow = (page: Page, period: string) => openDemo(page, `/spending?view=cashflow&${period}`);
 const dollars = (text: string): number => Number(text.replace(/[^0-9.]/g, ""));
 const signedBy = (text: string, cents: number | null): number =>
@@ -128,9 +128,9 @@ test.describe("figures add up", () => {
 
 test.describe("cash flow labels and view", () => {
   for (const [kind, param] of [
-    ["year", "p=year:2030-01-01"],
-    ["week", "p=week:2030-12-02"],
-    ["day", "p=day:2030-12-03"],
+    ["year", "p=year:2026-01-01"],
+    ["week", "p=week:2026-12-02"],
+    ["day", "p=day:2026-12-03"],
   ] as const) {
     test(`the average is labelled for its own ${kind}`, async ({ page }) => {
       await flow(page, param);
@@ -146,7 +146,7 @@ test.describe("cash flow labels and view", () => {
     await press(page, "Compare to avg month");
     await press(page, "Table");
     await page.evaluate(() => {
-      window.location.hash = "#/spending?view=cashflow&p=month:2030-11-01";
+      window.location.hash = "#/spending?view=cashflow&p=month:2026-11-01";
     });
     await expect(page.locator(".flow-table")).toBeVisible();
     await expect(page.getByRole("button", { name: "Compare to avg month" })).toHaveAttribute(

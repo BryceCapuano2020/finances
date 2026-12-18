@@ -35,7 +35,7 @@ test("the palette lists a pending charge and its posted twin once", async ({ pag
   const overrides = serveSnapshot((s) => {
     const base = s.transactions[0];
     if (!base) throw new Error("no fixture row");
-    const twin = { ...base, merchant: "Zephyr Diner", amountCents: -163, date: "2030-12-02" };
+    const twin = { ...base, merchant: "Zephyr Diner", amountCents: -163, date: "2026-12-02" };
     s.transactions.push(
       { ...twin, id: "t-zephyr-pending", pending: true },
       { ...twin, id: "t-zephyr-posted", pending: false },

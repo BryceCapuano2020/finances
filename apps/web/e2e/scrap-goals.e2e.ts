@@ -114,10 +114,10 @@ test.describe("old addresses land on Budget in one hop", () => {
   }
 
   test("a period survives the hop and the goal param does not", async ({ page }) => {
-    await page.goto("/?demo#/plan/goals/g1?goal=x&p=month:2030-10-01");
+    await page.goto("/?demo#/plan/goals/g1?goal=x&p=month:2026-10-01");
     await page.locator("main h1").waitFor();
-    expect(await hash(page)).toBe("#/budget?p=month:2030-10-01");
-    await expect(page.locator("main h1")).toHaveText("October 2030");
+    expect(await hash(page)).toBe("#/budget?p=month:2026-10-01");
+    await expect(page.locator("main h1")).toHaveText("October 2026");
   });
 
   test("Plan cash flow still lands on the Cash flow view", async ({ page }) => {
@@ -216,7 +216,7 @@ test.describe("a rule whose only action was a goal link", () => {
 
 const goalBatch = (): ChangeBatch => ({
   id: "old-goal",
-  at: "2030-12-08T09:00:00Z",
+  at: "2026-12-08T09:00:00Z",
   actor: { kind: "user" },
   rows: [
     {

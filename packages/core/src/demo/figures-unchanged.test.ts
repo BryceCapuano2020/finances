@@ -58,14 +58,14 @@ describe("demo figures the Goals removal must not change", () => {
         {
           "categoryId": "travel",
           "monthlySetAsideCents": 11858,
-          "nextDueDate": "2031-07-12",
+          "nextDueDate": "2027-07-12",
           "savedCents": 7000,
           "targetCents": 90000,
         },
       ]
     `);
     expect(
-      ["2030-01", "2030-05", "2030-10", month].map((m) => thirdPaycheck(snapshot, m)),
+      ["2026-01", "2026-05", "2026-10", month].map((m) => thirdPaycheck(snapshot, m)),
     ).toMatchInlineSnapshot(`
       [
         null,
@@ -73,9 +73,9 @@ describe("demo figures the Goals removal must not change", () => {
         null,
         {
           "paydays": [
-            "2030-12-02",
-            "2030-12-16",
-            "2030-12-30",
+            "2026-12-02",
+            "2026-12-16",
+            "2026-12-30",
           ],
           "routeToSavingsCents": 320000,
         },

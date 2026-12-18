@@ -20,7 +20,7 @@ const undoIn = (page: Page, text: string) =>
 const manyBatches = (from: number, count: number): ChangeBatch[] =>
   Array.from({ length: count }, (_, i) => ({
     id: `m${from + i}`,
-    at: `2030-11-${String(28 - Math.floor((from + i) / 4)).padStart(2, "0")}T${String(23 - ((from + i) % 4)).padStart(2, "0")}:10:00Z`,
+    at: `2026-11-${String(28 - Math.floor((from + i) / 4)).padStart(2, "0")}T${String(23 - ((from + i) % 4)).padStart(2, "0")}:10:00Z`,
     actor: { kind: "user" },
     rows: [
       {
@@ -30,7 +30,7 @@ const manyBatches = (from: number, count: number): ChangeBatch[] =>
         before: "groceries",
         after: "shopping",
         label: `Shop ${from + i}`,
-        date: "2030-11-20",
+        date: "2026-11-20",
       },
     ],
   }));
@@ -119,12 +119,12 @@ test.describe("activity", () => {
             batches:
               state === "undone"
                 ? [
-                    undoOf("u1", "c1", "2030-12-10T08:00:00Z"),
+                    undoOf("u1", "c1", "2026-12-10T08:00:00Z"),
                     ...demoChanges().map((b) => (b.id === "c1" ? { ...b, undoneBy: "u1" } : b)),
                   ]
                 : [
-                    undoOf("r1", "u1", "2030-12-10T08:05:00Z"),
-                    { ...undoOf("u1", "c1", "2030-12-10T08:00:00Z"), undoneBy: "r1" },
+                    undoOf("r1", "u1", "2026-12-10T08:05:00Z"),
+                    { ...undoOf("u1", "c1", "2026-12-10T08:00:00Z"), undoneBy: "r1" },
                     ...demoChanges(),
                   ],
             next: null,
@@ -133,7 +133,7 @@ test.describe("activity", () => {
       "POST /api/changes/u1/undo": (r) => {
         posts.push("u1");
         state = "redone";
-        return r.fulfill({ json: undoOf("r1", "u1", "2030-12-10T08:05:00Z") });
+        return r.fulfill({ json: undoOf("r1", "u1", "2026-12-10T08:05:00Z") });
       },
     });
     await expect(batch(page, "Cafe Verde")).toHaveCount(1);
@@ -175,7 +175,7 @@ test.describe("activity", () => {
     const edit = (id: string, label: string, rows: Partial<ChangeBatch["rows"][number]>[]) =>
       ({
         id,
-        at: "2030-12-10T10:00:00Z",
+        at: "2026-12-10T10:00:00Z",
         actor: { kind: "user" },
         rows: rows.map((r) => ({
           entity: "transaction",
@@ -230,7 +230,7 @@ test.describe("activity", () => {
     let undone = false;
     const undoer: ChangeBatch = {
       id: "u1",
-      at: "2030-12-10T08:00:00Z",
+      at: "2026-12-10T08:00:00Z",
       actor: { kind: "user" },
       undoes: "c1",
       rows: [],
@@ -264,14 +264,14 @@ test.describe("activity", () => {
     let undone = false;
     const made: ChangeBatch = {
       id: "u1",
-      at: "2030-12-11T08:00:00Z",
+      at: "2026-12-11T08:00:00Z",
       actor: { kind: "user" },
       undoes: "m195",
       rows: [],
     };
     const history = manyBatches(0, 200).map((b, i) => ({
       ...b,
-      at: new Date(Date.UTC(2030, 10, 28, 23) - i * 3_600_000).toISOString(),
+      at: new Date(Date.UTC(2026, 10, 28, 23) - i * 3_600_000).toISOString(),
     }));
     await openLive(page, "/settings/activity", {
       "GET /api/changes": (r) => {
@@ -335,7 +335,7 @@ test.describe("activity", () => {
   test("a live undo sends the request and shows the returned batch", async ({ page }) => {
     const made: ChangeBatch = {
       id: "u1",
-      at: "2030-12-10T08:00:00Z",
+      at: "2026-12-10T08:00:00Z",
       actor: { kind: "user" },
       undoes: "c1",
       rows: [

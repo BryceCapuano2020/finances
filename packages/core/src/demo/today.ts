@@ -1,1 +1,1 @@
-export const DEMO_TODAY = "2030-12-10";
+export const DEMO_TODAY = "2026-12-10";

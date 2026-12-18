@@ -11,7 +11,7 @@ const RESTORED_PLAN = 912_300;
 
 const undoBatch = (id: string, undoes: string): ChangeBatch => ({
   id,
-  at: "2030-12-10T08:00:00Z",
+  at: "2026-12-10T08:00:00Z",
   actor: { kind: "user" },
   undoes,
   rows: [],

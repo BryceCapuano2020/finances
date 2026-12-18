@@ -294,21 +294,21 @@ test.describe("state in the URL", () => {
     page,
   }) => {
     await openDemo(page, "/spending");
-    await page.locator('.cal-day[data-date="2030-12-11"]').click();
+    await page.locator('.cal-day[data-date="2026-12-11"]').click();
     await expect(page.locator(".day-list")).toHaveCount(1);
     await expect(page.locator(".day-list")).toContainText("No transactions");
     await expect(page.locator(".day-list .total")).toHaveCount(0);
-    await page.locator('.cal-day[data-date="2030-12-04"]').click();
-    await expect(page).toHaveURL(/day=2030-12-04/);
+    await page.locator('.cal-day[data-date="2026-12-04"]').click();
+    await expect(page).toHaveURL(/day=2026-12-04/);
     await page.reload();
-    await expect(page.locator('.cal-day[data-date="2030-12-04"]')).toHaveAttribute(
+    await expect(page.locator('.cal-day[data-date="2026-12-04"]')).toHaveAttribute(
       "aria-pressed",
       "true",
     );
   });
 
   test("a day outside the displayed month is dropped", async ({ page }) => {
-    await page.goto("/?demo#/spending?day=2030-11-04");
+    await page.goto("/?demo#/spending?day=2026-11-04");
     await page.locator("main h1").waitFor();
     await expect(page).not.toHaveURL(/day=/);
   });

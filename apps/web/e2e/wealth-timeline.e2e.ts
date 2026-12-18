@@ -142,11 +142,11 @@ test.describe("wealth timeline at 1440", () => {
     const lastDate = await tip.getAttribute("data-date");
     expect(lastDate).toBe(DEMO_TODAY);
     await page.keyboard.press("ArrowLeft");
-    expect(await tip.getAttribute("data-date")).toBe("2030-12-09");
+    expect(await tip.getAttribute("data-date")).toBe("2026-12-09");
     await page.keyboard.press("ArrowRight");
     expect(await tip.getAttribute("data-date")).toBe(DEMO_TODAY);
     await page.keyboard.press("Home");
-    expect(await tip.getAttribute("data-date")).toBe("2029-12-10");
+    expect(await tip.getAttribute("data-date")).toBe("2025-12-10");
     const text = (await slider.getAttribute("aria-valuetext")) ?? "";
     for (const name of ["Net worth", "Cash", "Investments", "Debt"]) expect(text).toContain(name);
     await page.keyboard.press("Escape");
@@ -344,7 +344,7 @@ test.describe("wealth timeline shapes", () => {
     assetsCents: cash + investments + other,
     liabilitiesCents: debt,
   });
-  const days = ["2030-11-10", "2030-11-25", "2030-12-10"];
+  const days = ["2026-11-10", "2026-11-25", "2026-12-10"];
 
   test("draws an Other band and legend entry when an other account exists", async ({ page }) => {
     const accounts = [

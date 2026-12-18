@@ -6,7 +6,7 @@ test.describe("calendar shows every transaction", () => {
     page,
   }) => {
     await openDemo(page, "/spending");
-    const day = page.locator('.cal-day[data-date="2030-12-07"]');
+    const day = page.locator('.cal-day[data-date="2026-12-07"]');
     await expect(day.locator(".cal-other")).toHaveCount(1);
     const before = await day.locator(".cal-amt").allTextContents();
     await day.click();
@@ -22,7 +22,7 @@ test.describe("calendar shows every transaction", () => {
 
   test("transfers in the day list are grey, with a plus in and no minus out", async ({ page }) => {
     await openDemo(page, "/spending");
-    await page.locator('.cal-day[data-date="2030-12-07"]').click();
+    await page.locator('.cal-day[data-date="2026-12-07"]').click();
     await page.getByRole("button", { name: /Transfers/ }).click();
     const out = page
       .locator(".day-list li .tx-link")
@@ -40,7 +40,7 @@ test.describe("calendar shows every transaction", () => {
 
   test("the day total ignores transfers", async ({ page }) => {
     await openDemo(page, "/spending");
-    await page.locator('.cal-day[data-date="2030-12-07"]').click();
+    await page.locator('.cal-day[data-date="2026-12-07"]').click();
     const total = await page.locator(".day-list .total").textContent();
     expect(total).not.toContain("1,000");
   });
@@ -49,7 +49,7 @@ test.describe("calendar shows every transaction", () => {
     page,
   }) => {
     await openDemo(page, "/spending");
-    await page.locator('.cal-day[data-date="2030-12-07"]').click();
+    await page.locator('.cal-day[data-date="2026-12-07"]').click();
     const cents = (text: string | null) =>
       Math.round(Number((text ?? "").replace(/[^0-9.]/g, "")) * 100) *
       ((text ?? "").startsWith("+") ? -1 : 1);
@@ -130,21 +130,21 @@ test("the view toggle has exactly Spending and Cash flow", async ({ page }) => {
 test.describe("spending list fixes", () => {
   test("a pending charge with a posted copy shows once", async ({ page }) => {
     await openDemo(page, "/spending");
-    await page.locator('.cal-day[data-date="2030-12-02"]').click();
+    await page.locator('.cal-day[data-date="2026-12-02"]').click();
     await expect(page.locator(".day-list li", { hasText: "Lantern Cafe" })).toHaveCount(1);
     await expect(page.locator(".day-list li", { hasText: /Lantern Cafe.*Pending/ })).toHaveCount(0);
   });
 
   test("the day list uses the cleaned person name for a Venmo row", async ({ page }) => {
     await openDemo(page, "/spending");
-    await page.locator('.cal-day[data-date="2030-12-03"]').click();
+    await page.locator('.cal-day[data-date="2026-12-03"]').click();
     await expect(page.locator(".day-list")).toContainText("Riley Chen");
     await expect(page.locator(".day-list")).not.toContainText("VENMO");
   });
 
   test("the Transfers group shows its total", async ({ page }) => {
     await openDemo(page, "/spending");
-    await page.locator('.cal-day[data-date="2030-12-07"]').click();
+    await page.locator('.cal-day[data-date="2026-12-07"]').click();
     const group = page.getByRole("button", { name: /Transfers/ });
     await expect(group.locator(".num")).toHaveText(["2", "$0"]);
   });

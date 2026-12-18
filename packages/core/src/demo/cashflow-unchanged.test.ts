@@ -30,7 +30,7 @@ const demoFigures = () => {
     const views = cashFlowViews(snapshot, `${m}-01`, `${m}-31`, DEMO_TODAY);
     return { soFar: figures(views.soFar), projected: figures(views.projected) };
   };
-  return { "2030-12": month("2030-12"), "2030-11": month("2030-11") };
+  return { "2026-12": month("2026-12"), "2026-11": month("2026-11") };
 };
 
 describe("demo Cash flow figures", () => {

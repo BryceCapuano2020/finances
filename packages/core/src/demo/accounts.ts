@@ -41,7 +41,7 @@ export const demoAccounts = (): Account[] => [
   {
     ...account("auto", "Auto loan", "loan", -6_200),
     institution: "Quarry Savings",
-    updatedAt: "2030-12-02T08:00:00Z",
+    updatedAt: "2026-12-02T08:00:00Z",
   },
-  { ...account("monarch:history-1", "Monarch history", "cash", 5_000), closedOn: "2030-01-01" },
+  { ...account("monarch:history-1", "Monarch history", "cash", 5_000), closedOn: "2026-01-01" },
 ];
