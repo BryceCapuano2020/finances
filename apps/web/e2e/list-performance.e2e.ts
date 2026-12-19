@@ -62,6 +62,7 @@ const warmEntry = async (page: Page) => {
   await settled(page);
 };
 
+// Measured at 4 layouts with the fix and 52 without it. The budget leaves room for noise, not for a per-row read.
 const LAYOUT_BUDGET = 20;
 
 const layoutCounter = async (page: Page) => {
@@ -86,7 +87,9 @@ test("entry renders the first 100 rows within the node and task budgets", async 
 
 test("entering the room lays the page out a handful of times, not once per row", async ({
   page,
+  browserName,
 }) => {
+  test.skip(browserName !== "chromium", "LayoutCount comes from the Chromium DevTools protocol");
   await openDemo(page, "/spending");
   await settled(page);
   const layouts = await layoutCounter(page);
