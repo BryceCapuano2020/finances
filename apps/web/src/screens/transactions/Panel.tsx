@@ -1,6 +1,6 @@
 import { type Category, type NetCost, type SplitLine, type Tag, withSignOf } from "@finances/core";
 import { ArrowUpRight, Split, Workflow, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ApiError } from "../../api.ts";
 import { Drawer } from "../../components/Drawer.tsx";
@@ -85,9 +85,12 @@ export const Panel = ({
   const splitButton = useRef<HTMLButtonElement>(null);
   const [picked, setPicked] = useState(false);
   const [error, setError] = useState("");
+  // What was last sent per field, so a close after a blur or Close does not send it twice.
+  const sent = useRef<TxPatch>({});
   const [shownId, setShownId] = useState(tx.id);
   if (shownId !== tx.id) {
     setShownId(tx.id);
+    sent.current = {};
     setNotes(tx.notes);
     setName(merchant);
     setDate(tx.date);
@@ -114,19 +117,41 @@ export const Panel = ({
         : "Could not save. Try again.",
     );
 
-  const saveDrafts = async () => {
+  const draftPatch = (): TxPatch => {
     const trimmed = name.trim();
-    const renamed = trimmed !== "" && trimmed !== merchant;
     const patch: TxPatch = {
       ...(notes === tx.notes ? {} : { notes }),
-      ...(renamed ? { merchant: trimmed } : {}),
+      ...(trimmed !== "" && trimmed !== merchant ? { merchant: trimmed } : {}),
       ...(date && date <= today && date !== tx.date ? { date } : {}),
     };
-    if (trimmed === "") setName(merchant);
-    if (!Object.keys(patch).length) return;
-    if (renamed) setRenamedFrom(renamedFrom || merchant);
-    await onSave(patch);
+    for (const key of Object.keys(patch) as (keyof TxPatch)[])
+      if (sent.current[key] === patch[key]) delete patch[key];
+    return patch;
   };
+  const send = async (patch: TxPatch) => {
+    const before = sent.current;
+    sent.current = { ...before, ...patch };
+    try {
+      await onSave(patch);
+    } catch (e) {
+      sent.current = before;
+      throw e;
+    }
+  };
+  const saveDrafts = async () => {
+    if (name.trim() === "") setName(merchant);
+    const patch = draftPatch();
+    if (!Object.keys(patch).length) return;
+    if ("merchant" in patch) setRenamedFrom(renamedFrom || merchant);
+    await send(patch);
+  };
+  // Back, a link or a row change unmounts the panel without a blur, so flush then.
+  const flush = useRef(() => {});
+  flush.current = () => {
+    const patch = draftPatch();
+    if (Object.keys(patch).length) send(patch).catch(() => {});
+  };
+  useEffect(() => () => flush.current(), []);
   const saveOnBlur = () => saveDrafts().catch(fail);
   const saveOnEnter = (e: { key: string; currentTarget: HTMLInputElement }) => {
     if (e.key === "Enter") e.currentTarget.blur();
