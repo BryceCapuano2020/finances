@@ -158,6 +158,12 @@ test("Load older keeps one ResizeObserver and every loaded row mounted", async (
   // Every loaded row stays mounted, and one shared observer serves all of them.
   expect(rows).toBeGreaterThanOrEqual(PAGE * CLICKS);
   expect(made.at(-1)).toBeLessThanOrEqual(4);
+  // Style and layout work per click must not grow with the rows already loaded. It grew when
+  // `:has()` rules on `body`, `.shell` and `main` made the browser rescan the whole list for
+  // every row added. Sum two clicks at each end, so one slow frame does not decide it. The 20 ms is
+  // timer resolution, so the first clicks being near zero does not make the check unfair.
+  const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+  expect(sum(layout.slice(-2))).toBeLessThanOrEqual(sum(layout.slice(0, 2)) * 2 + 20);
 });
 
 test("Load older leaves the rows already on screen untouched", async ({ page }) => {
