@@ -1,7 +1,7 @@
 import type { Account, Category } from "@finances/core";
 import { longDay } from "./dates.ts";
 import { formatNet } from "./format.ts";
-import { nearText } from "./fuzzy.ts";
+import { nearText, squash } from "./fuzzy.ts";
 import { buildHash, parseHash, ROOMS, transactionHref } from "./hashRoute.ts";
 import { merchantKey, rowTitle, type Transaction } from "./merchant.ts";
 import { commandItems, type PaletteCommand } from "./paletteCommands.ts";
@@ -68,8 +68,6 @@ const KEYWORDS: Record<string, string> = {
   "/settings/display": "cents money preferences",
   "/settings/agents": "agents mcp claude connections revoke",
 };
-
-const squash = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 const entry = (item: PaletteItem, words = ""): Entry => ({ ...item, words });
 

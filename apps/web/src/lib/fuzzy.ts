@@ -1,5 +1,11 @@
 const MIN_LENGTH = 4;
 
+/** Lowercase, accents folded: "Zürich" becomes "zurich". Other scripts stay as typed. */
+const fold = (text: string): string => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** Folded text with everything but letters and digits removed, in any script. */
+export const squash = (text: string): string => fold(text).replace(/[^\p{L}\p{N}]/gu, "");
+
 const distance = (a: string, b: string): number => {
   const rows = Array.from({ length: a.length + 1 }, (_, i) => [i, ...new Array(b.length).fill(0)]);
   for (let j = 1; j <= b.length; j++) rows[0]![j] = j;
@@ -23,7 +29,6 @@ const nearWord = (query: string, word: string): boolean => {
 };
 
 export const nearText = (query: string, text: string): boolean =>
-  text
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
+  fold(text)
+    .split(/[^\p{L}\p{N}]+/u)
     .some((word) => nearWord(query, word));

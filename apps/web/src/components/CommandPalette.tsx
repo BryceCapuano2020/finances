@@ -48,6 +48,9 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
         role="dialog"
         aria-label="Search"
         data-layer="palette"
+        onMouseDown={(e) => {
+          if (e.target !== input.current) e.preventDefault();
+        }}
       >
         <div className="palette-field">
           {ghost ? (
@@ -78,7 +81,7 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
               } else if (e.key === "ArrowUp") {
                 e.preventDefault();
                 setActive(Math.max(0, index - 1));
-              } else if (e.key === "Tab" && ghost) {
+              } else if (e.key === "Tab" && !e.shiftKey && ghost) {
                 e.preventDefault();
                 setText(ghost);
                 setActive(0);

@@ -262,3 +262,20 @@ describe("in place commands", () => {
     );
   });
 });
+
+describe("paletteResults with non-ASCII names", () => {
+  const names = {
+    transactions: [tx("1", "Zürich Café"), tx("2", "日本料理店 東京駅前本店")],
+  };
+  it("finds an accented merchant from an unaccented query", () => {
+    expect(paletteResults("zurich", names).map((r) => r.label)).toContain("Zürich Café");
+  });
+  it("finds an accented merchant from an accented query", () => {
+    expect(paletteResults("café", names).map((r) => r.label)).toContain("Zürich Café");
+  });
+  it("finds a merchant by its non-Latin name", () => {
+    expect(paletteResults("日本料理店", names).map((r) => r.label)).toContain(
+      "日本料理店 東京駅前本店",
+    );
+  });
+});
