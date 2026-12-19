@@ -3520,6 +3520,11 @@ main:focus {
   font-size: 14px;
   cursor: pointer;
 }
+@media (max-width: 640px) {
+  .customize-option {
+    min-height: 44px;
+  }
+}
 .customize-option:hover {
   background: var(--surface-2);
 }
@@ -4102,9 +4107,14 @@ main:focus {
     justify-self: start;
   }
   .hero-stats .customize-popover {
-    right: auto;
-    left: 0;
-    max-width: calc(100vw - 2 * var(--s4));
+    position: fixed;
+    right: var(--s4);
+    left: var(--s4);
+    top: auto;
+    bottom: calc(64px + env(safe-area-inset-bottom) + var(--s2));
+    width: auto;
+    max-height: calc(100dvh - 64px - env(safe-area-inset-bottom) - 2 * var(--s4));
+    overflow-y: auto;
   }
   .hero-stats {
     gap: var(--s2);

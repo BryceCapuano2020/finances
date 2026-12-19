@@ -135,14 +135,14 @@ test("no app text, label or title says hero", async ({ page }) => {
   expect(found).toEqual([]);
 });
 
-test("popover radios stay 16px with 36px rows on a phone", async ({ page }) => {
+test("popover radios stay 16px with 44px rows on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await openDemo(page, "/spending");
   await customize(page).click();
   const radio = await page.getByRole("radio", { name: "Flexible only" }).boundingBox();
   expect(Math.round(radio?.width ?? 0)).toBe(16);
   const row = await page.locator(".customize-option").first().boundingBox();
-  expect(row?.height).toBeLessThanOrEqual(40);
+  expect(Math.round(row?.height ?? 0)).toBe(44);
 });
 
 test("x axis labels never overlap on a phone", async ({ page }) => {

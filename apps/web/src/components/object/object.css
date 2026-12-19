@@ -356,6 +356,10 @@ a.obj-actor:hover {
   .obj-head {
     gap: var(--s3);
   }
+  .obj-toggle,
+  .obj-controls {
+    gap: var(--s4);
+  }
   .obj-prop {
     grid-template-columns: 96px minmax(0, 1fr);
   }
