@@ -86,3 +86,9 @@ export const requestWindowEnd = (
     ...starts.filter((t) => t > i.startTime),
     ...presses.filter((t) => t > i.endTime),
   );
+
+// Event timing reports only the events that ran 16 ms or longer. Under load a key's keyup can be
+// the only one reported, and the request its keydown sent began before that event. `pressedAt` is
+// the logged press of the same action that began the interaction, if any.
+export const requestWindowStart = (i: Interaction, pressedAt: number | null): number =>
+  pressedAt === null ? i.startTime : Math.min(i.startTime, pressedAt);

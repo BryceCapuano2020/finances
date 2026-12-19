@@ -46,14 +46,13 @@ export const definePanelFocusTests = () => {
   test("#506 scrim click returns focus to the opening row", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openDemo(page, "/spending/transactions");
-    await page.locator(".tx-main").nth(2).focus();
+    const opener = page.locator(".tx-main").nth(2);
+    await opener.focus();
     await page.keyboard.press("Enter");
-    await page.locator(".drawer").waitFor();
+    await expect(page.locator(".drawer")).toBeFocused();
     await page.mouse.click(200, 40);
     await expect(page.locator(".drawer")).toHaveCount(0);
-    await expect
-      .poll(() => page.evaluate(() => document.activeElement?.hasAttribute("data-tx-open")))
-      .toBe(true);
+    await expect(opener).toBeFocused();
   });
 
   test("#507 deep-linked panel closes with focus on the heading", async ({ page }) => {

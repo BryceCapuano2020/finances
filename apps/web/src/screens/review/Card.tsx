@@ -9,6 +9,7 @@ import { leaveRef } from "../../lib/motion.ts";
 import { action } from "../../telemetry/action.ts";
 import { TxIcon, TxName, TxTitle, useRowTitle } from "../transactions/TxTitle.tsx";
 import type { ReviewItem, ReviewTransaction } from "./contract.ts";
+import { type Hint, nextHint } from "./hint.ts";
 import type { Command } from "./keys.ts";
 import type { SpentPreview } from "./preview.ts";
 
@@ -101,16 +102,20 @@ const ACTIONS: {
   { key: "X", label: "Exclude", type: "exclude", action: "review.exclude" },
 ];
 
-interface Hint {
+interface HintHandlers {
   onPointerEnter: () => void;
   onPointerLeave: () => void;
   onFocus: () => void;
   onBlur: () => void;
 }
 
-const Hinted = ({ hint, children }: { hint: Hint; children: (props: Hint) => React.ReactNode }) => (
-  <span className="rv-hinted">{children(hint)}</span>
-);
+const Hinted = ({
+  hint,
+  children,
+}: {
+  hint: HintHandlers;
+  children: (props: HintHandlers) => React.ReactNode;
+}) => <span className="rv-hinted">{children(hint)}</span>;
 
 export const Card = ({
   item,
@@ -124,11 +129,11 @@ export const Card = ({
   onCommand,
   previewOf,
 }: Props) => {
-  const [hint, setHint] = useState<{ txId: string; command: Command } | null>(null);
+  const [hint, setHint] = useState<Hint | null>(null);
   const hintFor = (command: Command) => ({
-    onPointerEnter: () => setHint({ txId: tx.id, command }),
+    onPointerEnter: () => setHint((prev) => nextHint(prev, tx.id, command)),
     onPointerLeave: () => setHint(null),
-    onFocus: () => setHint({ txId: tx.id, command }),
+    onFocus: () => setHint((prev) => nextHint(prev, tx.id, command)),
     onBlur: () => setHint(null),
   });
   const { title } = useRowTitle(tx);

@@ -13,7 +13,7 @@ import {
 } from "./constants.ts";
 import { errorClassOf } from "./errors.ts";
 import { createInputLog, watchInputs } from "./inputs.ts";
-import { type Interaction, requestWindowEnd } from "./interactions.ts";
+import { type Interaction, requestWindowEnd, requestWindowStart } from "./interactions.ts";
 import { observeInteractions } from "./observe.ts";
 import { createBatchQueue } from "./queue.ts";
 import { createRequestLog } from "./requests.ts";
@@ -99,12 +99,17 @@ export const initTelemetry = silently(() => {
   const inputs = createInputLog(INPUT_MEMORY);
   const settle = (found: Interaction[]): void => {
     if (found.length === 0) return;
+    // Read the press now: the input log keeps only the latest presses and moves on during the wait.
+    const windows = found.map((i) => ({
+      i,
+      from: requestWindowStart(i, inputs.pressBefore(i.action, i.startTime, SETTLE_MS)),
+    }));
     setTimeout(
       silently(() => {
-        for (const i of found)
+        for (const { i, from } of windows)
           requestLog
             .settled(
-              i.startTime,
+              from,
               requestWindowEnd(i, begun.items, inputs.times(), SETTLE_MS),
               MAX_REQUEST_WAIT_MS,
             )
