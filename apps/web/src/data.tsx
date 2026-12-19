@@ -20,6 +20,7 @@ import {
   useState,
 } from "react";
 import { ApiError, getJson, patchJson, postJson } from "./api.ts";
+import { afterPaint } from "./lib/afterPaint.ts";
 import { HISTORY_DAYS } from "./lib/constants.ts";
 import { setShowCents } from "./lib/format.ts";
 import { createLatest } from "./lib/latest.ts";
@@ -354,13 +355,11 @@ export const DataProvider = ({
           () => patchJson(`/api/transactions/${id}`, patch),
         );
       if (demo || !deferred) return send();
-      // The Transactions list updates its row at once. Counts and queues catch up in a transition,
-      // so the click paints without waiting for every snapshot figure to be recomputed.
-      let sent: Promise<void> = Promise.resolve();
-      startTransition(() => {
-        sent = send();
+      // The Transactions list updates its row at once. Counts and queues catch up in a transition
+      // after the click has painted, so recomputing every snapshot figure cannot delay that paint.
+      return new Promise<void>((resolve, reject) => {
+        afterPaint(() => startTransition(() => send().then(resolve, reject)));
       });
-      return sent;
     },
     [demo, editSnapshot],
   );
