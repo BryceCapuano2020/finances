@@ -1,4 +1,4 @@
-import type { BillRowView, IsoDate, IsoMonth } from "@finances/core";
+import type { BillRowView, IsoMonth } from "@finances/core";
 import { BillLink } from "../../components/BillLink.tsx";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { shortDate } from "../../lib/dates.ts";
@@ -9,12 +9,10 @@ export const MarkedBillRow = ({
   bill,
   group,
   month,
-  today,
 }: {
   bill: BillRowView;
   group: string;
   month: IsoMonth;
-  today: IsoDate;
 }) => (
   <tr className="plan-row plan-bill" data-marked-bill={bill.id}>
     <th scope="row" className="plan-name">
@@ -31,7 +29,7 @@ export const MarkedBillRow = ({
       <span className="plan-static">{formatDollars(bill.shownCents)}</span>
     </td>
     <td className="r">
-      <BillStatus bill={bill} today={today} />
+      <BillStatus bill={bill} />
     </td>
     <td className="r" />
   </tr>

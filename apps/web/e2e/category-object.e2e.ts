@@ -360,3 +360,17 @@ for (const layout of layouts) {
     });
   });
 }
+
+test("the All transactions link is a 44px tap target at 390", async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: "reduce",
+  });
+  const page = await context.newPage();
+  const { panel } = await openFromBreakdown(page);
+  const link = panel.locator(".obj-all");
+  await link.scrollIntoViewIfNeeded();
+  const box = await link.boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await context.close();
+});

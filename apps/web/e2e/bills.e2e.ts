@@ -129,3 +129,50 @@ test("every bill on the Bills card offers Not a bill", async ({ page }) => {
     await expect(page.locator(".obj-panel")).toHaveCount(0);
   }
 });
+
+test.describe("phone tap targets at 390", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  // Buttons draw a 44px hit area with a pseudo element, so measure what a tap reaches.
+  const tall = async (target: Locator) => {
+    await target.scrollIntoViewIfNeeded();
+    const reach = await target.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      const lands = (dy: number) => {
+        const hit = document.elementFromPoint(x, y + dy);
+        return !!hit && el.contains(hit);
+      };
+      let up = 0;
+      while (up < 60 && lands(-(up + 1))) up += 1;
+      let down = 0;
+      while (down < 60 && lands(down + 1)) down += 1;
+      return up + down + 1;
+    });
+    expect(reach).toBeGreaterThanOrEqual(44);
+  };
+
+  test("Not a bill is at least 44px tall", async ({ page }) => {
+    await openDemo(page, "/budget");
+    await bills(page).locator('[data-open-bill="streaming"]').click();
+    await tall(page.locator(".obj-panel [data-not-bill]"));
+  });
+
+  test("Add bill is at least 44px tall", async ({ page }) => {
+    await openDemo(page, "/spending/transactions");
+    await goTo(page, "/spending/transactions?q=Metro%20Transit");
+    await page.locator("[data-tx-id] .tx-main").first().click();
+    await tall(page.locator("[data-add-bill]"));
+  });
+
+  test("a hand-marked bill row opens at least 44px tall", async ({ page }) => {
+    await openDemo(page, "/spending/transactions");
+    await goTo(page, "/spending/transactions?q=Metro%20Transit");
+    await page.locator("[data-tx-id] .tx-main").first().click();
+    await page.locator("[data-add-bill]").click();
+    await expect(page.locator(".toast")).toContainText("Bill added");
+    await goTo(page, "/budget");
+    await tall(bills(page).locator("[data-marked-bill] [data-open-bill]"));
+  });
+});
