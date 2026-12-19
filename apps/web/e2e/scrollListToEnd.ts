@@ -1,24 +1,18 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
-/** Scrolls to the bottom and waits for the page to run its frames and go idle, no timer. */
-const scrollAndSettle = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise<void>((done) => {
-        window.scrollTo(0, document.body.scrollHeight);
-        const idle = () =>
-          "requestIdleCallback" in window ? requestIdleCallback(() => done()) : done();
-        requestAnimationFrame(() => requestAnimationFrame(idle));
-      }),
-  );
-
+// The list grows while its grow sentinel is mounted, and the sentinel goes away once every
+// row is rendered. Each step scrolls down, then waits for the sentinel to leave or for more
+// rows to appear. It waits on that app state, not on a fixed time, so load only slows it.
 export const scrollListToEnd = async (page: Page) => {
-  let last = -1;
-  let steady = 0;
-  while (steady < 3) {
-    await scrollAndSettle(page);
-    const count = await page.locator(".tx-block").count();
-    steady = count === last ? steady + 1 : 0;
-    last = count;
+  const sentinel = page.locator("[data-grow-sentinel]");
+  const rows = page.locator(".tx-block");
+  while ((await sentinel.count()) > 0) {
+    const before = await rows.count();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect
+      .poll(async () => (await sentinel.count()) === 0 || (await rows.count()) > before, {
+        timeout: 15_000,
+      })
+      .toBe(true);
   }
 };
