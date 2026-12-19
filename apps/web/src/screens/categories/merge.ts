@@ -7,9 +7,16 @@ export const mergeCategoryInto = (s: Snapshot, from: string, into: string): Snap
   return {
     ...s,
     categories: s.categories.filter((c) => c.id !== from),
-    transactions: s.transactions.map((t) =>
-      t.categoryId === from ? { ...t, categoryId: into } : t,
-    ),
+    transactions: s.transactions.map((t) => ({
+      ...t,
+      categoryId: t.categoryId === null ? null : swap(t.categoryId),
+      ...(t.splits && {
+        splits: t.splits.map((l) => ({
+          ...l,
+          categoryId: l.categoryId === from ? into : l.categoryId,
+        })),
+      }),
+    })),
     recurring: s.recurring.map((r) => (r.categoryId === from ? { ...r, categoryId: into } : r)),
     budget: mergeBudgetLines(s.budget, from, into),
     rules: s.rules.map((r) => ({

@@ -23,6 +23,8 @@ export interface Account {
   mask?: string;
   officialName?: string;
   userName?: string;
+  /** The stored name, kept when a view swaps `name` for a display name. */
+  sourceName?: string;
   hidden?: boolean;
 }
 
