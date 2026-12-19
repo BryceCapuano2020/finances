@@ -170,8 +170,11 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
     route: "/spending/transactions",
     drive: async (page) => {
       await page.locator("[data-tx-open]").first().click();
+      await expect(page.locator(".drawer")).toBeVisible();
       await expect(page.locator(".tx-block.sel")).toHaveCount(1);
-      await page.keyboard.press("Escape");
+      // Escape would record the close as a second transactions.open sample, so close by click.
+      await page.getByRole("button", { name: "Close details" }).click();
+      await expect(page.locator(".drawer")).toHaveCount(0);
     },
   },
   "transactions.search": {
