@@ -156,6 +156,12 @@ describe("requestWindowEnd", () => {
     expect(requestWindowEnd(tap, [100], [100, 125], 150)).toBe(280);
   });
 
+  it("matches own presses within the same 1 ms as the input log", () => {
+    const tap = { ...filter, eventTimes: [100, 125.4] };
+    expect(requestWindowEnd(tap, [100], [100.6, 125], 150)).toBe(280);
+    expect(requestWindowEnd(tap, [100], [127], 150)).toBe(127);
+  });
+
   it("stops at a next press that landed before this interaction finished painting", () => {
     expect(requestWindowEnd(filter, [100], [100, 118], 150)).toBe(118);
   });

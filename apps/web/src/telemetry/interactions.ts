@@ -1,5 +1,8 @@
 import { type ActionName, isActionName } from "@finances/core";
 
+// Two timestamps this close are the same event.
+export const SAME_EVENT_MS = 1;
+
 export interface Closable {
   closest(selector: string): { getAttribute(name: string): string | null } | null;
 }
@@ -89,7 +92,9 @@ export const requestWindowEnd = (
   Math.min(
     i.endTime + settleMs,
     ...starts.filter((t) => t > i.startTime),
-    ...presses.filter((t) => t > i.startTime && !i.eventTimes.includes(t)),
+    ...presses.filter(
+      (t) => t > i.startTime && !i.eventTimes.some((e) => Math.abs(e - t) <= SAME_EVENT_MS),
+    ),
   );
 
 // Event timing reports only the events that ran 16 ms or longer. Under load a key's keyup can be
