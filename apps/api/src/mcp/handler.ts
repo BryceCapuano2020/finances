@@ -69,6 +69,7 @@ export const mcpApiHandler = (tools: readonly ToolDef[], plaid?: PlaidFactory) =
         summary: string,
         idempotency?: { key: string; hash: string },
         usage?: { bucket: string; rows: number },
+        runSessionId?: string,
       ) =>
         toolContext({
           db: env.DB,
@@ -79,6 +80,7 @@ export const mcpApiHandler = (tools: readonly ToolDef[], plaid?: PlaidFactory) =
             ...(mcpSessionId && { sessionId: mcpSessionId }),
             ...(idempotency && { idempotency }),
             ...(usage && { usage }),
+            ...(runSessionId && { runSessionId }),
           },
           now,
           timeZone: env.APP_TIME_ZONE,

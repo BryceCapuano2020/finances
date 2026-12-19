@@ -17,16 +17,21 @@ const glued = (listOnly = false) => {
 };
 
 const openGlued = async (page: Page, route: string) => {
-  await openLive(page, route, {
-    "GET /api/snapshot": (r) => r.fulfill(glued()),
-    "GET /api/transactions": (r) => r.fulfill(glued(true)),
-  });
+  // Real timers: the fit hook refits in requestAnimationFrame, which a fake clock drives by fake time.
+  await openLive(
+    page,
+    route,
+    {
+      "GET /api/snapshot": (r) => r.fulfill(glued()),
+      "GET /api/transactions": (r) => r.fulfill(glued(true)),
+    },
+    "shifted",
+  );
   await page.locator("main h1").waitFor();
 };
 
-const expectWhole = async (name: ReturnType<Page["locator"]>) => {
-  await expect(name).toBeVisible();
-  const box = await name.evaluate((el) => {
+const measure = (name: ReturnType<Page["locator"]>) =>
+  name.evaluate((el) => {
     const style = getComputedStyle(el);
     const range = document.createRange();
     range.selectNodeContents(el);
@@ -35,13 +40,19 @@ const expectWhole = async (name: ReturnType<Page["locator"]>) => {
       cut: range.getBoundingClientRect().width > el.getBoundingClientRect().width,
       lines: Math.round(range.getBoundingClientRect().height / Number.parseFloat(style.lineHeight)),
       title: el.getAttribute("title"),
-      base: Number.parseFloat(el.dataset.base ?? "0"),
     };
   });
-  expect(box.lines).toBe(1);
-  expect(box.cut).toBe(false);
-  expect(box.title).toBeNull();
-  return box.fontSize;
+
+// The name refits after layout settles, so wait on the fitted state, not on a moment in time.
+const expectWhole = async (name: ReturnType<Page["locator"]>) => {
+  await expect(name).toBeVisible();
+  await expect
+    .poll(async () => {
+      const m = await measure(name);
+      return m.lines === 1 && !m.cut && m.title === null;
+    })
+    .toBe(true);
+  return (await measure(name)).fontSize;
 };
 
 test("a glued name is whole on one line in the Transactions list", async ({ page }) => {

@@ -3,6 +3,7 @@ import type { ChangeLog } from "./capture.ts";
 import { type GroupUndoOutcome, undoGroup } from "./group.ts";
 import { objectChanges } from "./history.ts";
 import { type ChangePage, changeBatch, changePage } from "./read.ts";
+import { type LedgerRuns, ledgerRuns } from "./runs.ts";
 import {
   type SessionUndoOptions,
   type SessionUndoOutcome,
@@ -13,7 +14,7 @@ import { type UndoOptions, type UndoOutcome, undoChange } from "./undo.ts";
 
 export { byIds, byKey, type Capture, type ChangeLog, capture } from "./capture.ts";
 
-export interface LedgerChanges {
+export interface LedgerChanges extends LedgerRuns {
   changes(before: number | null, limit: number, filter?: ChangeFilter): Promise<ChangePage>;
   changeBatches(ids: string[]): Promise<ChangeBatch[]>;
   sessionBatches(sessionId: string): Promise<ChangeBatch[]>;
@@ -26,7 +27,13 @@ export interface LedgerChanges {
   objectChanges(entity: ChangeEntity, id: string, limit: number): Promise<ChangeBatch[]>;
 }
 
-export const ledgerChanges = (db: D1Database, log: ChangeLog): LedgerChanges => ({
+export const ledgerChanges = (
+  db: D1Database,
+  log: ChangeLog,
+  connectionId: string | null = null,
+  now: () => string = () => new Date().toISOString(),
+): LedgerChanges => ({
+  ...ledgerRuns(db, connectionId, now),
   changes: (before, limit, filter) => changePage(db, before, limit, filter),
   changeBatches: async (ids) =>
     (await Promise.all(ids.map((id) => changeBatch(db, id)))).filter(
@@ -53,5 +60,6 @@ export const pruneChanges = (db: D1Database, now: string) => {
       )
       .bind(at),
     db.prepare("DELETE FROM change_batches WHERE at < ?").bind(at),
+    db.prepare("DELETE FROM agent_runs WHERE started_at < ?").bind(at),
   ];
 };

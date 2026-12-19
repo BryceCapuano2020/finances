@@ -3,7 +3,7 @@ import {
   pageLimit,
   paginate,
   readCursor,
-  reviewQueue,
+  reviewQueueIn,
   arg as s,
 } from "@finances/core";
 import { loadSnapshot } from "./load.ts";
@@ -27,13 +27,16 @@ const row = s.obj({
 export const getReviewQueue = readTool({
   name: "get_review_queue",
   title: "Review queue",
-  description: `Transactions waiting for review, newest first, with suggested categories and linked transfers or paybacks. A refund item is a large credit to decide on. A payback item is money in from a person with a suggested charge it covered (payback_suggestion.charge_id); confirm it with link_transactions. Matches the Review screen. ${THIRD_PARTY_TEXT}`,
-  input: s.obj(PAGING),
+  description: `Transactions awaiting review, newest first, with suggested categories and linked transfers or paybacks. A refund item is a large credit to decide on. A payback item is money in from a person, with the charge it likely covered in payback_suggestion.charge_id; confirm with link_transactions. ${THIRD_PARTY_TEXT}`,
+  input: s.obj({
+    month: s.describe(s.opt(s.month()), "Only items dated in this month, like 2030-11."),
+    ...PAGING,
+  }),
   output: s.obj({ currency: s.str(), total: s.int(0), ...pageOf(row) }),
   async run(input, ctx) {
     const snapshot = await loadSnapshot(ctx);
     const names = new Map(snapshot.categories.map((c) => [c.id, c.name]));
-    const queue = reviewQueue(snapshot);
+    const queue = reviewQueueIn(snapshot, input.month);
     const paybacks = (id: string): PaybackLink | undefined =>
       snapshot.paybackLinks?.find((l) => l.chargeId === id || l.paybackId === id);
     const items = queue.map((item) => {
@@ -67,7 +70,7 @@ export const getReviewQueue = readTool({
           : {}),
       };
     });
-    const query = "review";
+    const query = input.month ? `review:${input.month}` : "review";
     const offset = readCursor(input.cursor, query);
     const limit = pageLimit(input.limit);
     return {

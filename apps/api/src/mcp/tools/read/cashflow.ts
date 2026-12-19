@@ -31,7 +31,7 @@ export const getCashFlow = readTool({
   name: "get_cash_flow",
   title: "Cash flow by month",
   description:
-    "Income, spending and saved by month, as the Cash flow screen shows them, in exact cents. The month's own figures count only income that has landed. The projected figures add income still due. Savings rate is saved divided by income, rounded to a whole percent, and null when income is zero or has not landed.",
+    "Income, spending and saved by month in exact cents. Month figures count only income that has landed. Projected figures add income still due. Savings rate is saved over income, a whole percent, null when income is zero or unlanded.",
   input: s.obj({ from_month: s.month(), to_month: s.month() }),
   output: s.obj({ currency: s.str(), months: s.arr(month) }),
   async run(input, ctx) {

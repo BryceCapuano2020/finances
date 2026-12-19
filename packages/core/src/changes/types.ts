@@ -30,6 +30,7 @@ export interface AgentCall {
   tool: string;
   summary: string;
   sessionId?: string;
+  runSessionId?: string;
   idempotency?: { key: string; hash: string };
   usage?: { bucket: string; rows: number };
 }
@@ -81,6 +82,7 @@ export interface ChangeBatch {
   counts?: SyncCounts;
   connectionId?: string;
   sessionId?: string;
+  run?: { id: string; name: string };
   tool?: string;
   summary?: string;
 }

@@ -83,8 +83,13 @@ for (const size of SIZES) {
       await input.fill("hide rest");
       await input.press("Enter");
       await expect(page).toHaveURL(/settings\/categories\?category=restaurants/);
-      await expect(page.locator(":focus")).toHaveAttribute("role", "switch");
-      await expect(page.locator(":focus")).toHaveAttribute("aria-checked", "false");
+      await expect(page.locator(".drawer")).toBeVisible();
+      // One read, no retry: focus must already be on the hide control when the panel shows.
+      const focus = await page.evaluate(() => ({
+        role: document.activeElement?.getAttribute("role"),
+        checked: document.activeElement?.getAttribute("aria-checked"),
+      }));
+      expect(focus).toEqual({ role: "switch", checked: "false" });
       await expect(page.locator(".toast")).toHaveCount(0);
     });
 

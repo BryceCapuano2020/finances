@@ -113,28 +113,20 @@ export const defineSankeyBandTests = (engine: "chromium" | "webkit") => {
 
       for (const level of ["Groups", "Categories"]) {
         test(`every band opens its own tip on tap, by ${level}`, async ({ page }) => {
-          const open = async () => {
-            await openDemo(page, "/spending?view=cashflow");
-            await page.getByRole("button", { name: level, exact: true }).click();
-            await page.locator(".sankey-link").first().waitFor();
-            await page.locator(".sankey").scrollIntoViewIfNeeded();
-          };
-          await open();
-          const count = await page.locator(".sankey-link").count();
-          expect(count).toBeGreaterThan(0);
-          const missed: string[] = [];
-          for (let i = 0; i < count; i++) {
-            const band = (await bandTaps(page))[i];
+          await openDemo(page, "/spending?view=cashflow");
+          await page.getByRole("button", { name: level, exact: true }).click();
+          await page.locator(".sankey-link").first().waitFor();
+          await page.locator(".sankey").scrollIntoViewIfNeeded();
+          const bands = await bandTaps(page);
+          expect(bands.length).toBeGreaterThan(0);
+          expect(new Set(bands.map((b) => b.title)).size, "titles tell bands apart").toBe(
+            bands.length,
+          );
+          const tip = page.getByRole("tooltip").locator("b");
+          for (const band of bands) {
             await page.touchscreen.tap(band.x, band.y);
-            const title = await page
-              .getByRole("tooltip")
-              .locator("b")
-              .innerText({ timeout: 1000 })
-              .catch(() => "");
-            if (title !== band.title) missed.push(`${band.title}: got "${title}"`);
-            await open();
+            await expect.soft(tip, `tap on ${band.title}`).toHaveText(band.title);
           }
-          expect(missed).toEqual([]);
         });
       }
     });

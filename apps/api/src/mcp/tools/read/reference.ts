@@ -74,7 +74,7 @@ const describedPreference = (p: PreferenceInfo) => ({
 export const getReference = readTool({
   name: "get_reference",
   title: "Categories, tags, rules, filters and preferences",
-  description: `Lists categories, tags, rules, saved filters and preferences with their ids. Pass the ids to other tools, or pass names and they are matched loosely. ${THIRD_PARTY_TEXT}`,
+  description: `Categories, tags, rules, saved filters and preferences with ids. Other tools take the ids, or names matched loosely. ${THIRD_PARTY_TEXT}`,
   input: s.obj({ sections: s.opt(s.arr(s.oneOf(SECTIONS))), response_format: FORMAT }),
   output,
   async run(input, ctx) {

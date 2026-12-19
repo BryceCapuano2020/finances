@@ -20,6 +20,7 @@ import {
   useState,
 } from "react";
 import { ApiError, getJson, patchJson, postJson } from "./api.ts";
+import { afterPaint } from "./lib/afterPaint.ts";
 import { HISTORY_DAYS } from "./lib/constants.ts";
 import { setShowCents } from "./lib/format.ts";
 import { createLatest } from "./lib/latest.ts";
@@ -53,9 +54,16 @@ interface Loading {
   refreshing: boolean;
 }
 
+type Transactions = Snapshot["transactions"];
+
 export interface Data extends Loaded, Loading {
   allAccounts: Account[];
   patchTransaction(id: string, patch: TxPatch, deferred?: boolean): Promise<void>;
+  /**
+   * The transactions with every edit so far, including one whose paint is still waiting in a
+   * transition. A screen that picks its start once on mount reads this, not `snapshot`.
+   */
+  latestTransactions(): Transactions;
   dismissInsight(key: string): Promise<void>;
   edit(change: (d: Loaded) => Loaded, send: () => Promise<unknown>): Promise<void>;
   editSnapshot(change: (s: Snapshot) => Snapshot, send: () => Promise<unknown>): Promise<void>;
@@ -354,15 +362,18 @@ export const DataProvider = ({
           () => patchJson(`/api/transactions/${id}`, patch),
         );
       if (demo || !deferred) return send();
-      // The Transactions list updates its row at once. Counts and queues catch up in a transition,
-      // so the click paints without waiting for every snapshot figure to be recomputed.
-      let sent: Promise<void> = Promise.resolve();
-      startTransition(() => {
-        sent = send();
+      // The Transactions list updates its row at once. Counts and queues catch up in a transition
+      // after the click has painted, so recomputing every snapshot figure cannot delay that paint.
+      return new Promise<void>((resolve, reject) => {
+        afterPaint(() => startTransition(() => send().then(resolve, reject)));
       });
-      return sent;
     },
     [demo, editSnapshot],
+  );
+
+  const latestTransactions = useCallback(
+    (): Transactions => current.current?.snapshot.transactions ?? [],
+    [],
   );
 
   const setBackfill = useCallback(
@@ -418,6 +429,7 @@ export const DataProvider = ({
         allAccounts: state.data.snapshot.accounts,
         refreshing,
         patchTransaction,
+        latestTransactions,
         dismissInsight,
         edit,
         editSnapshot,

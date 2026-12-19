@@ -1,6 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as dates from "../dates.ts";
 import { tx } from "../insights/testkit.ts";
 import { withoutPostedPending } from "./pending.ts";
+
+vi.mock("../dates.ts", async (original) => {
+  const real = await original<typeof import("../dates.ts")>();
+  return { ...real, daysBetween: vi.fn(real.daysBetween) };
+});
 
 const posted = (over = {}) => tx({ id: "posted", amountCents: -163, date: "2026-12-08", ...over });
 const pending = (over = {}) =>
@@ -33,5 +39,17 @@ describe("withoutPostedPending", () => {
 
   it("never drops a posted row", () => {
     expect(ids([posted({ id: "x" }), posted({ id: "y" })])).toEqual(["x", "y"]);
+  });
+
+  it("parses each date once, not once per pair of rows", () => {
+    const same = Array.from({ length: 100 }, (_, i) =>
+      posted({ id: `s${i}`, date: `2026-11-${String(1 + (i % 28)).padStart(2, "0")}` }),
+    );
+    const waiting = Array.from({ length: 20 }, (_, i) =>
+      pending({ id: `w${i}`, date: "2026-12-20" }),
+    );
+    vi.mocked(dates.daysBetween).mockClear();
+    expect(ids([...same, ...waiting])).toHaveLength(120);
+    expect(dates.daysBetween).not.toHaveBeenCalled();
   });
 });

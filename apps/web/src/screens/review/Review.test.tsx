@@ -37,6 +37,7 @@ const dataWith = (snapshot: ReturnType<typeof demoSnapshot>): Data =>
   ({
     snapshot,
     allAccounts: snapshot.accounts,
+    latestTransactions: () => snapshot.transactions,
     insights: demoInsights(),
     demo: true,
     today: DEMO_TODAY,

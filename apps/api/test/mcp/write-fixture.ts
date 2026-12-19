@@ -18,6 +18,9 @@ import { testContext } from "../mcp.ts";
 export interface Grant {
   scopes?: Scope[];
   accountIds?: ConnectionInfo["accountIds"];
+  connectionId?: string;
+  sessionId?: string;
+  dailyRowCap?: number;
 }
 
 export const READ_ONLY: Grant = { scopes: ["ledger:read"] };

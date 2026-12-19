@@ -1,10 +1,10 @@
 import {
-  budgetRows,
   DEMO_TODAY,
   demoSnapshot,
   planView,
   savingsProgress,
   sinkingFunds,
+  usualByCategory,
 } from "@finances/core";
 import { expect, it } from "vitest";
 import { call } from "../../../../test/mcp-read.ts";
@@ -14,7 +14,7 @@ import { validateOutput } from "./testing.ts";
 const snapshot = { ...demoSnapshot(), asOf: DEMO_TODAY };
 
 it("returns the Plan screen's lines", async () => {
-  const { data } = await call(getPlan, { month: "2030-12", response_format: "detailed" });
+  const { data } = await call(getPlan, { month: "2030-12" });
   const expected = planView(snapshot, "2030-12", {
     whole: false,
     showUnused: false,
@@ -22,7 +22,10 @@ it("returns the Plan screen's lines", async () => {
   const lines = data.lines as { category_id: string; drift_cents?: number | null }[];
   expect(lines.map((l) => l.category_id)).toEqual(expected.map((r) => r.id));
   const drifts = new Map(
-    budgetRows(snapshot, "2030-12", DEMO_TODAY).map((r) => [r.categoryId, r.driftCents]),
+    usualByCategory(snapshot, "2030-12-01", "2030-12-31", DEMO_TODAY).map((r) => [
+      r.categoryId,
+      r.driftCents,
+    ]),
   );
   for (const l of lines) expect(l.drift_cents).toBe(drifts.get(l.category_id) ?? null);
   expect(validateOutput(getPlan, data)).toBeNull();
