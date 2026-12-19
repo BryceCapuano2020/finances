@@ -174,6 +174,7 @@ describe("requestWindowStart", () => {
     processingStart: 141,
     processingEnd: 150,
     endTime: 160,
+    eventTimes: [140],
   };
 
   it("starts at the press that began the interaction when only a later event was reported", () => {
