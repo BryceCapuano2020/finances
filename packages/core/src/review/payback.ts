@@ -1,4 +1,4 @@
-import { addDays, daysBetween } from "../dates.ts";
+import { dayNumber } from "../dates.ts";
 import type { Account, Category, PaybackLink, Snapshot, Transaction } from "../domain.ts";
 import { perSnapshot } from "../flows/memo.ts";
 import { venmoRow } from "./venmo.ts";
@@ -80,7 +80,7 @@ const shares = (chargeCents: number, creditCents: number): number | null => {
 interface PaybackIndex {
   categories: Map<string, Category>;
   paid: Map<string, number>;
-  chargesByDate: Map<string, Transaction[]>;
+  chargesByDay: Map<number, Transaction[]>;
 }
 
 const indexOf = perSnapshot((snapshot: Snapshot): PaybackIndex => {
@@ -89,42 +89,47 @@ const indexOf = perSnapshot((snapshot: Snapshot): PaybackIndex => {
   const paid = new Map<string, number>();
   for (const l of snapshot.paybackLinks ?? [])
     paid.set(l.chargeId, (paid.get(l.chargeId) ?? 0) + (byId.get(l.paybackId)?.amountCents ?? 0));
-  const chargesByDate = new Map<string, Transaction[]>();
+  const chargesByDay = new Map<number, Transaction[]>();
   for (const t of snapshot.transactions) {
     if (t.amountCents >= 0 || t.pending || t.countAsSpending === false) continue;
     if (categories.get(t.categoryId ?? "")?.kind !== "expense") continue;
-    const sameDay = chargesByDate.get(t.date) ?? [];
+    const day = dayNumber(t.date);
+    const sameDay = chargesByDay.get(day) ?? [];
     sameDay.push(t);
-    chargesByDate.set(t.date, sameDay);
+    chargesByDay.set(day, sameDay);
   }
-  return { categories, paid, chargesByDate };
+  return { categories, paid, chargesByDay };
 });
 
 const roomLeft = (index: PaybackIndex, charge: Transaction): number =>
   Math.abs(charge.amountCents) - (index.paid.get(charge.id) ?? 0);
 
-const chargesInWindow = (index: PaybackIndex, credit: Transaction): Transaction[] => {
-  const found: Transaction[] = [];
-  for (let back = 0; back <= MEMO_WINDOW_DAYS; back += 1)
-    found.push(...(index.chargesByDate.get(addDays(credit.date, -back)) ?? []));
-  return found;
-};
+interface Candidate {
+  charge: Transaction;
+  memo: boolean;
+  score: number;
+}
+
+const better = (a: Candidate, b: Candidate): boolean =>
+  a.score > b.score || (a.score === b.score && a.charge.id.localeCompare(b.charge.id) > 0);
 
 export const paybackMatch = (snapshot: Snapshot, credit: Transaction): PaybackMatch | null => {
   if (!isPersonPayment(credit, snapshot.accounts)) return null;
   const index = indexOf(snapshot);
-  const scored = chargesInWindow(index, credit).flatMap((charge) => {
-    const category = index.categories.get(charge.categoryId ?? "");
-    if (category === undefined || roomLeft(index, charge) < credit.amountCents - 1) return [];
-    const n = shares(Math.abs(charge.amountCents), credit.amountCents);
-    if (n === null) return [];
-    const memo = memoFits(credit, charge, category.name);
-    const days = daysBetween(charge.date, credit.date);
-    if (days > WINDOW_DAYS && !memo) return [];
-    return [{ charge, memo, score: (memo ? 100 : 0) - n * 10 - days }];
-  });
-  const best = scored.sort(
-    (a, b) => b.score - a.score || b.charge.id.localeCompare(a.charge.id),
-  )[0];
+  const last = dayNumber(credit.date);
+  let best: Candidate | null = null;
+  for (let days = 0; days <= MEMO_WINDOW_DAYS; days += 1) {
+    for (const charge of index.chargesByDay.get(last - days) ?? []) {
+      // Cheapest test first: almost every charge in the window fails on the share count.
+      const n = shares(Math.abs(charge.amountCents), credit.amountCents);
+      if (n === null || roomLeft(index, charge) < credit.amountCents - 1) continue;
+      const category = index.categories.get(charge.categoryId ?? "");
+      if (category === undefined) continue;
+      const memo = memoFits(credit, charge, category.name);
+      if (days > WINDOW_DAYS && !memo) continue;
+      const candidate = { charge, memo, score: (memo ? 100 : 0) - n * 10 - days };
+      if (best === null || better(candidate, best)) best = candidate;
+    }
+  }
   return best ? { chargeId: best.charge.id, paybackId: credit.id, memo: best.memo } : null;
 };
