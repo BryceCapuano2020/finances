@@ -416,10 +416,10 @@
 @media (max-width: 640px) {
   .act-run .act-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
-      "who time action"
-      "what what what";
+      "who who action"
+      "time what what";
     align-items: center;
     gap: var(--s2) var(--s3);
     padding: var(--s3) var(--s2);
@@ -435,15 +435,11 @@
   }
   .act-run .act-what {
     grid-area: what;
-    grid-column: 1 / -1;
     flex-wrap: wrap;
   }
   .act-run .act-action {
     grid-area: action;
     padding: 0;
-  }
-  .act-run .act-name {
-    white-space: normal;
   }
   .act-run .act-total {
     display: none;
