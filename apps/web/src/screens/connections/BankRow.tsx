@@ -138,7 +138,13 @@ export const BankRow = ({
             Remove
           </Button>
         ) : null}
-        <button type="button" className="px-link" aria-expanded={expanded} onClick={onToggle}>
+        <button
+          type="button"
+          className="px-link"
+          aria-expanded={expanded}
+          aria-label={`Accounts, ${item.institutionName}`}
+          onClick={onToggle}
+        >
           Accounts
           <ChevronDown
             aria-hidden="true"
