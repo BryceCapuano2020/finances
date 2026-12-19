@@ -314,8 +314,9 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
     route: "/budget",
     drive: async (page) => {
       await page.locator("[data-open-bill]").first().click();
-      await page.waitForTimeout(100);
+      await expect(page.locator(".obj-panel")).toBeVisible();
       await page.keyboard.press("Escape");
+      await expect(page.locator(".obj-panel")).toHaveCount(0);
     },
   },
   "wealth.change-range": {
