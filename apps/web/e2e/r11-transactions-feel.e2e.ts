@@ -69,6 +69,9 @@ test.describe("transactions feel", () => {
       if (!card || !pop) return null;
       const running = [...card.getAnimations(), ...pop.getAnimations()];
       await Promise.allSettled(running.map((a) => a.finished));
+      // The menu is placed again on the animationend event, which can follow the promise. A frame
+      // later it has run.
+      await new Promise((done) => requestAnimationFrame(() => done(null)));
       const at = pop.getBoundingClientRect();
       const hit = document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2);
       return {
