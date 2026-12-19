@@ -7,7 +7,7 @@ import {
   type IsoMonth,
   monthOf,
   type PlanSectionView,
-  planView,
+  planViews,
   type SectionKey,
   sinkingFunds,
   suggestBudget,
@@ -100,17 +100,14 @@ export const Budget = () => {
   const byPlan = view === "plan";
   const groupOf = new Map(snapshot.categories.map((c) => [c.id, c.group]));
   const shownSnapshot = { ...snapshot, budgetSettings: { ...settings, offCategoryIds: shownOff } };
-  const viewFor = (showUnused: boolean) =>
-    planView(shownSnapshot, month, {
-      ...viewOptions(),
-      showUnused,
-      keep,
-      averages: !byPlan,
-      today,
-      ...(historyFrom ? { historyFrom } : {}),
-    });
-  const plan = viewFor(fresh);
-  const everything = viewFor(true);
+  const { shown: plan, everything } = planViews(shownSnapshot, month, {
+    ...viewOptions(),
+    showUnused: fresh,
+    keep,
+    averages: !byPlan,
+    today,
+    ...(historyFrom ? { historyFrom } : {}),
+  });
   const withGroup = (r: PlanSectionView["rows"][number]): PlanRow => ({
     ...r,
     group: groupOf.get(r.id) ?? "",
@@ -118,7 +115,7 @@ export const Budget = () => {
   const sectionOf = (key: SectionKey) => plan.sections.find((s) => s.key === key);
   const rowsOf = (key: SectionKey) => (sectionOf(key)?.rows ?? []).map(withGroup);
   const typed = snapshot.budget.filter((l) => l.month === month);
-  const suggested = suggestBudget(typed, autoBudget(snapshot, month));
+  const suggested = () => suggestBudget(typed, autoBudget(snapshot, month));
   const closed = month < monthOf(today);
   const savePlanned = (id: string, cents: number) => {
     const key = `${month}/${id}`;
@@ -237,7 +234,7 @@ export const Budget = () => {
           <SuggestBudget
             key={month}
             month={month}
-            suggested={suggested}
+            suggested={suggested()}
             typed={typed}
             categories={snapshot.categories}
             onOpenChange={(open) => setDraftMonth(open ? month : null)}
