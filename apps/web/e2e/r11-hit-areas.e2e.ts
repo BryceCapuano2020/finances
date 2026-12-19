@@ -91,8 +91,17 @@ test("a category panel icon button keeps its desktop size and a 44px hit area", 
     await page.locator("a.plan-link").first().click();
     const close = page.getByRole("complementary").getByRole("button", { name: "Close" });
     await expect(close).toBeVisible();
-    // The sheet slides in and fades. Measure and hit-test the settled panel, not a frame of it.
-    await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
+    // Measure a settled, on-screen button: elementFromPoint is null for points
+    // outside the viewport, and the panel's entrance animation moves the button.
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime))
+          .map((a) => a.finished.catch(() => undefined)),
+      ),
+    );
+    await close.scrollIntoViewIfNeeded();
     return { close, box: await close.boundingBox() };
   };
   const desktop = await size(1440);
