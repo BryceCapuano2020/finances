@@ -12,7 +12,7 @@ const categoryExpr = "CASE WHEN o.category_override = 1 THEN o.category_id ELSE 
 const notesExpr = "COALESCE(o.notes, t.notes)";
 const reviewedExpr = "COALESCE(o.reviewed, t.reviewed)";
 const merchantExpr = "COALESCE(o.merchant, t.merchant)";
-export const dateExpr = "COALESCE(o.date, t.date)";
+const dateExpr = "COALESCE(o.date, t.date)";
 
 export const transactionSelect = `
   SELECT t.id, t.account_id, ${dateExpr} AS date, t.amount_cents, ${merchantExpr} AS merchant,
@@ -44,7 +44,7 @@ const parentOrLine = (parent: string, line: string) =>
 const placeholders = (values: unknown[]) => values.map(() => "?").join(", ");
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
 
-export const transactionFilter = (q: Partial<ListQuery>) => {
+const transactionFilter = (q: Partial<ListQuery>, day: string = dateExpr) => {
   const where: string[] = [];
   const params: unknown[] = [];
   const add = (sql: string, ...values: unknown[]) => {
@@ -53,8 +53,8 @@ export const transactionFilter = (q: Partial<ListQuery>) => {
   };
   const accountIds = [...(q.accountIds ?? []), ...(q.accountId ? [q.accountId] : [])];
 
-  if (q.from) add(`${dateExpr} >= ?`, q.from);
-  if (q.to) add(`${dateExpr} <= ?`, q.to);
+  if (q.from) add(`${day} >= ?`, q.from);
+  if (q.to) add(`${day} <= ?`, q.to);
   if (accountIds.length) add(`t.account_id IN (${placeholders(accountIds)})`, ...accountIds);
   if (q.openOnly && !accountIds.length)
     add("t.account_id NOT IN (SELECT id FROM accounts WHERE closed_on IS NOT NULL)");
@@ -117,3 +117,61 @@ export const transactionFilter = (q: Partial<ListQuery>) => {
   }
   return { where: where.length ? `WHERE ${where.join(" AND ")}` : "", params };
 };
+
+type PageQuery = Omit<ListQuery, "limit"> & { limit?: number };
+
+const branch = (
+  { before, ...q }: Omit<PageQuery, "limit" | "offset">,
+  day: string,
+  own: string,
+) => {
+  const to = before && (!q.to || before.date < q.to) ? before.date : q.to;
+  const filter = transactionFilter({ ...q, ...(to ? { to } : {}) }, day);
+  const where = [own, filter.where.replace(/^WHERE /, ""), before ? `(${day}, t.id) < (?, ?)` : ""]
+    .filter(Boolean)
+    .join(" AND ");
+  return { where, params: [...filter.params, ...(before ? [before.date, before.id] : [])] };
+};
+
+export const transactionPage = ({ limit, offset = 0, ...query }: PageQuery) => {
+  const plain = branch(query, "t.date", "o.date IS NULL");
+  const moved = branch(query, "o.date", "o.date IS NOT NULL");
+  if (limit === undefined) {
+    // A whole window: read each part straight from its index, no page step.
+    const sql = `SELECT * FROM (
+      ${transactionSelect} WHERE ${plain.where}
+      UNION ALL
+      ${transactionSelect} WHERE ${moved.where}) ORDER BY date DESC, id DESC`;
+    return { sql, params: [...plain.params, ...moved.params] };
+  }
+  const sql = `WITH page AS (
+      SELECT id, day FROM (
+        SELECT * FROM (
+          SELECT t.id AS id, t.date AS day FROM transactions t
+          LEFT JOIN transaction_overrides o ON o.transaction_id = t.id
+          WHERE ${plain.where} ORDER BY t.date DESC, t.id DESC LIMIT ?)
+        UNION ALL
+        SELECT t.id, o.date FROM transactions t
+        JOIN transaction_overrides o ON o.transaction_id = t.id
+        WHERE ${moved.where})
+      ORDER BY day DESC, id DESC LIMIT ? OFFSET ?)
+    ${transactionSelect} JOIN page ON page.id = t.id ORDER BY page.day DESC, page.id DESC`;
+  const params = [...plain.params, limit + offset, ...moved.params, limit, offset];
+  return { sql, params };
+};
+
+// Account ids with at least one row dated in [from, to], by the date the user
+// set. Two index reads: rows with no moved date, then rows with one. Same
+// window rule as `transactionPage`, so the filter list matches the UI.
+export const accountsWithRowsSql = (from: string, to: string) => ({
+  sql: `SELECT account_id FROM (
+      SELECT DISTINCT t.account_id AS account_id FROM transactions t
+      LEFT JOIN transaction_overrides o ON o.transaction_id = t.id
+      WHERE o.date IS NULL AND t.date >= ? AND t.date <= ?
+      UNION
+      SELECT t.account_id FROM transactions t
+      JOIN transaction_overrides o ON o.transaction_id = t.id
+      WHERE o.date IS NOT NULL AND o.date >= ? AND o.date <= ?)
+    ORDER BY account_id`,
+  params: [from, to, from, to],
+});

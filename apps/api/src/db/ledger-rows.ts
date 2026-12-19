@@ -159,7 +159,7 @@ export const toCategory = (r: CategoryRow): Category => ({
 });
 
 export const toTransaction = (r: TransactionRow): Transaction => {
-  const tagIds: string[] = JSON.parse(r.tag_ids_json);
+  const tagIds: string[] = r.tag_ids_json === "[]" ? [] : JSON.parse(r.tag_ids_json);
   return {
     id: r.id,
     accountId: r.account_id,

@@ -1,6 +1,6 @@
 import { accountDisplayName, demoAccounts, groupAccounts } from "@finances/core";
-import { expect, it } from "vitest";
-import { call } from "../../../../test/mcp-read.ts";
+import { expect, it, vi } from "vitest";
+import { call, fakeLedger, readContext } from "../../../../test/mcp-read.ts";
 import { listAccounts } from "./accounts.ts";
 import { validateOutput } from "./testing.ts";
 
@@ -52,4 +52,12 @@ it("adds raw fields when detailed", async () => {
   const { data } = await call(listAccounts, { response_format: "detailed", limit: 1 });
   expect(rows(data)[0]).toHaveProperty("subtype");
   expect(validateOutput(listAccounts, data)).toBeNull();
+});
+
+it("finds filter entries without loading the transaction snapshot", async () => {
+  const ledger = fakeLedger();
+  const snapshot = vi.spyOn(ledger, "snapshot");
+  const { data } = await call(listAccounts, {}, readContext({}, { ledger }));
+  expect(snapshot).not.toHaveBeenCalled();
+  expect((data.filter_entries as unknown[]).length).toBeGreaterThan(0);
 });

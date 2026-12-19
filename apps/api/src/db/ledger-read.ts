@@ -41,9 +41,9 @@ import {
   toTransferPair,
 } from "./ledger-rows.ts";
 import {
-  dateExpr,
+  accountsWithRowsSql,
   type ListQuery,
-  transactionFilter,
+  transactionPage,
   transactionSelect,
 } from "./ledger-transactions.ts";
 
@@ -58,6 +58,7 @@ export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
       to: IsoDate,
       opts?: { backfill?: boolean },
     ): Promise<NetWorthBandPoint[]>;
+    accountIdsWithRows(from: IsoDate, to: IsoDate): Promise<string[]>;
     accountBalances(): Promise<DatedBalance[]>;
     investmentFlows(from: IsoDate, to: IsoDate): Promise<InvestmentFlow[]>;
     prices(symbol: string, from: IsoDate, to: IsoDate): Promise<PricePoint[]>;
@@ -107,20 +108,17 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
   const accounts = () =>
     all(toAccount, "SELECT * FROM accounts WHERE source <> 'snaptrade' ORDER BY id");
 
+  const inWindow = (from: IsoDate, to: IsoDate) => {
+    const { sql, params } = transactionPage({ from, to });
+    return all(toTransaction, sql, ...params);
+  };
+
   const transactionById = async (id: string) => {
     const [row] = await all(toTransaction, `${transactionSelect} WHERE t.id = ?`, id);
     return row ?? null;
   };
 
   const allCategories = () => all(toCategory, "SELECT * FROM categories ORDER BY id");
-
-  const transactionsBetween = (from: IsoDate, to: IsoDate) =>
-    all(
-      toTransaction,
-      `${transactionSelect} WHERE ${dateExpr} >= ? AND ${dateExpr} <= ? ORDER BY ${dateExpr} DESC, t.id DESC`,
-      from,
-      to,
-    );
 
   return {
     accounts,
@@ -130,26 +128,22 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
       const [cats, rules, transactions] = await Promise.all([
         allCategories(),
         allRules(),
-        transactionsBetween(from, to),
+        inWindow(from, to),
       ]);
       return { categories: cats, rules, transactions };
     },
 
-    transactions: ({ limit, offset = 0, before, ...query }) => {
-      const filter = transactionFilter(query);
-      const after = before ? `(${dateExpr}, t.id) < (?, ?)` : "";
-      const where = [filter.where.replace(/^WHERE /, ""), after].filter(Boolean).join(" AND ");
-      const params = [...filter.params, ...(before ? [before.date, before.id] : [])];
-      return all(
-        toTransaction,
-        `${transactionSelect} ${where ? `WHERE ${where}` : ""} ORDER BY ${dateExpr} DESC, t.id DESC LIMIT ? OFFSET ?`,
-        ...params,
-        limit,
-        offset,
-      );
+    transactions: (query) => {
+      const { sql, params } = transactionPage(query);
+      return all(toTransaction, sql, ...params);
     },
 
     transactionById,
+
+    accountIdsWithRows: async (from, to) => {
+      const { sql, params } = accountsWithRowsSql(from, to);
+      return all((r: { account_id: string }) => r.account_id, sql, ...params);
+    },
 
     accountBalances: () => all(toDatedBalance, balancesSql),
     investmentFlows: (from, to) => investmentFlows(db, from, to),
@@ -221,7 +215,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
       ] = await Promise.all([
         accounts(),
         allCategories(),
-        transactionsBetween(from, to),
+        inWindow(from, to),
         all(toBudgetLine, "SELECT * FROM budget_lines ORDER BY month, category_id"),
         all(
           toStream,
