@@ -396,6 +396,22 @@ batch_touches() {
   return 1
 }
 
+unit_dirs() { flaky_lines "$@" | grep -oE '[A-Za-z0-9_./-]+\.(test|spec)\.tsx?' | sed -E 's|[^/]*$||' | grep . | sort -u || true; }
+
+pr_files() { git -C "$work" diff --name-only "$base...${heads[$1]}" 2>/dev/null || true; }
+
+suspects() {
+  local dirs i d names
+  dirs="$(unit_dirs "$logbase.check.log" "$logbase.holdout.log")"
+  [ -n "$dirs" ] || return 0
+  for i in "$@"; do
+    names="$(pr_files "$i")"
+    for d in $dirs; do
+      if sed "s|^|/|" <<<"$names" | grep -qF "/$d"; then echo "$i"; break; fi
+    done
+  done
+}
+
 flaky_batch() {
   $retry_flaky || return 1
   local failed files log="$logbase"
@@ -414,6 +430,7 @@ flaky_batch() {
   fi
   case "$failed" in *ios*|"") return 1 ;; esac
   unit_failed "$log.check.log" "$log.holdout.log" || return 1
+  [ -z "$(suspects "$@")" ] || return 1
   files="$(flaky_lines "$log.check.log" "$log.holdout.log" | grep -oE '[A-Za-z0-9_./-]+\.(test|spec)\.tsx?' | sort -u | tr '\n' ' ')"
   [ -n "$files" ] || return 1
   # shellcheck disable=SC2086
@@ -512,6 +529,7 @@ stage() {
   local name
   for name in check e2e holdout ios; do
     [ -f "$logbase.$name.log" ] || continue
+    [ ! -s "$logbase.failed" ] || grep -qx "$name" "$logbase.failed" || continue
     echo "--- $name (last lines) ---" >&2
     tail -n 25 "$logbase.$name.log" >&2
   done
@@ -547,7 +565,7 @@ land() {
   local list=("${kept[@]}") names i
   names="$(for i in "${list[@]}"; do printf '#%s ' "${prs[$i]}"; done)"
   echo "Testing ${names% } on main."
-  if stage || flaky_batch; then
+  if stage || flaky_batch "${list[@]}"; then
     if $dry; then
       for i in "${list[@]}"; do resolve "${heads[$i]}" merged; done
       echo "Dry run passed. Would merge ${names% }."
@@ -566,6 +584,16 @@ land() {
   local files=""
   if [ "$(cat "$logbase.failed" 2>/dev/null)" = e2e ] && ! grep -q "stopped early" "$logbase.e2e.log"; then
     files="$(failed_files "$logbase.e2e.log" | tr '\n' ' ')"
+  fi
+  local sus=() others=() n
+  [ -n "$files" ] || while read -r n; do sus+=("$n"); done < <(suspects "${list[@]}")
+  if [ ${#sus[@]} -gt 0 ] && [ ${#sus[@]} -lt ${#list[@]} ]; then
+    for i in "${list[@]}"; do case " ${sus[*]} " in *" $i "*) ;; *) others+=("$i") ;; esac; done
+    echo "Batch failed in unit tests. Landing the PRs that do not touch their folders first."
+    local retry_flaky=false
+    land "${others[@]}"
+    land "${sus[@]}"
+    return 0
   fi
   if [ -z "$files" ]; then
     echo "Batch failed."
