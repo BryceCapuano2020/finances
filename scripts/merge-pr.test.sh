@@ -93,4 +93,34 @@ report() {
 expect "report_fail survives a log with no failed tests" "$(report)" survived
 expect "report_fail writes a FAIL verdict the next run skips" "$(head -n 1 "$tmp/logdir/verdicts/headsha.md" 2>/dev/null)" "Verdict: FAIL"
 expect "failed_files returns 0 when no file is named" "$(set -o pipefail; eval "$(grep '^failed_files()' "$here/merge-pr.sh")"; failed_files "$tmp/empty.log"; echo $?)" 0
+eval "$(sed -n '/^verified_on_main()/,/^}/p; /^e2e_part()/,/^}/p' "$here/merge-pr.sh")"
+vd="$tmp/vd"; mkdir -p "$vd/verdicts"
+verified() {
+  (
+    verify_dir="$vd" base=aaaa1111bbbb heads=(dddd) features=("$1") work="$tmp"
+    verdict_of() { echo PASS; }
+    git() { return 1; }
+    verified_on_main 0 && echo yes || echo no
+  )
+}
+printf 'testing dddd merged with main aaaa111\ncheck rc=0 80s\ncore_holdout rc=0 2s\nholdout_chromium rc=1 30s\n' >"$vd/verdicts/dddd.feat.done"
+expect "a PASS with check and unit holdouts on this main skips them" "$(verified feat)" yes
+expect "a feature without its own verifier run is not skipped" "$(verified "feat other")" no
+printf 'testing dddd merged with main ccc2222\ncheck rc=0 80s\n' >"$vd/verdicts/dddd.feat.done"
+expect "a run on an older main is not skipped" "$(verified feat)" no
+printf 'testing dddd merged with main aaaa111\ncheck rc=1 80s\n' >"$vd/verdicts/dddd.feat.done"
+expect "a failed check is not skipped" "$(verified feat)" no
+rm -f "$vd/verdicts/dddd.feat.done"
+expect "no verifier run is not skipped" "$(verified feat)" no
+
+shards() {
+  (
+    work="$tmp/w" logbase="$tmp/sh" e2e_workers=3
+    npx() { echo "port $E2E_PORT dir $(basename "$(cd ../.. && pwd)") $*" | grep -oE 'port [0-9]+ dir [^ ]+|--shard=[0-9]/2'; [ "$E2E_PORT" != 101 ]; }
+    mkdir -p "$work-e2e/apps/web" "$work-e2e2/apps/web"
+    e2e_part 100 >"$tmp/shards.out"; echo "rc $?"
+  )
+}
+expect "a failing shard fails the e2e part" "$(shards)" "rc 1"
+expect "two shards run on their own copies and ports" "$(tr '\n' ' ' <"$tmp/shards.out")" "port 101 dir w-e2e --shard=1/2 port 102 dir w-e2e2 --shard=2/2 "
 exit $fails
