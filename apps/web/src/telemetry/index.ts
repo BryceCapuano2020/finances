@@ -13,7 +13,7 @@ import {
 } from "./constants.ts";
 import { errorClassOf } from "./errors.ts";
 import { createInputLog, watchInputs } from "./inputs.ts";
-import type { Interaction } from "./interactions.ts";
+import { type Interaction, requestWindowEnd } from "./interactions.ts";
 import { observeInteractions } from "./observe.ts";
 import { createBatchQueue } from "./queue.ts";
 import { createRequestLog } from "./requests.ts";
@@ -95,32 +95,42 @@ export const initTelemetry = silently(() => {
   };
   emitError = emit;
   const id = sessionId();
+  const begun = createRingBuffer<number>(INPUT_MEMORY);
+  const inputs = createInputLog(INPUT_MEMORY);
   const settle = (found: Interaction[]): void => {
     if (found.length === 0) return;
     setTimeout(
       silently(() => {
         for (const i of found)
-          requestLog.settled(i.startTime, i.endTime + SETTLE_MS, MAX_REQUEST_WAIT_MS).then(
-            silently((cost) => {
-              const traceId = trace.traceOf(i.action, i.startTime);
-              emit({
-                ...buildActionPoint(i, cost),
-                sessionId: id,
-                ...(traceId && { traceId }),
-              });
-            }),
-          );
+          requestLog
+            .settled(
+              i.startTime,
+              requestWindowEnd(i, begun.items, inputs.times(), SETTLE_MS),
+              MAX_REQUEST_WAIT_MS,
+            )
+            .then(
+              silently((cost) => {
+                const traceId = trace.traceOf(i.action, i.startTime);
+                emit({
+                  ...buildActionPoint(i, cost),
+                  sessionId: id,
+                  ...(traceId && { traceId }),
+                });
+              }),
+            );
       }),
       SETTLE_MS,
     );
   };
-  const inputs = createInputLog(INPUT_MEMORY);
   watchInputs(
     window,
     inputs,
     silently((action, time) => trace.begin(action, time)),
   );
-  observeInteractions(settle, inputs);
+  observeInteractions((found) => {
+    for (const i of found) begun.push(i.startTime);
+    settle(found);
+  }, inputs);
   watchRoutes(
     (route) => settle([route]),
     silently((startTime) => trace.begin("nav.route", startTime)),

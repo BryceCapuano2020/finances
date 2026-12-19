@@ -54,6 +54,7 @@ export const createInputLog = (size: number) => {
   const ring = createRingBuffer<{ time: number; action: ActionName }>(size);
   return {
     record: (time: number, action: ActionName): void => ring.push({ time, action }),
+    times: (): number[] => ring.items.map((k) => k.time),
     actionAt: (time: number): ActionName | null =>
       ring.items.find((k) => Math.abs(k.time - time) <= SAME_EVENT_MS)?.action ?? null,
   };
