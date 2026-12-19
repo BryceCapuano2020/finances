@@ -49,3 +49,26 @@ it("names the charge a payback item likely covered", async () => {
   expect(dana?.reason).toBe("payback");
   expect(dana?.payback_suggestion?.charge_id).toBe("t-dinner");
 });
+
+it("keeps only items dated in the month and counts them", async () => {
+  const all = await call(getReviewQueue, { limit: 200 });
+  const month = items(all.data)
+    .map((i) => (i as unknown as { date: string }).date.slice(0, 7))
+    .find(Boolean) as string;
+  const { data } = await call(getReviewQueue, { month, limit: 200 });
+  const dated = data.rows as { date: string }[];
+  expect(dated.length).toBeGreaterThan(0);
+  expect(dated.every((r) => r.date.startsWith(month))).toBe(true);
+  expect(data.total).toBe(dated.length);
+  expect(data.total).toBe(
+    reviewQueue({ ...demoSnapshot(), asOf: DEMO_TODAY }).filter((i) =>
+      i.transaction.date.startsWith(month),
+    ).length,
+  );
+  expect(validateOutput(getReviewQueue, data)).toBeNull();
+});
+
+it("returns nothing for a month with no items", async () => {
+  const { data } = await call(getReviewQueue, { month: "2001-01" });
+  expect(data).toMatchObject({ total: 0, rows: [] });
+});

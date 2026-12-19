@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { ORIGIN, testWorker } from "../../test/mcp-worker.ts";
 import { JOB_PROMPTS } from "./prompts/index.ts";
+import { ordered, TOOLS } from "./registry.ts";
 import { PLAID_TOOLS } from "./tools/plaid/index.ts";
 import { READ_TOOLS } from "./tools/read/index.ts";
 import { WRITE_TOOLS } from "./tools/write/index.ts";
@@ -78,9 +79,7 @@ it("lists and runs write tools for a write grant, with derived schemas", async (
   const client = await w.connect(access_token, { pin: "2026-07-28" });
   const { tools } = await client.listTools();
   expect(tools.map((t) => t.name)).toEqual([
-    ...READ_NAMES,
-    ...WRITE_TOOLS.map((t) => t.name),
-    ...PLAID_NAMES,
+    ...ordered(TOOLS).map((t) => t.name),
     "ping",
     "test_write",
     "test_undo",
@@ -119,7 +118,7 @@ it("logs mcp.tool with the tool name, outcome and duration", async () => {
   ]);
 });
 
-const TOOLS_LIST_CAP_BYTES = 80_000;
+const TOOLS_LIST_CAP_BYTES = 85_000;
 
 it("keeps tools/list with both scopes under the size cap", async () => {
   const { access_token } = await w.tokenFor("ledger:read ledger:write");

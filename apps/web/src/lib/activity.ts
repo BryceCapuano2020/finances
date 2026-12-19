@@ -1,4 +1,5 @@
 import {
+  type ActivityEntry,
   type AmountTone,
   type Category,
   type ChangeActor,
@@ -8,11 +9,9 @@ import {
   type ChangeSummary,
   changeSummary,
   fieldLabel,
-  groupChanges,
   groupUndoRows,
   inverseRows,
   isLinkRow,
-  isUndoable,
   linkItem,
   linkStates,
   movedCents,
@@ -20,6 +19,7 @@ import {
   type NameOf,
   rowAmountCents,
   rowTone,
+  sessionPending,
   showValue,
   type Tag,
   visibleRows,
@@ -33,11 +33,6 @@ type ActorKind = ChangeActor["kind"];
 export interface ActorView {
   kind: ActorKind;
   name: string;
-}
-
-export interface DayGroup {
-  date: string;
-  batches: ChangeBatch[];
 }
 
 export interface Money {
@@ -122,17 +117,6 @@ const dayOf = (at: string): string => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
-export const groupBatchesByDay = (batches: ChangeBatch[]): DayGroup[] => {
-  const groups: DayGroup[] = [];
-  for (const batch of batches) {
-    const date = dayOf(batch.at);
-    const last = groups.at(-1);
-    if (last?.date === date) last.batches.push(batch);
-    else groups.push({ date, batches: [batch] });
-  }
-  return groups;
-};
-
 export const dayLabel = shortDate;
 
 export const batchSummary = (batch: ChangeBatch, nameOf: NameOf): ChangeSummary => {
@@ -191,28 +175,27 @@ export const markUndone = (batches: ChangeBatch[], id: string, undoneBy: string)
 export const isRunBatch = (batch: ChangeBatch): boolean =>
   batch.actor.kind === "sync" && batch.sessionId !== undefined && batch.undoes === undefined;
 
-export type DayEntry =
-  | { kind: "batch"; batch: ChangeBatch }
-  | { kind: "group"; group: ChangeGroup }
-  | { kind: "run"; sessionId: string; batches: ChangeBatch[] }
-  | { kind: "session"; sessionId: string; batches: ChangeBatch[] };
+const newestOf = (entry: ActivityEntry): ChangeBatch =>
+  (entry.kind === "batch"
+    ? entry.batch
+    : entry.kind === "group"
+      ? entry.group.batches[0]
+      : entry.batches[0]) as ChangeBatch;
 
-export const dayEntries = (batches: ChangeBatch[]): DayEntry[] => {
-  const entries: DayEntry[] = [];
-  for (const item of groupChanges(batches)) {
-    if (item.kind === "group") {
-      entries.push(item);
-      continue;
-    }
-    const { batch } = item;
-    const last = entries.at(-1);
-    const kind = isRunBatch(batch) ? "run" : "session";
-    if (batch.sessionId && last?.kind === kind && last.sessionId === batch.sessionId)
-      last.batches.push(batch);
-    else if (batch.sessionId) entries.push({ kind, sessionId: batch.sessionId, batches: [batch] });
-    else entries.push({ kind: "batch", batch });
+export interface EntryDay {
+  date: string;
+  entries: ActivityEntry[];
+}
+
+export const entriesByDay = (entries: ActivityEntry[]): EntryDay[] => {
+  const days: EntryDay[] = [];
+  for (const entry of entries) {
+    const date = dayOf(newestOf(entry).at);
+    const last = days.at(-1);
+    if (last?.date === date) last.entries.push(entry);
+    else days.push({ date, entries: [entry] });
   }
-  return entries;
+  return days;
 };
 
 export const shownBatches = (batches: ChangeBatch[]): ChangeBatch[] => {
@@ -220,8 +203,7 @@ export const shownBatches = (batches: ChangeBatch[]): ChangeBatch[] => {
   return batches.filter((b) => !b.undoes || !listed.has(b.undoes));
 };
 
-export const sessionPending = (batches: ChangeBatch[]): ChangeBatch[] =>
-  batches.filter((b) => !b.undoes && b.undoneBy === undefined && isUndoable(b));
+export { sessionPending };
 
 export const sessionKey = (id: string): string => `session:${id}`;
 

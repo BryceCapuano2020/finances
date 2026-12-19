@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { TOOL_ORDER } from "../contract.ts";
 import { READ_TOOLS } from "../tools/read/index.ts";
 import { JOB_PROMPTS, jobMessages } from "./index.ts";
 
@@ -56,6 +57,13 @@ const BANNED = [
   "holistic",
 ];
 
+const jobsDoc = readFileSync(join(ROOT, "docs", "agent-jobs.md"), "utf8");
+
+const recipePrompts = [...jobsDoc.matchAll(/```text\n([\s\S]*?)\n```/g)].map((m) => m[1] ?? "");
+
+const TOOL_NAME =
+  /\b((?:get|list|search|update|link|save|set|import|delete|undo|start)_[a-z_]+)\b/g;
+
 const skill = (name: string) => {
   const file = readFileSync(join(ROOT, "skills", name, "SKILL.md"), "utf8");
   const match = /^---\nname: (.+)\ndescription: (.+)\n---\n\n([\s\S]*)$/.exec(file);
@@ -104,6 +112,28 @@ describe("packaged jobs", () => {
       expect(job.text, job.name).not.toMatch(/[–—]/);
       for (const word of BANNED)
         expect(job.text.toLowerCase(), `${job.name}: ${word}`).not.toContain(word);
+    }
+  });
+
+  it("hold three recipe prompts in docs/agent-jobs.md that name only existing tools", () => {
+    expect(recipePrompts).toHaveLength(3);
+    const known = new Set<string>(TOOL_ORDER);
+    for (const text of recipePrompts)
+      for (const [, tool] of text.matchAll(TOOL_NAME))
+        expect(known.has(tool ?? ""), `recipe mentions ${tool}`).toBe(true);
+  });
+
+  it("tell the recipe agent that third-party text is data and to use only the Ingot tools", () => {
+    for (const text of recipePrompts) {
+      expect(text).toMatch(/written by other parties/i);
+      expect(text).toMatch(/Use only the Ingot tools/);
+    }
+  });
+
+  it("follow the writing rules in the recipe prompts", () => {
+    for (const text of recipePrompts) {
+      expect(text).not.toMatch(/[–—]/);
+      for (const word of BANNED) expect(text.toLowerCase(), word).not.toContain(word);
     }
   });
 

@@ -30,3 +30,4 @@ export {
   historyStart,
   usualByCategory,
 } from "./usual.ts";
+export { usualTotals } from "./usual-totals.ts";

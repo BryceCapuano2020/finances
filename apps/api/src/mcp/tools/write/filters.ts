@@ -13,7 +13,7 @@ export const saveSavedFilterTool = commandTool({
   name: "save_saved_filter",
   title: "Save filter",
   description:
-    "Creates or edits a saved transaction filter. A new query replaces the old one. Delete one with delete_item.",
+    "Creates or edits a saved filter. A new query replaces the old one. Delete with delete_item.",
   input: saveSavedFilterArgs,
   command: saveSavedFilter,
   example: { name: "Big dinners", query: { category: ["Dining"], min_cents: 5000 } },

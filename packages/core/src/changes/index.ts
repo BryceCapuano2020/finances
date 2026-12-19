@@ -1,3 +1,4 @@
+export { type ActivityEntry, activityEntries } from "./entries.ts";
 export { fieldLabel } from "./field-label.ts";
 export { type ChangeEntry, type ChangeGroup, groupChanges, groupUndoRows } from "./group.ts";
 export { inverseRows } from "./inverse.ts";
@@ -6,6 +7,7 @@ export { type AmountTone, movedCents, movedTone, rowAmountCents, rowTone } from 
 export { netOutSession } from "./netout.ts";
 export { objectRows } from "./object.ts";
 export { changedFields, fieldRows, isStale } from "./rows.ts";
+export { type RunSummary, runSummary, sessionPending } from "./run.ts";
 export { changeSummary, type NameOf, showValue } from "./summary.ts";
 export * from "./types.ts";
 export { isUndoable } from "./undoable.ts";

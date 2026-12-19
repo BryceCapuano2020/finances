@@ -27,7 +27,7 @@ export const applyRulesTool = commandTool<{ rule?: string }, TransactionState[]>
   name: "apply_rules",
   title: "Apply rules",
   description:
-    "Runs one rule by id, or every rule in order, over past transactions. A dry run gives the count. Counts as one row per transaction changed.",
+    "Runs one rule by id, or all in order, over past transactions. One row per transaction changed. A dry run gives the count.",
   input: { rule: { kind: "id", optional: true, description: "Rule id. Omit to run all rules" } },
   command: recategorizeTransactions,
   async prepare({ rule: ruleId }, ctx) {
@@ -43,7 +43,7 @@ export const applyRulesTool = commandTool<{ rule?: string }, TransactionState[]>
 export const reorderRulesTool = commandTool<{ order: string[] }, { order: string[] }>({
   name: "reorder_rules",
   title: "Reorder rules",
-  description: "Sets the order rules run in. List every rule id once, first to last.",
+  description: "Sets rule order. List every rule id once, first to last.",
   input: reorderRulesArgs,
   command: reorderRules,
   async prepare({ order }, ctx) {

@@ -54,7 +54,24 @@ export const toChangeRows = (row: StoredRow): ChangeRow[] => {
   ).map((r) => ({ ...r, ...extra }));
 };
 
-const toBatch = (b: BatchRow, rows: StoredRow[]): ChangeBatch => ({
+export type RunNames = Map<string, { id: string; name: string }>;
+
+const runNames = async (db: D1Database, sessionIds: (string | null)[]): Promise<RunNames> => {
+  const ids = [...new Set(sessionIds.filter((id): id is string => id !== null))];
+  if (!ids.length) return new Map();
+  const found = await db
+    .prepare("SELECT id, run_id, name FROM agent_runs WHERE id IN (SELECT value FROM json_each(?))")
+    .bind(JSON.stringify(ids))
+    .all<{ id: string; run_id: string; name: string }>();
+  return new Map(found.results.map((r) => [r.id, { id: r.run_id, name: r.name }]));
+};
+
+const runField = (runs: RunNames, sessionId: string | null) => {
+  const run = sessionId === null ? undefined : runs.get(sessionId);
+  return run ? { run } : {};
+};
+
+const toBatch = (b: BatchRow, rows: StoredRow[], runs: RunNames = new Map()): ChangeBatch => ({
   id: b.id,
   at: b.at,
   actor: JSON.parse(b.actor_json),
@@ -64,6 +81,7 @@ const toBatch = (b: BatchRow, rows: StoredRow[]): ChangeBatch => ({
   ...(b.counts_json ? { counts: JSON.parse(b.counts_json) } : {}),
   ...(b.connection_id ? { connectionId: b.connection_id } : {}),
   ...(b.session_id ? { sessionId: b.session_id } : {}),
+  ...runField(runs, b.session_id),
   ...(b.tool ? { tool: b.tool } : {}),
   ...(b.summary ? { summary: b.summary } : {}),
 });
@@ -86,7 +104,7 @@ export const changeBatch = async (db: D1Database, id: string) => {
     .prepare("SELECT * FROM change_batches WHERE id = ?")
     .bind(id)
     .first<BatchRow>();
-  return b && toBatch(b, await storedRows(db, id));
+  return b && toBatch(b, await storedRows(db, id), await runNames(db, [b.session_id]));
 };
 
 const APP_CONNECTION = "app";
@@ -140,7 +158,11 @@ export const changePage = async (
       .all<StoredRow>()
   ).results;
   const last = batches.at(-1);
-  const shown = batches.map((b) => toBatch(b, rows));
+  const runs = await runNames(
+    db,
+    batches.map((b) => b.session_id),
+  );
+  const shown = batches.map((b) => toBatch(b, rows, runs));
   return {
     batches: object ? shown.map((b) => ({ ...b, rows: objectRows(b, object) })) : shown,
     next: batches.length === limit && last ? String(last.seq) : null,

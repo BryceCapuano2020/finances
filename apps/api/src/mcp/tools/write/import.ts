@@ -11,7 +11,7 @@ export const importStatementTool = commandTool<ImportArgs, ImportInput>({
   name: "import_statement",
   title: "Import statement",
   description:
-    "Adds a statement's rows and closing balance to a manual or Monarch-imported account. The newest statement also sets the account balance. Refuses when opening plus rows does not equal closing. Skips rows the ledger holds.",
+    "Adds a statement's rows and closing balance to a manual or Monarch-imported account. The newest statement sets the account balance. Refuses when opening plus rows differs from closing. Skips rows held.",
   input: importStatementArgs,
   command: importStatement,
   async prepare(args, ctx) {

@@ -72,7 +72,7 @@ export const setPlanTool = commandTool<PlanArgs, PlanArgs>({
   name: "set_plan",
   title: "Set plan",
   description:
-    "Sets planned amounts for a month by category, the savings target, sinking funds and the categories left off the plan, or copies last month's plan.",
+    "Sets a month's planned amounts by category, the savings target, sinking funds and categories left off the plan, or copies last month's plan.",
   input: setPlanArgs,
   command: setPlan,
   async prepare(args, ctx) {
@@ -154,7 +154,7 @@ export const updateAccountTool = commandTool({
   name: "update_account",
   title: "Update account",
   description:
-    "Sets an account's display name, hides it, or keeps it by statement with source manual once its bank feed has ended.",
+    "Sets an account's display name, hides it, or keeps it by statement (source manual) once its bank feed has ended.",
   input: updateAccountArgs,
   command: updateAccount,
   async prepare(
@@ -228,7 +228,7 @@ export const setPreferencesTool = commandTool({
   name: "set_preferences",
   title: "Set preferences",
   description:
-    "Changes display and planning preferences. get_reference lists them with their allowed values.",
+    "Changes display and planning preferences. get_reference lists them with allowed values.",
   input: setPreferencesArgs,
   command: setPreferences,
   prepare: async (args: Input<typeof setPreferences>) =>

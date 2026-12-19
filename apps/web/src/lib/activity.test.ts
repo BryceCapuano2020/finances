@@ -1,4 +1,10 @@
-import type { Category, ChangeBatch, ChangeRow, Tag } from "@finances/core";
+import {
+  activityEntries,
+  type Category,
+  type ChangeBatch,
+  type ChangeRow,
+  type Tag,
+} from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { demoChanges } from "./../fixtureChanges.ts";
 import {
@@ -6,10 +12,9 @@ import {
   applyGroupUndo,
   applyUndo,
   batchSummary,
-  dayEntries,
   demoUndo,
   detailViews,
-  groupBatchesByDay,
+  entriesByDay,
   groupSummary,
   groupUndoBatch,
   markUndone,
@@ -83,8 +88,8 @@ describe("activity", () => {
   });
 
   it("groups consecutive batches by day", () => {
-    const groups = groupBatchesByDay(demoChanges());
-    expect(groups.map((g) => g.batches.length)).toEqual([13, 5]);
+    const days = entriesByDay(activityEntries(demoChanges()));
+    expect(days.map((d) => d.entries.length)).toEqual([8, 5]);
   });
 
   it("prefixes undo batches and reverses their rows", () => {
@@ -112,7 +117,7 @@ describe("activity", () => {
   });
 
   it("groups adjacent batches of one agent session", () => {
-    const entries = dayEntries(demoChanges());
+    const entries = activityEntries(demoChanges());
     const session = entries.find((e) => e.kind === "session");
     expect(session).toMatchObject({ sessionId: "s1" });
     expect(session?.kind === "session" ? session.batches.map((b) => b.id) : []).toEqual([
@@ -143,7 +148,7 @@ describe("activity", () => {
   });
 
   it("groups five setting toggles into one entry that undoes to the first value", () => {
-    const entries = dayEntries(demoChanges().filter((b) => b.id.startsWith("w")));
+    const entries = activityEntries(demoChanges().filter((b) => b.id.startsWith("w")));
     expect(entries.map((e) => e.kind)).toEqual(["group"]);
     const group = entries[0]?.kind === "group" ? entries[0].group : null;
     if (!group) throw new Error("missing group");

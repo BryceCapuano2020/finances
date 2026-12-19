@@ -20,6 +20,13 @@ const WRITE_ARGS = {
   },
 } as const satisfies Args;
 
+const RUN_ID_ARG = {
+  kind: "text",
+  maxLength: 100,
+  optional: true,
+  description: "A run from start_run",
+} as const satisfies Args[string];
+
 export const WRITE_RESULT = {
   change_id: { kind: "id", nullable: true },
   dry_run: { kind: "boolean" },
@@ -46,4 +53,8 @@ export const WRITE_RESULT = {
   daily_rows_left: { kind: "integer", min: 0 },
 } as const satisfies Args;
 
-export const writeInput = (input: Args): Args => ({ ...input, ...WRITE_ARGS });
+export const writeInput = (input: Args): Args => ({
+  ...input,
+  ...WRITE_ARGS,
+  run_id: input.run_id ?? RUN_ID_ARG,
+});

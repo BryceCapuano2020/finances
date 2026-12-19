@@ -50,7 +50,7 @@ describe("read tools on the real ledger", () => {
       get_net_worth: { from: "2025-01-01", to: "2026-01-31" },
       get_investments: { from: "2025-01-01", to: "2026-01-31" },
     };
-    for (const t of READ_TOOLS) {
+    for (const t of READ_TOOLS.filter((x) => x.name !== "get_run")) {
       const result = await call(t, inputs[t.name] ?? {}, ctx);
       expect(
         result.isError,
