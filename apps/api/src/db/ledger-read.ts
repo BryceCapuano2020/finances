@@ -11,6 +11,7 @@ import {
   netWorthSeries,
   type PricePoint,
   type Rule,
+  type RuleInputs,
   type SavedFilter,
   type Tag,
   type Transaction,
@@ -51,6 +52,7 @@ export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
     accounts(): Promise<Account[]>;
     rules(): Promise<Rule[]>;
     transactions(query: ListQuery): Promise<Transaction[]>;
+    ruleInputs(from: IsoDate, to: IsoDate): Promise<RuleInputs>;
     netWorth(
       from: IsoDate,
       to: IsoDate,
@@ -110,9 +112,28 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
     return row ?? null;
   };
 
+  const allCategories = () => all(toCategory, "SELECT * FROM categories ORDER BY id");
+
+  const transactionsBetween = (from: IsoDate, to: IsoDate) =>
+    all(
+      toTransaction,
+      `${transactionSelect} WHERE ${dateExpr} >= ? AND ${dateExpr} <= ? ORDER BY ${dateExpr} DESC, t.id DESC`,
+      from,
+      to,
+    );
+
   return {
     accounts,
     rules: allRules,
+
+    async ruleInputs(from, to) {
+      const [cats, rules, transactions] = await Promise.all([
+        allCategories(),
+        allRules(),
+        transactionsBetween(from, to),
+      ]);
+      return { categories: cats, rules, transactions };
+    },
 
     transactions: ({ limit, offset = 0, before, ...query }) => {
       const filter = transactionFilter(query);
@@ -199,13 +220,8 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         view,
       ] = await Promise.all([
         accounts(),
-        all(toCategory, "SELECT * FROM categories ORDER BY id"),
-        all(
-          toTransaction,
-          `${transactionSelect} WHERE ${dateExpr} >= ? AND ${dateExpr} <= ? ORDER BY ${dateExpr} DESC, t.id DESC`,
-          from,
-          to,
-        ),
+        allCategories(),
+        transactionsBetween(from, to),
         all(toBudgetLine, "SELECT * FROM budget_lines ORDER BY month, category_id"),
         all(
           toStream,
