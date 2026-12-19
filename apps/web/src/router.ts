@@ -15,13 +15,21 @@ let pendingTimer: ReturnType<typeof setTimeout> | undefined;
 let lastReplaceAt = Number.NEGATIVE_INFINITY;
 
 const PENDING_KEY = "pendingReplace";
-const RELOAD_WINDOW_MS = 3000;
 
 // A reload starts from the address bar URL before our deferred write lands, so every deferred
-// replace is also kept in sessionStorage for a few seconds and applied on the next load.
+// replace is also kept in sessionStorage and applied on the next load. It stays after the write
+// too, because a reload already under way may have read the old URL. Any later write, link or back forgets it.
 const stash = (write: NonNullable<typeof pending>): void => {
   try {
-    sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ...write, at: Date.now() }));
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify(write));
+  } catch {
+    // storage is only a reload safety net
+  }
+};
+
+const unstash = (): void => {
+  try {
+    sessionStorage.removeItem(PENDING_KEY);
   } catch {
     // storage is only a reload safety net
   }
@@ -32,15 +40,19 @@ const restorePending = (): void => {
     const raw = sessionStorage.getItem(PENDING_KEY);
     if (!raw) return;
     sessionStorage.removeItem(PENDING_KEY);
-    const write = JSON.parse(raw) as NonNullable<typeof pending> & { at: number };
-    if (Date.now() - write.at < RELOAD_WINDOW_MS && write.from === window.location.hash)
+    const write = JSON.parse(raw) as NonNullable<typeof pending>;
+    if (write.from === window.location.hash)
       window.history.replaceState(write.state ?? null, "", write.to);
   } catch {
     // ignore unreadable storage
   }
 };
 
-if (typeof window !== "undefined") restorePending();
+if (typeof window !== "undefined") {
+  restorePending();
+  // A link or back/forward changes the address without passing through a write above.
+  window.addEventListener("hashchange", unstash);
+}
 
 const currentHash = (): string =>
   pending && pending.from === window.location.hash ? pending.to : window.location.hash;
@@ -102,6 +114,7 @@ export const setParams = (
 ): void => {
   const url = buildHash(readLocation().path, params);
   if (url === currentHash()) return;
+  unstash();
   if (mode === "replace") replaceSoon(url, state);
   else {
     flushParams();
@@ -116,12 +129,14 @@ export const back = (): void => {
 };
 
 export const navigate = (hash: string): void => {
+  unstash();
   flushParams();
   window.history.pushState(null, "", hash);
   announce();
 };
 
 export const replace = (hash: string): void => {
+  unstash();
   flushParams();
   window.history.replaceState(null, "", hash);
   announce();
