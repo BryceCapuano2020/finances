@@ -1,6 +1,6 @@
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, Suspense, useEffect } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
-import { LayerOverlays, LayersProvider } from "./components/Layers.tsx";
+import { LayerOverlays, LayersProvider, preloadLayers } from "./components/Layers.tsx";
 import { OfflineStrip } from "./components/OfflineStrip.tsx";
 import { RouteStage } from "./components/RouteStage.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
@@ -11,38 +11,11 @@ import { TabBar } from "./components/TabBar.tsx";
 import { ToastProvider } from "./components/Toast.tsx";
 import { DataProvider, useData } from "./data.tsx";
 import { useFocusParam } from "./hooks/useFocusParam.ts";
-import { objectOfPath, pageTitle } from "./lib/hashRoute.ts";
+import { objectOfPath, pageTitle, panelObject } from "./lib/hashRoute.ts";
 import { objectName } from "./lib/objectName.ts";
 import { needsReviewCount } from "./lib/reviewCount.ts";
+import { PrefetchAfterPaint, Room, roomOf } from "./rooms.tsx";
 import { useLocation, useRoute, useRouteEffects } from "./router.ts";
-import { Accounts } from "./screens/Accounts.tsx";
-import { Activity } from "./screens/Activity.tsx";
-import { Agents } from "./screens/Agents.tsx";
-import { Budget } from "./screens/Budget.tsx";
-import { Categories } from "./screens/Categories.tsx";
-import { Connections } from "./screens/Connections.tsx";
-import { LinkReview } from "./screens/connections/LinkReview.tsx";
-import { Dashboard } from "./screens/Dashboard.tsx";
-import { Display } from "./screens/Display.tsx";
-import { ObjectPage, ObjectPanel } from "./screens/objects/ObjectView.tsx";
-import { Rules } from "./screens/Rules.tsx";
-import { Review } from "./screens/review/Review.tsx";
-import { Transactions } from "./screens/Transactions.tsx";
-
-const SCREENS: Record<string, () => React.JSX.Element> = {
-  "/spending": Dashboard,
-  "/spending/transactions": Transactions,
-  "/review": Review,
-  "/budget": Budget,
-  "/wealth": Accounts,
-  "/settings/categories": Categories,
-  "/settings/rules": Rules,
-  "/settings/connections": Connections,
-  "/settings/connections/review": LinkReview,
-  "/settings/activity": Activity,
-  "/settings/display": Display,
-  "/settings/agents": Agents,
-};
 
 const Frame = ({
   route,
@@ -90,7 +63,6 @@ const Shell = () => {
   const title = pageTitle(route, objectName(object, { ...snapshot, accounts: allAccounts }));
   useRouteEffects(title);
   useFocusParam();
-  const Screen = object ? ObjectPage : (SCREENS[route] ?? Dashboard);
   const reviewWaiting = needsReviewCount(snapshot) > 0;
   return (
     <Frame
@@ -106,8 +78,15 @@ const Shell = () => {
     >
       <RouteStage routeKey={route}>
         <ErrorBoundary resetKey={`${location.path}?${location.params}`} title={title}>
-          <Screen />
-          <ObjectPanel />
+          <Suspense fallback={<Skeleton />}>
+            <Room room={roomOf(route)} />
+            <PrefetchAfterPaint more={preloadLayers} />
+          </Suspense>
+          {panelObject(location.params) ? (
+            <Suspense fallback={null}>
+              <Room room="panel" />
+            </Suspense>
+          ) : null}
         </ErrorBoundary>
       </RouteStage>
     </Frame>

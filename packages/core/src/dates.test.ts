@@ -60,3 +60,55 @@ it("checks a date range is in order", () => {
   expect(isRangeInOrder(undefined, "2030-01-01")).toBe(true);
   expect(isRangeInOrder("2030-01-01", "")).toBe(true);
 });
+
+const DAY_MS = 86_400_000;
+const parsed = (date: string) => Date.parse(`${date.slice(0, 10)}T00:00:00Z`);
+const printed = (ms: number) => (Number.isNaN(ms) ? "" : new Date(ms).toISOString().slice(0, 10));
+
+const BASE = "2000-01-01";
+const CENTURIES = Array.from({ length: 14 }, (_, i) => 1000 + i * 100);
+
+it.each(CENTURIES)(
+  "steps and counts days exactly like the Date parser for every day of the century from %i",
+  (from) => {
+    const base = parsed(BASE);
+    const end = Date.UTC(from + 100, 0, 1);
+    const misses: string[] = [];
+    let ms = Date.UTC(from, 0, 1);
+    let day = printed(ms);
+    while (ms < end) {
+      const next = printed(ms + DAY_MS);
+      if (addDays(day, 1) !== next) misses.push(`add ${day}`);
+      if (daysBetween(BASE, day) !== Math.round((ms - base) / DAY_MS))
+        misses.push(`between ${day}`);
+      ms += DAY_MS;
+      day = next;
+    }
+    expect(misses).toEqual([]);
+  },
+);
+
+it("treats odd dates exactly like the Date parser", () => {
+  const odd = [
+    "",
+    "2024-02-30",
+    "2023-02-29",
+    "2024-02-29",
+    "2024-04-31",
+    "2024-13-01",
+    "2024-00-10",
+    "2024-1-01",
+    "2024-01-1",
+    "2024-01- 1",
+    " 2024-01-01",
+    "2024-01-01T12:00:00Z",
+    "0000-01-01",
+    "0099-06-15",
+    "9999-12-31",
+    "abcd-ef-gh",
+  ];
+  for (const day of odd) {
+    expect(addDays(day, 0), day).toBe(printed(parsed(day)));
+    expect(daysBetween(day, day), day).toBe(Math.round((parsed(day) - parsed(day)) / DAY_MS));
+  }
+});

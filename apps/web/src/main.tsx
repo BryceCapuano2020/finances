@@ -1,3 +1,4 @@
+import "./roomStyles.ts";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
@@ -5,6 +6,8 @@ import { connectRequestId } from "./lib/connections.ts";
 import { installKeyGate } from "./lib/keyGate.ts";
 import { isOauthReturn } from "./lib/plaidLinkStash.ts";
 import { reloadOnce } from "./lib/reload.ts";
+import { loadRoom, roomOf } from "./rooms.tsx";
+import { readLocation } from "./router.ts";
 import { Connect } from "./screens/connect/Connect.tsx";
 import { OauthReturn } from "./screens/connect/OauthReturn.tsx";
 import { initTelemetry } from "./telemetry/index.ts";
@@ -26,7 +29,9 @@ const requestId = connectRequestId(window.location.pathname);
 
 const page = () => {
   if (isOauthReturn(window.location.pathname)) return <OauthReturn />;
-  return requestId ? <Connect requestId={requestId} /> : <App />;
+  if (requestId) return <Connect requestId={requestId} />;
+  loadRoom(roomOf(readLocation().path)).catch(() => undefined);
+  return <App />;
 };
 
 createRoot(root).render(<StrictMode>{page()}</StrictMode>);
