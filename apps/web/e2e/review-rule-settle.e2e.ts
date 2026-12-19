@@ -10,9 +10,8 @@ const ROUNDS = 3;
 
 test("review writes are background requests, so the user never waits on them", async ({ page }) => {
   const beacons: ActionPoint[] = [];
-  await openLive(page, "/review", {
-    "PATCH /api/transactions/*": respond(200),
-  });
+  // Event timing runs on the browser's own timeline, so keep performance.now and timers real.
+  await openLive(page, "/review", { "PATCH /api/transactions/*": respond(200) }, "shifted");
   await page.route("**/api/**", async (r) => {
     const { pathname } = new URL(r.request().url());
     if (pathname === "/api/metrics") {
