@@ -4764,6 +4764,28 @@ tr:focus-within .account-actions .btn.icon-only,
     overflow: visible;
   }
 }
+@media (max-width: 360px) {
+  .cal-grid {
+    gap: 2px;
+  }
+  .cal-day {
+    padding: 4px 2px;
+  }
+  .cal-amt {
+    font-size: 9px;
+  }
+  .roomhead:has(.segmented) {
+    flex-wrap: wrap;
+  }
+  .roomhead:has(.segmented) .roomhead-end {
+    order: -1;
+  }
+  .roomhead:has(.segmented) .segmented {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+}
 
 @media (max-width: 900px), (pointer: coarse) {
   :is(
