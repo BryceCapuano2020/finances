@@ -67,4 +67,21 @@ fail_part=check
 should_fail() { [ "${#kept[@]}" -gt 1 ]; }
 batch 4
 expect "no split below one PR" "$(sorted "$failed_prs")" ""
+
+eval "$(sed -n '/^report_fail()/,/^}/p' "$here/merge-pr.sh")"
+report() {
+  (
+    set -euo pipefail
+    logdir="$tmp/logdir" verify_dir="$tmp/verify" root="$tmp" dry=false
+    mkdir -p "$verify_dir/.git" "$verify_dir/verdicts"
+    git() { echo abc1234; }
+    gh() { :; }
+    : >"$tmp/empty.log"
+    report_fail 1634 headsha "It fails local CI alone." "$tmp/empty.log" 2>/dev/null
+    echo survived
+  )
+}
+expect "report_fail survives a log with no failed tests" "$(report)" survived
+expect "report_fail writes a FAIL verdict the next run skips" "$(head -n 1 "$tmp/logdir/verdicts/headsha.md" 2>/dev/null)" "Verdict: FAIL"
+expect "failed_files returns 0 when no file is named" "$(set -o pipefail; eval "$(grep '^failed_files()' "$here/merge-pr.sh")"; failed_files "$tmp/empty.log"; echo $?)" 0
 exit $fails
