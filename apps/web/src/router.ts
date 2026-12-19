@@ -17,7 +17,8 @@ let lastReplaceAt = Number.NEGATIVE_INFINITY;
 const PENDING_KEY = "pendingReplace";
 
 // A reload starts from the address bar URL before our deferred write lands, so every deferred
-// replace is also kept in sessionStorage until the timer writes it, and applied on the next load.
+// replace is also kept in sessionStorage and applied on the next load. It stays after the write
+// too, because a reload already under way may have read the old URL. Any later write forgets it.
 const stash = (write: NonNullable<typeof pending>): void => {
   try {
     sessionStorage.setItem(PENDING_KEY, JSON.stringify(write));
@@ -84,13 +85,7 @@ const replaceSoon = (url: string, state: HistoryState): void => {
   pending = { from: from ?? window.location.hash, to: url, state };
   stash(pending);
   clearTimeout(pendingTimer);
-  pendingTimer = setTimeout(
-    () => {
-      flushParams();
-      unstash();
-    },
-    Math.max(wait, 0),
-  );
+  pendingTimer = setTimeout(flushParams, Math.max(wait, 0));
 };
 
 export const readLocation = (): Location => {
@@ -115,6 +110,7 @@ export const setParams = (
 ): void => {
   const url = buildHash(readLocation().path, params);
   if (url === currentHash()) return;
+  unstash();
   if (mode === "replace") replaceSoon(url, state);
   else {
     flushParams();
@@ -129,12 +125,14 @@ export const back = (): void => {
 };
 
 export const navigate = (hash: string): void => {
+  unstash();
   flushParams();
   window.history.pushState(null, "", hash);
   announce();
 };
 
 export const replace = (hash: string): void => {
+  unstash();
   flushParams();
   window.history.replaceState(null, "", hash);
   announce();
