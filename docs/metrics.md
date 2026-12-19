@@ -30,6 +30,58 @@ Duration ms runs from the input event to the next paint. It cannot see an action
 | double7 | | settled ms |
 | double8 | | background requests |
 
+## Latency baseline
+
+Measured on main at e98c2ad with synthetic data only. API rows use the budget seed (3,000 transactions, 12 accounts, 40 categories, 30 rules, 24 budget months) through the real app on local SQLite. They have no D1 round trip, so read the query and row counts as the portable numbers. Web rows are medians of 5 runs in demo mode, with 4x CPU throttle from CDP `Emulation.setCPUThrottlingRate`. Timings under about 20 ms are noise.
+
+### Web actions
+
+| Action | Limit ms | Desktop ms | 4x CPU ms |
+|---|---|---|---|
+| Cold first load, to the main heading | none | 213 | 899 |
+| First paint, Review | 300 | 45 | 188 |
+| First paint, Spending | 300 | 101 | 488 |
+| First paint, Budget | 300 | 51 | 244 |
+| First paint, Wealth | 300 | 42 | 172 |
+| First paint, Settings | 300 | 18 | 75 |
+| First paint, Transactions | 300 | 81 | 366 |
+| Open panel (cold) | 100 | 24 (48) | 88 (208) |
+| Mark reviewed | 100 | 24 | 112 |
+| Recategorize, Transactions | 100 | 28 | 112 |
+| Recategorize, Review | 100 | 64 | 248 |
+| Review confirm | 100 | 35 | 178 |
+| Review exclude | 100 | 31 | 156 |
+| Review create rule | 100 | 33 | 196 |
+| Search | 100 | 16 | 24 |
+| Filter | 200 | 32 | 32 |
+| Load older (500 rows) | none | 53 | 222 |
+| Palette open | none | 31 | 30 |
+| Budget edit | 100 | 32 | 168 |
+| Undo (key) | 200 | 56 | 268 |
+
+### API routes
+
+| Route | p50 ms | p95 ms | Queries | Rows read | Bytes |
+|---|---|---|---|---|---|
+| GET /api/snapshot | 17.8 | 25.9 | 12 | 3,887 | 734,637 |
+| GET /api/transactions?limit=100 | 1.8 | 2.2 | 1 | 100 | 21,955 |
+| GET /api/transactions?limit=500 | 4.4 | 4.9 | 1 | 500 | 109,640 |
+| GET /api/transactions, text search | 1.9 | 2.3 | 1 | 100 | 21,959 |
+| GET /api/account-history | 1.4 | 1.6 | 1 | 1,212 | 37,779 |
+| GET /api/net-worth | 2.6 | 3.3 | 3 | 2,441 | 14,179 |
+| GET /api/changes?limit=50 | 2.5 | 2.9 | 2 | 154 | 27,249 |
+| PATCH /api/transactions/:id | 1.1 | 1.5 | 4 | 7 | 217 |
+| POST /api/rules/apply | 20.1 | 23.4 | 12 | 4,758 | 24 |
+| PUT /api/budget/:month/:categoryId | 0.8 | 1.1 | 7 | 5 | 79 |
+| MCP search_transactions | 4.9 | 5.8 | 15 | 1,006 | 21,774 |
+| MCP get_net_worth | 5.5 | 8.8 | 16 | 3,334 | 462 |
+| MCP get_spending | 3.5 | 5.4 | 13 | 893 | 2,045 |
+| MCP get_overview | 3.8 | 4.3 | 16 | 894 | 325 |
+
+### Over their limit at 4x
+
+Spending and Transactions first paint, every Review click action, Review Undo by key, mark reviewed, recategorize in Transactions and the budget edit input. Desktop is under every limit.
+
 ## Queries
 
 Slowest actions over the last 7 days:

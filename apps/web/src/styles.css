@@ -1604,6 +1604,7 @@ button.chip[aria-pressed="true"] {
   height: 4px;
   border-radius: 50%;
   background: var(--accent);
+  pointer-events: none;
 }
 .tx-row {
   display: flex;
@@ -2479,9 +2480,16 @@ div.stale {
   .accounts-grid colgroup,
   .categories-grid colgroup,
   .fund-grid thead,
-  .categories-grid thead,
-  .accounts-grid thead {
+  .categories-grid thead {
     display: none;
+  }
+  .accounts-grid thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .fund-grid tbody,
   .categories-grid tbody,
@@ -4297,7 +4305,7 @@ tr:focus-within .account-actions .btn.icon-only,
 .page-toggle {
   min-height: 28px;
 }
-@media (max-width: 900px) {
+@media (max-width: 900px), (pointer: coarse), (hover: none) {
   .account-name .btn,
   .account-actions .btn.icon-only {
     opacity: 1;
@@ -4722,7 +4730,7 @@ tr:focus-within .account-actions .btn.icon-only,
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 900px), (pointer: coarse), (hover: none) {
   .account-name .btn,
   .account-actions .btn.icon-only {
     width: 44px;

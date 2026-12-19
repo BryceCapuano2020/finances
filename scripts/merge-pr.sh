@@ -17,6 +17,19 @@ for arg in "$@"; do
 done
 if $ready; then
   [ ${#prs[@]} -eq 0 ] && ! $approved || { echo "--ready takes no PR numbers and never --owner-approved." >&2; exit 2; }
+  if [ -z "${MERGE_PR_STATE:-}" ]; then
+    MERGE_PR_STATE="$(mktemp -d)"
+    export MERGE_PR_STATE
+    trap 'rm -rf "$MERGE_PR_STATE"' EXIT
+    touch "$MERGE_PR_STATE/tried"
+    while :; do
+      rm -f "$MERGE_PR_STATE/merged"
+      code=0
+      "$0" "$@" || code=$?
+      [ "$code" -lt 128 ] && [ -s "$MERGE_PR_STATE/merged" ] || exit "$code"
+      echo "Merged a batch. Looking for more ready PRs."
+    done
+  fi
   open_prs="$(gh pr list --state open --base main --limit 200 --json number,isDraft --jq '[.[] | select(.isDraft | not) | .number] | sort | map(tostring) | join(" ")')"
   read -ra prs <<<"$open_prs"
   [ ${#prs[@]} -gt 0 ] || { echo "No open PRs are ready."; exit 0; }
@@ -31,7 +44,7 @@ main_checkout="$(dirname "$common")"
 lock="$common/merge-pr.lock"
 logdir="$common/merge-logs"
 verify_repo=BryceCapuano2020/finances-verify
-verify_dir="$common/finances-verify"
+verify_dir="${VERIFY_DIR:-$common/finances-verify}"
 if $ready; then logname=ready; else logname="$(IFS=-; echo "${prs[*]}")"; fi
 logmain="$logdir/pr-$logname-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$logdir"
@@ -104,7 +117,7 @@ gate_files() {
 budget_files='^packages/core/src/telemetry/tiers\.ts$'
 test_files=('*.test.ts' '*.test.tsx' '*.e2e.ts')
 
-test_count() { git -C "$root" grep -hcE '^[[:space:]]*(test|it)(\.each\(.*\))?\(' "$1" -- "${test_files[@]}" | paste -sd+ - | bc; }
+test_count() { git -C "$root" grep -hcE '^[[:space:]]*(test|it)(\.each\(.*\))?\(' "$1" -- "${test_files[@]}" | awk '{ s += $1 } END { print s + 0 }'; }
 
 weakened_tests() {
   local base="$1" head="$2" before after diff
@@ -165,6 +178,10 @@ for pr in "${prs[@]}"; do
   [ "$fork" = "false" ] || { skip "$pr" "PR $pr comes from a fork. Fork PRs are never merged here."; continue; }
   [[ "$title" =~ ^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9-]+\))?!?:\ .+ ]] ||
     { skip "$pr" "PR $pr title is not a conventional commit: $title"; continue; }
+  if [ -n "${MERGE_PR_STATE:-}" ] && grep -qx "$head" "$MERGE_PR_STATE/tried"; then
+    skip "$pr" "PR $pr was already tested at $head in this run."
+    continue
+  fi
   checked+=("$pr")
   heads+=("$head")
   refs+=("pull/$pr/head")
@@ -206,6 +223,7 @@ for i in "${!prs[@]}"; do
   done
   [ -z "$missing" ] || { skip "$pr" "PR $pr names feature $missing, but $(holdout_dir "$missing") has no .e2e.ts holdout tests."; continue; }
   features[i]="$feature"
+  [ -z "${MERGE_PR_STATE:-}" ] || echo "$head" >>"$MERGE_PR_STATE/tried"
   if git -C "$root" merge-tree --write-tree origin/main "$head" >/dev/null 2>&1; then
     queue+=("$i")
   else
@@ -221,7 +239,7 @@ lock_is_stale() {
   local line pid started
   if ! line="$(cat "$lock/pid" 2>/dev/null)"; then
     local modified
-    modified="$(stat -f %m "$lock" 2>/dev/null)" || return 1
+    modified="$(stat -c %Y "$lock" 2>/dev/null || stat -f %m "$lock" 2>/dev/null)" || return 1
     [ $(($(date +%s) - modified)) -gt 60 ]
     return
   fi
@@ -247,6 +265,7 @@ git -C "$root" worktree add -q --detach "$work" origin/main
 nodedir="$(dirname "$(npx -y -p "node@$(cat "$work/.nvmrc")" -- node -p process.execPath)")"
 export PATH="$nodedir:$PATH"
 
+[ "${MERGE_SKIP_IOS:-}" != 1 ] || echo "MERGE_SKIP_IOS=1: Swift tests are skipped."
 if $dry; then
   echo "Dry run: no status posted, no merge."
 else
@@ -306,6 +325,7 @@ stack() {
 }
 
 needs_ios() {
+  [ "${MERGE_SKIP_IOS:-}" != 1 ] || return 1
   [ -d "$work/apps/ios/FinancesKit" ] || return 1
   git -C "$work" diff --name-only "$base" HEAD | grep -qE '^(apps/ios|packages/core|packages/bridge)/'
 }
@@ -386,7 +406,7 @@ stage() {
   [ "$attempt" -gt 1 ] || wait_for_load
   install
   rm -rf "$work-e2e"
-  cp -cR "$work" "$work-e2e"
+  cp -cR "$work" "$work-e2e" 2>/dev/null || { rm -rf "$work-e2e"; cp -R "$work" "$work-e2e"; }
   add_holdouts
   local started=$SECONDS code=0
   set -m
@@ -435,6 +455,7 @@ merge_kept() {
       [ "$tries" -lt 3 ] || { echo "GitHub would not merge PR ${prs[$i]}." >&2; failed_prs="$failed_prs ${prs[$i]}"; break; }
       sleep 5
     done
+    [ "$tries" -ge 3 ] || [ -z "${MERGE_PR_STATE:-}" ] || echo "${heads[$i]}" >>"$MERGE_PR_STATE/merged"
   done
 }
 

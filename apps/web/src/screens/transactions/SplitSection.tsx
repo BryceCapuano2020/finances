@@ -9,6 +9,7 @@ export const SplitSection = ({
   categories,
   editing,
   onEdit,
+  onCancel,
   onSave,
 }: {
   amountCents: number;
@@ -17,6 +18,7 @@ export const SplitSection = ({
   categories: Category[];
   editing: boolean;
   onEdit: (editing: boolean) => void;
+  onCancel: () => void;
   onSave: (lines: SplitLine[]) => void;
 }) => {
   if (editing)
@@ -30,7 +32,7 @@ export const SplitSection = ({
           onEdit(false);
           onSave(next);
         }}
-        onCancel={() => onEdit(false)}
+        onCancel={onCancel}
       />
     );
   if (!lines.length) return null;
