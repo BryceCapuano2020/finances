@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { trapTab } from "../lib/focusTrap.ts";
 import { leaveRef } from "../lib/motion.ts";
 import { restoreFocus } from "../lib/restoreFocus.ts";
@@ -39,8 +39,9 @@ export const Drawer = ({
   const [modal, setModal] = useState(false);
   const close = useRef(onClose);
   close.current = onClose;
+  const opener = useRef<Element | null>(null);
   useLayoutEffect(() => {
-    const opener = document.activeElement;
+    opener.current = document.activeElement;
     root.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (
@@ -72,15 +73,18 @@ export const Drawer = ({
       document.removeEventListener("keydown", onTab, true);
       window.removeEventListener("resize", measure);
       delete document.body.dataset.drawer;
-      restoreFocus(opener);
-      // React puts focus back on whatever held it before the commit (the page after a
-      // scrim click), so settle on the opener once the commit is done.
-      requestAnimationFrame(() => {
-        const now = document.activeElement;
-        if (!now || now === document.body || now.tagName === "MAIN") restoreFocus(opener);
-      });
     };
   }, []);
+  // React puts focus back on whatever held it before a commit (the page after a scrim click).
+  // Passive cleanup runs after that, so settle on the opener there. Focus that is somewhere
+  // real already belongs to the user.
+  useEffect(
+    () => () => {
+      const now = document.activeElement;
+      if (!now || now === document.body || now.tagName === "MAIN") restoreFocus(opener.current);
+    },
+    [],
+  );
   return (
     <>
       <div
