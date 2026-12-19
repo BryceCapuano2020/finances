@@ -45,6 +45,9 @@ export const todayIso = (now: Date = new Date(), timeZone = "UTC"): IsoDate =>
 
 export const monthOf = (date: IsoDate): IsoMonth => date.slice(0, 7);
 
+// Whole days since 1970-01-01. Cheap to step through, unlike repeated addDays calls.
+export const dayNumber = (date: IsoDate): number => Math.round(toMs(date) / DAY_MS);
+
 export const addDays = (date: IsoDate, days: number): IsoDate => fromMs(toMs(date) + days * DAY_MS);
 
 export const daysBetween = (from: IsoDate, to: IsoDate): number =>

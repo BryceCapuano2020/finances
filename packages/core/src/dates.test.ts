@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import {
   addDays,
   addMonths,
+  dayNumber,
   daysBetween,
   isIsoMonth,
   isRangeInOrder,
@@ -111,4 +112,13 @@ it("treats odd dates exactly like the Date parser", () => {
     expect(addDays(day, 0), day).toBe(printed(parsed(day)));
     expect(daysBetween(day, day), day).toBe(Math.round((parsed(day) - parsed(day)) / DAY_MS));
   }
+});
+
+it("numbers days so that neighbours differ by one", () => {
+  expect(dayNumber("1970-01-01")).toBe(0);
+  expect(dayNumber("2030-03-01") - dayNumber("2030-02-28")).toBe(1);
+  expect(dayNumber("2030-03-01T12:00:00Z")).toBe(dayNumber("2030-03-01"));
+  expect(dayNumber("2030-03-05") - dayNumber("2030-02-03")).toBe(
+    daysBetween("2030-02-03", "2030-03-05"),
+  );
 });
