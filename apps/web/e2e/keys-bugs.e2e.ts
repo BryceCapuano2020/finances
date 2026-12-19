@@ -43,4 +43,15 @@ test.describe("phone", () => {
     });
     expect(rowBottom).toBeLessThanOrEqual(tabTop);
   });
+
+  test("row scroll margin equals the real tab bar height", async ({ page }) => {
+    await openDemo(page, "/spending/transactions");
+    const { margin, tabHeight } = await page.evaluate(() => ({
+      margin: parseFloat(
+        getComputedStyle(document.querySelector("[data-tx-id]")!).scrollMarginBottom,
+      ),
+      tabHeight: document.querySelector(".tabbar")!.getBoundingClientRect().height,
+    }));
+    expect(margin).toBe(tabHeight);
+  });
 });
