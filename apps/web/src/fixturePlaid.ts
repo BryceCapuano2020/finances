@@ -40,7 +40,7 @@ export const demoLinkPreview = (itemId: string): LinkPreview => ({
         monarch: 2,
         plaidRows: [
           row("b4", "2026-12-08", "Corner Deli", -1_100),
-          row("b5", "2029-12-30", "Gift Shop", -2_500),
+          row("b5", "2025-12-30", "Gift Shop", -2_500),
           row("b3", "2026-12-09", "Bike Works", -3_700),
         ],
         monarchRows: [
