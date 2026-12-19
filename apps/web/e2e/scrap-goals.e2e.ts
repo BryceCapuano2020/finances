@@ -1,6 +1,7 @@
 import type { ChangeBatch, Rule } from "@finances/core";
 import { expect, type Page, test } from "@playwright/test";
 import { demoSnapshot } from "../src/fixtures.ts";
+import { CHORD_MS } from "../src/lib/keyGate.ts";
 import { goTo, openDemo, pick } from "./helpers.ts";
 import { openLive } from "./liveApi.ts";
 
@@ -10,34 +11,35 @@ const hash = (page: Page) => page.evaluate(() => window.location.hash);
 const nav = (page: Page, width: number) =>
   page.getByRole("navigation", { name: width > 640 ? "Main" : "Tabs" });
 
-const CHORD_GAP_MS = 100;
-const BUSY_MS = 1200;
+// Both key events are built before either is dispatched, so their timeStamps
+// are microseconds apart. The first handler then stalls past the chord window,
+// as a busy main thread would. The chord window is measured on event time, so
+// the second key must still count. Nothing here waits on the real input
+// pipeline, so it runs the same in every browser.
+const STALL_MS = CHORD_MS * 1.5;
 
-const busyAfter = (page: Page, key: string) =>
+const pressStalled = (page: Page, keys: string[]) =>
   page.evaluate(
-    ([key, busy]) =>
-      window.addEventListener("keydown", (e) => {
-        if (e.key !== key) return;
-        const until = performance.now() + busy;
+    ([keys, stall]) => {
+      const events = keys.map(
+        (key) =>
+          new KeyboardEvent("keydown", {
+            key,
+            code: `Key${key.toUpperCase()}`,
+            bubbles: true,
+            cancelable: true,
+          }),
+      );
+      const target = document.activeElement ?? document.body;
+      const stallOnce = () => {
+        const until = performance.now() + stall;
         while (performance.now() < until);
-      }),
-    [key, BUSY_MS] as const,
+      };
+      window.addEventListener("keydown", stallOnce, { once: true });
+      for (const event of events) target.dispatchEvent(event);
+    },
+    [keys, STALL_MS] as const,
   );
-
-const keysAt = async (page: Page, keys: string[]) => {
-  const cdp = await page.context().newCDPSession(page);
-  const startMs = await page.evaluate(() => performance.timeOrigin + performance.now());
-  for (const [i, key] of keys.entries())
-    for (const type of ["keyDown", "keyUp"] as const)
-      await cdp.send("Input.dispatchKeyEvent", {
-        type,
-        key,
-        code: `Key${key.toUpperCase()}`,
-        windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0),
-        text: type === "keyDown" ? key : undefined,
-        timestamp: (startMs + i * CHORD_GAP_MS + (type === "keyUp" ? 10 : 0)) / 1000,
-      });
-};
 
 const SIZES = [
   { width: 1440, height: 900 },
@@ -139,8 +141,7 @@ test.describe("shortcuts", () => {
     await page.keyboard.press("g");
     await page.keyboard.press("o");
     expect(await hash(page)).toBe("#/spending");
-    await busyAfter(page, "g");
-    await keysAt(page, ["g", "b"]);
+    await pressStalled(page, ["g", "b"]);
     await expect.poll(() => hash(page)).toBe("#/budget");
     await expect(page.getByRole("link", { name: "Budget" })).toHaveAttribute("aria-current", /./);
     await page.keyboard.press("?");

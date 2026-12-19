@@ -4,7 +4,7 @@ import { chordHash } from "./palette.ts";
 export const LAYER_CLOSE = "layer-close";
 const LAYER_SELECTOR = "[data-layer]";
 
-const CHORD_MS = 1000;
+export const CHORD_MS = 1000;
 
 let chordAt = Number.NEGATIVE_INFINITY;
 
