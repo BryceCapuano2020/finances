@@ -69,6 +69,7 @@ describe("toInteractions", () => {
         processingStart: 191,
         processingEnd: 230,
         endTime: 280,
+        eventTimes: [100, 190],
       },
     ]);
   });
