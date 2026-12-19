@@ -1,7 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-const range = (page: Page, name: string) =>
-  page.getByRole("button", { name, exact: true });
+const range = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
 // The clock is frozen, so the router's 200ms gap between address writes can never pass. The
 // second and third picks are always deferred, and the reload always comes before the timer.
