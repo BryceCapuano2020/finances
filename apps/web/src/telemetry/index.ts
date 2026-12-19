@@ -13,7 +13,7 @@ import {
 } from "./constants.ts";
 import { errorClassOf } from "./errors.ts";
 import { createInputLog, watchInputs } from "./inputs.ts";
-import { type Interaction, requestWindowEnd } from "./interactions.ts";
+import { type Interaction, requestWindowEnd, requestWindowStart } from "./interactions.ts";
 import { observeInteractions } from "./observe.ts";
 import { createBatchQueue } from "./queue.ts";
 import { createRequestLog } from "./requests.ts";
@@ -104,7 +104,7 @@ export const initTelemetry = silently(() => {
         for (const i of found)
           requestLog
             .settled(
-              i.startTime,
+              requestWindowStart(i, inputs.pressBefore(i.action, i.startTime, SETTLE_MS)),
               requestWindowEnd(i, begun.items, inputs.times(), SETTLE_MS),
               MAX_REQUEST_WAIT_MS,
             )

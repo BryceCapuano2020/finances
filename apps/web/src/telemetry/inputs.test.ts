@@ -61,4 +61,16 @@ describe("input log", () => {
     expect(log.actionAt(100)).toBeNull();
     expect(log.actionAt(300)).toBe("review.next");
   });
+
+  it("finds the latest press of an action at or before a time, within a span", () => {
+    const log = createInputLog(8);
+    log.record(100, "transactions.search");
+    log.record(180, "transactions.filter");
+    log.record(200, "transactions.search");
+    expect(log.pressBefore("transactions.search", 230, 150)).toBe(200);
+    expect(log.pressBefore("transactions.search", 190, 150)).toBe(100);
+    expect(log.pressBefore("transactions.search", 400, 150)).toBeNull();
+    expect(log.pressBefore("transactions.search", 90, 150)).toBeNull();
+    expect(log.pressBefore("review.next", 230, 150)).toBeNull();
+  });
 });
