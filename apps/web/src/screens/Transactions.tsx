@@ -37,6 +37,7 @@ import { GrowSentinel } from "./transactions/GrowSentinel.tsx";
 import { MerchantTip } from "./transactions/MerchantTip.tsx";
 import { Panel } from "./transactions/Panel.tsx";
 import { useChargeTitle } from "./transactions/TxTitle.tsx";
+import { useFarGroups } from "./transactions/useFarGroups.ts";
 import { useMerchantTip } from "./transactions/useMerchantTip.ts";
 import { usePanelBesideRow } from "./transactions/usePanelBesideRow.ts";
 import { useRenderedCount } from "./transactions/useRenderedCount.ts";
@@ -216,6 +217,7 @@ export const Transactions = () => {
   usePanelBesideRow(grid, opened?.id);
   useScrollAnchor();
   const visibleIds = useMemo(() => entries.map((e) => e.key), [entries]);
+  const card = useRef<HTMLDivElement>(null);
   const rendered = useRenderedCount(entries, [openId, cursorId], `${queryText}|${countedMonth}`);
   const shownGroups = useMemo(() => {
     const out: typeof groups = [];
@@ -227,6 +229,21 @@ export const Transactions = () => {
     }
     return out;
   }, [groups, rendered.rows]);
+
+  const kept = useMemo(
+    () =>
+      new Set(
+        shownGroups
+          .filter((g) => [cursorId, openId, pickerId].some((id) => holds(g, id)))
+          .map((g) => g.date),
+      ),
+    [shownGroups, cursorId, openId, pickerId],
+  );
+  const farGroups = useFarGroups(
+    card,
+    useMemo(() => shownGroups.map((g) => g.date), [shownGroups]),
+    kept,
+  );
 
   useEffect(() => {
     if (!pickerId) return;
@@ -456,7 +473,7 @@ export const Transactions = () => {
       <ErrorText message={error || actionError} />
       <div ref={grid} className={opened ? "with-panel" : ""}>
         {/* biome-ignore lint/a11y/noStaticElementInteractions: delegated hover and focus for the merchant trend */}
-        <div className="card" {...tip.handlers}>
+        <div ref={card} className="card" {...tip.handlers}>
           {groups.length === 0 && !loading && !error ? (
             <p className="muted pad">No results</p>
           ) : null}
@@ -477,6 +494,7 @@ export const Transactions = () => {
                 leaving.size > 0 && g.items.some((t) => leaving.has(t.id)) ? leaving : NO_IDS
               }
               pickerId={holds(g, pickerId) ? pickerId : null}
+              farHeight={kept.has(g.date) ? null : (farGroups.get(g.date) ?? null)}
               onSelect={selectRow}
               onToggleReviewed={toggleRow}
               onPick={pickFor}

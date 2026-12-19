@@ -25,6 +25,7 @@ export const DayGroup = memo(
     selectedId,
     leaving,
     pickerId,
+    farHeight,
     onSelect,
     onToggleReviewed,
     onPick,
@@ -42,37 +43,42 @@ export const DayGroup = memo(
     selectedId: string | null;
     leaving: ReadonlySet<string>;
     pickerId: string | null;
+    /** Set when the group is far from the viewport: an empty box of this height stands in. */
+    farHeight: number | null;
     onSelect: (id: string) => void;
     onToggleReviewed: (tx: Transaction) => void;
     onPick: (tx: Transaction, category: Category) => void;
     onClosePicker: () => void;
-  }) => (
-    <section aria-label={group.date}>
-      <h2 className="day-head">
-        <span>{longDay(group.date)}</span>
-        <DaySpend cents={spendCents} />
-      </h2>
-      {group.items.map((t) => (
-        <TxRow
-          key={t.id}
-          tx={t}
-          category={t.categoryId ? names.get(t.categoryId) : undefined}
-          tagIds={t.tagIds}
-          tagNames={tagNames}
-          net={nets.get(t.id) ?? null}
-          isTransfer={transfers.has(t.id)}
-          shownCents={shown.get(t.id)}
-          shownAsNet={partial.has(t.id)}
-          selected={t.id === selectedId}
-          leaving={leaving.has(t.id)}
-          pickerOpen={t.id === pickerId}
-          categories={categories}
-          onSelect={onSelect}
-          onToggleReviewed={onToggleReviewed}
-          onPick={onPick}
-          onClosePicker={onClosePicker}
-        />
-      ))}
-    </section>
-  ),
+  }) =>
+    farHeight !== null ? (
+      <section aria-hidden="true" data-day={group.date} style={{ height: farHeight }} />
+    ) : (
+      <section aria-label={group.date} data-day={group.date}>
+        <h2 className="day-head">
+          <span>{longDay(group.date)}</span>
+          <DaySpend cents={spendCents} />
+        </h2>
+        {group.items.map((t) => (
+          <TxRow
+            key={t.id}
+            tx={t}
+            category={t.categoryId ? names.get(t.categoryId) : undefined}
+            tagIds={t.tagIds}
+            tagNames={tagNames}
+            net={nets.get(t.id) ?? null}
+            isTransfer={transfers.has(t.id)}
+            shownCents={shown.get(t.id)}
+            shownAsNet={partial.has(t.id)}
+            selected={t.id === selectedId}
+            leaving={leaving.has(t.id)}
+            pickerOpen={t.id === pickerId}
+            categories={categories}
+            onSelect={onSelect}
+            onToggleReviewed={onToggleReviewed}
+            onPick={onPick}
+            onClosePicker={onClosePicker}
+          />
+        ))}
+      </section>
+    ),
 );

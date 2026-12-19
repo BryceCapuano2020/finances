@@ -62,6 +62,25 @@ const warmEntry = async (page: Page) => {
   await settled(page);
 };
 
+/** Walks the whole list top to bottom and returns every row id in order, mounted or not at the time. */
+const walkIds = async (page: Page) => {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const seen: string[] = [];
+  for (let y = 0; ; ) {
+    await page.waitForTimeout(150);
+    const ids = await page
+      .locator(".tx-block")
+      .evaluateAll((els) => els.map((e) => e.getAttribute("data-tx-id") ?? ""));
+    for (const id of ids) if (!seen.includes(id)) seen.push(id);
+    const atEnd = await page.evaluate(
+      () => window.scrollY + window.innerHeight >= document.body.scrollHeight - 2,
+    );
+    if (atEnd) return seen;
+    y += 1500;
+    await page.evaluate((to) => window.scrollTo(0, to), y);
+  }
+};
+
 const dayHeads = (page: Page) => page.locator(".day-head");
 
 test("entry renders the first 100 rows within the node and task budgets", async ({ page }) => {
@@ -69,7 +88,8 @@ test("entry renders the first 100 rows within the node and task budgets", async 
   expect(await nodes(page)).toBeLessThanOrEqual(NODE_BUDGET);
   expect(await longest(page)).toBeLessThanOrEqual(LONGEST_TASK_MS);
   const count = await rows(page);
-  expect(count).toBeGreaterThanOrEqual(100);
+  // Rows more than a few screens from the viewport are unmounted, so the first page is not all mounted.
+  expect(count).toBeGreaterThanOrEqual(30);
   expect(count).toBeLessThan(200);
 });
 
@@ -85,8 +105,9 @@ test("scrolling grows the list by whole days with no click, then stops at the en
   await settled(page);
   expect((await nodes(page)) - firstNodes).toBeLessThanOrEqual(GROWTH_NODES * 2);
   await scrollListToEnd(page);
-  expect(await rows(page)).toBe(564);
+  expect(await rows(page)).toBeLessThan(200);
   await expect(page.getByRole("button", { name: "Load older transactions" })).toHaveCount(0);
+  expect(await walkIds(page)).toHaveLength(564);
 });
 
 test("each growth step stays inside the node and task budgets", async ({ page }) => {
@@ -106,11 +127,10 @@ test("growing loses and reorders nothing", async ({ page }) => {
   await openDemo(page, "/spending/transactions");
   await page.locator(".tx-block").first().waitFor();
   await scrollListToEnd(page);
-  const ids = await page
-    .locator(".tx-block")
-    .evaluateAll((els) => els.map((e) => e.getAttribute("data-tx-id")));
+  const ids = await walkIds(page);
   expect(ids).toHaveLength(564);
   expect(new Set(ids).size).toBe(564);
+  await page.evaluate(() => window.scrollTo(0, 0));
   const dates = await dayHeads(page).evaluateAll((els) => els.map((e) => e.textContent ?? ""));
   expect(new Set(dates).size).toBe(dates.length);
 });
@@ -167,7 +187,8 @@ test("day totals do not change when the list grows", async ({ page }) => {
     .first()
     .innerText();
   await scrollListToEnd(page);
-  expect(await page.locator(".day-head").first().innerText()).toBe(head);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(() => page.locator(".day-head").first().innerText()).toBe(head);
   expect(
     await page
       .getByText(/\d+ to review/)
@@ -180,8 +201,8 @@ test("a rendered row below the fold is visible text for find in page", async ({ 
   await openDemo(page, "/spending/transactions");
   await page.locator(".tx-block").first().waitFor();
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await expect.poll(() => rows(page)).toBeGreaterThan(110);
-  const last = page.locator(".tx-block").nth(105);
+  await expect.poll(() => rows(page)).toBeGreaterThan(30);
+  const last = page.locator(".tx-block").last();
   const name = (await last.locator(".tx-main").innerText()).split("\n")[0] ?? "";
   const visible = await last.evaluate((el) => {
     for (let n: Element | null = el; n; n = n.parentElement) {
@@ -245,4 +266,17 @@ test("Back restores the same first visible row at the same offset", async ({ pag
       { timeout: 3000 },
     )
     .toBe(true);
+});
+
+test("the open row stays mounted and its panel open when scrolled far away", async ({ page }) => {
+  await openDemo(page, "/spending/transactions");
+  await page.locator(".tx-block").first().waitFor();
+  await scrollListToEnd(page);
+  const lastId = await page.locator(".tx-block").last().getAttribute("data-tx-id");
+  await page.locator(".tx-block").last().locator(".tx-main").click();
+  await expect(page.locator(".drawer:not(.leaving), .with-panel").first()).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(500);
+  await expect(page.locator(`[data-tx-id="${lastId}"]`)).toHaveCount(1);
+  expect(await rows(page)).toBeLessThan(200);
 });

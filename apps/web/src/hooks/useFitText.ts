@@ -13,6 +13,12 @@ const widths = (el: HTMLElement) => {
   return { text: range.getBoundingClientRect().width, box: el.getBoundingClientRect().width };
 };
 
+const needsFit = (el: HTMLElement) => {
+  if (el.style.fontSize !== "") return true;
+  const { text, box } = widths(el);
+  return isCut(text, box);
+};
+
 const fit = (el: HTMLElement, text: string) => {
   const shrunk = el.style.fontSize !== "";
   const before = widths(el);
@@ -31,13 +37,31 @@ const fit = (el: HTMLElement, text: string) => {
   if (isCut(after.text, after.box)) el.title = text;
 };
 
+// One observer serves every FitText, so the browser keeps a single observation list
+// no matter how many rows are mounted.
+const refits = new Map<Element, () => void>();
+let shared: ResizeObserver | null = null;
+
+const watch = (el: HTMLElement, refit: () => void) => {
+  // Read every row first and write only the few that are cut. A write between two reads
+  // makes the browser lay out the whole list again, so mixing them costs more per row as the
+  // list grows.
+  shared ??= new ResizeObserver((entries) => {
+    const cut = entries.filter((e) => e.target instanceof HTMLElement && needsFit(e.target));
+    for (const entry of cut) refits.get(entry.target)?.();
+  });
+  refits.set(el, refit);
+  shared.observe(el);
+  return () => {
+    refits.delete(el);
+    shared?.unobserve(el);
+  };
+};
+
 export const useFitText = (ref: RefObject<HTMLElement | null>, text: string) => {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    fit(el, text);
-    const observer = new ResizeObserver(() => fit(el, text));
-    observer.observe(el);
-    return () => observer.disconnect();
+    return watch(el, () => fit(el, text));
   }, [ref, text]);
 };

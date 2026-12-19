@@ -24,6 +24,7 @@ import { HISTORY_DAYS } from "./lib/constants.ts";
 import { setShowCents } from "./lib/format.ts";
 import { createLatest } from "./lib/latest.ts";
 import { brandSnapshot, type Snapshot } from "./lib/merchant.ts";
+import { mergeSavedFilters } from "./lib/mergeSavedFilters.ts";
 import { netWorthPath, readBackfill, writeBackfill } from "./lib/netWorthQuery.ts";
 import type { PlaidItem } from "./lib/plaid.ts";
 import { presentAccounts } from "./lib/presentAccounts.ts";
@@ -129,17 +130,12 @@ const recover = (error: unknown): boolean => {
   return true;
 };
 
-const optional = <T,>(request: Promise<T>, fallback: T): Promise<T> =>
-  request.catch((e: unknown) => {
-    if (shouldReloadPage(e, false)) throw e;
-    return fallback;
-  });
-
+/** Saved filters are optional, so they load after the screen is up (see `loadSavedFilters`). */
 const loadLive = async (backfill: boolean): Promise<Loaded> => {
   const today = todayIso(new Date(), TIME_ZONE);
   const historyFrom = historyStart(today);
   const range = `from=${historyFrom}&to=${today}`;
-  const [snapshot, insights, syncs, netWorth, banks, savedFilters] = await Promise.all([
+  const [snapshot, insights, syncs, netWorth, banks] = await Promise.all([
     getJson<CoreSnapshot>(`/api/snapshot?${range}`).then(brandSnapshot),
     getJson<Insight[]>("/api/insights"),
     getJson<SyncStatus>("/api/sync-status"),
@@ -151,7 +147,6 @@ const loadLive = async (backfill: boolean): Promise<Loaded> => {
         return { items: [] as PlaidItem[], failed: true };
       },
     ),
-    optional(getJson<SavedFilter[]>("/api/saved-filters"), []),
   ]);
   return {
     snapshot,
@@ -161,7 +156,7 @@ const loadLive = async (backfill: boolean): Promise<Loaded> => {
     backfill,
     plaidItems: banks.items,
     plaidItemsFailed: banks.failed,
-    savedFilters,
+    savedFilters: [],
     demo: false,
     today,
     historyFrom,
@@ -193,11 +188,33 @@ export const DataProvider = ({
   const tracker = useRef(createWriteTracker()).current;
   const refreshes = useRef(createLatest()).current;
   const netWorthRequests = useRef(createLatest()).current;
+  const filterRequests = useRef(createLatest()).current;
 
   const commit = useCallback((data: Loaded) => {
     current.current = data;
     setState({ status: "ready", data });
   }, []);
+
+  /**
+   * Reads saved filters without holding anything up. A late answer is merged with edits made
+   * meanwhile. A late failure keeps the list on screen, except a stale-page error, which reloads.
+   */
+  const loadSavedFilters = useCallback(() => {
+    const asked = current.current?.savedFilters;
+    if (!asked || current.current?.demo) return;
+    const token = filterRequests.next();
+    getJson<SavedFilter[]>("/api/saved-filters").then(
+      (server) => {
+        if (!filterRequests.isLatest(token)) return;
+        const now = current.current;
+        if (now)
+          commit({ ...now, savedFilters: mergeSavedFilters(server, asked, now.savedFilters) });
+      },
+      (e: unknown) => {
+        recover(e);
+      },
+    );
+  }, [filterRequests, commit]);
 
   const reload = useCallback(() => {
     current.current = null;
@@ -208,6 +225,7 @@ export const DataProvider = ({
         pristine.current = data;
         shownBackfill.current = data.backfill;
         commit(data);
+        loadSavedFilters();
       },
       (e: unknown) => {
         if (!recover(e)) {
@@ -215,7 +233,7 @@ export const DataProvider = ({
         }
       },
     );
-  }, [commit]);
+  }, [commit, loadSavedFilters]);
 
   useEffect(reload, [reload]);
 
@@ -243,7 +261,8 @@ export const DataProvider = ({
   const fetchFresh = useCallback(async (): Promise<Loaded | null> => {
     const token = refreshes.next();
     const fresh = await loadLive(readBackfill(localStorage));
-    return refreshes.isLatest(token) ? fresh : null;
+    if (!refreshes.isLatest(token)) return null;
+    return { ...fresh, savedFilters: current.current?.savedFilters ?? fresh.savedFilters };
   }, [refreshes]);
 
   const refresh = useCallback(async () => {
@@ -254,13 +273,14 @@ export const DataProvider = ({
       if (fresh) {
         shownBackfill.current = fresh.backfill;
         commit(fresh);
+        loadSavedFilters();
       }
     } catch (e) {
       if (!recover(e)) throw e;
     } finally {
       setRefreshing(false);
     }
-  }, [demo, fetchFresh, commit]);
+  }, [demo, fetchFresh, commit, loadSavedFilters]);
 
   // After a failed save: read the server once no save is in flight. If that read fails too
   // (for example offline), undo the failed changes instead. Never reload the page from here.
@@ -272,12 +292,13 @@ export const DataProvider = ({
         else if (fresh) {
           shownBackfill.current = fresh.backfill;
           commit(fresh);
+          loadSavedFilters();
         }
       } catch {
         for (const undo of rollbacks) undo();
       }
     },
-    [fetchFresh, tracker, commit],
+    [fetchFresh, tracker, commit, loadSavedFilters],
   );
 
   const edit = useCallback(
