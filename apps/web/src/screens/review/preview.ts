@@ -1,4 +1,4 @@
-import { headlineFigures, type PaybackLink } from "@finances/core";
+import { type PaybackLink, spentCents } from "@finances/core";
 import { coreSnapshot, type Snapshot } from "../../lib/merchant.ts";
 import type { ReviewItem, ReviewTransaction } from "./contract.ts";
 import type { Command } from "./keys.ts";
@@ -43,13 +43,11 @@ export interface SpentPreview {
 export const spentPreview = (
   snapshot: Snapshot,
   today: string,
-  historyFrom: string,
   tx: ReviewTransaction,
   patch: ReviewPatch,
   link?: PaybackLink,
 ): SpentPreview => {
-  const spent = (s: Snapshot) =>
-    headlineFigures(coreSnapshot(s), today as never, historyFrom as never).spentCents;
+  const spent = (s: Snapshot) => spentCents(coreSnapshot(s), today as never);
   const after = {
     ...snapshot,
     paybackLinks: [...(snapshot.paybackLinks ?? []), ...(link ? [link] : [])],
