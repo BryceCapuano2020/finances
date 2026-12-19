@@ -48,10 +48,12 @@ export const getRecurring = readTool({
       .map((st) => {
         const previous = previousAmountCents(st, snapshot.transactions);
         const decision = decisions.get(st.id);
+        const month = monthOf(ctx.today);
         const bill =
-          st.categoryId && st.amountCents < 0
-            ? billView(snapshot, monthOf(ctx.today), ctx.today, st.categoryId)
-            : null;
+          st.amountCents >= 0
+            ? null
+            : (billView(snapshot, month, ctx.today, st.id) ??
+              (st.categoryId ? billView(snapshot, month, ctx.today, st.categoryId) : null));
         return {
           stream_key: st.id,
           merchant: st.merchant,
