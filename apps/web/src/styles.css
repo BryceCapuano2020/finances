@@ -4592,6 +4592,15 @@ tr:focus-within .account-actions .btn.icon-only,
   animation-name: fade-out;
   animation-duration: var(--dur-fast);
 }
+/* The held space already stands in for the closing editor, so its fading copy must not add height. */
+.rules-table {
+  position: relative;
+}
+.rules-table:has(.rules-hold) .rules-editor.leaving {
+  position: absolute;
+  width: 100%;
+  box-sizing: border-box;
+}
 
 .fund-grid td.target .cell-input.cell-editable {
   background: transparent;
@@ -4797,4 +4806,10 @@ tr:focus-within .account-actions .btn.icon-only,
 
 .tiles.plan .stat-line {
   min-height: 28px;
+}
+
+/* A field focused inside a rule editor stays clear of the fixed tab bar. */
+.rule-field-body input,
+.rule-field-body button {
+  scroll-margin-bottom: calc(64px + env(safe-area-inset-bottom) + var(--s4));
 }
