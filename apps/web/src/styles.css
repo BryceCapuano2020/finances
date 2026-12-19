@@ -4254,6 +4254,11 @@ main:focus {
     position: relative;
     z-index: 1;
   }
+  /* The panel sits inside the route slot, which is its own layer while the page fades in. With
+     the sheet open the header drops below that layer, so the scrim catches every tap. */
+  .shell:has(.drawer-scrim:not(.leaving)) .roomhead {
+    z-index: auto;
+  }
   .roomhead .segmented {
     min-width: 0;
     overflow-x: auto;
