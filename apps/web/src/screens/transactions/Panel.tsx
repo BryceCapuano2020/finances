@@ -1,6 +1,7 @@
 import { type Category, type NetCost, type SplitLine, type Tag, withSignOf } from "@finances/core";
 import { ArrowUpRight, Split, Workflow, X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ApiError } from "../../api.ts";
 import { Drawer } from "../../components/Drawer.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
@@ -81,6 +82,7 @@ export const Panel = ({
   const [amountText, setAmountText] = useState(centsToInput(Math.abs(tx.amountCents)));
   const [amountError, setAmountError] = useState<string | null>(null);
   const [splitting, setSplitting] = useState(false);
+  const splitButton = useRef<HTMLButtonElement>(null);
   const [picked, setPicked] = useState(false);
   const [error, setError] = useState("");
   const [shownId, setShownId] = useState(tx.id);
@@ -294,6 +296,7 @@ export const Panel = ({
         {lines.length ? null : (
           <button
             type="button"
+            ref={splitButton}
             className="btn ghost icon-only split-open"
             aria-label="Split"
             aria-expanded={splitting}
@@ -311,6 +314,10 @@ export const Panel = ({
         categories={categories}
         editing={splitting}
         onEdit={setSplitting}
+        onCancel={() => {
+          flushSync(() => setSplitting(false));
+          splitButton.current?.focus();
+        }}
         onSave={saveLines}
       />
       {source && !lines.length ? (
