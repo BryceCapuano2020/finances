@@ -68,8 +68,8 @@ const landed =
 const andBack =
   (act: Drive): Drive =>
   async (page, round) => {
-    await act(page, round);
-    await undo(page, round);
+    await landed(act)(page, round);
+    await landed(undo)(page, round);
   };
 
 const skipRefunds: Setup = async (page) => {
