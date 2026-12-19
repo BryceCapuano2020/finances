@@ -23,3 +23,5 @@
 - Subagents that only run tests or rebases and report back use model haiku.
 - Queue cap: with more than 15 open non-draft PRs, open no new PR. Fix FAILed, conflicting and `Moved to draft` PRs instead: fix the cause, push with `--force-with-lease`, mark ready, and say what changed.
 - Before pushing, run `npx -y -p node@24 -- npm run check`. Verifiers run it on the PR merged with main and fail a PR that breaks it.
+- Never ask or notify the owner: no questions, no push notifications. Put open questions in the PR or issue and move on.
+- An issue that names no test you can find is not yours to guess at: comment what you searched, remove your claim, and take the next one.
