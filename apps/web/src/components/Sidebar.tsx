@@ -1,6 +1,7 @@
 import { Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { hasPages, parentPage, type Room, roomOf } from "../lib/hashRoute.ts";
+import { modKeyLabel } from "../lib/platform.ts";
 import { action } from "../telemetry/action.ts";
 import { useLayers } from "./Layers.tsx";
 import { roomIcon, SIDEBAR_ROOMS, usePageHref, useRoomHref } from "./nav.ts";
@@ -68,7 +69,7 @@ export const Sidebar = ({
       <button type="button" className="nav-search" {...action("search.open")} onClick={openPalette}>
         <Search size={16} strokeWidth={1.75} aria-hidden="true" />
         <span>Search</span>
-        <kbd>⌘K</kbd>
+        <kbd>{`${modKeyLabel()}K`}</kbd>
       </button>
       {SIDEBAR_ROOMS.map((room) => (
         <div key={room.id} className="nav-room">

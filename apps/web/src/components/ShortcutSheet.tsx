@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { leaveRef } from "../lib/motion.ts";
 import { CHORDS } from "../lib/palette.ts";
+import { modKeyLabel } from "../lib/platform.ts";
 import { useLayer } from "./useLayer.ts";
 
 type Row = [keys: string[], label: string];
@@ -10,15 +11,15 @@ interface Group {
   rows: Row[];
 }
 
-const ANYWHERE: Group = {
+const anywhere = (): Group => ({
   title: "Anywhere",
   rows: [
-    [["⌘K"], "Search"],
-    [["⌘Z"], "Undo"],
+    [[`${modKeyLabel()}K`], "Search"],
+    [[`${modKeyLabel()}Z`], "Undo"],
     [["Esc"], "Close"],
     [["?"], "This list"],
   ],
-};
+});
 
 const GO_TO: Group = {
   title: "Go to",
@@ -55,7 +56,7 @@ const PAGE_GROUPS: Record<string, Group> = {
 
 const shortcutGroups = (route: string): Group[] => {
   const page = PAGE_GROUPS[route];
-  return page ? [page, ANYWHERE, GO_TO] : [ANYWHERE, GO_TO];
+  return page ? [page, anywhere(), GO_TO] : [anywhere(), GO_TO];
 };
 
 export const ShortcutSheet = ({ route, onClose }: { route: string; onClose: () => void }) => {

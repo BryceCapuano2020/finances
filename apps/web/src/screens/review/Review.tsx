@@ -6,6 +6,7 @@ import { useData } from "../../data.tsx";
 import { formatNet } from "../../lib/format.ts";
 import { coreSnapshot } from "../../lib/merchant.ts";
 import { leaveRef } from "../../lib/motion.ts";
+import { modKeyLabel } from "../../lib/platform.ts";
 import { action } from "../../telemetry/action.ts";
 import { CategoryPicker } from "../transactions/CategoryPicker.tsx";
 import { Card, Key } from "./Card.tsx";
@@ -114,6 +115,7 @@ export const Review = () => {
           metaKey: e.metaKey,
           ctrlKey: e.ctrlKey,
           altKey: e.altKey,
+          shiftKey: e.shiftKey,
           typing: isTyping(e.target),
           chord,
           repeat: e.repeat,
@@ -209,7 +211,7 @@ export const Review = () => {
             onClick={() => r.dispatch({ type: "undo" })}
           >
             <Undo2 size={14} strokeWidth={1.75} aria-hidden="true" />
-            <Key>⌘Z</Key>
+            <Key>{`${modKeyLabel()}Z`}</Key>
             <span className="rv-text" aria-hidden="true">
               Undo
             </span>

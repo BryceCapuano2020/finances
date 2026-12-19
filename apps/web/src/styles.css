@@ -1,4 +1,5 @@
 :root {
+  --tabbar-h: calc(64px + env(safe-area-inset-bottom));
   --bg: #f7f5f1;
   --surface: #fff;
   --surface-2: #f1eee8;
@@ -2741,7 +2742,7 @@ h1:focus {
   right: 0;
   bottom: 0;
   z-index: 20;
-  height: calc(64px + env(safe-area-inset-bottom));
+  height: var(--tabbar-h);
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--surface);
   box-shadow: 0 -1px 0 var(--line);
@@ -2943,10 +2944,13 @@ main:focus {
   .tabbar {
     display: flex;
   }
+  [data-tx-id] {
+    scroll-margin-bottom: var(--tabbar-h);
+  }
   .toast-region {
     right: var(--s3);
     left: var(--s3);
-    bottom: calc(64px + env(safe-area-inset-bottom) + var(--s3));
+    bottom: calc(var(--tabbar-h) + var(--s3));
     transform: none;
   }
   body:has(.drawer:not(.leaving)) .toast-region {
