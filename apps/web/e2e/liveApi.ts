@@ -36,13 +36,15 @@ const shiftDate = async (page: Page, time: Date) => {
   await page.addInitScript((target: number) => {
     const Real = Date;
     const shift = target - Real.now();
-    class Shifted extends Real {
-      constructor(...args: [] | [number | string | Date]) {
-        if (args.length === 0) super(Real.now() + shift);
-        else super(args[0] as number);
-      }
-      static override now = () => Real.now() + shift;
-    }
+    const shifted = () => Real.now() + shift;
+    const Shifted = new Proxy(Real, {
+      construct: (_, args: unknown[]) =>
+        args.length === 0
+          ? new Real(shifted())
+          : new (Real as new (...a: unknown[]) => Date)(...args),
+      apply: () => new Real(shifted()).toString(),
+      get: (_, key) => (key === "now" ? shifted : Reflect.get(Real, key)),
+    });
     window.Date = Shifted as DateConstructor;
   }, time.getTime());
 };
