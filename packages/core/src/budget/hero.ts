@@ -4,6 +4,7 @@ import type { Category, IsoDate, IsoMonth, Snapshot, Transaction } from "../doma
 import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
 import { shownCents, type ViewOptions } from "../views/rounding.ts";
+import { flexibleSpentCents } from "./averages.ts";
 import { budgetFor } from "./for-month.ts";
 import { isMeaningfulGap } from "./gap-band.ts";
 import { countedIn, expenseTransactions, spendingRowsIn, spentCents } from "./spend.ts";
@@ -44,9 +45,6 @@ const clampToMonth = (today: IsoDate, month: IsoMonth): IsoDate => {
   if (monthOf(today) < month) return `${month}-01`;
   return today;
 };
-
-const spentIn = (counted: Transaction[], categoryId: string): number =>
-  spentCents(counted.filter((t) => t.categoryId === categoryId));
 
 const withBars = (slices: BreakdownSlice[], peak: number): BarSlice[] => {
   const bySize = [...slices].sort((a, b) => b.cents - a.cents);
@@ -130,9 +128,9 @@ export const flexBudget = (snapshot: Snapshot, month: IsoMonth): FlexBudget => {
     snapshot.categories.filter((c) => c.variability === "flexible").map((c) => c.id),
   );
   const lines = budgetFor(snapshot, month).filter((l) => flexible.has(l.categoryId));
-  const counted = countedIn(expenseTransactions(snapshot, true), month);
   const budget = lines.reduce((sum, l) => sum + l.plannedCents + l.rolloverCents, 0);
-  const spent = lines.reduce((sum, l) => sum + spentIn(counted, l.categoryId), 0);
+  // The same function as the Flexible spent headline, so Plan left and the headline agree.
+  const spent = flexibleSpentCents(snapshot, month);
   return {
     planCents: budget,
     leftCents: budget - spent,
