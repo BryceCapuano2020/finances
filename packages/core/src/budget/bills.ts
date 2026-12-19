@@ -16,6 +16,11 @@ export interface BillRow {
   paidCents: number | null;
 }
 
+export type BillState = "paid" | "late" | "upcoming";
+
+export const billState = (row: BillRow, today: IsoDate): BillState =>
+  row.paidCents !== null ? "paid" : row.dueDate < today ? "late" : "upcoming";
+
 export const billRows = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): BillRow[] => {
   const dues = billDues(snapshot, month, today);
   const names = new Map(snapshot.categories.map((c) => [c.id, c.name]));

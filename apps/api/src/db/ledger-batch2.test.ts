@@ -78,7 +78,7 @@ describe("recurring marks and detected streams", () => {
 });
 
 describe("a rejected stream", () => {
-  it("reads as rejected so forecasts drop it , and a confirmed one reads as confirmed", async () => {
+  it("reads as rejected so forecasts drop it and the panel can turn it back on, and a confirmed one reads as confirmed", async () => {
     const ledger = await setup();
     const stream = {
       id: "s1",

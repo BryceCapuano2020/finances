@@ -34,7 +34,7 @@ export const FixedChecklist = ({
   onPlanned: (categoryId: string, cents: number) => unknown;
   onTurnOff: (categoryId: string) => void;
 }) => {
-  const { today, snapshot } = useData();
+  const { snapshot } = useData();
   const marked = bills.filter((b) => b.marked);
   if (rows.length + marked.length === 0) return null;
   const billOf = (id: string) => bills.find((b) => !b.marked && b.categoryId === id);
@@ -83,7 +83,7 @@ export const FixedChecklist = ({
                 />
               </td>
               <td className="r">
-                <BillStatus bill={bill} today={today} />
+                <BillStatus bill={bill} />
               </td>
               <td className="r">
                 {editing ? (
@@ -98,13 +98,7 @@ export const FixedChecklist = ({
           );
         })}
         {marked.map((b) => (
-          <MarkedBillRow
-            key={b.id}
-            bill={b}
-            group={groupOf(b.categoryId)}
-            month={month}
-            today={today}
-          />
+          <MarkedBillRow key={b.id} bill={b} group={groupOf(b.categoryId)} month={month} />
         ))}
       </PlanTable>
     </Card>

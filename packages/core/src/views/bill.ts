@@ -1,9 +1,9 @@
 import { billStreams } from "../budget/bill-schedule.ts";
-import { billRows, markedBillRows } from "../budget/bills.ts";
+import { type BillState, billRows, billState, markedBillRows } from "../budget/bills.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import { shownCents, type ViewOptions } from "./rounding.ts";
 
-export type BillState = "paid" | "late" | "upcoming";
+export type { BillState };
 
 export interface BillPayment {
   id: string;
@@ -56,7 +56,7 @@ export const billView = (
     name: row.name,
     payee: streams[0]?.merchant ?? row.name,
     dueDate: row.dueDate,
-    status: row.paidCents !== null ? "paid" : row.dueDate < today ? "late" : "upcoming",
+    status: billState(row, today),
     shownCents: shownCents(row.paidCents ?? row.planCents, whole),
     editPlanCents: row.lineCents,
     marked: row.marked === true,

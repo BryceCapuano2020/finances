@@ -49,6 +49,14 @@ describe("billView", () => {
     expect(billView(snapshot(), "2026-12", day(15), "net")?.status).toBe("late");
   });
 
+  it("gives the Bills card rows the same status as the bill", () => {
+    const status = (today: string, payments: ReturnType<typeof tx>[] = []) =>
+      billsView(snapshot(payments), "2026-12", today).rows.map((r) => r.status);
+    expect(status(day(5))).toEqual(["upcoming"]);
+    expect(status(day(15))).toEqual(["late"]);
+    expect(status(day(15), [paid])).toEqual(["paid"]);
+  });
+
   it("is paid once a matching charge lands, and shows what was paid", () => {
     const view = billView(snapshot([paid]), "2026-12", day(15), "net");
     expect(view).toMatchObject({ status: "paid", shownCents: 5600, dueDate: day(10) });

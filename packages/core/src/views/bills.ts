@@ -1,4 +1,4 @@
-import { billCardRows } from "../budget/bills.ts";
+import { type BillState, billCardRows, billState } from "../budget/bills.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import { planView } from "./plan.ts";
 import { shownCents, totalShownCents, type ViewOptions } from "./rounding.ts";
@@ -12,6 +12,7 @@ export interface BillRowView {
   name: string;
   dueDate: IsoDate;
   paid: boolean;
+  status: BillState;
   planCents: number;
   paidCents: number | null;
   shownCents: number;
@@ -66,6 +67,7 @@ export const billsView = (
       name: r.name,
       dueDate: r.dueDate,
       paid: r.paidCents !== null,
+      status: billState(r, today),
       planCents: shownCents(r.planCents, whole),
       paidCents: r.paidCents === null ? null : shownCents(r.paidCents, whole),
       shownCents: shownCents(r.paidCents ?? r.planCents, whole),
