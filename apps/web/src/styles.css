@@ -1572,8 +1572,14 @@ button.chip[aria-pressed="true"] {
 .tx-block {
   position: relative;
   border-radius: var(--r-sm);
+}
+/* One skipped-render box per day's rows, not per row: far fewer boxes for the browser to track.
+   The day head stays outside it so its text is always there. */
+.day-rows {
   content-visibility: auto;
-  contain-intrinsic-size: auto 52px;
+}
+.day-rows.picking {
+  content-visibility: visible;
 }
 .tx-block:hover,
 .tx-block.sel {
@@ -1588,9 +1594,6 @@ button.chip[aria-pressed="true"] {
 .tx-block:hover .chip,
 .tx-block.sel .chip {
   background: var(--surface);
-}
-.tx-block:has(.tx-picker) {
-  content-visibility: visible;
 }
 .tx-picker {
   position: absolute;

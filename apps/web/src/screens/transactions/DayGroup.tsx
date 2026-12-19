@@ -11,6 +11,9 @@ export const NO_IDS: ReadonlySet<string> = new Set();
 const DaySpend = ({ cents }: { cents: number }) =>
   cents === 0 ? null : <span className={`num ${cents < 0 ? "pos" : ""}`}>{formatNet(cents)}</span>;
 
+/** Height guess for a row that has not been drawn yet, matching `.tx-block` before it was measured. */
+const ROW_PX = 52;
+
 export const DayGroup = memo(
   ({
     group,
@@ -25,7 +28,6 @@ export const DayGroup = memo(
     selectedId,
     leaving,
     pickerId,
-    farHeight,
     onSelect,
     onToggleReviewed,
     onPick,
@@ -43,21 +45,20 @@ export const DayGroup = memo(
     selectedId: string | null;
     leaving: ReadonlySet<string>;
     pickerId: string | null;
-    /** Set when the group is far from the viewport: an empty box of this height stands in. */
-    farHeight: number | null;
     onSelect: (id: string) => void;
     onToggleReviewed: (tx: Transaction) => void;
     onPick: (tx: Transaction, category: Category) => void;
     onClosePicker: () => void;
-  }) =>
-    farHeight !== null ? (
-      <section aria-hidden="true" data-day={group.date} style={{ height: farHeight }} />
-    ) : (
-      <section aria-label={group.date} data-day={group.date}>
-        <h2 className="day-head">
-          <span>{longDay(group.date)}</span>
-          <DaySpend cents={spendCents} />
-        </h2>
+  }) => (
+    <section aria-label={group.date}>
+      <h2 className="day-head">
+        <span>{longDay(group.date)}</span>
+        <DaySpend cents={spendCents} />
+      </h2>
+      <div
+        className={pickerId ? "day-rows picking" : "day-rows"}
+        style={{ containIntrinsicSize: `auto ${group.items.length * ROW_PX}px` }}
+      >
         {group.items.map((t) => (
           <TxRow
             key={t.id}
@@ -79,6 +80,7 @@ export const DayGroup = memo(
             onClosePicker={onClosePicker}
           />
         ))}
-      </section>
-    ),
+      </div>
+    </section>
+  ),
 );

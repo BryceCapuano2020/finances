@@ -65,13 +65,14 @@ const work = async (cdp: CDPSession) => {
     TaskDuration: get("TaskDuration"),
     LayoutDuration: get("LayoutDuration"),
     RecalcStyleDuration: get("RecalcStyleDuration"),
+    ScriptDuration: get("ScriptDuration"),
   };
 };
 
 const stats = (page: Page) =>
   page.evaluate(() => (window as unknown as { __ro: { made: number } }).__ro);
 
-test("Load older keeps one ResizeObserver and a bounded mounted list", async ({ page }) => {
+test("Load older keeps one ResizeObserver and every loaded row mounted", async ({ page }) => {
   await countObservers(page);
   let served = PAGE;
   await openLive(page, "/spending/transactions", {
@@ -92,6 +93,7 @@ test("Load older keeps one ResizeObserver and a bounded mounted list", async ({ 
   const recalc: number[] = [];
   const tasks: number[] = [];
   const layout: number[] = [];
+  const scripts: number[] = [];
   for (let click = 0; click < CLICKS; click++) {
     await expect
       .poll(
@@ -125,6 +127,7 @@ test("Load older keeps one ResizeObserver and a bounded mounted list", async ({ 
     await settle(page);
     const after = await work(cdp);
     tasks.push(Math.round((after.TaskDuration - before.TaskDuration) * 1000));
+    scripts.push(Math.round((after.ScriptDuration - before.ScriptDuration) * 1000));
     layout.push(
       Math.round(
         (after.LayoutDuration -
@@ -150,10 +153,84 @@ test("Load older keeps one ResizeObserver and a bounded mounted list", async ({ 
   }
   const rows = await page.locator(".tx-block").count();
   console.log(
-    `rows=${rows} ms per click=${times.join(",")} main-thread ms=${tasks.join(",")} layout+style ms=${layout.join(",")} recalc ms=${recalc.join(",")} observers made=${made.join(",")}`,
+    `rows=${rows} ms per click=${times.join(",")} main-thread ms=${tasks.join(",")} script ms=${scripts.join(",")} layout+style ms=${layout.join(",")} recalc ms=${recalc.join(",")} observers made=${made.join(",")}`,
   );
-  // One shared observer for all rows: the count must not grow with the rows mounted.
-  // Rows far above the viewport are unmounted, so the mounted count does not track pages loaded.
-  expect(rows).toBeLessThan(PAGE);
+  // Every loaded row stays mounted, and one shared observer serves all of them.
+  expect(rows).toBeGreaterThanOrEqual(PAGE * CLICKS);
   expect(made.at(-1)).toBeLessThanOrEqual(4);
+});
+
+test("Load older leaves the rows already on screen untouched", async ({ page }) => {
+  let served = PAGE;
+  await openLive(page, "/spending/transactions", {
+    "GET /api/transactions": (r) => {
+      const before = new URL(r.request().url()).searchParams.get("before");
+      if (!before) return r.fulfill({ json: rowsFrom(0, PAGE) });
+      const start = served;
+      served += PAGE;
+      return r.fulfill({ json: rowsFrom(start, PAGE) });
+    },
+  });
+  await page.locator(".tx-block").first().waitFor();
+  for (let click = 0; click < 2; click++) {
+    await expect
+      .poll(
+        async () => {
+          await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+          return page.getByRole("button", { name: "Load older transactions" }).count();
+        },
+        { timeout: 60_000, intervals: [250] },
+      )
+      .toBe(1);
+    await settle(page);
+    // Watch only rows that are already there. New rows are added next to them, never inside.
+    const touched = await page.evaluate(async () => {
+      const old = new Set(document.getElementsByClassName("tx-block"));
+      let count = 0;
+      const watch = new MutationObserver((records) => {
+        for (const r of records) {
+          const el = r.target instanceof Element ? r.target : r.target.parentElement;
+          const block = el?.closest(".tx-block");
+          if (block && old.has(block)) count += 1;
+        }
+      });
+      watch.observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        characterData: true,
+      });
+      const b = [...document.querySelectorAll("button")].find((x) =>
+        x.textContent?.includes("Load older transactions"),
+      );
+      b?.click();
+      while (document.getElementsByClassName("tx-block").length <= old.size)
+        await new Promise((r) => setTimeout(r, 20));
+      await new Promise((r) => setTimeout(r, 500));
+      watch.disconnect();
+      return count;
+    });
+    expect(touched).toBe(0);
+  }
+});
+
+test("skipped rendering is per day, not per row, and an open picker is never clipped", async ({
+  page,
+}) => {
+  await openLive(page, "/spending/transactions", {
+    "GET /api/transactions": (r) => r.fulfill({ json: rowsFrom(0, 200) }),
+  });
+  await page.locator(".tx-block").first().waitFor();
+  const style = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((el) => getComputedStyle(el).contentVisibility);
+  expect(await style(".day-rows")).toBe("auto");
+  expect(await style(".tx-block")).toBe("visible");
+  await page.locator(".tx-block .check-btn").first().waitFor();
+  await page.locator(".tx-block .tx-main").first().click();
+  await page.keyboard.press("c");
+  await expect(page.locator(".day-rows.picking")).toHaveCount(1);
+  expect(await style(".day-rows.picking")).toBe("visible");
 });

@@ -265,7 +265,6 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
                 selectedId={openTx}
                 leaving={NO_IDS}
                 pickerId={null}
-                farHeight={null}
                 onSelect={setOpenTx}
                 onToggleReviewed={toggleReviewed}
                 onPick={noPick}
