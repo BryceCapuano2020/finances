@@ -31,11 +31,21 @@ const KNOWN_OVER_LIVE: Record<string, number> = {
 
 const title = (page: Page) => page.locator(".rv-card h2");
 
+// Review ignores a click within 120 ms and 12 px of the last one, as an accidental double tap. A
+// confirm, an undo by key and the next confirm can all fit inside that window on a fast machine,
+// and the second confirm is then dropped on purpose. Clicking the left and right side of the button
+// in turn keeps every click out of the guard without waiting.
+let clickSide = 0;
+
 const reviewClick =
   (name: string): Drive =>
   async (page) => {
     const before = await title(page).innerText();
-    await page.locator(".rv-card").getByRole("button", { name }).first().click();
+    const button = page.locator(".rv-card").getByRole("button", { name }).first();
+    const box = await button.boundingBox();
+    if (!box) throw new Error(`${name} button has no box`);
+    clickSide = 1 - clickSide;
+    await button.click({ position: { x: box.width * (clickSide ? 0.8 : 0.2), y: box.height / 2 } });
     await expect(title(page)).not.toHaveText(before);
   };
 
@@ -172,8 +182,11 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
     route: "/spending/transactions",
     drive: async (page) => {
       await page.locator("[data-tx-open]").first().click();
+      await expect(page.locator(".drawer")).toBeVisible();
       await expect(page.locator(".tx-block.sel")).toHaveCount(1);
-      await page.keyboard.press("Escape");
+      // Escape would record the close as a second transactions.open sample, so close by click.
+      await page.getByRole("button", { name: "Close details" }).click();
+      await expect(page.locator(".drawer")).toHaveCount(0);
     },
   },
   "transactions.search": {

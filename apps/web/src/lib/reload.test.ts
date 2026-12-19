@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../api.ts";
-import { canReloadPage, reloadOnce, shouldReloadPage } from "./reload.ts";
+import { canReloadPage, reloadOnce, reloadOnceOnline, shouldReloadPage } from "./reload.ts";
 
 describe("shouldReloadPage", () => {
   it("reloads once on 401 or a network error", () => {
@@ -38,6 +38,24 @@ describe("reloadOnce", () => {
     let reloads = 0;
     expect(reloadOnce(store, () => reloads++)).toBe(true);
     expect(reloadOnce(store, () => reloads++)).toBe(false);
+    expect(reloads).toBe(1);
+  });
+});
+
+describe("reloadOnceOnline", () => {
+  const storage = () => {
+    const data = new Map<string, string>();
+    return {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => void data.set(k, v),
+    };
+  };
+  it("does not reload or use up the one reload while offline", () => {
+    const store = storage();
+    let reloads = 0;
+    expect(reloadOnceOnline(false, store, () => reloads++)).toBe(false);
+    expect(reloads).toBe(0);
+    expect(reloadOnceOnline(true, store, () => reloads++)).toBe(true);
     expect(reloads).toBe(1);
   });
 });

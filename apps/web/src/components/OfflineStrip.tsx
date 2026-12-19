@@ -7,6 +7,8 @@ export const OfflineStrip = () => {
     const down = () => setOnline(false);
     window.addEventListener("online", up);
     window.addEventListener("offline", down);
+    // The connection may have changed between first render and this effect.
+    setOnline(navigator.onLine);
     return () => {
       window.removeEventListener("online", up);
       window.removeEventListener("offline", down);
