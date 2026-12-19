@@ -172,10 +172,18 @@ feature_of() {
 
 skip() { echo "$2" >&2; failed_prs="$failed_prs $1"; }
 
+failed_tests() {
+  perl -ne 's/\e\[[0-9;]*m//g;
+    if (/^ +\d+\) (\[.*)/) { print "$1\n" }
+    elsif (/^ FAIL +(.+)/) { push @p, $1 }
+    elsif (m{^npm error location .*/((?:apps|packages)/[^/\s]+)$}) { print "$1/$_\n" for @p; @p = () }
+    END { print "$_\n" for @p }' "$@" 2>/dev/null | sort -u | head -n 8 || true
+}
+
 report_fail() {
-  local pr="$1" head="$2" detail="$3" log="$4" tests="" earlier=""
+  local pr="$1" head="$2" detail="$3" tests="" earlier=""
   $dry && return 0
-  tests="$(grep -E '^ +[0-9]+\) \[' "$log" 2>/dev/null | sed -E 's/^ +[0-9]+\) //' | sort -u | head -n 8)" || true
+  tests="$(failed_tests "${@:4}")"
   [ ! -f "$verify_dir/verdicts/$head.md" ] || earlier="$(sed '1s/^Verdict: PASS/Earlier verdict: PASS/' "$verify_dir/verdicts/$head.md")" || true
   mkdir -p "$logdir/verdicts"
   {
@@ -615,7 +623,7 @@ land() {
     failed_prs="$failed_prs ${prs[${list[0]}]}"
     resolve "${heads[${list[0]}]}" failure "Local CI did not pass"
     echo "PR ${prs[${list[0]}]} fails local CI. Not merging it." >&2
-    report_fail "${prs[${list[0]}]}" "${heads[${list[0]}]}" "It fails local CI alone." "$logbase.e2e.log"
+    report_fail "${prs[${list[0]}]}" "${heads[${list[0]}]}" "It fails local CI alone." "$logbase.e2e.log" "$logbase.check.log" "$logbase.holdout.log"
     return 0
   fi
   local files=""

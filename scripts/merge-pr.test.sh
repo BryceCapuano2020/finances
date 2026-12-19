@@ -77,7 +77,7 @@ should_fail() { [ "${#kept[@]}" -gt 1 ]; }
 batch 4
 expect "no split below one PR" "$(sorted "$failed_prs")" ""
 
-eval "$(sed -n '/^report_fail()/,/^}/p' "$here/merge-pr.sh")"
+eval "$(sed -n '/^failed_tests()/,/^}/p;/^report_fail()/,/^}/p' "$here/merge-pr.sh")"
 report() {
   (
     set -euo pipefail
@@ -92,6 +92,14 @@ report() {
 }
 expect "report_fail survives a log with no failed tests" "$(report)" survived
 expect "report_fail writes a FAIL verdict the next run skips" "$(head -n 1 "$tmp/logdir/verdicts/headsha.md" 2>/dev/null)" "Verdict: FAIL"
+printf '> test\n\033[31m FAIL \033[39m src/a/b.test.ts > suite > adds cents\n Test Files  1 failed\nnpm error workspace @x/core\nnpm error location /tmp/w/packages/core\n' >"$tmp/check.log"
+(
+  logdir="$tmp/logdir2" verify_dir="$tmp/none" root="$tmp" dry=false
+  git() { echo abc1234; }
+  gh() { :; }
+  report_fail 1635 vsha "It fails local CI alone." "$tmp/empty.log" "$tmp/check.log" 2>/dev/null
+)
+expect "report_fail lists vitest failures with their workspace" "$(grep -F 'b.test.ts' "$tmp/logdir2/verdicts/vsha.md" 2>/dev/null)" "packages/core/src/a/b.test.ts > suite > adds cents"
 expect "failed_files returns 0 when no file is named" "$(set -o pipefail; eval "$(grep '^failed_files()' "$here/merge-pr.sh")"; failed_files "$tmp/empty.log"; echo $?)" 0
 eval "$(sed -n '/^verified_on_main()/,/^}/p; /^e2e_part()/,/^}/p' "$here/merge-pr.sh")"
 vd="$tmp/vd"; mkdir -p "$vd/verdicts"
