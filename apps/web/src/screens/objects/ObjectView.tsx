@@ -1,5 +1,5 @@
 import { type ObjectTarget, objectOfPath, panelKey, panelObject } from "../../lib/hashRoute.ts";
-import { setParams, useLocation } from "../../router.ts";
+import { back, setParams, useLocation } from "../../router.ts";
 import { CategoryObject } from "./CategoryObject.tsx";
 import { MerchantObject } from "./MerchantObject.tsx";
 
@@ -42,11 +42,6 @@ export const ObjectPanel = () => {
 export const ObjectPage = () => {
   const target = objectOfPath(useLocation().path);
   return target ? (
-    <ObjectBody
-      key={`${target.kind}:${target.id}`}
-      target={target}
-      variant="page"
-      onClose={() => window.history.back()}
-    />
+    <ObjectBody key={`${target.kind}:${target.id}`} target={target} variant="page" onClose={back} />
   ) : null;
 };

@@ -30,7 +30,7 @@ import {
   withoutPostedTwins,
 } from "../lib/transactionFilters.ts";
 import { categoryUndo } from "../lib/transactionPatch.ts";
-import { cancelScrollRestore, setParams, useLocation } from "../router.ts";
+import { back, cancelScrollRestore, setParams, useLocation } from "../router.ts";
 import { DayGroup, NO_IDS } from "./transactions/DayGroup.tsx";
 import { Filters } from "./transactions/Filters.tsx";
 import { GrowSentinel } from "./transactions/GrowSentinel.tsx";
@@ -124,14 +124,17 @@ export const Transactions = () => {
       if (openId && pushed) {
         if (!backPending.current) {
           backPending.current = true;
-          window.history.back();
+          back();
         }
       } else setParams(p, "replace");
       return;
     }
     p.set("tx", id);
-    setParams(p, openId ? "replace" : "push");
-    if (!openId || pushed) window.history.replaceState({ ...state, txOpen: true }, "");
+    setParams(
+      p,
+      openId ? "replace" : "push",
+      !openId || pushed ? { ...state, txOpen: true } : null,
+    );
   };
   const { transactions, done, loading, error, loadMore, patch, renameAll, editLines, setTags } =
     useTransactions(query, countedMonth);
