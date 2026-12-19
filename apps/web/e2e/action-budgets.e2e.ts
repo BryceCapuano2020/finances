@@ -138,9 +138,11 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
       await landed(reviewClick("Confirm"))(page, round);
       await landed(undo)(page, round);
     }),
+    // Confirm by key too. Review ignores a second click at the same spot within RETAP_MS as a
+    // double tap, so a click on Confirm every round was dropped whenever a round ran fast.
     {
       ...reviewScenario(async (page, round) => {
-        await landed(reviewClick("Confirm"))(page, round);
+        await landed(reviewKey("e"))(page, round);
         await landed(reviewKey("Meta+z"))(page, round);
       }),
       label: "key",
