@@ -187,6 +187,14 @@ describe("object routes", () => {
     expect(panelObject(new URLSearchParams())).toBeNull();
   });
 
+  it("routes a bill to its page under Budget and to its panel param", () => {
+    const target = { kind: "bill" as const, id: "rent" };
+    expect(objectOfPath("/budget/bills/rent")).toEqual(target);
+    expect(parentPage("/budget/bills/rent")).toBe("/budget");
+    expect(redirectFor("/budget/bills/rent")).toBeNull();
+    expect(panelObject(objectParams(new URLSearchParams(), target))).toEqual(target);
+  });
+
   describe("category panel param", () => {
     it("does not use the param the Categories settings editor owns", () => {
       const target = { kind: "category" as const, id: "dining" };

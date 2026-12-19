@@ -269,6 +269,18 @@ a.obj-actor:hover {
   margin-left: calc(var(--s3) * -1);
   color: var(--text-2);
 }
+.obj-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+.obj-all {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--accent-text);
+  white-space: nowrap;
+}
 .obj-more {
   align-self: flex-start;
   margin-left: calc(var(--s3) * -1);
@@ -318,6 +330,11 @@ a.obj-actor:hover {
     grid-row: 4 / span 20;
     --year-plot: 300px;
   }
+  .obj-page:not(:has(.obj-chart-wrap)) {
+    max-width: 560px;
+    display: flex;
+    align-items: stretch;
+  }
   .obj-page .obj-name h1 {
     font-size: 36px;
     line-height: 42px;
@@ -342,6 +359,12 @@ a.obj-actor:hover {
     z-index: 30;
     height: 100%;
     border-radius: 0;
+  }
+  .drawer:has(.obj-panel) ~ .drawer-scrim {
+    z-index: 31;
+  }
+  .drawer:has(.obj-panel) ~ .drawer {
+    z-index: 32;
   }
   .obj-icon .logo {
     width: 40px;
@@ -387,11 +410,13 @@ a.obj-actor:hover {
   display: inline-flex;
   color: var(--accent-text);
 }
-.obj-tx .tx-main {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-.obj-tx .tx-main > span:nth-child(2) {
-  display: none;
+@media (min-width: 901px) {
+  .obj-tx .tx-main {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .obj-tx .tx-main > span:nth-child(2) {
+    display: none;
+  }
 }
 .obj .obj-tx .check-btn {
   align-self: center;

@@ -568,6 +568,56 @@ describe("count as spending and recurring decisions", () => {
   );
 });
 
+describe("POST /recurring/bills", () => {
+  it("makes a charge's merchant a confirmed bill stream at once", async () => {
+    const { store, send } = await setup();
+    const res = await send("POST", "/recurring/bills", { transactionId: "t1", isBill: true });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ changeId: expect.any(String) });
+    const { recurring } = await store.snapshot("2026-01-01", "2026-03-31");
+    expect(recurring).toMatchObject([
+      {
+        id: "corner market|c1",
+        merchant: "Corner Market",
+        cadence: "monthly",
+        amountCents: -5_000,
+        categoryId: "c1",
+        lastDate: "2026-01-10",
+        nextDate: "2026-02-10",
+        confirmed: true,
+      },
+    ]);
+  });
+
+  it("records Not a bill on a bill inferred from a fixed category, and undoes it", async () => {
+    vi.useFakeTimers({ now: new Date("2026-03-20T12:00:00Z"), toFake: ["Date"] });
+    const { store, send } = await setup();
+    await store.upsertCategories([makeCategory({ id: "gym", name: "Gym", variability: "fixed" })]);
+    await store.upsertTransactions(
+      ["2026-01-03", "2026-02-03", "2026-03-03"].map((date, i) =>
+        txn({ id: `g${i}`, date, categoryId: "gym", merchant: "Iron Gym", amountCents: -4_000 }),
+      ),
+    );
+    const off = await send("POST", "/recurring/bills", { billId: "gym", isBill: false });
+    expect(off.status).toBe(200);
+    const { recurring } = await store.snapshot("2026-01-01", "2026-03-31");
+    expect(recurring).toMatchObject([{ id: "inferred-gym", rejected: true }]);
+    expect((await send("POST", "/recurring/bills", { billId: "gym", isBill: true })).status).toBe(
+      200,
+    );
+    expect((await store.snapshot("2026-01-01", "2026-03-31")).recurring).toEqual([]);
+    vi.useRealTimers();
+  });
+
+  it.each([[{}], [{ transactionId: "missing", isBill: true }], [{ billId: "c1", isBill: "no" }]])(
+    "refuses %j",
+    async (body) => {
+      const { send } = await setup();
+      expect((await send("POST", "/recurring/bills", body)).status).toBeGreaterThanOrEqual(400);
+    },
+  );
+});
+
 describe("PUT /transactions/:id/split body checks", () => {
   it("refuses a body or lines of the wrong shape", async () => {
     const { store } = await setup();

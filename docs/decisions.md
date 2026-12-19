@@ -286,7 +286,7 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 
 - An action is the time from the key press or click to the paint that shows the change. It is `ActionPoint.durationMs`.
 - Tiers: in place 100 ms, data swap 200 ms, room change 300 ms. The table lives in `packages/core/src/telemetry/tiers.ts`.
-- In place: review.confirm, review.next, review.previous, review.pick-category, review.exclude, review.create-rule, transactions.open, transactions.set-category, transactions.mark-reviewed, transactions.search (per keystroke), search.open, budget.set-planned, rules.save.
+- In place: review.confirm, review.next, review.previous, review.pick-category, review.exclude, review.create-rule, transactions.open, transactions.set-category, transactions.mark-reviewed, transactions.search (per keystroke), search.open, budget.set-planned, category.open, bill.open, rules.save.
 - Data swap: transactions.filter, budget.change-month, wealth.change-range, review.undo. Review undo moves to in place when it becomes optimistic.
 - Room change: nav.route.
 - Production dashboards track the real limit at p75.
@@ -331,3 +331,14 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 - How the Worker stores and refreshes Monarch's MCP OAuth tokens
 - SnapTrade setup for the accounts Finicity hides
 - The live sleeve size and guardrail numbers, decided after the paper period
+
+## Bills, owner answers on PR 353 (2026-12-17, relayed by the lead)
+
+Match Monarch for now.
+
+- A merchant marked as a bill (Add bill, or a confirmed recurring stream) shows on the Bills card whatever its category type, and counts in Bills left and the card's paid figures.
+- Every bill offers Not a bill. For a bill inferred from a Fixed category's charges, the rejection is recorded so it stops being inferred.
+- Delete on a category asks where its transactions go and moves them; plan lines, rules and saved filters move with them.
+- Panel section titles use the small label style.
+- A pending charge added as a bill stays a bill through the sync.
+

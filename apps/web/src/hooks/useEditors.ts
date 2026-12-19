@@ -1,7 +1,15 @@
-import type { PaybackLink, SavedFilter, Tag, TransactionQuery } from "@finances/core";
+import {
+  type Transaction as CoreTransaction,
+  type PaybackLink,
+  type SavedFilter,
+  streamsToMark,
+  type Tag,
+  type TransactionQuery,
+  withBillMark,
+} from "@finances/core";
 import { deleteJson, getJson, patchJson, postJson, putJson } from "../api.ts";
 import { useData } from "../data.tsx";
-import type { Transaction } from "../lib/merchant.ts";
+import { coreSnapshot, coreTransaction, type Transaction } from "../lib/merchant.ts";
 import {
   type LinesEdit,
   renameRows,
@@ -73,6 +81,19 @@ export const useEditors = () => {
           decision: on ? "confirmed" : "rejected",
         }),
     );
+
+  const setBill = (target: { charge?: CoreTransaction; billId?: string }, isBill: boolean) =>
+    editSnapshot(
+      (s) => withBillMark(s, streamsToMark(coreSnapshot(s), today, target, isBill), isBill),
+      () =>
+        postJson("/api/recurring/bills", {
+          ...(target.charge ? { transactionId: target.charge.id } : {}),
+          ...(target.billId ? { billId: target.billId } : {}),
+          isBill,
+        }),
+    );
+
+  const addBill = (tx: Transaction) => setBill({ charge: coreTransaction(tx) }, true);
 
   const replacePayback = async (paybackId: string, chargeId: string | null) => {
     const existing = (snapshot.paybackLinks ?? []).find((l) => l.paybackId === paybackId);
@@ -162,6 +183,8 @@ export const useEditors = () => {
     deleteFilter,
     renameMerchant,
     setRecurring,
+    addBill,
+    setBill,
     editLines,
   };
 };

@@ -1,5 +1,7 @@
 import {
+  billView,
   liveStreams,
+  monthOf,
   pageLimit,
   paginate,
   previousAmountCents,
@@ -18,6 +20,8 @@ const row = s.obj({
   yearly_cents: s.cents(),
   previous_amount_cents: s.opt(s.cents()),
   next_date: s.nullable(s.date()),
+  bill_status: s.opt(s.oneOf(["paid", "late", "upcoming"])),
+  bill_due_date: s.opt(s.date()),
   decision: s.opt(s.oneOf(["confirmed", "rejected"])),
   last_date: s.opt(s.nullable(s.date())),
   category_id: s.opt(s.nullable(s.str())),
@@ -44,6 +48,12 @@ export const getRecurring = readTool({
       .map((st) => {
         const previous = previousAmountCents(st, snapshot.transactions);
         const decision = decisions.get(st.id);
+        const month = monthOf(ctx.today);
+        const bill =
+          st.amountCents >= 0
+            ? null
+            : (billView(snapshot, month, ctx.today, st.id) ??
+              (st.categoryId ? billView(snapshot, month, ctx.today, st.categoryId) : null));
         return {
           stream_key: st.id,
           merchant: st.merchant,
@@ -52,6 +62,7 @@ export const getRecurring = readTool({
           yearly_cents: yearlyCents(st),
           ...(previous === null ? {} : { previous_amount_cents: previous }),
           next_date: st.nextDate,
+          ...(bill ? { bill_status: bill.status, bill_due_date: bill.dueDate } : {}),
           ...(decision ? { decision } : {}),
           ...(detailed
             ? { last_date: st.lastDate, category_id: st.categoryId, account_id: st.accountId }

@@ -1,6 +1,6 @@
 import { DEMO_TODAY, demoSnapshot, liveStreams, yearlyCents } from "@finances/core";
 import { expect, it } from "vitest";
-import { call } from "../../../../test/mcp-read.ts";
+import { call, readContext } from "../../../../test/mcp-read.ts";
 import { getRecurring } from "./recurring.ts";
 import { validateOutput } from "./testing.ts";
 
@@ -39,4 +39,35 @@ it("orders by yearly cost, largest first", async () => {
   const { data } = await call(getRecurring, {});
   const costs = streams(data).map((s) => Math.abs(s.yearly_cents));
   expect(costs).toEqual([...costs].sort((a, b) => b - a));
+});
+
+it("gives a bill's status and due date, as the bill detail does", async () => {
+  const { data } = await call(getRecurring, {});
+  const rent = streams(data).find((s) => s.stream_key === "r-rent") as Record<string, unknown>;
+  expect(rent.bill_status).toMatch(/^(paid|late|upcoming)$/);
+  expect(rent.bill_due_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(validateOutput(getRecurring, data)).toBeNull();
+});
+
+it("gives a status and due date for a bill marked by hand, found by its stream", async () => {
+  const snapshot = demoSnapshot();
+  snapshot.recurring.push({
+    id: "r-marked-club",
+    merchant: "Synthetic Club",
+    cadence: "monthly",
+    amountCents: -4_000,
+    accountId: null,
+    categoryId: null,
+    lastDate: null,
+    nextDate: `${DEMO_TODAY.slice(0, 7)}-28`,
+    confirmed: true,
+  });
+  const { data } = await call(getRecurring, {}, readContext({ snapshot }));
+  const club = streams(data).find((s) => s.stream_key === "r-marked-club") as Record<
+    string,
+    unknown
+  >;
+  expect(club.bill_status).toMatch(/^(paid|late|upcoming)$/);
+  expect(club.bill_due_date).toBe(`${DEMO_TODAY.slice(0, 7)}-28`);
+  expect(validateOutput(getRecurring, data)).toBeNull();
 });

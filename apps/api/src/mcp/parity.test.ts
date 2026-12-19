@@ -46,6 +46,7 @@ const WRITE_ROUTES: Record<string, Coverage> = {
   "PUT /api/view-settings": { tool: "set_preferences" },
   "PATCH /api/preferences": { tool: "set_preferences" },
   "PUT /api/recurring/decisions/:key": { tool: "decide" },
+  "POST /api/recurring/bills": { tool: "set_bill" },
   "POST /api/insights/:key/dismiss": { tool: "decide" },
   "POST /api/changes/:id/undo": { tool: "undo_change" },
   "POST /api/changes/sessions/:id/undo": { tool: "undo_change" },
