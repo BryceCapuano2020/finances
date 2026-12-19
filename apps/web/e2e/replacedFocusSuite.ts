@@ -67,6 +67,8 @@ export const defineReplacedFocusTests = () => {
       has: page.getByText("Example Brokerage", { exact: true }),
     });
     await row.getByRole("button", { name: "Accounts" }).click();
+    // The panel is inert until its reveal frame runs, and focus() on an inert button does nothing.
+    await expect(row.locator(".reveal")).toHaveAttribute("data-open", "true");
     const first = row.locator(".px-ar").first();
     await first.getByRole("button", { name: "Keep by statement" }).focus();
     await page.keyboard.press("Enter");
