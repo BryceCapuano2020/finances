@@ -112,7 +112,7 @@ export const RulesTable = (p: Props) => {
         />
         {p.openId === rule.id ? p.editor : null}
         {hold?.id === rule.id && p.openId !== rule.id ? (
-          <div aria-hidden="true" style={{ height: hold.height }} />
+          <div className="rules-hold" aria-hidden="true" style={{ height: hold.height }} />
         ) : null}
       </div>
     );
