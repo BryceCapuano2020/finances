@@ -26,12 +26,38 @@ const defaults = (path: string): unknown => {
 
 export const serve: Handler = (r) => r.fulfill(json(defaults(new URL(r.request().url()).pathname)));
 
+// A fake clock replaces performance.now, which then drifts from the browser's own timeline by an
+// amount that grows under load. Event timing entries use the browser's timeline, so a run that
+// measures action timing asks for "shifted": only the date moves, every timer and performance.now
+// stay real.
+export type LiveClock = "fake" | "shifted";
+
+const shiftDate = async (page: Page, time: Date) => {
+  await page.addInitScript((target: number) => {
+    const Real = Date;
+    const shift = target - Real.now();
+    const shifted = () => Real.now() + shift;
+    const Shifted = new Proxy(Real, {
+      construct: (_, args: unknown[]) =>
+        args.length === 0
+          ? new Real(shifted())
+          : new (Real as new (...a: unknown[]) => Date)(...args),
+      apply: () => new Real(shifted()).toString(),
+      get: (_, key) => (key === "now" ? shifted : Reflect.get(Real, key)),
+    });
+    window.Date = Shifted as DateConstructor;
+  }, time.getTime());
+};
+
 export const openLive = async (
   page: Page,
   route: string,
   overrides: Record<string, Handler> = {},
+  clock: LiveClock = "fake",
 ) => {
-  await page.clock.install({ time: new Date(`${DEMO_TODAY}T12:00:00Z`) });
+  const time = new Date(`${DEMO_TODAY}T12:00:00Z`);
+  if (clock === "shifted") await shiftDate(page, time);
+  else await page.clock.install({ time });
   await page.route("**/api/**", async (r) => {
     const { pathname } = new URL(r.request().url());
     const custom = overrides[`${r.request().method()} ${pathname}`];

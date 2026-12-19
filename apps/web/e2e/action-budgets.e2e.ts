@@ -181,7 +181,21 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
     drive: async (page, round) => {
       const input = page.getByRole("searchbox", { name: "Search" });
       if (round <= 0) await input.focus();
+      // Every key sends a search request and a newer key aborts the one before it. Live runs wait
+      // for the response to this key's text before the next key. Otherwise the aborted requests
+      // settle early and the one that carries the cost can start after its window closed. Demo
+      // has no requests.
+      const text = `${await input.inputValue()}a`;
+      const answered = liveWrites
+        ? page.waitForResponse(
+            (r) =>
+              new URL(r.url()).pathname === "/api/transactions" &&
+              new URL(r.url()).searchParams.get("text") === text,
+          )
+        : Promise.resolve(null);
       await page.keyboard.press("a");
+      await expect(input).toHaveValue(text);
+      await (await answered)?.finished();
     },
   },
   "transactions.filter": {
@@ -301,9 +315,12 @@ const open = async (page: Page, mode: Mode, route: string) => {
   liveWrites = mode === "live";
   if (mode === "demo") await page.goto(`/?demo#${route}`);
   else {
-    await openLive(page, route, {
-      "POST /api/rules/apply": respond(200, { before: [], after: [] }),
-    });
+    await openLive(
+      page,
+      route,
+      { "POST /api/rules/apply": respond(200, { before: [], after: [] }) },
+      "shifted",
+    );
     await page.route("**/api/**", async (r) => {
       if (new URL(r.request().url()).pathname === "/api/metrics") {
         const body = r.request().postData();

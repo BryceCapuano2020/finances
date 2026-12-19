@@ -57,6 +57,15 @@ export const createInputLog = (size: number) => {
     times: (): number[] => ring.items.map((k) => k.time),
     actionAt: (time: number): ActionName | null =>
       ring.items.find((k) => Math.abs(k.time - time) <= SAME_EVENT_MS)?.action ?? null,
+    // The latest press of the action (a click or a keydown) at or before `time`, within `withinMs`.
+    pressBefore: (action: ActionName, time: number, withinMs: number): number | null =>
+      ring.items.reduce<number | null>(
+        (latest, k) =>
+          k.action === action && k.time <= time && time - k.time <= withinMs
+            ? Math.max(latest ?? k.time, k.time)
+            : latest,
+        null,
+      ),
   };
 };
 

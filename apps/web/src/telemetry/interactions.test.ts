@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { actionOf, requestWindowEnd, splitInteraction, toInteractions } from "./interactions.ts";
+import {
+  actionOf,
+  requestWindowEnd,
+  requestWindowStart,
+  splitInteraction,
+  toInteractions,
+} from "./interactions.ts";
 
 const target = (action: string | null) => ({
   closest: () => (action === null ? null : { getAttribute: () => action }),
@@ -143,5 +149,27 @@ describe("requestWindowEnd", () => {
 
   it("ignores presses that belong to the interaction itself", () => {
     expect(requestWindowEnd(filter, [100], [100, 125, 130], 150)).toBe(280);
+  });
+});
+
+describe("requestWindowStart", () => {
+  const keyup = {
+    action: "transactions.search" as const,
+    startTime: 140,
+    processingStart: 141,
+    processingEnd: 150,
+    endTime: 160,
+  };
+
+  it("starts at the press that began the interaction when only a later event was reported", () => {
+    expect(requestWindowStart(keyup, 90)).toBe(90);
+  });
+
+  it("starts at the interaction when no earlier press is known", () => {
+    expect(requestWindowStart(keyup, null)).toBe(140);
+  });
+
+  it("never starts after the interaction", () => {
+    expect(requestWindowStart(keyup, 150)).toBe(140);
   });
 });
