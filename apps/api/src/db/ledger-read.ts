@@ -40,7 +40,12 @@ import {
   toTransaction,
   toTransferPair,
 } from "./ledger-rows.ts";
-import { type ListQuery, transactionPage, transactionSelect } from "./ledger-transactions.ts";
+import {
+  accountsWithRowsSql,
+  type ListQuery,
+  transactionPage,
+  transactionSelect,
+} from "./ledger-transactions.ts";
 
 export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
   Pick<LedgerStore, "lastSync" | "insights"> & {
@@ -53,6 +58,7 @@ export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
       to: IsoDate,
       opts?: { backfill?: boolean },
     ): Promise<NetWorthBandPoint[]>;
+    accountIdsWithRows(from: IsoDate, to: IsoDate): Promise<string[]>;
     accountBalances(): Promise<DatedBalance[]>;
     investmentFlows(from: IsoDate, to: IsoDate): Promise<InvestmentFlow[]>;
     prices(symbol: string, from: IsoDate, to: IsoDate): Promise<PricePoint[]>;
@@ -133,6 +139,11 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
     },
 
     transactionById,
+
+    accountIdsWithRows: async (from, to) => {
+      const { sql, params } = accountsWithRowsSql(from, to);
+      return all((r: { account_id: string }) => r.account_id, sql, ...params);
+    },
 
     accountBalances: () => all(toDatedBalance, balancesSql),
     investmentFlows: (from, to) => investmentFlows(db, from, to),

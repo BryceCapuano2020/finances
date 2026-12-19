@@ -84,4 +84,21 @@ describe("transaction pages", () => {
     expect(details).toMatch(/USING (COVERING )?INDEX transactions_date_id/);
     expect(details).toMatch(/USING (COVERING )?INDEX transaction_overrides_date/);
   });
+
+  it("name the accounts with rows in a window by the moved date", async () => {
+    const { ledger } = await setup();
+    await ledger.upsertAccounts([
+      makeAccount({ id: "acct-2", externalId: "ext-2", name: "Second" }),
+    ]);
+    await ledger.upsertTransactions([
+      makeTransaction({ id: "x1", accountId: "acct-2", date: "2030-06-02" }),
+      makeTransaction({ id: "x2", accountId: "acct-2", date: "2030-06-25" }),
+    ]);
+    const first = "a1";
+    expect(await ledger.accountIdsWithRows(day(1), day(30))).toEqual([first, "acct-2"].sort());
+    expect(await ledger.accountIdsWithRows(day(21), day(24))).toEqual([]);
+    expect(await ledger.accountIdsWithRows("2030-05-31", "2030-05-31")).toEqual([first]);
+    expect(await ledger.setOverride("x2", { date: "2030-04-10" })).toBe(true);
+    expect(await ledger.accountIdsWithRows(day(20), day(30))).toEqual([first]);
+  });
 });

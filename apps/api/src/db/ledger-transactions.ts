@@ -136,21 +136,42 @@ const branch = (
 export const transactionPage = ({ limit, offset = 0, ...query }: PageQuery) => {
   const plain = branch(query, "t.date", "o.date IS NULL");
   const moved = branch(query, "o.date", "o.date IS NOT NULL");
-  const paged = limit !== undefined;
+  if (limit === undefined) {
+    // A whole window: read each part straight from its index, no page step.
+    const sql = `SELECT * FROM (
+      ${transactionSelect} WHERE ${plain.where}
+      UNION ALL
+      ${transactionSelect} WHERE ${moved.where}) ORDER BY date DESC, id DESC`;
+    return { sql, params: [...plain.params, ...moved.params] };
+  }
   const sql = `WITH page AS (
       SELECT id, day FROM (
         SELECT * FROM (
           SELECT t.id AS id, t.date AS day FROM transactions t
           LEFT JOIN transaction_overrides o ON o.transaction_id = t.id
-          WHERE ${plain.where} ORDER BY t.date DESC, t.id DESC ${paged ? "LIMIT ?" : ""})
+          WHERE ${plain.where} ORDER BY t.date DESC, t.id DESC LIMIT ?)
         UNION ALL
         SELECT t.id, o.date FROM transactions t
         JOIN transaction_overrides o ON o.transaction_id = t.id
         WHERE ${moved.where})
-      ORDER BY day DESC, id DESC ${paged ? "LIMIT ? OFFSET ?" : ""})
+      ORDER BY day DESC, id DESC LIMIT ? OFFSET ?)
     ${transactionSelect} JOIN page ON page.id = t.id ORDER BY page.day DESC, page.id DESC`;
-  const params = paged
-    ? [...plain.params, limit + offset, ...moved.params, limit, offset]
-    : [...plain.params, ...moved.params];
+  const params = [...plain.params, limit + offset, ...moved.params, limit, offset];
   return { sql, params };
 };
+
+// Account ids with at least one row dated in [from, to], by the date the user
+// set. Two index reads: rows with no moved date, then rows with one. Same
+// window rule as `transactionPage`, so the filter list matches the UI.
+export const accountsWithRowsSql = (from: string, to: string) => ({
+  sql: `SELECT account_id FROM (
+      SELECT DISTINCT t.account_id AS account_id FROM transactions t
+      LEFT JOIN transaction_overrides o ON o.transaction_id = t.id
+      WHERE o.date IS NULL AND t.date >= ? AND t.date <= ?
+      UNION
+      SELECT t.account_id FROM transactions t
+      JOIN transaction_overrides o ON o.transaction_id = t.id
+      WHERE o.date IS NOT NULL AND o.date >= ? AND o.date <= ?)
+    ORDER BY account_id`,
+  params: [from, to, from, to],
+});

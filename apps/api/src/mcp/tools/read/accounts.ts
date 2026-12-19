@@ -8,7 +8,7 @@ import {
   readCursor,
   arg as s,
 } from "@finances/core";
-import { loadSnapshot } from "./load.ts";
+import { historyFrom } from "./load.ts";
 import { CURRENCY, FORMAT, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
 const row = s.obj({
@@ -81,7 +81,11 @@ export const listAccounts = readTool({
           }
         : {}),
     }));
-    const filterEntries = accountFilterOptions(await loadSnapshot(ctx));
+    const withRows = await ctx.ledger.accountIdsWithRows(historyFrom(ctx), ctx.today);
+    const filterEntries = accountFilterOptions({
+      accounts: all.filter((a) => ctx.allows(a.id)),
+      transactions: withRows.filter(ctx.allows).map((accountId) => ({ accountId })),
+    });
     return {
       currency: CURRENCY,
       filter_entries: filterEntries.map((o) => ({
