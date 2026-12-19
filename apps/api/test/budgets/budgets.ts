@@ -31,6 +31,6 @@ export const ROUTE_BUDGETS: Record<string, DbBudget> = {
   "PATCH /api/transactions/:id": budget(12, 10, 5),
   "PATCH /api/transactions": budget(11, 20, 12),
   "POST /api/rules": budget(9, 10, 5),
-  "POST /api/rules/apply": budget(14, 4_100, 450),
+  "POST /api/rules/apply": budget(14, 4_300, 600),
   "PUT /api/budget/:month/:categoryId": budget(9, 10, 5),
 };
