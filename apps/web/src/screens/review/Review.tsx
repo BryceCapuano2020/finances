@@ -29,7 +29,7 @@ const isTyping = (target: EventTarget | null): boolean =>
   (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable);
 
 export const Review = () => {
-  const { snapshot, today, historyFrom } = useData();
+  const { snapshot, today } = useData();
   const r = useReview();
   const lastG = useRef(Number.NEGATIVE_INFINITY);
   const lastClick = useRef({ x: 0, y: 0, at: -RETAP_MS });
@@ -139,14 +139,13 @@ export const Review = () => {
         ? spentPreview(
             snapshot,
             today,
-            historyFrom,
             cardTx,
             patch,
             cardItem ? linkFor(command, cardItem) : undefined,
           )
         : null;
     },
-    [snapshot, today, historyFrom, cardItem, cardTx],
+    [snapshot, today, cardItem, cardTx],
   );
 
   const total = r.items.length;

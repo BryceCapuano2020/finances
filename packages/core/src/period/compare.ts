@@ -121,6 +121,10 @@ const usualRated = (snapshot: Snapshot, period: Period, today: IsoDate): Cents[]
   ];
 };
 
+// What was spent in the period up to today, without working out any comparison line.
+export const periodSpentCents = (snapshot: Snapshot, period: Period, today: IsoDate): Cents =>
+  curve(period, spendByDate(snapshot, [period]), today).at(-1) ?? 0;
+
 const comparisons = new WeakMap<Snapshot, Map<string, PaceComparison>>();
 
 // The hero, the strip and the projection ask for the same comparison on one
