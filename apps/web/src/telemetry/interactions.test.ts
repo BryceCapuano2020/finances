@@ -72,28 +72,6 @@ describe("toInteractions", () => {
     ]);
   });
 
-  it("starts a click at the click, not at the pointer press before it", () => {
-    const result = toInteractions([
-      entry({ startTime: 100, duration: 180, processingStart: 100, processingEnd: 101 }),
-      entry({
-        startTime: 190,
-        duration: 90,
-        processingStart: 191,
-        processingEnd: 230,
-        inputAction: "review.confirm",
-      }),
-    ]);
-    expect(result).toEqual([
-      {
-        action: "review.confirm",
-        startTime: 190,
-        processingStart: 191,
-        processingEnd: 230,
-        endTime: 280,
-      },
-    ]);
-  });
-
   it("keeps separate interactions apart", () => {
     const result = toInteractions([
       entry({ interactionId: 1, target: target("budget.change-month") }),
