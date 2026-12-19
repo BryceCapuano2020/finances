@@ -20,7 +20,10 @@ describe("startFirstLoad", () => {
   it("requests the data at once, before any component renders", async () => {
     const fetch = vi.fn(() => new Promise<Response>(() => undefined));
     vi.stubGlobal("fetch", fetch);
-    vi.stubGlobal("window", { location: { search: "", pathname: "/", href: "http://x/" } });
+    vi.stubGlobal("window", {
+      location: { search: "", pathname: "/", href: "http://x/", hash: "" },
+      addEventListener: vi.fn(),
+    });
     vi.stubGlobal("localStorage", memoryStorage());
     vi.stubGlobal("sessionStorage", memoryStorage());
     const { startFirstLoad } = await import("./data.tsx");
