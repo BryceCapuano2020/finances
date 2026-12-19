@@ -68,17 +68,19 @@ const stubApi = ({ bodies, delay }: { bodies: Record<string, string>; delay: num
   };
 };
 
+// Resolves with the time of the first frame that shows the figure. The page hands the test
+// this promise, so the test waits on the page's own state and never polls on a timer.
 const watchFigure = (selector: string) => {
-  const w = window as unknown as { __figureMs?: number };
-  const seen = () => Boolean(document.querySelector(selector)?.textContent?.trim());
-  const observer = new MutationObserver(() => {
-    if (!seen()) return;
-    observer.disconnect();
-    requestAnimationFrame(() => {
-      w.__figureMs = performance.now();
+  const w = window as unknown as { __figure: Promise<number> };
+  w.__figure = new Promise<number>((resolve) => {
+    const seen = () => Boolean(document.querySelector(selector)?.textContent?.trim());
+    const observer = new MutationObserver(() => {
+      if (!seen()) return;
+      observer.disconnect();
+      requestAnimationFrame(() => resolve(performance.now()));
     });
+    observer.observe(document, { childList: true, subtree: true, characterData: true });
   });
-  observer.observe(document, { childList: true, subtree: true, characterData: true });
 };
 
 const pinDate = (now: number) => {
@@ -121,11 +123,9 @@ const loadOnce = async (
   const page = await context.newPage();
   await throttle(page, profile, engine);
   await page.goto(`${baseURL}/#${ROOMS[room].route}`);
-  await page.waitForFunction(() => (window as { __figureMs?: number }).__figureMs !== undefined, {
-    timeout: 60_000,
-    polling: 50,
-  });
-  const ms = await page.evaluate(() => (window as unknown as { __figureMs: number }).__figureMs);
+  const ms = await page.evaluate(
+    () => (window as unknown as { __figure: Promise<number> }).__figure,
+  );
   await page.close();
   return ms;
 };
