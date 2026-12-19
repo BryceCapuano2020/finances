@@ -39,6 +39,23 @@ describe("heroFigures", () => {
     expect(hero.deltaCents).toBe(hero.spentCents - hero.usualToDateCents);
   });
 
+  it("derives the figures once per snapshot, month and day, however many views ask", () => {
+    let reads = 0;
+    const counted = Object.defineProperty({ ...snapshot }, "transactions", {
+      get: () => {
+        reads += 1;
+        return snapshot.transactions;
+      },
+    });
+    const first = heroFigures(counted, "2026-12", "2026-12-10");
+    const work = reads;
+    expect(work).toBeGreaterThan(0);
+    expect(heroFigures(counted, "2026-12", "2026-12-10")).toBe(first);
+    expect(reads).toBe(work);
+    expect(heroFigures(counted, "2026-11", "2026-12-10")).not.toBe(first);
+    expect(heroFigures(counted, "2026-12", "2026-12-09")).not.toBe(first);
+  });
+
   it("counts days left with today as not left", () => {
     expect(heroFigures(snapshot, "2026-12", "2026-12-10").daysLeft).toBe(21);
     expect(heroFigures(snapshot, "2026-12", "2026-12-31").daysLeft).toBe(0);

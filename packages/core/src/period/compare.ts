@@ -121,7 +121,28 @@ const usualRated = (snapshot: Snapshot, period: Period, today: IsoDate): Cents[]
   ];
 };
 
+const comparisons = new WeakMap<Snapshot, Map<string, PaceComparison>>();
+
+// The hero, the strip and the projection ask for the same comparison on one
+// render. Work it out once per snapshot.
 export const comparePeriod = (
+  snapshot: Snapshot,
+  period: Period,
+  today: IsoDate,
+  to: CompareTo,
+  windowStart?: IsoDate,
+): PaceComparison => {
+  const known = comparisons.get(snapshot) ?? new Map<string, PaceComparison>();
+  comparisons.set(snapshot, known);
+  const key = [period.kind, period.start, period.end, today, to, windowStart].join("|");
+  const hit = known.get(key);
+  if (hit) return hit;
+  const comparison = deriveComparison(snapshot, period, today, to, windowStart);
+  known.set(key, comparison);
+  return comparison;
+};
+
+const deriveComparison = (
   snapshot: Snapshot,
   period: Period,
   today: IsoDate,
