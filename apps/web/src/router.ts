@@ -89,13 +89,7 @@ const replaceSoon = (url: string, state: HistoryState): void => {
   pending = { from: from ?? window.location.hash, to: url, state };
   stash(pending);
   clearTimeout(pendingTimer);
-  pendingTimer = setTimeout(
-    () => {
-      flushParams();
-      unstash();
-    },
-    Math.max(wait, 0),
-  );
+  pendingTimer = setTimeout(flushParams, Math.max(wait, 0));
 };
 
 export const readLocation = (): Location => {
