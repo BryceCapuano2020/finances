@@ -14,7 +14,8 @@ report_fail() { :; }
 merge_kept() { merged="$merged $*"; }
 failed_files() { echo e2e/x.e2e.ts; }
 rerun_e2e() { $e2e_rerun_passes; }
-batch_touches() { $touches; }
+batch_touches() { [ "$1" = main-sha ] || echo "batch_touches got $1" >>"$tmp/err"; $touches; }
+base=main-sha
 touches=false
 blame_passes() { return 0; }
 stage() {
@@ -24,7 +25,7 @@ stage() {
   : >"$logbase.e2e.log"
   should_fail || return 0
   echo "$fail_part" >"$logbase.failed"
-  printf '      Tests  1 failed | 9 passed (10)\n' >"$logbase.$fail_part.log"
+  printf ' FAIL  src/x.test.ts > a > b\n      Tests  1 failed | 9 passed (10)\n' >"$logbase.$fail_part.log"
   return 1
 }
 batch() {
@@ -59,6 +60,7 @@ expect "e2e flake reruns only its files" "$stages" 1
 touches=true
 batch 8
 expect "a flake in a file the batch changed is not merged past" "$([ "$stages" -gt 1 ] && echo split || echo merged)" split
+expect "the guard compares against main" "$(cat "$tmp/err" 2>/dev/null)" ""
 touches=false
 
 fail_part=check

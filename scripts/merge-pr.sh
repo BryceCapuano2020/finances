@@ -378,38 +378,42 @@ unit_failed() { perl -ne '$f = 1 if /Tests\s+\d+ failed/; END { exit !$f }' "$@"
 
 flaky_lines() {
   echo "Flaky, fix these:"
-  perl -pe 's/\e\[[0-9;]*m//g' "$@" 2>/dev/null | grep -E '^ +[0-9]+\) \[|^ FAIL ' | sort -u | head -n 20 || true
+  perl -pe 's/\e\[[0-9;]*m//g' "$@" 2>/dev/null | grep -E '^ +[0-9]+\) \[|^ FAIL ' | sort -u || true
 }
 
 batch_touches() {
-  local f
-  for f in "$@"; do git -C "$work" diff --name-only "$base" HEAD | grep -qF "$(basename "$f")" && return 0; done
+  local names f
+  names="$(git -C "$work" diff --name-only "$1" HEAD)" || return 0
+  shift
+  for f in "$@"; do grep -F "$(basename "$f")" >/dev/null <<<"$names" && return 0; done
   return 1
 }
 
 flaky_batch() {
   $retry_flaky || return 1
-  local failed files base="$logbase"
-  failed="$(tr '\n' ' ' <"$base.failed" 2>/dev/null)"
-  if [ "$failed" = "e2e " ] && ! grep -q "stopped early" "$base.e2e.log"; then
-    files="$(failed_files "$base.e2e.log" | tr '\n' ' ')"
+  local failed files log="$logbase"
+  [ -f "$log.failed" ] || return 1
+  failed="$(tr '\n' ' ' <"$log.failed")"
+  if [ "$failed" = "e2e " ] && ! grep -q "stopped early" "$log.e2e.log"; then
+    files="$(failed_files "$log.e2e.log" | tr '\n' ' ')"
     [ -n "$files" ] || return 1
     # shellcheck disable=SC2086
-    ! batch_touches $files || return 1
+    ! batch_touches "$base" $files || return 1
     echo "Batch failed in ${files% }. Running those files again on the same batch."
     # shellcheck disable=SC2086
-    rerun_e2e "$base.rerun.log" $files || return 1
-    flaky_lines "$base.e2e.log"
+    rerun_e2e "$log.rerun.log" $files || { tail -n 25 "$log.rerun.log" >&2; return 1; }
+    flaky_lines "$log.e2e.log"
     return 0
   fi
   case "$failed" in *ios*|"") return 1 ;; esac
-  unit_failed "$base.check.log" "$base.holdout.log" || return 1
-  files="$(flaky_lines "$base.check.log" "$base.holdout.log" | grep -oE '[A-Za-z0-9_./-]+\.test\.tsx?' | sort -u | tr '\n' ' ')"
+  unit_failed "$log.check.log" "$log.holdout.log" || return 1
+  files="$(flaky_lines "$log.check.log" "$log.holdout.log" | grep -oE '[A-Za-z0-9_./-]+\.(test|spec)\.tsx?' | sort -u | tr '\n' ' ')"
+  [ -n "$files" ] || return 1
   # shellcheck disable=SC2086
-  ! batch_touches $files || return 1
+  ! batch_touches "$base" $files || return 1
   echo "Batch failed in unit tests. Running the batch once more."
   stage || return 1
-  flaky_lines "$base.check.log" "$base.holdout.log"
+  flaky_lines "$log.check.log" "$log.holdout.log"
   return 0
 }
 
