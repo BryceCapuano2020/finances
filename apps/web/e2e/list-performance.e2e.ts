@@ -28,10 +28,24 @@ const clearLong = (page: Page) =>
     (window as unknown as { __long: number[] }).__long.length = 0;
   });
 
+// Resolves once fonts are loaded and the browser has had three idle slices of at least
+// 40 ms in a row, with a frame painted between them. It waits on the browser's own
+// state, not on a fixed time, so a loaded machine only makes it take longer.
+const settled = (page: Page) =>
+  page.evaluate(async () => {
+    await document.fonts.ready;
+    const idleSlice = () =>
+      new Promise<number>((done) => requestIdleCallback((d) => done(d.timeRemaining())));
+    for (let calm = 0; calm < 3; ) {
+      await new Promise((done) => requestAnimationFrame(done));
+      calm = (await idleSlice()) >= 40 ? calm + 1 : 0;
+    }
+  });
+
 const warmEntry = async (page: Page) => {
   await watchLongTasks(page);
   await openDemo(page, "/spending");
-  await page.waitForTimeout(1500);
+  await settled(page);
   await page.evaluate(() => {
     window.location.hash = "/spending/transactions";
   });
@@ -39,13 +53,13 @@ const warmEntry = async (page: Page) => {
   await page.evaluate(() => {
     window.location.hash = "/spending";
   });
-  await page.waitForTimeout(1500);
+  await settled(page);
   await clearLong(page);
   await page.evaluate(() => {
     window.location.hash = "/spending/transactions";
   });
   await page.locator(".tx-block").first().waitFor();
-  await page.waitForTimeout(1500);
+  await settled(page);
 };
 
 const dayHeads = (page: Page) => page.locator(".day-head");
@@ -68,7 +82,7 @@ test("scrolling grows the list by whole days with no click, then stops at the en
   const firstNodes = await nodes(page);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect.poll(() => rows(page)).toBeGreaterThan(first);
-  await page.waitForTimeout(300);
+  await settled(page);
   expect((await nodes(page)) - firstNodes).toBeLessThanOrEqual(GROWTH_NODES * 2);
   await scrollListToEnd(page);
   expect(await rows(page)).toBe(564);
@@ -79,12 +93,12 @@ test("each growth step stays inside the node and task budgets", async ({ page })
   await watchLongTasks(page);
   await openDemo(page, "/spending/transactions");
   await page.locator(".tx-block").first().waitFor();
-  await page.waitForTimeout(500);
+  await settled(page);
   const before = await nodes(page);
   await clearLong(page);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect.poll(() => nodes(page)).toBeGreaterThan(before);
-  await page.waitForTimeout(600);
+  await settled(page);
   expect(await longest(page)).toBeLessThanOrEqual(LONGEST_TASK_MS);
 });
 
@@ -182,14 +196,13 @@ test("a rendered row below the fold is visible text for find in page", async ({ 
 
 test("live first page stays inside the node budget", async ({ page }) => {
   await openLive(page, "/spending/transactions");
-  await page.locator(".tx-block").first().waitFor();
-  await page.waitForTimeout(500);
+  await expect.poll(() => rows(page)).toBeGreaterThanOrEqual(100);
   expect(await nodes(page)).toBeLessThanOrEqual(NODE_BUDGET);
 });
 
 test("in-app navigation to a far row scrolls to it and opens the panel", async ({ page }) => {
   await openDemo(page, "/spending");
-  await page.waitForTimeout(800);
+  await settled(page);
   await page.evaluate(() => {
     window.location.hash = "/spending/transactions?tx=t183";
   });
@@ -208,7 +221,7 @@ test("Back restores the same first visible row at the same offset", async ({ pag
       return page.evaluate(() => window.scrollY);
     })
     .toBe(19437);
-  await page.waitForTimeout(300);
+  await settled(page);
   const firstRow = () =>
     page.evaluate(() => {
       for (const row of document.querySelectorAll<HTMLElement>(".tx-block")) {
