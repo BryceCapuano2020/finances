@@ -30,7 +30,7 @@ if $ready; then
       echo "Merged a batch. Looking for more ready PRs."
     done
   fi
-  open_prs="$(gh pr list --state open --base main --limit 200 --json number,isDraft --jq '[.[] | select(.isDraft | not) | .number] | sort | map(tostring) | join(" ")')"
+  open_prs="$(gh api --paginate 'repos/{owner}/{repo}/pulls?state=open&base=main&per_page=100' --jq '.[] | select(.draft | not) | .number' | sort -n | tr '\n' ' ')"
   read -ra prs <<<"$open_prs"
   [ ${#prs[@]} -gt 0 ] || { echo "No open PRs are ready."; exit 0; }
 fi
@@ -51,6 +51,7 @@ mkdir -p "$logdir"
 exec > >(tee -a "$logmain.log") 2>&1
 
 heads=()
+titles=()
 failed_prs=""
 work=""
 stage_pid=""
@@ -161,7 +162,7 @@ verdict_of() {
 
 feature_of() {
   local pr="$1"
-  gh pr view "$pr" --json labels,body --jq '([.labels[].name | select(startswith("feature:")) | ltrimstr("feature:")] + [.body | scan("(?m)^Feature: *([a-z0-9-]+)") | .[0]]) | unique | .[]'
+  gh api "repos/{owner}/{repo}/pulls/$pr" --jq '([.labels[].name | select(startswith("feature:")) | ltrimstr("feature:")] + [(.body // "") | scan("(?m)^Feature: *([a-z0-9-]+)") | .[0]]) | unique | .[]'
 }
 
 skip() { echo "$2" >&2; failed_prs="$failed_prs $1"; }
@@ -172,7 +173,7 @@ verdicts=()
 features=()
 checked=()
 for pr in "${prs[@]}"; do
-  info=$(gh pr view "$pr" --json headRefOid,isDraft,isCrossRepository,title --jq '.headRefOid, .isDraft, .isCrossRepository, .title')
+  info=$(gh api "repos/{owner}/{repo}/pulls/$pr" --jq '.head.sha, .draft, (.head.repo.full_name != .base.repo.full_name), .title')
   { read -r head; read -r draft; read -r fork; read -r title; } <<<"$info"
   [ "$draft" = "false" ] || { skip "$pr" "PR $pr is a draft. Mark it ready first."; continue; }
   [ "$fork" = "false" ] || { skip "$pr" "PR $pr comes from a fork. Fork PRs are never merged here."; continue; }
@@ -184,6 +185,7 @@ for pr in "${prs[@]}"; do
   fi
   checked+=("$pr")
   heads+=("$head")
+  titles+=("$title")
   refs+=("pull/$pr/head")
 done
 [ ${#checked[@]} -gt 0 ] || { echo "Not merged:$failed_prs" >&2; exit 1; }
@@ -450,7 +452,7 @@ merge_kept() {
     status "${heads[$i]}" success "Check and Playwright passed on the merge with main"
     resolve "${heads[$i]}" merged
     tries=0
-    until gh pr merge "${prs[$i]}" --squash --match-head-commit "${heads[$i]}"; do
+    until gh api -X PUT "repos/{owner}/{repo}/pulls/${prs[$i]}/merge" -f merge_method=squash -f sha="${heads[$i]}" -f commit_title="${titles[$i]} (#${prs[$i]})" >/dev/null; do
       tries=$((tries + 1))
       [ "$tries" -lt 3 ] || { echo "GitHub would not merge PR ${prs[$i]}." >&2; failed_prs="$failed_prs ${prs[$i]}"; break; }
       sleep 5
