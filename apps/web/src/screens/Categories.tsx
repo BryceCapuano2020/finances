@@ -12,6 +12,7 @@ import { useAction } from "../hooks/useAction.ts";
 import { useEditorParam } from "../hooks/useEditorParam.ts";
 import { saveCategory } from "../lib/edits.ts";
 import { mergeWithUndo } from "../lib/mergeWithUndo.ts";
+import { navigate } from "../router.ts";
 import { CategoryForm } from "./categories/CategoryForm.tsx";
 import { CategoryTable } from "./categories/CategoryTable.tsx";
 import {
@@ -23,6 +24,8 @@ import {
 } from "./categories/model.ts";
 
 const NEW = "new";
+
+const drafts = new Map<string, Category>();
 
 const blank = (): Category => ({
   id: `local-${Date.now()}`,
@@ -40,7 +43,6 @@ export const Categories = () => {
   const { snapshot, editSnapshot, refresh } = data;
   const toast = useToast();
   const { editing, edit, leave } = useEditorParam("category");
-  const drafts = useRef(new Map<string, Category>());
   const fresh = useRef(blank());
   const [, rerender] = useState(0);
   const [error, run] = useAction({ exclusive: true });
@@ -48,13 +50,19 @@ export const Categories = () => {
   const pendingMerge = useRef<(() => void) | null>(null);
   const saved = snapshot.categories.find((c) => c.id === editing) ?? null;
   const creating = editing === NEW;
-  const draft = editing
-    ? (drafts.current.get(editing) ?? (creating ? fresh.current : saved))
-    : null;
+  const draft = editing ? (drafts.get(editing) ?? (creating ? fresh.current : saved)) : null;
   const sorted = useMemo(() => sortCategories(snapshot.categories), [snapshot.categories]);
   const counts = useMemo(() => countTransactions(snapshot.transactions), [snapshot.transactions]);
 
-  useEffect(() => () => pendingMerge.current?.(), []);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      leaveRef.current();
+      pendingMerge.current?.();
+    };
+  }, []);
 
   const restoreFocus = () =>
     requestAnimationFrame(() => {
@@ -73,24 +81,27 @@ export const Categories = () => {
 
   const setDraft = (next: Category) => {
     if (!editing) return;
-    drafts.current.set(editing, next);
+    drafts.set(editing, next);
     rerender((n) => n + 1);
   };
 
+  const leaveRef = useRef(() => {});
   const abandon = () => {
     if (!draft || !editing) return;
-    drafts.current.delete(editing);
+    drafts.delete(editing);
     if (!isDirty(saved ?? { ...blank(), id: draft.id }, draft)) return;
     const kept = draft;
     const key = editing;
     toast.show(`Discarded changes to ${saved?.name ?? "new category"}`, {
       label: "Undo",
       run: () => {
-        drafts.current.set(key, kept);
-        choose(key);
+        drafts.set(key, kept);
+        if (mounted.current) choose(key);
+        else navigate(`#/settings/categories?category=${encodeURIComponent(key)}`);
       },
     });
   };
+  leaveRef.current = abandon;
 
   const open = (next: Category | null) => {
     if (editing && draft?.id !== next?.id) abandon();
@@ -123,7 +134,7 @@ export const Categories = () => {
     });
     if (ok) {
       if (saved) undoSave(saved, category.name);
-      drafts.current.delete(editing ?? "");
+      drafts.delete(editing ?? "");
       choose(null);
       restoreFocus();
     }
@@ -148,7 +159,7 @@ export const Categories = () => {
     const from = draft;
     const into = snapshot.categories.find((c) => c.id === intoId);
     if (!into) return;
-    drafts.current.delete(editing ?? "");
+    drafts.delete(editing ?? "");
     choose(null);
     focusRow(intoId);
     const id = mergeWithUndo(data, toast, from, into);
