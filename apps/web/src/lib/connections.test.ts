@@ -32,7 +32,7 @@ describe("connections", () => {
   it("labels last use", () => {
     expect(lastUsedLabel(null, NOW)).toBe("Never");
     expect(lastUsedLabel("2030-12-10T07:58:00Z", NOW)).toBe("2 min ago");
-    expect(lastUsedLabel("2030-12-05T07:58:00Z", NOW)).toBe("Dec 5");
+    expect(lastUsedLabel(new Date(2030, 11, 5, 12).toISOString(), NOW)).toBe("Dec 5");
   });
 
   it("shows the local calendar day", () => {
