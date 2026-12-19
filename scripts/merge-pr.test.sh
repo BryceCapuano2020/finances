@@ -123,4 +123,19 @@ shards() {
 }
 expect "a failing shard fails the e2e part" "$(shards)" "rc 1"
 expect "two shards run on their own copies and ports" "$(tr '\n' ' ' <"$tmp/shards.out")" "port 101 dir w-e2e --shard=1/2 port 102 dir w-e2e2 --shard=2/2 "
+tiers() {
+  (
+    root="$tmp/repo"; rm -rf "$root"; mkdir -p "$root/packages/core/src/telemetry"
+    eval "$(sed -n '/^budget_files=/p; /^test_files=/p; /^test_count()/p; /^weakened_tests()/,/^}/p' "$here/merge-pr.sh")"
+    f="$root/packages/core/src/telemetry/tiers.ts"
+    command git -C "$root" init -q && printf '"a.open": "inPlace",\n"b.open": "route",\n' >"$f"
+    command git -C "$root" add -A && command git -C "$root" -c user.name=t -c user.email=t@t commit -qm a
+    printf '%s' "$1" >"$f"
+    command git -C "$root" -c user.name=t -c user.email=t@t commit -qam b
+    weakened_tests HEAD~1 HEAD | grep -c "action budgets"
+  )
+}
+expect "a new tier entry is new coverage" "$(tiers $'"a.open": "inPlace",\n"b.open": "route",\n"c.open": "inPlace",\n')" 0
+expect "a changed tier entry is flagged" "$(tiers $'"a.open": "route",\n"b.open": "route",\n')" 1
+expect "a removed tier entry is flagged" "$(tiers $'"a.open": "inPlace",\n')" 1
 exit $fails

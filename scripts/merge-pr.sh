@@ -124,8 +124,10 @@ test_files=('*.test.ts' '*.test.tsx' '*.e2e.ts')
 test_count() { git -C "$root" grep -hcE '^[[:space:]]*(test|it)(\.each\(.*\))?\(' "$1" -- "${test_files[@]}" | awk '{ s += $1 } END { print s + 0 }'; }
 
 weakened_tests() {
-  local base="$1" head="$2" before after diff
-  git -C "$root" diff --name-only "$base" "$head" | grep -E "$budget_files" | sed 's/$/ changes action budgets/'
+  local base="$1" head="$2" before after diff f
+  git -C "$root" diff --name-only "$base" "$head" | grep -E "$budget_files" | while read -r f; do
+    ! git -C "$root" diff -U0 "$base" "$head" -- "$f" | grep -qE '^-[^-]' || echo "$f changes action budgets"
+  done
   diff="$(git -C "$root" diff -U0 "$base" "$head" -- "${test_files[@]}")"
   grep -E '^\+[^+].*\.(skip|only|fixme)\((["'\''`]|true|\))' <<<"$diff" | sed 's/^/adds skip or only: /'
   awk '
