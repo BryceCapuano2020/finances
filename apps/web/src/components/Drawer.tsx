@@ -61,6 +61,9 @@ export const Drawer = ({
     };
     const measure = () => setModal(isModal());
     measure();
+    // A flag for styles that need to know a drawer is open. Not a `:has()` rule on `body`: it
+    // makes the browser rescan the whole page whenever any row is added.
+    document.body.dataset.drawer = "";
     document.addEventListener("keydown", onKey);
     document.addEventListener("keydown", onTab, true);
     window.addEventListener("resize", measure);
@@ -68,6 +71,7 @@ export const Drawer = ({
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("keydown", onTab, true);
       window.removeEventListener("resize", measure);
+      delete document.body.dataset.drawer;
       restoreFocus(opener);
       // React puts focus back on whatever held it before the commit (the page after a
       // scrim click), so settle on the opener once the commit is done.

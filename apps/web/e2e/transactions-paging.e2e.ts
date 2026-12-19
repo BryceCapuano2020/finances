@@ -50,8 +50,6 @@ test("a date edit on the last loaded row does not move the next page cursor", as
   await (await showAll(page)).click();
   await expect.poll(() => cursors).toEqual([`${last.date}|${last.id}`]);
   await expect(page.locator('[data-tx-id="row-0519"]')).toHaveCount(1);
-  // The edited row moved to the top by its new date, far from the page just loaded.
-  await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.locator(`[data-tx-id="${last.id}"]`)).toHaveCount(1);
 });
 

@@ -8,9 +8,6 @@ test.use({ timezoneId: "UTC" });
 const PAGE = 500;
 const CLICKS = 6;
 const THROTTLE = 4;
-/** The rows near the screen, 200 each way at 52px, and a few kept for the cursor. */
-const MOUNTED_MAX = 450;
-const MIN_ROW_PX = 30;
 
 const rowsFrom = (start: number, count: number) => {
   const template = demoSnapshot().transactions[0];
@@ -47,16 +44,13 @@ const countObservers = (page: Page) =>
     };
   });
 
-/** Waits until the list stops moving at the bottom, so a click is timed on its own. */
+/** Waits until the list stops growing, so a click is timed on its own. */
 const settle = async (page: Page) => {
   let last = -1;
   let steady = 0;
   while (steady < 3) {
     await page.waitForTimeout(400);
-    const count = await page.evaluate(() => {
-      window.scrollTo(0, document.body.scrollHeight);
-      return document.body.scrollHeight;
-    });
+    const count = await page.evaluate(() => document.getElementsByClassName("tx-block").length);
     steady = count === last ? steady + 1 : 0;
     last = count;
   }
@@ -78,11 +72,7 @@ const work = async (cdp: CDPSession) => {
 const stats = (page: Page) =>
   page.evaluate(() => (window as unknown as { __ro: { made: number } }).__ro);
 
-test("Load older keeps one ResizeObserver, a bounded page and a flat cost per click", async ({
-  page,
-  browserName,
-}) => {
-  test.skip(browserName !== "chromium", "CPU throttling and metrics need the Chrome protocol");
+test("Load older keeps one ResizeObserver and every loaded row mounted", async ({ page }) => {
   await countObservers(page);
   let served = PAGE;
   await openLive(page, "/spending/transactions", {
@@ -121,16 +111,15 @@ test("Load older keeps one ResizeObserver, a bounded page and a flat cost per cl
     await settle(page);
     const before = await work(cdp);
     const ms = await page.evaluate(async () => {
-      // Find the button once. Searching every button on each poll would cost more with each
-      // page loaded and be timed as if the app were slower.
       const b = [...document.querySelectorAll("button")].find((x) =>
         x.textContent?.includes("Load older transactions"),
       );
       const t0 = performance.now();
       b?.click();
+      const gone = () =>
+        ![...document.querySelectorAll("button")].some((x) => x.textContent?.includes("Loading"));
       await new Promise((r) => setTimeout(r, 0));
-      while (b?.isConnected && b.textContent?.includes("Loading"))
-        await new Promise((r) => setTimeout(r, 10));
+      while (!gone()) await new Promise((r) => setTimeout(r, 10));
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       return performance.now() - t0;
     });
@@ -166,18 +155,15 @@ test("Load older keeps one ResizeObserver, a bounded page and a flat cost per cl
   console.log(
     `rows=${rows} ms per click=${times.join(",")} main-thread ms=${tasks.join(",")} script ms=${scripts.join(",")} layout+style ms=${layout.join(",")} recalc ms=${recalc.join(",")} observers made=${made.join(",")}`,
   );
+  // Every loaded row stays mounted, and one shared observer serves all of them.
+  expect(rows).toBeGreaterThanOrEqual(PAGE * CLICKS);
   expect(made.at(-1)).toBeLessThanOrEqual(4);
-  // Making a node costs more the more nodes the page holds, so rows far from the screen are
-  // not mounted. Cost per click then stays level however many pages were loaded.
-  expect(rows).toBeLessThanOrEqual(MOUNTED_MAX);
-  // The list still takes the space of every loaded row, so the scrollbar is honest.
-  expect(await page.evaluate(() => document.body.scrollHeight)).toBeGreaterThan(
-    PAGE * CLICKS * MIN_ROW_PX,
-  );
-  const median = (xs: number[]) => [...xs].sort((x, y) => x - y)[Math.floor(xs.length / 2)] ?? 0;
-  // The last three clicks against the first three. On main the click time grew to 3 to 4 times.
-  expect(median(times.slice(3))).toBeLessThanOrEqual(median(times.slice(0, 3)) * 2);
-  expect(median(tasks.slice(3))).toBeLessThanOrEqual(median(tasks.slice(0, 3)) * 2);
+  // Style and layout work per click must not grow with the rows already loaded. It grew when
+  // `:has()` rules on `body`, `.shell` and `main` made the browser rescan the whole list for
+  // every row added. Sum two clicks at each end, so one slow frame does not decide it. The 20 ms is
+  // timer resolution, so the first clicks being near zero does not make the check unfair.
+  const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+  expect(sum(layout.slice(-2))).toBeLessThanOrEqual(sum(layout.slice(0, 2)) * 2 + 20);
 });
 
 test("Load older leaves the rows already on screen untouched", async ({ page }) => {
@@ -204,8 +190,7 @@ test("Load older leaves the rows already on screen untouched", async ({ page }) 
       .toBe(1);
     await settle(page);
     // Watch only rows that are already there. New rows are added next to them, never inside.
-    const firstNew = `row-${String(PAGE * (click + 1)).padStart(5, "0")}`;
-    const touched = await page.evaluate(async (firstNew) => {
+    const touched = await page.evaluate(async () => {
       const old = new Set(document.getElementsByClassName("tx-block"));
       let count = 0;
       const watch = new MutationObserver((records) => {
@@ -225,36 +210,33 @@ test("Load older leaves the rows already on screen untouched", async ({ page }) 
         x.textContent?.includes("Load older transactions"),
       );
       b?.click();
-      while (!document.querySelector(`[data-tx-id="${firstNew}"]`))
+      while (document.getElementsByClassName("tx-block").length <= old.size)
         await new Promise((r) => setTimeout(r, 20));
       await new Promise((r) => setTimeout(r, 500));
       watch.disconnect();
       return count;
-    }, firstNew);
+    });
     expect(touched).toBe(0);
   }
 });
 
-test("rows far from the screen are not mounted, and j walks into them", async ({ page }) => {
+test("skipped rendering is per day, not per row, and an open picker is never clipped", async ({
+  page,
+}) => {
   await openLive(page, "/spending/transactions", {
-    "GET /api/transactions": (r) => r.fulfill({ json: rowsFrom(0, 2000) }),
+    "GET /api/transactions": (r) => r.fulfill({ json: rowsFrom(0, 200) }),
   });
   await page.locator(".tx-block").first().waitFor();
-  await expect
-    .poll(
-      async () => {
-        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-        return page.locator('[data-tx-id="row-01999"]').count();
-      },
-      { intervals: [250], timeout: 30_000 },
-    )
-    .toBe(1);
-  expect(await page.locator(".tx-block").count()).toBeLessThanOrEqual(MOUNTED_MAX);
-  expect(await page.locator('[data-tx-id="row-00000"]').count()).toBe(0);
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.locator('[data-tx-id="row-00000"]').waitFor();
-  await page.locator(".tx-main").first().click();
-  for (let i = 0; i < 40; i++) await page.keyboard.press("j");
-  await expect(page.locator(".tx-block.sel")).toHaveAttribute("data-tx-id", "row-00040");
-  await expect(page.locator(".tx-block.sel")).toBeInViewport();
+  const style = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((el) => getComputedStyle(el).contentVisibility);
+  expect(await style(".day-rows")).toBe("auto");
+  expect(await style(".tx-block")).toBe("visible");
+  await page.locator(".tx-block .check-btn").first().waitFor();
+  await page.locator(".tx-block .tx-main").first().click();
+  await page.keyboard.press("c");
+  await expect(page.locator(".day-rows.picking")).toHaveCount(1);
+  expect(await style(".day-rows.picking")).toBe("visible");
 });

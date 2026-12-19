@@ -44,9 +44,6 @@ import { useRenderedCount } from "./transactions/useRenderedCount.ts";
 import { useScrollAnchor } from "./transactions/useScrollAnchor.ts";
 import { useTransactions } from "./transactions/useTransactions.ts";
 
-/** Days drawn at once on arrival. Later days mount when they come near the screen. */
-const EAGER_DAYS = 8;
-
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
   (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
@@ -464,7 +461,7 @@ export const Transactions = () => {
           {groups.length === 0 && !loading && !error ? (
             <p className="muted pad">No results</p>
           ) : null}
-          {shownGroups.map((g, i) => (
+          {shownGroups.map((g) => (
             <DayGroup
               key={g.date}
               group={g}
@@ -481,8 +478,6 @@ export const Transactions = () => {
                 leaving.size > 0 && g.items.some((t) => leaving.has(t.id)) ? leaving : NO_IDS
               }
               pickerId={holds(g, pickerId) ? pickerId : null}
-              eager={i < EAGER_DAYS}
-              holdsOpen={holds(g, openId)}
               onSelect={selectRow}
               onToggleReviewed={toggleRow}
               onPick={pickFor}

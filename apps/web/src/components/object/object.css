@@ -259,11 +259,6 @@ a.obj-actor:hover {
 .year-bar.current.selected .year-plot {
   box-shadow: none;
 }
-@media (min-width: 1100px) {
-  .shell:has(.drawer:not(.leaving) .obj-panel) main {
-    margin-right: var(--gutter);
-  }
-}
 .obj-delete {
   align-self: flex-start;
   margin-left: calc(var(--s3) * -1);
