@@ -88,14 +88,14 @@ test("entering the room lays the page out a handful of times, not once per row",
   page,
 }) => {
   await openDemo(page, "/spending");
-  await page.waitForTimeout(1500);
+  await settled(page);
   const layouts = await layoutCounter(page);
   const before = await layouts();
   await page.evaluate(() => {
     window.location.hash = "/spending/transactions";
   });
   await page.locator(".tx-block").nth(99).waitFor();
-  await page.waitForTimeout(800);
+  await settled(page);
   expect(await layouts()).toBeLessThanOrEqual(before + LAYOUT_BUDGET);
 });
 
