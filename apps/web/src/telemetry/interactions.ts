@@ -47,7 +47,10 @@ export const toInteraction = (entries: EventSample[]): Interaction | null => {
     .map((e) => e.inputAction ?? actionOf(e.target))
     .find((name) => name !== null);
   if (action === undefined) return null;
-  const main = longest(entries);
+  // An action starts at the click or key press that logged it. The pointer press before a click
+  // starts earlier and would add the time the finger or mouse button was held to the action.
+  const pressed = entries.filter((e) => e.inputAction);
+  const main = longest(pressed.length > 0 ? pressed : entries);
   return {
     action,
     startTime: main.startTime,
