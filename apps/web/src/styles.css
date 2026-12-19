@@ -4587,19 +4587,6 @@ tr:focus-within .account-actions .btn.icon-only,
 .rules-editor {
   animation: fade-in var(--dur) var(--ease) both;
 }
-.rules-editor.leaving {
-  animation-name: fade-out;
-  animation-duration: var(--dur-fast);
-}
-/* The held space already stands in for the closing editor, so its fading copy must not add height. */
-.rules-table {
-  position: relative;
-}
-.rules-table:has(.rules-hold) .rules-editor.leaving {
-  position: absolute;
-  width: 100%;
-  box-sizing: border-box;
-}
 
 .fund-grid td.target .cell-input.cell-editable {
   background: transparent;

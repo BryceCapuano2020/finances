@@ -143,7 +143,9 @@ test.describe("shell bugs at 1440", () => {
     await rule(page, c ?? "")
       .locator(".rule-when")
       .click();
+    await expect(rule(page, c ?? "")).toHaveClass(/selected/);
     await expect(editor(page)).toBeVisible();
+    await expect(page.locator(".rules-editor")).toHaveCount(1);
     await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThan(2);
   });
 
