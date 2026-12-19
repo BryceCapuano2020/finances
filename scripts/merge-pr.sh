@@ -166,6 +166,21 @@ feature_of() {
 
 skip() { echo "$2" >&2; failed_prs="$failed_prs $1"; }
 
+report_fail() {
+  local pr="$1" head="$2" detail="$3" log="$4" file tests
+  $dry && return 0
+  file="$verify_dir/verdicts/$head.md"
+  [ -d "$verify_dir/.git" ] || return 0
+  tests="$(grep -E '^ +[0-9]+\) \[' "$log" 2>/dev/null | sed -E 's/^ +[0-9]+\) //' | sort -u | head -n 8)"
+  { echo "Verdict: FAIL"; echo; echo "Merge run on main $(git -C "$root" rev-parse --short origin/main): $detail"; [ -z "$tests" ] || printf '\n%s\n' "$tests"
+    [ -f "$file" ] && { echo; sed '1s/^Verdict: PASS/Earlier verdict: PASS/' "$file"; }; } >"$file.new" && mv "$file.new" "$file"
+  { git -C "$verify_dir" add "verdicts/$head.md" && git -C "$verify_dir" commit -qm "merge run: #$pr fails" && git -C "$verify_dir" pull -q --rebase && git -C "$verify_dir" push -q; } >/dev/null 2>&1 ||
+    echo "Could not push the FAIL verdict for #$pr." >&2
+  gh pr comment "$pr" --body "Verifier FAIL at ${head:0:7}: merge run on main. $detail Failing tests:
+$(printf '%s\n' "${tests:-see the merge log}" | sed 's/^/- /')
+Rebase onto main, fix with a failing test first, and run these files before pushing." >/dev/null 2>&1 || echo "Could not comment on #$pr." >&2
+}
+
 sync_verify
 refs=()
 verdicts=()
@@ -479,6 +494,7 @@ land() {
     failed_prs="$failed_prs ${prs[${list[0]}]}"
     resolve "${heads[${list[0]}]}" failure "Local CI did not pass"
     echo "PR ${prs[${list[0]}]} fails local CI. Not merging it." >&2
+    report_fail "${prs[${list[0]}]}" "${heads[${list[0]}]}" "It fails local CI alone." "$(ls -t "$logmain"*.log 2>/dev/null | head -n 1)"
     return 0
   fi
   local files=""
@@ -503,6 +519,7 @@ land() {
       failed_prs="$failed_prs ${prs[$i]}"
       resolve "${heads[$i]}" failure "Fails ${files% }"
       echo "PR ${prs[$i]} fails ${files% }. Not merging it. Log: $logmain-blame-${prs[$i]}.log" >&2
+      report_fail "${prs[$i]}" "${heads[$i]}" "Alone it fails ${files% }, which pass on main." "$logmain-blame-${prs[$i]}.log"
     fi
   done
   if ! $blamed; then
