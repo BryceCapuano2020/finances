@@ -121,6 +121,8 @@ export const Review = () => {
         r.mode,
       );
       if (!command) return;
+      // A command between two clicks means the second is not a double tap of the first.
+      lastClick.current.at = Number.NEGATIVE_INFINITY;
       e.preventDefault();
       e.stopPropagation();
       r.dispatch(command);
