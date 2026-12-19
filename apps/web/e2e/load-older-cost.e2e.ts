@@ -50,18 +50,21 @@ const countObservers = (page: Page) =>
  * last step is in. Two frames then let the layout work that step queued run, so a click is
  * measured on its own.
  */
-const settle = async (page: Page) => {
+const settle = async (page: Page, rows?: number) => {
   await expect
     .poll(
       async () => {
         await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-        return page.evaluate(() =>
-          [...document.querySelectorAll("button")].some(
-            (x) => x.textContent?.includes("Load older transactions") && !x.disabled,
-          ),
+        return page.evaluate(
+          (want) =>
+            (want === undefined || document.getElementsByClassName("tx-block").length >= want) &&
+            [...document.querySelectorAll("button")].some(
+              (x) => x.textContent?.includes("Load older transactions") && !x.disabled,
+            ),
+          rows,
         );
       },
-      { timeout: 90_000, intervals: [250] },
+      { timeout: 90_000 },
     )
     .toBe(true);
   await page.evaluate(
@@ -109,7 +112,7 @@ test("Load older keeps one ResizeObserver and every loaded row mounted", async (
   const layout: number[] = [];
   const scripts: number[] = [];
   for (let click = 0; click < CLICKS; click++) {
-    await settle(page);
+    await settle(page, PAGE * (click + 1));
     const before = await work(cdp);
     const ms = await page.evaluate(async () => {
       const b = [...document.querySelectorAll("button")].find((x) =>
@@ -127,7 +130,7 @@ test("Load older keeps one ResizeObserver and every loaded row mounted", async (
       return performance.now() - t0;
     });
     times.push(Math.round(ms));
-    await settle(page);
+    await settle(page, PAGE * (click + 2));
     const after = await work(cdp);
     tasks.push(Math.round((after.TaskDuration - before.TaskDuration) * 1000));
     scripts.push(Math.round((after.ScriptDuration - before.ScriptDuration) * 1000));
@@ -171,11 +174,11 @@ test("Load older keeps one ResizeObserver and every loaded row mounted", async (
   // `:has()` rules on `body`, `.shell` and `main` made the browser rescan the whole list for
   // every row added. Each click's cost runs from the click until every fetched row is rendered,
   // and counts only the time the main thread was on the CPU.
-  // Other processes stretch some clicks and not others, so the middle of three clicks at each
-  // end is compared, not one slow or lucky click. Real growth lifts every later click, so it
-  // still shows. The 20 ms is timer resolution.
-  const middle = (values: number[]) => [...values].sort((a, b) => a - b)[1] ?? 0;
-  expect(middle(layout.slice(-3))).toBeLessThanOrEqual(middle(layout.slice(0, 3)) * 2 + 20);
+  // Other processes only ever add time to a click, never take it away, so the fastest of three
+  // clicks at each end is the cleanest reading of its cost. Real growth lifts every later click,
+  // so the fastest late click still rises. The 20 ms is timer resolution.
+  const fastest = (values: number[]) => Math.min(...values);
+  expect(fastest(layout.slice(-3))).toBeLessThanOrEqual(fastest(layout.slice(0, 3)) * 2 + 20);
 });
 
 test("Load older leaves the rows already on screen untouched", async ({ page }) => {
