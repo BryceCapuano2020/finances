@@ -179,6 +179,20 @@ const load = (): Promise<Loaded> => {
   return loadLive(backfill, []);
 };
 
+let firstLoad: Promise<Loaded> | null = null;
+
+/** Starts the first read before React renders, so it overlaps the room chunk and the first render. */
+export const startFirstLoad = (): void => {
+  firstLoad ??= load();
+  firstLoad.catch(() => undefined);
+};
+
+const takeLoad = (): Promise<Loaded> => {
+  const started = firstLoad ?? load();
+  firstLoad = null;
+  return started;
+};
+
 export const DataProvider = ({
   children,
   loading,
@@ -220,7 +234,7 @@ export const DataProvider = ({
     savedFilterReads.next(); // a read started before this reload must not land on the new data
     current.current = null;
     setState({ status: "loading" });
-    load().then(
+    takeLoad().then(
       (data) => {
         sessionStorage.removeItem(RELOAD_KEY);
         pristine.current = data;
