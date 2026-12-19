@@ -16,3 +16,10 @@
 - Shared helpers live in one place: dates and money formatting in `packages/core`, request parsing in `apps/api/src/parse.ts`, OAuth rows in `apps/api/src/db/oauth-store.ts`. Use them, don't copy them.
 - UI work is not done until you have used it in a browser (hover, click, type, resize) and the Playwright suite in `apps/web/e2e` covers the interaction. `scripts/merge-pr.sh` runs it before every merge.
 - Run only the e2e files your change touches, for example `npx playwright test e2e/budget.e2e.ts`. Leave the full suite to `scripts/merge-pr.sh`. Parallel sessions running it at once overload the machine.
+
+## Cloud lanes
+
+- Run any command longer than 2 minutes in the background with output to a file, and wait for it to finish. Never loop on sleep and tail.
+- Subagents that only run tests or rebases and report back use model haiku.
+- Queue cap: with more than 15 open non-draft PRs, open no new PR. Fix FAILed, conflicting and `Moved to draft` PRs instead: fix the cause, push with `--force-with-lease`, mark ready, and say what changed.
+- Before pushing, run `npx -y -p node@24 -- npm run check`. Verifiers run it on the PR merged with main and fail a PR that breaks it.
