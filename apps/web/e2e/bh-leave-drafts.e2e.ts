@@ -19,9 +19,8 @@ test("notes typed in the panel are saved when Back closes it", async ({ page }) 
   await page.getByLabel("Notes").fill("unsaved note");
   await page.goBack();
   await expect(page.locator(".drawer")).toHaveCount(0);
-  await page.waitForTimeout(500);
-  expect(bodies.join("\n")).toContain("unsaved note");
-  expect(bodies).toHaveLength(1);
+  await expect.poll(() => bodies.length).toBe(1);
+  expect(bodies[0]).toContain("unsaved note");
 });
 
 test("closing with Escape sends one PATCH for a typed note", async ({ page }) => {
@@ -40,8 +39,7 @@ test("closing with Escape sends one PATCH for a typed note", async ({ page }) =>
   await page.getByLabel("Notes").fill("escape note");
   await page.keyboard.press("Escape");
   await expect(page.locator(".drawer")).toHaveCount(0);
-  await page.waitForTimeout(500);
-  expect(bodies).toHaveLength(1);
+  await expect.poll(() => bodies.length).toBe(1);
 });
 
 test("an unsaved category edit shows Discarded changes with Undo after leaving", async ({

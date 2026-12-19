@@ -160,9 +160,6 @@ export const Panel = ({
     if (e.key === "Enter") e.currentTarget.blur();
   };
   const closeSaving = (byMouse = false) => saveDrafts().then(() => onClose(byMouse), fail);
-  const flush = useRef(saveDrafts);
-  flush.current = saveDrafts;
-  useEffect(() => () => void flush.current().catch(() => {}), []);
 
   const renameAll = () => {
     const from = renamedFrom;
