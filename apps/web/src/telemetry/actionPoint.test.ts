@@ -11,6 +11,7 @@ describe("buildActionPoint", () => {
           processingStart: 12.34,
           processingEnd: 50,
           endTime: 90,
+          eventTimes: [],
         },
         { requests: 2, backgroundRequests: 0, serverMs: 31.26, settledAt: 400 },
       ),
@@ -34,6 +35,7 @@ describe("buildActionPoint", () => {
       processingStart: 101,
       processingEnd: 120,
       endTime: 132,
+      eventTimes: [],
     };
     expect(
       buildActionPoint(interaction, {
@@ -68,6 +70,7 @@ describe("buildActionPoint", () => {
       processingStart: 101,
       processingEnd: 110,
       endTime: 116,
+      eventTimes: [],
     };
     const point = buildActionPoint(interaction, {
       requests: 1,

@@ -5,7 +5,6 @@ import { serve } from "./liveApi.ts";
 test.use({ timezoneId: "UTC", viewport: { width: 1440, height: 900 } });
 
 const PATCH_MS = 400;
-const NEXT_CLICK_AFTER_MS = 60;
 const FRAME_BLOCK_MS = 250;
 
 declare global {
@@ -49,7 +48,8 @@ test("an action does not count the request of the next action, even before that 
   }, FRAME_BLOCK_MS);
 
   await page.locator("[data-tx-open]").first().click();
-  await page.waitForTimeout(NEXT_CLICK_AFTER_MS);
+  // Wait for the first action's result, not for a fixed time, then press the next action.
+  await expect(page.locator(".tx-block.sel")).toHaveCount(1);
   await page.locator(".tx-block .check-btn").nth(3).click();
 
   const flushed = async (): Promise<ActionPoint[]> => {
@@ -67,6 +67,7 @@ test("an action does not count the request of the next action, even before that 
   const points = await flushed();
   const first = points.find((p) => p.action === "transactions.open");
   const next = points.find((p) => p.action === "transactions.mark-reviewed");
+  expect(points.filter((p) => p.action === "transactions.mark-reviewed")).toHaveLength(1);
   expect(first?.requests).toBe(0);
   expect(next?.requests).toBe(1);
 });

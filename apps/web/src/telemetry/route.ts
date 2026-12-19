@@ -26,6 +26,7 @@ export const watchRoutes = (
             processingStart: startTime,
             processingEnd,
             endTime: performance.now(),
+            eventTimes: [],
           }),
         ),
       );

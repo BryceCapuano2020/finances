@@ -20,6 +20,8 @@ export interface Interaction {
   processingStart: number;
   processingEnd: number;
   endTime: number;
+  // Start times of the events that make up this interaction (pointer down, click, ...).
+  eventTimes: number[];
 }
 
 export interface Split {
@@ -37,7 +39,7 @@ export const actionOf = (target: Closable | null): ActionName | null => {
 const longest = (entries: EventSample[]): EventSample =>
   entries.reduce((a, b) => (b.duration > a.duration ? b : a));
 
-const toInteraction = (entries: EventSample[]): Interaction | null => {
+export const toInteraction = (entries: EventSample[]): Interaction | null => {
   const action = entries
     .map((e) => e.inputAction ?? actionOf(e.target))
     .find((name) => name !== null);
@@ -49,6 +51,7 @@ const toInteraction = (entries: EventSample[]): Interaction | null => {
     processingStart: main.processingStart,
     processingEnd: main.processingEnd,
     endTime: main.startTime + main.duration,
+    eventTimes: entries.map((e) => e.startTime),
   };
 };
 
@@ -74,7 +77,9 @@ export const splitInteraction = (i: Interaction): Split => {
 };
 
 // Event timing reports an interaction only after it ends, so a next action that began inside
-// the window may not be in `starts` yet. `presses` are input times logged as they happen.
+// the window may not be in `starts` yet. `presses` are input times logged as they happen. The
+// interaction's own events are skipped by time, not by position: under load the next press can
+// land before this interaction has finished painting.
 export const requestWindowEnd = (
   i: Interaction,
   starts: readonly number[],
@@ -84,7 +89,7 @@ export const requestWindowEnd = (
   Math.min(
     i.endTime + settleMs,
     ...starts.filter((t) => t > i.startTime),
-    ...presses.filter((t) => t > i.endTime),
+    ...presses.filter((t) => t > i.startTime && !i.eventTimes.includes(t)),
   );
 
 // Event timing reports only the events that ran 16 ms or longer. Under load a key's keyup can be
