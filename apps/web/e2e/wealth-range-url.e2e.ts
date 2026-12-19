@@ -17,10 +17,7 @@ test("picking a range writes it to the URL by replace and a reload restores it",
     await range(page, pick).click();
     await expect(range(page, pick)).toHaveAttribute("aria-pressed", "true");
   }
-  expect(
-    page.url(),
-    "the last picks are still waiting to be written",
-  ).toContain("range=6M");
+  expect(page.url(), "the last picks are still waiting to be written").toContain("range=6M");
   await page.clock.setSystemTime(new Date("2026-12-19T12:06:00Z"));
   await page.reload();
   await expect(range(page, "1M")).toHaveAttribute("aria-pressed", "true");
