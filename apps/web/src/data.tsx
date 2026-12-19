@@ -196,21 +196,28 @@ export const DataProvider = ({
   const tracker = useRef(createWriteTracker()).current;
   const refreshes = useRef(createLatest()).current;
   const netWorthRequests = useRef(createLatest()).current;
+  const savedFilterReads = useRef(createLatest()).current;
 
   const commit = useCallback((data: Loaded) => {
     current.current = data;
     setState({ status: "ready", data });
   }, []);
 
-  /** Fills in saved filters after the screen is up. Drops the answer if the list changed meanwhile. */
+  /**
+   * Fills in saved filters after the screen is up. Only the newest read may commit, so an older
+   * answer that lands first is dropped. Also drops the answer if the list changed meanwhile.
+   */
   const syncSavedFilters = useCallback(async () => {
+    const token = savedFilterReads.next();
     const base = current.current?.savedFilters;
     const fetched = await fetchSavedFilters();
     const now = current.current;
+    if (!savedFilterReads.isLatest(token)) return;
     if (fetched && now && now.savedFilters === base) commit({ ...now, savedFilters: fetched });
-  }, [commit]);
+  }, [commit, savedFilterReads]);
 
   const reload = useCallback(() => {
+    savedFilterReads.next(); // a read started before this reload must not land on the new data
     current.current = null;
     setState({ status: "loading" });
     load().then(
@@ -227,7 +234,7 @@ export const DataProvider = ({
         }
       },
     );
-  }, [commit, syncSavedFilters]);
+  }, [commit, syncSavedFilters, savedFilterReads]);
 
   useEffect(reload, [reload]);
 

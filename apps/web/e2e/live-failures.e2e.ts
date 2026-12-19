@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { demoSyncs } from "../src/fixtures.ts";
+import { demoSavedFilters, demoSyncs } from "../src/fixtures.ts";
 import { pick } from "./helpers.ts";
 import { openLive, respond, serve } from "./liveApi.ts";
 
@@ -59,6 +59,37 @@ test("a slow saved-filters request does not block the first screen, and its chip
   await expect(page.locator("main h1")).toBeVisible();
   await expect(page.getByRole("button", { name: "Big charges", exact: true })).toHaveCount(0);
   release();
+  await expect(page.getByRole("button", { name: "Big charges", exact: true })).toBeVisible();
+});
+
+test("overlapping saved-filters reads: the newest answer wins even when an older one lands first", async ({
+  page,
+}) => {
+  const older = demoSavedFilters();
+  const newer = [...older, { id: "sf2", name: "Fresh chip", query: { minCents: 1 } }];
+  const gates: Array<() => void> = [];
+  const held = (list: unknown) => async (r: import("@playwright/test").Route) => {
+    await new Promise<void>((resolve) => gates.push(resolve));
+    await r.fulfill({ contentType: "application/json", body: JSON.stringify(list) });
+  };
+  let calls = 0;
+  await openLive(page, "/settings/categories", {
+    "GET /api/saved-filters": (r) => (calls++ === 0 ? held(older)(r) : held(newer)(r)),
+    "POST /api/categories": respond(200, { id: "c1" }),
+  });
+  await expect(page.locator("main h1")).toBeVisible();
+  await page.getByRole("button", { name: "Add category" }).click();
+  await page.getByLabel("Name").fill("Gifts");
+  await page.getByLabel("Group").fill("Fun");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect.poll(() => gates.length).toBe(2);
+  gates[0]?.();
+  await expect.poll(() => calls).toBe(2);
+  gates[1]?.();
+  await page.evaluate(() => {
+    window.location.hash = "#/spending/transactions";
+  });
+  await expect(page.getByRole("button", { name: "Fresh chip", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Big charges", exact: true })).toBeVisible();
 });
 
