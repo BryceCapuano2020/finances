@@ -13,6 +13,7 @@ import {
 import type { OverridableLedger } from "../../db/ledger.ts";
 import { startLink } from "./link-confirm.ts";
 import { driveLink } from "./link-drive.ts";
+import { tryLock, unlock } from "./locks.ts";
 import { syncLedger } from "./writes.ts";
 
 type World = Awaited<ReturnType<typeof overlapWorld>>;
@@ -214,8 +215,17 @@ describe("Confirm pressed twice fast", () => {
   it("writes once and leaves the same ledger", async () => {
     const single = await confirmed();
     const world = await overlapWorld();
-    const [a, b] = await Promise.all([world.confirm(), world.confirm()]);
+    // Both presses must reach the route while the item is still unlinked. A
+    // press that arrives after the first one went live is refused by design, so
+    // hold the link lock: the presses only plan and claim, and nothing drives
+    // the link until both have been answered.
+    expect(await tryLock(world.db, NOW, "link:item-1", 2)).toBe(true);
+    const body = await world.confirmBody();
+    const press = () => world.send("/items/item-1/confirm", body);
+    const [a, b] = await Promise.all([press(), press()]);
     expect([a.status, b.status]).toEqual([202, 202]);
+    await unlock(world.db, "link:item-1");
+    expect((await press()).status).toBe(202);
     expect(await dump(world.db)).toEqual(await dump(single.db));
     const bank = (await cardRows(world)).filter((r) => r.id.startsWith("plaid:"));
     const other = (await cardRows(world)).filter((r) => !r.id.startsWith("plaid:"));
