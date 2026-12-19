@@ -130,7 +130,7 @@ test("the view toggle has exactly Spending and Cash flow", async ({ page }) => {
 test.describe("spending list fixes", () => {
   test("a pending charge with a posted copy shows once", async ({ page }) => {
     await openDemo(page, "/spending");
-    await page.locator('.cal-day[data-date="2026-12-02"]').click();
+    await page.locator('.cal-day[data-date="2026-12-07"]').click();
     await expect(page.locator(".day-list li", { hasText: "Lantern Cafe" })).toHaveCount(1);
     await expect(page.locator(".day-list li", { hasText: /Lantern Cafe.*Pending/ })).toHaveCount(0);
   });
