@@ -303,7 +303,7 @@
     flex: none;
   }
   .act-what > .act-obj {
-    flex: 0 1 auto;
+    flex: 1 1 64px;
     min-width: 64px;
   }
   .act-what > .act-field {
