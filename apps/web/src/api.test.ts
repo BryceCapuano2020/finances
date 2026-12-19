@@ -71,3 +71,28 @@ describe("errorMessage", () => {
     expect(errorMessage(new TypeError("x is undefined"))).toBe("x is undefined");
   });
 });
+
+describe("api caller abort", () => {
+  const hanging = (_: string, init: RequestInit) =>
+    new Promise((_, reject) => {
+      init.signal?.addEventListener("abort", () => reject(new DOMException("a", "AbortError")));
+    });
+  it("stops the fetch when the caller aborts and stays quiet", async () => {
+    vi.stubGlobal("fetch", hanging);
+    const caller = new AbortController();
+    const pending = getJson("/api/x", caller.signal).catch((e) => e);
+    caller.abort();
+    const err = await pending;
+    expect(err).toBeInstanceOf(DOMException);
+    expect((err as DOMException).name).toBe("AbortError");
+  });
+  it("does not start a fetch for a signal that is already aborted", async () => {
+    const fetchSpy = vi.fn(hanging);
+    vi.stubGlobal("fetch", fetchSpy);
+    const caller = new AbortController();
+    caller.abort();
+    const err = await getJson("/api/x", caller.signal).catch((e) => e);
+    expect((err as DOMException).name).toBe("AbortError");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});

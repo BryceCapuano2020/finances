@@ -35,13 +35,13 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
   );
 
   const fetchPage = useCallback(
-    (after?: Transaction) => {
+    (after?: Transaction, signal?: AbortSignal) => {
       const p = new URLSearchParams(key);
       if (!p.has("from")) p.set("from", FROM);
       if (!p.has("to")) p.set("to", today);
       p.set("limit", String(PAGE_SIZE));
       if (after) p.set("before", `${after.date}|${after.id}`);
-      return getJson<Transaction[]>(`/api/transactions?${p}`);
+      return getJson<Transaction[]>(`/api/transactions?${p}`, signal);
     },
     [key, today],
   );
@@ -60,9 +60,10 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
   useEffect(() => {
     if (local) return;
     let cancelled = false;
+    const replaced = new AbortController();
     setLoading(true);
     setDone(false);
-    fetchPage()
+    fetchPage(undefined, replaced.signal)
       .then((page) => {
         if (cancelled) return;
         cursor.current = page.at(-1);
@@ -74,6 +75,7 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
+      replaced.abort();
     };
   }, [local, fetchPage]);
 

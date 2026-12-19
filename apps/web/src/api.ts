@@ -19,11 +19,14 @@ export class NetworkError extends TypeError {
 
 export const REQUEST_TIMEOUT_MS = 20_000;
 
-const send = async (method: string, path: string, body?: unknown) => {
+const send = async (method: string, path: string, body?: unknown, caller?: AbortSignal) => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const stop = () => controller.abort();
+  caller?.addEventListener("abort", stop);
   const finishRequest = trackRequest();
   try {
+    if (caller?.aborted) throw new DOMException("The request was replaced", "AbortError");
     const res = await fetch(path, {
       method,
       headers: { ...(body ? { "content-type": "application/json" } : {}), ...requestHeaders() },
@@ -33,7 +36,8 @@ const send = async (method: string, path: string, body?: unknown) => {
     const text = await res.text();
     finishRequest(res);
     return { res, text };
-  } catch {
+  } catch (e) {
+    if (caller?.aborted) throw e;
     if (controller.signal.aborted) {
       reportError("timeout", { surface: "fetch", status: 408 });
       throw new ApiError(408, "The request timed out");
@@ -43,13 +47,19 @@ const send = async (method: string, path: string, body?: unknown) => {
   } finally {
     finishRequest();
     clearTimeout(timer);
+    caller?.removeEventListener("abort", stop);
   }
 };
 
 const expired = () => new ApiError(401, "Access expired");
 
-const request = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
-  const { res, text } = await send(method, path, body);
+const request = async <T>(
+  method: string,
+  path: string,
+  body?: unknown,
+  caller?: AbortSignal,
+): Promise<T> => {
+  const { res, text } = await send(method, path, body, caller);
   if (res.status === 403 || res.headers.get("content-type")?.includes("text/html")) {
     reportError("access_expired", { surface: "fetch", status: res.status });
     throw expired();
@@ -68,7 +78,8 @@ const request = async <T>(method: string, path: string, body?: unknown): Promise
   return (text ? JSON.parse(text) : undefined) as T;
 };
 
-export const getJson = <T>(path: string): Promise<T> => request<T>("GET", path);
+export const getJson = <T>(path: string, caller?: AbortSignal): Promise<T> =>
+  request<T>("GET", path, undefined, caller);
 export const patchJson = <T>(path: string, body: unknown): Promise<T> =>
   request<T>("PATCH", path, body);
 export const postJson = <T>(path: string, body: unknown = {}): Promise<T> =>
