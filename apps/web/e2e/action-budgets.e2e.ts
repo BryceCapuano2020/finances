@@ -1,5 +1,5 @@
 import { ACTIONS, type ActionName, type ActionPoint, actionLimitMs } from "@finances/core";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, type Response, test } from "@playwright/test";
 import { EVENT_DURATION_THRESHOLD_MS } from "../src/telemetry/constants.ts";
 import { openLive, respond } from "./liveApi.ts";
 
@@ -9,7 +9,6 @@ test.describe.configure({ mode: "default" });
 const RUNS = 5;
 const NETWORK_MS = 150;
 const TOLERANCE = 1.5;
-const SETTLE_WAIT_MS = 600;
 
 type Mode = "demo" | "live";
 type Drive = (page: Page, round: number) => Promise<void>;
@@ -29,23 +28,27 @@ const KNOWN_OVER_LIVE: Record<string, number> = {
   "transactions.search": 190,
 };
 
+const alternating = (round: number) => (round + 1) % 2;
+
 const title = (page: Page) => page.locator(".rv-card h2");
 
-// Review ignores a click within 120 ms and 12 px of the last one, as an accidental double tap. A
-// confirm, an undo by key and the next confirm can all fit inside that window on a fast machine,
-// and the second confirm is then dropped on purpose. Clicking the left and right side of the button
-// in turn keeps every click out of the guard without waiting.
-let clickSide = 0;
+// Review ignores a click at the same spot within 120 ms of the last one (a double-tap guard). A
+// run that clicks one button, undoes by key and clicks it again would land inside that window, so
+// the click alternates between two spots that are further apart than the guard's 12 px.
+const SPOTS = [
+  { x: 8, y: 8 },
+  { x: 40, y: 8 },
+];
 
 const reviewClick =
   (name: string): Drive =>
-  async (page) => {
+  async (page, round) => {
     const before = await title(page).innerText();
-    const button = page.locator(".rv-card").getByRole("button", { name }).first();
-    const box = await button.boundingBox();
-    if (!box) throw new Error(`${name} button has no box`);
-    clickSide = 1 - clickSide;
-    await button.click({ position: { x: box.width * (clickSide ? 0.8 : 0.2), y: box.height / 2 } });
+    await page
+      .locator(".rv-card")
+      .getByRole("button", { name })
+      .first()
+      .click({ position: SPOTS[alternating(round)] });
     await expect(title(page)).not.toHaveText(before);
   };
 
@@ -62,10 +65,12 @@ const undo = footClick("Undo");
 // Writes to one transaction are queued, so an Undo clicked while the write it undoes is still in
 // flight waits for it first. That wait is the earlier action's, not Undo's. Live runs wait for each
 // write to land before the next click. Demo has no requests, so nothing is awaited.
-let liveWrites = false;
+const livePages = new WeakSet<Page>();
 
 const landing = (page: Page): Promise<unknown> =>
-  liveWrites ? page.waitForResponse((r) => r.request().method() === "PATCH") : Promise.resolve();
+  livePages.has(page)
+    ? page.waitForResponse((r) => r.request().method() === "PATCH")
+    : Promise.resolve();
 
 const landed =
   (act: Drive): Drive =>
@@ -98,8 +103,6 @@ const pressedFlips = async (page: Page, button: Locator) => {
   await expect(button).not.toHaveAttribute("aria-pressed", before ?? "");
 };
 
-const alternating = (round: number) => (round + 1) % 2;
-
 const reviewScenario = (drive: Drive): Scenario => ({
   route: "/review",
   setup: skipRefunds,
@@ -126,6 +129,15 @@ const keysThenBack = (label: string, forward: string, back: string): Scenario =>
   }),
   label,
 });
+
+const isSearchRequest = (r: Response) => new URL(r.url()).pathname === "/api/transactions";
+
+// The app records a request as settled on the frame after its body is read.
+const framesPaint = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
 
 const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
   "review.confirm": [reviewScenario(andBack(reviewClick("Confirm"))), reviewKeys("key", "e")],
@@ -166,7 +178,7 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
         window.location.hash = hash;
       }, next);
       await expect(page.locator("main h1")).toBeVisible();
-      await page.waitForTimeout(50);
+      await framesPaint(page);
     },
   },
   "search.open": {
@@ -196,19 +208,18 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
       if (round <= 0) await input.focus();
       // Every key sends a search request and a newer key aborts the one before it. Live runs wait
       // for the response to this key's text before the next key. Otherwise the aborted requests
-      // settle early and the one that carries the cost can start after its window closed. Demo
-      // has no requests.
+      // settle early and the one that carries the cost can start after its window closed, and the
+      // longest settled sample depends on how loaded the machine is. Demo has no requests.
       const text = `${await input.inputValue()}a`;
-      const answered = liveWrites
+      const answered = livePages.has(page)
         ? page.waitForResponse(
-            (r) =>
-              new URL(r.url()).pathname === "/api/transactions" &&
-              new URL(r.url()).searchParams.get("text") === text,
+            (r) => isSearchRequest(r) && new URL(r.url()).searchParams.get("text") === text,
           )
         : Promise.resolve(null);
       await page.keyboard.press("a");
       await expect(input).toHaveValue(text);
       await (await answered)?.finished();
+      await framesPaint(page);
     },
   },
   "transactions.filter": {
@@ -325,9 +336,11 @@ const median = (values: number[]): number => {
 };
 
 const open = async (page: Page, mode: Mode, route: string) => {
-  liveWrites = mode === "live";
+  if (mode === "live") livePages.add(page);
   if (mode === "demo") await page.goto(`/?demo#${route}`);
   else {
+    const sent: ActionPoint[] = [];
+    beacons.set(page, sent);
     await openLive(
       page,
       route,
@@ -337,7 +350,7 @@ const open = async (page: Page, mode: Mode, route: string) => {
     await page.route("**/api/**", async (r) => {
       if (new URL(r.request().url()).pathname === "/api/metrics") {
         const body = r.request().postData();
-        if (body) beacons.push(...(JSON.parse(body) as ActionPoint[]));
+        if (body) sent.push(...(JSON.parse(body) as ActionPoint[]));
         return r.fulfill({ status: 204 });
       }
       await new Promise((done) => setTimeout(done, NETWORK_MS));
@@ -347,29 +360,51 @@ const open = async (page: Page, mode: Mode, route: string) => {
   await page.locator("main h1").waitFor();
 };
 
-let beacons: ActionPoint[] = [];
+// Each page keeps its own beacons, so one that arrives late from a closed page never reaches the
+// next test.
+const beacons = new WeakMap<Page, ActionPoint[]>();
 
+// Waits until the app has made a point for every interaction it has seen. Live points leave in
+// beacons, so they are flushed and awaited until all that were made have arrived.
 const readPoints = async (page: Page, mode: Mode): Promise<ActionPoint[]> => {
-  await page.waitForTimeout(SETTLE_WAIT_MS);
+  const made = await page.evaluate(() => window.__ingotIdle?.() ?? 0);
   if (mode === "demo") return page.evaluate(() => [...(window.__ingotMetrics ?? [])]);
+  // WebKit's sendBeacon never reaches page.route, so live points cannot be read there. Nothing was
+  // read there before this change either.
+  if (page.context().browser()?.browserType().name() === "webkit") return [];
+  const sent = beacons.get(page) ?? [];
   await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
-  await page.waitForTimeout(100);
-  return [...beacons];
+  await expect.poll(() => sent.length).toBe(made);
+  return [...sent];
 };
 
 type Metric = "durationMs" | "settledMs";
 
 const measuredMetric = (mode: Mode): Metric => (mode === "live" ? "settledMs" : "durationMs");
 
-const measure = async (page: Page, mode: Mode, name: ActionName, scenario: Scenario) => {
-  beacons = [];
+// Event timing only reports an interaction that lasts 16 ms or more, so a fast key can leave no
+// point, and a reported key can miss its request when the key's entry starts after the request.
+// A known-over action must show one sample that includes the network time, so it keeps driving
+// until one does. The checks on that sample are unchanged.
+const measure = async (
+  page: Page,
+  mode: Mode,
+  name: ActionName,
+  scenario: Scenario,
+  needsPoint = false,
+) => {
   await open(page, mode, scenario.route);
   await scenario.setup?.(page);
   await scenario.drive(page, -1);
   const warm = (await readPoints(page, mode)).length;
-  beacons = [];
   for (let round = 0; round < RUNS; round++) await scenario.drive(page, round);
-  const points = (await readPoints(page, mode)).slice(mode === "demo" ? warm : 0);
+  let points = (await readPoints(page, mode)).slice(warm);
+  const showsNetwork = (found: ActionPoint[]) =>
+    found.some((p) => p.action === name && p[measuredMetric(mode)] >= NETWORK_MS);
+  for (let round = RUNS; needsPoint && !showsNetwork(points); round++) {
+    await scenario.drive(page, round);
+    points = (await readPoints(page, mode)).slice(warm);
+  }
   const metric = measuredMetric(mode);
   const found = points.filter((p) => p.action === name).map((p) => p[metric]);
   const durations = points.filter((p) => p.action === name).map((p) => p.durationMs);
@@ -398,17 +433,17 @@ for (const mode of ["demo", "live"] as const) {
     for (const name of ACTIONS) {
       for (const scenario of variantsOf(name)) {
         test(testName(name, scenario), async ({ page }) => {
+          const knownOver = mode === "live" ? KNOWN_OVER_LIVE[testName(name, scenario)] : undefined;
           const {
             median: medianMs,
             durationMedian,
             recorded,
-          } = await measure(page, mode, name, scenario);
+          } = await measure(page, mode, name, scenario, knownOver !== undefined);
           const limit = actionLimitMs(name);
           const ceiling = limit * TOLERANCE;
           console.log(
             `MEDIAN ${mode} ${testName(name, scenario)} duration ${durationMedian} settled ${medianMs} limit ${limit} recorded ${JSON.stringify(recorded)}`,
           );
-          const knownOver = mode === "live" ? KNOWN_OVER_LIVE[testName(name, scenario)] : undefined;
           if (knownOver !== undefined) {
             expect(
               recorded.length,
@@ -444,7 +479,7 @@ test("nav.route (cold into Review)", async ({ browser }) => {
     });
     const page = await context.newPage();
     await open(page, "demo", "/spending");
-    await page.waitForTimeout(SETTLE_WAIT_MS);
+    await page.evaluate(() => window.__ingotIdle?.());
     await page.evaluate(() => {
       window.location.hash = "/review";
     });
@@ -478,9 +513,11 @@ test.describe("attribution", () => {
             );
         }, SLOW_EVENT_MS);
         await scenario.drive(page, 0);
+        // An entry is queued when the frame after its event is presented, which can be later than
+        // the app's idle check, so ask again until it shows.
         await expect
-          .poll(async () => (await readPoints(page, "demo")).map((p) => p.action).includes(name))
-          .toBe(true);
+          .poll(async () => (await readPoints(page, "demo")).map((p) => p.action))
+          .toContain(name);
       });
     }
   }
