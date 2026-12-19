@@ -114,7 +114,7 @@ export const TagEditor = ({
           if (e.key === "Escape" && options.length) {
             e.stopPropagation();
             setText("");
-          } else if (e.key === "Enter") {
+          } else if (e.key === "Enter" && !e.nativeEvent.isComposing) {
             e.preventDefault();
             pick(options[index]);
           } else if (e.key === "ArrowDown" && options.length) {

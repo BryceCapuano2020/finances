@@ -40,7 +40,7 @@ export const CategoryPicker = ({
             e.stopPropagation();
             onClose();
             restoreFocus(opener.current);
-          } else if (e.key === "Enter") {
+          } else if (e.key === "Enter" && !e.nativeEvent.isComposing) {
             e.preventDefault();
             const pick = matches[index];
             if (pick) onPick(pick);

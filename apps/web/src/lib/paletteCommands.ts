@@ -1,4 +1,5 @@
 import type { Account, Category } from "@finances/core";
+import { squash } from "./fuzzy.ts";
 import { rowTitle, type Transaction } from "./merchant.ts";
 import type { PaletteData, PaletteItem } from "./palette.ts";
 
@@ -13,8 +14,6 @@ export type PaletteCommand =
       merchant: string;
       category: string;
     };
-
-const squash = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 const pick = <T>(items: T[], name: (item: T) => string, text: string): T | undefined => {
   const q = squash(text);

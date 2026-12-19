@@ -78,18 +78,24 @@ export const CommandPalette = ({ onClose }: { onClose: () => void }) => {
               } else if (e.key === "ArrowUp") {
                 e.preventDefault();
                 setActive(Math.max(0, index - 1));
-              } else if (e.key === "Tab" && ghost) {
+              } else if (e.key === "Tab" && !e.shiftKey && ghost) {
                 e.preventDefault();
                 setText(ghost);
                 setActive(0);
-              } else if (e.key === "Enter") {
+              } else if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                 const pick = results[index];
                 if (pick) go(pick);
               }
             }}
           />
         </div>
-        <div className="palette-list" id={listId} role="listbox" aria-label="Results">
+        <div
+          className="palette-list"
+          id={listId}
+          role="listbox"
+          aria-label="Results"
+          onMouseDown={(e) => e.preventDefault()}
+        >
           {results.map((r, i) => (
             <button
               key={paletteKey(r)}
