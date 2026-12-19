@@ -11,6 +11,7 @@ import { displayName } from "../../lib/merchant.ts";
 import { needsReviewCount } from "../../lib/reviewCount.ts";
 import { ruleFromTransaction, ruleMatches } from "../../lib/rules.ts";
 import { applyTxPatch, type TxPatch } from "../../lib/transactionPatch.ts";
+import { inBackground } from "../../telemetry/index.ts";
 import { type ReviewItem, type ReviewTransaction, reviewQueue } from "./contract.ts";
 import { coveringRule } from "./covered.ts";
 import { nextCursor, restoreCursor, type SavedCursor } from "./cursor.ts";
@@ -175,7 +176,7 @@ export const useReview = () => {
     const provisional: Rule = { id: `local-${Date.now()}`, ...body };
     const saved: Promise<Rule> = demo
       ? Promise.resolve(provisional)
-      : postJson<Rule>("/api/rules", body);
+      : inBackground(() => postJson<Rule>("/api/rules", body));
     const pending = editSnapshot(
       (s) => saveRule(s, provisional),
       () =>

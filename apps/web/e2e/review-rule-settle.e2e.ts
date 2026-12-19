@@ -1,0 +1,61 @@
+import type { ActionPoint } from "@finances/core";
+import { expect, test } from "@playwright/test";
+import { openLive, respond } from "./liveApi.ts";
+
+test.use({ timezoneId: "UTC" });
+
+const SLOW_MS = 40;
+const WRITE_MS = 400;
+const ROUNDS = 3;
+
+test("review writes are background requests, so the user never waits on them", async ({ page }) => {
+  const beacons: ActionPoint[] = [];
+  await openLive(page, "/review", {
+    "PATCH /api/transactions/*": respond(200),
+  });
+  await page.route("**/api/**", async (r) => {
+    const { pathname } = new URL(r.request().url());
+    if (pathname === "/api/metrics") {
+      const body = r.request().postData();
+      if (body) beacons.push(...(JSON.parse(body) as ActionPoint[]));
+      return r.fulfill({ status: 204 });
+    }
+    if (r.request().method() !== "GET") await new Promise((done) => setTimeout(done, WRITE_MS));
+    return r.fallback();
+  });
+  await page.locator("main h1").waitFor();
+  const title = page.locator(".rv-card h2");
+  const foot = page.locator(".rv-foot");
+  const changes = async (act: () => Promise<void>) => {
+    const before = await title.innerText();
+    await act();
+    await expect(title).not.toHaveText(before);
+  };
+  await changes(() => foot.getByRole("button", { name: "Next" }).click());
+  await changes(() => foot.getByRole("button", { name: "Next" }).click());
+  await page.evaluate((ms) => {
+    for (const type of ["click", "keydown"])
+      document.addEventListener(
+        type,
+        () => {
+          const until = performance.now() + ms;
+          while (performance.now() < until);
+        },
+        true,
+      );
+  }, SLOW_MS);
+  for (let round = 0; round < ROUNDS; round++) {
+    await changes(() => page.keyboard.press("r"));
+    await changes(() => foot.getByRole("button", { name: "Undo" }).click());
+  }
+  await expect
+    .poll(async () => {
+      await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+      return beacons.filter((p) => p.requests > 0).length;
+    })
+    .toBeGreaterThan(0);
+  for (const point of beacons.filter((p) => p.requests > 0)) {
+    expect(point.backgroundRequests, point.action).toBe(point.requests);
+    expect(point.settledMs, point.action).toBeLessThan(WRITE_MS);
+  }
+});
