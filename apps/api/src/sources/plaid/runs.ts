@@ -77,6 +77,16 @@ export const syncRuns = (db: D1Database) => ({
       .all<Row>();
     return results.map(toRun);
   },
+  /** Every run of the item, undone or not: a redo brings an undone run's rows back without clearing `undone_at`. */
+  async all(itemId: string): Promise<SyncRun[]> {
+    const { results } = await db
+      .prepare(
+        "SELECT * FROM plaid_sync_runs WHERE item_id = ? ORDER BY started_at DESC, rowid DESC",
+      )
+      .bind(itemId)
+      .all<Row>();
+    return results.map(toRun);
+  },
   async finishedSince(stamp: string): Promise<SyncRun[]> {
     const { results } = await db
       .prepare(

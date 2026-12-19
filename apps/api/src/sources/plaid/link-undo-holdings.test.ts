@@ -27,8 +27,9 @@ const failing = (db: D1Database, when: string) =>
     },
   });
 
-const world = async () => {
-  const db = testD1();
+const world = async () => worldOn(testD1());
+
+const worldOn = async (db: D1Database) => {
   const fake = fakePlaid();
   const exec = executionCtx();
   const routes = plaidRoutes({ fetch: fake.fetchFn, now: () => NOW });
@@ -57,6 +58,16 @@ const everything = async (db: D1Database) => ({
   holdings: (await db.prepare("SELECT * FROM holdings ORDER BY account_id, symbol").all()).results,
   transactions: (await db.prepare("SELECT COUNT(*) AS n FROM transactions").first<{ n: number }>())
     ?.n,
+});
+
+const plaidRows = async (db: D1Database) => ({
+  item: await db
+    .prepare("SELECT status, cursor, link_error FROM plaid_items WHERE item_id = 'item-1'")
+    .first(),
+  itemAccounts: (await db.prepare("SELECT * FROM plaid_item_accounts ORDER BY account_id").all())
+    .results,
+  rawAccounts: (await db.prepare("SELECT * FROM plaid_raw_accounts ORDER BY account_id").all())
+    .results,
 });
 
 const itemState = (db: D1Database) =>
@@ -110,4 +121,56 @@ it("finishes an item the old undo left half undone", async () => {
   expect(await itemState(db)).toEqual({ status: "preview", cursor: null });
   expect((await send("/items/item-1/confirm", { matches: {} })).status).toBe(202);
   expect((await everything(db)).holdings).toHaveLength(2);
+});
+
+it("removes raw accounts on undo, and redo restores the item, its accounts and raw rows", async () => {
+  const db = testD1();
+  const { send } = await worldOn(db);
+  const linked = await plaidRows(db);
+  expect(linked.item).toMatchObject({ status: "live" });
+  expect(linked.itemAccounts.length).toBeGreaterThan(0);
+  expect(linked.rawAccounts.length).toBeGreaterThan(0);
+  expect((await send("/runs/link:item-1/undo", {})).status).toBe(200);
+  expect(await plaidRows(db)).toEqual({
+    item: { status: "preview", cursor: null, link_error: null },
+    itemAccounts: [],
+    rawAccounts: [],
+  });
+  const ledger = d1Ledger(db, () => NOW.toISOString());
+  const undoBatches = await db
+    .prepare("SELECT id FROM change_batches WHERE undoes IS NOT NULL ORDER BY seq DESC")
+    .all<{ id: string }>();
+  for (const { id } of undoBatches.results) await ledger.undoChange(id, false);
+  expect(await plaidRows(db)).toEqual(linked);
+});
+
+const redoAll = async (db: D1Database) => {
+  const ledger = d1Ledger(db, () => NOW.toISOString());
+  const undoBatches = await db
+    .prepare(
+      "SELECT id FROM change_batches WHERE undoes IS NOT NULL AND undone_by IS NULL ORDER BY seq DESC",
+    )
+    .all<{ id: string }>();
+  for (const { id } of undoBatches.results) await ledger.undoChange(id, false);
+};
+
+it("does not bring back connection rows of a discarded item on redo", async () => {
+  const db = testD1();
+  const { send } = await worldOn(db);
+  expect((await send("/runs/link:item-1/undo", {})).status).toBe(200);
+  expect((await send("/items/item-1/discard", {})).status).toBe(200);
+  await redoAll(db);
+  expect(await plaidRows(db)).toEqual({ item: null, itemAccounts: [], rawAccounts: [] });
+});
+
+it("undoes a link again after a redo", async () => {
+  const db = testD1();
+  const { send, before } = await worldOn(db);
+  expect((await send("/runs/link:item-1/undo", {})).status).toBe(200);
+  await redoAll(db);
+  expect(await itemState(db)).toMatchObject({ status: "live" });
+  expect((await send("/runs/link:item-1/undo", {})).status).toBe(200);
+  expect(await itemState(db)).toEqual({ status: "preview", cursor: null });
+  expect(await plaidRows(db)).toMatchObject({ itemAccounts: [], rawAccounts: [] });
+  expect((await everything(db)).tables).toEqual(before.tables);
 });

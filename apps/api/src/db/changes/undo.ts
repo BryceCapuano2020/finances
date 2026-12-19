@@ -1,5 +1,6 @@
 import { type ChangeBatch, type ChangeRow, inverseRows, isStale } from "@finances/core";
-import { byKeys, type ChangeLog, capture } from "./capture.ts";
+import { byKeys, type Capture, type ChangeLog, capture } from "./capture.ts";
+import { orphanedRows } from "./orphans.ts";
 import { changeBatch, parseRecord, type StoredRow, storedRows, toChangeRows } from "./read.ts";
 import { type Restore, restoreStatements } from "./restore.ts";
 import { snapshotSql, storedKeys } from "./snapshot.ts";
@@ -57,8 +58,10 @@ const splitStale = async (db: D1Database, id: string, overlay: Overlay) => {
   const current = await currentRecords(db, id, rows);
   const now = (r: StoredRow) =>
     overlay.has(rowKey(r)) ? overlay.get(rowKey(r)) : current.get(rowKey(r));
+  const orphans = new Set(await orphanedRows(db, rows));
   const stale = (r: StoredRow) =>
     r.tbl === RETIRED_TABLE ||
+    orphans.has(r) ||
     isStale(parseRecord(r.before_json), parseRecord(r.after_json), parseRecord(now(r) ?? null));
   return { fresh: rows.filter((r) => !stale(r)), skipped: rows.filter(stale) };
 };
@@ -132,18 +135,25 @@ const dependentsOf = (db: D1Database, fresh: StoredRow[]) => {
   };
 };
 
+export interface LoggedWrites {
+  captures: Capture[];
+  statements: D1PreparedStatement[];
+}
+
 export const undoStatements = (
   db: D1Database,
   log: ChangeLog,
   { batch, fresh }: UndoPlan,
   undoId: string,
+  extra: LoggedWrites = { captures: [], statements: [] },
 ) => {
   const dependents = dependentsOf(db, fresh);
   return log.logged(
-    [...keysOf(fresh), ...dependents.captures],
+    [...keysOf(fresh), ...dependents.captures, ...extra.captures],
     [
       ...dependents.deletes,
       ...restoreStatements(db, fresh.map(toRestore)),
+      ...extra.statements,
       db.prepare("UPDATE change_batches SET undone_by = ? WHERE id = ?").bind(undoId, batch.id),
       db.prepare("UPDATE change_batches SET undone_by = NULL WHERE undone_by = ?").bind(batch.id),
     ],

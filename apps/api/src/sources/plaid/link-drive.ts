@@ -1,4 +1,5 @@
 import type { ChangeRow } from "@finances/core";
+import { byKey, capture } from "../../db/changes/index.ts";
 import { d1Ledger } from "../../db/ledger.ts";
 import type { PlaidItems } from "./items.ts";
 import { advanceLink, type ConfirmDeps, linkSession } from "./link-confirm.ts";
@@ -10,6 +11,8 @@ const LOCK_MINUTES = 2;
 
 const linkLock = (itemId: string) => `link:${itemId}`;
 
+const ITEM_ACCOUNTS = "SELECT account_id AS k0 FROM plaid_item_accounts WHERE item_id = ?";
+
 export const undoLink = async (
   db: D1Database,
   itemId: string,
@@ -17,22 +20,36 @@ export const undoLink = async (
   error: string | null = null,
 ) => {
   const runs = syncRuns(db);
-  const pending = await runs.pending(itemId);
+  const known = await runs.all(itemId);
   const outcome = await d1Ledger(db, () => stamp).undoSession(
-    [...pending.map((run) => run.id), linkSession(itemId)],
+    [...known.map((run) => run.id), linkSession(itemId)],
     {
       allowSync: true,
       alsoWhenStale: true,
       also: [
-        ...pending.map((run) => runs.undone(run.id, stamp)),
+        ...known.map((run) => runs.undone(run.id, stamp)),
         db.prepare("DELETE FROM plaid_link_steps WHERE item_id = ?").bind(itemId),
-        db.prepare("DELETE FROM plaid_item_accounts WHERE item_id = ?").bind(itemId),
-        db
-          .prepare(
-            "UPDATE plaid_items SET status = 'preview', cursor = NULL, link_error = ?, updated_at = ? WHERE item_id = ?",
-          )
-          .bind(error, stamp, itemId),
       ],
+      logged: {
+        captures: [
+          byKey("plaid_items", itemId),
+          capture("plaid_item_accounts", ITEM_ACCOUNTS, itemId),
+          capture("plaid_raw_accounts", ITEM_ACCOUNTS, itemId),
+        ],
+        statements: [
+          db
+            .prepare(
+              "DELETE FROM plaid_raw_accounts WHERE account_id IN (SELECT account_id FROM plaid_item_accounts WHERE item_id = ?)",
+            )
+            .bind(itemId),
+          db.prepare("DELETE FROM plaid_item_accounts WHERE item_id = ?").bind(itemId),
+          db
+            .prepare(
+              "UPDATE plaid_items SET status = 'preview', cursor = NULL, link_error = ?, updated_at = ? WHERE item_id = ?",
+            )
+            .bind(error, stamp, itemId),
+        ],
+      },
     },
   );
   const skipped: ChangeRow[] = [];

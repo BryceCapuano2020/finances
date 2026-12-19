@@ -76,12 +76,12 @@ describe("commandRunner", () => {
       plan: () => ({
         ok: true,
         plan: {
-          ops: [{ kind: "delete", table: "plaid_items", key: { item_id: "x" } }],
+          ops: [{ kind: "delete", table: "plaid_locks", key: { name: "x" } }],
           preview: [],
         },
       }),
     } as unknown as Command<null>;
-    await expect(ledger.run(rogue, null)).rejects.toThrow("untracked table plaid_items");
+    await expect(ledger.run(rogue, null)).rejects.toThrow("untracked table plaid_locks");
   });
 
   it("is undone by the change log", async () => {

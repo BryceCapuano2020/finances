@@ -1,7 +1,7 @@
 import type { ChangeRecord, Command, Op } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { makeInsight } from "../../../test/builders.ts";
-import { changeFixture, dump } from "../../../test/changes/fixture.ts";
+import { changeFixture, dump as dumpLedger } from "../../../test/changes/fixture.ts";
 import type { OverridableLedger } from "../ledger.ts";
 import { TRACKED, tracked } from "./tracked.ts";
 
@@ -122,6 +122,25 @@ const ROWS: Record<string, Row> = {
     key: { plaid_account_id: "p1" },
     values: { item_id: "item1", monarch_account_id: "a1", confirmed_at: STAMP },
   },
+  plaid_items: {
+    key: { item_id: "item1" },
+    values: {},
+    owned: (l) =>
+      l.run(
+        write({
+          kind: "update",
+          table: "plaid_items",
+          key: { item_id: "item1" },
+          values: { status: "live", cursor: "c1" },
+        }),
+        null,
+      ),
+  },
+  plaid_item_accounts: { key: { account_id: "plaid:p1" }, values: { item_id: "item1" } },
+  plaid_raw_accounts: {
+    key: { account_id: "plaid:p1" },
+    values: { json: "{}", updated_at: STAMP },
+  },
   saved_filters: { key: { id: "f1" }, values: { name: "Buses", query_json: "{}" } },
   budget_settings: {
     key: { id: 1 },
@@ -154,11 +173,23 @@ const write = (op: Op): Command<null> => ({
   plan: () => ({ ok: true, plan: { ops: [op], preview: [] } }),
 });
 
+const dump = (db: D1Database) =>
+  dumpLedger(
+    db,
+    TRACKED.map((t) => t.table),
+  );
+
 const seeded = async () => {
   const fixture = await changeFixture();
   const { db, ledger } = fixture;
   await ledger.saveInsights([makeInsight()]);
-  await db.prepare("INSERT INTO tags (id, name) VALUES ('g0', 'Seeded')").run();
+  await db.batch([
+    db.prepare("INSERT INTO tags (id, name) VALUES ('g0', 'Seeded')"),
+    db.prepare(
+      `INSERT INTO plaid_items (item_id, institution_name, access_token_enc, status, created_at, updated_at)
+       VALUES ('item1', 'Test Bank', 'x', 'preview', '${STAMP}', '${STAMP}')`,
+    ),
+  ]);
   return fixture;
 };
 

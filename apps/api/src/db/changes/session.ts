@@ -1,7 +1,14 @@
 import { type ChangeBatch, type ChangeRow, inverseRows, netOutSession } from "@finances/core";
 import type { ChangeLog } from "./capture.ts";
 import { changeBatch, toChangeRows } from "./read.ts";
-import { type Overlay, planUndo, type UndoOptions, type UndoPlan, undoStatements } from "./undo.ts";
+import {
+  type LoggedWrites,
+  type Overlay,
+  planUndo,
+  type UndoOptions,
+  type UndoPlan,
+  undoStatements,
+} from "./undo.ts";
 
 export type SessionUndoOutcome =
   | { kind: "missing" }
@@ -14,6 +21,8 @@ export type SessionUndoOutcome =
 export interface SessionUndoOptions extends UndoOptions {
   /** Written in the same D1 batch as the undo, so both land or neither does. */
   also?: D1PreparedStatement[];
+  /** Logged with the last undo of the session, so redoing it restores them. Written like `also` when nothing is undone. */
+  logged?: LoggedWrites;
   /** Writes `also` even when every row of the session was stale. */
   alsoWhenStale?: boolean;
   /** Plans the whole session as one undo would, writes nothing and returns the rows it would restore. */
@@ -49,6 +58,7 @@ export const undoSession = async (
   sessionId: string | string[],
   {
     also = [],
+    logged,
     alsoWhenStale = false,
     allowBatch,
     dryRun = false,
@@ -87,9 +97,13 @@ export const undoSession = async (
   }
   const undoIds = plans.map(() => crypto.randomUUID());
   const nothingRestored = !plans.length && skipped.length > 0;
+  const last = plans.length - 1;
+  const unlogged = [...also, ...(plans.length ? [] : (logged?.statements ?? []))];
   const statements = [
-    ...plans.flatMap((plan, i) => undoStatements(db, log, plan, undoIds[i] ?? "")),
-    ...(nothingRestored && !alsoWhenStale ? [] : also),
+    ...plans.flatMap((plan, i) =>
+      undoStatements(db, log, plan, undoIds[i] ?? "", i === last ? logged : undefined),
+    ),
+    ...(nothingRestored && !alsoWhenStale ? [] : unlogged),
   ];
   if (statements.length) await db.batch(statements);
   if (!all.length) return { kind: "missing" };
