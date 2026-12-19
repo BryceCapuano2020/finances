@@ -1,10 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const fakeWindow = () => {
+const fakeWindow = (start = "#/spending/transactions") => {
   const writes: { kind: string; url: string; state: unknown }[] = [];
-  const entries: { url: string; state: unknown }[] = [
-    { url: "#/spending/transactions", state: null },
-  ];
+  const entries: { url: string; state: unknown }[] = [{ url: start, state: null }];
   let at = 0;
   const location = {
     get hash() {
@@ -28,15 +26,24 @@ const fakeWindow = () => {
       at = Math.max(0, at - 1);
     },
   };
-  return { window: { location, history, dispatchEvent: () => true }, writes };
+  const handlers = new Map<string, () => void>();
+  const addEventListener = (type: string, fn: () => void) => handlers.set(type, fn);
+  const doc = { visibilityState: "visible", addEventListener };
+  return {
+    window: { location, history, dispatchEvent: () => true, addEventListener },
+    document: doc,
+    handlers,
+    writes,
+  };
 };
 
-const load = async () => {
-  const fake = fakeWindow();
+const load = async (start?: string) => {
+  const fake = fakeWindow(start);
   vi.stubGlobal("window", fake.window);
+  vi.stubGlobal("document", fake.document);
   vi.resetModules();
   const router = await import("./router.ts");
-  return { ...router, writes: fake.writes, win: fake.window };
+  return { ...router, writes: fake.writes, win: fake.window, fake };
 };
 
 const tx = (id: string) => new URLSearchParams({ tx: id });
@@ -106,5 +113,42 @@ describe("setParams", () => {
     expect(win.location.hash).toBe("#/wealth");
     expect(writes.map((w) => w.url)).not.toContain("#/spending/transactions?tx=t2");
     expect(readLocation().path).toBe("/wealth");
+  });
+
+  it("writes a pending replace on pagehide", async () => {
+    const { setParams, win, fake } = await load();
+    setParams(tx("t1"), "replace");
+    setParams(tx("t2"), "replace");
+    expect(win.location.hash).toBe("#/spending/transactions?tx=t1");
+    fake.handlers.get("pagehide")?.();
+    expect(win.location.hash).toBe("#/spending/transactions?tx=t2");
+  });
+
+  it("writes a pending replace when the page turns hidden", async () => {
+    const { setParams, win, fake } = await load();
+    setParams(tx("t1"), "replace");
+    setParams(tx("t2"), "replace");
+    fake.document.visibilityState = "visible";
+    fake.handlers.get("visibilitychange")?.();
+    expect(win.location.hash).toBe("#/spending/transactions?tx=t1");
+    fake.document.visibilityState = "hidden";
+    fake.handlers.get("visibilitychange")?.();
+    expect(win.location.hash).toBe("#/spending/transactions?tx=t2");
+  });
+
+  it("applies a deferred replace that a reload left behind", async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+      removeItem: (k: string) => store.delete(k),
+    });
+    const first = await load();
+    first.setParams(tx("t1"), "replace");
+    first.setParams(tx("t2"), "replace");
+    const reloaded = await load("#/spending/transactions?tx=t1");
+    expect(reloaded.win.location.hash).toBe("#/spending/transactions?tx=t2");
+    const later = await load("#/spending/transactions?tx=t1");
+    expect(later.win.location.hash).toBe("#/spending/transactions?tx=t1");
   });
 });

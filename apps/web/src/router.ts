@@ -14,6 +14,34 @@ let pending: { from: string; to: string; state: HistoryState } | null = null;
 let pendingTimer: ReturnType<typeof setTimeout> | undefined;
 let lastReplaceAt = Number.NEGATIVE_INFINITY;
 
+const PENDING_KEY = "pendingReplace";
+const RELOAD_WINDOW_MS = 3000;
+
+// A reload starts from the address bar URL before our deferred write lands, so every deferred
+// replace is also kept in sessionStorage for a few seconds and applied on the next load.
+const stash = (write: NonNullable<typeof pending>): void => {
+  try {
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ...write, at: Date.now() }));
+  } catch {
+    // storage is only a reload safety net
+  }
+};
+
+const restorePending = (): void => {
+  try {
+    const raw = sessionStorage.getItem(PENDING_KEY);
+    if (!raw) return;
+    sessionStorage.removeItem(PENDING_KEY);
+    const write = JSON.parse(raw) as NonNullable<typeof pending> & { at: number };
+    if (Date.now() - write.at < RELOAD_WINDOW_MS && write.from === window.location.hash)
+      window.history.replaceState(write.state ?? null, "", write.to);
+  } catch {
+    // ignore unreadable storage
+  }
+};
+
+if (typeof window !== "undefined") restorePending();
+
 const currentHash = (): string =>
   pending && pending.from === window.location.hash ? pending.to : window.location.hash;
 
@@ -26,6 +54,17 @@ const flushParams = (): void => {
   window.history.replaceState(write.state, "", write.to);
 };
 
+let armed = false;
+
+const flushOnLeave = (): void => {
+  if (armed) return;
+  armed = true;
+  window.addEventListener("pagehide", flushParams);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushParams();
+  });
+};
+
 const replaceSoon = (url: string, state: HistoryState): void => {
   const from = pending && pending.from === window.location.hash ? pending.from : null;
   const wait = lastReplaceAt + REPLACE_GAP_MS - performance.now();
@@ -34,7 +73,9 @@ const replaceSoon = (url: string, state: HistoryState): void => {
     window.history.replaceState(state, "", url);
     return;
   }
+  flushOnLeave();
   pending = { from: from ?? window.location.hash, to: url, state };
+  stash(pending);
   clearTimeout(pendingTimer);
   pendingTimer = setTimeout(flushParams, Math.max(wait, 0));
 };
