@@ -49,13 +49,11 @@ export const definePanelFocusTests = () => {
     await page.locator(".tx-main").nth(2).focus();
     await page.keyboard.press("Enter");
     await page.locator(".drawer").waitFor();
-    await page.waitForTimeout(400);
     await page.mouse.click(200, 40);
     await expect(page.locator(".drawer")).toHaveCount(0);
-    await page.waitForTimeout(500);
-    expect(await page.evaluate(() => document.activeElement?.hasAttribute("data-tx-open"))).toBe(
-      true,
-    );
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.hasAttribute("data-tx-open")))
+      .toBe(true);
   });
 
   test("#507 deep-linked panel closes with focus on the heading", async ({ page }) => {

@@ -55,6 +55,8 @@ const checkChart = async (page: Page, mode: CashFlowModeView) => {
     } else {
       await expect(hatch, id).toHaveCount(0);
     }
+    // the fixed tab bar covers the bottom of a phone viewport, so centre the bar first
+    await nodeRect(page, id).evaluate((el) => el.scrollIntoView({ block: "center" }));
     await nodeRect(page, id).hover({ force: true });
     const tip = page.locator(".sankey-tip");
     const share = core.sharePercent === null ? "-" : `${core.sharePercent}%`;

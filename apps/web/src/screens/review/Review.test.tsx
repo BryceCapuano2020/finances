@@ -1,27 +1,36 @@
 import { renderToString } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
-import { type Data, DataContext } from "../../data.tsx";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Data } from "../../data.tsx";
 import { DEMO_TODAY, demoInsights, demoSnapshot } from "../../fixtures.ts";
-import { Review } from "./Review.tsx";
 
-const figures = vi.hoisted(() => ({ calls: 0, queue: 0 }));
-vi.mock("@finances/core", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@finances/core")>();
-  return {
-    ...actual,
-    reviewQueue: (...args: Parameters<typeof actual.reviewQueue>) => {
-      figures.queue++;
-      return actual.reviewQueue(...args);
-    },
-    headlineFigures: (...args: Parameters<typeof actual.headlineFigures>) => {
-      figures.calls++;
-      return actual.headlineFigures(...args);
-    },
-  };
+// The counters wrap core, so the screen must load core after the wrapper is in place.
+// With `--isolate=false` another file may have loaded core already, and a hoisted
+// vi.mock would then miss it. Reset modules and import the screen fresh per test.
+const figures = { calls: 0, queue: 0 };
+let Review: typeof import("./Review.tsx").Review;
+let DataContext: typeof import("../../data.tsx").DataContext;
+
+beforeEach(async () => {
+  vi.resetModules();
+  vi.doMock("@finances/core", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("@finances/core")>();
+    return {
+      ...actual,
+      reviewQueue: (...args: Parameters<typeof actual.reviewQueue>) => {
+        figures.queue++;
+        return actual.reviewQueue(...args);
+      },
+      headlineFigures: (...args: Parameters<typeof actual.headlineFigures>) => {
+        figures.calls++;
+        return actual.headlineFigures(...args);
+      },
+    };
+  });
+  // Insights reads an external store that has no server snapshot; it is not under test.
+  vi.doMock("./Insights.tsx", () => ({ Insights: () => null }));
+  ({ Review } = await import("./Review.tsx"));
+  ({ DataContext } = await import("../../data.tsx"));
 });
-
-// Insights reads an external store that has no server snapshot; it is not under test.
-vi.mock("./Insights.tsx", () => ({ Insights: () => null }));
 
 const noop = async () => {};
 const dataWith = (snapshot: ReturnType<typeof demoSnapshot>): Data =>

@@ -30,7 +30,7 @@ import { brandTransactions, coreSnapshot, type Transaction } from "../../lib/mer
 import { mergedInto } from "../../lib/mergedCategories.ts";
 import { merchantLogos } from "../../lib/objectData.ts";
 import { overLabel } from "../../lib/planView.ts";
-import { replace, setParams, useLocation } from "../../router.ts";
+import { readLocation, replace, setParams, useLocation } from "../../router.ts";
 import { PlanCell } from "../budget/PlanCell.tsx";
 import { TxDrawer } from "../cashflow/TxDrawer.tsx";
 import { DayGroup, NO_IDS } from "../transactions/DayGroup.tsx";
@@ -147,7 +147,7 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
     queueMicrotask(() => {
       if (variant === "page") replace(categoryHref(into));
       else {
-        const next = new URLSearchParams(window.location.hash.split("?")[1] ?? "");
+        const next = new URLSearchParams(readLocation().params);
         next.set(panelKey({ kind: "category" }), into);
         setParams(next, "replace");
       }

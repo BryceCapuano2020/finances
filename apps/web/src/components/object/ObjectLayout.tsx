@@ -61,7 +61,13 @@ const CountUp = ({ cents, net }: { cents: number; net: boolean }) => {
 const expand = (e: MouseEvent<HTMLAnchorElement>, href: string) => {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
   e.preventDefault();
-  const go = () => flushSync(() => navigate(href));
+  const head = e.currentTarget.closest<HTMLElement>(".obj-head");
+  const go = () => {
+    // The old snapshot is already taken. Drop the name so the lingering drawer
+    // head and the new page head never share it.
+    if (head) head.style.viewTransitionName = "none";
+    flushSync(() => navigate(href));
+  };
   if (!document.startViewTransition || reduced()) go();
   else document.startViewTransition(go);
 };

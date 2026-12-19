@@ -131,19 +131,20 @@ test.describe("shell bugs at 1440", () => {
   test("switching rules keeps the clicked row under the cursor", async ({ page }) => {
     await openDemo(page, "/settings/rules");
     const [a, , c] = (await mainRules(page)) as string[];
+    const top = () => rule(page, c ?? "").evaluate((el) => el.getBoundingClientRect().top);
     await rule(page, a ?? "")
       .locator(".rule-when")
       .click();
     await expect(editor(page)).toBeVisible();
-    await rule(page, c ?? "").scrollIntoViewIfNeeded();
-    const before = (await rule(page, c ?? "").boundingBox())?.y ?? 0;
+    // Centre the row so the new editor's focused field is already on screen. At the bottom edge
+    // WebKit scrolls the page a moment later to reveal that field, which is not a layout shift.
+    await rule(page, c ?? "").evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const before = await top();
     await rule(page, c ?? "")
       .locator(".rule-when")
       .click();
     await expect(editor(page)).toBeVisible();
-    await expect
-      .poll(async () => Math.abs(((await rule(page, c ?? "").boundingBox())?.y ?? 0) - before))
-      .toBeLessThan(2);
+    await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThan(2);
   });
 
   test("Back after closing the editor does not reopen an earlier one", async ({ page }) => {

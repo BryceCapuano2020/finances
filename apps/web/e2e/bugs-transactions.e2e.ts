@@ -129,9 +129,15 @@ test.describe("transactions bug round", () => {
     await openDemo(page, route);
     await page.locator(".tx-main").first().click();
     await page.keyboard.press("Escape");
+    const sel = page.locator(".tx-block.sel");
+    await expect(sel).toHaveCount(1);
+    const start = (await sel.getAttribute("data-tx-id")) ?? "";
     await page.keyboard.press("j");
+    await expect(sel).not.toHaveAttribute("data-tx-id", start);
+    const second = await sel.getAttribute("data-tx-id");
     await page.keyboard.press("j");
-    const id = await page.locator(".tx-block.sel").getAttribute("data-tx-id");
+    await expect(sel).not.toHaveAttribute("data-tx-id", second ?? "");
+    const id = await sel.getAttribute("data-tx-id");
     await page.keyboard.press("Enter");
     await expect(page.locator(".drawer")).toBeVisible();
     await expect(page.locator(".tx-block.sel")).toHaveAttribute("data-tx-id", id ?? "");

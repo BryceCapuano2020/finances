@@ -39,7 +39,7 @@ const WIDE_NODE = 12;
 const NARROW_NODE = 8;
 const BASE_HEIGHT = 420;
 const WIDE_SLOT = 36;
-const NARROW_SLOT = 44;
+const NARROW_SLOT = 50;
 const LINE = 15;
 const LABEL_HIT = 100;
 const MAX_NAME_LINES = 2;
@@ -160,7 +160,7 @@ export const SankeyChart = ({
   const W = Math.max(MIN_WIDTH, measured);
   const narrow = W < NARROW;
   const NODE = narrow ? NARROW_NODE : WIDE_NODE;
-  const SLOT = narrow ? NARROW_SLOT : WIDE_SLOT;
+  const SLOT_H = narrow ? NARROW_SLOT : WIDE_SLOT;
   const linkHit = narrow ? NARROW_LINK_HIT : LINK_HIT;
   const label = measureWith(NARROW_FONT, 400);
   const value = measureWith(NARROW_FONT, 600);
@@ -189,7 +189,7 @@ export const SankeyChart = ({
     height: BASE_HEIGHT,
     nodeWidth: NODE,
     gap: 14,
-    slot: SLOT,
+    slot: SLOT_H,
     ...(spans && { spans }),
   });
   const H = layout.height + 12;
@@ -231,13 +231,13 @@ export const SankeyChart = ({
     return new DOMPoint((e.clientX - box.left) * scale, (e.clientY - box.top) * scale);
   };
   const hitBox = (n: PlacedNode) => {
-    const mid = n.h >= SLOT + 8 ? n.y + n.h / 2 : n.y + SLOT / 2;
-    const tall = narrow && n.h > SLOT;
+    const mid = n.h >= SLOT_H + 8 ? n.y + n.h / 2 : n.y + SLOT_H / 2;
+    const tall = narrow && n.h > SLOT_H;
     return {
       left: n.x - 6,
       right: n.x + NODE + 14 + hitOf(n),
-      top: tall ? mid - SLOT / 2 : n.y,
-      bottom: tall ? mid + SLOT / 2 : n.y + Math.max(n.h, SLOT),
+      top: tall ? mid - SLOT_H / 2 : n.y,
+      bottom: tall ? mid + SLOT_H / 2 : n.y + Math.max(n.h, SLOT_H),
     };
   };
   const drawnAt = (svg: SVGSVGElement, p: DOMPoint): PlacedNode | undefined =>
@@ -285,7 +285,7 @@ export const SankeyChart = ({
     const cost = (n: PlacedNode) =>
       Math.hypot(
         gapTo(p.x, n.x - 6, n.x + NODE + 14 + hitOf(n)),
-        gapTo(p.y, n.y, n.y + Math.max(n.h, SLOT)),
+        gapTo(p.y, n.y, n.y + Math.max(n.h, SLOT_H)),
       ) *
         1000 +
       Math.abs(p.x - (n.x + NODE / 2));
@@ -395,7 +395,7 @@ export const SankeyChart = ({
           const fill = tintOf(tone, n.kind);
           const ratio = n.projectedFill;
           const x = n.x + NODE + (narrow ? LABEL_GAP : 8);
-          const y = n.h >= SLOT + 8 ? n.y + n.h / 2 : n.y + SLOT / 2;
+          const y = n.h >= SLOT_H + 8 ? n.y + n.h / 2 : n.y + SLOT_H / 2;
           const change = tone ? (figure(n.id)?.changeCents ?? null) : null;
           const hit = hitBox(n);
           const semantics = (node: FlowNode) =>

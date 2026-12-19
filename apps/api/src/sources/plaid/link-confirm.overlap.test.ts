@@ -223,6 +223,18 @@ describe("Confirm pressed twice fast", () => {
   });
 });
 
+describe("Confirm planned from a preview the first press already left", () => {
+  it("joins the first press instead of refusing", async () => {
+    const world = await overlapWorld();
+    const stale = await world.items.get("item-1");
+    if (!stale) throw new Error("no item");
+    const body = await world.confirmBody();
+    expect(await startLink(world.deps(), stale, body)).toEqual({ ok: true });
+    await driveLink(world.deps(), "item-1", Infinity);
+    expect(await startLink(world.deps(), stale, body)).toEqual({ ok: true });
+  });
+});
+
 describe("Undo of the link session", () => {
   it("restores the ledger and puts the item back in preview", async () => {
     const world = await overlapWorld();

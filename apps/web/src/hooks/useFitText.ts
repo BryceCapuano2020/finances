@@ -36,8 +36,21 @@ export const useFitText = (ref: RefObject<HTMLElement | null>, text: string) => 
     const el = ref.current;
     if (!el) return;
     fit(el, text);
-    const observer = new ResizeObserver(() => fit(el, text));
+    let frame = 0;
+    let width = el.getBoundingClientRect().width;
+    // Fit after delivery: resizing the observed element inside the callback makes
+    // WebKit raise "ResizeObserver loop completed with undelivered notifications".
+    const observer = new ResizeObserver((entries) => {
+      const next = entries[0]?.contentRect.width ?? width;
+      if (next === width) return;
+      width = next;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => fit(el, text));
+    });
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, [ref, text]);
 };

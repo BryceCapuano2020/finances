@@ -1,15 +1,14 @@
 import "./roomStyles.ts";
-import { StrictMode } from "react";
+import { StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
+import { Lazy, lazyPart } from "./components/lazyPart.tsx";
 import { connectRequestId } from "./lib/connections.ts";
 import { installKeyGate } from "./lib/keyGate.ts";
 import { isOauthReturn } from "./lib/plaidLinkStash.ts";
 import { reloadOnceOnline } from "./lib/reload.ts";
 import { loadRoom, roomOf } from "./rooms.tsx";
 import { readLocation } from "./router.ts";
-import { Connect } from "./screens/connect/Connect.tsx";
-import { OauthReturn } from "./screens/connect/OauthReturn.tsx";
 import { initTelemetry } from "./telemetry/index.ts";
 import "@fontsource-variable/inter";
 import "./styles.css";
@@ -29,11 +28,20 @@ window.addEventListener("vite:preloadError", (event) => {
 
 const requestId = connectRequestId(window.location.pathname);
 
+const connect = lazyPart(() => import("./screens/connect/Connect.tsx").then((m) => m.Connect));
+const oauthReturn = lazyPart(() =>
+  import("./screens/connect/OauthReturn.tsx").then((m) => m.OauthReturn),
+);
+
 const page = () => {
-  if (isOauthReturn(window.location.pathname)) return <OauthReturn />;
-  if (requestId) return <Connect requestId={requestId} />;
+  if (isOauthReturn(window.location.pathname)) return <Lazy part={oauthReturn} props={{}} />;
+  if (requestId) return <Lazy part={connect} props={{ requestId }} />;
   loadRoom(roomOf(readLocation().path)).catch(() => undefined);
   return <App />;
 };
 
-createRoot(root).render(<StrictMode>{page()}</StrictMode>);
+createRoot(root).render(
+  <StrictMode>
+    <Suspense fallback={null}>{page()}</Suspense>
+  </StrictMode>,
+);

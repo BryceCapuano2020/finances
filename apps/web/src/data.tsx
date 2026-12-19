@@ -135,11 +135,15 @@ const optional = <T,>(request: Promise<T>, fallback: T): Promise<T> =>
     return fallback;
   });
 
-const loadLive = async (backfill: boolean): Promise<Loaded> => {
+/** Saved filters are optional. Screens never wait for them: `loadLive` carries the current ones. */
+const fetchSavedFilters = (): Promise<SavedFilter[] | null> =>
+  optional<SavedFilter[] | null>(getJson<SavedFilter[]>("/api/saved-filters"), null);
+
+const loadLive = async (backfill: boolean, savedFilters: SavedFilter[]): Promise<Loaded> => {
   const today = todayIso(new Date(), TIME_ZONE);
   const historyFrom = historyStart(today);
   const range = `from=${historyFrom}&to=${today}`;
-  const [snapshot, insights, syncs, netWorth, banks, savedFilters] = await Promise.all([
+  const [snapshot, insights, syncs, netWorth, banks] = await Promise.all([
     getJson<CoreSnapshot>(`/api/snapshot?${range}`).then(brandSnapshot),
     getJson<Insight[]>("/api/insights"),
     getJson<SyncStatus>("/api/sync-status"),
@@ -151,7 +155,6 @@ const loadLive = async (backfill: boolean): Promise<Loaded> => {
         return { items: [] as PlaidItem[], failed: true };
       },
     ),
-    optional(getJson<SavedFilter[]>("/api/saved-filters"), []),
   ]);
   return {
     snapshot,
@@ -173,7 +176,7 @@ const load = (): Promise<Loaded> => {
   const backfill = readBackfill(localStorage);
   if (new URLSearchParams(window.location.search).has("demo")) return loadDemo(backfill);
   sessionStorage.removeItem(DEMO_EDITS_KEY);
-  return loadLive(backfill);
+  return loadLive(backfill, []);
 };
 
 export const DataProvider = ({
@@ -193,13 +196,28 @@ export const DataProvider = ({
   const tracker = useRef(createWriteTracker()).current;
   const refreshes = useRef(createLatest()).current;
   const netWorthRequests = useRef(createLatest()).current;
+  const savedFilterReads = useRef(createLatest()).current;
 
   const commit = useCallback((data: Loaded) => {
     current.current = data;
     setState({ status: "ready", data });
   }, []);
 
+  /**
+   * Fills in saved filters after the screen is up. Only the newest read may commit, so an older
+   * answer that lands first is dropped. Also drops the answer if the list changed meanwhile.
+   */
+  const syncSavedFilters = useCallback(async () => {
+    const token = savedFilterReads.next();
+    const base = current.current?.savedFilters;
+    const fetched = await fetchSavedFilters();
+    const now = current.current;
+    if (!savedFilterReads.isLatest(token)) return;
+    if (fetched && now && now.savedFilters === base) commit({ ...now, savedFilters: fetched });
+  }, [commit, savedFilterReads]);
+
   const reload = useCallback(() => {
+    savedFilterReads.next(); // a read started before this reload must not land on the new data
     current.current = null;
     setState({ status: "loading" });
     load().then(
@@ -208,6 +226,7 @@ export const DataProvider = ({
         pristine.current = data;
         shownBackfill.current = data.backfill;
         commit(data);
+        if (!data.demo) void syncSavedFilters();
       },
       (e: unknown) => {
         if (!recover(e)) {
@@ -215,7 +234,7 @@ export const DataProvider = ({
         }
       },
     );
-  }, [commit]);
+  }, [commit, syncSavedFilters, savedFilterReads]);
 
   useEffect(reload, [reload]);
 
@@ -242,7 +261,7 @@ export const DataProvider = ({
   /** Reads everything again. Returns null when a newer read has started, so the caller drops it. */
   const fetchFresh = useCallback(async (): Promise<Loaded | null> => {
     const token = refreshes.next();
-    const fresh = await loadLive(readBackfill(localStorage));
+    const fresh = await loadLive(readBackfill(localStorage), current.current?.savedFilters ?? []);
     return refreshes.isLatest(token) ? fresh : null;
   }, [refreshes]);
 
@@ -254,13 +273,14 @@ export const DataProvider = ({
       if (fresh) {
         shownBackfill.current = fresh.backfill;
         commit(fresh);
+        void syncSavedFilters();
       }
     } catch (e) {
       if (!recover(e)) throw e;
     } finally {
       setRefreshing(false);
     }
-  }, [demo, fetchFresh, commit]);
+  }, [demo, fetchFresh, commit, syncSavedFilters]);
 
   // After a failed save: read the server once no save is in flight. If that read fails too
   // (for example offline), undo the failed changes instead. Never reload the page from here.

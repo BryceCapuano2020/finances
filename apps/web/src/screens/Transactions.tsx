@@ -13,11 +13,12 @@ import { useToast } from "../components/Toast.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useEditors } from "../hooks/useEditors.ts";
+import { closeByBack } from "../lib/closeByBack.ts";
 import { dayShown } from "../lib/countedList.ts";
 import { monthLabel } from "../lib/dates.ts";
 import { formatNet } from "../lib/format.ts";
 import { groupByDay } from "../lib/groupByDay.ts";
-import { paramsToQuery, queryToParams } from "../lib/hashRoute.ts";
+import { buildHash, paramsToQuery, queryToParams } from "../lib/hashRoute.ts";
 import { coreSnapshot, displayName, type Transaction } from "../lib/merchant.ts";
 import { exitMs } from "../lib/motion.ts";
 import { chargesFor, paybackFor, transferIds } from "../lib/paybacks.ts";
@@ -30,7 +31,7 @@ import {
   withoutPostedTwins,
 } from "../lib/transactionFilters.ts";
 import { categoryUndo } from "../lib/transactionPatch.ts";
-import { cancelScrollRestore, setParams, useLocation } from "../router.ts";
+import { cancelScrollRestore, readLocation, setParams, useLocation } from "../router.ts";
 import { DayGroup, NO_IDS } from "./transactions/DayGroup.tsx";
 import { Filters } from "./transactions/Filters.tsx";
 import { GrowSentinel } from "./transactions/GrowSentinel.tsx";
@@ -124,14 +125,17 @@ export const Transactions = () => {
       if (openId && pushed) {
         if (!backPending.current) {
           backPending.current = true;
-          window.history.back();
+          closeByBack(buildHash(readLocation().path, p));
         }
       } else setParams(p, "replace");
       return;
     }
     p.set("tx", id);
-    setParams(p, openId ? "replace" : "push");
-    if (!openId || pushed) window.history.replaceState({ ...state, txOpen: true }, "");
+    setParams(
+      p,
+      openId ? "replace" : "push",
+      !openId || pushed ? { ...state, txOpen: true } : null,
+    );
   };
   const { transactions, done, loading, error, loadMore, patch, renameAll, editLines, setTags } =
     useTransactions(query, countedMonth);

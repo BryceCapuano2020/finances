@@ -1,6 +1,6 @@
 import type { Category, Rule } from "@finances/core";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { deleteJson, patchJson, postJson } from "../../api.ts";
+import { deleteJson, postJson } from "../../api.ts";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
 import { useAction } from "../../hooks/useAction.ts";
@@ -10,7 +10,6 @@ import { formatSigned } from "../../lib/format.ts";
 import { displayName } from "../../lib/merchant.ts";
 import { needsReviewCount } from "../../lib/reviewCount.ts";
 import { ruleFromTransaction, ruleMatches } from "../../lib/rules.ts";
-import { createKeyedQueue } from "../../lib/serialQueue.ts";
 import { applyTxPatch, type TxPatch } from "../../lib/transactionPatch.ts";
 import { type ReviewItem, type ReviewTransaction, reviewQueue } from "./contract.ts";
 import { coveringRule } from "./covered.ts";
@@ -19,6 +18,7 @@ import type { Command, Mode } from "./keys.ts";
 import { patchFor } from "./preview.ts";
 import { returned, withReturned } from "./returned.ts";
 import { inverse, isNoop, type ReviewPatch } from "./undo.ts";
+import { writeTransaction } from "./writes.ts";
 
 interface Undo {
   toastId?: number;
@@ -26,11 +26,6 @@ interface Undo {
   befores: { id: string; before: ReviewPatch }[];
   extraUndo?: (() => Promise<unknown>) | undefined;
 }
-
-// Writes to one transaction go out in order, so an Undo never lands before the write it undoes.
-const transactionQueue = createKeyedQueue();
-const writeTransaction = (id: string, patch: ReviewPatch) =>
-  transactionQueue(id, () => patchJson(`/api/transactions/${id}`, patch));
 
 const session: {
   undos: Undo[];
@@ -163,7 +158,7 @@ export const useReview = () => {
     const writes = targets.map((t) =>
       editSnapshot(
         (s) => applyTxPatch(s, t.tx.id, patch as TxPatch),
-        () => writeTransaction(t.tx.id, patch),
+        () => writeTransaction(t.tx.id, patch, true),
       ),
     );
     Promise.all([...writes, applied.pending]).catch((e: unknown) => {

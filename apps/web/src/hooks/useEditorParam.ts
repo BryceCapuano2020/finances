@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { setParams, useLocation } from "../router.ts";
+import { back, setParams, useLocation } from "../router.ts";
 
 export const useEditorParam = (name: string) => {
   const { params } = useLocation();
@@ -20,7 +20,7 @@ export const useEditorParam = (name: string) => {
   const leave = () => {
     if (pushed.current) {
       pushed.current = false;
-      window.history.back();
+      back();
       return;
     }
     const next = new URLSearchParams(params);
