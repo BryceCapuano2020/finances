@@ -35,9 +35,9 @@ export const useFitText = (ref: RefObject<HTMLElement | null>, text: string) => 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    fit(el, text);
     let frame = 0;
-    let width = el.getBoundingClientRect().width;
+    // No width yet: the first observation always fits, so rows never read layout in this effect.
+    let width = -1;
     // Fit after delivery: resizing the observed element inside the callback makes
     // WebKit raise "ResizeObserver loop completed with undelivered notifications".
     const observer = new ResizeObserver((entries) => {

@@ -62,6 +62,17 @@ const warmEntry = async (page: Page) => {
   await settled(page);
 };
 
+const LAYOUT_BUDGET = 20;
+
+const layoutCounter = async (page: Page) => {
+  const client = await page.context().newCDPSession(page);
+  await client.send("Performance.enable");
+  return async () => {
+    const { metrics } = await client.send("Performance.getMetrics");
+    return metrics.find((m) => m.name === "LayoutCount")?.value ?? 0;
+  };
+};
+
 const dayHeads = (page: Page) => page.locator(".day-head");
 
 test("entry renders the first 100 rows within the node and task budgets", async ({ page }) => {
@@ -71,6 +82,21 @@ test("entry renders the first 100 rows within the node and task budgets", async 
   const count = await rows(page);
   expect(count).toBeGreaterThanOrEqual(100);
   expect(count).toBeLessThan(200);
+});
+
+test("entering the room lays the page out a handful of times, not once per row", async ({
+  page,
+}) => {
+  await openDemo(page, "/spending");
+  await page.waitForTimeout(1500);
+  const layouts = await layoutCounter(page);
+  const before = await layouts();
+  await page.evaluate(() => {
+    window.location.hash = "/spending/transactions";
+  });
+  await page.locator(".tx-block").nth(99).waitFor();
+  await page.waitForTimeout(800);
+  expect(await layouts()).toBeLessThanOrEqual(before + LAYOUT_BUDGET);
 });
 
 test("scrolling grows the list by whole days with no click, then stops at the end", async ({
