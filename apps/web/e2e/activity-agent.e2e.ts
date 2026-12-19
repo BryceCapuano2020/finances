@@ -143,6 +143,11 @@ test.describe("agent sessions in Activity", () => {
     const all = demoChanges();
     const agent = all.filter((b) => b.sessionId === "s1");
     const [head, tail] = [agent.slice(0, 1), agent.slice(1)];
+    // The second page is asked for by hand. The scroll trigger needs a rendered frame, which
+    // takes seconds on a loaded machine, and it is covered in activity.e2e.ts.
+    await page.addInitScript(() => {
+      Reflect.deleteProperty(window, "IntersectionObserver");
+    });
     await openLive(page, "/settings/activity", {
       "GET /api/changes": (r) => {
         const before = new URL(r.request().url()).searchParams.get("before");
@@ -151,6 +156,7 @@ test.describe("agent sessions in Activity", () => {
         });
       },
     });
+    await page.getByRole("button", { name: "More" }).dispatchEvent("click");
     await expect(session(page)).toContainText("2 changes");
     await expect(session(page)).toHaveCount(1);
   });
