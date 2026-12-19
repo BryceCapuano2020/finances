@@ -26,7 +26,7 @@ if $ready; then
       rm -f "$MERGE_PR_STATE/merged"
       code=0
       "$0" "$@" || code=$?
-      [ -s "$MERGE_PR_STATE/merged" ] || exit "$code"
+      [ "$code" -lt 128 ] && [ -s "$MERGE_PR_STATE/merged" ] || exit "$code"
       echo "Merged a batch. Looking for more ready PRs."
     done
   fi
