@@ -237,8 +237,12 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
     route: "/spending",
     drive: async (page) => {
       await page.locator("[data-open-category]").first().click();
-      await page.waitForTimeout(100);
-      await page.keyboard.press("Escape");
+      await expect(page.locator(".drawer")).toBeVisible();
+      // Escape would add a second category.open sample: focus returns to the link on keydown,
+      // so the keyup lands on it. Half the samples would then be closes, and the median would
+      // sit between the open and close clusters. A scrim click records only the open.
+      await page.locator(".drawer-scrim").click({ position: { x: 5, y: 5 } });
+      await expect(page.locator(".drawer")).toHaveCount(0);
     },
   },
   "wealth.change-range": {
