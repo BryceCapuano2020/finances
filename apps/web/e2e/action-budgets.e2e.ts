@@ -384,6 +384,9 @@ const measure = async (page: Page, mode: Mode, name: ActionName, scenario: Scena
     for (const end = round + RUNS; round < end; round++) await scenario.drive(page, round);
     points = (await readPoints(page, mode)).slice(mode === "demo" ? warm : 0);
   } while (reported(points) < need && round < MAX_ROUNDS);
+  expect(reported(points), `${name}: too few points that sent a request`).toBeGreaterThanOrEqual(
+    need,
+  );
   const metric = measuredMetric(mode);
   const found = points.filter((p) => p.action === name).map((p) => p[metric]);
   const durations = points.filter((p) => p.action === name).map((p) => p.durationMs);
