@@ -53,9 +53,16 @@ interface Loading {
   refreshing: boolean;
 }
 
+type Transactions = Snapshot["transactions"];
+
 export interface Data extends Loaded, Loading {
   allAccounts: Account[];
   patchTransaction(id: string, patch: TxPatch, deferred?: boolean): Promise<void>;
+  /**
+   * The transactions with every edit so far, including one whose paint is still waiting in a
+   * transition. A screen that picks its start once on mount reads this, not `snapshot`.
+   */
+  latestTransactions(): Transactions;
   dismissInsight(key: string): Promise<void>;
   edit(change: (d: Loaded) => Loaded, send: () => Promise<unknown>): Promise<void>;
   editSnapshot(change: (s: Snapshot) => Snapshot, send: () => Promise<unknown>): Promise<void>;
@@ -365,6 +372,11 @@ export const DataProvider = ({
     [demo, editSnapshot],
   );
 
+  const latestTransactions = useCallback(
+    (): Transactions => current.current?.snapshot.transactions ?? [],
+    [],
+  );
+
   const setBackfill = useCallback(
     async (on: boolean) => {
       const token = netWorthRequests.next();
@@ -418,6 +430,7 @@ export const DataProvider = ({
         allAccounts: state.data.snapshot.accounts,
         refreshing,
         patchTransaction,
+        latestTransactions,
         dismissInsight,
         edit,
         editSnapshot,

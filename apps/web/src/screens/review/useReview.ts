@@ -51,18 +51,21 @@ const isDone = (item: ReviewItem | undefined, tx: ReviewTransaction): boolean =>
   item?.kind === "refund" ? tx.countAsSpending !== undefined : tx.reviewed;
 
 export const useReview = () => {
-  const { snapshot, allAccounts, demo, editSnapshot } = useData();
+  const { snapshot, allAccounts, demo, editSnapshot, latestTransactions } = useData();
   const toast = useToast();
   const editors = useEditors();
   const [error, run] = useAction();
+  const fresh = useMemo(() => reviewQueue(snapshot), [snapshot]);
   const [start] = useState(() => {
+    // Picked once, so it must see an edit made a moment ago whose paint is still pending.
+    const latest = { ...snapshot, transactions: latestTransactions() };
     if (session.items.length) {
-      const byId = new Map(snapshot.transactions.map((t) => [t.id, t as ReviewTransaction]));
+      const byId = new Map(latest.transactions.map((t) => [t.id, t as ReviewTransaction]));
       const done = session.items.map((i) => isDone(i, byId.get(i.transaction.id) ?? i.transaction));
       const ids = session.items.map((i) => i.transaction.id);
       return { items: session.items, cursor: restoreCursor(ids, done, session.saved) };
     }
-    const queue = reviewQueue(snapshot);
+    const queue = latest.transactions === snapshot.transactions ? fresh : reviewQueue(latest);
     return { items: queue, cursor: queue.length ? 0 : null };
   });
   const [items, setItems] = useState<ReviewItem[]>(start.items);
@@ -84,7 +87,6 @@ export const useReview = () => {
     committed.current = null;
   });
 
-  const fresh = useMemo(() => reviewQueue(snapshot), [snapshot]);
   const back = returned(items, fresh);
   if (back.length > 0) {
     const merged = withReturned(items, back);
