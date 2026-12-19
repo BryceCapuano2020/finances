@@ -64,6 +64,27 @@ const warmEntry = async (page: Page) => {
 
 const dayHeads = (page: Page) => page.locator(".day-head");
 
+/** Rows far from the screen are not mounted, so read the ids in steps from top to bottom. */
+const idsTopToBottom = async (page: Page) => {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const seen: string[] = [];
+  let idle = 0;
+  while (idle < 3) {
+    const ids = await page
+      .locator(".tx-block")
+      .evaluateAll((els) => els.map((e) => e.getAttribute("data-tx-id") ?? ""));
+    const before = seen.length;
+    for (const id of ids) if (!seen.includes(id)) seen.push(id);
+    const atEnd = await page.evaluate(() => {
+      window.scrollBy(0, window.innerHeight * 0.8);
+      return window.innerHeight + window.scrollY >= document.body.scrollHeight - 2;
+    });
+    idle = atEnd && seen.length === before ? idle + 1 : 0;
+    await page.waitForTimeout(60);
+  }
+  return seen;
+};
+
 test("entry renders the first 100 rows within the node and task budgets", async ({ page }) => {
   await warmEntry(page);
   expect(await nodes(page)).toBeLessThanOrEqual(NODE_BUDGET);
@@ -85,7 +106,8 @@ test("scrolling grows the list by whole days with no click, then stops at the en
   await settled(page);
   expect((await nodes(page)) - firstNodes).toBeLessThanOrEqual(GROWTH_NODES * 2);
   await scrollListToEnd(page);
-  expect(await rows(page)).toBe(564);
+  expect(await rows(page)).toBeLessThan(564);
+  expect(await idsTopToBottom(page)).toHaveLength(564);
   await expect(page.getByRole("button", { name: "Load older transactions" })).toHaveCount(0);
 });
 
@@ -105,10 +127,7 @@ test("each growth step stays inside the node and task budgets", async ({ page })
 test("growing loses and reorders nothing", async ({ page }) => {
   await openDemo(page, "/spending/transactions");
   await page.locator(".tx-block").first().waitFor();
-  await scrollListToEnd(page);
-  const ids = await page
-    .locator(".tx-block")
-    .evaluateAll((els) => els.map((e) => e.getAttribute("data-tx-id")));
+  const ids = await idsTopToBottom(page);
   expect(ids).toHaveLength(564);
   expect(new Set(ids).size).toBe(564);
   const dates = await dayHeads(page).evaluateAll((els) => els.map((e) => e.textContent ?? ""));

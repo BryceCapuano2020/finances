@@ -1572,8 +1572,6 @@ button.chip[aria-pressed="true"] {
 .tx-block {
   position: relative;
   border-radius: var(--r-sm);
-  content-visibility: auto;
-  contain-intrinsic-size: auto 52px;
 }
 .tx-block:hover,
 .tx-block.sel {
@@ -1588,9 +1586,6 @@ button.chip[aria-pressed="true"] {
 .tx-block:hover .chip,
 .tx-block.sel .chip {
   background: var(--surface);
-}
-.tx-block:has(.tx-picker) {
-  content-visibility: visible;
 }
 .tx-picker {
   position: absolute;
