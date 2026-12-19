@@ -54,6 +54,8 @@ heads=()
 titles=()
 failed_prs=""
 retry_flaky=true
+e2e_only=false
+e2e_workers="${MERGE_E2E_WORKERS:-3}"
 work=""
 stage_pid=""
 watchdog_pid=""
@@ -85,7 +87,7 @@ cleanup() {
   for head in $pending; do resolve "$head" failure "Local CI did not pass"; done
   if [ -n "$work" ]; then
     git -C "$root" worktree remove --force "$work" 2>/dev/null || rm -rf "$work"
-    rm -rf "$work-e2e"
+    rm -rf "$work-e2e" "$work-e2e2"
   fi
   ! $holding_lock || rm -rf "$lock"
   [ "$code" -eq 0 ] || echo "Local CI log: $logmain.log" >&2
@@ -122,8 +124,10 @@ test_files=('*.test.ts' '*.test.tsx' '*.e2e.ts')
 test_count() { git -C "$root" grep -hcE '^[[:space:]]*(test|it)(\.each\(.*\))?\(' "$1" -- "${test_files[@]}" | awk '{ s += $1 } END { print s + 0 }'; }
 
 weakened_tests() {
-  local base="$1" head="$2" before after diff
-  git -C "$root" diff --name-only "$base" "$head" | grep -E "$budget_files" | sed 's/$/ changes action budgets/'
+  local base="$1" head="$2" before after diff f
+  git -C "$root" diff --name-only "$base" "$head" | grep -E "$budget_files" | while read -r f; do
+    ! git -C "$root" diff -U0 "$base" "$head" -- "$f" | grep -qE '^-[^-]' || echo "$f changes action budgets"
+  done
   diff="$(git -C "$root" diff -U0 "$base" "$head" -- "${test_files[@]}")"
   grep -E '^\+[^+].*\.(skip|only|fixme)\((["'\''`]|true|\))' <<<"$diff" | sed 's/^/adds skip or only: /'
   awk '
@@ -356,7 +360,33 @@ needs_ios() {
 }
 
 check_part() { cd "$work" && npm run check; }
-e2e_part() { cd "$work-e2e/apps/web" && E2E_PORT="$1" npx playwright test --reporter=line --retries=1 --max-failures=10 --trace retain-on-failure --output "$logbase.results"; }
+e2e_part() {
+  local s pids=() rc=0
+  for s in 1 2; do
+    (cd "$work-e2e$([ "$s" = 1 ] || echo 2)/apps/web" && E2E_PORT=$(($1 + s)) npx playwright test --shard="$s/2" --workers="$e2e_workers" --reporter=line --retries=1 --max-failures=5 --trace retain-on-failure --output "$logbase.results/$s") >"$logbase.e2e$s.log" 2>&1 &
+    pids+=($!)
+  done
+  for s in "${pids[@]}"; do wait "$s" || rc=1; done
+  cat "$logbase.e2e1.log" "$logbase.e2e2.log"
+  return "$rc"
+}
+
+verified_on_main() {
+  local head="${heads[$1]}" f short name
+  [ "$(verdict_of "$head")" = PASS ] || return 1
+  for f in "$verify_dir/verdicts/$head".*.done; do
+    [ -f "$f" ] || return 1
+    grep -q '^check rc=0' "$f" || return 1
+    ! grep -qE '^(check|core_holdout|api_holdout) rc=[1-9]' "$f" || return 1
+    short="$(sed -nE 's/^testing [0-9a-f]+ merged with main ([0-9a-f]+)$/\1/p' "$f" | tail -n 1)"
+    if [ -n "$short" ]; then
+      [[ "$base" == "$short"* ]] || return 1
+    else
+      git -C "$work" merge-base --is-ancestor "$base" "$head" || return 1
+    fi
+  done
+  for name in ${features[$1]}; do [ -f "$verify_dir/verdicts/$head.$name.done" ] || return 1; done
+}
 unit_holdout_part() {
   local dir
   for dir in packages/core apps/api; do
@@ -458,9 +488,9 @@ part() {
 
 run_stage() {
   set +m
-  part check check_part &
+  $e2e_only || part check check_part &
   part e2e e2e_part $((20000 + RANDOM % 20000)) &
-  part holdout unit_holdout_part &
+  $e2e_only || part holdout unit_holdout_part &
   ! needs_ios || part ios ios_part &
   wait
 }
@@ -506,6 +536,8 @@ stage() {
   rm -rf "$work-e2e"
   cp -cR "$work" "$work-e2e" 2>/dev/null || { rm -rf "$work-e2e"; cp -R "$work" "$work-e2e"; }
   add_holdouts
+  rm -rf "$work-e2e2"
+  cp -cR "$work-e2e" "$work-e2e2" 2>/dev/null || { rm -rf "$work-e2e2"; cp -R "$work-e2e" "$work-e2e2"; }
   local started=$SECONDS code=0
   set -m
   run_stage &
@@ -565,6 +597,11 @@ land() {
   local list=("${kept[@]}") names i
   names="$(for i in "${list[@]}"; do printf '#%s ' "${prs[$i]}"; done)"
   echo "Testing ${names% } on main."
+  e2e_only=false
+  if [ ${#list[@]} -eq 1 ] && verified_on_main "${list[0]}"; then
+    e2e_only=true
+    echo "The verifier passed check and unit holdouts on this main. Running Playwright only."
+  fi
   if stage || flaky_batch "${list[@]}"; then
     if $dry; then
       for i in "${list[@]}"; do resolve "${heads[$i]}" merged; done
