@@ -51,6 +51,52 @@ describe("toInteractions", () => {
     ]);
   });
 
+  it("starts a click at the click, not at the pointer press before it", () => {
+    const result = toInteractions([
+      entry({ startTime: 100, duration: 180, processingStart: 100, processingEnd: 101 }),
+      entry({
+        startTime: 190,
+        duration: 90,
+        processingStart: 191,
+        processingEnd: 230,
+        inputAction: "review.confirm",
+      }),
+    ]);
+    expect(result).toEqual([
+      {
+        action: "review.confirm",
+        startTime: 190,
+        processingStart: 191,
+        processingEnd: 230,
+        endTime: 280,
+        eventTimes: [100, 190],
+      },
+    ]);
+  });
+
+  it("ends a key press at the latest paint of its events, not only the keydown's", () => {
+    const result = toInteractions([
+      entry({
+        startTime: 100,
+        duration: 20,
+        processingStart: 101,
+        processingEnd: 110,
+        inputAction: "review.confirm",
+      }),
+      entry({ startTime: 180, duration: 120, processingStart: 181, processingEnd: 250 }),
+    ]);
+    expect(result).toEqual([
+      {
+        action: "review.confirm",
+        startTime: 100,
+        processingStart: 101,
+        processingEnd: 110,
+        endTime: 300,
+        eventTimes: [100, 180],
+      },
+    ]);
+  });
+
   it("keeps separate interactions apart", () => {
     const result = toInteractions([
       entry({ interactionId: 1, target: target("budget.change-month") }),
