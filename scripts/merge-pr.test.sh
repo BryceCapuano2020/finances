@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2034
+set -o pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^flaky_batch()/,/^}/p; /^flaky_lines()/,/^}/p; /^unit_failed()/p' "$here/merge-pr.sh")"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+logmain="$tmp/main"
+dry=false
+stack() { kept=("$@"); }
+install() { :; }
+resolve() { :; }
+report_fail() { :; }
+merge_kept() { merged="$merged $*"; }
+failed_files() { echo e2e/x.e2e.ts; }
+rerun_e2e() { $e2e_rerun_passes; }
+batch_touches() { $touches; }
+touches=false
+blame_passes() { return 0; }
+stage() {
+  stages=$((stages + 1))
+  logbase="$tmp/try$stages"
+  rm -f "$logbase.failed"
+  : >"$logbase.e2e.log"
+  should_fail || return 0
+  echo "$fail_part" >"$logbase.failed"
+  printf '      Tests  1 failed | 9 passed (10)\n' >"$logbase.$fail_part.log"
+  return 1
+}
+batch() {
+  local n="$1" i
+  prs=() heads=() queue=()
+  for ((i = 0; i < n; i++)); do prs[i]=$((1000 + i)); heads[i]="h$i"; queue+=("$i"); done
+  stages=0 merged="" failed_prs="" retry_flaky=true
+  land "${queue[@]}" >/dev/null 2>&1
+}
+sorted() { tr ' ' '\n' <<<"$1" | grep . | sort -n | tr '\n' ' '; }
+fails=0
+expect() { [ "$2" = "$3" ] && echo "ok $1" || { echo "FAIL $1: got '$2', want '$3'"; fails=1; }; }
+all_but() { local i out=""; for ((i = 0; i < $1; i++)); do [ "$i" = "$2" ] || out="$out $i"; done; sorted "$out"; }
+
+should_fail() { case " ${kept[*]} " in *" 5 "*) return 0 ;; esac; return 1; }
+fail_part=check
+batch 16
+expect "real unit failure merges the rest" "$(sorted "$merged")" "$(all_but 16 5)"
+expect "real unit failure blames only its PR" "$(sorted "$failed_prs")" "$(sorted "1005")"
+expect "real unit failure splits in half" "$([ "$stages" -le 10 ] && echo yes || echo "no, $stages stages")" yes
+
+should_fail() { [ "$stages" -eq 1 ]; }
+batch 8
+expect "unit flake merges the batch" "$(sorted "$merged")" "$(all_but 8 -1)"
+expect "unit flake retries the batch once" "$stages" 2
+
+fail_part=e2e e2e_rerun_passes=true
+batch 8
+expect "e2e flake merges the batch" "$(sorted "$merged")" "$(all_but 8 -1)"
+expect "e2e flake reruns only its files" "$stages" 1
+
+touches=true
+batch 8
+expect "a flake in a file the batch changed is not merged past" "$([ "$stages" -gt 1 ] && echo split || echo merged)" split
+touches=false
+
+fail_part=check
+should_fail() { [ "${#kept[@]}" -gt 1 ]; }
+batch 4
+expect "no split below one PR" "$(sorted "$failed_prs")" ""
+exit $fails

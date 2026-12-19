@@ -53,6 +53,7 @@ exec > >(tee -a "$logmain.log") 2>&1
 heads=()
 titles=()
 failed_prs=""
+retry_flaky=true
 work=""
 stage_pid=""
 watchdog_pid=""
@@ -367,6 +368,58 @@ blame_passes() {
   (cd "$work/apps/web" && E2E_PORT=$((20000 + RANDOM % 20000)) npx playwright test --reporter=line --retries=1 "${present[@]}") >"$log" 2>&1 </dev/null
 }
 
+rerun_e2e() {
+  local log="$1"
+  shift
+  (cd "$work-e2e/apps/web" && E2E_PORT=$((20000 + RANDOM % 20000)) npx playwright test --reporter=line --retries=1 "$@") >"$log" 2>&1 </dev/null
+}
+
+unit_failed() { perl -ne '$f = 1 if /Tests\s+\d+ failed/; END { exit !$f }' "$@" 2>/dev/null; }
+
+flaky_lines() {
+  echo "Flaky, fix these:"
+  perl -pe 's/\e\[[0-9;]*m//g' "$@" 2>/dev/null | grep -E '^ +[0-9]+\) \[|^ FAIL ' | sort -u | head -n 20 || true
+}
+
+batch_touches() {
+  local f
+  for f in "$@"; do git -C "$work" diff --name-only "$base" HEAD | grep -qF "$(basename "$f")" && return 0; done
+  return 1
+}
+
+flaky_batch() {
+  $retry_flaky || return 1
+  local failed files base="$logbase"
+  failed="$(tr '\n' ' ' <"$base.failed" 2>/dev/null)"
+  if [ "$failed" = "e2e " ] && ! grep -q "stopped early" "$base.e2e.log"; then
+    files="$(failed_files "$base.e2e.log" | tr '\n' ' ')"
+    [ -n "$files" ] || return 1
+    # shellcheck disable=SC2086
+    ! batch_touches $files || return 1
+    echo "Batch failed in ${files% }. Running those files again on the same batch."
+    # shellcheck disable=SC2086
+    rerun_e2e "$base.rerun.log" $files || return 1
+    flaky_lines "$base.e2e.log"
+    return 0
+  fi
+  case "$failed" in *ios*|"") return 1 ;; esac
+  unit_failed "$base.check.log" "$base.holdout.log" || return 1
+  files="$(flaky_lines "$base.check.log" "$base.holdout.log" | grep -oE '[A-Za-z0-9_./-]+\.test\.tsx?' | sort -u | tr '\n' ' ')"
+  # shellcheck disable=SC2086
+  ! batch_touches $files || return 1
+  echo "Batch failed in unit tests. Running the batch once more."
+  stage || return 1
+  flaky_lines "$base.check.log" "$base.holdout.log"
+  return 0
+}
+
+split_batch() {
+  local half=$(($# / 2)) retry_flaky=false
+  echo "Splitting the batch in half."
+  land "${@:1:half}"
+  land "${@:$((half + 1))}"
+}
+
 part() {
   local name="$1"
   shift
@@ -483,7 +536,7 @@ land() {
   local list=("${kept[@]}") names i
   names="$(for i in "${list[@]}"; do printf '#%s ' "${prs[$i]}"; done)"
   echo "Testing ${names% } on main."
-  if stage; then
+  if stage || flaky_batch; then
     if $dry; then
       for i in "${list[@]}"; do resolve "${heads[$i]}" merged; done
       echo "Dry run passed. Would merge ${names% }."
@@ -504,8 +557,8 @@ land() {
     files="$(failed_files "$logbase.e2e.log" | tr '\n' ' ')"
   fi
   if [ -z "$files" ]; then
-    echo "Batch failed. Testing each PR alone."
-    for i in "${list[@]}"; do land "$i"; done
+    echo "Batch failed."
+    split_batch "${list[@]}"
     return 0
   fi
   echo "Batch failed only in ${files% }. Running those files against each PR alone."
@@ -525,8 +578,8 @@ land() {
     fi
   done
   if ! $blamed; then
-    echo "No PR fails those files alone. Testing each PR alone."
-    for i in "${list[@]}"; do land "$i"; done
+    echo "No PR fails those files alone."
+    split_batch "${list[@]}"
     return 0
   fi
   [ ${#rest[@]} -gt 0 ] || return 0
