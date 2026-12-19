@@ -109,9 +109,13 @@ interface HintHandlers {
   onBlur: () => void;
 }
 
-const Hinted = ({ hint, children }: { hint: HintHandlers; children: (props: HintHandlers) => React.ReactNode }) => (
-  <span className="rv-hinted">{children(hint)}</span>
-);
+const Hinted = ({
+  hint,
+  children,
+}: {
+  hint: HintHandlers;
+  children: (props: HintHandlers) => React.ReactNode;
+}) => <span className="rv-hinted">{children(hint)}</span>;
 
 export const Card = ({
   item,
