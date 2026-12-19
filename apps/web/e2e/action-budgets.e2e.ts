@@ -10,6 +10,9 @@ const RUNS = 5;
 const NETWORK_MS = 150;
 const TOLERANCE = 1.5;
 const SETTLE_WAIT_MS = 600;
+// Longest a demo run waits for points it expects. It is a ceiling, never a pause: the wait ends as
+// soon as the points are in. Actions under the event threshold record nothing, so it can run out.
+const POINTS_WAIT_MS = 3000;
 
 type Mode = "demo" | "live";
 type Drive = (page: Page, round: number) => Promise<void>;
@@ -349,9 +352,25 @@ const open = async (page: Page, mode: Mode, route: string) => {
 
 let beacons: ActionPoint[] = [];
 
+const demoPoints = (page: Page): Promise<ActionPoint[]> =>
+  page.evaluate(() => [...(window.__ingotMetrics ?? [])]);
+
+// Points reach the ring after the browser reports the event and the app settles it, so a fixed
+// sleep can read too early under load and shift which points count as the warm-up. Wait for the
+// count instead.
+const demoPointsOf = async (page: Page, name: ActionName, atLeast: number) => {
+  await expect
+    .poll(async () => (await demoPoints(page)).filter((p) => p.action === name).length, {
+      timeout: POINTS_WAIT_MS,
+    })
+    .toBeGreaterThanOrEqual(atLeast)
+    .catch(() => undefined);
+  return demoPoints(page);
+};
+
 const readPoints = async (page: Page, mode: Mode): Promise<ActionPoint[]> => {
+  if (mode === "demo") return demoPoints(page);
   await page.waitForTimeout(SETTLE_WAIT_MS);
-  if (mode === "demo") return page.evaluate(() => [...(window.__ingotMetrics ?? [])]);
   await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
   await page.waitForTimeout(100);
   return [...beacons];
@@ -361,15 +380,23 @@ type Metric = "durationMs" | "settledMs";
 
 const measuredMetric = (mode: Mode): Metric => (mode === "live" ? "settledMs" : "durationMs");
 
+const countOf = (points: ActionPoint[], name: ActionName) =>
+  points.filter((p) => p.action === name).length;
+
 const measure = async (page: Page, mode: Mode, name: ActionName, scenario: Scenario) => {
   beacons = [];
   await open(page, mode, scenario.route);
   await scenario.setup?.(page);
   await scenario.drive(page, -1);
-  const warm = (await readPoints(page, mode)).length;
+  const warmPoints =
+    mode === "demo" ? await demoPointsOf(page, name, 1) : await readPoints(page, mode);
+  const warm = warmPoints.length;
   beacons = [];
   for (let round = 0; round < RUNS; round++) await scenario.drive(page, round);
-  const points = (await readPoints(page, mode)).slice(mode === "demo" ? warm : 0);
+  const points =
+    mode === "demo"
+      ? (await demoPointsOf(page, name, countOf(warmPoints, name) + RUNS)).slice(warm)
+      : await readPoints(page, mode);
   const metric = measuredMetric(mode);
   const found = points.filter((p) => p.action === name).map((p) => p[metric]);
   const durations = points.filter((p) => p.action === name).map((p) => p.durationMs);
