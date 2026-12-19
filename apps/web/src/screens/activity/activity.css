@@ -24,7 +24,7 @@
   flex: 1;
   min-width: 0;
   display: grid;
-  grid-template-columns: 72px 200px minmax(0, 1fr);
+  grid-template-columns: 72px clamp(120px, 40%, 200px) minmax(0, 1fr);
   align-items: center;
   gap: var(--s3);
 }
@@ -80,12 +80,14 @@
 .act-what {
   display: flex;
   align-items: center;
-  gap: var(--s2);
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s2);
   min-width: 0;
   color: var(--text-3);
 }
 .act-obj {
   color: var(--text);
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -315,6 +317,9 @@
     position: relative;
     grid-template-columns: minmax(0, 1fr);
   }
+  .act-batch > .act-row .act-who {
+    padding-right: 56px;
+  }
   .act-batch > .act-row > .act-action {
     position: absolute;
     top: var(--s2);
@@ -328,11 +333,20 @@
     font-weight: 600;
   }
   .act-cells {
-    grid-template-columns: 64px minmax(0, 1fr);
-    row-gap: var(--s1);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s1) var(--s3);
+  }
+  .act-cells > .act-time {
+    flex: none;
+    width: 64px;
+  }
+  .act-cells > .act-who {
+    flex: 1 1 auto;
   }
   .act-what {
-    grid-column: 1 / -1;
+    flex: 1 1 100%;
     flex-wrap: wrap;
   }
   .act-detail {
@@ -429,6 +443,7 @@
   }
   .act-run .act-who {
     grid-area: who;
+    min-width: 0;
   }
   .act-run .act-time {
     grid-area: time;
@@ -441,8 +456,30 @@
     grid-area: action;
     padding: 0;
   }
+  .act-run .act-name {
+    white-space: normal;
+  }
+  .act-paused .act-time {
+    display: none;
+  }
   .act-run .act-total {
     display: none;
+  }
+}
+@media (max-width: 400px) {
+  .act-run:not(.act-paused) .act-row {
+    grid-template-areas:
+      "who who who"
+      "time what what"
+      "action action action";
+  }
+  .act-run:not(.act-paused) .act-action {
+    justify-self: end;
+  }
+  .act-paused .act-row {
+    grid-template-areas:
+      "who who who"
+      "time what action";
   }
 }
 .act-undone {
