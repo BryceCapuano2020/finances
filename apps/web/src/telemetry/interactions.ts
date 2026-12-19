@@ -56,7 +56,7 @@ export const toInteraction = (entries: EventSample[]): Interaction | null => {
     startTime: main.startTime,
     processingStart: main.processingStart,
     processingEnd: main.processingEnd,
-    endTime: main.startTime + main.duration,
+    endTime: Math.max(...entries.map((e) => e.startTime + e.duration)),
     eventTimes: entries.map((e) => e.startTime),
   };
 };

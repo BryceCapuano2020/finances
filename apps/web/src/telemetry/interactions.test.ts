@@ -74,6 +74,29 @@ describe("toInteractions", () => {
     ]);
   });
 
+  it("ends a key press at the latest paint of its events, not only the keydown's", () => {
+    const result = toInteractions([
+      entry({
+        startTime: 100,
+        duration: 20,
+        processingStart: 101,
+        processingEnd: 110,
+        inputAction: "review.confirm",
+      }),
+      entry({ startTime: 180, duration: 120, processingStart: 181, processingEnd: 250 }),
+    ]);
+    expect(result).toEqual([
+      {
+        action: "review.confirm",
+        startTime: 100,
+        processingStart: 101,
+        processingEnd: 110,
+        endTime: 300,
+        eventTimes: [100, 180],
+      },
+    ]);
+  });
+
   it("keeps separate interactions apart", () => {
     const result = toInteractions([
       entry({ interactionId: 1, target: target("budget.change-month") }),
