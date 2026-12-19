@@ -2,7 +2,7 @@
 # shellcheck disable=SC2034
 set -o pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^flaky_batch()/,/^}/p; /^flaky_lines()/,/^}/p; /^unit_failed()/p' "$here/merge-pr.sh")"
+eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^flaky_batch()/,/^}/p; /^flaky_lines()/,/^}/p; /^unit_failed()/p; /^unit_dirs()/p; /^suspects()/,/^}/p' "$here/merge-pr.sh")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 logmain="$tmp/main"
@@ -18,6 +18,8 @@ batch_touches() { [ "$1" = main-sha ] || echo "batch_touches got $1" >>"$tmp/err
 base=main-sha
 touches=false
 blame_passes() { return 0; }
+pr_files() { [ "$1" = "$suspect" ] && echo apps/web/src/a.ts || echo docs/n.md; }
+suspect=none
 stage() {
   stages=$((stages + 1))
   logbase="$tmp/try$stages"
@@ -63,8 +65,32 @@ expect "a flake in a file the batch changed is not merged past" "$([ "$stages" -
 expect "the guard compares against main" "$(cat "$tmp/err" 2>/dev/null)" ""
 touches=false
 
-fail_part=check
+fail_part=check suspect=5
+should_fail() { case " ${kept[*]} " in *" 5 "*) return 0 ;; esac; return 1; }
+batch 16
+expect "a unit failure lands the PRs outside its folder first" "$(sorted "$merged")" "$(all_but 16 5)"
+expect "a unit failure tests its suspect alone" "$(sorted "$failed_prs")" "$(sorted "1005")"
+expect "a unit failure with one suspect takes 3 stages" "$stages" 3
+suspect=none
+
 should_fail() { [ "${#kept[@]}" -gt 1 ]; }
 batch 4
 expect "no split below one PR" "$(sorted "$failed_prs")" ""
+
+eval "$(sed -n '/^report_fail()/,/^}/p' "$here/merge-pr.sh")"
+report() {
+  (
+    set -euo pipefail
+    logdir="$tmp/logdir" verify_dir="$tmp/verify" root="$tmp" dry=false
+    mkdir -p "$verify_dir/.git" "$verify_dir/verdicts"
+    git() { echo abc1234; }
+    gh() { :; }
+    : >"$tmp/empty.log"
+    report_fail 1634 headsha "It fails local CI alone." "$tmp/empty.log" 2>/dev/null
+    echo survived
+  )
+}
+expect "report_fail survives a log with no failed tests" "$(report)" survived
+expect "report_fail writes a FAIL verdict the next run skips" "$(head -n 1 "$tmp/logdir/verdicts/headsha.md" 2>/dev/null)" "Verdict: FAIL"
+expect "failed_files returns 0 when no file is named" "$(set -o pipefail; eval "$(grep '^failed_files()' "$here/merge-pr.sh")"; failed_files "$tmp/empty.log"; echo $?)" 0
 exit $fails

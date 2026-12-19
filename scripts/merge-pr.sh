@@ -169,16 +169,23 @@ feature_of() {
 skip() { echo "$2" >&2; failed_prs="$failed_prs $1"; }
 
 report_fail() {
-  local pr="$1" head="$2" detail="$3" log="$4" file tests
+  local pr="$1" head="$2" detail="$3" log="$4" tests="" earlier=""
   $dry && return 0
-  file="$verify_dir/verdicts/$head.md"
-  [ -d "$verify_dir/.git" ] || return 0
-  tests="$(grep -E '^ +[0-9]+\) \[' "$log" 2>/dev/null | sed -E 's/^ +[0-9]+\) //' | sort -u | head -n 8)"
-  { echo "Verdict: FAIL"; echo; echo "Merge run on main $(git -C "$root" rev-parse --short origin/main): $detail"; [ -z "$tests" ] || printf '\n%s\n' "$tests"
-    [ -f "$file" ] && { echo; sed '1s/^Verdict: PASS/Earlier verdict: PASS/' "$file"; }; } >"$file.new" && mv "$file.new" "$file"
-  { git -C "$verify_dir" add "verdicts/$head.md" && git -C "$verify_dir" commit -qm "merge run: #$pr fails" && git -C "$verify_dir" pull -q --rebase && git -C "$verify_dir" push -q; } >/dev/null 2>&1 ||
-    echo "Could not push the FAIL verdict for #$pr." >&2
-  gh pr comment "$pr" --body "Verifier FAIL at ${head:0:7}: merge run on main. $detail Failing tests:
+  tests="$(grep -E '^ +[0-9]+\) \[' "$log" 2>/dev/null | sed -E 's/^ +[0-9]+\) //' | sort -u | head -n 8)" || true
+  [ ! -f "$verify_dir/verdicts/$head.md" ] || earlier="$(sed '1s/^Verdict: PASS/Earlier verdict: PASS/' "$verify_dir/verdicts/$head.md")" || true
+  mkdir -p "$logdir/verdicts"
+  {
+    echo "Verdict: FAIL"
+    echo
+    echo "Merge run on main $(git -C "$root" rev-parse --short origin/main): $detail"
+    [ -z "$tests" ] || printf '\n%s\n' "$tests"
+    [ -z "$earlier" ] || printf '\n%s\n' "$earlier"
+  } >"$logdir/verdicts/$head.md"
+  if [ -d "$verify_dir/.git" ]; then
+    { mkdir -p "$verify_dir/verdicts" && cp "$logdir/verdicts/$head.md" "$verify_dir/verdicts/$head.md" && git -C "$verify_dir" add "verdicts/$head.md" && git -C "$verify_dir" commit -qm "merge run: #$pr fails" && git -C "$verify_dir" pull -q --rebase && git -C "$verify_dir" push -q; } >/dev/null 2>&1 ||
+      echo "Could not push the FAIL verdict for #$pr." >&2
+  fi
+  gh api "repos/{owner}/{repo}/issues/$pr/comments" -f body="Verifier FAIL at ${head:0:7}: merge run on main. $detail Failing tests:
 $(printf '%s\n' "${tests:-see the merge log}" | sed 's/^/- /')
 Rebase onto main, fix with a failing test first, and run these files before pushing." >/dev/null 2>&1 || echo "Could not comment on #$pr." >&2
 }
@@ -358,7 +365,7 @@ unit_holdout_part() {
 }
 ios_part() { cd "$work" && npm run build:bridge -w @finances/bridge && UPDATE_GOLDEN=1 npm test -w @finances/bridge && cd apps/ios/FinancesKit && swift test; }
 
-failed_files() { awk '/^ +[0-9]+ failed/ { on = 1; next } on && /^ +[0-9]+ / { on = 0 } on && /›/' "$1" | grep -oE 'e2e/[^:]+\.e2e\.ts' | sort -u; }
+failed_files() { awk '/^ +[0-9]+ failed/ { on = 1; next } on && /^ +[0-9]+ / { on = 0 } on && /›/' "$1" | grep -oE 'e2e/[^:]+\.e2e\.ts' | sort -u || true; }
 
 blame_passes() {
   local log="$1" file present=()
@@ -389,6 +396,22 @@ batch_touches() {
   return 1
 }
 
+unit_dirs() { flaky_lines "$@" | grep -oE '[A-Za-z0-9_./-]+\.(test|spec)\.tsx?' | sed -E 's|[^/]*$||' | grep . | sort -u || true; }
+
+pr_files() { git -C "$work" diff --name-only "$base...${heads[$1]}" 2>/dev/null || true; }
+
+suspects() {
+  local dirs i d names
+  dirs="$(unit_dirs "$logbase.check.log" "$logbase.holdout.log")"
+  [ -n "$dirs" ] || return 0
+  for i in "$@"; do
+    names="$(pr_files "$i")"
+    for d in $dirs; do
+      if sed "s|^|/|" <<<"$names" | grep -qF "/$d"; then echo "$i"; break; fi
+    done
+  done
+}
+
 flaky_batch() {
   $retry_flaky || return 1
   local failed files log="$logbase"
@@ -407,6 +430,7 @@ flaky_batch() {
   fi
   case "$failed" in *ios*|"") return 1 ;; esac
   unit_failed "$log.check.log" "$log.holdout.log" || return 1
+  [ -z "$(suspects "$@")" ] || return 1
   files="$(flaky_lines "$log.check.log" "$log.holdout.log" | grep -oE '[A-Za-z0-9_./-]+\.(test|spec)\.tsx?' | sort -u | tr '\n' ' ')"
   [ -n "$files" ] || return 1
   # shellcheck disable=SC2086
@@ -505,6 +529,7 @@ stage() {
   local name
   for name in check e2e holdout ios; do
     [ -f "$logbase.$name.log" ] || continue
+    [ ! -s "$logbase.failed" ] || grep -qx "$name" "$logbase.failed" || continue
     echo "--- $name (last lines) ---" >&2
     tail -n 25 "$logbase.$name.log" >&2
   done
@@ -540,7 +565,7 @@ land() {
   local list=("${kept[@]}") names i
   names="$(for i in "${list[@]}"; do printf '#%s ' "${prs[$i]}"; done)"
   echo "Testing ${names% } on main."
-  if stage || flaky_batch; then
+  if stage || flaky_batch "${list[@]}"; then
     if $dry; then
       for i in "${list[@]}"; do resolve "${heads[$i]}" merged; done
       echo "Dry run passed. Would merge ${names% }."
@@ -553,12 +578,22 @@ land() {
     failed_prs="$failed_prs ${prs[${list[0]}]}"
     resolve "${heads[${list[0]}]}" failure "Local CI did not pass"
     echo "PR ${prs[${list[0]}]} fails local CI. Not merging it." >&2
-    report_fail "${prs[${list[0]}]}" "${heads[${list[0]}]}" "It fails local CI alone." "$(ls -t "$logmain"*.log 2>/dev/null | head -n 1)"
+    report_fail "${prs[${list[0]}]}" "${heads[${list[0]}]}" "It fails local CI alone." "$logbase.e2e.log"
     return 0
   fi
   local files=""
   if [ "$(cat "$logbase.failed" 2>/dev/null)" = e2e ] && ! grep -q "stopped early" "$logbase.e2e.log"; then
     files="$(failed_files "$logbase.e2e.log" | tr '\n' ' ')"
+  fi
+  local sus=() others=() n
+  [ -n "$files" ] || while read -r n; do sus+=("$n"); done < <(suspects "${list[@]}")
+  if [ ${#sus[@]} -gt 0 ] && [ ${#sus[@]} -lt ${#list[@]} ]; then
+    for i in "${list[@]}"; do case " ${sus[*]} " in *" $i "*) ;; *) others+=("$i") ;; esac; done
+    echo "Batch failed in unit tests. Landing the PRs that do not touch their folders first."
+    local retry_flaky=false
+    land "${others[@]}"
+    land "${sus[@]}"
+    return 0
   fi
   if [ -z "$files" ]; then
     echo "Batch failed."
