@@ -1604,6 +1604,7 @@ button.chip[aria-pressed="true"] {
   height: 4px;
   border-radius: 50%;
   background: var(--accent);
+  pointer-events: none;
 }
 .tx-row {
   display: flex;
