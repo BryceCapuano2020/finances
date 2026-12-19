@@ -64,6 +64,9 @@ export const RouteStage = ({ routeKey, children }: { routeKey: string; children:
   const holding = useRef(false);
   const limit = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const release = useRef<() => void>(() => {});
+  const arrival = useRef<MutationObserver | null>(null);
+  const trigger = useRef<Element | null>(null);
+  const settle = useRef<() => void>(() => {});
 
   release.current = () => {
     const el = slot.current;
@@ -76,11 +79,31 @@ export const RouteStage = ({ routeKey, children }: { routeKey: string; children:
     fadeIn(el);
     // React puts focus back on the element that had it before a commit ends. Focus the heading
     // after the commit, or the link that was used to navigate takes focus back.
-    queueMicrotask(() => {
-      const heading = el.querySelector<HTMLElement>("h1");
-      if (heading && !el.closest("main")?.contains(document.activeElement))
-        heading.focus({ preventScroll: true });
-    });
+    queueMicrotask(() => settle.current());
+  };
+
+  // The screen's code can arrive after the hold is released, so the heading may not exist yet.
+  // Keep watching until it shows, then move focus once.
+  settle.current = () => {
+    const el = slot.current;
+    if (!el || !arrival.current || el.hasAttribute("data-hold")) return;
+    const done = () => {
+      arrival.current?.disconnect();
+      arrival.current = null;
+    };
+    // Focus that moved somewhere other than the navigation trigger belongs to the user.
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== trigger.current) return done();
+    // While the new screen loads, React keeps the old heading in the tree but hidden.
+    const heading = [...el.querySelectorAll<HTMLElement>("h1")].find(
+      (h) => h.checkVisibility?.() ?? h.getClientRects().length > 0,
+    );
+    if (!heading) {
+      if (!el.querySelector(".skeleton:not(.leaving)")) done();
+      return;
+    }
+    heading.focus({ preventScroll: true });
+    done();
   };
 
   const gate = useRef<Gate>({
@@ -101,6 +124,15 @@ export const RouteStage = ({ routeKey, children }: { routeKey: string; children:
       const layer = el.closest<HTMLElement>(".content");
       if (!layer) return;
       holding.current = true;
+      trigger.current = document.activeElement;
+      arrival.current?.disconnect();
+      arrival.current = new MutationObserver(() => settle.current());
+      arrival.current.observe(el, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["style", "hidden"],
+      });
       const origin = layer.getBoundingClientRect();
       const ghost = makeGhost(el);
       ghost.style.cssText = `left:${frame.left - origin.left}px;top:${frame.top - origin.top}px;width:${frame.width}px;gap:${getComputedStyle(el).rowGap}`;
@@ -114,6 +146,7 @@ export const RouteStage = ({ routeKey, children }: { routeKey: string; children:
     });
     return () => {
       stop();
+      arrival.current?.disconnect();
       clearTimeout(limit.current);
     };
   }, []);
