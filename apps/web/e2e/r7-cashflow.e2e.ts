@@ -153,7 +153,7 @@ test.describe("cash flow round 7", () => {
   test("an empty period shows dashes in both saving tiles and disables the view controls", async ({
     page,
   }) => {
-    await openDemo(page, "/spending?view=cashflow&p=year:2031-01-01");
+    await openDemo(page, "/spending?view=cashflow&p=year:2027-01-01");
     await expect(tile(page, "Saved")).toHaveText("-");
     await expect(tile(page, "Saving rate")).toHaveText("-");
     await expect(page.getByRole("button", { name: "Table" })).toBeDisabled();

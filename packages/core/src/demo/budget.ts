@@ -17,7 +17,7 @@ const planned: Record<string, number> = {
 
 export const demoBudget = (): BudgetLine[] =>
   Object.entries(planned).map(([categoryId, dollars]) => ({
-    month: "2030-12",
+    month: "2026-12",
     categoryId,
     plannedCents: dollars * 100,
     rolloverCents: categoryId === "groceries" ? 4_000 : 0,

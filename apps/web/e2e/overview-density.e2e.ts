@@ -13,7 +13,7 @@ import { openDemo } from "./helpers.ts";
 
 const month = periodOf("month", DEMO_TODAY);
 const snapshot = demoSnapshot();
-const hero = heroFigures(snapshot, "2030-12", DEMO_TODAY);
+const hero = heroFigures(snapshot, "2026-12", DEMO_TODAY);
 
 const box = async (locator: Locator) => {
   const b = await locator.first().boundingBox();
@@ -36,7 +36,7 @@ test.describe("top bar", () => {
     test(`one h1 in the top bar on ${route}`, async ({ page }) => {
       await openDemo(page, route);
       await expect(page.locator("main h1")).toHaveCount(1);
-      await expect(page.locator(".dash-bar h1")).toHaveText("December 2030");
+      await expect(page.locator(".dash-bar h1")).toHaveText("December 2026");
       const h1 = await box(page.locator(".dash-bar h1"));
       const card = await box(page.locator(".dash"));
       expect(Math.abs(h1.x + h1.width / 2 - (card.x + card.width / 2))).toBeLessThanOrEqual(2);
@@ -44,7 +44,7 @@ test.describe("top bar", () => {
   }
 
   test("the arrows never move between months and the kind group stays right", async ({ page }) => {
-    await openDemo(page, "/spending?p=month:2030-05-01");
+    await openDemo(page, "/spending?p=month:2026-05-01");
     const at = async () => ({
       prev: (await box(page.getByRole("button", { name: "Previous period" }))).x,
       next: (await box(page.getByRole("button", { name: "Next period" }))).x,
@@ -54,7 +54,7 @@ test.describe("top bar", () => {
     await page.getByRole("button", { name: "Next period" }).click();
     await page.getByRole("button", { name: "Next period" }).click();
     await page.getByRole("button", { name: "Next period" }).click();
-    await expect(page.locator(".dash-bar h1")).toHaveText("September 2030");
+    await expect(page.locator(".dash-bar h1")).toHaveText("September 2026");
     expect(await at()).toEqual(may);
     const group = await box(page.getByRole("group", { name: "Period" }));
     const bar = await box(page.locator(".dash-bar"));
@@ -103,9 +103,9 @@ test.describe("Overview at 1440x900", () => {
     );
     for (const v of await page.locator(".hero-stats .hero-fig .value").all())
       expect(await size(v)).toBe("17px");
-    const a = await box(page.locator('.cal-day[data-date="2030-12-02"]'));
-    const b = await box(page.locator('.cal-day[data-date="2030-12-09"]'));
-    const c = await box(page.locator('.cal-day[data-date="2030-12-03"]'));
+    const a = await box(page.locator('.cal-day[data-date="2026-12-02"]'));
+    const b = await box(page.locator('.cal-day[data-date="2026-12-09"]'));
+    const c = await box(page.locator('.cal-day[data-date="2026-12-03"]'));
     expect(Math.abs(a.height - 44)).toBeLessThanOrEqual(0.5);
     expect(b.y - (a.y + a.height)).toBeCloseTo(4, 0);
     expect(c.x - (a.x + a.width)).toBeCloseTo(4, 0);
@@ -144,7 +144,7 @@ test.describe("Overview at 1440x900", () => {
     expect(plan).toBe(`Plan ${formatDollars(hero.flexPlanCents)}`);
     expect(top).toBeGreaterThanOrEqual(hero.flexPlanCents);
     expect(top).toBeGreaterThanOrEqual(
-      projectedFlexibleCents(snapshot, "2030-12", DEMO_TODAY, "usual") ?? 0,
+      projectedFlexibleCents(snapshot, "2026-12", DEMO_TODAY, "usual") ?? 0,
     );
     await expect(page.locator(".spend-plan-line")).toHaveCount(1);
   });
@@ -186,19 +186,19 @@ test.describe("Recent", () => {
     await expect(panel.locator("h3.day-head").first()).toHaveText("Today");
     await expect(panel.getByRole("link", { name: "All transactions" })).toHaveAttribute(
       "href",
-      /#\/spending\/transactions\?.*from=2030-12-01.*to=2030-12-31/,
+      /#\/spending\/transactions\?.*from=2026-12-01.*to=2026-12-31/,
     );
     await expect(page.locator('.cal-day[aria-pressed="true"]')).toHaveCount(0);
-    await page.locator('.cal-day[data-date="2030-12-03"]').click();
-    await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Tue, Dec 3");
-    await expect(page.locator('.cal-day[data-date="2030-12-03"]')).toHaveAttribute(
+    await page.locator('.cal-day[data-date="2026-12-03"]').click();
+    await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Thu, Dec 3");
+    await expect(page.locator('.cal-day[data-date="2026-12-03"]')).toHaveAttribute(
       "aria-pressed",
       "true",
     );
     await panel.getByRole("button", { name: "Recent" }).click();
     await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Recent");
-    await page.locator('.cal-day[data-date="2030-12-03"]').click();
-    await page.locator('.cal-day[data-date="2030-12-03"]').click();
+    await page.locator('.cal-day[data-date="2026-12-03"]').click();
+    await page.locator('.cal-day[data-date="2026-12-03"]').click();
     await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Recent");
   });
 
@@ -262,9 +262,9 @@ for (const width of [390, 375]) {
 
     for (const route of [
       "/spending",
-      "/spending?p=week:2030-12-09",
-      "/spending?p=day:2030-12-09",
-      "/spending?p=year:2030-01-01",
+      "/spending?p=week:2026-12-09",
+      "/spending?p=day:2026-12-09",
+      "/spending?p=year:2026-01-01",
       "/spending?view=cashflow",
     ]) {
       test(`no sideways scroll on ${route}`, async ({ page }) => {
@@ -302,7 +302,7 @@ for (const width of [390, 375]) {
 
 test.describe("strip rules", () => {
   test("Week, Day and Year keep only the headline, Net worth and To review", async ({ page }) => {
-    for (const p of ["week:2030-12-09", "day:2030-12-09", "year:2030-01-01"]) {
+    for (const p of ["week:2026-12-09", "day:2026-12-09", "year:2026-01-01"]) {
       await openDemo(page, `/spending?p=${p}`);
       await expect(page.locator(".hero-stats .hero-fig .label")).toHaveText([
         "Net worth",
@@ -314,14 +314,14 @@ test.describe("strip rules", () => {
   test("an upcoming month shows Bills left but not Days left, a past month shows neither", async ({
     page,
   }) => {
-    await openDemo(page, "/spending?p=month:2031-01-01");
+    await openDemo(page, "/spending?p=month:2027-01-01");
     await expect(
       page.locator(".hero-stats .hero-fig .label", { hasText: "Days left" }),
     ).toHaveCount(0);
     await expect(
       page.locator(".hero-stats .hero-fig .label", { hasText: "Bills left" }),
     ).toHaveCount(1);
-    await openDemo(page, "/spending?p=month:2030-09-01");
+    await openDemo(page, "/spending?p=month:2026-09-01");
     await expect(
       page.locator(".hero-stats .hero-fig .label", { hasText: "Bills left" }),
     ).toHaveCount(0);

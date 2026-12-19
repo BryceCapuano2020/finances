@@ -6,9 +6,9 @@ const run = (name: string, args: unknown) => JSON.parse(call(name, JSON.stringif
 
 describe("core dispatch", () => {
   test("passes positional args to any core export", () => {
-    expect(run("core.addDays", ["2030-12-10", 5])).toBe("2030-12-15");
+    expect(run("core.addDays", ["2026-12-10", 5])).toBe("2026-12-15");
     const snapshot = demoSnapshot();
-    expect(run("core.monthOf", [DEMO_TODAY])).toBe("2030-12");
+    expect(run("core.monthOf", [DEMO_TODAY])).toBe("2026-12");
     expect(run("core.groupAccounts", [snapshot.accounts])).toEqual({
       assets: expect.any(Array),
       debts: expect.any(Array),
@@ -21,9 +21,9 @@ describe("core dispatch", () => {
 
   test("sends sets as arrays and maps as objects", () => {
     const snapshot = demoSnapshot();
-    expect(run("core.unplannedFixedIds", [snapshot, "2030-12"])).toBeInstanceOf(Array);
-    expect(Array.isArray(run("core.otherByDay", [snapshot, "2030-12"]))).toBe(false);
-    expect(run("core.otherByDay", [snapshot, "2030-12"])).toBeTypeOf("object");
+    expect(run("core.unplannedFixedIds", [snapshot, "2026-12"])).toBeInstanceOf(Array);
+    expect(Array.isArray(run("core.otherByDay", [snapshot, "2026-12"]))).toBe(false);
+    expect(run("core.otherByDay", [snapshot, "2026-12"])).toBeTypeOf("object");
   });
 
   test.each([

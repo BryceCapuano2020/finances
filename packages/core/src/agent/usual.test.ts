@@ -4,8 +4,8 @@ import { DEMO_TODAY, demoSnapshot } from "../demo/index.ts";
 import { cashFlow } from "../flows/cash-flow.ts";
 import { changeTone, historyStart, usualByCategory } from "./usual.ts";
 
-const from = "2030-12-01";
-const to = monthEnd("2030-12");
+const from = "2026-12-01";
+const to = monthEnd("2026-12");
 
 test("matches the usual and spent figures on the cash flow categories", () => {
   const snapshot = demoSnapshot();
@@ -37,6 +37,6 @@ test("calls a gap over or under only when it is meaningful", () => {
 });
 
 test("starts history on the first of the month a year back", () => {
-  expect(historyStart("2030-12-10")).toBe("2029-12-01");
-  expect(addDays(historyStart(DEMO_TODAY), 0)).toBe("2029-12-01");
+  expect(historyStart("2026-12-10")).toBe("2025-12-01");
+  expect(addDays(historyStart(DEMO_TODAY), 0)).toBe("2025-12-01");
 });

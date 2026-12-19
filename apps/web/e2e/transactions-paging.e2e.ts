@@ -11,7 +11,7 @@ const rowsFrom = (start: number, count: number) => {
   if (!template) throw new Error("fixture changed");
   return Array.from({ length: count }, (_, k) => {
     const i = start + k;
-    const date = new Date(Date.UTC(2030, 10, 30) - i * 3_600_000 * 6).toISOString().slice(0, 10);
+    const date = new Date(Date.UTC(2026, 10, 30) - i * 3_600_000 * 6).toISOString().slice(0, 10);
     return { ...template, id: `row-${String(i).padStart(4, "0")}`, date, merchant: `Shop ${i}` };
   });
 };
@@ -42,7 +42,7 @@ test("a date edit on the last loaded row does not move the next page cursor", as
   const drawer = page.locator(".drawer");
   await expect(drawer).toBeVisible();
   await drawer.getByRole("button", { name: /^Date / }).click();
-  await drawer.locator('input[type="date"]').fill("2030-12-10");
+  await drawer.locator('input[type="date"]').fill("2026-12-10");
   await drawer.locator('input[type="date"]').press("Enter");
   await expect(page.locator(`[data-tx-id="${last.id}"]`)).toBeVisible();
   await page.keyboard.press("Escape");
@@ -77,9 +77,9 @@ test("an edit made while an older page loads survives the page", async ({ page }
   await row.locator("[data-tx-open]").click();
   const drawer = page.locator(".drawer");
   await drawer.getByRole("button", { name: /^Date / }).click();
-  await drawer.locator('input[type="date"]').fill("2030-12-10");
+  await drawer.locator('input[type="date"]').fill("2026-12-10");
   await drawer.locator('input[type="date"]').press("Enter");
-  const moved = page.locator(`section[aria-label="2030-12-10"] [data-tx-id="${edited.id}"]`);
+  const moved = page.locator(`section[aria-label="2026-12-10"] [data-tx-id="${edited.id}"]`);
   await expect(moved).toHaveCount(1);
   release();
   await expect(page.locator('[data-tx-id="row-0519"]')).toHaveCount(1);

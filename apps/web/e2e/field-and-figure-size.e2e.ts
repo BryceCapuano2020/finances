@@ -67,7 +67,7 @@ for (const size of [
   test.describe(`headline figures at ${size.width}px`, () => {
     test.use({ viewport: size });
     test("Transactions month headline is 17px / 600", async ({ page }) => {
-      await openDemo(page, "/spending/transactions?counted=2030-12");
+      await openDemo(page, "/spending/transactions?counted=2026-12");
       const value = page.locator('.hero-fig:has-text("Spent in") .value');
       await expect(value).toHaveText(/^\$/);
       expect(await style(value)).toEqual(HEADLINE);
@@ -108,7 +108,7 @@ for (const size of [
 const FIGURE_ROUTES = [
   "/spending",
   "/spending?view=cashflow",
-  "/spending/transactions?counted=2030-12",
+  "/spending/transactions?counted=2026-12",
   "/spending/merchant/Corner%20Market",
   "/spending/category/groceries",
   "/budget",

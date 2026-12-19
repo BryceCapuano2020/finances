@@ -30,7 +30,7 @@ const batch = (
 const batches: ChangeBatch[] = [
   batch(
     "b5",
-    "2030-12-10T10:00:00Z",
+    "2026-12-10T10:00:00Z",
     { kind: "agent", clientId: "c-1", name: "Helper" },
     {
       connectionId: "k-1",
@@ -39,15 +39,15 @@ const batches: ChangeBatch[] = [
       summary: "Recategorized 2 rows",
     },
   ),
-  batch("b4", "2030-12-09T10:00:00Z", { kind: "user" }, { undoneBy: "b6" }),
+  batch("b4", "2026-12-09T10:00:00Z", { kind: "user" }, { undoneBy: "b6" }),
   batch(
     "b3",
-    "2030-12-08T10:00:00Z",
+    "2026-12-08T10:00:00Z",
     { kind: "agent", clientId: "c-2", name: "Other" },
     { connectionId: "k-2", sessionId: "s-2", tool: "save_tag" },
   ),
-  batch("b2", "2030-12-05T10:00:00Z", { kind: "rule", ruleId: "r1", name: "Coffee" }),
-  batch("b1", "2030-11-01T10:00:00Z", { kind: "user" }),
+  batch("b2", "2026-12-05T10:00:00Z", { kind: "rule", ruleId: "r1", name: "Coffee" }),
+  batch("b1", "2026-11-01T10:00:00Z", { kind: "user" }),
 ];
 const ctx = () => readContext({ batches }, { connection: { id: "k-1" } });
 type Row = {
@@ -69,7 +69,7 @@ it("lists changes newest first with a one line summary", async () => {
 });
 
 it("filters by date", async () => {
-  const { data } = await call(listChanges, { from: "2030-12-05", to: "2030-12-09" }, ctx());
+  const { data } = await call(listChanges, { from: "2026-12-05", to: "2026-12-09" }, ctx());
   expect(rows(data).map((r) => r.change_id)).toEqual(["b4", "b3", "b2"]);
 });
 
@@ -120,10 +120,10 @@ it("pages", async () => {
 it("keeps only rows, labels and batches in the accounts this connection may see", async () => {
   const ledger = fakeLedger({
     batches: [
-      batch("b3", "2030-12-10T10:00:00Z", { kind: "user" }, { summary: "Recategorized Bus Line" }),
+      batch("b3", "2026-12-10T10:00:00Z", { kind: "user" }, { summary: "Recategorized Bus Line" }),
       batch(
         "b2",
-        "2030-12-09T10:00:00Z",
+        "2026-12-09T10:00:00Z",
         { kind: "agent", clientId: "c-2", name: "Other" },
         {
           connectionId: "k-2",
@@ -131,7 +131,7 @@ it("keeps only rows, labels and batches in the accounts this connection may see"
           rows: [
             {
               entity: "account",
-              entityId: "balance:card|2030-12-01",
+              entityId: "balance:card|2026-12-01",
               field: "balance_cents",
               before: 1,
               after: 2,
@@ -143,7 +143,7 @@ it("keeps only rows, labels and batches in the accounts this connection may see"
       ),
       batch(
         "b1",
-        "2030-12-08T10:00:00Z",
+        "2026-12-08T10:00:00Z",
         { kind: "user" },
         {
           rows: [{ entity: "category", entityId: "c9", field: "name", before: "A", after: "B" }],
@@ -175,7 +175,7 @@ it("counts merge and delete batches by kind", async () => {
   const kinds = [
     batch(
       "d1",
-      "2030-12-11T10:00:00Z",
+      "2026-12-11T10:00:00Z",
       { kind: "user" },
       {
         tool: "delete_transactions",
@@ -193,7 +193,7 @@ it("counts merge and delete batches by kind", async () => {
         ],
       },
     ),
-    batch("u1", "2030-12-10T10:00:00Z", { kind: "user" }, { tool: "update_transactions" }),
+    batch("u1", "2026-12-10T10:00:00Z", { kind: "user" }, { tool: "update_transactions" }),
   ];
   const { data } = await call(listChanges, {}, readContext({ batches: kinds }));
   expect(rows(data)[0]).toMatchObject({
@@ -207,7 +207,7 @@ it("counts merge and delete batches by kind", async () => {
 it("counts a merge by entity kind and by pair, not by id prefix", async () => {
   const merge = batch(
     "m1",
-    "2030-12-11T10:00:00Z",
+    "2026-12-11T10:00:00Z",
     { kind: "user" },
     {
       tool: "merge_transactions",
@@ -234,7 +234,7 @@ it("counts a merge by entity kind and by pair, not by id prefix", async () => {
 it("counts holdings and investment flows apart from the account they belong to", async () => {
   const removal = batch(
     "d2",
-    "2030-12-12T10:00:00Z",
+    "2026-12-12T10:00:00Z",
     { kind: "user" },
     {
       tool: "delete_items",

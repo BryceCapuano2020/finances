@@ -128,13 +128,13 @@ test.describe("layers", () => {
   });
 
   test("g c opens the cash flow view and keeps the period", async ({ page }) => {
-    await openDemo(page, "/budget?p=month:2030-10-01");
+    await openDemo(page, "/budget?p=month:2026-10-01");
     await page.keyboard.press("g");
     await page.keyboard.press("c");
-    await expect.poll(() => hash(page)).toBe("#/spending?view=cashflow&p=month:2030-10-01");
+    await expect.poll(() => hash(page)).toBe("#/spending?view=cashflow&p=month:2026-10-01");
     await page.keyboard.press("g");
     await page.keyboard.press("i");
-    await expect.poll(() => hash(page)).toBe("#/review?p=month:2030-10-01");
+    await expect.poll(() => hash(page)).toBe("#/review?p=month:2026-10-01");
   });
 });
 
@@ -160,7 +160,7 @@ test.describe("search", () => {
     const row = palette(page).locator(".menu-option").filter({ hasText: /\$\d/ });
     await expect(row.first()).toContainText("Riley Chen");
     await expect(row.first()).toContainText(/\w{3}, \w{3} \d+ [-+]?\$\d/);
-    await expect(palette(page)).not.toContainText("2030-");
+    await expect(palette(page)).not.toContainText("2026-");
   });
 
   test("offers no budget or review actions that go elsewhere", async ({ page }) => {
@@ -194,10 +194,10 @@ test.describe("routes and titles", () => {
   test("Plan cash flow is gone and its route lands on the Spending view with the period", async ({
     page,
   }) => {
-    await openDemo(page, "/budget?p=month:2030-10-01");
+    await openDemo(page, "/budget?p=month:2026-10-01");
     await expect(nav(page).getByRole("link", { name: "Cash flow" })).toHaveCount(0);
-    await page.goto("/?demo#/plan/cash-flow?p=month:2030-10-01");
-    await expect.poll(() => hash(page)).toBe("#/spending?view=cashflow&p=month:2030-10-01");
+    await page.goto("/?demo#/plan/cash-flow?p=month:2026-10-01");
+    await expect.poll(() => hash(page)).toBe("#/spending?view=cashflow&p=month:2026-10-01");
     await page.goto("/?demo#/cash-flow");
     await expect.poll(() => hash(page)).toBe("#/spending?view=cashflow");
   });
@@ -215,11 +215,11 @@ test.describe("routes and titles", () => {
   });
 
   test("sidebar page links keep the period", async ({ page }) => {
-    await openDemo(page, "/spending?p=month:2030-10-01");
+    await openDemo(page, "/spending?p=month:2026-10-01");
     await nav(page).getByRole("link", { name: "Overview" }).click();
-    await expect.poll(() => hash(page)).toBe("#/spending?p=month:2030-10-01");
+    await expect.poll(() => hash(page)).toBe("#/spending?p=month:2026-10-01");
     await nav(page).getByRole("link", { name: "Transactions" }).click();
-    await expect.poll(() => hash(page)).toContain("p=month:2030-10-01");
+    await expect.poll(() => hash(page)).toContain("p=month:2026-10-01");
   });
 
   test("skip to content lands on main so the controls above the heading are reachable", async ({

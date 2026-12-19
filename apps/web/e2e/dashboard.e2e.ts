@@ -103,7 +103,7 @@ test.describe("calendar", () => {
 
   test("a rent day shades darkest and its cell ties to the day list", async ({ page }) => {
     await openDemo(page, "/spending");
-    const rentDay = page.locator('.cal-day[data-date="2030-12-01"]');
+    const rentDay = page.locator('.cal-day[data-date="2026-12-01"]');
     await expect(rentDay).toHaveClass(/shade-4/);
     await expect(rentDay.locator(".cal-bill")).toHaveCount(1);
     const cell = await rentDay.locator(".cal-amt").textContent();
@@ -114,25 +114,25 @@ test.describe("calendar", () => {
 
   test("selects a day by mouse and shows its transactions", async ({ page }) => {
     await openDemo(page, "/spending");
-    const day = page.locator('.cal-day[data-date="2030-12-05"]');
+    const day = page.locator('.cal-day[data-date="2026-12-05"]');
     await day.click();
     await expect(day).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator(".day-list h2")).toHaveText("Thu, Dec 5");
+    await expect(page.locator(".day-list h2")).toHaveText("Sat, Dec 5");
     expect(await page.locator(".day-list li").count()).toBeGreaterThan(0);
     await expect(page.locator(".day-list .total")).toHaveText(/^\$[\d,]+$/);
   });
 
   test("selects a day by keyboard", async ({ page }) => {
     await openDemo(page, "/spending");
-    const today = page.locator('.cal-day[data-date="2030-12-10"]');
+    const today = page.locator('.cal-day[data-date="2026-12-10"]');
     await today.focus();
     await page.keyboard.press("ArrowLeft");
-    await expect(page.locator('.cal-day[data-date="2030-12-09"]')).toBeFocused();
-    await expect(page.locator(".day-list h2")).toHaveText("Mon, Dec 9");
+    await expect(page.locator('.cal-day[data-date="2026-12-09"]')).toBeFocused();
+    await expect(page.locator(".day-list h2")).toHaveText("Wed, Dec 9");
     await page.keyboard.press("ArrowUp");
-    await expect(page.locator(".day-list h2")).toHaveText("Mon, Dec 2");
+    await expect(page.locator(".day-list h2")).toHaveText("Wed, Dec 2");
     await page.keyboard.press("ArrowRight");
-    await expect(page.locator(".day-list h2")).toHaveText("Tue, Dec 3");
+    await expect(page.locator(".day-list h2")).toHaveText("Thu, Dec 3");
   });
 
   test("has no horizontal overflow at 375px in any view", async ({ page }) => {

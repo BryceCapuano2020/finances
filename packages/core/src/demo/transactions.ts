@@ -56,57 +56,57 @@ export const demoTransactions = (): Transaction[] => {
     if (i % 11 === 5) add(date, "card2", "Trailhead Outfitters", "shopping", -rand(3_000, 14_000));
     if (i % 3 === 0) add(date, "card1", "Metro Transit", "transit", -250);
   }
-  add("2030-12-08", "card2", "Pine Street Hardware", null, -14_800);
+  add("2026-12-06", "card2", "Pine Street Hardware", null, -14_800);
   const last = (id: string) => {
     const t = list.at(-1);
     if (t) t.id = id;
   };
   list.at(-1)!.categoryConfidence = "low";
-  add("2030-12-09", "card1", "Harbor Ramen Group", "restaurants", -8_000);
+  add("2026-12-09", "card1", "Harbor Ramen Group", "restaurants", -8_000);
   last("t-dinner");
-  add("2030-12-09", "checking", "Dana Brooks", null, 4_000);
+  add("2026-12-09", "checking", "Dana Brooks", null, 4_000);
   list.at(-1)!.rawDescription = "VENMO PAYMENT DANA BROOKS";
   list.at(-1)!.notes = "Dinner";
   list.at(-1)!.providerCategory = "TRANSFER_IN_OTHER_TRANSFER_IN";
   last("t-dana");
-  add("2030-12-08", "checking", "Dana Brooks", null, 2_000);
+  add("2026-12-08", "checking", "Dana Brooks", null, 2_000);
   list.at(-1)!.rawDescription = "VENMO PAYMENT DANA BROOKS";
   list.at(-1)!.notes = "Coffee";
   list.at(-1)!.providerCategory = "TRANSFER_IN_OTHER_TRANSFER_IN";
   last("t-dana-2");
-  add("2030-11-12", "checking", "Maple Court Deposit Refund", "rent", 150_000);
+  add("2026-11-12", "checking", "Maple Court Deposit Refund", "rent", 150_000);
   last("t-deposit");
-  add("2030-12-10", "checking", "Sam Rivera", null, 3_000);
+  add("2026-12-10", "checking", "Sam Rivera", null, 3_000);
   last("t-sam");
-  add("2030-12-05", "card2", "Gear Depot", "shopping", -12_000);
+  add("2026-12-05", "card2", "Gear Depot", "shopping", -12_000);
   last("t-gear");
-  add("2030-12-06", "checking", "Lee Park", null, 4_500);
+  add("2026-12-06", "checking", "Lee Park", null, 4_500);
   last("t-lee");
-  add("2030-12-04", "card1", "Group Gift", "shopping", -6_000);
+  add("2026-12-04", "card1", "Group Gift", "shopping", -6_000);
   last("t-gift");
-  add("2030-12-05", "checking", "Jo Alvarez", null, 2_000);
+  add("2026-12-05", "checking", "Jo Alvarez", null, 2_000);
   last("t-jo");
-  add("2030-10-20", "card1", "Lakeside Cabin", "travel", -20_000);
-  add("2030-12-06", "checking", "Riley Chen", "travel", 5_000);
-  add("2030-12-05", "checking", "Casey Lin", "travel", 2_000);
-  add("2030-12-03", "checking", "Venmo", "restaurants", -1_800);
+  add("2026-10-20", "card1", "Lakeside Cabin", "travel", -20_000);
+  add("2026-12-06", "checking", "Riley Chen", "travel", 5_000);
+  add("2026-12-05", "checking", "Casey Lin", "travel", 2_000);
+  add("2026-12-03", "checking", "Venmo", "restaurants", -1_800);
   list.at(-1)!.rawDescription = "VENMO PAYMENT RILEY CHEN";
   list.at(-1)!.reviewed = true;
   last("t-venmo");
-  add("2030-12-07", "card2", "Trailhead Outfitters Return", "shopping", 9_000);
+  add("2026-12-04", "card2", "Trailhead Outfitters Return", "shopping", 9_000);
   last("t-return");
-  add("2030-09-14", "card1", "Corner Market", "groceries", -4_500);
+  add("2026-09-14", "card1", "Corner Market", "groceries", -4_500);
   last("t-market-split");
-  add("2030-09-15", "checking", "Lee Park", null, 4_500);
+  add("2026-09-15", "checking", "Lee Park", null, 4_500);
   last("t-market-lee");
-  add("2030-12-02", "card1", "Lantern Cafe", "coffee", -163);
+  add("2026-12-07", "card1", "Lantern Cafe", "coffee", -163);
   list.at(-1)!.reviewed = true;
   last("t-cafe-posted");
-  add("2030-12-02", "card1", "Lantern Cafe", "coffee", -163);
+  add("2026-12-07", "card1", "Lantern Cafe", "coffee", -163);
   last("t-cafe-pending");
   list.at(-1)!.pending = true;
   list.at(-1)!.reviewed = true;
-  add("2030-12-02", "card1", "Metro Transit Refund", "transit", 1_500);
+  add("2026-12-02", "card1", "Metro Transit Refund", "transit", 1_500);
   last("t-transit-refund");
   list.at(-1)!.pending = true;
   list.at(-1)!.reviewed = true;
@@ -123,10 +123,10 @@ const LOGO =
 
 export const demoTransfers = (list: Transaction[]): TransferPair[] => {
   const out = list.find(
-    (t) => t.date === "2030-12-07" && t.categoryId === "transfer" && t.amountCents < 0,
+    (t) => t.date === "2026-12-07" && t.categoryId === "transfer" && t.amountCents < 0,
   );
   const into = list.find(
-    (t) => t.date === "2030-12-07" && t.categoryId === "transfer" && t.amountCents > 0,
+    (t) => t.date === "2026-12-07" && t.categoryId === "transfer" && t.amountCents > 0,
   );
   return out && into ? [{ id: "pair1", outId: out.id, inId: into.id, confirmed: true }] : [];
 };

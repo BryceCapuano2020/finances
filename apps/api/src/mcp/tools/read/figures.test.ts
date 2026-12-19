@@ -17,7 +17,7 @@ import { getPlan } from "./plan.ts";
 import { getSpending } from "./spending.ts";
 import { validateOutput } from "./testing.ts";
 
-const MONTH = "2030-12";
+const MONTH = "2026-12";
 const snapshot = { ...demoSnapshot(), asOf: DEMO_TODAY };
 const exact = { whole: false };
 
@@ -105,13 +105,13 @@ it("get_spending for a month returns the breakdown and calendar day totals", asy
 });
 
 it("get_spending omits the breakdown and calendar for a free range", async () => {
-  const { data } = await call(getSpending, { from: "2030-12-01", to: "2030-12-10" });
+  const { data } = await call(getSpending, { from: "2026-12-01", to: "2026-12-10" });
   expect(data.breakdown).toBeUndefined();
   expect(data.calendar).toBeUndefined();
 });
 
 it("get_cash_flow months equal cashFlowViews soFar and projected in exact cents", async () => {
-  const { data } = await call(getCashFlow, { from_month: "2030-11", to_month: MONTH });
+  const { data } = await call(getCashFlow, { from_month: "2026-11", to_month: MONTH });
   const months = data.months as Record<string, unknown>[];
   expect(months).toHaveLength(2);
   for (const m of months) {

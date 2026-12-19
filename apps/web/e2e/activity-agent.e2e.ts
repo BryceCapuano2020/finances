@@ -77,8 +77,8 @@ test.describe("agent sessions in Activity", () => {
     page,
   }) => {
     const calls: string[] = [];
-    const first = undoOf("u9", "c9", "2030-12-10T08:00:00Z");
-    const second = undoOf("u8", "c8", "2030-12-10T08:00:01Z");
+    const first = undoOf("u9", "c9", "2026-12-10T08:00:00Z");
+    const second = undoOf("u8", "c8", "2026-12-10T08:00:01Z");
     let undone = false;
     const afterUndo = () => [
       second,
@@ -117,7 +117,7 @@ test.describe("agent sessions in Activity", () => {
       "POST /api/changes/c1/undo": (r) =>
         r.fulfill({
           json: {
-            ...undoOf("u1", "c1", "2030-12-10T08:00:00Z"),
+            ...undoOf("u1", "c1", "2026-12-10T08:00:00Z"),
             skipped: [
               { entity: "transaction", entityId: "x1", field: "category_id", before: 1, after: 2 },
               { entity: "transaction", entityId: "x2", field: "category_id", before: 1, after: 2 },

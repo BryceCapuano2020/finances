@@ -22,7 +22,7 @@ const acct = (
     type,
     subtype: "",
     balanceCents: cents,
-    updatedAt: "2030-12-10T08:00:00Z",
+    updatedAt: "2026-12-10T08:00:00Z",
   }) satisfies Account;
 
 const tx = (id: string, accountId: string, date: string, merchant: string, raw: string) =>
@@ -58,7 +58,7 @@ const snapshot = () => {
       acct("monarch:brk", "Brokerage Account (...a1b2)", "Example Brokerage", "investment", 20_000),
       {
         ...acct("monarch:venmo", "Personal Profile", "Venmo - Personal", "cash", 7_000),
-        closedOn: "2030-12-10",
+        closedOn: "2026-12-10",
       },
       acct(
         "monarch:old",
@@ -69,18 +69,18 @@ const snapshot = () => {
       ),
     ],
     transactions: [
-      tx("t-venmo-live", "plaid:venmo", "2030-12-10", "Jordan Lee", "Dinner split"),
-      tx("t-venmo-bare", "plaid:venmo", "2030-12-09", "Sam Park", "Sam Park"),
-      tx("t-monarch-new", "monarch:chk", "2030-12-08", "Corner Cafe", "CORNER CAFE"),
-      tx("t-raw-person", "monarch:chk", "2030-12-07", "JORDAN EXAMPLE", "JORDAN EXAMPLE"),
+      tx("t-venmo-live", "plaid:venmo", "2026-12-10", "Jordan Lee", "Dinner split"),
+      tx("t-venmo-bare", "plaid:venmo", "2026-12-09", "Sam Park", "Sam Park"),
+      tx("t-monarch-new", "monarch:chk", "2026-12-08", "Corner Cafe", "CORNER CAFE"),
+      tx("t-raw-person", "monarch:chk", "2026-12-07", "JORDAN EXAMPLE", "JORDAN EXAMPLE"),
       tx(
         "t-raw-masked",
         "monarch:chk",
-        "2030-12-06",
+        "2026-12-06",
         "Withdrawal to Example Savings XXXXXXX1234",
         "Withdrawal to Example Savings XXXXXXX1234",
       ),
-      tx("t-monarch-old", "monarch:chk", "2030-11-20", "Corner Cafe", "CORNER CAFE"),
+      tx("t-monarch-old", "monarch:chk", "2026-11-20", "Corner Cafe", "CORNER CAFE"),
       ...base.transactions,
     ],
   };
@@ -193,7 +193,7 @@ test.describe("messy real shapes", () => {
   test("Connections shows the Monarch import date", async ({ page }) => {
     await open(page, "/settings/connections");
     const monarch = page.locator(".conn-row", { has: page.getByText("Monarch", { exact: true }) });
-    await expect(monarch).toContainText("Dec 8, 2030");
+    await expect(monarch).toContainText("Dec 8, 2026");
     await expect(monarch).not.toContainText("never");
   });
 
@@ -211,7 +211,7 @@ test.describe("messy real shapes", () => {
     await expect(bare.locator(".merchant-memo")).toHaveCount(0);
 
     await open(page, "/spending");
-    await page.locator('.cal-day[data-date="2030-12-10"]').click();
+    await page.locator('.cal-day[data-date="2026-12-10"]').click();
     const day = page.locator("li", { has: page.locator(".venmo-mark") }).first();
     await expect(day.locator(".merchant-name")).toHaveText("Jordan Lee");
     await expect(day.locator(".merchant-memo").first()).toContainText("Dinner split");

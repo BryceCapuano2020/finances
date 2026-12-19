@@ -44,7 +44,7 @@ describe("activity", () => {
       "Planned",
       "$400",
       "$450",
-      "Dec 2030",
+      "Dec 2026",
     ]);
   });
 
@@ -77,9 +77,9 @@ describe("activity", () => {
   });
 
   it("shows 12-hour times", () => {
-    expect(timeLabel("2030-12-10T23:41:00Z")).toBe("11:41 PM");
-    expect(timeLabel("2030-12-10T00:05:00Z")).toBe("12:05 AM");
-    expect(timeLabel("2030-12-10T12:00:00Z")).toBe("12:00 PM");
+    expect(timeLabel("2026-12-10T23:41:00Z")).toBe("11:41 PM");
+    expect(timeLabel("2026-12-10T00:05:00Z")).toBe("12:05 AM");
+    expect(timeLabel("2026-12-10T12:00:00Z")).toBe("12:00 PM");
   });
 
   it("groups consecutive batches by day", () => {
@@ -90,7 +90,7 @@ describe("activity", () => {
   it("prefixes undo batches and reverses their rows", () => {
     const [first] = demoChanges();
     if (!first) throw new Error("missing batch");
-    const { batch: made } = demoUndo(first, "u1", "2030-12-10T08:00:00Z");
+    const { batch: made } = demoUndo(first, "u1", "2026-12-10T08:00:00Z");
     expect(batchSummary(made, nameOf)).toMatchObject({ what: "Undo Cafe Verde" });
     expect(made.rows[0]).toMatchObject({ before: "restaurants", after: "groceries" });
   });
@@ -125,7 +125,7 @@ describe("activity", () => {
   it("splits rows changed since into skipped", () => {
     const stale = demoChanges().find((b) => b.id === "c9");
     if (!stale) throw new Error("missing batch");
-    const { batch, skipped } = demoUndo(stale, "u2", "2030-12-10T08:00:00Z", (r) =>
+    const { batch, skipped } = demoUndo(stale, "u2", "2026-12-10T08:00:00Z", (r) =>
       r.entityId.startsWith("moved"),
     );
     expect(skipped).toHaveLength(1);
@@ -135,8 +135,8 @@ describe("activity", () => {
   it("puts undo batches on top and marks the originals", () => {
     const [first, second] = demoChanges();
     if (!first || !second) throw new Error("missing batches");
-    const a = demoUndo(first, "u1", "2030-12-10T08:00:00Z").batch;
-    const b = demoUndo(second, "u2", "2030-12-10T08:01:00Z").batch;
+    const a = demoUndo(first, "u1", "2026-12-10T08:00:00Z").batch;
+    const b = demoUndo(second, "u2", "2026-12-10T08:01:00Z").batch;
     const next = applyUndo(demoChanges(), { batches: [a, b], skipped: [] });
     expect(next.slice(0, 2).map((x) => x.id)).toEqual(["u2", "u1"]);
     expect(next.filter((x) => x.undoneBy).map((x) => x.id)).toEqual(["c1", "c2", "c6"]);
@@ -153,7 +153,7 @@ describe("activity", () => {
       from: "No",
       to: "Yes",
     });
-    const made = groupUndoBatch(group, "u1", "2030-12-10T08:00:00Z");
+    const made = groupUndoBatch(group, "u1", "2026-12-10T08:00:00Z");
     expect(made.rows).toEqual([expect.objectContaining({ before: "true", after: "false" })]);
     const next = applyGroupUndo(
       demoChanges(),
@@ -167,7 +167,7 @@ describe("activity", () => {
     const all = demoChanges();
     const cafe = all.find((b) => b.id === "c1");
     if (!cafe) throw new Error("missing c1");
-    const made = demoUndo(cafe, "u1", "2030-12-10T15:30:00Z").batch;
+    const made = demoUndo(cafe, "u1", "2026-12-10T15:30:00Z").batch;
     const shown = shownBatches(applyUndo(all, { batches: [made], skipped: [] }));
     const entries = shown.filter((b) => b.rows.some((r) => r.label === "Cafe Verde"));
     expect(entries.map((b) => b.id)).toEqual(["c1"]);
@@ -179,7 +179,7 @@ describe("activity", () => {
   it("keeps an undo whose change is not in the list", () => {
     const made = {
       id: "u1",
-      at: "2030-12-10T15:30:00Z",
+      at: "2026-12-10T15:30:00Z",
       actor: { kind: "user" },
       undoes: "gone",
       rows: [],

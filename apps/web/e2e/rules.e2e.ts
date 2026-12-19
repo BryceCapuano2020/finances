@@ -314,7 +314,7 @@ test("rules work on messy live data and persist moves, deletes and undo", async 
     { ...template, id: "a-ira", name: "ALEX SAMPLE ROTH IRA (...5678)", type: "investment" },
     { ...template, id: "a-venmo", name: "Personal Profile", institution: "Venmo - Personal" },
   ];
-  const base = { date: "2030-12-05", pending: false, reviewed: true, notes: "", categoryId: null };
+  const base = { date: "2026-12-05", pending: false, reviewed: true, notes: "", categoryId: null };
   snapshot.transactions = [
     {
       ...base,

@@ -1,8 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
 
-const JAN = "/budget?p=month:2031-01-01";
-const NOV = "/budget?p=month:2030-11-01";
+const JAN = "/budget?p=month:2027-01-01";
+const NOV = "/budget?p=month:2026-11-01";
 const group = (page: Page, name: string) => page.locator(`section.card[aria-label="${name}"]`);
 const row = (page: Page, name: string, category: string) =>
   group(page, name).locator("tbody tr").filter({ hasText: category });
@@ -14,7 +14,7 @@ const tile = (page: Page, label: string) =>
 test("Bills left on Plan matches Overview in every month", async ({ page }) => {
   for (const [plan, spending] of [
     ["/budget", "/spending"],
-    [JAN, "/spending?p=month:2031-01-01"],
+    [JAN, "/spending?p=month:2027-01-01"],
   ] as const) {
     await openDemo(page, plan);
     const onPlan = await tile(page, "Bills left").locator(".value").innerText();
@@ -118,7 +118,7 @@ test("a category name opens the category object, which links to its transactions
   await openDemo(page, "/budget");
   await row(page, "Flexible", "Groceries").getByRole("link", { name: "Groceries" }).click();
   await page.locator(".obj-panel [data-all-transactions]").click();
-  await expect(page).toHaveURL(/transactions\?cat=.*counted=2030-12/);
+  await expect(page).toHaveURL(/transactions\?cat=.*counted=2026-12/);
 });
 
 test("Against plan shows what is left per row and in the header", async ({ page }) => {

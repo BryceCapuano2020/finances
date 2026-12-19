@@ -17,9 +17,9 @@ const spend = (categoryId: string, date: string, cents: number) =>
 const ledger = (rows: [string, string, number][]) =>
   withSnapshot({ categories, transactions: rows.map(([c, d, cents]) => spend(c, d, cents)) });
 
-const TODAY = "2030-12-10";
-const NOW = "2030-06-05";
-const BEFORE = "2029-01-05";
+const TODAY = "2026-12-10";
+const NOW = "2026-06-05";
+const BEFORE = "2025-01-05";
 
 const changesOf = (rows: [string, string, number][], today = TODAY, historyFrom?: string) =>
   yearView(ledger(rows), Number(today.slice(0, 4)), today, historyFrom).changes;
@@ -97,7 +97,7 @@ describe("yearView changes", () => {
       changesOf([
         ["a", NOW, 10_000],
         ["a", BEFORE, 4_000],
-        ["a", "2029-12-11", 9_000],
+        ["a", "2025-12-11", 9_000],
       ])[0]?.deltaCents,
     ).toBe(6_000);
   });
@@ -119,7 +119,7 @@ describe("yearView changes", () => {
     expect(
       changesOf([
         ["a", NOW, 10_000],
-        ["a", "2029-06-10", 4_000],
+        ["a", "2025-06-10", 4_000],
       ]),
     ).toEqual([]);
   });
@@ -129,8 +129,8 @@ describe("yearView changes", () => {
       ["a", NOW, 10_000],
       ["a", BEFORE, 4_000],
     ];
-    expect(changesOf(rows, TODAY, "2029-01-15")).toHaveLength(1);
-    expect(changesOf(rows, TODAY, "2029-06-01")).toEqual([]);
+    expect(changesOf(rows, TODAY, "2025-01-15")).toHaveLength(1);
+    expect(changesOf(rows, TODAY, "2025-06-01")).toEqual([]);
   });
 
   it("is empty when last year has no spending", () => {
@@ -147,16 +147,16 @@ describe("yearView months", () => {
   const snapshot = demoSnapshot();
 
   it("lists twelve months that add up to Flexible spent", () => {
-    const view = yearView(snapshot, 2030, DEMO_TODAY);
+    const view = yearView(snapshot, 2026, DEMO_TODAY);
     expect(view.months.map((m) => m.month)).toEqual(
-      Array.from({ length: 12 }, (_, i) => `2030-${String(i + 1).padStart(2, "0")}`),
+      Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, "0")}`),
     );
     expect(view.totalCents).toBe(view.months.reduce((sum, m) => sum + m.cents, 0));
   });
 
   it("shows whole-dollar month rows that add up to the once-rounded total", () => {
-    const view = yearView(snapshot, 2030, DEMO_TODAY, undefined, undefined, { whole: true });
-    const exact = yearView(snapshot, 2030, DEMO_TODAY);
+    const view = yearView(snapshot, 2026, DEMO_TODAY, undefined, undefined, { whole: true });
+    const exact = yearView(snapshot, 2026, DEMO_TODAY);
     expect(view.months.every((m) => m.cents % 100 === 0)).toBe(true);
     expect(view.months.reduce((sum, m) => sum + m.cents, 0)).toBe(
       Math.round(exact.totalCents / 100) * 100,
@@ -164,7 +164,7 @@ describe("yearView months", () => {
   });
 
   it("shows the demo year as $11,920 and $1,053", () => {
-    const view = yearView(snapshot, 2030, DEMO_TODAY, addDays(DEMO_TODAY, -365), "2030-12");
+    const view = yearView(snapshot, 2026, DEMO_TODAY, addDays(DEMO_TODAY, -365), "2026-12");
     expect(formatDollars(view.totalCents)).toBe("$11,920");
     expect(formatDollars(view.avgCents)).toBe("$1,053");
   });
@@ -172,27 +172,27 @@ describe("yearView months", () => {
   it("averages this month and agrees with the hero chart", () => {
     const cmp = comparePeriod(
       includedFlexible(snapshot),
-      periodOf("month", "2030-12-01"),
+      periodOf("month", "2026-12-01"),
       DEMO_TODAY,
       "usual",
     );
-    expect(yearView(snapshot, 2030, DEMO_TODAY).avgCents).toBe(cmp.referenceTotalCents);
+    expect(yearView(snapshot, 2026, DEMO_TODAY).avgCents).toBe(cmp.referenceTotalCents);
   });
 
   it("averages the selected month when one is given", () => {
-    expect(yearView(snapshot, 2030, DEMO_TODAY, undefined, "2030-09").avgCents).toBe(
-      flexibleAverage(snapshot, "2030-09", DEMO_TODAY).monthCents,
+    expect(yearView(snapshot, 2026, DEMO_TODAY, undefined, "2026-09").avgCents).toBe(
+      flexibleAverage(snapshot, "2026-09", DEMO_TODAY).monthCents,
     );
   });
 
   it("averages December for a past year", () => {
-    expect(yearView(snapshot, 2029, DEMO_TODAY, undefined, "2030-09").avgCents).toBe(
-      flexibleAverage(snapshot, "2029-12", DEMO_TODAY).monthCents,
+    expect(yearView(snapshot, 2025, DEMO_TODAY, undefined, "2026-09").avgCents).toBe(
+      flexibleAverage(snapshot, "2025-12", DEMO_TODAY).monthCents,
     );
   });
 
   it("counts months that have not started as empty", () => {
-    const view = yearView(snapshot, 2030, "2030-03-05");
+    const view = yearView(snapshot, 2026, "2026-03-05");
     expect(view.months.slice(3).every((m) => m.cents === 0)).toBe(true);
   });
 
@@ -204,7 +204,7 @@ describe("yearView months", () => {
   });
 
   it("is all zero with no changes for an empty ledger", () => {
-    const view = yearView(ledger([]), 2030, TODAY);
+    const view = yearView(ledger([]), 2026, TODAY);
     expect(view.totalCents).toBe(0);
     expect(view.avgCents).toBe(0);
     expect(view.changes).toEqual([]);

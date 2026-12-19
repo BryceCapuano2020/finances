@@ -80,7 +80,7 @@ test("a plan is set in place with Enter, cancelled with Escape and saved on blur
   await expect(value).toHaveText("$75");
   await value.click();
   await page.keyboard.type("90");
-  await page.getByRole("heading", { name: /December 2030/ }).click();
+  await page.getByRole("heading", { name: /December 2026/ }).click();
   await expect(pets.getByRole("button", { name: "Edit plan for Pets" })).toHaveText("$90");
 });
 
