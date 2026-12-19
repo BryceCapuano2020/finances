@@ -270,6 +270,44 @@ describe("writes in a run", () => {
     expect(await start(f, id)).toMatchObject({ ok: true });
   });
 
+  const agree = async (f: Awaited<ReturnType<typeof writeFixture>>, id: string, undone: boolean) => {
+    expect((await runOk(f, id)).undone, "get_run").toBe(undone);
+    const started = await start(f, id);
+    expect(started.ok, "start_run").toBe(!undone);
+    const written = await update(f, "t5", { run_id: id, idempotency_key: `k-${Math.random()}` });
+    expect(written.ok, "write").toBe(!undone);
+    if (written.ok) value(await f.call("undo_change", { change_id: written.value.change_id }));
+  };
+
+  it("reads undone, refuses writes, accepts again and refuses again across undo, redo, undo", async () => {
+    const f = await writeFixture();
+    const id = "again";
+    value(await start(f, id));
+    value(await update(f, "t1", { run_id: id }));
+    const { session_id } = await runOk(f, id);
+    value(await f.call("undo_change", { session_id }));
+    await agree(f, id, true);
+    const undos = (await f.batches()).filter((b) => b.undoes);
+    for (const u of undos) value(await f.call("undo_change", { change_id: u.id }));
+    await agree(f, id, false);
+    value(await f.call("undo_change", { session_id }));
+    await agree(f, id, true);
+  });
+
+  it("treats a partly redone run as live", async () => {
+    const f = await writeFixture();
+    const id = "partly";
+    value(await start(f, id));
+    value(await update(f, "t1", { run_id: id }));
+    value(await update(f, "t2", { run_id: id }));
+    const { session_id } = await runOk(f, id);
+    value(await f.call("undo_change", { session_id }));
+    const undos = (await f.batches()).filter((b) => b.undoes);
+    expect(undos).toHaveLength(2);
+    value(await f.call("undo_change", { change_id: undos[0]?.id }));
+    await agree(f, id, false);
+  });
+
   it("returns get_run output that matches its schema", async () => {
     const f = await writeFixture();
     value(await start(f));
