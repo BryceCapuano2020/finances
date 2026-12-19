@@ -217,10 +217,18 @@ const claim = async (db: D1Database, itemId: string, steps: Step[], now: string)
   return results.at(-1)?.meta.changes === 1;
 };
 
+// A first press may claim the item and write its link batch while a second
+// press is still planning from the preview it read earlier. The refusal is then
+// stale: the item left preview, so the second press joins the first.
+const movedOn = async (deps: ConfirmDeps, itemId: string) => {
+  const now = await deps.items.get(itemId);
+  return now !== null && now.status !== "preview";
+};
+
 export const startLink = async (deps: ConfirmDeps, item: PlaidItem, body: Confirmation) => {
   if (item.status !== "preview") return { ok: true as const };
   const planned = await planSteps(deps, item, body);
-  if (!planned.ok) return planned;
+  if (!planned.ok) return (await movedOn(deps, item.itemId)) ? { ok: true as const } : planned;
   await claim(deps.db, item.itemId, planned.steps, deps.now.toISOString());
   return { ok: true as const };
 };
