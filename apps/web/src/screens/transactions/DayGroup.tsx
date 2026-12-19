@@ -11,6 +11,9 @@ export const NO_IDS: ReadonlySet<string> = new Set();
 const DaySpend = ({ cents }: { cents: number }) =>
   cents === 0 ? null : <span className={`num ${cents < 0 ? "pos" : ""}`}>{formatNet(cents)}</span>;
 
+/** Height guess for a row that has not been drawn yet, matching `.tx-block` before it was measured. */
+const ROW_PX = 52;
+
 export const DayGroup = memo(
   ({
     group,
@@ -52,27 +55,32 @@ export const DayGroup = memo(
         <span>{longDay(group.date)}</span>
         <DaySpend cents={spendCents} />
       </h2>
-      {group.items.map((t) => (
-        <TxRow
-          key={t.id}
-          tx={t}
-          category={t.categoryId ? names.get(t.categoryId) : undefined}
-          tagIds={t.tagIds}
-          tagNames={tagNames}
-          net={nets.get(t.id) ?? null}
-          isTransfer={transfers.has(t.id)}
-          shownCents={shown.get(t.id)}
-          shownAsNet={partial.has(t.id)}
-          selected={t.id === selectedId}
-          leaving={leaving.has(t.id)}
-          pickerOpen={t.id === pickerId}
-          categories={categories}
-          onSelect={onSelect}
-          onToggleReviewed={onToggleReviewed}
-          onPick={onPick}
-          onClosePicker={onClosePicker}
-        />
-      ))}
+      <div
+        className={pickerId ? "day-rows picking" : "day-rows"}
+        style={{ containIntrinsicSize: `auto ${group.items.length * ROW_PX}px` }}
+      >
+        {group.items.map((t) => (
+          <TxRow
+            key={t.id}
+            tx={t}
+            category={t.categoryId ? names.get(t.categoryId) : undefined}
+            tagIds={t.tagIds}
+            tagNames={tagNames}
+            net={nets.get(t.id) ?? null}
+            isTransfer={transfers.has(t.id)}
+            shownCents={shown.get(t.id)}
+            shownAsNet={partial.has(t.id)}
+            selected={t.id === selectedId}
+            leaving={leaving.has(t.id)}
+            pickerOpen={t.id === pickerId}
+            categories={categories}
+            onSelect={onSelect}
+            onToggleReviewed={onToggleReviewed}
+            onPick={onPick}
+            onClosePicker={onClosePicker}
+          />
+        ))}
+      </div>
     </section>
   ),
 );

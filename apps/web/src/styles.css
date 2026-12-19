@@ -1456,7 +1456,7 @@ button.chip[aria-pressed="true"] {
   }
 }
 @media (max-width: 640px) {
-  main:has(.filters-block) {
+  main[data-route="/spending/transactions"] {
     gap: var(--s4);
   }
   .card > section:first-child > .day-head {
@@ -1572,8 +1572,14 @@ button.chip[aria-pressed="true"] {
 .tx-block {
   position: relative;
   border-radius: var(--r-sm);
+}
+/* One skipped-render box per day's rows, not per row: far fewer boxes for the browser to track.
+   The day head stays outside it so its text is always there. */
+.day-rows {
   content-visibility: auto;
-  contain-intrinsic-size: auto 52px;
+}
+.day-rows.picking {
+  content-visibility: visible;
 }
 .tx-block:hover,
 .tx-block.sel {
@@ -1588,9 +1594,6 @@ button.chip[aria-pressed="true"] {
 .tx-block:hover .chip,
 .tx-block.sel .chip {
   background: var(--surface);
-}
-.tx-block:has(.tx-picker) {
-  content-visibility: visible;
 }
 .tx-picker {
   position: absolute;
@@ -1845,15 +1848,6 @@ button.chip[aria-pressed="true"] {
 @media (min-width: 1100px) {
   .drawer-scrim {
     display: none;
-  }
-  .shell:has(.drawer:not(.leaving)) main {
-    margin-right: calc(400px + var(--s4));
-  }
-  .shell:has(.with-panel .drawer:not(.leaving)) main {
-    margin-right: var(--gutter);
-  }
-  .shell:has(.categories-grid):has(.drawer:not(.leaving)) main {
-    margin-right: var(--gutter);
   }
 }
 
@@ -2973,7 +2967,7 @@ main:focus {
     bottom: calc(var(--tabbar-h) + var(--s3));
     transform: none;
   }
-  body:has(.drawer:not(.leaving)) .toast-region {
+  body[data-drawer] .toast-region {
     bottom: calc(var(--sheet-height) + var(--s3));
   }
 }
