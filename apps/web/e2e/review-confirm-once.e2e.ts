@@ -65,6 +65,30 @@ for (const size of sizes) {
       expect(await count(page)).toBe(before - 2);
     });
 
+    test("a click right after an undo key is not taken for a double tap", async ({ page }) => {
+      const before = await count(page);
+      // Runs inside the page so the three steps sit well inside the re-tap window.
+      await page.evaluate(async () => {
+        const frames = () =>
+          new Promise<void>((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => done())),
+          );
+        const confirm = () =>
+          document
+            .querySelector<HTMLButtonElement>('.rv-card [data-action="review.confirm"]')
+            ?.click();
+        confirm();
+        await frames();
+        document.body.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "z", metaKey: true, bubbles: true }),
+        );
+        await frames();
+        confirm();
+      });
+      await expect(page.locator(".rv-progress .done")).toHaveCount(1);
+      expect(await count(page)).toBe(before - 1);
+    });
+
     test("a held E confirms one card", async ({ page }) => {
       const before = await count(page);
       await page.keyboard.down("e");
