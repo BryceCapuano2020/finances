@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { readLocation, setParams, useLocation } from "../router.ts";
 
 const MAX_FRAMES = 40;
@@ -19,7 +19,10 @@ const targetFor = (key: string): HTMLElement | null => {
 export const useFocusParam = (): void => {
   const { params } = useLocation();
   const key = params.get("focus");
-  useEffect(() => {
+  // A layout effect, so a target that mounted in this commit is focused before
+  // the browser paints and before anything can read focus. Later frames only
+  // cover targets that mount after data arrives.
+  useLayoutEffect(() => {
     if (!key) return;
     let frame = 0;
     let handle = 0;
@@ -34,7 +37,7 @@ export const useFocusParam = (): void => {
       rest.delete("focus");
       setParams(rest, "replace");
     };
-    handle = requestAnimationFrame(settle);
+    settle();
     return () => cancelAnimationFrame(handle);
   }, [key]);
 };

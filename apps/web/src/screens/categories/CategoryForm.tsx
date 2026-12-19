@@ -2,6 +2,7 @@ import type { Category, Variability } from "@finances/core";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { Select } from "../../components/Select.tsx";
+import { useLocation } from "../../router.ts";
 import { GroupField } from "./GroupField.tsx";
 import { duplicateOf, fitKind, mergeTargets } from "./model.ts";
 
@@ -54,7 +55,11 @@ export const CategoryForm = ({
 }) => {
   const name = useRef<HTMLInputElement>(null);
   const [mergeInto, setMergeInto] = useState("");
-  useEffect(() => name.current?.focus(), []);
+  const ownFocus = useRef(useLocation().params.has("focus"));
+  // A ?focus= control (the palette's hide and merge) picks its own target.
+  useEffect(() => {
+    if (!ownFocus.current) name.current?.focus();
+  }, []);
   const taken = duplicateOf(draft, categories);
   const valid = draft.name.trim() !== "" && draft.group.trim() !== "" && taken === null;
   const set = <K extends keyof Category>(key: K, value: Category[K]) =>

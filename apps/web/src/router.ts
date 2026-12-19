@@ -232,7 +232,11 @@ export const useRouteEffects = (title: string): void => {
   const first = useRef(true);
   useEffect(() => {
     if (!document.querySelector(".error-frame")) document.title = title;
-    if (!first.current)
+    // Focus already on a control in the page or an open panel (a ?focus= link put
+    // it there) stays; the heading takes it only when nothing deeper has it.
+    const held = document.activeElement?.closest(".drawer, main");
+    const deeper = held && document.activeElement !== held;
+    if (!first.current && !deeper)
       document.querySelector<HTMLElement>("main h1")?.focus({ preventScroll: true });
     first.current = false;
   }, [title]);
