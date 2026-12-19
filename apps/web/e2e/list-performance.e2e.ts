@@ -122,12 +122,14 @@ test("a row past the first chunk is reachable by deep link, j, search and find",
   await page.locator(".tx-block").first().waitFor();
   await scrollListToEnd(page);
   const lastId = await page.locator(".tx-block").last().getAttribute("data-tx-id");
-  const lastName = await page.locator(".tx-block").last().innerText();
+  // textContent, not innerText: the last row is off screen, where its contents are skipped.
+  const lastName = ((await page.locator(".tx-block").last().textContent()) ?? "").trim();
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.goto(`/?demo#/spending/transactions?tx=${lastId}`);
   await expect(page.locator(`[data-tx-id="${lastId}"]`)).toBeVisible();
   await expect(page.locator(".panel, .with-panel").first()).toBeVisible();
   expect(lastName.length).toBeGreaterThan(0);
+  await expect(page.locator(`[data-tx-id="${lastId}"]`)).toHaveText(lastName);
 });
 
 test("j walks across the chunk boundary and keeps focus", async ({ page }) => {

@@ -16,5 +16,5 @@ export const GrowSentinel = ({ onNear }: { onNear: () => void }) => {
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  return <div ref={mark} aria-hidden="true" />;
+  return <div ref={mark} aria-hidden="true" data-grow-sentinel="" />;
 };
