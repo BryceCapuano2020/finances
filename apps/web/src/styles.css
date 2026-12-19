@@ -765,7 +765,7 @@ button.chip[aria-pressed="true"] {
 }
 @media (min-width: 641px) and (max-width: 820px) {
   .plan-table.has-roll .plan-row {
-    grid-template-columns: 144px minmax(0, 1fr) 70px 150px 76px 44px;
+    grid-template-columns: 168px minmax(0, 1fr) 70px 150px 76px 44px;
   }
 }
 .plan-static {
@@ -867,7 +867,7 @@ button.chip[aria-pressed="true"] {
 }
 @media (max-width: 820px) {
   .plan-row {
-    grid-template-columns: 144px minmax(0, 1fr) 70px 76px 76px 44px;
+    grid-template-columns: 168px minmax(0, 1fr) 70px 76px 76px 44px;
     column-gap: var(--s2);
   }
 }
