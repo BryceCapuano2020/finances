@@ -63,7 +63,23 @@ const bigList = async (
   const all = [...filler, ...moved].sort((a, b) =>
     a.date === b.date ? (a.id < b.id ? 1 : -1) : a.date < b.date ? 1 : -1,
   );
-  const state = { patched: false, served: 0, zero: 0, top: false, pages: [] as string[][] };
+  const state = {
+    patched: false,
+    served: 0,
+    zero: 0,
+    inflight: 0,
+    top: false,
+    pages: [] as string[][],
+  };
+  const isApi = (url: string) => new URL(url).pathname.startsWith("/api/");
+  page.on("request", (r) => {
+    if (isApi(r.url())) state.inflight += 1;
+  });
+  const done = (r: { url(): string }) => {
+    if (isApi(r.url())) state.inflight -= 1;
+  };
+  page.on("requestfinished", done);
+  page.on("requestfailed", done);
   const rows = () => {
     const base = all.map((t) =>
       state.patched && isMarket(t) ? { ...t, categoryId: restaurants.id } : t,
@@ -171,6 +187,8 @@ test("a palette recategorize keeps the older pages and the scroll position", asy
   const y = await scrollY(page);
   const requests = state.zero;
   await recategorize(page);
+  // A late refetch would be an api request in flight, so wait for none before the quiet check.
+  await expect.poll(() => state.inflight, { timeout: 30000 }).toBe(0);
   await settled(page);
   expect(state.zero).toBe(requests);
   expect(await rowsLoaded(page)).toBe(before);
@@ -190,6 +208,8 @@ test("a new arrival at the top does not cost the list an older row", async ({ pa
   const requests = state.zero;
   state.top = true;
   await recategorize(page);
+  // A late refetch would be an api request in flight, so wait for none before the quiet check.
+  await expect.poll(() => state.inflight, { timeout: 30000 }).toBe(0);
   await settled(page);
   expect(state.zero).toBe(requests);
   expect(await rowsLoaded(page)).toBe(before);
