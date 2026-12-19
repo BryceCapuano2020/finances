@@ -1,16 +1,14 @@
-import { headlineFigures } from "@finances/core";
-import { Check, ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
 import { type MouseEvent, useEffect, useMemo, useRef } from "react";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { useData } from "../../data.tsx";
-import { formatNet } from "../../lib/format.ts";
-import { coreSnapshot } from "../../lib/merchant.ts";
 import { leaveRef } from "../../lib/motion.ts";
 import { modKeyLabel } from "../../lib/platform.ts";
 import { action } from "../../telemetry/action.ts";
 import { CategoryPicker } from "../transactions/CategoryPicker.tsx";
 import { Card, Key } from "./Card.tsx";
 import type { ReviewTransaction } from "./contract.ts";
+import { Done } from "./Done.tsx";
 import { Insights } from "./Insights.tsx";
 import { type Command, commandFor } from "./keys.ts";
 import { Next } from "./Next.tsx";
@@ -131,10 +129,6 @@ export const Review = () => {
     return () => window.removeEventListener("keydown", onKey, true);
   });
 
-  const spent = useMemo(
-    () => headlineFigures(coreSnapshot(snapshot), today, historyFrom).spentCents,
-    [snapshot, today, historyFrom],
-  );
   const total = r.items.length;
   const suggested = r.item?.suggestions.flatMap((id) => names.get(id) ?? []) ?? [];
   const keepActiveVisible = () =>
@@ -262,17 +256,7 @@ export const Review = () => {
             ) : null}
           </>
         ) : (
-          <div className="rv-card rv-done" tabIndex={-1}>
-            <Check size={20} strokeWidth={1.75} aria-hidden="true" />
-            <div className="rv-fig">
-              <span className="label">Reviewed</span>
-              <span className="num value">{r.done.filter(Boolean).length}</span>
-            </div>
-            <div className="rv-fig">
-              <span className="label">Spent</span>
-              <span className="num value">{formatNet(spent)}</span>
-            </div>
-          </div>
+          <Done reviewed={r.done.filter(Boolean).length} />
         )}
       </div>
       <ErrorText message={r.error} />
