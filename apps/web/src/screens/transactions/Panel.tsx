@@ -149,7 +149,10 @@ export const Panel = ({
   const flush = useRef(() => {});
   flush.current = () => {
     const patch = draftPatch();
-    if (Object.keys(patch).length) send(patch).catch(() => {});
+    if (Object.keys(patch).length)
+      send(patch).catch(() =>
+        toast.show("Could not save your changes. Reopen the transaction and retry."),
+      );
   };
   useEffect(() => () => flush.current(), []);
   const saveOnBlur = () => saveDrafts().catch(fail);
