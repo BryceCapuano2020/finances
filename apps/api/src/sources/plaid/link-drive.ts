@@ -1,6 +1,7 @@
 import type { ChangeRow } from "@finances/core";
 import { byKey, capture } from "../../db/changes/index.ts";
 import { d1Ledger } from "../../db/ledger.ts";
+import { PLAID_PREFIX } from "./bank-rows.ts";
 import type { PlaidItems } from "./items.ts";
 import { advanceLink, type ConfirmDeps, linkSession } from "./link-confirm.ts";
 import { tryLock, unlock } from "./locks.ts";
@@ -12,6 +13,9 @@ const LOCK_MINUTES = 2;
 const linkLock = (itemId: string) => `link:${itemId}`;
 
 const ITEM_ACCOUNTS = "SELECT account_id AS k0 FROM plaid_item_accounts WHERE item_id = ?";
+
+const ITEM_TRANSACTIONS = `SELECT transaction_id FROM plaid_raw_transactions
+  WHERE '${PLAID_PREFIX}' || json_extract(json, '$.account_id') IN (SELECT account_id FROM plaid_item_accounts WHERE item_id = ?)`;
 
 export const undoLink = async (
   db: D1Database,
@@ -35,8 +39,18 @@ export const undoLink = async (
           byKey("plaid_items", itemId),
           capture("plaid_item_accounts", ITEM_ACCOUNTS, itemId),
           capture("plaid_raw_accounts", ITEM_ACCOUNTS, itemId),
+          capture(
+            "plaid_raw_transactions",
+            `SELECT transaction_id AS k0 FROM (${ITEM_TRANSACTIONS})`,
+            itemId,
+          ),
         ],
         statements: [
+          db
+            .prepare(
+              `DELETE FROM plaid_raw_transactions WHERE transaction_id IN (${ITEM_TRANSACTIONS})`,
+            )
+            .bind(itemId),
           db
             .prepare(
               "DELETE FROM plaid_raw_accounts WHERE account_id IN (SELECT account_id FROM plaid_item_accounts WHERE item_id = ?)",

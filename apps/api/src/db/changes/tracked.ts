@@ -332,6 +332,13 @@ export const TRACKED: Tracked[] = [
     columns: ["account_id", "json", "updated_at"],
   },
   {
+    table: "plaid_raw_transactions",
+    entity: "connection",
+    prefix: "plaid_raw_transaction:",
+    keys: ["transaction_id"],
+    columns: ["transaction_id", "json", "updated_at"],
+  },
+  {
     table: "saved_filters",
     entity: "setting",
     prefix: "saved_filter:",

@@ -137,6 +137,10 @@ const ROWS: Record<string, Row> = {
       ),
   },
   plaid_item_accounts: { key: { account_id: "plaid:p1" }, values: { item_id: "item1" } },
+  plaid_raw_transactions: {
+    key: { transaction_id: "plaid:x1" },
+    values: { json: "{}", updated_at: STAMP },
+  },
   plaid_raw_accounts: {
     key: { account_id: "plaid:p1" },
     values: { json: "{}", updated_at: STAMP },
