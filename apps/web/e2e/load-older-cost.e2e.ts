@@ -44,16 +44,29 @@ const countObservers = (page: Page) =>
     };
   });
 
-/** Waits until the list stops growing, so a click is timed on its own. */
+/**
+ * Waits until every fetched row is rendered. The list grows in steps as its end scrolls into
+ * view, so this keeps the end in view. The Load older button is back, enabled, only once the
+ * last step is in. Two frames then let the layout work that step queued run, so a click is
+ * measured on its own.
+ */
 const settle = async (page: Page) => {
-  let last = -1;
-  let steady = 0;
-  while (steady < 3) {
-    await page.waitForTimeout(400);
-    const count = await page.evaluate(() => document.getElementsByClassName("tx-block").length);
-    steady = count === last ? steady + 1 : 0;
-    last = count;
-  }
+  await expect
+    .poll(
+      async () => {
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        return page.evaluate(() =>
+          [...document.querySelectorAll("button")].some(
+            (x) => x.textContent?.includes("Load older transactions") && !x.disabled,
+          ),
+        );
+      },
+      { timeout: 90_000, intervals: [250] },
+    )
+    .toBe(true);
+  await page.evaluate(
+    () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+  );
 };
 
 const work = async (cdp: CDPSession) => {
@@ -95,31 +108,20 @@ test("Load older keeps one ResizeObserver and every loaded row mounted", async (
   const layout: number[] = [];
   const scripts: number[] = [];
   for (let click = 0; click < CLICKS; click++) {
-    await expect
-      .poll(
-        async () => {
-          await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-          return page.evaluate(() =>
-            [...document.querySelectorAll("button")].some((x) =>
-              x.textContent?.includes("Load older transactions"),
-            ),
-          );
-        },
-        { timeout: 90_000, intervals: [250] },
-      )
-      .toBe(true);
     await settle(page);
     const before = await work(cdp);
     const ms = await page.evaluate(async () => {
       const b = [...document.querySelectorAll("button")].find((x) =>
         x.textContent?.includes("Load older transactions"),
       );
+      const rowsBefore = document.getElementsByClassName("tx-block").length;
       const t0 = performance.now();
-      b?.click();
-      const gone = () =>
-        ![...document.querySelectorAll("button")].some((x) => x.textContent?.includes("Loading"));
-      await new Promise((r) => setTimeout(r, 0));
-      while (!gone()) await new Promise((r) => setTimeout(r, 10));
+      if (!b || b.disabled) throw new Error("Load older button is missing or disabled");
+      b.click();
+      // The click took effect once the fetched rows start to appear. The rest of the rows
+      // follow in steps, and the settle after this call waits for them.
+      while (document.getElementsByClassName("tx-block").length <= rowsBefore)
+        await new Promise((r) => requestAnimationFrame(r));
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       return performance.now() - t0;
     });
@@ -160,10 +162,12 @@ test("Load older keeps one ResizeObserver and every loaded row mounted", async (
   expect(made.at(-1)).toBeLessThanOrEqual(4);
   // Style and layout work per click must not grow with the rows already loaded. It grew when
   // `:has()` rules on `body`, `.shell` and `main` made the browser rescan the whole list for
-  // every row added. Sum two clicks at each end, so one slow frame does not decide it. The 20 ms is
-  // timer resolution, so the first clicks being near zero does not make the check unfair.
-  const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
-  expect(sum(layout.slice(-2))).toBeLessThanOrEqual(sum(layout.slice(0, 2)) * 2 + 20);
+  // every row added. Each click's cost runs from the click until every fetched row is rendered.
+  // Other processes stretch some clicks and not others, so the middle of three clicks at each
+  // end is compared, not one slow or lucky click. Real growth lifts every later click, so it
+  // still shows. The 20 ms is timer resolution.
+  const middle = (values: number[]) => [...values].sort((a, b) => a - b)[1] ?? 0;
+  expect(middle(layout.slice(-3))).toBeLessThanOrEqual(middle(layout.slice(0, 3)) * 2 + 20);
 });
 
 test("Load older leaves the rows already on screen untouched", async ({ page }) => {
