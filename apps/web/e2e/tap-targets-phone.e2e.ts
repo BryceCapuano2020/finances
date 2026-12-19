@@ -82,7 +82,7 @@ for (const size of [
     page,
   }) => {
     await page.setViewportSize(size);
-    await openDemo(page, "/spending?p=month:2030-12-01");
+    await openDemo(page, "/spending?p=month:2026-12-01");
     await page.getByRole("button", { name: "Customize" }).click();
     const options = page.locator(".customize-option");
     const count = await options.count();
