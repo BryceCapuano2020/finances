@@ -8,7 +8,8 @@ test.use({ timezoneId: "UTC", viewport: { width: 1440, height: 900 } });
 
 const PAGE = 500;
 const CLICKS = 3;
-const LONGEST_TASK_MS = 120;
+// The same 80 ms budget with 1.5x tolerance as list-performance.e2e.ts.
+const LONGEST_TASK_MS = 80 * 1.5;
 
 const rowsFrom = (start: number, count: number) => {
   const template = demoSnapshot().transactions[0];
@@ -64,8 +65,20 @@ test("each live Load older click keeps its longest task under budget at 1x CPU",
       (window as unknown as { __long: number[] }).__long.length = 0;
     });
     await button.evaluate((el) => (el as HTMLButtonElement).click());
-    await expect.poll(() => rows.count()).toBeGreaterThan(before);
-    // Two frames after the first new rows appear, so their paint is inside the measure.
+    // The fetched rows mount in later steps while the end stays in view. The click is done
+    // once every fetched row is in and the button is back, so every step is measured. The
+    // list grows as its end scrolls into view, so each poll keeps the end in view.
+    await expect
+      .poll(
+        async () => {
+          await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+          return rows.count();
+        },
+        { timeout: 60_000 },
+      )
+      .toBe(before + PAGE);
+    await expect(button).toBeEnabled();
+    // Two frames after the last rows appear, so their paint is inside the measure.
     // Long tasks are delivered after the task ends, so a frame also lets them arrive.
     await page.evaluate(
       () =>
@@ -78,5 +91,7 @@ test("each live Load older click keeps its longest task under budget at 1x CPU",
     );
   }
   console.log(`longest task per click ms=${longest.map(Math.round).join(",")}`);
-  for (const ms of longest) expect(ms).toBeLessThanOrEqual(LONGEST_TASK_MS);
+  expect(Math.max(...longest), `longest task per click ms=${longest}`).toBeLessThanOrEqual(
+    LONGEST_TASK_MS,
+  );
 });

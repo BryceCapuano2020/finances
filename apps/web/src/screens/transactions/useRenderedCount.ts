@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useState } from "react";
 import { type Entry, renderedPrefix } from "../../lib/renderedPrefix.ts";
 
 const CHUNK = 100;
@@ -27,6 +27,9 @@ export const useRenderedCount = (
   useEffect(() => {
     if (rows > count) setCount(rows);
   }, [rows, count]);
-  const grow = useCallback(() => setCount((c) => Math.max(c, rows) + CHUNK), [rows]);
+  const grow = useCallback(
+    () => startTransition(() => setCount((c) => Math.max(c, rows) + CHUNK)),
+    [rows],
+  );
   return { length, rows, grow, all: length >= entries.length };
 };
