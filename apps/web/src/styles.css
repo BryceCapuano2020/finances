@@ -2432,6 +2432,12 @@ div.stale {
   .drawer-scrim {
     z-index: 24;
   }
+  /* The route fade-in makes the slot a stacking context for a moment, which would trap the
+     scrim under the room header (z-index 1) and let a quick tap land on a nav link. */
+  .route-slot:has(.drawer-scrim) {
+    position: relative;
+    z-index: 24;
+  }
   .drawer-grabber {
     display: block;
     width: 36px;
