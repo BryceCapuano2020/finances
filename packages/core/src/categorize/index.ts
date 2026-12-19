@@ -32,7 +32,10 @@ const withTags = (current: string[] | undefined, matched: Rule[]): string[] | un
   return merged.length === (current?.length ?? 0) ? current : merged;
 };
 
-const categorizeOne = (snapshot: Snapshot, rules: Rule[], t: Transaction): Transaction => {
+/** The part of a snapshot that rules read. */
+export type RuleInputs = Pick<Snapshot, "categories" | "rules" | "transactions">;
+
+const categorizeOne = (snapshot: RuleInputs, rules: Rule[], t: Transaction): Transaction => {
   const matched = rules.filter((r) => matchesRule(r, t));
   const payback = t.amountCents > 0 ? firstAction(matched, "paybackCategoryId") : undefined;
   const tagIds = withTags(t.tagIds, matched);
@@ -49,7 +52,7 @@ const categorizeOne = (snapshot: Snapshot, rules: Rule[], t: Transaction): Trans
   };
 };
 
-const usableRules = (snapshot: Snapshot): Rule[] => {
+const usableRules = (snapshot: RuleInputs): Rule[] => {
   const known = new Set(snapshot.categories.map((c) => c.id));
   const usable = (id: string | undefined) => !id || known.has(id);
   return snapshot.rules.filter(
@@ -60,7 +63,7 @@ const usableRules = (snapshot: Snapshot): Rule[] => {
 const sameTags = (a: Transaction, b: Transaction): boolean =>
   (a.tagIds ?? []).join() === (b.tagIds ?? []).join();
 
-export const categorize = (snapshot: Snapshot): Transaction[] => {
+export const categorize = (snapshot: RuleInputs): Transaction[] => {
   const rules = usableRules(snapshot);
   return snapshot.transactions
     .map(asSource)
@@ -76,7 +79,7 @@ export const categorize = (snapshot: Snapshot): Transaction[] => {
     .map(({ after }) => after);
 };
 
-export const applyRule = (snapshot: Snapshot, rule: Rule): Transaction[] => {
+export const applyRule = (snapshot: RuleInputs, rule: Rule): Transaction[] => {
   const hit = new Set(snapshot.transactions.filter((t) => matchesRule(rule, t)).map((t) => t.id));
   return categorize(snapshot).filter((t) => hit.has(t.id));
 };
