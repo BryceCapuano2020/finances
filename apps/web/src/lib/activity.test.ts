@@ -1,4 +1,10 @@
-import { activityEntries, type Category, type ChangeBatch, type ChangeRow, type Tag } from "@finances/core";
+import {
+  activityEntries,
+  type Category,
+  type ChangeBatch,
+  type ChangeRow,
+  type Tag,
+} from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { demoChanges } from "./../fixtureChanges.ts";
 import {

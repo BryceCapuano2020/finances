@@ -270,7 +270,11 @@ describe("writes in a run", () => {
     expect(await start(f, id)).toMatchObject({ ok: true });
   });
 
-  const agree = async (f: Awaited<ReturnType<typeof writeFixture>>, id: string, undone: boolean) => {
+  const agree = async (
+    f: Awaited<ReturnType<typeof writeFixture>>,
+    id: string,
+    undone: boolean,
+  ) => {
     expect((await runOk(f, id)).undone, "get_run").toBe(undone);
     const started = await start(f, id);
     expect(started.ok, "start_run").toBe(!undone);
