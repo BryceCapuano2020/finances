@@ -49,6 +49,22 @@ const footClick =
 
 const undo = footClick("Undo");
 
+// Writes to one transaction are queued, so an Undo clicked while the write it undoes is still in
+// flight waits for it first. That wait is the earlier action's, not Undo's. Live runs wait for each
+// write to land before the next click. Demo has no requests, so nothing is awaited.
+let liveWrites = false;
+
+const landing = (page: Page): Promise<unknown> =>
+  liveWrites ? page.waitForResponse((r) => r.request().method() === "PATCH") : Promise.resolve();
+
+const landed =
+  (act: Drive): Drive =>
+  async (page, round) => {
+    const written = landing(page);
+    await act(page, round);
+    await written;
+  };
+
 const andBack =
   (act: Drive): Drive =>
   async (page, round) => {
@@ -118,11 +134,14 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
   "review.next": [reviewScenario(nextThenBack), keysThenBack("key", "ArrowRight", "ArrowLeft")],
   "review.previous": [reviewScenario(nextThenBack), keysThenBack("key", "ArrowRight", "ArrowLeft")],
   "review.undo": [
-    reviewScenario(andBack(reviewClick("Confirm"))),
+    reviewScenario(async (page, round) => {
+      await landed(reviewClick("Confirm"))(page, round);
+      await landed(undo)(page, round);
+    }),
     {
-      ...reviewScenario(async (page) => {
-        await reviewClick("Confirm")(page);
-        await reviewKey("Meta+z")(page);
+      ...reviewScenario(async (page, round) => {
+        await landed(reviewClick("Confirm"))(page, round);
+        await landed(reviewKey("Meta+z"))(page, round);
       }),
       label: "key",
     },
@@ -273,6 +292,7 @@ const median = (values: number[]): number => {
 };
 
 const open = async (page: Page, mode: Mode, route: string) => {
+  liveWrites = mode === "live";
   if (mode === "demo") await page.goto(`/?demo#${route}`);
   else {
     await openLive(page, route, {
