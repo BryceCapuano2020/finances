@@ -1,11 +1,21 @@
 import { expect, test } from "@playwright/test";
-import { coldLoad, DESKTOP, median, PHONE, type Room, warmLoad } from "./firstLoad.ts";
+import {
+  coldLoad,
+  DESKTOP,
+  machineSlowdown,
+  median,
+  PHONE,
+  type Room,
+  warmLoad,
+} from "./firstLoad.ts";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(240_000);
 
 const RUNS = 3;
 const TOLERANCE = 1.5;
+// Past this the machine is too busy for a timing to mean anything, so the check fails.
+const MAX_SLOWDOWN = 4;
 
 const BUDGET_MS: Record<Room, { desktopCold: number; desktopWarm: number; phoneCold: number }> = {
   spending: { desktopCold: 260, desktopWarm: 245, phoneCold: 3_480 },
@@ -19,21 +29,27 @@ for (const room of Object.keys(BUDGET_MS) as Room[]) {
     baseURL,
   }) => {
     const url = baseURL ?? "";
-    const runs = async (load: typeof coldLoad, profile: typeof DESKTOP) => {
+    // Load on this machine stretches wall time. Each load is divided by how much slower a fixed
+    // CPU spin ran than when idle, measured right before and right after that load. Never below 1.
+    const check = async (
+      label: string,
+      load: typeof coldLoad,
+      profile: typeof DESKTOP,
+      budgetMs: number,
+    ) => {
       const times: number[] = [];
-      for (let i = 0; i < RUNS; i++)
-        times.push(await load(browser, profile, "chromium", url, room));
-      return median(times);
+      for (let i = 0; i < RUNS; i++) {
+        const before = await machineSlowdown(browser);
+        const ms = await load(browser, profile, "chromium", url, room);
+        const slowdown = Math.max(before, await machineSlowdown(browser));
+        expect(slowdown, `${label}: machine slowdown`).toBeLessThanOrEqual(MAX_SLOWDOWN);
+        times.push(ms / slowdown);
+      }
+      expect(median(times), label).toBeLessThanOrEqual(budgetMs * TOLERANCE);
     };
     const budget = BUDGET_MS[room];
-    expect(await runs(coldLoad, DESKTOP), "desktop cold").toBeLessThanOrEqual(
-      budget.desktopCold * TOLERANCE,
-    );
-    expect(await runs(warmLoad, DESKTOP), "desktop warm").toBeLessThanOrEqual(
-      budget.desktopWarm * TOLERANCE,
-    );
-    expect(await runs(coldLoad, PHONE), "phone cold").toBeLessThanOrEqual(
-      budget.phoneCold * TOLERANCE,
-    );
+    await check("desktop cold", coldLoad, DESKTOP, budget.desktopCold);
+    await check("desktop warm", warmLoad, DESKTOP, budget.desktopWarm);
+    await check("phone cold", coldLoad, PHONE, budget.phoneCold);
   });
 }

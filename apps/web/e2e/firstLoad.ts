@@ -167,3 +167,26 @@ export const median = (xs: number[]): number => {
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? (sorted[mid] ?? 0) : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
 };
+
+const SPIN_ITERATIONS = 60_000_000;
+// Wall time of the spin on an idle machine (measured 94 to 97 ms over 6 runs).
+const IDLE_SPIN_MS = 96;
+
+const spinMs = (iterations: number) => {
+  const start = performance.now();
+  let sum = 0;
+  for (let i = 0; i < iterations; i++) sum += Math.sqrt(i);
+  return sum < 0 ? -1 : performance.now() - start;
+};
+
+/** How much slower this machine is than idle right now: a fixed CPU spin against its idle time. */
+export const machineSlowdown = async (browser: Browser): Promise<number> => {
+  const page = await browser.newPage();
+  try {
+    const times: number[] = [];
+    for (let i = 0; i < 3; i++) times.push(await page.evaluate(spinMs, SPIN_ITERATIONS));
+    return Math.max(1, median(times) / IDLE_SPIN_MS);
+  } finally {
+    await page.close();
+  }
+};
