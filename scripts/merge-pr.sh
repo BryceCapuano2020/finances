@@ -265,7 +265,7 @@ git -C "$root" worktree add -q --detach "$work" origin/main
 nodedir="$(dirname "$(npx -y -p "node@$(cat "$work/.nvmrc")" -- node -p process.execPath)")"
 export PATH="$nodedir:$PATH"
 
-[ -z "${MERGE_SKIP_IOS:-}" ] || echo "MERGE_SKIP_IOS is set. Swift tests are skipped; the Mac runs them nightly."
+[ "${MERGE_SKIP_IOS:-}" != 1 ] || echo "MERGE_SKIP_IOS=1: Swift tests are skipped."
 if $dry; then
   echo "Dry run: no status posted, no merge."
 else
@@ -325,7 +325,7 @@ stack() {
 }
 
 needs_ios() {
-  [ -z "${MERGE_SKIP_IOS:-}" ] || return 1
+  [ "${MERGE_SKIP_IOS:-}" != 1 ] || return 1
   [ -d "$work/apps/ios/FinancesKit" ] || return 1
   git -C "$work" diff --name-only "$base" HEAD | grep -qE '^(apps/ios|packages/core|packages/bridge)/'
 }
