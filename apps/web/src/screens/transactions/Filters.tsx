@@ -107,7 +107,7 @@ export const Filters = ({
   tags: Tag[];
   savedFilters: SavedFilter[];
   onChange: (next: TransactionQuery) => void;
-  onSave: (name: string) => void;
+  onSave: (name: string) => Promise<boolean>;
   onDelete: (filter: SavedFilter) => void;
 }) => {
   const { today } = useData();
@@ -119,6 +119,7 @@ export const Filters = ({
   const [dateReset, setDateReset] = useState(0);
   const [name, setName] = useState("");
   const [duplicate, setDuplicate] = useState(false);
+  const saving = useRef(false);
   const [wasActive, setWasActive] = useState(rangeActive);
   if (wasActive !== rangeActive) {
     setWasActive(rangeActive);
@@ -248,15 +249,22 @@ export const Filters = ({
                 onSubmit={(e) => {
                   e.preventDefault();
                   const entered = name.trim();
-                  if (!entered) return;
+                  if (!entered || saving.current) return;
                   if (savedFilters.some((f) => f.name.toLowerCase() === entered.toLowerCase())) {
                     setDuplicate(true);
                     return;
                   }
-                  refocus.current = "save";
-                  onSave(entered);
-                  setName("");
-                  setNaming(false);
+                  saving.current = true;
+                  onSave(entered)
+                    .then((saved) => {
+                      if (!saved) return;
+                      refocus.current = "save";
+                      setName("");
+                      setNaming(false);
+                    })
+                    .finally(() => {
+                      saving.current = false;
+                    });
                 }}
               >
                 <input
@@ -264,6 +272,7 @@ export const Filters = ({
                   autoFocus
                   aria-label="Filter name"
                   aria-invalid={duplicate}
+                  aria-describedby={duplicate ? "filter-name-taken" : undefined}
                   placeholder="Name this filter"
                   value={name}
                   onChange={(e) => {
@@ -279,6 +288,11 @@ export const Filters = ({
                     setDuplicate(false);
                   }}
                 />
+                {duplicate ? (
+                  <span id="filter-name-taken" className="tag-error">
+                    Name taken
+                  </span>
+                ) : null}
                 <button type="submit" className="btn ghost">
                   Save
                 </button>

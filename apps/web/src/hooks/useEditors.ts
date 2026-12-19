@@ -12,6 +12,9 @@ import {
 
 const PAGE = 500;
 
+// Tag creations in flight by lower-cased name, so a repeat reuses the first.
+const pendingTags = new Map<string, Promise<Tag>>();
+
 const localId = (prefix: string): string => `${prefix}-${Date.now()}`;
 
 export const useEditors = () => {
@@ -112,7 +115,15 @@ export const useEditors = () => {
       () => putJson(`/api/transactions/${transactionId}/tags`, { tagIds }),
     );
 
-  const createTag = async (name: string): Promise<Tag> => {
+  const createTag = (name: string): Promise<Tag> => {
+    const key = name.toLowerCase();
+    const pending = pendingTags.get(key);
+    if (pending) return pending;
+    const made = makeTag(name).finally(() => pendingTags.delete(key));
+    pendingTags.set(key, made);
+    return made;
+  };
+  const makeTag = async (name: string): Promise<Tag> => {
     const tag = demo ? { id: localId("tag"), name } : await postJson<Tag>("/api/tags", { name });
     await editSnapshot(
       (s) => ({ ...s, tags: [...(s.tags ?? []), tag] }),
