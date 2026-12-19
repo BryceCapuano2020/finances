@@ -8,13 +8,16 @@ export const usePanelBesideRow = (grid: RefObject<HTMLElement | null>, openedId?
     if (!host || !openedId) return;
     const filters = document.querySelector(".filters-block")?.getBoundingClientRect().top ?? 0;
     let top = Math.max(EDGE, filters);
+    // The vars go on the card, not the grid host: a custom property set on the host restyles
+    // every row in the list, and a place runs several times as the card settles.
     const place = () => {
       const card = host.querySelector<HTMLElement>(".drawer:not(.leaving)");
-      const height = Math.min(card ? card.scrollHeight + 2 : 0, window.innerHeight - 2 * EDGE);
+      if (!card) return;
+      const height = Math.min(card.scrollHeight + 2, window.innerHeight - 2 * EDGE);
       top = Math.max(EDGE, Math.min(top, window.innerHeight - EDGE - height));
-      host.style.setProperty("--panel-max", `${window.innerHeight - top - EDGE}px`);
-      host.style.setProperty("--panel-top", `${top}px`);
-      host.style.setProperty(
+      card.style.setProperty("--panel-max", `${window.innerHeight - top - EDGE}px`);
+      card.style.setProperty("--panel-top", `${top}px`);
+      card.style.setProperty(
         "--panel-right",
         `${document.documentElement.clientWidth - host.getBoundingClientRect().right}px`,
       );
