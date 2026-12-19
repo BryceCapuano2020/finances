@@ -35,6 +35,28 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const keeps = (was: Schema, now: Schema) =>
   Object.entries(was.properties ?? {}).every(([k, s]) => same(now.properties?.[k], s));
 
+const NESTED = ["properties", "required", "items"];
+
+const requiredKept = (a: Record<string, unknown>, b: Record<string, unknown>) =>
+  ((a.required ?? []) as string[]).every((r) => ((b.required ?? []) as string[]).includes(r));
+
+const grows = (was: unknown, now: unknown): boolean => {
+  if (same(was, now)) return true;
+  const [a, b] = [was, now] as Record<string, unknown>[];
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  const rest = (x: Record<string, unknown>) =>
+    Object.fromEntries(Object.entries(x).filter(([k]) => !NESTED.includes(k)));
+  const [oldFields, newFields] = [a.properties, b.properties] as Record<string, unknown>[];
+  return (
+    same(rest(a), rest(b)) &&
+    requiredKept(a, b) &&
+    Object.entries(oldFields ?? {}).every(([k, v]) => grows(v, newFields?.[k])) &&
+    grows(a.items, b.items)
+  );
+};
+
+const keepsOutput = (was: Schema, now: Schema) => grows(was, now);
+
 export const breakingChanges = (baseline: ToolSnapshot[], tools: ToolSnapshot[]): string[] =>
   baseline.flatMap((was) => {
     const now = tools.find((t) => t.name === was.name);
@@ -46,7 +68,7 @@ export const breakingChanges = (baseline: ToolSnapshot[], tools: ToolSnapshot[])
     );
     if (newlyRequired.length) problems.push(`${was.name} now requires ${newlyRequired.join(", ")}`);
     if (!keeps(was.input, now.input)) problems.push(`${was.name} changed an input`);
-    if (!keeps(was.output, now.output)) problems.push(`${was.name} changed an output`);
+    if (!keepsOutput(was.output, now.output)) problems.push(`${was.name} changed an output`);
     return problems;
   });
 

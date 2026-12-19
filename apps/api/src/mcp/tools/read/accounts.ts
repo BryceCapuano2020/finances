@@ -35,7 +35,7 @@ const filterEntry = s.obj({ id: s.str(), name: s.str(), account_ids: s.arr(s.str
 export const listAccounts = readTool({
   name: "list_accounts",
   title: "List accounts",
-  description: `Accounts with type, balance, source and sync state, plus filter_entries: the account names the Transactions filter lists, each with every account id behind it. Hidden and closed accounts appear only with include_hidden. ${THIRD_PARTY_TEXT}`,
+  description: `Accounts with type, balance, source and sync state, plus filter_entries: Transactions filter names with their account ids. Hidden and closed accounts need include_hidden. ${THIRD_PARTY_TEXT}`,
   input: s.obj({
     include_hidden: s.opt(s.bool()),
     ...PAGING,

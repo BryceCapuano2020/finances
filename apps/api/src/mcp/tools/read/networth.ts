@@ -28,7 +28,7 @@ export const getNetWorth = readTool({
   name: "get_net_worth",
   title: "Net worth over time",
   description:
-    "Net worth series and totals by account type, as the Wealth screen shows them. Hidden and closed accounts are left out. interval month (default) keeps each month's last point.",
+    "Net worth series and totals by account type, as the Wealth screen shows. Hidden and closed accounts are left out. interval month (default) keeps each month's last point.",
   input: s.obj({
     ...YEAR_RANGE,
     interval: s.opt(s.oneOf(["day", "month"])),

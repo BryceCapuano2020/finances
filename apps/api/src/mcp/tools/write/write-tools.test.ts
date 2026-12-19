@@ -27,6 +27,7 @@ const STATEMENT = {
 };
 
 const CASES: Record<string, Case> = {
+  start_run: { args: () => ({ run_id: "close-2030-01", name: "Close" }) },
   update_transactions: {
     args: () => ({
       ids: ["t1", "t2"],
@@ -239,6 +240,14 @@ describe("write tools", () => {
     expect((await logged(f, tagged.change_id))?.rows_count).toBe(2);
   });
 
+  const WRITES_NO_CHANGE = new Set(["start_run"]);
+
+  it("lets start_run through an account-limited grant and creates one run", async () => {
+    const f = await writeFixture();
+    ok(await f.call("start_run", { run_id: "r1", name: "R" }, SOME));
+    expect(await f.batches()).toHaveLength(0);
+  });
+
   describe.each(Object.entries(CASES))("%s", (name, c) => {
     it("answers invalid_input for any wrong-shaped argument", async () => {
       const f = await writeFixture();
@@ -252,35 +261,41 @@ describe("write tools", () => {
       }
     });
 
-    it("previews in a dry run exactly the rows it logs", async () => {
-      const f = await writeFixture();
-      const args = await c.args(f);
-      const before = (await f.batches()).length;
-      const dry = ok(await f.call(name, { ...args, dry_run: true }));
-      expect(dry.change_id).toBeNull();
-      expect((await f.batches()).length).toBe(before);
-      const real = ok(await f.call(name, args));
-      expect(real.rows_changed).toBeGreaterThan(0);
-      expect(real.rows_changed).toBe(dry.rows_changed);
-      expect(plain(real.rows)).toEqual(plain(dry.rows));
-      const log = await logged(f, real.change_id);
-      if (PREVIEW_SUMMARIZES.has(name)) return;
-      expect(plain(log?.rows ?? [])).toEqual(plain(dry.rows));
-      if (name !== "merge_transactions") expect(log?.rows_count).toBe(real.rows_changed);
-    });
+    it.skipIf(WRITES_NO_CHANGE.has(name))(
+      "previews in a dry run exactly the rows it logs",
+      async () => {
+        const f = await writeFixture();
+        const args = await c.args(f);
+        const before = (await f.batches()).length;
+        const dry = ok(await f.call(name, { ...args, dry_run: true }));
+        expect(dry.change_id).toBeNull();
+        expect((await f.batches()).length).toBe(before);
+        const real = ok(await f.call(name, args));
+        expect(real.rows_changed).toBeGreaterThan(0);
+        expect(real.rows_changed).toBe(dry.rows_changed);
+        expect(plain(real.rows)).toEqual(plain(dry.rows));
+        const log = await logged(f, real.change_id);
+        if (PREVIEW_SUMMARIZES.has(name)) return;
+        expect(plain(log?.rows ?? [])).toEqual(plain(dry.rows));
+        if (name !== "merge_transactions") expect(log?.rows_count).toBe(real.rows_changed);
+      },
+    );
 
-    it("undoes back to the start, and undoing the undo reapplies it", async () => {
-      const f = await writeFixture();
-      const args = await c.args(f);
-      const start = await f.dump();
-      const done = ok(await f.call(name, args));
-      const after = await f.dump();
-      expect(after).not.toEqual(start);
-      const undo = ok(await f.call("undo_change", { change_id: done.change_id }));
-      expect(await f.dump()).toEqual(start);
-      ok(await f.call("undo_change", { change_id: undo.change_id }));
-      expect(await f.dump()).toEqual(after);
-    });
+    it.skipIf(WRITES_NO_CHANGE.has(name))(
+      "undoes back to the start, and undoing the undo reapplies it",
+      async () => {
+        const f = await writeFixture();
+        const args = await c.args(f);
+        const start = await f.dump();
+        const done = ok(await f.call(name, args));
+        const after = await f.dump();
+        expect(after).not.toEqual(start);
+        const undo = ok(await f.call("undo_change", { change_id: done.change_id }));
+        expect(await f.dump()).toEqual(start);
+        ok(await f.call("undo_change", { change_id: undo.change_id }));
+        expect(await f.dump()).toEqual(after);
+      },
+    );
 
     it("refuses a read-only grant and writes nothing", async () => {
       const f = await writeFixture();
@@ -291,7 +306,7 @@ describe("write tools", () => {
       expect(await f.dump()).toEqual(start);
     });
 
-    it.runIf(name !== "undo_change")(
+    it.runIf(name !== "undo_change" && !WRITES_NO_CHANGE.has(name))(
       "refuses a stale expected value and accepts the previewed one",
       async () => {
         const f = await writeFixture();

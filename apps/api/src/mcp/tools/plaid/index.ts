@@ -61,7 +61,7 @@ const listConnections = defineTool<Record<string, never>, { rows: ConnectionView
   name: "list_connections",
   title: "List connections",
   description:
-    "Bank connections with status, history ready, last check, error and the newest run_id for undo_sync_run. Never returns tokens.",
+    "Bank connections: status, history ready, last check, error and newest run_id for undo_sync_run. No tokens.",
   input: {},
   output: s.obj({ rows: s.arr(connectionRow) }).fields,
   annotations: hints(true, true),
@@ -109,7 +109,7 @@ const syncNowTool = defineWriteTool<ConnectionArgs, string | null>({
   name: "sync_now",
   title: "Sync now",
   description:
-    "Syncs one bank or all live banks now. A second call while a sync runs joins it and returns status running. Returns run ids and counts. Uses no daily rows.",
+    "Syncs one bank or all live banks now. A call during a sync joins it and returns status running. Returns run ids and counts. Uses no daily rows.",
   input: { connection: OPTIONAL_CONNECTION },
   annotations: hints(false, true),
   limits: "exempt",
@@ -170,7 +170,7 @@ const undoSyncRunTool = defineWriteTool<{ run_id: string }, string>({
   name: "undo_sync_run",
   title: "Undo sync run",
   description:
-    "Undoes the newest sync run of a bank, rewinds its cursor and pauses it. Accepts link:<connection id> to undo a link in progress. Dry run shows counts. Rows edited since are skipped.",
+    "Undoes a bank's newest sync run, rewinds its cursor and pauses it. Accepts link:<connection id> to undo a link in progress. Dry run shows counts. Rows edited since are skipped.",
   input: {
     run_id: {
       kind: "text",
@@ -251,7 +251,7 @@ const markRepairedTool = defineWriteTool<{ connection: string }, string>({
   name: "mark_repaired",
   title: "Mark repaired",
   description:
-    "Tells Ingot a bank's reconnect is done: clears its error and syncs. The reconnect itself needs the owner in the browser. This tool cannot do it.",
+    "Tells Ingot a bank's reconnect is done: clears its error and syncs. The reconnect itself needs the owner in the browser.",
   input: { connection: { ...CONNECTION } },
   annotations: hints(false, true),
   limits: "exempt",

@@ -1,6 +1,6 @@
 import { type ChangeBatch, isUndoable, type NameOf } from "@finances/core";
 import { ArrowRight, Bot, ListFilter, RefreshCw, User } from "lucide-react";
-import { useRef, useState } from "react";
+import { memo, useRef, useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { actorView, batchMoney, batchSummary, timeLabel, undoneAt } from "../../lib/activity.ts";
 import { Amount } from "./Amount.tsx";
@@ -43,93 +43,95 @@ const Outcome = ({ batch, nameOf }: { batch: ChangeBatch; nameOf: NameOf }) => {
   );
 };
 
-export const BatchRow = ({
-  batch,
-  batches,
-  nameOf,
-  busy,
-  skipped = 0,
-  fresh = false,
-  onUndo,
-  onRedo,
-}: {
-  batch: ChangeBatch;
-  batches: ChangeBatch[];
-  nameOf: NameOf;
-  busy: boolean;
-  skipped?: number;
-  fresh?: boolean;
-  onUndo: (batch: ChangeBatch) => unknown;
-  onRedo?: (batch: ChangeBatch) => unknown;
-}) => {
-  const [open, setOpen] = useState(false);
-  const row = useRef<HTMLLIElement>(null);
-  const actor = actorView(batch.actor);
-  const Icon = ICONS[actor.kind];
-  const expandable = batch.rows.length > 0;
-  const reversed = batch.undoneBy !== undefined;
-  const undoneTime = undoneAt(batch, batches);
-  const { what } = batchSummary(batch, nameOf);
-  const money = batch.counts ? null : batchMoney(batch);
-  return (
-    <li
-      ref={row}
-      tabIndex={-1}
-      className={`act-batch${reversed ? " undone" : ""}${fresh ? " fresh" : ""}`}
-    >
-      <div className="act-row">
-        <button
-          type="button"
-          className="act-toggle"
-          aria-expanded={expandable ? open : undefined}
-          disabled={!expandable}
-          onClick={() => setOpen((v) => !v)}
-        >
-          <span className="act-cells">
-            <span className="act-time">{timeLabel(batch.at)}</span>
-            <span className="act-who">
-              <span className={`act-ico ${actor.kind}`}>
-                <Icon size={15} strokeWidth={1.75} aria-hidden="true" />
+export const BatchRow = memo(
+  ({
+    batch,
+    batches,
+    nameOf,
+    busy,
+    skipped = 0,
+    fresh = false,
+    onUndo,
+    onRedo,
+  }: {
+    batch: ChangeBatch;
+    batches: ChangeBatch[];
+    nameOf: NameOf;
+    busy: boolean;
+    skipped?: number;
+    fresh?: boolean;
+    onUndo: (batch: ChangeBatch) => unknown;
+    onRedo?: (batch: ChangeBatch) => unknown;
+  }) => {
+    const [open, setOpen] = useState(false);
+    const row = useRef<HTMLLIElement>(null);
+    const actor = actorView(batch.actor);
+    const Icon = ICONS[actor.kind];
+    const expandable = batch.rows.length > 0;
+    const reversed = batch.undoneBy !== undefined;
+    const undoneTime = undoneAt(batch, batches);
+    const { what } = batchSummary(batch, nameOf);
+    const money = batch.counts ? null : batchMoney(batch);
+    return (
+      <li
+        ref={row}
+        tabIndex={-1}
+        className={`act-batch${reversed ? " undone" : ""}${fresh ? " fresh" : ""}`}
+      >
+        <div className="act-row">
+          <button
+            type="button"
+            className="act-toggle"
+            aria-expanded={expandable ? open : undefined}
+            disabled={!expandable}
+            onClick={() => setOpen((v) => !v)}
+          >
+            <span className="act-cells">
+              <span className="act-time">{timeLabel(batch.at)}</span>
+              <span className="act-who">
+                <span className={`act-ico ${actor.kind}`}>
+                  <Icon size={15} strokeWidth={1.75} aria-hidden="true" />
+                </span>
+                <span className="act-name">{actor.name}</span>
               </span>
-              <span className="act-name">{actor.name}</span>
+              <span className="act-what">
+                <Outcome batch={batch} nameOf={nameOf} />
+              </span>
             </span>
-            <span className="act-what">
-              <Outcome batch={batch} nameOf={nameOf} />
-            </span>
+          </button>
+          <span className="act-total">
+            <Amount money={money} />
           </span>
-        </button>
-        <span className="act-total">
-          <Amount money={money} />
-        </span>
-        <span className="act-action">
-          {reversed ? (
-            <UndoneAction
-              time={undoneTime}
-              label={what}
-              busy={busy}
-              onRedo={
-                onRedo && !batch.counts && isUndoable(batch) && batch.actor.kind !== "sync"
-                  ? () => Promise.resolve(onRedo(batch)).then(() => row.current?.focus())
-                  : undefined
-              }
-            />
-          ) : batch.counts || !isUndoable(batch) ? null : (
-            <Button
-              disabled={busy}
-              aria-label={`Undo ${what}`}
-              onClick={() => Promise.resolve(onUndo(batch)).then(() => row.current?.focus())}
-            >
-              Undo
-            </Button>
-          )}
-        </span>
-      </div>
-      {skipped > 0 ? (
-        <div className="act-skipnote">
-          <SkippedChip count={skipped} />
+          <span className="act-action">
+            {reversed ? (
+              <UndoneAction
+                time={undoneTime}
+                label={what}
+                busy={busy}
+                onRedo={
+                  onRedo && !batch.counts && isUndoable(batch) && batch.actor.kind !== "sync"
+                    ? () => Promise.resolve(onRedo(batch)).then(() => row.current?.focus())
+                    : undefined
+                }
+              />
+            ) : batch.counts || !isUndoable(batch) ? null : (
+              <Button
+                disabled={busy}
+                aria-label={`Undo ${what}`}
+                onClick={() => Promise.resolve(onUndo(batch)).then(() => row.current?.focus())}
+              >
+                Undo
+              </Button>
+            )}
+          </span>
         </div>
-      ) : null}
-      {open ? <BatchDetail batch={batch} nameOf={nameOf} /> : null}
-    </li>
-  );
-};
+        {skipped > 0 ? (
+          <div className="act-skipnote">
+            <SkippedChip count={skipped} />
+          </div>
+        ) : null}
+        {open ? <BatchDetail batch={batch} nameOf={nameOf} /> : null}
+      </li>
+    );
+  },
+);

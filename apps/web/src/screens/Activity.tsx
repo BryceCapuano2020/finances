@@ -1,3 +1,4 @@
+import { activityEntries } from "@finances/core";
 import { useEffect, useRef } from "react";
 import { Button } from "../components/Button.tsx";
 import { Chip } from "../components/Chip.tsx";
@@ -6,14 +7,7 @@ import { useData } from "../data.tsx";
 import { useActivity } from "../hooks/useActivity.ts";
 import { useConnectionName } from "../hooks/useConnectionName.ts";
 import { useResume } from "../hooks/useResume.ts";
-import {
-  dayEntries,
-  dayLabel,
-  groupBatchesByDay,
-  groupId,
-  isRunBatch,
-  shownBatches,
-} from "../lib/activity.ts";
+import { dayLabel, entriesByDay, groupId, isRunBatch, shownBatches } from "../lib/activity.ts";
 import { newestRunIds, runView, type SyncRunView } from "../lib/syncRuns.ts";
 import { useLocation } from "../router.ts";
 import { BatchRow } from "./activity/BatchRow.tsx";
@@ -65,7 +59,7 @@ export const Activity = () => {
     if (status === "ready") seen.current = new Set(batches.map((b) => b.id));
   });
   const visible = shownBatches(batches);
-  const groups = groupBatchesByDay(visible);
+  const groups = entriesByDay(activityEntries(visible));
   const bankOf = (id: string) => plaidItems.find((i) => i.itemId === id)?.institutionName;
   const runs = new Map<string, SyncRunView>();
   for (const id of new Set(visible.filter(isRunBatch).map((b) => b.sessionId ?? ""))) {
@@ -128,7 +122,7 @@ export const Activity = () => {
           <h2>{dayLabel(group.date)}</h2>
           {index === 0 ? pausedList : null}
           <ul className="act-list">
-            {dayEntries(group.batches).map((entry) =>
+            {group.entries.map((entry) =>
               entry.kind === "group" ? (
                 <GroupRow
                   key={groupId(entry.group)}

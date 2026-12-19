@@ -14,6 +14,7 @@ import { mergeCategoriesTool } from "./merge.ts";
 import { mergeAccountsTool, mergeTransactionsTool } from "./merge-rows.ts";
 import { saveRuleTool } from "./rules.ts";
 import { applyRulesTool, reorderRulesTool } from "./rules-bulk.ts";
+import { startRunTool } from "./runs.ts";
 import {
   deleteTransactionsTool,
   linkTransactionsTool,
@@ -23,6 +24,7 @@ import {
 import { undoChangeTool } from "./undo.ts";
 
 export const WRITE_TOOLS = [
+  startRunTool,
   updateTransactionsTool,
   splitTransactionTool,
   linkTransactionsTool,

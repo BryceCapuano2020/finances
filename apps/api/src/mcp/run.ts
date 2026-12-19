@@ -13,6 +13,7 @@ import {
 } from "./contract.ts";
 import { argsHash, LIMITS, type LimitStore } from "./limits.ts";
 import { shownRows } from "./rows.ts";
+import { namesAgentRun, validRunId } from "./runs.ts";
 import { writeInput } from "./shapes.ts";
 
 const SHOWN_ROWS = 50;
@@ -21,12 +22,14 @@ export type CallContext = (
   summary: string,
   idempotency?: { key: string; hash: string },
   usage?: { bucket: string; rows: number },
+  runSessionId?: string,
 ) => ToolContext;
 
 interface WriteControls {
   dry_run?: boolean;
   idempotency_key?: string;
   preview_handle?: string;
+  run_id?: string;
 }
 
 const refuseScope = (tool: ToolDef) =>
@@ -126,9 +129,30 @@ const runWrite = async (
     dry_run: dryRun = false,
     idempotency_key: key,
     preview_handle: handle,
-    ...input
+    run_id: runId,
+    ...rest
   } = args as WriteControls & Record<string, unknown>;
-  const hash = await argsHash(tool.name, input);
+  const ownRun = "run_id" in tool.input;
+  const input = ownRun && runId !== undefined ? { ...rest, run_id: runId } : rest;
+  const run = !ownRun && runId !== undefined ? await ctx.ledger.runOf(runId) : null;
+  if (!ownRun && runId !== undefined && !run)
+    return fail({
+      code: "not_found",
+      message: `No run ${runId} on this connection`,
+      fix: "Call start_run with this run_id first",
+      example: { run_id: runId, name: "Close the month" },
+    });
+  // Undoing and redoing is how an undone run reopens, so undo_change may still name it.
+  if (run?.undone && tool.name !== "undo_change")
+    return fail({
+      code: "conflict",
+      message: `Run ${runId} was undone`,
+      fix: "Use a new run_id",
+    });
+  const hash = await argsHash(
+    tool.name,
+    !ownRun && runId !== undefined ? { ...input, run_id: runId } : input,
+  );
   if (key && !dryRun) {
     const prior = await limits.replay(key);
     if (prior) return settled(prior, hash, limits, ctx);
@@ -163,7 +187,7 @@ const runWrite = async (
   const rows = counted ? plan.rows : 0;
   const keyed = key ? { key, hash } : undefined;
   const usage = rows ? { bucket: limits.usageBucket(), rows } : undefined;
-  const call = context(plan.summary, keyed, usage);
+  const call = context(plan.summary, keyed, usage, run?.sessionId);
   const applied = await tool.apply(plan.ops, call).catch(async (e) => {
     const prior = key ? await limits.replay(key) : null;
     if (!prior) throw e;
@@ -198,6 +222,12 @@ export const runTool = async (
   if (removed) return invalidInput(tool, removed);
   const checked = validateArgs(isWrite(tool) ? writeInput(tool.input) : tool.input, args ?? {});
   if (!checked.ok) return invalidInput(tool, checked.error);
+  const badRunId = isWrite(tool) && namesAgentRun(tool) && !validRunId(args?.run_id);
+  if (badRunId)
+    return invalidInput(
+      tool,
+      "run_id must be 1 to 100 letters, digits, dots, colons, dashes or underscores, starting with a letter or digit",
+    );
   const call = await limits.countCall();
   if (!call.ok)
     return fail({
