@@ -2,6 +2,7 @@ import { type ChangeBatch, type NameOf, runSummary } from "@finances/core";
 import { Bot } from "lucide-react";
 import { Button } from "../../components/Button.tsx";
 import { Chip } from "../../components/Chip.tsx";
+import { useGradual } from "../../hooks/useGradual.ts";
 import { actorView, sessionKey, sessionPending } from "../../lib/activity.ts";
 import { BatchRow } from "./BatchRow.tsx";
 import { SkippedChip } from "./SkippedChip.tsx";
@@ -32,6 +33,7 @@ export const SessionRow = ({
   const { changeCount } = runSummary(batches);
   const runName = batches.find((b) => b.run)?.run?.name;
   const pending = sessionPending(batches);
+  const drawn = useGradual(batches.length);
   const skippedCount = skipped[sessionKey(sessionId)] ?? 0;
   return (
     <li className="act-session" data-session={sessionId}>
@@ -60,7 +62,7 @@ export const SessionRow = ({
         ) : null}
       </div>
       <ul className="act-session-list">
-        {batches.map((batch) => (
+        {batches.slice(0, drawn).map((batch) => (
           <BatchRow
             key={batch.id}
             batch={batch}

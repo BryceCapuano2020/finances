@@ -163,6 +163,10 @@
   border-left: 2px solid var(--accent-soft);
   margin-left: var(--s4);
 }
+.act-session-list > .act-batch {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 49px;
+}
 .act-chip {
   white-space: nowrap;
   font-size: 11px;
