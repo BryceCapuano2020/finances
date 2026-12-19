@@ -100,3 +100,17 @@ test("a category panel icon button keeps its desktop size and a 44px hit area", 
   const h = phone.box?.height ?? 0;
   expect(await hitsAt(phone.close, h / 2, -((HIT - h) / 2 - 1))).toBe(true);
 });
+
+test.describe("the review circle on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test("takes taps across its whole 44px width, left edge included", async ({ page }) => {
+    await openDemo(page, "/spending/transactions");
+    const circle = page.locator(".tx-block.unreviewed .check-btn").first();
+    await circle.scrollIntoViewIfNeeded();
+    const box = await circle.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    for (const dx of [1, 3, 5, 8, 20]) {
+      expect(await hitsAt(circle, dx, (box?.height ?? 0) / 2), `${dx}px from the left`).toBe(true);
+    }
+  });
+});

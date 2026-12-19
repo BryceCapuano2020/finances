@@ -17,6 +17,7 @@ export interface KeyLike {
   metaKey: boolean;
   ctrlKey: boolean;
   altKey: boolean;
+  shiftKey: boolean;
   typing: boolean;
   chord: boolean;
   repeat?: boolean;
@@ -43,7 +44,10 @@ const digit = (key: string): number | null => (/^[1-9]$/.test(key) ? Number(key)
 export const commandFor = (e: KeyLike, mode: Mode): Command | null => {
   if (e.typing || e.chord) return null;
   const key = e.key.toLowerCase();
-  if ((e.metaKey || e.ctrlKey) && key === "z" && mode !== "picker") return { type: "undo" };
+  if ((e.metaKey || e.ctrlKey) && key === "z") {
+    const plain = !e.shiftKey && !e.altKey;
+    return plain && mode !== "picker" ? { type: "undo" } : null;
+  }
   if (e.metaKey || e.ctrlKey || e.altKey) return null;
   if (key === "escape") return mode === "card" ? null : { type: "close" };
   const index = digit(key);

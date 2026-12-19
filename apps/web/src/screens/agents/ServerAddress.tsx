@@ -3,22 +3,26 @@ import { useState } from "react";
 import { Button } from "../../components/Button.tsx";
 
 const COPIED_MS = 1500;
+const LABELS = { idle: "Copy", copied: "Copied", failed: "Not copied" };
 
 export const ServerAddress = () => {
-  const [copied, setCopied] = useState(false);
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const address = `${window.location.origin}/mcp`;
   const copy = async () => {
-    await navigator.clipboard?.writeText(address).catch(() => undefined);
-    setCopied(true);
-    setTimeout(() => setCopied(false), COPIED_MS);
+    const ok = await (navigator.clipboard?.writeText(address) ?? Promise.reject()).then(
+      () => true,
+      () => false,
+    );
+    setState(ok ? "copied" : "failed");
+    setTimeout(() => setState("idle"), COPIED_MS);
   };
-  const Icon = copied ? Check : Copy;
+  const Icon = state === "copied" ? Check : Copy;
   return (
     <div className="ag-addr">
       <code>{address}</code>
       <Button onClick={copy}>
         <Icon size={14} strokeWidth={1.75} aria-hidden="true" />
-        {copied ? "Copied" : "Copy"}
+        {LABELS[state]}
       </Button>
     </div>
   );

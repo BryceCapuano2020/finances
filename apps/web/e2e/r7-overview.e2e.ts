@@ -99,15 +99,17 @@ test.describe("chart keys", () => {
     await page.keyboard.press("Home");
     await expect(chip(page)).not.toHaveText(before);
   });
-  test("customize closes when focus leaves it", async ({ page }) => {
+  test("customize keeps Tab inside and Escape closes it", async ({ page }) => {
     await openDemo(page, "/spending");
     await page.getByRole("button", { name: "Customize" }).click();
     await expect(page.locator(".customize-popover")).toBeVisible();
     await page.locator(".customize-option input").last().focus();
     await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
+    await expect(page.locator(".customize-popover")).toBeVisible();
+    await expect(page.locator(".customize-popover :focus")).toHaveCount(1);
+    await page.keyboard.press("Escape");
     await expect(page.locator(".customize-popover")).toHaveCount(0);
-    await expect(plot(page)).toBeFocused();
   });
 });
 

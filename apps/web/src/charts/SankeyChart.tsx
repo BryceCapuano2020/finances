@@ -83,6 +83,22 @@ interface Point {
   clientY: number;
 }
 
+// DOM order is Tab order. Draw each group's children right after the group so Tab follows the
+// hierarchy. Positions come from the layout, so what is drawn does not change.
+const hierarchyOrder = (
+  nodes: PlacedNode[],
+  links: { source: string; target: string }[],
+): PlacedNode[] => {
+  const group = new Set(nodes.filter((n) => n.kind === "group").map((n) => n.id));
+  const parentOf = new Map(
+    links.filter((l) => group.has(l.source)).map((l) => [l.target, l.source]),
+  );
+  const isChild = (n: PlacedNode) => n.kind === "category" && parentOf.has(n.id);
+  return nodes
+    .filter((n) => !isChild(n))
+    .flatMap((n) => [n, ...nodes.filter((c) => isChild(c) && parentOf.get(c.id) === n.id)]);
+};
+
 const nodeName = (n: FlowNode, narrow = false) =>
   n.kind === "netIn" && !narrow ? `${n.label} net in` : n.label;
 
@@ -372,7 +388,7 @@ export const SankeyChart = ({
             />
           );
         })}
-        {layout.nodes.map((n) => {
+        {hierarchyOrder(layout.nodes, layout.links).map((n) => {
           const tone = toneOf(n);
           const fill = tintOf(tone, n.kind);
           const ratio = n.projectedFill;

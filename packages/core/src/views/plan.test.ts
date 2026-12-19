@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ledger, spend } from "../budget/fixtures.ts";
 import { category, line, stream, tx } from "../insights/testkit.ts";
 import { billsView } from "./bills.ts";
-import { planRowView, planView } from "./plan.ts";
+import { planRowView, planView, planViews } from "./plan.ts";
 
 const d = (dollars: number) => dollars * 100;
 const cats = (...ids: string[]) =>
@@ -374,5 +374,44 @@ describe("idle non-monthly rows", () => {
   it("keeps a row with no plan and no spend out of Unplanned", () => {
     expect(rows("unplanned")).toEqual(["paid"]);
     expect(rows("non_monthly")).toEqual(["idle"]);
+  });
+});
+
+describe("planViews", () => {
+  const month = "2026-12";
+  const base = ledger({
+    asOf: "2026-12-15",
+    categories: [
+      ...cats("a", "b"),
+      category({ id: "yearly", variability: "non_monthly" }),
+      category({ id: "rent", variability: "fixed" }),
+    ],
+    budget: [line({ categoryId: "a", plannedCents: d(100), month })],
+    transactions: [spend("t-a", "2026-12-03", d(40), "a"), spend("t-b", "2026-12-04", d(5), "b")],
+  });
+  const options = { averages: true, today: "2026-12-15", keep: new Set(["b"]) } as const;
+  const scans = (run: (counted: typeof base) => unknown) => {
+    let reads = 0;
+    const counted = {
+      ...base,
+      get transactions() {
+        reads++;
+        return base.transactions;
+      },
+    };
+    run(counted);
+    return reads;
+  };
+
+  it.each([false, true])("matches two separate planView calls (showUnused %s)", (showUnused) => {
+    const pair = planViews(base, month, { ...options, showUnused });
+    expect(pair.shown).toEqual(planView(base, month, { ...options, showUnused }));
+    expect(pair.everything).toEqual(planView(base, month, { ...options, showUnused: true }));
+  });
+
+  it("reads the ledger no more often than one planView call", () => {
+    const one = scans((s) => planView(s, month, { ...options, showUnused: false }));
+    expect(one).toBeGreaterThan(0);
+    expect(scans((s) => planViews(s, month, { ...options, showUnused: false }))).toBe(one);
   });
 });

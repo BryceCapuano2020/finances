@@ -3,11 +3,13 @@ import { Bot, ExternalLink, Unplug } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { Chip } from "../../components/Chip.tsx";
+import { ErrorText } from "../../components/ErrorText.tsx";
 import { useData } from "../../data.tsx";
 import {
   type AgentConnection,
   activityHref,
   canWrite,
+  capProblem,
   capText,
   connectedLabel,
   lastUsedLabel,
@@ -27,9 +29,12 @@ const CapField = ({
   const cap = connection.daily_row_cap;
   const [draft, setDraft] = useState(capText(cap));
   useEffect(() => setDraft(capText(cap)), [cap]);
+  const [problem, setProblem] = useState<string | null>(null);
   const commit = () => {
     const next = parseCap(draft);
-    if (next === null || next === cap) setDraft(capText(cap));
+    if (next === null) return setProblem(capProblem(draft));
+    setProblem(null);
+    if (next === cap) setDraft(capText(cap));
     else onSave(next).then((saved) => saved || setDraft(capText(cap)));
   };
   const use = rowCapUse(connection.rows_today, cap);
@@ -43,11 +48,16 @@ const CapField = ({
           inputMode="numeric"
           disabled={disabled}
           aria-label={`Daily cap for ${connection.client_name}`}
-          onChange={(e) => setDraft(e.target.value)}
+          aria-invalid={problem ? true : undefined}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            setProblem(null);
+          }}
           onBlur={commit}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
         />
       </div>
+      <ErrorText message={problem ?? ""} />
       <div className={`ag-bar${use.hot ? " hot" : ""}`} role="presentation">
         <i style={{ width: `${use.percent}%` }} />
       </div>
@@ -98,7 +108,11 @@ export const AgentRow = ({
       </div>
       <div className="ag-cell">
         <div className="ag-label">Changes</div>
-        <a className="ag-link" href={activityHref(connection.id)}>
+        <a
+          className="ag-link"
+          href={activityHref(connection.id)}
+          aria-label={`Activity, ${connection.client_name}`}
+        >
           Activity <ExternalLink size={13} strokeWidth={1.75} aria-hidden="true" />
         </a>
       </div>
@@ -108,6 +122,7 @@ export const AgentRow = ({
         ) : (
           <Button
             className="ag-revoke"
+            aria-label={`Revoke, ${connection.client_name}`}
             onClick={() => {
               chip.arm(true);
               onRevoke();

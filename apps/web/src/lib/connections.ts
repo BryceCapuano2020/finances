@@ -1,4 +1,4 @@
-import { agoLabel, shortDate } from "./dates.ts";
+import { agoLabel, localDay, shortDate } from "./dates.ts";
 
 const WRITE_SCOPE = "ledger:write";
 const MAX_DAILY_ROW_CAP = 100_000;
@@ -26,10 +26,10 @@ export const canWrite = (c: AgentConnection): boolean => c.scopes.includes(WRITE
 
 export const lastUsedLabel = (iso: string | null, nowMs: number): string => {
   if (!iso) return "Never";
-  return nowMs - Date.parse(iso) < SAME_DAY_MS ? agoLabel(iso, nowMs) : shortDate(iso.slice(0, 10));
+  return nowMs - Date.parse(iso) < SAME_DAY_MS ? agoLabel(iso, nowMs) : shortDate(localDay(iso));
 };
 
-export const connectedLabel = (iso: string): string => shortDate(iso.slice(0, 10));
+export const connectedLabel = (iso: string): string => shortDate(localDay(iso));
 
 export const capText = (cap: number): string => String(cap).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
@@ -38,6 +38,12 @@ export const parseCap = (text: string): number | null => {
   if (!/^\d+$/.test(digits)) return null;
   const cap = Number(digits);
   return cap <= MAX_DAILY_ROW_CAP ? cap : null;
+};
+
+export const capProblem = (text: string): string | null => {
+  const digits = text.replace(/[,\s]/g, "");
+  if (!/^\d+$/.test(digits)) return "Whole number";
+  return Number(digits) > MAX_DAILY_ROW_CAP ? `Max ${capText(MAX_DAILY_ROW_CAP)}` : null;
 };
 
 export const activityHref = (id: string): string => `#/settings/activity?connection=${id}`;

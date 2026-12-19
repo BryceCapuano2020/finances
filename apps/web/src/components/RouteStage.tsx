@@ -74,9 +74,13 @@ export const RouteStage = ({ routeKey, children }: { routeKey: string; children:
     for (const ghost of document.querySelectorAll(".content > .route-ghost")) ghost.remove();
     el.style.height = "";
     fadeIn(el);
-    const heading = el.querySelector<HTMLElement>("h1");
-    if (heading && !el.closest("main")?.contains(document.activeElement))
-      heading.focus({ preventScroll: true });
+    // React puts focus back on the element that had it before a commit ends. Focus the heading
+    // after the commit, or the link that was used to navigate takes focus back.
+    queueMicrotask(() => {
+      const heading = el.querySelector<HTMLElement>("h1");
+      if (heading && !el.closest("main")?.contains(document.activeElement))
+        heading.focus({ preventScroll: true });
+    });
   };
 
   const gate = useRef<Gate>({

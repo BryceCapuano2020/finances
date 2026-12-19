@@ -6,6 +6,7 @@ const key = (k: string, extra: Partial<KeyLike> = {}): KeyLike => ({
   metaKey: false,
   ctrlKey: false,
   altKey: false,
+  shiftKey: false,
   typing: false,
   chord: false,
   ...extra,
@@ -80,5 +81,17 @@ describe("key auto-repeat", () => {
   });
   it.each(["j", "k", "ArrowDown", "ArrowUp"])("still repeats %s", (k) => {
     expect(commandFor(key(k, { repeat: true }), "card")).not.toBeNull();
+  });
+});
+
+describe("undo chord", () => {
+  it("undoes on Ctrl+Z and Meta+Z", () => {
+    expect(commandFor(key("z", { ctrlKey: true }), "card")).toEqual({ type: "undo" });
+    expect(commandFor(key("z", { metaKey: true }), "card")).toEqual({ type: "undo" });
+  });
+  it("ignores Shift and Alt variants", () => {
+    expect(commandFor(key("z", { ctrlKey: true, shiftKey: true }), "card")).toBeNull();
+    expect(commandFor(key("z", { metaKey: true, shiftKey: true }), "card")).toBeNull();
+    expect(commandFor(key("z", { ctrlKey: true, altKey: true }), "card")).toBeNull();
   });
 });

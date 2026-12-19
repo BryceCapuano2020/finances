@@ -39,6 +39,19 @@ describe("mergeCategoryInto", () => {
     expect(merged.recurring[0]?.categoryId).toBe("b");
   });
 
+  it("moves split lines too", () => {
+    const s = base();
+    s.transactions[0] = {
+      ...s.transactions[0],
+      splits: [
+        { categoryId: "a", amountCents: -414 },
+        { categoryId: "x", amountCents: -200 },
+      ],
+    } as never;
+    const out = mergeCategoryInto(s, "a", "b");
+    expect(out.transactions[0]?.splits?.map((l) => l.categoryId)).toEqual(["b", "x"]);
+  });
+
   it("adds budget lines for the same month and moves the rest", () => {
     expect(
       merged.budget.map((l) => [l.month, l.categoryId, l.plannedCents, l.rolloverCents]),

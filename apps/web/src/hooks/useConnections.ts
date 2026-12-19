@@ -33,14 +33,16 @@ export const useConnections = () => {
     setItems((current) => current.map((c) => (c.id === id ? { ...c, daily_row_cap: cap } : c)));
   };
 
-  const revoke = async (gone: AgentConnection[]) => {
+  const revoke = async (gone: AgentConnection[]): Promise<boolean> => {
     const ids = new Set(gone.map((c) => c.id));
     setItems((current) => current.filter((c) => !ids.has(c.id)));
-    if (demo) return;
+    if (demo) return true;
     const results = await Promise.allSettled(
       gone.map((c) => deleteJson(`/api/connections/${c.id}`)),
     );
-    if (results.some((r) => r.status === "rejected")) load();
+    const failed = results.some((r) => r.status === "rejected");
+    if (failed) load();
+    return !failed;
   };
 
   return { items, status, saveCap, revoke, retry: load };

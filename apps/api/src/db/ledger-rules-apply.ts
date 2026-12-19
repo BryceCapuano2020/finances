@@ -48,11 +48,11 @@ const ruleActor = (rule: Rule | undefined): ChangeActor =>
     : ALL_RULES;
 
 export const ledgerRulesApply = (
-  reads: Pick<LedgerReads, "snapshot">,
+  reads: Pick<LedgerReads, "ruleInputs">,
   commands: CommandRunner,
 ): LedgerRulesApply => ({
   async applyRuleToExisting(ruleId, today, options = {}) {
-    const snapshot = await reads.snapshot(addDays(today, -WINDOW_DAYS), today);
+    const snapshot = await reads.ruleInputs(addDays(today, -WINDOW_DAYS), today);
     const rule = ruleId === null ? undefined : snapshot.rules.find((r) => r.id === ruleId);
     if (ruleId !== null && !rule)
       return { ok: false, code: "not_found", message: "rule not found" };

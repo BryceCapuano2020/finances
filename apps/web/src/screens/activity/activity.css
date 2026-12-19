@@ -199,9 +199,6 @@
 .act-batch.fresh {
   animation: fade-in var(--dur) var(--ease);
 }
-.act-batch:focus {
-  outline: none;
-}
 .act-batch.undone :is(.act-obj, .act-name),
 .act-run.undone :is(.act-obj, .act-name) {
   color: var(--text-3);
