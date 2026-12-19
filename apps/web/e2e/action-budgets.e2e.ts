@@ -10,6 +10,7 @@ const RUNS = 5;
 const NETWORK_MS = 150;
 const TOLERANCE = 1.5;
 const SETTLE_WAIT_MS = 600;
+const MIN_REQUEST_POINTS = 3;
 
 type Mode = "demo" | "live";
 type Drive = (page: Page, round: number) => Promise<void>;
@@ -21,6 +22,10 @@ interface Scenario {
   route: string;
   setup?: Setup;
   drive: Drive;
+  // The browser reports only interactions of 16 ms or more, so under load a key press can leave
+  // only its keyup, which sends nothing. Live runs count the points that sent a request and keep
+  // driving until enough exist.
+  requestsOnly?: boolean;
 }
 
 const SKIPPED: Partial<Record<ActionName, string>> = {};
@@ -178,6 +183,7 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
   },
   "transactions.search": {
     route: "/spending/transactions",
+    requestsOnly: true,
     drive: async (page, round) => {
       const input = page.getByRole("searchbox", { name: "Search" });
       if (round <= 0) await input.focus();
@@ -355,11 +361,20 @@ const measure = async (page: Page, mode: Mode, name: ActionName, scenario: Scena
   await scenario.drive(page, -1);
   const warm = (await readPoints(page, mode)).length;
   beacons = [];
-  for (let round = 0; round < RUNS; round++) await scenario.drive(page, round);
-  const points = (await readPoints(page, mode)).slice(mode === "demo" ? warm : 0);
+  const requestsOnly = scenario.requestsOnly === true && mode === "live";
+  const countable = (all: ActionPoint[]) =>
+    all.filter((p) => p.action === name && (!requestsOnly || p.requests > 0));
+  let round = 0;
+  for (; round < RUNS; round++) await scenario.drive(page, round);
+  let points = (await readPoints(page, mode)).slice(mode === "demo" ? warm : 0);
+  while (requestsOnly && countable(points).length < MIN_REQUEST_POINTS && round < RUNS * 6) {
+    await scenario.drive(page, round++);
+    if (round % RUNS === 0) points = await readPoints(page, mode);
+  }
   const metric = measuredMetric(mode);
-  const found = points.filter((p) => p.action === name).map((p) => p[metric]);
-  const durations = points.filter((p) => p.action === name).map((p) => p.durationMs);
+  const counted = countable(points);
+  const found = counted.map((p) => p[metric]);
+  const durations = counted.map((p) => p.durationMs);
   const unrecorded = Array.from(
     { length: Math.max(0, RUNS - found.length) },
     () => EVENT_DURATION_THRESHOLD_MS,
