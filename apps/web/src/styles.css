@@ -2446,10 +2446,10 @@ div.stale {
     min-height: 44px;
     min-width: 44px;
   }
-  :is(.segmented button, button.chip, .btn.ghost, .btn.icon-only) {
+  :is(.segmented button, button.chip, .btn.ghost, .btn.icon-only, .cal-day) {
     position: relative;
   }
-  :is(.segmented button, button.chip, .btn.ghost, .btn.icon-only)::after {
+  :is(.segmented button, button.chip, .btn.ghost, .btn.icon-only, .cal-day)::after {
     content: "";
     position: absolute;
     top: 50%;
@@ -3813,6 +3813,7 @@ main:focus {
   gap: var(--s4);
 }
 .more-link {
+  white-space: nowrap;
   font-size: 13px;
   color: var(--accent-ink);
 }
@@ -4231,6 +4232,13 @@ main:focus {
   }
 }
 @media (max-width: 360px) {
+  .cal-day {
+    padding: 4px 1px;
+  }
+  .cal-amt {
+    font-size: 10px;
+    letter-spacing: -0.03em;
+  }
   .roomhead {
     flex-wrap: wrap;
   }

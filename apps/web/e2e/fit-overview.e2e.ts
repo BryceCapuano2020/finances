@@ -97,4 +97,39 @@ test.describe("overview fit at 320", () => {
       .evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth }));
     expect(m.sw).toBeLessThanOrEqual(m.cw);
   });
+
+  test("All categories stays on one line (#607)", async ({ page }) => {
+    await openDemo(page, "/spending");
+    const lines = await page.evaluate(() => {
+      const range = document.createRange();
+      range.selectNodeContents(document.querySelector(".breakdown .more-link")!);
+      return range.getClientRects().length;
+    });
+    expect(lines).toBe(1);
+  });
+
+  test("Breakdown total is 17px/600 (#607)", async ({ page }) => {
+    await openDemo(page, "/spending");
+    const s = await page.evaluate(() => {
+      const cs = getComputedStyle(document.querySelector(".breakdown .total")!);
+      return { size: cs.fontSize, weight: cs.fontWeight };
+    });
+    expect(s).toEqual({ size: "17px", weight: "600" });
+  });
+
+  test("calendar amounts stay inside their cells (#607)", async ({ page }) => {
+    await openDemo(page, "/spending");
+    const bad = await page.evaluate(() =>
+      [...document.querySelectorAll(".cal-day")].flatMap((d) => {
+        const c = d.getBoundingClientRect();
+        return [...d.querySelectorAll(".cal-amt")]
+          .filter((a) => {
+            const r = a.getBoundingClientRect();
+            return r.right > c.right + 0.5 || a.scrollWidth > a.clientWidth + 0.5;
+          })
+          .map((a) => `${d.getAttribute("aria-label")}: ${a.textContent}`);
+      }),
+    );
+    expect(bad).toEqual([]);
+  });
 });
