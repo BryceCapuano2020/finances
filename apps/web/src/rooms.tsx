@@ -47,8 +47,16 @@ const prefetchParts = (more: (() => Promise<unknown>)[]): void => {
 
 export const PrefetchAfterPaint = ({ more }: { more: (() => Promise<unknown>)[] }) => {
   useEffect(() => {
-    const timer = setTimeout(() => prefetchParts(more));
-    return () => clearTimeout(timer);
+    // An effect runs before the frame that shows this room. Wait for that frame, then for the
+    // next task, so the downloads and parsing never sit in front of the first paint.
+    let task: ReturnType<typeof setTimeout> | undefined;
+    const frame = requestAnimationFrame(() => {
+      task = setTimeout(() => prefetchParts(more));
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(task);
+    };
   }, [more]);
   return null;
 };
