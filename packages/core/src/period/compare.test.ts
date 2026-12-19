@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rangeAverages } from "../budget/figures.ts";
 import { ledger, spend } from "../budget/fixtures.ts";
+import { includedFlexible } from "../budget/flexible.ts";
 import { tx } from "../insights/testkit.ts";
 import { comparePeriod, periodCompareAvailability } from "./compare.ts";
 import { periodOf } from "./period.ts";
@@ -284,5 +285,40 @@ describe("references still in progress", () => {
     );
     expect(now.previous).toBe(true);
     expect(now.usual).toBe(true);
+  });
+});
+
+describe("comparePeriod repeats", () => {
+  const snapshot = s([
+    spend("o1", "2026-11-03", 1000),
+    spend("n1", "2026-12-05", 700),
+    spend("old", "2026-06-05", 900),
+  ]);
+  const watched = () => {
+    let reads = 0;
+    const counted = Object.defineProperty({ ...snapshot }, "transactions", {
+      get: () => {
+        reads += 1;
+        return snapshot.transactions;
+      },
+    });
+    return { counted, reads: () => reads };
+  };
+
+  it("works out one comparison once per snapshot, period and reference", () => {
+    const { counted, reads } = watched();
+    const month = periodOf("month", TODAY);
+    const first = comparePeriod(counted, month, TODAY, "usual");
+    const work = reads();
+    expect(work).toBeGreaterThan(0);
+    expect(comparePeriod(counted, periodOf("month", TODAY), TODAY, "usual")).toBe(first);
+    expect(reads()).toBe(work);
+    expect(comparePeriod(counted, month, TODAY, "previous")).not.toBe(first);
+    expect(comparePeriod(counted, month, "2026-12-10", "usual")).not.toBe(first);
+  });
+
+  it("reuses the flexible view of one snapshot so its caches carry over", () => {
+    expect(includedFlexible(snapshot)).toBe(includedFlexible(snapshot));
+    expect(includedFlexible(s([]))).not.toBe(includedFlexible(snapshot));
   });
 });

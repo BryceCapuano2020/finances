@@ -138,7 +138,22 @@ export const flexBudget = (snapshot: Snapshot, month: IsoMonth): FlexBudget => {
   };
 };
 
+const heroCache = new WeakMap<Snapshot, Map<string, HeroFigures>>();
+
+// The spending room, the strip and the room figures all ask for the same month
+// on the same snapshot, and each ask replays the usual curve. Derive it once.
 export const heroFigures = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): HeroFigures => {
+  const known = heroCache.get(snapshot) ?? new Map<string, HeroFigures>();
+  heroCache.set(snapshot, known);
+  const key = `${month}|${today}`;
+  const hit = known.get(key);
+  if (hit) return hit;
+  const figures = deriveHeroFigures(snapshot, month, today);
+  known.set(key, figures);
+  return figures;
+};
+
+const deriveHeroFigures = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): HeroFigures => {
   const past = monthOf(today) > month;
   const day = clampToMonth(today, month);
   const usual = comparePeriod(snapshot, periodOf("month", day), day, "usual");

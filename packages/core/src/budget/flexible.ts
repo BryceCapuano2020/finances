@@ -2,7 +2,18 @@ import type { IsoMonth, Snapshot } from "../domain.ts";
 import { flexibleOnly } from "./calendar.ts";
 import { countedSpending, isUncategorized, spentCents } from "./spend.ts";
 
+const flexibleCache = new WeakMap<Snapshot, Snapshot>();
+
+// One flexible view per snapshot, so caches keyed on the snapshot carry over.
 export const includedFlexible = (snapshot: Snapshot): Snapshot => {
+  const known = flexibleCache.get(snapshot);
+  if (known) return known;
+  const view = deriveIncludedFlexible(snapshot);
+  flexibleCache.set(snapshot, view);
+  return view;
+};
+
+const deriveIncludedFlexible = (snapshot: Snapshot): Snapshot => {
   const off = new Set(snapshot.budgetSettings?.offCategoryIds);
   const flexible = flexibleOnly(snapshot);
   return {
