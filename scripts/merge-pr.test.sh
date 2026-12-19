@@ -2,7 +2,7 @@
 # shellcheck disable=SC2034
 set -o pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^flaky_batch()/,/^}/p; /^flaky_lines()/,/^}/p; /^unit_failed()/p' "$here/merge-pr.sh")"
+eval "$(sed -n '/^land()/,/^}/p; /^split_batch()/,/^}/p; /^flaky_batch()/,/^}/p; /^flaky_lines()/,/^}/p; /^unit_failed()/p; /^unit_dirs()/p; /^suspects()/,/^}/p' "$here/merge-pr.sh")"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 logmain="$tmp/main"
@@ -18,6 +18,8 @@ batch_touches() { [ "$1" = main-sha ] || echo "batch_touches got $1" >>"$tmp/err
 base=main-sha
 touches=false
 blame_passes() { return 0; }
+pr_files() { [ "$1" = "$suspect" ] && echo apps/web/src/a.ts || echo docs/n.md; }
+suspect=none
 stage() {
   stages=$((stages + 1))
   logbase="$tmp/try$stages"
@@ -63,7 +65,14 @@ expect "a flake in a file the batch changed is not merged past" "$([ "$stages" -
 expect "the guard compares against main" "$(cat "$tmp/err" 2>/dev/null)" ""
 touches=false
 
-fail_part=check
+fail_part=check suspect=5
+should_fail() { case " ${kept[*]} " in *" 5 "*) return 0 ;; esac; return 1; }
+batch 16
+expect "a unit failure lands the PRs outside its folder first" "$(sorted "$merged")" "$(all_but 16 5)"
+expect "a unit failure tests its suspect alone" "$(sorted "$failed_prs")" "$(sorted "1005")"
+expect "a unit failure with one suspect takes 3 stages" "$stages" 3
+suspect=none
+
 should_fail() { [ "${#kept[@]}" -gt 1 ]; }
 batch 4
 expect "no split below one PR" "$(sorted "$failed_prs")" ""
@@ -84,4 +93,49 @@ report() {
 expect "report_fail survives a log with no failed tests" "$(report)" survived
 expect "report_fail writes a FAIL verdict the next run skips" "$(head -n 1 "$tmp/logdir/verdicts/headsha.md" 2>/dev/null)" "Verdict: FAIL"
 expect "failed_files returns 0 when no file is named" "$(set -o pipefail; eval "$(grep '^failed_files()' "$here/merge-pr.sh")"; failed_files "$tmp/empty.log"; echo $?)" 0
+eval "$(sed -n '/^verified_on_main()/,/^}/p; /^e2e_part()/,/^}/p' "$here/merge-pr.sh")"
+vd="$tmp/vd"; mkdir -p "$vd/verdicts"
+verified() {
+  (
+    verify_dir="$vd" base=aaaa1111bbbb heads=(dddd) features=("$1") work="$tmp"
+    verdict_of() { echo PASS; }
+    git() { return 1; }
+    verified_on_main 0 && echo yes || echo no
+  )
+}
+printf 'testing dddd merged with main aaaa111\ncheck rc=0 80s\ncore_holdout rc=0 2s\nholdout_chromium rc=1 30s\n' >"$vd/verdicts/dddd.feat.done"
+expect "a PASS with check and unit holdouts on this main skips them" "$(verified feat)" yes
+expect "a feature without its own verifier run is not skipped" "$(verified "feat other")" no
+printf 'testing dddd merged with main ccc2222\ncheck rc=0 80s\n' >"$vd/verdicts/dddd.feat.done"
+expect "a run on an older main is not skipped" "$(verified feat)" no
+printf 'testing dddd merged with main aaaa111\ncheck rc=1 80s\n' >"$vd/verdicts/dddd.feat.done"
+expect "a failed check is not skipped" "$(verified feat)" no
+rm -f "$vd/verdicts/dddd.feat.done"
+expect "no verifier run is not skipped" "$(verified feat)" no
+
+shards() {
+  (
+    work="$tmp/w" logbase="$tmp/sh" e2e_workers=3
+    npx() { echo "port $E2E_PORT dir $(basename "$(cd ../.. && pwd)") $*" | grep -oE 'port [0-9]+ dir [^ ]+|--shard=[0-9]/2'; [ "$E2E_PORT" != 101 ]; }
+    mkdir -p "$work-e2e/apps/web" "$work-e2e2/apps/web"
+    e2e_part 100 >"$tmp/shards.out"; echo "rc $?"
+  )
+}
+expect "a failing shard fails the e2e part" "$(shards)" "rc 1"
+expect "two shards run on their own copies and ports" "$(tr '\n' ' ' <"$tmp/shards.out")" "port 101 dir w-e2e --shard=1/2 port 102 dir w-e2e2 --shard=2/2 "
+tiers() {
+  (
+    root="$tmp/repo"; rm -rf "$root"; mkdir -p "$root/packages/core/src/telemetry"
+    eval "$(sed -n '/^budget_files=/p; /^test_files=/p; /^test_count()/p; /^weakened_tests()/,/^}/p' "$here/merge-pr.sh")"
+    f="$root/packages/core/src/telemetry/tiers.ts"
+    command git -C "$root" init -q && printf '"a.open": "inPlace",\n"b.open": "route",\n' >"$f"
+    command git -C "$root" add -A && command git -C "$root" -c user.name=t -c user.email=t@t commit -qm a
+    printf '%s' "$1" >"$f"
+    command git -C "$root" -c user.name=t -c user.email=t@t commit -qam b
+    weakened_tests HEAD~1 HEAD | grep -c "action budgets"
+  )
+}
+expect "a new tier entry is new coverage" "$(tiers $'"a.open": "inPlace",\n"b.open": "route",\n"c.open": "inPlace",\n')" 0
+expect "a changed tier entry is flagged" "$(tiers $'"a.open": "route",\n"b.open": "route",\n')" 1
+expect "a removed tier entry is flagged" "$(tiers $'"a.open": "inPlace",\n')" 1
 exit $fails
