@@ -46,6 +46,7 @@ describe("toInteractions", () => {
         processingStart: 170,
         processingEnd: 200,
         endTime: 256,
+        eventTimes: [100, 160],
       },
     ]);
   });
@@ -85,6 +86,7 @@ describe("splitInteraction", () => {
       processingStart: 110,
       processingEnd: 150,
       endTime: 180,
+      eventTimes: [100],
     });
     expect(split).toEqual({
       durationMs: 80,
@@ -102,6 +104,7 @@ describe("splitInteraction", () => {
       processingStart: 90,
       processingEnd: 85,
       endTime: 95,
+      eventTimes: [100],
     });
     expect(Math.min(...Object.values(split))).toBeGreaterThanOrEqual(0);
   });
@@ -129,6 +132,7 @@ describe("requestWindowEnd", () => {
     processingStart: 102,
     processingEnd: 110,
     endTime: 130,
+    eventTimes: [100],
   };
 
   it("waits the settle time after the interaction when nothing follows", () => {
@@ -148,7 +152,18 @@ describe("requestWindowEnd", () => {
   });
 
   it("ignores presses that belong to the interaction itself", () => {
-    expect(requestWindowEnd(filter, [100], [100, 125, 130], 150)).toBe(280);
+    const tap = { ...filter, eventTimes: [100, 125] };
+    expect(requestWindowEnd(tap, [100], [100, 125], 150)).toBe(280);
+  });
+
+  it("matches own presses within the same 1 ms as the input log", () => {
+    const tap = { ...filter, eventTimes: [100, 125.4] };
+    expect(requestWindowEnd(tap, [100], [100.6, 125], 150)).toBe(280);
+    expect(requestWindowEnd(tap, [100], [127], 150)).toBe(127);
+  });
+
+  it("stops at a next press that landed before this interaction finished painting", () => {
+    expect(requestWindowEnd(filter, [100], [100, 118], 150)).toBe(118);
   });
 });
 
@@ -159,6 +174,7 @@ describe("requestWindowStart", () => {
     processingStart: 141,
     processingEnd: 150,
     endTime: 160,
+    eventTimes: [140],
   };
 
   it("starts at the press that began the interaction when only a later event was reported", () => {

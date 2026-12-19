@@ -95,7 +95,8 @@ export const initTelemetry = silently(() => {
   };
   emitError = emit;
   const id = sessionId();
-  const begun = createRingBuffer<number>(INPUT_MEMORY);
+  // Interactions, not times: a late entry can move an interaction's start.
+  const begun = createRingBuffer<Interaction>(INPUT_MEMORY);
   const inputs = createInputLog(INPUT_MEMORY);
   const settle = (found: Interaction[]): void => {
     if (found.length === 0) return;
@@ -110,7 +111,12 @@ export const initTelemetry = silently(() => {
           requestLog
             .settled(
               from,
-              requestWindowEnd(i, begun.items, inputs.times(), SETTLE_MS),
+              requestWindowEnd(
+                i,
+                begun.items.map((b) => b.startTime),
+                inputs.times(),
+                SETTLE_MS,
+              ),
               MAX_REQUEST_WAIT_MS,
             )
             .then(
@@ -133,7 +139,7 @@ export const initTelemetry = silently(() => {
     silently((action, time) => trace.begin(action, time)),
   );
   observeInteractions((found) => {
-    for (const i of found) begun.push(i.startTime);
+    for (const i of found) begun.push(i);
     settle(found);
   }, inputs);
   watchRoutes(

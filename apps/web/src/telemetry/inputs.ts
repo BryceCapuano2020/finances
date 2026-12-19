@@ -1,10 +1,9 @@
 import { type ActionName, isActionName } from "@finances/core";
-import { actionOf, type Closable } from "./interactions.ts";
+import { actionOf, type Closable, SAME_EVENT_MS } from "./interactions.ts";
 import { createRingBuffer } from "./ringBuffer.ts";
 import { silently } from "./safe.ts";
 
 const MODIFIERS = ["control", "alt", "meta"] as const;
-const SAME_EVENT_MS = 1;
 
 export interface KeyLike {
   key: string;
