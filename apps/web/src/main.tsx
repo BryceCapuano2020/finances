@@ -7,7 +7,7 @@ import { startFirstLoad } from "./data.tsx";
 import { connectRequestId } from "./lib/connections.ts";
 import { installKeyGate } from "./lib/keyGate.ts";
 import { isOauthReturn } from "./lib/plaidLinkStash.ts";
-import { reloadOnce } from "./lib/reload.ts";
+import { reloadOnceOnline } from "./lib/reload.ts";
 import { loadRoom, roomOf } from "./rooms.tsx";
 import { readLocation } from "./router.ts";
 import { initTelemetry } from "./telemetry/index.ts";
@@ -22,7 +22,9 @@ initTelemetry();
 
 window.addEventListener("vite:preloadError", (event) => {
   event.preventDefault();
-  reloadOnce(sessionStorage, () => window.location.reload());
+  const reload = () =>
+    reloadOnceOnline(navigator.onLine, sessionStorage, () => window.location.reload());
+  if (!reload()) window.addEventListener("online", reload, { once: true });
 });
 
 const requestId = connectRequestId(window.location.pathname);
