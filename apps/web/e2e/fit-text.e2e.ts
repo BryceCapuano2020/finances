@@ -43,16 +43,20 @@ const measure = (name: ReturnType<Page["locator"]>) =>
     };
   });
 
-// The name refits after layout settles, so wait on the fitted state, not on a moment in time.
+// The name refits after fonts load and layout settles. Wait on that state, not on a moment in
+// time: fonts first, then retry the measurement until the name is whole. The size we return comes
+// from the same measurement that passed, so a later refit cannot slip in between check and read.
 const expectWhole = async (name: ReturnType<Page["locator"]>) => {
   await expect(name).toBeVisible();
+  await name.page().evaluate(() => document.fonts.ready);
+  let whole = await measure(name);
   await expect
     .poll(async () => {
-      const m = await measure(name);
-      return m.lines === 1 && !m.cut && m.title === null;
+      whole = await measure(name);
+      return whole;
     })
-    .toBe(true);
-  return (await measure(name)).fontSize;
+    .toMatchObject({ lines: 1, cut: false, title: null });
+  return whole.fontSize;
 };
 
 test("a glued name is whole on one line in the Transactions list", async ({ page }) => {
