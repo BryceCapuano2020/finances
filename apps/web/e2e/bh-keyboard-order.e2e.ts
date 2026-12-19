@@ -66,9 +66,17 @@ for (const kind of ["chromium", "webkit"] as const) {
   t("#517 keyboard tab bar navigation moves focus to the new h1", async (page) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openDemo(page, "/spending");
-    await page.locator("nav[aria-label='Tabs'] a").nth(2).focus();
+    const tab = page.locator("nav[aria-label='Tabs'] a").nth(2);
+    // Press Enter only once the tab link really holds focus, so a late focus move on a loaded
+    // page cannot swallow the key.
+    await expect(async () => {
+      await tab.focus();
+      await expect(tab).toBeFocused();
+    }).toPass();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/#\/wealth/);
-    await expect(page.locator("main h1")).toBeFocused();
+    // Name the new screen's heading. While the screen loads, the old heading is still in the page
+    // but hidden, so a bare "main h1" can point at the wrong one.
+    await expect(page.getByRole("heading", { level: 1, name: "Wealth" })).toBeFocused();
   });
 }
