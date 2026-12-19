@@ -33,6 +33,7 @@ const data: Data = {
   nowMs: Date.parse(`${DEMO_TODAY}T08:00:00Z`),
   refreshing: false,
   patchTransaction: noop,
+  latestTransactions: () => demoSnapshot().transactions,
   dismissInsight: noop,
   edit: noop,
   editSnapshot: noop,
