@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc -p .",
-    "build": "vite build",
+    "build": "vite build && node scripts/bundle-budget.ts",
+    "size:baseline": "vite build && node scripts/bundle-budget.ts --write",
     "test": "vitest run --isolate=false",
     "e2e": "playwright test"
   },
