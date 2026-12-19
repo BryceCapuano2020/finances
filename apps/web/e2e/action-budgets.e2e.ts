@@ -364,93 +364,47 @@ const open = async (page: Page, mode: Mode, route: string) => {
 // next test.
 const beacons = new WeakMap<Page, ActionPoint[]>();
 
-const pointsOf = async (page: Page, mode: Mode): Promise<ActionPoint[]> => {
+// Waits until the app has made a point for every interaction it has seen. Live points leave in
+// beacons, so they are flushed and awaited until all that were made have arrived.
+const readPoints = async (page: Page, mode: Mode): Promise<ActionPoint[]> => {
+  const made = await page.evaluate(() => window.__ingotIdle?.() ?? 0);
   if (mode === "demo") return page.evaluate(() => [...(window.__ingotMetrics ?? [])]);
+  // WebKit's sendBeacon never reaches page.route, so live points cannot be read there. Nothing was
+  // read there before this change either.
+  if (page.context().browser()?.browserType().name() === "webkit") return [];
+  const sent = beacons.get(page) ?? [];
   await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
-  return [...(beacons.get(page) ?? [])];
-};
-
-const MARKER_ID = "settle-marker";
-const MARKER_BUSY_MS = 40;
-
-// Points are built after the interaction is reported and its requests settle, in order. A marker
-// interaction that is slow enough to be reported (over the 16 ms threshold) is built after every
-// earlier one, so seeing its point means the points before it are all in. It stops its own events
-// at the window so nothing in the app reacts to the click.
-const addMarker = ({ action, busyMs, id }: { action: string; busyMs: number; id: string }) => {
-  const button = document.createElement("button");
-  button.id = id;
-  button.setAttribute("data-action", action);
-  button.style.cssText = "position:fixed;top:0;left:0;width:24px;height:24px;z-index:2147483647";
-  document.body.append(button);
-  const own = (e: Event) => e.target === button;
-  for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"])
-    window.addEventListener(
-      type,
-      (e) => {
-        if (!own(e)) return;
-        e.stopImmediatePropagation();
-        if (type !== "click") return e.preventDefault();
-        const until = performance.now() + busyMs;
-        while (performance.now() < until);
-      },
-      true,
-    );
-};
-
-const allIn = async (page: Page, mode: Mode, name: ActionName) => {
-  const action = ACTIONS.find((a) => a !== name);
-  const seen = async () => (await pointsOf(page, mode)).filter((p) => p.action === action).length;
-  const before = await seen();
-  await page.evaluate(addMarker, { action: action ?? "", busyMs: MARKER_BUSY_MS, id: MARKER_ID });
-  await page.locator(`#${MARKER_ID}`).click();
-  await expect.poll(seen).toBeGreaterThan(before);
-  await page.locator(`#${MARKER_ID}`).evaluate((el) => el.remove());
-};
-
-const readPoints = async (page: Page, mode: Mode, name: ActionName): Promise<ActionPoint[]> => {
-  await allIn(page, mode, name);
-  return pointsOf(page, mode);
+  await expect.poll(() => sent.length).toBe(made);
+  return [...sent];
 };
 
 type Metric = "durationMs" | "settledMs";
 
 const measuredMetric = (mode: Mode): Metric => (mode === "live" ? "settledMs" : "durationMs");
 
-const SLOW_EVENT_MS = 40;
-
-// Event timing only reports an interaction that lasts 16 ms or more, so a fast keystroke leaves no
-// point. Every click and key is held for 40 ms so each one is reported.
-const slowEvents = (page: Page) =>
-  page.evaluate((ms) => {
-    for (const type of ["click", "keydown"])
-      document.addEventListener(
-        type,
-        () => {
-          const until = performance.now() + ms;
-          while (performance.now() < until);
-        },
-        true,
-      );
-  }, SLOW_EVENT_MS);
-
-// A known-over action only has to show its request settling over the network time, which needs
-// a reported point. Its median is not compared with the ceiling, so slowing events does not
-// change what is checked.
+// Event timing only reports an interaction that lasts 16 ms or more, so a fast key can leave no
+// point, and a reported key can miss its request when the key's entry starts after the request.
+// A known-over action must show one sample that includes the network time, so it keeps driving
+// until one does. The checks on that sample are unchanged.
 const measure = async (
   page: Page,
   mode: Mode,
   name: ActionName,
   scenario: Scenario,
-  reported = false,
+  needsPoint = false,
 ) => {
   await open(page, mode, scenario.route);
   await scenario.setup?.(page);
-  if (reported) await slowEvents(page);
   await scenario.drive(page, -1);
-  const warm = (await readPoints(page, mode, name)).length;
+  const warm = (await readPoints(page, mode)).length;
   for (let round = 0; round < RUNS; round++) await scenario.drive(page, round);
-  const points = (await readPoints(page, mode, name)).slice(warm);
+  let points = (await readPoints(page, mode)).slice(warm);
+  const showsNetwork = (found: ActionPoint[]) =>
+    found.some((p) => p.action === name && p[measuredMetric(mode)] >= NETWORK_MS);
+  for (let round = RUNS; needsPoint && !showsNetwork(points); round++) {
+    await scenario.drive(page, round);
+    points = (await readPoints(page, mode)).slice(warm);
+  }
   const metric = measuredMetric(mode);
   const found = points.filter((p) => p.action === name).map((p) => p[metric]);
   const durations = points.filter((p) => p.action === name).map((p) => p.durationMs);
@@ -525,7 +479,7 @@ test("nav.route (cold into Review)", async ({ browser }) => {
     });
     const page = await context.newPage();
     await open(page, "demo", "/spending");
-    await allIn(page, "demo", "nav.route");
+    await page.evaluate(() => window.__ingotIdle?.());
     await page.evaluate(() => {
       window.location.hash = "/review";
     });
@@ -539,16 +493,31 @@ test("nav.route (cold into Review)", async ({ browser }) => {
   expect(median(runs)).toBeLessThanOrEqual(COLD_REVIEW_LIMIT_MS);
 });
 
+const SLOW_EVENT_MS = 40;
+
 test.describe("attribution", () => {
   for (const name of ACTIONS) {
     for (const scenario of variantsOf(name)) {
       test(testName(name, scenario), async ({ page }) => {
         await open(page, "demo", scenario.route);
         await scenario.setup?.(page);
-        await slowEvents(page);
+        await page.evaluate((ms) => {
+          for (const type of ["click", "keydown"])
+            document.addEventListener(
+              type,
+              () => {
+                const until = performance.now() + ms;
+                while (performance.now() < until);
+              },
+              true,
+            );
+        }, SLOW_EVENT_MS);
         await scenario.drive(page, 0);
-        const points = await readPoints(page, "demo", name);
-        expect(points.map((p) => p.action)).toContain(name);
+        // An entry is queued when the frame after its event is presented, which can be later than
+        // the app's idle check, so ask again until it shows.
+        await expect
+          .poll(async () => (await readPoints(page, "demo")).map((p) => p.action))
+          .toContain(name);
       });
     }
   }
