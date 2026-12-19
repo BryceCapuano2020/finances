@@ -2084,6 +2084,11 @@ div.stale {
 .flow-panel h4 {
   margin: 0;
 }
+@media (max-width: 640px) {
+  .flow-panel .segmented :is(button, a) {
+    padding-inline: var(--s2);
+  }
+}
 .flow-panel-head {
   display: flex;
   justify-content: space-between;
@@ -2588,6 +2593,7 @@ div.stale {
     align-items: flex-start;
   }
   .fund-grid td.target .cell-input {
+    width: 80px;
     margin-block: -12px;
   }
   .fund-grid td[data-label]::before {
