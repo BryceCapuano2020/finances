@@ -191,7 +191,6 @@ export const Transactions = () => {
     if (firstQuery.current) firstQuery.current = false;
     else if (window.scrollY > 0) window.scrollTo(0, 0);
   }, [queryText]);
-  const daySpend = useMemo(() => dayShown(snapshot, filtered), [snapshot, filtered]);
   const spent = useMemo(
     () =>
       countedMonth
@@ -228,6 +227,16 @@ export const Transactions = () => {
     }
     return out;
   }, [groups, rendered.rows]);
+  // Day totals are read only for the rows on the page. A catch-up after a save then recounts the
+  // months on screen, not every month the filter matches.
+  const daySpend = useMemo(
+    () =>
+      dayShown(
+        snapshot,
+        shownGroups.flatMap((g) => g.items),
+      ),
+    [snapshot, shownGroups],
+  );
 
   useEffect(() => {
     if (!pickerId) return;
