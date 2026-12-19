@@ -3,10 +3,14 @@ import { openDemo, pick, reviewCount } from "./helpers.ts";
 import { scrollListToEnd } from "./scrollListToEnd.ts";
 
 test.describe("transactions", () => {
-  test.beforeEach(async ({ page }) => openDemo(page, "/spending/transactions"));
+  test.beforeEach(async ({ page }) => {
+    await openDemo(page, "/spending/transactions");
+    await expect(page.locator(".tx-block").first()).toBeVisible();
+  });
 
   test("one-click review marks the row and lowers the count", async ({ page }) => {
     const open = page.locator(".check-btn[aria-pressed='false']");
+    await expect(open.first()).toBeVisible();
     const rows = await open.count();
     await open.first().click();
     await expect(open).toHaveCount(rows - 1);
@@ -28,15 +32,16 @@ test.describe("transactions", () => {
 
   test("j, k, r and Escape work", async ({ page }) => {
     const before = await reviewCount(page);
+    const selected = page.locator(".tx-block.sel");
     await page.keyboard.press("j");
-    const first = await page.locator(".tx-block.sel").getAttribute("data-tx-id");
+    await expect(selected).toHaveCount(1);
+    const first = await selected.getAttribute("data-tx-id");
     await page.keyboard.press("j");
-    const second = await page.locator(".tx-block.sel").getAttribute("data-tx-id");
-    expect(second).not.toBe(first);
+    await expect(selected).not.toHaveAttribute("data-tx-id", first ?? "");
     await page.keyboard.press("k");
-    expect(await page.locator(".tx-block.sel").getAttribute("data-tx-id")).toBe(first);
+    await expect(selected).toHaveAttribute("data-tx-id", first ?? "");
     await page.keyboard.press("r");
-    expect(await reviewCount(page)).toBeLessThanOrEqual(before);
+    await expect.poll(() => reviewCount(page)).toBeLessThanOrEqual(before);
     await page.keyboard.press("Enter");
     await expect(page.locator(".drawer")).toBeVisible();
     await page.keyboard.press("Escape");
