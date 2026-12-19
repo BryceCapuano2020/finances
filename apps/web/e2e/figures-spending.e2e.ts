@@ -169,3 +169,15 @@ test("a category that nets money in draws no bar", async ({ page }) => {
   expect(slices.some((s) => s.fill < 0)).toBe(true);
   await expectBars(page, slices);
 });
+
+test("Plan minus Flexible spent equals Plan left on the hero", async ({ page }) => {
+  await openDemo(page, "/spending");
+  const card = hero(page);
+  const dollars = (text: string) => Number(text.replace(/[^0-9]/g, ""));
+  const plan = dollars(await card.locator("span.spend-end.plan").innerText());
+  const spent = dollars(await card.locator("h2.hero-number").innerText());
+  const left = card.locator(".hero-stats .hero-fig", {
+    has: page.getByText("Plan left", { exact: true }),
+  });
+  await expect(left.locator(".value")).toHaveText(formatDollars((plan - spent) * 100));
+});

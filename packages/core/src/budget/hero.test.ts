@@ -63,6 +63,25 @@ describe("heroFigures", () => {
     expect(heroFigures(ledger({}), "2026-12", "2026-12-10").flexPlanCents).toBe(0);
   });
 
+  it.each([
+    { name: "no uncategorized spend", extra: 0, left: 20000 },
+    { name: "uncategorized spend counts against the plan", extra: 9800, left: 10200 },
+  ])("Plan left is plan minus flexible spent: $name", ({ extra, left }) => {
+    const withUncategorized = ledger({
+      ...snapshot,
+      transactions: [
+        ...snapshot.transactions,
+        ...(extra
+          ? [tx({ id: "u", date: "2026-12-07", amountCents: -extra, categoryId: null })]
+          : []),
+      ],
+    });
+    const hero = heroFigures(withUncategorized, "2026-12", "2026-12-10");
+    expect(hero.spentCents).toBe(20000 + extra);
+    expect(hero.flexLeftCents).toBe(left);
+    expect(hero.flexPlanCents - hero.spentCents).toBe(hero.flexLeftCents);
+  });
+
   it("projects spent plus the usual curve still to come, not a straight line", () => {
     const early = heroFigures(snapshot, "2026-12", "2026-12-08");
     expect(early.usualToDateCents).toBe(100000);
