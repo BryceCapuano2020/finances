@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-export const FIRST = 20;
+export const FIRST = 12;
 export const STEP = 40;
 
 // How many of `total` rows to draw next: the first screen at once, then a chunk per turn.
