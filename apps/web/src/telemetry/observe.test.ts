@@ -24,6 +24,15 @@ describe("createInteractionCollector", () => {
     expect(reported[0]).toMatchObject({ startTime: 120, endTime: 420, eventTimes: [100, 120] });
   });
 
+  it("does not emit a second point for a late entry of a reported interaction", () => {
+    const calls: number[] = [];
+    const add = createInteractionCollector((found) => calls.push(found.length));
+    add([entry()]);
+    add([entry({ startTime: 120 })]);
+    add([entry({ startTime: 140 })]);
+    expect(calls).toEqual([1]);
+  });
+
   it("reports separate interactions separately", () => {
     const reported: Interaction[] = [];
     const add = createInteractionCollector((found) => reported.push(...found));

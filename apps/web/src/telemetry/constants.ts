@@ -7,3 +7,6 @@ export const BATCH_CAP = 20;
 export const RING_SIZE = 200;
 export const INPUT_MEMORY = 32;
 export const APP_TIMING = "app";
+// Interactions the collector remembers so late entries merge into them. Far more than can be
+// in flight within one settle window, so a late entry always finds its interaction.
+export const SEEN_INTERACTIONS = 64;
