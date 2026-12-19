@@ -1,1 +1,0 @@
-e2e/dashboard.e2e.ts e2e/overview-density.e2e.ts e2e/r7-strip-2.e2e.ts e2e/r7-strip.e2e.ts e2e/strip.e2e.ts e2e/tx-fields.e2e.ts 
