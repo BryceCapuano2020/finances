@@ -33,7 +33,9 @@ test("a palette recategorize updates the live Transactions list at once", async 
   await input.press("Enter");
   await expect(market.first()).toContainText("Restaurants");
   released = true;
-  await expect(page.getByText("Moved Corner Market to Restaurants")).toBeVisible();
+  await expect(page.getByText("Moved Corner Market to Restaurants")).toBeVisible({
+    timeout: 30000,
+  });
   await expect(market.first()).toContainText("Restaurants");
 });
 
@@ -61,7 +63,23 @@ const bigList = async (
   const all = [...filler, ...moved].sort((a, b) =>
     a.date === b.date ? (a.id < b.id ? 1 : -1) : a.date < b.date ? 1 : -1,
   );
-  const state = { patched: false, served: 0, zero: 0, top: false, pages: [] as string[][] };
+  const state = {
+    patched: false,
+    served: 0,
+    zero: 0,
+    inflight: 0,
+    top: false,
+    pages: [] as string[][],
+  };
+  const isApi = (url: string) => new URL(url).pathname.startsWith("/api/");
+  page.on("request", (r) => {
+    if (isApi(r.url())) state.inflight += 1;
+  });
+  const done = (r: { url(): string }) => {
+    if (isApi(r.url())) state.inflight -= 1;
+  };
+  page.on("requestfinished", done);
+  page.on("requestfailed", done);
   const rows = () => {
     const base = all.map((t) =>
       state.patched && isMarket(t) ? { ...t, categoryId: restaurants.id } : t,
@@ -95,23 +113,66 @@ const bigList = async (
   return state;
 };
 
-const loadOlder = async (page: Page, state: { served: number }, pages = 2) => {
+const scrollToBottom = (page: Page) =>
+  page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+
+// Scrolling is safe to repeat, a click is not: a click that Playwright reports as timed out may
+// still have reached the app, and a second one asks for another page. So before each try, ask the
+// app whether an earlier click already landed: the button reads "Loading", or the server has
+// served one more page. The list renders in chunks as it is scrolled, so the scroll and the click
+// stay in one retried step.
+const clickOlder = async (page: Page, state: { served: number }) => {
   const older = page.getByRole("button", { name: "Load older transactions" });
+  const loading = page.getByRole("button", { name: "Loading" });
+  await expect(loading).toHaveCount(0, { timeout: 30000 });
+  const served = state.served;
+  let tried = false;
+  await expect(async () => {
+    if (tried && ((await loading.isVisible()) || state.served > served)) return;
+    tried = true;
+    await scrollToBottom(page);
+    await older.click({ timeout: 3000 });
+  }).toPass();
+};
+
+const loadOlder = async (page: Page, state: { served: number }, pages = 2) => {
   for (let i = 0; i < pages; i += 1) {
-    await expect(async () => {
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      await older.click({ timeout: 3000 });
-    }).toPass();
+    await clickOlder(page, state);
     await expect.poll(() => state.served, { timeout: 30000 }).toBe(i + 1);
   }
 };
+
+// Resolves once the row count, scroll offset and page height have held still for 5 frames in a
+// row, so a count or position read right after is not taken mid render.
+const settled = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        const read = () =>
+          `${document.querySelectorAll("[data-tx-id]").length}|${window.scrollY}|${document.documentElement.scrollHeight}`;
+        let last = read();
+        let still = 0;
+        const tick = () => {
+          const now = read();
+          still = now === last ? still + 1 : 0;
+          last = now;
+          if (still >= 5) done();
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
 
 const recategorize = async (page: Page) => {
   await page.keyboard.press("Control+k");
   const input = page.getByLabel("Search pages, merchants and actions");
   await input.fill("recategorize corner market to restaurants");
   await input.press("Enter");
-  await expect(page.getByText("Moved Corner Market to Restaurants")).toBeVisible();
+  // The toast follows the server's answer and the re-render of the whole list, which takes
+  // seconds when the machine is busy. It also means the edit has reached the list.
+  await expect(page.getByText("Moved Corner Market to Restaurants")).toBeVisible({
+    timeout: 30000,
+  });
 };
 
 const rowsLoaded = (page: Page) => page.locator("[data-tx-id]").count();
@@ -121,12 +182,14 @@ test("a palette recategorize keeps the older pages and the scroll position", asy
   const state = await bigList(page, { route: "/spending/transactions", marketAt: 3 });
   await loadOlder(page, state);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
-  await page.waitForTimeout(300);
+  await settled(page);
   const before = await rowsLoaded(page);
   const y = await scrollY(page);
   const requests = state.zero;
   await recategorize(page);
-  await page.waitForTimeout(500);
+  // A late refetch would be an api request in flight, so wait for none before the quiet check.
+  await expect.poll(() => state.inflight, { timeout: 30000 }).toBe(0);
+  await settled(page);
   expect(state.zero).toBe(requests);
   expect(await rowsLoaded(page)).toBe(before);
   expect(Math.abs((await scrollY(page)) - y)).toBeLessThan(5);
@@ -140,12 +203,14 @@ test("a new arrival at the top does not cost the list an older row", async ({ pa
   const state = await bigList(page, { route: "/spending/transactions", marketAt: 3 });
   await loadOlder(page, state);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
-  await page.waitForTimeout(300);
+  await settled(page);
   const before = await rowsLoaded(page);
   const requests = state.zero;
   state.top = true;
   await recategorize(page);
-  await page.waitForTimeout(500);
+  // A late refetch would be an api request in flight, so wait for none before the quiet check.
+  await expect.poll(() => state.inflight, { timeout: 30000 }).toBe(0);
+  await settled(page);
   expect(state.zero).toBe(requests);
   expect(await rowsLoaded(page)).toBe(before);
 });
@@ -159,7 +224,7 @@ test("rows past the first page that leave the filter disappear", async ({ page }
   await loadOlder(page, state, 1);
   const market = page.locator("[data-tx-id]", { hasText: "Corner Market" });
   await expect(async () => {
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await scrollToBottom(page);
     expect(await market.count()).toBeGreaterThan(0);
   }).toPass({ timeout: 40000 });
   await recategorize(page);
@@ -175,12 +240,7 @@ test("loading older rows after rows left the filter skips nothing", async ({ pag
   });
   await loadOlder(page, state);
   await recategorize(page);
-  await page.waitForTimeout(300);
-  const older = page.getByRole("button", { name: "Load older transactions" });
-  await expect(async () => {
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await older.click({ timeout: 3000 });
-  }).toPass();
+  await clickOlder(page, state);
   await expect.poll(() => state.pages.length, { timeout: 30000 }).toBeGreaterThanOrEqual(4);
   const index = (id: string | undefined) => Number(id?.replace("filler-", ""));
   const after = state.pages.slice(2);
