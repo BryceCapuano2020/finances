@@ -7,6 +7,7 @@ test.use({ timezoneId: "UTC" });
 test.describe.configure({ mode: "default" });
 
 const RUNS = 5;
+const MAX_ROUNDS = RUNS * 8;
 const NETWORK_MS = 150;
 const TOLERANCE = 1.5;
 const SETTLE_WAIT_MS = 600;
@@ -21,6 +22,11 @@ interface Scenario {
   route: string;
   setup?: Setup;
   drive: Drive;
+  // The browser reports an interaction only when it ran 16 ms or longer. On a quiet machine a key
+  // press can be faster, and then it leaves no point at all, so a fixed number of presses can leave
+  // nothing to measure. A live run of this scenario keeps driving until this many points that sent
+  // a request exist, however many presses that takes.
+  minRequestPoints?: number;
 }
 
 const SKIPPED: Partial<Record<ActionName, string>> = {};
@@ -191,6 +197,7 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
   },
   "transactions.search": {
     route: "/spending/transactions",
+    minRequestPoints: 3,
     drive: async (page, round) => {
       const input = page.getByRole("searchbox", { name: "Search" });
       if (round <= 0) await input.focus();
@@ -368,8 +375,15 @@ const measure = async (page: Page, mode: Mode, name: ActionName, scenario: Scena
   await scenario.drive(page, -1);
   const warm = (await readPoints(page, mode)).length;
   beacons = [];
-  for (let round = 0; round < RUNS; round++) await scenario.drive(page, round);
-  const points = (await readPoints(page, mode)).slice(mode === "demo" ? warm : 0);
+  const need = mode === "live" ? (scenario.minRequestPoints ?? 0) : 0;
+  const reported = (all: ActionPoint[]) =>
+    all.filter((p) => p.action === name && p.requests > 0).length;
+  let round = 0;
+  let points: ActionPoint[] = [];
+  do {
+    for (const end = round + RUNS; round < end; round++) await scenario.drive(page, round);
+    points = (await readPoints(page, mode)).slice(mode === "demo" ? warm : 0);
+  } while (reported(points) < need && round < MAX_ROUNDS);
   const metric = measuredMetric(mode);
   const found = points.filter((p) => p.action === name).map((p) => p[metric]);
   const durations = points.filter((p) => p.action === name).map((p) => p.durationMs);
