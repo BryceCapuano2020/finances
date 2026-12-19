@@ -15,4 +15,14 @@ describe("afterPaint", () => {
     frames.shift()?.();
     expect(ran).toHaveBeenCalledTimes(1);
   });
+
+  it("runs at once in a hidden tab, where frames never fire", () => {
+    vi.stubGlobal("document", { visibilityState: "hidden" });
+    const frame = vi.fn();
+    vi.stubGlobal("requestAnimationFrame", frame);
+    const ran = vi.fn();
+    afterPaint(ran);
+    expect(ran).toHaveBeenCalledTimes(1);
+    expect(frame).not.toHaveBeenCalled();
+  });
 });
