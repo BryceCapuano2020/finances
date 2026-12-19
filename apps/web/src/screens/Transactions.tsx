@@ -385,9 +385,9 @@ export const Transactions = () => {
             focus: `[data-tx-id="${id}"] .check-btn`,
           });
         }
-      } else if (e.key === "c" && cursorId) {
+      } else if (e.key === "c" && id) {
         e.preventDefault();
-        setPickerId(cursorId);
+        setPickerId(id);
       } else if (
         e.key === "Enter" &&
         cursorId &&

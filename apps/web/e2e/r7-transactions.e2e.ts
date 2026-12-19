@@ -218,6 +218,13 @@ test.describe("r7 transactions list", () => {
     await expect(page.locator(".drawer")).toHaveCount(0);
   });
 
+  test("c opens the category picker on a row focused with Tab", async ({ page }) => {
+    await openDemo(page, route);
+    await page.locator(".tx-main").first().focus();
+    await page.keyboard.press("c");
+    await expect(page.locator(".tx-picker")).toBeVisible();
+  });
+
   test("the category picker floats over the rows and closes on an outside click", async ({
     page,
   }) => {
