@@ -36,8 +36,9 @@ test.describe("layers", () => {
     await openDemo(page, "/review");
     await page.keyboard.press("?");
     const text = await sheet(page).textContent();
-    expect(text ?? "").toContain("⌘K");
-    expect(text ?? "").not.toContain("Ctrl");
+    const mac = await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform));
+    expect(text ?? "").toContain(mac ? "⌘K" : "Ctrl+K");
+    if (!mac) expect(text ?? "").not.toContain("⌘");
     expect(text ?? "").toContain("Save rule");
     expect(text ?? "").toContain("Exclude");
     await page.evaluate(() => {
