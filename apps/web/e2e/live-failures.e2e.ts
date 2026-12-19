@@ -43,6 +43,25 @@ test("a failing saved-filters endpoint does not lock out the app", async ({ page
   await expect(page.getByRole("heading", { name: "Can't load" })).toHaveCount(0);
 });
 
+test("a slow saved-filters request does not block the first screen, and its chips arrive later", async ({
+  page,
+}) => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await openLive(page, "/spending/transactions", {
+    "GET /api/saved-filters": async (r) => {
+      await gate;
+      await serve(r);
+    },
+  });
+  await expect(page.locator("main h1")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Big charges", exact: true })).toHaveCount(0);
+  release();
+  await expect(page.getByRole("button", { name: "Big charges", exact: true })).toBeVisible();
+});
+
 test("a 403 reloads once then reports expired access", async ({ page }) => {
   const loads = requestsTo(page, "GET", "/api/snapshot");
   await openLive(page, "/spending", { "GET /api/snapshot": respond(403, "Forbidden") });
