@@ -17,6 +17,19 @@ for arg in "$@"; do
 done
 if $ready; then
   [ ${#prs[@]} -eq 0 ] && ! $approved || { echo "--ready takes no PR numbers and never --owner-approved." >&2; exit 2; }
+  if [ -z "${MERGE_PR_STATE:-}" ]; then
+    MERGE_PR_STATE="$(mktemp -d)"
+    export MERGE_PR_STATE
+    trap 'rm -rf "$MERGE_PR_STATE"' EXIT
+    touch "$MERGE_PR_STATE/tried"
+    while :; do
+      rm -f "$MERGE_PR_STATE/merged"
+      code=0
+      "$0" "$@" || code=$?
+      [ "$code" -lt 128 ] && [ -s "$MERGE_PR_STATE/merged" ] || exit "$code"
+      echo "Merged a batch. Looking for more ready PRs."
+    done
+  fi
   open_prs="$(gh pr list --state open --base main --limit 200 --json number,isDraft --jq '[.[] | select(.isDraft | not) | .number] | sort | map(tostring) | join(" ")')"
   read -ra prs <<<"$open_prs"
   [ ${#prs[@]} -gt 0 ] || { echo "No open PRs are ready."; exit 0; }
@@ -165,6 +178,10 @@ for pr in "${prs[@]}"; do
   [ "$fork" = "false" ] || { skip "$pr" "PR $pr comes from a fork. Fork PRs are never merged here."; continue; }
   [[ "$title" =~ ^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9-]+\))?!?:\ .+ ]] ||
     { skip "$pr" "PR $pr title is not a conventional commit: $title"; continue; }
+  if [ -n "${MERGE_PR_STATE:-}" ] && grep -qx "$head" "$MERGE_PR_STATE/tried"; then
+    skip "$pr" "PR $pr was already tested at $head in this run."
+    continue
+  fi
   checked+=("$pr")
   heads+=("$head")
   refs+=("pull/$pr/head")
@@ -206,6 +223,7 @@ for i in "${!prs[@]}"; do
   done
   [ -z "$missing" ] || { skip "$pr" "PR $pr names feature $missing, but $(holdout_dir "$missing") has no .e2e.ts holdout tests."; continue; }
   features[i]="$feature"
+  [ -z "${MERGE_PR_STATE:-}" ] || echo "$head" >>"$MERGE_PR_STATE/tried"
   if git -C "$root" merge-tree --write-tree origin/main "$head" >/dev/null 2>&1; then
     queue+=("$i")
   else
@@ -435,6 +453,7 @@ merge_kept() {
       [ "$tries" -lt 3 ] || { echo "GitHub would not merge PR ${prs[$i]}." >&2; failed_prs="$failed_prs ${prs[$i]}"; break; }
       sleep 5
     done
+    [ "$tries" -ge 3 ] || [ -z "${MERGE_PR_STATE:-}" ] || echo "${heads[$i]}" >>"$MERGE_PR_STATE/merged"
   done
 }
 
