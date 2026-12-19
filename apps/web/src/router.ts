@@ -18,7 +18,7 @@ const PENDING_KEY = "pendingReplace";
 
 // A reload starts from the address bar URL before our deferred write lands, so every deferred
 // replace is also kept in sessionStorage and applied on the next load. It stays after the write
-// too, because a reload already under way may have read the old URL. Any later write forgets it.
+// too, because a reload already under way may have read the old URL. Any later write, link or back forgets it.
 const stash = (write: NonNullable<typeof pending>): void => {
   try {
     sessionStorage.setItem(PENDING_KEY, JSON.stringify(write));
@@ -48,7 +48,11 @@ const restorePending = (): void => {
   }
 };
 
-if (typeof window !== "undefined") restorePending();
+if (typeof window !== "undefined") {
+  restorePending();
+  // A link or back/forward changes the address without passing through a write above.
+  window.addEventListener("hashchange", unstash);
+}
 
 const currentHash = (): string =>
   pending && pending.from === window.location.hash ? pending.to : window.location.hash;
