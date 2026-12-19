@@ -172,7 +172,7 @@ report_fail() {
   local pr="$1" head="$2" detail="$3" log="$4" tests="" earlier=""
   $dry && return 0
   tests="$(grep -E '^ +[0-9]+\) \[' "$log" 2>/dev/null | sed -E 's/^ +[0-9]+\) //' | sort -u | head -n 8)" || true
-  [ ! -f "$verify_dir/verdicts/$head.md" ] || earlier="$(sed '1s/^Verdict: PASS/Earlier verdict: PASS/' "$verify_dir/verdicts/$head.md")"
+  [ ! -f "$verify_dir/verdicts/$head.md" ] || earlier="$(sed '1s/^Verdict: PASS/Earlier verdict: PASS/' "$verify_dir/verdicts/$head.md")" || true
   mkdir -p "$logdir/verdicts"
   {
     echo "Verdict: FAIL"
@@ -182,8 +182,7 @@ report_fail() {
     [ -z "$earlier" ] || printf '\n%s\n' "$earlier"
   } >"$logdir/verdicts/$head.md"
   if [ -d "$verify_dir/.git" ]; then
-    cp "$logdir/verdicts/$head.md" "$verify_dir/verdicts/$head.md"
-    { git -C "$verify_dir" add "verdicts/$head.md" && git -C "$verify_dir" commit -qm "merge run: #$pr fails" && git -C "$verify_dir" pull -q --rebase && git -C "$verify_dir" push -q; } >/dev/null 2>&1 ||
+    { mkdir -p "$verify_dir/verdicts" && cp "$logdir/verdicts/$head.md" "$verify_dir/verdicts/$head.md" && git -C "$verify_dir" add "verdicts/$head.md" && git -C "$verify_dir" commit -qm "merge run: #$pr fails" && git -C "$verify_dir" pull -q --rebase && git -C "$verify_dir" push -q; } >/dev/null 2>&1 ||
       echo "Could not push the FAIL verdict for #$pr." >&2
   fi
   gh api "repos/{owner}/{repo}/issues/$pr/comments" -f body="Verifier FAIL at ${head:0:7}: merge run on main. $detail Failing tests:
