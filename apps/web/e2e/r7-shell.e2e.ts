@@ -203,11 +203,14 @@ test.describe("routes and titles", () => {
   });
 
   test("unknown routes redirect and each page names itself in the title", async ({ page }) => {
-    await page.goto("/?demo#/nope");
+    await openDemo(page, "/nope");
     await expect.poll(() => hash(page)).toBe("#/spending");
     await expect(page).toHaveTitle("Overview | Spending | Ingot");
     await page.goto("/?demo#/settings");
+    await expect.poll(() => hash(page)).toBe("#/settings/categories");
+    await expect(page).toHaveTitle("Categories | Settings | Ingot");
     await page.reload();
+    await page.locator("main h1").waitFor();
     await expect.poll(() => hash(page)).toBe("#/settings/categories");
     await expect(page).toHaveTitle("Categories | Settings | Ingot");
     await openDemo(page, "/budget");
