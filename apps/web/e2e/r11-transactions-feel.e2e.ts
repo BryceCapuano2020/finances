@@ -60,17 +60,27 @@ test.describe("transactions feel", () => {
       .click();
     const menu = page.locator(".menu-popover");
     await expect(menu).toBeVisible();
-    const box = await menu.boundingBox();
-    const card = await drawer(page).boundingBox();
-    expect(box && card).toBeTruthy();
-    expect(box!.y).toBeGreaterThanOrEqual(0);
-    expect(box!.y + box!.height).toBeLessThanOrEqual(700);
-    const covered = await menu.evaluate((el) => {
-      const at = el.getBoundingClientRect();
+    // The drawer slides in with a transform, which makes a fixed menu inside it sit relative to the
+    // drawer until the slide ends. Measure once both animations are done, in one page call, so no
+    // round trip falls between the checks.
+    const placed = await page.evaluate(async () => {
+      const card = document.querySelector(".drawer");
+      const pop = document.querySelector(".menu-popover");
+      if (!card || !pop) return null;
+      const running = [...card.getAnimations(), ...pop.getAnimations()];
+      await Promise.allSettled(running.map((a) => a.finished));
+      const at = pop.getBoundingClientRect();
       const hit = document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2);
-      return hit === null || !el.contains(hit);
+      return {
+        top: at.y,
+        bottom: at.y + at.height,
+        covered: hit === null || !pop.contains(hit),
+      };
     });
-    expect(covered).toBe(false);
+    expect(placed).not.toBeNull();
+    expect(placed?.top).toBeGreaterThanOrEqual(0);
+    expect(placed?.bottom).toBeLessThanOrEqual(700);
+    expect(placed?.covered).toBe(false);
   });
 
   test("closing with the close button clears the row highlight", async ({ page }) => {

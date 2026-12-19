@@ -80,9 +80,13 @@ export const Select = ({
     };
     window.addEventListener("scroll", leave, true);
     window.addEventListener("resize", place);
+    // A drawer sliding in has a transform, so a fixed menu opened mid-slide is placed against the
+    // drawer. Place it again when any animation ends.
+    window.addEventListener("animationend", leave, true);
     return () => {
       window.removeEventListener("scroll", leave, true);
       window.removeEventListener("resize", place);
+      window.removeEventListener("animationend", leave, true);
     };
   }, [open]);
 
