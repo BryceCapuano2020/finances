@@ -142,6 +142,7 @@ export interface RecurringStream {
   lastDate: IsoDate | null;
   nextDate: IsoDate | null;
   rejected?: boolean;
+  confirmed?: true;
   source?: string;
 }
 

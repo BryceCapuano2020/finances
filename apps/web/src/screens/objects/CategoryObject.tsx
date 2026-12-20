@@ -19,6 +19,7 @@ import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
 import { useActivity } from "../../hooks/useActivity.ts";
 import { useBudgetEditors } from "../../hooks/useBudgetEditors.ts";
+import { useCategoryEdits } from "../../hooks/useCategoryEdits.ts";
 import { useOpenObject } from "../../hooks/useOpenObject.ts";
 import { breakdownHref, dayShown } from "../../lib/countedList.ts";
 import { monthLabel } from "../../lib/dates.ts";
@@ -33,8 +34,11 @@ import { overLabel } from "../../lib/planView.ts";
 import { readLocation, replace, setParams, useLocation } from "../../router.ts";
 import { PlanCell } from "../budget/PlanCell.tsx";
 import { TxDrawer } from "../cashflow/TxDrawer.tsx";
+import { mergeTargets } from "../categories/model.ts";
 import { DayGroup, NO_IDS } from "../transactions/DayGroup.tsx";
 import { MerchantLogo } from "../transactions/MerchantLogo.tsx";
+import { CategoryDelete } from "./CategoryDelete.tsx";
+import { CategoryEdit } from "./CategoryEdit.tsx";
 import { CategoryMissing } from "./CategoryMissing.tsx";
 import type { ObjectProps } from "./ObjectView.tsx";
 
@@ -100,6 +104,8 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
   const [picked, setPicked] = useState<string | null>(null);
   const [scrubbed, setScrubbed] = useState<string | null>(null);
   const [openTx, setOpenTx] = useState<string | null>(null);
+  const [step, setStep] = useState<"edit" | "delete" | null>(null);
+  const categoryEdits = useCategoryEdits();
   const target = useMemo(() => ({ kind: "category" as const, id }), [id]);
   const history = useActivity(null, target);
 
@@ -156,6 +162,13 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
 
   if (!category) return <CategoryMissing variant={variant} onClose={onClose} />;
 
+  const canDelete = mergeTargets(category, snapshot.categories).length > 0;
+  const remove = (intoId: string) => {
+    setStep(null);
+    onClose();
+    categoryEdits.merge(category, intoId, "Deleted");
+  };
+
   const bars = months.map(barOf);
   const hovered = bars.find((b) => b.key === scrubbed);
   const chip =
@@ -199,6 +212,8 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
           hovered ? { label: hovered.label.replace(/ \+?\$.*$/, ""), cents: hovered.cents } : null
         }
         onClose={onClose}
+        onEdit={() => setStep("edit")}
+        {...(canDelete && step !== "delete" ? { onDelete: () => setStep("delete") } : {})}
       >
         <div className="obj-props">
           <PropertyRow label="Plan" mark={<span className="obj-swatch plan" aria-hidden="true" />}>
@@ -244,10 +259,14 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
           logos={logos}
           variant={variant}
         />
-        <ObjectSection title="Transactions">
-          <a className="obj-more" href={breakdownHref(month, id)} data-all-transactions>
-            All transactions
-          </a>
+        <ObjectSection
+          title="Transactions"
+          aside={
+            <a className="obj-all" href={breakdownHref(month, id)} data-all-transactions>
+              All transactions
+            </a>
+          }
+        >
           <div className="obj-tx" data-category-transactions>
             {groups.length === 0 ? <span className="muted small">None this month</span> : null}
             {groups.map((g) => (
@@ -283,7 +302,16 @@ export const CategoryObject = ({ id, variant, onClose }: ObjectProps) => {
             onUndo={history.undo}
           />
         </ObjectSection>
+        {step === "delete" ? (
+          <CategoryDelete
+            category={category}
+            categories={snapshot.categories}
+            onDelete={remove}
+            onCancel={() => setStep(null)}
+          />
+        ) : null}
       </ObjectLayout>
+      {step === "edit" ? <CategoryEdit category={category} onDone={() => setStep(null)} /> : null}
       {openTx ? <TxDrawer id={openTx} onClose={() => setOpenTx(null)} /> : null}
     </>
   );

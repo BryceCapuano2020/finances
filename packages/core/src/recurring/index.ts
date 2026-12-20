@@ -22,6 +22,7 @@ export interface DetectedStream {
   status: StreamStatus;
   daysUntilDue: number;
   confirmed: boolean;
+  rejected?: true;
 }
 
 export interface StreamMarks {
@@ -76,8 +77,10 @@ const buildStream = (
 ): DetectedStream | null => {
   const rows = [...group].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const last = rows[rows.length - 1];
-  if (!last || rows.length < MIN_OCCURRENCES) return null;
-  const cadence = cadenceOf(rows.map((t) => t.date));
+  const few = rows.length < MIN_OCCURRENCES;
+  if (!last || (few && !confirmed)) return null;
+  const found = rows.length > 1 ? cadenceOf(rows.map((t) => t.date)) : null;
+  const cadence = few ? (found ?? "monthly") : found;
   const amounts = rows.map((t) => -t.amountCents);
   const typical = median(amounts);
   if (!cadence || amounts.slice(0, -1).some((cents) => offBy(cents, typical))) return null;
@@ -107,22 +110,34 @@ export const detectRecurring = (
   const rejected = new Set(marks.rejected ?? []);
   const groups = new Map<string, Transaction[]>();
   for (const t of netTransactions(snapshot)) {
-    if (t.pending || t.amountCents >= 0 || !t.categoryId) continue;
+    if (t.amountCents >= 0 || !t.categoryId) continue;
     const key = streamKey(sourceMerchantOf(t), t.categoryId);
     groups.set(key, [...(groups.get(key) ?? []), t]);
   }
   const streams: DetectedStream[] = [];
-  for (const [key, group] of groups) {
+  for (const [key, all] of groups) {
+    const posted = all.filter((t) => !t.pending);
+    const group = posted.length > 0 || !confirmed.has(key) ? posted : all;
+    if (group.length === 0) continue;
     const categoryId = group[0]?.categoryId ?? "";
     const category = categories.get(categoryId);
     const isConfirmed = confirmed.has(key);
     const qualifies =
       category && (isConfirmed ? canBeConfirmed(category) : isBillCategory(category));
-    if (!qualifies || rejected.has(key)) continue;
+    if (!qualifies) continue;
     const stream = buildStream(group, categoryId, today, isConfirmed);
-    if (stream) streams.push(stream);
+    if (stream) streams.push(rejected.has(key) ? { ...stream, rejected: true } : stream);
   }
   return streams.sort((a, b) => a.nextDue.localeCompare(b.nextDue) || a.key.localeCompare(b.key));
+};
+
+export const chargeStreamKey = (charge: Transaction): string =>
+  streamKey(sourceMerchantOf(charge), charge.categoryId);
+
+export const chargeStream = (charge: Transaction, today: IsoDate): RecurringStream | null => {
+  if (charge.amountCents >= 0 || !charge.categoryId) return null;
+  const stream = buildStream([charge], charge.categoryId, today, true);
+  return stream && toRecurringStream(stream);
 };
 
 export const toRecurringStream = (stream: DetectedStream): RecurringStream => ({

@@ -1,5 +1,5 @@
-import type { BillRowView, IsoMonth, PlanSectionView } from "@finances/core";
-import { Check, Clock } from "lucide-react";
+import type { BillRowView, IsoMonth } from "@finances/core";
+import { BillLink } from "../../components/BillLink.tsx";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { CategoryLink } from "../../components/CategoryLink.tsx";
 import { Card } from "../../components/ui.tsx";
@@ -7,12 +7,14 @@ import { useData } from "../../data.tsx";
 import { shortDate } from "../../lib/dates.ts";
 import { formatDollars } from "../../lib/format.ts";
 import type { PlanRow } from "../../lib/planView.ts";
+import { BillStatus } from "./BillStatus.tsx";
+import { MarkedBillRow } from "./MarkedBillRow.tsx";
 import { PlanCell } from "./PlanCell.tsx";
 import { PlanTable } from "./PlanTable.tsx";
 import { Switch } from "./Switch.tsx";
 
 export const FixedChecklist = ({
-  section,
+  figures,
   rows,
   bills,
   month,
@@ -22,7 +24,7 @@ export const FixedChecklist = ({
   onPlanned,
   onTurnOff,
 }: {
-  section: PlanSectionView | undefined;
+  figures: { paidCents: number; totalCents: number };
   rows: PlanRow[];
   bills: BillRowView[];
   month: IsoMonth;
@@ -32,20 +34,20 @@ export const FixedChecklist = ({
   onPlanned: (categoryId: string, cents: number) => unknown;
   onTurnOff: (categoryId: string) => void;
 }) => {
-  const { today } = useData();
-  if (!section || rows.length === 0) return null;
-  const billOf = (id: string) => bills.find((b) => b.categoryId === id);
+  const { snapshot } = useData();
+  const marked = bills.filter((b) => b.marked);
+  if (rows.length + marked.length === 0) return null;
+  const billOf = (id: string) => bills.find((b) => !b.marked && b.categoryId === id);
   const dueOf = (r: PlanRow) => billOf(r.id)?.dueDate ?? "9";
   const byDue = (a: PlanRow, b: PlanRow) =>
     dueOf(a).localeCompare(dueOf(b)) || a.name.localeCompare(b.name);
-  const status = (b: BillRowView | undefined) =>
-    !b ? null : b.paid ? "paid" : b.dueDate < today ? "late" : null;
+  const groupOf = (id: string) => snapshot.categories.find((c) => c.id === id)?.group ?? "";
   return (
     <Card
       title="Bills"
       aside={
         <span className="num muted small">
-          {formatDollars(section.spentCents)} of {formatDollars(section.plannedCents)} paid
+          {formatDollars(figures.paidCents)} of {formatDollars(figures.totalCents)} paid
         </span>
       }
       flush
@@ -59,9 +61,15 @@ export const FixedChecklist = ({
                 <span className="plan-icon">
                   <CategoryIcon name={r.name} group={r.group} size={15} />
                 </span>
-                <CategoryLink className="plan-link" id={r.id} month={month}>
-                  {r.name}
-                </CategoryLink>
+                {bill ? (
+                  <BillLink className="plan-link" id={r.id} month={month}>
+                    {r.name}
+                  </BillLink>
+                ) : (
+                  <CategoryLink className="plan-link" id={r.id} month={month}>
+                    {r.name}
+                  </CategoryLink>
+                )}
               </th>
               <td />
               <td className="num r muted">{bill ? shortDate(bill.dueDate) : null}</td>
@@ -75,17 +83,7 @@ export const FixedChecklist = ({
                 />
               </td>
               <td className="r">
-                {status(bill) === "paid" ? (
-                  <span className="bill-paid pos">
-                    <Check size={16} strokeWidth={2} aria-hidden="true" />
-                    <span className="sr">Paid</span>
-                  </span>
-                ) : status(bill) === "late" ? (
-                  <span className="bill-late">
-                    <Clock size={14} strokeWidth={2} aria-hidden="true" />
-                    Late
-                  </span>
-                ) : null}
+                <BillStatus bill={bill} />
               </td>
               <td className="r">
                 {editing ? (
@@ -99,6 +97,9 @@ export const FixedChecklist = ({
             </tr>
           );
         })}
+        {marked.map((b) => (
+          <MarkedBillRow key={b.id} bill={b} group={groupOf(b.categoryId)} month={month} />
+        ))}
       </PlanTable>
     </Card>
   );

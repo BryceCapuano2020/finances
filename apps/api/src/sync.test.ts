@@ -210,7 +210,8 @@ it("writes detected recurring bills with the owner's marks", async () => {
     () => "t",
     () => [],
   );
-  expect(written[0]).toEqual([]);
+  expect(written[0]).toHaveLength(1);
+  expect(written[0]?.[0]).toMatchObject({ id: "fiber co|net" });
 });
 
 it("sends a refund bigger than its category's spending back to review", async () => {

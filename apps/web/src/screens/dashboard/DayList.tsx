@@ -3,11 +3,13 @@ import {
   type Category,
   daySpentCents,
   type IsoDate,
+  monthOf,
   netCents,
   type Snapshot,
 } from "@finances/core";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
+import { BillLink } from "../../components/BillLink.tsx";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { longDay } from "../../lib/dates.ts";
 import { formatCents, formatDollars, formatNet, rowShown, signed } from "../../lib/format.ts";
@@ -83,7 +85,7 @@ export const DayList = ({
         {rest.map((t) => row(t))}
         {bills.map((b) => (
           <li key={`${b.name}-${b.amountCents}`}>
-            <div className="tx-link">
+            <BillLink id={b.categoryId} month={monthOf(date)}>
               <span className="mix-icon">
                 <CategoryIcon
                   name={category(b.categoryId)?.name ?? b.name}
@@ -93,7 +95,7 @@ export const DayList = ({
               <span className="grow">{b.name}</span>
               <span className="tag">Due</span>
               <span className="num">{formatCents(b.amountCents)}</span>
-            </div>
+            </BillLink>
           </li>
         ))}
         {transfers.length > 0 ? (

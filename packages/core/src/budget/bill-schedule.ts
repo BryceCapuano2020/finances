@@ -81,6 +81,15 @@ const inferredStreams = (snapshot: Snapshot, today: IsoDate): RecurringStream[] 
 export const billStreams = (snapshot: Snapshot, today: IsoDate): RecurringStream[] =>
   liveStreams([...snapshot.recurring, ...inferredStreams(snapshot, today)], today);
 
+export const dueIn = (stream: RecurringStream, month: IsoMonth): IsoDate | null => {
+  const anchor = stream.nextDate ?? stream.lastDate;
+  if (!anchor) return null;
+  const inMonth = [stream.nextDate, stream.lastDate].find((d) => d && monthOf(d) === month);
+  const monthly = stream.cadence === "monthly";
+  const day = Math.min(Number(anchor.slice(8, 10)), Number(monthEnd(month).slice(8, 10)));
+  return inMonth ?? (monthly ? `${month}-${String(day).padStart(2, "0")}` : null);
+};
+
 export interface BillDue {
   date: IsoDate;
   streamCents: number;
@@ -96,12 +105,8 @@ export const billDues = (
   const dues = new Map<string, BillDue>();
   for (const stream of billStreams(snapshot, today)) {
     const id = stream.categoryId ?? "";
-    const anchor = stream.nextDate ?? stream.lastDate;
-    if (!ids.has(id) || !anchor) continue;
-    const inMonth = [stream.nextDate, stream.lastDate].find((d) => d && monthOf(d) === month);
-    const monthly = stream.cadence === "monthly";
-    const day = Math.min(Number(anchor.slice(8, 10)), Number(monthEnd(month).slice(8, 10)));
-    const date = inMonth ?? (monthly ? `${month}-${String(day).padStart(2, "0")}` : null);
+    if (!ids.has(id)) continue;
+    const date = dueIn(stream, month);
     if (!date) continue;
     const known = dues.get(id);
     dues.set(id, {

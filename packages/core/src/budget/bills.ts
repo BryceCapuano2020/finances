@@ -1,17 +1,25 @@
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
+import { liveStreams } from "../recurring/live.ts";
 import { billMatches, closestMatch } from "./bill-match.ts";
-import { billDues } from "./bill-schedule.ts";
+import { billDues, billIds, dueIn } from "./bill-schedule.ts";
 import { budgetFor } from "./for-month.ts";
 import { expenseTransactions } from "./spend.ts";
 
 export interface BillRow {
+  id: string;
   categoryId: string;
+  marked?: true;
   name: string;
   dueDate: IsoDate;
   planCents: number;
   lineCents: number;
   paidCents: number | null;
 }
+
+export type BillState = "paid" | "late" | "upcoming";
+
+export const billState = (row: BillRow, today: IsoDate): BillState =>
+  row.paidCents !== null ? "paid" : row.dueDate < today ? "late" : "upcoming";
 
 export const billRows = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): BillRow[] => {
   const dues = billDues(snapshot, month, today);
@@ -42,6 +50,7 @@ export const billRows = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): B
       if (match) used.add(match.id);
       return [
         {
+          id: categoryId,
           categoryId,
           name: names.get(categoryId) ?? categoryId,
           dueDate: due.date,
@@ -54,11 +63,51 @@ export const billRows = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): B
     .sort((x, y) => x.dueDate.localeCompare(y.dueDate));
 };
 
+export const markedBillRows = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): BillRow[] => {
+  const bills = billIds(snapshot);
+  const payments = expenseTransactions(snapshot, true).filter((t) => t.amountCents < 0);
+  return liveStreams(snapshot.recurring, today)
+    .filter((s) => s.confirmed && !bills.has(s.categoryId ?? ""))
+    .flatMap((stream): BillRow[] => {
+      const dueDate = dueIn(stream, month);
+      if (!dueDate) return [];
+      const planCents = Math.abs(stream.amountCents);
+      const match = closestMatch(
+        payments.filter((t) =>
+          billMatches({
+            planCents,
+            dueDate,
+            payment: t,
+            sameCategory: false,
+            streamMerchants: [stream.merchant.toLowerCase()],
+          }),
+        ),
+        dueDate,
+        planCents,
+      );
+      return [
+        {
+          id: stream.id,
+          categoryId: stream.categoryId ?? "",
+          marked: true,
+          name: stream.merchant,
+          dueDate,
+          planCents,
+          lineCents: planCents,
+          paidCents: match ? -match.amountCents : null,
+        },
+      ];
+    });
+};
+
 export const billCardRows = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): BillRow[] => {
   const fixed = new Set(
     snapshot.categories.filter((c) => c.variability === "fixed").map((c) => c.id),
   );
-  return billRows(snapshot, month, today).filter((r) => fixed.has(r.categoryId));
+  return [
+    ...billRows(snapshot, month, today).filter((r) => fixed.has(r.categoryId)),
+    ...markedBillRows(snapshot, month, today),
+  ].sort((x, y) => x.dueDate.localeCompare(y.dueDate));
 };
 
 const sum = (cents: number[]): number => cents.reduce((total, c) => total + c, 0);

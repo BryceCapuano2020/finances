@@ -7039,6 +7039,14 @@
                     }
                   ]
                 },
+                "bill_status": {
+                  "type": "string",
+                  "enum": ["paid", "late", "upcoming"]
+                },
+                "bill_due_date": {
+                  "type": "string",
+                  "format": "date"
+                },
                 "decision": {
                   "type": "string",
                   "enum": ["confirmed", "rejected"]
@@ -10332,6 +10340,133 @@
                 "minLength": 1
               }
             }
+          },
+          "expected": {
+            "description": "{ entity_id: { field: before } } from a dry run"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Preview only, writes nothing"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "A replay returns the first result"
+          },
+          "preview_handle": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "From a dry run. Needed above 100 rows"
+          },
+          "run_id": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "A run from start_run"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "required": [
+          "change_id",
+          "dry_run",
+          "rows_changed",
+          "rows",
+          "more_rows",
+          "summary",
+          "daily_rows_left"
+        ],
+        "properties": {
+          "change_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "rows_changed": {
+            "type": "integer"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["entity", "entity_id", "field", "before", "after"],
+              "properties": {
+                "entity": {
+                  "type": "string"
+                },
+                "entity_id": {
+                  "type": "string"
+                },
+                "field": {
+                  "type": "string"
+                },
+                "before": {},
+                "after": {},
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "more_rows": {
+            "type": "integer"
+          },
+          "report": {
+            "type": "array",
+            "items": {},
+            "description": "Per-pair results"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "preview_handle": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "daily_rows_left": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "name": "set_bill",
+      "title": "Set bill",
+      "scope": "ledger:write",
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["is_bill"],
+        "properties": {
+          "transaction_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A charge whose merchant becomes a bill, or stops being one"
+          },
+          "bill_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A bill from get_plan (category id) or get_recurring (stream_key)"
+          },
+          "is_bill": {
+            "type": "boolean"
           },
           "expected": {
             "description": "{ entity_id: { field: before } } from a dry run"

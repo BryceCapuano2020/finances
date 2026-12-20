@@ -44,6 +44,7 @@ export {
   updateAccountArgs,
 } from "./save-items.ts";
 export { saveRule, saveRuleArgs } from "./save-rule.ts";
+export { setBill, setBillArgs } from "./set-bill.ts";
 export { type PlanLine, setPlan, setPlanArgs } from "./set-plan.ts";
 export {
   decide,

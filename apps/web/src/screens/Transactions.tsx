@@ -517,6 +517,7 @@ export const Transactions = () => {
             onSave={(change) => patch(opened.id, change)}
             onRenameAll={(from, to) => renameAll(from, to, opened.id)}
             onSetRecurring={editors.setRecurring}
+            onAddBill={editors.addBill}
             onEditLines={(change) => editLines(opened.id, change)}
             onToggleReviewed={(reviewed) => toggleReviewed(opened.id, reviewed)}
             onClose={(byMouse) => {
