@@ -26,7 +26,7 @@ test("double-clicking Save on a new rule posts exactly once (#452)", async ({ pa
   await editor.getByRole("button", { name: /^Add action/ }).click();
   await page
     .locator(".menu-popover")
-    .getByRole("option", { name: /^Hide from spending/ })
+    .getByRole("button", { name: /^Hide from spending/ })
     .click();
   await editor.getByRole("button", { name: "Save", exact: true }).dblclick();
   await page.waitForTimeout(1500);

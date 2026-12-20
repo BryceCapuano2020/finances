@@ -31,8 +31,8 @@ test("the Transactions account filter names accounts like Wealth", async ({ page
     .first()
     .click();
   const menu = page.locator(".menu-popover");
-  await expect(menu.getByRole("option", { name: "Savings 1002" })).toBeVisible();
-  await expect(menu.getByRole("option", { name: /Example Bank/ })).toHaveCount(0);
+  await expect(menu.getByRole("button", { name: "Savings 1002" })).toBeVisible();
+  await expect(menu.getByRole("button", { name: /Example Bank/ })).toHaveCount(0);
 });
 
 test("the Net worth axis includes $0", async ({ page }) => {

@@ -67,7 +67,7 @@ export const pick = async (scope: Page | Locator, label: string, option: string)
     .click();
   await scope
     .locator(".menu-popover")
-    .getByRole("option", { name: new RegExp(`^${option}`) })
+    .getByRole("button", { name: new RegExp(`^${option}`) })
     .first()
     .click();
 };

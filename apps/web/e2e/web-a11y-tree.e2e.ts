@@ -10,20 +10,23 @@ const noSkips = (levels: number[]) =>
   levels.every((level, i) => i === 0 || level <= (levels[i - 1] ?? 0) + 1);
 
 test.describe("A1 listbox and combobox semantics", () => {
-  test("a Select popover is a named listbox of options", async ({ page }) => {
+  test("a Select popover is a named group of buttons", async ({ page }) => {
     await openDemo(page, "/spending/transactions");
-    const trigger = page.locator("button.menu-trigger").first();
+    const trigger = page.getByRole("button", { name: /^Account/ }).first();
     await trigger.click();
-    const list = page.getByRole("listbox");
+    const list = page.locator(".menu-popover");
     await expect(list).toBeVisible();
     await expect(list).toHaveAccessibleName(/\w/);
     await expect(trigger).toHaveAttribute("aria-controls", (await list.getAttribute("id")) ?? "");
-    const options = list.getByRole("option");
-    expect(await options.count()).toBeGreaterThan(1);
-    await expect(list.locator('[role=option][aria-selected="true"]')).toHaveCount(1);
-    await expect(options.first()).toBeFocused();
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(list.getByRole("option")).toHaveCount(0);
+    const buttons = list.getByRole("button");
+    expect(await buttons.count()).toBeGreaterThan(1);
+    await expect(list.locator('button[aria-pressed="true"]')).toHaveCount(1);
+    await expect(list.locator('button[aria-pressed="false"]').first()).toBeVisible();
+    await expect(buttons.first()).toBeFocused();
     await page.keyboard.press("ArrowDown");
-    await expect(options.nth(1)).toBeFocused();
+    await expect(buttons.nth(1)).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
   });
