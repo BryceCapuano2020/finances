@@ -3380,6 +3380,9 @@ main:focus {
   grid-template-columns: repeat(var(--cols, 12), minmax(0, 1fr));
   gap: 3px;
 }
+.year-bars.touch-chart {
+  touch-action: pan-y;
+}
 .year-avg {
   position: absolute;
   left: 0;

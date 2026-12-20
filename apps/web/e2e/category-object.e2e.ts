@@ -112,6 +112,28 @@ test("each bar reads out month and amount on tap at 390", async ({ browser }) =>
   await context.close();
 });
 
+test("a tap between bars picks the nearest bar at 390", async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    reducedMotion: "reduce",
+  });
+  const page = await context.newPage();
+  const { panel } = await openFromBreakdown(page);
+  const bars = panel.locator(".year-bar");
+  const box = await bars.nth(3).boundingBox();
+  const next = await bars.nth(4).boundingBox();
+  if (!box || !next) throw new Error("bars not laid out");
+  const before = await panel.locator(".obj-figure .label").innerText();
+  // The gap between bar 3 and bar 4, nearer bar 3.
+  await page.touchscreen.tap(box.x + box.width + (next.x - box.x - box.width) * 0.25, box.y + 20);
+  const picked = panel.locator(".year-bar.selected");
+  await expect(panel.locator(".obj-figure .label")).not.toHaveText(before);
+  await expect(picked).toHaveCount(1);
+  await expect(bars.nth(3)).toHaveClass(/selected/);
+  await context.close();
+});
+
 test("a single merchant and a single-row day do not repeat the headline", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { panel } = await openFromBreakdown(page);
