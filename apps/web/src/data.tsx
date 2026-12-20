@@ -22,6 +22,7 @@ import {
 import { ApiError, getJson, patchJson, postJson } from "./api.ts";
 import { afterPaint } from "./lib/afterPaint.ts";
 import { HISTORY_DAYS } from "./lib/constants.ts";
+import { delayedCommit } from "./lib/delayedCommit.ts";
 import { setShowCents } from "./lib/format.ts";
 import { createLatest } from "./lib/latest.ts";
 import { brandSnapshot, type Snapshot } from "./lib/merchant.ts";
@@ -270,7 +271,12 @@ export const DataProvider = ({
   const demo = state.status === "ready" && state.data.demo;
   const demoData = demo ? state.data : null;
   useEffect(() => {
-    if (demoData && demoData !== pristine.current) writeDemoEdits(demoData);
+    if (!demoData || demoData === pristine.current) return;
+    // Saving stringifies every row and writes session storage, so it runs after the edit has
+    // painted. A newer edit replaces a save that has not run yet. A page that closes first saves.
+    const save = delayedCommit(() => writeDemoEdits(demoData));
+    afterPaint(save.settle);
+    return save.cancel;
   }, [demoData]);
   const live = state.status === "ready" && !state.data.demo;
 

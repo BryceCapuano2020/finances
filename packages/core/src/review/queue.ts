@@ -1,6 +1,7 @@
 import { expenseTransactions } from "../budget/spend.ts";
 import { addDays, monthOf } from "../dates.ts";
 import type { Snapshot, Transaction } from "../domain.ts";
+import { countedTransactions } from "../flows/counted.ts";
 import { findTransferPairs } from "../flows/pairs.ts";
 import { bigRefunds } from "../flows/refunds.ts";
 import { sourceMerchantOf } from "../merchant/source.ts";
@@ -87,7 +88,8 @@ const heldCredits = (snapshot: Snapshot): Transaction[] => {
   const months = new Set(
     snapshot.transactions.filter((t) => t.date >= since).map((t) => monthOf(t.date)),
   );
-  const held = new Set([...months].flatMap((month) => bigRefunds(snapshot, month)));
+  const counted = countedTransactions(snapshot);
+  const held = new Set([...months].flatMap((month) => bigRefunds(snapshot, month, counted)));
   const linked = new Set((snapshot.paybackLinks ?? []).map((l) => l.paybackId));
   return snapshot.transactions.filter(
     (t) => held.has(t.id) && t.date >= since && !linked.has(t.id),

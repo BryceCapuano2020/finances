@@ -5,6 +5,7 @@ import { silently } from "./safe.ts";
 
 const sample = (entry: PerformanceEventTiming, inputs: InputLog): EventSample => ({
   interactionId: entry.interactionId,
+  name: entry.name,
   startTime: entry.startTime,
   duration: entry.duration,
   processingStart: entry.processingStart,

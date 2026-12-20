@@ -9,6 +9,8 @@ export interface Closable {
 
 export interface EventSample {
   interactionId: number;
+  // The event's type, such as "keydown" or "click". Samples built without it count as responses.
+  name?: string;
   startTime: number;
   duration: number;
   processingStart: number;
@@ -51,12 +53,17 @@ export const toInteraction = (entries: EventSample[]): Interaction | null => {
   // starts earlier and would add the time the finger or mouse button was held to the action.
   const pressed = entries.filter((e) => e.inputAction);
   const main = longest(pressed.length > 0 ? pressed : entries);
+  // A key release comes after the response to the press. Its frame can be drawn well after the
+  // press was shown, so counting it would add the time the key was held, and any delay in
+  // delivering the release, to the action. A release counts only when nothing else was reported.
+  const responses = entries.filter((e) => e.name !== "keyup");
+  const ended = responses.length > 0 ? responses : entries;
   return {
     action,
     startTime: main.startTime,
     processingStart: main.processingStart,
     processingEnd: main.processingEnd,
-    endTime: Math.max(...entries.map((e) => e.startTime + e.duration)),
+    endTime: Math.max(...ended.map((e) => e.startTime + e.duration)),
     eventTimes: entries.map((e) => e.startTime),
   };
 };

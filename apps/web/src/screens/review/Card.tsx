@@ -1,7 +1,8 @@
 import type { ActionName, Category } from "@finances/core";
 import { ArrowRight, Check, Link2, Undo2 } from "lucide-react";
-import { type MouseEvent, useState } from "react";
+import { type MouseEvent, useEffect, useState } from "react";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
+import { afterPaint } from "../../lib/afterPaint.ts";
 import { longDay } from "../../lib/dates.ts";
 import { formatCents, formatNet, formatSigned } from "../../lib/format.ts";
 import { initials } from "../../lib/merchant.ts";
@@ -137,7 +138,21 @@ export const Card = ({
     onBlur: () => setHint(null),
   });
   const { title } = useRowTitle(tx);
-  const previewed = hint?.txId === tx.id ? previewOf(hint.command) : null;
+  // The spent preview is a few milliseconds of core math. It is worked out after the hover has
+  // painted, and dropped if the card changes first, so a click that follows a hover is not queued
+  // behind it and the card a click removes never pays for it.
+  const [worked, setWorked] = useState<{ hint: Hint; value: SpentPreview | null } | null>(null);
+  useEffect(() => {
+    if (!hint || hint.txId !== tx.id) return;
+    let current = true;
+    afterPaint(() => {
+      if (current) setWorked({ hint, value: previewOf(hint.command) });
+    });
+    return () => {
+      current = false;
+    };
+  }, [hint, tx.id, previewOf]);
+  const previewed = worked && worked.hint === hint ? worked.value : null;
   const effect = previewed && previewed.from !== previewed.to ? previewed : null;
   const extra = category && !suggested.some((c) => c.id === category.id) ? category : undefined;
   return (

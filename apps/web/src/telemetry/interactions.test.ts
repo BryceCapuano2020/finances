@@ -97,6 +97,33 @@ describe("toInteractions", () => {
     ]);
   });
 
+  it("leaves the key release out of the end when the press has its own paint", () => {
+    const result = toInteractions([
+      entry({
+        name: "keydown",
+        startTime: 100,
+        duration: 40,
+        processingStart: 101,
+        processingEnd: 120,
+        inputAction: "review.confirm",
+      }),
+      entry({
+        name: "keyup",
+        startTime: 150,
+        duration: 200,
+        processingStart: 151,
+        processingEnd: 152,
+      }),
+    ]);
+    expect(result[0]?.endTime).toBe(140);
+    expect(result[0]?.eventTimes).toEqual([100, 150]);
+  });
+
+  it("uses the key release when it is the only event reported", () => {
+    const result = toInteractions([entry({ name: "keyup", startTime: 150, duration: 60 })]);
+    expect(result[0]?.endTime).toBe(210);
+  });
+
   it("keeps separate interactions apart", () => {
     const result = toInteractions([
       entry({ interactionId: 1, target: target("budget.change-month") }),

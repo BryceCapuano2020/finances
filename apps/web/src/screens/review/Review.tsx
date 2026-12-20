@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
-import { type MouseEvent, useEffect, useMemo, useRef } from "react";
+import { type MouseEvent, useCallback, useEffect, useMemo, useRef } from "react";
 import { ErrorText } from "../../components/ErrorText.tsx";
 import { useData } from "../../data.tsx";
 import { leaveRef } from "../../lib/motion.ts";
@@ -131,6 +131,24 @@ export const Review = () => {
     return () => window.removeEventListener("keydown", onKey, true);
   });
 
+  const { item: cardItem, tx: cardTx } = r;
+  const previewOf = useCallback(
+    (command: Command) => {
+      const patch = cardItem && cardTx ? patchFor(command, cardItem, cardTx) : null;
+      return patch && cardTx
+        ? spentPreview(
+            snapshot,
+            today,
+            historyFrom,
+            cardTx,
+            patch,
+            cardItem ? linkFor(command, cardItem) : undefined,
+          )
+        : null;
+    },
+    [snapshot, today, historyFrom, cardItem, cardTx],
+  );
+
   const total = r.items.length;
   const suggested = r.item?.suggestions.flatMap((id) => names.get(id) ?? []) ?? [];
   const keepActiveVisible = () =>
@@ -228,19 +246,7 @@ export const Review = () => {
               category={r.tx.categoryId ? names.get(r.tx.categoryId) : undefined}
               suggested={suggested}
               onCommand={press}
-              previewOf={(command) => {
-                const patch = r.item && r.tx ? patchFor(command, r.item, r.tx) : null;
-                return patch && r.tx
-                  ? spentPreview(
-                      snapshot,
-                      today,
-                      historyFrom,
-                      r.tx,
-                      patch,
-                      r.item ? linkFor(command, r.item) : undefined,
-                    )
-                  : null;
-              }}
+              previewOf={previewOf}
             />
             {r.mode === "picker" ? (
               // biome-ignore lint/a11y/noStaticElementInteractions: scrolls the picker's active row into view

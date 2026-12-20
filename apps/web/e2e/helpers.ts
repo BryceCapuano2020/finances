@@ -12,6 +12,14 @@ export const ROUTES = [
   "/settings/connections",
 ];
 
+// The Review spent preview is worked out after the hover has painted. Waiting two frames before
+// reading whether it showed keeps a card with no change from looking like one still working.
+export const previewSettled = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
+
 export const openDemo = async (page: Page, route: string) => {
   await page.goto(`/?demo#${route}`);
   await page.locator("main h1").waitFor();

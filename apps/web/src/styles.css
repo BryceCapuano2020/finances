@@ -263,7 +263,8 @@ main {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
-  box-shadow: var(--shadow-1);
+  /* No shadow here. A soft shadow on a box this large makes WebKit repaint the whole page on every
+     layout change inside it, which added about 50 ms to the frame after each Review action. */
   display: flex;
   flex-direction: column;
   gap: var(--s7);
