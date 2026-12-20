@@ -55,5 +55,6 @@ test("an account link to an account with no transactions keeps its filter", asyn
   await page.getByRole("heading", { name: "Transactions" }).waitFor();
   await expect(page).toHaveURL(/acct=brokerage/);
   await expect(page.getByRole("button", { name: "Account Brokerage 3001" })).toBeVisible();
+  await expect(page.locator(".tx-block")).toHaveCount(0);
   await expect(page).toHaveURL(/acct=brokerage/);
 });

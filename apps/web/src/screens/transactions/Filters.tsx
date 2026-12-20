@@ -20,7 +20,8 @@ import {
   containsQuery,
   isEmptyQuery,
   mergeQuery,
-  withoutSavedQuery,
+  type SavedUndo,
+  undoMerge,
 } from "../../lib/transactionFilters.ts";
 import { action } from "../../telemetry/action.ts";
 
@@ -130,6 +131,7 @@ export const Filters = ({
   const [name, setName] = useState("");
   const [duplicate, setDuplicate] = useState(false);
   const saving = useRef(false);
+  const applied = useRef(new Map<string, SavedUndo>());
   const [wasActive, setWasActive] = useState(rangeActive);
   if (wasActive !== rangeActive) {
     setWasActive(rangeActive);
@@ -391,13 +393,17 @@ export const Filters = ({
                 type="button"
                 className="chip"
                 aria-pressed={containsQuery(query, f.query)}
-                onClick={() =>
-                  onChange(
-                    containsQuery(query, f.query)
-                      ? withoutSavedQuery(query, f.query)
-                      : mergeQuery(query, f.query),
-                  )
-                }
+                onClick={() => {
+                  if (!containsQuery(query, f.query)) {
+                    const merged = mergeQuery(query, f.query);
+                    applied.current.set(f.id, merged.undo);
+                    onChange(merged.query);
+                    return;
+                  }
+                  const undo = applied.current.get(f.id) ?? mergeQuery({}, f.query).undo;
+                  applied.current.delete(f.id);
+                  onChange(undoMerge(query, undo));
+                }}
               >
                 {f.name}
               </button>

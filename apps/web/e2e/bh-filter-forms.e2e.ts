@@ -103,5 +103,8 @@ test("a saved filter chip adds its conditions and toggles off only those", async
   await expect(chip).toHaveAttribute("aria-pressed", "false");
   await expect(box).toHaveValue("Harbor");
   await expect(page).toHaveURL(/q=Harbor/);
+  await expect(page).toHaveURL(/review=1/);
+  await expect(review).toHaveAttribute("aria-pressed", "true");
   await expect(page).not.toHaveURL(/min=/);
+  await expect(page).not.toHaveURL(/dir=/);
 });

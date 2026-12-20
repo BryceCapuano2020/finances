@@ -46,29 +46,54 @@ export const sameQuery = (a: TransactionQuery, b: TransactionQuery): boolean =>
   queryParams(a).toString() === queryParams(b).toString();
 
 const LISTS = ["accountIds", "categoryIds", "tagIds"] as const;
-const SCALARS = ["text", "minCents", "maxCents", "from", "to", "reviewed", "direction"] as const;
+const SCALARS = [
+  "text",
+  "minCents",
+  "maxCents",
+  "from",
+  "to",
+  "reviewed",
+  "direction",
+  "unmatched",
+] as const;
 
-/** Adds a saved filter's conditions to the query and keeps everything else. */
-export const mergeQuery = (query: TransactionQuery, saved: TransactionQuery): TransactionQuery => {
-  const next: Record<string, unknown> = { ...query };
-  for (const key of SCALARS) if (saved[key] !== undefined) next[key] = saved[key];
-  for (const key of LISTS) {
-    const ids = [...new Set([...(query[key] ?? []), ...(saved[key] ?? [])])];
-    if (ids.length) next[key] = ids;
-  }
-  return next as TransactionQuery;
-};
+/** What applying a saved filter changed, so only that can be taken back. */
+export interface SavedUndo {
+  scalars: Partial<Record<(typeof SCALARS)[number], { before: unknown; set: unknown }>>;
+  ids: Partial<Record<(typeof LISTS)[number], string[]>>;
+}
 
-/** Removes only the conditions a saved filter added, and keeps everything else. */
-export const withoutSavedQuery = (
+/** Adds a saved filter's conditions to the query, keeps the rest, and notes what it changed. */
+export const mergeQuery = (
   query: TransactionQuery,
   saved: TransactionQuery,
-): TransactionQuery => {
+): { query: TransactionQuery; undo: SavedUndo } => {
   const next: Record<string, unknown> = { ...query };
-  for (const key of SCALARS)
-    if (saved[key] !== undefined && query[key] === saved[key]) delete next[key];
+  const undo: SavedUndo = { scalars: {}, ids: {} };
+  for (const key of SCALARS) {
+    if (saved[key] === undefined || query[key] === saved[key]) continue;
+    undo.scalars[key] = { before: query[key], set: saved[key] };
+    next[key] = saved[key];
+  }
   for (const key of LISTS) {
-    const ids = (query[key] ?? []).filter((id) => !saved[key]?.includes(id));
+    const added = (saved[key] ?? []).filter((id) => !query[key]?.includes(id));
+    if (!added.length) continue;
+    undo.ids[key] = added;
+    next[key] = [...(query[key] ?? []), ...added];
+  }
+  return { query: next as TransactionQuery, undo };
+};
+
+/** Takes back only what applying the saved filter changed. */
+export const undoMerge = (query: TransactionQuery, undo: SavedUndo): TransactionQuery => {
+  const next: Record<string, unknown> = { ...query };
+  for (const [key, change] of Object.entries(undo.scalars)) {
+    if (next[key] !== change.set) continue;
+    if (change.before === undefined) delete next[key];
+    else next[key] = change.before;
+  }
+  for (const [key, added] of Object.entries(undo.ids)) {
+    const ids = ((next[key] as string[] | undefined) ?? []).filter((id) => !added.includes(id));
     if (ids.length) next[key] = ids;
     else delete next[key];
   }

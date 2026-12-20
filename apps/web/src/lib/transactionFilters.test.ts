@@ -10,8 +10,8 @@ import {
   neighborId,
   queryParams,
   sameQuery,
+  undoMerge,
   withoutPostedTwins,
-  withoutSavedQuery,
 } from "./transactionFilters.ts";
 
 const tx = (id: string, over: Partial<Transaction>): Transaction => ({
@@ -193,12 +193,12 @@ describe("withoutPostedTwins", () => {
   });
 });
 
-describe("saved filter merge and remove", () => {
+describe("saved filter merge and undo", () => {
   const saved: TransactionQuery = { minCents: 10_000, direction: "out", categoryIds: ["food"] };
   const mine: TransactionQuery = { text: "Harbor", reviewed: false, categoryIds: ["rent"] };
 
   it("adds the saved conditions and keeps the rest", () => {
-    expect(mergeQuery(mine, saved)).toEqual({
+    expect(mergeQuery(mine, saved).query).toEqual({
       text: "Harbor",
       reviewed: false,
       minCents: 10_000,
@@ -207,10 +207,31 @@ describe("saved filter merge and remove", () => {
     });
   });
 
-  it("removes only what the saved filter added", () => {
+  it("undoes only what the saved filter added", () => {
     const on = mergeQuery(mine, saved);
-    expect(containsQuery(on, saved)).toBe(true);
-    expect(withoutSavedQuery(on, saved)).toEqual(mine);
+    expect(containsQuery(on.query, saved)).toBe(true);
+    expect(undoMerge(on.query, on.undo)).toEqual(mine);
+  });
+
+  it("keeps a review flag the user already held", () => {
+    const on = mergeQuery({ reviewed: false }, { reviewed: false, minCents: 10_000 });
+    expect(undoMerge(on.query, on.undo)).toEqual({ reviewed: false });
+  });
+
+  it("restores a minimum the chip overwrote", () => {
+    const on = mergeQuery({ minCents: 5000 }, saved);
+    expect(on.query.minCents).toBe(10_000);
+    expect(undoMerge(on.query, on.undo).minCents).toBe(5000);
+  });
+
+  it("keeps a category id the user already held", () => {
+    const on = mergeQuery({ categoryIds: ["food"] }, saved);
+    expect(undoMerge(on.query, on.undo).categoryIds).toEqual(["food"]);
+  });
+
+  it("leaves a condition the user changed after applying", () => {
+    const on = mergeQuery({}, saved);
+    expect(undoMerge({ ...on.query, minCents: 200 }, on.undo).minCents).toBe(200);
   });
 
   it("does not report an empty or absent saved filter as applied", () => {
