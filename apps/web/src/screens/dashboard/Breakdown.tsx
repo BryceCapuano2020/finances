@@ -46,7 +46,7 @@ export const Breakdown = ({ view }: { view: PeriodBreakdown }) => {
       <div className="row-between">
         <h2>Breakdown</h2>
         <span className="head-end">
-          <a className="more-link" href={periodTransactionsHref(period)}>
+          <a className="more-link" href={periodTransactionsHref(period, { group: "category" })}>
             All categories
           </a>
           <span className="num total">{formatNet(total)}</span>

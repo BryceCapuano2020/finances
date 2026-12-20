@@ -14,6 +14,7 @@ import { Reveal } from "../../components/Reveal.tsx";
 import { Select } from "../../components/Select.tsx";
 import { useData } from "../../data.tsx";
 import { datePresets } from "../../lib/datePresets.ts";
+import type { TransactionGrouping } from "../../lib/hashRoute.ts";
 import { centsToInput, dollarsToCents } from "../../lib/moneyInput.ts";
 import { isEmptyQuery, sameQuery } from "../../lib/transactionFilters.ts";
 import { action } from "../../telemetry/action.ts";
@@ -97,11 +98,15 @@ export const Filters = ({
   categories,
   tags,
   savedFilters,
+  grouping,
+  onGrouping,
   onChange,
   onSave,
   onDelete,
 }: {
   query: TransactionQuery;
+  grouping: TransactionGrouping;
+  onGrouping: (grouping: TransactionGrouping) => void;
   accounts: AccountFilterOption[];
   categories: Category[];
   tags: Tag[];
@@ -207,6 +212,17 @@ export const Filters = ({
                 : withoutKey(query, "direction"),
             )
           }
+        />
+        <Select
+          label="Group"
+          className="group-pick"
+          triggerContent={grouping === "category" ? "By category" : "By day"}
+          value={grouping}
+          options={[
+            { value: "day", label: "Day" },
+            { value: "category", label: "Category" },
+          ]}
+          onChange={(v) => onGrouping(v === "category" ? "category" : "day")}
         />
         <button
           type="button"

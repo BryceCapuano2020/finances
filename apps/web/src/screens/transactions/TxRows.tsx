@@ -1,0 +1,70 @@
+import type { Category, NetCost } from "@finances/core";
+import type { Transaction } from "../../lib/merchant.ts";
+import { TxRow } from "./TxRow.tsx";
+
+/** Height guess for a row that has not been drawn yet, matching `.tx-block` before it was measured. */
+const ROW_PX = 52;
+
+export interface RowsProps {
+  shown: ReadonlyMap<string, number>;
+  partial: ReadonlySet<string>;
+  names: ReadonlyMap<string, Category>;
+  tagNames: ReadonlyMap<string, string>;
+  nets: ReadonlyMap<string, NetCost | null>;
+  transfers: ReadonlySet<string>;
+  categories: Category[];
+  selectedId: string | null;
+  leaving: ReadonlySet<string>;
+  pickerId: string | null;
+  onSelect: (id: string) => void;
+  onToggleReviewed: (tx: Transaction) => void;
+  onPick: (tx: Transaction, category: Category) => void;
+  onClosePicker: () => void;
+}
+
+export const TxRows = ({
+  id,
+  items,
+  shown,
+  partial,
+  names,
+  tagNames,
+  nets,
+  transfers,
+  categories,
+  selectedId,
+  leaving,
+  pickerId,
+  onSelect,
+  onToggleReviewed,
+  onPick,
+  onClosePicker,
+}: RowsProps & { id?: string; items: Transaction[] }) => (
+  <div
+    id={id}
+    className={pickerId ? "day-rows picking" : "day-rows"}
+    style={{ containIntrinsicSize: `auto ${items.length * ROW_PX}px` }}
+  >
+    {items.map((t) => (
+      <TxRow
+        key={t.id}
+        tx={t}
+        category={t.categoryId ? names.get(t.categoryId) : undefined}
+        tagIds={t.tagIds}
+        tagNames={tagNames}
+        net={nets.get(t.id) ?? null}
+        isTransfer={transfers.has(t.id)}
+        shownCents={shown.get(t.id)}
+        shownAsNet={partial.has(t.id)}
+        selected={t.id === selectedId}
+        leaving={leaving.has(t.id)}
+        pickerOpen={t.id === pickerId}
+        categories={categories}
+        onSelect={onSelect}
+        onToggleReviewed={onToggleReviewed}
+        onPick={onPick}
+        onClosePicker={onClosePicker}
+      />
+    ))}
+  </div>
+);
