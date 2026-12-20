@@ -13,15 +13,23 @@ import { useToast } from "../components/Toast.tsx";
 import { PageHead } from "../components/ui.tsx";
 import { useData } from "../data.tsx";
 import { useEditors } from "../hooks/useEditors.ts";
+import { categorySections } from "../lib/categorySections.ts";
 import { closeByBack } from "../lib/closeByBack.ts";
 import { dayShown } from "../lib/countedList.ts";
 import { monthLabel } from "../lib/dates.ts";
 import { formatNet } from "../lib/format.ts";
 import { groupByDay } from "../lib/groupByDay.ts";
-import { buildHash, paramsToQuery, queryToParams } from "../lib/hashRoute.ts";
+import {
+  buildHash,
+  groupingOf,
+  paramsToQuery,
+  queryToParams,
+  withGrouping,
+} from "../lib/hashRoute.ts";
 import { coreSnapshot, displayName, type Transaction } from "../lib/merchant.ts";
 import { exitMs } from "../lib/motion.ts";
 import { chargesFor, paybackFor, transferIds } from "../lib/paybacks.ts";
+import type { Entry } from "../lib/renderedPrefix.ts";
 import { needsReviewCount, reviewQueueOf } from "../lib/reviewCount.ts";
 import {
   filterTransactions,
@@ -32,6 +40,7 @@ import {
 } from "../lib/transactionFilters.ts";
 import { categoryUndo } from "../lib/transactionPatch.ts";
 import { cancelScrollRestore, readLocation, setParams, useLocation } from "../router.ts";
+import { CategorySection } from "./transactions/CategorySection.tsx";
 import { DayGroup, NO_IDS } from "./transactions/DayGroup.tsx";
 import { Filters } from "./transactions/Filters.tsx";
 import { GrowSentinel } from "./transactions/GrowSentinel.tsx";
@@ -43,6 +52,8 @@ import { usePanelBesideRow } from "./transactions/usePanelBesideRow.ts";
 import { useRenderedCount } from "./transactions/useRenderedCount.ts";
 import { useScrollAnchor } from "./transactions/useScrollAnchor.ts";
 import { useTransactions } from "./transactions/useTransactions.ts";
+
+const NO_ENTRIES: Entry[] = [];
 
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement &&
@@ -84,11 +95,13 @@ export const Transactions = () => {
     [rawQuery, accounts, categories, tags],
   );
   const openId = params.get("tx");
+  const grouping = groupingOf(params);
+  const byCategory = grouping === "category";
   const loaded = categories.length > 0 && accounts.length > 0;
   useEffect(() => {
     if (!loaded || sameQuery(rawQuery, query)) return;
     const p = queryToParams(query);
-    for (const keep of ["tx", "counted"]) {
+    for (const keep of ["tx", "counted", "group"]) {
       const value = params.get(keep);
       if (value) p.set(keep, value);
     }
@@ -100,7 +113,7 @@ export const Transactions = () => {
     const typed = { text: undefined, minCents: undefined, maxCents: undefined };
     const sameButTyped =
       JSON.stringify({ ...next, ...typed }) === JSON.stringify({ ...query, ...typed });
-    const p = queryToParams(next);
+    const p = withGrouping(queryToParams(next), grouping);
     if (openId) p.set("tx", openId);
     if (countedMonth) p.set("counted", countedMonth);
     setParams(p, sameButTyped ? "replace" : "push");
@@ -176,14 +189,36 @@ export const Transactions = () => {
     [filtered, links, byId],
   );
   const toReview = useMemo(() => needsReviewCount(snapshot), [snapshot]);
-  const groups = useMemo(() => groupByDay(filtered), [filtered]);
+  const days = useMemo(() => (byCategory ? [] : groupByDay(filtered)), [filtered, byCategory]);
+  const sections = useMemo(
+    () => (byCategory ? categorySections(snapshot, filtered) : []),
+    [filtered, snapshot, byCategory],
+  );
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  const toggleSection = useCallback(
+    (key: string) =>
+      setClosed((held) => {
+        const next = new Set(held);
+        if (!next.delete(key)) next.add(key);
+        return next;
+      }),
+    [],
+  );
+  // The rows each heading holds right now: a closed category holds none.
+  const blocks = useMemo(
+    () =>
+      byCategory
+        ? sections.map((s) => ({ key: s.group.key, items: closed.has(s.group.key) ? [] : s.items }))
+        : days.map((g) => ({ key: g.date, items: g.items })),
+    [byCategory, sections, days, closed],
+  );
   const queryText = JSON.stringify(deferredQuery);
   const entries = useMemo(
     () =>
-      groups.flatMap((g) =>
-        g.items.map((t, i) => ({ key: t.id, row: true, cutAfter: i === g.items.length - 1 })),
+      blocks.flatMap((b) =>
+        b.items.map((t, i) => ({ key: t.id, row: true, cutAfter: i === b.items.length - 1 })),
       ),
-    [groups],
+    [blocks],
   );
   const firstQuery = useRef(true);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the list restarts at the top when the filter changes
@@ -215,27 +250,35 @@ export const Transactions = () => {
   const grid = useRef<HTMLDivElement>(null);
   usePanelBesideRow(grid, opened?.id);
   useScrollAnchor();
-  const visibleIds = useMemo(() => entries.map((e) => e.key), [entries]);
-  const rendered = useRenderedCount(entries, [openId, cursorId], `${queryText}|${countedMonth}`);
-  const shownGroups = useMemo(() => {
-    const out: typeof groups = [];
-    let left = rendered.rows;
-    for (const g of groups) {
+  const visibleIds = useMemo(() => [...new Set(entries.map((e) => e.key))], [entries]);
+  const rendered = useRenderedCount(
+    byCategory ? NO_ENTRIES : entries,
+    [openId, cursorId],
+    `${queryText}|${countedMonth}|${grouping}`,
+  );
+  // Days draw a growing window of rows. Category headings all draw, each with every row it holds
+  // while open, so every total stays on screen with its rows.
+  const taken = useMemo(() => {
+    const out = new Map<string, number>();
+    let left = byCategory ? Number.POSITIVE_INFINITY : rendered.rows;
+    for (const b of blocks) {
       if (left <= 0) break;
-      out.push(g);
-      left -= g.items.length;
+      const take = Math.min(left, b.items.length);
+      out.set(b.key, take);
+      left -= take;
     }
     return out;
-  }, [groups, rendered.rows]);
+  }, [blocks, byCategory, rendered.rows]);
+  const shownDays = useMemo(() => days.filter((g) => taken.has(g.date)), [days, taken]);
   // Day totals are read only for the rows on the page. A catch-up after a save then recounts the
   // months on screen, not every month the filter matches.
   const daySpend = useMemo(
     () =>
       dayShown(
         snapshot,
-        shownGroups.flatMap((g) => g.items),
+        shownDays.flatMap((g) => g.items),
       ),
-    [snapshot, shownGroups],
+    [snapshot, shownDays],
   );
 
   useEffect(() => {
@@ -326,6 +369,21 @@ export const Transactions = () => {
     [],
   );
   const closePicker = useCallback(() => setPickerId(null), []);
+
+  const rowProps = (items: Transaction[]) => ({
+    names,
+    tagNames,
+    nets,
+    transfers,
+    categories,
+    selectedId: holds({ items }, cursorId) ? cursorId : null,
+    leaving: leaving.size > 0 && items.some((t) => leaving.has(t.id)) ? leaving : NO_IDS,
+    pickerId: holds({ items }, pickerId) ? pickerId : null,
+    onSelect: selectRow,
+    onToggleReviewed: toggleRow,
+    onPick: pickFor,
+    onClosePicker: closePicker,
+  });
 
   const pendingNav = useRef<{ id: string; focus: boolean } | null>(null);
   const finishNav = () => {
@@ -438,6 +496,8 @@ export const Transactions = () => {
         categories={categories}
         tags={tags}
         savedFilters={savedFilters}
+        grouping={grouping}
+        onGrouping={(next) => setParams(withGrouping(params, next), "push")}
         onChange={setQuery}
         onSave={(name) =>
           editors.saveFilter(name, query).then(
@@ -467,32 +527,33 @@ export const Transactions = () => {
       <div ref={grid} className={opened ? "with-panel" : ""}>
         {/* biome-ignore lint/a11y/noStaticElementInteractions: delegated hover and focus for the merchant trend */}
         <div className="card" {...tip.handlers}>
-          {groups.length === 0 && !loading && !error ? (
+          {blocks.length === 0 && !loading && !error ? (
             <p className="muted pad">No results</p>
           ) : null}
-          {shownGroups.map((g) => (
+          {shownDays.map((g) => (
             <DayGroup
               key={g.date}
               group={g}
               spendCents={daySpend.totals.get(g.date) ?? 0}
               shown={daySpend.rows}
               partial={daySpend.partial}
-              names={names}
-              tagNames={tagNames}
-              nets={nets}
-              transfers={transfers}
-              categories={categories}
-              selectedId={holds(g, cursorId) ? cursorId : null}
-              leaving={
-                leaving.size > 0 && g.items.some((t) => leaving.has(t.id)) ? leaving : NO_IDS
-              }
-              pickerId={holds(g, pickerId) ? pickerId : null}
-              onSelect={selectRow}
-              onToggleReviewed={toggleRow}
-              onPick={pickFor}
-              onClosePicker={closePicker}
+              {...rowProps(g.items)}
             />
           ))}
+          {sections.flatMap((s) => {
+            const take = taken.get(s.group.key);
+            if (take === undefined) return [];
+            const drawn = take < s.items.length ? { ...s, items: s.items.slice(0, take) } : s;
+            return [
+              <CategorySection
+                key={s.group.key}
+                section={drawn}
+                open={!closed.has(s.group.key)}
+                onToggle={toggleSection}
+                {...rowProps(drawn.items)}
+              />,
+            ];
+          })}
           {tip.spot ? <MerchantTip spot={tip.spot} /> : null}
           {rendered.all ? null : <GrowSentinel key={rendered.rows} onNear={rendered.grow} />}
           {!done && rendered.all && transactions.length > 0 ? (

@@ -212,6 +212,23 @@ export const paramsToQuery = (p: URLSearchParams): TransactionQuery => {
   return query;
 };
 
+export type TransactionGrouping = "day" | "category";
+
+const GROUP_PARAM = "group";
+
+export const groupingOf = (p: URLSearchParams): TransactionGrouping =>
+  p.get(GROUP_PARAM) === "category" ? "category" : "day";
+
+export const withGrouping = (
+  p: URLSearchParams,
+  grouping: TransactionGrouping,
+): URLSearchParams => {
+  const next = new URLSearchParams(p);
+  if (grouping === "category") next.set(GROUP_PARAM, "category");
+  else next.delete(GROUP_PARAM);
+  return next;
+};
+
 export const periodTransactionsHref = (
   period: { start: string; end: string },
   extra: Record<string, string> = {},

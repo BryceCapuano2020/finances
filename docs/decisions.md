@@ -345,3 +345,13 @@ Match Monarch for now.
 ## Undo shortcut (2026-12-20, relayed by the lead, #569)
 
 - Cmd+Z undoes only while the Undo toast shows. The shortcut sheet says so. There is no undo history.
+
+
+## Group by Category on Transactions (2026-12-20, issue 639, relayed by the lead)
+
+Match Monarch.
+
+- Transactions has a Group control, Day (default, no URL param) or Category (`group=category`).
+- Category shows one heading per category with its count and total. Spending comes largest first, with the Other group after it, then Uncategorized, income and transfers.
+- Totals come from `categoryGroupsView` in core. A spending heading equals its Breakdown slice and the income heading equals the Cash flow figure. The rows under a heading add up to it by largest remainder.
+- A heading opens and closes by click, Enter and Space. `group=category` survives filter changes. Overview's All categories opens Transactions grouped. Recent's All transactions stays by day.

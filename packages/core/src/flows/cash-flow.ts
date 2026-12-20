@@ -56,7 +56,7 @@ interface Entry {
 export { UNCATEGORIZED };
 
 const OTHER_GROUP = "Other";
-const lastOther = (group: string): number => (group === OTHER_GROUP ? 1 : 0);
+export const lastOther = (group: string): number => (group === OTHER_GROUP ? 1 : 0);
 
 const clampRate = (rate: number): number => Math.max(-1, Math.min(1, rate));
 

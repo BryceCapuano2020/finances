@@ -18,4 +18,5 @@ So each shown figure is within 50 cents of its exact value, with halves rounding
 | `accountFilterOptions` | snapshot | Transactions account filter list |
 | `accountFilterIds` | options, account id | The account ids a listed account covers |
 | `breakdownView` | snapshot, from, to, `{ whole }` | Breakdown card: slices (Other last, rows inside), total rounded once. `periodBreakdown` is its slices |
+| `categoryGroupsView` | snapshot, listed rows, `{ whole }` | Transactions grouped by category: headings (spending largest first, Other group after, then Uncategorized, income, transfers), each heading total equal to its Breakdown slice or Cash flow figure, rows that add to it by largest remainder |
 | `shownCents`, `totalShownCents`, `differenceCents`, `ratePercent` | cents | Row, total, difference and rate rounding |

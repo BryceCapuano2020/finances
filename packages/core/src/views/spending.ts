@@ -65,6 +65,20 @@ const countedIn = (snapshot: Snapshot, month: IsoMonth): Transaction[] => {
   return counted;
 };
 
+/** Counted spending lines for the months, grouped under the list row they belong to. */
+export const countedLinesByParent = (
+  snapshot: Snapshot,
+  months: Iterable<IsoMonth>,
+): Map<string, Transaction[]> => {
+  const lines = new Map<string, Transaction[]>();
+  for (const month of new Set(months))
+    for (const t of countedIn(snapshot, month)) {
+      const id = parentId(t.id);
+      lines.set(id, [...(lines.get(id) ?? []), t]);
+    }
+  return lines;
+};
+
 export const countedByParent = (
   snapshot: Snapshot,
   months: Iterable<IsoMonth>,

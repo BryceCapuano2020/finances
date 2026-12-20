@@ -1,86 +1,22 @@
-import type { Category, NetCost } from "@finances/core";
 import { memo } from "react";
 import { longDay } from "../../lib/dates.ts";
 import { formatNet } from "../../lib/format.ts";
 import type { DayGroup as Group } from "../../lib/groupByDay.ts";
-import type { Transaction } from "../../lib/merchant.ts";
-import { TxRow } from "./TxRow.tsx";
+import { type RowsProps, TxRows } from "./TxRows.tsx";
 
 export const NO_IDS: ReadonlySet<string> = new Set();
 
 const DaySpend = ({ cents }: { cents: number }) =>
   cents === 0 ? null : <span className={`num ${cents < 0 ? "pos" : ""}`}>{formatNet(cents)}</span>;
 
-/** Height guess for a row that has not been drawn yet, matching `.tx-block` before it was measured. */
-const ROW_PX = 52;
-
 export const DayGroup = memo(
-  ({
-    group,
-    spendCents,
-    shown,
-    partial,
-    names,
-    tagNames,
-    nets,
-    transfers,
-    categories,
-    selectedId,
-    leaving,
-    pickerId,
-    onSelect,
-    onToggleReviewed,
-    onPick,
-    onClosePicker,
-  }: {
-    group: Group;
-    spendCents: number;
-    shown: ReadonlyMap<string, number>;
-    partial: ReadonlySet<string>;
-    names: ReadonlyMap<string, Category>;
-    tagNames: ReadonlyMap<string, string>;
-    nets: ReadonlyMap<string, NetCost | null>;
-    transfers: ReadonlySet<string>;
-    categories: Category[];
-    selectedId: string | null;
-    leaving: ReadonlySet<string>;
-    pickerId: string | null;
-    onSelect: (id: string) => void;
-    onToggleReviewed: (tx: Transaction) => void;
-    onPick: (tx: Transaction, category: Category) => void;
-    onClosePicker: () => void;
-  }) => (
+  ({ group, spendCents, ...rows }: RowsProps & { group: Group; spendCents: number }) => (
     <section aria-label={group.date}>
       <h2 className="day-head">
         <span>{longDay(group.date)}</span>
         <DaySpend cents={spendCents} />
       </h2>
-      <div
-        className={pickerId ? "day-rows picking" : "day-rows"}
-        style={{ containIntrinsicSize: `auto ${group.items.length * ROW_PX}px` }}
-      >
-        {group.items.map((t) => (
-          <TxRow
-            key={t.id}
-            tx={t}
-            category={t.categoryId ? names.get(t.categoryId) : undefined}
-            tagIds={t.tagIds}
-            tagNames={tagNames}
-            net={nets.get(t.id) ?? null}
-            isTransfer={transfers.has(t.id)}
-            shownCents={shown.get(t.id)}
-            shownAsNet={partial.has(t.id)}
-            selected={t.id === selectedId}
-            leaving={leaving.has(t.id)}
-            pickerOpen={t.id === pickerId}
-            categories={categories}
-            onSelect={onSelect}
-            onToggleReviewed={onToggleReviewed}
-            onPick={onPick}
-            onClosePicker={onClosePicker}
-          />
-        ))}
-      </div>
+      <TxRows items={group.items} {...rows} />
     </section>
   ),
 );
