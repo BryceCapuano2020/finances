@@ -215,6 +215,8 @@ export const Filters = ({
         />
         <Select
           label="Group"
+          className="group-pick"
+          triggerContent={grouping === "category" ? "By category" : "By day"}
           value={grouping}
           options={[
             { value: "day", label: "Day" },

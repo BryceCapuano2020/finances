@@ -1441,6 +1441,9 @@ button.chip[aria-pressed="true"] {
 .filters.primary .field.menu {
   order: 3;
 }
+.filters.primary .field.menu.group-pick {
+  order: 1;
+}
 .filters-block {
   display: flex;
   flex-direction: column;

@@ -46,7 +46,9 @@ export const defineGroupTests = (browser: string) => {
 
       test("Day is the default and keeps the URL clean", async ({ page }) => {
         await openDemo(page, "/spending/transactions");
-        await expect(page.getByRole("button", { name: "Group Day" })).toContainText("Day");
+        await expect(
+          page.getByRole("button", { name: /^Group/ }).filter({ hasText: "By day" }),
+        ).toBeVisible();
         await expect(page.locator(".day-head").first()).toBeVisible();
         await expect(headings(page)).toHaveCount(0);
         expect(page.url()).not.toContain("group=");
