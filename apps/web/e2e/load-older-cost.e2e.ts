@@ -201,6 +201,8 @@ test("Load older keeps one ResizeObserver and every loaded row mounted", async (
   // clicks at each end is the cleanest reading of its cost. Real growth lifts every later click,
   // so the fastest late click still rises. The 20 ms is timer resolution.
   const fastest = (values: number[]) => Math.min(...values);
+  // Both reads must have seen work, or the comparisons below would pass on zeros.
+  expect(Math.min(...attempts, ...cpuLayout)).toBeGreaterThan(0);
   // The selector match attempts of a click do not depend on the clock at all, and stay flat.
   expect(Math.max(...attempts)).toBeLessThanOrEqual(Math.min(...attempts) * 1.25);
   expect(fastest(cpuLayout.slice(-3))).toBeLessThanOrEqual(fastest(cpuLayout.slice(0, 3)) * 2 + 20);
