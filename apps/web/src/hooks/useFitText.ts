@@ -51,6 +51,17 @@ const flush = () => {
   for (const target of batch) watched.get(target)?.refit();
 };
 
+// A font that arrives after the first fit changes the text width but not the box, so the
+// observer stays quiet. Each batch of font loads ends when the font set is ready again.
+// WebKit can finish a batch without a loadingdone event, so ready is the signal.
+const refitAll = () => {
+  for (const target of watched.keys()) pending.add(target);
+  cancelAnimationFrame(frame);
+  frame = requestAnimationFrame(flush);
+};
+
+const onFontsLoading = () => void document.fonts.ready.then(refitAll);
+
 const watch = (el: HTMLElement, refit: () => void) => {
   // Read every row first and write only the few that are cut. A write between two reads
   // makes the browser lay out the whole list again, so mixing them costs more per row as the
@@ -69,10 +80,15 @@ const watch = (el: HTMLElement, refit: () => void) => {
   });
   watched.set(el, { refit, width: el.getBoundingClientRect().width });
   shared.observe(el);
+  if (watched.size === 1) {
+    document.fonts.addEventListener("loading", onFontsLoading);
+    if (document.fonts.status === "loading") onFontsLoading();
+  }
   return () => {
     watched.delete(el);
     pending.delete(el);
     shared?.unobserve(el);
+    if (watched.size === 0) document.fonts.removeEventListener("loading", onFontsLoading);
   };
 };
 
