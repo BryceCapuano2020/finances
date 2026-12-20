@@ -40,12 +40,18 @@ export const MonthBars = ({
 }) => {
   const phone = usePhone();
   const box = useRef<HTMLDivElement>(null);
+  const scrolls = phone && tapReadout;
   const [shown, setShown] = useState<{ text: string; anchor: TipAnchor } | null>(null);
   useEffect(() => {
     const hide = () => setShown(null);
     window.addEventListener("scroll", hide, { capture: true, passive: true });
     return () => window.removeEventListener("scroll", hide, { capture: true });
   }, []);
+  useEffect(() => {
+    // Start at the newest month, since the strip is wider than the phone.
+    const el = box.current;
+    if (scrolls && el) el.scrollLeft = el.scrollWidth;
+  }, [scrolls]);
   const figures = monthBarFigures({
     cents: bars.map((b) => b.cents),
     avgCents,
@@ -62,41 +68,13 @@ export const MonthBars = ({
     onScrub?.(null);
     setShown(null);
   };
-  const touchChart = phone && tapReadout;
-  const nearest = (clientX: number): BarDatum | undefined => {
-    const r = box.current?.getBoundingClientRect();
-    if (!r || r.width === 0) return undefined;
-    const index = Math.floor(((clientX - r.left) / r.width) * bars.length);
-    return bars[Math.min(bars.length - 1, Math.max(0, index))];
-  };
-  const touch = touchChart
-    ? {
-        onPointerDown: (e: React.PointerEvent) => {
-          const bar = nearest(e.clientX);
-          if (bar) onScrub?.(bar.key);
-        },
-        onPointerMove: (e: React.PointerEvent) => {
-          if (e.buttons === 0) return;
-          const bar = nearest(e.clientX);
-          if (bar) onScrub?.(bar.key);
-        },
-        onClick: (e: React.MouseEvent) => {
-          if (e.detail === 0) return; // keyboard clicks are handled by the button
-          const bar = nearest(e.clientX);
-          if (!bar) return;
-          onScrub?.(bar.key);
-          onPick?.(bar.key);
-        },
-      }
-    : {};
   return (
     <>
       <div
-        className={`year-bars${touchChart ? " touch-chart" : ""}`}
+        className={`year-bars${scrolls ? " scrolls" : ""}`}
         ref={box}
         style={{ "--cols": bars.length } as React.CSSProperties}
         onPointerLeave={hide}
-        {...touch}
       >
         <div
           className="year-avg"
@@ -149,8 +127,7 @@ export const MonthBars = ({
                 className={className}
                 aria-label={b.label}
                 aria-pressed={selected === b.key}
-                onClick={(e) => {
-                  if (e.detail !== 0) return; // pointer taps are handled by the chart
+                onClick={() => {
                   onScrub?.(b.key);
                   onPick?.(b.key);
                 }}
