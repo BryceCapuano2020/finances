@@ -13,6 +13,16 @@ const SIZES = [
 
 const row = (page: Page, name: string) => page.locator(".ag-row", { hasText: name });
 
+// A cap field to type into once the page has settled: both rows are drawn with the server's cap
+// and the route change has finished, so nothing re-renders the row between typing and Enter.
+const settledCap = async (page: Page, name: string) => {
+  await expect(page.locator(".ag-row")).toHaveCount(2);
+  await expect(page.locator(".route-slot[data-hold], .route-ghost")).toHaveCount(0);
+  const cap = row(page, name).getByLabel(`Daily cap for ${name}`);
+  await expect(cap).toHaveValue("5,000");
+  return cap;
+};
+
 const live = (page: Page, overrides: Parameters<typeof openLive>[2] = {}) =>
   openLive(page, "/settings/agents", {
     "GET /api/connections": (r) => r.fulfill({ json: demoConnections() }),
@@ -114,8 +124,9 @@ test.describe("agents page", () => {
         return r.fulfill({ json: {} });
       },
     });
-    const cap = row(page, "Claude").getByLabel("Daily cap for Claude");
+    const cap = await settledCap(page, "Claude");
     await cap.fill("100001");
+    await expect(cap).toHaveValue("100001");
     await cap.press("Enter");
     await expect(cap).toHaveValue("100001");
     await expect(cap).toHaveAttribute("aria-invalid", "true");
@@ -130,8 +141,9 @@ test.describe("agents page", () => {
 
   test("a network failure on a cap save reads as offline", async ({ page }) => {
     await live(page, { "PATCH /api/connections/conn1": (r) => r.abort("internetdisconnected") });
-    const cap = row(page, "Claude").getByLabel("Daily cap for Claude");
+    const cap = await settledCap(page, "Claude");
     await cap.fill("7000");
+    await expect(cap).toHaveValue("7000");
     await cap.press("Enter");
     await expect(page.locator(".toast")).toHaveText("Offline");
     await expect(page.locator(".toast")).not.toContainText("Failed to fetch");
