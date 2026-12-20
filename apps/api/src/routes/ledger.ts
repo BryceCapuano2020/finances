@@ -89,9 +89,22 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
         ? Response.json({ error: outcome.message, code: outcome.code }, { status: 409 })
         : notFound("transaction");
 
+  const editShapeError = ({ ids, set, updates }: Record<string, unknown>) => {
+    if (ids !== undefined && !Array.isArray(ids)) return "ids must be a list";
+    if (set !== undefined && !plainObject(set)) return "set must be an object";
+    if (updates === undefined) return null;
+    const rows = objectList(updates);
+    if (!rows) return "updates must be a list of objects";
+    return rows.every((r) => r.set === undefined || plainObject(r.set))
+      ? null
+      : "set must be an object";
+  };
+
   app.patch("/transactions", async (c) => {
     const body = await c.req.json().catch(() => null);
-    const input = typeof body === "object" && body !== null ? body : {};
+    const input = plainObject(body) ?? {};
+    const shapeError = editShapeError(input);
+    if (shapeError) return bad(shapeError);
     const { edit, skipped } = await skipSplitCategories(store(), input as Record<string, unknown>);
     if (!edit) return Response.json({ error: skippedNote(skipped), skipped }, { status: 400 });
     const outcome = await store().run(updateTransactions, { ...edit, today: appToday(c) });

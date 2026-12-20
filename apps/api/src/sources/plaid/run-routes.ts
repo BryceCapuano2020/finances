@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { d1Ledger } from "../../db/ledger.ts";
 import type { Env } from "../../env.ts";
+import { plainObject } from "../../parse.ts";
 import type { PlaidDeps } from "./client.ts";
 import { handle } from "./handle.ts";
 import { plaidItems } from "./items.ts";
@@ -69,7 +70,9 @@ export const runRoutes = (deps: PlaidDeps = {}) =>
     .post(
       "/sync",
       handle(deps, async (c, { vault }) => {
-        const body = await c.req.json<{ itemId?: string }>().catch((): { itemId?: string } => ({}));
+        const body = (plainObject(await c.req.json().catch(() => null)) ?? {}) as {
+          itemId?: string;
+        };
         const result = await syncNow(c.env, deps, plaidItems(c.env.DB, vault), body.itemId ?? null);
         if (result.kind === "done") return c.json(result.outcome);
         return result.kind === "unknown"
