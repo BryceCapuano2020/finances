@@ -28,7 +28,7 @@ test("plan cell paints the new value before the write ends", async ({ page }) =>
           const t0 = performance.now();
           const field = document.querySelector<HTMLInputElement>("input.plan-input");
           const watch = () => {
-            const button = document.querySelector('button[data-plan-for="Streaming"]');
+            const button = document.querySelector('button[aria-label="Edit plan for Streaming"]');
             if (button?.textContent?.includes(value)) {
               requestAnimationFrame(() =>
                 requestAnimationFrame(() => resolve(performance.now() - t0)),

@@ -341,9 +341,6 @@ export const SankeyChart = ({
     Math.floor((n.col === lastColumn ? labelRoom - 24 : wideStep - NODE - 12) / CHAR_PX);
   const hitOf = (n: FlowNode): number =>
     narrow ? Math.min(LABEL_HIT, Math.max(...nameLines(n).map(label), 24) + 8) : LABEL_HIT;
-  // The name starts with the drawn text. Narrow labels drop "net in", so it moves to the end.
-  const nodeLabel = (n: FlowNode) =>
-    `${nodeName(n, narrow)} ${nodeAmount(n)}${narrow && n.kind === "netIn" ? ", net in" : ""}`;
   const nameLines = (n: FlowNode): string[] =>
     narrow ? wrapName(nodeName(n, true), roomOf(n), label, MAX_NAME_LINES) : [nodeName(n)];
 
@@ -406,7 +403,7 @@ export const SankeyChart = ({
               ? {
                   role: "button",
                   tabIndex: 0,
-                  "aria-label": nodeLabel(node),
+                  "aria-label": `${nodeName(node)} ${nodeAmount(node)}`,
                   "aria-expanded": node.kind === "group" ? opened.has(node.id) : undefined,
                   "aria-pressed": node.kind !== "group" ? node.id === selectedId : undefined,
                   onClick: () => pick(node),
@@ -422,7 +419,7 @@ export const SankeyChart = ({
                 }
               : {
                   role: "img",
-                  "aria-label": nodeLabel(node),
+                  "aria-label": `${nodeName(node)} ${nodeAmount(node)}`,
                 };
           return (
             <g
@@ -461,17 +458,19 @@ export const SankeyChart = ({
                 height={hit.bottom - hit.top}
                 fill="transparent"
               />
+              {/* The drawn text repeats the node's aria-label, which spells out "net in" on a phone. */}
               {nameLines(n).map((line, i, all) => (
                 <DirectLabel
                   key={line}
                   x={x}
                   y={y - 8 - (all.length - 1 - i) * LINE}
                   className="sankey-label halo"
+                  hidden
                 >
                   {narrow || i < all.length - 1 ? line : ellipsize(line, wideFits(n))}
                 </DirectLabel>
               ))}
-              <DirectLabel x={x} y={y + 8} className="sankey-value halo">
+              <DirectLabel x={x} y={y + 8} className="sankey-value halo" hidden>
                 {figure(n.id)?.showValue === false ? null : nodeAmount(n)}
                 {change !== null ? (
                   <tspan className={`sankey-chip ${tone}`} dx="6">

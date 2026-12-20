@@ -30,11 +30,11 @@ test("the bill sets its plan inline", async ({ page }) => {
   await openDemo(page, "/budget");
   await bills(page).locator('[data-open-bill="rent"]').click();
   const panel = page.getByRole("complementary", { name: "Rent bill" });
-  await panel.getByRole("button", { name: /(edit|set) plan for Rent/i }).click();
+  await panel.getByRole("button", { name: /^(Edit|Set) plan for Rent/ }).click();
   const input = panel.getByRole("textbox", { name: /^Plan for Rent/ });
   await input.fill("2100");
   await input.press("Enter");
-  await expect(panel.getByRole("button", { name: /edit plan for Rent/i })).toHaveText("$2,100");
+  await expect(panel.getByRole("button", { name: /^Edit plan for Rent/ })).toHaveText("$2,100");
 });
 
 test("the bill opens as a page and links to its category", async ({ page }) => {

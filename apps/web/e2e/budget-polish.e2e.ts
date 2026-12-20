@@ -126,7 +126,9 @@ test("Tab with an invalid plan value keeps the input open", async ({ page }) => 
 test("an invalid value keeps focus on Tab in the last cell and Shift+Tab in the first", async ({
   page,
 }) => {
-  const cells = page.locator("button[data-plan-for]");
+  const cells = page.locator(
+    'button[aria-label^="Edit plan for "], button[aria-label^="Set plan for "]',
+  );
   await cells.last().click();
   await page.locator("input.plan-input").fill("xx");
   await page.keyboard.press("Tab");

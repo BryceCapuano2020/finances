@@ -34,7 +34,6 @@ import { coreSnapshot } from "../lib/merchant.ts";
 import { budgetMonth, monthOnly, periodLabel } from "../lib/periodView.ts";
 import { daysLeft, type PlanComparison, type PlanRow, unusedYearly } from "../lib/planView.ts";
 import { FixedChecklist } from "./budget/FixedChecklist.tsx";
-import { PLAN_BUTTONS } from "./budget/PlanCell.tsx";
 import { PlanGroup } from "./budget/PlanGroup.tsx";
 import { PlanTiles } from "./budget/PlanTiles.tsx";
 import { SinkingFunds } from "./budget/SinkingFunds.tsx";
@@ -188,7 +187,9 @@ export const Budget = () => {
   };
   useEffect(() => {
     if (!refocus || drafting) return;
-    const cell = root.current?.querySelector<HTMLElement>(PLAN_BUTTONS);
+    const cell = root.current?.querySelector<HTMLElement>(
+      'button[aria-label^="Edit plan for"], button[aria-label^="Set plan for"]',
+    );
     (cell ?? root.current?.querySelector<HTMLElement>("h1"))?.focus();
     setRefocus(false);
   }, [refocus, drafting]);

@@ -61,7 +61,7 @@ for (const size of [
       await expect(chart.locator(".sankey-node[data-kind='income']")).toHaveCount(0);
       await expect(chart.locator(".sankey-node[data-id='in:restaurants']")).toHaveAttribute(
         "aria-label",
-        /Restaurants.*net in/,
+        /Restaurants net in/,
       );
     });
 

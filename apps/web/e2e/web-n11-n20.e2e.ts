@@ -60,31 +60,29 @@ test.describe("web bugs N11 to N20", () => {
 
   test("N19: a plan cell edit shows Plan saved with Undo", async ({ page }) => {
     await openDemo(page, "/budget");
-    const first = page.locator("button[data-plan-for]").first();
-    const name = (await first.getAttribute("data-plan-for")) ?? "";
-    const cell = page.locator(`button[data-plan-for="${name}"]`);
+    const cell = page.locator('button[aria-label^="Edit plan for "]').first();
+    const label = (await cell.getAttribute("aria-label")) ?? "";
     const before = (await cell.innerText()).trim();
     await cell.click();
-    await page.getByLabel(`Plan for ${name}`).fill("777");
+    await page.getByLabel(label.replace("Edit plan for", "Plan for")).fill("777");
     await page.keyboard.press("Enter");
     const toast = page.getByText("Plan saved");
     await expect(toast).toBeVisible();
-    await expect(cell).toHaveText("$777");
+    await expect(page.getByLabel(label)).toHaveText("$777");
     await page.getByRole("button", { name: "Undo" }).click();
-    await expect(cell).toHaveText(before);
+    await expect(page.getByLabel(label)).toHaveText(before);
   });
 
   for (const width of [1440, 390]) {
     test(`N20: a large plan amount fits its cell at ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await openDemo(page, "/budget");
-      const first = page.locator("button[data-plan-for]").first();
-      const name = (await first.getAttribute("data-plan-for")) ?? "";
-      const cell = page.locator(`button[data-plan-for="${name}"]`);
+      const cell = page.locator('button[aria-label^="Edit plan for "]').first();
+      const label = (await cell.getAttribute("aria-label")) ?? "";
       await cell.click();
-      await page.getByLabel(`Plan for ${name}`).fill("500450");
+      await page.getByLabel(label.replace("Edit plan for", "Plan for")).fill("500450");
       await page.keyboard.press("Enter");
-      const shown = cell;
+      const shown = page.getByLabel(label);
       await expect(shown).toHaveText("$500,450");
       const fits = await shown.evaluate((el) => el.scrollWidth <= el.clientWidth);
       expect(fits).toBe(true);

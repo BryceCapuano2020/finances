@@ -304,7 +304,7 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
       route: "/budget",
       drive: async (page, round) => {
         await page
-          .getByRole("button", { name: /(edit|set) plan for/i })
+          .getByRole("button", { name: /^(Edit|Set) plan for/ })
           .first()
           .click();
         const input = page.getByRole("textbox", { name: /^Plan for/ });

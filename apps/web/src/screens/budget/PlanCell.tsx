@@ -8,11 +8,12 @@ import { action } from "../../telemetry/action.ts";
 const planButton = (name: string, own: HTMLButtonElement | null) =>
   own?.isConnected
     ? own
-    : document.querySelector<HTMLButtonElement>(`button[data-plan-for="${CSS.escape(name)}"]`);
+    : document.querySelector<HTMLButtonElement>(
+        `button[aria-label="Edit plan for ${CSS.escape(name)}"], button[aria-label="Set plan for ${CSS.escape(name)}"]`,
+      );
 
-// The button's name starts with its visible amount, so lookups use this attribute, not the label.
-export const PLAN_BUTTONS = "button[data-plan-for]";
-const PLAN_CELLS = `${PLAN_BUTTONS}, input.plan-input`;
+const PLAN_CELLS =
+  'button[aria-label^="Edit plan for "], button[aria-label^="Set plan for "], input.plan-input';
 
 const neighbourCell = (from: HTMLInputElement, step: 1 | -1): HTMLElement | null => {
   const cells = [...document.querySelectorAll<HTMLElement>(PLAN_CELLS)];
@@ -69,7 +70,9 @@ export const PlanCell = ({
         {
           label: "Undo",
           run: () => onSave(cents),
-          ...(change === "cleared" ? { focus: `button[data-plan-for="${CSS.escape(name)}"]` } : {}),
+          ...(change === "cleared"
+            ? { focus: `button[aria-label="Set plan for ${CSS.escape(name)}"]` }
+            : {}),
         },
       );
     }
@@ -122,11 +125,11 @@ export const PlanCell = ({
       className={cents > 0 ? "plan-value num" : "plan-set"}
       data-length={shown.length > 9 ? "longer" : shown.length > 7 ? "long" : undefined}
       {...action("budget.set-planned")}
-      data-plan-for={name}
-      aria-label={cents > 0 ? `Edit plan for ${name}, ${shown}` : `Set plan for ${name}`}
+      aria-label={cents > 0 ? `Edit plan for ${name}` : `Set plan for ${name}`}
+      aria-description={cents > 0 ? shown : undefined}
       onClick={() => setOpen(true)}
     >
-      {cents > 0 ? shown : "Set"}
+      {cents > 0 ? <span aria-hidden="true">{shown}</span> : "Set"}
     </button>
   );
 };

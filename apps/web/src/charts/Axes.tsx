@@ -45,14 +45,23 @@ export const DirectLabel = ({
   x,
   y,
   className,
+  hidden,
   children,
 }: {
   x: number;
   y: number;
   className: string;
+  /** Keep the text out of the accessible name when a parent label already says it. */
+  hidden?: boolean;
   children: React.ReactNode;
 }) => (
-  <text x={x} y={y} dominantBaseline="middle" className={className}>
+  <text
+    x={x}
+    y={y}
+    dominantBaseline="middle"
+    className={className}
+    aria-hidden={hidden ? "true" : undefined}
+  >
     {children}
   </text>
 );
