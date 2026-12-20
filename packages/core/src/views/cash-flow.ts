@@ -4,7 +4,6 @@ import { type CashFlow, cashFlow, type FlowKind, type FlowLink } from "../flows/
 import { withoutSingleHub } from "../flows/hub.ts";
 import {
   apportionShown,
-  differenceCents,
   ratePercent,
   shownCents,
   sumCents,
@@ -128,9 +127,11 @@ const modeView = (
     const spendValue = n.kind === "netIn" ? -n.valueCents : n.valueCents;
     const usual = n.usualCents === null ? null : shownCents(n.usualCents, whole);
     const avg = n.avgCents === null ? null : shownCents(n.avgCents, whole);
-    const change =
-      spendsOf(n.kind) && anyHistory ? differenceCents(spendValue, compare ?? 0, whole) : null;
     const value = valueRows.get(n.id) ?? shownCents(n.valueCents, whole);
+    const change =
+      spendsOf(n.kind) && anyHistory
+        ? (n.kind === "netIn" ? -value : value) - shownCents(compare ?? 0, whole)
+        : null;
     const expected = shownCents(n.projectedCents, whole);
     const landed =
       n.kind === "saved"

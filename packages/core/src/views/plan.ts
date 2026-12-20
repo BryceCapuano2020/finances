@@ -5,7 +5,7 @@ import { type PlanFigure, planFigure } from "../budget/plan-figures.ts";
 import { countedSpending, UNCATEGORIZED } from "../budget/spend.ts";
 import { fraction } from "../chart.ts";
 import type { Category, IsoDate, IsoMonth, Snapshot, Variability } from "../domain.ts";
-import { differenceCents, shownCents, type ViewOptions } from "./rounding.ts";
+import { apportionShown, differenceCents, shownCents, type ViewOptions } from "./rounding.ts";
 
 export const UNCATEGORIZED_ROW = "uncategorized";
 
@@ -192,6 +192,42 @@ const exactRow = (
 
 const HIDDEN_ROW = "hidden";
 
+// With averages on, whole-dollar average columns are apportioned so each adds up to its section
+// total and Change is the difference of the two figures beside it. Spent keeps its own rounding,
+// which is what the Breakdown shows for the same category.
+const apportionedRows = (rows: Exact[], whole: boolean): PlanRowView[] => {
+  const month = apportionShown(
+    rows.map((r) => r.avgMonthCents),
+    whole,
+  );
+  const toDate = apportionShown(
+    rows.map((r) => r.avgToDateCents),
+    whole,
+  );
+  return rows.map(({ view }, i) => {
+    const shown = { avgMonthCents: month[i] ?? 0, avgToDateCents: toDate[i] ?? 0 };
+    return {
+      ...view,
+      ...shown,
+      vsAvgCents: view.spentCents - shown.avgToDateCents,
+      avgBar: avgBarOf(view.spentCents, shown),
+    };
+  });
+};
+
+// The tile chip is the sum of the Flexible rows' changes, so it equals its card.
+const tileChange = (
+  sections: PlanSectionView[],
+  spentCents: number,
+  toDateCents: number,
+  whole: boolean,
+): number => {
+  const rows = sections.find((s) => s.key === "flexible")?.rows;
+  return rows
+    ? rows.reduce((total, r) => total + (r.vsAvgCents ?? 0), 0)
+    : differenceCents(spentCents, toDateCents, whole);
+};
+
 // The ledger scans (spending, averages, bills) do not depend on showUnused, so they run once and
 // each view built from them only chooses which rows to show.
 const planBuilder = (
@@ -275,7 +311,7 @@ const planBuilder = (
         {
           key,
           label,
-          rows: rows.map((r) => r.view),
+          rows: averages ? apportionedRows(rows, whole) : rows.map((r) => r.view),
           plannedCents: shownCents(cap, whole),
           spentCents: shownCents(out, whole),
           leftCents: differenceCents(cap, out, whole),
@@ -307,7 +343,7 @@ const planBuilder = (
               spentCents: shownCents(flexible.spentCents, whole),
               avgMonthCents: shownCents(flexible.monthCents, whole),
               avgToDateCents: shownCents(flexible.toDateCents, whole),
-              vsAvgCents: differenceCents(flexible.spentCents, flexible.toDateCents, whole),
+              vsAvgCents: tileChange(sections, flexible.spentCents, flexible.toDateCents, whole),
             },
           }
         : {}),

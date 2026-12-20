@@ -132,11 +132,13 @@ export const Hero = () => {
         {strip.daysLeft === null ? null : (
           <StripFigure label="Days left" value={String(strip.daysLeft)} />
         )}
-        <StripFigure
-          label="Net worth"
-          value={formatDollars(strip.netWorthCents)}
-          chip={<NetWorthChip cents={strip.netWorthChangeCents} />}
-        />
+        {strip.netWorthCents === null ? null : (
+          <StripFigure
+            label="Net worth"
+            value={formatDollars(strip.netWorthCents)}
+            chip={<NetWorthChip cents={strip.netWorthChangeCents} />}
+          />
+        )}
         {strip.reviewLabel === null ? null : (
           <StripFigure label="To review" value={strip.reviewLabel} href="#/review" tone="accent" />
         )}

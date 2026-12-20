@@ -61,6 +61,23 @@ describe("overviewStrip", () => {
     expect(overviewStrip(snapshot, month, TODAY, gap).netWorthChangeCents).toBe(20_000);
   });
 
+  it("hides Net worth and its change for a past period", () => {
+    for (const kind of ["day", "week", "month"] as const) {
+      const strip = overviewStrip(snapshot, periodOf(kind, "2026-11-15"), TODAY, points);
+      expect(strip.netWorthCents).toBeNull();
+      expect(strip.netWorthChangeCents).toBeNull();
+    }
+  });
+
+  it("hides Net worth for a past year but keeps it for the year holding today", () => {
+    expect(
+      overviewStrip(snapshot, periodOf("year", "2025-06-15"), TODAY, points).netWorthCents,
+    ).toBeNull();
+    expect(overviewStrip(snapshot, periodOf("year", TODAY), TODAY, points).netWorthCents).toBe(
+      70_000,
+    );
+  });
+
   it("drops Plan left when the plan is 0", () => {
     const none = ledger({ ...snapshot, budget: [] });
     expect(overviewStrip(none, month, TODAY, points).planLeftCents).toBeNull();

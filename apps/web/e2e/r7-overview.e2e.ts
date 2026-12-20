@@ -39,12 +39,9 @@ test.describe("chart states", () => {
     await expect(hero(page).locator(".hero-stats .hero-fig")).toHaveCount(5);
     await expect(hero(page)).not.toContainText("Flex left");
   });
-  test("past month shows no left or days tiles", async ({ page }) => {
+  test("past month shows no left, days or Net worth tiles", async ({ page }) => {
     await openDemo(page, "/spending?p=month:2030-10-01");
-    await expect(hero(page).locator(".hero-stats .hero-fig .label")).toHaveText([
-      "Net worth",
-      "To review",
-    ]);
+    await expect(hero(page).locator(".hero-stats .hero-fig .label")).toHaveText(["To review"]);
     await expect(chip(page)).toBeVisible();
   });
   test("an empty week has x ticks", async ({ page }) => {

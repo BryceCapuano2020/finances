@@ -28,9 +28,14 @@ describe("row rounding", () => {
     expect([-250, -149, -150].map((c) => shownCents(c))).toEqual([-300, -100, -200]);
   });
 
-  it("subtracts exact cents and rounds once", () => {
-    expect(differenceCents(1049, 551)).toBe(500);
-    expect(shownCents(1049) - shownCents(551)).toBe(400);
+  it("subtracts the two shown figures so the arithmetic is visible", () => {
+    expect(differenceCents(1049, 551)).toBe(400);
+    expect(differenceCents(6830, 6420)).toBe(shownCents(6830) - shownCents(6420));
+    expect(differenceCents(2249, 2049)).toBe(200);
+  });
+
+  it("keeps exact cents in a difference when whole dollars are off", () => {
+    expect(differenceCents(1049, 551, false)).toBe(498);
   });
 
   it("rounds the saving rate once from exact cents", () => {

@@ -364,6 +364,19 @@ describe("cashFlowViews usual by today", () => {
   });
 });
 
+describe("cashFlowViews change matches the figures beside it", () => {
+  const demo = demoSnapshot();
+  for (const month of ["2030-12", "2030-11"]) {
+    it(`is the shown value minus the shown compare, ${month}`, () => {
+      const views = cashFlowViews(demo, `${month}-01`, `${month}-31`, DEMO_TODAY);
+      for (const n of views.soFar.nodes) {
+        if (n.changeCents === null || n.compareCents === null || n.kind === "netIn") continue;
+        expect(n.changeCents, n.id).toBe(n.valueCents - n.compareCents);
+      }
+    });
+  }
+});
+
 describe("cashFlowViews whole dollars add up", () => {
   const two = ledger({
     asOf: "2026-12-15",

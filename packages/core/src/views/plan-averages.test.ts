@@ -66,3 +66,17 @@ describe("planView against the average month", () => {
     expect(view.flexibleTile?.vsAvgCents).toBe(-11500);
   });
 });
+
+describe("average rows add up", () => {
+  it("sum to their section and make Change the difference of the two figures shown", () => {
+    for (const section of view.sections) {
+      if (!section.avg) continue;
+      const sumOf = (pick: (r: (typeof section.rows)[number]) => number | undefined) =>
+        section.rows.reduce((total, r) => total + (pick(r) ?? 0), 0);
+      expect(sumOf((r) => r.avgMonthCents)).toBe(section.avg.avgMonthCents);
+      expect(sumOf((r) => r.avgToDateCents)).toBe(section.avg.avgToDateCents);
+      for (const r of section.rows)
+        expect(r.vsAvgCents).toBe(r.spentCents - (r.avgToDateCents ?? 0));
+    }
+  });
+});

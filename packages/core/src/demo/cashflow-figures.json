@@ -167,7 +167,7 @@
           "usualCents": 2000,
           "avgCents": 6300,
           "compareCents": 2000,
-          "changeCents": 100
+          "changeCents": 200
         },
         {
           "id": "cat:gym",
@@ -478,7 +478,7 @@
           "usualCents": 7100,
           "avgCents": 26900,
           "compareCents": 26900,
-          "changeCents": 13900
+          "changeCents": 13800
         },
         {
           "id": "cat:coffee",
@@ -488,7 +488,7 @@
           "usualCents": 2000,
           "avgCents": 6300,
           "compareCents": 6300,
-          "changeCents": 100
+          "changeCents": 200
         },
         {
           "id": "cat:shopping",
@@ -815,7 +815,7 @@
           "usualCents": null,
           "avgCents": 6400,
           "compareCents": 6400,
-          "changeCents": 300
+          "changeCents": 400
         },
         {
           "id": "cat:rent",
@@ -1120,7 +1120,7 @@
           "usualCents": null,
           "avgCents": 6400,
           "compareCents": 6400,
-          "changeCents": 300
+          "changeCents": 400
         },
         {
           "id": "cat:rent",
