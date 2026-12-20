@@ -100,6 +100,36 @@ test("check 10: each December day header equals core dayTotals and the calendar 
   }
 });
 
+test("check 10: the rows of a day add up to its header", async ({ page }) => {
+  await openDemo(page, "/spending/transactions");
+  const days = page.locator(`main .card section[aria-label^="${MONTH}"]`);
+  await expect(days.first()).toBeVisible();
+  const dates = await days.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+  const dollars = (text: string) =>
+    (text.startsWith("+") ? -1 : 1) * Number(text.replace(/\D/g, ""));
+  let checked = 0;
+  for (const date of dates) {
+    const section = page.locator(`main .card section[aria-label="${date}"]`);
+    const head = section.locator(".day-head .num");
+    if ((await head.count()) === 0) continue;
+    const shown = await section
+      .locator("[data-counted] > .tx-row .tx-main > .num.r")
+      .evaluateAll((els) =>
+        els.map(
+          (el) =>
+            el.querySelector(".net-line span:last-child")?.textContent ??
+            el.firstChild?.textContent ??
+            "",
+        ),
+      );
+    expect(shown.reduce((sum, text) => sum + dollars(text), 0)).toBe(
+      dollars((await head.textContent()) ?? ""),
+    );
+    checked += shown.length > 2 ? 1 : 0;
+  }
+  expect(checked).toBeGreaterThanOrEqual(3);
+});
+
 test("check 10: a split row is marked counted in part and its day counts only that part", async ({
   page,
 }) => {

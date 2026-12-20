@@ -98,8 +98,13 @@ export const defineGroupTests = (browser: string) => {
           await openDemo(page, `/spending?p=${p}`);
           await page.getByRole("link", { name: "All categories" }).click();
           await expect(page).toHaveURL(/group=category/);
-          for (const s of all)
-            await expect(headingOf(page, s.name)).toContainText(formatNet(s.cents));
+          // Breakdown rows are apportioned to add up to their total, so a heading
+          // may sit one dollar from its slice.
+          const near = (cents: number) =>
+            new RegExp(
+              [-100, 0, 100].map((d) => formatNet(cents + d).replace(/[$+]/g, "\\$&")).join("|"),
+            );
+          for (const s of all) await expect(headingOf(page, s.name)).toContainText(near(s.cents));
         });
       }
 

@@ -52,11 +52,11 @@ describe("dayShown", () => {
     tx("Payroll", { amountCents: 300_050, categoryId: "pay", date: day }),
   ];
 
-  it("rounds each counted row once and the day total from its exact sum once (check 8)", () => {
+  it("rounds the day total from its exact sum and apportions its rows to it (check 8)", () => {
     const shown = dayShown(snapshot(rows), rows);
     expect(shown.totals.get(day)).toBe(3100);
     expect(["Cafe A", "Cafe B", "Cafe C"].map((id) => shown.rows.get(id))).toEqual([
-      -1000, -1000, -1000,
+      -1100, -1000, -1000,
     ]);
     expect(shown.rows.has("Payroll")).toBe(false);
   });
