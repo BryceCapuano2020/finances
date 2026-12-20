@@ -40,6 +40,18 @@ export interface SpentPreview {
   to: number;
 }
 
+// The spent figure before an edit is the same for every button on a card, so hovering the next
+// button does not work it out again. The snapshot is replaced by every edit, which drops the entry.
+const spentBefore = new WeakMap<Snapshot, number>();
+
+const spentNow = (snapshot: Snapshot, spent: (s: Snapshot) => number): number => {
+  const known = spentBefore.get(snapshot);
+  if (known !== undefined) return known;
+  const figure = spent(snapshot);
+  spentBefore.set(snapshot, figure);
+  return figure;
+};
+
 export const spentPreview = (
   snapshot: Snapshot,
   today: string,
@@ -55,5 +67,5 @@ export const spentPreview = (
     paybackLinks: [...(snapshot.paybackLinks ?? []), ...(link ? [link] : [])],
     transactions: snapshot.transactions.map((t) => (t.id === tx.id ? { ...t, ...patch } : t)),
   } as Snapshot;
-  return { from: spent(snapshot), to: spent(after) };
+  return { from: spentNow(snapshot, spent), to: spent(after) };
 };

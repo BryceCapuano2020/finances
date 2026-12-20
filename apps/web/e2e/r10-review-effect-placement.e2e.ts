@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openDemo } from "./helpers.ts";
+import { openDemo, previewSettled } from "./helpers.ts";
 
 const card = (page: Page) => page.locator(".rv-card").first();
 
@@ -16,6 +16,7 @@ const hoverChange = async (page: Page, selector: string) => {
       for (let a = 0; a < (await actions.count()); a++) {
         await page.mouse.move(0, 0);
         await actions.nth(a).hover();
+        await previewSettled(page);
         if (await page.locator(".rv-effect").count()) return;
       }
     }

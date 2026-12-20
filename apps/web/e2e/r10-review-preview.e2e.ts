@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openDemo } from "./helpers.ts";
+import { openDemo, previewSettled } from "./helpers.ts";
 
 const card = (page: import("@playwright/test").Page) => page.locator(".rv-card").first();
 
@@ -10,6 +10,7 @@ test.describe("review effect preview", () => {
       await card(page)
         .getByRole("button", { name: /Exclude/ })
         .hover();
+      await previewSettled(page);
       if (await page.locator(".rv-effect").count()) return;
       await page.keyboard.press("j");
     }
