@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const fakeWindow = (start = "#/spending/transactions") => {
   const writes: { kind: string; url: string; state: unknown }[] = [];
@@ -49,6 +49,12 @@ const load = async (start?: string) => {
 const tx = (id: string) => new URLSearchParams({ tx: id });
 
 describe("setParams", () => {
+  // The first import of the router transforms its module graph, which is slow on a loaded machine.
+  // Pay for it here so no test body depends on how long a cold import takes.
+  beforeAll(async () => {
+    await load();
+    vi.unstubAllGlobals();
+  });
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
   });
