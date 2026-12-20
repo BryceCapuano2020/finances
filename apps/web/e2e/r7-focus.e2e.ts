@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { goTo, openDemo, pick } from "./helpers.ts";
+import { goTo, openDemo, openTransactionRows, pick } from "./helpers.ts";
 
 const activeIn = (page: Page, selector: string) =>
   page.evaluate((s) => !!document.activeElement?.closest(s), selector);
@@ -62,7 +62,7 @@ test.describe("a shell crash", () => {
 
 test.describe("focus after Undo", () => {
   test("Transactions: a reviewed row gets focus back", async ({ page }) => {
-    await openDemo(page, "/spending/transactions");
+    await openTransactionRows(page);
     await page.keyboard.press("j");
     const id = await page.locator(".tx-block.sel").getAttribute("data-tx-id");
     await page.keyboard.press("r");
@@ -71,7 +71,7 @@ test.describe("focus after Undo", () => {
   });
 
   test("Transactions: a category change gets focus back on its row", async ({ page }) => {
-    await openDemo(page, "/spending/transactions");
+    await openTransactionRows(page);
     await page.getByRole("searchbox", { name: "Search" }).fill("Metro");
     await page.locator(".tx-main").first().click();
     const id = await page
@@ -83,7 +83,7 @@ test.describe("focus after Undo", () => {
   });
 
   test("Transactions: a row that is gone sends focus to the heading", async ({ page }) => {
-    await openDemo(page, "/spending/transactions");
+    await openTransactionRows(page);
     await page.keyboard.press("j");
     await page.keyboard.press("r");
     await page.getByRole("searchbox", { name: "Search" }).fill("zzzz-no-match");
