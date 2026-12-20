@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HALF_YEAR, ledger, monthly, spend } from "../budget/fixtures.ts";
+import { DEMO_TODAY, demoSnapshot } from "../demo/index.ts";
 import { category, line } from "../insights/testkit.ts";
 import { planView } from "./plan.ts";
 
@@ -73,10 +74,43 @@ describe("average rows add up", () => {
       if (!section.avg) continue;
       const sumOf = (pick: (r: (typeof section.rows)[number]) => number | undefined) =>
         section.rows.reduce((total, r) => total + (pick(r) ?? 0), 0);
+      expect(sumOf((r) => r.spentCents)).toBe(section.avg.spentCents);
       expect(sumOf((r) => r.avgMonthCents)).toBe(section.avg.avgMonthCents);
       expect(sumOf((r) => r.avgToDateCents)).toBe(section.avg.avgToDateCents);
       for (const r of section.rows)
         expect(r.vsAvgCents).toBe(r.spentCents - (r.avgToDateCents ?? 0));
+    }
+  });
+});
+
+describe("Flexible tile chip", () => {
+  it("is the tile's Spent minus its average, and the sum of the Flexible row changes", () => {
+    // Three rows at $0.50 each make exact sums that round differently from the rows.
+    const odd = ledger({
+      asOf: today,
+      categories: ["x", "y", "z"].map((id) => category({ id, variability: "flexible" })),
+      transactions: ["x", "y", "z"].flatMap((id) => [
+        ...monthly(id, HALF_YEAR, Array(6).fill(10050)),
+        spend(`${id}-now`, "2026-12-03", 10050, id),
+      ]),
+    });
+    const v = planView(odd, "2026-11", { averages: true, today });
+    const tile = v.flexibleTile;
+    const rows = v.sections.find((s) => s.key === "flexible")?.rows ?? [];
+    expect(tile?.vsAvgCents).toBe((tile?.spentCents ?? 0) - (tile?.avgToDateCents ?? 0));
+    expect(tile?.vsAvgCents).toBe(rows.reduce((t, r) => t + (r.vsAvgCents ?? 0), 0));
+  });
+});
+
+describe("Flexible tile chip on demo data", () => {
+  it("equals the tile figures and the row changes for every month", () => {
+    const demo = demoSnapshot();
+    for (const m of ["2030-12", "2030-11", "2030-10", "2030-09"] as const) {
+      const v = planView(demo, m, { averages: true, today: DEMO_TODAY });
+      const tile = v.flexibleTile;
+      const rows = v.sections.find((s) => s.key === "flexible")?.rows ?? [];
+      expect(tile?.vsAvgCents, m).toBe((tile?.spentCents ?? 0) - (tile?.avgToDateCents ?? 0));
+      expect(tile?.vsAvgCents, m).toBe(rows.reduce((t, r) => t + (r.vsAvgCents ?? 0), 0));
     }
   });
 });

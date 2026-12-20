@@ -192,10 +192,13 @@ const exactRow = (
 
 const HIDDEN_ROW = "hidden";
 
-// With averages on, whole-dollar average columns are apportioned so each adds up to its section
-// total and Change is the difference of the two figures beside it. Spent keeps its own rounding,
-// which is what the Breakdown shows for the same category.
+// With averages on, the whole-dollar Spent and average columns are apportioned so each adds up to
+// its section total and Change is the difference of the two figures beside it.
 const apportionedRows = (rows: Exact[], whole: boolean): PlanRowView[] => {
+  const spent = apportionShown(
+    rows.map((r) => r.spentCents),
+    whole,
+  );
   const month = apportionShown(
     rows.map((r) => r.avgMonthCents),
     whole,
@@ -206,26 +209,15 @@ const apportionedRows = (rows: Exact[], whole: boolean): PlanRowView[] => {
   );
   return rows.map(({ view }, i) => {
     const shown = { avgMonthCents: month[i] ?? 0, avgToDateCents: toDate[i] ?? 0 };
+    const spentCents = spent[i] ?? 0;
     return {
       ...view,
       ...shown,
-      vsAvgCents: view.spentCents - shown.avgToDateCents,
-      avgBar: avgBarOf(view.spentCents, shown),
+      spentCents,
+      vsAvgCents: spentCents - shown.avgToDateCents,
+      avgBar: avgBarOf(spentCents, shown),
     };
   });
-};
-
-// The tile chip is the sum of the Flexible rows' changes, so it equals its card.
-const tileChange = (
-  sections: PlanSectionView[],
-  spentCents: number,
-  toDateCents: number,
-  whole: boolean,
-): number => {
-  const rows = sections.find((s) => s.key === "flexible")?.rows;
-  return rows
-    ? rows.reduce((total, r) => total + (r.vsAvgCents ?? 0), 0)
-    : differenceCents(spentCents, toDateCents, whole);
 };
 
 // The ledger scans (spending, averages, bills) do not depend on showUnused, so they run once and
@@ -343,7 +335,7 @@ const planBuilder = (
               spentCents: shownCents(flexible.spentCents, whole),
               avgMonthCents: shownCents(flexible.monthCents, whole),
               avgToDateCents: shownCents(flexible.toDateCents, whole),
-              vsAvgCents: tileChange(sections, flexible.spentCents, flexible.toDateCents, whole),
+              vsAvgCents: differenceCents(flexible.spentCents, flexible.toDateCents, whole),
             },
           }
         : {}),
