@@ -3,7 +3,7 @@ import { monthEnd, monthOf } from "../dates.ts";
 import type { Category, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
-import { apportionSigned, shownCents, sumCents, type ViewOptions } from "../views/rounding.ts";
+import { shownCents, type ViewOptions } from "../views/rounding.ts";
 import { flexibleSpentCents } from "./averages.ts";
 import { budgetFor } from "./for-month.ts";
 import { isMeaningfulGap } from "./gap-band.ts";
@@ -71,40 +71,24 @@ const breakdownOf = (
     totals.set(id, (totals.get(id) ?? 0) + -t.amountCents);
   }
   const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1]);
-  const slice = ([id]: [string, number], cents: number): BreakdownSlice => ({
+  const slice = ([id, cents]: [string, number]): BreakdownSlice => ({
     categoryId: id,
     name: byId.get(id)?.name ?? "Uncategorized",
     group: byId.get(id)?.group ?? "",
-    cents,
+    cents: shownCents(cents, whole),
     ...(byId.has(id) ? {} : { rows: counted.filter((t) => !byId.has(t.categoryId ?? "")) }),
   });
-  const topRanked = ranked.slice(0, BREAKDOWN_SIZE);
-  const insideRanked = ranked.slice(BREAKDOWN_SIZE);
-  const rest = sumCents(insideRanked.map(([, cents]) => cents));
-  // Top rows and Other add up to the total, and the rows inside Other add up to Other.
-  const level = apportionSigned(
-    [...topRanked.map(([, c]) => c), ...(insideRanked.length ? [rest] : [])],
-    whole,
-  );
-  const top = topRanked.map((entry, i) => slice(entry, level[i] ?? 0));
-  if (insideRanked.length === 0) return top;
-  const otherCents = level[topRanked.length] ?? 0;
-  const inner = apportionSigned(
-    insideRanked.map(([, c]) => c),
-    whole,
-    otherCents,
-  );
-  const inside = insideRanked.map((entry, i) => slice(entry, inner[i] ?? 0));
-  return [
-    ...top,
-    {
-      categoryId: null,
-      name: "Other",
-      group: "Other",
-      cents: otherCents,
-      inside,
-    },
-  ];
+  const top = ranked.slice(0, BREAKDOWN_SIZE).map(slice);
+  const inside = ranked.slice(BREAKDOWN_SIZE).map(slice);
+  const rest = ranked.slice(BREAKDOWN_SIZE).reduce((total, [, cents]) => total + cents, 0);
+  const other = {
+    categoryId: null,
+    name: "Other",
+    group: "Other",
+    cents: shownCents(rest, whole),
+    inside,
+  };
+  return ranked.length > BREAKDOWN_SIZE ? [...top, other] : top;
 };
 
 export interface PeriodBreakdown {
