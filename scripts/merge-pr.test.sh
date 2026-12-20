@@ -146,4 +146,17 @@ tiers() {
 expect "a new tier entry is new coverage" "$(tiers $'"a.open": "inPlace",\n"b.open": "route",\n"c.open": "inPlace",\n')" 0
 expect "a changed tier entry is flagged" "$(tiers $'"a.open": "route",\n"b.open": "route",\n')" 1
 expect "a removed tier entry is flagged" "$(tiers $'"a.open": "inPlace",\n')" 1
+eval "$(sed -n '/^stop_strays()/p' "$here/merge-pr.sh")"
+mkdir -p "$tmp/w-e2e"
+(cd "$tmp/w-e2e" && exec -a "$tmp/w-e2e/vite" sleep 30) &
+stray=$!
+other_dir="$(mktemp -d)"
+(exec -a "$other_dir/vite" sleep 30) &
+other=$!
+sleep 0.2
+stop_strays "$tmp/w"
+sleep 0.2
+expect "cleanup stops a server left running in the run's worktree" "$(kill -0 $stray 2>/dev/null && echo alive || echo stopped)" stopped
+expect "cleanup leaves other servers running" "$(kill -0 $other 2>/dev/null && echo alive || echo stopped)" alive
+kill $other 2>/dev/null; rm -rf "$other_dir"
 exit $fails
