@@ -86,6 +86,39 @@ const work = async (cdp: CDPSession) => {
   };
 };
 
+/**
+ * Traces `run` and returns the main-thread CPU time of its style and layout work, in ms, and the
+ * selector match attempts of its style recalculations. CPU time leaves out the time the thread
+ * waited for a core, which other processes stretch. Match attempts have no clock in them.
+ */
+const styleLayoutWork = async (cdp: CDPSession, run: () => Promise<void>) => {
+  type Ev = {
+    name: string;
+    ph: string;
+    tdur?: number;
+    args?: { selector_stats?: { selector_timings?: Array<{ match_attempts?: number }> } };
+  };
+  const events: Ev[] = [];
+  cdp.on("Tracing.dataCollected", (e: { value: Ev[] }) => events.push(...e.value));
+  const done = new Promise((r) => cdp.once("Tracing.tracingComplete", r));
+  await cdp.send("Tracing.start", {
+    categories: "devtools.timeline,disabled-by-default-blink.debug",
+    transferMode: "ReportEvents",
+  });
+  await run();
+  await cdp.send("Tracing.end");
+  await done;
+  cdp.removeAllListeners("Tracing.dataCollected");
+  let cpu = 0;
+  let attempts = 0;
+  for (const e of events) {
+    if (e.ph === "X" && (e.name === "UpdateLayoutTree" || e.name === "Layout")) cpu += e.tdur ?? 0;
+    for (const t of e.args?.selector_stats?.selector_timings ?? [])
+      attempts += t.match_attempts ?? 0;
+  }
+  return { cpuMs: Math.round(cpu / 1000), attempts };
+};
+
 const stats = (page: Page) =>
   page.evaluate(() => (window as unknown as { __ro: { made: number } }).__ro);
 
@@ -109,46 +142,36 @@ test("Load older keeps one ResizeObserver and every loaded row mounted", async (
   const made: number[] = [];
   const recalc: number[] = [];
   const tasks: number[] = [];
-  const layout: number[] = [];
   const scripts: number[] = [];
+  const cpuLayout: number[] = [];
+  const attempts: number[] = [];
   for (let click = 0; click < CLICKS; click++) {
     await settle(page, PAGE * (click + 1));
     const before = await work(cdp);
-    const ms = await page.evaluate(async () => {
-      const b = [...document.querySelectorAll("button")].find((x) =>
-        x.textContent?.includes("Load older transactions"),
-      );
-      const rowsBefore = document.getElementsByClassName("tx-block").length;
-      const t0 = performance.now();
-      if (!b || b.disabled) throw new Error("Load older button is missing or disabled");
-      b.click();
-      // The click took effect once the fetched rows start to appear. The rest of the rows
-      // follow in steps, and the settle after this call waits for them.
-      while (document.getElementsByClassName("tx-block").length <= rowsBefore)
-        await new Promise((r) => requestAnimationFrame(r));
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      return performance.now() - t0;
+    const traced = await styleLayoutWork(cdp, async () => {
+      const ms = await page.evaluate(async () => {
+        const b = [...document.querySelectorAll("button")].find((x) =>
+          x.textContent?.includes("Load older transactions"),
+        );
+        const rowsBefore = document.getElementsByClassName("tx-block").length;
+        const t0 = performance.now();
+        if (!b || b.disabled) throw new Error("Load older button is missing or disabled");
+        b.click();
+        // The click took effect once the fetched rows start to appear. The rest of the rows
+        // follow in steps, and the settle after this call waits for them.
+        while (document.getElementsByClassName("tx-block").length <= rowsBefore)
+          await new Promise((r) => requestAnimationFrame(r));
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        return performance.now() - t0;
+      });
+      times.push(Math.round(ms));
+      await settle(page, PAGE * (click + 2));
     });
-    times.push(Math.round(ms));
-    await settle(page, PAGE * (click + 2));
+    cpuLayout.push(traced.cpuMs);
+    attempts.push(traced.attempts);
     const after = await work(cdp);
     tasks.push(Math.round((after.TaskDuration - before.TaskDuration) * 1000));
     scripts.push(Math.round((after.ScriptDuration - before.ScriptDuration) * 1000));
-    // Layout and style time is wall-clock, so a core taken by another process stretches it.
-    // Scaling by the share of the click's main-thread task time that was spent on the CPU
-    // takes that stretch out.
-    const onCpu =
-      (after.ThreadTime - before.ThreadTime) / (after.TaskDuration - before.TaskDuration);
-    layout.push(
-      Math.round(
-        (after.LayoutDuration -
-          before.LayoutDuration +
-          after.RecalcStyleDuration -
-          before.RecalcStyleDuration) *
-          1000 *
-          Math.min(onCpu, 1),
-      ),
-    );
     // Style and layout of the whole mounted list, forced the same way after every click.
     recalc.push(
       await page.evaluate(() => {
@@ -165,7 +188,7 @@ test("Load older keeps one ResizeObserver and every loaded row mounted", async (
   }
   const rows = await page.locator(".tx-block").count();
   console.log(
-    `rows=${rows} ms per click=${times.join(",")} main-thread ms=${tasks.join(",")} script ms=${scripts.join(",")} layout+style ms=${layout.join(",")} recalc ms=${recalc.join(",")} observers made=${made.join(",")}`,
+    `rows=${rows} ms per click=${times.join(",")} main-thread ms=${tasks.join(",")} script ms=${scripts.join(",")} recalc ms=${recalc.join(",")} observers made=${made.join(",")} cpu layout+style ms=${cpuLayout.join(",")} selector attempts=${attempts.join(",")}`,
   );
   // Every loaded row stays mounted, and one shared observer serves all of them.
   expect(rows).toBeGreaterThanOrEqual(PAGE * CLICKS);
@@ -173,12 +196,16 @@ test("Load older keeps one ResizeObserver and every loaded row mounted", async (
   // Style and layout work per click must not grow with the rows already loaded. It grew when
   // `:has()` rules on `body`, `.shell` and `main` made the browser rescan the whole list for
   // every row added. Each click's cost runs from the click until every fetched row is rendered,
-  // and counts only the time the main thread was on the CPU.
+  // and counts only the CPU time of the browser's own style and layout events.
   // Other processes only ever add time to a click, never take it away, so the fastest of three
   // clicks at each end is the cleanest reading of its cost. Real growth lifts every later click,
   // so the fastest late click still rises. The 20 ms is timer resolution.
   const fastest = (values: number[]) => Math.min(...values);
-  expect(fastest(layout.slice(-3))).toBeLessThanOrEqual(fastest(layout.slice(0, 3)) * 2 + 20);
+  // Both reads must have seen work, or the comparisons below would pass on zeros.
+  expect(Math.min(...attempts, ...cpuLayout)).toBeGreaterThan(0);
+  // The selector match attempts of a click do not depend on the clock at all, and stay flat.
+  expect(Math.max(...attempts)).toBeLessThanOrEqual(Math.min(...attempts) * 1.25);
+  expect(fastest(cpuLayout.slice(-3))).toBeLessThanOrEqual(fastest(cpuLayout.slice(0, 3)) * 2 + 20);
 });
 
 test("Load older leaves the rows already on screen untouched", async ({ page }) => {
