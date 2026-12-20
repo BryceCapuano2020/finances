@@ -16,15 +16,18 @@ const settled = (page: Page) =>
     )
     .toBe(true);
 
-// A second click that comes past the re-tap window of the old guard, so only the settle rule can
-// stop it. The page compares its own clock with the first click's time stamp.
+// A second click that comes once the new card's enter animation is past the old re-tap window, so
+// only the settle rule can stop it. The wait reads the card's animation clock, not a timer.
 const PAST_RETAP_MS = 650;
-const afterRetapWindow = async (page: Page) => {
-  await page.waitForFunction((gap) => {
-    const w = window as unknown as { __firstClick?: number };
-    return w.__firstClick !== undefined && performance.now() - w.__firstClick > gap;
-  }, PAST_RETAP_MS);
-};
+const afterRetapWindow = (page: Page) =>
+  expect
+    .poll(() =>
+      card(page).evaluate(
+        (el, gap) => el.getAnimations().some((a) => Number(a.currentTime) > gap),
+        PAST_RETAP_MS,
+      ),
+    )
+    .toBe(true);
 
 const sizes = [
   { name: "1440", width: 1440, height: 900 },
@@ -47,15 +50,6 @@ export const defineReviewSettleTests = () => {
         const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
         const tap = () =>
           size.width < 800 ? page.touchscreen.tap(at.x, at.y) : page.mouse.click(at.x, at.y);
-        await page.evaluate(() =>
-          document.addEventListener(
-            "click",
-            (e) => {
-              (window as unknown as { __firstClick?: number }).__firstClick ??= e.timeStamp;
-            },
-            true,
-          ),
-        );
         await tap();
         await expect(done(page)).toHaveCount(1);
         const hit = await page.evaluate(
