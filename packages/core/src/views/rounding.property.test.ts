@@ -81,17 +81,19 @@ describe("roundedToDollars", () => {
 });
 
 describe("the Breakdown card", () => {
-  it("rounds each slice once and the total once", () => {
+  it("rounds the total once and its rows add up to it", () => {
     holds(snapshotArb, ({ snapshot, month }) => {
       const from = `${month}-01`;
-      const exact = breakdownView(snapshot, from, monthEnd(month), { whole: false });
+      const exact = breakdownView(snapshot, from, monthEnd(month), {
+        whole: false,
+      });
       const shown = breakdownView(snapshot, from, monthEnd(month));
       expect(shown.totalCents).toBe(shownCents(exact.totalCents));
-      expect(shown.slices.map((s) => s.cents)).toEqual(
-        exact.slices.map((s) => shownCents(s.cents)),
-      );
-      const gap = Math.abs(sumCents(shown.slices.map((s) => s.cents)) - shown.totalCents);
-      expect(gap).toBeLessThanOrEqual(allowed(shown.slices.length));
+      for (const [i, s] of shown.slices.entries()) {
+        const wanted = shownCents(exact.slices[i]?.cents ?? 0);
+        expect(Math.abs(s.cents - wanted)).toBeLessThanOrEqual(100);
+      }
+      expect(sumCents(shown.slices.map((s) => s.cents))).toBe(shown.totalCents);
     });
   });
 });
@@ -113,7 +115,9 @@ describe("the sign rule", () => {
 
   it("keeps spending positive and money in negative in Breakdown slices", () => {
     holds(snapshotArb, ({ snapshot, month }) => {
-      const view = breakdownView(snapshot, `${month}-01`, monthEnd(month), { whole: false });
+      const view = breakdownView(snapshot, `${month}-01`, monthEnd(month), {
+        whole: false,
+      });
       for (const slice of view.slices) {
         const rows = slice.rows ?? [];
         const net = 0 - rows.reduce((t, r) => t + r.amountCents, 0);
