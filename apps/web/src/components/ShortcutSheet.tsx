@@ -83,7 +83,8 @@ export const ShortcutSheet = ({ route, onClose }: { route: string; onClose: () =
         role="dialog"
         aria-label="Keyboard shortcuts"
         data-layer="help"
-        tabIndex={-1}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard focusable
+        tabIndex={0}
       >
         <h2>Shortcuts</h2>
         {shortcutGroups(route).map((group) => (

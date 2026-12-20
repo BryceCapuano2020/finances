@@ -1193,8 +1193,25 @@ button.chip[aria-pressed="true"] {
   font-size: 15px;
   margin: 0;
 }
-.rules-unused .btn {
-  margin-left: var(--s2);
+.rules-unused-wrap {
+  position: relative;
+}
+.rules-unused summary {
+  padding-right: 96px;
+}
+.rules-cleanup {
+  position: absolute;
+  top: 3px;
+  right: 0;
+}
+@media (max-width: 900px), (pointer: coarse) {
+  .rules-unused summary {
+    min-height: 44px;
+  }
+  .rules-cleanup {
+    top: 0;
+    min-height: 44px;
+  }
 }
 .rules-editor {
   display: grid;
@@ -2932,7 +2949,7 @@ h1:focus {
   max-height: 70vh;
   overflow-y: auto;
 }
-.shortcuts:focus {
+.shortcuts:focus:not(:focus-visible) {
   outline: 0;
 }
 .shortcuts h3 {

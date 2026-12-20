@@ -134,28 +134,29 @@ export const RulesTable = (p: Props) => {
       {p.openId === "new" ? p.editor : null}
       <div className="rules-main">{main.map((r) => row(r, main))}</div>
       {unused.length ? (
-        <details
-          className="rules-unused"
-          open={unusedOpen}
-          onToggle={(e) => setUnusedOpen(e.currentTarget.open)}
-        >
-          <summary>
-            <ChevronRight className="rules-chevron" size={16} strokeWidth={1.75} />
-            <h2>Unused {unused.length}</h2>
-            <button
-              type="button"
-              className="btn"
-              onClick={(e) => {
-                e.preventDefault();
-                refocus.current = main[0]?.id ?? null;
-                p.onCleanUp(unused);
-              }}
-            >
-              Clean up
-            </button>
-          </summary>
-          {unused.map((r) => row(r, unused))}
-        </details>
+        <div className="rules-unused-wrap">
+          <details
+            className="rules-unused"
+            open={unusedOpen}
+            onToggle={(e) => setUnusedOpen(e.currentTarget.open)}
+          >
+            <summary>
+              <ChevronRight className="rules-chevron" size={16} strokeWidth={1.75} />
+              <h2>Unused {unused.length}</h2>
+            </summary>
+            {unused.map((r) => row(r, unused))}
+          </details>
+          <button
+            type="button"
+            className="btn rules-cleanup"
+            onClick={() => {
+              refocus.current = main[0]?.id ?? null;
+              p.onCleanUp(unused);
+            }}
+          >
+            Clean up
+          </button>
+        </div>
       ) : null}
     </div>
   );
