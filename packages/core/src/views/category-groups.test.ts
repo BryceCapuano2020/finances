@@ -27,18 +27,8 @@ const snapshot = ledger({
     spend("r1", "2026-12-01", 120000, "rent"),
     spend("m1", "2026-12-04", 9000, "misc"),
     tx({ id: "u1", date: "2026-12-05", amountCents: -999, categoryId: null }),
-    tx({
-      id: "p1",
-      date: "2026-12-06",
-      amountCents: 250050,
-      categoryId: "pay",
-    }),
-    tx({
-      id: "t1",
-      date: "2026-12-07",
-      amountCents: -5000,
-      categoryId: "moves",
-    }),
+    tx({ id: "p1", date: "2026-12-06", amountCents: 250050, categoryId: "pay" }),
+    tx({ id: "t1", date: "2026-12-07", amountCents: -5000, categoryId: "moves" }),
   ],
 });
 
@@ -163,12 +153,8 @@ describe("categoryGroupsView over a week and a year", () => {
     const { slices } = breakdownView(demo, from, to);
     const all = [...slices, ...slices.flatMap((s) => s.inside ?? [])].filter((s) => s.categoryId);
     expect(all.length).toBeGreaterThan(0);
-    // Breakdown rows are apportioned to add up to their total, so a row may
-    // sit one dollar from the same category's exact rounding here.
-    for (const s of all) {
-      const group = groups.find((g) => g.categoryId === s.categoryId);
-      expect(Math.abs((group?.cents ?? 0) - s.cents)).toBeLessThanOrEqual(100);
-    }
+    for (const s of all)
+      expect(groups.find((g) => g.categoryId === s.categoryId)?.cents).toBe(s.cents);
     for (const g of groups) {
       const shown = g.rows.flatMap((r) => (r.shownCents === null ? [] : [r.shownCents]));
       expect(0 - sumCents(shown)).toBe(g.cents);
@@ -208,5 +194,26 @@ describe("categoryGroupsView with a split row", () => {
 describe("categoryGroupsView with no rows", () => {
   it("has no headings", () => {
     expect(categoryGroupsView(snapshot, [])).toEqual([]);
+  });
+});
+
+describe("categoryGroupsView apportions headings like the Breakdown", () => {
+  // Seven categories of $0.60 and $0.50 steps. Rounded alone they would not add up.
+  const ids = ["a", "b", "c", "d", "e", "f", "g"];
+  const cents = [1060, 1050, 1040, 1030, 1020, 1010, 1005];
+  const cramped = ledger({
+    asOf: "2026-12-15",
+    categories: ids.map((id) => category({ id, name: id })),
+    transactions: ids.map((id, i) => spend(`x${id}`, "2026-12-02", cents[i] ?? 0, id)),
+  });
+
+  it("gives every heading its Breakdown slice, with the rows inside Other", () => {
+    const groups = categoryGroupsView(cramped, cramped.transactions);
+    const { slices, totalCents } = breakdownView(cramped, "2026-12-01", "2026-12-31");
+    const all = [...slices, ...slices.flatMap((s) => s.inside ?? [])].filter((s) => s.categoryId);
+    expect(all).toHaveLength(ids.length);
+    for (const s of all)
+      expect(groups.find((g) => g.categoryId === s.categoryId)?.cents).toBe(s.cents);
+    expect(sumCents(groups.map((g) => g.cents))).toBe(totalCents);
   });
 });

@@ -3,13 +3,12 @@ import { monthEnd, monthOf } from "../dates.ts";
 import type { Category, IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
-import { apportionSigned, shownCents, sumCents, type ViewOptions } from "../views/rounding.ts";
+import { shownCents, type ViewOptions } from "../views/rounding.ts";
 import { flexibleSpentCents } from "./averages.ts";
+import { BREAKDOWN_SIZE, splitBreakdown } from "./breakdown-split.ts";
 import { budgetFor } from "./for-month.ts";
 import { isMeaningfulGap } from "./gap-band.ts";
 import { countedIn, expenseTransactions, spendingRowsIn, spentCents } from "./spend.ts";
-
-const BREAKDOWN_SIZE = 5;
 
 export interface BreakdownSlice {
   categoryId: string | null;
@@ -78,33 +77,14 @@ const breakdownOf = (
     cents,
     ...(byId.has(id) ? {} : { rows: counted.filter((t) => !byId.has(t.categoryId ?? "")) }),
   });
-  const topRanked = ranked.slice(0, BREAKDOWN_SIZE);
-  const insideRanked = ranked.slice(BREAKDOWN_SIZE);
-  const rest = sumCents(insideRanked.map(([, cents]) => cents));
-  // Top rows and Other add up to the total, and the rows inside Other add up to Other.
-  const level = apportionSigned(
-    [...topRanked.map(([, c]) => c), ...(insideRanked.length ? [rest] : [])],
+  const split = splitBreakdown(
+    ranked.map(([, cents]) => cents),
     whole,
   );
-  const top = topRanked.map((entry, i) => slice(entry, level[i] ?? 0));
-  if (insideRanked.length === 0) return top;
-  const otherCents = level[topRanked.length] ?? 0;
-  const inner = apportionSigned(
-    insideRanked.map(([, c]) => c),
-    whole,
-    otherCents,
-  );
-  const inside = insideRanked.map((entry, i) => slice(entry, inner[i] ?? 0));
-  return [
-    ...top,
-    {
-      categoryId: null,
-      name: "Other",
-      group: "Other",
-      cents: otherCents,
-      inside,
-    },
-  ];
+  const top = ranked.slice(0, BREAKDOWN_SIZE).map((entry, i) => slice(entry, split.top[i] ?? 0));
+  if (split.other === null) return top;
+  const inside = ranked.slice(BREAKDOWN_SIZE).map((entry, i) => slice(entry, split.inside[i] ?? 0));
+  return [...top, { categoryId: null, name: "Other", group: "Other", cents: split.other, inside }];
 };
 
 export interface PeriodBreakdown {

@@ -1,3 +1,4 @@
+import { splitBreakdown } from "../budget/breakdown-split.ts";
 import { UNCATEGORIZED } from "../budget/spend.ts";
 import { monthOf } from "../dates.ts";
 import type { Category, Snapshot, Transaction } from "../domain.ts";
@@ -60,13 +61,17 @@ const incomeLinesByParent = (
   return lines;
 };
 
-const finish = (draft: Draft, whole: boolean): CategoryGroup => {
-  const spent = draft.rows.flatMap((r) => (r.counted === null ? [] : [-r.counted]));
-  const total = shownCents(sumCents(spent), whole);
+const spentOf = (draft: Draft): number[] =>
+  draft.rows.flatMap((r) => (r.counted === null ? [] : [-r.counted]));
+
+const finish = (draft: Draft, whole: boolean, heading?: number): CategoryGroup => {
+  const spent = spentOf(draft);
+  const total = heading ?? shownCents(sumCents(spent), whole);
   const direction = total < 0 ? -1 : 1;
   const split = apportionShown(
     spent.map((c) => c * direction),
     whole,
+    total * direction,
   ).map((c) => c * direction);
   let next = 0;
   return {
@@ -82,6 +87,22 @@ const finish = (draft: Draft, whole: boolean): CategoryGroup => {
       partial: r.counted !== null && r.counted !== r.own,
     })),
   };
+};
+
+// Spending headings are apportioned the way the Breakdown slices are, so each heading equals its
+// slice and the headings add up to the spending total. Other categories round once on their own.
+const spendingHeadings = (drafts: Draft[], whole: boolean): Map<string, number> => {
+  const spending = drafts
+    .filter((d) => d.section === "spending" || d.section === "uncategorized")
+    .map((d) => ({ key: d.key, exact: sumCents(spentOf(d)), counted: spentOf(d).length > 0 }))
+    .filter((d) => d.counted)
+    .sort((a, b) => b.exact - a.exact);
+  const { top, inside } = splitBreakdown(
+    spending.map((d) => d.exact),
+    whole,
+  );
+  const shown = [...top, ...inside];
+  return new Map(spending.map((d, i) => [d.key, shown[i] ?? 0]));
 };
 
 const bySize = (a: CategoryGroup, b: CategoryGroup, other: Map<string, number>): number =>
@@ -140,5 +161,8 @@ export const categoryGroupsView = (
   const other = new Map(
     [...drafts.values()].map((d) => [d.key, lastOther(d.category?.group ?? "")]),
   );
-  return [...drafts.values()].map((d) => finish(d, whole)).sort((a, b) => bySize(a, b, other));
+  const headings = spendingHeadings([...drafts.values()], whole);
+  return [...drafts.values()]
+    .map((d) => finish(d, whole, headings.get(d.key)))
+    .sort((a, b) => bySize(a, b, other));
 };
