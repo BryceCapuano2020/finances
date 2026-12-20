@@ -17,6 +17,7 @@ import { paidBackCents } from "./paidBack.ts";
 import { linkFor, patchFor, spentPreview } from "./preview.ts";
 import { useFocusKeeper } from "./useFocusKeeper.ts";
 import { useReview } from "./useReview.ts";
+import { useSettle } from "./useSettle.ts";
 import "./review.css";
 
 const CHORD_MS = 1000;
@@ -36,6 +37,8 @@ export const Review = () => {
   const downId = useRef<string | undefined>(undefined);
   const repeating = useRef(false);
   const pointerType = useRef("mouse");
+  const stage = useRef<HTMLDivElement>(null);
+  const settle = useSettle(stage, r.tx?.id);
   const press = (command: Command, event?: MouseEvent<HTMLElement>) => {
     if (event) {
       const now = event.timeStamp;
@@ -47,12 +50,13 @@ export const Review = () => {
       if (event.detail === 0 && repeating.current) return;
       if (downId.current !== undefined && downId.current !== r.tx?.id) return;
       if (same && now - last.at < window) return;
+      if (settle.busy()) return;
+      settle.acted(r.tx?.id);
     }
     r.dispatch(command);
   };
   const wasPicker = useRef(false);
   const pickerTx = useRef<string | undefined>(undefined);
-  const stage = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   useFocusKeeper(root, ".rv-stage .rv-card");
   const currentId = useRef(r.tx?.id);
