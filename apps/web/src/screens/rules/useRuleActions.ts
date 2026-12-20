@@ -13,7 +13,7 @@ import { inBackground } from "../../telemetry/index.ts";
 type Body = Omit<Rule, "id">;
 
 const handle = (id: string) => `[data-rule="${id}"] .rule-handle`;
-const CLEAN_UP = ".rules-unused summary .btn";
+const CLEAN_UP = ".rules-cleanup";
 const plural = (n: number) => `${n} unused ${n === 1 ? "rule" : "rules"}`;
 
 export const useRuleActions = () => {
