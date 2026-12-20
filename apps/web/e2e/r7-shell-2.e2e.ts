@@ -97,5 +97,7 @@ test("a load failure titles the tab Can't load", async ({ page }) => {
 test("the Review sheet lists Undo once", async ({ page }) => {
   await openDemo(page, "/review");
   await page.keyboard.press("?");
-  await expect(sheet(page).locator("dt", { hasText: /^Undo while the toast shows$/ })).toHaveCount(1);
+  await expect(sheet(page).locator("dt", { hasText: /^Undo while the toast shows$/ })).toHaveCount(
+    1,
+  );
 });
