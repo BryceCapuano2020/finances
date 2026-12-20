@@ -242,10 +242,29 @@ export const defineActivityRunTests = () => {
     const busy: number[] = [];
     for (let run = 0; run < 5; run += 1) {
       const page = await context.newPage();
-      let answered = 0;
+      // Stamp both ends on the page clock, so test-runner round trips and
+      // machine load outside the page do not count toward the span.
+      await page.addInitScript(() => {
+        const w = window as unknown as { answeredAt: number; shownAt: number };
+        const realFetch = window.fetch.bind(window);
+        window.fetch = async (...args) => {
+          const res = await realFetch(...args);
+          const req = new Request(...args);
+          if (req.method === "GET" && new URL(req.url).pathname === "/api/changes") {
+            w.answeredAt ||= performance.now();
+          }
+          return res;
+        };
+        new MutationObserver((_, observer) => {
+          if (!document.querySelector('[data-session="run1"] .act-session-undo')) return;
+          observer.disconnect();
+          // Force layout so render cost counts, without waiting on a frame.
+          document.body.getBoundingClientRect();
+          w.shownAt = performance.now();
+        }).observe(document, { childList: true, subtree: true });
+      });
       await openLive(page, "/settings/activity", {
         "GET /api/changes": (r) => {
-          answered = Date.now();
           return r.fulfill({ json: { batches, next: null } });
         },
         "POST /api/changes/sessions/run1/undo": async (r) => {
@@ -255,7 +274,13 @@ export const defineActivityRunTests = () => {
       });
       const undo = session(page, "run1").getByRole("button", { name: /^Undo session/ });
       await undo.waitFor();
-      shown.push(Date.now() - answered);
+      shown.push(
+        await page.evaluate(() => {
+          const w = window as unknown as { answeredAt: number; shownAt: number };
+          if (!w.answeredAt || !w.shownAt) throw new Error("page stamps not set");
+          return w.shownAt - w.answeredAt;
+        }),
+      );
       await page.evaluate(() => {
         const button = document.querySelector<HTMLButtonElement>(".act-session-undo");
         if (!button) throw new Error("no Undo session button");
