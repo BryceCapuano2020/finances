@@ -340,3 +340,16 @@ it("syncs now through POST /sync and joins a running sync", async () => {
   const unknown = post("/sync", { itemId: "nope" });
   expect((await routes.request(unknown.path, unknown.init, env)).status).toBe(404);
 });
+
+it("treats a null body like an empty body on link-token and sync", async () => {
+  const { routes, env } = setup();
+  const token = post("/link-token", null);
+  const made = await routes.request(token.path, token.init, env);
+  expect(made.status).toBe(200);
+  expect(await made.json()).toEqual({ linkToken: "link-sandbox-1" });
+  await linked(routes, env);
+  const sync = post("/sync", null);
+  const res = await routes.request(sync.path, sync.init, env);
+  expect(res.status).toBe(200);
+  expect(await res.json()).toMatchObject({ status: "done", ok: true });
+});

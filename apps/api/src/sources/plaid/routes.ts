@@ -1,6 +1,7 @@
 import { opaqueRef, todayIso } from "@finances/core";
 import { Hono } from "hono";
 import type { Env } from "../../env.ts";
+import { plainObject } from "../../parse.ts";
 import { emitFor } from "../../telemetry/context.ts";
 import { ledgerFor, type PlaidConfig, type PlaidDeps, PlaidError } from "./client.ts";
 import { type Ctx, handle } from "./handle.ts";
@@ -102,9 +103,8 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
     .post(
       "/link-token",
       handle(deps, async (c, { api, vault }) => {
-        const { itemId, kind = "banking" } = await c.req
-          .json<{ itemId?: string; kind?: string }>()
-          .catch((): { itemId?: string; kind?: string } => ({}));
+        const { itemId, kind = "banking" } = (plainObject(await c.req.json().catch(() => null)) ??
+          {}) as { itemId?: string; kind?: string };
         if (!itemId && !Object.hasOwn(PRODUCTS, kind))
           return c.json({ error: "Unknown kind" }, 400);
         const accessToken = itemId ? await plaidItems(c.env.DB, vault).accessToken(itemId) : null;

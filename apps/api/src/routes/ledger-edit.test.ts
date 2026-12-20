@@ -311,3 +311,15 @@ describe("category merge route", () => {
     expect((await send("POST", "/categories/inc/merge", { intoId: "exp" })).status).toBe(400);
   });
 });
+
+describe("PATCH /transactions with a wrong-shaped body", () => {
+  it.each([{ ids: "x" }, { ids: 5 }, { ids: ["a"], set: 5 }, { updates: 5 }, { updates: [null] }])(
+    "%j is a 400",
+    async (input) => {
+      const { send } = await setup();
+      const res = await send("PATCH", "/transactions", input);
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({ error: expect.any(String) });
+    },
+  );
+});
