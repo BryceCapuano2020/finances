@@ -45,6 +45,42 @@ export interface FilterExtras {
 export const sameQuery = (a: TransactionQuery, b: TransactionQuery): boolean =>
   queryParams(a).toString() === queryParams(b).toString();
 
+const LISTS = ["accountIds", "categoryIds", "tagIds"] as const;
+const SCALARS = ["text", "minCents", "maxCents", "from", "to", "reviewed", "direction"] as const;
+
+/** Adds a saved filter's conditions to the query and keeps everything else. */
+export const mergeQuery = (query: TransactionQuery, saved: TransactionQuery): TransactionQuery => {
+  const next: Record<string, unknown> = { ...query };
+  for (const key of SCALARS) if (saved[key] !== undefined) next[key] = saved[key];
+  for (const key of LISTS) {
+    const ids = [...new Set([...(query[key] ?? []), ...(saved[key] ?? [])])];
+    if (ids.length) next[key] = ids;
+  }
+  return next as TransactionQuery;
+};
+
+/** Removes only the conditions a saved filter added, and keeps everything else. */
+export const withoutSavedQuery = (
+  query: TransactionQuery,
+  saved: TransactionQuery,
+): TransactionQuery => {
+  const next: Record<string, unknown> = { ...query };
+  for (const key of SCALARS)
+    if (saved[key] !== undefined && query[key] === saved[key]) delete next[key];
+  for (const key of LISTS) {
+    const ids = (query[key] ?? []).filter((id) => !saved[key]?.includes(id));
+    if (ids.length) next[key] = ids;
+    else delete next[key];
+  }
+  return next as TransactionQuery;
+};
+
+/** True when every condition of the saved filter is already in the query. */
+export const containsQuery = (query: TransactionQuery, saved: TransactionQuery): boolean =>
+  !isEmptyQuery(saved) &&
+  SCALARS.every((key) => saved[key] === undefined || query[key] === saved[key]) &&
+  LISTS.every((key) => (saved[key] ?? []).every((id) => query[key]?.includes(id)));
+
 export const knownIdsOnly = (
   q: TransactionQuery,
   known: { accountIds: Set<string>; categoryIds: Set<string>; tagIds: Set<string> },

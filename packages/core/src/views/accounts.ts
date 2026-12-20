@@ -9,11 +9,14 @@ export interface AccountFilterOption {
 
 const keyOf = (a: Account): string => `${accountRowName(a).toLowerCase()}|${a.type}`;
 
-export const accountFilterOptions = (snapshot: {
-  accounts: Account[];
-  transactions: Pick<Transaction, "accountId">[];
-}): AccountFilterOption[] => {
-  const withRows = new Set(snapshot.transactions.map((t) => t.accountId));
+export const accountFilterOptions = (
+  snapshot: {
+    accounts: Account[];
+    transactions: Pick<Transaction, "accountId">[];
+  },
+  named: string[] = [],
+): AccountFilterOption[] => {
+  const withRows = new Set([...snapshot.transactions.map((t) => t.accountId), ...named]);
   const groups = new Map<string, Account[]>();
   for (const a of snapshot.accounts) groups.set(keyOf(a), [...(groups.get(keyOf(a)) ?? []), a]);
   return [...groups.values()]

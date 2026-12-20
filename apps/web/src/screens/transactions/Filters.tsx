@@ -16,7 +16,12 @@ import { useData } from "../../data.tsx";
 import { datePresets } from "../../lib/datePresets.ts";
 import type { TransactionGrouping } from "../../lib/hashRoute.ts";
 import { centsToInput, dollarsToCents } from "../../lib/moneyInput.ts";
-import { isEmptyQuery, sameQuery } from "../../lib/transactionFilters.ts";
+import {
+  containsQuery,
+  isEmptyQuery,
+  mergeQuery,
+  withoutSavedQuery,
+} from "../../lib/transactionFilters.ts";
 import { action } from "../../telemetry/action.ts";
 
 const withoutKey = (q: TransactionQuery, key: keyof TransactionQuery): TransactionQuery => {
@@ -385,8 +390,14 @@ export const Filters = ({
               <button
                 type="button"
                 className="chip"
-                aria-pressed={sameQuery(f.query, query)}
-                onClick={() => onChange(sameQuery(f.query, query) ? {} : f.query)}
+                aria-pressed={containsQuery(query, f.query)}
+                onClick={() =>
+                  onChange(
+                    containsQuery(query, f.query)
+                      ? withoutSavedQuery(query, f.query)
+                      : mergeQuery(query, f.query),
+                  )
+                }
               >
                 {f.name}
               </button>

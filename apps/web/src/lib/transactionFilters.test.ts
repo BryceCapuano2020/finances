@@ -2,13 +2,16 @@ import type { Category, TransactionQuery } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { asMerchant, type Transaction } from "./merchant.ts";
 import {
+  containsQuery,
   filterTransactions,
   isEmptyQuery,
   knownIdsOnly,
+  mergeQuery,
   neighborId,
   queryParams,
   sameQuery,
   withoutPostedTwins,
+  withoutSavedQuery,
 } from "./transactionFilters.ts";
 
 const tx = (id: string, over: Partial<Transaction>): Transaction => ({
@@ -187,5 +190,31 @@ describe("withoutPostedTwins", () => {
       tx("Other Pending", { amountCents: -500, pending: true }),
     ];
     expect(withoutPostedTwins(rows).map((t) => t.id)).toEqual(["Lantern Posted", "Other Pending"]);
+  });
+});
+
+describe("saved filter merge and remove", () => {
+  const saved: TransactionQuery = { minCents: 10_000, direction: "out", categoryIds: ["food"] };
+  const mine: TransactionQuery = { text: "Harbor", reviewed: false, categoryIds: ["rent"] };
+
+  it("adds the saved conditions and keeps the rest", () => {
+    expect(mergeQuery(mine, saved)).toEqual({
+      text: "Harbor",
+      reviewed: false,
+      minCents: 10_000,
+      direction: "out",
+      categoryIds: ["rent", "food"],
+    });
+  });
+
+  it("removes only what the saved filter added", () => {
+    const on = mergeQuery(mine, saved);
+    expect(containsQuery(on, saved)).toBe(true);
+    expect(withoutSavedQuery(on, saved)).toEqual(mine);
+  });
+
+  it("does not report an empty or absent saved filter as applied", () => {
+    expect(containsQuery(mine, saved)).toBe(false);
+    expect(containsQuery(mine, {})).toBe(false);
   });
 });

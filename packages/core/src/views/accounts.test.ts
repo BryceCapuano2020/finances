@@ -40,6 +40,12 @@ describe("accountFilterOptions", () => {
     expect(options.map((o) => o.name)).not.toContain("Dormant");
   });
 
+  it("lists an account with no transactions when the caller names it", () => {
+    const options = accountFilterOptions(snapshot, ["e1"]);
+    expect(options.map((o) => o.name)).toContain("Dormant");
+    expect(options.find((o) => o.name === "Dormant")?.accountIds).toEqual(["e1"]);
+  });
+
   it("maps a listed account to every account id it covers", () => {
     const options = accountFilterOptions(snapshot);
     const merged = options.find((o) => o.accountIds.length === 2);
