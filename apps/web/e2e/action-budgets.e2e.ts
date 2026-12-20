@@ -46,6 +46,20 @@ const title = (page: Page) => page.locator(".rv-card h2");
 // in turn keeps every click out of the guard without waiting.
 let clickSide = 0;
 
+// Moving onto a Review button renders its hover preview. A click that follows at once lands behind
+// that render, and the browser counts the wait as part of the click's own duration. A person
+// hovers before pressing, so the drive hovers first and waits for two animation frames, which
+// means the hover render has been committed and painted. It waits on the page, not on a clock.
+const hoverSettled = async (page: Page, button: Locator, position: { x: number; y: number }) => {
+  await button.hover({ position });
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+};
+
 const reviewClick =
   (name: string): Drive =>
   async (page) => {
@@ -54,7 +68,9 @@ const reviewClick =
     const box = await button.boundingBox();
     if (!box) throw new Error(`${name} button has no box`);
     clickSide = 1 - clickSide;
-    await button.click({ position: { x: box.width * (clickSide ? 0.8 : 0.2), y: box.height / 2 } });
+    const position = { x: box.width * (clickSide ? 0.8 : 0.2), y: box.height / 2 };
+    await hoverSettled(page, button, position);
+    await button.click({ position });
     await expect(title(page)).not.toHaveText(before);
   };
 
