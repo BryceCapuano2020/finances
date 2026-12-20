@@ -50,18 +50,17 @@ export const createInteractionCollector = (onInteractions: (found: Interaction[]
   };
 };
 
+// Returns a function that hands over the entries the browser has queued but not yet delivered.
 export const observeInteractions = (
   onInteractions: (found: Interaction[]) => void,
   inputs: InputLog,
-): void => {
-  if (!PerformanceObserver.supportedEntryTypes?.includes("event")) return;
+): (() => void) => {
+  if (!PerformanceObserver.supportedEntryTypes?.includes("event")) return () => undefined;
   const collect = createInteractionCollector(onInteractions);
+  const deliver = (entries: PerformanceEntryList): void =>
+    collect((entries as PerformanceEventTiming[]).map((entry) => sample(entry, inputs)));
   const observer = new PerformanceObserver(
-    silently((list: PerformanceObserverEntryList) =>
-      collect(
-        (list.getEntries() as PerformanceEventTiming[]).map((entry) => sample(entry, inputs)),
-      ),
-    ),
+    silently((list: PerformanceObserverEntryList) => deliver(list.getEntries())),
   );
   const init: PerformanceObserverInit & { durationThreshold: number } = {
     type: "event",
@@ -69,4 +68,5 @@ export const observeInteractions = (
     buffered: true,
   };
   observer.observe(init);
+  return silently(() => deliver(observer.takeRecords()));
 };

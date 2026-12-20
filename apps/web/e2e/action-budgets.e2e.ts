@@ -10,7 +10,6 @@ const RUNS = 5;
 const MAX_ROUNDS = RUNS * 8;
 const NETWORK_MS = 150;
 const TOLERANCE = 1.5;
-const SETTLE_WAIT_MS = 600;
 // Longest a demo run waits for points it expects. It is a ceiling, never a pause: the wait ends as
 // soon as the points are in. Actions under the event threshold record nothing, so it can run out.
 const POINTS_WAIT_MS = 3000;
@@ -42,9 +41,15 @@ const title = (page: Page) => page.locator(".rv-card h2");
 
 // Review ignores a click within 120 ms and 12 px of the last one, as an accidental double tap. A
 // confirm, an undo by key and the next confirm can all fit inside that window on a fast machine,
-// and the second confirm is then dropped on purpose. Clicking the left and right side of the button
-// in turn keeps every click out of the guard without waiting.
-let clickSide = 0;
+// and the second confirm is then dropped on purpose. The side of the button follows the round, so
+// two clicks in a row never land at the same spot. Nothing is awaited and no state is kept.
+const clickApart = async (page: Page, button: Locator, round: number, hover = false) => {
+  const box = await button.boundingBox();
+  if (!box) throw new Error("button has no box");
+  const position = { x: box.width * (round % 2 === 0 ? 0.2 : 0.8), y: box.height / 2 };
+  if (hover) await hoverSettled(page, button, position);
+  await button.click({ position });
+};
 
 // Moving onto a Review button renders its hover preview. A click that follows at once lands behind
 // that render, and the browser counts the wait as part of the click's own duration. A person
@@ -62,15 +67,10 @@ const hoverSettled = async (page: Page, button: Locator, position: { x: number; 
 
 const reviewClick =
   (name: string): Drive =>
-  async (page) => {
+  async (page, round) => {
     const before = await title(page).innerText();
     const button = page.locator(".rv-card").getByRole("button", { name }).first();
-    const box = await button.boundingBox();
-    if (!box) throw new Error(`${name} button has no box`);
-    clickSide = 1 - clickSide;
-    const position = { x: box.width * (clickSide ? 0.8 : 0.2), y: box.height / 2 };
-    await hoverSettled(page, button, position);
-    await button.click({ position });
+    await clickApart(page, button, round, true);
     await expect(title(page)).not.toHaveText(before);
   };
 
@@ -87,10 +87,25 @@ const undo = footClick("Undo");
 // Writes to one transaction are queued, so an Undo clicked while the write it undoes is still in
 // flight waits for it first. That wait is the earlier action's, not Undo's. Live runs wait for each
 // write to land before the next click. Demo has no requests, so nothing is awaited.
-let liveWrites = false;
+interface PageState {
+  live: boolean;
+  // Points the page sent to the metrics route, kept per page so a late batch from a closed page
+  // cannot reach the next test.
+  beacons: ActionPoint[];
+  received: number;
+}
+
+const states = new WeakMap<Page, PageState>();
+const stateOf = (page: Page): PageState => {
+  const found = states.get(page) ?? { live: false, beacons: [], received: 0 };
+  states.set(page, found);
+  return found;
+};
 
 const landing = (page: Page): Promise<unknown> =>
-  liveWrites ? page.waitForResponse((r) => r.request().method() === "PATCH") : Promise.resolve();
+  stateOf(page).live
+    ? page.waitForResponse((r) => r.request().method() === "PATCH")
+    : Promise.resolve();
 
 const landed =
   (act: Drive): Drive =>
@@ -158,16 +173,9 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
   "review.create-rule": [reviewScenario(andBack(reviewClick("Rule"))), reviewKeys("key", "r")],
   "review.pick-category": [
     reviewScenario(
-      andBack(async (page) => {
+      andBack(async (page, round) => {
         const before = await title(page).innerText();
-        // Same guard as reviewClick: alternate sides so a fast pick, undo, pick is not a double tap.
-        const pick = page.locator(".rv-pick:not(.on)").first();
-        const box = await pick.boundingBox();
-        if (!box) throw new Error("pick button has no box");
-        clickSide = 1 - clickSide;
-        await pick.click({
-          position: { x: box.width * (clickSide ? 0.8 : 0.2), y: box.height / 2 },
-        });
+        await clickApart(page, page.locator(".rv-pick:not(.on)").first(), round, false);
         await expect(title(page)).not.toHaveText(before);
       }),
     ),
@@ -198,7 +206,8 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
         window.location.hash = hash;
       }, next);
       await expect(page.locator("main h1")).toBeVisible();
-      await page.waitForTimeout(50);
+      // The next route change starts only after the app has settled this one, as a person's would.
+      await idle(page);
     },
   },
   "search.open": {
@@ -232,7 +241,7 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
       // settle early and the one that carries the cost can start after its window closed. Demo
       // has no requests.
       const text = `${await input.inputValue()}a`;
-      const answered = liveWrites
+      const answered = stateOf(page).live
         ? page.waitForResponse(
             (r) =>
               new URL(r.url()).pathname === "/api/transactions" &&
@@ -367,7 +376,8 @@ const median = (values: number[]): number => {
 };
 
 const open = async (page: Page, mode: Mode, route: string) => {
-  liveWrites = mode === "live";
+  const state = stateOf(page);
+  state.live = mode === "live";
   if (mode === "demo") await page.goto(`/?demo#${route}`);
   else {
     await openLive(
@@ -379,7 +389,11 @@ const open = async (page: Page, mode: Mode, route: string) => {
     await page.route("**/api/**", async (r) => {
       if (new URL(r.request().url()).pathname === "/api/metrics") {
         const body = r.request().postData();
-        if (body) beacons.push(...(JSON.parse(body) as ActionPoint[]));
+        if (body) {
+          const sent = JSON.parse(body) as ActionPoint[];
+          state.beacons.push(...sent);
+          state.received += sent.length;
+        }
         return r.fulfill({ status: 204 });
       }
       await new Promise((done) => setTimeout(done, NETWORK_MS));
@@ -389,19 +403,26 @@ const open = async (page: Page, mode: Mode, route: string) => {
   await page.locator("main h1").waitFor();
 };
 
-let beacons: ActionPoint[] = [];
+// Resolves once the app has made a point for every interaction it has seen. Returns how many
+// points it has made in all.
+const idle = (page: Page): Promise<number> => page.evaluate(() => window.__ingotIdle?.() ?? 0);
 
 const demoPoints = (page: Page): Promise<ActionPoint[]> =>
   page.evaluate(() => [...(window.__ingotMetrics ?? [])]);
 
-// Points reach the ring after the browser reports the event and the app settles it, so a fixed
-// sleep can read too early under load and shift which points count as the warm-up. Wait for the
-// count instead.
+// Points reach the ring after the browser reports the event and the app settles it. The app says
+// when it has made every point it owes. An entry the browser queues late can still arrive after
+// that, so the read polls the idle check until the count is there. Actions under the event
+// threshold record nothing, so the poll can run out.
 const demoPointsOf = async (page: Page, name: ActionName, atLeast: number) => {
   await expect
-    .poll(async () => (await demoPoints(page)).filter((p) => p.action === name).length, {
-      timeout: POINTS_WAIT_MS,
-    })
+    .poll(
+      async () => {
+        await idle(page);
+        return (await demoPoints(page)).filter((p) => p.action === name).length;
+      },
+      { timeout: POINTS_WAIT_MS },
+    )
     .toBeGreaterThanOrEqual(atLeast)
     .catch(() => undefined);
   return demoPoints(page);
@@ -409,17 +430,17 @@ const demoPointsOf = async (page: Page, name: ActionName, atLeast: number) => {
 
 const readPoints = async (page: Page, mode: Mode): Promise<ActionPoint[]> => {
   if (mode === "demo") return demoPoints(page);
-  await page.waitForTimeout(SETTLE_WAIT_MS);
-  const before = beacons.length;
+  const state = stateOf(page);
+  const made = await idle(page);
   await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
   // The flush sends its batch through the route handler, which runs after this call returns. Wait
-  // for the batch to arrive instead of for a fixed 100 ms. An empty queue sends nothing, so the
-  // wait ends at its timeout and the read goes on with what is there.
+  // until every point the app made has arrived. A point lost on the way ends the wait at its
+  // timeout and the read goes on with what is there.
   await expect
-    .poll(() => beacons.length, { timeout: POINTS_WAIT_MS })
-    .toBeGreaterThan(before)
+    .poll(() => state.received, { timeout: POINTS_WAIT_MS })
+    .toBeGreaterThanOrEqual(made)
     .catch(() => undefined);
-  return [...beacons];
+  return [...state.beacons];
 };
 
 type Metric = "durationMs" | "settledMs";
@@ -430,14 +451,13 @@ const countOf = (points: ActionPoint[], name: ActionName) =>
   points.filter((p) => p.action === name).length;
 
 const measure = async (page: Page, mode: Mode, name: ActionName, scenario: Scenario) => {
-  beacons = [];
   await open(page, mode, scenario.route);
   await scenario.setup?.(page);
   await scenario.drive(page, -1);
   const warmPoints =
     mode === "demo" ? await demoPointsOf(page, name, 1) : await readPoints(page, mode);
   const warm = warmPoints.length;
-  beacons = [];
+  stateOf(page).beacons = [];
   const need = mode === "live" ? (scenario.minRequestPoints ?? 0) : 0;
   const reported = (all: ActionPoint[]) =>
     all.filter((p) => p.action === name && p.requests > 0).length;
@@ -529,7 +549,10 @@ test("nav.route (cold into Review)", async ({ browser }) => {
     });
     const page = await context.newPage();
     await open(page, "demo", "/spending");
-    await page.waitForTimeout(SETTLE_WAIT_MS);
+    // Start-up work, such as lazy chunks, runs after load. The browser reports its main thread
+    // idle once that work is done, so the cold run starts from rest without a clock.
+    await idle(page);
+    await page.evaluate(() => new Promise<void>((done) => requestIdleCallback(() => done())));
     await page.evaluate(() => {
       window.location.hash = "/review";
     });
@@ -564,7 +587,10 @@ test.describe("attribution", () => {
         }, SLOW_EVENT_MS);
         await scenario.drive(page, 0);
         await expect
-          .poll(async () => (await readPoints(page, "demo")).map((p) => p.action).includes(name))
+          .poll(async () => {
+            await idle(page);
+            return (await demoPoints(page)).map((p) => p.action).includes(name);
+          })
           .toBe(true);
       });
     }
