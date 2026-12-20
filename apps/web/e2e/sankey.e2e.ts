@@ -110,6 +110,7 @@ for (const size of [
             .filter(
               (r) =>
                 r.querySelector("th")?.textContent !== "Saved" &&
+                r.querySelector("th")?.textContent !== "Spent" &&
                 !r.textContent?.includes("net in") &&
                 r.querySelector("th")?.textContent !== "Paychecks",
             )
@@ -127,6 +128,10 @@ for (const size of [
         );
       const groupsTotal = total.reduce((s, n) => s + n, 0) - netIn.reduce((s, n) => s + n, 0);
       expect(`$${groupsTotal.toLocaleString("en-US")}`).toBe(spent);
+      const spentRow = page.locator(".flow-table tbody tr").filter({
+        has: page.locator("th", { hasText: /^Spent$/ }),
+      });
+      await expect(spentRow.locator("td").first()).toHaveText(spent);
     });
 
     test("hovering a category lights its path and dims the rest", async ({ page }) => {

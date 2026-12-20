@@ -43,6 +43,7 @@ export const tableOrder = (nodes: FlowNode[]): FlowNode[] => {
   return [
     ...left,
     ...groups.flatMap((g) => [g, ...children(g)]),
+    ...nodes.filter((n) => n.kind === "spent"),
     ...nodes.filter((n) => n.kind === "saved"),
   ];
 };

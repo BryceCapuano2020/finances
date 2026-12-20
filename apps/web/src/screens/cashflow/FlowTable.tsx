@@ -2,7 +2,7 @@ import type { FlowNode, FlowShown } from "../../lib/cashflow.ts";
 import { formatDollars, formatNet, formatSigned } from "../../lib/format.ts";
 import { tableOrder } from "../../lib/sankeyView.ts";
 
-const opens = (n: FlowNode) => n.kind !== "saved" && n.kind !== "fromSavings";
+const opens = (n: FlowNode) => n.kind !== "saved" && n.kind !== "fromSavings" && n.kind !== "spent";
 
 const amount = (n: FlowNode, cents: number) =>
   n.kind === "netIn"

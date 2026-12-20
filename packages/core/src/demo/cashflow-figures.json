@@ -198,6 +198,16 @@
           "avgCents": 25900,
           "compareCents": 8200,
           "changeCents": 300
+        },
+        {
+          "id": "sum:spent",
+          "valueCents": 277300,
+          "projectedCents": 0,
+          "landedCents": 277300,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": null
         }
       ],
       "links": [
@@ -549,6 +559,16 @@
           "avgCents": 1600,
           "compareCents": 1600,
           "changeCents": 0
+        },
+        {
+          "id": "sum:spent",
+          "valueCents": 368200,
+          "projectedCents": 90900,
+          "landedCents": 368200,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": null
         }
       ],
       "links": [
@@ -886,6 +906,16 @@
           "avgCents": 1600,
           "compareCents": 1600,
           "changeCents": 0
+        },
+        {
+          "id": "sum:spent",
+          "valueCents": 196300,
+          "projectedCents": 0,
+          "landedCents": 196300,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": null
         }
       ],
       "links": [
@@ -1191,6 +1221,16 @@
           "avgCents": 1600,
           "compareCents": 1600,
           "changeCents": 0
+        },
+        {
+          "id": "sum:spent",
+          "valueCents": 196300,
+          "projectedCents": 0,
+          "landedCents": 196300,
+          "usualCents": null,
+          "avgCents": null,
+          "compareCents": null,
+          "changeCents": null
         }
       ],
       "links": [

@@ -152,6 +152,30 @@ const modeView = (
       showValue: n.kind !== "hub",
     };
   });
+  const spentRow = (): FlowNodeView => {
+    const sum = (rows: Map<string, number>) =>
+      sumCents(rowNodes.map((n) => spendValueOf(n, rows.get(n.id) ?? 0)));
+    const value = sum(valueRows);
+    const landed = sum(landedRows);
+    return {
+      id: "sum:spent",
+      label: "Spent",
+      col: 2,
+      kind: "spent",
+      valueCents: value,
+      projectedCents: sum(apportioned((n) => n.projectedCents)),
+      landedCents: landed,
+      usualCents: null,
+      hasUsual: false,
+      avgCents: null,
+      panelCents: value,
+      compareCents: null,
+      changeCents: null,
+      sharePercent: incomeSharePercent(Math.abs(projected ? value : landed), shownIncome),
+      projectedFill: 0,
+      showValue: true,
+    };
+  };
   const chartOf = (pick: typeof withoutSingleHub): FlowChartView => {
     const view = pick({ nodes: flow.nodes, links: flow.links });
     const ids = new Set(view.nodes.map((n) => n.id));
@@ -188,7 +212,7 @@ const modeView = (
       savedCents: shownCents(saved, whole),
       ratePercent: income > 0 && income >= incomeFloorCents ? ratePercent(saved, income) : null,
     },
-    nodes,
+    nodes: rowNodes.length > 0 ? [...nodes, spentRow()] : nodes,
     links: flow.links,
   };
 };

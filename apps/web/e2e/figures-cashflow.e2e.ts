@@ -133,3 +133,18 @@ test("a node whose usual by today equals its average shows the average once", as
   const row = page.locator("tr", { hasText: "Housing" }).first();
   await expect(row.locator("td").nth(2)).toHaveText("-");
 });
+
+test("the Table has a Spent row that matches the headline, net-in rows included", async ({
+  page,
+}) => {
+  await open(page, "demo");
+  const { soFar, projected } = views(demoSnapshot());
+  expect(soFar.nodes.some((n) => n.kind === "netIn")).toBe(true);
+  await page.getByRole("button", { name: "Table", exact: true }).click();
+  const spent = page.locator("tr", { has: page.locator("th", { hasText: /^Spent$/ }) });
+  await expect(spent.locator("td").first()).toHaveText(formatNet(soFar.headline.spentCents));
+  await expect(page.getByRole("button", { name: "Spent", exact: true })).toHaveCount(0);
+  await expect(page.locator(".flow-table tbody th").last()).toHaveText("Saved");
+  await page.getByRole("button", { name: "Projected", exact: true }).click();
+  await expect(spent.locator("td").first()).toHaveText(formatNet(projected.headline.spentCents));
+});
