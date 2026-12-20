@@ -223,4 +223,19 @@ describe("setParams", () => {
     const reopened = await load("#/spending/transactions?tx=t1");
     expect(reopened.win.location.hash).toBe("#/spending/transactions?tx=t1");
   });
+
+  it("keeps a replace for a reload that started before the timer wrote it", async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+      removeItem: (k: string) => store.delete(k),
+    });
+    const first = await load();
+    first.setParams(tx("t1"), "replace");
+    first.setParams(tx("t2"), "replace");
+    vi.advanceTimersByTime(300);
+    const reloaded = await load("#/spending/transactions?tx=t1");
+    expect(reloaded.win.location.hash).toBe("#/spending/transactions?tx=t2");
+  });
 });
