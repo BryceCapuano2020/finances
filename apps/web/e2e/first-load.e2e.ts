@@ -30,7 +30,7 @@ for (const room of Object.keys(BUDGET_MS) as Room[]) {
   }) => {
     const url = baseURL ?? "";
     // Load on this machine stretches wall time. Each load is divided by how much slower a fixed
-    // CPU spin ran than when idle, measured right before and right after that load. Never below 1.
+    // CPU spin or blank page load ran than when idle, measured right before and right after that load. Never below 1.
     const check = async (
       label: string,
       load: typeof coldLoad,

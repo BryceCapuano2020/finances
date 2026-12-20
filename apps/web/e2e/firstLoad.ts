@@ -179,13 +179,40 @@ const spinMs = (iterations: number) => {
   return sum < 0 ? -1 : performance.now() - start;
 };
 
-/** How much slower this machine is than idle right now: a fixed CPU spin against its idle time. */
+// Median wall time of a blank page load and one frame on an idle machine (measured 20 to 22 ms).
+const IDLE_PROBE_MS = 21;
+const PROBE_LOADS = 7;
+
+// A page load hops between the test runner, browser and renderer processes, so busy cores delay it
+// more than they delay one CPU spin. This times a blank page load, which has the same hops.
+const probeMs = async (browser: Browser): Promise<number> => {
+  const times: number[] = [];
+  for (let i = 0; i < PROBE_LOADS; i++) {
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      const start = performance.now();
+      await page.goto("data:text/html,<p>x</p>");
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(0))));
+      times.push(performance.now() - start);
+    } finally {
+      await context.close();
+    }
+  }
+  return median(times);
+};
+
+/**
+ * How much slower this machine is than idle right now: the larger of a fixed CPU spin and a blank
+ * page load, each against its idle time. Never below 1.
+ */
 export const machineSlowdown = async (browser: Browser): Promise<number> => {
   const page = await browser.newPage();
   try {
     const times: number[] = [];
     for (let i = 0; i < 3; i++) times.push(await page.evaluate(spinMs, SPIN_ITERATIONS));
-    return Math.max(1, median(times) / IDLE_SPIN_MS);
+    const spin = median(times) / IDLE_SPIN_MS;
+    return Math.max(1, spin, (await probeMs(browser)) / IDLE_PROBE_MS);
   } finally {
     await page.close();
   }
