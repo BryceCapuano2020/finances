@@ -56,7 +56,7 @@ export const demoTransactions = (): Transaction[] => {
     if (i % 11 === 5) add(date, "card2", "Trailhead Outfitters", "shopping", -rand(3_000, 14_000));
     if (i % 3 === 0) add(date, "card1", "Metro Transit", "transit", -250);
   }
-  add("2026-12-06", "card2", "Pine Street Hardware", null, -14_800);
+  add("2026-12-08", "card2", "Pine Street Hardware", null, -14_800);
   const last = (id: string) => {
     const t = list.at(-1);
     if (t) t.id = id;
@@ -93,16 +93,16 @@ export const demoTransactions = (): Transaction[] => {
   list.at(-1)!.rawDescription = "VENMO PAYMENT RILEY CHEN";
   list.at(-1)!.reviewed = true;
   last("t-venmo");
-  add("2026-12-04", "card2", "Trailhead Outfitters Return", "shopping", 9_000);
+  add("2026-12-07", "card2", "Trailhead Outfitters Return", "shopping", 9_000);
   last("t-return");
   add("2026-09-14", "card1", "Corner Market", "groceries", -4_500);
   last("t-market-split");
   add("2026-09-15", "checking", "Lee Park", null, 4_500);
   last("t-market-lee");
-  add("2026-12-07", "card1", "Lantern Cafe", "coffee", -163);
+  add("2026-12-02", "card1", "Lantern Cafe", "coffee", -163);
   list.at(-1)!.reviewed = true;
   last("t-cafe-posted");
-  add("2026-12-07", "card1", "Lantern Cafe", "coffee", -163);
+  add("2026-12-02", "card1", "Lantern Cafe", "coffee", -163);
   last("t-cafe-pending");
   list.at(-1)!.pending = true;
   list.at(-1)!.reviewed = true;

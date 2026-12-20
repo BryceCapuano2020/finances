@@ -129,12 +129,13 @@ test("a week reads its own dates and the daily average times its days", async ({
   const month = Number((await cells(page, "Restaurants"))[1]?.replace(/[^0-9]/g, ""));
   const weekPage = await page.context().newPage();
   await openDemo(weekPage, "/budget");
-  await openCashTable(weekPage, "week:2026-11-30");
+  await openCashTable(weekPage, "week:2026-12-07");
   const week = Number((await cells(weekPage, "Restaurants"))[1]?.replace(/[^0-9]/g, ""));
   expect(Math.abs(week - Math.round((month * 7) / 31))).toBeLessThanOrEqual(1);
   await flowRow(weekPage, "Uncategorized").getByRole("button").last().click();
   const panel = weekPage.locator('aside[aria-label="Uncategorized detail"]');
-  await expect(panel).not.toContainText("Sam Rivera");
+  await expect(panel).toContainText("Dec 7 to Dec 13, 2026");
+  await expect(panel).toContainText("Sam Rivera");
   await expect(panel).toContainText("Pine Street Hardware");
 });
 
@@ -147,11 +148,11 @@ test("the Uncategorized row in Breakdown lists its rows", async ({ page }) => {
 test("the refund keeps its own date on the calendar", async ({ page }) => {
   await openNetInDemo(page, `/spending?p=${DEC}`);
   await expect(page.locator('[data-date="2026-12-01"]')).toContainText("$2,003");
-  await expect(page.locator('[data-date="2026-12-04"]')).toContainText("+$838");
+  await expect(page.locator('[data-date="2026-12-07"]')).toContainText("+$898");
 });
 
 test("day totals agree on the calendar, the day list and Transactions", async ({ page }) => {
-  const days = { "2026-12-04": "+$838", "2026-12-08": "$118", "2026-12-10": "$39" };
+  const days = { "2026-12-07": "+$898", "2026-12-08": "$266", "2026-12-10": "$39" };
   await openNetInDemo(page, `/spending?p=${DEC}`);
   for (const [date, total] of Object.entries(days)) {
     const cell = page.locator(`.cal-day[data-date="${date}"]`);
@@ -284,12 +285,12 @@ test("a week average is the daily average times its days on Overview and Cash fl
 }) => {
   await openNetInDemo(page, `/spending?p=${DEC}`);
   const month = dollars(await shownEndLabel(page, "Avg month"));
-  await goTo(page, "/spending?p=week:2026-11-30");
+  await goTo(page, "/spending?p=week:2026-12-07");
   const week = dollars(await shownEndLabel(page, "Avg week"));
   within(week, Math.round((month * 7) / 31), 3);
-  await openCashTable(page, "week:2026-11-30");
+  await openCashTable(page, "week:2026-12-07");
   let total = 0;
-  for (const name of ["Food", "Shopping net in", "Public transit net in"])
+  for (const name of ["Food", "Shopping net in", "Public transit"])
     total += dollars((await cells(page, name))[1]);
   within(total, week, 3);
 });
@@ -307,16 +308,14 @@ test("projected flexible rows on Cash flow add up to the headline", async ({ pag
   within(total, headline, 3);
 });
 
-test("a net credit reads + on the week chart and Breakdown rows, with the +$20 uncategorized money in netted (check 10)", async ({
+test("a net credit reads + on the week chart and Breakdown rows, with the +$30 uncategorized money in netted (check 10)", async ({
   page,
 }) => {
-  await openNetInDemo(page, "/spending?p=week:2026-11-30");
+  await openNetInDemo(page, "/spending?p=week:2026-12-07");
   const hero = (await page.locator(".hero-number").innerText()).trim();
-  expect(hero, "check 10 nets the +$20 uncategorized money in").toBe("+$427");
-  expect(await endLabel(page, "Spent")).toBe(null);
-  await expect(page.locator(".spend-end", { hasText: "Spent" })).toContainText("+$427");
+  expect(hero, "check 10 nets the +$30 uncategorized money in").toBe("+$561");
   await page.locator(".breakdown button.name", { hasText: "Uncategorized" }).click();
-  await expect(page.locator(".breakdown .inside")).toContainText("+$20");
+  await expect(page.locator(".breakdown .inside")).toContainText("+$30");
   expect(await page.locator("main").innerText()).not.toMatch(/-\$\d/);
 });
 

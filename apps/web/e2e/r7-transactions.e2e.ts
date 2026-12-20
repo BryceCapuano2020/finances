@@ -283,7 +283,7 @@ test.describe("r7 transactions list", () => {
   });
 
   test("a pending charge with a posted twin is listed once", async ({ page }) => {
-    await openDemo(page, `${route}?from=2026-12-07&to=2026-12-07&q=lantern`);
+    await openDemo(page, `${route}?from=2026-12-02&to=2026-12-02&q=lantern`);
     await expect(page.locator(".tx-block")).toHaveCount(1);
   });
 
