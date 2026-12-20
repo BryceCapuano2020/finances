@@ -45,8 +45,13 @@ export const budgetFor = (snapshot: Snapshot, month: IsoMonth): BudgetLine[] => 
     let carried = opening.rolloverCents;
     const start = opening.month > firstCoveredMonth ? opening.month : firstCoveredMonth;
     const openMonth = monthOf(snapshot.asOf);
+    // An opening balance typed by the owner is kept as typed until the first month rolls into it.
+    // Debt is capped at one month's plan (the latest plan, for months with none). Credit is not.
+    let cap = Math.max(opening.plannedCents, 0);
     for (let m = start; m < month && m < openMonth; m = addMonths(m, 1)) {
-      carried += (planned.get(key(categoryId, m)) ?? 0) - spentIn(categoryId, m);
+      const plan = planned.get(key(categoryId, m)) ?? 0;
+      if (plan > 0) cap = plan;
+      carried = Math.max(carried + plan - spentIn(categoryId, m), -cap);
     }
     return carried;
   };

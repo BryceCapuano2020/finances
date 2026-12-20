@@ -5,7 +5,7 @@ const group = (page: Page, name: string) => page.locator(`section.card[aria-labe
 
 test.beforeEach(async ({ page }) => openDemo(page, "/budget"));
 
-test("a bill paid by its due date shows no Late, and a bill not yet due shows nothing", async ({
+test("a bill paid by its due date shows no Late, and a bill not yet due shows Unpaid", async ({
   page,
 }) => {
   const statuses = group(page, "Bills").locator("tbody tr td:nth-child(5)");
@@ -15,9 +15,16 @@ test("a bill paid by its due date shows no Late, and a bill not yet due shows no
   ).toHaveCount(1);
   await expect(statuses.locator(".bill-late")).toHaveCount(0);
   await expect(group(page, "Bills")).not.toContainText(/\$[\d,]+ left/);
-  const upcoming = statuses.filter({ hasNot: page.locator(".bill-paid, .bill-late") });
+  const upcoming = statuses.locator(".bill-unpaid");
   expect(await upcoming.count()).toBeGreaterThan(0);
-  await expect(upcoming.first()).toHaveText("");
+  await expect(upcoming.first()).toHaveText("Unpaid");
+  const header = await group(page, "Bills").locator(".card-head .aside").innerText();
+  const amounts = [...header.matchAll(/\$([\d,]+)/g)].map((m) =>
+    Number((m[1] ?? "0").replaceAll(",", "")),
+  );
+  expect(amounts).toHaveLength(2);
+  const [paid = 0, total = 0] = amounts;
+  expect(paid).toBeLessThanOrEqual(total);
 });
 
 test("Non-monthly compares nothing against a zero average", async ({ page }) => {

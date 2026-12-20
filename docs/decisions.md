@@ -368,3 +368,8 @@ Match Monarch for now.
 - A refund keeps its plus sign (+$15). Only the tone is muted.
 - The day total counts only counted rows. Split rows and pending rows follow the same rule, and pending rows keep Pending.
 - Which rows count is `isExcluded` in `packages/core`.
+
+## Bills status and rollover debt (2026-12-20, #852, #854)
+
+- A bill with no payment shows Unpaid before its due date and Late after it. The status is never blank.
+- The Bills header counts paid per category up to its plan, so paid is a part of the total.

@@ -86,10 +86,23 @@ export const billsView = (
   };
 };
 
+interface FixedFigures {
+  spentCents: number;
+  plannedCents: number;
+  rows?: Array<{ spentCents: number; planCents: number }>;
+}
+
 export const billsCardFigures = (
-  fixed: { spentCents: number; plannedCents: number } | undefined,
+  fixed: FixedFigures | undefined,
   view: BillsView,
-): { paidCents: number; totalCents: number } => ({
-  paidCents: (fixed?.spentCents ?? 0) + view.markedPaidCents,
-  totalCents: (fixed?.plannedCents ?? 0) + view.markedCents,
-});
+): { paidCents: number; totalCents: number } => {
+  // Paid is actual charges, counted per category up to its plan, so paid is always part of total
+  // and the left figure still equals the unpaid rows.
+  const rows = fixed?.rows ?? [
+    { spentCents: fixed?.spentCents ?? 0, planCents: fixed?.plannedCents ?? 0 },
+  ];
+  return {
+    paidCents: sum(rows.map((r) => Math.min(r.spentCents, r.planCents))) + view.markedPaidCents,
+    totalCents: (fixed?.plannedCents ?? 0) + view.markedCents,
+  };
+};
