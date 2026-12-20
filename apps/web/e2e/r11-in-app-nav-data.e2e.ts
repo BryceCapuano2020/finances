@@ -45,7 +45,9 @@ test.describe("data after in-app navigation", () => {
       const cold = await (await browser.newContext()).newPage();
       await openDemo(cold, route);
       const settled = async (p: Page) => {
-        await expect(p.locator("main .skeleton, main [aria-busy=true]")).toHaveCount(0);
+        await expect(
+          p.locator("main .skeleton, main [aria-busy=true], main .list-hold"),
+        ).toHaveCount(0);
         return (await p.locator("main").innerText()).replace(/\s+/g, " ");
       };
       const expected = await settled(cold);
