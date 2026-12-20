@@ -385,8 +385,15 @@ const demoPointsOf = async (page: Page, name: ActionName, atLeast: number) => {
 const readPoints = async (page: Page, mode: Mode): Promise<ActionPoint[]> => {
   if (mode === "demo") return demoPoints(page);
   await page.waitForTimeout(SETTLE_WAIT_MS);
+  const before = beacons.length;
   await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
-  await page.waitForTimeout(100);
+  // The flush sends its batch through the route handler, which runs after this call returns. Wait
+  // for the batch to arrive instead of for a fixed 100 ms. An empty queue sends nothing, so the
+  // wait ends at its timeout and the read goes on with what is there.
+  await expect
+    .poll(() => beacons.length, { timeout: POINTS_WAIT_MS })
+    .toBeGreaterThan(before)
+    .catch(() => undefined);
   return [...beacons];
 };
 
