@@ -22,7 +22,7 @@ describe("call", () => {
     ["an unknown style", "format", '{"cents":1,"style":"x"}', "Unknown style: x"],
     ["missing cents", "format", '{"style":"dollars"}', "cents must be a number"],
     ["a missing time zone", "today", "{}", "timeZone must be a string"],
-    ["a missing snapshot", "rooms", '{"today":"2030-12-10"}', "snapshot must be an object"],
+    ["a missing snapshot", "rooms", '{"today":"2026-12-10"}', "snapshot must be an object"],
     ["a bad date", "rooms", '{"snapshot":{},"today":"soon"}', "today must be YYYY-MM-DD"],
   ])("reports %s as an error", (_, method, input, error) => {
     expect(JSON.parse(call(method, input))).toEqual({ error });
@@ -31,7 +31,7 @@ describe("call", () => {
   test.each([
     ["invalid JSON", "version", "{"],
     ["a bad time zone", "today", '{"timeZone":"Nowhere/No"}'],
-    ["a broken snapshot", "rooms", '{"snapshot":{},"today":"2030-12-10"}'],
+    ["a broken snapshot", "rooms", '{"snapshot":{},"today":"2026-12-10"}'],
   ])("never throws on %s", (_, method, input) => {
     expect(JSON.parse(call(method, input))).toEqual({ error: expect.any(String) });
   });

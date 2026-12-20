@@ -1,6 +1,6 @@
 import { DEMO_TODAY, demoSnapshot } from "@finances/core";
 
-export const PINNED_NOW = "2030-12-11T03:00:00Z";
+export const PINNED_NOW = "2026-12-11T03:00:00Z";
 
 export const inputs: Record<string, () => object> = {
   version: () => ({}),
