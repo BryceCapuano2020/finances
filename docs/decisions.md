@@ -346,7 +346,6 @@ Match Monarch for now.
 
 - Cmd+Z undoes only while the Undo toast shows. The shortcut sheet says so. There is no undo history.
 
-
 ## Group by Category on Transactions (2026-12-20, issue 639, relayed by the lead)
 
 Match Monarch.
