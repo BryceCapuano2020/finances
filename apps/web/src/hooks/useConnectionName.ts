@@ -14,6 +14,7 @@ export const useConnectionName = (id: string | null, skip: boolean): string | nu
       : getJson<AgentConnection[]>("/api/connections");
     list.then(
       (items) => {
+        if (!Array.isArray(items)) return;
         const match = items.find((c) => c.id === id);
         if (live && match) setFound({ id, name: match.client_name });
       },
