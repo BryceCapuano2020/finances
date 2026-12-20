@@ -24,7 +24,7 @@ const netWorthCents = (snapshot: Snapshot) =>
 
 // The headline's spent figure without the usual line, the projection or anything else. Cheap
 // enough to derive on a hover.
-export const spentCents = (snapshot: Snapshot, today: IsoDate): number =>
+export const headlineSpentCents = (snapshot: Snapshot, today: IsoDate): number =>
   periodSpentCents(includedFlexible(snapshot), periodOf("month", today), today);
 
 export const headlineFigures = (

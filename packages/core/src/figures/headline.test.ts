@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { addDays } from "../dates.ts";
 import { DEMO_TODAY, demoSnapshot } from "../demo/index.ts";
-import { headlineFigures, spentCents } from "./headline.ts";
+import { headlineFigures, headlineSpentCents } from "./headline.ts";
 
 test("pins the headline figures of the demo month", () => {
   expect(headlineFigures(demoSnapshot(), DEMO_TODAY, addDays(DEMO_TODAY, -365))).toEqual({
@@ -46,7 +46,7 @@ test("reads the spent figure alone as the headline does", () => {
   const refund = { ...template, id: "t-big-refund", amountCents: 500_000 };
   const refunded = { ...snapshot, transactions: [...snapshot.transactions, refund] };
   for (const s of [snapshot, refunded]) {
-    expect(spentCents(s, DEMO_TODAY)).toBe(
+    expect(headlineSpentCents(s, DEMO_TODAY)).toBe(
       headlineFigures(s, DEMO_TODAY, addDays(DEMO_TODAY, -365)).spentCents,
     );
   }

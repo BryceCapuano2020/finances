@@ -1,4 +1,4 @@
-import { type PaybackLink, spentCents } from "@finances/core";
+import { headlineSpentCents, type PaybackLink } from "@finances/core";
 import { coreSnapshot, type Snapshot } from "../../lib/merchant.ts";
 import type { ReviewItem, ReviewTransaction } from "./contract.ts";
 import type { Command } from "./keys.ts";
