@@ -19,14 +19,22 @@ test.describe("transactions", () => {
   test("search finds a category name and an amount", async ({ page }) => {
     const search = page.getByRole("searchbox", { name: "Search" });
     await search.fill("Groceries");
-    await expect(page.locator(".tx-block").first()).toBeVisible();
+    // Wait for the filtered list itself. Without this the first row can still be from the
+    // unfiltered list while the deferred query catches up under load.
+    await expect(page.locator(".tx-block").first()).toContainText("Corner Market");
     await scrollListToEnd(page);
     await expect(page.locator(".tx-block:not(:has-text('Corner Market'))")).toHaveCount(0);
     await page.evaluate(() => window.scrollTo(0, 0));
-    const figure = page.locator(".tx-block .num.r").first();
-    await expect.poll(() => figure.innerText()).not.toBe("");
-    const amount = (await figure.innerText()).replace("-", "");
+    const first = page.locator(".tx-block").first();
+    await expect(first).toContainText("Corner Market");
+    // Read only the amount: a row with a payback adds a Net line under it, and WebKit can
+    // report innerText as empty while the row lays out, so match the text content instead.
+    const figure = first.locator(".num.r");
+    await expect(figure).toHaveText(/\$[\d,]+(?:\.\d{2})?/);
+    const amount = /\$[\d,]+(?:\.\d{2})?/.exec((await figure.textContent()) ?? "")?.[0] ?? "";
+    expect(amount).not.toBe("");
     await search.fill(`-${amount}`);
+    await expect(search).toHaveValue(`-${amount}`);
     await expect(page.locator(".tx-block").first()).toContainText(amount);
   });
 
