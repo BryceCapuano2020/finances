@@ -16,6 +16,49 @@ test.describe("transactions", () => {
     await expect(open).toHaveCount(rows - 1);
   });
 
+  test("an excluded row gets a quiet tag and a muted amount, and Undo restores it", async ({
+    page,
+  }) => {
+    const charge = page.locator(".tx-block:not(.pending)", {
+      has: page.locator(".num.r:not(.pos):not(.muted)"),
+    });
+    const first = charge.first();
+    const id = (await first.getAttribute("data-tx-id")) ?? "";
+    const block = page.locator(`[data-tx-id="${id}"]`);
+    const head = page.locator("section", { has: block }).locator(".day-head");
+    const dayBefore = (await head.textContent()) ?? "";
+    await block.locator(".tx-main").click();
+    await page.locator(".panel-toggles .check-btn", { hasText: "Hide from reports" }).click();
+    await expect(page.locator(".toast")).toContainText("Excluded");
+    await expect(block.getByText("Excluded", { exact: true })).toBeVisible();
+    await expect(block.locator(".num.r")).toHaveClass(/muted/);
+    await expect(head).not.toHaveText(dayBefore);
+    await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
+    await expect(block.getByText("Excluded", { exact: true })).toHaveCount(0);
+    await expect(block.locator(".num.r")).not.toHaveClass(/muted/);
+    await expect(head).toHaveText(dayBefore);
+  });
+
+  test("an excluded pending row keeps Pending, and a refund keeps its plus", async ({ page }) => {
+    const hide = async (id: string) => {
+      await page.locator(`[data-tx-id="${id}"] .tx-main`).click();
+      await page.locator(".panel-toggles .check-btn", { hasText: "Hide from reports" }).click();
+      await expect(page.locator(".toast")).toContainText("Excluded");
+      await page.keyboard.press("Escape");
+    };
+    const pendingId =
+      (await page.locator(".tx-block.pending").first().getAttribute("data-tx-id")) ?? "";
+    await hide(pendingId);
+    const pending = page.locator(`[data-tx-id="${pendingId}"]`);
+    await expect(pending.getByText("Pending", { exact: true })).toBeVisible();
+    await expect(pending.getByText("Excluded", { exact: true })).toBeVisible();
+    const refund = page.locator('[data-tx-id="t-deposit"]');
+    await hide("t-deposit");
+    await expect(refund.getByText("Excluded", { exact: true })).toBeVisible();
+    await expect(refund.locator(".num.r")).toHaveText(/^\+\$/);
+    await expect(refund.locator(".num.r")).toHaveClass(/muted/);
+  });
+
   test("search finds a category name and an amount", async ({ page }) => {
     const search = page.getByRole("searchbox", { name: "Search" });
     await search.fill("Groceries");

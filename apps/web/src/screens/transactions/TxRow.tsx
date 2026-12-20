@@ -1,4 +1,4 @@
-import type { Category, NetCost } from "@finances/core";
+import { type Category, isExcluded, type NetCost } from "@finances/core";
 import { memo } from "react";
 import { formatCents } from "../../lib/format.ts";
 import type { Transaction } from "../../lib/merchant.ts";
@@ -47,7 +47,14 @@ export const TxRow = memo(
     onPick: (tx: Transaction, category: Category) => void;
     onClosePicker: () => void;
   }) => {
-    const amount = txAmount(tx, category, isTransfer, shownAsNet ? undefined : shownCents);
+    const excluded = isExcluded(tx);
+    const amount = txAmount(
+      tx,
+      category,
+      isTransfer,
+      shownAsNet ? undefined : shownCents,
+      excluded,
+    );
     const counted = shownCents === undefined ? undefined : shownAsNet ? "net" : "amount";
     const { title } = useRowTitle(tx);
     return (
@@ -85,6 +92,7 @@ export const TxRow = memo(
               />
               <TxTitle tx={tx} />
               {tx.pending ? <span className="tag">Pending</span> : null}
+              {excluded ? <span className="tag quiet">Excluded</span> : null}
               {isTransfer && category?.kind !== "transfer" ? (
                 <span className="tag quiet">Transfer</span>
               ) : null}

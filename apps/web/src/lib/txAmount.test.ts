@@ -32,3 +32,13 @@ describe("txAmount", () => {
     expect(txAmount(tx(-10000), kind("transfer"), false).tone).toBe("muted");
   });
 });
+
+describe("txAmount excluded", () => {
+  it("mutes the amount and keeps the sign", () => {
+    expect(txAmount(tx(1500), kind("expense"), false, undefined, true)).toEqual({
+      text: "+$15",
+      tone: "muted",
+    });
+    expect(txAmount(tx(-1250), kind("expense"), false, undefined, true).tone).toBe("muted");
+  });
+});
