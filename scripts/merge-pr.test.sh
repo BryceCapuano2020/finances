@@ -159,4 +159,31 @@ sleep 0.2
 expect "cleanup stops a server left running in the run's worktree" "$(kill -0 $stray 2>/dev/null && echo alive || echo stopped)" stopped
 expect "cleanup leaves other servers running" "$(kill -0 $other 2>/dev/null && echo alive || echo stopped)" alive
 kill $other 2>/dev/null; rm -rf "$other_dir"
+eval "$(sed -n '/^unit_specs()/,/^}/p; /^check_part()/,/^}/p' "$here/merge-pr.sh")"
+check_alone() {
+  (
+    work="$tmp/cw" logbase="$tmp/cw/log"
+    mkdir -p "$work/packages/core" "$work/scripts"
+    echo '{"scripts":{"test":"vitest run && echo rest-ran >>../../ran"}}' >"$work/packages/core/package.json"
+    : >"$work/ran"
+    npm() {
+      case "$*" in
+        "run check") printf '\033[31m FAIL \033[39m src/s.test.ts > scale > in time\n      Tests  1 failed | 9 passed (10)\nnpm error location /tmp/x/packages/core\n%s' "$extra" >"$logbase.check.log"; return 1 ;;
+        "run build") echo build >>"$work/ran" ;;
+      esac
+    }
+    npx() { echo "$PWD $*" >>"$work/ran"; $alone_passes; }
+    bash() { echo "bash $*" >>"$work/ran"; }
+    node() { command node "$@"; }
+    check_part >/dev/null 2>&1 && echo pass || echo fail
+  )
+}
+alone_passes=true extra=""
+expect "a unit test that fails under load and passes alone passes check" "$(check_alone)" pass
+expect "check reruns the rest of the workspace test, the script tests and the build" "$(grep -c 'rest-ran\|scripts/merge-pr.test.sh\|^build' "$tmp/cw/ran")" 3
+expect "check runs the failed file alone in its workspace" "$(grep -c 'packages/core vitest run src/s.test.ts' "$tmp/cw/ran")" 1
+alone_passes=false
+expect "a unit test that fails alone fails check" "$(check_alone)" fail
+alone_passes=true extra=$'npm error location /tmp/x/apps/api\n'
+expect "a workspace that failed without a failed test fails check" "$(check_alone)" fail
 exit $fails
