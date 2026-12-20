@@ -78,6 +78,7 @@ resolve() {
   [ "$2" = merged ] || $dry || status "$1" "$2" "$3" || true
 }
 
+stop_strays() { pkill -f -- "$1-e2e" 2>/dev/null || true; }
 cleanup() {
   code=$?
   trap - EXIT
@@ -86,6 +87,7 @@ cleanup() {
   local head
   for head in $pending; do resolve "$head" failure "Local CI did not pass"; done
   if [ -n "$work" ]; then
+    stop_strays "$work"
     git -C "$root" worktree remove --force "$work" 2>/dev/null || rm -rf "$work"
     rm -rf "$work-e2e" "$work-e2e2"
   fi
