@@ -422,8 +422,10 @@ const measure = async (page: Page, mode: Mode, name: ActionName, scenario: Scena
     need,
   );
   const metric = measuredMetric(mode);
-  const found = points.filter((p) => p.action === name).map((p) => p[metric]);
-  const durations = points.filter((p) => p.action === name).map((p) => p.durationMs);
+  // A scenario that needs request points counts only those: a keyup alone sends nothing.
+  const counted = points.filter((p) => p.action === name && (need === 0 || p.requests > 0));
+  const found = counted.map((p) => p[metric]);
+  const durations = counted.map((p) => p.durationMs);
   const unrecorded = Array.from(
     { length: Math.max(0, RUNS - found.length) },
     () => EVENT_DURATION_THRESHOLD_MS,
