@@ -14,11 +14,11 @@ import { expect, type Page, test } from "@playwright/test";
 import { openDemo, pick } from "./helpers.ts";
 
 const demo = demoSnapshot();
-const MONTH = "month:2030-12-01";
+const MONTH = `month:${DEMO_TODAY.slice(0, 7)}-01`;
 const PERIODS: [string, string][] = [
   ["Month", MONTH],
-  ["Week", "week:2030-12-09"],
-  ["Year", "year:2030-01-01"],
+  ["Week", `week:${periodOf("week", DEMO_TODAY).start}`],
+  ["Year", `year:${DEMO_TODAY.slice(0, 4)}-01-01`],
 ];
 
 const rangeOf = (p: string) => {
