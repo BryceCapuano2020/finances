@@ -48,14 +48,16 @@ export const TxRow = memo(
     onClosePicker: () => void;
   }) => {
     const excluded = isExcluded(tx);
+    // Core gives a figure for every row that counts toward its heading. A row without one does not.
+    const uncounted = shownCents === undefined;
     const amount = txAmount(
       tx,
       category,
       isTransfer,
       shownAsNet ? undefined : shownCents,
-      excluded,
+      excluded || uncounted,
     );
-    const counted = shownCents === undefined ? undefined : shownAsNet ? "net" : "amount";
+    const counted = uncounted ? "none" : shownAsNet ? "net" : "amount";
     const { title } = useRowTitle(tx);
     return (
       <div

@@ -161,6 +161,17 @@ describe("dayTotals", () => {
     expect(shown.rows.has("pay")).toBe(false);
   });
 
+  it("gives no figure to a person payment, so the rows shown add up to the day", () => {
+    const list = [
+      at("lunch", -2_000),
+      at("dana", 4_000, { categoryId: null, providerCategory: "TRANSFER_IN_OTHER_TRANSFER_IN" }),
+    ];
+    const shown = dayTotals(snap(list), list);
+    expect(shown.rows.has("dana")).toBe(false);
+    const counted = list.flatMap((t) => shown.rows.get(t.id) ?? []);
+    expect(-counted.reduce((a, b) => a + b, 0)).toBe(shown.totals.get(DAY));
+  });
+
   it("shows the counted part of a charge with a payback and marks it partial", () => {
     const list = [at("gear", -10_040), at("friend", 4_500, { categoryId: null }), at("cafe", -360)];
     const links = [{ id: "l", chargeId: "gear", paybackId: "friend", confirmed: true }];

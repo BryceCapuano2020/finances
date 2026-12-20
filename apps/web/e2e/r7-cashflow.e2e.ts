@@ -120,6 +120,14 @@ test.describe("cash flow round 7", () => {
     await expect(panel.getByTestId("tx-count")).not.toHaveText("0");
   });
 
+  test("849: the table lists Uncategorized once", async ({ page }) => {
+    await open(page);
+    await page.getByRole("button", { name: "Categories" }).click();
+    await page.getByRole("button", { name: "Table" }).click();
+    const names = await page.locator(".flow-table tbody th").allInnerTexts();
+    expect(names.filter((name) => name === "Uncategorized")).toHaveLength(1);
+  });
+
   test("table rows open the panel and each category sits under its group", async ({ page }) => {
     await open(page);
     await page.getByRole("button", { name: "Categories" }).click();

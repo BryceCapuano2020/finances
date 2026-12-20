@@ -211,3 +211,28 @@ test("check 11 at phone width: the row keeps the same paid back and net", async 
   await expect(row.locator(".chip")).toHaveText("Paid back $45");
   await expect(row.locator(".net-line")).toHaveText("Net$75");
 });
+
+test("847: a person payment that does not count looks different, so a day adds up", async ({
+  page,
+}) => {
+  await openDemo(page, "/spending/transactions");
+  const section = page.locator('main .card section[aria-label="2030-12-09"]');
+  const dana = section.locator('[data-tx-id="t-dana"]');
+  await expect(dana).toHaveAttribute("data-counted", "none");
+  await expect(dana.locator(".num.r")).toHaveClass(/muted/);
+  const counted = section.locator('[data-tx-id]:not([data-counted="none"])');
+  const ids = await counted.evaluateAll((els) => els.map((el) => el.getAttribute("data-tx-id")));
+  const day = dayTotals(
+    snapshot,
+    snapshot.transactions.filter((t) => t.date === "2030-12-09"),
+  );
+  const sum = ids.reduce((total, id) => total - (day.rows.get(id ?? "") ?? 0), 0);
+  expect(sum).toBe(day.totals.get("2030-12-09"));
+  await expect(section.locator(".day-head .num")).toHaveText(formatNet(sum));
+});
+
+test("847: in Group by Category an uncounted row is marked the same way", async ({ page }) => {
+  await openDemo(page, "/spending/transactions?group=category");
+  const group = page.locator('main .card section[aria-label="Uncategorized"]');
+  await expect(group.locator('[data-tx-id="t-dana"]')).toHaveAttribute("data-counted", "none");
+});
