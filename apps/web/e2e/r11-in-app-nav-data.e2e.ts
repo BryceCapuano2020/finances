@@ -42,13 +42,18 @@ test.describe("data after in-app navigation", () => {
 
   for (const route of ["/wealth", "/settings/connections", "/settings/agents"]) {
     test(`${route} matches a cold load after in-app navigation`, async ({ page, browser }) => {
-      const cold = await (await browser.newContext()).newPage();
+      const coldContext = await browser.newContext();
+      const cold = await coldContext.newPage();
       await openDemo(cold, route);
+      // Agents holds its list space with .list-hold while it loads, so wait on that too.
       const settled = async (p: Page) => {
-        await expect(p.locator("main .skeleton, main [aria-busy=true]")).toHaveCount(0);
+        await expect(
+          p.locator("main .skeleton, main [aria-busy=true], main .list-hold"),
+        ).toHaveCount(0);
         return (await p.locator("main").innerText()).replace(/\s+/g, " ");
       };
       const expected = await settled(cold);
+      await coldContext.close();
       await openDemo(page, "/spending");
       await goTo(page, route);
       await expect.poll(() => settled(page)).toBe(expected);
