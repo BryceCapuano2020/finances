@@ -18,9 +18,9 @@ describe("nextCursor", () => {
 });
 
 describe("upcoming", () => {
-  it("lists open items after the cursor, then the ones skipped before it", () => {
-    expect(upcoming([false, false, false, false], 2)).toEqual([3, 0, 1]);
-    expect(upcoming([false, true, false, false], 2)).toEqual([3, 0]);
+  it("lists open items after the cursor only", () => {
+    expect(upcoming([false, false, false, false], 2)).toEqual([3]);
+    expect(upcoming([false, true, false, false], 1)).toEqual([2, 3]);
   });
 
   it("is empty when nothing else is open", () => {
@@ -33,10 +33,11 @@ describe("nextUp", () => {
   const table: [string, boolean[], number, number[]][] = [
     ["four after the cursor", open(8), 1, [2, 3, 4, 5]],
     ["from the first card", open(8), 0, [1, 2, 3, 4]],
-    ["fewer remain", open(4), 1, [2, 3, 0]],
-    ["wraps to skipped items only after the end", open(6), 4, [5, 0, 1, 2]],
+    ["fewer remain", open(4), 1, [2, 3]],
+    ["does not wrap past the end", open(6), 4, [5]],
+    ["empty on the last card", open(6), 5, []],
     ["skips resolved items", [false, true, false, true, false, false, false], 0, [2, 4, 5, 6]],
-    ["never lists the current card", [false, false], 1, [0]],
+    ["never lists the current card", [false, false], 0, [1]],
     ["empty when nothing else is open", [true, false, true], 1, []],
     ["empty with one item", open(1), 0, []],
   ];
@@ -46,16 +47,23 @@ describe("nextUp", () => {
 
   it("first entry is where the next key goes", () => {
     const done = [false, true, false, false, true, false];
-    for (let from = 0; from < done.length; from++) {
+    for (let from = 0; from < done.length - 1; from++) {
       expect(nextUp(done, from)[0]).toBe(nextCursor(done, from) ?? undefined);
     }
   });
 
-  it("does not grow when the cursor advances without acting", () => {
+  it("returns no index before the cursor", () => {
+    const done = [false, false, true, false, false];
+    for (let from = 0; from < done.length; from++) {
+      for (const index of nextUp(done, from)) expect(index).toBeGreaterThan(from);
+    }
+  });
+
+  it("holds four while that many remain, then shrinks without wrapping", () => {
     const done = open(9);
     let from = 0;
     for (let i = 0; i < 8; i++) {
-      expect(nextUp(done, from)).toHaveLength(4);
+      expect(nextUp(done, from)).toHaveLength(Math.min(4, 8 - from));
       from = nextCursor(done, from) ?? from;
     }
   });
