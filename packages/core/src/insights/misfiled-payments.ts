@@ -44,7 +44,7 @@ export const misfiledPayments: Detector = (snapshot) => {
       severity: "act",
       label: item.merchant,
       title: `${formatDollars(amount)} payment to ${issuer.institution} filed as ${category.name}`,
-      detail: `The merchant matches your ${issuer.institution} card. A card payment belongs under transfers.`,
+      detail: `The merchant matches the ${issuer.institution} card. A card payment belongs under transfers.`,
       figures: [
         { label: "Amount", cents: amount },
         { label: "Category", value: category.name },

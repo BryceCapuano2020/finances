@@ -26,7 +26,7 @@ export const idleCash: Detector = (snapshot) => {
       label: "Idle cash",
       link: "/accounts",
       title: `${formatDollars(idle)} idle cash could earn ${formatDollars(missed)} a month`,
-      detail: `Cash above your ${formatDollars(buffer)} buffer target is not working for you. At ${REFERENCE_APY * 100}% APY it would earn about ${formatDollars(missed)} a month.`,
+      detail: `Cash above the ${formatDollars(buffer)} buffer target is not working for you. At ${REFERENCE_APY * 100}% APY it would earn about ${formatDollars(missed)} a month.`,
       figures: [
         { label: "Cash", cents: total },
         { label: "Buffer target", cents: buffer },
