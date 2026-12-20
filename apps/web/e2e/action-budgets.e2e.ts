@@ -144,7 +144,14 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
     reviewScenario(
       andBack(async (page) => {
         const before = await title(page).innerText();
-        await page.locator(".rv-pick:not(.on)").first().click();
+        // Same guard as reviewClick: alternate sides so a fast pick, undo, pick is not a double tap.
+        const pick = page.locator(".rv-pick:not(.on)").first();
+        const box = await pick.boundingBox();
+        if (!box) throw new Error("pick button has no box");
+        clickSide = 1 - clickSide;
+        await pick.click({
+          position: { x: box.width * (clickSide ? 0.8 : 0.2), y: box.height / 2 },
+        });
         await expect(title(page)).not.toHaveText(before);
       }),
     ),
