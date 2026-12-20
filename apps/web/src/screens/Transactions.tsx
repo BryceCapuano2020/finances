@@ -495,7 +495,7 @@ export const Transactions = () => {
           ))}
           {tip.spot ? <MerchantTip spot={tip.spot} /> : null}
           {rendered.all ? null : <GrowSentinel key={rendered.rows} onNear={rendered.grow} />}
-          {!done && rendered.all ? (
+          {!done && rendered.all && transactions.length > 0 ? (
             <div className="pad">
               <button type="button" className="btn ghost" disabled={loading} onClick={loadMore}>
                 {loading ? "Loading" : "Load older transactions"}

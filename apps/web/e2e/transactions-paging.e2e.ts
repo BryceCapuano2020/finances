@@ -19,7 +19,11 @@ const rowsFrom = (start: number, count: number) => {
 const showAll = async (page: Page) => {
   const button = page.getByRole("button", { name: "Load older transactions" });
   await expect(async () => {
-    await page.locator(".tx-block").last().scrollIntoViewIfNeeded();
+    // Playwright's scrollIntoViewIfNeeded does not move the page in WebKit here.
+    await page
+      .locator(".tx-block")
+      .last()
+      .evaluate((el) => el.scrollIntoView({ block: "end" }));
     await expect(button).toBeVisible({ timeout: 500 });
   }).toPass();
   return button;
@@ -85,4 +89,33 @@ test("an edit made while an older page loads survives the page", async ({ page }
   await expect(page.locator('[data-tx-id="row-0519"]')).toHaveCount(1);
   await expect(moved).toHaveCount(1);
   await expect(row).toHaveCount(1);
+});
+
+test("Load older stays hidden until the first page is in, then pages with a cursor", async ({
+  page,
+}) => {
+  const first = rowsFrom(0, PAGE);
+  const last = first.at(-1);
+  if (!last) throw new Error("no rows");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const cursors: string[] = [];
+  const older = page.getByRole("button", { name: "Load older transactions" });
+  await openLive(page, "/spending/transactions", {
+    "GET /api/transactions": async (r) => {
+      const before = new URL(r.request().url()).searchParams.get("before");
+      if (!before) {
+        await held;
+        return r.fulfill({ json: first });
+      }
+      cursors.push(before);
+      return r.fulfill({ json: rowsFrom(PAGE, 20) });
+    },
+  });
+  await expect(older).toHaveCount(0);
+  release();
+  await (await showAll(page)).click();
+  await expect.poll(() => cursors).toEqual([`${last.date}|${last.id}`]);
 });
