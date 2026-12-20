@@ -92,7 +92,7 @@ export const TxRow = memo(
               />
               <TxTitle tx={tx} />
               {tx.pending ? <span className="tag">Pending</span> : null}
-              {excluded ? <span className="tag quiet">Excluded</span> : null}
+              {excluded ? <span className="tag quiet excluded">Excluded</span> : null}
               {isTransfer && category?.kind !== "transfer" ? (
                 <span className="tag quiet">Transfer</span>
               ) : null}
