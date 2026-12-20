@@ -19,7 +19,11 @@ const rowsFrom = (start: number, count: number) => {
 const showAll = async (page: Page) => {
   const button = page.getByRole("button", { name: "Load older transactions" });
   await expect(async () => {
-    await page.locator(".tx-block").last().scrollIntoViewIfNeeded();
+    // Playwright's scrollIntoViewIfNeeded does not move the page in WebKit here.
+    await page
+      .locator(".tx-block")
+      .last()
+      .evaluate((el) => el.scrollIntoView({ block: "end" }));
     await expect(button).toBeVisible({ timeout: 500 });
   }).toPass();
   return button;
