@@ -119,7 +119,7 @@ export const useReview = () => {
       for (const b of entry.befores)
         await editSnapshot(
           (s) => applyTxPatch(s, b.id, b.before as TxPatch),
-          () => writeTransaction(b.id, b.before),
+          () => writeTransaction(b.id, b.before, true),
         );
       await entry.extraUndo?.();
       go(entry.index);
