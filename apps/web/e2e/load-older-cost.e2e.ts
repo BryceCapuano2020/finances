@@ -79,6 +79,7 @@ const work = async (cdp: CDPSession) => {
     LayoutDuration: get("LayoutDuration"),
     RecalcStyleDuration: get("RecalcStyleDuration"),
     ScriptDuration: get("ScriptDuration"),
+    ThreadTime: get("ThreadTime"),
   };
 };
 
@@ -130,13 +131,19 @@ test("Load older keeps one ResizeObserver and every loaded row mounted", async (
     const after = await work(cdp);
     tasks.push(Math.round((after.TaskDuration - before.TaskDuration) * 1000));
     scripts.push(Math.round((after.ScriptDuration - before.ScriptDuration) * 1000));
+    // Layout and style time is wall-clock, so a core taken by another process stretches it.
+    // Scaling by the share of the click's main-thread task time that was spent on the CPU
+    // takes that stretch out.
+    const onCpu =
+      (after.ThreadTime - before.ThreadTime) / (after.TaskDuration - before.TaskDuration);
     layout.push(
       Math.round(
         (after.LayoutDuration -
           before.LayoutDuration +
           after.RecalcStyleDuration -
           before.RecalcStyleDuration) *
-          1000,
+          1000 *
+          Math.min(onCpu, 1),
       ),
     );
     // Style and layout of the whole mounted list, forced the same way after every click.
@@ -162,7 +169,8 @@ test("Load older keeps one ResizeObserver and every loaded row mounted", async (
   expect(made.at(-1)).toBeLessThanOrEqual(4);
   // Style and layout work per click must not grow with the rows already loaded. It grew when
   // `:has()` rules on `body`, `.shell` and `main` made the browser rescan the whole list for
-  // every row added. Each click's cost runs from the click until every fetched row is rendered.
+  // every row added. Each click's cost runs from the click until every fetched row is rendered,
+  // and counts only the time the main thread was on the CPU.
   // Other processes stretch some clicks and not others, so the middle of three clicks at each
   // end is compared, not one slow or lucky click. Real growth lifts every later click, so it
   // still shows. The 20 ms is timer resolution.
