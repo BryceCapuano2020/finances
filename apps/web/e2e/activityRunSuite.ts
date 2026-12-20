@@ -263,15 +263,18 @@ export const defineActivityRunTests = () => {
           w.shownAt = performance.now();
         }).observe(document, { childList: true, subtree: true });
       });
-      await openLive(page, "/settings/activity", {
-        "GET /api/changes": (r) => {
-          return r.fulfill({ json: { batches, next: null } });
+      await openLive(
+        page,
+        "/settings/activity",
+        {
+          "GET /api/changes": (r) => r.fulfill({ json: { batches, next: null } }),
+          "POST /api/changes/sessions/run1/undo": async (r) => {
+            await new Promise((resolve) => setTimeout(resolve, 600));
+            return r.fulfill({ json: { batches: [], skipped: [] } });
+          },
         },
-        "POST /api/changes/sessions/run1/undo": async (r) => {
-          await new Promise((resolve) => setTimeout(resolve, 600));
-          return r.fulfill({ json: { batches: [], skipped: [] } });
-        },
-      });
+        "shifted",
+      );
       const undo = session(page, "run1").getByRole("button", { name: /^Undo session/ });
       await undo.waitFor();
       shown.push(
