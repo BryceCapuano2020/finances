@@ -89,7 +89,7 @@ for (const width of [1440, 390]) {
           const s = getComputedStyle(el);
           return [s.color, s.fontWeight, s.fontSize, s.letterSpacing];
         });
-      expect(look).toEqual(["rgb(138, 132, 122)", "500", "12px", "normal"]);
+      expect(look).toEqual(["rgb(107, 102, 92)", "500", "12px", "normal"]);
     }
   });
 }

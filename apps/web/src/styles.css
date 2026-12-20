@@ -8,10 +8,10 @@
   --line-faint: #f0ede7;
   --text: #1d1b18;
   --text-2: #5c574f;
-  --text-3: #8a847a;
+  --text-3: #6b665c;
   --accent: #c8961e;
   --accent-ink: #6e510c;
-  --accent-text: #82600e;
+  --accent-text: #7a5a0c;
   --on-accent: #16130e;
   --accent-line: #a37812;
   --accent-soft: #efe0bf;
@@ -20,6 +20,7 @@
   --neg: #c4352b;
   --neg-soft: #fbe6e3;
   --caution: #c2410c;
+  --caution-text: #b23a0a;
   --caution-soft: #fde7d9;
   --chart-1: #257de0;
   --chart-2: #f47230;
@@ -171,7 +172,7 @@ button.chip:not([aria-pressed="true"], .accent, .pos, .neg, .caution, .chip-grou
   color: var(--text-2);
 }
 .caution {
-  color: var(--caution);
+  color: var(--caution-text);
 }
 .small {
   font-size: 12px;
@@ -394,7 +395,7 @@ main > * {
 }
 .chip.caution {
   background: var(--caution-soft);
-  color: var(--caution);
+  color: var(--caution-text);
 }
 .chip.dashed {
   background: transparent;
@@ -1147,13 +1148,13 @@ button.chip[aria-pressed="true"] {
 }
 .rule-status {
   font-size: 12px;
-  color: var(--caution);
+  color: var(--caution-text);
   white-space: nowrap;
 }
 .rule-flag {
   display: inline-flex;
   margin-right: var(--s2);
-  color: var(--caution);
+  color: var(--caution-text);
   vertical-align: middle;
 }
 .panel-rule {
@@ -1270,7 +1271,7 @@ button.chip[aria-pressed="true"] {
 .rule-issue {
   grid-column: 2 / 3;
   font-size: 12px;
-  color: var(--caution);
+  color: var(--caution-text);
 }
 .rule-remove {
   cursor: pointer;
@@ -2752,11 +2753,11 @@ h1:focus {
 }
 .sync-pill.stale {
   background: var(--caution-soft);
-  color: var(--caution);
+  color: var(--caution-text);
 }
 .sync-pill.stale:hover {
   background: color-mix(in srgb, var(--caution) 18%, var(--surface));
-  color: var(--caution);
+  color: var(--caution-text);
 }
 .sync-pill.stale .sync-dot {
   background: var(--caution);
@@ -2800,7 +2801,7 @@ h1:focus {
   padding: var(--s1) var(--s3);
   border-radius: var(--r-sm);
   background: var(--caution-soft);
-  color: var(--caution);
+  color: var(--caution-text);
   font-size: 12px;
   pointer-events: none;
 }
@@ -4622,7 +4623,7 @@ tr:focus-within .account-actions .btn.icon-only,
   display: inline-flex;
   align-items: center;
   gap: var(--s1);
-  color: var(--caution);
+  color: var(--caution-text);
 }
 .bill-state {
   display: inline-flex;
@@ -4633,7 +4634,7 @@ tr:focus-within .account-actions .btn.icon-only,
   color: var(--pos);
 }
 .bill-state.late {
-  color: var(--caution);
+  color: var(--caution-text);
 }
 .month-title {
   gap: var(--s2);

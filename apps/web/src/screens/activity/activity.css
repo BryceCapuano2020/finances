@@ -115,7 +115,7 @@
 }
 .act-chip.skipped {
   background: var(--caution-soft);
-  color: var(--caution);
+  color: var(--caution-text);
 }
 .act-skipnote {
   padding: 0 var(--s2) var(--s2) 84px;
@@ -433,10 +433,10 @@
 }
 .act-ico.paused {
   background: transparent;
-  color: var(--caution);
+  color: var(--caution-text);
 }
 .act-state {
-  color: var(--caution);
+  color: var(--caution-text);
   font-size: 13px;
 }
 .act-paused-list {
