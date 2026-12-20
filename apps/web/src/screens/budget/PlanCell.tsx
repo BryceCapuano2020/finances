@@ -123,7 +123,7 @@ export const PlanCell = ({
       data-length={shown.length > 9 ? "longer" : shown.length > 7 ? "long" : undefined}
       {...action("budget.set-planned")}
       data-plan-for={name}
-      aria-label={cents > 0 ? `${shown}, edit plan for ${name}` : `Set plan for ${name}`}
+      aria-label={cents > 0 ? `Edit plan for ${name}, ${shown}` : `Set plan for ${name}`}
       onClick={() => setOpen(true)}
     >
       {cents > 0 ? shown : "Set"}

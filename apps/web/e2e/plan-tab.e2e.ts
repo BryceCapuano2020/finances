@@ -1,6 +1,16 @@
 import { expect, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
 
+test("every plan cell name starts with Edit plan for or Set plan for", async ({ page }) => {
+  await openDemo(page, "/budget");
+  const all = await page.locator("button[data-plan-for]").count();
+  const named = page.locator(
+    'button[aria-label^="Edit plan for "], button[aria-label^="Set plan for "]',
+  );
+  expect(all).toBeGreaterThan(0);
+  await expect(named).toHaveCount(all);
+});
+
 for (const width of [1440, 390]) {
   test.describe(`plan cell Tab at ${width}px`, () => {
     test.use({ viewport: { width, height: 900 } });
