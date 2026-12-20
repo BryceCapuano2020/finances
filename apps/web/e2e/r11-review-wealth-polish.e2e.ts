@@ -34,11 +34,15 @@ for (const [name, size] of [
     const cardTop = (await box(page, ".rv-card")).y;
     expect((await next.boundingBox())?.y ?? 0).toBeLessThan(cardTop);
     const ys = new Set<string>();
+    const segments = page.locator(".rv-progress span");
+    const last = (await segments.count()) - 1;
     for (let i = 0; i < 12; i++) {
       ys.add(JSON.stringify([await row(prev), await row(next), await row(undo)]));
       ys.add(JSON.stringify(await box(page, ".rv-progress")));
       await page.keyboard.press("ArrowRight");
-      await page.waitForTimeout(60);
+      // The card has moved on once the progress bar marks the next segment. A press on the last
+      // card stays put.
+      await expect(segments.nth(Math.min(i + 1, last))).toHaveClass(/current/);
     }
     expect(ys.size).toBe(2);
   });
