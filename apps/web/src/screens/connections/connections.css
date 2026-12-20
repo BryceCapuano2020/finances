@@ -138,8 +138,12 @@
   justify-content: flex-end;
   flex-wrap: wrap;
 }
-.brow.revoked :is(.brow-who, .brow-cell) {
-  opacity: 0.55;
+.brow.revoked :is(.brow-who b, .brow-cell, .px-label) {
+  color: var(--text-3);
+}
+.brow.revoked .logo-initials {
+  background: var(--surface-2);
+  color: var(--text-3);
 }
 .px-prog {
   height: 4px;
