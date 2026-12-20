@@ -1,6 +1,6 @@
 import { rowCapUse } from "@finances/core";
 import { Bot, ExternalLink, Unplug } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { Chip } from "../../components/Chip.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
@@ -17,6 +17,8 @@ import {
 } from "../../lib/connections.ts";
 import { useFocusReplacement } from "../../lib/useFocusReplacement.ts";
 
+// The parent keys this by the saved cap, so a new cap starts a fresh draft without an effect that
+// could overwrite what the user already typed.
 const CapField = ({
   connection,
   disabled,
@@ -28,7 +30,6 @@ const CapField = ({
 }) => {
   const cap = connection.daily_row_cap;
   const [draft, setDraft] = useState(capText(cap));
-  useEffect(() => setDraft(capText(cap)), [cap]);
   const [problem, setProblem] = useState<string | null>(null);
   const commit = () => {
     const next = parseCap(draft);
@@ -101,7 +102,12 @@ export const AgentRow = ({
       <div className="ag-cell ag-capcell">
         <div className="ag-label">Rows changed today</div>
         {write ? (
-          <CapField connection={connection} disabled={revoked} onSave={onSaveCap} />
+          <CapField
+            key={connection.daily_row_cap}
+            connection={connection}
+            disabled={revoked}
+            onSave={onSaveCap}
+          />
         ) : (
           <div>Read only</div>
         )}
