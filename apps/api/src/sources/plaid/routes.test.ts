@@ -137,6 +137,20 @@ it("rejects an exchange without a public token", async () => {
   expect((await routes.request(path, init, env, exec.ctx)).status).toBe(400);
 });
 
+it("rejects an unparseable or null /exchange body with 400", async () => {
+  const { routes, env, exec } = setup();
+  for (const body of ["", "{not json", "null"]) {
+    const res = await routes.request(
+      "/exchange",
+      { method: "POST", body, headers: { "content-type": "application/json" } },
+      env,
+      exec.ctx,
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "public_token is required" });
+  }
+});
+
 it("lists items without tokens and shows errors", async () => {
   const { db, routes, env } = setup();
   await linked(routes, env);

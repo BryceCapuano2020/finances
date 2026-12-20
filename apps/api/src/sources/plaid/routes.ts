@@ -1,6 +1,7 @@
 import { opaqueRef, todayIso } from "@finances/core";
 import { Hono } from "hono";
 import type { Env } from "../../env.ts";
+import { plainObject } from "../../parse.ts";
 import { emitFor } from "../../telemetry/context.ts";
 import { ledgerFor, type PlaidConfig, type PlaidDeps, PlaidError } from "./client.ts";
 import { type Ctx, handle } from "./handle.ts";
@@ -129,7 +130,7 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
     .post(
       "/exchange",
       handle(deps, async (c, config) => {
-        const body = await c.req.json<ExchangeBody>();
+        const body = (plainObject(await c.req.json().catch(() => null)) ?? {}) as ExchangeBody;
         if (!body.public_token) return c.json({ error: "public_token is required" }, 400);
         const existing = body.institution_id
           ? await plaidItems(c.env.DB, config.vault).byInstitution(body.institution_id)
