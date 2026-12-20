@@ -85,7 +85,10 @@ for (const size of [
       await open(page);
       await expect(node(page, "hub")).toHaveAttribute("aria-label", /Money in/);
       const netIn = node(page, "in:restaurants");
-      await expect(netIn).toHaveAttribute("aria-label", /Restaurants net in \+\$40/);
+      await expect(netIn).toHaveAttribute(
+        "aria-label",
+        /^Restaurants (net in \+\$40|\+\$40, net in)$/,
+      );
       await expect(page.locator('.sankey-node[data-id="inc:paycheck"]')).toHaveAttribute(
         "aria-label",
         /Paychecks/,

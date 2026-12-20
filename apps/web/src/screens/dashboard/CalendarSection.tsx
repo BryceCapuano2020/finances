@@ -38,14 +38,16 @@ const STEPS: Record<string, number> = {
 };
 
 const dayLabel = (d: CalendarDayView): string => {
+  // The label opens with the cell's visible text: the day number, then the amount it shows.
   const spent =
     d.spentCents > 0
-      ? `, ${formatDollars(d.spentCents)} spent`
+      ? ` ${formatDollars(d.spentCents)} spent`
       : d.spentCents < 0
-        ? `, ${formatDollars(-d.spentCents)} credited`
+        ? ` ${formatNet(d.spentCents)} credited`
         : "";
+  const due = d.isFuture && d.bills.length > 0 ? ` ${formatDollars(d.futureBillCents)} due` : "";
   const bills = d.bills.length > 0 ? `, ${d.bills.map((b) => b.name).join(", ")}` : "";
-  return `${longDay(d.date)}${spent}${bills}`;
+  return `${Number(d.date.slice(8))}${spent}${due}, ${longDay(d.date)}${bills}`;
 };
 
 const monthGrid = (days: CalendarDayView[]): (CalendarDayView | string)[] => {
@@ -231,7 +233,7 @@ const Calendar = ({ period, lower }: { period: Period; lower: ReactNode }) => {
                       <ArrowLeftRight size={14} strokeWidth={1.75} aria-hidden="true" />
                     </span>
                   ) : null}
-                </span>
+                </span>{" "}
                 {d.spentCents > 0 ? (
                   <span className="num cal-amt">{formatDollars(d.spentCents)}</span>
                 ) : null}

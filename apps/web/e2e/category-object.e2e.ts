@@ -45,11 +45,11 @@ test("opening a transaction from the category panel shows the details panel", as
 test("the plan is set inline for the current month and the plan line appears", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { panel } = await openFromBreakdown(page);
-  await panel.getByRole("button", { name: /^(Edit|Set) plan for/ }).click();
+  await panel.getByRole("button", { name: /(edit|set) plan for/i }).click();
   const input = panel.getByRole("textbox", { name: /^Plan for/ });
   await input.fill("777");
   await input.press("Enter");
-  await expect(panel.getByRole("button", { name: /^Edit plan for/ })).toHaveText("$777");
+  await expect(panel.getByRole("button", { name: /edit plan for/i })).toHaveText("$777");
   await expect(panel.getByTestId("plan-line")).toHaveCount(1);
 });
 
@@ -134,14 +134,14 @@ test.describe("verifier fixes", () => {
 
   test("an inline plan edit offers Undo that restores the plan", async ({ page }) => {
     const { panel } = await openFromBreakdown(page);
-    const before = await panel.getByRole("button", { name: /^Edit plan for/ }).innerText();
-    await panel.getByRole("button", { name: /^Edit plan for/ }).click();
+    const before = await panel.getByRole("button", { name: /edit plan for/i }).innerText();
+    await panel.getByRole("button", { name: /edit plan for/i }).click();
     const input = panel.getByRole("textbox", { name: /^Plan for/ });
     await input.fill("333");
     await input.press("Enter");
-    await expect(panel.getByRole("button", { name: /^Edit plan for/ })).toHaveText("$333");
+    await expect(panel.getByRole("button", { name: /edit plan for/i })).toHaveText("$333");
     await page.locator(".toast-action").click();
-    await expect(panel.getByRole("button", { name: /^Edit plan for/ })).toHaveText(before);
+    await expect(panel.getByRole("button", { name: /edit plan for/i })).toHaveText(before);
   });
 
   test("Plan Bills rows open the bill, which links to the category object", async ({ page }) => {
@@ -159,7 +159,7 @@ test.describe("verifier fixes", () => {
 
   test("Escape in the plan input cancels the edit and keeps the panel", async ({ page }) => {
     const { panel } = await openFromBreakdown(page);
-    await panel.getByRole("button", { name: /^Edit plan for/ }).click();
+    await panel.getByRole("button", { name: /edit plan for/i }).click();
     await panel.getByRole("textbox", { name: /^Plan for/ }).press("Escape");
     await expect(panel.getByRole("textbox", { name: /^Plan for/ })).toHaveCount(0);
     await expect(panel).toBeVisible();

@@ -83,7 +83,7 @@ export const RuleRow = (p: RuleRowProps) => {
       <button
         type="button"
         className="rule-when rule-open"
-        aria-label={`Edit rule ${p.number}`}
+        aria-label={`${whenTitle}, edit rule ${p.number}`}
         title={whenTitle}
       >
         {when.lead ? <span className="rule-muted">{when.lead} </span> : null}

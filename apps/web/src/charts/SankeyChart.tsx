@@ -341,6 +341,9 @@ export const SankeyChart = ({
     Math.floor((n.col === lastColumn ? labelRoom - 24 : wideStep - NODE - 12) / CHAR_PX);
   const hitOf = (n: FlowNode): number =>
     narrow ? Math.min(LABEL_HIT, Math.max(...nameLines(n).map(label), 24) + 8) : LABEL_HIT;
+  // The name starts with the drawn text. Narrow labels drop "net in", so it moves to the end.
+  const nodeLabel = (n: FlowNode) =>
+    `${nodeName(n, narrow)} ${nodeAmount(n)}${narrow && n.kind === "netIn" ? ", net in" : ""}`;
   const nameLines = (n: FlowNode): string[] =>
     narrow ? wrapName(nodeName(n, true), roomOf(n), label, MAX_NAME_LINES) : [nodeName(n)];
 
@@ -403,7 +406,7 @@ export const SankeyChart = ({
               ? {
                   role: "button",
                   tabIndex: 0,
-                  "aria-label": `${nodeName(node)} ${nodeAmount(node)}`,
+                  "aria-label": nodeLabel(node),
                   "aria-expanded": node.kind === "group" ? opened.has(node.id) : undefined,
                   "aria-pressed": node.kind !== "group" ? node.id === selectedId : undefined,
                   onClick: () => pick(node),
@@ -419,7 +422,7 @@ export const SankeyChart = ({
                 }
               : {
                   role: "img",
-                  "aria-label": `${nodeName(node)} ${nodeAmount(node)}`,
+                  "aria-label": nodeLabel(node),
                 };
           return (
             <g

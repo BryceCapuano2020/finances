@@ -12,7 +12,7 @@ const bandTaps = (page: Page): Promise<Band[]> =>
     const nameOf = (id: string) =>
       (
         svg.querySelector(`.sankey-node[data-id="${id}"]`)?.getAttribute("aria-label") ?? id
-      ).replace(/ \S+$/, "");
+      ).replace(/ \S+(, net in)?$/, (_, net) => (net ? " net in" : ""));
     const drawn = [
       ...svg.querySelectorAll<SVGGraphicsElement>(".sankey-node text, .sankey-node rect"),
     ]
