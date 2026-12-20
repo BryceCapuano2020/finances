@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { demoSyncs } from "../src/fixtures.ts";
-import { openDemo } from "./helpers.ts";
+import { openDemo, openTransactionRows } from "./helpers.ts";
 import { openLive, respond } from "./liveApi.ts";
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -16,7 +16,7 @@ const go = (page: Page, hash: string) =>
 
 test.describe("toast", () => {
   test("r shows Reviewed with Undo, survives a route change and z undoes it", async ({ page }) => {
-    await openDemo(page, "/spending/transactions");
+    await openTransactionRows(page);
     await page.keyboard.press("j");
     await page.keyboard.press("r");
     await expect(toast(page)).toContainText(/^Reviewed \S/);
@@ -29,7 +29,7 @@ test.describe("toast", () => {
 
   test("it lasts about ten seconds and pauses while hovered", async ({ page }) => {
     await page.clock.install();
-    await openDemo(page, "/spending/transactions");
+    await openTransactionRows(page);
     await page.keyboard.press("j");
     await page.keyboard.press("r");
     await expect(toast(page)).toHaveCount(1);
@@ -44,7 +44,7 @@ test.describe("toast", () => {
   });
 
   test("a newer toast replaces the older one", async ({ page }) => {
-    await openDemo(page, "/spending/transactions");
+    await openTransactionRows(page);
     await page.keyboard.press("j");
     await page.keyboard.press("r");
     await page.keyboard.press("j");

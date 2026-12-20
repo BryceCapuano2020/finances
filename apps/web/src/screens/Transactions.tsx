@@ -7,7 +7,15 @@ import {
   type TransactionQuery,
 } from "@finances/core";
 import { X } from "lucide-react";
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { ErrorText } from "../components/ErrorText.tsx";
 import { useToast } from "../components/Toast.tsx";
 import { PageHead } from "../components/ui.tsx";
@@ -426,7 +434,8 @@ export const Transactions = () => {
 
   useEffect(finishNav);
 
-  useEffect(() => {
+  // A layout effect, so the keys work as soon as the rows are on screen, not after a later flush.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (pickerId) setPickerId(null);

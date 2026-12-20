@@ -74,7 +74,11 @@ test("Not a bill drops the bill from the Bills card, and Undo brings it back", a
 test("Add bill makes a charge's merchant recurring at once", async ({ page }) => {
   await openDemo(page, "/spending/transactions");
   await goTo(page, "/spending/transactions?q=Metro%20Transit");
-  await page.locator("[data-tx-id] .tx-main").first().click();
+  await page
+    .locator("[data-tx-id]", { hasText: "Metro Transit" })
+    .first()
+    .locator(".tx-main")
+    .click();
   const add = page.locator("[data-add-bill]");
   await expect(add).toBeVisible();
   await add.click();
@@ -91,7 +95,11 @@ test("a charge in a Flexible category added as a bill shows on the Bills card", 
 }) => {
   await openDemo(page, "/spending/transactions");
   await goTo(page, "/spending/transactions?q=Metro%20Transit");
-  await page.locator("[data-tx-id] .tx-main").first().click();
+  await page
+    .locator("[data-tx-id]", { hasText: "Metro Transit" })
+    .first()
+    .locator(".tx-main")
+    .click();
   await page.locator("[data-add-bill]").click();
   await expect(page.locator(".toast")).toContainText("Bill added");
   await goTo(page, "/budget");
@@ -162,14 +170,22 @@ test.describe("phone tap targets at 390", () => {
   test("Add bill is at least 44px tall", async ({ page }) => {
     await openDemo(page, "/spending/transactions");
     await goTo(page, "/spending/transactions?q=Metro%20Transit");
-    await page.locator("[data-tx-id] .tx-main").first().click();
+    await page
+      .locator("[data-tx-id]", { hasText: "Metro Transit" })
+      .first()
+      .locator(".tx-main")
+      .click();
     await tall(page.locator("[data-add-bill]"));
   });
 
   test("a hand-marked bill row opens at least 44px tall", async ({ page }) => {
     await openDemo(page, "/spending/transactions");
     await goTo(page, "/spending/transactions?q=Metro%20Transit");
-    await page.locator("[data-tx-id] .tx-main").first().click();
+    await page
+      .locator("[data-tx-id]", { hasText: "Metro Transit" })
+      .first()
+      .locator(".tx-main")
+      .click();
     await page.locator("[data-add-bill]").click();
     await expect(page.locator(".toast")).toContainText("Bill added");
     await goTo(page, "/budget");

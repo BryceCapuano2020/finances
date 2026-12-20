@@ -20,13 +20,30 @@ export const previewSettled = (page: Page) =>
       new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
   );
 
+// WebKit reports a goto as interrupted when the app rewrites its own hash while loading. The page
+// is loading anyway, so ignore only that error and wait for the page itself.
+const gotoLoading = (page: Page, url: string) =>
+  page.goto(url, { waitUntil: "commit" }).then(
+    () => undefined,
+    (error: Error) => {
+      if (!/interrupted by another navigation/.test(error.message)) throw error;
+    },
+  );
+
 export const openDemo = async (page: Page, route: string) => {
-  await page.goto(`/?demo#${route}`);
+  await gotoLoading(page, `/?demo#${route}`);
   await page.locator("main h1").waitFor();
 };
 
+// Row keys (j, r, c) are bound once the rows render, so a key pressed on the heading alone can
+// land before they exist.
+export const openTransactionRows = async (page: Page, route = "/spending/transactions") => {
+  await openDemo(page, route);
+  await expect(page.locator(".tx-block").first()).toBeVisible();
+};
+
 export const openNetInDemo = async (page: Page, route: string) => {
-  await page.goto(`/?demo=net-in#${route}`);
+  await gotoLoading(page, `/?demo=net-in#${route}`);
   await page.locator("main h1").waitFor();
 };
 

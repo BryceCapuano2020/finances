@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { goTo, openDemo, pick } from "./helpers.ts";
+import { goTo, openDemo, openTransactionRows, pick } from "./helpers.ts";
 import { scrollListToEnd } from "./scrollListToEnd.ts";
 
 const route = "/spending/transactions";
@@ -219,7 +219,7 @@ test.describe("r7 transactions list", () => {
   });
 
   test("c opens the category picker on a row focused with Tab", async ({ page }) => {
-    await openDemo(page, route);
+    await openTransactionRows(page, route);
     await page.locator(".tx-main").first().focus();
     await page.keyboard.press("c");
     await expect(page.locator(".tx-picker")).toBeVisible();
@@ -228,7 +228,7 @@ test.describe("r7 transactions list", () => {
   test("the category picker floats over the rows and closes on an outside click", async ({
     page,
   }) => {
-    await openDemo(page, route);
+    await openTransactionRows(page, route);
     await page.keyboard.press("j");
     const second = page.locator(".tx-block").nth(1);
     const before = (await second.boundingBox())?.y;
