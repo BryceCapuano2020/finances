@@ -45,8 +45,12 @@ export const completeMonthsBefore = (
   return months.filter((m) => start !== null && m >= start);
 };
 
+/** True when the owner (or a rule) hid the row from reports. */
+export const isExcluded = (t: Pick<Transaction, "countAsSpending">): boolean =>
+  t.countAsSpending === false;
+
 export const countedIn = (expenses: Transaction[], month: IsoMonth): Transaction[] => {
-  return inMonth(expenses, month).filter((t) => t.countAsSpending !== false);
+  return inMonth(expenses, month).filter((t) => !isExcluded(t));
 };
 
 export const countedSpending = (

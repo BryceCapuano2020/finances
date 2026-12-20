@@ -16,6 +16,86 @@ test.describe("transactions", () => {
     await expect(open).toHaveCount(rows - 1);
   });
 
+  test("an excluded row gets a quiet tag and a muted amount, and Undo restores it", async ({
+    page,
+  }) => {
+    const charge = page.locator(".tx-block:not(.pending)", {
+      has: page.locator(".num.r:not(.pos):not(.muted)"),
+    });
+    const first = charge.first();
+    const id = (await first.getAttribute("data-tx-id")) ?? "";
+    const block = page.locator(`[data-tx-id="${id}"]`);
+    const head = page.locator("section", { has: block }).locator(".day-head");
+    const dayBefore = (await head.textContent()) ?? "";
+    await block.locator(".tx-main").click();
+    await page.locator(".panel-toggles .check-btn", { hasText: "Hide from reports" }).click();
+    await expect(page.locator(".toast")).toContainText("Excluded");
+    await expect(block.getByText("Excluded", { exact: true })).toBeVisible();
+    await expect(block.locator(".num.r")).toHaveClass(/muted/);
+    await expect(head).not.toHaveText(dayBefore);
+    await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
+    await expect(block.getByText("Excluded", { exact: true })).toHaveCount(0);
+    await expect(block.locator(".num.r")).not.toHaveClass(/muted/);
+    await expect(head).toHaveText(dayBefore);
+  });
+
+  test("an excluded pending row keeps Pending, and a refund keeps its plus", async ({ page }) => {
+    const hide = async (id: string) => {
+      await page.locator(`[data-tx-id="${id}"] .tx-main`).click();
+      await page.locator(".panel-toggles .check-btn", { hasText: "Hide from reports" }).click();
+      await expect(page.locator(".toast")).toContainText("Excluded");
+      await page.keyboard.press("Escape");
+    };
+    const pendingId =
+      (await page.locator(".tx-block.pending").first().getAttribute("data-tx-id")) ?? "";
+    await hide(pendingId);
+    const pending = page.locator(`[data-tx-id="${pendingId}"]`);
+    await expect(pending.getByText("Pending", { exact: true })).toBeVisible();
+    await expect(pending.getByText("Excluded", { exact: true })).toBeVisible();
+    const refund = page.locator('[data-tx-id="t-deposit"]');
+    await hide("t-deposit");
+    await expect(refund.getByText("Excluded", { exact: true })).toBeVisible();
+    await expect(refund.locator(".num.r")).toHaveText(/^\+\$/);
+    await expect(refund.locator(".num.r")).toHaveClass(/muted/);
+  });
+
+  test("on a phone the Excluded tag shows in full and clears Pending", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const hide = async (id: string) => {
+      await page.locator(`[data-tx-id="${id}"] .tx-main`).click();
+      await page.locator(".panel-toggles .check-btn", { hasText: "Hide from reports" }).click();
+      await expect(page.locator(".toast")).toContainText("Excluded");
+      await page.keyboard.press("Escape");
+    };
+    const ids = async (selector: string) =>
+      (await page.locator(selector).first().getAttribute("data-tx-id")) ?? "";
+    const pendingId = await ids(".tx-block.pending");
+    const memoId = await ids(".tx-block:has(.merchant-memo):not(.pending)");
+    expect(pendingId).not.toBe("");
+    expect(memoId).not.toBe("");
+    for (const id of [pendingId, memoId]) {
+      await hide(id);
+      const tag = page.locator(`[data-tx-id="${id}"]`).getByText("Excluded", { exact: true });
+      await expect(tag).toBeVisible();
+      const clipped = await tag.evaluate((el) => el.scrollWidth > el.clientWidth);
+      expect(clipped, `Excluded tag clipped on ${id}`).toBe(false);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      expect(overflow, "page scrolls sideways").toBe(false);
+    }
+    const row = page.locator(`[data-tx-id="${pendingId}"]`);
+    const a = await row.getByText("Pending", { exact: true }).boundingBox();
+    const b = await row.getByText("Excluded", { exact: true }).boundingBox();
+    if (!a || !b) throw new Error("tags missing");
+    const apart =
+      a.x + a.width <= b.x + 0.5 ||
+      b.x + b.width <= a.x + 0.5 ||
+      a.y + a.height <= b.y ||
+      b.y + b.height <= a.y;
+    expect(apart, `Pending and Excluded overlap ${JSON.stringify([a, b])}`).toBe(true);
+  });
+
   test("search finds a category name and an amount", async ({ page }) => {
     const search = page.getByRole("searchbox", { name: "Search" });
     await search.fill("Groceries");

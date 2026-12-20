@@ -2385,7 +2385,7 @@ div.stale {
     grid-template-columns: minmax(0, 1fr);
   }
   .tx-main {
-    grid-template-columns: 28px auto repeat(5, minmax(0, auto)) minmax(0, 1fr) auto;
+    grid-template-columns: 28px auto repeat(5, auto) minmax(0, 1fr) auto;
     grid-auto-columns: 0;
     column-gap: 0;
     row-gap: 2px;
@@ -2433,14 +2433,15 @@ div.stale {
     min-width: max-content;
     order: 5;
   }
-  .tx-main .merchant > .tag:not(.quiet) {
+  .tx-main .merchant > .tag:not(.quiet),
+  .tx-main .merchant > .tag.excluded {
     order: 6;
     min-width: max-content;
   }
   .tx-main .merchant-memo {
     order: 7;
   }
-  .tx-main .merchant > .tag.quiet,
+  .tx-main .merchant > .tag.quiet:not(.excluded),
   .tx-main .merchant > .chip {
     order: 8;
   }

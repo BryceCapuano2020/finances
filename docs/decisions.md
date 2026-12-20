@@ -361,3 +361,10 @@ Match Monarch for now.
 
 - Choices in the shared select (account filter, Payback picker and every other menu) are buttons named by the account or charge. The selected one has `aria-pressed`.
 - The menu is a labelled group, not a listbox. Arrow keys, type-ahead, Escape and Tab behave as before.
+
+## Excluded rows in the list (2026-12-20, issue 641, owner via the lead)
+
+- An excluded transaction shows a quiet "Excluded" tag next to its name and a muted amount, like Monarch.
+- A refund keeps its plus sign (+$15). Only the tone is muted.
+- The day total counts only counted rows. Split rows and pending rows follow the same rule, and pending rows keep Pending.
+- Which rows count is `isExcluded` in `packages/core`.

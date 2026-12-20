@@ -8,8 +8,9 @@ export const txAmount = (
   category: Category | undefined,
   isTransfer: boolean,
   cents = tx.amountCents,
+  excluded = false,
 ): { text: string; tone: "pos" | "muted" | "" } => {
-  const tone = isTransfer ? "muted" : rowTone(category);
+  const tone = isTransfer || excluded ? "muted" : rowTone(category);
   const inflow = tx.amountCents > 0;
   return {
     text: formatSigned(cents),
