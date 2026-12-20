@@ -50,6 +50,13 @@ test.describe("agents page", () => {
     await expect(page.getByText("A cap counts rows changed since midnight.")).toBeVisible();
   });
 
+  test("Details says access ends in 10 s unless you undo", async ({ page }) => {
+    await openDemo(page, "/settings/agents");
+    await page.getByText("Details").click();
+    await expect(page.getByText("Revoking ends access in 10 s unless you undo.")).toBeVisible();
+    await expect(page.getByText("Revoking ends access at once.")).toHaveCount(0);
+  });
+
   test("the Activity link opens Activity filtered to that connection", async ({ page }) => {
     await openDemo(page, "/settings/agents");
     await row(page, "Claude").getByRole("link", { name: "Activity" }).click();

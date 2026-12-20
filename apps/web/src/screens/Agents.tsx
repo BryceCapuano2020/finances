@@ -11,7 +11,7 @@ import { ServerAddress } from "./agents/ServerAddress.tsx";
 import "./agents/agents.css";
 
 const NOTES = [
-  "Revoking ends access at once. Changes the agent made stay in Activity and can be undone.",
+  "Revoking ends access in 10 s unless you undo. Changes the agent made stay in Activity and can be undone.",
   "A cap counts rows changed since midnight. A call that would pass it is refused.",
   "Undoing a change does not count against the cap.",
   "A connection unused for 30 days expires.",
