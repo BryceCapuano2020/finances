@@ -4,7 +4,8 @@ export const nextCursor = (done: boolean[], from: number): number | null => {
   return after >= 0 ? after : first >= 0 ? first : null;
 };
 
-// Open items after the cursor. It never wraps, so it matches the Next button.
+// Open items after the cursor. The strip never wraps, so on the last card it is empty and the
+// Next button is off. Resolving a card can still send the cursor back to a skipped one (nextCursor).
 export const upcoming = (done: boolean[], from: number): number[] =>
   done.map((_, i) => i).filter((i) => i > from && !done[i]);
 
