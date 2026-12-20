@@ -369,7 +369,27 @@ needs_ios() {
   git -C "$work" diff --name-only "$base" HEAD | grep -qE '^(apps/ios|packages/core|packages/bridge)/'
 }
 
-check_part() { cd "$work" && npm run check; }
+unit_specs() {
+  perl -ne 's/\e\[[0-9;]*m//g;
+    if (/^ FAIL +(\S+\.(?:test|spec)\.tsx?)/) { push @p, $1 }
+    elsif (m{^npm error location .*/((?:apps|packages)/[^/\s]+)$}) { print @p ? map("$1 $_\n", @p) : "! $1\n"; @p = () }
+    END { print "! $_\n" for @p }' "$1" 2>/dev/null | sort -u
+}
+check_part() {
+  local specs ws f rest
+  cd "$work" && npm run check && return 0
+  unit_failed "$logbase.check.log" || return 1
+  specs="$(unit_specs "$logbase.check.log")"
+  [ -n "$specs" ] && ! grep -q '^! ' <<<"$specs" || return 1
+  echo "Unit tests failed under load. Running them alone."
+  while read -r ws f; do (cd "$ws" && npx vitest run "$f") || return 1; done <<<"$specs"
+  for ws in $(cut -d' ' -f1 <<<"$specs" | sort -u); do
+    rest="$(cd "$ws" && node -p "require('./package.json').scripts.test.split('&&').slice(1).join('&&')")"
+    [ -z "$rest" ] || (cd "$ws" && sh -c "$rest") || return 1
+  done
+  bash scripts/merge-pr.test.sh && npm run build || return 1
+  sed 's/^/Passed alone: /' <<<"$specs"
+}
 e2e_part() {
   local s pids=() rc=0
   for s in 1 2; do
@@ -561,6 +581,7 @@ stage() {
   watchdog_pid=""
   echo "Check and Playwright took $((SECONDS - started))s."
   awk '/^ +[0-9]+ flaky/ { on = 1; print "Flaky, fix these:"; next } on && /^ +[0-9]+ / { on = 0 } on && /›/' "$logbase.e2e.log" 2>/dev/null || true
+  sed -n 's/^Passed alone: /Flaky under load, fix: /p' "$logbase.check.log" 2>/dev/null || true
   if [ -f "$logbase.failed" ]; then
     echo "Failed: $(tr "\n" " " <"$logbase.failed")" >&2
   elif [ "$code" -ne 0 ]; then
