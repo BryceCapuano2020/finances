@@ -12,7 +12,7 @@ import {
 test.describe.configure({ mode: "serial" });
 test.setTimeout(240_000);
 
-const RUNS = 3;
+const RUNS = 7;
 const TOLERANCE = 1.5;
 // Past this the machine is too busy for a timing to mean anything, so the check fails.
 const MAX_SLOWDOWN = 4;
