@@ -26,7 +26,7 @@ describe("patchFor", () => {
 
 describe("spentPreview", () => {
   it("starts from the headline spent figure", () => {
-    const { from } = spentPreview(snapshot, DEMO_TODAY, historyFrom, tx, { reviewed: true });
+    const { from } = spentPreview(snapshot, DEMO_TODAY, tx, { reviewed: true });
     expect(from).toBe(headlineFigures(snapshot, DEMO_TODAY, historyFrom).spentCents);
   });
 
@@ -36,11 +36,11 @@ describe("spentPreview", () => {
       .find(
         (t) =>
           t.amountCents < 0 &&
-          spentPreview(snapshot, DEMO_TODAY, historyFrom, t, { countAsSpending: false }).to !==
-            spentPreview(snapshot, DEMO_TODAY, historyFrom, t, { reviewed: true }).to,
+          spentPreview(snapshot, DEMO_TODAY, t, { countAsSpending: false }).to !==
+            spentPreview(snapshot, DEMO_TODAY, t, { reviewed: true }).to,
       );
     expect(counted).toBeDefined();
-    const { from, to } = spentPreview(snapshot, DEMO_TODAY, historyFrom, counted!, {
+    const { from, to } = spentPreview(snapshot, DEMO_TODAY, counted!, {
       countAsSpending: false,
     });
     expect(to).toBeLessThan(from);
@@ -59,15 +59,8 @@ describe("a payback item", () => {
 
   it("previews the linked charge netting against spent", () => {
     const link = linkFor({ type: "payback" }, payback);
-    const none = spentPreview(snapshot, DEMO_TODAY, historyFrom, credit, { reviewed: true });
-    const linked = spentPreview(
-      snapshot,
-      DEMO_TODAY,
-      historyFrom,
-      credit,
-      { reviewed: true },
-      link,
-    );
+    const none = spentPreview(snapshot, DEMO_TODAY, credit, { reviewed: true });
+    const linked = spentPreview(snapshot, DEMO_TODAY, credit, { reviewed: true }, link);
     expect(linked.from).toBe(none.from);
     expect(linked.to).not.toBe(none.to);
   });
