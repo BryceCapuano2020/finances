@@ -59,7 +59,7 @@ export const spentPreview = (
   patch: ReviewPatch,
   link?: PaybackLink,
 ): SpentPreview => {
-  const spent = (s: Snapshot) => spentCents(coreSnapshot(s), today as never);
+  const spent = (s: Snapshot) => headlineSpentCents(coreSnapshot(s), today as never);
   const after = {
     ...snapshot,
     paybackLinks: [...(snapshot.paybackLinks ?? []), ...(link ? [link] : [])],
