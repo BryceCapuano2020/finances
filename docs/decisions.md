@@ -342,3 +342,6 @@ Match Monarch for now.
 - Panel section titles use the small label style.
 - A pending charge added as a bill stays a bill through the sync.
 
+## Undo shortcut (2026-12-20, relayed by the lead, #569)
+
+- Cmd+Z undoes only while the Undo toast shows. The shortcut sheet says so. There is no undo history.

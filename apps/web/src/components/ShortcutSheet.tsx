@@ -15,7 +15,7 @@ const anywhere = (): Group => ({
   title: "Anywhere",
   rows: [
     [[`${modKeyLabel()}K`], "Search"],
-    [[`${modKeyLabel()}Z`], "Undo"],
+    [[`${modKeyLabel()}Z`], "Undo while the toast shows"],
     [["Esc"], "Close"],
     [["?"], "This list"],
   ],
