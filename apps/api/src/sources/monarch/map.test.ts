@@ -64,6 +64,13 @@ describe("accounts", () => {
     expect(accountType("401(k)")).toBe("investment");
   });
 
+  it("reads Monarch's broad type names", () => {
+    expect(accountType("depository")).toBe("cash");
+    expect(accountType("brokerage")).toBe("investment");
+    expect(accountType("credit")).toBe("credit");
+    expect(accountType("loan")).toBe("loan");
+  });
+
   it("prefixes ids and converts balances", () => {
     expect(accounts[0]).toEqual({
       id: "monarch:a1",

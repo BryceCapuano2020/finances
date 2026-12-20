@@ -20,7 +20,7 @@ const prefixedOrNull = (id: unknown) => (str(id) === "" ? null : prefixed(id));
 
 export const accountType = (raw: string): AccountType => {
   const t = raw.toLowerCase();
-  if (/checking|savings|cash/.test(t)) return "cash";
+  if (/checking|savings|cash|depository/.test(t)) return "cash";
   if (/credit/.test(t)) return "credit";
   if (/brokerage|ira|401|403|retirement|roth|investment|pension/.test(t)) return "investment";
   if (/loan|mortgage/.test(t)) return "loan";
