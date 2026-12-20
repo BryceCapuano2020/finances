@@ -14,7 +14,7 @@ import { useAction } from "../hooks/useAction.ts";
 import { balanceSeries } from "../lib/accountData.ts";
 import { type AccountPatch, patchAccount } from "../lib/accountEdits.ts";
 import { formatBalance, formatCents, rowShown, totalShown } from "../lib/format.ts";
-import { accountCheckAt, itemFor } from "../lib/lastCheck.ts";
+import { accountCheckAt, itemFor, needsSignIn } from "../lib/lastCheck.ts";
 import { type AccountActions, AccountRow } from "./accounts/AccountRow.tsx";
 import { InvestmentSection } from "./investments/InvestmentSection.tsx";
 
@@ -90,6 +90,7 @@ export const Accounts = () => {
     today,
     nowMs,
     checkedAt: (a) => accountCheckAt(a, plaidItems),
+    needsSignIn: (a) => needsSignIn(a, plaidItems),
     linkedOn: (a) => itemFor(a, plaidItems)?.createdAt.slice(0, 10),
   };
 

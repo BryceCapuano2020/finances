@@ -465,3 +465,15 @@ test("an uncategorized charge shows as its own row, netted with uncategorized mo
     "check 10 nets the +$50 uncategorized money in",
   ).toContainText("+$239");
 });
+
+test("Wealth header holds the change figure once for every range (861)", async ({ page }) => {
+  await openDemo(page, "/wealth");
+  const netWorth = page.getByRole("region", { name: "Net worth", exact: true });
+  for (const range of ["1M", "3M", "6M", "1Y", "ALL"]) {
+    await netWorth.getByRole("button", { name: range, exact: true }).click();
+    const text = await page.locator(".networth-head .tile").textContent();
+    const figures = (text ?? "").match(/\$[\d,]+/g) ?? [];
+    expect(figures, range).toHaveLength(2);
+    expect(new Set(figures).size, range).toBe(2);
+  }
+});

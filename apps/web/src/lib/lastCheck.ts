@@ -13,5 +13,8 @@ export const itemFor = (account: Account, items: PlaidItem[]): PlaidItem | undef
     ? items.find((i) => i.institutionName === account.institution)
     : undefined;
 
+export const needsSignIn = (account: Account, items: PlaidItem[]): boolean =>
+  Boolean(itemFor(account, items)?.error);
+
 export const accountCheckAt = (account: Account, items: PlaidItem[]): string =>
   itemFor(account, items)?.lastSyncedAt ?? account.updatedAt;

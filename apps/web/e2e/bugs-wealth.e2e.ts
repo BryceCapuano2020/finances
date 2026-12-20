@@ -109,3 +109,18 @@ test.describe("phone", () => {
     }
   });
 });
+
+test("Wealth marks a card stale when Connections needs a sign in (853)", async ({ page }) => {
+  await openDemo(page, "/wealth");
+  const cardRows = page.locator("tbody tr").filter({ hasText: "Example Card Co" });
+  await expect(cardRows).toHaveCount(3);
+  for (const row of await cardRows.all()) {
+    await expect(row.locator("td.age")).toHaveAttribute("title", /stale/);
+  }
+  const stale = await page.locator("td.age[title$=', stale']").count();
+  const pill = await page
+    .getByLabel(/account.? stale/)
+    .first()
+    .getAttribute("aria-label");
+  expect(pill).toContain(`${stale} ${stale === 1 ? "account" : "accounts"} stale`);
+});

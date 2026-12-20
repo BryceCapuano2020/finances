@@ -16,9 +16,16 @@ export const dataAge = (
   nowMs: number,
   today: IsoDate,
   checkedAt: string = account.updatedAt,
+  signInNeeded = false,
 ): DataAge => {
   const live = account.source === "plaid";
-  const stale = staleAccounts([account], today, () => checkedAt).length > 0;
+  const stale =
+    staleAccounts(
+      [account],
+      today,
+      () => checkedAt,
+      () => signInNeeded,
+    ).length > 0;
   const date = checkedAt.slice(0, 10);
   const elapsed = Math.max(0, nowMs - Date.parse(checkedAt));
   const days = daysBetween(date, today);

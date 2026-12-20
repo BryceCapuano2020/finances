@@ -65,7 +65,7 @@ test("a failed sync reads failed on one line without an age", async ({ page }) =
   });
   const pill = pillOf(page);
   await expect(pill).toHaveText("failed");
-  await expect(pill).toHaveAttribute("aria-label", "Last sync failed, 1 account stale");
+  await expect(pill).toHaveAttribute("aria-label", "Last sync failed, 4 accounts stale");
   expect((await pill.boundingBox())?.height).toBeLessThanOrEqual(26);
 });
 

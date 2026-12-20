@@ -1,5 +1,5 @@
 import { type Account, type IsoDate, staleAccounts } from "@finances/core";
-import { accountCheckAt, latestCheckAt } from "./lastCheck.ts";
+import { accountCheckAt, latestCheckAt, needsSignIn } from "./lastCheck.ts";
 import type { PlaidItem } from "./plaid.ts";
 import { latestSyncFailed, type SyncStatus } from "./syncStatus.ts";
 
@@ -40,7 +40,12 @@ export const pillView = (
   today: IsoDate,
 ): PillView => {
   if (items.length === 0) return { text: "none", aria: "No linked sources", alert: false };
-  const staleCount = staleAccounts(accounts, today, (a) => accountCheckAt(a, items)).length;
+  const staleCount = staleAccounts(
+    accounts,
+    today,
+    (a) => accountCheckAt(a, items),
+    (a) => needsSignIn(a, items),
+  ).length;
   const note = staleNote(staleCount);
   if (latestSyncFailed(syncs))
     return { text: "failed", aria: `Last sync failed${note}`, alert: true };

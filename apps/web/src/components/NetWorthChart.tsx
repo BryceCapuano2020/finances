@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
 import { formatDollars } from "../lib/format.ts";
-import { accountCheckAt } from "../lib/lastCheck.ts";
+import { accountCheckAt, needsSignIn } from "../lib/lastCheck.ts";
 import { parseRange, RANGES, type Range } from "../lib/networth.ts";
 import { setParams, useLocation } from "../router.ts";
 import { Chip } from "./Chip.tsx";
@@ -16,7 +16,12 @@ import { WealthTimeline } from "./WealthTimeline.tsx";
 const StaleMarker = () => {
   const { snapshot, today, plaidItems } = useData();
   const [open, setOpen] = useState(false);
-  const stale = staleAccounts(snapshot.accounts, today, (a) => accountCheckAt(a, plaidItems));
+  const stale = staleAccounts(
+    snapshot.accounts,
+    today,
+    (a) => accountCheckAt(a, plaidItems),
+    (a) => needsSignIn(a, plaidItems),
+  );
   if (stale.length === 0) return null;
   return (
     <div className="stale">
@@ -64,12 +69,14 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
           <div className="stat-line">
             <div className="num value">{formatDollars(view.currentCents)}</div>
             <Chip tone={change >= 0 ? "pos" : "neutral"}>
-              <span className="sr">
-                {change >= 0 ? "Up" : "Down"} {formatDollars(Math.abs(change))} over {range}
-              </span>
-              <span aria-hidden="true">
-                {change >= 0 ? "↑" : "↓"}
-                {formatDollars(Math.abs(change))}
+              <span
+                role="img"
+                aria-label={`${change >= 0 ? "Up" : "Down"} ${formatDollars(Math.abs(change))} over ${range}`}
+              >
+                <span aria-hidden="true">
+                  {change >= 0 ? "↑" : "↓"}
+                  {formatDollars(Math.abs(change))}
+                </span>
               </span>
             </Chip>
           </div>

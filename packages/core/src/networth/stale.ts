@@ -7,9 +7,13 @@ export const staleAccounts = (
   accounts: Account[],
   today: IsoDate,
   lastCheck: (account: Account) => string,
+  needsSignIn: (account: Account) => boolean = () => false,
 ): Account[] => {
   const cutoff = addDays(today, -STALE_DAYS);
   return accounts.filter(
-    (a) => !a.closedOn && a.source !== "manual" && lastCheck(a).slice(0, 10) < cutoff,
+    (a) =>
+      !a.closedOn &&
+      a.source !== "manual" &&
+      (needsSignIn(a) || lastCheck(a).slice(0, 10) < cutoff),
   );
 };

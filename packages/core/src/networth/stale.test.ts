@@ -38,4 +38,23 @@ describe("staleAccounts", () => {
     expect(ids([account("edge", { updatedAt: "2030-12-07T10:00:00Z" })])).toEqual([]);
     expect(ids([account("past", { updatedAt: "2030-12-06T23:00:00Z" })])).toEqual(["past"]);
   });
+  it("counts an account that needs a sign in even when its last check is recent", () => {
+    const fresh = () => "2030-12-09T00:00:00Z";
+    const needsSignIn = (a: Account) => a.id === "card";
+    const list = [account("card"), account("ok")];
+    expect(staleAccounts(list, "2030-12-10", fresh, needsSignIn).map((a) => a.id)).toEqual([
+      "card",
+    ]);
+  });
+  it("still skips closed and manual accounts that need a sign in", () => {
+    const list = [account("c", { closedOn: "2030-12-02" }), account("m", { source: "manual" })];
+    expect(
+      staleAccounts(
+        list,
+        "2030-12-10",
+        () => "2030-12-09",
+        () => true,
+      ),
+    ).toEqual([]);
+  });
 });
