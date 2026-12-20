@@ -54,6 +54,7 @@ export const openLive = async (
   route: string,
   overrides: Record<string, Handler> = {},
   clock: LiveClock = "fake",
+  waitUntil: "load" | "commit" = "load",
 ) => {
   const time = new Date(`${DEMO_TODAY}T12:00:00Z`);
   if (clock === "shifted") await shiftDate(page, time);
@@ -64,7 +65,7 @@ export const openLive = async (
     if (custom) await custom(r);
     else await serve(r);
   });
-  await page.goto(`/#${route}`);
+  await page.goto(`/#${route}`, { waitUntil });
 };
 
 export const respond =
