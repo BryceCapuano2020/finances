@@ -483,7 +483,7 @@ rerun_e2e() {
   (cd "$work-e2e/apps/web" && E2E_PORT=$((20000 + RANDOM % 20000)) npx playwright test --reporter=line --retries=1 "$@") >"$log" 2>&1 </dev/null
 }
 
-unit_failed() { perl -ne '$f = 1 if /Tests\s+\d+ failed/; END { exit !$f }' "$@" 2>/dev/null; }
+unit_failed() { perl -ne '$f = 1 if /Test(s| Files)\s+\d+ failed/; END { exit !$f }' "$@" 2>/dev/null; }
 
 flaky_lines() {
   echo "Flaky, fix these:"

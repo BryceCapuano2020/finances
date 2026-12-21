@@ -174,7 +174,7 @@ check_alone() {
     : >"$work/ran"
     npm() {
       case "$*" in
-        "run check") printf '\033[31m FAIL \033[39m src/s.test.ts > scale > in time\n      Tests  1 failed | 9 passed (10)\nnpm error location /tmp/x/packages/core\n%s' "$extra" >"$logbase.check.log"; return 1 ;;
+        "run check") printf '\033[31m FAIL \033[39m src/s.test.ts > scale > in time\n%s\nnpm error location /tmp/x/packages/core\n%s' "$summary" "$extra" >"$logbase.check.log"; return 1 ;;
         "run build") echo build >>"$work/ran" ;;
       esac
     }
@@ -184,6 +184,7 @@ check_alone() {
     check_part >/dev/null 2>&1 && echo pass || echo fail
   )
 }
+summary="      Tests  1 failed | 9 passed (10)"
 alone_passes=true extra=""
 expect "a unit test that fails under load and passes alone passes check" "$(check_alone)" pass
 expect "check reruns the rest of the workspace test, the script tests and the build" "$(grep -c 'rest-ran\|scripts/merge-pr.test.sh\|^build' "$tmp/cw/ran")" 3
@@ -192,6 +193,8 @@ alone_passes=false
 expect "a unit test that fails alone fails check" "$(check_alone)" fail
 alone_passes=true extra=$'npm error location /tmp/x/apps/api\n'
 expect "a workspace that failed without a failed test fails check" "$(check_alone)" fail
+summary=$'HookTimeoutError: Hook timed out in 10000ms.\n Test Files  1 failed | 9 passed (10)\n      Tests  10 passed (10)' extra=""
+expect "a unit file whose hook times out under load and passes alone passes check" "$(check_alone)" pass
 expect "the merge path runs no iOS or Swift step" "$(grep -ciE 'ios|swift' "$here/merge-pr.sh")" 0
 eval "$(sed -n '/^status()/p' "$here/merge-pr.sh")"
 expect "a refused commit status does not stop the run" "$(gh() { return 1; }; verdict_note() { :; }; status h1 pending x 2>/dev/null && echo ok || echo stopped)" ok
