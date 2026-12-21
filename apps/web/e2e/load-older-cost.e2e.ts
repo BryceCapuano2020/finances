@@ -122,7 +122,9 @@ const styleLayoutWork = async (cdp: CDPSession, run: () => Promise<void>) => {
 const stats = (page: Page) =>
   page.evaluate(() => (window as unknown as { __ro: { made: number } }).__ro);
 
-test("Load older keeps one ResizeObserver and every loaded row mounted", async ({ page }) => {
+test("Load older keeps one ResizeObserver and every loaded row mounted", {
+  tag: "@timing",
+}, async ({ page }) => {
   await countObservers(page);
   let served = PAGE;
   await openLive(page, "/spending/transactions", {

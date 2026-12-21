@@ -8,7 +8,9 @@ const SLOW_MS = 40;
 const WRITE_MS = 400;
 const ROUNDS = 3;
 
-test("review writes are background requests, so the user never waits on them", async ({ page }) => {
+test("review writes are background requests, so the user never waits on them", {
+  tag: "@timing",
+}, async ({ page }) => {
   const beacons: ActionPoint[] = [];
   // Event timing runs on the browser's own timeline, so keep performance.now and timers real.
   await openLive(page, "/review", { "PATCH /api/transactions/*": respond(200) }, "shifted");

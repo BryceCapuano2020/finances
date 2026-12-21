@@ -6,7 +6,7 @@ const RUNS = Number(process.env.RUNS ?? 10);
 test.skip(!process.env.MEASURE, "run with MEASURE=1 to time first load");
 test.setTimeout(3_600_000);
 
-test("first load to the first figure, median of runs", async ({ baseURL }) => {
+test("first load to the first figure, median of runs", { tag: "@timing" }, async ({ baseURL }) => {
   const lines: string[] = [];
   for (const [engine, type] of [
     ["chromium", chromium],
