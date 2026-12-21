@@ -30,19 +30,13 @@ const withoutBars = ({ fill: _fill, rank: _rank, inside, ...slice }: BarSlice): 
 });
 
 describe("Breakdown", () => {
-  it("slices sum to the month's spent total in exact cents", () => {
-    holds(snapshotArb, ({ snapshot, month }) => {
+  it("slices sum to the month's spent total and match the hero", () => {
+    holds(snapshotArb, ({ snapshot, month, today }) => {
       const view = breakdownView(snapshot, `${month}-01`, monthEnd(month), { whole: false });
       const sum = view.slices.reduce((total, s) => total + s.cents, 0);
       expect(sum).toBe(view.totalCents);
       for (const other of view.slices.filter((s) => s.inside))
         expect(other.cents).toBe((other.inside ?? []).reduce((t, s) => t + s.cents, 0));
-    });
-  });
-
-  it("matches the hero's breakdown and spent", () => {
-    holds(snapshotArb, ({ snapshot, month, today }) => {
-      const view = breakdownView(snapshot, `${month}-01`, monthEnd(month), { whole: false });
       const hero = heroFigures(snapshot, month, today);
       expect(hero.spentCents).toBe(view.totalCents);
       expect(hero.breakdown).toEqual(view.slices.map(withoutBars));
