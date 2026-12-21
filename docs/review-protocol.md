@@ -44,11 +44,11 @@ Every subagent runs on Sonnet.
 - Verdict file: `verdicts/<head-sha>.md` in `finances-verify`, or `<git-common-dir>/merge-logs/verdicts/<head-sha>.md` for a local verifier, with a line reading exactly `Verdict: PASS` or `Verdict: FAIL`.
 - Holdouts: `holdout/<feature>/` in `finances-verify`. `merge-pr.sh` syncs that repo into `<git-common-dir>/finances-verify` and falls back to `<git-common-dir>/holdout/`. `*.e2e.ts` files run from `apps/web/e2e/holdout/<feature>/`, so imports start with `../../`, and each sets its browser and viewport with `test.use`.
 - A PR names its feature with a `feature:<name>` label or a `Feature: <name>` line in its body.
-- Every PR that touches `apps/` or `packages/` needs a verdict, fixes included. Nothing skips it. `--owner-approved` clears only gate-file changes and weakened tests.
+- Every PR needs a verdict, fixes and scripts-only changes included. Nothing skips it. A PR that changes gate files or test counts merges on the same PASS. The verifier fails one that loosens a check, skips a test or lets more merge without a test.
 - Local verifier browser runs go through `scripts/verify-slot.sh <command>`, which allows 2 at a time. Cloud verifiers need no slot.
 - Only the holdout author writes holdouts, and only a verifier writes verdicts. The gate cannot tell who wrote a file, so this rule is on the agents.
 
 ## Owner touchpoints
 - taste batches
-- gate-file approvals
+- daily check-ins
 - each production deploy
