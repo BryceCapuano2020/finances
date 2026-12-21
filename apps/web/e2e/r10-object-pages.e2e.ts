@@ -3,7 +3,7 @@ import { openDemo } from "./helpers.ts";
 
 test.use({ reducedMotion: "reduce" });
 
-const shot = (name: string) => `/private/tmp/claude-501/s/004903207650/scratchpad/c-${name}.png`;
+const shot = (name: string) => `test-results/shots/c-${name}.png`;
 
 const merchantPanel = (page: Page) =>
   page.getByRole("complementary", { name: "Corner Market details" });

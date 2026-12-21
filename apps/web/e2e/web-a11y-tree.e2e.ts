@@ -75,13 +75,13 @@ for (const width of [1440, 390]) {
     const day = page.locator("h2.day-head").first();
     expect(await day.evaluate((el) => getComputedStyle(el).fontSize)).toBe("12px");
     await page.screenshot({
-      path: `/private/tmp/claude-501/s/004903207650/scratchpad/shots/webn-a3-transactions-${width}.png`,
+      path: `test-results/shots/shots/webn-a3-transactions-${width}.png`,
     });
     await openDemo(page, "/spending/category/groceries");
     const section = page.locator(".obj-section h2.label").first();
     expect(await section.evaluate((el) => getComputedStyle(el).fontSize)).toBe("12px");
     await page.screenshot({
-      path: `/private/tmp/claude-501/s/004903207650/scratchpad/shots/webn-a3-category-${width}.png`,
+      path: `test-results/shots/shots/webn-a3-category-${width}.png`,
     });
     for (const path of ["/spending/category/groceries", "/spending/merchant/Corner%20Market"]) {
       await openDemo(page, path);

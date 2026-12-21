@@ -200,7 +200,7 @@ export const defineActivityRunTests = () => {
         );
         expect(fits).toBe(true);
         await page.screenshot({
-          path: `/private/tmp/claude-501/s/004903207650/scratchpad/shots/jobs-long-${size.width}.png`,
+          path: `test-results/shots/shots/jobs-long-${size.width}.png`,
         });
       });
 
@@ -208,7 +208,7 @@ export const defineActivityRunTests = () => {
         await open(page, seeded());
         await expect(session(page, "run1")).toBeVisible();
         await page.screenshot({
-          path: `/private/tmp/claude-501/s/004903207650/scratchpad/shots/jobs-run-${size.width}.png`,
+          path: `test-results/shots/shots/jobs-run-${size.width}.png`,
           fullPage: true,
         });
       });

@@ -3,8 +3,7 @@ import { goTo, openDemo, pick } from "./helpers.ts";
 
 test.use({ reducedMotion: "reduce" });
 
-const shot = (name: string) =>
-  `/private/tmp/claude-501/s/004903207650/scratchpad/category-page/${name}.png`;
+const shot = (name: string) => `test-results/shots/category-page/${name}.png`;
 
 const openFromBreakdown = async (page: Page) => {
   await openDemo(page, "/spending");
