@@ -6,6 +6,7 @@ import { useEditors } from "../../hooks/useEditors.ts";
 import { countedRows } from "../../lib/countedList.ts";
 import { type ListEdit, useListEdits } from "../../lib/listEdits.ts";
 import type { Transaction } from "../../lib/merchant.ts";
+import { onlyTextNarrowed } from "../../lib/searchRefine.ts";
 import { queryParams } from "../../lib/transactionFilters.ts";
 import {
   type LinesEdit,
@@ -15,6 +16,7 @@ import {
   type TxPatch,
   withLines,
 } from "../../lib/transactionPatch.ts";
+import { inBackground } from "../../telemetry/index.ts";
 
 const PAGE_SIZE = 500;
 const FROM = "2000-01-01";
@@ -27,6 +29,7 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const cursor = useRef<Transaction | undefined>(undefined);
+  const shownKey = useRef<string | null>(null);
   const key = queryParams(query).toString();
   const local = demo || countedMonth !== null;
   const counted = useMemo(
@@ -63,7 +66,14 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
     const replaced = new AbortController();
     setLoading(true);
     setDone(false);
-    fetchPage(undefined, replaced.signal)
+    // Adding to the search text only narrows the list. The local filter answers that from the rows
+    // on screen, so the request is a refresh the person does not wait for.
+    const refresh = shownKey.current !== null && onlyTextNarrowed(shownKey.current, key);
+    shownKey.current = key;
+    (refresh
+      ? inBackground(() => fetchPage(undefined, replaced.signal))
+      : fetchPage(undefined, replaced.signal)
+    )
       .then((page) => {
         if (cancelled) return;
         cursor.current = page.at(-1);
@@ -77,7 +87,7 @@ export const useTransactions = (query: TransactionQuery, countedMonth: IsoMonth 
       cancelled = true;
       replaced.abort();
     };
-  }, [local, fetchPage]);
+  }, [local, fetchPage, key]);
 
   const loadMore = async () => {
     setLoading(true);
