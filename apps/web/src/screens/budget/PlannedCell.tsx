@@ -20,6 +20,8 @@ export const PlannedCell = ({
   const input = useRef<HTMLInputElement>(null);
   const justOpened = useRef(false);
   const cancelled = useRef(false);
+  // Safari collapses the selection on the mouseup that ends the focusing click.
+  const keepSelection = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -48,6 +50,13 @@ export const PlannedCell = ({
         inputMode="decimal"
         aria-label={`Budget for ${name}`}
         value={text ?? (blank ? "" : plannedLabel(cents))}
+        onMouseDown={(e) => {
+          keepSelection.current = document.activeElement !== e.currentTarget;
+        }}
+        onMouseUp={(e) => {
+          if (keepSelection.current) e.preventDefault();
+          keepSelection.current = false;
+        }}
         onFocus={() => {
           cancelled.current = false;
           justOpened.current = true;
