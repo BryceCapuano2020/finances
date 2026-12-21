@@ -33,9 +33,7 @@ interface Scenario {
 
 const SKIPPED: Partial<Record<ActionName, string>> = {};
 
-const KNOWN_OVER_LIVE: Record<string, number> = {
-  "transactions.search": 190,
-};
+const KNOWN_OVER_LIVE: Record<string, number> = {};
 
 const title = (page: Page) => page.locator(".rv-card h2");
 
