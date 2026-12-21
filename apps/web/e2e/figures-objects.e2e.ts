@@ -110,16 +110,18 @@ test("with motion the figure counts up through core frames and settles on the co
     window.location.hash = "/spending/category/groceries";
   });
   await value.waitFor();
-  // The count-up starts in an effect after the first paint of the figure. A message on a channel
-  // queues behind React's own work, so it runs once that effect has.
-  await page.evaluate(
-    () =>
-      new Promise<void>((done) => {
-        const { port1, port2 } = new MessageChannel();
-        port1.onmessage = () => done();
-        port2.postMessage(0);
-      }),
-  );
+  // A message on a channel queues behind React's own work. When it arrives, the effect that
+  // starts the count-up has run, and after a clock step every state update it made is on screen.
+  const afterReact = () =>
+    page.evaluate(
+      () =>
+        new Promise<void>((done) => {
+          const { port1, port2 } = new MessageChannel();
+          port1.onmessage = () => done();
+          port2.postMessage(0);
+        }),
+    );
+  await afterReact();
   const spent = categoryMonthly(snapshot, "groceries", monthOf(DEMO_TODAY)).at(-1)?.cents ?? 0;
   const framesBetween = (from: number, to: number) =>
     new Set(
@@ -128,9 +130,11 @@ test("with motion the figure counts up through core frames and settles on the co
       ),
     );
   await page.clock.runFor(100);
+  await afterReact();
   expect(framesBetween(80, 100).has((await value.textContent()) ?? "")).toBe(true);
   expect(await value.textContent()).not.toBe(formatDollars(0));
   await page.clock.runFor(200);
+  await afterReact();
   expect(framesBetween(280, 300).has((await value.textContent()) ?? "")).toBe(true);
   await page.clock.runFor(200);
   await expect(value).toHaveText(formatDollars(spent));
