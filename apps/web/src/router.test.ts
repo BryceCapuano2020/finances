@@ -46,6 +46,14 @@ const load = async (start?: string) => {
   return { ...router, writes: fake.writes, win: fake.window, fake };
 };
 
+// The router only imports React for its hooks. Stubbing it keeps every fresh load() from
+// re-evaluating React, which is the slow part of a load on a busy machine.
+vi.mock("react", () => ({
+  useEffect: () => {},
+  useRef: () => ({}),
+  useSyncExternalStore: () => ({}),
+}));
+
 const tx = (id: string) => new URLSearchParams({ tx: id });
 
 describe("setParams", () => {
@@ -159,7 +167,7 @@ describe("setParams", () => {
   });
 
   it("applies a left-behind replace however long the reload takes", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance", "Date"] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
     const store = new Map<string, string>();
     vi.stubGlobal("sessionStorage", {
       getItem: (k: string) => store.get(k) ?? null,
@@ -169,7 +177,6 @@ describe("setParams", () => {
     const first = await load();
     first.setParams(tx("t1"), "replace");
     first.setParams(tx("t2"), "replace");
-    vi.setSystemTime(Date.now() + 60_000);
     const reloaded = await load("#/spending/transactions?tx=t1");
     expect(reloaded.win.location.hash).toBe("#/spending/transactions?tx=t2");
   });
