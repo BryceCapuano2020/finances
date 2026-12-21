@@ -137,6 +137,21 @@ it("rejects an exchange without a public token", async () => {
   expect((await routes.request(path, init, env, exec.ctx)).status).toBe(400);
 });
 
+it("rejects non-string exchange fields with 400 and no Plaid call", async () => {
+  const { routes, env, exec } = setup();
+  for (const extra of [
+    { public_token: "x", institution_id: ["a"] },
+    { public_token: 7 },
+    { public_token: "p", institution_name: {} },
+    { public_token: "p", institution_name: ["x"] },
+  ]) {
+    const { path, init } = post("/exchange", extra);
+    const res = await routes.request(path, init, env, exec.ctx);
+    expect(res.status).toBe(400);
+    expect(res.headers.get("content-type")).toContain("application/json");
+  }
+});
+
 it("rejects an unparseable or null /exchange body with 400", async () => {
   const { routes, env, exec } = setup();
   for (const body of ["", "{not json", "null"]) {

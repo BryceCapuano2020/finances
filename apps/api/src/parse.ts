@@ -36,6 +36,13 @@ export const plainObject = (value: unknown): Record<string, unknown> | null =>
     ? (value as Record<string, unknown>)
     : null;
 
+/** A string field that may be absent: undefined when missing, null when present but not a string. */
+export const optionalString = (
+  obj: Record<string, unknown>,
+  key: string,
+): string | undefined | null =>
+  obj[key] === undefined ? undefined : typeof obj[key] === "string" ? (obj[key] as string) : null;
+
 export const objectList = (value: unknown): Record<string, unknown>[] | null =>
   Array.isArray(value) && value.every((v) => plainObject(v) !== null)
     ? (value as Record<string, unknown>[])

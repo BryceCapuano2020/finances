@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { boundedInt, isoDate } from "./parse.ts";
+import { boundedInt, isoDate, optionalString } from "./parse.ts";
 
 it("accepts only real calendar dates", () => {
   expect(isoDate("2030-02-28")).toBe("2030-02-28");
@@ -16,4 +16,11 @@ it("parses bounded integers with a fallback", () => {
   expect(limit("501")).toBeNull();
   expect(limit("2.5")).toBeNull();
   expect(limit("abc")).toBeNull();
+});
+
+it("reads an optional string field", () => {
+  expect(optionalString({ a: "x" }, "a")).toBe("x");
+  expect(optionalString({}, "a")).toBeUndefined();
+  expect(optionalString({ a: ["x"] }, "a")).toBeNull();
+  expect(optionalString({ a: 7 }, "a")).toBeNull();
 });
