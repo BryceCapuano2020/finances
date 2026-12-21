@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { HALF_YEAR, ledger, monthly, spend } from "../budget/fixtures.ts";
+import { breakdownView } from "../budget/hero.ts";
+import { monthEnd } from "../dates.ts";
 import { DEMO_TODAY, demoSnapshot } from "../demo/index.ts";
 import { category, line } from "../insights/testkit.ts";
 import { planView } from "./plan.ts";
@@ -74,7 +76,10 @@ describe("average rows add up", () => {
       if (!section.avg) continue;
       const sumOf = (pick: (r: (typeof section.rows)[number]) => number | undefined) =>
         section.rows.reduce((total, r) => total + (pick(r) ?? 0), 0);
-      expect(sumOf((r) => r.spentCents)).toBe(section.avg.spentCents);
+      // Spent rows match the Breakdown, so they add up to the section within half a dollar a row.
+      expect(Math.abs(sumOf((r) => r.spentCents) - section.avg.spentCents)).toBeLessThanOrEqual(
+        (section.rows.length * 100) / 2,
+      );
       expect(sumOf((r) => r.avgMonthCents)).toBe(section.avg.avgMonthCents);
       expect(sumOf((r) => r.avgToDateCents)).toBe(section.avg.avgToDateCents);
       for (const r of section.rows)
@@ -84,7 +89,7 @@ describe("average rows add up", () => {
 });
 
 describe("Flexible tile chip", () => {
-  it("is the tile's Spent minus its average, and the sum of the Flexible row changes", () => {
+  it("is the sum of the Flexible row changes and stays within half a dollar a row of its card", () => {
     // Three rows at $0.50 each make exact sums that round differently from the rows.
     const odd = ledger({
       asOf: today,
@@ -97,20 +102,38 @@ describe("Flexible tile chip", () => {
     const v = planView(odd, "2026-11", { averages: true, today });
     const tile = v.flexibleTile;
     const rows = v.sections.find((s) => s.key === "flexible")?.rows ?? [];
-    expect(tile?.vsAvgCents).toBe((tile?.spentCents ?? 0) - (tile?.avgToDateCents ?? 0));
+    const card = (tile?.spentCents ?? 0) - (tile?.avgToDateCents ?? 0);
     expect(tile?.vsAvgCents).toBe(rows.reduce((t, r) => t + (r.vsAvgCents ?? 0), 0));
+    expect(Math.abs((tile?.vsAvgCents ?? 0) - card)).toBeLessThanOrEqual((rows.length * 100) / 2);
   });
 });
 
 describe("Flexible tile chip on demo data", () => {
-  it("equals the tile figures and the row changes for every month", () => {
+  it("equals the row changes and stays near the tile figures for every month", () => {
     const demo = demoSnapshot();
     for (const m of ["2030-12", "2030-11", "2030-10", "2030-09"] as const) {
       const v = planView(demo, m, { averages: true, today: DEMO_TODAY });
       const tile = v.flexibleTile;
       const rows = v.sections.find((s) => s.key === "flexible")?.rows ?? [];
-      expect(tile?.vsAvgCents, m).toBe((tile?.spentCents ?? 0) - (tile?.avgToDateCents ?? 0));
+      const card = (tile?.spentCents ?? 0) - (tile?.avgToDateCents ?? 0);
       expect(tile?.vsAvgCents, m).toBe(rows.reduce((t, r) => t + (r.vsAvgCents ?? 0), 0));
+      expect(Math.abs((tile?.vsAvgCents ?? 0) - card), m).toBeLessThanOrEqual(
+        (rows.length * 100) / 2,
+      );
+    }
+  });
+});
+
+describe("Budget Spent rows match the Breakdown", () => {
+  it("shows each category's Spent as the Breakdown does, for every demo month", () => {
+    const demo = demoSnapshot();
+    for (const m of ["2030-12", "2030-11", "2030-10", "2030-09"] as const) {
+      const v = planView(demo, m, { averages: true, today: DEMO_TODAY });
+      const slices = breakdownView(demo, `${m}-01`, monthEnd(m)).slices;
+      for (const row of v.sections.find((s) => s.key === "flexible")?.rows ?? []) {
+        const slice = slices.find((s) => s.name === row.name);
+        if (slice) expect(row.spentCents, `${m} ${row.name}`).toBe(slice.cents);
+      }
     }
   });
 });

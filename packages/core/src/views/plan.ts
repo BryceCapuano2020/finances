@@ -192,13 +192,10 @@ const exactRow = (
 
 const HIDDEN_ROW = "hidden";
 
-// With averages on, the whole-dollar Spent and average columns are apportioned so each adds up to
-// its section total and Change is the difference of the two figures beside it.
+// With averages on, the whole-dollar average columns are apportioned so each adds up to its section
+// total. Spent keeps the figure the Breakdown shows for the category, and Change is the difference
+// of the two figures beside it.
 const apportionedRows = (rows: Exact[], whole: boolean): PlanRowView[] => {
-  const spent = apportionShown(
-    rows.map((r) => r.spentCents),
-    whole,
-  );
   const month = apportionShown(
     rows.map((r) => r.avgMonthCents),
     whole,
@@ -209,7 +206,7 @@ const apportionedRows = (rows: Exact[], whole: boolean): PlanRowView[] => {
   );
   return rows.map(({ view }, i) => {
     const shown = { avgMonthCents: month[i] ?? 0, avgToDateCents: toDate[i] ?? 0 };
-    const spentCents = spent[i] ?? 0;
+    const spentCents = view.spentCents;
     return {
       ...view,
       ...shown,
@@ -218,6 +215,19 @@ const apportionedRows = (rows: Exact[], whole: boolean): PlanRowView[] => {
       avgBar: avgBarOf(spentCents, shown),
     };
   });
+};
+
+// The Flexible chip is the sum of its row changes, so the rows and the chip agree. Without rows
+// it is the difference of the two figures shown on the tile.
+const flexibleChip = (
+  sections: PlanSectionView[],
+  flexible: { spentCents: number; toDateCents: number },
+  whole: boolean,
+): number => {
+  const rows = sections.find((s) => s.key === "flexible")?.rows;
+  return rows
+    ? sum(rows.map((r) => r.vsAvgCents ?? 0))
+    : differenceCents(flexible.spentCents, flexible.toDateCents, whole);
 };
 
 // The ledger scans (spending, averages, bills) do not depend on showUnused, so they run once and
@@ -335,7 +345,7 @@ const planBuilder = (
               spentCents: shownCents(flexible.spentCents, whole),
               avgMonthCents: shownCents(flexible.monthCents, whole),
               avgToDateCents: shownCents(flexible.toDateCents, whole),
-              vsAvgCents: differenceCents(flexible.spentCents, flexible.toDateCents, whole),
+              vsAvgCents: flexibleChip(sections, flexible, whole),
             },
           }
         : {}),
