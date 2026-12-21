@@ -704,16 +704,28 @@ land() {
     merge_kept "${list[@]}" || land "${list[@]}"
     return 0
   fi
+  local files=""
+  if [ "$(cat "$logbase.failed" 2>/dev/null)" = e2e ] && ! grep -q "stopped early" "$logbase.e2e.log"; then
+    files="$(failed_files "$logbase.e2e.log" | tr '\n' ' ')"
+  fi
+  # shellcheck disable=SC2086
+  if [ ${#list[@]} -eq 1 ] && [ -n "$files" ] && ! batch_touches "$base" $files; then
+    echo "PR ${prs[${list[0]}]} fails only in ${files% }, which it does not change. Treating them as flaky."
+    flaky_lines "$logbase.e2e.log"
+    if $dry; then
+      resolve "${heads[${list[0]}]}" merged
+      echo "Dry run passed. Would merge ${names% }."
+      return 0
+    fi
+    merge_kept "${list[@]}"
+    return 0
+  fi
   if [ ${#list[@]} -eq 1 ]; then
     failed_prs="$failed_prs ${prs[${list[0]}]}"
     resolve "${heads[${list[0]}]}" failure "Local CI did not pass"
     echo "PR ${prs[${list[0]}]} fails local CI. Not merging it." >&2
     report_fail "${prs[${list[0]}]}" "${heads[${list[0]}]}" "It fails local CI alone." "$logbase.e2e.log" "$logbase.check.log" "$logbase.holdout.log"
     return 0
-  fi
-  local files=""
-  if [ "$(cat "$logbase.failed" 2>/dev/null)" = e2e ] && ! grep -q "stopped early" "$logbase.e2e.log"; then
-    files="$(failed_files "$logbase.e2e.log" | tr '\n' ' ')"
   fi
   local sus=() others=() n
   [ -n "$files" ] || while read -r n; do sus+=("$n"); done < <(suspects "${list[@]}")

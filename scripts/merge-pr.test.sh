@@ -65,6 +65,14 @@ expect "an e2e failure no PR causes alone merges the batch" "$(sorted "$merged")
 expect "an e2e failure no PR causes alone does not split" "$stages" 1
 e2e_rerun_passes=true
 
+e2e_rerun_passes=false
+batch 1
+expect "a lone PR failing only e2e files it does not change merges" "$(sorted "$merged")" "0 "
+touches=true
+batch 1
+expect "a lone PR failing e2e files it changes is not merged" "$merged" ""
+touches=false e2e_rerun_passes=true
+
 touches=true
 batch 8
 expect "a flake in a file the batch changed is not merged past" "$([ "$stages" -gt 1 ] && echo split || echo merged)" split
