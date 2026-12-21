@@ -77,10 +77,6 @@ const holds = (group: { items: Transaction[] }, id: string | null): boolean =>
 export const Transactions = () => {
   const { snapshot, savedFilters, allAccounts } = useData();
   const { categories } = snapshot;
-  const accounts = useMemo(
-    () => accountFilterOptions({ accounts: allAccounts, transactions: snapshot.transactions }),
-    [allAccounts, snapshot.transactions],
-  );
   const toast = useToast();
   const tip = useMerchantTip();
   const titleOf = useChargeTitle();
@@ -93,6 +89,14 @@ export const Transactions = () => {
   const key = withoutOpen.toString();
   // biome-ignore lint/correctness/useExhaustiveDependencies: the query follows the URL text, not the open row
   const rawQuery = useMemo(() => paramsToQuery(params), [key]);
+  const accounts = useMemo(
+    () =>
+      accountFilterOptions(
+        { accounts: allAccounts, transactions: snapshot.transactions },
+        rawQuery.accountIds,
+      ),
+    [allAccounts, snapshot.transactions, rawQuery],
+  );
   const query = useMemo(
     () =>
       knownIdsOnly(rawQuery, {

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { pick } from "./helpers.ts";
+import { openDemo, pick } from "./helpers.ts";
 import { openLive, respond } from "./liveApi.ts";
 
 test.use({ viewport: { width: 1280, height: 900 } });
@@ -84,4 +84,27 @@ test("Enter twice on a new rule tag posts one tag", async ({ page }) => {
   await expect(editor.getByRole("button", { name: "Remove tag Hunt tag" }).first()).toBeVisible();
   await page.waitForTimeout(800);
   expect(posts).toBe(1);
+});
+
+test("a saved filter chip adds its conditions and toggles off only those", async ({ page }) => {
+  await openDemo(page, "/spending/transactions");
+  const box = page.getByRole("searchbox", { name: "Search" });
+  await box.fill("Harbor");
+  const review = page.getByRole("button", { name: "To review", exact: true });
+  await review.click();
+  const chip = page.getByRole("button", { name: "Big charges", exact: true });
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await expect(box).toHaveValue("Harbor");
+  await expect(review).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/q=Harbor/);
+  await expect(page).toHaveURL(/min=10000/);
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "false");
+  await expect(box).toHaveValue("Harbor");
+  await expect(page).toHaveURL(/q=Harbor/);
+  await expect(page).toHaveURL(/review=1/);
+  await expect(review).toHaveAttribute("aria-pressed", "true");
+  await expect(page).not.toHaveURL(/min=/);
+  await expect(page).not.toHaveURL(/dir=/);
 });

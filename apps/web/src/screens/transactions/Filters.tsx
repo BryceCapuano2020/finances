@@ -16,7 +16,13 @@ import { useData } from "../../data.tsx";
 import { datePresets } from "../../lib/datePresets.ts";
 import type { TransactionGrouping } from "../../lib/hashRoute.ts";
 import { centsToInput, dollarsToCents } from "../../lib/moneyInput.ts";
-import { isEmptyQuery, sameQuery } from "../../lib/transactionFilters.ts";
+import {
+  containsQuery,
+  isEmptyQuery,
+  mergeQuery,
+  type SavedUndo,
+  undoMerge,
+} from "../../lib/transactionFilters.ts";
 import { action } from "../../telemetry/action.ts";
 
 const withoutKey = (q: TransactionQuery, key: keyof TransactionQuery): TransactionQuery => {
@@ -125,6 +131,7 @@ export const Filters = ({
   const [name, setName] = useState("");
   const [duplicate, setDuplicate] = useState(false);
   const saving = useRef(false);
+  const applied = useRef(new Map<string, SavedUndo>());
   const [wasActive, setWasActive] = useState(rangeActive);
   if (wasActive !== rangeActive) {
     setWasActive(rangeActive);
@@ -385,8 +392,18 @@ export const Filters = ({
               <button
                 type="button"
                 className="chip"
-                aria-pressed={sameQuery(f.query, query)}
-                onClick={() => onChange(sameQuery(f.query, query) ? {} : f.query)}
+                aria-pressed={containsQuery(query, f.query)}
+                onClick={() => {
+                  if (!containsQuery(query, f.query)) {
+                    const merged = mergeQuery(query, f.query);
+                    applied.current.set(f.id, merged.undo);
+                    onChange(merged.query);
+                    return;
+                  }
+                  const undo = applied.current.get(f.id) ?? mergeQuery({}, f.query).undo;
+                  applied.current.delete(f.id);
+                  onChange(undoMerge(query, undo));
+                }}
               >
                 {f.name}
               </button>
