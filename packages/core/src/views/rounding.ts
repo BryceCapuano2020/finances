@@ -27,8 +27,9 @@ export const apportionShown = (cents: number[], whole = true): number[] => {
   return dollars.map((d) => d * DOLLAR);
 };
 
+// The gap between two figures as shown, so the visible arithmetic holds.
 export const differenceCents = (a: number, b: number, whole = true): number =>
-  shownCents(a - b, whole);
+  shownCents(a, whole) - shownCents(b, whole);
 
 const MAX_RATE = 100;
 

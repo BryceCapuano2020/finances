@@ -51,12 +51,12 @@ describe("shownCents", () => {
     );
   });
 
-  it("rounds a difference once from exact cents", () => {
+  it("makes a difference equal the difference of the two shown figures", () => {
     holds(
       fc.tuple(centsArb, centsArb),
       ([a, b]) => {
-        expect(differenceCents(a, b)).toBe(shownCents(a - b));
-        expect(Math.abs(differenceCents(a, b) - (a - b))).toBeLessThanOrEqual(50);
+        expect(differenceCents(a, b)).toBe(shownCents(a) - shownCents(b));
+        expect(Math.abs(differenceCents(a, b) - (a - b))).toBeLessThanOrEqual(100);
       },
       1000,
     );

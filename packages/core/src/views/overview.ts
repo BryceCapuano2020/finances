@@ -14,7 +14,7 @@ export interface OverviewStrip {
   planLeftCents: Cents | null;
   billsLeftCents: Cents | null;
   daysLeft: number | null;
-  netWorthCents: Cents;
+  netWorthCents: Cents | null;
   netWorthChangeCents: Cents | null;
   reviewCount: number;
   reviewLabel: string | null;
@@ -46,18 +46,17 @@ export const overviewStrip = (
   const past = period.end < today;
   const upcoming = period.start > today;
   const hero = monthly ? heroFigures(snapshot, month, today) : null;
-  const netWorthCents = roomFigures(snapshot, today).wealth.netWorthCents;
+  const netWorthCents = past ? null : roomFigures(snapshot, today).wealth.netWorthCents;
   const count = reviewQueue(snapshot).length;
   return {
     planLeftCents: hero && hero.flexPlanCents > 0 ? shownCents(hero.flexLeftCents, whole) : null,
     billsLeftCents:
       monthly && !past ? billsView(snapshot, month, today, { whole }).leftCents : null,
     daysLeft: hero && !past && !upcoming ? hero.daysLeft : null,
-    netWorthCents: shownCents(netWorthCents, whole),
-    netWorthChangeCents: shownChange(
-      changeSinceLastMonth(alignBands(history, snapshot.accounts), today),
-      whole,
-    ),
+    netWorthCents: netWorthCents === null ? null : shownCents(netWorthCents, whole),
+    netWorthChangeCents: past
+      ? null
+      : shownChange(changeSinceLastMonth(alignBands(history, snapshot.accounts), today), whole),
     reviewCount: count,
     reviewLabel: count === 0 ? null : count > REVIEW_CAP ? `${REVIEW_CAP}+` : String(count),
   };

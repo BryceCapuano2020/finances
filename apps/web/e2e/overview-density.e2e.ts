@@ -121,7 +121,7 @@ test.describe("Overview at 1440x900", () => {
     await expect(fig("Bills left")).toHaveText(formatDollars(strip.billsLeftCents ?? 0));
     await expect(fig("Days left")).toHaveText(String(strip.daysLeft));
     await expect(fig("Net worth")).toHaveText(
-      new RegExp(`^\\${formatDollars(strip.netWorthCents)}`),
+      new RegExp(`^\\${formatDollars(strip.netWorthCents ?? 0)}`),
     );
     if (strip.planLeftCents !== null)
       await expect(fig("Plan left")).toHaveText(formatDollars(strip.planLeftCents));
@@ -301,14 +301,27 @@ for (const width of [390, 375]) {
 }
 
 test.describe("strip rules", () => {
-  test("Week, Day and Year keep only the headline, Net worth and To review", async ({ page }) => {
-    for (const p of ["week:2030-12-09", "day:2030-12-09", "year:2030-01-01"]) {
+  test("Week and Year holding today keep only the headline, Net worth and To review", async ({
+    page,
+  }) => {
+    for (const p of ["week:2030-12-09", "year:2030-01-01"]) {
       await openDemo(page, `/spending?p=${p}`);
       await expect(page.locator(".hero-stats .hero-fig .label")).toHaveText([
         "Net worth",
         "To review",
       ]);
     }
+  });
+
+  test("a past day has no Net worth, and stepping back a month drops it too", async ({ page }) => {
+    const netWorth = page.locator(".hero-stats .hero-fig .label", { hasText: "Net worth" });
+    await openDemo(page, "/spending?p=day:2030-12-09");
+    await expect(page.locator(".hero-stats .hero-fig .label")).toHaveText(["To review"]);
+    await openDemo(page, "/spending");
+    await expect(netWorth).toHaveCount(1);
+    await page.getByRole("button", { name: "Previous period" }).click();
+    await expect(netWorth).toHaveCount(0);
+    await expect(page.locator(".hero-stats .nw-chip")).toHaveCount(0);
   });
 
   test("an upcoming month shows Bills left but not Days left, a past month shows neither", async ({
