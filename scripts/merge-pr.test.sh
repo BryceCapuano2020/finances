@@ -59,6 +59,12 @@ batch 8
 expect "e2e flake merges the batch" "$(sorted "$merged")" "$(all_but 8 -1)"
 expect "e2e flake reruns only its files" "$stages" 1
 
+e2e_rerun_passes=false
+batch 8
+expect "an e2e failure no PR causes alone merges the batch" "$(sorted "$merged")" "$(all_but 8 -1)"
+expect "an e2e failure no PR causes alone does not split" "$stages" 1
+e2e_rerun_passes=true
+
 touches=true
 batch 8
 expect "a flake in a file the batch changed is not merged past" "$([ "$stages" -gt 1 ] && echo split || echo merged)" split

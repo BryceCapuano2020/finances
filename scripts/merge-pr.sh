@@ -725,10 +725,16 @@ land() {
       report_fail "${prs[$i]}" "${heads[$i]}" "Alone it fails ${files% }, which pass on main." "$logmain-blame-${prs[$i]}.log"
     fi
   done
-  if ! $blamed; then
-    echo "No PR fails those files alone."
+  # shellcheck disable=SC2086
+  if ! $blamed && batch_touches "$base" $files; then
+    echo "No PR fails those files alone, but the batch changes them."
     split_batch "${list[@]}"
     return 0
+  fi
+  if ! $blamed; then
+    echo "No PR fails those files alone. Treating them as flaky and merging the batch."
+    flaky_lines "$logbase.e2e.log"
+    rest=("${list[@]}")
   fi
   [ ${#rest[@]} -gt 0 ] || return 0
   stack "${rest[@]}"
