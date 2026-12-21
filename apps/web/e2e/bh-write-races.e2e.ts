@@ -36,6 +36,7 @@ test("double-clicking Save on a new rule posts exactly once (#452)", async ({ pa
 test("Undo during an in-flight confirm leaves the server undone (#457)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const server = new Map<string, Record<string, unknown>>();
+  let saved = 0;
   let sent = 0;
   await openLive(page, "/review", {
     "GET /api/snapshot": (r) => {
@@ -57,6 +58,7 @@ test("Undo during an in-flight confirm leaves the server undone (#457)", async (
     // The real server stores null as "unset", so the field leaves the snapshot.
     const merged = { ...(server.get(id) ?? {}), ...body };
     server.set(id, merged);
+    saved += 1;
     if (body.countAsSpending === null) delete merged.countAsSpending;
     return r.fulfill({ contentType: "application/json", body: "{}" });
   });
@@ -66,7 +68,7 @@ test("Undo during an in-flight confirm leaves the server undone (#457)", async (
   const before = await page.locator(".rv-count").innerText();
   await page.keyboard.press("e");
   await page.locator(".rv-undo").click();
-  await page.waitForTimeout(2500);
+  await expect.poll(() => saved, { timeout: 15_000 }).toBe(2);
   await page.reload();
   await page.waitForSelector(".rv-card");
   await expect(page.locator(".rv-count")).toHaveText(before);
@@ -88,11 +90,13 @@ test("a failed Customize save is handled, not an unhandled rejection (#475)", as
 test("the last Customize choice survives racing saves and a reload (#476)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const stored: Record<string, unknown> = {};
+  let saved = 0;
   await openLive(page, "/spending", {
     "PATCH /api/preferences": async (r) => {
       const body = JSON.parse(r.request().postData() ?? "{}");
       await later(body.spendingChart === "difference" ? 1500 : 0);
       Object.assign(stored, body);
+      saved += 1;
       return r.fulfill({ contentType: "application/json", body: "{}" });
     },
     "GET /api/snapshot": (r) => {
@@ -105,7 +109,7 @@ test("the last Customize choice survives racing saves and a reload (#476)", asyn
   await page.getByRole("button", { name: "Customize" }).click();
   await page.getByRole("radio", { name: "Difference only" }).check();
   await page.getByRole("radio", { name: "Flexible only" }).check();
-  await page.waitForTimeout(2500);
+  await expect.poll(() => saved, { timeout: 15_000 }).toBe(2);
   await page.reload();
   await page.locator("main h1").first().waitFor();
   await page.getByRole("button", { name: "Customize" }).click();
