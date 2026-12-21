@@ -85,7 +85,8 @@ export const Panel = ({
   const [amountError, setAmountError] = useState<string | null>(null);
   const [splitting, setSplitting] = useState(false);
   const splitButton = useRef<HTMLButtonElement>(null);
-  const [picked, setPicked] = useState(false);
+  // The category id just picked. The rule offer waits until the row carries it, so it never names the old category while the save is in flight.
+  const [picked, setPicked] = useState<string | null>(null);
   const [error, setError] = useState("");
   // What was last sent per field, so a close after a blur or Close does not send it twice.
   const sent = useRef<TxPatch>({});
@@ -100,7 +101,7 @@ export const Panel = ({
     setAmountText(centsToInput(Math.abs(tx.amountCents)));
     setAmountError(null);
     setSplitting(false);
-    setPicked(false);
+    setPicked(null);
     setError("");
   }
   const { title, venmo } = useRowTitle(tx);
@@ -226,18 +227,21 @@ export const Panel = ({
   const pickCategory = (value: string) => {
     const before = categoryUndo(tx);
     setError("");
-    setPicked(true);
+    setPicked(value);
     onSave({ categoryId: value || null }).then(
       () =>
         toast.show("Category saved", {
           label: "Undo",
           run: () => {
-            setPicked(false);
+            setPicked(null);
             return onSave(before).catch(fail);
           },
           focus: `[data-tx-id="${tx.id}"] .tx-main`,
         }),
-      fail,
+      (e) => {
+        setPicked(null);
+        fail(e);
+      },
     );
   };
 
@@ -437,7 +441,7 @@ export const Panel = ({
         </button>
       ) : null}
       <ErrorText message={error} />
-      <Reveal open={picked && category !== undefined}>
+      <Reveal open={picked !== null && category !== undefined && category.id === picked}>
         {category ? (
           <RuleOffer tx={tx} categoryId={category.id} categoryName={category.name} />
         ) : null}

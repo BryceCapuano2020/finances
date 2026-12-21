@@ -244,3 +244,23 @@ test.describe("merchant trend tip", () => {
     expect(clipped).toBe(false);
   });
 });
+
+test.describe("rule offer on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the Always categorize button appears after picking a category, ten times", async ({
+    page,
+  }) => {
+    await openDemo(page, route);
+    for (let i = 0; i < 10; i++) {
+      await page.locator('[data-tx-id="t-dinner"] .tx-main').click();
+      const name = i % 2 === 0 ? "Shopping" : "Groceries";
+      await pick(drawer(page), "Category", name);
+      await expect(drawer(page).getByRole("button", { name: /^Always categorize/ })).toHaveText(
+        new RegExp(` as ${name}$`),
+      );
+      await drawer(page).getByRole("button", { name: "Close" }).first().click();
+      await expect(drawer(page)).toHaveCount(0);
+    }
+  });
+});
