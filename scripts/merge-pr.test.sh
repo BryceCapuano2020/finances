@@ -65,6 +65,14 @@ expect "an e2e failure no PR causes alone merges the batch" "$(sorted "$merged")
 expect "an e2e failure no PR causes alone does not split" "$stages" 1
 e2e_rerun_passes=true
 
+e2e_rerun_passes=false
+batch 1
+expect "a lone PR failing only e2e files it does not change merges" "$(sorted "$merged")" "0 "
+touches=true
+batch 1
+expect "a lone PR failing e2e files it changes is not merged" "$merged" ""
+touches=false e2e_rerun_passes=true
+
 touches=true
 batch 8
 expect "a flake in a file the batch changed is not merged past" "$([ "$stages" -gt 1 ] && echo split || echo merged)" split
@@ -198,7 +206,7 @@ expect "a unit file whose hook times out under load and passes alone passes chec
 expect "the merge path runs no iOS or Swift step" "$(grep -ciE 'ios|swift' "$here/merge-pr.sh")" 0
 eval "$(sed -n '/^status()/p' "$here/merge-pr.sh")"
 expect "a refused commit status does not stop the run" "$(gh() { return 1; }; verdict_note() { :; }; status h1 pending x 2>/dev/null && echo ok || echo stopped)" ok
-eval "$(sed -n '/^lock_file()/p; /^write_remote_lock()/,/^}/p; /^take_remote_lock()/,/^}/p; /^refresh_remote_lock()/,/^}/p; /^release_remote_lock()/,/^}/p' "$here/merge-pr.sh")"
+eval "$(sed -n '/^lock_file()/p; /^write_remote_lock()/,/^}/p; /^take_remote_lock()/,/^}/p; /^refresh_remote_lock()/,/^}/p; /^release_remote_lock()/,/^}/p; /^beat_remote_lock()/,/^}/p; /^beat_clone()/,/^}/p' "$here/merge-pr.sh")"
 command git init -q --bare -b main "$tmp/lock.git"
 command git clone -q "$tmp/lock.git" "$tmp/seed" 2>/dev/null
 command git -C "$tmp/seed" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init && command git -C "$tmp/seed" push -q origin main
@@ -214,4 +222,13 @@ mkdir -p "$tmp/seed/locks" && echo "$(($(date +%s) - 700)) a" >"$tmp/seed/locks/
 expect "a stale lock is taken over" "$(lock_try b)" took
 expect "a release removes only the run's own lock" "$(verify_dir="$tmp/a" merge_id=a holding_remote=true; release_remote_lock; remote_has)" b
 expect "a release removes the lock" "$(verify_dir="$tmp/b" merge_id=b holding_remote=true; release_remote_lock; remote_has)" none
+seed_lock() { mkdir -p "$tmp/seed/locks" && echo "$1" >"$tmp/seed/locks/merge" && command git -C "$tmp/seed" add locks/merge && command git -C "$tmp/seed" -c user.name=t -c user.email=t@t commit -qm seed && command git -C "$tmp/seed" push -q; }
+lock_age() { command git -C "$tmp/seed" pull -q >/dev/null 2>&1; echo $(($(date +%s) - $(cut -d' ' -f1 "$tmp/seed/locks/merge"))); }
+seed_lock "$(($(date +%s) - 500)) a"
+(verify_dir="$tmp/a" merge_id=a; beat_clone "$tmp/a-beat" >/dev/null 2>&1 && beat_remote_lock "$tmp/a-beat")
+expect "a heartbeat refreshes the run's own lock" "$([ "$(lock_age)" -lt 60 ] && echo fresh || echo stale)" fresh
+seed_lock "$(($(date +%s) - 500)) b"
+expect "a heartbeat stops once another run holds the lock" "$(merge_id=a; beat_remote_lock "$tmp/a-beat" && echo beat || echo stopped)" stopped
+expect "a heartbeat leaves another run's lock alone" "$(remote_has)" b
+expect "a dead run's lock goes stale within 10 minutes" "$(grep -c 'MERGE_LOCK_TTL:-600}' "$here/merge-pr.sh")" 1
 exit $fails

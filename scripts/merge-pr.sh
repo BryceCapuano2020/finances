@@ -64,7 +64,8 @@ installed_lock=""
 attempt=0
 holding_lock=false
 holding_remote=false
-remote_lock_ttl="${MERGE_LOCK_TTL:-2700}"
+remote_lock_ttl="${MERGE_LOCK_TTL:-600}"
+heartbeat_pid=""
 merge_id="$(hostname)-$$-$(date +%s)"
 
 verdict_note() {
@@ -94,6 +95,7 @@ cleanup() {
     git -C "$root" worktree remove --force "$work" 2>/dev/null || rm -rf "$work"
     rm -rf "$work-e2e" "$work-e2e2"
   fi
+  [ -z "$heartbeat_pid" ] || { kill "$heartbeat_pid" 2>/dev/null; rm -rf "$verify_dir.beat-$$"; }
   release_remote_lock
   ! $holding_lock || rm -rf "$lock"
   [ "$code" -eq 0 ] || echo "Local CI log: $logmain.log" >&2
@@ -304,6 +306,24 @@ refresh_remote_lock() {
   git -C "$verify_dir" pull -q --rebase >/dev/null 2>&1 && write_remote_lock || echo "Could not refresh the merge lock." >&2
 }
 
+beat_clone() {
+  git clone -q "$verify_dir" "$1" &&
+    git -C "$1" remote set-url origin "$(git -C "$verify_dir" remote get-url origin)" &&
+    git -C "$1" config user.name "$(git -C "$verify_dir" config user.name)" &&
+    git -C "$1" config user.email "$(git -C "$verify_dir" config user.email)"
+}
+beat_remote_lock() {
+  git -C "$1" fetch -q origin main && git -C "$1" reset -q --hard origin/main || return 0
+  [ "$(cut -d' ' -f2- "$1/locks/merge" 2>/dev/null)" = "$merge_id" ] || return 1
+  echo "$(date +%s) $merge_id" >"$1/locks/merge" && git -C "$1" commit -qam "merge lock: $merge_id" && git -C "$1" push -q origin HEAD:main
+  return 0
+} >/dev/null 2>&1
+start_heartbeat() {
+  local hb="$verify_dir.beat-$$"
+  beat_clone "$hb" >/dev/null 2>&1 || return 0
+  (while sleep "${MERGE_LOCK_BEAT:-60}"; do beat_remote_lock "$hb" || break; done; rm -rf "$hb") &
+  heartbeat_pid=$!
+}
 release_remote_lock() {
   $holding_remote || return 0
   holding_remote=false
@@ -351,6 +371,7 @@ if ! $dry && [ -d "$verify_dir/.git" ]; then
     sleep 30
     waited=$((waited + 30))
   done
+  start_heartbeat
 fi
 if $dry; then
   echo "Dry run: no status posted, no merge."
@@ -683,16 +704,28 @@ land() {
     merge_kept "${list[@]}" || land "${list[@]}"
     return 0
   fi
+  local files=""
+  if [ "$(cat "$logbase.failed" 2>/dev/null)" = e2e ] && ! grep -q "stopped early" "$logbase.e2e.log"; then
+    files="$(failed_files "$logbase.e2e.log" | tr '\n' ' ')"
+  fi
+  # shellcheck disable=SC2086
+  if [ ${#list[@]} -eq 1 ] && [ -n "$files" ] && ! batch_touches "$base" $files; then
+    echo "PR ${prs[${list[0]}]} fails only in ${files% }, which it does not change. Treating them as flaky."
+    flaky_lines "$logbase.e2e.log"
+    if $dry; then
+      resolve "${heads[${list[0]}]}" merged
+      echo "Dry run passed. Would merge ${names% }."
+      return 0
+    fi
+    merge_kept "${list[@]}"
+    return 0
+  fi
   if [ ${#list[@]} -eq 1 ]; then
     failed_prs="$failed_prs ${prs[${list[0]}]}"
     resolve "${heads[${list[0]}]}" failure "Local CI did not pass"
     echo "PR ${prs[${list[0]}]} fails local CI. Not merging it." >&2
     report_fail "${prs[${list[0]}]}" "${heads[${list[0]}]}" "It fails local CI alone." "$logbase.e2e.log" "$logbase.check.log" "$logbase.holdout.log"
     return 0
-  fi
-  local files=""
-  if [ "$(cat "$logbase.failed" 2>/dev/null)" = e2e ] && ! grep -q "stopped early" "$logbase.e2e.log"; then
-    files="$(failed_files "$logbase.e2e.log" | tr '\n' ' ')"
   fi
   local sus=() others=() n
   [ -n "$files" ] || while read -r n; do sus+=("$n"); done < <(suspects "${list[@]}")
