@@ -120,7 +120,6 @@ describe("tableOrder", () => {
     ]);
     expect(rows.map((n) => n.id)).toEqual(["inc", "g1", "c1", "g2", "c2", "saved"]);
   });
-  });
 
   it("puts Spent after the groups and before Saved", () => {
     const rows = tableOrder([
