@@ -1,7 +1,7 @@
 import { opaqueRef, todayIso } from "@finances/core";
 import { Hono } from "hono";
 import type { Env } from "../../env.ts";
-import { plainObject } from "../../parse.ts";
+import { optionalString, plainObject } from "../../parse.ts";
 import { emitFor } from "../../telemetry/context.ts";
 import { ledgerFor, type PlaidConfig, type PlaidDeps, PlaidError } from "./client.ts";
 import { type Ctx, handle } from "./handle.ts";
@@ -16,12 +16,6 @@ const PRODUCTS = {
   banking: { products: ["transactions"], transactions: { days_requested: 730 } },
   investments: { products: ["investments"] },
 };
-
-interface ExchangeBody {
-  public_token?: string;
-  institution_name?: string;
-  institution_id?: string;
-}
 
 const clock = (deps: PlaidDeps) => (deps.now ?? (() => new Date()))();
 
@@ -129,8 +123,15 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
     .post(
       "/exchange",
       handle(deps, async (c, config) => {
-        const body = (plainObject(await c.req.json().catch(() => null)) ?? {}) as ExchangeBody;
+        const raw = plainObject(await c.req.json().catch(() => null)) ?? {};
+        const body = {
+          public_token: optionalString(raw, "public_token") ?? undefined,
+          institution_name: optionalString(raw, "institution_name") ?? undefined,
+          institution_id: optionalString(raw, "institution_id") ?? undefined,
+        };
         if (!body.public_token) return c.json({ error: "public_token is required" }, 400);
+        if (["institution_name", "institution_id"].some((k) => optionalString(raw, k) === null))
+          return c.json({ error: "institution fields must be strings" }, 400);
         const existing = body.institution_id
           ? await plaidItems(c.env.DB, config.vault).byInstitution(body.institution_id)
           : null;
