@@ -122,9 +122,7 @@ const styleLayoutWork = async (cdp: CDPSession, run: () => Promise<void>) => {
 const stats = (page: Page) =>
   page.evaluate(() => (window as unknown as { __ro: { made: number } }).__ro);
 
-test("Load older keeps one ResizeObserver and every loaded row mounted", {
-  tag: "@timing",
-}, async ({ page }) => {
+const loadOlder = async (page: Page, timed: boolean) => {
   await countObservers(page);
   let served = PAGE;
   await openLive(page, "/spending/transactions", {
@@ -204,11 +202,24 @@ test("Load older keeps one ResizeObserver and every loaded row mounted", {
   // so the fastest late click still rises. The 20 ms is timer resolution.
   const fastest = (values: number[]) => Math.min(...values);
   // Both reads must have seen work, or the comparisons below would pass on zeros.
-  expect(Math.min(...attempts, ...cpuLayout)).toBeGreaterThan(0);
+  expect(Math.min(...attempts)).toBeGreaterThan(0);
   // The selector match attempts of a click do not depend on the clock at all, and stay flat.
   expect(Math.max(...attempts)).toBeLessThanOrEqual(Math.min(...attempts) * 1.25);
+  if (!timed) return;
+  expect(Math.min(...cpuLayout)).toBeGreaterThan(0);
   expect(fastest(cpuLayout.slice(-3))).toBeLessThanOrEqual(fastest(cpuLayout.slice(0, 3)) * 2 + 20);
-});
+};
+
+test("Load older keeps one ResizeObserver and every loaded row mounted", async ({ page }) =>
+  loadOlder(page, false));
+
+test(
+  "Load older style and layout CPU time does not grow with the rows loaded",
+  {
+    tag: "@timing",
+  },
+  async ({ page }) => loadOlder(page, true),
+);
 
 test("Load older leaves the rows already on screen untouched", async ({ page }) => {
   let served = PAGE;

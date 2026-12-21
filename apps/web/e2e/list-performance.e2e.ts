@@ -64,15 +64,19 @@ const warmEntry = async (page: Page) => {
 
 const dayHeads = (page: Page) => page.locator(".day-head");
 
-test("entry renders the first 100 rows within the node and task budgets", {
-  tag: "@timing",
-}, async ({ page }) => {
+test("entry renders the first 100 rows within the node budget", async ({ page }) => {
   await warmEntry(page);
   expect(await nodes(page)).toBeLessThanOrEqual(NODE_BUDGET);
-  expect(await longest(page)).toBeLessThanOrEqual(LONGEST_TASK_MS);
   const count = await rows(page);
   expect(count).toBeGreaterThanOrEqual(100);
   expect(count).toBeLessThan(200);
+});
+
+test("entry renders the first 100 rows within the long task budget", { tag: "@timing" }, async ({
+  page,
+}) => {
+  await warmEntry(page);
+  expect(await longest(page)).toBeLessThanOrEqual(LONGEST_TASK_MS);
 });
 
 test("scrolling grows the list by whole days with no click, then stops at the end", async ({

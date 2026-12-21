@@ -109,7 +109,7 @@ for (const size of sizes) {
   });
 }
 
-test.describe("touch at 390", { tag: "@timing" }, () => {
+test.describe("touch at 390", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
   const TOUCH_MS = 10;

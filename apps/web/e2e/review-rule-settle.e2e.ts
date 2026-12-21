@@ -1,5 +1,5 @@
 import type { ActionPoint } from "@finances/core";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { openLive, respond } from "./liveApi.ts";
 
 test.use({ timezoneId: "UTC" });
@@ -8,9 +8,7 @@ const SLOW_MS = 40;
 const WRITE_MS = 400;
 const ROUNDS = 3;
 
-test("review writes are background requests, so the user never waits on them", {
-  tag: "@timing",
-}, async ({ page }) => {
+const reviewWrites = async (page: Page, timed: boolean) => {
   const beacons: ActionPoint[] = [];
   // Event timing runs on the browser's own timeline, so keep performance.now and timers real.
   await openLive(page, "/review", { "PATCH /api/transactions/*": respond(200) }, "shifted");
@@ -57,6 +55,12 @@ test("review writes are background requests, so the user never waits on them", {
     .toBeGreaterThan(0);
   for (const point of beacons.filter((p) => p.requests > 0)) {
     expect(point.backgroundRequests, point.action).toBe(point.requests);
-    expect(point.settledMs, point.action).toBeLessThan(WRITE_MS);
+    if (timed) expect(point.settledMs, point.action).toBeLessThan(WRITE_MS);
   }
-});
+};
+
+test("review writes are background requests", async ({ page }) => reviewWrites(page, false));
+
+test("review writes never hold the settled time", { tag: "@timing" }, async ({ page }) =>
+  reviewWrites(page, true),
+);
