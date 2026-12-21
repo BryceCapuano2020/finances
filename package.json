@@ -14,7 +14,7 @@
     "lint": "biome ci . && knip --no-progress",
     "format": "biome check --write .",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present && bash scripts/merge-pr.test.sh",
+    "test": "npm run test --workspaces --if-present && bash scripts/merge-pr.test.sh && bash scripts/deploy.test.sh",
     "build": "npm run build -w @finances/web && npm run build -w @finances/api",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "prepare": "git config core.hooksPath .githooks || true",
