@@ -112,6 +112,35 @@ test("each bar reads out month and amount on tap at 390", async ({ browser }) =>
   await context.close();
 });
 
+test("month bars are 44px wide and the strip starts at the newest month at 390", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    reducedMotion: "reduce",
+  });
+  const page = await context.newPage();
+  const { panel } = await openFromBreakdown(page);
+  const bars = panel.locator(".year-bar");
+  const count = await bars.count();
+  for (let i = 0; i < count; i++) {
+    const box = await bars.nth(i).boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+  }
+  const strip = panel.locator(".year-bars");
+  const scrolled = await strip.evaluate(
+    (el) => el.scrollLeft > 0 && el.scrollWidth > el.clientWidth,
+  );
+  expect(scrolled).toBe(true);
+  await expect(bars.nth(count - 1)).toBeInViewport();
+  const before = await panel.locator(".obj-figure .label").innerText();
+  await bars.nth(count - 2).tap();
+  await expect(panel.locator(".obj-figure .label")).not.toHaveText(before);
+  await expect(bars.nth(count - 2)).toHaveClass(/selected/);
+  await context.close();
+});
+
 test("a single merchant and a single-row day do not repeat the headline", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { panel } = await openFromBreakdown(page);

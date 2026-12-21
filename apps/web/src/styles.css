@@ -3380,6 +3380,15 @@ main:focus {
   grid-template-columns: repeat(var(--cols, 12), minmax(0, 1fr));
   gap: 3px;
 }
+.year-bars.scrolls {
+  grid-template-columns: repeat(var(--cols, 12), 44px);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.year-bars.scrolls :is(.year-avg, .year-plan) {
+  right: auto;
+  width: calc(var(--cols, 12) * 47px - 3px);
+}
 .year-avg {
   position: absolute;
   left: 0;
