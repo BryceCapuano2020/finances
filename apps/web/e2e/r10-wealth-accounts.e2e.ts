@@ -38,7 +38,7 @@ for (const [label, width, height] of [
       await expect(spark).toHaveAccessibleName(/Checking .* balance/);
       await page.locator(".accounts-grid").first().scrollIntoViewIfNeeded();
       await page.screenshot({
-        path: `/private/tmp/claude-501/s/004903207650/scratchpad/r10-a2-${label}.png`,
+        path: `test-results/shots/r10-a2-${label}.png`,
       });
     });
 

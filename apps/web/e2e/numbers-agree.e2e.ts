@@ -346,7 +346,7 @@ test.describe("numbers agree", () => {
           left.y + left.height <= roll.y;
         expect(apart, "the rollover overlaps Left").toBe(true);
         await page.screenshot({
-          path: `/private/tmp/claude-501/s/004903207650/scratchpad/numbers-agree/after/rollover-${rollover}-${width}.png`,
+          path: `test-results/shots/numbers-agree/after/rollover-${rollover}-${width}.png`,
           fullPage: true,
         });
       });

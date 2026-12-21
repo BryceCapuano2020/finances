@@ -30,7 +30,7 @@ for (const [width, height] of [
       await expect(card(page).locator(".rv-pick")).toHaveCount(0);
       if (width === 1440)
         await page.screenshot({
-          path: "/private/tmp/claude-501/s/004903207650/scratchpad/r10-refund-card-1440.png",
+          path: "test-results/shots/r10-refund-card-1440.png",
         });
       for (let i = 0; i < 60 && (await isRefund(page)); i++) await page.keyboard.press("j");
       const normal = await card(page).boundingBox();

@@ -1,8 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
 
-const shot = (name: string) =>
-  `/private/tmp/claude-501/s/004903207650/scratchpad/r10-a6-${name}.png`;
+const shot = (name: string) => `test-results/shots/r10-a6-${name}.png`;
 
 test("rules that match nothing carry a flag icon, others do not", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

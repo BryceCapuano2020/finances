@@ -63,7 +63,7 @@ for (const [width, height] of [
         expect(await card(page).boundingBox()).toEqual(before);
         if (width === 1440 && name === "payback card")
           await page.screenshot({
-            path: "/private/tmp/claude-501/s/004903207650/scratchpad/r10-B-hover-1440.png",
+            path: "test-results/shots/r10-B-hover-1440.png",
           });
       });
     }

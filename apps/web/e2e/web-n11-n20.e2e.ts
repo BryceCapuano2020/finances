@@ -89,7 +89,7 @@ test.describe("web bugs N11 to N20", () => {
       const fontSize = await shown.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
       expect(fontSize).toBeLessThanOrEqual(17);
       await page.screenshot({
-        path: `/private/tmp/claude-501/s/004903207650/scratchpad/shots/webn-n20-${width}.png`,
+        path: `test-results/shots/shots/webn-n20-${width}.png`,
       });
     });
   }

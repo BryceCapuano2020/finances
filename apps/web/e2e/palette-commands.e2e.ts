@@ -63,11 +63,11 @@ test.describe("search palette", () => {
     const box = await dialog.boundingBox();
     expect(box && box.x >= 0 && box.x + box.width <= 375).toBe(true);
     await page.screenshot({
-      path: "/private/tmp/claude-501/s/004903207650/scratchpad/r10-A5-375.png",
+      path: "test-results/shots/r10-A5-375.png",
     });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.screenshot({
-      path: "/private/tmp/claude-501/s/004903207650/scratchpad/r10-A5-1440.png",
+      path: "test-results/shots/r10-A5-1440.png",
     });
   });
 });
