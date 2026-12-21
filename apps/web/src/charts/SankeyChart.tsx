@@ -458,17 +458,19 @@ export const SankeyChart = ({
                 height={hit.bottom - hit.top}
                 fill="transparent"
               />
+              {/* The drawn text repeats the node's aria-label, which spells out "net in" on a phone. */}
               {nameLines(n).map((line, i, all) => (
                 <DirectLabel
                   key={line}
                   x={x}
                   y={y - 8 - (all.length - 1 - i) * LINE}
                   className="sankey-label halo"
+                  hidden
                 >
                   {narrow || i < all.length - 1 ? line : ellipsize(line, wideFits(n))}
                 </DirectLabel>
               ))}
-              <DirectLabel x={x} y={y + 8} className="sankey-value halo">
+              <DirectLabel x={x} y={y + 8} className="sankey-value halo" hidden>
                 {figure(n.id)?.showValue === false ? null : nodeAmount(n)}
                 {change !== null ? (
                   <tspan className={`sankey-chip ${tone}`} dx="6">

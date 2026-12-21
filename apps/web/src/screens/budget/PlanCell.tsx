@@ -126,9 +126,10 @@ export const PlanCell = ({
       data-length={shown.length > 9 ? "longer" : shown.length > 7 ? "long" : undefined}
       {...action("budget.set-planned")}
       aria-label={cents > 0 ? `Edit plan for ${name}` : `Set plan for ${name}`}
+      aria-description={cents > 0 ? shown : undefined}
       onClick={() => setOpen(true)}
     >
-      {cents > 0 ? shown : "Set"}
+      {cents > 0 ? <span aria-hidden="true">{shown}</span> : "Set"}
     </button>
   );
 };
