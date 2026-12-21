@@ -7,7 +7,7 @@ for arg in "$@"; do
   case "$arg" in
     --yes) assume_yes=1 ;;
     --dry-run) dry_run=1 ;;
-    *) echo "usage: scripts/deploy.sh [--yes] [--dry-run]" >&2; exit 2 ;;
+    *) echo "usage: [DEPLOY_SHA=<tested sha on main>] scripts/deploy.sh [--yes] [--dry-run]" >&2; exit 2 ;;
   esac
 done
 
@@ -17,6 +17,7 @@ node_run=(npx -y -p "node@$(cat .nvmrc)" --)
 wrangler=("${node_run[@]}" npx wrangler)
 
 fail() { echo "deploy: $*" >&2; exit 1; }
+on_main() { git merge-base --is-ancestor "$1" origin/main; }
 
 remote() {
   if [ "$dry_run" = 1 ]; then
@@ -29,7 +30,8 @@ remote() {
 [ -z "$(git status --porcelain)" ] || fail "working tree is not clean"
 git fetch -q origin main
 sha=$(git rev-parse HEAD)
-[ "$sha" = "$(git rev-parse origin/main)" ] || fail "HEAD is not origin/main"
+[ "$sha" = "$(git rev-parse "${DEPLOY_SHA:-origin/main}")" ] || fail "HEAD is not ${DEPLOY_SHA:-origin/main}"
+on_main "$sha" || fail "$sha is not on origin/main"
 short=$(git rev-parse --short HEAD)
 
 "${node_run[@]}" npm ci
