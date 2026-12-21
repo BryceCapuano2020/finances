@@ -26,6 +26,8 @@ export const FlowTable = ({
   selectedId: string | null;
   onNode(node: FlowNode): void;
 }) => {
+  const rows = tableOrder(nodes);
+  const listed = new Set(rows.map((n) => n.id));
   return (
     <div className="scroll" data-scroll-x>
       <table className="flow-table">
@@ -39,7 +41,7 @@ export const FlowTable = ({
           </tr>
         </thead>
         <tbody>
-          {tableOrder(nodes).map((n) => {
+          {rows.map((n) => {
             const shown = figures.byId.get(n.id);
             const value = (projected ? shown?.valueCents : shown?.landedCents) ?? n.valueCents;
             const usual = shown?.usualCents ?? null;
@@ -47,7 +49,7 @@ export const FlowTable = ({
             const change = shown?.changeCents ?? null;
             const name = n.kind === "netIn" ? `${n.label} net in` : n.label;
             return (
-              <tr key={n.id} className={n.col === 3 ? "child" : ""}>
+              <tr key={n.id} className={n.col === 3 && listed.has(n.parent ?? "") ? "child" : ""}>
                 <th scope="row">
                   {opens(n) ? (
                     <button

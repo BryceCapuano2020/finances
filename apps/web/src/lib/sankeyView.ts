@@ -36,13 +36,22 @@ export const SORT_LABELS: Record<ActivitySort, string> = {
 export const nodeTone = (n: FlowNodeView): "over" | "under" | null =>
   changeTone(n.kind === "netIn" ? -n.valueCents : n.valueCents, n.compareCents);
 
+/**
+ * Rows for the Table, each category under its group. A group whose only category has the same
+ * name shows as that category alone, since clicking a group row only folds it and the category
+ * row is the one that opens its detail.
+ */
 export const tableOrder = (nodes: FlowNode[]): FlowNode[] => {
   const left = nodes.filter((n) => n.col === 0);
   const groups = nodes.filter((n) => n.kind === "group");
-  const children = (g: FlowNode) => nodes.filter((n) => n.parent === g.id);
+  const rows = (g: FlowNode): FlowNode[] => {
+    const own = nodes.filter((n) => n.parent === g.id);
+    const [only] = own;
+    return own.length === 1 && only?.label === g.label ? own : [g, ...own];
+  };
   return [
     ...left,
-    ...groups.flatMap((g) => [g, ...children(g)]),
+    ...groups.flatMap(rows),
     ...nodes.filter((n) => n.kind === "spent"),
     ...nodes.filter((n) => n.kind === "saved"),
   ];

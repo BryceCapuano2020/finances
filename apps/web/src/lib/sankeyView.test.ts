@@ -120,6 +120,7 @@ describe("tableOrder", () => {
     ]);
     expect(rows.map((n) => n.id)).toEqual(["inc", "g1", "c1", "g2", "c2", "saved"]);
   });
+
   it("puts Spent after the groups and before Saved", () => {
     const rows = tableOrder([
       node("inc", 0, 100, { kind: "income" }),
@@ -128,6 +129,18 @@ describe("tableOrder", () => {
       node("g1", 2, 90, { kind: "group" }),
     ]);
     expect(rows.map((n) => n.id)).toEqual(["inc", "g1", "sum:spent", "saved"]);
+  });
+
+  it("lists one row when a group and its only category share a name", () => {
+    const rows = tableOrder([
+      node("hub", 1, 100, { kind: "hub" }),
+      node("g1", 2, 60, { kind: "group", label: "Uncategorized" }),
+      node("g2", 2, 40, { kind: "group", label: "Food" }),
+      node("c1", 3, 60, { parent: "g1", label: "Uncategorized" }),
+      node("c2", 3, 25, { parent: "g2", label: "Groceries" }),
+      node("c3", 3, 15, { parent: "g2", label: "Food" }),
+    ]);
+    expect(rows.map((n) => n.id)).toEqual(["c1", "g2", "c2", "c3"]);
   });
 });
 

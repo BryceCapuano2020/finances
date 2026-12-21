@@ -196,3 +196,30 @@ describe("categoryGroupsView with no rows", () => {
     expect(categoryGroupsView(snapshot, [])).toEqual([]);
   });
 });
+
+describe("categoryGroupsView with a person payment", () => {
+  const paid = ledger({
+    asOf: "2026-12-15",
+    categories: [category({ id: "food" })],
+    transactions: [
+      spend("f1", "2026-12-03", 2000, "food"),
+      tx({
+        id: "dana",
+        date: "2026-12-03",
+        amountCents: 4000,
+        categoryId: null,
+        providerCategory: "TRANSFER_IN_OTHER_TRANSFER_IN",
+      }),
+    ],
+  });
+
+  it("gives the payment no figure and keeps the heading equal to the counted rows", () => {
+    const groups = categoryGroupsView(paid, paid.transactions, { whole: false });
+    const rows = groups.flatMap((g) => g.rows);
+    expect(rows.find((r) => r.id === "dana")?.shownCents).toBeNull();
+    for (const g of groups) {
+      const shown = g.rows.flatMap((r) => (r.shownCents === null ? [] : [r.shownCents]));
+      expect(0 - sumCents(shown)).toBe(g.cents);
+    }
+  });
+});
