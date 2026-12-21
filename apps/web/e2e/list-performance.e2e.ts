@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { type CDPSession, expect, type Page, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
 import { openLive } from "./liveApi.ts";
 import { scrollListToEnd } from "./scrollListToEnd.ts";
@@ -42,6 +42,52 @@ const settled = (page: Page) =>
     }
   });
 
+/**
+ * Traces `run` and returns the longest main-thread task in ms of CPU time. A long task entry is
+ * wall clock, so a core taken by another process stretches it. CPU time (`tdur`) leaves that out.
+ */
+const longestTaskCpu = async (cdp: CDPSession, run: () => Promise<void>) => {
+  type Ev = {
+    name: string;
+    ph: string;
+    pid: number;
+    tid: number;
+    tdur?: number;
+    args?: { name?: string };
+  };
+  const events: Ev[] = [];
+  cdp.on("Tracing.dataCollected", (e: { value: Ev[] }) => events.push(...e.value));
+  const done = new Promise((r) => cdp.once("Tracing.tracingComplete", r));
+  let fullest = 0;
+  cdp.on("Tracing.bufferUsage", (e: { percentFull?: number }) => {
+    fullest = Math.max(fullest, e.percentFull ?? 0);
+  });
+  await cdp.send("Tracing.start", {
+    categories: "devtools.timeline,disabled-by-default-devtools.timeline,__metadata",
+    transferMode: "ReportEvents",
+    bufferUsageReportingInterval: 50,
+  });
+  try {
+    await run();
+  } finally {
+    await cdp.send("Tracing.end");
+    await done;
+    cdp.removeAllListeners("Tracing.dataCollected");
+    cdp.removeAllListeners("Tracing.bufferUsage");
+  }
+  expect(fullest, "the trace buffer did not fill, so no task was dropped").toBeLessThan(0.9);
+  const mains = new Set(
+    events
+      .filter((e) => e.name === "thread_name" && e.args?.name === "CrRendererMain")
+      .map((e) => `${e.pid}:${e.tid}`),
+  );
+  let longestUs = 0;
+  for (const e of events)
+    if (e.ph === "X" && e.name === "RunTask" && mains.has(`${e.pid}:${e.tid}`))
+      longestUs = Math.max(longestUs, e.tdur ?? 0);
+  return longestUs / 1000;
+};
+
 const warmEntry = async (page: Page) => {
   await watchLongTasks(page);
   await openDemo(page, "/spending");
@@ -55,19 +101,25 @@ const warmEntry = async (page: Page) => {
   });
   await settled(page);
   await clearLong(page);
-  await page.evaluate(() => {
-    window.location.hash = "/spending/transactions";
+  const cdp = await page.context().newCDPSession(page);
+  const longestMs = await longestTaskCpu(cdp, async () => {
+    await page.evaluate(() => {
+      window.location.hash = "/spending/transactions";
+    });
+    await page.locator(".tx-block").first().waitFor();
+    await settled(page);
   });
-  await page.locator(".tx-block").first().waitFor();
-  await settled(page);
+  await cdp.detach();
+  return longestMs;
 };
 
 const dayHeads = (page: Page) => page.locator(".day-head");
 
 test("entry renders the first 100 rows within the node and task budgets", async ({ page }) => {
-  await warmEntry(page);
+  const longestMs = await warmEntry(page);
   expect(await nodes(page)).toBeLessThanOrEqual(NODE_BUDGET);
-  expect(await longest(page)).toBeLessThanOrEqual(LONGEST_TASK_MS);
+  expect(longestMs, "the trace saw the render task").toBeGreaterThan(5);
+  expect(longestMs).toBeLessThanOrEqual(LONGEST_TASK_MS);
   const count = await rows(page);
   expect(count).toBeGreaterThanOrEqual(100);
   expect(count).toBeLessThan(200);
