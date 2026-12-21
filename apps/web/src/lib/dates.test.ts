@@ -6,6 +6,7 @@ import {
   inDaysLabel,
   longDay,
   monthLabel,
+  monthName,
   shortDate,
   weekday,
 } from "./dates.ts";
@@ -30,5 +31,16 @@ describe("labels", () => {
     expect(agoLabel("2030-12-10T07:46:00Z", now)).toBe("14 min ago");
     expect(agoLabel("2030-12-10T05:00:00Z", now)).toBe("3 h ago");
     expect(agoLabel("2030-12-05T08:00:00Z", now)).toBe("5 days ago");
+  });
+});
+
+describe("monthName", () => {
+  it("gives the same name on repeat calls for each month", () => {
+    const names = Array.from({ length: 12 }, (_, i) =>
+      monthName(`2030-${String(i + 1).padStart(2, "0")}`),
+    );
+    expect(names[0]).toBe("January");
+    expect(names[11]).toBe("December");
+    expect(names.map((_, i) => monthName(`2030-${String(i + 1).padStart(2, "0")}`))).toEqual(names);
   });
 });

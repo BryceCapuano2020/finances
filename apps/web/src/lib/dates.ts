@@ -24,8 +24,19 @@ export const shortDate = (iso: string): string => {
   return `${MONTHS[m - 1]} ${d}`;
 };
 
-export const monthName = (month: string): string =>
-  new Date(`${month}-01T12:00:00Z`).toLocaleString("en-US", { month: "long", timeZone: "UTC" });
+const monthNames = new Map<string, string>();
+
+// Intl is slow, and one screen asks for the same few months many times.
+export const monthName = (month: string): string => {
+  const known = monthNames.get(month);
+  if (known !== undefined) return known;
+  const name = new Date(`${month}-01T12:00:00Z`).toLocaleString("en-US", {
+    month: "long",
+    timeZone: "UTC",
+  });
+  monthNames.set(month, name);
+  return name;
+};
 
 export const monthLabel = (month: string): string => {
   const [y, m] = parts(month);

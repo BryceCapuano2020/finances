@@ -1,9 +1,9 @@
+import "./startEarly.ts";
 import "./roomStyles.ts";
 import { StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import { Lazy, lazyPart } from "./components/lazyPart.tsx";
-import { startFirstLoad } from "./data.tsx";
 import { connectRequestId } from "./lib/connections.ts";
 import { installKeyGate } from "./lib/keyGate.ts";
 import { isOauthReturn } from "./lib/plaidLinkStash.ts";
@@ -37,7 +37,6 @@ const oauthReturn = lazyPart(() =>
 const page = () => {
   if (isOauthReturn(window.location.pathname)) return <Lazy part={oauthReturn} props={{}} />;
   if (requestId) return <Lazy part={connect} props={{ requestId }} />;
-  startFirstLoad();
   loadRoom(roomOf(readLocation().path)).catch(() => undefined);
   return <App />;
 };
