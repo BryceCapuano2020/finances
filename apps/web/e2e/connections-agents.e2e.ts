@@ -134,9 +134,29 @@ test.describe("agents page", () => {
     await cap.fill("many");
     await cap.press("Enter");
     await expect(row(page, "Claude").getByRole("alert")).toHaveText("Whole number");
+    for (const [typed, message] of [
+      ["-5", "0 or more"],
+      ["2.5", "Whole number"],
+      ["", "Enter a number"],
+    ] as const) {
+      await cap.fill(typed);
+      await cap.press("Enter");
+      await expect(row(page, "Claude").getByRole("alert")).toHaveText(message);
+    }
     await cap.fill("7000");
     await expect(row(page, "Claude").getByRole("alert")).toHaveCount(0);
     expect(bodies).toEqual([]);
+  });
+
+  test("a cap of 0 saves and the row says Paused", async ({ page }) => {
+    await live(page, {
+      "PATCH /api/connections/conn1": (r) => r.fulfill({ json: { id: "conn1", daily_row_cap: 0 } }),
+    });
+    const cap = await settledCap(page, "Claude");
+    await cap.fill("0");
+    await cap.press("Enter");
+    await expect(page.locator(".toast")).toContainText("Cap saved");
+    await expect(row(page, "Claude").getByText("Paused")).toBeVisible();
   });
 
   test("a network failure on a cap save reads as offline", async ({ page }) => {

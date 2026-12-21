@@ -3,6 +3,7 @@ import {
   type AgentConnection,
   activityHref,
   canWrite,
+  capProblem,
   capText,
   connectedLabel,
   connectRequestId,
@@ -54,6 +55,17 @@ describe("connections", () => {
     expect(parseCap("12a")).toBeNull();
     expect(parseCap("100001")).toBeNull();
     expect(capText(5000)).toBe("5,000");
+  });
+
+  it("says what is wrong with a typed cap", () => {
+    expect(capProblem("")).toBe("Enter a number");
+    expect(capProblem("  ")).toBe("Enter a number");
+    expect(capProblem("-5")).toBe("0 or more");
+    expect(capProblem("2.5")).toBe("Whole number");
+    expect(capProblem("many")).toBe("Whole number");
+    expect(capProblem("100001")).toBe("Max 100,000");
+    expect(capProblem("0")).toBeNull();
+    expect(capProblem("5,000")).toBeNull();
   });
 
   it("finds the request id and links to a filtered Activity", () => {

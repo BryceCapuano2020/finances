@@ -59,6 +59,7 @@ const CapField = ({
         />
       </div>
       <ErrorText message={problem ?? ""} />
+      {cap === 0 && !problem && <div className="ag-label">Paused</div>}
       <div className={`ag-bar${use.hot ? " hot" : ""}`} role="presentation">
         <i style={{ width: `${use.percent}%` }} />
       </div>

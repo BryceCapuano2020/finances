@@ -42,6 +42,8 @@ export const parseCap = (text: string): number | null => {
 
 export const capProblem = (text: string): string | null => {
   const digits = text.replace(/[,\s]/g, "");
+  if (digits === "") return "Enter a number";
+  if (/^-\d+$/.test(digits)) return "0 or more";
   if (!/^\d+$/.test(digits)) return "Whole number";
   return Number(digits) > MAX_DAILY_ROW_CAP ? `Max ${capText(MAX_DAILY_ROW_CAP)}` : null;
 };
