@@ -21,6 +21,11 @@ describe("dataAge", () => {
     expect(dataAge(account({}), NOW, "2030-12-10")).toMatchObject({ figure: "2h", stale: false });
   });
 
+  it("is stale when the item needs a sign in, even if checked recently", () => {
+    const a = account({});
+    expect(dataAge(a, NOW, "2030-12-10", "2030-12-10T07:00:00Z", true).stale).toBe(true);
+  });
+
   it("ages from the last bank check when the balance has not changed", () => {
     const a = account({ updatedAt: "2030-12-06T06:00:00Z" });
     expect(dataAge(a, NOW, "2030-12-10", "2030-12-10T07:00:00Z")).toMatchObject({

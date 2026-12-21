@@ -1,6 +1,6 @@
 import type { Account } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { accountCheckAt, latestCheckAt } from "./lastCheck.ts";
+import { accountCheckAt, latestCheckAt, needsSignIn } from "./lastCheck.ts";
 import type { PlaidItem } from "./plaid.ts";
 
 const item = (institutionName: string, lastSyncedAt: string | null): PlaidItem => ({
@@ -52,5 +52,19 @@ describe("accountCheckAt", () => {
   it("falls back to the account's own stamp", () => {
     expect(accountCheckAt(account({ institution: "Bank C" }), items)).toBe("2030-12-09T06:00:00Z");
     expect(accountCheckAt(account({ source: "monarch" }), items)).toBe("2030-12-09T06:00:00Z");
+  });
+});
+
+describe("needsSignIn", () => {
+  const withError = (error: string | null) => [{ ...item("Bank A", null), error }];
+  it("is true for a login error on the account's bank", () => {
+    expect(needsSignIn(account({}), withError("ITEM_LOGIN_REQUIRED"))).toBe(true);
+  });
+  it("is false when the bank is fine, down, or the account is not linked", () => {
+    expect(needsSignIn(account({}), withError(null))).toBe(false);
+    expect(needsSignIn(account({}), withError("INSTITUTION_DOWN"))).toBe(false);
+    expect(needsSignIn(account({ source: "monarch" }), withError("ITEM_LOGIN_REQUIRED"))).toBe(
+      false,
+    );
   });
 });

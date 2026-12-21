@@ -48,7 +48,7 @@ test("the pill turns stale and counts accounts whose bank has no fresh item", as
       plaid: sync("plaid", `${DEMO_TODAY}T07:00:00Z`, { transactions: 5 }),
     }),
   });
-  const pill = page.getByRole("link", { name: /1 account stale$/ });
+  const pill = page.getByRole("link", { name: /4 accounts stale$/ });
   await expect(pill).toHaveClass(/stale/);
-  await expect(pill).toHaveAttribute("title", /1 account stale$/);
+  await expect(pill).toHaveAttribute("title", /4 accounts stale$/);
 });

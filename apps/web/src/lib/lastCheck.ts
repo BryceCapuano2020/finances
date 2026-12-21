@@ -13,5 +13,11 @@ export const itemFor = (account: Account, items: PlaidItem[]): PlaidItem | undef
     ? items.find((i) => i.institutionName === account.institution)
     : undefined;
 
+// A bank outage is not the owner's to fix, so only other item errors count.
+export const needsSignIn = (account: Account, items: PlaidItem[]): boolean => {
+  const error = itemFor(account, items)?.error;
+  return Boolean(error) && error !== "INSTITUTION_DOWN";
+};
+
 export const accountCheckAt = (account: Account, items: PlaidItem[]): string =>
   itemFor(account, items)?.lastSyncedAt ?? account.updatedAt;

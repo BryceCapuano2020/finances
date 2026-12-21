@@ -13,6 +13,7 @@ export interface AccountActions {
   today: IsoDate;
   nowMs: number;
   checkedAt(account: Account): string;
+  needsSignIn(account: Account): boolean;
   linkedOn(account: Account): IsoDate | undefined;
 }
 
@@ -60,7 +61,13 @@ export const AccountRow = ({
   const pencil = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const name = accountRowName(account);
-  const age = dataAge(account, actions.nowMs, actions.today, actions.checkedAt(account));
+  const age = dataAge(
+    account,
+    actions.nowMs,
+    actions.today,
+    actions.checkedAt(account),
+    actions.needsSignIn(account),
+  );
   useEffect(() => {
     if (!editing && restoreFocus.current) {
       restoreFocus.current = false;
