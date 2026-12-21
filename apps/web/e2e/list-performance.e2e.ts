@@ -41,17 +41,22 @@ const traceTasks = async (page: Page) => {
 
 const nodes = (page: Page) => page.evaluate(() => document.getElementsByTagName("*").length);
 const rows = (page: Page) => page.locator(".tx-block").count();
-// Resolves once fonts are loaded and the browser has had three idle slices of at least
-// 40 ms in a row, with a frame painted between them. It waits on the browser's own
-// state, not on a fixed time, so a loaded machine only makes it take longer.
+// Resolves once the page is at rest: fonts loaded, no route hold or leaving ghost left, and
+// three idle slices of at least 40 ms in a row with a frame painted between them. Every
+// condition is checked again after each frame, because a font can start loading, or a hold
+// can begin, after an earlier check. It waits on the page's own state, not on a fixed time,
+// so a loaded machine only makes it take longer.
 const settled = (page: Page) =>
   page.evaluate(async () => {
-    await document.fonts.ready;
     const idleSlice = () =>
       new Promise<number>((done) => requestIdleCallback((d) => done(d.timeRemaining())));
+    const resting = () =>
+      document.fonts.status === "loaded" &&
+      !document.querySelector("[data-hold], .route-ghost, .leaving");
     for (let calm = 0; calm < 3; ) {
+      await document.fonts.ready;
       await new Promise((done) => requestAnimationFrame(done));
-      calm = (await idleSlice()) >= 40 ? calm + 1 : 0;
+      calm = (await idleSlice()) >= 40 && resting() ? calm + 1 : 0;
     }
   });
 
@@ -111,7 +116,9 @@ test("entering the room lays the page out a handful of times, not once per row",
   await page.evaluate(() => {
     window.location.hash = "/spending/transactions";
   });
-  await page.locator(".tx-block").nth(99).waitFor();
+  // Attached, not visible: a visibility check reads layout on every poll, and those reads would
+  // land in the layout count.
+  await page.locator(".tx-block").nth(99).waitFor({ state: "attached" });
   await settled(page);
   expect(await layouts()).toBeLessThanOrEqual(before + LAYOUT_BUDGET);
 });
