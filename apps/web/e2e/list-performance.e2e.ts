@@ -62,6 +62,18 @@ const warmEntry = async (page: Page) => {
   await settled(page);
 };
 
+// Measured at 4 layouts with the fix and 52 without it. The budget leaves room for noise, not for a per-row read.
+const LAYOUT_BUDGET = 20;
+
+const layoutCounter = async (page: Page) => {
+  const client = await page.context().newCDPSession(page);
+  await client.send("Performance.enable");
+  return async () => {
+    const { metrics } = await client.send("Performance.getMetrics");
+    return metrics.find((m) => m.name === "LayoutCount")?.value ?? 0;
+  };
+};
+
 const dayHeads = (page: Page) => page.locator(".day-head");
 
 test("entry renders the first 100 rows within the node budget", async ({ page }) => {
@@ -70,6 +82,23 @@ test("entry renders the first 100 rows within the node budget", async ({ page })
   const count = await rows(page);
   expect(count).toBeGreaterThanOrEqual(100);
   expect(count).toBeLessThan(200);
+});
+
+test("entering the room lays the page out a handful of times, not once per row", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "LayoutCount comes from the Chromium DevTools protocol");
+  await openDemo(page, "/spending");
+  await settled(page);
+  const layouts = await layoutCounter(page);
+  const before = await layouts();
+  await page.evaluate(() => {
+    window.location.hash = "/spending/transactions";
+  });
+  await page.locator(".tx-block").nth(99).waitFor();
+  await settled(page);
+  expect(await layouts()).toBeLessThanOrEqual(before + LAYOUT_BUDGET);
 });
 
 test("entry renders the first 100 rows within the long task budget", { tag: "@timing" }, async ({

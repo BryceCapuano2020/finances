@@ -78,7 +78,8 @@ const watch = (el: HTMLElement, refit: () => void) => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(flush);
   });
-  watched.set(el, { refit, width: el.getBoundingClientRect().width });
+  // No width yet: the first observation always checks, so rows never read layout when they mount.
+  watched.set(el, { refit, width: -1 });
   shared.observe(el);
   if (watched.size === 1) {
     document.fonts.addEventListener("loading", onFontsLoading);
@@ -96,7 +97,6 @@ export const useFitText = (ref: RefObject<HTMLElement | null>, text: string) => 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    fit(el, text);
     return watch(el, () => fit(el, text));
   }, [ref, text]);
 };
