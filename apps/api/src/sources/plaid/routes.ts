@@ -97,9 +97,12 @@ export const plaidRoutes = (deps: PlaidDeps = {}) =>
     .post(
       "/link-token",
       handle(deps, async (c, { api, vault }) => {
-        const { itemId, kind = "banking" } = (plainObject(await c.req.json().catch(() => null)) ??
-          {}) as { itemId?: string; kind?: string };
-        if (!itemId && !Object.hasOwn(PRODUCTS, kind))
+        const raw = plainObject(await c.req.json().catch(() => null)) ?? {};
+        const itemId = optionalString(raw, "itemId");
+        const rawKind = optionalString(raw, "kind");
+        const kind = rawKind ?? "banking";
+        if (itemId === null) return c.json({ error: "itemId must be a string" }, 400);
+        if (!itemId && (rawKind === null || !Object.hasOwn(PRODUCTS, kind)))
           return c.json({ error: "Unknown kind" }, 400);
         const accessToken = itemId ? await plaidItems(c.env.DB, vault).accessToken(itemId) : null;
         if (itemId && !accessToken) return c.json({ error: "Unknown item" }, 404);
