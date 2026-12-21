@@ -39,8 +39,8 @@ const TIP_GAP = 12;
 const TIP_HEIGHT = 128;
 const BAND_KEYS = ["cash", "investments", "other", "debt"] as const;
 
-const ribbon = (top: Pt[], bottom: Pt[]): string =>
-  `${pointsPath(top)} ${pointsPath(bottom.toReversed()).replace("M", "L")}Z`;
+const ribbon = (topPath: string, bottom: Pt[]): string =>
+  `${topPath} ${pointsPath(bottom.toReversed()).replace("M", "L")}Z`;
 
 const middle = (layer: WealthLayer): number => (layer.from + layer.to) / 2;
 
@@ -58,7 +58,7 @@ export const StackedAreaChart = ({
   label: string;
 }) => {
   const [hover, setHover] = useState<number | null>(null);
-  const [wrap, W] = useWidth();
+  const [wrap, W, measured] = useWidth();
   const pinned = hover !== null;
   useEffect(() => {
     const root = wrap.current;
@@ -69,6 +69,7 @@ export const StackedAreaChart = ({
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
   }, [pinned, wrap.current]);
+  if (!measured) return <div className="hchart wealth-chart" ref={wrap} />;
   const phone = W < PHONE_WIDTH;
   const plotHeight = phone ? PHONE_PLOT : WIDE_PLOT;
   const last = days.at(-1);
@@ -192,11 +193,12 @@ export const StackedAreaChart = ({
         {bands.map((k) => {
           const top = edge((l) => l[k].to);
           const bottom = edge((l) => l[k].from);
+          const topPath = pointsPath(top);
           return (
             <g key={k} className={`wealth-band wealth-band-${k}`} data-band={k}>
               {count > 1 ? (
                 <path
-                  d={ribbon(top, bottom)}
+                  d={ribbon(topPath, bottom)}
                   fill={SERIES_COLOR[k]}
                   fillOpacity={FILL_OPACITY}
                   stroke="var(--surface)"
@@ -204,8 +206,9 @@ export const StackedAreaChart = ({
                 />
               ) : null}
               {count > 1 ? (
-                <Line
-                  points={top}
+                <path
+                  d={topPath}
+                  fill="none"
                   stroke={SERIES_COLOR[k]}
                   strokeWidth="1.5"
                   strokeLinejoin="round"
