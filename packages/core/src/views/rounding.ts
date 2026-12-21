@@ -34,7 +34,7 @@ export const apportionShown = (
   return dollars.map((d) => d * DOLLAR);
 };
 
-// Whole-dollar rows that add up to the shown total, for rows of either sign.
+// Whole-dollar parts of a total (Breakdown, Group by Category headings), for either sign.
 // The total is the rounded exact sum unless a parent row already fixed it.
 export const apportionSigned = (
   cents: number[],

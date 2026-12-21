@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ledger, spend } from "../budget/fixtures.ts";
 import { breakdownView } from "../budget/hero.ts";
-import { demoSnapshot } from "../demo/index.ts";
 import type { Snapshot, Transaction } from "../domain.ts";
 import { account, category, line, stream, tx } from "../insights/testkit.ts";
 import { formatNet } from "../money.ts";
@@ -28,24 +27,9 @@ describe("the month breakdown", () => {
       ledger({
         asOf: "2026-12-15",
         transactions: [
-          tx({
-            id: "u1",
-            amountCents: -14800,
-            categoryId: null,
-            date: "2026-12-04",
-          }),
-          tx({
-            id: "u2",
-            amountCents: 2000,
-            categoryId: null,
-            date: "2026-12-05",
-          }),
-          tx({
-            id: "u3",
-            amountCents: 3000,
-            categoryId: null,
-            date: "2026-12-06",
-          }),
+          tx({ id: "u1", amountCents: -14800, categoryId: null, date: "2026-12-04" }),
+          tx({ id: "u2", amountCents: 2000, categoryId: null, date: "2026-12-05" }),
+          tx({ id: "u3", amountCents: 3000, categoryId: null, date: "2026-12-06" }),
         ],
       }),
     );
@@ -60,18 +44,8 @@ describe("calendarView", () => {
     accounts: [account({ id: "a1" })],
     transactions: [
       ...rows,
-      tx({
-        id: "4",
-        amountCents: -4040,
-        categoryId: "dining",
-        date: "2026-12-05",
-      }),
-      tx({
-        id: "5",
-        amountCents: -4040,
-        categoryId: "dining",
-        date: "2026-12-09",
-      }),
+      tx({ id: "4", amountCents: -4040, categoryId: "dining", date: "2026-12-05" }),
+      tx({ id: "5", amountCents: -4040, categoryId: "dining", date: "2026-12-09" }),
       tx({ id: "6", amountCents: 1000, categoryId: null, date: "2026-12-10" }),
       tx({ id: "7", amountCents: -3333, categoryId: null, date: "2026-12-11" }),
     ],
@@ -155,17 +129,17 @@ describe("countedSpentCents", () => {
 describe("dayTotals", () => {
   const rows = [at("a", -250), at("b", -149), at("c", -150)];
 
-  it("rounds the day from its exact sum and apportions its rows to it", () => {
+  it("rounds the day from its exact sum and each row on its own", () => {
     const shown = dayTotals(snap(rows), rows);
     expect(shown.totals.get(DAY)).toBe(500);
-    expect(ids(rows).map((id) => shown.rows.get(id))).toEqual([-300, -100, -100]);
+    expect(ids(rows).map((id) => shown.rows.get(id))).toEqual([-300, -100, -200]);
     expect(shown.partial.size).toBe(0);
   });
 
-  it("gives the rows of $1.63 charges whole dollars that add up to the day", () => {
+  it("rounds each row on its own, so a $1.63 charge shows $2 beside other rows", () => {
     const tea = [at("tea", -163), at("cafe", -163), at("bus", -163)];
     const shown = dayTotals(snap(tea), tea);
-    expect(ids(tea).map((id) => shown.rows.get(id))).toEqual([-200, -200, -100]);
+    expect(ids(tea).map((id) => shown.rows.get(id))).toEqual([-200, -200, -200]);
     expect(shown.totals.get(DAY)).toBe(500);
   });
 
@@ -225,20 +199,6 @@ describe("dayTotals", () => {
     const cell = calendarView(s, "2026-12", "2026-12-15").days.find((d) => d.date === DAY);
     expect(dayTotals(s, list).totals.get(DAY)).toBe(500);
     expect(cell?.spentCents).toBe(600);
-  });
-});
-
-describe("dayTotals over the demo snapshot", () => {
-  it("shows rows that add up to the day total on every day", () => {
-    const demo = demoSnapshot();
-    const shown = dayTotals(demo, demo.transactions);
-    const byDay = new Map<string, number>();
-    for (const t of demo.transactions) {
-      const row = shown.rows.get(t.id);
-      if (row !== undefined) byDay.set(t.date, (byDay.get(t.date) ?? 0) + row);
-    }
-    expect(shown.totals.size).toBeGreaterThan(100);
-    for (const [date, total] of shown.totals) expect(-(byDay.get(date) ?? 0), date).toBe(total);
   });
 });
 
