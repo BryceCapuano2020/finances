@@ -76,10 +76,9 @@ const layoutCounter = async (page: Page) => {
 
 const dayHeads = (page: Page) => page.locator(".day-head");
 
-test("entry renders the first 100 rows within the node and task budgets", async ({ page }) => {
+test("entry renders the first 100 rows within the node budget", async ({ page }) => {
   await warmEntry(page);
   expect(await nodes(page)).toBeLessThanOrEqual(NODE_BUDGET);
-  expect(await longest(page)).toBeLessThanOrEqual(LONGEST_TASK_MS);
   const count = await rows(page);
   expect(count).toBeGreaterThanOrEqual(100);
   expect(count).toBeLessThan(200);
@@ -102,6 +101,13 @@ test("entering the room lays the page out a handful of times, not once per row",
   expect(await layouts()).toBeLessThanOrEqual(before + LAYOUT_BUDGET);
 });
 
+test("entry renders the first 100 rows within the long task budget", { tag: "@timing" }, async ({
+  page,
+}) => {
+  await warmEntry(page);
+  expect(await longest(page)).toBeLessThanOrEqual(LONGEST_TASK_MS);
+});
+
 test("scrolling grows the list by whole days with no click, then stops at the end", async ({
   page,
 }) => {
@@ -118,7 +124,9 @@ test("scrolling grows the list by whole days with no click, then stops at the en
   await expect(page.getByRole("button", { name: "Load older transactions" })).toHaveCount(0);
 });
 
-test("each growth step stays inside the node and task budgets", async ({ page }) => {
+test("each growth step stays inside the node and task budgets", { tag: "@timing" }, async ({
+  page,
+}) => {
   await watchLongTasks(page);
   await openDemo(page, "/spending/transactions");
   await page.locator(".tx-block").first().waitFor();

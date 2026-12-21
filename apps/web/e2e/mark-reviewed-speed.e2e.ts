@@ -10,7 +10,9 @@ test.use({ timezoneId: "UTC", viewport: { width: 1440, height: 900 } });
 
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
 
-test("Mark reviewed paints within 150 ms at 4x CPU throttle", async ({ page }) => {
+test("Mark reviewed paints within 150 ms at 4x CPU throttle", { tag: "@timing" }, async ({
+  page,
+}) => {
   const snapshot = demoSnapshot();
   const base = snapshot.transactions;
   const transactions = Array.from({ length: COPIES }, (_, c) =>
