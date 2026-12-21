@@ -25,3 +25,23 @@
 - Before pushing, run `npx -y -p node@24 -- npm run check`. Verifiers run it on the PR merged with main and fail a PR that breaks it.
 - Never ask or notify the owner: no questions, no push notifications. Put open questions in the PR or issue and move on.
 - An issue that names no test you can find is not yours to guess at: comment what you searched, remove your claim, and take the next one.
+
+## Builders
+
+Correctness:
+
+- A figure bug starts as a failing test in `packages/core`, in `rows-add-up.property.test.ts` when it fits. A fix with no failing test first is not done.
+- Before changing what a screen shows, grep `docs/decisions.md` and quote the matching line in the PR.
+- Changing an existing test's expected value or assertion needs one line in the PR body saying why. Never merge or delete tests in a fix PR. The merge gate holds such PRs for the owner.
+- One transaction or category shows the same figure everywhere. Before pushing, open the change in demo mode and compare the list, the panel, search and the related view.
+
+Speed to merge:
+
+- One issue per PR, under about 300 lines, with a conventional commit title such as `fix(core): ...`. The gate refuses other titles.
+- Rebase on main right before pushing, then run the check and only the e2e files you touched.
+- Time budgets live only in tests tagged `@timing`, which the default run skips. Wait on a condition, never sleep.
+- Gate files (scripts, config, `package.json` scripts) go in their own PR, never in a product PR.
+
+App speed:
+
+- A change to list rendering, Review or first load runs the matching `@timing` tests before and after with `E2E_TIMING=1`, and puts both numbers in the PR.
