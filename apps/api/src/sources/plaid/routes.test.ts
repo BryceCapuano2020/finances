@@ -230,6 +230,16 @@ it("404s update mode for an unknown item", async () => {
   expect((await routes.request(req.path, req.init, env)).status).toBe(404);
 });
 
+it("answers 400 JSON for an itemId that is not a string", async () => {
+  const { routes, env } = setup();
+  for (const itemId of [["a"], [{ a: 1 }], 7, { a: 1 }]) {
+    const req = post("/link-token", { itemId });
+    const res = await routes.request(req.path, req.init, env);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "itemId must be a string" });
+  }
+});
+
 it("clears the item error and syncs when repaired", async () => {
   const { db, fake, routes, env } = setup();
   await linked(routes, env);
