@@ -98,7 +98,14 @@ const scanRoute = async (page: Page) => {
   return [...stat].filter(([, v]) => v.failed > 0).map(([k]) => k);
 };
 
+const animationsDone = (page: Page, selector: string) =>
+  page.waitForFunction((sel) => {
+    const el = document.querySelector(sel);
+    return !!el && el.getAnimations({ subtree: true }).every((a) => a.playState === "finished");
+  }, selector);
+
 const scanLayer = async (page: Page, selector: string) => {
+  await animationsDone(page, selector);
   const stat = new Map<string, { scanned: number; failed: number }>();
   for (let step = 0; step < 8; step++) {
     for (const s of await scanOnce(page, selector)) {
@@ -450,7 +457,8 @@ export const definePhoneTests = (engine: "chromium" | "webkit") => {
         await page.goto("about:blank");
         await openDemo(page, "/spending/transactions");
         await page.getByRole("button", { name: /More filters/ }).click();
-        await page.waitForTimeout(500);
+        await page.locator('.filters-block .reveal[data-open="true"]').waitFor();
+        await animationsDone(page, ".filters-block");
         for (const f of await scanRoute(page)) failures.push(`filters ${f}`);
         await page.locator(".filters-block .menu-trigger").first().click();
         await page.locator(".menu-popover").waitFor();
