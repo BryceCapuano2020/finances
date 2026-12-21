@@ -18,7 +18,8 @@
     "build": "npm run build -w @finances/web && npm run build -w @finances/api",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "prepare": "git config core.hooksPath .githooks || true",
-    "deploy": "bash scripts/deploy.sh"
+    "deploy": "bash scripts/deploy.sh",
+    "speed-report": "node scripts/speed-report.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
