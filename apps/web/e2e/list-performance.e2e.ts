@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { type CDPSession, expect, type Page, test } from "@playwright/test";
 import { openDemo } from "./helpers.ts";
 import { openLive } from "./liveApi.ts";
 import { scrollListToEnd } from "./scrollListToEnd.ts";
@@ -10,24 +10,37 @@ const NODE_BUDGET = 2500;
 const GROWTH_NODES = 2300;
 const LONGEST_TASK_MS = 80 * TOLERANCE;
 
-const watchLongTasks = (page: Page) =>
-  page.addInitScript(() => {
-    const w = window as unknown as { __long: number[] };
-    w.__long = [];
-    new PerformanceObserver((list) => {
-      for (const e of list.getEntries()) w.__long.push(e.duration);
-    }).observe({ type: "longtask", buffered: true });
-  });
+interface TraceEvent {
+  name: string;
+  ph: string;
+  tdur?: number;
+}
+
+/**
+ * Starts recording the browser's tasks on every thread. The returned function stops the recording and
+ * gives the longest task as thread CPU time (`tdur`) in ms, not wall time. A task that waits for a
+ * core on a busy machine takes longer on the wall clock but not in CPU time, so this measures what
+ * the page does and not what other processes do.
+ */
+const traceTasks = async (page: Page) => {
+  const cdp: CDPSession = await page.context().newCDPSession(page);
+  const events: TraceEvent[] = [];
+  cdp.on("Tracing.dataCollected", (e: { value: TraceEvent[] }) => events.push(...e.value));
+  await cdp.send("Tracing.start", { categories: "toplevel,disabled-by-default-devtools.timeline" });
+  return async (): Promise<number> => {
+    const done = new Promise((resolve) => cdp.once("Tracing.tracingComplete", resolve));
+    await cdp.send("Tracing.end");
+    await done;
+    const tasks = events.filter((e) => e.ph === "X" && e.name === "RunTask");
+    const longest = Math.max(0, ...tasks.map((e) => (e.tdur ?? 0) / 1000));
+    // An empty trace, or one with no CPU times, would pass any budget.
+    expect(longest, "longest task CPU time").toBeGreaterThan(0);
+    return longest;
+  };
+};
 
 const nodes = (page: Page) => page.evaluate(() => document.getElementsByTagName("*").length);
 const rows = (page: Page) => page.locator(".tx-block").count();
-const longest = (page: Page) =>
-  page.evaluate(() => Math.max(0, ...(window as unknown as { __long: number[] }).__long));
-const clearLong = (page: Page) =>
-  page.evaluate(() => {
-    (window as unknown as { __long: number[] }).__long.length = 0;
-  });
-
 // Resolves once fonts are loaded and the browser has had three idle slices of at least
 // 40 ms in a row, with a frame painted between them. It waits on the browser's own
 // state, not on a fixed time, so a loaded machine only makes it take longer.
@@ -42,8 +55,8 @@ const settled = (page: Page) =>
     }
   });
 
+/** Returns the stop function of the task trace that covers the final entry. */
 const warmEntry = async (page: Page) => {
-  await watchLongTasks(page);
   await openDemo(page, "/spending");
   await settled(page);
   await page.evaluate(() => {
@@ -54,12 +67,13 @@ const warmEntry = async (page: Page) => {
     window.location.hash = "/spending";
   });
   await settled(page);
-  await clearLong(page);
+  const stopTrace = await traceTasks(page);
   await page.evaluate(() => {
     window.location.hash = "/spending/transactions";
   });
   await page.locator(".tx-block").first().waitFor();
   await settled(page);
+  return stopTrace;
 };
 
 // Measured at 4 layouts with the fix and 52 without it. The budget leaves room for noise, not for a per-row read.
@@ -77,7 +91,8 @@ const layoutCounter = async (page: Page) => {
 const dayHeads = (page: Page) => page.locator(".day-head");
 
 test("entry renders the first 100 rows within the node budget", async ({ page }) => {
-  await warmEntry(page);
+  const stopTrace = await warmEntry(page);
+  await stopTrace();
   expect(await nodes(page)).toBeLessThanOrEqual(NODE_BUDGET);
   const count = await rows(page);
   expect(count).toBeGreaterThanOrEqual(100);
@@ -104,8 +119,8 @@ test("entering the room lays the page out a handful of times, not once per row",
 test("entry renders the first 100 rows within the long task budget", { tag: "@timing" }, async ({
   page,
 }) => {
-  await warmEntry(page);
-  expect(await longest(page)).toBeLessThanOrEqual(LONGEST_TASK_MS);
+  const stopTrace = await warmEntry(page);
+  expect(await stopTrace()).toBeLessThanOrEqual(LONGEST_TASK_MS);
 });
 
 test("scrolling grows the list by whole days with no click, then stops at the end", async ({
@@ -127,16 +142,15 @@ test("scrolling grows the list by whole days with no click, then stops at the en
 test("each growth step stays inside the node and task budgets", { tag: "@timing" }, async ({
   page,
 }) => {
-  await watchLongTasks(page);
   await openDemo(page, "/spending/transactions");
   await page.locator(".tx-block").first().waitFor();
   await settled(page);
   const before = await nodes(page);
-  await clearLong(page);
+  const stopTrace = await traceTasks(page);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await expect.poll(() => nodes(page)).toBeGreaterThan(before);
   await settled(page);
-  expect(await longest(page)).toBeLessThanOrEqual(LONGEST_TASK_MS);
+  expect(await stopTrace()).toBeLessThanOrEqual(LONGEST_TASK_MS);
 });
 
 test("growing loses and reorders nothing", async ({ page }) => {
