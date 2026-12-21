@@ -131,6 +131,20 @@ test.describe("review inbox insights", () => {
     await list.getByRole("button", { name: "Dismiss Idle cash" }).click();
     await expect(list.getByText("Idle cash")).toHaveCount(0);
   });
+
+  test("two quick dismissals share one Undo that restores both", async ({ page }) => {
+    await openDemo(page, "/review");
+    const list = page.getByRole("region", { name: "Insights" });
+    await expect(list.getByText("Idle cash")).toBeVisible();
+    await expect(list.getByText("Rent")).toBeVisible();
+    await list.getByRole("button", { name: "Dismiss Rent" }).click();
+    await list.getByRole("button", { name: "Dismiss Idle cash" }).click();
+    await expect(list.getByText("Idle cash")).toHaveCount(0);
+    await expect(list.getByText("Rent")).toHaveCount(0);
+    await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
+    await expect(list.getByText("Idle cash")).toBeVisible();
+    await expect(list.getByText("Rent")).toBeVisible();
+  });
 });
 
 test.describe("review inbox on a phone", () => {

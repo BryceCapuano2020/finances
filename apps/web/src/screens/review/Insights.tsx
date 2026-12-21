@@ -2,8 +2,8 @@ import { X } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
-import { delayedCommit } from "../../lib/delayedCommit.ts";
 import { formatDollars } from "../../lib/format.ts";
+import { undoBatch } from "../../lib/undoBatch.ts";
 
 // Keys dismissed but not yet committed. Lives outside the component so a remount
 // within the Undo window keeps them hidden.
@@ -19,6 +19,11 @@ const subscribe = (listener: () => void) => {
 };
 const getDismissing = () => dismissing;
 
+// One batch for the whole screen, so dismissals inside the toast window share one Undo.
+const dismissals = undoBatch((labels) =>
+  labels.length === 1 ? `Dismissed ${labels[0]}` : `Dismissed ${labels.length} insights`,
+);
+
 export const Insights = () => {
   const { insights, dismissInsight } = useData();
   const toast = useToast();
@@ -27,16 +32,12 @@ export const Insights = () => {
   if (shown.length === 0) return null;
 
   const dismiss = (key: string, label: string) => {
-    setDismissing([...dismissing, key]);
     const release = () => setDismissing(dismissing.filter((k) => k !== key));
-    const pending = delayedCommit(() => dismissInsight(key).finally(release));
-    toast.show(`Dismissed ${label}`, {
-      label: "Undo",
-      onExpire: pending.settle,
-      run: () => {
-        pending.cancel();
-        release();
-      },
+    dismissals(toast, {
+      label,
+      hide: () => setDismissing([...dismissing, key]),
+      commit: () => void dismissInsight(key).finally(release),
+      restore: release,
     });
   };
 

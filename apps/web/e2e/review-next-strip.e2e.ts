@@ -34,3 +34,12 @@ test("Next is a left to right strip that never grows when advancing without acti
     expect(await names(page)).not.toContain(target);
   }
 });
+
+test("on the last card Next is off and the strip does not wrap to the start", async ({ page }) => {
+  await openDemo(page, "/review");
+  const next = page.getByRole("button", { name: "Next" });
+  await expect(page.locator(".rv-next .rv-queue-row").first()).toBeVisible();
+  for (let i = 0; i < 200 && (await next.isEnabled()); i++) await next.click();
+  await expect(next).toBeDisabled();
+  await expect(page.locator(".rv-next .rv-queue-row")).toHaveCount(0);
+});
