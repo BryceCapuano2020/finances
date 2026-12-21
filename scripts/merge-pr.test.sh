@@ -208,6 +208,10 @@ expect "every PR needs a verifier PASS, scripts-only ones too" "$(grep -c 'touch
 expect "--ready still accepts the retired flag" "$(grep -c 'never --owner-approved' "$here/merge-pr.sh")" 0
 expect "the merge path runs no iOS or Swift step" "$(grep -ciE 'ios|swift' "$here/merge-pr.sh")" 0
 eval "$(sed -n '/^status()/p' "$here/merge-pr.sh")"
+ready_filter="$(sed -n "/open_prs=/s/.*--jq '\\(.*\\)' | sort.*/\\1/p" "$here/merge-pr.sh")"
+ready_list='[{"number":1,"draft":false,"labels":[]},{"number":2,"draft":false,"labels":[{"name":"needs-lead"}]},{"number":3,"draft":true,"labels":[]},{"number":4,"draft":false,"labels":[{"name":"flaky"}]}]'
+expect "--ready skips drafts and needs-lead PRs" "$(jq -r "$ready_filter" <<<"$ready_list" | tr '\n' ' ')" "1 4 "
+expect "a PR named by number is refused while it waits for the lead" "$(grep -c '"\$waiting" = "false" \] ||.*needs-lead' "$here/merge-pr.sh")" 1
 expect "a refused commit status does not stop the run" "$(gh() { return 1; }; verdict_note() { :; }; status h1 pending x 2>/dev/null && echo ok || echo stopped)" ok
 eval "$(sed -n '/^lock_file()/p; /^write_remote_lock()/,/^}/p; /^take_remote_lock()/,/^}/p; /^refresh_remote_lock()/,/^}/p; /^release_remote_lock()/,/^}/p; /^beat_remote_lock()/,/^}/p; /^beat_clone()/,/^}/p' "$here/merge-pr.sh")"
 command git init -q --bare -b main "$tmp/lock.git"

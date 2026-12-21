@@ -29,7 +29,7 @@ if $ready; then
       echo "Merged a batch. Looking for more ready PRs."
     done
   fi
-  open_prs="$(gh api --paginate 'repos/{owner}/{repo}/pulls?state=open&base=main&per_page=100' --jq '.[] | select(.draft | not) | .number' | sort -n | tr '\n' ' ')"
+  open_prs="$(gh api --paginate 'repos/{owner}/{repo}/pulls?state=open&base=main&per_page=100' --jq '.[] | select((.draft | not) and ([.labels[].name] | index("needs-lead") | not)) | .number' | sort -n | tr '\n' ' ')"
   read -ra prs <<<"$open_prs"
   [ ${#prs[@]} -gt 0 ] || { echo "No open PRs are ready."; exit 0; }
 fi
@@ -214,10 +214,11 @@ verdicts=()
 features=()
 checked=()
 for pr in "${prs[@]}"; do
-  info=$(gh api "repos/{owner}/{repo}/pulls/$pr" --jq '.head.sha, .draft, (.head.repo.full_name != .base.repo.full_name), .title')
-  { read -r head; read -r draft; read -r fork; read -r title; } <<<"$info"
+  info=$(gh api "repos/{owner}/{repo}/pulls/$pr" --jq '.head.sha, .draft, (.head.repo.full_name != .base.repo.full_name), ([.labels[].name] | index("needs-lead") != null), .title')
+  { read -r head; read -r draft; read -r fork; read -r waiting; read -r title; } <<<"$info"
   [ "$draft" = "false" ] || { skip "$pr" "PR $pr is a draft. Mark it ready first."; continue; }
   [ "$fork" = "false" ] || { skip "$pr" "PR $pr comes from a fork. Fork PRs are never merged here."; continue; }
+  [ "$waiting" = "false" ] || { skip "$pr" "PR $pr is labelled needs-lead. The lead clears it first."; continue; }
   [[ "$title" =~ ^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9-]+\))?!?:\ .+ ]] ||
     { skip "$pr" "PR $pr title is not a conventional commit: $title"; continue; }
   if [ -n "${MERGE_PR_STATE:-}" ] && grep -qx "$head" "$MERGE_PR_STATE/tried"; then
