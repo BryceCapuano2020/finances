@@ -52,7 +52,7 @@ const ROOMS: [string, string, string][] = [
 ];
 
 for (const [name, from, to] of ROOMS) {
-  test(`cold room change into ${name}`, async ({ browser }) => {
+  test(`cold room change into ${name}`, { tag: "@timing" }, async ({ browser }) => {
     const out: number[] = [];
     for (let i = 0; i < RUNS; i++)
       out.push(await coldThen(browser, from, (page) => goTo(page, to), "nav.route"));
@@ -60,7 +60,7 @@ for (const [name, from, to] of ROOMS) {
   });
 }
 
-test("cold transaction panel open", async ({ browser }) => {
+test("cold transaction panel open", { tag: "@timing" }, async ({ browser }) => {
   const out: number[] = [];
   for (let i = 0; i < RUNS; i++)
     out.push(

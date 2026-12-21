@@ -502,7 +502,7 @@ for (const mode of ["demo", "live"] as const) {
   test.describe(mode, () => {
     for (const name of ACTIONS) {
       for (const scenario of variantsOf(name)) {
-        test(testName(name, scenario), async ({ page }) => {
+        test(testName(name, scenario), { tag: "@timing" }, async ({ page }) => {
           const {
             median: medianMs,
             durationMedian,
@@ -539,7 +539,7 @@ const routeTimes = (page: Page) =>
     (window.__ingotMetrics ?? []).filter((p) => p.action === "nav.route").map((p) => p.durationMs),
   );
 
-test("nav.route (cold into Review)", async ({ browser }) => {
+test("nav.route (cold into Review)", { tag: "@timing" }, async ({ browser }) => {
   const runs: number[] = [];
   for (let round = 0; round < RUNS; round++) {
     const context = await browser.newContext({
