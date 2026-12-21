@@ -64,7 +64,12 @@ describe("rollover", () => {
           countedSpending(ledger, month).filter((t) => t.categoryId === "fun"),
         );
         const carried = month < firstCovered ? 0 : plannedCents + 1 - spent;
-        expect(into(next)).toBe(rolloverCents + carried);
+        // Debt stops at one month's plan. Credit is not capped.
+        expect(into(next)).toBe(
+          month < firstCovered
+            ? rolloverCents
+            : Math.max(rolloverCents + carried, -(plannedCents + 1)),
+        );
       },
     );
   });

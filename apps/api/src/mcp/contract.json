@@ -7402,12 +7402,18 @@
           },
           "bills": {
             "type": "object",
-            "required": ["paid_cents", "left_cents", "rows"],
+            "required": ["paid_cents", "left_cents", "card_paid_cents", "card_total_cents", "rows"],
             "properties": {
               "paid_cents": {
                 "type": "integer"
               },
               "left_cents": {
+                "type": "integer"
+              },
+              "card_paid_cents": {
+                "type": "integer"
+              },
+              "card_total_cents": {
                 "type": "integer"
               },
               "rows": {

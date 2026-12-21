@@ -1,5 +1,6 @@
 import {
   accountFilterOptions,
+  billsCardFigures,
   billsView,
   breakdownView,
   calendarView,
@@ -51,12 +52,23 @@ it("get_plan sections and top equal planView in exact cents", async () => {
   expect(validateOutput(getPlan, data)).toBeNull();
 });
 
+const cardFigures = (view: ReturnType<typeof billsView>) => {
+  const card = billsCardFigures(
+    planView(snapshot, MONTH, { ...exact, showUnused: false }).sections.find(
+      (s) => s.key === "fixed",
+    ),
+    view,
+  );
+  return { card_paid_cents: card.paidCents, card_total_cents: card.totalCents };
+};
+
 it("get_plan bills equal billsView in exact cents", async () => {
   const { data } = await call(getPlan, { month: MONTH });
   const view = billsView(snapshot, MONTH, DEMO_TODAY, exact);
   expect(data.bills).toEqual({
     paid_cents: view.paidCents,
     left_cents: view.leftCents,
+    ...cardFigures(view),
     rows: view.rows.map((r) => ({
       category_id: r.categoryId,
       name: r.name,

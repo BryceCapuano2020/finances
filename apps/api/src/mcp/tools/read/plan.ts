@@ -1,5 +1,6 @@
 import {
   type BudgetSettings,
+  billsCardFigures,
   billsView,
   monthEnd,
   monthOf,
@@ -50,7 +51,7 @@ export const getPlan = readTool({
   name: "get_plan",
   title: "Plan for a month",
   description:
-    "Planned, rollover, spent, left and drift by category, section and budget totals, bills paid and left, savings target against saved, and sinking funds. Exact cents. Month defaults to now.",
+    "Planned, rollover, spent, left and drift by category, section and budget totals, bills paid and left (paid_cents and left_cents are from the bill rows, card_paid_cents of card_total_cents is the Bills card header), savings target against saved, and sinking funds. Exact cents. Month defaults to now.",
   input: s.obj({ month: s.opt(s.month()), response_format: FORMAT }),
   output: s.obj({
     currency: s.str(),
@@ -58,7 +59,13 @@ export const getPlan = readTool({
     lines: s.arr(line),
     sections: s.arr(section),
     top: s.obj({ planned_cents: s.cents(), spent_cents: s.cents(), left_cents: s.cents() }),
-    bills: s.obj({ paid_cents: s.cents(), left_cents: s.cents(), rows: s.arr(bill) }),
+    bills: s.obj({
+      paid_cents: s.cents(),
+      left_cents: s.cents(),
+      card_paid_cents: s.cents(),
+      card_total_cents: s.cents(),
+      rows: s.arr(bill),
+    }),
     savings: s.obj({
       target_cents: s.cents(),
       saved_cents: s.cents(),
@@ -81,6 +88,10 @@ export const getPlan = readTool({
     const settings = snapshot.budgetSettings ?? NO_SETTINGS;
     const plan = planView(snapshot, month, { ...EXACT, showUnused: false });
     const bills = billsView(snapshot, month, ctx.today, EXACT);
+    const card = billsCardFigures(
+      plan.sections.find((sec) => sec.key === "fixed"),
+      bills,
+    );
     const drifts = new Map(
       usualByCategory(snapshot, `${month}-01`, monthEnd(month), ctx.today).map((r) => [
         r.categoryId,
@@ -120,6 +131,8 @@ export const getPlan = readTool({
       bills: {
         paid_cents: bills.paidCents,
         left_cents: bills.leftCents,
+        card_paid_cents: card.paidCents,
+        card_total_cents: card.totalCents,
         rows: bills.rows.map((b) => ({
           category_id: b.categoryId,
           name: b.name,

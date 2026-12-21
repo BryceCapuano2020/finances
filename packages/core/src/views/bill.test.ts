@@ -130,6 +130,30 @@ describe("bills the owner marks", () => {
     });
   });
 
+  it.each([
+    ["overspent", 50000, 10000, 10000],
+    ["unplanned", 30000, 0, 0],
+    ["partly paid", 4000, 10000, 4000],
+    ["unpaid", 0, 10000, 0],
+  ])("keeps paid within total when a Fixed category is %s", (_, spentCents, plannedCents, paid) => {
+    const view = billsView(marked(), "2026-12", day(15), { whole: false });
+    const figures = billsCardFigures({ spentCents, plannedCents }, view);
+    expect(figures.paidCents).toBeLessThanOrEqual(figures.totalCents);
+    expect(figures).toEqual({ paidCents: paid, totalCents: plannedCents + 9000 });
+  });
+
+  it("counts overspend per category, so an unpaid bill still shows as left", () => {
+    const view = billsView(marked(), "2026-12", day(15), { whole: false });
+    const rows = [
+      { spentCents: 120000, planCents: 100000 },
+      { spentCents: 0, planCents: 10000 },
+    ];
+    expect(billsCardFigures({ spentCents: 120000, plannedCents: 110000, rows }, view)).toEqual({
+      paidCents: 100000,
+      totalCents: 119000,
+    });
+  });
+
   it("leaves out a stream that was only detected, not marked", () => {
     const { confirmed: _, ...detected } = pass;
     expect(billsView(marked([], [detected]), "2026-12", day(15)).rows).toEqual([]);

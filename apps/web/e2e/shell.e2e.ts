@@ -175,7 +175,7 @@ test.describe("command palette and shortcuts", () => {
 });
 
 test.describe("budget fixed bills", () => {
-  test("the Bills group marks paid bills with a check and leaves unpaid ones bare", async ({
+  test("the Bills group marks paid bills with a check and labels unpaid ones Unpaid", async ({
     page,
   }) => {
     await openDemo(page, "/budget");
@@ -189,6 +189,7 @@ test.describe("budget fixed bills", () => {
     await expect(paid.first().locator(".bill-paid svg")).toBeVisible();
     await expect(paid.first().locator(".bill-paid .sr")).toHaveText("Paid");
     await expect(unpaid.first().locator("svg.lucide-check")).toHaveCount(0);
+    await expect(unpaid.first().locator(".bill-unpaid")).toHaveText("Unpaid");
   });
 });
 

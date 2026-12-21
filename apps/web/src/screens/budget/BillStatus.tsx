@@ -12,4 +12,6 @@ export const BillStatus = ({ bill }: { bill: BillRowView | undefined }) =>
       <Clock size={14} strokeWidth={2} aria-hidden="true" />
       Late
     </span>
-  ) : null;
+  ) : (
+    <span className="bill-unpaid muted">Unpaid</span>
+  );

@@ -206,29 +206,71 @@ describe("budgetFor rollover and the open month", () => {
     expect(budgetFor(snapshot, "2027-01")[0]?.rolloverCents).toBe(10000 - 4000);
   });
 
-  it("carries debt in whole", () => {
-    const snapshot = withSnapshot({
-      categories: [dining],
-      budget: [
-        line({ month: "2026-11", categoryId: "dining", plannedCents: 10000 }),
-        line({ month: "2026-12", categoryId: "dining", plannedCents: 10000 }),
-      ],
-      transactions: [spend("a", "2026-11-05", 40000)],
+  const debtCase = (
+    name: string,
+    plans: Array<[string, number]>,
+    spent: Array<[string, number]>,
+    month: string,
+    expected: number,
+  ) =>
+    it(name, () => {
+      const snapshot = withSnapshot({
+        categories: [dining],
+        budget: plans.map(([m, cents]) =>
+          line({ month: m, categoryId: "dining", plannedCents: cents }),
+        ),
+        transactions: spent.map(([date, cents], i) => spend(`s${i}`, date, cents)),
+      });
+      expect(budgetFor(snapshot, month)[0]?.rolloverCents).toBe(expected);
     });
-    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(-30000);
-  });
 
-  it("carries debt through months with no plan", () => {
-    const snapshot = withSnapshot({
-      categories: [dining],
-      budget: [
-        line({ month: "2026-10", categoryId: "dining", plannedCents: 10000 }),
-        line({ month: "2026-12", categoryId: "dining", plannedCents: 20000 }),
-      ],
-      transactions: [spend("a", "2026-10-05", 90000), spend("b", "2026-11-05", 90000)],
-    });
-    expect(budgetFor(snapshot, "2026-12")[0]?.rolloverCents).toBe(-170000);
-  });
+  debtCase(
+    "caps debt at one month's plan",
+    [
+      ["2026-11", 10000],
+      ["2026-12", 10000],
+    ],
+    [["2026-11-05", 40000]],
+    "2026-12",
+    -10000,
+  );
+  debtCase(
+    "caps debt again after two bad months in a row",
+    [
+      ["2026-10", 10000],
+      ["2026-11", 10000],
+      ["2026-12", 10000],
+    ],
+    [
+      ["2026-10-05", 40000],
+      ["2026-11-05", 40000],
+    ],
+    "2026-12",
+    -10000,
+  );
+  debtCase(
+    "keeps debt smaller than one month's plan whole",
+    [
+      ["2026-11", 10000],
+      ["2026-12", 10000],
+    ],
+    [["2026-11-05", 15000]],
+    "2026-12",
+    -5000,
+  );
+  debtCase(
+    "caps debt through months with no plan at the last plan",
+    [
+      ["2026-10", 10000],
+      ["2026-12", 20000],
+    ],
+    [
+      ["2026-10-05", 90000],
+      ["2026-11-05", 90000],
+    ],
+    "2026-12",
+    -10000,
+  );
 
   it("leaves positive rollover uncapped", () => {
     const snapshot = withSnapshot({
