@@ -142,7 +142,7 @@ test.skip(!process.env.MEASURE, "run with MEASURE=1 to time the Review queue");
 test.describe.configure({ mode: "serial" });
 
 for (const scenario of ["demo", "api", "api-150ms"] as const) {
-  test(`review speed ${scenario}`, async ({ page }) => {
+  test(`review speed ${scenario}`, { tag: "@timing" }, async ({ page }) => {
     const samples = await run(page, scenario);
     const rows = ["next", "confirm", "pick", "exclude", "rule"].map((label) => {
       const mine = samples.filter((s) => s.label === label);
