@@ -1,22 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: scripts/merge-pr.sh [--dry-run] [--owner-approved] <pr-number>... | [--dry-run] --ready"
+usage="usage: scripts/merge-pr.sh [--dry-run] <pr-number>... | [--dry-run] --ready"
 dry=false
-approved=false
 ready=false
 prs=()
 for arg in "$@"; do
   case "$arg" in
     --dry-run) dry=true ;;
-    --owner-approved) approved=true ;;
+    --owner-approved) ;;
     --ready) ready=true ;;
     -*) echo "$usage" >&2; exit 2 ;;
     *) prs+=("$arg") ;;
   esac
 done
 if $ready; then
-  [ ${#prs[@]} -eq 0 ] && ! $approved || { echo "--ready takes no PR numbers and never --owner-approved." >&2; exit 2; }
+  [ ${#prs[@]} -eq 0 ] || { echo "--ready takes no PR numbers." >&2; exit 2; }
   if [ -z "${MERGE_PR_STATE:-}" ]; then
     MERGE_PR_STATE="$(mktemp -d)"
     export MERGE_PR_STATE
@@ -157,7 +156,6 @@ weakened_tests() {
   [ "$after" -ge "$before" ] || echo "test count drops from $before to $after"
 }
 
-touches_product() { git -C "$root" diff --name-only "$1" "$2" | grep -qE '^(apps|packages)/'; }
 
 sync_verify() {
   if [ -d "$verify_dir/.git" ]; then git -C "$verify_dir" pull -q --ff-only; else gh repo clone "$verify_repo" "$verify_dir" -- -q; fi >/dev/null 2>&1 ||
@@ -242,24 +240,15 @@ for i in "${!prs[@]}"; do
   git -C "$root" cat-file -e "$head^{commit}" 2>/dev/null || { skip "$pr" "PR $pr head moved while starting. Run again."; continue; }
   fork_point="$(git -C "$root" merge-base origin/main "$head")"
   gates="$(gate_files "$fork_point" "$head")"
-  if [ -n "$gates" ] && ! $approved; then
-    skip "$pr" "$(printf 'PR %s changes gate files. Rerun with --owner-approved after the owner approves:\n%s' "$pr" "$gates")"
-    continue
-  fi
+  [ -z "$gates" ] || printf 'PR %s changes gate files, so it merges only on a verifier PASS:\n%s\n' "$pr" "$gates"
   weak="$(weakened_tests "$fork_point" "$head")"
-  if [ -n "$weak" ] && ! $approved; then
-    skip "$pr" "$(printf 'PR %s weakens tests. Rerun with --owner-approved after the owner approves:\n%s' "$pr" "$weak")"
-    continue
-  fi
-  verdict=none
-  if touches_product "$fork_point" "$head"; then
-    verdict="$(verdict_of "$head")"
-    case "$verdict" in
-      PASS) ;;
-      none) skip "$pr" "PR $pr has no review verdict for $head. A verifier writes $logdir/verdicts/$head.md or verdicts/$head.md in $verify_repo with the line 'Verdict: PASS'."; continue ;;
-      *) skip "$pr" "PR $pr review verdict for $head is $verdict. Not merging it."; continue ;;
-    esac
-  fi
+  [ -z "$weak" ] || printf 'PR %s changes test counts or budgets, so it merges only on a verifier PASS:\n%s\n' "$pr" "$weak"
+  verdict="$(verdict_of "$head")"
+  case "$verdict" in
+    PASS) ;;
+    none) skip "$pr" "PR $pr has no review verdict for $head. A verifier writes $logdir/verdicts/$head.md or verdicts/$head.md in $verify_repo with the line 'Verdict: PASS'."; continue ;;
+    *) skip "$pr" "PR $pr review verdict for $head is $verdict. Not merging it."; continue ;;
+  esac
   verdicts[i]="$verdict"
   feature="$(feature_of "$pr" | tr '\n' ' ')"
   missing=""

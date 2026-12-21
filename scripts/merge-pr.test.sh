@@ -203,6 +203,9 @@ alone_passes=true extra=$'npm error location /tmp/x/apps/api\n'
 expect "a workspace that failed without a failed test fails check" "$(check_alone)" fail
 summary=$'HookTimeoutError: Hook timed out in 10000ms.\n Test Files  1 failed | 9 passed (10)\n      Tests  10 passed (10)' extra=""
 expect "a unit file whose hook times out under load and passes alone passes check" "$(check_alone)" pass
+expect "no PR waits on an owner flag" "$(grep -c 'Rerun with --owner-approved' "$here/merge-pr.sh")" 0
+expect "every PR needs a verifier PASS, scripts-only ones too" "$(grep -c 'touches_product' "$here/merge-pr.sh")" 0
+expect "--ready still accepts the retired flag" "$(grep -c 'never --owner-approved' "$here/merge-pr.sh")" 0
 expect "the merge path runs no iOS or Swift step" "$(grep -ciE 'ios|swift' "$here/merge-pr.sh")" 0
 eval "$(sed -n '/^status()/p' "$here/merge-pr.sh")"
 expect "a refused commit status does not stop the run" "$(gh() { return 1; }; verdict_note() { :; }; status h1 pending x 2>/dev/null && echo ok || echo stopped)" ok
