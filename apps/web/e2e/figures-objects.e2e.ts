@@ -91,11 +91,35 @@ test("the object figure shows the core value at once with reduced motion", async
 test("with motion the figure counts up through core frames and settles on the core value", async ({
   page,
 }) => {
+  // React holds back a lazy screen for 300 ms after a loading state has shown. On a frozen clock
+  // that timer never fires, so a page loaded while paused can stay empty on a busy machine. The
+  // page loads with the clock running, so the category screen is loaded. Only then does the clock
+  // stop, and the count-up starts from a fresh visit to the screen.
   await page.clock.install({ time: new Date(`${DEMO_TODAY}T12:00:00Z`) });
-  await page.clock.pauseAt(new Date(`${DEMO_TODAY}T12:00:05Z`));
   await page.goto("/?demo#/spending/category/groceries");
   const value = page.locator(".obj-figure .value");
   await value.waitFor();
+  await page.evaluate(() => {
+    window.location.hash = "/spending";
+  });
+  await expect(value).toHaveCount(0);
+  await page.locator("[data-open-category]").first().waitFor();
+  // Far enough ahead that a slow load cannot pass it. Only the time since the pause matters below.
+  await page.clock.pauseAt(new Date(`${DEMO_TODAY}T12:10:00Z`));
+  await page.evaluate(() => {
+    window.location.hash = "/spending/category/groceries";
+  });
+  await value.waitFor();
+  // The count-up starts in an effect after the first paint of the figure. A message on a channel
+  // queues behind React's own work, so it runs once that effect has.
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = () => done();
+        port2.postMessage(0);
+      }),
+  );
   const spent = categoryMonthly(snapshot, "groceries", monthOf(DEMO_TODAY)).at(-1)?.cents ?? 0;
   const framesBetween = (from: number, to: number) =>
     new Set(

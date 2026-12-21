@@ -84,6 +84,7 @@ export const flexibleCents = (text: string): number => {
 
 export const flexibleRowSums = async (page: Page): Promise<{ spent: number; avg: number }> => {
   const rows = page.locator('section.card[aria-label="Flexible"] tbody tr');
+  await expect(rows.first()).toBeVisible();
   const sum = async (nth: number) =>
     (await rows.locator(`td:nth-child(${nth})`).allInnerTexts()).reduce(
       (total, t) => total + flexibleCents(t),

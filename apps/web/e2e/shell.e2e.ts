@@ -74,20 +74,16 @@ test.describe("url state", () => {
     await openDemo(page, "/spending/transactions");
     await page.locator(".tx-main").first().click();
     await expect(page.locator(".drawer")).toBeVisible();
-    const drawers = await page.evaluate(async () => {
-      document.documentElement.style.setProperty("--dur-fast", "400ms");
-      const frame = () => new Promise((done) => requestAnimationFrame(done));
-      const drawer = document.querySelector<HTMLElement>(".drawer");
-      drawer?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      await frame();
-      await frame();
-      const leaving = document.querySelectorAll(".drawer.leaving").length;
-      document.querySelector<HTMLElement>(".tx-main")?.click();
-      await frame();
-      await frame();
-      return { leaving, total: document.querySelectorAll(".drawer").length };
-    });
-    expect(drawers).toEqual({ leaving: 1, total: 1 });
+    // A long exit window keeps the leaving copy until the test reopens, however slow the machine.
+    await page.evaluate(() => document.documentElement.style.setProperty("--dur-fast", "60s"));
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".drawer.leaving")).toHaveCount(1);
+    await page
+      .locator(".tx-main")
+      .first()
+      .evaluate((row) => row.click());
+    await expect(page.locator(".drawer:not(.leaving)")).toHaveCount(1);
+    await expect(page.locator(".drawer")).toHaveCount(1);
   });
 
   test("the review filter is a link", async ({ page }) => {

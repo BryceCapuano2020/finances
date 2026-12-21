@@ -55,8 +55,8 @@ const clickApart = async (page: Page, button: Locator, round: number, hover = fa
 // that render, and the browser counts the wait as part of the click's own duration. A person
 // hovers before pressing, so the drive hovers first and waits for two animation frames, which
 // means the hover render has been committed and painted. It waits on the page, not on a clock.
-const hoverSettled = async (page: Page, button: Locator, position: { x: number; y: number }) => {
-  await button.hover({ position });
+const hoverSettled = async (page: Page, button: Locator, position?: { x: number; y: number }) => {
+  await button.hover(position ? { position } : {});
   await page.evaluate(
     () =>
       new Promise<void>((resolve) =>
@@ -326,13 +326,21 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
   "category.open": {
     route: "/spending",
     drive: async (page) => {
-      await page.locator("[data-open-category]").first().click();
+      const link = page.locator("[data-open-category]").first();
+      // The hover render is committed before the click, as it is for a person who points first.
+      await hoverSettled(page, link);
+      await link.click();
       await expect(page.locator(".drawer")).toBeVisible();
+      // The open has made its point before the close starts. A close that lands while the open
+      // is still presenting its frame stretches the open's duration on a busy machine.
+      await idle(page);
       // Escape would add a second category.open sample: focus returns to the link on keydown,
       // so the keyup lands on it. Half the samples would then be closes, and the median would
       // sit between the open and close clusters. A scrim click records only the open.
       await page.locator(".drawer-scrim").click({ position: { x: 5, y: 5 } });
       await expect(page.locator(".drawer")).toHaveCount(0);
+      // The next round starts after the app has settled the close, so it does not queue behind it.
+      await idle(page);
     },
   },
   "bill.open": {
@@ -502,7 +510,7 @@ for (const mode of ["demo", "live"] as const) {
   test.describe(mode, () => {
     for (const name of ACTIONS) {
       for (const scenario of variantsOf(name)) {
-        test(testName(name, scenario), async ({ page }) => {
+        test(testName(name, scenario), { tag: "@timing" }, async ({ page }) => {
           const {
             median: medianMs,
             durationMedian,
@@ -539,7 +547,7 @@ const routeTimes = (page: Page) =>
     (window.__ingotMetrics ?? []).filter((p) => p.action === "nav.route").map((p) => p.durationMs),
   );
 
-test("nav.route (cold into Review)", async ({ browser }) => {
+test("nav.route (cold into Review)", { tag: "@timing" }, async ({ browser }) => {
   const runs: number[] = [];
   for (let round = 0; round < RUNS; round++) {
     const context = await browser.newContext({

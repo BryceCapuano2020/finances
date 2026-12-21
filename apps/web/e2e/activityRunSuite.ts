@@ -227,9 +227,9 @@ export const defineActivityRunTests = () => {
 
   const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
 
-  test("a run of 200 batches shows within 300 ms and Undo session goes busy within 100 ms", async ({
-    context,
-  }) => {
+  test("a run of 200 batches shows within 300 ms and Undo session goes busy within 100 ms", {
+    tag: "@timing",
+  }, async ({ context }) => {
     const batches = Array.from({ length: 200 }, (_, i) =>
       runBatch(
         `b${i}`,

@@ -17,14 +17,22 @@ const JAN = "month:2031-01-01";
 const heroText = (page: Page) => page.locator('section[aria-label="Spending pace"]').innerText();
 const endLabel = async (page: Page, name: string): Promise<string | null> =>
   (await heroText(page)).match(new RegExp(`${name}\\s*\\n?\\s*(\\$[\\d,]+)`))?.[1] ?? null;
+// The screen swaps on a hash change, so a figure read straight after goTo can be the old screen's.
+// Wait for the label to be on screen before reading its number.
+const shownEndLabel = async (page: Page, name: string): Promise<string> => {
+  await expect.poll(() => endLabel(page, name)).not.toBe(null);
+  return (await endLabel(page, name)) as string;
+};
 const planAverage = async (page: Page): Promise<string> =>
   `$${Math.round((await flexibleRowSums(page)).avg / 100).toLocaleString("en-US")}`;
 const flowRow = (page: Page, name: string) =>
   page
     .locator(".flow-table tbody tr")
     .filter({ has: page.getByRole("button", { name, exact: true }) });
-const cells = async (page: Page, name: string) =>
-  (await flowRow(page, name).locator("td").allInnerTexts()).map((t) => t.trim());
+const cells = async (page: Page, name: string) => {
+  await expect(flowRow(page, name)).toHaveCount(1);
+  return (await flowRow(page, name).locator("td").allInnerTexts()).map((t) => t.trim());
+};
 const planRow = (page: Page, name: string) =>
   page.locator('section.card[aria-label="Flexible"] tbody tr').filter({ hasText: name });
 
@@ -182,6 +190,7 @@ const chipValue = async (chip: Locator): Promise<number> =>
   );
 const planRowAverages = async (page: Page): Promise<number> => {
   const rows = page.locator('section.card[aria-label="Flexible"] tbody tr');
+  await expect(rows.first()).toBeVisible();
   const cells = await rows.locator("td:nth-child(4)").allInnerTexts();
   return cells.reduce((total, c) => total + dollars(c), 0);
 };
@@ -242,22 +251,41 @@ test("Turn off moves Overview and Plan together", async ({ page }) => {
 });
 
 test("rows add up to the average, by-today and chip headlines on Plan", async ({ page }) => {
+  // The headline and the rows can paint a frame apart, so poll the gap until both have rendered.
+  const gap = async (rows: () => Promise<number>, headline: () => Promise<number>) =>
+    Math.abs((await rows()) - (await headline()));
   for (const period of [DEC, NOV]) {
     await openDemo(page, `/budget?p=${period}`);
-    within(await planRowAverages(page), dollars(await planAverage(page)), 2);
+    await expect(page.locator('section[aria-label="Budget pace"] .chip')).toBeVisible();
+    await expect
+      .poll(() =>
+        gap(
+          () => planRowAverages(page),
+          async () => dollars(await planAverage(page)),
+        ),
+      )
+      .toBeLessThanOrEqual(2);
   }
   await openDemo(page, `/budget?p=${DEC}`);
-  const chip = await chipValue(page.locator('section[aria-label="Budget pace"] .chip'));
-  within(await planRowChips(page), chip, 3);
+  const chip = page.locator('section[aria-label="Budget pace"] .chip');
+  await expect(chip).toBeVisible();
+  await expect
+    .poll(() =>
+      gap(
+        () => planRowChips(page),
+        () => chipValue(chip),
+      ),
+    )
+    .toBeLessThanOrEqual(3);
 });
 
 test("a week average is the daily average times its days on Overview and Cash flow", async ({
   page,
 }) => {
   await openNetInDemo(page, `/spending?p=${DEC}`);
-  const month = dollars(await endLabel(page, "Avg month"));
+  const month = dollars(await shownEndLabel(page, "Avg month"));
   await goTo(page, "/spending?p=week:2030-12-02");
-  const week = dollars(await endLabel(page, "Avg week"));
+  const week = dollars(await shownEndLabel(page, "Avg week"));
   within(week, Math.round((month * 7) / 31), 3);
   await openCashTable(page, "week:2030-12-02");
   let total = 0;

@@ -59,6 +59,12 @@ batch 8
 expect "e2e flake merges the batch" "$(sorted "$merged")" "$(all_but 8 -1)"
 expect "e2e flake reruns only its files" "$stages" 1
 
+e2e_rerun_passes=false
+batch 8
+expect "an e2e failure no PR causes alone merges the batch" "$(sorted "$merged")" "$(all_but 8 -1)"
+expect "an e2e failure no PR causes alone does not split" "$stages" 1
+e2e_rerun_passes=true
+
 touches=true
 batch 8
 expect "a flake in a file the batch changed is not merged past" "$([ "$stages" -gt 1 ] && echo split || echo merged)" split
@@ -168,7 +174,7 @@ check_alone() {
     : >"$work/ran"
     npm() {
       case "$*" in
-        "run check") printf '\033[31m FAIL \033[39m src/s.test.ts > scale > in time\n      Tests  1 failed | 9 passed (10)\nnpm error location /tmp/x/packages/core\n%s' "$extra" >"$logbase.check.log"; return 1 ;;
+        "run check") printf '\033[31m FAIL \033[39m src/s.test.ts > scale > in time\n%s\nnpm error location /tmp/x/packages/core\n%s' "$summary" "$extra" >"$logbase.check.log"; return 1 ;;
         "run build") echo build >>"$work/ran" ;;
       esac
     }
@@ -178,6 +184,7 @@ check_alone() {
     check_part >/dev/null 2>&1 && echo pass || echo fail
   )
 }
+summary="      Tests  1 failed | 9 passed (10)"
 alone_passes=true extra=""
 expect "a unit test that fails under load and passes alone passes check" "$(check_alone)" pass
 expect "check reruns the rest of the workspace test, the script tests and the build" "$(grep -c 'rest-ran\|scripts/merge-pr.test.sh\|^build' "$tmp/cw/ran")" 3
@@ -186,4 +193,25 @@ alone_passes=false
 expect "a unit test that fails alone fails check" "$(check_alone)" fail
 alone_passes=true extra=$'npm error location /tmp/x/apps/api\n'
 expect "a workspace that failed without a failed test fails check" "$(check_alone)" fail
+summary=$'HookTimeoutError: Hook timed out in 10000ms.\n Test Files  1 failed | 9 passed (10)\n      Tests  10 passed (10)' extra=""
+expect "a unit file whose hook times out under load and passes alone passes check" "$(check_alone)" pass
+expect "the merge path runs no iOS or Swift step" "$(grep -ciE 'ios|swift' "$here/merge-pr.sh")" 0
+eval "$(sed -n '/^status()/p' "$here/merge-pr.sh")"
+expect "a refused commit status does not stop the run" "$(gh() { return 1; }; verdict_note() { :; }; status h1 pending x 2>/dev/null && echo ok || echo stopped)" ok
+eval "$(sed -n '/^lock_file()/p; /^write_remote_lock()/,/^}/p; /^take_remote_lock()/,/^}/p; /^refresh_remote_lock()/,/^}/p; /^release_remote_lock()/,/^}/p' "$here/merge-pr.sh")"
+command git init -q --bare -b main "$tmp/lock.git"
+command git clone -q "$tmp/lock.git" "$tmp/seed" 2>/dev/null
+command git -C "$tmp/seed" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init && command git -C "$tmp/seed" push -q origin main
+lane() { command git clone -q "$tmp/lock.git" "$tmp/$1" && command git -C "$tmp/$1" config user.name t && command git -C "$tmp/$1" config user.email t@t; }
+remote_has() { command git -C "$tmp/seed" pull -q >/dev/null 2>&1; cut -d' ' -f2- "$tmp/seed/locks/merge" 2>/dev/null || echo none; }
+lane a; lane b
+remote_lock_ttl=600
+lock_try() { (verify_dir="$tmp/$1" merge_id="$1" holding_remote=false; take_remote_lock 2>/dev/null && echo took || echo held); }
+expect "a free merge lock is taken" "$(lock_try a)" took
+expect "the taken lock reaches the verify repo" "$(remote_has)" a
+expect "a lock held by another run is respected" "$(lock_try b)" held
+mkdir -p "$tmp/seed/locks" && echo "$(($(date +%s) - 700)) a" >"$tmp/seed/locks/merge" && command git -C "$tmp/seed" -c user.name=t -c user.email=t@t commit -qam stale && command git -C "$tmp/seed" push -q
+expect "a stale lock is taken over" "$(lock_try b)" took
+expect "a release removes only the run's own lock" "$(verify_dir="$tmp/a" merge_id=a holding_remote=true; release_remote_lock; remote_has)" b
+expect "a release removes the lock" "$(verify_dir="$tmp/b" merge_id=b holding_remote=true; release_remote_lock; remote_has)" none
 exit $fails

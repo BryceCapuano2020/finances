@@ -22,7 +22,7 @@ const BUDGET_MS: Record<Room, { desktopCold: number; desktopWarm: number; phoneC
 };
 
 for (const room of Object.keys(BUDGET_MS) as Room[]) {
-  test(`${room} shows its first figure within the first load budgets`, async ({
+  test(`${room} shows its first figure within the first load budgets`, { tag: "@timing" }, async ({
     browser,
     baseURL,
   }) => {
