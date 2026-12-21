@@ -9,7 +9,7 @@ import {
 import { useMemo } from "react";
 import { useData } from "../data.tsx";
 import { coreSnapshot } from "../lib/merchant.ts";
-import { setParams, useLocation } from "../router.ts";
+import { readLocation, setParams, useParam } from "../router.ts";
 
 export const usePeriodLimits = (): PeriodLimits => {
   const { snapshot, today } = useData();
@@ -18,11 +18,15 @@ export const usePeriodLimits = (): PeriodLimits => {
 
 export const usePeriod = (): [Period, (next: Period) => void] => {
   const { today } = useData();
-  const { params } = useLocation();
+  const param = useParam("p");
   const limits = usePeriodLimits();
-  const period = clampPeriod(parsePeriod(params.get("p"), today), limits);
+  // The same object until the period itself changes, so memoized screens can compare it.
+  const period = useMemo(
+    () => clampPeriod(parsePeriod(param, today), limits),
+    [param, today, limits],
+  );
   const choose = (next: Period) => {
-    const merged = new URLSearchParams(params);
+    const merged = new URLSearchParams(readLocation().params);
     merged.set("p", periodParam(clampPeriod(next, limits)));
     setParams(merged, "push");
   };

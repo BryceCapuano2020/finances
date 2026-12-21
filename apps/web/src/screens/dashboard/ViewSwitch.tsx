@@ -1,10 +1,9 @@
 import { type DashboardView, VIEWS } from "../../lib/dashboardView.ts";
-import { setParams, useLocation } from "../../router.ts";
+import { readLocation, setParams } from "../../router.ts";
 
 export const ViewSwitch = ({ view }: { view: DashboardView }) => {
-  const { params } = useLocation();
   const choose = (value: DashboardView) => {
-    const next = new URLSearchParams(params);
+    const next = new URLSearchParams(readLocation().params);
     if (value === "spending") next.delete("view");
     else next.set("view", value);
     setParams(next, "replace");

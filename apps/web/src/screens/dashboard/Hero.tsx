@@ -8,7 +8,7 @@ import {
   projectedFlexibleCents,
 } from "@finances/core";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { PaceChart } from "../../charts/PaceChart.tsx";
 import { CompareChip } from "../../components/CompareChip.tsx";
 import { ErrorText } from "../../components/ErrorText.tsx";
@@ -43,7 +43,9 @@ const NetWorthChip = ({ cents }: { cents: number | null }) => {
   );
 };
 
-export const Hero = () => {
+// Takes no props, so it re-renders only for what it reads itself: a drawer opening over the
+// screen changes the location and must not rebuild every figure on the page.
+export const Hero = memo(() => {
   const { snapshot: webSnapshot, today, historyFrom, netWorth } = useData();
   const snapshot = coreSnapshot(webSnapshot);
   const [period] = usePeriod();
@@ -173,4 +175,4 @@ export const Hero = () => {
       )}
     </section>
   );
-};
+});
