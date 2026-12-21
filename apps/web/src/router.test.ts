@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const fakeWindow = (start = "#/spending/transactions") => {
   const writes: { kind: string; url: string; state: unknown }[] = [];
@@ -42,19 +42,25 @@ const load = async (start?: string) => {
   vi.stubGlobal("window", fake.window);
   vi.stubGlobal("document", fake.document);
   vi.resetModules();
+  // The router only imports React for its hooks. Stubbing it keeps every fresh load() from
+  // re-evaluating React, which is the slow part of a load on a busy machine. doMock, not
+  // vi.mock: with `--isolate=false` a hoisted mock would leak into later files, and a screen
+  // test would get this stub's `{}` back from useLocation.
+  vi.doMock("react", () => ({
+    useEffect: () => {},
+    useRef: () => ({}),
+    useSyncExternalStore: () => ({}),
+  }));
   const router = await import("./router.ts");
   return { ...router, writes: fake.writes, win: fake.window, fake };
 };
 
-// The router only imports React for its hooks. Stubbing it keeps every fresh load() from
-// re-evaluating React, which is the slow part of a load on a busy machine.
-vi.mock("react", () => ({
-  useEffect: () => {},
-  useRef: () => ({}),
-  useSyncExternalStore: () => ({}),
-}));
-
 const tx = (id: string) => new URLSearchParams({ tx: id });
+
+afterAll(() => {
+  vi.doUnmock("react");
+  vi.resetModules();
+});
 
 describe("setParams", () => {
   // The first import of the router transforms its module graph, which is slow on a loaded machine.
