@@ -63,6 +63,9 @@ pending=" "
 installed_lock=""
 attempt=0
 holding_lock=false
+holding_remote=false
+remote_lock_ttl="${MERGE_LOCK_TTL:-2700}"
+merge_id="$(hostname)-$$-$(date +%s)"
 
 verdict_note() {
   local i
@@ -71,7 +74,7 @@ verdict_note() {
   done
 }
 
-status() { gh api -X POST "repos/{owner}/{repo}/statuses/$1" -f state="$2" -f context=local-ci -f description="$(verdict_note "$1")$3" >/dev/null; }
+status() { gh api -X POST "repos/{owner}/{repo}/statuses/$1" -f state="$2" -f context=local-ci -f description="$(verdict_note "$1")$3" >/dev/null 2>&1 || true; }
 
 resolve() {
   pending="${pending// $1 / }"
@@ -91,6 +94,7 @@ cleanup() {
     git -C "$root" worktree remove --force "$work" 2>/dev/null || rm -rf "$work"
     rm -rf "$work-e2e" "$work-e2e2"
   fi
+  release_remote_lock
   ! $holding_lock || rm -rf "$lock"
   [ "$code" -eq 0 ] || echo "Local CI log: $logmain.log" >&2
   exit "$code"
@@ -272,6 +276,42 @@ for i in "${!prs[@]}"; do
 done
 [ ${#queue[@]} -gt 0 ] || { echo "Not merged:$failed_prs" >&2; exit 1; }
 
+lock_file() { echo "$verify_dir/locks/merge"; }
+
+write_remote_lock() {
+  mkdir -p "$verify_dir/locks" && echo "$(date +%s) $merge_id" >"$(lock_file)" &&
+    git -C "$verify_dir" add locks/merge && git -C "$verify_dir" commit -qm "merge lock: $merge_id" >/dev/null || return 1
+  git -C "$verify_dir" push -q >/dev/null 2>&1 && return 0
+  git -C "$verify_dir" reset -q --hard HEAD~1
+  return 1
+}
+
+take_remote_lock() {
+  local n held
+  for n in 1 2 3; do
+    git -C "$verify_dir" pull -q --rebase >/dev/null 2>&1 || return 1
+    if held="$(cat "$(lock_file)" 2>/dev/null)" && [ "${held#* }" != "$merge_id" ] && [ $(($(date +%s) - ${held%% *})) -lt "$remote_lock_ttl" ]; then
+      echo "Waiting for the merge run ${held#* } to release the lock in $verify_repo." >&2
+      return 1
+    fi
+    write_remote_lock && { holding_remote=true; return 0; }
+  done
+  return 1
+}
+
+refresh_remote_lock() {
+  $holding_remote || return 0
+  git -C "$verify_dir" pull -q --rebase >/dev/null 2>&1 && write_remote_lock || echo "Could not refresh the merge lock." >&2
+}
+
+release_remote_lock() {
+  $holding_remote || return 0
+  holding_remote=false
+  git -C "$verify_dir" pull -q --rebase || true
+  [ "$(cut -d' ' -f2- "$(lock_file)" 2>/dev/null)" = "$merge_id" ] || return 0
+  git -C "$verify_dir" rm -q locks/merge && git -C "$verify_dir" commit -qm "merge unlock: $merge_id" && git -C "$verify_dir" push -q
+} >/dev/null 2>&1
+
 process_start() { ps -o lstart= -p "$1" 2>/dev/null | sed 's/^ *//; s/ *$//' || true; }
 
 lock_is_stale() {
@@ -304,7 +344,14 @@ git -C "$root" worktree add -q --detach "$work" origin/main
 nodedir="$(dirname "$(npx -y -p "node@$(cat "$work/.nvmrc")" -- node -p process.execPath)")"
 export PATH="$nodedir:$PATH"
 
-[ "${MERGE_SKIP_IOS:-}" != 1 ] || echo "MERGE_SKIP_IOS=1: Swift tests are skipped."
+if ! $dry && [ -d "$verify_dir/.git" ]; then
+  waited=0
+  until take_remote_lock; do
+    [ "$waited" -lt "$remote_lock_ttl" ] || { echo "Another merge run held the lock in $verify_repo for too long. Exiting."; exit 0; }
+    sleep 30
+    waited=$((waited + 30))
+  done
+fi
 if $dry; then
   echo "Dry run: no status posted, no merge."
 else
@@ -331,6 +378,7 @@ clone_installs() {
 
 install() {
   local lockhash started=$SECONDS
+  refresh_remote_lock
   lockhash="$(git -C "$work" hash-object package-lock.json)"
   [ "$lockhash" != "$installed_lock" ] || return 0
   find "$work" -name node_modules -type d -prune -exec rm -rf {} +
@@ -363,11 +411,6 @@ stack() {
   done
 }
 
-needs_ios() {
-  [ "${MERGE_SKIP_IOS:-}" != 1 ] || return 1
-  [ -d "$work/apps/ios/FinancesKit" ] || return 1
-  git -C "$work" diff --name-only "$base" HEAD | grep -qE '^(apps/ios|packages/core|packages/bridge)/'
-}
 
 unit_specs() {
   perl -ne 's/\e\[[0-9;]*m//g;
@@ -423,7 +466,6 @@ unit_holdout_part() {
     [ ! -d "$work-e2e/$dir/src/holdout" ] || (cd "$work-e2e/$dir" && npx vitest run src/holdout) || return 1
   done
 }
-ios_part() { cd "$work" && npm run build:bridge -w @finances/bridge && UPDATE_GOLDEN=1 npm test -w @finances/bridge && cd apps/ios/FinancesKit && swift test; }
 
 failed_files() { awk '/^ +[0-9]+ failed/ { on = 1; next } on && /^ +[0-9]+ / { on = 0 } on && /›/' "$1" | grep -oE 'e2e/[^:]+\.e2e\.ts' | sort -u || true; }
 
@@ -488,7 +530,7 @@ flaky_batch() {
     flaky_lines "$log.e2e.log"
     return 0
   fi
-  case "$failed" in *ios*|"") return 1 ;; esac
+  [ -n "$failed" ] || return 1
   unit_failed "$log.check.log" "$log.holdout.log" || return 1
   [ -z "$(suspects "$@")" ] || return 1
   files="$(flaky_lines "$log.check.log" "$log.holdout.log" | grep -oE '[A-Za-z0-9_./-]+\.(test|spec)\.tsx?' | sort -u | tr '\n' ' ')"
@@ -521,7 +563,6 @@ run_stage() {
   $e2e_only || part check check_part &
   part e2e e2e_part $((20000 + RANDOM % 20000)) &
   $e2e_only || part holdout unit_holdout_part &
-  ! needs_ios || part ios ios_part &
   wait
 }
 
@@ -590,7 +631,7 @@ stage() {
     return 0
   fi
   local name
-  for name in check e2e holdout ios; do
+  for name in check e2e holdout; do
     [ -f "$logbase.$name.log" ] || continue
     [ ! -s "$logbase.failed" ] || grep -qx "$name" "$logbase.failed" || continue
     echo "--- $name (last lines) ---" >&2

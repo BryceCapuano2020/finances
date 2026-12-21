@@ -186,4 +186,23 @@ alone_passes=false
 expect "a unit test that fails alone fails check" "$(check_alone)" fail
 alone_passes=true extra=$'npm error location /tmp/x/apps/api\n'
 expect "a workspace that failed without a failed test fails check" "$(check_alone)" fail
+expect "the merge path runs no iOS or Swift step" "$(grep -ciE 'ios|swift' "$here/merge-pr.sh")" 0
+eval "$(sed -n '/^status()/p' "$here/merge-pr.sh")"
+expect "a refused commit status does not stop the run" "$(gh() { return 1; }; verdict_note() { :; }; status h1 pending x 2>/dev/null && echo ok || echo stopped)" ok
+eval "$(sed -n '/^lock_file()/p; /^write_remote_lock()/,/^}/p; /^take_remote_lock()/,/^}/p; /^refresh_remote_lock()/,/^}/p; /^release_remote_lock()/,/^}/p' "$here/merge-pr.sh")"
+command git init -q --bare -b main "$tmp/lock.git"
+command git clone -q "$tmp/lock.git" "$tmp/seed" 2>/dev/null
+command git -C "$tmp/seed" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init && command git -C "$tmp/seed" push -q origin main
+lane() { command git clone -q "$tmp/lock.git" "$tmp/$1" && command git -C "$tmp/$1" config user.name t && command git -C "$tmp/$1" config user.email t@t; }
+remote_has() { command git -C "$tmp/seed" pull -q >/dev/null 2>&1; cut -d' ' -f2- "$tmp/seed/locks/merge" 2>/dev/null || echo none; }
+lane a; lane b
+remote_lock_ttl=600
+lock_try() { (verify_dir="$tmp/$1" merge_id="$1" holding_remote=false; take_remote_lock 2>/dev/null && echo took || echo held); }
+expect "a free merge lock is taken" "$(lock_try a)" took
+expect "the taken lock reaches the verify repo" "$(remote_has)" a
+expect "a lock held by another run is respected" "$(lock_try b)" held
+mkdir -p "$tmp/seed/locks" && echo "$(($(date +%s) - 700)) a" >"$tmp/seed/locks/merge" && command git -C "$tmp/seed" -c user.name=t -c user.email=t@t commit -qam stale && command git -C "$tmp/seed" push -q
+expect "a stale lock is taken over" "$(lock_try b)" took
+expect "a release removes only the run's own lock" "$(verify_dir="$tmp/a" merge_id=a holding_remote=true; release_remote_lock; remote_has)" b
+expect "a release removes the lock" "$(verify_dir="$tmp/b" merge_id=b holding_remote=true; release_remote_lock; remote_has)" none
 exit $fails
