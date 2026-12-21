@@ -192,3 +192,19 @@ test.describe("phone tap targets at 390", () => {
     await tall(bills(page).locator("[data-marked-bill] [data-open-bill]"));
   });
 });
+
+test("a bill with a cleared plan stays on Bills", async ({ page }) => {
+  await openDemo(page, "/budget");
+  const planned = bills(page).locator('[data-open-bill="rent"]');
+  await expect(planned).toBeVisible();
+  await planned.click();
+  const panel = page.getByRole("complementary", { name: "Rent bill" });
+  await panel.getByRole("button", { name: /^(Edit|Set) plan for Rent/ }).click();
+  const input = panel.getByRole("textbox", { name: /^Plan for Rent/ });
+  await input.fill("0");
+  await input.press("Enter");
+  await page.keyboard.press("Escape");
+  const row = bills(page).locator("tr", { has: page.locator('[data-open-bill="rent"]') });
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("Rent");
+});
