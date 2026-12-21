@@ -196,7 +196,7 @@ const CashFlow = ({ stateKey }: { stateKey: string }) => {
           <div className="flow-chart">
             {table ? (
               <FlowTable
-                nodes={shown.nodes}
+                nodes={[...shown.nodes, ...mode.nodes.filter((n) => n.kind === "spent")]}
                 figures={figures}
                 avgLabel={avgLabel}
                 projected={isProjected}

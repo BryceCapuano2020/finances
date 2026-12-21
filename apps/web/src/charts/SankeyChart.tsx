@@ -53,6 +53,7 @@ const FILL: Record<FlowNode["kind"], string> = {
   group: "var(--accent)",
   saved: "var(--pos)",
   category: "var(--accent)",
+  spent: "var(--accent)",
 };
 
 const tintOf = (tone: "over" | "under" | null, kind: FlowNode["kind"]): string =>

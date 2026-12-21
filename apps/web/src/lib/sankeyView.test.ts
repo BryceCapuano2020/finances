@@ -120,6 +120,15 @@ describe("tableOrder", () => {
     ]);
     expect(rows.map((n) => n.id)).toEqual(["inc", "g1", "c1", "g2", "c2", "saved"]);
   });
+  it("puts Spent after the groups and before Saved", () => {
+    const rows = tableOrder([
+      node("inc", 0, 100, { kind: "income" }),
+      node("saved", 2, 10, { kind: "saved" }),
+      node("sum:spent", 2, 90, { kind: "spent" }),
+      node("g1", 2, 90, { kind: "group" }),
+    ]);
+    expect(rows.map((n) => n.id)).toEqual(["inc", "g1", "sum:spent", "saved"]);
+  });
 });
 
 describe("ellipsize", () => {

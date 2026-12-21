@@ -386,3 +386,64 @@ describe("cashFlowViews whole dollars add up", () => {
     expect(groups.reduce((t, n) => t + n.landedCents, 0)).toBe(headline.spentCents);
   });
 });
+
+describe("cashFlowViews spent row", () => {
+  const withNetIn = ledger({
+    asOf: "2026-12-15",
+    categories: [
+      category({ id: "dining", group: "Food", variability: "flexible" }),
+      category({ id: "fun", group: "Fun", variability: "flexible" }),
+      category({ id: "travel", group: "Travel", variability: "flexible" }),
+      category({ id: "pay", kind: "income", group: "Income" }),
+    ],
+    transactions: [
+      tx({ id: "p1", amountCents: 500000, categoryId: "pay", date: "2026-12-01" }),
+      spend("d1", "2026-12-02", 12050, "dining"),
+      spend("f1", "2026-12-03", 8575, "fun"),
+      spend("t1", "2026-12-04", 3025, "travel"),
+      tx({ id: "r1", amountCents: 10050, categoryId: "travel", date: "2026-12-05" }),
+    ],
+  });
+  const views = cashFlowViews(withNetIn, "2026-12-01", "2026-12-31", "2026-12-15");
+
+  for (const mode of ["soFar", "projected"] as const) {
+    it(`${mode}: group rows minus net-in rows equal Spent`, () => {
+      const { headline, nodes } = views[mode];
+      const total = (kind: string) =>
+        nodes.filter((n) => n.kind === kind).reduce((t, n) => t + n.valueCents, 0);
+      expect(nodes.some((n) => n.kind === "netIn")).toBe(true);
+      expect(total("group") - total("netIn")).toBe(headline.spentCents);
+    });
+
+    it(`${mode}: has a spent node with the headline value`, () => {
+      const { headline, nodes } = views[mode];
+      const spent = nodes.filter((n) => n.kind === "spent");
+      expect(spent).toHaveLength(1);
+      expect(spent[0]?.valueCents).toBe(headline.spentCents);
+      expect(spent[0]?.landedCents).toBe(headline.spentCents);
+    });
+
+    it(`${mode}: keeps the spent row out of the chart`, () => {
+      expect(views[mode].chart.nodes.some((n) => n.kind === "spent")).toBe(false);
+    });
+  }
+});
+
+describe("cashFlowViews spent row edge cases", () => {
+  it("adds no spent row when nothing is spent", () => {
+    const none = cashFlowViews(
+      ledger({ asOf: "2026-12-15" }),
+      "2026-12-01",
+      "2026-12-31",
+      "2026-12-15",
+    );
+    expect(none.soFar.nodes.some((n) => n.kind === "spent")).toBe(false);
+  });
+
+  it("keeps the spent row equal to the headline in exact cents", () => {
+    const { soFar } = cashFlowViews(snapshot, "2026-12-01", "2026-12-31", "2026-12-15", {
+      whole: false,
+    });
+    expect(soFar.nodes.find((n) => n.kind === "spent")?.valueCents).toBe(soFar.headline.spentCents);
+  });
+});

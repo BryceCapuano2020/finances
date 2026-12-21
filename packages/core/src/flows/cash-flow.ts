@@ -9,7 +9,15 @@ import { liveStreams } from "../recurring/live.ts";
 import { countedTransactions } from "./counted.ts";
 import { upcomingPaychecks } from "./paychecks.ts";
 
-export type FlowKind = "income" | "netIn" | "fromSavings" | "hub" | "group" | "saved" | "category";
+export type FlowKind =
+  | "income"
+  | "netIn"
+  | "fromSavings"
+  | "hub"
+  | "group"
+  | "saved"
+  | "category"
+  | "spent";
 
 export interface FlowNode {
   id: string;
