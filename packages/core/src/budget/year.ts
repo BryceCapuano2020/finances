@@ -111,7 +111,7 @@ export const yearView = (
   const avgMonth = averageMonthOf(year, today, selected);
   return {
     months,
-    totalCents: exact.reduce((sum, m) => sum + m.cents, 0),
+    totalCents: months.reduce((sum, m) => sum + m.cents, 0),
     avgCents: flexibleAverage(snapshot, avgMonth, today, historyFrom).monthCents,
     changes: yearChanges(snapshot, year, today, historyFrom),
   };

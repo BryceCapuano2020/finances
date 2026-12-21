@@ -20,12 +20,20 @@ const point = (date: string, assetsCents: number, liabilitiesCents = 0): NetWort
 });
 const TODAY = "2030-12-10";
 const view = (points: NetWorthPoint[], accounts: Account[], range: NetWorthRange = "ALL") =>
-  netWorthView(points, accounts, TODAY, range);
+  netWorthView(points, accounts, TODAY, range, { whole: false });
 
 describe("netWorthView change", () => {
   it("is last minus first of the range", () => {
     const points = [point("2030-06-10", 100_000), point("2030-12-10", 137_310)];
     expect(view(points, [account("a", 137_310)], "1Y").changeCents).toBe(37_310);
+  });
+
+  it("is the shown current figure minus the shown start figure", () => {
+    const points = [point("2030-06-10", 100_040), point("2030-12-10", 137_060)];
+    const shown = netWorthView(points, [account("a", 137_060)], TODAY, "1Y");
+    expect([shown.startCents, shown.currentCents, shown.changeCents]).toEqual([
+      100_000, 137_100, 37_100,
+    ]);
   });
 
   it("is 0 for one point", () => {

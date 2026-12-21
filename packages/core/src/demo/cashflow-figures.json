@@ -482,13 +482,13 @@
         },
         {
           "id": "cat:restaurants",
-          "valueCents": 40700,
+          "valueCents": 40800,
           "projectedCents": 19800,
-          "landedCents": 40700,
+          "landedCents": 40800,
           "usualCents": 7100,
           "avgCents": 26900,
           "compareCents": 26900,
-          "changeCents": 13800
+          "changeCents": 13900
         },
         {
           "id": "cat:coffee",

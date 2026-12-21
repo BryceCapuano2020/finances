@@ -1,6 +1,12 @@
 import { addDays } from "../dates.ts";
 import type { IsoDate, Snapshot } from "../domain.ts";
-import { type CashFlow, cashFlow, type FlowKind, type FlowLink } from "../flows/cash-flow.ts";
+import {
+  type CashFlow,
+  cashFlow,
+  type FlowKind,
+  type FlowLink,
+  type FlowNode,
+} from "../flows/cash-flow.ts";
 import { withoutSingleHub } from "../flows/hub.ts";
 import {
   apportionShown,
@@ -91,6 +97,43 @@ const shareOf = (cents: number, whole: number): number => (whole > 0 ? cents / w
 
 const spendsOf = (kind: FlowKind) => kind === "category" || kind === "netIn" || kind === "group";
 
+const SPENDING_ROWS: FlowKind[] = ["income", "group", "netIn"];
+
+/**
+ * The shown figure of every row in one flow. Income, group and net-in rows are apportioned
+ * together, so Income minus Spent is Saved, and each group's categories add up to the group.
+ * Income and net-in rows are money in, so they come out positive. Groups and categories are
+ * spending.
+ */
+const shownFigures = (flow: CashFlow, whole: boolean): Map<string, number> => {
+  const rows = flow.nodes.filter((n) => SPENDING_ROWS.includes(n.kind));
+  const asSpend = (n: FlowNode, cents: number) => (n.kind === "group" ? cents : -cents);
+  const dollars = apportionShown(
+    rows.map((n) => asSpend(n, n.valueCents)),
+    whole,
+  );
+  const shown = new Map(rows.map((n, i) => [n.id, asSpend(n, dollars[i] ?? 0)]));
+  for (const group of flow.nodes.filter((n) => n.kind === "group")) {
+    const members = flow.nodes.filter((n) => n.parent === group.id);
+    const split = apportionShown(
+      members.map((n) => n.valueCents),
+      whole,
+      shown.get(group.id),
+    );
+    for (const [i, n] of members.entries()) shown.set(n.id, split[i] ?? 0);
+  }
+  return shown;
+};
+
+const shownOf = (flow: CashFlow, shown: Map<string, number>, kinds: FlowKind[]): number =>
+  sumCents(flow.nodes.filter((n) => kinds.includes(n.kind)).map((n) => shown.get(n.id) ?? 0));
+
+const shownIncome = (flow: CashFlow, shown: Map<string, number>): number =>
+  shownOf(flow, shown, ["income"]);
+
+const shownSpent = (flow: CashFlow, shown: Map<string, number>): number =>
+  shownOf(flow, shown, ["group"]) - shownOf(flow, shown, ["netIn"]);
+
 const modeView = (
   flow: CashFlow,
   projected: boolean,
@@ -106,7 +149,6 @@ const modeView = (
   );
   const spent = sumKind(flow, "group") - sumKind(flow, "netIn");
   const saved = income - spent;
-  const shownIncome = shownCents(income, whole);
   const compareOf = (n: CashFlow["nodes"][number]) => (projected ? n.avgCents : n.usualCents);
   const anyHistory = flow.nodes.some((n) => spendsOf(n.kind) && compareOf(n) !== null);
   const spendValueOf = (n: CashFlow["nodes"][number], cents: number) =>
@@ -119,8 +161,10 @@ const modeView = (
     );
     return new Map(rowNodes.map((n, i) => [n.id, spendValueOf(n, dollars[i] ?? 0)]));
   };
-  const valueRows = apportioned((n) => n.valueCents);
-  const landedRows = apportioned((n) => landedValue.get(n.id) ?? 0);
+  const valueRows = shownFigures(flow, whole);
+  const landedRows = projected ? valueRows : shownFigures(landedFlow, whole);
+  const landedSpent = shownSpent(landedFlow, landedRows);
+  const landedIncome = shownIncome(landedFlow, landedRows);
   const nodes = flow.nodes.map((n): FlowNodeView => {
     const compare = compareOf(n);
     const received = n.valueCents - (projected ? 0 : n.projectedCents);
@@ -128,15 +172,16 @@ const modeView = (
     const usual = n.usualCents === null ? null : shownCents(n.usualCents, whole);
     const avg = n.avgCents === null ? null : shownCents(n.avgCents, whole);
     const value = valueRows.get(n.id) ?? shownCents(n.valueCents, whole);
-    const change =
-      spendsOf(n.kind) && anyHistory
-        ? (n.kind === "netIn" ? -value : value) - shownCents(compare ?? 0, whole)
-        : null;
     const expected = shownCents(n.projectedCents, whole);
     const landed =
       n.kind === "saved"
-        ? shownCents(saved, whole)
+        ? landedIncome - landedSpent
         : (landedRows.get(n.id) ?? shownCents(landedValue.get(n.id) ?? 0, whole));
+    // Up and Down is the difference of the two figures the row shows.
+    const shownCompare = compare === null ? null : shownCents(compare, whole);
+    const figure = projected ? value : landed;
+    const change =
+      spendsOf(n.kind) && anyHistory ? spendValueOf(n, figure) - (shownCompare ?? 0) : null;
     return {
       ...n,
       valueCents: value,
@@ -146,9 +191,9 @@ const modeView = (
       hasUsual: usual !== null,
       avgCents: avg,
       panelCents: shownCents(n.kind === "income" ? received : spendValue, whole),
-      compareCents: compare === null ? null : shownCents(compare, whole),
+      compareCents: shownCompare,
       changeCents: change === null ? null : n.kind === "netIn" ? -change : change,
-      sharePercent: incomeSharePercent(Math.abs(projected ? value : landed), shownIncome),
+      sharePercent: incomeSharePercent(Math.abs(projected ? value : landed), landedIncome),
       projectedFill: Math.min(1, expected / Math.max(1, value)),
       showValue: n.kind !== "hub",
     };
@@ -172,7 +217,7 @@ const modeView = (
       panelCents: value,
       compareCents: null,
       changeCents: null,
-      sharePercent: incomeSharePercent(Math.abs(projected ? value : landed), shownIncome),
+      sharePercent: incomeSharePercent(Math.abs(projected ? value : landed), landedIncome),
       projectedFill: 0,
       showValue: true,
     };
@@ -208,9 +253,9 @@ const modeView = (
     ),
     chart: chartOf(withoutSingleHub),
     headline: {
-      incomeCents: shownIncome,
-      spentCents: shownCents(spent, whole),
-      savedCents: shownCents(saved, whole),
+      incomeCents: landedIncome,
+      spentCents: landedSpent,
+      savedCents: landedIncome - landedSpent,
       ratePercent: income > 0 && income >= incomeFloorCents ? ratePercent(saved, income) : null,
     },
     nodes: rowNodes.length > 0 ? [...nodes, spentRow()] : nodes,

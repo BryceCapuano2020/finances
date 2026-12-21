@@ -5,11 +5,10 @@ import { comparePeriod } from "../period/compare.ts";
 import { periodOf } from "../period/period.ts";
 import { shownCents, type ViewOptions } from "../views/rounding.ts";
 import { flexibleSpentCents } from "./averages.ts";
+import { BREAKDOWN_SIZE, splitBreakdown } from "./breakdown-split.ts";
 import { budgetFor } from "./for-month.ts";
 import { isMeaningfulGap } from "./gap-band.ts";
 import { countedIn, expenseTransactions, spendingRowsIn, spentCents } from "./spend.ts";
-
-const BREAKDOWN_SIZE = 5;
 
 export interface BreakdownSlice {
   categoryId: string | null;
@@ -71,24 +70,21 @@ const breakdownOf = (
     totals.set(id, (totals.get(id) ?? 0) + -t.amountCents);
   }
   const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1]);
-  const slice = ([id, cents]: [string, number]): BreakdownSlice => ({
+  const slice = ([id]: [string, number], cents: number): BreakdownSlice => ({
     categoryId: id,
     name: byId.get(id)?.name ?? "Uncategorized",
     group: byId.get(id)?.group ?? "",
-    cents: shownCents(cents, whole),
+    cents,
     ...(byId.has(id) ? {} : { rows: counted.filter((t) => !byId.has(t.categoryId ?? "")) }),
   });
-  const top = ranked.slice(0, BREAKDOWN_SIZE).map(slice);
-  const inside = ranked.slice(BREAKDOWN_SIZE).map(slice);
-  const rest = ranked.slice(BREAKDOWN_SIZE).reduce((total, [, cents]) => total + cents, 0);
-  const other = {
-    categoryId: null,
-    name: "Other",
-    group: "Other",
-    cents: shownCents(rest, whole),
-    inside,
-  };
-  return ranked.length > BREAKDOWN_SIZE ? [...top, other] : top;
+  const split = splitBreakdown(
+    ranked.map(([, cents]) => cents),
+    whole,
+  );
+  const top = ranked.slice(0, BREAKDOWN_SIZE).map((entry, i) => slice(entry, split.top[i] ?? 0));
+  if (split.other === null) return top;
+  const inside = ranked.slice(BREAKDOWN_SIZE).map((entry, i) => slice(entry, split.inside[i] ?? 0));
+  return [...top, { categoryId: null, name: "Other", group: "Other", cents: split.other, inside }];
 };
 
 export interface PeriodBreakdown {

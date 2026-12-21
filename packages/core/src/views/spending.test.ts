@@ -51,20 +51,21 @@ describe("calendarView", () => {
     ],
   });
 
-  it("adds the day totals up to the Breakdown total", () => {
-    const view = calendarView(snapshot, "2026-12", "2026-12-15");
+  it("adds the day totals up to the Breakdown total when cents show", () => {
+    const view = calendarView(snapshot, "2026-12", "2026-12-15", { whole: false });
     const days = view.days.filter((day) => day.inMonth).reduce((t, day) => t + day.spentCents, 0);
     expect(days).toBe(view.totalCents);
-    expect(view.totalCents).toBe(breakdown(snapshot).totalCents);
+    const whole = calendarView(snapshot, "2026-12", "2026-12-15");
+    expect(whole.totalCents).toBe(breakdown(snapshot).totalCents);
   });
 
-  it("shows a day of three rows as one rounded total", () => {
+  it("shows a day as the sum of its rows' own rounded amounts", () => {
     const view = calendarView(
       ledger({ asOf: "2026-12-15", transactions: rows }),
       "2026-12",
       "2026-12-15",
     );
-    expect(view.days.find((day) => day.date === "2026-12-02")?.spentCents).toBe(500);
+    expect(view.days.find((day) => day.date === "2026-12-02")?.spentCents).toBe(600);
   });
 
   it("keeps future bills out of day and month spending", () => {
@@ -129,18 +130,18 @@ describe("countedSpentCents", () => {
 describe("dayTotals", () => {
   const rows = [at("a", -250), at("b", -149), at("c", -150)];
 
-  it("rounds the day from its exact sum and each row on its own", () => {
+  it("shows each row its own rounded amount and the day is their sum", () => {
     const shown = dayTotals(snap(rows), rows);
-    expect(shown.totals.get(DAY)).toBe(500);
+    expect(shown.totals.get(DAY)).toBe(600);
     expect(ids(rows).map((id) => shown.rows.get(id))).toEqual([-300, -100, -200]);
     expect(shown.partial.size).toBe(0);
   });
 
-  it("rounds each row on its own, so a $1.63 charge shows $2 beside other rows", () => {
+  it("never apportions: a $1.63 row shows $2 even when its day total rounds lower", () => {
     const tea = [at("tea", -163), at("cafe", -163), at("bus", -163)];
     const shown = dayTotals(snap(tea), tea);
     expect(ids(tea).map((id) => shown.rows.get(id))).toEqual([-200, -200, -200]);
-    expect(shown.totals.get(DAY)).toBe(500);
+    expect(shown.totals.get(DAY)).toBe(600);
   });
 
   it("keeps exact cents when cents are shown", () => {
@@ -204,11 +205,11 @@ describe("dayTotals", () => {
       expect(shown.totals.get(day.date) ?? 0).toBe(day.spentCents);
   });
 
-  it("rounds each day on its own, where the calendar spreads the month rounding", () => {
+  it("shows the calendar cell the same figure as the list for that day", () => {
     const list = [...rows, spend("d", "2026-12-05", 4_040), spend("e", "2026-12-09", 1_000)];
     const s = snap(list);
     const cell = calendarView(s, "2026-12", "2026-12-15").days.find((d) => d.date === DAY);
-    expect(dayTotals(s, list).totals.get(DAY)).toBe(500);
+    expect(dayTotals(s, list).totals.get(DAY)).toBe(600);
     expect(cell?.spentCents).toBe(600);
   });
 });

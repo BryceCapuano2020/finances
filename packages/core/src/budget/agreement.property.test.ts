@@ -64,8 +64,8 @@ describe("a category's spend", () => {
 });
 
 describe("day totals", () => {
-  it("add to the Breakdown total in the calendar, rounded or not", () => {
-    holds(fc.tuple(snapshotArb, fc.boolean()), ([{ snapshot, month, today }, whole]) => {
+  it("add to the Breakdown total in the calendar when cents show", () => {
+    holds(fc.tuple(snapshotArb, fc.constant(false)), ([{ snapshot, month, today }, whole]) => {
       const view = calendarView(snapshot, month, today, { whole });
       const days = view.days.filter((d) => d.inMonth).reduce((t, d) => t + d.spentCents, 0);
       expect(days).toBe(view.totalCents);

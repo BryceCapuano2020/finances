@@ -94,3 +94,60 @@ describe("a month with no budget lines", () => {
     expect(view.totalCents).toBe(view.leftCents);
   });
 });
+
+describe("Bills with a $0 plan or no budget line, shown in whole dollars", () => {
+  const many = () =>
+    ledger({
+      asOf: day(15),
+      categories: [
+        category({ id: "zero", name: "Zero", variability: "fixed" }),
+        category({ id: "none", name: "None", variability: "fixed" }),
+        category({ id: "rent", name: "Rent", variability: "fixed" }),
+      ],
+      budget: [
+        line({ categoryId: "zero", plannedCents: 0 }),
+        line({ categoryId: "rent", plannedCents: 100050 }),
+      ],
+      recurring: [
+        stream({
+          id: "z",
+          categoryId: "zero",
+          merchant: "Z",
+          amountCents: -2050,
+          lastDate: "2026-11-18",
+          nextDate: day(18),
+        }),
+        stream({
+          id: "n",
+          categoryId: "none",
+          merchant: "N",
+          amountCents: -4950,
+          lastDate: "2026-11-22",
+          nextDate: day(22),
+        }),
+        stream({
+          id: "r",
+          categoryId: "rent",
+          merchant: "R",
+          amountCents: -100050,
+          lastDate: "2026-11-01",
+          nextDate: day(28),
+        }),
+      ],
+    });
+
+  it("lists every bill and counts each in the total", () => {
+    const view = billsView(many(), "2026-12", day(15));
+    expect(view.rows.map((r) => r.categoryId).sort()).toEqual(["none", "rent", "zero"]);
+    expect(view.rows.every((r) => r.shownCents > 0)).toBe(true);
+    expect(view.totalCents).toBe(view.rows.reduce((t, r) => t + r.shownCents, 0));
+    expect(view.leftCents).toBe(view.totalCents);
+  });
+
+  it("shows each bill on the Plan fixed section too", () => {
+    const fixed = planView(many(), "2026-12", { today: day(15) }).sections.find(
+      (s) => s.key === "fixed",
+    );
+    expect(fixed?.rows.map((r) => r.id).sort()).toEqual(["none", "rent", "zero"]);
+  });
+});

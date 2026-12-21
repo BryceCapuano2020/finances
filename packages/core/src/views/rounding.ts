@@ -15,16 +15,31 @@ export const sumCents = (cents: number[]): number => cents.reduce((total, c) => 
 export const totalShownCents = (cents: number[], whole = true): number =>
   shownCents(sumCents(cents), whole);
 
-export const apportionShown = (cents: number[], whole = true): number[] => {
+/**
+ * The only way to round a set of rows to whole dollars. Each row lands on the dollar below or
+ * above its exact value, and the rows add up to `shownTotalCents`, which is the rounded exact
+ * total unless the caller names a total that is shown elsewhere. Largest remainders get the extra
+ * dollars. Rows of either sign work: a total below the floors takes dollars back from the
+ * smallest remainders.
+ */
+export const apportionShown = (
+  cents: number[],
+  whole = true,
+  shownTotalCents = totalShownCents(cents),
+): number[] => {
   if (!whole) return cents;
   const floors = cents.map((c) => Math.floor(c / DOLLAR));
-  const extra = Math.round(totalShownCents(cents) / DOLLAR) - sumCents(floors);
+  const owed = Math.round(shownTotalCents / DOLLAR) - sumCents(floors);
   const byRemainder = cents
-    .map((c, index) => ({ index, remainder: c - Math.floor(c / DOLLAR) * DOLLAR }))
+    .map((c, index) => ({ index, remainder: c - (floors[index] ?? 0) * DOLLAR }))
     .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+  const order = owed >= 0 ? byRemainder : byRemainder.reverse();
   const dollars = [...floors];
-  for (const { index } of byRemainder.slice(0, extra)) dollars[index] = (dollars[index] ?? 0) + 1;
-  return dollars.map((d) => d * DOLLAR);
+  for (let step = 0; step < Math.abs(owed) && order.length > 0; step++) {
+    const index = order[step % order.length]?.index ?? 0;
+    dollars[index] = (dollars[index] ?? 0) + Math.sign(owed);
+  }
+  return dollars.map((d) => d * DOLLAR + 0);
 };
 
 // The gap between two figures as shown, so the visible arithmetic holds.

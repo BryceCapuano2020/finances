@@ -2,9 +2,9 @@
 
 Every figure a screen shows is computed here, in integer cents. Web lays out and formats. It does no arithmetic. Export each view from core through `views/index.ts`. iOS calls them through the bridge as `core.<exportName>`.
 
-Rounding: each row rounds once to whole dollars. A total rounds its exact cent sum once. A difference subtracts exact cents, then rounds once. Pass `{ whole: false }` to keep exact cents.
+Rounding: `apportionShown` in `rounding.ts` is the only way to round a set of rows to whole dollars. A total rounds its exact cent sum once, and its rows are apportioned to that total by largest remainder, so every shown total equals the sum of the rows under it. Rows of either sign work. A difference (Up and Down) subtracts the two shown figures beside it. Pass `{ whole: false }` to keep exact cents.
 
-So each shown figure is within 50 cents of its exact value, with halves rounding away from zero. Shown parts can miss their shown total by at most $1 for every two parts: `100 × floor((n + 1) / 2)` cents for n parts. Income minus spent minus saved, once rounded, is off by at most $1. Calendar day totals are the exception: they split the rounded total by largest remainder, so they add up to it exactly. With `{ whole: false }` every part adds up exactly. The `*.property.test.ts` files check these rules.
+A category's Spent on Plan rows is the Breakdown's slice for it, so one category shows the same dollars everywhere. Each row lands within a dollar of its exact value. `rows-add-up.property.test.ts` checks every grouped figure set a screen shows: day groups, Group by Category, Breakdown, Cash flow, Up and Down, Bills, Budget sections and the Wealth change.
 
 | Function | Input | Feeds |
 |---|---|---|

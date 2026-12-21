@@ -1,11 +1,16 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { breakdownView } from "../budget/hero.ts";
-import { roundedToDollars } from "../budget/round.ts";
 import { monthEnd } from "../dates.ts";
 import { formatNet, formatSigned } from "../money.ts";
 import { holds, snapshotArb } from "../testkit/snapshot.ts";
-import { differenceCents, shownCents, sumCents, totalShownCents } from "./rounding.ts";
+import {
+  apportionShown,
+  differenceCents,
+  shownCents,
+  sumCents,
+  totalShownCents,
+} from "./rounding.ts";
 
 const centsArb = fc.integer({ min: -100_000_000, max: 100_000_000 });
 
@@ -63,12 +68,12 @@ describe("shownCents", () => {
   });
 });
 
-describe("roundedToDollars", () => {
+describe("apportionShown", () => {
   it("adds up to the rounded total and moves each part less than a dollar", () => {
     holds(
-      fc.array(fc.integer({ min: 0, max: 1_000_000 }), { maxLength: 31 }),
+      fc.array(centsArb, { maxLength: 31 }),
       (parts) => {
-        const dollars = roundedToDollars(parts);
+        const dollars = apportionShown(parts);
         expect(sumCents(dollars)).toBe(shownCents(sumCents(parts)));
         dollars.forEach((d, i) => {
           expect(Math.abs(d % 100)).toBe(0);
@@ -81,17 +86,17 @@ describe("roundedToDollars", () => {
 });
 
 describe("the Breakdown card", () => {
-  it("rounds each slice once and the total once", () => {
+  it("rounds the total once and its rows add up to it", () => {
     holds(snapshotArb, ({ snapshot, month }) => {
       const from = `${month}-01`;
       const exact = breakdownView(snapshot, from, monthEnd(month), { whole: false });
       const shown = breakdownView(snapshot, from, monthEnd(month));
       expect(shown.totalCents).toBe(shownCents(exact.totalCents));
-      expect(shown.slices.map((s) => s.cents)).toEqual(
-        exact.slices.map((s) => shownCents(s.cents)),
-      );
-      const gap = Math.abs(sumCents(shown.slices.map((s) => s.cents)) - shown.totalCents);
-      expect(gap).toBeLessThanOrEqual(allowed(shown.slices.length));
+      for (const [i, s] of shown.slices.entries())
+        expect(Math.abs(s.cents - shownCents(exact.slices[i]?.cents ?? 0))).toBeLessThanOrEqual(
+          100,
+        );
+      expect(sumCents(shown.slices.map((s) => s.cents)) + 0).toBe(shown.totalCents + 0);
     });
   });
 });

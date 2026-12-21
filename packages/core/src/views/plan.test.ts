@@ -115,7 +115,7 @@ describe("plan totals", () => {
       "2026-12",
     );
     const section = view.sections[0];
-    expect(section?.rows.map((r) => r.spentCents)).toEqual([300, 100, 200]);
+    expect(section?.rows.map((r) => r.spentCents)).toEqual([300, 100, 100]);
     expect(section?.spentCents).toBe(500);
     expect(view.top.spentCents).toBe(500);
     expect(view.top.leftCents).toBe(29500);

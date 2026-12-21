@@ -18,7 +18,8 @@ export const switchDate = (accounts: Account[], balances: DatedBalance[]): IsoDa
       (a) => a.source === "monarch" && a.closedOn && balances.some((b) => b.accountId === a.id),
     )
     .map((a) => a.closedOn ?? "")
-    .reduce((latest, date) => (date > latest ? date : latest), "");
+    .sort()
+    .at(-1) ?? "";
 
 export const planBackfill = (
   account: Account | undefined,

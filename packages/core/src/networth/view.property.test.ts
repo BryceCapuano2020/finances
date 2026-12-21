@@ -42,7 +42,7 @@ const caseArb = fc.record({
 describe("net worth", () => {
   it("equals the sum of open, shown accounts in the chart and the headline", () => {
     holds(caseArb, ({ accounts, points, today, range }) => {
-      const view = netWorthView(points, accounts, today, range);
+      const view = netWorthView(points, accounts, today, range, { whole: false });
       expect(view.currentCents).toBe(counted(accounts));
       const snapshot = {
         asOf: today,

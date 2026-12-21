@@ -147,7 +147,7 @@ describe("billsView", () => {
 });
 
 describe("billsView total", () => {
-  it("rounds the exact sum of paid and left once", () => {
+  it("rounds the exact total once and paid plus left adds up to it", () => {
     const view = billsView(
       base({ insurance: 10050, rent: 10000 }, [
         tx({ id: "r", categoryId: "rent", merchant: "Landlord", amountCents: -8750, date: day(1) }),
@@ -156,7 +156,7 @@ describe("billsView total", () => {
       day(15),
     );
     expect(view.paidCents).toBe(8800);
-    expect(view.leftCents).toBe(10100);
+    expect(view.leftCents).toBe(10000);
     expect(view.totalCents).toBe(18800);
   });
 });
