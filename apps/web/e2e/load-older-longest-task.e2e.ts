@@ -19,7 +19,12 @@ const rowsFrom = (start: number, count: number) => {
   return Array.from({ length: count }, (_, k) => {
     const i = start + k;
     const date = new Date(Date.UTC(2030, 10, 30) - i * 3_600_000 * 6).toISOString().slice(0, 10);
-    return { ...template, id: `row-${String(i).padStart(5, "0")}`, date, merchant: `Shop ${i}` };
+    return {
+      ...template,
+      id: `row-${String(i).padStart(5, "0")}`,
+      date,
+      merchant: `Shop ${i}`,
+    };
   });
 };
 
@@ -32,9 +37,9 @@ const watchLongTasks = (page: Page) =>
     }).observe({ type: "longtask", buffered: true });
   });
 
-test("each live Load older click keeps its longest task under budget at 1x CPU", async ({
-  page,
-}) => {
+test("each live Load older click keeps its longest task under budget at 1x CPU", {
+  tag: "@timing",
+}, async ({ page }) => {
   await watchLongTasks(page);
   let served = PAGE;
   await openLive(page, "/spending/transactions", {
@@ -49,7 +54,9 @@ test("each live Load older click keeps its longest task under budget at 1x CPU",
   await page.locator(".tx-block").first().waitFor();
   // Only Chromium reports long tasks. Without the entry type every click would read 0 ms.
   expect(await page.evaluate(() => PerformanceObserver.supportedEntryTypes)).toContain("longtask");
-  const button = page.getByRole("button", { name: "Load older transactions" });
+  const button = page.getByRole("button", {
+    name: "Load older transactions",
+  });
   const rows = page.locator(".tx-block");
   const longest: number[] = [];
   for (let click = 0; click < CLICKS; click++) {

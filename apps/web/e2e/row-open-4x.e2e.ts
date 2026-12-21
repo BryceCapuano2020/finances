@@ -9,7 +9,7 @@ const BUDGET_MS = 150;
 
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
 
-test("opening a row stays under 150 ms at 4x CPU", async ({ page }) => {
+test("opening a row stays under 150 ms at 4x CPU", { tag: "@timing" }, async ({ page }) => {
   await openDemo(page, "/spending/transactions");
   await page.locator(".tx-block").first().waitFor();
   const cdp = await page.context().newCDPSession(page);
