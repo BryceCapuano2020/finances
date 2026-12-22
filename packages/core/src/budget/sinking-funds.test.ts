@@ -42,7 +42,7 @@ describe("a sinking fund charged shortly before its date", () => {
   });
 
   it("closes it when the charge comes in two rows", () => {
-    const rows = [charge("2026-12-20", -60_000, "a"), charge("2026-12-20", -60_000, "b")];
+    const rows = [charge("2026-12-30", -60_000, "a"), charge("2026-12-30", -60_000, "b")];
     expect(fund("2026-12-30", rows)?.nextDueDate).toBe("2028-01-05");
   });
 
@@ -50,12 +50,17 @@ describe("a sinking fund charged shortly before its date", () => {
     expect(fund("2027-01-05", [charge("2027-01-05", -118_000)])?.nextDueDate).toBe("2028-01-05");
   });
 
-  it("keeps it open after a small charge", () => {
-    expect(fund("2026-12-30", [charge("2026-12-29", -20_000)])?.nextDueDate).toBe("2027-01-05");
+  it("closes it when the premium came in lower than the target", () => {
+    expect(fund("2026-12-30", [charge("2026-12-29", -70_000)])?.nextDueDate).toBe("2028-01-05");
+  });
+
+  it("closes it 7 days early and not 8", () => {
+    expect(fund("2026-12-30", [charge("2026-12-29", -120_000)])?.nextDueDate).toBe("2028-01-05");
+    expect(fund("2026-12-30", [charge("2026-12-28", -120_000)])?.nextDueDate).toBe("2027-01-05");
   });
 
   it("keeps it open when the charge was refunded", () => {
-    const rows = [charge("2026-12-20", -120_000), charge("2026-12-22", 120_000)];
+    const rows = [charge("2026-12-29", -120_000), charge("2026-12-30", 120_000)];
     expect(fund("2026-12-30", rows)?.nextDueDate).toBe("2027-01-05");
   });
 
