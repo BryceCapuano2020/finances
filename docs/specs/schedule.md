@@ -84,7 +84,9 @@ Small files: `cadence.ts`, `settle.ts`, `suggest.ts`, `payee.ts`, `figures.ts`, 
 ## Suggestions
 Precision first. A person should agree with at least 9 of 10 suggestions.
 
-- From the last 13 months of counted transactions. A payer is its name or its bank text. Bank text joins two names only when one stops before the other starts (one charge of overlap at most) and the joined dates around the change still make one rhythm. A new category at the change is allowed only when the account stays and the amount stays within 10 percent. Text that overlaps for any pair of names, or changes category without carrying on, belongs to nobody and joins or hides nothing. A second name that takes over the same amount on the same day is one payer.
+- Cadence and amount are read as of a payer's last payment, so they never change while nothing new arrives. Today only drops a payer that went quiet and turns strong to weak.
+- A payment a cadence cannot explain counts against it more than a date with no payment. The 15th is always tried as a twice-a-month day.
+- From the last 13 months of counted transactions, counted back from the newest one. A payer is its name or its bank text. Bank text joins two names only when one stops before the other starts (one charge of overlap at most) and the joined dates around the change still make one rhythm. A new category at the change is allowed only when the account stays and the amount stays within 10 percent. Text that overlaps for any pair of names, or changes category without carrying on, belongs to nobody and joins or hides nothing. A second name that takes over the same amount on the same day is one payer.
 - Money in counts only with an income code or category. Interest, dividends, rewards, refunds, paybacks and transfers never do.
 - Money out is a bill with a rent, utility, loan, insurance, gym or subscription code or category. A bill category wins over a transfer code.
 - Gas, cafes, restaurants, bars, groceries, liquor, transit and rides are never suggested, by category or by code. A confirmed entry in the same category does not change that for another payee.

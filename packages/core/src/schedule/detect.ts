@@ -31,6 +31,7 @@ const REPEATS_THAT_NAME_A_PRICE = 3;
 const SHORTEST_GAP_DAYS = 20;
 const LONGEST_GAP_DAYS = 75;
 const HALF_YEAR_DAYS = 183;
+const FIVE_AND_A_HALF_MONTHS_DAYS = 168;
 const MOST_AMOUNTS_OF_A_BILL = 3;
 const MOST_MISSED = 3;
 const MONTHS_SIDE_BY_SIDE = 2;
@@ -180,7 +181,7 @@ const afterAnEarlyPayment = (series: Series, fit: Rhythm, cents: number): IsoDat
     : fit.next;
 };
 
-const regular = (series: Series, traits: Traits, today: IsoDate): Found | null => {
+const regular = (series: Series, traits: Traits): Found | null => {
   const income = traits.money === "pay";
   if (traits.money === "other" && !couldBePlain(series)) return null;
   const days = usualDays(series, income);
@@ -195,19 +196,12 @@ const regular = (series: Series, traits: Traits, today: IsoDate): Found | null =
     );
   const fit = every ?? (days.length === series.days.length ? null : usual());
   if (!fit) return null;
-  const last = (every ? series.days : days).at(-1)?.date as IsoDate;
-  if (missedSince(fit.cadence, fit.next, last, today) > MOST_MISSED) return null;
   const { steady, cents } = amountOf({ ...series, days });
   if (isLong(fit.cadence) && traits.money !== "bill") return null;
   if (traits.money === "other" && !plainlyRegular(series, fit, steady)) return null;
-  const recent = daysBetween(last, today) <= cycleDays(fit.cadence) * 1.5;
   const signal = { pay: "income", bill: "bill code or category" }[traits.money as "pay" | "bill"];
-  const why = [
-    signal ?? "same amount",
-    `${fit.matched} of ${fit.dates} recent dates fit`,
-    ...(recent ? [] : [`nothing since ${last}`]),
-  ].join(", ");
-  const strong = recent && (steady || traits.money !== "other");
+  const why = `${signal ?? "same amount"}, ${fit.matched} of ${fit.dates} recent dates fit`;
+  const strong = steady || traits.money !== "other";
   const anchor = afterAnEarlyPayment(series, fit, cents);
   return found(series, { cadence: fit.cadence, anchor, cents, steady, strong, why });
 };
@@ -230,7 +224,7 @@ const monthlyFrom = (last: IsoDate) => {
   return { cadence, anchor: dueAfter(cadence, last, last) };
 };
 
-const aboutMonthly = (series: Series, traits: Traits, today: IsoDate): Found | null => {
+const aboutMonthly = (series: Series, traits: Traits): Found | null => {
   if (traits.money !== "bill") return null;
   const once = isOneInsuranceCharge(series, traits);
   if (once) return once;
@@ -242,7 +236,6 @@ const aboutMonthly = (series: Series, traits: Traits, today: IsoDate): Found | n
   const alike = amounts.every((c) => within(c, median(amounts), STEADY_PERCENT));
   if (!spaced || !monthApart || !alike) return null;
   const { cadence, anchor } = monthlyFrom(dates.at(-1) as IsoDate);
-  if (missedSince(cadence, anchor, dates.at(-1) as IsoDate, today) > MOST_MISSED) return null;
   return found(series, {
     cadence,
     anchor,
@@ -280,9 +273,7 @@ const gaveUpItsPrice = (series: Series, today: IsoDate): Found | null => {
   const months = new Set(lately.map((d) => d.date.slice(0, 7)));
   if (tail.length < TAIL_TO_TRUST || !moved || settledAgain) return null;
   if (lately.length > months.size * 2) return null;
-  const last = tail.at(-1)?.date as IsoDate;
-  const { cadence, anchor } = monthlyFrom(last);
-  if (missedSince(cadence, anchor, last, today) > MOST_MISSED) return null;
+  const { cadence, anchor } = monthlyFrom(tail.at(-1)?.date as IsoDate);
   return found(series, {
     cadence,
     anchor,
@@ -328,7 +319,7 @@ const sideBySide = (parts: Series[]): boolean =>
     }),
   );
 
-const membership = (series: Series, today: IsoDate): Found[] => {
+const membership = (series: Series): Found[] => {
   const byCents = new Map<number, Transaction[]>();
   for (const t of series.rows) {
     byCents.set(t.amountCents, [...(byCents.get(t.amountCents) ?? []), t]);
@@ -344,16 +335,14 @@ const membership = (series: Series, today: IsoDate): Found[] => {
       own.days.map((d) => d.date),
       false,
     );
-    const last = own.days.at(-1)?.date as IsoDate;
     if (!fit || !isMonthly(fit.cadence)) return [];
-    if (missedSince(fit.cadence, fit.next, last, today) > MOST_MISSED) return [];
     return [
       found(own, {
         cadence: fit.cadence,
         anchor: fit.next,
         cents: own.rows[0]?.amountCents ?? 0,
         steady: true,
-        strong: daysBetween(last, today) <= cycleDays(fit.cadence) * 1.5,
+        strong: true,
         why: `same amount ${own.rows.length} times on a monthly date`,
       }),
     ];
@@ -367,35 +356,33 @@ const billsOfOnePayer = (series: Series, traits: Traits, today: IsoDate): Found[
   const mostly = traits.money === "bill" || covered * 5 >= series.rows.length * 4;
   const few = clusters.length > 1 && clusters.length <= MOST_AMOUNTS_OF_A_BILL;
   if (few && mostly && sideBySide(clusters)) {
-    const parts = clusters.map((c) => regular(c, traits, today)).filter((p) => p !== null);
+    const parts = clusters.map((c) => regular(c, traits)).filter((p) => p !== null);
     if (parts.length === clusters.length) return parts;
   }
   const lastOf = (part: Series) => part.days.at(-1)?.date ?? "";
   const [newest] = [...amounts].sort((a, b) => lastOf(b).localeCompare(lastOf(a)));
   const trimmed = () => {
     const own = itsOwnCharges(series)
-      .map((charges) => regular(charges, traits, today))
+      .map((charges) => regular(charges, traits))
       .filter((one) => one !== null);
     return own.find((one) => !one.entry.amountVaries) ?? own[0];
   };
-  const whole = regular(series, traits, today);
+  const whole = regular(series, traits);
   const one =
     gaveUpItsPrice(series, today) ??
     (whole && !whole.entry.amountVaries ? whole : null) ??
     (traits.money === "bill" ? trimmed() : null) ??
     whole ??
-    (newest && newest.days.length > 2 && amounts.length > 1
-      ? regular(newest, traits, today)
-      : null) ??
+    (newest && newest.days.length > 2 && amounts.length > 1 ? regular(newest, traits) : null) ??
     [series, ...itsOwnCharges(series)]
-      .map((own) => aboutMonthly(own, traits, today))
+      .map((own) => aboutMonthly(own, traits))
       .find((own) => own !== null);
   return one ? [one] : [];
 };
 
 const lately = (series: Series, traits: Traits, today: IsoDate): Found[] | null => {
   if (traits.money !== "bill") return null;
-  const from = addDays(today, -HALF_YEAR_DAYS);
+  const from = addDays(today, -FIVE_AND_A_HALF_MONTHS_DAYS);
   const rows = series.rows.filter((t) => t.date >= from);
   if (rows.length === series.rows.length) return null;
   const recent = seriesOf(series.payee, rows);
@@ -412,15 +399,15 @@ const entriesOf = (series: Series, context: Context): Found[] => {
   const mine = series.rows.some((t) => namesOf(t).some((name) => storedPayees.has(name)));
   const traits = traitsOf(series.rows, categories, billCategories, mine);
   if (traits.money === "never") return [];
-  if (traits.money === "everyday") return membership(series, today);
+  if (traits.money === "everyday") return membership(series);
   if (traits.money === "pay") {
-    const pay = series.days.length > 2 ? regular(series, traits, today) : null;
+    const pay = series.days.length > 2 ? regular(series, traits) : null;
     return pay ? [pay] : [];
   }
   const once =
     traits.money === "bill" ? seriesOf(series.payee, withoutCopies(series.rows, 1)) : series;
   const bills = lately(once, traits, today) ?? billsOfOnePayer(once, traits, today);
-  return bills.length || traits.money === "bill" ? bills : membership(series, today);
+  return bills.length || traits.money === "bill" ? bills : membership(series);
 };
 
 const calledBy = (name: string, one: Found): Found => {
@@ -431,8 +418,21 @@ const calledBy = (name: string, one: Found): Found => {
   return { ...one, entry: { ...one.entry, name, payees } };
 };
 
+/** What today changes about a shape: whether it has gone quiet. */
+const seenOn = (one: Found, today: IsoDate): Found[] => {
+  const { cadence, anchor, strength } = one.entry;
+  if (missedSince(cadence, anchor, one.until, today) > MOST_MISSED) return [];
+  if (daysBetween(one.until, today) <= cycleDays(cadence) * 1.5) return [one];
+  const why = `${one.why}, nothing since ${one.until}`;
+  const entry = { ...one.entry, strength: strength && ("weak" as const) };
+  return [{ ...one, why, entry }];
+};
+
+/** The shape is read as of the last payment, so it never changes while nothing new arrives. */
 export const detect = (series: Series, context: Context): Found[] => {
-  const found = entriesOf(series, context);
+  const asOf = series.days.at(-1)?.date ?? context.today;
+  const read = entriesOf(series, { ...context, today: asOf });
+  const found = read.flatMap((one) => seenOn(one, context.today));
   const { name } = series;
   return name ? found.map((one) => calledBy(name, one)) : found;
 };
