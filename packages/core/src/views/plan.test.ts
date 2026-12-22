@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ledger, spend } from "../budget/fixtures.ts";
 import { category, line, stream, tx } from "../insights/testkit.ts";
-import { billsView } from "./bills.ts";
 import { planRowView, planView, planViews } from "./plan.ts";
 
 const d = (dollars: number) => dollars * 100;
@@ -241,7 +240,7 @@ describe("round 5 rules", () => {
     expect(view.sections.find((s) => s.key === "flexible")?.rows.map((r) => r.id)).toEqual(["a"]);
   });
 
-  it("plans a paid bill at its paid amount and an unpaid bill at its plan", () => {
+  it("plans a paid bill at its expected amount, however much was paid", () => {
     const rent = category({ id: "rent", variability: "fixed" });
     const ins = category({ id: "ins", variability: "fixed" });
     const snapshot = ledger({
@@ -282,14 +281,14 @@ describe("round 5 rules", () => {
     const view = planView(snapshot, "2026-12", { today: "2026-12-15" });
     const fixed = view.sections.find((s) => s.key === "fixed");
     expect(fixed?.rows.find((r) => r.id === "rent")).toMatchObject({
-      planCents: d(1400),
+      planCents: d(1500),
       spentCents: d(1400),
     });
     expect(fixed?.rows.find((r) => r.id === "ins")).toMatchObject({
       planCents: d(450),
       spentCents: 0,
     });
-    expect(fixed?.plannedCents).toBe(billsView(snapshot, "2026-12", "2026-12-15").totalCents);
+    expect(fixed?.plannedCents).toBe(d(1950));
   });
 });
 

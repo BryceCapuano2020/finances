@@ -1,5 +1,5 @@
 import type { BudgetLine, IsoMonth, Snapshot } from "../domain.ts";
-import { type BillRow, billTotalCents } from "./bills.ts";
+import type { BillRow } from "./bills.ts";
 import { budgetFor } from "./for-month.ts";
 
 export const linesLessBills = (
@@ -18,7 +18,7 @@ export const linesLessBills = (
     if (!line) continue;
     const rollover = flexible.has(bill.categoryId) ? 0 : line.rolloverCents;
     const room = Math.max(0, line.plannedCents + rollover);
-    const taken = Math.min(billTotalCents(bill), room);
+    const taken = Math.min(bill.scheduledCents, room);
     const planned = Math.min(taken, Math.max(0, line.plannedCents));
     lines.set(bill.categoryId, {
       ...line,

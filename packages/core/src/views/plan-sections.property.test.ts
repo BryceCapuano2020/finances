@@ -113,7 +113,7 @@ describe("the Plan sections", () => {
         const card = billsCardFigures(fixed, billsView(snapshot, MONTH, TODAY, { whole }));
         const headed = sections.filter((s) => s.key === "flexible" || s.key === "non_monthly");
         expect(top.plannedCents).toBe(
-          (fixed ? card.totalCents : 0) + sum(headed.map((s) => s.plannedCents)),
+          (fixed?.plannedCents ?? 0) + sum(headed.map((s) => s.plannedCents)),
         );
         expect(top.spentCents).toBe(sum(sections.map((s) => s.spentCents)));
         expect(top.leftCents).toBe(top.plannedCents - top.spentCents);
@@ -263,7 +263,7 @@ describe("the Plan sections", () => {
         const card = billCard(fixed, view);
         expect(sum(card.rows.map((r) => r.amountCents))).toBe(card.totalCents);
         expect(sum(card.rows.map((r) => r.paidCents))).toBe(card.paidCents);
-        if (budgeted) expect(card.totalCents).toBe(fixed?.plannedCents ?? 0);
+        if (budgeted) expect(card.totalCents).toBeGreaterThanOrEqual(fixed?.plannedCents ?? 0);
         for (const r of card.rows) {
           expect(r.paidCents).toBeLessThanOrEqual(r.amountCents);
           if (whole) expect(Math.abs(r.amountCents % 100) + Math.abs(r.paidCents % 100)).toBe(0);

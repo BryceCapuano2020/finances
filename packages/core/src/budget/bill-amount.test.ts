@@ -81,7 +81,7 @@ describe("the edit value is the real budget line", () => {
     const fixed = planView(snapshot, "2026-12", { today: day(21) }).sections.find(
       (s) => s.key === "fixed",
     );
-    expect(fixed?.rows[0]).toMatchObject({ planCents: 44000, editPlanCents: 30000 });
+    expect(fixed?.rows[0]).toMatchObject({ planCents: 45000, editPlanCents: 30000 });
   });
 });
 

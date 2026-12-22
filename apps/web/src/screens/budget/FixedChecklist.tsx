@@ -33,26 +33,29 @@ export const FixedChecklist = ({
 }) => {
   const { snapshot } = useData();
   if (card.rows.length === 0) return null;
-  const groupOf = (id: string) => snapshot.categories.find((c) => c.id === id)?.group ?? "";
-  const amountCell = ({ kind, bill, name, ...row }: BillCardRow) => {
-    if (kind !== "bill" && row.editCents === 0 && row.spentCents !== 0)
+  const known = (id: string) => snapshot.categories.find((c) => c.id === id);
+  const groupOf = (id: string) => known(id)?.group ?? "";
+  const amountCell = ({ kind, bill, name, editCents, ...row }: BillCardRow) => {
+    if (editCents === null)
+      return <span className="plan-static num">{formatDollars(row.amountCents)}</span>;
+    if (kind !== "bill" && editCents === 0 && row.spentCents !== 0)
       return (
         <>
           <span className="plan-static">{formatNet(row.spentCents)}</span>{" "}
           {readOnly ? null : (
             <PlanCell
               name={name}
-              cents={row.editCents}
+              cents={editCents}
               onSave={(cents) => onPlanned(row.categoryId, cents)}
             />
           )}
         </>
       );
-    const priced = bill && row.editCents > 0 ? bill.entry : null;
+    const priced = bill && editCents > 0 ? bill.entry : null;
     return (
       <PlanCell
         name={kind === "rest" ? `${name} beyond bills` : name}
-        cents={priced?.amountCents ?? row.editCents}
+        cents={priced?.amountCents ?? editCents}
         shownCents={row.amountCents}
         readOnly={readOnly}
         onSave={(cents) =>
@@ -61,7 +64,7 @@ export const FixedChecklist = ({
         onUndo={(saved) =>
           priced && saved > 0
             ? onAmount(priced.id, priced.amountCents)
-            : onPlanned(row.categoryId, row.editCents)
+            : onPlanned(row.categoryId, editCents)
         }
       />
     );
@@ -87,7 +90,9 @@ export const FixedChecklist = ({
                 <span className="plan-icon">
                   <CategoryIcon name={name} group={groupOf(id)} size={15} />
                 </span>
-                {bill ? (
+                {!known(id) && !bill ? (
+                  name
+                ) : bill ? (
                   <BillLink className="plan-link" id={id} month={month}>
                     {name}
                   </BillLink>

@@ -46,7 +46,7 @@ export const billsView = (
       []
     )
       .filter((r) => !dated.has(r.id))
-      .map((r) => r.leftCents),
+      .map((r) => Math.min(r.leftCents, Math.max(0, r.planCents + r.rolloverCents))),
   );
   // One apportioning pass over what each bill counts for, paid or still owed, so every total below
   // is the sum of the rows shown.

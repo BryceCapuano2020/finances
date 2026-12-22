@@ -36,6 +36,11 @@ const sum = (cents: number[]): number => cents.reduce((total, c) => total + c, 0
 export const billTotalCents = (row: BillRow): number =>
   row.coveredCents + (row.paidCents === null ? row.planCents : 0);
 
+const plannedForDue = ({ entry, dueOn, status, expectedCents }: EntryDue): number =>
+  status === "paid" && entry.amountFrom !== null && dueOn < entry.amountFrom
+    ? expectedCents
+    : Math.abs(entry.amountCents);
+
 export const billedElsewhere = (rows: BillRow[]): Map<string, number> => {
   const totals = new Map<string, number>();
   for (const row of rows)
@@ -79,9 +84,9 @@ const rowFrom = (
     name,
     dueDate: (unpaid[0] ?? (dues[0] as EntryDue)).dueOn,
     planCents: paidCents ?? sum(dues.map(unpaidCents)),
-    lineCents: line ?? expectedCents,
+    lineCents: line ?? sum(dues.map(plannedForDue)),
     expectedCents,
-    scheduledCents: sum(dues.map((d) => Math.abs(d.entry.amountCents))),
+    scheduledCents: sum(dues.map(plannedForDue)),
     coveredCents: sum(dues.map((d) => d.paidCents)),
     paidCents,
     late: unpaid.some((d) => d.status === "late"),

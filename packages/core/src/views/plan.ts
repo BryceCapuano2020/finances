@@ -39,7 +39,7 @@ export interface PlanRowView {
   avgToDateCents?: number;
   vsAvgCents?: number;
   unbilledCents?: number;
-  aboveBills?: true;
+  restCents?: number;
 }
 
 export interface AvgBar {
@@ -57,9 +57,17 @@ export interface FlexibleTile extends SectionAverages {
   vsAvgCents: number;
 }
 
+export interface BillGroup {
+  categoryId: string;
+  name: string;
+  plannedCents: number;
+  restCents: number;
+}
+
 export interface Unlisted {
   plannedCents: number;
   spentCents: number;
+  groups?: BillGroup[];
 }
 
 export interface PlanSectionView {
@@ -345,7 +353,7 @@ const settled = (groups: Exact[][], keys: SectionKey[], whole: boolean): Settled
         ...(r.view.hidden ? { hidden: true as const } : {}),
         ...(r.view.billed ? { billed: true as const } : {}),
         ...(r.view.unbilledCents === undefined ? {} : { unbilledCents: r.view.unbilledCents }),
-        ...(r.view.aboveBills ? { aboveBills: true as const } : {}),
+        ...(r.view.restCents === undefined ? {} : { restCents: r.view.restCents }),
       };
     });
     return {
@@ -420,6 +428,40 @@ const spentOutsideBills = (counted: Transaction[], bills: BillRow[]): Map<string
   return loose;
 };
 
+const markedGroups = (snapshot: Snapshot, marked: BillRow[]) => {
+  const names = new Map(snapshot.categories.map((c) => [c.id, c.name]));
+  const byCategory = new Map<string, BillRow[]>();
+  for (const b of marked)
+    byCategory.set(b.categoryId, [...(byCategory.get(b.categoryId) ?? []), b]);
+  return [...byCategory].map(([categoryId, bills]) => ({
+    categoryId,
+    name: names.get(categoryId) ?? (bills[0] as BillRow).name,
+    plannedCents: sum(bills.map((b) => b.scheduledCents)),
+    countedCents: sum(bills.map(billTotalCents)),
+  }));
+};
+
+const withGroups = (
+  unlisted: Unlisted,
+  groups: ReturnType<typeof markedGroups>,
+  whole: boolean,
+): Unlisted => {
+  const planned = apportionShown(
+    groups.map((g) => g.plannedCents),
+    whole,
+    unlisted.plannedCents,
+  );
+  return {
+    ...unlisted,
+    groups: groups.map((g, i) => ({
+      categoryId: g.categoryId,
+      name: g.name,
+      plannedCents: planned[i] ?? 0,
+      restCents: shownCents(g.plannedCents - g.countedCents, whole),
+    })),
+  };
+};
+
 // The ledger scans (spending, averages, bills) do not depend on showUnused, so they run once and
 // each view built from them only chooses which rows to show.
 const planBuilder = (
@@ -456,7 +498,8 @@ const planBuilder = (
   const own = new Map(budgetFor(snapshot, month).map((l) => [l.categoryId, l.plannedCents]));
   const lines = linesLessBills(snapshot, month, marked);
   const unplannedMonth = lines.size === 0;
-  const billedPlan = sum(marked.map(billTotalCents));
+  const billedPlan = sum(marked.map((b) => b.scheduledCents));
+  const groups = markedGroups(snapshot, marked);
   const loose = spentOutsideBills(counted, [...billList, ...marked]);
   const kept = new Set(rest.transactions);
   const moved = new Set(
@@ -481,12 +524,11 @@ const planBuilder = (
         !line?.rolloverCents &&
         (spent.get(c.id) ?? 0) !== billed;
       const planned = line?.plannedCents ?? 0;
-      const billsCents = bill ? billTotalCents(bill) : 0;
-      const rest = bill ? Math.max(0, planned - Math.max(billsCents, bill.scheduledCents)) : 0;
+      const billsCents = bill ? Math.max(planned, bill.scheduledCents) : planned;
       const row = exactRow(
         c.id,
         c.name,
-        bill ? billsCents + rest : planned,
+        billsCents,
         bill
           ? 0
           : Math.max(line?.rolloverCents ?? 0, c.variability === "fixed" ? -planned : -Infinity),
@@ -500,7 +542,7 @@ const planBuilder = (
         row.view.billed = true;
       }
       if (bill) row.view.editPlanCents = bill.lineCents;
-      if (rest > 0) row.view.aboveBills = true;
+      if (bill) row.view.restCents = shownCents(billsCents - billTotalCents(bill), whole);
       if (outside) billedFromUnplanned += billed;
       if (whole && !moved.has(c.id) && !(outside && billed))
         row.sharedSpentCents = shared.get(c.id) ?? 0;
@@ -570,7 +612,9 @@ const planBuilder = (
         spentCents: s.spentCents,
         leftCents: s.plannedCents - s.spentCents,
         ...(key === "fixed" ? { isBillsTotal: true as const } : {}),
-        ...(s.unlisted ? { unlisted: s.unlisted } : {}),
+        ...(s.unlisted
+          ? { unlisted: key === "fixed" ? withGroups(s.unlisted, groups, whole) : s.unlisted }
+          : {}),
         ...(averages
           ? {
               avg: {
