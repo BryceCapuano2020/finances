@@ -34,6 +34,13 @@ export const reloadOnceOnline = (
   reload: () => void,
 ): boolean => online && reloadOnce(storage, reload);
 
+export const reloadForNewBuild = (): void => {
+  if (isLeaving()) return;
+  const reload = () =>
+    reloadOnceOnline(navigator.onLine, sessionStorage, () => window.location.reload());
+  if (!reload()) window.addEventListener("online", reload, { once: true });
+};
+
 export const shouldReloadPage = (error: unknown, alreadyReloaded: boolean): boolean =>
   !alreadyReloaded &&
   ((error instanceof ApiError && error.status === 401) || error instanceof TypeError);

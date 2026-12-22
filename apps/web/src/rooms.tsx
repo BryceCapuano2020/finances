@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Lazy, type LazyPart, lazyPart } from "./components/lazyPart.tsx";
-import { objectOfPath } from "./lib/hashRoute.ts";
+import { objectOfPath, panelObject } from "./lib/hashRoute.ts";
 
 const objectView = () => import("./screens/objects/ObjectView.tsx");
 
@@ -45,6 +45,9 @@ export const roomOf = (path: string): string => {
 };
 
 export const loadRoom = (room: string) => part(room).preload();
+
+export const loadOpened = ({ path, params }: { path: string; params: URLSearchParams }) =>
+  Promise.all([loadRoom(roomOf(path)), panelObject(params) && loadRoom("panel")]);
 
 const prefetchParts = (more: (() => Promise<unknown>)[]): void => {
   for (const loader of [...Object.values(ROOMS).map((r) => r.preload), ...more])
