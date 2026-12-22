@@ -5,7 +5,7 @@ const openSheetWithToast = async (page: Page) => {
   await openDemo(page, "/spending/transactions");
   await page.locator("[data-tx-open]").first().click();
   await page.locator(".drawer").waitFor();
-  await page.locator(".panel-toggles .check-btn", { hasText: "Hide from reports" }).click();
+  await page.locator(".panel-toggles .check-btn", { hasText: "Exclude from reports" }).click();
   await expect(page.locator(".toast")).toBeVisible();
   await page.waitForTimeout(400);
   await page.locator(".drawer").evaluate((d) => d.scrollTo(0, d.scrollHeight));

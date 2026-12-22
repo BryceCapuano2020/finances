@@ -284,7 +284,7 @@ const SCENARIOS: Partial<Record<ActionName, Scenario | Scenario[]>> = {
     drive: (page) =>
       pressedFlips(
         page,
-        page.locator(".panel-toggles .check-btn", { hasText: "Hide from reports" }),
+        page.locator(".panel-toggles .check-btn", { hasText: "Exclude from reports" }),
       ),
   },
   "budget.set-planned": [

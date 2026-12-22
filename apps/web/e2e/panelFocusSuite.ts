@@ -37,7 +37,7 @@ export const definePanelFocusTests = () => {
 
   test("#504 ? opens the shortcut sheet from a control in the panel", async ({ page }) => {
     await openDemo(page, "/spending/transactions?tx=t-sam");
-    const btn = page.locator("aside.drawer button", { hasText: "Hide from reports" });
+    const btn = page.locator("aside.drawer button", { hasText: "Exclude from reports" });
     await btn.focus();
     await page.keyboard.press("?");
     await expect(page.locator('[role="dialog"][aria-label="Keyboard shortcuts"]')).toBeVisible();

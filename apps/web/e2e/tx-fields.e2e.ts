@@ -115,7 +115,7 @@ test("date and hide from reports save from the panel", async ({ page }) => {
   await date.press("Enter");
   await expect.poll(() => sent.at(-1)?.body).toEqual({ date: "2026-11-02" });
   await expect(drawer.getByRole("button", { name: /^Date/ })).toHaveText("Mon, Nov 2, 2026");
-  const hide = drawer.getByRole("button", { name: "Hide from reports" });
+  const hide = drawer.getByRole("button", { name: "Exclude from reports" });
   await hide.click();
   await expect(hide).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => sent.at(-1)?.body).toEqual({ countAsSpending: false });
@@ -125,7 +125,7 @@ test("date and hide from reports save from the panel", async ({ page }) => {
 test("hiding from reports toasts with Undo", async ({ page }) => {
   const sent = writes(page);
   const drawer = await openRow(page);
-  await drawer.getByRole("button", { name: "Hide from reports" }).click();
+  await drawer.getByRole("button", { name: "Exclude from reports" }).click();
   const toast = page.locator(".toast");
   await expect(toast).toContainText(/^Excluded /);
   await toast.getByRole("button", { name: "Undo" }).click();
@@ -141,7 +141,7 @@ test("a failed hide drops the Excluded toast and shows the error", async ({ page
         ? route.fulfill({ status: 500, body: '{"error":"boom"}' })
         : route.fallback(),
   );
-  const hide = drawer.getByRole("button", { name: "Hide from reports" });
+  const hide = drawer.getByRole("button", { name: "Exclude from reports" });
   await hide.click();
   await expect(drawer.getByRole("alert")).toContainText("Could not save");
   await expect(page.locator(".toast")).toHaveCount(0);
@@ -159,7 +159,7 @@ test("Undo while the hide is still saving ends included, also after a reload", a
     },
   );
   const id = await page.locator(".tx-block").first().getAttribute("data-tx-id");
-  const hide = drawer.getByRole("button", { name: "Hide from reports" });
+  const hide = drawer.getByRole("button", { name: "Exclude from reports" });
   await hide.click();
   await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
   await expect(hide).toHaveAttribute("aria-pressed", "false");
@@ -168,7 +168,7 @@ test("Undo while the hide is still saving ends included, also after a reload", a
   await page.locator(".tx-block", { has: page.locator(`[data-tx-id="${id}"]`) }).count();
   await page.locator(`[data-tx-id="${id}"] [data-tx-open]`).click();
   await expect(
-    page.locator(".drawer").getByRole("button", { name: "Hide from reports" }),
+    page.locator(".drawer").getByRole("button", { name: "Exclude from reports" }),
   ).toHaveAttribute("aria-pressed", "false");
 });
 

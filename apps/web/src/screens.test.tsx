@@ -34,6 +34,8 @@ const data: Data = {
   refreshing: false,
   patchTransaction: noop,
   latestTransactions: () => demoSnapshot().transactions,
+  hiddenIds: new Set<string>(),
+  setHidden: () => {},
   dismissInsight: noop,
   edit: noop,
   editSnapshot: noop,

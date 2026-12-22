@@ -90,7 +90,8 @@ export const postJson = <T>(path: string, body: unknown = {}): Promise<T> =>
   request<T>("POST", path, body);
 export const putJson = <T>(path: string, body: unknown): Promise<T> =>
   request<T>("PUT", path, body);
-export const deleteJson = <T>(path: string): Promise<T> => request<T>("DELETE", path);
+export const deleteJson = <T>(path: string, body?: unknown): Promise<T> =>
+  request<T>("DELETE", path, body);
 
 export const errorMessage = (e: unknown): string =>
   e instanceof Error ? e.message : "Request failed";

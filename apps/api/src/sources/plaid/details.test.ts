@@ -4,6 +4,7 @@ import { testD1 } from "../../../test/d1.ts";
 import { fakePlaid, plaidEnv, plaidLedger, seedItem } from "../../../test/plaid/fake.ts";
 import { plaidTx, richTx } from "../../../test/plaid/rows.ts";
 import { d1Ledger } from "../../db/ledger.ts";
+import { ledgerRoutes } from "../../routes/ledger.ts";
 import { type PlaidApi, PlaidError } from "./client.ts";
 import { bankDetails } from "./details.ts";
 import type { PlaidTransaction } from "./map.ts";
@@ -185,4 +186,24 @@ it("stores account details and raw account JSON on every sync", async () => {
     .all<{ account_id: string; json: string }>();
   expect(raws.results).toHaveLength(6);
   expect(JSON.parse(raws.results[0]?.json ?? "").account_id).toBe("acc_brk");
+});
+
+it("keeps a row deleted from the panel gone after the next sync, until Undo", async () => {
+  const { db, apiFor, run, row } = await setup();
+  const history = [plaidTx("t1"), plaidTx("t2")];
+  await run(apiFor(history));
+  const person = d1Ledger(db, () => STAMP);
+  const app = ledgerRoutes(() => person);
+  const res = await app.request("/transactions", {
+    method: "DELETE",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ids: ["plaid:t2"], unlink: true }),
+  });
+  const { changeId } = (await res.json()) as { changeId: string };
+  await db.prepare("UPDATE plaid_items SET cursor = NULL").run();
+  await run(apiFor(history));
+  expect(await row("plaid:t1")).not.toBeNull();
+  expect(await row("plaid:t2")).toBeNull();
+  await app.request(`/changes/${changeId}/undo`, { method: "POST" });
+  expect(await row("plaid:t2")).not.toBeNull();
 });

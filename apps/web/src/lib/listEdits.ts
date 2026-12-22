@@ -6,6 +6,7 @@ const EVENT = "transactions-edited";
 export interface ListEdit {
   id: string;
   patch: TxPatch;
+  removed?: boolean;
 }
 
 export const announceListEdits = (edits: ListEdit[]): void => {

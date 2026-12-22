@@ -28,7 +28,7 @@ test.describe("transactions", () => {
     const head = page.locator("section", { has: block }).locator(".day-head");
     const dayBefore = (await head.textContent()) ?? "";
     await block.locator(".tx-main").click();
-    await page.locator(".panel-toggles .check-btn", { hasText: "Hide from reports" }).click();
+    await page.locator(".panel-toggles .check-btn", { hasText: "Exclude from reports" }).click();
     await expect(page.locator(".toast")).toContainText("Excluded");
     await expect(block.getByText("Excluded", { exact: true })).toBeVisible();
     await expect(block.locator(".num.r")).toHaveClass(/muted/);
@@ -42,7 +42,7 @@ test.describe("transactions", () => {
   test("an excluded pending row keeps Pending, and a refund keeps its plus", async ({ page }) => {
     const hide = async (id: string) => {
       await page.locator(`[data-tx-id="${id}"] .tx-main`).click();
-      await page.locator(".panel-toggles .check-btn", { hasText: "Hide from reports" }).click();
+      await page.locator(".panel-toggles .check-btn", { hasText: "Exclude from reports" }).click();
       await expect(page.locator(".toast")).toContainText("Excluded");
       await page.keyboard.press("Escape");
     };
@@ -63,7 +63,7 @@ test.describe("transactions", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     const hide = async (id: string) => {
       await page.locator(`[data-tx-id="${id}"] .tx-main`).click();
-      await page.locator(".panel-toggles .check-btn", { hasText: "Hide from reports" }).click();
+      await page.locator(".panel-toggles .check-btn", { hasText: "Exclude from reports" }).click();
       await expect(page.locator(".toast")).toContainText("Excluded");
       await page.keyboard.press("Escape");
     };

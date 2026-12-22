@@ -1,4 +1,11 @@
-import { type Category, type NetCost, type SplitLine, type Tag, withSignOf } from "@finances/core";
+import {
+  type Category,
+  deletionEffects,
+  type NetCost,
+  type SplitLine,
+  type Tag,
+  withSignOf,
+} from "@finances/core";
 import { ArrowUpRight, CalendarPlus, Split, Workflow, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -9,6 +16,7 @@ import { Reveal } from "../../components/Reveal.tsx";
 import { Select } from "../../components/Select.tsx";
 import { useToast } from "../../components/Toast.tsx";
 import { useData } from "../../data.tsx";
+import { useDeleteTransaction } from "../../hooks/useDeleteTransaction.ts";
 import { useOpenObject } from "../../hooks/useOpenObject.ts";
 import { useToastAfterSave } from "../../hooks/useToastAfterSave.ts";
 import { shortDate } from "../../lib/dates.ts";
@@ -55,6 +63,7 @@ export const Panel = ({
   onAddBill,
   onEditLines,
   onToggleReviewed,
+  onDeleting,
   onClose,
 }: {
   tx: Transaction;
@@ -72,10 +81,12 @@ export const Panel = ({
   onAddBill: (tx: Transaction) => Promise<void>;
   onEditLines: (change: LinesEdit) => Promise<void>;
   onToggleReviewed?: (reviewed: boolean) => unknown;
+  onDeleting?: () => void;
   onClose: (byMouse: boolean) => void;
 }) => {
   const toast = useToast();
   const announce = useToastAfterSave();
+  const deleteRow = useDeleteTransaction();
   const { allAccounts, snapshot, today } = useData();
   const merchant = editableMerchant(tx);
   const [notes, setNotes] = useState(tx.notes);
@@ -107,6 +118,8 @@ export const Panel = ({
   }
   const { title, venmo } = useRowTitle(tx);
   const openObject = useOpenObject();
+  const deleted = useRef(false);
+  const saved: typeof toast.show = (...args) => (deleted.current ? 0 : toast.show(...args));
   const category = categories.find((c) => c.id === tx.categoryId);
   const source = categoryRule(snapshot.rules, tx);
   const amount = txAmount(tx, category, transferIds(snapshot.transferPairs).has(tx.id));
@@ -167,6 +180,15 @@ export const Panel = ({
   };
   const closeSaving = (byMouse = false) => saveDrafts().then(() => onClose(byMouse), fail);
 
+  const goesWithIt = deletionEffects(snapshot, tx);
+  const remove = () => {
+    deleted.current = true;
+    flush.current();
+    onDeleting?.();
+    deleteRow(tx.id, title);
+    onClose(false);
+  };
+
   const renameAll = () => {
     const from = renamedFrom;
     setRenamedFrom("");
@@ -194,7 +216,7 @@ export const Panel = ({
     const before = lines;
     onEditLines({ lines: next }).then(
       () =>
-        toast.show(next.length ? "Split saved" : "Split removed", {
+        saved(next.length ? "Split saved" : "Split removed", {
           label: "Undo",
           run: () => onEditLines({ lines: before }).catch(fail),
           focus: `[data-tx-id="${tx.id}"] .tx-main`,
@@ -218,7 +240,7 @@ export const Panel = ({
     if (onToggleReviewed) return onToggleReviewed(reviewed);
     if (!reviewed) return onSave({ reviewed }).catch(fail);
     return announce(
-      () => onSave({ reviewed }),
+      () => Promise.resolve(onSave({ reviewed })).then(() => !deleted.current),
       "Marked reviewed",
       { label: "Undo", run: () => onSave({ reviewed: false }).catch(fail) },
       fail,
@@ -231,7 +253,7 @@ export const Panel = ({
     setPicked(value);
     onSave({ categoryId: value || null }).then(
       () =>
-        toast.show("Category saved", {
+        saved("Category saved", {
           label: "Undo",
           run: () => {
             setPicked(null);
@@ -386,7 +408,7 @@ export const Panel = ({
             const before = paybackChargeId || null;
             onSetPayback(id || null).then(
               () =>
-                toast.show(id ? "Payback linked" : "Payback removed", {
+                saved(id ? "Payback linked" : "Payback removed", {
                   label: "Undo",
                   run: () => onSetPayback(before).catch(fail),
                 }),
@@ -419,7 +441,7 @@ export const Panel = ({
       <PanelToggles
         toggles={[
           { label: "Reviewed", on: tx.reviewed, set: toggleReviewed },
-          { label: "Hide from reports", on: tx.countAsSpending === false, set: toggleSpending },
+          { label: "Exclude from reports", on: tx.countAsSpending === false, set: toggleSpending },
           ...(stream
             ? [
                 {
@@ -430,17 +452,37 @@ export const Panel = ({
               ]
             : []),
         ]}
+        rowEnd={
+          <button
+            type="button"
+            className="btn ghost panel-delete"
+            data-delete
+            aria-describedby={goesWithIt.length ? "delete-effects" : undefined}
+            onClick={remove}
+          >
+            Delete
+          </button>
+        }
       />
-      {canAddBill ? (
-        <button
-          type="button"
-          className="btn ghost panel-add-bill"
-          data-add-bill
-          onClick={() => onAddBill(tx).then(() => toast.show("Bill added"), fail)}
-        >
-          <CalendarPlus size={16} strokeWidth={1.75} aria-hidden="true" />
-          Add bill
-        </button>
+      {canAddBill || goesWithIt.length ? (
+        <div className="row-between">
+          {canAddBill ? (
+            <button
+              type="button"
+              className="btn ghost"
+              data-add-bill
+              onClick={() => onAddBill(tx).then(() => saved("Bill added"), fail)}
+            >
+              <CalendarPlus size={16} strokeWidth={1.75} aria-hidden="true" />
+              Add bill
+            </button>
+          ) : null}
+          {goesWithIt.length ? (
+            <span className="muted small" id="delete-effects">
+              Delete also removes {goesWithIt.join(", ")}
+            </span>
+          ) : null}
+        </div>
       ) : null}
       <ErrorText message={error} />
       <Reveal open={picked !== null && category !== undefined && category.id === picked}>

@@ -64,7 +64,26 @@
 .panel-toggles {
   display: flex;
   flex-wrap: wrap;
-  column-gap: var(--s4);
+  column-gap: var(--s3);
+}
+.panel-toggles > .check-btn,
+.panel-toggles > .panel-delete {
+  align-self: center;
+}
+.panel-toggles > .panel-delete {
+  margin-left: auto;
+  padding-inline: var(--s2);
+}
+@media (max-width: 380px) {
+  .panel-toggles {
+    column-gap: var(--s2);
+  }
+  .drawer .panel-toggles > .check-btn {
+    gap: var(--s1);
+  }
+  .panel-toggles > .panel-delete {
+    padding-inline: var(--s1);
+  }
 }
 .panel-fields {
   display: grid;
@@ -269,6 +288,10 @@
   }
   .drawer:has(.panel-source) {
     gap: 6px;
+  }
+  .drawer:has(#delete-effects) {
+    gap: var(--s1);
+    padding-bottom: calc(env(safe-area-inset-bottom) + var(--s2));
   }
   .drawer:has(.panel-toggles) {
     padding-bottom: calc(env(safe-area-inset-bottom) + var(--s3));
