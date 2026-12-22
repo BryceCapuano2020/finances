@@ -54,8 +54,8 @@ export const renamedTo = (
     .filter(
       (t) =>
         Math.sign(t.amountCents) === Math.sign(entry.amountCents) &&
-        t.accountId === entry.accountId &&
-        t.categoryId === entry.categoryId &&
+        (entry.accountId === null || t.accountId === entry.accountId) &&
+        (entry.categoryId === null || t.categoryId === entry.categoryId) &&
         within(t.amountCents, entry.amountCents, SAME_PRICE_PERCENT) &&
         dueDates(entry, addDays(t.date, -SHIFT_DAYS), addDays(t.date, SHIFT_DAYS)).length > 0,
     )

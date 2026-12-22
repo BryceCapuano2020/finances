@@ -35,6 +35,29 @@ describe("proposeEdits", () => {
     expect(suggest(history, [bill], TODAY)).toEqual([]);
   });
 
+  it("reads no account or category on the entry as any", () => {
+    const byHand = entry({
+      name: "Harbor Rentals",
+      amountCents: -100_000,
+      accountId: null,
+      anchor: "2026-07-01",
+    });
+    const categorised = { categoryId: "rent" };
+    const history = [
+      ...rows(["2026-07-01", "2026-08-01", "2026-09-01"], -100_000, "Harbor Rentals", categorised),
+      ...rows(
+        ["2026-10-01", "2026-11-01", "2026-12-01"],
+        -100_000,
+        "Harbor Rentals Online",
+        categorised,
+      ),
+    ];
+    expect(proposeEdits([byHand], history, TODAY)).toEqual([
+      { entryId: byHand.id, reason: "payee", payee: "Harbor Rentals Online" },
+    ]);
+    expect(suggest(history, [byHand], TODAY)).toEqual([]);
+  });
+
   it("changes nothing on the entry itself", () => {
     const before = structuredClone(bill);
     proposeEdits([bill], old, TODAY);
