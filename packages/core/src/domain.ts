@@ -213,6 +213,8 @@ export interface OlderSpend {
   /** The first loaded day. Every total is for spending before it. */
   before: IsoDate;
   firstDate: IsoDate;
+  /** Loaded rows that older rows net: each row's counted amount, or null when it does not count. */
+  corrections?: Record<string, Cents | null>;
   totals: Array<{
     month: IsoMonth;
     accountId: string;

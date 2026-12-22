@@ -69,7 +69,8 @@ describe("totals after an edit", () => {
   const march = (s: Snapshot) => [...monthSpendByCategory(s, "2025-03")];
 
   it("moves a merged category's totals to the target", () => {
-    expect(march(mergeOlderCategory(loaded, "gas", "car"))).toEqual([["car", 70_000]]);
+    const older = loaded.older && mergeOlderCategory(loaded.older, "gas", "car");
+    expect(march({ ...loaded, ...(older && { older }) })).toEqual([["car", 70_000]]);
   });
 
   it("drops the totals of a category that became a transfer", () => {

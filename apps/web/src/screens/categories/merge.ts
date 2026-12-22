@@ -1,4 +1,4 @@
-import { mergeBudgetLines } from "@finances/core";
+import { mergeBudgetLines, mergeOlderCategory } from "@finances/core";
 import type { Snapshot } from "../../lib/merchant.ts";
 
 export const mergeCategoryInto = (s: Snapshot, from: string, into: string): Snapshot => {
@@ -19,6 +19,7 @@ export const mergeCategoryInto = (s: Snapshot, from: string, into: string): Snap
     })),
     recurring: s.recurring.map((r) => (r.categoryId === from ? { ...r, categoryId: into } : r)),
     budget: mergeBudgetLines(s.budget, from, into),
+    ...(s.older && { older: mergeOlderCategory(s.older, from, into) }),
     rules: s.rules.map((r) => ({
       ...r,
       actions: {
@@ -72,6 +73,7 @@ export const unmergeCategory = (
         : current.categories,
     transactions: current.transactions.map((t) => back(txIds, t)),
     recurring: current.recurring.map((r) => back(recurringIds, r)),
+    ...(before.older && { older: before.older }),
     budget: [...current.budget.filter((l) => !touched(l)), ...before.budget.filter(touched)],
     rules: current.rules.map((r) => {
       const old = ruleBefore.get(r.id)?.actions;

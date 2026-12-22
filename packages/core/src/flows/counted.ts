@@ -14,9 +14,16 @@ const isPersonTransfer = (t: Transaction): boolean =>
 // transfer one, it cannot be told apart from moving money around.
 const countable = (snapshot: Snapshot): Transaction[] => {
   const filed = new Set(snapshot.categories.filter((c) => !isTransfer(c)).map((c) => c.id));
-  return withoutPostedPending(netTransactions(snapshot)).filter(
+  const counted = withoutPostedPending(netTransactions(snapshot)).filter(
     (t) => !isPersonTransfer(t) || filed.has(t.categoryId ?? ""),
   );
+  const corrections = snapshot.older?.corrections;
+  if (!corrections) return counted;
+  return counted.flatMap((t) => {
+    const cents = corrections[t.id];
+    if (cents === undefined) return [t];
+    return cents === null ? [] : [{ ...t, amountCents: cents }];
+  });
 };
 
 // Every screen figure starts from this list, so a snapshot pays for the pending match once.

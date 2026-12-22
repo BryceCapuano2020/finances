@@ -16,7 +16,7 @@ export * from "./gap-band.ts";
 export * from "./hero.ts";
 export * from "./month-summary.ts";
 export * from "./normals.ts";
-export { windowed } from "./older.ts";
+export { mergeOlderCategory, windowed } from "./older.ts";
 export * from "./plan-change.ts";
 export * from "./plan-figures.ts";
 export * from "./round.ts";
