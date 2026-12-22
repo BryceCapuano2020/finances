@@ -154,7 +154,8 @@ describe("a payment against the plan", () => {
             expect(r.paidCents).toBeGreaterThanOrEqual(0);
             expect(r.paidCents).toBeLessThanOrEqual(r.amountCents);
           }
-          const above = card.totalCents - (fixed?.plannedCents ?? 0);
+          const late = card.rows.filter((r) => r.bill?.carried).map((r) => r.amountCents);
+          const above = card.totalCents - (fixed?.plannedCents ?? 0) - sum(late);
           const over = overspent(snapshot, bills, payments);
           if (!whole) expect(above).toBe(over);
           else expect(Math.abs(above - over)).toBeLessThan(200 * bills.length);

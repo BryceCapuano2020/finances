@@ -1,4 +1,4 @@
-import type { BillCard, BillCardRow, IsoMonth } from "@finances/core";
+import { type BillCard, type BillCardRow, type IsoMonth, monthOf } from "@finances/core";
 import { BillLink } from "../../components/BillLink.tsx";
 import { CategoryIcon } from "../../components/CategoryIcon.tsx";
 import { CategoryLink } from "../../components/CategoryLink.tsx";
@@ -74,8 +74,9 @@ export const FixedChecklist = ({
       <PlanTable label="Bills" heads={["Name", "Due", "Amount", "Status"]} editing={editing}>
         {card.rows.map((r) => {
           const { bill, categoryId: id, name } = r;
+          const billMonth = bill ? monthOf(bill.dueDate) : month;
           if (bill?.marked)
-            return <MarkedBillRow key={r.key} bill={bill} group={groupOf(id)} month={month} />;
+            return <MarkedBillRow key={r.key} bill={bill} group={groupOf(id)} month={billMonth} />;
           return (
             <tr key={r.key} className={`plan-row plan-bill ${off.includes(id) ? "off" : ""}`}>
               <th scope="row" className="plan-name">
@@ -85,7 +86,7 @@ export const FixedChecklist = ({
                 {!known(id) && !bill ? (
                   name
                 ) : bill ? (
-                  <BillLink className="plan-link" id={id} month={month}>
+                  <BillLink className="plan-link" id={id} month={billMonth}>
                     {name}
                   </BillLink>
                 ) : (
@@ -103,7 +104,7 @@ export const FixedChecklist = ({
                 <BillStatus bill={bill} />
               </td>
               <td className="r">
-                {editing && r.kind !== "rest" ? (
+                {editing && r.kind !== "rest" && !bill?.carried ? (
                   <Switch
                     label={`Include ${name}`}
                     checked={!off.includes(id)}

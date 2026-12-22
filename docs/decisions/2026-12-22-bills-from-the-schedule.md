@@ -26,3 +26,9 @@ Editing on the Budget:
 - A bill paid under its estimate leaves money saved in the rest row, and Planned can't go below the estimate. That rest row is plain text until the next month.
 - A bill outside the fixed categories that is paid over takes the extra out of its section while there is room, as in Fixed. Plan $300, bill $100, paid $120: the section shows $180, Bills $120, nothing is overspent.
 - Tab and Enter skip the plain text.
+
+Late payments:
+
+- Spent follows the charge's date. A bill's paid state follows its due date.
+- A charge that pays an earlier month's bill shows the bill as paid in that month. The month of the charge also lists it, as a paid row of the bill with its old date.
+- That row adds to the Bills header and leaves Planned alone. A bill outside the fixed categories takes the charge out of its section.

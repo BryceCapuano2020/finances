@@ -32,7 +32,7 @@ const billEdit = ({ paid, entry, marked, coveredCents }: BillRowView): CellEdit 
     : { kind: "bill", entryId: entry.id, priceCents: entry.amountCents };
 
 const billRow = (bill: BillRowView, amountCents: number, label = bill.name): BillCardRow => ({
-  key: bill.id,
+  key: bill.carried ?? bill.id,
   kind: "bill",
   categoryId: bill.categoryId,
   name: bill.name,
@@ -130,13 +130,15 @@ type CardSection = Pick<PlanSectionView, "rows" | "unbudgeted" | "unlisted">;
 
 export const billCard = (fixed: CardSection | undefined, view: BillsView): BillCard => {
   const unbudgeted = fixed?.unbudgeted === true;
-  const own = new Map(view.rows.filter((r) => !r.marked).map((r) => [r.categoryId, r]));
+  const due = view.rows.filter((r) => !r.carried);
+  const own = new Map(due.filter((r) => !r.marked).map((r) => [r.categoryId, r]));
   const rows = [
     ...(fixed?.rows ?? []).flatMap((r) => categoryRows(r, own.get(r.id), unbudgeted)),
     ...groupRows(
-      view.rows.filter((r) => r.marked),
+      due.filter((r) => r.marked),
       unbudgeted ? undefined : fixed?.unlisted?.groups,
     ),
+    ...view.rows.filter((r) => r.carried).map((r) => billRow(r, r.totalCents)),
   ].sort(byDate);
   return {
     rows,

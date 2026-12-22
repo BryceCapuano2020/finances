@@ -137,7 +137,7 @@ describe("typing an amount into the Budget", () => {
         fc.pre(cell !== undefined && after !== null);
         const paid = before.filter((c) => c.paid);
         const now = cellsOf(after as Snapshot, false);
-        expect(paid.map((c) => now.find((n) => n.label === c.label))).toEqual(paid);
+        expect(paid.map((c) => now.find((n) => n.key === c.key))).toEqual(paid);
       }),
       { numRuns: 2_000 },
     );

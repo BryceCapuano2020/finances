@@ -9,6 +9,7 @@ export interface BillRowView {
   id: string;
   categoryId: string;
   marked: boolean;
+  carried: string | null;
   name: string;
   dueDate: IsoDate;
   paid: boolean;
@@ -51,7 +52,7 @@ export const billsView = (
   { whole = true }: ViewOptions = {},
 ): BillsView => {
   const rows = billCardRows(snapshot, month, today);
-  const dated = new Set(rows.map((r) => r.categoryId));
+  const dated = new Set(rows.filter((r) => !r.carried).map((r) => r.categoryId));
   // Planned fixed categories with no due date still count, as on the Bills card header.
   const undatedLeft = sum(
     (
@@ -72,6 +73,7 @@ export const billsView = (
       id: r.id,
       categoryId: r.categoryId,
       marked: r.marked === true,
+      carried: r.carried ?? null,
       name: r.name,
       dueDate: r.dueDate,
       paid,

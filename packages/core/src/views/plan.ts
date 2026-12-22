@@ -6,6 +6,7 @@ import {
   billedElsewhere,
   billRows,
   billTotalCents,
+  carriedBillRows,
   markedBillRows,
 } from "../budget/bills.ts";
 import { budgetFor } from "../budget/for-month.ts";
@@ -514,6 +515,7 @@ const planBuilder = (
     snapshot.categories.filter((c) => c.variability === "fixed").map((c) => c.id),
   );
   const marked = markedBillRows(snapshot, month, today);
+  const carried = carriedBillRows(snapshot, month, today);
   const taken = billedElsewhere([...billList.filter((b) => fixedIds.has(b.categoryId)), ...marked]);
   const own = new Map(budgetFor(snapshot, month).map((l) => [l.categoryId, l.plannedCents]));
   const lines = linesLessBills(snapshot, month, marked);
@@ -526,7 +528,7 @@ const planBuilder = (
   const billedPlan = sum(groups.map((g) => g.plannedCents));
   const editOf = planEdits(snapshot, month, billClaims(marked), shownTotal);
   const labels = cellLabels(snapshot.categories);
-  const loose = spentOutsideBills(counted, [...billList, ...marked]);
+  const loose = spentOutsideBills(counted, [...billList, ...marked, ...carried]);
   const kept = new Set(rest.transactions);
   const moved = new Set(
     snapshot.transactions.filter((t) => !kept.has(t)).map((t) => t.categoryId ?? ""),

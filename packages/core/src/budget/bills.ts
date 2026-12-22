@@ -1,6 +1,7 @@
+import { addDays, addMonths, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import { unpaidCents } from "../schedule/index.ts";
-import { type EntryDue, monthBills } from "./dues.ts";
+import { duesIn, type EntryDue, LONGEST_LATE_MONTHS, monthBills } from "./dues.ts";
 import { budgetFor } from "./for-month.ts";
 
 export interface BillPaid {
@@ -13,6 +14,7 @@ export interface BillRow {
   id: string;
   categoryId: string;
   marked?: true;
+  carried?: string;
   name: string;
   dueDate: IsoDate;
   planCents: number;
@@ -131,8 +133,43 @@ export const markedBillRows = (snapshot: Snapshot, month: IsoMonth, today: IsoDa
   );
 };
 
+export const carriedBillRows = (snapshot: Snapshot, month: IsoMonth, today: IsoDate) => {
+  const fixed = fixedIds(snapshot);
+  const names = new Map(snapshot.categories.map((c) => [c.id, c.name]));
+  const paidInMonth = new Set(
+    snapshot.transactions.filter((t) => monthOf(t.date) === month).map((t) => t.id),
+  );
+  const from = `${addMonths(month, -LONGEST_LATE_MONTHS)}-01`;
+  return duesIn(snapshot, from, addDays(`${month}-01`, -1), today).flatMap((due): BillRow[] => {
+    const payments = due.payments.filter((p) => paidInMonth.has(p.transactionId));
+    if (due.kind === "paycheck" || payments.length === 0) return [];
+    const marked = !fixed.has(due.entry.categoryId ?? "");
+    const id = marked ? due.entryId : (due.entry.categoryId as string);
+    const name = marked ? due.entry.name : (names.get(id) ?? id);
+    const row = rowFrom(snapshot, id, name, undefined, [{ ...due, payments }]);
+    const cents = 0 - sum(payments.map((p) => p.cents));
+    return [
+      {
+        ...row,
+        ...(marked ? { marked: true as const } : {}),
+        carried: `${due.entryId}@${due.dueOn}`,
+        planCents: cents,
+        paidCents: cents,
+        coveredCents: cents,
+        expectedCents: cents,
+        scheduledCents: 0,
+        late: false,
+      },
+    ];
+  });
+};
+
 export const billCardRows = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): BillRow[] =>
-  byDate([...billRows(snapshot, month, today), ...markedBillRows(snapshot, month, today)]);
+  byDate([
+    ...billRows(snapshot, month, today),
+    ...markedBillRows(snapshot, month, today),
+    ...carriedBillRows(snapshot, month, today),
+  ]);
 
 export const billsPaid = (
   snapshot: Snapshot,

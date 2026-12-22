@@ -1,6 +1,6 @@
-import { monthEnd, monthOf } from "../dates.ts";
+import { addMonths, monthEnd, monthOf } from "../dates.ts";
 import type { Snapshot, Transaction } from "../domain.ts";
-import { duesIn } from "./dues.ts";
+import { duesIn, LONGEST_LATE_MONTHS } from "./dues.ts";
 
 const isFixed = (snapshot: Snapshot): ((categoryId: string | null) => boolean) => {
   const ids = new Set(
@@ -18,7 +18,7 @@ const takenByBills = (snapshot: Snapshot): Map<string, number> => {
   const taken = new Map<string, number>();
   const dues = duesIn(
     snapshot,
-    `${monthOf(first)}-01`,
+    `${addMonths(monthOf(first), -LONGEST_LATE_MONTHS)}-01`,
     monthEnd(monthOf(snapshot.asOf)),
     snapshot.asOf,
   );

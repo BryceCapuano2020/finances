@@ -11,6 +11,8 @@ export const scheduleOf = (snapshot: Snapshot): ScheduleEntry[] => snapshot.sche
 export const countedEntries = (snapshot: Snapshot): ScheduleEntry[] =>
   scheduleOf(snapshot).filter(isCounted);
 
+export const LONGEST_LATE_MONTHS = 12;
+
 type Reader = (from: IsoDate, to: IsoDate) => EntryDue[];
 
 const readers = new WeakMap<Snapshot, Map<IsoDate, Reader>>();
