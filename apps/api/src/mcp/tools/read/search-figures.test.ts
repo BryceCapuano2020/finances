@@ -3,35 +3,34 @@ import { household, months, tx } from "../../../../test/household.ts";
 
 const TODAY = "2026-09-20";
 
-const dinners = () =>
-  household(TODAY, {
+// Splits and hiding are the owner's edits, stored beside the synced rows.
+const dinners = async () => {
+  const home = await household(TODAY, {
     transactions: [
-      tx("2026-09-02", -18_000, "dining", {
-        id: "split",
-        merchant: "Corner Market",
-        splits: [
-          { categoryId: "dining", amountCents: -10_000 },
-          { categoryId: "groceries", amountCents: -8_000 },
-        ],
-      }),
-      tx("2026-09-03", -90_000, "dining", { id: "hidden", countAsSpending: false }),
+      tx("2026-09-02", -18_000, "dining", { id: "split", merchant: "Corner Market" }),
+      tx("2026-09-03", -90_000, "dining", { id: "hidden", merchant: "Big Buy" }),
       ...months("2026-07", 3).map((m) =>
         tx(`${m}-01`, -1_000, "groceries", { merchant: "Corner Market" }),
       ),
     ],
   });
+  const lines = [
+    { categoryId: "dining", amountCents: -10_000 },
+    { categoryId: "groceries", amountCents: -8_000 },
+  ];
+  await home.db.batch([
+    home.db
+      .prepare("INSERT INTO transaction_splits (transaction_id, lines_json) VALUES ('split', ?)")
+      .bind(JSON.stringify(lines)),
+    home.db.prepare(
+      "INSERT INTO transaction_overrides (transaction_id, count_as_spending, updated_at) VALUES ('hidden', 0, '2026-09-20')",
+    ),
+  ]);
+  return home;
+};
 
 it("flags split and excluded rows without being asked for detail", async () => {
-  const { db, ask } = await dinners();
-  await db
-    .prepare("INSERT INTO transaction_splits (transaction_id, lines_json) VALUES ('split', ?)")
-    .bind(
-      JSON.stringify([
-        { categoryId: "dining", amountCents: -10_000 },
-        { categoryId: "groceries", amountCents: -8_000 },
-      ]),
-    )
-    .run();
+  const { ask } = await dinners();
   const { rows } = await ask("search_transactions", { ids: ["split", "hidden"] });
   expect(rows[0].splits).toHaveLength(2);
   expect(rows[1].count_as_spending).toBe(false);

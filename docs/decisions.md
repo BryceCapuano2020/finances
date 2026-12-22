@@ -357,6 +357,11 @@ Match Monarch.
 - Totals come from `categoryGroupsView` in core. A spending heading equals its Breakdown slice and the income heading equals the Cash flow figure. The rows under a heading add up to it by largest remainder.
 - A heading opens and closes by click, Enter and Space. `group=category` survives filter changes. Overview's All categories opens Transactions grouped. Recent's All transactions stays by day.
 
+## Assistant search (2026-12-21)
+
+- A search row says when it is split or excluded, and which rows it is linked to whatever its date.
+- A search gives `spent_total_cents`, the counted spending of every match, from the same lines as the Transactions totals.
+
 ## Menu choices are buttons (2026-12-20, issue 643, relayed by the lead)
 
 Match Monarch for now.
