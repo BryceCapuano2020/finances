@@ -1,18 +1,10 @@
 import type { Cents, NetWorthPoint } from "../domain.ts";
 
 export interface NotChange {
-  /** The part of the movement across the points that is not growth or loss. */
   cents: Cents;
-  /** Whether an old balance was found in the points and left out. */
   leftOutOld: boolean;
 }
 
-/**
- * Splits the movement across the points into what counts as change and what does not: the first
- * balance of an account that joins, the last of one that a twin replaces, and every move of an old
- * one. Any other account that leaves drops to zero.
- * A point with no split by account is never guessed about.
- */
 export const notChange = (
   points: NetWorthPoint[],
   old: ReadonlySet<string>,

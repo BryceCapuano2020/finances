@@ -20,6 +20,7 @@ export interface Account {
   balanceCents: Cents;
   updatedAt: IsoTimestamp;
   closedOn?: IsoDate;
+  replacedById?: string;
   mask?: string;
   officialName?: string;
   userName?: string;
@@ -200,7 +201,6 @@ export interface NetWorthPoint {
   date: IsoDate;
   assetsCents: Cents;
   liabilitiesCents: Cents;
-  /** Each account's balance on the day. Absent on a total that has no split by account. */
   accountCents?: Record<string, Cents>;
 }
 

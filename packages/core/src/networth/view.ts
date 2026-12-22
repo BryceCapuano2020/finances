@@ -25,11 +25,8 @@ export interface NetWorthView {
   currentCents: Cents;
   /** The shown current figure minus the shown start figure, so the three figures agree. */
   changeCents: Cents;
-  /** The day the change is measured from. */
   startDate: IsoDate;
-  /** The change covers only accounts with a current balance. */
   liveOnly: boolean;
-  /** Balances older than 3 days, by the day each was last checked. */
   old: OldBalance[];
 }
 
@@ -109,11 +106,10 @@ export const netWorthView = (
     today,
     lastCheck,
   );
-  const compared = moved ? points.slice(-held.length) : [];
   const excluded = notChange(
-    compared,
+    moved ? points.slice(-held.length) : [],
     new Set(stale.map((a) => a.id)),
-    replacedAccounts(compared, accounts),
+    replacedAccounts(accounts),
   );
   const first = moved ? held[0] : all.at(-1);
   const startCents = shownCents((first?.cents ?? 0) + excluded.cents, whole);

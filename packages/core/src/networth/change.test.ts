@@ -82,7 +82,10 @@ describe("netWorthView change when accounts join or leave", () => {
   it("does not count the last balance of an account that leaves", () => {
     const result = view(
       [point("2030-11-01", { bank: 7_000 }), point("2030-11-15", { linked: 7_000 })],
-      [{ ...account("bank", 7_000), closedOn: "2030-11-15" }, account("linked", 7_000)],
+      [
+        { ...account("bank", 7_000), closedOn: "2030-11-15", replacedById: "linked" },
+        account("linked", 7_000),
+      ],
     );
     expect(result.changeCents).toBe(0);
   });

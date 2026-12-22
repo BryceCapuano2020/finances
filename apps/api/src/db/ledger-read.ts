@@ -108,6 +108,14 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
   const accounts = () =>
     all(toAccount, "SELECT * FROM accounts WHERE source <> 'snaptrade' ORDER BY id");
 
+  const accountsWithReplacements = () =>
+    all(
+      toAccount,
+      `SELECT *, (SELECT MIN(plaid_account_id) FROM plaid_account_links l
+         WHERE l.monarch_account_id = accounts.id) AS replaced_by
+       FROM accounts WHERE source <> 'snaptrade' ORDER BY id`,
+    );
+
   const inWindow = (from: IsoDate, to: IsoDate) => {
     const { sql, params } = transactionPage({ from, to });
     return all(toTransaction, sql, ...params);
@@ -214,7 +222,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         storedSettings,
         view,
       ] = await Promise.all([
-        accounts(),
+        accountsWithReplacements(),
         allCategories(),
         inWindow(from, to),
         all(toBudgetLine, "SELECT * FROM budget_lines ORDER BY month, category_id"),

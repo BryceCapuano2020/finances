@@ -34,7 +34,6 @@ export interface LedgerWriter {
 
 export interface LedgerReader {
   snapshot(from: IsoDate, to: IsoDate): Promise<Snapshot>;
-  /** perAccount adds each account's balance to every point. */
   netWorth(
     from: IsoDate,
     to: IsoDate,

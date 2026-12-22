@@ -54,7 +54,6 @@ const clean = (text: string, institution: string): string =>
     institution,
   );
 
-/** The last four of the account number, from the field or the end of the name. */
 export const accountMask = (a: Pick<Account, "name" | "mask">): string | undefined => {
   const bare = a.name.replace(IMPORT_TAG, "");
   return a.mask || PAREN_MASK.exec(bare)?.[1] || PLAIN_MASK.exec(bare)?.[1] || undefined;

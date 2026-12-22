@@ -57,7 +57,6 @@ const rawBand = (...types: string[]): number =>
     .filter((a) => types.includes(a.type) && (a.type !== "credit" || a.balanceCents > 0))
     .reduce((s, a) => s + a.balanceCents, 0);
 
-/** A flat balance per account, so the demo marks the day the late account connects. */
 const demoSplit = (connectedLate: boolean): Record<string, number> =>
   Object.fromEntries(
     accounts
