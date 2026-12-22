@@ -13,9 +13,14 @@ export const watchLeaving = (page: EventTarget): (() => boolean) => {
     leaving = true;
   });
   for (const event of ["pageshow", "pointerdown", "keydown"])
-    page.addEventListener(event, () => {
-      leaving = false;
-    });
+    page.addEventListener(
+      event,
+      () => {
+        leaving = false;
+      },
+      // The key gate and open layers stop keys before they bubble.
+      { capture: true },
+    );
   return () => leaving;
 };
 

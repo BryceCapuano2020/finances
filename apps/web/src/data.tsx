@@ -133,7 +133,8 @@ const CLOCK_TICK_MS = 60_000;
 
 const recover = (error: unknown): boolean => {
   if (!shouldReloadPage(error, sessionStorage.getItem(RELOAD_KEY) === "1")) return false;
-  if (isLeaving()) return true;
+  // Not handled, so a page that stays after all shows its error with Retry.
+  if (isLeaving()) return false;
   sessionStorage.setItem(RELOAD_KEY, "1");
   window.location.reload();
   return true;
