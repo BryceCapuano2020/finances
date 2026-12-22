@@ -12,7 +12,14 @@ import {
   wholePlanOps,
 } from "@finances/core";
 import type { ChangeLog } from "../changes/capture.ts";
-import { budgetLines, type OpenMonth, openMonthOf, planMonths, writeDown } from "./budget.ts";
+import {
+  budgetLines,
+  editStatements,
+  type OpenMonth,
+  openMonthOf,
+  planMonths,
+  writeDown,
+} from "./budget.ts";
 import {
   checkExpected,
   type Expected,
@@ -21,7 +28,7 @@ import {
   isGuardFailure,
   previewOps,
 } from "./preview.ts";
-import { opCaptures, opStatements, readRows } from "./sql.ts";
+import { opCaptures, readRows } from "./sql.ts";
 
 export interface Grant {
   scopes: readonly string[];
@@ -112,7 +119,7 @@ export const commandRunner = (
     try {
       if (changeId === null) await db.batch(guards);
       else
-        await log.write(opCaptures(ops), opStatements(db, ops), {
+        await log.write(opCaptures(ops), editStatements(db, ops, budget), {
           id: changeId,
           first: [...down.statements, ...guards],
           ...(options.actor ? { actor: options.actor } : {}),

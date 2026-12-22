@@ -12,6 +12,8 @@
 - The change is then an ordinary change. It logs only lines whose amount changed, and undo takes back only those.
 - After undoing a first edit, the month shows the same amounts as before but keeps its own plan. It no longer follows a later change to the earlier month. This is given up on purpose.
 - A refused change or undo writes nothing down.
+- A copy or an amount that changes nothing is no change, and the month goes on following.
+- The shown amounts are written down only if the month still has no line at that moment, so writes sent together keep each other's edits.
 - Removing the last line stores it as zero, so the earlier plan does not come back.
 - Months that have not started follow the newest plan.
 - Merging a category renames its lines in every month, and writes nothing extra.
