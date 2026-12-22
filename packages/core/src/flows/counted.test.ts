@@ -32,9 +32,17 @@ describe("countedTransactions", () => {
 
 describe("isPersonTransfer", () => {
   it("is true for a person payment and false for income and own-account moves", () => {
-    const person = tx({ amountCents: 4_000, providerCategory: "TRANSFER_IN_OTHER_TRANSFER_IN" });
-    const payroll = tx({ amountCents: 320_000, providerCategory: "INCOME_WAGES" });
-    const own = tx({ amountCents: 5_000, providerCategory: "TRANSFER_IN_ACCOUNT_TRANSFER" });
+    const person = tx({
+      id: "a",
+      amountCents: 4_000,
+      providerCategory: "TRANSFER_IN_OTHER_TRANSFER_IN",
+    });
+    const payroll = tx({ id: "b", amountCents: 320_000, providerCategory: "INCOME_WAGES" });
+    const own = tx({
+      id: "c",
+      amountCents: 5_000,
+      providerCategory: "TRANSFER_IN_ACCOUNT_TRANSFER",
+    });
     expect([person, payroll, own].map(isPersonTransfer)).toEqual([true, false, false]);
   });
 });
