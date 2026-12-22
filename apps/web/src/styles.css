@@ -642,6 +642,10 @@ button.chip[aria-pressed="true"] {
   gap: var(--s1) var(--s2);
   font-weight: 400;
 }
+.not-listed .chip svg {
+  width: 12px;
+  height: 12px;
+}
 .accounts-grid .c-institution {
   width: 22%;
 }
