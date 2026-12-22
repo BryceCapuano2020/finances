@@ -9,6 +9,8 @@ const inputsOf = (snapshot: Snapshot): readonly unknown[] => [
   snapshot.transferPairs,
   snapshot.rejectedPairIds,
   snapshot.paybackLinks,
+  snapshot.rules,
+  snapshot.rules.length,
 ];
 
 export const perSnapshot = <T extends object>(

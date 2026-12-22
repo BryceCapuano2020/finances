@@ -47,6 +47,7 @@ describe("presentAccounts", () => {
         account("sav", { name: "Savings", mask: "1002" }),
       ],
       categories: [],
+      rules: [],
       transactions: [row("o", "chk", -25000, "Savings"), row("i", "sav", 25000, "Checking")],
     } as unknown as Snapshot;
     const pairs = findTransferPairs(presentAccounts(snap) as never);

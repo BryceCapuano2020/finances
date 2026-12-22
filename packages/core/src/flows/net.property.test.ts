@@ -38,7 +38,11 @@ describe("split lines", () => {
 
   it("net to the same amount as the unsplit parent", () => {
     holds(snapshotArb, ({ snapshot }) => {
-      const plain = noTransferKind(snapshot);
+      // One account, so nothing pairs by itself: a split filed by hand is kept out of pairing.
+      const plain = noTransferKind({
+        ...snapshot,
+        transactions: snapshot.transactions.map((t) => ({ ...t, accountId: "a0" })),
+      });
       const unsplit = {
         ...plain,
         transactions: plain.transactions.map(({ splits: _, ...t }) => t),

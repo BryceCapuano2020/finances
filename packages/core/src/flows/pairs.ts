@@ -1,4 +1,6 @@
 import { isTransfer } from "../categorize/category-kind.ts";
+import { matchesRule } from "../categorize/match.ts";
+import { categoryRuleId } from "../categorize/source.ts";
 import { daysBetween } from "../dates.ts";
 import type { Account, Category, Snapshot, Transaction, TransferPair } from "../domain.ts";
 import { perSnapshot } from "./memo.ts";
@@ -60,13 +62,34 @@ const hasTransferSignal = (
         t.counterparty.toLowerCase() !== optionalName(accounts.get(t.accountId))),
   );
 
+const ruled = (snapshot: Snapshot, t: Transaction): boolean =>
+  categoryRuleId(snapshot.rules, t) !== null ||
+  (t.amountCents > 0 &&
+    snapshot.rules.some((r) => r.actions.paybackCategoryId === t.categoryId && matchesRule(r, t)));
+
+// The owner or a rule said this row is spending or income, so only the owner may call it a move.
+// A split is always made by hand. A category the bank's code chose says nothing either way.
+const filedAsSpendingOrIncome = (
+  snapshot: Snapshot,
+  t: Transaction,
+  categories: Map<string, Category>,
+): boolean => {
+  const counts = (id: string | null) => {
+    const category = categories.get(id ?? "");
+    return category !== undefined && !isTransfer(category);
+  };
+  if (t.splits?.length) return t.splits.some((line) => counts(line.categoryId));
+  return counts(t.categoryId) && (t.categoryFromUser === true || ruled(snapshot, t));
+};
+
 const candidates = (snapshot: Snapshot, free: Transaction[]): Candidate[] => {
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
   const accounts = new Map(snapshot.accounts.map((a) => [a.id, a]));
   const ownNames = new Set(snapshot.accounts.map(ownName));
   const rejected = new Set(snapshot.rejectedPairIds ?? []);
-  const outflows = free.filter((t) => t.amountCents < 0);
-  const inflows = free.filter((t) => t.amountCents > 0);
+  const open = free.filter((t) => !filedAsSpendingOrIncome(snapshot, t, categories));
+  const outflows = open.filter((t) => t.amountCents < 0);
+  const inflows = open.filter((t) => t.amountCents > 0);
   const inflowsByCents = new Map<number, Transaction[]>();
   for (const into of inflows) {
     const same = inflowsByCents.get(into.amountCents) ?? [];

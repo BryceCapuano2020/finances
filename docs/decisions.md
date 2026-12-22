@@ -104,6 +104,7 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 - A past month opens as a month overview with no day selected, until a day is picked. The design gets a preview first.
 - Several paybacks can fill one charge up to its amount.
 - Auto-paired transfers and income rows skip the review queue. Rule-categorized rows still go to review.
+- (2026-12-21) Two rows are never paired as a transfer by themselves when the owner or a rule gave either one a spending or income category. A pair the owner confirmed still wins.
 
 ## Audit decisions, part 2 (2026-12-12)
 
