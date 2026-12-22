@@ -6,9 +6,9 @@ import {
   historyStart,
   includedFlexible,
   monthEnd,
-  overviewStrip,
   periodOf,
   planView,
+  roomFigures,
 } from "@finances/core";
 import { expect, it } from "vitest";
 import { household, months, tx } from "../../../../test/household.ts";
@@ -58,7 +58,6 @@ it("gives the figures the screens show, for any household", async () => {
     const screen = await ledger.snapshot(from, today);
     const period = periodOf("month", today);
     const flexible = comparePeriod(includedFlexible(screen), period, today, "usual", from);
-    const strip = overviewStrip(screen, period, today, [], exact);
     const flow = cashFlowViews(screen, `${month}-01`, monthEnd(month), today, exact).soFar.headline;
     const rate = flow.ratePercent === null ? null : flow.ratePercent / 100;
 
@@ -66,7 +65,7 @@ it("gives the figures the screens show, for any household", async () => {
       flexible_spent_cents: flexible.spentCents,
       usual_cents: flexible.referenceToDateCents,
       drift_cents: flexible.deltaCents,
-      net_worth_cents: strip.netWorthCents,
+      net_worth_cents: roomFigures(screen, today).wealth.netWorthCents,
       saved_cents: cashFlowViews(screen, period.start, period.end, today).soFar.headline.savedCents,
     });
     const plan = await ask("get_plan");
