@@ -51,6 +51,7 @@ interface Timeline {
   accountId: string;
   band: (cents: Cents) => WealthBand;
   start: IsoDate;
+  backfilled: boolean;
   changeDates: IsoDate[];
   valueAt: (date: IsoDate) => Cents | null;
 }
@@ -88,6 +89,7 @@ const buildTimeline = (
     accountId,
     band: (cents) => wealthBand(account, cents),
     start: backfill?.start ?? first.date,
+    backfilled: backfill !== null && backfill.start < first.date,
     changeDates: [
       ...known.map((b) => b.date),
       ...(closedOn ? [closedOn] : []),
@@ -165,6 +167,13 @@ export const netWorthSeries = (
       totals[timeline.band(cents)] += cents;
       byAccount[timeline.accountId] = cents;
     }
-    return { ...bandPoint(date, totals), ...split(byAccount) };
+    const backfilled = timelines.filter((t) => t.backfilled && t.start === date);
+    return {
+      ...bandPoint(date, totals),
+      ...split(byAccount),
+      ...(opts.perAccount && backfilled.length > 0
+        ? { backfilled: backfilled.map((t) => t.accountId) }
+        : {}),
+    };
   });
 };

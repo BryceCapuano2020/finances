@@ -15,6 +15,16 @@ const takesOver = (next: Account, old: Account, closedOn: string): boolean =>
   next.type === old.type &&
   sameNumberOrName(next, old);
 
+export const successorAccounts = (accounts: Account[]): Set<string> =>
+  new Set(
+    accounts.flatMap((old) => {
+      const { closedOn } = old;
+      if (!closedOn) return [];
+      if (old.replacedById) return [old.replacedById];
+      return accounts.filter((next) => takesOver(next, old, closedOn)).map((a) => a.id);
+    }),
+  );
+
 export const replacedAccounts = (accounts: Account[]): Set<string> =>
   new Set(
     accounts

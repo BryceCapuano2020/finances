@@ -4,7 +4,7 @@ import type { Account, Cents, IsoDate, NetWorthPoint } from "../domain.ts";
 import { shownCents, type ViewOptions } from "../views/rounding.ts";
 import { notChange } from "./change.ts";
 import { leftOutLine } from "./left-out.ts";
-import { replacedAccounts } from "./replaced.ts";
+import { replacedAccounts, successorAccounts } from "./replaced.ts";
 import { staleAccounts } from "./stale.ts";
 
 export type NetWorthRange = "1M" | "3M" | "6M" | "YTD" | "1Y" | "ALL";
@@ -86,11 +86,12 @@ export const netWorthView = (
     today,
     lastCheck,
   );
-  const excluded = notChange(
-    moved ? points.slice(-held.length) : [],
-    new Set(stale.map((a) => a.id)),
-    replacedAccounts(accounts),
-  );
+  const excluded = notChange(moved ? points.slice(-held.length) : [], {
+    old: new Set(stale.map((a) => a.id)),
+    replaced: replacedAccounts(accounts),
+    successors: successorAccounts(accounts),
+    imported: new Set(accounts.filter((a) => a.source === "monarch").map((a) => a.id)),
+  });
   const first = moved ? held[0] : all.at(-1);
   const startCents = shownCents((first?.cents ?? 0) + excluded.cents, whole);
   const currentCents = shownCents(all.at(-1)?.cents ?? 0, whole);

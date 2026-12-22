@@ -203,6 +203,7 @@ export interface NetWorthPoint {
   assetsCents: Cents;
   liabilitiesCents: Cents;
   accountCents?: Record<string, Cents>;
+  backfilled?: string[];
 }
 
 export interface NetWorthBandPoint extends NetWorthPoint {
