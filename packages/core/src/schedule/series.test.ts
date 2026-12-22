@@ -61,6 +61,34 @@ describe("two rents", () => {
     ]);
   });
 
+  it("keeps the months the sending bank is named on the rent its text names", () => {
+    const synced = { ...over, providerCategory: "TRANSFER_OUT_ACCOUNT_TRANSFER" };
+    const sent = { ...synced, rawDescription: "OAKLINE TRANSFER TO LEE PARK" };
+    const history = [
+      ...rows(on("01", [1, 2, 3]), -100_000, "Lee Park", sent),
+      ...rows(on("01", [4, 5, 6]), -100_000, "Oakline Bank", sent),
+      ...rows(on("01"), -103_000, "Jo Kim", synced),
+    ];
+    expect(
+      found(history)
+        .map((e) => [e.name, e.strength, e.anchor])
+        .sort(),
+    ).toEqual([
+      ["Jo Kim", "strong", "2030-07-01"],
+      ["Lee Park", "strong", "2030-07-01"],
+    ]);
+  });
+
+  it("reads one rent when the name alternates with the sender's", () => {
+    const synced = { ...over, providerCategory: "TRANSFER_OUT_ACCOUNT_TRANSFER" };
+    const sent = { ...synced, rawDescription: "OAKLINE SAVINGS TRANSFER TO LEE PARK" };
+    const history = [
+      ...rows(["2030-01-31", "2030-03-31", "2030-05-31"], -100_000, "Lee Park", sent),
+      ...rows(["2030-03-01", "2030-04-30"], -100_000, "Oakline Savings", sent),
+    ];
+    expect(found(history)).toMatchObject([{ cadence: { every: "month", interval: 1 } }]);
+  });
+
   it("counts an imported copy under another name once", () => {
     const synced = { ...over, providerCategory: "TRANSFER_OUT_ACCOUNT_TRANSFER" };
     const history = [

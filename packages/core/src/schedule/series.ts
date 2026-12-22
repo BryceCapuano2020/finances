@@ -3,7 +3,7 @@ import { sourceMerchantOf } from "../merchant/source.ts";
 import { median, SETTLES_PERCENT, within } from "./amounts.ts";
 import { daysApart } from "./days.ts";
 import { normalizePayee } from "./payee.ts";
-import { oneAfterAnother } from "./payers.ts";
+import { groupedWhere, tookOver } from "./payers.ts";
 
 export const STEADY_PERCENT = 10;
 const RENAME_PERCENT = 5;
@@ -113,7 +113,7 @@ const byNameAndText = (rows: Transaction[]): Transaction[][] => {
     const names = [...sharing].map(
       (key) => [key, paidAs.get(key) ?? []] as [string, Transaction[]],
     );
-    for (const [first, ...others] of oneAfterAnother(names)) {
+    for (const [first, ...others] of groupedWhere(names, tookOver)) {
       for (const other of others) join(first as string, other);
     }
   }

@@ -1,7 +1,7 @@
 import { daysBetween } from "../dates.ts";
 import type { Transaction } from "../domain.ts";
 import { within } from "./amounts.ts";
-import { carriersAmong, oneAfterAnother, payerOf } from "./payers.ts";
+import { carriersAmong, chargedInTheSameRounds, groupedWhere, payerOf, words } from "./payers.ts";
 import { type Series, STEADY_PERCENT, seriesOf } from "./series.ts";
 
 export const ONE_AT_A_TIME = /\brent\b|mortgage/i;
@@ -54,9 +54,17 @@ const onePerPayee = (rows: Transaction[]): Transaction[][] => {
     if (carriers.has(payerOf(t))) continue;
     paid.set(payerOf(t), [...(paid.get(payerOf(t)) ?? []), t]);
   }
-  const groups = oneAfterAnother([...paid]);
+  const apart = (a: Transaction[], b: Transaction[]) => !chargedInTheSameRounds(a, b);
+  const groups = groupedWhere([...paid], apart);
   if (groups.length < 2) return [rows];
-  return groups.map((names) => rows.filter((t) => names.includes(payerOf(t))));
+  const size = (names: string[]) => names.reduce((n, name) => n + (paid.get(name)?.length ?? 0), 0);
+  const largest = [...groups].sort((a, b) => size(b) - size(a))[0] as string[];
+  const groupOf = (t: Transaction) => {
+    if (!carriers.has(payerOf(t))) return groups.find((names) => names.includes(payerOf(t)));
+    const text = words(t.rawDescription);
+    return groups.find((names) => names.some((name) => text.includes(words(name)))) ?? largest;
+  };
+  return groups.map((names) => rows.filter((t) => groupOf(t) === names));
 };
 
 const oneAmountEach = (rows: Transaction[]): Transaction[][] => {

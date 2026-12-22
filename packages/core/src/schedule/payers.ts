@@ -1,5 +1,6 @@
 import type { Transaction } from "../domain.ts";
 import { sourceMerchantOf } from "../merchant/source.ts";
+import { daysApart } from "./days.ts";
 import { normalizePayee } from "./payee.ts";
 
 export const payerOf = (t: Transaction): string => normalizePayee(sourceMerchantOf(t));
@@ -11,21 +12,30 @@ export const tookOver = (a: Transaction[], b: Transaction[]): boolean => {
   return first.filter((t) => t.date >= start).length <= 1;
 };
 
-/** Names in groups where no two were ever paid side by side. */
-export const oneAfterAnother = <K>(names: [K, Transaction[]][]): K[][] => {
+const ROUND_DAYS = 10;
+
+/** Charged within days of each other more than once. */
+export const chargedInTheSameRounds = (a: Transaction[], b: Transaction[]): boolean =>
+  a.filter((t) => b.some((o) => Math.abs(daysApart(t.date, o.date)) <= ROUND_DAYS)).length > 1;
+
+/** Names in groups where every two may be one payer. */
+export const groupedWhere = <K>(
+  names: [K, Transaction[]][],
+  mayBeOne: (a: Transaction[], b: Transaction[]) => boolean,
+): K[][] => {
   const groups: [K, Transaction[]][][] = [];
   const byStart = [...names].sort((a, b) =>
     (a[1][0]?.date ?? "").localeCompare(b[1][0]?.date ?? ""),
   );
   for (const name of byStart) {
-    const home = groups.find((group) => group.every(([, rows]) => tookOver(rows, name[1])));
+    const home = groups.find((group) => group.every(([, rows]) => mayBeOne(rows, name[1])));
     if (home) home.push(name);
     else groups.push([name]);
   }
   return groups.map((group) => group.map(([key]) => key));
 };
 
-const words = (text: string) =>
+export const words = (text: string) =>
   ` ${text
     .toLowerCase()
     .split(/[^\p{L}]+/u)
