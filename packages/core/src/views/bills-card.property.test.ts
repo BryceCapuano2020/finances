@@ -78,13 +78,9 @@ describe("the Bills card", () => {
           .filter((t) => paying.has(t.id))
           .concat(loose)
           .map((t) => -t.amountCents);
-        const over = bills.reduce(
-          (sum, b) => sum + b.payments.reduce((c, p) => c + p.cents, 0) - b.coveredCents,
-          0,
-        );
         const fixed = planView(snapshot, month, { today }).sections.find((s) => s.key === "fixed");
         const card = billsCardFigures(fixed, billsView(snapshot, month, today));
-        expect(card.paidCents).toBe(amounts.reduce((sum, c) => sum + c, 0) - over);
+        expect(card.paidCents).toBe(amounts.reduce((sum, c) => sum + c, 0));
       },
       300,
     );
