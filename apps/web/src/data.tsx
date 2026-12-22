@@ -35,6 +35,7 @@ import { isLeaving, RELOAD_KEY, shouldReloadPage } from "./lib/reload.ts";
 import type { SyncStatus } from "./lib/syncStatus.ts";
 import { applyTxPatch, type TxPatch } from "./lib/transactionPatch.ts";
 import { createWriteTracker } from "./lib/writeTracker.ts";
+import { loadOpened } from "./rooms.tsx";
 import { readLocation } from "./router.ts";
 import { inBackground } from "./telemetry/index.ts";
 
@@ -257,9 +258,13 @@ export const DataProvider = ({
     savedFilterReads.next(); // a read started before this reload must not land on the new data
     current.current = null;
     setState({ status: "loading" });
-    takeLoad().then(
-      (data) => {
-        sessionStorage.removeItem(RELOAD_KEY);
+    const shown = loadOpened(readLocation()).then(
+      () => true,
+      () => false,
+    );
+    Promise.all([takeLoad(), shown]).then(
+      ([data, opened]) => {
+        if (opened) sessionStorage.removeItem(RELOAD_KEY);
         pristine.current = data;
         shownBackfill.current = data.backfill;
         commit(data);

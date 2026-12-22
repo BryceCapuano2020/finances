@@ -7,7 +7,6 @@ import { Lazy, lazyPart } from "./components/lazyPart.tsx";
 import { connectRequestId } from "./lib/connections.ts";
 import { installKeyGate } from "./lib/keyGate.ts";
 import { isOauthReturn } from "./lib/plaidLinkStash.ts";
-import { isLeaving, reloadOnceOnline } from "./lib/reload.ts";
 import { loadRoom, roomOf } from "./rooms.tsx";
 import { readLocation } from "./router.ts";
 import { initTelemetry } from "./telemetry/index.ts";
@@ -19,14 +18,6 @@ if (!root) throw new Error("Missing #root");
 
 installKeyGate();
 initTelemetry();
-
-window.addEventListener("vite:preloadError", (event) => {
-  event.preventDefault();
-  if (isLeaving()) return;
-  const reload = () =>
-    reloadOnceOnline(navigator.onLine, sessionStorage, () => window.location.reload());
-  if (!reload()) window.addEventListener("online", reload, { once: true });
-});
 
 const requestId = connectRequestId(window.location.pathname);
 
