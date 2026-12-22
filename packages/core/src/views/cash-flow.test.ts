@@ -514,4 +514,24 @@ describe("cashFlowViews a loss", () => {
     const ribbons = soFar.chart.links.filter((l) => l.source === "fromSavings");
     expect(ribbons.map((l) => l.shownCents)).toEqual([50_000, 60_000, 40_000]);
   });
+
+  it("shows a ribbon that is a group's only source as the group's figure", () => {
+    const cents = ledger({
+      asOf: "2026-12-15",
+      categories: [
+        category({ id: "rent", group: "Home" }),
+        category({ id: "dining", group: "Food", variability: "flexible" }),
+        category({ id: "pay", kind: "income", group: "Income" }),
+      ],
+      transactions: [
+        tx({ id: "p1", amountCents: 100_040, categoryId: "pay", date: "2026-12-01" }),
+        spend("r1", "2026-12-02", 150_060, "rent"),
+        spend("d1", "2026-12-02", 60_045, "dining"),
+      ],
+    });
+    const { soFar } = cashFlowViews(cents, "2026-12-01", "2026-12-31", "2026-12-15");
+    const ribbons = soFar.chart.links.filter((l) => l.source === "fromSavings");
+    expect(ribbons.map((l) => l.shownCents)).toEqual([50_100, 60_000]);
+    expect(soFar.saved.amountCents).toBe(110_100);
+  });
 });

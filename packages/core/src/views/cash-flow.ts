@@ -121,6 +121,34 @@ const savedShown = (savedCents: number): SavedShown => ({
 });
 
 /**
+ * The shown figures of the ribbons out of From savings, which add up to its row. A ribbon that is
+ * all of a group shows the group's figure, and a ribbon shared with income takes the rest.
+ */
+const savingsRibbons = (
+  ribbons: { cents: number; groupShownCents: number | undefined }[],
+  whole: boolean,
+  rowCents: number | undefined,
+): number[] => {
+  const shared = ribbons.filter((r) => r.groupShownCents === undefined);
+  const fixed = sumCents(ribbons.map((r) => r.groupShownCents ?? 0));
+  const rest = rowCents === undefined ? -1 : rowCents - fixed;
+  // With no shared ribbon to take a spare dollar, the row still wins.
+  if (shared.length === 0 || rest < 0) {
+    return apportionShown(
+      ribbons.map((r) => r.groupShownCents ?? r.cents),
+      whole,
+      rowCents,
+    );
+  }
+  const split = apportionShown(
+    shared.map((r) => r.cents),
+    whole,
+    rest,
+  );
+  return ribbons.map((r) => r.groupShownCents ?? split.shift() ?? 0);
+};
+
+/**
  * The shown figure of every row in one flow. Income, group and net-in rows are apportioned
  * together, so Income minus Spent is Saved, and each group's categories add up to the group.
  * Income and net-in rows are money in, so they come out positive. Groups and categories are
@@ -248,10 +276,13 @@ const modeView = (
     );
     const landedOf = (l: FlowLink) =>
       projected ? l.valueCents : (landedLinks.get(`${l.source}>${l.target}`) ?? 0);
-    // The ribbons out of From savings add up to its row, one or many.
     const drawnFromSavings = view.links.filter((l) => l.source === "fromSavings");
-    const split = apportionShown(
-      drawnFromSavings.map(landedOf),
+    const split = savingsRibbons(
+      drawnFromSavings.map((l) => ({
+        cents: landedOf(l),
+        groupShownCents:
+          landedOf(l) === landedValue.get(l.target) ? landedRows.get(l.target) : undefined,
+      })),
       whole,
       landedRows.get("fromSavings"),
     );
