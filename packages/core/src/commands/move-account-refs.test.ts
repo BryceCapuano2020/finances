@@ -39,3 +39,22 @@ describe("move_account_refs", () => {
     expect(store.plan(moveAccountRefs, { ...input, rule_ids: ["no"], filter_ids: [] })).toEqual([]);
   });
 });
+
+describe("move_account_refs on the schedule", () => {
+  it("moves only an entry still in the old account", () => {
+    const store = memoryStore({
+      schedule_entries: [
+        { id: "e1", account_id: "monarch:chk" },
+        { id: "e2", account_id: "plaid:other" },
+      ],
+    });
+    store.run(moveAccountRefs, {
+      moves: input.moves,
+      rule_ids: [],
+      filter_ids: [],
+      schedule_ids: ["e1", "e2"],
+    });
+    expect(store.get("schedule_entries", { id: "e1" })?.account_id).toBe("plaid:chk");
+    expect(store.get("schedule_entries", { id: "e2" })?.account_id).toBe("plaid:other");
+  });
+});

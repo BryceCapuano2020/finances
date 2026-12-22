@@ -18,7 +18,7 @@ import {
   reportRows,
   usedTwice,
 } from "./merge-transactions.ts";
-import { type Command, refused } from "./types.ts";
+import { type Command, type Op, refused } from "./types.ts";
 
 export interface MergeAccounts extends Omit<MergeTransactions, "on_conflict"> {
   from_account: string;
@@ -27,6 +27,7 @@ export interface MergeAccounts extends Omit<MergeTransactions, "on_conflict"> {
   flagged: string[];
   left_in_from: number;
   tied: number;
+  schedule_ids?: string[];
 }
 
 export const mergeAccountsArgs: Args = {
@@ -39,7 +40,11 @@ export const mergeAccountsArgs: Args = {
   tied: { kind: "integer", min: 0 },
   pair_ids: ids,
   link_ids: ids,
+  schedule_ids: { ...ids, optional: true },
 };
+
+const scheduleRefs = ({ schedule_ids = [] }: MergeAccounts) =>
+  schedule_ids.map((id) => ({ table: "schedule_entries", key: { id } }));
 
 const touched = (input: MergeAccounts) => [...new Set([...idsOf(input.pairs), ...input.moved])];
 
@@ -61,6 +66,7 @@ export const mergeAccounts: Command<MergeAccounts> = {
     { table: "accounts", key: { id: input.into_account } },
     ...stateReads(touched(input)),
     ...linkReads(input.pair_ids, input.link_ids),
+    ...scheduleRefs(input),
   ],
   accounts: (_, input) => [input.from_account, input.into_account],
 
@@ -84,7 +90,9 @@ export const mergeAccounts: Command<MergeAccounts> = {
       );
     const stray = input.moved.find((id) => states.get(id)?.row?.account_id !== input.from_account);
     if (stray) return refused("invalid_input", `${stray} is not in the from account`);
-    const links = linksOf(rows.slice(2 + STATE_WIDTH * ids.length), input.pair_ids.length);
+    const scheduleAt = rows.length - scheduleRefs(input).length;
+    const linked = rows.slice(2 + STATE_WIDTH * ids.length, scheduleAt);
+    const links = linksOf(linked, input.pair_ids.length);
     const steps = emptySteps();
     const results = mergePairs(input.pairs, states, links, "keep", now, steps);
     const flagged = new Set(input.flagged);
@@ -97,6 +105,11 @@ export const mergeAccounts: Command<MergeAccounts> = {
       });
       if (flagged.has(id)) flagUnmatched(states.get(id), id, steps);
     }
+    const scheduled = scheduleRefs(input).flatMap(({ table, key }, i): Op[] =>
+      rows[scheduleAt + i]?.account_id === input.from_account
+        ? [{ kind: "update", table, key, values: { account_id: input.into_account } }]
+        : [],
+    );
     const counts = {
       merged: input.pairs.length,
       moved: input.moved.length,
@@ -105,7 +118,10 @@ export const mergeAccounts: Command<MergeAccounts> = {
     };
     return {
       ok: true,
-      plan: { ops: orderedOps(steps), report: [{ counts }, ...reportRows(results)] },
+      plan: {
+        ops: [...orderedOps(steps), ...scheduled],
+        report: [{ counts }, ...reportRows(results)],
+      },
     };
   },
 };

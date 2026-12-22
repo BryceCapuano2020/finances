@@ -1,5 +1,6 @@
 import type { SinkingFund, TransactionQuery } from "@finances/core";
 import { byKey, type ChangeLog, capture } from "./changes/index.ts";
+import { moveScheduleCategory } from "./write/schedule-category.ts";
 
 type MergeOutcome = "merged" | "same" | "missing" | "kind";
 
@@ -39,6 +40,7 @@ const captures = (from: string, into: string) => [
   capture("rules", "SELECT id AS k0 FROM rules"),
   capture("budget_settings", "SELECT id AS k0 FROM budget_settings"),
   capture("saved_filters", "SELECT id AS k0 FROM saved_filters"),
+  capture("schedule_entries", "SELECT id AS k0 FROM schedule_entries WHERE category_id = ?", from),
   capture(
     "category_merges",
     "SELECT from_id AS k0 FROM category_merges WHERE into_id = ? UNION SELECT ?",
@@ -145,6 +147,7 @@ export const ledgerCategoryMerge = (db: D1Database, log: ChangeLog): LedgerCateg
         ),
         update("DELETE FROM budget_lines WHERE category_id = ?", fromId),
         ...(await rewrites(fromId, intoId)),
+        moveScheduleCategory(db, fromId, intoId),
         update("UPDATE category_merges SET into_id = ? WHERE into_id = ?", intoId, fromId),
         update(
           "INSERT OR REPLACE INTO category_merges (from_id, into_id) VALUES (?, ?)",
