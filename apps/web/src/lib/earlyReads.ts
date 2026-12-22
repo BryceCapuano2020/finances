@@ -1,4 +1,4 @@
-export interface EarlyRead {
+interface EarlyRead {
   response: Promise<Response>;
   abort: () => void;
   at: number;
