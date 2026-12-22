@@ -33,7 +33,7 @@ const pair = s.obj({
 export const findDuplicates = readTool({
   name: "find_duplicates",
   title: "Find duplicates",
-  description: `Pairs same-amount rows within window_days, in one account or between two. Keeps the bank-feed row. In one account the pairs are the Duplicates screen's: sure, or tied when not sure (several best pairings, a row added_by_hand, or a bank row dated after the import ends). Between two accounts, sure: one best pairing, names agree. likely: names differ. tied: many best pairings or added_by_hand. tied_with lists rivals. Without from and to, only_other counts all unpaired rows. ${THIRD_PARTY_TEXT}`,
+  description: `Pairs same-amount rows within window_days, in one account or between two. Keeps the bank-feed row. In one account the pairs are the Duplicates screen's: sure, or tied when not sure (several best pairings, a row added_by_hand, or a bank row dated after the import ends). Between two accounts, sure: one best pairing, names agree. likely: names differ. tied: several best pairings, or a row added_by_hand. tied_with lists rivals. Without from and to, only_other counts all unpaired rows. ${THIRD_PARTY_TEXT}`,
   input: s.obj({
     account: s.str(),
     other_account: s.opt(s.str()),

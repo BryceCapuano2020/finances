@@ -51,7 +51,6 @@ const row = s.obj({
   category_confidence: s.opt(s.str()),
   category_from_user: s.opt(s.bool()),
   count_as_spending: s.opt(s.bool()),
-  never_posted: s.opt(s.bool()),
   splits: s.opt(
     s.arr(
       s.obj({
@@ -121,11 +120,11 @@ const toRow = (snapshot: Snapshot, detailed: boolean) => {
     tag_ids: t.tagIds ?? [],
     reviewed: t.reviewed,
     pending: t.pending,
-    ...(unposted.has(t.id) ? { never_posted: true } : {}),
     ...(t.notes === "" ? {} : { notes: t.notes }),
     ...pairsOf(snapshot, t.id),
     // A split or excluded charge does not count as its row reads, so both always show.
     ...(t.countAsSpending === undefined ? {} : { count_as_spending: t.countAsSpending }),
+    ...(unposted.has(t.id) ? { count_as_spending: false } : {}),
     ...(t.splits
       ? {
           splits: t.splits.map((l) => ({
@@ -162,7 +161,7 @@ const resolveAll = (
 export const searchTransactions = readTool({
   name: "search_transactions",
   title: "Search transactions",
-  description: `Finds transactions by text, account, category, tag, amount, date, direction and review state, newest first. For totals use spent_total_cents. Accounts, categories and tags take an id or name. ${THIRD_PARTY_TEXT}`,
+  description: `Finds transactions by text, account, category, tag, amount, date, direction and review state, newest first. For a total, use spent_total_cents instead of adding rows. Accounts, categories and tags take an id or name. ${THIRD_PARTY_TEXT}`,
   input,
   output: s.obj({
     currency: s.str(),

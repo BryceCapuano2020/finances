@@ -6304,9 +6304,6 @@
                 "count_as_spending": {
                   "type": "boolean"
                 },
-                "never_posted": {
-                  "type": "boolean"
-                },
                 "splits": {
                   "type": "array",
                   "items": {
