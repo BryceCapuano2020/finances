@@ -41,6 +41,7 @@ const WealthTable = ({ timeline, range }: { timeline: Timeline; range: NetWorthR
       otherCents: 0,
       debtCents: 0,
       netWorthCents: 0,
+      split: false,
     },
     timeline,
   );
@@ -70,7 +71,7 @@ const WealthTable = ({ timeline, range }: { timeline: Timeline; range: NetWorthR
                 ) : null}
               </th>
               {wealthRows(day, timeline).map((r) => (
-                <td key={r.key}>{formatDollars(r.cents)}</td>
+                <td key={r.key}>{r.cents === null ? "" : formatDollars(r.cents)}</td>
               ))}
             </tr>
           ))}

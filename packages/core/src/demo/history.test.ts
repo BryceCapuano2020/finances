@@ -126,7 +126,7 @@ describe("demo wealth bands", () => {
     const t = wealthTimeline(demoNetWorth(true), demoAccounts(), DEMO_TODAY, "1Y");
     expect(t.days.at(-1)?.netWorthCents).toBe(16_778_500);
     expect(t.days).toHaveLength(366);
-    expect(t.hasOther).toBe(false);
+    expect(t.bands).not.toContain("other");
     for (const d of t.days)
       expect(d.cashCents + d.investmentsCents + d.otherCents + d.debtCents).toBe(d.netWorthCents);
   });

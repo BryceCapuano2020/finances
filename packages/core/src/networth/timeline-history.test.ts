@@ -102,8 +102,9 @@ describe("imported totals followed by accounts", () => {
   });
 
   it("leaves the table cells empty for early dates", () => {
-    const rows = wealthTableRows(t.days, "ALL");
+    const rows = wealthTableRows(t.days, "1M");
     expect(rows.at(-1)?.split).toBe(false);
+    expect(wealthRows(rows.at(-1)!, t).map((r) => r.cents)).toEqual([null, null, null, 22_000]);
   });
 });
 
@@ -162,6 +163,7 @@ describe("a range that starts after the split", () => {
   const points = [
     imported("2030-09-01", 20_000),
     split("2030-10-01", 1_000, 5_000),
+    split("2030-11-01", 1_000, 0),
     split("2030-11-20", 1_000, 0),
     split(TODAY, 1_000, 0),
   ];
