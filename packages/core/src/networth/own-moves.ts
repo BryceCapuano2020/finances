@@ -5,9 +5,10 @@ import type {
   OwnTransfer,
   ShownLeg,
   ShownTransfer,
+  Transaction,
   TransferLeg,
 } from "../domain.ts";
-import { type Reading, readEarly } from "./read-early.ts";
+import { type Reading, type Rows, readEarly, rowsByAccount } from "./read-early.ts";
 import { takeovers, withTakenOver } from "./replaced.ts";
 
 type Readings = Map<string, Reading[]>;
@@ -29,7 +30,7 @@ const readings = (
 
 const shownOn = (
   own: Reading[],
-  rows: Reading[],
+  rows: Rows,
   date: IsoDate,
   end: IsoDate,
   joins: boolean,
@@ -37,9 +38,7 @@ const shownOn = (
   const i = own.findIndex((r) => r.date >= date);
   const [prior, at, next] = [own[i - 1], own[i], own[i + 1]];
   if (!at) return date;
-  const early =
-    at.date === date &&
-    (next ? readEarly(rows, at, next) : prior !== undefined && readEarly(rows, prior, at));
+  const early = at.date === date && readEarly(rows, prior, at, next);
   if (!early) return i === 0 && joins ? "" : date;
   if (next) return next.date;
   return at.date < end ? date : "";
@@ -49,6 +48,7 @@ export const ownMoves = <P extends NetWorthPoint>(
   points: P[],
   accounts: Account[],
   transfers: OwnTransfer[],
+  transactions: Transaction[],
   carried: (id: string, date: IsoDate) => boolean,
   switched: IsoDate,
 ): P[] => {
@@ -56,12 +56,7 @@ export const ownMoves = <P extends NetWorthPoint>(
   if (!last) return points;
   const held = readings(points, carried);
   const replaced = takeovers(accounts);
-  const rows = new Map<string, Reading[]>();
-  for (const { accountId, date, cents } of transfers.flatMap((t) => [t.out, t.into])) {
-    const own = rows.get(accountId);
-    if (own) own.push({ date, cents });
-    else rows.set(accountId, [{ date, cents }]);
-  }
+  const rowsOf = rowsByAccount(transactions, transfers);
   const imported = new Set(accounts.filter((a) => a.source === "monarch").map((a) => a.closedOn));
   const joinsOn = (chain: string[]): IsoDate => {
     const [first = ""] = chain.map((id) => held.get(id)?.[0]?.date ?? "").sort();
@@ -74,7 +69,7 @@ export const ownMoves = <P extends NetWorthPoint>(
     if (holder === undefined) return null;
     const own = held.get(holder) ?? [];
     const since = joinsOn(chain);
-    const day = shownOn(own, rows.get(leg.accountId) ?? [], leg.date, last.date, since !== "");
+    const day = shownOn(own, rowsOf(leg.accountId), leg.date, last.date, since !== "");
     return { accountId: holder, date: leg.date, cents: leg.cents, shown: day, since };
   };
   const moves = transfers.flatMap((t): ShownTransfer[] => {

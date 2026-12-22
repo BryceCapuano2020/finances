@@ -21,7 +21,7 @@ import { investmentFlows } from "../sources/plaid/flows.ts";
 import { prices } from "../sources/tiingo/index.ts";
 import type { RecurringDecision } from "./ledger-edit-daily.ts";
 import {
-  backfillTransactionsSql,
+  netWorthTransactionsSql,
   balancesSql,
   type OwnTransferRow,
   ownTransfersSql,
@@ -210,7 +210,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
       const [accountRows, balances, transactions, transfers] = await Promise.all([
         accountsWithReplacements(),
         all(toDatedBalance, balancesSql),
-        all(toTransaction, backfillTransactionsSql(transactionSelect), from),
+        all(toTransaction, netWorthTransactionsSql(transactionSelect), from),
         perAccount || backfill ? all((r: OwnTransferRow) => r, ownTransfersSql) : [],
       ]);
       const shown = accountRows.filter((a) => !a.hidden);

@@ -18,12 +18,14 @@ const accountArb = fc.record({
   opening: fc.integer({ min: -100_000, max: 100_000 }),
   wait: fc.integer({ min: 0, max: 6 }),
 });
+const chargeArb = fc.oneof(fc.constant(0), fc.integer({ min: -50_000, max: 50_000 }));
 const moveArb = fc.record({
   from: fc.nat(3),
   to: fc.nat(3),
   cents: fc.integer({ min: 1, max: 50_000 }),
   sent: fc.integer({ min: 0, max: LAST }),
   travel: fc.integer({ min: 0, max: 3 }),
+  spent: fc.tuple(chargeArb, chargeArb),
 });
 const shapeArb = fc.constantFrom(
   "linked only" as const,
@@ -45,7 +47,7 @@ const linked = (id: string, balanceCents: number, type: Account["type"]): Accoun
 });
 
 describe("own money moves across a switch from imported history", () => {
-  it("leaves the net worth change at zero", () => {
+  it("leaves only the ordinary charges in the net worth change", () => {
     fc.assert(
       fc.property(
         shapeArb,
@@ -59,7 +61,7 @@ describe("own money moves across a switch from imported history", () => {
             id: `a${i}`,
             join: i === 0 || r.wait === 0 ? switched : switched + r.wait,
           }));
-          const transfers = moves.flatMap((m) => {
+          const made = moves.flatMap((m) => {
             const [from, to] = [household[m.from], household[m.to]];
             if (!from || !to || from === to) return [];
             const later = from.join > switched || to.join > switched;
@@ -68,14 +70,18 @@ describe("own money moves across a switch from imported history", () => {
             const arrived = Math.min(LAST, sent + m.travel);
             const inTransit = sent <= switched && arrived >= switched && sent < arrived;
             if (shape === "matched copies" && inTransit) return [];
-            return [
-              {
-                out: { accountId: from.id, date: day(sent), cents: -m.cents },
-                into: { accountId: to.id, date: day(arrived), cents: m.cents },
-              },
-            ];
+            const out = { accountId: from.id, date: day(sent), cents: -m.cents };
+            const into = { accountId: to.id, date: day(arrived), cents: m.cents };
+            return [{ out, into, spent: m.spent }];
           });
-          const legs = transfers.flatMap((t) => [t.out, t.into]);
+          const transfers = made.map(({ out, into }) => ({ out, into }));
+          const charges = made
+            .flatMap(({ out, into, spent }) => [
+              { ...out, cents: spent[0] },
+              { ...into, cents: spent[1] },
+            ])
+            .filter((c) => c.cents !== 0);
+          const legs = [...transfers.flatMap((t) => [t.out, t.into]), ...charges];
           const held = (id: string, opening: number, n: number) =>
             legs
               .filter((l) => l.accountId === id && l.date <= day(n))
@@ -148,7 +154,15 @@ describe("own money moves across a switch from imported history", () => {
             { backfill, liveEnd: true, perAccount: true },
           );
           const view = netWorthView(points, accounts, TODAY, "ALL", { whole: false });
-          expect(view.changeCents).toBe(0);
+          const counts = (c: (typeof charges)[number]) => {
+            const at = household.find((a) => a.id === c.accountId);
+            if (!at || c.date <= day(0)) return false;
+            if (at.join === switched) return shape !== "matched copies" || c.date !== day(switched);
+            const drawnBack = backfill && at.type !== "investment";
+            return c.date > day(drawnBack ? switched : at.join);
+          };
+          const spent = charges.filter(counts).reduce((sum, c) => sum + c.cents, 0);
+          expect(view.changeCents).toBe(spent);
         },
       ),
       { numRuns: 3000 },

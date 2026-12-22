@@ -204,3 +204,23 @@ describe("net worth change between accounts held for the whole range", () => {
     expect(got.points.find((p) => p.date === START)?.accountCents?.checking).toBe(11_599);
   });
 });
+
+describe("net worth change when a joined account spends a transfer the day it arrives", () => {
+  const link = "2030-11-20";
+  const balances = (date: string) => [
+    ...steps("checking", START, [START, 2_000_000], [date, 1_950_000]),
+    ...steps("savings", link, [link, 100_000]),
+  ];
+
+  for (const backfill of [true, false])
+    for (const type of ["cash", "investment"] as const)
+      for (const date of [TODAY, "2030-12-01"])
+        it(`shows the bill (backfill ${backfill}, ${type}, ${date})`, () => {
+          const accounts = [account("checking", 1_950_000), account("savings", 100_000, { type })];
+          const moved = [move("checking", "savings", 50_000, date)];
+          const charges = [row("bill", "savings", date, -50_000)];
+          expect(view(accounts, balances(date), moved, { backfill, charges }).changeCents).toBe(
+            -50_000,
+          );
+        });
+});

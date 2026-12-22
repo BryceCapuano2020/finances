@@ -16,11 +16,17 @@ export const balancesSql = `
   SELECT account_id, date, balance_cents FROM account_balances
   ORDER BY date, account_id`;
 
-export const backfillTransactionsSql = (transactionSelect: string) => `${transactionSelect}
-  JOIN accounts a ON a.id = t.account_id AND a.type IN ('cash', 'credit')
-  JOIN (SELECT account_id, MIN(date) AS first_date FROM account_balances GROUP BY account_id) f
-    ON f.account_id = t.account_id
-  WHERE t.pending = 0 AND t.date >= ? AND t.date <= f.first_date
+const OWN_TRANSFER_ACCOUNTS = `
+  SELECT x.account_id FROM transfer_pairs p
+  JOIN transactions x ON x.id IN (p.out_id, p.in_id)
+  WHERE p.dismissed = 0`;
+
+export const netWorthTransactionsSql = (transactionSelect: string) => `${transactionSelect}
+  LEFT JOIN accounts a ON a.id = t.account_id AND a.type IN ('cash', 'credit')
+  LEFT JOIN (SELECT account_id, MIN(date) AS first_date FROM account_balances GROUP BY account_id) f
+    ON f.account_id = a.id
+  WHERE t.pending = 0 AND t.date >= ?
+    AND (t.date <= f.first_date OR t.account_id IN (${OWN_TRANSFER_ACCOUNTS}))
   ORDER BY t.date, t.id`;
 
 export interface OwnTransferRow {

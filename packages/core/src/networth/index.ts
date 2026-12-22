@@ -41,6 +41,7 @@ export {
 import { type BackfillPlan, isBackfillBlocked, planBackfill, switchDate } from "./backfill.ts";
 import { upperBound } from "./bisect.ts";
 import { ownMoves } from "./own-moves.ts";
+import { rowsByAccount } from "./read-early.ts";
 import { smoothDips } from "./smooth.ts";
 import { type WealthBand, wealthBand } from "./timeline.ts";
 
@@ -110,11 +111,12 @@ const buildTimelines = (input: NetWorthInput, from: IsoDate, backfill: boolean):
   const switched = switchDate(input.accounts, input.balances);
   const start = from > switched ? from : switched;
   const accountsById = new Map(input.accounts.map((a) => [a.id, a]));
+  const rowsOf = rowsByAccount(input.transactions, input.transfers ?? []);
   return [...groupByAccount(input.balances)].flatMap(([accountId, known]) => {
     const account = accountsById.get(accountId);
     const plan = blocked
       ? null
-      : planBackfill(account, known, input.transactions, input.transfers ?? [], start);
+      : planBackfill(account, known, rowsOf(accountId), input.transactions, start);
     const timeline = buildTimeline(accountId, account, known, plan);
     return timeline ? [timeline] : [];
   });
@@ -187,5 +189,6 @@ export const netWorthSeries = (
   const carried = new Map(timelines.map((t) => [t.accountId, t.carriedAt]));
   const isCarried = (id: string, date: IsoDate) => Boolean(carried.get(id)?.(date));
   const switched = switchDate(input.accounts, input.balances);
-  return ownMoves(points, input.accounts, input.transfers ?? [], isCarried, switched);
+  const { accounts, transactions, transfers = [] } = input;
+  return ownMoves(points, accounts, transfers, transactions, isCarried, switched);
 };

@@ -62,6 +62,29 @@ describe("netWorth", () => {
     expect(plain.some((p) => p.transfers)).toBe(false);
   });
 
+  it.each([
+    ["a charge beside it", [["bill", -50]], 250, "2026-01-09"],
+    ["a charge that spends it", [["bill", -200]], 0, "2026-01-08"],
+  ] as const)("dates a transfer by every row of its day, with %s", async (_, extra, end, shown) => {
+    const ledger = await seed();
+    const row = (id: string, accountId: string, amountCents: number) =>
+      makeTransaction({ id, accountId, date: "2026-01-08", amountCents });
+    await ledger.upsertTransactions([
+      row("out", "a1", -200),
+      row("in", "a2", 200),
+      ...extra.map(([id, cents]) => row(id, "a2", cents)),
+    ]);
+    await ledger.recordBalances([balance("a1", "2026-01-01", 1_200)]);
+    await ledger.recordBalances([balance("a2", "2026-01-05", 100)]);
+    await ledger.recordBalances([balance("a2", "2026-01-08", end === 0 ? 100 : 50)]);
+    await ledger.recordBalances([balance("a2", "2026-01-09", end === 0 ? 100 : 250)]);
+    await ledger.replaceAutoTransferPairs([
+      { id: "p", outId: "out", inId: "in", confirmed: false },
+    ]);
+    const split = await ledger.netWorth("2026-01-01", "2026-01-12", { perAccount: true });
+    expect(split.flatMap((p) => p.transfers ?? []).map((t) => t.into.shown)).toEqual([shown]);
+  });
+
   it("counts each row in one transfer only, the owner's pair first", async () => {
     const ledger = await seed();
     const row = (id: string, accountId: string, amountCents: number) =>

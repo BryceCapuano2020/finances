@@ -16,34 +16,41 @@ const accountArb = fc.record({
   join: fc.integer({ min: 0, max: 8 }),
   gone: fc.constantFrom("here" as const, "stale" as const, "removed" as const),
 });
+const chargeArb = fc.oneof(fc.constant(0), fc.integer({ min: -50_000, max: 50_000 }));
 const moveArb = fc.record({
   from: fc.nat(3),
   to: fc.nat(3),
   cents: fc.integer({ min: 1, max: 50_000 }),
   out: fc.integer({ min: 0, max: LAST }),
   into: fc.integer({ min: 0, max: LAST }),
+  spent: fc.tuple(chargeArb, chargeArb),
 });
 
 describe("moving money between the household's own accounts", () => {
-  it("never changes the net worth change", () => {
+  it("leaves only the ordinary charges in the net worth change", () => {
     fc.assert(
       fc.property(
         fc.array(accountArb, { minLength: 2, maxLength: 4 }),
         fc.array(moveArb, { maxLength: 6 }),
         fc.boolean(),
         (rows, moves, backfill) => {
-          const transfers: OwnTransfer[] = moves
-            .filter((m) => m.from !== m.to && rows[m.from] && rows[m.to])
-            .map((m) => {
-              const [sent, arrived] = [Math.min(m.out, m.into), Math.max(m.out, m.into)];
-              return {
-                out: { accountId: `a${m.from}`, date: day(sent), cents: -m.cents },
-                into: { accountId: `a${m.to}`, date: day(arrived), cents: m.cents },
-              };
-            });
-          const legs = transfers.flatMap((t) => [t.out, t.into]);
+          const made = moves.filter((m) => m.from !== m.to && rows[m.from] && rows[m.to]);
+          const transfers: OwnTransfer[] = made.map((m) => {
+            const [sent, arrived] = [Math.min(m.out, m.into), Math.max(m.out, m.into)];
+            return {
+              out: { accountId: `a${m.from}`, date: day(sent), cents: -m.cents },
+              into: { accountId: `a${m.to}`, date: day(arrived), cents: m.cents },
+            };
+          });
+          const charges = made.flatMap((m, n) =>
+            [
+              { accountId: `a${m.from}`, date: transfers[n]?.out.date ?? "", cents: m.spent[0] },
+              { accountId: `a${m.to}`, date: transfers[n]?.into.date ?? "", cents: m.spent[1] },
+            ].filter((c) => c.cents !== 0),
+          );
+          const ledger = [...transfers.flatMap((t) => [t.out, t.into]), ...charges];
           const balance = (i: number, date: string) =>
-            legs
+            ledger
               .filter((l) => l.accountId === `a${i}` && l.date <= date)
               .reduce((sum, l) => sum + l.cents, rows[i]?.opening ?? 0);
           const all = rows.map((r, i) => (i === 0 ? { ...r, join: 0, gone: "here" as const } : r));
@@ -66,7 +73,7 @@ describe("moving money between the household's own accounts", () => {
               balanceCents: balance(i, day(r.join + n)),
             })),
           );
-          const transactions = legs.map((l, n) => ({
+          const transactions = ledger.map((l, n) => ({
             id: `t${n}`,
             accountId: l.accountId,
             date: l.date,
@@ -85,14 +92,22 @@ describe("moving money between the household's own accounts", () => {
             { backfill, liveEnd: true, perAccount: true },
           );
           const view = netWorthView(points, accounts, TODAY, "ALL", { whole: false });
-          expect(view.changeCents).toBe(0);
+          const heldUntil = (id: string) => {
+            const at = all[Number(id.slice(1))];
+            if (!at || at.gone !== "here") return TODAY;
+            return day(backfill && at.type !== "investment" ? 0 : at.join);
+          };
+          const spent = charges
+            .filter((c) => c.date > heldUntil(c.accountId))
+            .reduce((sum, c) => sum + c.cents, 0);
+          expect(view.changeCents).toBe(spent);
         },
       ),
       { numRuns: 500 },
     );
   });
 
-  it("does not change it when either balance is read before the day's transfer", () => {
+  it("keeps only the charges when a balance is read before the day's transfer", () => {
     fc.assert(
       fc.property(
         fc.record({
@@ -104,8 +119,9 @@ describe("moving money between the household's own accounts", () => {
           into: fc.integer({ min: 0, max: LAST }),
         }),
         fc.record({ from: fc.boolean(), to: fc.boolean() }),
+        fc.record({ from: chargeArb, to: chargeArb }),
         fc.boolean(),
-        ({ join, cents }, on, late, backfill) => {
+        ({ join, cents }, on, late, spent, backfill) => {
           const heldAllAlong = join === 0 || backfill;
           fc.pre(!heldAllAlong || (on.out <= on.into && !late.from && !late.to));
           fc.pre(!(backfill && late.to && join === LAST && on.into === LAST));
@@ -113,9 +129,12 @@ describe("moving money between the household's own accounts", () => {
             from: { accountId: "from", date: day(on.out), cents: -cents },
             to: { accountId: "to", date: day(on.into), cents },
           };
+          const ids = ["from", "to"] as const;
+          fc.pre(ids.every((id) => !late[id] || spent[id] + legs[id].cents !== 0));
           const balance = (id: "from" | "to", date: string) => {
             const leg = legs[id];
-            return 100_000 + ((late[id] ? leg.date < date : leg.date <= date) ? leg.cents : 0);
+            const moved = (late[id] ? leg.date < date : leg.date <= date) ? leg.cents : 0;
+            return 100_000 + moved + (leg.date <= date ? spent[id] : 0);
           };
           const accounts = (["from", "to"] as const).map(
             (id): Account => ({
@@ -142,26 +161,32 @@ describe("moving money between the household's own accounts", () => {
             {
               accounts,
               balances,
-              transactions: (["from", "to"] as const).map((id) => ({
-                id,
-                accountId: id,
-                date: legs[id].date,
-                amountCents: legs[id].cents,
-                merchant: "Transfer",
-                rawDescription: "Transfer",
-                categoryId: null,
-                notes: "",
-                pending: false,
-                reviewed: true,
-              })),
+              transactions: ids.flatMap((id) =>
+                [legs[id].cents, spent[id]].filter(Boolean).map((amountCents, n) => ({
+                  id: `${id}${n}`,
+                  accountId: id,
+                  date: legs[id].date,
+                  amountCents,
+                  merchant: "Transfer",
+                  rawDescription: "Transfer",
+                  categoryId: null,
+                  notes: "",
+                  pending: false,
+                  reviewed: true,
+                })),
+              ),
               transfers: [{ out: legs.from, into: legs.to }],
             },
             START,
             TODAY,
             { backfill, liveEnd: true, perAccount: true },
           );
+          const since = { from: 0, to: backfill ? 0 : join };
+          const counted = ids
+            .filter((id) => legs[id].date > day(since[id]))
+            .reduce((sum, id) => sum + spent[id], 0);
           expect(netWorthView(points, accounts, TODAY, "ALL", { whole: false }).changeCents).toBe(
-            0,
+            counted,
           );
         },
       ),

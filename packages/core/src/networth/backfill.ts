@@ -1,6 +1,6 @@
 import type { Account, Cents, DatedBalance, IsoDate, OwnTransfer, Transaction } from "../domain.ts";
 import { upperBound } from "./bisect.ts";
-import { readEarly } from "./read-early.ts";
+import { type Rows, readEarly } from "./read-early.ts";
 
 export interface BackfillPlan {
   start: IsoDate;
@@ -23,29 +23,21 @@ export const switchDate = (accounts: Account[], balances: DatedBalance[]): IsoDa
     .reduce((latest, date) => (date > latest ? date : latest), "");
 
 const unheldTransfers = (
-  accountId: string,
+  rows: Rows,
   first: DatedBalance,
   second: DatedBalance | undefined,
-  transfers: OwnTransfer[],
 ): Set<Cents> => {
-  const legs = transfers
-    .flatMap((t) => [t.out, t.into])
-    .filter((leg) => leg.accountId === accountId);
-  const early =
-    second !== undefined &&
-    readEarly(
-      legs,
-      { date: first.date, cents: first.balanceCents },
-      { date: second.date, cents: second.balanceCents },
-    );
-  return new Set(early ? legs.filter((l) => l.date === first.date).map((l) => l.cents) : []);
+  const reading = (b: DatedBalance) => ({ date: b.date, cents: b.balanceCents });
+  const early = readEarly(rows, undefined, reading(first), second && reading(second));
+  const legs = early ? rows.transfers.filter((l) => l.date === first.date) : [];
+  return new Set(legs.map((l) => l.cents));
 };
 
 export const planBackfill = (
   account: Account | undefined,
   [first, second]: DatedBalance[],
+  moves: Rows,
   transactions: Transaction[],
-  transfers: OwnTransfer[],
   start: IsoDate,
 ): BackfillPlan | null => {
   if (!first) return null;
@@ -54,7 +46,7 @@ export const planBackfill = (
     return { start, valueAt: () => first.balanceCents, changeDates: [], flat: true };
   }
   const rows = transactions.filter((t) => t.accountId === account.id && !t.pending);
-  const missed = unheldTransfers(account.id, first, second, transfers);
+  const missed = unheldTransfers(moves, first, second);
   const settled = rows.filter(
     (t) => t.date <= first.date && !(t.date === first.date && missed.has(t.amountCents)),
   );
