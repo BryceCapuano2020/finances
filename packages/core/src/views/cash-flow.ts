@@ -29,6 +29,12 @@ export interface FlowHeadline {
   ratePercent: number | null;
 }
 
+/** The headline's savedCents as shown: a loss is named for where the money came from, unsigned. */
+export interface SavedShown {
+  label: "Saved" | "From savings";
+  amountCents: number;
+}
+
 export interface FlowNodeView {
   id: string;
   label: string;
@@ -67,6 +73,7 @@ export interface FlowChartView {
 
 export interface CashFlowModeView {
   headline: FlowHeadline;
+  saved: SavedShown;
   expectedIncomeCents: number;
   nodes: FlowNodeView[];
   links: FlowLink[];
@@ -99,11 +106,53 @@ const spendsOf = (kind: FlowKind) => kind === "category" || kind === "netIn" || 
 
 const SPENDING_ROWS: FlowKind[] = ["income", "group", "netIn"];
 
+const shownOf = (flow: CashFlow, shown: Map<string, number>, kinds: FlowKind[]): number =>
+  sumCents(flow.nodes.filter((n) => kinds.includes(n.kind)).map((n) => shown.get(n.id) ?? 0));
+
+const shownIncome = (flow: CashFlow, shown: Map<string, number>): number =>
+  shownOf(flow, shown, ["income"]);
+
+const shownSpent = (flow: CashFlow, shown: Map<string, number>): number =>
+  shownOf(flow, shown, ["group"]) - shownOf(flow, shown, ["netIn"]);
+
+const savedShown = (savedCents: number): SavedShown => ({
+  label: savedCents < 0 ? "From savings" : "Saved",
+  amountCents: Math.abs(savedCents),
+});
+
+/**
+ * The shown figures of the ribbons out of From savings, which add up to its row. A ribbon that is
+ * all of a group shows the group's figure, and a ribbon shared with income takes the rest.
+ */
+const savingsRibbons = (
+  ribbons: { cents: number; groupShownCents: number | undefined }[],
+  whole: boolean,
+  rowCents: number | undefined,
+): number[] => {
+  const shared = ribbons.filter((r) => r.groupShownCents === undefined);
+  const fixed = sumCents(ribbons.map((r) => r.groupShownCents ?? 0));
+  const rest = rowCents === undefined ? -1 : rowCents - fixed;
+  // With no shared ribbon to take a spare dollar, the row still wins.
+  if (shared.length === 0 || rest < 0) {
+    return apportionShown(
+      ribbons.map((r) => r.groupShownCents ?? r.cents),
+      whole,
+      rowCents,
+    );
+  }
+  const split = apportionShown(
+    shared.map((r) => r.cents),
+    whole,
+    rest,
+  );
+  return ribbons.map((r) => r.groupShownCents ?? split.shift() ?? 0);
+};
+
 /**
  * The shown figure of every row in one flow. Income, group and net-in rows are apportioned
  * together, so Income minus Spent is Saved, and each group's categories add up to the group.
  * Income and net-in rows are money in, so they come out positive. Groups and categories are
- * spending.
+ * spending. From savings is what Spent has over Income.
  */
 const shownFigures = (flow: CashFlow, whole: boolean): Map<string, number> => {
   const rows = flow.nodes.filter((n) => SPENDING_ROWS.includes(n.kind));
@@ -122,17 +171,11 @@ const shownFigures = (flow: CashFlow, whole: boolean): Map<string, number> => {
     );
     for (const [i, n] of members.entries()) shown.set(n.id, split[i] ?? 0);
   }
+  if (flow.nodes.some((n) => n.kind === "fromSavings")) {
+    shown.set("fromSavings", shownSpent(flow, shown) - shownIncome(flow, shown));
+  }
   return shown;
 };
-
-const shownOf = (flow: CashFlow, shown: Map<string, number>, kinds: FlowKind[]): number =>
-  sumCents(flow.nodes.filter((n) => kinds.includes(n.kind)).map((n) => shown.get(n.id) ?? 0));
-
-const shownIncome = (flow: CashFlow, shown: Map<string, number>): number =>
-  shownOf(flow, shown, ["income"]);
-
-const shownSpent = (flow: CashFlow, shown: Map<string, number>): number =>
-  shownOf(flow, shown, ["group"]) - shownOf(flow, shown, ["netIn"]);
 
 const modeView = (
   flow: CashFlow,
@@ -231,13 +274,26 @@ const modeView = (
         l.valueCents,
       ]),
     );
+    const landedOf = (l: FlowLink) =>
+      projected ? l.valueCents : (landedLinks.get(`${l.source}>${l.target}`) ?? 0);
+    const drawnFromSavings = view.links.filter((l) => l.source === "fromSavings");
+    const split = savingsRibbons(
+      drawnFromSavings.map((l) => ({
+        cents: landedOf(l),
+        groupShownCents:
+          landedOf(l) === landedValue.get(l.target) ? landedRows.get(l.target) : undefined,
+      })),
+      whole,
+      landedRows.get("fromSavings"),
+    );
+    const savingsShown = new Map(drawnFromSavings.map((l, i) => [l, split[i]]));
     return {
       nodes: drawn.map((n) => ({ ...n, share: shareOf(n.valueCents, chartCents) })),
       links: view.links.map((l) => {
-        const landed = projected ? l.valueCents : (landedLinks.get(`${l.source}>${l.target}`) ?? 0);
+        const landed = landedOf(l);
         return {
           ...l,
-          shownCents: shownCents(landed, whole),
+          shownCents: savingsShown.get(l) ?? shownCents(landed, whole),
           sharePercent: income > 0 ? ratePercent(landed, income) : null,
           share: shareOf(l.valueCents, chartCents),
         };
@@ -250,6 +306,7 @@ const modeView = (
       whole,
     ),
     chart: chartOf(withoutSingleHub),
+    saved: savedShown(landedIncome - landedSpent),
     headline: {
       incomeCents: landedIncome,
       spentCents: landedSpent,

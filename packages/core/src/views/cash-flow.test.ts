@@ -460,3 +460,78 @@ describe("cashFlowViews spent row edge cases", () => {
     expect(soFar.nodes.find((n) => n.kind === "spent")?.valueCents).toBe(soFar.headline.spentCents);
   });
 });
+
+describe("cashFlowViews a loss", () => {
+  const short = ledger({
+    asOf: "2026-12-15",
+    categories: [
+      category({ id: "dining", group: "Food", variability: "flexible" }),
+      category({ id: "pay", kind: "income", group: "Income" }),
+    ],
+    transactions: [
+      tx({ id: "p1", amountCents: 100_000, categoryId: "pay", date: "2026-12-01" }),
+      spend("d1", "2026-12-02", 150_000, "dining"),
+    ],
+  });
+  const views = cashFlowViews(short, "2026-12-01", "2026-12-31", "2026-12-15");
+
+  it("is named From savings and shows the plain amount", () => {
+    for (const { headline, saved } of [views.soFar, views.projected]) {
+      expect(saved.label).toBe("From savings");
+      expect(saved.amountCents).toBe(-headline.savedCents);
+      expect(saved.amountCents).toBeGreaterThan(0);
+    }
+    expect(views.soFar.saved.amountCents).toBe(50_000);
+  });
+
+  it("is named Saved when money is left", () => {
+    const { headline, saved } = cashFlowViews(
+      snapshot,
+      "2026-12-01",
+      "2026-12-31",
+      "2026-12-15",
+    ).soFar;
+    expect(saved).toEqual({ label: "Saved", amountCents: headline.savedCents });
+  });
+
+  it("splits From savings across the ribbons when the hub is dropped", () => {
+    const groups = ledger({
+      asOf: "2026-12-15",
+      categories: [
+        category({ id: "rent", group: "Home" }),
+        category({ id: "dining", group: "Food", variability: "flexible" }),
+        category({ id: "fun", group: "Fun", variability: "flexible" }),
+        category({ id: "pay", kind: "income", group: "Income" }),
+      ],
+      transactions: [
+        tx({ id: "p1", amountCents: 100_000, categoryId: "pay", date: "2026-12-01" }),
+        spend("r1", "2026-12-02", 150_000, "rent"),
+        spend("d1", "2026-12-02", 60_000, "dining"),
+        spend("f1", "2026-12-02", 40_000, "fun"),
+      ],
+    });
+    const { soFar } = cashFlowViews(groups, "2026-12-01", "2026-12-31", "2026-12-15");
+    const ribbons = soFar.chart.links.filter((l) => l.source === "fromSavings");
+    expect(ribbons.map((l) => l.shownCents)).toEqual([50_000, 60_000, 40_000]);
+  });
+
+  it("shows a ribbon that is a group's only source as the group's figure", () => {
+    const cents = ledger({
+      asOf: "2026-12-15",
+      categories: [
+        category({ id: "rent", group: "Home" }),
+        category({ id: "dining", group: "Food", variability: "flexible" }),
+        category({ id: "pay", kind: "income", group: "Income" }),
+      ],
+      transactions: [
+        tx({ id: "p1", amountCents: 100_040, categoryId: "pay", date: "2026-12-01" }),
+        spend("r1", "2026-12-02", 150_060, "rent"),
+        spend("d1", "2026-12-02", 60_045, "dining"),
+      ],
+    });
+    const { soFar } = cashFlowViews(cents, "2026-12-01", "2026-12-31", "2026-12-15");
+    const ribbons = soFar.chart.links.filter((l) => l.source === "fromSavings");
+    expect(ribbons.map((l) => l.shownCents)).toEqual([50_100, 60_000]);
+    expect(soFar.saved.amountCents).toBe(110_100);
+  });
+});
