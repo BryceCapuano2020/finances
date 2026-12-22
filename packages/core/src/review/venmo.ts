@@ -1,7 +1,7 @@
 const WORD = /\bvenmo\b/i;
 const NOISE = new Set(["payment", "cashout", "cash", "out", "transfer", "from", "to", "online"]);
 
-const titleCase = (word: string): string =>
+export const titleCase = (word: string): string =>
   word
     .split(/(['-])/)
     .map((part) =>
@@ -9,8 +9,15 @@ const titleCase = (word: string): string =>
     )
     .join("");
 
-// Banks append ACH details such as "WEB ID: 123" to a line. None of it is a name.
-const TRAILER = /\b(?:(?:web|ppd|ccd|tel)\s+id\b|(?:des|indn|co\s+id)\s*:).*$/is;
+// Banks append ACH details, references and dates to a line. None of it is a name.
+const ACH = /(?:web|ppd|ccd|tel)\s+id\b|(?:des|indn|co\s+id)\s*:/;
+const REFERENCE = /(?:conf(?:irmation)?|ref(?:erence)?)\s*(?:#|:|no\b|number\b)/;
+const DATE = /on\s+\d{1,2}\/\d{1,2}\b/;
+const NUMBER = /#?\d{6,}\s*$/;
+const TRAILER = new RegExp(
+  `\\b(?:${[ACH, REFERENCE, DATE].map((p) => p.source).join("|")}).*$|${NUMBER.source}`,
+  "is",
+);
 
 export const withoutTrailer = (rawDescription: string): string =>
   rawDescription.replace(TRAILER, "").trim();

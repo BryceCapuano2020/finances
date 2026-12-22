@@ -1,7 +1,7 @@
 import { dayNumber } from "../dates.ts";
 import type { Account, Category, PaybackLink, Snapshot, Transaction } from "../domain.ts";
 import { perSnapshot } from "../flows/memo.ts";
-import { venmoRow, withoutTrailer } from "./venmo.ts";
+import { titleCase, venmoRow, withoutTrailer } from "./venmo.ts";
 
 export interface PaybackMatch {
   chargeId: string;
@@ -46,7 +46,8 @@ export const personFor = (tx: Transaction, institution: string): string | null =
     const words = withoutTrailer(tx.rawDescription)
       .split(/\s+/)
       .filter((w) => !APP_WORDS.has(w.toLowerCase()));
-    return PERSON_NAME.test(words.join(" ")) ? words.join(" ") : null;
+    const name = words.map((w) => (w === w.toUpperCase() ? titleCase(w) : w)).join(" ");
+    return PERSON_NAME.test(name) ? name : null;
   }
   if (!/^TRANSFER_IN_/.test(tx.providerCategory ?? "")) return null;
   const name = tx.counterparty ?? tx.merchant;
