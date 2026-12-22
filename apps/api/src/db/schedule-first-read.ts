@@ -1,6 +1,6 @@
 import { addDays, type ScheduleEntry, scheduleRefresh } from "@finances/core";
 import { type CarryReads, hasNewDecisions } from "./ledger-schedule-carry.ts";
-import { everListed, scheduleWrites } from "./write/schedule-refresh.ts";
+import { canSeed, scheduleWrites } from "./write/schedule-refresh.ts";
 
 const HISTORY_DAYS = 730;
 
@@ -17,10 +17,13 @@ export const firstSchedule = async (
 ): Promise<ScheduleEntry[]> => {
   if (entries.length) return entries;
   try {
-    // Old decisions still waiting to be carried may turn down what would be suggested.
-    if ((await hasNewDecisions(db)) || (await everListed(db))) return stored();
     const today = now().slice(0, 10);
-    const snapshot = await reads.snapshot(addDays(today, -HISTORY_DAYS), today);
+    const from = addDays(today, -HISTORY_DAYS);
+    // A read or sync that met this one may have written since `entries` was read.
+    if (!(await canSeed(db, from, today))) return stored();
+    // Old decisions still waiting to be carried may turn down what would be suggested.
+    if (await hasNewDecisions(db)) return entries;
+    const snapshot = await reads.snapshot(from, today);
     const { save } = scheduleRefresh(snapshot, [], today);
     if (save.length) await scheduleWrites(db, now).seedSchedule(save);
     return stored();
