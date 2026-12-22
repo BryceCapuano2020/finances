@@ -73,6 +73,15 @@ describe("day totals", () => {
     });
   });
 
+  it("differ from the Breakdown total by at most half a dollar per counted transaction", () => {
+    holds(snapshotArb, ({ snapshot, month, today }) => {
+      const view = calendarView(snapshot, month, today);
+      const days = view.days.filter((d) => d.inMonth).reduce((t, d) => t + d.spentCents, 0);
+      const counted = countedSpending(snapshot, month, true).length;
+      expect(Math.abs(days - view.totalCents)).toBeLessThanOrEqual(50 * counted);
+    });
+  });
+
   it("add to the month in the year view", () => {
     holds(
       snapshotArb,

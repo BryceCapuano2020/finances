@@ -154,6 +154,17 @@ describe("categoryGroupsView over a week and a year", () => {
     for (const s of all)
       expect(groups.find((g) => g.categoryId === s.categoryId)?.cents).toBe(s.cents);
   });
+
+  it.each(ranges)(
+    "adds the shown rows up to each heading for a %s when cents show",
+    (_n, from, to) => {
+      const rows = demo.transactions.filter((t) => t.date >= from && t.date <= to);
+      for (const g of categoryGroupsView(demo, rows, { whole: false })) {
+        const shown = g.rows.flatMap((r) => (r.shownCents === null ? [] : [r.shownCents]));
+        expect(0 - sumCents(shown)).toBe(g.cents);
+      }
+    },
+  );
 });
 
 describe("categoryGroupsView with a split row", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { category } from "../insights/testkit.ts";
-import { shownCents, sumCents } from "../views/rounding.ts";
+import { apportionShown, shownCents, sumCents } from "../views/rounding.ts";
 import { ledger, spend } from "./fixtures.ts";
 import { breakdownView } from "./hero.ts";
 
@@ -17,17 +17,18 @@ describe("breakdownView rounding", () => {
     expect(view.totalCents).toBe(shownCents(cents.reduce((a, b) => a + b, 0)));
   });
 
-  it("keeps each category within a dollar of its own rounding and the slices adding up", () => {
-    const top = view.slices.filter((s) => s.categoryId !== null);
-    for (const [i, s] of top.entries())
-      expect(Math.abs(s.cents - shownCents(sorted[i] ?? 0))).toBeLessThanOrEqual(100);
+  it("apportions the categories to the total by largest remainder", () => {
+    const rest = sorted.slice(5).reduce((a, b) => a + b, 0);
+    expect(view.slices.map((s) => s.cents)).toEqual(apportionShown([...sorted.slice(0, 5), rest]));
     expect(sumCents(view.slices.map((s) => s.cents))).toBe(view.totalCents);
   });
 
-  it("keeps Other last and its rows adding up to it", () => {
+  it("keeps Other last and apportions the rows inside to it", () => {
     const other = view.slices.at(-1);
     expect(other?.categoryId).toBeNull();
-    expect(sumCents(other?.inside?.map((s) => s.cents) ?? [])).toBe(other?.cents);
+    expect(other?.inside?.map((s) => s.cents)).toEqual(
+      apportionShown(sorted.slice(5), true, other?.cents),
+    );
   });
 
   it("keeps exact cents when whole dollars are off", () => {
