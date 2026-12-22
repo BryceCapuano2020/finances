@@ -73,20 +73,24 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
             <div className="label">{title}</div>
             <div className="stat-line">
               <div className="num value">{formatBalance(view.currentCents)}</div>
-              <Chip tone={change >= 0 ? "pos" : "neutral"}>
-                <span
-                  role="img"
-                  aria-label={`${change >= 0 ? "Up" : "Down"} ${formatDollars(Math.abs(change))} ${since}`}
-                >
-                  <span aria-hidden="true">
-                    {change >= 0 ? "↑" : "↓"}
-                    {formatDollars(Math.abs(change))}
+              {view.empty ? null : (
+                <>
+                  <Chip tone={change >= 0 ? "pos" : "neutral"}>
+                    <span
+                      role="img"
+                      aria-label={`${change >= 0 ? "Up" : "Down"} ${formatDollars(Math.abs(change))} ${since}`}
+                    >
+                      <span aria-hidden="true">
+                        {change >= 0 ? "↑" : "↓"}
+                        {formatDollars(Math.abs(change))}
+                      </span>
+                    </span>
+                  </Chip>
+                  <span className="muted small" aria-hidden="true">
+                    {since}
                   </span>
-                </span>
-              </Chip>
-              <span className="muted small" aria-hidden="true">
-                {since}
-              </span>
+                </>
+              )}
             </div>
           </div>
           {view.leftOut ? <div className="muted small num networth-old">{view.leftOut}</div> : null}
@@ -125,7 +129,11 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
       )}
       <ErrorText message={error} />
       <div key={range} className="swap-in">
-        <WealthTimeline timeline={timeline} range={range} table={table} />
+        {view.empty ? (
+          <p className="muted pad">No data yet.</p>
+        ) : (
+          <WealthTimeline timeline={timeline} range={range} table={table} />
+        )}
       </div>
       <StaleMarker />
     </section>

@@ -97,11 +97,10 @@ export const wealthAxis = (minCents: Cents, maxCents: Cents): WealthAxis => {
   return {
     lo: axis.lo,
     hi: axis.hi,
-    ticks: axis.ticks.map((cents) => ({
-      cents,
-      position: axis.position(cents),
-      label: formatBalanceAxis(cents),
-    })),
+    // An axis under a dollar tall would print $0 on every line, so each label is drawn once.
+    ticks: axis.ticks
+      .map((cents) => ({ cents, position: axis.position(cents), label: formatBalanceAxis(cents) }))
+      .filter((tick, i, all) => tick.label !== all[i - 1]?.label),
     position: axis.position,
   };
 };
