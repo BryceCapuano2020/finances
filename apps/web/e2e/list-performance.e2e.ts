@@ -81,6 +81,26 @@ const warmEntry = async (page: Page) => {
   return stopTrace;
 };
 
+// Resolves once the page's own state has stopped changing: fonts loaded, no route hold or leaving
+// ghost, and the same row count over three frames in a row. It counts frames, not
+// milliseconds, so a loaded machine only makes it take longer and never lets it settle early.
+const atRest = (page: Page) =>
+  page.evaluate(async () => {
+    // No layout reads here: they would land in the layout count this test measures.
+    const shape = () => `${document.querySelectorAll(".tx-block").length}`;
+    const resting = () =>
+      document.fonts.status === "loaded" &&
+      !document.querySelector("[data-hold], .route-ghost, .leaving");
+    let last = "";
+    for (let same = 0; same < 3; ) {
+      await document.fonts.ready;
+      await new Promise((done) => requestAnimationFrame(done));
+      const now = shape();
+      same = now === last && resting() ? same + 1 : 0;
+      last = now;
+    }
+  });
+
 // Measured at 4 layouts with the fix and 52 without it. The budget leaves room for noise, not for a per-row read.
 const LAYOUT_BUDGET = 20;
 
@@ -110,7 +130,7 @@ test("entering the room lays the page out a handful of times, not once per row",
 }) => {
   test.skip(browserName !== "chromium", "LayoutCount comes from the Chromium DevTools protocol");
   await openDemo(page, "/spending");
-  await settled(page);
+  await atRest(page);
   const layouts = await layoutCounter(page);
   const before = await layouts();
   await page.evaluate(() => {
@@ -119,7 +139,7 @@ test("entering the room lays the page out a handful of times, not once per row",
   // Attached, not visible: a visibility check reads layout on every poll, and those reads would
   // land in the layout count.
   await page.locator(".tx-block").nth(99).waitFor({ state: "attached" });
-  await settled(page);
+  await atRest(page);
   expect(await layouts()).toBeLessThanOrEqual(before + LAYOUT_BUDGET);
 });
 
