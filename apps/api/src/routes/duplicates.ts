@@ -27,15 +27,15 @@ const stale = () =>
 const load = async (ledger: OverridableLedger) => {
   const accounts = await ledger.importedAndBankAccounts();
   const rows = await ledger.duplicateRows(accounts);
-  return { rows, merged: await ledger.mergedImports() };
+  return { rows, merged: await ledger.mergedImports(), ranges: await ledger.importedRanges() };
 };
 
 export const duplicateRoutes = (store: () => OverridableLedger) => {
   const app = new Hono();
 
   app.get("/duplicates", async (c) => {
-    const { rows, merged } = await load(store());
-    return c.json(findDuplicatePairs(rows, merged));
+    const { rows, merged, ranges } = await load(store());
+    return c.json(findDuplicatePairs(rows, merged, ranges));
   });
 
   app.post("/duplicates/merge", async (c) => {
@@ -46,8 +46,8 @@ export const duplicateRoutes = (store: () => OverridableLedger) => {
     if (pairs.some((p) => !isBankId(p.keepId) || isBankId(p.removeId)))
       return badRequest("keepId must be a bank row and removeId an imported row");
     const ledger = store();
-    const { rows, merged } = await load(ledger);
-    if (staleDuplicate(pairs, rows, merged)) return stale();
+    const { rows, merged, ranges } = await load(ledger);
+    if (staleDuplicate(pairs, rows, merged, ranges)) return stale();
     const removing = new Set(pairs.map((p) => p.removeId));
     const links = await ledger.transactionLinks(pairs.flatMap((p) => [p.keepId, p.removeId]));
     const outcome = await ledger.run(

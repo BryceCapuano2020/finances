@@ -54,11 +54,12 @@ export const DuplicateRow = memo(
             {differ ? (
               <>
                 <Side side={pair.keep} label="Bank" />
-                <Side side={pair.remove} label="Import" />
+                <Side side={pair.remove} label={pair.byHand ? "Hand" : "Import"} />
               </>
             ) : (
               <Side side={pair.keep} />
             )}
+            {pair.byHand ? <span className="dup-carries">Added by hand</span> : null}
             {pair.carries.length ? (
               <span className="dup-carries">
                 <CornerDownRight size={12} strokeWidth={2} aria-hidden="true" />

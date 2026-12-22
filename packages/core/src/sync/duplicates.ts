@@ -1,5 +1,5 @@
 import type { ChangeRecord } from "../changes/types.ts";
-import { daysBetween } from "../dates.ts";
+import { addDays, daysBetween } from "../dates.ts";
 import type { IsoDate } from "../domain.ts";
 import type { RowState } from "./carry.ts";
 import { mergeFields } from "./merge-fields.ts";
@@ -25,7 +25,14 @@ export interface DuplicateRow extends AccountRow {
   transfer: boolean;
 }
 
+export interface ImportedRange {
+  account_id: string;
+  start: IsoDate;
+  end: IsoDate;
+}
+
 export interface MergedImport {
+  id: string;
   account_id: string;
   keep_id: string;
   date: IsoDate;
@@ -44,6 +51,7 @@ export interface DuplicatePair {
   carries: string[];
   keep: DuplicateSide;
   remove: DuplicateSide;
+  byHand?: boolean;
 }
 
 export interface DuplicateGroup {
@@ -102,12 +110,22 @@ export const carriesOf = (remove: DuplicateRow, keep: DuplicateRow): string[] =>
   ];
 };
 
+const isFromMonarch = (id: string) => id.startsWith("monarch:");
+const isByHand = (id: string) => !isFromMonarch(id) && !id.startsWith("import:") && !isBankId(id);
+
+interface Range {
+  start: IsoDate;
+  end: IsoDate;
+}
+
 interface Coverage<R> {
   accountId: string;
   from: IsoDate;
   to: IsoDate;
   bank: R[];
+  edge: R[];
   imported: R[];
+  reaches: (imported: R, bank: R) => boolean;
 }
 
 const grouped = <R extends { account_id: string }>(rows: R[]) => {
@@ -120,32 +138,52 @@ const grouped = <R extends { account_id: string }>(rows: R[]) => {
   return out;
 };
 
-const span = (rows: { date: IsoDate }[]) => {
+const span = (rows: { date: IsoDate }[]): Range | undefined => {
   const dates = rows.map((r) => r.date).sort();
-  return [dates[0], dates.at(-1)] as const;
+  const [start, end] = [dates[0], dates.at(-1)];
+  return start && end ? { start, end } : undefined;
 };
 
-const coverage = <R extends AccountRow>(rows: R[], merged: MergedImport[]): Coverage<R>[] => {
+const holds = (r: Range, date: IsoDate) => date >= r.start && date <= r.end;
+
+const coverage = <R extends AccountRow>(
+  rows: R[],
+  merged: MergedImport[],
+  ranges: ImportedRange[],
+): Coverage<R>[] => {
   const gone = grouped(merged);
+  const stated = grouped(ranges);
   const taken = new Set(merged.map((m) => m.keep_id));
   return [...grouped(rows)].flatMap(([accountId, list]) => {
-    const [bankFirst, bankLast] = span(list.filter((r) => isBankId(r.id)));
-    const [firstImport, lastImport] = span([
-      ...list.filter((r) => !isBankId(r.id)),
-      ...(gone.get(accountId) ?? []),
-    ]);
-    if (!bankFirst || !bankLast || !firstImport || !lastImport) return [];
-    const from = bankFirst > firstImport ? bankFirst : firstImport;
-    const to = bankLast < lastImport ? bankLast : lastImport;
+    const bankRows = list.filter((r) => isBankId(r.id));
+    const bank = span(bankRows);
+    const monarch = span(
+      [...list, ...(gone.get(accountId) ?? [])].filter((r) => isFromMonarch(r.id)),
+    );
+    const imports = [...(monarch ? [monarch] : []), ...(stated.get(accountId) ?? [])];
+    const all = span(imports.flatMap((r) => [{ date: r.start }, { date: r.end }]));
+    if (!bank || !all) return [];
+    const from = bank.start > all.start ? bank.start : all.start;
+    const to = bank.end < all.end ? bank.end : all.end;
     if (from > to) return [];
-    const inside = list.filter((r) => r.date >= from && r.date <= to);
+    const imported = (date: IsoDate) => imports.some((r) => holds(r, date));
+    const free = bankRows.filter((r) => !r.pending && !taken.has(r.id));
+    const reaches = (own: R, copy: R) =>
+      imports.some(
+        (r) =>
+          holds(r, own.date) &&
+          copy.date > r.end &&
+          copy.date <= addDays(r.end, DUPLICATE_WINDOW_DAYS),
+      );
     return [
       {
         accountId,
         from,
         to,
-        bank: inside.filter((r) => isBankId(r.id) && !r.pending && !taken.has(r.id)),
-        imported: inside.filter((r) => !isBankId(r.id)),
+        bank: free.filter((r) => holds(bank, r.date) && imported(r.date)),
+        edge: free.filter((r) => !imported(r.date)),
+        imported: list.filter((r) => !isBankId(r.id) && holds(bank, r.date) && imported(r.date)),
+        reaches,
       },
     ];
   });
@@ -162,18 +200,56 @@ const pairOf = (p: RowPairing, rowOf: Map<string, DuplicateRow>): DuplicatePair 
     carries: carriesOf(remove, keep),
     keep: { date: keep.date, merchant: keep.merchant },
     remove: { date: remove.date, merchant: remove.merchant },
+    ...(isByHand(remove.id) ? { byHand: true } : {}),
   };
 };
 
-export const findDuplicatePairs = (rows: DuplicateRow[], merged: MergedImport[]): Duplicates => {
+const paired = (c: Coverage<DuplicateRow>) => {
+  const used = new Set<string>();
+  const round = (bank: DuplicateRow[], imported: DuplicateRow[], sure: boolean) => {
+    const found = pairRows(
+      bank.filter((r) => !used.has(r.id)),
+      imported.filter((r) => !used.has(r.id)),
+      DUPLICATE_WINDOW_DAYS,
+    ).pairs;
+    return found.map((p) => {
+      used.add(p.left.id).add(p.right.id);
+      return { pair: p, sure: sure && p.confidence !== "tied" };
+    });
+  };
+  const source = c.imported.filter((r) => !isByHand(r.id));
+  const hand = c.imported.filter((r) => isByHand(r.id));
+  const over = (imported: DuplicateRow[]) =>
+    imported
+      .filter((r) => !used.has(r.id))
+      .flatMap((own) =>
+        round(
+          c.edge.filter((copy) => c.reaches(own, copy)),
+          [own],
+          false,
+        ),
+      );
+  return [
+    ...round(c.bank, source, true),
+    ...over(source),
+    ...round(c.bank, hand, false),
+    ...over(hand),
+  ];
+};
+
+export const findDuplicatePairs = (
+  rows: DuplicateRow[],
+  merged: MergedImport[],
+  ranges: ImportedRange[],
+): Duplicates => {
   const rowOf = new Map(rows.map((r) => [r.id, r]));
-  const groups = coverage(rows, merged).flatMap((c) => {
-    const found = pairRows(c.bank, c.imported, DUPLICATE_WINDOW_DAYS).pairs;
-    const listed = (tied: boolean) =>
-      found.filter((p) => (p.confidence === "tied") === tied).map((p) => pairOf(p, rowOf));
+  const groups = coverage(rows, merged, ranges).flatMap((c) => {
+    const found = paired(c);
+    const listed = (sure: boolean) =>
+      found.filter((f) => f.sure === sure).map((f) => pairOf(f.pair, rowOf));
     if (!found.length) return [];
     return [
-      { accountId: c.accountId, from: c.from, to: c.to, pairs: listed(false), tied: listed(true) },
+      { accountId: c.accountId, from: c.from, to: c.to, pairs: listed(true), tied: listed(false) },
     ];
   });
   groups.sort((a, b) => a.accountId.localeCompare(b.accountId));
@@ -187,19 +263,24 @@ export const staleDuplicate = (
   refs: DuplicateRef[],
   rows: AccountRow[],
   merged: MergedImport[],
+  ranges: ImportedRange[],
 ): DuplicateRef | undefined => {
-  const covered = coverage(rows, merged).map((c) => ({
-    bank: new Map(c.bank.map((r) => [r.id, r])),
-    imported: new Map(c.imported.map((r) => [r.id, r])),
+  const byId = (list: AccountRow[]) => new Map(list.map((r) => [r.id, r]));
+  const covered = coverage(rows, merged, ranges).map((c) => ({
+    bank: byId(c.bank),
+    edge: byId(c.edge),
+    imported: byId(c.imported),
+    reaches: c.reaches,
   }));
   return refs.find(
     (ref) =>
       !covered.some((c) => {
-        const keep = c.bank.get(ref.keepId);
         const remove = c.imported.get(ref.removeId);
+        if (!remove) return false;
+        const edge = c.edge.get(ref.keepId);
+        const keep = c.bank.get(ref.keepId) ?? (edge && c.reaches(remove, edge) ? edge : undefined);
         return (
           keep !== undefined &&
-          remove !== undefined &&
           keep.amount_cents === remove.amount_cents &&
           Math.abs(daysBetween(keep.date, remove.date)) <= DUPLICATE_WINDOW_DAYS
         );

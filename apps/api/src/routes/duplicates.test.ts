@@ -344,3 +344,127 @@ describe("POST /duplicates/merge", () => {
     expect(await s.changes()).toBe(before);
   });
 });
+
+const hand = (id: string, date: string, over: Partial<Transaction> = {}) =>
+  row(`manual:${id}`, date, over);
+
+const statement = (s: Awaited<ReturnType<typeof setup>>, start: string, end: string) =>
+  s.db
+    .prepare(
+      `INSERT INTO statement_imports
+         (id, account_id, start_date, end_date, opening_cents, closing_cents, created_at)
+       VALUES (?, 'card', ?, ?, 0, 0, '2030-02-01T00:00:00Z')`,
+    )
+    .bind(`import:${start}`, start, end)
+    .run();
+
+describe("rows added by hand", () => {
+  it("lists their pairs as not sure, out of the total, and merges them when picked", async () => {
+    const s = await setup([
+      bank("a", "2030-01-10", { amountCents: -800 }),
+      hand("a", "2030-01-10", { amountCents: -800 }),
+    ]);
+    const found = await s.list();
+    expect(found.totalCents).toBe(0);
+    expect(found.groups[0]?.pairs).toEqual([]);
+    expect(found.groups[0]?.tied).toEqual([
+      expect.objectContaining({ keepId: "plaid:a", removeId: "manual:a", byHand: true }),
+    ]);
+    expect((await s.merge([["plaid:a", "manual:a"]])).status).toBe(200);
+    expect(await s.ids()).not.toContain("manual:a");
+  });
+
+  it("gives the bank row to an imported row before one added by hand", async () => {
+    const s = await setup([
+      bank("a", "2030-01-10", { amountCents: -800 }),
+      hand("a", "2030-01-10", { amountCents: -800 }),
+      imported("a", "2030-01-12", { amountCents: -800 }),
+    ]);
+    const group = (await s.list()).groups[0];
+    expect(group?.pairs.map((p) => p.removeId)).toEqual(["monarch:a"]);
+    expect(group?.tied).toEqual([]);
+  });
+
+  it("never stretches the covered days", async () => {
+    const s = await setup([
+      bank("far", "2030-03-10", { amountCents: -800 }),
+      hand("late", "2030-03-30", { amountCents: -1 }),
+      hand("a", "2030-03-10", { amountCents: -800 }),
+    ]);
+    expect((await s.list()).groups).toEqual([]);
+    expect((await s.merge([["plaid:far", "manual:a"]])).status).toBe(409);
+  });
+});
+
+describe("statement imports", () => {
+  const march = [
+    bank("feb", "2030-02-15", { amountCents: -700 }),
+    bank("mar", "2030-03-15", { amountCents: -800 }),
+    bank("end", "2030-03-30", { amountCents: -1 }),
+    hand("feb", "2030-02-15", { amountCents: -700 }),
+    row("import:s:0", "2030-03-15", { amountCents: -800 }),
+  ];
+
+  it("covers only the days of its own range", async () => {
+    const s = await setup(march);
+    await statement(s, "2030-03-01", "2030-03-20");
+    const group = (await s.list()).groups[0];
+    expect(group?.pairs.map((p) => p.removeId)).toEqual(["import:s:0"]);
+    expect(group?.tied).toEqual([]);
+  });
+});
+
+describe("pairs at the edge of the imported days", () => {
+  const edgePair = [
+    bank("over", "2030-02-01", { amountCents: -900, merchant: "ACH 0042" }),
+    imported("over", "2030-01-30", { amountCents: -900, merchant: "Rent" }),
+    bank("late", "2030-02-20", { amountCents: -1 }),
+  ];
+
+  it("lists them as not sure with both names, and merges them when picked", async () => {
+    const s = await setup(edgePair);
+    const found = await s.list();
+    expect(found.totalCents).toBe(0);
+    expect(found.groups[0]?.pairs).toEqual([]);
+    expect(found.groups[0]?.tied).toEqual([
+      expect.objectContaining({
+        keepId: "plaid:over",
+        removeId: "monarch:over",
+        keep: { date: "2030-02-01", merchant: "ACH 0042" },
+        remove: { date: "2030-01-30", merchant: "Rent" },
+      }),
+    ]);
+    expect((await s.merge([["plaid:over", "monarch:over"]])).status).toBe(200);
+  });
+
+  it("stops 4 days after the import's last day", async () => {
+    const s = await setup([
+      bank("over", "2030-02-04", { amountCents: -900 }),
+      imported("over", "2030-01-30", { amountCents: -900 }),
+    ]);
+    expect((await s.list()).groups).toEqual([]);
+    expect((await s.merge([["plaid:over", "monarch:over"]])).status).toBe(409);
+  });
+});
+
+describe("one imported charge and two equal bank charges", () => {
+  it("offers the import once and leaves one of the three in spending", async () => {
+    const s = await setup([
+      imported("x", "2030-01-10", { amountCents: -650 }),
+      bank("one", "2030-01-11", { amountCents: -650 }),
+      bank("two", "2030-01-11", { amountCents: -650 }),
+    ]);
+    await s.ledger.setOverride("plaid:two", { countAsSpending: false });
+    const groups = (await s.list()).groups;
+    const offered = groups.flatMap((g) => [...g.pairs, ...g.tied]);
+    expect(offered.map((p) => p.removeId)).toEqual(["monarch:x"]);
+    expect((await s.merge([[offered[0]?.keepId ?? "", "monarch:x"]])).status).toBe(200);
+    const counted = await s.db
+      .prepare(
+        `SELECT t.id FROM transactions t LEFT JOIN transaction_overrides o ON o.transaction_id = t.id
+         WHERE t.amount_cents = -650 AND COALESCE(o.count_as_spending, 1) = 1`,
+      )
+      .all();
+    expect(counted.results).toHaveLength(1);
+  });
+});

@@ -1,4 +1,9 @@
-import { BANK_ID_PREFIX, type DuplicateRow, type MergedImport } from "@finances/core";
+import {
+  BANK_ID_PREFIX,
+  type DuplicateRow,
+  type ImportedRange,
+  type MergedImport,
+} from "@finances/core";
 
 export type { DuplicateRow };
 
@@ -6,6 +11,7 @@ export interface LedgerDuplicates {
   duplicateRows(accountIds: string[], from?: string, to?: string): Promise<DuplicateRow[]>;
   importedAndBankAccounts(): Promise<string[]>;
   mergedImports(): Promise<MergedImport[]>;
+  importedRanges(): Promise<ImportedRange[]>;
   oldestRowDate(accountId: string): Promise<string | null>;
 }
 
@@ -84,8 +90,16 @@ export const ledgerDuplicates = (db: D1Database): LedgerDuplicates => ({
   },
   async mergedImports() {
     const found = await db
-      .prepare("SELECT account_id, kept_id AS keep_id, date FROM merged_imports")
+      .prepare(
+        "SELECT transaction_id AS id, account_id, kept_id AS keep_id, date FROM merged_imports",
+      )
       .all<MergedImport>();
+    return found.results;
+  },
+  async importedRanges() {
+    const found = await db
+      .prepare("SELECT account_id, start_date AS start, end_date AS end FROM statement_imports")
+      .all<ImportedRange>();
     return found.results;
   },
   oldestRowDate: (accountId) =>

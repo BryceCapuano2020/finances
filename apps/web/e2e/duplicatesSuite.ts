@@ -184,6 +184,17 @@ export const defineDuplicatesTests = (engine: string) => {
         await expect(rows(page).getByText(`Bank ${label}`, { exact: true })).toBeVisible();
     });
 
+    test("labels a row added by hand", async ({ page }) => {
+      const found = answer(1);
+      const tied = [{ ...pair(0), byHand: true }];
+      await openLive(page, ROUTE, {
+        "GET /api/duplicates": (r) =>
+          r.fulfill({ json: { ...found, groups: [{ ...found.groups[0], pairs: [], tied }] } }),
+      });
+      await expect(rows(page).getByText("Added by hand", { exact: true })).toBeVisible();
+      await expect(boxes(page)).not.toBeChecked();
+    });
+
     test("a failed load offers Retry, and Connections stays quiet", async ({ page }) => {
       await openLive(page, ROUTE, { "GET /api/duplicates": respond(500, { error: "down" }) });
       await expect(page.getByRole("alert")).toContainText("Can't load");
