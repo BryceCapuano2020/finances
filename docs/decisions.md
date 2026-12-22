@@ -287,6 +287,10 @@ The owner answered these after a sweep of rival products. The sweep report is a 
 
 - The year heat strip is removed from Plan too. The year lives only in the Spending year section.
 
+## A removed bank connected again (2026-12-21, job I)
+
+- Linking offers the accounts of a removed connection, matched like imported accounts. Confirm moves their history to the new account, so nothing counts twice.
+
 ## Action speed budgets (2026-12-15)
 
 - An action is the time from the key press or click to the paint that shows the change. It is `ActionPoint.durationMs`.
