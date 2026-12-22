@@ -5,6 +5,7 @@ import {
   isStale,
   TOMBSTONES_TABLE,
 } from "@finances/core";
+import { type OpenMonth, writeDownBeforeUndo } from "../write/budget.ts";
 import { byKeys, type Capture, type ChangeLog, capture } from "./capture.ts";
 import { orphanedRows } from "./orphans.ts";
 import {
@@ -165,6 +166,7 @@ const dependentsOf = (db: D1Database, fresh: StoredRow[]) => {
 };
 
 export interface LoggedWrites {
+  first?: D1PreparedStatement[];
   captures: Capture[];
   statements: D1PreparedStatement[];
 }
@@ -187,13 +189,14 @@ export const undoStatements = (
       db.prepare("UPDATE change_batches SET undone_by = ? WHERE id = ?").bind(undoId, batch.id),
       db.prepare("UPDATE change_batches SET undone_by = NULL WHERE undone_by = ?").bind(batch.id),
     ],
-    { undoes: batch.id, id: undoId },
+    { undoes: batch.id, id: undoId, first: extra.first ?? [] },
   );
 };
 
 export const undoChange = async (
   db: D1Database,
   log: ChangeLog,
+  openMonth: OpenMonth,
   id: string,
   dryRun: boolean,
   options: UndoOptions = {},
@@ -208,7 +211,9 @@ export const undoChange = async (
       skipped: plan.skipped,
     };
   const undoId = crypto.randomUUID();
-  await db.batch(undoStatements(db, log, plan, undoId));
+  const down = await writeDownBeforeUndo(db, openMonth, [plan.fresh]);
+  const extra = { first: down.statements, captures: [], statements: [] };
+  await db.batch(undoStatements(db, log, plan, undoId, extra));
   const undone = await changeBatch(db, undoId);
   return undone ? { kind: "done", batch: undone, skipped: plan.skipped } : { kind: "undone" };
 };

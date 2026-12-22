@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openDemo, settledText } from "./helpers.ts";
+import { openDemo, openUnplanned, settledText } from "./helpers.ts";
 
 test.describe("budget v2", () => {
   test.beforeEach(async ({ page }) => openDemo(page, "/budget"));
@@ -22,13 +22,11 @@ test.describe("budget v2", () => {
     await expect(row.locator("td").nth(3)).not.toHaveText(before);
   });
 
-  test("a new month copies the previous one only when asked", async ({ page }) => {
+  test("a new month shows the previous plan without being asked", async ({ page }) => {
     await page.getByRole("button", { name: "Next period" }).click();
     await expect(page.getByRole("heading", { name: "January 2027" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Copy last month" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copy last month" })).toHaveCount(0);
     await page.getByRole("button", { name: "Against plan", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Set plan for Restaurants" })).toBeVisible();
-    await page.getByRole("button", { name: "Copy last month" }).click();
     await expect(page.getByRole("button", { name: "Edit plan for Restaurants" })).toHaveText(
       "$580",
     );
@@ -37,6 +35,7 @@ test.describe("budget v2", () => {
   test("an empty month offers a suggested budget that can be edited and saved", async ({
     page,
   }) => {
+    await openUnplanned(page, "/budget");
     await page.getByRole("button", { name: "Next period" }).click();
     await expect(page.getByRole("heading", { name: "January 2027" })).toBeVisible();
     await page.getByRole("button", { name: "Suggest a budget" }).click();

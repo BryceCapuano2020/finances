@@ -5,7 +5,11 @@ import { d1Ledger } from "./ledger.ts";
 
 const setup = async () => {
   const db = testD1();
-  const ledger = d1Ledger(db, undefined, () => "fixed");
+  const ledger = d1Ledger(
+    db,
+    () => "2026-01-15T00:00:00Z",
+    () => "fixed",
+  );
   await ledger.upsertAccounts([makeAccount()]);
   await ledger.upsertCategories([
     makeCategory({ id: "from", name: "Supermarket" }),
@@ -44,7 +48,7 @@ describe("mergeCategory", () => {
     expect(s.transactions.map((t) => t.categoryId)).toEqual(["into", "into"]);
     expect(s.budget.map((b) => [b.month, b.categoryId, b.plannedCents])).toEqual([
       ["2026-01", "into", 35_000],
-      ["2026-02", "into", 5_000],
+      ["2026-02", "into", 30_000],
     ]);
     expect(s.rules[0]?.actions).toEqual({ setCategoryId: "into", paybackCategoryId: "into" });
     expect(s.budgetSettings?.offCategoryIds).toEqual(["into"]);

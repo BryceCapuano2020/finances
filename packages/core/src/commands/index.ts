@@ -114,3 +114,4 @@ export {
   type TransactionsEdit,
   updateTransactions,
 } from "./update-transactions.ts";
+export * from "./whole-plan.ts";

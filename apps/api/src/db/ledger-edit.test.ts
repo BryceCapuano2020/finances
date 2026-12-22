@@ -4,7 +4,11 @@ import { testD1 } from "../../test/d1.ts";
 import { d1Ledger } from "./ledger.ts";
 
 const setup = async () => {
-  const ledger = d1Ledger(testD1(), undefined, () => "fixed");
+  const ledger = d1Ledger(
+    testD1(),
+    () => "2026-01-15T00:00:00Z",
+    () => "fixed",
+  );
   await ledger.upsertCategories([makeCategory()]);
   return ledger;
 };

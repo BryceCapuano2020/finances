@@ -2,7 +2,9 @@ import {
   billAmountEdit,
   billMarks,
   type Transaction as CoreTransaction,
+  changePlanLines,
   type IsoMonth,
+  monthOf,
   type PaybackLink,
   type SavedFilter,
   type Tag,
@@ -94,9 +96,10 @@ export const useEditors = () => {
       (s) => {
         const edit = billAmountEdit(coreSnapshot(s), entryId, cents, month, today);
         if (!edit) return s;
-        const moved = new Set(edit.lines.map((l) => `${l.month}|${l.categoryId}`));
-        const budget = s.budget.filter((l) => !moved.has(`${l.month}|${l.categoryId}`));
-        return { ...withEntries(s, [edit.entry]), budget: [...budget, ...edit.lines] };
+        return {
+          ...withEntries(s, [edit.entry]),
+          budget: changePlanLines(s.budget, edit.lines, monthOf(today)),
+        };
       },
       () => {
         const entry = coreSnapshot(snapshot).schedule?.find((e) => e.id === entryId);

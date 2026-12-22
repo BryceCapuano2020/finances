@@ -4,6 +4,7 @@ import { sourceMerchantOf } from "../merchant/source.ts";
 import { categoryAverages } from "./averages.ts";
 import { vsAverageCents } from "./figures.ts";
 import { budgetFor } from "./for-month.ts";
+import { monthLines } from "./month-lines.ts";
 import { countedSpending, spentCents } from "./spend.ts";
 
 export const CATEGORY_MONTHS = 12;
@@ -44,8 +45,8 @@ export const categoryMonthly = (
     return {
       month: m,
       cents: spentCents(ofCategory(snapshot, categoryId, m)),
-      plannedCents: snapshot.budget
-        .filter((l) => l.month === m && l.categoryId === categoryId)
+      plannedCents: monthLines(snapshot.budget, m)
+        .filter((l) => l.categoryId === categoryId)
         .reduce((sum, l) => sum + l.plannedCents, 0),
     };
   });

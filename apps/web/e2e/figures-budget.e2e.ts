@@ -13,7 +13,7 @@ import {
   suggestBudget,
 } from "@finances/core";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { openDemo, pick } from "./helpers.ts";
+import { openDemo, openUnplanned, pick } from "./helpers.ts";
 import { openLive } from "./liveApi.ts";
 
 test.use({ timezoneId: "UTC", viewport: { width: 1440, height: 900 } });
@@ -34,7 +34,7 @@ const styleOf = (locator: Locator, key: "width" | "left") =>
 const clamped = (share: number) => Math.min(100, Math.max(0, share * 100));
 
 const openSuggestion = async (page: Page) => {
-  await openDemo(page, `/budget?p=month:${JAN}-01`);
+  await openUnplanned(page, `/budget?p=month:${JAN}-01`);
   await page.getByRole("button", { name: "Suggest a budget" }).click();
   await page.keyboard.press("Escape");
   return card(page, "Suggested budget");

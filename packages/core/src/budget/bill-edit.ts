@@ -2,6 +2,7 @@ import type { BudgetLine, IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import type { ScheduleEntry } from "../schedule/index.ts";
 import { monthBills, scheduleOf } from "./dues.ts";
 import { budgetFor } from "./for-month.ts";
+import { withPlanLines } from "./month-lines.ts";
 
 export interface BillAmountEdit {
   entry: ScheduleEntry;
@@ -60,10 +61,7 @@ export const billPlanMoves = (
     current = {
       ...current,
       schedule: scheduleOf(current).map((e) => (e.id === id ? edit.entry : e)),
-      budget: [
-        ...current.budget.filter((l) => !moved.has(`${l.month}|${l.categoryId}`)),
-        ...moved.values(),
-      ],
+      budget: withPlanLines(current.budget, edit.lines),
     };
   }
   return [...moved.values()];

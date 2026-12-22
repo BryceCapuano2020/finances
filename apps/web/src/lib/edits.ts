@@ -1,9 +1,10 @@
 import {
-  addMonths,
   type BudgetLine,
   type BudgetSettings,
   type Category,
+  changePlan,
   type IsoMonth,
+  monthOf,
   type Rule,
 } from "@finances/core";
 import type { Snapshot } from "./merchant.ts";
@@ -18,18 +19,14 @@ export const setPlanned = (
   month: IsoMonth,
   categoryId: string,
   plannedCents: number,
-): Snapshot => {
-  const existing = s.budget.find((l) => l.month === month && l.categoryId === categoryId);
-  const line = { month, categoryId, plannedCents, rolloverCents: existing?.rolloverCents ?? 0 };
-  return {
-    ...s,
-    budget: existing ? s.budget.map((l) => (l === existing ? line : l)) : [...s.budget, line],
-  };
-};
+): Snapshot => ({
+  ...s,
+  budget: changePlan(s.budget, month, [{ categoryId, plannedCents }], monthOf(s.asOf)),
+});
 
 export const removePlanned = (s: Snapshot, month: IsoMonth, categoryId: string): Snapshot => ({
   ...s,
-  budget: s.budget.filter((l) => !(l.month === month && l.categoryId === categoryId)),
+  budget: changePlan(s.budget, month, [{ categoryId, plannedCents: null }], monthOf(s.asOf)),
 });
 
 export const saveCategory = (s: Snapshot, category: Category): Snapshot => ({
@@ -75,7 +72,3 @@ export const setBudgetSettings = (s: Snapshot, budgetSettings: BudgetSettings): 
   ...s,
   budgetSettings,
 });
-
-export const needsMonthCopy = (s: Snapshot, month: IsoMonth): boolean =>
-  !s.budget.some((l) => l.month === month) &&
-  s.budget.some((l) => l.month === addMonths(month, -1));

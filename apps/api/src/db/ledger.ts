@@ -24,6 +24,7 @@ import { type ScheduleReads, scheduleReads } from "./ledger-schedule.ts";
 import { type LedgerWrites, ledgerWrites } from "./ledger-write.ts";
 import { carriedSchedule } from "./schedule-carry.ts";
 import { firstSchedule } from "./schedule-first-read.ts";
+import { openMonthOf } from "./write/budget.ts";
 import { type ChunkRunner, chunkRunner } from "./write/chunks.ts";
 import { type SyncRecategorize, syncRecategorize } from "./write/recategorize.ts";
 import {
@@ -73,21 +74,29 @@ export const d1Ledger = (
   newId: () => string = () => crypto.randomUUID(),
   actor: ChangeActor = { kind: "user" },
   call?: AgentCall,
+  timeZone?: string,
 ): OverridableLedger => {
   const log = changeLog(db, actor, now, call);
-  const commands = commandRunner(db, log, now);
+  const openMonth = openMonthOf(now, timeZone);
+  const commands = commandRunner(db, log, now, openMonth);
   const reads = ledgerReads(db);
   const schedule = scheduleReads(db);
   return {
     ...reads,
     ...ledgerWrites(db, now, log),
-    ...ledgerEdits(db, newId, log),
+    ...ledgerEdits(db, newId, log, openMonth),
     ...ledgerDailyEdits(db, newId, now, log),
     ...ledgerDuplicates(db),
     ...ledgerLinks(db),
     ...ledgerCategoryMerge(db, log),
     ...ledgerRulesApply(reads, commands),
-    ...ledgerChanges(db, log, actor.kind === "agent" ? (actor.connectionId ?? null) : null, now),
+    ...ledgerChanges(
+      db,
+      log,
+      actor.kind === "agent" ? (actor.connectionId ?? null) : null,
+      now,
+      openMonth,
+    ),
     ...ledgerPreferences(db, log),
     ...ledgerImport(db),
     ...commands,

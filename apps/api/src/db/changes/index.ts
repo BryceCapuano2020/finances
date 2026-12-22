@@ -1,4 +1,5 @@
 import type { ChangeBatch, ChangeEntity, ChangeFilter } from "@finances/core";
+import { type OpenMonth, openMonthOf } from "../write/budget.ts";
 import type { ChangeLog } from "./capture.ts";
 import { type GroupUndoOutcome, undoGroup } from "./group.ts";
 import { objectChanges } from "./history.ts";
@@ -32,6 +33,7 @@ export const ledgerChanges = (
   log: ChangeLog,
   connectionId: string | null = null,
   now: () => string = () => new Date().toISOString(),
+  openMonth: OpenMonth = openMonthOf(now),
 ): LedgerChanges => ({
   ...ledgerRuns(db, connectionId, now),
   changes: (before, limit, filter) => changePage(db, before, limit, filter),
@@ -43,9 +45,9 @@ export const ledgerChanges = (
     (
       await Promise.all((await sessionBatches(db, sessionId)).map((b) => changeBatch(db, b.id)))
     ).filter((b): b is ChangeBatch => b !== null),
-  undoChange: (id, dryRun, options) => undoChange(db, log, id, dryRun, options),
-  undoSession: (sessionId, options) => undoSession(db, log, sessionId, options),
-  undoGroup: (ids, dryRun) => undoGroup(db, log, ids, dryRun),
+  undoChange: (id, dryRun, options) => undoChange(db, log, openMonth, id, dryRun, options),
+  undoSession: (sessionId, options) => undoSession(db, log, openMonth, sessionId, options),
+  undoGroup: (ids, dryRun) => undoGroup(db, log, openMonth, ids, dryRun),
   objectChanges: (entity, id, limit) => objectChanges(db, entity, id, limit),
 });
 

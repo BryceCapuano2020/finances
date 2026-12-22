@@ -7,6 +7,7 @@ import {
   budgetFor,
   categoryAverages,
   type IsoMonth,
+  monthLines,
   monthOf,
   type PlanSectionView,
   planViews,
@@ -30,7 +31,6 @@ import { usePreferences } from "../hooks/usePreferences.ts";
 import { turnedOff } from "../lib/budget.ts";
 import { EMPTY_SETTINGS, toggleOff } from "../lib/budgetView.ts";
 import { shortDate } from "../lib/dates.ts";
-import { needsMonthCopy } from "../lib/edits.ts";
 import { formatDollars, formatNet, viewOptions } from "../lib/format.ts";
 import { coreSnapshot } from "../lib/merchant.ts";
 import { budgetMonth, monthOnly, periodLabel } from "../lib/periodView.ts";
@@ -63,7 +63,7 @@ export const Budget = () => {
   const period = monthOnly(picked, today);
   const [editing, setEditing] = useState(false);
   const [draftMonth, setDraftMonth] = useState<IsoMonth | null>(null);
-  const [opened, setOpened] = useState<{ month: IsoMonth; copy: boolean } | null>(null);
+  const [opened, setOpened] = useState<IsoMonth | null>(null);
   const [refocus, setRefocus] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const created = useRef(new Set<string>());
@@ -83,9 +83,8 @@ export const Budget = () => {
   const notHeld = (r: { id: string }) => !held?.includes(r.id);
   const lines = budgetFor(snapshot, month);
   const empty = lines.length === 0;
-  if (empty && opened?.month !== month)
-    setOpened({ month, copy: needsMonthCopy(webSnapshot, month) });
-  const fresh = (empty || opened?.month === month) && month >= monthOf(today);
+  if (empty && opened !== month) setOpened(month);
+  const fresh = (empty || opened === month) && month >= monthOf(today);
   const drafting = fresh && draftMonth === month;
 
   const withHistory = useMemo(
@@ -118,7 +117,7 @@ export const Budget = () => {
   });
   const sectionOf = (key: SectionKey) => plan.sections.find((s) => s.key === key);
   const rowsOf = (key: SectionKey) => (sectionOf(key)?.rows ?? []).map(withGroup);
-  const typed = snapshot.budget.filter((l) => l.month === month);
+  const typed = monthLines(snapshot.budget, month);
   const suggested = () => suggestBudget(typed, autoBudget(snapshot, month));
   const closed = month < monthOf(today);
   const savePlanned = (id: string, cents: number) => {
@@ -253,7 +252,6 @@ export const Budget = () => {
               });
               return run(() => editors.saveLines(month, lines));
             }}
-            onCopy={opened?.copy ? () => run(() => editors.copyPrevious(month)) : undefined}
           />
         ) : null}
         {group("flexible")}

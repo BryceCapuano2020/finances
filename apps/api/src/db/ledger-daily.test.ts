@@ -339,21 +339,3 @@ describe("buffer target", () => {
     expect(await snapshot(ledger)).not.toHaveProperty("bufferTargetCents");
   });
 });
-
-describe("copy previous budget", () => {
-  it("copies planned amounts with rollover 0 only when the month is empty", async () => {
-    const ledger = await setup();
-    await ledger.replaceBudget("2025-12", [
-      { month: "2025-12", categoryId: "c1", plannedCents: 100, rolloverCents: 5 },
-      { month: "2025-12", categoryId: "c2", plannedCents: 200, rolloverCents: 0 },
-    ]);
-    const copied = await ledger.copyPreviousBudget("2026-01");
-    expect(copied).toEqual([
-      { month: "2026-01", categoryId: "c1", plannedCents: 100, rolloverCents: 0 },
-      { month: "2026-01", categoryId: "c2", plannedCents: 200, rolloverCents: 0 },
-    ]);
-    await ledger.setBudgetLine("2025-12", "c1", 999);
-    expect(await ledger.copyPreviousBudget("2026-01")).toEqual(copied);
-    expect(await ledger.copyPreviousBudget("2026-06")).toEqual([]);
-  });
-});

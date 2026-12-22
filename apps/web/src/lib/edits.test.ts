@@ -25,6 +25,7 @@ const category = (id: string): Category => ({
 const rule = (id: string): Rule => ({ id, criteria: {}, actions: {} });
 
 const snapshot = {
+  asOf: "2030-12-15",
   budget: [{ month: "2030-12", categoryId: "a", plannedCents: 100, rolloverCents: 7 }],
   categories: [category("a")],
   rules: [rule("r1"), rule("r2"), rule("r3")],
@@ -53,7 +54,7 @@ describe("removePlanned", () => {
     expect(removePlanned(snapshot, "2030-12", "a").budget).toEqual([]);
   });
   it("leaves other months alone", () => {
-    expect(removePlanned(snapshot, "2031-01", "a").budget).toEqual(snapshot.budget);
+    expect(removePlanned(snapshot, "2029-01", "a").budget).toEqual(snapshot.budget);
   });
 });
 
@@ -125,11 +126,5 @@ describe("budget editing helpers", () => {
       sinkingFunds: [],
     };
     expect(setBudgetSettings(base, settings).budgetSettings).toEqual(settings);
-  });
-  it("knows when a month needs a copy from the previous one", async () => {
-    const { needsMonthCopy } = await import("./edits.ts");
-    expect(needsMonthCopy(base, "2030-12")).toBe(false);
-    expect(needsMonthCopy(base, "2031-01")).toBe(true);
-    expect(needsMonthCopy(base, "2030-10")).toBe(false);
   });
 });

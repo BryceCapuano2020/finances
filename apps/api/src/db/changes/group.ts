@@ -1,4 +1,5 @@
 import { type ChangeBatch, type ChangeRow, isStale } from "@finances/core";
+import { type OpenMonth, writeDownBeforeUndo } from "../write/budget.ts";
 import { byKeys, type ChangeLog } from "./capture.ts";
 import {
   changeBatch,
@@ -57,6 +58,7 @@ const netRows = (batchRows: StoredRow[][]) => {
 export const undoGroup = async (
   db: D1Database,
   log: ChangeLog,
+  openMonth: OpenMonth,
   requested: string[],
   dryRun = false,
 ): Promise<GroupUndoOutcome> => {
@@ -102,13 +104,16 @@ export const undoGroup = async (
     to: parseRecord(r.before_json),
   }));
   const tables = [...new Set(fresh.map((r) => r.tbl))];
+  const down = await writeDownBeforeUndo(db, openMonth, batchRows);
   await log.write(
-    tables.map((t) =>
-      byKeys(
-        t,
-        fresh.filter((r) => r.tbl === t).map((r) => JSON.parse(r.key_json) as unknown[]),
+    [
+      ...tables.map((t) =>
+        byKeys(
+          t,
+          fresh.filter((r) => r.tbl === t).map((r) => JSON.parse(r.key_json) as unknown[]),
+        ),
       ),
-    ),
+    ],
     [
       ...restoreStatements(db, restores),
       db
@@ -117,7 +122,7 @@ export const undoGroup = async (
         )
         .bind(undoId, JSON.stringify(ids)),
     ],
-    { undoes: newest.id, id: undoId },
+    { undoes: newest.id, id: undoId, first: down.statements },
   );
   const made = await changeBatch(db, undoId);
   return made ? { kind: "done", batch: made, skipped } : { kind: "undone" };

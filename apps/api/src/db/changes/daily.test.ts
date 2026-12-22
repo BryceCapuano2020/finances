@@ -41,7 +41,7 @@ describe("change log for daily edits", () => {
     await expectUndoRestores(() => ledger.setRecurringDecision("gym", "confirmed"));
   });
 
-  it("undoes transfer pairs, payback links and a budget copy", async () => {
+  it("undoes transfer pairs and payback links", async () => {
     const { ledger, expectUndoRestores } = await changeFixture();
     await expectUndoRestores(() => ledger.confirmTransferPair("t1", "t2"));
     const pair = await ledger.confirmTransferPair("t1", "t2");
@@ -50,8 +50,6 @@ describe("change log for daily edits", () => {
     const link = await ledger.createPaybackLink("t1", "t2");
     await expectUndoRestores(() => ledger.createPaybackLink("t3", "t2"));
     await expectUndoRestores(() => ledger.deletePaybackLink(link.id));
-    await ledger.setBudgetLine("2030-01", "c1", 40_000);
-    await expectUndoRestores(() => ledger.copyPreviousBudget("2030-02"));
   });
 
   it("labels link rows with their merchants, accounts and amounts", async () => {

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openDemo } from "./helpers.ts";
+import { openDemo, openUnplanned } from "./helpers.ts";
 
 const JAN = "/budget?p=month:2027-01-01";
 const NOV = "/budget?p=month:2026-11-01";
@@ -32,7 +32,7 @@ test("a carried over amount is not shown on the row", async ({ page }) => {
 });
 
 test("an empty month keeps its rows with history while one amount is typed", async ({ page }) => {
-  await openDemo(page, JAN);
+  await openUnplanned(page, JAN);
   await againstPlan(page);
   const all = page.locator("section.card tbody tr.plan-row");
   const before = await all.count();
@@ -65,13 +65,13 @@ test("a closed month shows spent only, no bills left, days left or paycheck call
 test("an unplanned month and an unaffordable history show no caption sentences", async ({
   page,
 }) => {
-  await openDemo(page, JAN);
+  await openUnplanned(page, JAN);
   await expect(page.getByText(/no budget yet|Not enough history/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Suggest a budget" })).toBeVisible();
 });
 
 test("an open budget draft hides the tables that edit the same month", async ({ page }) => {
-  await openDemo(page, JAN);
+  await openUnplanned(page, JAN);
   await page.getByRole("button", { name: "Suggest a budget" }).click();
   await expect(page.getByText("Suggested budget")).toBeVisible();
   await expect(group(page, "Flexible")).toHaveCount(0);
@@ -131,7 +131,7 @@ test("Against plan shows what is left per row and in the header", async ({ page 
 });
 
 test("a row with no plan sits in Unplanned with Set, no bar and no average", async ({ page }) => {
-  await openDemo(page, JAN);
+  await openUnplanned(page, JAN);
   await againstPlan(page);
   const groceries = row(page, "Unplanned", "Groceries");
   await expect(groceries.getByRole("button", { name: "Set plan for Groceries" })).toBeVisible();

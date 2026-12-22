@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { openDemo } from "./helpers.ts";
+import { openDemo, openUnplanned } from "./helpers.ts";
 
 const JAN = "/budget?p=month:2027-01-01";
 
 test.describe("budget undo", () => {
   test("Undo of the first plan in an empty month restores the Suggest offer", async ({ page }) => {
-    await openDemo(page, JAN);
+    await openUnplanned(page, JAN);
     await page.getByText("Against plan", { exact: true }).click();
     const offer = page.getByRole("button", { name: "Suggest a budget" });
     await expect(offer).toHaveCount(1);
@@ -19,7 +19,7 @@ test.describe("budget undo", () => {
   });
 
   test("saving a suggested budget offers Undo that restores the month", async ({ page }) => {
-    await openDemo(page, JAN);
+    await openUnplanned(page, JAN);
     const offer = page.getByRole("button", { name: "Suggest a budget" });
     await offer.click();
     await page.getByRole("button", { name: "Save budget" }).click();

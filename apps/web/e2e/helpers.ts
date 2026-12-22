@@ -42,6 +42,11 @@ export const openTransactionRows = async (page: Page, route = "/spending/transac
   await expect(page.locator(".tx-block").first()).toBeVisible();
 };
 
+export const openUnplanned = async (page: Page, route: string) => {
+  await gotoLoading(page, `/?demo=no-plan#${route}`);
+  await page.locator("main h1").waitFor();
+};
+
 export const openNetInDemo = async (page: Page, route: string) => {
   await gotoLoading(page, `/?demo=net-in#${route}`);
   await page.locator("main h1").waitFor();

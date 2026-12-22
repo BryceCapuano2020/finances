@@ -64,6 +64,7 @@ describe("compoundingRollover", () => {
       "2026-10": 105000,
       "2026-11": 105000,
     });
+    snapshot.budget.push(line({ month: "2026-10", categoryId: "rent", plannedCents: 1 }));
     expect(compoundingRollover(snapshot)).toEqual([]);
   });
 

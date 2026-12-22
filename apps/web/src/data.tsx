@@ -190,9 +190,16 @@ const loadLive = async (backfill: boolean, savedFilters: SavedFilter[]): Promise
   };
 };
 
+const withoutPlan = (data: Loaded): Loaded => ({
+  ...data,
+  snapshot: { ...data.snapshot, budget: [] },
+});
+
 const load = (): Promise<Loaded> => {
   const backfill = readBackfill(localStorage);
-  if (new URLSearchParams(window.location.search).has("demo")) return loadDemo(backfill);
+  const variant = new URLSearchParams(window.location.search).get("demo");
+  if (variant === "no-plan" && !readDemoEdits()) return loadDemo(backfill).then(withoutPlan);
+  if (variant !== null) return loadDemo(backfill);
   sessionStorage.removeItem(DEMO_EDITS_KEY);
   return loadLive(backfill, []);
 };

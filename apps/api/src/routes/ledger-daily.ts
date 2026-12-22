@@ -1,7 +1,6 @@
 import { paybackProblem } from "@finances/core";
 import { Hono } from "hono";
 import type { OverridableLedger } from "../db/ledger.ts";
-import { parseMonth } from "./ledger-input.ts";
 import {
   parseBudgetSettings,
   parseNewSavedFilter,
@@ -121,12 +120,6 @@ export const ledgerDailyRoutes = (store: () => OverridableLedger) => {
     if (!settings) return badRequest("body needs spendingChart and compareTo");
     const { spendingChart, compareTo } = await store().savePreferences(settings);
     return c.json({ spendingChart, compareTo });
-  });
-
-  app.post("/budget/:month/copy-previous", async (c) => {
-    const month = parseMonth(c.req.param("month"));
-    if (!month) return badRequest("month must be YYYY-MM");
-    return c.json(await store().copyPreviousBudget(month));
   });
 
   return app;

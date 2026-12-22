@@ -10,7 +10,6 @@ export const SuggestBudget = ({
   typed,
   categories,
   onSave,
-  onCopy,
   onOpenChange,
 }: {
   month: IsoMonth;
@@ -18,7 +17,6 @@ export const SuggestBudget = ({
   typed: BudgetLine[];
   categories: Category[];
   onSave: (lines: BudgetLine[]) => void;
-  onCopy?: (() => void) | undefined;
   onOpenChange: (open: boolean) => void;
 }) => {
   const [open, setOpenState] = useState(false);
@@ -52,11 +50,6 @@ export const SuggestBudget = ({
         >
           Suggest a budget
         </button>
-        {onCopy ? (
-          <button type="button" className="btn" onClick={onCopy}>
-            Copy last month
-          </button>
-        ) : null}
       </div>
     );
   }

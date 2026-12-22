@@ -87,7 +87,7 @@ const syntheticLedger = async (rng: Rng, actor?: ChangeActor) => {
   await ledger.replaceRules("manual", [makeRule({ id: "r0", actions: { setCategoryId: "c0" } })]);
   await ledger.replaceRecurring("monarch", [makeStream({ id: "s0" })]);
   await ledger.saveInsights([makeInsight({ key: "i0" })]);
-  await ledger.setBudgetLine("2030-01", "c0", 10_000);
+  for (const month of [...MONTHS].reverse()) await ledger.setBudgetLine(month, "c0", 10_000);
   const tag = await ledger.createTag("Seeded");
   for (const id of await tx(db))
     if (rng() < 0.5) {
@@ -162,7 +162,6 @@ const WRITES: Record<string, Write> = {
   setBudgetLine: async (l, db, rng) =>
     l.setBudgetLine(pick(rng, MONTHS), pick(rng, await cats(db)), int(rng, 0, 90_000)),
   deleteBudgetLine: (l) => l.deleteBudgetLine("2030-01", "c0"),
-  copyPreviousBudget: (l) => l.copyPreviousBudget("2030-02"),
   createCategory: (l, _, rng) =>
     l.createCategory({ ...makeCategory(), name: `New ${int(rng, 1, 99)}` }),
   updateCategory: async (l, db, rng) =>

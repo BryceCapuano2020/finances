@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openDemo, pick } from "./helpers.ts";
+import { openDemo, openUnplanned, pick } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => openDemo(page, "/budget"));
 
@@ -77,10 +77,11 @@ for (const size of [
 ]) {
   test(`an empty month lists spending with no plan at ${size.width}`, async ({ page }) => {
     await page.setViewportSize(size);
+    await openUnplanned(page, "/budget");
     await page.getByRole("button", { name: "Next period" }).click();
     await expect(page.getByRole("heading", { name: "January 2027" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Suggest a budget" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Copy last month" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copy last month" })).toHaveCount(0);
     await plan(page).click();
     const rows = page.locator('section[aria-label="Unplanned"] tbody tr');
     expect(await rows.count()).toBeGreaterThan(1);

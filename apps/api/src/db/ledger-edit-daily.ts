@@ -1,14 +1,6 @@
-import type {
-  BudgetLine,
-  IsoMonth,
-  PaybackLink,
-  SavedFilter,
-  Tag,
-  TransferPair,
-} from "@finances/core";
+import type { PaybackLink, SavedFilter, Tag, TransferPair } from "@finances/core";
 import { byKey, type Capture, type ChangeLog, capture } from "./changes/index.ts";
 import {
-  type BudgetLineRow,
   type BudgetSettingsInput,
   type BudgetSettingsRow,
   flag,
@@ -16,7 +8,6 @@ import {
   type StoredBudgetSettings,
   type TagRow,
   type TransferPairRow,
-  toBudgetLine,
   toBudgetSettings,
   toSavedFilter,
   toTag,
@@ -51,14 +42,7 @@ export interface LedgerDailyEdits {
   ): Promise<SavedFilter | null>;
   deleteSavedFilter(id: string): Promise<boolean>;
   saveBudgetSettings(settings: BudgetSettingsInput): Promise<StoredBudgetSettings>;
-  copyPreviousBudget(month: IsoMonth): Promise<BudgetLine[]>;
 }
-
-const previousMonth = (month: IsoMonth): IsoMonth => {
-  const date = new Date(`${month}-01T00:00:00Z`);
-  date.setUTCMonth(date.getUTCMonth() - 1);
-  return date.toISOString().slice(0, 7);
-};
 
 export const ledgerDailyEdits = (
   db: D1Database,
@@ -264,30 +248,6 @@ export const ledgerDailyEdits = (
         flag(settings.bufferTargetCents !== undefined),
       );
       return toBudgetSettings(await first<BudgetSettingsRow>("SELECT * FROM budget_settings"));
-    },
-
-    async copyPreviousBudget(month) {
-      await logged(
-        [
-          capture(
-            "budget_lines",
-            "SELECT ? AS k0, category_id AS k1 FROM budget_lines WHERE month = ?",
-            month,
-            previousMonth(month),
-          ),
-        ],
-        `INSERT INTO budget_lines (month, category_id, planned_cents, rollover_cents)
-         SELECT ?, category_id, planned_cents, 0 FROM budget_lines
-         WHERE month = ? AND NOT EXISTS (SELECT 1 FROM budget_lines WHERE month = ?)`,
-        month,
-        previousMonth(month),
-        month,
-      );
-      const rows = await db
-        .prepare("SELECT * FROM budget_lines WHERE month = ? ORDER BY category_id")
-        .bind(month)
-        .all<BudgetLineRow>();
-      return rows.results.map(toBudgetLine);
     },
   };
 };
