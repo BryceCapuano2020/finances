@@ -1,7 +1,7 @@
 import { dayNumber } from "../dates.ts";
 import type { Cents, IsoDate, Transaction } from "../domain.ts";
 import { SETTLES_PERCENT, within } from "./amounts.ts";
-import { graceDays, lateDays, windowDays } from "./cadence.ts";
+import { cycleDays, graceDays, lateDays, windowDays } from "./cadence.ts";
 import { SHIFT_DAYS } from "./calendar.ts";
 import type { DueCalendar, DueDay } from "./due-calendar.ts";
 import { byName } from "./lookup.ts";
@@ -146,14 +146,34 @@ const termsOf = (
       const terms = {
         after,
         grace: graceDays(entry.cadence),
-        late: entry.amountCents < 0 ? lateDays(entry.cadence) : 0,
-        early: entry.amountCents > 0 ? Math.min(SHIFT_DAYS, after) : after,
+        late: lateDays(entry.cadence),
         mixed: entry.amountCents < 0 && chargesForOtherThings(entry, charges(), today, calendar),
         sharedUntil: rivalsUntil(entry),
       };
       return [entry, terms] as const;
     }),
   );
+};
+
+type Terms = NonNullable<ReturnType<ReturnType<typeof termsOf>["get"]>>;
+
+/** Regular pay reaches the next payday as early as a bill does, the rest only a shifted day. */
+const earlyDays = (entry: ScheduleEntry, { after, grace }: Terms, regular: boolean): number => {
+  if (entry.amountCents < 0) return after;
+  return regular ? grace : Math.min(SHIFT_DAYS, after);
+};
+
+/** Whether a payday already had its pay before this one, which makes this one extra. */
+const paidAgain = (
+  entry: ScheduleEntry,
+  due: DueDay,
+  lastPaid: number | undefined,
+  calendar: DueCalendar,
+): boolean => {
+  if (lastPaid === undefined) return false;
+  const cycle = Math.ceil(cycleDays(entry.cadence));
+  const previous = calendar(entry, due.day - 2 * cycle, due.day - 1).at(-1);
+  return previous !== undefined && lastPaid >= previous.day - SHIFT_DAYS;
 };
 
 export const candidates = (
@@ -167,6 +187,7 @@ export const candidates = (
   const terms = termsOf(entries, rows, today, calendar);
   const all: Candidate[] = [];
   const firstPaid = new Map<ScheduleEntry, IsoDate>();
+  const lastPay = new Map<ScheduleEntry, number>();
   for (const payment of paymentsOf(named, rows)) {
     const { found, byCategory } = entriesFor(payment);
     const off = (e: ScheduleEntry) => Math.abs(payment.cents - e.amountCents);
@@ -175,24 +196,31 @@ export const candidates = (
     const todayDay = dayNumber(today);
     for (const entry of found) {
       const term = terms.get(entry) as NonNullable<ReturnType<typeof terms.get>>;
-      const { after, early, late, mixed, sharedUntil } = term;
+      const { after, late, mixed, sharedUntil } = term;
       const shared = sharedUntil >= payment.date;
-      const offAmount = !entry.amountVaries && !isRegular(entry, payment);
+      const regular = isRegular(entry, payment);
+      const offAmount = !entry.amountVaries && !regular;
+      const pay = entry.amountCents > 0;
+      const bonus = pay && !regular;
+      const early = earlyDays(entry, term, regular);
       const rank = off(entry) === closest ? 0 : 1;
       for (const due of calendar(entry, paidDay - Math.max(after, late), paidDay + early)) {
         const distance = Math.abs(paidDay - due.day);
         const arrived = paidDay >= due.day || todayDay > due.day;
         const earlier = !byCategory && atAnEarlierAmount(entry, due.dueOn, payment.date);
         if (!earlier && !fits(entry, payment, distance, { shared, mixed, arrived })) continue;
+        const ahead = due.day - paidDay > SHIFT_DAYS;
+        if (pay && ahead && paidAgain(entry, due, lastPay.get(entry), calendar)) continue;
         const paidAfter = paidDay > due.day;
         const paidSince = firstPaid.get(entry) ?? payment.date;
         if (paidSince === payment.date) firstPaid.set(entry, payment.date);
         const owed = due.dueOn >= entry.anchor || paidSince <= due.dueOn;
         const candidate = { entry, due, payment, byCategory, offAmount, shared, rank, distance };
-        for (const turn of turnsFor(term, paidDay - due.day, owed)) {
+        for (const turn of turnsFor(term, paidDay - due.day, owed, bonus)) {
           all.push({ ...candidate, paidAfter, turn });
         }
       }
+      if (pay && regular) lastPay.set(entry, paidDay);
     }
   }
   return all;
