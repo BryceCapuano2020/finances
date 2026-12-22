@@ -78,6 +78,11 @@ const dueOf = (
   };
 };
 
+const stillOwed = (dues: Due[]): Due[] => {
+  const paidThrough = dues.findLast((d) => d.status === "paid")?.dueOn ?? "";
+  return dues.filter((d) => d.status !== "late" || d.dueOn > paidThrough);
+};
+
 export const settler = (entries: ScheduleEntry[], transactions: Transaction[], today: IsoDate) => {
   const counted = entries.filter(counts);
   const rows = transactions
@@ -91,12 +96,13 @@ export const settler = (entries: ScheduleEntry[], transactions: Transaction[], t
     const end = addDays(today > to ? today : to, MARGIN_DAYS);
     return counted
       .flatMap((entry) =>
-        dueDates(entry, start, end)
-          .filter((dueOn) => dueOn >= from && dueOn <= to)
-          .map((dueOn) => {
+        stillOwed(
+          dueDates(entry, start, end).map((dueOn) => {
             const payments = settled.get(keyOf(entry.id, dueOn))?.payments ?? [];
             return dueOf(entry, dueOn, [...payments], today);
-          })
+          }),
+        )
+          .filter((due) => due.dueOn >= from && due.dueOn <= to)
           // Before the anchor only what was paid is history; nothing was owed.
           .filter((due) => due.dueOn >= entry.anchor || due.payments.length > 0),
       )

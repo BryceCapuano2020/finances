@@ -51,7 +51,6 @@ describe("matching", () => {
       "2026-12-21",
     );
     expect(dues.map((d) => [d.dueOn, d.status])).toEqual([
-      ["2026-11-01", "late"],
       ["2026-12-01", "paid"],
       ["2027-01-01", "due"],
     ]);

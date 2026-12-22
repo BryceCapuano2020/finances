@@ -74,7 +74,14 @@ describe("settle over generated households", () => {
       expect(new Set(keys).size).toBe(keys.length);
       for (const e of entries) {
         const owed = dueDates(e, [e.anchor, FROM].sort().at(-1) as string, TO);
-        for (const date of owed) expect(keys).toContain(`${e.id}|${date}`);
+        const paidThrough = dues
+          .filter((d) => d.entryId === e.id && d.status === "paid")
+          .map((d) => d.dueOn)
+          .sort()
+          .at(-1);
+        for (const date of owed) {
+          if (!keys.includes(`${e.id}|${date}`)) expect(date < (paidThrough ?? "")).toBe(true);
+        }
       }
       for (const due of dues) {
         expect(["paid", "part-paid", "due", "late"]).toContain(due.status);
