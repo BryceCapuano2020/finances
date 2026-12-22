@@ -5,6 +5,7 @@ import {
   cleanMerchant,
   type DuplicatePair,
   type DuplicateSide,
+  isNeverPosted,
   venmoRow,
 } from "@finances/core";
 import { sortCategories } from "../screens/categories/model.ts";
@@ -32,6 +33,9 @@ export const coreSnapshot = (snapshot: Snapshot): CoreSnapshot =>
 
 export const coreTransaction = (tx: Transaction): CoreTransaction =>
   tx as unknown as CoreTransaction;
+
+export const neverPosted = (snapshot: Snapshot, tx: Transaction): boolean =>
+  isNeverPosted(coreSnapshot(snapshot), coreTransaction(tx));
 
 export const asMerchant = (text: string): Merchant => text as unknown as Merchant;
 

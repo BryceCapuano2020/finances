@@ -3,7 +3,6 @@ import {
   type Category,
   countedSpentCents,
   isIsoMonth,
-  isNeverPosted,
   paybackNet,
   type TransactionQuery,
 } from "@finances/core";
@@ -35,7 +34,7 @@ import {
   queryToParams,
   withGrouping,
 } from "../lib/hashRoute.ts";
-import { coreSnapshot, coreTransaction, displayName, type Transaction } from "../lib/merchant.ts";
+import { coreSnapshot, displayName, neverPosted, type Transaction } from "../lib/merchant.ts";
 import { exitMs } from "../lib/motion.ts";
 import { chargesFor, paybackFor, transferIds } from "../lib/paybacks.ts";
 import type { Entry } from "../lib/renderedPrefix.ts";
@@ -173,11 +172,7 @@ export const Transactions = () => {
   );
   const tagNames = useMemo(() => new Map(tags.map((t) => [t.id, t.name])), [tags]);
   const transfers = useMemo(() => transferIds(snapshot.transferPairs), [snapshot.transferPairs]);
-  const neverPosted = new Set(
-    transactions
-      .filter((t) => isNeverPosted(coreSnapshot(snapshot), coreTransaction(t)))
-      .map((t) => t.id),
-  );
+  const unposted = new Set(transactions.filter((t) => neverPosted(snapshot, t)).map((t) => t.id));
   const reviewQueueIds = reviewIdsOf(snapshot);
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
   const [heldOpen, setHeldOpen] = useState<string | null>(null);
@@ -390,7 +385,7 @@ export const Transactions = () => {
     tagNames,
     nets,
     transfers,
-    neverPosted,
+    neverPosted: unposted,
     reviewIds: reviewQueueIds,
     categories,
     selectedId: holds({ items }, cursorId) ? cursorId : null,

@@ -1,7 +1,6 @@
 import {
   type Category,
   deletionEffects,
-  isNeverPosted,
   type NetCost,
   type SplitLine,
   type Tag,
@@ -23,12 +22,7 @@ import { useToastAfterSave } from "../../hooks/useToastAfterSave.ts";
 import { shortDate } from "../../lib/dates.ts";
 import { formatCents } from "../../lib/format.ts";
 import { ruleHref } from "../../lib/hashRoute.ts";
-import {
-  coreSnapshot,
-  coreTransaction,
-  displayName,
-  type Transaction,
-} from "../../lib/merchant.ts";
+import { displayName, neverPosted, type Transaction } from "../../lib/merchant.ts";
 import { centsToInput, parsePlanned } from "../../lib/moneyInput.ts";
 import { merchantTarget } from "../../lib/objectData.ts";
 import { transferIds } from "../../lib/paybacks.ts";
@@ -130,9 +124,9 @@ export const Panel = ({
   const source = categoryRule(snapshot.rules, tx);
   const amount = txAmount(tx, category, transferIds(snapshot.transferPairs).has(tx.id));
   const stream = rowEntry(snapshot, tx);
-  const neverPosted = isNeverPosted(coreSnapshot(snapshot), coreTransaction(tx));
+  const unposted = neverPosted(snapshot, tx);
   const canAddBill =
-    !neverPosted &&
+    !unposted &&
     tx.amountCents < 0 &&
     category?.kind === "expense" &&
     (!stream || stream.state === "dismissed");
@@ -238,7 +232,7 @@ export const Panel = ({
   const toggleSpending = (hidden: boolean) => {
     const id = toast.show(`${hidden ? "Excluded" : "Included"} ${title}`, {
       label: "Undo",
-      run: () => onSave({ countAsSpending: neverPosted ? null : hidden }).catch(fail),
+      run: () => onSave({ countAsSpending: unposted ? null : hidden }).catch(fail),
     });
     return onSave({ countAsSpending: !hidden }).catch((e) => {
       toast.dismiss(id);
@@ -306,7 +300,7 @@ export const Panel = ({
         </button>
       </div>
       <div className={`num panel-amount ${amount.tone}`}>{amount.text}</div>
-      {neverPosted ? (
+      {unposted ? (
         <span className="tag quiet">Never posted</span>
       ) : tx.pending ? (
         <span className="tag">Pending</span>
@@ -457,7 +451,7 @@ export const Panel = ({
           { label: "Reviewed", on: tx.reviewed, set: toggleReviewed },
           {
             label: "Exclude from reports",
-            on: neverPosted || tx.countAsSpending === false,
+            on: unposted || tx.countAsSpending === false,
             set: toggleSpending,
           },
           ...(stream
