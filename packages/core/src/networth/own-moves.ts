@@ -1,3 +1,4 @@
+import { isImportedTotalId } from "../accounts/imported.ts";
 import type {
   Account,
   IsoDate,
@@ -72,10 +73,34 @@ export const ownMoves = <P extends NetWorthPoint>(
     const day = shownOn(own, rowsOf(leg.accountId), leg.date, last.date, since !== "");
     return { accountId: holder, date: leg.date, cents: leg.cents, shown: day, since };
   };
+  const copies = accounts.filter((a) => a.source === "monarch");
+  // Only imported copies that all match a linked account show which accounts the history held.
+  const listed = copies.every(
+    (a) => !isImportedTotalId(a.id) && (a.closedOn !== switched || replaced.has(a.id)),
+  );
+  const copyIds = new Set(copies.map((a) => a.id));
+  const chainOf = (leg: TransferLeg) => withTakenOver(leg.accountId, replaced);
+  // The copy's own balances moved with the leg. Else the handover already leaves it out.
+  const inHistory = (leg: TransferLeg): boolean =>
+    chainOf(leg).some((id) => {
+      const own = (copyIds.has(id) && held.get(id)) || [];
+      const i = own.findIndex((r) => r.date >= leg.date);
+      const [prior, at] = [own[i - 1], own[i]];
+      if (!prior || !at) return false;
+      const last = i === own.length - 1 && at.date === leg.date;
+      return !(last && readEarly(rowsOf(leg.accountId), prior, at, undefined));
+    });
+  const neverHeld = (leg: TransferLeg): boolean => !chainOf(leg).some((id) => copyIds.has(id));
+  const unlisted = (leg: ShownLeg): ShownLeg => ({ ...leg, shown: "", since: switched });
   const moves = transfers.flatMap((t): ShownTransfer[] => {
-    if (t.out.date <= switched && t.into.date <= switched) return [];
+    const settled = t.out.date <= switched && t.into.date <= switched;
+    const toNew = listed && inHistory(t.out) && neverHeld(t.into);
+    const fromNew = listed && inHistory(t.into) && neverHeld(t.out);
+    if (settled && !toNew && !fromNew) return [];
     const [out, into] = [shown(t.out), shown(t.into)];
-    return out && into ? [{ out, into }] : [];
+    if (!out || !into) return [];
+    if (!settled) return [{ out, into }];
+    return [toNew ? { out, into: unlisted(into) } : { out: unlisted(out), into }];
   });
   const removed = accounts
     .filter((a) => a.disconnected && !replaced.has(a.id))
