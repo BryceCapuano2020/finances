@@ -1,111 +1,113 @@
 import {
-  type ChangeRecord,
-  type Command,
+  type BudgetLine,
+  billAmountEdit,
+  type Snapshot as CoreSnapshot,
   DEMO_TODAY,
-  decideScheduleEntry,
-  deleteScheduleEntry,
+  decided,
   monthEnd,
   monthOf,
+  replaces,
   type ScheduleEntry,
-  saveScheduleEntry,
-  scheduleEntryOf,
-  scheduleRecord,
   scheduleView,
-  type Transaction,
+  withFields,
 } from "@finances/core";
-import { getJson } from "./api.ts";
 import type { ScheduleClient } from "./lib/scheduleClient.ts";
 
-export interface ScheduleSeed {
-  entries: ScheduleEntry[];
-  history: Transaction[];
+export type Commit = (change: (s: CoreSnapshot) => CoreSnapshot) => Promise<void>;
+
+interface Before {
+  entries: [string, ScheduleEntry | undefined][];
+  budget: BudgetLine[] | null;
 }
 
-const TABLE = "schedule_entries";
-type Rows = Map<string, ChangeRecord>;
+const undos = new Map<string, Before>();
 
-const idsIn = (rows: Rows) => [...rows.keys()];
+const lineKey = (l: BudgetLine) => `${l.month}|${l.categoryId}`;
 
-const createStore = ({ entries, history }: ScheduleSeed) => {
-  const rows: Rows = new Map(entries.map((e) => [e.id, scheduleRecord(e, DEMO_TODAY)]));
-  const undos = new Map<string, [string, ChangeRecord | undefined][]>();
-  let added = 0;
-  let changes = 0;
+const restored = (entries: ScheduleEntry[], before: Before["entries"]) => {
+  const was = new Map(before);
+  const kept = entries.flatMap((e) => (was.has(e.id) ? (was.get(e.id) ?? []) : e));
+  const gone = before.flatMap(([id, e]) => (e && !entries.some((now) => now.id === id) ? e : []));
+  return [...kept, ...gone];
+};
 
-  const run = async <I>(command: Command<I>, input: unknown): Promise<string> => {
-    const parsed = command.parse(input);
-    if (!parsed.ok) throw new Error(parsed.error);
-    const found = command
-      .reads(parsed.value)
-      .map((ref) =>
-        ref.table === TABLE ? (rows.get(String(ref.key.id)) ?? null) : { id: ref.key.id },
-      );
-    const outcome = command.plan(found as ChangeRecord[], parsed.value, DEMO_TODAY);
-    if (!outcome.ok) throw new Error(outcome.message);
-    changes += 1;
-    const changeId = `demo-schedule-${changes}`;
-    const before: [string, ChangeRecord | undefined][] = [];
-    for (const op of outcome.plan.ops) {
-      if (op.kind !== "upsert" && op.kind !== "update" && op.kind !== "delete") continue;
-      const id = String(op.key.id);
-      before.push([id, rows.get(id)]);
-      if (op.kind === "delete") rows.delete(id);
-      else {
-        const kept = op.kind === "update" ? rows.get(id) : undefined;
-        rows.set(id, { ...kept, id, ...op.values } as ChangeRecord);
-      }
-    }
-    undos.set(changeId, before);
+export const demoSchedule = (snapshot: CoreSnapshot, commit: Commit): ScheduleClient => {
+  let latest = snapshot;
+  const keep = (change: (s: CoreSnapshot) => CoreSnapshot) =>
+    commit((s) => {
+      latest = change(s);
+      return latest;
+    });
+
+  const write = async (
+    change: (entries: ScheduleEntry[]) => ScheduleEntry[],
+    moved: (s: CoreSnapshot) => BudgetLine[] = () => [],
+  ) => {
+    const changeId = `demo-schedule-${crypto.randomUUID()}`;
+    await keep((s) => {
+      const was = s.schedule ?? [];
+      const schedule = change(was);
+      const ids = new Set([...was, ...schedule].map((e) => e.id));
+      const find = (list: ScheduleEntry[], id: string) => list.find((e) => e.id === id);
+      const lines = moved(s);
+      undos.set(changeId, {
+        entries: [...ids]
+          .filter((id) => find(was, id) !== find(schedule, id))
+          .map((id) => [id, find(was, id)]),
+        budget: lines.length ? s.budget : null,
+      });
+      const keys = new Set(lines.map(lineKey));
+      const budget = lines.length
+        ? [...s.budget.filter((l) => !keys.has(lineKey(l))), ...lines]
+        : s.budget;
+      return { ...s, schedule, budget };
+    });
     return changeId;
   };
 
-  const client = (transactions: () => Transaction[]): ScheduleClient => ({
+  return {
     async load() {
-      const thisMonth = monthOf(DEMO_TODAY);
+      const month = monthOf(DEMO_TODAY);
       return scheduleView(
-        [...rows.values()].map(scheduleEntryOf),
-        [...transactions(), ...history],
-        { from: `${thisMonth}-01`, to: monthEnd(thisMonth) },
+        latest.schedule ?? [],
+        latest.transactions,
+        { from: `${month}-01`, to: monthEnd(month) },
         DEMO_TODAY,
       );
     },
-    add(entry) {
-      added += 1;
-      return run(saveScheduleEntry, {
-        entries: [{ ...entry, id: `manual:added-${added}`, create: true }],
-        suggestionIds: idsIn(rows).filter((id) => rows.get(id)?.state === "suggested"),
-        today: DEMO_TODAY,
-      });
+    add(fields) {
+      const id = `manual:${crypto.randomUUID()}`;
+      const added = withFields(undefined, id, fields, DEMO_TODAY);
+      return write((entries) => [...entries.filter((e) => !replaces([added], e)), added]);
     },
-    edit: (id, fields) =>
-      run(saveScheduleEntry, {
-        entries: [{ ...fields, id, create: false }],
-        today: DEMO_TODAY,
-      }),
-    decide: (decisions) => run(decideScheduleEntry, { decisions, today: DEMO_TODAY }),
-    remove: (id) => run(deleteScheduleEntry, { ids: [id] }),
+    edit(id, fields) {
+      const { amountCents } = fields;
+      return write(
+        (entries) => entries.map((e) => (e.id === id ? withFields(e, id, fields, DEMO_TODAY) : e)),
+        (s) =>
+          amountCents === undefined
+            ? []
+            : (billAmountEdit(s, id, amountCents, monthOf(DEMO_TODAY), DEMO_TODAY)?.lines ?? []),
+      );
+    },
+    decide: (decisions) =>
+      write((entries) =>
+        entries.map((e) => {
+          const decision = decisions.find((d) => d.id === e.id);
+          return decision ? decided(e, decision, DEMO_TODAY) : e;
+        }),
+      ),
+    remove: (id) => write((entries) => entries.filter((e) => e.id !== id)),
     async undo(changeId) {
-      for (const [id, row] of undos.get(changeId)?.reverse() ?? []) {
-        if (row) rows.set(id, row);
-        else rows.delete(id);
-      }
+      const before = undos.get(changeId);
       undos.delete(changeId);
+      if (!before) return [];
+      await keep((s) => ({
+        ...s,
+        schedule: restored(s.schedule ?? [], before.entries),
+        budget: before.budget ?? s.budget,
+      }));
       return [];
     },
-  });
-
-  return { client };
+  };
 };
-
-let store: Promise<ReturnType<typeof createStore>> | null = null;
-
-export const demoSchedule = async (transactions: () => Transaction[]): Promise<ScheduleClient> => {
-  store ??= getJson<ScheduleSeed>("/demo-schedule.json").then(createStore, (error) => {
-    store = null;
-    throw error;
-  });
-  return (await store).client(transactions);
-};
-
-export const scheduleStore = (seed: ScheduleSeed, transactions: Transaction[]) =>
-  createStore(seed).client(() => transactions);

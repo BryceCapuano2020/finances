@@ -1,12 +1,7 @@
 import type { ChangeRecord } from "../changes/types.ts";
 import { type Args, validateArgs } from "../objects/args.ts";
-import {
-  type DismissedEdit,
-  normalizePayee,
-  type ScheduleEntry,
-  SETTLES_PERCENT,
-  within,
-} from "../schedule/index.ts";
+import type { DismissedEdit, ScheduleEntry } from "../schedule/index.ts";
+import { type Decision, decided, replaces, withFields } from "./schedule-apply.ts";
 import {
   dismissedEdit,
   EDIT_REASONS,
@@ -27,6 +22,9 @@ const REQUIRED = ["kind", "name", "amountCents", "cadence", "anchor"] as const;
 type Row = ChangeRecord | null;
 
 const ref = (id: string): RowRef => ({ table: TABLE, key: { id } });
+
+const replacesRow = (added: ScheduleEntry[], row: Row): boolean =>
+  row !== null && replaces(added, scheduleEntryOf(row));
 
 const save = (entry: ScheduleEntry, now: string): Op => {
   const { id, ...values } = scheduleRecord(entry, now);
@@ -126,44 +124,20 @@ const moveLine = (line: PlanLine, row: Row): Op => ({
   },
 });
 
-const defined = (input: object) =>
-  Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined));
-
 /** The entry one item leaves behind, or why it cannot. */
 const merged = (
   item: SaveItem,
   row: Row,
   today: string,
 ): { entry: ScheduleEntry } | { problem: Planned } => {
-  const { id, create, addPayees = [], ...input } = item;
+  const { id, create, addPayees, ...input } = item;
   if (create && row) return { problem: refused("invalid_input", `an entry ${id} exists`) };
   if (!create && !row) return { problem: unknown(id) };
   const missing = create && REQUIRED.find((field) => input[field] === undefined);
   if (missing) return { problem: refused("invalid_input", `${missing} is required`) };
-  const current = row
-    ? scheduleEntryOf(row)
-    : {
-        payees: [],
-        categoryId: null,
-        accountId: null,
-        amountVaries: false,
-        amountFrom: null,
-        endsOn: null,
-        dismissedEdits: [],
-      };
-  const next = {
-    ...current,
-    ...defined(input),
-    id,
-    state: "confirmed",
-    strength: null,
-  } as ScheduleEntry;
-  next.name = next.name.trim();
-  const repriced = row && next.amountCents !== row.amount_cents;
-  if (repriced && input.amountFrom === undefined) next.amountFrom = today;
-  const listed = input.payees ?? (create ? [next.name] : next.payees);
-  next.payees = [...new Set([...listed, ...addPayees].map((p) => p.trim()))];
-  if (input.cadence) next.cadence = parseCadence(input.cadence) as ScheduleEntry["cadence"];
+  const current = row ? scheduleEntryOf(row) : undefined;
+  const cadence = input.cadence && (parseCadence(input.cadence) as ScheduleEntry["cadence"]);
+  const next = withFields(current, id, { ...input, cadence, addPayees }, today);
   const dated = input.endsOn !== undefined || input.anchor !== undefined;
   const early = dated && next.endsOn !== null && next.endsOn < next.anchor;
   const problem =
@@ -171,17 +145,6 @@ const merged = (
     signProblem(next) ??
     (early ? "endsOn cannot be before anchor" : null);
   return problem ? { problem: refused("invalid_input", problem) } : { entry: next };
-};
-
-const replaces = (added: ScheduleEntry[], row: Row): boolean => {
-  if (!row || row.state !== "suggested") return false;
-  const other = scheduleEntryOf(row);
-  const payees = new Set(other.payees.map(normalizePayee));
-  const alike = (e: ScheduleEntry) =>
-    e.kind === other.kind ||
-    (e.amountCents * other.amountCents > 0 &&
-      within(other.amountCents, e.amountCents, SETTLES_PERCENT));
-  return added.some((e) => alike(e) && e.payees.some((p) => payees.has(normalizePayee(p))));
 };
 
 export const saveScheduleEntry: Command<SaveSchedule> = {
@@ -224,7 +187,7 @@ export const saveScheduleEntry: Command<SaveSchedule> = {
     });
     const suggestions = rows.slice(entries.length, entries.length + suggestionIds.length);
     return present([
-      ...accountsOfRows([...current, ...suggestions.filter((r) => replaces(added, r))]),
+      ...accountsOfRows([...current, ...suggestions.filter((r) => replacesRow(added, r))]),
       ...entries.map((e) => e.accountId),
     ]);
   },
@@ -252,7 +215,7 @@ export const saveScheduleEntry: Command<SaveSchedule> = {
     const added = saved.filter((_, i) => entries[i]?.create);
     const named = new Set(entries.map((e) => e.id));
     const replaced = suggestionIds.filter(
-      (id, i) => !named.has(id) && replaces(added, rows[entries.length + i] ?? null),
+      (id, i) => !named.has(id) && replacesRow(added, rows[entries.length + i] ?? null),
     );
     const before = at + categories.length + accounts.length;
     const planned = lines.map((line, i) => ({ line, row: rows[before + i] ?? null }));
@@ -269,16 +232,6 @@ export const saveScheduleEntry: Command<SaveSchedule> = {
     );
   },
 };
-
-type Choice = "confirm" | "dismiss" | "end" | "dismiss-edit";
-
-export interface Decision {
-  id: string;
-  decision: Choice;
-  endsOn?: string;
-  reason?: DismissedEdit["reason"];
-  value?: DismissedEdit["value"];
-}
 
 export interface DecideSchedule {
   decisions: Decision[];
@@ -305,26 +258,6 @@ export const decideScheduleArgs = {
     description: "With dismiss-edit. The offered cents, end date or payee name",
   },
 } as const satisfies Args;
-
-const decided = (
-  entry: ScheduleEntry,
-  { decision, endsOn, reason, value }: Decision,
-  today: string,
-): ScheduleEntry => {
-  if (decision === "dismiss-edit") {
-    const edit = dismissedEdit(reason, value) as DismissedEdit;
-    const same = (old: DismissedEdit) => old.reason === edit.reason && old.value === edit.value;
-    const others = entry.dismissedEdits.filter((old) => !same(old));
-    return { ...entry, dismissedEdits: [...others, edit] };
-  }
-  if (decision === "dismiss") return { ...entry, state: "dismissed" };
-  if (decision === "confirm") return { ...entry, state: "confirmed", strength: null, endsOn: null };
-  // Ending a suggestion is the owner's word on it, so sync must leave it alone.
-  const state = entry.state === "suggested" ? "confirmed" : entry.state;
-  // An entry never ends before its first date.
-  const fallback = today > entry.anchor ? today : entry.anchor;
-  return { ...entry, state, strength: null, endsOn: endsOn ?? fallback };
-};
 
 const fieldProblem = ({ decision, endsOn, reason, value }: Decision) => {
   if (endsOn !== undefined && decision !== "end")

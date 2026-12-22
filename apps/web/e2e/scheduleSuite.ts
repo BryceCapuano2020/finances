@@ -1,17 +1,17 @@
-import { readFileSync } from "node:fs";
-import type { ScheduleEntry } from "@finances/core";
+import { DEMO_TODAY, demoSnapshot, type ScheduleEntry, scheduleView } from "@finances/core";
 import { expect, type Page, type Route, test } from "@playwright/test";
-import { type ScheduleSeed, scheduleStore } from "../src/fixtureSchedule.ts";
-import { demoSnapshot } from "../src/fixtures.ts";
 import { openDemo } from "./helpers.ts";
 import { openLive, respond } from "./liveApi.ts";
 
 const ROUTE = "/budget/schedule";
-const SEED: ScheduleSeed = JSON.parse(
-  readFileSync(new URL("../public/demo-schedule.json", import.meta.url), "utf8"),
-);
-const storeOf = (entries = SEED.entries) =>
-  scheduleStore({ ...SEED, entries }, demoSnapshot().transactions);
+const SEED = demoSnapshot().schedule ?? [];
+const viewOf = (entries = SEED) =>
+  scheduleView(
+    entries,
+    demoSnapshot().transactions,
+    { from: "2026-12-01", to: "2026-12-31" },
+    DEMO_TODAY,
+  );
 
 const rowOf = (page: Page, name: string) => page.locator(".sched-item").filter({ hasText: name });
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -47,7 +47,7 @@ const panelScrolls = (page: Page) =>
   page.locator(".drawer").evaluate((el) => el.scrollHeight - el.clientHeight);
 
 const messy = (): ScheduleEntry[] => {
-  const base = SEED.entries;
+  const base = SEED;
   return Array.from({ length: 60 }, (_, i) => {
     const from = base[i % base.length] as ScheduleEntry;
     const long = `${"Extraordinarily".repeat(3)} Longwinded Cooperative Utility Services ${i}`;
@@ -62,7 +62,7 @@ const messy = (): ScheduleEntry[] => {
 };
 
 const openMessy = async (page: Page, entries: ScheduleEntry[]) => {
-  const view = await storeOf(entries).load();
+  const view = viewOf(entries);
   await openLive(page, ROUTE, {
     "GET /api/schedule": (r) =>
       r.fulfill({ contentType: "application/json", body: JSON.stringify(view) }),
@@ -91,11 +91,11 @@ export const defineScheduleTests = (engine: string) => {
       await openDemo(page, ROUTE);
       await expect(rowOf(page, "Northwind Payroll")).toContainText("+$3,200");
       await expect(rowOf(page, "Northwind Payroll")).toContainText("Every 2 weeks");
-      await expect(rowOf(page, "City Power")).toContainText("about $90");
+      await expect(rowOf(page, "City Power")).toContainText("about $87");
       await expect(rowOf(page, "Harbor Cable")).toContainText("No charge since Oct 5");
       await expect(rowOf(page, "Lakeside Cabin")).toContainText("One charge, Oct 20");
       await expect(rowOf(page, "Paper Route")).toContainText("Ended");
-      await expect(rowOf(page, "Cloud Vault")).toContainText("New price $3 since Nov 4");
+      await expect(rowOf(page, "Cloud Vault")).toContainText("New price $3 since Oct 14");
       await expect(rowOf(page, "Daily Gazette")).toContainText("Ended after Aug 15");
       await expect(rowOf(page, "Lumen Music")).toContainText("Now billed as Lumen Audio");
       await expect(page.locator(".sched")).not.toContainText(/your|·/i);
@@ -103,24 +103,24 @@ export const defineScheduleTests = (engine: string) => {
 
     test("confirms one and takes it back", async ({ page }) => {
       await openDemo(page, ROUTE);
-      const row = rowOf(page, "Maple Property");
-      await button(page, "Confirm Maple Property Mgmt").click();
-      await expect(page.locator(".toast")).toContainText("Confirmed Maple Property Mgmt");
+      const row = rowOf(page, "Harbor Cable");
+      await button(page, "Confirm Harbor Cable").click();
+      await expect(page.locator(".toast")).toContainText("Confirmed Harbor Cable");
       await expect(row.getByRole("button", { name: /^Confirm/ })).toHaveCount(0);
-      await expect(button(page, "Edit Maple Property Mgmt")).toBeFocused();
+      await expect(button(page, "Ended, Harbor Cable")).toBeFocused();
       await undo(page).click();
-      await expect(button(page, "Confirm Maple Property Mgmt")).toBeVisible();
+      await expect(button(page, "Confirm Harbor Cable")).toBeVisible();
     });
 
     test("confirms every strong suggestion at once, with one Undo", async ({ page }) => {
       await openDemo(page, ROUTE);
-      await expect(confirmAll(page)).toHaveText("Confirm all 3");
+      await expect(confirmAll(page)).toHaveText("Confirm all 1");
       await confirmAll(page).click();
-      await expect(page.locator(".toast")).toContainText("Confirmed 3");
+      await expect(page.locator(".toast")).toContainText("Confirmed 1");
       await expect(confirmAll(page)).toHaveCount(0);
       await expect(button(page, "Confirm Lakeside Cabin")).toBeVisible();
       await undo(page).click();
-      await expect(confirmAll(page)).toHaveText("Confirm all 3");
+      await expect(confirmAll(page)).toHaveText("Confirm all 1");
     });
 
     test("edits an amount and a cadence", async ({ page }) => {
@@ -156,23 +156,23 @@ export const defineScheduleTests = (engine: string) => {
 
     test("dismisses, ends and deletes, each with Undo", async ({ page }) => {
       await openDemo(page, ROUTE);
-      await button(page, "Edit Northwind Payroll").click();
+      await button(page, "Edit Harbor Cable").click();
       await panel(page).getByRole("button", { name: "Dismiss" }).click();
-      await expect(rowOf(page, "Northwind Payroll")).toHaveCount(0);
+      await expect(rowOf(page, "Harbor Cable")).toHaveCount(0);
       await undo(page).click();
-      await expect(rowOf(page, "Northwind Payroll")).toHaveCount(1);
+      await expect(rowOf(page, "Harbor Cable")).toHaveCount(1);
 
-      await button(page, "Edit StreamBox").click();
+      await button(page, "Edit Cloud Vault").click();
       await panel(page).getByRole("button", { name: "End", exact: true }).click();
-      await expect(rowOf(page, "StreamBox")).toContainText("Ended");
+      await expect(rowOf(page, "Cloud Vault")).toContainText("Ended");
       await undo(page).click();
-      await expect(rowOf(page, "StreamBox")).not.toContainText("Ended");
+      await expect(rowOf(page, "Cloud Vault")).not.toContainText("Ended");
 
-      await button(page, "Edit StreamBox").click();
+      await button(page, "Edit Cloud Vault").click();
       await panel(page).getByRole("button", { name: "Delete" }).click();
-      await expect(rowOf(page, "StreamBox")).toHaveCount(0);
+      await expect(rowOf(page, "Cloud Vault")).toHaveCount(0);
       await undo(page).click();
-      await expect(rowOf(page, "StreamBox")).toHaveCount(1);
+      await expect(rowOf(page, "Cloud Vault")).toHaveCount(1);
     });
 
     test("ends a quiet one from its row", async ({ page }) => {
@@ -238,7 +238,7 @@ export const defineScheduleTests = (engine: string) => {
     });
 
     test("a slow save leaves a newer form alone, and says when it fails", async ({ page }) => {
-      const view = await storeOf().load();
+      const view = viewOf();
       let release = () => {};
       const held = new Promise<void>((done) => {
         release = done;
@@ -263,7 +263,7 @@ export const defineScheduleTests = (engine: string) => {
     });
 
     test("a list that cannot reload says so", async ({ page }) => {
-      const view = await storeOf().load();
+      const view = viewOf();
       let reads = 0;
       await openLive(page, ROUTE, {
         "GET /api/schedule": (r) => {
@@ -296,16 +296,16 @@ export const defineScheduleTests = (engine: string) => {
       await expect(panel(page)).toHaveCount(0);
       await expect(button(page, "Edit Fiber")).toBeVisible();
 
-      await button(page, "Confirm Maple Property Mgmt").focus();
+      await button(page, "Confirm Harbor Cable").focus();
       await page.keyboard.press("Enter");
-      await expect(button(page, "Edit Maple Property Mgmt")).toBeFocused();
+      await expect(button(page, "Ended, Harbor Cable")).toBeFocused();
       await page.keyboard.press("ControlOrMeta+z");
-      await expect(button(page, "Confirm Maple Property Mgmt")).toBeVisible();
+      await expect(button(page, "Confirm Harbor Cable")).toBeVisible();
     });
 
     test("a click on a row opens the form, and its buttons do their own job", async ({ page }) => {
       await openDemo(page, ROUTE);
-      await button(page, "Confirm Maple Property Mgmt").click();
+      await button(page, "Confirm Harbor Cable").click();
       await expect(page.locator(".toast")).toContainText("Confirmed");
       await expect(panel(page)).toHaveCount(0);
       await rowOf(page, "Fastlane Internet")
@@ -331,7 +331,7 @@ export const defineScheduleTests = (engine: string) => {
       await row.locator(".sched-row").click({ position: { x: 60, y: 8 } });
       await expect(panel(page).getByLabel("Name")).toHaveValue("Fastlane Internet");
       await page.keyboard.press("Escape");
-      await expect(button(page, "Confirm Maple Property Mgmt")).toHaveText("Confirm");
+      await expect(button(page, "Confirm Harbor Cable")).toHaveText("Confirm");
       await expect(button(page, "Ended, Harbor Cable")).toHaveText("Ended");
     });
 
@@ -365,7 +365,7 @@ export const defineScheduleTests = (engine: string) => {
       test(`the form fits without scrolling at ${width}`, async ({ page }) => {
         await page.setViewportSize({ width, height });
         await openDemo(page, ROUTE);
-        await button(page, "Edit Northwind Payroll").click();
+        await button(page, "Edit Harbor Cable").click();
         await expect(save(page)).toBeInViewport();
         await pick(page, "How often", "Twice a month");
         await expect(panel(page).getByRole("button", { name: "Delete" })).toBeInViewport();
@@ -388,7 +388,7 @@ export const defineScheduleTests = (engine: string) => {
     test("accepts an offered price from its date, and an offered name by adding it", async ({
       page,
     }) => {
-      const view = await storeOf().load();
+      const view = viewOf();
       const sent: Record<string, unknown>[] = [];
       const keep = (r: Route) => {
         sent.push(r.request().postDataJSON());
@@ -396,8 +396,8 @@ export const defineScheduleTests = (engine: string) => {
       };
       await openLive(page, ROUTE, {
         "GET /api/schedule": serve(view),
-        "PATCH /api/schedule/manual%3ACloud%20Vault": keep,
-        "PATCH /api/schedule/manual%3ALumen%20Music": keep,
+        "PATCH /api/schedule/r-vault": keep,
+        "PATCH /api/schedule/r-lumen": keep,
       });
       await button(page, "Accept new price for Cloud Vault").click();
       await expect.poll(() => sent.length).toBe(1);
@@ -413,19 +413,19 @@ export const defineScheduleTests = (engine: string) => {
     });
 
     test("asks for the rhythm of one that has none", async ({ page }) => {
-      const seeded = SEED.entries.map((e) =>
+      const seeded = SEED.map((e) =>
         e.name === "Lakeside Cabin" ? { ...e, cadence: { every: "unknown" as const } } : e,
       );
-      const view = await storeOf(seeded).load();
+      const view = viewOf(seeded);
       const sent: unknown[] = [];
       await openLive(page, ROUTE, {
         "GET /api/schedule": serve(view),
-        "PATCH /api/schedule/manual%3ALakeside%20Cabin": (r) => {
+        "PATCH /api/schedule/r-cabin": (r) => {
           sent.push(r.request().postDataJSON());
           return respond(200, { changeId: "c1" })(r);
         },
       });
-      await expect(confirmAll(page)).toHaveText("Confirm all 3");
+      await expect(confirmAll(page)).toHaveText("Confirm all 1");
       await button(page, "Confirm Lakeside Cabin").click();
       await expect(panel(page).getByRole("button", { name: /^How often/ })).toContainText("Choose");
       await save(page).click();
@@ -440,17 +440,15 @@ export const defineScheduleTests = (engine: string) => {
     test("a save that lost a race shows the fresh entry and keeps what was typed", async ({
       page,
     }) => {
-      const before = await storeOf().load();
-      const after = await storeOf(
-        SEED.entries.map((e) =>
-          e.name === "Fastlane Internet" ? { ...e, amountCents: -7_000 } : e,
-        ),
-      ).load();
+      const before = viewOf();
+      const after = viewOf(
+        SEED.map((e) => (e.name === "Fastlane Internet" ? { ...e, amountCents: -7_000 } : e)),
+      );
       let raced = false;
       const sent: Record<string, unknown>[] = [];
       await openLive(page, ROUTE, {
         "GET /api/schedule": (r) => serve(raced ? after : before)(r),
-        "PATCH /api/schedule/manual%3AFastlane%20Internet": (r) => {
+        "PATCH /api/schedule/r-internet": (r) => {
           sent.push(r.request().postDataJSON());
           if (raced) return respond(200, { changeId: "c1" })(r);
           raced = true;
@@ -469,13 +467,13 @@ export const defineScheduleTests = (engine: string) => {
     });
 
     for (const [what, press] of [
-      ["confirm", "Confirm Maple Property Mgmt"],
+      ["confirm", "Confirm Harbor Cable"],
       ["end", "Ended, Harbor Cable"],
       ["accept", "Accept new name for Lumen Music"],
       ["dismiss", "Dismiss new name for Lumen Music"],
     ] as const) {
       test(`a ${what} that fails offline says so and leaves the row`, async ({ page }) => {
-        const view = await storeOf().load();
+        const view = viewOf();
         await openLive(page, ROUTE, { "GET /api/schedule": serve(view) });
         await expect(button(page, press)).toBeVisible();
         await page.route("**/api/**", (r) => r.abort("internetdisconnected"));
@@ -486,7 +484,7 @@ export const defineScheduleTests = (engine: string) => {
     }
 
     test("a save offline keeps the form and what was typed", async ({ page }) => {
-      const view = await storeOf().load();
+      const view = viewOf();
       await openLive(page, ROUTE, { "GET /api/schedule": serve(view) });
       await button(page, "Edit Fastlane Internet").click();
       await panel(page).getByLabel("Name").fill("Fiber");
@@ -499,7 +497,7 @@ export const defineScheduleTests = (engine: string) => {
 
     test("section and form titles stay at 17 px or less", async ({ page }) => {
       await openDemo(page, ROUTE);
-      await button(page, "Edit Northwind Payroll").click();
+      await button(page, "Edit Harbor Cable").click();
       const sizes = await page
         .locator(".sched h2, .drawer h2")
         .evaluateAll((all) => all.map((el) => Number.parseFloat(getComputedStyle(el).fontSize)));
@@ -509,6 +507,7 @@ export const defineScheduleTests = (engine: string) => {
     test("every control on a phone is a 44 px target with a name", async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 667 });
       await openDemo(page, ROUTE);
+      await expect(button(page, "Edit Harbor Cable")).toBeVisible();
       const small = (scope: string) =>
         page.locator(scope).evaluateAll((all) =>
           all
@@ -516,7 +515,9 @@ export const defineScheduleTests = (engine: string) => {
             .map((found) => {
               const el = found.matches("[type=checkbox]")
                 ? (found.closest("label") ?? found)
-                : found;
+                : found.matches(".sched-edit")
+                  ? (found.closest(".sched-row") ?? found)
+                  : found;
               const box = el.getBoundingClientRect();
               const after = getComputedStyle(el, "::after");
               const grown = (side: string) => -Number.parseFloat(side) || 0;
@@ -531,7 +532,7 @@ export const defineScheduleTests = (engine: string) => {
             .filter((c) => c.w < 43.5 || c.h < 43.5),
         );
       await expect.poll(() => small(".sched button")).toEqual([]);
-      await button(page, "Edit Northwind Payroll").click();
+      await button(page, "Edit Harbor Cable").click();
       await expect(save(page)).toBeInViewport();
       await expect.poll(() => small(".drawer button, .drawer input")).toEqual([]);
     });
@@ -544,7 +545,7 @@ export const defineScheduleTests = (engine: string) => {
     });
 
     test("Confirm all is one call, and Undo undoes that change", async ({ page }) => {
-      const view = await storeOf().load();
+      const view = viewOf();
       const calls: string[] = [];
       await openLive(page, ROUTE, {
         "GET /api/schedule": (r) =>
@@ -566,7 +567,7 @@ export const defineScheduleTests = (engine: string) => {
     });
 
     test("a server error keeps the form and what was typed", async ({ page }) => {
-      const view = await storeOf().load();
+      const view = viewOf();
       await openLive(page, ROUTE, {
         "GET /api/schedule": (r) =>
           r.fulfill({ contentType: "application/json", body: JSON.stringify(view) }),

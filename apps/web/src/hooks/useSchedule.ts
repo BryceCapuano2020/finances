@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, errorMessage } from "../api.ts";
 import { useToast } from "../components/Toast.tsx";
 import { useData } from "../data.tsx";
-import { coreTransactions } from "../lib/merchant.ts";
+import { coreSnapshot } from "../lib/merchant.ts";
 import { liveSchedule, type ScheduleClient } from "../lib/scheduleClient.ts";
 
 export type ScheduleStatus = "loading" | "ready" | "failed";
@@ -23,33 +23,45 @@ const focusRow = (id: string | undefined) => {
 };
 
 export const useSchedule = () => {
-  const { demo, snapshot, today, refresh } = useData();
+  const { demo, snapshot, today, refresh, editSnapshot } = useData();
+  const source = demo ? snapshot : null;
   const toast = useToast();
   const [view, setView] = useState<ScheduleView | null>(null);
   const [status, setStatus] = useState<ScheduleStatus>("loading");
   const [busy, setBusy] = useState(false);
   const [returnTo, setReturnTo] = useState<{ id: string | undefined } | null>(null);
   const latest = useRef(0);
-  const transactions = useRef(snapshot.transactions);
-  transactions.current = snapshot.transactions;
+  const pending = useRef(Promise.resolve());
 
   const client = useCallback(async (): Promise<ScheduleClient> => {
-    if (!demo) return liveSchedule(monthOf(today));
+    if (!source) return liveSchedule(monthOf(today));
     const { demoSchedule } = await import("../fixtureSchedule.ts");
-    return demoSchedule(() => coreTransactions(transactions.current));
-  }, [demo, today]);
+    return demoSchedule(coreSnapshot(source), (change) =>
+      editSnapshot(
+        (s) => change(coreSnapshot(s)) as unknown as typeof s,
+        async () => {},
+      ),
+    );
+  }, [source, today, editSnapshot]);
 
-  const load = useCallback(async () => {
-    const request = ++latest.current;
-    try {
-      const next = await (await client()).load();
-      if (request !== latest.current) return;
-      setView(next);
-      setStatus("ready");
-    } catch {
-      if (request === latest.current) setStatus("failed");
-    }
-  }, [client]);
+  const load = useCallback(
+    (using?: ScheduleClient): Promise<void> => {
+      const request = ++latest.current;
+      const run = async () => {
+        try {
+          const next = await (using ?? (await client())).load();
+          if (request !== latest.current) return pending.current;
+          setView(next);
+          setStatus("ready");
+        } catch {
+          if (request === latest.current) setStatus("failed");
+        }
+      };
+      pending.current = run();
+      return pending.current;
+    },
+    [client],
+  );
 
   useEffect(() => {
     void load();
@@ -64,29 +76,31 @@ export const useSchedule = () => {
     return () => cancelAnimationFrame(frame);
   }, [returnTo, busy]);
 
-  const reread = async () => {
+  const reread = async (used: ScheduleClient) => {
     void refresh().catch(() => {});
-    await load();
+    await load(used);
   };
 
   const refocus = useCallback((id?: string) => setReturnTo({ id }), []);
 
   const undo = async (changeId: string) => {
+    const used = await client();
     try {
-      const skipped = await (await client()).undo(changeId);
+      const skipped = await used.undo(changeId);
       if (skipped.length) toast.show(`Skipped ${skipped.join(", ")}, changed since`);
     } catch (e) {
       toast.show(errorMessage(e));
     }
-    await reread();
+    await reread(used);
   };
 
   const write: ScheduleWrite = async (send, done) => {
     setBusy(true);
     try {
-      const changeId = await send(await client());
+      const used = await client();
+      const changeId = await send(used);
       toast.show(done, { label: "Undo", run: () => undo(changeId) });
-      await reread();
+      await reread(used);
     } catch (e) {
       if (e instanceof ApiError && (e.status === 409 || e.status === 404)) await load();
       throw e;
@@ -95,5 +109,5 @@ export const useSchedule = () => {
     }
   };
 
-  return { view, status, busy, write, refocus, retry: load };
+  return { view, status, busy, write, refocus, retry: () => load() };
 };

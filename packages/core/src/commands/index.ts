@@ -48,7 +48,6 @@ export {
 export { saveRule, saveRuleArgs } from "./save-rule.ts";
 export {
   type DecideSchedule,
-  type Decision,
   type DeleteSchedule,
   decideScheduleArgs,
   decideScheduleEntry,
@@ -57,6 +56,13 @@ export {
   type SaveSchedule,
   saveScheduleEntry,
 } from "./schedule.ts";
+export {
+  type Decision,
+  decided,
+  replaces,
+  type ScheduleEdit,
+  withFields,
+} from "./schedule-apply.ts";
 export { MAX_SCHEDULE_ITEMS, type ScheduleInput, scheduleInputArgs } from "./schedule-input.ts";
 export {
   type Carried,
