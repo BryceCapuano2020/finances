@@ -208,6 +208,16 @@ expect "every PR needs a verifier PASS, scripts-only ones too" "$(grep -c 'touch
 expect "--ready still accepts the retired flag" "$(grep -c 'never --owner-approved' "$here/merge-pr.sh")" 0
 expect "the merge path runs no iOS or Swift step" "$(grep -ciE 'ios|swift' "$here/merge-pr.sh")" 0
 eval "$(sed -n '/^status()/p' "$here/merge-pr.sh")"
+merge_id_line="$(grep '^merge_id=' "$here/merge-pr.sh")"
+expect "MERGE_HOST names the lock holder" "$(MERGE_HOST=lane-abc; eval "$merge_id_line"; echo "${merge_id%-*-*}")" lane-abc
+expect "without MERGE_HOST the lock carries the host name" "$(unset MERGE_HOST; eval "$merge_id_line"; echo "${merge_id%-*-*}")" "$(hostname)"
+eval "$(sed -n '/^copy_tree()/,/^}/p' "$here/merge-pr.sh")"
+copied="$(mktemp -d)"
+mkdir -p "$copied/from/sub" && echo hi >"$copied/from/sub/file" && ln -s sub "$copied/from/link"
+gnu_cp() { [ "$1" != -cR ] || { mkdir -p "$3"; return 1; }; command cp "$@"; }
+expect "a tree is copied when cp has no clone flag" "$(cp() { gnu_cp "$@"; }; copy_tree "$copied/from" "$copied/to" && cat "$copied/to/sub/file" && readlink "$copied/to/link" | tr -d '\n')" "hi
+sub"
+expect "every tree copy has that fallback" "$(grep -c 'cp -cR' "$here/merge-pr.sh")" 1
 ready_filter="$(sed -n "/open_prs=/s/.*--jq '\\(.*\\)' | sort.*/\\1/p" "$here/merge-pr.sh")"
 ready_list='[{"number":1,"draft":false,"labels":[]},{"number":2,"draft":false,"labels":[{"name":"needs-lead"}]},{"number":3,"draft":true,"labels":[]},{"number":4,"draft":false,"labels":[{"name":"flaky"}]}]'
 expect "--ready skips drafts and needs-lead PRs" "$(jq -r "$ready_filter" <<<"$ready_list" | tr '\n' ' ')" "1 4 "

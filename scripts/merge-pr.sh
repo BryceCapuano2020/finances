@@ -65,7 +65,11 @@ holding_lock=false
 holding_remote=false
 remote_lock_ttl="${MERGE_LOCK_TTL:-600}"
 heartbeat_pid=""
-merge_id="$(hostname)-$$-$(date +%s)"
+merge_id="${MERGE_HOST:-$(hostname)}-$$-$(date +%s)"
+
+copy_tree() {
+  cp -cR "$1" "$2" 2>/dev/null || { rm -rf "$2"; cp -R "$1" "$2"; }
+}
 
 verdict_note() {
   local i
@@ -382,7 +386,7 @@ clone_installs() {
   local dir
   for dir in "" apps/* packages/*; do
     dir="${dir:+$dir/}"
-    [ ! -d "$main_checkout/${dir}node_modules" ] || cp -cR "$main_checkout/${dir}node_modules" "$work/${dir}node_modules" || return 1
+    [ ! -d "$main_checkout/${dir}node_modules" ] || copy_tree "$main_checkout/${dir}node_modules" "$work/${dir}node_modules" || return 1
   done
   [ "$(cd "$work/node_modules/@finances/core" && pwd -P)" = "$(cd "$work/packages/core" && pwd -P)" ]
 }
@@ -616,10 +620,10 @@ stage() {
   [ "$attempt" -gt 1 ] || wait_for_load
   install
   rm -rf "$work-e2e"
-  cp -cR "$work" "$work-e2e" 2>/dev/null || { rm -rf "$work-e2e"; cp -R "$work" "$work-e2e"; }
+  copy_tree "$work" "$work-e2e"
   add_holdouts
   rm -rf "$work-e2e2"
-  cp -cR "$work-e2e" "$work-e2e2" 2>/dev/null || { rm -rf "$work-e2e2"; cp -R "$work-e2e" "$work-e2e2"; }
+  copy_tree "$work-e2e" "$work-e2e2"
   local started=$SECONDS code=0
   set -m
   run_stage &
