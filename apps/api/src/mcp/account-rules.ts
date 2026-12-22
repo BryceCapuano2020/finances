@@ -6,7 +6,8 @@ type AccountRule =
   | "key" // the first key in the row id is an account id
   | "column" // the whole row has an account_id column
   | "raw-json" // the whole row holds the bank JSON, which has account_id
-  | "links"; // the row links two or more transactions
+  | "links" // the row links two or more transactions
+  | "entry"; // a schedule entry: its account then and now. One with no account is open to all
 
 interface Entry {
   entity: string;
@@ -44,6 +45,7 @@ const ACCOUNT_RULES: Entry[] = [
   e("setting", "recurring:", "none"),
   e("setting", "recurring_stream:", "column"),
   e("setting", "insight:", "none"),
+  e("setting", "schedule:", "entry"),
 ];
 
 export const ruleOf = (entity: string, entityId: string): Entry | undefined =>

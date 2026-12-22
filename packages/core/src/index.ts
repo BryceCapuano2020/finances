@@ -33,6 +33,13 @@ export * from "./recurring/index.ts";
 export { liveStreams, streamFor } from "./recurring/live.ts";
 export { mergeStreams } from "./recurring/merge.ts";
 export * from "./review/index.ts";
+export {
+  type DateRange,
+  type ProposedEdit,
+  rangeProblem,
+  type ScheduleEntry,
+  scheduleView,
+} from "./schedule/index.ts";
 export * from "./splits/amount-change.ts";
 export * from "./splits/index.ts";
 export * from "./statements/index.ts";

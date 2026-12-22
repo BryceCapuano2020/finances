@@ -24,6 +24,7 @@ import { ledgerPreferenceRoutes } from "./ledger-preferences.ts";
 import { ledgerRecurringRoutes } from "./ledger-recurring.ts";
 import { badRequest, found, notFound } from "./ledger-respond.ts";
 import { ledgerRulesApplyRoutes } from "./ledger-rules-apply.ts";
+import { ledgerScheduleRoutes } from "./ledger-schedule.ts";
 
 const parseLimit = boundedInt({ min: 1, max: 500, fallback: 100 });
 
@@ -52,6 +53,7 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
   app.route("/", ledgerInvestmentRoutes(store));
   app.route("/", ledgerRecurringRoutes(store, appToday));
   app.route("/", ledgerRulesApplyRoutes(store));
+  app.route("/", ledgerScheduleRoutes(store, appToday));
   app.route("/", changeRoutes(store));
   app.route("/", ledgerPreferenceRoutes(store));
 

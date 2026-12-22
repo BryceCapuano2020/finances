@@ -11,7 +11,11 @@ const CONSENT = { exempt: "Connection and consent management is a security bound
 const OPERATOR = { exempt: "Operator data, never served to agents" };
 const WEBHOOK = { exempt: "Plaid calls this, not a user action" };
 
-const PENDING_TOOLS: string[] = [];
+const PENDING_TOOLS: string[] = [
+  "save_schedule_entry",
+  "decide_schedule_entry",
+  "delete_schedule_entry",
+];
 
 const WRITE_ROUTES: Record<string, Coverage> = {
   "PUT /api/budget/:month/:categoryId": { tool: "set_plan" },
@@ -47,6 +51,10 @@ const WRITE_ROUTES: Record<string, Coverage> = {
   "PATCH /api/preferences": { tool: "set_preferences" },
   "PUT /api/recurring/decisions/:key": { tool: "decide" },
   "POST /api/recurring/bills": { tool: "set_bill" },
+  "POST /api/schedule": { tool: "save_schedule_entry" },
+  "PATCH /api/schedule/:id": { tool: "save_schedule_entry" },
+  "POST /api/schedule/decide": { tool: "decide_schedule_entry" },
+  "DELETE /api/schedule/:id": { tool: "delete_schedule_entry" },
   "POST /api/insights/:key/dismiss": { tool: "decide" },
   "POST /api/changes/:id/undo": { tool: "undo_change" },
   "POST /api/changes/sessions/:id/undo": { tool: "undo_change" },

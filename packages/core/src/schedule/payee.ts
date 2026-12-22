@@ -6,7 +6,11 @@ const ENDINGS = new Set(["inc", "llc", "ltd", "co", "corp", "company", "com", "p
 
 const words = (text: string): string[] => text.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
-export const normalizePayee = (name: string): string => {
+// Matching asks about the same few thousand names over and over.
+const MOST_REMEMBERED = 20_000;
+const remembered = new Map<string, string>();
+
+const normalized = (name: string): string => {
   const lower = name.toLowerCase();
   const kept = words(lower.replace(PROCESSOR, "").replace(/#\s*\d+/g, " "));
   const droppable = (word: string) => ENDINGS.has(word) || /^\d+$/.test(word);
@@ -15,8 +19,28 @@ export const normalizePayee = (name: string): string => {
   return plain.join(" ");
 };
 
+export const normalizePayee = (name: string): string => {
+  const known = remembered.get(name);
+  if (known !== undefined) return known;
+  if (remembered.size >= MOST_REMEMBERED) remembered.clear();
+  const value = normalized(name);
+  remembered.set(name, value);
+  return value;
+};
+
+const sets = new WeakMap<readonly string[], Set<string>>();
+
+// Payee lists are replaced, never changed in place, so each is read once.
+const knownIn = (payees: string[]): Set<string> => {
+  const found = sets.get(payees);
+  if (found) return found;
+  const known = new Set(payees.map(normalizePayee).filter(Boolean));
+  sets.set(payees, known);
+  return known;
+};
+
 /** A renamed merchant still answers to its original name. */
 export const payeeMatches = (payees: string[], t: Transaction): boolean => {
-  const known = new Set(payees.map(normalizePayee).filter(Boolean));
-  return [sourceMerchantOf(t), t.merchant].some((name) => known.has(normalizePayee(name)));
+  const known = knownIn(payees);
+  return known.has(normalizePayee(sourceMerchantOf(t))) || known.has(normalizePayee(t.merchant));
 };
