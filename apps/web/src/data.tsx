@@ -26,7 +26,7 @@ import { delayedCommit } from "./lib/delayedCommit.ts";
 import { setShowCents } from "./lib/format.ts";
 import { createLatest } from "./lib/latest.ts";
 import { brandSnapshot, type Snapshot } from "./lib/merchant.ts";
-import { netWorthPath, readBackfill, writeBackfill } from "./lib/netWorthQuery.ts";
+import { netWorthByAccountPath, readBackfill, writeBackfill } from "./lib/netWorthQuery.ts";
 import type { PlaidItem } from "./lib/plaid.ts";
 import { presentAccounts } from "./lib/presentAccounts.ts";
 import { RELOAD_KEY, shouldReloadPage } from "./lib/reload.ts";
@@ -118,7 +118,7 @@ const loadDemo = async (backfill: boolean): Promise<Loaded> => {
     syncs: f.demoSyncs(),
     plaidItems: f.demoPlaidItems(),
     savedFilters: f.demoSavedFilters(),
-    netWorth: f.demoNetWorth(backfill),
+    netWorth: f.demoNetWorthByAccount(backfill),
     backfill,
     demo: true,
     today: f.DEMO_TODAY,
@@ -156,7 +156,7 @@ const loadLive = async (backfill: boolean, savedFilters: SavedFilter[]): Promise
     getJson<CoreSnapshot>(`/api/snapshot?${range}`).then(brandSnapshot),
     getJson<Insight[]>("/api/insights"),
     getJson<SyncStatus>("/api/sync-status"),
-    getJson<NetWorthBandPoint[]>(netWorthPath(ALL_HISTORY_FROM, today, backfill)),
+    getJson<NetWorthBandPoint[]>(netWorthByAccountPath(ALL_HISTORY_FROM, today, backfill)),
     getJson<{ items: PlaidItem[] }>("/api/plaid/items").then(
       (r) => ({ items: r.items, failed: false }),
       (e: unknown) => {
@@ -389,9 +389,9 @@ export const DataProvider = ({
       update((d) => ({ ...d, backfill: on }));
       try {
         const netWorth = demo
-          ? (await import("./fixtures.ts")).demoNetWorth(on)
+          ? (await import("./fixtures.ts")).demoNetWorthByAccount(on)
           : await getJson<NetWorthBandPoint[]>(
-              netWorthPath(ALL_HISTORY_FROM, todayIso(new Date(), TIME_ZONE), on),
+              netWorthByAccountPath(ALL_HISTORY_FROM, todayIso(new Date(), TIME_ZONE), on),
             );
         if (!netWorthRequests.isLatest(token)) return;
         shownBackfill.current = on;

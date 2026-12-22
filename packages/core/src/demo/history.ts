@@ -57,6 +57,14 @@ const rawBand = (...types: string[]): number =>
     .filter((a) => types.includes(a.type) && (a.type !== "credit" || a.balanceCents > 0))
     .reduce((s, a) => s + a.balanceCents, 0);
 
+/** A flat balance per account, so the demo marks the day the late account connects. */
+const demoSplit = (connectedLate: boolean): Record<string, number> =>
+  Object.fromEntries(
+    accounts
+      .filter((a) => !a.closedOn && !(connectedLate && a.id === "savings"))
+      .map((a) => [a.id, a.id === "savings" ? LATE_ACCOUNT_CENTS : a.balanceCents]),
+  );
+
 export const demoNetWorth = (backfill = true): NetWorthBandPoint[] => {
   const cash = rawBand("cash", "credit");
   const investments = rawBand("investment");
@@ -79,6 +87,12 @@ export const demoNetWorth = (backfill = true): NetWorthBandPoint[] => {
     };
   });
 };
+
+export const demoNetWorthByAccount = (backfill = true): NetWorthBandPoint[] =>
+  demoNetWorth(backfill).map((p, i) => ({
+    ...p,
+    accountCents: demoSplit(!backfill && HISTORY_DAYS * 3 - i > CONNECTED_DAYS_AGO),
+  }));
 
 const INVESTMENT_START_CENTS = 9_000_000;
 const BENCHMARK_GAIN_RATIO = 1.05;

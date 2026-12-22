@@ -442,7 +442,13 @@ button.chip[aria-pressed="true"] {
   font-weight: 600;
   letter-spacing: -0.01em;
 }
+.networth-old {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s2);
+}
 .tile .stat-line {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: var(--s2);
@@ -3215,6 +3221,15 @@ main:focus {
     min-width: 0;
     padding-inline: 0;
   }
+}
+.wealth-join line {
+  stroke: var(--text-3);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.wealth-join text {
+  fill: var(--text-2);
+  font-size: 11px;
 }
 .wealth-legend {
   display: flex;

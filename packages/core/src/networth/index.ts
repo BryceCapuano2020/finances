@@ -30,10 +30,12 @@ export {
   wealthTimeline,
 } from "./timeline.ts";
 export {
+  type NetWorthJoin,
   type NetWorthRange,
   type NetWorthSeriesPoint,
   type NetWorthView,
   netWorthView,
+  type OldBalance,
 } from "./view.ts";
 
 import { type BackfillPlan, isBackfillBlocked, planBackfill, switchDate } from "./backfill.ts";
@@ -48,6 +50,7 @@ export interface NetWorthInput {
 }
 
 interface Timeline {
+  accountId: string;
   band: (cents: Cents) => WealthBand;
   start: IsoDate;
   changeDates: IsoDate[];
@@ -69,6 +72,7 @@ const groupByAccount = (balances: DatedBalance[]): Map<string, DatedBalance[]> =
 };
 
 const buildTimeline = (
+  accountId: string,
   account: Account | undefined,
   known: DatedBalance[],
   backfill: BackfillPlan | null,
@@ -83,6 +87,7 @@ const buildTimeline = (
     return backfill && date >= backfill.start ? backfill.valueAt(date) : null;
   };
   return {
+    accountId,
     band: (cents) => wealthBand(account, cents),
     start: backfill?.start ?? first.date,
     changeDates: [
@@ -103,7 +108,7 @@ const buildTimelines = (input: NetWorthInput, from: IsoDate, backfill: boolean):
     const account = accountsById.get(accountId);
     const first = known[0];
     const plan = blocked || !first ? null : planBackfill(account, first, input.transactions, start);
-    const timeline = buildTimeline(account, known, plan);
+    const timeline = buildTimeline(accountId, account, known, plan);
     return timeline ? [timeline] : [];
   });
 };
@@ -138,7 +143,7 @@ export const netWorthSeries = (
   input: NetWorthInput,
   from: IsoDate,
   to: IsoDate,
-  opts: { backfill: boolean; liveEnd?: boolean },
+  opts: { backfill: boolean; liveEnd?: boolean; perAccount?: boolean },
 ): NetWorthBandPoint[] => {
   const timelines = buildTimelines(input, from, opts.backfill);
   const earliest = timelines.map((t) => t.start).sort()[0];
@@ -147,13 +152,21 @@ export const netWorthSeries = (
     .filter((d) => d >= from && d <= to && d >= earliest)
     .sort();
   const live = opts.liveEnd && reachesLatestBalance(input.balances, to);
+  const split = (accountCents: Record<string, Cents>) => (opts.perAccount ? { accountCents } : {});
   return dates.map((date) => {
-    if (live && date === to) return bandPoint(date, liveTotals(input.accounts));
+    if (live && date === to) {
+      const open = input.accounts.filter((a) => !a.closedOn);
+      const cents = Object.fromEntries(open.map((a) => [a.id, a.balanceCents]));
+      return { ...bandPoint(date, liveTotals(input.accounts)), ...split(cents) };
+    }
     const totals = emptyTotals();
+    const byAccount: Record<string, Cents> = {};
     for (const timeline of timelines) {
       const cents = timeline.valueAt(date);
-      if (cents !== null) totals[timeline.band(cents)] += cents;
+      if (cents === null) continue;
+      totals[timeline.band(cents)] += cents;
+      byAccount[timeline.accountId] = cents;
     }
-    return bandPoint(date, totals);
+    return { ...bandPoint(date, totals), ...split(byAccount) };
   });
 };

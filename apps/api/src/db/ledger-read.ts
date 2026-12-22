@@ -56,7 +56,7 @@ export type LedgerReads = Omit<LedgerReader, "transactions" | "netWorth"> &
     netWorth(
       from: IsoDate,
       to: IsoDate,
-      opts?: { backfill?: boolean },
+      opts?: { backfill?: boolean; perAccount?: boolean },
     ): Promise<NetWorthBandPoint[]>;
     accountIdsWithRows(from: IsoDate, to: IsoDate): Promise<string[]>;
     accountBalances(): Promise<DatedBalance[]>;
@@ -183,7 +183,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
       return (await db.prepare("SELECT 1 FROM categories WHERE id = ?").bind(id).first()) !== null;
     },
 
-    async netWorth(from, to, { backfill = false } = {}) {
+    async netWorth(from, to, { backfill = false, perAccount = false } = {}) {
       const [accountRows, balances, transactions] = await Promise.all([
         accounts(),
         all(toDatedBalance, balancesSql),
@@ -195,6 +195,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
       return netWorthSeries({ accounts: shown, balances: visible, transactions }, from, to, {
         backfill,
         liveEnd: true,
+        perAccount,
       });
     },
 

@@ -1,4 +1,5 @@
 import {
+  type NetWorthJoin,
   type WealthAxis,
   type WealthDay,
   type WealthLayer,
@@ -13,6 +14,7 @@ import { monthLabel, shortDate } from "../lib/dates.ts";
 import { formatDollars } from "../lib/format.ts";
 import { endTagMargin } from "../lib/networth.ts";
 import { DateTicks, EndTags, Gridlines } from "./Axes.tsx";
+import { JoinMarkers } from "./JoinMarkers.tsx";
 import { Crosshair, Line } from "./Marks.tsx";
 import { PlotFrame } from "./PlotFrame.tsx";
 import { type Pt, pointsPath } from "./path.ts";
@@ -49,12 +51,14 @@ export const StackedAreaChart = ({
   layers,
   axis,
   drawn,
+  joins = [],
   label,
 }: {
   days: WealthDay[];
   layers: WealthLayers[];
   axis: WealthAxis;
   drawn: { hasOther: boolean; hasDebt: boolean };
+  joins?: NetWorthJoin[];
   label: string;
 }) => {
   const [hover, setHover] = useState<number | null>(null);
@@ -95,11 +99,16 @@ export const StackedAreaChart = ({
   );
   const point = hover === null ? null : days[hover];
   const rows = (day: WealthDay) => wealthRows(day, drawn);
+  const added = (day: WealthDay) => joins.find((j) => j.date === day.date)?.names.join(", ");
+  const markers = joins.flatMap((j) => {
+    const i = days.findIndex((d) => d.date === j.date);
+    return i < 0 ? [] : [{ ...j, x: x(i) }];
+  });
   const text = (day: WealthDay) =>
     `${shortDate(day.date)} ${day.date.slice(0, 4)}, ${rows(day)
       .toSorted((a, b) => Number(b.key === "net") - Number(a.key === "net"))
       .map((r) => `${r.name} ${formatDollars(r.cents)}`)
-      .join(", ")}`;
+      .join(", ")}${added(day) ? `, ${added(day)} added` : ""}`;
   const step = (by: number) =>
     setHover((h) => Math.min(count - 1, Math.max(0, (h ?? count - 1) + by)));
   const onKey = (e: KeyboardEvent<SVGSVGElement>) => {
@@ -219,6 +228,7 @@ export const StackedAreaChart = ({
             </g>
           );
         })}
+        <JoinMarkers markers={markers} width={PLOT.width} height={PLOT.height} />
         <Line
           points={net}
           className="hchart-line wealth-net"
@@ -254,6 +264,7 @@ export const StackedAreaChart = ({
           <span className="muted">
             {shortDate(point.date)} {point.date.slice(0, 4)}
           </span>
+          {added(point) ? <span className="muted">{added(point)} added</span> : null}
           {tipRows.map((r) => (
             <span key={r.key} className="wealth-tip-row" data-row={r.key}>
               <span

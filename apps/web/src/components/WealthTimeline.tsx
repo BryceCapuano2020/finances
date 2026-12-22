@@ -1,4 +1,5 @@
 import {
+  type NetWorthJoin,
   type NetWorthRange,
   type WealthTimeline as Timeline,
   wealthLayers,
@@ -84,7 +85,9 @@ export const WealthTimeline = ({
   timeline,
   range,
   table,
+  joins,
 }: {
+  joins: NetWorthJoin[];
   timeline: Timeline;
   range: NetWorthRange;
   table: boolean;
@@ -102,6 +105,7 @@ export const WealthTimeline = ({
         layers={layers}
         axis={timeline.axis}
         drawn={timeline}
+        joins={joins}
         label={chartName(range)}
       />
     </>

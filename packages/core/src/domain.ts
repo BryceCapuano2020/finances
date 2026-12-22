@@ -200,6 +200,8 @@ export interface NetWorthPoint {
   date: IsoDate;
   assetsCents: Cents;
   liabilitiesCents: Cents;
+  /** Each account's balance on the day. Absent on a total that has no split by account. */
+  accountCents?: Record<string, Cents>;
 }
 
 export interface NetWorthBandPoint extends NetWorthPoint {

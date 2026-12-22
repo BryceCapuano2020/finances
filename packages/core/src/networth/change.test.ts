@@ -5,11 +5,7 @@ import { netWorthSeries } from "./index.ts";
 import { netWorthView } from "./view.ts";
 
 const TODAY = "2030-12-10";
-const account = (
-  id: string,
-  balanceCents: number,
-  updatedAt = `${TODAY}T08:00:00Z`,
-): Account => ({
+const account = (id: string, balanceCents: number, updatedAt = `${TODAY}T08:00:00Z`): Account => ({
   id,
   source: "plaid",
   externalId: id,

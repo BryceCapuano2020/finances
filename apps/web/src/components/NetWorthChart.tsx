@@ -3,6 +3,7 @@ import { Table2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
+import { shortDate, sinceDate } from "../lib/dates.ts";
 import { formatDollars } from "../lib/format.ts";
 import { accountCheckAt, needsSignIn } from "../lib/lastCheck.ts";
 import { parseRange, RANGES, type Range } from "../lib/networth.ts";
@@ -44,7 +45,7 @@ const StaleMarker = () => {
 };
 
 export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
-  const { snapshot, netWorth: points, today, backfill, setBackfill } = useData();
+  const { snapshot, netWorth: points, today, backfill, setBackfill, plaidItems } = useData();
   const { params } = useLocation();
   const range = parseRange(params.get("range"));
   const setRange = (next: Range) => {
@@ -55,12 +56,15 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
   };
   const [table, setTable] = useState(false);
   const [error, run] = useAction();
-  const view = netWorthView(points, snapshot.accounts, today, range);
+  const view = netWorthView(points, snapshot.accounts, today, range, {
+    lastCheck: (a) => accountCheckAt(a, plaidItems),
+  });
   const timeline = useMemo(
     () => wealthTimeline(points, snapshot.accounts, today, range),
     [points, snapshot.accounts, today, range],
   );
   const change = view.changeCents;
+  const since = `since ${sinceDate(view.startDate, today)}`;
   return (
     <section className="card networth" aria-label={title}>
       <div className="networth-head">
@@ -71,7 +75,7 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
             <Chip tone={change >= 0 ? "pos" : "neutral"}>
               <span
                 role="img"
-                aria-label={`${change >= 0 ? "Up" : "Down"} ${formatDollars(Math.abs(change))} over ${range}`}
+                aria-label={`${change >= 0 ? "Up" : "Down"} ${formatDollars(Math.abs(change))} ${since}${view.liveOnly ? ", live accounts only" : ""}`}
               >
                 <span aria-hidden="true">
                   {change >= 0 ? "↑" : "↓"}
@@ -79,7 +83,20 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
                 </span>
               </span>
             </Chip>
+            <span className="muted small" aria-hidden="true">
+              {since}
+            </span>
           </div>
+          {view.old.length > 0 ? (
+            <div className="muted small num networth-old">
+              {view.liveOnly ? <span>Live accounts only</span> : null}
+              {view.old.map((o) => (
+                <span key={o.asOf}>
+                  {formatDollars(o.cents)} as of {shortDate(o.asOf)}
+                </span>
+              ))}
+            </div>
+          ) : null}
         </div>
         <div className="networth-ranges">
           <Segmented
@@ -115,7 +132,7 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
       )}
       <ErrorText message={error} />
       <div key={range} className="swap-in">
-        <WealthTimeline timeline={timeline} range={range} table={table} />
+        <WealthTimeline timeline={timeline} range={range} table={table} joins={view.joins} />
       </div>
       <StaleMarker />
     </section>
