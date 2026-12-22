@@ -180,7 +180,9 @@ export const Transactions = () => {
   );
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set());
   const [heldOpen, setHeldOpen] = useState<string | null>(null);
+  // While the list lags the query, its rows are the old ones, so a click must not open one.
   const deferredQuery = useDeferredValue(query);
+  const listLags = JSON.stringify(query) !== JSON.stringify(deferredQuery);
   const filtered = useMemo(() => {
     const keep = heldOpen ? new Set([...leaving, heldOpen]) : leaving;
     const held = keep.size > 0;
@@ -543,7 +545,7 @@ export const Transactions = () => {
       <ErrorText message={error || actionError} />
       <div ref={grid} className={opened ? "with-panel" : ""}>
         {/* biome-ignore lint/a11y/noStaticElementInteractions: delegated hover and focus for the merchant trend */}
-        <div className="card" {...tip.handlers}>
+        <div className="card" inert={listLags} {...tip.handlers}>
           {blocks.length === 0 && !loading && !error ? (
             <p className="muted pad">No results</p>
           ) : null}
