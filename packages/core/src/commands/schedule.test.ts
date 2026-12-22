@@ -176,9 +176,9 @@ describe("decideScheduleEntry", () => {
     expect(values).toMatchObject({ ends_on: "2030-01-05", state: "confirmed" });
   });
 
-  it("ends today an entry whose first date is still to come", () => {
+  it("ends on its first date an entry whose first date is still to come", () => {
     const [values] = valuesOf(decide({ decision: "end" }, stored({ anchor: "2030-03-05" })));
-    expect(values).toMatchObject({ ends_on: TODAY });
+    expect(values).toMatchObject({ ends_on: "2030-03-05" });
   });
 
   it.each([

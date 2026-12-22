@@ -172,7 +172,11 @@ export interface DecideSchedule {
 export const decideScheduleArgs = {
   id: { kind: "id" },
   decision: { kind: "enum", values: ["confirm", "dismiss", "end"] },
-  endsOn: { kind: "date", optional: true, description: "Only with end. Defaults to today" },
+  endsOn: {
+    kind: "date",
+    optional: true,
+    description: "Only with end. Defaults to the later of today and the first date",
+  },
 } as const satisfies Args;
 
 const decided = (
@@ -184,7 +188,9 @@ const decided = (
   if (decision === "confirm") return { ...entry, state: "confirmed", strength: null, endsOn: null };
   // Ending a suggestion is the owner's word on it, so sync must leave it alone.
   const state = entry.state === "suggested" ? "confirmed" : entry.state;
-  return { ...entry, state, strength: null, endsOn: endsOn ?? today };
+  // An entry never ends before its first date.
+  const fallback = today > entry.anchor ? today : entry.anchor;
+  return { ...entry, state, strength: null, endsOn: endsOn ?? fallback };
 };
 
 export const decideScheduleEntry: Command<DecideSchedule> = {
@@ -214,7 +220,6 @@ export const decideScheduleEntry: Command<DecideSchedule> = {
       const row = rows[i];
       if (!row) return unknown(decision.id);
       const entry = scheduleEntryOf(row);
-      // Only a day that was given: today may well be before a first date still to come.
       if (decision.endsOn !== undefined && decision.endsOn < entry.anchor)
         return refused("invalid_input", "endsOn cannot be before anchor");
       ops.push(save(decided(entry, decision, today), now));
