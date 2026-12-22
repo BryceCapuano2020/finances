@@ -14,6 +14,18 @@ for (const width of [1440, 375]) {
       await expect(charge).toHaveText(/^\$/);
     });
 
+    test("income is green by day and by category, an uncounted person transfer stays muted", async ({
+      page,
+    }) => {
+      for (const group of ["day", "category"]) {
+        await openDemo(page, `/spending/transactions?group=${group}`);
+        const pay = page.locator(".tx-block", { hasText: /payroll/i }).first();
+        await expect(pay.locator(".num.r")).toHaveClass(/\bpos\b/);
+        const dana = page.locator(".tx-block", { hasText: "Dana Brooks" }).first();
+        await expect(dana.locator(".num.r")).toHaveClass(/\bmuted\b/);
+      }
+    });
+
     test("a day header equals its calendar cell", async ({ page }) => {
       await openDemo(page, "/spending");
       const cell = page.locator(".cal-day:has(.cal-amt)[data-date]").first();
