@@ -10,10 +10,27 @@ export const defineNetWorthChangeTests = () => {
     await expect(card(page).getByRole("img", { name: /since Nov 10/ })).toBeVisible();
   });
 
-  test("an old balance is left out of the change and shown with its date", async ({ page }) => {
+  test("the line says what the change leaves out and when it was updated", async ({ page }) => {
     await openDemo(page, "/wealth");
-    await expect(card(page).locator(".networth-old")).toContainText("Live accounts only");
-    await expect(card(page).locator(".networth-old")).toContainText(/\$[\d,]+ as of [A-Z]/);
+    await expect(card(page).locator(".networth-old")).toHaveText(
+      /^Change leaves out \$[\d,]+ last updated [A-Z][a-z]{2} \d+$/,
+    );
+  });
+
+  test("the line sits under the figure and above the ranges on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openDemo(page, "/wealth");
+    const box = async (selector: string) => {
+      const found = await card(page).locator(selector).boundingBox();
+      if (!found) throw new Error(`no box for ${selector}`);
+      return found;
+    };
+    const figure = await box(".stat-line");
+    const line = await box(".networth-old");
+    const ranges = await box(".networth-ranges");
+    expect(line.y).toBeGreaterThanOrEqual(figure.y + figure.height);
+    expect(line.y - (figure.y + figure.height)).toBeLessThanOrEqual(8);
+    expect(line.y + line.height).toBeLessThanOrEqual(ranges.y);
   });
 
   test("an account joining adds no change, with the toggle on or off", async ({ page }) => {

@@ -3,13 +3,9 @@ import { addDays } from "../dates.ts";
 import type { Account, Cents, IsoDate, NetWorthPoint } from "../domain.ts";
 import { shownCents, type ViewOptions } from "../views/rounding.ts";
 import { notChange } from "./change.ts";
+import { leftOutLine } from "./left-out.ts";
 import { replacedAccounts } from "./replaced.ts";
 import { staleAccounts } from "./stale.ts";
-
-export interface OldBalance {
-  asOf: IsoDate;
-  cents: Cents;
-}
 
 export type NetWorthRange = "1M" | "3M" | "6M" | "YTD" | "1Y" | "ALL";
 
@@ -26,28 +22,12 @@ export interface NetWorthView {
   /** The shown current figure minus the shown start figure, so the three figures agree. */
   changeCents: Cents;
   startDate: IsoDate;
-  liveOnly: boolean;
-  old: OldBalance[];
+  leftOut: string | null;
 }
 
 export interface NetWorthOptions extends ViewOptions {
   lastCheck?: (account: Account) => string;
 }
-
-const oldBalances = (
-  stale: Account[],
-  lastCheck: (account: Account) => string,
-  whole: boolean,
-): OldBalance[] => {
-  const byDay = new Map<IsoDate, Cents>();
-  for (const a of stale) {
-    const day = lastCheck(a).slice(0, 10);
-    byDay.set(day, (byDay.get(day) ?? 0) + a.balanceCents);
-  }
-  return [...byDay]
-    .sort(([a], [b]) => (a < b ? -1 : 1))
-    .map(([asOf, cents]) => ({ asOf, cents: shownCents(cents, whole) }));
-};
 
 const RANGE_DAYS: Partial<Record<NetWorthRange, number>> = {
   "1M": 30,
@@ -120,7 +100,11 @@ export const netWorthView = (
     currentCents,
     changeCents: currentCents - startCents,
     startDate: first?.date ?? today,
-    liveOnly: excluded.leftOutOld,
-    old: oldBalances(stale, lastCheck, whole),
+    leftOut: leftOutLine(
+      stale.filter((a) => excluded.leftOut.has(a.id)),
+      lastCheck,
+      today,
+      whole,
+    ),
   };
 };

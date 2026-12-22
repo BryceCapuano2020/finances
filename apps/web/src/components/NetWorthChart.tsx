@@ -3,8 +3,8 @@ import { Table2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useData } from "../data.tsx";
 import { useAction } from "../hooks/useAction.ts";
-import { shortDate, sinceDate } from "../lib/dates.ts";
-import { formatDollars } from "../lib/format.ts";
+import { sinceDate } from "../lib/dates.ts";
+import { formatDollars, viewOptions } from "../lib/format.ts";
 import { accountCheckAt, needsSignIn } from "../lib/lastCheck.ts";
 import { parseRange, RANGES, type Range } from "../lib/networth.ts";
 import { setParams, useLocation } from "../router.ts";
@@ -58,6 +58,7 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
   const [error, run] = useAction();
   const view = netWorthView(points, snapshot.accounts, today, range, {
     lastCheck: (a) => accountCheckAt(a, plaidItems),
+    ...viewOptions(),
   });
   const timeline = useMemo(
     () => wealthTimeline(points, snapshot.accounts, today, range),
@@ -68,25 +69,28 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
   return (
     <section className="card networth" aria-label={title}>
       <div className="networth-head">
-        <div className="tile">
-          <div className="label">{title}</div>
-          <div className="stat-line">
-            <div className="num value">{formatDollars(view.currentCents)}</div>
-            <Chip tone={change >= 0 ? "pos" : "neutral"}>
-              <span
-                role="img"
-                aria-label={`${change >= 0 ? "Up" : "Down"} ${formatDollars(Math.abs(change))} ${since}${view.liveOnly ? ", live accounts only" : ""}`}
-              >
-                <span aria-hidden="true">
-                  {change >= 0 ? "↑" : "↓"}
-                  {formatDollars(Math.abs(change))}
+        <div>
+          <div className="tile">
+            <div className="label">{title}</div>
+            <div className="stat-line">
+              <div className="num value">{formatDollars(view.currentCents)}</div>
+              <Chip tone={change >= 0 ? "pos" : "neutral"}>
+                <span
+                  role="img"
+                  aria-label={`${change >= 0 ? "Up" : "Down"} ${formatDollars(Math.abs(change))} ${since}`}
+                >
+                  <span aria-hidden="true">
+                    {change >= 0 ? "↑" : "↓"}
+                    {formatDollars(Math.abs(change))}
+                  </span>
                 </span>
+              </Chip>
+              <span className="muted small" aria-hidden="true">
+                {since}
               </span>
-            </Chip>
-            <span className="muted small" aria-hidden="true">
-              {since}
-            </span>
+            </div>
           </div>
+          {view.leftOut ? <div className="muted small num networth-old">{view.leftOut}</div> : null}
         </div>
         <div className="networth-ranges">
           <Segmented
@@ -107,16 +111,6 @@ export const NetWorthChart = ({ title = "Net worth" }: { title?: string }) => {
           </button>
         </div>
       </div>
-      {view.old.length > 0 ? (
-        <div className="muted small num networth-old">
-          {view.liveOnly ? <span>Live accounts only</span> : null}
-          {view.old.map((o) => (
-            <span key={o.asOf}>
-              {formatDollars(o.cents)} as of {shortDate(o.asOf)}
-            </span>
-          ))}
-        </div>
-      ) : null}
       {isBackfillBlocked(snapshot.accounts) ? null : (
         <label className="switch">
           <input

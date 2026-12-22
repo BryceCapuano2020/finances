@@ -34,7 +34,6 @@ export {
   type NetWorthSeriesPoint,
   type NetWorthView,
   netWorthView,
-  type OldBalance,
 } from "./view.ts";
 
 import { type BackfillPlan, isBackfillBlocked, planBackfill, switchDate } from "./backfill.ts";

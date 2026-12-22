@@ -62,3 +62,10 @@ export const monthEnd = (month: IsoMonth): IsoDate => addDays(`${addMonths(month
 
 export const isRangeInOrder = (from: IsoDate | undefined, to: IsoDate | undefined): boolean =>
   !from || !to || from <= to;
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export const shortDay = (date: IsoDate, today: IsoDate): string => {
+  const day = `${MONTHS[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8, 10))}`;
+  return date.slice(0, 4) === today.slice(0, 4) ? day : `${day}, ${date.slice(0, 4)}`;
+};

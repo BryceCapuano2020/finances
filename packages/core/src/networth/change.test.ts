@@ -39,15 +39,13 @@ describe("netWorthView change with old balances", () => {
     expect(result.changeCents).toBe(500);
     expect(result.currentCents).toBe(10_500);
     expect(result.currentCents - result.startCents).toBe(result.changeCents);
-    expect(result.liveOnly).toBe(true);
-    expect(result.old).toEqual([{ asOf: "2030-12-01", cents: 9_000 }]);
+    expect(result.leftOut).toBe("Change leaves out $90.00 last updated Dec 1");
   });
 
   it("keeps an account checked 3 days ago", () => {
     const result = view(points, [account("live", 1_500), account("old", 9_000, "2030-12-07")]);
     expect(result.changeCents).toBe(4_500);
-    expect(result.liveOnly).toBe(false);
-    expect(result.old).toEqual([]);
+    expect(result.leftOut).toBeNull();
   });
 
   it("uses the last check it is given, over the account's own time", () => {
@@ -62,7 +60,61 @@ describe("netWorthView change with old balances", () => {
     const totals = points.map(({ accountCents, ...p }) => p);
     const result = view(totals, accounts);
     expect(result.changeCents).toBe(4_500);
-    expect(result.liveOnly).toBe(false);
+    expect(result.leftOut).toBeNull();
+  });
+});
+
+describe("netWorthView line for what the change leaves out", () => {
+  const label = (old: [cents: number, day: string][], whole = true) => {
+    const accounts = old.map(([cents, day], i) => account(`old${i}`, cents, day));
+    const balances = Object.fromEntries(accounts.map((a) => [a.id, a.balanceCents]));
+    const points = [point("2029-11-01", balances), point(TODAY, balances)];
+    return netWorthView(points, accounts, TODAY, "ALL", { whole }).leftOut;
+  };
+
+  it("adds up the accounts last updated on one day", () => {
+    expect(
+      label([
+        [400_000, "2030-12-02"],
+        [220_000, "2030-12-02"],
+      ]),
+    ).toBe("Change leaves out $6,200 last updated Dec 2");
+  });
+
+  it("gives one entry for each of two days, oldest first", () => {
+    expect(
+      label([
+        [620_000, "2030-12-02"],
+        [100_000, "2030-11-20"],
+      ]),
+    ).toBe("Change leaves out $1,000 last updated Nov 20 and $6,200 last updated Dec 2");
+  });
+
+  it("gives the total and the oldest day for more than two days", () => {
+    expect(
+      label([
+        [6_000_000, "2030-12-05"],
+        [80_000, "2030-12-04"],
+        [620_000, "2030-12-02"],
+      ]),
+    ).toBe("Change leaves out $67,000 last updated Dec 2 or later");
+  });
+
+  it("names the year of a day in another year", () => {
+    expect(label([[620_000, "2029-12-02"]])).toBe(
+      "Change leaves out $6,200 last updated Dec 2, 2029",
+    );
+  });
+
+  it("counts only the old balances the change covers", () => {
+    const accounts = [
+      account("old", 620_000, "2030-12-02"),
+      account("unseen", 900_000, "2030-12-02"),
+    ];
+    const points = [point("2030-11-01", { old: 620_000 }), point(TODAY, { old: 620_000 })];
+    expect(netWorthView(points, accounts, TODAY, "ALL").leftOut).toBe(
+      "Change leaves out $6,200 last updated Dec 2",
+    );
   });
 });
 
