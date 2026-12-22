@@ -1,4 +1,4 @@
-import type { DatedBalance, IsoDate } from "@finances/core";
+import { type DatedBalance, type IsoDate, type OwnTransfer, onePairPerRow } from "@finances/core";
 
 interface BalanceRow {
   account_id: string;
@@ -22,3 +22,30 @@ export const backfillTransactionsSql = (transactionSelect: string) => `${transac
     ON f.account_id = t.account_id
   WHERE t.pending = 0 AND t.date >= ? AND t.date <= f.first_date
   ORDER BY t.date, t.id`;
+
+export interface OwnTransferRow {
+  out_id: string;
+  in_id: string;
+  out_account: string;
+  out_date: IsoDate;
+  out_cents: number;
+  in_account: string;
+  in_date: IsoDate;
+  in_cents: number;
+}
+
+export const toOwnTransfers = (rows: OwnTransferRow[]): OwnTransfer[] =>
+  onePairPerRow(rows.map((r) => ({ ...r, outId: r.out_id, inId: r.in_id }))).map((r) => ({
+    out: { accountId: r.out_account, date: r.out_date, cents: r.out_cents },
+    into: { accountId: r.in_account, date: r.in_date, cents: r.in_cents },
+  }));
+
+export const ownTransfersSql = `
+  SELECT p.out_id, p.in_id,
+    o.account_id AS out_account, o.date AS out_date, o.amount_cents AS out_cents,
+    i.account_id AS in_account, i.date AS in_date, i.amount_cents AS in_cents
+  FROM transfer_pairs p
+  JOIN transactions o ON o.id = p.out_id
+  JOIN transactions i ON i.id = p.in_id
+  WHERE p.dismissed = 0
+  ORDER BY p.confirmed DESC, p.rowid DESC`;

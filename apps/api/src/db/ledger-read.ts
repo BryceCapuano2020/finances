@@ -20,7 +20,14 @@ import {
 import { investmentFlows } from "../sources/plaid/flows.ts";
 import { prices } from "../sources/tiingo/index.ts";
 import type { RecurringDecision } from "./ledger-edit-daily.ts";
-import { backfillTransactionsSql, balancesSql, toDatedBalance } from "./ledger-networth.ts";
+import {
+  backfillTransactionsSql,
+  balancesSql,
+  type OwnTransferRow,
+  ownTransfersSql,
+  toDatedBalance,
+  toOwnTransfers,
+} from "./ledger-networth.ts";
 import { readPreferences } from "./ledger-preferences.ts";
 import {
   type BudgetSettingsRow,
@@ -113,7 +120,9 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
     all(
       toAccount,
       `SELECT *, (SELECT MIN(plaid_account_id) FROM plaid_account_links l
-         WHERE l.monarch_account_id = accounts.id) AS replaced_by
+         WHERE l.monarch_account_id = accounts.id) AS replaced_by,
+       source = 'plaid' AND closed_on IS NOT NULL AND NOT EXISTS
+         (SELECT 1 FROM plaid_item_accounts i WHERE i.account_id = accounts.id) AS disconnected
        FROM accounts WHERE source <> 'snaptrade' ORDER BY id`,
     );
 
@@ -198,19 +207,22 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
     },
 
     async netWorth(from, to, { backfill = false, perAccount = false } = {}) {
-      const [accountRows, balances, transactions] = await Promise.all([
-        accounts(),
+      const [accountRows, balances, transactions, transfers] = await Promise.all([
+        accountsWithReplacements(),
         all(toDatedBalance, balancesSql),
         all(toTransaction, backfillTransactionsSql(transactionSelect), from),
+        perAccount || backfill ? all((r: OwnTransferRow) => r, ownTransfersSql) : [],
       ]);
       const shown = accountRows.filter((a) => !a.hidden);
       const ids = new Set(shown.map((a) => a.id));
       const visible = balances.filter((b) => ids.has(b.accountId));
-      return netWorthSeries({ accounts: shown, balances: visible, transactions }, from, to, {
-        backfill,
-        liveEnd: true,
-        perAccount,
-      });
+      const input = {
+        accounts: shown,
+        balances: visible,
+        transactions,
+        transfers: toOwnTransfers(transfers),
+      };
+      return netWorthSeries(input, from, to, { backfill, liveEnd: true, perAccount });
     },
 
     async snapshot(from, to) {

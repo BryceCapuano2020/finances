@@ -6,6 +6,7 @@ import { notChange } from "./change.ts";
 import { leftOutLine } from "./left-out.ts";
 import { replacedAccounts, successorAccounts } from "./replaced.ts";
 import { staleAccounts } from "./stale.ts";
+import { oneSidedCents } from "./transfers.ts";
 
 export type NetWorthRange = "1M" | "3M" | "6M" | "YTD" | "1Y" | "ALL";
 
@@ -86,14 +87,19 @@ export const netWorthView = (
     today,
     lastCheck,
   );
-  const excluded = notChange(moved ? points.slice(-held.length) : [], {
-    old: new Set(stale.map((a) => a.id)),
+  const removed = points.at(-1)?.removed ?? [];
+  const leftOut = new Set([...stale.map((a) => a.id), ...removed]);
+  const spanned = moved ? points.slice(-held.length) : [];
+  const excluded = notChange(spanned, {
+    old: leftOut,
     replaced: replacedAccounts(accounts),
+    removed: new Set(removed),
     successors: successorAccounts(accounts),
     imported: new Set(accounts.filter((a) => a.source === "monarch").map((a) => a.id)),
   });
+  const transferCents = oneSidedCents(spanned, leftOut);
   const first = moved ? held[0] : all.at(-1);
-  const startCents = shownCents((first?.cents ?? 0) + excluded.cents, whole);
+  const startCents = shownCents((first?.cents ?? 0) + excluded.cents + transferCents, whole);
   const currentCents = shownCents(all.at(-1)?.cents ?? 0, whole);
   return {
     series,

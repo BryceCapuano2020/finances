@@ -10,6 +10,7 @@ export interface ChangeAccounts {
   old: ReadonlySet<string>;
   replaced: ReadonlySet<string>;
   successors: ReadonlySet<string>;
+  removed: ReadonlySet<string>;
   imported: ReadonlySet<string>;
 }
 
@@ -40,7 +41,7 @@ const newcomers = (
 };
 
 export const notChange = (points: NetWorthPoint[], accounts: ChangeAccounts): NotChange => {
-  const { old, replaced, successors } = accounts;
+  const { old, replaced, successors, removed } = accounts;
   const result: NotChange = { cents: 0, leftOut: new Set() };
   const plain = new Set<string>();
   for (let i = 1; i < points.length; i++) {
@@ -65,7 +66,7 @@ export const notChange = (points: NetWorthPoint[], accounts: ChangeAccounts): No
         if (takenOver && successors.has(id)) plain.add(id);
         else result.cents += to ?? 0;
       } else if (to === undefined) {
-        if (replaced.has(id) && !plain.has(id)) result.cents -= from;
+        if (replaced.has(id) ? !plain.has(id) : removed.has(id)) result.cents -= from;
       } else if (old.has(id)) result.cents += to - from;
     }
   }
