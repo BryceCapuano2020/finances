@@ -22,7 +22,7 @@ describe("never spending", () => {
             id: "p",
             date: "2026-12-03",
             amountCents: -9000,
-            categoryId: "dining",
+            categoryId: null,
             providerCategory: "TRANSFER_OUT_OTHER_TRANSFER_OUT",
           }),
           tx({ id: "dep", date: "2026-12-04", amountCents: -250000, categoryId: "moves" }),

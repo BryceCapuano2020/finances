@@ -63,7 +63,10 @@ describe("what counts as spending", () => {
   it("counts ATM withdrawals and skips person transfers", () => {
     const s = snapshot([
       row("atm", "2026-12-02", -4000, { providerCategory: "TRANSFER_OUT_WITHDRAWAL" }),
-      row("friend", "2026-12-03", -9000, { providerCategory: "TRANSFER_OUT_OTHER_TRANSFER_OUT" }),
+      row("friend", "2026-12-03", -9000, {
+        categoryId: null,
+        providerCategory: "TRANSFER_OUT_OTHER_TRANSFER_OUT",
+      }),
     ]);
     expect(countedSpending(s, "2026-12").map((t) => t.id)).toEqual(["atm"]);
   });
