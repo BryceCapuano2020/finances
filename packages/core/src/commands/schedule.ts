@@ -89,7 +89,6 @@ export interface SaveSchedule {
   /** Suggestions that an added entry may replace. */
   suggestionIds?: string[];
   today?: string;
-  /** Plan lines that move in the same change. */
   lines?: { month: string; categoryId: string; plannedCents: number }[];
 }
 

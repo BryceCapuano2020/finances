@@ -8,7 +8,6 @@ export interface BillAmountEdit {
   lines: BudgetLine[];
 }
 
-/** The entry at its new price, and the plan lines that move with it because they matched. */
 export const billAmountEdit = (
   snapshot: Snapshot,
   entryId: string,

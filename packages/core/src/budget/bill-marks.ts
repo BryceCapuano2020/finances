@@ -49,7 +49,6 @@ const confirmed = (entry: ScheduleEntry): ScheduleEntry => ({
 
 const dismissed = (entry: ScheduleEntry): ScheduleEntry => ({ ...entry, state: "dismissed" });
 
-/** The entries that change when a charge or a shown bill starts or stops being a bill. */
 export const billMarks = (
   entries: ScheduleEntry[],
   { charge, billId }: { charge?: Charge; billId?: string },

@@ -77,7 +77,7 @@ export const getRecurring = readTool({
           merchant: entry.name,
           cadence: cadenceName(entry.cadence),
           amount_cents: entry.amountCents,
-          yearly_cents: yearlyEntryCents(entry),
+          yearly_cents: yearlyEntryCents(entry, ctx.today),
           ...(previous === null ? {} : { previous_amount_cents: previous }),
           next_date: statuses.get(entry.id)?.nextDue ?? null,
           ...(bill ? { bill_status: bill.status, bill_due_date: bill.dueDate } : {}),

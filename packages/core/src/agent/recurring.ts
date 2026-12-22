@@ -4,7 +4,6 @@ import { normalizePayee, type ScheduleEntry } from "../schedule/index.ts";
 
 type Paid = Pick<ScheduleEntry, "payees" | "accountId" | "amountCents">;
 
-/** The entry's charges, newest first. */
 export const entryCharges = (entry: Paid, transactions: readonly Transaction[]): Transaction[] => {
   const payees = new Set(entry.payees.map(normalizePayee));
   return transactions
