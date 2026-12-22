@@ -51,13 +51,7 @@ export const TxRow = memo(
     // Core gives a figure to spending that counts toward its heading. Income has none but stays green.
     const uncounted = shownCents === undefined;
     const muted = excluded || isPersonTransfer(tx);
-    const amount = txAmount(
-      tx,
-      category,
-      isTransfer,
-      shownAsNet ? undefined : shownCents,
-      muted,
-    );
+    const amount = txAmount(tx, category, isTransfer, shownAsNet ? undefined : shownCents, muted);
     const counted = uncounted ? "none" : shownAsNet ? "net" : "amount";
     const { title } = useRowTitle(tx);
     return (
