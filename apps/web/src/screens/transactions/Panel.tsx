@@ -442,7 +442,7 @@ export const Panel = ({
       <PanelToggles
         toggles={[
           { label: "Reviewed", on: tx.reviewed, set: toggleReviewed },
-          { label: "Hide from reports", on: tx.countAsSpending === false, set: toggleSpending },
+          { label: "Exclude from reports", on: tx.countAsSpending === false, set: toggleSpending },
           ...(stream
             ? [
                 {

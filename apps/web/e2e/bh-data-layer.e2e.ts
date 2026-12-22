@@ -37,7 +37,7 @@ test("a slow saved edit survives a second edit that fails (#445)", async ({ page
   const was = (await reviewed.getAttribute("aria-pressed")) === "true";
   await reviewed.click();
   await wait(100);
-  await drawer.getByRole("button", { name: "Hide from reports" }).click();
+  await drawer.getByRole("button", { name: "Exclude from reports" }).click();
   await wait(2500);
   await expect(reviewed).toHaveAttribute("aria-pressed", String(!was));
 });

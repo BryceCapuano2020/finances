@@ -199,6 +199,17 @@ export const definePanelDeleteTests = () => {
     });
   }
 
+  test.describe("short phone sheet", () => {
+    test.use({ viewport: { width: 390, height: 667 }, hasTouch: true });
+
+    test("the notes box is one line high", async ({ page }) => {
+      await openDemo(page, LIST);
+      await row(page, "t-gear").locator(".tx-main").tap();
+      const notes = drawer(page).getByRole("textbox", { name: "Notes" });
+      await expect.poll(async () => (await notes.boundingBox())?.height).toBeLessThanOrEqual(44);
+    });
+  });
+
   test.describe("phone sheet", () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
