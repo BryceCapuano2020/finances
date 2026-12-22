@@ -11,7 +11,6 @@ import { isNewPrice } from "./replaced.ts";
 import { bankText } from "./series.ts";
 import type { ScheduleEntry } from "./types.ts";
 
-/** Whether the owner already has what was found, under any of its names. */
 export const ownedMatcher = (owned: ScheduleEntry[], rows: Transaction[], today: IsoDate) => {
   const rowsNamed = byName(rows, namesOf);
   const calendar = dueCalendar(rows, today);

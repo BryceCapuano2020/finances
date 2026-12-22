@@ -16,7 +16,6 @@ const mainWords = (name: string): string[] =>
     .split(" ")
     .filter((word) => word && !FILLER.has(word));
 
-/** Every main word of the shorter name is in the longer one. */
 export const sharesMainWords = (a: string, b: string): boolean => {
   const [short, long] = [mainWords(a), mainWords(b)].sort((x, y) => x.length - y.length) as [
     string[],

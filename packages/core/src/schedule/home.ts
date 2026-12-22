@@ -11,7 +11,6 @@ const HOME_CHARGES_THAT_NAME_IT = 4;
 
 const isImported = (t: Transaction) => t.providerCategory === undefined;
 
-/** One payment listed twice: by the import and the bank, or by the payee and the sending bank. */
 const isCopy = (a: Transaction, b: Transaction, carriers: Set<string>): boolean =>
   payerOf(a) === payerOf(b) ||
   isImported(a) !== isImported(b) ||
@@ -46,7 +45,6 @@ const nameOfHome = (all: Transaction[]): Transaction => {
   return rows.findLast((t) => payerOf(t) === best) as Transaction;
 };
 
-/** Two people paid side by side are two rents, even at one price. */
 const onePerPayee = (rows: Transaction[]): Transaction[][] => {
   const carriers = carriersAmong(rows);
   const paid = new Map<string, Transaction[]>();
@@ -92,7 +90,6 @@ const isBesideTheRent = (own: Transaction[], all: Transaction[][]): boolean => {
   );
 };
 
-/** Rent is one series per amount and payee, whoever the bank says it went to. */
 export const homeSeries = (
   rows: Transaction[],
   categories: Map<string, { name: string }>,
