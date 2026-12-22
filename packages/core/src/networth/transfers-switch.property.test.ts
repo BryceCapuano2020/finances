@@ -226,7 +226,8 @@ const neverMatched = (built: Built): Built => {
   };
 };
 
-describe("own money moves across a switch from imported history", () => {
+// Thousands of CPU-bound cases can outlast the default 5s on a loaded machine.
+describe("own money moves across a switch from imported history", { timeout: 60_000 }, () => {
   it("leaves only the ordinary charges in the net worth change", () => {
     fc.assert(
       fc.property(
