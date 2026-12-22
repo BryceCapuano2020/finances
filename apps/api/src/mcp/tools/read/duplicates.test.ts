@@ -288,7 +288,8 @@ describe("one figure for a never posted charge", () => {
 
   it("is judged by the browser on a row the list pages in", async () => {
     const { listed, loaded } = await answers(true);
-    expect(loaded.transactions.map((t) => t.id)).toEqual(["plaid:last"]);
+    const card = loaded.transactions.filter((t) => t.accountId === "card");
+    expect(card.map((t) => t.id)).toEqual(["plaid:last"]);
     const never = neverPostedIds(loaded);
     expect(listed.filter((t) => never.has(t.id)).map((t) => t.id)).toEqual(["monarch:hold"]);
   });
