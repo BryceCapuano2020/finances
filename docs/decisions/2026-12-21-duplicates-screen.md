@@ -11,5 +11,6 @@
 - Sure pairs start selected. Tied pairs are listed apart under Not sure and never preselected.
 - A bank row that already took one imported row takes no other. A second imported row of that amount stays. The removed row's record keeps the bank row id and its date.
 - A pending bank row waits until it posts.
-- The count and total at the top cover the sure pairs.
+- The count and total at the top cover the ticked rows. The entry on Connections covers the sure pairs.
+- Each account has one checkbox for its sure rows. Not sure rows are ticked one by one.
 - One merge takes at most 500 pairs. The rest stay listed.
