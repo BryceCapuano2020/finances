@@ -9,6 +9,7 @@ const inputsOf = (snapshot: Snapshot): readonly unknown[] => [
   snapshot.transferPairs,
   snapshot.rejectedPairIds,
   snapshot.paybackLinks,
+  snapshot.older,
   snapshot.rules,
   snapshot.rules?.length,
 ];

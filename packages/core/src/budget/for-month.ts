@@ -1,6 +1,6 @@
 import { addMonths, monthOf } from "../dates.ts";
 import type { BudgetLine, IsoMonth, Snapshot } from "../domain.ts";
-import { countedSpending } from "./spend.ts";
+import { firstLoadedMonth, monthSpendByCategory } from "./older.ts";
 
 const key = (categoryId: string, month: IsoMonth): string => `${categoryId}:${month}`;
 
@@ -27,17 +27,12 @@ export const budgetFor = (snapshot: Snapshot, month: IsoMonth): BudgetLine[] => 
   const spentIn = (categoryId: string, m: IsoMonth): number => {
     let byCategory = spentByMonth.get(m);
     if (!byCategory) {
-      byCategory = new Map();
-      for (const t of countedSpending(snapshot, m))
-        byCategory.set(
-          t.categoryId ?? "",
-          (byCategory.get(t.categoryId ?? "") ?? 0) - t.amountCents,
-        );
+      byCategory = monthSpendByCategory(snapshot, m);
       spentByMonth.set(m, byCategory);
     }
     return byCategory.get(categoryId) ?? 0;
   };
-  const firstCoveredMonth = snapshot.transactions.map((t) => monthOf(t.date)).sort()[0] ?? "";
+  const firstCoveredMonth = firstLoadedMonth(snapshot) ?? "";
 
   const rolloverInto = (categoryId: string): number => {
     const opening = first.get(categoryId);
