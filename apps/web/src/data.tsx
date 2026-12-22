@@ -115,9 +115,11 @@ const loadDemo = async (backfill: boolean): Promise<Loaded> => {
   const f = await import("./fixtures.ts");
   return {
     snapshot: brandSnapshot(
-      new URLSearchParams(window.location.search).get("demo") === "net-in"
-        ? f.netInDemoSnapshot()
-        : f.demoSnapshot(),
+      f.withExamples(
+        new URLSearchParams(window.location.search).get("demo") === "net-in"
+          ? f.netInDemoSnapshot()
+          : f.demoSnapshot(),
+      ),
     ),
     insights: f.demoInsights(),
     syncs: f.demoSyncs(),

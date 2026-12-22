@@ -1,17 +1,14 @@
-import { DEMO_TODAY, demoSnapshot, type ScheduleEntry, scheduleView } from "@finances/core";
+import { DEMO_TODAY, type ScheduleEntry, scheduleView } from "@finances/core";
 import { expect, type Page, type Route, test } from "@playwright/test";
+import { demoSnapshot, withExamples } from "../src/fixtures.ts";
 import { openDemo } from "./helpers.ts";
 import { openLive, respond } from "./liveApi.ts";
 
 const ROUTE = "/budget/schedule";
-const SEED = demoSnapshot().schedule ?? [];
+const DEMO = withExamples(demoSnapshot());
+const SEED = DEMO.schedule ?? [];
 const viewOf = (entries = SEED) =>
-  scheduleView(
-    entries,
-    demoSnapshot().transactions,
-    { from: "2026-12-01", to: "2026-12-31" },
-    DEMO_TODAY,
-  );
+  scheduleView(entries, DEMO.transactions, { from: "2026-12-01", to: "2026-12-31" }, DEMO_TODAY);
 
 const rowOf = (page: Page, name: string) => page.locator(".sched-item").filter({ hasText: name });
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -538,7 +535,7 @@ export const defineScheduleTests = (engine: string) => {
     });
 
     test("Budget, the calendar and this screen agree on every row", async ({ page }) => {
-      const { categories } = demoSnapshot();
+      const { categories } = DEMO;
       await openDemo(page, ROUTE);
       await expect(page.locator(".sched-item")).toHaveCount(SEED.length);
       const rows = [];

@@ -4,15 +4,6 @@ import { DEMO_TODAY } from "./today.ts";
 
 const DEMO_HISTORY_DAYS = 365;
 
-const PAST: [string, string, string, number, string[]][] = [
-  ["Harbor Cable", "checking", "internet", -6_000, ["2026-08-05", "2026-09-05", "2026-10-05"]],
-  ["Cloud Vault", "card1", "streaming", -200, ["2026-08-14", "2026-09-14"]],
-  ["Cloud Vault", "card1", "streaming", -300, ["2026-10-14", "2026-11-14"]],
-  ["Daily Gazette", "card1", "streaming", -1_500, ["2026-06-15", "2026-07-15", "2026-08-15"]],
-  ["Lumen Music", "card1", "streaming", -1_100, ["2026-06-12", "2026-07-12", "2026-08-12"]],
-  ["Lumen Audio", "card1", "streaming", -1_100, ["2026-09-12", "2026-10-12", "2026-11-12"]],
-];
-
 export const demoTransactions = (): Transaction[] => {
   const list: Transaction[] = [];
   let seed = 7;
@@ -119,9 +110,6 @@ export const demoTransactions = (): Transaction[] => {
   last("t-transit-refund");
   list.at(-1)!.pending = true;
   list.at(-1)!.reviewed = true;
-  for (const [merchant, accountId, categoryId, cents, months] of PAST) {
-    for (const date of months) add(date, accountId, merchant, categoryId, cents);
-  }
   for (const t of list) {
     if (t.merchant === "Corner Market") t.logoUrl = LOGO;
     if (t.merchant === "Skyway Air") t.tagIds = ["trip"];

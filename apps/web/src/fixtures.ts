@@ -11,6 +11,7 @@ export {
   demoNetWorthByAccount,
   demoSnapshot,
 } from "@finances/core";
+export { withExamples } from "./fixtureExamples.ts";
 
 export const netInDemoSnapshot = () => {
   const snapshot = demoSnapshot();
