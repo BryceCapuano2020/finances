@@ -116,6 +116,18 @@ const CASES: Record<string, Case> = {
   set_bill: {
     args: () => ({ transaction_id: "t6", is_bill: true }),
   },
+  save_schedule_entry: {
+    args: () => ({ entries: [scheduled("a1", "Household")] }),
+    outside: () => ({ entries: [scheduled("a2", "c2")] }),
+  },
+  decide_schedule_entry: {
+    args: async (f) => ({ decisions: [{ id: await listed(f, "a1"), decision: "dismiss" }] }),
+    outside: async (f) => ({ decisions: [{ id: await listed(f, "a2"), decision: "dismiss" }] }),
+  },
+  delete_schedule_entry: {
+    args: async (f) => ({ ids: [await listed(f, "a1")] }),
+    outside: async (f) => ({ ids: [await listed(f, "a2")] }),
+  },
   import_statement: {
     args: () => STATEMENT,
     outside: () => ({
@@ -147,6 +159,23 @@ const CASES: Record<string, Case> = {
     },
   },
   set_preferences: { args: () => ({ values: { showCents: true, spendingChart: "difference" } }) },
+};
+
+const scheduled = (account: string, category: string) => ({
+  kind: "bill",
+  name: "City Power",
+  amount_cents: -9_000,
+  account_id: account,
+  category_id: category,
+  cadence: { every: "month", interval: 1, day: 5 },
+  anchor: "2030-01-05",
+});
+
+/** An entry already on the list, in the given account. */
+const listed = async (f: WriteFixture, account: string) => {
+  await f.call("save_schedule_entry", { entries: [scheduled(account, "c2")] });
+  const [found] = await f.ledger.scheduleEntries();
+  return found?.id ?? "";
 };
 
 const PREVIEW_SUMMARIZES = new Set(["merge_categories"]);
@@ -219,6 +248,7 @@ describe("write tools", () => {
     );
     expect(WRITE_TOOLS.filter((t) => t.annotations.destructiveHint).map((t) => t.name)).toEqual([
       "delete_transactions",
+      "delete_schedule_entry",
       "delete_item",
       "merge_transactions",
       "merge_accounts",

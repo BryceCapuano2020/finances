@@ -1,6 +1,11 @@
 export { dueDates } from "./cadence.ts";
 export { proposeEdits } from "./edits.ts";
 export { billTotals, nextPaycheck, overpaidCents, unpaid, unpaidCents } from "./figures.ts";
+export {
+  beforeNextPaycheck,
+  entryStatuses,
+  yearlyEntryCents,
+} from "./overview.ts";
 export { normalizePayee } from "./payee.ts";
 export { settle } from "./settle.ts";
 export { suggest } from "./suggest.ts";

@@ -17,6 +17,11 @@ import { saveRuleTool } from "./rules.ts";
 import { applyRulesTool, reorderRulesTool } from "./rules-bulk.ts";
 import { startRunTool } from "./runs.ts";
 import {
+  decideScheduleEntryTool,
+  deleteScheduleEntryTool,
+  saveScheduleEntryTool,
+} from "./schedule.ts";
+import {
   deleteTransactionsTool,
   linkTransactionsTool,
   splitTransactionTool,
@@ -41,6 +46,9 @@ export const WRITE_TOOLS = [
   updateAccountTool,
   decideTool,
   setBillTool,
+  saveScheduleEntryTool,
+  decideScheduleEntryTool,
+  deleteScheduleEntryTool,
   importStatementTool,
   deleteItemTool,
   undoChangeTool,
