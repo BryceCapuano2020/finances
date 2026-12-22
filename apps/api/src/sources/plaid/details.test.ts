@@ -192,7 +192,6 @@ it("keeps a row deleted from the panel gone after the next sync, until Undo", as
   const { db, apiFor, run, row } = await setup();
   const history = [plaidTx("t1"), plaidTx("t2")];
   await run(apiFor(history));
-  // A person's ledger, not the sync's: a sync run can only be undone as a whole.
   const person = d1Ledger(db, () => STAMP);
   const app = ledgerRoutes(() => person);
   const res = await app.request("/transactions", {

@@ -2,7 +2,6 @@ import type { Snapshot, Transaction } from "../domain.ts";
 
 type Links = Pick<Snapshot, "transferPairs" | "paybackLinks">;
 
-/** The snapshot as it reads once these rows are deleted: the rows and every link to them go. */
 export const withoutTransactions = <S extends Links & { transactions: readonly { id: string }[] }>(
   snapshot: S,
   ids: ReadonlySet<string>,
@@ -18,7 +17,6 @@ export const withoutTransactions = <S extends Links & { transactions: readonly {
   };
 };
 
-/** What is deleted along with a row, in words for the panel. A plain row gives none. */
 export const deletionEffects = (
   links: Links,
   { id, splits }: Pick<Transaction, "id" | "splits">,

@@ -9,7 +9,6 @@ interface Removal {
   commit: () => void;
   /** Brings the row back. */
   restore: () => void;
-  /** Where focus lands after Undo. */
   focus?: string;
 }
 

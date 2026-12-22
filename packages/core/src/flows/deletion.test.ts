@@ -43,10 +43,8 @@ describe("withoutTransactions", () => {
   it("leaves every total right after a split, linked or paired row goes", () => {
     expect(spent([])).toBe(6000 + 5000);
     expect(spent(["cart"])).toBe(6000);
-    // The payback stays, now an uncategorized credit that lowers spending on its own.
     expect(spent(["dinner"])).toBe(5000 - 3000);
     expect(spent(["back"])).toBe(9000 + 5000);
-    // The other half of the transfer is then an ordinary row filed under Food.
     expect(spent(["out"])).toBe(6000 + 5000 - 7000);
   });
 

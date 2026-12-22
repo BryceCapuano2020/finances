@@ -64,7 +64,12 @@
 .panel-toggles {
   display: flex;
   flex-wrap: wrap;
-  column-gap: var(--s4);
+  column-gap: var(--s3);
+}
+.panel-toggles > .panel-delete {
+  align-self: center;
+  margin-left: auto;
+  padding-inline: var(--s2);
 }
 .panel-fields {
   display: grid;

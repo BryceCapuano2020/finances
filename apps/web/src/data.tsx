@@ -68,7 +68,6 @@ export interface Data extends Loaded, Loading {
    * transition. A screen that picks its start once on mount reads this, not `snapshot`.
    */
   latestTransactions(): Transactions;
-  /** Rows deleted on screen whose Undo is still open. `snapshot` already leaves them out. */
   hiddenIds: ReadonlySet<string>;
   setHidden(id: string, hide: boolean): void;
   dismissInsight(key: string): Promise<void>;

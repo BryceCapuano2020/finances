@@ -87,7 +87,6 @@ export const useReview = () => {
     committed.current = null;
   });
 
-  // A deleted row loses its card. Undo puts it back in the queue, so `returned` adds it again.
   const present = useMemo(
     () => new Set(snapshot.transactions.map((t) => t.id)),
     [snapshot.transactions],

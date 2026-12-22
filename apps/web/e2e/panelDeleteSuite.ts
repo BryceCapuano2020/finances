@@ -15,7 +15,6 @@ const open = async (page: Page, id: string) => {
   await expect(drawer(page)).toBeVisible();
 };
 
-/** Live mode with a fake clock, keeping the body of every delete the page sends. */
 const openCounting = async (page: Page, snapshot = demoSnapshot()) => {
   const sent: unknown[] = [];
   await openLive(page, LIST, {
@@ -112,7 +111,6 @@ export const definePanelDeleteTests = () => {
     await row(page, "t-gear").locator(".tx-main").focus();
     await page.keyboard.press("Enter");
     await expect(drawer(page)).toBeVisible();
-    // WebKit leaves buttons out of the Tab order unless the system setting is on.
     await remove(page).focus();
     await expect(remove(page)).toBeFocused();
     await page.keyboard.press("Enter");
@@ -196,6 +194,26 @@ export const definePanelDeleteTests = () => {
       await expect
         .poll(() => drawer(page).evaluate((el) => el.scrollHeight - el.clientHeight))
         .toBeLessThanOrEqual(0);
+    });
+  }
+
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 667 },
+  ]) {
+    test(`Delete ends the Reviewed row at ${viewport.width}x${viewport.height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await openDemo(page, LIST);
+      await open(page, "t-gear");
+      const middle = async (name: string) => {
+        const box = await drawer(page).getByRole("button", { name }).boundingBox();
+        return (box?.y ?? 0) + (box?.height ?? 0) / 2;
+      };
+      await expect
+        .poll(async () => Math.abs((await middle("Delete")) - (await middle("Reviewed"))))
+        .toBeLessThan(2);
     });
   }
 

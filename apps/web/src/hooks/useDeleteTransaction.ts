@@ -5,12 +5,10 @@ import { useData } from "../data.tsx";
 import { announceListEdits } from "../lib/listEdits.ts";
 import { undoBatch } from "../lib/undoBatch.ts";
 
-// One batch for the whole app: the panel opens on several screens and they share one Undo.
 const batch = undoBatch((titles) =>
   titles.length === 1 ? `Deleted ${titles[0]}` : `${titles.length} deleted`,
 );
 
-/** Takes the row off every screen now and deletes it when the Undo toast expires. */
 export const useDeleteTransaction = () => {
   const toast = useToast();
   const { editSnapshot, setHidden } = useData();

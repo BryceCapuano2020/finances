@@ -118,7 +118,6 @@ export const Panel = ({
   }
   const { title, venmo } = useRowTitle(tx);
   const openObject = useOpenObject();
-  // A save can land after Delete. Its toast would replace the Delete toast, which sends the delete.
   const deleted = useRef(false);
   const saved: typeof toast.show = (...args) => (deleted.current ? 0 : toast.show(...args));
   const category = categories.find((c) => c.id === tx.categoryId);
@@ -453,35 +452,38 @@ export const Panel = ({
               ]
             : []),
         ]}
-      />
-      <div className="row-between">
-        {canAddBill ? (
+        end={
           <button
             type="button"
-            className="btn ghost"
-            data-add-bill
-            onClick={() => onAddBill(tx).then(() => saved("Bill added"), fail)}
+            className="btn ghost panel-delete"
+            data-delete
+            aria-describedby={goesWithIt.length ? "delete-effects" : undefined}
+            onClick={remove}
           >
-            <CalendarPlus size={16} strokeWidth={1.75} aria-hidden="true" />
-            Add bill
+            Delete
           </button>
-        ) : null}
-        {goesWithIt.length ? (
-          <div className="field" id="delete-effects">
-            Delete also removes
-            <span>{goesWithIt.join(", ")}</span>
-          </div>
-        ) : null}
-        <button
-          type="button"
-          className="btn ghost"
-          data-delete
-          aria-describedby={goesWithIt.length ? "delete-effects" : undefined}
-          onClick={remove}
-        >
-          Delete
-        </button>
-      </div>
+        }
+      />
+      {canAddBill || goesWithIt.length ? (
+        <div className="row-between">
+          {canAddBill ? (
+            <button
+              type="button"
+              className="btn ghost"
+              data-add-bill
+              onClick={() => onAddBill(tx).then(() => saved("Bill added"), fail)}
+            >
+              <CalendarPlus size={16} strokeWidth={1.75} aria-hidden="true" />
+              Add bill
+            </button>
+          ) : null}
+          {goesWithIt.length ? (
+            <span className="muted small" id="delete-effects">
+              Delete also removes {goesWithIt.join(", ")}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
       <ErrorText message={error} />
       <Reveal open={picked !== null && category !== undefined && category.id === picked}>
         {category ? (
