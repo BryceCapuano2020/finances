@@ -1,6 +1,7 @@
 import { alignEnd } from "../agent/networth.ts";
 import { addDays } from "../dates.ts";
 import type { Account, Cents, IsoDate, NetWorthPoint } from "../domain.ts";
+import { shownCents, type ViewOptions } from "../views/rounding.ts";
 
 export type NetWorthRange = "1M" | "3M" | "6M" | "YTD" | "1Y" | "ALL";
 
@@ -11,7 +12,10 @@ export interface NetWorthSeriesPoint {
 
 export interface NetWorthView {
   series: NetWorthSeriesPoint[];
+  /** The figure the range starts from, as shown beside the current figure. */
+  startCents: Cents;
   currentCents: Cents;
+  /** The shown current figure minus the shown start figure, so the three figures agree. */
   changeCents: Cents;
 }
 
@@ -55,24 +59,19 @@ const heldFrom = (
   return [{ date: start, cents: before.cents }, ...series];
 };
 
-const change = (series: NetWorthSeriesPoint[]): Cents => {
-  const first = series[0];
-  const last = series.at(-1);
-  return first && last && series.length > 1 ? last.cents - first.cents : 0;
-};
-
 export const netWorthView = (
   points: NetWorthPoint[],
   accounts: Account[],
   today: IsoDate,
   range: NetWorthRange,
+  { whole = true }: ViewOptions = {},
 ): NetWorthView => {
   const all = alignedSeries(points, accounts, today);
   const start = rangeStart(range, today);
   const series = start ? all.filter((p) => p.date >= start) : all;
-  return {
-    series,
-    currentCents: all.at(-1)?.cents ?? 0,
-    changeCents: change(heldFrom(all, series, start)),
-  };
+  const held = heldFrom(all, series, start);
+  const moved = held.length > 1;
+  const startCents = shownCents(moved ? (held[0]?.cents ?? 0) : (all.at(-1)?.cents ?? 0), whole);
+  const currentCents = shownCents(all.at(-1)?.cents ?? 0, whole);
+  return { series, startCents, currentCents, changeCents: currentCents - startCents };
 };

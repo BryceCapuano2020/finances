@@ -78,21 +78,19 @@ describe("categoryGroupsView totals", () => {
     expect(byName.Moves).toBe(0);
   });
 
-  it("makes the shown rows of each heading add up to its total", () => {
-    for (const whole of [true, false]) {
-      for (const g of view(whole)) {
-        const shown = g.rows.flatMap((r) => (r.shownCents === null ? [] : [r.shownCents]));
-        expect(0 - sumCents(shown)).toBe(g.cents);
-      }
+  it("makes the exact rows of each heading add up to its total", () => {
+    for (const g of view(false)) {
+      const shown = g.rows.flatMap((r) => (r.shownCents === null ? [] : [r.shownCents]));
+      expect(0 - sumCents(shown)).toBe(g.cents);
     }
   });
 
-  it("rounds Dining's 549 cents to 500 and splits it by largest remainder, newest first", () => {
+  it("rounds Dining's 549 cents to 500 and shows each row its own rounded amount", () => {
     const dining = view().find((g) => g.name === "Dining");
     expect(dining?.cents).toBe(500);
     expect(dining?.rows.map((r) => [r.id, r.shownCents])).toEqual([
       ["d3", -200],
-      ["d1", -200],
+      ["d1", -300],
       ["d2", -100],
     ]);
   });
@@ -155,11 +153,18 @@ describe("categoryGroupsView over a week and a year", () => {
     expect(all.length).toBeGreaterThan(0);
     for (const s of all)
       expect(groups.find((g) => g.categoryId === s.categoryId)?.cents).toBe(s.cents);
-    for (const g of groups) {
-      const shown = g.rows.flatMap((r) => (r.shownCents === null ? [] : [r.shownCents]));
-      expect(0 - sumCents(shown)).toBe(g.cents);
-    }
   });
+
+  it.each(ranges)(
+    "adds the shown rows up to each heading for a %s when cents show",
+    (_n, from, to) => {
+      const rows = demo.transactions.filter((t) => t.date >= from && t.date <= to);
+      for (const g of categoryGroupsView(demo, rows, { whole: false })) {
+        const shown = g.rows.flatMap((r) => (r.shownCents === null ? [] : [r.shownCents]));
+        expect(0 - sumCents(shown)).toBe(g.cents);
+      }
+    },
+  );
 });
 
 describe("categoryGroupsView with a split row", () => {
@@ -221,5 +226,26 @@ describe("categoryGroupsView with a person payment", () => {
       const shown = g.rows.flatMap((r) => (r.shownCents === null ? [] : [r.shownCents]));
       expect(0 - sumCents(shown)).toBe(g.cents);
     }
+  });
+});
+
+describe("categoryGroupsView apportions headings like the Breakdown", () => {
+  // Seven categories of $0.60 and $0.50 steps. Rounded alone they would not add up.
+  const ids = ["a", "b", "c", "d", "e", "f", "g"];
+  const cents = [1060, 1050, 1040, 1030, 1020, 1010, 1005];
+  const cramped = ledger({
+    asOf: "2026-12-15",
+    categories: ids.map((id) => category({ id, name: id })),
+    transactions: ids.map((id, i) => spend(`x${id}`, "2026-12-02", cents[i] ?? 0, id)),
+  });
+
+  it("gives every heading its Breakdown slice, with the rows inside Other", () => {
+    const groups = categoryGroupsView(cramped, cramped.transactions);
+    const { slices, totalCents } = breakdownView(cramped, "2026-12-01", "2026-12-31");
+    const all = [...slices, ...slices.flatMap((s) => s.inside ?? [])].filter((s) => s.categoryId);
+    expect(all).toHaveLength(ids.length);
+    for (const s of all)
+      expect(groups.find((g) => g.categoryId === s.categoryId)?.cents).toBe(s.cents);
+    expect(sumCents(groups.map((g) => g.cents))).toBe(totalCents);
   });
 });

@@ -147,11 +147,11 @@ test("the Uncategorized row in Breakdown lists its rows", async ({ page }) => {
 test("the refund keeps its own date on the calendar", async ({ page }) => {
   await openNetInDemo(page, `/spending?p=${DEC}`);
   await expect(page.locator('[data-date="2030-12-01"]')).toContainText("$2,003");
-  await expect(page.locator('[data-date="2030-12-07"]')).toContainText("+$898");
+  await expect(page.locator('[data-date="2030-12-07"]')).toContainText("+$897");
 });
 
 test("day totals agree on the calendar, the day list and Transactions", async ({ page }) => {
-  const days = { "2030-12-07": "+$898", "2030-12-08": "$266", "2030-12-10": "$39" };
+  const days = { "2030-12-07": "+$897", "2030-12-08": "$266", "2030-12-10": "$39" };
   await openNetInDemo(page, `/spending?p=${DEC}`);
   for (const [date, total] of Object.entries(days)) {
     const cell = page.locator(`.cal-day[data-date="${date}"]`);

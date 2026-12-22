@@ -156,7 +156,7 @@ describe("billsView total", () => {
       day(15),
     );
     expect(view.paidCents).toBe(8800);
-    expect(view.leftCents).toBe(10100);
+    expect(view.leftCents).toBe(10000);
     expect(view.totalCents).toBe(18800);
   });
 });

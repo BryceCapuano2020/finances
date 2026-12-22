@@ -70,6 +70,8 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 | 2026-12-14 | Sidebar | No numbers in the sidebar. Review shows a dot when items wait, and nothing at zero. |
 | 2026-12-14 | Bills paid | The sum of actual charges, never the plan. |
 | 2026-12-14 | Rows add up | Rows always add up to their totals. Whole dollars use largest-remainder rounding. |
+| 2026-12-21 | Rows add up | A category shows the same whole-dollar figure on Budget and Breakdown, and the Breakdown slice wins. |
+| 2026-12-21 | Rows add up | An individual transaction always shows its own rounded amount on every screen. A total over a list of transactions (day groups, calendar days, Selected day, search, merchant lists) is the sum of the row amounts shown, not rounded separately. Largest-remainder apportioning applies only to rows that are themselves sums: Breakdown slices, Group by Category headings, Cash flow rows and groups, Budget and Plan category rows (which take the Breakdown slice), Bills and Year months. The owner chose this on 2026-12-21: a calendar day matches its own rows, so the month's days may differ from the Breakdown total by a few dollars. |
 | 2026-12-14 | Rollover start | Rollover starts at the first month that has a plan. |
 | 2026-12-14 | Sync pill | Counts only linked, active sources. |
 

@@ -151,17 +151,14 @@ test.describe("numbers agree", () => {
     });
   }
 
-  test("5: calendar days add to the Breakdown total, future bills stay muted and apart", async ({
-    page,
-  }) => {
+  test("5: future bills stay muted and apart from day spending", async ({ page }) => {
     await openDemo(page, "/spending");
-    const days = await page.locator(".cal-day:not(.future) .cal-amt:not(.muted)").allInnerTexts();
-    const total = await page.locator("section.breakdown .total").innerText();
-    expect(sum(days.map(dollars))).toBe(dollars(total));
     await expect(page.locator('.cal-day[data-date="2030-12-22"] .cal-amt')).toHaveClass(/muted/);
   });
 
-  test("5: days that each round up still add to the Breakdown total", async ({ page }) => {
+  test("5: a calendar day is the sum of its rows, so days may differ from the Breakdown total", async ({
+    page,
+  }) => {
     await live(page, "/spending", (s) => ({
       ...s,
       transactions: [
@@ -180,7 +177,7 @@ test.describe("numbers agree", () => {
           ),
         ),
       )
-      .toBe(32);
+      .toBe(33);
   });
 
   test("6: editing a bill plan moves the row and the header at once, and persists", async ({
@@ -230,7 +227,9 @@ test.describe("numbers agree", () => {
     await expect(gym.locator('td[data-label="Amount"]')).toHaveText("$130");
   });
 
-  test("8: each row rounds once and the day total rounds its exact sum once", async ({ page }) => {
+  test("8: each row shows its own rounded amount and the day total is their sum", async ({
+    page,
+  }) => {
     await live(page, "/spending", (s) => ({
       ...s,
       transactions: [
@@ -242,10 +241,33 @@ test.describe("numbers agree", () => {
     }));
     await page.locator('.cal-day[data-date="2030-12-04"]').click();
     const list = page.locator('section.day-list[aria-label="Selected day"]');
-    await expect(list.locator(".total")).toHaveText("$5");
+    await expect(list.locator(".total")).toHaveText("$6");
+    await expect(page.locator('.cal-day[data-date="2030-12-04"] .cal-amt')).toHaveText("$6");
     await expect(list.locator("li", { hasText: "Synth a" }).locator(".num")).toHaveText("$3");
     await expect(list.locator("li", { hasText: "Synth b" }).locator(".num")).toHaveText("$1");
     await expect(list.locator("li", { hasText: "Synth c" }).locator(".num")).toHaveText("$2");
+    const rows = await list.locator("li .num").allInnerTexts();
+    expect(sum(rows.map(dollars))).toBe(dollars(await list.locator(".total").innerText()));
+  });
+
+  test("8: the visible rows of a Transactions day add up to its day total (#845)", async ({
+    page,
+  }) => {
+    await live(page, "/transactions", (s) => ({
+      ...s,
+      transactions: [
+        ...s.transactions.filter((t) => t.date !== "2030-12-04"),
+        tx("a", "2030-12-04", -163),
+        tx("b", "2030-12-04", -163),
+        tx("c", "2030-12-04", -163),
+      ],
+    }));
+    const day = page.locator('section[aria-label="2030-12-04"]');
+    await expect(day.locator(".day-head .num")).toHaveText("$6");
+    await expect(day.locator("button .num.r")).toHaveText(["$2", "$2", "$2"]);
+    const rows = await day.locator("button .num.r").allTextContents();
+    const [total = ""] = await day.locator(".day-head .num").allTextContents();
+    expect(sum(rows.map(dollars))).toBe(dollars(total));
   });
 
   test("10: Uncategorized money in nets against Uncategorized spending in Plan and Breakdown", async ({

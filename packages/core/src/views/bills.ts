@@ -1,7 +1,7 @@
 import { type BillState, billCardRows, billState } from "../budget/bills.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import { planView } from "./plan.ts";
-import { shownCents, totalShownCents, type ViewOptions } from "./rounding.ts";
+import { apportionShown, shownCents, type ViewOptions } from "./rounding.ts";
 
 const sum = (cents: number[]): number => cents.reduce((total, c) => total + c, 0);
 
@@ -35,7 +35,6 @@ export const billsView = (
   { whole = true }: ViewOptions = {},
 ): BillsView => {
   const rows = billCardRows(snapshot, month, today);
-  const paid = rows.filter((r) => r.paidCents !== null);
   const marked = rows.filter((r) => r.marked);
   const dated = new Set(rows.map((r) => r.categoryId));
   // Planned fixed categories with no due date still count, as on the Bills card header.
@@ -47,19 +46,19 @@ export const billsView = (
       .filter((r) => !dated.has(r.id))
       .map((r) => r.leftCents),
   );
-  const left = totalShownCents(
-    rows.filter((r) => r.paidCents === null).map((r) => r.planCents),
+  // One apportioning pass over what each bill counts for, paid or planned, so every total below
+  // is the sum of the rows shown.
+  const counted = apportionShown(
+    rows.map((r) => r.paidCents ?? r.planCents),
     whole,
   );
+  const shownOf = (r: (typeof rows)[number]) => counted[rows.indexOf(r)] ?? 0;
+  const paidOf = (list: typeof rows) =>
+    sum(list.filter((r) => r.paidCents !== null).map((r) => shownOf(r)));
+  const left = sum(rows.filter((r) => r.paidCents === null).map((r) => shownOf(r))) + undatedLeft;
   return {
-    markedPaidCents: totalShownCents(
-      marked.map((r) => r.paidCents ?? 0),
-      whole,
-    ),
-    markedCents: totalShownCents(
-      marked.map((r) => r.paidCents ?? r.planCents),
-      whole,
-    ),
+    markedPaidCents: paidOf(marked),
+    markedCents: sum(marked.map((r) => shownOf(r))),
     rows: rows.map((r) => ({
       id: r.id,
       categoryId: r.categoryId,
@@ -68,21 +67,14 @@ export const billsView = (
       dueDate: r.dueDate,
       paid: r.paidCents !== null,
       status: billState(r, today),
-      planCents: shownCents(r.planCents, whole),
-      paidCents: r.paidCents === null ? null : shownCents(r.paidCents, whole),
-      shownCents: shownCents(r.paidCents ?? r.planCents, whole),
+      planCents: r.paidCents === null ? shownOf(r) : shownCents(r.planCents, whole),
+      paidCents: r.paidCents === null ? null : shownOf(r),
+      shownCents: shownOf(r),
       editPlanCents: r.lineCents,
     })),
-    paidCents: totalShownCents(
-      paid.map((r) => r.paidCents ?? 0),
-      whole,
-    ),
-    leftCents: left + undatedLeft,
-    totalCents:
-      totalShownCents(
-        rows.map((r) => r.paidCents ?? r.planCents),
-        whole,
-      ) + undatedLeft,
+    paidCents: paidOf(rows),
+    leftCents: left,
+    totalCents: paidOf(rows) + left,
   };
 };
 

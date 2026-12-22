@@ -1,11 +1,10 @@
 import { type CalendarDay, calendarMonth } from "../budget/calendar.ts";
 import { breakdownView } from "../budget/hero.ts";
-import { roundedToDollars } from "../budget/round.ts";
 import { countedSpending } from "../budget/spend.ts";
 import { monthEnd, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot, Transaction } from "../domain.ts";
 import { parentId } from "../splits/index.ts";
-import { shownCents, sumCents, totalShownCents, type ViewOptions } from "./rounding.ts";
+import { apportionShown, shownCents, sumCents, type ViewOptions } from "./rounding.ts";
 
 export interface CalendarDayView extends CalendarDay {
   futureBillCents: number;
@@ -17,13 +16,6 @@ export interface CalendarView {
   futureBillCents: number;
 }
 
-const daySplit = (exact: number[], whole: boolean): number[] => {
-  if (!whole) return exact;
-  const total = sumCents(exact);
-  const split = roundedToDollars(exact.map((c) => (total < 0 ? -c : c)));
-  return total < 0 ? split.map((c) => -c) : split;
-};
-
 export const calendarView = (
   snapshot: Snapshot,
   month: IsoMonth,
@@ -32,24 +24,27 @@ export const calendarView = (
 ): CalendarView => {
   const grid = calendarMonth(snapshot, month, today);
   const inMonth = grid.filter((d) => d.inMonth);
-  const split = daySplit(
-    inMonth.map((d) => d.spentCents),
-    whole,
-  );
-  const shown = new Map(inMonth.map((d, i) => [d.date, split[i] ?? 0]));
+  // A day is the sum of its shown rows, the same figure the Transactions list shows for that day.
+  const shown = dayTotals(
+    snapshot,
+    snapshot.transactions.filter((t) => monthOf(t.date) === month),
+    { whole },
+  ).totals;
+  const futureOf = (d: CalendarDay) =>
+    d.bills.filter((b) => !b.paid).reduce((t, b) => t + b.amountCents, 0);
+  const futureSplit = apportionShown(inMonth.map(futureOf), whole);
+  const futureShown = new Map(inMonth.map((d, i) => [d.date, futureSplit[i] ?? 0]));
   const days = grid.map((d): CalendarDayView => {
-    const future = d.bills.filter((b) => !b.paid).reduce((t, b) => t + b.amountCents, 0);
     return {
       ...d,
       spentCents: d.inMonth ? (shown.get(d.date) ?? 0) : 0,
-      futureBillCents: shownCents(future, whole),
+      futureBillCents: d.inMonth ? (futureShown.get(d.date) ?? 0) : 0,
     };
   });
-  const future = inMonth.flatMap((d) => d.bills.filter((b) => !b.paid)).map((b) => b.amountCents);
   return {
     days,
     totalCents: breakdownView(snapshot, `${month}-01`, monthEnd(month), { whole }).totalCents,
-    futureBillCents: totalShownCents(future, whole),
+    futureBillCents: sumCents(futureSplit),
   };
 };
 
@@ -126,18 +121,13 @@ export const dayTotals = (
   const days = new Map<IsoDate, ListedRow[]>();
   for (const t of rows) if (amounts.has(t.id)) days.set(t.date, [...(days.get(t.date) ?? []), t]);
   for (const [date, counted] of days) {
-    for (const t of counted) {
-      const cents = amounts.get(t.id) ?? 0;
-      shown.rows.set(t.id, shownCents(cents, whole));
-      if (cents !== t.amountCents) shown.partial.add(t.id);
-    }
-    shown.totals.set(
-      date,
-      totalShownCents(
-        counted.map((t) => -(amounts.get(t.id) ?? 0)),
-        whole,
-      ),
-    );
+    // A row always shows its own rounded amount, and the day is the sum of the rows shown.
+    const rowCents = counted.map((t) => shownCents(-(amounts.get(t.id) ?? 0), whole));
+    counted.forEach((t, i) => {
+      shown.rows.set(t.id, 0 - (rowCents[i] ?? 0));
+      if ((amounts.get(t.id) ?? 0) !== t.amountCents) shown.partial.add(t.id);
+    });
+    shown.totals.set(date, sumCents(rowCents));
   }
   return shown;
 };

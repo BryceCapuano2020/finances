@@ -1,9 +1,11 @@
 import { type CategoryAverage, categoryAverages, flexibleAverage } from "../budget/averages.ts";
 import { billRows } from "../budget/bills.ts";
 import { budgetFor } from "../budget/for-month.ts";
+import { breakdownView } from "../budget/hero.ts";
 import { type PlanFigure, planFigure } from "../budget/plan-figures.ts";
 import { countedSpending, UNCATEGORIZED } from "../budget/spend.ts";
 import { fraction } from "../chart.ts";
+import { monthEnd } from "../dates.ts";
 import type { Category, IsoDate, IsoMonth, Snapshot, Variability } from "../domain.ts";
 import { apportionShown, differenceCents, shownCents, type ViewOptions } from "./rounding.ts";
 
@@ -85,8 +87,13 @@ interface Exact {
   avgMonthCents: number;
   avgToDateCents: number;
   view: PlanRowView;
+  planCents: number;
+  rolloverCents: number;
   capCents: number;
   spentCents: number;
+  hasAverage: boolean;
+  /** The whole-dollar figure the Breakdown shows for this category, so Plan and Breakdown agree. */
+  sharedSpentCents?: number;
 }
 
 // A hidden fixed category stays a bill, so Bills and Spending agree.
@@ -183,52 +190,151 @@ const exactRow = (
     ...(average ? { average } : {}),
   });
   return {
+    planCents,
+    rolloverCents,
     capCents: planCents + rolloverCents,
     spentCents,
+    hasAverage: average !== undefined,
     ...avg,
     view: hidden ? { ...view, hidden: true as const } : view,
   };
 };
 
-const HIDDEN_ROW = "hidden";
+const sumExact = (rows: Exact[], pick: (r: Exact) => number): number => sum(rows.map(pick));
 
-// With averages on, the whole-dollar average columns are apportioned so each adds up to its section
-// total. Spent keeps the figure the Breakdown shows for the category, and Change is the difference
-// of the two figures beside it.
-const apportionedRows = (rows: Exact[], whole: boolean): PlanRowView[] => {
-  const month = apportionShown(
-    rows.map((r) => r.avgMonthCents),
+/**
+ * Shown totals for sections of one figure. Flexible keeps its own rounding, so it equals the
+ * Flexible tile and the Overview chip. With `withTop`, the other sections are apportioned so all
+ * sections add up to the rounded top figure.
+ */
+const sectionTotals = (
+  groups: Exact[][],
+  keys: SectionKey[],
+  pick: (r: Exact) => number,
+  whole: boolean,
+  withTop: boolean,
+): number[] => {
+  const exact = groups.map((rows) => sumExact(rows, pick));
+  const own = exact.map((c) => shownCents(c, whole));
+  const pinned = keys.indexOf("flexible");
+  if (!withTop || !whole || pinned < 0) {
+    if (!withTop || !whole) return own;
+    return apportionShown(exact, whole);
+  }
+  const rest = apportionShown(
+    exact.filter((_, i) => i !== pinned),
     whole,
+    shownCents(sum(exact), whole) - (own[pinned] ?? 0),
   );
-  const toDate = apportionShown(
-    rows.map((r) => r.avgToDateCents),
-    whole,
-  );
-  return rows.map(({ view }, i) => {
-    const shown = { avgMonthCents: month[i] ?? 0, avgToDateCents: toDate[i] ?? 0 };
-    const spentCents = view.spentCents;
+  let next = 0;
+  return exact.map((_, i) => (i === pinned ? (own[i] ?? 0) : (rest[next++] ?? 0)));
+};
+
+interface SettledSection {
+  rows: PlanRowView[];
+  plannedCents: number;
+  spentCents: number;
+  avgMonthCents: number;
+  avgToDateCents: number;
+}
+
+/**
+ * Spent per row. A row the Breakdown also shows takes the Breakdown's figure, so one category shows
+ * the same dollars everywhere. The other rows are apportioned among themselves. A section total is
+ * the sum of these rows.
+ */
+const spentRows = (rows: Exact[], whole: boolean): number[] => {
+  if (!whole) return rows.map((r) => r.spentCents);
+  const own = rows.filter((r) => r.sharedSpentCents === undefined);
+  const apportioned = apportionShown(own.map((r) => r.spentCents));
+  let next = 0;
+  return rows.map((r) => r.sharedSpentCents ?? apportioned[next++] ?? 0);
+};
+
+/**
+ * Every figure of the Plan rounded from the same cents: sections add up to the top figures and the
+ * rows of a section add up to it, each by largest remainder. Left and Over subtract the shown
+ * figures.
+ */
+const settled = (groups: Exact[][], keys: SectionKey[], whole: boolean): SettledSection[] => {
+  const planned = sectionTotals(groups, keys, (r) => r.capCents, whole, true);
+  const avgMonth = sectionTotals(groups, keys, (r) => r.avgMonthCents, whole, false);
+  const avgToDate = sectionTotals(groups, keys, (r) => r.avgToDateCents, whole, false);
+  return groups.map((rows, g) => {
+    const cap = apportionShown(
+      rows.flatMap((r) => [r.planCents, r.rolloverCents]),
+      whole,
+      planned[g],
+    );
+    const out = spentRows(rows, whole);
+    const spentTotal = sum(out);
+    const month = apportionShown(
+      rows.map((r) => r.avgMonthCents),
+      whole,
+      avgMonth[g],
+    );
+    const toDate = apportionShown(
+      rows.map((r) => r.avgToDateCents),
+      whole,
+      avgToDate[g],
+    );
+    const views = rows.map((r, i) => {
+      const view = planRowView({
+        id: r.view.id,
+        name: r.view.name,
+        planCents: cap[2 * i] ?? 0,
+        rolloverCents: cap[2 * i + 1] ?? 0,
+        spentCents: out[i] ?? 0,
+        whole,
+        ...(r.hasAverage
+          ? { average: { avgMonthCents: month[i] ?? 0, avgToDateCents: toDate[i] ?? 0 } }
+          : {}),
+      });
+      return {
+        ...view,
+        unplanned: r.view.unplanned,
+        editPlanCents: r.view.editPlanCents,
+        ...(r.view.hidden ? { hidden: true as const } : {}),
+      };
+    });
     return {
-      ...view,
-      ...shown,
-      spentCents,
-      vsAvgCents: spentCents - shown.avgToDateCents,
-      avgBar: avgBarOf(spentCents, shown),
+      rows: views,
+      plannedCents: planned[g] ?? 0,
+      spentCents: spentTotal,
+      avgMonthCents: avgMonth[g] ?? 0,
+      avgToDateCents: avgToDate[g] ?? 0,
     };
   });
 };
 
-// The Flexible chip is the sum of its row changes, so the rows and the chip agree. Without rows
-// it is the difference of the two figures shown on the tile.
-const flexibleChip = (
-  sections: PlanSectionView[],
-  flexible: { spentCents: number; toDateCents: number },
+interface FlexibleFigures {
+  spentCents: number;
+  monthCents: number;
+  toDateCents: number;
+}
+
+/**
+ * The Flexible tile takes its figures from the Flexible rows shown below it, so the chip is the
+ * difference of the sums the rows add up to. With no Flexible rows it rounds the exact figures.
+ */
+const flexibleTileOf = (
+  flexible: FlexibleFigures,
+  section: PlanSectionView | undefined,
   whole: boolean,
-): number => {
-  const rows = sections.find((s) => s.key === "flexible")?.rows;
-  return rows
-    ? sum(rows.map((r) => r.vsAvgCents ?? 0))
-    : differenceCents(flexible.spentCents, flexible.toDateCents, whole);
+): FlexibleTile => {
+  if (section?.avg) {
+    const { spentCents, avgMonthCents, avgToDateCents } = section.avg;
+    return { spentCents, avgMonthCents, avgToDateCents, vsAvgCents: spentCents - avgToDateCents };
+  }
+  return {
+    spentCents: shownCents(flexible.spentCents, whole),
+    avgMonthCents: shownCents(flexible.monthCents, whole),
+    avgToDateCents: shownCents(flexible.toDateCents, whole),
+    vsAvgCents: differenceCents(flexible.spentCents, flexible.toDateCents, whole),
+  };
 };
+
+const HIDDEN_ROW = "hidden";
 
 // The ledger scans (spending, averages, bills) do not depend on showUnused, so they run once and
 // each view built from them only chooses which rows to show.
@@ -244,6 +350,10 @@ const planBuilder = (
     const id = known.has(t.categoryId ?? "") ? (t.categoryId ?? "") : UNCATEGORIZED_ROW;
     spent.set(id, (spent.get(id) ?? 0) - t.amountCents);
   }
+  const shared = new Map<string, number>();
+  if (whole)
+    for (const slice of breakdownView(snapshot, `${month}-01`, monthEnd(month)).slices)
+      for (const part of slice.inside ?? [slice]) shared.set(part.categoryId ?? "", part.cents);
   const lines = new Map(budgetFor(snapshot, month).map((l) => [l.categoryId, l]));
   const off = new Set(snapshot.budgetSettings?.offCategoryIds);
   const avgOf = new Map<string, CategoryAverage>(
@@ -271,6 +381,7 @@ const planBuilder = (
         averageFor(c.id),
       );
       if (bill) row.view.editPlanCents = bill.lineCents;
+      else if (whole) row.sharedSpentCents = shared.get(c.id) ?? 0;
       const used = row.capCents + row.spentCents !== 0;
       const key = sectionOf(c);
       const idle = key === "non_monthly" && !used && !keep?.has(c.id);
@@ -279,11 +390,11 @@ const planBuilder = (
     }
     const lost = spent.get(UNCATEGORIZED_ROW) ?? 0;
     const lostAverage = averageFor(UNCATEGORIZED_ROW, UNCATEGORIZED);
-    if (lost !== 0 || (lostAverage?.avgMonthCents ?? 0) > 0)
-      put(
-        averages ? "flexible" : "unplanned",
-        exactRow(UNCATEGORIZED_ROW, UNCATEGORIZED, 0, 0, lost, whole, lostAverage),
-      );
+    if (lost !== 0 || (lostAverage?.avgMonthCents ?? 0) > 0) {
+      const row = exactRow(UNCATEGORIZED_ROW, UNCATEGORIZED, 0, 0, lost, whole, lostAverage);
+      if (whole) row.sharedSpentCents = shared.get("") ?? 0;
+      put(averages ? "flexible" : "unplanned", row);
+    }
     const hiddenIds = snapshot.categories
       .filter(
         (c) => c.disabled && c.kind === "expense" && c.variability !== "fixed" && !off.has(c.id),
@@ -299,54 +410,51 @@ const planBuilder = (
           }
         : undefined;
       const row = exactRow(HIDDEN_ROW, "Hidden", 0, 0, hiddenSpent, whole, hiddenAverage, true);
+      if (whole) row.sharedSpentCents = sum(hiddenIds.map((id) => shared.get(id) ?? 0));
       const idle = hiddenSpent === 0 && (hiddenAverage?.avgMonthCents ?? 0) === 0;
       if (averages ? !idle || showUnused : hiddenSpent !== 0)
         put(averages ? "flexible" : "unplanned", row);
     }
 
-    const sections = SECTIONS.flatMap(({ key, label }): PlanSectionView[] => {
-      const rows = exactRows.get(key) ?? [];
-      if (rows.length === 0) return [];
-      const cap = sum(rows.map((r) => r.capCents));
-      const out = sum(rows.map((r) => r.spentCents));
-      return [
-        {
-          key,
-          label,
-          rows: averages ? apportionedRows(rows, whole) : rows.map((r) => r.view),
-          plannedCents: shownCents(cap, whole),
-          spentCents: shownCents(out, whole),
-          leftCents: differenceCents(cap, out, whole),
-          ...(averages
-            ? {
-                avg: {
-                  spentCents: shownCents(out, whole),
-                  avgMonthCents: shownCents(sum(rows.map((r) => r.avgMonthCents)), whole),
-                  avgToDateCents: shownCents(sum(rows.map((r) => r.avgToDateCents)), whole),
-                },
-              }
-            : {}),
-        },
-      ];
+    const present = SECTIONS.filter(({ key }) => (exactRows.get(key) ?? []).length > 0);
+    const keys = present.map(({ key }) => key);
+    const done = settled(
+      keys.map((key) => exactRows.get(key) ?? []),
+      keys,
+      whole,
+    );
+    const sections = present.map(({ key, label }, i): PlanSectionView => {
+      const s = done[i] as SettledSection;
+      return {
+        key,
+        label,
+        rows: s.rows,
+        plannedCents: s.plannedCents,
+        spentCents: s.spentCents,
+        leftCents: s.plannedCents - s.spentCents,
+        ...(averages
+          ? {
+              avg: {
+                spentCents: s.spentCents,
+                avgMonthCents: s.avgMonthCents,
+                avgToDateCents: s.avgToDateCents,
+              },
+            }
+          : {}),
+      };
     });
-    const all = [...exactRows.values()].flat();
-    const planned$ = sum(all.map((r) => r.capCents));
-    const spent$ = sum(all.map((r) => r.spentCents));
+    const planned$ = sum(sections.map((s) => s.plannedCents));
+    const spent$ = sum(sections.map((s) => s.spentCents));
     return {
       sections,
-      top: {
-        plannedCents: shownCents(planned$, whole),
-        spentCents: shownCents(spent$, whole),
-        leftCents: differenceCents(planned$, spent$, whole),
-      },
+      top: { plannedCents: planned$, spentCents: spent$, leftCents: planned$ - spent$ },
       ...(flexible
         ? {
-            flexibleTile: {
-              spentCents: shownCents(flexible.spentCents, whole),
-              avgMonthCents: shownCents(flexible.monthCents, whole),
-              avgToDateCents: shownCents(flexible.toDateCents, whole),
-              vsAvgCents: flexibleChip(sections, flexible, whole),
-            },
+            flexibleTile: flexibleTileOf(
+              flexible,
+              sections.find((s) => s.key === "flexible"),
+              whole,
+            ),
           }
         : {}),
     };

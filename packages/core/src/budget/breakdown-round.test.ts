@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { category } from "../insights/testkit.ts";
-import { shownCents } from "../views/rounding.ts";
+import { apportionShown, shownCents, sumCents } from "../views/rounding.ts";
 import { ledger, spend } from "./fixtures.ts";
 import { breakdownView } from "./hero.ts";
 
@@ -17,16 +17,18 @@ describe("breakdownView rounding", () => {
     expect(view.totalCents).toBe(shownCents(cents.reduce((a, b) => a + b, 0)));
   });
 
-  it("rounds each category once on its own", () => {
-    const top = view.slices.filter((s) => s.categoryId !== null);
-    expect(top.map((s) => s.cents)).toEqual(sorted.slice(0, 5).map((c) => shownCents(c)));
+  it("apportions the categories to the total by largest remainder", () => {
+    const rest = sorted.slice(5).reduce((a, b) => a + b, 0);
+    expect(view.slices.map((s) => s.cents)).toEqual(apportionShown([...sorted.slice(0, 5), rest]));
+    expect(sumCents(view.slices.map((s) => s.cents))).toBe(view.totalCents);
   });
 
-  it("rounds Other from its exact sum, each row inside once, and keeps Other last", () => {
+  it("keeps Other last and apportions the rows inside to it", () => {
     const other = view.slices.at(-1);
     expect(other?.categoryId).toBeNull();
-    expect(other?.cents).toBe(shownCents(sorted.slice(5).reduce((a, b) => a + b, 0)));
-    expect(other?.inside?.map((s) => s.cents)).toEqual(sorted.slice(5).map((c) => shownCents(c)));
+    expect(other?.inside?.map((s) => s.cents)).toEqual(
+      apportionShown(sorted.slice(5), true, other?.cents),
+    );
   });
 
   it("keeps exact cents when whole dollars are off", () => {
@@ -34,7 +36,7 @@ describe("breakdownView rounding", () => {
     expect(exact.totalCents).toBe(cents.reduce((a, b) => a + b, 0));
   });
 
-  it("rows of one day round on their own, so they need not add to the total", () => {
+  it("rows add up to the total with largest-remainder rounding", () => {
     const day = breakdownView(
       ledger({
         asOf: "2026-12-10",
@@ -48,7 +50,7 @@ describe("breakdownView rounding", () => {
       "2026-12-01",
       "2026-12-31",
     );
-    expect(day.slices.map((s) => s.cents)).toEqual([300, 200, 100]);
+    expect(day.slices.map((s) => s.cents)).toEqual([300, 100, 100]);
     expect(day.totalCents).toBe(500);
   });
 });
