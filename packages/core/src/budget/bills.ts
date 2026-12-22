@@ -37,6 +37,9 @@ export const billState = (row: BillRow): BillState =>
 
 const sum = (cents: number[]): number => cents.reduce((total, c) => total + c, 0);
 
+export const isCleared = (row: BillRow): boolean =>
+  row.paidCents === null && row.clearedCents > 0 && row.clearedCents >= row.planCents;
+
 export const billTotalCents = (row: BillRow): number =>
   row.coveredCents + (row.paidCents === null ? row.planCents : 0);
 
@@ -86,7 +89,7 @@ const rowFrom = (
     id,
     categoryId: dues[0]?.entry.categoryId ?? "",
     name,
-    dueDate: (unpaid[0] ?? (dues[0] as EntryDue)).dueOn,
+    dueDate: (unpaid.find((d) => !d.cleared) ?? unpaid[0] ?? (dues[0] as EntryDue)).dueOn,
     planCents: paidCents ?? sum(dues.map(unpaidCents)),
     lineCents: line ?? sum(dues.map(plannedForDue)),
     expectedCents,

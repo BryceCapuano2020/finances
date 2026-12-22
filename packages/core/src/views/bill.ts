@@ -1,4 +1,11 @@
-import { type BillState, billRows, billState, markedBillRows } from "../budget/bills.ts";
+import {
+  type BillState,
+  billRows,
+  billState,
+  billTotalCents,
+  isCleared,
+  markedBillRows,
+} from "../budget/bills.ts";
 import { duesIn, scheduleOf } from "../budget/dues.ts";
 import { addDays } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
@@ -18,6 +25,7 @@ export interface BillView {
   payee: string;
   dueDate: IsoDate;
   status: BillState;
+  cleared: boolean;
   shownCents: number;
   editPlanCents: number;
   marked: boolean;
@@ -56,7 +64,8 @@ export const billView = (
     payee: scheduleOf(snapshot).find((e) => ids.has(e.id))?.payees[0] ?? row.name,
     dueDate: row.dueDate,
     status: billState(row),
-    shownCents: shownCents(row.planCents, whole),
+    cleared: isCleared(row),
+    shownCents: shownCents(isCleared(row) ? billTotalCents(row) : row.planCents, whole),
     editPlanCents: row.lineCents,
     marked: row.marked === true,
     payments,

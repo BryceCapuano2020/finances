@@ -24,6 +24,7 @@ const STATUS = {
   paid: { label: "Paid", icon: Check },
   late: { label: "Late", icon: Clock },
   upcoming: { label: "Upcoming", icon: Clock },
+  cleared: { label: "Unpaid", icon: Clock },
 };
 
 export const BillObject = ({ id, variant, onClose }: ObjectProps) => {
@@ -40,7 +41,7 @@ export const BillObject = ({ id, variant, onClose }: ObjectProps) => {
   );
   if (!bill) return <CategoryMissing variant={variant} onClose={onClose} what={MISSING} />;
   const category = snapshot.categories.find((c) => c.id === bill.categoryId);
-  const status = STATUS[bill.status];
+  const status = STATUS[bill.cleared ? "cleared" : bill.status];
   const StatusIcon = status.icon;
 
   const notABill = () => {

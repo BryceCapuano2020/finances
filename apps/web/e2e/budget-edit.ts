@@ -54,19 +54,16 @@ export const budgetEditing = () => {
         );
       });
 
-      test("a paid bill's amount is text, and clearing the rest row leaves it alone", async ({
-        page,
-      }) => {
+      test("a paid bill's amount is text, on the one row its bill has", async ({ page }) => {
         const paid = bills(page)
           .locator("tbody tr")
           .filter({ has: page.locator(".bill-paid") });
         expect(await paid.count()).toBeGreaterThan(0);
         await expect(paid.locator(CELLS)).toHaveCount(0);
-        const gas = billRow(page, "Gas & electric").filter({ hasText: "Dec 9" });
+        const gas = billRow(page, "Gas & electric");
+        await expect(gas).toHaveCount(1);
         await expect(gas.locator('[data-label="Amount"]')).toHaveText("$87");
-        await type(page, "Gas & electric beyond bills", "0");
-        await expect(billRow(page, "Gas & electric")).toHaveCount(1);
-        await expect(gas.locator('[data-label="Amount"]')).toHaveText("$87");
+        await expect(bills(page)).toContainText("$2,272 of $2,738 paid");
       });
 
       test("an unpaid bill can't cost nothing", async ({ page }) => {

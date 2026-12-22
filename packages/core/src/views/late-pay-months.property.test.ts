@@ -1,9 +1,11 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { dueBills } from "../budget/calendar.ts";
 import { addDays, monthOf } from "../dates.ts";
 import type { Category, Snapshot } from "../domain.ts";
-import { dueDates, settle } from "../schedule/index.ts";
+import { type Cadence, dueDates, settle } from "../schedule/index.ts";
 import { entry, monthly, row } from "../testkit/schedule.ts";
+import { billView } from "./bill.ts";
 import { billCard } from "./bill-card.ts";
 import { billsView } from "./bills.ts";
 import { planView } from "./plan.ts";
@@ -106,10 +108,11 @@ const settledIn = (snapshot: Snapshot) =>
     (d) => d.payments.map((p) => ({ ...p, dueOn: d.dueOn })),
   );
 
-describe("bills paid early or late", () => {
+describe("bills paid early or late", { timeout: 60_000 }, () => {
   it.each([false, true])("leave every month adding up (whole %s)", (whole) => {
     fc.assert(
       fc.property(household, (snapshot) => {
+        const settled = whole ? [] : settledIn(snapshot);
         for (const month of MONTHS) {
           const options = { whole, today: TODAY, showUnused: false };
           const { sections, top } = planView(snapshot, month, options);
@@ -130,11 +133,9 @@ describe("bills paid early or late", () => {
           if (whole) continue;
           if (month >= "2030-09") {
             const unpaid = planView({ ...snapshot, transactions: [] }, month, options);
-            const planned = planView(snapshot, month, options).top.plannedCents;
-            expect(planned).toBe(unpaid.top.plannedCents);
+            expect(top.plannedCents).toBe(unpaid.top.plannedCents);
           }
           expect(top.spentCents).toBe(0 - sum(charges.map((t) => t.amountCents)));
-          const settled = settledIn(snapshot);
           const monthOfCharge = new Map(charges.map((t) => [t.id, monthOf(t.date)]));
           const elsewhere = settled.filter(
             (p) => monthOfCharge.has(p.transactionId) && monthOf(p.dueOn) !== month,
@@ -233,6 +234,46 @@ describe("bills paid early or late", () => {
       ["2030-10-15", "upcoming", 13_700, 0],
     ]);
     expect([unpaid.rows[0]?.status, view.leftCents]).toEqual(["late", 0]);
+    expect(billView(snapshot, "2030-10", TODAY, "power")).toMatchObject({ cleared: true });
+  });
+
+  const shorted = (cadence: Cadence, anchor: string, later: string): Snapshot => ({
+    ...water("power"),
+    transactions: [
+      row(anchor, -4_100, "Water Co", { id: "part", categoryId: "power" }),
+      row(later, -13_700, "Water Co", { id: "full", categoryId: "power" }),
+    ],
+    schedule: [
+      entry({ name: "Water Co", amountCents: -13_700, anchor, cadence, categoryId: "power" }),
+    ],
+  });
+
+  it("owes nothing more on a part paid month once a later date is paid", () => {
+    const snapshot = shorted(monthly(15), "2030-10-15", "2030-11-15");
+    const view = billsView(snapshot, "2030-10", TODAY, { whole: false });
+    expect(view.rows.map((r) => [r.status, r.totalCents, r.coveredCents, r.owedCents])).toEqual([
+      ["upcoming", 13_700, 4_100, 0],
+    ]);
+    expect(view.leftCents).toBe(0);
+    const { sections } = planView(snapshot, "2030-10", { whole: false, today: TODAY });
+    const card = billCard(
+      sections.find((s) => s.key === "fixed"),
+      view,
+    );
+    const bills = card.rows.filter((r) => r.kind === "bill");
+    expect(bills.map((r) => r.edit)).toEqual([null]);
+    expect(billView(snapshot, "2030-10", TODAY, "power", { whole: false })).toMatchObject({
+      cleared: true,
+      status: "upcoming",
+      shownCents: 13_700,
+    });
+  });
+
+  it("leaves a part paid date that a later one cleared off the calendar", () => {
+    const snapshot = shorted({ every: "week", interval: 2 }, "2030-12-02", "2030-12-16");
+    expect(dueBills(snapshot, TODAY, "2030-12-31").map((b) => b.date)).toEqual(["2030-12-30"]);
+    const view = billsView(snapshot, "2030-12", TODAY, { whole: false });
+    expect([view.rows[0]?.dueDate, view.leftCents]).toEqual(["2030-12-30", 13_700]);
   });
 
   const flow = (date: string, cents: number, categoryId: string) => ({

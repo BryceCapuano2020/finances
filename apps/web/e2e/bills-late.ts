@@ -30,4 +30,27 @@ export const lateBills = () => {
       await expect(page.locator(".obj-panel")).toContainText("Nov 22");
     });
   }
+
+  test("a missed bill of a past month reads Unpaid on its row and in its panel", async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime("2026-12-10T12:00:00Z");
+    const demo = demoSnapshot();
+    const transactions = demo.transactions.filter(
+      (t) => !(t.merchant === "StreamBox" && t.date === "2026-10-22"),
+    );
+    const schedule = demo.schedule?.map((e) =>
+      e.name === "StreamBox" ? { ...e, anchor: "2026-07-22" } : e,
+    );
+    await openLive(page, "/budget?p=month:2026-10-01", {
+      "GET /api/snapshot": respond(200, { ...demo, schedule, transactions }),
+    });
+    const row = page
+      .locator('section.card[aria-label="Bills"] tbody tr')
+      .filter({ hasText: "Streaming" });
+    await expect(row.locator(".bill-unpaid")).toHaveText("Unpaid");
+    await expect(row.locator('[data-label="Amount"]').getByRole("button")).toHaveCount(0);
+    await row.getByRole("link", { name: "Streaming" }).click();
+    await expect(page.locator(".obj-panel [data-bill-status]")).toHaveText("Unpaid");
+  });
 };

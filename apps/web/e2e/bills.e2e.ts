@@ -222,15 +222,3 @@ test("editing a bill amount saves it, and Undo restores it", async ({ page }) =>
   await page.locator(".toast-action").click();
   await expect(amount).toHaveText("$16");
 });
-
-test("clearing the plan above a bill can be undone", async ({ page }) => {
-  await openDemo(page, "/budget");
-  const name = "Gas & electric beyond bills";
-  const own = bills(page).getByRole("button", { name: `Edit plan for ${name}` });
-  await own.click();
-  await page.getByLabel(`Plan for ${name}`).fill("0");
-  await page.keyboard.press("Enter");
-  await expect(own).toHaveCount(0);
-  await page.locator(".toast-action").click();
-  await expect(own).toHaveText("$13");
-});

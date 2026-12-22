@@ -112,7 +112,7 @@ export const FixedChecklist = ({
                 <BillStatus bill={bill} />
               </td>
               <td className="r">
-                {editing && r.kind !== "rest" && !bill?.carried ? (
+                {editing && !bill?.carried ? (
                   <Switch
                     label={`Include ${name}`}
                     checked={!off.includes(id)}

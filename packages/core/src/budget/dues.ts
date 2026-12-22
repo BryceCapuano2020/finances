@@ -43,7 +43,7 @@ export const monthBills = (snapshot: Snapshot, month: IsoMonth, today: IsoDate):
 
 export const owedBills = (snapshot: Snapshot, today: IsoDate, to: IsoDate): EntryDue[] =>
   duesIn(snapshot, `${monthOf(today)}-01`, to, today).filter(
-    (d) => d.kind !== "paycheck" && d.status !== "paid",
+    (d) => d.kind !== "paycheck" && d.status !== "paid" && !d.cleared,
   );
 
 export const owedPaychecks = (snapshot: Snapshot, today: IsoDate, to: IsoDate): EntryDue[] =>

@@ -81,8 +81,9 @@ const dueOf = (
 const stillOwed = (dues: Due[], keepCleared: boolean): Due[] => {
   const paidThrough = dues.findLast((d) => d.status === "paid")?.dueOn ?? "";
   return dues.flatMap((d) => {
-    if (d.status !== "late" || d.dueOn > paidThrough) return [d];
-    return keepCleared ? [{ ...d, cleared: true as const }] : [];
+    const short = d.status === "part-paid" && d.kind !== "paycheck";
+    if ((d.status !== "late" && !short) || d.dueOn > paidThrough) return [d];
+    return keepCleared || short ? [{ ...d, cleared: true as const }] : [];
   });
 };
 

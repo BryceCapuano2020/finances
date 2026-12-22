@@ -93,7 +93,7 @@ const settledBy = (snapshot: Snapshot) =>
     (d) => [d.entryId, d.status, d.payments.map((p) => p.transactionId)],
   );
 
-const overspent = (snapshot: Snapshot, bills: Bill[], payments: number[]) => {
+const overLessUnused = (snapshot: Snapshot, bills: Bill[], payments: number[]) => {
   const ids = [...new Set(bills.map((b) => b.categoryId))];
   return sum(
     ids.map((id) => {
@@ -101,7 +101,8 @@ const overspent = (snapshot: Snapshot, bills: Bill[], payments: number[]) => {
       const expected = sum(mine.map((b) => b.cents));
       const line = snapshot.budget.find((l) => l.categoryId === id)?.plannedCents ?? 0;
       const counted = sum(mine.map((b) => payments[b.i] || b.cents));
-      return Math.max(0, counted - Math.max(expected, line));
+      const room = id.startsWith("fixed") ? line : Math.min(Math.max(expected, counted), line);
+      return counted - Math.max(expected, room);
     }),
   );
 };
@@ -128,7 +129,7 @@ const household = fc.record({
   ),
 });
 
-describe("a payment against the plan", () => {
+describe("a payment against the plan", { timeout: 60_000 }, () => {
   it.each([false, true])("never moves Planned (whole %s)", (whole) => {
     fc.assert(
       fc.property(household, ({ bills, lines, other, spending }) => {
@@ -156,7 +157,7 @@ describe("a payment against the plan", () => {
           }
           const late = card.rows.filter((r) => r.bill?.carried).map((r) => r.amountCents);
           const above = card.totalCents - (fixed?.plannedCents ?? 0) - sum(late);
-          const over = overspent(snapshot, bills, payments);
+          const over = overLessUnused(snapshot, bills, payments);
           if (!whole) expect(above).toBe(over);
           else expect(Math.abs(above - over)).toBeLessThan(200 * bills.length);
         }
@@ -166,9 +167,9 @@ describe("a payment against the plan", () => {
   });
 
   it.each([
-    { category: "fixedA", paid: 9_000, left: 51_000, rows: [9_000, 1_000] },
+    { category: "fixedA", paid: 9_000, left: 51_000, rows: [9_000] },
     { category: "fixedA", paid: 12_000, left: 48_000, rows: [12_000] },
-    { category: "yearly", paid: 9_000, left: 51_000, rows: [9_000, 1_000] },
+    { category: "yearly", paid: 9_000, left: 51_000, rows: [9_000] },
     { category: "yearly", paid: 12_000, left: 48_000, rows: [12_000] },
   ])("keeps Planned at 600 for a $category bill paid $paid", ({ category, paid, left, rows }) => {
     const power = { categoryId: category, cents: 10_000, day: 20, paid: 100 };

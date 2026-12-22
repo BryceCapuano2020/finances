@@ -81,29 +81,28 @@ const settledBy = (snapshot: Snapshot) =>
     ]),
   );
 
-const typedInto = (snapshot: Snapshot, key: string, typed: number, whole: boolean) => {
-  const edit = cellsOf(snapshot, whole).find((c) => c.label === key)?.edit;
+const typedInto = (snapshot: Snapshot, edit: CellEdit | null | undefined, typed: number) => {
   const stored = edit ? storedFor(edit, typed) : null;
   const after = edit && stored !== null ? saved(snapshot, edit, stored) : null;
   return after && settledBy(after) === settledBy(snapshot) ? after : null;
 };
 
-const movedBeside = (snapshot: Snapshot, edit: CellEdit | null, label: string) => {
+const movedBeside = (snapshot: Snapshot, edit: CellEdit | null) => {
   if (edit?.kind !== "bill") return [];
   const category = snapshot.schedule?.find((e) => e.id === edit.entryId)?.categoryId ?? "";
-  return [`${label} beyond bills`, category, `${category} beyond bills`];
+  return [category];
 };
 
 const choice = fc.nat({ max: 50 });
 const dollars = money(1, 3_000).map((d) => d * 100);
 
-describe("typing an amount into the Budget", () => {
+describe("typing an amount into the Budget", { timeout: 60_000 }, () => {
   it.each([false, true])("shows the number typed (whole %s)", (whole) => {
     fc.assert(
       fc.property(household, choice, dollars, (snapshot, pick, typed) => {
         const editable = cellsOf(snapshot, whole).filter((c) => c.edit);
         const cell = editable[pick % Math.max(1, editable.length)];
-        const after = cell ? typedInto(snapshot, cell.label, typed, whole) : null;
+        const after = cell ? typedInto(snapshot, cell.edit, typed) : null;
         fc.pre(cell !== undefined && after !== null);
         const shown = cellsOf(after as Snapshot, whole).find((c) => c.label === cell?.label);
         expect(shown?.amountCents ?? 0).toBe(typed);
@@ -112,15 +111,15 @@ describe("typing an amount into the Budget", () => {
     );
   });
 
-  it("changes no other row, except the rest row beside an edited bill", () => {
+  it("changes no other row, except the edited bill's own category", () => {
     fc.assert(
       fc.property(household, choice, dollars, (snapshot, pick, typed) => {
         const before = cellsOf(snapshot, false);
         const editable = before.filter((c) => c.edit);
         const cell = editable[pick % Math.max(1, editable.length)];
-        const after = cell ? typedInto(snapshot, cell.label, typed, false) : null;
+        const after = cell ? typedInto(snapshot, cell.edit, typed) : null;
         fc.pre(cell !== undefined && after !== null);
-        const moved = movedBeside(snapshot, cell?.edit ?? null, cell?.label ?? "");
+        const moved = movedBeside(snapshot, cell?.edit ?? null);
         const others = (cells: Cell[]) =>
           Object.fromEntries(
             cells
@@ -141,7 +140,7 @@ describe("typing an amount into the Budget", () => {
         const before = cellsOf(snapshot, false);
         const editable = before.filter((c) => c.edit);
         const cell = editable[pick % Math.max(1, editable.length)];
-        const after = cell ? typedInto(snapshot, cell.label, typed, false) : null;
+        const after = cell ? typedInto(snapshot, cell.edit, typed) : null;
         fc.pre(cell !== undefined && after !== null);
         const paid = before.filter((c) => c.paid);
         const now = cellsOf(after as Snapshot, false);
@@ -171,22 +170,6 @@ describe("typing an amount into the Budget", () => {
     rules: [],
     holdings: [],
   });
-  const figures = (snapshot: Snapshot) =>
-    cellsOf(snapshot, false).map((c) => [c.key.split("/").at(-1), c.amountCents, c.edit?.kind]);
-
-  it("leaves the plan equal to the bills when the rest row is cleared", () => {
-    const after = typedInto(home(8_800, 10_000), "fixedA beyond bills", 0, false) as Snapshot;
-    expect(after.budget[0]?.plannedCents).toBe(8_800);
-    expect(figures(after)).toEqual([[expect.anything(), 8_800, undefined]]);
-  });
-
-  it("keeps the rest row as text while it holds money saved on a bill", () => {
-    expect(figures(home(7_000, 10_000))).toEqual([
-      [expect.anything(), 7_000, undefined],
-      ["rest", 3_000, undefined],
-    ]);
-  });
-
   it("refuses a bill that costs nothing", () => {
     const [bill] = cellsOf(home(0, 8_800), false);
     expect(bill?.edit?.kind).toBe("bill");

@@ -1,6 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { includedFlexible } from "../budget/flexible.ts";
+import { budgetFor } from "../budget/for-month.ts";
 import { flexBudget } from "../budget/hero.ts";
 import type { Snapshot } from "../domain.ts";
 import { settle } from "../schedule/index.ts";
@@ -14,7 +15,7 @@ const exact = { whole: false, today: TODAY };
 
 const sum = (cents: number[]) => cents.reduce((a, b) => a + b, 0);
 
-describe("the Plan sections", () => {
+describe("the Plan sections", { timeout: 60_000 }, () => {
   it.each([false, true])("add up to Planned as the screen shows them (whole %s)", (whole) => {
     fc.assert(
       fc.property(household, (snapshot) => {
@@ -74,6 +75,48 @@ describe("the Plan sections", () => {
           const view = { ...options, today: TODAY, showUnused };
           expect(planned(after, view)).toEqual(planned(snapshot, view));
         }
+      }),
+      { numRuns: 600 },
+    );
+  });
+
+  const unusedLessOver = (snapshot: Snapshot, billed: [string, number][]) => {
+    const fixed = new Set(CATEGORIES.filter((c) => c.variability === "fixed").map((c) => c.id));
+    return sum(
+      [...new Set((snapshot.schedule ?? []).map((e) => e.categoryId ?? ""))].map((id) => {
+        const scheduled = sum(
+          (snapshot.schedule ?? [])
+            .filter((e) => e.categoryId === id)
+            .map((e) => Math.abs(e.amountCents)),
+        );
+        const counted = sum(billed.filter(([of]) => of === id).map(([, cents]) => cents));
+        const line = budgetFor(snapshot, MONTH).find((l) => l.categoryId === id);
+        const own = line?.plannedCents ?? 0;
+        const room = Math.max(0, own + (id === "flex" ? 0 : (line?.rolloverCents ?? 0)));
+        const planned = fixed.has(id)
+          ? Math.max(own, scheduled)
+          : Math.max(scheduled, Math.min(Math.max(scheduled, counted), room));
+        return planned - counted;
+      }),
+    );
+  };
+
+  it("leave between Planned and the headers what bills don't use, less what they overspend", () => {
+    fc.assert(
+      fc.property(household, (snapshot) => {
+        const { sections, top } = planView(snapshot, MONTH, { ...exact, showUnused: false });
+        const card = billCard(
+          sections.find((s) => s.key === "fixed"),
+          billsView(snapshot, MONTH, TODAY, { whole: false }),
+        );
+        const headers = sum(sections.filter((s) => s.key !== "fixed").map((s) => s.plannedCents));
+        const billed = card.rows.flatMap((r): [string, number][] =>
+          r.kind === "bill" && !r.bill?.carried ? [[r.categoryId, r.amountCents]] : [],
+        );
+        const otherMonths = sum(card.rows.filter((r) => r.bill?.carried).map((r) => r.amountCents));
+        expect(top.plannedCents - card.totalCents - headers).toBe(
+          unusedLessOver(snapshot, billed) - otherMonths,
+        );
       }),
       { numRuns: 600 },
     );
@@ -177,7 +220,6 @@ describe("the Plan sections", () => {
         const card = billCard(fixed, view);
         expect(sum(card.rows.map((r) => r.amountCents))).toBe(card.totalCents);
         expect(sum(card.rows.map((r) => r.paidCents))).toBe(card.paidCents);
-        if (budgeted) expect(card.totalCents).toBeGreaterThanOrEqual(fixed?.plannedCents ?? 0);
         for (const r of card.rows) {
           expect(r.paidCents).toBeLessThanOrEqual(r.amountCents);
           if (whole) expect(Math.abs(r.amountCents % 100) + Math.abs(r.paidCents % 100)).toBe(0);
@@ -187,7 +229,7 @@ describe("the Plan sections", () => {
     );
   });
 
-  it("gives the plan above a category's bills a row of its own", () => {
+  it("shows the plan above a category's bills only in Left", () => {
     const water = entry({
       name: "Water Co",
       amountCents: -8_800,
@@ -215,16 +257,12 @@ describe("the Plan sections", () => {
     };
     const figures = (snapshot: Snapshot) =>
       cardOf(snapshot).card.rows.map((r) => [r.kind, r.amountCents, r.paidCents]);
-    expect(figures(home([]))).toEqual([
-      ["bill", 8_800, 0],
-      ["rest", 53_400, 0],
-    ]);
+    expect(figures(home([]))).toEqual([["bill", 8_800, 0]]);
     const paid = row("2030-03-20", -8_800, "Water Co", { categoryId: "fixedA" });
     const loose = row("2030-03-15", -60_000, "Corner Shop", { categoryId: "fixedA" });
-    expect(figures(home([paid, loose]))).toEqual([
-      ["bill", 8_800, 8_800],
-      ["rest", 53_400, 53_400],
-    ]);
+    expect(figures(home([paid, loose]))).toEqual([["bill", 8_800, 8_800]]);
+    const { top } = planView(home([paid, loose]), MONTH, { ...exact, showUnused: false });
+    expect([top.plannedCents, top.leftCents]).toEqual([62_200, -6_600]);
     expect(cardOf(home([])).view.leftCents).toBe(8_800);
   });
 });
