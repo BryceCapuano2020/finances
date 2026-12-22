@@ -57,7 +57,7 @@ const arrange = ({ billed, charges }: Setup) =>
   });
 
 describe("the Bills card", () => {
-  it("counts each payment of one bill once, and no unbilled fixed charge", () => {
+  it("counts each payment of one bill and each unbilled fixed charge once", () => {
     holds(
       setupArb,
       (setup) => {
@@ -66,8 +66,16 @@ describe("the Bills card", () => {
         const payments = bills.flatMap((b) => b.payments.map((p) => p.id));
         const paying = new Set(payments);
         fc.pre(paying.size === payments.length);
+        const owned = new Set(bills.filter((b) => !b.marked).map((b) => b.categoryId));
+        const loose = snapshot.transactions.filter(
+          (t) =>
+            !paying.has(t.id) &&
+            FIXED.includes(t.categoryId ?? "") &&
+            !owned.has(t.categoryId ?? ""),
+        );
         const amounts = snapshot.transactions
           .filter((t) => paying.has(t.id))
+          .concat(loose)
           .map((t) => -t.amountCents);
         const over = bills.reduce(
           (sum, b) => sum + b.payments.reduce((c, p) => c + p.cents, 0) - b.coveredCents,

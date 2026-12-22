@@ -465,6 +465,7 @@ const planBuilder = (
       const bill = c.variability === "fixed" ? bills.get(c.id) : undefined;
       const billed = c.variability === "fixed" ? (taken.get(c.id) ?? 0) : 0;
       const outside =
+        !unplannedMonth &&
         c.variability === "fixed" &&
         !bill &&
         !line?.plannedCents &&

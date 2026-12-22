@@ -85,15 +85,29 @@ describe("a fixed category with spending and no plan", () => {
     transactions: [spend("l", "2026-12-03", 25000, "loan")],
   });
 
-  it("is in Unplanned and off the Bills card", () => {
-    const view = planView(snapshot, month, { today });
-    expect(view.top.spentCents).toBe(25000);
+  it("is in Unplanned and off the Bills card in a month with a budget", () => {
+    const planned = {
+      ...snapshot,
+      categories: [loan, category({ id: "rent", variability: "fixed" })],
+      budget: [line({ categoryId: "rent", plannedCents: 100 })],
+    };
+    const view = planView(planned, month, { today });
     const unplanned = view.sections.find((s) => s.key === "unplanned");
     expect(unplanned).toMatchObject({ plannedCents: 0, spentCents: 25000 });
     const fixed = view.sections.find((s) => s.key === "fixed");
-    expect(billsCardFigures(fixed, billsView(snapshot, month, today))).toEqual({
+    expect(billsCardFigures(fixed, billsView(planned, month, today))).toEqual({
       paidCents: 0,
-      totalCents: 0,
+      totalCents: 100,
+    });
+  });
+
+  it("stays in Fixed and on the Bills card in a month with no budget", () => {
+    const view = planView(snapshot, month, { today });
+    expect(view.top.spentCents).toBe(25000);
+    const fixed = view.sections.find((s) => s.key === "fixed");
+    expect(billsCardFigures(fixed, billsView(snapshot, month, today))).toEqual({
+      paidCents: 25000,
+      totalCents: 25000,
     });
   });
 });

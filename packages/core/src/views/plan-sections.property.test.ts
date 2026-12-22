@@ -164,6 +164,19 @@ describe("the Plan sections", () => {
     );
   });
 
+  it("keeps fixed spending under Fixed in a month with no budget", () => {
+    fc.assert(
+      fc.property(household, (snapshot) => {
+        const { sections } = planView({ ...snapshot, budget: [] }, MONTH, exact);
+        const fixed = sections.find((s) => s.key === "fixed")?.rows.map((r) => r.id) ?? [];
+        const spent = snapshot.transactions.map((t) => t.categoryId);
+        for (const id of ["fixedA", "fixedB"].filter((id) => spent.includes(id)))
+          expect(fixed).toContain(id);
+      }),
+      { numRuns: 600 },
+    );
+  });
+
   it("count every spent cent once", () => {
     fc.assert(
       fc.property(household, (snapshot) => {
