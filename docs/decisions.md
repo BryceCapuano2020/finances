@@ -364,6 +364,10 @@ Match Monarch for now.
 - Choices in the shared select (account filter, Payback picker and every other menu) are buttons named by the account or charge. The selected one has `aria-pressed`.
 - The menu is a labelled group, not a listbox. Arrow keys, type-ahead, Escape and Tab behave as before.
 
+## Assistant bank health (2026-12-21)
+
+- The assistant reads each bank's last check and error from its own connection, with the rules the sync pill uses. A bank that needs a sign-in is never reported as synced.
+
 ## Excluded rows in the list (2026-12-20, issue 641, owner via the lead)
 
 - An excluded transaction shows a quiet "Excluded" tag next to its name and a muted amount, like Monarch.

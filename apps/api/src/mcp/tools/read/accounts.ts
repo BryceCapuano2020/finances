@@ -3,11 +3,14 @@ import {
   accountFilterOptions,
   groupAccounts,
   isDebt,
+  itemFor,
+  needsSignIn,
   pageLimit,
   paginate,
   readCursor,
   arg as s,
 } from "@finances/core";
+import { bankChecks } from "./banks.ts";
 import { historyFrom } from "./load.ts";
 import { CURRENCY, FORMAT, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
@@ -24,6 +27,7 @@ const row = s.obj({
   closed: s.bool(),
   closed_on: s.opt(s.str()),
   last_sync_at: s.opt(s.nullable(s.str())),
+  needs_reconnect: s.opt(s.bool()),
   subtype: s.opt(s.str()),
   mask: s.opt(s.nullable(s.str())),
   official_name: s.opt(s.nullable(s.str())),
@@ -59,6 +63,14 @@ export const listAccounts = readTool({
         ),
       ),
     );
+    const checks = await bankChecks(ctx);
+    // A bank account's time is its own connection's, not the last run's across all banks.
+    const lastSyncOf = (a: (typeof shown)[number]) => {
+      const connection = itemFor(a, checks);
+      if (connection) return connection.lastSyncedAt;
+      const run = syncs.get(a.source);
+      return run?.ok ? run.finishedAt : null;
+    };
     const rows = [...grouped.assets, ...grouped.debts].slice(offset).map((a) => ({
       id: a.id,
       name: accountDisplayName(a),
@@ -71,7 +83,8 @@ export const listAccounts = readTool({
       hidden: a.hidden === true,
       closed: Boolean(a.closedOn),
       ...(a.closedOn ? { closed_on: a.closedOn } : {}),
-      last_sync_at: syncs.get(a.source)?.ok ? (syncs.get(a.source)?.finishedAt ?? null) : null,
+      last_sync_at: lastSyncOf(a),
+      ...(needsSignIn(a, checks) ? { needs_reconnect: true } : {}),
       ...(input.response_format === "detailed"
         ? {
             subtype: a.subtype,

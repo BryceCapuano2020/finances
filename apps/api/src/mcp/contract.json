@@ -5740,6 +5740,12 @@
                       "type": "null"
                     }
                   ]
+                },
+                "needs_reconnect": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 }
               }
             }
@@ -5867,6 +5873,9 @@
                       "type": "null"
                     }
                   ]
+                },
+                "needs_reconnect": {
+                  "type": "boolean"
                 },
                 "subtype": {
                   "type": "string"
