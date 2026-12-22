@@ -218,6 +218,9 @@ gnu_cp() { [ "$1" != -cR ] || { mkdir -p "$3"; return 1; }; command cp "$@"; }
 expect "a tree is copied when cp has no clone flag" "$(cp() { gnu_cp "$@"; }; copy_tree "$copied/from" "$copied/to" && cat "$copied/to/sub/file" && readlink "$copied/to/link" | tr -d '\n')" "hi
 sub"
 expect "every tree copy has that fallback" "$(grep -c 'cp -cR' "$here/merge-pr.sh")" 1
+eval "$(sed -n '/^is_gate_file()/,/^}/p' "$here/merge-pr.sh")"
+expect "a lane brief is a gate file" "$(is_gate_file docs/lanes/fixer.md && echo yes || echo no)" yes
+expect "other docs are not gate files" "$(is_gate_file docs/decisions.md && echo yes || echo no)" no
 ready_filter="$(sed -n "/open_prs=/s/.*--jq '\\(.*\\)' | sort.*/\\1/p" "$here/merge-pr.sh")"
 ready_list='[{"number":1,"draft":false,"labels":[]},{"number":2,"draft":false,"labels":[{"name":"needs-lead"}]},{"number":3,"draft":true,"labels":[]},{"number":4,"draft":false,"labels":[{"name":"flaky"}]}]'
 expect "--ready skips drafts and needs-lead PRs" "$(jq -r "$ready_filter" <<<"$ready_list" | tr '\n' ' ')" "1 4 "

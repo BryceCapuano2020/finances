@@ -11,13 +11,18 @@ cat >"$tmp/gh" <<'GH'
 all="$*"
 case "$*" in
   *"-X POST"*labels*) echo "label" >>"$FAKE/calls" ;;
-  *"-X POST"*comments*) printf 'comment %s\n' "${all##*body=}" >>"$FAKE/calls" ;;
+  *"-X POST"*comments*)
+    printf 'comment %s\n' "${all##*body=}" >>"$FAKE/calls"
+    [ ! -s "$FAKE/rival" ] || jq -s '.[0] + [.[1]]' "$FAKE/comments" "$FAKE/rival" >"$FAKE/next" && [ -s "$FAKE/next" ] && mv "$FAKE/next" "$FAKE/comments"
+    jq --arg b "${all##*body=}" --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '. + [{id: 500, body: $b, author_association: "OWNER", created_at: $now}]' "$FAKE/comments" >"$FAKE/next" && mv "$FAKE/next" "$FAKE/comments"
+    [ -n "${NO_ID:-}" ] || echo 500
+    ;;
   *comments*) cat "$FAKE/comments" ;;
   *) cat "$FAKE/labels" ;;
 esac
 GH
 chmod +x "$tmp/gh"
-export FAKE="$tmp" PATH="$tmp:$PATH"
+export FAKE="$tmp" PATH="$tmp:$PATH" CLAIM_SETTLE=0
 
 say() { jq -nc --arg b "$1" --arg a "${2:-OWNER}" '{body: $b, author_association: $a}'; }
 setup() { printf '%s' "$1" >"$tmp/labels"; shift; printf '%s\n' "$@" | jq -s . >"$tmp/comments"; : >"$tmp/calls"; }
@@ -67,4 +72,27 @@ expect "the comment carries the cause" "$(grep -c "the cause is outside this bra
 expect "blocked needs a cause" "$(run --blocked 7)" 2
 expect "a missing PR number is refused" "$(run --check)" 2
 expect "GitHub being down refuses the claim" "$(GH_DOWN=1 run --claim 7)" 1
+
+ago() { jq -nr --argjson m "$1" 'now - $m * 60 | todateiso8601'; }
+claim() { jq -nc --argjson id "$1" --arg at "$(ago "$2")" --arg a "${3:-OWNER}" '{id: $id, body: "Fixer claimed at some time", author_association: $a, created_at: $at}'; }
+rival() { claim "$@" >"$tmp/rival"; }
+
+setup ""
+rival 499 0
+expect "of two claims in the same second, the later one stops" "$(run --claim 7)" 1
+setup ""
+rival 501 0
+expect "of two claims in the same second, the earlier one goes ahead" "$(run --claim 7)" 0
+: >"$tmp/rival"
+setup "" "$(claim 400 30)"
+expect "an active claim is refused" "$(run --claim 7)" 1
+expect "an active claim is refused without posting" "$(calls)" ""
+setup "" "$(claim 400 91)"
+expect "a claim older than 90 minutes has lapsed" "$(run --claim 7)" 0
+setup "" "$(claim 400 5 NONE)"
+expect "a stranger cannot hold a claim" "$(run --claim 7)" 0
+setup "" "$(claim 400 5)"
+expect "a check ignores claims, so a verifier can review a claimed PR" "$(run --check 7)" 0
+setup ""
+expect "a claim whose id is unknown is not taken" "$(NO_ID=1 run --claim 7)" 1
 exit "$bad"
