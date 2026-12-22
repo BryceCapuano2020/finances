@@ -18,10 +18,17 @@ const world = async () => {
   const db = testD1();
   const items = await seedItem(db);
   const { ledger } = plaidLedger(db);
-  const sync = async (day: string, accounts = accountsResponse.accounts, broken = {}) => {
+  const sync = async (
+    day: string,
+    accounts = accountsResponse.accounts,
+    broken = {},
+    error: object | null = null,
+  ) => {
     const now = new Date(`2030-11-${day}T12:00:00Z`);
     await items.requestSync("item-1", now.toISOString());
-    const fake = fakePlaid({ "/accounts/get": { ...accountsResponse, accounts }, ...broken });
+    const item = { ...accountsResponse.item, error };
+    const answer = { ...accountsResponse, item, accounts };
+    const fake = fakePlaid({ "/accounts/get": answer, ...broken });
     const result = await plaidSource(plaidEnv(db), { fetch: fake.fetchFn, now: () => now }).sync(
       ledger,
       "2030-10-01",
@@ -119,4 +126,24 @@ it("marks nothing when the bank answers with no accounts at all", async () => {
   const before = await ledger.accounts();
   await sync("05", []);
   expect(await ledger.accounts()).toEqual(before);
+});
+
+const marked = async (ledger: Awaited<ReturnType<typeof world>>["ledger"]) =>
+  (await ledger.accounts()).filter((a) => a.bankLastReportedOn).map((a) => a.id);
+
+it("marks nothing on an empty answer, and keeps the marks it had", async () => {
+  const { ledger, sync } = await world();
+  await sync("01");
+  await sync("05", []);
+  expect(await marked(ledger)).toEqual([]);
+  await sync("08", rest);
+  await sync("09", []);
+  expect(await marked(ledger)).toEqual([ID]);
+});
+
+it("marks nothing on an answer the bank flags with an error", async () => {
+  const { ledger, sync } = await world();
+  await sync("01");
+  await sync("05", rest, {}, { error_code: "INSTITUTION_DOWN" });
+  expect(await marked(ledger)).toEqual([]);
 });

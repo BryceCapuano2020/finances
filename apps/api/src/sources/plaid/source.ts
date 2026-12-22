@@ -113,10 +113,20 @@ const syncInvestments = async (
   counts.flows += flows ?? 0;
 };
 
+interface AccountsAnswer {
+  accounts: PlaidAccount[];
+  item?: { error?: object | null };
+}
+
 // An account with no stored listing day was last known listed when the bank last changed it.
-const missingFrom = async (ctx: Context, itemId: string, listed: { id: string }[]) => {
-  // An answer with no accounts at all says nothing about any one of them.
-  if (!listed.length) return [];
+const missingFrom = async (
+  ctx: Context,
+  itemId: string,
+  listed: { id: string }[],
+  { item }: AccountsAnswer,
+) => {
+  // An empty or flagged answer says nothing about which accounts are gone.
+  if (!listed.length || item?.error) return [];
   const present = new Set(listed.map((a) => a.id));
   const gone = (await ctx.items.listings(itemId)).filter((l) => !present.has(l.id));
   if (!gone.length) return [];
@@ -135,13 +145,13 @@ const syncItem = async (ctx: Context, itemId: string): Promise<ItemResult> => {
   if (item?.status !== "live") return { counts, notes, failed: false };
   const stamp = ctx.now.toISOString();
   try {
-    const fetched = await ctx.api<{ accounts: PlaidAccount[] }>("/accounts/get", {
+    const fetched = await ctx.api<AccountsAnswer>("/accounts/get", {
       access_token: item.accessToken,
     });
     const mapped = mapAccounts(fetched.accounts, item.institutionName, stamp);
     const details = accountDetailsById(fetched.accounts);
     await storeRawAccounts(ctx.db, fetched.accounts, stamp);
-    const unreported = await missingFrom(ctx, item.itemId, mapped);
+    const unreported = await missingFrom(ctx, item.itemId, mapped, fetched);
     committed(
       syncAccounts.name,
       await ctx.ledger.run(

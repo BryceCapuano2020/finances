@@ -158,19 +158,29 @@ export const updateAccountTool = commandTool({
   name: "update_account",
   title: "Update account",
   description:
-    "Sets an account's display name, hides it, or keeps it by statement (source manual) once its bank feed has ended.",
+    "Renames or hides an account. source manual: keep by statement after its feed ends. closed true, alone: close an unlisted one.",
   input: updateAccountArgs,
   command: updateAccount,
   async prepare(
-    args: { account: string; name?: string | null; hidden?: boolean; source?: "manual" },
+    args: {
+      account: string;
+      name?: string | null;
+      hidden?: boolean;
+      source?: "manual";
+      closed?: boolean;
+    },
     ctx,
   ) {
     const account = resolveOne(accountsOf(await reference(ctx)), args.account, "account");
     if (!account.ok) return account;
     const feed = args.source ? { feed_ended: await ctx.ledger.feedEnded(account.value) } : {};
-    return ok({ ...args, ...feed, account: account.value });
+    const on = args.closed ? { on: ctx.today } : {};
+    return ok({ ...args, ...feed, ...on, account: account.value });
   },
-  summary: (args) => (args.source ? "Kept an account by statement" : "Updated an account"),
+  summary: (args) => {
+    if (args.closed) return "Closed an account";
+    return args.source ? "Kept an account by statement" : "Updated an account";
+  },
 });
 
 const unknownKey = (keys: string[], key: string, what: string) =>

@@ -219,6 +219,51 @@ describe("update_account with source manual", () => {
   });
 });
 
+describe("update_account with closed", () => {
+  const unlisted = async () => {
+    const f = await writeFixture();
+    await f.db
+      .prepare("UPDATE accounts SET bank_last_reported_on = '2026-12-01' WHERE id = 'a2'")
+      .run();
+    return f;
+  };
+  const close = { account: "Card", closed: true };
+
+  it("closes an account the bank stopped listing, previews first, and undoes", async () => {
+    const f = await unlisted();
+    const listed = await must(f, "list_accounts", {});
+    expect(listed.rows).toContainEqual(
+      expect.objectContaining({ name: "Card", unlisted_on: "2026-12-01" }),
+    );
+    const start = await f.dump();
+    const dry = await must(f, "update_account", { ...close, dry_run: true });
+    expect(dry.rows).toEqual([
+      expect.objectContaining({ entity: "account", field: "closed_on", before: null }),
+    ]);
+    expect(await f.dump()).toEqual(start);
+    const done = await must(f, "update_account", close);
+    expect(done.summary).toBe("Closed an account");
+    expect(await must(f, "update_account", close)).toMatchObject({
+      rows_changed: 0,
+      change_id: null,
+    });
+    await must(f, "undo_change", { change_id: done.change_id });
+    expect(await f.dump()).toEqual(start);
+  });
+
+  it("refuses an account the bank still lists, and anything sent with the close", async () => {
+    const f = await unlisted();
+    const refused = (args: object, message: string) =>
+      expect(f.call("update_account", args)).resolves.toMatchObject({
+        ok: false,
+        error: { code: "invalid_input", message },
+      });
+    await refused({ account: "a1", closed: true }, "the bank still lists this account");
+    await refused({ ...close, hidden: true }, "give closed true on its own");
+    await refused({ account: "Card", closed: false }, "give closed true on its own");
+  });
+});
+
 describe("apply_rules", () => {
   it("counts in a dry run, applies once, and undoes", async () => {
     const f = await writeFixture();
