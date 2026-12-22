@@ -11,7 +11,7 @@ import {
   type WriteResult,
   type WriteToolDef,
 } from "./contract.ts";
-import { argsHash, LIMITS, type LimitStore } from "./limits.ts";
+import { argsHash, LIMITS, type LimitStore, type Stored } from "./limits.ts";
 import { shownRows } from "./rows.ts";
 import { namesAgentRun, validRunId } from "./runs.ts";
 import { writeInput } from "./shapes.ts";
@@ -91,8 +91,30 @@ const placeholderId = (result: unknown): string | null => {
     : null;
 };
 
+// The call that commits stores a placeholder with its change, then saves its result. Wait for
+// that while it may still arrive, never for this call's own.
+const saved = async (
+  key: string,
+  first: Stored,
+  limits: LimitStore,
+  own: string | null,
+): Promise<unknown> => {
+  let row = first;
+  const due = () => {
+    const id = placeholderId(row.result);
+    const age = Date.now() - Date.parse(row.createdAt);
+    return id !== null && id !== own && age < LIMITS.resultDueMs;
+  };
+  for (let n = 0; n < LIMITS.resultPolls && due(); n++) {
+    await new Promise((done) => setTimeout(done, LIMITS.resultPollMs));
+    row = (await limits.replay(key)) ?? row;
+  }
+  return row.result;
+};
+
 const settled = async (
-  prior: { hash: string; result: unknown },
+  key: string,
+  prior: Stored,
   hash: string,
   limits: LimitStore,
   ctx: ToolContext,
@@ -103,8 +125,9 @@ const settled = async (
       message: "This idempotency_key was used with other arguments",
       fix: "Use a new idempotency_key for a different call",
     });
-  const id = placeholderId(prior.result);
-  if (id === null) return ok(prior.result as WriteResult);
+  const result = await saved(key, prior, limits, ctx.claimedChange());
+  const id = placeholderId(result);
+  if (id === null) return ok(result as WriteResult);
   const change = await limits.changeOf(id);
   const used = await limits.rowsUsedToday();
   return ok({
@@ -155,50 +178,67 @@ const runWrite = async (
   );
   if (key && !dryRun) {
     const prior = await limits.replay(key);
-    if (prior) return settled(prior, hash, limits, ctx);
+    if (prior) return settled(key, prior, hash, limits, ctx);
   }
-  const planned = await tool.plan(input, ctx);
-  if (!planned.ok) return planned;
-  const plan = planned.value;
-  const counted = tool.limits === "counted";
-  const left = Math.max(0, ctx.connection.dailyRowCap - (await limits.rowsUsedToday()));
-  const large = (counted && plan.rows > LIMITS.previewAboveRows) || tool.previewRequired === true;
-  if (dryRun) {
-    const result = resultOf(plan, null, true, left);
-    if (!large) return ok(result);
-    const { handle: preview_handle, expiresAt } = await limits.savePreview(
-      tool.name,
-      hash,
-      plan.rows,
-    );
-    return ok({ ...result, preview_handle, expires_at: expiresAt });
-  }
-  if (large) {
-    const checked = await checkHandle(limits, tool.name, hash, handle);
-    if (!checked.ok) return checked;
-  }
-  if (counted && plan.rows > left)
-    return fail({
-      code: "daily_limit",
-      message: `This call changes ${plan.rows} rows and ${left} are left today`,
-      fix: "Try again after the reset, or ask the owner to raise the daily cap in Settings",
-      details: { daily_rows_left: left, resets_on: limits.resetsOn() },
-    });
-  const rows = counted ? plan.rows : 0;
-  const keyed = key ? { key, hash } : undefined;
-  const usage = rows ? { bucket: limits.usageBucket(), rows } : undefined;
-  const call = context(plan.summary, keyed, usage, run?.sessionId);
-  const applied = await tool.apply(plan.ops, call).catch(async (e) => {
-    const prior = key ? await limits.replay(key) : null;
-    if (!prior) throw e;
-    return prior;
+  let call = ctx;
+  let transient = false;
+  // What another call stored under this key since the replay above. It answers this call too,
+  // and a placeholder for this call's own change counts only when `own` asks for it.
+  const stored = async ({ own = false } = {}) => {
+    const prior = key && !dryRun ? await limits.replay(key) : null;
+    if (!key || !prior) return null;
+    const id = placeholderId(prior.result);
+    if (!own && id !== null && id === call.claimedChange()) return null;
+    return settled(key, prior, hash, limits, call);
+  };
+  const attempt = async (): Promise<Outcome<WriteResult>> => {
+    const planned = await tool.plan(input, ctx);
+    if (!planned.ok) return planned;
+    const plan = planned.value;
+    const counted = tool.limits === "counted";
+    const left = Math.max(0, ctx.connection.dailyRowCap - (await limits.rowsUsedToday()));
+    const large = (counted && plan.rows > LIMITS.previewAboveRows) || tool.previewRequired === true;
+    if (dryRun) {
+      const result = resultOf(plan, null, true, left);
+      if (!large) return ok(result);
+      const { handle: preview_handle, expiresAt } = await limits.savePreview(
+        tool.name,
+        hash,
+        plan.rows,
+      );
+      return ok({ ...result, preview_handle, expires_at: expiresAt });
+    }
+    if (large) {
+      const checked = await checkHandle(limits, tool.name, hash, handle);
+      if (!checked.ok) return checked;
+    }
+    if (counted && plan.rows > left)
+      return fail({
+        code: "daily_limit",
+        message: `This call changes ${plan.rows} rows and ${left} are left today`,
+        fix: "Try again after the reset, or ask the owner to raise the daily cap in Settings",
+        details: { daily_rows_left: left, resets_on: limits.resetsOn() },
+      });
+    const rows = counted ? plan.rows : 0;
+    const keyed = key ? { key, hash } : undefined;
+    const usage = rows ? { bucket: limits.usageBucket(), rows } : undefined;
+    call = context(plan.summary, keyed, usage, run?.sessionId);
+    const applied = await tool.apply(plan.ops, call);
+    if (!applied.ok) return applied;
+    transient = applied.value.transient === true;
+    // A claim counts its own rows. Without one, a stored result means another call did.
+    if (rows && call.claimedChange() === null && !(await stored())) await limits.addRows(rows);
+    return ok(resultOf(plan, applied.value.changeId, false, left - rows, applied.value));
+  };
+  const outcome = await attempt().catch(async (e) => {
+    // Any stored row answers, this call's own too: its write may have committed before the error.
+    const prior = await stored({ own: true });
+    if (prior) return prior;
+    throw e;
   });
-  if ("hash" in applied) return settled(applied, hash, limits, ctx);
-  if (!applied.ok) return applied;
-  if (rows && !call.usageCounted()) await limits.addRows(rows);
-  const result = resultOf(plan, applied.value.changeId, false, left - rows, applied.value);
-  if (key) await limits.remember(key, hash, result);
-  return ok(result);
+  if (outcome.ok && key && !dryRun && !transient)
+    await limits.remember(key, hash, outcome.value, call.claimedChange());
+  return (await stored()) ?? outcome;
 };
 
 const invalidInput = (tool: ToolDef, message: string) =>

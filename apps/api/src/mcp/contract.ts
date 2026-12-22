@@ -120,7 +120,8 @@ export interface ToolContext {
   today: IsoDate;
   timeZone?: string | undefined;
   allows(accountId: string): boolean;
-  usageCounted(): boolean;
+  /** The change this call claimed its key and daily rows with, once it has written one. */
+  claimedChange(): string | null;
 }
 
 type ToolErrorCode =
@@ -190,6 +191,8 @@ export interface Applied {
   changeId: string | null;
   summary?: string;
   preview?: ChangeRow[];
+  /** A stand-in reply while another call does the work. Never stored under the key. */
+  transient?: boolean;
 }
 
 export interface WriteToolDef<I, Ops> extends ToolBase {

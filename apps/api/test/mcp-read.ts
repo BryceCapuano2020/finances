@@ -211,7 +211,7 @@ export const readContext = (
     const ids = over.connection?.accountIds ?? "all";
     return ids === "all" || ids.includes(id);
   },
-  usageCounted: () => false,
+  claimedChange: () => null,
 });
 
 export const call = async (tool: ToolDef, input: unknown, ctx: ToolContext = readContext()) => {
