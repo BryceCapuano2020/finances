@@ -279,5 +279,26 @@ describe("import_statement", () => {
       expect((await f.call("import_statement", { ...one, account: "a4" })).ok).toBe(true);
       expect(await rows(f)).toBe(1);
     });
+
+    it.each(["", "Juniper ".repeat(80)])(
+      "still imports after removing a row named %j",
+      async (name) => {
+        const { f, ids } = await added(one);
+        await f.db
+          .prepare("UPDATE transactions SET raw_description = ? WHERE id = ?")
+          .bind(name, ids[0])
+          .run();
+        await f.call("delete_transactions", { ids });
+        expect(await f.call("import_statement", one)).toMatchObject({ ok: true });
+      },
+    );
+
+    it("still names a month with no lines", async () => {
+      const f = await writeFixture();
+      const quiet = { ...statement, closing_cents: statement.opening_cents, rows: [] };
+      expect(await f.call("import_statement", quiet)).toMatchObject({
+        value: { summary: "No new rows, 0 rows already in the ledger" },
+      });
+    });
   });
 });

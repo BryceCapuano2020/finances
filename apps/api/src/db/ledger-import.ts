@@ -25,9 +25,10 @@ export const ledgerImport = (db: D1Database): LedgerImport => ({
     return found.results;
   },
   async removedRows(accountId, start, end) {
+    // Lines carry at most 500 characters, and a longer row would refuse the whole import.
     const found = await db
       .prepare(
-        `SELECT date, amount_cents, description FROM removed_bank_rows
+        `SELECT date, amount_cents, substr(description, 1, 500) AS description FROM removed_bank_rows
          WHERE account_id = ? AND date >= ? AND date <= ? ORDER BY date, transaction_id`,
       )
       .bind(accountId, start, end)

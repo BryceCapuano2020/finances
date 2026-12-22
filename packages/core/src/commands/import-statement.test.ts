@@ -58,6 +58,11 @@ describe("statement lines a person removed", () => {
     const gone = line(2, -5_000, "Juniper SQ 4417");
     expect(freshRows([gone, line(2, -5_000, "Cafe Ann")], [kept], [gone])).toEqual([]);
   });
+
+  // The bank row is the removed row's other copy, so both answer for one charge.
+  it("does not let a removed row and its bank copy hold two lines", () => {
+    expect(freshRows([line(2), line(4)], [feed(2)], [line(2)])).toEqual([line(4)]);
+  });
 });
 
 const statement = (patch: Record<string, unknown> = {}) => ({

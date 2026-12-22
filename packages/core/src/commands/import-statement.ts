@@ -74,16 +74,23 @@ const sameEntry = (a: StatementRow, b: StatementRow) =>
   a.date === b.date && a.amount_cents === b.amount_cents;
 
 // Each held row answers for one line only, so two equal charges stay two.
-const unheld = (
+const claim = (
   lines: StatementRow[],
   held: StatementRow[],
   alike: (a: string, b: string) => boolean,
-) =>
-  lines.filter((r) => {
+) => {
+  const taken: StatementRow[] = [];
+  const left = lines.filter((r) => {
     const i = held.findIndex((e) => sameEntry(e, r) && alike(e.description, r.description));
-    if (i >= 0) held.splice(i, 1);
-    return i < 0;
+    if (i < 0) return true;
+    held.splice(i, 1);
+    taken.push(r);
+    return false;
   });
+  return { left, taken };
+};
+
+const exact = (a: string, b: string) => a === b;
 
 /** The statement lines the ledger does not hold and nobody removed. */
 export const freshRows = (
@@ -92,11 +99,10 @@ export const freshRows = (
   removed: StatementRow[] = [],
 ) => {
   const unused = [...existing];
-  const gone = [...removed];
-  // Exact descriptions claim first, so a looser line cannot take another line's row.
-  const exact = (a: string, b: string) => a === b;
-  const unmatched = unheld(unheld(rows, unused, exact), gone, exact);
-  const left = unheld(unheld(unmatched, unused, looselySame), gone, looselySame);
+  const open = claim(rows, unused, exact).left;
+  // Lines a removed row matches exactly pick last, so a looser line cannot take another's row.
+  const { left: others, taken: was } = claim(open, [...removed], exact);
+  const left = claim([...others, ...was], unused, looselySame).left;
   const fed = unused.filter((e) => e.id.startsWith(BANK_ID_PREFIX));
   const { pairs } = pairRows(
     left.map((r, i) => matchable(String(i), r)),
@@ -104,7 +110,10 @@ export const freshRows = (
     FEED_DAYS,
   );
   const held = new Set(pairs.map((p) => p.left.id));
-  return left.filter((_, i) => !held.has(String(i)));
+  // Removed rows answer last: one merged into a bank row must not hold a second line.
+  const gone = [...removed];
+  const unexplained = left.filter((_, i) => !held.has(String(i)));
+  return claim(claim(unexplained, gone, exact).left, gone, looselySame).left;
 };
 
 // Every sync writes a balance row dated today, so only other statements say how new this one is.

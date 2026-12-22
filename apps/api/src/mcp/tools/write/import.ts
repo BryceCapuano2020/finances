@@ -36,7 +36,7 @@ export const importStatementTool = commandTool<ImportArgs, ImportInput>({
     const removed = freshRows(input.rows, input.existing).length - added;
     const held = input.rows.length - added - removed;
     const earlier = removed ? `${counted(removed, "row")} removed earlier` : "";
-    if (!added && !held) return `No new rows, ${earlier}`;
+    if (!added && !held && removed) return `No new rows, ${earlier}`;
     const also = removed ? `, ${removed} removed earlier` : "";
     if (!added) return `No new rows, ${counted(held, "row")} already in the ledger${also}`;
     return `Added ${counted(added, "row")}, skipped ${held} already in the ledger${also}`;
