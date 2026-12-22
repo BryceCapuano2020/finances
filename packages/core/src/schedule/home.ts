@@ -79,16 +79,30 @@ const oneAmountEach = (rows: Transaction[]): Transaction[][] => {
 
 const isBesideTheRent = (own: Transaction[], all: Transaction[][]): boolean => {
   const [few, last] = [own.length < HOME_CHARGES, own.at(-1) as Transaction];
+  const filedFirst = (charges: Transaction[]) => charges.find((t) => t.categoryId)?.categoryId;
+  const filedLast = own.findLast((t) => t.categoryId)?.categoryId;
   return (
     few &&
     all.some(
       (other) =>
         other.length >= HOME_CHARGES &&
-        other[0]?.categoryId === last.categoryId &&
+        filedFirst(other) === filedLast &&
         (other.at(-1) as Transaction).date > last.date,
     )
   );
 };
+
+const SAME_DAY_SPREAD = 5;
+
+const besideItsRent = (t: Transaction, rent: Transaction[]): boolean =>
+  rent.some((r) => {
+    const apart = Math.abs(Number(t.date.slice(8)) - Number(r.date.slice(8)));
+    return (
+      payerOf(r) === payerOf(t) &&
+      within(t.amountCents, r.amountCents, STEADY_PERCENT) &&
+      Math.min(apart, 31 - apart) <= SAME_DAY_SPREAD
+    );
+  });
 
 export const homeSeries = (
   rows: Transaction[],
@@ -96,7 +110,9 @@ export const homeSeries = (
 ): { homes: Series[]; rest: Transaction[] } => {
   const home = (t: Transaction) =>
     t.amountCents < 0 && ONE_AT_A_TIME.test(categories.get(t.categoryId ?? "")?.name ?? "");
-  const amounts = oneAmountEach(rows.filter(home)).map((own) => withoutCopies(own));
+  const rent = rows.filter(home);
+  const paysRent = (t: Transaction) => home(t) || (t.amountCents < 0 && besideItsRent(t, rent));
+  const amounts = oneAmountEach(rows.filter(paysRent)).map((own) => withoutCopies(own));
   const homes = amounts
     .filter((own) => !isBesideTheRent(own, amounts))
     .flatMap(onePerPayee)
@@ -104,5 +120,5 @@ export const homeSeries = (
       const named = nameOfHome(own);
       return { ...seriesOf(payerOf(named), own), name: named.merchant };
     });
-  return { homes, rest: rows.filter((t) => !home(t)) };
+  return { homes, rest: rows.filter((t) => !paysRent(t)) };
 };

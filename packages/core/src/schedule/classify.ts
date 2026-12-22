@@ -18,8 +18,18 @@ const CONSUMED_NAME =
   /grocer|restaurant|dining|fast food|coffee|cafe|\bbars?\b|liquor|alcohol|^gas$|gas station|fuel|transit|taxi|ride|parking|toll/;
 const SHOP_NAME = /shopping|clothing|electronics|travel|\batm\b|cash|gift/;
 const EVIDENCE = /\bsubscr|\bmembership\b|\bsub\s*$/i;
+const CASH_CODE = /^TRANSFER_OUT_WITHDRAWAL/;
+const CASH_NAME = /\batm\b|^cash$|cash withdrawal/;
+const CASH_TEXT = /\batm\b|\bcash (withdrawal|machine|wd)\b/i;
 const NOT_PAY_CODE = /^(TRANSFER_|INCOME_(INTEREST|DIVIDENDS|TAX_REFUND))/;
 const NOT_PAY_NAME = /interest|dividend|reward|cash ?back|refund|reimburse|payback|gift|other/;
+
+export const isCashWithdrawal = (t: Transaction, categories: Map<string, Category>): boolean =>
+  t.amountCents < 0 &&
+  (CASH_CODE.test(t.providerCategory ?? "") ||
+    CASH_NAME.test(categories.get(t.categoryId ?? "")?.name.toLowerCase() ?? "") ||
+    CASH_TEXT.test(t.rawDescription) ||
+    CASH_TEXT.test(t.merchant));
 
 const moneyIn = (code: string, category: Category | undefined): Money => {
   const name = category?.name.toLowerCase() ?? "";

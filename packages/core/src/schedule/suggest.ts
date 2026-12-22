@@ -2,6 +2,7 @@ import { addDays, addMonths, daysBetween, monthEnd, monthOf } from "../dates.ts"
 import type { Category, IsoDate, Transaction } from "../domain.ts";
 import { cycleDays } from "./cadence.ts";
 import { isCarried } from "./carried.ts";
+import { isCashWithdrawal } from "./classify.ts";
 import { type Context, detect, type Found, groupSeries } from "./detect.ts";
 import { offeredPayees } from "./edits.ts";
 import { homeSeries, ONE_AT_A_TIME } from "./home.ts";
@@ -67,7 +68,8 @@ export const suggestions = (
     storedPayees: new Set(owned.flatMap((e) => [...knownPayees(e.payees)])),
     categories: new Map(categories.map((c) => [c.id, c])),
   };
-  const { homes, rest } = homeSeries(rows, context.categories);
+  const charged = rows.filter((t) => !isCashWithdrawal(t, context.categories));
+  const { homes, rest } = homeSeries(charged, context.categories);
   const found = takenOver(
     [...homes, ...groupSeries(rest)].flatMap((series) => detect(series, context)),
     context,

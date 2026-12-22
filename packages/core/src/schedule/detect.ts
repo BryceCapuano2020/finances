@@ -86,6 +86,19 @@ interface Shape {
   why: string;
 }
 
+const SAYS_NO_BILLER =
+  /^(withdrawal|check|cheque|transfer|payment|debit|purchase|deposit|mobile|zelle|venmo|paypal|cash app)\b/;
+
+const clearlyOneBiller = ({ rows, days }: Series) =>
+  days.length > 2 &&
+  new Set(days.map((d) => d.cents)).size === 1 &&
+  !SAYS_NO_BILLER.test(normalizePayee((rows.at(-1) as Transaction).merchant));
+
+const canBeStrong = (series: Series) =>
+  (series.rows[0]?.amountCents ?? 0) > 0 ||
+  series.rows.some((t) => t.categoryId || t.providerCategory) ||
+  clearlyOneBiller(series);
+
 const found = (series: Series, shape: Shape): Found => {
   const latest = series.rows.at(-1) as Transaction;
   const filed = [...series.rows].reverse().find((t) => t.categoryId);
@@ -107,7 +120,7 @@ const found = (series: Series, shape: Shape): Found => {
       anchor: shape.anchor,
       endsOn: null,
       state: "suggested",
-      strength: shape.strong ? "strong" : "weak",
+      strength: shape.strong && canBeStrong(series) ? "strong" : "weak",
       dismissedEdits: [],
     },
   };
@@ -131,8 +144,13 @@ const clockwork = (series: Series) => {
   return cents.length === CHARGES_TO_TRUST_WEEKS && new Set(cents).size === 1;
 };
 
-const isSparse = (series: Series) =>
-  series.days.length <= new Set(series.days.map((d) => d.date.slice(0, 7))).size + 1;
+const isSparse = ({ days }: Series) => {
+  const dates = days.map((d) => d.date).sort();
+  const close = dates.filter(
+    (date, i) => i > 0 && daysBetween(dates[i - 1] as IsoDate, date) < SHORTEST_GAP_DAYS,
+  );
+  return close.length <= 1;
+};
 
 const couldBePlain = (series: Series) => isSparse(series) || clockwork(series);
 
@@ -312,8 +330,7 @@ const membership = (series: Series, today: IsoDate): Found[] => {
     .sort((a, b) => (b.days.at(-1)?.date ?? "").localeCompare(a.days.at(-1)?.date ?? ""));
   const current = sideBySide(prices) ? prices : prices.slice(0, 1);
   return current.flatMap((own) => {
-    const months = new Set(own.days.map((d) => d.date.slice(0, 7))).size;
-    if (own.days.length > months + 1) return [];
+    if (!isSparse(own)) return [];
     const fit = rhythmOf(
       own.days.map((d) => d.date),
       false,

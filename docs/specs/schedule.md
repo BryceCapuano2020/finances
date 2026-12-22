@@ -88,11 +88,14 @@ Precision first. A person should agree with at least 9 of 10 suggestions.
 - Money in counts only with an income code or category. Interest, dividends, rewards, refunds, paybacks and transfers never do.
 - Money out is a bill with a rent, utility, loan, insurance, gym or subscription code or category. A bill category wins over a transfer code.
 - Gas, cafes, restaurants, bars, groceries, liquor, transit and rides are never suggested, by category or by code. A confirmed entry in the same category does not change that for another payee.
+- A cash withdrawal, known by its bank code, category or bank text, is never a bill.
+- A charge with no category and no bank code is strong only when one steady biller is plain: at least 3 charges of one amount under a name that is not a word like check or withdrawal.
+- Two charges less than 20 days apart count as extra. A monthly series has at most one.
 - Shops and other everyday spending count only as a membership. That is the exact same amount at least 4 times on a monthly date.
 - Bills are read from the last 6 months first. The full history is used when that gives nothing, or gives a long or unknown cycle.
 - Rent is named after the person in the bank text, not the bank that sent it.
 - SUBSCR or MEMBERSHIP in the bank text, or a bank text ending in SUB, counts like a bill category.
-- Rent and mortgage are read by category and amount, whoever the bank names. Two payees paid side by side are two rents. A charge within a day at one amount is a copy when one row is imported and the other synced, or one payee is the sending bank.
+- Rent and mortgage are read by category and amount, whoever the bank names. A rent payee's other rows of about that amount near that day are rent too. Two payees paid side by side are two rents. A charge within a day at one amount is a copy when one row is imported and the other synced, or one payee is the sending bank.
 - A rent or mortgage that stopped is dropped once another in its category has started since. Other bills in one category live side by side.
 - A bill charge repeated a day later counts once. Extra small charges beside a bill are ignored.
 - With nothing saying it is a bill, it needs a steady amount and one charge at a time, monthly or every 4 weeks. Weekly needs 8 identical amounts.
