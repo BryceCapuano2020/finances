@@ -29,7 +29,7 @@ import { brandSnapshot, type Snapshot } from "./lib/merchant.ts";
 import { netWorthPath, readBackfill, writeBackfill } from "./lib/netWorthQuery.ts";
 import type { PlaidItem } from "./lib/plaid.ts";
 import { presentAccounts } from "./lib/presentAccounts.ts";
-import { RELOAD_KEY, shouldReloadPage } from "./lib/reload.ts";
+import { isLeaving, RELOAD_KEY, shouldReloadPage } from "./lib/reload.ts";
 import type { SyncStatus } from "./lib/syncStatus.ts";
 import { applyTxPatch, type TxPatch } from "./lib/transactionPatch.ts";
 import { createWriteTracker } from "./lib/writeTracker.ts";
@@ -133,6 +133,7 @@ const CLOCK_TICK_MS = 60_000;
 
 const recover = (error: unknown): boolean => {
   if (!shouldReloadPage(error, sessionStorage.getItem(RELOAD_KEY) === "1")) return false;
+  if (isLeaving()) return true;
   sessionStorage.setItem(RELOAD_KEY, "1");
   window.location.reload();
   return true;

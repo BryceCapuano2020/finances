@@ -2,6 +2,25 @@ import { ApiError } from "../api.ts";
 
 export const RELOAD_KEY = "finances-reloaded";
 
+/**
+ * Whether a navigation away has started. It aborts downloads and reads, which WebKit reports as
+ * failures, and a reload answering them would cancel that navigation. Input or a `pageshow` means
+ * the page stayed after all.
+ */
+export const watchLeaving = (page: EventTarget): (() => boolean) => {
+  let leaving = false;
+  page.addEventListener("beforeunload", () => {
+    leaving = true;
+  });
+  for (const event of ["pageshow", "pointerdown", "keydown"])
+    page.addEventListener(event, () => {
+      leaving = false;
+    });
+  return () => leaving;
+};
+
+export const isLeaving = typeof window === "undefined" ? () => false : watchLeaving(window);
+
 export const reloadOnce = (
   storage: Pick<Storage, "getItem" | "setItem">,
   reload: () => void,
