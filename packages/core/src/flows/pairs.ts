@@ -94,7 +94,11 @@ const byScoreThenIds = (a: Candidate, b: Candidate): number =>
 
 export const findTransferPairs = perSnapshot((snapshot: Snapshot): TransferPair[] => {
   const confirmed = (snapshot.transferPairs ?? []).filter((p) => p.confirmed);
-  const taken = new Set(confirmed.flatMap((p) => [p.outId, p.inId]));
+  const linked = (snapshot.paybackLinks ?? []).filter((l) => l.confirmed);
+  const taken = new Set([
+    ...confirmed.flatMap((p) => [p.outId, p.inId]),
+    ...linked.flatMap((l) => [l.chargeId, l.paybackId]),
+  ]);
   const free = snapshot.transactions.filter((t) => !t.pending && !taken.has(t.id));
   const auto: TransferPair[] = [];
   for (const { out, into } of candidates(snapshot, free).sort(byScoreThenIds)) {
