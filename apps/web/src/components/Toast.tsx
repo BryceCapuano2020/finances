@@ -59,65 +59,74 @@ let counter = 0;
 export const ToastProvider = ({ children }: { children: ReactNode }) => {
   const [toast, setToast] = useState<ToastState | null>(null);
   const [leaving, setLeaving] = useState<ToastState | null>(null);
-  const [held, setHeld] = useState(false);
 
+  // Timers start and stop inside the event that asks for it, never in an effect after a render.
+  const expiry = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const exit = useRef<ReturnType<typeof setTimeout>>(undefined);
   const live = useRef<ToastState | null>(null);
 
   const close = useCallback((id: number, expired: boolean) => {
     const current = live.current;
     if (current?.id !== id) return;
     live.current = null;
+    clearTimeout(expiry.current);
     setToast(null);
     setLeaving(current);
+    exit.current = setTimeout(() => setLeaving(null), exitMs());
     if (expired) current.action?.onExpire?.();
   }, []);
 
   const dismiss = useCallback((id: number) => close(id, true), [close]);
 
-  const show = useCallback((message: string, action?: ToastAction) => {
-    counter += 1;
-    const code = codeFromMessage(message);
-    if (code !== "unknown") reportError(code, { surface: "toast" });
-    const next = { id: counter, message, ...(action && { action }) };
-    const previous = live.current;
-    live.current = next;
-    setToast(next);
-    setLeaving(null);
-    previous?.action?.onExpire?.();
-    setHeld(false);
-    return next.id;
-  }, []);
+  const pause = useCallback(() => clearTimeout(expiry.current), []);
+  const resume = useCallback(() => {
+    pause();
+    const id = live.current?.id;
+    if (id !== undefined) expiry.current = setTimeout(() => dismiss(id), TOAST_MS);
+  }, [pause, dismiss]);
 
-  const card = useRef<HTMLDivElement>(null);
-  const toastId = toast?.id;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: rebinds when a new toast card mounts
-  useEffect(() => {
-    const el = card.current;
-    if (!el) return;
-    const hold = () => setHeld(true);
-    const release = () => setHeld(false);
-    const events = [
-      ["mouseenter", hold],
-      ["mouseleave", release],
-      ["focusin", hold],
-      ["focusout", release],
-    ] as const;
-    for (const [name, fn] of events) el.addEventListener(name, fn);
-    return () => {
-      for (const [name, fn] of events) el.removeEventListener(name, fn);
-    };
-  }, [toastId]);
-  useEffect(() => {
-    if (toastId === undefined || held) return;
-    const timer = setTimeout(() => dismiss(toastId), TOAST_MS);
-    return () => clearTimeout(timer);
-  }, [toastId, held, dismiss]);
+  useEffect(
+    () => () => {
+      clearTimeout(expiry.current);
+      clearTimeout(exit.current);
+    },
+    [],
+  );
 
-  useEffect(() => {
-    if (!leaving) return;
-    const timer = setTimeout(() => setLeaving(null), exitMs());
-    return () => clearTimeout(timer);
-  }, [leaving]);
+  const show = useCallback(
+    (message: string, action?: ToastAction) => {
+      counter += 1;
+      const code = codeFromMessage(message);
+      if (code !== "unknown") reportError(code, { surface: "toast" });
+      const next = { id: counter, message, ...(action && { action }) };
+      const previous = live.current;
+      live.current = next;
+      setToast(next);
+      clearTimeout(exit.current);
+      setLeaving(null);
+      resume();
+      previous?.action?.onExpire?.();
+      return next.id;
+    },
+    [resume],
+  );
+
+  const card = useCallback(
+    (el: HTMLDivElement | null) => {
+      if (!el) return;
+      const events = [
+        ["mouseenter", pause],
+        ["mouseleave", resume],
+        ["focusin", pause],
+        ["focusout", resume],
+      ] as const;
+      for (const [name, fn] of events) el.addEventListener(name, fn);
+      return () => {
+        for (const [name, fn] of events) el.removeEventListener(name, fn);
+      };
+    },
+    [pause, resume],
+  );
 
   const undo = (current: ToastState) => {
     const action = current.action;
