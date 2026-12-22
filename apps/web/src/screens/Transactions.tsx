@@ -398,9 +398,10 @@ export const Transactions = () => {
   });
 
   const pendingNav = useRef<{ id: string; focus: boolean } | null>(null);
-  // The row last moved to with j or k, and how many rows were drawn then. Rows that draw after it
-  // can push it out of view, so it is scrolled to once more when the count changes (#930).
-  const settledNav = useRef<{ id: string; focus: boolean; rows: number } | null>(null);
+  // The row last moved to with j or k, how many rows were drawn and where the page was scrolled
+  // then. Rows that draw after it can push it out of view, so it is shown once more when the count
+  // changes, unless the page has been scrolled since (#930).
+  const settledNav = useRef<{ id: string; focus: boolean; rows: number; y: number } | null>(null);
   const reveal = (id: string, focus: boolean) => {
     const target = document.querySelector(`[data-tx-id="${id}"]`);
     if (!target) return false;
@@ -412,7 +413,7 @@ export const Transactions = () => {
     const pending = pendingNav.current;
     if (!pending || !reveal(pending.id, pending.focus)) return;
     pendingNav.current = null;
-    settledNav.current = { ...pending, rows: rendered.rows };
+    settledNav.current = { ...pending, rows: rendered.rows, y: window.scrollY };
   };
 
   const openedId = opened?.id;
@@ -450,7 +451,7 @@ export const Transactions = () => {
     const settled = settledNav.current;
     if (!settled || settled.rows === drawnRows) return;
     settledNav.current = null;
-    if (settled.id === cursorId) reveal(settled.id, settled.focus);
+    if (settled.id === cursorId && settled.y === window.scrollY) reveal(settled.id, settled.focus);
   });
 
   // A layout effect, so the keys work as soon as the rows are on screen, not after a later flush.
