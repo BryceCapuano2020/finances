@@ -115,6 +115,6 @@ describe("a renamed payee", () => {
     expect(proposeEdits([gym], history, TODAY)).toEqual([
       { entryId: gym.id, reason: "payee", payee: "Peak Fitness" },
     ]);
-    expect(suggest(history, [gym], TODAY)).toEqual([]);
+    expect(suggest(history, [gym], TODAY).map((e) => e.name)).toEqual(["Peak Fitness"]);
   });
 });

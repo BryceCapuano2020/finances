@@ -8,6 +8,7 @@ import { byPreference } from "./preference.ts";
 import type { Due, ScheduleEntry } from "./types.ts";
 
 const MARGIN_DAYS = 40;
+const SAME_PRICE_PERCENT = 10;
 
 const counts = (entry: ScheduleEntry): boolean =>
   entry.state === "confirmed" || (entry.state === "suggested" && entry.strength === "strong");
@@ -62,9 +63,8 @@ const dueOf = (
 ): Due => {
   const paid = Math.abs(paidOf(payments));
   const amount = Math.abs(entry.amountCents);
-  const settles =
-    payments.length > 0 &&
-    (entry.amountVaries || paid >= amount || within(paid, amount, SETTLES_PERCENT));
+  const enough = entry.amountCents > 0 || entry.amountVaries || paid >= amount;
+  const settles = payments.length > 0 && (enough || within(paid, amount, SETTLES_PERCENT));
   const open = payments.length > 0 ? "part-paid" : today > dueOn ? "late" : "due";
   return {
     entryId: entry.id,
@@ -83,6 +83,17 @@ const stillOwed = (dues: Due[]): Due[] => {
   return dues.filter((d) => d.status !== "late" || d.dueOn > paidThrough);
 };
 
+const atAnOldPrice = (dues: Due[]): Due[] => {
+  const paidThrough = dues.findLast((d) => d.status === "paid")?.dueOn ?? "";
+  const repeated = (due: Due) =>
+    dues.some((d) => d !== due && within(d.paidCents, due.paidCents, SAME_PRICE_PERCENT));
+  return dues.map((due) =>
+    due.status === "part-paid" && due.dueOn < paidThrough && repeated(due)
+      ? { ...due, status: "paid", expectedCents: due.paidCents }
+      : due,
+  );
+};
+
 export const settler = (entries: ScheduleEntry[], transactions: Transaction[], today: IsoDate) => {
   const counted = entries.filter(counts);
   const rows = transactions
@@ -97,10 +108,12 @@ export const settler = (entries: ScheduleEntry[], transactions: Transaction[], t
     return counted
       .flatMap((entry) =>
         stillOwed(
-          dueDates(entry, start, end).map((dueOn) => {
-            const payments = settled.get(keyOf(entry.id, dueOn))?.payments ?? [];
-            return dueOf(entry, dueOn, [...payments], today);
-          }),
+          atAnOldPrice(
+            dueDates(entry, start, end).map((dueOn) => {
+              const payments = settled.get(keyOf(entry.id, dueOn))?.payments ?? [];
+              return dueOf(entry, dueOn, [...payments], today);
+            }),
+          ),
         )
           .filter((due) => due.dueOn >= from && due.dueOn <= to)
           // Before the anchor only what was paid is history; nothing was owed.

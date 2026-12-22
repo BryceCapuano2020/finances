@@ -27,7 +27,7 @@ describe("proposeEdits", () => {
   it("offers a new name as an edit, not as a new entry", () => {
     const history = [
       ...rows(["2026-08-09", "2026-09-09", "2026-10-09"], -2000, "Streambox"),
-      ...rows(["2026-12-09"], -2000, "Boxstream Media"),
+      ...rows(["2026-11-09", "2026-12-09"], -2000, "Boxstream Media"),
     ];
     expect(proposeEdits([bill], history, TODAY)).toEqual([
       { entryId: bill.id, reason: "payee", payee: "Boxstream Media" },
@@ -135,7 +135,7 @@ describe("a dismissed edit", () => {
     const paid = rows(["2026-08-09", "2026-09-09", "2026-10-09"], -2000, "Streambox");
     const renamed = [...paid, ...rows(["2026-12-09"], -2000, "Boxstream Media, Inc")];
     expect(proposeEdits([owner], renamed, TODAY)).toEqual([]);
-    const other = [...renamed, ...rows(["2026-12-09"], -2000, "Vidbox")];
+    const other = [...renamed, ...rows(["2026-11-09", "2026-12-09"], -2000, "Vidbox")];
     expect(proposeEdits([owner], other, TODAY)).toEqual([
       { entryId: bill.id, reason: "payee", payee: "Vidbox" },
     ]);

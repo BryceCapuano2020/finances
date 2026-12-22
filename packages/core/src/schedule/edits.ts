@@ -1,15 +1,16 @@
-import { addDays, dayNumber } from "../dates.ts";
+import { addDays } from "../dates.ts";
 import type { IsoDate, Transaction } from "../domain.ts";
 import { SETTLES_PERCENT, within } from "./amounts.ts";
 import { cycleDays, windowDays } from "./cadence.ts";
-import { SHIFT_DAYS } from "./calendar.ts";
 import { dueCalendar } from "./due-calendar.ts";
 import { byName } from "./lookup.ts";
+import { onDueDate, sharesMainWords } from "./namesake.ts";
 import { knownPayees, namesOf, normalizePayee } from "./payee.ts";
 import { settler } from "./settle.ts";
 import type { Due, ProposedEdit, ScheduleEntry } from "./types.ts";
 
 const MISSED_TO_END = 3;
+const TIMES_TO_OFFER = 2;
 const SAME_PRICE_PERCENT = 10;
 
 const priceChange = (
@@ -18,7 +19,7 @@ const priceChange = (
   dateOf: Map<string, IsoDate>,
   today: IsoDate,
 ): ProposedEdit | null => {
-  if (entry.amountVaries || entry.amountCents > 0) return null;
+  if (entry.amountVaries) return null;
   const paid = dues.filter((d) => d.payments.length > 0);
   const latest = paid.at(-1);
   if (!latest || latest.payments.length > 1) return null;
@@ -32,7 +33,8 @@ const priceChange = (
     first = due;
   }
   const since = dateOf.get(first.payments[0]?.transactionId ?? "") ?? today;
-  return { entryId: entry.id, reason: "amount", amountCents: -latest.paidCents, since };
+  const amountCents = Math.sign(entry.amountCents) * latest.paidCents;
+  return { entryId: entry.id, reason: "amount", amountCents, since };
 };
 
 const ended = (entry: ScheduleEntry, dues: Due[]): ProposedEdit | null => {
@@ -60,20 +62,21 @@ export const renameFinder = (
     (e) => knownPayees(e.payees),
   );
   const calendar = dueCalendar(rows, today);
-  const onItsDate = (entry: ScheduleEntry, t: Transaction) => {
-    const day = dayNumber(t.date);
-    return calendar(entry, day - SHIFT_DAYS, day + SHIFT_DAYS).length > 0;
-  };
   return (entry: ScheduleEntry): Transaction | undefined => {
     const quietSince = addDays(today, -Math.ceil(cycleDays(entry.cadence)));
     if (rowsNamed(knownPayees(entry.payees)).some((t) => t.date >= quietSince)) return undefined;
+    const namesake = (t: Transaction) =>
+      entry.payees.some((payee) => sharesMainWords(payee, t.merchant)) &&
+      within(t.amountCents, entry.amountCents, SETTLES_PERCENT);
+    const lookalike = (t: Transaction) =>
+      (entry.accountId === null || t.accountId === entry.accountId) &&
+      (entry.categoryId === null || t.categoryId === entry.categoryId) &&
+      within(t.amountCents, entry.amountCents, SAME_PRICE_PERCENT);
     const similar = rows.filter(
       (t) =>
         Math.sign(t.amountCents) === Math.sign(entry.amountCents) &&
-        (entry.accountId === null || t.accountId === entry.accountId) &&
-        (entry.categoryId === null || t.categoryId === entry.categoryId) &&
-        within(t.amountCents, entry.amountCents, SAME_PRICE_PERCENT) &&
-        onItsDate(entry, t) &&
+        (namesake(t) || lookalike(t)) &&
+        onDueDate(calendar, entry, t) &&
         !refused(entry, t.merchant) &&
         !listedAs(namesOf(t)).some((other) => other.id !== entry.id),
     );
@@ -82,9 +85,10 @@ export const renameFinder = (
       for (const name of new Set(namesOf(t))) paidAs.set(name, (paidAs.get(name) ?? 0) + 1);
     }
     const times = (t: Transaction) => paidAs.get(normalizePayee(t.merchant)) ?? 0;
+    const rank = (t: Transaction) => (namesake(t) ? rows.length : 0) + times(t);
     return similar
-      .filter((t) => t.date >= quietSince)
-      .sort((a, b) => times(a) - times(b))
+      .filter((t) => t.date >= quietSince && (namesake(t) || times(t) >= TIMES_TO_OFFER))
+      .sort((a, b) => rank(a) - rank(b))
       .at(-1);
   };
 };

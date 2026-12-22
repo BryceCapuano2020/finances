@@ -116,10 +116,7 @@ const fits = (
   away: number,
   { shared, mixed }: { shared: boolean; mixed: boolean },
 ) => {
-  if (entry.amountCents > 0) {
-    const varied = entry.amountVaries && away <= SHIFT_DAYS;
-    return varied || isRegular(entry, payment);
-  }
+  if (entry.amountCents > 0) return away <= SHIFT_DAYS || isRegular(entry, payment);
   const tooBig = Math.abs(payment.cents) * 4 > Math.abs(entry.amountCents) * 5;
   if (entry.amountVaries) return true;
   if (mixed) return isRegular(entry, payment);

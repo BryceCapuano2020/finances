@@ -68,10 +68,11 @@ Small files: `cadence.ts`, `settle.ts`, `suggest.ts`, `payee.ts`, `figures.ts`, 
 - For bills and subscriptions, an amount further off still settles the due date when no other entry shares the payee, and a price change is suggested as an edit. This does not apply to a payee that also charges for other things, meaning one with a payment in the last 3 cycles that settled no due date. There, a $60 order never pays a $15 membership. A larger payment is `paid`. A smaller one is `part-paid`. A bill never shows Late when money went out for it.
 - A payment exactly halfway between two due dates pays the earlier unpaid one.
 - `amountCents` carries the sign of its transactions. `expectedCents` and `paidCents` are sizes, never negative.
-- A paycheck expects the regular amount. A deposit more than 25 percent off never settles it, unless `amountVaries`. A bonus or correction from the same payer on any day never moves, cancels or replaces the next one. Several deposits on one pay date are one paycheck.
+- A paycheck expects the regular amount. A payment from the entry's own payee within 3 days of the date settles it at any amount, so a raise never shows late. The new amount is offered as an edit. Further from the date, a deposit more than 25 percent off never settles it. A bonus or correction from the same payer on any day never moves, cancels or replaces the next one. Several deposits on one pay date are one paycheck.
 - A paycheck due today that has not posted stays expected for 3 days.
 - A pay or due date on a weekend or bank holiday may arrive up to 3 days either side. This widens matching only. It does not delay Late.
-- A missed date counts as late only while no later date of the same entry has been paid. Rent missed in March clears once April is paid. Two unpaid months in a row still show the older one. This holds for the status, `next_due`, Bills still to pay and the count of missed dates.
+- A missed date counts as late only while no later date of the same entry has been paid. Rent missed in March clears once April is paid. Two unpaid months in a row still show the older one. This holds for the status, `next_due` in any range, Bills still to pay and the count of missed dates.
+- A part-paid date followed by a paid one is paid when another date paid the same amount. So accepting a new price owes nothing for the old months.
 - Late starts the day after the due date with nothing paid, weekends included (decision 2026-12-20). A late payment then turns it `paid`. An entry with 3 missed dates in a row suggests that it ended. It never ends by itself.
 
 ## Figures
@@ -82,15 +83,15 @@ Small files: `cadence.ts`, `settle.ts`, `suggest.ts`, `payee.ts`, `figures.ts`, 
 ## Suggestions
 Precision first. A person should agree with at least 9 of 10 suggestions.
 
-- From the last 13 months of counted transactions. A payer is its name or its bank text. A second name that takes over the same amount on the same day is one payer.
+- From the last 13 months of counted transactions. A payer is its name or its bank text. Bank text joins two names only when one stops before the other starts, with one charge of overlap at most. A second name that takes over the same amount on the same day is one payer.
 - Money in counts only with an income code or category. Interest, dividends, rewards, refunds, paybacks and transfers never do.
 - Money out is a bill with a rent, utility, loan, insurance, gym or subscription code or category. A bill category wins over a transfer code.
-- Gas, cafes, restaurants, bars, groceries, liquor, transit and rides are never suggested, by category or by code.
+- Gas, cafes, restaurants, bars, groceries, liquor, transit and rides are never suggested, by category or by code. A confirmed entry in the same category does not change that for another payee.
 - Shops and other everyday spending count only as a membership. That is the exact same amount at least 4 times on a monthly date.
 - Bills are read from the last 6 months first. The full history is used when that gives nothing, or gives a long or unknown cycle.
 - Rent is named after the person in the bank text, not the bank that sent it.
 - SUBSCR or MEMBERSHIP in the bank text, or a bank text ending in SUB, counts like a bill category.
-- Rent and mortgage are read by category and amount, whoever the bank names. An imported copy within a day counts once.
+- Rent and mortgage are read by category and amount, whoever the bank names. Two payees paid side by side are two rents. A charge within a day at one amount is a copy when one row is imported and the other synced, or one payee is the sending bank.
 - A rent or mortgage that stopped is dropped once another in its category has started since. Other bills in one category live side by side.
 - A bill charge repeated a day later counts once. Extra small charges beside a bill are ignored.
 - With nothing saying it is a bill, it needs a steady amount and one charge at a time, monthly or every 4 weeks. Weekly needs 8 identical amounts.
@@ -99,7 +100,9 @@ Precision first. A person should agree with at least 9 of 10 suggestions.
 - Weak and on the list: two or three charges of a bill about a month apart, one insurance charge with cadence unknown and no next date, a steady subscription that turned irregular, and anything quiet for more than 1.5 cycles.
 - More than 3 missed dates drops it from the list.
 - Strong means a recent payment within 1.5 cycles and a steady amount, or a bill or income signal.
-- Never suggest what the owner dismissed, ended or already has under another payee name. Offer a new name as an edit to the existing entry.
+- Never suggest what the owner already has. A dismissed or quiet entry hides a suggestion only when the payee or bank text matches. The same amount and day is never enough.
+- A new payee name is offered as an edit after two charges on the due date. One is enough when the names share their main words, the amount is close and the day matches. That payee is then not suggested.
+- An ended entry counts 0 for the year ahead.
 - Existing data moves once: confirmed recurring decisions become confirmed entries, rejected ones become dismissed. Imported streams are used only when recent transactions support them.
 
 - In an `amount` edit, `since` is the date of the first payment at the new price and `amountCents` keeps its sign.

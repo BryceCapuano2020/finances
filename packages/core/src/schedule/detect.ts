@@ -4,16 +4,15 @@ import { sourceMerchantOf } from "../merchant/source.ts";
 import { median, SETTLES_PERCENT, within } from "./amounts.ts";
 import { cycleDays } from "./cadence.ts";
 import { type Traits, traitsOf } from "./classify.ts";
-import { normalizePayee } from "./payee.ts";
+import { withoutCopies } from "./home.ts";
+import { namesOf, normalizePayee } from "./payee.ts";
 import { aMonthApart, dueAfter, missedSince, type Rhythm, rhythmOf } from "./rhythm.ts";
-import { amountClusters, type Series, STEADY_PERCENT, seriesOf, withoutCopies } from "./series.ts";
+import { amountClusters, type Series, STEADY_PERCENT, seriesOf } from "./series.ts";
 import type { Cadence, ScheduleEntry } from "./types.ts";
 
 export {
   amountClusters,
   groupSeries,
-  homeSeries,
-  ONE_AT_A_TIME,
   STEADY_PERCENT,
 } from "./series.ts";
 
@@ -47,6 +46,7 @@ export interface Context {
   today: IsoDate;
   categories: Map<string, Category>;
   billCategories: Set<string>;
+  storedPayees: Set<string>;
 }
 
 export const kindOf = (typical: number, steady: boolean, code: string): ScheduleEntry["kind"] => {
@@ -378,8 +378,9 @@ const lately = (series: Series, traits: Traits, today: IsoDate): Found[] | null 
 };
 
 const entriesOf = (series: Series, context: Context): Found[] => {
-  const { today, categories, billCategories } = context;
-  const traits = traitsOf(series.rows, categories, billCategories);
+  const { today, categories, billCategories, storedPayees } = context;
+  const mine = series.rows.some((t) => namesOf(t).some((name) => storedPayees.has(name)));
+  const traits = traitsOf(series.rows, categories, billCategories, mine);
   if (traits.money === "never") return [];
   if (traits.money === "everyday") return membership(series, today);
   if (traits.money === "pay") {

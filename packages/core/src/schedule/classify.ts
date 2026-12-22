@@ -27,10 +27,16 @@ const moneyIn = (code: string, category: Category | undefined): Money => {
   return code.startsWith("INCOME_") || category?.kind === "income" ? "pay" : "never";
 };
 
-const moneyOut = (code: string, category: Category | undefined, listed: boolean): Money => {
+const moneyOut = (
+  code: string,
+  category: Category | undefined,
+  { listed, mine }: Standing,
+): Money => {
   const name = category?.name.toLowerCase() ?? "";
   if (code === "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT" || /credit card/.test(name)) return "never";
-  if (listed || BILL_NAME.test(name) || category?.variability === "fixed") return "bill";
+  if (BILL_NAME.test(name) || category?.variability === "fixed") return "bill";
+  const consumed = CONSUMED_NAME.test(name) || CONSUMED_CODE.test(code);
+  if (listed && (mine || !consumed)) return "bill";
   if (category?.kind === "transfer") return "never";
   if (CONSUMED_NAME.test(name)) return "never";
   if (SHOP_NAME.test(name)) return "everyday";
@@ -39,17 +45,25 @@ const moneyOut = (code: string, category: Category | undefined, listed: boolean)
   return SHOP_CODE.test(code) ? "everyday" : "other";
 };
 
+interface Standing {
+  listed: boolean;
+  mine: boolean;
+}
+
 export const traitsOf = (
   rows: Transaction[],
   categories: Map<string, Category>,
   billCategories: Set<string>,
+  mine: boolean,
 ): Traits => {
   const latest = [...rows].reverse();
   const code = latest.find((t) => t.providerCategory)?.providerCategory ?? "";
   const id = latest.find((t) => t.categoryId)?.categoryId ?? "";
   const category = categories.get(id);
   const income = (rows[0]?.amountCents ?? 0) > 0;
-  const money = income ? moneyIn(code, category) : moneyOut(code, category, billCategories.has(id));
+  const money = income
+    ? moneyIn(code, category)
+    : moneyOut(code, category, { listed: billCategories.has(id), mine });
   const said = !income && money !== "never" && rows.some((t) => EVIDENCE.test(t.rawDescription));
   return {
     money: said ? "bill" : money,

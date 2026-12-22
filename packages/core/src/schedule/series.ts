@@ -3,6 +3,7 @@ import type { IsoDate, Transaction } from "../domain.ts";
 import { sourceMerchantOf } from "../merchant/source.ts";
 import { median, SETTLES_PERCENT, within } from "./amounts.ts";
 import { normalizePayee } from "./payee.ts";
+import { oneAfterAnother } from "./payers.ts";
 
 export const STEADY_PERCENT = 10;
 const RENAME_PERCENT = 5;
@@ -68,7 +69,7 @@ export const amountClusters = (series: Series): Series[] => {
   return clusters.map((rows) => seriesOf(series.payee, rows));
 };
 
-const bankText = (t: Transaction): string => {
+export const bankText = (t: Transaction): string => {
   const words = t.rawDescription
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
@@ -90,6 +91,7 @@ const byNameAndText = (rows: Transaction[]): Transaction[][] => {
     if (root(a) !== root(b)) parent.set(root(a), root(b));
   };
   const named: [string, Transaction][] = [];
+  const texts = new Map<string, Set<string>>();
   for (const t of rows) {
     const payee = normalizePayee(sourceMerchantOf(t));
     if (!payee) continue;
@@ -97,11 +99,26 @@ const byNameAndText = (rows: Transaction[]): Transaction[][] => {
     const key = `${way}|${payee}`;
     named.push([key, t]);
     const text = bankText(t);
-    if (text) join(key, `${way}|text|${text}`);
+    if (!text) continue;
+    const sharing = texts.get(`${way}|${text}`) ?? new Set();
+    texts.set(`${way}|${text}`, sharing.add(key));
+  }
+  const paidAs = new Map<string, Transaction[]>();
+  for (const [key, t] of named) {
+    const own = paidAs.get(key);
+    if (own) own.push(t);
+    else paidAs.set(key, [t]);
+  }
+  for (const sharing of texts.values()) {
+    const names = [...sharing].map(
+      (key) => [key, paidAs.get(key) ?? []] as [string, Transaction[]],
+    );
+    for (const [first, ...others] of oneAfterAnother(names)) {
+      for (const other of others) join(first as string, other);
+    }
   }
   const names = [...new Set(named.map(([key]) => key))].sort();
-  const usual = (name: string) =>
-    median(named.filter(([key]) => key === name).map(([, t]) => t.amountCents));
+  const usual = (name: string) => median((paidAs.get(name) ?? []).map((t) => t.amountCents));
   for (const key of names.filter((k) => k.startsWith("in|"))) {
     const shorter = names.find((other) => other !== key && key.startsWith(`${other} `));
     if (shorter && within(usual(key), usual(shorter), SETTLES_PERCENT)) join(key, shorter);
@@ -131,84 +148,6 @@ const renamedInto = (old: Transaction[], next: Transaction[]): boolean => {
     within(size(next), size(old), RENAME_PERCENT) &&
     Math.min(apart, 31 - apart) <= RENAME_DAY_SPREAD
   );
-};
-
-export const ONE_AT_A_TIME = /\brent\b|mortgage/i;
-const COPY_DAYS = 1;
-const HOME_CHARGES = 3;
-const HOME_CHARGES_THAT_NAME_IT = 4;
-
-export const withoutCopies = (rows: Transaction[], closest = 0): Transaction[] =>
-  rows.filter(
-    (t, i) =>
-      !rows.slice(i + 1).some((o) => {
-        const apart = daysBetween(t.date, o.date);
-        return o.amountCents === t.amountCents && apart >= closest && apart <= COPY_DAYS;
-      }),
-  );
-
-const nameOfHome = (all: Transaction[]): Transaction => {
-  const rows = all.slice(-HOME_CHARGES_THAT_NAME_IT);
-  const merchantOf = (t: Transaction) => normalizePayee(sourceMerchantOf(t));
-  const names = [...new Set(rows.map(merchantOf))];
-  const words = (text: string) =>
-    ` ${text
-      .toLowerCase()
-      .split(/[^\p{L}]+/u)
-      .join(" ")
-      .trim()} `;
-  const said = rows.map((t) => {
-    const text = words(t.rawDescription);
-    return { by: merchantOf(t), about: names.filter((name) => text.includes(words(name))) };
-  });
-  const carriers = new Set(
-    said.filter((s) => s.about.length && !s.about.includes(s.by)).map((s) => s.by),
-  );
-  const score = (name: string) =>
-    (carriers.has(name) ? 0 : rows.length) + said.filter((s) => s.about.includes(name)).length;
-  const [best] = [...names].sort((a, b) => score(b) - score(a));
-  return rows.findLast((t) => merchantOf(t) === best) as Transaction;
-};
-
-const oneAmountEach = (rows: Transaction[]): Transaction[][] => {
-  const amounts: Transaction[][] = [];
-  for (const t of rows) {
-    const own = amounts.find((a) =>
-      within(t.amountCents, (a[0] as Transaction).amountCents, STEADY_PERCENT),
-    );
-    if (own) own.push(t);
-    else amounts.push([t]);
-  }
-  return amounts;
-};
-
-const isBesideTheRent = (own: Transaction[], all: Transaction[][]): boolean => {
-  const [few, last] = [own.length < HOME_CHARGES, own.at(-1) as Transaction];
-  return (
-    few &&
-    all.some(
-      (other) =>
-        other.length >= HOME_CHARGES &&
-        other[0]?.categoryId === last.categoryId &&
-        (other.at(-1) as Transaction).date > last.date,
-    )
-  );
-};
-
-export const homeSeries = (
-  rows: Transaction[],
-  categories: Map<string, { name: string }>,
-): { homes: Series[]; rest: Transaction[] } => {
-  const home = (t: Transaction) =>
-    t.amountCents < 0 && ONE_AT_A_TIME.test(categories.get(t.categoryId ?? "")?.name ?? "");
-  const amounts = oneAmountEach(rows.filter(home)).map((own) => withoutCopies(own));
-  const homes = amounts
-    .filter((own) => !isBesideTheRent(own, amounts))
-    .map((own) => {
-      const named = nameOfHome(own);
-      return { ...seriesOf(normalizePayee(sourceMerchantOf(named)), own), name: named.merchant };
-    });
-  return { homes, rest: rows.filter((t) => !home(t)) };
 };
 
 /** Rows sorted by date, grouped by direction and by payer: its name, its bank text or a rename. */

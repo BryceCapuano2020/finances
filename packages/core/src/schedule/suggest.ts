@@ -1,19 +1,11 @@
 import { addDays, addMonths, daysBetween, monthEnd, monthOf } from "../dates.ts";
 import type { Category, IsoDate, Transaction } from "../domain.ts";
-import { SETTLES_PERCENT, within } from "./amounts.ts";
 import { cycleDays } from "./cadence.ts";
 import { isCarried } from "./carried.ts";
-import {
-  type Context,
-  detect,
-  type Found,
-  groupSeries,
-  homeSeries,
-  ONE_AT_A_TIME,
-} from "./detect.ts";
-import { renameFinder } from "./edits.ts";
-import { normalizePayee, payeeMatches } from "./payee.ts";
-import { isNewPrice } from "./replaced.ts";
+import { type Context, detect, type Found, groupSeries } from "./detect.ts";
+import { homeSeries, ONE_AT_A_TIME } from "./home.ts";
+import { ownedMatcher } from "./owned.ts";
+import { knownPayees, normalizePayee } from "./payee.ts";
 import type { ScheduleEntry } from "./types.ts";
 
 const HISTORY_MONTHS = 13;
@@ -22,26 +14,6 @@ const historyStart = (today: IsoDate): IsoDate => {
   const month = addMonths(monthOf(today), -HISTORY_MONTHS);
   const day = `${month}-${today.slice(8)}`;
   return day > monthEnd(month) ? addDays(monthEnd(month), 1) : day;
-};
-
-const alreadyListed = (
-  found: ScheduleEntry,
-  entry: ScheduleEntry,
-  rows: Transaction[],
-  renamedTo: (entry: ScheduleEntry) => Transaction | undefined,
-): boolean => {
-  const own = rows.filter((t) => payeeMatches(found.payees, t));
-  const renamed = renamedTo(entry);
-  if (renamed && own.includes(renamed)) return true;
-  const sameAmount =
-    found.amountVaries ||
-    entry.amountVaries ||
-    within(found.amountCents, entry.amountCents, SETTLES_PERCENT);
-  return (
-    Math.sign(found.amountCents) === Math.sign(entry.amountCents) &&
-    sameAmount &&
-    own.some((t) => payeeMatches(entry.payees, t))
-  );
 };
 
 const TAKEOVER_DAYS = 5;
@@ -88,28 +60,20 @@ export const suggestions = (
   const billCategories = new Set(
     owned.filter((e) => e.state === "confirmed").flatMap((e) => e.categoryId ?? []),
   );
-  const renames = renameFinder(rows, today, owned);
-  const known = new Map<ScheduleEntry, Transaction | undefined>();
-  const renamedTo = (entry: ScheduleEntry) => {
-    if (!known.has(entry)) known.set(entry, renames(entry));
-    return known.get(entry);
-  };
   const context = {
     today,
     billCategories,
+    storedPayees: new Set(owned.flatMap((e) => [...knownPayees(e.payees)])),
     categories: new Map(categories.map((c) => [c.id, c])),
   };
   const { homes, rest } = homeSeries(rows, context.categories);
   const found = takenOver(
     [...homes, ...groupSeries(rest)].flatMap((series) => detect(series, context)),
     context,
-  ).filter(
-    ({ entry: f }) =>
-      !owned.some(
-        (entry) => alreadyListed(f, entry, rows, renamedTo) || isNewPrice(f, entry, owned, rows),
-      ),
   );
-  return withIds(found, new Set(owned.map((e) => e.id)));
+  const listed = ownedMatcher(owned, rows, today);
+  const unlisted = found.filter(({ entry }) => !listed(entry));
+  return withIds(unlisted, new Set(owned.map((e) => e.id)));
 };
 
 /** Entries the owner does not have yet. Ones still `suggested` are found again, to be refreshed. */
