@@ -1,11 +1,11 @@
-import { type DuplicateAccount, selectedDuplicates } from "@finances/core";
+import { type DuplicateAccount, type DuplicatePair, selectedDuplicates } from "@finances/core";
 import { Merge } from "lucide-react";
 import { useCallback, useState } from "react";
 import { Button } from "../../components/Button.tsx";
 import { PageHead, Stat } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { useDuplicates } from "../../hooks/useDuplicates.ts";
-import { formatNet } from "../../lib/format.ts";
+import { formatNet, viewOptions } from "../../lib/format.ts";
 import { DuplicateRow } from "./DuplicateRow.tsx";
 import "./connections.css";
 
@@ -13,17 +13,37 @@ const Accounts = ({
   accounts,
   checked,
   onToggle,
+  onToggleAll,
 }: {
   accounts: DuplicateAccount[];
   checked: ReadonlySet<string>;
   onToggle: (removeId: string, checked: boolean) => void;
+  onToggleAll?: (pairs: DuplicatePair[], checked: boolean) => void;
 }) => {
   const { allAccounts } = useData();
   return accounts.map(({ accountId, pairs }) => {
     const name = allAccounts.find((a) => a.id === accountId)?.name ?? "Account";
     return (
       <section key={accountId} aria-label={name}>
-        <h3>{name}</h3>
+        <h3>
+          {onToggleAll ? (
+            <label>
+              <input
+                type="checkbox"
+                ref={(box) => {
+                  if (!box) return;
+                  const ticked = pairs.filter((p) => checked.has(p.removeId)).length;
+                  box.checked = ticked === pairs.length;
+                  box.indeterminate = ticked > 0 && ticked < pairs.length;
+                }}
+                onChange={(e) => onToggleAll(pairs, e.target.checked)}
+              />
+              {name}
+            </label>
+          ) : (
+            name
+          )}
+        </h3>
         <ul>
           {pairs.map((pair) => (
             <DuplicateRow
@@ -46,8 +66,18 @@ export const Duplicates = () => {
     (id: string, checked: boolean) => setChoices((current) => new Map(current).set(id, checked)),
     [],
   );
-  const picked = view ? selectedDuplicates(view, choices) : [];
-  const checked = new Set(picked.map((p) => p.removeId));
+  const toggleAll = useCallback(
+    (pairs: DuplicatePair[], checked: boolean) =>
+      setChoices((current) => {
+        const next = new Map(current);
+        for (const p of pairs) next.set(p.removeId, checked);
+        return next;
+      }),
+    [],
+  );
+  const picked = view && selectedDuplicates(view, choices, viewOptions().whole);
+  const refs = picked?.refs ?? [];
+  const checked = new Set(refs.map((p) => p.removeId));
   const empty = view !== null && view.count === 0 && view.tiedCount === 0;
   return (
     <>
@@ -71,18 +101,23 @@ export const Duplicates = () => {
       ) : view ? (
         <div className="dup">
           <div className="dup-bar">
-            <Stat label="Charges" value={String(view.count)} />
-            <Stat label="Total" value={formatNet(-view.totalCents)} />
+            <Stat label="Selected" value={String(refs.length)} />
+            <Stat label="Total" value={formatNet(-(picked?.totalCents ?? 0))} />
             <Button
               variant="primary"
-              disabled={busy || picked.length === 0}
-              onClick={() => void merge(picked)}
+              disabled={busy || refs.length === 0}
+              onClick={() => void merge(refs)}
             >
               <Merge size={14} strokeWidth={2} aria-hidden="true" />
-              Merge {picked.length}
+              Merge {refs.length}
             </Button>
           </div>
-          <Accounts accounts={view.sure} checked={checked} onToggle={toggle} />
+          <Accounts
+            accounts={view.sure}
+            checked={checked}
+            onToggle={toggle}
+            onToggleAll={toggleAll}
+          />
           {view.tiedCount ? (
             <section className="dup" aria-label="Not sure">
               <h2>Not sure</h2>

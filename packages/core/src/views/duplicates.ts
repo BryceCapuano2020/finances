@@ -37,12 +37,15 @@ export const duplicatesView = (found: Duplicates, whole: boolean): DuplicatesVie
 export const selectedDuplicates = (
   view: DuplicatesView,
   choices: ReadonlyMap<string, boolean>,
-): DuplicateRef[] => {
+  whole: boolean,
+): { refs: DuplicateRef[]; totalCents: number } => {
   const picked = (accounts: DuplicateAccount[], byDefault: boolean) =>
     accounts.flatMap((a) => a.pairs).filter((p) => choices.get(p.removeId) ?? byDefault);
-  return [...picked(view.sure, true), ...picked(view.tied, false)]
-    .slice(0, MAX_MERGE_PAIRS)
-    .map(({ keepId, removeId }) => ({ keepId, removeId }));
+  const pairs = [...picked(view.sure, true), ...picked(view.tied, false)].slice(0, MAX_MERGE_PAIRS);
+  return {
+    refs: pairs.map(({ keepId, removeId }) => ({ keepId, removeId })),
+    totalCents: sumCents(pairs.map((p) => shownCents(p.amountCents, whole))),
+  };
 };
 
 export const withoutDuplicates = (found: Duplicates, gone: ReadonlySet<string>): Duplicates => {

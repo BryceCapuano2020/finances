@@ -549,6 +549,13 @@
   padding: var(--s3);
   cursor: pointer;
 }
+.dup h3 label {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  cursor: pointer;
+}
+.dup h3 input,
 .dup-row input {
   width: 16px;
   height: 16px;

@@ -29,6 +29,19 @@ const answer = (count: number) => ({
     : [],
 });
 
+const many = () => {
+  const account = (accountId: string, from: number) => ({
+    accountId,
+    from: "2030-01-01",
+    to: "2030-12-01",
+    pairs: Array.from({ length: 84 }, (_, i) => pair(from + i)),
+    tied: from ? [pair(900), pair(901)] : [],
+  });
+  return { totalCents: 0, groups: [account("checking", 0), account("card1", 84)] };
+};
+
+const figures = (page: Page) => page.locator(".dup-bar .value");
+const groupBoxes = (page: Page) => page.locator(".dup h3 input");
 const rows = (page: Page) => page.locator(".dup-row");
 const mergeButton = (page: Page) => page.getByRole("button", { name: /^Merge \d+$/ });
 const boxes = (page: Page) => page.locator(".dup-row input");
@@ -47,6 +60,18 @@ const fits = (page: Page) =>
       page: document.documentElement.scrollWidth <= width,
       clipped: clipped.map((el) => `${el.className} ${el.textContent}`),
     };
+  });
+
+const uncovered = (page: Page) =>
+  page.evaluate(() => {
+    const top = (el: Element) => {
+      const box = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return el.contains(hit);
+    };
+    const button = document.querySelector(".dup-bar .btn");
+    const last = [...document.querySelectorAll(".dup-row")].at(-1);
+    return { button: !!button && top(button), lastRow: !!last && top(last) };
   });
 
 export const defineDuplicatesTests = (engine: string) => {
@@ -70,7 +95,9 @@ export const defineDuplicatesTests = (engine: string) => {
       await mergeButton(page).click();
       await expect(page.locator(".toast")).toContainText("Merged 4 duplicates");
       await expect(rows(page)).toHaveCount(2);
-      await expect(page.locator(".dup-bar .value").first()).toHaveText("1");
+      await expect(page.locator(".dup-bar .value")).toHaveText(["0", "$0"]);
+      await expect(mergeButton(page)).toHaveText("Merge 0");
+      await expect(mergeButton(page)).toBeDisabled();
 
       await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
       await expect(rows(page)).toHaveCount(6);
@@ -216,6 +243,52 @@ export const defineDuplicatesTests = (engine: string) => {
     });
 
     for (const width of [1440, 390, 320]) {
+      test(`168 rows keep the figures and Merge with the list at ${width}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 });
+        let sent = 0;
+        await openLive(page, ROUTE, {
+          "GET /api/duplicates": (r) => r.fulfill({ json: sent ? answer(0) : many() }),
+          "POST /api/duplicates/merge": (r) => {
+            sent = r.request().postDataJSON().pairs.length;
+            return respond(200, { changeId: "c" })(r);
+          },
+        });
+        await expect(rows(page)).toHaveCount(170);
+        await expect(figures(page)).toHaveText(["168", "$15,708"]);
+        await expect(groupBoxes(page)).toHaveCount(2);
+
+        const first = groupBoxes(page).first();
+        await first.click();
+        await expect(figures(page).first()).toHaveText("84");
+        await expect(mergeButton(page)).toHaveText("Merge 84");
+        await first.click();
+        await expect(figures(page).first()).toHaveText("168");
+        await first.focus();
+        await page.keyboard.press("Space");
+        await expect(mergeButton(page)).toHaveText("Merge 84");
+        await page.keyboard.press("Space");
+        await expect(mergeButton(page)).toHaveText("Merge 168");
+
+        await boxes(page).first().click();
+        await expect(first).toHaveJSProperty("indeterminate", true);
+        await expect(figures(page).first()).toHaveText("167");
+        await first.click();
+        await expect(first).toBeChecked();
+        await expect(first).toHaveJSProperty("indeterminate", false);
+
+        await boxes(page).last().scrollIntoViewIfNeeded();
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await expect(mergeButton(page)).toBeInViewport({ ratio: 1 });
+        expect(await uncovered(page)).toEqual({ button: true, lastRow: true });
+        await boxes(page).last().focus();
+        await page.keyboard.press("Space");
+        await expect(mergeButton(page)).toHaveText("Merge 169");
+        await page.keyboard.press("Space");
+        await mergeButton(page).click();
+        await expect(page.locator(".toast")).toContainText("Merged 168 duplicates");
+        expect(sent).toBe(168);
+      });
+
       test(`nothing is clipped at ${width}`, async ({ page }) => {
         await page.setViewportSize({ width, height: 800 });
         await openDemo(page, ROUTE);

@@ -32,7 +32,7 @@ describe("duplicates view", () => {
 
   it("selects sure pairs, never tied ones, until chosen", () => {
     const view = duplicatesView(found([pair("a", -1), pair("b", -1)], [pair("t", -1)]), true);
-    expect(selectedDuplicates(view, new Map()).map((p) => p.removeId)).toEqual([
+    expect(selectedDuplicates(view, new Map(), true).refs.map((p) => p.removeId)).toEqual([
       "monarch:a",
       "monarch:b",
     ]);
@@ -40,22 +40,35 @@ describe("duplicates view", () => {
       ["monarch:a", false],
       ["monarch:t", true],
     ]);
-    expect(selectedDuplicates(view, choices).map((p) => p.removeId)).toEqual([
+    expect(selectedDuplicates(view, choices, true).refs.map((p) => p.removeId)).toEqual([
       "monarch:b",
       "monarch:t",
     ]);
   });
 
+  it("totals the ticked rows as each one shows", () => {
+    const view = duplicatesView(found([pair("a", -140), pair("b", -140)], [pair("t", -940)]), true);
+    const choices = new Map([
+      ["monarch:a", false],
+      ["monarch:t", true],
+    ]);
+    expect(selectedDuplicates(view, choices, true).totalCents).toBe(-1_000);
+    expect(selectedDuplicates(view, choices, false).totalCents).toBe(-1_080);
+  });
+
   it("keeps an unticked pair unticked when it turns tied", () => {
     const view = duplicatesView(found([], [pair("a", -1)]), true);
-    expect(selectedDuplicates(view, new Map([["monarch:a", false]]))).toEqual([]);
+    expect(selectedDuplicates(view, new Map([["monarch:a", false]]), true)).toEqual({
+      refs: [],
+      totalCents: 0,
+    });
   });
 
   it("selects no more than one merge can take", () => {
     const many = Array.from({ length: MAX_MERGE_PAIRS + 5 }, (_, i) => pair(`${i}`, -100));
-    expect(selectedDuplicates(duplicatesView(found(many), true), new Map())).toHaveLength(
-      MAX_MERGE_PAIRS,
-    );
+    const picked = selectedDuplicates(duplicatesView(found(many), true), new Map(), true);
+    expect(picked.refs).toHaveLength(MAX_MERGE_PAIRS);
+    expect(picked.totalCents).toBe(-100 * MAX_MERGE_PAIRS);
   });
 
   it("drops merged pairs and empty accounts", () => {

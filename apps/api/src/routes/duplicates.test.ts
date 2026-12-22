@@ -412,6 +412,20 @@ describe("statement imports", () => {
     expect(group?.pairs.map((p) => p.removeId)).toEqual(["import:s:0"]);
     expect(group?.tied).toEqual([]);
   });
+
+  it("covers nothing between two statement ranges", async () => {
+    const s = await setup([
+      bank("gap", "2030-03-15", { amountCents: -800 }),
+      bank("end", "2030-04-30", { amountCents: -1 }),
+      hand("gap", "2030-03-15", { amountCents: -800 }),
+    ]);
+    await statement(s, "2030-02-01", "2030-02-28");
+    await statement(s, "2030-04-01", "2030-04-30");
+    expect((await s.list()).groups).toEqual([]);
+    expect((await s.merge([["plaid:gap", "manual:gap"]])).status).toBe(409);
+    await statement(s, "2030-03-01", "2030-03-31");
+    expect((await s.list()).groups[0]?.tied).toHaveLength(1);
+  });
 });
 
 describe("pairs at the edge of the imported days", () => {
