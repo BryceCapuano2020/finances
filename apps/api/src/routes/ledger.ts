@@ -1,9 +1,7 @@
 import {
   deleteTransactions,
-  mayNeverPost,
   type SourceName,
   splitTransaction,
-  tagUnposted,
   todayIso,
   updateTransaction,
   updateTransactions,
@@ -85,8 +83,7 @@ export const ledgerRoutes = (store: () => OverridableLedger) => {
       offset,
       ...(before ? { before } : {}),
     });
-    if (!rows.some(mayNeverPost)) return c.json(rows);
-    return c.json(tagUnposted(rows, await ledger.snapshot("0000-01-01", "9999-12-31")));
+    return c.json(rows);
   });
 
   const refusal = (outcome: { code: string; message: string }) =>

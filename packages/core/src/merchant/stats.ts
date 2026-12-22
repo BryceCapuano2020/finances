@@ -123,10 +123,10 @@ export const merchantVersusUsual = (
   today: IsoDate,
 ): VersusUsual => {
   const never = neverPostedIds(snapshot);
-  const rows = pinUnposted(snapshot).transactions.filter((t) => !never.has(t.id));
+  const rows = snapshot.transactions.filter((t) => !never.has(t.id));
   const mine = ofMerchant(rows, name);
   const cmp = comparePeriod(
-    { ...snapshot, transactions: mine },
+    { ...pinUnposted(snapshot), transactions: mine },
     periodOf("month", `${monthOf(today)}-01`),
     today,
     "usual",

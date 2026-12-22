@@ -265,7 +265,9 @@ describe("one figure for a never posted charge", () => {
     const listed = (await (
       await ledgerRoutes(() => f.ledger).request("/transactions?account=card")
     ).json()) as Transaction[];
+    const loaded = await f.ledger.snapshot(day(15), "9999-12-31");
     return {
+      loaded,
       figures: {
         total: spending.total_cents,
         breakdown: spending.breakdown,
@@ -284,8 +286,10 @@ describe("one figure for a never posted charge", () => {
     expect(held.rows.find((r) => r.id === "monarch:hold")?.count_as_spending).toBe(false);
   });
 
-  it("is tagged on a row the list pages in", async () => {
-    const { listed } = await answers(true);
-    expect(listed.filter((t) => t.neverPosted).map((t) => t.id)).toEqual(["monarch:hold"]);
+  it("is judged by the browser on a row the list pages in", async () => {
+    const { listed, loaded } = await answers(true);
+    expect(loaded.transactions.map((t) => t.id)).toEqual(["plaid:last"]);
+    const never = neverPostedIds(loaded);
+    expect(listed.filter((t) => never.has(t.id)).map((t) => t.id)).toEqual(["monarch:hold"]);
   });
 });

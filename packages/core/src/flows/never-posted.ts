@@ -1,6 +1,6 @@
 import { isTransfer } from "../categorize/category-kind.ts";
 import { addDays } from "../dates.ts";
-import type { Snapshot, Transaction } from "../domain.ts";
+import type { IsoDate, Snapshot, Transaction } from "../domain.ts";
 import { pairRows } from "../sync/pair-rows.ts";
 import { BANK_ID_PREFIX, type MatchableRow } from "../sync/types.ts";
 import { perSnapshot } from "./memo.ts";
@@ -24,9 +24,9 @@ const waiting = (t: Transaction): boolean =>
   !t.splits?.length &&
   t.id.startsWith(IMPORTED_ID_PREFIX);
 
-const chargesAndRefunds = (snapshot: Snapshot): Transaction[] => {
+const chargesAndRefunds = (snapshot: Snapshot, rows: Transaction[]): Transaction[] => {
   const categories = new Map(snapshot.categories.map((c) => [c.id, c]));
-  return snapshot.transactions.filter((t) => {
+  return rows.filter((t) => {
     if (!waiting(t)) return false;
     const category = categories.get(t.categoryId ?? "");
     return !isTransfer(category) && (t.amountCents < 0 || category?.kind !== "income");
@@ -59,48 +59,75 @@ const unposted = (rows: Transaction[], account: Transaction[], taken: ReadonlySe
   return due.filter((t) => !paired.has(t.id)).map((t) => t.id);
 };
 
-export const neverPostedIds = perSnapshot((snapshot: Snapshot): Set<string> => {
+const judgedIds = perSnapshot((snapshot: Snapshot): Set<string> => {
   const live = new Set(
     snapshot.accounts.filter((a) => a.source === "plaid" && !a.closedOn).map((a) => a.id),
   );
   const linked = linkedByOwner(snapshot);
   const taken = new Set(snapshot.mergedKeepIds);
-  const candidates = chargesAndRefunds(snapshot).filter(
+  const rows = [...snapshot.transactions, ...(snapshot.evidence ?? [])];
+  const open = chargesAndRefunds(snapshot, rows).filter(
     (t) => live.has(t.accountId) && !linked.has(t.id),
   );
-  const open = candidates.filter((t) => t.neverPosted !== true);
-  const found = [...new Set(open.map((t) => t.accountId))].flatMap((id) =>
-    unposted(
-      open.filter((t) => t.accountId === id),
-      snapshot.transactions.filter((t) => t.accountId === id),
-      taken,
+  return new Set(
+    [...new Set(open.map((t) => t.accountId))].flatMap((id) =>
+      unposted(
+        open.filter((t) => t.accountId === id),
+        rows.filter((t) => t.accountId === id),
+        taken,
+      ),
     ),
   );
-  const unjudged = new Set(open.filter((t) => t.neverPosted === undefined).map((t) => t.id));
-  return new Set([
-    ...candidates.filter((t) => t.neverPosted === true).map((t) => t.id),
-    ...found.filter((id) => unjudged.has(id)),
-  ]);
 });
 
-export const isNeverPosted = (snapshot: Snapshot, t: Transaction): boolean =>
-  neverPostedIds(snapshot).has(t.id) ||
-  (t.neverPosted === true && t.countAsSpending === undefined && !t.splits?.length);
+export const neverPostedIds = (snapshot: Snapshot): ReadonlySet<string> =>
+  snapshot.unpostedIds ?? judgedIds(snapshot);
 
-export const tagUnposted = (rows: Transaction[], snapshot: Snapshot): Transaction[] => {
-  const never = neverPostedIds(snapshot);
-  return rows.map((t) => (never.has(t.id) ? { ...t, neverPosted: true } : t));
-};
+export const isNeverPosted = (snapshot: Snapshot, t: Transaction): boolean =>
+  neverPostedIds(snapshot).has(t.id);
 
 export const mayNeverPost = waiting;
 
-export const pinUnposted = perSnapshot((snapshot: Snapshot): Snapshot => {
-  if (!snapshot.transactions.some(waiting)) return snapshot;
-  const never = neverPostedIds(snapshot);
-  return {
-    ...snapshot,
-    transactions: snapshot.transactions.map((t) =>
-      waiting(t) ? { ...t, neverPosted: never.has(t.id) } : t,
-    ),
-  };
-});
+export const pinUnposted = (snapshot: Snapshot): Snapshot =>
+  snapshot.evidence || snapshot.transactions.some(waiting)
+    ? { ...snapshot, unpostedIds: neverPostedIds(snapshot) }
+    : snapshot;
+
+const chains = (rows: Transaction[]): Transaction[][] => {
+  const found: Transaction[][] = [];
+  const open = new Map<number, Transaction[]>();
+  for (const t of [...rows].sort((a, b) => a.date.localeCompare(b.date))) {
+    const chain = open.get(t.amountCents);
+    const last = chain?.at(-1);
+    if (chain && last && t.date <= addDays(last.date, POST_DAYS)) chain.push(t);
+    else {
+      const next = [t];
+      open.set(t.amountCents, next);
+      found.push(next);
+    }
+  }
+  return found;
+};
+
+export const postingEvidence = (full: Snapshot, from: IsoDate): Transaction[] => {
+  const pending = (t: Transaction) => t.pending && t.id.startsWith(IMPORTED_ID_PREFIX);
+  const accounts = new Set(full.transactions.filter(pending).map((t) => t.accountId));
+  const reach = addDays(from, -POST_DAYS);
+  return [...accounts].flatMap((id) => {
+    const rows = full.transactions.filter(
+      (t) =>
+        t.accountId === id &&
+        (t.id.startsWith(BANK_ID_PREFIX) || t.id.startsWith(IMPORTED_ID_PREFIX)),
+    );
+    const bank = rows
+      .filter((t) => t.id.startsWith(BANK_ID_PREFIX))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const needed = new Set([
+      ...[bank[0], bank.findLast((t) => t.date < from)].flatMap((t) => t ?? []),
+      ...chains(rows)
+        .filter((chain) => chain.some(pending) || (chain.at(-1)?.date ?? "") >= reach)
+        .flat(),
+    ]);
+    return [...needed].filter((t) => t.date < from);
+  });
+};

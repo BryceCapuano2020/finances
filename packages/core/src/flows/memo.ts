@@ -10,6 +10,8 @@ const inputsOf = (snapshot: Snapshot): readonly unknown[] => [
   snapshot.rejectedPairIds,
   snapshot.paybackLinks,
   snapshot.older,
+  snapshot.evidence,
+  snapshot.mergedKeepIds,
   snapshot.rules,
   snapshot.rules?.length,
 ];

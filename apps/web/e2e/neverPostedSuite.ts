@@ -1,5 +1,7 @@
+import { windowed } from "@finances/core";
 import { expect, type Page, type Route, test } from "@playwright/test";
 import { demoSnapshot } from "../src/fixtures.ts";
+import { pick } from "./helpers.ts";
 import { openLive } from "./liveApi.ts";
 
 const SIZES = [
@@ -96,6 +98,7 @@ const figures = async (page: Page, held: boolean) => {
   }
 
   await page.goto(`/#/spending/merchant/${encodeURIComponent("Harbor Fuel Hold")}`);
+  await page.mouse.move(0, 0);
   const merchant = await text(".obj-page .obj-figure .value");
   const chart = await page
     .locator('.obj-chart-wrap [aria-label^="Dec "]')
@@ -111,7 +114,37 @@ const figures = async (page: Page, held: boolean) => {
   return { calendar, dayList, list, merchant, chart, category: categoryFigure };
 };
 
+const loadedYear = () => {
+  const whole = withHold();
+  const moved = whole.categories.find((c) => c.kind === "transfer")?.id ?? "";
+  const earlier = whole.transactions.find((t) => t.id === "plaid:earlier");
+  if (!earlier) throw new Error("no earlier bank row");
+  const full = {
+    ...whole,
+    transactions: [
+      ...whole.transactions.map((t) => (t.id === HOLD ? { ...t, categoryId: moved } : t)),
+      { ...earlier, id: "plaid:long-ago", date: "2020-01-01" },
+    ],
+  };
+  return windowed(full as never, "2026-01-01");
+};
+
 export const defineNeverPostedTests = () => {
+  test("a charge refiled out of transfers is tagged without a reload", async ({ page }) => {
+    const snapshot = loadedYear();
+    await openLive(page, "/spending/transactions", {
+      "GET /api/snapshot": (r) => r.fulfill({ json: snapshot }),
+      "GET /api/transactions": (r) => r.fulfill({ json: snapshot.transactions }),
+      [`PATCH /api/transactions/${HOLD}`]: (r: Route) => r.fulfill({ json: {} }),
+    });
+    const row = page.locator(`.tx-block[data-tx-id="${HOLD}"]`);
+    const tag = row.getByText("Never posted", { exact: true });
+    await row.locator(".tx-main").click();
+    await expect(tag).toHaveCount(0);
+    await pick(page.locator(".drawer"), "Category", "Restaurants");
+    await expect(tag).toHaveCount(1);
+  });
+
   test("a never posted charge changes no figure on any screen", async ({ page, context }) => {
     const without = await figures(page, false);
     const other = await context.newPage();

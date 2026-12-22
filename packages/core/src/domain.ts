@@ -69,7 +69,6 @@ export interface Transaction {
   splits?: SplitLine[];
   splitOf?: string;
   reviewed: boolean;
-  neverPosted?: boolean;
 }
 
 export interface SplitLine {
@@ -274,6 +273,8 @@ export interface Snapshot {
   rejectedPairIds?: string[];
   paybackLinks?: PaybackLink[];
   mergedKeepIds?: string[];
+  evidence?: Transaction[];
+  unpostedIds?: ReadonlySet<string>;
   tags?: Tag[];
   budgetSettings?: BudgetSettings;
   bufferTargetCents?: Cents;
