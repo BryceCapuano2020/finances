@@ -66,6 +66,8 @@ holding_remote=false
 remote_lock_ttl="${MERGE_LOCK_TTL:-600}"
 heartbeat_pid=""
 merge_id="${MERGE_HOST:-$(hostname)}-$$-$(date +%s)"
+shadow_branch=""
+shadowed_sha=""
 
 copy_tree() {
   cp -cR "$1" "$2" 2>/dev/null || { rm -rf "$2"; cp -R "$1" "$2"; }
@@ -614,7 +616,7 @@ wait_for_load() {
   done
 }
 
-stage() {
+test_batch() {
   attempt=$((attempt + 1))
   logbase="$logmain-try$attempt"
   [ "$attempt" -gt 1 ] || wait_for_load
@@ -654,6 +656,49 @@ stage() {
   done
   echo "Playwright traces: $logbase.results" >&2
   return 1
+}
+
+# Shadow mode copies each batch to a temporary branch so the CI workflow tests it too.
+# Its result is only recorded. Nothing here may change what the lane decides.
+shadow_push() {
+  shadow_branch=""
+  [ -n "${MERGE_SHADOW:-}" ] && ! $dry || return 0
+  local branch sha
+  sha="$(git -C "$work" rev-parse HEAD)"
+  [ "$sha" != "$shadowed_sha" ] || return 0
+  shadowed_sha="$sha"
+  install >/dev/null 2>&1 || return 0
+  branch="shadow/$(date -u +%Y%m%d-%H%M%S)-$RANDOM"
+  timeout 180 git -C "$work" push -q origin "HEAD:refs/heads/$branch" >/dev/null 2>&1 || { echo "Shadow: could not push $branch."; return 0; }
+  shadow_branch="$branch"
+}
+
+shadow_record() {
+  [ -n "$shadow_branch" ] || return 0
+  local file="shadow/${shadow_branch#shadow/}.txt" i
+  {
+    mkdir -p "$verify_dir/shadow"
+    {
+      echo "branch: $shadow_branch"
+      echo "sha: $(git -C "$work" rev-parse HEAD)"
+      echo "base: $base"
+      echo "prs: $(for i in "${kept[@]}"; do printf '%s ' "${prs[$i]}"; done | sed 's/ $//')"
+      echo "lane: $([ "$1" -eq 0 ] && echo pass || echo fail)"
+      echo "failed: $( (tr '\n' ' ' <"$logbase.failed") 2>/dev/null | sed 's/ $//' | grep . || echo none)"
+      echo "seconds: $2"
+    } >"$verify_dir/$file"
+    git -C "$verify_dir" add "$file" && git -C "$verify_dir" commit -qm "shadow: $shadow_branch" &&
+      git -C "$verify_dir" pull -q --rebase && git -C "$verify_dir" push -q
+  } >/dev/null 2>&1 || true
+}
+
+stage() {
+  local code=0 started
+  shadow_push || true
+  started=$SECONDS
+  test_batch || code=$?
+  shadow_record "$code" $((SECONDS - started)) || true
+  return "$code"
 }
 
 merge_kept() {
