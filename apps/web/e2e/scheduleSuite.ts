@@ -238,6 +238,42 @@ export const defineScheduleTests = (engine: string) => {
       await expect(rowOf(page, "Car Tax")).toHaveCount(0);
     });
 
+    test("leaves the date of a stopped bill empty and saves it as it is", async ({ page }) => {
+      const sent: unknown[] = [];
+      await openLive(page, ROUTE, {
+        "GET /api/schedule": serve(viewOf()),
+        "PATCH /api/schedule/r-cable": (r) => {
+          sent.push(r.request().postDataJSON());
+          return respond(200, { changeId: "c1" })(r);
+        },
+      });
+      const date = panel(page).getByLabel("Next date");
+      await button(page, "Edit Harbor Cable").click();
+      await expect(date).toHaveValue("");
+      await panel(page).getByLabel("Name").fill("Harbor TV");
+      await save(page).click();
+      await expect(panel(page)).toHaveCount(0);
+      expect(sent).toEqual([{ name: "Harbor TV" }]);
+
+      await button(page, "Edit Harbor Cable").click();
+      await pick(page, "How often", "Yearly");
+      await save(page).click();
+      await expect(panel(page).getByRole("alert")).toHaveText("Next date is needed");
+      expect(sent).toHaveLength(1);
+      await date.fill("2027-02-05");
+      await save(page).click();
+      await expect(panel(page)).toHaveCount(0);
+      expect(sent[1]).toMatchObject({ anchor: "2027-02-05", cadence: { every: "month" } });
+    });
+
+    test("saving a stopped bill unchanged confirms it without a date", async ({ page }) => {
+      await open(page, ROUTE);
+      await button(page, "Edit Harbor Cable").click();
+      await expect(panel(page).getByLabel("Next date")).toHaveValue("");
+      await save(page).click();
+      await expect(page.locator(".toast")).toContainText("Confirmed Harbor Cable");
+    });
+
     test("ending one that has not started says when it ends", async ({ page }) => {
       await open(page, ROUTE);
       await button(page, "Edit Maple Property Mgmt").click();
@@ -440,6 +476,7 @@ export const defineScheduleTests = (engine: string) => {
       await expect(panel(page).getByRole("alert")).toHaveText("How often is needed");
       expect(sent).toEqual([]);
       await pick(page, "How often", "Yearly");
+      await panel(page).getByLabel("Next date").fill("2027-02-05");
       await save(page).click();
       await expect(panel(page)).toHaveCount(0);
       expect(sent).toEqual([expect.objectContaining({ cadence: expect.anything() })]);

@@ -18,7 +18,7 @@ export interface Draft {
   amount: string;
   varies: boolean;
   choice: CadenceChoice | "";
-  next: IsoDate;
+  next: IsoDate | "";
   second: MonthDay;
   accountId: string | null;
   categoryId: string | null;
@@ -40,7 +40,7 @@ export const draftOf = (row: ScheduleRow | null, today: IsoDate): Draft => {
       endsOn: "",
     };
   const { entry } = row;
-  const next = row.nextDue ?? entry.anchor;
+  const next = row.nextDue ?? "";
   return {
     kind: entry.kind,
     name: entry.name,
@@ -48,26 +48,29 @@ export const draftOf = (row: ScheduleRow | null, today: IsoDate): Draft => {
     varies: entry.amountVaries,
     choice: choiceOf(entry.cadence) ?? "",
     next,
-    second: secondDayOf(entry.cadence, next),
+    second: secondDayOf(entry.cadence, next || entry.anchor),
     accountId: entry.accountId,
     categoryId: entry.categoryId,
     endsOn: entry.endsOn ?? "",
   };
 };
 
-const fieldsOf = (draft: Draft, cents: number, row: ScheduleRow | null): ScheduleInput => ({
-  kind: draft.kind,
-  name: draft.name.trim(),
-  amountCents: signedFor(draft.kind, cents),
-  amountVaries: draft.varies,
-  ...(draft.choice && {
-    cadence: cadenceFrom(draft.choice, draft.next, draft.second, row?.entry.cadence),
-  }),
-  anchor: draft.next,
-  accountId: draft.accountId,
-  categoryId: draft.categoryId,
-  endsOn: draft.endsOn || null,
-});
+const fieldsOf = (draft: Draft, cents: number, row: ScheduleRow | null): ScheduleInput => {
+  const date = draft.next || (row?.entry.anchor as IsoDate);
+  return {
+    kind: draft.kind,
+    name: draft.name.trim(),
+    amountCents: signedFor(draft.kind, cents),
+    amountVaries: draft.varies,
+    ...(draft.choice && {
+      cadence: cadenceFrom(draft.choice, date, draft.second, row?.entry.cadence),
+    }),
+    anchor: date,
+    accountId: draft.accountId,
+    categoryId: draft.categoryId,
+    endsOn: draft.endsOn || null,
+  };
+};
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -92,14 +95,15 @@ export const inputOf = (
   if (!draft.choice) return { error: "How often is needed" };
   const fields = fieldsOf(draft, Math.abs(cents), row);
   if (!row && !/[\p{L}\p{N}]/u.test(draft.name)) return { error: "Name needs a letter or number" };
-  if (!row) return endsEarly(draft, draft.next) ?? { input: fields };
+  if (!row) return endsEarly(draft, fields.anchor as IsoDate) ?? { input: fields };
   const was = draftOf(row, today);
   const before = fieldsOf(was, Math.abs(dollarsToCents(was.amount) ?? 0), row);
   const changed = new Set(
     (Object.keys(fields) as (keyof ScheduleInput)[]).filter((k) => !same(fields[k], before[k])),
   );
+  if (changed.has("cadence") && !draft.next) return { error: "Next date is needed" };
   if (changed.has("cadence") || changed.has("anchor")) changed.add("cadence").add("anchor");
-  const anchor = changed.has("anchor") ? draft.next : row.entry.anchor;
+  const anchor = changed.has("anchor") ? (fields.anchor as IsoDate) : row.entry.anchor;
   const early = changed.has("endsOn") || changed.has("anchor") ? endsEarly(draft, anchor) : null;
   return early ?? { input: Object.fromEntries([...changed].map((k) => [k, fields[k]])) };
 };
