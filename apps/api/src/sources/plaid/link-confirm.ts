@@ -14,7 +14,7 @@ import { emitFor } from "../../telemetry/context.ts";
 import { relatedIds } from "./bank-rows.ts";
 import type { PlaidApi } from "./client.ts";
 import type { PlaidItem, PlaidItems } from "./items.ts";
-import { type AccountPlan, fetchItem, monarchAccounts, planAccount } from "./link-preview.ts";
+import { type AccountPlan, fetchItem, openEarlierAccounts, planAccount } from "./link-preview.ts";
 import { syncRuns } from "./runs.ts";
 import { syncItemTransactions } from "./sync-item.ts";
 import { itemRun, syncLedger, toBankAccounts } from "./writes.ts";
@@ -147,7 +147,7 @@ const planSteps = async (
     return { ok: false, error: "Undo the earlier link in Activity, then Confirm" };
   const fetched = await fetchItem(deps.api, item, deps.now);
   if (!fetched.historyReady) return { ok: false, error: "History is still loading" };
-  const open = new Map((await monarchAccounts(deps.db)).map((m) => [m.id, m]));
+  const open = new Map((await openEarlierAccounts(deps.db)).map((m) => [m.id, m]));
   const picks = fetched.accounts.map((a) => chosen(body.matches[a.id], open));
   if (picks.includes(false)) return { ok: false, error: "Unknown Monarch account" };
   const taken = picks.filter((p): p is string => typeof p === "string");

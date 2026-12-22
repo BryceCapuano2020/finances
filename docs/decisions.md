@@ -375,3 +375,7 @@ Match Monarch for now.
 
 - A bill with no payment shows Unpaid before its due date and Late after it. The status is never blank.
 - The Bills header counts paid per category up to its plan, so paid is a part of the total.
+
+## A removed bank connected again (2026-12-21, job I)
+
+- Linking offers the accounts of a removed connection, matched like imported accounts. Confirm moves their history to the new account, so nothing counts twice.

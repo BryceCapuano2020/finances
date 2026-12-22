@@ -61,25 +61,24 @@ export const fetchItem = async (api: PlaidApi, item: PlaidItem, now: Date): Prom
   };
 };
 
-export const monarchAccounts = async (db: D1Database): Promise<MatchableAccount[]> =>
+// Accounts whose history a new link can take over: imported ones, and ones left closed when
+// their connection was removed.
+const EARLIER = `SELECT id, name, institution, type, mask, balance_cents FROM accounts
+  WHERE (source = 'monarch' OR (source = 'plaid' AND closed_on IS NOT NULL
+    AND id NOT IN (SELECT account_id FROM plaid_item_accounts)))`;
+
+export const openEarlierAccounts = async (db: D1Database): Promise<MatchableAccount[]> =>
   (
     await db
       .prepare(
-        `SELECT id, name, institution, type, mask, balance_cents FROM accounts
-         WHERE source = 'monarch' AND closed_on IS NULL
+        `${EARLIER} AND (source = 'plaid' OR closed_on IS NULL)
            AND id NOT IN (SELECT monarch_account_id FROM plaid_account_links WHERE monarch_account_id IS NOT NULL)`,
       )
       .all<MatchableAccount>()
   ).results;
 
-export const allMonarchAccounts = async (db: D1Database): Promise<MatchableAccount[]> =>
-  (
-    await db
-      .prepare(
-        "SELECT id, name, institution, type, mask, balance_cents FROM accounts WHERE source = 'monarch'",
-      )
-      .all<MatchableAccount>()
-  ).results;
+export const allEarlierAccounts = async (db: D1Database): Promise<MatchableAccount[]> =>
+  (await db.prepare(EARLIER).all<MatchableAccount>()).results;
 
 const linkedMonarch = async (db: D1Database, plaidIds: string[]) =>
   new Map(
@@ -217,7 +216,7 @@ export const reviewLink = async (api: PlaidApi, db: D1Database, item: PlaidItem,
     db,
     fetched.accounts.map((a) => a.id),
   );
-  const open = await monarchAccounts(db);
+  const open = await openEarlierAccounts(db);
   const candidates = [...open, ...linked.values()];
   const byId = new Map(candidates.map((m) => [m.id, m]));
   const matches = matchAccounts(fetched.accounts.map(matchable), open);
