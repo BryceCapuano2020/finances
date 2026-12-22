@@ -86,7 +86,12 @@ describe("the balance an imported statement sets", () => {
   });
 
   it("sets it when the ledger already holds every row", () => {
-    const held = { id: "monarch:1", date: "2030-10-09", amount_cents: -300_000, description: "Rent" };
+    const held = {
+      id: "monarch:1",
+      date: "2030-10-09",
+      amount_cents: -300_000,
+      description: "Rent",
+    };
     expect(balanceSet({ existing: [held] })).toBe(200_000);
   });
 

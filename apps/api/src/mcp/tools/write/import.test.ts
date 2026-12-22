@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { writeFixture } from "../../../../test/mcp/write-fixture.ts";
+import { changeLog } from "../../../db/changes/capture.ts";
+import { byKey } from "../../../db/changes/index.ts";
 
 const statement = {
   account: "a3",
@@ -132,15 +134,59 @@ describe("import_statement", () => {
     expect(await balanceOf(f, "a3")).toBe(start);
   });
 
-  it("leaves the account balance alone for an older statement", async () => {
-    const f = await writeFixture();
-    await f.db
+  const syncedToday = (db: D1Database) =>
+    db
       .prepare(
-        "INSERT INTO account_balances (account_id, date, balance_cents) VALUES ('a3', '2030-03-01', 7700)",
+        "INSERT INTO account_balances (account_id, date, balance_cents) VALUES ('a3', '2030-02-01', 7700)",
       )
       .run();
-    const start = await balanceOf(f, "a3");
+
+  // A sync writes a balance row dated today for every open account.
+  it("sets the balance although a sync has written a later balance row", async () => {
+    const f = await writeFixture();
+    await syncedToday(f.db);
     expect((await f.call("import_statement", statement)).ok).toBe(true);
-    expect(await balanceOf(f, "a3")).toBe(start);
+    expect(await balanceOf(f, "a3")).toBe(5_000);
+  });
+
+  it("leaves the account balance alone for an older statement", async () => {
+    const f = await writeFixture();
+    expect((await f.call("import_statement", statement)).ok).toBe(true);
+    const older = {
+      ...statement,
+      start: "2029-12-01",
+      end: "2029-12-31",
+      closing_cents: 9_000,
+      rows: [{ date: "2029-12-15", amount_cents: -1_000, description: "Grocer" }],
+    };
+    expect((await f.call("import_statement", older)).ok).toBe(true);
+    expect(await balanceOf(f, "a3")).toBe(5_000);
+  });
+
+  const typeBalance = async (f: { db: D1Database }, at: string) => {
+    const log = changeLog(f.db, { kind: "user" }, () => at);
+    await log.write(
+      [byKey("accounts", "a3")],
+      [f.db.prepare("UPDATE accounts SET balance_cents = 1234 WHERE id = 'a3'")],
+    );
+  };
+
+  it.each([
+    ["2030-02-01T12:00:00Z", 1_234],
+    ["2030-01-31T12:00:00Z", 5_000],
+  ])("with a balance typed at %s the statement leaves %i", async (at, expected) => {
+    const f = await writeFixture();
+    await typeBalance(f, at);
+    expect((await f.call("import_statement", statement)).ok).toBe(true);
+    expect(await balanceOf(f, "a3")).toBe(expected);
+  });
+
+  it("does not take an undone import for a typed balance", async () => {
+    const f = await writeFixture();
+    const done = await f.call("import_statement", statement);
+    const id = done.ok ? done.value.change_id : null;
+    expect((await f.call("undo_change", { change_id: id })).ok).toBe(true);
+    expect((await f.call("import_statement", statement)).ok).toBe(true);
+    expect(await balanceOf(f, "a3")).toBe(5_000);
   });
 });

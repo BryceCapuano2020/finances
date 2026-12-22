@@ -1,11 +1,14 @@
-import { freshRows, importStatement, importStatementArgs } from "@finances/core";
+import { freshRows, importStatement, importStatementArgs, todayIso } from "@finances/core";
 import { ok } from "../../contract.ts";
 import { commandTool } from "../../plan/command-tool.ts";
 import { counted } from "../../rows.ts";
 import { accountsOf, reference, resolveOne } from "./refs.ts";
 
 type ImportInput = Parameters<typeof importStatement.plan>[1];
-type ImportArgs = Omit<ImportInput, "import_id" | "existing" | "newest_balance_date">;
+type ImportArgs = Omit<
+  ImportInput,
+  "import_id" | "existing" | "newest_statement_end" | "typed_balance_date"
+>;
 
 export const importStatementTool = commandTool<ImportArgs, ImportInput>({
   name: "import_statement",
@@ -17,12 +20,14 @@ export const importStatementTool = commandTool<ImportArgs, ImportInput>({
   async prepare(args, ctx) {
     const account = resolveOne(accountsOf(await reference(ctx)), args.account, "account");
     if (!account.ok) return account;
+    const typedAt = await ctx.ledger.balanceTypedAt(account.value);
     return ok({
       ...args,
       account: account.value,
       import_id: `import:${crypto.randomUUID()}`,
       existing: await ctx.ledger.statementRows(account.value, args.start, args.end),
-      newest_balance_date: await ctx.ledger.newestBalanceDate(account.value),
+      newest_statement_end: await ctx.ledger.newestStatementEnd(account.value),
+      typed_balance_date: typedAt && todayIso(new Date(typedAt), ctx.timeZone),
     });
   },
   summary: (_, __, input) => {

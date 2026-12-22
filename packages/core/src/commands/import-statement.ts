@@ -31,7 +31,8 @@ interface StatementImport {
   rows: StatementRow[];
   import_id: string;
   existing: LedgerRow[];
-  newest_balance_date: string | null;
+  newest_statement_end: string | null;
+  typed_balance_date: string | null;
 }
 
 const row: Args = {
@@ -54,7 +55,8 @@ const fields: Args = {
   ...importStatementArgs,
   import_id: { kind: "id" },
   existing: { kind: "list", of: { kind: "object", fields: { id: { kind: "id" }, ...row } } },
-  newest_balance_date: { kind: "date", nullable: true },
+  newest_statement_end: { kind: "date", nullable: true },
+  typed_balance_date: { kind: "date", nullable: true },
 };
 
 const matchable = (id: string, r: StatementRow): MatchableRow => ({
@@ -88,6 +90,11 @@ export const freshRows = (rows: StatementRow[], existing: LedgerRow[]) => {
   const held = new Set(pairs.map((p) => p.left.id));
   return left.filter((_, i) => !held.has(String(i)));
 };
+
+// Every sync writes a balance row dated today, so only other statements say how new this one is.
+const setsBalance = ({ end, newest_statement_end, typed_balance_date }: StatementImport) =>
+  (!newest_statement_end || end > newest_statement_end) &&
+  (!typed_balance_date || typed_balance_date <= end);
 
 const statementOf = (input: StatementImport): Statement => {
   const statement = {
@@ -134,7 +141,8 @@ export const importStatement: Command<StatementImport> = {
         hints: tie.hints.map((h) => ({ kind: h.kind, description: h.description })),
       });
     const fresh = freshRows(input.rows, input.existing);
-    if (!fresh.length) return { ok: true, plan: { ops: [] } };
+    const newest = setsBalance(input);
+    if (!fresh.length && !newest) return { ok: true, plan: { ops: [] } };
     const ids = fresh.map((_, i) => `${input.import_id}:${i}`);
     const inserts = fresh.map(
       (r, i): Op => ({
@@ -173,7 +181,6 @@ export const importStatement: Command<StatementImport> = {
         created_at: now,
       },
     };
-    const newest = !input.newest_balance_date || input.end >= input.newest_balance_date;
     const current: Op[] = newest
       ? [
           {
