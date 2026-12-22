@@ -72,7 +72,7 @@ describe("rollover older than the loaded window", () => {
   });
 
   it("adds nothing to a snapshot with no older rows", () => {
-    expect(windowed(loaded, "2025-12-01").older).toBeUndefined();
+    expect(windowed(full, "2025-07-01").older).toBeUndefined();
   });
 });
 
@@ -84,7 +84,9 @@ describe("rollover property: windowed history reads like full history", () => {
   const withinOneSide = (s: Snapshot): Snapshot => ({
     ...s,
     transferPairs: (s.transferPairs ?? []).filter((p) => side(s, p.outId) === side(s, p.inId)),
-    paybackLinks: (s.paybackLinks ?? []).filter((l) => side(s, l.chargeId) === side(s, l.paybackId)),
+    paybackLinks: (s.paybackLinks ?? []).filter(
+      (l) => side(s, l.chargeId) === side(s, l.paybackId),
+    ),
     // The finder pairs rows by amount too, so keep one sign of amount on the far side.
     transactions: s.transactions.filter((t) => t.date >= from || t.amountCents < 0),
   });

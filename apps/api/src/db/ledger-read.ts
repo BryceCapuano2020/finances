@@ -15,6 +15,7 @@ import {
   type SavedFilter,
   type Tag,
   type Transaction,
+  windowed,
 } from "@finances/core";
 import { investmentFlows } from "../sources/plaid/flows.ts";
 import { prices } from "../sources/tiingo/index.ts";
@@ -215,7 +216,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
       ] = await Promise.all([
         accounts(),
         allCategories(),
-        inWindow(from, to),
+        inWindow("0000-01-01", to),
         all(toBudgetLine, "SELECT * FROM budget_lines ORDER BY month, category_id"),
         all(
           toStream,
@@ -237,7 +238,7 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         readView(),
       ]);
       const { bufferTargetCents, ...stored } = storedSettings;
-      return {
+      const full = {
         asOf: to,
         accounts: accountRows,
         categories,
@@ -253,6 +254,8 @@ export const ledgerReads = (db: D1Database): LedgerReads => {
         ...view,
         ...(bufferTargetCents === undefined ? {} : { bufferTargetCents }),
       };
+      // Netting needs every row, so read them all and send the older ones as monthly totals.
+      return windowed(full, from);
     },
 
     async lastSync(source) {

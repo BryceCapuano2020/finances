@@ -10,6 +10,14 @@ export const scopeSnapshot = (
     ...snapshot,
     accounts: snapshot.accounts.filter((a) => allows(a.id)),
     transactions,
+    ...(snapshot.older
+      ? {
+          older: {
+            ...snapshot.older,
+            totals: snapshot.older.totals.filter((t) => allows(t.accountId)),
+          },
+        }
+      : {}),
     holdings: snapshot.holdings.filter((h) => allows(h.accountId)),
     recurring: snapshot.recurring.filter((r) => r.accountId === null || allows(r.accountId)),
     ...(snapshot.transferPairs
