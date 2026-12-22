@@ -403,7 +403,11 @@ export const Transactions = () => {
     const target = pending && document.querySelector(`[data-tx-id="${pending.id}"]`);
     if (!pending || !target) return;
     pendingNav.current = null;
+    // WebKit does not scroll to a row inside a skipped day box, so draw the box for the scroll.
+    const box = target.closest<HTMLElement>(".day-rows");
+    if (box) box.style.contentVisibility = "visible";
     target.scrollIntoView({ block: "nearest" });
+    if (box) box.style.contentVisibility = "";
     if (pending.focus)
       target.querySelector<HTMLElement>(".tx-main")?.focus({ preventScroll: true });
   };
