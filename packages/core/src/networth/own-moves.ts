@@ -132,7 +132,10 @@ export const ownMoves = <P extends NetWorthPoint>(
     const [out, into] = [shown(t.out), shown(t.into)];
     if (!out || !into) return [];
     return [
-      { out: left === false ? unlisted(out) : out, into: arrived === false ? unlisted(into) : into },
+      {
+        out: left === false ? unlisted(out) : out,
+        into: arrived === false ? unlisted(into) : into,
+      },
     ];
   });
   const removed = accounts
