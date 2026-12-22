@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatAxis,
   formatBalance,
+  formatBalanceAxis,
   formatCents,
   formatDollars,
   formatNet,
@@ -197,5 +198,16 @@ describe("parseMoneyInput", () => {
     expect(cents("10000000.01")).toEqual({ ok: false, error: "Too large" });
     expect(cents("99999999999")).toEqual({ ok: false, error: "Too large" });
     expect(cents("99999999999999999999")).toEqual({ ok: false, error: "Too large" });
+  });
+});
+
+describe("formatBalanceAxis", () => {
+  it("keeps the minus on a balance below zero", () => {
+    expect([-20000000, -250000, 0, 250000].map(formatBalanceAxis)).toEqual([
+      "-$200K",
+      "-$2.5K",
+      "$0",
+      "$2.5K",
+    ]);
   });
 });
