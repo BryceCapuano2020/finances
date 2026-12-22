@@ -1,0 +1,111 @@
+import { addDays, daysBetween } from "../dates.ts";
+import type { Cents, IsoDate, Transaction } from "../domain.ts";
+import { SETTLES_PERCENT, within } from "./amounts.ts";
+import { dueDates, windowDays } from "./cadence.ts";
+import { SHIFT_DAYS } from "./calendar.ts";
+import { normalizePayee, payeeMatches } from "./payee.ts";
+import type { ScheduleEntry } from "./types.ts";
+
+/** One charge, or all of one payer's deposits on one day. */
+interface Payment {
+  date: IsoDate;
+  parts: Transaction[];
+  cents: Cents;
+}
+
+export interface Candidate {
+  entry: ScheduleEntry;
+  dueOn: IsoDate;
+  payment: Payment;
+  byCategory: boolean;
+  /** More than 25 percent off the entry's amount. */
+  offAmount: boolean;
+  /** Another entry answers to the same payee. */
+  shared: boolean;
+  /** 0 for the entry whose amount is closest among those this payment could settle. */
+  rank: number;
+  distance: number;
+}
+
+const totalOf = (parts: Transaction[]): Cents => parts.reduce((sum, t) => sum + t.amountCents, 0);
+
+const sameSign = (entry: ScheduleEntry, t: Transaction) =>
+  Math.sign(t.amountCents) === Math.sign(entry.amountCents);
+
+const paymentsOf = (entries: ScheduleEntry[], rows: Transaction[]) => {
+  const groups = new Map<string, Transaction[]>();
+  for (const t of rows) {
+    const payer = entries.findIndex((e) => sameSign(e, t) && payeeMatches(e.payees, t));
+    const key = t.amountCents > 0 && payer >= 0 ? `${payer}|${t.date}` : t.id;
+    groups.set(key, [...(groups.get(key) ?? []), t]);
+  }
+  return [...groups.values()].map((parts) => ({
+    date: (parts[0] as Transaction).date,
+    parts,
+    cents: totalOf(parts),
+  }));
+};
+
+const entriesFor = (entries: ScheduleEntry[], payment: Payment) => {
+  const [first] = payment.parts as [Transaction];
+  const signed = entries.filter((e) => sameSign(e, first));
+  const named = signed.filter((e) => payeeMatches(e.payees, first));
+  if (named.length > 0) return { found: named, byCategory: false };
+  const inCategory = entries.filter((e) => e.categoryId === first.categoryId);
+  const [only] = inCategory;
+  const sole =
+    inCategory.length === 1 &&
+    only !== undefined &&
+    first.categoryId !== null &&
+    signed.includes(only) &&
+    within(payment.cents, only.amountCents, SETTLES_PERCENT);
+  return { found: sole ? [only] : [], byCategory: true };
+};
+
+const isRegular = (entry: ScheduleEntry, payment: Payment): boolean =>
+  [payment.cents, ...payment.parts.map((t) => t.amountCents)].some((cents) =>
+    within(cents, entry.amountCents, SETTLES_PERCENT),
+  );
+
+const sharesPayee = (entry: ScheduleEntry, entries: ScheduleEntry[]): boolean => {
+  const mine = new Set(entry.payees.map(normalizePayee));
+  return entries.some(
+    (other) =>
+      other.id !== entry.id &&
+      Math.sign(other.amountCents) === Math.sign(entry.amountCents) &&
+      other.payees.some((payee) => mine.has(normalizePayee(payee))),
+  );
+};
+
+const fits = (entry: ScheduleEntry, payment: Payment, dueOn: IsoDate, shared: boolean) => {
+  if (entry.amountCents > 0) {
+    const varied = entry.amountVaries && Math.abs(daysBetween(payment.date, dueOn)) <= SHIFT_DAYS;
+    return varied || isRegular(entry, payment);
+  }
+  const tooBig = Math.abs(payment.cents) * 4 > Math.abs(entry.amountCents) * 5;
+  return entry.amountVaries || !shared || !tooBig;
+};
+
+export const candidates = (entries: ScheduleEntry[], rows: Transaction[]): Candidate[] =>
+  paymentsOf(entries, rows).flatMap((payment) => {
+    const { found, byCategory } = entriesFor(entries, payment);
+    const off = (e: ScheduleEntry) => Math.abs(payment.cents - e.amountCents);
+    const closest = Math.min(...found.map(off));
+    return found.flatMap((entry) => {
+      const after = windowDays(entry.cadence);
+      const early = entry.amountCents > 0 ? Math.min(SHIFT_DAYS, after) : after;
+      const shared = sharesPayee(entry, entries);
+      return dueDates(entry, addDays(payment.date, -after), addDays(payment.date, early))
+        .filter((dueOn) => fits(entry, payment, dueOn, shared))
+        .map((dueOn) => ({
+          entry,
+          dueOn,
+          payment,
+          byCategory,
+          offAmount: !entry.amountVaries && !isRegular(entry, payment),
+          shared,
+          rank: off(entry) === closest ? 0 : 1,
+          distance: Math.abs(daysBetween(payment.date, dueOn)),
+        }));
+    });
+  });

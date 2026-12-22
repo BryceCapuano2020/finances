@@ -1,0 +1,85 @@
+import { addDays } from "../dates.ts";
+import type { IsoDate, Transaction } from "../domain.ts";
+import { SETTLES_PERCENT, within } from "./amounts.ts";
+import { cycleDays, dueDates, windowDays } from "./cadence.ts";
+import { SHIFT_DAYS } from "./calendar.ts";
+import { payeeMatches } from "./payee.ts";
+import { settle } from "./settle.ts";
+import type { Due, ProposedEdit, ScheduleEntry } from "./types.ts";
+
+const MISSED_TO_END = 3;
+const SAME_PRICE_PERCENT = 10;
+
+const priceChange = (
+  entry: ScheduleEntry,
+  dues: Due[],
+  dateOf: Map<string, IsoDate>,
+  today: IsoDate,
+): ProposedEdit | null => {
+  if (entry.amountVaries || entry.amountCents > 0) return null;
+  const paid = dues.filter((d) => d.payments.length > 0);
+  const latest = paid.at(-1);
+  if (!latest || latest.payments.length > 1) return null;
+  if (within(latest.paidCents, entry.amountCents, SETTLES_PERCENT)) return null;
+  // A smaller payment may be the first of two parts until its window has passed.
+  const waiting = today <= addDays(latest.dueOn, windowDays(entry.cadence));
+  if (latest.paidCents < Math.abs(entry.amountCents) && waiting) return null;
+  let first = latest;
+  for (const due of paid.slice(0, -1).reverse()) {
+    if (!within(due.paidCents, latest.paidCents, SAME_PRICE_PERCENT)) break;
+    first = due;
+  }
+  const since = dateOf.get(first.payments[0]?.transactionId ?? "") ?? today;
+  return { entryId: entry.id, reason: "amount", amountCents: -latest.paidCents, since };
+};
+
+const ended = (entry: ScheduleEntry, dues: Due[]): ProposedEdit | null => {
+  const past = dues.filter((d) => d.status !== "due");
+  const last = past.slice(-MISSED_TO_END);
+  if (last.length < MISSED_TO_END || last.some((d) => d.payments.length > 0)) return null;
+  const paid = past.filter((d) => d.payments.length > 0).at(-1);
+  return { entryId: entry.id, reason: "ended", endsOn: paid?.dueOn ?? addDays(entry.anchor, -1) };
+};
+
+/** An entry gone quiet while another name pays its amount, on its date, from its account. */
+export const renamedTo = (
+  entry: ScheduleEntry,
+  rows: Transaction[],
+  today: IsoDate,
+): Transaction | undefined => {
+  const quietSince = addDays(today, -Math.ceil(cycleDays(entry.cadence)));
+  const recent = rows.filter((t) => t.date >= quietSince);
+  if (recent.some((t) => payeeMatches(entry.payees, t))) return undefined;
+  return recent
+    .filter(
+      (t) =>
+        Math.sign(t.amountCents) === Math.sign(entry.amountCents) &&
+        t.accountId === entry.accountId &&
+        t.categoryId === entry.categoryId &&
+        within(t.amountCents, entry.amountCents, SAME_PRICE_PERCENT) &&
+        dueDates(entry, addDays(t.date, -SHIFT_DAYS), addDays(t.date, SHIFT_DAYS)).length > 0,
+    )
+    .at(-1);
+};
+
+/** Changes offered to confirmed entries. Nothing is applied here. */
+export const proposeEdits = (
+  entries: ScheduleEntry[],
+  transactions: Transaction[],
+  today: IsoDate,
+): ProposedEdit[] => {
+  const rows = transactions
+    .filter((t) => !t.pending && t.date <= today)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  const dues = settle(entries, rows, rows[0]?.date ?? today, today, today);
+  const dateOf = new Map(rows.map((t) => [t.id, t.date]));
+  return entries
+    .filter((e) => e.state === "confirmed" && (e.endsOn === null || e.endsOn >= today))
+    .flatMap((entry): ProposedEdit[] => {
+      const named = renamedTo(entry, rows, today);
+      if (named) return [{ entryId: entry.id, reason: "payee", payee: named.merchant }];
+      const own = dues.filter((d) => d.entryId === entry.id);
+      const change = priceChange(entry, own, dateOf, today) ?? ended(entry, own);
+      return change ? [change] : [];
+    });
+};
