@@ -118,7 +118,7 @@ export const Schedule = () => {
   return (
     <div className="sched">
       <PageHead stable title="Bills and paychecks">
-        {confirmIds.length ? (
+        {confirmIds.length > 1 ? (
           <Button
             disabled={busy}
             onClick={() =>

@@ -112,13 +112,23 @@ export const defineScheduleTests = (engine: string) => {
 
     test("confirms every strong suggestion at once, with one Undo", async ({ page }) => {
       await open(page, ROUTE);
-      await expect(confirmAll(page)).toHaveText("Confirm all 1");
+      await expect(confirmAll(page)).toHaveText("Confirm all 2");
       await confirmAll(page).click();
-      await expect(page.locator(".toast")).toContainText("Confirmed 1");
+      await expect(page.locator(".toast")).toContainText("Confirmed 2");
       await expect(confirmAll(page)).toHaveCount(0);
       await expect(button(page, "Confirm Lakeside Cabin")).toBeVisible();
       await undo(page).click();
-      await expect(confirmAll(page)).toHaveText("Confirm all 1");
+      await expect(confirmAll(page)).toHaveText("Confirm all 2");
+    });
+
+    test("offers Confirm all only for two or more", async ({ page }) => {
+      await open(page, ROUTE);
+      await expect(confirmAll(page)).toHaveText("Confirm all 2");
+      await button(page, "Confirm Harbor Cable").click();
+      await expect(button(page, "Confirm Pixel Arcade")).toBeVisible();
+      await expect(confirmAll(page)).toHaveCount(0);
+      await undo(page).click();
+      await expect(confirmAll(page)).toHaveText("Confirm all 2");
     });
 
     test("edits an amount and a cadence", async ({ page }) => {
@@ -423,7 +433,7 @@ export const defineScheduleTests = (engine: string) => {
           return respond(200, { changeId: "c1" })(r);
         },
       });
-      await expect(confirmAll(page)).toHaveText("Confirm all 1");
+      await expect(confirmAll(page)).toHaveText("Confirm all 2");
       await button(page, "Confirm Lakeside Cabin").click();
       await expect(panel(page).getByRole("button", { name: /^How often/ })).toContainText("Choose");
       await save(page).click();
