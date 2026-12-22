@@ -246,15 +246,23 @@ const modeView = (
         l.valueCents,
       ]),
     );
+    const landedOf = (l: FlowLink) =>
+      projected ? l.valueCents : (landedLinks.get(`${l.source}>${l.target}`) ?? 0);
+    // The ribbons out of From savings add up to its row, one or many.
+    const drawnFromSavings = view.links.filter((l) => l.source === "fromSavings");
+    const split = apportionShown(
+      drawnFromSavings.map(landedOf),
+      whole,
+      landedRows.get("fromSavings"),
+    );
+    const savingsShown = new Map(drawnFromSavings.map((l, i) => [l, split[i]]));
     return {
       nodes: drawn.map((n) => ({ ...n, share: shareOf(n.valueCents, chartCents) })),
       links: view.links.map((l) => {
-        const landed = projected ? l.valueCents : (landedLinks.get(`${l.source}>${l.target}`) ?? 0);
+        const landed = landedOf(l);
         return {
           ...l,
-          shownCents:
-            (l.source === "fromSavings" ? landedRows.get(l.source) : undefined) ??
-            shownCents(landed, whole),
+          shownCents: savingsShown.get(l) ?? shownCents(landed, whole),
           sharePercent: income > 0 ? ratePercent(landed, income) : null,
           share: shareOf(l.valueCents, chartCents),
         };

@@ -36,13 +36,15 @@ describe("cash flow", () => {
       ([{ snapshot, month, today }, whole]) => {
         const views = cashFlowViews(snapshot, `${month}-01`, monthEnd(month), today, { whole });
         for (const mode of ["soFar", "projected"] as const) {
-          const { headline, saved, nodes } = views[mode];
+          const { headline, saved, nodes, chart } = views[mode];
           expect(saved.label).toBe(headline.savedCents < 0 ? "From savings" : "Saved");
           expect(saved.amountCents).toBe(Math.abs(headline.savedCents));
           const row = nodes.find((n) => n.kind === "fromSavings");
           if (!row) continue;
           const shown = mode === "projected" ? row.valueCents : row.landedCents;
           expect(shown).toBe(saved.amountCents);
+          const ribbons = chart.links.filter((l) => l.source === "fromSavings");
+          expect(ribbons.reduce((sum, l) => sum + l.shownCents, 0)).toBe(saved.amountCents);
         }
       },
       200,
