@@ -48,6 +48,7 @@ export {
 export { saveRule, saveRuleArgs } from "./save-rule.ts";
 export {
   type DecideSchedule,
+  type Decision,
   type DeleteSchedule,
   decideScheduleArgs,
   decideScheduleEntry,

@@ -272,14 +272,16 @@ export const saveScheduleEntry: Command<SaveSchedule> = {
 
 type Choice = "confirm" | "dismiss" | "end" | "dismiss-edit";
 
+export interface Decision {
+  id: string;
+  decision: Choice;
+  endsOn?: string;
+  reason?: DismissedEdit["reason"];
+  value?: DismissedEdit["value"];
+}
+
 export interface DecideSchedule {
-  decisions: {
-    id: string;
-    decision: Choice;
-    endsOn?: string;
-    reason?: DismissedEdit["reason"];
-    value?: DismissedEdit["value"];
-  }[];
+  decisions: Decision[];
   today: string;
 }
 
@@ -306,7 +308,7 @@ export const decideScheduleArgs = {
 
 const decided = (
   entry: ScheduleEntry,
-  { decision, endsOn, reason, value }: DecideSchedule["decisions"][number],
+  { decision, endsOn, reason, value }: Decision,
   today: string,
 ): ScheduleEntry => {
   if (decision === "dismiss-edit") {
@@ -324,7 +326,7 @@ const decided = (
   return { ...entry, state, strength: null, endsOn: endsOn ?? fallback };
 };
 
-const fieldProblem = ({ decision, endsOn, reason, value }: DecideSchedule["decisions"][number]) => {
+const fieldProblem = ({ decision, endsOn, reason, value }: Decision) => {
   if (endsOn !== undefined && decision !== "end")
     return "endsOn is only allowed with the end decision";
   if (decision === "dismiss-edit")
