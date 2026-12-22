@@ -30,20 +30,30 @@ describe("duplicates view", () => {
     expect(view.sure[0]?.pairs.map((p) => p.keepId)).toEqual(["plaid:b", "plaid:a"]);
   });
 
-  it("selects sure pairs, never tied ones, until toggled", () => {
+  it("selects sure pairs, never tied ones, until chosen", () => {
     const view = duplicatesView(found([pair("a", -1), pair("b", -1)], [pair("t", -1)]), true);
-    expect(selectedDuplicates(view, new Set()).map((p) => p.removeId)).toEqual([
+    expect(selectedDuplicates(view, new Map()).map((p) => p.removeId)).toEqual([
       "monarch:a",
       "monarch:b",
     ]);
-    expect(
-      selectedDuplicates(view, new Set(["monarch:a", "monarch:t"])).map((p) => p.removeId),
-    ).toEqual(["monarch:b", "monarch:t"]);
+    const choices = new Map([
+      ["monarch:a", false],
+      ["monarch:t", true],
+    ]);
+    expect(selectedDuplicates(view, choices).map((p) => p.removeId)).toEqual([
+      "monarch:b",
+      "monarch:t",
+    ]);
+  });
+
+  it("keeps an unticked pair unticked when it turns tied", () => {
+    const view = duplicatesView(found([], [pair("a", -1)]), true);
+    expect(selectedDuplicates(view, new Map([["monarch:a", false]]))).toEqual([]);
   });
 
   it("selects no more than one merge can take", () => {
     const many = Array.from({ length: MAX_MERGE_PAIRS + 5 }, (_, i) => pair(`${i}`, -100));
-    expect(selectedDuplicates(duplicatesView(found(many), true), new Set())).toHaveLength(
+    expect(selectedDuplicates(duplicatesView(found(many), true), new Map())).toHaveLength(
       MAX_MERGE_PAIRS,
     );
   });

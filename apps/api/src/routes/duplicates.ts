@@ -27,7 +27,7 @@ const stale = () =>
 const load = async (ledger: OverridableLedger) => {
   const accounts = await ledger.importedAndBankAccounts();
   const rows = await ledger.duplicateRows(accounts);
-  return { rows, merged: await ledger.mergedRows(accounts) };
+  return { rows, merged: await ledger.mergedImports() };
 };
 
 export const duplicateRoutes = (store: () => OverridableLedger) => {
@@ -57,7 +57,7 @@ export const duplicateRoutes = (store: () => OverridableLedger) => {
         expected: Object.fromEntries(
           rows
             .filter((r) => removing.has(r.id))
-            .map((r) => [r.id, { amount_cents: r.amount_cents, date: r.date }]),
+            .map((r) => [r.id, { amount_cents: r.amount_cents }]),
         ),
       },
     );

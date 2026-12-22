@@ -16,7 +16,7 @@ const Accounts = ({
 }: {
   accounts: DuplicateAccount[];
   checked: ReadonlySet<string>;
-  onToggle: (removeId: string) => void;
+  onToggle: (removeId: string, checked: boolean) => void;
 }) => {
   const { allAccounts } = useData();
   return accounts.map(({ accountId, pairs }) => {
@@ -41,17 +41,12 @@ const Accounts = ({
 
 export const Duplicates = () => {
   const { view, status, busy, merge, retry } = useDuplicates();
-  const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
+  const [choices, setChoices] = useState<ReadonlyMap<string, boolean>>(new Map());
   const toggle = useCallback(
-    (id: string) =>
-      setToggled((current) => {
-        const next = new Set(current);
-        if (!next.delete(id)) next.add(id);
-        return next;
-      }),
+    (id: string, checked: boolean) => setChoices((current) => new Map(current).set(id, checked)),
     [],
   );
-  const picked = view ? selectedDuplicates(view, toggled) : [];
+  const picked = view ? selectedDuplicates(view, choices) : [];
   const checked = new Set(picked.map((p) => p.removeId));
   const empty = view !== null && view.count === 0 && view.tiedCount === 0;
   return (

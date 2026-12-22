@@ -39,13 +39,17 @@ export const DuplicateRow = memo(
   }: {
     pair: DuplicatePair;
     checked: boolean;
-    onToggle: (removeId: string) => void;
+    onToggle: (removeId: string, checked: boolean) => void;
   }) => {
     const differ = sidesDiffer(pair);
     return (
       <li>
         <label className={differ ? "dup-row differ" : "dup-row"}>
-          <input type="checkbox" checked={checked} onChange={() => onToggle(pair.removeId)} />
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={(e) => onToggle(pair.removeId, e.target.checked)}
+          />
           <span className="dup-sides">
             {differ ? (
               <>

@@ -1,11 +1,11 @@
-import { type AccountRow, BANK_ID_PREFIX, type DuplicateRow } from "@finances/core";
+import { BANK_ID_PREFIX, type DuplicateRow, type MergedImport } from "@finances/core";
 
 export type { DuplicateRow };
 
 export interface LedgerDuplicates {
   duplicateRows(accountIds: string[], from?: string, to?: string): Promise<DuplicateRow[]>;
   importedAndBankAccounts(): Promise<string[]>;
-  mergedRows(accountIds: string[]): Promise<AccountRow[]>;
+  mergedImports(): Promise<MergedImport[]>;
   oldestRowDate(accountId: string): Promise<string | null>;
 }
 
@@ -86,23 +86,11 @@ export const ledgerDuplicates = (db: D1Database): LedgerDuplicates => ({
       .all<{ account_id: string }>();
     return found.results.map((r) => r.account_id);
   },
-  async mergedRows(accountIds) {
+  async mergedImports() {
     const found = await db
-      .prepare(
-        `SELECT g.transaction_id AS id, g.account_id,
-           json_extract(c.before_json, '$.date') AS date,
-           json_extract(c.before_json, '$.amount_cents') AS amount_cents,
-           json_extract(c.before_json, '$.merchant') AS merchant,
-           json_extract(c.before_json, '$.raw_description') AS raw_description
-         FROM change_rows c
-         JOIN removed_bank_rows g ON g.transaction_id = json_extract(c.key_json, '$[0]')
-         WHERE c.tbl = 'transactions' AND c.after_json IS NULL AND c.before_json IS NOT NULL
-           AND g.account_id IN (SELECT value FROM json_each(?1)) AND instr(g.transaction_id, ?2) <> 1
-         GROUP BY g.transaction_id`,
-      )
-      .bind(JSON.stringify(accountIds), BANK_ID_PREFIX)
-      .all<Omit<AccountRow, "pending">>();
-    return found.results.map((r) => ({ ...r, pending: false }));
+      .prepare("SELECT account_id, kept_id AS keep_id, date FROM merged_imports")
+      .all<MergedImport>();
+    return found.results;
   },
   oldestRowDate: (accountId) =>
     db

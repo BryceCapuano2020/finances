@@ -36,10 +36,10 @@ export const duplicatesView = (found: Duplicates, whole: boolean): DuplicatesVie
 
 export const selectedDuplicates = (
   view: DuplicatesView,
-  toggled: ReadonlySet<string>,
+  choices: ReadonlyMap<string, boolean>,
 ): DuplicateRef[] => {
   const picked = (accounts: DuplicateAccount[], byDefault: boolean) =>
-    accounts.flatMap((a) => a.pairs).filter((p) => toggled.has(p.removeId) !== byDefault);
+    accounts.flatMap((a) => a.pairs).filter((p) => choices.get(p.removeId) ?? byDefault);
   return [...picked(view.sure, true), ...picked(view.tied, false)]
     .slice(0, MAX_MERGE_PAIRS)
     .map(({ keepId, removeId }) => ({ keepId, removeId }));

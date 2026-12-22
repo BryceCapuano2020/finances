@@ -2,6 +2,7 @@ import type { Duplicates, Transaction } from "@finances/core";
 import { describe, expect, it } from "vitest";
 import { makeAccount, makeTransaction } from "../../test/builders.ts";
 import { testD1 } from "../../test/d1.ts";
+import { pruneChanges } from "../db/changes/index.ts";
 import { d1Ledger } from "../db/ledger.ts";
 import { ledgerRoutes } from "./ledger.ts";
 
@@ -151,6 +152,69 @@ describe("POST /duplicates/merge", () => {
     expect((await s.merge([["plaid:a", "monarch:a"]])).status).toBe(200);
     expect(await s.list()).toEqual({ groups: [], totalCents: 0 });
     expect((await s.merge([["plaid:a", "monarch:b"]])).status).toBe(409);
+  });
+
+  it.each([
+    ["notes", { notes: "lunch" }],
+    ["category", { categoryId: "c2" }],
+    ["name", { merchant: "Juniper" }],
+    ["date", { date: "2030-01-09" }],
+    ["Exclude", { countAsSpending: false }],
+  ])("merges a row whose %s the owner edited", async (_, edit) => {
+    const s = await setup(twice);
+    await s.ledger.setOverride("monarch:a", edit);
+    expect((await s.merge(both)).status).toBe(200);
+    expect(await s.ids()).not.toContain("monarch:a");
+  });
+
+  const surplus = [
+    bank("a", "2030-01-10", { amountCents: -900 }),
+    imported("a", "2030-01-10", { amountCents: -900 }),
+    imported("real", "2030-01-12", { amountCents: -900 }),
+  ];
+
+  it("remembers what a bank row took after the change log is pruned", async () => {
+    const s = await setup(surplus);
+    await s.merge([["plaid:a", "monarch:a"]]);
+    await s.db.batch(pruneChanges(s.db, "2099-01-01T00:00:00.000Z"));
+    expect(await s.list()).toEqual({ groups: [], totalCents: 0 });
+  });
+
+  it("remembers what a bank row took after its date moves", async () => {
+    const s = await setup([
+      bank("a", "2030-01-10", { amountCents: -900 }),
+      imported("a", "2030-01-09", { amountCents: -900 }),
+      imported("real", "2030-01-17", { amountCents: -900 }),
+    ]);
+    await s.merge([["plaid:a", "monarch:a"]]);
+    await s.ledger.upsertTransactions([bank("a", "2030-01-14", { amountCents: -900 })]);
+    expect(await s.list()).toEqual({ groups: [], totalCents: 0 });
+  });
+
+  it("keeps the other pairs after merging some of a chain", async () => {
+    const s = await setup([
+      bank("b0", "2030-01-18"),
+      bank("b1", "2030-01-13"),
+      bank("b2", "2030-01-15"),
+      imported("i0", "2030-01-18"),
+      imported("i1", "2030-01-18"),
+      imported("i2", "2030-01-16"),
+    ]);
+    const before = (await s.list()).groups[0]?.pairs ?? [];
+    const [first, ...rest] = before;
+    await s.merge([[first?.keepId ?? "", first?.removeId ?? ""]]);
+    const after = (await s.list()).groups[0];
+    const left = [...(after?.pairs ?? []), ...(after?.tied ?? [])].map((p) => p.keepId);
+    expect(left.sort()).toEqual(rest.map((p) => p.keepId).sort());
+  });
+
+  it("waits for a pending bank row to post", async () => {
+    const s = await setup([
+      bank("a", "2030-01-10", { amountCents: -900, pending: true }),
+      imported("a", "2030-01-10", { amountCents: -900 }),
+    ]);
+    expect(await s.list()).toEqual({ groups: [], totalCents: 0 });
+    expect((await s.merge([["plaid:a", "monarch:a"]])).status).toBe(409);
   });
 
   it("keeps the merged row gone after a later sync and import", async () => {
