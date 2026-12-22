@@ -202,6 +202,10 @@ const exactRow = (
 
 const sumExact = (rows: Exact[], pick: (r: Exact) => number): number => sum(rows.map(pick));
 
+// The Flexible header is the sum of planned amounts. A category's rollover stays on its own row.
+const roomOf = (key: SectionKey): ((r: Exact) => number) =>
+  key === "flexible" ? (r) => r.planCents : (r) => r.capCents;
+
 /**
  * Shown totals for sections of one figure. Flexible keeps its own rounding, so it equals the
  * Flexible tile and the Overview chip. With `withTop`, the other sections are apportioned so all
@@ -210,11 +214,11 @@ const sumExact = (rows: Exact[], pick: (r: Exact) => number): number => sum(rows
 const sectionTotals = (
   groups: Exact[][],
   keys: SectionKey[],
-  pick: (r: Exact) => number,
+  pick: (r: Exact, key: SectionKey) => number,
   whole: boolean,
   withTop: boolean,
 ): number[] => {
-  const exact = groups.map((rows) => sumExact(rows, pick));
+  const exact = groups.map((rows, i) => sumExact(rows, (r) => pick(r, keys[i] ?? "flexible")));
   const own = exact.map((c) => shownCents(c, whole));
   const pinned = keys.indexOf("flexible");
   if (!withTop || !whole || pinned < 0) {
@@ -251,21 +255,36 @@ const spentRows = (rows: Exact[], whole: boolean): number[] => {
   return rows.map((r) => r.sharedSpentCents ?? apportioned[next++] ?? 0);
 };
 
+const interleaved = (a: number[], b: number[]): number[] => a.flatMap((x, i) => [x, b[i] ?? 0]);
+
 /**
  * Every figure of the Plan rounded from the same cents: sections add up to the top figures and the
  * rows of a section add up to it, each by largest remainder. Left and Over subtract the shown
  * figures.
  */
 const settled = (groups: Exact[][], keys: SectionKey[], whole: boolean): SettledSection[] => {
-  const planned = sectionTotals(groups, keys, (r) => r.capCents, whole, true);
+  const planned = sectionTotals(groups, keys, (r, key) => roomOf(key)(r), whole, true);
   const avgMonth = sectionTotals(groups, keys, (r) => r.avgMonthCents, whole, false);
   const avgToDate = sectionTotals(groups, keys, (r) => r.avgToDateCents, whole, false);
   return groups.map((rows, g) => {
-    const cap = apportionShown(
-      rows.flatMap((r) => [r.planCents, r.rolloverCents]),
-      whole,
-      planned[g],
-    );
+    const cap =
+      keys[g] === "flexible"
+        ? interleaved(
+            apportionShown(
+              rows.map((r) => r.planCents),
+              whole,
+              planned[g],
+            ),
+            apportionShown(
+              rows.map((r) => r.rolloverCents),
+              whole,
+            ),
+          )
+        : apportionShown(
+            rows.flatMap((r) => [r.planCents, r.rolloverCents]),
+            whole,
+            planned[g],
+          );
     const out = spentRows(rows, whole);
     const spentTotal = sum(out);
     const month = apportionShown(
