@@ -76,7 +76,15 @@ export const FixedChecklist = ({
           const { bill, categoryId: id, name } = r;
           const billMonth = bill ? monthOf(bill.dueDate) : month;
           if (bill?.marked)
-            return <MarkedBillRow key={r.key} bill={bill} group={groupOf(id)} month={billMonth} />;
+            return (
+              <MarkedBillRow
+                key={r.key}
+                bill={bill}
+                group={groupOf(id)}
+                month={billMonth}
+                amount={amountCell(r)}
+              />
+            );
           return (
             <tr key={r.key} className={`plan-row plan-bill ${off.includes(id) ? "off" : ""}`}>
               <th scope="row" className="plan-name">

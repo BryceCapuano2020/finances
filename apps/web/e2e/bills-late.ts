@@ -1,0 +1,33 @@
+import { expect, test } from "@playwright/test";
+import { demoSnapshot } from "../src/fixtures.ts";
+import { openLive, respond } from "./liveApi.ts";
+
+export const lateBills = () => {
+  test.use({ timezoneId: "UTC" });
+
+  for (const width of [390, 1440]) {
+    test(`a charge for last month's bill has a row of its own this month at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.clock.setFixedTime("2026-12-10T12:00:00Z");
+      const demo = demoSnapshot();
+      const transactions = demo.transactions.map((t) =>
+        t.merchant === "StreamBox" && t.date === "2026-11-22" ? { ...t, date: "2026-12-09" } : t,
+      );
+      await openLive(page, "/budget", {
+        "GET /api/snapshot": respond(200, { ...demo, transactions }),
+      });
+      const rows = page
+        .locator('section.card[aria-label="Bills"] tbody tr')
+        .filter({ hasText: "Streaming" });
+      await expect(rows).toHaveCount(2);
+      await expect(rows.first()).toContainText("Nov 22");
+      await expect(rows.first().locator(".bill-paid")).toBeVisible();
+      await expect(rows.first().getByRole("button")).toHaveCount(0);
+      await expect(rows.last()).toContainText("Dec 22");
+      await rows.first().getByRole("link", { name: "Streaming" }).click();
+      await expect(page.locator(".obj-panel")).toContainText("Nov 22");
+    });
+  }
+};

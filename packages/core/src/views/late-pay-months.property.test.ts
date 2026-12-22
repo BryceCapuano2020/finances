@@ -2,14 +2,14 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { addDays, monthOf } from "../dates.ts";
 import type { Category, Snapshot } from "../domain.ts";
-import { dueDates } from "../schedule/index.ts";
+import { dueDates, settle } from "../schedule/index.ts";
 import { entry, monthly, row } from "../testkit/schedule.ts";
 import { billCard } from "./bill-card.ts";
 import { billsView } from "./bills.ts";
 import { planView } from "./plan.ts";
 
 const TODAY = "2030-12-20";
-const MONTHS = ["2030-09", "2030-10", "2030-11", "2030-12"];
+const MONTHS = ["2030-08", "2030-09", "2030-10", "2030-11", "2030-12"];
 const IDS = ["power", "rent", "water", "food"] as const;
 const VARIABILITY = ["fixed", "fixed", "non_monthly", "flexible"] as const;
 const CATEGORIES = IDS.map(
@@ -34,7 +34,8 @@ const household = fc
         categoryId: fc.constantFrom(...IDS),
         cents: money(1_000, 90_000),
         day: fc.integer({ min: 1, max: 28 }),
-        late: fc.array(money(0, 20), { minLength: 4, maxLength: 4 }),
+        late: fc.array(money(-7, 20), { minLength: 4, maxLength: 4 }),
+        percent: fc.array(fc.constantFrom(10, 50, 100), { minLength: 4, maxLength: 4 }),
       }),
       { minLength: 1, maxLength: 4 },
     ),
@@ -64,7 +65,12 @@ const household = fc
         const date = addDays(due, bills[i]?.late[n] ?? 0);
         return date > TODAY
           ? []
-          : [row(date, e.amountCents, e.name, { id: `p${i}-${n}`, categoryId: e.categoryId })];
+          : [
+              row(date, Math.round((e.amountCents * (bills[i]?.percent[n] ?? 100)) / 100), e.name, {
+                id: `p${i}-${n}`,
+                categoryId: e.categoryId,
+              }),
+            ];
       }),
     );
     const other = spending.map((s, i) =>
@@ -95,7 +101,12 @@ const household = fc
 
 const sum = (cents: number[]) => cents.reduce((a, b) => a + b, 0);
 
-describe("bills paid late", () => {
+const settledIn = (snapshot: Snapshot) =>
+  settle(snapshot.schedule ?? [], snapshot.transactions, "2030-01-01", "2031-01-31", TODAY).flatMap(
+    (d) => d.payments.map((p) => ({ ...p, dueOn: d.dueOn })),
+  );
+
+describe("bills paid early or late", () => {
   it.each([false, true])("leave every month adding up (whole %s)", (whole) => {
     fc.assert(
       fc.property(household, (snapshot) => {
@@ -115,21 +126,35 @@ describe("bills paid late", () => {
               s.spentCents,
             );
           expect(sum(sections.map((s) => s.spentCents))).toBe(top.spentCents);
-          if (whole) continue;
           const charges = snapshot.transactions.filter((t) => monthOf(t.date) === month);
+          if (whole) continue;
+          if (month >= "2030-09") {
+            const unpaid = planView({ ...snapshot, transactions: [] }, month, options);
+            const planned = planView(snapshot, month, options).top.plannedCents;
+            expect(planned).toBe(unpaid.top.plannedCents);
+          }
           expect(top.spentCents).toBe(0 - sum(charges.map((t) => t.amountCents)));
-          const shown = view.rows.filter((r) => r.paid || r.coveredCents > 0);
-          const carried = shown.filter((r) => r.carried);
-          const billCharges = charges.filter((t) => t.id.startsWith("p"));
-          const onTime = billCharges.filter((t) => {
-            const [entryIndex, n] = t.id.slice(1).split("-").map(Number);
-            const bill = snapshot.schedule?.[entryIndex ?? 0];
-            const due = bill ? dueDates(bill, "2030-09-01", "2030-12-31")[n ?? 0] : undefined;
-            return due !== undefined && monthOf(due) === month;
-          });
-          expect(sum(carried.map((r) => r.coveredCents))).toBe(
-            0 - sum(billCharges.filter((t) => !onTime.includes(t)).map((t) => t.amountCents)),
+          const settled = settledIn(snapshot);
+          const monthOfCharge = new Map(charges.map((t) => [t.id, monthOf(t.date)]));
+          const elsewhere = settled.filter(
+            (p) => monthOfCharge.has(p.transactionId) && monthOf(p.dueOn) !== month,
           );
+          const carried = view.rows.filter((r) => r.carried);
+          expect(sum(carried.map((r) => r.coveredCents))).toBe(
+            0 - sum(elsewhere.map((p) => p.cents)),
+          );
+          for (const r of carried) {
+            const own = billsView(snapshot, monthOf(r.dueDate), TODAY, { whole }).rows.find(
+              (other) => !other.carried && other.id === r.id,
+            );
+            expect(r.status).toBe(own?.status);
+          }
+          const paying = new Set(settled.map((p) => p.transactionId));
+          for (const id of ["water", "food"]) {
+            const loose = charges.filter((t) => t.categoryId === id && !paying.has(t.id));
+            const found = sections.flatMap((s) => s.rows).find((r) => r.id === id);
+            expect(found?.spentCents ?? 0).toBe(0 - sum(loose.map((t) => t.amountCents)));
+          }
         }
       }),
       { numRuns: 500 },
@@ -189,5 +214,57 @@ describe("bills paid late", () => {
       spent: 10_000,
       planned: 10_000,
     });
+  });
+
+  it("keeps a missed month's bill, unpaid and no longer owed, once a later date is paid", () => {
+    const missed = flow("2030-12-17", 13_700, "power");
+    const snapshot = {
+      ...missed,
+      schedule: (missed.schedule ?? []).map((e) => ({
+        ...e,
+        amountCents: -13_700,
+        anchor: "2030-10-15",
+        cadence: monthly(15),
+      })),
+    };
+    const unpaid = billsView({ ...snapshot, transactions: [] }, "2030-10", TODAY, { whole: false });
+    const view = billsView(snapshot, "2030-10", TODAY, { whole: false });
+    expect(view.rows.map((r) => [r.dueDate, r.status, r.totalCents, r.owedCents])).toEqual([
+      ["2030-10-15", "upcoming", 13_700, 0],
+    ]);
+    expect([unpaid.rows[0]?.status, view.leftCents]).toEqual(["late", 0]);
+  });
+
+  const flow = (date: string, cents: number, categoryId: string) => ({
+    ...water(categoryId),
+    transactions: [row(date, -cents, "Water Co", { id: "one", categoryId })],
+  });
+  const seen = (snapshot: Snapshot, month: string) => {
+    const view = billsView(snapshot, month, TODAY, { whole: false });
+    const { top } = planView(snapshot, month, { whole: false, today: TODAY });
+    return {
+      rows: view.rows.map((r) => [r.dueDate, r.paid, r.coveredCents]),
+      spent: top.spentCents,
+    };
+  };
+
+  it.each(["power", "water"])("list an early %s charge in the month it was made", (id) => {
+    const early = flow("2030-11-26", 13_700, id);
+    const dated = {
+      ...early,
+      schedule: (early.schedule ?? []).map((e) => ({
+        ...e,
+        anchor: "2030-12-03",
+        cadence: monthly(3),
+      })),
+    };
+    expect(seen(dated, "2030-11")).toEqual({ rows: [["2030-12-03", true, 13_700]], spent: 13_700 });
+    expect(seen(dated, "2030-12")).toEqual({ rows: [["2030-12-03", true, 13_700]], spent: 0 });
+  });
+
+  it.each(["power", "water"])("leave a part paid late %s bill unpaid in both months", (id) => {
+    const part = flow("2030-12-17", 1_300, id);
+    expect(seen(part, "2030-11").rows).toEqual([["2030-11-30", false, 1_300]]);
+    expect(seen(part, "2030-12").rows).toContainEqual(["2030-11-30", false, 1_300]);
   });
 });

@@ -522,7 +522,9 @@ const planBuilder = (
   const unplannedMonth = lines.size === 0;
   const carded = billCardRows(snapshot, month, today);
   const totals = shownBills(carded, whole);
-  const shownById = new Map(carded.map((b, i) => [b.id, totals[i]?.total ?? 0]));
+  const shownById = new Map(
+    carded.flatMap((b, i) => (b.carried ? [] : [[b.id, totals[i]?.total ?? 0] as const])),
+  );
   const shownTotal = (b: BillRow) => shownById.get(b.id) ?? 0;
   const groups = markedGroups(snapshot, month, marked);
   const billedPlan = sum(groups.map((g) => g.plannedCents));

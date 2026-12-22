@@ -1,4 +1,4 @@
-import { addDays, addMonths, monthOf } from "../dates.ts";
+import { addMonths, monthEnd, monthOf } from "../dates.ts";
 import type { IsoDate, IsoMonth, Snapshot } from "../domain.ts";
 import { unpaidCents } from "../schedule/index.ts";
 import { duesIn, type EntryDue, LONGEST_LATE_MONTHS, monthBills } from "./dues.ts";
@@ -22,6 +22,7 @@ export interface BillRow {
   expectedCents: number;
   scheduledCents: number;
   coveredCents: number;
+  clearedCents: number;
   paidCents: number | null;
   late: boolean;
   entries: { id: string; amountCents: number }[];
@@ -91,8 +92,9 @@ const rowFrom = (
     expectedCents,
     scheduledCents: sum(dues.map(plannedForDue)),
     coveredCents: sum(dues.map((d) => d.paidCents)),
+    clearedCents: sum(dues.filter((d) => d.cleared).map(unpaidCents)),
     paidCents,
-    late: unpaid.some((d) => d.status === "late"),
+    late: unpaid.some((d) => d.status === "late" && !d.cleared),
     entries: [...new Map(dues.map((d) => [d.entryId, d.entry])).values()].map((e) => ({
       id: e.id,
       amountCents: Math.abs(e.amountCents),
@@ -140,25 +142,28 @@ export const carriedBillRows = (snapshot: Snapshot, month: IsoMonth, today: IsoD
     snapshot.transactions.filter((t) => monthOf(t.date) === month).map((t) => t.id),
   );
   const from = `${addMonths(month, -LONGEST_LATE_MONTHS)}-01`;
-  return duesIn(snapshot, from, addDays(`${month}-01`, -1), today).flatMap((due): BillRow[] => {
+  return duesIn(snapshot, from, monthEnd(addMonths(month, 1)), today).flatMap((due): BillRow[] => {
     const payments = due.payments.filter((p) => paidInMonth.has(p.transactionId));
-    if (due.kind === "paycheck" || payments.length === 0) return [];
+    if (due.kind === "paycheck" || monthOf(due.dueOn) === month || payments.length === 0) return [];
     const marked = !fixed.has(due.entry.categoryId ?? "");
     const id = marked ? due.entryId : (due.entry.categoryId as string);
     const name = marked ? due.entry.name : (names.get(id) ?? id);
     const row = rowFrom(snapshot, id, name, undefined, [{ ...due, payments }]);
+    const inItsMonth = (marked ? markedBillRows : billRows)(snapshot, monthOf(due.dueOn), today);
+    const own = inItsMonth.find((r) => r.id === id) ?? row;
+    const paid = own.paidCents !== null;
     const cents = 0 - sum(payments.map((p) => p.cents));
     return [
       {
         ...row,
         ...(marked ? { marked: true as const } : {}),
         carried: `${due.entryId}@${due.dueOn}`,
-        planCents: cents,
-        paidCents: cents,
+        planCents: paid ? cents : 0,
+        paidCents: paid ? cents : null,
         coveredCents: cents,
         expectedCents: cents,
         scheduledCents: 0,
-        late: false,
+        late: own.late,
       },
     ];
   });
@@ -178,7 +183,9 @@ export const billsPaid = (
 ): { paidCents: number; totalCents: number } => {
   const rows = billCardRows(snapshot, month, today);
   const paidCents = sum(rows.map((r) => r.coveredCents));
-  const left = sum(rows.filter((r) => r.paidCents === null).map((r) => r.planCents));
+  const left = sum(
+    rows.filter((r) => r.paidCents === null).map((r) => r.planCents - r.clearedCents),
+  );
   return { paidCents, totalCents: paidCents + left };
 };
 

@@ -20,6 +20,7 @@ export interface BillRowView {
   editPlanCents: number;
   totalCents: number;
   coveredCents: number;
+  owedCents: number;
   entry: { id: string; amountCents: number } | null;
 }
 
@@ -78,17 +79,18 @@ export const billsView = (
       dueDate: r.dueDate,
       paid,
       status: billState(r),
-      planCents: paid ? expected : shown,
+      planCents: paid ? expected : r.carried ? total : shown,
       paidCents: paid ? shown : null,
       shownCents: shown,
       editPlanCents: r.lineCents,
       totalCents: total,
       coveredCents: covered,
+      owedCents: paid ? 0 : shown - shownCents(r.clearedCents, whole),
       entry: r.entries.length === 1 && r.dueCount === 1 ? (r.entries[0] ?? null) : null,
     };
   });
   const paidCents = sum(views.map((r) => r.coveredCents));
-  const left = sum(views.filter((r) => !r.paid).map((r) => r.shownCents)) + undatedLeft;
+  const left = sum(views.map((r) => r.owedCents)) + undatedLeft;
   const own = views.filter((r) => r.marked);
   return {
     markedPaidCents: sum(own.map((r) => r.coveredCents)),

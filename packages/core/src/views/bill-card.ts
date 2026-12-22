@@ -26,8 +26,8 @@ const sum = (cents: number[]): number => cents.reduce((total, c) => total + c, 0
 
 const within = (cents: number, max: number): number => Math.max(0, Math.min(cents, max));
 
-const billEdit = ({ paid, entry, marked, coveredCents }: BillRowView): CellEdit | null =>
-  paid || marked || !entry || coveredCents !== 0
+const billEdit = ({ paid, entry, coveredCents }: BillRowView): CellEdit | null =>
+  paid || !entry || coveredCents !== 0
     ? null
     : { kind: "bill", entryId: entry.id, priceCents: entry.amountCents };
 
@@ -80,7 +80,7 @@ const billRows = (
   rest: Rest,
 ): BillCardRow[] => {
   const shownRow = (b: BillRowView, amountCents: number) =>
-    billRow(b, amountCents, b.marked ? b.name : rest.label);
+    billRow(b, amountCents, b.marked ? `${b.name} bill` : rest.label);
   const counted = bills.map((b) => b.totalCents);
   const above = plannedCents - sum(counted);
   if (restCents < 0) return bills.map((b, i) => shownRow(b, counted[i] ?? 0));
@@ -111,20 +111,32 @@ const categoryRows = (
   });
 };
 
+const alone = (row: BillCardRow, _: number, rows: BillCardRow[]): BillCardRow =>
+  rows.some((o) => o !== row && o.kind === "bill" && o.categoryId === row.categoryId)
+    ? { ...row, edit: null }
+    : row;
+
 const groupRows = (marked: BillRowView[], groups: BillGroup[] | undefined): BillCardRow[] => {
-  if (!groups) return marked.map((b) => billRow(b, b.totalCents));
+  if (!groups) return marked.map((b) => billRow(b, b.totalCents, `${b.name} bill`)).map(alone);
   return groups.flatMap((g) =>
     billRows(
       marked.filter((b) => b.categoryId === g.categoryId),
       g.plannedCents,
       g.restCents,
       { categoryId: g.categoryId, name: g.name, label: g.name, edit: null, spentCents: 0 },
-    ),
+    ).map(alone),
   );
 };
 
 const byDate = (a: BillCardRow, b: BillCardRow): number =>
   (a.bill?.dueDate ?? "9").localeCompare(b.bill?.dueDate ?? "9") || a.name.localeCompare(b.name);
+
+const apart = (rows: BillCardRow[]): BillCardRow[] =>
+  rows.map((row, i) => {
+    const same = (other: BillCardRow) => other.edit !== null && other.label === row.label;
+    const nth = rows.slice(0, i + 1).filter(same).length;
+    return row.edit && nth > 1 ? { ...row, label: `${row.label} ${nth}` } : row;
+  });
 
 type CardSection = Pick<PlanSectionView, "rows" | "unbudgeted" | "unlisted">;
 
@@ -141,7 +153,7 @@ export const billCard = (fixed: CardSection | undefined, view: BillsView): BillC
     ...view.rows.filter((r) => r.carried).map((r) => billRow(r, r.totalCents)),
   ].sort(byDate);
   return {
-    rows,
+    rows: apart(rows),
     paidCents: sum(rows.map((r) => r.paidCents)),
     totalCents: sum(rows.map((r) => r.amountCents)),
   };

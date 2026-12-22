@@ -13,7 +13,7 @@ export const countedEntries = (snapshot: Snapshot): ScheduleEntry[] =>
 
 export const LONGEST_LATE_MONTHS = 12;
 
-type Reader = (from: IsoDate, to: IsoDate) => EntryDue[];
+type Reader = (from: IsoDate, to: IsoDate, keepCleared?: boolean) => EntryDue[];
 
 const readers = new WeakMap<Snapshot, Map<IsoDate, Reader>>();
 
@@ -24,8 +24,11 @@ const readerFor = (snapshot: Snapshot, today: IsoDate): Reader => {
   if (known) return known;
   const entries = new Map(scheduleOf(snapshot).map((e) => [e.id, e]));
   const settled = settler([...entries.values()], snapshot.transactions, today);
-  const reader: Reader = (from, to) =>
-    settled(from, to).map((due) => ({ ...due, entry: entries.get(due.entryId) as ScheduleEntry }));
+  const reader: Reader = (from, to, keepCleared) =>
+    settled(from, to, keepCleared).map((due) => ({
+      ...due,
+      entry: entries.get(due.entryId) as ScheduleEntry,
+    }));
   days.set(today, reader);
   return reader;
 };
@@ -34,7 +37,9 @@ export const duesIn = (snapshot: Snapshot, from: IsoDate, to: IsoDate, today: Is
   readerFor(snapshot, today)(from, to);
 
 export const monthBills = (snapshot: Snapshot, month: IsoMonth, today: IsoDate): EntryDue[] =>
-  duesIn(snapshot, `${month}-01`, monthEnd(month), today).filter((d) => d.kind !== "paycheck");
+  readerFor(snapshot, today)(`${month}-01`, monthEnd(month), true).filter(
+    (d) => d.kind !== "paycheck",
+  );
 
 export const owedBills = (snapshot: Snapshot, today: IsoDate, to: IsoDate): EntryDue[] =>
   duesIn(snapshot, `${monthOf(today)}-01`, to, today).filter(

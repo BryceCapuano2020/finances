@@ -78,9 +78,12 @@ const dueOf = (
   };
 };
 
-const stillOwed = (dues: Due[]): Due[] => {
+const stillOwed = (dues: Due[], keepCleared: boolean): Due[] => {
   const paidThrough = dues.findLast((d) => d.status === "paid")?.dueOn ?? "";
-  return dues.filter((d) => d.status !== "late" || d.dueOn > paidThrough);
+  return dues.flatMap((d) => {
+    if (d.status !== "late" || d.dueOn > paidThrough) return [d];
+    return keepCleared ? [{ ...d, cleared: true as const }] : [];
+  });
 };
 
 export const settler = (entries: ScheduleEntry[], transactions: Transaction[], today: IsoDate) => {
@@ -90,7 +93,7 @@ export const settler = (entries: ScheduleEntry[], transactions: Transaction[], t
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   // The whole history settles together, so the range asked for never changes an answer.
   const settled = assign(counted, rows, today, dueCalendar(rows, today));
-  return (from: IsoDate, to: IsoDate): Due[] => {
+  return (from: IsoDate, to: IsoDate, keepCleared = false): Due[] => {
     const first = rows[0]?.date ?? from;
     const start = addDays(first < from ? first : from, -MARGIN_DAYS);
     const end = addDays(today > to ? today : to, MARGIN_DAYS);
@@ -102,6 +105,7 @@ export const settler = (entries: ScheduleEntry[], transactions: Transaction[], t
             const payments = [...(slot?.payments ?? [])];
             return dueOf(entry, dueOn, payments, today, slot?.paidOn ?? []);
           }),
+          keepCleared,
         )
           .filter((due) => due.dueOn >= from && due.dueOn <= to)
           // Before the anchor only what was paid is history; nothing was owed.

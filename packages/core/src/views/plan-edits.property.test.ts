@@ -88,6 +88,12 @@ const typedInto = (snapshot: Snapshot, key: string, typed: number, whole: boolea
   return after && settledBy(after) === settledBy(snapshot) ? after : null;
 };
 
+const movedBeside = (snapshot: Snapshot, edit: CellEdit | null, label: string) => {
+  if (edit?.kind !== "bill") return [];
+  const category = snapshot.schedule?.find((e) => e.id === edit.entryId)?.categoryId ?? "";
+  return [`${label} beyond bills`, category, `${category} beyond bills`];
+};
+
 const choice = fc.nat({ max: 50 });
 const dollars = money(1, 3_000).map((d) => d * 100);
 
@@ -114,11 +120,13 @@ describe("typing an amount into the Budget", () => {
         const cell = editable[pick % Math.max(1, editable.length)];
         const after = cell ? typedInto(snapshot, cell.label, typed, false) : null;
         fc.pre(cell !== undefined && after !== null);
-        const moved = cell?.edit?.kind === "bill" ? `${cell.label} beyond bills` : null;
+        const moved = movedBeside(snapshot, cell?.edit ?? null, cell?.label ?? "");
         const others = (cells: Cell[]) =>
           Object.fromEntries(
             cells
-              .filter((c) => c.label !== cell?.label && c.label !== moved && c.amountCents !== 0)
+              .filter(
+                (c) => c.label !== cell?.label && !moved.includes(c.label) && c.amountCents !== 0,
+              )
               .map((c) => [c.label, c.amountCents]),
           );
         expect(others(cellsOf(after as Snapshot, false))).toEqual(others(before));
@@ -183,6 +191,20 @@ describe("typing an amount into the Budget", () => {
     const [bill] = cellsOf(home(0, 8_800), false);
     expect(bill?.edit?.kind).toBe("bill");
     expect(storedFor(bill?.edit as CellEdit, 0)).toBeNull();
+  });
+
+  it("edits an unpaid bill outside Fixed, unless its category holds a second one", () => {
+    const insured = (names: string[]) => ({
+      ...home(0, 0),
+      budget: [],
+      schedule: names.map((name) => ({ ...water, id: name, name, categoryId: "yearly" })),
+    });
+    const edits = (names: string[]) =>
+      cellsOf(insured(names), false)
+        .filter((c) => !c.key.startsWith("section/"))
+        .map((c) => c.edit?.kind ?? null);
+    expect(edits(["Shield"])).toEqual(["bill"]);
+    expect(edits(["Shield", "Sentinel"])).toEqual([null, null]);
   });
 
   it("names every cell apart, whatever the categories are called", () => {

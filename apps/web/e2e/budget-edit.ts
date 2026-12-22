@@ -47,6 +47,13 @@ export const budgetEditing = () => {
         }
       });
 
+      test("an unpaid bill outside Fixed edits the bill", async ({ page }) => {
+        await type(page, "Shield Insurance bill", "460");
+        await expect(billRow(page, "Shield Insurance").locator('[data-label="Amount"]')).toHaveText(
+          "$460",
+        );
+      });
+
       test("a paid bill's amount is text, and clearing the rest row leaves it alone", async ({
         page,
       }) => {

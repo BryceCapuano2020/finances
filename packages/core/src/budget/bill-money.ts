@@ -19,7 +19,7 @@ const takenByBills = (snapshot: Snapshot): Map<string, number> => {
   const dues = duesIn(
     snapshot,
     `${addMonths(monthOf(first), -LONGEST_LATE_MONTHS)}-01`,
-    monthEnd(monthOf(snapshot.asOf)),
+    monthEnd(addMonths(monthOf(snapshot.asOf), 1)),
     snapshot.asOf,
   );
   for (const due of dues) {
