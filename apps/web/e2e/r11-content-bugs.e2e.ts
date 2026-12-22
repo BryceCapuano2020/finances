@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openDemo } from "./helpers.ts";
+import { openDemo, previewSettled } from "./helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 900 }, timezoneId: "UTC" });
 
@@ -66,19 +66,20 @@ test.describe("review", () => {
 
   test("the hint clears when the next card renders under the pointer", async ({ page }) => {
     await openDemo(page, "/review");
-    const exclude = page
-      .locator(".rv-card")
-      .first()
-      .getByRole("button", { name: /Exclude/ });
-    for (let i = 0; i < 40; i++) {
-      await page.mouse.move(0, 0);
-      await exclude.hover();
-      if (await page.locator(".rv-effect").count()) break;
-      await page.keyboard.press("j");
-    }
+    const card = page.locator(".rv-card:not(.leaving)");
+    const name = card.getByRole("heading");
+    // Named cards: excluding Bluebird Coffee changes Spent, excluding the card after it does not.
+    await expect(name).toHaveText("Riley Chen");
+    await page.keyboard.press("j");
+    await expect(name).toHaveText("Casey Lin");
+    await page.keyboard.press("j");
+    await expect(name).toHaveText("Bluebird Coffee");
+    await card.getByRole("button", { name: /Exclude/ }).hover();
     await expect(page.locator(".rv-effect")).toHaveCount(1);
     await page.mouse.down();
     await page.mouse.up();
+    await expect(name).toHaveText("City Power & Gas");
+    await previewSettled(page);
     await expect(page.locator(".rv-effect")).toHaveCount(0);
   });
 
