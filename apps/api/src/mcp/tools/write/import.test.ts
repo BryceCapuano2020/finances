@@ -189,4 +189,20 @@ describe("import_statement", () => {
     expect((await f.call("import_statement", statement)).ok).toBe(true);
     expect(await balanceOf(f, "a3")).toBe(5_000);
   });
+
+  // The change log dates a tool's batch by the real clock, so these periods are in the past.
+  it("does not take an earlier import for a typed balance", async () => {
+    const f = await writeFixture();
+    const month = (end: string, opening_cents: number, closing_cents: number) => ({
+      account: "a3",
+      start: `${end.slice(0, 7)}-01`,
+      end,
+      opening_cents,
+      closing_cents,
+      rows: [{ date: end, amount_cents: closing_cents - opening_cents, description: "Grocer" }],
+    });
+    expect((await f.call("import_statement", month("2025-01-31", 6_000, 5_000))).ok).toBe(true);
+    expect((await f.call("import_statement", month("2025-02-28", 5_000, 4_000))).ok).toBe(true);
+    expect(await balanceOf(f, "a3")).toBe(4_000);
+  });
 });

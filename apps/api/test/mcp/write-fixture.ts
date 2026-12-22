@@ -75,7 +75,7 @@ export const writeFixture = async () => {
   const call = (name: string, args: unknown, grant: Grant = {}) => {
     const tool = TOOLS.find((t) => t.name === name);
     if (!tool) throw new Error(`no tool ${name}`);
-    const { ctx, context } = testContext({ db, now: NOW, ...grant });
+    const { ctx, context } = testContext({ db, now: NOW, tool: name, ...grant });
     const limits = limitStore(db, ctx.connection.id, NOW, "UTC", () => `h${n++}`);
     return runTool(tool, args as Record<string, unknown>, context, limits) as Promise<
       Outcome<WriteResult>

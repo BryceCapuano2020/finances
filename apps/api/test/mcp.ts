@@ -21,6 +21,7 @@ interface TestContextOptions {
   connectionId?: string;
   dailyRowCap?: number;
   plaid?: (ledger: AgentLedger) => PlaidPort;
+  tool?: string;
 }
 
 export const testContext = (options: TestContextOptions = {}) => {
@@ -43,7 +44,7 @@ export const testContext = (options: TestContextOptions = {}) => {
       db,
       connection,
       call: {
-        tool: "test_tool",
+        tool: options.tool ?? "test_tool",
         summary,
         sessionId,
         ...(idempotency && { idempotency }),
