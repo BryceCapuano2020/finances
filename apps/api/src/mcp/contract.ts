@@ -114,6 +114,7 @@ export interface ToolContext {
   connection: ConnectionInfo;
   now: string;
   today: IsoDate;
+  timeZone?: string | undefined;
   allows(accountId: string): boolean;
   usageCounted(): boolean;
 }
