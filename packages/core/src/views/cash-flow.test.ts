@@ -460,3 +460,33 @@ describe("cashFlowViews spent row edge cases", () => {
     expect(soFar.nodes.find((n) => n.kind === "spent")?.valueCents).toBe(soFar.headline.spentCents);
   });
 });
+
+describe("cashFlowViews a loss", () => {
+  const short = ledger({
+    asOf: "2026-12-15",
+    categories: [
+      category({ id: "dining", group: "Food", variability: "flexible" }),
+      category({ id: "pay", kind: "income", group: "Income" }),
+    ],
+    transactions: [
+      tx({ id: "p1", amountCents: 100_000, categoryId: "pay", date: "2026-12-01" }),
+      spend("d1", "2026-12-02", 150_000, "dining"),
+    ],
+  });
+  const views = cashFlowViews(short, "2026-12-01", "2026-12-31", "2026-12-15");
+
+  it("is named From savings and shows the plain amount", () => {
+    for (const { headline } of [views.soFar, views.projected]) {
+      expect(headline.savedLabel).toBe("From savings");
+      expect(headline.savedAmountCents).toBe(-headline.savedCents);
+      expect(headline.savedAmountCents).toBeGreaterThan(0);
+    }
+    expect(views.soFar.headline.savedAmountCents).toBe(50_000);
+  });
+
+  it("is named Saved when money is left", () => {
+    const { headline } = cashFlowViews(snapshot, "2026-12-01", "2026-12-31", "2026-12-15").soFar;
+    expect(headline.savedLabel).toBe("Saved");
+    expect(headline.savedAmountCents).toBe(headline.savedCents);
+  });
+});

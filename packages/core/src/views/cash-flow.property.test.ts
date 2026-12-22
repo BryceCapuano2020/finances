@@ -29,4 +29,22 @@ describe("cash flow", () => {
       expect(landedHeadline(snapshot, from, to, to, false).spentCents).toBe(breakdown.totalCents);
     });
   });
+
+  it("names a loss From savings and ties its row to the headline", () => {
+    holds(
+      fc.tuple(snapshotArb, fc.boolean()),
+      ([{ snapshot, month, today }, whole]) => {
+        const views = cashFlowViews(snapshot, `${month}-01`, monthEnd(month), today, { whole });
+        for (const [mode, { headline, nodes }] of Object.entries(views)) {
+          expect(headline.savedLabel).toBe(headline.savedCents < 0 ? "From savings" : "Saved");
+          expect(headline.savedAmountCents).toBe(Math.abs(headline.savedCents));
+          const row = nodes.find((n) => n.kind === "fromSavings");
+          if (!row) continue;
+          const shown = mode === "projected" ? row.valueCents : row.landedCents;
+          expect(shown).toBe(headline.savedAmountCents);
+        }
+      },
+      200,
+    );
+  });
 });
