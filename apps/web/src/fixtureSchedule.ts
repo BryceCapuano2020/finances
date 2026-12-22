@@ -46,11 +46,14 @@ const createStore = ({ entries, history }: ScheduleSeed) => {
     const changeId = `demo-schedule-${changes}`;
     const before: [string, ChangeRecord | undefined][] = [];
     for (const op of outcome.plan.ops) {
-      if (op.kind !== "upsert" && op.kind !== "delete") continue;
+      if (op.kind !== "upsert" && op.kind !== "update" && op.kind !== "delete") continue;
       const id = String(op.key.id);
       before.push([id, rows.get(id)]);
       if (op.kind === "delete") rows.delete(id);
-      else rows.set(id, { id, ...op.values } as ChangeRecord);
+      else {
+        const kept = op.kind === "update" ? rows.get(id) : undefined;
+        rows.set(id, { ...kept, id, ...op.values } as ChangeRecord);
+      }
     }
     undos.set(changeId, before);
     return changeId;
@@ -71,9 +74,14 @@ const createStore = ({ entries, history }: ScheduleSeed) => {
       return run(saveScheduleEntry, {
         entries: [{ ...entry, id: `manual:added-${added}`, create: true }],
         suggestionIds: idsIn(rows).filter((id) => rows.get(id)?.state === "suggested"),
+        today: DEMO_TODAY,
       });
     },
-    edit: (id, fields) => run(saveScheduleEntry, { entries: [{ ...fields, id, create: false }] }),
+    edit: (id, fields) =>
+      run(saveScheduleEntry, {
+        entries: [{ ...fields, id, create: false }],
+        today: DEMO_TODAY,
+      }),
     decide: (decisions) => run(decideScheduleEntry, { decisions, today: DEMO_TODAY }),
     remove: (id) => run(deleteScheduleEntry, { ids: [id] }),
     async undo(changeId) {

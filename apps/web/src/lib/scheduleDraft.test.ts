@@ -1,6 +1,6 @@
 import type { ScheduleRow } from "@finances/core";
 import { describe, expect, it } from "vitest";
-import { draftOf, inputOf } from "./scheduleDraft.ts";
+import { draftOf, inputOf, rebased } from "./scheduleDraft.ts";
 
 const TODAY = "2030-12-10";
 
@@ -14,6 +14,7 @@ const row: ScheduleRow = {
     accountId: null,
     amountCents: -4_200,
     amountVaries: false,
+    amountFrom: null,
     cadence: { every: "month", interval: 1, day: 12 },
     anchor: "2030-01-12",
     endsOn: null,
@@ -76,6 +77,30 @@ describe("schedule draft", () => {
         categoryId: null,
         endsOn: null,
       },
+    });
+  });
+
+  it("asks how often when the rhythm is unknown", () => {
+    const unknown: ScheduleRow = {
+      ...row,
+      entry: { ...row.entry, cadence: { every: "unknown" } },
+    };
+    const draft = draftOf(unknown, TODAY);
+    expect(draft.choice).toBe("");
+    expect(inputOf({ ...draft, amount: "$50" }, unknown, TODAY)).toEqual({
+      error: "How often is needed",
+    });
+    expect(inputOf({ ...draft, choice: "Yearly" }, unknown, TODAY)).toEqual({
+      input: { cadence: { every: "month", interval: 12, day: 12 }, anchor: "2030-12-12" },
+    });
+  });
+
+  it("keeps what was typed over a fresher entry", () => {
+    const base = draftOf(row, TODAY);
+    const fresh = draftOf({ ...row, entry: { ...row.entry, amountCents: -4_900 } }, TODAY);
+    expect(rebased(base, { ...base, name: "Water Co" }, fresh)).toEqual({
+      ...fresh,
+      name: "Water Co",
     });
   });
 

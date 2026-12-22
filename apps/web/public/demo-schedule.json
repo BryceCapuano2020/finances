@@ -14,7 +14,7 @@
       "kind": "paycheck",
       "amountCents": 320000,
       "cadence": { "every": "week", "interval": 2 },
-      "anchor": "2030-12-16"
+      "anchor": "2026-12-16"
     },
     {
       "id": "manual:Maple Property Mgmt",
@@ -30,7 +30,7 @@
       "kind": "bill",
       "amountCents": -200000,
       "cadence": { "every": "month", "interval": 1, "day": 1 },
-      "anchor": "2031-01-01"
+      "anchor": "2027-01-01"
     },
     {
       "id": "manual:Harbor Cable",
@@ -46,7 +46,7 @@
       "kind": "bill",
       "amountCents": -6000,
       "cadence": { "every": "month", "interval": 1, "day": 5 },
-      "anchor": "2030-11-05"
+      "anchor": "2026-11-05"
     },
     {
       "id": "manual:Lakeside Cabin",
@@ -62,7 +62,7 @@
       "kind": "bill",
       "amountCents": -20000,
       "cadence": { "every": "month", "interval": 1, "day": 20 },
-      "anchor": "2030-11-20"
+      "anchor": "2026-11-20"
     },
     {
       "id": "manual:City Power & Gas",
@@ -78,7 +78,7 @@
       "kind": "bill",
       "amountCents": -9000,
       "cadence": { "every": "month", "interval": 1, "day": 9 },
-      "anchor": "2030-12-09"
+      "anchor": "2026-12-09"
     },
     {
       "id": "manual:Fastlane Internet",
@@ -94,7 +94,7 @@
       "kind": "bill",
       "amountCents": -5500,
       "cadence": { "every": "month", "interval": 1, "day": 8 },
-      "anchor": "2030-12-08"
+      "anchor": "2026-12-08"
     },
     {
       "id": "manual:Shield Insurance",
@@ -110,7 +110,7 @@
       "kind": "bill",
       "amountCents": -45000,
       "cadence": { "every": "month", "interval": 3, "day": 20 },
-      "anchor": "2030-09-20"
+      "anchor": "2026-09-20"
     },
     {
       "id": "manual:Paper Route",
@@ -118,7 +118,7 @@
       "categoryId": null,
       "accountId": "checking",
       "amountVaries": false,
-      "endsOn": "2030-08-31",
+      "endsOn": "2026-08-31",
       "state": "confirmed",
       "strength": null,
       "dismissedEdits": [],
@@ -126,7 +126,7 @@
       "kind": "bill",
       "amountCents": -1800,
       "cadence": { "every": "month", "interval": 1, "day": 12 },
-      "anchor": "2030-03-12"
+      "anchor": "2026-03-12"
     },
     {
       "id": "manual:Ironworks Gym",
@@ -142,7 +142,7 @@
       "kind": "subscription",
       "amountCents": -12995,
       "cadence": { "every": "month", "interval": 1, "day": 3 },
-      "anchor": "2030-12-03"
+      "anchor": "2026-12-03"
     },
     {
       "id": "manual:StreamBox",
@@ -158,7 +158,7 @@
       "kind": "subscription",
       "amountCents": -1599,
       "cadence": { "every": "month", "interval": 1, "day": 22 },
-      "anchor": "2030-11-22"
+      "anchor": "2026-11-22"
     },
     {
       "id": "manual:Cloud Vault",
@@ -174,7 +174,7 @@
       "kind": "subscription",
       "amountCents": -200,
       "cadence": { "every": "month", "interval": 1, "day": 4 },
-      "anchor": "2030-09-04"
+      "anchor": "2026-09-04"
     },
     {
       "id": "manual:Daily Gazette",
@@ -190,7 +190,7 @@
       "kind": "subscription",
       "amountCents": -1500,
       "cadence": { "every": "month", "interval": 1, "day": 15 },
-      "anchor": "2030-06-15"
+      "anchor": "2026-06-15"
     },
     {
       "id": "manual:Lumen Music",
@@ -206,14 +206,14 @@
       "kind": "subscription",
       "amountCents": -1100,
       "cadence": { "every": "month", "interval": 1, "day": 2 },
-      "anchor": "2030-07-02"
+      "anchor": "2026-07-02"
     }
   ],
   "history": [
     {
       "id": "schedule:Harbor Cable:08-05",
       "accountId": "checking",
-      "date": "2030-08-05",
+      "date": "2026-08-05",
       "amountCents": -6000,
       "merchant": "Harbor Cable",
       "rawDescription": "Harbor Cable",
@@ -225,7 +225,7 @@
     {
       "id": "schedule:Harbor Cable:09-05",
       "accountId": "checking",
-      "date": "2030-09-05",
+      "date": "2026-09-05",
       "amountCents": -6000,
       "merchant": "Harbor Cable",
       "rawDescription": "Harbor Cable",
@@ -237,7 +237,7 @@
     {
       "id": "schedule:Harbor Cable:10-05",
       "accountId": "checking",
-      "date": "2030-10-05",
+      "date": "2026-10-05",
       "amountCents": -6000,
       "merchant": "Harbor Cable",
       "rawDescription": "Harbor Cable",
@@ -249,7 +249,7 @@
     {
       "id": "schedule:Cloud Vault:09-04",
       "accountId": "card1",
-      "date": "2030-09-04",
+      "date": "2026-09-04",
       "amountCents": -200,
       "merchant": "Cloud Vault",
       "rawDescription": "Cloud Vault",
@@ -261,7 +261,7 @@
     {
       "id": "schedule:Cloud Vault:10-04",
       "accountId": "card1",
-      "date": "2030-10-04",
+      "date": "2026-10-04",
       "amountCents": -200,
       "merchant": "Cloud Vault",
       "rawDescription": "Cloud Vault",
@@ -273,7 +273,7 @@
     {
       "id": "schedule:Cloud Vault:11-04",
       "accountId": "card1",
-      "date": "2030-11-04",
+      "date": "2026-11-04",
       "amountCents": -300,
       "merchant": "Cloud Vault",
       "rawDescription": "Cloud Vault",
@@ -285,7 +285,7 @@
     {
       "id": "schedule:Cloud Vault:12-04",
       "accountId": "card1",
-      "date": "2030-12-04",
+      "date": "2026-12-04",
       "amountCents": -300,
       "merchant": "Cloud Vault",
       "rawDescription": "Cloud Vault",
@@ -297,7 +297,7 @@
     {
       "id": "schedule:Daily Gazette:06-15",
       "accountId": "card1",
-      "date": "2030-06-15",
+      "date": "2026-06-15",
       "amountCents": -1500,
       "merchant": "Daily Gazette",
       "rawDescription": "Daily Gazette",
@@ -309,7 +309,7 @@
     {
       "id": "schedule:Daily Gazette:07-15",
       "accountId": "card1",
-      "date": "2030-07-15",
+      "date": "2026-07-15",
       "amountCents": -1500,
       "merchant": "Daily Gazette",
       "rawDescription": "Daily Gazette",
@@ -321,7 +321,7 @@
     {
       "id": "schedule:Daily Gazette:08-15",
       "accountId": "card1",
-      "date": "2030-08-15",
+      "date": "2026-08-15",
       "amountCents": -1500,
       "merchant": "Daily Gazette",
       "rawDescription": "Daily Gazette",
@@ -333,7 +333,7 @@
     {
       "id": "schedule:Lumen Music:07-02",
       "accountId": "card1",
-      "date": "2030-07-02",
+      "date": "2026-07-02",
       "amountCents": -1100,
       "merchant": "Lumen Music",
       "rawDescription": "Lumen Music",
@@ -345,7 +345,7 @@
     {
       "id": "schedule:Lumen Music:08-02",
       "accountId": "card1",
-      "date": "2030-08-02",
+      "date": "2026-08-02",
       "amountCents": -1100,
       "merchant": "Lumen Music",
       "rawDescription": "Lumen Music",
@@ -357,7 +357,7 @@
     {
       "id": "schedule:Lumen Music:09-02",
       "accountId": "card1",
-      "date": "2030-09-02",
+      "date": "2026-09-02",
       "amountCents": -1100,
       "merchant": "Lumen Music",
       "rawDescription": "Lumen Music",
@@ -369,7 +369,7 @@
     {
       "id": "schedule:Lumen Audio:10-02",
       "accountId": "card1",
-      "date": "2030-10-02",
+      "date": "2026-10-02",
       "amountCents": -1100,
       "merchant": "Lumen Audio",
       "rawDescription": "Lumen Audio",
@@ -381,7 +381,7 @@
     {
       "id": "schedule:Lumen Audio:11-02",
       "accountId": "card1",
-      "date": "2030-11-02",
+      "date": "2026-11-02",
       "amountCents": -1100,
       "merchant": "Lumen Audio",
       "rawDescription": "Lumen Audio",
@@ -393,7 +393,7 @@
     {
       "id": "schedule:Lumen Audio:12-02",
       "accountId": "card1",
-      "date": "2030-12-02",
+      "date": "2026-12-02",
       "amountCents": -1100,
       "merchant": "Lumen Audio",
       "rawDescription": "Lumen Audio",

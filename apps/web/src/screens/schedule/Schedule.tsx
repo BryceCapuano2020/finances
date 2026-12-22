@@ -1,4 +1,4 @@
-import type { ProposedEdit, ScheduleInput, ScheduleRow, ScheduleRows } from "@finances/core";
+import type { ProposedEdit, ScheduleRows } from "@finances/core";
 import { CheckCheck, Plus } from "lucide-react";
 import { useRef } from "react";
 import { errorMessage } from "../../api.ts";
@@ -8,13 +8,13 @@ import { PageHead } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import { useEditorParam } from "../../hooks/useEditorParam.ts";
 import { type ScheduleWrite, useSchedule } from "../../hooks/useSchedule.ts";
+import type { ScheduleEdit } from "../../lib/scheduleClient.ts";
 import { endedText } from "../../lib/scheduleText.ts";
 import { EntryPanel } from "./EntryPanel.tsx";
 import { EntryRow, type RowActions } from "./EntryRow.tsx";
 import "./schedule.css";
 
 const NEW = "new";
-const MOST_PAYEES = 20;
 
 const GROUPS = [
   ["paychecks", "Paychecks"],
@@ -22,9 +22,9 @@ const GROUPS = [
   ["subscriptions", "Subscriptions"],
 ] as const;
 
-const acceptedFields = ({ entry }: ScheduleRow, edit: ProposedEdit): ScheduleInput | null => {
-  if (edit.reason === "amount") return { amountCents: edit.amountCents };
-  if (edit.reason === "payee") return { payees: [...entry.payees, edit.payee].slice(-MOST_PAYEES) };
+const acceptedFields = (edit: ProposedEdit): ScheduleEdit | null => {
+  if (edit.reason === "amount") return { amountCents: edit.amountCents, amountFrom: edit.since };
+  if (edit.reason === "payee") return { addPayees: [edit.payee] };
   return null;
 };
 
@@ -65,12 +65,14 @@ export const Schedule = () => {
   const actions: RowActions = {
     busy,
     onOpen: edit,
-    onConfirm: ({ entry, title }) =>
+    onConfirm: ({ entry, title }) => {
+      if (entry.cadence.every === "unknown") return edit(entry.id);
       void act(
         (c) => c.decide([{ id: entry.id, decision: "confirm" }]),
         `Confirmed ${title}`,
         entry.id,
-      ),
+      );
+    },
     onEnd: ({ entry, title }) =>
       void act(
         (c) => c.decide([{ id: entry.id, decision: "end" }]),
@@ -93,7 +95,7 @@ export const Schedule = () => {
       ),
     onAccept: (row, offer) => {
       const { id } = row.entry;
-      const fields = acceptedFields(row, offer);
+      const fields = acceptedFields(offer);
       void act(
         (c) =>
           fields

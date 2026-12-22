@@ -109,6 +109,7 @@ export const scheduleRows = (
   const subscriptions = group("subscription");
   const confirmIds = [...paychecks, ...bills, ...subscriptions]
     .filter((r) => rank(r) === 0 && r.entry.strength === "strong")
+    .filter((r) => r.entry.cadence.every !== "unknown")
     .slice(0, MOST_AT_ONCE)
     .map((r) => r.entry.id);
   return { paychecks, bills, subscriptions, confirmIds };

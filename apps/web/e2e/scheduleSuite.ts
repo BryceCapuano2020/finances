@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { ScheduleEntry } from "@finances/core";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 import { type ScheduleSeed, scheduleStore } from "../src/fixtureSchedule.ts";
 import { demoSnapshot } from "../src/fixtures.ts";
 import { openDemo } from "./helpers.ts";
@@ -335,7 +335,7 @@ export const defineScheduleTests = (engine: string) => {
       await expect(button(page, "Ended, Harbor Cable")).toHaveText("Ended");
     });
 
-    for (const width of [1440, 390, 320]) {
+    for (const width of [1440, 768, 390, 375, 320]) {
       test(`an amount stays on one line at ${width}`, async ({ page }) => {
         await page.setViewportSize({ width, height: 800 });
         await openMessy(page, messy());
@@ -357,7 +357,9 @@ export const defineScheduleTests = (engine: string) => {
 
     for (const [width, height] of [
       [1440, 900],
+      [768, 1024],
       [390, 844],
+      [375, 667],
       [320, 640],
     ] as const) {
       test(`the form fits without scrolling at ${width}`, async ({ page }) => {
@@ -371,7 +373,7 @@ export const defineScheduleTests = (engine: string) => {
       });
     }
 
-    for (const width of [1440, 390, 320]) {
+    for (const width of [1440, 768, 390, 375, 320]) {
       test(`clips nothing at ${width} with long names and huge amounts`, async ({ page }) => {
         await page.setViewportSize({ width, height: 800 });
         await openMessy(page, messy());
@@ -379,6 +381,160 @@ export const defineScheduleTests = (engine: string) => {
         await expect.poll(() => layout(page)).toEqual({ fits: true, clipped: [] });
       });
     }
+
+    const serve = (view: unknown) => (r: Route) =>
+      r.fulfill({ contentType: "application/json", body: JSON.stringify(view) });
+
+    test("accepts an offered price from its date, and an offered name by adding it", async ({
+      page,
+    }) => {
+      const view = await storeOf().load();
+      const sent: Record<string, unknown>[] = [];
+      const keep = (r: Route) => {
+        sent.push(r.request().postDataJSON());
+        return respond(200, { changeId: "c1" })(r);
+      };
+      await openLive(page, ROUTE, {
+        "GET /api/schedule": serve(view),
+        "PATCH /api/schedule/manual%3ACloud%20Vault": keep,
+        "PATCH /api/schedule/manual%3ALumen%20Music": keep,
+      });
+      await button(page, "Accept new price for Cloud Vault").click();
+      await expect.poll(() => sent.length).toBe(1);
+      await button(page, "Accept new name for Lumen Music").click();
+      await expect.poll(() => sent.length).toBe(2);
+      const price = view.edits.find((e) => e.reason === "amount");
+      expect(sent[0]).toEqual({
+        amountCents: price?.reason === "amount" ? price.amountCents : 0,
+        amountFrom: price?.reason === "amount" ? price.since : "",
+        planMonth: expect.stringMatching(/^\d{4}-\d{2}$/),
+      });
+      expect(sent[1]).toEqual({ addPayees: ["Lumen Audio"] });
+    });
+
+    test("asks for the rhythm of one that has none", async ({ page }) => {
+      const seeded = SEED.entries.map((e) =>
+        e.name === "Lakeside Cabin" ? { ...e, cadence: { every: "unknown" as const } } : e,
+      );
+      const view = await storeOf(seeded).load();
+      const sent: unknown[] = [];
+      await openLive(page, ROUTE, {
+        "GET /api/schedule": serve(view),
+        "PATCH /api/schedule/manual%3ALakeside%20Cabin": (r) => {
+          sent.push(r.request().postDataJSON());
+          return respond(200, { changeId: "c1" })(r);
+        },
+      });
+      await expect(confirmAll(page)).toHaveText("Confirm all 3");
+      await button(page, "Confirm Lakeside Cabin").click();
+      await expect(panel(page).getByRole("button", { name: /^How often/ })).toContainText("Choose");
+      await save(page).click();
+      await expect(panel(page).getByRole("alert")).toHaveText("How often is needed");
+      expect(sent).toEqual([]);
+      await pick(page, "How often", "Yearly");
+      await save(page).click();
+      await expect(panel(page)).toHaveCount(0);
+      expect(sent).toEqual([expect.objectContaining({ cadence: expect.anything() })]);
+    });
+
+    test("a save that lost a race shows the fresh entry and keeps what was typed", async ({
+      page,
+    }) => {
+      const before = await storeOf().load();
+      const after = await storeOf(
+        SEED.entries.map((e) =>
+          e.name === "Fastlane Internet" ? { ...e, amountCents: -7_000 } : e,
+        ),
+      ).load();
+      let raced = false;
+      const sent: Record<string, unknown>[] = [];
+      await openLive(page, ROUTE, {
+        "GET /api/schedule": (r) => serve(raced ? after : before)(r),
+        "PATCH /api/schedule/manual%3AFastlane%20Internet": (r) => {
+          sent.push(r.request().postDataJSON());
+          if (raced) return respond(200, { changeId: "c1" })(r);
+          raced = true;
+          return respond(409, { error: "a row changed while this write ran" })(r);
+        },
+      });
+      await button(page, "Edit Fastlane Internet").click();
+      await panel(page).getByLabel("Name").fill("Fiber");
+      await save(page).click();
+      await expect(panel(page).getByRole("alert")).toHaveText("a row changed while this write ran");
+      await expect(panel(page).getByLabel("Name")).toHaveValue("Fiber");
+      await expect(panel(page).getByLabel("Amount")).toHaveValue("$70");
+      await save(page).click();
+      await expect(panel(page)).toHaveCount(0);
+      expect(sent[1]).toEqual({ name: "Fiber" });
+    });
+
+    for (const [what, press] of [
+      ["confirm", "Confirm Maple Property Mgmt"],
+      ["end", "Ended, Harbor Cable"],
+      ["accept", "Accept new name for Lumen Music"],
+      ["dismiss", "Dismiss new name for Lumen Music"],
+    ] as const) {
+      test(`a ${what} that fails offline says so and leaves the row`, async ({ page }) => {
+        const view = await storeOf().load();
+        await openLive(page, ROUTE, { "GET /api/schedule": serve(view) });
+        await expect(button(page, press)).toBeVisible();
+        await page.route("**/api/**", (r) => r.abort("internetdisconnected"));
+        await button(page, press).click();
+        await expect(page.locator(".toast")).toContainText(/offline|connection|reach|network/i);
+        await expect(button(page, press)).toBeEnabled();
+      });
+    }
+
+    test("a save offline keeps the form and what was typed", async ({ page }) => {
+      const view = await storeOf().load();
+      await openLive(page, ROUTE, { "GET /api/schedule": serve(view) });
+      await button(page, "Edit Fastlane Internet").click();
+      await panel(page).getByLabel("Name").fill("Fiber");
+      await page.route("**/api/**", (r) => r.abort("internetdisconnected"));
+      await save(page).click();
+      await expect(panel(page).getByRole("alert")).toBeVisible();
+      await expect(panel(page).getByLabel("Name")).toHaveValue("Fiber");
+      await expect(save(page)).toBeEnabled();
+    });
+
+    test("section and form titles stay at 17 px or less", async ({ page }) => {
+      await openDemo(page, ROUTE);
+      await button(page, "Edit Northwind Payroll").click();
+      const sizes = await page
+        .locator(".sched h2, .drawer h2")
+        .evaluateAll((all) => all.map((el) => Number.parseFloat(getComputedStyle(el).fontSize)));
+      expect(Math.max(...sizes)).toBeLessThanOrEqual(17);
+    });
+
+    test("every control on a phone is a 44 px target with a name", async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 667 });
+      await openDemo(page, ROUTE);
+      const small = (scope: string) =>
+        page.locator(scope).evaluateAll((all) =>
+          all
+            .filter((el) => el.getClientRects().length > 0)
+            .map((found) => {
+              const el = found.matches("[type=checkbox]")
+                ? (found.closest("label") ?? found)
+                : found;
+              const box = el.getBoundingClientRect();
+              const after = getComputedStyle(el, "::after");
+              const grown = (side: string) => -Number.parseFloat(side) || 0;
+              const reach =
+                after.content === "none"
+                  ? [0, 0, 0, 0]
+                  : [grown(after.top), grown(after.right), grown(after.bottom), grown(after.left)];
+              const [t = 0, r = 0, b = 0, l = 0] = reach;
+              const name = el.getAttribute("aria-label") ?? el.textContent?.trim() ?? "";
+              return { name, w: box.width + r + l, h: box.height + t + b };
+            })
+            .filter((c) => c.w < 43.5 || c.h < 43.5),
+        );
+      await expect.poll(() => small(".sched button")).toEqual([]);
+      await button(page, "Edit Northwind Payroll").click();
+      await expect(save(page)).toBeInViewport();
+      await expect.poll(() => small(".drawer button, .drawer input")).toEqual([]);
+    });
 
     test("an empty list shows Add and nothing else", async ({ page }) => {
       await openMessy(page, []);

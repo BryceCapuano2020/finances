@@ -29,12 +29,13 @@ export type CadenceChoice = (typeof cadenceChoices)[number];
 const choiceFor = (table: Record<string, number>, interval: number) =>
   Object.keys(table).find((name) => table[name] === interval) as CadenceChoice;
 
-export const choiceOf = (cadence: Cadence): CadenceChoice => {
+export const choiceOf = (cadence: Cadence): CadenceChoice | null => {
+  if (cadence.every === "unknown") return null;
   if (cadence.every === "half-month") return "Twice a month";
   return choiceFor(cadence.every === "week" ? WEEKS : MONTHS, cadence.interval);
 };
 
-export const cadenceName = (cadence: Cadence): string =>
+export const cadenceName = (cadence: Cadence): string | null =>
   cadence.every === "month" && cadence.interval === 1 && cadence.day === "last"
     ? "Last day of the month"
     : choiceOf(cadence);
@@ -48,8 +49,8 @@ const fallsOn = (day: MonthDay, date: IsoDate) => {
 };
 
 const monthDays = (cadence: Cadence | undefined): MonthDay[] => {
-  if (!cadence || cadence.every === "week") return [];
-  return cadence.every === "month" ? [cadence.day] : cadence.days;
+  if (cadence?.every === "month") return [cadence.day];
+  return cadence?.every === "half-month" ? cadence.days : [];
 };
 
 export const secondDayOf = (cadence: Cadence, next: IsoDate): MonthDay => {

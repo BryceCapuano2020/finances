@@ -39,6 +39,14 @@ describe("scheduleRows", () => {
     expect(found.confirmIds).toEqual(["A"]);
   });
 
+  it("leaves a suggestion with no rhythm out of Confirm all", () => {
+    const found = groups([
+      { ...suggestion("A", "strong"), cadence: { every: "unknown" } },
+      suggestion("B", "strong"),
+    ]);
+    expect(found.confirmIds).toEqual(["B"]);
+  });
+
   it("caps Confirm all at one call's worth", () => {
     const many = Array.from({ length: 120 }, (_, i) => suggestion(`S${i}`, "strong"));
     expect(groups(many).confirmIds).toHaveLength(100);

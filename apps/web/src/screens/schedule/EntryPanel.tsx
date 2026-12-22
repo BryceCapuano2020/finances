@@ -19,7 +19,7 @@ import { Segmented } from "../../components/ui.tsx";
 import { useData } from "../../data.tsx";
 import type { ScheduleWrite } from "../../hooks/useSchedule.ts";
 import { filterCategories } from "../../lib/merchant.ts";
-import { type Draft, draftOf, inputOf } from "../../lib/scheduleDraft.ts";
+import { type Draft, draftOf, inputOf, rebased } from "../../lib/scheduleDraft.ts";
 import { endedText } from "../../lib/scheduleText.ts";
 import { Switch } from "../budget/Switch.tsx";
 
@@ -51,8 +51,14 @@ export const EntryPanel = ({
 }) => {
   const { snapshot, allAccounts, today } = useData();
   const stored = JSON.stringify(row?.entry ?? null);
-  const [form, setForm] = useState(() => ({ stored, draft: draftOf(row, today) }));
-  if (form.stored !== stored) setForm({ stored, draft: draftOf(row, today) });
+  const [form, setForm] = useState(() => {
+    const base = draftOf(row, today);
+    return { stored, base, draft: base };
+  });
+  if (form.stored !== stored) {
+    const base = draftOf(row, today);
+    setForm({ stored, base, draft: rebased(form.base, form.draft, base) });
+  }
   const { draft } = form;
   const [error, setError] = useState("");
   const amountId = useId();

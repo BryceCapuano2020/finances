@@ -18,6 +18,17 @@ describe("cadence choices", () => {
     expect(cadenceName({ every: "half-month", days: [1, 15] })).toBe("Twice a month");
   });
 
+  it("names no rhythm when none is known", () => {
+    expect(cadenceName({ every: "unknown" })).toBeNull();
+    expect(choiceOf({ every: "unknown" })).toBeNull();
+    expect(secondDayOf({ every: "unknown" }, "2030-12-05")).toBe("last");
+    expect(cadenceFrom("Monthly", "2030-12-05", "last", { every: "unknown" })).toEqual({
+      every: "month",
+      interval: 1,
+      day: 5,
+    });
+  });
+
   it("round trips each choice", () => {
     for (const choice of cadenceChoices) {
       expect(choiceOf(cadenceFrom(choice, "2030-12-05", 20))).toBe(choice);

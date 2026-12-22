@@ -1,6 +1,6 @@
-import type { ScheduleView } from "@finances/core";
+import { monthOf, type ScheduleView } from "@finances/core";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { errorMessage } from "../api.ts";
+import { ApiError, errorMessage } from "../api.ts";
 import { useToast } from "../components/Toast.tsx";
 import { useData } from "../data.tsx";
 import { coreTransactions } from "../lib/merchant.ts";
@@ -23,7 +23,7 @@ const focusRow = (id: string | undefined) => {
 };
 
 export const useSchedule = () => {
-  const { demo, snapshot } = useData();
+  const { demo, snapshot, today, refresh } = useData();
   const toast = useToast();
   const [view, setView] = useState<ScheduleView | null>(null);
   const [status, setStatus] = useState<ScheduleStatus>("loading");
@@ -34,10 +34,10 @@ export const useSchedule = () => {
   transactions.current = snapshot.transactions;
 
   const client = useCallback(async (): Promise<ScheduleClient> => {
-    if (!demo) return liveSchedule;
+    if (!demo) return liveSchedule(monthOf(today));
     const { demoSchedule } = await import("../fixtureSchedule.ts");
     return demoSchedule(() => coreTransactions(transactions.current));
-  }, [demo]);
+  }, [demo, today]);
 
   const load = useCallback(async () => {
     const request = ++latest.current;
@@ -64,6 +64,11 @@ export const useSchedule = () => {
     return () => cancelAnimationFrame(frame);
   }, [returnTo, busy]);
 
+  const reread = async () => {
+    void refresh().catch(() => {});
+    await load();
+  };
+
   const refocus = useCallback((id?: string) => setReturnTo({ id }), []);
 
   const undo = async (changeId: string) => {
@@ -73,7 +78,7 @@ export const useSchedule = () => {
     } catch (e) {
       toast.show(errorMessage(e));
     }
-    await load();
+    await reread();
   };
 
   const write: ScheduleWrite = async (send, done) => {
@@ -81,7 +86,10 @@ export const useSchedule = () => {
     try {
       const changeId = await send(await client());
       toast.show(done, { label: "Undo", run: () => undo(changeId) });
-      await load();
+      await reread();
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 409 || e.status === 404)) await load();
+      throw e;
     } finally {
       setBusy(false);
     }

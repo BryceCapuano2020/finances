@@ -28,7 +28,7 @@ export const problemText = ({ entry, problem }: ScheduleRow, today: IsoDate): st
 };
 
 const rhythmText = ({ entry, range }: ScheduleRow): string => {
-  const name = cadenceName(entry.cadence);
+  const name = cadenceName(entry.cadence) ?? "How often?";
   if (range)
     return `${name}, ${formatDollars(range.lowCents)} to ${formatDollars(range.highCents)}`;
   return entry.amountVaries ? `${name}, amount varies` : name;

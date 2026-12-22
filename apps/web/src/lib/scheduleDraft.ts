@@ -17,7 +17,7 @@ export interface Draft {
   name: string;
   amount: string;
   varies: boolean;
-  choice: CadenceChoice;
+  choice: CadenceChoice | "";
   next: IsoDate;
   second: MonthDay;
   accountId: string | null;
@@ -46,7 +46,7 @@ export const draftOf = (row: ScheduleRow | null, today: IsoDate): Draft => {
     name: entry.name,
     amount: groupMoney(centsToInput(Math.abs(entry.amountCents))),
     varies: entry.amountVaries,
-    choice: choiceOf(entry.cadence),
+    choice: choiceOf(entry.cadence) ?? "",
     next,
     second: secondDayOf(entry.cadence, next),
     accountId: entry.accountId,
@@ -60,7 +60,9 @@ const fieldsOf = (draft: Draft, cents: number, row: ScheduleRow | null): Schedul
   name: draft.name.trim(),
   amountCents: signedFor(draft.kind, cents),
   amountVaries: draft.varies,
-  cadence: cadenceFrom(draft.choice, draft.next, draft.second, row?.entry.cadence),
+  ...(draft.choice && {
+    cadence: cadenceFrom(draft.choice, draft.next, draft.second, row?.entry.cadence),
+  }),
   anchor: draft.next,
   accountId: draft.accountId,
   categoryId: draft.categoryId,
@@ -68,6 +70,13 @@ const fieldsOf = (draft: Draft, cents: number, row: ScheduleRow | null): Schedul
 });
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+export const rebased = (base: Draft, draft: Draft, fresh: Draft): Draft => ({
+  ...fresh,
+  ...Object.fromEntries(
+    Object.entries(draft).filter(([key, value]) => !same(value, base[key as keyof Draft])),
+  ),
+});
 
 const endsEarly = ({ endsOn }: Draft, anchor: IsoDate) =>
   endsOn && endsOn < anchor ? { error: "Ends is before the first date" } : null;
@@ -80,6 +89,7 @@ export const inputOf = (
   if (!draft.name.trim()) return { error: "Name is needed" };
   const cents = dollarsToCents(draft.amount);
   if (!cents) return { error: "Amount is needed" };
+  if (!draft.choice) return { error: "How often is needed" };
   const fields = fieldsOf(draft, Math.abs(cents), row);
   if (!row && !/[\p{L}\p{N}]/u.test(draft.name)) return { error: "Name needs a letter or number" };
   if (!row) return endsEarly(draft, draft.next) ?? { input: fields };
