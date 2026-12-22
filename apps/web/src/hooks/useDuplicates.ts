@@ -17,7 +17,6 @@ const demoMerged = new Set<string>();
 
 const fetchDuplicates = async (demo: boolean): Promise<Duplicates> => {
   const found = await getJson<Duplicates>(demo ? "/demo-duplicates.json" : "/api/duplicates");
-  if (!found.groups) throw new Error();
   return withoutDuplicates(found, demoMerged);
 };
 
