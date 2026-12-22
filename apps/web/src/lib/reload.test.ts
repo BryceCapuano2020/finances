@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../api.ts";
-import { canReloadPage, reloadOnce, reloadOnceOnline, shouldReloadPage } from "./reload.ts";
+import {
+  canReloadPage,
+  reloadOnce,
+  reloadOnceOnline,
+  shouldReloadPage,
+  watchLeaving,
+} from "./reload.ts";
 
 describe("shouldReloadPage", () => {
   it("reloads once on 401 or a network error", () => {
@@ -57,5 +63,22 @@ describe("reloadOnceOnline", () => {
     expect(reloads).toBe(0);
     expect(reloadOnceOnline(true, store, () => reloads++)).toBe(true);
     expect(reloads).toBe(1);
+  });
+});
+
+describe("watchLeaving", () => {
+  it("is leaving from the moment a navigation away starts", () => {
+    const page = new EventTarget();
+    const leaving = watchLeaving(page);
+    expect(leaving()).toBe(false);
+    page.dispatchEvent(new Event("beforeunload"));
+    expect(leaving()).toBe(true);
+  });
+  it.each(["pageshow", "pointerdown", "keydown"])("is back after %s", (event) => {
+    const page = new EventTarget();
+    const leaving = watchLeaving(page);
+    page.dispatchEvent(new Event("beforeunload"));
+    page.dispatchEvent(new Event(event));
+    expect(leaving()).toBe(false);
   });
 });
