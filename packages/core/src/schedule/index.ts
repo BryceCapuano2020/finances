@@ -1,4 +1,12 @@
 export { dueDates } from "./cadence.ts";
+export {
+  billsIn,
+  type History,
+  isCarried,
+  isQuiet,
+  nearAmount,
+  readHistory,
+} from "./carried.ts";
 export { proposeEdits } from "./edits.ts";
 export { billTotals, nextPaycheck, overpaidCents, unpaid, unpaidCents } from "./figures.ts";
 export {

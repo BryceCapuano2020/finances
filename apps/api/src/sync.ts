@@ -41,6 +41,7 @@ export const runSync = async (
   now: () => string = () => new Date().toISOString(),
   recategorize: (snapshot: Snapshot) => Transaction[] = categorize,
 ) => {
+  await store.scheduleEntries();
   for (const source of sources) {
     const startedAt = now();
     const result = await source

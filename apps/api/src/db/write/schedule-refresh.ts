@@ -13,13 +13,16 @@ export interface ScheduleWrites {
  * confirmed or dismissed since it was read is left alone. The log has no agent call, so a sync an
  * assistant started is still logged as sync.
  */
+const ALL = [...tracked("schedule_entries").columns, "updated_at"];
+const PICKED = ALL.map((c) => `json_extract(value, '$.${c}')`).join(", ");
+
+export const INSERT_ENTRIES = `INSERT INTO schedule_entries (${ALL.join(", ")})
+  SELECT ${PICKED} FROM json_each(?) WHERE true`;
+
 export const scheduleWrites = (db: D1Database, now: () => string): ScheduleWrites => {
   const log = changeLog(db, SYNC, now);
-  const { columns } = tracked("schedule_entries");
-  const all = [...columns, "updated_at"];
-  const picked = all.map((c) => `json_extract(value, '$.${c}')`).join(", ");
   const kept = new Set(["id", "dismissed_edits_json"]);
-  const set = all.filter((c) => !kept.has(c)).map((c) => `${c} = excluded.${c}`);
+  const set = ALL.filter((c) => !kept.has(c)).map((c) => `${c} = excluded.${c}`);
   return {
     async refreshSchedule({ save, remove }) {
       const ids = [...save.map((e) => e.id), ...remove];
@@ -30,8 +33,7 @@ export const scheduleWrites = (db: D1Database, now: () => string): ScheduleWrite
         [
           db
             .prepare(
-              `INSERT INTO schedule_entries (${all.join(", ")})
-               SELECT ${picked} FROM json_each(?) WHERE true
+              `${INSERT_ENTRIES}
                ON CONFLICT(id) DO UPDATE SET ${set.join(", ")}
                WHERE schedule_entries.state = 'suggested'`,
             )

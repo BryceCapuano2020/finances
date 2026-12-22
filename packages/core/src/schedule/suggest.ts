@@ -1,6 +1,7 @@
 import { addDays, addMonths, monthEnd, monthOf } from "../dates.ts";
 import type { IsoDate, Transaction } from "../domain.ts";
 import { SETTLES_PERCENT, within } from "./amounts.ts";
+import { isCarried } from "./carried.ts";
 import { detect, groupSeries } from "./detect.ts";
 import { renameFinder } from "./edits.ts";
 import { normalizePayee, payeeMatches } from "./payee.ts";
@@ -57,7 +58,7 @@ export const suggest = (
     .filter((t) => !t.pending && t.countAsSpending !== false && t.amountCents !== 0)
     .filter((t) => t.date >= start && t.date <= today)
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
-  const owned = entries.filter((e) => e.state !== "suggested");
+  const owned = entries.filter((e) => e.state !== "suggested" || isCarried(e));
   const billCategories = new Set(
     owned.filter((e) => e.state === "confirmed").flatMap((e) => e.categoryId ?? []),
   );
