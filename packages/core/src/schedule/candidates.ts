@@ -110,14 +110,17 @@ const lastRivalDay = (entries: ScheduleEntry[]) => {
   };
 };
 
+export const atAnEarlierAmount = (entry: ScheduleEntry, dueOn: IsoDate, paidOn: IsoDate) =>
+  entry.amountFrom !== null && (dueOn < entry.amountFrom || paidOn < entry.amountFrom);
+
 const fits = (
   entry: ScheduleEntry,
   payment: Payment,
   away: number,
-  { shared, mixed }: { shared: boolean; mixed: boolean },
+  { shared, mixed, arrived }: { shared: boolean; mixed: boolean; arrived: boolean },
 ) => {
   if (entry.amountCents > 0) {
-    const onDate = away <= SHIFT_DAYS && payment.cents * 2 >= entry.amountCents;
+    const onDate = arrived && away <= SHIFT_DAYS && payment.cents * 2 >= entry.amountCents;
     return onDate || isRegular(entry, payment);
   }
   const tooBig = Math.abs(payment.cents) * 4 > Math.abs(entry.amountCents) * 5;
@@ -164,6 +167,7 @@ export const candidates = (
     const off = (e: ScheduleEntry) => Math.abs(payment.cents - e.amountCents);
     const closest = found.reduce((least, e) => Math.min(least, off(e)), Number.POSITIVE_INFINITY);
     const paidDay = dayNumber(payment.date);
+    const todayDay = dayNumber(today);
     for (const entry of found) {
       const { after, early, mixed, sharedUntil } = terms.get(entry) as NonNullable<
         ReturnType<typeof terms.get>
@@ -173,7 +177,9 @@ export const candidates = (
       const rank = off(entry) === closest ? 0 : 1;
       for (const due of calendar(entry, paidDay - after, paidDay + early)) {
         const distance = Math.abs(paidDay - due.day);
-        if (!fits(entry, payment, distance, { shared, mixed })) continue;
+        const arrived = paidDay >= due.day || todayDay > due.day;
+        const earlier = !byCategory && atAnEarlierAmount(entry, due.dueOn, payment.date);
+        if (!earlier && !fits(entry, payment, distance, { shared, mixed, arrived })) continue;
         const paidAfter = paidDay > due.day;
         all.push({ entry, due, payment, byCategory, offAmount, shared, rank, distance, paidAfter });
       }

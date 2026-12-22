@@ -18,6 +18,7 @@ export interface ScheduleEntry {
   /** Signed like its transactions: money out is negative. */
   amountCents: Cents;
   amountVaries: boolean;
+  amountFrom: IsoDate | null;
   cadence: Cadence;
   anchor: IsoDate;
   endsOn: IsoDate | null;

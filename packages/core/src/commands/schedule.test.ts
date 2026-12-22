@@ -17,6 +17,7 @@ const stored = (over: Record<string, unknown> = {}) =>
       accountId: "a1",
       amountCents: -9_000,
       amountVaries: false,
+      amountFrom: null,
       cadence: { every: "month", interval: 1, day: 5 },
       anchor: "2030-01-05",
       endsOn: null,
@@ -134,9 +135,14 @@ describe("saveScheduleEntry", () => {
     expect(run(saveScheduleEntry, { entries: [edit] }, [stored()]).ok).toBe(false);
   });
 
-  it("removes a suggestion of the same kind that shares a payee", () => {
+  it("removes the suggestions that a new entry covers", () => {
     const same = stored({ id: "s1", state: "suggested", payees: ["CITY POWER, INC"] });
-    const otherKind = stored({ id: "s2", state: "suggested", kind: "subscription" });
+    const otherKind = stored({
+      id: "s2",
+      state: "suggested",
+      kind: "subscription",
+      amountCents: -1_000,
+    });
     const confirmed = stored({ id: "s3" });
     const planned = run(
       saveScheduleEntry,

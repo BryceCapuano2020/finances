@@ -28,7 +28,7 @@ const fakeStore = () => {
     recategorize: async () => {},
     reopenReview: async () => {},
     scheduleEntries: async () => [],
-    refreshSchedule: async () => {},
+    refreshSchedule: async () => true,
   } as unknown as SyncStore;
   return { store, recorded, saved };
 };

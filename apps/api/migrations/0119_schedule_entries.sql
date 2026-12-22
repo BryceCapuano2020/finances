@@ -8,6 +8,7 @@ CREATE TABLE schedule_entries (
   account_id TEXT,
   amount_cents INTEGER NOT NULL,
   amount_varies INTEGER NOT NULL,
+  amount_from TEXT,
   cadence_json TEXT NOT NULL,
   anchor TEXT NOT NULL,
   ends_on TEXT,

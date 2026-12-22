@@ -4,6 +4,7 @@ import { median, SETTLES_PERCENT, within } from "./amounts.ts";
 import { daysApart } from "./days.ts";
 import { normalizePayee } from "./payee.ts";
 import { groupedWhere, tookOver } from "./payers.ts";
+import { rhythmOf } from "./rhythm.ts";
 
 export const STEADY_PERCENT = 10;
 const RENAME_PERCENT = 5;
@@ -78,6 +79,48 @@ export const bankText = (t: Transaction): string => {
   return text.length >= 4 && !SHARED_TEXT.test(text) ? text : "";
 };
 
+const BOUNDARY_DATES = 4;
+
+export const oneRhythm = (earlier: Transaction[], later: Transaction[]): boolean => {
+  const dates = (rows: Transaction[]) => [...new Set(rows.map((t) => t.date))].sort();
+  const around = [
+    ...dates(earlier).slice(-BOUNDARY_DATES),
+    ...dates(later).slice(0, BOUNDARY_DATES),
+  ];
+  return rhythmOf(around, (later[0]?.amountCents ?? 0) > 0) !== null;
+};
+
+type Sharing = [name: string, rows: Transaction[]][];
+
+/**
+ * Each bank text that stands for one payee, with the names it went by in turn. Text that two names
+ * use at once, or for different categories, belongs to nobody.
+ */
+export const ownBankTexts = (rows: Transaction[]): Map<string, Sharing> => {
+  const texts = new Map<string, Map<string, Transaction[]>>();
+  for (const t of rows) {
+    const payee = normalizePayee(sourceMerchantOf(t));
+    const text = bankText(t);
+    if (!payee || !text) continue;
+    const way = t.amountCents > 0 ? "in" : "out";
+    const names = texts.get(`${way}|${text}`) ?? new Map<string, Transaction[]>();
+    texts.set(`${way}|${text}`, names);
+    const own = names.get(`${way}|${payee}`);
+    if (own) own.push(t);
+    else names.set(`${way}|${payee}`, [t]);
+  }
+  const owned = new Map<string, Sharing>();
+  for (const [text, names] of texts) {
+    const categories = new Set([...names.values()].flat().flatMap((t) => t.categoryId ?? []));
+    const inTurn: Sharing = [...names].sort(([, a], [, b]) =>
+      (a[0]?.date ?? "").localeCompare(b[0]?.date ?? ""),
+    );
+    const alone = groupedWhere(inTurn, tookOver).length === 1;
+    if (alone && categories.size <= 1) owned.set(text, inTurn);
+  }
+  return owned;
+};
+
 const byNameAndText = (rows: Transaction[]): Transaction[][] => {
   const parent = new Map<string, string>();
   const root = (key: string): string => {
@@ -91,17 +134,12 @@ const byNameAndText = (rows: Transaction[]): Transaction[][] => {
     if (root(a) !== root(b)) parent.set(root(a), root(b));
   };
   const named: [string, Transaction][] = [];
-  const texts = new Map<string, Set<string>>();
   for (const t of rows) {
     const payee = normalizePayee(sourceMerchantOf(t));
     if (!payee) continue;
     const way = t.amountCents > 0 ? "in" : "out";
     const key = `${way}|${payee}`;
     named.push([key, t]);
-    const text = bankText(t);
-    if (!text) continue;
-    const sharing = texts.get(`${way}|${text}`) ?? new Set();
-    texts.set(`${way}|${text}`, sharing.add(key));
   }
   const paidAs = new Map<string, Transaction[]>();
   for (const [key, t] of named) {
@@ -109,12 +147,10 @@ const byNameAndText = (rows: Transaction[]): Transaction[][] => {
     if (own) own.push(t);
     else paidAs.set(key, [t]);
   }
-  for (const sharing of texts.values()) {
-    const names = [...sharing].map(
-      (key) => [key, paidAs.get(key) ?? []] as [string, Transaction[]],
-    );
-    for (const [first, ...others] of groupedWhere(names, tookOver)) {
-      for (const other of others) join(first as string, other);
+  for (const sharing of ownBankTexts(named.map(([, t]) => t)).values()) {
+    for (const [i, [key, later]] of sharing.entries()) {
+      const [before, earlier] = sharing[i - 1] ?? [];
+      if (before && earlier && oneRhythm(earlier, later)) join(before, key);
     }
   }
   const names = [...new Set(named.map(([key]) => key))].sort();

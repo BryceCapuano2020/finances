@@ -39,6 +39,7 @@ export const entry = (
   categoryId: null,
   accountId: "a1",
   amountVaries: false,
+  amountFrom: null,
   cadence: monthly(1),
   endsOn: null,
   state: "confirmed",

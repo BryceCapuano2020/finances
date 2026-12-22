@@ -34,10 +34,12 @@ export const writeCarry = async (
       ...updates,
       db
         .prepare(
-          `INSERT INTO schedule_carry (id, through, keys_json) VALUES (1, ?1, ?2)
-           ON CONFLICT(id) DO UPDATE SET through = ?1, keys_json = ?2 WHERE ?1 >= through`,
+          `INSERT INTO schedule_carry (id, through, keys_json, entries_json)
+           VALUES (1, ?1, ?2, ?3)
+           ON CONFLICT(id) DO UPDATE SET through = ?1, keys_json = ?2, entries_json = ?3
+           WHERE ?1 >= through`,
         )
-        .bind(carried.through, JSON.stringify(carried.keys)),
+        .bind(carried.through, JSON.stringify(carried.keys), JSON.stringify(carried.entries ?? {})),
     ],
   );
 };

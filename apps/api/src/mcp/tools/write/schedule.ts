@@ -85,7 +85,7 @@ export const saveScheduleEntryTool = commandTool<{ entries: Item[] }, SaveSchedu
   name: "save_schedule_entry",
   title: "Save schedule entries",
   description:
-    "Adds or edits schedule entries, several in one call. Give id to edit. A new one needs kind, name, amount_cents, cadence and anchor. amount_cents is positive for a paycheck, else negative. payees replaces the list, add_payees adds to it. Saving confirms.",
+    "Adds or edits entries. Give id to edit. A new one needs kind, name, amount_cents, cadence, anchor. amount_cents: paychecks positive, else negative. payees replaces the list, add_payees adds. For an offered amount set amount_from to its since. Saves as confirmed.",
   input: {
     entries: list({
       id: { kind: "id", optional: true },
@@ -122,7 +122,7 @@ export const saveScheduleEntryTool = commandTool<{ entries: Item[] }, SaveSchedu
     const suggestionIds = stored.value
       .filter((e) => e.state === "suggested" && openTo(ctx)(e))
       .map((e) => e.id);
-    return ok({ entries: items, suggestionIds });
+    return ok({ entries: items, suggestionIds, today: ctx.today });
   },
   summary: ({ entries }) => `Saved ${counted(entries.length, "schedule item")}`,
 });
@@ -134,7 +134,7 @@ export const decideScheduleEntryTool = commandTool<
   name: "decide_schedule_entry",
   title: "Decide schedule entries",
   description:
-    "Confirms, dismisses or ends bills, paychecks and subscriptions, several in one call. Confirm clears an end date. dismiss-edit turns down an edit get_schedule offered and changes nothing else.",
+    "Confirms, dismisses or ends schedule entries. Confirm clears an end date. dismiss-edit turns down an edit get_schedule offered and changes nothing else.",
   input: { decisions: list(snakeFields(decideScheduleArgs)) },
   command: decideScheduleEntry,
   async prepare({ decisions }, ctx) {

@@ -22,6 +22,7 @@ interface BillDecision {
 export interface Carried {
   through: string;
   keys: string[];
+  entries?: Record<string, string[]>;
 }
 
 export interface MoveSources {
@@ -79,7 +80,11 @@ const carriedAfter = (decisions: BillDecision[], before: Carried | null): Carrie
   );
   const keys = decisions.filter((d) => d.decidedAt === through).map(keyOfDecision);
   const earlier = before && before.through === through ? before.keys : [];
-  return { through, keys: [...new Set([...earlier, ...keys])].sort() };
+  return {
+    through,
+    keys: [...new Set([...earlier, ...keys])].sort(),
+    entries: before?.entries ?? {},
+  };
 };
 
 const namesIn = (payees: string[]) => new Set(payees.map(normalizePayee).filter(Boolean));
@@ -187,11 +192,15 @@ const skipped = (key: string, merchant: string, old: MoveLine["old"], why: strin
   entry: null,
 });
 
-const fromDecisions = (sources: MoveSources, read: ReturnType<typeof reader>) => {
+const fromDecisions = (
+  sources: MoveSources,
+  read: ReturnType<typeof reader>,
+  decisions: BillDecision[],
+) => {
   const streams = new Map(sources.streams.map((s) => [s.id, s]));
   const found: Candidate[] = [];
   const lines: MoveLine[] = [];
-  for (const decision of newDecisions(sources.decisions, sources.carried)) {
+  for (const decision of decisions) {
     const { streamKey: key, decision: old, decidedAt: at } = decision;
     const stream = streams.get(key);
     const bar = key.lastIndexOf("|");
@@ -213,6 +222,7 @@ const latestFirst = (a: Candidate, b: Candidate) =>
 
 const onePerBill = (candidates: Candidate[]) => {
   const kept: Candidate[] = [];
+  const twins: [key: string, of: string][] = [];
   const lines: MoveLine[] = [];
   for (const next of [...candidates].sort(latestFirst)) {
     const first = kept.find((k) => sameBill(k.history, next.history));
@@ -224,8 +234,9 @@ const onePerBill = (candidates: Candidate[]) => {
     const names = new Map(payees.map((p) => [normalizePayee(p), p]));
     first.history = { ...first.history, payees: [...names.values()].slice(0, MAX_PAYEES) };
     lines.push(skipped(next.key, next.merchant, next.old, `same bill as ${first.key}`));
+    twins.push([next.key, first.key]);
   }
-  return { kept, lines };
+  return { kept, lines, twins };
 };
 
 const freeId = (history: History, taken: Set<string>): string => {
@@ -243,6 +254,7 @@ const entryFrom = (
   const rejected = old === "rejected";
   return savable({
     ...history,
+    amountFrom: null,
     name: history.name.slice(0, MAX_NAME),
     amountVaries: rejected || history.amountVaries,
     endsOn: rejected ? null : history.endsOn,
@@ -268,16 +280,57 @@ const matching = <T extends ScheduleEntry>(entries: T[], history: History): T[] 
   return filed.length ? filed : priced.filter((e) => e.amountCents === history.amountCents);
 };
 
+const redecided = (sources: MoveSources) => {
+  const change: ScheduleMove["change"] = [];
+  const lines: MoveLine[] = [];
+  const rest: BillDecision[] = [];
+  for (const decision of newDecisions(sources.decisions, sources.carried)) {
+    const { streamKey: key, decision: old, decidedAt: at } = decision;
+    const ids = new Set(sources.carried?.entries?.[key]);
+    const own = sources.entries.filter((e) => ids.has(e.id));
+    const merchant = key.slice(0, key.lastIndexOf("|")) || key;
+    if (sources.deleted.some((d) => ids.has(d.entry.id) && d.at >= at) && !own.length)
+      lines.push(skipped(key, merchant, old, "you deleted it later"));
+    else if (!own.length) rest.push(decision);
+    for (const { updatedAt, ...entry } of own) {
+      const later = entry.state === "suggested" || at > updatedAt;
+      const next = later ? decided(entry, old) : null;
+      if (next) change.push({ entry: next, updatedAt });
+      const why = later ? (next ? "decided later" : "already there") : "your later change wins";
+      const outcome = next ? "changed" : "kept";
+      lines.push({ key, merchant, old, outcome, why, entry: next ?? entry });
+    }
+  }
+  return { change, lines, rest };
+};
+
+const madeBy = (
+  before: Record<string, string[]>,
+  lines: MoveLine[],
+  twins: [string, string][],
+): Record<string, string[]> => {
+  const made = new Map(Object.entries(before).map(([key, ids]) => [key, new Set(ids)]));
+  const add = (key: string, ids: Iterable<string>) => {
+    const found = made.get(key) ?? new Set<string>();
+    for (const id of ids) found.add(id);
+    if (found.size) made.set(key, found);
+  };
+  for (const { key, entry } of lines) if (entry) add(key, [entry.id]);
+  for (const [key, of] of twins) add(key, made.get(of) ?? []);
+  return Object.fromEntries([...made].map(([key, ids]) => [key, [...ids].sort()]));
+};
+
 export const scheduleMove = (sources: MoveSources): ScheduleMove => {
   const read = reader(sources);
-  const decisions = fromDecisions(sources, read);
-  const { kept, lines: twins } = onePerBill(decisions.found);
-  const lines = [...decisions.lines, ...twins];
+  const again = redecided(sources);
+  const decisions = fromDecisions(sources, read, again.rest);
+  const { kept, lines: skippedTwins, twins } = onePerBill(decisions.found);
+  const lines = [...again.lines, ...decisions.lines, ...skippedTwins];
   const taken = new Set(
     [...sources.entries, ...sources.deleted.map((d) => d.entry)].map((e) => e.id),
   );
   const add: ScheduleEntry[] = [];
-  const change: ScheduleMove["change"] = [];
+  const change: ScheduleMove["change"] = [...again.change];
   const line = (
     c: Candidate,
     outcome: MoveLine["outcome"],
@@ -310,7 +363,9 @@ export const scheduleMove = (sources: MoveSources): ScheduleMove => {
     else added(candidate, "decision");
   }
   if (sources.carried === null) undecided(sources, read, add, taken, lines);
-  return { add, change, carried: carriedAfter(sources.decisions, sources.carried), lines };
+  const carried = carriedAfter(sources.decisions, sources.carried);
+  carried.entries = madeBy(carried.entries ?? {}, lines, twins);
+  return { add, change, carried, lines };
 };
 
 const undecided = (

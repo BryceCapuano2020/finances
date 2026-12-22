@@ -15,6 +15,7 @@ import { loadSnapshot } from "./load.ts";
 import { CURRENCY, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
 const OPEN_RANGE_DAYS = 400;
+const HISTORY_DAYS = 730;
 
 const kind = s.oneOf(["paycheck", "bill", "subscription"]);
 const state = s.oneOf(["suggested", "confirmed", "dismissed"]);
@@ -29,6 +30,7 @@ const entryRow = s.obj({
   account_id: s.nullable(s.str()),
   amount_cents: s.cents(),
   amount_varies: s.bool(),
+  amount_from: s.nullable(s.date()),
   cadence: s.json(),
   anchor: s.date(),
   ends_on: s.nullable(s.date()),
@@ -79,7 +81,7 @@ const rangeOf = (from?: IsoDate, to?: IsoDate): DateRange | undefined => {
 export const getSchedule = readTool({
   name: "get_schedule",
   title: "Bills, paychecks and subscriptions",
-  description: `Stored bills, paychecks and subscriptions: how often, next date, status, yearly cost, offered edits, and what is due before the next paycheck. Negative amounts are money out. When suggested is true, say the figures are not confirmed. Accept an offered edit with save_schedule_entry (a payee through add_payees) or an end with decide_schedule_entry, or turn it down with dismiss-edit. ${THIRD_PARTY_TEXT}`,
+  description: `Stored bills, paychecks, subscriptions with next date, status, yearly cost, offered edits and what is due before the next paycheck. Negative amounts are money out. When suggested is true, say the figures are not confirmed. Accept an offered edit with save_schedule_entry (payee: add_payees), an end with decide_schedule_entry, or dismiss-edit it. ${THIRD_PARTY_TEXT}`,
   input: s.obj({
     kind: s.opt(kind),
     state: s.opt(state),
@@ -97,13 +99,15 @@ export const getSchedule = readTool({
     }),
   }),
   async run(input, ctx) {
-    const snapshot = await loadSnapshot(ctx);
+    const range = rangeOf(input.from, input.to);
+    const history = addDays(ctx.today, -HISTORY_DAYS);
+    const from = range && range.from < history ? range.from : history;
+    const snapshot = await loadSnapshot(ctx, from);
     const entries = (await ctx.ledger.scheduleEntries()).filter(
       (e) => e.accountId === null || ctx.allows(e.accountId),
     );
     const byId = new Map(entries.map((e) => [e.id, e]));
     const suggested = (e: ScheduleEntry) => e.state === "suggested";
-    const range = rangeOf(input.from, input.to);
     const statuses = entryStatuses(entries, snapshot.transactions, ctx.today, range);
     const listed = entries.flatMap((e) => {
       const found = statuses.get(e.id);
@@ -136,6 +140,7 @@ export const getSchedule = readTool({
         account_id: e.accountId,
         amount_cents: e.amountCents,
         amount_varies: e.amountVaries,
+        amount_from: e.amountFrom,
         cadence: { ...e.cadence },
         anchor: e.anchor,
         ends_on: e.endsOn,

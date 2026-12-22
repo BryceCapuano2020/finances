@@ -423,6 +423,7 @@ export const TRACKED: Tracked[] = [
       "account_id",
       "amount_cents",
       "amount_varies",
+      "amount_from",
       "cadence_json",
       "anchor",
       "ends_on",

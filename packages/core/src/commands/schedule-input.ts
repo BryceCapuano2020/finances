@@ -31,6 +31,7 @@ export const scheduleInputArgs = {
   accountId: { kind: "ref", nullable: true, optional: true },
   amountCents: { kind: "cents", min: -MAX_CENTS, max: MAX_CENTS, optional: true },
   amountVaries: { kind: "boolean", optional: true },
+  amountFrom: { kind: "date", nullable: true, optional: true },
   cadence: {
     kind: "any",
     optional: true,

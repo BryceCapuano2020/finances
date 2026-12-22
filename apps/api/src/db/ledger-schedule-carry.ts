@@ -45,9 +45,15 @@ const streamOf = (r: ChangeRecord) =>
 
 const carriedOf = async (db: D1Database): Promise<Carried | null> => {
   const found = await db
-    .prepare("SELECT through, keys_json FROM schedule_carry")
-    .first<{ through: string; keys_json: string }>();
-  return found ? { through: found.through, keys: JSON.parse(found.keys_json) } : null;
+    .prepare("SELECT through, keys_json, entries_json FROM schedule_carry")
+    .first<{ through: string; keys_json: string; entries_json: string }>();
+  return found
+    ? {
+        through: found.through,
+        keys: JSON.parse(found.keys_json),
+        entries: JSON.parse(found.entries_json),
+      }
+    : null;
 };
 
 export const carrySources = async (

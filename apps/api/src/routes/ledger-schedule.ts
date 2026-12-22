@@ -71,7 +71,7 @@ export const ledgerScheduleRoutes = (
     return run(
       c,
       saveScheduleEntry,
-      { entries, suggestionIds: await suggestionIds() },
+      { entries, suggestionIds: await suggestionIds(), today: today(c) },
       { ids: entries.map((e) => e.id) },
     );
   });
@@ -81,7 +81,7 @@ export const ledgerScheduleRoutes = (
     if (!fields || Object.keys(fields).length === 0) return badRequest("give a field to change");
     if ("id" in fields || "create" in fields) return badRequest("id cannot be changed");
     const entry = { ...fields, id: c.req.param("id"), create: false };
-    return run(c, saveScheduleEntry, { entries: [entry] });
+    return run(c, saveScheduleEntry, { entries: [entry], today: today(c) });
   });
 
   app.post("/schedule/decide", async (c) =>

@@ -102,6 +102,7 @@ const found = (series: Series, shape: Shape): Found => {
       accountId: latest.accountId,
       amountCents: shape.cents,
       amountVaries: !shape.steady,
+      amountFrom: null,
       cadence: shape.cadence,
       anchor: shape.anchor,
       endsOn: null,

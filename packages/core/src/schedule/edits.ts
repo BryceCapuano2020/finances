@@ -2,6 +2,7 @@ import { addDays } from "../dates.ts";
 import type { IsoDate, Transaction } from "../domain.ts";
 import { SETTLES_PERCENT, within } from "./amounts.ts";
 import { cycleDays, windowDays } from "./cadence.ts";
+import { atAnEarlierAmount } from "./candidates.ts";
 import { dueCalendar } from "./due-calendar.ts";
 import { byName } from "./lookup.ts";
 import { onDueDate, sharesMainWords } from "./namesake.ts";
@@ -23,6 +24,8 @@ const priceChange = (
   const paid = dues.filter((d) => d.payments.length > 0);
   const latest = paid.at(-1);
   if (!latest || latest.payments.length > 1) return null;
+  const paidOn = dateOf.get(latest.payments[0]?.transactionId ?? "") ?? today;
+  if (atAnEarlierAmount(entry, latest.dueOn, paidOn)) return null;
   if (within(latest.paidCents, entry.amountCents, SETTLES_PERCENT)) return null;
   // A smaller payment may be the first of two parts until its window has passed.
   const waiting = today <= addDays(latest.dueOn, windowDays(entry.cadence));

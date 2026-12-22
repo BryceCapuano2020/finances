@@ -81,6 +81,9 @@ export const runSync = async (
   const transferPairs = findTransferPairs(current);
   await store.replaceAutoTransferPairs(transferPairs.filter((p) => !p.confirmed));
   await store.saveInsights(runDetectors({ ...current, transferPairs }));
-  const entries = await store.scheduleEntries();
-  await store.refreshSchedule(scheduleRefresh({ ...current, transferPairs }, entries, today));
+  for (let tries = 0; tries < 2; tries++) {
+    const entries = await store.scheduleEntries();
+    const refresh = scheduleRefresh({ ...current, transferPairs }, entries, today);
+    if (await store.refreshSchedule(refresh, entries)) break;
+  }
 };

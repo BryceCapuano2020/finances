@@ -17,7 +17,8 @@ describe("dates already dealt with", () => {
       ...rows(["2029-12-05", "2030-01-05"], -1_000, "Netco"),
       ...rows(["2030-02-05"], -1_500, "Netco"),
     ];
-    const [january] = settle([netco], paid, "2030-01-01", "2030-01-31", "2030-02-20");
+    const raised = { ...netco, amountFrom: "2030-02-05" };
+    const [january] = settle([raised], paid, "2030-01-01", "2030-01-31", "2030-02-20");
     expect(january).toMatchObject({ status: "paid", expectedCents: 1_000 });
   });
 

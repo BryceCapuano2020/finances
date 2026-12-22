@@ -59,7 +59,11 @@ describe("sync suggestions", () => {
     const [found] = await f.stored();
     if (!found) throw new Error("no suggestion");
     await f.send("PATCH", `/schedule/${encodeURIComponent(found.id)}`, { name: "Mine" });
-    await f.ledger.refreshSchedule({ save: [{ ...found, name: "Sync" }], remove: [found.id] });
+    const seen = await f.ledger.scheduleEntries();
+    await f.ledger.refreshSchedule(
+      { save: [{ ...found, name: "Sync" }], remove: [found.id] },
+      seen,
+    );
     expect(await f.stored()).toMatchObject([{ name: "Mine", state: "confirmed" }]);
   });
 

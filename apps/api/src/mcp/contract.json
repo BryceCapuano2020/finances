@@ -7168,6 +7168,7 @@
                 "account_id",
                 "amount_cents",
                 "amount_varies",
+                "amount_from",
                 "cadence",
                 "anchor",
                 "ends_on",
@@ -7221,6 +7222,17 @@
                 },
                 "amount_varies": {
                   "type": "boolean"
+                },
+                "amount_from": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "cadence": {},
                 "anchor": {
@@ -10968,6 +10980,17 @@
                 "amount_varies": {
                   "type": "boolean"
                 },
+                "amount_from": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "cadence": {
                   "description": "{ every: \"week\", interval: 1|2|4 }, { every: \"month\", interval: 1|2|3|6|12, day: 1-31|\"last\" } or { every: \"half-month\", days: [day, day] }"
                 },
@@ -11122,15 +11145,15 @@
                 "ends_on": {
                   "type": "string",
                   "format": "date",
-                  "description": "Only with end. Defaults to the later of today and the first date"
+                  "description": "With end. Default: today, or the first date if later"
                 },
                 "reason": {
                   "type": "string",
                   "enum": ["amount", "ended", "payee"],
-                  "description": "Only with dismiss-edit, from the offered edit"
+                  "description": "With dismiss-edit"
                 },
                 "value": {
-                  "description": "Only with dismiss-edit. The offered amount in cents, end date or payee name, to match reason"
+                  "description": "With dismiss-edit. The offered cents, end date or payee name"
                 }
               }
             },

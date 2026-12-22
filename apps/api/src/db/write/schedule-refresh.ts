@@ -1,11 +1,16 @@
-import { type ChangeActor, type ScheduleRefresh, scheduleRecord } from "@finances/core";
+import {
+  type ChangeActor,
+  type ScheduleEntry,
+  type ScheduleRefresh,
+  scheduleRecord,
+} from "@finances/core";
 import { byIds, changeLog } from "../changes/capture.ts";
 import { tracked } from "../changes/tracked.ts";
 
 const SYNC: ChangeActor = { kind: "sync", source: "schedule" };
 
 export interface ScheduleWrites {
-  refreshSchedule(refresh: ScheduleRefresh): Promise<void>;
+  refreshSchedule(refresh: ScheduleRefresh, seen: ScheduleEntry[]): Promise<boolean>;
 }
 
 /**
@@ -19,25 +24,31 @@ const PICKED = ALL.map((c) => `json_extract(value, '$.${c}')`).join(", ");
 export const INSERT_ENTRIES = `INSERT INTO schedule_entries (${ALL.join(", ")})
   SELECT ${PICKED} FROM json_each(?) WHERE true`;
 
+const UNSEEN = `SELECT 1 FROM schedule_entries o WHERE o.state <> 'suggested' AND NOT EXISTS (
+    SELECT 1 FROM json_each(?) s WHERE json_extract(s.value, '$.id') = o.id
+      AND json_extract(s.value, '$.payees_json') = o.payees_json
+      AND json_extract(s.value, '$.amount_cents') = o.amount_cents)`;
+
 export const scheduleWrites = (db: D1Database, now: () => string): ScheduleWrites => {
   const log = changeLog(db, SYNC, now);
   const kept = new Set(["id", "dismissed_edits_json"]);
   const set = ALL.filter((c) => !kept.has(c)).map((c) => `${c} = excluded.${c}`);
   return {
-    async refreshSchedule({ save, remove }) {
+    async refreshSchedule({ save, remove }, seen) {
       const ids = [...save.map((e) => e.id), ...remove];
-      if (!ids.length) return;
+      if (!ids.length) return true;
       const at = now();
+      const read = JSON.stringify(seen.map((e) => scheduleRecord(e, at)));
       await log.write(
         [byIds("schedule_entries", ids)],
         [
           db
             .prepare(
-              `${INSERT_ENTRIES}
+              `${INSERT_ENTRIES} AND NOT EXISTS (${UNSEEN})
                ON CONFLICT(id) DO UPDATE SET ${set.join(", ")}
                WHERE schedule_entries.state = 'suggested'`,
             )
-            .bind(JSON.stringify(save.map((e) => scheduleRecord(e, at)))),
+            .bind(JSON.stringify(save.map((e) => scheduleRecord(e, at))), read),
           db
             .prepare(
               `DELETE FROM schedule_entries
@@ -46,6 +57,7 @@ export const scheduleWrites = (db: D1Database, now: () => string): ScheduleWrite
             .bind(JSON.stringify(remove)),
         ],
       );
+      return !(await db.prepare(UNSEEN).bind(read).first());
     },
   };
 };

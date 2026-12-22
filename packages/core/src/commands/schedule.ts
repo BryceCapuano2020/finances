@@ -1,6 +1,12 @@
 import type { ChangeRecord } from "../changes/types.ts";
 import { type Args, validateArgs } from "../objects/args.ts";
-import { type DismissedEdit, normalizePayee, type ScheduleEntry } from "../schedule/index.ts";
+import {
+  type DismissedEdit,
+  normalizePayee,
+  type ScheduleEntry,
+  SETTLES_PERCENT,
+  within,
+} from "../schedule/index.ts";
 import {
   dismissedEdit,
   EDIT_REASONS,
@@ -82,6 +88,7 @@ export interface SaveSchedule {
   entries: SaveItem[];
   /** Suggestions that an added entry may replace. */
   suggestionIds?: string[];
+  today?: string;
 }
 
 const saveArgs: Args = {
@@ -92,6 +99,7 @@ const saveArgs: Args = {
     ...scheduleInputArgs,
   }),
   suggestionIds: { kind: "refs", optional: true },
+  today: { kind: "date", optional: true },
 };
 
 const linked = (entries: SaveItem[]) => ({
@@ -103,7 +111,11 @@ const defined = (input: object) =>
   Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined));
 
 /** The entry one item leaves behind, or why it cannot. */
-const merged = (item: SaveItem, row: Row): { entry: ScheduleEntry } | { problem: Planned } => {
+const merged = (
+  item: SaveItem,
+  row: Row,
+  today: string,
+): { entry: ScheduleEntry } | { problem: Planned } => {
   const { id, create, addPayees = [], ...input } = item;
   if (create && row) return { problem: refused("invalid_input", `an entry ${id} exists`) };
   if (!create && !row) return { problem: unknown(id) };
@@ -116,6 +128,7 @@ const merged = (item: SaveItem, row: Row): { entry: ScheduleEntry } | { problem:
         categoryId: null,
         accountId: null,
         amountVaries: false,
+        amountFrom: null,
         endsOn: null,
         dismissedEdits: [],
       };
@@ -127,6 +140,8 @@ const merged = (item: SaveItem, row: Row): { entry: ScheduleEntry } | { problem:
     strength: null,
   } as ScheduleEntry;
   next.name = next.name.trim();
+  const repriced = row && next.amountCents !== row.amount_cents;
+  if (repriced && input.amountFrom === undefined) next.amountFrom = today;
   const listed = input.payees ?? (create ? [next.name] : next.payees);
   next.payees = [...new Set([...listed, ...addPayees].map((p) => p.trim()))];
   if (input.cadence) next.cadence = parseCadence(input.cadence) as ScheduleEntry["cadence"];
@@ -143,9 +158,11 @@ const replaces = (added: ScheduleEntry[], row: Row): boolean => {
   if (!row || row.state !== "suggested") return false;
   const other = scheduleEntryOf(row);
   const payees = new Set(other.payees.map(normalizePayee));
-  return added.some(
-    (e) => e.kind === other.kind && e.payees.some((p) => payees.has(normalizePayee(p))),
-  );
+  const alike = (e: ScheduleEntry) =>
+    e.kind === other.kind ||
+    (e.amountCents * other.amountCents > 0 &&
+      within(other.amountCents, e.amountCents, SETTLES_PERCENT));
+  return added.some((e) => alike(e) && e.payees.some((p) => payees.has(normalizePayee(p))));
 };
 
 export const saveScheduleEntry: Command<SaveSchedule> = {
@@ -182,7 +199,7 @@ export const saveScheduleEntry: Command<SaveSchedule> = {
   accounts(rows, { entries, suggestionIds = [] }) {
     const current = rows.slice(0, entries.length);
     const added = entries.flatMap((item, i) => {
-      const result = item.create ? merged(item, rows[i] ?? null) : null;
+      const result = item.create ? merged(item, rows[i] ?? null, "") : null;
       return result && "entry" in result ? [result.entry] : [];
     });
     const suggestions = rows.slice(entries.length, entries.length + suggestionIds.length);
@@ -191,7 +208,7 @@ export const saveScheduleEntry: Command<SaveSchedule> = {
       ...entries.map((e) => e.accountId),
     ]);
   },
-  plan(rows, { entries, suggestionIds = [] }, now) {
+  plan(rows, { entries, suggestionIds = [], today }, now) {
     const { categories, accounts } = linked(entries);
     const at = entries.length + suggestionIds.length;
     if (categories.some((_, i) => !rows[at + i]))
@@ -206,7 +223,7 @@ export const saveScheduleEntry: Command<SaveSchedule> = {
     ];
     for (const [i, item] of entries.entries()) {
       const row = rows[i] ?? null;
-      const result = merged(item, row);
+      const result = merged(item, row, today ?? now.slice(0, 10));
       if ("problem" in result) return result.problem;
       saved.push(result.entry);
       ops.push(row ? change(row, result.entry, now) : save(result.entry, now));
@@ -243,19 +260,18 @@ export const decideScheduleArgs = {
   endsOn: {
     kind: "date",
     optional: true,
-    description: "Only with end. Defaults to the later of today and the first date",
+    description: "With end. Default: today, or the first date if later",
   },
   reason: {
     kind: "enum",
     values: EDIT_REASONS,
     optional: true,
-    description: "Only with dismiss-edit, from the offered edit",
+    description: "With dismiss-edit",
   },
   value: {
     kind: "any",
     optional: true,
-    description:
-      "Only with dismiss-edit. The offered amount in cents, end date or payee name, to match reason",
+    description: "With dismiss-edit. The offered cents, end date or payee name",
   },
 } as const satisfies Args;
 
