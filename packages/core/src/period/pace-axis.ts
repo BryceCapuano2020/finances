@@ -43,6 +43,8 @@ const reachBelow = (axis: PaceAxis, bottom: number): PaceAxis => {
   if (-bottom < (axis.ticks[1] ?? 0)) return axis;
   const step = niceTicks(axis.topCents - bottom, TICK_COUNT)[1] ?? axis.topCents;
   const first = Math.ceil(bottom / step);
+  // A wider step can leave no tick below $0, so the closer ticks stay.
+  if (first >= 0) return axis;
   const last = Math.ceil(axis.topCents / step);
   const ticks = Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step || 0);
   return { ticks, topCents: last * step };

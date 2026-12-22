@@ -174,3 +174,10 @@ describe("paceChart for a month that is mostly money back", () => {
     expect(mixed.ticks.at(-1)?.y).toBeCloseTo(0);
   });
 });
+
+describe("paceChart just one tick below zero", () => {
+  it("keeps the quiet month's ticks", () => {
+    const chart = chartOf({ current: [0, -2_510], reference: [], projection: null });
+    expect(chart.ticks.map((t) => t.cents)).toEqual([0, 2_500, 5_000, 7_500, 10_000]);
+  });
+});
