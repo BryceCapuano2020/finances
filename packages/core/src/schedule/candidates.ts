@@ -3,6 +3,7 @@ import type { Cents, IsoDate, Transaction } from "../domain.ts";
 import { SETTLES_PERCENT, within } from "./amounts.ts";
 import { dueDates, windowDays } from "./cadence.ts";
 import { SHIFT_DAYS } from "./calendar.ts";
+import { chargesForOtherThings } from "./other-charges.ts";
 import { normalizePayee, payeeMatches } from "./payee.ts";
 import type { ScheduleEntry } from "./types.ts";
 
@@ -77,17 +78,31 @@ const sharesPayee = (entry: ScheduleEntry, entries: ScheduleEntry[]): boolean =>
   );
 };
 
-const fits = (entry: ScheduleEntry, payment: Payment, dueOn: IsoDate, shared: boolean) => {
+const fits = (
+  entry: ScheduleEntry,
+  payment: Payment,
+  dueOn: IsoDate,
+  { shared, mixed }: { shared: boolean; mixed: boolean },
+) => {
   if (entry.amountCents > 0) {
     const varied = entry.amountVaries && Math.abs(daysBetween(payment.date, dueOn)) <= SHIFT_DAYS;
     return varied || isRegular(entry, payment);
   }
   const tooBig = Math.abs(payment.cents) * 4 > Math.abs(entry.amountCents) * 5;
-  return entry.amountVaries || !shared || !tooBig;
+  if (entry.amountVaries) return true;
+  if (mixed) return isRegular(entry, payment);
+  return !shared || !tooBig;
 };
 
-export const candidates = (entries: ScheduleEntry[], rows: Transaction[]): Candidate[] =>
-  paymentsOf(entries, rows).flatMap((payment) => {
+export const candidates = (
+  entries: ScheduleEntry[],
+  rows: Transaction[],
+  today: IsoDate,
+): Candidate[] => {
+  const mixed = new Set(
+    entries.filter((e) => e.amountCents < 0 && chargesForOtherThings(e, rows, today)),
+  );
+  return paymentsOf(entries, rows).flatMap((payment) => {
     const { found, byCategory } = entriesFor(entries, payment);
     const off = (e: ScheduleEntry) => Math.abs(payment.cents - e.amountCents);
     const closest = Math.min(...found.map(off));
@@ -96,7 +111,7 @@ export const candidates = (entries: ScheduleEntry[], rows: Transaction[]): Candi
       const early = entry.amountCents > 0 ? Math.min(SHIFT_DAYS, after) : after;
       const shared = sharesPayee(entry, entries);
       return dueDates(entry, addDays(payment.date, -after), addDays(payment.date, early))
-        .filter((dueOn) => fits(entry, payment, dueOn, shared))
+        .filter((dueOn) => fits(entry, payment, dueOn, { shared, mixed: mixed.has(entry) }))
         .map((dueOn) => ({
           entry,
           dueOn,
@@ -109,3 +124,4 @@ export const candidates = (entries: ScheduleEntry[], rows: Transaction[]): Candi
         }));
     });
   });
+};

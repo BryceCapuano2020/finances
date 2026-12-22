@@ -6,6 +6,7 @@ import {
   billTotals,
   dueDates,
   nextPaycheck,
+  proposeEdits,
   type ScheduleEntry,
   settle,
   suggest,
@@ -53,13 +54,37 @@ describe("names", () => {
     ]);
   });
 
-  // Differs from the swarm, which wanted $15 unpaid: with no other Amazon entry, the spec lets
-  // an amount far off settle the due date.
-  it("3. with the membership not charged, the larger order settles its date", () => {
-    const history = [...orders, row("2026-11-20", -6000, "Amazon")];
-    expect(settle([amazon], history, "2026-12-01", "2026-12-31", "2026-12-21")).toMatchObject([
-      { status: "paid", expectedCents: 1500, paidCents: 6000 },
-    ]);
+  const december = (...extra: Transaction[]) =>
+    settle([amazon], [...orders, ...extra], "2026-12-01", "2026-12-31", "2026-12-21")[0];
+  const order = (date: string, cents: number) => row(date, -cents, "Amazon");
+
+  it("3. an order never pays the membership that has not been charged", () => {
+    expect(december(order("2026-11-20", 6000))).toMatchObject({ status: "late", paidCents: 0 });
+  });
+
+  it.each([
+    ["a $60 order", 6000],
+    ["a $7 purchase", 700],
+  ])("3. %s on the due date neither pays nor part pays it", (_, cents) => {
+    const history = [order("2026-10-20", 4000), order("2026-12-05", cents)];
+    expect(december(...history)).toMatchObject({ status: "late", paidCents: 0 });
+    expect(proposeEdits([amazon], [...orders, ...history], "2026-12-21")).toEqual([]);
+  });
+
+  it("3. two orders in one cycle mark the shop, with no charge among them", () => {
+    const history = [order("2026-12-04", 6000), order("2026-12-06", 2300)];
+    expect(december(...history)).toMatchObject({ status: "late", paidCents: 0 });
+  });
+
+  it.each([
+    ["the real charge, with an order beside it", 1500],
+    ["a small rise to $17", 1700],
+  ])("3. %s still pays it", (_, cents) => {
+    const history = [order("2026-10-20", 4000), order("2026-12-04", 6000)];
+    expect(december(...history, order("2026-12-05", cents))).toMatchObject({
+      status: "paid",
+      paidCents: cents,
+    });
   });
 
   it("4. expects nothing from a job that ended months ago", () => {

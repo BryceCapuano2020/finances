@@ -2,7 +2,7 @@
 
 Owner, 2026-12-21, on the previewed screen: "yes build it. should be modular and mcp editable".
 
-This replaces guessing with a stored list. The owner confirms each entry once. Detection only suggests. It changes the 2026-12-12 decisions "Recurring: Detected in core from transactions" and that Recurring stops being a page. PR 1 logs both in `docs/decisions.md`.
+This replaces guessing with a stored list. The owner confirms each entry once. Detection only suggests. It changes the 2026-12-12 decisions "Recurring: Detected in core from transactions" and that Recurring stops being a page. PR 1 logs both in their own file under `docs/decisions/`.
 
 ## The rules
 1. An entry says who, how much, how often and when next. The owner, the web app and the MCP tools can add, edit, end or delete one. Sync can only add suggestions. It never changes or removes an entry the owner confirmed or edited.
@@ -60,12 +60,12 @@ unpaid(dues, from, to): Due[]
 Small files: `cadence.ts`, `settle.ts`, `suggest.ts`, `payee.ts`, `figures.ts`, each with its tests.
 
 ## Settling payments
-- Candidates have the entry's sign and match one of its payees, or its category when it is the only entry in that category. Payees compare without case, punctuation, processor prefixes, store numbers or legal endings. A renamed merchant matches by its original name.
+- Candidates have the entry's sign and match one of its payees, or its category when it is the only entry in that category. A renamed payee is recognized from the amount, the dates and the kind, whether or not the entry has an account or a category. Payees compare without case, punctuation, processor prefixes, store numbers or legal endings. A renamed merchant matches by its original name.
 - A payment goes to the nearest unpaid due date from 20 days before to 20 days after, for monthly or longer cadences, and half a cycle for shorter ones. Rent sent on the 30th pays the 1st. One rent payment never pays two months.
 - Two entries that share a payee split the payments by amount first, then by date.
 - Parts add up. Two halves pay a bill, and one half is `part-paid`. A roommate's payback does not make a paid bill unpaid: settling uses the full charge, and spending uses the net.
 - `amountVaries` accepts any amount from that payee. Otherwise an amount within 25 percent settles it.
-- For bills and subscriptions, an amount further off still settles the due date when no other entry shares the payee, and a price change is suggested as an edit. A larger payment is `paid`. A smaller one is `part-paid`. A bill never shows Late when money went out for it.
+- For bills and subscriptions, an amount further off still settles the due date when no other entry shares the payee, and a price change is suggested as an edit. This does not apply to a payee that also charges for other things, meaning one with a payment in the last 3 cycles that settled no due date. There, a $60 order never pays a $15 membership. A larger payment is `paid`. A smaller one is `part-paid`. A bill never shows Late when money went out for it.
 - A payment exactly halfway between two due dates pays the earlier unpaid one.
 - `amountCents` carries the sign of its transactions. `expectedCents` and `paidCents` are sizes, never negative.
 - A paycheck expects the regular amount. A deposit more than 25 percent off never settles it, unless `amountVaries`. A bonus or correction from the same payer on any day never moves, cancels or replaces the next one. Several deposits on one pay date are one paycheck.
@@ -74,7 +74,7 @@ Small files: `cadence.ts`, `settle.ts`, `suggest.ts`, `payee.ts`, `figures.ts`, 
 - Late starts the day after the due date with nothing paid, weekends included (decision 2026-12-20). A late payment then turns it `paid`. An entry with 3 missed dates in a row suggests that it ended. It never ends by itself.
 
 ## Figures
-- Every confirmed bill, and every strong suggestion, due this month shows on the Bills card and counts in Bills still to pay, whatever its category type or cadence. This follows the 2026-12-17 decision on confirmed streams and replaces the fixed-only rule of 2026-12-15. A quarterly or yearly bill counts in the month it is due and in no other month. The owner confirmed this on 2026-12-21, asked whether a quarterly bill due this month counts: "well yes, if its that quarty". PR 4 logs it in `docs/decisions.md` as a change to the 2026-12-15 Bills card rule, with those words. Until PR 4 the old rule stands.
+- Every confirmed bill, and every strong suggestion, due this month shows on the Bills card and counts in Bills still to pay, whatever its category type or cadence. This follows the 2026-12-17 decision on confirmed streams and replaces the fixed-only rule of 2026-12-15. A quarterly or yearly bill counts in the month it is due and in no other month. The owner confirmed this on 2026-12-21, asked whether a quarterly bill due this month counts: "well yes, if its that quarty". PR 4 logs it in its own file under `docs/decisions/` as a change to the 2026-12-15 Bills card rule, with those words. Until PR 4 the old rule stands.
 - Paid in the Bills header counts each bill up to its expected amount, so paid is a part of the total (2026-12-20). The row and Spent still show the full charge.
 - `figures.ts` owns these sums.
 
@@ -132,7 +132,7 @@ MCP tools, snake_case, through `commandTool` with the usual dry run, `expected` 
 - `decide_schedule_entry`: `decisions`, as above.
 - `delete_schedule_entry`: `ids`. Marked destructive.
 - Writes need `ledger:write`. An entry tied to an account the connection may not change is refused with `account_not_allowed`.
-- A `schedule:` change belongs to its entry's account, both before and after the change, even when only one field changed. `list_changes`, session and group undo and single undo all follow it, so a connection never reads or undoes an edit to an entry in an account it may not use. An entry with no account is open to every connection.
+- A `schedule:` change belongs to its entry's account, both before and after the change, even when only one field changed. `list_changes`, session and group undo and single undo all follow it, so a connection never reads or undoes an edit to an entry in an account it may not use. The account rules from #971 read only the logged row, so for `schedule:` rows the store looks the entry up, or the last logged whole row when it was deleted. A limited connection still sees and can undo its own one-field edits. An entry with no account is open to every connection.
 - `yearly_cents` carries the sign of `amount_cents`.
 
 `setBill` and `decide` keep their routes and tools until PR 4, unchanged, on the old tables. PR 5 carries over anything decided there in the meantime.

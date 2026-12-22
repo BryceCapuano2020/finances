@@ -33,10 +33,10 @@ const accepts = (candidate: Candidate, payments: Due["payments"]) => {
   return !byCategory && open && (anyTotal || total * 4 <= expected * 5);
 };
 
-const assign = (entries: ScheduleEntry[], rows: Transaction[]) => {
+const assign = (entries: ScheduleEntry[], rows: Transaction[], today: IsoDate) => {
   const used = new Set<string>();
   const settled = new Map<string, Due["payments"]>();
-  for (const candidate of candidates(entries, rows).sort(byPreference)) {
+  for (const candidate of candidates(entries, rows, today).sort(byPreference)) {
     const { entry, dueOn, payment } = candidate;
     const payments = settled.get(keyOf(entry.id, dueOn)) ?? [];
     if (payment.parts.some((t) => used.has(t.id)) || !accepts(candidate, payments)) continue;
@@ -86,7 +86,7 @@ export const settle = (
   const first = rows[0]?.date ?? from;
   const start = addDays(first < from ? first : from, -MARGIN_DAYS);
   const end = addDays(today > to ? today : to, MARGIN_DAYS);
-  const settled = assign(counted, rows);
+  const settled = assign(counted, rows, today);
   return counted
     .flatMap((entry) =>
       dueDates(entry, start, end)
