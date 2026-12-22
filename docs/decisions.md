@@ -97,6 +97,7 @@ The owner's answers, in order. Anything not listed here is still open, and gets 
 ## Audit decisions (2026-12-12)
 
 - Pending charges count in Spent, the heatmaps and the chart, with a pending tag. A posted row replaces its pending row with no double count.
+- (2026-12-21) A pending charge is dropped only for its own posted row: same account, amount and merchant, dated that day or the next. Two bank feed rows are never matched this way, since sync removes the pending row the bank replaced.
 - Today stays in the current period. The chart dot reads the date, then "partial".
 - A big credit held out of spending shows in Review only. No Details line and nothing extra on the hero.
 - One net flex left everywhere: flex planned plus rollover minus flex spent, across all flex categories. It can go negative. The sidebar bar uses the same numbers.

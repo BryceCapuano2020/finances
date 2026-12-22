@@ -42,7 +42,7 @@ describe("any list of pending and posted rows", () => {
     feed: fc.boolean(),
   });
 
-  it("drops at most one pending row per posted row of the same merchant, never dated earlier", () => {
+  it("drops only a pending row that has its own posted row, never more than one each", () => {
     fc.assert(
       fc.property(fc.array(rowArb, { maxLength: 10 }), (drawn) => {
         const rows = drawn.map((d, i) =>
@@ -52,17 +52,21 @@ describe("any list of pending and posted rows", () => {
           }),
         );
         const kept = new Set(withoutPostedPending(rows).map((t) => t.id));
-        const unused = rows.filter((t) => !t.pending);
-        for (const gone of rows.filter((t) => !kept.has(t.id))) {
-          expect(gone.pending).toBe(true);
-          const at = unused.findIndex(
-            (p) =>
-              p.merchant === gone.merchant &&
-              p.date >= gone.date &&
-              !(p.id.startsWith("plaid:") && gone.id.startsWith("plaid:")),
+        const gone = rows.filter((t) => !kept.has(t.id));
+        const own = (pending: Transaction, p: Transaction) =>
+          !p.pending &&
+          p.merchant === pending.merchant &&
+          ["0", "1"].includes(String(Number(p.date.slice(-2)) - Number(pending.date.slice(-2)))) &&
+          !(p.id.startsWith("plaid:") && pending.id.startsWith("plaid:"));
+        for (const t of gone) {
+          expect(t.pending).toBe(true);
+          expect(rows.some((p) => own(t, p))).toBe(true);
+        }
+        for (const merchant of ["Cafe", "Metro"]) {
+          const posted = rows.filter((t) => !t.pending && t.merchant === merchant);
+          expect(gone.filter((t) => t.merchant === merchant).length).toBeLessThanOrEqual(
+            posted.length,
           );
-          expect(at).toBeGreaterThanOrEqual(0);
-          unused.splice(at, 1);
         }
       }),
       { seed: 20261221, numRuns: 300 },
