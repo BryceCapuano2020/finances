@@ -231,6 +231,16 @@ describe("DELETE /transactions from the charge panel", () => {
     expect(after.transactions).toEqual(shown.transactions);
     expect(after.paybackLinks ?? []).toEqual(shown.paybackLinks);
   });
+
+  it("keeps a deleted imported row gone when its history is imported again", async () => {
+    const { store, get, send } = await setup();
+    const imported = txn({ id: "monarch:r", date: "2026-01-21" });
+    await store.upsertTransactions([imported]);
+    await send("DELETE", "/transactions", { ids: [imported.id], unlink: true });
+    await store.upsertTransactions([imported]);
+    const rows = (await (await get(`/transactions?${range}`)).json()) as Transaction[];
+    expect(rows.map((t) => t.id)).not.toContain(imported.id);
+  });
 });
 
 describe("PATCH /transactions/:id", () => {
