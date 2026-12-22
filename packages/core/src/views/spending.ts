@@ -89,6 +89,29 @@ export const countedByParent = (
   return amounts;
 };
 
+/**
+ * Counted spending across listed rows, from the same lines as the category headings. With
+ * categories, only the lines filed in them count, so a split adds its own part.
+ */
+export const listedSpentCents = (
+  snapshot: Snapshot,
+  rows: readonly Pick<Transaction, "id" | "date">[],
+  categoryIds?: readonly string[],
+): number => {
+  const lines = countedLinesByParent(
+    snapshot,
+    rows.map((t) => monthOf(t.date)),
+  );
+  const wanted = categoryIds && new Set(categoryIds);
+  const counted = rows.flatMap((t) => lines.get(t.id) ?? []);
+  return (
+    0 -
+    sumCents(
+      counted.filter((l) => !wanted || wanted.has(l.categoryId ?? "")).map((l) => l.amountCents),
+    )
+  );
+};
+
 export const countedSpentCents = (
   snapshot: Snapshot,
   rowIds: Iterable<string>,

@@ -1,5 +1,7 @@
 import {
+  historyStart,
   invalidInput,
+  listedSpentCents,
   type PaybackLink,
   pageLimit,
   paginate,
@@ -11,10 +13,13 @@ import {
   transactionObject,
 } from "@finances/core";
 import { withMergedAccounts } from "../../../merged-accounts.ts";
-import { accountNames, loadReference } from "./load.ts";
+import type { ToolContext } from "../../contract.ts";
+import { accountNames, loadReference, loadSnapshot } from "./load.ts";
 import { CURRENCY, FORMAT, PAGING, pageOf, readTool, THIRD_PARTY_TEXT } from "./tool.ts";
 
 const MAX_IDS = 200;
+// The total covers every match, so a search reads them all and pages what it returns.
+const EVERY_ROW = 1_000_000;
 
 const fields = s.pick(transactionObject, {
   id: "id",
@@ -115,6 +120,17 @@ const toRow = (snapshot: Snapshot, detailed: boolean) => {
     pending: t.pending,
     ...(t.notes === "" ? {} : { notes: t.notes }),
     ...pairsOf(snapshot, t.id),
+    // A split or excluded charge does not count as its row reads, so both always show.
+    ...(t.countAsSpending === undefined ? {} : { count_as_spending: t.countAsSpending }),
+    ...(t.splits
+      ? {
+          splits: t.splits.map((l) => ({
+            category_id: l.categoryId,
+            category_name: l.categoryId ? (names.get(l.categoryId) ?? null) : null,
+            amount_cents: l.amountCents,
+          })),
+        }
+      : {}),
     ...(detailed
       ? {
           raw_description: t.rawDescription,
@@ -122,19 +138,15 @@ const toRow = (snapshot: Snapshot, detailed: boolean) => {
           ...(t.providerCategory ? { provider_category: t.providerCategory } : {}),
           ...(t.categoryConfidence ? { category_confidence: t.categoryConfidence } : {}),
           category_from_user: t.categoryFromUser === true,
-          ...(t.countAsSpending === undefined ? {} : { count_as_spending: t.countAsSpending }),
-          ...(t.splits
-            ? {
-                splits: t.splits.map((l) => ({
-                  category_id: l.categoryId,
-                  category_name: l.categoryId ? (names.get(l.categoryId) ?? null) : null,
-                  amount_cents: l.amountCents,
-                })),
-              }
-            : {}),
         }
       : {}),
   });
+};
+
+// History reaches a year before the oldest match, so links and netting are found for old rows.
+const snapshotFor = (ctx: ToolContext, matched: readonly Transaction[]) => {
+  const oldest = matched.map((t) => t.date).sort()[0];
+  return oldest ? loadSnapshot(ctx, historyStart(oldest)) : loadReference(ctx);
 };
 
 const resolveAll = (
@@ -146,34 +158,48 @@ const resolveAll = (
 export const searchTransactions = readTool({
   name: "search_transactions",
   title: "Search transactions",
-  description: `Finds transactions by text, account, category, tag, amount, date, direction and review state, newest first. Accounts, categories and tags take an id or name. ${THIRD_PARTY_TEXT}`,
+  description: `Finds transactions by text, account, category, tag, amount, date, direction and review state, newest first. For a total, use spent_total_cents instead of adding rows. Accounts, categories and tags take an id or name. ${THIRD_PARTY_TEXT}`,
   input,
-  output: s.obj({ currency: s.str(), ...pageOf(row) }),
+  output: s.obj({
+    currency: s.str(),
+    spent_total_cents: s.describe(
+      s.cents(),
+      "Counted spending across every match, not just this page: paybacks netted, excluded rows and transfers left out, only the filtered categories' lines.",
+    ),
+    ...pageOf(row),
+  }),
   async run(args, ctx) {
-    const snapshot = await loadReference(ctx);
-    const present = toRow(snapshot, args.response_format === "detailed");
-    const { cursor, limit: asked, response_format: _format, ...filters } = args;
+    const { cursor, limit: asked, response_format: format, ...filters } = args;
     const query = JSON.stringify(filters);
     const offset = readCursor(cursor, query);
     const limit = pageLimit(asked);
+    const answer = async (matched: Transaction[], categoryIds?: string[]) => {
+      const snapshot = await snapshotFor(ctx, matched);
+      const present = toRow(snapshot, format === "detailed");
+      const page = matched.slice(offset, offset + limit + 1).map(present);
+      return {
+        currency: CURRENCY,
+        spent_total_cents: listedSpentCents(snapshot, matched, categoryIds),
+        ...paginate(page, { limit, offset, query }),
+      };
+    };
     if (args.ids) {
       const found = await Promise.all(args.ids.map((id) => ctx.ledger.transactionById(id)));
-      const rows = found.flatMap((t) => (t ? [present(t)] : [])).slice(offset);
-      return { currency: CURRENCY, ...paginate(rows, { limit, offset, query }) };
+      return answer(found.filter((t) => t !== null));
     }
     if (args.from && args.to && args.from > args.to)
       throw invalidInput("from is after to", "Pass from on or before to.", {
         from: "2030-01-01",
         to: "2030-01-31",
       });
+    const reference = await loadReference(ctx);
     const accounts = await ctx.ledger.accounts();
     const named = resolveAll(args.account, accountNames(accounts), "account");
     const accountIds = named && withMergedAccounts(accounts, named);
-    const categoryIds = resolveAll(args.category, snapshot.categories, "category");
-    const tagIds = resolveAll(args.tag, snapshot.tags ?? [], "tag");
-    const fetched = await ctx.ledger.transactions({
-      limit: limit + 1,
-      offset,
+    const categoryIds = resolveAll(args.category, reference.categories, "category");
+    const tagIds = resolveAll(args.tag, reference.tags ?? [], "tag");
+    const matched = await ctx.ledger.transactions({
+      limit: EVERY_ROW,
       ...(args.text ? { text: args.text } : {}),
       ...(accountIds ? { accountIds } : {}),
       ...(categoryIds ? { categoryIds } : {}),
@@ -187,6 +213,6 @@ export const searchTransactions = readTool({
       ...(args.include_closed === false ? { openOnly: true } : {}),
       ...(args.unmatched === undefined ? {} : { unmatched: args.unmatched }),
     });
-    return { currency: CURRENCY, ...paginate(fetched.map(present), { limit, offset, query }) };
+    return answer(matched, categoryIds);
   },
 });
