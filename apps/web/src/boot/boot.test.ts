@@ -62,7 +62,13 @@ describe("boot", () => {
     expect(win.ingotEarly).toBeUndefined();
   });
 
-  it("reads nothing when the browser is offline", () => {
-    expect(page({ online: false }).asked).toEqual([]);
+  it("preloads and reads nothing when the browser is offline", () => {
+    const { links, asked } = page({ online: false });
+    expect(links).toEqual([]);
+    expect(asked).toEqual([]);
+  });
+
+  it.each(["#constructor", "#__proto__", "#toString"])("does nothing on %s", (hash) => {
+    expect(page({ hash }).asked).toEqual([]);
   });
 });

@@ -12,10 +12,9 @@ export const boot = (win: Window, rooms: Record<string, string[]>): void => {
   const { pathname, search, hash } = win.location;
   if (pathname !== "/" || search) return;
   const [route, query] = hash.slice(1).split("?");
-  const files = rooms[route || "/spending"];
-  if (!files) return;
-  for (const href of files) preload(win, href);
-  if (!win.navigator.onLine) return;
+  const room = route || "/spending";
+  if (!Object.hasOwn(rooms, room) || !win.navigator.onLine) return;
+  for (const href of rooms[room] ?? []) preload(win, href);
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const { today, historyFrom, ...reads } = firstReads(
     new Date(),
