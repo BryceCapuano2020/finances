@@ -30,7 +30,7 @@ const ACCOUNT_RULES: Entry[] = [
   e("rule", "", "none"),
   e("transaction", "", "id"), // transactions, overrides, tags, flags, splits
   e("transaction", "removed:", "id"),
-  e("transaction", "merged:", "id"),
+  e("transaction", "removed:merged:", "id"),
   e("budget_line", "", "none"),
   e("transfer_link", "transfer_pair:", "links"),
   e("payback_link", "payback_link:", "links"),

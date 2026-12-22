@@ -276,7 +276,7 @@ export const TRACKED: Tracked[] = [
   {
     table: "merged_imports",
     entity: "transaction",
-    prefix: "merged:",
+    prefix: "removed:merged:",
     keys: ["transaction_id"],
     columns: ["transaction_id", "account_id", "kept_id", "date"],
     label: () => "'Imported row merged'",
