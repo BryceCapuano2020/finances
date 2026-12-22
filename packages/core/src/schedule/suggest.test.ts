@@ -28,7 +28,8 @@ describe("suggest", () => {
     [3, ["2026-09-10", "2026-12-10"]],
     [12, ["2025-12-10", "2026-12-10"]],
   ])("finds a bill every %i months from two payments", (interval, dates) => {
-    const [found] = suggest(rows(dates, -40_000, "Northwind Mutual"), [], TODAY);
+    const insured = { providerCategory: "GENERAL_SERVICES_INSURANCE" };
+    const [found] = suggest(rows(dates, -40_000, "Northwind Mutual", insured), [], TODAY);
     expect(found?.cadence).toEqual({ every: "month", interval, day: 10 });
   });
 
@@ -37,11 +38,11 @@ describe("suggest", () => {
     expect(suggest(old, [], TODAY)).toEqual([]);
   });
 
-  it("marks varying amounts weak unless the category is a known bill", () => {
+  it("leaves out varying amounts unless the category is a known bill", () => {
     const power = ["2026-10-05", "2026-11-05", "2026-12-05"].map((d, i) =>
       row(d, -(5000 + i * 2000), "Volt Co", { categoryId: "power" }),
     );
-    expect(suggest(power, [], TODAY)).toMatchObject([{ amountVaries: true, strength: "weak" }]);
+    expect(suggest(power, [], TODAY)).toEqual([]);
     const water = entry({ name: "Water", amountCents: -100, categoryId: "power", anchor: TODAY });
     expect(suggest(power, [water], TODAY)).toMatchObject([{ strength: "strong" }]);
   });
@@ -51,13 +52,15 @@ describe("suggest", () => {
     (providerCategory) => {
       const dates = ["2026-10-01", "2026-11-01", "2026-12-01"];
       const moneyIn = rows(dates, 5000, "Harbor Bank", { providerCategory });
-      expect(suggest(moneyIn, [], TODAY)).toMatchObject([{ strength: "weak" }]);
+      expect(suggest(moneyIn, [], TODAY)).toEqual([]);
     },
   );
 
   it("marks a series that stopped weak", () => {
-    const old = rows(["2026-06-09", "2026-07-09", "2026-08-09"], -2000, "Streambox");
+    const old = rows(["2026-07-09", "2026-08-09", "2026-09-09"], -2000, "Streambox");
     expect(suggest(old, [], TODAY)).toMatchObject([{ strength: "weak" }]);
+    const gone = rows(["2026-06-09", "2026-07-09", "2026-08-09"], -2000, "Streambox");
+    expect(suggest(gone, [], TODAY)).toEqual([]);
   });
 
   it("finds two amounts from one payer as two entries with two ids", () => {

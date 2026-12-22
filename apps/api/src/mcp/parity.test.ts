@@ -47,6 +47,10 @@ const WRITE_ROUTES: Record<string, Coverage> = {
   "PATCH /api/preferences": { tool: "set_preferences" },
   "PUT /api/recurring/decisions/:key": { tool: "decide" },
   "POST /api/recurring/bills": { tool: "set_bill" },
+  "POST /api/schedule": { tool: "save_schedule_entry" },
+  "PATCH /api/schedule/:id": { tool: "save_schedule_entry" },
+  "POST /api/schedule/decide": { tool: "decide_schedule_entry" },
+  "DELETE /api/schedule/:id": { tool: "delete_schedule_entry" },
   "POST /api/insights/:key/dismiss": { tool: "decide" },
   "POST /api/changes/:id/undo": { tool: "undo_change" },
   "POST /api/changes/sessions/:id/undo": { tool: "undo_change" },
@@ -100,5 +104,22 @@ describe("MCP parity with the web app", () => {
   it("keeps no entry for a route the app no longer serves", () => {
     const served = new Set(appRoutes());
     expect(Object.keys(WRITE_ROUTES).filter((route) => !served.has(route))).toEqual([]);
+  });
+});
+
+describe("the schedule", () => {
+  it("has a tool for every route", () => {
+    const routes = buildApp({} as Env)
+      .routes.filter((r) => r.path.startsWith("/api/schedule") && r.method !== "ALL")
+      .map((r) => `${r.method} ${r.path}`);
+    const covered: Record<string, string> = {
+      "GET /api/schedule": "get_schedule",
+      "POST /api/schedule": "save_schedule_entry",
+      "PATCH /api/schedule/:id": "save_schedule_entry",
+      "POST /api/schedule/decide": "decide_schedule_entry",
+      "DELETE /api/schedule/:id": "delete_schedule_entry",
+    };
+    expect([...new Set(routes)].sort()).toEqual(Object.keys(covered).sort());
+    expect(Object.values(covered).filter((tool) => !registered.has(tool))).toEqual([]);
   });
 });

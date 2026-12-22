@@ -51,7 +51,6 @@ describe("matching", () => {
       "2026-12-21",
     );
     expect(dues.map((d) => [d.dueOn, d.status])).toEqual([
-      ["2026-11-01", "late"],
       ["2026-12-01", "paid"],
       ["2027-01-01", "due"],
     ]);
@@ -135,10 +134,11 @@ describe("paychecks", () => {
   const pays = (history: Transaction[], over: Partial<ScheduleEntry> = {}) =>
     december([{ ...job, ...over }], history).map((d) => [d.dueOn, d.status, d.paidCents]);
 
-  it("is never settled by a deposit more than 25 percent off, unless the amount varies", () => {
-    const bonus = [row("2026-12-04", 500_000, "Acme")];
-    expect(pays(bonus)[0]).toEqual(["2026-12-04", "late", 0]);
-    expect(pays(bonus, { amountVaries: true })[0]).toEqual(["2026-12-04", "paid", 500_000]);
+  it("is settled by its payer near the date at any amount, and by nothing further off", () => {
+    const raised = [row("2026-12-04", 500_000, "Acme")];
+    expect(pays(raised)[0]).toEqual(["2026-12-04", "paid", 500_000]);
+    const early = [row("2026-11-27", 500_000, "Acme")];
+    expect(pays(early)[0]).toEqual(["2026-12-04", "late", 0]);
   });
 
   it("is not moved by a regular-sized correction a week early", () => {

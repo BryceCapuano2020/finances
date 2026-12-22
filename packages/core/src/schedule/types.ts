@@ -5,7 +5,8 @@ export type MonthDay = number | "last";
 export type Cadence =
   | { every: "week"; interval: 1 | 2 | 4 }
   | { every: "month"; interval: 1 | 2 | 3 | 6 | 12; day: MonthDay }
-  | { every: "half-month"; days: [MonthDay, MonthDay] };
+  | { every: "half-month"; days: [MonthDay, MonthDay] }
+  | { every: "unknown" };
 
 export interface ScheduleEntry {
   id: string;
@@ -17,12 +18,19 @@ export interface ScheduleEntry {
   /** Signed like its transactions: money out is negative. */
   amountCents: Cents;
   amountVaries: boolean;
+  amountFrom: IsoDate | null;
   cadence: Cadence;
   anchor: IsoDate;
   endsOn: IsoDate | null;
   state: "suggested" | "confirmed" | "dismissed";
   strength: "strong" | "weak" | null;
+  dismissedEdits: DismissedEdit[];
 }
+
+export type DismissedEdit =
+  | { reason: "amount"; value: Cents }
+  | { reason: "ended"; value: IsoDate }
+  | { reason: "payee"; value: string };
 
 /** `expectedCents` and `paidCents` are sizes; `kind` says which way the money goes. */
 export interface Due {

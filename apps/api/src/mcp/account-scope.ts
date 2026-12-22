@@ -48,6 +48,8 @@ export const accountScope = (ctx: ToolContext) => {
     if (!found || found.rule === "none") return [];
     const id = row.entityId.slice(found.prefix.length);
     switch (found.rule) {
+      case "entry":
+        return []; // allowsEntry decides these
       case "key":
         return [id.split("|")[0] as string];
       case "column":
@@ -64,9 +66,16 @@ export const accountScope = (ctx: ToolContext) => {
       }
     }
   };
+  // A schedule row is allowed in every account it was in, then and now.
+  const allowsEntry = async (row: ChangeRow, id: string) =>
+    row.accountIds !== undefined &&
+    [...row.accountIds, await ctx.ledger.scheduleAccount(id)].every(
+      (account) => account === null || ctx.allows(account),
+    );
   const allowsRow = async (row: ChangeRow) => {
     const found = ruleOf(row.entity, row.entityId);
     if (found?.rule === "none") return true;
+    if (found?.rule === "entry") return allowsEntry(row, row.entityId.slice(found.prefix.length));
     const accounts = await accountsOf(row);
     return accounts.length > 0 && accounts.every((id) => ctx.allows(id));
   };

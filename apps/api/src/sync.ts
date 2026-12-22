@@ -10,6 +10,7 @@ import {
   runDetectors,
   type Snapshot,
   type Source,
+  scheduleRefresh,
   type Transaction,
   toRecurringStream,
 } from "@finances/core";
@@ -40,6 +41,7 @@ export const runSync = async (
   now: () => string = () => new Date().toISOString(),
   recategorize: (snapshot: Snapshot) => Transaction[] = categorize,
 ) => {
+  await store.scheduleEntries();
   for (const source of sources) {
     const startedAt = now();
     const result = await source
@@ -79,4 +81,9 @@ export const runSync = async (
   const transferPairs = findTransferPairs(current);
   await store.replaceAutoTransferPairs(transferPairs.filter((p) => !p.confirmed));
   await store.saveInsights(runDetectors({ ...current, transferPairs }));
+  for (let tries = 0; tries < 2; tries++) {
+    const entries = await store.scheduleEntries();
+    const refresh = scheduleRefresh({ ...current, transferPairs }, entries, today);
+    if (await store.refreshSchedule(refresh, entries)) break;
+  }
 };

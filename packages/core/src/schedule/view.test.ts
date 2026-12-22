@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { addDays } from "../dates.ts";
+import type { Transaction } from "../domain.ts";
+import { entry, monthly, row } from "./testkit.ts";
+import type { ScheduleEntry } from "./types.ts";
+import { scheduleView } from "./view.ts";
+
+const counting = <T extends object, K extends keyof T>(item: T, key: K, read: () => void): T => {
+  const value = item[key];
+  return Object.defineProperty({ ...item }, key, {
+    enumerable: true,
+    get: () => {
+      read();
+      return value;
+    },
+  });
+};
+
+describe("scheduleView", () => {
+  it("does not reread every payment and cadence for every entry", () => {
+    const reads = { merchant: 0, cadence: 0 };
+    const entries: ScheduleEntry[] = Array.from({ length: 40 }, (_, i) =>
+      counting(
+        entry({
+          name: `Payee ${i}`,
+          amountCents: -(1_000 + i),
+          anchor: "2030-01-05",
+          cadence: monthly(1 + (i % 28)),
+        }),
+        "cadence",
+        () => reads.cadence++,
+      ),
+    );
+    const transactions: Transaction[] = Array.from({ length: 4_000 }, (_, i) =>
+      counting(
+        row(addDays("2029-12-20", i % 360), -(1_000 + (i % 40)), `Payee ${i % 40}`, { id: `${i}` }),
+        "merchant",
+        () => reads.merchant++,
+      ),
+    );
+    scheduleView(entries, transactions, { from: "2030-12-01", to: "2030-12-31" }, "2030-12-20");
+    expect(reads.merchant).toBeLessThan(10 * transactions.length);
+    expect(reads.cadence).toBeLessThan(20 * entries.length);
+  });
+});

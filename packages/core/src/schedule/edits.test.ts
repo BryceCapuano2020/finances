@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type ProposedEdit, proposeEdits, suggest } from "./index.ts";
+import { type DismissedEdit, type ProposedEdit, proposeEdits, suggest } from "./index.ts";
 import { entry, monthly, rows } from "./testkit.ts";
 
 const TODAY = "2026-12-21";
@@ -27,7 +27,7 @@ describe("proposeEdits", () => {
   it("offers a new name as an edit, not as a new entry", () => {
     const history = [
       ...rows(["2026-08-09", "2026-09-09", "2026-10-09"], -2000, "Streambox"),
-      ...rows(["2026-12-09"], -2000, "Boxstream Media"),
+      ...rows(["2026-11-09", "2026-12-09"], -2000, "Boxstream Media"),
     ];
     expect(proposeEdits([bill], history, TODAY)).toEqual([
       { entryId: bill.id, reason: "payee", payee: "Boxstream Media" },
@@ -103,5 +103,41 @@ describe("proposeEdits", () => {
   it("says nothing about an entry paid as expected", () => {
     const history = rows(["2026-10-09", "2026-11-09", "2026-12-09"], -2000, "Streambox");
     expect(proposeEdits([bill], [...old, ...history], TODAY)).toEqual([]);
+  });
+});
+
+describe("a dismissed edit", () => {
+  const raised = (cents: number) =>
+    rows(["2026-10-09", "2026-11-09", "2026-12-09"], cents, "Streambox");
+  const turnedDown = (edit: DismissedEdit) => ({ ...bill, dismissedEdits: [edit] });
+
+  it("leaves out that price and still offers a different one", () => {
+    const owner = turnedDown({ reason: "amount", value: -3000 });
+    expect(proposeEdits([owner], [...old, ...raised(-3000)], TODAY)).toEqual([]);
+    expect(proposeEdits([owner], [...old, ...raised(-4000)], TODAY)).toMatchObject([
+      { reason: "amount", amountCents: -4000 },
+    ]);
+  });
+
+  it("leaves out that end and still offers a later one", () => {
+    const owner = turnedDown({ reason: "ended", value: "2026-09-09" });
+    expect(proposeEdits([owner], old, TODAY)).toEqual([]);
+    const longer = rows(["2026-09-09"], -2000, "Streambox");
+    const oneMore = rows(["2026-09-09", "2026-10-09"], -2000, "Streambox");
+    expect(proposeEdits([owner], longer, "2027-01-21")).toEqual([]);
+    expect(proposeEdits([owner], oneMore, "2027-01-21")).toEqual([
+      { entryId: bill.id, reason: "ended", endsOn: "2026-10-09" },
+    ]);
+  });
+
+  it("leaves out that name and still offers another", () => {
+    const owner = turnedDown({ reason: "payee", value: "boxstream media" });
+    const paid = rows(["2026-08-09", "2026-09-09", "2026-10-09"], -2000, "Streambox");
+    const renamed = [...paid, ...rows(["2026-12-09"], -2000, "Boxstream Media, Inc")];
+    expect(proposeEdits([owner], renamed, TODAY)).toEqual([]);
+    const other = [...renamed, ...rows(["2026-11-09", "2026-12-09"], -2000, "Vidbox")];
+    expect(proposeEdits([owner], other, TODAY)).toEqual([
+      { entryId: bill.id, reason: "payee", payee: "Vidbox" },
+    ]);
   });
 });

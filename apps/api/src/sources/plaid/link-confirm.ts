@@ -132,6 +132,16 @@ const naming = async (db: D1Database, table: string, column: string, ids: string
       .all<{ id: string }>()
   ).results.map((r) => r.id);
 
+const scheduledIn = async (db: D1Database, ids: string[]) =>
+  (
+    await db
+      .prepare(
+        "SELECT id FROM schedule_entries WHERE account_id IN (SELECT value FROM json_each(?))",
+      )
+      .bind(JSON.stringify(ids))
+      .all<{ id: string }>()
+  ).results.map((r) => r.id);
+
 const refsStep = async (
   db: D1Database,
   moves: { from: string; to: string }[],
@@ -139,8 +149,9 @@ const refsStep = async (
   const old = moves.map((m) => m.from);
   const rule_ids = await naming(db, "rules", "criteria_json", old);
   const filter_ids = await naming(db, "saved_filters", "query_json", old);
-  return rule_ids.length || filter_ids.length
-    ? { command: "move_account_refs", input: { moves, rule_ids, filter_ids } }
+  const schedule_ids = await scheduledIn(db, old);
+  return rule_ids.length || filter_ids.length || schedule_ids.length
+    ? { command: "move_account_refs", input: { moves, rule_ids, filter_ids, schedule_ids } }
     : null;
 };
 
@@ -322,6 +333,12 @@ const finishLink = async (
   ]);
 };
 
+const runStep = async (step: Command, run: () => Promise<CommandOutcome>) => {
+  const outcome = await run();
+  const reread = step === "move_account_refs" && !outcome.ok && outcome.code === "stale";
+  return reread ? run() : outcome;
+};
+
 const refusal = (command: string, outcome: CommandOutcome) =>
   outcome.ok ? null : `${command} refused: ${outcome.message}`;
 
@@ -348,7 +365,8 @@ export const advanceLink = async (
         return "live" as const;
       }
       const command = COMMANDS[step.command] as (typeof COMMANDS)["sync_accounts"];
-      const refused = refusal(command.name, await ledger.run(command, input, options));
+      const run = () => ledger.run(command, input, options);
+      const refused = refusal(command.name, await runStep(step.command, run));
       if (refused) {
         emitFor(deps.db, "link.confirm.step", { step: "rollback", rows: step.seq, of: step.total });
         await rollback(refused);

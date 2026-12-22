@@ -2,6 +2,7 @@ import {
   type ChangeRecord,
   type ChangeRow,
   fieldRows,
+  type Held,
   isShortTransaction,
   type JsonValue,
   type Op,
@@ -154,6 +155,16 @@ export const checkExpected = (touched: Touched[], expected: Expected): Checked =
   return { ok: true, guards };
 };
 
+const PRESENT = "present";
+
+export const heldGuards = (holds: Held[]): Guard[] =>
+  holds.flatMap(({ table, key, values }) => {
+    const row = { def: tracked(table), key: opKey({ table, key }) };
+    if (values === null) return [{ ...row, field: WHOLE_RECORD, value: null }];
+    const fields = Object.entries(values).map(([field, value]) => ({ ...row, field, value }));
+    return fields.length ? fields : [{ ...row, field: PRESENT, value: null }];
+  });
+
 export const guardStatements = (db: D1Database, guards: Guard[]) =>
   guards.map(({ def, key, field, value }) => {
     const snap = snapshotSql(
@@ -162,6 +173,7 @@ export const guardStatements = (db: D1Database, guards: Guard[]) =>
     );
     const guard = (holds: string) =>
       db.prepare(`INSERT INTO write_guards (ok) SELECT 0 WHERE NOT (${holds})`);
+    if (field === PRESENT) return guard(`${snap} IS NOT NULL`).bind(JSON.stringify(key));
     return field === WHOLE_RECORD
       ? guard(`${snap} IS NULL`).bind(JSON.stringify(key))
       : guard(`json_extract(${snap}, '$.${field}') IS json_extract(?2, '$')`).bind(

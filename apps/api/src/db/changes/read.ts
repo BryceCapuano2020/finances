@@ -43,18 +43,19 @@ export const toChangeRows = (row: StoredRow): ChangeRow[] => {
   if (!isTracked(row.tbl)) return [];
   const def = tracked(row.tbl);
   const entityId = `${def.prefix ?? ""}${(JSON.parse(row.key_json) as unknown[]).join("|")}`;
+  const before = parseRecord(row.before_json);
+  const after = parseRecord(row.after_json);
+  const accountIds = [before, after].map((r) => (r?.account_id ?? null) as string | null);
   const extra = {
+    ...(row.tbl === "schedule_entries" ? { accountIds } : {}),
     ...(row.label === null ? {} : { label: row.label }),
     ...(row.label_date === null ? {} : { date: row.label_date }),
     ...(row.amount_cents == null ? {} : { amountCents: row.amount_cents }),
   };
-  return fieldRows(
-    def.entity,
-    entityId,
-    parseRecord(row.before_json),
-    parseRecord(row.after_json),
-    def.partial,
-  ).map((r) => ({ ...r, ...extra }));
+  return fieldRows(def.entity, entityId, before, after, def.partial).map((r) => ({
+    ...r,
+    ...extra,
+  }));
 };
 
 export type RunNames = Map<string, { id: string; name: string }>;

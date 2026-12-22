@@ -1,11 +1,15 @@
-import { addDays, daysBetween } from "../dates.ts";
+import { dayNumber } from "../dates.ts";
 import type { Cents, IsoDate, Transaction } from "../domain.ts";
 import { SETTLES_PERCENT, within } from "./amounts.ts";
-import { dueDates, windowDays } from "./cadence.ts";
+import { windowDays } from "./cadence.ts";
 import { SHIFT_DAYS } from "./calendar.ts";
+import type { DueCalendar, DueDay } from "./due-calendar.ts";
+import { byName } from "./lookup.ts";
 import { chargesForOtherThings } from "./other-charges.ts";
-import { normalizePayee, payeeMatches } from "./payee.ts";
+import { knownPayees, namesOf, normalizePayee } from "./payee.ts";
 import type { ScheduleEntry } from "./types.ts";
+
+const NEVER_ENDS = "9999-12-31";
 
 /** One charge, or all of one payer's deposits on one day. */
 interface Payment {
@@ -16,7 +20,7 @@ interface Payment {
 
 export interface Candidate {
   entry: ScheduleEntry;
-  dueOn: IsoDate;
+  due: DueDay;
   payment: Payment;
   byCategory: boolean;
   /** More than 25 percent off the entry's amount. */
@@ -26,6 +30,7 @@ export interface Candidate {
   /** 0 for the entry whose amount is closest among those this payment could settle. */
   rank: number;
   distance: number;
+  paidAfter: boolean;
 }
 
 const totalOf = (parts: Transaction[]): Cents => parts.reduce((sum, t) => sum + t.amountCents, 0);
@@ -36,25 +41,31 @@ const sameSign = (entry: ScheduleEntry, t: Transaction) =>
 const running = (entry: ScheduleEntry, date: IsoDate): boolean =>
   entry.endsOn === null || entry.endsOn >= date;
 
+type Named = (names: string[]) => ScheduleEntry[];
+
 /** The entry a deposit is pay for: the closest amount, then the one with least paid that day. */
 const payerOf = (
-  entries: ScheduleEntry[],
+  named: Named,
   t: Transaction,
-  groups: Map<string, Transaction[]>,
+  paid: Map<string, Cents>,
 ): ScheduleEntry | undefined => {
   const off = (e: ScheduleEntry) => Math.abs(t.amountCents - e.amountCents);
-  const got = (e: ScheduleEntry) => totalOf(groups.get(`${e.id}|${t.date}`) ?? []);
-  return entries
-    .filter((e) => sameSign(e, t) && running(e, t.date) && payeeMatches(e.payees, t))
+  const got = (e: ScheduleEntry) => paid.get(`${e.id}|${t.date}`) ?? 0;
+  return named(namesOf(t))
+    .filter((e) => sameSign(e, t) && running(e, t.date))
     .sort((a, b) => off(a) - off(b) || got(a) - got(b))[0];
 };
 
-const paymentsOf = (entries: ScheduleEntry[], rows: Transaction[]) => {
+const paymentsOf = (named: Named, rows: Transaction[]) => {
   const groups = new Map<string, Transaction[]>();
+  const paid = new Map<string, Cents>();
   for (const t of rows) {
-    const payer = t.amountCents > 0 ? payerOf(entries, t, groups) : undefined;
+    const payer = t.amountCents > 0 ? payerOf(named, t, paid) : undefined;
     const key = payer ? `${payer.id}|${t.date}` : t.id;
-    groups.set(key, [...(groups.get(key) ?? []), t]);
+    const group = groups.get(key);
+    if (group) group.push(t);
+    else groups.set(key, [t]);
+    paid.set(key, (paid.get(key) ?? 0) + t.amountCents);
   }
   return [...groups.values()].map((parts) => ({
     date: (parts[0] as Transaction).date,
@@ -63,47 +74,54 @@ const paymentsOf = (entries: ScheduleEntry[], rows: Transaction[]) => {
   }));
 };
 
-const entriesFor = (entries: ScheduleEntry[], payment: Payment) => {
+const soleInCategory = (entries: ScheduleEntry[]) => {
+  const sole = new Map<string, ScheduleEntry | null>();
+  for (const e of entries) {
+    if (e.categoryId !== null) sole.set(e.categoryId, sole.has(e.categoryId) ? null : e);
+  }
+  return (categoryId: string | null) => (categoryId === null ? null : sole.get(categoryId));
+};
+
+const matcher = (named: Named, soleIn: ReturnType<typeof soleInCategory>) => (payment: Payment) => {
   const [first] = payment.parts as [Transaction];
-  const signed = entries.filter((e) => sameSign(e, first));
-  const named = signed.filter((e) => payeeMatches(e.payees, first));
-  if (named.length > 0) return { found: named, byCategory: false };
-  const inCategory = entries.filter((e) => e.categoryId === first.categoryId);
-  const [only] = inCategory;
+  const found = named(namesOf(first)).filter((e) => sameSign(e, first));
+  if (found.length > 0) return { found, byCategory: false };
+  const only = soleIn(first.categoryId);
   const sole =
-    inCategory.length === 1 &&
-    only !== undefined &&
-    first.categoryId !== null &&
-    signed.includes(only) &&
-    within(payment.cents, only.amountCents, SETTLES_PERCENT);
+    only && sameSign(only, first) && within(payment.cents, only.amountCents, SETTLES_PERCENT);
   return { found: sole ? [only] : [], byCategory: true };
 };
 
 const isRegular = (entry: ScheduleEntry, payment: Payment): boolean =>
-  [payment.cents, ...payment.parts.map((t) => t.amountCents)].some((cents) =>
-    within(cents, entry.amountCents, SETTLES_PERCENT),
-  );
+  within(payment.cents, entry.amountCents, SETTLES_PERCENT) ||
+  payment.parts.some((t) => within(t.amountCents, entry.amountCents, SETTLES_PERCENT));
 
-const sharesPayee = (entry: ScheduleEntry, entries: ScheduleEntry[], date: IsoDate): boolean => {
-  const mine = new Set(entry.payees.map(normalizePayee));
-  return entries.some(
-    (other) =>
-      other.id !== entry.id &&
-      running(other, date) &&
-      Math.sign(other.amountCents) === Math.sign(entry.amountCents) &&
-      other.payees.some((payee) => mine.has(normalizePayee(payee))),
-  );
+const lastRivalDay = (entries: ScheduleEntry[]) => {
+  const answering = byName(entries, (e) => e.payees.map(normalizePayee));
+  return (entry: ScheduleEntry): IsoDate => {
+    const rivals = answering(entry.payees.map(normalizePayee)).filter(
+      (other) =>
+        other.id !== entry.id && Math.sign(other.amountCents) === Math.sign(entry.amountCents),
+    );
+    return rivals.reduce((last, other) => {
+      const ends = other.endsOn ?? NEVER_ENDS;
+      return ends > last ? ends : last;
+    }, "");
+  };
 };
+
+export const atAnEarlierAmount = (entry: ScheduleEntry, dueOn: IsoDate, paidOn: IsoDate) =>
+  entry.amountFrom !== null && (dueOn < entry.amountFrom || paidOn < entry.amountFrom);
 
 const fits = (
   entry: ScheduleEntry,
   payment: Payment,
-  dueOn: IsoDate,
-  { shared, mixed }: { shared: boolean; mixed: boolean },
+  away: number,
+  { shared, mixed, arrived }: { shared: boolean; mixed: boolean; arrived: boolean },
 ) => {
   if (entry.amountCents > 0) {
-    const varied = entry.amountVaries && Math.abs(daysBetween(payment.date, dueOn)) <= SHIFT_DAYS;
-    return varied || isRegular(entry, payment);
+    const onDate = arrived && away <= SHIFT_DAYS && payment.cents * 2 >= entry.amountCents;
+    return onDate || isRegular(entry, payment);
   }
   const tooBig = Math.abs(payment.cents) * 4 > Math.abs(entry.amountCents) * 5;
   if (entry.amountVaries) return true;
@@ -111,34 +129,61 @@ const fits = (
   return !shared || !tooBig;
 };
 
+const termsOf = (
+  entries: ScheduleEntry[],
+  rows: Transaction[],
+  today: IsoDate,
+  calendar: DueCalendar,
+) => {
+  const rowsNamed = byName(rows, namesOf);
+  const rivalsUntil = lastRivalDay(entries);
+  return new Map(
+    entries.map((entry) => {
+      const after = windowDays(entry.cadence);
+      const charges = () => rowsNamed(knownPayees(entry.payees)).filter((t) => t.amountCents < 0);
+      const terms = {
+        after,
+        early: entry.amountCents > 0 ? Math.min(SHIFT_DAYS, after) : after,
+        mixed: entry.amountCents < 0 && chargesForOtherThings(entry, charges(), today, calendar),
+        sharedUntil: rivalsUntil(entry),
+      };
+      return [entry, terms] as const;
+    }),
+  );
+};
+
 export const candidates = (
   entries: ScheduleEntry[],
   rows: Transaction[],
   today: IsoDate,
+  calendar: DueCalendar,
 ): Candidate[] => {
-  const mixed = new Set(
-    entries.filter((e) => e.amountCents < 0 && chargesForOtherThings(e, rows, today)),
-  );
-  return paymentsOf(entries, rows).flatMap((payment) => {
-    const { found, byCategory } = entriesFor(entries, payment);
+  const named = byName(entries, (e) => knownPayees(e.payees));
+  const entriesFor = matcher(named, soleInCategory(entries));
+  const terms = termsOf(entries, rows, today, calendar);
+  const all: Candidate[] = [];
+  for (const payment of paymentsOf(named, rows)) {
+    const { found, byCategory } = entriesFor(payment);
     const off = (e: ScheduleEntry) => Math.abs(payment.cents - e.amountCents);
-    const closest = Math.min(...found.map(off));
-    return found.flatMap((entry) => {
-      const after = windowDays(entry.cadence);
-      const early = entry.amountCents > 0 ? Math.min(SHIFT_DAYS, after) : after;
-      const shared = sharesPayee(entry, entries, payment.date);
-      return dueDates(entry, addDays(payment.date, -after), addDays(payment.date, early))
-        .filter((dueOn) => fits(entry, payment, dueOn, { shared, mixed: mixed.has(entry) }))
-        .map((dueOn) => ({
-          entry,
-          dueOn,
-          payment,
-          byCategory,
-          offAmount: !entry.amountVaries && !isRegular(entry, payment),
-          shared,
-          rank: off(entry) === closest ? 0 : 1,
-          distance: Math.abs(daysBetween(payment.date, dueOn)),
-        }));
-    });
-  });
+    const closest = found.reduce((least, e) => Math.min(least, off(e)), Number.POSITIVE_INFINITY);
+    const paidDay = dayNumber(payment.date);
+    const todayDay = dayNumber(today);
+    for (const entry of found) {
+      const { after, early, mixed, sharedUntil } = terms.get(entry) as NonNullable<
+        ReturnType<typeof terms.get>
+      >;
+      const shared = sharedUntil >= payment.date;
+      const offAmount = !entry.amountVaries && !isRegular(entry, payment);
+      const rank = off(entry) === closest ? 0 : 1;
+      for (const due of calendar(entry, paidDay - after, paidDay + early)) {
+        const distance = Math.abs(paidDay - due.day);
+        const arrived = paidDay >= due.day || todayDay > due.day;
+        const earlier = !byCategory && atAnEarlierAmount(entry, due.dueOn, payment.date);
+        if (!earlier && !fits(entry, payment, distance, { shared, mixed, arrived })) continue;
+        const paidAfter = paidDay > due.day;
+        all.push({ entry, due, payment, byCategory, offAmount, shared, rank, distance, paidAfter });
+      }
+    }
+  }
+  return all;
 };

@@ -54,9 +54,13 @@ describe("safe agents", () => {
     expect(a.openWorldHint).toBe(false);
     expect(a.readOnlyHint).toBe(tool.scope === "ledger:read");
     expect(a.destructiveHint).toBe(
-      ["delete_item", "delete_transactions", "merge_transactions", "merge_accounts"].includes(
-        tool.name,
-      ),
+      [
+        "delete_item",
+        "delete_transactions",
+        "delete_schedule_entry",
+        "merge_transactions",
+        "merge_accounts",
+      ].includes(tool.name),
     );
   });
 

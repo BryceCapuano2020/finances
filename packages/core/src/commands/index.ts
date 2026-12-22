@@ -45,6 +45,28 @@ export {
   updateAccountArgs,
 } from "./save-items.ts";
 export { saveRule, saveRuleArgs } from "./save-rule.ts";
+export {
+  type DecideSchedule,
+  type DeleteSchedule,
+  decideScheduleArgs,
+  decideScheduleEntry,
+  deleteScheduleArgs,
+  deleteScheduleEntry,
+  type SaveSchedule,
+  saveScheduleEntry,
+} from "./schedule.ts";
+export { MAX_SCHEDULE_ITEMS, type ScheduleInput, scheduleInputArgs } from "./schedule-input.ts";
+export {
+  type Carried,
+  type MoveLine,
+  type MoveSources,
+  type ScheduleMove,
+  scheduleMove,
+} from "./schedule-move.ts";
+export { moveListing } from "./schedule-move-list.ts";
+export { type ScheduleRefresh, scheduleRefresh } from "./schedule-refresh.ts";
+export { scheduleEntryOf, scheduleRecord } from "./schedule-row.ts";
+export { suggestListing } from "./schedule-suggest-list.ts";
 export { setBill, setBillArgs } from "./set-bill.ts";
 export { type PlanLine, setPlan, setPlanArgs } from "./set-plan.ts";
 export {
@@ -65,6 +87,7 @@ export {
   type Command,
   type CommandError,
   type CommandErrorCode,
+  type Held,
   type Op,
   type Plan,
   type Planned,

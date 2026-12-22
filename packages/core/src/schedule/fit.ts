@@ -1,7 +1,8 @@
-import { addDays, daysBetween } from "../dates.ts";
+import { addDays } from "../dates.ts";
 import type { IsoDate } from "../domain.ts";
 import { dueDates } from "./cadence.ts";
 import { businessDayNear } from "./calendar.ts";
+import { daysApart } from "./days.ts";
 import type { Cadence, MonthDay } from "./types.ts";
 
 export interface Fit {
@@ -11,12 +12,16 @@ export interface Fit {
 
 const MONTH_DAY_CHOICES: MonthDay[] = ["last", ...Array.from({ length: 31 }, (_, i) => i + 1)];
 
-const offBy = (paid: IsoDate, due: IsoDate): number =>
-  paid === businessDayNear(due, -1) || paid === businessDayNear(due, 1)
-    ? 0
-    : Math.abs(daysBetween(paid, due));
+const LONGEST_CLOSURE_DAYS = 5;
 
-const tolerance = (cadence: Cadence): number => {
+export const offBy = (paid: IsoDate, due: IsoDate): number => {
+  const apart = Math.abs(daysApart(paid, due));
+  if (apart === 0 || apart > LONGEST_CLOSURE_DAYS) return apart;
+  const shifted = paid === businessDayNear(due, -1) || paid === businessDayNear(due, 1);
+  return shifted ? 0 : apart;
+};
+
+export const tolerance = (cadence: Cadence): number => {
   if (cadence.every === "month") return 4;
   return cadence.every === "week" && cadence.interval === 1 ? 2 : 3;
 };
@@ -34,7 +39,7 @@ const score = (dates: IsoDate[], cadence: Cadence, anchor: IsoDate) => {
   let missed = 0;
   let previous = -1;
   for (const date of dates) {
-    while (index < dues.length && daysBetween(dues[index] as IsoDate, date) > tolerance(cadence)) {
+    while (index < dues.length && daysApart(dues[index] as IsoDate, date) > tolerance(cadence)) {
       index++;
     }
     const due = dues[index];
@@ -47,7 +52,7 @@ const score = (dates: IsoDate[], cadence: Cadence, anchor: IsoDate) => {
   return next && missed <= (isLong(cadence) ? 0 : 1) ? { total, missed, next } : null;
 };
 
-const shapes = (dates: IsoDate[]): { cadence: Cadence; anchor: IsoDate }[] => {
+export const shapes = (dates: IsoDate[]): { cadence: Cadence; anchor: IsoDate }[] => {
   const first = dates[0] as IsoDate;
   const weekly = ([1, 2, 4] as const).flatMap((interval) =>
     dates.slice(0, 3).map((anchor) => ({ cadence: { every: "week", interval } as const, anchor })),

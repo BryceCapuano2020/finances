@@ -1,0 +1,92 @@
+import { addDays } from "../dates.ts";
+import type { Cents, IsoDate, Transaction } from "../domain.ts";
+import { dueDates } from "./cadence.ts";
+import { nextPaycheck, unpaid, unpaidCents } from "./figures.ts";
+import { settle, settler } from "./settle.ts";
+import type { Cadence, Due, ScheduleEntry } from "./types.ts";
+import type { DateRange } from "./view.ts";
+
+/** A yearly cadence always has a date this far back and this far ahead. */
+const YEAR_AND_A_BIT = 400;
+const OVERDUE_DAYS = 31;
+
+const perYear = (cadence: Cadence): number => {
+  if (cadence.every === "week") return 52 / cadence.interval;
+  if (cadence.every === "unknown") return 0;
+  return cadence.every === "month" ? 12 / cadence.interval : 24;
+};
+
+export const yearlyEntryCents = (
+  entry: Pick<ScheduleEntry, "amountCents" | "cadence"> & { endsOn?: IsoDate | null },
+  today?: IsoDate,
+): Cents => {
+  const over = today !== undefined && !!entry.endsOn && entry.endsOn < today;
+  return over ? 0 : entry.amountCents * perYear(entry.cadence);
+};
+
+export interface EntryStatus {
+  nextDue: IsoDate | null;
+  status: Due["status"] | null;
+}
+
+/** The oldest late date, else the latest due date while it is unpaid, else the next one to pay. */
+const pick = (dues: Due[], today: IsoDate, range?: DateRange): Due | undefined => {
+  const late = dues.find((d) => d.status === "late");
+  if (late) return late;
+  if (range) return dues.find((d) => d.status !== "paid") ?? dues[0];
+  const latest = dues.filter((d) => d.dueOn <= today).at(-1);
+  if (latest && latest.status !== "paid") return latest;
+  return dues.find((d) => d.dueOn > today && d.status !== "paid");
+};
+
+/** Where each entry stands. With a range, only entries with a date inside it are listed. */
+export const entryStatuses = (
+  entries: ScheduleEntry[],
+  transactions: Transaction[],
+  today: IsoDate,
+  range?: DateRange,
+): Map<string, EntryStatus> => {
+  const from = range?.from ?? addDays(today, -YEAR_AND_A_BIT);
+  const to = range?.to ?? addDays(today, YEAR_AND_A_BIT);
+  const duesIn = settler(entries, transactions, today);
+  const dues = duesIn(from, to);
+  const [back, ahead] = [addDays(today, -YEAR_AND_A_BIT), addDays(today, YEAR_AND_A_BIT)];
+  const paid = duesIn(from < back ? from : back, to > ahead ? to : ahead).filter(
+    (d) => d.status === "paid",
+  );
+  const statuses = new Map<string, EntryStatus>();
+  for (const entry of entries) {
+    const own = dues.filter((d) => d.entryId === entry.id);
+    const due = pick(own, today, range);
+    // Weak and dismissed entries are never settled: they only have dates.
+    const settled = own.length > 0;
+    // Nothing is owed before the first date.
+    const start = range ? from : today;
+    const dates = settled ? [] : dueDates(entry, start > entry.anchor ? start : entry.anchor, to);
+    if (range && !settled && dates.length === 0) continue;
+    const paidThrough = paid.findLast((d) => d.entryId === entry.id)?.dueOn ?? "";
+    const owed = dates.find((date) => date > paidThrough);
+    const listed = entry.state === "dismissed" ? undefined : owed;
+    statuses.set(entry.id, {
+      nextDue: due?.dueOn ?? listed ?? null,
+      status: due?.status ?? null,
+    });
+  }
+  return statuses;
+};
+
+/** The bills still unpaid before the next paycheck, and their sum. */
+export const beforeNextPaycheck = (
+  entries: ScheduleEntry[],
+  transactions: Transaction[],
+  today: IsoDate,
+) => {
+  const from = addDays(today, -OVERDUE_DAYS);
+  const dues = settle(entries, transactions, from, addDays(today, YEAR_AND_A_BIT), today);
+  const paycheck = nextPaycheck(dues, today);
+  if (!paycheck) return { paycheck, unpaid: [], totalCents: 0 };
+  const dayBefore = addDays(paycheck.dueOn, -1);
+  // A paycheck that is late in posting still leaves today's bills to pay.
+  const owed = unpaid(dues, from, dayBefore > today ? dayBefore : today);
+  return { paycheck, unpaid: owed, totalCents: owed.reduce((sum, d) => sum + unpaidCents(d), 0) };
+};
