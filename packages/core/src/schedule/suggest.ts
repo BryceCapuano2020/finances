@@ -3,6 +3,7 @@ import type { IsoDate, Transaction } from "../domain.ts";
 import { SETTLES_PERCENT, within } from "./amounts.ts";
 import { detect, groupSeries } from "./detect.ts";
 import { renamedTo } from "./edits.ts";
+import { type Lookups, lookups } from "./lookups.ts";
 import { normalizePayee, payeeMatches } from "./payee.ts";
 import { isNewPrice } from "./replaced.ts";
 import type { ScheduleEntry } from "./types.ts";
@@ -21,9 +22,10 @@ const alreadyListed = (
   rows: Transaction[],
   today: IsoDate,
   owned: ScheduleEntry[],
+  index: Lookups,
 ): boolean => {
   const own = rows.filter((t) => payeeMatches(found.payees, t));
-  const renamed = renamedTo(entry, rows, today, owned);
+  const renamed = renamedTo(entry, rows, today, owned, index);
   if (renamed && own.includes(renamed)) return true;
   const sameAmount =
     found.amountVaries ||
@@ -62,13 +64,14 @@ export const suggest = (
   const billCategories = new Set(
     owned.filter((e) => e.state === "confirmed").flatMap((e) => e.categoryId ?? []),
   );
+  const index = lookups(rows);
   const found = groupSeries(rows)
     .flatMap((series) => detect(series, today, billCategories))
     .filter(
       (f) =>
         !owned.some(
           (entry) =>
-            alreadyListed(f, entry, rows, today, owned) || isNewPrice(f, entry, owned, rows),
+            alreadyListed(f, entry, rows, today, owned, index) || isNewPrice(f, entry, owned, rows),
         ),
     );
   return withIds(found, new Set(owned.map((e) => e.id)));

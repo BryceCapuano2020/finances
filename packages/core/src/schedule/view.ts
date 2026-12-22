@@ -1,6 +1,6 @@
 import { daysBetween } from "../dates.ts";
 import type { IsoDate, Transaction } from "../domain.ts";
-import { proposeEdits } from "./edits.ts";
+import { editsFrom, posted } from "./edits.ts";
 import { settle } from "./settle.ts";
 import type { ScheduleEntry } from "./types.ts";
 
@@ -27,8 +27,15 @@ export const scheduleView = (
   transactions: Transaction[],
   { from, to }: DateRange,
   today: IsoDate,
-) => ({
-  entries,
-  dues: settle(entries, transactions, from, to, today),
-  edits: proposeEdits(entries, transactions, today),
-});
+) => {
+  const rows = posted(transactions, today);
+  const first = rows[0]?.date ?? today;
+  // Settling is range-independent, so one pass over both ranges serves the dues and the edits.
+  const all = settle(entries, rows, from < first ? from : first, to > today ? to : today, today);
+  const between = (a: IsoDate, b: IsoDate) => all.filter((d) => d.dueOn >= a && d.dueOn <= b);
+  return {
+    entries,
+    dues: between(from, to),
+    edits: editsFrom(entries, rows, between(first, today), today),
+  };
+};

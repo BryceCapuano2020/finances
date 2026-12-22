@@ -1,18 +1,21 @@
-import { addDays, daysBetween } from "../dates.ts";
-import type { IsoDate, Transaction } from "../domain.ts";
+import { addDays } from "../dates.ts";
+import type { IsoDate } from "../domain.ts";
 import { SETTLES_PERCENT, within } from "./amounts.ts";
-import { cycleDays, dueDates, windowDays } from "./cadence.ts";
-import { payeeMatches } from "./payee.ts";
+import { cycleDays, windowDays } from "./cadence.ts";
+import type { Lookups, NearDue } from "./lookups.ts";
 import type { ScheduleEntry } from "./types.ts";
 
 const RECENT_CYCLES = 3;
 
-const nearestDue = (entry: ScheduleEntry, date: IsoDate): IsoDate | undefined => {
+const nearestDue = (entry: ScheduleEntry, date: IsoDate, found: Lookups): IsoDate | undefined => {
   const window = windowDays(entry.cadence);
-  const away = (due: IsoDate) => Math.abs(daysBetween(date, due));
-  return dueDates(entry, addDays(date, -window), addDays(date, window)).sort(
-    (a, b) => away(a) - away(b) || a.localeCompare(b),
-  )[0];
+  // The closest, and the earlier of two as close: they come oldest first.
+  return found
+    .near(entry, date, window, window)
+    .reduce<NearDue | undefined>(
+      (best, due) => (best && Math.abs(best.days) <= Math.abs(due.days) ? best : due),
+      undefined,
+    )?.dueOn;
 };
 
 /**
@@ -21,13 +24,14 @@ const nearestDue = (entry: ScheduleEntry, date: IsoDate): IsoDate | undefined =>
  */
 export const chargesForOtherThings = (
   entry: ScheduleEntry,
-  rows: Transaction[],
+  found: Lookups,
   today: IsoDate,
 ): boolean => {
   const since = addDays(today, -Math.ceil(RECENT_CYCLES * cycleDays(entry.cadence)));
-  const named = rows
-    .filter((t) => t.amountCents < 0 && payeeMatches(entry.payees, t))
-    .map((t) => ({ t, due: nearestDue(entry, t.date) }));
+  const named = found
+    .named(entry.payees)
+    .filter((t) => t.amountCents < 0)
+    .map((t) => ({ t, due: nearestDue(entry, t.date, found) }));
   return named.some(({ t, due }) => {
     if (t.date < since || within(t.amountCents, entry.amountCents, SETTLES_PERCENT)) return false;
     const others = named

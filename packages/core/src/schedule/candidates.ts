@@ -1,10 +1,11 @@
-import { addDays, daysBetween } from "../dates.ts";
 import type { Cents, IsoDate, Transaction } from "../domain.ts";
+import { sourceMerchantOf } from "../merchant/source.ts";
 import { SETTLES_PERCENT, within } from "./amounts.ts";
-import { dueDates, windowDays } from "./cadence.ts";
+import { windowDays } from "./cadence.ts";
 import { SHIFT_DAYS } from "./calendar.ts";
+import { lookups } from "./lookups.ts";
 import { chargesForOtherThings } from "./other-charges.ts";
-import { normalizePayee, payeeMatches } from "./payee.ts";
+import { normalizePayee } from "./payee.ts";
 import type { ScheduleEntry } from "./types.ts";
 
 /** One charge, or all of one payer's deposits on one day. */
@@ -36,23 +37,61 @@ const sameSign = (entry: ScheduleEntry, t: Transaction) =>
 const running = (entry: ScheduleEntry, date: IsoDate): boolean =>
   entry.endsOn === null || entry.endsOn >= date;
 
+/** Which entries each payee is on, so a payment looks only at its own. */
+const matcher = (entries: ScheduleEntry[]) => {
+  const byPayee = new Map<string, ScheduleEntry[]>();
+  for (const entry of entries)
+    for (const name of new Set(entry.payees.map(normalizePayee).filter(Boolean)))
+      byPayee.set(name, [...(byPayee.get(name) ?? []), entry]);
+  const order = new Map(entries.map((e, i) => [e, i]));
+  const on = (name: string) => byPayee.get(normalizePayee(name)) ?? [];
+  return (t: Transaction): ScheduleEntry[] => {
+    const source = on(sourceMerchantOf(t));
+    const shown = on(t.merchant);
+    if (source.length === 0 && shown.length === 0) return [];
+    return [...new Set([...source, ...shown])]
+      .filter((e) => sameSign(e, t))
+      .sort((a, b) => (order.get(a) as number) - (order.get(b) as number));
+  };
+};
+
+type Matcher = ReturnType<typeof matcher>;
+
+/** The entry of each category that has only one. */
+const soleEntries = (entries: ScheduleEntry[]) => {
+  const soles = new Map<string, ScheduleEntry | null>();
+  for (const e of entries)
+    if (e.categoryId !== null) soles.set(e.categoryId, soles.has(e.categoryId) ? null : e);
+  return soles;
+};
+
+const entriesFor = (payment: Payment, namedOn: Matcher, soles: ReturnType<typeof soleEntries>) => {
+  const [first] = payment.parts as [Transaction];
+  const named = namedOn(first);
+  if (named.length > 0) return { found: named, byCategory: false };
+  const only = first.categoryId === null ? null : soles.get(first.categoryId);
+  const sole =
+    !!only && sameSign(only, first) && within(payment.cents, only.amountCents, SETTLES_PERCENT);
+  return { found: sole ? [only] : [], byCategory: true };
+};
+
 /** The entry a deposit is pay for: the closest amount, then the one with least paid that day. */
 const payerOf = (
-  entries: ScheduleEntry[],
+  named: ScheduleEntry[],
   t: Transaction,
   groups: Map<string, Transaction[]>,
 ): ScheduleEntry | undefined => {
   const off = (e: ScheduleEntry) => Math.abs(t.amountCents - e.amountCents);
   const got = (e: ScheduleEntry) => totalOf(groups.get(`${e.id}|${t.date}`) ?? []);
-  return entries
-    .filter((e) => sameSign(e, t) && running(e, t.date) && payeeMatches(e.payees, t))
+  return named
+    .filter((e) => running(e, t.date))
     .sort((a, b) => off(a) - off(b) || got(a) - got(b))[0];
 };
 
-const paymentsOf = (entries: ScheduleEntry[], rows: Transaction[]) => {
+const paymentsOf = (rows: Transaction[], namedOn: Matcher) => {
   const groups = new Map<string, Transaction[]>();
   for (const t of rows) {
-    const payer = t.amountCents > 0 ? payerOf(entries, t, groups) : undefined;
+    const payer = t.amountCents > 0 ? payerOf(namedOn(t), t, groups) : undefined;
     const key = payer ? `${payer.id}|${t.date}` : t.id;
     groups.set(key, [...(groups.get(key) ?? []), t]);
   }
@@ -63,33 +102,17 @@ const paymentsOf = (entries: ScheduleEntry[], rows: Transaction[]) => {
   }));
 };
 
-const entriesFor = (entries: ScheduleEntry[], payment: Payment) => {
-  const [first] = payment.parts as [Transaction];
-  const signed = entries.filter((e) => sameSign(e, first));
-  const named = signed.filter((e) => payeeMatches(e.payees, first));
-  if (named.length > 0) return { found: named, byCategory: false };
-  const inCategory = entries.filter((e) => e.categoryId === first.categoryId);
-  const [only] = inCategory;
-  const sole =
-    inCategory.length === 1 &&
-    only !== undefined &&
-    first.categoryId !== null &&
-    signed.includes(only) &&
-    within(payment.cents, only.amountCents, SETTLES_PERCENT);
-  return { found: sole ? [only] : [], byCategory: true };
-};
-
 const isRegular = (entry: ScheduleEntry, payment: Payment): boolean =>
   [payment.cents, ...payment.parts.map((t) => t.amountCents)].some((cents) =>
     within(cents, entry.amountCents, SETTLES_PERCENT),
   );
 
-const sharesPayee = (entry: ScheduleEntry, entries: ScheduleEntry[], date: IsoDate): boolean => {
+/** The other entries of the same direction that answer to one of an entry's payees. */
+const rivalsOf = (entry: ScheduleEntry, entries: ScheduleEntry[]): ScheduleEntry[] => {
   const mine = new Set(entry.payees.map(normalizePayee));
-  return entries.some(
+  return entries.filter(
     (other) =>
       other.id !== entry.id &&
-      running(other, date) &&
       Math.sign(other.amountCents) === Math.sign(entry.amountCents) &&
       other.payees.some((payee) => mine.has(normalizePayee(payee))),
   );
@@ -98,11 +121,11 @@ const sharesPayee = (entry: ScheduleEntry, entries: ScheduleEntry[], date: IsoDa
 const fits = (
   entry: ScheduleEntry,
   payment: Payment,
-  dueOn: IsoDate,
+  daysAway: number,
   { shared, mixed }: { shared: boolean; mixed: boolean },
 ) => {
   if (entry.amountCents > 0) {
-    const varied = entry.amountVaries && Math.abs(daysBetween(payment.date, dueOn)) <= SHIFT_DAYS;
+    const varied = entry.amountVaries && Math.abs(daysAway) <= SHIFT_DAYS;
     return varied || isRegular(entry, payment);
   }
   const tooBig = Math.abs(payment.cents) * 4 > Math.abs(entry.amountCents) * 5;
@@ -116,20 +139,26 @@ export const candidates = (
   rows: Transaction[],
   today: IsoDate,
 ): Candidate[] => {
+  const found = lookups(rows);
   const mixed = new Set(
-    entries.filter((e) => e.amountCents < 0 && chargesForOtherThings(e, rows, today)),
+    entries.filter((e) => e.amountCents < 0 && chargesForOtherThings(e, found, today)),
   );
-  return paymentsOf(entries, rows).flatMap((payment) => {
-    const { found, byCategory } = entriesFor(entries, payment);
+  const namedOn = matcher(entries);
+  const rivals = new Map(entries.map((e) => [e, rivalsOf(e, entries)]));
+  const soles = soleEntries(entries);
+  return paymentsOf(rows, namedOn).flatMap((payment) => {
+    const { found: matched, byCategory } = entriesFor(payment, namedOn, soles);
+    if (matched.length === 0) return [];
     const off = (e: ScheduleEntry) => Math.abs(payment.cents - e.amountCents);
-    const closest = Math.min(...found.map(off));
-    return found.flatMap((entry) => {
+    const closest = Math.min(...matched.map(off));
+    return matched.flatMap((entry) => {
       const after = windowDays(entry.cadence);
       const early = entry.amountCents > 0 ? Math.min(SHIFT_DAYS, after) : after;
-      const shared = sharesPayee(entry, entries, payment.date);
-      return dueDates(entry, addDays(payment.date, -after), addDays(payment.date, early))
-        .filter((dueOn) => fits(entry, payment, dueOn, { shared, mixed: mixed.has(entry) }))
-        .map((dueOn) => ({
+      const shared = (rivals.get(entry) ?? []).some((e) => running(e, payment.date));
+      return found
+        .near(entry, payment.date, after, early)
+        .filter(({ days }) => fits(entry, payment, days, { shared, mixed: mixed.has(entry) }))
+        .map(({ dueOn, days }) => ({
           entry,
           dueOn,
           payment,
@@ -137,7 +166,7 @@ export const candidates = (
           offAmount: !entry.amountVaries && !isRegular(entry, payment),
           shared,
           rank: off(entry) === closest ? 0 : 1,
-          distance: Math.abs(daysBetween(payment.date, dueOn)),
+          distance: Math.abs(days),
         }));
     });
   });

@@ -5,6 +5,9 @@ import type { Cadence, MonthDay, ScheduleEntry } from "./types.ts";
 const MONTH_DAYS = 30.44;
 const LONG_WINDOW = 20;
 
+/** ISO days sort as plain text, much faster than by locale. */
+export const byDay = (a: IsoDate, b: IsoDate) => (a < b ? -1 : a > b ? 1 : 0);
+
 const dayIn = (month: IsoMonth, day: MonthDay): IsoDate => {
   const last = Number(monthEnd(month).slice(8));
   const at = day === "last" ? last : Math.min(day, last);

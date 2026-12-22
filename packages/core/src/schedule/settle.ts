@@ -1,7 +1,7 @@
 import { addDays } from "../dates.ts";
 import type { IsoDate, Transaction } from "../domain.ts";
 import { SETTLES_PERCENT, within } from "./amounts.ts";
-import { dueDates } from "./cadence.ts";
+import { byDay, dueDates } from "./cadence.ts";
 import { type Candidate, candidates } from "./candidates.ts";
 import type { Due, ScheduleEntry } from "./types.ts";
 
@@ -19,8 +19,8 @@ const byPreference = (a: Candidate, b: Candidate): number =>
   Number(a.offAmount) - Number(b.offAmount) ||
   a.rank - b.rank ||
   a.distance - b.distance ||
-  a.dueOn.localeCompare(b.dueOn) ||
-  a.payment.date.localeCompare(b.payment.date) ||
+  byDay(a.dueOn, b.dueOn) ||
+  byDay(a.payment.date, b.payment.date) ||
   a.entry.id.localeCompare(b.entry.id);
 
 const accepts = (candidate: Candidate, payments: Due["payments"]) => {
@@ -81,7 +81,7 @@ export const settle = (
   const counted = entries.filter(counts);
   const rows = transactions
     .filter((t) => !t.pending && t.amountCents !== 0 && t.date <= today)
-    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+    .sort((a, b) => byDay(a.date, b.date) || a.id.localeCompare(b.id));
   // The whole history settles together, so the range asked for never changes an answer.
   const first = rows[0]?.date ?? from;
   const start = addDays(first < from ? first : from, -MARGIN_DAYS);

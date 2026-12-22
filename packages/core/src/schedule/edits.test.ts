@@ -105,3 +105,14 @@ describe("proposeEdits", () => {
     expect(proposeEdits([bill], [...old, ...history], TODAY)).toEqual([]);
   });
 });
+
+it("never offers a name with nothing to match on as the new one", () => {
+  const bill = entry({ amountCents: -5000, anchor: "2026-06-01" });
+  const history = [
+    ...rows(["2026-11-01", "2026-12-01"], -5000, "***"),
+    ...rows(["2026-12-02"], -5000, "NewCo"),
+  ];
+  expect(proposeEdits([bill], history, "2026-12-22")).toEqual([
+    { entryId: bill.id, reason: "payee", payee: "NewCo" },
+  ]);
+});

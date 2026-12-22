@@ -2,7 +2,14 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { addDays } from "../dates.ts";
 import { holds } from "../testkit/snapshot.ts";
-import { dueDates, overpaidCents, settle, unpaidCents } from "./index.ts";
+import {
+  dueDates,
+  overpaidCents,
+  proposeEdits,
+  scheduleView,
+  settle,
+  unpaidCents,
+} from "./index.ts";
 import { entry, row } from "./testkit.ts";
 import type { Cadence } from "./types.ts";
 
@@ -83,6 +90,19 @@ describe("settle over generated households", () => {
       expect(sum(dues, (d) => d.paidCents) + sum(dues, unpaidCents)).toBe(
         sum(dues, (d) => d.expectedCents) + sum(dues, overpaidCents),
       );
+    });
+  });
+});
+
+describe("scheduleView over generated households", () => {
+  // It settles once for both, so it must answer what the two ask for on their own.
+  it("has the dues of settle and the edits of proposeEdits for any range", () => {
+    const ranges = fc.tuple(day, day, day);
+    holds(fc.tuple(household, ranges), ([{ entries, history }, [a, b, today]]) => {
+      const [from, to] = [a, b].sort() as [string, string];
+      const view = scheduleView(entries, history, { from, to }, today);
+      expect(view.dues).toEqual(settle(entries, history, from, to, today));
+      expect(view.edits).toEqual(proposeEdits(entries, history, today));
     });
   });
 });

@@ -1,9 +1,11 @@
 import { addDays } from "../dates.ts";
 import type { IsoDate, Transaction } from "../domain.ts";
+import { sourceMerchantOf } from "../merchant/source.ts";
 import { SETTLES_PERCENT, within } from "./amounts.ts";
-import { cycleDays, dueDates, windowDays } from "./cadence.ts";
+import { byDay, cycleDays, windowDays } from "./cadence.ts";
 import { SHIFT_DAYS } from "./calendar.ts";
-import { payeeMatches } from "./payee.ts";
+import { type Lookups, lookups } from "./lookups.ts";
+import { normalizePayee, payeeMatches } from "./payee.ts";
 import { settle } from "./settle.ts";
 import type { Due, ProposedEdit, ScheduleEntry } from "./types.ts";
 
@@ -51,25 +53,59 @@ export const renamedTo = (
   rows: Transaction[],
   today: IsoDate,
   entries: ScheduleEntry[],
+  found: Lookups,
 ): Transaction | undefined => {
   const quietSince = addDays(today, -Math.ceil(cycleDays(entry.cadence)));
-  const recent = rows.filter((t) => t.date >= quietSince);
-  if (recent.some((t) => payeeMatches(entry.payees, t))) return undefined;
+  if (found.named(entry.payees).some((t) => t.date >= quietSince)) return undefined;
   const others = entries.filter((e) => e.id !== entry.id && e.state !== "suggested");
-  const similar = rows.filter(
-    (t) =>
-      Math.sign(t.amountCents) === Math.sign(entry.amountCents) &&
-      (entry.accountId === null || t.accountId === entry.accountId) &&
-      (entry.categoryId === null || t.categoryId === entry.categoryId) &&
-      within(t.amountCents, entry.amountCents, SAME_PRICE_PERCENT) &&
-      dueDates(entry, addDays(t.date, -SHIFT_DAYS), addDays(t.date, SHIFT_DAYS)).length > 0 &&
-      !others.some((other) => payeeMatches(other.payees, t)),
-  );
-  const times = (t: Transaction) => similar.filter((s) => payeeMatches([t.merchant], s)).length;
-  return similar
-    .filter((t) => t.date >= quietSince)
-    .sort((a, b) => times(a) - times(b))
-    .at(-1);
+  const isSimilar = (t: Transaction) =>
+    // The amount rules most rows out, so it is asked first.
+    within(t.amountCents, entry.amountCents, SAME_PRICE_PERCENT) &&
+    Math.sign(t.amountCents) === Math.sign(entry.amountCents) &&
+    (entry.accountId === null || t.accountId === entry.accountId) &&
+    (entry.categoryId === null || t.categoryId === entry.categoryId) &&
+    found.near(entry, t.date, SHIFT_DAYS, SHIFT_DAYS).length > 0 &&
+    !others.some((other) => payeeMatches(other.payees, t));
+  // Only a recent row can be the new name, so most entries never read the whole history.
+  const recent = rows.filter((t) => t.date >= quietSince && isSimilar(t));
+  if (recent.length === 0) return undefined;
+  const similar = rows.filter(isSimilar);
+  const paidUnder = new Map<string, number>();
+  for (const t of similar)
+    for (const name of new Set([sourceMerchantOf(t), t.merchant].map(normalizePayee)))
+      paidUnder.set(name, (paidUnder.get(name) ?? 0) + 1);
+  // A name that normalizes to nothing matches no payee, so it counts for none.
+  const times = (t: Transaction) => {
+    const name = normalizePayee(t.merchant);
+    return name ? (paidUnder.get(name) ?? 0) : 0;
+  };
+  return recent.sort((a, b) => times(a) - times(b)).at(-1);
+};
+
+/** The rows that have posted, oldest first. */
+export const posted = (transactions: Transaction[], today: IsoDate): Transaction[] =>
+  transactions
+    .filter((t) => !t.pending && t.date <= today)
+    .sort((a, b) => byDay(a.date, b.date) || a.id.localeCompare(b.id));
+
+/** The edits, from the posted rows and the dues settled from the first of them up to today. */
+export const editsFrom = (
+  entries: ScheduleEntry[],
+  rows: Transaction[],
+  dues: Due[],
+  today: IsoDate,
+): ProposedEdit[] => {
+  const dateOf = new Map(rows.map((t) => [t.id, t.date]));
+  const found = lookups(rows);
+  return entries
+    .filter((e) => e.state === "confirmed" && (e.endsOn === null || e.endsOn >= today))
+    .flatMap((entry): ProposedEdit[] => {
+      const named = renamedTo(entry, rows, today, entries, found);
+      if (named) return [{ entryId: entry.id, reason: "payee", payee: named.merchant }];
+      const own = dues.filter((d) => d.entryId === entry.id);
+      const change = priceChange(entry, own, dateOf, today) ?? ended(entry, own);
+      return change ? [change] : [];
+    });
 };
 
 /** Changes offered to confirmed entries. Nothing is applied here. */
@@ -78,18 +114,7 @@ export const proposeEdits = (
   transactions: Transaction[],
   today: IsoDate,
 ): ProposedEdit[] => {
-  const rows = transactions
-    .filter((t) => !t.pending && t.date <= today)
-    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  const rows = posted(transactions, today);
   const dues = settle(entries, rows, rows[0]?.date ?? today, today, today);
-  const dateOf = new Map(rows.map((t) => [t.id, t.date]));
-  return entries
-    .filter((e) => e.state === "confirmed" && (e.endsOn === null || e.endsOn >= today))
-    .flatMap((entry): ProposedEdit[] => {
-      const named = renamedTo(entry, rows, today, entries);
-      if (named) return [{ entryId: entry.id, reason: "payee", payee: named.merchant }];
-      const own = dues.filter((d) => d.entryId === entry.id);
-      const change = priceChange(entry, own, dateOf, today) ?? ended(entry, own);
-      return change ? [change] : [];
-    });
+  return editsFrom(entries, rows, dues, today);
 };
