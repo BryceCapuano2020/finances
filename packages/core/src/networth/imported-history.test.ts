@@ -45,9 +45,9 @@ describe("imported totals from the /net-worth series", () => {
       changeCents: 1_400_000,
     });
     expect(netWorthView(points, accounts, IMPORTED_TODAY, "1Y")).toMatchObject({
-      startCents: 1_537_500,
+      startCents: 1_625_000,
       currentCents: 2_800_000,
-      changeCents: 1_262_500,
+      changeCents: 1_175_000,
     });
   });
 });

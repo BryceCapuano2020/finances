@@ -1,5 +1,5 @@
 import type { AccountType } from "@finances/core";
-import { addDays, groupAccounts, isDebt } from "@finances/core";
+import { addDays, groupAccounts, isDebt, isImportedTotal } from "@finances/core";
 import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { patchJson } from "../api.ts";
@@ -18,8 +18,6 @@ import { accountCheckAt, itemFor, needsSignIn } from "../lib/lastCheck.ts";
 import { type AccountActions, AccountRow } from "./accounts/AccountRow.tsx";
 import { InvestmentSection } from "./investments/InvestmentSection.tsx";
 
-const HISTORY_PREFIX = "monarch:history-";
-
 const TYPES: { type: AccountType; label: string }[] = [
   { type: "cash", label: "Cash" },
   { type: "investment", label: "Investments" },
@@ -36,7 +34,7 @@ export const Accounts = () => {
   const [showHidden, setShowHidden] = useState(false);
   const refocus = useRef<number | null>(null);
   const restored = useRef<string | null>(null);
-  const real = allAccounts.filter((a) => !a.id.startsWith(HISTORY_PREFIX) && !a.closedOn);
+  const real = allAccounts.filter((a) => !isImportedTotal(a) && !a.closedOn);
   const hiddenCount = real.filter((a) => a.hidden).length;
 
   useEffect(() => {

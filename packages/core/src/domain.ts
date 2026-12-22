@@ -206,8 +206,6 @@ export interface NetWorthBandPoint extends NetWorthPoint {
   cashCents: Cents;
   investmentsCents: Cents;
   otherCents: Cents;
-  /** An imported total: `assetsCents` and `liabilitiesCents` hold the figure, the split is empty. */
-  importedTotal?: true;
 }
 
 export interface Snapshot {

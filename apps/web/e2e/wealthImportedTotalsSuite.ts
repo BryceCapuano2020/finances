@@ -1,43 +1,31 @@
-import { addDays } from "@finances/core";
+import { addDays, netWorthSeries } from "@finances/core";
 import { expect, type Page, test } from "@playwright/test";
+import { importedHistory } from "../../../packages/core/src/testkit/imported-history.ts";
 import { DEMO_TODAY, demoSnapshot } from "../src/fixtures.ts";
 import { openLive } from "./liveApi.ts";
 
 const json = (body: unknown) => ({ contentType: "application/json", body: JSON.stringify(body) });
 const card = (page: Page) => page.locator("section.networth");
 
-const account = (id: string, type: string, balance: number) => ({
-  ...demoSnapshot().accounts[0],
-  id,
-  name: id,
-  type,
-  balanceCents: balance,
-  closedOn: undefined,
+// The snapshot's accounts and the points the /net-worth route would answer for them.
+const { accounts, balances } = importedHistory();
+const series = netWorthSeries({ accounts, balances, transactions: [] }, "2000-01-01", DEMO_TODAY, {
+  backfill: true,
+  liveEnd: true,
 });
 
-// Synthetic: totals only, then the split by account from SPLIT_AT days ago.
-const imported = (ago: number, assets: number, debt: number) => ({
+// Accounts begin after today, so no visible day has a split.
+const before = (ago: number, cents: number) => ({
   date: addDays(DEMO_TODAY, -ago),
   cashCents: 0,
   investmentsCents: 0,
-  otherCents: 0,
-  assetsCents: assets,
-  liabilitiesCents: debt,
-  importedTotal: true,
+  otherCents: cents,
+  assetsCents: cents,
+  liabilitiesCents: 0,
 });
-const split = (ago: number, cash: number, investments: number, debt: number) => ({
-  date: addDays(DEMO_TODAY, -ago),
-  cashCents: cash,
-  investmentsCents: investments,
-  otherCents: 0,
-  assetsCents: cash + investments,
-  liabilitiesCents: debt,
-});
-
-const accounts = [
-  account("c", "cash", 1_000_000),
-  account("i", "investment", 2_000_000),
-  account("d", "credit", -500_000),
+const notStarted = [
+  ...accounts.filter((a) => a.closedOn).map((a) => ({ ...a, closedOn: addDays(DEMO_TODAY, 1) })),
+  { ...accounts[0], id: "car", name: "car", closedOn: undefined, balanceCents: 2_500_000 },
 ];
 
 const open = async (page: Page, points: unknown[], acc: unknown[], range = "ALL") =>
@@ -46,20 +34,13 @@ const open = async (page: Page, points: unknown[], acc: unknown[], range = "ALL"
     "GET /api/net-worth": (r) => r.fulfill(json(points)),
   });
 
-const mixed = [
-  imported(300, 2_000_000, -300_000),
-  imported(150, 2_500_000, -400_000),
-  split(60, 900_000, 1_900_000, -450_000),
-  split(0, 1_000_000, 2_000_000, -500_000),
-];
-
 export const defineImportedTotalsTests = () => {
   for (const width of [1440, 390]) {
     test.describe(`wealth before account history at ${width}`, () => {
       test.use({ viewport: { width, height: 900 } });
 
       test("draws a gray area before the split, then the bands, and no Other", async ({ page }) => {
-        await open(page, mixed, accounts);
+        await open(page, series, accounts);
         const c = card(page);
         await expect(c.locator(".wealth-unsplit")).toHaveCount(1);
         await expect(c.locator('[data-band="cash"] path')).toHaveCount(2);
@@ -76,16 +57,12 @@ export const defineImportedTotalsTests = () => {
           "Debt",
           "Net worth",
         ]);
-        await expect(c.locator(".value")).toHaveText("$25,000");
+        await expect(c.locator(".value")).toHaveText("$28,000");
+        await expect(c.getByRole("img", { name: "Up $14,000 over ALL" })).toBeVisible();
       });
 
       test("shows only net worth when the range is all before the split", async ({ page }) => {
-        await open(
-          page,
-          [imported(30, 2_000_000, -300_000), imported(0, 2_200_000, -300_000)],
-          accounts,
-          "3M",
-        );
+        await open(page, [before(30, 1_700_000), before(0, 2_500_000)], notStarted, "3M");
         const c = card(page);
         await expect(c.locator("[data-band]")).toHaveCount(0);
         await expect(c.locator(".wealth-legend li")).toHaveText(["Net worth"]);
@@ -94,7 +71,7 @@ export const defineImportedTotalsTests = () => {
       });
 
       test("tooltip and table show net worth only for an early date", async ({ page }) => {
-        await open(page, mixed, accounts);
+        await open(page, series, accounts);
         const c = card(page);
         const svg = c.locator(".hchart svg");
         const box = await svg.boundingBox();

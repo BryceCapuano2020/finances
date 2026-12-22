@@ -17,14 +17,14 @@ const account = (id: string, type: Account["type"], balanceCents: number): Accou
   updatedAt: `${TODAY}T00:00:00Z`,
 });
 
-// A day known only as a total: no split by account.
+// A day of imported totals, shaped as netWorthSeries gives it: the net sits in the "other" band.
 const imported = (date: string, assets: number, liabilities = 0): NetWorthBandPoint => ({
   date,
   cashCents: 0,
   investmentsCents: 0,
-  otherCents: 0,
-  assetsCents: assets,
-  liabilitiesCents: liabilities,
+  otherCents: assets + liabilities,
+  assetsCents: assets + liabilities,
+  liabilitiesCents: 0,
 });
 
 const importedAccounts = (closedOn: string): Account[] =>
@@ -42,12 +42,12 @@ const split = (date: string, cash: number, investments: number, debt = 0, other 
   liabilitiesCents: debt,
 });
 
-const accounts = [
+const real = [
   account("c", "cash", 10_000),
   account("i", "investment", 20_000),
   account("d", "credit", -5_000),
-  ...importedAccounts("2030-12-07"),
 ];
+const accounts = [...real, ...importedAccounts("2030-12-07")];
 
 const run = (points: NetWorthBandPoint[], acc: Account[], range: NetWorthRange = "ALL") =>
   wealthTimeline(points, acc, TODAY, range);
@@ -117,7 +117,7 @@ describe("imported totals followed by accounts", () => {
 describe("only imported totals", () => {
   const t = run(
     [imported("2030-12-01", 24_000, -2_000), imported(TODAY, 30_000, -2_000)],
-    importedAccounts("2030-12-11"),
+    [account("car", "other", 28_000), ...importedAccounts("2030-12-11")],
   );
 
   it("has no split and no bands, only net worth", () => {
@@ -131,7 +131,7 @@ describe("only imported totals", () => {
 describe("no imported totals", () => {
   const t = run(
     [split("2030-12-01", 9_000, 19_000, -4_000), split(TODAY, 10_000, 20_000, -5_000)],
-    accounts,
+    real,
   );
 
   it("splits every day", () => {

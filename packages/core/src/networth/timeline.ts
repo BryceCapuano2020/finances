@@ -1,3 +1,4 @@
+import { isImportedTotal } from "../accounts/imported.ts";
 import { valueAxis } from "../chart.ts";
 import { addDays, monthEnd, monthOf } from "../dates.ts";
 import type { Account, Cents, IsoDate, NetWorthBandPoint } from "../domain.ts";
@@ -40,19 +41,21 @@ export const alignBands = (
   const investments = open.investments - last.investmentsCents;
   const other = open.other - last.otherCents;
   const debt = open.debt - last.liabilitiesCents;
-  return points.map((p) =>
-    p.importedTotal
-      ? p
-      : {
-          date: p.date,
-          cashCents: p.cashCents + cash,
-          investmentsCents: p.investmentsCents + investments,
-          otherCents: p.otherCents + other,
-          assetsCents: p.assetsCents + cash + investments + other,
-          liabilitiesCents: p.liabilitiesCents + debt,
-        },
-  );
+  return points.map((p) => ({
+    date: p.date,
+    cashCents: p.cashCents + cash,
+    investmentsCents: p.investmentsCents + investments,
+    otherCents: p.otherCents + other,
+    assetsCents: p.assetsCents + cash + investments + other,
+    liabilitiesCents: p.liabilitiesCents + debt,
+  }));
 };
+
+// Imported totals close on the day per-account balances begin, so earlier days have no split.
+const splitStart = (accounts: Account[]): IsoDate =>
+  accounts
+    .filter((a) => isImportedTotal(a) && !a.hidden)
+    .reduce((latest, a) => ((a.closedOn ?? "") > latest ? (a.closedOn ?? "") : latest), "");
 
 export interface WealthDay {
   date: IsoDate;
@@ -101,8 +104,8 @@ export const wealthAxis = (minCents: Cents, maxCents: Cents): WealthAxis => {
   };
 };
 
-const toDay = (p: NetWorthBandPoint, date: IsoDate): WealthDay => {
-  if (p.importedTotal)
+const toDay = (p: NetWorthBandPoint, date: IsoDate, split: boolean): WealthDay => {
+  if (!split)
     return {
       date,
       cashCents: 0,
@@ -147,13 +150,18 @@ export const openBandPoint = (accounts: Account[], today: IsoDate): NetWorthBand
   };
 };
 
-const filled = (points: NetWorthBandPoint[], from: IsoDate, to: IsoDate): WealthDay[] => {
+const filled = (
+  points: NetWorthBandPoint[],
+  from: IsoDate,
+  to: IsoDate,
+  splitFrom: IsoDate,
+): WealthDay[] => {
   const days: WealthDay[] = [];
   let at = 0;
   for (let date = from; date <= to; date = addDays(date, 1)) {
     while (at + 1 < points.length && (points[at + 1]?.date ?? "") <= date) at++;
     const source = points[at];
-    if (source) days.push(toDay(source, date));
+    if (source) days.push(toDay(source, date, source.date >= splitFrom));
   }
   return days;
 };
@@ -170,7 +178,7 @@ export const wealthTimeline = (
   const start = rangeStart(range, today);
   const from = start && start > first ? start : first;
   const end = (source.at(-1)?.date ?? today) > today ? (source.at(-1)?.date ?? today) : today;
-  const days = filled(source, from, end);
+  const days = filled(source, from, end, splitStart(accounts));
   const stacked = days.map((d) => d.cashCents + d.investmentsCents + d.otherCents);
   const bottoms = days.map((d) => d.debtCents);
   const nets = days.map((d) => d.netWorthCents);
