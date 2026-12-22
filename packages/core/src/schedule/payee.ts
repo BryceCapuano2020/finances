@@ -39,6 +39,11 @@ const knownIn = (payees: string[]): Set<string> => {
   return known;
 };
 
+export const knownPayees = (payees: string[]): Set<string> => knownIn(payees);
+
+export const namesOf = (t: Transaction): string[] =>
+  [normalizePayee(sourceMerchantOf(t)), normalizePayee(t.merchant)].filter(Boolean);
+
 /** A renamed merchant still answers to its original name. */
 export const payeeMatches = (payees: string[], t: Transaction): boolean => {
   const known = knownIn(payees);

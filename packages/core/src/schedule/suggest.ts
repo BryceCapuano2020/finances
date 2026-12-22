@@ -2,7 +2,7 @@ import { addDays, addMonths, monthEnd, monthOf } from "../dates.ts";
 import type { IsoDate, Transaction } from "../domain.ts";
 import { SETTLES_PERCENT, within } from "./amounts.ts";
 import { detect, groupSeries } from "./detect.ts";
-import { renamedTo } from "./edits.ts";
+import { renameFinder } from "./edits.ts";
 import { normalizePayee, payeeMatches } from "./payee.ts";
 import { isNewPrice } from "./replaced.ts";
 import type { ScheduleEntry } from "./types.ts";
@@ -19,11 +19,10 @@ const alreadyListed = (
   found: ScheduleEntry,
   entry: ScheduleEntry,
   rows: Transaction[],
-  today: IsoDate,
-  owned: ScheduleEntry[],
+  renamedTo: (entry: ScheduleEntry) => Transaction | undefined,
 ): boolean => {
   const own = rows.filter((t) => payeeMatches(found.payees, t));
-  const renamed = renamedTo(entry, rows, today, owned);
+  const renamed = renamedTo(entry);
   if (renamed && own.includes(renamed)) return true;
   const sameAmount =
     found.amountVaries ||
@@ -62,13 +61,18 @@ export const suggest = (
   const billCategories = new Set(
     owned.filter((e) => e.state === "confirmed").flatMap((e) => e.categoryId ?? []),
   );
+  const renames = renameFinder(rows, today, owned);
+  const known = new Map<ScheduleEntry, Transaction | undefined>();
+  const renamedTo = (entry: ScheduleEntry) => {
+    if (!known.has(entry)) known.set(entry, renames(entry));
+    return known.get(entry);
+  };
   const found = groupSeries(rows)
     .flatMap((series) => detect(series, today, billCategories))
     .filter(
       (f) =>
         !owned.some(
-          (entry) =>
-            alreadyListed(f, entry, rows, today, owned) || isNewPrice(f, entry, owned, rows),
+          (entry) => alreadyListed(f, entry, rows, renamedTo) || isNewPrice(f, entry, owned, rows),
         ),
     );
   return withIds(found, new Set(owned.map((e) => e.id)));
