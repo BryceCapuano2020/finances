@@ -39,7 +39,7 @@ export const relinkMerged = (
     (a, b) => Number(decided(b)) - Number(decided(a)) || Number(moves(a)) - Number(moves(b)),
   );
   const winners = new Map<string, LinkRow>();
-  const updates: Op[] = [];
+  const updates = new Map<LinkRow, Op>();
   for (const link of ranked) {
     const to = next(link);
     const key = { id: String(link.row.id) };
@@ -49,6 +49,19 @@ export const relinkMerged = (
     const removed = [link, ...(rival ? [rival] : [])].flatMap(ends).find((id) => renamed.has(id));
     const result = results.get(removed ?? "");
     const name = NAME[link.table];
+    if (rival && !moves(link) && `${next(rival)}` === `${to}`) {
+      updates.delete(rival);
+      steps.relink.push({ kind: "delete", table: link.table, key: { id: String(rival.row.id) } });
+      const { confirmed = null, dismissed = null } = rival.row;
+      updates.set(link, {
+        kind: "update",
+        table: link.table,
+        key,
+        values: { confirmed, dismissed },
+      });
+      for (const claim of claims(rival)) winners.set(claim, link);
+      continue;
+    }
     if (to[0] === to[1] || rival) {
       steps.relink.push({ kind: "delete", table: link.table, key });
       if (rival && decided(link) && !sameAs(rival, link))
@@ -62,8 +75,8 @@ export const relinkMerged = (
     for (const claim of claims(link)) winners.set(claim, link);
     if (!moves(link)) continue;
     const values = Object.fromEntries(ENDS[link.table].map((e, i) => [e, to[i] as string]));
-    updates.push({ kind: "update", table: link.table, key, values });
+    updates.set(link, { kind: "update", table: link.table, key, values });
     if (result && !result.carried.includes(name)) result.carried.push(name);
   }
-  steps.relink.push(...updates);
+  steps.relink.push(...updates.values());
 };

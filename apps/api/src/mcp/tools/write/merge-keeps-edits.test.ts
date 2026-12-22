@@ -77,6 +77,37 @@ describe("merging an imported row", () => {
     expect(await count(f, "removed_bank_rows", "transaction_id")).toBe(0);
   });
 
+  for (const [table, from, to] of [
+    ["payback_links", "charge_id", "payback_id"],
+    ["transfer_pairs", "out_id", "in_id"],
+  ]) {
+    it(`undoes a merge that confirmed a suggested row in ${table}`, async () => {
+      const f = await setup();
+      await f.ledger.upsertTransactions([
+        makeTransaction({ id: "plaid:p", accountId: "card", amountCents: 1_234 }),
+      ]);
+      await f.db.batch(
+        [
+          ["kept", "plaid:k", 0],
+          ["gone", "monarch:r", 1],
+        ].map(([id, end, confirmed]) =>
+          f.db
+            .prepare(
+              `INSERT INTO ${table} (id, ${from}, ${to}, confirmed) VALUES (?, ?, 'plaid:p', ?)`,
+            )
+            .bind(id, end, confirmed),
+        ),
+      );
+      const links = async () =>
+        (await f.db.prepare(`SELECT ${from}, confirmed FROM ${table} ORDER BY id`).all()).results;
+      const before = await links();
+      const done = value(await f.call("merge_transactions", merge));
+      expect(await links()).toEqual([{ [from as string]: "plaid:k", confirmed: 1 }]);
+      value(await f.call("undo_change", { change_id: done.change_id }));
+      expect(await links()).toEqual(before);
+    });
+  }
+
   it("lists what find_duplicates will carry", async () => {
     const f = await setup();
     await f.db.batch([
