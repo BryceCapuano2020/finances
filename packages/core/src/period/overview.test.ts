@@ -16,7 +16,7 @@ describe("recentTransactions", () => {
       }),
     );
   const recent = (snap: ReturnType<typeof ledger>, period = month) =>
-    recentTransactions(snap, period, TODAY).map((t) => t.id);
+    recentTransactions(snap, period).map((t) => t.id);
 
   it("returns the latest 8, newest first", () => {
     expect(OVERVIEW_RECENT).toBe(8);
@@ -45,16 +45,26 @@ describe("recentTransactions", () => {
     ]);
   });
 
-  it("dates a pending row today and sorts it first", () => {
+  it("keeps a pending row on its own date, in date order", () => {
     const snap = ledger({
       transactions: [
         tx({ id: "posted", date: "2026-12-11" }),
         tx({ id: "pend", date: "2026-12-10", pending: true, amountCents: -777 }),
       ],
     });
-    const [first] = recentTransactions(snap, month, TODAY);
-    expect(first).toMatchObject({ id: "pend", date: TODAY, pending: true });
-    expect(recent(snap)).toEqual(["pend", "posted"]);
+    const rows = recentTransactions(snap, month);
+    expect(rows.map((t) => [t.id, t.date])).toEqual([
+      ["posted", "2026-12-11"],
+      ["pend", "2026-12-10"],
+    ]);
+  });
+
+  it("keeps a pending row in the period of its date", () => {
+    const snap = ledger({
+      transactions: [tx({ id: "pend", date: "2026-11-30", pending: true })],
+    });
+    expect(recent(snap)).toEqual([]);
+    expect(recent(snap, periodOf("month", "2026-11-10"))).toEqual(["pend"]);
   });
 
   it("leaves out a pending row once its posted twin is in", () => {

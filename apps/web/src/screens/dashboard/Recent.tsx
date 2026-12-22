@@ -19,9 +19,7 @@ export const Recent = ({
 }) => {
   const { snapshot, today } = useData();
   const [period] = usePeriod();
-  const groups = groupByDay(
-    brandTransactions(recentTransactions(coreSnapshot(snapshot), period, today)),
-  );
+  const groups = groupByDay(brandTransactions(recentTransactions(coreSnapshot(snapshot), period)));
   return (
     <section className="day-list recent" aria-label="Recent">
       <div className="row-between">

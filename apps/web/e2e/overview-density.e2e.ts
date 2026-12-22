@@ -179,7 +179,7 @@ test.describe("Recent", () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openDemo(page, "/spending");
-    const expected = recentTransactions(snapshot, month, DEMO_TODAY);
+    const expected = recentTransactions(snapshot, month);
     const panel = page.locator(".day-list");
     await expect(panel.getByRole("heading", { level: 2 })).toHaveText("Recent");
     await expect(panel.locator("[data-tx-open]")).toHaveCount(Math.min(8, expected.length));
