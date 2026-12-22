@@ -112,3 +112,11 @@ it("leaves out a marked account nobody closed when the bank is removed", async (
   expect(account).toMatchObject({ closedOn: "2030-11-20", disconnected: true });
   expect(account?.bankLastReportedOn).toBeUndefined();
 });
+
+it("marks nothing when the bank answers with no accounts at all", async () => {
+  const { ledger, sync } = await world();
+  await sync("01");
+  const before = await ledger.accounts();
+  await sync("05", []);
+  expect(await ledger.accounts()).toEqual(before);
+});
