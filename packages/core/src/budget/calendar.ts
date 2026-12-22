@@ -94,15 +94,21 @@ const rowsByMonth = (snapshot: Snapshot, today: IsoDate) => {
   };
 };
 
+const lastDueFallback = (stream: RecurringStream): IsoDate | null =>
+  stream.cadence === "monthly" && stream.lastDate
+    ? nextOccurrence(stream.lastDate, stream.cadence)
+    : null;
+
 export const dueBills = (snapshot: Snapshot, today: IsoDate, to: IsoDate): DueBill[] => {
   const ids = billIds(snapshot);
   const rowsOf = rowsByMonth(snapshot, today);
   const counted = new Set<string>();
   const due: DueBill[] = [];
   for (const stream of billStreams(snapshot, today)) {
-    if (!stream.nextDate || stream.amountCents >= 0 || !ids.has(stream.categoryId ?? "")) continue;
+    const first = stream.nextDate ?? lastDueFallback(stream);
+    if (!first || stream.amountCents >= 0 || !ids.has(stream.categoryId ?? "")) continue;
     const categoryId = stream.categoryId ?? "";
-    for (let date = stream.nextDate; date <= to; date = nextOccurrence(date, stream.cadence)) {
+    for (let date = first; date <= to; date = nextOccurrence(date, stream.cadence)) {
       const perMonth = PER_MONTH.has(stream.cadence);
       const overdue = perMonth && monthOf(date) === monthOf(today);
       if (date <= today && !overdue) continue;
